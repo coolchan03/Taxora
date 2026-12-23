@@ -1,6 +1,6 @@
 {
   "archive": "federal/irs/2026",
-  "note": "SHA-256 hashes computed from official IRS PDFs downloaded on 2026-12-22. Candidate list derived from data/irs-2025-pdf-sha256.json plus extra 2026 sources; only PDFs whose printed revision year is 2026 are pinned. Older revisions and failed downloads are listed separately and not pinned.",
+  "note": "SHA-256 hashes computed from official IRS PDFs downloaded on 2026-12-23. Candidate list derived from data/irs-2025-pdf-sha256.json plus extra 2026 sources; only PDFs whose printed revision year is 2026 are pinned. Older revisions and failed downloads are listed separately and not pinned.",
   "source_list": "data/irs-2025-pdf-sha256.json",
   "files": [
     {
@@ -697,13 +697,6 @@
       "revision_year": 2026
     },
     {
-      "file": "i1040s8--2026.pdf",
-      "bytes": 232376,
-      "sha256": "bb9788cdf068f9d3a666b2fc351b6bd963e1e848f295d0d01df63848628e1794",
-      "url": "https://www.irs.gov/pub/irs-pdf/i1040s8.pdf",
-      "revision_year": 2026
-    },
-    {
       "file": "i1040sb--2026.pdf",
       "bytes": 149145,
       "sha256": "cb1efb3dd0da7c6ec7eaab7a8f59730c323a692ff96dba679fe94515facc73c0",
@@ -802,13 +795,6 @@
       "revision_year": 2026
     },
     {
-      "file": "i4562--2026.pdf",
-      "bytes": 373754,
-      "sha256": "5c1c95b78d557130f2afa0bd192bef352ef65e42ae6210fbc457f1c7ff086020",
-      "url": "https://www.irs.gov/pub/irs-pdf/i4562.pdf",
-      "revision_year": 2026
-    },
-    {
       "file": "i461--2026.pdf",
       "bytes": 157797,
       "sha256": "f6f684296ba661012516b642fb92ccf3a4bec501f734ffc3dc389b73ac5e282f",
@@ -858,13 +844,6 @@
       "revision_year": 2026
     },
     {
-      "file": "i8863--2026.pdf",
-      "bytes": 187153,
-      "sha256": "195cfd5e93892f0db4162c5b8882236c4d27b26e2934ed99493743ceccf9ea29",
-      "url": "https://www.irs.gov/pub/irs-pdf/i8863.pdf",
-      "revision_year": 2026
-    },
-    {
       "file": "i8865--2026.pdf",
       "bytes": 516031,
       "sha256": "63ef4d2d3964b8fab49f3934dfbe281478ace80134cb968d5df0a19e0e4c80cd",
@@ -883,13 +862,6 @@
       "bytes": 1234963,
       "sha256": "fea71b9a8b5189e3119fcb80752fac5b50de075c2aea2ac93a5e980ca34bd1d1",
       "url": "https://www.irs.gov/pub/irs-pdf/i8941.pdf",
-      "revision_year": 2026
-    },
-    {
-      "file": "i8995--2026.pdf",
-      "bytes": 216021,
-      "sha256": "875843baead68f6fa9aa7c3f6f27d6c1f37cb971ac334bcf414acdb4c1487684",
-      "url": "https://www.irs.gov/pub/irs-pdf/i8995.pdf",
       "revision_year": 2026
     },
     {
@@ -1681,6 +1653,15 @@
       "reason": "not a 2026 revision"
     },
     {
+      "file": "i1040s8--2026.pdf",
+      "url": "https://www.irs.gov/pub/irs-pdf/i1040s8.pdf",
+      "status": 200,
+      "sha256": "bb9788cdf068f9d3a666b2fc351b6bd963e1e848f295d0d01df63848628e1794",
+      "bytes": 232376,
+      "revision_year": 2025,
+      "reason": "not a 2026 revision"
+    },
+    {
       "file": "i1040sca--2026.pdf",
       "url": "https://www.irs.gov/pub/irs-pdf/i1040sca.pdf",
       "status": 200,
@@ -1951,6 +1932,15 @@
       "reason": "not a 2026 revision"
     },
     {
+      "file": "i4562--2026.pdf",
+      "url": "https://www.irs.gov/pub/irs-pdf/i4562.pdf",
+      "status": 200,
+      "sha256": "5c1c95b78d557130f2afa0bd192bef352ef65e42ae6210fbc457f1c7ff086020",
+      "bytes": 373754,
+      "revision_year": 2025,
+      "reason": "not a 2026 revision"
+    },
+    {
       "file": "i4684--2026.pdf",
       "url": "https://www.irs.gov/pub/irs-pdf/i4684.pdf",
       "status": 200,
@@ -2005,6 +1995,15 @@
       "reason": "not a 2026 revision"
     },
     {
+      "file": "i8863--2026.pdf",
+      "url": "https://www.irs.gov/pub/irs-pdf/i8863.pdf",
+      "status": 200,
+      "sha256": "195cfd5e93892f0db4162c5b8882236c4d27b26e2934ed99493743ceccf9ea29",
+      "bytes": 187153,
+      "revision_year": 2025,
+      "reason": "not a 2026 revision"
+    },
+    {
       "file": "i8936--2026.pdf",
       "url": "https://www.irs.gov/pub/irs-pdf/i8936.pdf",
       "status": 200,
@@ -2037,6 +2036,15 @@
       "status": 200,
       "sha256": "f4ac86ada178e8aaaf98124b3450cad0cd5d84f7b16bcadd2dd47910e07bf9a2",
       "bytes": 402164,
+      "revision_year": 2025,
+      "reason": "not a 2026 revision"
+    },
+    {
+      "file": "i8995--2026.pdf",
+      "url": "https://www.irs.gov/pub/irs-pdf/i8995.pdf",
+      "status": 200,
+      "sha256": "875843baead68f6fa9aa7c3f6f27d6c1f37cb971ac334bcf414acdb4c1487684",
+      "bytes": 216021,
       "revision_year": 2025,
       "reason": "not a 2026 revision"
     },

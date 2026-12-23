@@ -14,6 +14,9 @@ Refused (ValueError): SHOP question A not "yes"; line C "yes" (credit period use
 amount; line 5 or line 19 missing when needed; cooperative/estate/trust allocation (lines 17-18 not built); an unreviewed input.
 Entered, not computed: line 1 (Worksheet 1), line 4 and 5 totals (Worksheet 4 incl. the average premium tables), line 10, line 15, line 19.
 Not built: Worksheet 4 average-premium lookup, Worksheet 7 (line 14 is informational), line 17/18 allocations, Form 3800 transfer.
+
+tax_year=2026: f8941--2026.pdf (sha256 8dee6a9e54ae...), i8941--2026.pdf (sha256 fea71b9a8b51...): $34,000 / $69,000 on lines 3 and 9, $34,100 in
+Worksheet 6; every other line is unchanged.
 """
 import re
 from decimal import ROUND_FLOOR, Decimal
@@ -28,6 +31,7 @@ WAGE_HALF = Decimal(33000)
 WAGE_SCALE = Decimal(33300)
 WAGE_CUTOFF = Decimal(67000)
 FRAC = Decimal("0.000001")
+WAGES_BY_YEAR = {2025: (WAGE_HALF, WAGE_SCALE, WAGE_CUTOFF), 2026: (Decimal(34000), Decimal(34100), Decimal(69000))}
 
 
 def _line(label):
@@ -48,7 +52,11 @@ def _c(x):
 
 
 def credit(*, shop_yes, prior_credit_year, employees, total_hours, total_wages, premiums_paid, premiums_average,
-           tax_exempt, state_subsidies="0", other_entity_credit="0", payroll_taxes=None, allocation=False, reviewed):
+           tax_exempt, state_subsidies="0", other_entity_credit="0", payroll_taxes=None, allocation=False, reviewed,
+           tax_year=2025):
+    if type(tax_year) is not int or tax_year not in WAGES_BY_YEAR:
+        raise refuse(FORM, "n/a", "Form 8941 is built for 2025 and 2026.", "Use tax year 2025 or 2026.")
+    half, scale, cutoff = WAGES_BY_YEAR[tax_year]
     if reviewed is not True:
         raise refuse(FORM, "n/a", "Form 8941 requires an explicitly reviewed input set.",
                      "Review the Worksheet 1 through Worksheet 6 figures, then mark the input set reviewed.")
@@ -67,21 +75,21 @@ def credit(*, shop_yes, prior_credit_year, employees, total_hours, total_wages, 
     hours = _a("total hours", total_hours)
     fte = int((hours / HOURS_PER_FTE).to_integral_value(rounding=ROUND_FLOOR))
     fte = max(fte, 1)
-    r = {"line1": employees, "line2": fte}
+    r = {"line1": employees, "line2": fte, "tax_year": tax_year}
     if fte >= 25:
         r.update(line12=ZERO, line16=_a("line 15", other_entity_credit))
         return _final(r, tax_exempt, payroll_taxes)
     wages = _a("total wages", total_wages)
     avg = (wages / fte // Decimal(1000)) * Decimal(1000) if wages > 0 else ZERO
     r["line3"] = avg
-    if avg >= WAGE_CUTOFF:
+    if avg >= cutoff:
         r.update(line12=ZERO, line16=_a("line 15", other_entity_credit))
         return _final(r, tax_exempt, payroll_taxes)
     l4, l5 = _a("line 4", premiums_paid), _a("line 5", premiums_average)
     l6 = min(l4, l5)
     l7 = _c(l6 * (Decimal("0.35") if tax_exempt else Decimal("0.50")))
     l8 = l7 if fte <= 10 else _c(l7 - l7 * ((Decimal(fte) - 10) / 15).quantize(FRAC))
-    l9 = l8 if avg <= WAGE_HALF else _c(l8 - l7 * ((avg - WAGE_SCALE) / WAGE_SCALE).quantize(FRAC))
+    l9 = l8 if avg <= half else _c(l8 - l7 * ((avg - scale) / scale).quantize(FRAC))
     l10 = _a("line 10", state_subsidies)
     l11 = max(ZERO, l4 - l10)
     l12 = min(l9, l11)

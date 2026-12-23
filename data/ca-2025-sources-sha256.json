@@ -24,6 +24,126 @@
       "url": "https://www.ftb.ca.gov/forms/2025/2025-540nr-booklet.pdf",
       "bytes": 4160139,
       "sha256": "47104d74d7bb4783a8c507243fa4c91ffb31104c51c75bd24ad4d77b853e0e60"
+    },
+    {
+      "file": "2025-565.pdf",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-565.pdf",
+      "sha256": "62a2eeac8ad4a942f297e50e2f099085e3445cc14ee68360a79fa48b323140b6",
+      "bytes": 297292
+    },
+    {
+      "file": "2025-100s.pdf",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-100s.pdf",
+      "sha256": "8f1af92e2eb3162d5d8efd5a5b683207c01363cc7be55bc9e685627278427310",
+      "bytes": 231772
+    },
+    {
+      "file": "2025-100s-booklet.pdf",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-100s-booklet.pdf",
+      "sha256": "650b28f1ba1a306c2b9538e3348971dd2a9f784304923f3c23b5de1befeb1e2d",
+      "bytes": 3323972
+    },
+    {
+      "file": "2025-100-booklet.pdf",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-100-booklet.pdf",
+      "sha256": "04423534b13becacfe6502d66fd2a8649b713240980e949214382694ed3f4e80",
+      "bytes": 1214892
+    },
+    {
+      "file": "2025-100.pdf",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-100.pdf",
+      "sha256": "57c41ef4a2696ecd7f02c69a58d64c7337f11f12b197d54c2566157a91b4be4b",
+      "bytes": 857545
+    },
+    {
+      "file": "2025-568.pdf",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-568.pdf",
+      "sha256": "9e4451f6b68f8b50ab2db82e701be68d54dc38803bae1e10d6ae2cc3981ed4c3",
+      "bytes": 1144311
+    },
+    {
+      "file": "2025-565-booklet.pdf",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-565-booklet.pdf",
+      "sha256": "9ae68b3297b05f3de64bf5e5a3903ecda8f47f2ac870449a86410acd085d3513",
+      "bytes": 2346129
+    },
+    {
+      "file": "2025-3514.pdf",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-3514.pdf",
+      "sha256": "6aebc0e26320bd3cf06b601b6437a29f63237b14ac86ab1b1406bf292e0e37a4",
+      "bytes": 163602
+    },
+    {
+      "file": "2025-3506.pdf",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-3506.pdf",
+      "sha256": "7b1c6f970da6cf8f4204741d695754cce0fb91bbd2b1d72d0d4ee0a12651856c",
+      "bytes": 86343
+    },
+    {
+      "file": "2025-568-booklet.pdf",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-568-booklet.pdf",
+      "sha256": "7d46b2a451a01220646c5f8814017d7ea5b7665f55f4cebf38649ea29373ec16",
+      "bytes": 1127575
+    },
+    {
+      "file": "2025-540-ca.pdf",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-540-ca.pdf",
+      "sha256": "0927485bff61e49f21623c2df4f1e92b3b4d20ed52377814684f9bf814980660",
+      "bytes": 184576
+    },
+    {
+      "file": "2025-540nr-ca.pdf",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-540nr-ca.pdf",
+      "sha256": "b9a0db9f466b80907a9082bc2cae6fde78f60ba065f1d2a782889fa1198b1bad",
+      "bytes": 218902
+    },
+    {
+      "file": "2025-540-p.pdf",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-540-p.pdf",
+      "sha256": "87b27d1611d4085da26b9f68e4957f9cbe08592c14eefc4b7ff35d12de0475ef",
+      "bytes": 155241
+    },
+    {
+      "file": "2025-541.pdf",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-541.pdf",
+      "sha256": "b53921f09cf603140116aca6c52a187ef085e2c7b84b18ac91de8f2ba0b89bf8",
+      "bytes": 169280
+    },
+    {
+      "file": "2025-100w.pdf",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-100w.pdf",
+      "sha256": "7d7f2ce49cfdf45da5ca7ec843b50237310d1b1a9810b689eed096675c143e5c",
+      "bytes": 373678
+    },
+    {
+      "file": "2025-3514-booklet.pdf",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-3514-booklet.pdf",
+      "sha256": "9096ff0ec8a240717753f3f0345f2fa85a7bfaba4a8bcb194f316394a4e15538",
+      "bytes": 695014
+    },
+    {
+      "file": "2025-3519.pdf",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-3519.pdf",
+      "sha256": "78117031dfb2c3eb26a612c70080a5a2491dbddb3c0bea3c83b031769dd7cd8f",
+      "bytes": 67428
+    },
+    {
+      "file": "2025-540nr-p.pdf",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-540nr-p.pdf",
+      "sha256": "206e769341a486c23cf1c857e002446c34e7991305cec461aedae5cdb7948151",
+      "bytes": 184109
+    },
+    {
+      "file": "2025-540-s.pdf",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-540-s.pdf",
+      "sha256": "a38fe9238cfb4d1724ad39d9bd9a76a05aee674d56c63753b725a25ecdea4fae",
+      "bytes": 53910
+    },
+    {
+      "file": "2025-3805q.pdf",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-3805q.pdf",
+      "sha256": "01eee63150029b7f6d88ef851382ace8952c386691e85b2af9c04b6c374aebb2",
+      "bytes": 72249
     }
   ]
 }

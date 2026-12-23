@@ -1,0 +1,9 @@
+"""State entry screens added by workstream A (docs/plans/STATE_LOCAL_PLAN.md). Only that workstream edits this file.
+
+ROWS: (state code, printed form name, module after "state_", function). UNVERIFIED: keys ("CODE form name") of forms built
+from a third-party copy; they are labeled unverified on screen.
+"""
+ROWS = (
+    ("CA", "Form 540NR", "ca_540nr", "compute_540nr"),
+)
+UNVERIFIED = frozenset()

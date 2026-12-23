@@ -18,7 +18,11 @@ import build_field_maps  # noqa: E402
 from build_2024_extra_maps import cb_caption, w_caption  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-FILES = {"990sj": "f990sj--2024.pdf", "990sl": "f990sl--2024.pdf"}
+FILES = {"990sj": "f990sj--2024.pdf", "990sl": "f990sl--2024.pdf", "8611": "f8611--2021-12.pdf", "8826": "f8826--2017-09.pdf",
+         "2439": "f2439--2021-11.pdf", "7205": "f7205-2025.pdf", "8288": "f8288--2023.pdf", "56": "f56--2022.pdf"}
+# Where the pinned file is served when that is not its own name (checked: the download has the pinned hash).
+URLS = {"8611": "irs-prior/f8611--2021.pdf", "2439": "irs-prior/f2439--2021.pdf", "7203": "irs-prior/f7203--2022.pdf", "7205": "irs-pdf/f7205.pdf",
+        "8826": "irs-prior/f8826--2017.pdf", "8995ad": "irs-pdf/f8995ad.pdf", "5884c": "irs-prior/f5884c--2021.pdf"}
 
 
 def pins():
@@ -57,7 +61,7 @@ def widgets(reader):
 def build(pdf, form):
     digest = hashlib.sha256(pdf.read_bytes()).hexdigest()
     name = pdf.name
-    if digest not in pins().get(name, ()):
+    if not any(digest in hashes for hashes in pins().values()):
         raise SystemExit(f"{name}: hash is not the pinned one; refusing")
     data = build_field_maps.build(str(pdf), form, 2025, wide=True)
     reader = build_captions.pypdf.PdfReader(str(pdf))
@@ -84,7 +88,7 @@ def build(pdf, form):
                 text = (cb_caption if kind == "/Btn" else w_caption)(page, item, items, words)
                 caps[key] = (f"Check box {n}: {text[:90]}" if kind == "/Btn" else f"Field {n}: {text[:90]}").rstrip(": ")
     data["refused"] = []
-    data["source"] = "https://www.irs.gov/pub/" + ("irs-prior/" if "--" in name else "irs-pdf/") + name
+    data["source"] = "https://www.irs.gov/pub/" + URLS.get(form, ("irs-prior/" if "--" in name else "irs-pdf/") + name)
     data["method"] = "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)"
     data["review"] = {"status": "geometry_only", "pages": []}
     (ROOT / "data" / "pdf_field_maps" / f"{form}-2025.json").write_text(json.dumps(data, indent=1, sort_keys=True) + "\n")

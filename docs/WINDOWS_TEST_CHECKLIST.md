@@ -3,6 +3,27 @@
 For the owner to run on a Windows PC. Use plain steps. Write PASS or FAIL on each line, and for any FAIL write
 what you saw and the screen name. Use a test folder, not real client files, for the first run.
 
+## What the build already checks
+
+Every run of **Build Windows exe** starts the finished exe on a Windows Server 2025 machine and uses it with real keys,
+clicks and Windows file dialogs (`packaging/smoke_windows.py`). If any of this fails, the run is red and nothing is
+attached to a release. The exe has no test hook. Screenshots are in the run's **Taxora-windows-screenshots** artifact.
+
+- `--version` ends with code 0. The main window opens from a plain start, stays open, and closes with code 0.
+- A practice client is created and opened with the keyboard; one Form 1040 amount is entered and saved with Ctrl+S; after
+  closing, the client file holds it; after a second start it is still on the screen.
+- Form 4952 is calculated from its **Calculate** button, and the result is in the saved file.
+- **Create PDF** writes the client copy, and both forms' amounts are in the PDF's text.
+- **Back up this client** writes a backup, and the repository's code restores it with the right figures.
+- All eight screens open without an error box, and nothing is written to the exe's error stream.
+- The first start uses the light theme, the second the dark theme. The screen is 1920x1080 at 100% scaling.
+
+**Still needs a person** (not checked by the build): SmartScreen and antivirus on a downloaded copy; Windows 10 and
+Windows 11 PCs; screens smaller than 1240x800 and display scaling above 100%; whether the printed page looks right and
+prints on paper; government and preparer copies; restoring a backup from inside the app; creating a key file; passwords and encrypted
+clients; Form 8949 CSV and K-1 loading; document import; jumping from a problem to its field; the HOA screen; every entry
+screen other than 1040 and 4952; large real returns; screen readers.
+
 ## A. Get the exe
 
 1. Open the GitHub repository in a browser. Click **Actions**.
@@ -67,7 +88,8 @@ Notes:
 
 ## G. Back up and restore
 
-1. Create a backup of the client file from the backup option in the app. Note the backup file name and folder.
+1. In **Settings**, click **Create a new backup key file** once and keep the file safe (not needed for an encrypted client).
+   Create a backup of the client file from the backup option in the app. Note the backup file name and folder.
 2. Change one number in the client and save.
 3. Restore the backup. Choose the backup file you made in step 1.
 4. Expected: the changed number is back to the value from step 1. The restore is recorded in the client audit history.

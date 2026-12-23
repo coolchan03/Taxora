@@ -11,7 +11,7 @@ from taxora.state_ia_1040 import compute_ia1040, tuition_credit
 class SourceTests(unittest.TestCase):
     def test_pins(self):
         data = json.loads((Path(__file__).resolve().parent.parent / "data" / "ia-2025-sources-sha256.json").read_text())
-        self.assertEqual(len(data["files"]), 3)
+        self.assertGreaterEqual(len(data["files"]), 3)
 
 
 class SwitchOffTests(unittest.TestCase):

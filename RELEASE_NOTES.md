@@ -1,3 +1,7 @@
+# Taxora v1.0.7
+
+See `docs/release-notes.md`.
+
 # Taxora v1.0.6
 
 See `docs/release-notes.md`.

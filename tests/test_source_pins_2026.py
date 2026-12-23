@@ -14,13 +14,14 @@ CORE = (
     "f1040s1a--2026.pdf", "f1040s2--2026.pdf", "f1040s3--2026.pdf", "f1040s8--2026.pdf",
     "f1040sb--2026.pdf", "f1040sc--2026.pdf", "f1040sd--2026.pdf", "f1040se--2026.pdf",
     "f1040sse--2026.pdf", "i1040sse--2026.pdf", "f6251--2026.pdf", "f8863--2026.pdf",
-    "i8863--2026.pdf", "f8960--2026.pdf", "i8995--2026.pdf", "i4562--2026.pdf",
+    "f8960--2026.pdf",
     "f1065--2026.pdf", "f1065sk1--2026.pdf", "f1120s--2026.pdf", "f1120ssk--2026.pdf",
     "f1120h--2026.pdf", "f1040nr--2026.pdf",
 )
 # Still a 2025 revision on irs.gov when checked in December 2026.
 NOT_YET_2026 = ("f1120--2026.pdf", "f4562--2026.pdf", "f4797--2026.pdf", "f8949--2026.pdf",
-                "f8995--2026.pdf", "f8995a--2026.pdf", "f1040sa--2026.pdf", "i1040gi--2026.pdf")
+                "f8995--2026.pdf", "f8995a--2026.pdf", "f1040sa--2026.pdf", "i1040gi--2026.pdf",
+                "i1040s8--2026.pdf", "i8863--2026.pdf", "i8995--2026.pdf", "i4562--2026.pdf")
 
 
 class SourcePins2026Tests(unittest.TestCase):

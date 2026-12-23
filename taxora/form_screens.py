@@ -68,6 +68,15 @@ TITLES = {
     "8959": "Form 8959",
     "8962": "Form 8962",
 }
+# Core supporting 2025 forms mapped 2026-12-23. "1040s" is the IRS file name of Form 1040-SR and "1040sr" that of Schedule R.
+TITLES.update({
+    "1040s": "Form 1040-SR", "1040s1a": "Schedule 1-A (Form 1040)", "1040sei": "Schedule EIC (Form 1040)",
+    "1040sh": "Schedule H (Form 1040)", "1040sj": "Schedule J (Form 1040)", "1040sr": "Schedule R (Form 1040)",
+    "1040v": "Form 1040-V", "1040x": "Form 1040-X", "5329": "Form 5329", "6781": "Form 6781", "7203": "Form 7203",
+    "8611": "Form 8611", "8859": "Form 8859", "8889": "Form 8889", "8993": "Form 8993",
+    "8995aa": "Schedule A (Form 8995-A)", "8995ad": "Schedule D (Form 8995-A)", "8825sa": "Schedule A (Form 8825)",
+    "1120sn": "Schedule N (Form 1120)", "1120ssd": "Schedule D (Form 1120-S)", "1120x": "Form 1120-X",
+})
 # Niche federal 2025 forms (docs/NICHE_FORMS_INVENTORY.md). A title alone gives no screen: the map must be visually checked.
 NICHE_TITLES = {
     "1041": "Form 1041", "1041sd": "Schedule D (Form 1041)", "1041sk1": "Schedule K-1 (Form 1041)", "1041es": "Form 1041-ES",
@@ -127,7 +136,7 @@ def is_text_line(form, line):
         return True
     if re.fullmatch(r"(m[12]_|an2_|w)\d{1,4}", line):     # Schedule M-1/M-2 and Analysis boxes: amounts or itemization text on one line
         return True
-    if form in NICHE_TITLES and _text_line(form, line):
+    if _text_line(form, line):
         return True
     if form == "1065sk1" and line.startswith("J."):
         return True
@@ -307,6 +316,10 @@ def sections_for(form):
 def _field_caption(form, page, line, caps):
     """Printed caption plus the reviewed plain name and source box, when one is mapped."""
     printed = caps.get(f"p{page}:{line}", f"Line {line}")
+    letter = re.match(r"\d+([a-z])$", line)
+    for lead in (line, letter and letter.group(1)):       # "1z" printed as "z Add lines..." repeats the line's own letter
+        if lead and printed.startswith(lead + " ") and len(printed) > len(lead) + 4:
+            printed = printed[len(lead) + 1:]
     return field_sources.display_label(form, line, printed)
 
 

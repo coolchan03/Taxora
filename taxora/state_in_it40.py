@@ -6,11 +6,11 @@ and Schedule CT-40 (2025 county rate chart, codes 01-92). Whole dollars (booklet
   dependent child, $1,000 per 65-or-older or blind box, $500 per 65-or-older box when line 1 AGI is under $40,000
   (married filing separately under $20,000), $3,000 per adopted child; 7 = 5 - 6; 8 = 7 x 3.00% (blank below zero);
   9 = county tax (CT-40 lines 1-3 per column); 11 = 8 + 9 + 10; 14 = 12 + 13; 16/18 overpayment; 23 amount due.
-Refused: part-year and nonresident (IT-40PNR), unreviewed input, unknown filing status or county code, a joint column split
+Refused: part-year and nonresident (use IT-40PNR in state_in_schedules.py), unreviewed input, unknown filing status or county code, a joint column split
 that does not add to line 7, Perry County (CT-40 lines 5-6, Kentucky income), negative amounts other than AGI.
 Entered, not computed: Schedule 1 add-backs, Schedule 2 deductions, Schedule 4 other taxes, Schedule 5 and 6 credits
 (including the unified tax credit for the elderly), donations, estimated-tax penalty, late penalty and interest.
-Not built: those schedules, IT-2210, the estimated-tax carryforward lines 19a-19d.
+The schedules are in state_in_schedules.py. Not built: IT-2210, the estimated-tax carryforward lines 19a-19d.
 """
 from decimal import Decimal
 

@@ -15,6 +15,10 @@ Refused (ValueError): married filing separately on lines 19-21 (the instructions
 more than three persons; a column (d) amount from prepayment (flag); a missing line 10 limit; an unreviewed input.
 Entered, not computed: earned income lines 4, 5, 18, 19 (including the student/disabled deemed income), line 10, line 9b.
 Not built: Part I provider identification (name, EIN/SSN), the over-three persons statement, grace period and carryover details.
+
+tax_year=2026: f2441--2026.pdf (sha256 c2ce8c73aba7...), i2441--2026.pdf (sha256 a0bc7b58bc41...), data/irs-2026-pdf-sha256.json. Line 21 is
+$7,500; line 8 uses the 2026 Phaseout Schedule (.50 falling to .35 at $43,000, level to $75,000 or $150,000 on a joint return,
+then falling to .20). Every other line is the same arithmetic.
 """
 import re
 from decimal import Decimal
@@ -45,8 +49,23 @@ def _c(x):
     return x.quantize(CENT, rounding="ROUND_HALF_UP")
 
 
-def decimal_for_agi(agi):
+def _year(tax_year):
+    if type(tax_year) is not int or tax_year not in (2025, 2026):
+        raise refuse(FORM, "n/a", "Form 2441 is built for 2025 and 2026.", "Use tax year 2025 or 2026.")
+    return tax_year
+
+
+def _steps(a, floor, width):
+    """Whole or part brackets of ``width`` above ``floor``; a bracket includes its upper limit."""
+    return max(0, int(((a - floor) / width).to_integral_value(rounding="ROUND_CEILING")))
+
+
+def decimal_for_agi(agi, tax_year=2025, married_filing_jointly=False):
     a = _a("line 7", agi)
+    if _year(tax_year) == 2026:
+        first = max(Decimal("0.35"), Decimal("0.50") - Decimal("0.01") * _steps(a, 15000, 2000))
+        floor, width = (150000, 4000) if married_filing_jointly else (75000, 2000)
+        return max(Decimal("0.20"), first - Decimal("0.01") * _steps(a, floor, width))
     if a <= 15000:
         return Decimal("0.35")
     if a > 43000:
@@ -58,7 +77,8 @@ def decimal_for_agi(agi):
 
 def benefits(*, received, carryover_used, forfeited_or_carried, qualified_expenses, earned_income, spouse_earned_income,
              plan_maximum, sole_prop_partnership_amount, qualifying_persons, married_filing_jointly, married_filing_separately=False,
-             reviewed):
+             reviewed, tax_year=2025):
+    maximum = Decimal("7500.00") if _year(tax_year) == 2026 else Decimal("5000.00")
     if reviewed is not True:
         raise refuse(FORM, "n/a", "Form 2441 requires an explicitly reviewed input set.",
                      "Review the dependent care expenses and earned income figures, then mark the input set reviewed.")
@@ -78,7 +98,7 @@ def benefits(*, received, carryover_used, forfeited_or_carried, qualified_expens
     l18 = _a("line 18", earned_income)
     l19 = _a("line 19", spouse_earned_income) if married_filing_jointly else l18
     l20 = max(ZERO, min(l17, l18, l19))
-    l21 = min(Decimal("5000.00"), _a("plan maximum", plan_maximum))
+    l21 = min(maximum, _a("plan maximum", plan_maximum))
     l22 = _a("line 22", sole_prop_partnership_amount)
     l23 = l15 - l22
     smaller = min(l20, l21)
@@ -89,11 +109,11 @@ def benefits(*, received, carryover_used, forfeited_or_carried, qualified_expens
     l28 = l24 + l25
     l29 = l27 - l28
     return {"line15": l15, "line17": l17, "line20": l20, "line21": l21, "line23": l23, "line24": l24, "line25": l25,
-            "line26": l26, "line27": l27, "line28": l28, "line29": l29, "no_credit": l29 <= 0}
+            "line26": l26, "line27": l27, "line28": l28, "line29": l29, "no_credit": l29 <= 0, "tax_year": tax_year}
 
 
 def credit(*, expenses_by_person, earned_income, spouse_earned_income, married_filing_jointly, agi, qualifying_persons,
-           tax_liability_limit, worksheet_a_9b="0", line31=None, reviewed):
+           tax_liability_limit, worksheet_a_9b="0", line31=None, reviewed, tax_year=2025):
     if reviewed is not True:
         raise refuse(FORM, "n/a", "Form 2441 requires an explicitly reviewed input set.",
                      "Review the dependent care expenses and earned income figures, then mark the input set reviewed.")
@@ -105,11 +125,12 @@ def credit(*, expenses_by_person, earned_income, spouse_earned_income, married_f
     l4 = _a("line 4", earned_income)
     l5 = _a("line 5", spouse_earned_income) if married_filing_jointly else l4
     l6 = max(ZERO, min(l3, l4, l5))
-    l8 = decimal_for_agi(agi)
+    l8 = decimal_for_agi(agi, tax_year, married_filing_jointly)
     l9a = _c(l6 * l8)
     l9c = l9a + _a("line 9b", worksheet_a_9b)
     if tax_liability_limit is None:
         raise refuse(FORM, "10", "Form 2441 line 10 (Credit Limit Worksheet) is required.",
                      "Enter the Credit Limit Worksheet amount on line 10.")
     l10 = _a("line 10", tax_liability_limit)
-    return {"line3": l3, "line6": l6, "line8": l8, "line9a": l9a, "line9c": l9c, "line10": l10, "line11": min(l9c, l10)}
+    return {"line3": l3, "line6": l6, "line8": l8, "line9a": l9a, "line9c": l9c, "line10": l10, "line11": min(l9c, l10),
+            "tax_year": tax_year}

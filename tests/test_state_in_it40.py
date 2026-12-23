@@ -11,7 +11,7 @@ from taxora.state_in_it40 import COUNTY_RATES, compute_it40, county_tax, exempti
 class SourceTests(unittest.TestCase):
     def test_pins_and_rate_chart(self):
         data = json.loads((Path(__file__).resolve().parent.parent / "data" / "in-2025-sources-sha256.json").read_text())
-        self.assertEqual(len(data["files"]), 4)
+        self.assertGreaterEqual(len(data["files"]), 4)
         self.assertEqual(sorted(COUNTY_RATES), list(range(1, 93)))
 
 

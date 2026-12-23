@@ -2,18 +2,19 @@
 
 This is a thin Tk view over taxora.workspace.Workspace; every action is a method there and is tested without Tk
 (tests/test_workspace.py). The window is also tested with a real Tk display when one is available.
-Keyboard: Ctrl+1..8 switch screens, Ctrl+N new client, Ctrl+O clients, Ctrl+F find a form, Ctrl+S save,
+Keyboard: Ctrl+1..8 switch screens, F8 live preview, Ctrl+N new client, Ctrl+O clients, Ctrl+F find a form, Ctrl+S save,
 F6 / Shift+F6 move focus, Enter in a field moves to the next field.
 """
 from __future__ import annotations
 
 import json
 import os
+import sys
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-from taxora import encrypted_storage, form_calcs, form_screens, release_scope, ui_theme
+from taxora import encrypted_storage, entry_grids, form_calcs, form_screens, release_scope, ui_theme
 from taxora.k1_prompt import parse_header_answers, prompt_help
 from taxora.storage import InvalidStoreError, VersionConflict
 from taxora.ui.approvals_screen import ApprovalsScreen
@@ -85,6 +86,8 @@ class WorkspaceApp:
         self.root, self.ws = root, workspace
         self.entry: ReturnEntryScreen | None = None
         self.hoa = None
+        self.preview = None                    # the live preview panel while it is switched on
+        self.grid = None                       # the open spreadsheet entry screen (taxora.ui.grid_screen)
         self.entry_form: str | None = None
         self.entry_baseline: dict = {}
         self._autosave_job = None
@@ -139,11 +142,11 @@ class WorkspaceApp:
             self.frames[name] = ttk.Frame(self.body, padding=10)
         if release_scope.states_active():
             ttk.Button(side, text="State returns", style="Nav.TButton",
-                       command=lambda: open_states(root)).pack(fill=tk.X, pady=(10, 1))
+                       command=lambda: open_states(root, self)).pack(fill=tk.X, pady=(10, 1))
         root.bind("<Control-s>", lambda _e: self.save())
         root.bind("<Control-n>", lambda _e: self.new_client())
-        root.bind("<Control-o>", lambda _e: self.focus_clients())
-        root.bind("<Control-f>", lambda _e: self.focus_form_search())
+        root.bind("<Control-o>", lambda _e: self._focus_clients())
+        root.bind("<Control-f>", lambda _e: self._focus_form_search())
         root.bind("<F6>", lambda _e: self._move_focus(forward=True))
         root.bind("<Shift-F6>", lambda _e: self._move_focus(forward=False))
         root.protocol("WM_DELETE_WINDOW", self.on_close)
@@ -206,11 +209,12 @@ class WorkspaceApp:
                                      highlightbackground=p.border, highlightcolor=p.focus)
         except (AttributeError, tk.TclError):
             pass
-        if self.entry is not None and hasattr(self.entry, "apply_palette"):
-            try:
-                self.entry.apply_palette(p)
-            except tk.TclError:
-                pass
+        for screen in (self.entry, self.grid, self.preview):
+            if screen is not None and hasattr(screen, "apply_palette"):
+                try:
+                    screen.apply_palette(p)
+                except tk.TclError:
+                    pass
 
     def _apply_theme(self):
         self.palette = ui_theme.apply_theme(self.root, self.mode, self.accent)
@@ -315,6 +319,10 @@ class WorkspaceApp:
         self.show("Clients")
         try:
             self.client_tree.focus_set()
+            rows = self.client_tree.get_children()
+            if rows and not self.client_tree.selection():     # arrow keys and Enter do nothing until a row has the focus
+                self.client_tree.selection_set(rows[0])
+                self.client_tree.focus(rows[0])
         except tk.TclError:
             pass
         return "break"
@@ -392,6 +400,9 @@ class WorkspaceApp:
             self.section_g_button.pack_forget()
         self.entry = None
         self.hoa = None
+        self.grid = None
+        if self.preview is not None:
+            self.toggle_preview()
         self.entry_form = None
         self.entry_baseline = {}
         for child in self.form_host.winfo_children():
@@ -593,17 +604,17 @@ class WorkspaceApp:
         self.form_keys = []
         f.columnconfigure(1, weight=1)
         f.rowconfigure(0, weight=1)
-        left = ttk.Frame(f)
+        left = self.form_side = ttk.Frame(f)
         left.grid(row=0, column=0, sticky="ns", padx=(0, 10))
-        ttk.Label(left, text="Search forms or field names (wages, W-2, social security, retirement)",
+        ttk.Label(left, text="Search forms, boxes or words such as wages",
                   style="Muted.TLabel").pack(anchor="w", pady=(0, 3))
         self.form_filter = tk.StringVar(value="")
-        self.form_filter_entry = ttk.Entry(left, textvariable=self.form_filter, width=40)
+        self.form_filter_entry = ttk.Entry(left, textvariable=self.form_filter, width=34)
         self.form_filter_entry.pack(fill=tk.X, pady=(0, 5))
         self.form_filter.trace_add("write", lambda *_: self._render_form_list())
         list_frame = ttk.Frame(left)
         list_frame.pack(fill=tk.BOTH, expand=True)
-        self.form_list = tk.Listbox(list_frame, width=40, exportselection=False, activestyle="none",
+        self.form_list = tk.Listbox(list_frame, width=34, exportselection=False, activestyle="none",
                                     font=("Segoe UI", 10), relief="flat", highlightthickness=1,
                                     selectmode="browse")
         self.form_list.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -614,7 +625,7 @@ class WorkspaceApp:
         self.form_host = ttk.Frame(f)
         self.form_host.grid(row=0, column=1, sticky="nsew")
         bar = ttk.Frame(f)
-        bar.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(8, 0))
+        bar.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(8, 0))
         self.save_icon_canvas = tk.Canvas(bar, width=18, height=18, highlightthickness=0, bd=0,
                                           background=self._icon_palette_color("background", "#F8FAFC"))
         self.save_icon_canvas.pack(side=tk.LEFT, padx=(0, 4))
@@ -626,7 +637,68 @@ class WorkspaceApp:
         self.calc_button = ttk.Button(bar, text="Calculate...", command=self.open_calculation, state="disabled")
         self.calc_button.pack(side=tk.RIGHT)
         self.section_g_button = ttk.Button(bar, text="Section G components...  (Alt+G)", command=self.open_section_g)
+        self.preview_button = ttk.Button(bar, text="Live preview  (F8)", command=self.toggle_preview)
+        self.preview_button.pack(side=tk.RIGHT, padx=6)
+        self.list_button = ttk.Button(bar, text="Forms list", command=self.toggle_form_list)
+        self.root.bind("<F8>", lambda _e: self.toggle_preview())
         self.root.bind("<Alt-g>", lambda _e: self.open_section_g())
+
+    def toggle_preview(self):
+        """Switch the live preview on or off (F8)."""
+        if self.preview is not None:
+            self.preview.destroy()
+            self.preview = None
+            self.list_button.pack_forget()
+            self.form_side.grid()
+            self.frames["Forms"].columnconfigure(2, weight=0, uniform="")
+            self.frames["Forms"].columnconfigure(1, weight=1, uniform="")
+            self.preview_button.configure(text="Live preview  (F8)")
+        elif self.ws.store is None:
+            return self.say("Open a client first.", error=True)
+        else:
+            from taxora.ui.preview_panel import PreviewPanel
+            if self.current_screen != "Forms":
+                self.show("Forms")
+            f = self.frames["Forms"]
+            self.preview = PreviewPanel(f, self.ws, palette=self.palette, on_close=self.toggle_preview)
+            self.preview.grid(row=0, column=2, sticky="nsew", padx=(10, 0))
+            f.columnconfigure(1, weight=5, uniform="work")
+            f.columnconfigure(2, weight=4, uniform="work")
+            if self.root.winfo_width() < 1700:
+                self.form_side.grid_remove()               # the entry screen and the page need the room; Forms list brings it back
+                self.list_button.pack(side=tk.RIGHT)
+            self.preview_button.configure(text="Hide preview  (F8)")
+            self._preview_form(self.entry_form)
+
+    def toggle_form_list(self):
+        if self.form_side.winfo_ismapped():
+            self.form_side.grid_remove()
+        else:
+            self.form_side.grid()
+            self.form_filter_entry.focus_set()
+
+    def _preview_form(self, form, name=None):
+        """Point the preview at what is being edited; name is an entry field such as 1040:p1:1a."""
+        if self.preview is None or not form:
+            return
+        if name:
+            _form, page, line = name.split(":", 2)
+            self.preview.show(form, 0, int(page[1:]), line)
+        elif form.startswith("grid:"):
+            filled = [f for f, _line in self.grid.result.routed.get(form[5:], {})] if self.grid is not None else []
+            self.preview.show("8949" if form == "grid:8949" and filled else filled[0] if filled else self.ws.primary_form())
+        elif form in form_screens.TITLES:
+            self.preview.show(form)
+
+    def _follow_grid(self, row, part):
+        """The preview follows the grid's active cell to the line it reaches."""
+        if self.preview is None or self.grid is None:
+            return
+        from taxora.preview import entry_target
+        found = entry_target(self.grid.key, row, part, self.grid.result)
+        if found:
+            form, sheet, page, line = found
+            self.preview.show(form, sheet, page, line)
 
     def refresh_forms(self):
         self.all_forms = self.ws.forms()
@@ -643,6 +715,12 @@ class WorkspaceApp:
             # (W-2 box 1), "social security" finds line 6a, and so on.
             for form_key, _title, field_name, field_label in form_screens.find_fields(raw, limit=60):
                 self.form_matches.setdefault(form_key, (field_name, field_label))
+        for key, grid in entry_grids.GRIDS.items() if self.ws.grids_available() is True else ():
+            words = " ".join([grid.title, grid.item] + [p.label for p in grid.parts]).casefold()
+            if not needle or needle in words:
+                rows = len(self.ws.grid_rows(key))
+                self.form_keys.append("grid:" + key)
+                self.form_list.insert(tk.END, f"{grid.title}   ({rows})" if rows else grid.title)
         for item in self.all_forms:
             label = f"{item['title']}   ({item['entered']})" if item["entered"] else item["title"]
             title_hit = not needle or needle in label.casefold() or needle in item["form"].casefold()
@@ -666,6 +744,8 @@ class WorkspaceApp:
             if not selection:
                 return
             form = self.form_keys[selection[0]]
+        if form.startswith("grid:"):
+            return self.pick_grid(form[5:], focus)
         self._flush_entry()
         for widget in self.form_host.winfo_children():
             widget.destroy()
@@ -678,7 +758,7 @@ class WorkspaceApp:
             self.entry = ReturnEntryScreen(scroll.inner, tax_year=self.ws.year, sections=form_screens.sections_for(form),
                                            values=self.ws.values(form))
         self.entry.pack(fill=tk.BOTH, expand=True)
-        self.hoa = None
+        self.hoa = self.grid = None
         self.entry_form = form
         self.entry_baseline = dict(self.entry.values())
         if hasattr(self, "calc_button"):
@@ -702,7 +782,55 @@ class WorkspaceApp:
             self.form_title.configure(text=f"{form_screens.TITLES.get(form, form)}" + (f" · {entered} lines entered" if entered else ""))
         if focus:
             self.entry.focus_field(focus)
+        for name, widget in getattr(self.entry, "_entries", {}).items():
+            widget.bind("<FocusIn>", lambda _e, n=name, k=form: self._preview_form(k, n), add="+")
+        self._preview_form(form, focus)
         self._update_title()
+
+    def pick_grid(self, key, focus=None):
+        """Open a spreadsheet entry screen (W-2, 1099-R, sales and others)."""
+        from taxora.ui.grid_screen import GridScreen
+        self._flush_entry()
+        for widget in self.form_host.winfo_children():
+            widget.destroy()
+        self.entry = self.hoa = None
+        self.entry_baseline = {}
+        self.entry_form = "grid:" + key
+        self.grid = GridScreen(self.form_host, self.ws, key, palette=self.palette, on_change=self._grid_changed,
+                               on_jump=self._jump_line, say=self.say, scroller=_Scrolled, on_place=self._follow_grid)
+        self.grid.pack(fill=tk.BOTH, expand=True)
+        self.calc_button.configure(state="disabled")
+        self.section_g_button.pack_forget()
+        self.form_title.configure(text=entry_grids.GRIDS[key].title)
+        self._mark_form(self.entry_form)
+        if focus:
+            self.grid.focus_field(focus)
+        else:
+            self.grid.select(0, 0)
+        self._preview_form(self.entry_form)
+        self._update_title()
+
+    def _mark_form(self, key):
+        if key in self.form_keys:
+            index = self.form_keys.index(key)
+            self.form_list.selection_clear(0, tk.END)
+            self.form_list.selection_set(index)
+            self.form_list.see(index)
+
+    def _grid_changed(self):
+        if self.preview is not None:
+            self.preview.refresh()
+        self._last_save = None
+        self._schedule_autosave()
+        self._update_title()
+
+    def _jump_line(self, form, line):
+        if self.preview is not None:                       # with the preview open, the line is shown there and the grid stays
+            name = self.ws._grid_field(form, line)
+            return self._preview_form(form, name)
+        self._flush_entry()
+        self.refresh_forms()
+        self.pick_form(form, focus=self.ws._grid_field(form, line))
 
     def pick_hoa(self, focus=None):
         """Open the Form 1120-H qualification entry screen (HOA diagnostics targets)."""
@@ -714,7 +842,7 @@ class WorkspaceApp:
         scroll.pack(fill=tk.BOTH, expand=True)
         self.hoa = HoaScreen(scroll.inner, mode=None)
         self.hoa.pack(fill=tk.BOTH, expand=True)
-        self.entry = None
+        self.entry = self.grid = None
         self.entry_form = "hoa_1120h"
         if hasattr(self, "calc_button"):
             self.calc_button.configure(state="disabled")
@@ -778,10 +906,13 @@ class WorkspaceApp:
         ttk.Button(buttons, text="Calculate", style="Primary.TButton", command=go).pack(side=tk.RIGHT)
         win.bind("<Return>", go)
         win.bind("<Escape>", lambda _e: win.destroy())
+        self.root.eval(f"tk::PlaceWindow {win} widget {self.root}")   # Windows would put it in the corner of the screen
         win.grab_set()
         win.focus_set()
 
     def _flush_entry(self):
+        if getattr(self, "grid", None) is not None:
+            self.grid.flush()
         # Write back only what the preparer changed on this screen. Writing every widget would overwrite values that
         # reached the workspace another way (a calculation result, an import) while this screen was open.
         if self.entry is not None and self.entry_form:
@@ -797,6 +928,8 @@ class WorkspaceApp:
                 self._update_title()
 
     def _entry_changed(self):
+        if self.preview is not None:
+            self.preview.refresh()
         self._flush_entry()
         self._last_save = None
         self._schedule_autosave()
@@ -1222,10 +1355,11 @@ class WorkspaceApp:
 
 def main(folder, template_dir=None):
     root = tk.Tk()
+    if sys.platform == "win32" and getattr(sys, "frozen", False):
+        root.iconbitmap(default=sys.executable)     # the exe's own icon instead of Tk's feather
     WorkspaceApp(root, Workspace(folder, template_dir=template_dir))
     root.mainloop()
 
 
 if __name__ == "__main__":
-    import sys
     main(sys.argv[1] if len(sys.argv) > 1 else str(Path.home() / "Taxora"), sys.argv[2] if len(sys.argv) > 2 else None)

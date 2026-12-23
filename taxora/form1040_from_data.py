@@ -46,9 +46,9 @@ result are given, the Schedule A casualty amount must match.
 
 The Schedule A workpaper and the Schedule D path, with its leaves, are built for 2024 and 2025.
 
-Schedule C (`schedule_c`, the result of taxora.schedule_c.schedule_c for 2024 or 2025) supplies Schedule 1
+Schedule C (`schedule_c`, the result of taxora.schedule_c.schedule_c for 2024 to 2026) supplies Schedule 1
 line 3 from its line 31 net profit or loss; don't give Schedule 1 part1 line 3 as well. The
-Schedule C result must be for the same year (there is no 2026 workpaper). Schedule SE (`schedule_se`, the result of
+Schedule C result must be for the same year. Schedule SE (`schedule_se`, the result of
 taxora.schedule_se.schedule_se) supplies Schedule 1 line 15 from its line 13 (through the
 se_line13 option) and Schedule 2 line 4 from its line 12; don't enter Schedule 1 line 15,
 options.se_line13 or Schedule 2 line 4 as well. Build Schedule SE from the same Schedule C
@@ -189,13 +189,11 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
               "amounts directly (se_line13 may still be passed).")
     # 0. Schedule C and Schedule SE workpapers, when given.
     if schedule_c is not None:
-        _need(tax_year in (2024, 2025), "The Schedule C (Form 1040) workpaper is built for 2024 and 2025; enter "
-              "the reviewed Schedule 1 line 3 for another year.")
         _need(type(schedule_c) is dict, "schedule_c must be the result of taxora.schedule_c.schedule_c.")
         _need(schedule_c.get("tax_year", 2025) == tax_year,
               f"schedule_c must be a {tax_year} Schedule C result; build it with tax_year={tax_year}.")
         sc_keys = ("line3", "line4", "line5", "line7", "line27b", "line28", "line29", "line31")
-        if tax_year == 2024:
+        if tax_year != 2025:
             sc_keys += ("line27a",)
         _need(type(schedule_c) is dict and all(k in schedule_c for k in sc_keys),
               "schedule_c must be the result of taxora.schedule_c.schedule_c "

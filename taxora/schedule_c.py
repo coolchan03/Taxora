@@ -1,4 +1,4 @@
-"""Schedule C (Form 1040), 2024 and 2025: profit or loss from business, Parts I, II, III (COGS total), V.
+"""Schedule C (Form 1040), 2024 to 2026: profit or loss from business, Parts I, II, III (COGS total), V.
 
 Line numbers are from the printed 2025 Schedule C
 (https://www.irs.gov/pub/irs-prior/f1040sc--2025.pdf, sha256 ddf401dbe060467d39f90ad2abf645df1de31512821a150dc68a3882bbf19716).
@@ -22,6 +22,9 @@ other way round from 2025: 2024 line 27a is "Other expenses (from line 48)", fig
 `other_expenses`, and line 27b is the entered Form 7205 energy efficient commercial buildings
 deduction (`line27b`). In 2025 the entered Form 7205 amount is `line27a` and line 27b is figured.
 Passing the other year's keyword is refused. A 2024 result carries ``tax_year``.
+
+2026 (``tax_year=2026``): f1040sc--2026.pdf (sha256 cc44e7d1150e...), i1040sc--2026.pdf (sha256 e466cc94c38b...).
+Line 16b is now vehicle loan interest and 16c other interest; line 27a (Form 7205) and 27b (other expenses) are as in 2025.
 Review-only.
 """
 from decimal import Decimal
@@ -32,6 +35,10 @@ EXPENSE_LINES = ("8","9","10","11","12","13","14","15","16a","16b","17","18","19
                  "21","22","23","24a","24b","25","26")
 PRINTED_OTHER_EXPENSE_ROWS = 9  # Schedule C (2025) page 2, Part V items 1-9
 AMORTIZATION_DESCRIPTION = "Amortization from Form 4562, line 44"
+
+
+EXPENSE_LINES_BY_YEAR = {2024: EXPENSE_LINES, 2025: EXPENSE_LINES,
+                         2026: EXPENSE_LINES[:10] + ("16c",) + EXPENSE_LINES[10:]}  # 2026 adds line 16c
 
 
 class ScheduleCError(ValueError):
@@ -59,15 +66,15 @@ def _cogs_part3(p):
 def schedule_c(*, gross_receipts, returns, other_income, cogs, expenses,
                line27a=None, other_expenses, home_office, vehicle=None, form8829=False, part3=None,
                form4562_amortization=None, tax_year=2025, line27b=None) -> dict:
-    if type(tax_year) is not int or tax_year not in (2024, 2025):
-        raise ScheduleCError(f"Schedule C is not built for tax year {tax_year!r}; use 2024 or 2025.")
+    if type(tax_year) is not int or tax_year not in EXPENSE_LINES_BY_YEAR:
+        raise ScheduleCError(f"Schedule C is not built for tax year {tax_year!r}; use 2024, 2025 or 2026.")
     if form4562_amortization is not None and tax_year != 2025:
         raise ScheduleCError(
             f"Form 4562 Part VI/Section C amortization is not verified for tax year {tax_year!r}. "
             "Use the 2025 pinned Schedule C inputs.")
     # The entered Form 7205 line is 27a on the 2025 form and 27b on the 2024 form.
-    energy_line, wrong_line = ("27a", "27b") if tax_year == 2025 else ("27b", "27a")
-    energy, wrong = (line27a, line27b) if tax_year == 2025 else (line27b, line27a)
+    energy_line, wrong_line = ("27a", "27b") if tax_year >= 2025 else ("27b", "27a")
+    energy, wrong = (line27a, line27b) if tax_year >= 2025 else (line27b, line27a)
     if wrong is not None:
         raise ScheduleCError(f"Line {wrong_line} is figured from other_expenses on the {tax_year} Schedule C; "
                              f"the Form 7205 deduction is line {energy_line}.")
@@ -107,10 +114,11 @@ def schedule_c(*, gross_receipts, returns, other_income, cogs, expenses,
     line5 = line3 - line4
     line6 = _amt(other_income, "line 6 other income")
     line7 = line5 + line6
+    expense_lines = EXPENSE_LINES_BY_YEAR[tax_year]
     for k in expenses:
-        if k not in EXPENSE_LINES:
+        if k not in expense_lines:
             raise ScheduleCError(f"Unknown Schedule C expense line {k!r}.")
-    exp_total = sum((_amt(expenses.get(k, "0"), f"line {k}") for k in EXPENSE_LINES), Decimal("0"))
+    exp_total = sum((_amt(expenses.get(k, "0"), f"line {k}") for k in expense_lines), Decimal("0"))
     energy_v = _amt(energy, f"line {energy_line}")
     other_v = sum((_amt(v, f"Part V {name}") for name, v in other_expenses), Decimal("0"))
     line28 = exp_total + energy_v + other_v
@@ -130,7 +138,7 @@ def schedule_c(*, gross_receipts, returns, other_income, cogs, expenses,
            "line28": f(line28), "line29": f(line29), "line31": f(line31)}
     if tax_year != 2025:
         out["tax_year"] = tax_year
-        out["line27b"] = f(energy_v)
+        out[f"line{energy_line}"] = f(energy_v)
     if extras is not None:
         out["form4562_amortization"] = extras
     return out

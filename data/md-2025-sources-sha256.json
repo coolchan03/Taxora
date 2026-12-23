@@ -12,6 +12,30 @@
       "url": "https://www.marylandcomptroller.gov/content/dam/mdcomp/tax/instructions/2025/resident-booklet.pdf",
       "bytes": 2860595,
       "sha256": "17bc9f77e055c0570daee8840921e635b1b0952a39d54f28e33516699b9b6ba5"
+    },
+    {
+      "file": "nonresident-booklet.pdf",
+      "url": "https://www.marylandcomptroller.gov/content/dam/mdcomp/tax/instructions/2025/nonresident-booklet.pdf",
+      "sha256": "6374472b22453e0ececf5396fe9e1603f64eaa32f7869e5c1c1fa05b9fecf631",
+      "bytes": 2375509
+    },
+    {
+      "file": "505.pdf",
+      "url": "https://www.marylandcomptroller.gov/content/dam/mdcomp/tax/forms/2025/505.pdf",
+      "sha256": "e042f70a30672aaffc72b6f43f547c8a60d4653e005d5eae664c42c0f2dc579a",
+      "bytes": 362726
+    },
+    {
+      "file": "md500.pdf",
+      "url": "https://www.marylandcomptroller.gov/content/dam/mdcomp/tax/forms/2025/500.pdf",
+      "sha256": "a0bc1f3a424ced2bb532d1950ad726a7b32b73ee34c9e41728df4d30af874134",
+      "bytes": 277650
+    },
+    {
+      "file": "md510.pdf",
+      "url": "https://www.marylandcomptroller.gov/content/dam/mdcomp/tax/forms/2025/510.pdf",
+      "sha256": "5169a5d43ee9ffa116e7e84f0fe9239aa043798bc4657b91e4c553c76ca3c68d",
+      "bytes": 1263927
     }
   ]
 }

@@ -7,6 +7,8 @@ Status: **none** (no module), **record only** (required entries checked, nothing
 
 Update (branch work/print-screens): 2025 forms with a title in `taxora.form_screens.NICHE_TITLES` now have a generic entry screen and official-PDF printing. The screens collect and print only; they are not wired to the calculation modules. The Status and Note columns below predate this.
 
+Note 2026-12-23: some forms (1041-A, 1041-V, 5227, 1120-C, F, FSC, IC-DISC, L) have two rows; the "calc only" row is current and the "none" row is stale. With the stale rows removed, only 706 Schedule P and 8980 (deferred by the owner) and 8813 (blocked source) have no module. No printing or screen was added for niche forms in this pass.
+
 ## Estates, trusts, gift and GST
 
 | Form | Status | Source pin | Note |
