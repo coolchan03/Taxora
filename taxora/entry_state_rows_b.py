@@ -20,6 +20,7 @@ ROWS = (
     ("NJ", "NJ-1040NR", "nj_1040nr", "compute_1040nr"), ("NJ", "NJ-1040NR Part II", "nj_1040nr", "allocate_wages"),
     ("NJ", "NJ-2450", "nj_nj1040", "excess_contributions"),
     ("NJ", "CBT-100", "nj_cbt", "compute_cbt100"), ("NJ", "CBT-100S", "nj_cbt", "compute_cbt100s"),
+    ("CT", "CT-1120", "ct_business", "compute_ct1120"), ("CT", "CT-1065/CT-1120SI", "ct_business", "compute_ct1065"),
     ("CT", "CT-1040NR/PY", "ct_1040nrpy", "compute_ct1040nrpy"),
     ("WI", "Form 1NPR", "wi_form1npr", "compute_form1npr"), ("WI", "Schedule H", "wi_schedules", "compute_schedule_h"),
     ("SC", "SC1040 with Schedule NR", "sc_schedule_nr", "compute_sc1040_nr"),
