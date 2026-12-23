@@ -38,6 +38,7 @@ Item, what is done, what is left. "Printed" means the map was built and every re
 | C17 | CO | DR 0112 with Schedule RF, DR 0106 with Part V, DR 0106CR and Colorado K-1 DR 0106K. Printed and looked at | DR 0112CR (404), DR 1366, 1370, 1330, 0619, 1305G and 0205 not built; amounts are entered |
 | C20 | OR | OR-20, OR-20-INC, OR-20-S with Schedules SM and ES, OR-65 with Schedule I, OR-AP, OR-ASC-CORP. Printed and looked at | OR-21 calculated, no blank posted (online filing only); OR-21-MD, OR-21-AP, OR-20-INS, OR-FCG-20, OR-37, OR-PI, OR-24, OR-AF; amounts are entered |
 | C28 | KS | K-120 with Part I credits, K-120AS, K-120S with the entity election, K-120S AS. Printed and looked at | K-121, K-121S, K-120EX, K-120EL, K-220; partner tables of K-120S by hand; the small 20A-C and 21A-C percents are not stamped |
+| C30 | DE | CIT-TAX with Schedules 1 to 4B, SCT-RTN with Schedule 1, SCT-SSA, SCT-SSR, PRT-RTN with Schedule 2. Printed and looked at | BUS-CRS, CIT-SCH, SCT-TAX, CMP-TAX, DE Schedule K-1; amounts are entered |
 
 ## Requests for workstream A (files C may not edit)
 
