@@ -1,6 +1,8 @@
 # What is missing, and why (as of v1.0.7)
 
 Written 2026-12-22. "Why" is one of: **not built**, **blocked source**, **not published**, **needs you**, **not verified**.
+**The current to-do list is `docs/WHAT_IS_LEFT.md`.** Sections below date from v1.0.7; the state section is out of date.
+
 Detail and IDs live in `KNOWN_ISSUES.md`; this is the map.
 
 ## 1. Federal 2025 (the supported scope)
