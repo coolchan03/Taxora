@@ -2,6 +2,7 @@
 // The APK is the shipped file, unchanged: no test hook, not debuggable, no permissions. The page can be inspected only
 // because Google's emulator images are "userdebug" systems, where Android turns WebView inspection on for every app.
 // System screens (file picker, print) are read and tapped from outside through adb. Synthetic data only.
+import { type1040 } from "../../web/tests/type_1040.mjs";
 import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -96,11 +97,7 @@ async function calculate1040(page) {
   const data = JSON.parse(readFileSync(`${ROOT}web/tests/case_1040.json`, "utf8"));
   const desktop = JSON.parse(execFileSync(PYTHON, [`${ROOT}web/tests/desktop_1040.py`], { encoding: "utf8" })).result.form1040;
   await go(page, "calc");
-  await page.selectOption("[name=filing_status]", data.filing_status);
-  for (const [line, value] of Object.entries(data.lines)) await page.fill(`[name=line_${line}]`, value);
-  const { filing_status, tax_year, itemized, lines, ...extra } = data;
-  await page.click("text=Schedules and worksheets (JSON)");
-  await page.fill("[name=advanced]", JSON.stringify(extra));
+  await type1040(page, data);
   await page.click("#calc-run");
   await page.waitForSelector("#calc-out table");
   for (const [line, amount] of Object.entries(desktop)) {
