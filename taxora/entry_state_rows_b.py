@@ -25,6 +25,8 @@ ROWS = (
     ("WI", "Form 4", "wi_business", "compute_wi4"), ("WI", "Form 5S", "wi_business", "compute_wi5s"), ("WI", "Form 3", "wi_business", "compute_wi3"),
     ("WI", "Form 1NPR", "wi_form1npr", "compute_form1npr"), ("WI", "Schedule H", "wi_schedules", "compute_schedule_h"),
     ("SC", "SC1120", "sc_business", "compute_sc1120"), ("SC", "SC1120S", "sc_business", "compute_sc1120s"), ("SC", "SC1065", "sc_business", "compute_sc1065"),
+    ("IA", "IA 1120", "ia_business", "compute_ia1120"), ("IA", "IA 1120S", "ia_business", "compute_ia1120s"),
+    ("IA", "IA 1065", "ia_business", "compute_ia1065"),
     ("SC", "SC1040 with Schedule NR", "sc_schedule_nr", "compute_sc1040_nr"),
     ("VA", "Form 763", "va_form763", "compute_763"), ("VA", "Form 760PY", "va_760py", "compute_760py"),
     ("RI", "RI-1040NR", "ri_schedules", "compute_ri1040nr"), ("RI", "RI-1040NR wage days", "ri_schedules", "allocate_wages"),
