@@ -38,7 +38,7 @@ class DcTests(unittest.TestCase):
 
     def test_refusals(self):
         base = dict(filing_status="single", federal_agi="1000", reviewed=True)
-        for kw in (dict(reviewed=False), dict(filing_status="x"), dict(part_year_or_nonresident=True),
+        for kw in (dict(reviewed=False), dict(filing_status="x"), dict(residency="nonresident"),
                    dict(age_or_blind_boxes=3), dict(federal_eic_with_child="1", eic_without_child="1")):
             with self.assertRaises(ValueError, msg=str(kw)):
                 compute_d40(**dict(base, **kw))
