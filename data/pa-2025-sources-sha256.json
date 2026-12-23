@@ -66,6 +66,12 @@
       "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/2025/2025_pa-40ue.pdf",
       "bytes": 684918,
       "sha256": "4e953c03cea74e9134724fac863ccf94ae3d0be2884a01777dcbbbb7c9bda7a8"
+    },
+    {
+      "file": "clgs-32-1.pdf",
+      "url": "https://dced.pa.gov/download/gclgs-32-1-2016f-pdf/?ind=1713561798314&filename=gclgs-32-1-2024.pdf&wpdmdl=57777&refresh=6b2bd6251f1f01798034981",
+      "bytes": 454064,
+      "sha256": "92aaa92cf0b0df342b67d86c2fe5ed44e48d72f96c66851615e7be58b12f346f"
     }
   ]
 }

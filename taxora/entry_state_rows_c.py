@@ -20,6 +20,7 @@ ROWS = (
     ("KY", "Schedule A", "ky_schedules", "compute_schedule_a"),
     ("KY", "Schedule ITC", "ky_schedules", "compute_schedule_itc"),
     ("KY", "Form 8863-K", "ky_schedules", "compute_8863k"),
+    ("KY", "Form OL-D", "ky_local", "compute_ol_d"),
     ("NM", "PIT-ADJ", "nm_schedules", "compute_pit_adj"),
     ("NM", "PIT-RC", "nm_schedules", "compute_pit_rc"),
     ("NM", "PIT-B", "nm_schedules", "compute_pit_b"),
@@ -116,5 +117,8 @@ ROWS = (
     ("PA", "Schedule SP", "pa_schedules", "compute_schedule_sp"),
     ("PA", "Schedule T", "pa_schedules", "compute_schedule_t"),
     ("PA", "Schedule UE", "pa_schedules", "compute_schedule_ue"),
+    ("PA", "CLGS-32-1", "pa_local", "compute_clgs_32_1"),
+    ("PA", "CLGS-32-1 worksheets", "pa_local", "compute_clgs_32_1_worksheets"),
+    ("PA", "Local services tax", "pa_local", "compute_local_services_tax"),
 )
 UNVERIFIED = frozenset({"MO Kansas City RD-109"})
