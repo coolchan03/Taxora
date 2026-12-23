@@ -25,6 +25,7 @@ ROWS = (
     ("WI", "Form 4", "wi_business", "compute_wi4"), ("WI", "Form 5S", "wi_business", "compute_wi5s"), ("WI", "Form 3", "wi_business", "compute_wi3"),
     ("WI", "Form 1NPR", "wi_form1npr", "compute_form1npr"), ("WI", "Schedule H", "wi_schedules", "compute_schedule_h"),
     ("SC", "SC1120", "sc_business", "compute_sc1120"), ("SC", "SC1120S", "sc_business", "compute_sc1120s"), ("SC", "SC1065", "sc_business", "compute_sc1065"),
+    ("WA", "Capital gains tax", "wa_capital_gains", "compute_wa_capital_gains"),
     ("DC", "Form D-20", "dc_business", "compute_dc20"), ("DC", "Form D-30", "dc_business", "compute_dc30"),
     ("DC", "Form D-65", "dc_business", "compute_dc65"), ("DC", "Form D-40B", "dc_business", "compute_dc40b"),
     ("NE", "Form 1120N", "ne_business", "compute_ne1120n"), ("NE", "Form 1120-SN", "ne_business", "compute_ne1120sn"),

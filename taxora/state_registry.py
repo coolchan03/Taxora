@@ -30,7 +30,7 @@ NO_INDIVIDUAL_INCOME_TAX_2025 = {
     "NH": ("The Interest and Dividends Tax is repealed for taxable periods beginning after December 31, 2024; "
            "no tax on wages (unverified)."),
     "SD": "No individual income tax (unverified).",
-    "WA": "No wage income tax, but a separate capital gains excise tax exists and is not built (unverified).",
+    "WA": "No wage income tax (unverified). The capital gains tax is calculated separately; its return is filed only online.",
     "WY": "No individual income tax (unverified).",
 }
 
