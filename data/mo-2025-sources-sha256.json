@@ -144,6 +144,12 @@
       "url": "https://dor.mo.gov/forms/MO-MS%20PTE_2025.pdf",
       "bytes": 1160581,
       "sha256": "fed475b4cce3ebb8137b6e09c1940b010db01111b089a2992980cc5d24f5edf5"
+    },
+    {
+      "file": "MO-1041.pdf",
+      "url": "https://dor.mo.gov/forms/MO-1041_2025.pdf",
+      "bytes": 887828,
+      "sha256": "79b7d4250bf5198dfa4be5ed1ea35d346f26fdd8683d41cf91f43e549ab74ba5"
     }
   ]
 }

@@ -36,7 +36,37 @@ Item, what is done, what is left. "Printed" means the map was built and every re
 | C13 (business) | AZ | Form 120 with Schedules A-D, Form 120S and Form 165 with the elective entity tax, and the shared apportionment schedule. Printed and looked at | Forms 300, 220/PTE, 51, Schedules ACA and MSP, worksheet pages, owner lists and K-1s not built; their amounts are entered |
 | C16 | MO | MO-1120, MO-MS, MO-C, MO-1120S and MO-1065 with the owner page, MO-MSS, MO-NRS, MO-NRP, MO-PTE, MO-MS PTE. Printed and looked at | Schedule PTE-BD, MO-NAI, MO-2220, MO-5090 and the MO-PTE member page not built; amounts are entered |
 | C17 | CO | DR 0112 with Schedule RF, DR 0106 with Part V, DR 0106CR and Colorado K-1 DR 0106K. Printed and looked at | DR 0112CR (404), DR 1366, 1370, 1330, 0619, 1305G and 0205 not built; amounts are entered |
-| C20 | OR | OR-20, OR-20-INC, OR-20-S with Schedules SM and ES, OR-65 with Schedule I, OR-AP, OR-ASC-CORP. Printed and looked at | OR-21 and OR-21-MD (form file not found, see BLOCKERS.md); OR-20-INS, OR-FCG-20, OR-37, OR-PI, OR-24, OR-AF; amounts are entered |
+| C20 | OR | OR-20, OR-20-INC, OR-20-S with Schedules SM and ES, OR-65 with Schedule I, OR-AP, OR-ASC-CORP. Printed and looked at | OR-21 calculated, no blank posted (online filing only); OR-21-MD, OR-21-AP, OR-20-INS, OR-FCG-20, OR-37, OR-PI, OR-24, OR-AF; amounts are entered |
+| C28 | KS | K-120 with Part I credits, K-120AS, K-120S with the entity election, K-120S AS. Printed and looked at | K-121, K-121S, K-120EX, K-120EL, K-220; partner tables of K-120S by hand; the small 20A-C and 21A-C percents are not stamped |
+| C30 | DE | CIT-TAX with Schedules 1 to 4B, SCT-RTN with Schedule 1, SCT-SSA, SCT-SSR, PRT-RTN with Schedule 2. Printed and looked at | BUS-CRS, CIT-SCH, SCT-TAX, CMP-TAX, DE Schedule K-1; amounts are entered |
+| C32 | WV | CIT-120 with Schedules 1, 2, B, B-1; CIT-120APT; CIT-120TC; PTE-100 with Schedules A, B, B-1; PTE-100APT; PTE-100TC. Printed and looked at | Schedules UB and UB-CR (combined groups), C, D, NOL, SP by hand; each credit schedule; amounts are entered |
+| C9 | OH | IT 4738, IT 1140 (pass-through and trust), Columbus BR-25, RITA Form 27, CCA 120-17-BR with apportionment and loss schedules, calculated and printed | IT 4708 composite, IT K-1, CAT; financial institution worksheet; Cincinnati, Toledo, Dayton and Akron business returns |
+| C35 | FL | F-1120 Schedules I to V and R (with III-D) and Form F-2220, calculated and printed | F-1120X, F-1120A, F-7004, F-1158Z; Florida interest rate is entered |
+| C36 | TN | FAE 170 Schedules D, E, J, J1 to J4, K, M, N, N1, O, P, R and T calculated from the official instructions | printing (blank FAE 170 refused with 403); Schedules F2, 170NC, 170SF, X; FAE 173, FAE 174 |
+| C26 | OK | Forms 512, 512-S, 514 and 514-PT with apportionment and the 512 accrued tax; printed (the state takes them electronically) | consolidated 512-TI, 587-PTE elections, loss carryover schedules, late interest entered |
+| C34 | NM | Form CIT-1 with Schedules CIT-A, CIT-B and CIT-C, calculated from the official instructions (no print) | the CIT-1 form for printing, the PTE return, CIT-CR credits |
+| C37 | CO, NJ, AL, CA, WV, NY local | Denver occupational tax worksheet (self-employed and small employers); the other places are in the table below | nothing else an individual or small business files with an income tax return |
+| Blockers | all | Rechecked at the end of pass 2: Oklahoma 512 family found and built; the other 403 hosts still refuse | - |
+
+## Other local income and payroll taxes (C37)
+
+Rates from official pages where marked; the others come from a search summary or payroll guides and are UNVERIFIED.
+
+| Place | Rate and base | Who files | Built |
+|---|---|---|---|
+| Birmingham and 24 other Alabama places (Alabama League of Municipalities table, a survey) | percent of gross pay: 0.5 Red Bay, 0.75 Goodwater, 1.5 Opelika, 2 Attalla, Gadsden, Glencoe, Rainbow City, Southside, Tuskegee, 1 the rest | the employer withholds; no yearly individual return found | no |
+| Newark NJ (city page 403; UNVERIFIED) | 1 percent of payroll over 2,500 dollars a quarter, paid by the employer | employer, quarterly | no |
+| Jersey City NJ (city page) | 1 percent of gross payroll from 2,500 dollars a quarter; pay of city residents is exempt | employer, quarterly | no |
+| San Francisco CA (city treasurer, search extract) | gross receipts tax; from 2025 most businesses with city receipts of 5 million dollars or less owe and file nothing; commercial rents have a lower limit | business over the limit | no |
+| Denver CO (city FAQ page) | 5.75 dollars a month per employee earning 500 dollars, plus 4 dollars a month for the business, also for each owner | business; a sole owner once a year | yes |
+| Aurora CO (city page, search extract) | ended for 2025 | nobody | - |
+| Glendale, Greenwood Village, Sheridan CO (payroll guides, UNVERIFIED) | flat 5, 2 and 3 dollars a month from each side | employer | no |
+| West Virginia cities (city pages and a university list, partly UNVERIFIED) | flat weekly fee: Charleston 3.00, Morgantown 3.00, Parkersburg 2.50, Wheeling 2.00, Weirton 2.00, Huntington 5.00 dollars | the employer withholds; self-employed people pay the city | no |
+| New York MCTMT, self-employed | 0.60 percent (Zone 1) and 0.34 percent (Zone 2) of net earnings when a zone is over 50,000 dollars | on Form IT-201 or IT-203 | yes, by the New York stream (`state_ny_city_taxes.mctmt`) |
+| Pass 3 (fiduciary) | PA, MO, OK | PA-41; MO-1041 with the adjustment, the allocation and the federal tax deduction; OK Form 513 (all 1,611 rows of its tax table checked). Printed and looked at | PA-41 schedules, Form MO-NRF, OK 513-NR; the fiduciary returns of IN, OH, AZ, CO, OR, KY, KS, DE, WV and NM |
+| Pass 3 (claims) | KS | K-40H, K-40PT, K-40SVR property tax refund claims and Schedule K-210. Printed and looked at | claims for a person who died in 2025, installments paid late; the claim files carry a 'do not submit photocopies' watermark: review copies only |
+| Pass 3 (credits) | OK | Forms 538-S, 538-H and 511-EIC (all 9,088 amounts of its table checked against the official one). Printed and looked at | 511-CR, 573, 576 and 578 amounts are entered |
+| Blockers | all | Rechecked at the end of pass 3: every 403 and 404 listed in BLOCKERS.md still stands; no new secondary source | - |
 
 ## Requests for workstream A (files C may not edit)
 

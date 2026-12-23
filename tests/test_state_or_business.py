@@ -49,6 +49,13 @@ class OregonBusinessTests(unittest.TestCase):
         r = run(s.compute_or_asc_corp, line_a1=100, line_a2=7, line_a3=101, line_a4=3, line_d1=800, line_d2=50, line_d4=20, line_d5=801, line_d7=9, line_d8=9)
         self.assertEqual((r["a21"], r["d21"], r["c7"]), (10, 29, 0))
 
+    def test_or_21(self):
+        # The two examples of the instructions: 425,000 gives 39,825; 180,000 gives 16,200.
+        r = run(s.compute_or_21, line_6=400000, line_10=25000, line_24=35000, line_27=352)
+        self.assertEqual([r[k] for k in ("22", "23", "25", "30")], [425000, 39825, 4825, 5177])
+        r = run(s.compute_or_21, line_6=360000, line_24=16300, line_32=40, apportioned=True, oregon_percent="50")
+        self.assertEqual([r[k] for k in ("23", "26", "31", "33")], [16200, 100, 100, 60])
+
     def test_refusals(self):
         for function, values, words in (
             (s.compute_or_ap, {}, "line 22b"),
@@ -68,6 +75,9 @@ class OregonBusinessTests(unittest.TestCase):
             (s.compute_or_20_s, {"line_9": 5}, "line 8"),
             (s.compute_or_20_s, {"line_15": 5}, "above the minimum tax"),
             (s.compute_or_65, {"line_8b": 5}, "go together"),
+            (s.compute_or_21, {"line_6": -5}, "not filed when line 22"),
+            (s.compute_or_21, {"line_6": 5, "line_17": 5}, "line 21 equals line 17"),
+            (s.compute_or_21, {"line_6": 5, "line_32": 5}, "refund on line 31"),
             (s.compute_or_asc_corp, {"line_a1": 5, "line_a2": 5}, "three digits"),
             (s.compute_or_asc_corp, {"line_d4": 5}, "credit available"),
         ):
