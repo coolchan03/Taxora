@@ -19,9 +19,10 @@ or printing covers only Form 1040 and a few schedules.
 - Printing: added visually checked maps for Forms 4137, 4684, 4952, 5695, 6252, 8606, 8824, 8880, 8919, 8959 and
   page 1 of 1065, 1120-S, 1120-H. `print_2026.calculation_review` makes a review copy.
 - Screens: `python -m taxora entry-2026` (`taxora/screens_2026.py`). Entries are not saved.
-- Not built: these calculators (other than 8889) do not flow into Form 1040 or a business return; Forms 8801, 8941,
-  8993 (the 2026 form is substantially new), 461, 4970, 4835, 2441, 5329, 8829, 8839, 8582, 8962, 3468 and 3800
-  have no 2026 calculation; no 2026 niche or state returns.
+- Calculators added 2026-12-23: Forms 2441, 461, 4835, 4970, 5329, 8582, 8801, 8829, 8839, 8941 and Schedules B, C, E Part I
+  and F (tests/test_year_2026_calculators.py). Schedule C feeds Form 1040; no screens or print maps for any of them.
+- Not built: these calculators (other than 8889 and Schedule C) do not flow into Form 1040 or a business return; Forms 8993
+  (the 2026 form is substantially new), 8962, 3468 and 3800; no 2026 niche or state returns.
 
 ## 2026 sources available now
 
@@ -38,9 +39,11 @@ Finished 2026 forms/instructions now pinned include:
   K-2/K-3, 1120-F/H/FI/FM3/FP/POL, 1041, 1041 K-1, 2441, 3468, 3800, 461,
   4835, 4952, 4970, 5329, 5471, 6251, 8582, 8829, 8839, 8863, 8865, 8889,
   8959, 8960, 8962, 990 schedules, 706-GSD/GST/SJ, 709.
-- Instructions: 2026 i1040s8 (Schedule 8812), i1040sb, i1040sc, i1040se,
+- Instructions: 2026 i1040sb, i1040sc, i1040se,
   i1040sf, i1040sh, i1040sj, i1040sr, i1040sse, i1041si, i1041sk1,
-  i1120pol, i2441, i4562, i709, i8582, i8839, i8863, i8865, i8865k23, i8995.
+  i1120pol, i2441, i4562, i709, i8582, i8801, i8829, i8839, i8865, i8865k23, i8941, i461, i5695.
+  Corrected 2026-12-23: i1040s8, i8863, i8995 and i4562 had been listed as 2026 but irs.gov serves the 2025
+  text under those names; they are no longer pinned as 2026.
 - Publication 1040 (2026), Tax and Earned Income Credit Tables, and
   Publication 915 (2026).
 - Rev. Proc. 2025-32 (2026 inflation adjustments).
