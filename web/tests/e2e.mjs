@@ -157,7 +157,41 @@ async function clientsAndEntry(browser) {
   console.log("ok clients: encrypted at rest, unlock, refusal, export, delete, import, one tab");
 }
 
-const suites = [calcMatchesDesktop, clientsAndEntry];
+async function printing(browser) {
+  for (const size of Object.keys(SIZES)) {
+    const { context, page } = await open(browser, size);
+    await go(page, "clients");
+    await fillClient(page);
+    await page.fill('[name="1040:p1:1z"]', "120000");
+    await page.click("#save-screen");
+    await page.waitForSelector("text=Saved, encrypted");
+    await go(page, "print");
+    await page.waitForSelector("#make-pdf");
+    await page.click("#make-pdf");
+    await page.waitForSelector("#save-pdf, #print-out .refusal", { timeout: 90000 });
+    await shot(page, `print-${size}`);
+    const [download] = await Promise.all([page.waitForEvent("download"), page.click("#save-pdf")]);
+    const path = `${SHOTS}/return-${size}.pdf`;
+    await download.saveAs(path);
+    execFileSync(PYTHON, [`${WEB}tests/desktop_print.py`, path], { stdio: "inherit" });
+    await context.close();
+  }
+  console.log("ok printed PDF equals the desktop Workspace print");
+}
+
+async function offline(browser) {
+  const { context, page } = await open(browser, "phone");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await context.setOffline(true);
+  await page.reload();
+  await page.waitForSelector("body[data-ready='1']", { timeout: 180000 });
+  await go(page, "clients");
+  await fillClient(page);
+  await context.close();
+  console.log("ok reload and client creation work offline");
+}
+
+const suites = [calcMatchesDesktop, clientsAndEntry, printing, offline];
 
 let failed = null;
 const browser = await playwright.chromium.launch();

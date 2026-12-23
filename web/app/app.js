@@ -2,8 +2,9 @@ import { send, rpc, h, refusal } from "./ui.js";
 import { calcView } from "./calc.js";
 import { clientsView } from "./clients.js";
 import { entryView } from "./entry.js";
+import { printView } from "./print.js";
 
-const VIEWS = [["clients", "Clients", clientsView], ["entry", "Entry", entryView], ["calc", "1040", calcView]];
+const VIEWS = [["clients", "Clients", clientsView], ["entry", "Entry", entryView], ["print", "Print", printView], ["calc", "1040", calcView]];
 const main = document.getElementById("main");
 const nav = document.getElementById("nav");
 

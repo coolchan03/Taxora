@@ -18,6 +18,7 @@ async function boot() {
   py.runPython("import sys; sys.path.insert(0, '/app')");
   api = py.pyimport("taxora_web");
   py.pyimport("web_clients");
+  py.pyimport("web_print");
   return { build, storage: await openStorage() };
 }
 
@@ -79,7 +80,7 @@ async function sync() {
   for (const [name, sha] of now) saved.set(name, sha);
 }
 
-const CLIENT_METHODS = /^(list_clients|create_client|open_client|lock|delete_client|change_password|import_client|screen|save_screen|calculate_screen|apply_1040|audit)$/;
+const CLIENT_METHODS = /^(list_clients|create_client|open_client|lock|delete_client|change_password|import_client|screen|save_screen|calculate_screen|apply_1040|audit|print_choices|print_return)$/;
 
 const ops = {
   boot,

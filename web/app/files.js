@@ -19,3 +19,7 @@ export function base64(bytes) {
   for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
   return btoa(text);
 }
+
+export function printFile(name, bytes) {
+  window.TaxoraAndroid.printPdf(name, base64(bytes));
+}
