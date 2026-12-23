@@ -236,11 +236,6 @@ def _central(module):
                                     ("receipts_everywhere", "Gross receipts, everywhere"))}
     if name == "ia_1040":
         return {"tuition_expenses": values("Tuition and textbook expense, one row per dependent")}
-    if name == "il_il1040":
-        nested = ("filing_status", "federal_agi", "tax_line_14", "other_state_line_15", "nonresident")
-        return {"nr": call(module.__name__, "schedule_nr", ("base_income_line_9", "exemption_line_10")),
-                "icr": call(module.__name__, "schedule_icr", nested),
-                "eitc_inputs": call(module.__name__, "il_eitc", ("nr_decimal",))}
     if name == "mo_1040":
         return {k: pair(*_COLUMNS) for k in ("additions", "subtractions", "modification", "resident_credit", "other_taxes")}
     if name == "nc_d400":

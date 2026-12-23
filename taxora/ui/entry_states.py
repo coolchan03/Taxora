@@ -5,6 +5,7 @@ back when the form is chosen again. Opened alone, entries are cleared when the w
 Keyboard: Tab moves between fields, Ctrl+Enter calculates, Ctrl+S saves.
 """
 import tkinter as tk
+from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from taxora import entry_state_tables, entry_states
@@ -215,27 +216,30 @@ class StateScreen(ttk.Frame):
         self.status.configure(text="Calculated. " + entry_states.FORMS[self.key].label + note)
 
     def print_form(self):
-        data = print_states.printable(self.key)
-        if data is None or self.result is None:
+        if self.key is None or self.result is None or print_states.printable(self.key) is None:
             return
-        template = filedialog.askopenfilename(parent=self, title=f"Choose the blank official PDF: {data['file']}",
-                                              filetypes=[("PDF", "*.pdf")])
-        if not template:
+        names = ", ".join(part["file"] for part in print_states.needed(self.key, self.result))
+        folder = filedialog.askdirectory(parent=self, title=f"Choose the folder with the blank official PDFs: {names}")
+        if not folder:
             return
         target = filedialog.asksaveasfilename(parent=self, title="Save the review copy to a new file",
                                               defaultextension=".pdf", filetypes=[("PDF", "*.pdf")])
         if not target:
             return
         try:
-            pdf, printed = print_states.fill(self.key, template, self.result)
+            pdf, printed, missing = print_states.fill_set(self.key, sorted(Path(folder).glob("*.pdf")), self.result)
             with open(target, "xb") as handle:
                 handle.write(pdf)
         except (ValueError, OSError) as exc:
             messagebox.showerror("State form", str(exc), parent=self)
             return
-        missed = sorted(set(print_states.line_values(self.result)) - set(printed))
-        self.status.configure(text=f"Saved a review copy with {len(printed)} amounts. Names, check boxes and schedules "
-                              "are blank." + (f" Copy by hand: {', '.join(missed)}." if missed else ""))
+        done = "; ".join(f"{name} ({len(lines)} amounts)" for name, lines in printed.items())
+        first = print_states.printable(self.key)
+        main = printed.get(first.get("title") or first["file"], ())
+        missed = sorted(set(print_states.line_values(self.result)) - set(main))
+        self.status.configure(text=f"Saved a review copy: {done}. Names and check boxes are blank."
+                              + (f" Not found in the folder: {', '.join(missing)}." if missing else "")
+                              + (f" Not on a mapped box, copy by hand if the form asks: {', '.join(missed)}." if missed else ""))
 
 
 def open_states(parent=None, app=None):
