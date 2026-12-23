@@ -45,6 +45,24 @@ Item, what is done, what is left. "Printed" means the map was built and every re
 | C36 | TN | FAE 170 Schedules D, E, J, J1 to J4, K, M, N, N1, O, P, R and T calculated from the official instructions | printing (blank FAE 170 refused with 403); Schedules F2, 170NC, 170SF, X; FAE 173, FAE 174 |
 | C26 | OK | Forms 512, 512-S, 514 and 514-PT with apportionment and the 512 accrued tax; printed (the state takes them electronically) | consolidated 512-TI, 587-PTE elections, loss carryover schedules, late interest entered |
 | C34 | NM | Form CIT-1 with Schedules CIT-A, CIT-B and CIT-C, calculated from the official instructions (no print) | the CIT-1 form for printing, the PTE return, CIT-CR credits |
+| C37 | CO, NJ, AL, CA, WV, NY local | Denver occupational tax worksheet (self-employed and small employers); the other places are in the table below | nothing else an individual or small business files with an income tax return |
+| Blockers | all | Rechecked at the end of pass 2: Oklahoma 512 family found and built; the other 403 hosts still refuse | - |
+
+## Other local income and payroll taxes (C37)
+
+Rates from official pages where marked; the others come from a search summary or payroll guides and are UNVERIFIED.
+
+| Place | Rate and base | Who files | Built |
+|---|---|---|---|
+| Birmingham and 24 other Alabama places (Alabama League of Municipalities table, a survey) | percent of gross pay: 0.5 Red Bay, 0.75 Goodwater, 1.5 Opelika, 2 Attalla, Gadsden, Glencoe, Rainbow City, Southside, Tuskegee, 1 the rest | the employer withholds; no yearly individual return found | no |
+| Newark NJ (city page 403; UNVERIFIED) | 1 percent of payroll over 2,500 dollars a quarter, paid by the employer | employer, quarterly | no |
+| Jersey City NJ (city page) | 1 percent of gross payroll from 2,500 dollars a quarter; pay of city residents is exempt | employer, quarterly | no |
+| San Francisco CA (city treasurer, search extract) | gross receipts tax; from 2025 most businesses with city receipts of 5 million dollars or less owe and file nothing; commercial rents have a lower limit | business over the limit | no |
+| Denver CO (city FAQ page) | 5.75 dollars a month per employee earning 500 dollars, plus 4 dollars a month for the business, also for each owner | business; a sole owner once a year | yes |
+| Aurora CO (city page, search extract) | ended for 2025 | nobody | - |
+| Glendale, Greenwood Village, Sheridan CO (payroll guides, UNVERIFIED) | flat 5, 2 and 3 dollars a month from each side | employer | no |
+| West Virginia cities (city pages and a university list, partly UNVERIFIED) | flat weekly fee: Charleston 3.00, Morgantown 3.00, Parkersburg 2.50, Wheeling 2.00, Weirton 2.00, Huntington 5.00 dollars | the employer withholds; self-employed people pay the city | no |
+| New York MCTMT, self-employed | 0.60 percent (Zone 1) and 0.34 percent (Zone 2) of net earnings when a zone is over 50,000 dollars | on Form IT-201 or IT-203 | yes, by the New York stream (`state_ny_city_taxes.mctmt`) |
 
 ## Requests for workstream A (files C may not edit)
 

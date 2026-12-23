@@ -100,6 +100,7 @@ ROWS = (
     ("CO", "DR 0106 Part V", "co_business", "compute_receipts_factor"),
     ("CO", "DR 0106CR", "co_business", "compute_dr0106cr"),
     ("CO", "DR 0106K", "co_business", "compute_dr0106k"),
+    ("CO", "Denver occupational tax worksheet", "co_denver", "compute"),
     ("MO", "MO-A Part 1", "mo_schedules", "compute_mo_a"),
     ("MO", "MO-A Part 2", "mo_schedules", "compute_mo_a_itemized"),
     ("MO", "MO-A Part 3", "mo_schedules", "compute_mo_a_pension"),
