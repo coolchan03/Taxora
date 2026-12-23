@@ -19,6 +19,7 @@ async function boot() {
   api = py.pyimport("taxora_web");
   py.pyimport("web_clients");
   py.pyimport("web_print");
+  py.pyimport("web_years");
   return { build, storage: await openStorage() };
 }
 

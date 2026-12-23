@@ -191,7 +191,69 @@ async function offline(browser) {
   console.log("ok reload and client creation work offline");
 }
 
-const suites = [calcMatchesDesktop, clientsAndEntry, printing, offline];
+async function otherReturns(browser) {
+  const reply = (page, name, params) => page.evaluate(([n, p]) => window.taxora.rpc(n, p).then((r) => ({ r }), (e) => ({ e: e.message })), [name, params]);
+  for (const size of Object.keys(SIZES)) {
+    const { context, page } = await open(browser, size);
+    await go(page, "more");
+    await page.waitForSelector("ul.list a");
+    await shot(page, `more-${size}`);
+    await go(page, "more/2026");
+    await page.waitForSelector("#run2026");
+    await page.click("#run2026");
+    await page.waitForSelector("#out2026 > *");
+    // A full 2026 return, then its review PDF on the official 2026 forms.
+    const fields = await page.$$eval("main input[name^='1040:'], main select[name^='1040:']",
+      (nodes) => nodes.map((n) => [n.name, n.tagName]));
+    for (const [name, tag] of fields) {
+      const locator = page.locator(`[name="${name}"]`);
+      if (tag === "SELECT") await locator.selectOption({ index: 1 });
+      else if (/:(1z|12e)$/.test(name)) await locator.fill(name.endsWith("1z") ? "60000" : "16100");
+      else if (/:(2b|3a|3b|4b|5b|6b|13b|25d|26|30)$/.test(name)) await locator.fill("0");
+    }
+    await page.click("#run2026");
+    await page.waitForSelector("#out2026 pre, #out2026 .refusal");
+    console.log("   2026 calc:", (await page.textContent("#out2026")).slice(0, 160).replace(/\s+/g, " "));
+    await page.click("#pdf2026");
+    await page.waitForSelector("#out2026 #save-pdf, #out2026 .refusal", { timeout: 90000 });
+    console.log("   2026 print:", (await page.textContent("#out2026")).slice(0, 160));
+    await page.locator("#out2026").scrollIntoViewIfNeeded();
+    await shot(page, `y2026-${size}`);
+    await go(page, "more/prior");
+    await page.fill("[name=prior_data]", '{"lines": {"1": "50000"}}');
+    await page.click("#run-prior");
+    await page.waitForSelector("#prior-out > *");
+    await shot(page, `prior-${size}`);
+    assert.match(await page.textContent("#prior-out"), /2023|total|24/i);
+    await go(page, "more/states");
+    await page.check("[name=states_on]");
+    await page.selectOption("[name=state]", "KY Form 740");
+    await page.waitForSelector("#run-state");
+    assert.match(await page.textContent("main"), /UNVERIFIED: built from third-party copies/);
+    await page.click("#run-state");
+    await page.waitForSelector("#state-out .refusal");
+    await shot(page, `states-${size}`);
+    // States are off again unless asked for, in the engine too.
+    assert.match((await reply(page, "state_fields", { key: "KY Form 740", enabled: false })).e, /not active/);
+    await go(page, "more/workpapers");
+    const request = readFileSync(`${WEB}../examples/1040-settlement-2025-synthetic.json`, "utf8");
+    await page.fill("[name=workpaper]", request);
+    await page.click("#run-route");
+    await page.waitForSelector("#route-out > *:not([role=status])", { timeout: 60000 });
+    const shown = await page.textContent("#route-out pre");
+    const desktop = execFileSync(PYTHON, ["-m", "taxora", "--individual-workpaper", "examples/1040-settlement-2025-synthetic.json"],
+      { cwd: `${WEB}..`, encoding: "utf8" });
+    assert.equal(shown, desktop, "workpaper output differs from the desktop command");
+    await shot(page, `workpapers-${size}`);
+    await go(page, "more/about");
+    await page.waitForSelector("text=Not in the web and Android versions");
+    await shot(page, `about-${size}`);
+    await context.close();
+  }
+  console.log("ok 2026 screens, prior years, states switch and unverified label, workpaper equals desktop");
+}
+
+const suites = [calcMatchesDesktop, clientsAndEntry, printing, offline, otherReturns];
 
 let failed = null;
 const browser = await playwright.chromium.launch();

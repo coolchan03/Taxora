@@ -3,8 +3,9 @@ import { calcView } from "./calc.js";
 import { clientsView } from "./clients.js";
 import { entryView } from "./entry.js";
 import { printView } from "./print.js";
+import { moreView } from "./more.js";
 
-const VIEWS = [["clients", "Clients", clientsView], ["entry", "Entry", entryView], ["print", "Print", printView], ["calc", "1040", calcView]];
+const VIEWS = [["clients", "Clients", clientsView], ["entry", "Entry", entryView], ["print", "Print", printView], ["calc", "1040", calcView], ["more", "More", moreView]];
 const main = document.getElementById("main");
 const nav = document.getElementById("nav");
 
