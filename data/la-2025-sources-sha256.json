@@ -18,6 +18,18 @@
       "printed_revision": "'Revised 7-26' appears in the filename and PDF metadata (created 2026-07-15); no revision date is printed in the text layer",
       "bytes": 854765,
       "sha256": "b301af5be15b42c50f92c8849f36ab251ed84ca509858927775857f84967fbe2"
+    },
+    {
+      "file": "it540b.pdf",
+      "url": "https://dam.ldr.la.gov/taxforms/IT540B(2025)WEB-BC-F.pdf",
+      "sha256": "6308b16c06c49cf677a7cc8e1de40fef7ed5629154276f0756f02d337e00aab2",
+      "bytes": 505053
+    },
+    {
+      "file": "it540bi.pdf",
+      "url": "https://dam.ldr.la.gov/taxforms/IT540Bi-2025.pdf",
+      "sha256": "8ee6ea97c01c5ecec69e86a0356308315e51522eefb63c57b1f3de5e05f40299",
+      "bytes": 1235329
     }
   ]
 }

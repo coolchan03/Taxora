@@ -55,6 +55,12 @@
       "url": "https://www.revenue.alabama.gov/wp-content/uploads/2026/01/25f40nr.pdf",
       "sha256": "fe054a9b509aa546e8befca38f1a3e81e98e13b0c4a9a0e10452e6106647ac80",
       "bytes": 2022432
+    },
+    {
+      "file": "25f40nrbk.pdf",
+      "url": "https://www.revenue.alabama.gov/wp-content/uploads/2026/01/25f40nrbk.pdf",
+      "sha256": "54601bb5dd776130bebf00191174925161506899c9c4d8450d3de6632dff1f6f",
+      "bytes": 1774488
     }
   ]
 }

@@ -9,6 +9,12 @@ see `scripts/build_state_print_maps.py`). `print_states.fill_set` prints the mai
 
 | State | Done | Not done |
 |---|---|---|
+| AL | Form 40NR pages 1-2 with Schedule A, printed; Form 40 as before | Schedules B, D, E, RS, OC, CR, CP (entered); part-year; 20C, 20S, 65, BPT |
 | CA | 540 with Schedule CA, Schedule P Parts I-II, FTB 3506, FTB 3514; 540NR with Schedule CA (540NR), 3506, 3514; maps for all | FTB 3519 voucher, Schedule S, Schedule P (540NR), Schedule P Part III beyond the care credit, business returns |
 | IL | IL-1040 (all lines mapped) with Schedules M, CR, NR by column, ICR, IL-E/EITC and the use tax worksheet, all printed | Expanded EITC worksheet, 1299-C, 4255, Schedule G; IAF and PST worksheets; business returns |
 | NC | D-400 (all lines) with Schedules S, A, PN, PN-1 and D-400TC, all printed | Schedule AM, NC-NOL, NC-Rehab, NC-478; business returns |
+| MA | Form 1 (all lines but reserved ones) with Schedules B, D, X, Y, CB, HC (penalty), OJC, 4% Surtax and the AGI worksheet; Form 1-NR/PY with Schedule NTS-L; all printed | Schedules C, E, DI, CMS, D-IS, R/NR, TDS, FCI, 62-WH (amounts entered); ovals; business returns |
+| MN | M1 (all lines) with Schedules M1M, M1MB, M1SA, M1NR, M1C, M1REF, M1CWFC, M1RENT, M1CD, M1MA, M1CR, M1LTI, M1W; dependent standard deduction; all printed | M1MT, M1ED, M1RCR, M1NC, M1R, M1QPEN, M1HOME, M1529 (amounts entered); M4, M8, M3, M2 |
+| MD | 502 by line with booklet worksheets, 502CR, 502SU, 502CG, part-year factor; 505 with 505NR; 515; all printed | Forms 502AC, 502AE, 502V, 502TP, 502UP, 500DM (entered); 500CR (electronic only); 500, 510 |
+| LA | IT-540 lines 7-47 with Schedules C, D, E, F, I, J and the child care worksheets; IT-540B with the NPR worksheet and its schedules; all printed (credit codes too) | Credit descriptions, R-6135 numbers and loss boxes are not printed; R-10606, R-19000A, R-210R, interest and penalty worksheets (entered); CIT-620, IT-565 |
+| ND | ND-1 (all lines) for residents, part-year and nonresidents with Schedules ND-1NR, ND-1SA, ND-1CR (three states), ND-1TC; all printed | Schedules ND-1FA, ND-1UT, ND-1FC, ND-1PG, ND-1QEC, ND-1PSC, ND-1AC, ME, MCP, RZ (amounts entered); 40, 60, 58 |
