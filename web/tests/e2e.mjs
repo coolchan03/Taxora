@@ -131,6 +131,8 @@ async function clientsAndEntry(browser) {
     await page.fill('[name="1040:p1:1z"]', "abc");
     await page.click("#save-screen");
     await page.waitForSelector("main .refusal");
+    assert.match(await page.textContent("main .refusal"), /must be an amount with up to two decimals/);
+    assert.equal(await page.getAttribute('[name="1040:p1:1z"]', "aria-invalid"), "true");
     await shot(page, `entry-problem-${size}`);
     // Export, delete, import the same file.
     await go(page, "clients");

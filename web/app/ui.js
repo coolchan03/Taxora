@@ -52,6 +52,25 @@ export function field(label, control, help) {
     help ? h("small", null, help) : null);
 }
 
+// Error text beside its field, tied to it for screen readers. "" clears it.
+export function fieldError(control, text) {
+  const id = `${control.id}-error`;
+  const old = document.getElementById(id) || control.parentElement?.querySelector(".error");
+  if (old) old.remove();
+  if (!text) { control.removeAttribute("aria-invalid"); control.removeAttribute("aria-describedby"); return; }
+  if (!control.id) control.id = `f${++fieldId}`;
+  control.setAttribute("aria-invalid", "true");
+  control.setAttribute("aria-describedby", `${control.id}-error`);
+  control.after(h("span", { class: "error", id: `${control.id}-error` }, text));
+}
+
+export function reveal(control) {
+  if (!control) return;
+  for (let node = control.parentElement; node; node = node.parentElement) if (node.tagName === "DETAILS") node.open = true;
+  control.focus();
+  control.scrollIntoView({ block: "center" });
+}
+
 export function select(options, value, attrs) {
   const node = h("select", attrs, options.map((o) => {
     const [v, text] = Array.isArray(o) ? o : [o, o];

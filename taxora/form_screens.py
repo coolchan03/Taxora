@@ -307,6 +307,10 @@ def sections_for(form):
 def _field_caption(form, page, line, caps):
     """Printed caption plus the reviewed plain name and source box, when one is mapped."""
     printed = caps.get(f"p{page}:{line}", f"Line {line}")
+    letter = re.match(r"\d+([a-z])$", line)
+    for lead in (line, letter and letter.group(1)):       # "1z" printed as "z Add lines..." repeats the line's own letter
+        if lead and printed.startswith(lead + " ") and len(printed) > len(lead) + 4:
+            printed = printed[len(lead) + 1:]
     return field_sources.display_label(form, line, printed)
 
 

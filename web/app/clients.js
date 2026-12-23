@@ -1,5 +1,6 @@
 import { rpc, send, h, field, select, action, refusal, toast } from "./ui.js";
 import { saveFile } from "./files.js";
+import { clearDrafts } from "./entry.js";
 
 const password = (autocomplete) => h("input", { type: "password", autocomplete, autocapitalize: "off", spellcheck: "false" });
 const text = (name) => h("input", { name, autocomplete: "off" });
@@ -31,6 +32,7 @@ export async function clientsView(root) {
     const title = known[file] || `Locked client ${file.slice(7, 13)}`;
     const unlock = action(h("button", { type: "submit", class: "primary" }, "Unlock"), out, async () => {
       await rpc("open_client", { file, password: secret.value });
+      clearDrafts();
       go("#entry");
     });
     const remove = h("button", { type: "button", class: "danger", onclick: async () => {
@@ -94,7 +96,7 @@ function openCard(client) {
     h("p", null, `Unlocked: ${client.number} ${client.name} (${client.entity})${client.synthetic ? ", practice data" : ""}`),
     h("div", { class: "actions" },
       h("a", { href: "#entry" }, "Open entry screens"),
-      h("button", { type: "button", onclick: async () => { await rpc("lock"); go("#clients"); } }, "Lock")),
+      h("button", { type: "button", onclick: async () => { await rpc("lock"); clearDrafts(); go("#clients"); } }, "Lock")),
     h("details", null, h("summary", null, "Change password"),
       h("div", { class: "grid" }, field("Current password", current), field("New password", next)),
       action(h("button", { type: "button" }, "Change"), out, async () => {
