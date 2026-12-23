@@ -20,7 +20,7 @@ import webbrowser
 from ..rules import calculate, package_1120h
 from ..storage import ClientStore, VersionConflict
 from ..ui_session import ConflictingFieldsError, ReturnSession, client_changes, worksheet_rows
-from ..ui_theme import apply_theme, use_real_pixels
+from ..ui_theme import apply_theme, fit_window, use_real_pixels
 
 _FORMS = ("1120-H", "1040", "1120", "1120-S", "1065", "990", "1041")
 _GROUPS = (
@@ -302,8 +302,7 @@ class TaxoraApp:
         self.review_summary = tk.StringVar(root, value="")
         self.search_text = tk.StringVar(root, value="")
         self.root.title("Taxora | Tax preparation")
-        self.root.minsize(1000, 680)
-        self.root.geometry("1280x820")
+        fit_window(self.root, 1280, 820, 1000, 640)
         self.palette = apply_theme(root)
         self._build()
         self.set_theme()

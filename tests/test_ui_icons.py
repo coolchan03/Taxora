@@ -104,6 +104,8 @@ def _load_view():
     pan.DiagnosticsPanel = FakePanel
     theme = types.ModuleType("taxora.ui_theme")
     theme.apply_theme = lambda *a, **k: None
+    theme.column_width = lambda _w, width: width
+    theme.empty_note = theme.fit_window = theme.use_real_pixels = lambda *a: None
     sys.modules.update({"taxora.ui.return_entry_screen": ent, "taxora.ui.diagnostics_panel": pan, "taxora.ui_theme": theme})
     sys.modules.pop("taxora.ui.workspace", None)
     return importlib.import_module("taxora.ui.workspace")
@@ -127,7 +129,15 @@ class WorkspaceIconWiringTests(unittest.TestCase):
     def tearDown(self):
         self.ws.close()
         self.tmp.cleanup()
+        for name in ("approvals_screen", "grid_screen", "preview_panel"):      # imported against the fake tkinter
+            sys.modules.pop(f"taxora.ui.{name}", None)
+            vars(sys.modules["taxora.ui"]).pop(name, None)
         for key, value in self.saved.items():
+            parent, _, name = key.rpartition(".")
+            if parent in sys.modules and vars(sys.modules[parent]).get(name) is sys.modules.get(key):
+                delattr(sys.modules[parent], name)      # "from taxora.ui import x" reads the attribute, not sys.modules
+                if value is not None:
+                    setattr(sys.modules[parent], name, value)
             if value is None:
                 sys.modules.pop(key, None)
             else:

@@ -26,6 +26,7 @@ How it was checked:
 | Password | No way to see what was typed | Fixed: Show / Hide on every password box |
 | State clarity | The open client was listed as "Locked client" with a password box | Fixed |
 | Destructive actions apart | Delete sat beside Export | Fixed: moved to the far side; still asks first |
+| Imported client name | An imported client showed only "Locked client" and a code | Fixed: the import form takes a label (it is stored outside the encrypted file, so it cannot travel with it) |
 | Plain words | Raw codes such as "single", "mfj" | Fixed for filing status and yes/no |
 | Dark mode | Followed the device only | Fixed: More > About > Appearance |
 | Reduced motion | Passed | |
@@ -42,6 +43,8 @@ How it was checked:
 | Contrast 3:1 controls | Faint outlines, white outlines in dark mode | Fixed |
 | Clear at 125-150 % | The program did not declare its scaling, so Windows would stretch and blur it | Fixed in code; **not seen on Windows** |
 | Clipped text | At 150 % on 1366x768: Settings ran off the right edge; the Clients and Approvals buttons were below the window; "Undo delete" and amounts were cut; fixed column widths | Fixed |
+| Small screens | The window opened at 1240x800, larger than a 1024x768 screen | Fixed: it opens to fit; checked at 1008x688 with and without the preview |
+| Response while typing | Form search ran on every letter (0.2-0.5 s each) | Fixed: runs once after a 0.25 s pause, or on Enter |
 | Empty states | Clients, Problems and Approvals were blank tables | Fixed |
 | Header alignment | Headings centered over left-aligned text | Fixed |
 | Keyboard | Ctrl+1 to 8, grid keys, F8 | Passed |

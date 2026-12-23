@@ -75,18 +75,21 @@ export async function clientsView(root) {
   const file = h("input", { type: "file", name: "import" });
   const secret = password("current-password");
   secret.name = "import-password";
+  const importLabel = text("import-label");
   const importOut = h("div", { "aria-live": "polite" });
   const importButton = action(h("button", { type: "submit" }, "Import"), importOut, async () => {
     if (!file.files[0]) throw new Error("Choose a file first.");
     const source = "/tmp/inbox/import.taxora";
     await send("put", { path: source, bytes: await file.files[0].arrayBuffer() });
-    await rpc("import_client", { source, password: secret.value });
+    const made = await rpc("import_client", { source, password: secret.value });
+    setLabel(made, importLabel.value.trim());
     go("#clients");
     toast("Client imported and stored encrypted.");
   });
   root.append(h("h2", null, "Import from the desktop app"), h("form", { onsubmit: (e) => e.preventDefault() },
     h("div", { class: "grid" }, field("Client file (.taxora) or password backup", file),
-      passwordField("Its password, or a new one if the file is not encrypted", secret)),
+      passwordField("Its password, or a new one if the file is not encrypted", secret),
+      field("Label shown while locked (optional)", importLabel, "The label is not in the file, so type it again here. Not encrypted.")),
     h("div", { class: "actions" }, importButton), importOut));
 }
 
