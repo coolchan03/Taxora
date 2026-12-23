@@ -1,10 +1,14 @@
 import { rpc, h, field, fieldError, reveal, select, action, refusal, warning, toast } from "./ui.js";
+import { gridView } from "./grid.js";
+import { previewPanel } from "./preview.js";
 
 let current = "";  // form shown
 // Typed but unsaved values, kept in this page's memory while the user looks at another form or section.
 const drafts = new Map();
-export const clearDrafts = () => drafts.clear();
-addEventListener("beforeunload", (event) => { if (drafts.size) event.preventDefault(); });
+const gridState = { dirty: false, flush: () => null };
+export const clearDrafts = () => { drafts.clear(); gridState.dirty = false; };
+addEventListener("beforeunload", (event) => { if (drafts.size || gridState.dirty) event.preventDefault(); });
+let previewOn = false;
 
 export async function entryView(root) {
   const state = window.taxora.storage;
@@ -13,22 +17,90 @@ export async function entryView(root) {
   const { open } = await rpc("list_clients");
   if (!open) return root.append(h("p", null, "Unlock or create a client first. ", h("a", { href: "#clients" }, "Go to Clients")));
   const forms = await rpc("screen_list");
-  if (!forms.some((f) => f.form === current)) current = open.primary;
-  const picker = select(forms.map((f) => [f.form, f.title]), current, { name: "form" });
-  const body = h("div", null);
+  const grids = await rpc("grid_list");
+  if (!forms.some((f) => f.form === current) && !grids.some((g) => `grid:${g.key}` === current)) current = open.primary;
+  const option = (value, title) => h("option", { value }, title);
+  const picker = h("select", { name: "form" },
+    grids.length ? h("optgroup", { label: "Spreadsheet entry" }, grids.map((g) => option(`grid:${g.key}`, g.rows ? `${g.title} (${g.rows})` : g.title))) : null,
+    h("optgroup", { label: "Forms and schedules" }, forms.map((f) => option(f.form, f.title))));
+  picker.value = current;
+  const body = h("div", { class: "entry-body" });
+  const work = h("div", { class: "work" }, body);
+  let panel = null;
+  const toggle = h("button", { type: "button", id: "preview-toggle", "aria-pressed": "false" }, "Live preview");
+  const setPreview = (on) => {
+    previewOn = on;
+    toggle.setAttribute("aria-pressed", String(on));
+    work.classList.toggle("split", on);
+    panel?.close();
+    panel?.node.remove();
+    panel = on ? previewPanel(() => { setPreview(false); toggle.focus(); }) : null;
+    if (panel) { work.append(panel.node); follow(); }
+  };
+  toggle.addEventListener("click", () => setPreview(!previewOn));
+  const follow = () => {
+    if (!panel) return;
+    if (current.startsWith("grid:")) panel.follow({ key: current.slice(5), row: 0, part: gridFirst }).then(() => panel?.refresh(0));
+    else panel.show(current);
+  };
+  let gridFirst = null;
+  const openForm = async (form, target) => {
+    picker.value = form;
+    await load();
+    if (target) reveal(body.querySelector(`[name="${CSS.escape(target)}"]`));
+  };
+  const hits = h("div", { "aria-live": "polite" });
+  const finder = h("input", { type: "search", name: "find-line", autocomplete: "off", placeholder: "wages, W-2, social security" });
+  let finding = 0;
+  finder.addEventListener("input", () => {
+    clearTimeout(finding);
+    finding = setTimeout(async () => {
+      const words = finder.value.trim();
+      if (!words) return hits.replaceChildren();
+      const found = await rpc("find_lines", { text: words });
+      const sheets = grids.filter((g) => g.title.toLowerCase().includes(words.toLowerCase()));
+      if (words !== finder.value.trim()) return;
+      const pick = (label, form, target) => h("li", null, h("button", { type: "button", onclick: () => { finder.value = ""; hits.replaceChildren(); openForm(form, target); } }, label));
+      hits.replaceChildren(found.length || sheets.length ? h("ul", { class: "hits" }, sheets.map((g) => pick(g.title, `grid:${g.key}`)),
+        found.slice(0, 12).map((f) => pick(`${f.title}: ${f.label}`, f.form, f.field)))
+        : h("p", { class: "note" }, `No line matches "${words}". Try a shorter word.`));
+    }, 250);
+  });
   const load = async () => {
+    await gridState.flush();
+    gridState.flush = () => null;
     current = picker.value;
     body.replaceChildren(h("p", { role: "status" }, "Loading..."));
-    try { body.replaceChildren(screenView(await rpc("screen", { form: current }))); }
-    catch (error) { body.replaceChildren(refusal(error)); }
+    try {
+      if (current.startsWith("grid:")) {
+        const data = await rpc("grid_open", { key: current.slice(5) });
+        gridFirst = data.sections.flatMap((s) => s.parts).find((p) => p.col && p.kind === "money")?.id || data.sections[0].parts[0].id;
+        const view = gridView(data, { state: gridState, onChange: () => panel?.refresh(),
+          onPlace: (row, part) => panel?.follow({ key: data.key, row, part }),
+          onJump: (form, name) => (panel ? panel.follow({ form, name }) : openForm(form, name)) });
+        body.replaceChildren(view);
+        view.ready();
+      } else {
+        body.replaceChildren(screenView(await rpc("screen", { form: current }), {
+          onInput: () => panel && previewSoon(), onFocus: (name) => panel?.follow({ form: current, name }), onSaved: () => panel?.refresh(0) }));
+      }
+      follow();
+    } catch (error) { body.replaceChildren(refusal(error)); }
+  };
+  let soon = 0;
+  const previewSoon = () => {
+    clearTimeout(soon);
+    const form = current;
+    soon = setTimeout(async () => { await rpc("put_screen", { form, values: drafts.get(form) || {} }); panel?.refresh(0); }, 350);
   };
   picker.addEventListener("change", load);
   root.append(h("p", null, `${open.number} ${open.name}, tax year 2025. `, h("a", { href: "#clients", class: "link" }, "Lock or switch")),
-    field(`Form or schedule (${forms.length} with checked field maps)`, picker), body);
+    h("div", { class: "pickbar" }, field("Form or schedule", picker), field("Find a line", finder), toggle), hits, work);
   await load();
+  if (previewOn) setPreview(true);
 }
 
-function screenView(data) {
+function screenView(data, { onInput, onFocus, onSaved }) {
   const inputs = {};
   const dirty = new Set();
   const unsaved = h("span", { class: "note", role: "status" });
@@ -46,6 +118,7 @@ function screenView(data) {
     fieldError(input, "");
     drafts.set(data.form, changes());
     unsaved.textContent = "Not saved yet";
+    onInput();
   };
   const fill = (values) => {
     for (const [name, input] of Object.entries(inputs)) {
@@ -66,6 +139,7 @@ function screenView(data) {
         : h("input", { inputmode: f.kind === "money" ? "decimal" : "text", autocomplete: "off" });
       input.name = f.name;
       input.addEventListener("input", () => touched(f.name, input));
+      input.addEventListener("focus", () => onFocus(f.name));
       inputs[f.name] = input;
       const label = /^(w|cb)\d+$/.test(f.line) || f.label.toLowerCase().startsWith(`line ${f.line}`.toLowerCase()) ? f.label : `${f.line}. ${f.label}`;
       return f.kind === "choice" ? h("label", { class: "check" }, input, " " + label) : field(label, input);
@@ -76,6 +150,7 @@ function screenView(data) {
     const saved = await rpc("save_screen", { form: data.form, values: changes() });
     fill(saved.values);
     showProblems(saved.problems, true);
+    onSaved();
     toast("Saved, encrypted, on this device." + (saved.problems.length ? " Some entries need a correction." : ""));
   });
 
@@ -93,6 +168,7 @@ function screenView(data) {
         answers: Object.fromEntries(Object.entries(answers).map(([k, v]) => [k, v.value])) });
       fill(result.values);
       showProblems(result.problems, true);
+      onSaved();
       return h("p", null, "Calculated."
         + (result.unmapped.length ? ` Not placed on the screen: ${result.unmapped.join(", ")}.` : ""));
     });

@@ -17,7 +17,7 @@ const PORT = 8765;
 mkdirSync(SHOTS, { recursive: true });
 const server = spawn(PYTHON, [`${WEB}serve.py`, String(PORT)], { stdio: "ignore" });
 const ORIGIN = `http://127.0.0.1:${PORT}`;
-const SIZES = { phone: { width: 390, height: 844 }, desktop: { width: 1366, height: 900 } };
+const SIZES = { phone: { width: 390, height: 844 }, tablet: { width: 820, height: 1180 }, desktop: { width: 1366, height: 900 } };
 const problems = [];
 
 async function open(browser, size, extra = {}) {
@@ -41,7 +41,7 @@ async function shot(page, name) {
 async function calcMatchesDesktop(browser) {
   const data = JSON.parse(readFileSync(`${WEB}tests/case_1040.json`, "utf8"));
   const desktop = execFileSync(PYTHON, [`${WEB}tests/desktop_1040.py`], { encoding: "utf8" }).trim();
-  for (const size of Object.keys(SIZES)) {
+  for (const size of ["phone", "desktop"]) {
     const { context, page } = await open(browser, size);
     const web = await page.evaluate((d) => window.taxora.send("raw", { name: "compute_1040", params: { data: d } }), data);
     assert.equal(web, desktop, "web result differs from the desktop engine");
@@ -88,7 +88,7 @@ async function go(page, view) {
 }
 
 async function clientsAndEntry(browser) {
-  for (const size of Object.keys(SIZES)) {
+  for (const size of ["phone", "desktop"]) {
     const { context, page } = await open(browser, size);
     await go(page, "clients");
     await page.fill("[name=number]", "C-100");
@@ -170,7 +170,7 @@ async function clientsAndEntry(browser) {
 }
 
 async function printing(browser) {
-  for (const size of Object.keys(SIZES)) {
+  for (const size of ["phone", "desktop"]) {
     const { context, page } = await open(browser, size);
     await go(page, "clients");
     await fillClient(page);
@@ -205,7 +205,7 @@ async function offline(browser) {
 
 async function otherReturns(browser) {
   const reply = (page, name, params) => page.evaluate(([n, p]) => window.taxora.rpc(n, p).then((r) => ({ r }), (e) => ({ e: e.message })), [name, params]);
-  for (const size of Object.keys(SIZES)) {
+  for (const size of ["phone", "desktop"]) {
     const { context, page } = await open(browser, size);
     await go(page, "more");
     await page.waitForSelector("ul.list a");
@@ -320,7 +320,69 @@ async function androidShell(browser) {
   console.log("ok Android shell contract (simulated): boot without network or service worker, save, print, export");
 }
 
-const suites = [calcMatchesDesktop, clientsAndEntry, printing, offline, otherReturns, androidShell];
+async function gridsAndPreview(browser) {
+  for (const [size, scheme] of [["phone", "light"], ["desktop", "dark"], ["tablet", "light"], ["desktop", "light"]]) {
+    const { context, page } = await open(browser, size, { colorScheme: scheme });
+    const tag = `${size}-${scheme}`;
+    await go(page, "clients");
+    await fillClient(page);
+    await page.selectOption("[name=form]", "grid:w2");
+    await page.waitForSelector(".gridview");
+    if (size === "phone") await page.click('[aria-rowindex="2"] [data-col="0"]');
+    await page.waitForSelector("[name=cell]");
+    // Keyboard: type, Tab, type, Enter opens a new row, arrow back up.
+    await page.keyboard.type("Sample Employer");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("1,234.5");
+    await page.keyboard.press("Enter");
+    await page.waitForSelector('[aria-rowindex="3"] [name=cell]');
+    await page.waitForSelector("text=1040 line 1a: 1,234.50");
+    await page.keyboard.press("ArrowUp");
+    await page.click("text=Add box 12 code");
+    await page.selectOption("[name=box12_0_code]", "W");
+    await page.fill("[name=box12_0_amount]", "600");
+    await page.waitForFunction(() => document.querySelector("[data-list=box12] .hint").textContent.includes("Form 8889"));
+    await page.waitForSelector("text=Saved, encrypted, on this device");
+    assert.equal(await page.evaluate(() => window.taxora.rpc("screen", { form: "1040" }).then((r) => r.values["1040:p1:1a"])), "1234.50");
+    // The detail and the grid hold the same entry; an error names the box and takes the grid off the return.
+    await page.fill("[name=d_1]", "12x");
+    await page.waitForSelector("text=Nothing from this grid is on the return yet.");
+    assert.equal(await page.getAttribute("[name=d_1]", "aria-invalid"), "true");
+    await page.evaluate(() => scrollTo(0, 0));
+    await shot(page, `grid-w2-error-${tag}`);
+    await page.fill("[name=d_1]", "50000");
+    await page.waitForSelector("text=1040 line 1a: 50,000.00");
+    // 500 sales from a CSV: only the rows in sight are drawn.
+    await page.selectOption("[name=form]", "grid:8949");
+    await page.waitForSelector("text=Mark all reviewed");
+    const csv = "box,description,acquired,sold,proceeds,cost,adjustment,code\n"
+      + Array.from({ length: 500 }, (_, i) => `A,${i + 1} sh. Sample Co.,01/02/2025,02/03/2025,100,90,,`).join("\n");
+    await page.setInputFiles("[aria-label='CSV file']", { name: "sales.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+    await page.waitForSelector("text=500 of 500 sales are not marked reviewed", { timeout: 60000 });
+    await page.click("text=Mark all reviewed");
+    await page.waitForSelector("text=1040 line 7a: 5,000.00", { timeout: 60000 });
+    assert.ok(await page.locator(".grow-row").count() < 40);
+    await page.waitForSelector("text=Saved, encrypted, on this device", { timeout: 60000 });
+    await page.evaluate(() => scrollTo(0, 0));
+    await shot(page, `grid-sales-${tag}`);
+    // Live preview: draws the page, follows the line, refuses plainly.
+    await page.selectOption("[name=form]", "grid:w2");
+    await page.click("#preview-toggle");
+    await page.waitForFunction(() => document.querySelector(".stage canvas")?.width > 300, null, { timeout: 90000 });
+    await page.waitForSelector(".outline:not([hidden])", { timeout: 30000 });
+    await page.locator(".preview").scrollIntoViewIfNeeded();
+    await shot(page, `grid-preview-${tag}`);
+    await page.selectOption("[name=form]", "1040");
+    await page.waitForSelector('[name="1040:p1:1b"]');
+    await page.fill('[name="1040:p1:1b"]', "abc");
+    await page.waitForSelector(".preview .warning", { timeout: 30000 });
+    assert.match(await page.textContent(".preview .warning"), /cannot be drawn until this is fixed/);
+    await context.close();
+  }
+  console.log("ok spreadsheet entry and live preview (phone, tablet, desktop, light and dark)");
+}
+
+const suites = [calcMatchesDesktop, clientsAndEntry, gridsAndPreview, printing, offline, otherReturns, androidShell];
 
 let failed = null;
 const browser = await playwright.chromium.launch();

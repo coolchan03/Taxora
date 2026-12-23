@@ -23,7 +23,7 @@ a{color:var(--primary)}
 .field label{font-size:14px;font-weight:600}.field small,.note{color:var(--muted-fg);font-size:14px}
 input,select,textarea,button{font:inherit;color:inherit;min-height:44px;border:1px solid var(--control);border-radius:6px;
 background:var(--card);padding:6px 10px;max-width:100%;min-width:0}
-input[type=checkbox]{min-height:0;width:22px;height:22px;accent-color:var(--primary)}
+input[type=checkbox]{min-height:0;width:24px;height:24px;accent-color:var(--primary)}
 textarea{width:100%;font-family:ui-monospace,monospace;font-size:14px}
 button{cursor:pointer;font-weight:600}button:disabled{opacity:.55;cursor:wait}
 button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
@@ -66,3 +66,47 @@ input[aria-invalid=true],select[aria-invalid=true]{border:2px solid var(--bad)}
 html{scroll-padding:16px 0 120px}
 .save-bar{position:sticky;bottom:calc(56px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--border);padding:8px 0;margin:0;align-items:center;z-index:1}
 @media (min-width:900px){.save-bar{bottom:0}}
+/* Spreadsheet entry (design-system/taxora/MASTER.md, "Entry grid and detail"). */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.grow{flex:1}.num{text-align:right;font-variant-numeric:tabular-nums}.bad{color:var(--bad);font-weight:600}.warn{color:var(--warn)}
+.pickbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px 16px;align-items:end}
+button[aria-pressed=true],button[aria-pressed=true]:hover:not(:disabled){background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.hits{list-style:none;padding:0;margin:8px 0;max-height:40vh;overflow:auto;border:1px solid var(--control);border-radius:6px;background:var(--card)}
+.hits button{width:100%;border:0;border-bottom:1px solid var(--border);border-radius:0;text-align:left;font-weight:400;background:none}
+.gbar{align-items:center}
+.gbox{--row:44px;position:relative;overflow:auto;border:1px solid var(--control);border-radius:6px;background:var(--card);height:clamp(230px,30vh,340px);font-size:14px;overscroll-behavior:contain}
+.gbox [role=row]{display:grid}
+.ghead,.gfoot{position:sticky;z-index:1;background:var(--bg)}
+.ghead{top:0;border-bottom:1px solid var(--control);align-items:end;font-size:13px;font-weight:600;line-height:1.25}
+.gfoot{bottom:0;border-top:1px solid var(--control);font-weight:600;min-height:36px;align-items:center}
+.ghead>div,.gfoot>div{padding:4px 8px;min-width:0;overflow-wrap:break-word}
+.gspace{position:relative}
+.grow-row{position:absolute;left:0;right:0;height:var(--row);border-bottom:1px solid var(--border)}
+.grow-row>div{display:flex;align-items:center;padding:0 8px;min-width:0;overflow:hidden;white-space:nowrap;border-right:1px solid var(--border);cursor:cell}
+.grow-row>.num{justify-content:flex-end}
+.grow-row[aria-selected=true]{background:var(--muted);box-shadow:inset 4px 0 0 var(--primary)}
+.grow-row input,.grow-row select{width:100%;min-height:0;height:100%;border:2px solid var(--primary);border-radius:0;padding:0 6px;margin:0 -8px;width:calc(100% + 16px);max-width:none;outline-offset:-3px;flex:none}
+.gbox:not(:has([name=cell])) .grow-row[aria-selected=true]>div{background:none}
+.flow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:8px 0}
+fieldset{border:1px solid var(--border);border-radius:8px;margin:8px 0;padding:4px 12px 12px;min-width:0}legend{font-weight:600;padding:0 6px}
+.detail .grid{align-items:start}.detail .field{justify-content:flex-start}
+h3{font-size:1rem;margin:12px 0 4px}
+.wide{grid-column:1/-1}
+.item{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:4px 0}.item .field{flex:1 1 140px}
+.work.split{display:block}
+.preview{border:1px solid var(--control);border-radius:8px;padding:0 12px 12px;background:var(--card);margin-top:12px;min-width:0}
+.preview select{width:100%}
+.pages{overflow:auto;height:70vh;background:var(--muted);border:1px solid var(--border)}
+.stage{position:relative}.stage canvas{display:block}
+.outline{position:absolute;border:3px solid #1E3A5F;pointer-events:none}
+@media (min-width:900px) and (pointer:fine){.gbox{--row:34px}}
+@media (min-width:1200px){
+main:has(.split){max-width:none}
+.work.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,4fr);gap:16px;align-items:start}
+.preview{position:sticky;top:8px;margin-top:0}
+.pages{height:calc(100vh - 170px)}
+}
+.preview .actions{align-items:center;margin:8px 0}
+#toast:not(:empty){border:1px solid #94A3B8}
+@media (max-width:600px){.preview .actions{gap:6px}.preview .actions button{padding:6px 8px;min-width:44px}}
+.preview .actions button{min-width:44px}
