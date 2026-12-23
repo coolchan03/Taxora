@@ -1,4 +1,4 @@
-# What is missing, and why (as of v1.0.6)
+# What is missing, and why (as of v1.0.7)
 
 Written 2026-12-22. "Why" is one of: **not built**, **blocked source**, **not published**, **needs you**, **not verified**.
 Detail and IDs live in `KNOWN_ISSUES.md`; this is the map.
