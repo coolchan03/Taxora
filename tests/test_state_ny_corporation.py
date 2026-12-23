@@ -85,7 +85,7 @@ class NyCorporationTests(unittest.TestCase):
         f = lambda v, o="LLC or LLP": filing_fee(owner=o, income={"w1": v}, reviewed=True)["5"]
         self.assertEqual([f(v) for v in ("0", "100000", "100001", "500000", "1000000", "1000001", "25000001")], [25, 25, 50, 175, 500, 1500, 4500])
         self.assertEqual([f(v, "regular partnership") for v in ("999999", "1000000", "1000001", "5000001")], [0, 500, 1500, 3000])
-        self.assertEqual(filing_fee(owner="disregarded LLC", reviewed=True), {"5": 25})
+        self.assertEqual(filing_fee(owner="disregarded LLC", reviewed=True), {"7": 25, "8": 25})
         for bad in (dict(), dict(reviewed=True, owner="x"), dict(reviewed=True, owner="disregarded LLC", income={"w1": "1"}), dict(reviewed=True, income={"w15": "1"})):
             with self.assertRaises(ValueError):
                 filing_fee(**bad)

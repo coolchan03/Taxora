@@ -1,3 +1,4 @@
+import json
 import unittest
 from decimal import Decimal as D
 from pathlib import Path
@@ -10,7 +11,9 @@ from taxora.state_registry import jurisdiction_status
 
 class UnverifiedTests(unittest.TestCase):
     def test_not_pinned_and_registry_unsupported(self):
-        self.assertFalse((Path(__file__).resolve().parent.parent / "data" / "mi-2025-sources-sha256.json").exists())
+        # only the Grand Rapids city forms are official pins; no State of Michigan form may be listed
+        text = (Path(__file__).resolve().parent.parent / "data" / "mi-2025-sources-sha256.json").read_text(encoding="utf-8")
+        self.assertEqual({f["file"] for f in json.loads(text)["files"]}, {"gr-res.pdf", "gr-nr.pdf", "gr-py.pdf"})
         self.assertEqual(jurisdiction_status("MI", 2025)["status"], "unsupported")
 
     def test_refused_when_off(self):

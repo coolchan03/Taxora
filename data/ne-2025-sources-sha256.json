@@ -30,6 +30,48 @@
       "url": "https://revenue.nebraska.gov/sites/default/files/doc/tax-forms/2025/f_2441N.pdf",
       "bytes": 228224,
       "sha256": "2e1140e173a42101bf351d21fd5162d0bacdc46a771af7318e7ee51385a6c996"
+    },
+    {
+      "file": "f_1120N.pdf",
+      "url": "https://revenue.nebraska.gov/sites/default/files/doc/tax-forms/2025/f_1120N.pdf",
+      "bytes": 435896,
+      "sha256": "42d999b8507fe0c0a8896c34618cdf44ba2b3b0a6701fb9bfbbffdaa635a03b7"
+    },
+    {
+      "file": "f_1120-SN.pdf",
+      "url": "https://revenue.nebraska.gov/sites/default/files/doc/tax-forms/2025/f_1120-SN.pdf",
+      "bytes": 487793,
+      "sha256": "88e980d39da093ff995c36b49a1d274cb8c9bb41127dc13f1a81c5c3d984c3bd"
+    },
+    {
+      "file": "f_Return_of_Partnership_Booklet.pdf",
+      "url": "https://revenue.nebraska.gov/sites/default/files/doc/tax-forms/2025/f_Return_of_Partnership_Booklet.pdf",
+      "bytes": 1221876,
+      "sha256": "fa06fc3a8cce85f032e1164dce1faaab6e8169971ac84374cc7947c53b0b35be"
+    },
+    {
+      "file": "f_Corp_Booklet.pdf",
+      "url": "https://revenue.nebraska.gov/sites/default/files/doc/tax-forms/2025/f_Corp_Booklet.pdf",
+      "bytes": 1013260,
+      "sha256": "81b8ddf4cd1c3c4c0daab87186c9c1dfe9e804395ced85e98d39df7c679efb0b"
+    },
+    {
+      "file": "f_S_Corporation_Booklet.pdf",
+      "url": "https://revenue.nebraska.gov/sites/default/files/doc/tax-forms/2025/f_S_Corporation_Booklet.pdf",
+      "bytes": 1197617,
+      "sha256": "944df7029d4620813cb1f7812c6c02a6033a4ca9258bffb1d1ec26c1af2b00e6"
+    },
+    {
+      "file": "f_1041N.pdf",
+      "url": "https://revenue.nebraska.gov/sites/default/files/doc/tax-forms/2025/f_1041N.pdf",
+      "bytes": 906339,
+      "sha256": "31e40bfce0084accbca8d70dd1dbc85d8a6f057c910ab33c5725384449c58b4d"
+    },
+    {
+      "file": "f_Fiduciary_Booklet.pdf",
+      "url": "https://revenue.nebraska.gov/sites/default/files/doc/tax-forms/2025/f_Fiduciary_Booklet.pdf",
+      "bytes": 1510897,
+      "sha256": "5f74f0bad30c1c583ea3e49e05c248099ee32cdcb3c5082e7bc910ac28c59ae5"
     }
   ]
 }

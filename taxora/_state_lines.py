@@ -124,3 +124,14 @@ class Sheet(dict):
                 out += sign * self(name)
         self[self.pre + line] = out if least is None else max(out, Decimal(least))
         return self[self.pre + line]
+
+
+def split(total, weights, percent):
+    """Share `total` by weight: [(percent, amount)], percent() rounding each percentage; the largest share takes what rounding leaves."""
+    pool = sum(weights, ZERO)
+    out = [(percent(w * 100 / pool), whole(total * percent(w * 100 / pool) / 100)) for w in weights] if pool else []
+    if out:
+        big = weights.index(max(weights))
+        rest = [pair for i, pair in enumerate(out) if i != big]
+        out[big] = (100 - sum((p for p, _ in rest), ZERO), total - sum((a for _, a in rest), ZERO))
+    return out
