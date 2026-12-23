@@ -1,0 +1,30 @@
+{
+ "captions": {
+  "p1:7c": "Enter the total of the amounts from line 52 (extraterritorial income exclusion (net of disallowed deductions)) of all Forms 8873 attached to the tax return. $",
+  "p1:cb1": "Foreign Operations Information. 1a. During the tax year, did the corporation own (directly or indirectly) any foreign ... for each F D E and for each F B (see instructions)",
+  "p1:cb10": "6a. No",
+  "p1:cb11": "7a. Is the corporation claiming the extraterritorial income exclusion? Yes. If “Yes,” attach a separate Form 8873, ... for each transaction or group of transactions",
+  "p1:cb12": "7a. No",
+  "p1:cb13": "8. Was the corporation a specified domestic entity required to file Form 8938 for the tax year (see the Instructions for Form 8938)? Yes",
+  "p1:cb14": "8. No",
+  "p1:cb2": "1a. No",
+  "p1:cb3": "3. Excluding any partnership for which a Form 8865 is attached to the tax return, did the corporation own at least a ... Yes. If \"Yes,\" see instructions for required statement",
+  "p1:cb4": "3. No",
+  "p1:cb7": "5. During the tax year, did the corporation receive a distribution from, or was it the grantor of, or transferor to, ... Foreign Trusts and Receipt of Certain Foreign Gifts",
+  "p1:cb8": "5. No",
+  "p1:cb9": "6a. At any time during the 2025 calendar year, did the corporation have an interest in or a signature or other ... or other financial account) in a foreign country? Yes",
+  "p1:w1": "Name",
+  "p1:w2": "Employer identification number (E I N)",
+  "p1:w3": "1b. Enter the number of Forms 8858 attached to the corporation’s tax return",
+  "p1:w4": "1c. Enter the number of Forms 8964-TRA attached to the corporation’s tax return: U.S",
+  "p1:w5": "1c. , Controlled Foreign Corporations",
+  "p1:w6": "2. Enter the number of Forms 8865, Return of U.S. Persons With Respect to Certain Foreign Partnerships, attached to the corporation’s tax return",
+  "p1:w7": "4b. Enter the number of Forms 5471, Information Return of U.S. Persons With Respect to Certain Foreign Corporations, attached to the corporation’s tax return",
+  "p1:w8": "6b. See the instructions for exceptions and filing requirements for F i n C E N Form 114, Report of Foreign Bank and ... A R). If “Yes,” enter the name of the foreign country",
+  "p1:w9": "7b. Enter the number of Forms 8873 attached to the tax return"
+ },
+ "form": "1120sn",
+ "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",
+ "sha256": "4fe7f3cc61edf97ace089b5889b045581f25ad9d06d1d51bbd37ada8dd1c0444",
+ "year": 2025
+}

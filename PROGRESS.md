@@ -2071,3 +2071,12 @@ Added calculation or record modules for every remaining inventory row without on
 ## 2026-12-22: state depth pass (branch work/state-depth)
 
 Added 2025 part-year or nonresident calculations (CA 540NR, NY IT-203, PA, IL Schedule NR, NC Schedule PN, VA 763, NJ-1040NR) and credits or schedules (NY IT-213 and IT-215 State part, PA Schedule SP, IL ICR and IL-E/EITC, OH Schedule of Credits lines, NC other-state credit) from official pinned sources. Calculation only, gated, no UI or printing, no second-person review. Open items: KNOWN_ISSUES.md "State depth pass" and STATE-* entries after it. Full suite with the local reference archive linked: 5,970 passed, 264 skipped, 1 failed (test_irs_manifest, unmanifested local PDF, pre-existing).
+
+## 2026-12-23: supporting 2025 forms, screens and printing (branch work/r7-f25, stopped early for the state priority)
+
+Added checked maps, captions, screens and print order for 21 supporting forms of the 1040, 1120, 1120-S and 1065 (list: COMPLETION_CHECKLIST.md 15.2a). Nothing calculates from these screens yet. The rest of the federal 2025 pass was not started.
+
+Where to pick up:
+1. `taxora/form_calcs.py` adapters for the new screens whose modules exist: 1-A (`individual_deductions`), 5329, 6781, 7203, 8889, 8993, 1040-X, 1120-X. Column cells are keyed `<line>.<column>` (for example `1.B`, `47.e`); `taxora/print_from_calc.py` accepts only plain line ids, so extend `_LINE_KEY` and `_lines_of` first.
+2. New modules for Schedules H, R and J (sources pinned: f/i1040sh, f/i1040sr, f/i1040sj --2025).
+3. Draft the remaining maps with `scripts/build_niche_maps.py <references folder> <form>`: 1065x 1045 1139 4136 8810 1118, then 1120f 1120l 1120pc 1120rei 1120ric 1120fsc 1120icd 4626 4720 5227 5471 8865 3468 1041a 1041v 8872 5768 8971 8979 8288 8288a 56 2848 8821 8822 8822b 8233 8833 706ce 5884c 7205 2439 8826. All drafted without error on 2026-12-23 and every source URL returned the pinned hash; the drafts were not committed because their pages were not looked at. Look at the render, then approve.

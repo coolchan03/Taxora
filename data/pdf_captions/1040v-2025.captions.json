@@ -1,0 +1,23 @@
+{
+ "captions": {
+  "p1:3": "Amount you are paying by check or money order. Make your check or money order payable to \"United States Treasury\". Dollars",
+  "p1:w10": "4. City, town, or post office. If you have a foreign address, also complete spaces below",
+  "p1:w11": "4. State",
+  "p1:w12": "4. ZIP code",
+  "p1:w13": "4. Foreign country name",
+  "p1:w14": "4. Foreign province/state/county",
+  "p1:w15": "4. Foreign postal code",
+  "p1:w2": "Print or type. 1. Your social security number (S S N) (if a joint return, S S N shown first on your return)",
+  "p1:w3": "2. If a joint return, S S N shown second on your return",
+  "p1:w4": "4. Your first name and middle initial",
+  "p1:w5": "4. Last name",
+  "p1:w6": "4. If a joint return, spouse’s first name and middle initial",
+  "p1:w7": "4. Last name",
+  "p1:w8": "4. Home address (number and street)",
+  "p1:w9": "4. Apt. no"
+ },
+ "form": "1040v",
+ "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",
+ "sha256": "2426bb330ac54b765b32fbc3eceb878544aa333a3a823e1170aa8261a40fd251",
+ "year": 2025
+}

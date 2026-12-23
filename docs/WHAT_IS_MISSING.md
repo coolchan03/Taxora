@@ -14,6 +14,10 @@ Detail and IDs live in `KNOWN_ISSUES.md`; this is the map.
 | About 125 boxes still read "Line N" or "Field N" (mostly Schedule B of Form 990, 990-EZ) | not built: the IRS descriptions for them cite a number not printed on the page | hand-written captions |
 | Entry captions taken from the IRS PDF descriptions can carry an earlier year's wording | not verified: only cited line numbers and dollar amounts are checked against the page | a person reads the screens against the forms |
 | Form 6765 Section G: amended, controlled-group and ASC 730 entries, attachment sheet past 15 rows (the entry screen and printing of rows 1-15 are built; December 2025 instructions) | not built | build, plus your confirmation of the instructions revision |
+| Calculate button for the 21 supporting forms given screens and official-PDF printing on 2026-12-23: Form 1040-SR, Schedules 1-A, EIC, H, J and R, Forms 1040-V, 1040-X, 5329, 6781, 7203, 8611, 8859, 8889, 8993, Schedules A and D (8995-A), Schedule A (8825), Schedule N (1120), Schedule D (1120-S), Form 1120-X | not built: the screens collect and print only, and Form 1040 amounts are not copied to Form 1040-SR | an adapter in `taxora/form_calcs.py` for each |
+| Schedules H, J and R (Form 1040): the calculation itself | not built; the 2025 forms and instructions are pinned | a module for each |
+| Form 1040-ES worksheet, Forms 1045 and 1139 calculations | not built; sources are pinned | a module for each |
+| Print maps for Forms 1065-X, 1045, 1139, 4136, 8810, 1118 | not built | `scripts/build_niche_maps.py`, a look at each page, `scripts/approve_pages.py` |
 
 ## 2. Niche 2025 forms
 
