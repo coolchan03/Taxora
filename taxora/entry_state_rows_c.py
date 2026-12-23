@@ -4,6 +4,15 @@ ROWS: (state code, printed form name, module after "state_", function). UNVERIFI
 from a third-party copy; they are labeled unverified on screen.
 """
 ROWS = (
+    ("OH", "Columbus IR-25", "oh_local", "compute_columbus_ir25"),
+    ("OH", "Columbus IR-25 page 2", "oh_local", "compute_columbus_page_2"),
+    ("OH", "Cincinnati return", "oh_local", "compute_cincinnati"),
+    ("OH", "Toledo resident return", "oh_local", "compute_toledo_resident"),
+    ("OH", "Toledo nonresident return", "oh_local", "compute_toledo_nonresident"),
+    ("OH", "Dayton R-I", "oh_local", "compute_dayton"),
+    ("OH", "Akron IR", "oh_local", "compute_akron"),
+    ("OH", "RITA Form 37", "oh_local", "compute_rita37"),
+    ("OH", "CCA return", "oh_local", "compute_cca"),
     ("KY", "Form 740 filing status 2", "ky_schedules", "compute_740_combined"),
     ("KY", "Form 740-NP", "ky_schedules", "compute_740np"),
     ("KY", "Schedule M", "ky_schedules", "compute_schedule_m"),
