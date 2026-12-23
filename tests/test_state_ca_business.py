@@ -1,6 +1,7 @@
 """Hand-worked cases for California Forms 100, 100S, 565 and 568 (synthetic amounts)."""
 import unittest
 from decimal import Decimal as D
+from unittest import mock
 
 from taxora import print_states, release_scope
 from taxora import state_ca_business as ca
@@ -9,14 +10,12 @@ get = lambda r, *k: [r[x] for x in k]
 titles = lambda form, r: [m["title"] for m in print_states.needed(form, r) if m.get("title")]
 
 
-@unittest.skipIf(release_scope.states_active(), "only with state packages off")
 class SwitchOffTests(unittest.TestCase):
     def test_refused(self):
-        for f in (ca.compute_form_100, ca.compute_form_100s, ca.compute_form_565, ca.compute_form_568):
-            with self.assertRaisesRegex(ValueError, "not active"):
-                f(reviewed=True)
-        with self.assertRaisesRegex(ValueError, "not active"):
-            ca.llc_fee(D(1))
+        with mock.patch.dict("os.environ", {"TAXORA_STATES": ""}):
+            for f in (ca.compute_form_100, ca.compute_form_100s, ca.compute_form_565, ca.compute_form_568, lambda **k: ca.llc_fee(D(1))):
+                with self.assertRaisesRegex(ValueError, "not active"):
+                    f(reviewed=True)
 
 
 @unittest.skipUnless(release_scope.states_active(), "state packages off")

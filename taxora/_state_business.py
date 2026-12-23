@@ -57,6 +57,12 @@ def split_percent(fraction, places):
     return Decimal(left), "code:" + right
 
 
+def split_ratio(ratio, places):
+    """A ratio as (whole number, 'code:' decimals) for a factor printed over two boxes."""
+    left, right = f"{ratio:.{places}f}".split(".")
+    return "code:" + left, "code:" + right
+
+
 def exclusive(state, label, typed, rows):
     """Refuse an amount typed on a line that a filled-in schedule computes."""
     if rows and Decimal(str(typed or "0")):
