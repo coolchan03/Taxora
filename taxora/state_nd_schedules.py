@@ -50,6 +50,7 @@ def _ratio(top, bottom):
 
 def nd1nr(table, *, exempt_interest, taxable_income, tax):
     """`exempt_interest` is Form ND-1 lines 5 + 10; `tax` is the table tax on line 19."""
+    require_state_package("ND")
     name = "Schedule ND-1NR"
     _known(name, table, NR)
     l = {}
@@ -70,6 +71,7 @@ def nd1nr(table, *, exempt_interest, taxable_income, tax):
 
 
 def nd1sa(table):
+    require_state_package("ND")
     name = "Schedule ND-1SA"
     _known(name, table, SA)
     l = {k: nonneg(name, "line " + k, (table or {}).get(k, {}).get("amount") or "0") for k in SA}
@@ -80,6 +82,7 @@ def nd1sa(table):
 
 def nd1cr(row, *, federal_agi, resident_base, tax, part_year):
     """`resident_base` is line 2: Form ND-1 line 1a less line 5, or Schedule ND-1NR line 18 for a part-year resident."""
+    require_state_package("ND")
     name = "Schedule ND-1CR"
     _known(name, row, ("other_state_income", "while_resident", "tax_paid"))
     n = lambda k, label: nonneg(name, label, row.get(k) or "0")
@@ -100,6 +103,7 @@ def nd1cr(row, *, federal_agi, resident_base, tax, part_year):
 
 
 def nd1tc(table):
+    require_state_package("ND")
     name = "Schedule ND-1TC"
     _known(name, table, TC)
     l = {k: nonneg(name, "line " + k, (table or {}).get(k, {}).get("amount") or "0") for k in TC}

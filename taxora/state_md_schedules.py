@@ -127,6 +127,7 @@ def two_income(filing_status, incomes):
 
 
 def household_limit(persons):
+    require_state_package("MD")
     persons = count("Maryland poverty level credit", "persons", persons)
     if persons > len(GUIDELINES):
         raise ValueError("Maryland poverty level credit a household above 8 persons is not in the booklet chart.")

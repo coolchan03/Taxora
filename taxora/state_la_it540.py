@@ -201,6 +201,7 @@ def compute_it540(*, filing_status, federal_agi="0", addbacks=None, exempt_incom
                   federal_eic="0", no_federal_return=False, child_care=None, schedule_c=None, schedule_f=None, schedule_f_musical=None, schedule_i=None,
                   schedule_j=None, schedule_j_transferable=None, donations=None, payments=None, amounts_due=None, use_tax_purchases="0",
                   road_usage_fee="0", reviewed=False):
+    require_state_package("LA")
     form = "Louisiana Form IT-540"
     _check(form, filing_status, reviewed)
     agi = signed(federal_agi)
@@ -234,6 +235,7 @@ def compute_it540(*, filing_status, federal_agi="0", addbacks=None, exempt_incom
 def compute_it540b(*, filing_status, npr=None, addbacks=None, exempt_income=None, federal_itemized="0", federal_medical="0", no_federal_return=False,
                    child_care=None, schedule_c=None, schedule_f=None, schedule_f_musical=None, schedule_i=None, schedule_j=None,
                    schedule_j_transferable=None, donations=None, payments=None, amounts_due=None, use_tax_purchases="0", road_usage_fee="0", reviewed=False):
+    require_state_package("LA")
     form = "Louisiana Form IT-540B"
     _check(form, filing_status, reviewed)
     unknown = sorted(set(npr or {}) - set(NPR)) + sorted(set(addbacks or {}) - set(ADDBACKS))

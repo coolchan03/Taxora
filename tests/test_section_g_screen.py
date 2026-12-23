@@ -63,8 +63,7 @@ class StorageTests(Base):
         with mock.patch.object(view, "build_print_set", fake), \
                 mock.patch.object(view.form_library, "status", return_value={}):
             self.ws.print_set(["1120", "6765"])
-        self.assertEqual(seen["6765"][0][(2, "42")], "1000.00")
-        self.assertEqual(len(seen["6765"]), 1)
+        self.assertEqual(seen["6765"][(2, "42")], "1000.00")
 
 
 @unittest.skipUnless(HAVE_TK, "needs Tk and a display")
