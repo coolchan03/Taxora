@@ -18,6 +18,60 @@
       "url": "https://portal.ct.gov/-/media/drs/forms/2025/income/ct-1040nrpy_1225.pdf",
       "sha256": "abddac561c4471ec08b0d27c537ced1a820716d7ea535d6a8a944b963b13846a",
       "bytes": 440679
+    },
+    {
+      "file": "2025-ct-1040-nrpy-instructions_1225.pdf",
+      "url": "https://portal.ct.gov/-/media/drs/forms/2025/income/2025-ct-1040-nrpy-instructions_1225.pdf",
+      "bytes": 1109029,
+      "sha256": "2c9648d6ba3c59f75b969d58705b1d29e47475021b23596a56b5da0201fee38d"
+    },
+    {
+      "file": "schedule-ct-si_1225.pdf",
+      "url": "https://portal.ct.gov/-/media/drs/forms/2025/income/schedule-ct-si_1225.pdf",
+      "bytes": 196745,
+      "sha256": "109f035724d351d37aa4562f5e0d3db71e3f084e0a48bf8737b3ef7c2a203afa"
+    },
+    {
+      "file": "schedule-ct-1040aw_1225.pdf",
+      "url": "https://portal.ct.gov/-/media/drs/forms/2025/income/schedule-ct-1040aw_1225.pdf",
+      "bytes": 206011,
+      "sha256": "03a921506ba909da20322a96f9316b14135f9f1d1bc71d9d30e7cfdae667c2a8"
+    },
+    {
+      "file": "schedule-ct-eitc_1225.pdf",
+      "url": "https://portal.ct.gov/-/media/drs/forms/2025/income/schedule-ct-eitc_1225.pdf",
+      "bytes": 227894,
+      "sha256": "79d54adb622d36651adee69d0148cc98d1b3c1a463b0b5b86b4553737a7d3c45"
+    },
+    {
+      "file": "schedule-ct-it-credit_1225.pdf",
+      "url": "https://portal.ct.gov/-/media/drs/forms/2025/income/schedule-ct-it-credit_1225.pdf",
+      "bytes": 191423,
+      "sha256": "4ff64cd659e7d141ca2c922ae6b35a2ee6520843e3359f8fc74286a68392e213"
+    },
+    {
+      "file": "ct-6251_1225.pdf",
+      "url": "https://portal.ct.gov/-/media/drs/forms/2025/income/ct-6251_1225.pdf",
+      "bytes": 395017,
+      "sha256": "3d4594262f292ccf1a6a9bf017dc401ecd67d40ad9d26370b183e93ec8a3b2ae"
+    },
+    {
+      "file": "ct-2210_1225.pdf",
+      "url": "https://portal.ct.gov/-/media/drs/forms/2025/income/ct-2210_1225.pdf",
+      "bytes": 415826,
+      "sha256": "9559ebc66de7385d50f7597909e505b13786944623c5b4d950d67b5ca9fe56b8"
+    },
+    {
+      "file": "schedule-ct-chet_1225.pdf",
+      "url": "https://portal.ct.gov/-/media/drs/forms/2025/income/schedule-ct-chet_1225.pdf",
+      "bytes": 187594,
+      "sha256": "49be54e576e0cc2b4506362eb0a520a1cb3d4dc99a6a830e6d031fd75f3d5118"
+    },
+    {
+      "file": "schedule-ct-pe_1225.pdf",
+      "url": "https://portal.ct.gov/-/media/drs/forms/2025/income/schedule-ct-pe_1225.pdf",
+      "bytes": 189827,
+      "sha256": "a3252c43b77064556e31a7ed75719f82f8983e6429a76534bfb03baee579e77c"
     }
   ]
 }

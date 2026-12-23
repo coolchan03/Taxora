@@ -68,7 +68,7 @@ class Sc1040Tests(unittest.TestCase):
                          (D("100.00"), D("0.00"), D("50.00"), D("50.00")))
 
     def test_refusals(self):
-        for kw in (dict(part_year_or_nonresident=True), dict(filing_status="x"), dict(federal_taxable_income="-1"),
+        for kw in (dict(part_year_or_nonresident=True), dict(filing_status="x"),
                    dict(use_tax="-1"), dict(sc_withholding="-1"), dict(underpayment_penalty="-1"),
                    dict(filing_status="mfs", child_care_expense="100"), dict(lower_earner_qualified_income="1000"),
                    dict(subtractions="-1"), dict(reviewed=False)):

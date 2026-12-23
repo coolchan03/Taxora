@@ -11,16 +11,23 @@ Sources (pinned in data/sc-2025-sources-sha256.json): SC1040 instructions, SC104
   Lines 16-34 (2025 IIT packet page 2): 23 = 16 + 17 + 18 + 19 + 20 + 21 + 22 (22 = 22a + 22b + 22c + 22d); 24 = 23 - 15 when positive;
   25 = 15 - 23 when positive; 29 = 26 use tax + 27 credit to 2026 + 28 contributions; 30 = 24 - 29 (refund); and 31 = 25 + (29 - 24 when positive), the tax due;
   32 = penalties + interest; 34 = 31 + 32 + 33 underpayment penalty. 33 has no arithmetic beyond the entered SC2210 amount.
-Refused (ValueError): part-year/nonresident (Schedule NR), income that falls outside the table, negative inputs, filing statuses not allowed for a credit.
-Entered, not computed: lines a-e additions, f-w subtractions (retirement, military, age 65, dependent exemption and the rest), lines 7-9 and 13 amounts.
-Not built: Schedule NR, I-335 (3% business rate), SC1040TC credits, payments and refund lines 16-30, SC1040 pass-through and corporate returns.
+A line a from the state tax worksheet, l and 8 from the I-335, p-1 to q-2, t and w from the booklet worksheets, i = 44% of net long-term gain,
+  r = a negative line 1, 13 from the SC1040TC and 21 from the I-319 when their entries are given. An underpayment penalty comes out of a refund first.
+  Schedule NR returns are computed in taxora/state_sc_schedule_nr.py.
+Refused (ValueError): part-year/nonresident here, negative inputs, filing statuses not allowed for a credit, the I-335 election when taxable
+  income is $17,830 or less, a teacher credit over $400 a person, a total and its worksheet entered together.
+Entered, not computed: the remaining a-w lines, lines 7 and 9, SC2210, penalties and interest.
 """
 import json
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
+from taxora import state_sc_schedules as sch
+from taxora._state_lines import count, form_lines, nonneg, signed, status, with_parameters
+from taxora.entry_state_tables import rows
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from taxora.state_sc_sc1040_worksheets import dependent_deductions, retirement_and_age_deductions
 
 ZERO = Decimal("0.00")
 BASE = Decimal("3560")
@@ -56,82 +63,157 @@ def tax_on_income(income):
     return tax_from_midpoint(Decimal(low) + Decimal(width) / 2)
 
 
+STATUSES = ("single", "mfj", "mfs", "hoh", "qss")
+_P = "South Carolina SC1040"
+_ADD = form_lines("a State tax addback, if itemized; b Out-of-state losses; c National Guard and Reserve expenses; "
+                  "d Other states' bond interest; e Other additions")
+_SUB = form_lines("f State tax refund; g Total and permanent disability income; h Out-of-state income or gain; "
+                  "i 44% of net long-term gain, if not computed; j Volunteer deductions; k Future Scholar or tuition prepayment; "
+                  "l I-335 line 5, if not computed; m U.S. government interest; n National Guard or Reserve pay; o Social security, railroad retirement; "
+                  "s Subsistence allowance; u Consumer protection services; v Other subtractions")
+RETIREMENT = rows(("age", "Age at the end of 2025", "count"), ("retirement_income", "Qualified retirement income (not military)"),
+                  ("military_income", "Military retirement income"), limit=2)
+SURVIVING = rows(("deceased_age", "Age the deceased spouse would have been", "count"), ("retirement_income", "Retirement income received"),
+                 ("military_income", "Military retirement received"))
+SHARED_TABLES = {"active_trade": sch.ACTIVE_TRADE, "retirement": RETIREMENT, "surviving_spouse": SURVIVING, "other_states": sch.OTHER_STATES,
+                 "tax_credits": sch.CREDITS, "more_tax_credits": sch.MORE_CREDITS, "tuition": sch.TUITION, "state_tax": sch.STATE_TAX}
+SHARED_CAPTIONS = {
+    "active_trade": "Form I-335: active trade or business income (3%)", "retirement": "Retirement and age 65: you, then your spouse",
+    "surviving_spouse": "Retirement income from a deceased spouse's plan", "net_long_term_gain": "Net long-term gain less net short-term loss",
+    "dependents": "Dependents on the federal return", "dependents_under_6": "Dependents under 6 at year end",
+    "lump_sum_tax": "Line 7: SC4972 lump-sum tax", "business_income_tax": "Line 8: I-335 tax, if not computed", "catastrophe_tax": "Line 9: catastrophe savings tax",
+    "child_care_expense": "Line 11: federal child care expense", "qualifying_children": "Line 11: qualifying persons",
+    "lower_earner_qualified_income": "Line 12: lower earner's qualified SC earned income", "other_states": "SC1040TC: tax paid to other states",
+    "tax_credits": "SC1040TC lines 2-5", "more_tax_credits": "SC1040TC lines 6-15", "other_nonrefundable_credits": "Line 13, if no SC1040TC entries",
+    "tuition": "Form I-319: one student", "tuition_credit": "Line 21: I-319 credit for other students", "sc_withholding": "Line 16: SC tax withheld",
+    "estimated_payments": "Line 17: estimated tax", "extension_payment": "Line 18: paid with extension", "real_estate_withholding": "Line 19: I-290 real estate withholding",
+    "other_sc_withholding": "Line 20: withholding on 1099s", "anhydrous_credit": "Line 22a: I-333", "milk_credit": "Line 22b: I-334",
+    "classroom_credit": "Line 22c: I-360 teacher expenses", "parental_credit": "Line 22d: I-361", "use_tax": "Line 26: use tax",
+    "credit_to_next_year": "Line 27: credit to 2026", "contributions": "Line 28: check-offs", "penalties": "Line 32: penalties",
+    "interest": "Line 32: interest", "underpayment_penalty": "Line 33: SC2210 penalty", "state_tax": "State tax addback worksheet",
+}
+ENTRY_CHOICES = {"filing_status": STATUSES}
+ENTRY_TABLES = {"additions": _ADD, "subtractions": _SUB, **SHARED_TABLES}
+ENTRY_CAPTIONS = {"federal_taxable_income": "Line 1: federal taxable income (may be negative)", "additions": "Lines a-e: additions",
+                  "subtractions": "Lines f-w: subtractions", **SHARED_CAPTIONS}
+
+
 def _a(label, v):
-    m = money(v)
-    if m < 0:
-        raise ValueError(f"South Carolina SC1040 {label} cannot be negative.")
-    return m
+    return nonneg(_P, label, v)
 
 
-def compute_sc1040(*, filing_status, federal_taxable_income, additions="0", subtractions="0", lump_sum_tax="0",
-                   business_income_tax="0", catastrophe_tax="0", child_care_expense="0", qualifying_children=0,
-                   lower_earner_qualified_income=None, other_nonrefundable_credits="0",
-                   sc_withholding="0", estimated_payments="0", extension_payment="0", real_estate_withholding="0",
-                   other_sc_withholding="0", tuition_credit="0", anhydrous_credit="0", milk_credit="0",
-                   classroom_credit="0", parental_credit="0", use_tax="0", credit_to_next_year="0",
-                   contributions="0", penalties="0", interest="0", underpayment_penalty="0",
-                   part_year_or_nonresident=False, reviewed=False):
+def typed_lines(value, table, total, out):
+    """{line: amount} for the lines of `table` stored in `out`, or a typed total stored as `total`."""
+    require_state_package("SC")
+    if not isinstance(value, dict):
+        out[total] = out.get(total, ZERO) + _a("line " + total, value)
+        return
+    allowed = [b.name for b in table.boxes]
+    for line, v in value.items():
+        if line not in allowed:
+            raise ValueError(f"{_P} has no typed line {line}; use {', '.join(allowed)}.")
+        if line in out:
+            raise ValueError(f"{_P} line {line}: enter the amount or its worksheet, not both.")
+        out[line] = _a("line " + line, v)
+
+
+def finish(l, *, filing_status, proration=Decimal(1), child_care_expense="0", qualifying_children=0, lower_earner_qualified_income=None,
+           other_nonrefundable_credits="0", other_states=(), tax_credits=None, more_tax_credits=(), lump_sum_tax="0", business_income_tax="0",
+           catastrophe_tax="0", trade=None, sc_withholding="0", estimated_payments="0", extension_payment="0", real_estate_withholding="0",
+           other_sc_withholding="0", tuition=None, tuition_credit="0", anhydrous_credit="0", milk_credit="0", classroom_credit="0",
+           parental_credit="0", use_tax="0", credit_to_next_year="0", contributions="0", penalties="0", interest="0", underpayment_penalty="0"):
+    """SC1040 lines 6-34 from line 5 in `l`; returns the nested schedules."""
+    require_state_package("SC")
+    nested = {}
+    l["6"] = tax_on_income(l["5"])
+    l["7"], l["8"], l["9"] = _a("line 7", lump_sum_tax), _a("line 8", business_income_tax), _a("line 9", catastrophe_tax)
+    if trade:
+        if l["8"]:
+            raise ValueError(f"{_P} line 8: enter the I-335 or its tax, not both.")
+        if l["5"] + trade.get("5", ZERO) <= TOP_3 and trade.get("7", ZERO) > 0:
+            raise ValueError(f"{_P}: do not complete the I-335 when South Carolina taxable income is $17,830 or less.")
+        l["8"], nested["i335"] = trade["9"], trade
+    l["10"] = l["6"] + l["7"] + l["8"] + l["9"]
+    care = _a("child care expense", child_care_expense)
+    if care and filing_status == "mfs":
+        raise ValueError("South Carolina SC1040 child and dependent care credit is not allowed for married filing separately.")
+    l["11"] = min(Decimal(210 if count(_P, "qualifying children", qualifying_children) <= 1 else 420), _w(care * proration * Decimal("0.07")))
+    l["12"] = ZERO
+    if lower_earner_qualified_income not in (None, ""):
+        if filing_status != "mfj":
+            raise ValueError("South Carolina SC1040 two wage earner credit is for married filing jointly only.")
+        lower = _a("lower earner qualified earned income", lower_earner_qualified_income)
+        l["12"] = min(Decimal(350), _w(min(Decimal(50000), lower) * Decimal("0.007")))
+    l["13"] = _a("line 13", other_nonrefundable_credits)
+    if other_states or tax_credits or more_tax_credits:
+        if l["13"]:
+            raise ValueError(f"{_P} line 13: enter the SC1040TC credits or the total, not both.")
+        nested["sc1040tc"] = tc = sch.credits(_P, l["10"], other_states, tax_credits, more_tax_credits)
+        l["13"] = tc["18"]
+    l["14"] = l["11"] + l["12"] + l["13"]
+    l["15"] = max(ZERO, l["10"] - l["14"])
+    for line, v in (("16", sc_withholding), ("17", estimated_payments), ("18", extension_payment), ("19", real_estate_withholding),
+                    ("20", other_sc_withholding), ("21", tuition_credit), ("22a", anhydrous_credit), ("22b", milk_credit),
+                    ("22c", classroom_credit), ("22d", parental_credit), ("26", use_tax), ("27", credit_to_next_year), ("28", contributions),
+                    ("33", underpayment_penalty)):
+        l[line] = _a("line " + line, v)
+    if l["22c"] > (800 if filing_status == "mfj" else 400):
+        raise ValueError(f"{_P} line 22c: the teacher expense credit is at most $400 for each teacher.")
+    if tuition:
+        nested["i319"] = student = sch.tuition_credit(_P, **tuition)
+        l["21"] += student["9"]
+    l["22"] = l["22a"] + l["22b"] + l["22c"] + l["22d"]
+    l["23"] = sum((l[str(i)] for i in range(16, 23)), ZERO)
+    l["24"], l["25"] = max(ZERO, l["23"] - l["15"]), max(ZERO, l["15"] - l["23"])
+    l["29"] = l["26"] + l["27"] + l["28"]
+    refund = max(ZERO, l["24"] - l["29"])
+    from_refund = min(refund, l["33"])          # line 33 instructions: a refund is reduced by the penalty
+    l["30"] = refund - from_refund
+    l["31"] = l["25"] + max(ZERO, l["29"] - l["24"])
+    l["32"] = _a("line 32 penalties", penalties) + _a("line 32 interest", interest)
+    l["34"] = l["31"] + l["32"] + l["33"] - from_refund
+    return nested
+
+
+def lined(l):
+    require_state_package("SC")
+    return {"line" + k: Decimal(v).quantize(ZERO) for k, v in l.items()}
+
+
+def compute_sc1040(*, filing_status, federal_taxable_income, additions="0", state_tax=None, subtractions="0", net_long_term_gain="0", active_trade=None,
+                   retirement=(), surviving_spouse=(), dependents=0, dependents_under_6=0, part_year_or_nonresident=False, reviewed=False, **rest):
     require_state_package("SC")
     if not reviewed:
         raise ValueError("South Carolina SC1040 input must be reviewed.")
     if part_year_or_nonresident:
-        raise ValueError("South Carolina SC1040 part-year and nonresident returns (Schedule NR) are not supported.")
-    if filing_status not in ("single", "mfj", "mfs", "hoh", "qss"):
-        raise ValueError("South Carolina SC1040 filing status must be one of single, mfj, mfs, hoh, qss.")
-    fti = money(federal_taxable_income)
-    if fti < 0:
-        raise ValueError("South Carolina SC1040 line 1 is zero or less: enter zero and put the negative amount in subtraction line r.")
-    adds, subs = _a("additions", additions), _a("subtractions", subtractions)
-    l3 = fti + adds
-    l5 = max(ZERO, l3 - subs)
-    l6 = tax_on_income(l5)
-    l7, l8, l9 = _a("line 7", lump_sum_tax), _a("line 8", business_income_tax), _a("line 9", catastrophe_tax)
-    l10 = l6 + l7 + l8 + l9
-    care = _a("child care expense", child_care_expense)
-    if care and filing_status == "mfs":
-        raise ValueError("South Carolina SC1040 child and dependent care credit is not allowed for married filing separately.")
-    if isinstance(qualifying_children, bool) or not isinstance(qualifying_children, int) or qualifying_children < 0:
-        raise ValueError("South Carolina SC1040 qualifying children must be a non-negative whole number.")
-    cap11 = Decimal("210") if qualifying_children <= 1 else Decimal("420")
-    l11 = min(cap11, _w(care * Decimal("0.07"))) if care else Decimal(0)
-    if lower_earner_qualified_income is None:
-        l12 = Decimal(0)
-    else:
-        if filing_status != "mfj":
-            raise ValueError("South Carolina SC1040 two wage earner credit is for married filing jointly only.")
-        le = _a("lower earner qualified earned income", lower_earner_qualified_income)
-        l12 = min(Decimal("350"), _w(min(Decimal("50000"), le) * Decimal("0.007")))
-    l13 = _a("line 13", other_nonrefundable_credits)
-    l14 = l11 + l12 + l13
-    l15 = max(Decimal(0), l10 - l14)
-    # Payments and refundable credits, lines 16-22 (form page 2, 2025 IIT packet).
-    l16 = _a("line 16", sc_withholding)
-    l17 = _a("line 17", estimated_payments)
-    l18 = _a("line 18", extension_payment)
-    l19 = _a("line 19", real_estate_withholding)
-    l20 = _a("line 20", other_sc_withholding)
-    l21 = _a("line 21", tuition_credit)
-    l22a = _a("line 22a", anhydrous_credit)
-    l22b = _a("line 22b", milk_credit)
-    l22c = _a("line 22c", classroom_credit)
-    l22d = _a("line 22d", parental_credit)
-    l22 = l22a + l22b + l22c + l22d
-    l23 = l16 + l17 + l18 + l19 + l20 + l21 + l22
-    l24 = max(ZERO, l23 - l15)                 # overpayment
-    l25 = max(ZERO, l15 - l23)                 # amount due
-    l26 = _a("line 26", use_tax)
-    l27 = _a("line 27", credit_to_next_year)
-    l28 = _a("line 28", contributions)
-    l29 = l26 + l27 + l28
-    l30 = max(ZERO, l24 - l29)                 # refund
-    l31 = l25 + max(ZERO, l29 - l24)           # net tax due
-    l32 = _a("line 32 penalties", penalties) + _a("line 32 interest", interest)
-    l33 = _a("line 33", underpayment_penalty)
-    l34 = l31 + l32 + l33
-    f = lambda d: Decimal(d).quantize(Decimal("0.00"))
-    return {"line3": f(l3), "line5": f(l5), "line6": f(l6), "line10": f(l10), "line11": f(l11), "line12": f(l12),
-            "line14": f(l14), "line15": f(l15), "line16": f(l16), "line17": f(l17), "line18": f(l18),
-            "line19": f(l19), "line20": f(l20), "line21": f(l21), "line22": f(l22), "line23": f(l23),
-            "line24": f(l24), "line25": f(l25), "line26": f(l26), "line27": f(l27), "line28": f(l28),
-            "line29": f(l29), "line30": f(l30), "line31": f(l31), "line32": f(l32), "line33": f(l33),
-            "line34": f(l34)}
+        raise ValueError("South Carolina SC1040: a part-year resident or nonresident uses SC1040 with Schedule NR.")
+    status(_P, filing_status, STATUSES)
+    fti = signed(federal_taxable_income)
+    l = {"1": max(ZERO, fti)}
+    adds, subs = {}, {}
+    if state_tax:
+        adds["a"] = sch.state_tax_addback(_P, filing_status == "mfs", **state_tax)
+    typed_lines(additions, _ADD, "2", adds)
+    subs["i"] = _w(_a("net long-term gain", net_long_term_gain) * Decimal("0.44"))
+    trade = sch.active_trade(_P, **active_trade) if active_trade else None
+    if trade:
+        subs["l"] = max(ZERO, trade.get("5", ZERO))
+    if retirement or surviving_spouse:
+        found = retirement_and_age_deductions(people=retirement, surviving=surviving_spouse, joint=filing_status == "mfj", reviewed=True)
+        subs.update({f"{k[0]}-{k[1]}": v for k, v in found.items() if k != "total"})
+    kids = dependent_deductions(dependents=dependents, dependents_under_6=dependents_under_6, reviewed=True)
+    subs["t"], subs["w"] = kids["t"], kids["w"]
+    subs["r"] = max(ZERO, -fti)
+    subs = {k: v for k, v in subs.items() if v}
+    typed_lines(subtractions, _SUB, "4", subs)
+    limit = 1000 if filing_status == "mfj" or kids["w"] else 300
+    if subs.get("u", ZERO) > limit:
+        raise ValueError(f"{_P} line u: consumer protection services are limited to $300, or $1,000 for a joint return or one with dependents.")
+    l.update({**adds, **subs, "2": sum(adds.values(), ZERO), "4": sum(subs.values(), ZERO)})
+    l["3"] = l["1"] + l["2"]
+    l["5"] = max(ZERO, l["3"] - l["4"])
+    nested = finish(l, filing_status=filing_status, trade=trade, **rest)
+    return {**lined(l), **nested}
+
+
+compute_sc1040.__signature__ = with_parameters(compute_sc1040, finish, ('l', 'filing_status', 'proration', 'trade'))

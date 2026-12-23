@@ -18,6 +18,18 @@
       "url": "https://revenue.nebraska.gov/sites/default/files/doc/tax-forms/2025/2025_Tax_Calculation_Schedule.pdf",
       "bytes": 113778,
       "sha256": "7564a07deee80c419e47121614d3347f378355b95b3668cd2e76c6e9f6282133"
+    },
+    {
+      "file": "f_1040N_Schs.pdf",
+      "url": "https://revenue.nebraska.gov/sites/default/files/doc/tax-forms/2025/f_1040N_Schs.pdf",
+      "bytes": 257936,
+      "sha256": "a96fcd78d7413b2e6677bb363dddb75bb2ed91b90d6f24a87da821160441a75b"
+    },
+    {
+      "file": "f_2441N.pdf",
+      "url": "https://revenue.nebraska.gov/sites/default/files/doc/tax-forms/2025/f_2441N.pdf",
+      "bytes": 228224,
+      "sha256": "2e1140e173a42101bf351d21fd5162d0bacdc46a771af7318e7ee51385a6c996"
     }
   ]
 }

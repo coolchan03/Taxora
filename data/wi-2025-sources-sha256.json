@@ -30,6 +30,126 @@
       "url": "https://www.revenue.wi.gov/TaxForms2025/2025-Form4.pdf",
       "sha256": "3b1e721e991d309addd25087b652d2364dfd58e9e9770c2886428a2f615ebdca",
       "bytes": 280838
+    },
+    {
+      "file": "2025-ScheduleAD.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-ScheduleAD.pdf",
+      "bytes": 144506,
+      "sha256": "c5ef215e68abf1b8c80986d66a04f667f48e8fd1245173d887d56419d195680f"
+    },
+    {
+      "file": "2025-ScheduleSB.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-ScheduleSB.pdf",
+      "bytes": 171855,
+      "sha256": "47863f9b8f3cb1b08980b5b5d6469321eaeb40eeb8895b9d6bf98a82c84739a8"
+    },
+    {
+      "file": "2025-ScheduleM.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-ScheduleM.pdf",
+      "bytes": 202551,
+      "sha256": "e57c47d9d79c8f399335588b3948b6f820238c63be528661c79bbabee916dc19"
+    },
+    {
+      "file": "2025-ScheduleOS.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-ScheduleOS.pdf",
+      "bytes": 192483,
+      "sha256": "7b498db4ec0bf246a8ea3b991ba68de15db9a82262165bbb910028b038a5ac36"
+    },
+    {
+      "file": "2025-ScheduleCR.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-ScheduleCR.pdf",
+      "bytes": 178889,
+      "sha256": "4b2efd43bfc286ea4b88093666b74f235a83381c4d8ad632282e528faa13589c"
+    },
+    {
+      "file": "2025-ScheduleWI-2441.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-ScheduleWI-2441.pdf",
+      "bytes": 186419,
+      "sha256": "af7ba9e167f90cb543c524d84f515fafce44e7e330d39a418430b8c0887fc0f8"
+    },
+    {
+      "file": "2025-ScheduleH.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-ScheduleH.pdf",
+      "bytes": 307742,
+      "sha256": "367c2d58a2323598716ac1a74803d7587ba05cfbfe0fdb14b9b6f267b7698b3f"
+    },
+    {
+      "file": "2025-ScheduleH-Inst.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-ScheduleH-Inst.pdf",
+      "bytes": 756960,
+      "sha256": "c886ff9d5fcaa254e5ff666b23e32d0d3bdb61a762561ddcfc0a20145d8f83b7"
+    },
+    {
+      "file": "2025-ScheduleOS-Inst.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-ScheduleOS-Inst.pdf",
+      "bytes": 178260,
+      "sha256": "067926e4175dc51a577b1c18490c3f06b06bb58cedbbd2ccf51c914ac658ac47"
+    },
+    {
+      "file": "2025-ScheduleSB-Inst.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-ScheduleSB-Inst.pdf",
+      "bytes": 390191,
+      "sha256": "4ebf3e36a2740ed7c1146c3e2b43b3d3762d3d5601ea6be5b70d2262b7a18494"
+    },
+    {
+      "file": "2025-ScheduleWI-2441-Inst.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-ScheduleWI-2441-Inst.pdf",
+      "bytes": 152301,
+      "sha256": "d2152f3cb0c5292c024d31c7d627a9390dd9be6792ae42a70c8208a4a24379a8"
+    },
+    {
+      "file": "2025-ScheduleU.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-ScheduleU.pdf",
+      "bytes": 175987,
+      "sha256": "90a843565015d1a81ff0a4a857ee7b7617cf57d5a0e51578691cc21db9500506"
+    },
+    {
+      "file": "2025-Form1f.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-Form1f.pdf",
+      "bytes": 378266,
+      "sha256": "a9b0d9b75bcb55ec0e20984c28872a893765fea66e0f1edd9a7c47b60ceae14e"
+    },
+    {
+      "file": "2025-Form1NPRf.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-Form1NPRf.pdf",
+      "bytes": 384768,
+      "sha256": "8da43c44c083ecaeeab7ff426218fb45df1aac191cf945b3753072ae02c0a113"
+    },
+    {
+      "file": "2025-ScheduleADf.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-ScheduleADf.pdf",
+      "bytes": 149001,
+      "sha256": "c6d4be3d529dbce0af5a6dbe35fa4e2a965844ba3b6d67317c4229524c5e4574"
+    },
+    {
+      "file": "2025-ScheduleSBf.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-ScheduleSBf.pdf",
+      "bytes": 174147,
+      "sha256": "c7de95d09ae0b9f7b15228244a3766de009a8e84fccc0e2ae133f391c7265858"
+    },
+    {
+      "file": "2025-ScheduleMf.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-ScheduleMf.pdf",
+      "bytes": 659751,
+      "sha256": "6ab2a6ed6717cba7f452fb150009f9b736d3d837e987ace24e13a1d0cdc53155"
+    },
+    {
+      "file": "2025-ScheduleOSf.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-ScheduleOSf.pdf",
+      "bytes": 224164,
+      "sha256": "afcaed69fb8a1ee8e6dd334936c56f47c1556f16c0504bf9303ae6757064bc82"
+    },
+    {
+      "file": "2025-ScheduleHf.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-ScheduleHf.pdf",
+      "bytes": 328745,
+      "sha256": "a48b730ff250baa3c7f78c9a4845074a3163d3ea1bd6b3d50e7e3a41a5e2fcb7"
+    },
+    {
+      "file": "2025-ScheduleWI-2441f.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-ScheduleWI-2441f.pdf",
+      "bytes": 196230,
+      "sha256": "1c996f4eba1322a7729d3ed282701bd442837e59de95bcddb8c7a4a269558cf8"
     }
   ]
 }
