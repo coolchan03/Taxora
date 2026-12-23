@@ -139,7 +139,7 @@ class WorkspaceApp:
             self.frames[name] = ttk.Frame(self.body, padding=10)
         if release_scope.states_active():
             ttk.Button(side, text="State returns", style="Nav.TButton",
-                       command=lambda: open_states(root)).pack(fill=tk.X, pady=(10, 1))
+                       command=lambda: open_states(root, self)).pack(fill=tk.X, pady=(10, 1))
         root.bind("<Control-s>", lambda _e: self.save())
         root.bind("<Control-n>", lambda _e: self.new_client())
         root.bind("<Control-o>", lambda _e: self.focus_clients())
