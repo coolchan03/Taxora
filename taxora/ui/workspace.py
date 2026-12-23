@@ -142,8 +142,8 @@ class WorkspaceApp:
                        command=lambda: open_states(root)).pack(fill=tk.X, pady=(10, 1))
         root.bind("<Control-s>", lambda _e: self.save())
         root.bind("<Control-n>", lambda _e: self.new_client())
-        root.bind("<Control-o>", lambda _e: self.focus_clients())
-        root.bind("<Control-f>", lambda _e: self.focus_form_search())
+        root.bind("<Control-o>", lambda _e: self._focus_clients())
+        root.bind("<Control-f>", lambda _e: self._focus_form_search())
         root.bind("<F6>", lambda _e: self._move_focus(forward=True))
         root.bind("<Shift-F6>", lambda _e: self._move_focus(forward=False))
         root.protocol("WM_DELETE_WINDOW", self.on_close)
@@ -315,6 +315,10 @@ class WorkspaceApp:
         self.show("Clients")
         try:
             self.client_tree.focus_set()
+            rows = self.client_tree.get_children()
+            if rows and not self.client_tree.selection():     # arrow keys and Enter do nothing until a row has the focus
+                self.client_tree.selection_set(rows[0])
+                self.client_tree.focus(rows[0])
         except tk.TclError:
             pass
         return "break"
