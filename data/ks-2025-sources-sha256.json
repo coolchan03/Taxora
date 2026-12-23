@@ -12,6 +12,18 @@
       "url": "https://www.ksrevenue.gov/pdf/ip25.pdf",
       "bytes": 3004102,
       "sha256": "8cbc2ea8d4f877a0d57e1e008c203ec06aa087fb3d4ab7319d91c157ee628871"
+    },
+    {
+      "file": "schs25.pdf",
+      "url": "https://www.ksrevenue.gov/pdf/schs25.pdf",
+      "bytes": 1376869,
+      "sha256": "743a39941df894175e9f9f7d68f0d889262b0124d43ef97cea136925f50e01cb"
+    },
+    {
+      "file": "scha25.pdf",
+      "url": "https://www.ksrevenue.gov/pdf/scha25.pdf",
+      "bytes": 850402,
+      "sha256": "a840c789b187d26b045a88c592c0e1a9f54fd1dd7800b1fe4bbcc8ee66c938aa"
     }
   ]
 }

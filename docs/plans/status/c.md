@@ -15,6 +15,7 @@ Item, what is done, what is left. "Printed" means the map was built and every re
 | C17 | CO | DR 0104AD, PN (and DR 0104 line 13), CR, AMT, all printed | DR 0112, 0106 (pass 2); DR 0104CN, 0104TN, 0347 worksheets entered as totals |
 | C19 | OR | OR-40-N and OR-40-P complete, printed | alternative tax methods are entered; OR-ADD-DEP, OR-DONATE not built |
 | C20 | OR | OR-A, OR-ASC, OR-ASC-NP printed; Kids Credit add-back (worksheet, no form to print) | OR-20, 20-S, 65 (pass 2) |
+| C27 | KS | Schedule S A and B, K-40 lines 9-10 for part-year and nonresidents, Schedule A, other-state credit worksheets; K-40, S and A printed | K-210, K-40PT/H (pass 3). The state file carries a 'do not submit photocopies' watermark: review copies only |
 
 ## Requests for workstream A (files C may not edit)
 
