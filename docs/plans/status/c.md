@@ -10,7 +10,7 @@ Item, what is done, what is left. "Printed" means the map was built and every re
 | C3 | OH | SD 100, both tax bases, 210 taxing districts. Printed | Estimated tax penalty (IT/SD 2210) is entered |
 | C10 | IN | Schedules 1-6, CT-40, IN-EIC, CC-40, SC-40, Lake County credit; IT-40PNR with Schedules A-G and CT-40PNR (home county and work county). Printed | Perry County lines 5-6; IN-DEP names; IN-H, IN-CR, IN-OCC, IN-EDGE, IT-40NOL, IT-2210 amounts are entered |
 | C12 | AZ | Form 140PY and Form 140NR. Printed (pages 1-3) | Page 4-6 schedules (names, other additions and subtractions) are entered as totals; Schedules A(PY), A(PYN), A(NR) entered |
-| C13 | AZ | Form 140 Schedule A. Printed | Forms 301 and 309: files not found (404); 120, 120S, 165 in pass 2 |
+| C13 | AZ | Form 140 Schedule A. Printed | 120, 120S, 165 in pass 2 |
 | C14 | MO | MO-A (3 parts), MO-NRI and line 32 percentage, MO-CR + Schedule 1, MO-PTS with chart, MO-WFTC, one negative column, map lines 6/29Y/30S | MO-2210, MO-TC credits (pass 3); MO-1040 lines 39-44 print as one total |
 | C17 | CO | DR 0104AD, PN (and DR 0104 line 13), CR, AMT, all printed | DR 0112, 0106 (pass 2); DR 0104CN, 0104TN, 0347 worksheets entered as totals |
 | C19 | OR | OR-40-N and OR-40-P complete, printed | alternative tax methods are entered; OR-ADD-DEP, OR-DONATE not built |
@@ -28,6 +28,9 @@ Item, what is done, what is left. "Printed" means the map was built and every re
 | C23 | KY local | Form OL-D, the state's standard occupational license fee return (official): Schedules N, G, A, W, apportionment, district minimum and maximum. Printed and looked at | Louisville OL-3 (403) and other city forms; district rates are typed with their source |
 | C18 (note) | CO local | Colorado city occupational taxes (for example Denver OPT) are flat monthly amounts withheld and paid by the employer; there is no individual return, so nothing to build | Business owners' own OPT filings |
 | C32 (note) | WV local | West Virginia city service (user) fees are flat weekly amounts withheld by the employer; there is no individual return, so nothing to build | none |
+| C13 (credits) | AZ | Forms 301 and 309 (with the two-state income allocation), the instructions' own example is a test. Printed and looked at | The claim forms behind Form 301 (308-I, 310, 321-323, 348, 352 and so on) are entered as totals |
+| C6 | PA Philadelphia | Earnings tax, net profits tax, school income tax and BIRT worksheets from the city's web pages | The city's forms do not print (PDFs answer 403); the BIRT credit on the net profits tax is entered |
+| Blockers | all | Rechecked at the end of pass 1, secondary copies looked for, forms needed from the owner named in BLOCKERS.md | - |
 
 ## Requests for workstream A (files C may not edit)
 

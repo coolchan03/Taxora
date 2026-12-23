@@ -35,25 +35,26 @@ A guessed URL that returned 404 does not prove the form is missing: look at the 
 
 ## Workstream C (PA OH IN AZ MO CO OR KY OK KS DE WV NM FL TN, shared local)
 
+Rechecked at the end of pass 1 (2026-12-23). A 403 was never worked around. taxformfinder.org, the usual secondary copy, also answers 403.
+
 | Item | What blocks it | First noted | Rechecked | Official source tried | Secondary source tried | Needed from owner |
 |---|---|---|---|---|---|---|
-| OH IT NRC | 404 on guessed names | 2026-12-22 | 2026-12-23 | dam.assets.ohio.gov `.../2025/it-nrc.pdf` | not tried | |
-| OH cities: Columbus, CCA, RITA | 404 (Columbus, CCA); RITA link is a web page | 2026-12-23 | | columbus.gov, ccatax.ci.cleveland.oh.us, ritaohio.com | not tried | |
-| PA Act 32 return | 404 on guessed name | 2026-12-23 | | dced.pa.gov | not tried | |
-| Philadelphia NPT | 403 | 2026-12-23 | | phila.gov/media | not tried | |
-| PA RCT-101, PA-20S/65, Schedule NRH | 404 on guessed names | 2026-12-23 | | pa.gov formsandpublications | not tried | |
-| Kansas City RD-109 | 403 | 2026-12-23 | | kcmo.gov | not tried | |
-| St. Louis E-1 | 404 on guessed name | 2026-12-23 | | stlouis-mo.gov | not tried | |
-| CO DR 0104PN | 403 | 2026-12-23 | | tax.colorado.gov `DR0104PN_2025.pdf` | not tried | |
-| CO DR 0112 | file served, tax year not confirmed on its first pages | 2026-12-23 | | tax.colorado.gov `DR0112_2025.pdf` | not tried | |
-| Portland Metro and Multnomah | 404 on guessed name | 2026-12-23 | | portland.gov | not tried | |
-| KY 740 packet, 740-NP, 720 | 403 | 2026-12-22 | 2026-12-22 | revenue.ky.gov | third-party copy in use for Form 740 (unverified) | official 740 packet |
-| Louisville OL-3 | 403 | 2026-12-23 | | louisvilleky.gov | not tried | |
-| Wilmington returns | 403 on a guessed path | 2026-12-23 | | wilmingtonde.gov | not tried | |
-| OK 511-NR | 404 on guessed name | 2026-12-23 | | oklahoma.gov | not tried | |
-| TN FAE 170 form | 404 (form); the pinned instructions link now answers 403 | 2026-12-22 | 2026-12-23 (form) | tn.gov | not tried | FAE 170 form if the recheck fails |
-| AZ Form 120 | 404 on guessed name | 2026-12-23 | | azdor.gov | not tried | |
-| IN IT-40PNR | document number unknown | 2026-12-23 | | forms.in.gov `Download.aspx?id=16917` (Schedule IT-40NOL) | not tried | |
+| KY 740 packet, 740-NP, Schedules A, M, P, ITC, 720, PTE | 403 on every file (a wrong name gives 404, so the files exist) | 2026-12-22 | 2026-12-23 | revenue.ky.gov/Forms | third-party copies in use for the 740 family (UNVERIFIED) | 2025 Form 740, 740-NP, Schedules A, M, P, J, ITC, the 740 packet instructions (42A740(PKT)), Form 720U, Form PTE |
+| Philadelphia forms | web pages open (rates used), every PDF 403 | 2026-12-23 | 2026-12-23 | phila.gov/media | city web pages: worksheets built, not the printed forms | 2025 Net Profits Tax return, School Income Tax return, BIRT return, Earnings Tax annual reconciliation |
+| Kansas City RD-109, RD-109NR, RD-108 | 403 | 2026-12-23 | 2026-12-23 | kcmo.gov | search extracts: RD-109 worksheet built (UNVERIFIED) | 2025 RD-109, RD-109NR, RD-108 with instructions |
+| Louisville OL-3 | 403 | 2026-12-23 | 2026-12-23 | louisvilleky.gov | the state's standard Form OL-D is built instead | 2025 Form OL-3 with instructions |
+| Wilmington returns | 403 | 2026-12-23 | 2026-12-23 | wilmingtonde.gov | none found | 2025 City of Wilmington individual return (WCWT-5) and net profits return |
+| PA Schedules G-L, NRH, C, OC | 404 on every name tried; the forms page lists no files in its text | 2026-12-23 | 2026-12-23 | pa.gov formsandpublications 2025 | taxformfinder 403 | 2025 PA-40 Schedules G-L, NRH, C, OC |
+| OK 512, 512-S, 513, 514 | 404, also on the names a search engine still lists | 2026-12-23 | 2026-12-23 | oklahoma.gov businesses and software-developers folders | taxformfinder 403 | 2025 Form 512, 512-S, 513 and 514 packets |
+| TN FAE 170 form | 403 | 2026-12-22 | 2026-12-23 | tn.gov | taxformfinder 403 | Form FAE 170 kit for periods beginning in 2025 |
+| NM CIT-1, PTE forms | the state's file host shows no list; only the CIT-1 instructions were found | 2026-12-23 | 2026-12-23 | tax.newmexico.gov, realfile.tax.newmexico.gov | taxformfinder 403 | 2025 Form CIT-1 and Form PTE |
+| CO DR 0112CR, corporate booklet | 403 on some files | 2026-12-23 | 2026-12-23 | tax.colorado.gov | not needed for the return itself | 2025 DR 0112CR and the DR 0112 booklet |
+| St. Louis E-1CR | 404 | 2026-12-23 | 2026-12-23 | stlouis-mo.gov | none found | Form E-1CR |
+| WV SCTC-A | the state accepts only the original it mails | 2026-12-23 | 2026-12-23 | tax.wv.gov | cannot be produced by software | nothing |
+| Portland Schedule INC | online only, no 2025 PDF | 2026-12-23 | 2026-12-23 | portland.gov | calculated without a print | nothing |
+
+Resolved: OH IT NRC; Columbus, CCA, RITA, Cincinnati, Toledo, Dayton, Akron; PA Act 32 (CLGS-32-1); PA RCT-101, RCT-103, REV-1200, PA-20S/65 and PA-41 (found on pa.gov);
+St. Louis E-1, E-1R, E-234; CO DR 0104PN and DR 0112; Portland Metro and Multnomah; OK 511-NR; AZ 120, 301 and 309; IN IT-40PNR.
 
 ## Every stream
 
