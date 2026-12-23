@@ -4,6 +4,13 @@ ROWS: (state code, printed form name, module after "state_", function). UNVERIFI
 from a third-party copy; they are labeled unverified on screen.
 """
 ROWS = (
+    ("KY", "Form 740 filing status 2", "ky_schedules", "compute_740_combined"),
+    ("KY", "Form 740-NP", "ky_schedules", "compute_740np"),
+    ("KY", "Schedule M", "ky_schedules", "compute_schedule_m"),
+    ("KY", "Pension exclusion worksheet", "ky_schedules", "compute_pension_exclusion"),
+    ("KY", "Schedule A", "ky_schedules", "compute_schedule_a"),
+    ("KY", "Schedule ITC", "ky_schedules", "compute_schedule_itc"),
+    ("KY", "Form 8863-K", "ky_schedules", "compute_8863k"),
     ("NM", "PIT-ADJ", "nm_schedules", "compute_pit_adj"),
     ("NM", "PIT-RC", "nm_schedules", "compute_pit_rc"),
     ("NM", "PIT-B", "nm_schedules", "compute_pit_b"),

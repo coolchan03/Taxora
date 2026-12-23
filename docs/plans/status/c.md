@@ -20,6 +20,7 @@ Item, what is done, what is left. "Printed" means the map was built and every re
 | C25 | OK | Form 511 all pages (schedules D-G in the same screen), Schedules A-C, Form 511-NR with 511-NR-1 and A-F; maps OK, OK-ABC, OK-NR, OK-NR1, OK-NRABC viewed | Forms 511-TX, 511-CR, 511-EIC, 538-H/S, 573, 576, 578 amounts are entered; use tax is entered |
 | C31 | WV | IT-140 printed; nonresident/part-year (Schedule A Parts I and II), Schedules M, E, HEPTC-1, FTC-1, UT, Tax Credit Recap, low-income exclusion; 9 maps viewed | SCTC-A not built: the state accepts only the original it mails; IT-210 penalty entered; Schedules H and DP print blank |
 | C33 | NM | PIT-1 all printed lines, 25% working families credit, part-year/nonresident through PIT-B; PIT-ADJ, PIT-RC (Tables 1-4), PIT-B with page 2, PIT-CR, child day care and line 20 worksheets; maps NM, NM-ADJ, NM-RC, NM-B, NM-CR, all pages viewed | Penalty and interest, PIT-110, each PIT-CR credit's own claim form (entered), day care worksheet print |
+| C22 | KY | UNVERIFIED (third-party copies): 740 with the family size percentages from KRS 141.066, status 2 combined columns, 740-NP with section B, Schedule M, pension exclusion, Schedule A, Schedule ITC with the other-state credit, Form 8863-K; label shows on the screen and in every result | Print maps (printing needs a pinned official PDF, revenue.ky.gov 403), Schedule P, Schedule J, 2210-K, 740-NP-R |
 
 ## Requests for workstream A (files C may not edit)
 
