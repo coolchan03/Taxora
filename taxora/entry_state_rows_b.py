@@ -19,5 +19,7 @@ ROWS = (
     ("WI", "Form 1NPR", "wi_form1npr", "compute_form1npr"), ("WI", "Schedule H", "wi_schedules", "compute_schedule_h"),
     ("SC", "SC1040 with Schedule NR", "sc_schedule_nr", "compute_sc1040_nr"),
     ("VA", "Form 763", "va_form763", "compute_763"), ("VA", "Form 760PY", "va_760py", "compute_760py"),
+    ("RI", "RI-1040NR", "ri_schedules", "compute_ri1040nr"), ("RI", "RI-1040NR wage days", "ri_schedules", "allocate_wages"),
+    ("RI", "RI-1040NR business percentage", "ri_schedules", "allocate_business"), ("RI", "RI-1040H", "ri_schedules", "compute_ri1040h"),
 )
-UNVERIFIED = frozenset()
+UNVERIFIED = frozenset()  # MI, RI, VT and ME are labeled as whole states in taxora/entry_states.py
