@@ -15,5 +15,6 @@ ROWS = (
     ("MD", "Form 505", "md_505", "compute_505"), ("MD", "Form 515", "md_505", "compute_515"),
     *(("CA", f"Form {n}", "ca_business", f"compute_form_{n.lower()}") for n in ("100", "100S", "565", "568")),
     *(("IL", f"Form IL-{n}", "il_business", f"compute_il{n.lower().replace('-', '')}") for n in ("1120", "1120-ST", "1065")),
+    ("NC", "Form CD-405", "nc_business", "compute_cd405"), ("NC", "Form CD-401S", "nc_business", "compute_cd401s"),
 )
 UNVERIFIED = frozenset()
