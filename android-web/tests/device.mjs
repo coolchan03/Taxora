@@ -58,7 +58,7 @@ async function tap(what, test) {
 const label = (pattern) => (n) => pattern.test(n.text || "") || pattern.test(n["content-desc"] || "");
 
 /** Save in Android's file picker, in Downloads, and bring the file back here. */
-async function saveInPicker(name, screenshot) {
+async function saveInPicker(name, screenshot, keep = false) {
   await native("file picker", (n) => /documentsui/.test(n.package) && n.text === name);
   shot(screenshot);
   await tap("Save button", (n) => /documentsui/.test(n.package) && /^save$/i.test(n.text));
@@ -68,6 +68,7 @@ async function saveInPicker(name, screenshot) {
   }
   await sleep(1000);
   adb("pull", `/sdcard/Download/${name}`, `${SHOTS}/../${name}`);
+  if (!keep) shell(`rm '/sdcard/Download/${name}'`);   // so that no later step can pass on this file
   return `${SHOTS}/../${name}`;
 }
 
@@ -138,6 +139,8 @@ async function unlock(page) {
   await go(page, "clients");
   await page.fill("#client-list input[type=password]", PASSWORD);
   await page.click("#client-list >> text=Unlock");
+  await page.waitForSelector("[name=form]");
+  await page.selectOption("[name=form]", "1040");   // the app shows the form used last
   await page.waitForSelector('[name="1040:p1:1z"]');
   assert.equal(await page.inputValue('[name="1040:p1:1z"]'), "120000");
 }
@@ -204,7 +207,7 @@ async function exportImport(page) {
   await go(page, "clients");
   const file = await page.evaluate(() => window.taxora.rpc("list_clients").then((r) => r.files[0]));
   await page.click("text=Export encrypted file");
-  const path = await saveInPicker(file, "picker-export");
+  const path = await saveInPicker(file, "picker-export", true);
   execFileSync(PYTHON, ["-c", `import sys
 sys.path.insert(0, ${JSON.stringify(ROOT)})
 from taxora.encrypted_storage import EncryptedClientStore

@@ -221,6 +221,10 @@ def run(s):
     out = s.shots.parent / "smoke-output"
     out.mkdir(exist_ok=True)
 
+    # A window callback that fails writes to the error stream and shows nothing. Prove that stream can be read first.
+    probe = subprocess.run([str(s.exe), "--no-such-option"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
+    assert b"unrecognized arguments" in probe.stderr, f"the exe's error stream cannot be read: {probe}"
+
     # 1. First start: the main window opens and stays open.
     s.start()
     s.title(f"{MAIN}Tax Preparation")
