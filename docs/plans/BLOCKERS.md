@@ -35,7 +35,7 @@ A guessed URL that returned 404 does not prove the form is missing: look at the 
 
 ## Workstream C (PA OH IN AZ MO CO OR KY OK KS DE WV NM FL TN, shared local)
 
-Rechecked at the end of pass 1 and again at the end of pass 2 (both 2026-12-23). A 403 was never worked around. taxformfinder.org, the usual secondary copy, also answers 403.
+Rechecked at the end of passes 1, 2 and 3 (all 2026-12-23). A 403 was never worked around. taxformfinder.org, the usual secondary copy, also answers 403.
 
 | Item | What blocks it | First noted | Rechecked | Official source tried | Secondary source tried | Needed from owner |
 |---|---|---|---|---|---|---|
