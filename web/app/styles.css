@@ -36,6 +36,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{border-bottom:1px solid var(--border);padding:4px 6px;text-align:left;vertical-align:top}
+th,td:first-child{overflow-wrap:normal}
 td:last-child,.money{font-variant-numeric:tabular-nums}td .money{display:block;text-align:right;white-space:nowrap}
 pre{background:var(--muted);padding:8px;overflow:auto;max-height:50vh;font-size:12px;white-space:pre-wrap}
 .refusal,.warning{border:1px solid;border-left-width:6px;border-radius:6px;padding:8px 12px;margin:8px 0}

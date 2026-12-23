@@ -36,9 +36,14 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            if (keystore != null) signingConfig = signingConfigs.getByName("owner")
+            // Without the owner's key the debug key signs, but the app is still a release build: a debuggable one would let
+            // anybody with a USB cable read an unlocked client.
+            signingConfig = signingConfigs.getByName(if (keystore != null) "owner" else "debug")
         }
     }
+
+    // Lint would download some hundred more packages in every build, and a busy Maven Central then fails the build.
+    lint { checkReleaseBuilds = false }
 
     sourceSets {
         getByName("main") { assets.srcDir(webDist) }

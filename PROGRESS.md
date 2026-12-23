@@ -4,6 +4,9 @@
 - Rechecked irs.gov: no newly final 2026 forms. Four 2025 instruction files wrongly pinned as 2026 were unpinned (KNOWN_ISSUES Y26-PINS).
 - 2026 calculators: 2441, 461, 4835, 4970, 5329, 8582, 8801, 8829, 8839, 8941, Schedules B, C, E Part I, F. Schedule F and E Part I also calculate for 2024. Calculation only.
 - Pick up at KNOWN_ISSUES Y26-CALC (2026 Schedules 2 and 3), then 2024 print maps (8889, 7206, 8824, 4684), then 2018-2023 credits and printing (none started).
+## 2026-12-23 CI uses the real exe and APK (branch work/r7-smoke)
+- `windows-exe.yml` drives the built exe on Windows before the release step; `web-android.yml` drives the uploaded APK on an Android 15 emulator. What they check and what still needs a person: docs/WINDOWS_TEST_CHECKLIST.md, docs/WEB_AND_ANDROID.md.
+- Fixed: Ctrl+O and Ctrl+F did nothing; no client could be picked without a mouse; clipped captions; Calculate window in the screen corner; Tk icon on the window; debuggable APK; Back closed the Android app; web address in the delete question; broken line numbers in the phone's 1040 table. Small fixes only; the UI UX Pro Max search was not run.
 
 ## 2026-12-23 Web app and Android web wrapper (branch work/web-android)
 - `web/` runs the desktop engine in the browser (Pyodide); `android-web/` packages it with no permissions. Scope and limits: docs/WEB_AND_ANDROID.md. Not full parity.
