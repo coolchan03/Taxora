@@ -127,5 +127,12 @@ ROWS = (
     ("PA", "Philadelphia net profits tax worksheet", "pa_local", "compute_philadelphia_npt"),
     ("PA", "Philadelphia school income tax worksheet", "pa_local", "compute_philadelphia_school_income"),
     ("PA", "Philadelphia BIRT worksheet", "pa_local", "compute_philadelphia_birt"),
+    ("PA", "RCT-101", "pa_business", "compute_rct101"),
+    ("PA", "RCT-103", "pa_business", "compute_rct103"),
+    ("PA", "PA-20S/PA-65", "pa_business", "compute_pa20s_pa65"),
+    ("PA", "PA-20S/PA-65 Schedule H", "pa_business", "compute_schedule_h"),
+    ("PA", "PA-20S/PA-65 Schedule NW", "pa_business", "compute_nw"),
+    ("PA", "PA-20S/PA-65 Schedule RK-1", "pa_business", "compute_rk1"),
+    ("PA", "PA-20S/PA-65 Schedule NRK-1", "pa_business", "compute_nrk1"),
 )
 UNVERIFIED = frozenset({"MO Kansas City RD-109"})
