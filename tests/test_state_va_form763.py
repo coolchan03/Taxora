@@ -10,13 +10,13 @@ class SwitchOffTests(unittest.TestCase):
     def test_refused_when_off(self):
         with mock.patch.dict("os.environ", {"TAXORA_STATES": ""}):
             with self.assertRaisesRegex(ValueError, "not active"):
-                compute_763(filing_status=1, federal_agi="0", all_source_income="1", virginia_source_income="1")
+                compute_763(filing_status_code=1, federal_agi="0", all_source_income="1", virginia_source_income="1")
 
 
 @unittest.skipUnless(release_scope.states_active(), "state packages off")
 class Va763Tests(unittest.TestCase):
     def run_(self, **kw):
-        base = dict(filing_status=1, federal_agi="60000", all_source_income="60000",
+        base = dict(filing_status_code=1, federal_agi="60000", all_source_income="60000",
                     virginia_source_income="18978", reviewed=True)
         base.update(kw)
         return compute_763(**base)
@@ -30,7 +30,7 @@ class Va763Tests(unittest.TestCase):
         self.assertEqual(self.run_(virginia_source_income="-5")["18"], D(0))
 
     def test_refusals(self):
-        for kw in (dict(reviewed=False), dict(filing_status=5), dict(dependent_filer=True),
+        for kw in (dict(reviewed=False), dict(filing_status_code=5), dict(dependent_filer=True),
                    dict(all_source_income="0"), dict(spouse_withholding="1"), dict(credit_next_year="1")):
             with self.assertRaises(ValueError, msg=str(kw)):
                 self.run_(**kw)
