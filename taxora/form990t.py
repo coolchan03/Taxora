@@ -24,7 +24,10 @@ Part II line 3 (proxy tax) is figured from Schedule C (Form 990) Part III-B when
 ``schedule_c_part3b`` is given (taxora.form990_schedule_c_part3b: 21% of Part III-B line 5).
 A proxy tax may still be entered on Part II line 3 instead (reviewed); it is refused only when
 Schedule C Part III-B is given too.
-Refused or entered (KNOWN_ISSUES): trust Schedule D tax and the Part VI-IX computations (their results are entered on Part I lines
+A trust's Part II line 2 tax at capital gain rates is figured with Schedule D (Form 1041) Part V
+(taxora.form1041_schedule_d.part_v) when trust_schedule_d_tax is a dict of its line 18a/19 column (2)
+gains and qualified dividends; a number is still taken as a reviewed entry.
+Refused or entered (KNOWN_ISSUES): the Part VI-IX computations (their results are entered on Part I lines
 8-11).
 """
 from __future__ import annotations
@@ -250,6 +253,19 @@ def form990t(*, entity, schedules, contributions="0.00", pre2018_nol="0.00",
         if trust_schedule_d_tax is None:
             tax["2"] = _round(rate_tax(out["11"]))
             tax["2_method"] = "tax rate schedule"
+        elif type(trust_schedule_d_tax) is dict:
+            # i990t 2025 Part II line 2: a trust eligible for the capital gain and qualified dividend rates
+            # completes Schedule D (Form 1041) and enters its tax; Part V line 21 is the UBTI on Part I
+            # line 11, and line 22 holds only the net gain included in Part I (the instructions' Caution).
+            from taxora.form1041_schedule_d import part_v
+            keys = {"sd_18a_col2", "sd_19_col2", "qualified_dividends", "form4952_4g"}
+            if set(trust_schedule_d_tax) - keys or not keys - {"form4952_4g"} <= set(trust_schedule_d_tax):
+                raise ValueError("Schedule D (Form 1041) for Form 990-T needs sd_18a_col2, sd_19_col2 and "
+                                 "qualified_dividends (and may give form4952_4g).")
+            sd = part_v(taxable_income=f"{out['11']:.2f}", **trust_schedule_d_tax)
+            tax["2"] = sd["45"]
+            tax["2_method"] = "Schedule D (Form 1041)"
+            tax["schedule_d_part_v"] = sd
         else:
             tax["2"] = _amt("tax from Schedule D (Form 1041)", trust_schedule_d_tax)
             tax["2_method"] = "Schedule D (Form 1041), reviewed entry"
