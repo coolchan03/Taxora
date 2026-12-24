@@ -1,5 +1,5 @@
 {
-  "note": "New Jersey Division of Taxation 2025 NJ-1040 sources fetched 2026-12-22.",
+  "note": "New Jersey Division of Taxation 2025 NJ-1040 sources fetched 2026-12-22. NJ-1065, NJ-CBT-1065 and Schedule L 2025 (pdf/partnership/2025/) fetched 2026-12-24. NJ-BUS-1, NJ-BUS-2 (resident and nonresident), NJ-COJ and NJ-DOP/WWC 2025 fetched 2026-12-24.",
   "files": [
     {
       "file": "1040.pdf",
@@ -60,6 +60,72 @@
       "url": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/1041i.pdf",
       "bytes": 795639,
       "sha256": "7e82aab26ae981184c1514e7624455ca9dc15f4bb3d6b801f75d4cbb35d32f22"
+    },
+    {
+      "file": "1065part-2025.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/partnership/2025/1065part.pdf",
+      "bytes": 604575,
+      "sha256": "c0c83c44955a8125b31f36e4b955b68db9f5b81318f72696fd6b0299009114e8"
+    },
+    {
+      "file": "1065i-2025.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/partnership/2025/1065i.pdf",
+      "bytes": 351932,
+      "sha256": "e10131c5cb0c7eda33cd7b30eb872f18ccf5359881663dd0daaf3259720566d8"
+    },
+    {
+      "file": "cbt1065-2025.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/partnership/2025/cbt1065.pdf",
+      "bytes": 247741,
+      "sha256": "93624059a72c693a3958b9473024111af42adf8705b0b3e69fb2ab4954f8b642"
+    },
+    {
+      "file": "cbt1065i-2025.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/partnership/2025/cbt1065i.pdf",
+      "bytes": 227934,
+      "sha256": "ea4c3ea9cd89c3bc54f5c250e2372b8f376ff5fc5d4156c506d526d3fa5fb99f"
+    },
+    {
+      "file": "schedl-2025.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/partnership/2025/schedl.pdf",
+      "bytes": 135601,
+      "sha256": "f719fb350e8973358fbc93abe8a56991abd8edb4a7fe2c2a1cb1fe70778263fe"
+    },
+    {
+      "file": "resbus1-2025.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/resbus1.pdf",
+      "bytes": 152221,
+      "sha256": "953ddd4baa5b9703b5d71e3094c4c37d73d798618ca1614f2c733f21c79fd190"
+    },
+    {
+      "file": "resbus2-2025.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/resbus2.pdf",
+      "bytes": 150522,
+      "sha256": "0a800ef04266c324b77532f697f6f3ffe5b25890f05408fdab1ed1b6b5e99651"
+    },
+    {
+      "file": "nonresbus1-2025.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/nonresbus1.pdf",
+      "bytes": 160110,
+      "sha256": "d8f6250146e613b7664086a636e7a0513ab0e9fe29f968588de981dab5e30c8b"
+    },
+    {
+      "file": "nonresbus2-2025.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/nonresbus2.pdf",
+      "bytes": 155335,
+      "sha256": "1b2a38148b3f5eadc15b133431593f4b8d763c1e6f7e738980f9f38b4efb3897"
+    },
+    {
+      "file": "schedulenjcoj-2025.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/schedulenjcoj.pdf",
+      "bytes": 150986,
+      "sha256": "33da250759b41423063093fa18f563f9438b67ce6c8dc074cb8a7a9aa525f0f5"
+    },
+    {
+      "file": "schedulenjdop-wcc-2025.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/schedulenjdop-wcc.pdf",
+      "bytes": 162712,
+      "sha256": "3e4dc9b1adcf8d61e65fba58eee073dbdf069a8ed21e019793521648548c73bd"
     }
   ]
 }
