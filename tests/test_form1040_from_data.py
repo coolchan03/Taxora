@@ -467,3 +467,25 @@ class FarmIncomeAveraging(unittest.TestCase):
                                             "taxable_income": "1"})
         with self.assertRaisesRegex(FromDataError, "Schedule J: Line 2a"):
             self.run_return(farm_averaging={"elected_farm_income": "90000", "base_years": self.BASE})
+
+
+class ForeignEarnedIncome(unittest.TestCase):
+    """Form 2555 onto Schedule 1 line 8d and Form 1040 line 16 (i1040 2025 worksheet)."""
+
+    def test_exclusion_and_worksheet(self):
+        from taxora.form2555_2025 import form2555
+        f2555 = form2555(income={"19": "150000"}, qualifying_days=365, housing_expenses="40000",
+                         employer_provided="150000", reviewed=True)
+        lines = dict(ZERO, **{"1z": "205750", "12e": "15750", "25d": "0"})
+        r = form1040_from_data(filing_status="single", itemized=False, lines=lines, foreign_earned=[f2555])
+        f = r["form1040"]
+        # Line 8 -148,200; AGI 57,550; line 15 41,800; worksheet: tax on 190,000 = 17,651 + 24% x
+        # 86,650 = 38,447, less 28,415 on 148,200: line 16 10,032.
+        self.assertEqual((f["8"], f["15"], f["16"]), ("-148200.00", "41800.00", "10032.00"))
+        self.assertEqual(r["trace"]["line16_method"], "foreign_earned_income_tax_worksheet")
+        with self.assertRaisesRegex(FromDataError, "come from Form 2555"):
+            form1040_from_data(filing_status="single", itemized=False, lines=lines, foreign_earned=[f2555],
+                               schedule1={"part1": {"8d": "1"}})
+        with self.assertRaisesRegex(FromDataError, "one Form 2555 per person"):
+            form1040_from_data(filing_status="single", itemized=False, lines=lines,
+                               foreign_earned=[f2555, f2555])
