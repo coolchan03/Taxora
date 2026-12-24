@@ -49,7 +49,7 @@ class Form1065ChainPrintTests(unittest.TestCase):
             build_k1_print({"13":"100.00"})
 
     def test_k1_bridge_refuses_codes_whose_captions_are_not_built(self):
-        for key in ("13Q", "11G", "19E", "20F", "15C", "17D"):
+        for key in ("13Q", "11G", "19E", "20F", "15C"):
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, "not built|not a supported"):
                 build_k1_print({key: "1.00"})
 

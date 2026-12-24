@@ -655,27 +655,57 @@ def _amt_items(q, partners):
     """Optional reviewed K-1 box 17 codes B-F per partner (2025 i1065, lines 17b-17f).
 
     Taxora does not compute AMT gain, depletion or oil and gas items yet, so the preparer enters
-    each partner's share. Lines 17d and 17e must be zero here (their oil and gas / geothermal
-    statement is not built); 17b, 17c and 17f are adjustments and can be negative. Line 17f needs a statement that shows the type of item
+    each partner's share. Nonzero codes D and E need the partner's separate oil and gas and geothermal
+    amounts (oil_gas_geothermal), which add up to them and make the partner's statement; 17b, 17c and 17f
+    are adjustments and can be negative. Line 17f needs a statement that shows the type of item
     ("other_items_type"), and the K-1 shows code F with an asterisk.
     """
     if "amt_items" not in q:
-        return None, None
+        return None, None, {}
     given = q["amt_items"]
-    if type(given) is not dict or set(given) != {"entered_by", "partners", "other_items_type"}:
+    if type(given) is not dict or set(given) - {"oil_gas_geothermal"} != {"entered_by", "partners", "other_items_type"}:
         raise guided("Schedule K-1 (Form 1065)", "17",
-            "amt_items needs entered_by, partners and other_items_type.",
-            "Give amt_items with exactly entered_by, partners and other_items_type.")
+            "amt_items needs entered_by, partners and other_items_type (and oil_gas_geothermal for codes D and E).",
+            "Give amt_items with exactly entered_by, partners and other_items_type, plus oil_gas_geothermal if "
+            "codes D or E aren't zero.")
     rows = _entered({"amt_items": {k: given[k] for k in ("entered_by", "partners")}}, "amt_items", partners,
                     tuple(AMT_ITEMS), signed=True)
+    # 2025 i1065, lines 17d and 17e: "Figure the amounts for lines 17d and 17e separately for oil and gas
+    # properties that aren't geothermal deposits and for all properties that are geothermal deposits. Give each
+    # partner a statement that shows the separate amounts". Code D is gross income, code E deductions.
+    split = given.get("oil_gas_geothermal")
     for pid, row in rows.items():
-        if row["17D"] != ZERO or row["17E"] != ZERO:
-            # i1065 lines 17d-17e: each partner gets a statement splitting oil and gas properties
-            # from geothermal deposits; that statement is not built (KNOWN_ISSUES 31).
+        if row["17D"] < ZERO or row["17E"] < ZERO:
+            raise guided("Schedule K (Form 1065)", "17d and 17e", f"Partner {pid}: codes D and E are amounts of "
+                "zero or more (gross income and deductions).", "Enter codes 17D and 17E as positive amounts.")
+        if (row["17D"] != ZERO or row["17E"] != ZERO) and (type(split) is not dict or pid not in split):
             raise guided("Schedule K (Form 1065)", "17d and 17e",
-                "Oil, gas and geothermal AMT amounts (17d, 17e) need the oil and gas / geothermal "
-                "statement, which is not built yet; they must be zero.",
-                "Set codes 17D and 17E to 0 for every partner in amt_items; the statement they need is not built.")
+                f"Partner {pid} has oil, gas or geothermal AMT amounts (17d, 17e), so its statement needs the "
+                "separate oil and gas and geothermal amounts (oil_gas_geothermal).",
+                "Give amt_items oil_gas_geothermal for the partner: oil_gas and geothermal, each with gross_income "
+                "and deductions.")
+    statements = {}
+    if split is not None:
+        if type(split) is not dict or set(split) - set(partners):
+            raise guided("Schedule K-1 (Form 1065)", "17", "oil_gas_geothermal is keyed by partner.",
+                         "Key oil_gas_geothermal by the allocation's partner ids.")
+        for pid, parts in split.items():
+            if type(parts) is not dict or set(parts) != {"oil_gas", "geothermal"} or any(
+                    type(parts[k]) is not dict or set(parts[k]) != {"gross_income", "deductions"} for k in parts):
+                raise guided("Schedule K-1 (Form 1065)", "17d and 17e",
+                    f"Partner {pid}'s oil_gas_geothermal needs oil_gas and geothermal, each with gross_income and "
+                    "deductions.", "Give both groups with both amounts (0 if none).")
+            amounts = {k: {c: money(str(parts[k][c])) for c in ("gross_income", "deductions")} for k in parts}
+            if any(v < ZERO for g in amounts.values() for v in g.values()):
+                raise guided("Schedule K-1 (Form 1065)", "17d and 17e", f"Partner {pid}: amounts are zero or more.",
+                             "Enter positive amounts.")
+            if amounts["oil_gas"]["gross_income"] + amounts["geothermal"]["gross_income"] != rows[pid]["17D"] or \
+                    amounts["oil_gas"]["deductions"] + amounts["geothermal"]["deductions"] != rows[pid]["17E"]:
+                raise guided("Schedule K-1 (Form 1065)", "17d and 17e",
+                    f"Partner {pid}: the oil and gas and geothermal amounts must add up to codes D and E.",
+                    "Make the gross income amounts add up to code D and the deductions to code E.")
+            statements[pid] = amounts
+
     kind = given["other_items_type"]
     has_f = any(row["17F"] != ZERO for row in rows.values())
     if has_f and (type(kind) is not str or not kind.strip()):
@@ -686,7 +716,7 @@ def _amt_items(q, partners):
         raise guided("Schedule K (Form 1065)", "17f",
             "other_items_type is only for a nonzero line 17f; give null.",
             "Set amt_items other_items_type to null, or enter the line 17f amounts.")
-    return rows, (kind.strip() if has_f else None)
+    return rows, (kind.strip() if has_f else None), statements
 
 
 def _investment_income(q, result, partners, coded_k1=None):
@@ -1085,7 +1115,7 @@ def build(q, *, tax_year=2025):
     amt_given = _entered(q, "amt_depreciation", partners, ("17A",), signed=True)
     if amt_given:
         se_totals["17a"] = sum((amt_given[p]["17A"] for p in amt_given), ZERO)
-    amt_items, amt_type = _amt_items(q, partners)
+    amt_items, amt_type, amt_statements = _amt_items(q, partners)
     if amt_items:
         se_totals.update({line: sum((amt_items[p][code] for p in amt_items), ZERO)
                           for code, line in AMT_ITEMS.items()})
@@ -1281,7 +1311,7 @@ def build(q, *, tax_year=2025):
                       "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1, "schedule_m3": sched_m3, "form_8996": form8996, "form_8804": form8804, "form_8990": form8990, "aar_line26": aar, "form3800_part3": part3_3800, "form_8697": lookback, "form_8866": forecast, "other_taxes_statement": other_taxes, "form4797_part3": part3_4797,
                       "schedule_m2": sched_m2, "k1s": k1s, "k1_parts": parts,
                       "k2_k3": k2k3_parts,
-                      "line21_statement": page1_support.get("line21_statement"), "preparer": prep, "whole_dollars": whole, "amt_other_type": amt_type,
+                      "line21_statement": page1_support.get("line21_statement"), "preparer": prep, "whole_dollars": whole, "amt_other_type": amt_type, "amt_oil_gas_geothermal": amt_statements or None,
                       "qbi_statements": None if qbi is None else {
                           pid: qbi_statement.render_text(qbi, pid) for pid in sorted(partners)}},
             "form4562_amortization": extras,
