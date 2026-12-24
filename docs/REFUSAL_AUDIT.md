@@ -18,15 +18,15 @@ but a message with no form or line cannot jump to the field that fixes it.
 
 | Measure | Before pass | Now | Change |
 |---|---:|---:|---:|
-| Plain `ValueError` refusals | 2,464 | 4,352 | +1888 |
-| - names a form and a line | 534 | 786 | +252 |
-| - names a form only | 685 | 765 | +80 |
+| Plain `ValueError` refusals | 2,464 | 4,356 | +1892 |
+| - names a form and a line | 534 | 787 | +253 |
+| - names a form only | 685 | 768 | +83 |
 | - names no location | 1,235 | 2,785 | +1550 |
 | - message not readable (dynamic) | 10 | 16 | +6 |
 | Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,772 | +2633 |
 | Other custom `*Error` classes | 2,247 | 1,114 | -1133 |
-| Plain messages with a fix hint | 465 | 522 | +57 |
-| All refusal sites | 4,850 | 8,238 | +3388 |
+| Plain messages with a fix hint | 465 | 523 | +58 |
+| All refusal sites | 4,850 | 8,242 | +3392 |
 
 Modules scanned: **769**. Modules with at least one refusal: **734**. Modules with plain refusals and no structured diagnostic yet: **440**. Modules that import `diagnostics`: **122**.
 
@@ -51,8 +51,8 @@ Modules scanned: **769**. Modules with at least one refusal: **734**. Modules wi
 | `storage.py` | 46 | 0 | 0 | 0 | 23 | 1 | 22 | 3 |
 | `form2220.py` | 44 | 0 | 0 | 0 | 0 | 0 | 44 | 1 |
 | `form3800_part3_carryforward.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `form990t.py` | 42 | 0 | 9 | 19 | 14 | 0 | 0 | 8 |
 | `form1065_pdf.py` | 41 | 22 | 0 | 0 | 0 | 0 | 19 | 2 |
-| `form990t.py` | 38 | 0 | 8 | 16 | 14 | 0 | 0 | 7 |
 | `hoa_pdf.py` | 38 | 38 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `prior_year_rollover.py` | 38 | 0 | 0 | 0 | 0 | 0 | 38 | 0 |
 | `form1065_chain.py` | 36 | 36 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -82,7 +82,7 @@ Top 25 by plain refusal count:
 | Module | Plain | Form + line | Form only | No location | Dynamic | Reads diagnostics? |
 |---|---:|---:|---:|---:|---:|---|
 | `form990pf_core.py` | 63 | 33 | 28 | 2 | 0 | no |
-| `form990t.py` | 38 | 8 | 16 | 14 | 0 | no |
+| `form990t.py` | 42 | 9 | 19 | 14 | 0 | no |
 | `state_ga_form500.py` | 34 | 16 | 0 | 18 | 0 | no |
 | `state_al_business.py` | 32 | 14 | 0 | 18 | 0 | no |
 | `state_ny_corporation.py` | 32 | 1 | 0 | 31 | 0 | no |
@@ -116,7 +116,7 @@ Top 25 by plain refusal count:
 ## Biggest modules (plain refusals)
 
 1. `form990pf_core.py` — 63 plain sites (33 form + line, 28 form only, 2 no location, 0 dynamic)
-2. `form990t.py` — 38 plain sites (8 form + line, 16 form only, 14 no location, 0 dynamic)
+2. `form990t.py` — 42 plain sites (9 form + line, 19 form only, 14 no location, 0 dynamic)
 3. `state_ga_form500.py` — 34 plain sites (16 form + line, 0 form only, 18 no location, 0 dynamic)
 4. `state_al_business.py` — 32 plain sites (14 form + line, 0 form only, 18 no location, 0 dynamic)
 5. `state_ny_corporation.py` — 32 plain sites (1 form + line, 0 form only, 31 no location, 0 dynamic)
@@ -133,9 +133,9 @@ Top 25 by plain refusal count:
 
 ## What to do next
 
-- **Add the line where only the form is named:** 765 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
+- **Add the line where only the form is named:** 768 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
 - **Add the form and line where neither is named:** 2,785 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
-- **Add a fix hint where the message already names form and line:** 786 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
+- **Add a fix hint where the message already names form and line:** 787 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
 - **Check the other custom `*Error` classes:** 1,114 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
 - **Keep the baseline honest:** update `BASELINE` in `scripts/audit_refusals.py` only when starting a new pass; the `Change` column then shows that pass's progress.
 
