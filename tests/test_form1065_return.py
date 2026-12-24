@@ -1193,6 +1193,32 @@ class Year2024Refuses2025Inputs(unittest.TestCase):
         with self.assertRaisesRegex(WorkpaperError, "tax year must be the return's"):
             build(dict(q, k2k3_exception=k2k3()), tax_year=2024)
 
+    def test_2024_schedules_k2_k3(self):
+        # f1065sk2--2024.pdf: Part IV line 3 and Part X Section 1 lines 15, 16 and 19 are reserved.
+        q = return_input()
+        half = {"numerator": 1, "denominator": 2}
+        part4 = part4_inputs()
+        part4.pop("shares")
+        part4["partner_kinds"] = {"A": "domestic_corporation", "B": "individual"}
+        part4["partner_qbai_specific"] = {"A": "0.00"}
+        part4["section1"] = dict(part4["section1"], **{"3a": "0.00", "3b": "0.00"})
+        q["k2"] = {"shares": {"A": half, "B": half}, "part4": part4}
+        out = build(q, tax_year=2024)
+        self.assertEqual(out["forms"]["k2_k3"]["part4"]["k3"]["A"]["8"], Decimal("500.00"))
+        self.assertTrue(any("2024 Schedules K-2 and K-3" in n for n in out["review_notes"] + out["open_items"]))
+        part4["section1"]["3a"] = "10.00"
+        with self.assertRaisesRegex(WorkpaperError, "line 3 is reserved"):
+            build(q, tax_year=2024)
+        part4["section1"]["3a"] = "0.00"
+        q["k2"]["part10"] = {"items": [{"section": "1", "line": "15", "description": "Other gain", "a": "800.00",
+                                        "b": "0.00", "c": "800.00", "d": "0.00", "e": "0.00", "f": "0.00",
+                                        "g": "0.00"}],
+                             "recipients": {"B": {"rental_ecie_election": False}}}
+        with self.assertRaisesRegex(WorkpaperError, "line 15 is reserved"):
+            build(q, tax_year=2024)
+        q["k2"]["part10"]["items"][0]["line"] = "20"
+        self.assertIn("part10", build(q, tax_year=2024)["forms"]["k2_k3"])
+
     def test_2025_pinned_inputs_are_refused_for_2024(self):
         q = return_input()
         q["form_8697"] = {}
