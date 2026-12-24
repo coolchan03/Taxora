@@ -142,10 +142,14 @@ class Form1120ScheduleCTests(unittest.TestCase):
         self.assertFalse(result["section246b_limitation_applies"])
         self.assertIsNone(result["worksheet"])
 
-    def test_reported_nol_refuses_incomplete_limitation_base(self):
-        with self.assertRaisesRegex(ValueError, "full Schedule C dividend classes and section 250"):
-            compute(workpaper=workpaper(), line28="200000.00", line4_dividends="200000.00",
-                    nol_deduction="1000.00")
+    def test_nol_carryover_deduction_leaves_the_limit_alone(self):
+        # Worksheet line 1 is page 1 line 28 (before line 29a), and the NOL-year exception looks at this
+        # year's own loss, so a 150,000 NOL carryover deduction gives the same lines as none.
+        plain = compute(workpaper=workpaper(), line28="200000.00", line4_dividends="200000.00")
+        with_nol = compute(workpaper=workpaper(), line28="200000.00", line4_dividends="200000.00",
+                           nol_deduction="150000.00")
+        self.assertEqual((with_nol["line9"], with_nol["worksheet"]), (plain["line9"], plain["worksheet"]))
+        self.assertTrue(with_nol["section246b_limitation_applies"])
 
     def test_schedule_c_adjusts_limit_base_for_section1059_and_capital_loss_carryback(self):
         data = workpaper()

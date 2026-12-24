@@ -229,8 +229,9 @@ def compute(*, workpaper, line28, line4_dividends, nol_deduction="0.00",
              for key, value in col_c.items()}
     reported_nol = _amount(nol_deduction, "line 29a NOL deduction")
     section250 = _amount(section250_deduction, "Form 8993 section 250 deduction before section 246(b)")
-    if reported_nol:
-        raise refuse('Form 1120 Schedule C', 'n/a', "Form 1120 Schedule C NOL limitation adjustment requires reviewed full Schedule C dividend classes and section 250 (Form 8993) amounts; this restricted workpaper cannot determine it.", 'Give the full Schedule C dividend classes and Form 8993 section 250 amounts; this workpaper cannot figure the NOL adjustment.')
+    # i1120 2025 worksheet line 1 starts from page 1 line 28 (before the NOL deduction), and the
+    # section 246(b)(2) "year in which an NOL occurs" test looks at this year's loss (section 172(d)(1):
+    # figured without the NOL deduction), so an NOL carryover deducted on line 29a changes neither.
     unrestricted_drd = sum((col_c[key] for key in ("1", "2", "3", "4", "5", "6", "7", "8")), ZERO)
     unrestricted_special = (unrestricted_drd + col_c["10"] + col_c["11"] + col_c["12"] + col_c["13"] + col_c["16a"]
                             + section250)
@@ -241,7 +242,7 @@ def compute(*, workpaper, line28, line4_dividends, nol_deduction="0.00",
         out = {f"line{k}a": line_a[k] for k in ("16a", *INCLUSION_LINES)}
         out.update(line16ac=col_c["16a"], line21=line21)
         return out, line21
-    if taxable_base - reported_nol - unrestricted_special < ZERO:
+    if taxable_base - unrestricted_special < ZERO:
         more, line21 = extra(unrestricted_special)
         return {**more, "form": "1120 Schedule C", "line1a": line_a["1"], "line1c": col_c["1"],
                 "line2a": line_a["2"], "line2c": col_c["2"],
