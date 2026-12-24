@@ -195,10 +195,15 @@ def form8985(result, *, corrected=False):
     n = len(result["partners"])
     if not 1 <= n <= 500:
         raise guided("Form 8986", "Form 8985",
-            "Submissions of more than 500 Forms 8986 are batched; batching is not built.",
-            "Prepare the batched submissions outside the package.")
+            "More than 500 Forms 8986 go in batches; use form8985_batches.",
+            "Split the Forms 8986 into batches with form8985_batches.")
+    return _form8985(result, result["partners"], corrected, 1, 1)
+
+
+def _form8985(result, partners, corrected, batch, of):
+    n = len(partners)
     order, sums = [], {}
-    for p in result["partners"]:
+    for p in partners:
         for r in p["part_v"]:
             k = (r["a_line"], r["c_code"] or "NA")
             if k not in sums:
@@ -214,6 +219,57 @@ def form8985(result, *, corrected=False):
     review = ["A corrected Form 8985 must include all the Forms 8986 originally submitted."] if corrected else []
     review.append("File with the AAR in the same manner as the AAR." if result["push_out"] == "aar" else
                   "Submit electronically within 60 days after the adjustments are finally determined.")
-    return {"corrected": corrected, "part_i": {"C_number_of_forms_8986": n, "E_batch": "1 of 1"},
+    if of > 1:
+        review.append("Batched submission: each batch's Form 8985 totals its own Forms 8986 here; the "
+                      "instructions don't say whether the summary Form 8985 (box D) totals every batch, so "
+                      "check its Part IV.")
+    return {"corrected": corrected, "part_i": {"C_number_of_forms_8986": n, "D_summary": batch == 1,
+                                               "E_batch": f"{batch} of {of}"},
             "part_ii": dict(result["part_ii"]), "part_iv": part_iv, "part_iv_totals": total,
             "review": review, "source": "Instructions for Form 8985 and Form 8985-V (read 2026-12-14)"}
+
+
+def form8985_batches(result, batches, *, corrected=False):
+    """Forms 8985 for a batched push-out submission (Instructions for Form 8985 (Rev. December 2024),
+    "Special instructions for ... more than 500 partners"): when the submission is too large for one
+    electronic file, "each batch of Forms 8986 must have an associated Form 8985"; the first batch's
+    Form 8985 is the summary, with box D checked and "1 of X" in box E; later batches leave box D
+    unchecked and enter "2 of X" and so on; every batch has the same tracking numbers.
+
+    batches: lists of partner ids, together naming each partner once (the file-size limit decides
+    where to split, so the caller chooses the batches)."""
+    if type(result) is not dict or "partners" not in result:
+        raise guided("Form 8986", "Form 8985", "Give the result of form8986.statements().",
+            "Pass the result of form8986.statements().")
+    if type(batches) is not list or len(batches) < 2:
+        raise guided("Form 8986", "Form 8985 batches", "A batched submission has two or more batches.",
+            "Give two or more batches of partner ids, or use form8985 for one.")
+    by_id = {p["partner_id"]: p for p in result["partners"]}
+    named = [pid for b in batches if type(b) is list for pid in b]
+    if any(type(b) is not list or not b for b in batches) or sorted(named) != sorted(by_id):
+        raise guided("Form 8986", "Form 8985 batches",
+            "The batches must name every partner's Form 8986 once, with no empty batch.",
+            "List each partner id in exactly one batch.")
+    return [_form8985(result, [by_id[pid] for pid in b], corrected, i, len(batches))
+            for i, b in enumerate(batches, start=1)]
+
+
+def aar_tracking_number(*, furnished_date, ein, sequence=1):
+    """Outgoing tracking number for an AAR partnership pushing out adjustments (Instructions for Form
+    8985, Rev. December 2024): YYMM of the date the Forms 8986 were sent (Part II item G), the last
+    four digits of the EIN (Part II item C), a dash, then 000001 (000002 for the second AAR filed for
+    the reviewed year, and so on)."""
+    import datetime
+    import re
+    try:
+        d = datetime.date.fromisoformat(furnished_date)
+    except (TypeError, ValueError):
+        raise guided("Form 8985", "Tracking number", "furnished_date must be YYYY-MM-DD.",
+            "Enter the Part II item G date as YYYY-MM-DD.") from None
+    if type(ein) is not str or not re.fullmatch(r"\d{2}-\d{7}", ein):
+        raise guided("Form 8985", "Tracking number", "ein must be NN-NNNNNNN.", "Enter the EIN as NN-NNNNNNN.")
+    if type(sequence) is not int or not 1 <= sequence <= 999999:
+        raise guided("Form 8985", "Tracking number", "sequence counts the AARs filed for the reviewed year.",
+            "Give 1 for the first AAR, 2 for the second, and so on.")
+    return f"{d.year % 100:02d}{d.month:02d}{ein[-4:]}-{sequence:06d}"
+
