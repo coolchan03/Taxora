@@ -813,6 +813,28 @@ class AmtDepreciation(unittest.TestCase):
         self.assertRegex(out["text"], r"17  Alternative minimum tax \(AMT\) items\s+none")
         self.assertFalse(any(i.startswith("Schedule K line 17a") for i in out["open_items"]))
 
+    def test_asset_list_figures_line_17a(self):
+        # 5-year half-year property placed in service in 2023, basis 10,000: regular 19.20% = 1,920.00,
+        # AMT 150% DB 17.85% (Pub. 946 Table A-14) = 1,785.00, line 17a 135.00.
+        q = self.depreciating()
+        q["amt_depreciation_assets"] = {"short_year": False, "disposals": False, "reviewed": True, "assets": [
+            {"asset_id": "Mower", "placed_in_service_year": 2023, "basis": "10000.00", "regular_method": "200DB",
+             "recovery_years": 5, "convention": "half_year", "section_1250": False,
+             "special_allowance": "not_eligible"}]}
+        out = build(q)
+        self.assertIn("Schedule K line 17a (post-1986 depreciation adjustment) is 135.00 from the asset list; "
+                      "enter each partner's share (K-1 box 17 code A) as amt_depreciation.", out["open_items"])
+        q["amt_depreciation"] = {"entered_by": "preparer", "partners": {"A": {"17A": "67.50"}, "B": {"17A": "67.50"}}}
+        out = build(q)
+        self.assertFalse(any(i.startswith("Schedule K line 17a") for i in out["open_items"]))
+        self.assertTrue(any("matches the asset list" in n for n in out["review_notes"]))
+        q["amt_depreciation"]["partners"]["B"]["17A"] = "67.49"
+        with self.assertRaisesRegex(WorkpaperError, "135.00"):
+            build(q)
+        q["amt_depreciation_assets"]["reviewed"] = False
+        with self.assertRaises(WorkpaperError):
+            build(q)
+
 
 class Section1231(unittest.TestCase):
     def test_schedule_k_line_10_ties_to_form_4797_line_7(self):
