@@ -4,7 +4,9 @@ Sources (pinned): f1065sk3--2025.pdf (Parts XI-XIII) and i1065sk3--2025.pdf (Par
 (Form 1065) (2025), pp. 20-21).
   Part XI line 3(e) total = (c) dividends + (d) dividend equivalents, per allocation period, to four decimal places.
   Part XII column (c) amount of tax liability = (a) gross amount x (b) withholding tax rate, for each summary line
-    1 to 5 (5a-5d are income-type lines); the form prints no total of the lines, so none is computed.
+    1 to 5 (5a-5g are income-type lines under line 5); line 6, "Total of line 5 amounts", adds column (c) of
+    5a-5g (`part12_line6`, added 2026-12-24 from the printed 2025 Schedules K-2 and K-3 Part XII; the earlier
+    note that the form prints no total missed line 6). Lines 1-4 are not added to anything.
   Part XIII (section 864(c)(8)): "The foreign transferor only includes in income the lower of the outside amount and
     the deemed sale effectively connected amount. This determination is made separately with respect to capital gain
     or loss and ordinary gain or loss", comparing outside ordinary to line 2 and outside capital to line 3. Lines 4
@@ -64,6 +66,14 @@ def part12(*, lines, reviewed):
             raise ValueError("K-3 Part XII gross amount must be zero or more and the rate between 0 and 1.")
         out[key] = (gross * rate_d).quantize(CENT, rounding=ROUND_HALF_UP)
     return out
+
+
+def part12_line6(results):
+    """results: part12's output. Line 6 = the column (c) amounts of lines 5a through 5g."""
+    keys = [k for k in results if k.startswith("5")]
+    if any(k not in ("5a", "5b", "5c", "5d", "5e", "5f", "5g") for k in keys):
+        raise ValueError("K-3 Part XII line 5 rows are 5a through 5g.")
+    return sum((results[k] for k in keys), ZERO)
 
 
 def _lower(label, outside, deemed):
