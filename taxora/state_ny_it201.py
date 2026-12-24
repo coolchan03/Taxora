@@ -12,7 +12,8 @@ The table page rows of $50 are reproduced by the code (tax on the middle of the 
 bases, except the joint State column, which follows unrounded bases); every row of both tables was checked. Whole dollars, 50 cents up.
 Refused: unreviewed input, part-year/nonresident (IT-203), unknown status, negative amounts, a claimed filer on a
 joint return, NYC residents on a joint return where only one spouse lived in NYC (line 51), line 79 above 77.
-Entered, not computed: federal AGI (line 19), 20-23, 25-31, itemized deduction, 41, 42, 45, 50, 51, 53, 54e,
+Entered, not computed: federal AGI (line 19), 20-23, 25-31, itemized deduction, 41 (unless Form IT-112-R is given
+as it112r, state_ny_it112r), 42, 45, 50, 51, 53, 54e,
 55-57, 59, 60, 63-68, 70-75, 81-82. A range (20-23, 25-31, 55-57, 63-68, 70-71, 81-82) takes one total or each line
 ("63=500, 65=200"). Computed elsewhere: 34 state_ny_it196; 50, 54a-57 state_ny_city_taxes; 63, 65, 70 state_ny_credits;
 64 state_ny_it216; 65 or 66 from Form IT-209 when given as it209 (state_ny_it209); 81 from Form IT-2105.9 when
@@ -185,13 +186,53 @@ def _federal(l, income, agi):
     return out
 
 
+def _resident_credit(l, forms, entered, filing_status):
+    """Form IT-112-R for each other authority (state_ny_it112r), onto line 41 (IT-112-R-I 2025, lines 25, 29,
+    31, 32 and 34). Line 25 is line 39 (plus any IT-230 tax given as it230_tax) less the household credit on
+    line 40; line 31 is line 39 plus IT-201-ATT line 21 (att_line21); line 32 is the household credit plus
+    credits_before. The line 28 floor (the tax with the other authority's income left out) is, in my reading,
+    line 39 refigured on New York AGI and taxable income each less line 22 column B, less the same household
+    credit; give tax_if_excluded on a form to use another figure."""
+    from taxora.state_ny_it112r import compute_it112r
+    if entered not in (None, "", "0", 0):
+        raise ValueError(f"{_P} line 41 comes from Form IT-112-R; don't enter resident_credit too.")
+    if not isinstance(forms, (list, tuple)) or not forms:
+        raise ValueError(f"{_P} it112r takes a list of Form IT-112-R entries, one for each other authority.")
+    figured = []
+    for f in forms:
+        f = dict(f)
+        if {"line25", "line29", "line31", "reviewed"} & set(f):
+            raise ValueError(f"{_P}: Form IT-112-R lines 25, 29 and 31 come from Form IT-201.")
+        it230 = nonneg(_P, "IT-230 tax", f.pop("it230_tax", "0"))
+        att21 = nonneg(_P, "IT-201-ATT line 21", f.pop("att_line21", "0"))
+        before = nonneg(_P, "credits applied before the resident credit", f.pop("credits_before", "0"))
+        line25 = max(ZERO, l["39"] + it230 - l["40"])
+        if "tax_if_excluded" not in f:
+            b22 = (Decimal(str(sum(Decimal(str(v or 0)) for k, v in (f.get("column_b") or {}).items()
+                                   if k in [str(n) for n in range(1, 16)] + ["21"])))
+                   - Decimal(str((f.get("column_b") or {}).get("17") or 0)))
+            excl = state_tax(filing_status=filing_status, ny_agi=str(max(ZERO, l["33"] - b22)),
+                             taxable_income=str(max(ZERO, l["38"] - b22)))
+            f["tax_if_excluded"] = str(max(ZERO, excl + it230 - l["40"]))
+        figured.append((f, line25, l["39"] + att21, l["40"] + before))
+    results = [compute_it112r(line25=str(x[1]), line31=str(x[2]), line32=str(x[3]), reviewed=True, **x[0])
+               for x in figured]
+    others = sum((r["28"] for r in results[1:]), ZERO)
+    if others:
+        f, line25, line31, line32 = figured[0]
+        results[0] = compute_it112r(line25=str(line25), line29=str(others), line31=str(line31), line32=str(line32),
+                                    reviewed=True, **f)
+    l["it112r"] = results
+    return results[0]["34"]
+
+
 def compute_it201(*, filing_status, federal_agi=None, federal_income=None, additions="0", subtractions="0", itemized="0",
                   claimed_dependent=False, dependents=0, resident_credit="0", other_credits="0",
                   other_taxes="0", gifts_trust="0", nyc_resident=False, nyc_one_spouse_only=False, nyc_other_taxes="0", nyc_part_year_tax="0",
                   nyc_credits="0", mctmt="0", yonkers="0", use_tax="0", contributions="0",
                   refundable_credits="0", nyc_credits_refundable="0", state_withholding="0", nyc_withholding="0",
                   yonkers_withholding="0", estimated_payments="0", apply_to_estimates="0", penalties="0",
-                  part_year_or_nonresident=False, it209=None, it2105_9=None, reviewed=False):
+                  part_year_or_nonresident=False, it209=None, it2105_9=None, it112r=None, reviewed=False):
     require_state_package("NY")
     gate_inputs(_P, reviewed, part_year_or_nonresident)
     status(_P, filing_status, STATUSES)
@@ -219,6 +260,8 @@ def compute_it201(*, filing_status, federal_agi=None, federal_income=None, addit
     l["40"] = ZERO if claimed_dependent else household_credit(filing_status=filing_status,
                                                               federal_agi=str(l["19"]), dependents=deps)
     l["41"], l["42"] = n("41", resident_credit), n("42", other_credits)
+    if it112r is not None:
+        l["41"] = _resident_credit(l, it112r, resident_credit, filing_status)
     l["43"] = l["40"] + l["41"] + l["42"]
     l["44"] = max(ZERO, l["39"] - l["43"])
     l["45"] = n("45", other_taxes)
@@ -292,11 +335,29 @@ def compute_it201(*, filing_status, federal_agi=None, federal_income=None, addit
     return l
 
 
-from taxora.entry_state_tables import record as _record, tuples as _tuples  # noqa: E402
+from taxora.entry_state_tables import record as _record, rows as _rows, tuples as _tuples  # noqa: E402
 from taxora.state_ny_it209 import ELIGIBILITY as _ELIGIBLE  # noqa: E402
 
 _COLS4 = _record(("a", "Column A"), ("b", "Column B"), ("c", "Column C"), ("d", "Column D"))
-ENTRY_TABLES = {**globals().get("ENTRY_TABLES", {}),
+_IT112R_LINES = (("1", "Wages"), ("2", "Taxable interest"), ("3", "Ordinary dividends"), ("4", "Taxable refunds"),
+                 ("5", "Alimony received"), ("6", "Business income or loss"), ("7", "Capital gain or loss"),
+                 ("8", "Other gains or losses"), ("9", "Taxable IRA distributions"), ("10", "Taxable pensions"),
+                 ("11", "Rental, partnership, S corp, trust income"), ("12", "Farm income or loss"),
+                 ("13", "Unemployment compensation"), ("14", "Taxable Social Security"), ("15", "Other income"),
+                 ("17", "Total federal adjustments"), ("21", "Lump-sum capital gain part"))
+_IT112R = _rows(("column_a", "Column A: as on the New York return",
+                 _record(*(_IT112R_LINES + (("19", "Line 19: New York adjustments"),)))),
+                ("column_b", "Column B: sourced to and taxed by the other authority", _record(*_IT112R_LINES)),
+                ("line24a", "Line 24a: income tax paid to the other authority (can be negative)"),
+                ("line24b", "Line 24b: tax like New York's PTET paid for you"),
+                ("tax_if_excluded", "New York tax with that income left out (blank: figured)"),
+                ("dual_residency_other_total_income", "Dual residency: total income on the other return"),
+                ("dual_residency_other_tax", "Dual residency: tax on the other return"),
+                ("it230_tax", "IT-230 Part 2 line 2 tax"), ("att_line21", "IT-201-ATT line 21"),
+                ("credits_before", "Credits applied before this one, besides the household credit"),
+                ("part4", "Part 4", _record(("35", "Line 35: prepayments"), ("36", "Line 36: overpayment"),
+                                            ("37", "Line 37: balance due"))))
+ENTRY_TABLES = {**globals().get("ENTRY_TABLES", {}), "it112r": _IT112R,
     "it209": _record(("earned_income", "IT-209 line 16: earned income"), ("investment_income", "Investment income"),
                      ("eligibility", "IT-209 Part 1 (each must be yes)", _record(*((k, k.replace("_", " ").capitalize(), "bool") for k in _ELIGIBLE))),
                      ("form_2555", "Filing federal Form 2555", "bool"), ("mfs_separated", "Married filing separately: lived apart", "bool"),

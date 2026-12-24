@@ -27,6 +27,9 @@ class NewScheduleBoxes(unittest.TestCase):
         r = c("NY IT-201", {**BASE, "it2105_9.prior_year_tax": "20000", "it2105_9.regular_method.payments.1.date": "2025-04-26",
                             "it2105_9.regular_method.payments.1.amount": "3000"})
         self.assertEqual(r["81"], r["it2105_9"]["penalty"])
+        r = c("NY IT-201", {"filing_status": "single", "federal_agi": "65000", "reviewed": "1",
+                            "it112r.1.column_a.1": "65000", "it112r.1.column_b.1": "20000", "it112r.1.line24a": "900"})
+        self.assertEqual((r["41"], r["it112r"][0]["34"]), (900, 900))
         r = c("NY IT-201", {"filing_status": "single", "federal_agi": "5000", "reviewed": "1", "it209.earned_income": "5000",
                             **{f"it209.eligibility.{k}": "1" for k in ("full_year_resident", "age_18", "noncustodial_child_under_18",
                                                                        "support_order_through_scu", "support_paid_in_full", "valid_ssn")}})

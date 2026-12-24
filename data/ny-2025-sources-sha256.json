@@ -210,6 +210,12 @@
       "url": "https://www.tax.ny.gov/pdf/2025/inc/it2105_9i_2025.pdf",
       "bytes": 391574,
       "sha256": "47f4092f86b2262dbc967dbf1891bb3e3f4e5603c04bd7ecadedade3f8e853a8"
+    },
+    {
+      "file": "it112ri_2025.pdf",
+      "url": "https://www.tax.ny.gov/pdf/2025/inc/it112ri_2025.pdf",
+      "bytes": 244726,
+      "sha256": "72e4f80afb606e125fed4123b535ec9b5a89fcc687652d658322cce8ba4819b9"
     }
   ]
 }
