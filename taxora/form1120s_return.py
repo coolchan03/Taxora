@@ -332,6 +332,8 @@ def build(q, *, tax_year=2025):
             "Schedule K line 3c does not equal line 3a less line 3b.",
             "Make line 3c from the allocation equal line 3a less line 3b.")
 
+    if part3_4797 is not None:
+        check_line_8c(k["8c"], part3_4797)
     k18 = schedule_k_1120s({line: format(k[line], ".2f") for line in
                             ("1", "2", "3a", "3b", "4", "5a", "6", "7", "8a", "9", "10",
                              "11", "12a", "12b", "12c", "12d", "12e", "16f")})["18"]
@@ -777,6 +779,17 @@ def _whole_dollar_k1s(k, page1, k1, owners, coded):
         for i in order[:missing]:
             out[owners[i]][box] = floors[i] + 1
     return out
+
+
+def check_line_8c(line_8c, part3):
+    """Line 8c includes the unrecaptured section 1250 gain from the corporation's business assets, figured
+    from Form 4797 Part III (2025 i1120s, line 8c); gain from other entities can only add to it."""
+    business = money(part3["unrecaptured_1250_business_assets"])
+    if line_8c < business:
+        raise guided("Schedule K (Form 1120-S)", "8c",
+            f"Schedule K line 8c is less than the {business:.2f} unrecaptured section 1250 gain that Form "
+            "4797 Part III shows for the corporation's business assets.",
+            "Raise the allocation's line 8c to at least that amount; list each type on the line 8c statement.")
 
 
 def _print(name, ein, page1_inputs, k, m1_inputs, m2, sched_l, k1, holders, open_items, coded, tax_year=2025):
