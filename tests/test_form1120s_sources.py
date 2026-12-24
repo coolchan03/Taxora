@@ -60,6 +60,21 @@ class Sources(unittest.TestCase):
         self.assertEqual(page["depreciation"], "4143.50")
         self.assertEqual((detail["form_4562"]["12"], detail["form_4562"]["22"]), (D("5000.00"), D("9143.50")))
 
+    def test_4562_listed_property_line21(self):
+        # Part V: a van placed in service in 2025, 100,000 cost at 60% business use, line 28 7,320.00
+        # (tests/test_form4562_part_v.py). Line 21 = line 28; line 22 = 9,143.50 + 7,320 = 16,463.50;
+        # page 1 line 14 = 16,463.50 - 5,000 = 11,463.50.
+        van = dict(description="Van", placed_in_service="2025-03-01", business_investment_pct="60",
+                   qualified_business_pct="60", cost="100000", passenger_automobile=True, recovery_years=5,
+                   convention="half_year", section_179="0", special_allowance=None)
+        given = dict(FORM_4562, listed_property={"placed_2025": [van]})
+        page, detail = form1120s_sources.apply({}, {"form_4562": given})
+        self.assertEqual(detail["form_4562"]["21"], D("7320.00"))
+        self.assertEqual(page["depreciation"], "11463.50")
+        with self.assertRaises(ValueError):
+            form1120s_sources.apply({}, {"form_4562": dict(FORM_4562, listed_property={
+                "placed_2025": [dict(van, section_179="1000")]})})
+
     def test_entered_line_refused(self):
         with self.assertRaisesRegex(ValueError, "don't enter it too"):
             form1120s_sources.apply({"depreciation": "1"}, {"form_4562": FORM_4562})

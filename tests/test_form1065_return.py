@@ -550,6 +550,13 @@ class Section199AInTheReturn(unittest.TestCase):
         # Part X goes to the foreign partner B only; B's half of 800 of U.S. source ECI.
         self.assertEqual(parts["part10"]["k3"]["B"]["21"]["c"], Decimal("400.00"))
         self.assertEqual(parts["part10"]["no_part_x"], ["A"])
+        # Part XIII is K-3 only: B, a foreign individual, sold its interest.
+        q["k2"]["part13"] = {"B": [{"transfer_date": "2025-11-30", "percent": "50", "interest_type": "capital",
+                                    "corporate_transferor": False, "subject_to_864c8": True,
+                                    "assets": [{"name": "Equipment", "section_751": True, "share": "900.00",
+                                                "eci_share": "900.00", "collectible": "0.00",
+                                                "unrecaptured_1250": "0.00"}]}]}
+        self.assertEqual(build(q)["forms"]["k2_k3"]["part13"]["B"][0]["lines"]["2"], Decimal("900.00"))
 
     def test_k2_part4_figured_in_the_return(self):
         q = return_input()

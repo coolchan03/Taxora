@@ -43,6 +43,7 @@ from taxora import form4562_amortization, form4797_part3
 from taxora.form1125e import THRESHOLD as RECEIPTS_1125E, total_receipts_1120s
 from taxora.individual_payroll import WorkpaperError, digest, usd, guided
 from taxora.money import money
+from taxora import form8996 as form8996_module
 from taxora import form1120s_interest, form1120s_m3, form1120s_schedule_d, k2_part2, k2_part3_taxes
 from taxora import form8825 as form8825_module
 from taxora.scorp_allocation import ALL_LINES as ALLOCATED, _allocate, _weights, calculate
@@ -53,7 +54,7 @@ ROOT = {"header", "page1", "allocation", "schedule_k_other_lines", "schedule_m2"
 # "If 'Yes,' the corporation isn't required to complete Schedules L and M-1"); total_assets_end
 # then gives item F.
 OPTIONAL = {"schedule_l", "schedule_m1", "total_assets_end", "whole_dollars", "coded_items", "sources", "schedule_b", "k2k3", "form_8990", "k2", "form8825",
-            "form4562_amortization", "form4797_part3", "schedule_d", "schedule_m3"}
+            "form4562_amortization", "form4797_part3", "schedule_d", "schedule_m3", "form_8996"}
 OTHER_LINES = ("3a", "3b", "17c")
 SIGNED_OTHER = {"3a"}
 # Allocation workpaper line -> Schedule K line, and -> K-1 box. Every other Schedule K line
@@ -444,6 +445,7 @@ def build(q, *, tax_year=2025):
         periods=[{"outstanding_shares": evidence[0]["outstanding_shares"], "holdings": first},
                  {"outstanding_shares": evidence[-1]["outstanding_shares"], "holdings": last}])
     open_items.extend(parts_open)
+    form8996 = None
     if "schedule_b" in q:
         sched_b, b_open = form1120s_schedule_b.compute(
             q["schedule_b"], shareholder_kinds=[k1_parts[pid]["F3"] for pid in owners],
@@ -451,6 +453,22 @@ def build(q, *, tax_year=2025):
             end_shares=next(iter(k1_parts.values()))["D"]["ending"], tax_year=tax_year)
         if form8990 is not None:
             b_open = [item for item in b_open if "Form 8990" not in item]
+        if "form_8996" in q:
+            if not sched_b["15"]:
+                raise guided("Schedule B (Form 1120-S)", "15",
+                    "Form 8996 is given, so Schedule B question 15 is Yes with the Form 8996 line 15 amount.",
+                    "Answer question 15 with the Form 8996 line 15 amount.")
+            try:
+                form8996 = form8996_module.calculate(**q["form_8996"])
+            except TypeError as exc:
+                raise guided("Form 8996", "Parts II-VI", f"Form 8996: {exc}",
+                    "Give form_8996 with part5, part6, line8_total_assets_6m, line11_total_assets_ye and, "
+                    "below 0.90, months.") from None
+            if sched_b["15_amount"] != form8996["lines"]["15"]:
+                raise guided("Schedule B (Form 1120-S)", "15",
+                    f"Schedule B question 15 ({sched_b['15_amount']}) must equal Form 8996 line 15 "
+                    f"({form8996['lines']['15']}).", "Enter the Form 8996 line 15 amount on question 15.")
+            b_open = [item for item in b_open if "Form 8996" not in item]
         open_items.extend(b_open)
         if sched_b["11"] and k["2"] != ZERO and rental is None:
             open_items.append("Schedule B question 11 is Yes without the Form 8825 lines 2, 21 and 22a income, "
@@ -458,6 +476,8 @@ def build(q, *, tax_year=2025):
     else:
         sched_b = None
         open_items.append("Schedule B (Other Information) answers aren't given (schedule_b).")
+    if "form_8996" in q and sched_b is None:
+        raise guided("Form 8996", "15", "Form 8996 needs the Schedule B answers (question 15).", "Give schedule_b.")
     m3 = None
     if "schedule_m3" in q:
         g = q["schedule_m3"]
@@ -534,7 +554,7 @@ def build(q, *, tax_year=2025):
         "allocation_digest": digest(workpaper), "text": text, "sources": sources,
         "total_receipts": receipts,
         "form4562_amortization": extras, "form4797_part3": part3_4797, "form_8990": form8990,
-        "schedule_d": schedule_d, "schedule_m3": m3,
+        "schedule_d": schedule_d, "schedule_m3": m3, "form_8996": form8996,
         # 2025 i1120s line 17c: dividends from AE&P go on Form 1099-DIV, not on Schedule K-1.
         "form_1099_div_aep_dividends": k["17c"],
         "k1_box17_163j": _box17_163j(form8990, weights, owners),

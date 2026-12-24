@@ -2124,4 +2124,7 @@ Where to pick up:
 - Also 2026-12-24: Schedule D (Form 1120-S) Parts I and II tied to Schedule K lines 7, 8a and 10 code S
   (`taxora/form1120s_schedule_d.py`, 4 tests); Schedule M-3 for Forms 1120-S and 1065 joined to their
   returns (7 tests). No existing test changed.
+- Also 2026-12-24: Schedule K-3 Part XIII and Part IX Worksheet A; Form 8996 (Qualified Opportunity
+  Fund test and penalty, `taxora/form8996.py`, 6 tests) joined to the Form 1120-S and Form 1065
+  returns. One existing test extended (test_form1065_return k2 test adds a Part XIII check).
 

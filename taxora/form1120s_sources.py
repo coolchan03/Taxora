@@ -42,12 +42,47 @@ def apply(page1, sources):
         detail["form_1125a"] = cogs
         page["cost_of_goods_sold"] = f"{cogs['8']:.2f}"
     if "form_4562" in sources:
-        fields, line22, _ = corporate_4562.prepare(sources["form_4562"])
+        raw = sources["form_4562"]
+        listed = raw.get("listed_property") if type(raw) is dict else None
+        if listed is not None:
+            raw = {k: v for k, v in raw.items() if k != "listed_property"}
+        fields, line22, _ = corporate_4562.prepare(raw)
         section179 = fields.get(20, ZERO)
-        detail["form_4562"] = {"12": section179, "22": line22, "page1_14": line22 - section179}
+        line21 = ZERO
+        part_v = None
+        if listed is not None:
+            part_v = _listed_property(listed)
+            line21 = part_v["21"]
+        line22 += line21
+        detail["form_4562"] = {"12": section179, "21": line21, "22": line22, "page1_14": line22 - section179,
+                               "part_v": part_v}
         page["depreciation"] = f"{line22 - section179:.2f}"
     if "form_1125e" in sources:
         comp = form1125e.compute(sources["form_1125e"])
         detail["form_1125e"] = comp
         page["compensation_officers"] = f"{comp['4']:.2f}"
     return page, detail
+
+
+def _listed_property(listed):
+    """Form 4562 Part V Section A (taxora/form4562_listed_property.py): line 28 goes to line 21 (2025
+    Form 4562, line 21: "Listed property. Enter amount from line 28"). Section 179 on listed property
+    (line 29, which goes to line 7 and the line 12 limit) isn't joined here, so it is refused."""
+    from taxora import form4562_listed_property as lp
+    if type(listed) is not dict or not listed or set(listed) - {"placed_2025", "placed_earlier"}:
+        raise refuse("Form 4562", "Part V", "listed_property takes placed_2025 and/or placed_earlier rows.",
+                     "Give the Section A rows under placed_2025 (first year) and placed_earlier.")
+    out = {"21": ZERO}
+    if "placed_2025" in listed:
+        first = lp.section_a(listed["placed_2025"], tax_year=2025)
+        if Decimal(first["line29"]) != ZERO:
+            raise refuse("Form 4562", "line 29", "Section 179 on listed property (line 29 to line 7) isn't joined "
+                         "to the Form 1120-S path yet.", "Enter the listed property without a section 179 expense.")
+        out["placed_2025"] = first
+        out["21"] += Decimal(first["line28"])
+    if "placed_earlier" in listed:
+        later = lp.section_a_later(listed["placed_earlier"], tax_year=2025)
+        out["placed_earlier"] = later
+        out["21"] += Decimal(later["line28"])
+    return out
+
