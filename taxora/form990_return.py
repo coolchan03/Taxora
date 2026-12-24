@@ -18,8 +18,9 @@ one part's figures into the next and checks the ties the form prints:
     (Part IX in all columns) line 4e must equal Part IX line 25 column (B), and total grants on
     4a-4d can't exceed Part IX lines 1-3 column (B) (i990 2025, Part III lines 4a-4e). A Yes on
     line 2 or 3 and any line 4d amount need Schedule O.
-Schedules D (Parts V, VI, XI, XII), G (Parts II, III), I (Parts II, III), L (Parts I-IV), M, N and R
-Part VI are figured when given in
+Schedules D (Parts V, VI, XI, XII), F (Parts I-IV; Parts II and III must total the Part IX line 3
+split), G (Parts II, III), H (Part I line 7 and Part II, against Part IX line 25 column (A)), I (Parts II,
+III), L (Parts I-IV), M, N and R Part VI are figured when given in
 ``schedules``, each fed the return's own figures: Part X lines 10a-10c, Part I lines 12 and 18, Part IX
 lines 1 and 2 column (A), Part VIII lines 1g and 12, Part X lines 5, 6, 16, 22 and 26, the Part IV
 answers on lines 31 and 32, and for Schedule G Part VIII lines 9a, 9b and 9c, which
@@ -46,6 +47,8 @@ from taxora.form990_schedule_m import schedule_m as sched_m
 from taxora import form990_schedule_l as sched_l
 from taxora import form990_schedule_r as sched_r
 from taxora.form990_schedule_n import schedule_n as sched_n
+from taxora import form990_schedule_f as sched_f
+from taxora import form990_schedule_h_parts1_3 as sched_h
 from taxora.form990_schedule_o import schedule_o
 from taxora.money import money
 
@@ -160,7 +163,8 @@ def build_form990(*, core, part3_inputs, part4_answers, part9_line3_foreign_orgs
         p12["schedule_o_explanations"])
     o = schedule_o(form="990", entries=schedule_o_entries, required=required, name=name, ein=ein,
                    reviewed=True)
-    figured = _schedules(schedules, part1=part1, p8=p8, p9=p9, p10=p10, p4=p4)
+    figured = _schedules(schedules, part1=part1, p8=p8, p9=p9, p10=p10, p4=p4,
+                         foreign=(foreign_orgs, foreign_ind))
     required_not_figured = [s for s in p4["schedules"]
                             if s["line"] in LINE_KEYS and not LINE_KEYS[s["line"]] <= set(figured)]
     figured_elsewhere = [s for s in p4["schedules"] if s["line"] not in LINE_KEYS and s["schedule"] != "O"]
@@ -175,12 +179,14 @@ def build_form990(*, core, part3_inputs, part4_answers, part9_line3_foreign_orgs
 LINE_KEYS = {"10": {"D_part5"}, "11a": {"D_part6"}, "12a": {"D_part11", "D_part12"}, "18": {"G_part2"}, "19": {"G_part3"},
              "21": {"I_part2"}, "22": {"I_part3"}, "29": {"M"}, "30": {"M"},
              "25a": {"L"}, "25b": {"L"}, "26": {"L"}, "27": {"L_part3"}, "28a": {"L_part4"}, "28b": {"L_part4"},
-             "28c": {"L_part4"}, "31": {"N"}, "32": {"N"}, "37": {"R_part6"}}
+             "28c": {"L_part4"}, "31": {"N"}, "32": {"N"}, "37": {"R_part6"},
+             "14b": {"F_part1", "F_part4"}, "15": {"F_part2", "F_part4"}, "16": {"F_part3", "F_part4"}}
 SCHEDULE_KEYS = ("D_part5", "D_part6", "D_part11", "D_part12", "G_part2", "G_part3", "I_part2", "I_part3", "M",
-                 "L", "L_part3", "L_part4", "N", "R_part6")
+                 "L", "L_part3", "L_part4", "N", "R_part6", "F_part1", "F_part2", "F_part3", "F_part4",
+                 "H_part1", "H_part2")
 
 
-def _schedules(schedules, *, part1, p8, p9, p10, p4):
+def _schedules(schedules, *, part1, p8, p9, p10, p4, foreign):
     if schedules is None:
         return {}
     if type(schedules) is not dict or not set(schedules) <= set(SCHEDULE_KEYS):
@@ -228,6 +234,24 @@ def _schedules(schedules, *, part1, p8, p9, p10, p4):
         out["N"] = sched_n(**s["N"], part4_line31=a["31"], part4_line32=a["32"],
                            part10_eoy_total_assets=str(b["16"]), part10_eoy_total_liabilities=str(b["26"]),
                            reviewed=True)
+    if "F_part1" in s:
+        out["F_part1"] = sched_f.part1(**s["F_part1"], reviewed=True)
+    if "F_part2" in s:
+        f2 = out["F_part2"] = sched_f.part2(**s["F_part2"], reviewed=True)
+        total = sum((r["cash"] + r["noncash"] for r in f2["rows"] + f2["5000_or_less"]), ZERO)
+        if total != foreign[0]:
+            raise ValueError("Schedule F Part II grants (listed and $5,000 or less) must total the Form 990 Part IX "
+                             "line 3 amount to foreign organizations and governments.")
+    if "F_part3" in s:
+        f3 = out["F_part3"] = sched_f.part3(**s["F_part3"], reviewed=True)
+        if f3["total"] != foreign[1]:
+            raise ValueError("Schedule F Part III assistance must total the Form 990 Part IX line 3 amount to "
+                             "foreign individuals.")
+    if "F_part4" in s:
+        out["F_part4"] = sched_f.part4(**s["F_part4"], reviewed=True)
+    for key, fn in (("H_part1", sched_h.part1_line7), ("H_part2", sched_h.part2)):
+        if key in s:
+            out[key] = fn(**s[key], total_expense=str(p9["25"]["A"]), reviewed=True)
     if "R_part6" in s:
         out["R_part6"] = sched_r.part6(**s["R_part6"], total_assets=str(b["16"]), total_revenue=str(p8["12"]["A"]),
                                        reviewed=True)

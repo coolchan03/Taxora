@@ -143,3 +143,13 @@ class Form990MoreScheduleTests(unittest.TestCase):
                  profits_percent="10", capital_percent="10")
         out = build(schedules={"R_part6": {"partnerships": [y]}})
         self.assertEqual(len(out["schedules"]["R_part6"]["rows"]), 1)
+
+
+class Form990ScheduleFTests(unittest.TestCase):
+    def test_schedule_f_totals_tie_to_part9_line3(self):
+        from tests.test_form990_schedule_f import PART5, org
+        # Part IX line 3 is 0 in the core case, so no foreign grant can be listed.
+        ok = build(schedules={"F_part2": {"organizations": [], "part5": PART5}})
+        self.assertEqual(ok["schedules"]["F_part2"]["2"], 0)
+        with self.assertRaises(ValueError):
+            build(schedules={"F_part2": {"organizations": [org("6000")], "part5": PART5}})
