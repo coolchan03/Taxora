@@ -325,7 +325,10 @@ from that text with tests.
     review draft only. K-1 Parts I-II (items D, F2, F3, G, H, I), page 1 items F and I, Schedule B
     and the Schedules K-2/K-3 filing exceptions were built on 2026-12-17 (see S-1). Open: the
     statements some K-1 codes need (type of income or credit for ZZ*, property details for noncash
-    contributions, box 12 code G, which is refused) and official PDF output (UI-LATER).
+    contributions, box 12 code G, which is refused) and official PDF output (UI-LATER). Since
+    2026-12-24 code ZZ on lines 10, 12e and 13g takes a list of {type, amount}: the K-1 shows ZZ*
+    with the amount (one type) or STMT (several), and each shareholder's statement splits its ZZ
+    amount by type; a plain ZZ amount leaves an open item asking for the type.
     *Closes when:* each piece is built and checked against the IRS 1120-S ATS scenarios 5-8.
 
 38. **IRS ATS 1120-S scenario 6 doesn't follow the 2025 K-1 code list, so it isn't used as a check.**
