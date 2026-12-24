@@ -22,7 +22,8 @@ Part B: 1 = sum of (o); 2 = TG line 2 column e; 3 = 1 - 2; 4 = TG line 2 column 
 line 7; 6 = sum of (r) = Part VI Section C line 2.
 
 Refused: unreviewed input, periods out of order or repeated, a period before 1977 or after 2025,
-quarterly periods outside 1977-1981, column c + d more than b, negative amounts.
+quarterly periods outside 1977-1981 or annual ones inside it, column c + d more than b, negative
+amounts, column e more than Part B line 1.
 """
 import re
 from decimal import Decimal, ROUND_HALF_UP
@@ -67,6 +68,9 @@ def _period(period):
                          "pre_1977).")
     if quarter is not None and year > 1981:
         raise ValueError("Form 706 Line 7 Worksheet: quarterly periods (YYYY-Q) are for gifts made before 1982.")
+    if quarter is None and year <= 1981:
+        raise ValueError("Form 706 Line 7 Worksheet: gifts made after 1976 and before 1982 are entered by calendar "
+                         "quarter (YYYY-Q), as their returns were filed (i706 Rev. 9-2025, Row (a)).")
     return year, quarter
 
 
@@ -148,6 +152,10 @@ def prior_gifts(*, pre_1977, periods, specific_exemption_1976="0", reviewed):
     line4 = {"1": tg["b"], "2": tg["c"], "3": tg["d"], "4": tg["c"] + tg["d"]}
     line4["5"] = line4["1"] - line4["4"]
     b1 = sum((c["o"] for c in cols), ZERO)
+    if tg["e"] > b1:
+        raise ValueError(f"Form 706 Line 7 Worksheet Part B: gift tax paid on special-treatment gifts ({tg['e']}, "
+                         f"Worksheet TG column e) is more than the gift tax payable on line 1 ({b1}); check the "
+                         "periods and column e.")
     part_b = {"1": b1, "2": tg["e"], "3": b1 - tg["e"], "4": tg["f"]}
     part_b["5"] = part_b["3"] + part_b["4"]
     part_b["6"] = sum((c["r"] for c in cols), ZERO)

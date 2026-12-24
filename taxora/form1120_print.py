@@ -124,6 +124,8 @@ SCHEDULE_C_SUPPORTED_LINES = (
     ("1c", "Special deduction, 50%"),
     ("2a", "Dividends from 20%-or-more-owned domestic corporations"),
     ("2c", "Special deduction, 65%"),
+    ("3a", "Dividends on certain debt-financed stock of domestic and foreign corporations"),
+    ("3c", "Special deduction on line 3 dividends (section 246A)"),
     ("4a", "Dividends from less-than-20%-owned taxable public utilities"),
     ("4c", "Special deduction, 23.3%"),
     ("5a", "Dividends from 20%-or-more-owned taxable public utilities"),
@@ -132,6 +134,7 @@ SCHEDULE_C_SUPPORTED_LINES = (
     ("6c", "Special deduction, 50% under section 245(a)"),
     ("7a", "U.S.-source dividends from 20%-or-more-owned foreign corporations"),
     ("7c", "Special deduction, 65% under sections 243 and 245(a)"),
+    ("14a", "Dividends from foreign corporations not included on line 3, 6, 7, 8, 11, 12, or 13"),
     ("8a", "Dividends from wholly owned foreign subsidiaries"),
     ("8c", "Special deduction, 100% under section 245(b)"),
     ("10a", "Dividends received by a licensed small business investment company"),
@@ -302,6 +305,8 @@ def build_calculated_form1120(result, *, schedule_l, m1, m2, attachments,
         c = result["schedule_c"]
         schedule_c = {"1a": f"{c['line1a']:.2f}", "1c": f"{c['line1c']:.2f}",
                       "2a": f"{c['line2a']:.2f}", "2c": f"{c['line2c']:.2f}",
+                      "3a": f"{c['line3a']:.2f}", "3c": f"{c['line3c']:.2f}",
+                      "14a": f"{c['line14a']:.2f}",
                       "4a": f"{c['line4a']:.2f}", "4c": f"{c['line4c']:.2f}",
                       "5a": f"{c['line5a']:.2f}", "5c": f"{c['line5c']:.2f}",
                       "6a": f"{c['line6a']:.2f}", "6c": f"{c['line6c']:.2f}",
@@ -314,9 +319,23 @@ def build_calculated_form1120(result, *, schedule_l, m1, m2, attachments,
                       "22": f"{c['line22']:.2f}",
                       "9": f"{c['line9']:.2f}", "23": f"{c['line23']:.2f}",
                       "24": f"{c['line24']:.2f}"}
-    return build_form1120(page1=page1, schedule_j=schedule_j, schedule_l=schedule_l,
-                          m1=m1, m2=m2, attachments=attachments, tax_year=tax_year,
-                          entity_name=entity_name, ein=ein, fileable=False, schedule_c=schedule_c)
+    doc = build_form1120(page1=page1, schedule_j=schedule_j, schedule_l=schedule_l,
+                         m1=m1, m2=m2, attachments=attachments, tax_year=tax_year,
+                         entity_name=entity_name, ein=ein, fileable=False, schedule_c=schedule_c)
+    # i1120 2025 Schedule C lines 3 and 14: "Attach a statement" (how line 3 column (c) was figured; each
+    # line 14 dividend and the provision that allows no deduction).
+    statements = []
+    if result.get("schedule_c") is not None:
+        c = result["schedule_c"]
+        if c.get("line3_statement"):
+            statements.append({"title": "Schedule C, line 3: section 246A computation", "cited_on": "Schedule C, line 3",
+                               "rows": c["line3_statement"]})
+        if c.get("line14_statement"):
+            statements.append({"title": "Schedule C, line 14: dividends with no deduction", "cited_on":
+                               "Schedule C, line 14", "rows": c["line14_statement"]})
+    if statements:
+        doc["statements"] = statements
+    return doc
 
 
 def build_schedule_j(values):

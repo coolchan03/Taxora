@@ -84,7 +84,8 @@ def _need(mapping, keys, label):
 
 def build_form706(*, gross_estate, deductions, part5_items, part2, reviewed,
                   exclusions=None, schedule_m=None, schedule_u=None, schedule_r=None,
-                  schedule_q=None, part6=None, prior_gifts=None, tax_year=2025):
+                  schedule_q=None, part6=None, prior_gifts=None, date_of_death_comparison=None,
+                  tax_year=2025):
     """Assemble one reviewed 2025 Form 706 from its reviewed parts.
 
     ``part2``: required entries state_death_tax_deduction, adjusted_taxable_gifts,
@@ -94,6 +95,11 @@ def build_form706(*, gross_estate, deductions, part5_items, part2, reviewed,
     ``prior_gifts``: optional ``form706_prior_gifts.prior_gifts`` inputs (Worksheet TG and the Line
     4 and Line 7 Worksheets); Part II lines 4 and 7 and Part VI Section C line 2 then come from it,
     and part2 adjusted_taxable_gifts and gift_tax_payable (and part6 lifetime_gifts) are left None.
+    ``date_of_death_comparison``: with alternate valuation elected, the inputs that change when the
+    estate is valued at the date of death instead (any of deductions, part5_items, part2, schedule_m,
+    schedule_u, schedule_q, schedule_r; the rest are reused). The election is allowed only when it
+    decreases both the gross estate and the sum of the estate and GST taxes (section 2032(c); Part
+    II line 20, net estate tax plus GST tax); the return is figured both ways and refused otherwise.
     ``part6``: optional {"surviving_spouse": bool, "opt_out": bool, "lifetime_gifts": amount
     (Section C line 2), "section_d": None or {"last": spouse or None, "others": [spouse, ...]}},
     a spouse being {"date_of_death", "portability": bool, "received" (column D),
@@ -118,10 +124,13 @@ def build_form706(*, gross_estate, deductions, part5_items, part2, reviewed,
         raise ValueError("Form 706 Part II line 9b is Part VI Section D line 4; give the predeceased spouses "
                          "in part6 section_d instead of entering it.")
     section_d = _section_d(part6)
+    original_part2 = part2
     gifts = None
     if prior_gifts is not None:
-        if type(prior_gifts) is not dict or "reviewed" in prior_gifts:
-            raise ValueError("Form 706 prior_gifts takes the worksheet inputs without its own reviewed flag.")
+        if type(prior_gifts) is not dict or not {"pre_1977", "periods"} <= set(prior_gifts) \
+                or set(prior_gifts) - {"pre_1977", "periods", "specific_exemption_1976"}:
+            raise ValueError("Form 706 prior_gifts takes pre_1977, periods and specific_exemption_1976 (the "
+                             "worksheet inputs, without their own reviewed flag).")
         gifts = prior_gifts_calc(**prior_gifts, reviewed=True)
         if part2["adjusted_taxable_gifts"] is not None or part2["gift_tax_payable"] is not None:
             raise ValueError("Form 706 Part II lines 4 and 7 come from the prior gift worksheets; leave "
@@ -133,6 +142,23 @@ def build_form706(*, gross_estate, deductions, part5_items, part2, reviewed,
                      gift_tax_payable=str(gifts["part2_line7"]))
 
     gross = schedules(reviewed=True, **gross_estate)
+    if date_of_death_comparison is not None and not gross_estate["elected"]:
+        raise ValueError("Form 706 date_of_death_comparison is only for an estate electing alternate valuation.")
+    comparison = None
+    if gross_estate["elected"]:
+        overrides = date_of_death_comparison or {}
+        allowed = {"deductions", "part5_items", "part2", "schedule_m", "schedule_u", "schedule_q", "schedule_r"}
+        if type(overrides) is not dict or set(overrides) - allowed:
+            raise ValueError(f"Form 706 date_of_death_comparison takes {', '.join(sorted(allowed))}.")
+        dod_gross = {k: v for k, v in gross_estate.items()
+                     if k not in ("gift_tax_3yr_alt", "joint_spouse_alt", "joint_spouse_w_alt")}
+        dod_gross["elected"] = False
+        dod_gross["items"] = {s: {"dod": v["dod"]} for s, v in gross_estate["items"].items()}
+        base = dict(deductions=deductions, part5_items=part5_items, part2=original_part2, schedule_m=schedule_m,
+                    schedule_u=schedule_u, schedule_q=schedule_q, schedule_r=schedule_r)
+        base.update(overrides)
+        comparison = build_form706(gross_estate=dod_gross, reviewed=True, exclusions=exclusions,
+                                   part6=part6, prior_gifts=prior_gifts, **base)
     j = schedule_j(**deductions["j"])
     k = schedule_k(**deductions["k"])
     l = schedule_l(**deductions["l"])
@@ -212,8 +238,19 @@ def build_form706(*, gross_estate, deductions, part5_items, part2, reviewed,
             _amount("Part VI Section C line 2", part6["lifetime_gifts"]) != ZERO:
         raise ValueError("Form 706 Part VI Section C line 2 is only for an estate electing portability.")
     part6_out = None if part6 is None else {"section_c": section_c, "section_d": section_d}
+    alternate_test = None
+    if comparison is not None:
+        alternate_test = {"gross_estate_date_of_death": gross["date_of_death_total"],
+                          "gross_estate_alternate": gross["alternate_total"],
+                          "taxes_date_of_death": comparison["part2"]["20"], "taxes_alternate": lines["20"]}
+        if not (gross["alternate_total"] < gross["date_of_death_total"]
+                and lines["20"] < comparison["part2"]["20"]):
+            raise ValueError("Form 706 alternate valuation can be elected only if it decreases both the gross estate "
+                             f"({gross['date_of_death_total']} at date of death, {gross['alternate_total']} "
+                             f"alternate) and the estate and GST taxes ({comparison['part2']['20']} at date of "
+                             f"death, {lines['20']} alternate) (section 2032(c)).")
     return {"schema": SCHEMA, "form": FORM, "tax_year": 2025, "gross_estate": gross, "part6": part6_out,
-            "prior_gifts": gifts,
+            "prior_gifts": gifts, "alternate_valuation_test": alternate_test,
             "schedules": {"j": j, "k": k, "l": l, "o": o, "m": m, "u": u, "r": r, "q": q},
             "part5": p5, "part2": lines, "tax_due": lines["22"], "overpayment": lines["23a"]}
 

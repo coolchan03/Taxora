@@ -83,6 +83,23 @@ class Form706ReturnTests(unittest.TestCase):
         self.assertEqual(r["part2"]["1"], D("15000000.00"))
         # Taxable estate 14,500,000; tentative tax 5,745,800 less credit 5,541,800 = 204,000.
         self.assertEqual(r["part2"]["12"], D("204000.00"))
+        # Section 2032(c): at date of death line 20 would be 2,204,000 (test_hand_case_tax_due).
+        t = r["alternate_valuation_test"]
+        self.assertEqual((t["gross_estate_date_of_death"], t["gross_estate_alternate"], t["taxes_date_of_death"],
+                          t["taxes_alternate"]),
+                         (D("20000000.00"), D("15000000.00"), D("2204000.00"), D("204000.00")))
+
+    def test_alternate_valuation_needs_both_decreases(self):
+        # A 10,000,000 estate owes no tax either way, so electing a lower value is refused; so is a higher one.
+        for dod, alt in (("10000000.00", "9000000.00"), ("20000000.00", "21000000.00")):
+            g = {"elected": True,
+                 "items": {"A": {"dod": [dod], "alt": [alt]}, **{s: {"dod": [], "alt": []} for s in "BCDEFGHI"}},
+                 "schedule_w": {s: {"dod": "0", "alt": "0"} for s in "ABCDEFGHI"},
+                 "joint_spouse": [], "joint_spouse_alt": []}
+            with self.subTest(alt=alt), self.assertRaisesRegex(ValueError, "2032"):
+                build(gross_estate=g)
+        with self.assertRaises(ValueError):  # comparison inputs without the election
+            build(date_of_death_comparison={})
 
     def test_credit_lines_reduce_line_12(self):
         # Line 13 foreign credit 4,000; line 15 1,000; line 16 500 -> total credits 5,500.
@@ -191,6 +208,18 @@ class Form706Part6Tests(unittest.TestCase):
         self.assertEqual(r["part6"]["section_c"]["3"], D("15410000.00"))
         with self.assertRaises(ValueError):
             build(prior_gifts={"pre_1977": "0", "periods": []})  # part2 lines 4 and 7 entered too
+        with self.assertRaisesRegex(ValueError, "prior_gifts takes"):
+            build(part2=part2, prior_gifts={"pre1977": "0", "periods": []})
+        # Alternate valuation with prior gifts: the date-of-death run reuses the caller's Part II entries.
+        g = {"elected": True,
+             "items": {"A": {"dod": ["20000000.00"], "alt": ["15000000.00"]},
+                       **{s: {"dod": [], "alt": []} for s in "BCDEFGHI"}},
+             "schedule_w": {s: {"dod": "0", "alt": "0"} for s in "ABCDEFGHI"},
+             "joint_spouse": [], "joint_spouse_alt": []}
+        r = build(gross_estate=g, part2=part2,
+                  prior_gifts={"pre_1977": "0", "periods": [period("2015", "6000000")]})
+        self.assertLess(r["alternate_valuation_test"]["taxes_alternate"],
+                        r["alternate_valuation_test"]["taxes_date_of_death"])
 
 
 if __name__ == "__main__":

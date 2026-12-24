@@ -16,9 +16,9 @@ inputs.
 Refused (ValueError): a missing amount or Schedule W total, a negative item, alternate values
 given without the election (or the election without alternate values), lists of different length,
 an unreviewed input set.
-Not built: item-level validation of descriptions, the alternate-valuation eligibility test (the
-decrease in gross estate and estate tax, section 2032(c)), the special-use value of Schedule A-1,
-and Part V item 10 (the Reg. 20.2010-2(a)(7)(ii) estimate), which stays an entered amount.
+Not built here: item-level validation of descriptions, the special-use value of Schedule A-1,
+and Part V item 10 (the Reg. 20.2010-2(a)(7)(ii) estimate), which stays an entered amount. The
+section 2032(c) eligibility test is made in form706_return.build_form706, which has the tax.
 """
 from decimal import Decimal
 
