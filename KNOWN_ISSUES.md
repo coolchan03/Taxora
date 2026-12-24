@@ -111,6 +111,9 @@ from that text with tests.
    Codes for Schedule K-1 (Form 1065)" supplied captions for box 11 L and N, box 15 C, D and P, box
    17 D and E, box 19 F and G and box 20 F and G, which are now built; the list marks box 11 G and
    H, box 13 Q, box 15 AN and box 19 E "Reserved for future use", so those stay refused.
+   CLOSED 2026-12-24: the same list marks every other refused code reserved too (box 11 T-X, box 13
+   T-U and AF-AJ, box 15 BD-BG, box 20 BA-BD), so nothing on the list is left to build; they are
+   refused because the IRS reserves them.
 
 8. **Schedule K line 20a and 20b (investment income and expenses).** CLOSED 2026-12-14 for the
     return path, updated 2026-12-17: 2025 i1065 p. 51 says line 20a is the investment income
