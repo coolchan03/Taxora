@@ -559,8 +559,11 @@ elections.
     1.706-4); the allocation result now lists each segment's holdings;
     (f) the 734(b) effect of a 732(d) election;
     (g) partner-level limits (basis for lower-tier losses, at-risk, passive) are reviewed entries;
-    (h) coded_lines shares every coded amount by the partners' overall allocation fractions, so an
-    item the agreement allocates specially can't be entered there yet.
+    (h) CLOSED 2026-12-24: a coded_lines amount can be given as a special allocation ({amount,
+    units, agreement_source_id, reviewed}), shared by the agreement's units among partners holding
+    an interest (in that segment under interim closing); section 704(b) substantial economic effect
+    is the reviewed attestation. Still refused: a special coded allocation in a varying-interest year
+    under the proration method.
     Printing, the official-form PDF and screens are UI-LATER (checklist sections 14-15).
     *Closes when:* each is built from its 2025 text with hand-checked tests.
 
