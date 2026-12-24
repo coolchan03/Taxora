@@ -58,6 +58,15 @@ class K2Parts(unittest.TestCase):
                          [D("500.50"), D("500.50")])
         self.assertEqual(set(out), {"part2", "part5", "part7"})
         with self.assertRaises(DiagnosticError):
-            k2_parts({"part8": {}}, shares)
+            k2_parts({"part9": {}}, shares)
         with self.assertRaises(DiagnosticError):
             k2_parts({"part2": {}}, shares)
+
+
+class K2PartVIII(unittest.TestCase):
+    def test_beat_through_the_1065_part_ix(self):
+        from taxora.form8865_schedules import k2_parts
+        from taxora.k2_part9 import build
+        from test_k2_part9 import SHARES, q
+        shares = {p: {"numerator": f.numerator, "denominator": f.denominator} for p, f in SHARES.items()}
+        self.assertEqual(k2_parts({"part8": q()}, shares)["part8"], build(q(), shares))
