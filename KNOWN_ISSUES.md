@@ -571,7 +571,23 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     (f) for a batched Form 8985, each batch totals its own Forms 8986; whether the summary Form 8985
     totals all batches isn't stated in the instructions;
     (g) Form 8978 line 17 interest runs to the payment date the caller gives; a section 6603
-    deposit isn't figured.
+    deposit isn't figured;
+    (h) Schedule K-2/K-3 Parts VII-XI (added later on 2026-12-24): Part VII Section 2 only (the
+    Section 1 identification and election entries are carried as given); Part VIII K-3 shares split
+    column (ii) only and carry columns (iii) and (iv) by unit; Part IX Worksheet A isn't built, so
+    line 18 must be entered; Part XIII isn't built (the partnership's section 864(c)(8) deemed-sale
+    figures);
+    (i) Schedule D (Form 1120-S): Form 8949 detail is entered as box totals; the non-portfolio part
+    of lines 7 and 15 is the preparer's entry and must be Schedule K line 10 code S (the 2025 i1120s
+    line 7 caution says code ZZ, its code list says code S; code S is used);
+    (j) Schedule M-3 (Forms 1065 and 1120-S): the tests that make the schedule required (total assets
+    of $10 million or more, and the 1065's adjusted total assets, $35 million receipts and reportable
+    entity partner tests) are the preparer's answer; the 1120-S return lists an open item at $10
+    million of total assets without schedule_m3. The 1120-S schedule (Rev. December 2019) and its
+    instructions were downloaded from irs-pdf (current revision) and pinned in source_registry; the
+    reference archive manifest (data/irs-2025-pdf-sha256.json) doesn't list them yet, so Alex's
+    archive needs f1120ss3.pdf, i1120ss3.pdf and i1065s23--2025.pdf added and the manifest
+    regenerated.
     Still open from S-1: (c) Form 4562 listed property; (d) Schedule B-1 and Form 8996; (f) header
     items A, B, C, E, G, H and J (UI-LATER).
 

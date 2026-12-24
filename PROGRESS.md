@@ -2115,4 +2115,7 @@ Where to pick up:
   joined to the Form 1065 return. Full suite after the work: 22 failed, 6,121 passed, 680 skipped,
   25 collection errors; the only difference from the baseline is two refusal-audit tests that now
   pass. docs/REFUSAL_AUDIT.md regenerated (it was already stale on the merged branch).
+- Also 2026-12-24: Schedule D (Form 1120-S) Parts I and II tied to Schedule K lines 7, 8a and 10 code S
+  (`taxora/form1120s_schedule_d.py`, 4 tests); Schedule M-3 for Forms 1120-S and 1065 joined to their
+  returns (7 tests). No existing test changed.
 

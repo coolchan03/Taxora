@@ -46,9 +46,10 @@ from .partnership_workpapers import allocate
 from . import partnership_199a_statement as qbi_statement
 from . import k1_parts_1_2
 from .k2k3_filing_exception import domestic_filing_exception
-from . import k2_part2, k2_part3_factors, k2_part3_taxes, k2_part4, k2_part5, k2_part6, k2_part7, k2_part8, k2_part9, k2_part10
+from . import k2_part2, k2_part3_factors, k2_part3_taxes, k2_part4, k2_part5, k2_part6, k2_part7, k2_part8, k2_part9, k2_part10, k3_part13
 from . import form8825 as form8825_module
 from . import form1065_schedule_d as schedule_d_module
+from . import form1065_m3_return
 from .form1065_schedule_b1 import schedule_b1 as build_schedule_b1
 from .form1065_schedule_b2 import schedule_b2 as build_schedule_b2
 from . import form1065_other_deductions
@@ -63,7 +64,7 @@ OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachm
             "k1_parts", "k2k3_exception", "self_employment", "form8825", "schedule_d",
             "schedule_b1", "schedule_b2", "other_deductions", "depreciation", "capital_gain_detail",
             "investment_income", "amt_depreciation", "self_employment_worksheet", "preparer",
-            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2",
+            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2", "schedule_m3",
             "form4562_amortization", "header_print"}
 GAIN_DETAIL = ("9b", "9c")
 INVESTMENT = {"20A": "20a", "20B": "20b"}
@@ -361,11 +362,11 @@ def _k2k3_parts(q, partners, result=None):
                                     "denominator": o["allocation_fraction"]["denominator"]}
                               for pid, o in result["owners"].items()})
     if type(k2) is not dict or "shares" not in k2 or not set(k2) - {"shares"} \
-            or set(k2) - {"shares", "part2", "part3_section4", "part3_factors", "part4", "part5", "part6", "part7", "part8", "part9", "part10"}:
-        raise guided("Schedules K-2 and K-3 (Form 1065)", "Parts II, III, IV, V and VI",
-            "k2 needs shares and part2, part3_section4, part3_factors, part4, part5 and/or part6.",
-            "Give k2 with shares and at least one of part2, part3_section4, part3_factors, part4, part5 or "
-            "part6, and no other keys.")
+            or set(k2) - {"shares", "part2", "part3_section4", "part3_factors", "part4", "part5", "part6", "part7", "part8", "part9", "part10", "part13"}:
+        raise guided("Schedules K-2 and K-3 (Form 1065)", "Parts II-XIII",
+            "k2 needs shares and at least one of part2, part3_section4, part3_factors and part4-part10, "
+            "or part13 (K-3 only).",
+            "Give k2 with shares and at least one of those parts, and no other keys.")
     if set(k2["shares"]) != set(partners):
         raise guided("Schedules K-2 and K-3 (Form 1065)", "partner shares",
             "k2 shares must list the allocation's partners.",
@@ -429,6 +430,18 @@ def _k2k3_parts(q, partners, result=None):
         out["part6"] = k2_part6.schedules_k3(separate_category=p6["separate_category"],
                                              us_source=p6["us_source"], cfcs=p6["cfcs"],
                                              shares=k2["shares"], reviewed=p6["reviewed"])
+    if "part13" in k2:
+        p13 = k2["part13"]
+        if type(p13) is not dict or set(p13) - set(partners) or any(type(v) is not list or not v for v in p13.values()):
+            raise guided("Schedule K-3 (Form 1065)", "Part XIII",
+                "k2 part13 maps each foreign transferor partner to a list of Part XIII schedules.",
+                "Key part13 by partner, one schedule for each type of interest transferred.")
+        try:
+            out["part13"] = {pid: [k3_part13.build(**sched) for sched in v] for pid, v in p13.items()}
+        except TypeError as exc:
+            raise guided("Schedule K-3 (Form 1065)", "Part XIII", f"Part XIII: {exc}",
+                "Give each Part XIII schedule transfer_date, percent or units, interest_type, "
+                "corporate_transferor, subject_to_864c8 and assets.") from None
     if "part7" in k2:
         p7 = k2["part7"]
         if type(p7) is not dict or "rows" not in p7 or set(p7) - {"rows", "basis_adjustments"}:
@@ -996,6 +1009,11 @@ def build(q, *, tax_year=2025):
     sched_l = schedule_l_print(**q["schedule_l"], tax_year=tax_year) if "schedule_l" in q else None
     sched_m1 = schedule_m1_print(**q["schedule_m1"], tax_year=tax_year) if "schedule_m1" in q else None
     sched_m2 = schedule_m2_print(**q["schedule_m2"], tax_year=tax_year) if "schedule_m2" in q else None
+    sched_m3 = None
+    if "schedule_m3" in q:
+        sched_m3 = form1065_m3_return.build(
+            q["schedule_m3"], analysis_line1=net_income["line1"], total_assets_end=head["items"]["F"],
+            schedule_m1_line1=sched_m1["lines"]["1"] if sched_m1 is not None else None)
     if sched_l is not None and sched_m2 is not None:
         capital = next(r for r in sched_l["rows"] if r["line"] == "21")
         if _dec(capital["b"] or ZERO) != sched_m2["lines"]["1"]:
@@ -1026,7 +1044,7 @@ def build(q, *, tax_year=2025):
     attachments = _attachments(q, sched_b)
     package = assemble(header=head, page1=page1, schedule_b=sched_b, k1s=k1s, schedule_k=k_model,
                        net_income_analysis=net_income, schedule_l=sched_l, schedule_m1=sched_m1,
-                       schedule_m2=sched_m2, tax_year=tax_year, **attachments)
+                       schedule_m2=sched_m2, schedule_m3=sched_m3, tax_year=tax_year, **attachments)
     text = package["text"] + "".join("\n" + t for t in page1_text)
     if se_sheet is not None:
         text += "\n" + partnership_self_employment.render_text(se_sheet)
@@ -1047,7 +1065,7 @@ def build(q, *, tax_year=2025):
             "ready_for_review": package["complete"] and not open_items,
             "can_file": False, "page1_line23": f"{page1_values['23']:.2f}",
             "forms": {"header": head, "header_print": header_print, "page1": page1, "schedule_b": sched_b, "schedule_k": k_model,
-                      "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1,
+                      "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1, "schedule_m3": sched_m3,
                       "schedule_m2": sched_m2, "k1s": k1s, "k1_parts": parts,
                       "k2_k3": k2k3_parts,
                       "line21_statement": page1_support.get("line21_statement"), "preparer": prep, "whole_dollars": whole, "amt_other_type": amt_type,

@@ -32,7 +32,7 @@ from .form1065_schedule_print import render_schedule_l, render_schedule_m1, rend
 
 def assemble(*, header, page1, schedule_b, k1s, schedule_k=None, net_income_analysis=None,
              schedule_l=None, schedule_m1=None, schedule_m2=None, schedule_b1=None,
-             schedule_b2=None, form8825=None, schedule_d=None, tax_year=2025):
+             schedule_b2=None, form8825=None, schedule_d=None, schedule_m3=None, tax_year=2025):
     """Return {"text", "complete", "open_parts"} for the return set."""
     if type(tax_year) is not int or tax_year not in (2024, 2025):
         raise ValueError("Form 1065 return set assembly supports tax years 2024 and 2025.")
@@ -48,6 +48,12 @@ def assemble(*, header, page1, schedule_b, k1s, schedule_k=None, net_income_anal
         raise ValueError("Attach one Schedule K-1 for each partner counted in item I.")
     small = schedule_b["answers"]["4"]
     parts = {"Schedule L": schedule_l, "Schedule M-1": schedule_m1, "Schedule M-2": schedule_m2}
+    if schedule_m3 is not None and schedule_m3["part2"] is not None:
+        # A partnership that completes Schedule M-3 Parts II and III doesn't complete Schedule M-1
+        # (Instructions for Schedule M-3 (Form 1065), Rev. 11/2023, Purpose of Schedule).
+        if schedule_m1 is not None:
+            raise ValueError("Schedule M-1 isn't completed when Schedule M-3 Parts II and III are.")
+        del parts["Schedule M-1"]
     open_parts = []
     if schedule_k is None:
         open_parts.append("Schedule K (Partners' Distributive Share Items)")
