@@ -344,7 +344,10 @@ from that text with tests.
     column totals; it doesn't build Form 8949 line by line, the Unrecaptured Section 1250 Gain
     Worksheet or the 28% Rate Gain Worksheet (lines 18b/18c are entered), the section 1202 QSB
     exclusion, or the section 691(c) reduction of Part V line 22 for income in respect of a
-    decedent. The Schedule D Tax Worksheet exception case (line 18b/18c gains with line 18a or
+    decedent (built 2026-12-24: `compute_page1` and `tax_line_1a` take the part of line 19
+    attributable to qualified dividends or capital gain and lower line 2b(2) and line 22 or
+    Schedule D Tax Worksheet line 7 for the tax, per i1041sd 2025 Line 26; the split itself is
+    entered; 3 tests). The Schedule D Tax Worksheet exception case (line 18b/18c gains with line 18a or
     19 column (2) zero or less) is refused. *How to fix:* build those worksheets from
     i1041sd 2025 next to Schedule D; no data is missing.
 

@@ -246,3 +246,30 @@ class ScheduleGTaxTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Section691cReductionTests(unittest.TestCase):
+    """i1041sd 2025 Part V Line 26: the part of the line 19 section 691(c) deduction attributable
+    to qualified dividends received as income in respect of a decedent reduces line 2b(2) for
+    the tax. Estate: interest 10,000, qualified dividends 10,000, line 19 2,000, exemption 600:
+    line 23 = 17,400.
+    Without the reduction: 7,400 ordinary = 1,335; 3,250 at 0%, 8,500 at 15% = 1,275 and 1,500
+    at 20% = 300; tax 2,910.
+    With 2,000 attributed to the dividends: 8,000 qualified, 9,400 ordinary = 1,815; 6,500 at
+    15% = 975; 1,500 at 20% = 300; tax 3,090."""
+
+    def estate(self, **kw):
+        return page1(entity_type="decedent_estate", interest="10000",
+                     ordinary_dividends="10000", qualified_dividends_estate="10000",
+                     estate_tax_deduction="2000", **kw)
+
+    def test_reduction_raises_the_tax(self):
+        self.assertEqual(self.estate()["24"], Decimal("2910.00"))
+        r = self.estate(section_691c_qualified_dividends="2000")
+        self.assertEqual((r["23"], r["24"]), (Decimal("17400.00"), Decimal("3090.00")))
+
+    def test_refusals(self):
+        with self.assertRaisesRegex(ValueError, "line 19"):
+            self.estate(section_691c_qualified_dividends="2000.01")
+        with self.assertRaisesRegex(ValueError, "Schedule D"):
+            self.estate(section_691c_capital_gain="100")

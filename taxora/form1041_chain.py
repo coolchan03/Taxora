@@ -236,7 +236,8 @@ def schedule_g_tax(*, taxable_income, capital_gain="0.00", qualified_dividends_e
 
 
 def compute_page1(*, entity_type, no_distributions=False, schedule_b=None, schedule_d=None,
-                  form4952_4e="0.00", form4952_4g="0.00", **kw):
+                  form4952_4e="0.00", form4952_4g="0.00", section_691c_qualified_dividends="0.00",
+                  section_691c_capital_gain="0.00", **kw):
     """Form 1041 page 1 lines 1-24. Every line input is required (zero must be stated).
 
     schedule_d: a taxora.form1041_schedule_d.schedule_d result; line 4 must equal its Part III
@@ -250,6 +251,18 @@ def compute_page1(*, entity_type, no_distributions=False, schedule_b=None, sched
     x ={name: _amt(name, kw[name]) for name in LINE_1_TO_8}
     y = {name: _amt(name, kw[name]) for name in LINE_10_TO_15B}
 
+    # i1041sd 2025 Part V Line 26: the part of the line 19 section 691(c) deduction attributable
+    # to qualified dividends or capital gains received as income in respect of a decedent
+    # reduces line 2b(2) or Schedule D line 22 for the tax computation (entered split).
+    red_qd = _amt("section 691(c) part for qualified dividends", section_691c_qualified_dividends)
+    red_cg = _amt("section 691(c) part for capital gain", section_691c_capital_gain)
+    if red_qd < 0 or red_cg < 0 or red_qd + red_cg > v["estate_tax_deduction"]:
+        raise ValueError("The section 691(c) parts for qualified dividends and capital gain must "
+                         "be zero or more and add up to no more than line 19.")
+    if red_cg and schedule_d is None:
+        raise ValueError("A section 691(c) part for capital gain needs Schedule D; refused.")
+    if red_qd > v["qualified_dividends_estate"]:
+        raise ValueError("The section 691(c) part for qualified dividends is more than line 2b(2).")
     if v["qualified_dividends_beneficiaries"] + v["qualified_dividends_estate"] > x["ordinary_dividends"]:
         raise ValueError("Qualified dividends (line 2b) exceed ordinary dividends (line 2a).")
 
@@ -285,7 +298,9 @@ def compute_page1(*, entity_type, no_distributions=False, schedule_b=None, sched
         line_1a = tax_line_1a(taxable_income=line23, schedule_d_result=schedule_d,
                               qualified_dividends_estate=v["qualified_dividends_estate"],
                               qualified_dividends_beneficiaries=v["qualified_dividends_beneficiaries"],
-                              form4952_4e=form4952_4e, form4952_4g=form4952_4g)
+                              form4952_4e=form4952_4e, form4952_4g=form4952_4g,
+                              section_691c_qualified_dividends=red_qd,
+                              section_691c_capital_gain=red_cg)
         tax = {"1a": line_1a["1a"], "8": v["other_schedule_g_taxes"],
                "9": line_1a["1a"] + v["other_schedule_g_taxes"]}
         sd_extra = {"schedule_g_1a_method": line_1a["method"],
@@ -296,7 +311,7 @@ def compute_page1(*, entity_type, no_distributions=False, schedule_b=None, sched
     else:
         tax = schedule_g_tax(taxable_income=line23,
                              capital_gain=x["capital_gain"],
-                             qualified_dividends_estate=v["qualified_dividends_estate"],
+                             qualified_dividends_estate=v["qualified_dividends_estate"] - red_qd,
                              other_schedule_g_taxes=v["other_schedule_g_taxes"])
     return {**sd_extra, "9": line9, "16": line16, "17": line17, "18": line18, "19": line19,
             "20": line20, "21": exemption, "22": line22, "23": line23,

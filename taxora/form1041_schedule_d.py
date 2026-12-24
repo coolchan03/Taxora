@@ -200,17 +200,35 @@ def part_v(*, taxable_income, sd_18a_col2, sd_19_col2, qualified_dividends,
 
 def tax_line_1a(*, taxable_income, schedule_d_result, qualified_dividends_estate,
                 qualified_dividends_beneficiaries="0.00", form4952_4e="0.00",
-                form4952_4g="0.00"):
+                form4952_4g="0.00", section_691c_qualified_dividends="0.00",
+                section_691c_capital_gain="0.00"):
     """Schedule G line 1a for a trust that files Schedule D: Part V, the Schedule D Tax
-    Worksheet, or the Tax Rate Schedule, by the i1041/i1041sd 2025 conditions."""
+    Worksheet, or the Tax Rate Schedule, by the i1041/i1041sd 2025 conditions.
+
+    section_691c_qualified_dividends / section_691c_capital_gain: the part of the page 1 line 19
+    section 691(c) deduction attributable to the estate's or trust's qualified dividends or
+    capital gains received as income in respect of a decedent (i1041sd 2025, Part V Line 26).
+    They reduce line 2b(2) and Schedule D line 22 (line 7 of the Schedule D Tax Worksheet).
+    The split of the deduction is entered; it isn't figured here."""
     ti = _amt("Form 1041 line 23", taxable_income)
-    qd = _amt("Form 1041 line 2b(2)", qualified_dividends_estate)
+    qd_full = _amt("Form 1041 line 2b(2)", qualified_dividends_estate)
+    red_qd = _amt("section 691(c) part for qualified dividends", section_691c_qualified_dividends)
+    red_cg = _amt("section 691(c) part for capital gain", section_691c_capital_gain)
+    if red_qd > qd_full:
+        raise ValueError("The section 691(c) part for qualified dividends is more than line "
+                         "2b(2).")
+    qd = qd_full - red_qd
     qd_ben = _amt("Form 1041 line 2b(1)", qualified_dividends_beneficiaries)
     e4 = _amt("Form 4952 line 4e", form4952_4e)
     g4 = _amt("Form 4952 line 4g", form4952_4g)
     p3 = schedule_d_result["part3"]
     s18a, s19 = p3["18a"]["2"], p3["19"]["2"]
     net_gain = s18a > 0 and s19 > 0
+    if red_cg > max(min(s18a, s19), ZERO):
+        raise ValueError("The section 691(c) part for capital gain is more than Schedule D "
+                         "line 22 (the smaller of lines 18a and 19 in column (2)).")
+    # Lowering both by the same amount lowers line 22 (worksheet line 7) by exactly that much.
+    s18a, s19 = s18a - red_cg, s19 - red_cg
     if ti <= 0 or not (net_gain or qd > 0):
         return {"method": "tax rate schedule",
                 "1a": rate_tax(ti).quantize(CENT, rounding=ROUND_HALF_UP)}
