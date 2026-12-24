@@ -46,6 +46,20 @@ class Worksheet(unittest.TestCase):
                          (D("0.00"), D("9000.00"), D("0.00")))
         self.assertEqual(set(out["partners"]), {"A"})  # no box 14 for the entity partner
 
+    def test_upper_tier_partnership_partner_counts_when_chosen(self):
+        # KNOWN_ISSUES 29: a general partner that is a partnership, marked upper_tier_partnership, is counted
+        # like an individual on lines 3c and 4c and gets box 14 codes A, B and C for its own partners.
+        upper = dict(partner(individual=False, box4a="6000"), upper_tier_partnership=True)
+        out = worksheet(k_values=k(**{"4c": "6000"}), page1_line6="0",
+                        partners={"A": partner(), "P": dict(upper, box1="40000")},
+                        line1b="0", gp_from_trade_or_business=True,
+                        codes_b_c={"A": {"B": "0", "C": "0"}, "P": {"B": "0", "C": "0"}})
+        self.assertEqual((out["lines"]["3c"], out["lines"]["4c"]), (D("80000.00"), D("6000.00")))
+        self.assertEqual(out["partners"]["P"]["A"], D("46000.00"))
+        with self.assertRaises(WorkpaperError):
+            worksheet(k_values=k(), page1_line6="0", partners={"A": dict(partner(), upper_tier_partnership=True)},
+                      line1b="0", gp_from_trade_or_business=False, codes_b_c={"A": {"B": "0", "C": "0"}})
+
     def test_form_4797_part_ii_and_rentals(self):
         # Line 1d adds back a page 1 line 6 loss; line 2 takes out a gain.
         args = dict(partners={"A": partner(box1="80000")}, gp_from_trade_or_business=True,

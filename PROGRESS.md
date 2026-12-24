@@ -2178,3 +2178,4 @@ Where to pick up:
 - Form 1120-S line 23c takes Form 4255 Part II recapture of credits from years before the S election (`form_4255`); Form 2220 lines 1 and 4 include it.
 - Android device test: the crash-buffer check now fails only on a crash of com.taxora.web and prints the buffer otherwise (CI's device job failed on about half the runs after every app step passed, from a crash elsewhere on the emulator; changed test noted here).
 - Schedule B question 10d (Form 1065) shows the basis reduction as a positive number (2025 i1065); `tests/test_form1065_schedule_b10.py` expected -560000.00 and now expects 560000.00.
+- Self-employment worksheet: optional upper_tier_partnerships counts chosen partnership partners like individuals on lines 3c and 4c (KNOWN_ISSUES 29).

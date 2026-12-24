@@ -300,7 +300,10 @@ from that text with tests.
     partner, a partnership included, as outside lines 3c and 4c. *Why open:* the IRS text doesn't
     settle a general partner that is a partnership (found in the 2026-12-14 audit). *Closes when:*
     a reviewer decides from the instructions, Schedule SE guidance or the regulations whether a
-    partnership partner gets box 14 code A, and the code follows.
+    partnership partner gets box 14 code A, and the code follows. Since 2026-12-24 the preparer
+    can choose it: `self_employment_worksheet.upper_tier_partnerships` lists partnership partners
+    to count like individuals (neither exclusion list names a partnership); without it the old
+    treatment stays.
 30. **Schedule B question 13b was read from a draft.** The Schedule B wording came from the IRS
     ATS copy, which asks 13b for Form 8964 counts; the final 2025 form and instructions (page 28)
     reserve 13b. CLOSED 2026-12-14: 13b is no longer asked, the rest of the wording was compared

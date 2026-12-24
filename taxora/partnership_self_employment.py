@@ -44,8 +44,12 @@ def worksheet(*, k_values, page1_line6, partners, line1b, gp_from_trade_or_busin
 
     partners: {pid: {"individual", "general", "box1", "box4a", "box4b"}}; individual is False
     for an estate, trust, corporation, exempt organization, partnership or IRA.
+    A partner that is itself a partnership may add "upper_tier_partnership": true (with individual
+    false): it is then counted like an individual partner. Neither exclusion list in the 2025 i1065
+    (worksheet lines 3b and 4b, and the K-1 note on box 14) names a partnership, so its share
+    reaches box 14 for its own partners; this is the preparer's reviewed choice (KNOWN_ISSUES 29).
     codes_b_c: {pid: {"B", "C"}} reviewed gross farming or fishing and gross nonfarm income
-    for each individual partner (zero allowed).
+    for each individual partner, and each upper-tier partnership partner (zero allowed).
     """
     if type(gp_from_trade_or_business) is not bool:
         raise guided("Self-employment worksheet", "Guaranteed payments",
@@ -65,13 +69,22 @@ def worksheet(*, k_values, page1_line6, partners, line1b, gp_from_trade_or_busin
     l3a = l1e - l2
 
     shares = {}
+    base = {"individual", "general", "box1", "box4a", "box4b"}
+    counted = {}
     for pid, p in partners.items():
-        if set(p) != {"individual", "general", "box1", "box4a", "box4b"}:
+        if set(p) not in (base, base | {"upper_tier_partnership"}):
             raise guided("Form 1065", f"Self-employment worksheet partner {pid}",
                 f"Self-employment worksheet partner {pid} is incomplete.",
                 "Supply individual, general, box1, box4a and box4b for the partner.")
+        upper = p.get("upper_tier_partnership", False)
+        if type(upper) is not bool or (upper and p["individual"]):
+            raise guided("Form 1065", f"Self-employment worksheet partner {pid}",
+                "upper_tier_partnership is true or false, and only for a partner that isn't an individual.",
+                "Set individual false for a partnership partner, or leave upper_tier_partnership out.")
+        counted[pid] = bool(p["individual"]) or upper
+    for pid, p in partners.items():
         share = ZERO
-        if p["individual"] and p["general"] and l3a != ZERO:
+        if counted[pid] and p["general"] and l3a != ZERO:
             if k["1"] == ZERO:
                 raise guided("Self-employment worksheet", "Line 3b",
                     "Worksheet line 3b follows the page 1 line 23 allocation, and Schedule K "
@@ -85,7 +98,7 @@ def worksheet(*, k_values, page1_line6, partners, line1b, gp_from_trade_or_busin
     l4a = k["4c"] if gp_from_trade_or_business else ZERO
     gp = {}
     for pid, p in partners.items():
-        if not gp_from_trade_or_business or not p["individual"]:
+        if not gp_from_trade_or_business or not counted[pid]:
             gp[pid] = ZERO
         elif p["general"]:
             gp[pid] = money(str(p["box4a"])) + money(str(p["box4b"]))
@@ -100,7 +113,7 @@ def worksheet(*, k_values, page1_line6, partners, line1b, gp_from_trade_or_busin
     l4b = l4a - l4c
     l5 = l3c + l4c
 
-    individuals = {pid for pid, p in partners.items() if p["individual"]}
+    individuals = {pid for pid in partners if counted[pid]}
     if type(codes_b_c) is not dict or set(codes_b_c) != individuals:
         raise guided("Box 14", "Codes B and C",
             "Give the reviewed box 14 codes B and C for each individual partner (zero allowed).",
