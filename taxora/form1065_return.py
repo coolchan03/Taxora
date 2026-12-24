@@ -1185,7 +1185,7 @@ def _dollars(amount):
     return f"${amount:,.2f}" if amount >= ZERO else f"-${-amount:,.2f}"
 
 
-def _line4_routing(q, page1_inputs):
+def _line4_routing(q, page1_inputs, tax_year=2025):
     """Checks for the page 1 line 4 amounts that go elsewhere (2025 i1065, line 4).
 
     A PTP's ordinary income (loss) goes "separately on Schedule K, line 11, and in box 11 of
@@ -1197,7 +1197,8 @@ def _line4_routing(q, page1_inputs):
     if not given:
         return []
     from .form1065_other_pass_through import compute_line4
-    routed = compute_line4(**given)["routed"]
+    line4 = compute_line4(**given, tax_year=tax_year)
+    routed = line4["routed"]
     items = []
     ptp = sum((r["amount"] for r in routed["schedule_k_11_zz"]), ZERO)
     if ptp != ZERO:
@@ -1216,7 +1217,7 @@ def _line4_routing(q, page1_inputs):
     for r in routed["form8825_22a"]:
         if listed.get(r["ein"]) != r["amount"]:
             items.append(f"Rental real estate income (loss) of {_dollars(r['amount'])} from {r['name']} goes on Form 8825 "
-                         "line 22a; the Form 8825 pass-through items don't show that amount for its EIN.")
+                         f"line {line4['form8825_line']}; the Form 8825 pass-through items don't show that amount for its EIN.")
     for r in routed["schedule_k_3a"]:
         items.append(f"Check that Schedule K line 3a includes the {_dollars(r['amount'])} of other rental income (loss) "
                      f"from {r['name']}.")
@@ -1555,7 +1556,7 @@ def build(q, *, tax_year=2025):
             page1_line15=page1_values["15"], k13e_code_k=money(str(_flat_codes(q).get("13e", {}).get("K", "0"))),
             partners=partners, line11_default=page1_values["16c"] + page1_values["17"], tax_year=tax_year)
 
-    open_items = list(notes) + page1_open + _line4_routing(q, page1_inputs)
+    open_items = list(notes) + page1_open + _line4_routing(q, page1_inputs, tax_year)
     prep = check_preparer(q["preparer"]) if "preparer" in q else None
     whole = q.get("whole_dollars", False)
     if type(whole) is not bool:

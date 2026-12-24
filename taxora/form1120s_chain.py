@@ -97,13 +97,7 @@ def compute(*, estimated_penalty, excess_net_passive_inputs,
     validate_business_year(tax_year)
     business_source("f1120s", tax_year)
     business_source("i1120s", tax_year)
-    if tax_year == 2024:
-        for value, label, line in ((schedule_d_builtin_gains_inputs, "Schedule D built-in gains", "23b"),
-                                   (form4797_inputs, "Form 4797", "4")):
-            if value is not None:
-                raise refuse("Form 1120-S", line,
-                             f"Form 1120-S {label} inputs are not verified for tax year 2024.",
-                             "Leave this input out for tax year 2024 or use the 2025 return.")
+    # 2024: the Schedule D built-in gains tax (Part III) and Form 4797 have the 2025 lines (compared 2026-12-24).
     unknown = set(amounts) - ALLOWED_AMOUNT_FIELDS
     if unknown:
         raise refuse("Form 1120-S", "page 1", f"Unknown Form 1120-S input field(s): {', '.join(sorted(unknown))}.",
@@ -157,7 +151,7 @@ def compute(*, estimated_penalty, excess_net_passive_inputs,
         if type(form4797_inputs) is not dict:
             raise refuse("Form 1120-S", "4", "Form 1120-S Form 4797 inputs must be an object.",
                          "Pass form4797_inputs as a JSON object.")
-        require_verified("f4797", 2025)
+        business_source("f4797", tax_year)   # the 2024 Form 4797 has the 2025 lines (compared 2026-12-24)
         try:
             from taxora.form4797 import form4797
             calculated_4797 = form4797(**form4797_inputs, pass_through=True)["lines"]["17"]
@@ -212,7 +206,7 @@ def compute(*, estimated_penalty, excess_net_passive_inputs,
                          "Pass schedule_d_builtin_gains_inputs as a JSON object.")
         from taxora.form1120s_builtin_gains import built_in_gains_tax
         try:
-            line23b = built_in_gains_tax(**schedule_d_builtin_gains_inputs)["line23b"]
+            line23b = built_in_gains_tax(**schedule_d_builtin_gains_inputs, tax_year=tax_year)["line23b"]
         except (KeyError, TypeError, ValueError) as exc:
             raise refuse("Form 1120-S", "23b", f"Invalid Schedule D built-in gains inputs: {exc}",
                          "Correct the Schedule D built-in gains inputs and recalculate.") from None

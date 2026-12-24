@@ -2283,3 +2283,9 @@ Where to pick up:
   special allowance, listed property limits). form1120s_sources.apply now takes tax_year and passes it to
   corporate_4562.prepare and part_v_for_return. 2024 test in tests/test_form1120s_sources.py (4,143.50, and
   13,743.50 with a 2023 sedan in Part V).
+- 2024 page 1 supporting inputs on Forms 1065 and 1120-S: the line 4 and line 7 statements (2024 i1065 reads the same;
+  2024 rental real estate on Form 8825 line 20a), Schedule F (already had 2024 pins), Form 4797 (the 2024 form and pins
+  match), Form 7205 (2024 worksheet amounts from i7205 Rev. December 2024; the 2024 pin moved from the Rev. December
+  2023 instructions, whose worksheet is for 2023) and the Schedule D (Form 1120-S) Part III built-in gains tax. New
+  tests/test_form7205_2024.py. CHANGED TESTS: tests/test_year_2024_business.py's two "refused for 2024" tests became
+  2024 cases (1120-S line 6 462,055 and line 23b 16,800; 1065 line 8 302,000 and a refused 2026 line 4 period).

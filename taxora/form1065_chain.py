@@ -91,14 +91,10 @@ def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=N
     if tax_year == 2024:
         business_source("f1065", 2024)
         business_source("i1065", 2024)
-        for value, label, line in ((form7205_buildings, "Form 7205 building workpapers", "20"),
-                                   (form4797_inputs, "Form 4797 inputs", "6"),
-                                   (schedule_f_inputs, "Schedule F inputs", "5"),
-                                   (other_pass_through_inputs, "line 4 other pass-through statement", "4"),
-                                   (other_income_inputs, "line 7 other-income statement", "7")):
-            if value is not None:
-                raise refuse("Form 1065", line, f"Form 1065 {label} are not verified for tax year 2024.",
-                             "Leave this input out for tax year 2024 or use the 2025 return.")
+        # Compared with the 2024 forms on 2026-12-24 and opened for 2024: the line 4 and line 7 statements
+        # (same i1065 text; line 4 rental real estate goes on Form 8825 line 20a), Schedule F (2024 pins in
+        # taxora.schedule_f), Form 4797 (the 2024 form has the 2025 lines) and Form 7205 (the 2024 worksheet
+        # amounts, taxora.form7205.WORKSHEET).
     else:
         require_verified("f1065", 2025)
         require_verified("i1065", 2025)
@@ -130,7 +126,7 @@ def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=N
                          "Pass other_pass_through_inputs as a JSON object.")
         from taxora.form1065_other_pass_through import compute_line4
         try:
-            line4_result = compute_line4(**other_pass_through_inputs)
+            line4_result = compute_line4(**other_pass_through_inputs, tax_year=tax_year)
         except (KeyError, TypeError, ValueError) as exc:
             raise refuse("Form 1065", "4", f"Invalid source statement for Form 1065 line 4: {exc}",
                          "Correct the line 4 source statement inputs and recalculate.") from None
@@ -148,7 +144,7 @@ def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=N
                          "Pass other_income_inputs as a JSON object.")
         from taxora.form1065_other_income import compute_line7
         try:
-            line7_result = compute_line7(**other_income_inputs)
+            line7_result = compute_line7(**other_income_inputs, tax_year=tax_year)
         except (KeyError, TypeError, ValueError) as exc:
             raise refuse("Form 1065", "7", f"Invalid source statement for Form 1065 line 7: {exc}",
                          "Correct the line 7 statement inputs and recalculate.") from None
@@ -184,7 +180,7 @@ def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=N
             raise refuse("Form 1065", "6", "Form 1065 Form 4797 inputs must be an object.",
                          "Pass form4797_inputs as a JSON object.")
         from taxora.form4797 import form4797
-        require_verified("f4797", 2025)
+        business_source("f4797", tax_year)
         try:
             calculated_line6 = money(form4797(**form4797_inputs, pass_through=True)["lines"]["17"])
         except (KeyError, TypeError, ValueError) as exc:
@@ -196,7 +192,7 @@ def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=N
 
     if schedule_f_inputs is None:
         if v["net_farm_profit"] != ZERO:
-            raise refuse("Form 1065", "5", "Nonzero Form 1065 line 5 requires 2025 Schedule F cash-method inputs.",
+            raise refuse("Form 1065", "5", f"Nonzero Form 1065 line 5 requires {tax_year} Schedule F cash-method inputs.",
                          "Give schedule_f_inputs with method cash and the reviewed Schedule F amounts.")
     else:
         if type(schedule_f_inputs) is not dict:
@@ -207,9 +203,9 @@ def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=N
             schedule_f_method = schedule_f_inputs.get("method")
             schedule_f_data = {key: value for key, value in schedule_f_inputs.items() if key != "method"}
             if schedule_f_method == "cash":
-                farm_result = compute_cash_method(**schedule_f_data)
+                farm_result = compute_cash_method(**schedule_f_data, tax_year=tax_year)
             elif schedule_f_method == "accrual":
-                farm_result = compute_accrual_method(**schedule_f_data)
+                farm_result = compute_accrual_method(**schedule_f_data, tax_year=tax_year)
             else:
                 raise refuse("Schedule F", "Part I", "Schedule F accounting method must be explicitly cash or accrual.",
                              "Set schedule_f_inputs['method'] to cash or accrual.")
@@ -233,14 +229,15 @@ def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=N
             raise refuse("Form 1065", "20", "Form 1065 line 20 requires a nonempty list of Form 7205 building inputs.",
                          "Give at least one building workpaper, or leave line 20 zero without form7205_buildings.")
         from taxora.form7205 import building_deduction
-        require_verified("f7205", 2025)
-        require_verified("i7205", 2025)
+        if tax_year == 2025:
+            require_verified("f7205", 2025)
+            require_verified("i7205", 2025)
         computed_buildings = []
         for building in form7205_buildings:
             if type(building) is not dict:
                 raise refuse("Form 7205", "Part I", "Each Form 7205 building input must be an object.",
                              "Pass each building's Form 7205 inputs as a JSON object.")
-            computed_buildings.append(building_deduction(**building)["line3"])
+            computed_buildings.append(building_deduction(**building, tax_year=tax_year)["line3"])
         line20 = sum(computed_buildings, ZERO)
         if v["energy_efficient_20"] != line20:
             raise refuse("Form 1065", "20",

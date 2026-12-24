@@ -22,7 +22,6 @@ from decimal import Decimal
 import re
 
 from taxora.money import money
-from taxora.source_registry import require_verified
 
 ZERO = Decimal("0.00")
 KINDS = {"partnership", "estate", "trust", "foreign_partnership", "foreign_estate", "foreign_trust"}
@@ -52,14 +51,20 @@ def _amount(value, label):
         raise ValueError(f"Invalid Form 1065 line 4 {label}: {exc}") from None
 
 
-def compute_line4(*, return_period_start, return_period_end, sources):
-    """Sum line-4 ordinary amounts and return the required entity statement rows."""
-    require_verified("f1065", 2025)
-    require_verified("i1065", 2025)
+def compute_line4(*, return_period_start, return_period_end, sources, tax_year=2025):
+    """Sum line-4 ordinary amounts and return the required entity statement rows.
+
+    The 2024 Instructions for Form 1065, line 4, read the same except that rental real estate income
+    (loss) goes on Form 8825 (Rev. November 2018) line 20a (compared 2026-12-24); the route keeps its
+    key, form8825_22a, and its "line" names the year's line."""
+    from taxora.form1120_year_sources import business_source, validate_business_year
+    validate_business_year(tax_year)
+    f_src = business_source("f1065", tax_year)
+    i_src = business_source("i1065", tax_year)
     start = _date(return_period_start, "return period start")
     end = _date(return_period_end, "return period end")
-    if start > end or end.year not in {2025, 2026}:
-        raise ValueError("Form 1065 line 4 requires a valid return period for the 2025 filing year.")
+    if start > end or end.year not in {tax_year, tax_year + 1}:
+        raise ValueError(f"Form 1065 line 4 requires a valid return period for the {tax_year} filing year.")
     if type(sources) is not list:
         raise ValueError("Form 1065 line 4 sources must be a list.")
     statement = []
@@ -132,6 +137,12 @@ def compute_line4(*, return_period_start, return_period_end, sources):
         statement.append({"name": row["name"].strip(), "address": row["address"].strip(),
                           "ein": row["ein"], "entity_kind": row["entity_kind"],
                           "period_end": source_end.isoformat(), "ordinary_income_loss": ordinary})
-    return {"form": "Form 1065", "tax_year": 2025, "line4": total, "statement": statement, "routed": routed,
-            "source_hashes": {"form_1065_2025": "0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f",
-                              "instructions_1065_2025": "f4a35a24c7abac486908d3610754397a66b2130f0eb425dda897d78a9d91b786"}}
+    return {"form": "Form 1065", "tax_year": tax_year, "line4": total, "statement": statement, "routed": routed,
+            "form8825_line": "22a" if tax_year == 2025 else "20a",
+            "source_hashes": {f"form_1065_{tax_year}": _sha(f_src),
+                              f"instructions_1065_{tax_year}": _sha(i_src)}}
+
+
+def _sha(src):
+    """business_source gives a registry Source for 2025 and a dict for 2024."""
+    return src["sha256"] if type(src) is dict else src.sha256

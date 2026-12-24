@@ -193,12 +193,17 @@ class Form1120SYear2024Tests(unittest.TestCase):
         self.assertEqual(r["26"], Decimal("0.00"))
         self.assertEqual(r["27"], Decimal("0.00"))
 
-    def test_2025_only_workpapers_refused_for_2024(self):
-        inputs = page1_1120s_2024()
-        with self.assertRaisesRegex(ValueError, "Form 4797 inputs are not verified for tax year 2024"):
-            compute_1120s(tax_year=2024, **dict(inputs, form4797_inputs={"part1": [], "line13": "1"}))
-        with self.assertRaisesRegex(ValueError, "built-in gains"):
-            compute_1120s(tax_year=2024, **dict(inputs, schedule_d_builtin_gains_inputs={"x": 1}))
+    def test_2024_form_4797_and_built_in_gains(self):
+        # Form 4797 (2024) and Schedule D (Form 1120-S) (2024) Part III have the 2025 lines (compared
+        # 2026-12-24). Line 4 = Form 4797 line 17 = line 10's 2,000; line 6 = 460,055 + 2,000 = 462,055.
+        inputs = dict(page1_1120s_2024(), gain_form_4797="2000", form4797_inputs={"part1": [], "line10": "2000.00"})
+        r = compute_1120s(tax_year=2024, **inputs)
+        self.assertEqual(r["6"], Decimal("462055.00"))
+        # Built-in gains: the smaller of 100,000, 80,000 and 90,000 x 21% = 16,800 on line 23b.
+        r = compute_1120s(tax_year=2024, **dict(page1_1120s_2024(), schedule_d_builtin_gains_inputs={
+            "line16": "100000.00", "line17": "80000.00", "schedule_b_line8": "90000.00", "line19": "0.00",
+            "line22": "0.00"}))
+        self.assertEqual(r["23b"], Decimal("16800.00"))
 
     def test_return_2024_is_assembled_and_pdf_supported(self):
         # 2024 input validation is now the first gate (the assembled 2024 return set and
@@ -218,13 +223,35 @@ class Form1065Year2024Tests(unittest.TestCase):
         self.assertEqual(r["23"], Decimal("202000.00"))
         self.assertEqual(r, compute_1065(**BASE_1065))  # same printed page 1 lines as 2025
 
-    def test_2025_only_workpapers_refused_for_2024(self):
-        with self.assertRaisesRegex(ValueError, "Form 4797 inputs are not verified for tax year 2024"):
-            compute_1065(tax_year=2024, **dict(BASE_1065, form4797_inputs={"part1": []}))
-        with self.assertRaisesRegex(ValueError, "Schedule F inputs are not verified for tax year 2024"):
-            compute_1065(tax_year=2024, **dict(BASE_1065, schedule_f_inputs={"method": "cash"}))
-        with self.assertRaisesRegex(ValueError, "Form 7205 building workpapers are not verified"):
-            compute_1065(tax_year=2024, **dict(BASE_1065, form7205_buildings=[{}]))
+    def test_2024_page1_statements_4797_and_schedule_f(self):
+        # Compared with the 2024 forms on 2026-12-24: the line 4 and line 7 statements, Form 4797 and Schedule F
+        # (2024) have the 2025 lines. Line 8 = 495,000 - 200,000 + 1,000 + 1,000 + 2,000 + 3,000 = 302,000.
+        farm = {"income": {"1a": "1000", "1b": "0", "2": "0", "3a": "0", "3b": "0", "4a": "0", "4b": "0",
+                           "5a": "0", "5b": "0", "5c": "0", "6a": "0", "6b": "0", "6d": "0", "7": "0", "8": "0"},
+                "expenses": {line: "0" for line in (list(map(str, range(10, 21))) + ["21a", "21b"]
+                                                    + list(map(str, range(22, 32))) + [f"32{x}" for x in "abcdef"])}}
+        cfg = dict(BASE_1065, ordinary_income_other_partnerships="1000.00", net_farm_profit="1000.00",
+                   net_gain_4797="2000.00", other_income="3000.00",
+                   other_pass_through_inputs={"return_period_start": "2024-01-01", "return_period_end": "2024-12-31",
+                       "sources": [{"name": "Synthetic Partnership", "address": "1 Main St, Austin, TX 78701",
+                                    "ein": "12-3456789", "entity_kind": "partnership", "period_end": "2024-12-31",
+                                    "ordinary_income_loss": "1000.00", "portfolio_income_loss": "0.00",
+                                    "rental_activity_income_loss": "0.00", "is_ptp": False,
+                                    "basis_limit_reviewed": True}]},
+                   other_income_inputs={"items": [{"description": "Synthetic business income", "income_type": "other",
+                                                   "source_reference": "synthetic-ledger:OTHER-24", "amount": "3000.00",
+                                                   "trade_or_business": True, "included_lines_1_to_6": False}]},
+                   form4797_inputs={"part1": [], "line10": "2000.00"},
+                   schedule_f_inputs={"method": "cash", **farm})
+        r = compute_1065(tax_year=2024, **cfg)
+        self.assertEqual((r["4"], r["5"], r["6"], r["7"], r["8"]),
+                         (Decimal("1000.00"), Decimal("1000.00"), Decimal("2000.00"), Decimal("3000.00"),
+                          Decimal("302000.00")))
+        # A 2025 period on the 2024 line 4 statement is refused.
+        bad = dict(cfg, other_pass_through_inputs=dict(cfg["other_pass_through_inputs"], return_period_start="2026-01-01",
+                                                       return_period_end="2026-12-31"))
+        with self.assertRaisesRegex(ValueError, "2024 filing year"):
+            compute_1065(tax_year=2024, **bad)
 
     def test_unknown_year_refused(self):
         with self.assertRaisesRegex(ValueError, "not 2023"):
