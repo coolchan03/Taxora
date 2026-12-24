@@ -309,3 +309,29 @@ class Part2to4Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Part15ATests(unittest.TestCase):
+    """i990pf 2025 Part XV-A: the line-by-line comparison with Part I and the line 13 worksheet."""
+
+    def _part1(self):
+        from taxora.form990pf_core import part1
+        # Part I column (a): 1 = 50,000; 3 = 2,000; 4 = 12,000; 5a = 20,000 (5b net 8,000); 6a = 5,000;
+        # 11 = 3,000 (1,000 program revenue + 2,000 special-event gross); line 12 = 92,000.
+        return part1(entries={"1": {"a": "50000"}, "3": {"a": "2000"}, "4": {"a": "12000"}, "5a": {"a": "20000"},
+                              "6a": {"a": "5000"}, "11": {"a": "3000"}}, line5b="8000", reviewed=True)
+
+    def test_ties_and_worksheet(self):
+        from taxora.form990pf_core import part15a
+        rows = {"3": {"d": "2000"}, "4": {"d": "12000"}, "5b": {"d": "8000"}, "8": {"d": "5000"},
+                "1a": {"e": "1000"}, "9": {"b": "500"}}
+        # Line 9 is net of the 1,500 special-event expenses: 1,000 + 500 = 3,000 - 1,500. Line 12: b 500,
+        # d 27,000, e 1,000; 13 = 28,500. Worksheet: 28,500 - 8,000 + 50,000 + 20,000 + 1,500 = 92,000.
+        r = part15a(rows=rows, part1_result=self._part1(), special_event_expenses="1500", reviewed=True)
+        self.assertEqual((r["12"], r["13"], r["worksheet"]),
+                         ({"b": D("500.00"), "d": D("27000.00"), "e": D("1000.00")}, D("28500.00"), D("92000.00")))
+        bad = dict(rows, **{"4": {"d": "11000"}})
+        with self.assertRaisesRegex(ValueError, "Part I line 4"):
+            part15a(rows=bad, part1_result=self._part1(), special_event_expenses="1500", reviewed=True)
+        with self.assertRaisesRegex(ValueError, "Part I line 11"):
+            part15a(rows=rows, part1_result=self._part1(), reviewed=True)

@@ -263,3 +263,15 @@ class Form1118Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScheduleCWiringTests(unittest.TestCase):
+    def test_taxes_deemed_paid_tie_to_schedule_c(self):
+        rows = [{"reference_id": "100011", "column6": "1000000", "column7": "5000", "column8a": "800000"}]
+        ok = category(taxes_deemed_paid="4000")
+        ok["schedule_c"] = rows
+        self.assertIsNotNone(compute(request([ok])))
+        bad = category(taxes_deemed_paid="3999")
+        bad["schedule_c"] = rows
+        with self.assertRaisesRegex(ValueError, "Schedule C column 10"):
+            compute(request([bad]))

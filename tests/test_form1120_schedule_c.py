@@ -142,10 +142,14 @@ class Form1120ScheduleCTests(unittest.TestCase):
         self.assertFalse(result["section246b_limitation_applies"])
         self.assertIsNone(result["worksheet"])
 
-    def test_reported_nol_refuses_incomplete_limitation_base(self):
-        with self.assertRaisesRegex(ValueError, "full Schedule C dividend classes and section 250"):
-            compute(workpaper=workpaper(), line28="200000.00", line4_dividends="200000.00",
-                    nol_deduction="1000.00")
+    def test_nol_carryover_deduction_leaves_the_limit_alone(self):
+        # Worksheet line 1 is page 1 line 28 (before line 29a), and the NOL-year exception looks at this
+        # year's own loss, so a 150,000 NOL carryover deduction gives the same lines as none.
+        plain = compute(workpaper=workpaper(), line28="200000.00", line4_dividends="200000.00")
+        with_nol = compute(workpaper=workpaper(), line28="200000.00", line4_dividends="200000.00",
+                           nol_deduction="150000.00")
+        self.assertEqual((with_nol["line9"], with_nol["worksheet"]), (plain["line9"], plain["worksheet"]))
+        self.assertTrue(with_nol["section246b_limitation_applies"])
 
     def test_schedule_c_adjusts_limit_base_for_section1059_and_capital_loss_carryback(self):
         data = workpaper()
@@ -290,3 +294,68 @@ class Line3DebtFinancedTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def inclusion(line, qualification, amount, holding=False):
+    return {"line": line, "amount": amount, "ownership_percent": "0", "holding_period_met": holding,
+            "source_id": f"inc-{line}", "qualification": qualification, "consolidated_return_member": False,
+            "reviewed": True}
+
+
+class Lines16To21Tests(unittest.TestCase):
+    """f1120--2025 Schedule C lines 16a-21; i1120--2025 lines 16a-20 column (a) and line 21 column (c)."""
+
+    def test_inclusions_and_section_247(self):
+        # Lines 1-2 as in the first case (line 9 = 115,000); 16a 30,000 at 100%; 17 GILTI 50,000;
+        # 18 gross-up 10,000; 20 other 5,000. Line 23 = 295,000; line 24 before 21 = 145,000.
+        # Line 21: 40% x the smaller of 100,000 paid or 500,000 - 145,000 = 40,000; line 24 = 185,000.
+        data = workpaper()
+        data["dividends"] += [inclusion("16a", "section964e4_subpart_f_245a", "30000.00", holding=True),
+                              inclusion("17", "section951a_gilti", "50000.00"),
+                              inclusion("18", "section78_gross_up", "10000.00"),
+                              inclusion("20", "other_dividend", "5000.00")]
+        r = compute(workpaper=data, line28="500000.00", line4_dividends="295000.00",
+                    section247={"preferred_dividends_paid": "100000", "public_utility": True, "reviewed": True})
+        self.assertEqual((r["line16aa"], r["line16ac"], r["line17a"], r["line18a"], r["line20a"]),
+                         (D("30000.00"), D("30000.00"), D("50000.00"), D("10000.00"), D("5000.00")))
+        self.assertEqual((r["line9"], r["line21"], r["line23"], r["line24"]),
+                         (D("115000.00"), D("40000.00"), D("295000.00"), D("185000.00")))
+
+    def test_section_247_taxable_income_limit_and_nol_year(self):
+        data = workpaper()
+        data["dividends"] = [inclusion("20", "other_dividend", "5000.00")]
+        r = compute(workpaper=data, line28="120000.00", line4_dividends="5000.00",
+                    section247={"preferred_dividends_paid": "200000", "public_utility": True, "reviewed": True})
+        self.assertEqual((r["line21"], r["line24"]), (D("48000.00"), D("48000.00")))  # 40% x 120,000
+        # NOL year: no taxable-income limit (section 247(a)(1)(B)): 40% x 50,000.
+        r = compute(workpaper=data, line28="-10000.00", line4_dividends="5000.00",
+                    section247={"preferred_dividends_paid": "50000", "public_utility": True, "reviewed": True})
+        self.assertEqual(r["line21"], D("20000.00"))
+        data["section247"] = {"preferred_dividends_paid": "50000", "public_utility": True, "reviewed": True}
+        self.assertEqual(compute(workpaper=data, line28="-10000.00", line4_dividends="5000.00")["line21"],
+                         D("20000.00"))  # the workpaper may carry it, as form1120_chain passes only the workpaper
+
+    def test_section_247_keeps_the_limit_when_an_nol_carryover_offsets_income(self):
+        # Line 28 = 100,000 fully offset by a 100,000 NOL carryover: not a year in which an NOL occurs, so
+        # the taxable-income limit holds and line 21 = 40% x 0 = 0. Line 28 = 0 likewise gives 0.
+        data = workpaper()
+        data["dividends"] = [inclusion("20", "other_dividend", "5000.00")]
+        s247 = {"preferred_dividends_paid": "10000", "public_utility": True, "reviewed": True}
+        self.assertEqual(compute(workpaper=data, line28="100000.00", line4_dividends="5000.00",
+                                 nol_deduction="100000.00", section247=s247)["line21"], D("0.00"))
+        self.assertEqual(compute(workpaper=data, line28="0.00", line4_dividends="5000.00",
+                                 section247=s247)["line21"], D("0.00"))
+
+    def test_refusals(self):
+        for row in (inclusion("17", "other_dividend", "1.00"), inclusion("16a", None, "1.00", holding=True),
+                    inclusion("16a", "section964e4_subpart_f_245a", "1.00", holding=False),
+                    inclusion("15", None, "1.00")):
+            data = workpaper()
+            data["dividends"] = [row]
+            with self.subTest(row=row), self.assertRaises(Exception):
+                compute(workpaper=data, line28="1000.00", line4_dividends="1.00")
+        data = workpaper()
+        data["dividends"] = [inclusion("20", "other_dividend", "1.00")]
+        with self.assertRaises(Exception):
+            compute(workpaper=data, line28="1000.00", line4_dividends="1.00",
+                    section247={"preferred_dividends_paid": "1", "public_utility": False, "reviewed": True})
