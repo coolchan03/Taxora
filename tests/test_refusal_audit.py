@@ -163,7 +163,7 @@ class RepositoryAuditTests(unittest.TestCase):
         expected = {
             "schedule_m1.py": 1, "schedule_m2.py": 2, "schedule_m3.py": 1,
             "form1040x_amended.py": 7, "form1120x_amended.py": 13,
-            "form8801_prior_year_minimum_tax.py": 8, "form8941_small_employer_health.py": 8,
+            "form8801_prior_year_minimum_tax.py": 13, "form8941_small_employer_health.py": 8,
             "form2441_dependent_care.py": 9, "form706_schedule_r.py": 16,
         }
         for name, count in expected.items():
