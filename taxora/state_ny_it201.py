@@ -15,7 +15,8 @@ joint return, NYC residents on a joint return where only one spouse lived in NYC
 Entered, not computed: federal AGI (line 19), 20-23, 25-31, itemized deduction, 41, 42, 45, 50, 51, 53, 54e,
 55-57, 59, 60, 63-68, 70-75, 81-82. A range (20-23, 25-31, 55-57, 63-68, 70-71, 81-82) takes one total or each line
 ("63=500, 65=200"). Computed elsewhere: 34 state_ny_it196; 50, 54a-57 state_ny_city_taxes; 63, 65, 70 state_ny_credits;
-64 state_ny_it216; 65 or 66 from Form IT-209 when given as it209 (state_ny_it209); IT-201-ATT is entered as lines 42, 45, 51, 53, 71.
+64 state_ny_it216; 65 or 66 from Form IT-209 when given as it209 (state_ny_it209); 81 from Form IT-2105.9 when
+given as it2105_9 (state_ny_it2105_9); IT-201-ATT is entered as lines 42, 45, 51, 53, 71.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -190,7 +191,7 @@ def compute_it201(*, filing_status, federal_agi=None, federal_income=None, addit
                   nyc_credits="0", mctmt="0", yonkers="0", use_tax="0", contributions="0",
                   refundable_credits="0", nyc_credits_refundable="0", state_withholding="0", nyc_withholding="0",
                   yonkers_withholding="0", estimated_payments="0", apply_to_estimates="0", penalties="0",
-                  part_year_or_nonresident=False, it209=None, reviewed=False):
+                  part_year_or_nonresident=False, it209=None, it2105_9=None, reviewed=False):
     require_state_package("NY")
     gate_inputs(_P, reviewed, part_year_or_nonresident)
     status(_P, filing_status, STATUSES)
@@ -269,6 +270,19 @@ def compute_it201(*, filing_status, federal_agi=None, federal_income=None, addit
     l["74"], l["75"] = n("74", yonkers_withholding), n("75", estimated_payments)
     l["76"] = sum((l[k] for k in ("63-68", "69", "69a", "70-71", "72", "73", "74", "75")), ZERO)
     l["81-82"] = d("81-82", penalties, "81 82")
+    if it2105_9 is not None:
+        from taxora.state_ny_it2105_9 import compute_it2105_9
+        given = dict(it2105_9)
+        if "81" in l or (l["81-82"] and not isinstance(penalties, dict)):
+            raise ValueError(f"{_P} line 81 comes from Form IT-2105.9; give line 82 on its own.")
+        if {"line1", "refundable_credits", "withholding", "taxes_subject_to"} & set(given):
+            raise ValueError(f"{_P}: Form IT-2105.9 takes lines 1-14 from Form IT-201.")
+        subject = 1 + bool(nyc_resident) + bool(l.get("55-57"))
+        l["it2105_9"] = compute_it2105_9(
+            line1=str(l["61"] - l["59"] - l["60"]), withholding=str(l["72"] + l["73"] + l["74"]),
+            refundable_credits=str(l["63-68"] + l["69"] + l["69a"] + l["70-71"]), taxes_subject_to=subject, **given)
+        l["81"] = l["it2105_9"]["penalty"]
+        l["81-82"] += l["81"]
     net = l["76"] - l["61"] - l["81-82"]
     l["77"], l["80"] = max(ZERO, net), max(ZERO, -net)
     l["79"] = n("79", apply_to_estimates)
@@ -276,3 +290,21 @@ def compute_it201(*, filing_status, federal_agi=None, federal_income=None, addit
         raise ValueError(f"{_P} line 79 cannot exceed the line 77 overpayment.")
     l["78"] = l["77"] - l["79"]
     return l
+
+
+from taxora.entry_state_tables import record as _record, tuples as _tuples  # noqa: E402
+from taxora.state_ny_it209 import ELIGIBILITY as _ELIGIBLE  # noqa: E402
+
+_COLS4 = _record(("a", "Column A"), ("b", "Column B"), ("c", "Column C"), ("d", "Column D"))
+ENTRY_TABLES = {**globals().get("ENTRY_TABLES", {}),
+    "it209": _record(("earned_income", "IT-209 line 16: earned income"), ("investment_income", "Investment income"),
+                     ("eligibility", "IT-209 Part 1 (each must be yes)", _record(*((k, k.replace("_", " ").capitalize(), "bool") for k in _ELIGIBLE))),
+                     ("form_2555", "Filing federal Form 2555", "bool"), ("mfs_separated", "Married filing separately: lived apart", "bool"),
+                     ("federal_eic", "Federal EIC (Schedule B)"), ("line38", "IT-209 lines 38b and 38c", _record(("38b", "Line 38b"), ("38c", "Line 38c")))),
+    "it2105_9": _record(("star_credit", "IT-2105.9 line 7a: STAR credit received"),
+                        ("prior_year_tax", "Line 16: 2024 tax less credits (blank with no full-year 2024 return)"),
+                        ("prior_agi_over_limit", "2024 New York AGI over $150,000 ($75,000 separate)", "bool"),
+                        ("short_method", "Part 2, short method", _record(("estimated_payments", "Estimated tax paid"), ("days_paid_early", "Days the underpayment was paid before April 15, 2026", "count"))),
+                        ("regular_method", "Part 3, regular method", _record(("payments", "Estimated tax payments with their dates", _tuples(("date", "Date (YYYY-MM-DD)"), ("amount", "Amount"))),
+                                                                             ("withheld", "Withholding actually withheld in each period", _COLS4),
+                                                                             ("annualized_line25", "Line 25 from the annualized worksheets", _COLS4))))}

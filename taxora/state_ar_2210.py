@@ -32,6 +32,16 @@ DUE = (date(2025, 4, 15), date(2025, 6, 15), date(2025, 9, 15), date(2026, 1, 15
 LAST = date(2026, 4, 15)
 
 
+
+def _columns(values):
+    """Four column amounts: a list, or {"a": .., "d": ..} as the state screen gives them (blank columns left out)."""
+    if isinstance(values, dict):
+        keys = {str(k).lower(): v for k, v in values.items()}
+        if set(keys) - set("abcd"):
+            raise ValueError("give the columns as a, b, c and d.")
+        return [keys.get(c, "0") for c in "abcd"]
+    return list(values)
+
 def _n(label, v):
     return nonneg(_P, label, "0" if v in (None, "") else str(v))
 
@@ -47,7 +57,7 @@ def _day(label, v):
 
 def compute_ar2210(*, line1, line3="0", prior_year_tax=None, estimated_payments=(0, 0, 0, 0), paid=None):
     """paid: {"A": [[date, amount], ...], ...}, the dates each column's line 13 was paid (the last part may leave out its
-    amount). What is not listed counts as paid on the next due date (columns A-C) or 4-15-2026 (column D)."""
+    amount, or give 0). What is not listed counts as paid on the next due date (columns A-C) or 4-15-2026 (column D)."""
     require_state_package("AR")
     l = {"1": _n("line 1", line1), "3": _n("line 3", line3)}
     l["2"] = whole(l["1"] * Decimal("0.90"))
@@ -60,10 +70,10 @@ def compute_ar2210(*, line1, line3="0", prior_year_tax=None, estimated_payments=
         l["6"] = min(l["2"], l["5"])
     if l["4"] <= 1000 or l["6"] <= l["3"]:
         return l
-    estimates = list(estimated_payments)
+    estimates = _columns(estimated_payments)
     if len(estimates) != 4:
         raise ValueError(f"{_P}: give four estimated payment amounts, one per column.")
-    paid = dict(paid or {})
+    paid = {str(k).upper(): v for k, v in dict(paid or {}).items()}
     if set(paid) - set("ABCD"):
         raise ValueError(f"{_P}: payment dates are listed by column A, B, C and D.")
     before13, before14, total = ZERO, ZERO, ZERO
@@ -85,7 +95,7 @@ def compute_ar2210(*, line1, line3="0", prior_year_tax=None, estimated_payments=
         for part in paid.get(col) or ():
             part = list(part)
             when = _day(f"line 15 column {col}", part[0])
-            amount = left if len(part) < 2 or part[1] in (None, "") else _n(f"line 15 column {col} amount", part[1])
+            amount = _n(f"line 15 column {col} amount", part[1] if len(part) > 1 else "0") or left
             pieces.append((when, amount))
             left -= amount
         if left < 0:

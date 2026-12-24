@@ -87,3 +87,14 @@ def compute(l, nonresident, beneficiary_percents, charitable_percent, monrf):
     l["18"] = l["16"] + l["17"]
     l["19"], l["20"] = max(ZERO, l["18"] - l["15"]), max(ZERO, l["15"] - l["18"])
     l["23"] = total(l, "20", "21", "22")
+
+
+from taxora.entry_state_tables import grid as _grid, record as _record  # noqa: E402
+from taxora.state_mo_monrf import DEDUCTIONS as _DED, INCOME as _INC, OTHER as _OTH  # noqa: E402
+
+ENTRY_TABLES = {"monrf": _record(
+    ("part1", "MO-NRF Part 1", _grid(tuple((k, f"Line {k}") for k in _INC + _DED + _OTH), ("f", "Federal"), ("m", "Missouri"))),
+    ("additions", "Part 2 line 1: additions"), ("subtractions", "Part 2 line 2: subtractions"),
+    ("form5802_line5b", "Part 3 line 1: Form 5802 Part 2 line 5b"), ("principal_gain", "Part 5 line 3"),
+    ("principal_modifications", "Part 5 line 4"), ("other_deductions", "Part 5 line 7"),
+    ("federal_exemption", "Part 5 line 8: federal Form 1041 line 21"))}

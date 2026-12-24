@@ -118,7 +118,7 @@ def compute_ct1040nrpy(*, filing_status, residency, federal_agi, additions="0", 
         from taxora.state_ct_6251 import compute_ct6251
         if l["13"]:
             raise ValueError(f"{_P} line 13 is computed from Form CT-6251; clear the typed amount.")
-        given = dict(amt_schedule)
+        given = {**amt_schedule}
         if "20" in dict(given.get("lines") or {}) or {"filing_status", "residency", "reviewed"} & set(given):
             raise ValueError(f"{_P}: Form CT-6251 takes line 20, the status and the residency from Form CT-1040NR/PY.")
         given["lines"] = dict(given.get("lines") or {}, **{"20": str(l["10"])})
@@ -151,3 +151,28 @@ def compute_ct1040nrpy(*, filing_status, residency, federal_agi, additions="0", 
     if isinstance(other_credits, dict):
         l["schedule_it"] = it
     return l
+
+
+from taxora.entry_state_tables import record as _record, tuples as _tuples  # noqa: E402
+
+_COLS4 = _record(("a", "Column A"), ("b", "Column B"), ("c", "Column C"), ("d", "Column D"))
+ENTRY_TABLES = {**globals().get("ENTRY_TABLES", {}), "amt_schedule": _record(
+    ("lines", "CT-6251 lines", _record(("1", "Line 1: federal AMTI"), ("2", "Line 2: additions"), ("4", "Line 4: subtractions"),
+                                      ("13", "Line 13: credit for AMT paid to another jurisdiction"))),
+    ("federal_line7", "Federal Form 6251 line 7"),
+    ("federal_part3", "Federal Form 6251 Part III", _record(*((k, f"Line {k}") for k in ("13", "14", "15", "20", "27")))),
+    ("ct_source_amount", "Connecticut-source part of line 5"),
+    ("schedule_a", "Schedule A", _record(("53", "Line 53"), ("columns", "Lines 55 and 59", _tuples(("c55", "Line 55"), ("c59", "Line 59"))))),
+    ("under_24", "Under 24 with the federal exemption limit", "bool"), ("form_2555", "Federal Form 2555 filed", "bool")),
+                "ct2210": _record(
+    ("prior_year_tax", "CT-2210 line 5: 2024 tax (blank when not used)"), ("farmer", "Farmer or fisherman", "bool"),
+    ("annualized_line10", "Line 10 from Schedule A (annualized)", _COLS4),
+    ("actual_withholding", "Line 11b: cumulative withholding actually withheld (Box C)", _COLS4),
+    ("timely_payments", "Line 15: timely payments, cumulative", _COLS4),
+    ("late_payments", "Schedule B: late payments in each month", _record(
+        ("A", "Worksheet A", _record(("1", "4/16-5/15"), ("2", "5/16-6/15"))),
+        ("B", "Worksheet B", _record(("1", "6/16-7/15"), ("2", "7/16-8/15"), ("3", "8/16-9/15"))),
+        ("C", "Worksheet C", _record(("1", "9/16-10/15"), ("2", "10/16-11/15"), ("3", "11/16-12/15"), ("4", "12/16-1/15"))),
+        ("D", "Worksheet D", _record(("1", "1/16-2/15"), ("2", "2/16-3/15"), ("3", "3/16-4/15"))))),
+    ("paid_by_january_31", "Return filed and paid in full by January 31, 2026", "bool"),
+    ("no_2024_liability", "Box F or G: no 2024 liability", "bool"))}

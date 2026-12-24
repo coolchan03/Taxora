@@ -222,6 +222,12 @@
       "url": "https://www.revenue.wi.gov/TaxForms2025/2025-ScheduleNR.pdf",
       "bytes": 179897,
       "sha256": "a0ed12521e67cd65c440a945c2f1dc8e541dfee272f77340280d75bb56410e00"
+    },
+    {
+      "file": "2025-ScheduleU-Inst.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-ScheduleU-Inst.pdf",
+      "bytes": 168185,
+      "sha256": "f4c1430b92a26f1f0b180cccbc8829432706f5d1ad963b4b281368863273ed0b"
     }
   ]
 }
