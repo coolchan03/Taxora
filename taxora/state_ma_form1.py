@@ -111,7 +111,7 @@ def compute_ma1(*, filing_status, ma_agi=None, wages="0", pensions="0", bank_int
                 amended_paid="0", federal_eic="0", mfs_eic_exception=False, circuit_breaker="0",
                 child_family_persons=0, other_refundable="0", excess_pfml="0", real_estate_withholding="0",
                 apply_to_estimates="0", details=None, schedule_b=None, schedule_d=None, schedule_x=None, schedule_y=None,
-                schedule_cb=None, other_states=(), health=None, optional_rate=False, federal_income="0", federal_agi="0", part_year_or_nonresident=False, reviewed=False):
+                schedule_cb=None, other_states=(), health=None, m2210=None, optional_rate=False, federal_income="0", federal_agi="0", part_year_or_nonresident=False, reviewed=False):
     require_state_package("MA")
     gate_inputs(_P, reviewed, part_year_or_nonresident)
     status(_P, filing_status, STATUSES)
@@ -226,6 +226,30 @@ def compute_ma1(*, filing_status, ma_agi=None, wages="0", pensions="0", bank_int
     if l["53"] > l["52"]:
         raise ValueError(f"{_P} line 53 cannot exceed the line 52 overpayment.")
     l["54"] = l["52"] - l["53"]
+    if m2210 is not None:
+        extra["m2210"] = _m2210(m2210, line1=l["28"], line2=l["29"] + l["30"] + l["31"] + l["48"], withholding=l["38"])
+        l["m2210_penalty"] = extra["m2210"]["penalty"]
     l["ma_agi"] = agi
     l.update({k: v for k, v in extra.items() if v})
     return l
+
+
+def _m2210(given, **lines):
+    """Form M-2210 with its Part 1 lines 1 and 2 and the withholding from this return."""
+    from taxora.state_ma_m2210 import compute_m2210
+    given = {**given}
+    if set(given) & set(lines):
+        raise ValueError(f"{_P}: Form M-2210 takes its tax, credits and withholding from this return.")
+    return compute_m2210(**lines, **given)
+
+
+from taxora.entry_state_tables import record as _record, tuples as _tuples  # noqa: E402
+
+_COLS4 = _record(("a", "Column A"), ("b", "Column B"), ("c", "Column C"), ("d", "Column D"))
+ENTRY_TABLES = {**ENTRY_TABLES, "m2210": _record(
+    ("prior_year_tax", "M-2210 line 5: 2024 tax after credits (blank with no full-year 2024 return)"),
+    ("farmer", "Qualified farmer or fisherman", "bool"),
+    ("estimated_payments", "Line 9: estimated tax paid for each installment", _COLS4),
+    ("withheld", "Line 9: tax actually withheld for each installment", _COLS4),
+    ("later_payments", "Payments after the due dates", _tuples(("date", "Date (YYYY-MM-DD)"), ("amount", "Amount"))),
+    ("annualized_line31", "Line 8 from Part 3 line 31 (annualized)", _COLS4))}
