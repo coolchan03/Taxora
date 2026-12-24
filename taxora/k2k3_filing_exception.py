@@ -26,12 +26,20 @@ latest 1-month date for an extended calendar-year 2025 return due September 15,
 and legal holidays are not modeled: a 1-month date moved this way, or one that may
 fall on a legal holiday, is flagged for review. Whether the facts meet each
 criterion is a reviewed attestation, not something this module decides.
+
+Tax year 2024 (Partnership Instructions for Schedules K-2 and K-3 (Form 1065) (2024),
+irs.gov/pub/irs-prior/i1065s23--2024.pdf, compared with 2025 on 2026-12-24): criterion 2 allows
+(f) "S corporations with a sole shareholder" (facts: sole_shareholder) and has no item (h)
+(domestic partnerships), so (g)'s sole member is one of (a)-(f); a request after the 1-month date
+gets Schedule K-3 "on the later of the date on which the partnership files Form 1065 or 1 month
+from the date on which the partnership receives the request". Criteria 1, 3 and 4 read the same.
 """
 from datetime import date, timedelta
 
 from .individual_payroll import WorkpaperError, shape, ident, reviewed, rows, cents, usd, guided
 
-SOURCE = "Partnership Instructions for Schedules K-2 and K-3 (Form 1065) (2025), https://www.irs.gov/instructions/i1065s23"
+SOURCE = ("Partnership Instructions for Schedules K-2 and K-3 (Form 1065) (2025), https://www.irs.gov/instructions/i1065s23; "
+          "(2024), https://www.irs.gov/pub/irs-prior/i1065s23--2024.pdf")
 FOREIGN_TAX_LIMIT_CENTS = 30000
 # Criterion 2, items (a)-(h), with what each kind needs reviewed.
 PARTNER_KINDS = {
@@ -90,12 +98,17 @@ def one_month_date(filing_date):
     return raw, moved
 
 
-def _partner_failures(p):
+PARTNER_KINDS_2024 = dict({k: v for k, v in PARTNER_KINDS.items() if k != "domestic_partnership"},
+                          s_corporation=("sole_shareholder",))
+
+
+def _partner_failures(p, tax_year=2025):
+    kinds = PARTNER_KINDS if tax_year == 2025 else PARTNER_KINDS_2024
     kind = p["kind"]
-    if kind not in PARTNER_KINDS:
-        return [f"Partner {p['partner_id']} is not a kind of direct partner the domestic filing exception allows."]
+    if kind not in kinds:
+        return [f"Partner {p['partner_id']} is not a kind of direct partner the {tax_year} domestic filing exception allows."]
     facts = p["facts"]
-    need = PARTNER_KINDS[kind]
+    need = kinds[kind]
     if type(facts) is not dict or set(facts) != set(need):
         raise guided("Schedules K-2 and K-3 (Form 1065) domestic filing exception", "Partner facts",
             f"Partner {p['partner_id']} ({kind}) needs exactly these reviewed facts: {', '.join(need) or 'none'}.",
@@ -106,6 +119,9 @@ def _partner_failures(p):
         if f == "sole_member_kind":
             if v not in _ALLOWED_THROUGH_G or v == "single_member_llc_disregarded":
                 out.append(f"Partner {p['partner_id']}: the disregarded LLC's sole member is not a kind listed in (a) through (f).")
+            elif tax_year == 2024 and v == "s_corporation":
+                out.append(f"Partner {p['partner_id']}: for 2024 an S corporation qualifies only with a sole shareholder, "
+                           "which isn't recorded for an LLC's member; review this partner outside the exception.")
         elif f == "direct_partner_kinds":
             if type(v) is not list or not v:
                 raise guided("Schedules K-2 and K-3 (Form 1065) domestic filing exception", "Partner facts",
@@ -121,10 +137,11 @@ def _partner_failures(p):
 def domestic_filing_exception(q):
     shape(q, ROOT)
     reviewed(q["reviewed"]); ident(q["source_id"])
-    if q["tax_year"] != 2025 or type(q["tax_year"]) is not int:
+    if type(q["tax_year"]) is not int or q["tax_year"] not in (2024, 2025):
         raise guided("Schedules K-2 and K-3 (Form 1065) domestic filing exception", "Tax year",
-            "Only the 2025 domestic filing exception is built.",
-            "Use tax year 2025.")
+            "Only the 2024 and 2025 domestic filing exceptions are built.",
+            "Use tax year 2024 or 2025.")
+    year = q["tax_year"]
     failures = []
     if not _flag(q["domestic_partnership"], "domestic_partnership"):
         failures.append("Only a domestic partnership can use the domestic filing exception.")
@@ -153,7 +170,7 @@ def domestic_filing_exception(q):
                 "Duplicate partner.",
                 "List each partner once.")
         partners[pid] = p
-        failures += [f"Criterion 2: {m}" for m in _partner_failures(p)]
+        failures += [f"Criterion 2: {m}" for m in _partner_failures(p, year)]
         furnished = _date(p["k1_furnished_date"], "Schedule K-1 furnished date")
         notified = None if p["notified_date"] is None else _date(p["notified_date"], "Notification date")
         if notified is None or notified > furnished:
@@ -178,7 +195,8 @@ def domestic_filing_exception(q):
                         + ", ".join(sorted({p for p, _ in early})) + ").")
     met = not failures
     if met:
-        k3_due = [{"partner_id": p, "request_date": d.isoformat(), "schedule_k3_due": one_month_after(d).isoformat()}
+        k3_due = [{"partner_id": p, "request_date": d.isoformat(),
+                   "schedule_k3_due": (one_month_after(d) if year == 2025 else max(filed, one_month_after(d))).isoformat()}
                   for p, d in sorted(late, key=lambda x: (x[1], x[0]))]
         required = "Schedules K-2 and K-3 need not be filed; Schedule K-3 goes only to a partner that asked after the 1-month date."
     else:

@@ -81,8 +81,30 @@ class DomesticFilingExceptionTests(unittest.TestCase):
     def test_entity_level_refusals(self):
         self.assertFalse(domestic_filing_exception(base(qdd_partnership=True))["exception_met"])
         self.assertFalse(domestic_filing_exception(base(domestic_partnership=False))["exception_met"])
-        with self.assertRaisesRegex(WorkpaperError, "Only the 2025"):
-            domestic_filing_exception(base(tax_year=2024))
+        with self.assertRaisesRegex(WorkpaperError, "Only the 2024 and 2025"):
+            domestic_filing_exception(base(tax_year=2023))
+
+    def test_2024_rules(self):
+        # i1065s23 (2024): an S corporation partner needs a sole shareholder, a partnership partner isn't
+        # allowed, and a late request gets Schedule K-3 by the later of the filing date and 1 month after it.
+        with self.assertRaises(WorkpaperError):      # 2024 s_corporation needs the sole_shareholder fact
+            domestic_filing_exception(base(tax_year=2024, form1065_filing_date="2025-03-17"))
+        q = base(tax_year=2024, form1065_filing_date="2025-09-15",
+                 partners=[partner("A", furnished="2025-03-01", notified="2025-03-01"),
+                           partner("B", "s_corporation", {"sole_shareholder": True}, "2025-03-01", "2025-03-01")],
+                 k3_requests=[{"partner_id": "A", "request_date": "2025-08-20", "source_id": "r", "reviewed": True}])
+        r = domestic_filing_exception(q)
+        self.assertTrue(r["exception_met"])
+        self.assertEqual(r["schedule_k3_due"][0]["schedule_k3_due"], "2025-09-20")
+        q["partners"][1]["facts"] = {"sole_shareholder": False}
+        self.assertFalse(domestic_filing_exception(q)["exception_met"])
+        q["partners"][1] = partner("B", "domestic_partnership", {"direct_partner_kinds": ["us_citizen"]},
+                                   "2025-03-01", "2025-03-01")
+        self.assertFalse(domestic_filing_exception(q)["exception_met"])
+        r2 = domestic_filing_exception(dict(q, partners=q["partners"][:1], form1065_filing_date="2025-10-15",
+                                            k3_requests=[{"partner_id": "A", "request_date": "2025-09-20",
+                                                          "source_id": "r", "reviewed": True}]))
+        self.assertEqual(r2["schedule_k3_due"][0]["schedule_k3_due"], "2025-10-20")
 
 
 
