@@ -71,9 +71,15 @@ class Sources(unittest.TestCase):
         page, detail = form1120s_sources.apply({}, {"form_4562": given})
         self.assertEqual(detail["form_4562"]["21"], D("7320.00"))
         self.assertEqual(page["depreciation"], "11463.50")
-        with self.assertRaises(ValueError):
-            form1120s_sources.apply({}, {"form_4562": dict(FORM_4562, listed_property={
-                "placed_2025": [dict(van, section_179="1000")]})})
+        # Section 179 of 1,000 on the van: Part V line 29 1,000 is Form 4562 line 7; line 8 = 5,000 + 1,000;
+        # line 12 = 6,000 (business income 100,000), so page 1 line 14 leaves out all 6,000.
+        page, detail = form1120s_sources.apply({}, {"form_4562": dict(FORM_4562, listed_property={
+            "placed_2025": [dict(van, section_179="1000")]})})
+        self.assertEqual(detail["form_4562"]["12"], D("6000.00"))
+        self.assertEqual(detail["form_4562"]["22"] - detail["form_4562"]["page1_14"], D("6000.00"))
+        with self.assertRaises(ValueError):   # section 179 on listed property needs the section 179 review
+            form1120s_sources.apply({}, {"form_4562": {"reviewed": True, "assets": FORM_4562["assets"],
+                                                        "listed_property": {"placed_2025": [dict(van, section_179="1000")]}}})
 
     def test_entered_line_refused(self):
         with self.assertRaisesRegex(ValueError, "don't enter it too"):

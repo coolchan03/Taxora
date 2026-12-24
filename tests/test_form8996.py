@@ -71,3 +71,4 @@ class InTheForm1065Return(unittest.TestCase):
         q["schedule_b"]["answers"]["25_amount"] = "5.00"
         with self.assertRaises(WorkpaperError):
             build(q)
+

@@ -580,18 +580,16 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     (l) Schedule K-3 Part XIII lines 1-5 sum the asset-by-asset shares the preparer allocates
     (section 704(c) and the partnership agreement aren't applied here); Part IX Worksheet A is
     accepted only for a foreign corporation partner, the one foreign kind the Part IX module has.
-    (m) Form 4562 Part V listed property now reaches the Form 1120-S sources (line 28 to line 21 and
-    page 1 line 14, `form1120s_sources._listed_property`); section 179 on listed property (Part V
-    line 29 to line 7, inside the line 12 limit) is refused there, because the line 7 and line 8
-    fields of `taxora/corporate_4562.py` would have to be reworked. Fix: carry line 29 into the
-    Part I line 7/8 computation in corporate_4562._part_one, then lift the refusal;
+    (m) Form 4562 Part V listed property reaches the Form 1120-S sources (line 28 to line 21, line 29
+    to line 7 inside the line 8 and line 12 limits, `form1120s_sources._listed_property` and
+    `corporate_4562._part_one(listed=...)`); line 2 counts the business-use cost (column (d) x
+    column (c)) of 2025 listed property used more than 50% in a qualified business use;
     (n) checklist 5.7's other modifications (Regulations 301.6225-2(d)(4)-(10): closing agreements,
     specified passive activity losses, qualified investment entities, treaties and others) need
     the regulation text; www.ecfr.gov is refused by this session's network settings. Fix: allow
     www.ecfr.gov (or pin the regulation text another way), then build each modification with the
     regulation's examples as tests.
-    Still open from S-1: (c) section 179 on listed property (item (m)); (d) Schedule B-1 (Form
-    1120-S), an identification list; (f) header items A, B, C, E, G, H and J (UI-LATER).
+    Still open from S-1: (d) Schedule B-1 (Form 1120-S), an identification list; (f) header items A, B, C, E, G, H and J (UI-LATER).
 
 S-2. **Partnership niche items (checklist 5.4, 5.6, 5.7): stopped partway on 2026-12-17.** Alex
     asked to merge the personal work and do the niche items, then asked to save everything and stop.
