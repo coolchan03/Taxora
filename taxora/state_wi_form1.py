@@ -17,7 +17,8 @@ Refused: part-year and nonresident (Form 1NPR), unreviewed input, unknown status
 entered, married couple credit unless joint, any credit on lines 13-20 or 30-35 with the $24,000 retirement subtraction (SB 16),
 school property tax credit with the veterans credit.
 Entered, not computed: Schedule I total, Schedule CR credits, use tax, donations, other penalties, farmland, homestead (Schedule H
-is its own workpaper), repayment and veterans credits, Schedule U interest.
+is its own workpaper), repayment and veterans credits, Schedule U interest (unless Schedule U is given as
+schedule_u, state_wi_schedule_u).
 """
 import json
 from decimal import Decimal
@@ -125,7 +126,7 @@ def compute_form1(*, filing_status, federal_agi, exemptions, schedule_i="0", add
                   earned_income_credit=None, farmland_schedule_fc="0", farmland_schedule_fca="0", repayment_credit="0",
                   homestead_credit="0", veterans_property_tax_credit="0", schedule_cr_refundable="0", previously_paid="0",
                   previously_refunded="0", other_refundable="0", applied_to_next_year="0", underpayment_interest="0",
-                  claimed_as_dependent=False, earned_income="0", part_year_or_nonresident=False, reviewed=False):
+                  claimed_as_dependent=False, earned_income="0", part_year_or_nonresident=False, schedule_u=None, reviewed=False):
     require_state_package("WI")
     p = "Wisconsin Form 1"
     check_common(p, reviewed=reviewed, part_year_or_nonresident=part_year_or_nonresident,
@@ -200,6 +201,14 @@ def compute_form1(*, filing_status, federal_agi, exemptions, schedule_i="0", add
                          "13-20 or 30-35.")
     l["37"] = l["28"] + l["29"] + refundable + l["36"]
     l["39"] = l["37"] - l["38"]
+    if schedule_u is not None:
+        from taxora.state_wi_schedule_u import compute_schedule_u
+        given = dict(schedule_u)
+        if a("line 44", underpayment_interest) or {"net_tax", "refundable_credits", "withholding"} & set(given):
+            raise ValueError(f"{p}: Schedule U takes lines 1, 2 and 5 from Form 1 and fills line 44; clear the typed interest.")
+        l["schedule_u"] = compute_schedule_u(net_tax=str(l["22"]), refundable_credits=str(refundable),
+                                             withholding=str(l["28"]), **given)
+        underpayment_interest = str(l["schedule_u"]["interest"])
     sch.settle(p, l, "27", "39", ("40", "41", "42", "43", "44", "45"), applied_to_next_year, underpayment_interest)
     sch.typed(l, "15", "16", "25", blind_worker_expenses, school_property, retirement_penalty)
     for name, found in (("schedule_ad", ad), ("schedule_sb", sb), ("schedule_os", osc), ("schedule_wi2441", care)):
