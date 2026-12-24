@@ -121,7 +121,7 @@ def calculate(q, expected_digest):
             "s_corp_c_corp_3_years applies only to an S corporation.",
             "Remove s_corp_c_corp_3_years for a filer that is not an S corporation.")
     props, ids, review = [], set(), []
-    total = {"30": 0, "31": 0, "6": 0, "4684_33": 0}
+    total = {"30": 0, "31": 0, "6": 0, "4684_33": 0, "unrecaptured": 0}
     for p in rows(q["properties"], 400):
         shape(p, PROPERTY)
         pid = ident(p["property_id"])
@@ -231,6 +231,11 @@ def calculate(q, expected_digest):
         total["30"] += l24
         total["31"] += recap
         total["4684_33" if p["casualty_or_theft"] else "6"] += l24 - recap
+        if sec == "1250" and not p["casualty_or_theft"] and l24 > recap:
+            # Unrecaptured section 1250 gain from business assets (2025 i1065 line 9c; i1120s line 8c):
+            # "for each section 1250 property ... for which you had an entry in Form 4797, Part I. Subtract
+            # Form 4797, line 26g, from the smaller of line 22 or line 24." Part III takes no installment sales.
+            total["unrecaptured"] += max(0, min(l22, l24) - lines["26g"])
         props.append({"property_id": pid, "description": p["description"].strip(), "section": sec,
                       "date_acquired": acquired.isoformat(), "date_sold": sold.isoformat(),
                       "lines": {k: (None if v is None else usd(v)) for k, v in lines.items()}})
@@ -257,6 +262,7 @@ def calculate(q, expected_digest):
             "summary": {"30": usd(total["30"]), "31": usd(total["31"]),
                         "32": usd(total["30"] - total["31"])},
             "form_4797_line_13": usd(total["31"]), "form_4797_line_6": usd(total["6"]),
+            "unrecaptured_1250_business_assets": usd(total["unrecaptured"]),
             "form_4684_line_33": usd(total["4684_33"]), "captions": CAPTIONS, "review": review,
             "source": SOURCE if tax_year == 2025 else f"{tax_year} Form 4797 Part III and Part IV; {tax_year} Instructions for Form 4797"}
 

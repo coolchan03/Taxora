@@ -100,3 +100,21 @@ class Part3(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UnrecapturedSection1250(unittest.TestCase):
+    def test_business_asset_amount(self):
+        # Smaller of line 22 (3,000) or line 24 (5,000), less line 26g.
+        self.assertEqual(run(q([prop("BLDG", "1250", B1250)]))["unrecaptured_1250_business_assets"], "2000.00")
+        self.assertEqual(run(q([prop("BLDG", "1250", B1250)], filer="corporation"))
+                         ["unrecaptured_1250_business_assets"], "1600.00")     # 26g includes 26f of 400
+        self.assertEqual(run(q([prop("BLDG", "1250", B1250, casualty_or_theft=True),
+                                prop("EQ", "1245", {})]))["unrecaptured_1250_business_assets"], "0.00")
+
+    def test_form_1120s_line_8c_check(self):
+        from decimal import Decimal
+        from taxora.form1120s_return import check_line_8c
+        m = run(q([prop("BLDG", "1250", B1250)], filer="s_corporation"))
+        check_line_8c(Decimal("2500"), m)
+        with self.assertRaisesRegex(WorkpaperError, "line 8c"):
+            check_line_8c(Decimal("1999.99"), m)
