@@ -34,6 +34,7 @@ SUBTRACTION_CAP = ((125000, 8500), (130000, 6800), (135000, 5100), (140000, 3400
 
 
 def tax(amount):
+    require_state_package("OR")
     a = max(Decimal(amount), ZERO)
     for top, base, rate, over in SCHEDULE:
         if top is None or a <= top:
@@ -41,6 +42,7 @@ def tax(amount):
 
 
 def federal_tax_cap(federal_taxable_income):
+    require_state_package("OR")
     fti = Decimal(federal_taxable_income)
     for below, cap in SUBTRACTION_CAP:
         if fti < below:

@@ -37,6 +37,7 @@ NR_SIGNED = ("3", "4", "5", "6", "7", "8")
 
 
 def tax(amount):
+    require_state_package("WV")
     a = max(Decimal(amount), ZERO)
     for below, base, rate, over in SCHEDULE:
         if below is None or a < below:

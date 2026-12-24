@@ -49,6 +49,7 @@ PAYMENTS = ("29", "30", "31", "32", "33", "35", "40", "42")
 
 
 def tax(amount):
+    require_state_package("CA")
     a = max(Decimal(amount), ZERO)
     for top, base, rate, over in SCHEDULE:
         if top is None or a <= top:

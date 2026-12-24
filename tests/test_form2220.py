@@ -265,7 +265,9 @@ class ShortYearTests(unittest.TestCase):
         for ends, dues in (("2025-07-31", ["2025-04-15", "2025-06-15", "2025-09-15"]),
                            ("2025-08-31", ["2025-04-15", "2025-06-15", "2025-10-15"]),
                            ("2025-12-03", ["2025-04-15", "2025-06-15", "2025-09-15", "2026-02-15"]),
-                           ("2025-10-01", ["2025-04-15", "2025-06-15", "2025-09-15", "2025-12-15"])):
+                           ("2025-10-01", ["2025-04-15", "2025-06-15", "2025-09-15", "2025-12-15"]),
+                           # All four dates fall inside a year ending December 20: no fifth.
+                           ("2025-12-20", ["2025-04-15", "2025-06-15", "2025-09-15", "2025-12-15"])):
             with self.subTest(ends=ends):
                 self.assertEqual(self.short("termination", "2025-01-01", ends)["9"], dues)
 
@@ -301,6 +303,8 @@ class ShortYearTests(unittest.TestCase):
                    {"short_year": "initial", "tax_year_begins": "2025-03-05", "tax_year_ends": "2025-11-20"},
                    {"short_year": "termination", "tax_year_begins": "2025-02-10", "tax_year_ends": "2025-09-30"},
                    {"short_year": "termination", "annualized": {}, "tax_year_ends": "2025-09-30"},
+                   {"short_year": "initial", "tax_year_begins": "2025-03-01",
+                    "prior_year": {"tax": "12000", "full_12_months": True}},
                    {"short_year": "termination", "tax_year_ends": "2025-09-30", "large_corporation": True,
                     "prior_year": {"tax": "1000", "full_12_months": True}}):
             with self.subTest(kw=kw), self.assertRaises(Form2220Error):
