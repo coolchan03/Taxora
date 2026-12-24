@@ -631,7 +631,11 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     the 1065. Part I check boxes for the 1120-S (`k2k3.part_i_1120s`, `k2.part1`): box 12 is reserved
     on K-2 and is Form 8865 information on K-3; box 7 checked on K-2 must be checked on K-3 (the
     instructions' own sentence); box 11 names no attachment, so only the review is required.
-    Still open from S-1: (d) Schedule B-1 (Form 1120-S), an identification list; (f) header items A, B, C, E, G, H and J (UI-LATER).
+    (r) Schedule B-1 (Form 1120-S) (Rev. 12-2020, pinned as f1120ssb) is filled from the shareholders'
+    K-1 items F2 and F3 when Schedule B question 3 is Yes (`taxora/form1120s_schedule_b1.py`); a
+    grantor trust or QSST with an EIN-shaped column (d) number is refused (the instructions call for
+    the individual's SSN). The reference archive manifest needs f1120ssb.pdf added.
+    Still open from S-1: (f) header items A, B, C, E, G, H and J (UI-LATER).
 
 S-2. **Partnership niche items (checklist 5.4, 5.6, 5.7): stopped partway on 2026-12-17.** Alex
     asked to merge the personal work and do the niche items, then asked to save everything and stop.
