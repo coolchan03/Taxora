@@ -35,8 +35,9 @@ class IA2210(unittest.TestCase):
         self.assertEqual(self.f(line1="10000", prior_year_tax="4000", prior_year_agi="150000")["7"], 4000)
         self.assertEqual(self.f(line1="10000", line5="9000")["26"], 0)   # 8 not more than 5
         self.assertEqual(self.f(line1="10000", farmer=True, farmer_exempt=True)["26"], 0)
-        with self.assertRaisesRegex(ValueError, "IA 2210F"):
-            self.f(line1="10000", farmer=True)
+        # Not exempt: IA 2210F. 66.7% of 10,000 = 6,670, nothing paid, 105 days to April 30: 6,670 x 105 x .00027397 = 191.87
+        r = self.f(line1="10000", farmer=True)
+        self.assertEqual((r["form"], r["6"], r["9"], r["26"]), ("IA 2210F", 6670, 105, 192))
 
     def test_late_payment_and_fewer_installments(self):
         r = self.f(line1="10000", line29="9000", regular_method={"estimated_payments": ["2250", "0", "2250", "2250"],
@@ -63,6 +64,20 @@ class IA2210(unittest.TestCase):
         r = compute("IA IA 1040", {"filing_status": "single", "federal_agi": "200000", "federal_taxable_income": "185000",
                                    "reviewed": "1", "ia2210.regular_method.withheld.a": "0"})
         self.assertEqual(r["35"], r["ia2210"]["26"])
+
+
+
+@unittest.skipUnless(release_scope.states_active(), "state packages off")
+class IA2210F(unittest.TestCase):
+    def test_farmers_and_fishers(self):
+        from taxora.state_ia_2210 import compute_ia2210f
+        r = compute_ia2210f(line1="10000", line7="2000", prior_year_tax="5000", payment_date="2026-02-14")
+        # 6 = the smaller of 6,670 and 5,000; 8 = 3,000; 30 days: 3,000 x 30 x .00027397 = 24.66
+        self.assertEqual((r["6"], r["8"], r["9"], r["10"]), (5000, 3000, 30, 25))
+        self.assertEqual(compute_ia2210f(line1="10000", paid_by_march_1=True)["10"], 0)
+        self.assertEqual(compute_ia2210f(line1="10000", line7="7000")["10"], 0)
+        with self.assertRaisesRegex(ValueError, "before January 15"):
+            compute_ia2210f(line1="10000", payment_date="2025-12-31")
 
 
 if __name__ == "__main__":

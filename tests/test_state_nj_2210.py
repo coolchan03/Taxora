@@ -55,3 +55,52 @@ class FormNJ2210(unittest.TestCase):
         r = entry_states.compute("NJ NJ-1040", {"filing_status": "single", "wages": "200000", "reviewed": "1",
                                                 "nj2210.estimated_payments.A": "1000"})
         self.assertEqual((r["nj2210"]["6A"] >= 1000, r["52"]), (True, r["nj2210"]["19"]))
+
+
+@unittest.skipUnless(release_scope.states_active(), "state packages off")
+class NJ2210Option2(unittest.TestCase):
+    def setUp(self):
+        from taxora.state_nj_2210 import compute_nj2210
+        self.f = compute_nj2210
+
+    def test_months_or_fractions(self):
+        # 4a = 8,000, 2,000 a quarter. June's 2,000 paid July 20: June 15 to July 20 is one month and a fraction = 2 months
+        # at 10.75% / 12 = 35.83
+        r = self.f(line1="10000", estimated_payments=["2000", "0", "2000", "2000"], later_payments=[["2025-07-20", "2000"]])
+        self.assertEqual((r["option"], r["opt2_B"]["interest"], r["19"]), (2, D("35.83"), 36))
+        self.assertEqual(r["6C"], 4000)   # the July payment counts in the next column on line 6
+
+    def test_rate_change_and_open_to_april_15(self):
+        r = self.f(line1="10000", later_payments=[["2026-04-15", "1"]])
+        # A: 9 months at 10.75% and 3 at 10% on 2,000 = 211.25; B 7 + 3 = 175.42; C 4 + 3 = 121.67; D 3 at 10% = 50.00
+        self.assertEqual([r["opt2_" + c]["interest"] for c in "ABCD"], [D("211.25"), D("175.42"), D("121.67"), D("50.00")])
+        self.assertEqual(r["19"], 558)    # Option 1 gives 560 on the same facts
+        with self.assertRaisesRegex(ValueError, "later_payments"):
+            self.f(line1="10000", late_payments=True)
+
+
+@unittest.skipUnless(release_scope.states_active(), "state packages off")
+class NJ2210NR(unittest.TestCase):
+    def test_on_the_nj1040nr(self):
+        from taxora.state_nj_1040nr import compute_1040nr
+        base = dict(filing_status="single", income_everywhere={"15": "300000"}, income_new_jersey={"15": "200000"},
+                    withholding="1000", reviewed=True)
+        plain = compute_1040nr(**base)
+        r = compute_1040nr(**base, nj2210nr={})
+        self.assertEqual((r["nj2210nr"]["form"], r["nj2210nr"]["1"], r["nj2210nr"]["2"]), ("NJ-2210NR", plain["47"], 1000))
+        self.assertEqual((r["48"], r["49"]), (r["nj2210nr"]["19"], plain["49"] + r["nj2210nr"]["19"]))
+        with self.assertRaisesRegex(ValueError, "not both"):
+            compute_1040nr(**base, estimate_interest="5", nj2210nr={})
+
+
+@unittest.skipUnless(release_scope.states_active(), "state packages off")
+class NJ2210OnNJ1041(unittest.TestCase):
+    def test_fiduciary_return(self):
+        from taxora.state_nj_1041 import compute_nj1041
+        base = dict(income={"6": "300000"}, payments={"37": "1000"}, reviewed=True)
+        plain = compute_nj1041(**base)
+        r = compute_nj1041(**base, nj2210={})
+        self.assertEqual((r["nj2210"]["1"], r["nj2210"]["2"]), (plain["31"], 1000))
+        self.assertEqual((r["32"], r["33"], r["39"]), (r["nj2210"]["19"], plain["33"] + r["nj2210"]["19"], plain["39"] + r["nj2210"]["19"]))
+        with self.assertRaisesRegex(ValueError, "not both"):
+            compute_nj1041(income={"6": "300000"}, payments={"37": "1000", "32": "5"}, nj2210={}, reviewed=True)

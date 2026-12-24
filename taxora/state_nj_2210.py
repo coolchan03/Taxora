@@ -18,11 +18,14 @@ instructions).
   .025 (the rates in effect, 10.75% to January 15, 2026 and 10.00% after) when E is positive; 19 = all of G, to
   NJ-1040 line 52.
 Readings: whole dollars on Parts I and II and on line 19; column G to the cent.
-Refused: estimated payments not made on time (Option 2, interest each month or fraction at the schedule's rates, is
-  not built); fiscal years.
+  Option 2 (payments after a due date): interest on each line 12 underpayment from the date it was incurred to the
+  date it was satisfied or April 15, 2026 (the June installment was due June 16, 2025), for each month or fraction, at 10.75% a year for months starting before
+  January 15, 2026 and 10.00% after; payments go to the earliest underpayment on their own dates.
+Refused: fiscal years.
 Entered, not computed: the 2024 tax, estimated payments for each period, withholding actually withheld, and the taxes
   the exception worksheets give (worksheet II line 6, III line 8 and IV line 4).
 """
+from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora._state_lines import ZERO, nonneg, whole
@@ -34,10 +37,71 @@ MULTIPLIER = (Decimal("0.018"), Decimal("0.027"), Decimal("0.036"), Decimal("0.0
 PRIOR = (Decimal("0.25"), Decimal("0.50"), Decimal("0.75"), Decimal(1))
 ANNUAL = (Decimal("0.20"), Decimal("0.40"), Decimal("0.60"))
 CENT = Decimal("0.01")
+DUE = (date(2025, 4, 15), date(2025, 6, 16), date(2025, 9, 15), date(2026, 1, 15))   # June 15, 2025 was a Sunday
+LAST, RATE_CHANGE = date(2026, 4, 15), date(2026, 1, 15)
 
 
 def _n(label, v):
     return nonneg(_P, label, "0" if v in (None, "") else str(v))
+
+
+def _day(label, v):
+    if isinstance(v, date):
+        return v
+    try:
+        return date.fromisoformat(str(v).strip())
+    except ValueError:
+        raise ValueError(f"{_P} {label}: give the date as YYYY-MM-DD.") from None
+
+
+def _add_month(d):
+    y, m = (d.year + 1, 1) if d.month == 12 else (d.year, d.month + 1)
+    for day in (d.day, 30, 29, 28):
+        try:
+            return date(y, m, day)
+        except ValueError:
+            continue
+
+
+def _months_interest(amount, start, end):
+    """Each month or fraction from start to end, at the rate in effect when the month begins."""
+    total, s = ZERO, start
+    while s < end:
+        rate = Decimal("0.1075") if s < RATE_CHANGE else Decimal("0.10")
+        total += amount * rate / 12
+        s = _add_month(s)
+    return total.quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def _option2(l, five, timely, later, tests):
+    events = [(DUE[i], 0, i, timely[i]) for i in range(4)] + [(w, -1, None, a) for w, a in later]
+    open_under, pieces, credit = [], {c: [] for c in COLS}, ZERO
+    for when, _o, i, amount in sorted(events, key=lambda e: (e[0], e[1])):
+        for row in open_under:
+            take = min(row[1], amount)
+            if take:
+                pieces[COLS[row[0]]].append((when, take))
+                row[1] -= take
+                amount -= take
+        credit += amount
+        if i is not None:
+            covered = min(credit, five[i])
+            credit -= covered
+            if five[i] - covered:
+                open_under.append([i, five[i] - covered])
+    for row in open_under:
+        if row[1]:
+            pieces[COLS[row[0]]].append((LAST, row[1]))
+    total = ZERO
+    for i, c in enumerate(COLS):
+        met = next((line for line, values in tests.items() if i < len(values) and l["14" + c] >= values[i]), None)
+        rows = [(paid, amount, _months_interest(amount, DUE[i], min(paid, LAST))) for paid, amount in pieces[c]]
+        part = ZERO if met else sum((r[2] for r in rows), ZERO)
+        l["opt2_" + c] = {"pieces": rows, "interest": part, "exception": f"Exception {met - 14}" if met and rows else None}
+        total += part
+    l["option"] = 2
+    l["19"] = l["penalty"] = total.quantize(Decimal(1), rounding=ROUND_HALF_UP)
+    return l
 
 
 def _columns(label, values, n=4):
@@ -53,10 +117,11 @@ def _columns(label, values, n=4):
 
 
 def compute_nj2210(*, line1, line2="0", prior_year_tax=None, farmer=False, estimated_payments=None, withheld=None,
-                   late_payments=False, exception2_tax=None, exception3_tax=None, exception4_tax=None):
+                   late_payments=False, later_payments=None, exception2_tax=None, exception3_tax=None, exception4_tax=None):
     """estimated_payments: four amounts paid by each due date; withheld: four amounts of the line 2 total (optional);
     exception2_tax: worksheet II line 6; exception3_tax and exception4_tax: three amounts (worksheet III line 8 and IV
-    line 4). late_payments: True when any estimated payment was made after its due date (refused: Option 2)."""
+    line 4). later_payments: [[date, amount], ...] paid after a due date, figured by Option 2 (late_payments=True without
+    them is refused)."""
     require_state_package("NJ")
     l = {"1": _n("line 1", line1), "2": _n("line 2", line2)}
     l["3"] = l["1"] - l["2"]
@@ -64,8 +129,13 @@ def compute_nj2210(*, line1, line2="0", prior_year_tax=None, farmer=False, estim
     if l["3"] < 400:
         l["exception"] = "line 3 is less than $400"
         return l
-    if late_payments:
-        raise ValueError(f"{_P}: payments made after their due dates need Option 2 (interest by the month), which is not built.")
+    later = sorted(([_day("later payment", p[0]), _n("later payment", p[1])] for p in (list(x) for x in later_payments or ())),
+                   key=lambda p: p[0])
+    if late_payments and not later:
+        raise ValueError(f"{_P}: for payments made after their due dates (Option 2), list them with their dates as later_payments.")
+    for when, _a in later:
+        if not DUE[0] < when <= LAST:
+            raise ValueError(f"{_P}: a later payment falls after {DUE[0]} and by {LAST}.")
     l["4a"] = whole(l["1"] * (Decimal(2) / 3 if farmer else Decimal("0.80")))
     if prior_year_tax not in (None, ""):
         l["4b"] = _n("line 4b", prior_year_tax)
@@ -83,6 +153,9 @@ def compute_nj2210(*, line1, line2="0", prior_year_tax=None, farmer=False, estim
         h = whole(l["2"] / 4)
         held = [h, h, h, l["2"] - 3 * h]
     six = [e + h for e, h in zip(estimates, held)]
+    for when, amount in later:
+        if when <= DUE[3]:
+            six[next(i for i in range(4) if when <= DUE[i])] += amount
     prev11 = prev12 = prev13 = ZERO
     for i, c in enumerate(COLS):
         l["5" + c], l["6" + c], l["7" + c] = five[i], six[i], prev13
@@ -108,6 +181,8 @@ def compute_nj2210(*, line1, line2="0", prior_year_tax=None, farmer=False, estim
     for line, values in tests.items():
         for i, v in enumerate(values):
             l[f"{line}{COLS[i]}"] = v
+    if later:
+        return _option2(l, five, [e + h for e, h in zip(estimates, held)], later, tests)
     # Option 1.
     total, balance = ZERO, ZERO
     for i, c in enumerate(COLS):

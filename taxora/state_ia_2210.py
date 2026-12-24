@@ -15,9 +15,13 @@ Sources (pinned in data/ia-2025-sources-sha256.json): m4399.pdf (the 2025 IA 221
   payment date or 12/31/2025; 23b = the days from the later of 1/1/2026 and the due date through and including the
   payment date or 4/30/2026; 24 = .00027397 a day (10% a year in 2025 and 2026); 26 = all of line 25 (IA 1040 line 35).
 Readings: lines 1-17 and 26 in whole dollars, each part of line 24 to the cent; the day counts include both ends,
-  which is what the short method's .0667122 (an average of 243.5 days) gives.
-Refused: farmers and fishers who are not exempt (IA 2210F, not built here); the short method with late or unequal
-  estimates.
+  which is what the short method's .0667122 (an average of 243.5 days) gives. IA 2210F line 9 counts "from January 15
+  to" the payment date, so it does not count January 15 itself.
+IA 2210F (m4398.pdf), farmers and fishers with two-thirds of gross income from farming or fishing: 1-3 as above;
+  4 = 66.7% of 3; 5 = the 2024 tax less its credits; 6 = the smaller of 4 and 5; 7 = withholding and amounts paid or
+  credited by January 15, 2026; 8 = 6 - 7; 9 = the days from January 15, 2026 to the payment date or April 30, 2026;
+  10 = .00027397 x 9 x 8. No penalty when the return is filed and the tax paid by March 1, 2026.
+Refused: the short method with late or unequal estimates.
 Entered, not computed: the 2024 tax and AGI, the Schedule AI installments and the payment dates.
 """
 from datetime import date
@@ -55,8 +59,8 @@ def _day(label, v):
 
 
 def compute_ia2210(*, line1, line2="0", line5="0", line29="0", prior_year_tax=None, prior_year_agi="0",
-                   married_filing_separately=False, farmer=False, farmer_exempt=False, installments=4,
-                   short_method=None, regular_method=None):
+                   married_filing_separately=False, farmer=False, farmer_exempt=False, farmer_paid_by_january_15=None,
+                   farmer_payment_date=None, installments=4, short_method=None, regular_method=None):
     """short_method: {"equal_payments", "full_payment", "full_payment_date"}; regular_method: {"estimated_payments": four
     amounts paid on their due dates, "withheld": four amounts, "later_payments": [[date, amount], ...],
     "annualized_installments": four line 18 amounts}."""
@@ -69,8 +73,9 @@ def compute_ia2210(*, line1, line2="0", line5="0", line29="0", prior_year_tax=No
         if farmer_exempt:
             l["exception"] = "farmer or fisher"
             return l
-        raise ValueError(f"{_P}: a farmer or fisher who did not file and pay by March 1, 2026 or pay the estimate by "
-                         "January 15, 2026 uses Form IA 2210F; enter its penalty on IA 1040 line 35.")
+        return compute_ia2210f(line1=line1, line2=line2, line7=farmer_paid_by_january_15 if farmer_paid_by_january_15 not in (None, "")
+                               else _n("line 5", line5) + _n("line 29", line29), prior_year_tax=prior_year_tax,
+                               payment_date=farmer_payment_date)
     l["3"] = max(ZERO, l["1"] - l["2"])
     if l["3"] < 200:
         return l
@@ -181,4 +186,32 @@ def compute_ia2210(*, line1, line2="0", line5="0", line29="0", prior_year_tax=No
             l["25_" + c] += l[f"24a_{c}_{k}"] + l[f"24b_{c}_{k}"]
         total += l["25_" + c]
     l["26"] = l["penalty"] = whole(total)
+    return l
+
+
+def compute_ia2210f(*, line1, line2="0", line7="0", prior_year_tax=None, paid_by_march_1=False, payment_date=None):
+    """IA 2210F. payment_date: when line 8 was paid (blank: April 30, 2026)."""
+    require_state_package("IA")
+    p = "Iowa IA 2210F"
+    l = {"1": _n("line 1", line1), "2": _n("line 2", line2), "form": "IA 2210F"}
+    l["10"] = l["26"] = l["penalty"] = ZERO
+    if paid_by_march_1:
+        l["exception"] = "filed and paid by March 1, 2026"
+        return l
+    l["3"] = max(ZERO, l["1"] - l["2"])
+    l["4"] = whole(l["3"] * Decimal("0.667"))
+    if prior_year_tax not in (None, ""):
+        l["5"] = _n("line 5", prior_year_tax)
+        l["6"] = min(l["4"], l["5"])
+    else:
+        l["6"] = l["4"]
+    l["7"] = _n("line 7", line7)
+    l["8"] = max(ZERO, l["6"] - l["7"])
+    if not l["8"]:
+        return l
+    paid = LAST if payment_date in (None, "") else min(LAST, _day("payment date", payment_date))
+    if paid < date(2026, 1, 15):
+        raise ValueError(f"{p} line 9: the payment date falls before January 15, 2026.")
+    l["9"] = (paid - date(2026, 1, 15)).days
+    l["10"] = l["26"] = l["penalty"] = whole(l["8"] * l["9"] * DAILY)
     return l

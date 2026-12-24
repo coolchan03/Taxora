@@ -14,7 +14,8 @@ Refused: unreviewed input, unknown status, negative amounts, a column B entry fo
 Entered, not computed: income lines by column, 28b, lines 31-37c other than medical, 43-45, 48, 50-56, 60-61F. Deductions
 and credits for part-year nonresidents must be entered already prorated, except line 30.
 Schedules NJ-BUS-1 and NJ-BUS-2 give column A of lines 18, 20, 23, 24 and line 35 (state_nj_schedules).
-Not built: Part III business allocation, NJ-NR-A, Form NJ-2210NR.
+Not built: Part III business allocation, NJ-NR-A. Line 48 is computed from Form NJ-2210NR (the NJ-2210 arithmetic,
+state_nj_2210) when given as nj2210nr.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -72,7 +73,7 @@ def compute_1040nr(*, filing_status, income_everywhere, income_new_jersey, month
                    medical_expenses="0", msa="0", se_health="0", alimony_paid="0", other_deductions="0",
                    credits="0", estimate_interest="0", withholding="0", estimated_payments="0",
                    other_payments="0", apply_to_next_year="0", donations="0", whole_year_income=None, business_schedule=None,
-                   reviewed=False):
+                   nj2210nr=None, reviewed=False):
     require_state_package("NJ")
     gate_inputs(_P, reviewed, False)
     schedule = business_schedules(_P, business_schedule) if business_schedule else {}
@@ -137,6 +138,17 @@ def compute_1040nr(*, filing_status, income_everywhere, income_new_jersey, month
     l["49"] = l["47"] + l["48"]
     l["50"], l["51"] = n("50", withholding), n("51", estimated_payments)
     l["57"] = l["50"] + l["51"] + detail(_P, "52-56", other_payments, ("52", "53", "54", "55", "56"), l)
+    if nj2210nr is not None:
+        from taxora.state_nj_2210 import compute_nj2210
+        given = {**nj2210nr}
+        if set(given) & {"line1", "line2"}:
+            raise ValueError("New Jersey NJ-2210NR takes its tax and payments from this NJ-1040NR.")
+        if l["48"]:
+            raise ValueError(f"{_P} line 48: enter the interest or the NJ-2210NR, not both.")
+        held = l["50"] + sum((l.get(k, ZERO) for k in ("52", "53", "54", "55", "56")), ZERO)
+        l["nj2210nr"] = {**compute_nj2210(line1=l["47"], line2=held, **given), "form": "NJ-2210NR"}
+        l["48"] = l["nj2210nr"]["penalty"]
+        l["49"] = l["47"] + l["48"]
     l["58"], l["59"] = max(ZERO, l["49"] - l["57"]), max(ZERO, l["57"] - l["49"])
     l["60"], l["61"] = n("60", apply_to_next_year), detail(
         _P, "61", donations, tuple("61" + c for c in "abcdef"), l)
@@ -148,3 +160,8 @@ def compute_1040nr(*, filing_status, income_everywhere, income_new_jersey, month
     if schedule:
         l["schedule_bus"] = schedule
     return l
+
+
+from taxora.state_nj_nj1040 import ENTRY_TABLES as _NJ1040_TABLES  # noqa: E402
+
+ENTRY_TABLES = {**ENTRY_TABLES, "nj2210nr": _NJ1040_TABLES["nj2210"]}

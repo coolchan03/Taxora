@@ -8,7 +8,8 @@ Sources (pinned in data/ct-2025-sources-sha256.json): ct-1041_1225.pdf, ct-1041-
 Readings: percentages are kept to 0.01%, the largest share takes the rounding; CT-1041FA Part 2 column 3 is filled for every beneficiary.
 Refused: unreviewed input, more than four beneficiaries or two jurisdictions, Connecticut source amounts missing where Part 3 is needed, the
   jurisdiction credit on a nonresident return, credits above the tax, line 15 above the overpayment.
-Entered, not computed: Schedule I (minimum tax), CT-IT Credit, CT-2210, penalty and interest. Not built: CT-1041 ESBT, CT-1041 K-1.
+Entered, not computed: Schedule I (minimum tax), CT-IT Credit, penalty and interest; line 22 unless Form CT-2210 is given as
+ct2210 (state_ct_2210: line 1 = line 9, 3 = line 10, 3a = the PE tax credit on line 12a). Not built: CT-1041 ESBT, CT-1041 K-1.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -43,7 +44,7 @@ ENTRY_CAPTIONS = {"adjustments": "Schedule A fiduciary adjustments", "fiduciary_
 
 def compute_ct1041(*, residency="resident", federal_taxable_income="0", adjustments=None, beneficiaries=(), fiduciary_income=0, fiduciary_pe_credit=0,
                    connecticut_sources=None, noncontingent=None, residency_portion=None, jurisdictions=(), jurisdiction_loss=0, taxes=None, payments=None,
-                   reviewed=False):
+                   ct2210=None, reviewed=False):
     require_state_package("CT")
     p = "Connecticut CT-1041"
     if not reviewed:
@@ -167,8 +168,16 @@ def compute_ct1041(*, residency="resident", federal_taxable_income="0", adjustme
         raise ValueError(f"{p} line 15 cannot be more than the overpayment.")
     s["18"] = s.total("16", "14 -15")
     s.total("19", "9 -13", least=0)
+    form2210 = None
+    if ct2210 is not None:
+        from taxora.state_ct_2210 import compute_ct2210
+        given = dict(ct2210)
+        if s("22") or {"line1", "withholding", "pe_credit"} & set(given):
+            raise ValueError(f"{p}: Form CT-2210 takes lines 1, 3 and 3a from this return and fills line 22.")
+        form2210 = compute_ct2210(line1=str(s["9"]), withholding=str(s("10")), pe_credit=str(s["12a"]), **given)
+        s["22"] = form2210["17"]
     s.total("23", "19 20 21 22")
-    out = {**s, **a, **d}
+    out = {**s, **a, **d, **({"ct_2210": form2210} if form2210 else {})}
     if shares or a["a13"] or fraction is not None:
         out["schedule_1041b"] = dict(b)
     if c:
@@ -176,3 +185,8 @@ def compute_ct1041(*, residency="resident", federal_taxable_income="0", adjustme
     if f:
         out["schedule_1041fa"] = dict(f)
     return out
+
+
+from taxora.state_ct_1040 import ENTRY_TABLES as _CT1040_TABLES  # noqa: E402
+
+ENTRY_TABLES = {**ENTRY_TABLES, "ct2210": _CT1040_TABLES["ct2210"]}
