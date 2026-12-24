@@ -88,6 +88,23 @@ class Form3800CorporateTests(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaisesRegex(CorporateCreditError, msg):
                 sj(form_3800={"part1_line6": "1.00", **bad})
 
+    def test_form_8810_allowed_passive_credit_on_line_3(self):
+        # Tax 21,000 (under $25,000, so line 13 is 0). Form 8810 for a personal service corporation with
+        # 40,000 net passive income allows 8,400 of a 10,000 passive credit (line 3); with the 3,000
+        # nonpassive credit, line 6 = 11,400 = line 17 = 5c.
+        from taxora.form1120_8810 import form8810
+        passive = form8810(corporation_type="personal_service", schedule_j_line2="21000", taxable_income="100000",
+                           line1d="40000", reviewed=True,
+                           credits=[{"activity": "Rental", "form3800_line": "2", "current": "10000", "prior": "0"}])
+        r = sj("100000.00", form_3800={"credits": {"current": [{"line": "1c", "amount": "3000"}]},
+                                       "passive_8810": passive})
+        f = r["form_3800"]
+        self.assertEqual((f["part_i"]["2"], f["part_i"]["3"], f["6"], f["17"], r["5c"]),
+                         (D("10000.00"), D("8400.00"), D("11400.00"), D("11400.00"), D("11400.00")))
+        self.assertEqual(f["credit_use"]["allowed"], D("11400.00"))
+        with self.assertRaises(Exception):
+            sj("100000.00", form_3800={"part1_line6": "3000", "passive_8810": passive})
+
     def test_refusals(self):
         with self.assertRaisesRegex(ValueError, "don't enter it too"):
             sj(credit_lines={"5c": "1.00"}, form_3800={"part1_line6": "1.00"})

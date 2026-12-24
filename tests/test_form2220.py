@@ -101,6 +101,35 @@ class PartsIIIIVTests(unittest.TestCase):
         last = r["part4"][3]["computations"][0]
         self.assertEqual(last["line_19"], "2026-09-15")
 
+    def test_disaster_relief_postponed_due_dates(self):
+        # Columns (a)-(c) postponed to Oct 15, 2025: all 25,000 paid by then covers (a) and (b) and half of
+        # (c); the Dec 15 payment covers the rest of (c) 61 days late: 5,000 x 61/365 x 7% = 58.49. Column (d)
+        # is as in the calendar case, 113.97. Total 172.46.
+        r = compute(base(postponed_due_dates=["2025-10-15", "2025-10-15", "2025-10-15", None]))
+        self.assertEqual(r["9"], ["2025-10-15", "2025-10-15", "2025-10-15", "2025-12-15"])
+        self.assertEqual(r["11"], [D("25000.00"), D("0.00"), D("0.00"), D("10000.00")])
+        self.assertEqual([c["37"] for c in r["part4"]], [D("0.00"), D("0.00"), D("58.49"), D("113.97")])
+        self.assertEqual(r["38"], D("172.46"))
+        for post in (["2025-04-01", None, None, None], [None, "2025-10-15", "2025-09-15", None],
+                     [None, None, None, "2026-05-01"], [None, None]):
+            with self.subTest(post=post), self.assertRaises(Form2220Error):
+                compute(base(postponed_due_dates=post))
+
+    def test_52_53_week_years(self):
+        # Regs. 1.441-2(c)(1): Sunday Dec 29, 2024 to Saturday Dec 27, 2025 (364 days) is deemed Jan 1 -
+        # Dec 31, 2025, so the due dates and the penalty match the calendar-year case (201.23).
+        r = compute(base(tax_year_begins="2024-12-29", tax_year_ends="2025-12-27", week_52_53=True))
+        self.assertEqual(r["38"], D("201.23"))
+        self.assertEqual(r["9"], compute(base())["9"])
+        # Sunday Sep 28, 2025 to Saturday Oct 3, 2026 (371 days): deemed Oct 1, 2025 - Sep 30, 2026.
+        r = compute(base(tax_year_begins="2025-09-28", tax_year_ends="2026-10-03", week_52_53=True, payments=[]))
+        self.assertEqual(r["9"], ["2026-01-15", "2026-03-15", "2026-06-15", "2026-09-15"])
+        self.assertEqual(r["part4"][3]["computations"][0]["line_19"], "2027-01-15")
+        for kw in ({"tax_year_begins": "2024-09-29", "tax_year_ends": "2025-09-27"},  # deemed to begin in 2024
+                   {"tax_year_begins": "2025-01-01", "tax_year_ends": "2025-12-20"}):  # 354 days
+            with self.subTest(kw=kw), self.assertRaises(Form2220Error):
+                compute(base(week_52_53=True, payments=[], **kw))
+
     def test_refusals(self):
         for bad in (base(tax_year_begins="2024-01-01", tax_year_ends="2024-12-31"),
                     base(tax_year_ends="2025-06-30"),

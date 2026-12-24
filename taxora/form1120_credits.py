@@ -35,7 +35,7 @@ ZERO = Decimal("0.00")
 GBC_THRESHOLD = Decimal("25000")
 GBC_SHARE = Decimal("0.25")
 
-FORM_3800_KEYS = {"part1_line6", "credits", "specified_credits", "empowerment_zone", "line25", "line30", "line33", "line34", "line35",
+FORM_3800_KEYS = {"part1_line6", "credits", "passive_8810", "specified_credits", "empowerment_zone", "line25", "line30", "line33", "line34", "line35",
                   "controlled_group_member", "controlled_group_share", "section_383_384"}
 FORM_8827_KEYS = {"prior_year_camt", "prior_year_carryforward", "tentative_minimum_tax",
                   "applicable_corporation", "section_383_384"}
@@ -102,6 +102,26 @@ def form3800_corporate(j, raw, *, unit=Decimal("0.01")) -> dict:
         line6 = figured["6"]
     else:
         line6 = _amount("Form 3800 Part I line 6", raw.get("part1_line6"))
+    # Form 8810 (closely held and personal service corporations): i8810 "Include on the applicable line
+    # (3, 24, or 33) of Form 3800 each passive activity general business credit allowed from Worksheet 6,
+    # column (d)"; lines 2, 23 and 32 hold this year's passive credits.
+    passive = raw.get("passive_8810")
+    if passive is not None:
+        if type(passive) is not dict or type(passive.get("form3800")) is not dict:
+            raise CorporateCreditError("passive_8810 must be the result of taxora.form1120_8810.form8810.")
+        p3800 = passive["form3800"]
+        if p3800["3"] and figured is None:
+            raise CorporateCreditError("Form 8810 allowed credits on Form 3800 line 3 go with the itemized "
+                                       "credits, so line 6 can be figured; enter credits, not part1_line6.")
+        if p3800["24"] and "empowerment_zone" not in raw:
+            raise CorporateCreditError("Form 8810 allowed credits on Form 3800 line 24 need the empowerment_zone "
+                                       "credits, so line 25 can be figured.")
+        if p3800["33"] and "line33" in raw:
+            raise CorporateCreditError("Form 3800 line 33 comes from Form 8810; don't enter it too.")
+        if figured is not None:
+            figured = dict(figured, **{"2": p3800["2"], "3": p3800["3"]})
+            figured["6"] = figured["1"] + figured["3"] + figured["4"] + figured["5"]
+            line6 = figured["6"]
     more = {k: _amount(f"Form 3800 {k.replace('line', 'line ')}", raw.get(k, "0.00"))
             for k in ("line25", "line30", "line33", "line34", "line35")}
     zone = None
@@ -113,6 +133,9 @@ def form3800_corporate(j, raw, *, unit=Decimal("0.01")) -> dict:
             zone = empowerment_zone_part(raw["empowerment_zone"])
         except GeneralBusinessCreditError as exc:
             raise CorporateCreditError(str(exc)) from None
+        if passive is not None and passive["form3800"]["24"]:
+            zone = dict(zone, **{"23": passive["form3800"]["23"], "24": passive["form3800"]["24"]})
+            zone["25"] = zone["22"] + zone["24"]
         more["line25"] = zone["25"]
         zone_lines = {"22": zone["22"], "24": zone["24"]}
     specified = None
@@ -127,6 +150,8 @@ def form3800_corporate(j, raw, *, unit=Decimal("0.01")) -> dict:
         except GeneralBusinessCreditError as exc:
             raise CorporateCreditError(str(exc)) from None
         more["line30"], more["line34"] = specified["30"], specified["34"]
+    if passive is not None and passive["form3800"]["33"]:
+        more["line33"] = passive["form3800"]["33"]
     line7 = _regular_tax(j)
     line8 = j["3"]
     line9 = line7 + line8
@@ -157,20 +182,23 @@ def form3800_corporate(j, raw, *, unit=Decimal("0.01")) -> dict:
                   "34": more["line34"], "35": more["line35"]})
     if figured is not None:
         lines["part_i"] = figured
-        lines["credit_use"] = credit_use(raw["credits"], line17)
+        lines["credit_use"] = credit_use(raw["credits"], line17,
+                                         passive_allowed=passive["form3800"]["3"] if passive else ZERO)
     if zone is not None:
         lines.update(zone_lines)
         lines["empowerment_zone"] = zone
         try:
             lines["empowerment_zone_credit_use"] = credit_use(
-                raw["empowerment_zone"], lines["26"], allowed=EMPOWERMENT_ZONE_LINES, label="line 26")
+                raw["empowerment_zone"], lines["26"], allowed=EMPOWERMENT_ZONE_LINES, label="line 26",
+                passive_allowed=passive["form3800"]["24"] if passive else ZERO)
         except GeneralBusinessCreditError as exc:
             raise CorporateCreditError(str(exc)) from None
     if specified is not None:
         lines["specified"] = specified
         try:
             lines["specified_credit_use"] = credit_use(raw["specified_credits"], lines["37"],
-                                                       allowed=SPECIFIED_LINES, label="line 37")
+                                                       allowed=SPECIFIED_LINES, label="line 37",
+                                                       passive_allowed=passive["form3800"]["33"] if passive else ZERO)
         except GeneralBusinessCreditError as exc:
             raise CorporateCreditError(str(exc)) from None
     return lines
