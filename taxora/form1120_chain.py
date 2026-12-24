@@ -220,13 +220,17 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
                other_tax_lines=None, form_8611=None, deferred_11b="0.00", deferred_11c="0.00",
                payment_lines=None, tax_lines=None, camt="0.00", lifo_recapture_amount="0.00",
                whole_dollars=False, form_3800=None, form_8827=None, form_1118=None,
-               tax_year=2025) -> dict:
+               form_4626=None, tax_year=2025) -> dict:
     """Schedule J lines 1a through 12.
 
     1a = page 1 line 30 x 21% (printed 2025 Instructions for Form 1120, line 1a).
     tax_lines: reviewed Schedule J lines 1b-1z (Form 1120-L, 8621, 8978 increase, 197(f),
       8991, 4255 column (q), other chapter 1 tax); line 2 = 1a through 1z.
     camt: line 3, Form 4626 Part II line 13; line 4 = 2 + 3.
+    form_4626: reviewed Form 4626 entries (keyword arguments of taxora.form4626.corporate_amt
+      without ``reviewed``); line 3 is then figured and may not also be entered as camt. Part II
+      line 10 is Schedule J line 1a less the foreign tax credit on line 5a, and line 11 is
+      Schedule J line 1f (i4626--2025, Part II lines 10 and 11); the caller leaves both out.
     credit_lines: dict of Schedule J lines 5a-5f (line 6 = their sum; line 7 = 4 - 6).
       Refused if line 6 exceeds line 4.
     form_3800: reviewed Form 3800 amounts (taxora.form1120_credits.form3800_corporate); line 5c
@@ -271,10 +275,6 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
     if any(v < 0 for v in taxes.values()):
         raise refuse('Schedule J (Form 1120)', '1b', "Schedule J lines 1b-1z cannot be negative (a Form 8978 decrease goes on line 5f).", 'Enter Schedule J lines 1b-1z as zero or more.')
     l2 = l1a + sum(taxes.values(), Decimal("0.00"))
-    l3 = _req("Schedule J line 3 corporate alternative minimum tax", camt)
-    if l3 < 0:
-        raise refuse('Schedule J (Form 1120)', '3', "Schedule J line 3 corporate alternative minimum tax cannot be negative.", 'Enter Schedule J line 3 corporate alternative minimum tax as zero or more.')
-    l4 = l2 + l3
     credit_lines = dict(credit_lines or {})
     for key in credit_lines:
         if key not in CREDIT_LINES:
@@ -285,9 +285,29 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
         if "5a" in credit_lines:
             raise refuse('Schedule J (Form 1120)', '5a', "Schedule J line 5a is figured from Form 1118; don't enter it too.", 'Remove line 5a from the entered credits; Form 1118 figures it.')
         figured["form_1118"] = _f1118.compute(form_1118)
-        if _req("Form 1118 U.S. tax liability", form_1118["us_tax_liability"]) > l4:
-            raise refuse('Form 1118', '4', "Form 1118 U.S. tax liability cannot exceed Schedule J line 4.", 'Reduce Form 1118 U.S. tax liability so it is not more than Schedule J line 4.')
         credit_lines["5a"] = f"{figured['form_1118']['part_iii_line10']:.2f}"
+    if form_4626 is not None:
+        from . import form4626 as _f4626
+        if _req("Schedule J line 3 corporate alternative minimum tax", camt) != 0:
+            raise refuse('Schedule J (Form 1120)', '3', "Schedule J line 3 is figured from Form 4626; don't enter camt too.", 'Leave camt at zero; Form 4626 figures line 3.')
+        if type(form_4626) is not dict:
+            raise refuse('Form 4626', '1', "Form 4626 entries must be a dict.", 'Enter the Form 4626 answers and Part II amounts.')
+        part_ii = form_4626.get("part_ii")
+        if part_ii is not None and ("regular_tax" in part_ii or "base_erosion_tax" in part_ii):
+            raise refuse('Form 4626', '10', "Form 4626 Part II lines 10 and 11 come from Schedule J; don't enter them.", 'Remove regular_tax and base_erosion_tax from the Part II entries.')
+        ftc = _req("Schedule J line 5a", credit_lines.get("5a", "0.00"))
+        if part_ii is not None:
+            part_ii = {**part_ii, "regular_tax": f"{max(l1a - ftc, Decimal('0.00')):.2f}",
+                       "base_erosion_tax": f"{taxes['1f']:.2f}"}
+        figured["form_4626"] = _f4626.corporate_amt(**{**form_4626, "part_ii": part_ii}, reviewed=True)
+        camt_part_ii = figured["form_4626"]["part_ii"]
+        camt = f"{(camt_part_ii['13'] if camt_part_ii else Decimal('0.00')):.2f}"
+    l3 = _req("Schedule J line 3 corporate alternative minimum tax", camt)
+    if l3 < 0:
+        raise refuse('Schedule J (Form 1120)', '3', "Schedule J line 3 corporate alternative minimum tax cannot be negative.", 'Enter Schedule J line 3 corporate alternative minimum tax as zero or more.')
+    l4 = l2 + l3
+    if form_1118 is not None and _req("Form 1118 U.S. tax liability", form_1118["us_tax_liability"]) > l4:
+        raise refuse('Form 1118', '4', "Form 1118 U.S. tax liability cannot exceed Schedule J line 4.", 'Reduce Form 1118 U.S. tax liability so it is not more than Schedule J line 4.')
     if form_3800 is not None or form_8827 is not None:
         base = {k: _req(f"Schedule J line {k}", credit_lines.get(k, "0.00")) for k in CREDIT_LINES}
         if any(v < 0 for v in base.values()):
