@@ -4,7 +4,7 @@ Sources (pinned, data/irs-2025-pdf-sha256.json): f8865--2025.pdf and i8865--2025
 50% and 10% interest definitions, section 6046A reportable events).
 
 Interests are the greatest of the capital, profits or deduction-and-loss percentages after constructive
-ownership, supplied reviewed. Schedules K, L, the K-1 Part III amounts and K-2/K-3 Parts II-VIII are in taxora/form8865_schedules.py. Not built: Schedules A to A-3, G, H, K-2/K-3 Part I, M, O, P, section
+ownership, supplied reviewed. Schedules K, L, the K-1 Part III amounts and K-2/K-3 Parts I-VIII are in taxora/form8865_schedules.py. Not built: Schedules A to A-3, G, H, M, O, P, section
 721(c), penalties, the multiple-filer and other filing exceptions, and printing.
 """
 from decimal import Decimal, InvalidOperation

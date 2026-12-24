@@ -18,15 +18,15 @@ but a message with no form or line cannot jump to the field that fixes it.
 
 | Measure | Before pass | Now | Change |
 |---|---:|---:|---:|
-| Plain `ValueError` refusals | 2,464 | 4,482 | +2018 |
-| - names a form and a line | 534 | 790 | +256 |
+| Plain `ValueError` refusals | 2,464 | 4,484 | +2020 |
+| - names a form and a line | 534 | 792 | +258 |
 | - names a form only | 685 | 768 | +83 |
 | - names no location | 1,235 | 2,907 | +1672 |
 | - message not readable (dynamic) | 10 | 17 | +7 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,798 | +2659 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,807 | +2668 |
 | Other custom `*Error` classes | 2,247 | 1,114 | -1133 |
 | Plain messages with a fix hint | 465 | 535 | +70 |
-| All refusal sites | 4,850 | 8,394 | +3544 |
+| All refusal sites | 4,850 | 8,405 | +3555 |
 
 Modules scanned: **783**. Modules with at least one refusal: **748**. Modules with plain refusals and no structured diagnostic yet: **454**. Modules that import `diagnostics`: **122**.
 
@@ -34,7 +34,7 @@ Modules scanned: **783**. Modules with at least one refusal: **748**. Modules wi
 
 | Module | Total | Structured | Form + line | Form only | No location | Dynamic | Custom `*Error` | Fix hint |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `form1065_return.py` | 134 | 133 | 0 | 0 | 1 | 0 | 0 | 0 |
+| `form1065_return.py` | 137 | 136 | 0 | 0 | 1 | 0 | 0 | 0 |
 | `partnership_workpapers.py` | 104 | 104 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1120s_return.py` | 89 | 78 | 0 | 0 | 11 | 0 | 0 | 2 |
 | `hoa_passive_8810.py` | 88 | 88 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -135,7 +135,7 @@ Top 25 by plain refusal count:
 
 - **Add the line where only the form is named:** 768 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
 - **Add the form and line where neither is named:** 2,907 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
-- **Add a fix hint where the message already names form and line:** 790 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
+- **Add a fix hint where the message already names form and line:** 792 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
 - **Check the other custom `*Error` classes:** 1,114 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
 - **Keep the baseline honest:** update `BASELINE` in `scripts/audit_refusals.py` only when starting a new pass; the `Change` column then shows that pass's progress.
 

@@ -63,6 +63,23 @@ class K2Parts(unittest.TestCase):
             k2_parts({"part2": {}}, shares)
 
 
+class K2PartI(unittest.TestCase):
+    """Part I boxes (f8865sk2/sk3--2025 page 1): box 7 reserved, box 12 other international items."""
+    def test_boxes(self):
+        from taxora.form8865_schedules import k2_parts
+        shares = {"P1": {"numerator": 1, "denominator": 2}, "P2": {"numerator": 1, "denominator": 2}}
+        ok = {"attached": True, "reviewed": True}
+        out = k2_parts({"part1": {"k2": {"10": ok, "12": ok}, "k3": {"P1": {"6": ok}}}}, shares)["part1"]
+        self.assertEqual([b["box"] for b in out["k2"]], ["10", "12"])
+        self.assertEqual(out["k2"][1]["caption"], "Other international items")
+        self.assertEqual(out["k3"]["P1"][0]["caption"], "Section 267A disallowed deduction")
+        for bad in ({"k2": {"7": ok}}, {"k2": {"13": ok}}, {"k2": {"1": {"attached": True, "reviewed": False}}},
+                    {"k3": {"P9": {"1": ok}}}):
+            from taxora.individual_payroll import WorkpaperError
+            with self.assertRaises((DiagnosticError, WorkpaperError)):
+                k2_parts({"part1": bad}, shares)
+
+
 class K2PartVIII(unittest.TestCase):
     def test_beat_through_the_1065_part_ix(self):
         from taxora.form8865_schedules import k2_parts

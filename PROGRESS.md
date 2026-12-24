@@ -2171,3 +2171,6 @@ Where to pick up:
 - IRS ATS 1065 scenario 1 page 1 (line 23 = 80,681,403) and Form 4797 Part III reproduced (`tests/test_form1065_ats_scenario1_m3.py`).
 - Form 1065 K-1 statements for codes given by type (box 15 codes F and G, code ZZ): code* with the amount or STMT, each partner's share split by type (`typed_code_statements`).
 - IRS ATS Form 1120-S scenario 7 Schedule M-3 Parts I-III and scenario 8 Form 8825 reproduced (`tests/test_form1120s_ats_scenarios_7_8.py`); scenario 8's Schedule K line 18 doesn't add up, noted in KNOWN_ISSUES 37.
+- Schedules K-2/K-3 (Form 8865) Part I check boxes 1-12 (`k2k3.part_i_8865`, joined to `form8865_schedules.k2_parts` as part1); box 7 reserved, box 12 other international items.
+- Form 1065 line 16a: "Form 4562 not required" can be backed by the 2025 i4562 Who Must File answers (`depreciation.who_must_file`); any yes refuses.
+- Form 1065 line 21: items may carry a kind from the 2025 i1065 line 21 list; barred kinds are refused with the instruction's direction (`tests/test_form1065_other_deductions.py`).

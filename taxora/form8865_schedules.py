@@ -82,16 +82,17 @@ def schedules_k1(k, shares):
     return out
 
 
-K2_PARTS = ("part2", "part3_section4", "part3_factors", "part4", "part5", "part6", "part7", "part8")
+K2_PARTS = ("part1", "part2", "part3_section4", "part3_factors", "part4", "part5", "part6", "part7", "part8")
 
 
 def k2_parts(raw, shares):
-    """Schedules K-2 and K-3 (Form 8865) Parts II-VIII through the Form 1065 modules.
+    """Schedules K-2 and K-3 (Form 8865) Parts I-VIII through the Form 1065 modules.
 
     The 2025 Schedule K-2 (Form 8865) Parts II through VII have the Form 1065 Parts II through VII lines and
     columns (the printed forms compared line by line on 2026-12-24; Part VII Section 2 differs only in line
-    wrapping); Part VIII (BEAT) is the Form 1065 Part IX (`k2_part9`). The Part I boxes aren't built here. Keys and inputs are those of the Form 1065
-    return's `k2` input for the same parts; Part VII is Section 2 (amounts) only.
+    wrapping); Part VIII (BEAT) is the Form 1065 Part IX (`k2_part9`). Part I check boxes are `part1`:
+    {"k2": {box: {attached, reviewed}}, "k3": {partner: {box: ...}}}, through `k2k3.part_i_8865`. Keys and
+    inputs of the other parts are those of the Form 1065 return's `k2` input; Part VII is Section 2 only.
     """
     from . import k2_part2, k2_part3_factors, k2_part3_taxes, k2_part4, k2_part5, k2_part6, k2_part7, k2_part9
     if type(raw) is not dict or not raw or set(raw) - set(K2_PARTS):
@@ -99,6 +100,14 @@ def k2_parts(raw, shares):
                      "Give only those parts.")
     out = {}
     try:
+        if "part1" in raw:
+            from .k2k3 import part_i_8865
+            p = raw["part1"]
+            if type(p) is not dict or set(p) - {"k2", "k3"} or set(p.get("k3") or {}) - set(shares):
+                raise refuse("Schedule K-2 (Form 8865)", "Part I", "part1 takes k2 boxes and k3 boxes by partner.",
+                             "Give k2 and, for listed partners only, k3.")
+            out["part1"] = {"k2": part_i_8865("K-2", p.get("k2", {})),
+                            "k3": {q: part_i_8865("K-3", b) for q, b in (p.get("k3") or {}).items()}}
         if "part2" in raw:
             p = raw["part2"]
             out["part2"] = k2_part2.schedules_k3(p["items"], shares, category_code=p.get("category_code"),
