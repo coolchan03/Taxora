@@ -1,6 +1,7 @@
-"""Form 1065 page 1 line 26, BBA AAR imputed underpayment (2025 i1065 line 26: the IU, estimated
-interest and estimated penalties). Synthetic; the IU workpaper reproduces 301.6225-1(h) Example 3
-(IU 144.00 at 40 percent)."""
+"""Joined tax and payment lines (synthetic): Form 1065 page 1 line 26, BBA AAR imputed underpayment
+(2025 i1065 line 26: the IU, estimated interest and estimated penalties; the IU workpaper reproduces
+301.6225-1(h) Example 3, IU 144.00 at 40 percent); Form 1065 line 29 and Form 1120-S line 24d, the elective
+payment amount from Form 3800 Part III line 6 column (h)."""
 import unittest
 
 from taxora.form1065_return import build
@@ -55,3 +56,16 @@ class Line29(unittest.TestCase):
         q["tax_payment"]["29"] = "0.00"
         with self.assertRaises((ValueError, WorkpaperError)):
             build(q)
+
+
+class Form1120SLine24d(unittest.TestCase):
+    def test_line_24d_ties_to_form_3800(self):
+        from test_form1120s_return import ats5, rebuild
+        q = ats5()
+        q["form3800_part3"] = {"items": [{"line": "1c", "passive": "0", "passive_allowed": "0", "nonpassive": "500",
+                                          "passive_transfer": "0", "nonpassive_transfer": "0", "epe": "400",
+                                          "applied": "0"}]}
+        with self.assertRaises(WorkpaperError):    # line 24d is 0 in the ATS scenario
+            rebuild(q)
+        q["page1"]["elective_payment_3800"] = "400"
+        self.assertEqual(str(rebuild(q)["form3800_part3"]["totals"]["6"]["h"]), "400.00")

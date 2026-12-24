@@ -54,7 +54,7 @@ ROOT = {"header", "page1", "allocation", "schedule_k_other_lines", "schedule_m2"
 # "If 'Yes,' the corporation isn't required to complete Schedules L and M-1"); total_assets_end
 # then gives item F.
 OPTIONAL = {"schedule_l", "schedule_m1", "total_assets_end", "whole_dollars", "coded_items", "sources", "schedule_b", "k2k3", "form_8990", "k2", "form8825",
-            "form4562_amortization", "form4797_part3", "schedule_d", "schedule_m3", "form_8996"}
+            "form4562_amortization", "form4797_part3", "schedule_d", "schedule_m3", "form_8996", "form3800_part3"}
 OTHER_LINES = ("3a", "3b", "17c")
 SIGNED_OTHER = {"3a"}
 # Allocation workpaper line -> Schedule K line, and -> K-1 box. Every other Schedule K line
@@ -476,6 +476,20 @@ def build(q, *, tax_year=2025):
     else:
         sched_b = None
         open_items.append("Schedule B (Other Information) answers aren't given (schedule_b).")
+    part3_3800 = None
+    if "form3800_part3" in q:
+        # Line 24d: "elective payment election amount from Form 3800", Part III line 6 column (h)
+        # (2025 Form 1120-S line 24d; 2025 i3800 Part III column (h)).
+        from taxora.form3800_part3_carryforward import part_iii_detail
+        given = q["form3800_part3"]
+        if type(given) is not dict or set(given) != {"items"}:
+            raise guided("Form 3800", "Part III", "form3800_part3 needs items (the Part III detail).",
+                "Give form3800_part3 as an object with the Part III items list.")
+        part3_3800 = part_iii_detail(given["items"])
+        if money(page1_inputs["elective_payment_3800"]) != part3_3800["totals"]["6"]["h"]:
+            raise guided("Form 1120-S", "24d",
+                f"Page 1 line 24d ({page1_inputs['elective_payment_3800']}) must equal Form 3800 Part III line 6 "
+                f"column (h) ({part3_3800['totals']['6']['h']}).", "Enter the Form 3800 amount on line 24d.")
     if "form_8996" in q and sched_b is None:
         raise guided("Form 8996", "15", "Form 8996 needs the Schedule B answers (question 15).", "Give schedule_b.")
     m3 = None
@@ -554,7 +568,7 @@ def build(q, *, tax_year=2025):
         "allocation_digest": digest(workpaper), "text": text, "sources": sources,
         "total_receipts": receipts,
         "form4562_amortization": extras, "form4797_part3": part3_4797, "form_8990": form8990,
-        "schedule_d": schedule_d, "schedule_m3": m3, "form_8996": form8996,
+        "schedule_d": schedule_d, "schedule_m3": m3, "form_8996": form8996, "form3800_part3": part3_3800,
         # 2025 i1120s line 17c: dividends from AE&P go on Form 1099-DIV, not on Schedule K-1.
         "form_1099_div_aep_dividends": k["17c"],
         "k1_box17_163j": _box17_163j(form8990, weights, owners),
