@@ -115,6 +115,14 @@ class InTheReturn(unittest.TestCase):
         with self.assertRaisesRegex(WorkpaperError, "not both"):
             build(q)
 
+    def test_upper_tier_list_takes_only_partnership_partners(self):
+        q = self.general_return()
+        q["self_employment_worksheet"] = {"line1b": "0", "gp_from_trade_or_business": True,
+                                          "codes_b_c": {p: {"B": "0", "C": "0"} for p in "AB"},
+                                          "upper_tier_partnerships": ["A"]}
+        with self.assertRaisesRegex(WorkpaperError, "entity type is Partnership"):
+            build(q)
+
     def test_limited_partners_get_no_code_a(self):
         q = return_input()
         q["k1_parts"] = k1_parts()
