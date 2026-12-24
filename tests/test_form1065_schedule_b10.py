@@ -31,7 +31,7 @@ class Question10(unittest.TestCase):
                           section_743b_results=[r743("T1", "-300000.00", trigger="substantial_built_in_loss")],
                           section_734b_results=[r734([("land", "-260000.00")], substantial=True),
                                                 r734([], required=False)])
-        self.assertEqual(out["10d"], {"answer": True, "total": "-560000.00", "statement_required": True})
+        self.assertEqual(out["10d"], {"answer": True, "total": "560000.00", "statement_required": True})
         self.assertFalse(out["10b"]["answer"])
         self.assertFalse(out["10c"]["answer"])
 

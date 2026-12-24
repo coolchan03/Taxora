@@ -311,10 +311,12 @@ def _self_employment(q, partners):
 def _se_worksheet(q, result, page1_values):
     """Schedule K line 14a from the 2025 i1065 self-employment worksheet (see the module)."""
     given = q["self_employment_worksheet"]
-    if type(given) is not dict or set(given) != {"line1b", "gp_from_trade_or_business", "codes_b_c"}:
+    keys = {"line1b", "gp_from_trade_or_business", "codes_b_c"}
+    if type(given) is not dict or set(given) not in (keys, keys | {"upper_tier_partnerships"}):
         raise guided("Schedule K (Form 1065)", "14a",
             "self_employment_worksheet needs line1b, gp_from_trade_or_business and codes_b_c.",
-            "Give self_employment_worksheet with exactly line1b, gp_from_trade_or_business and codes_b_c.")
+            "Give self_employment_worksheet with exactly line1b, gp_from_trade_or_business and codes_b_c "
+            "(and optionally upper_tier_partnerships).")
     if "k1_parts" not in q:
         raise guided("Schedule K (Form 1065)", "14a",
             "self_employment_worksheet needs k1_parts for each partner's type and item G.",
@@ -328,6 +330,12 @@ def _se_worksheet(q, result, page1_values):
     cand = result["schedule_k_candidates"]
     k_values = {"1": cand.get("1", "0"), "2": cand.get("2", "0"), "3c": cand.get("3", "0"),
                 "4c": cand.get("4c", "0")}
+    upper = given.get("upper_tier_partnerships", [])
+    if type(upper) is not list or any(pid not in rows or type(rows[pid]["entity_type"]) is not str
+                                      or rows[pid]["entity_type"].strip().lower() != "partnership" for pid in upper):
+        raise guided("Schedule K (Form 1065)", "14a",
+            "upper_tier_partnerships lists partners whose item I1 entity type is Partnership.",
+            "List only partnership partners the preparer chooses to count for self-employment (KNOWN_ISSUES 29).")
     partners = {}
     for pid, owner in result["owners"].items():
         boxes, row = owner["box_candidates"], rows[pid]
@@ -335,6 +343,8 @@ def _se_worksheet(q, result, page1_values):
                       and row["retirement_plan"] is False and not row["disregarded_entity"])
         partners[pid] = {"individual": individual, "general": row["general_partner"] is True,
                          "box1": boxes.get("1", "0"), "box4a": boxes.get("4a", "0"), "box4b": boxes.get("4b", "0")}
+        if pid in upper:
+            partners[pid]["upper_tier_partnership"] = True
     return partnership_self_employment.worksheet(
         k_values=k_values, page1_line6=page1_values["6"], partners=partners, line1b=given["line1b"],
         gp_from_trade_or_business=given["gp_from_trade_or_business"], codes_b_c=given["codes_b_c"])

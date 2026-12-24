@@ -104,8 +104,12 @@ from that text with tests.
    line 6c instruction (i1065 p. 37) treats it as information for section 871(m). Leaving 6c out
    is the likely reading but no sentence says so, so a nonzero line 6c is still refused. Closes
    with a reviewed source (for example a later IRS e-file test return with line 6c).
-6. **Schedule B question 10 netting.** The 743(b)/734(b) netting follows the printed words only;
-   the instructions' netting text was not readable, so netting is flagged for review.
+6. **Schedule B question 10 netting.** The 743(b)/734(b) netting follows the printed words. The
+   2025 i1065 was read on 2026-12-24: its definitions of the aggregate positive and negative
+   amounts ("the increase in the partners' shares of basis", "the increase in the basis of
+   partnership property") fit netting by partner and by property but don't say so outright, so it
+   stays a review note. Question 10d is now shown "as a positive number", as the instructions say
+   (it was signed before; test changed, noted in PROGRESS).
 7. **K-1 codes without a read heading are refused, not guessed:** box 11 G, H, T-X; box 13 Q, T,
    U, AF-AJ; box 19 E; box 15 AN, BD-BG; box 20 BA-BD. On 2026-12-24 the instructions' "List of
    Codes for Schedule K-1 (Form 1065)" supplied captions for box 11 L and N, box 15 C, D and P, box
@@ -296,7 +300,10 @@ from that text with tests.
     partner, a partnership included, as outside lines 3c and 4c. *Why open:* the IRS text doesn't
     settle a general partner that is a partnership (found in the 2026-12-14 audit). *Closes when:*
     a reviewer decides from the instructions, Schedule SE guidance or the regulations whether a
-    partnership partner gets box 14 code A, and the code follows.
+    partnership partner gets box 14 code A, and the code follows. Since 2026-12-24 the preparer
+    can choose it: `self_employment_worksheet.upper_tier_partnerships` lists partnership partners
+    to count like individuals (neither exclusion list names a partnership); without it the old
+    treatment stays.
 30. **Schedule B question 13b was read from a draft.** The Schedule B wording came from the IRS
     ATS copy, which asks 13b for Form 8964 counts; the final 2025 form and instructions (page 28)
     reserve 13b. CLOSED 2026-12-14: 13b is no longer asked, the rest of the wording was compared
