@@ -108,6 +108,11 @@ SOURCES = (
            "74a39cf3b04a97e5d9178e465ac2e1530cbdd0c0ce74cc8801f97b5b80009235", VERIFIED,
            used_by=("taxora/form1120s_m3.py",),
            note="Schedule M-3 (Form 1120-S) Rev. December 2019, the current revision for 2025 (read 2026-12-24)."),
+    Source("f8813", 2025, _IRS_PRIOR + "f8813--2008.pdf",
+           "6f803f18edc01170f03536c68b8073a6047d3e5b4d23e612e7afdc4245a1fb7f", VERIFIED,
+           used_by=("taxora/form8813.py",),
+           note="Form 8813 Rev. December 2008; irs-prior has no later revision before Rev. December 2026, so it is "
+                "the voucher in use for 2025 (read 2026-12-24)."),
     Source("f1120ssb", 2025, _IRS_PDF + "f1120ssb.pdf",
            "a180dd5b655241e2459d04d2931e3a9cb6d11334cddf5d2107834f6bf9f98a99", VERIFIED,
            used_by=("taxora/form1120s_schedule_b1.py",),
