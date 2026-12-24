@@ -20,8 +20,8 @@ Refused: unreviewed input; unknown lines or columns; a nonresident with line 19 
   (26C has no meaning there); an amount to apply to 2026 above the overpayment; Schedule A with both a short-term loss
   and a short-term gain.
 Entered, not computed: lines 1-3 and 5-15 in both columns, 18, the AR1002-TC credits (24), the ESBT S-portion tax
-  (AR1002F 26A, AR1002NR 26E), payments 27-30 and 32, line 35, and the AR2210 penalty (38B). Not built: AR1002-TC, AR4-FID,
-  the ESBT schedule, AR K-1FE, AR2210.
+  (AR1002F 26A, AR1002NR 26E), payments 27-30 and 32, line 35, and the AR2210 penalty (38B) unless Form AR2210 is given as
+  ar2210 (state_ar_2210). Not built: AR1002-TC, AR4-FID, the ESBT schedule, AR K-1FE, AR2210A.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -78,7 +78,7 @@ def schedule_a(lines):
 
 def compute_ar1002(*, form="AR1002F", lines=None, schedule_a_lines=None, other_credits="0", esbt_tax="0",
                    withholding="0", estimated_payments="0", extension_payment="0", previous_payments="0",
-                   previous_overpayments="0", apply_to_2026="0", penalty="0", reviewed=False):
+                   previous_overpayments="0", apply_to_2026="0", penalty="0", ar2210=None, reviewed=False):
     """lines: page 1 lines 1-15 and 18, each {"a": all income, "b": Arkansas income} or one amount for both columns.
     schedule_a_lines: Schedule A lines (see schedule_a); its line 12 fills line 4."""
     require_state_package("AR")
@@ -136,5 +136,12 @@ def compute_ar1002(*, form="AR1002F", lines=None, schedule_a_lines=None, other_c
         raise ValueError(f"{_P} line 35 is more than the overpayment on line 34.")
     l["36"] = l["34"] - l["35"]
     l["37"] = max(net - l["33"], ZERO)
+    if ar2210 is not None:
+        from taxora.state_ar_2210 import compute_ar2210
+        given = dict(ar2210)
+        if l["38B"] or {"line1", "line3"} & set(given):
+            raise ValueError(f"{_P}: Form AR2210 takes lines 1 and 3 from this return and fills line 38B; clear the typed penalty.")
+        l["ar2210"] = compute_ar2210(line1=str(net), line3=str(l["27"]), **given)
+        l["38B"] = l["ar2210"]["penalty"]
     l["38C"] = l["37"] + l["38B"]
     return l
