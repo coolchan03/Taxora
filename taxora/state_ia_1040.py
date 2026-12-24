@@ -218,6 +218,8 @@ ENTRY_TABLES = {**ENTRY_TABLES, "ia2210": _record(
     ("married_filing_separately", "Married filing separately", "bool"),
     ("farmer", "Farmer or fisher (two-thirds of gross income)", "bool"),
     ("farmer_exempt", "Farmer or fisher who filed and paid by March 1 or paid the estimate by January 15", "bool"),
+    ("farmer_paid_by_january_15", "IA 2210F line 7: withheld and paid by January 15, 2026 (blank: lines 28 and 29)"),
+    ("farmer_payment_date", "IA 2210F line 9: date the rest was paid (YYYY-MM-DD)"),
     ("installments", "Installments required (1-4)", "count"),
     ("short_method", "Optional short method", _record(("equal_payments", "Same estimate on each due date", "bool"),
                                                         ("full_payment", "Full payment amount"),
