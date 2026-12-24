@@ -2182,3 +2182,5 @@ Where to pick up:
 - Form 7004 line 4 (Regulations section 1.6081-5): due and pay-by date the 15th day of the 6th month, extended 3 months (1065, 1120-S) or 4 (1120); form codes checked against the final Rev. December 2025 form.
 - Form 8916-A (Rev. November 2019) Parts I-III, tied to Schedule M-3 and joined to the Form 1065 and 1120-S returns (`taxora/form8916a.py`, `tests/test_form8916a.py` with IRS ATS 1120-S scenario 7).
 - Audit: 2024 Form 1065 and 1120-S returns now refuse the inputs added since 2026-12-22 that follow 2025 forms (Schedule M-3, Forms 8916-A, 8996, 8804, 8990, 8697, 8866, 4255, 2220, 4136, 3800 Part III, the AAR, K-2, Form 8825, Schedule D and the AMT asset list), instead of applying 2025 rules to a 2024 return.
+- Form 2553 (`taxora/form2553.py`): election deadline, late-election window, consents, natural business year 25-percent test and ownership tax year (Rev. Proc. 2006-46); sources in the niche manifest.
+- Form 8752 (Rev. December 2025) required payment or refund under section 7519 and the Form 8716 deadline (`taxora/form8752.py`, `tests/test_form8752.py`).
