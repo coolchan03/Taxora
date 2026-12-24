@@ -65,7 +65,7 @@ def _req(name, value):
 def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
             nol_deduction=None, special_deductions, schedule_j_inputs=None, schedule_c_inputs=None,
             form8993_inputs=None, section1062_installment="0.00", tax_year=2025,
-            **amounts) -> dict:
+            schedule_ph_inputs=None, **amounts) -> dict:
     validate_business_year(tax_year)
     facts = form_facts(tax_year)
     if tax_year == 2024 and (schedule_c_inputs is not None or form8993_inputs is not None):
@@ -146,6 +146,22 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
         schedule_j_inputs = {}
     if type(schedule_j_inputs) is not dict:
         raise refuse('Form 1120', 'n/a', "Reviewed Schedule J inputs must be an object.", 'Give the Schedule J inputs as an object.')
+    schedule_ph = None
+    if schedule_ph_inputs is not None:
+        # Schedule PH (Form 1120): Part I line 1 is page 1 line 28 and line 2 is page 1 line 19; line 26
+        # goes to Schedule J line 8 (f1120sph Rev. 11-2015).
+        from taxora.form1120_schedule_ph import schedule_ph as compute_schedule_ph
+        if tax_year != 2025:
+            raise refuse('Form 1120', '8', "Schedule PH is wired for 2025 only.", 'Enter Schedule J line 8 as a reviewed amount for other years.')
+        if "phc_tax" in schedule_j_inputs:
+            raise refuse('Form 1120', '8', "Schedule J line 8 is figured from Schedule PH; don't enter phc_tax too.", 'Remove phc_tax from the Schedule J inputs.')
+        ph_in = dict(schedule_ph_inputs) if type(schedule_ph_inputs) is dict else None
+        if ph_in is None or type(ph_in.get("part1")) is not dict or {"1", "2"} & set(ph_in["part1"]) \
+                or "reviewed" in ph_in:
+            raise refuse('Form 1120', '8', "Schedule PH inputs need part1 without lines 1 and 2 (they come from page 1 lines 28 and 19) and no reviewed flag of their own.", 'Leave Schedule PH Part I lines 1 and 2 out; they are figured.')
+        ph_in["part1"] = dict(ph_in["part1"], **{"1": f"{l28:.2f}", "2": f"{page['19']:.2f}"})
+        schedule_ph = compute_schedule_ph(**ph_in, reviewed=True)
+        schedule_j_inputs = dict(schedule_j_inputs, phc_tax=f"{schedule_ph['26']:.2f}")
     j = schedule_j(taxable_income=f"{l30:.2f}", tax_year=tax_year, **schedule_j_inputs)
     lihtc_8611 = j.pop("form_8611", [])
     form_1118 = j.pop("form_1118", None)
@@ -173,6 +189,8 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
               "schedule_c": schedule_c, "form_8993": form8993, "nol": nol_detail}
     if form_1118 is not None:
         result["form_1118"] = form_1118
+    if schedule_ph is not None:
+        result["schedule_ph"] = schedule_ph
     return result
 
 
