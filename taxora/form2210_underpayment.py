@@ -28,7 +28,8 @@ Refused (ValueError): fiscal-year filers; Form 1041; negative amounts; estimated
 unreviewed input.
 Box A (full waiver) returns a zero penalty with the flag set; box E is carried as a flag (page 1 only).
 Entered, not computed: lines 1-3, 6, 8 (and the payment list).
-Not built: 1040-NR rules, farmers and fishermen rules, the 2024-return exception worksheet for line 8.
+Form 1040-NR filers without wages (nr_without_wages): column (a) skipped, column (b) one-half of line 9
+  with payments through June 15, withholding one-third on each later due date (i2210 2025). Not built: their Schedule AI changes, farmers and fishermen rules, the 2024-return exception worksheet for line 8.
 """
 from datetime import date
 from decimal import Decimal
@@ -136,7 +137,8 @@ def schedule_ai(*, filing_status, line9, columns):
 
 def underpayment(*, tax_after_credits, other_taxes, other_payments, withholding, prior_year_amount_line8, payments,
                  box_a=False, box_b=False, box_c=False, box_d=False, box_e=False, fiscal_year=False, form_1041=False,
-                 reviewed, waiver_amount=None, schedule_ai_columns=None, filing_status=None, withholding_payments=None):
+                 reviewed, waiver_amount=None, schedule_ai_columns=None, filing_status=None, withholding_payments=None,
+                 nr_without_wages=False):
     """payments: list of (date, amount) estimated payments (withholding excluded)."""
     if reviewed is not True:
         raise ValueError("Form 2210 requires an explicitly reviewed input set.")
@@ -146,6 +148,9 @@ def underpayment(*, tax_after_credits, other_taxes, other_payments, withholding,
         raise ValueError("Form 2210 box C needs the Schedule AI columns and the filing status.")
     if box_d and withholding_payments is None:
         raise ValueError("Form 2210 box D needs the withholding dates and amounts.")
+    if nr_without_wages and box_c:
+        raise ValueError("Form 2210 Schedule AI for a Form 1040-NR filer without wages (the effectively connected "
+                         "and treaty-rate changes) is not built.")
     if fiscal_year or form_1041:
         raise ValueError("Form 2210 fiscal-year and Form 1041 filers are not built.")
     l4 = _a("line 1", tax_after_credits) + _a("line 2", other_taxes) - _a("line 3", other_payments)
@@ -169,7 +174,7 @@ def underpayment(*, tax_after_credits, other_taxes, other_payments, withholding,
         if not isinstance(d, date) or d < date(2025, 4, 1) or d > END:
             raise ValueError("Form 2210 payments must be dated between 04/01/2025 and 04/15/2026.")
         pays.append((d, _a("payment", amt)))
-    w = _c(l6 / 4)
+    w = _c(l6 / 3) if nr_without_wages else _c(l6 / 4)
     if box_d:
         wp = []
         for d, amt in withholding_payments:
@@ -186,12 +191,25 @@ def underpayment(*, tax_after_credits, other_taxes, other_payments, withholding,
         ai = schedule_ai(filing_status=filing_status, line9=l9, columns=schedule_ai_columns)
         r["schedule_ai"] = ai
     inst_cols = ai["line27"] if ai else [_c(l9 * Decimal("0.25"))] * 4
+    if nr_without_wages:
+        # i2210 2025, Form 1040-NR filers without wages subject to withholding: skip column (a); column
+        # (b) is one-half of line 9 and takes all payments through June 15; withholding counts one-third
+        # on each remaining due date.
+        quarter = _c(l9 * Decimal("0.25"))
+        inst_cols = [ZERO, l9 - 2 * quarter, quarter, quarter]
     cols = []
     prev18 = prev16_17 = ZERO
     lo = date(2025, 4, 1)
     for i, due in enumerate(DUE):
         inst = inst_cols[i]
-        l11 = sum((a for d, a in pays if lo < d <= due), ZERO) if i else sum((a for d, a in pays if d <= due), ZERO)
+        if nr_without_wages and i == 0:
+            cols.append({"line10": ZERO, "line11": ZERO, "line15": ZERO, "line16": ZERO, "line17": ZERO,
+                         "line18": ZERO, "skipped": True})
+            continue
+        if nr_without_wages and i == 1:
+            l11 = sum((a for d, a in pays if d <= due), ZERO)
+        else:
+            l11 = sum((a for d, a in pays if lo < d <= due), ZERO) if i else sum((a for d, a in pays if d <= due), ZERO)
         l11 += w
         l13 = l11 + prev18
         l15 = l11 if i == 0 else max(ZERO, l13 - prev16_17)

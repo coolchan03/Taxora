@@ -114,3 +114,25 @@ class ScheduleAIAndBoxes(unittest.TestCase):
         self.assertEqual(waived["penalty"], early["penalty"] - Dec("10"))
         with self.assertRaisesRegex(ValueError, "add up to line 6"):
             underpayment(box_d=True, withholding_payments=[(D(2025, 12, 15), "100")], **base)
+
+
+class NonresidentWithoutWages(unittest.TestCase):
+    def test_three_installments(self):
+        # Line 9 8,000: column (a) skipped, (b) 4,000, (c) and (d) 2,000. 2,000 paid on each of
+        # June 15, September 15 and January 15: each payment first covers the earlier shortfall, so
+        # 2,000 is late 92 days (6/15-9/15), 122 days (9/15-1/15) and 90 days (1/15-4/15) at 7%:
+        # about 140 x 304 / 365 = 116.60 (116.59 with each rate period rounded to the cent).
+        r = underpayment(tax_after_credits="12000", other_taxes="0", other_payments="0", withholding="0",
+                         prior_year_amount_line8="8000", reviewed=True, nr_without_wages=True,
+                         payments=[(D(2025, 6, 15), "2000"), (D(2025, 9, 15), "2000"), (D(2026, 1, 15), "2000")])
+        self.assertEqual([c["line10"] for c in r["columns"]],
+                         [Dec("0.00"), Dec("4000.00"), Dec("2000.00"), Dec("2000.00")])
+        self.assertEqual([c["line17"] for c in r["columns"]],
+                         [Dec("0.00"), Dec("2000.00"), Dec("2000.00"), Dec("2000.00")])
+        self.assertEqual(r["penalty"], Dec("116.59"))
+
+    def test_withholding_in_thirds(self):
+        r = underpayment(tax_after_credits="12000", other_taxes="0", other_payments="0", withholding="3000",
+                         prior_year_amount_line8="8000", reviewed=True, nr_without_wages=True, payments=[])
+        self.assertEqual([c["line11"] for c in r["columns"]],
+                         [Dec("0.00"), Dec("1000.00"), Dec("1000.00"), Dec("1000.00")])
