@@ -63,19 +63,22 @@ The Schedule 8812 `business_profit` input stays entered by the preparer.
 
 `overrides` keeps hand entry where the chain always had it (lines 13a, 16, 19, 27a, 28, 29): the
 entered amount replaces the figured one from that step on, and both are reported. Not built here, so
-refused rather than guessed: Schedule 1 line 8a NOL deduction (enter the reviewed amount, or use
-chain's nol route) and the AMT foreign tax credit (Form 6251 line 8). Form 2555 (`foreign_earned`,
+refused rather than guessed: the AMT foreign tax credit (Form 6251 line 8) except for a credit claimed
+without Form 1116 (amt['ftc_without_form1116']: line 8 is Schedule 3 line 1, i6251 2025). Form 2555 (`foreign_earned`,
 a list of taxora.form2555_2025.form2555 results, one per spouse) gives Schedule 1 lines 8d and 24j and
 puts line 16 through the Foreign Earned Income Tax Worksheet (`foreign_earned_line2b`: its line 2b,
 the itemized deductions or exclusions disallowed as related to the excluded income). With it, Schedule
 8812 adds lines 45 and 50 on line 2b and gives no additional child tax credit, and the EIC is zero
 (i1040 2025), and Form 6251 line 7 uses the i6251 Foreign Earned Income Tax Worksheet (Part III on its
-line 3, with an AMT capital gain excess refused); education credits and the IRA and student loan worksheets are
-refused with it. Forms 8814
+line 3, with an AMT capital gain excess refused); Form 8863 MAGI (Pub. 970 Worksheets 2-1 and
+3-1) and the IRA (Pub. 590-A Worksheet 1-1) and student loan (Pub. 970 Worksheet 4-1) worksheets add
+Form 2555 lines 45 and 50. Forms 8814
 (child_income), 8615 (kiddie_tax, ordinary tax route only), 4972 (lump_sum), the Form 4952 line
 4g election (form4952, through the Schedule D Tax Worksheet) and Schedule J (farm_averaging: the
 elected farm income and the 2022-2024 base years; its line 23 replaces the line 16 tax, i1040sj 2025)
-are wired for 2025. Schedule J is refused with the Schedule D Tax Worksheet, a Form 4952 election or
+are wired for 2025, and so is the NOL deduction (nol: the pre-2018 and post-2017 carryovers and
+deductions_fixed; Schedule 1 line 8a by taxora.individual_nol_2025, refused with itemized deductions,
+the QBI deduction and the IRA and student loan worksheets). Schedule J is refused with the Schedule D Tax Worksheet, a Form 4952 election or
 Form 8615, whose Schedule J routes aren't built.
 Calculation only.
 """
@@ -98,6 +101,7 @@ from taxora.form4972 import figure as form4972_figure
 from taxora.form8615_kiddie_tax import kiddie_tax as form8615_kiddie_tax
 from taxora.schedule_j_2025 import schedule_j
 from taxora.form2555_2025 import foreign_earned_income_tax
+from taxora.individual_nol_2025 import deduction as nol_deduction
 from taxora.form8814_child_income import election as form8814_election
 from taxora.schedule_h_2025 import schedule_h
 from taxora.schedule_r_2025 import schedule_r
@@ -150,7 +154,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                        education=None, child_credits=None, eic=None, overrides=None, schedule_c=None,
                        schedule_se=None, schedule3a=None, elderly_disabled=None, household=None,
                        child_income=None, lump_sum=None, kiddie_tax=None, form4952=None,
-                       farm_averaging=None, foreign_earned=None, foreign_earned_line2b="0", dual_status=False,
+                       farm_averaging=None, foreign_earned=None, foreign_earned_line2b="0", nol=None, dual_status=False,
                        tax_year=2025):
     _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
     # Dual-status return (resident at the end of the year; Pub. 519 2025 chapter 6, Form 1040
@@ -425,15 +429,32 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
               "foreign_earned must be taxora.form2555_2025.form2555 results.")
         _need("8d" not in part1 and "24j" not in part2,
               "Schedule 1 lines 8d and 24j come from Form 2555; don't enter them too.")
-        _need(not education, "Education credits aren't built with Form 2555; refused.")
-        _need(not ({"ira", "student_loan"} & set(s1_options)),
-              "The IRA and student loan worksheets with Form 2555 use Pub. 590-A and Pub. 970; refused.")
         part1["8d"] = usd(sum(_c(str(r["45"])) for r in f2555))
         part2["24j"] = usd(sum(_c(str(r["50"])) for r in f2555))
         trace["form2555"] = f2555
 
     # 3. Schedule 1 and AGI.
     other = sum(_c(entered[k], k == "7a") for k in ("1z", "2b", "3b", "4b", "5b", "6b")) + line7a
+    if nol is not None:
+        # Schedule 1 line 8a from the NOL carryovers (taxora.individual_nol_2025, i172 Rev. 12-2024):
+        # figured once on AGI before the NOL, so the deductions must not move with AGI.
+        _need(tax_year == 2025, "The NOL deduction is wired for 2025 only.")
+        _need(type(nol) is dict and set(nol) == {"pre2018_carryover", "post2017_carryover", "deductions_fixed"},
+              "nol needs pre2018_carryover, post2017_carryover and deductions_fixed.")
+        _need("8a" not in part1, "Schedule 1 line 8a comes from the NOL carryovers; don't enter it too.")
+        _need(not itemized and qbi is None and not ({"ira", "student_loan"} & set(s1_options)),
+              "The NOL deduction is figured before the deductions that depend on income after it "
+              "(itemized deductions, the QBI deduction, the IRA and student loan worksheets); refused.")
+        s1_pre = schedule1_figure(filing_status, part1, part2, form1040_other_income=usd(other), year=form_year,
+                                  **s1_options)
+        agi_pre = other + _c(s1_pre["lines"]["10"], True) - _c(s1_pre["lines"]["26"])
+        try:
+            figured_nol = nol_deduction(agi_before_nol=usd(agi_pre), line12e=entered["12e"],
+                                        line13b=entered["13b"], **nol)
+        except ValueError as exc:
+            raise FromDataError(f"NOL deduction: {exc}") from None
+        part1["8a"] = f"{figured_nol['deduction']:.2f}"
+        trace["nol"] = figured_nol
     s1 = schedule1_figure(filing_status, part1, part2, form1040_other_income=usd(other), year=form_year,
                           **s1_options)
     agi = other + _c(s1["lines"]["10"], True) - _c(s1["lines"]["26"])
@@ -533,19 +554,22 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     if f2555:
         # Foreign Earned Income Tax Worksheet (i1040 2025, line 16): tax on line 15 plus the excluded
         # amount, less the tax on the excluded amount.
-        _need(method in ("tax_table_or_tax_computation_worksheet",
-                         "qualified_dividends_capital_gain_tax_worksheet") and kiddie_tax is None
-              and farm_averaging is None,
-              "Form 2555 with the Schedule D Tax Worksheet, a Form 4952 election, Form 8615 or "
-              "Schedule J isn't built; refused.")
+        _need(kiddie_tax is None and farm_averaging is None,
+              "Form 2555 with Form 8615 or Schedule J isn't built; refused.")
         ordinary_route = method == "tax_table_or_tax_computation_worksheet"
+        sdtw_tax = None
+        if method == "schedule_d_tax_worksheet":
+            def sdtw_tax(l3):
+                return schedule_d_tax(l3, qdiv, sd15, sd16, sd18, sd19, filing_status, f4952_4g=f4952_4g,
+                                      f4952_4e=f4952_4e, form_2555=True, tax_year=tax_year,
+                                      feitw_form1040_line15=line15)
         try:
             feitw = foreign_earned_income_tax(
                 line15=usd(line15), form2555_results=f2555, filing_status=filing_status,
                 related_disallowed=foreign_earned_line2b,
                 qualified_dividends=usd(0 if ordinary_route else qdiv),
-                net_capital_gain=usd(0 if ordinary_route else netcg))
-        except ValueError as exc:
+                net_capital_gain=usd(0 if ordinary_route else netcg), line4_tax=sdtw_tax)
+        except (ValueError, WorkpaperError) as exc:
             raise FromDataError(f"Form 2555: {exc}") from None
         trace["foreign_earned_income_tax_worksheet"] = feitw
         tax16 = _c(str(feitw["6"]))
@@ -614,6 +638,10 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             # i6251 2025 lines 20 and 27 with Form 2555: the regular-tax worksheet figured on the
             # Foreign Earned Income Tax Worksheet line 3 (or that line 3 when no worksheet was used).
             fw = trace["foreign_earned_income_tax_worksheet"]
+            if fw.get("schedule_d_tax_worksheet"):
+                sl = fw["schedule_d_tax_worksheet"]["line_candidates"]
+                return {"line13": sl["13"], "line14": usd(sd19), "sdtw_line10": sl["10"],
+                        "line20": sl["14"], "line27": sl["21"]}
             qw = fw.get("qualified_worksheet")
             l5 = (qw.get("line_candidates") or {}).get("5") if qw else None
             l5 = l5 if l5 is not None else f"{fw['3']:.2f}"
@@ -656,7 +684,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         trace["form6251"] = figured_amt
     a = None
     if tax_year == 2025:
-        a = _keys("amt", amt, ("schedule1a_line37", "refund_in_line_8z", "other_adjustments", "part3_inputs"))
+        a = _keys("amt", amt, ("schedule1a_line37", "refund_in_line_8z", "other_adjustments", "part3_inputs",
+                               "ftc_without_form1116"))
     elif tax_year == 2026:
         a = _keys("amt", amt, ("schedule1a_line43", "refund_in_line_8z", "other_adjustments", "part3_inputs"))
     if a is not None:
@@ -672,11 +701,18 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                                other_adjustments=a.get("other_adjustments") or {}, net_capital_gain=usd(netcg),
                                qualified_dividends=usd(qdiv), part3_inputs=part3,
                                form2555_line2c=(f'{trace["foreign_earned_income_tax_worksheet"]["2c"]:.2f}'
-                                                if f2555 else None))
+                                                if f2555 else None),
+                               amtftc=(usd(_c(s3_in.get("1", "0"))) if a.get("ftc_without_form1116") is True
+                                       else None))
         amt_line11 = _c(figured_amt["line11"])
-        _need(not (amt_line11 and _c(s3_in.get("1", "0"))),
-              "This return owes AMT and claims a foreign tax credit; the AMT foreign tax credit (Form 6251 "
-              "line 8) is not built. Figure Form 6251 by hand.")
+        _need(a.get("ftc_without_form1116") is not True
+              or _c(s3_in.get("1", "0")) <= (60000 if filing_status == "mfj" else 30000),
+              "A foreign tax credit claimed without Form 1116 is limited to $300 ($600 joint) of foreign "
+              "taxes (Schedule 3 line 1 instructions); use Form 1116.")
+        _need(not (amt_line11 and _c(s3_in.get("1", "0"))) or a.get("ftc_without_form1116") is True,
+              "This return owes AMT and claims a foreign tax credit with Form 1116; the AMT Form 1116 "
+              "(Form 6251 line 8) is not built. Set amt['ftc_without_form1116'] when the credit was "
+              "claimed without Form 1116, or figure Form 6251 by hand.")
         trace["form6251"] = figured_amt
     if tax_year == 2026:
         # Schedule 1-A 2026 line 43 (senior deduction) is added back on Form 6251 line 1a. It is part of the
@@ -738,7 +774,9 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         e = _keys("education", education, ("students", "no_refundable_aoc"))
         _need("3" not in s3_in, "Schedule 3 line 3 comes from Form 8863; don't enter it too.")
         prio = sum(_c(s3_in.get(k, "0")) for k in ("1", "2", "6d", "6l"))
-        f8863 = form8863(filing_status, magi=usd(agi), students=e["students"], form1040_line18=usd(line18),
+        # Pub. 970 (2025) Worksheets 2-1 and 3-1: with Form 2555, MAGI adds its lines 45 and 50.
+        magi_8863 = agi + sum(_c(str(r["45"])) + _c(str(r["50"])) for r in f2555)
+        f8863 = form8863(filing_status, magi=usd(magi_8863), students=e["students"], form1040_line18=usd(line18),
                          schedule3_priority=usd(prio), no_refundable_aoc=e.get("no_refundable_aoc", False),
                          tax_year=tax_year)
         s3_leaves["3"] = f8863["line_candidates"]["schedule3.3"]

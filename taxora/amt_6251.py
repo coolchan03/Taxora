@@ -133,7 +133,7 @@ def part3(filing_status, *, line12, line13, line14, line20, line27, sdtw_line10=
 
 def amt_2025(*, filing_status, agi, line14, sch1a37, salt_addback, refund, nol,
              regular_tax, other_adjustments, net_capital_gain, qualified_dividends, part3_inputs=None,
-             form2555=False, form2555_line2c=None) -> dict:
+             form2555=False, form2555_line2c=None, amtftc=None) -> dict:
     """Form 6251 lines 1-11. When Part III is required (qualified dividends, capital gain distributions
     on line 7, or gains on both Schedule D lines 15 and 16), pass `part3_inputs` (the `part3` keyword
     arguments other than line12) and line 7 is Part III line 40.
@@ -142,7 +142,11 @@ def amt_2025(*, filing_status, agi, line14, sch1a37, salt_addback, refund, nol,
     Foreign Earned Income Tax Worksheet line 2c). Line 7 is then that worksheet's line 6: the tax on
     line 6 + 2c (Part III with line 12 = worksheet line 3 when Part III applies) less the 26%/28% tax on
     2c. An AMT capital gain excess (Part III line 13 more than line 6) is refused: its Part III
-    modifications aren't built."""
+    modifications aren't built.
+
+    amtftc: line 8, only for a foreign tax credit claimed without Form 1116 (i6251 2025: the AMTFTC is
+    then the Schedule 3 line 1 credit). Line 9 is line 7 less line 8; when line 10 is at least line 7,
+    line 8 is left blank. The AMT Form 1116 route is not built."""
     if filing_status not in EXEMPTION:
         raise AmtError("Unsupported filing status for Form 6251 in this package.")
     adj = {}
@@ -199,10 +203,17 @@ def amt_2025(*, filing_status, agi, line14, sch1a37, salt_addback, refund, nol,
         tmt = money(p3["line7"])
     else:
         tmt = _tmt(line6, filing_status)
-    line11 = max(Decimal("0"), tmt - money(regular_tax))
+    line10 = money(regular_tax)
+    line8 = Decimal("0")
+    if amtftc is not None and line10 < tmt:
+        line8 = min(_nonneg("line 8 (AMTFTC)", amtftc), tmt)
+    line9 = tmt - line8
+    line11 = max(Decimal("0"), line9 - line10)
     f = lambda d: f"{d:.2f}"
-    out = {"line4": f(line4), "line5": f(line5), "line6": f(line6), "line7": f(tmt), "line9": f(tmt),
+    out = {"line4": f(line4), "line5": f(line5), "line6": f(line6), "line7": f(tmt), "line9": f(line9),
            "line11": f(line11), "schedule2.2": f(line11)}
+    if line8:
+        out["line8"] = f(line8)
     if p3 is not None:
         out["part3"] = p3
     if feitw is not None:

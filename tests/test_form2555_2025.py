@@ -85,3 +85,27 @@ class ForeignEarnedIncomeTaxWorksheet(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScheduleDTaxWorksheetRoute(unittest.TestCase):
+    def test_capital_gain_excess_with_28_percent_gain(self):
+        # Line 15 5,000; Schedule D lines 15 and 16 20,000, line 18 (28% gain) 20,000; excluded
+        # 100,000: line 3 105,000. Excess 20,000 - 5,000 = 15,000 cuts line 9 to 5,000 and line 18
+        # to 5,000, so line 13 is 0 and line 21 is 105,000: tax 17,651 + 24% x 1,650 = 18,047.
+        # Line 5 on 100,000: 5,578.50 + 22% x 51,525 = 16,914. Line 6 1,133.
+        from taxora.schedule_d_tax_worksheet import schedule_d_tax
+        r = form2555(income={"19": "100000"}, qualifying_days=365, reviewed=True)
+        tax = lambda l3: schedule_d_tax(l3, 0, 2000000, 2000000, 2000000, 0, "single", form_2555=True,
+                                        feitw_form1040_line15=500000)
+        w = foreign_earned_income_tax(line15="5000", form2555_results=[r], filing_status="single", line4_tax=tax)
+        sd = w["schedule_d_tax_worksheet"]
+        self.assertEqual((sd["capital_gain_excess"], sd["line_candidates"]["9"], sd["line_candidates"]["13"]),
+                         ("15000.00", "5000.00", "0.00"))
+        self.assertEqual((w["3"], w["4"], w["5"], w["6"]),
+                         (D("105000.00"), D("18047.00"), D("16914.00"), D("1133.00")))
+
+    def test_excess_with_unrecaptured_1250_refused(self):
+        from taxora.schedule_d_tax_worksheet import schedule_d_tax
+        with self.assertRaisesRegex(ValueError, "1250"):
+            schedule_d_tax(10500000, 0, 2000000, 2000000, 0, 1000000, "single", form_2555=True,
+                           feitw_form1040_line15=500000)

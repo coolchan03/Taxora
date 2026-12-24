@@ -15,7 +15,11 @@ Use it when Schedule D line 18 (28% rate gain) or line 19 (unrecaptured section 
 than zero and lines 15 and 16 are gains, or when Form 4952 line 4g has an amount. Otherwise the
 Qualified Dividends and Capital Gain Tax Worksheet applies (individual_regular_tax.preferential_tax).
 Amounts are integer cents; each rate line rounds half up to the cent, as the QDCGT worksheet does.
-Form 2555 filers (Foreign Earned Income Tax Worksheet) are refused. Calculation only.
+Form 2555 filers (2025): pass feitw_form1040_line15 (Form 1040 line 15) with `taxable` = the Foreign
+Earned Income Tax Worksheet line 3. A capital gain excess (line 10 over Form 1040 line 15) reduces line
+9, then line 6, and Schedule D line 18 (i1040 2025 footnote modifications 1-3); with unrecaptured
+section 1250 gain (modification 4 goes through that worksheet's lines 14-17) it is refused.
+Calculation only.
 """
 from __future__ import annotations
 
@@ -41,12 +45,15 @@ def need(ok, msg):
 
 
 def schedule_d_tax(taxable, qualified_dividends, sd15, sd16, sd18, sd19, status,
-                   f4952_4g=0, f4952_4e=0, form_2555=False, tax_year=2025):
+                   f4952_4g=0, f4952_4e=0, form_2555=False, tax_year=2025, feitw_form1040_line15=None):
     """Return (Form 1040 line 16 tax in cents, worksheet trace)."""
     status_check(status)
     need(tax_year in THRESHOLDS, "The Schedule D Tax Worksheet is built for 2024 and 2025.")
     line15_top, line19_top, line26_top = THRESHOLDS[tax_year]
-    need(not form_2555, "Form 2555 filers need the Foreign Earned Income Tax Worksheet, not built.")
+    need(not form_2555 or feitw_form1040_line15 is not None,
+         "Form 2555 filers: give feitw_form1040_line15 and the Foreign Earned Income Tax Worksheet line 3.")
+    need(feitw_form1040_line15 is None or (tax_year == 2025 and type(feitw_form1040_line15) is int),
+         "The Form 2555 route is built for 2025, with Form 1040 line 15 in integer cents.")
     for v in (taxable, qualified_dividends, sd15, sd16, sd18, sd19, f4952_4g, f4952_4e):
         need(type(v) is int, "Exact integer cents required.")
     need(all(v >= 0 for v in (qualified_dividends, sd18, sd19, f4952_4g, f4952_4e)),
@@ -65,6 +72,16 @@ def schedule_d_tax(taxable, qualified_dividends, sd15, sd16, sd18, sd19, status,
     l[7] = max(0, min(sd15, sd16))  # lines 15 and 16 are gains here, or 4952 only
     l[8] = min(l[3], l[4])
     l[9] = max(0, l[7] - l[8])
+    excess = 0
+    if feitw_form1040_line15 is not None:
+        excess = max(0, l[6] + l[9] - max(0, feitw_form1040_line15))
+        if excess:
+            need(not sd19, "A capital gain excess with unrecaptured section 1250 gain needs the Unrecaptured "
+                 "Section 1250 Gain Worksheet line 16 modification; refused.")
+            cut = min(l[9], excess)
+            l[9] -= cut
+            l[6] = max(0, l[6] - (excess - cut))
+            sd18 = max(0, sd18 - excess)
     l[10] = l[6] + l[9]
     l[11] = sd18 + sd19
     l[12] = min(l[9], l[11])
@@ -125,4 +142,5 @@ def schedule_d_tax(taxable, qualified_dividends, sd15, sd16, sd18, sd19, status,
                    "rate_buckets": {"zero": usd(l[22]), "fifteen": usd(l[30]), "twenty": usd(l[33]),
                                     "twenty_five": usd(l[39]), "twenty_eight": usd(l[42])},
                    "line44_trace": trace44, "line46_trace": trace46, "ordinary_tax_ceiling_used": l[46] < l[45],
+                   "capital_gain_excess": usd(excess),
                    "source": f"https://www.irs.gov/pub/irs-prior/i1040sd--{tax_year}.pdf"}

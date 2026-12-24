@@ -554,3 +554,93 @@ class ForeignEarnedIncomeAmt(unittest.TestCase):
         p = r["trace"]["form6251"]["part3"]["lines"]
         self.assertEqual((p["12"], p["20"], p["27"], p["18"], p["31"], p["40"]),
                          ("431900.00", "184250.00", "184250.00", "110550.00", "3000.00", "113550.00"))
+
+
+class ForeignEarnedIncomeMagi(unittest.TestCase):
+    """Form 2555 lines 45 and 50 added back for the IRA (Pub. 590-A Worksheet 1-1), student loan
+    (Pub. 970 Worksheet 4-1) and education credit (Pub. 970 Worksheet 2-1) MAGI, 2025."""
+
+    def run_return(self, foreign, wages, **extra):
+        from taxora.form2555_2025 import form2555
+        f2555 = form2555(income={"19": foreign}, qualifying_days=365, reviewed=True)
+        return form1040_from_data(filing_status="single", itemized=False,
+                                  lines=dict(ZERO, **{"1z": wages, "12e": "15750", "25d": "0"}),
+                                  foreign_earned=[f2555], **extra)
+
+    def test_student_loan(self):
+        # Line 9 62,000 + line 8d 30,000 = 92,000; over 85,000 by 7,000 / 15,000 = 0.467;
+        # 2,500 x 0.467 = 1,167.50; deduction 1,332.50.
+        r = self.run_return("30000", "92000", schedule1={"options": {"student_loan": {"interest_paid": "2500"}}})
+        w = r["trace"]["schedule1"]["worksheets"]["student_loan"]
+        self.assertEqual((w["pub970_4-1_line9"], w["7"], w["9"]), ("92000.00", "0.467", "1332.50"))
+
+    def test_ira(self):
+        # Covered, single: AGI without line 20 65,000 + 20,000 = 85,000; 89,000 - 85,000 = 4,000 x 70%
+        # = 2,800. Compensation leaves out the excluded wages (Pub. 590-A): 65,000.
+        r = self.run_return("20000", "85000", schedule1={"options": {"ira": {
+            "you": {"covered": True, "age_50": False, "contribution": "7000"},
+            "earned_wages": "65000", "earned_self_employment": "0"}}})
+        w = r["trace"]["schedule1"]["worksheets"]["ira"]
+        self.assertEqual((w["5"], w["7a"], r["trace"]["schedule1"]["lines"]["20"]),
+                         ("85000.00", "2800.00", "2800.00"))
+
+    def test_education_credit(self):
+        # AGI 65,000 + 20,000 = MAGI 85,000: halfway through the 80,000-90,000 range, so the
+        # 2,500 American opportunity credit is cut to 1,250.
+        r = self.run_return("20000", "85000", education={"students": [STUDENT]})
+        f = r["trace"]["form8863"]
+        self.assertEqual(f["lines"]["3"], "85000.00")
+        self.assertEqual(f["lines"]["7"], "1250.00")
+
+
+class AmtForeignTaxCreditWithoutForm1116(unittest.TestCase):
+    """i6251 2025 line 8: with the foreign tax credit claimed without Form 1116, the AMTFTC is the
+    Schedule 3 line 1 credit."""
+
+    def run_return(self, **amt):
+        return form1040_from_data(
+            filing_status="single", itemized=False,
+            lines=dict(ZERO, **{"1z": "200000", "3a": "20000", "3b": "20000", "12e": "15750", "25d": "60000"}),
+            schedule3={"1": "250"}, amt=dict({"other_adjustments": {"2i": "150000"}}, **amt))
+
+    def test_line8(self):
+        # Without the credit (ReturnC): line 7 71,550, line 11 31,483. Line 8 250 lowers line 9 to
+        # 71,300, and line 10 falls by the same 250, so line 11 stays 31,483.
+        a = self.run_return(ftc_without_form1116=True)["trace"]["form6251"]
+        self.assertEqual((a["line7"], a["line8"], a["line9"], a["line11"]),
+                         ("71550.00", "250.00", "71300.00", "31483.00"))
+
+    def test_refusals(self):
+        with self.assertRaisesRegex(FromDataError, "AMT Form 1116"):
+            self.run_return()
+        with self.assertRaisesRegex(FromDataError, r"\$300"):
+            form1040_from_data(
+                filing_status="single", itemized=False,
+                lines=dict(ZERO, **{"1z": "200000", "12e": "15750", "25d": "60000"}),
+                schedule3={"1": "400"}, amt={"other_adjustments": {"2i": "150000"}, "ftc_without_form1116": True})
+
+
+class NolDeduction(unittest.TestCase):
+    """Schedule 1 line 8a from the NOL carryovers (i172 Rev. 12-2024, 80% limit)."""
+
+    def test_eighty_percent_limit(self):
+        # Wages 100,000 less 15,750 = 84,250; 80% = 67,400 of the 100,000 post-2017 NOL:
+        # AGI 32,600, line 15 16,850; 32,600 carried to 2026.
+        r = form1040_from_data(filing_status="single", itemized=False,
+                               lines=dict(ZERO, **{"1z": "100000", "12e": "15750", "25d": "0"}),
+                               nol={"pre2018_carryover": "0", "post2017_carryover": "100000",
+                                    "deductions_fixed": True})
+        self.assertEqual((r["form1040"]["11a"], r["form1040"]["15"]), ("32600.00", "16850.00"))
+        self.assertEqual(r["trace"]["nol"]["post2017_carryover_out"], Decimal("32600.00"))
+
+    def test_refusals(self):
+        with self.assertRaisesRegex(FromDataError, "deductions_fixed"):
+            form1040_from_data(filing_status="single", itemized=False,
+                               lines=dict(ZERO, **{"1z": "100000", "12e": "15750", "25d": "0"}),
+                               nol={"pre2018_carryover": "0", "post2017_carryover": "100000",
+                                    "deductions_fixed": False})
+        with self.assertRaisesRegex(FromDataError, "comes from the NOL"):
+            form1040_from_data(filing_status="single", itemized=False,
+                               lines=dict(ZERO, **{"1z": "100000", "12e": "15750", "25d": "0"}),
+                               schedule1={"part1": {"8a": "5"}},
+                               nol={"pre2018_carryover": "0", "post2017_carryover": "1", "deductions_fixed": True})

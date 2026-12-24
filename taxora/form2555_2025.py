@@ -25,7 +25,8 @@ Entered, not computed: qualification (tax home, bona fide residence or physical 
   deductions definitely related to the excluded income, Pub. 54), the 2024 carryover figures.
 The capital gain excess (QDCGT line 4 over Form 1040 line 15) reduces worksheet line 3, then line 2,
   on the second Qualified Dividends and Capital Gain Tax Worksheet (i1040 footnote modifications 1-2).
-Refused (in form1040_from_data): the Schedule D Tax Worksheet route (modifications 3 and 4).
+The Schedule D Tax Worksheet route is taxora.schedule_d_tax_worksheet with feitw_form1040_line15
+  (modifications 1-3; with unrecaptured section 1250 gain and an excess, refused).
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -159,9 +160,11 @@ def _tax(amount_cents, status, qdiv=0, netcg=0):
 
 
 def foreign_earned_income_tax(*, line15, form2555_results, filing_status, related_disallowed="0",
-                              qualified_dividends="0", net_capital_gain="0"):
+                              qualified_dividends="0", net_capital_gain="0", line4_tax=None):
     """Foreign Earned Income Tax Worksheet, Form 1040 line 16. Amounts in dollars; the tax
-    figures come from taxora.individual_regular_tax (cents)."""
+    figures come from taxora.individual_regular_tax (cents). line4_tax: a function of line 3 in cents
+    returning (tax cents, worksheet) for the Schedule D Tax Worksheet route, which makes its own
+    capital gain excess changes (taxora.schedule_d_tax_worksheet)."""
     l1 = _amt("worksheet line 1", line15)
     l2a = sum((r["45"] + r["50"] for r in form2555_results), ZERO)
     l2b = _amt("worksheet line 2b", related_disallowed)
@@ -178,14 +181,19 @@ def foreign_earned_income_tax(*, line15, form2555_results, filing_status, relate
     # line 3 (net capital gain); more than Form 1040 line 15 is a capital gain excess. The second
     # worksheet reduces line 3 by the excess (not below zero), then line 2 by what is left
     # (i1040 2025 footnote, modifications 1 and 2; 3 and 4 are for the Schedule D Tax Worksheet).
-    excess = max(qd + cg - c(l1), 0)
-    if excess:
-        cut = min(cg, excess)
-        cg, qd = cg - cut, max(qd - (excess - cut), 0)
-    due, sheet = _tax(c(l3), filing_status, qd, cg)
+    if line4_tax is not None:
+        due, sheet = line4_tax(c(l3))
+        excess = 0
+    else:
+        excess = max(qd + cg - c(l1), 0)
+        if excess:
+            cut = min(cg, excess)
+            cg, qd = cg - cut, max(qd - (excess - cut), 0)
+        due, sheet = _tax(c(l3), filing_status, qd, cg)
     l5, _ = ordinary_tax(c(l2c), filing_status)
     l6 = max(due - l5, 0)
     cents_ = lambda n: (Decimal(n) / 100).quantize(CENT)
     return {"1": l1, "2a": l2a, "2b": l2b, "2c": l2c, "3": l3, "4": cents_(due), "5": cents_(l5),
             "6": cents_(l6), "capital_gain_excess": cents_(excess),
-            "qualified_worksheet": sheet if (qd or cg) else None}
+            "qualified_worksheet": sheet if (qd or cg) and line4_tax is None else None,
+            "schedule_d_tax_worksheet": sheet if line4_tax is not None else None}
