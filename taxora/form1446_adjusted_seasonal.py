@@ -20,8 +20,14 @@ month, and prior installments paid for the partner.
 Refused (ValueError): a base period percentage not above zero and at most 1; "through the filing month" below
 "preceding months"; a six-month base period percentage below 70% (the method doesn't apply); a negative amount or an
 unknown kind; an unreviewed input set.
-Not built: deriving the base period percentages from the three preceding years' monthly income, the choice between this
-amount and the annualized amount (the lesser governs under 6655(e)(1)(A)), and the addition to tax.
+Base period percentages (`base_period_percentages`, added 2026-12-24): figured the way the IRS's own 2025 Form 2220
+Schedule A Part I does for section 6655(e)(3) (lines 1a-1c over line 3 column (d), the three years' ratios added on
+line 7 and divided by 3 on line 8; lines 11-13 the same for the months through the filing month; as built in
+`taxora/form2220.py`): for each of the 3 preceding years, the income for the months divided by that year's whole
+taxable income, then the average of the three ratios. The 70% test uses the same average for each run of 6
+consecutive months. The choice between this amount and the annualized amount (the lesser governs) is made on
+Schedule A (Form 8804) Part IV line 43 (`taxora/form8804_schedule_a_part4.py`), and the addition to tax on Schedule A
+(Form 8804) Part VII.
 """
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -73,3 +79,30 @@ def adjusted_seasonal_amount(*, corporate_partner, ecti_before_filing_month, bas
         tax += amt / before * rate
     amount = (tax * through).quantize(CENT, rounding=ROUND_HALF_UP)
     return {"amount": amount, "installment": max(ZERO, amount - prior)}
+
+
+FILING_MONTHS = (4, 6, 9, 12)  # installments on the 15th day of the 4th, 6th, 9th and 12th months
+
+
+def base_period_percentages(monthly):
+    """monthly: three lists of 12 monthly taxable income amounts (decimal strings), oldest year first.
+
+    Returns, for each installment, the base period percentage for the months before its filing month and
+    through it, and the highest 6-consecutive-month base period percentage with the 70% test."""
+    if type(monthly) is not list or len(monthly) != 3 or any(type(y) is not list or len(y) != 12 for y in monthly):
+        raise ValueError("1446 seasonal base period needs three years of 12 monthly amounts, oldest year first.")
+    years = [[money(v if isinstance(v, str) else str(v)) for v in y] for y in monthly]
+    totals = [sum(y, Decimal(0)) for y in years]
+    if any(t <= 0 for t in totals):
+        raise ValueError("1446 seasonal base period: each year's taxable income must be more than zero to divide by.")
+
+    def pct(first, last):  # months first..last, 1-based inclusive
+        return sum((sum(y[first - 1:last], Decimal(0)) / t for y, t in zip(years, totals)), Decimal(0)) / 3
+
+    installments = {i + 1: {"filing_month": m, "before": pct(1, m - 1), "through": pct(1, m)}
+                    for i, m in enumerate(FILING_MONTHS)}
+    windows = {f"{a}-{a + 5}": pct(a, a + 5) for a in range(1, 8)}
+    best = max(windows, key=lambda k: (windows[k], k))
+    return {"installments": installments, "six_month_windows": windows, "best_window": best,
+            "max_six_month_base_pct": windows[best], "seventy_percent_met": windows[best] >= SEVENTY}
+
