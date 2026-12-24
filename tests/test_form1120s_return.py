@@ -549,3 +549,21 @@ class K2PartI(unittest.TestCase):
             q["k2"] = {"part1": bad}
             with self.assertRaises(WorkpaperError):
                 build(q)
+
+
+class AmtDepreciationAssets(unittest.TestCase):
+    # 2025 i1120s line 15a: 200% DB property refigured with 150% DB (Pub. 946 Tables A-1 and A-14).
+    def test_line_15a_matches_the_asset_list(self):
+        q = ats5()
+        # 7-year half-year property placed in service in 2024, basis 7,000: regular 24.49% = 1,714.30,
+        # AMT 19.13% = 1,339.10, line 15a 375.20.
+        q["amt_depreciation_assets"] = {"short_year": False, "disposals": False, "reviewed": True, "assets": [
+            {"asset_id": "Truck", "placed_in_service_year": 2024, "basis": "7000.00", "regular_method": "200DB",
+             "recovery_years": 7, "convention": "half_year", "section_1250": False,
+             "special_allowance": "not_eligible"}]}
+        with self.assertRaisesRegex(WorkpaperError, "375.20"):
+            build(q)
+        q["allocation"]["workpaper"]["schedule_k"]["15a"]["amount"] = "375.20"
+        r = rebuild(q)
+        self.assertEqual(r["schedule_k"]["15a"], Decimal("375.20"))
+        self.assertEqual(r["amt_depreciation"]["assets"][0]["amt"], Decimal("1339.10"))

@@ -38,6 +38,7 @@ from taxora.form1120s_print import (K1_LINES, render_chain_page1, render_k1, ren
                                     render_schedule_m1_1120s, render_schedule_m2_1120s)
 from taxora.form1120s_schedules import m1_reconcile, schedule_k_1120s, schedule_l_1120s
 from taxora.form4797 import form4797
+from taxora.form1065_return import amt_depreciation_assets
 from taxora import form1120s_k1_parts, form1120s_k2k3_exception, form1120s_schedule_b, form1120s_sources
 from taxora import form4562_amortization, form4797_part3
 from taxora.form1125e import THRESHOLD as RECEIPTS_1125E, total_receipts_1120s
@@ -55,7 +56,8 @@ ROOT = {"header", "page1", "allocation", "schedule_k_other_lines", "schedule_m2"
 # "If 'Yes,' the corporation isn't required to complete Schedules L and M-1"); total_assets_end
 # then gives item F.
 OPTIONAL = {"schedule_l", "schedule_m1", "total_assets_end", "whole_dollars", "coded_items", "sources", "schedule_b", "k2k3", "form_8990", "k2", "form8825",
-            "form4562_amortization", "form4797_part3", "schedule_d", "schedule_m3", "form_8996", "form3800_part3", "form_4136", "form_2220", "form_8697", "form_8866"}
+            "form4562_amortization", "form4797_part3", "schedule_d", "schedule_m3", "form_8996", "form3800_part3", "form_4136", "form_2220", "form_8697", "form_8866",
+            "amt_depreciation_assets"}
 OTHER_LINES = ("3a", "3b", "17c")
 SIGNED_OTHER = {"3a"}
 # Allocation workpaper line -> Schedule K line, and -> K-1 box. Every other Schedule K line
@@ -335,6 +337,12 @@ def build(q, *, tax_year=2025):
 
     if part3_4797 is not None:
         check_line_8c(k["8c"], part3_4797)
+    amt_assets = amt_depreciation_assets(q, "Schedule K (Form 1120-S)", "15a")
+    if amt_assets is not None and k["15a"] != amt_assets["adjustment"]:
+        raise guided("Schedule K (Form 1120-S)", "15a",
+            f"Line 15a from the allocation is {k['15a']}, but the asset list figures {amt_assets['adjustment']} "
+            "(regular tax minus AMT depreciation).",
+            "Correct the allocation workpaper's line 15a or the asset list so they agree.")
     k18 = schedule_k_1120s({line: format(k[line], ".2f") for line in
                             ("1", "2", "3a", "3b", "4", "5a", "6", "7", "8a", "9", "10",
                              "11", "12a", "12b", "12c", "12d", "12e", "16f")})["18"]
@@ -643,7 +651,7 @@ def build(q, *, tax_year=2025):
         "allocation_digest": digest(workpaper), "text": text, "sources": sources,
         "total_receipts": receipts,
         "form4562_amortization": extras, "form4797_part3": part3_4797, "form_8990": form8990,
-        "schedule_d": schedule_d, "schedule_m3": m3, "form_8996": form8996, "form3800_part3": part3_3800, "form_4136": fuel, "form_2220": est, "form_8697": lookback, "form_8866": forecast, "schedule_b1": schedule_b1,
+        "schedule_d": schedule_d, "schedule_m3": m3, "form_8996": form8996, "form3800_part3": part3_3800, "form_4136": fuel, "form_2220": est, "form_8697": lookback, "form_8866": forecast, "amt_depreciation": amt_assets, "schedule_b1": schedule_b1,
         # 2025 i1120s line 17c: dividends from AE&P go on Form 1099-DIV, not on Schedule K-1.
         "form_1099_div_aep_dividends": k["17c"],
         "k1_box17_163j": _box17_163j(form8990, weights, owners),

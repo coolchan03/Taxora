@@ -119,11 +119,18 @@ from that text with tests.
     positive line 11 code A; code B is each partner's share of the entered line 20b. Still a
     reviewed entry: which part of line 11 codes other than A, or of line 13e, is investment income
     or expense.
-9. **Schedule K line 17a (post-1986 depreciation adjustment).** AMT depreciation is not
-    computed. When page 1 line 16a is not zero the return stays open until the preparer enters
-    the reviewed K-1 box 17 code A per partner, zero if none (`amt_depreciation`). Depreciation
-    on Form 8825 or Form 1125-A does not raise this flag yet. Closes when AMT depreciation is
-    computed from the Form 4562 assets.
+9. **Schedule K line 17a (post-1986 depreciation adjustment).** Since 2026-12-24
+    `taxora/amt_depreciation.py` figures it from a reviewed asset list (`amt_depreciation_assets`
+    on the Form 1065 and Form 1120-S returns; line 15a on the 1120-S): property placed in service
+    after 1998 on 200% DB is refigured with 150% DB, same convention and recovery period, from
+    Pub. 946 (2025) Tables A-14 to A-18 (3, 5, 7 and 10-year columns). The partners' shares are
+    still entered (`amt_depreciation`) and must add up to the figured amount. Still open: property
+    placed in service before 1999 (AMT class lives), section 1250 property not on straight line,
+    short years and dispositions (Rev. Proc. 89-15), special allowance property elected out before
+    2016 (the entity and Form 6251 instructions differ), depreciation capitalized to inventory,
+    and the asset list isn't drawn from the Form 4562 workpaper itself. When page 1 line 16a is
+    not zero and neither is given, the return stays open. Depreciation on Form 8825 or Form
+    1125-A does not raise this flag yet.
 10. **Schedule M-2 line 9 equals the partners' item L ending capital.** CLOSED 2026-12-14: the
     2025 i1065 p. 63 says line 9 "should equal the total of the amounts reported as the partners'
     ending capital accounts in item L" (tax-basis capital). It says "should", so a difference stays
