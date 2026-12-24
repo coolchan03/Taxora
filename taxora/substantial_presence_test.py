@@ -18,7 +18,7 @@ Entered, not computed: the day counts net of exempt-individual and medical-condi
 connection facts, and the adjustment-of-status fact.
 Refused (ValueError): a day count that isn't a whole number from 0 to 366 (the current year) or 0 to 366 for the earlier
 years; an unreviewed input set; a closer-connection claim when days are 183 or more (no such exception).
-Not built: the dual-status first and last year residency starting and ending dates, treaty tie-breakers, Form 8840 and
+The dual-status starting and termination dates are in residency_dates.py. Not built: treaty tie-breakers, Form 8840 and
 Form 8833 contents, the exempt individual categories.
 """
 

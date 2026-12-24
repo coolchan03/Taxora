@@ -64,9 +64,12 @@ The Schedule 8812 `business_profit` input stays entered by the preparer.
 `overrides` keeps hand entry where the chain always had it (lines 13a, 16, 19, 27a, 28, 29): the
 entered amount replaces the figured one from that step on, and both are reported. Not built here, so
 refused rather than guessed: Schedule 1 line 8a NOL deduction (enter the reviewed amount, or use
-chain's nol route), Schedule J (pass its line 23 as the line 16 override), Form 2555, and the AMT foreign tax credit (Form 6251 line 8). Forms 8814
-(child_income), 8615 (kiddie_tax, ordinary tax route only), 4972 (lump_sum) and the Form 4952 line
-4g election (form4952, through the Schedule D Tax Worksheet) are wired for 2025.
+chain's nol route), Form 2555, and the AMT foreign tax credit (Form 6251 line 8). Forms 8814
+(child_income), 8615 (kiddie_tax, ordinary tax route only), 4972 (lump_sum), the Form 4952 line
+4g election (form4952, through the Schedule D Tax Worksheet) and Schedule J (farm_averaging: the
+elected farm income and the 2022-2024 base years; its line 23 replaces the line 16 tax, i1040sj 2025)
+are wired for 2025. Schedule J is refused with the Schedule D Tax Worksheet, a Form 4952 election or
+Form 8615, whose Schedule J routes aren't built.
 Calculation only.
 """
 from taxora.individual_payroll import WorkpaperError, cents, usd
@@ -86,6 +89,7 @@ from taxora.amt_6251 import amt_2025, amt_2024, amt_2026
 from taxora.form8863 import form8863
 from taxora.form4972 import figure as form4972_figure
 from taxora.form8615_kiddie_tax import kiddie_tax as form8615_kiddie_tax
+from taxora.schedule_j_2025 import schedule_j
 from taxora.form8814_child_income import election as form8814_election
 from taxora.schedule_h_2025 import schedule_h
 from taxora.schedule_r_2025 import schedule_r
@@ -138,7 +142,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                        education=None, child_credits=None, eic=None, overrides=None, schedule_c=None,
                        schedule_se=None, schedule3a=None, elderly_disabled=None, household=None,
                        child_income=None, lump_sum=None, kiddie_tax=None, form4952=None,
-                       dual_status=False, tax_year=2025):
+                       farm_averaging=None, dual_status=False, tax_year=2025):
     _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
     # Dual-status return (resident at the end of the year; Pub. 519 2025 chapter 6, Form 1040
     # line 12c): no standard deduction, no joint return or head of household, and no EIC,
@@ -500,6 +504,29 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         if f8615.get("line18") is not None:
             tax16 = _c(str(f8615["line18"]))
             method = "form_8615"
+    if farm_averaging is not None:
+        # Schedule J line 23 goes on Form 1040 line 16 in place of the regular tax (i1040sj 2025).
+        _need(tax_year == 2025, "Schedule J is wired for 2025 only.")
+        _need(type(farm_averaging) is dict, "farm_averaging must be a mapping of Schedule J entries.")
+        _need(method in ("tax_table_or_tax_computation_worksheet",
+                         "qualified_dividends_capital_gain_tax_worksheet"),
+              "Schedule J with the Schedule D Tax Worksheet, a Form 4952 election or Form 8615 "
+              "needs routes that aren't built; refused.")
+        _need(not ({"filing_status", "taxable_income", "qualified_dividends_2025",
+                    "net_capital_gain_2025", "regular_tax_2025"} & set(farm_averaging)),
+              "Schedule J line 1, the filing status and the 2025 capital amounts come from this return; "
+              "don't enter them.")
+        try:
+            sj = schedule_j(filing_status=filing_status, taxable_income=usd(line15),
+                            qualified_dividends_2025=usd(qdiv if method != "tax_table_or_tax_computation_worksheet" else 0),
+                            net_capital_gain_2025=usd(netcg if method != "tax_table_or_tax_computation_worksheet" else 0),
+                            regular_tax_2025=usd(tax16), **farm_averaging)
+        except (TypeError, ValueError) as exc:
+            raise FromDataError(f"Schedule J: {exc}") from None
+        trace["schedule_j"] = sj
+        tax16 = _c(str(sj["23"]), True)
+        _need(tax16 >= 0, "Schedule J line 23 came out below zero; check the base-year entries.")
+        method = "schedule_j"
     lump = 0
     if lump_sum is not None:
         # Form 4972 line 30 is added to line 16 (box 3).
