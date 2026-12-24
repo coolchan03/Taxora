@@ -104,6 +104,9 @@ def schedule_j_values(result):
 _SCHEDULE_C_FIELDS = {
     "line1a": "w2", "line1c": "w77",
     "line2a": "w4", "line2c": "w6",
+    # Line 3: column (a) is f2_7 (x 389) and column (c) f2_9 (x 504) by widget rectangle; column (b)
+    # ("see instructions") stays blank.
+    "line3a": "w8", "line3c": "w9",
     "line4a": "w10", "line4c": "w12",
     "line5a": "w13", "line5c": "w15",
     "line6a": "w16", "line6c": "w18",
@@ -126,7 +129,8 @@ def schedule_c_values(result):
         if line in sched:
             _put(out, 2, key, sched[line])
     # Line 9 column (a) subtotal adds lines 1-8; column (c) is the calculated line 9.
-    line9a = sum((sched[f"line{n}a"] for n in ("1", "2", "4", "5", "6", "7", "8")), Decimal("0.00"))
+    line9a = sum((sched.get(f"line{n}a", Decimal("0.00")) for n in ("1", "2", "3", "4", "5", "6", "7", "8")),
+                 Decimal("0.00"))
     _put(out, 2, "w26", line9a)
     _put(out, 2, "w27", sched.get("line9"))
     # Line 22 column (c), line 23 column (a), line 24 column (c).
