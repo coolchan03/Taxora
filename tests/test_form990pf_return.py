@@ -45,6 +45,17 @@ class Form990PFReturnTests(unittest.TestCase):
         self.assertEqual((r["part3"]["6"], r["item_i"], r["part4"]["3"]),
                          (D("1080000.00"), D("1250000.00"), None))
 
+    def test_part_15a_tied_to_part_i(self):
+        # Part I column (a): 4 = 50,000 dividends and 6a = 10,000 gain; line 13 = 60,000; worksheet
+        # 60,000 - 0 + 100,000 (line 1) + 0 = 160,000 = line 12 (a).
+        q = inputs()
+        q["part15a"] = {"rows": {"4": {"d": "50000"}, "8": {"d": "10000"}}}
+        r = build_form990pf(operating=False, inputs=q, reviewed=True)
+        self.assertEqual((r["part15a"]["13"], r["part15a"]["worksheet"]), (D("60000.00"), D("160000.00")))
+        q["part15a"] = {"rows": {"4": {"d": "50000"}}}
+        with self.assertRaisesRegex(ValueError, "Part I line 6a"):
+            build_form990pf(operating=False, inputs=q, reviewed=True)
+
     def test_operating_foundation(self):
         q = inputs()
         del q["part10"], q["part12"]

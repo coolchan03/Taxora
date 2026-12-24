@@ -498,3 +498,59 @@ def part4(*, rows, line3, reviewed):
     l2 = sum((r["l"] for r in out_rows), ZERO)
     l3 = _signed("Part IV line 3", line3)
     return {"rows": out_rows, "2": l2, "3": l3, "part1_line7": max(l2, ZERO), "part1_line8c": max(l3, ZERO)}
+
+
+PART15A_LINES = ("1a", "1b", "1c", "1d", "1e", "1f", "1g", "2", "3", "4", "5a", "5b", "6", "7", "8", "9", "10",
+                 "11a", "11b", "11c", "11d", "11e")
+PART15A_SIGNED = ("5a", "5b", "6", "8", "9", "10", "11a", "11b", "11c", "11d", "11e")
+# i990pf 2025 Part XV-A "Comparing Part XV-A with Part I": Part XV-A lines -> Part I column (a) line.
+PART15A_TIES = ((("3",), "3"), (("4",), "4"), (("5a", "5b", "6"), "5b"), (("8",), "6a"), (("10",), "10c"),
+                (("1a", "1b", "1c", "1d", "1e", "1f", "1g", "2", "7", "9", "11a", "11b", "11c", "11d", "11e"), "11"))
+
+
+def part15a(*, rows, part1_result, special_event_expenses="0", reviewed):
+    """Form 990-PF Part XV-A Analysis of Income-Producing Activities (f990pf--2025.pdf; i990pf 2025).
+
+    rows: {line: {"b", "d", "e"}} (column (b) unrelated business income, (d) excluded by section 512,
+    513 or 514, (e) related or exempt function income; business and exclusion codes are entered with
+    the screen, not here). 12 = each column's total; 13 = 12(b) + 12(d) + 12(e). Each line's (b) + (d) +
+    (e) is tied to Part I column (a) by the instructions' table: 3 -> 3, 4 -> 4, 5 and 6 -> 5b, 8 -> 6a,
+    10 -> 10c, and 1a-g, 2, 7, 9 and 11a-e -> 11, where line 9 is net of the special-event expenses
+    included on Part I lines 13-23 (special_event_expenses). The line 13 worksheet must then hold:
+    13 - Part I 5b (a loss added) + Part I 1 + Part I 5a + those expenses = Part I line 12, column (a).
+    """
+    if reviewed is not True:
+        raise ValueError("Form 990-PF Part XV-A requires an explicitly reviewed input set.")
+    if type(rows) is not dict or set(rows) - set(PART15A_LINES):
+        raise ValueError("Form 990-PF Part XV-A rows are by line: " + ", ".join(PART15A_LINES) + ".")
+    special = _amt("Part XV-A special-event expenses", special_event_expenses)
+    lines = {}
+    for line in PART15A_LINES:
+        row = rows.get(line) or {}
+        if type(row) is not dict or set(row) - {"b", "d", "e"}:
+            raise ValueError(f"Form 990-PF Part XV-A line {line} takes columns b, d and e.")
+        vals = {}
+        for col in ("b", "d", "e"):
+            raw = row.get(col)
+            v = _signed(f"Part XV-A line {line} column ({col})", "0" if raw is None else raw)
+            if v < ZERO and line not in PART15A_SIGNED:
+                raise ValueError(f"Form 990-PF Part XV-A line {line} column ({col}) can't be negative.")
+            vals[col] = v
+        lines[line] = vals
+    l12 = {c: sum((lines[k][c] for k in PART15A_LINES), ZERO) for c in ("b", "d", "e")}
+    l13 = l12["b"] + l12["d"] + l12["e"]
+    p1 = part1_result
+    five_b = p1["5b"] if p1.get("5b") is not None else ZERO
+    for keys, p1_line in PART15A_TIES:
+        got = sum((lines[k][c] for k in keys for c in ("b", "d", "e")), ZERO)
+        want = five_b if p1_line == "5b" else p1[p1_line]["a"]
+        if p1_line == "11":
+            want -= special
+        if got != want:
+            raise ValueError(f"Form 990-PF Part XV-A lines {', '.join(keys)} total {got}, but Part I line {p1_line} "
+                             f"column (a){' less special-event expenses' if p1_line == '11' else ''} is {want}.")
+    check = l13 - five_b + p1["1"]["a"] + p1["5a"]["a"] + special
+    if check != p1["12"]["a"]:
+        raise ValueError(f"Form 990-PF Part XV-A line 13 worksheet gives {check}, not Part I line 12 column (a) "
+                         f"{p1['12']['a']}.")
+    return {**lines, "12": l12, "13": l13, "worksheet": check}

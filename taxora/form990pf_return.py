@@ -27,12 +27,12 @@ Refused: a part given that the table leaves out; a tie that doesn't hold.
 """
 from decimal import Decimal
 
-from taxora.form990pf_core import (part1, part2, part3, part4, part5, part9, part10, part11, part12,
+from taxora.form990pf_core import (part1, part2, part3, part4, part5, part9, part10, part11, part12, part15a,
                                    part13)
 from taxora.money import money
 
 ZERO = Decimal("0.00")
-INPUTS = {"part1", "part2", "part3", "part4", "part5", "part9", "part10", "part11", "part12", "part13"}
+INPUTS = {"part1", "part2", "part3", "part4", "part5", "part9", "part10", "part11", "part12", "part13", "part15a"}
 
 
 def build_form990pf(*, operating, inputs, debt_financed_short_term_gain="0", foreign=None, reviewed):
@@ -42,7 +42,8 @@ def build_form990pf(*, operating, inputs, debt_financed_short_term_gain="0", for
     "part4": {"rows", "line3"} (line3 None when Part I column (c) isn't completed), "part5": part5
     kwargs without line27b and part1_line12b, "part9": part9 kwargs, "part10": {"line2b", "line4",
     "line6"}, "part11": {"line1b", "line2", "line3a", "line3b"}, "part12": part12 kwargs without
-    line1 and line4_qualifying, "part13": part13 kwargs}. Each part's own "reviewed" comes from here.
+    line1 and line4_qualifying, "part13": part13 kwargs, "part15a" (optional): {"rows",
+    "special_event_expenses"}, tied to Part I}. Each part's own "reviewed" comes from here.
     """
     if reviewed is not True:
         raise ValueError("Form 990-PF requires an explicitly reviewed input set.")
@@ -58,7 +59,7 @@ def build_form990pf(*, operating, inputs, debt_financed_short_term_gain="0", for
     if foreign != "d2" or operating:
         needed |= {"part9", "part11"}
     needed |= {"part13"} if operating else ({"part10", "part12"} if foreign != "d2" else set())
-    missing, extra = needed - set(inputs), set(inputs) - needed
+    missing, extra = needed - set(inputs), set(inputs) - needed - {"part15a"}
     if missing:
         raise ValueError(f"Form 990-PF needs {', '.join(sorted(missing))}.")
     if extra:
@@ -122,7 +123,8 @@ def build_form990pf(*, operating, inputs, debt_financed_short_term_gain="0", for
                          "plus short-term gain from debt-financed property for an operating foundation, "
                          "else 0 (i990pf 2025, line 8).")
     p5 = part5(**inputs["part5"], line27b=p1["27b"], part1_line12b=p1["12"]["b"], reviewed=True)
-    out = {"part1": p1, "part2": p2, "part3": p3, "part4": None if foreign else p4, "part5": p5,
+    p15a = (part15a(**inputs["part15a"], part1_result=p1, reviewed=True) if "part15a" in inputs else None)
+    out = {"part15a": p15a, "part1": p1, "part2": p2, "part3": p3, "part4": None if foreign else p4, "part5": p5,
            "item_i": p2["item_i"], "operating": operating, "foreign": foreign}
     if foreign == "d2" and not operating:
         return out
