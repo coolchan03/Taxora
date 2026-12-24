@@ -402,7 +402,11 @@ from that text with tests.
     through `tax_lines(schedule_a=...)` (line 12 entered by hand is refused with it). The line 1b phase-down is built (2026-12-21): 30% of line 11b over $500,000 ($250,000 MFS), using the State and Local Tax Deduction Worksheet in i1040sca--2025.pdf for the rate and the 1040-NR instructions for the thresholds and floor; MFS halves the limit. Not built: Schedule OI (residency and
     treaty facts), Schedule P Part II lines 8, 9 and 17 reach 1040-NR lines 7a and 8; lines 10-16 and 18 are refused when nonzero (see N-1; Part I columns (a)-(f) and the Part I/II pairing are built in `taxora/form1040nr_schedule_p.py`; a partnership with no EIN is refused because the instructions do not say how to report one) (Part I columns (a)-(f) and the Part I/II pairing are built in `taxora/form1040nr_schedule_p.py`; a partnership with no EIN is refused because the instructions do not say how to report one), treaty claims (line 1k and
     reduced NEC rates are entered, not checked against a treaty), estates and trusts
-    (Schedule W tax and the line 13b exemption are refused), dual-status returns, Form 1040-C
+    beyond lines 13b and 16 (built 2026-12-24: line 13b from the i1040nr exemption amounts,
+    limited to line 11b, and Tax Rate Schedule W, with qualified dividends through the 2025
+    Form 1041 Qualified Dividends Tax Worksheet thresholds; still refused or entered: net capital
+    gain, the subchapter J distribution deduction and K-1s, which the instructions say to take
+    from Form 1041; my reading: the line 13b limit uses line 11b), dual-status returns, Form 1040-C
     credits (line 29 is entered), and the Schedule NEC line 14 rounding (each column is
     rounded to cents; the form gives no rule). Lines 16-18 day count now comes from Schedule OI
     item H (2025) when a Schedule OI result is passed (2026-12-22). *How to fix:* queued work from i1040nr 2025;
