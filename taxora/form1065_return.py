@@ -1255,7 +1255,7 @@ def build(q, *, tax_year=2025):
         # haven't been checked against the 2024 ones, so a 2024 return refuses them rather than apply 2025 rules.
         blocked = sorted(set(q) & {"form4562_amortization",
                                    "header_print",
-                                   "aar_imputed_underpayment", "form3800_part3",
+                                   "form3800_part3",
                                    "other_taxes_statement", "amt_depreciation_assets"})
         if blocked:
             raise guided("Form 1065", "tax year",

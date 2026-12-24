@@ -2243,3 +2243,6 @@ Where to pick up:
   entered for 2024. New tests: test_tax_year_2024 and test_small_business_limit_by_year (test_form1065_interest),
   test_binding_limit_2024 (hand-checked: ATI 125,000, allowed 37,500). Changed tests: both 2024 refusal tests now
   use aar_imputed_underpayment.
+- AAR imputed underpayment (Form 1065 line 26) for 2024: the 2024 Form 1065 line 26 and i1065 (2024) text match 2025,
+  and the IU follows the regulations (reviewed years 2018-2025), so it's open for 2024. A 2024 case was added to
+  test_iu_interest_and_penalties; both 2024 refusal tests now use form3800_part3.

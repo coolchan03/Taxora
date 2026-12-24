@@ -770,9 +770,9 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     emissions tier is Worksheet 3, so `part_iii` stays 2025-only). Form 8804 (Rev. November 2022) is open for
     2024: the same Part III lines and rates, with the refund on line 14; its Schedule A penalty is entered.
     Form 8990 (Rev. December 2022) is open for 2024 on both returns: line 11 is reserved (no depreciation,
-    amortization or depletion add-back) and the small business test is $30 million. Still refused for 2024 (annual
-    forms or changed rules to compare first): Forms 4136, 2220 and 3800 Part III, the Form 8804 Schedule A penalty,
-    the AAR, the AMT asset list, the Form 4562 workpaper, the amortization input and the header print.
+    amortization or depletion add-back) and the small business test is $30 million. The AAR imputed
+    underpayment on Form 1065 line 26 is open for 2024 (the same line and instructions in 2024). Still refused for 2024 (annual
+    forms or changed rules to compare first): Forms 4136, 2220 and 3800 Part III, the Form 8804 Schedule A penalty, the AMT asset list, the Form 4562 workpaper, the amortization input and the header print.
     (w) Form 2553 (`taxora/form2553.py`): the filing deadline (2 months and 15 days, as the
     instructions count it), the late-election window (3 years and 75 days), who must consent (item E),
     the natural business year 25-percent test and the ownership tax year (Rev. Proc. 2006-46, sections

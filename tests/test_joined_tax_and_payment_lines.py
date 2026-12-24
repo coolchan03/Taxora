@@ -29,6 +29,8 @@ class Line26(unittest.TestCase):
         q["tax_payment"]["26"] = "156.50"
         out = build(q)
         self.assertEqual(str(out["forms"]["aar_line26"]["line26"]), "156.50")
+        # The 2024 Form 1065 line 26 and i1065 (2024) are the same; the IU follows Regulations 301.6225-1.
+        self.assertEqual(str(build(q, tax_year=2024)["forms"]["aar_line26"]["line26"]), "156.50")
         q["tax_payment"]["26"] = "144.00"
         with self.assertRaises((ValueError, WorkpaperError)):
             build(q)
