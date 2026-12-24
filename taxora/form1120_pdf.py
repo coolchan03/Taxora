@@ -118,6 +118,11 @@ _SCHEDULE_C_FIELDS = {
     "line11a": "w31", "line11c": "w33",
     "line12a": "w34", "line12c": "w36",
     "line13a": "w38", "line13c": "w39",
+    # Lines 16a-21 by the generated map's Table_ScheduleC rows: column (a) is the x-389 widget of each
+    # row, column (c) the x-504 one (line 16a f2_46/f2_48, 16b f2_49, 16c f2_52, 17 f2_55, 18 f2_58,
+    # 19 f2_61, 20 f2_64, 21 column (c) f2_69).
+    "line16aa": "w47", "line16ac": "w48", "line16ba": "w51", "line16ca": "w54", "line17a": "w57",
+    "line18a": "w60", "line19a": "w63", "line20a": "w66", "line21": "w69",
 }
 
 

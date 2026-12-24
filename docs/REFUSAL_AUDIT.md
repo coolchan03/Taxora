@@ -23,10 +23,10 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names a form only | 685 | 698 | +13 |
 | - names no location | 1,235 | 2,653 | +1418 |
 | - message not readable (dynamic) | 10 | 16 | +6 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,699 | +2560 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,704 | +2565 |
 | Other custom `*Error` classes | 2,247 | 1,093 | -1154 |
 | Plain messages with a fix hint | 465 | 503 | +38 |
-| All refusal sites | 4,850 | 7,876 | +3026 |
+| All refusal sites | 4,850 | 7,881 | +3031 |
 
 Modules scanned: **748**. Modules with at least one refusal: **713**. Modules with plain refusals and no structured diagnostic yet: **421**. Modules that import `diagnostics`: **120**.
 
@@ -54,11 +54,11 @@ Modules scanned: **748**. Modules with at least one refusal: **713**. Modules wi
 | `form1065_pdf.py` | 41 | 22 | 0 | 0 | 0 | 0 | 19 | 2 |
 | `hoa_pdf.py` | 38 | 38 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `prior_year_rollover.py` | 38 | 0 | 0 | 0 | 0 | 0 | 38 | 0 |
+| `form1120_schedule_c.py` | 37 | 37 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_chain.py` | 36 | 36 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form4562_listed_property.py` | 35 | 35 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_ga_form500.py` | 34 | 0 | 16 | 0 | 18 | 0 | 0 | 0 |
 | `form1065_schedules.py` | 32 | 32 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `form1120_schedule_c.py` | 32 | 32 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `k2_part3_factors.py` | 32 | 32 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_al_business.py` | 32 | 0 | 14 | 0 | 18 | 0 | 0 | 4 |
 | `state_ny_corporation.py` | 32 | 0 | 1 | 0 | 31 | 0 | 0 | 1 |

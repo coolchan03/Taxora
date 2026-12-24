@@ -113,6 +113,24 @@ class ValueTests(unittest.TestCase):
             self.assertNotIn((2, key), values)
         self.assertEqual(schedule_c_values({"schedule_c": None}), {})
 
+    def test_schedule_c_lines_16a_to_21_land_in_their_rows(self):
+        from tests.test_form1120_schedule_c import inclusion, workpaper
+        from taxora.form1120_schedule_c import compute
+        data = workpaper()
+        data["dividends"] += [inclusion("16a", "section964e4_subpart_f_245a", "30000.00", holding=True),
+                              inclusion("17", "section951a_gilti", "50000.00"),
+                              inclusion("20", "other_dividend", "5000.00")]
+        sched = compute(workpaper=data, line28="500000.00", line4_dividends="285000.00",
+                        section247={"preferred_dividends_paid": "100000", "public_utility": True, "reviewed": True})
+        filled = fill_form("1120", 2025, TEMPLATES / "f1120--2025.pdf", schedule_c_values({"schedule_c": sched}))
+        fields = {k.rsplit(".", 2)[-2] + "." + k.rsplit(".", 1)[-1]: v.get("/V")
+                  for k, v in PdfReader(io.BytesIO(filled)).get_fields().items() if "Table_ScheduleC" in k}
+        self.assertEqual(fields["Line16a[0].f2_46[0]"], "30000.00")   # column (a)
+        self.assertEqual(fields["Line16a[0].f2_48[0]"], "30000.00")   # column (c), 100%
+        self.assertEqual(fields["Line17[0].f2_55[0]"], "50000.00")
+        self.assertEqual(fields["Line20[0].f2_64[0]"], "5000.00")
+        self.assertEqual(fields["Line21[0].f2_69[0]"], "40000.00")
+
     def test_schedule_k_values_fill_answers_and_question_13(self):
         q = schedule_k_question()
         result = build(q)
