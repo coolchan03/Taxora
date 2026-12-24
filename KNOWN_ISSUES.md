@@ -1706,3 +1706,12 @@ Colorado DR 0347, Child and Dependent Care Expenses Credit (`taxora/state_co_dr0
 Colorado DR 0104TN, Colorado EITC for ITIN filers or certain filers under 25 (`taxora/state_co_dr0104tn.py`, 2 hand-checked tests, 2026-12-24): checklist Part 5 and lines 1-19 (earned income from Form 1040 and Schedules SE, C and F; the 2025 federal EIC Table for earned income and AGI; 50%; the part-year percentage) from the 2025 form, pinned today, filling DR 0104CR line 9 when given as `dr0104tn`. Entered: checklist Parts 1-4 as one answer (`checklist_met`), the Section D basis (recorded), and the federal amounts on lines 1-11.
 New York IT-209 Schedule C, NYC EIC for a noncustodial parent (`state_ny_it209.compute_schedule_c`, 3 hand-checked tests, 2026-12-24): Worksheet C and the NYC EIC rate worksheet from the pinned IT-209-I 2025, filling Form IT-201 line 70 for a New York City resident when IT-209 is given with a federal EIC. Entered: the separate filer's share (line 4) and, for part-year residents, the IT-360.1 line 20 amounts (the IT-203 path is not wired).
 North Dakota Schedule ND-1FA, farm income averaging (`taxora/state_nd_nd1fa.py`, 3 hand-checked tests, 2026-12-24): lines 1-23 with the 2022, 2023 and 2024 rate schedules on its page 4, from the 2025 schedule, pinned today, replacing Form ND-1 line 20 when given as `nd1fa` (so Schedule ND-1NR line 22 takes it too). Entered: elected farm income (net of any line 6 capital gain exclusion in it), base-year taxable income and tax (from the earlier returns or schedules), and each base year's filing status when it differs. Readings: line 6 rounded to the dollar; line 7 floored at zero, lines 11 and 15 may stay negative and then give no tax, as the form says. The schedule is elective and can give a higher tax; Taxora does not compare the two.
+
+P-8824-2026-12-24. **Form 8824 Part III line 15 fixed and lines 25a-25c built** (`taxora/form8824_part3.py`, 2 tests).
+*What changed:* line 15's net liabilities assumed by the other party now subtract the cash you paid and the FMV of other
+property you gave up, as well as the liabilities you assumed (i8824 2025, Lines 15 and 15a); before, only the liabilities
+you assumed were subtracted, which overstated line 15 when you paid cash (the Finley example now gives line 15 30,000 and
+line 25 175,000). Lines 25a-25c allocate line 25 by the entered FMVs of the classes received, and match the Finley
+example (131,250 and 43,750). *Check:* returns figured with cash paid and liabilities assumed by the other party before
+this change.
+
