@@ -379,13 +379,9 @@ def _page1_support(q, values, tax_year=2025):
             listed = f4562.pop("listed_property", None)
             part_v = None
             s179_listed = None
-            if listed is not None and tax_year != 2025:
-                raise guided("Form 4562", "Part V",
-                    "Form 4562 Part V (listed property) is figured with the 2025 limits only.",
-                    "For 2024, leave listed_property out and enter its depreciation in the 2024 Form 4562 yourself.")
             if listed is not None:
                 from .form4562_listed_property import part_v_for_return
-                part_v = part_v_for_return(listed)
+                part_v = part_v_for_return(listed, tax_year)   # 2024: Rev. Proc. 2024-13 limits
                 if part_v["29"] != ZERO:
                     s179_listed = {"cost": part_v["section179_cost"], "line29": part_v["29"]}
             try:

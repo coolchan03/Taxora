@@ -261,8 +261,17 @@ class SimplePartnershipReturn(unittest.TestCase):
         q["other_deductions"][1]["amount"] = "17288.00"
         self.assertIn("Form 4562 (2024) line 22, total depreciation: 712.00", build(q, tax_year=2024)["text"])
         q["depreciation"]["form4562"] = dict(inv24, listed_property={})
-        with self.assertRaisesRegex(WorkpaperError, "2025 limits only"):
+        with self.assertRaisesRegex(Exception, "placed_2024"):
             build(q, tax_year=2024)
+        # 2024 Part V: a 2023 sedan in its second year, 32% x 30,000 = 9,600 (under the 2024 $19,500 limit),
+        # goes to line 21, so line 22 = 712 + 9,600 = 10,312.
+        from tests.test_year_2024_depreciation import later
+        q["depreciation"]["form4562"] = dict(inv24, listed_property={"placed_earlier": [later()]})
+        q["page1"].update(depreciation_16a="10312.00", other_deductions="19688.00")
+        q["other_deductions"][1]["amount"] = "7688.00"
+        text = build(q, tax_year=2024)["text"]
+        self.assertIn("Form 4562 (2024) line 21, listed property from Part V line 28: 9600.00", text)
+        self.assertIn("Form 4562 (2024) line 22, total depreciation: 10312.00", text)
         q["page1"].update(depreciation_16a="552.00", other_deductions="29448.00")
         q["other_deductions"][1]["amount"] = "17448.00"
         q["depreciation"] = {"form4562_required": True, "form4562": dict(inventory(), assets=inventory()["assets"][:1])}

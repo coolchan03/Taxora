@@ -73,9 +73,14 @@ class ListedPropertyYear2024(unittest.TestCase):
         # Limit binds: 32% x 120,000 = 38,400 cut to the 2024 $19,500 second-year limit.
         r = section_a_later([later(cost="120000.00", depreciable_basis="120000.00")], tax_year=2024)
         self.assertEqual(r["line26"][0]["h"], "19500.00")
-        # 2022-placed car in 2024: 11.52% x 60,000 = 6,912 cut to the 2024 $6,460 fourth-year limit.
+        # 2022-placed car in 2024 is in its third tax year: 19.2% x 60,000 = 11,520 cut to the 2024
+        # Table 2 third-year limit of $10,800 (i4562 (2024) page 14).
         r = section_a_later([later(placed_in_service="2022-06-01", cost="60000.00",
                                    depreciable_basis="60000.00", prior_allowed="20000.00")], tax_year=2024)
+        self.assertEqual(r["line26"][0]["h"], "10800.00")
+        # The same car in 2025 is in its fourth year: 11.52% x 60,000 = 6,912 cut to $6,460.
+        r = section_a_later([later(placed_in_service="2022-06-01", cost="60000.00",
+                                   depreciable_basis="60000.00", prior_allowed="31520.00")], tax_year=2025)
         self.assertEqual(r["line26"][0]["h"], "6460.00")
 
     def test_later_year_range_and_tables(self):
