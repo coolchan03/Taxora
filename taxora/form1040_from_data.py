@@ -33,7 +33,8 @@ Order (each step feeds the next, as the 2025 forms and instructions route them):
 9. EIC (schedule_eic_2025 or schedule_eic_2026 eic_with_schedule, or direct inputs for 2024/2026; AGI = line 11a) -> line 27a.
 10. Schedule 8812: lines 4 and 6 from the dependents, Credit Limit Worksheet A (line 18 and Schedule 3
     lines 1, 2, 3, 4, 5b, 6d, 6f, 6l and 6m, less Worksheet B when it applies) for line 13, the Earned
-    Income Worksheet for line 18a -> lines 19 and 28.
+    Income Worksheet for line 18a -> lines 19 and 28. Lines 2a/2c, Part II-B for a bona fide resident
+    of Puerto Rico and the Additional Medicare Tax and RRTA Tax Worksheet come from child_credits.
 11. Schedule 3 -> lines 20 and 31; form1040_chain.chain -> lines 9-37, checked against steps 3-7.
 
 Form 8824 Part III (`capital.form8824`, a list of part3() results) and Form 4684 Section B
@@ -968,7 +969,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         cc = _keys("child_credits", child_credits,
                    ("filer_tins", "dependents", "nontaxable_combat_pay", "statutory_employee", "business_profit",
                     "farm_profit", "farm_optional_line15", "medicaid_waiver_not_included", "ss_medicare_withheld",
-                    "additional_medicare_or_rrta"))
+                    "additional_medicare_or_rrta", "amt_rrta_worksheet", "puerto_rico_resident",
+                    "puerto_rico_excluded", "form4563_line15"))
         ctc, odc, dep_trace = dependent_counts(filer_tins=cc["filer_tins"], dependents=cc["dependents"])
         earned, eiw = earned_income_worksheet(
             form1040_line1z=entered["1z"], nontaxable_combat_pay=cc.get("nontaxable_combat_pay", "0"),
@@ -978,7 +980,12 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             schedule1_line15=s1["lines"]["15"])
         excl_2555 = usd(sum(_c(str(r["45"])) + _c(str(r["50"])) for r in f2555)) if f2555 else None
         pre = lines_1_to_11(filing_status=filing_status, form1040_line11=usd(agi), ctc_children=ctc,
-                            other_dependents=odc, tax_year=tax_year, form2555_lines_45_50=excl_2555 or "0")
+                            other_dependents=odc, tax_year=tax_year, form2555_lines_45_50=excl_2555 or "0",
+                            puerto_rico_excluded=cc.get("puerto_rico_excluded", "0"),
+                            form4563_line15=cc.get("form4563_line15", "0"))
+        pr_rrta = dict(additional_medicare_or_rrta=cc.get("additional_medicare_or_rrta", False),
+                       amt_rrta_worksheet=cc.get("amt_rrta_worksheet"),
+                       puerto_rico_resident=cc.get("puerto_rico_resident", False))
         line12 = max(0, pre["8"] - pre["11"])
         b_lines = {k: s3_leaves[k] for k in LIMIT_B_LINES if _c(s3_leaves.get(k, "0"))}
         wb15, wb = 0, None
@@ -987,8 +994,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                 line12_8812=usd(line12), ctc_children=ctc, earned_income=earned,
                 ss_medicare_withheld=cc.get("ss_medicare_withheld", "0"), schedule1_line15=s1["lines"]["15"],
                 schedule2_5=s2.get("5", "0.00"), schedule2_6=s2.get("6", "0.00"), schedule2_13=s2.get("13", "0.00"),
-                form1040_27a=usd(line27a), schedule3_11=s3_leaves.get("11", "0"), schedule3=b_lines,
-                additional_medicare_or_rrta=cc.get("additional_medicare_or_rrta", False))
+                form1040_27a=usd(line27a), schedule3_11=s3_leaves.get("11", "0"), schedule3=b_lines, **pr_rrta)
         a_lines = {k: s3_leaves[k] for k in LIMIT_A_LINES if k in s3_leaves}
         line13, wa = credit_limit_worksheet_a(form1040_line18=usd(line18), schedule3=a_lines,
                                               worksheet_b_line15=wb15)
@@ -999,8 +1005,9 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                              schedule1_line15=s1["lines"]["15"], schedule2_5=s2.get("5", "0.00"),
                              schedule2_6=s2.get("6", "0.00"), schedule2_13=s2.get("13", "0.00"),
                              form1040_27a=usd(line27a), schedule3_11=s3_leaves.get("11", "0"),
-                             additional_medicare_or_rrta=cc.get("additional_medicare_or_rrta", False),
-                             tax_year=tax_year, form2555_lines_45_50=excl_2555)
+                             tax_year=tax_year, form2555_lines_45_50=excl_2555, **pr_rrta,
+                             puerto_rico_excluded=cc.get("puerto_rico_excluded", "0"),
+                             form4563_line15=cc.get("form4563_line15", "0"))
         line19 = _c(s8812["1040_line_candidates"]["19"])
         line28 = _c(s8812["1040_line_candidates"]["28"])
         trace["schedule8812"] = dict(s8812, dependents=dep_trace, earned_income_worksheet=eiw,

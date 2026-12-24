@@ -52,7 +52,8 @@ class CreditLimitWorksheetBTests(unittest.TestCase):
     def test_refusals(self):
         base = dict(line12_8812="1", ctc_children=1, earned_income="1", ss_medicare_withheld="0")
         for extra in ({"form2555": True}, {"additional_medicare_or_rrta": True},
-                      {"puerto_rico_resident": True}, {"schedule3": {"1": "5"}}, {"ctc_children": 0}):
+                      {"puerto_rico_resident": "yes"}, {"schedule3": {"1": "5"}}, {"ctc_children": 0},
+                      {"amt_rrta_worksheet": {"1": "5"}}):
             with self.assertRaises(WorkpaperError):
                 credit_limit_worksheet_b(**{**base, **extra})
 
@@ -108,3 +109,59 @@ class Schedule8812LinesTests(unittest.TestCase):
                          (1, 2, ["line 4", "line 6", "line 6", "neither"]))
         # With no filer holding a valid SSN the child tax credit isn't allowed; the child counts on line 6.
         self.assertEqual(dependent_counts(filer_tins=["itin"], dependents=[kid])[:2], (0, 1))
+
+
+class PuertoRicoAndRrtaWorksheet(unittest.TestCase):
+    """Bona fide residents of Puerto Rico, Form 4563 and the Additional Medicare Tax and RRTA Tax
+    Worksheet (i1040s8 2025 pages 2-3 and 9; f1040s8 2025 lines 2a-2d, 20 and 21)."""
+
+    def setUp(self):
+        from taxora.schedule8812_limits import schedule8812, additional_medicare_rrta_worksheet
+        self.s8812, self.ws = schedule8812, additional_medicare_rrta_worksheet
+
+    def test_puerto_rico_one_child_uses_part_ii_b(self):
+        # AGI 30,000 + 10,000 excluded = 40,000; 12 = 2,200; 14 = 500; 17 = 1,700; earned 3,000: 20 = 75.
+        # Part II-B: 21 = 229.50 (499R-2/W-2PR boxes 21 and 23), 25 = 229.50, 27 = 229.50.
+        base = dict(filing_status="single", form1040_line11="30000", ctc_children=1, other_dependents=0,
+                    line13=50000, earned_income=300000, ss_medicare_withheld="229.50")
+        r = self.s8812(**base, puerto_rico_resident=True, puerto_rico_excluded="10000")
+        self.assertEqual((r["lines"]["2a"], r["lines"]["2d"], r["lines"]["3"]), ("10000.00", "10000.00", "40000.00"))
+        self.assertTrue(r["part_ii_b_used"])
+        self.assertEqual((r["lines"]["20"], r["lines"]["25"], r["lines"]["27"]), ("75.00", "229.50", "229.50"))
+        plain = self.s8812(**base)
+        self.assertFalse(plain["part_ii_b_used"])
+        self.assertEqual(plain["lines"]["27"], "75.00")
+        with self.assertRaises(WorkpaperError):
+            self.s8812(**base, puerto_rico_excluded="10000")
+
+    def test_form4563_line_2c(self):
+        # AGI 198,000 + Form 4563 line 15 5,000 = 203,000: line 10 = 3,000, line 11 = 150.
+        r = self.s8812(filing_status="single", form1040_line11="198000", ctc_children=1, other_dependents=0,
+                       line13=500000, earned_income=19800000, form4563_line15="5000")
+        self.assertEqual((r["lines"]["2c"], r["lines"]["3"], r["lines"]["10"], r["lines"]["11"]),
+                         ("5000.00", "203000.00", "3000.00", "150.00"))
+
+    def test_rrta_worksheet_into_line_21(self):
+        # Worksheet: 1 = 372, 2 = 87, 4 = 459, 6 = 459, 7 = 200, 16 = 659. Three children, MFJ, AGI 100,000,
+        # line 13 = 1,000: 17 = 5,100; earned 6,000: 20 = 525 < 17, so Part II-B; 25 = 659; 27 = 659.
+        amt, lines = self.ws({"1": "372", "2": "87", "7": "200"})
+        self.assertEqual((amt, lines["6"], lines["16"]), (65900, "459.00", "659.00"))
+        r = self.s8812(filing_status="mfj", form1040_line11="100000", ctc_children=3, other_dependents=0,
+                       line13=100000, earned_income=600000, additional_medicare_or_rrta=True,
+                       amt_rrta_worksheet={"1": "372", "2": "87", "7": "200"})
+        self.assertEqual((r["lines"]["17"], r["lines"]["21"], r["lines"]["27"]), ("5100.00", "659.00", "659.00"))
+        self.assertEqual(r["amt_rrta_worksheet"]["16"], "659.00")
+        with self.assertRaises(WorkpaperError):
+            self.ws({"1": "100", "5": "200"})
+        with self.assertRaises(WorkpaperError):
+            self.s8812(filing_status="mfj", form1040_line11="100000", ctc_children=3, other_dependents=0,
+                       line13=100000, earned_income=600000, additional_medicare_or_rrta=True)
+
+    def test_worksheet_b_puerto_rico(self):
+        # 1 = 2,200; 2 = 1,700; 3 = 3,000; 5 = 75; PR and 5 < 1: 7 = 229.50, 11 = 229.50, 13 = 229.50,
+        # 14 = 1,970.50. Not a Puerto Rico resident: 11 = 0, 13 = 75, 14 = 2,125.
+        base = dict(line12_8812="2200", ctc_children=1, earned_income="3000", ss_medicare_withheld="229.50")
+        _, r = credit_limit_worksheet_b(**base, puerto_rico_resident=True)
+        self.assertEqual((r["lines"]["11"], r["lines"]["13"], r["lines"]["14"]), ("229.50", "229.50", "1970.50"))
+        _, r = credit_limit_worksheet_b(**base)
+        self.assertEqual((r["lines"]["11"], r["lines"]["13"], r["lines"]["14"]), ("0.00", "75.00", "2125.00"))

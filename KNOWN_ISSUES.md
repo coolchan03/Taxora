@@ -873,8 +873,13 @@ P3. **Schedule 1, Schedule SE and Form 8582: what the core run left out.**
 P4. **Personal core finished on 2026-12-17: what it still leaves to review.**
     (a) Form 6251: line 8 (AMT foreign tax credit) is built only for a credit claimed without Form 1116 (`amt['ftc_without_form1116']`, 2026-12-24, 2 tests: line 8 is Schedule 3 line 1, at most $300/$600 of foreign taxes); the AMT Form 1116 route is not built and stays refused; Form 2555 filers use the
     i6251 Foreign Earned Income Tax Worksheet (2026-12-24); lines 2c-2t and 3 are entered differences, not figured from their own worksheets.
-    (b) Schedule 8812 (`taxora/schedule8812_limits.py`): MAGI lines 2a and 2c (Form 4563, Puerto
-    Rico) are refused (line 2b, Form 2555, is built 2026-12-24), as are the Additional Medicare Tax / RRTA path and Puerto Rico residents.
+    (b) Schedule 8812 (`taxora/schedule8812_limits.py`): built 2026-12-24 (5 tests) from the 2025
+    instructions and form: MAGI lines 2a (excluded Puerto Rico income), 2b (Form 2555) and 2c (Form 4563
+    line 15); Part II-B for a bona fide resident of Puerto Rico with fewer than three children (form line
+    20 "No" branch and Credit Limit Worksheet B line 6); and the Additional Medicare Tax and RRTA Tax
+    Worksheet for line 21 and Worksheet B line 7 (`child_credits['amt_rrta_worksheet']`). Entered: the
+    resident status, the excluded income, Form 4563 line 15 and the worksheet's lines (Form 8959 and CT-2
+    amounts), since Form 4563 and Form 8959 are not wired into this chain.
     Credit Limit Worksheet A line 5 is floored at zero (my reading). Lines 1-27 are now figured by
     `schedule8812` with the worksheets and the dependent counts (`dependent_counts`, filer valid-SSN
     rule from the 2025 instructions), and `form1040_from_data` uses them. The older

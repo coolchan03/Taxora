@@ -805,3 +805,20 @@ class EicWorksheetBFromScheduleSE(unittest.TestCase):
                                                 "earned_income": "24293.52", "investment_income": "0",
                                                 "no_disallowance_requiring_8862": True})
         self.assertEqual(r["form1040"]["27a"], typed["form1040"]["27a"])
+
+
+class PuertoRicoChildCredit(unittest.TestCase):
+    def test_part_ii_b_for_a_puerto_rico_resident(self):
+        # Wages 3,000 (plus 10,000 excluded Puerto Rico income on line 2a): line 14 = 0, line 17 = 1,700,
+        # line 20 = 75; Part II-B for a bona fide resident of Puerto Rico gives line 27 = 229.50.
+        def run(**extra):
+            return form1040_from_data(
+                filing_status="single", itemized=False,
+                lines=dict(ZERO, **{"1z": "3000", "12e": "15750", "25d": "0"}),
+                child_credits=dict({"filer_tins": ["valid_ssn"], "dependents": [CHILD],
+                                    "ss_medicare_withheld": "229.50"}, **extra))
+        r = run(puerto_rico_resident=True, puerto_rico_excluded="10000")
+        s = r["trace"]["schedule8812"]["lines"]
+        self.assertEqual((s["3"], s["20"], s["21"], s["27"]), ("13000.00", "75.00", "229.50", "229.50"))
+        self.assertEqual(r["form1040"]["28"], "229.50")
+        self.assertEqual(run()["form1040"]["28"], "75.00")

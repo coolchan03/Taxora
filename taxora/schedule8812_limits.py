@@ -16,8 +16,14 @@ $2,000 per qualifying child (f1040s8--2024.pdf) instead of $2,200 for 2025.
   Worksheet A line 4.
 - Earned Income Worksheet lines 1a-7, with the optional farm method cap on line 2e.
 
-Refused: the Additional Medicare Tax and RRTA Tax Worksheet path for Worksheet B line 7, and bona fide
-residents of Puerto Rico. Money is int cents; the one product (15%) is rounded half up to the cent.
+- Additional Medicare Tax and RRTA Tax Worksheet lines 1-16 (page 9): line 16 goes to Schedule 8812 line 21
+  and Worksheet B line 7 when the employer withheld, or the filer paid, Additional Medicare Tax or tier 1
+  RRTA tax.
+- Bona fide residents of Puerto Rico (pages 2-3 and the printed form): line 2a is the excluded Puerto Rico
+  income, Part II-B is used with fewer than three children (Schedule 8812 line 20 "No" branch and
+  Worksheet B line 6 "No" branch), and line 21 includes Puerto Rico Form 499R-2/W-2PR boxes 21 and 23.
+  Line 2c is Form 4563 line 15. Line 18a (earned income without the excluded Puerto Rico income) is
+  entered. Money is int cents; the one product (15%) is rounded half up to the cent.
 """
 from taxora.individual_payroll import WorkpaperError, cents, rate, usd, guided
 
@@ -67,26 +73,60 @@ def earned_income_worksheet(*, form1040_line1z, nontaxable_combat_pay="0", statu
     return l["7"], {k: usd(v) for k, v in l.items()}
 
 
+AMT_RRTA_LINES = ("1", "2", "3", "5", "7", "8", "9", "10", "12", "13", "14")
+
+
+def additional_medicare_rrta_worksheet(entries):
+    """Additional Medicare Tax and RRTA Tax Worksheet (i1040s8 2025 page 9). `entries` gives lines 1, 2, 3, 5,
+    7, 8, 9, 10, 12, 13 and 14 as amounts (missing lines are zero; lines 7, 12, 13 and 14 are the one-half
+    amounts the worksheet asks for). Returns (line 16 in cents, lines)."""
+    _need(type(entries) is dict, "The Additional Medicare Tax and RRTA Tax Worksheet must be a mapping of line to amount.")
+    for k in entries:
+        _need(str(k) in AMT_RRTA_LINES, f"Line {k} is not an entry line of the Additional Medicare Tax and RRTA Tax Worksheet.")
+    v = {k: cents(entries.get(k, "0")) for k in AMT_RRTA_LINES}
+    _need(all(x >= 0 for x in v.values()), "Worksheet amounts can't be negative.")
+    l = dict(v)
+    l["4"] = v["1"] + v["2"] + v["3"]
+    l["6"] = l["4"] - v["5"]
+    _need(l["6"] >= 0, "Line 5 (Additional Medicare Tax withheld) can't be more than line 4.")
+    l["11"] = v["8"] + v["9"] + v["10"]
+    l["15"] = v["12"] + v["13"] + v["14"]
+    l["16"] = l["6"] + v["7"] + l["11"] + l["15"]
+    return l["16"], {k: usd(x) for k, x in sorted(l.items(), key=lambda kv: int(kv[0]))}
+
+
+def _line21(ss_medicare_withheld, additional_medicare_or_rrta, amt_rrta_worksheet, where):
+    if additional_medicare_or_rrta:
+        _need(amt_rrta_worksheet is not None,
+              f"{where} needs the Additional Medicare Tax and RRTA Tax Worksheet: give amt_rrta_worksheet.")
+        _need(cents(ss_medicare_withheld) == 0,
+              "With the Additional Medicare Tax and RRTA Tax Worksheet, enter the withholding there, not as ss_medicare_withheld.")
+        return additional_medicare_rrta_worksheet(amt_rrta_worksheet)
+    _need(amt_rrta_worksheet is None, "amt_rrta_worksheet applies only with additional_medicare_or_rrta.")
+    return cents(ss_medicare_withheld), None
+
+
 def credit_limit_worksheet_b(*, line12_8812, ctc_children, earned_income, ss_medicare_withheld,
                              schedule1_line15="0", schedule2_5="0", schedule2_6="0", schedule2_13="0",
                              form1040_27a="0", schedule3_11="0", schedule3=None,
                              additional_medicare_or_rrta=False, puerto_rico_resident=False,
-                             form2555=False):
+                             form2555=False, amt_rrta_worksheet=None):
     """Credit Limit Worksheet B (2025). `earned_income` is Earned Income Worksheet line 7 (int cents
     or a money string). Returns (line 15 for Worksheet A line 4, lines)."""
     _need(not form2555, "Credit Limit Worksheet B isn't used with Form 2555.")
     _need(type(ctc_children) is int and ctc_children > 0,
           "Credit Limit Worksheet B is used only when Schedule 8812 line 4 is more than zero.")
-    _need(not additional_medicare_or_rrta,
-          "Line 7 needs the Additional Medicare Tax and RRTA Tax Worksheet; not built.")
-    _need(not puerto_rico_resident, "Bona fide residents of Puerto Rico are not built.")
+    _need(type(puerto_rico_resident) is bool, "puerto_rico_resident must be True or False.")
+    line7, amt_lines = _line21(ss_medicare_withheld, additional_medicare_or_rrta, amt_rrta_worksheet, "Line 7")
     l = {"1": cents(line12_8812), "2": ctc_children * ACTC_PER_CHILD,
          "3": earned_income if type(earned_income) is int else cents(earned_income)}
     l["4"] = max(0, l["3"] - EARNED_FLOOR)
     l["5"] = rate(l["4"], 15, 100)
     skipped = []
-    if l["2"] >= THREE_CHILD_ACTC and l["5"] < l["1"]:
-        l["7"] = cents(ss_medicare_withheld)
+    # Line 6: Yes ($5,100 or more) goes to line 7 when line 5 is less than line 1; No goes to line 7 only for a
+    # bona fide resident of Puerto Rico whose line 5 is less than line 1.
+    if (l["2"] >= THREE_CHILD_ACTC or puerto_rico_resident) and l["5"] < l["1"]:
+        l["7"] = line7
         l["8"] = sum(cents(x) for x in (schedule1_line15, schedule2_5, schedule2_6, schedule2_13))
         l["9"] = l["7"] + l["8"]
         l["10"] = cents(form1040_27a) + cents(schedule3_11)
@@ -100,7 +140,8 @@ def credit_limit_worksheet_b(*, line12_8812, ctc_children, earned_income, ss_med
     s3 = _sched3(schedule3 or {}, LIMIT_B_LINES)
     l["15"] = sum(s3.values())
     return l["15"], {"lines": {k: usd(v) for k, v in l.items()}, "skipped_lines": skipped,
-                     "limit_for_8396_8839_5695_8859": usd(l["14"])}
+                     "limit_for_8396_8839_5695_8859": usd(l["14"]),
+                     "amt_rrta_worksheet": amt_lines if "7" in l else None}
 
 
 def credit_limit_worksheet_a(*, form1040_line18, schedule3=None, worksheet_b_line15=0):
@@ -156,19 +197,24 @@ def dependent_counts(*, filer_tins, dependents):
 
 
 def lines_1_to_11(*, filing_status, form1040_line11, ctc_children, other_dependents, tax_year=2025,
-                  form2555_lines_45_50="0"):
+                  form2555_lines_45_50="0", puerto_rico_excluded="0", form4563_line15="0"):
     """Schedule 8812 lines 1-11 (int cents) for 2024, 2025 or 2026. Line 12 is line 8 minus line 11 when line 8 is more.
-    form2555_lines_45_50: line 2b (Form 2555 lines 45 and 50, f1040s8 2025); lines 2a and 2c stay refused."""
+    Line 2a is the excluded Puerto Rico income, line 2b Form 2555 lines 45 and 50, line 2c Form 4563 line 15."""
     _need(type(tax_year) is int and tax_year in CTC_PER_CHILD_BY_YEAR,
           "Schedule 8812 rules are built for 2024, 2025 and 2026 only.")
     _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
     for n in (ctc_children, other_dependents):
         _need(type(n) is int and n >= 0, "Dependent counts must be whole numbers.")
     l = {"1": cents(form1040_line11, True)}
-    l["2b"] = cents(form2555_lines_45_50)
-    if l["2b"]:
-        l["2d"] = l["2b"]
-    l["3"] = l["1"] + l["2b"]
+    l["2a"], l["2b"], l["2c"] = cents(puerto_rico_excluded), cents(form2555_lines_45_50), cents(form4563_line15)
+    _need(min(l["2a"], l["2b"], l["2c"]) >= 0, "Schedule 8812 lines 2a-2c can't be negative.")
+    for k in ("2a", "2c"):
+        if not l[k]:
+            del l[k]
+    l["2d"] = sum(l.get(k, 0) for k in ("2a", "2b", "2c"))
+    if not l["2d"]:
+        del l["2d"]
+    l["3"] = l["1"] + l.get("2d", 0)
     l["5"] = ctc_children * CTC_PER_CHILD_BY_YEAR[tax_year]
     l["7"] = other_dependents * ODC_PER_DEPENDENT
     l["8"] = l["5"] + l["7"]
@@ -183,17 +229,21 @@ def schedule8812(*, filing_status, form1040_line11, ctc_children, other_dependen
                  earned_income, nontaxable_combat_pay="0", ss_medicare_withheld="0", schedule1_line15="0",
                  schedule2_5="0", schedule2_6="0", schedule2_13="0", form1040_27a="0", schedule3_11="0",
                  additional_medicare_or_rrta=False, puerto_rico_resident=False, form2555=False, tax_year=2025,
-                 form2555_lines_45_50=None):
-    """Schedule 8812 (2024, 2025 or 2026) lines 1-27. Lines 2a and 2c (excluded Puerto Rico and Form 4563 income) are
-    refused. With Form 2555 (form2555_lines_45_50, 2025 only), line 2b is its lines 45 and 50 and there is no
+                 form2555_lines_45_50=None, puerto_rico_excluded="0", form4563_line15="0", amt_rrta_worksheet=None):
+    """Schedule 8812 (2024, 2025 or 2026) lines 1-27. Line 2a (puerto_rico_excluded) is for a bona fide resident of
+    Puerto Rico, who also uses Part II-B with fewer than three children; line 2c is Form 4563 line 15.
+    With additional_medicare_or_rrta, line 21 is the Additional Medicare Tax and RRTA Tax Worksheet's line 16
+    (amt_rrta_worksheet). With Form 2555 (form2555_lines_45_50, 2025 only), line 2b is its lines 45 and 50 and there is no
     additional child tax credit (f1040s8 2025 Part II-A caution); Credit Limit Worksheet B isn't used. `line13` is Credit Limit Worksheet A line 5 and
     `earned_income` the Earned Income Worksheet line 7 (int cents). Returns the lines and the Form 1040
     line 19 and 28 amounts. Line 10 rounds up to the next $1,000; the 15% product rounds half up."""
     _need(type(tax_year) is int and tax_year in CTC_PER_CHILD_BY_YEAR,
           "Schedule 8812 rules are built for 2024, 2025 and 2026 only.")
     _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
-    _need(not puerto_rico_resident,
-          "Excluded Puerto Rico income (line 2a, Part II-B for Puerto Rico) is not built.")
+    _need(type(puerto_rico_resident) is bool, "puerto_rico_resident must be True or False.")
+    _need(puerto_rico_resident or cents(puerto_rico_excluded) == 0,
+          "Line 2a (excluded Puerto Rico income) is only for a bona fide resident of Puerto Rico.")
+    line21, amt_lines = _line21(ss_medicare_withheld, additional_medicare_or_rrta, amt_rrta_worksheet, "Line 21")
     _need(not form2555 or form2555_lines_45_50 is not None,
           "With Form 2555, give its lines 45 and 50 as form2555_lines_45_50 (Schedule 8812 line 2b).")
     with_2555 = form2555_lines_45_50 is not None
@@ -204,7 +254,8 @@ def schedule8812(*, filing_status, form1040_line11, ctc_children, other_dependen
     _need(type(earned_income) is int and earned_income >= 0, "Earned income must be int cents.")
     l = lines_1_to_11(filing_status=filing_status, form1040_line11=form1040_line11,
                       ctc_children=ctc_children, other_dependents=other_dependents, tax_year=tax_year,
-                      form2555_lines_45_50=form2555_lines_45_50 if with_2555 else "0")
+                      form2555_lines_45_50=form2555_lines_45_50 if with_2555 else "0",
+                      puerto_rico_excluded=puerto_rico_excluded, form4563_line15=form4563_line15)
     skipped = []
     if l["8"] <= l["11"]:
         l["12"] = l["13"] = l["14"] = 0
@@ -234,11 +285,14 @@ def schedule8812(*, filing_status, form1040_line11, ctc_children, other_dependen
         skipped.append("19")
         l["19"] = 0
     l["20"] = rate(l["19"], 15, 100)
-    part_b = l["16b"] >= THREE_CHILD_ACTC and l["20"] < l["17"]
+    # After line 20: $5,100 or more goes to line 21 when line 20 is less than line 17; less than $5,100 goes to
+    # line 21 only for a bona fide resident of Puerto Rico (f1040s8 2025).
+    if l["16b"] >= THREE_CHILD_ACTC:
+        part_b = l["20"] < l["17"]
+    else:
+        part_b = puerto_rico_resident
     if part_b:
-        _need(not additional_medicare_or_rrta,
-              "Line 21 with Additional Medicare Tax or tier 1 RRTA tax needs the instructions' worksheet; not built.")
-        l["21"] = cents(ss_medicare_withheld)
+        l["21"] = line21
         l["22"] = sum(cents(x) for x in (schedule1_line15, schedule2_5, schedule2_6, schedule2_13))
         l["23"] = l["21"] + l["22"]
         l["24"] = cents(form1040_27a) + cents(schedule3_11)
@@ -248,7 +302,10 @@ def schedule8812(*, filing_status, form1040_line11, ctc_children, other_dependen
     else:
         skipped += [str(k) for k in range(21, 27)]
         l["27"] = min(l["17"], l["20"])
-    return _out8812(l, ctc_children, other_dependents, skipped, part_b)
+    out = _out8812(l, ctc_children, other_dependents, skipped, part_b)
+    if part_b and amt_lines is not None:
+        out["amt_rrta_worksheet"] = amt_lines
+    return out
 
 
 def _out8812(l, ctc, odc, skipped, part_b):
