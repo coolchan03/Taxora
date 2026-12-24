@@ -158,3 +158,17 @@ def compute_540(*, filing_status, federal_agi, subtractions="0", additions="0", 
     l["115"], l["114"] = max(ZERO, net), max(ZERO, -net)
     l["111"] = max(ZERO, l["94"] + l["96"] + l["100"] + l["110"] - l["99"])
     return l
+
+
+from taxora.entry_state_tables import record as _record, tuples as _tuples  # noqa: E402
+
+_COLS4 = _record(("a", "Column A"), ("b", "Column B"), ("c", "Column C"), ("d", "Column D"))
+ENTRY_TABLES = {**globals().get("ENTRY_TABLES", {}), "ftb5805": _record(
+    ("prior_year_tax", "FTB 5805 line 5: 2024 tax (blank with no full-year 2024 return)"),
+    ("prior_agi_over_limit", "2024 California AGI over $150,000 ($75,000 separate)", "bool"),
+    ("short_method", "Short method", _record(("estimated_payments", "Estimated tax paid"), ("days_paid_early", "Days the underpayment was paid before April 15, 2026", "count"))),
+    ("regular_method", "Worksheet II, regular method", _record(
+        ("estimated_payments", "Line 2: estimated tax paid in each period", _COLS4),
+        ("withheld", "Withholding actually withheld in each period", _COLS4),
+        ("subsequent_payments", "Payments after the due dates", _tuples(("date", "Date (YYYY-MM-DD)"), ("amount", "Amount"))),
+        ("annualized_line1", "Line 1 from the annualized schedule", _COLS4))))}

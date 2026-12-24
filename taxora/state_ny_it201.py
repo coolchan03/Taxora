@@ -290,3 +290,21 @@ def compute_it201(*, filing_status, federal_agi=None, federal_income=None, addit
         raise ValueError(f"{_P} line 79 cannot exceed the line 77 overpayment.")
     l["78"] = l["77"] - l["79"]
     return l
+
+
+from taxora.entry_state_tables import record as _record, tuples as _tuples  # noqa: E402
+from taxora.state_ny_it209 import ELIGIBILITY as _ELIGIBLE  # noqa: E402
+
+_COLS4 = _record(("a", "Column A"), ("b", "Column B"), ("c", "Column C"), ("d", "Column D"))
+ENTRY_TABLES = {**globals().get("ENTRY_TABLES", {}),
+    "it209": _record(("earned_income", "IT-209 line 16: earned income"), ("investment_income", "Investment income"),
+                     ("eligibility", "IT-209 Part 1 (each must be yes)", _record(*((k, k.replace("_", " ").capitalize(), "bool") for k in _ELIGIBLE))),
+                     ("form_2555", "Filing federal Form 2555", "bool"), ("mfs_separated", "Married filing separately: lived apart", "bool"),
+                     ("federal_eic", "Federal EIC (Schedule B)"), ("line38", "IT-209 lines 38b and 38c", _record(("38b", "Line 38b"), ("38c", "Line 38c")))),
+    "it2105_9": _record(("star_credit", "IT-2105.9 line 7a: STAR credit received"),
+                        ("prior_year_tax", "Line 16: 2024 tax less credits (blank with no full-year 2024 return)"),
+                        ("prior_agi_over_limit", "2024 New York AGI over $150,000 ($75,000 separate)", "bool"),
+                        ("short_method", "Part 2, short method", _record(("estimated_payments", "Estimated tax paid"), ("days_paid_early", "Days the underpayment was paid before April 15, 2026", "count"))),
+                        ("regular_method", "Part 3, regular method", _record(("payments", "Estimated tax payments with their dates", _tuples(("date", "Date (YYYY-MM-DD)"), ("amount", "Amount"))),
+                                                                             ("withheld", "Withholding actually withheld in each period", _COLS4),
+                                                                             ("annualized_line25", "Line 25 from the annualized worksheets", _COLS4))))}

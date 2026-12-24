@@ -27,6 +27,16 @@ DUE = (date(2025, 4, 15), date(2025, 6, 16), date(2025, 9, 15), date(2026, 1, 15
 LAST = date(2026, 4, 15)
 
 
+
+def _columns(values):
+    """Four column amounts: a list, or {"a": .., "d": ..} as the state screen gives them (blank columns left out)."""
+    if isinstance(values, dict):
+        keys = {str(k).lower(): v for k, v in values.items()}
+        if set(keys) - set("abcd"):
+            raise ValueError("give the columns as a, b, c and d.")
+        return [keys.get(c, "0") for c in "abcd"]
+    return list(values)
+
 def _n(label, v):
     return nonneg(_P, label, "0" if v in (None, "") else str(v))
 
@@ -76,12 +86,16 @@ def compute_m15(*, m1_line17, m1_lines_20_22, prior_year_tax=None, prior_agi_ove
     r = dict(regular_method or {})
     if set(r) - {"credits", "paid", "annualized_line13"}:
         raise ValueError(f"{_P} regular method takes credits, paid and annualized_line13.")
-    credits = list(r.get("credits") or ("0",) * 4)
-    paid = list(r.get("paid") or (LAST,) * 4)
+    credits = _columns(r.get("credits") or ("0",) * 4)
+    paid = r.get("paid") or (LAST,) * 4
+    if isinstance(paid, dict):
+        paid = {str(k).lower(): v for k, v in paid.items()}
+        paid = [paid.get(c) or LAST for c in "abcd"]
+    paid = list(paid)
     if len(credits) != 4 or len(paid) != 4:
         raise ValueError(f"{_P}: give four credits and four line 17 dates, one per column.")
     if r.get("annualized_line13") is not None:
-        installments = [_n("line 13 (annualized)", v) for v in r["annualized_line13"]]
+        installments = [_n("line 13 (annualized)", v) for v in _columns(r["annualized_line13"])]
         if len(installments) != 4:
             raise ValueError(f"{_P}: give four annualized line 13 amounts.")
     elif farmer:

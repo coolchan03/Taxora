@@ -274,3 +274,21 @@ def compute_m1(*, filing_status, federal_agi, additions="0", itemized_deductions
         l["29"] = l["24"] - l["30"]
     l.update(extra)
     return l
+
+
+from taxora.entry_state_tables import record as _record  # noqa: E402
+from taxora.state_mn_m1mt import ADDS as _ADDS, MTC_PRIOR as _PRIOR, SUBS as _SUBS  # noqa: E402
+
+_COLS4 = _record(("a", "Column A"), ("b", "Column B"), ("c", "Column C"), ("d", "Column D"))
+ENTRY_TABLES = {**globals().get("ENTRY_TABLES", {}),
+    "m1mt": _record(("lines", "Schedule M1MT lines", _record(*((k, f"Line {k}") for k in _ADDS + _SUBS if k != "1"))),
+                    ("m1m_line1", "Line 5 worksheet: Schedule M1M line 1"), ("m1m_line2", "Line 5 worksheet: Schedule M1M line 2"),
+                    ("form6251_2g_non_mn", "Line 5 worksheet: federal Form 6251 line 2g, non-Minnesota part")),
+    "m1mtc": _record(("prior", "Schedule M1MTC, 2024 lines", _record(*((k, f"Line {k}") for k in _PRIOR))),
+                     ("prior_nr_percent", "2024 Schedule M1NR line 30 as a fraction (nonresidents)")),
+    "m15": _record(("prior_year_tax", "M15 line 5: 2024 tax (blank with no full-year 2024 return)"),
+                   ("prior_agi_over_150000", "2024 federal AGI over $150,000", "bool"), ("farmer", "Farmer or commercial fisherman", "bool"),
+                   ("short_method", "Optional short method", _record(("estimated_payments", "Estimated tax paid"), ("days_paid_early", "Days the underpayment was paid before April 15, 2026", "count"))),
+                   ("regular_method", "Regular method", _record(("credits", "Line 14: credits for each period", _COLS4),
+                                                                ("paid", "Line 17: date each underpayment was paid (YYYY-MM-DD)", _COLS4),
+                                                                ("annualized_line13", "Line 13 from the annualized worksheet", _COLS4))))}

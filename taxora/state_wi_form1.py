@@ -218,3 +218,15 @@ def compute_form1(*, filing_status, federal_agi, exemptions, schedule_i="0", add
         l.update({"s1-" + k: v for k, v in one.items()})
     l.update({"s2-" + k: v for k, v in two.items()})
     return l
+
+
+from taxora.entry_state_tables import record as _record, tuples as _tuples  # noqa: E402
+
+_COLS4 = _record(("a", "Column A"), ("b", "Column B"), ("c", "Column C"), ("d", "Column D"))
+ENTRY_TABLES = {**globals().get("ENTRY_TABLES", {}), "schedule_u": _record(
+    ("prior_year_tax", "Schedule U line 7: 2024 tax (blank when not used)"), ("farmer", "Farmer or fisher", "bool"),
+    ("short_method", "Part II, short method", _record(("estimated_payments", "Estimated tax paid"), ("days_paid_early", "Days the underpayment was paid before April 15, 2026", "count"))),
+    ("regular_method", "Part III, regular method", _record(
+        ("estimated_payments", "Line 17: estimated tax paid", _COLS4), ("withheld", "Line 18: tax actually withheld", _COLS4),
+        ("late_payments", "Payments after January 15, 2026", _tuples(("date", "Date (YYYY-MM-DD)"), ("amount", "Amount"))), ("balance_paid", "Date the balance was paid (YYYY-MM-DD)"),
+        ("annualized_line16", "Line 16 from Part IV (annualized)", _COLS4))))}

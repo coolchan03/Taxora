@@ -187,3 +187,13 @@ def compute_ar1000nr(**entries):
 for _function in (compute_ar1000f, compute_ar1000nr):          # the screen builds its boxes from the keyword parameters
     _function.__signature__ = inspect.Signature(
         [p for p in inspect.signature(_compute).parameters.values() if p.kind is inspect.Parameter.KEYWORD_ONLY])
+
+
+from taxora.entry_state_tables import record as _record, tuples as _tuples  # noqa: E402
+
+_PAID = _tuples(("date", "Date (YYYY-MM-DD)"), ("amount", "Amount"))
+ENTRY_TABLES = {**ENTRY_TABLES, "ar2210": _record(
+    ("prior_year_tax", "AR2210 line 5: 2024 net tax (blank with no 2024 return)"),
+    ("estimated_payments", "Line 8: estimated tax paid in each period", _record(("a", "Column A"), ("b", "Column B"), ("c", "Column C"), ("d", "Column D"))),
+    ("paid", "Line 15: dates each underpayment was paid (amount blank for the rest)",
+     _record(("A", "Column A", _PAID), ("B", "Column B", _PAID), ("C", "Column C", _PAID), ("D", "Column D", _PAID))))}

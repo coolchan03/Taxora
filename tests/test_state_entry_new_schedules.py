@@ -1,0 +1,41 @@
+"""The state entry screens reach the schedules added on 2026-12-24 through named boxes (no typed JSON)."""
+import unittest
+
+from taxora import entry_states, release_scope
+
+BASE = {"filing_status": "single", "federal_agi": "100000", "reviewed": "1"}
+
+
+@unittest.skipUnless(release_scope.states_active(), "state packages off")
+class NewScheduleBoxes(unittest.TestCase):
+    def test_boxes_reach_each_schedule(self):
+        c = entry_states.compute
+        r = c("CT CT-1040", {**BASE, "amt_schedule.lines.1": "700000", "amt_schedule.federal_line7": "171706"})
+        self.assertEqual(r["9"], r["ct_6251"]["23"])
+        r = c("CT CT-1040", {**BASE, "ct2210.prior_year_tax": "1000"})
+        self.assertEqual(r["29"], r["ct_2210"]["17"])
+        r = c("MN Form M1", {**BASE, "m15.prior_year_tax": "1000", "m15.regular_method.paid.a": "2025-06-16"})
+        self.assertEqual((r["27"], r["schedule_m15"]["17A"].isoformat()), (r["schedule_m15"]["22"], "2025-06-16"))
+        r = c("MN Form M1", {**BASE, "m1mt.lines.2": "300000"})
+        self.assertEqual(r["11"], r["schedule_m1mt"]["29"])
+        r = c("WI Form 2", {"federal_taxable_income": "48400", "schedule_nr_lines.1.a": "30000", "schedule_nr_lines.1.c": "30000",
+                            "schedule_nr_lines.5.a": "20000", "schedule_nr_lines.5.b": "20000", "reviewed": "1"})
+        self.assertEqual((r["4"], r["5"]), (28400, 20000))
+        r = c("AR AR1000F", {"filing_status": "1", "income.8.a": "120000", "payments.39a.amount": "1000",
+                             "ar2210.prior_year_tax": "2000", "ar2210.paid.D.1.date": "2026-02-14", "reviewed": "1"})
+        self.assertEqual(r["52b"], r["ar2210"]["17"])
+        r = c("NY IT-201", {**BASE, "it2105_9.prior_year_tax": "20000", "it2105_9.regular_method.payments.1.date": "2025-04-26",
+                            "it2105_9.regular_method.payments.1.amount": "3000"})
+        self.assertEqual(r["81"], r["it2105_9"]["penalty"])
+        r = c("NY IT-201", {"filing_status": "single", "federal_agi": "5000", "reviewed": "1", "it209.earned_income": "5000",
+                            **{f"it209.eligibility.{k}": "1" for k in ("full_year_resident", "age_18", "noncustodial_child_under_18",
+                                                                       "support_order_through_scu", "support_paid_in_full", "valid_ssn")}})
+        self.assertEqual(r["66"], 960)
+        r = c("CA Form 540", {**BASE, "ftb5805.prior_year_tax": "3000", "ftb5805.regular_method.estimated_payments.b": "500"})
+        self.assertEqual(r["113"], r["ftb_5805"]["penalty"])
+        r = c("WI Form 1", {**BASE, "exemptions": "1", "use_tax": "0", "withholding": "1000", "schedule_u.short_method.days_paid_early": "0"})
+        self.assertEqual(r["44"], r["schedule_u"]["interest"])
+        r = c("MO Form MO-1041", {"nonresident": "1", "beneficiary_percents": "40", "reviewed": "1",
+                                  "monrf.part1.1.f": "50000", "monrf.part1.5.f": "50000", "monrf.part1.5.m": "50000",
+                                  "monrf.form5802_line5b": "20000"})
+        self.assertEqual(r["10"], r["monrf"]["P5_9"])

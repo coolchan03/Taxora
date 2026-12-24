@@ -34,6 +34,16 @@ LAST = date(2026, 4, 15)
 CENT = Decimal("0.01")
 
 
+
+def _columns(values):
+    """Four column amounts: a list, or {"a": .., "d": ..} as the state screen gives them (blank columns left out)."""
+    if isinstance(values, dict):
+        keys = {str(k).lower(): v for k, v in values.items()}
+        if set(keys) - set("abcd"):
+            raise ValueError("give the columns as a, b, c and d.")
+        return [keys.get(c, "0") for c in "abcd"]
+    return list(values)
+
 def _n(label, v):
     return nonneg(_P, label, "0" if v in (None, "") else str(v))
 
@@ -94,7 +104,7 @@ def compute_schedule_u(*, net_tax, refundable_credits="0", withholding="0", prio
                          "annualized_line16.")
 
     def four(label, values):
-        values = list(values)
+        values = _columns(values)
         if len(values) != 4:
             raise ValueError(f"{_P} {label}: give four amounts, one per column.")
         return [_n(label, v) for v in values]

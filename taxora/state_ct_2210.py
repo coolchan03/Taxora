@@ -31,12 +31,22 @@ MONTHS = {"A": 2, "B": 3, "C": 4, "D": 3}
 CENT = Decimal("0.01")
 
 
+
+def _columns(values):
+    """Four column amounts: a list, or {"a": .., "d": ..} as the state screen gives them (blank columns left out)."""
+    if isinstance(values, dict):
+        keys = {str(k).lower(): v for k, v in values.items()}
+        if set(keys) - set("abcd"):
+            raise ValueError("give the columns as a, b, c and d.")
+        return [keys.get(c, "0") for c in "abcd"]
+    return list(values)
+
 def _n(label, v):
     return nonneg(_P, label, "0" if v in (None, "") else str(v))
 
 
 def _four(label, values):
-    values = list(values)
+    values = _columns(values)
     if len(values) != 4:
         raise ValueError(f"{_P} {label}: give four amounts, one for each column A-D.")
     return [_n(label, v) for v in values]
@@ -77,6 +87,7 @@ def compute_ct2210(*, line1, withholding="0", pe_credit="0", prior_year_tax=None
     pe = [whole(l["3a"] * p) for p in PERCENT]
     timely = _four("line 15", timely_payments)
     late = dict(late_payments or {})
+    late = {str(k).upper(): v for k, v in late.items()}
     if set(late) - set(MONTHS):
         raise ValueError(f"{_P}: late payments are listed by worksheet A, B, C and D.")
     total = ZERO
@@ -86,7 +97,10 @@ def compute_ct2210(*, line1, withholding="0", pe_credit="0", prior_year_tax=None
         l["14" + col] = max(l["10" + col] - l["13" + col], ZERO)
         l["15" + col] = timely[i]
         l["16" + col] = max(l["14" + col] - l["15" + col], ZERO)
-        paid = list(late.get(col) or ())
+        paid = late.get(col) or ()
+        if isinstance(paid, dict):
+            paid = [paid.get(str(m), "0") for m in range(1, MONTHS[col] + 1)]
+        paid = list(paid)
         if len(paid) > MONTHS[col]:
             raise ValueError(f"{_P} Worksheet {col} has {MONTHS[col]} months of late payments.")
         paid = [_n(f"Worksheet {col} late payment", v) for v in paid] + [ZERO] * (MONTHS[col] - len(paid))

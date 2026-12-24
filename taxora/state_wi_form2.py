@@ -126,3 +126,13 @@ def compute_wi_form2(*, kind="estate or trust", federal_taxable_income="0", sche
     if nr is not None:
         out["schedule_nr"] = nr
     return out
+
+
+_NR_CAPTIONS = {"1": "Interest income", "2": "Dividends", "3": "Business income or (loss)", "4": "Capital gain or (loss)",
+                "5": "Rents, royalties, partnerships, estates and trusts", "6": "Farm income or (loss)", "7": "Ordinary gain or (loss)",
+                "8": "Other income", "10": "Interest expense", "11": "Taxes", "12": "Fiduciary fees", "13": "Charitable deduction",
+                "14": "Attorney, accountant and preparer fees", "15": "Other deductions", "16": "Net operating loss deduction",
+                "19": "Income distribution deduction", "20": "Estate tax deduction", "21": "Qualified business income deduction",
+                "22": "Exemption"}
+ENTRY_TABLES = {**ENTRY_TABLES, "schedule_nr_lines": grid(tuple((k, f"Schedule NR line {k}: {v}") for k, v in _NR_CAPTIONS.items()),
+                                                         ("a", "Federal"), ("b", "Wisconsin"), ("c", "Non-Wisconsin"))}

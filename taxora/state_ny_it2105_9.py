@@ -36,6 +36,16 @@ RATE = Decimal("0.095")
 FULL = {0: Decimal("0.01587"), 1: Decimal("0.02394"), 2: Decimal("0.03173"), 3: Decimal("0.02341")}
 
 
+
+def _columns(values):
+    """Four column amounts: a list, or {"a": .., "d": ..} as the state screen gives them (blank columns left out)."""
+    if isinstance(values, dict):
+        keys = {str(k).lower(): v for k, v in values.items()}
+        if set(keys) - set("abcd"):
+            raise ValueError("give the columns as a, b, c and d.")
+        return [keys.get(c, "0") for c in "abcd"]
+    return list(values)
+
 def _n(label, v):
     return nonneg(_P, label, "0" if v in (None, "") else str(v))
 
@@ -103,7 +113,7 @@ def compute_it2105_9(*, line1, refundable_credits="0", star_credit="0", withhold
         raise ValueError(f"{_P} regular method takes payments, withheld and annualized_line25.")
 
     def four(label, values):
-        values = list(values)
+        values = _columns(values)
         if len(values) != 4:
             raise ValueError(f"{_P} {label}: give four amounts, one per column.")
         return [_n(label, v) for v in values]

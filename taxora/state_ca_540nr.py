@@ -145,7 +145,7 @@ def compute_540nr(*, filing_status, federal_agi, ca_agi=None, subtractions="0", 
         if l["71"]:
             raise ValueError(f"{_P} line 71 is computed from Schedule P (540NR); clear the typed amount.")
         from taxora.state_ca_540nr_p import compute_540nr_p
-        given = dict(amt_schedule)
+        given = {**amt_schedule}
         p1, p2 = dict(given.pop("part1", None) or {}), dict(given.pop("part2", None) or {})
         if {"1", "15"} & set(p1) or {"25", "44"} & set(p2) or {"filing_status", "itemized", "reviewed"} & set(given):
             raise ValueError(f"{_P}: Schedule P (540NR) takes lines 1, 15, 25 and 44 and the filing status from Form 540NR.")
@@ -173,3 +173,12 @@ def compute_540nr(*, filing_status, federal_agi, ca_agi=None, subtractions="0", 
     l["125"], l["124"] = max(ZERO, net), max(ZERO, -net)
     l["121"] = max(ZERO, l["93"] + l["104"] + l["120"] - l["103"])
     return l
+
+
+from taxora.entry_state_tables import record as _record  # noqa: E402
+from taxora.state_ca_540nr_p import PART1 as _P1, PART2 as _P2  # noqa: E402
+
+ENTRY_TABLES = {**globals().get("ENTRY_TABLES", {}), "amt_schedule": _record(
+    ("part1", "Schedule P (540NR) Part I", _record(*((k, f"Line {k}") for k in _P1 if k not in ("1", "15")))),
+    ("part2", "Schedule P (540NR) Part II", _record(*((k, f"Line {k}") for k in _P2 if k not in ("25", "44")))),
+    ("child_under_24", "Child under 24 (exemption limit)", "bool"))}
