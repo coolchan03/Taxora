@@ -56,7 +56,7 @@ def compute_1nrpy(*, filing_status, residency, resident_days=0, federal_income="
                   blind_boxes=0, medical_exemption="0", adoption_exemption="0", wages="0", pensions="0", bank_interest="0",
                   business_income="0", farm_income="0", rental_pte_income="0", unemployment="0", lottery="0", days_outside=0,
                   days_inside=0, nonworking_days=0, apportioned_wages="0", other_state_income="0", retirement_paid="0",
-                  spouse_retirement_paid="0", rent_paid="0", only_home_here=False, schedule_x=None, schedule_y=None, schedule_b=None,
+                  spouse_retirement_paid="0", rent_paid="0", only_home_here=False, m2210=None, schedule_x=None, schedule_y=None, schedule_b=None,
                   schedule_d=None, recapture="0", installment_tax="0", composite_tax="0", unreported_income="0",
                   unreported_adjustments="0", other_states=(), other_credits="0", details=None, use_tax="0", health=None,
                   amended_overpayment="0", prior_overpayment="0", estimated_payments="0", extension_payment="0", amended_paid="0",
@@ -197,5 +197,30 @@ def compute_1nrpy(*, filing_status, residency, resident_days=0, federal_income="
     if l["57"] > l["56"]:
         raise ValueError(f"{_P} line 57 cannot exceed the line 56 overpayment.")
     l["58"] = l["56"] - l["57"]
+    if m2210 is not None:
+        extra["m2210"] = _m2210(m2210, line1=l["32a"] + l["32b"],
+                                line2=l["32c"] + l["33"] + l["34"] + l["35"] + l["52"], withholding=l["42"])
+        l["m2210_penalty"] = extra["m2210"]["penalty"]
     l.update({k: v for k, v in extra.items() if v})
     return l
+
+
+def _m2210(given, **lines):
+    """Form M-2210 with its Part 1 lines 1 and 2 and the withholding from this return."""
+    from taxora.state_ma_m2210 import compute_m2210
+    given = {**given}
+    if set(given) & set(lines):
+        raise ValueError(f"{_P}: Form M-2210 takes its tax, credits and withholding from this return.")
+    return compute_m2210(**lines, **given)
+
+
+from taxora.entry_state_tables import record as _record, tuples as _tuples  # noqa: E402
+
+_COLS4 = _record(("a", "Column A"), ("b", "Column B"), ("c", "Column C"), ("d", "Column D"))
+ENTRY_TABLES = {**ENTRY_TABLES, "m2210": _record(
+    ("prior_year_tax", "M-2210 line 5: 2024 tax after credits (blank with no full-year 2024 return)"),
+    ("farmer", "Qualified farmer or fisherman", "bool"),
+    ("estimated_payments", "Line 9: estimated tax paid for each installment", _COLS4),
+    ("withheld", "Line 9: tax actually withheld for each installment", _COLS4),
+    ("later_payments", "Payments after the due dates", _tuples(("date", "Date (YYYY-MM-DD)"), ("amount", "Amount"))),
+    ("annualized_line31", "Line 8 from Part 3 line 31 (annualized)", _COLS4))}

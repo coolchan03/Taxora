@@ -21,12 +21,13 @@ Lines 20-34 (2025 D-400 instructions pp. 14-16): 20a NC withholding, 20b spouse 
 33 = 29 + 30 + 31 + 32, 34 refund = 28 - 33. Lines 29-32 cannot exceed the line 28 overpayment; a negative line 28
 from line 26e is refused for review rather than treated as a refund or balance due.
 Schedules S, A, PN (with PN-1) and D-400TC are computed when filled in (state_nc_schedules, state_nc_d400_schedule_a).
-Entered, not computed: penalties and interest. Not built: Schedule AM, NC-NOL, NC-Rehab, penalty and interest calculation.
+Entered, not computed: penalties and interest (line 26e underpayment interest is computed from Form D-422 when given as d422).
+Not built: Schedule AM, NC-NOL, NC-Rehab, the late-filing and late-payment penalty and interest calculation.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora import state_nc_schedules as sched
-from taxora.entry_state_tables import call
+from taxora.entry_state_tables import call, record, tuples
 from taxora.money import money
 from taxora.release_scope import require_state_package
 from taxora.state_nc_d400_schedule_a import schedule_a
@@ -87,7 +88,7 @@ def compute_d400(*, filing_status, federal_agi, additions="0", deductions="0", q
                  amended=False, penalties="0", interest="0", underpayment_interest="0",
                  apply_to_2026="0", nongame_contribution="0", education_contribution="0",
                  breast_cancer_contribution="0", schedule_pn=None, schedule_s=None, schedule_a_inputs=None,
-                 pn_columns=None, credit_inputs=None, nonresident_all_year=False):
+                 pn_columns=None, credit_inputs=None, nonresident_all_year=False, d422=None):
     require_state_package("NC")
     if not reviewed:
         raise ValueError("North Carolina D-400 input must be reviewed.")
@@ -174,6 +175,15 @@ def compute_d400(*, filing_status, federal_agi, additions="0", deductions="0", q
     l26b, l26c = vals["penalties"], vals["interest"]
     l26d = l26b + l26c
     l26e = vals["underpayment_interest"]
+    if d422 is not None:
+        from taxora.state_nc_d422 import compute_d422
+        given = {**d422}
+        if set(given) & {"line1", "line2", "line5"}:
+            raise ValueError("North Carolina D-422 takes lines 1, 2 and 5 from this D-400.")
+        if l26e:
+            raise ValueError(typed_twice.format("line 26e"))
+        nested["d422"] = compute_d422(line1=l15, line2=_whole(cr), line5=l20a + l20b, **given)
+        l26e = nested["d422"]["penalty"]
     l27 = l26a + l26d + l26e
     l28 = l25 - l19 - l26e if l25 > l19 else ZERO
     if l28 < 0:
@@ -193,10 +203,24 @@ def compute_d400(*, filing_status, federal_agi, additions="0", deductions="0", q
             "line30": l30, "line31": l31, "line32": l32, "line33": l33, "line34": l34}
 
 
+_COLS4 = record(("a", "Column A"), ("b", "Column B"), ("c", "Column C"), ("d", "Column D"))
 ENTRY_TABLES = {
     "schedule_s": sched.SCHEDULE_S, "pn_columns": sched.SCHEDULE_PN, "credit_inputs": sched.D400TC,
     "schedule_a_inputs": call("taxora.state_nc_d400_schedule_a", "schedule_a", ("filing_status", "federal_agi")),
     "schedule_pn": call(__name__, "taxable_percentage"),
+    "d422": record(
+        ("prior_year_tax", "D-422 line 7: 2024 tax less credits (blank with no full-year 2024 return)"),
+        ("farmer", "Farmer or commercial fisherman", "bool"),
+        ("farmer_paid_by_march_1", "Farmer or fisherman who filed and paid in full by March 1, 2026", "bool"),
+        ("no_2024_liability", "No 2024 individual income tax liability", "bool"),
+        ("short_method", "Part II, short method", record(("estimated_payments", "Line 10: estimated tax paid"),
+                                                         ("equal_payments", "The same amount paid on each due date", "bool"),
+                                                         ("days_paid_early", "Days the line 12 amount was paid before 4/15/26", "count"))),
+        ("regular_method", "Part III, regular method", record(
+            ("estimated_payments", "Line 17: estimated tax paid for each period", _COLS4),
+            ("withheld", "Line 17: tax actually withheld in each period", _COLS4),
+            ("later_payments", "Payments after a due date", tuples(("date", "Date (YYYY-MM-DD)"), ("amount", "Amount"))),
+            ("annualized_line16", "Line 16 from Form D-422A", _COLS4)))),
 }
 ENTRY_CAPTIONS = {
     "schedule_s": "Schedule S: additions and deductions (lines 7 and 9)", "pn_columns": "Schedule PN: income by column (line 13)",

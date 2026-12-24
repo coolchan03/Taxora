@@ -76,6 +76,12 @@
       "url": "https://www.ncdor.gov/tax-forms/2025-d-407a-instructions-estates-and-trusts-income-tax-return/open",
       "bytes": 281745,
       "sha256": "d5d2675b794076209c7abbfa8d8cd0244cf5f5631459764de040bbfb7bcb2c85"
+    },
+    {
+      "file": "2025-d422.pdf",
+      "url": "https://www.ncdor.gov/2025-form-d-422-underpayment-estimated-tax-individuals/open",
+      "bytes": 2284762,
+      "sha256": "dd00296ff0af12b287d90b9e185ee1d01eea0e2e27b4c9291d8c368caf8fa4ba"
     }
   ]
 }
