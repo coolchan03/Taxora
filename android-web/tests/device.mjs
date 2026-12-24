@@ -112,12 +112,18 @@ async function createClient(page) {
   await go(page, "clients");
   shot("clients-empty");
   // One field through the phone's own keyboard path; the rest through the page.
-  await page.click("[name=number]");
-  await sleep(1500);
-  shell("input text C-100");
-  await sleep(1000);
+  // The emulator's keyboard sometimes isn't ready when the text is sent (CI runs failed with an empty field
+  // after every other step passed), so wait for the text and send it once more if it didn't arrive.
+  let typed = "";
+  for (let attempt = 0; attempt < 2 && typed !== "C-100"; attempt++) {
+    await page.click("[name=number]");
+    await sleep(1500);
+    if (attempt) await page.fill("[name=number]", "");
+    shell("input text C-100");
+    for (let i = 0; i < 10 && (typed = await page.inputValue("[name=number]")) !== "C-100"; i++) await sleep(500);
+  }
   shot("keyboard-open");
-  assert.equal(await page.inputValue("[name=number]"), "C-100");
+  assert.equal(typed, "C-100");
   shell("input keyevent 111");
   await page.fill("[name=code]", "PRAC");
   await page.fill("[name=name]", "Practice Taxpayer");

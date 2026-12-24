@@ -2184,3 +2184,4 @@ Where to pick up:
 - Audit: 2024 Form 1065 and 1120-S returns now refuse the inputs added since 2026-12-22 that follow 2025 forms (Schedule M-3, Forms 8916-A, 8996, 8804, 8990, 8697, 8866, 4255, 2220, 4136, 3800 Part III, the AAR, K-2, Form 8825, Schedule D and the AMT asset list), instead of applying 2025 rules to a 2024 return.
 - Form 2553 (`taxora/form2553.py`): election deadline, late-election window, consents, natural business year 25-percent test and ownership tax year (Rev. Proc. 2006-46); sources in the niche manifest.
 - Form 8752 (Rev. December 2025) required payment or refund under section 7519 and the Form 8716 deadline (`taxora/form8752.py`, `tests/test_form8752.py`).
+- Android device test: the keyboard step waits up to 5 seconds for the typed client number and sends it once more if it didn't arrive (CI failed on an empty field after the other steps passed; changed test noted here).
