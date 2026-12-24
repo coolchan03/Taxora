@@ -52,3 +52,16 @@ class Form541Tests(unittest.TestCase):
                    dict(payments={"40": "5"}), dict(income={"9": "1"})):
             with self.subTest(kw=kw), self.assertRaises(ValueError):
                 compute_541(**dict(dict(income={"1": "1000"}, reviewed=True), **kw))
+
+
+@unittest.skipUnless(release_scope.states_active(), "state packages off")
+class Schedule541DTests(unittest.TestCase):
+    def test_gain_and_loss_limit(self):
+        from taxora.state_ca_541 import schedule_d
+        # 12,000 - 9,000 = 3,000 and 4,000 - 6,500 = -2,500; plus 700 distributions; less a 1,000 carryover: 200 gain.
+        r = schedule_d(sales=[("12000", "9000"), ("4000", "6500")], distributions="700", carryover="1000",
+                       beneficiaries_share="50")
+        self.assertEqual((r["1f"], r["5"], r["8"], r["9b"], r["10"], r["to_541_line_4"]), (500, 1200, 200, 150, 0, 200))
+        # A 7,000 net loss is limited to 3,000 on line 10 and Side 1 line 4.
+        r = schedule_d(sales=[("1000", "8000")])
+        self.assertEqual((r["9c"], r["10"], r["to_541_line_4"]), (-7000, 3000, -3000))
