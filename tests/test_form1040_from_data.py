@@ -618,3 +618,29 @@ class AmtForeignTaxCreditWithoutForm1116(unittest.TestCase):
                 filing_status="single", itemized=False,
                 lines=dict(ZERO, **{"1z": "200000", "12e": "15750", "25d": "60000"}),
                 schedule3={"1": "400"}, amt={"other_adjustments": {"2i": "150000"}, "ftc_without_form1116": True})
+
+
+class NolDeduction(unittest.TestCase):
+    """Schedule 1 line 8a from the NOL carryovers (i172 Rev. 12-2024, 80% limit)."""
+
+    def test_eighty_percent_limit(self):
+        # Wages 100,000 less 15,750 = 84,250; 80% = 67,400 of the 100,000 post-2017 NOL:
+        # AGI 32,600, line 15 16,850; 32,600 carried to 2026.
+        r = form1040_from_data(filing_status="single", itemized=False,
+                               lines=dict(ZERO, **{"1z": "100000", "12e": "15750", "25d": "0"}),
+                               nol={"pre2018_carryover": "0", "post2017_carryover": "100000",
+                                    "deductions_fixed": True})
+        self.assertEqual((r["form1040"]["11a"], r["form1040"]["15"]), ("32600.00", "16850.00"))
+        self.assertEqual(r["trace"]["nol"]["post2017_carryover_out"], Decimal("32600.00"))
+
+    def test_refusals(self):
+        with self.assertRaisesRegex(FromDataError, "deductions_fixed"):
+            form1040_from_data(filing_status="single", itemized=False,
+                               lines=dict(ZERO, **{"1z": "100000", "12e": "15750", "25d": "0"}),
+                               nol={"pre2018_carryover": "0", "post2017_carryover": "100000",
+                                    "deductions_fixed": False})
+        with self.assertRaisesRegex(FromDataError, "comes from the NOL"):
+            form1040_from_data(filing_status="single", itemized=False,
+                               lines=dict(ZERO, **{"1z": "100000", "12e": "15750", "25d": "0"}),
+                               schedule1={"part1": {"8a": "5"}},
+                               nol={"pre2018_carryover": "0", "post2017_carryover": "1", "deductions_fixed": True})
