@@ -90,6 +90,12 @@
       "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/individual/2025-iit/28704-schedule-nd-1ut-2025.pdf",
       "bytes": 343222,
       "sha256": "3d6950869900148794caa94e612b701320e7efd83923ca24e0ecf12deaac5529"
+    },
+    {
+      "file": "28727-schedule-nd-1fa-2025.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/individual/2025-iit/28727-schedule-nd-1fa-2025.pdf",
+      "bytes": 1280030,
+      "sha256": "1e9efa377fc138247e936a68137b1572122a1a6ac149cfe5facf5c694ac3a760"
     }
   ]
 }

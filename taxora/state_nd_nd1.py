@@ -13,7 +13,7 @@ than line 1b, line 30 plus 31 above line 29, lines 34 and 35 with an overpayment
 any part more than the refund is due on line 36).
 Entered, not computed: lines 2, 3, 5, 7-11, 14-16, 21, 23, 26, 27, 34, 35, 37 (unless Schedule ND-1UT is given as nd1ut), each spouse's qualified income for
 line 22 (booklet "What's included in qualified income"). Schedules ND-1NR, ND-1SA, ND-1CR and ND-1TC are in state_nd_schedules.py.
-With Schedule ND-1NR line 22 is also multiplied by its line 20. Not built: Schedules ND-1FA (farm averaging), ND-1UT.
+With Schedule ND-1NR line 22 is also multiplied by its line 20. Schedule ND-1FA (farm averaging) replaces line 20 when given as nd1fa (state_nd_nd1fa).
 """
 from decimal import Decimal
 
@@ -76,7 +76,7 @@ def compute_nd1(*, filing_status, federal_agi, federal_taxable_income, planned_g
                 qualified_income="0", spouse_qualified_income="0", other_credits="0", withholding="0",
                 estimated_payments="0", apply_to_estimates="0", refund_contributions="0", penalty_interest="0",
                 due_contributions="0", estimate_interest="0", scra_adjustment="0", schedule_nr=None, schedule_sa=None,
-                schedule_cr=None, schedule_tc=None, full_year_nonresident=False, part_year_or_nonresident=False, nd1ut=None, reviewed=False):
+                schedule_cr=None, schedule_tc=None, full_year_nonresident=False, part_year_or_nonresident=False, nd1ut=None, nd1fa=None, reviewed=False):
     require_state_package("ND")
     gate_inputs(_P, reviewed, (part_year_or_nonresident or full_year_nonresident) and not schedule_nr)
     if schedule_nr and not (part_year_or_nonresident or full_year_nonresident):
@@ -112,6 +112,14 @@ def compute_nd1(*, filing_status, federal_agi, federal_taxable_income, planned_g
     l["18"] = max(ZERO, l["4b"] - l["17"])
     l["19"] = l["18"]
     l["20"] = tax_on_taxable_income(filing_status=filing_status, taxable_income=str(l["19"]))
+    if nd1fa is not None:
+        # Schedule ND-1FA line 23 replaces line 20 (and is the tax that Schedule ND-1NR line 22 takes).
+        from taxora.state_nd_nd1fa import compute_nd1fa
+        given = dict(nd1fa)
+        if {"filing_status", "nd1_line18", "reviewed"} & set(given):
+            raise ValueError(f"{_P}: Schedule ND-1FA takes the filing status and line 18 from Form ND-1.")
+        fa = out["schedule_nd1fa"] = compute_nd1fa(filing_status=filing_status, nd1_line18=str(l["18"]), reviewed=True, **given)
+        l["20"] = fa["23"]
     ratio, base = Decimal(1), l["1a"] - l["5"]
     if schedule_nr:
         nr = out["schedule_nr"] = nd1nr(schedule_nr, exempt_interest=l["5"] + l["10"], taxable_income=l["19"], tax=l["20"])
@@ -169,7 +177,11 @@ def compute_nd1(*, filing_status, federal_agi, federal_taxable_income, planned_g
 from taxora.entry_state_tables import record as _record, tuples as _tuples  # noqa: E402
 
 _Q = _record(("a", "1st quarter (April 15)"), ("b", "2nd quarter (June 15)"), ("c", "3rd quarter (September 15)"), ("d", "4th quarter (January 15)"))
-ENTRY_TABLES = {**ENTRY_TABLES, "nd1ut": _record(
+_BASE = _record(("y2022", "2022"), ("y2023", "2023"), ("y2024", "2024"))
+ENTRY_TABLES = {**ENTRY_TABLES, "nd1fa": _record(
+    ("elected_farm_income", "ND-1FA line 2: elected farm income (Schedule J line 2a)"),
+    ("base_taxable_income", "Lines 5, 9, 13: base-year North Dakota taxable income", _BASE),
+    ("base_tax", "Lines 19-21: base-year North Dakota tax", _BASE)), "nd1ut": _record(
     ("prior_year_tax", "Line 5: 2024 net tax liability (0 if no return was required)"),
     ("federal_estimates_required", "Required to pay estimated federal income tax for 2025", "bool"),
     ("moved_in_2024", "Moved into North Dakota during 2024", "bool"),

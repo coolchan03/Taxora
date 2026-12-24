@@ -57,6 +57,12 @@ class NewScheduleBoxes(unittest.TestCase):
         r = c("CO DR 0104CR", {"reviewed": "1", "dr0104tn.lines.1": "15000", "dr0104tn.federal_agi": "15000",
                                "dr0104tn.qualifying_children": "1", "dr0104tn.checklist_met": "1"})
         self.assertEqual(r["9"], 2164)
+        fa = {"nd1fa.elected_farm_income": "90000", "nd1fa.base_taxable_income.y2022": "30000",
+              "nd1fa.base_taxable_income.y2023": "40000", "nd1fa.base_taxable_income.y2024": "50000",
+              "nd1fa.base_tax.y2022": "330", "nd1fa.base_tax.y2023": "0", "nd1fa.base_tax.y2024": "56"}
+        r = c("ND ND-1", {"filing_status": "single", "federal_agi": "150000", "federal_taxable_income": "150000",
+                               "reviewed": "1", **fa})
+        self.assertEqual(r["20"], 1804)
         r = c("NY IT-201", {"filing_status": "single", "federal_agi": "5000", "reviewed": "1", "it209.earned_income": "5000",
                             **{f"it209.eligibility.{k}": "1" for k in ("full_year_resident", "age_18", "noncustodial_child_under_18",
                                                                        "support_order_through_scu", "support_paid_in_full", "valid_ssn")}})
