@@ -50,6 +50,7 @@ from . import k2_part2, k2_part3_factors, k2_part3_taxes, k2_part4, k2_part5, k2
 from . import form8825 as form8825_module
 from . import form1065_schedule_d as schedule_d_module
 from . import form1065_m3_return
+from . import form8996 as form8996_module
 from .form1065_schedule_b1 import schedule_b1 as build_schedule_b1
 from .form1065_schedule_b2 import schedule_b2 as build_schedule_b2
 from . import form1065_other_deductions
@@ -64,7 +65,7 @@ OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachm
             "k1_parts", "k2k3_exception", "self_employment", "form8825", "schedule_d",
             "schedule_b1", "schedule_b2", "other_deductions", "depreciation", "capital_gain_detail",
             "investment_income", "amt_depreciation", "self_employment_worksheet", "preparer",
-            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2", "schedule_m3",
+            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2", "schedule_m3", "form_8996",
             "form4562_amortization", "header_print"}
 GAIN_DETAIL = ("9b", "9c")
 INVESTMENT = {"20A": "20a", "20B": "20b"}
@@ -838,6 +839,23 @@ def build(q, *, tax_year=2025):
             "other key allowed.")
     sched_b = build_schedule_b(b["answers"], question_10(**b["question_10"]), tax_year=tax_year)
     sched_b["partnership_representative"] = partnership_representative(b.get("partnership_representative"), sched_b)
+    form8996 = None
+    if "form_8996" in q:
+        # Schedule B question 25 gives the Form 8996 line 15 amount (2025 Form 1065, Schedule B question 25).
+        if not sched_b["answers"]["25"] or sched_b["answers"]["25_amount"] is None:
+            raise guided("Schedule B (Form 1065)", "25",
+                "Form 8996 is given, so Schedule B question 25 is Yes with the Form 8996 line 15 amount.",
+                "Answer question 25 Yes and enter 25_amount.")
+        try:
+            form8996 = form8996_module.calculate(**q["form_8996"])
+        except TypeError as exc:
+            raise guided("Form 8996", "Parts II-VI", f"Form 8996: {exc}",
+                "Give form_8996 with part5, part6, line8_total_assets_6m, line11_total_assets_ye and, "
+                "below 0.90, months.") from None
+        if money(sched_b["answers"]["25_amount"]) != form8996["lines"]["15"]:
+            raise guided("Schedule B (Form 1065)", "25",
+                f"Schedule B question 25 ({sched_b['answers']['25_amount']}) must equal Form 8996 line 15 "
+                f"({form8996['lines']['15']}).", "Enter the Form 8996 line 15 amount on question 25.")
 
     k2k3 = None
     k2k3_notes = []
@@ -1065,7 +1083,7 @@ def build(q, *, tax_year=2025):
             "ready_for_review": package["complete"] and not open_items,
             "can_file": False, "page1_line23": f"{page1_values['23']:.2f}",
             "forms": {"header": head, "header_print": header_print, "page1": page1, "schedule_b": sched_b, "schedule_k": k_model,
-                      "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1, "schedule_m3": sched_m3,
+                      "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1, "schedule_m3": sched_m3, "form_8996": form8996,
                       "schedule_m2": sched_m2, "k1s": k1s, "k1_parts": parts,
                       "k2_k3": k2k3_parts,
                       "line21_statement": page1_support.get("line21_statement"), "preparer": prep, "whole_dollars": whole, "amt_other_type": amt_type,

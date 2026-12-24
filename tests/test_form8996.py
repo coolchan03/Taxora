@@ -57,3 +57,17 @@ class InTheReturn(unittest.TestCase):
         q["schedule_b"]["15"] = "10.00"
         with self.assertRaises(WorkpaperError):
             rebuild(q)
+
+
+class InTheForm1065Return(unittest.TestCase):
+    def test_question_25_ties_to_line_15(self):
+        from taxora.form1065_return import build
+        from test_form1065_return import return_input
+        q = return_input()
+        q["schedule_b"]["answers"].update({"25": True, "25_amount": "0.00"})
+        q["form_8996"] = {"part5": [dict(PART5[0], d="95000.00")], "part6": [],
+                          "line8_total_assets_6m": "100000", "line11_total_assets_ye": "100000"}
+        self.assertTrue(build(q)["forms"]["form_8996"]["met_90_percent"])
+        q["schedule_b"]["answers"]["25_amount"] = "5.00"
+        with self.assertRaises(WorkpaperError):
+            build(q)
