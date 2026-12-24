@@ -1778,3 +1778,7 @@ the i8615 2025 worksheet Schedule J (line 1 = Form 8615 line 8, the parent's lin
 and 23 figured). Not built: lines 2b/2c, the Schedule D Tax Worksheet with it, Schedule J for line 15 (the child's own
 farm income), and taking the parent's Schedule J from a figured parent return.
 
+P-1041SJ-PAGES-2026-12-24. **Schedule J (Form 1041) with more than 5 throwback years** (`form1041_schedule_j.schedule_j`, 1 test):
+the f1041sj 2025 notes say to attach additional schedules, so the columns continue in order and line 5 keeps
+allocating earliest first; the result lists the years on each 5-column page ("pages").
+

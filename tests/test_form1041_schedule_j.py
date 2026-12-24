@@ -50,10 +50,13 @@ class ThrowbackTests(unittest.TestCase):
                                    taxable_income="20000.00", dni="0.00", distributions="0.00")])
         self.assertEqual(r["years"][0]["9"], Decimal("500.00"))
 
-    def test_more_than_five_years_refused(self):
-        with self.assertRaises(ValueError):
-            schedule_j(line1="10000.00", line2="8000.00", line3="3000.00",
-                       years=[year(str(2015 + i)) for i in range(6)])
+    def test_more_than_five_years_on_additional_schedules(self):
+        # f1041sj 2025 notes: more than 5 throwback years go on additional schedules. Line 5 = 5,000 against six
+        # years of 900 UNI (line 12) each, earliest first: 900 x 5 = 4,500, then 500 on the sixth year (page 2).
+        r = schedule_j(line1="10000.00", line2="8000.00", line3="3000.00",
+                       years=[year(str(2015 + i), dni="900.00", regular_tax="0.00") for i in range(6)])
+        self.assertEqual([y["13"] for y in r["years"]], [Decimal("900.00")] * 5 + [Decimal("500.00")])
+        self.assertEqual(r["pages"], [[str(2015 + i) for i in range(5)], ["2020"]])
 
     def test_accumulation_larger_than_all_years_refused(self):
         with self.assertRaises(ValueError):

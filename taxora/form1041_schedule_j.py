@@ -6,6 +6,7 @@ Part IV). Part III lines 26-31 (alternative tax on capital gains, repealed after
 
 Form 4970 arithmetic is in taxora.form4970 and requires reviewed historical tax,
 credit and AMT results. This module does not determine those historical amounts.
+More than 5 throwback years go on additional schedules of 5 columns ("pages", f1041sj 2025 notes).
 Not built: throwback-year interest, Part II line 9 source selection beyond the
 regular-tax path, beneficiary Part IV source amounts beyond the sum check. All inputs are required;
 blank is refused, never zeroed. Money is Decimal, rounded to cents only at line 14 and line 25.
@@ -77,8 +78,8 @@ def schedule_j(*, line1, line2, line3, years: list, tax_exempt_total_line13="0.0
     """
     if not years:
         raise ValueError("Schedule J needs at least one throwback year.")
-    if len(years) > MAX_THROWBACK_YEARS:
-        raise ValueError("More than 5 throwback years: attach additional Schedule J pages (not built).")
+    # f1041sj 2025 Parts II and III notes: with more than 5 throwback years, attach additional schedules. The columns
+    # continue on them in order (earliest first), so line 13 keeps allocating line 5 across every page.
     p1 = part1(line1=line1, line2=line2, line3=line3)
     line5 = p1["5"]
     tax_by_year = [_year_part3(y) for y in years]  # line 25 per year (line 9 of Part II)
@@ -101,7 +102,10 @@ def schedule_j(*, line1, line2, line3, years: list, tax_exempt_total_line13="0.0
     if remaining > 0:
         raise ValueError("Accumulation distribution (line 5) is larger than the undistributed "
                          "net income of all listed throwback years; add years or review inputs.")
-    return {"part1": p1, "years": out_years, "tax_exempt_total_line13": money(tax_exempt_total_line13)}
+    pages = [[y["label"] for y in out_years[i:i + MAX_THROWBACK_YEARS]]
+             for i in range(0, len(out_years), MAX_THROWBACK_YEARS)]
+    return {"part1": p1, "years": out_years, "tax_exempt_total_line13": money(tax_exempt_total_line13),
+            "pages": pages}
 
 
 def allocate_to_beneficiaries(*, totals_line13, totals_line14, totals_line16, beneficiaries: list) -> list:
