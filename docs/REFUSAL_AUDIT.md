@@ -18,15 +18,15 @@ but a message with no form or line cannot jump to the field that fixes it.
 
 | Measure | Before pass | Now | Change |
 |---|---:|---:|---:|
-| Plain `ValueError` refusals | 2,464 | 4,052 | +1588 |
+| Plain `ValueError` refusals | 2,464 | 4,055 | +1591 |
 | - names a form and a line | 534 | 708 | +174 |
 | - names a form only | 685 | 678 | -7 |
-| - names no location | 1,235 | 2,650 | +1415 |
+| - names no location | 1,235 | 2,653 | +1418 |
 | - message not readable (dynamic) | 10 | 16 | +6 |
 | Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,701 | +2562 |
 | Other custom `*Error` classes | 2,247 | 1,083 | -1164 |
 | Plain messages with a fix hint | 465 | 497 | +32 |
-| All refusal sites | 4,850 | 7,836 | +2986 |
+| All refusal sites | 4,850 | 7,839 | +2989 |
 
 Modules scanned: **745**. Modules with at least one refusal: **710**. Modules with plain refusals and no structured diagnostic yet: **418**. Modules that import `diagnostics`: **120**.
 
@@ -134,7 +134,7 @@ Top 25 by plain refusal count:
 ## What to do next
 
 - **Add the line where only the form is named:** 678 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
-- **Add the form and line where neither is named:** 2,650 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
+- **Add the form and line where neither is named:** 2,653 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
 - **Add a fix hint where the message already names form and line:** 708 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
 - **Check the other custom `*Error` classes:** 1,083 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
 - **Keep the baseline honest:** update `BASELINE` in `scripts/audit_refusals.py` only when starting a new pass; the `Change` column then shows that pass's progress.
