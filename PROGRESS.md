@@ -2246,3 +2246,6 @@ Where to pick up:
 - AAR imputed underpayment (Form 1065 line 26) for 2024: the 2024 Form 1065 line 26 and i1065 (2024) text match 2025,
   and the IU follows the regulations (reviewed years 2018-2025), so it's open for 2024. A 2024 case was added to
   test_iu_interest_and_penalties; both 2024 refusal tests now use form3800_part3.
+- AMT asset list (post-1986 depreciation adjustment) for 2024: the i1065 (2024) line 17a text matches 2025's; both
+  returns pass the return year to amt_depreciation.post1986_adjustment. New test test_asset_list_2024 (hand-checked
+  from Pub. 946 Tables A-1 and A-14: 3,200.00 - 2,550.00 = 650.00).

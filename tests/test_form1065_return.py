@@ -939,6 +939,18 @@ class AmtDepreciation(unittest.TestCase):
         with self.assertRaises(WorkpaperError):
             build(q)
 
+    def test_asset_list_2024(self):
+        # The same 2023 mower in 2024 (recovery year 2): regular 32.00% = 3,200.00, AMT 25.50% (Pub. 946 Tables A-1
+        # and A-14) = 2,550.00, line 17a 650.00. The 2024 i1065 line 17a text is the same as 2025's.
+        q = return_input()
+        q["depreciation"] = {"form4562_required": False}
+        q["amt_depreciation_assets"] = {"short_year": False, "disposals": False, "reviewed": True, "assets": [
+            {"asset_id": "Mower", "placed_in_service_year": 2023, "basis": "10000.00", "regular_method": "200DB",
+             "recovery_years": 5, "convention": "half_year", "section_1250": False,
+             "special_allowance": "not_eligible"}]}
+        out = build(q, tax_year=2024)
+        self.assertTrue(any("is 650.00 from the asset list" in i for i in out["open_items"]))
+
 
 class Section1231(unittest.TestCase):
     def test_schedule_k_line_10_ties_to_form_4797_line_7(self):
