@@ -46,7 +46,7 @@ from .partnership_workpapers import allocate
 from . import partnership_199a_statement as qbi_statement
 from . import k1_parts_1_2
 from .k2k3_filing_exception import domestic_filing_exception
-from . import k2_part2, k2_part3_factors, k2_part3_taxes, k2_part4, k2_part5, k2_part6
+from . import k2_part2, k2_part3_factors, k2_part3_taxes, k2_part4, k2_part5, k2_part6, k2_part10
 from . import form8825 as form8825_module
 from . import form1065_schedule_d as schedule_d_module
 from .form1065_schedule_b1 import schedule_b1 as build_schedule_b1
@@ -361,7 +361,7 @@ def _k2k3_parts(q, partners, result=None):
                                     "denominator": o["allocation_fraction"]["denominator"]}
                               for pid, o in result["owners"].items()})
     if type(k2) is not dict or "shares" not in k2 or not set(k2) - {"shares"} \
-            or set(k2) - {"shares", "part2", "part3_section4", "part3_factors", "part4", "part5", "part6"}:
+            or set(k2) - {"shares", "part2", "part3_section4", "part3_factors", "part4", "part5", "part6", "part10"}:
         raise guided("Schedules K-2 and K-3 (Form 1065)", "Parts II, III, IV, V and VI",
             "k2 needs shares and part2, part3_section4, part3_factors, part4, part5 and/or part6.",
             "Give k2 with shares and at least one of part2, part3_section4, part3_factors, part4, part5 or "
@@ -429,6 +429,13 @@ def _k2k3_parts(q, partners, result=None):
         out["part6"] = k2_part6.schedules_k3(separate_category=p6["separate_category"],
                                              us_source=p6["us_source"], cfcs=p6["cfcs"],
                                              shares=k2["shares"], reviewed=p6["reviewed"])
+    if "part10" in k2:
+        p10 = k2["part10"]
+        if type(p10) is not dict or set(p10) != {"items", "recipients"}:
+            raise guided("Schedules K-2 and K-3 (Form 1065)", "Part X",
+                "k2 part10 needs items and recipients (the foreign and pass-through partners).",
+                "Give k2 part10 with exactly items and recipients.")
+        out["part10"] = k2_part10.schedules_k3(p10["items"], k2["shares"], p10["recipients"])
     return out
 
 
