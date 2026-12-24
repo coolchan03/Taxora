@@ -13,7 +13,7 @@ from . import (form1118_schedule_a, form1118_schedule_h_assets,
                form1118_schedule_h_part_iii, form1118_schedule_k)
 
 ZERO = Decimal("0.00")
-CATEGORIES = {"PAS", "GEN", "FB"}
+CATEGORIES = {"PAS", "GEN", "FB", "951A"}
 CATEGORY_FIELDS = {
     "code", "schedule_a_line17", "taxes_paid_accrued", "taxes_suspended_909",
     "taxes_deemed_paid", "schedule_g_reductions", "high_tax_reclass",
@@ -59,6 +59,9 @@ def compute(data):
                       frozenset(ROOT_FIELDS | {"schedule_h_assets"}),
                       frozenset(ROOT_FIELDS | {"schedule_h_part_iii"}),
                       frozenset(ROOT_FIELDS | {"schedule_h_assets", "schedule_h_part_iii"})}
+    sj_input = data.get("schedule_j") if type(data) is dict else None
+    if type(data) is dict and "schedule_j" in data:
+        data = {k: v for k, v in data.items() if k != "schedule_j"}
     if (type(data) is not dict or frozenset(data) not in allowed_fields
             or data["tax_year"] != 2025 or data["reviewed"] is not True):
         raise ValueError("Review the complete 2025 Form 1118 Schedule A and Schedule B input set.")
@@ -102,6 +105,16 @@ def compute(data):
             "groups": source_groups,
         }
     us_tax = _amount("line 10 U.S. income tax", data["us_tax_liability"])
+    sched_j = None
+    if sj_input is not None:
+        # Schedule J (Form 1118) Part I line 11 is each category's numerator on Schedule B Part II line 7;
+        # its line 1 is the category's Schedule A total and column (vi) comes from line 8c.
+        from taxora.form1118_schedule_j import schedule_j
+        if type(sj_input) is not dict or "line1" in sj_input or "line8c" not in sj_input:
+            raise ValueError("Form 1118 schedule_j takes line8c and the Schedule J balances; line 1 comes from "
+                             "Schedule A.")
+        sched_j = schedule_j(line1={code: f"{v['line17']:.2f}" for code, v in schedule_a["categories"].items()},
+                             reviewed=True, **sj_input)
     boycott = _amount("Part III line 9 boycott reduction", data["boycott_reduction"])
     if data["boycott_reviewed"] is not True:
         raise ValueError("Review whether an international boycott reduction applies.")
@@ -111,21 +124,21 @@ def compute(data):
 
     categories, seen = [], set()
     for row in data["categories"]:
-        if type(row) is not dict or set(row) - {"schedule_c", "schedule_e", "schedule_g"} != CATEGORY_FIELDS or row["reviewed"] is not True:
+        if type(row) is not dict or set(row) - {"schedule_c", "schedule_d", "schedule_e", "schedule_g"} != CATEGORY_FIELDS or row["reviewed"] is not True:
             raise ValueError("Each Form 1118 category must have all reviewed Schedule B amounts and source IDs.")
         code = row["code"]
         if type(code) is not str or code not in CATEGORIES:
-            raise ValueError("This HOA Form 1118 path supports PAS, GEN, and FB categories only.")
+            raise ValueError("This Form 1118 path supports PAS, GEN, FB and 951A categories only (PAS, GEN, and FB plus 951A).")
         if code in seen:
             raise ValueError("Combine income and tax workpapers for each Form 1118 category.")
         seen.add(code)
         _source_id(row["source_id"], f"{code} category workpaper")
         if type(row["schedule_j_required"]) is not bool:
             raise ValueError("Review whether Schedule J adjustments apply to this category.")
-        if row["schedule_j_required"]:
-            raise ValueError("Schedule J loss, recapture, or recharacterization adjustments are not computed here.")
+        if row["schedule_j_required"] and sched_j is None:
+            raise ValueError("Schedule J adjustments apply to this category; give schedule_j (taxora.form1118_schedule_j).")
 
-        foreign_income = _amount("Schedule A line 17", row["schedule_a_line17"])
+        foreign_income = _amount("Schedule A line 17", row["schedule_a_line17"], signed=sched_j is not None)
         source_total = schedule_a["categories"].get(code, {}).get("line17")
         if source_total != foreign_income:
             raise ValueError(f"Form 1118 {code} Schedule A line 17 must match the Schedule B input.")
@@ -141,6 +154,10 @@ def compute(data):
         worldwide_net = worldwide - adjustment
         if worldwide_net <= ZERO:
             raise ValueError("Form 1118 line 8c adjusted worldwide taxable income must be positive.")
+        if sched_j is not None:
+            if worldwide_net != _amount("Schedule J line 8c", sj_input["line8c"], signed=True):
+                raise ValueError(f"Form 1118 {code} line 8c must equal the line 8c given to Schedule J.")
+            foreign_income = sched_j["11"][code]  # Schedule B Part II line 7
         if foreign_income < ZERO:
             raise ValueError("A foreign loss requires Schedule J limitation and loss-account treatment.")
 
@@ -157,6 +174,13 @@ def compute(data):
             if want != deemed:
                 raise ValueError(f"Form 1118 {code} taxes deemed paid ({deemed}) must equal Schedule C column 10 plus "
                                  f"Schedule E column 11 ({want}).")
+        if "schedule_d" in row:
+            # f1118 Schedule D Part II column 4 goes on the "951A" line of Schedule B, Part I, column 3.
+            from taxora.form1118_deemed_paid import schedule_d
+            if code != "951A" or "schedule_c" in row or "schedule_e" in row:
+                raise ValueError("Form 1118 Schedule D goes with the 951A category alone.")
+            if schedule_d(**row["schedule_d"])["part2"]["4"] != deemed:
+                raise ValueError(f"Form 1118 951A taxes deemed paid must equal Schedule D Part II column 4.")
         if "schedule_g" in row:
             sched_g = schedule_g(row["schedule_g"], schedule_e_result=sched_e)
             if sched_g["total"] != _amount("line 3 Schedule G reductions", row["schedule_g_reductions"]):
@@ -172,9 +196,16 @@ def compute(data):
         current_taxes = paid + suspended + deemed - reductions + reclass
         if current_taxes < ZERO:
             raise ValueError("Form 1118 current-year foreign taxes cannot be negative.")
-        carry_schedule = form1118_schedule_k.compute(
-            row["schedule_k"], current_year_foreign_taxes=current_taxes, line11_limitation=line11)
-        if carry != carry_schedule["schedule_b_line5"]:
+        if code == "951A":
+            # Section 904(c): no carryback or carryover of taxes for the section 951A category, so no Schedule K.
+            if row["schedule_k"] is not None or carry:
+                raise ValueError("Form 1118 951A category: excess taxes aren't carried back or over (section 904(c)); "
+                                 "give schedule_k None and line 5 as 0.")
+            carry_schedule = None
+        else:
+            carry_schedule = form1118_schedule_k.compute(
+                row["schedule_k"], current_year_foreign_taxes=current_taxes, line11_limitation=line11)
+        if carry_schedule is not None and carry != carry_schedule["schedule_b_line5"]:
             raise ValueError("Form 1118 Schedule B line 5 must match Schedule K carryover use.")
         total_taxes = current_taxes + carry
         line13 = line11 + increase
@@ -200,12 +231,12 @@ def compute(data):
         "tax_year": 2025, "categories": categories, "part_iii_line7": part3_7,
         "part_iii_line8": part3_8, "part_iii_line9": boycott,
         "part_iii_line10": part3_10, "source_ids": [row["source_id"] for row in categories],
-        "schedule_a": schedule_a,
+        "schedule_a": schedule_a, "schedule_j": sched_j,
         "schedule_h_assets": schedule_h_assets,
         "schedule_h_part_iii": schedule_h_part_iii,
         "schedule_h_schedule_a": schedule_h_schedule_a,
         "sources": ["f1118--2025.pdf pp. 2-3", "i1118--2025.pdf pp. 13-15"],
         "limitations": ["Schedules C-I, H, J, and L remain separate reviewed workpapers.",
-                        "Only PAS, GEN, and FB categories are supported.",
+                        "PAS, GEN, FB and 951A categories are supported.",
                         "Schedule K carryovers are computed; carryback of current-year excess and section 905(c) carryover adjustments require reviewed inputs."],
     }

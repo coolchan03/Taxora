@@ -230,11 +230,20 @@ class Form1118Tests(unittest.TestCase):
         self.assertEqual(row["line9"], Decimal("0.272727"))
 
     def test_refuses_schedule_j_loss_or_recharacterization_adjustment(self):
-        with self.assertRaisesRegex(ValueError, "Schedule J loss"):
+        with self.assertRaisesRegex(ValueError, "give schedule_j"):
             compute(request([category(schedule_j_required=True)]))
 
+    def test_schedule_j_odl_recapture_sets_line_7(self):
+        # PAS 30,000 of 100,000; U.S. source 70,000; ODL 20,000 in PAS is recaptured (50% of 70,000 = 35,000
+        # is enough): line 7 = 50,000, fraction 0.5, line 11 = 10,500; line 14 = taxes 8,000.
+        q = request([category(schedule_j_required=True)])
+        q["schedule_j"] = {"line8c": "100000", "odl_balances": {"PAS": "20000"}}
+        row = compute(q)["categories"][0]
+        self.assertEqual((row["line7"], row["line11"], row["line14"]),
+                         (Decimal("50000.00"), Decimal("10500.00"), Decimal("8000.00")))
+
     def test_refuses_unsupported_category_instead_of_treating_it_as_general(self):
-        with self.assertRaisesRegex(ValueError, "PAS, GEN, and FB"):
+        with self.assertRaisesRegex(ValueError, "PAS, GEN"):
             compute(request([category("901j")]))
 
     def test_line9_is_capped_at_one_when_foreign_income_exceeds_worldwide(self):
@@ -243,7 +252,7 @@ class Form1118Tests(unittest.TestCase):
         self.assertEqual(result["categories"][0]["line11"], Decimal("21000.00"))
 
     def test_malformed_category_code_fails_with_validation_error(self):
-        with self.assertRaisesRegex(ValueError, "PAS, GEN, and FB"):
+        with self.assertRaisesRegex(ValueError, "PAS, GEN"):
             compute(request([category(code=["PAS"])]))
 
     def test_unknown_root_fields_and_unreviewed_boycott_decision_fail_closed(self):
@@ -275,3 +284,19 @@ class ScheduleCWiringTests(unittest.TestCase):
         bad["schedule_c"] = rows
         with self.assertRaisesRegex(ValueError, "Schedule C column 10"):
             compute(request([bad]))
+
+
+class Category951ATests(unittest.TestCase):
+    def test_951a_category_with_schedule_d_and_no_carryover(self):
+        # 951A: 30,000 of 100,000 -> limit 6,300; taxes deemed paid = Schedule D column 4: 60,000 x 80% (GILTI
+        # 400,000 / 500,000) = 48,000 x 80% = 38,400 -- capped by the limit; no Schedule K.
+        sched_d = {"part1": [{"reference_id": "1", "column5": "300000", "column6": "1000000", "column8": "100000"},
+                             {"reference_id": "2", "column5": "200000", "column6": "400000", "column8": "60000"}],
+                   "gilti": "400000"}
+        row = category("951A", taxes_paid_accrued="0", taxes_deemed_paid="38400", schedule_k=None)
+        row["schedule_d"] = sched_d
+        result = compute(request([row]))["categories"][0]
+        self.assertEqual((result["line2"], result["line11"], result["line14"]),
+                         (Decimal("38400.00"), Decimal("6300.00"), Decimal("6300.00")))
+        with self.assertRaisesRegex(ValueError, "904"):
+            compute(request([category("951A", carrybacks_carryovers="1", schedule_k=None)]))
