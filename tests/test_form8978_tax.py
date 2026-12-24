@@ -68,7 +68,7 @@ class Form8978TaxTests(unittest.TestCase):
         self.assertTrue(any("Form 6251 line 10" in n for n in r["review_notes"]))
 
     def test_refusals(self):
-        for spec, year in ((individual(), "2016-12-31"), (individual(), "2023-06-30"), (individual(other_line16_taxes=True), "2024-12-31"),
+        for spec, year in ((individual(), "2015-12-31"), (individual(), "2023-06-30"), (individual(other_line16_taxes=True), "2024-12-31"),
                            (individual(schedule_d_tax_worksheet_needed=True), "2024-12-31"),
                            ({"kind": "corporation"}, "2018-06-30"), ({"kind": "trust"}, "2024-12-31"),
                            (individual(status="widow"), "2024-12-31")):

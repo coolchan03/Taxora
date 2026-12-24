@@ -20,7 +20,7 @@ def test_every_line_is_captioned_and_offered_once(year):
 @pytest.mark.parametrize("year", engine.YEARS)
 def test_typed_text_matches_the_engine(year):
     lines = screens.entry_lines(year)["1040"]
-    wages = "1a" if "1a" in lines else ("7" if year == 2017 else "1")
+    wages = "1a" if "1a" in lines else ("7" if year <= 2017 else "1")
     ex = {"exemptions": 1} if engine.data_for(year).get("exemptions") else {}
     got = screens.run(year, "single", {
         "facts": {"boxes": "1", **({"exemptions": "1"} if ex else {})}, "1040": {wages: " 50,000 ", "2a": ""},

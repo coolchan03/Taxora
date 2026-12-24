@@ -2351,3 +2351,9 @@ Where to pick up:
   from the PDF. Form 8978 line 6 now also covers 2017. Hand-checked tests in tests/test_prior_years_2017.py.
   CHANGED TESTS: tests/test_prior_years_2023.py and tests/test_form8978_tax.py used 2017 as the unsupported
   year; they now use 2016. tests/test_prior_year_screens.py passes the exemption count for 2017.
+- Checklist 1.6, tax year 2016 Form 1040 core (new taxora/prior_years/y2016.py and table_2016.py), the same
+  layout as 2017, every value from the 2016 PDFs; all 2,062 Tax Table rows match the 2016 Tax Rate Schedules.
+  scripts/verify_prior_years_pdftotext.py now also checks 2016 and 2017 (with the exemption amount and
+  thresholds); all eight years 2016-2023 match. Form 8978 line 6 now also covers 2016. Hand-checked tests in
+  tests/test_prior_years_2016.py. CHANGED TESTS: the unsupported year in tests/test_prior_years_2017.py,
+  tests/test_prior_years_2023.py and tests/test_form8978_tax.py is now 2015.

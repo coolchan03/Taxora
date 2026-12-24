@@ -1,16 +1,19 @@
-"""Second, independent check of the 2018-2023 year values against each year's own IRS PDFs.
+"""Second, independent check of the 2016-2023 year values against each year's own IRS PDFs.
 
 Usage: python scripts/verify_prior_years_pdftotext.py DIR [YEAR ...]
 DIR holds i1040gi--YEAR.pdf, f1040--YEAR.pdf and f1040sse--YEAR.pdf from https://www.irs.gov/pub/irs-prior/ (never
-committed); each must match its SHA-256 in data/irs-2018-2023-pdf-sha256.json. The Tax Tables in
-taxora/prior_years/table_YYYY.py were built with PyMuPDF (scripts/build_prior_tax_tables.py); this
-script reads the same PDFs with poppler's pdftotext, a different text extractor, and compares:
+committed); each must match its SHA-256 in data/irs-2018-2023-pdf-sha256.json or
+data/irs-2010-2017-pdf-sha256.json. The 2018-2023 Tax Tables in taxora/prior_years/table_YYYY.py were built
+with PyMuPDF (scripts/build_prior_tax_tables.py); this script reads the same PDFs with poppler's pdftotext, a
+different text extractor (the 2016-2017 tables were built with pdftotext and checked against the Tax Rate
+Schedules by scripts/build_early_tax_tables.py), and compares:
 
 - every Tax Table row it can read (the two smallest rows, $5-$15 and $15-$25, are split across
   lines in the PDF and are checked by the year's unit tests instead);
 - the Tax Computation Worksheet sections A-D (income over, rate, subtraction);
 - the Qualified Dividends and Capital Gain Tax Worksheet lines 6 and 13 amounts;
 - the standard deductions printed in the Form 1040 margin;
+- for 2016 and 2017, the Deduction for Exemptions Worksheet amount and thresholds;
 - the Schedule SE amounts (f1040sse--YEAR.pdf): the social security wage base (line 8a text), the
   optional methods maximum (line 15 text) and the farm and nonfarm optional method tests.
 
@@ -44,8 +47,10 @@ def _text(pdf):
 
 
 def _pins():
-    files = json.loads((ROOT / "data/irs-2018-2023-pdf-sha256.json").read_text())["files"]
-    return {f["file"]: f["sha256"] for f in files}
+    out = {}
+    for span in ("2010-2017", "2018-2023"):
+        out.update({f["file"]: f["sha256"] for f in json.loads((ROOT / f"data/irs-{span}-pdf-sha256.json").read_text())["files"]})
+    return out
 
 
 def table_rows(text, year):
@@ -77,10 +82,10 @@ def computation(text, year):
         s = block.find(f"Section {letter}")
         e = block.find(f"Section {chr(ord(letter) + 1)}", s + 1)
         part = block[s:e if e > 0 else None]
-        rows = re.findall(r"(?:At least|Over)\s+\$([\d,.]*\d).*?×\s*(\d+)%.*?" + MONEY, part)
+        rows = re.findall(r"(?:At least|Over)\s+\$([\d,.]*\d).*?×\s*([\d.]+)%.*?" + MONEY, part)
         # The 2018 worksheet prints "Over $500.000" in Section A; a period before three final digits is read
         # as a thousands separator.
-        out[status] = tuple((int(_n(re.sub(r"\.(?=\d{3}$)", ",", a))), int(b), _n(c)) for a, b, c in rows)
+        out[status] = tuple((int(_n(re.sub(r"\.(?=\d{3}$)", ",", a))), Decimal(b), _n(c)) for a, b, c in rows)
     return out
 
 
@@ -99,6 +104,8 @@ def qdcgt(text):
 
 def standard_deduction(form_text):
     i = form_text.find("Deduction for")
+    if i < 0:                                   # 2016 and 2017: "Standard Deduction ... All others:"
+        i = form_text.find("All others:")
     amounts = re.findall(r"^\s*\$([\d,]+)\s", form_text[i:i + 3000], re.M)[:3]
     if len(amounts) != 3:
         raise SystemExit("Form 1040 standard deduction margin not found")
@@ -114,8 +121,22 @@ def schedule_se(text):
         return _n(m.group(1))
     return {"wage_base": one(r"If \$([\d,]+) or more, skip lines?\s+8b"),
             "optional_max": one(r"two-thirds \(2/3\) of gross farm income\d? \(not less than zero\) or \$([\d,]+)"),
-            "farm_gross_limit": one(r"gross farm income\d? wasn.t more\s+than\s+\$([\d,]+)"),
+            "farm_gross_limit": one(r"gross farm income\d? (?:wasn.t|was not) more\s+than\s+\$([\d,]+)"),
             "profit_limit": one(r"net farm profits\d? were less than \$([\d,]+)")}
+
+
+def exemptions(text):
+    i = text.rfind("Deduction for Exemptions Worksheet")
+    block = text[i:i + 4000]
+    amount = re.search(r"Multiply \$([\d,]+) by the total number of exemptions", block)
+    t = {k: re.search(pat + r"\s*\$([\d,]+)", block, re.S)
+         for k, pat in (("single", r"Single\s*—"), ("mfj", r"widow\(er\)—"), ("mfs", r"Married filing separately—"),
+                        ("hoh", r"Head of household—"))}
+    if not amount or not all(t.values()):
+        raise SystemExit("Deduction for Exemptions Worksheet not found")
+    th = {k: _n(m.group(1)) for k, m in t.items()}
+    th["qss"] = th["mfj"]
+    return {"amount": _n(amount.group(1)), "threshold": th}
 
 
 def check(directory, year):
@@ -138,7 +159,7 @@ def check(directory, year):
         problems.append(f"unread table rows {unread[:10]}")
     comp = computation(texts["i1040gi"], year)
     for status, rows_ in comp.items():
-        mine = tuple((int(o), int(r), Decimal(s)) for o, r, s in data["computation"][status])
+        mine = tuple((int(o), Decimal(str(r)), Decimal(s)) for o, r, s in data["computation"][status])
         if rows_ != mine:
             problems.append(f"computation {status}: {mine} vs {rows_}")
     for key, by in qdcgt(texts["i1040gi"]).items():
@@ -148,6 +169,14 @@ def check(directory, year):
     for key, v in schedule_se(texts["f1040sse"]).items():
         if data["se"][key] != v:
             problems.append(f"Schedule SE {key}: {data['se'][key]} vs {v}")
+    if data.get("exemptions"):
+        ex = data["exemptions"]
+        found = exemptions(texts["i1040gi"])
+        if found["amount"] != ex["amount"]:
+            problems.append(f"exemption amount: {ex['amount']} vs {found['amount']}")
+        for status, v in found["threshold"].items():
+            if ex["threshold"][status] != v:
+                problems.append(f"exemption threshold {status}: {ex['threshold'][status]} vs {v}")
     for status, v in standard_deduction(texts["f1040"]).items():
         if data["deduction"]["basic"][status] != v:
             problems.append(f"standard deduction {status}: {data['deduction']['basic'][status]} vs {v}")
@@ -159,7 +188,7 @@ def check(directory, year):
 def main(argv):
     if not argv:
         raise SystemExit(__doc__)
-    years = [int(y) for y in argv[1:]] or [2018, 2019, 2020, 2021, 2022, 2023]
+    years = [int(y) for y in argv[1:]] or [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023]
     ok = all([check(argv[0], y) for y in years])
     return 0 if ok else 1
 
