@@ -222,9 +222,11 @@ LIMIT_2025_TABLE2 = {2018: Decimal("5760"), 2019: Decimal("5760"), 2020: Decimal
                      2024: Decimal("19800")}   # second tax year in service in 2025 (Table 2, "2")
 # 2024 tax year, passenger automobiles placed in service 2018-2023 (Instructions for Form 4562
 # (2024), Table 2, read from i4562--2024.pdf page 14): second-or-later year limits by the year
-# placed in service.  2023-placed autos are in their second tax year in 2024 ($19,500).
+# placed in service.  2023-placed autos are in their second tax year in 2024 ($19,500) and 2022-placed
+# autos in their third ($10,800; Table 2 lists "3 $10,800" and "4 or more $6,460" for 2022, rechecked
+# against i4562--2024.pdf page 14 on 2026-12-24).
 LIMIT_2024_TABLE2 = {2018: Decimal("5760"), 2019: Decimal("5760"), 2020: Decimal("5760"), 2021: Decimal("5860"),
-                     2022: Decimal("6460"), 2023: Decimal("19500")}
+                     2022: Decimal("10800"), 2023: Decimal("19500")}
 LIMIT_2025_TABLE3 = {**{y: Decimal("1675") for y in (2004, 2005)}, **{y: Decimal("1775") for y in range(2006, 2012)},
                      **{y: Decimal("1875") for y in range(2012, 2018)}}            # autos placed in service 2004-2017
 LIMIT_2025_TABLE4 = {**{y: Decimal("1875") for y in (2004, 2005, 2006, 2007, 2008)}, 2009: Decimal("1775"),
@@ -346,26 +348,27 @@ def section_a_later(assets, *, tax_year=2025) -> dict:
                        + (" (pages 15-16)" if tax_year == 2025 else " (page 14)"))}
 
 
-def part_v_for_return(listed):
+def part_v_for_return(listed, tax_year=2025):
     """Form 4562 Part V Section A for a return: line 28 goes to line 21 (2025
     Form 4562, line 21: "Listed property. Enter amount from line 28") and line 29 to line 7 (Part I). Line 2
     includes "the cost of ... Any listed property from Part V" (i4562 (2025), line 2), read here as the
     business-use cost (column (d) x column (c)) of the 2025 listed property used more than 50% in a
     qualified business use, the only listed property that can take section 179."""
-    if type(listed) is not dict or not listed or set(listed) - {"placed_2025", "placed_earlier"}:
-        raise refuse("Form 4562", "Part V", "listed_property takes placed_2025 and/or placed_earlier rows.",
-                     "Give the Section A rows under placed_2025 (first year) and placed_earlier.")
+    first_key = f"placed_{tax_year}"
+    if type(listed) is not dict or not listed or set(listed) - {first_key, "placed_earlier"}:
+        raise refuse("Form 4562", "Part V", f"listed_property takes {first_key} and/or placed_earlier rows.",
+                     f"Give the Section A rows under {first_key} (first year) and placed_earlier.")
     out = {"21": Decimal("0.00"), "29": Decimal("0.00"), "section179_cost": Decimal("0.00")}
-    if "placed_2025" in listed:
-        first = section_a(listed["placed_2025"], tax_year=2025)
-        out["placed_2025"] = first
+    if first_key in listed:
+        first = section_a(listed[first_key], tax_year=tax_year)
+        out[first_key] = first
         out["21"] += Decimal(first["line28"])
         out["29"] = Decimal(first["line29"])
         out["section179_cost"] = sum(
             ((Decimal(str(a["cost"])) * Decimal(str(a["business_investment_pct"])) / 100).quantize(Decimal("0.01"))
-             for a in listed["placed_2025"] if Decimal(str(a["qualified_business_pct"])) > 50), Decimal("0.00"))
+             for a in listed[first_key] if Decimal(str(a["qualified_business_pct"])) > 50), Decimal("0.00"))
     if "placed_earlier" in listed:
-        later = section_a_later(listed["placed_earlier"], tax_year=2025)
+        later = section_a_later(listed["placed_earlier"], tax_year=tax_year)
         out["placed_earlier"] = later
         out["21"] += Decimal(later["line28"])
     return out

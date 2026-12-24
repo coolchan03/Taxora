@@ -2257,3 +2257,9 @@ Where to pick up:
   amortization for 2024: the 2024 Form 3800 Part III lines and columns match 2025 (2025 adds item B; Part IV line 2gg
   differs), the 2024 i1065 lines 27 and 29 read the same, and form4562_amortization already supports 2024. 2024
   cases in tests/test_joined_tax_and_payment_lines.py; both 2024 refusal tests now use header_print.
+- Form 4562 Part V (listed property) for 2024 Form 1065 returns: part_v_for_return takes tax_year (first-year rows
+  under placed_2024) and the 2024 refusal is gone. Fixed LIMIT_2024_TABLE2 for 2022-placed autos: in 2024 they are in
+  their third tax year, so the i4562 (2024) Table 2 limit is $10,800, not the fourth-year $6,460. CHANGED TEST:
+  tests/test_year_2024_depreciation.py expected 6,460 for that car in 2024; it now expects 10,800 (19.2% x 60,000 =
+  11,520 cut to 10,800), with a 2025 case keeping the 6,460 fourth-year limit. tests/test_form1065_return.py's 2024
+  listed-property refusal became a 9,600 line 21 case.
