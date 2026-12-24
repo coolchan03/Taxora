@@ -842,8 +842,9 @@ def build(q, *, tax_year=2025):
     sched_b["partnership_representative"] = partnership_representative(b.get("partnership_representative"), sched_b)
     form8804 = None
     if "form_8804" in q:
-        # Schedule B question 14: "Is the partnership required to file Form 8804 ...? If 'Yes,' enter the
-        # number of Forms 8805 attached" (2025 Form 1065); one Form 8805 for each foreign partner.
+        # Schedule B question 14: "Does the partnership have any foreign partners? If 'Yes,' enter the
+        # number of Forms 8805 ... filed for this partnership" (2025 Form 1065); one Form 8805 for each
+        # foreign partner in the Form 8804 workpaper.
         given = q["form_8804"]
         if type(given) is not dict or set(given) != {"workpaper", "digest"}:
             raise guided("Form 8804", "Part III", "form_8804 needs the reviewed workpaper and its digest.",
