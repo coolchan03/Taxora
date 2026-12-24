@@ -375,22 +375,21 @@ def _page1_support(q, values, tax_year=2025):
             texts.append(f"Form 4562 ({tax_year}) not required: none of the Who Must File items applies (i4562).")
         elif type(given) is dict and set(given) == {"form4562_required", "form4562"} \
                 and given["form4562_required"] is True:
-            if tax_year != 2025:
-                raise guided("Form 4562", "Part I",
-                    "The Form 4562 workpaper uses the 2025 section 179 and bonus rules; it isn't built for 2024.",
-                    "For 2024, enter page 1 line 16a and attach a 2024 Form 4562 prepared outside Taxora, or "
-                    "say Form 4562 isn't required.")
             f4562 = dict(given["form4562"])
             listed = f4562.pop("listed_property", None)
             part_v = None
             s179_listed = None
+            if listed is not None and tax_year != 2025:
+                raise guided("Form 4562", "Part V",
+                    "Form 4562 Part V (listed property) is figured with the 2025 limits only.",
+                    "For 2024, leave listed_property out and enter its depreciation in the 2024 Form 4562 yourself.")
             if listed is not None:
                 from .form4562_listed_property import part_v_for_return
                 part_v = part_v_for_return(listed)
                 if part_v["29"] != ZERO:
                     s179_listed = {"cost": part_v["section179_cost"], "line29": part_v["29"]}
             try:
-                fields, total, _ = corporate_4562.prepare(f4562, listed=s179_listed)
+                fields, total, _ = corporate_4562.prepare(f4562, listed=s179_listed, tax_year=tax_year)
             except ValueError as exc:
                 raise guided("Form 4562", "Part I", f"Form 4562: {exc}",
                     "Correct the depreciation form4562 workpaper named in the message.") from None
@@ -409,10 +408,10 @@ def _page1_support(q, values, tax_year=2025):
                     "Form 4562 line 22 (section 179 excluded).")
             if part_v is not None:
                 support["listed_property"] = part_v
-                texts.append(f"Form 4562 (2025) line 21, listed property from Part V line 28: {part_v['21']:.2f}")
-            texts.append(f"Form 4562 (2025) line 22, total depreciation: {line22:.2f} (equals page 1 line 16a)")
+                texts.append(f"Form 4562 ({tax_year}) line 21, listed property from Part V line 28: {part_v['21']:.2f}")
+            texts.append(f"Form 4562 ({tax_year}) line 22, total depreciation: {line22:.2f} (equals page 1 line 16a)")
             if "section179" in given["form4562"]:
-                texts.append(f"Form 4562 (2025) line 12, section 179 expense deduction: {sec179:.2f} "
+                texts.append(f"Form 4562 ({tax_year}) line 12, section 179 expense deduction: {sec179:.2f} "
                              "(Schedule K line 12; not on line 22)")
                 support["section179"] = sec179
         else:

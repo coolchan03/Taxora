@@ -18,15 +18,15 @@ but a message with no form or line cannot jump to the field that fixes it.
 
 | Measure | Before pass | Now | Change |
 |---|---:|---:|---:|
-| Plain `ValueError` refusals | 2,464 | 4,585 | +2121 |
+| Plain `ValueError` refusals | 2,464 | 4,586 | +2122 |
 | - names a form and a line | 534 | 800 | +266 |
-| - names a form only | 685 | 768 | +83 |
+| - names a form only | 685 | 769 | +84 |
 | - names no location | 1,235 | 3,000 | +1765 |
 | - message not readable (dynamic) | 10 | 17 | +7 |
 | Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,835 | +2696 |
 | Other custom `*Error` classes | 2,247 | 1,116 | -1131 |
 | Plain messages with a fix hint | 465 | 554 | +89 |
-| All refusal sites | 4,850 | 8,536 | +3686 |
+| All refusal sites | 4,850 | 8,537 | +3687 |
 
 Modules scanned: **795**. Modules with at least one refusal: **760**. Modules with plain refusals and no structured diagnostic yet: **462**. Modules that import `diagnostics`: **126**.
 
@@ -133,7 +133,7 @@ Top 25 by plain refusal count:
 
 ## What to do next
 
-- **Add the line where only the form is named:** 768 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
+- **Add the line where only the form is named:** 769 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
 - **Add the form and line where neither is named:** 3,000 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
 - **Add a fix hint where the message already names form and line:** 800 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
 - **Check the other custom `*Error` classes:** 1,116 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.

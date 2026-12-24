@@ -2249,3 +2249,7 @@ Where to pick up:
 - AMT asset list (post-1986 depreciation adjustment) for 2024: the i1065 (2024) line 17a text matches 2025's; both
   returns pass the return year to amt_depreciation.post1986_adjustment. New test test_asset_list_2024 (hand-checked
   from Pub. 946 Tables A-1 and A-14: 3,200.00 - 2,550.00 = 650.00).
+- Form 4562 workpaper for 2024 (Form 1065 line 16a): corporate_4562.prepare and _part_one take tax_year (default 2025,
+  so the C corporation and HOA callers are unchanged), using taxora.section179 2024 limits ($1,220,000 /
+  $3,050,000) and taxora.bonus_depreciation 2024 (60%) with the 2024 recovery year for prior assets. Part V listed
+  property is refused for 2024. Hand-checked 2024 case in test_depreciation_and_form_4562 (600 + 80 + 32 = 712).
