@@ -1786,9 +1786,10 @@ P-1041SJ-PAGES-2026-12-24. **Schedule J (Form 1041) with more than 5 throwback y
 the f1041sj 2025 notes say to attach additional schedules, so the columns continue in order and line 5 keeps
 allocating earliest first; the result lists the years on each 5-column page ("pages").
 
-P-PUB974-SPECIAL-2026-12-24. **Pub. 974 special instructions, student loan interest** (`ptc_se_health_2025.iterative` with
-`special_deductions="student_loan"` and schedule1 `options["student_loan"]`, 1 test): the method once without the
-deduction, the deduction figured with that self-employed health insurance deduction, Worksheet Y when Worksheet X was
-completed, and the method again with the deduction kept in AGI. Not built: passive rental losses, an IRA deduction while
-covered by a plan, Form 8815, more than one deduction (Worksheet Z), and an interim Form 8962 line 5 of 400 or more.
+P-PUB974-SPECIAL-2026-12-24. **Pub. 974 special instructions, IRA deduction and student loan interest**
+(`ptc_se_health_2025.iterative` with `special_deductions` "ira", "student_loan" or both, and the matching schedule1
+options, 2 tests): the method once without them, each deduction in the list's order figured with the latest self-employed
+health insurance deduction, Worksheet Y and then Worksheet Z when Worksheet X was completed, and the method again each
+time with the figured deductions kept in AGI. Not built: passive rental losses (Form 8582), Form 8815, and an interim
+Form 8962 line 5 of 400 or more (the "400" entry).
 

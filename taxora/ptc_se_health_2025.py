@@ -17,11 +17,11 @@ Insurance Deduction and PTC", pages 47-55.
   Simplified method (pages 55-56): Steps 1-3 as above once, then Step 4 the final Form 8962 on the Step 3 deduction.
     By default the iterative method is tried first and the simplified method is used when it doesn't settle (the
     percentage steps of Table 2 can make it swing between two values, as the Step 6 caution allows for).
-Special instructions (pages 56-58): the student loan interest deduction alone (special_deductions "student_loan", with
-Worksheet Y when Worksheet X was completed).
+Special instructions (pages 56-58): an IRA deduction while covered by a plan and the student loan interest deduction
+(special_deductions "ira", "student_loan" or both, figured in the list's order, with Worksheets Y and Z when Worksheet X
+was completed).
 Refused: more than one trade or business, nonspecified premiums (Worksheet P / Form 7206), an S corporation, Form 2555, the
-other special instructions (passive rental losses, an IRA deduction while covered by a plan, Form 8815, more than one
-deduction and Worksheet Z), Form 8962 Part IV or V and the annual calculation.
+other special instructions (passive rental losses, Form 8815), Form 8962 Part IV or V and the annual calculation.
 """
 from decimal import Decimal
 
@@ -79,9 +79,12 @@ def iterative(*, se, method="iterative_then_simplified", _start=None, _second_ro
           "se takes specified_premiums, aptc_attributable, business_income, sep_line16, specified_months, "
           "special_deductions and one_business.")
     special = se.get("special_deductions")
-    _need(special in (False, "student_loan"),
-          "special_deductions is False, or \"student_loan\" for the student loan interest deduction (the special "
-          "instructions for passive rental losses, an IRA deduction while covered and Form 8815 aren't built).")
+    order = [special] if isinstance(special, str) else list(special) if isinstance(special, (list, tuple)) else None
+    _need(special is False or (order and set(order) <= set(OPTION_LINE) and len(set(order)) == len(order)),
+          "special_deductions is False, or \"ira\", \"student_loan\" or both in a list (the special instructions "
+          "for passive rental losses and Form 8815 aren't built).")
+    if order:
+        order = [k for k in OPTION_LINE if k in order]
     _need(se.get("one_business", True) is True, "more than one trade or business isn't built.")
     _need(kwargs.get("tax_year", 2025) == 2025, "built for 2025 only.")
     ptc = kwargs.get("premium_tax_credit")
@@ -91,15 +94,15 @@ def iterative(*, se, method="iterative_then_simplified", _start=None, _second_ro
     s1 = kwargs.get("schedule1") or {}
     _need("17" not in (s1.get("part2") or {}) and "se_health" not in (s1.get("options") or {}),
           "leave Schedule 1 line 17 to this method.")
-    _need(not _m((s1.get("part2") or {}).get("20", "0")) and not (s1.get("options") or {}).get("ira"),
-          "an IRA deduction needs the special instructions, which aren't built.")
-    _need(_second_round or not _m((s1.get("part2") or {}).get("21", "0")),
-          "give student loan interest as schedule1 options['student_loan'] (figured here), not as line 21.")
-    sl_option = (s1.get("options") or {}).get("student_loan")
-    _need((special == "student_loan") == bool(sl_option),
-          "special_deductions \"student_loan\" goes with schedule1 options['student_loan'], and only with it.")
-    if special == "student_loan":
-        return _with_student_loan(se, method, kwargs, sl_option)
+    opts = s1.get("options") or {}
+    for k, line in OPTION_LINE.items():
+        _need(_second_round or not _m((s1.get("part2") or {}).get(line, "0")),
+              f"give Schedule 1 line {line} as schedule1 options['{k}'] (figured here), not as an amount.")
+        _need(_second_round or bool(opts.get(k)) == bool(order and k in order),
+              f"schedule1 options['{k}'] goes with special_deductions naming \"{k}\" (the Pub. 974 special "
+              "instructions), and only with it.")
+    if order and not _second_round:
+        return _special(se, method, kwargs, order)
     months = se.get("specified_months")
     _need(isinstance(months, (list, tuple)) and months and all(type(m) is int and 1 <= m <= 12 for m in months)
           and len(set(months)) == len(months), "specified_months lists the months (1-12) with specified premiums.")
@@ -201,52 +204,63 @@ def _simplified(kwargs, start, deduction, base):
     return final
 
 
-def _strip_student_loan(kwargs, line21=None):
+OPTION_LINE = {"ira": "20", "student_loan": "21"}     # Pub. 974 list order: IRA (2) before student loan interest (4)
+
+
+def _with_figured(kwargs, figured, drop):
+    """kwargs with the deductions already figured entered as fixed Schedule 1 lines and the options in `drop` taken
+    out, so they are figured again later (or not at all)."""
     kw = dict(kwargs)
     s1 = dict(kw.get("schedule1") or {})
-    opts = dict(s1.get("options") or {})
-    opts.pop("student_loan", None)
+    opts = {k: v for k, v in (s1.get("options") or {}).items() if k not in drop and k not in figured}
     s1["options"] = opts
-    if line21 is not None:
-        s1["part2"] = dict(s1.get("part2") or {}, **{"21": f"{line21:.2f}"})
+    s1["part2"] = dict(s1.get("part2") or {}, **{OPTION_LINE[k]: f"{v:.2f}" for k, v in figured.items()})
     kw["schedule1"] = s1
     return kw
 
 
-def _with_student_loan(se, method, kwargs, sl_option):
-    """Pub. 974 (2025) "Special Instructions for Self-Employed Individuals Who Claim Certain Deductions/Exclusions", for
-    the student loan interest deduction alone: (1) the method without it (the iterative method through Step 6, or the
-    simplified method through Step 3); (2) the deduction figured with that self-employed health insurance deduction;
-    (4) with Worksheet X, Worksheet Y (lines 1-22) and the method again from line 22, or (5) without it, the method
-    again; the student loan deduction stays in AGI, modified AGI and household income. Refused: an interim Form 8962
-    line 5 of 400 or more (the "400" entry isn't built)."""
+def _special(se, method, kwargs, order):
+    """Pub. 974 (2025) "Special Instructions for Self-Employed Individuals Who Claim Certain Deductions/Exclusions" for
+    an IRA deduction while covered by a plan and the student loan interest deduction, figured in the list's order:
+    (1) the method without them (the iterative method through Step 6, or the simplified method through Step 3);
+    (2) the first deduction figured with that self-employed health insurance deduction; (4) with Worksheet X, Worksheet
+    Y (lines 1-22) and the method again from its line 22, or (5) without it, the method again; for a second deduction,
+    the same with Worksheet Z (line 1 = Worksheet Y line 3). Figured deductions stay in AGI, modified AGI and household
+    income. Refused: an interim Form 8962 line 5 of 400 or more (the "400" entry isn't built)."""
     se0 = dict(se, special_deductions=False)
-    first = iterative(se=se0, method=method, **_strip_student_loan(kwargs))
-    _need(first["trace"]["form8962"].get("line5", 0) < 400,
-          "an interim Form 8962 line 5 of 400 or more needs the \"400\" entry, which isn't built.")
-    p = first["trace"]["pub974"]
-    d1 = p["steps"][-1]["next_deduction"] if p["method"] == "iterative" else p["line17"]
-    probe = _run(dict(kwargs), d1)
-    line21 = _m(probe["trace"]["schedule1"]["lines"]["21"])
-    w, x = p["worksheet_w"], p["worksheet_x"]
-    kw = _strip_student_loan(kwargs, line21)
-    if x is None:
-        final = iterative(se=se0, method=method, _second_round=True, **kw)
-        final["trace"]["pub974"].update(special="student_loan", first_round_deduction=d1, student_loan_deduction=line21)
-        return final
-    y = {"1": x["14"], "2": line21}
-    y["3"] = y["1"] - y["2"]
-    fpl = poverty_line(kw["premium_tax_credit"]["family_size"], kw["premium_tax_credit"]["region"])
-    y["14"], y["steps"] = _repayment_limit(y["3"], fpl, w["19"], kw["filing_status"] == "single", w["2"])
-    y["15"] = x["6"]
-    y["16"] = y["14"] + y["15"]
-    y["17"] = w["1"]
-    y["18"] = min(y["16"], y["17"])
-    y["19"] = w["15"]
-    y["20"] = min(y["18"], y["19"])
-    y["21"] = x["5"]
-    y["22"] = y["20"] + y["21"]
-    final = iterative(se=se0, method=method, _start=(y["22"], y["20"]), _second_round=True, **kw)
-    final["trace"]["pub974"].update(special="student_loan", first_round_deduction=d1, student_loan_deduction=line21,
-                                    worksheet_y=y)
-    return final
+    figured, sheets, start = {}, [], None
+    rnd = iterative(se=se0, method=method, _second_round=True, **_with_figured(kwargs, {}, set(order)))
+    p0 = rnd["trace"]["pub974"]
+    w, x = p0["worksheet_w"], p0["worksheet_x"]
+    household = x["14"] if x is not None else None
+    rounds = []
+    for k in order:
+        _need(rnd["trace"]["form8962"].get("line5", 0) < 400,
+              "an interim Form 8962 line 5 of 400 or more needs the \"400\" entry, which isn't built.")
+        p = rnd["trace"]["pub974"]
+        d = p["steps"][-1]["next_deduction"] if p["method"] == "iterative" else p["line17"]
+        probe = _run(_with_figured(kwargs, figured, set(order) - {k}), d)
+        amount = _m(probe["trace"]["schedule1"]["lines"][OPTION_LINE[k]])
+        figured[k] = amount
+        rounds.append({"deduction": k, "se_health_used": d, "amount": amount})
+        if x is not None:
+            y = {"1": household, "2": amount}
+            y["3"] = y["1"] - y["2"]
+            fpl = poverty_line(kwargs["premium_tax_credit"]["family_size"], kwargs["premium_tax_credit"]["region"])
+            y["14"], y["steps"] = _repayment_limit(y["3"], fpl, w["19"], kwargs["filing_status"] == "single", w["2"])
+            y["15"] = x["6"]
+            y["16"] = y["14"] + y["15"]
+            y["17"] = w["1"]
+            y["18"] = min(y["16"], y["17"])
+            y["19"] = w["15"]
+            y["20"] = min(y["18"], y["19"])
+            y["21"] = x["5"]
+            y["22"] = y["20"] + y["21"]
+            household = y["3"]
+            sheets.append(y)
+            start = (y["22"], y["20"])
+        rnd = iterative(se=se0, method=method, _start=start, _second_round=True,
+                        **_with_figured(kwargs, figured, set(order)))
+    rnd["trace"]["pub974"].update(special=list(order), rounds=rounds,
+                                  worksheet_y=sheets[0] if sheets else None, worksheets_z=sheets[1:])
+    return rnd

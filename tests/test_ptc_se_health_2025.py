@@ -60,13 +60,35 @@ class Pub974(unittest.TestCase):
         kw["schedule1"]["options"] = {"student_loan": {"interest_paid": "2000"}}
         r = iterative(se=se, **kw)
         p = r["trace"]["pub974"]
-        self.assertEqual((p["first_round_deduction"], p["worksheet_y"]["14"], p["worksheet_y"]["22"]),
+        self.assertEqual((p["rounds"][0]["se_health_used"], p["worksheet_y"]["14"], p["worksheet_y"]["22"]),
                          (D("2880.00"), D(1625), D("5225.00")))
         lines = r["trace"]["schedule1"]["lines"]
         self.assertEqual((r["form1040"]["11a"], lines["17"], lines["21"], r["form1040"]["31"]),
                          ("50833.00", "2928.00", "2000.00", "672.00"))
         with self.assertRaises(FromDataError):   # the option without the flag
             iterative(se=dict(se, special_deductions=False), **kw)
+
+    def test_special_instructions_ira_then_student_loan_with_worksheet_z(self):
+        # IRA 3,000 (covered by a plan, under the phase-out) comes first in the Pub. 974 list. Round 1: 2,880 (as
+        # above); IRA 3,000; Worksheet Y line 3 = 52,161 - 3,000 = 49,161 -> line 22 = 5,225; round 2 settles at 2,784;
+        # student loan interest 2,000; Worksheet Z line 1 = 49,161, line 3 = 47,161 -> line 22 = 5,225. Final round:
+        # AGI 60,000 - 4,239 - 2,532 - 3,000 - 2,000 = 48,229 (320%), PTC 5,868, 8,400 - 5,868 = 2,532; net PTC 1,068.
+        se = {"specified_premiums": "8400", "aptc_attributable": "4800", "business_income": "60000",
+              "specified_months": list(range(1, 13)), "special_deductions": ["student_loan", "ira"]}
+        kw = setup("60000", "4239", "700", "750", "400")
+        kw["schedule1"]["options"] = {
+            "student_loan": {"interest_paid": "2000"},
+            "ira": dict(you=dict(covered=True, age_50=False, contribution="3000"), earned_wages="0",
+                        earned_self_employment="55761")}
+        r = iterative(se=se, **kw)
+        p = r["trace"]["pub974"]
+        self.assertEqual([(x["deduction"], x["se_health_used"]) for x in p["rounds"]],
+                         [("ira", D("2880.00")), ("student_loan", D("2784.00"))])
+        self.assertEqual((p["worksheet_y"]["3"], p["worksheets_z"][0]["1"], p["worksheets_z"][0]["3"]),
+                         (D("49161.00"), D("49161.00"), D("47161.00")))
+        lines = r["trace"]["schedule1"]["lines"]
+        self.assertEqual((r["form1040"]["11a"], lines["17"], lines["20"], lines["21"], r["form1040"]["31"]),
+                         ("48229.00", "2532.00", "3000.00", "2000.00", "1068.00"))
 
     def test_refusals(self):
         kw = setup("60000", "4239", "700", "750", "400")
