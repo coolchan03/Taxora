@@ -986,6 +986,9 @@ class CodedLines(unittest.TestCase):
         r = build(q)
         self.assertEqual(r["forms"]["schedule_k"]["values"]["15d"], Decimal("400.00"))
         self.assertRegex(r["text"], r"15d  Other rental real estate credits[^\n]*See statement")
+        st = r["forms"]["typed_code_statements"]["A"][0]
+        self.assertEqual((st["box"], st["code"], st["entry"]), ("15", "F*", "STMT"))
+        self.assertEqual([t["amount"] for t in st["types"]], ["150.00", "50.00"])
         for bad in ({"15a": {"D": "1"}}, {"15f": {"C": "1"}}, {"15c": {"E": "-1"}}, {"15d": {"F": "400"}},
                     {"15a": {"C": [{"type": "x", "amount": "1"}]}}, {"15d": {"F": [{"type": " ", "amount": "1"}]}}):
             q["coded_lines"] = bad
