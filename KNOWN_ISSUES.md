@@ -604,11 +604,12 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     to line 7 inside the line 8 and line 12 limits, `form1120s_sources._listed_property` and
     `corporate_4562._part_one(listed=...)`); line 2 counts the business-use cost (column (d) x
     column (c)) of 2025 listed property used more than 50% in a qualified business use;
-    (n) checklist 5.7's other modifications (Regulations 301.6225-2(d)(4)-(10): closing agreements,
-    specified passive activity losses, qualified investment entities, treaties and others) need
-    the regulation text; www.ecfr.gov is refused by this session's network settings. Fix: allow
-    www.ecfr.gov (or pin the regulation text another way), then build each modification with the
-    regulation's examples as tests.
+    (n) checklist 5.7's other modifications: built 2026-12-24 after Alex allowed www.ecfr.gov
+    (301.6225-2 read through the eCFR versioner API, current as of 2025-12-01): (d)(5), (d)(7),
+    (d)(8) and (d)(9) as exclusions under (b)(2), and closing-agreement and treaty rates under
+    (b)(3) at the approved rate. The regulation has no worked example for these, so the tests are
+    synthetic; (d)(10) other modifications stay refused, and (d)(6) regrouping is entered as the
+    grouping itself.
     (o) Form 2220 for an S corporation (`taxora/form2220.py`, optional s_corporation): with no 2024
     return, line 4 takes the 2024 excess net passive income tax as zero (the instructions name only
     the short-year case); Schedule A (adjusted seasonal and annualized) stays refused for S

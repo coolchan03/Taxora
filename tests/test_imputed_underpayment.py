@@ -148,3 +148,25 @@ class ModificationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OtherModificationTests(unittest.TestCase):
+    """26 CFR 301.6225-2(d)(5), (7), (8) and (9) under (b)(2) and (b)(3), eCFR text current as of 2025-12-01.
+    A $100 ordinary income adjustment at 40 percent (IU 40.00), as in the (f) examples; synthetic amounts."""
+
+    def test_exclusions(self):
+        # Each takes its approved amount out of the total netted partnership adjustment: (100 - 20) x 40% = 32.
+        for kind in ("specified_passive_activity_loss", "qie_deficiency_dividend", "closing_agreement",
+                     "treaty_exemption"):
+            out = run_mod([adj("a", "residual", "ordinary", "100.00")], [mod("X", kind, "20.00")])
+            self.assertEqual(out["imputed_underpayment"], "32.00", kind)
+
+    def test_treaty_rate(self):
+        # $25 at a 15% treaty rate and $75 at 40%: 30.00 + 3.75 = 33.75 (301.6225-2(b)(3)(ii)-(iii)).
+        m = dict(mod("F", "treaty_rate", "25.00"), rate_percent="15")
+        out = run_mod([adj("a", "residual", "ordinary", "100.00")], [m])
+        self.assertEqual(out["imputed_underpayment"], "33.75")
+        with self.assertRaises(WorkpaperError):    # a rate modification needs its approved rate
+            run_mod([adj("a", "residual", "ordinary", "100.00")], [mod("F", "treaty_rate", "25.00")])
+        with self.assertRaises(WorkpaperError):    # (d)(10) other modifications aren't built
+            run_mod([adj("a", "residual", "ordinary", "100.00")], [mod("F", "other", "25.00")])
