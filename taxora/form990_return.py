@@ -12,7 +12,13 @@ one part's figures into the next and checks the ties the form prints:
     organization list ... any former officer ...", "... greater than $150,000", "... any person
     who received or accrued compensation from any unrelated organization").
   - Schedule O must hold every explanation that Parts V, VI and XII call for.
-Not built: Parts II and III, Schedules A-R themselves (Part IV only lists which are required),
+  - Part III (Statement of Program Service Accomplishments): lines 4a-4c are the three largest
+    program services and 4d the others, each with expenses, grants included in them and revenue;
+    line 4e = total program service expenses. For section 501(c)(3) and 501(c)(4) organizations
+    (Part IX in all columns) line 4e must equal Part IX line 25 column (B), and total grants on
+    4a-4d can't exceed Part IX lines 1-3 column (B) (i990 2025, Part III lines 4a-4e). A Yes on
+    line 2 or 3 and any line 4d amount need Schedule O.
+Not built: Part II (the signature block; nothing to compute), Schedules A-R themselves (Part IV only lists which are required),
 and printing. A broken tie raises ValueError; nothing is adjusted to force a tie.
 """
 from decimal import Decimal
@@ -46,7 +52,45 @@ def _refs(notes):
     return [note.split(":", 1)[0].strip() for note in notes]
 
 
-def build_form990(*, core, part4_answers, part9_line3_foreign_orgs, part9_line3_foreign_individuals,
+def part3(*, mission, line2, line3, programs, other, all_columns):
+    """Form 990 Part III. programs: up to three dicts {expenses, grants, revenue} (4a-4c);
+    other: the same for line 4d."""
+    if not isinstance(mission, str) or not mission.strip():
+        raise ValueError("Form 990 Part III line 1 needs the organization's mission.")
+    for label, answer in (("2", line2), ("3", line3)):
+        if not isinstance(answer, bool):
+            raise ValueError(f"Form 990 Part III line {label} needs a Yes or No answer.")
+    if not isinstance(programs, list) or len(programs) > 3:
+        raise ValueError("Form 990 Part III lines 4a-4c take at most three program services.")
+    rows = {}
+    for key, row in list(zip(("4a", "4b", "4c"), programs)) + [("4d", other)]:
+        if not isinstance(row, dict):
+            raise ValueError(f"Form 990 Part III line {key} needs expenses, grants and revenue.")
+        r = {k: _amt(f"Part III line {key} {k}", row.get(k, "0")) for k in ("expenses", "grants", "revenue")}
+        if r["grants"] > r["expenses"]:
+            raise ValueError(f"Form 990 Part III line {key}: grants are included in expenses and "
+                             "can't be more.")
+        rows[key] = r
+    expenses = [r["expenses"] for k, r in rows.items() if k != "4d"]
+    if expenses != sorted(expenses, reverse=True):
+        raise ValueError("Form 990 Part III lines 4a-4c list the largest program services first, "
+                         "by expenses.")
+    out = {"1": mission.strip(), "2": line2, "3": line3, **rows,
+           "4e": sum((r["expenses"] for r in rows.values()), ZERO),
+           "grants": sum((r["grants"] for r in rows.values()), ZERO),
+           "all_columns": all_columns}
+    notes = []
+    if line2:
+        notes.append("Part III line 2")
+    if line3:
+        notes.append("Part III line 3")
+    if any(rows["4d"].values()):
+        notes.append("Part III line 4d")
+    out["schedule_o"] = notes
+    return out
+
+
+def build_form990(*, core, part3_inputs, part4_answers, part9_line3_foreign_orgs, part9_line3_foreign_individuals,
                   part5_inputs, part6_inputs, part7_section_a, part7_section_b, part12_inputs,
                   volunteers, schedule_o_entries, reviewed, name=None, ein=None):
     """core: keyword arguments for ``form990.form990`` (Parts VIII-XI and I).
@@ -56,6 +100,15 @@ def build_form990(*, core, part4_answers, part9_line3_foreign_orgs, part9_line3_
         raise ValueError("Form 990 return assembly requires an explicitly reviewed input set.")
     c = form990(**core)
     p8, p9, p10 = c["part8"], c["part9"], c["part10"]
+    p3 = part3(**part3_inputs, all_columns=bool(core.get("all_columns")))
+    if p3["all_columns"]:
+        if p3["4e"] != p9["25"]["B"]:
+            raise ValueError("Form 990 Part III line 4e must equal Part IX line 25 column (B) for a "
+                             "section 501(c)(3) or 501(c)(4) organization.")
+        grants_b = sum((p9[k].get("B", ZERO) for k in ("1", "2", "3")), ZERO)
+        if p3["grants"] > grants_b:
+            raise ValueError("Form 990 Part III grants can't be more than Part IX lines 1-3 "
+                             "column (B).")
 
     foreign_orgs = _amt("Part IX line 3 foreign organizations", part9_line3_foreign_orgs)
     foreign_ind = _amt("Part IX line 3 foreign individuals", part9_line3_foreign_individuals)
@@ -82,11 +135,11 @@ def build_form990(*, core, part4_answers, part9_line3_foreign_orgs, part9_line3_
     part1 = dict(c["part1"])
     part1.update({"3": p6["part1_line3"], "4": p6["part1_line4"], "5": p5["part1_line5"],
                   "6": _count("Part I line 6 (volunteers)", volunteers)})
-    required = _refs(p5["schedule_o"]) + _refs(p6["schedule_o"]) + _refs(
+    required = p3["schedule_o"] + _refs(p5["schedule_o"]) + _refs(p6["schedule_o"]) + _refs(
         p12["schedule_o_explanations"])
     o = schedule_o(form="990", entries=schedule_o_entries, required=required, name=name, ein=ein,
                    reviewed=True)
-    return {"form": FORM, "tax_year": 2025, "part1": part1, "part4": p4, "part5": p5, "part6": p6,
+    return {"form": FORM, "tax_year": 2025, "part1": part1, "part3": p3, "part4": p4, "part5": p5, "part6": p6,
             "part7": {"section_a": p7a, "section_b": p7b}, "part8": p8, "part9": p9,
             "part10": p10, "part11": c["part11"], "part12": p12, "schedule_o": o,
             "required_schedules": p4["schedules"]}

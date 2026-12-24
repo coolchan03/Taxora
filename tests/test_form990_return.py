@@ -16,9 +16,16 @@ SCHEDULE_O = [("Part VI line 8a", "Minutes are kept by the secretary after each 
               ("Part VI line 19", "Documents are available on request at the office.")]
 
 
+# Part IX column (B) line 25 is 45,000 in the core case; line 1 column (B) grants 10,000.
+PART3 = {"mission": "Teaching music to children.", "line2": False, "line3": False,
+         "programs": [{"expenses": "30000", "grants": "10000", "revenue": "20000"},
+                      {"expenses": "15000", "grants": "0", "revenue": "1500"}],
+         "other": {"expenses": "0", "grants": "0", "revenue": "0"}}
+
+
 def build(**kw):
     args = dict(
-        core=CORE, part4_answers={**{k: False for k in ANSWER_LINES}, "1": True},
+        core=CORE, part3_inputs=PART3, part4_answers={**{k: False for k in ANSWER_LINES}, "1": True},
         part9_line3_foreign_orgs="0", part9_line3_foreign_individuals="0",
         part5_inputs={"answers": {**{k: False for k in PART5_ALWAYS}, "2b": True}, "line1a": 0, "line1b": 0,
                       "line2a": 2, "unrelated_gross_income": "0"},
@@ -52,6 +59,22 @@ class Form990ReturnTests(unittest.TestCase):
         sched = {(s["schedule"], s["parts"]) for s in r["required_schedules"]}
         self.assertEqual(sched, {("A", ""), ("D", "Part VI"), ("I", "Parts I and II"),
                                  ("O", "all Form 990 filers")})
+
+    def test_part3_ties_to_part9(self):
+        r = build()
+        self.assertEqual((r["part3"]["4e"], r["part3"]["grants"]), (D("45000.00"), D("10000.00")))
+        short = {**PART3, "programs": [{"expenses": "30000", "grants": "0", "revenue": "0"}]}
+        with self.assertRaisesRegex(ValueError, "4e"):
+            build(part3_inputs=short)
+        new = {**PART3, "line2": True}
+        with self.assertRaises(ValueError):  # Part III line 2 Yes needs Schedule O
+            build(part3_inputs=new)
+        r = build(part3_inputs=new, schedule_o_entries=SCHEDULE_O + [
+            ("Part III line 2", "A summer music camp was added this year.")])
+        self.assertTrue(r["part3"]["2"])
+        unordered = {**PART3, "programs": list(reversed(PART3["programs"]))}
+        with self.assertRaisesRegex(ValueError, "largest"):
+            build(part3_inputs=unordered)
 
     def test_ties_refused(self):
         with self.assertRaisesRegex(ValueError, "line 3"):
