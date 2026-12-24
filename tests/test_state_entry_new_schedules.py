@@ -44,6 +44,9 @@ class NewScheduleBoxes(unittest.TestCase):
                                                  "paid_through_government_unit", "paid_all_support_due")}
         r = c("DC D-40", {"filing_status": "single", "federal_agi": "20000", "reviewed": "1", "schedule_n.children": "1", **yes})
         self.assertEqual(r["schedule_u"]["r1"], 4328)
+        months = {f"schedule_hsr.1.m{m}": "1" for m in range(1, 13)}
+        r = c("DC D-40", {"filing_status": "single", "federal_agi": "60000", "reviewed": "1", "schedule_hsr.1.adult": "1", **months})
+        self.assertEqual(r["25"], 1125)
         r = c("NY IT-201", {"filing_status": "single", "federal_agi": "5000", "reviewed": "1", "it209.earned_income": "5000",
                             **{f"it209.eligibility.{k}": "1" for k in ("full_year_resident", "age_18", "noncustodial_child_under_18",
                                                                        "support_order_through_scu", "support_paid_in_full", "valid_ssn")}})

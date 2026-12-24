@@ -14,9 +14,9 @@ Source (pinned in data/dc-2025-sources-sha256.json): the 2025 D-40 booklet (2025
   earned income credits; the other amounts are entered for the DC period.
 Refused: nonresidents (Form D-40B is a refund request), unreviewed input, unknown status, box counts above the people entered, Schedule H for a
 part-year resident, contributions or an applied amount above the overpayment, separate columns that do not add up to the return.
-Entered, not computed: HSR payment, Schedules N and ELC (unless given as schedule_n, state_dc_schedule_n, or
+Entered, not computed: HSR payment (unless Schedule HSR is given as schedule_hsr, state_dc_hsr), Schedules N and ELC (unless given as schedule_n, state_dc_schedule_n, or
 schedule_elc, state_dc_elc), D-2210 interest, Form D-2441 line 5 of a part-year resident.
-Not built: Schedule HSR, amended-return lines 34-35. Losses print with a minus sign; the loss ovals are not marked.
+Not built: amended-return lines 34-35. Losses print with a minus sign; the loss ovals are not marked.
 """
 from decimal import Decimal
 
@@ -86,7 +86,7 @@ def compute_d40(*, filing_status, federal_agi, residency="resident", residency_d
                 other_nonrefundable="0", health_payment="0", eic_children=0, earned_income="0", federal_eic_with_child="0", childless_eic=False,
                 eic_without_child="0", rent_paid="0", property_tax_bill="0", age_70=False, property_tax_credit="0", noncustodial_eic="0",
                 child_care_affordable="0", other_refundable="0", withholding="0", estimated_payments="0", extension_payment="0",
-                apply_to_estimates="0", underpayment_interest="0", contributions=None, d2210=None, schedule_elc=None, schedule_n=None, reviewed=False):
+                apply_to_estimates="0", underpayment_interest="0", contributions=None, d2210=None, schedule_elc=None, schedule_n=None, schedule_hsr=None, reviewed=False):
     require_state_package("DC")
     if not reviewed:
         raise ValueError(f"{_P} input must be reviewed.")
@@ -176,6 +176,15 @@ def compute_d40(*, filing_status, federal_agi, residency="resident", residency_d
     l["23"] = l["21"] + l["22"]
     l["24"] = max(ZERO, l["20"] - l["23"])
     l["25"] = a("line 25", health_payment)
+    if schedule_hsr is not None:
+        # Schedule HSR Part IV line 17 to line 25 (federal AGI from line 4; a dependent filer answers Part II line 2).
+        from taxora.state_dc_hsr import compute_hsr
+        if l["25"]:
+            raise ValueError(f"{_P} line 25 comes from Schedule HSR; don't enter health_payment too.")
+        nested["schedule_hsr"] = hsr = compute_hsr(filing_status=filing_status, federal_agi=str(l["4"]),
+                                                   members=schedule_hsr, claimed_as_dependent=filing_status == "dependent",
+                                                   reviewed=True)
+        l["25"] = hsr["17"]
     l["26"] = l["24"] + l["25"]
     l["27a"], l["27b"] = Decimal(count(_P, "qualifying children", eic_children, 20)), a("line 27b", earned_income)
     l["27c"] = whole(a("line 27c", federal_eic_with_child) * share)
@@ -225,7 +234,11 @@ from taxora.entry_state_tables import record as _record  # noqa: E402
 _PERIODS = _record(("a", "1st period (04/15/25)"), ("b", "2nd period (06/15/25)"), ("c", "3rd period (09/15/25)"), ("d", "4th period (01/15/26)"))
 from taxora.entry_state_tables import rows as _rows  # noqa: E402
 
-ENTRY_TABLES = {**ENTRY_TABLES, "schedule_n": _record(
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+ENTRY_TABLES = {**ENTRY_TABLES, "schedule_hsr": _rows(
+    ("adult", "18 or older on 12/31/2025", "bool"),
+    *((f"m{n}", f"{name}: no coverage or exemption", "bool") for n, name in enumerate(_MONTHS, 1))),
+    "schedule_n": _record(
     ("children", "Line 1: qualifying children (three or more counts as three)", "count"),
     ("dc_resident", "2: DC resident during the year", "bool"), ("age_18_to_30", "3: age 18 to 30 on 12/31/2025", "bool"),
     ("parent_of_minor_living_elsewhere", "4: parent of a minor child living elsewhere", "bool"),
