@@ -116,9 +116,21 @@ _OTHER = {35: "plastic recycling carryforward", 36: "minimum tax credit", 37: "h
 
 @sheet("CO", "Colorado DR 0104CR", _REFUNDABLE + "; 28 dr0104 lines 13 and 14; 29 income from the other state; 30 modified colorado agi; "
        "33 tax liability to the other state; " + "; ".join(f"{n}a available {w}; {n}b used {w}" for n, w in _OTHER.items()),
-       part_year_percentage_dr0104pn_line_34=None, colorado_nonresident=False)
-def compute_dr0104cr(l, part_year_percentage_dr0104pn_line_34, colorado_nonresident):
+       part_year_percentage_dr0104pn_line_34=None, colorado_nonresident=False, dr0104cn=None)
+def compute_dr0104cr(l, part_year_percentage_dr0104pn_line_34, colorado_nonresident, dr0104cn):
     require_state_package("CO")
+    if dr0104cn is not None:
+        # Line 1 from Form DR 0104CN (line 11, or line 13 for a part-year resident), state_co_dr0104cn.
+        from taxora.state_co_dr0104cn import compute_dr0104cn
+        given = dict(dr0104cn)
+        if l["1"]:
+            raise ValueError("Colorado DR 0104CR line 1 comes from Form DR 0104CN; don't enter it too.")
+        if {"nonresident", "part_year_percentage", "reviewed"} & set(given):
+            raise ValueError("Colorado DR 0104CR: Form DR 0104CN takes residency and the DR 0104PN percentage from this form.")
+        cn = compute_dr0104cn(nonresident=colorado_nonresident, part_year_percentage=part_year_percentage_dr0104pn_line_34,
+                              reviewed=True, **given)
+        l["dr0104cn"] = cn
+        l["1"] = cn.get("13", cn["11"])
     if colorado_nonresident and (l["4"] or l["33"]):
         raise ValueError("Colorado DR 0104CR lines 4 and 33 are not allowed for a full-year nonresident.")
     l["5"] = whole(l["4"] / 2)
@@ -164,3 +176,12 @@ def compute_dr0104amt(l, part_year_or_nonresident):
     l["5"] = l["3"] - l["4"]
     l["6"] = whole(max(ZERO, l["5"]) * Decimal("0.0347") * share / 100)
     l["8"] = max(ZERO, l["6"] - l["7"])
+
+
+from taxora.entry_state_tables import record as _record  # noqa: E402
+
+ENTRY_TABLES = {**globals().get("ENTRY_TABLES", {}), "dr0104cn": _record(
+    ("federal_agi", "DR 0104CN line 1: federal AGI (Form 1040 line 11a)"),
+    ("joint", "Married filing jointly", "bool"),
+    ("children_born_2020_or_later", "Lines 2 and 5: qualifying children born 2020 or later", "count"),
+    ("children_born_2009_to_2019", "Line 8: qualifying children born 2009 through 2019", "count"))}

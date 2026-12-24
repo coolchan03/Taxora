@@ -84,6 +84,12 @@
       "url": "https://tax.colorado.gov/sites/default/files/documents/Individual_Income_Tax_Guide_January_2026.pdf",
       "bytes": 3209876,
       "sha256": "9a7c0c7b732b76299deb4b0e8ba9fe8b955ca2691c01a4e38dd2bf3a193daaa7"
+    },
+    {
+      "file": "DR_0104CN_2025.pdf",
+      "url": "https://tax.colorado.gov/sites/default/files/documents/DR_0104CN_2025.pdf",
+      "bytes": 318402,
+      "sha256": "b8ac7e78bb08f77be1b1491980a55dea11c88acdb5c9ead6035d1f33adee0060"
     }
   ]
 }
