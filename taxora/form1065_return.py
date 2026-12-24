@@ -67,7 +67,7 @@ OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachm
             "k1_parts", "k2k3_exception", "self_employment", "form8825", "schedule_d",
             "schedule_b1", "schedule_b2", "other_deductions", "depreciation", "capital_gain_detail",
             "investment_income", "amt_depreciation", "self_employment_worksheet", "preparer",
-            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2", "schedule_m3", "form_8996", "form_8804", "form_8990", "aar_imputed_underpayment", "form3800_part3",
+            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2", "schedule_m3", "form_8996", "form_8804", "form_8990", "aar_imputed_underpayment", "form3800_part3", "form_8697",
             "form4562_amortization", "header_print"}
 GAIN_DETAIL = ("9b", "9c")
 INVESTMENT = {"20A": "20a", "20B": "20b"}
@@ -826,6 +826,17 @@ def build(q, *, tax_year=2025):
     page1_values = compute_page1(tax_year=tax_year, **page1_inputs)
     aar = _aar_line26(q) if "aar_imputed_underpayment" in q else None
     joined = {"26": aar["line26"]} if aar else {}
+    lookback = None
+    if "form_8697" in q:
+        # Line 24: "Interest due under the look-back method for completed long-term contracts. For
+        # partnerships that aren't closely held, attach Form 8697" (2025 i1065); Form 8697 Part II line 11.
+        from .form8697_smim import part2 as form8697_part2
+        given = q["form_8697"]
+        if type(given) is not dict or set(given) != {"years", "held_by_individuals", "filing_year_due_date"}:
+            raise guided("Form 8697", "Part II", "form_8697 needs years, held_by_individuals and filing_year_due_date.",
+                "Give the Form 8697 Part II inputs.")
+        lookback = form8697_part2(**given)
+        joined["24"] = lookback["11"]
     part3_3800 = None
     if "form3800_part3" in q:
         # Line 29: "Report the gross elective payment election amount from column (h) of Form 3800,
@@ -1162,7 +1173,7 @@ def build(q, *, tax_year=2025):
             "ready_for_review": package["complete"] and not open_items,
             "can_file": False, "page1_line23": f"{page1_values['23']:.2f}",
             "forms": {"header": head, "header_print": header_print, "page1": page1, "schedule_b": sched_b, "schedule_k": k_model,
-                      "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1, "schedule_m3": sched_m3, "form_8996": form8996, "form_8804": form8804, "form_8990": form8990, "aar_line26": aar, "form3800_part3": part3_3800,
+                      "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1, "schedule_m3": sched_m3, "form_8996": form8996, "form_8804": form8804, "form_8990": form8990, "aar_line26": aar, "form3800_part3": part3_3800, "form_8697": lookback,
                       "schedule_m2": sched_m2, "k1s": k1s, "k1_parts": parts,
                       "k2_k3": k2k3_parts,
                       "line21_statement": page1_support.get("line21_statement"), "preparer": prep, "whole_dollars": whole, "amt_other_type": amt_type,

@@ -159,7 +159,9 @@ from that text with tests.
     Line 26 is joined 2026-12-24: with `aar_imputed_underpayment` (the reviewed section 6225
     workpaper plus entered estimated interest and penalties) it must equal their total.
     Line 29 is joined the same day: with `form3800_part3` it must equal Form 3800 Part III line 6
-    column (h). Lines 24, 25 and 27 (Forms 8697 and 8866, other taxes) stay refused.
+    column (h). Line 24 is joined from Form 8697 Part II (SMIM, `taxora/form8697_smim.py`) for tax
+    years beginning in 2018 or later, with each accrual period's Table 1 rate entered. Lines 25 and
+    27 (Form 8866, other taxes) stay refused.
 19. **Schedule K lines not built in the return path** must be zero there (everything except
     the lines the allocation carries, 3a/3b, 9b/9c from `capital_gain_detail`, 14a-14c from
     `self_employment`, 17a from `amt_depreciation`, 17b-17f from `amt_items`, and 20a/20b from lines 5, 6a and 7 or the entered `investment_income`); line 20c is also refused when a
