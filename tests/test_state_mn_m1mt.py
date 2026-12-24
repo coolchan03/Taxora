@@ -52,3 +52,35 @@ class M1MTCTests(unittest.TestCase):
         r = compute_m1mtc(prior={"1": "250000", "14": "20000", "18": "18000", "19": "15000"}, prior_nr_percent="0.4",
                           m1mt_2025={"27": D(20000), "28": D(15000), "29": D(5000)}, reviewed=True)
         self.assertEqual((r["21"], r["22"], r["24"], r["28"], r["29"]), (2475, 990, 990, 0, 990))
+
+
+@unittest.skipUnless(release_scope.states_active(), "state packages off")
+class M1MTWiredTests(unittest.TestCase):
+    def test_form_m1_line_11_from_m1mt(self):
+        from taxora.state_mn_m1 import compute_m1
+        # Single, AGI 300,000 itemizing 20,000, with 300,000 of federal preferences: M1MT line 20 = 600,000 - 20,000
+        # charitable = 580,000; the exemption is fully phased out (71,470 - 25% x 467,500 < 0); 27 = 6.75% x 580,000
+        # = 39,150. Form M1 line 10 (regular tax) is 22,012, so line 11 = 17,138.
+        r = compute_m1(filing_status="single", federal_agi="300000", itemized_deductions="20000",
+                       m1mt={"lines": {"2": "300000", "11": "20000"}}, reviewed=True)
+        s = r["schedule_m1mt"]
+        self.assertEqual((s["1"], s["25"], s["27"], s["28"], r["10"], r["11"]), (300000, 0, 39150, 22012, 22012, 17138))
+        with self.assertRaises(ValueError):
+            compute_m1(filing_status="single", federal_agi="300000", amt="5", m1mt={}, reviewed=True)
+
+    def test_m1c_line_18_from_m1mtc(self):
+        from taxora.state_mn_m1 import compute_m1
+        # Same return with no preferences: M1MT 20 = 280,000; exemption 71,470 - 25% x (280,000 - 112,500) = 29,595;
+        # 26 = 250,405; 27 = 16,902.34 -> 16,902, below line 28 (22,012), so 29 = 0. M1MTC with the 2024 lines of the
+        # first M1MTC test (24 = 3,500): 25 = 22,012; 26 = 16,902; 27 = 5,110; 28 = 3,500 on Schedule M1C line 18 and
+        # Form M1 line 16.
+        r = compute_m1(filing_status="single", federal_agi="300000", itemized_deductions="20000",
+                       m1mt={"lines": {"11": "20000"}},
+                       m1mtc={"prior": {"1": "250000", "8": "10000", "14": "20000", "18": "18000", "19": "15000",
+                                        "23": "500"}}, reviewed=True)
+        t, c = r["schedule_m1mtc"], r["schedule_m1c"]
+        self.assertEqual((r["schedule_m1mt"]["27"], r["schedule_m1mt"]["29"], t["24"], t["25"], t["26"], t["28"]),
+                         (16902, 0, 3500, 22012, 16902, 3500))
+        self.assertEqual((c["18"], c["19"], r["16"]), (3500, 3500, 3500))
+        with self.assertRaises(ValueError):
+            compute_m1(filing_status="single", federal_agi="300000", m1mtc={"prior": {}}, reviewed=True)

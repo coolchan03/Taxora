@@ -146,6 +146,30 @@
       "url": "https://www.dfa.arkansas.gov/wp-content/uploads/AR1100PET_Instructions_2025_1.pdf",
       "sha256": "1d02dc9ef3def1c68de01dfc8e332274f1045864479bbeadccd9dad2c5ef0d7d",
       "bytes": 414114
+    },
+    {
+      "file": "AR1002F_FI_2025_1.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/AR1002F_FI_2025_1.pdf",
+      "bytes": 1333716,
+      "sha256": "c9e36c6b73ba9e116e3a7c12a2e499f9046961ae308a45ba718a94ec0d35cd25"
+    },
+    {
+      "file": "AR1002NR_FI_2025_1.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/AR1002NR_FI_2025_1.pdf",
+      "bytes": 1886959,
+      "sha256": "48014d4b58374cd2868f92014d6bf1ad145b5d8070558bf8d422bb4809b7916c"
+    },
+    {
+      "file": "FiduciaryTaxInstructions_2025.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/FiduciaryTaxInstructions_2025.pdf",
+      "bytes": 295666,
+      "sha256": "5b4cdb45e00f7cd68957569a366c1bede4acb05ca2b1a1335a472350fbdffdfc"
+    },
+    {
+      "file": "TaxTables_FI_2025.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/TaxTables_FI_2025.pdf",
+      "bytes": 376524,
+      "sha256": "44ce1fb7df30567341b87c5cad18c4312ae7eaa5a92c8f6cc10fb8788c723db8"
     }
   ]
 }

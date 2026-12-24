@@ -9,7 +9,7 @@ Sources (pinned in data/ca-2025-sources-sha256.json): 2025-540nr-p.pdf (the sche
   Schedule P (540)); 23 = 21 - 22; 24 = 7% of 23; 28 = 25 + 26 - 27; 30 = 28 + 29; 32 = 30 - 31; without itemized
   deductions 40 = 32; otherwise 34 = -(34a to 34e), 35 = 33 + 34, 36 = 21, 37 = 35 + 36, 38 = 32 / 37 (four decimals,
   at most 1.0000), 39 = 35 x 38, 40 = 32 - 39; 41 = 24; 42 = 41 / 21 (four decimals); 43 = 40 x 42;
-  45 = 43 - 44, not below zero (Form 540NR line 71).
+  45 = 43 - 44, not below zero (Form 540NR line 71, filled when given there as amt_schedule).
 Readings: whole dollars; when line 23 is zero or less, lines 24 and 43 are zero (instructions); line 42 zero when line 21
   is zero or less.
 Refused: unreviewed input; the exemption limit for certain children under 24; an unknown status or line.

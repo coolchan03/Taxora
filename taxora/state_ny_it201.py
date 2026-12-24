@@ -15,7 +15,7 @@ joint return, NYC residents on a joint return where only one spouse lived in NYC
 Entered, not computed: federal AGI (line 19), 20-23, 25-31, itemized deduction, 41, 42, 45, 50, 51, 53, 54e,
 55-57, 59, 60, 63-68, 70-75, 81-82. A range (20-23, 25-31, 55-57, 63-68, 70-71, 81-82) takes one total or each line
 ("63=500, 65=200"). Computed elsewhere: 34 state_ny_it196; 50, 54a-57 state_ny_city_taxes; 63, 65, 70 state_ny_credits;
-64 state_ny_it216; IT-201-ATT is entered as lines 42, 45, 51, 53, 71.
+64 state_ny_it216; 65 or 66 from Form IT-209 when given as it209 (state_ny_it209); IT-201-ATT is entered as lines 42, 45, 51, 53, 71.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -190,7 +190,7 @@ def compute_it201(*, filing_status, federal_agi=None, federal_income=None, addit
                   nyc_credits="0", mctmt="0", yonkers="0", use_tax="0", contributions="0",
                   refundable_credits="0", nyc_credits_refundable="0", state_withholding="0", nyc_withholding="0",
                   yonkers_withholding="0", estimated_payments="0", apply_to_estimates="0", penalties="0",
-                  part_year_or_nonresident=False, reviewed=False):
+                  part_year_or_nonresident=False, it209=None, reviewed=False):
     require_state_package("NY")
     gate_inputs(_P, reviewed, part_year_or_nonresident)
     status(_P, filing_status, STATUSES)
@@ -242,6 +242,20 @@ def compute_it201(*, filing_status, federal_agi=None, federal_income=None, addit
     l["61"] = l["46"] + l["58"] + l["59"] + l["60"]
     l["62"] = l["61"]
     l["63-68"] = d("63-68", refundable_credits, "63 64 65 66 67 68")
+    if it209 is not None:
+        from taxora.state_ny_it209 import compute_it209
+        given = dict(it209)
+        if "38a" in dict(given.get("line38") or {}) or {"filing_status", "federal_agi", "household_credit", "reviewed"} & set(given):
+            raise ValueError(f"{_P}: Form IT-209 takes the filing status, federal AGI and lines 38a and 40 from Form IT-201.")
+        if any(k in l for k in ("65", "66")) or (l["63-68"] and not isinstance(refundable_credits, dict)):
+            raise ValueError(f"{_P} lines 65 and 66 come from Form IT-209; give the other refundable credits line by line.")
+        given["line38"] = dict(given.get("line38") or {}, **{"38a": str(l["39"])})
+        l["it209"] = compute_it209(filing_status=filing_status, federal_agi=str(l["19"]), household_credit=str(l["40"]),
+                                   reviewed=True, **given)
+        for line in ("65", "66"):
+            if f"IT-201 line {line}" in l["it209"]:
+                l[line] = l["it209"][f"IT-201 line {line}"]
+                l["63-68"] += l[line]
     l["69"] = l["69a"] = ZERO
     if nyc_resident and not claimed_dependent:
         if l["19"] <= 250000:

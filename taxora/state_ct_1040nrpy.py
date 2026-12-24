@@ -71,7 +71,7 @@ def compute_ct1040nrpy(*, filing_status, residency, federal_agi, additions="0", 
                        other_jurisdictions=(), modified_agi=None, amt="0", other_credits="0", use_tax="0", withholding="0",
                        estimated_payments="0", extension_payment="0", claim_of_right_credit="0", pass_through_credit="0",
                        historic_home_credit="0", apply_to_estimates="0", chet="0", charity="0", months_late=0,
-                       underpayment_interest="0", reviewed=False):
+                       underpayment_interest="0", amt_schedule=None, reviewed=False):
     require_state_package("CT")
     if not reviewed:
         raise ValueError(f"{_P} input must be reviewed.")
@@ -114,6 +114,18 @@ def compute_ct1040nrpy(*, filing_status, residency, federal_agi, additions="0", 
         l["11"] = sch.jurisdiction_credit(_P, 2, other_jurisdictions, base, whole(share * l["10"]), l)
     l["12"] = max(ZERO, l["10"] - l["11"])
     l["13"] = n("13", amt)
+    if amt_schedule is not None:
+        from taxora.state_ct_6251 import compute_ct6251
+        if l["13"]:
+            raise ValueError(f"{_P} line 13 is computed from Form CT-6251; clear the typed amount.")
+        given = dict(amt_schedule)
+        if "20" in dict(given.get("lines") or {}) or {"filing_status", "residency", "reviewed"} & set(given):
+            raise ValueError(f"{_P}: Form CT-6251 takes line 20, the status and the residency from Form CT-1040NR/PY.")
+        given["lines"] = dict(given.get("lines") or {}, **{"20": str(l["10"])})
+        l["ct_6251"] = compute_ct6251(filing_status=filing_status, reviewed=True,
+                                      residency="part_year" if residency in ("part_year", "part-year") else "nonresident",
+                                      **given)
+        l["13"] = l["ct_6251"]["23"]
     l["14"] = l["12"] + l["13"]
     it = sch.income_tax_credits(_P, other_credits, l["14"])
     l["15"] = it["10"]

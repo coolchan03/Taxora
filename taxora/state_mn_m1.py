@@ -14,7 +14,8 @@ Sources (pinned in data/mn-2025-sources-sha256.json): m1-25.pdf and m1-inst-25.p
   24 and 26 are after the line 27 penalty.
   A person claimed as a dependent: standard deduction = earned income + $350 (at least $1,250), up to the usual amount; no exemptions.
 The schedules are in state_mn_schedules; without one of them its total is entered.
-Entered: AMT (Schedule M1MT), other taxes on line 14a, Schedule M15 penalty, line 28.
+Entered: AMT (unless Schedule M1MT is given, as m1mt; Schedule M1MTC then fills M1C line 18 when given as m1mtc),
+other taxes on line 14a, Schedule M15 penalty, line 28.
 Refused: part-year or nonresident without Schedule M1NR, unreviewed input, unknown status, an amount both typed and computed, married
 filing separately when the spouse itemizes without itemized input, credits a nonresident or a dependent cannot claim.
 """
@@ -126,7 +127,8 @@ def compute_m1(*, filing_status, federal_agi, additions="0", itemized_deductions
                m1m=None, charitable_contributions="0", social_security=None, m1mb=None, m1sa=None, m1nr=None, minnesota_gross_income=None,
                m1c=None, military_credit_people=0, marriage=None, long_term_care=None, other_states=(), m1ref=None, child_credits=None,
                renter=None, child_care=None, w2s=(), forms_1099=(), entities=(), spouse_itemizes=False, claimed_as_dependent=False,
-               dependent_earned_income=None, part_year_or_nonresident=False, full_year_nonresident=False, reviewed=False):
+               dependent_earned_income=None, part_year_or_nonresident=False, full_year_nonresident=False, m1mt=None, m1mtc=None,
+               reviewed=False):
     require_state_package("MN")
     check_common("Minnesota M1", reviewed=reviewed, part_year_or_nonresident=part_year_or_nonresident and not m1nr,
                  filing_status=filing_status, statuses=STATUSES)
@@ -167,7 +169,17 @@ def compute_m1(*, filing_status, federal_agi, additions="0", itemized_deductions
     l["8"] = l["4"] + l["5"] + l["6"] + l["7"]
     l["9"] = max(ZERO, l["3"] - l["8"])
     l["10"] = tax(filing_status, str(l["9"]))
-    l["11"] = a("line 11", amt)
+    computed_amt = None
+    if m1mt is not None:
+        from taxora.state_mn_m1mt import compute_m1mt
+        given = dict(m1mt)
+        if "1" in dict(given.get("lines") or {}) or {"filing_status", "m1_line10", "reviewed"} & set(given):
+            raise ValueError("Minnesota M1: Schedule M1MT takes line 1, line 28 and the filing status from Form M1.")
+        lines = dict(given.pop("lines", None) or {}, **{"1": str(l["1"])})
+        extra["schedule_m1mt"] = compute_m1mt(filing_status=filing_status, lines=lines, m1_line10=str(l["10"]),
+                                              reviewed=True, **given)
+        computed_amt = extra["schedule_m1mt"]["29"]
+    l["11"] = _one("11", a("line 11", amt), computed_amt)
     l["12"] = l["10"] + l["11"]
     l["13"], ratio, full_ratio = l["12"], None, None
     if m1nr:
@@ -180,7 +192,7 @@ def compute_m1(*, filing_status, federal_agi, additions="0", itemized_deductions
     if full_year_nonresident and (child_credits or renter or other_states):
         raise ValueError("Minnesota M1: the child, renter's and other-state credits are not for full-year nonresidents.")
     c = None
-    if m1c or marriage or long_term_care or military_credit_people or other_states:
+    if m1c or marriage or long_term_care or military_credit_people or other_states or m1mtc:
         wed = care = ZERO
         if marriage:
             if filing_status != "mfj":
@@ -204,6 +216,20 @@ def compute_m1(*, filing_status, federal_agi, additions="0", itemized_deductions
                 **{"state": "", **row}, base=base, tax_after_credits=l["13"] - before, line_4a=l["13"], line_4b=before, part_year=bool(m1nr))
             total += credit
         extra["schedule_m1c"] = mn.finish_m1c(c, total)
+        if m1mtc is not None:
+            from taxora.state_mn_m1mt import compute_m1mtc
+            given = dict(m1mtc)
+            if c["18"]:
+                raise ValueError("Minnesota Schedule M1C line 18 is computed from Schedule M1MTC; clear the typed amount.")
+            if "schedule_m1mt" not in extra or set(given) - {"prior", "prior_nr_percent"}:
+                raise ValueError("Minnesota M1: Schedule M1MTC needs Schedule M1MT (m1mt) and takes only prior and "
+                                 "prior_nr_percent; the rest comes from this return.")
+            extra["schedule_m1mtc"] = compute_m1mtc(
+                m1mt_2025=extra["schedule_m1mt"], nr_percent_2025=ratio,
+                m1c_1_16d=str(sum((c[str(k)] for k in (*range(1, 16), "16d")), ZERO)), m1c_17=str(c["17"]),
+                reviewed=True, **given)
+            c["18"] = extra["schedule_m1mtc"]["28"]
+            c["19"] += c["18"]
     l["14a"], repay = a("line 14a", other_taxes), None
     r, credits = None, {}
     if child_credits:
