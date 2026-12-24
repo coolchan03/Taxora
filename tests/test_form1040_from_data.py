@@ -291,3 +291,30 @@ class CapitalLeavesAndScheduleA(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScheduleRAndItemizedAmt(unittest.TestCase):
+    """Single filer, 70, taxable pension 12,000, itemized deductions of 1,000 (state and local
+    taxes on Schedule A line 7). Line 15 11,000; Tax Table $11,000-11,050 single = 1,103.
+    Form 6251 line 4 = 11,000 + the 1,000 taxes added back = 12,000, under the exemption: no AMT.
+    Schedule R box 1: 5,000 - (12,000 - 7,500) / 2 = 2,750; 15% = 412.50; the Credit Limit
+    Worksheet allows 1,103. Schedule 3 line 6d 412.50; line 22 = 1,103 - 412.50 = 690.50."""
+
+    def run_return(self, **extra):
+        return form1040_from_data(filing_status="single", itemized=True, schedule_a_line7="1000",
+                                  lines=dict(ZERO, **{"1z": "0", "5b": "12000", "12e": "1000",
+                                                      "25d": "0"}), **extra)
+
+    def test_itemized_salt_addback_is_in_dollars(self):
+        r = self.run_return()
+        self.assertEqual(r["trace"]["form6251"]["line4"], "12000.00")
+        self.assertEqual((r["form1040"]["16"], r["form1040"]["17"]), ("1103.00", "0.00"))
+
+    def test_schedule_r_feeds_schedule_3_line_6d(self):
+        r = self.run_return(elderly_disabled={"box": 1, "nontaxable_social_security": "0",
+                                              "other_nontaxable_pensions": "0"})
+        self.assertEqual(r["schedule3"]["6d"], "412.50")
+        self.assertEqual((r["form1040"]["20"], r["form1040"]["22"]), ("412.50", "690.50"))
+        with self.assertRaises(FromDataError):
+            self.run_return(schedule3={"6d": "1"}, elderly_disabled={
+                "box": 1, "nontaxable_social_security": "0", "other_nontaxable_pensions": "0"})

@@ -82,6 +82,7 @@ from taxora.schedule_d_tax_worksheet import schedule_d_tax
 from taxora.form8995a import form8995a
 from taxora.amt_6251 import amt_2025, amt_2024, amt_2026
 from taxora.form8863 import form8863
+from taxora.schedule_r_2025 import schedule_r
 from taxora.eic_2024 import ATTESTATIONS as EIC_2024_ATTESTATIONS, earned_income_credit as eic_2024_credit
 from taxora.eic_2026 import earned_income_credit as eic_2026_credit
 from taxora.schedule_eic_2025 import eic_with_schedule
@@ -129,7 +130,7 @@ def _keys(name, given, allowed):
 def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None, schedule_a=None, schedule1=None,
                        schedule2=None, schedule3=None, capital=None, hsa=(), qbi=None, amt=None,
                        education=None, child_credits=None, eic=None, overrides=None, schedule_c=None,
-                       schedule_se=None, schedule3a=None, tax_year=2025):
+                       schedule_se=None, schedule3a=None, elderly_disabled=None, tax_year=2025):
     _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
     _need(type(itemized) is bool, "Say whether the return itemizes (itemized True or False).")
     _need(type(tax_year) is int and tax_year in (2024, 2025, 2026), "Tax year must be 2024, 2025 or 2026.")
@@ -454,7 +455,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         part3 = a.get("part3_inputs") if a.get("part3_inputs") is not None else derive_part3()
         s2_1z = sum(_c(s2_in.get(k, "0")) for k in ("1a", "1b", "1c", "1d", "1e", "1f", "1y"))
         line10_6251 = max(0, line16 + s2_1z - _c(s3_in.get("1", "0")))
-        salt = sched_line7 if itemized else entered["12e"]
+        salt = usd(sched_line7) if itemized else entered["12e"]
         salt_text = salt if type(salt) is str else usd(salt)
         taxes_2a = a.get("taxes_line2a", salt_text)
         _need(_c(taxes_2a) == _c(salt_text), "Form 6251 line 2a must equal Schedule A line 7 when "
@@ -491,7 +492,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     if tax_year == 2025:
         s2_1z = sum(_c(s2_in.get(k, "0")) for k in ("1a", "1b", "1c", "1d", "1e", "1f", "1y"))
         line10_6251 = max(0, line16 + s2_1z - _c(s3_in.get("1", "0")))
-        salt = sched_line7 if itemized else entered["12e"]
+        salt = usd(sched_line7) if itemized else entered["12e"]
         refund = usd(_c(part1.get("1", "0")) + _c(a.get("refund_in_line_8z", "0")))
         figured_amt = amt_2025(filing_status=filing_status, agi=usd(agi), line14=usd(line14),
                                sch1a37=a.get("schedule1a_line37", "0"), salt_addback=salt, refund=refund,
@@ -512,7 +513,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         _need(0 <= line43 <= min(l13b, 1_200_000),
               "amt['schedule1a_line43'] can't exceed the Schedule 1-A total or $12,000.")
         line10_6251 = max(0, line16)  # Schedule 2 line 1z and Schedule 3 line 1 are refused for 2026.
-        salt = sched_line7 if itemized else entered["12e"]
+        salt = usd(sched_line7) if itemized else entered["12e"]
         salt_text = salt if type(salt) is str else usd(salt)
         refund = usd(_c(part1.get("1", "0")) + _c(a.get("refund_in_line_8z", "0")))
         figured_amt = amt_2026(filing_status=filing_status, agi=usd(agi), line14=usd(line14),
@@ -532,6 +533,21 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     s2 = schedule2_total(s2_leaves, year=form_year)
     line17 = _c(s2["3"])
     line18 = line16 + line17
+
+    # 7b. Schedule R (credit for the elderly or the disabled) -> Schedule 3 line 6d. Its Credit
+    # Limit Worksheet uses line 18 less Schedule 3 lines 1, 2 and 6l (i1040sr 2025).
+    if elderly_disabled is not None:
+        _need(tax_year == 2025, "Schedule R is built for 2025 only.")
+        _need("6d" not in s3_in, "Schedule 3 line 6d comes from Schedule R; don't enter it too.")
+        er = _keys("elderly_disabled", elderly_disabled,
+                   ("box", "nontaxable_social_security", "other_nontaxable_pensions",
+                    "disability_statement", "taxable_disability_income",
+                    "spouse_taxable_disability_income", "resident_for_the_credit"))
+        limit2 = sum(_c(s3_in.get(k, "0")) for k in ("1", "2", "6l"))
+        sr = schedule_r(filing_status=filing_status, agi=usd(agi), form1040_line18=usd(line18),
+                        schedule3_lines_1_2_6l=usd(limit2), **er)
+        s3_in = dict(s3_in, **{"6d": str(sr["22"])})
+        trace["schedule_r"] = sr
 
     # 8. Form 8863.
     s3_leaves = dict(s3_in)

@@ -644,6 +644,15 @@ P4. **Personal core finished on 2026-12-17: what it still leaves to review.**
     *How to fix:* each item names its source; build or confirm in that order when the niche work
     starts.
 
+P5. **Schedules H, J and R (Form 1040), started 2026-12-24.** Schedule R (credit for the elderly
+    or the disabled) is built in `taxora/schedule_r_2025.py` (5 tests, the i1040sr 2025 Examples 1
+    and 2) and feeds Schedule 3 line 6d through `form1040_from_data(elderly_disabled=...)`. The
+    Part I box, the Part II physician's statement and the taxable disability income are entered
+    facts. The i1040sr examples round line 20 to whole dollars; Taxora keeps cents. Fixed with it:
+    `form1040_from_data` passed the itemized Schedule A line 7 add-back to Form 6251 in cents
+    where dollars were expected, so an itemizing return showed a false AMT (regression test
+    added). Schedules H and J: next in this track.
+
 ## Estate and gift track (2026-12-17)
 E-1. **Form 709 Schedule A Part 4 (gifts to non-spouse donees) is built** in `taxora/form709_schedule_a_part4.py` (lines 1-3, 8-11; 7 tests), feeding Part II (`taxora/form709_tax.py`). Verified against f709--2025 and i709--2025 (annual exclusion $19,000; credit 5,541,800; exclusion 13,990,000; Table for Computing Gift Tax matches the printed table). Open: marital deduction (lines 4-6, unlimited spouse rules), charitable deduction (line 7), split gifts, QTIP, GST tax (Schedule D; line 10 must be 0), Schedule B prior periods, Schedule C/D, and the printed form.
 E-2. **Form 706 is partly built and not yet connected.** Built: Part 2 tax lines 1-12 (`form706_tax.py`), Schedules J, K, L, O totals (`form706_schedules.py`), Part V items 11-24 and Part VI DSUE (`form706_part5_part6.py`). Not built: Part 3 gross estate (Schedules A-I), Schedule M (marital), Schedules P, Q, R, U, the Part 2 credit lines beyond line 12, the state death tax credit and GST tax (Schedule T), and any return assembly. Rate table and exclusion amounts were checked against the 2025 Table A.
