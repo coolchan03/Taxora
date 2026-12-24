@@ -75,7 +75,7 @@ def form990ez(*, part1_inputs, beginning, end, program_expenses=None, other_info
         if "line9" in p5_in:
             raise ValueError(f"{FORM} Part V line 39 is checked against Part I line 9 from the return; don't enter it.")
         p5 = parts4_6.part5(**p5_in, line9=str(p1["9"]))
-        c3 = p5_in.get("section") == "3"
+        c3 = p5_in.get("section") in ("3", "4947(a)(1)")
         if c3 != ("part6" in o):
             raise ValueError(f"{FORM} Part VI is for section 501(c)(3) organizations only, and they must complete it.")
         other = {"part4": parts4_6.part4(o["part4"]), "part5": p5,

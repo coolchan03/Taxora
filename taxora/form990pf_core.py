@@ -26,9 +26,9 @@ changes in net assets by ``part3`` and Part IV capital gains by ``part4``.
 Not built: the Part I column (b)/(c) classification tests, Part
 VI-A and VI-B questions, Part VII-VIII, the section 4940(e) reduced 1% rate, and the Form 4720 taxes.
 """
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 
-from taxora.money import CENT, money
+from taxora.money import CENT, arithmetic_context, money
 
 ZERO = Decimal("0.00")
 RATE_DOMESTIC = Decimal("0.0139")
@@ -130,7 +130,8 @@ def part9(*, line1a, line1b, line1c, line2, line4_cash_deemed=None, greater_cash
         year = 366 if leap_year is True else 365
         if type(short_period_days) is not int or not 1 <= short_period_days < year:
             raise ValueError("Form 990-PF Part IX short_period_days must be a whole number of days under a full year.")
-        rate = MIR_RATE * Decimal(short_period_days) / Decimal(year)
+        with localcontext(arithmetic_context()):
+            rate = MIR_RATE * Decimal(short_period_days) / Decimal(year)
     return {"1d": l1d, "3": l3, "4": l4, "5": l5, "6": _c(l5 * rate),
             "greater_cash_statement": greater_cash_statement if l4 != _c(l3 * CASH_RATE) else None}
 

@@ -14,7 +14,7 @@ NO6 = {"47": False, "48": False, "49a": False, "52": True}
 def run(part5=None, part6=None, section="3", **kw):
     other = {"part4": [{"name": "Pat, President", "c": "0"}],
              "part5": {"answers": {**NO5, **(part5 or {})}, "section": section, **kw}}
-    if section == "3":
+    if section in ("3", "4947(a)(1)"):
         other["part6"] = {"answers": {**NO6, **(part6 or {})}}
     return form990ez(part1_inputs=PART1, beginning=BEGIN, end=END, other_information=other)
 
@@ -47,3 +47,16 @@ class Parts4To6Tests(unittest.TestCase):
             run({"38a": True}, amounts={"38b": "500"}, schedule_l_part2_total="400")
         with self.assertRaises(ValueError):  # a 501(c)(3) must attach Schedule A
             run(part6={"52": False})
+
+
+class Parts4To6AuditTests(unittest.TestCase):
+    def test_4947_trust_completes_part6_and_35c_limits(self):
+        r = run(section="4947(a)(1)", amounts={"40a_4911": "100"})["other"]
+        self.assertIn("Schedule A", r["required"])
+        with self.assertRaises(ValueError):
+            run({"35c": True})
+        self.assertIn("Schedule C Part III", run({"35c": True}, section="6")["other"]["required"])
+
+    def test_negative_line9(self):
+        from taxora.form990ez_parts4_6 import part5
+        self.assertEqual(part5(answers=NO5, line9="-50", section="4")["required"], [])

@@ -9,7 +9,7 @@ Source (pinned): f990ez--2025.pdf pages 2-4, as printed:
     40b Yes -> Schedule L Part I; 40c and 40d (40d no more than 40c) for 501(c)(3), (c)(4) and (c)(29);
     40e Yes -> Form 8886-T; 44a or 44b Yes -> Form 990 must be filed instead; 44d No (after 44c Yes) needs
     Schedule O; 46 Yes -> Schedule C Part I.
-  Part VI (501(c)(3) only): 47 Yes -> Schedule C Part II; 48 Yes -> Schedule E; 49b asked when 49a is Yes;
+  Part VI (501(c)(3), and section 4947(a)(1) trusts, which i990ez treats the same): 47 Yes -> Schedule C Part II; 48 Yes -> Schedule E; 49b asked when 49a is Yes;
     line 50, the five highest compensated employees other than those in Part IV, each over $100,000, and 50f
     the number of others over $100,000; line 51 likewise for independent contractors, with 51d; line 52 must be
     Yes ("All section 501(c)(3) organizations must attach a completed Schedule A").
@@ -71,11 +71,15 @@ def part5(*, answers, line9, section, schedule_l_part2_total=None, amounts=None,
            for k in ("37a", "38b", "39a", "39b", "40a_4911", "40a_4912", "40a_4955", "40c", "40d")}
     if section != "7" and (amt["39a"] or amt["39b"]):
         raise ValueError(f"{FORM} line 39 is for section 501(c)(7) organizations only.")
-    if amt["39a"] + amt["39b"] > _amt("line 9", line9):
+    if (amt["39a"] or amt["39b"]) and amt["39a"] + amt["39b"] > money(str(line9)):
         raise ValueError(f"{FORM} lines 39a and 39b are included on line 9, so they can't total more.")
-    if section != "3" and any(amt[k] for k in ("40a_4911", "40a_4912", "40a_4955")):
+    # i990ez Part VI and line 43: a section 4947(a)(1) nonexempt charitable trust completes what a 501(c)(3) does.
+    c3 = section in ("3", "4947(a)(1)")
+    if a["35c"] and section not in ("4", "5", "6"):
+        raise ValueError(f"{FORM} line 35c is Yes only for section 501(c)(4), (c)(5) or (c)(6) organizations.")
+    if not c3 and any(amt[k] for k in ("40a_4911", "40a_4912", "40a_4955")):
         raise ValueError(f"{FORM} line 40a is for section 501(c)(3) organizations only.")
-    if section not in ("3", "4", "29") and (a["40b"] or amt["40c"] or amt["40d"]):
+    if not c3 and section not in ("4", "29") and (a["40b"] or amt["40c"] or amt["40d"]):
         raise ValueError(f"{FORM} lines 40b-40d are for section 501(c)(3), (c)(4) and (c)(29) organizations.")
     if amt["40d"] > amt["40c"]:
         raise ValueError(f"{FORM} line 40d (tax reimbursed) can't be more than line 40c.")
