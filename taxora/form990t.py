@@ -22,8 +22,9 @@ i990t--2025.pdf:
 - Schedule A line 4c (capital loss deduction for trusts) is refused on a corporation's return.
 Part II line 3 (proxy tax) is figured from Schedule C (Form 990) Part III-B when
 ``schedule_c_part3b`` is given (taxora.form990_schedule_c_part3b: 21% of Part III-B line 5).
-Refused or entered (KNOWN_ISSUES): trust Schedule D tax, a proxy tax entered directly on
-Part II line 3, and the Part VI-IX computations (their results are entered on Part I lines
+A proxy tax may still be entered on Part II line 3 instead (reviewed); it is refused only when
+Schedule C Part III-B is given too.
+Refused or entered (KNOWN_ISSUES): trust Schedule D tax and the Part VI-IX computations (their results are entered on Part I lines
 8-11).
 """
 from __future__ import annotations
@@ -258,8 +259,9 @@ def form990t(*, entity, schedules, contributions="0.00", pre2018_nol="0.00",
         from taxora.form990_schedule_c_part3b import part3b
         if tax["3"] != ZERO:
             raise ValueError("Part II line 3 is figured from Schedule C (Form 990) Part III-B; don't enter it too.")
-        if type(schedule_c_part3b) is not dict or "reviewed" in schedule_c_part3b:
-            raise ValueError("schedule_c_part3b takes the Part III-B entries without their own reviewed flag.")
+        keys = {"line1", "line2a", "line2b", "line3", "line4", "notices_sent"}
+        if type(schedule_c_part3b) is not dict or set(schedule_c_part3b) != keys:
+            raise ValueError("schedule_c_part3b takes exactly " + ", ".join(sorted(keys)) + " (no reviewed flag).")
         p3b = part3b(**schedule_c_part3b, reviewed=True)
         tax["3"] = p3b["proxy_tax"]
         out["schedule_c_part3b"] = p3b

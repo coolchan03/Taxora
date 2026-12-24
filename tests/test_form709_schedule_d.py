@@ -82,6 +82,10 @@ class AutomaticAllocationTests(unittest.TestCase):
                          [D("2000000.00"), D("0.00"), D("0.00"), D("990000.00")])
         self.assertEqual((r["part2"]["5"], r["part2"]["7"], r["part2"]["8"]),
                          (D("2990000.00"), D("3990000.00"), D("0.00")))
+        # Line 6 is taken first: 500,000 of other allocations leave 2,490,000 for a 3,000,000 indirect skip.
+        r = run(line2="10000000", line5=None, line6="500000", items=[item("1000000.00", exemption="1000000.00")],
+                indirect_skips=[self.skip(1, "3000000")])
+        self.assertEqual((r["part2"]["5"], r["part2"]["7"]), (D("2490000.00"), D("3990000.00")))
         r = run(line5=None, indirect_skips=[self.skip(1, "300000", gst_trust=False, election="3")])
         self.assertEqual(r["part2"]["5"], D("300000.00"))
         with self.assertRaises(ValueError):  # line 5 entered and figured

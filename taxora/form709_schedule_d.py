@@ -21,7 +21,7 @@ or above $19,000 per donee in total; missing or negative entries; an unreviewed 
 Part 2 line 5 (automatic allocation to indirect skips, section 2632(c); i709 2025 Schedule D line 5 and
 Schedule A Part 3 column (n)) is figured when ``indirect_skips`` is given: in the order the gifts were
 made, each indirect skip to a GST trust (or a trust treated as one under election 3) that isn't elected
-out (elections 1 and 2) gets the unused exemption left after line 4, up to its value ("to the extent
+out (elections 1 and 2) gets the unused exemption left after lines 4 and 6, up to its value ("to the extent
 necessary to make the inclusion ratio zero"). A direct skip to a trust has a nontaxable portion only when
 the section 2642(c)(2) trust rules are met (``to_trust`` with ``section_2642c2_met``).
 Not built: the ETIP rules and the election-out statement.
@@ -103,7 +103,10 @@ def schedule_d(*, line1, line2, line5, line6, items, reviewed, indirect_skips=No
             raise ValueError("Form 709 Schedule D Part 2 line 5 is figured from indirect_skips; leave line5 None.")
         if l4 > l3:
             raise ValueError("Form 709 Schedule D Part 2 line 4 can't be more than line 3.")
-        remaining = l3 - l4
+        # Line 6 (other allocations, entered) is taken out first, so line 7 never passes line 3.
+        remaining = l3 - l4 - _amt("Part 2 line 6", line6)
+        if remaining < ZERO:
+            raise ValueError("Form 709 Schedule D Part 2 lines 4 and 6 can't be more than line 3.")
         automatic = []
         for i, sk in enumerate(indirect_skips, 1):
             if type(sk) is not dict or set(sk) != {"item", "value", "gst_trust", "election"}:

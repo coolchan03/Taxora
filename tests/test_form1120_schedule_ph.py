@@ -47,13 +47,26 @@ class SchedulePHTests(unittest.TestCase):
         self.assertEqual((r["rents_excluded"], r["part2"]["22"], r["part2"]["25"], r["is_phc"]),
                          (True, D("0.00"), D("10000.00"), False))
 
+    def test_sixty_percent_is_exact(self):
+        # PHC income 59,995 of adjusted ordinary gross income 100,000 is under 60%, though it rounds to 60.00%.
+        ws = {"1": "100000", "2": "0", "4a": "0", "4b": "0", "4c": "0", "4d": "0",
+              "rents_gross": "0", "royalties_gross": "0", "compensation_gross": "0"}
+        self.assertFalse(run(worksheet=ws, part2=part2(**{"15a": "59995"}))["is_phc"])
+        self.assertTrue(run(worksheet=ws, part2=part2(**{"15a": "60000"}))["is_phc"])
+
     def test_part5_excess_expenses(self):
         # Property expenses 9,000 + 3,000 against 7,000 of rent: 5,000 excess added on Part I line 3.
         r = run(part5_rows=[{"d": "9000", "e": "3000", "g": "7000"}])
         self.assertEqual((r["part5"]["2"], r["part1"]["4"]), (D("5000.00"), D("135000.00")))
 
     def test_refusals(self):
-        for kw in ({"owners": ["10"] * 6}, {"part6": {"1": "1"}}, {"reviewed": False},
+        # A page 1 loss is allowed on Part I line 1; 4a can't pass the rents it is allocable to.
+        loss = run(part1={"1": "-50000", "2": "0", "5": "0", "6": "0", "7": "0", "8a": "0", "8b": "0",
+                          "dividends_after_year_end": "0"})
+        self.assertEqual((loss["part1"]["11"], loss["26"]), (D("-90000.00"), D("0.00")))
+        bad_ws = {"1": "170000", "2": "0", "4a": "30000", "4b": "0", "4c": "0", "4d": "0",
+                  "rents_gross": "20000", "royalties_gross": "0", "compensation_gross": "0"}
+        for kw in ({"owners": ["10"] * 6}, {"part6": {"1": "1"}}, {"reviewed": False}, {"worksheet": bad_ws},
                    {"part2": part2(**{"14a": "1", "14b": "2"})}):
             with self.subTest(kw=kw), self.assertRaises(ValueError):
                 run(**kw)

@@ -74,9 +74,10 @@ def schedule_ph(*, worksheet, part2, part1, part5_rows, part6, owners, excepted,
     w = _need(worksheet, ("1", "2", "4a", "4b", "4c", "4d", "rents_gross", "royalties_gross",
                           "compensation_gross"), "worksheet")
     w["3"] = w["1"] - w["2"]
-    w["4a"] = min(w["4a"], w["rents_gross"])
-    w["4b"] = min(w["4b"], w["royalties_gross"])
-    w["4c"] = min(w["4c"], w["compensation_gross"])
+    for line, gross in (("4a", "rents_gross"), ("4b", "royalties_gross"), ("4c", "compensation_gross")):
+        if w[line] > w[gross]:
+            raise ValueError(f"Schedule PH worksheet line {line} is entered only to the extent of the gross income it "
+                             f"is allocable to ({w[gross]}).")
     w["4e"] = w["4a"] + w["4b"] + w["4c"] + w["4d"]
     w["5"] = w["3"] - w["4e"]
     if w["5"] <= ZERO:
@@ -87,8 +88,9 @@ def schedule_ph(*, worksheet, part2, part1, part5_rows, part6, owners, excepted,
     p6 = _need(part6, ("1", "2", "4"), "Part VI")
     p6["3"] = p6["1"] + p6["2"]
     p6["5"] = p6["3"] + p6["4"]
-    p1 = _need(part1, ("1", "2", "5", "6", "7", "8a", "8b", "dividends_after_year_end"), "Part I")
-    p1["1"] = _amt("Part I line 1", part1["1"], signed=True)
+    if type(part1) is not dict or set(part1) != {"1", "2", "5", "6", "7", "8a", "8b", "dividends_after_year_end"}:
+        raise ValueError("Schedule PH Part I needs exactly: 1, 2, 5, 6, 7, 8a, 8b, dividends_after_year_end.")
+    p1 = {k: _amt(f"Part I line {k}", v, signed=(k == "1")) for k, v in part1.items()}
     rows5 = []
     for i, r in enumerate(part5_rows, 1):
         v = _need(r, ("d", "e", "g"), f"Part V row {i}")
@@ -125,12 +127,14 @@ def schedule_ph(*, worksheet, part2, part1, part5_rows, part6, owners, excepted,
     ten_ogi = _c(w["3"] * TEN)
     rents_excluded = (out2["18c"] >= _c(w["5"] / 2)
                       and p6["3"] + l1["12"] >= max(base + out2["19c"] - ten_ogi, ZERO))
+    # Section 543(a)(3)(B) and 543(a)(6)(C) count the adjusted rents and royalties whether or not they are
+    # excluded on their own lines.
     royalties_excluded = (out2["19c"] >= _c(w["5"] / 2)
-                          and base + (ZERO if rents_excluded else out2["18c"]) <= ten_ogi
+                          and base + out2["18c"] <= ten_ogi
                           and _amt("section 162 deductions", section162_deductions) >= _c(w["5"] * Decimal("0.15")))
     line18c = ZERO if rents_excluded else out2["18c"]
     line19c = ZERO if royalties_excluded else out2["19c"]
-    other = base + line19c  # section 543(a)(6)(C): without lines 18c and 22
+    other = base + out2["19c"]  # section 543(a)(6)(C): without lines 18c and 22
     line22 = p2["22"] if other > ten_ogi else ZERO
     out2.update({"16": p2["16"], "17": p2["17"], "20": p2["20"], "21": p2["21"], "22": line22,
                  "23": p2["23"], "24": p2["24"]})
@@ -151,7 +155,7 @@ def schedule_ph(*, worksheet, part2, part1, part5_rows, part6, owners, excepted,
     if any(v > 100 for v in shares) or sum(shares, ZERO) > 100:
         raise ValueError("Schedule PH Part IV percentages can't add up to more than 100.")
     ownership_met = sum(shares, ZERO) > 50
-    is_phc = (not excepted) and w["6"] >= SIXTY and ownership_met
+    is_phc = (not excepted) and out2["25"] >= w["5"] * SIXTY and ownership_met
     tax = _c(l1["13"] * TWENTY) if is_phc else ZERO
     return {"worksheet": w, "part1": l1, "part2": out2, "part4_total": sum(shares, ZERO),
             "part5": {"rows": rows5, "2": p5_2}, "part6": p6, "rents_excluded": rents_excluded,
