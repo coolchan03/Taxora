@@ -146,7 +146,8 @@ def amt_2025(*, filing_status, agi, line14, sch1a37, salt_addback, refund, nol,
 
     amtftc: line 8, only for a foreign tax credit claimed without Form 1116 (i6251 2025: the AMTFTC is
     then the Schedule 3 line 1 credit). Line 9 is line 7 less line 8; when line 10 is at least line 7,
-    line 8 is left blank. The AMT Form 1116 route is not built."""
+    line 8 is left blank. With Form 1116, pass the AMT Form 1116 line 35 (form1116_foreign_tax_credit.
+    amt_line18_worksheet and category_credit with line 20 = this line 7; form1040_from_data does this)."""
     if filing_status not in EXEMPTION:
         raise AmtError("Unsupported filing status for Form 6251 in this package.")
     adj = {}

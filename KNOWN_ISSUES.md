@@ -1757,3 +1757,10 @@ i1116 2025 Worksheet for Lump-Sum Distributions; Part IV stays on another catego
 form's line 20. Not built: carryovers or line 12/13 entries for category g (the worksheet takes only line 8), and a
 summary for categories g and e alone (the Part IV Exception).
 
+P-AMTFTC-2026-12-24. **AMT foreign tax credit with Form 1116** (`form1116_foreign_tax_credit.amt_line18_worksheet`,
+`form1040_from_data(foreign_tax_credit={"amt": ...})`, 2 tests): i6251 2025 Line 8 Steps 1-6. Line 18 is Form 6251 line 4
+or the AMT Worksheet for Line 18 (0.1071 / 0.2857 / 0.4643 factors on Part III lines 36, 33, 30, plus line 23); line 20 is
+Form 6251 line 7; line 35 goes on Form 6251 line 8. AMT Part I income (line 15, with the 0.5357 / 0.7143 line 1a
+adjustments) is entered per category, or the simplified limitation election uses the regular line 17. Not built: an AMT
+Form 1116 for lump-sum distributions, the AMT Form 1116 for 2026, and AMT carryback/carryforward tracking.
+

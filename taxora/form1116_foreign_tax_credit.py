@@ -167,3 +167,39 @@ def line18_worksheet(*, form1040_line11b, form1040_line14, schedule1a_line37="0"
     ws["12"] = max(ZERO, ws["1"] - ws["11"])
     return ws["12"], {"needed": True, "adjustment_exception": False, "exception_available": exception, "lines": ws}
 
+
+AMT_EXCEPTION_LIMIT = {"mfs": Decimal(119550)}
+AMT_EXCEPTION_DEFAULT = Decimal(239100)
+
+
+def amt_line18_worksheet(*, form6251_line4, part3_lines=None, filing_status, foreign_qd_and_net_capital_gain="0",
+                         elect_adjustment_exception=False):
+    """AMT Form 1116 line 18 (i6251 2025, Line 8, Step 4 and the Instructions for AMT Worksheet for Line 18).
+    Line 18 is Form 6251 line 4 unless Part III was completed with line 38 smaller than line 39 and line 17 more than
+    zero; then the i1116 Worksheet for Line 18 is used with line 1 = Form 6251 line 4, lines 2-3 skipped, line 4 = Form
+    6251 line 36 (x 0.1071), line 6 = line 33 (x 0.2857), line 8 = line 30 (x 0.4643) and line 10 = line 23. No worksheet
+    is needed when the adjustment exception is elected and Form 6251 line 17 is at most $239,100 ($119,550 MFS).
+    part3_lines: the Form 6251 Part III lines (amt_6251.part3()["lines"]), None when Part III wasn't completed."""
+    if filing_status not in EXCEPTION_LIMIT:
+        raise ValueError("AMT Form 1116 line 18: unsupported filing status.")
+    l4 = _a("Form 6251 line 4", form6251_line4, True)
+    plain = max(ZERO, l4)
+    if not part3_lines:
+        return plain, {"needed": False}
+    p = {k: _a(f"Form 6251 line {k}", v) for k, v in part3_lines.items()}
+    g = lambda k: p.get(k, ZERO)
+    if not (g("38") < g("39") and g("17") > 0):
+        return plain, {"needed": False}
+    exception = (g("17") <= AMT_EXCEPTION_LIMIT.get(filing_status, AMT_EXCEPTION_DEFAULT)
+                 and _a("foreign qualified dividends and net capital gain", foreign_qd_and_net_capital_gain) < 20000)
+    if elect_adjustment_exception:
+        if not exception:
+            raise ValueError("AMT Form 1116: the adjustment exception doesn't apply (i6251 2025 Step 4 tests).")
+        return plain, {"needed": True, "adjustment_exception": True}
+    q = lambda v, r: (v * Decimal(r)).quantize(CENT, rounding="ROUND_HALF_UP")
+    ws = {"1": l4, "4": g("36"), "6": g("33"), "8": g("30"), "10": g("23")}
+    ws["5"], ws["7"], ws["9"] = q(ws["4"], "0.1071"), q(ws["6"], "0.2857"), q(ws["8"], "0.4643")
+    ws["11"] = ws["5"] + ws["7"] + ws["9"] + ws["10"]
+    ws["12"] = max(ZERO, ws["1"] - ws["11"])
+    return ws["12"], {"needed": True, "adjustment_exception": False, "exception_available": exception, "lines": ws}
+

@@ -67,7 +67,8 @@ The Schedule 8812 `business_profit` input stays entered by the preparer.
 `overrides` keeps hand entry where the chain always had it (lines 13a, 16, 19, 27a, 28, 29): the
 entered amount replaces the figured one from that step on, and both are reported. Not built here, so
 refused rather than guessed: the AMT foreign tax credit (Form 6251 line 8) except for a credit claimed
-without Form 1116 (amt['ftc_without_form1116']: line 8 is Schedule 3 line 1, i6251 2025). Form 2555 (`foreign_earned`,
+without Form 1116 (amt['ftc_without_form1116']: line 8 is Schedule 3 line 1, i6251 2025), or from the AMT Form 1116s
+(foreign_tax_credit['amt']: i6251 Line 8 Steps 1-6, with the AMT Worksheet for Line 18 or the simplified limitation election). Form 2555 (`foreign_earned`,
 a list of taxora.form2555_2025.form2555 results, one per spouse) gives Schedule 1 lines 8d and 24j and
 puts line 16 through the Foreign Earned Income Tax Worksheet (`foreign_earned_line2b`: its line 2b,
 the itemized deductions or exclusions disallowed as related to the excluded income). With it, Schedule
@@ -118,7 +119,8 @@ from taxora.schedule_eic_2025 import eic_with_schedule
 from taxora.schedule_eic_2026 import eic_with_schedule as eic_with_schedule_2026
 from taxora.form8962_ptc import ptc as form8962_ptc
 from taxora.form1116_foreign_tax_credit import (category_credit as form1116_category, line18_worksheet as form1116_line18,
-                                                lump_sum_credit as form1116_lump_sum, summary as form1116_summary)
+                                                lump_sum_credit as form1116_lump_sum, summary as form1116_summary,
+                                                amt_line18_worksheet as form1116_amt_line18)
 from taxora.schedule8812_limits import (credit_limit_worksheet_a, credit_limit_worksheet_b,
                                         dependent_counts, earned_income_worksheet, lines_1_to_11,
                                         schedule8812, LIMIT_A_LINES, LIMIT_B_LINES)
@@ -751,8 +753,9 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         _need(tax_year == 2025, "Form 1116 is wired for 2025 only.")
         _need(type(foreign_tax_credit) is dict and set(foreign_tax_credit) <= {
             "categories", "boycott_reduction_line34", "schedule1a_line37", "foreign_qd_and_net_capital_gain",
-            "elect_adjustment_exception", "reviewed"}, "foreign_tax_credit takes categories, boycott_reduction_line34, "
-              "schedule1a_line37, foreign_qd_and_net_capital_gain, elect_adjustment_exception and reviewed.")
+            "elect_adjustment_exception", "reviewed", "amt"}, "foreign_tax_credit takes categories, "
+              "boycott_reduction_line34, schedule1a_line37, foreign_qd_and_net_capital_gain, elect_adjustment_exception, "
+              "amt and reviewed.")
         _need("1" not in s3_in, "Schedule 3 line 1 comes from Form 1116; don't enter it too.")
         ft = foreign_tax_credit
         ws_method = {"qualified_dividends_capital_gain_tax_worksheet": "qdcgt",
@@ -890,14 +893,72 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                                amtftc=(usd(_c(s3_in.get("1", "0"))) if a.get("ftc_without_form1116") is True
                                        else None))
         amt_line11 = _c(figured_amt["line11"])
+        if amt_line11 and foreign_tax_credit is not None and foreign_tax_credit.get("amt") is not None:
+            # AMT Form 1116s (i6251 2025 Line 8, Steps 1-6): line 20 = Form 6251 line 7, line 18 = line 4 or the AMT
+            # Worksheet for Line 18; line 35 of the summary goes on Form 6251 line 8.
+            _need(a.get("ftc_without_form1116") is not True,
+                  "amt['ftc_without_form1116'] and an AMT Form 1116 can't both be given.")
+            fa = foreign_tax_credit["amt"]
+            _need(type(fa) is dict and set(fa) <= {"simplified_limitation_election", "categories",
+                                                    "boycott_reduction_line34"},
+                  "foreign_tax_credit['amt'] takes simplified_limitation_election, categories and "
+                  "boycott_reduction_line34.")
+            simplified = fa.get("simplified_limitation_election") is True
+            by_cat = {c.get("category"): c for c in (fa.get("categories") or [])}
+            try:
+                amt18, amt18_ws = form1116_amt_line18(
+                    form6251_line4=figured_amt["line4"], part3_lines=(figured_amt.get("part3") or {}).get("lines"),
+                    filing_status=filing_status,
+                    foreign_qd_and_net_capital_gain=foreign_tax_credit.get("foreign_qd_and_net_capital_gain", "0"),
+                    elect_adjustment_exception=foreign_tax_credit.get("elect_adjustment_exception", False) is True)
+                amt_rows = []
+                for c in foreign_tax_credit["categories"]:
+                    _need(c.get("category") != "lump_sum",
+                          "An AMT Form 1116 for lump-sum distributions isn't built; refused.")
+                    ac = by_cat.get(c["category"], {})
+                    _need(type(ac) is dict and set(ac) <= {"category", "foreign_income_line15", "adjustments_line16",
+                                                           "carryover_line10"},
+                          "An AMT category takes foreign_income_line15, adjustments_line16 and carryover_line10.")
+                    reg = next(r for r in trace["form1116"]["categories"] if r["category"] == c["category"])
+                    if simplified:
+                        _need(not {"foreign_income_line15", "adjustments_line16"} & set(ac),
+                              "With the simplified limitation election, AMT line 17 is the regular line 17; don't "
+                              "enter AMT lines 15 or 16.")
+                        l15, l16 = str(reg["line17"]), "0"
+                    else:
+                        _need("foreign_income_line15" in ac, f"AMT Form 1116 ({c['category']}) needs "
+                              "foreign_income_line15 figured with AMT amounts, or the simplified limitation election.")
+                        l15, l16 = ac["foreign_income_line15"], ac.get("adjustments_line16", "0")
+                    keep = {k: c[k] for k in ("taxes_paid_line9", "reduction_line12", "reclassified_line13",
+                                              "increase_line22", "sanctioned_country_taxes") if k in c}
+                    amt_rows.append(form1116_category(
+                        category=c["category"], **keep, carryover_line10=ac.get("carryover_line10", "0"),
+                        foreign_income_line15=l15, adjustments_line16=l16, taxable_income_line18=f"{amt18:.2f}",
+                        regular_tax_line20=figured_amt["line7"], reviewed=foreign_tax_credit.get("reviewed") is True))
+                amt_sum = form1116_summary(amt_rows, boycott_reduction_line34=fa.get("boycott_reduction_line34", "0"),
+                                           reviewed=foreign_tax_credit.get("reviewed") is True)
+            except (TypeError, ValueError, StopIteration) as exc:
+                raise FromDataError(f"AMT Form 1116: {exc}") from None
+            figured_amt = amt_2025(filing_status=filing_status, agi=usd(agi), line14=usd(line14),
+                                   sch1a37=a.get("schedule1a_line37", "0"), salt_addback=salt, refund=refund,
+                                   nol=s1["lines"].get("8a", "0.00"), regular_tax=usd(line10_6251),
+                                   other_adjustments=a.get("other_adjustments") or {}, net_capital_gain=usd(netcg),
+                                   qualified_dividends=usd(qdiv), part3_inputs=part3,
+                                   form2555_line2c=(f'{trace["foreign_earned_income_tax_worksheet"]["2c"]:.2f}'
+                                                    if f2555 else None),
+                                   amtftc=f"{amt_sum['line35']:.2f}")
+            trace["amt_form1116"] = {"line18": f"{amt18:.2f}", "line18_worksheet": amt18_ws,
+                                     "line20": figured_amt["line7"], "categories": amt_rows, "summary": amt_sum}
+            amt_line11 = _c(figured_amt["line11"])
         _need(a.get("ftc_without_form1116") is not True
               or _c(s3_in.get("1", "0")) <= (60000 if filing_status == "mfj" else 30000),
               "A foreign tax credit claimed without Form 1116 is limited to $300 ($600 joint) of foreign "
               "taxes (Schedule 3 line 1 instructions); use Form 1116.")
-        _need(not (amt_line11 and _c(s3_in.get("1", "0"))) or a.get("ftc_without_form1116") is True,
-              "This return owes AMT and claims a foreign tax credit with Form 1116; the AMT Form 1116 "
-              "(Form 6251 line 8) is not built. Set amt['ftc_without_form1116'] when the credit was "
-              "claimed without Form 1116, or figure Form 6251 by hand.")
+        _need(not (amt_line11 and _c(s3_in.get("1", "0"))) or a.get("ftc_without_form1116") is True
+              or "amt_form1116" in trace,
+              "This return owes AMT and claims a foreign tax credit with Form 1116: give foreign_tax_credit['amt'] "
+              "for the AMT Form 1116 (Form 6251 line 8), or set amt['ftc_without_form1116'] when the credit was "
+              "claimed without Form 1116.")
         trace["form6251"] = figured_amt
     if tax_year == 2026:
         # Schedule 1-A 2026 line 43 (senior deduction) is added back on Form 6251 line 1a. It is part of the

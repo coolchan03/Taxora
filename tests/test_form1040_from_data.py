@@ -937,3 +937,37 @@ class ForeignTaxCreditLumpSumCategory(unittest.TestCase):
     def test_needs_form_4972(self):
         with self.assertRaises(FromDataError):
             self.go("1000", with_lump=False)
+
+
+class AmtForeignTaxCredit(unittest.TestCase):
+    """AMT Form 1116 (i6251 2025 Line 8, Steps 1-6) feeding Form 6251 line 8."""
+
+    def go(self, **amt):
+        return form1040_from_data(
+            filing_status="single", itemized=False,
+            lines=dict(ZERO, **{"1z": "200000", "3a": "10000", "3b": "10000", "12e": "15750", "25d": "0"}),
+            amt={"other_adjustments": {"2i": "200000"}},
+            foreign_tax_credit=dict({"categories": [{"category": "passive", "taxes_paid_line9": "3000",
+                                                    "foreign_income_line15": "5946"}],
+                                     "foreign_qd_and_net_capital_gain": "10000", "reviewed": True}, **amt))
+
+    def test_amt_worksheet_for_line_18(self):
+        # Form 6251 line 4 = 210,000 + 15,750 + 200,000 = 410,000; Part III line 38 (84,050) < line 39 (85,350) and
+        # line 17 = 311,900 > 0, so the AMT Worksheet for Line 18: line 8 = line 30 (10,000) x 0.4643 = 4,643, line
+        # 12 = 405,357. AMT line 17 = 10,000 x 0.5357 = 5,357; line 19 = 0.0132; line 20 = Form 6251 line 7 = 84,050;
+        # line 21 = 1,109.46 (less than the 3,000 paid) -> Form 6251 line 8. Line 10 = 38,567 - 1,218.72 = 37,348.28;
+        # line 11 = 84,050 - 1,109.46 - 37,348.28 = 45,592.26.
+        r = self.go(amt={"categories": [{"category": "passive", "foreign_income_line15": "5357"}]})
+        a, f = r["trace"]["amt_form1116"], r["trace"]["form6251"]
+        self.assertEqual((a["line18"], f["line8"], f["line11"]), ("405357.00", "1109.46", "45592.26"))
+        self.assertEqual(r["schedule2"]["2"], "45592.26")
+
+    def test_simplified_limitation_election(self):
+        # Line 17 is the regular 5,946: 5,946 / 405,357 = 0.0147; 84,050 x 0.0147 = 1,235.54 (cents half up).
+        r = self.go(amt={"simplified_limitation_election": True})
+        self.assertEqual(r["trace"]["form6251"]["line8"], "1235.54")
+        with self.assertRaises(FromDataError):
+            self.go()
+        with self.assertRaises(FromDataError):
+            self.go(amt={"simplified_limitation_election": True,
+                         "categories": [{"category": "passive", "foreign_income_line15": "5357"}]})
