@@ -267,7 +267,9 @@ from that text with tests.
     and a software developer role (ETIN), then the schemas can be downloaded and the XML output
     built and tested against the ATS scenarios already in `tests/test_form1065_ats.py` and
     `tests/test_form1120h_ats.py`.
-34. **IRS manifest leaves out five PDFs the code reads.** `data/irs-2025-pdf-sha256.json` lists
+34. **Resolved 2026-12-24: every file named below is now in `data/irs-2025-pdf-sha256.json` or
+    `data/irs-niche-2025-pdf-sha256.json` (checked by file name), along with the other pinned
+    PDFs the code reads.** Earlier note: **IRS manifest leaves out five PDFs the code reads.** `data/irs-2025-pdf-sha256.json` lists
     272 files, but the Form 8810, 8993 and Publication 510 code reads `f8810--2025.pdf`,
     `i8810--2025.pdf`, `f8993--2025.pdf`, `i8993--2025.pdf` and `p510--2025.pdf` from the same
     folder, so `tests/test_irs_manifest.py` reports them as unmanifested once they are present
