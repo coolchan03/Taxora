@@ -300,6 +300,10 @@ def compute_page1(*, entity_type, no_distributions=False, schedule_b=None, sched
                              other_schedule_g_taxes=v["other_schedule_g_taxes"])
     return {**sd_extra, "9": line9, "16": line16, "17": line17, "18": line18, "19": line19,
             "20": line20, "21": exemption, "22": line22, "23": line23,
+            "23_before_floor": line23_raw,
+            # The form prints a loss on line 23 (i1041 2025 Line 23, NOL); the minimum taxable
+            # income rule still applies when there is inversion gain or excess inclusions.
+            "23_printed": line23_raw if (loss and floor == 0) else line23,
             "loss_see_instructions": loss, "24": tax["9"], "schedule_b": sb_lines}
 
 

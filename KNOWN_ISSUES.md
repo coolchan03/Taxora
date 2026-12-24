@@ -378,7 +378,15 @@ from that text with tests.
     with Alex or an IRS example; build the line 23 loss and NOL carryover from i1041 2025
     (line 23 and Schedule B instructions); use ATS scenarios only for field mapping once
     e-file work starts.
-    (d) Work in progress, saved when Alex paused work on Dec 17, 2026: `taxora/form1041_schedule_a.py`
+    (b) closed 2026-12-24: page 1 now returns `23_before_floor` and `23_printed` (the loss the
+    form prints; line `23` stays floored for tax), and `form1041_return.build` figures Form 172
+    Part I for this year's loss from `q["form172_part1"]` (the business and nonbusiness split and
+    the section 1202 exclusion are entered; line 1, line 16 and line 23 come from the return).
+    Without the split, a loss return reports `current_year_nol_needs_form172_part1`. 4 tests in
+    `tests/test_form1041_return.py` (NOL 20,000 hand check). Still open: carrying a beneficiary
+    share of an unused NOL in a final year (K-1 box 11 code E/F inputs stay entered).
+    (d) Closed by 2026-12-22 (Schedule A wired with tests; Form 172 Parts I and II built).
+    Original note: work in progress, saved when Alex paused work on Dec 17, 2026: `taxora/form1041_schedule_a.py`
     builds Schedule A (Form 1041) lines 1-7 and Schedule B lines 2, 4 and 5 from i1041 2025, but
     it has no tests yet and isn't wired into `form1041_return.build` (page 1 line 13 and
     Schedule B lines 2, 4, 5 are still entered there). Its line 2 reads "gross income" as all
