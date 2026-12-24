@@ -226,14 +226,28 @@ class Form1120ScheduleCTests(unittest.TestCase):
 
 
 
-def debt_financed(source_id, ownership, aip, interest, amount="100000.00"):
+def debt_financed(source_id, ownership, aip, interest, amount="100000.00", payer="domestic"):
     return {"line": "3", "amount": amount, "ownership_percent": ownership, "holding_period_met": True,
             "source_id": source_id, "qualification": "section246a_debt_financed_portfolio_stock",
             "consolidated_return_member": False, "reviewed": True,
-            "debt_financed": {"average_indebtedness_percent": aip, "allocable_interest": interest}}
+            "debt_financed": {"average_indebtedness_percent": aip, "allocable_interest": interest,
+                              "payer": payer}}
 
 
 class Line3DebtFinancedTests(unittest.TestCase):
+    def test_foreign_payer_remainder_on_line_14(self):
+        # A 25%-owned foreign corporation pays 100,000, 60% U.S.-source: 60,000 on line 3 (65% x (100% - 50%)
+        # = 19,500), 40,000 on line 14 with no deduction; line 23 = 100,000 = page 1 line 4.
+        rows = [debt_financed("f", "25", "50", "999999", amount="60000.00", payer="foreign_245a"),
+                {"line": "14", "amount": "40000.00", "ownership_percent": "25", "holding_period_met": True,
+                 "source_id": "f-foreign", "qualification": "line14_no_deduction",
+                 "consolidated_return_member": False, "reviewed": True,
+                 "provision": "foreign-source portion; section 245(a) allows only the U.S.-source portion"}]
+        r = compute(workpaper=self.wp(rows), line28="1000000.00", line4_dividends="100000.00")
+        self.assertEqual((r["line3c"], r["line14a"], r["line23"], r["line9"]),
+                         (D("19500.00"), D("40000.00"), D("100000.00"), D("19500.00")))
+        self.assertEqual(r["line14_statement"][0]["amount"], D("40000.00"))
+
     """Section 246A (law.cornell.edu, 26 U.S.C. 246A(a) and (e)); i1120 2025 line 3 and the Worksheet for
     Schedule C, Lines 9 and 22 (lines 5, 16 and 19 take the line 3 parts by ownership)."""
 
@@ -268,6 +282,7 @@ class Line3DebtFinancedTests(unittest.TestCase):
                dict(debt_financed("a", "10", "40", "1"), qualification=None)]
         missing = debt_financed("a", "10", "40", "1")
         del missing["debt_financed"]
+        bad.append(debt_financed("a", "5", "40", "1", payer="foreign_245a"))
         for row in bad + [missing]:
             with self.subTest(row=row), self.assertRaises(ValueError):
                 compute(workpaper=self.wp([row]), line28="1000000.00", line4_dividends="100000.00")

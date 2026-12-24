@@ -124,10 +124,13 @@ def build_form706(*, gross_estate, deductions, part5_items, part2, reviewed,
         raise ValueError("Form 706 Part II line 9b is Part VI Section D line 4; give the predeceased spouses "
                          "in part6 section_d instead of entering it.")
     section_d = _section_d(part6)
+    original_part2 = part2
     gifts = None
     if prior_gifts is not None:
-        if type(prior_gifts) is not dict or "reviewed" in prior_gifts:
-            raise ValueError("Form 706 prior_gifts takes the worksheet inputs without its own reviewed flag.")
+        if type(prior_gifts) is not dict or not {"pre_1977", "periods"} <= set(prior_gifts) \
+                or set(prior_gifts) - {"pre_1977", "periods", "specific_exemption_1976"}:
+            raise ValueError("Form 706 prior_gifts takes pre_1977, periods and specific_exemption_1976 (the "
+                             "worksheet inputs, without their own reviewed flag).")
         gifts = prior_gifts_calc(**prior_gifts, reviewed=True)
         if part2["adjusted_taxable_gifts"] is not None or part2["gift_tax_payable"] is not None:
             raise ValueError("Form 706 Part II lines 4 and 7 come from the prior gift worksheets; leave "
@@ -151,7 +154,7 @@ def build_form706(*, gross_estate, deductions, part5_items, part2, reviewed,
                      if k not in ("gift_tax_3yr_alt", "joint_spouse_alt", "joint_spouse_w_alt")}
         dod_gross["elected"] = False
         dod_gross["items"] = {s: {"dod": v["dod"]} for s, v in gross_estate["items"].items()}
-        base = dict(deductions=deductions, part5_items=part5_items, part2=part2, schedule_m=schedule_m,
+        base = dict(deductions=deductions, part5_items=part5_items, part2=original_part2, schedule_m=schedule_m,
                     schedule_u=schedule_u, schedule_q=schedule_q, schedule_r=schedule_r)
         base.update(overrides)
         comparison = build_form706(gross_estate=dod_gross, reviewed=True, exclusions=exclusions,

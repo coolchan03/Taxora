@@ -208,6 +208,18 @@ class Form706Part6Tests(unittest.TestCase):
         self.assertEqual(r["part6"]["section_c"]["3"], D("15410000.00"))
         with self.assertRaises(ValueError):
             build(prior_gifts={"pre_1977": "0", "periods": []})  # part2 lines 4 and 7 entered too
+        with self.assertRaisesRegex(ValueError, "prior_gifts takes"):
+            build(part2=part2, prior_gifts={"pre1977": "0", "periods": []})
+        # Alternate valuation with prior gifts: the date-of-death run reuses the caller's Part II entries.
+        g = {"elected": True,
+             "items": {"A": {"dod": ["20000000.00"], "alt": ["15000000.00"]},
+                       **{s: {"dod": [], "alt": []} for s in "BCDEFGHI"}},
+             "schedule_w": {s: {"dod": "0", "alt": "0"} for s in "ABCDEFGHI"},
+             "joint_spouse": [], "joint_spouse_alt": []}
+        r = build(gross_estate=g, part2=part2,
+                  prior_gifts={"pre_1977": "0", "periods": [period("2015", "6000000")]})
+        self.assertLess(r["alternate_valuation_test"]["taxes_alternate"],
+                        r["alternate_valuation_test"]["taxes_date_of_death"])
 
 
 if __name__ == "__main__":

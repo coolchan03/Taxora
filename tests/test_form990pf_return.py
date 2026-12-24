@@ -100,6 +100,15 @@ class Form990PFReturnTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "line 7"):  # a foreign foundation leaves line 7 empty
             q2 = dict(d2, part1={"entries": {**d2["part1"]["entries"], "7": {"b": "1"}}})
             build_form990pf(operating=False, inputs=q2, foreign="d2", reviewed=True)
+        # A foreign foundation claiming operating status may be an exempt operating foundation.
+        op = dict(d2, part5=dict(d2["part5"], kind="exempt_operating"), part9=inputs()["part9"],
+                  part11=inputs()["part11"],
+                  part13={"alternative": "endowment", "method": "aggregate",
+                          "years": {y: {"adjusted_net_income": "60000", "minimum_investment_return": "50000",
+                                        "qualifying": "75000", "not_direct": "0"}
+                                    for y in ("2025", "2024", "2023", "2022")}})
+        self.assertEqual(build_form990pf(operating=True, inputs=op, foreign="d2", reviewed=True)["part5"]["1"],
+                         D("0.00"))
         with self.assertRaises(ValueError):  # exempt_foreign tax needs a foreign foundation
             build_form990pf(operating=False, inputs=d2, reviewed=True)
 

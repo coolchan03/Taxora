@@ -69,9 +69,10 @@ def build_form990pf(*, operating, inputs, debt_financed_short_term_gain="0", for
         if not isinstance(v, dict) or "reviewed" in v:
             raise ValueError(f"Form 990-PF {k} inputs must be a dict without its own reviewed flag.")
     kind = inputs["part5"].get("kind")
-    if (kind == "exempt_foreign") != bool(foreign):
+    if (kind == "exempt_foreign" and not foreign) or (foreign and kind == "domestic"):
         raise ValueError("Form 990-PF Part V kind exempt_foreign goes with a foreign foundation (foreign d1 or d2), "
-                         "and only with one.")
+                         "and a foreign foundation uses exempt_foreign or, claiming operating status, "
+                         "exempt_operating.")
     if kind == "exempt_operating" and not operating:
         raise ValueError("An exempt operating foundation (section 4940(d)(2)) is a private operating "
                          "foundation; set operating.")

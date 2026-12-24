@@ -16,6 +16,10 @@ being no more than the allocable interest (sections 246A(a) and 246A(e); i1120
 (c), was figured" -- ``line3_statement``). The amount entered is the part that
 would otherwise qualify under section 243(a)(1), 243(c) or 245(a) (the U.S.-source
 portion for a foreign payer; a RIC's notice amount under section 854(b)).
+Line 14 takes foreign dividends not reportable on lines 3, 6, 7, 8, 11, 12 or 13
+(qualification "line14_no_deduction" with a "provision" naming why no deduction is
+allowed), column (a) only, with ``line14_statement``; it lets a foreign payer's
+foreign-source remainder of a line 3 dividend tie to page 1 line 4.
 Other FSC, CFC, section
 250, and other special categories require source workpapers and are refused
 here, except section 250 which is supplied by the bounded Form 8993 calculator
@@ -65,8 +69,12 @@ def _line3_row(row, ownership, qualification):
     if ownership >= 50:
         raise refuse('Form 1120 Schedule C', '3', "Stock owned 50% or more isn't portfolio stock (section 246A(c)(2)).", 'Move the dividend to its own line; section 246A applies only to portfolio stock.')
     d = row["debt_financed"]
-    if type(d) is not dict or set(d) != {"average_indebtedness_percent", "allocable_interest"}:
-        raise refuse('Form 1120 Schedule C', '3', "Schedule C line 3 needs the average indebtedness percentage and the interest deduction allocable to the dividend.", 'Give debt_financed with average_indebtedness_percent (0-100) and allocable_interest.')
+    if type(d) is not dict or set(d) != {"average_indebtedness_percent", "allocable_interest", "payer"}:
+        raise refuse('Form 1120 Schedule C', '3', "Schedule C line 3 needs the payer, the average indebtedness percentage and the interest deduction allocable to the dividend.", 'Give debt_financed with payer (domestic, foreign_245a or ric), average_indebtedness_percent (0-100) and allocable_interest.')
+    if d["payer"] not in ("domestic", "foreign_245a", "ric"):
+        raise refuse('Form 1120 Schedule C', '3', "Schedule C line 3 payer must be domestic, foreign_245a or ric.", 'Name the payer: a domestic corporation, a foreign corporation under section 245(a), or a RIC.')
+    if d["payer"] == "foreign_245a" and ownership < 10:
+        raise refuse('Form 1120 Schedule C', '3', "A section 245(a) dividend needs at least 10% ownership, as on lines 6 and 7.", 'Move the dividend to line 14 if no deduction is allowed.')
     try:
         aip = Decimal(str(d["average_indebtedness_percent"]))
     except Exception:
@@ -80,7 +88,7 @@ def _line3_row(row, ownership, qualification):
     full = _cent(amount * rate)
     reduced = _cent(amount * rate * (Decimal("100") - aip) / Decimal("100"))
     reduction = min(full - reduced, interest)
-    return {"source_id": row["source_id"], "amount": amount, "twenty_percent_owned": twenty,
+    return {"source_id": row["source_id"], "payer": d["payer"], "amount": amount, "twenty_percent_owned": twenty,
             "rate": rate, "average_indebtedness_percent": aip, "allocable_interest": interest,
             "reduction": reduction, "deduction": full - reduction}
 
@@ -99,17 +107,18 @@ def compute(*, workpaper, line28, line4_dividends, nol_deduction="0.00",
     rows = workpaper["dividends"]
     if type(rows) is not list:
         raise refuse('Form 1120 Schedule C', 'n/a', "Form 1120 Schedule C dividends must be a list of reviewed entries.", 'Give the Schedule C dividends as a list of reviewed dividend entries.')
-    line_a = {key: ZERO for key in ("1", "2", "3", "4", "5", "6", "7", "8", "10", "11", "12", "13")}
-    line3_rows = []
+    line_a = {key: ZERO for key in ("1", "2", "3", "4", "5", "6", "7", "8", "10", "11", "12", "13", "14")}
+    line3_rows, line14_rows = [], []
     seen = set()
     for index, row in enumerate(rows, 1):
         fields = {"line", "amount", "ownership_percent", "holding_period_met", "source_id",
                   "qualification", "consolidated_return_member", "reviewed"}
-        extra = {"debt_financed"} if type(row) is dict and row.get("line") == "3" else set()
+        extra = ({"debt_financed"} if type(row) is dict and row.get("line") == "3"
+                 else {"provision"} if type(row) is dict and row.get("line") == "14" else set())
         if type(row) is not dict or set(row) != fields | extra or row["reviewed"] is not True:
             raise refuse('Form 1120 Schedule C', 'n/a', f"Schedule C dividend {index} needs reviewed source, ownership and holding-period details.", 'Review each Schedule C dividend row and set all source, ownership and holding-period fields.')
         if type(row["line"]) is not str or row["line"] not in line_a:
-            raise refuse('Form 1120 Schedule C', '1', "Only Schedule C dividend lines 1-8 and 10-13 are supported.", 'Move each dividend to a supported line: 1-8 or 10-13.')
+            raise refuse('Form 1120 Schedule C', '1', "Only Schedule C dividend lines 1-8 and 10-14 are supported.", 'Move each dividend to a supported line: 1-8 or 10-14.')
         if type(row["holding_period_met"]) is not bool or row["holding_period_met"] is not True:
             raise refuse('Form 1120 Schedule C', 'n/a', "Schedule C dividends require review that the section 243 holding-period test is met.", 'Confirm that the section 243 holding-period test is met for each dividend.')
         ownership = Decimal(str(row["ownership_percent"]))
@@ -124,6 +133,12 @@ def compute(*, workpaper, line28, line4_dividends, nol_deduction="0.00",
             raise refuse('Form 1120 Schedule C', '2', "Schedule C line 2 requires at least 20% ownership.", 'Check the entry meets: at least 20% ownership.')
         if row["line"] == "3":
             line3_rows.append(_line3_row(row, ownership, qualification))
+        if row["line"] == "14":
+            provision = row["provision"]
+            if qualification != "line14_no_deduction" or type(provision) is not str or not provision.strip():
+                raise refuse('Form 1120 Schedule C', '14', "Schedule C line 14 needs a reviewed foreign dividend with the provision under which no deduction is allowed.", 'Mark the dividend line14_no_deduction and name the provision (for example section 245A(e) hybrid dividend or the U.S.-source rule of section 245(a)).')
+            line14_rows.append({"source_id": row["source_id"], "amount": _amount(row["amount"], "line 14 dividend"),
+                                "provision": provision.strip()})
         if row["line"] == "4" and (not ownership < 20 or qualification != "section244_eligible_public_utility_preferred"):
             raise refuse('Form 1120 Schedule C', '4', "Schedule C line 4 requires under-20% ownership and a qualified section 244 public-utility preferred dividend.", 'Check the entry meets: under-20% ownership and a qualified section 244 public-utility preferred dividend.')
         if row["line"] == "5" and (not ownership >= 20 or qualification != "section244_eligible_public_utility_preferred"):
@@ -172,7 +187,7 @@ def compute(*, workpaper, line28, line4_dividends, nol_deduction="0.00",
              "6": line_a["6"] * Decimal("0.50"),
              "7": line_a["7"] * Decimal("0.65"),
              "8": line_a["8"],
-             "10": line_a["10"], "11": line_a["11"], "12": line_a["12"], "13": line_a["13"]}
+             "10": line_a["10"], "11": line_a["11"], "12": line_a["12"], "13": line_a["13"], "14": ZERO}
     col_c = {key: value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
              for key, value in col_c.items()}
     reported_nol = _amount(nol_deduction, "line 29a NOL deduction")
@@ -185,6 +200,7 @@ def compute(*, workpaper, line28, line4_dividends, nol_deduction="0.00",
         return {"form": "1120 Schedule C", "line1a": line_a["1"], "line1c": col_c["1"],
                 "line2a": line_a["2"], "line2c": col_c["2"],
                 "line3a": line_a["3"], "line3c": col_c["3"], "line3_statement": line3_rows,
+            "line14a": line_a["14"], "line14_statement": line14_rows,
                 "line4a": line_a["4"], "line4c": col_c["4"],
                 "line5a": line_a["5"], "line5c": col_c["5"],
                 "line6a": line_a["6"], "line6c": col_c["6"],
@@ -262,6 +278,7 @@ def compute(*, workpaper, line28, line4_dividends, nol_deduction="0.00",
     return {"form": "1120 Schedule C", "line1a": line_a["1"], "line1c": col_c["1"],
             "line2a": line_a["2"], "line2c": col_c["2"],
             "line3a": line_a["3"], "line3c": col_c["3"], "line3_statement": line3_rows,
+            "line14a": line_a["14"], "line14_statement": line14_rows,
             "line4a": line_a["4"], "line4c": col_c["4"],
             "line5a": line_a["5"], "line5c": col_c["5"],
             "line6a": line_a["6"], "line6c": col_c["6"],

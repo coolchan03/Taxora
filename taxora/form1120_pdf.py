@@ -107,6 +107,8 @@ _SCHEDULE_C_FIELDS = {
     # Line 3: column (a) is f2_7 (x 389) and column (c) f2_9 (x 504) by widget rectangle; column (b)
     # ("see instructions") stays blank.
     "line3a": "w8", "line3c": "w9",
+    # Line 14 column (a) is f2_40 (x 389) = p2:w42; no deduction in column (c).
+    "line14a": "w42",
     "line4a": "w10", "line4c": "w12",
     "line5a": "w13", "line5c": "w15",
     "line6a": "w16", "line6c": "w18",
