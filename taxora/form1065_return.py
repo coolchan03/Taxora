@@ -41,6 +41,7 @@ from .form1065_schedule_b10 import question_10
 from .form1065_schedule_k_print import CAPTIONS as K_CAPTIONS, analysis, schedule_k
 from .form1065_schedule_print import schedule_l_print, schedule_m1_print, schedule_m2_print
 from .individual_payroll import WorkpaperError, guided
+from .diagnostics import DiagnosticError
 from .money import money
 from .partnership_workpapers import allocate
 from . import partnership_199a_statement as qbi_statement
@@ -1012,7 +1013,14 @@ def build(q, *, tax_year=2025):
     else:
         k2k3_notes.append("Whether Schedules K-2 and K-3 are required (domestic filing exception) is not given.")
     met = k2k3 is not None and k2k3["exception_met"]
-    k2k3_parts = _k2k3_parts(q, partners, result) if "k2" in q else None
+    try:
+        k2k3_parts = _k2k3_parts(q, partners, result) if "k2" in q else None
+    except (WorkpaperError, DiagnosticError):
+        raise
+    except (TypeError, ValueError) as exc:
+        # Some K-3 part modules raise a plain error; give it the form, line and fix every refusal carries.
+        raise guided("Schedules K-2 and K-3 (Form 1065)", "k2", f"Schedule K-2/K-3: {exc}",
+            "Correct the k2 input the message names.") from None
     if k2k3_parts is not None:
         k2k3_notes.append("Schedules K-2 and K-3 Parts II, III, V and VI are figured where given; the "
                           "other parts (I, IV and VII-XIII) are entered or not built.")
