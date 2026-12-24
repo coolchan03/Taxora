@@ -129,6 +129,7 @@ def _worksheet(rows, key, due, unpaid, queue):
 
 def annualize(*, line38, line41=(0, 0, 0, 0), line44=(0, 0, 0, 0), line2, line8):
     """Step 6, lines 38-56, by column A-D."""
+    require_state_package("IL")
     l, cols, prior56, prev55 = {}, "ABCD", ZERO, ZERO
     b38, b41, b44 = _four("line 38", line38), _four("line 41", line41), _four("line 44", line44)
     for i, c in enumerate(cols):
