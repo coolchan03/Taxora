@@ -75,3 +75,16 @@ class SC2210(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(release_scope.states_active(), "state packages off")
+class SC2210OnSC1041(unittest.TestCase):
+    def test_fiduciary_return(self):
+        from taxora.state_sc_sc1041 import compute_sc1041
+        base = dict(federal_taxable_income="200000", reviewed=True)
+        plain = compute_sc1041(**base)
+        r = compute_sc1041(**base, sc2210={})
+        self.assertEqual(r["sc2210"]["1"], plain["13"])
+        self.assertEqual((r["19"], r["20"]), (r["sc2210"]["26"], plain["20"] + r["sc2210"]["26"]))
+        with self.assertRaisesRegex(ValueError, "not both"):
+            compute_sc1041(**base, payments={"19": "5"}, sc2210={})

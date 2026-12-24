@@ -9,7 +9,7 @@ Readings: percentages have two significant digits as the instructions show, and 
   The ratio of Part V has two decimals of a percent and is between 0 and 100. Penalties reduce an overpayment.
 Refused: unreviewed input, more than eight beneficiaries (five nonresident), nonresidents without Part III, a Part III on a resident return without
   nonresident beneficiaries, credits above lines 8 and 9, a credit to 2026 above the overpayment.
-Entered, not computed: SC4972, I-335, SC1040TC, SC2210, line 3 (with the 44% capital gain deduction), Part I amounts.
+Entered, not computed: SC4972, I-335, SC1040TC, SC2210 (unless given as sc2210, state_sc_2210), line 3 (with the 44% capital gain deduction), Part I amounts.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -45,7 +45,7 @@ def _percent(v):
 
 
 def compute_sc1041(*, residency="resident", federal_taxable_income="0", exemption=0, principal_modifications="0", adjustments=None,
-                   beneficiaries=(), fiduciary_income=0, south_carolina_sources=None, undistributed_gain="0", taxes=None, payments=None, reviewed=False):
+                   beneficiaries=(), fiduciary_income=0, south_carolina_sources=None, undistributed_gain="0", taxes=None, payments=None, sc2210=None, reviewed=False):
     require_state_package("SC")
     p = "South Carolina SC1041"
     if not reviewed:
@@ -126,6 +126,16 @@ def compute_sc1041(*, residency="resident", federal_taxable_income="0", exemptio
     s["12"] = f("dft")
     s.total("13", "11 12")
     s.typed(payments, "14a 14b 15a 15b 18a 18b 19 21", label="payment line")
+    form2210 = None
+    if sc2210 is not None:
+        from taxora.state_sc_2210 import compute_sc2210
+        given = {**sc2210}
+        if set(given) & {"line1", "line2", "line5"}:
+            raise ValueError("South Carolina SC2210 takes its tax and withholding from this SC1041.")
+        if s("19"):
+            raise ValueError(f"{p} line 19: enter the penalty or the SC2210, not both.")
+        form2210 = compute_sc2210(line1=s["13"], line5=s("14b"), **given)
+        s["19"] = form2210["penalty"]
     s.total("14", "14a 14b")
     s.total("15", "15a 15b")
     s.total("16", "14 15")
@@ -135,4 +145,9 @@ def compute_sc1041(*, residency="resident", federal_taxable_income="0", exemptio
     if s("21") > s["17"]:
         raise ValueError(f"{p} line 21 cannot be more than the overpayment.")
     s.total("22", "17 -21")
-    return {**s, **a, **b, **c, **f}
+    return {**s, **a, **b, **c, **f, **({"sc2210": form2210} if form2210 else {})}
+
+
+from taxora.state_sc_sc1040 import ENTRY_TABLES as _SC1040_TABLES  # noqa: E402
+
+ENTRY_TABLES = {**ENTRY_TABLES, "sc2210": _SC1040_TABLES["sc2210"]}

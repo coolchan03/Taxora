@@ -11,7 +11,7 @@ Sources (pinned in data/ok-2025-sources-sha256.json): 511-Pkt-2025.pdf (form pag
   Schedule A lines 5 and 6: at most $10,000 of government and other retirement income together for each person.
 Refused: unreviewed input, unknown status, both spouses' limits exceeded, itemized amounts without electing them, refund uses above the overpayment.
 Entered, not computed: Schedule A-C amounts, credits from other forms, the 511-EIC figure, delinquency penalty and interest, and estimated-tax
-interest unless Form OW-8-P is given as ow8p (state_ok_ow8p; Form 511 only).
+interest unless Form OW-8-P is given as ow8p (state_ok_ow8p).
 Donations (H) are entered as the line 36 total. Amended-return explanations (511-I / 511-NR-H) print blank.
 """
 from decimal import Decimal
@@ -60,6 +60,20 @@ def _earned(l, agi, state_agi):
     l["g5"], l["g6"], l["g3"] = state_agi, agi, _percent(state_agi, agi)
     l["g4"] = whole(l["g2"] * l["g3"] / 100)
     return l["g4"]
+
+
+def _uet(p, l, ow8p, tax, credits, withholding, payments):
+    """Line 40 from Form OW-8-P when it is given."""
+    if ow8p is None:
+        return
+    from taxora.state_ok_ow8p import compute_ow8p
+    given = {**ow8p}
+    if set(given) & {"line1", "line2", "line5", "payments_total"}:
+        raise ValueError(f"Oklahoma OW-8-P takes its tax, credits, withholding and payments from this {p}.")
+    if l["40"]:
+        raise ValueError(f"{p} line 40: enter the interest or the OW-8-P, not both.")
+    l["ow8p"] = compute_ow8p(line1=tax, line2=credits, line5=withholding, payments_total=payments, **given)
+    l["40"] = l["ow8p"]["penalty"]
 
 
 def _finish(p, l, balance):
@@ -114,16 +128,7 @@ def compute_511(l, filing_status, exemptions, itemize, ow8p):
     l["18"] = max(ZERO, l["14"] - l["15"] - l["16"] - l["17"])
     l["20"] = l["18"] + l["19"]
     l["28"] = _earned(l, l["1"], l["7"])
-    if ow8p is not None:
-        from taxora.state_ok_ow8p import compute_ow8p
-        given = {**ow8p}
-        if set(given) & {"line1", "line2", "line5", "payments_total"}:
-            raise ValueError("Oklahoma OW-8-P takes its tax, credits, withholding and payments from this Form 511.")
-        if l["40"]:
-            raise ValueError(f"{p} line 40: enter the interest or the OW-8-P, not both.")
-        credits = l["15"] + l["16"] + l["17"] + total(l, *(str(n) for n in range(24, 30)))
-        l["ow8p"] = compute_ow8p(line1=l["14"], line2=credits, line5=l["21"], payments_total=l["22"] + l["23"], **given)
-        l["40"] = l["ow8p"]["penalty"]
+    _uet(p, l, ow8p, l["14"], l["15"] + l["16"] + l["17"] + total(l, *(str(n) for n in range(24, 30))), l["21"], l["22"] + l["23"])
     _finish(p, l, "20")
 
 
@@ -155,8 +160,8 @@ def _limits(p, l, people, joint, suffix):
        "19 credit for tax paid to another state 511 tx; 20 other credits 511 cr; 22 use tax; 24 withholding; 25 estimated payments; 26 extension payment; "
        "27 form 578 credit; 29 homeschool credit; 30 paid with original return; 32 earlier overpayment; 35 applied to 2026; 36 donations; "
        "40 estimated tax interest; 41a delinquent penalty; 41b delinquent interest", signed="1 2", filing_status=REQUIRED, residency="nonresident",
-       exemptions=1, itemize=False, nonresident_military=False)
-def compute_511nr(l, filing_status, residency, exemptions, itemize, nonresident_military):
+       exemptions=1, itemize=False, nonresident_military=False, ow8p=None)
+def compute_511nr(l, filing_status, residency, exemptions, itemize, nonresident_military, ow8p):
     require_state_package("OK")
     p = "Oklahoma Form 511-NR"
     if filing_status not in STATUSES:
@@ -186,6 +191,7 @@ def compute_511nr(l, filing_status, residency, exemptions, itemize, nonresident_
     l["21"] = max(ZERO, l["18"] - l["19"] - l["20"])
     l["23"] = l["21"] + l["22"]
     l["28"] = _earned(l, l["2"], l["6"])
+    _uet(p, l, ow8p, l["18"], l["19"] + l["20"] + total(l, *(str(n) for n in range(27, 30))), l["24"], l["25"] + l["26"])
     _finish(p, l, "23")
     l["31c"] = l["31"]
 

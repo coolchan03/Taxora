@@ -59,3 +59,17 @@ class ND1UT(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(release_scope.states_active(), "state packages off")
+class ND1RefundLessInterest(unittest.TestCase):
+    def test_interest_reduces_the_refund(self):
+        from taxora.state_nd_nd1 import compute_nd1
+        base = dict(filing_status="single", federal_agi="400000", federal_taxable_income="380000", reviewed=True)
+        tax = compute_nd1(**base)["25"]
+        r = compute_nd1(**base, withholding=str(tax + 100), estimate_interest="30")
+        self.assertEqual((r["29"], r["32"], r["36"]), (100, 70, 0))
+        r = compute_nd1(**base, withholding=str(tax + 100), estimate_interest="130")
+        self.assertEqual((r["32"], r["36"]), (0, 30))
+        with self.assertRaisesRegex(ValueError, "34 and 35"):
+            compute_nd1(**base, withholding=str(tax + 100), penalty_interest="5")
