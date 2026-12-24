@@ -69,3 +69,18 @@ class Form1120SLine24d(unittest.TestCase):
             rebuild(q)
         q["page1"]["elective_payment_3800"] = "400"
         self.assertEqual(str(rebuild(q)["form3800_part3"]["totals"]["6"]["h"]), "400.00")
+
+
+class Form1120SLine24c(unittest.TestCase):
+    def test_line_24c_ties_to_form_4136(self):
+        # The HOA fuel sample's Form 4136 credit is 66.90 (tests/test_hoa_4136.py).
+        from test_form1120s_return import ats5, rebuild
+        from tests.test_hoa_4136 import fuel_sample
+        q = ats5()
+        q["form_4136"] = fuel_sample()["form_4136"]
+        with self.assertRaises(WorkpaperError):    # line 24c is 0 in the ATS scenario
+            rebuild(q)
+        q["page1"]["fuel_credit"] = "66.90"
+        self.assertEqual(str(rebuild(q)["form_4136"]["total"]), "66.90")
+        del q["form_4136"]
+        self.assertTrue(any("Form 4136" in i for i in rebuild(q)["open_items"]))
