@@ -1190,7 +1190,7 @@ def build(q, *, tax_year=2025):
     if tax_year == 2024:
         # The inputs below follow 2025 forms, instructions or revisions (added 2026-12-24 and before) and
         # haven't been checked against the 2024 ones, so a 2024 return refuses them rather than apply 2025 rules.
-        blocked = sorted(set(q) & {"k2k3_exception", "k2", "self_employment_worksheet",
+        blocked = sorted(set(q) & {"k2", "self_employment_worksheet",
                                    "form8825", "schedule_d", "depreciation", "form4562_amortization",
                                    "header_print", "schedule_m3", "form_8916a", "form_8996", "form_8804",
                                    "form_8990", "aar_imputed_underpayment", "form3800_part3", "form_8697",
@@ -1401,6 +1401,10 @@ def build(q, *, tax_year=2025):
     k2k3 = None
     k2k3_notes = []
     if "k2k3_exception" in q:
+        if type(q["k2k3_exception"]) is dict and q["k2k3_exception"].get("tax_year") != tax_year:
+            raise guided("Schedules K-2 and K-3 (Form 1065)", "domestic filing exception",
+                "The domestic filing exception's tax year must be the return's.",
+                f"Set k2k3_exception tax_year to {tax_year}.")
         k2k3 = domestic_filing_exception(q["k2k3_exception"])
         if {p["partner_id"] for p in q["k2k3_exception"]["partners"]} != partners:
             raise guided("Schedule K (Form 1065)", "16b",
@@ -1472,7 +1476,7 @@ def build(q, *, tax_year=2025):
                 f"Give Schedule K line {line} from one input only; remove it from coded_lines or from the other input that supplies it.")
         se_totals[line] = total
     k_model, notes = schedule_k_from_allocation(result, _need(q, "schedule_k_other_lines", dict),
-                                                {"16b": True} if met else None, se_totals,
+                                                {"16b": True} if met and tax_year == 2025 else None, se_totals,
                                                 _line_types(_flat_codes(q, with_types=True)), tax_year=tax_year)
     notes = notes + k2k3_notes
     k_values = k_model["values"]

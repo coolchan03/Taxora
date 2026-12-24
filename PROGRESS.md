@@ -2185,3 +2185,13 @@ Where to pick up:
 - Form 2553 (`taxora/form2553.py`): election deadline, late-election window, consents, natural business year 25-percent test and ownership tax year (Rev. Proc. 2006-46); sources in the niche manifest.
 - Form 8752 (Rev. December 2025) required payment or refund under section 7519 and the Form 8716 deadline (`taxora/form8752.py`, `tests/test_form8752.py`).
 - Android device test: the keyboard step waits up to 5 seconds for the typed client number and sends it once more if it didn't arrive (CI failed on an empty field after the other steps passed; changed test noted here).
+
+## 2026-12-24: 2024 domestic filing exception (Schedules K-2/K-3, Form 1065)
+- taxora/k2k3_filing_exception.py now takes tax year 2024, read from i1065s23--2024.pdf and compared with 2025:
+  criterion 2 (f) is "S corporations with a sole shareholder" (reviewed fact sole_shareholder), there is no (h)
+  domestic-partnership partner, and a request after the 1-month date gets Schedule K-3 by the later of the Form 1065
+  filing date and 1 month after the request. Criteria 1, 3 and 4 read the same.
+- form1065_return.py allows k2k3_exception for 2024 (its tax_year must match the return); the 2024 Schedule K has no
+  16b box, so nothing is checked there. Schedules K-2/K-3 amounts (k2) stay refused for 2024.
+- Changed test: tests/test_k2k3_filing_exception.py test_entity_level_refusals now expects the 2023 refusal message
+  ("Only the 2024 and 2025") instead of a 2024 refusal; new tests test_2024_rules and test_2024_domestic_filing_exception.

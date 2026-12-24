@@ -1183,6 +1183,16 @@ class K2PlainErrors(unittest.TestCase):
 
 
 class Year2024Refuses2025Inputs(unittest.TestCase):
+    def test_2024_domestic_filing_exception(self):
+        q = return_input()
+        q["k2k3_exception"] = dict(k2k3(), tax_year=2024, form1065_filing_date="2025-03-14")
+        for p in q["k2k3_exception"]["partners"]:
+            p["k1_furnished_date"] = p["notified_date"] = "2025-03-10"
+        out = build(q, tax_year=2024)
+        self.assertFalse(any("K-2" in i and "exception" in i.lower() for i in out["open_items"]))
+        with self.assertRaisesRegex(WorkpaperError, "tax year must be the return's"):
+            build(dict(q, k2k3_exception=k2k3()), tax_year=2024)
+
     def test_2025_pinned_inputs_are_refused_for_2024(self):
         q = return_input()
         q["form_8697"] = {}
