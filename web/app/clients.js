@@ -4,7 +4,8 @@ import { clearDrafts } from "./entry.js";
 
 const password = (autocomplete) => h("input", { type: "password", autocomplete, autocapitalize: "off", spellcheck: "false" });
 const text = (name) => h("input", { name, autocomplete: "off" });
-const go = (hash) => { if (location.hash === hash) dispatchEvent(new HashChangeEvent("hashchange")); else location.hash = hash; };
+// On the web this screen lives at #stored (app.js).
+const go = (to) => { const hash = to === "#clients" && window.taxora.home === "#start" ? "#stored" : to; if (location.hash === hash) dispatchEvent(new HashChangeEvent("hashchange")); else location.hash = hash; };
 
 // Labels are the user's own reminder for a locked file. They are not encrypted.
 const LABELS = "taxora-labels";

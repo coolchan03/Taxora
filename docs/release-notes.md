@@ -1,4 +1,8 @@
-# Taxora 1.0.9 release notes
+# Taxora 1.0.10 release notes
+
+## 1.0.10 (2026-12-24)
+- Web: an address or bookmark ending in #clients now opens the Return screen instead of the old client screen.
+- Web: an update can no longer keep the previous version's files from the browser cache.
 
 ## 1.0.9 (2026-12-24)
 Tax year 2025 federal remains the supported scope.

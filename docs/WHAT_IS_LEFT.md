@@ -1,7 +1,7 @@
 # What is left to do
 
 Written 2026-12-23, when work was paused. Listed in the owner's priority order.
-Latest release: **v1.0.9** (Windows, web, Android).
+Latest release: **v1.0.10** (Windows, web, Android).
 
 ## 0. First, when work resumes
 

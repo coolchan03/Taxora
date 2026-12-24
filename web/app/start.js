@@ -48,7 +48,7 @@ export async function startView(root) {
     h("div", { class: "grid" }, field("Saved file (.taxora)", file), passwordField("Password, if the file has one", secret)),
     h("div", { class: "actions" }, open), openOut));
   if (data.files.length) {
-    root.append(h("p", null, h("a", { href: "#clients", class: "link" }, `Returns stored in this browser by an earlier version (${data.files.length})`)));
+    root.append(h("p", null, h("a", { href: "#stored", class: "link" }, `Returns stored in this browser by an earlier version (${data.files.length})`)));
   }
 }
 

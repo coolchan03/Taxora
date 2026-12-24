@@ -10,7 +10,7 @@ import { moreView } from "./more.js";
 const ANDROID = location.hostname === "appassets.androidplatform.net";
 const FIRST = ANDROID ? ["clients", "Clients", clientsView] : ["start", "Return", startView];
 // Reachable by address only: returns an earlier version stored in this browser.
-const HIDDEN = ANDROID ? [] : [["clients", "Stored returns", clientsView]];
+const HIDDEN = ANDROID ? [] : [["stored", "Stored returns", clientsView]]; // not "clients": old bookmarks must land on Return
 const VIEWS = [FIRST, ["entry", "Entry", entryView], ["print", "Print", printView], ["calc", "1040", calcView], ["more", "More", moreView]];
 const main = document.getElementById("main");
 const nav = document.getElementById("nav");

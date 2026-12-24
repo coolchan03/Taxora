@@ -94,7 +94,7 @@ async function go(page, view) {
 async function clientsAndEntry(browser) {
   for (const size of ["phone", "desktop"]) {
     const { context, page } = await open(browser, size);
-    await go(page, "clients");
+    await go(page, "stored");
     await page.fill("[name=number]", "C-100");
     await page.fill("[name=password]", "short");
     await page.fill("[name=password2]", "short");
@@ -120,7 +120,7 @@ async function clientsAndEntry(browser) {
     // Reload: locked again, wrong password refused, right one brings the entry back.
     await page.reload();
     await page.waitForSelector("body[data-ready]", { timeout: 180000 });
-    await go(page, "clients");
+    await go(page, "stored");
     await page.waitForSelector("#client-list");
     await shot(page, `clients-locked-${size}`);
     await page.fill("#client-list input[type=password]", "wrong password");
@@ -139,7 +139,7 @@ async function clientsAndEntry(browser) {
     assert.equal(await page.getAttribute('[name="1040:p1:1z"]', "aria-invalid"), "true");
     await shot(page, `entry-problem-${size}`);
     // Export, delete, import the same file.
-    await go(page, "clients");
+    await go(page, "stored");
     await page.waitForSelector("#client-list");
     await shot(page, `clients-unlocked-${size}`);
     const [download] = await Promise.all([page.waitForEvent("download"), page.click("text=Export encrypted file")]);
@@ -166,7 +166,7 @@ async function clientsAndEntry(browser) {
     }
     // A second tab may not write.
     const other = await context.newPage();
-    await other.goto(ORIGIN + "/#clients");
+    await other.goto(ORIGIN + "/#stored");
     await other.waitForSelector("body[data-ready]", { timeout: 180000 });
     assert.match(await other.textContent("main"), /open in another tab/);
     await context.close();
@@ -178,8 +178,10 @@ async function onePerson(browser) {
   for (const size of ["phone", "desktop"]) {
     const { context, page } = await open(browser, size);
     // No password and no client number before starting.
-    await go(page, "start");
+    await go(page, "clients"); // an old bookmark
     await page.waitForSelector("#start-return");
+    assert.equal(await page.locator("#create-client").count(), 0);
+    await go(page, "start");
     assert.equal(await page.locator("[name=number]").count(), 0);
     await page.click("#start-return");
     await page.waitForSelector('[name="1040:p1:1z"]', { timeout: 60000 });
@@ -204,7 +206,7 @@ async function onePerson(browser) {
     await page.reload();
     await page.waitForSelector("body[data-ready='1']", { timeout: 180000 });
     assert.equal(await page.locator("#open-return").count(), 0);
-    assert.equal(await page.locator('a[href="#clients"]').count(), 0);
+    assert.equal(await page.locator('a[href="#stored"]').count(), 0);
     for (const [kind, secret] of [["plain", ""], ["locked", "correct horse battery"]]) {
       await go(page, "start");
       await page.setInputFiles("[name=saved-file]", files[kind]);
@@ -221,7 +223,7 @@ async function onePerson(browser) {
 async function printing(browser) {
   for (const size of ["phone", "desktop"]) {
     const { context, page } = await open(browser, size);
-    await go(page, "clients");
+    await go(page, "stored");
     await fillClient(page);
     await page.fill('[name="1040:p1:1z"]', "120000");
     await page.click("#save-screen");
@@ -246,7 +248,7 @@ async function offline(browser) {
   await context.setOffline(true);
   await page.reload();
   await page.waitForSelector("body[data-ready='1']", { timeout: 180000 });
-  await go(page, "clients");
+  await go(page, "stored");
   await fillClient(page);
   await context.close();
   console.log("ok reload and client creation work offline");
@@ -379,7 +381,7 @@ async function gridsAndPreview(browser) {
   for (const [size, scheme] of [["phone", "light"], ["desktop", "dark"], ["tablet", "light"], ["desktop", "light"]]) {
     const { context, page } = await open(browser, size, { colorScheme: scheme });
     const tag = `${size}-${scheme}`;
-    await go(page, "clients");
+    await go(page, "stored");
     await fillClient(page);
     await page.selectOption("[name=form]", "grid:w2");
     await page.waitForSelector(".gridview");
@@ -440,7 +442,7 @@ async function gridsAndPreview(browser) {
 async function sectionGAndK1s(browser) {
   for (const size of ["phone", "desktop"]) {
     const { context, page } = await open(browser, size);
-    await go(page, "clients");
+    await go(page, "stored");
     await fillClient(page);
     await page.selectOption("[name=form]", "6765");
     await page.click("#section-g > summary");

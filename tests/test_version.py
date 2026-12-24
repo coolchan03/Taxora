@@ -8,7 +8,7 @@ VERSION_FILE = ROOT / "taxora" / "__version__.py"
 PYPROJECT = ROOT / "pyproject.toml"
 RELEASE_NOTES = ROOT / "docs" / "release-notes.md"
 LAUNCHER = ROOT / "Launch_Taxora.cmd"
-SPEC = ROOT / "packaging" / "taxora-1.0.9.spec"
+SPEC = ROOT / "packaging" / "taxora-1.0.10.spec"
 
 
 def _version_from_file():
