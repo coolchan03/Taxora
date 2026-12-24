@@ -1,4 +1,4 @@
-"""Colorado 2025 Form DR 0105, fiduciary income tax return, with Schedules B, E and F.
+"""Colorado 2025 Form DR 0105, fiduciary income tax return, with Schedules B, C, D, E and F.
 
 Source (pinned in data/co-2025-sources-sha256.json): DR0105_2025.pdf (DR 0105 (09/03/25), filing guide, line
 instructions and the form in one file).
@@ -9,14 +9,18 @@ instructions and the form in one file).
   Schedule E: 3 = 1 - 2, 4 = line 10, 5 = 3 + 4 (federal and Colorado columns), 6 = Colorado 5 / federal 5,
   7 = 4.4% of line 11, 8 = 7 x 6. Schedule F: 3 = 1 + 2, 4 = 3.47% of federal line 3, 6 = 4 x the Colorado line 3 /
   federal line 3 (nonresident and part-year), 7 = line 12, 8 = 4 (or 6) less 7, not below zero (line 13).
+  Schedule C: 7 = 1 to 6; 9 = 7 - 8 in each column; percentage = line 9 column 2 / column 1. Schedule D: column 4 =
+  the net adjustment times the resident beneficiary's Schedule B percentage; column 8 = column 6 x the Schedule C
+  percentage; column 9 = 4.4% of column 8 (withheld and paid on Form 104BEP).
   Round all amounts to the nearest dollar (form).
 Readings: Schedule B percentages, when left out, are each share over the total to two decimals; the Schedule E and F
   ratios are kept to four decimals of a percent; a negative line 11 gives no normal tax; a ratio is zero when the
   federal amount is zero or less.
 Refused: unreviewed input, Schedule E on a resident return, percentages above 100 in all, line 48 above line 47.
 Entered, not computed: lines 2, 3, 5, 6, Schedule F line 1, the credits on lines 15-18 and 21 and the payments and
-  credits on lines 23-42, penalty and interest. Not built: Schedules C and D (nonresident beneficiaries' Colorado
-  income and the 4.4% withholding), Schedule G line detail, printing and a screen.
+  credits on lines 23-42, penalty and interest. Not built: Schedule G line detail, printing and a screen.
+  Schedules C and D readings: the Schedule C percentage to two decimals (as Schedule B), between 0 and 100; the net
+  adjustment that Schedule D shares is page 1 line 8 (the instructions still say "line 6", an older numbering).
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -48,6 +52,43 @@ def _share(top, bottom, places="0.01"):
     if bottom <= 0:
         return ZERO
     return (Decimal(100) * top / bottom).quantize(Decimal(places), rounding=ROUND_HALF_UP)
+
+
+C_LINES = ("1", "2", "3", "4", "5", "6", "8")
+
+
+def schedules_c_d(*, schedule_c, net_adjustment, residents=(), nonresidents=()):
+    """Schedules C and D. schedule_c: lines 1-6 and 8 (expenses) as (federal, Colorado). net_adjustment: page 1 line 8.
+    residents: (federal fiduciary income, Schedule B percentage) for each resident beneficiary (columns 2 and 3).
+    nonresidents: each nonresident beneficiary's share of federal distributable net income (column 6).
+    """
+    require_state_package("CO")
+    out = {}
+    c = dict(schedule_c)
+    extra = set(c) - set(C_LINES)
+    if extra:
+        raise ValueError(f"{_P} Schedule C: unknown lines {sorted(extra)}.")
+    for k in C_LINES:
+        fed, co = c.get(k, (0, 0))
+        out[f"C{k}_1"] = _amt(f"Schedule C line {k} column 1", fed, k != "8")
+        out[f"C{k}_2"] = _amt(f"Schedule C line {k} column 2", co, k != "8")
+    for col in ("1", "2"):
+        out[f"C7_{col}"] = sum((out[f"C{k}_{col}"] for k in ("1", "2", "3", "4", "5", "6")), ZERO)
+        out[f"C9_{col}"] = out[f"C7_{col}"] - out[f"C8_{col}"]
+    out["C_percent"] = min(max(_share(out["C9_2"], out["C9_1"]), ZERO), Decimal(100))
+    adj = _amt("net adjustment (page 1 line 8)", net_adjustment, True)
+    for i, (income, pct) in enumerate(residents, 1):
+        p = _amt(f"Schedule D resident {i} percentage", pct)
+        if p > 100:
+            raise ValueError(f"{_P} Schedule D: a percentage can't be above 100.")
+        out[f"D2_{i}"] = _amt(f"Schedule D resident {i} income", income, True)
+        out[f"D3_{i}"], out[f"D4_{i}"] = p, whole(adj * p / 100)
+    for i, dni in enumerate(nonresidents, 1):
+        out[f"D6_{i}"] = _amt(f"Schedule D nonresident {i} distributable net income", dni, True)
+        out[f"D7_{i}"] = out["C_percent"]
+        out[f"D8_{i}"] = whole(out[f"D6_{i}"] * out["C_percent"] / 100)
+        out[f"D9_{i}"] = whole(max(out[f"D8_{i}"], ZERO) * RATE)
+    return out
 
 
 def compute_co105(*, residency="resident", federal_taxable_income="0", modifications=None, beneficiaries=(),

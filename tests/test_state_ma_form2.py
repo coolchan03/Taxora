@@ -38,3 +38,30 @@ class Form2Tests(unittest.TestCase):
                    dict(lines={"42": "1", "45": "2"}), dict(lines={"59": "1"}), dict(lines={"7": "1"})):
             with self.subTest(kw=kw), self.assertRaises(ValueError):
                 compute_form2(**dict(dict(reviewed=True), **kw))
+
+
+@unittest.skipUnless(release_scope.states_active(), "state packages off")
+class ScheduleBTests(unittest.TestCase):
+    def test_gains_feed_form2(self):
+        # 12,000 interest and dividends less 1,000 U.S. interest = 11,000 (line 11); short-term 3,000 - 500 = 2,500
+        # (30); 36 = 13,500; 500 expense deduction -> 38 = 13,000; 39 = 11,000 to Form 2 line 14, 40 = 2,000 to line 23.
+        # Form 2: 21 = 11,000 -> printed row 10,950-11,000 = 549; 2,000 x 8.5% = 170; 41 = 719.
+        r = compute_form2(schedule_b_lines={"1": "8000", "2": "4000", "5": "1000", "12": "3000", "18": "500",
+                                            "37a": "500"}, reviewed=True)
+        self.assertEqual((r["B11"], r["B30"], r["B36"], r["B38"], r["14"], r["23"], r["22"], r["30"], r["41"]),
+                         (11000, 2500, 13500, 13000, 11000, 2000, 549, 170, 719))
+
+    def test_short_term_loss(self):
+        # A 3,500 short-term loss: 2,000 applied against interest (22), 1,500 carried to 2026 (25 and 41).
+        from taxora.state_ma_form2 import schedule_b
+        b = schedule_b(lines={"1": "5000", "18": "3500"})
+        self.assertEqual((b["21c"], b["22"], b["25"], b["41"], b["33"], b["39"], b["40"]),
+                         (-3500, 2000, -1500, 1500, 3000, 3000, 0))
+
+    def test_schedule_b_refusals(self):
+        from taxora.state_ma_form2 import schedule_b
+        for lines in ({"34": "2001"}, {"1": "100", "18": "50", "24": "60"}, {"29": "5"}, {"42": "1"}):
+            with self.subTest(lines=lines), self.assertRaises(ValueError):
+                schedule_b(lines=lines)
+        with self.assertRaises(ValueError):
+            compute_form2(lines={"14": "1"}, schedule_b_lines={}, reviewed=True)

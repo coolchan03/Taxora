@@ -174,6 +174,12 @@
       "url": "https://www.ftb.ca.gov/forms/2025/2025-541-d-instructions.html",
       "bytes": 39185,
       "sha256": "932eed56a273e929085ff5d76ab94f3247a689c33dbf083a4e7094575c758250"
+    },
+    {
+      "file": "2025-540nr-p-instructions.html",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-540nr-p-instructions.html",
+      "bytes": 110475,
+      "sha256": "2eb1ffb8d7c8f67440f562f99b4f7fcbea1c0b41b7af301c79825dce9ed00a12"
     }
   ]
 }

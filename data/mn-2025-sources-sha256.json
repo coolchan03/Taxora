@@ -150,6 +150,18 @@
       "url": "https://www.revenue.state.mn.us/sites/default/files/2026-07/m2-inst-25.pdf",
       "bytes": 1019706,
       "sha256": "dcf3c3fab1e292329c032adf44b5cf7b12c7d8639c2cd5dc391f22a82b968cf9"
+    },
+    {
+      "file": "m1mt-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2026-07/m1mt-25.pdf",
+      "bytes": 413194,
+      "sha256": "39c995f5566f97b3201dbe3a47a769af4d92b0da1c95778b08a03a3f61e13e91"
+    },
+    {
+      "file": "m1mtc-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2025-12/m1mtc-25.pdf",
+      "bytes": 366691,
+      "sha256": "4542d9225eaef3f61e985ecdbdc3996f509da34f4ced20c687ecbb4b9d7d5b38"
     }
   ]
 }

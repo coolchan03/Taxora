@@ -156,6 +156,12 @@
       "url": "https://www.mass.gov/doc/2025-form-2-instructions/download",
       "bytes": 462727,
       "sha256": "a355f59ba550dda8f48ecf61214517fedf15b9b6a529a7e31f1f1571dbecc578"
+    },
+    {
+      "file": "2025-form-2-schedule-b.pdf",
+      "url": "https://www.mass.gov/doc/2025-schedule-b-interest-dividends-and-certain-capital-gains-and-losses-0/download",
+      "bytes": 51245,
+      "sha256": "9d23c8ab0d968cfa5ae9f3c5e1a8f62ab768d40aef03d02617994d7d96698e70"
     }
   ]
 }
