@@ -591,15 +591,15 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     of $10 million or more, and the 1065's adjusted total assets, $35 million receipts and reportable
     entity partner tests) are the preparer's answer; the 1120-S return lists an open item at $10
     million of total assets without schedule_m3. The 1120-S schedule (Rev. December 2019) and its
-    instructions were downloaded from irs-pdf (current revision) and pinned in source_registry; the
-    reference archive manifest (data/irs-2025-pdf-sha256.json) doesn't list them yet, so Alex's
-    archive needs f1120ss3.pdf, i1120ss3.pdf and i1065s23--2025.pdf added and the manifest
-    regenerated.
+    instructions were downloaded from irs-pdf (current revision) and pinned in source_registry; since
+    2026-12-24 they are in data/irs-niche-2025-pdf-sha256.json with the other current-revision files
+    the code pins (i1065s23--2025.pdf was already in the main manifest), so Alex's archive needs those
+    PDFs fetched with scripts/fetch_pinned_references.py.
     (k) Form 8996 Part IV line 7 reads "Round up to two decimal places" on the printed form, taken as
     rounding up to the cent; the underpayment rate for each month is entered; lines 9, 12 and 14
     round half up to two places (Example 6). Form 8996 is joined to the Form 1120-S return
     (Schedule B question 15) and the Form 1065 return (question 25); its sources (f8996 Rev.
-    12-2021, i8996 Rev. 12-2024) also need adding to Alex's reference archive and manifest;
+    12-2021, i8996 Rev. 12-2024) are in the niche manifest;
     (p) Form 1120-S line 23c takes look-back interest from Forms 8697 and 8866 (`line23c_joined` in
     the page 1 chain); it isn't a section 1366(f) tax, so Schedule M-2 still sees only lines 23a and
     23b, and an open item asks for the interest in Schedule M-2 line 5 as a nondeductible expense
@@ -634,7 +634,7 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     (r) Schedule B-1 (Form 1120-S) (Rev. 12-2020, pinned as f1120ssb) is filled from the shareholders'
     K-1 items F2 and F3 when Schedule B question 3 is Yes (`taxora/form1120s_schedule_b1.py`); a
     grantor trust or QSST with an EIN-shaped column (d) number is refused (the instructions call for
-    the individual's SSN). The reference archive manifest needs f1120ssb.pdf added.
+    the individual's SSN). f1120ssb.pdf is in the niche manifest.
     Still open from S-1: (f) header items A, B, C, E, G, H and J (UI-LATER).
 
 S-2. **Partnership niche items (checklist 5.4, 5.6, 5.7): stopped partway on 2026-12-17.** Alex
@@ -1313,7 +1313,7 @@ STATE-NONE. **AK, NV, SD, WA, WY, NH: no resident income tax return built.** The
 S23-2025. **Fixed 2026-12-22.** `individual_schedules_2_3` refuses the reserved 2025 Schedule 2 line 10 and Schedule 3 line 6e.
 NICHE-3. **Niche batch 3 modules (2026-12-22).** Forms 4952, 1120-POL, 1120-SF, 1120-ND, 706-A, 706-QDT, 706-NA, 709-NA, 1041-ES, Schedule B (Form 990), 8868, 8892, 4768, 8840, 8854 (covered test) and 8282 are calculations from reviewed entries only: no PDF printing, entry screens or coverage-registry rows, and no run by a person. Judgment calls to confirm: Schedule B applies the "$1,000 may be disregarded" option in the General Rule; 706-A keeps percentages exact and rounds only dollar products; 706-NA rounds the line 6 apportionment half-up to the cent; 706-QDT lines 10-11 are entered, not recomputed. *Closes when:* a person has checked these against a filed or worked example and printing is built.
 
-NICHE-3B. **Sources for niche forms (2026-12-22).** Not pinned because irs.gov serves only a post-2025 revision: Forms 8805 and 8813 (Rev. December 2026), 8804 instructions (same), 8288 and instructions (Rev. January 2026), Form 56 (Rev. June 2026). Not found on irs.gov (tried irs-prior `--2025` and irs-pdf names): Form 4972 instructions, Form 8871, i8813. No third-party copy was used. *Closes when:* the owner supplies the 2025 revisions.
+NICHE-3B. **Sources for niche forms (2026-12-22).** Not pinned because irs.gov serves only a post-2025 revision: Form 8805 (Rev. December 2026; Form 8813 was found as Rev. December 2008 on 2026-12-24), 8804 instructions (same), 8288 and instructions (Rev. January 2026), Form 56 (Rev. June 2026). Not found on irs.gov (tried irs-prior `--2025` and irs-pdf names): Form 4972 instructions, Form 8871, i8813. No third-party copy was used. *Closes when:* the owner supplies the 2025 revisions.
 
 MI-UNVERIFIED. **Michigan 2025 MI-1040 (`state_mi_1040`) is UNVERIFIED.** *What it is:* bounded full-year resident lines 9-39. michigan.gov answers 403 (not evaded); taxformfinder.org also answered 403. Built from third-party copies that print 2025: https://www.incometaxpro.com/forms/2025/mi/mi-1040-form.pdf and https://www.incometaxpro.com/forms/2025/mi/mi-1040-instructions.pdf. Not pinned, not counted verified, never final. Not built: Schedules 1, W, NR, MI-1040CR, other-state credit computation, interest and penalty, amended returns, print mapping. *Closes when:* the official 2025 form and instructions are placed in the reference folder, checked line by line and pinned.
 
@@ -1356,7 +1356,7 @@ NC-5227. **Form 5227** (`taxora/form5227.py`): Parts I-VI and Schedule A Part I 
 NC-1120F. **Form 1120-F** (`taxora/form1120f.py`): page 1, Sections I-III, Schedules C, J, W from reviewed entries. *Open:* Schedules H, I, L, M, P, S, V, protective returns, treaty eligibility, the 246(b) worksheet (limited amount entered), printing. The 80% NOL limit is read from the 1120-C instructions' statement of the section 172 rule. *Closes when:* built and checked by a person.
 NICHE-4. **Niche international and remaining modules (2026-12-22).** `form1040ss`, `form1042`, `form8865`, `form5471`, `form8621`, `form8582cr`, `form3468`, `form4972`, `form1120fsc`, `form1120icdisc`, `form5884c`, `form1041a`, `form1065x`, `form8872`, `form5768`, `form8971`, `form8843`, `form8288` and the record checks in `disclosure_forms` work from reviewed entries only: no PDF printing, entry screens or coverage-registry rows, and no run by a person. Each is partial; the module docstring lists what is not built (notably: Forms 8865 and 5471 cover filer categories and a few schedules only; 8621 line 16f interest is entered; Schedule E and G style supporting schedules are entered). Judgment calls to confirm: 4972 line 20 is rounded to four places; 8582-CR takes the caller's tax function for lines 6, 15, 27 and 35; 8288, 56 and 8979 use the revisions in force during 2025 (Rev. 1-2023, 11-2022, 9-2025) rather than the later ones now served; weekend dates roll forward but legal holidays do not. *Closes when:* a person has checked these against worked examples, the instructions not read for the record-only forms are applied, and printing is built.
 
-NICHE-4B. **Niche rows still not built (2026-12-22).** Form 8813: irs.gov serves only Rev. December 2026 (tried irs-prior f8813--2018, 2019, 2021, 2022, 2023, 2025). Form 706 Schedule P (not pinned) and Form 8980: deferred by owner. *Closes when:* a 2025-era Form 8813 is supplied, and the owner lifts the deferrals.
+NICHE-4B. **Niche rows still not built (2026-12-22).** Form 8813: built 2026-12-24 from Rev. December 2008 (irs-prior f8813--2008.pdf, the last revision before Rev. December 2026; `taxora/form8813.py`). Form 706 Schedule P (not pinned) and Form 8980: deferred by owner. *Closes when:* a 2025-era Form 8813 is supplied, and the owner lifts the deferrals.
 ASM-1. **Corporate return packages (`taxora/corporate_books.py`, `python -m taxora --corporate-package FILE.json`, 2026-12-22).** Forms 1120-C, F, PC, REIT and RIC are assembled with Schedules L, M-1 and M-2, and 1120-L with its own Schedule L (that form prints no M-1 or M-2). Unbalanced or untied schedules are refused. *Judgment calls:* 1120-F M-1 line 10 is tied to Section II line 29 (the Rev. 12-2025 schedule does not name the line). The M-3 threshold is enforced only for 1120-C and 1120-PC, whose instructions were checked for it; confirm M-3 for REIT, RIC and F. *Open:* attached statements, Schedule M-3, official-form printing and screens, coverage-registry rows. 5227, 8865, 5471, the 990 family and 4626 are still not assembled. *Closes when:* a person has compared a worked return and the open items are built.
 
 ## Niche 2025 forms: entry screens and official-PDF printing

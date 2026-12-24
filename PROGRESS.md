@@ -2143,3 +2143,5 @@ Where to pick up:
 - No existing tests changed.
 - Schedule K-2/K-3 (Form 1120-S) Part I check boxes and Parts III Sections 1-2, IV, V, VI and VII joined to the Form 1120-S return through the Form 1065 modules (same printed layouts).
 - Schedule B-1 (Form 1120-S) filled from K-1 items F2 and F3 when Schedule B question 3 is Yes.
+- Form 8813 vouchers from the Rev. December 2008 form (the revision in use for 2025, found in irs-prior), one per installment payment.
+- data/irs-niche-2025-pdf-sha256.json now lists the 25 pinned PDFs the code reads that neither manifest had (Schedule M-3s, Forms 8996, 8697, 8866, 8813, Schedule B-1 and others), with bytes, SHA-256 and printed revision.
