@@ -644,3 +644,31 @@ class NolDeduction(unittest.TestCase):
                                lines=dict(ZERO, **{"1z": "100000", "12e": "15750", "25d": "0"}),
                                schedule1={"part1": {"8a": "5"}},
                                nol={"pre2018_carryover": "0", "post2017_carryover": "1", "deductions_fixed": True})
+
+
+class EstimatedTaxPenalty(unittest.TestCase):
+    """Form 2210 (2025) on line 38 (i1040 2025)."""
+
+    def run_return(self, paid, payments):
+        from datetime import date
+        return form1040_from_data(
+            filing_status="single", itemized=False,
+            lines=dict(ZERO, **{"1z": "100000", "12e": "15750", "25d": "0", "26": paid}),
+            estimated_penalty={"prior_year_amount_line8": "12000", "reviewed": True,
+                               "payments": [(date(2026, 1, 15), paid)] if payments else []})
+
+    def test_added_to_the_amount_owed(self):
+        # Line 22 13,455; line 9 the smaller of 12,109.50 and 12,000. All 12,000 paid January 15:
+        # 3,000 for each of the first three installments, late 275, 214 and 122 days at 7%:
+        # 210 x 611 / 365 = 351.53. Line 37 = 13,455 - 12,000 + 351.53 = 1,806.53.
+        r = self.run_return("12000", True)
+        f = r["form1040"]
+        self.assertEqual((f["22"], f["38"], f["37"]), ("13455.00", "351.53", "1806.53"))
+        self.assertEqual(r["trace"]["form2210"]["line9"], Decimal("12000.00"))
+
+    def test_taken_from_an_overpayment(self):
+        # 14,000 paid January 15: line 34 545; the penalty (351.53) leaves 193.47 for lines 35a and 36.
+        r = self.run_return("14000", True)
+        f = r["form1040"]
+        self.assertEqual((f["34"], f["38"], f["37"]), ("545.00", "351.53", "0.00"))
+        self.assertEqual(r["trace"]["line35a_plus_36"], "193.47")

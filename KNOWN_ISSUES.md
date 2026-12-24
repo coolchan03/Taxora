@@ -1020,9 +1020,14 @@ V1-8615. **Form 8615 (2025) built** (`taxora/form8615_kiddie_tax.py`), lines 1-1
 the line 1 unearned income worksheet are refused or entered.
 
 V1-2210. **Form 2210 (2025) built** (`taxora/form2210_underpayment.py`): Part I lines 1-9, Part III Section A lines 10-18 and the Section B
-penalty worksheet at 7% (all four 2025 rate periods), reproducing the instructions' Example 3 underpayments. Refused: Part II boxes B, C
-(Schedule AI) and D (actual-date withholding), fiscal-year filers and Form 1041. Line 8 (prior-year safe harbor) is entered. Box E is
-carried as a flag only.
+penalty worksheet at 7% (all four 2025 rate periods), reproducing the instructions' Example 3 underpayments. Added 2026-12-24 (4 tests): box B (the requested waiver
+comes off the penalty), box C (Schedule AI Parts I and II for Form 1040 filers; the line 14 tax by the Tax Table, Tax Computation
+Worksheet or Qualified Dividends and Capital Gain Tax Worksheet on annualized amounts, other routes entered as `line14_override`) and
+box D (withholding on its actual dates, which must add up to line 6). Wired into `form1040_from_data(estimated_penalty=...)` (2 tests):
+Part I lines 1-3 and 6 come from the return, line 38 is added to line 37 or taken from the line 34 overpayment. Still entered: line 8
+(prior-year safe harbor), the household employment exception, the distribution part of Schedule 2 line 8, refundable credits beyond
+lines 27a-29 and Schedule 3 lines 9 and 12, and the Schedule AI period figures (QBI, other taxes and credits for each period). Still
+refused: fiscal-year filers and Form 1041; Form 2210-F (farmers and fishers) is not built. Box E is carried as a flag only.
 
 V1-8283. **Form 8283 (Rev. 12-2025) routing built** (`taxora/form8283_noncash.py`): $500 attach threshold, Section A/B routing, appraisal and
 vehicle checks. Section B donee/appraiser declarations, Part II partial interests, Section C and conservation relevant-basis detail

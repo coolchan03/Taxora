@@ -78,7 +78,8 @@ Form 2555 lines 45 and 50. Forms 8814
 elected farm income and the 2022-2024 base years; its line 23 replaces the line 16 tax, i1040sj 2025)
 are wired for 2025, and so is the NOL deduction (nol: the pre-2018 and post-2017 carryovers and
 deductions_fixed; Schedule 1 line 8a by taxora.individual_nol_2025, refused with itemized deductions,
-the QBI deduction and the IRA and student loan worksheets). Schedule J is refused with the Schedule D Tax Worksheet, a Form 4952 election or
+the QBI deduction and the IRA and student loan worksheets), and Form 2210 (estimated_penalty: line 38 added to line 37
+or taken from the line 34 overpayment). Schedule J is refused with the Schedule D Tax Worksheet, a Form 4952 election or
 Form 8615, whose Schedule J routes aren't built.
 Calculation only.
 """
@@ -102,6 +103,7 @@ from taxora.form8615_kiddie_tax import kiddie_tax as form8615_kiddie_tax
 from taxora.schedule_j_2025 import schedule_j
 from taxora.form2555_2025 import foreign_earned_income_tax
 from taxora.individual_nol_2025 import deduction as nol_deduction
+from taxora.form2210_underpayment import underpayment as form2210
 from taxora.form8814_child_income import election as form8814_election
 from taxora.schedule_h_2025 import schedule_h
 from taxora.schedule_r_2025 import schedule_r
@@ -154,7 +156,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                        education=None, child_credits=None, eic=None, overrides=None, schedule_c=None,
                        schedule_se=None, schedule3a=None, elderly_disabled=None, household=None,
                        child_income=None, lump_sum=None, kiddie_tax=None, form4952=None,
-                       farm_averaging=None, foreign_earned=None, foreign_earned_line2b="0", nol=None, dual_status=False,
+                       farm_averaging=None, foreign_earned=None, foreign_earned_line2b="0", nol=None, estimated_penalty=None,
+                       dual_status=False,
                        tax_year=2025):
     _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
     # Dual-status return (resident at the end of the year; Pub. 519 2025 chapter 6, Form 1040
@@ -905,6 +908,46 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             form = dict(sorted(form.items(), key=lambda kv: _order(kv[0])))
         else:
             _need(schedule3a is None, "schedule3a is only used with an amount on line 27a, 28, 29 or 30.")
+    if estimated_penalty is not None:
+        # Form 2210 (2025) Part I from this return (i2210 2025): line 1 = Form 1040 line 22; line 2 =
+        # Schedule 2 lines 4, 8 (additional tax on distributions only), 9 (household employment taxes,
+        # unless the instructions' exception applies), 11, 12, 14-16, 17a, 17c-17j, 17l, 17z and 19;
+        # line 3 = the refundable credits (lines 27a, 28, 29, Schedule 3 lines 9 and 12, and other
+        # refundable credits entered); line 6 = line 25d and Schedule 3 line 11. Line 38 = line 19;
+        # it is added to line 37, or taken from the overpayment on line 34 (i1040 2025, line 38).
+        _need(tax_year == 2025, "Form 2210 is wired for 2025 only.")
+        ep = _keys("estimated_penalty", estimated_penalty,
+                   ("prior_year_amount_line8", "payments", "reviewed", "box_a", "box_b", "box_c", "box_d", "box_e",
+                    "waiver_amount", "schedule_ai_columns", "withholding_payments", "line8_distribution_tax",
+                    "household_exception", "other_refundable_credits"))
+        line2_keys = ("4", "11", "12", "14", "15", "16", "17a", "17c", "17d", "17e", "17f", "17g", "17h", "17i",
+                      "17j", "17l", "17z", "19")
+        line2 = sum(_c(str(s2.get(k, "0")), True) for k in line2_keys) + _c(ep.get("line8_distribution_tax", "0"))
+        if not ep.get("household_exception"):
+            line2 += _c(str(s2.get("9", "0")))
+        line3 = (sum(_c(form[k]) for k in ("27a", "28", "29")) + _c(str(s3.get("9", "0")))
+                 + _c(str(s3.get("12", "0"))) + _c(ep.get("other_refundable_credits", "0")))
+        line6 = _c(form["25d"]) + _c(str(s3.get("11", "0")))
+        try:
+            f2210 = form2210(tax_after_credits=form["22"], other_taxes=usd(line2), other_payments=usd(line3),
+                             withholding=usd(line6), prior_year_amount_line8=ep["prior_year_amount_line8"],
+                             payments=ep.get("payments") or [], box_a=ep.get("box_a", False),
+                             box_b=ep.get("box_b", False), box_c=ep.get("box_c", False), box_d=ep.get("box_d", False),
+                             box_e=ep.get("box_e", False), waiver_amount=ep.get("waiver_amount"),
+                             schedule_ai_columns=ep.get("schedule_ai_columns"), filing_status=filing_status,
+                             withholding_payments=ep.get("withholding_payments"), reviewed=ep.get("reviewed"))
+        except (KeyError, ValueError) as exc:
+            raise FromDataError(f"Form 2210: {exc}") from None
+        trace["form2210"] = f2210
+        pen = _c(str(f2210["penalty"]))
+        if pen:
+            form["38"] = usd(pen)
+            over = _c(form["34"])
+            if over >= pen:
+                trace["line35a_plus_36"] = usd(over - pen)    # lines 35a, 36 and 38 add up to line 34
+            else:
+                trace["line35a_plus_36"] = "0.00"
+                form["37"] = usd(_c(form["37"]) + pen - over)
     extra = {} if fpb is None else {"schedule3a": fpb}
     if tax_year == 2026 and hsa:
         s2 = dict(s2)

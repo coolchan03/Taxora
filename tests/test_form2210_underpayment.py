@@ -55,3 +55,62 @@ class Form2210Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScheduleAIAndBoxes(unittest.TestCase):
+    """Form 2210 (2025) boxes B, C (Schedule AI) and D."""
+
+    COLS = [{"agi": a, "standard_deduction": "15750"} for a in ("10000", "20000", "30000", "100000")]
+
+    def test_schedule_ai(self):
+        # Column (a): 10,000 x 4 = 40,000 - 15,750 = 24,250; Tax Table row 24,250-24,300 (midpoint
+        # 24,275): 2,674.50 -> 2,675; x 22.5% = 601.88. Column (b): 48,000 - 15,750 = 32,250: 3,635 x
+        # 45% = 1,635.75 less 601.88 = 1,033.87; line 26 = 3,000 + (3,000 - 601.88). Column (d):
+        # 84,250: 13,455 x 90% = 12,109.50 less 2,210.63 = 9,898.87, against line 26 9,789.37.
+        from taxora.form2210_underpayment import schedule_ai
+        r = schedule_ai(filing_status="single", line9="12000", columns=self.COLS)
+        a, b, _, d = r["columns"]
+        self.assertEqual((a["11"], a["14"], a["21"], a["27"]),
+                         (Dec("24250.00"), Dec("2675.00"), Dec("601.88"), Dec("601.88")))
+        self.assertEqual((b["14"], b["23"], b["26"], b["27"]),
+                         (Dec("3635.00"), Dec("1033.87"), Dec("5398.12"), Dec("1033.87")))
+        self.assertEqual((d["14"], d["23"], d["26"], d["27"]),
+                         (Dec("13455.00"), Dec("9898.87"), Dec("9789.37"), Dec("9789.37")))
+        self.assertEqual(sum(r["line27"]), Dec("12000.00"))
+
+    def test_self_employment_part2(self):
+        # Column (a) net earnings 10,000, no wages: 44,025 limit; 0.496 x 10,000 = 4,960 and
+        # 0.116 x 10,000 = 1,160: line 36 6,120 on line 15.
+        from taxora.form2210_underpayment import schedule_ai
+        cols = [dict(c, se_net_earnings="10000") for c in self.COLS]
+        r = schedule_ai(filing_status="single", line9="12000", columns=cols)
+        self.assertEqual((r["columns"][0]["33"], r["columns"][0]["35"], r["columns"][0]["15"]),
+                         (Dec("4960.00"), Dec("1160.00"), Dec("6120.00")))
+
+    def test_box_c_lowers_the_penalty(self):
+        base = dict(tax_after_credits="13000", other_taxes="0", other_payments="0", withholding="0",
+                    prior_year_amount_line8="12000", payments=[(D(2026, 1, 15), "12000")], reviewed=True)
+        regular = underpayment(**base)["penalty"]
+        annual = underpayment(box_c=True, schedule_ai_columns=self.COLS, filing_status="single", **base)
+        self.assertLess(annual["penalty"], regular)
+        # Line 9 is the smaller of 90% of 13,000 (11,700) and 12,000: Schedule AI line 24 is 2,925.
+        from taxora.form2210_underpayment import schedule_ai
+        self.assertEqual([c["line10"] for c in annual["columns"]],
+                         schedule_ai(filing_status="single", line9="11700", columns=self.COLS)["line27"])
+        self.assertEqual(annual["schedule_ai"]["columns"][3]["27"], Dec("9489.37"))
+
+    def test_box_d_and_box_b(self):
+        # Line 9 11,700 (90% of 13,000), line 6 10,000. Spread evenly, 2,500 of withholding falls in
+        # each column against 2,925 installments; withheld by March 31 instead, column (a) has it all.
+        base = dict(tax_after_credits="13000", other_taxes="0", other_payments="0", withholding="10000",
+                    prior_year_amount_line8="12000", payments=[], reviewed=True)
+        spread = underpayment(**base)
+        early = underpayment(box_d=True, withholding_payments=[(D(2025, 3, 31), "10000")], **base)
+        self.assertEqual([c["line11"] for c in early["columns"]], [Dec("10000.00"), Dec("0.00"), Dec("0.00"), Dec("0.00")])
+        self.assertEqual([c["line11"] for c in spread["columns"]], [Dec("2500.00")] * 4)
+        self.assertLess(early["penalty"], spread["penalty"])
+        waived = underpayment(box_d=True, box_b=True, waiver_amount="10",
+                              withholding_payments=[(D(2025, 3, 31), "10000")], **base)
+        self.assertEqual(waived["penalty"], early["penalty"] - Dec("10"))
+        with self.assertRaisesRegex(ValueError, "add up to line 6"):
+            underpayment(box_d=True, withholding_payments=[(D(2025, 12, 15), "100")], **base)
