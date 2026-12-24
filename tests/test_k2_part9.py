@@ -65,3 +65,21 @@ class PartIX(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WorksheetA(unittest.TestCase):
+    def test_foreign_partner_line11_from_worksheet_a(self):
+        # The foreign corporation F's Worksheet A: rows total (a) 12,000, (b) 5,000, (c) 4,000.
+        shares = {"C": Fraction(6, 10), "F": Fraction(3, 10), "R": Fraction(1, 10)}
+        ws = {"1": {"a": "7000.00", "b": "5000.00", "c": "4000.00"}, "2": {"a": "0.00", "b": "0.00", "c": "0.00"},
+              "3": {"a": "5000.00", "b": "0.00", "c": "0.00"}}
+        f = {"kind": "foreign_corporation", "section2": {}, "line17": "0.00", "worksheet_b": [], "worksheet_a": ws}
+        base = q()
+        base["partners"] = {"C": base["partners"]["C"], "F": f, "R": none("ric_reit")}
+        r = build(base, shares)
+        self.assertEqual(r["k3"]["F"]["section2"]["11"], {"a": D("12000.00"), "b": D("5000.00"), "c": D("4000.00")})
+        self.assertEqual(r["k2"]["section2"]["11"]["c"], D("12000.00"))   # C's 8,000 + F's 4,000
+        bad = dict(f, worksheet_a=dict(ws, **{"3": {"a": "1.00", "b": "2.00", "c": "0.00"}}))
+        base["partners"]["F"] = bad
+        with self.assertRaises(WorkpaperError):
+            build(base, shares)
