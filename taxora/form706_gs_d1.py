@@ -19,7 +19,8 @@ cent. Part III answers list the attachments the form requires.
 The refigured fraction after additions or later allocations (line 5) is figured by ``redetermined_ratio``
 (Regs. 26.2642-4(a)(1)) from the trust's event history; a charitable lead annuity trust's ratio by
 ``clat_ratio`` (Regs. 26.2642-3).
-Refused (DiagnosticError), not built: consolidations of trusts, estate tax inclusion periods, the
+Consolidated trusts: ``consolidated_ratio`` (Regs. 26.2642-4(a)(2)).
+Refused (DiagnosticError), not built: estate tax inclusion periods, the
 allocation fraction for additions to pre-September 25, 1985 trusts, and distributions outside 2025.
 """
 import datetime
@@ -104,6 +105,23 @@ def redetermined_ratio(*, initial, events):
         steps.append({"nontax_portion": nontax.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
                       "applicable_fraction": fraction, "inclusion_ratio": ONE - fraction})
     return ONE - fraction, steps
+
+
+def consolidated_ratio(*, trusts, value_after):
+    """Regs. 26.2642-4(a)(2): consolidated trusts of one transferor get one applicable fraction, the sum of
+    each trust's nontax portion just before (value x its applicable fraction) over the value just after."""
+    if type(trusts) is not list or len(trusts) < 2:
+        raise refuse(FORM, "5", "A consolidation needs at least two trusts.", "List each trust consolidated.")
+    total = ZERO
+    for n, t in enumerate(trusts, 1):
+        if type(t) is not dict or set(t) != {"value", "inclusion_ratio"}:
+            raise refuse(FORM, "5", f"Trust {n} needs value and inclusion_ratio.", "Give each trust's value and ratio.")
+        with localcontext(arithmetic_context()):
+            total += _amount(t["value"], "5", f"trust {n} value") * (ONE - entered_ratio(t["inclusion_ratio"]))
+    after = _amount(value_after, "5", "value after the consolidation", positive=True)
+    with localcontext(arithmetic_context()):
+        fraction = min(ONE, (total / after).quantize(MILLI, rounding=ROUND_HALF_UP))
+    return ONE - fraction
 
 
 def clat_ratio(*, exemption_allocated, rate, years, value_after_lead):

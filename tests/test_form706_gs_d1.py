@@ -87,3 +87,12 @@ class ClatTests(unittest.TestCase):
         # The regulation's example: a numerator above the denominator gives an inclusion ratio of zero.
         self.assertEqual(clat_ratio(exemption_allocated="400000", rate="0.05", years=10,
                                     value_after_lead="500000")[0], D("0.000"))
+
+
+class ConsolidationTests(unittest.TestCase):
+    def test_consolidated_ratio(self):
+        from taxora.form706_gs_d1 import consolidated_ratio
+        # 600,000 at ratio 0.000 and 400,000 at 1.000 merged into 1,000,000: fraction 0.600, ratio 0.400.
+        self.assertEqual(consolidated_ratio(trusts=[{"value": "600000", "inclusion_ratio": "0.000"},
+                                                    {"value": "400000", "inclusion_ratio": "1.000"}],
+                                            value_after="1000000"), D("0.400"))
