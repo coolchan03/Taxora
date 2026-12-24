@@ -84,6 +84,12 @@
       "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/software-developer/fiduciary-forms/2025-fiduciary-income-tax-instructions.pdf",
       "bytes": 698859,
       "sha256": "bd862204bdbafa3908df406a7cb1fed93d54b14b1197b23d0b08ce838e137ae9"
+    },
+    {
+      "file": "28704-schedule-nd-1ut-2025.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/individual/2025-iit/28704-schedule-nd-1ut-2025.pdf",
+      "bytes": 343222,
+      "sha256": "3d6950869900148794caa94e612b701320e7efd83923ca24e0ecf12deaac5529"
     }
   ]
 }

@@ -9,8 +9,9 @@ Sources (pinned in data/nd-2025-sources-sha256.json): 28702-form-nd-1-2025.pdf (
   (joint, line 18 above $81,036, lower qualified income above $47,550, maximum $312); 25 = 20 - 24, not below
   zero; 29/33 = difference of 28 and 25, zero when less than $5; 36 = 33 + 34 + 35 + 37. Whole dollars.
 Refused: unreviewed input, part-year or nonresident without Schedule ND-1NR, an amount typed for a line a schedule computes, unknown filing status, negative amounts other
-than line 1b, line 30 plus 31 above line 29, line 37 with an overpayment.
-Entered, not computed: lines 2, 3, 5, 7-11, 14-16, 21, 23, 26, 27, 34, 35, 37, each spouse's qualified income for
+than line 1b, line 30 plus 31 above line 29, lines 34 and 35 with an overpayment (line 37 then reduces the refund, and
+any part more than the refund is due on line 36).
+Entered, not computed: lines 2, 3, 5, 7-11, 14-16, 21, 23, 26, 27, 34, 35, 37 (unless Schedule ND-1UT is given as nd1ut), each spouse's qualified income for
 line 22 (booklet "What's included in qualified income"). Schedules ND-1NR, ND-1SA, ND-1CR and ND-1TC are in state_nd_schedules.py.
 With Schedule ND-1NR line 22 is also multiplied by its line 20. Not built: Schedules ND-1FA (farm averaging), ND-1UT.
 """
@@ -75,7 +76,7 @@ def compute_nd1(*, filing_status, federal_agi, federal_taxable_income, planned_g
                 qualified_income="0", spouse_qualified_income="0", other_credits="0", withholding="0",
                 estimated_payments="0", apply_to_estimates="0", refund_contributions="0", penalty_interest="0",
                 due_contributions="0", estimate_interest="0", scra_adjustment="0", schedule_nr=None, schedule_sa=None,
-                schedule_cr=None, schedule_tc=None, full_year_nonresident=False, part_year_or_nonresident=False, reviewed=False):
+                schedule_cr=None, schedule_tc=None, full_year_nonresident=False, part_year_or_nonresident=False, nd1ut=None, reviewed=False):
     require_state_package("ND")
     gate_inputs(_P, reviewed, (part_year_or_nonresident or full_year_nonresident) and not schedule_nr)
     if schedule_nr and not (part_year_or_nonresident or full_year_nonresident):
@@ -144,8 +145,37 @@ def compute_nd1(*, filing_status, federal_agi, federal_taxable_income, planned_g
     l["32"] = refund if refund >= 5 else ZERO
     l["33"] = due if due >= 5 else ZERO
     l["34"], l["35"], l["37"] = n("34", penalty_interest), n("35", due_contributions), n("37", estimate_interest)
-    extra = l["34"] + l["35"] + l["37"]
-    if l["29"] and extra:
-        raise ValueError(f"{_P} lines 34, 35 and 37 with an overpayment are not supported.")
-    l["36"] = l["33"] + extra
+    if nd1ut is not None:
+        from taxora.state_nd_nd1ut import compute_nd1ut
+        given = {**nd1ut}
+        if set(given) & {"line1", "line3", "estimated_payments_total"}:
+            raise ValueError("North Dakota Schedule ND-1UT takes its tax, withholding and estimates from this ND-1.")
+        if l["37"]:
+            raise ValueError(f"{_P} line 37: enter the interest or Schedule ND-1UT, not both.")
+        out["nd1ut"] = form = compute_nd1ut(line1=l["25"], line3=l["26"], estimated_payments_total=l["27"], **given)
+        l["37"] = form["penalty"]
+    if l["29"] and (l["34"] or l["35"]):
+        raise ValueError(f"{_P} lines 34 and 35 with an overpayment are not supported.")
+    if l["29"] and l["37"]:
+        # Schedule ND-1UT line 17 instructions: with an overpayment on line 29, the interest reduces the refund.
+        left = refund - l["37"]
+        l["32"] = left if left >= 5 else ZERO
+        l["36"] = max(ZERO, -left)
+        return {**l, **{k: v for k, v in out.items() if v}}
+    l["36"] = l["33"] + l["34"] + l["35"] + l["37"]
     return {**l, **{k: v for k, v in out.items() if v}}
+
+
+from taxora.entry_state_tables import record as _record, tuples as _tuples  # noqa: E402
+
+_Q = _record(("a", "1st quarter (April 15)"), ("b", "2nd quarter (June 15)"), ("c", "3rd quarter (September 15)"), ("d", "4th quarter (January 15)"))
+ENTRY_TABLES = {**ENTRY_TABLES, "nd1ut": _record(
+    ("prior_year_tax", "Line 5: 2024 net tax liability (0 if no return was required)"),
+    ("federal_estimates_required", "Required to pay estimated federal income tax for 2025", "bool"),
+    ("moved_in_2024", "Moved into North Dakota during 2024", "bool"),
+    ("exception", "Part 1 exception (A, B, C or D)"),
+    ("nd_income_began", "Exception D: quarter North Dakota income began (2, 3 or 4)"),
+    ("annualized_installments", "Exception B: annualized installments", _Q),
+    ("estimated_payments", "Line 8: estimated tax paid for each quarter", _Q),
+    ("withheld", "Line 8: tax withheld in each quarter, if not equal", _Q),
+    ("later_payments", "Payments after a due date", _tuples(("date", "Date (YYYY-MM-DD)"), ("amount", "Amount"))))}

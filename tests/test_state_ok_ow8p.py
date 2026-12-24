@@ -69,3 +69,13 @@ class OW8P(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(release_scope.states_active(), "state packages off")
+class OW8POn511NR(unittest.TestCase):
+    def test_nonresident_return(self):
+        from taxora.state_ok_511 import compute_511nr
+        r = compute_511nr(filing_status="single", line_1_oklahoma_source_income="150000", line_2_federal_agi="150000",
+                          reviewed=True, ow8p={"prior_year_tax": "5000"})
+        self.assertEqual((r["ow8p"]["1"], r["40"]), (r["18"], r["ow8p"]["19"]))
+        self.assertEqual(r["42"], r["39"] + r["40"])
