@@ -22,6 +22,17 @@ class Parts11To13(unittest.TestCase):
         with self.assertRaises(ValueError):
             part11_line3(periods=[{"dividends": "-1", "dividend_equivalents": "0"}], reviewed=True)
 
+    def test_part11_schedules(self):
+        from taxora.k3_parts_11_12_13 import part11_schedules
+        periods = [{"dividends": "0.1250", "dividend_equivalents": "0.0300"}]
+        r = part11_schedules(covered=True, units_outstanding=1000, units_held={"A": 600, "B": 400},
+                             periods=periods, reviewed=True)
+        self.assertEqual(r["k3"]["A"]["2"], 600)
+        self.assertEqual(r["k2"]["3"][0]["total"], D("0.1550"))
+        with self.assertRaises(ValueError):
+            part11_schedules(covered=True, units_outstanding=10, units_held={"A": 11}, periods=periods,
+                             reviewed=True)
+
     def test_part12_line6(self):
         from taxora.k3_parts_11_12_13 import part12_line6
         r = part12(lines={"1": {"gross": "100.00", "rate": "0.30"}, "5a": {"gross": "1000.00", "rate": "0.30"},

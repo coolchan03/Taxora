@@ -52,6 +52,26 @@ def part11_line3(*, periods, reviewed):
     return tuple(out)
 
 
+def part11_schedules(*, covered, units_outstanding, units_held, periods, reviewed):
+    """Schedule K-2 Part XI (units issued and outstanding, line 2) and each partner's Schedule K-3 Part XI
+    (units held by the partner, line 2). Line 3 is stated for the number of units on line 2 (printed 2025
+    Schedules K-2 and K-3 Part XI), so the per-period amounts are the same on both; line 1 applies only to
+    a publicly traded partnership that is, or holds, a covered partnership."""
+    _need_reviewed(reviewed)
+    if covered is not True:
+        raise ValueError("Part XI is completed only by a covered publicly traded partnership (line 1 checked).")
+    if type(units_outstanding) is not int or units_outstanding <= 0:
+        raise ValueError("Part XI line 2: units issued and outstanding must be a whole number above zero.")
+    if type(units_held) is not dict or not units_held or any(type(u) is not int or u < 0 for u in units_held.values()):
+        raise ValueError("Part XI: each partner's units held must be a whole number of zero or more.")
+    if sum(units_held.values()) > units_outstanding:
+        raise ValueError("Part XI: the partners hold more units than are outstanding.")
+    totals = part11_line3(periods=periods, reviewed=reviewed)
+    line3 = [dict(p, total=t) for p, t in zip(periods, totals)]
+    return {"k2": {"1": True, "2": units_outstanding, "3": line3},
+            "k3": {pid: {"1": True, "2": u, "3": line3} for pid, u in units_held.items()}}
+
+
 def part12(*, lines, reviewed):
     """lines: {"1": {"gross": amount, "rate": str}, ...}; returns {line: gross x rate rounded half-up to cents}."""
     _need_reviewed(reviewed)
