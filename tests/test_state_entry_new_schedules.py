@@ -50,6 +50,10 @@ class NewScheduleBoxes(unittest.TestCase):
         r = c("CO DR 0104CR", {"reviewed": "1", "dr0104cn.federal_agi": "80000", "dr0104cn.children_born_2020_or_later": "1",
                                "dr0104cn.children_born_2009_to_2019": "1"})
         self.assertEqual(r["1"], 609)
+        r = c("CO DR 0104CR", {"reviewed": "1", "dr0347.federal_agi": "45000", "dr0347.children.1.year_of_birth": "2020",
+                               "dr0347.children.1.expenses": "4000", "dr0347.earned_income": "45000",
+                               "dr0347.federal_1040_line18": "2000", "dr0347.federal_2441_line11": "600"})
+        self.assertEqual(r["2"], 300)
         r = c("NY IT-201", {"filing_status": "single", "federal_agi": "5000", "reviewed": "1", "it209.earned_income": "5000",
                             **{f"it209.eligibility.{k}": "1" for k in ("full_year_resident", "age_18", "noncustodial_child_under_18",
                                                                        "support_order_through_scu", "support_paid_in_full", "valid_ssn")}})
