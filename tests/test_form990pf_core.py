@@ -3,7 +3,7 @@ Source: f990pf--2025.pdf."""
 import unittest
 from decimal import Decimal as D
 
-from taxora.form990pf_core import part5, part9, part10, part11
+from taxora.form990pf_core import part1, part5, part9, part10, part11, part12, part13
 
 C0 = {"6a": "0", "6b": "0", "6c": "0", "6d": "0"}
 
@@ -15,7 +15,154 @@ def p5(**kw):
     return part5(**a)
 
 
+class Part1Tests(unittest.TestCase):
+    def test_totals_and_line_27(self):
+        # Revenue: contributions 50,000 (a); dividends 12,000 (a, b, c); net gain 6a -2,000 (a) and
+        # capital gain net income 0 (b). Line 12: a 60,000, b 12,000, c 12,000.
+        # Expenses: accounting 3,000 (a), 1,500 (b), 1,500 (d); grants paid 40,000 (a, d).
+        # Line 26: a 43,000, b 1,500, d 41,500. 27a = 17,000; 27b = 10,500; 27c = 12,000.
+        r = part1(entries={"1": {"a": "50000"}, "4": {"a": "12000", "b": "12000", "c": "12000"},
+                           "6a": {"a": "-2000"},
+                           "16b": {"a": "3000", "b": "1500", "d": "1500"},
+                           "25": {"a": "40000", "d": "40000"}}, reviewed=True)
+        self.assertEqual((r["12"]["a"], r["26"]["a"], r["26"]["d"], r["27a"], r["27b"], r["27c"]),
+                         (D("60000.00"), D("43000.00"), D("41500.00"), D("17000.00"),
+                          D("10500.00"), D("12000.00")))
+        # Line 27b feeds Part V line 1b: 1.39% x 10,500 = 145.95.
+        self.assertEqual(p5(line27b=str(r["27b"]))["1"], D("145.95"))
+        with self.assertRaisesRegex(ValueError, "no column"):
+            part1(entries={"4": {"d": "1"}}, reviewed=True)
+        with self.assertRaisesRegex(ValueError, "negative"):
+            part1(entries={"13": {"a": "-1"}}, reviewed=True)
+        self.assertEqual(part1(entries={"4": {"a": "1", "d": None}}, reviewed=True)["12"]["a"],
+                         D("1.00"))
+
+    def test_rents(self):
+        # Gross rents 20,000 on line 5a (a, b, c); rental expenses 8,000 on line 23 (a, b, c); the
+        # net 12,000 goes on the 5b entry line only. 27a = 27b = 27c = 12,000.
+        r = part1(entries={"5a": {"a": "20000", "b": "20000", "c": "20000"},
+                           "23": {"a": "8000", "b": "8000", "c": "8000"}},
+                  line5b="12000", reviewed=True)
+        self.assertEqual((r["5b"], r["12"]["a"], r["27a"], r["27b"], r["27c"]),
+                         (D("12000.00"), D("20000.00"), D("12000.00"), D("12000.00"),
+                          D("12000.00")))
+        with self.assertRaises(ValueError):
+            part1(entries={"5b": {"a": "1"}}, reviewed=True)
+
+
+class Part12Tests(unittest.TestCase):
+    """f990pf--2025 Part XII; i990pf 2025 Part XII (lines 4a-10 and their two examples)."""
+
+    def test_instructions_examples(self):
+        # Distributable 110,000, qualifying 90,000, a 100,000 carryover from 5 years ago: 20,000
+        # applies, 80,000 expires (line 8).
+        r = part12(line1="110000", line2a="0", line2b="0", carryovers={2020: "100000"},
+                   line4_qualifying="90000", reviewed=True)
+        self.assertEqual((r["4d"], r["5"], r["6f"], r["8"], r["9"]),
+                         (D("90000.00"), D("20000.00"), D("0.00"), D("80000.00"), D("0.00")))
+        # Distributable 1,000, 800 elected out of corpus, carryovers 700: only 200 applies.
+        r = part12(line1="1000", line2a="0", line2b="0", carryovers={2022: "700"},
+                   line4_qualifying="800", election_4c="800", reviewed=True)
+        self.assertEqual((r["5"], r["6a"], r["6f"], r["9"], r["10"]["2022"], r["10"]["2025"]),
+                         (D("200.00"), D("1300.00"), D("800.00"), D("1300.00"), D("500.00"),
+                          D("800.00")))
+
+    def test_2024_undistributed_and_oldest_first(self):
+        # 4a = 10,000 (the 2024 undistributed income); 4d = 35,000; line 5 = min(7,000, 50,000 -
+        # 35,000) = 7,000, the 2021 carryover first; 6f = 50,000 - 35,000 - 7,000 = 8,000.
+        r = part12(line1="50000", line2a="10000", line2b="0",
+                   carryovers={2021: "3000", 2023: "4000"}, line4_qualifying="45000", reviewed=True)
+        self.assertEqual((r["4a"], r["4d"], r["5"], r["6e"], r["6f"], r["9"]),
+                         (D("10000.00"), D("35000.00"), D("7000.00"), D("0.00"), D("8000.00"),
+                          D("0.00")))
+
+    def test_excess_carried_to_2026(self):
+        # Qualifying 30,000 over distributable 20,000: 4e 10,000; the 2020 carryover 5,000 isn't
+        # needed and expires (line 8); line 9 = 15,000 - 5,000 = 10,000, all from 2025.
+        r = part12(line1="20000", line2a="0", line2b="0", carryovers={2020: "5000"},
+                   line4_qualifying="30000", reviewed=True)
+        self.assertEqual((r["4e"], r["5"], r["6a"], r["8"], r["9"], r["10"]["2025"]),
+                         (D("10000.00"), D("0.00"), D("15000.00"), D("5000.00"), D("10000.00"),
+                          D("10000.00")))
+        with self.assertRaises(ValueError):
+            part12(line1="20000", line2a="0", line2b="0", carryovers={2019: "1"},
+                   line4_qualifying="0", reviewed=True)
+        with self.assertRaises(ValueError):
+            part12(line1="20000", line2a="0", line2b="0", carryovers={}, line4_qualifying="100",
+                   election_4c="101", reviewed=True)
+
+
+def _yr(ani, mir, q, nd, **extra):
+    return {"adjusted_net_income": ani, "minimum_investment_return": mir, "qualifying": q,
+            "not_direct": nd, **extra}
+
+
+class Part13Tests(unittest.TestCase):
+    """f990pf--2025 Part XIII; i990pf 2025 Part XIII (income test 85%, assets 65%, endowment 2/3,
+    support 85% / 25% / one-half; 3 of 4 years or the 4-year aggregate, one method for both)."""
+    YEARS = {"2025": _yr("100000", "80000", "70000", "0"), "2024": _yr("90000", "80000", "60000", "0"),
+             "2023": _yr("80000", "80000", "70000", "0"), "2022": _yr("80000", "80000", "69000", "1000")}
+
+    def test_income_and_endowment(self):
+        # 2a 80,000 and 2b 68,000 each year; 2e 70,000, 60,000, 70,000, 68,000: the income test
+        # fails only in 2024, so 3 of 4 years pass. 3b = 2/3 x 80,000 = 53,333.33 each year.
+        # Aggregate: 2e 268,000 is below 2b 272,000, so that method fails.
+        r = part13(years=self.YEARS, alternative="endowment", method="three_of_four", reviewed=True)
+        self.assertEqual([r["years"][y]["income_test"] for y in ("2025", "2024", "2023", "2022")],
+                         [True, False, True, True])
+        self.assertEqual(r["years"]["2025"]["3b"], D("53333.33"))
+        self.assertTrue(r["operating_foundation_tests_met"])
+        r = part13(years=self.YEARS, alternative="endowment", method="aggregate", reviewed=True)
+        self.assertEqual((r["e"]["2b"], r["e"]["2e"]), (D("272000.00"), D("268000.00")))
+        self.assertFalse(r["operating_foundation_tests_met"])
+
+    def test_assets_and_support(self):
+        assets = {y: {**v, "assets_total": "1000000", "assets_qualifying": "640000"}
+                  for y, v in self.YEARS.items()}
+        r = part13(years=assets, alternative="assets", method="three_of_four", reviewed=True)
+        self.assertFalse(r["operating_foundation_tests_met"])  # 64% is below 65%
+        support = {y: {**v, "support_other": "100000", "support_public": "90000",
+                       "support_largest_exempt": "20000", "gross_investment_income": "50000"}
+                   for y, v in self.YEARS.items()}
+        r = part13(years=support, alternative="support", method="three_of_four", reviewed=True)
+        self.assertTrue(r["years"]["2025"]["alternative_test"])
+        support["2025"] = {**support["2025"], "support_largest_exempt": "30000"}  # over 25%
+        r = part13(years=support, alternative="support", method="three_of_four", reviewed=True)
+        self.assertFalse(r["years"]["2025"]["alternative_test"])
+        with self.assertRaises(ValueError):
+            part13(years={"2025": self.YEARS["2025"]}, alternative="assets", method="aggregate",
+                   reviewed=True)
+
+    def test_both_tests_in_the_same_three_years(self):
+        # Income test fails in 2024 (above); the assets test fails in 2025: only 2023 and 2022 pass
+        # both, so 3 of 4 years isn't met.
+        assets = {y: {**v, "assets_total": "100", "assets_qualifying": "65"}
+                  for y, v in self.YEARS.items()}
+        assets["2025"] = {**assets["2025"], "assets_qualifying": "64"}
+        r = part13(years=assets, alternative="assets", method="three_of_four", reviewed=True)
+        self.assertFalse(r["operating_foundation_tests_met"])
+
+
 class Part5Tests(unittest.TestCase):
+    def test_form2220_penalty_feeds_line_8(self):
+        # Line 5 1,390.00 is Form 2220 line 1; installments 347.50, first due May 15 (990-PF).
+        # December 15 is unpaid until May 15, 2026: 16 days at 7% = 1.07, 90 days at 7% = 6.00,
+        # 45 days at 6% = 2.57; line 8 = 9.64. Line 6a is the three payments, 1,042.50; line 9 =
+        # 1,390 + 9.64 - 1,042.50 = 357.14.
+        f2220 = {"tax_year_begins": "2025-01-01", "tax_year_ends": "2025-12-31", "camt": "0",
+                 "section_338_tax": "0", "line_2a": "0", "line_2b": "0", "line_2c": "0",
+                 "prior_year": None, "large_corporation": False,
+                 "payments": [{"date": "2025-05-15", "amount": "347.50"},
+                              {"date": "2025-06-16", "amount": "347.50"},
+                              {"date": "2025-09-15", "amount": "347.50"}]}
+        r = p5(credits={**C0, "6a": "1042.50"}, form_2220=f2220)
+        self.assertEqual((r["form_2220"]["1"], r["8"], r["9"]),
+                         (D("1390.00"), D("9.64"), D("357.14")))
+        with self.assertRaises(ValueError):
+            p5(line8="1", form_2220=f2220)
+        with self.assertRaisesRegex(ValueError, "6a"):
+            p5(credits={**C0, "6a": "1000.00"}, form_2220=f2220)
+
     def test_domestic_hand_case(self):
         # 1.39% x 100,000 = 1,390.00; payments 1,000 -> due 390.
         r = p5(credits={**C0, "6a": "1000.00"})
