@@ -4,10 +4,11 @@ Sources: Instructions for Form 8978 (Rev. December 2024), lines 6 and 7: line 6 
 with a statement showing how it was figured, under the instructions for the partner's return for that year;
 line 7 is the corrected alternative minimum tax, including the Schedule A adjustments, with a statement.
 
-Individual partner, affected year 2024 or 2025 (a calendar year ending December 31): line 6 is the tax on
-line 5 from that year's Tax Table, Tax Computation Worksheet or Qualified Dividends and Capital Gain Tax
-Worksheet (`individual_regular_tax.preferential_tax`, from the 2024 and 2025 Instructions for Form 1040,
-Form 1040 line 16). The corrected qualified dividends and the worksheet's line 3 net capital gain are
+Individual partner, affected year 2018 through 2025 (a calendar year ending December 31): line 6 is the
+tax on line 5 from that year's Tax Table, Tax Computation Worksheet or Qualified Dividends and Capital Gain
+Tax Worksheet (`individual_regular_tax.preferential_tax` for 2024 and 2025, from those years' Instructions
+for Form 1040; `prior_years.engine.qualified_dividends_tax` for 2018-2023, each from its own year's
+i1040gi and Tax Table; Form 1040 line 16, line 11a for 2018). The corrected qualified dividends and the worksheet's line 3 net capital gain are
 reviewed inputs. Taxora refuses a year that needs the Schedule D Tax Worksheet (28% rate gain or
 unrecaptured section 1250 gain), Form 8615, Form 8814 or Form 4972, because those parts of line 16 are not
 figured here. Line 7 is Form 6251 line 11 from `amt_6251.amt_2024` or `amt_2025` with the corrected inputs
@@ -24,11 +25,13 @@ from decimal import Decimal
 from .individual_payroll import guided, shape, cents, usd, rate
 from . import individual_regular_tax as irt
 from . import amt_6251
+from .prior_years import engine as prior
 
 INDIVIDUAL = ("kind", "filing_status", "qualified_dividends", "net_capital_gain",
               "schedule_d_tax_worksheet_needed", "other_line16_taxes")
 CORPORATION = ("kind",)
 YEARS = (2024, 2025)
+PRIOR_YEARS = prior.YEARS
 
 
 def _refuse(what, msg, fix):
@@ -52,8 +55,8 @@ def income_tax(spec, line5, year_end, column):
         return tax, {"method": "corporate_rate_21_percent", "line5": usd(line5), "tax": usd(tax),
                      "source": "26 U.S.C. 11(b); Form 1120 Schedule J line 1a"}
     shape(spec, INDIVIDUAL)
-    if year_end.year not in YEARS or (year_end.month, year_end.day) != (12, 31):
-        _refuse(what, "Taxora figures an individual's line 6 only for calendar years 2024 and 2025.",
+    if year_end.year not in YEARS + PRIOR_YEARS or (year_end.month, year_end.day) != (12, 31):
+        _refuse(what, "Taxora figures an individual's line 6 only for calendar years 2018 through 2025.",
                 "Enter line 6 as a reviewed amount with its statement for this year.")
     if spec["schedule_d_tax_worksheet_needed"] is not False or spec["other_line16_taxes"] is not False:
         _refuse(what, "This year's tax needs the Schedule D Tax Worksheet or another Form 1040 line 16 tax "
@@ -63,7 +66,14 @@ def income_tax(spec, line5, year_end, column):
     qd = cents(spec["qualified_dividends"])
     ncg = cents(spec["net_capital_gain"])
     try:
-        tax, trace = irt.preferential_tax(taxable, qd, ncg, spec["filing_status"], year_end.year)
+        if year_end.year in YEARS:
+            tax, trace = irt.preferential_tax(taxable, qd, ncg, spec["filing_status"], year_end.year)
+        else:
+            figured = prior.qualified_dividends_tax(year_end.year, spec["filing_status"], usd(taxable),
+                                                    usd(qd), usd(ncg))
+            tax = int((figured * 100).to_integral_value())
+            trace = {"method": "qualified_dividends_capital_gain_tax_worksheet" if qd or ncg
+                     else "tax_table_or_tax_computation_worksheet", "engine": "prior_years"}
     except ValueError as e:
         _refuse(what, f"Line 6 couldn't be figured: {e}",
                 "Check the filing status and the corrected qualified dividends and net capital gain.")

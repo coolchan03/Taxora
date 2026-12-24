@@ -40,6 +40,12 @@ class Form8978TaxTests(unittest.TestCase):
         self.assertEqual((c["6"], c["13"]), ("7926.00", "0.00"))
         self.assertEqual(c["line6_statement"]["method"], "qualified_dividends_capital_gain_tax_worksheet")
 
+    def test_individual_2023_prior_year_engine(self):
+        # 2023 Tax Table, single, 80,000-80,050: 10% of 11,000 + 12% of 33,725 + 22% of 35,300 at the
+        # 80,025 midpoint = 12,913.
+        r = run(year2026(columns=[column("2023-12-31", income_tax=individual(), tax_shown="12913.00")]))
+        self.assertEqual((r["columns"][0]["6"], r["columns"][0]["13"]), ("12913.00", "0.00"))
+
     def test_corporation_21_percent(self):
         r = run(request(columns=[column("2023-12-31", income_tax={"kind": "corporation"}, tax_shown="16000.00")]))
         self.assertEqual((r["columns"][0]["6"], r["columns"][0]["13"]), ("16800.00", "800.00"))
@@ -62,7 +68,7 @@ class Form8978TaxTests(unittest.TestCase):
         self.assertTrue(any("Form 6251 line 10" in n for n in r["review_notes"]))
 
     def test_refusals(self):
-        for spec, year in ((individual(), "2023-12-31"), (individual(other_line16_taxes=True), "2024-12-31"),
+        for spec, year in ((individual(), "2017-12-31"), (individual(), "2023-06-30"), (individual(other_line16_taxes=True), "2024-12-31"),
                            (individual(schedule_d_tax_worksheet_needed=True), "2024-12-31"),
                            ({"kind": "corporation"}, "2018-06-30"), ({"kind": "trust"}, "2024-12-31"),
                            (individual(status="widow"), "2024-12-31")):
