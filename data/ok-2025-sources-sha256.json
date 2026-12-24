@@ -61,6 +61,12 @@
       "url": "https://oklahoma.gov/content/dam/ok/en/tax/documents/forms/individuals/past-year/2025/OW-8-P-2025.pdf",
       "bytes": 248463,
       "sha256": "6fdb3856fdbae44839b4d69c7a7fafca2f3954074c0497882049568c815ec8d5"
+    },
+    {
+      "file": "511-TX-2025.pdf",
+      "url": "https://oklahoma.gov/content/dam/ok/en/tax/documents/forms/individuals/past-year/2025/511-TX-2025.pdf",
+      "bytes": 197808,
+      "sha256": "12efeae1e8e9cc2e79bcecc2f456147052967f8397aaa9be0304ae486a2861d1"
     }
   ]
 }
