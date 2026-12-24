@@ -52,6 +52,7 @@ from . import form1065_schedule_d as schedule_d_module
 from . import form1065_m3_return
 from . import form8996 as form8996_module
 from . import form8804 as form8804_module
+from . import form1065_interest
 from .form1065_schedule_b1 import schedule_b1 as build_schedule_b1
 from .form1065_schedule_b2 import schedule_b2 as build_schedule_b2
 from . import form1065_other_deductions
@@ -66,7 +67,7 @@ OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachm
             "k1_parts", "k2k3_exception", "self_employment", "form8825", "schedule_d",
             "schedule_b1", "schedule_b2", "other_deductions", "depreciation", "capital_gain_detail",
             "investment_income", "amt_depreciation", "self_employment_worksheet", "preparer",
-            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2", "schedule_m3", "form_8996", "form_8804",
+            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2", "schedule_m3", "form_8996", "form_8804", "form_8990",
             "form4562_amortization", "header_print"}
 GAIN_DETAIL = ("9b", "9c")
 INVESTMENT = {"20A": "20a", "20B": "20b"}
@@ -341,7 +342,7 @@ SPREAD_CODES = {
     "11": ("A", "B", "C", "D", "E", "F", "I", "J", "K", "M", "O", "P", "Q", "R", "S", "ZZ"),
     "13b": ("C", "D", "E", "F", "G"),
     "13d": ("J",),
-    "13e": ("I", "L", "M", "N", "O", "P", "R", "S", "W", "X", "Y", "Z", "AA", "AB", "AC", "AD", "AE", "ZZ"),
+    "13e": ("I", "K", "L", "M", "N", "O", "P", "R", "S", "W", "X", "Y", "Z", "AA", "AB", "AC", "AD", "AE", "ZZ"),
     "20b": ("B",),
     "21": ("",),
 }
@@ -940,6 +941,12 @@ def build(q, *, tax_year=2025):
     notes = notes + k2k3_notes
     k_values = k_model["values"]
     net_income = analysis(k_model, _need(q, "net_income_analysis", dict))
+    form8990 = None
+    if "form_8990" in q:
+        form8990 = form1065_interest.figure(
+            q["form_8990"], analysis_line1=net_income["line1"], k4c=k_values["4c"] or ZERO,
+            page1_line15=page1_values["15"], k13e_code_k=money(str(q.get("coded_lines", {}).get("13e", {}).get("K", "0"))),
+            partners=partners, line11_default=page1_values["16c"] + page1_values["17"])
 
     open_items = list(notes) + page1_open + _line4_routing(q, page1_inputs)
     prep = check_preparer(q["preparer"]) if "preparer" in q else None
@@ -1103,7 +1110,7 @@ def build(q, *, tax_year=2025):
             "ready_for_review": package["complete"] and not open_items,
             "can_file": False, "page1_line23": f"{page1_values['23']:.2f}",
             "forms": {"header": head, "header_print": header_print, "page1": page1, "schedule_b": sched_b, "schedule_k": k_model,
-                      "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1, "schedule_m3": sched_m3, "form_8996": form8996, "form_8804": form8804,
+                      "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1, "schedule_m3": sched_m3, "form_8996": form8996, "form_8804": form8804, "form_8990": form8990,
                       "schedule_m2": sched_m2, "k1s": k1s, "k1_parts": parts,
                       "k2_k3": k2k3_parts,
                       "line21_statement": page1_support.get("line21_statement"), "preparer": prep, "whole_dollars": whole, "amt_other_type": amt_type,
