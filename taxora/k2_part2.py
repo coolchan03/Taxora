@@ -257,7 +257,7 @@ def split(amount, fractions):
     floor = {p: int(v) for p, v in exact.items()}
     for p in sorted(fractions, key=lambda p: (-(exact[p] - floor[p]), p))[:cents - sum(floor.values())]:
         floor[p] += 1
-    return {p: Decimal(sign * floor[p]) / 100 for p in fractions}
+    return {p: (Decimal(sign * floor[p]) / 100).quantize(Decimal("0.01")) for p in fractions}
 
 
 def schedules_k3(items, shares, *, category_code=None, special=None, form="1065"):

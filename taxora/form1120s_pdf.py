@@ -292,6 +292,8 @@ def schedule_l_values(result, year=2025):
     """Schedule L totals placed on the verified columns: (a) beginning, (d) end."""
     out = {}
     sched = result["schedule_l"]
+    if sched is None:  # left out under Schedule B question 11
+        return out
     for line, value in sched["beginning"].items():
         if line in ("balanced", "difference"):
             continue

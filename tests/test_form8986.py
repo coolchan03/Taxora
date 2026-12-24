@@ -77,7 +77,7 @@ class Form8985Tests(unittest.TestCase):
     def test_totals(self):
         from taxora.form8986 import form8985
         out = form8985(run(request()))
-        self.assertEqual(out["part_i"], {"C_number_of_forms_8986": 2, "E_batch": "1 of 1"})
+        self.assertEqual(out["part_i"], {"C_number_of_forms_8986": 2, "D_summary": True, "E_batch": "1 of 1"})
         self.assertEqual(out["part_iv"][0], {"a": "1", "b": "Ordinary business income (loss)", "c": "NA",
                                              "d": "10000.00", "f": "100.00", "g": "900.00", "h": "10900.00"})
         self.assertEqual(out["part_iv"][1]["c"], "W")
@@ -86,6 +86,29 @@ class Form8985Tests(unittest.TestCase):
         self.assertEqual(out["part_ii"]["F_extended_due_date"], "2026-09-15")
         with self.assertRaises(WorkpaperError):
             form8985({})
+
+
+    def test_batches(self):
+        from taxora.form8986 import form8985_batches
+        out = form8985_batches(run(request()), [["A"], ["B"]])
+        self.assertEqual([o["part_i"] for o in out],
+                         [{"C_number_of_forms_8986": 1, "D_summary": True, "E_batch": "1 of 2"},
+                          {"C_number_of_forms_8986": 1, "D_summary": False, "E_batch": "2 of 2"}])
+        # Partner A's line 1: (d) 5,000, (g) 500, (h) 5,500; partner B's: 5,000, 400, 5,400.
+        self.assertEqual([o["part_iv"][0]["h"] for o in out], ["5500.00", "5400.00"])
+        with self.assertRaises(WorkpaperError):
+            form8985_batches(run(request()), [["A"], ["A", "B"]])
+        with self.assertRaises(WorkpaperError):
+            form8985_batches(run(request()), [["A", "B"]])
+
+    def test_aar_tracking_number(self):
+        from taxora.form8986 import aar_tracking_number
+        # Instructions for Form 8985: YYMM of item G, last four of the EIN, dash, 000001.
+        self.assertEqual(aar_tracking_number(furnished_date="2025-11-20", ein="12-3456789"), "25116789-000001")
+        self.assertEqual(aar_tracking_number(furnished_date="2025-11-20", ein="12-3456789", sequence=2),
+                         "25116789-000002")
+        with self.assertRaises(WorkpaperError):
+            aar_tracking_number(furnished_date="2025-11-20", ein="123456789")
 
 
 if __name__ == "__main__":

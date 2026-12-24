@@ -345,9 +345,21 @@ SPREAD_CODES = {
 SPREAD_BOX = {"11": "11", "13b": "13", "13d": "13", "13e": "13", "20b": "20", "21": "21"}
 
 
-def _k2k3_parts(q, partners):
-    """Schedule K-2 Parts II, III (Sections 1-5), IV, V and VI, with each partner's K-3 shares."""
+def _k2k3_parts(q, partners, result=None):
+    """Schedule K-2 Parts II, III (Sections 1-5), IV, V and VI, with each partner's K-3 shares.
+
+    Without k2 shares, each partner's share is the allocation's own fraction (the ratio the
+    allocation uses for the boxes it carries); under the interim closing method the shares must
+    be given, because each segment follows its own books."""
     k2 = q["k2"]
+    if type(k2) is dict and "shares" not in k2 and result is not None:
+        if "segments" in result:
+            raise guided("Schedules K-2 and K-3 (Form 1065)", "partner shares",
+                "k2 shares must be given under the interim closing method.",
+                "Give k2 shares for each partner; each segment's items follow its own books.")
+        k2 = dict(k2, shares={pid: {"numerator": o["allocation_fraction"]["numerator"],
+                                    "denominator": o["allocation_fraction"]["denominator"]}
+                              for pid, o in result["owners"].items()})
     if type(k2) is not dict or "shares" not in k2 or not set(k2) - {"shares"} \
             or set(k2) - {"shares", "part2", "part3_section4", "part3_factors", "part4", "part5", "part6"}:
         raise guided("Schedules K-2 and K-3 (Form 1065)", "Parts II, III, IV, V and VI",
@@ -809,7 +821,7 @@ def build(q, *, tax_year=2025):
     else:
         k2k3_notes.append("Whether Schedules K-2 and K-3 are required (domestic filing exception) is not given.")
     met = k2k3 is not None and k2k3["exception_met"]
-    k2k3_parts = _k2k3_parts(q, partners) if "k2" in q else None
+    k2k3_parts = _k2k3_parts(q, partners, result) if "k2" in q else None
     if k2k3_parts is not None:
         k2k3_notes.append("Schedules K-2 and K-3 Parts II, III, V and VI are figured where given; the "
                           "other parts (I, IV and VII-XIII) are entered or not built.")

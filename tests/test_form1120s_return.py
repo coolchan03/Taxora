@@ -457,3 +457,49 @@ class Form8825InTheReturn(unittest.TestCase):
         q["form8825"] = self.form8825("3000.00")
         with self.assertRaisesRegex(WorkpaperError, "Form 8825 line 23"):
             build(q)
+
+
+class SmallCorporationQuestion11(unittest.TestCase):
+    """2025 i1120s Schedule B question 11: receipts and total assets under $250,000 means Schedules
+    L and M-1 aren't required; item F still takes total assets."""
+
+    def q(self):
+        q = ats5()
+        zero = dict.fromkeys(q["page1"], "0")
+        page1 = dict(zero, gross_receipts="100000", salaries="40000", rents="20000", cost_of_goods_sold="0",
+                     compensation_officers="0",
+                     excess_net_passive_inputs=q["page1"]["excess_net_passive_inputs"])
+        page1["excess_net_passive_inputs"] = dict(page1["excess_net_passive_inputs"], gross_receipts="100000")
+        for key in ("form4797_inputs", "other_income_inputs", "other_deductions_inputs"):
+            page1.pop(key)
+        q["page1"] = page1
+        del q["sources"]
+        w = workpaper({"1": "40000", "16d": "10000"},
+                      [period("2025-01-01", "2025-12-31", {"SH1": 50, "SH5": 50}, "stock-ledger")],
+                      ["SH1", "SH5"], [payment("1", "SH1", "5000"), payment("2", "SH5", "5000")], "40000")
+        q["allocation"] = {"workpaper": w, "digest": digest(w)}
+        q["schedule_m2"] = dict(q["schedule_m2"], beginning={"a": "0", "b": "0", "c": "0", "d": "0"},
+                                other_adjustments=[])
+        del q["schedule_l"], q["schedule_m1"]
+        q["total_assets_end"] = "60000"
+        q["schedule_b"] = schedule_b_no()
+        return q
+
+    def test_schedules_l_and_m1_left_out(self):
+        r = build(self.q())
+        self.assertTrue(r["schedule_b"]["11"])
+        self.assertIsNone(r["schedule_l"])
+        self.assertIsNone(r["schedule_m1"])
+        self.assertEqual(r["header_f_total_assets"], D("60000"))
+        self.assertEqual(r["schedule_m2"]["lines"]["a"]["8"], D("30000"))
+        self.assertIn("Schedules L and M-1 aren't required", r["text"])
+
+    def test_not_allowed_when_question_11_is_no(self):
+        q = self.q()
+        q["total_assets_end"] = "300000"
+        with self.assertRaisesRegex(WorkpaperError, "question 11"):
+            build(q)
+        q = self.q()
+        del q["total_assets_end"]
+        with self.assertRaisesRegex(WorkpaperError, "total_assets_end"):
+            build(q)
