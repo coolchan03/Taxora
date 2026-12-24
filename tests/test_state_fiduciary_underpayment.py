@@ -37,6 +37,26 @@ class FiduciaryUnderpayment(unittest.TestCase):
         self.assertEqual((r["ow8p"]["1"], r["ow8p"]["8"], r["39"]), (r["25"], 3000, 399))
         self.assertEqual(r["41"], r["38"] + 399)
 
+    def test_ca541_line_45(self):
+        from taxora.state_ca_541 import compute_541
+        base = dict(income={"1": "300000"}, payments={"29": "1000"}, reviewed=True)
+        plain = compute_541(**base)
+        r = compute_541(**base, ftb5805={"short_method": {}})
+        # 6 = 90% of 24,338 = 21,904; 10 = 20,904; 11 = 20,904 x .05028767 = 1,051.21
+        self.assertEqual((r["ftb_5805"]["1"], r["45"]), (plain["28"], 1051))
+        self.assertEqual(r["44"], plain["44"])   # line 45 is shown, not added to line 44
+
+    def test_ny_it205_line_42(self):
+        from taxora.state_ny_it205 import compute_it205
+        base = dict(federal_agi="300000", income={"43": "300000"}, payments={"34": "1000"}, reviewed=True)
+        plain = compute_it205(**base)
+        r = compute_it205(**base, it2105_9={"short_method": {}})
+        # 17 = 90% of 20,550 = 18,495; 21 = 17,495; 22 = 17,495 x .06313 = 1,104.46
+        self.assertEqual((r["it2105_9"]["1"], r["42"], r["41"]), (plain["29"], 1104, plain["41"] + 1104))
+        with self.assertRaisesRegex(ValueError, "fills line 42"):
+            compute_it205(federal_agi="300000", income={"43": "300000"}, payments={"34": "1000", "42": "5"},
+                          it2105_9={}, reviewed=True)
+
 
 if __name__ == "__main__":
     unittest.main()

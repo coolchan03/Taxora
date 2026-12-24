@@ -27,7 +27,8 @@ Refused: unreviewed input; bankruptcy estates (figured on Form 540), qualified s
   REMICs; Schedule G with no trustees or beneficiaries counted, or with every trustee or beneficiary a California
   resident (all income is then taxable, so Schedule G is not completed); line 40 above line 39; unknown lines.
 Entered, not computed: income and deduction lines (line 4 can come from schedule_d), Schedule B lines 2, 3, 5,
-  8-10 and 12, Schedule D-1, credits (line 23 and Schedule P), AMT (line 26), payments, use tax, voluntary contributions, the line 45 penalty.
+  8-10 and 12, Schedule D-1, credits (line 23 and Schedule P), AMT (line 26), payments, use tax, voluntary contributions. Line 45 (shown, not added to lines 43 and 44, as the booklet's
+  instructions for those lines say) comes from form FTB 5805 when given as ftb5805 (state_ca_5805).
 """
 from decimal import Decimal
 
@@ -95,7 +96,7 @@ def schedule_d(*, sales=(), installment="0", pass_through="0", distributions="0"
 
 def compute_541(*, entity="trust", income=None, deductions=None, schedule_a=None, schedule_b=None, schedule_g=None,
                 final_distribution=False, esbt_s_portion="0", other_taxes="0", credits="0", amt="0", payments=None,
-                special=None, reviewed=False):
+                special=None, ftb5805=None, reviewed=False):
     """income: Side 1 lines 1-8; deductions: 10, 11, 12, 14, 15a, 15b; schedule_a: 1a, 1b, 2, 4;
     schedule_b: 2, 3, 5, 8, 9, 10, 12; schedule_g: {"ca_trustees", "trustees", "ca_beneficiaries", "beneficiaries",
     "income": {line: (column A, column B)}, "deductions": {line: column G}} in place of income and deductions;
@@ -195,6 +196,13 @@ def compute_541(*, entity="trust", income=None, deductions=None, schedule_a=None
     _known("payments", pm, PAYMENTS)
     for k in PAYMENTS:
         out[k] = _amt(f"line {k}", pm.get(k))
+    if ftb5805 is not None:
+        from taxora.state_ca_5805 import compute_5805
+        given = dict(ftb5805)
+        if {"line1", "line3", "separate"} & set(given):
+            raise ValueError(f"{_P}: form FTB 5805 takes lines 1 and 3 from Form 541 (lines 28, 29 and 31) and fills line 45.")
+        out["ftb_5805"] = compute_5805(line1=str(out["28"]), line3=str(out["29"] + out["31"]), **given)
+        out["45"] = out["ftb_5805"]["penalty"]
     out["34"] = out["29"] + out["30"] + out["31"] + out["32"] + out["33"]
     out["36"] = max(out["34"] - out["35"], ZERO)
     out["37"] = max(out["35"] - out["34"], ZERO)
@@ -209,3 +217,19 @@ def compute_541(*, entity="trust", income=None, deductions=None, schedule_a=None
     else:
         out["43"], out["44"] = ZERO, out["37"] + out["38"] + out["42"]
     return out
+
+
+from taxora.entry_state_tables import record as _record, tuples as _tuples  # noqa: E402
+
+_COLS4 = _record(("a", "Column A"), ("b", "Column B"), ("c", "Column C"), ("d", "Column D"))
+ENTRY_TABLES = {**globals().get("ENTRY_TABLES", {}), "ftb5805": _record(
+    ("prior_year_tax", "FTB 5805 line 5: 2024 tax (blank with no full-year 2024 return)"),
+    ("prior_agi_over_limit", "2024 AGI over $150,000", "bool"),
+    ("agi_over_million", "2025 AGI of $1,000,000 or more", "bool"),
+    ("short_method", "Short method", _record(("estimated_payments", "Estimated tax paid"),
+                                             ("days_paid_early", "Days the underpayment was paid before April 15, 2026", "count"))),
+    ("regular_method", "Worksheet II, regular method", _record(
+        ("estimated_payments", "Line 2: estimated tax paid in each period", _COLS4),
+        ("withheld", "Withholding actually withheld in each period", _COLS4),
+        ("subsequent_payments", "Payments after the due dates", _tuples(("date", "Date (YYYY-MM-DD)"), ("amount", "Amount"))),
+        ("annualized_line1", "Line 1 from the annualized schedule", _COLS4))))}

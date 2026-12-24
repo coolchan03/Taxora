@@ -9,7 +9,8 @@ Readings: NYAGI worksheet line 3 is taken as line 4 unless entered. The percenta
 Refused: unreviewed input, more than three beneficiaries, a resident return with an allocated tax (line 9) and the reverse, credits above the
   tax, City resident and part-year tax together, line 40 above the overpayment.
 Entered, not computed: Form IT-205-A (nonresident estates and trusts and part-year trusts), IT-230, Y-206, part-year City and Yonkers tax,
-  credits, penalties. Not built: Form IT-205-A itself, IT-205-T.
+  credits, penalties (line 42 comes from Form IT-2105.9 when given as it2105_9: line 1 = line 29 - 28, 10 = line 33,
+  14 = lines 34-36). Not built: Form IT-205-A itself, IT-205-T.
 """
 from decimal import Decimal
 
@@ -44,7 +45,7 @@ ENTRY_CAPTIONS = {"income": "Schedule A income", "deductions": "Schedule A deduc
 
 def compute_it205(*, residency="resident", nyc_resident=False, yonkers_resident=False, income=None, deductions=None, adjustment=None, beneficiaries=(),
                   fiduciary_income=0, principal_modifications="0", federal_agi="0", nyagi_adjustment=None, state_taxes=None, city_taxes=None,
-                  payments=None, claim_of_right_credit=0, reviewed=False):
+                  payments=None, claim_of_right_credit=0, it2105_9=None, reviewed=False):
     require_state_package("NY")
     p = "New York IT-205"
     if not reviewed:
@@ -114,6 +115,16 @@ def compute_it205(*, residency="resident", nyc_resident=False, yonkers_resident=
             raise ValueError(f"{p}: the claim of right credit cannot be more than line 33.")
         s["25"] = whole(max(s["14"] - s("33") + claim, ZERO) * YONKERS_RATE)
     s.total("29", "14 23 25 26 27 28")
+    form2105 = None
+    if it2105_9 is not None:
+        from taxora.state_ny_it2105_9 import compute_it2105_9
+        given = dict(it2105_9)
+        if s("42") or {"line1", "refundable_credits", "withholding", "taxes_subject_to"} & set(given):
+            raise ValueError(f"{p}: Form IT-2105.9 takes its lines from Form IT-205 and fills line 42; clear the typed penalty.")
+        form2105 = compute_it2105_9(line1=str(s["29"] - s("28")), refundable_credits=str(s("33")),
+                                    withholding=str(s("34") + s("35") + s("36")),
+                                    taxes_subject_to=1 + bool(nyc_resident) + bool(yonkers_resident), **given)
+        s["42"] = form2105["penalty"]
     s.total("32", "30 -31")
     s.total("37", "32 32a 33 34 35 36")
     s.total("38", "37 -29 -42", least=0)
@@ -121,4 +132,9 @@ def compute_it205(*, residency="resident", nyc_resident=False, yonkers_resident=
         raise ValueError(f"{p} line 40 cannot be more than the overpayment.")
     s.total("39", "38 -40")
     s.total("41", "29 42 42a -37", least=0)
-    return dict(s)
+    return {**s, **({"it2105_9": form2105} if form2105 else {})}
+
+
+from taxora.state_ny_it201 import ENTRY_TABLES as _IT201_TABLES  # noqa: E402
+
+ENTRY_TABLES = {**ENTRY_TABLES, "it2105_9": _IT201_TABLES["it2105_9"]}
