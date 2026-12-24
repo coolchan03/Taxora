@@ -103,6 +103,26 @@ class Form990T(unittest.TestCase):
                      trust_contributions_50="2000", trust_contributions_other="8000")
         self.assertEqual((r["4"], r["contributions_carryover"]), (D("8300.00"), D("1700.00")))
 
+    def test_form2220_penalty_feeds_line_8(self):
+        # Tax 1,774.50 (see test_corporation) plus proxy tax 200 = Part III line 4 1,974.50; Form
+        # 2220 line 1 leaves the proxy tax out: 1,774.50, installments 443.63. The December 15
+        # installment is unpaid until May 15, 2026 (990-T: 5th month): 16 days at 7% = 1.36,
+        # 90 days at 7% = 7.66, 45 days at 6% = 3.28; line 8 = 12.30. Line 9 = 1,974.50 + 12.30
+        # - 1,500 = 486.80.
+        f2220 = {"tax_year_begins": "2025-01-01", "tax_year_ends": "2025-12-31", "camt": "0",
+                 "section_338_tax": "0", "line_2a": "0", "line_2b": "0", "line_2c": "0",
+                 "prior_year": None, "large_corporation": False,
+                 "payments": [{"date": "2025-04-15", "amount": "443.63"},
+                              {"date": "2025-06-16", "amount": "443.63"},
+                              {"date": "2025-09-15", "amount": "443.63"}]}
+        r = form990t(entity="corporation", schedules=[gift_shop(), rental(), losing()],
+                     contributions="2000", pre2018_nol="500", payments={"6b": "1500"},
+                     part2={"3": "200"}, form_2220=f2220)
+        self.assertEqual((r["form_2220"]["1"], r["part3"]["4"], r["part3"]["8"], r["part3"]["9"]),
+                         (D("1774.50"), D("1974.50"), D("12.30"), D("486.80")))
+        with self.assertRaises(ValueError):
+            form990t(entity="corporation", schedules=[gift_shop()], penalty="1", form_2220=f2220)
+
     def test_trust_schedule_d_tax_and_199a(self):
         r = form990t(entity="trust", schedules=[schedule_a(part1={"12": "21000"})],
                      section199a="500", trust_schedule_d_tax="4000")
