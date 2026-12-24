@@ -38,7 +38,7 @@ Every state package is switched off and no line rules have had a second review.
 - Screens and print maps for 1120-F, L, PC, REIT, RIC, FSC, IC-DISC, 4626, 4720, 5227, 5471, 8865, 3468 and others.
 - Schedule M-3, attached statements, most of K-2/K-3 outside Part IV.
 - Record only, nothing computed: 56, 2848, 8821, 8822, 8822-B, 8233, 8833, 8288-A, 8979, 706-CE.
-- Cannot print: 8985, 8986, 990 Schedule R, 706-P, 8805, 8288. Blocked: 8813. Deferred by owner: 706 Schedule P, 8980.
+- Cannot print: 8985, 8986, 990 Schedule R, 706-P, 8805, 8288. Deferred by owner: 706 Schedule P, 8980.
 - Per-form list: `docs/NICHE_FORMS_INVENTORY.md` (some rows are stale).
 
 ## 3. Federal 2025
