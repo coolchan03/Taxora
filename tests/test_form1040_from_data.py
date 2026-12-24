@@ -971,3 +971,31 @@ class AmtForeignTaxCredit(unittest.TestCase):
         with self.assertRaises(FromDataError):
             self.go(amt={"simplified_limitation_election": True,
                          "categories": [{"category": "passive", "foreign_income_line15": "5357"}]})
+
+
+class KiddieTaxWithForm2555(unittest.TestCase):
+    """Form 8615 when the child files Form 2555 (i8615 2025 Lines 4 and 18), ordinary tax route."""
+
+    def go(self, **lines):
+        from taxora.form2555_2025 import form2555
+        f = form2555(income={"19": "20000"}, qualifying_days=365, housing_expenses="0", employer_provided="0",
+                     reviewed=True)
+        return form1040_from_data(
+            filing_status="single", itemized=False, foreign_earned=[f],
+            lines=dict(ZERO, **dict({"1z": "20000", "2b": "30000", "12e": "15750", "25d": "0"}, **lines)),
+            kiddie_tax={"parent_taxable_income": "100000", "parent_tax_line10": "11828", "parent_status": "mfj",
+                        "reviewed": True})
+
+    def test_line4_and_line18_through_the_worksheet(self):
+        # Line 15 = 30,000 - 15,750 = 14,250; worksheet line 3 = 14,250 + 20,000 = 34,250 = Form 8615 line 4.
+        # Line 5 = 27,300 (30,000 - 2,700); line 9 = MFJ tax on 127,300 = 17,834; line 11 = 6,006; line 14 = 6,950,
+        # tax 698; line 16 = 6,704; line 17 = tax on 34,250 = 3,875; line 18 = 6,704 -> worksheet line 4; less the
+        # tax on 20,000 (2,165): line 16 of the return = 4,539.
+        r = self.go()
+        k = r["trace"]["form8615"]
+        self.assertEqual((str(k["line4"]), str(k["line18"])), ("34250.00", "6704.00"))
+        self.assertEqual(r["form1040"]["16"], "4539.00")
+
+    def test_with_qualified_dividends_refused(self):
+        with self.assertRaises(FromDataError):
+            self.go(**{"3a": "1000", "3b": "1000"})

@@ -21,12 +21,15 @@ Schedule D Tax Worksheet route (sdtw, i8615 2025 "Using the Schedule D Tax Works
   and 2 (the child's gain times the Line 5 Worksheet's last line over its line 2, plus the other children's and the
   parent's), and line 35 against all the Schedule D line 19 amounts; line 15 uses it on line 14 when the child has such
   gain (line 11 = each worksheet's line 1 less line 5), and line 17 is the child's own Schedule D Tax Worksheet.
-Refused (ValueError): the Schedule J route (`worksheet_route`); Form 2555 filers; a parent's or child's status outside single/mfj/mfs/hoh/qss; negative amounts; an
+Form 2555 (form_2555 "child", "parent" or "both", i8615 2025 Lines 4, 6, 10 and 18), with no qualified dividends or net
+  capital gain: line 4 is the child's Foreign Earned Income Tax Worksheet line 3, line 6 and line 10 are the parent's
+  worksheet lines 3 and 4 (entered), and line 18 goes on the child's worksheet line 4.
+Refused (ValueError): the Schedule J route (`worksheet_route`); Form 2555 with qualified dividends or net capital gain; a parent's or child's status outside single/mfj/mfs/hoh/qss; negative amounts; an
 unreviewed input.
 Entered, not computed: line 1 (unearned income), line 4, line 6, line 7, line 10 (parent's tax net of AMT and special taxes), the
 parent's and other children's qualified dividends and net capital gain.
 Line 1 is figured by form1040_from_data (AGI, the Child's Unearned Income Worksheet or the Alternate Worksheet).
-Not built: the Schedule J routes, Form 2555 rules.
+Not built: the Schedule J routes, Form 2555 with qualified dividends or net capital gain.
 """
 from decimal import Decimal
 
@@ -152,8 +155,13 @@ def kiddie_tax(*, unearned_income, child_taxable_income, parent_taxable_income, 
         if not isinstance(sdtw, dict) or not set(sdtw) <= set(SDTW_KEYS):
             raise ValueError("Form 8615 sdtw takes " + ", ".join(SDTW_KEYS) + ".")
         sd = {k: _a(f"Schedule D Tax Worksheet {k}", sdtw.get(k, "0")) for k in SDTW_KEYS}
-    if form_2555:
-        raise ValueError("Form 8615 Form 2555 rules are not built.")
+    if form_2555 not in (False, "child", "parent", "both"):
+        raise ValueError("Form 8615 form_2555 is False, 'child', 'parent' or 'both' (who files Form 2555).")
+    if form_2555 and (sd is not None or any(_a("amount", v) for v in (
+            child_qualified_dividends, child_net_capital_gain, parent_qualified_dividends, parent_net_capital_gain,
+            other_children_qualified_dividends, other_children_net_capital_gain))):
+        raise ValueError("Form 8615 with Form 2555 and qualified dividends or net capital gain (the modified "
+                         "worksheets in i8615 2025) isn't built; refused.")
     for s in (parent_status, child_status):
         if s not in STATUSES:
             raise ValueError("Form 8615 filing status must be single, mfj, mfs, hoh or qss.")
@@ -254,4 +262,8 @@ def kiddie_tax(*, unearned_income, child_taxable_income, parent_taxable_income, 
         l17 = _tax(l4, child_status, cqd, ccg)
     r.update(line7=l7, line8=l8, line9=l9, line10=l10, line11=l11, line13=l13, line14=l14, line15=l15, line16=l16,
              line17=l17, line18=max(l16, l17))
+    if form_2555 in ("child", "both"):
+        # i8615 2025 Line 18: line 18 goes on line 4 of the child's Foreign Earned Income Tax Worksheet, not on
+        # Form 1040 line 16.
+        r["to_foreign_earned_income_tax_worksheet_line4"] = r["line18"]
     return r

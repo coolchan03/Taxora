@@ -1766,3 +1766,10 @@ Form 6251 line 7; line 35 goes on Form 6251 line 8. AMT Part I income (line 15, 
 adjustments) is entered per category, or the simplified limitation election uses the regular line 17. Not built: an AMT
 Form 1116 for lump-sum distributions, the AMT Form 1116 for 2026, and AMT carryback/carryforward tracking.
 
+P-8615-2555-2026-12-24. **Form 8615 with Form 2555** (`form8615_kiddie_tax.kiddie_tax(form_2555=...)`, wired in
+`form1040_from_data` with `foreign_earned` and `kiddie_tax`, 3 tests): i8615 2025 Lines 4, 6, 10 and 18 with no qualified
+dividends or net capital gain. Line 4 is the child's Foreign Earned Income Tax Worksheet line 3, line 18 goes on that
+worksheet's line 4, and the parent's worksheet lines 3 and 4 are entered as lines 6 and 10. Not built: the modified
+Qualified Dividends and Capital Gain Tax Worksheet and Schedule D Tax Worksheet steps for Form 2555 (line 9 steps 5 and 9,
+line 15 steps 10-13, line 17 footnote), and the Schedule J routes.
+

@@ -43,9 +43,17 @@ class Form8615Tests(unittest.TestCase):
 
     def test_refusals(self):
         for kw in (dict(reviewed=False), dict(worksheet_route=True), dict(form_2555=True),
-                   dict(parent_status="x"), dict(unearned_income="-1")):
+                   dict(parent_status="x"), dict(unearned_income="-1"),
+                   dict(form_2555="parent", parent_qualified_dividends="100")):
             with self.assertRaises(ValueError):
                 run(**kw)
+
+    def test_parent_files_form_2555(self):
+        # i8615 2025 Lines 6 and 10: the parent's Foreign Earned Income Tax Worksheet lines 3 and 4 are entered there;
+        # nothing else changes, and only a child's Form 2555 sends line 18 to the child's worksheet.
+        self.assertEqual(run(form_2555="parent")["line18"], run()["line18"])
+        self.assertNotIn("to_foreign_earned_income_tax_worksheet_line4", run(form_2555="parent"))
+        self.assertIn("to_foreign_earned_income_tax_worksheet_line4", run(form_2555="child"))
 
 
 if __name__ == "__main__":

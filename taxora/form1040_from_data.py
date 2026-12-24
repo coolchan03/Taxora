@@ -642,8 +642,19 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                   "kiddie_tax['sdtw'] holds the parent's and other children's amounts; the child's come from this return.")
             kt["sdtw"] = dict(given_sdtw or {}, child_28=usd(sd18), child_1250=usd(sd19),
                               child_sd15=usd(max(0, sd15)), child_sd16=usd(max(0, sd16)))
+        child_line4 = line15
+        if f2555:
+            # i8615 2025 Line 4: the child's Foreign Earned Income Tax Worksheet line 3 (line 15 plus line 2c);
+            # line 18 then goes on that worksheet's line 4 (below). Built for the ordinary tax route only.
+            _need(method == "tax_table_or_tax_computation_worksheet" and line15 > 0,
+                  "Form 8615 with Form 2555 and qualified dividends or net capital gain isn't built; refused.")
+            _need(kt.get("form_2555", "child") in ("child", "both"),
+                  "This return has Form 2555: kiddie_tax['form_2555'] is 'child' or 'both'.")
+            kt["form_2555"] = kt.get("form_2555", "child")
+            l2c = max(0, sum(_c(str(r["45"])) + _c(str(r["50"])) for r in f2555) - _c(foreign_earned_line2b or "0"))
+            child_line4 = line15 + l2c
         try:
-            f8615 = form8615_kiddie_tax(child_taxable_income=usd(line15), child_status=filing_status,
+            f8615 = form8615_kiddie_tax(child_taxable_income=usd(child_line4), child_status=filing_status,
                                         child_qualified_dividends=child_qd, child_net_capital_gain=child_cg,
                                         child_agi=usd(agi), child_itemized=bool(itemized),
                                         child_standard_deduction=None if itemized else entered["12e"],
@@ -657,8 +668,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     if f2555:
         # Foreign Earned Income Tax Worksheet (i1040 2025, line 16): tax on line 15 plus the excluded
         # amount, less the tax on the excluded amount.
-        _need(kiddie_tax is None and farm_averaging is None,
-              "Form 2555 with Form 8615 or Schedule J isn't built; refused.")
+        _need(farm_averaging is None, "Form 2555 with Schedule J isn't built; refused.")
         ordinary_route = method == "tax_table_or_tax_computation_worksheet"
         sdtw_tax = None
         if method == "schedule_d_tax_worksheet":
@@ -671,7 +681,9 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                 line15=usd(line15), form2555_results=f2555, filing_status=filing_status,
                 related_disallowed=foreign_earned_line2b,
                 qualified_dividends=usd(0 if ordinary_route else qdiv),
-                net_capital_gain=usd(0 if ordinary_route else netcg), line4_tax=sdtw_tax)
+                net_capital_gain=usd(0 if ordinary_route else netcg),
+                line4_tax=(sdtw_tax if "form8615" not in trace or trace["form8615"].get("line18") is None else
+                           (lambda l3: (_c(str(trace["form8615"]["line18"])), {"form8615_line18": True}))))
         except (ValueError, WorkpaperError) as exc:
             raise FromDataError(f"Form 2555: {exc}") from None
         trace["foreign_earned_income_tax_worksheet"] = feitw
