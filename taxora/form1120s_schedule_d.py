@@ -17,6 +17,11 @@ SHA-256 in data/irs-2025-pdf-sha256.json) and the Instructions for Schedule D (F
 Line 13 capital gain distributions and lines 4, 5, 11 and 12 are entered from Forms 1099-DIV, 6252
 and 8824. Form 8949 detail is outside this module: give its box totals.
 
+Tax year 2024 (added 2026-12-24): Schedule D (Form 1120-S) 2024 and its 2024 instructions
+(irs.gov/pub/irs-prior/f1120ssd--2024.pdf and i1120ssd--2024.pdf, compared with 2025's) have the
+same lines and arithmetic; only the Form 8949 boxes G through L and Form 1099-DA (digital assets)
+are new for 2025, and this module takes line totals, not boxes.
+
 Optional `collectibles` (added 2026-12-24) figures Schedule K line 8b: the 2025 i1120s line 8b says to
 "Figure the amount attributable to collectibles from the amount reported on Schedule D (Form 1120-S),
 line 15": long-term gain or deductible loss on collectibles that are capital assets, plus gain (not
@@ -106,7 +111,7 @@ def _collectibles(c, lines, amounts):
     return {"parts": parts, "line_8b": sum(parts.values(), ZERO)}
 
 
-def calculate(raw, *, line23b=None):
+def calculate(raw, *, line23b=None, tax_year=2025):
     """raw: rows 1a/1b/2/3/8a/8b/9/10 as {d, e, g}; lines 4, 5, 6, 11-14 as amounts; non_portfolio_7 and
     non_portfolio_15, the parts of lines 7 and 15 that aren't portfolio income. line23b: page 1 line 23b
     built-in gains tax, which lines 6 and 14 can't exceed together."""
@@ -144,4 +149,5 @@ def calculate(raw, *, line23b=None):
     collectibles = _collectibles(raw["collectibles"], lines, amounts) if "collectibles" in raw else None
     return {"lines": lines, "amounts": amounts, "7": line7, "15": line15, "collectibles": collectibles,
             "schedule_k": {"7": line7 - np7, "8a": line15 - np15, "10_code_S": np7 + np15},
-            "source": "2025 Schedule D (Form 1120-S) Parts I-II; i1120ssd (2025); i1120s (2025) lines 7, 8a, 10"}
+            "tax_year": tax_year,
+            "source": f"{tax_year} Schedule D (Form 1120-S) Parts I-II; i1120ssd ({tax_year}); i1120s (2025) lines 7, 8a, 10"}

@@ -49,6 +49,20 @@ class ScheduleD1065(unittest.TestCase):
             with self.assertRaises(WorkpaperError):
                 run(x)
 
+    def test_tax_year_2024(self):
+        # 2024 Schedule D (Form 1065): same lines, Form 8949 boxes A-F only (G-L are new for 2025).
+        m = run(q(tax_year=2024, form_8949_boxes=[{"box": "A", "proceeds": "300.00", "cost": "100.00",
+                                                   "adjustments": "0"}]))
+        self.assertEqual(m["lines"]["7"], "200.00")
+        text = render_text(m)
+        self.assertIn("Schedule D (Form 1065) 2024", text)
+        self.assertIn("with Box A checked  300.00", text)
+        self.assertNotIn("1099-DA", text)
+        with self.assertRaisesRegex(WorkpaperError, "boxes G through L"):
+            run(q(tax_year=2024, form_8949_boxes=[{"box": "G", "proceeds": "1", "cost": "1", "adjustments": "0"}]))
+        with self.assertRaises(WorkpaperError):
+            run(q(tax_year=2023))
+
     def test_line_11_route_with_reason(self):
         m = run(q(short_term_route="11", long_term_route="11", route_reason="Reviewed: section 1045 rollover",
                   amounts=dict(ZERO, **{"5": "100.00", "12": "50.00"})))

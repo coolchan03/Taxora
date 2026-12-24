@@ -25,7 +25,21 @@ def _fail(line, message, fix):
     raise guided("Schedule M-3 (Form 1065)", line, message, fix)
 
 
-def build(raw, *, analysis_line1, schedule_m1_line1, total_assets_end):
+def build(raw, *, analysis_line1, schedule_m1_line1, total_assets_end, tax_year=2025):
+    """Schedule M-3 (Form 1065) (Rev. December 2021) Parts I-III with its Rev. November 2023 instructions,
+    the revision for both 2024 and 2025 (the 2025 return references point to the same files)."""
+    if tax_year not in (2024, 2025) or type(tax_year) is not int:
+        _fail("tax year", "Schedule M-3 (Form 1065) is built for tax years 2024 and 2025.", "Use 2024 or 2025.")
+    out = _build(raw, analysis_line1=analysis_line1, schedule_m1_line1=schedule_m1_line1,
+                 total_assets_end=total_assets_end)
+    for part in ("part1", "part2", "part3"):
+        if type(out[part]) is dict and "tax_year" in out[part]:
+            out[part] = dict(out[part], tax_year=tax_year)
+    out["tax_year"] = tax_year
+    return out
+
+
+def _build(raw, *, analysis_line1, schedule_m1_line1, total_assets_end):
     if type(raw) is not dict or "part1" not in raw or set(raw) - {"part1", "part2", "part3"}:
         _fail("Parts I-III", "schedule_m3 needs part1, and part2 and part3 unless Schedule M-1 is completed instead.",
               "Give schedule_m3 with part1 (and part2 and part3).")

@@ -326,6 +326,11 @@ class SimplePartnershipReturn(unittest.TestCase):
         x = dq(amounts=dict(DZERO, **{"5": "100.00", "14": "25.00"}))
         q["schedule_d"] = {"workpaper": x, "digest": digest(x)}
         self.assertNotIn("Schedule D (Form 1065) (Capital Gains and Losses)", build(q)["open_parts"])
+        with self.assertRaisesRegex(WorkpaperError, "tax year must be the return's"):
+            build(q, tax_year=2024)
+        x24 = dict(x, tax_year=2024)
+        q["schedule_d"] = {"workpaper": x24, "digest": digest(x24)}
+        self.assertIn("Schedule D (Form 1065) 2024", build(q, tax_year=2024)["text"])
 
     def test_line_9b_from_schedule_d_collectibles(self):
         from tests.test_form1065_schedule_d import ZERO as DZERO, q as dq

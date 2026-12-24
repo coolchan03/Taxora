@@ -41,6 +41,15 @@ class Parts1And2(unittest.TestCase):
                 calculate(bad, line23b=l23b)
 
 
+class TaxYear2024(unittest.TestCase):
+    def test_same_lines_for_2024(self):
+        # f1120ssd--2024 has the 2025 lines; only the digital asset boxes are new, and this module takes line totals.
+        r24, r25 = calculate(raw(), tax_year=2024), calculate(raw())
+        self.assertEqual(r24["lines"], r25["lines"])
+        self.assertEqual(r24["tax_year"], 2024)
+        self.assertIn("2024 Schedule D (Form 1120-S)", r24["source"])
+
+
 class Collectibles(unittest.TestCase):
     # 2025 i1120s line 8b: the collectibles part of Schedule D line 15, plus look-through gain on the
     # sale of a partnership interest (Regulations 1.1(h)-1).

@@ -102,6 +102,8 @@ class InTheReturns(unittest.TestCase):
         q["form_8916a"] = {"part1": f1, "part2": f2, "part3": f3}
         r = build1065(q)
         self.assertEqual(r["forms"]["form_8916a"]["part3"]["5"]["a"], D("0.00"))
+        # Form 8916-A (Rev. November 2019) and Schedule M-3 (Form 1065) (Rev. December 2021) serve 2024 too.
+        self.assertEqual(build1065(q, tax_year=2024)["forms"]["form_8916a"]["part3"]["5"]["a"], D("0.00"))
         f3["4"] = same("5")
         with self.assertRaises(DiagnosticError):
             build1065(q)

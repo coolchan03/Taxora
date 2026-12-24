@@ -68,6 +68,9 @@ class InTheForm1065Return(unittest.TestCase):
         q["form_8996"] = {"part5": [dict(PART5[0], d="95000.00")], "part6": [],
                           "line8_total_assets_6m": "100000", "line11_total_assets_ye": "100000"}
         self.assertTrue(build(q)["forms"]["form_8996"]["met_90_percent"])
+        # Form 8996 (Rev. 12-2021) and its Rev. 12-2024 instructions serve tax year 2024 too, and the 2024
+        # Form 1065 Schedule B question 25 asks the same thing.
+        self.assertTrue(build(q, tax_year=2024)["forms"]["form_8996"]["met_90_percent"])
         q["schedule_b"]["answers"]["25_amount"] = "5.00"
         with self.assertRaises(WorkpaperError):
             build(q)
