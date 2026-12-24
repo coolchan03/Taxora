@@ -15,7 +15,8 @@ Refused: unreviewed input, part-year/nonresident (Form 140PY/140NR), unknown fil
 lines 12, 14, 16, 18 capital gain lines and 27, a line 29a above $2,500 per taxpayer, line 62 above the overpayment.
 Entered, not computed: lines 13, 15-18, 23, 25-34, 36, 47, 51, 53-55, 57, 58, the itemized deduction (line 43I),
 and whether the taxpayer meets the non-income tests for the excise credit (SSN valid for employment and the other
-booklet conditions). Not built: Schedule A, Forms 301/309/310-355, penalty (line 76), voluntary gifts.
+booklet conditions). Not built: Schedule A, Forms 301/309/310-355, voluntary gifts, lines 64-80 (line 76, the Form 221 penalty, is computed
+when Form 221 is given as form221 and kept as line 76; the balance due lines after line 63 are not built).
 """
 from decimal import Decimal
 
@@ -78,7 +79,7 @@ def compute_az140(*, filing_status, federal_agi, small_business_income="0", non_
                   charitable_gifts="0", charitable_credit_gifts="0", recapture="0", form_301_credits="0",
                   withholding="0", estimated_payments="0", extension_payment="0", excise_credit_eligible=False,
                   excise_dependents=0, property_tax_credit="0", other_refundable="0", apply_to_estimates="0",
-                  part_year_or_nonresident=False, reviewed=False):
+                  part_year_or_nonresident=False, form221=None, reviewed=False):
     require_state_package("AZ")
     gate_inputs(_P, reviewed, part_year_or_nonresident)
     status(_P, filing_status, STATUSES)
@@ -138,4 +139,33 @@ def compute_az140(*, filing_status, federal_agi, small_business_income="0", non_
     if l["62"] > l["61"]:
         raise ValueError(f"{_P} line 62 cannot exceed the line 61 overpayment.")
     l["63"] = l["61"] - l["62"]
+    if form221 is not None:
+        from taxora.state_az_221 import compute_az221
+        given = {**form221}
+        if set(given) & {"line2", "line3", "line5"}:
+            raise ValueError(f"{_P}: Form 221 takes its tax, credits and withholding from this Form 140.")
+        l["form221"] = compute_az221(line2=l["46"], line3=sum((l[k] for k in ("49", "50", "51", "56", "57", "58")), ZERO),
+                                     line5=l["53"], **given)
+        l["76"] = l["form221"]["penalty"]
     return l
+
+
+from taxora.entry_state_tables import record as _record, tuples as _tuples  # noqa: E402
+
+_COLS4 = _record(("a", "April 15"), ("b", "June 16"), ("c", "September 15"), ("d", "January 15"))
+_PERIODS = _record(("a", "Through March 31"), ("b", "Through May 31"), ("c", "Through August 31"), ("d", "Through December 31"))
+ENTRY_TABLES = {**globals().get("ENTRY_TABLES", {}), "form221": _record(
+    ("prior_year_tax", "Form 221 line 8: 2024 tax after credits (blank with no 2024 Arizona return)"),
+    ("federal_relief", "Line 1: federal relief under IRC section 6654", "bool"),
+    ("farmer_filed_by_march_1", "Farmer or fisherman who filed by March 1 and paid in full", "bool"),
+    ("filed_and_paid_by_january_31", "Return filed and paid by January 31, 2026", "bool"),
+    ("required_installments", "Line 11: required installments when not four equal ones", _COLS4),
+    ("annualized", "Annualized income installment worksheet", _record(
+        ("line1", "Line 1: Arizona AGI for the period", _PERIODS), ("line4", "Line 4: itemized deductions", _PERIODS),
+        ("line7", "Line 7: standard deduction"), ("line10", "Line 10: exemptions", _PERIODS),
+        ("line13", "Line 13: tax credits", _PERIODS))),
+    ("estimated_payments", "Line 12: estimated tax paid for each period", _COLS4),
+    ("withheld", "Line 12: tax actually withheld for each period", _COLS4),
+    ("later_payments", "Payments after a due date", _tuples(("date", "Date (YYYY-MM-DD)"), ("amount", "Amount"))),
+    ("rate_period_4", "Rate for January 1 - April 15, 2026 (default 0.07)"),
+    ("waiver", "Line 30b: waiver requested"))}

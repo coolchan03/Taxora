@@ -11,8 +11,9 @@ Sources (pinned in data/ks-2025-sources-sha256.json): k-4025.pdf (K-40, 114225) 
 Refused: unreviewed input, a part-year or nonresident return without line B23 or with resident-only credits, unknown status (surviving spouse files as
 HOH), a filer claimed as a dependent (no standard deduction rule in the booklet), negative amounts other than
 lines 1 and 2, line 34 plus donations above line 33, interest or penalty with an overpayment.
-Entered, not computed: line 2 (Schedule S), itemized deduction (Schedule A), 13, 15, 19-21, 23-26, 29-31, 35-42,
-and valid-SSN eligibility for credits. Schedules S and A are in state_ks_schedules.py. Not built: K-210.
+Entered, not computed: line 2 (Schedule S), itemized deduction (Schedule A), 13, 15, 19-21, 23-26, 29, 30, 31 (unless
+Schedule K-210 is given as k210, state_ks_k210), 35-42, and valid-SSN eligibility for credits. Schedules S and A are in
+state_ks_schedules.py.
 """
 from decimal import Decimal
 
@@ -56,7 +57,7 @@ def compute_k40(*, filing_status, federal_agi, modifications="0", itemized_deduc
                 federal_eitc="0", withholding="0", estimated_payments="0", extension_payment="0",
                 other_refundable="0", amended_paid="0", pte_credit="0", amended_overpayment="0", interest="0",
                 penalty="0", estimated_tax_penalty="0", credit_forward="0", donations="0",
-                part_year_or_nonresident=False, schedule_s_percentage_line_b23=None, reviewed=False):
+                part_year_or_nonresident=False, schedule_s_percentage_line_b23=None, k210=None, reviewed=False):
     require_state_package("KS")
     share = None
     if part_year_or_nonresident:
@@ -102,6 +103,15 @@ def compute_k40(*, filing_status, federal_agi, modifications="0", itemized_deduc
                         ("26", amended_overpayment), ("29", interest), ("30", penalty),
                         ("31", estimated_tax_penalty), ("34", credit_forward), ("35-42", donations)):
         l[line] = n(line, value)
+    if k210 is not None:
+        from taxora.state_ks_k210 import compute_k210
+        given = {**k210}
+        if set(given) & {"line1", "withholding", "k120s_credit"}:
+            raise ValueError(f"{_P}: Schedule K-210 takes its tax, withholding and K-120S credit from this K-40.")
+        if l["31"]:
+            raise ValueError(f"{_P} line 31 cannot be both entered and computed from Schedule K-210.")
+        l["k210"] = compute_k210(line1=l["18"], withholding=l["19"], k120s_credit=l["25"], **given)
+        l["31"] = l["k210"]["penalty"]
     l["27"] = sum((l[str(i)] for i in range(19, 26)), ZERO) - l["26"]
     l["28"], l["33"] = max(ZERO, l["18"] - l["27"]), max(ZERO, l["27"] - l["18"])
     charges = l["29"] + l["30"] + l["31"]
@@ -116,3 +126,17 @@ def compute_k40(*, filing_status, federal_agi, modifications="0", itemized_deduc
             raise ValueError(f"{_P} line 34 needs an overpayment.")
         l["32"], l["43"] = l["28"] + charges + l["35-42"], ZERO
     return l
+
+
+from taxora.entry_state_tables import record as _record, tuples as _tuples  # noqa: E402
+
+_COLS4 = _record(("a", "April 15"), ("b", "June 15"), ("c", "September 15"), ("d", "January 15"))
+ENTRY_TABLES = {**globals().get("ENTRY_TABLES", {}), "k210": _record(
+    ("prior_year_tax", "K-210 line 3: 2024 tax (2024 K-40 line 19; 0 with no 2024 return)"),
+    ("farmer", "Farmer or fisher (two-thirds of gross income)", "bool"),
+    ("farmer_paid_by_march_1", "Farmer or fisher who filed and paid by March 1, 2026", "bool"),
+    ("paid_by_january_31", "K-40 filed and paid in full by January 31, 2026", "bool"),
+    ("estimated_payments", "Line 6: estimated tax paid on time for each installment", _COLS4),
+    ("withheld", "Withholding actually withheld in each period", _COLS4),
+    ("later_payments", "Payments made after their due dates", _tuples(("date", "Date (YYYY-MM-DD)"), ("amount", "Amount"))),
+    ("annualized_tax", "Exception 2: tax on annualized income for each period", _COLS4))}

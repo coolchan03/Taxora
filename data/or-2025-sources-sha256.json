@@ -162,6 +162,18 @@
       "url": "https://www.oregon.gov/dor/forms/FormsPubs/form-or-41-instr_101-041-1_2025.pdf",
       "bytes": 508080,
       "sha256": "b03a39a8f62b9ab93198a73cbf99db20ab9f4a1cf803c00d6472acc1736b8704"
+    },
+    {
+      "file": "form-or-10_101-031_2025.pdf",
+      "url": "https://www.oregon.gov/dor/forms/FormsPubs/form-or-10_101-031_2025.pdf",
+      "bytes": 78063,
+      "sha256": "0fbad34b36ecec21e2fc43459181988370d702e680d6db7a20682c4442904baa"
+    },
+    {
+      "file": "form-or-10-instructions_101-031-1_2025.pdf",
+      "url": "https://www.oregon.gov/dor/forms/FormsPubs/form-or-10-instructions_101-031-1_2025.pdf",
+      "bytes": 519026,
+      "sha256": "0c126fe76ac89ce24169f104ad4d4716e77ae993b6313a94d1f030b08f3db6d4"
     }
   ]
 }

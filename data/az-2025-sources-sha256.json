@@ -114,6 +114,24 @@
       "url": "https://azdor.gov/sites/default/files/document/FORMS_FIDUCIARY_2025_141AZ_i.pdf",
       "bytes": 1425004,
       "sha256": "1a3007ee2a0686a695a6bde3582e9512cb987538dd64491cf04f5218becddeda"
+    },
+    {
+      "file": "FORMS_INDIVIDUAL_2025_221_f.pdf",
+      "url": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_221_f.pdf",
+      "bytes": 849387,
+      "sha256": "ff54395c1817ecb7aad2bcb6a01867f0116f4c684f3ccd0aed3c7a4a06c51db1"
+    },
+    {
+      "file": "FORMS_INDIVIDUAL_2025_221i.pdf",
+      "url": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_221i.pdf",
+      "bytes": 311975,
+      "sha256": "7cebb3a0df4e83a906977968a9d66423160bab6378795381a741d48ae2e97311"
+    },
+    {
+      "file": "azdor-interest-rates.html",
+      "url": "https://azdor.gov/business/interest-rates",
+      "bytes": 90118,
+      "sha256": "6e813195699912970c8aeeab5e95ec5a228ef879a697fa401bd1780176525920"
     }
   ]
 }

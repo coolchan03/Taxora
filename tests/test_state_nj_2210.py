@@ -1,0 +1,57 @@
+"""Hand-checked tests for New Jersey 2025 Form NJ-2210 (taxora/state_nj_2210.py) and its link to NJ-1040 line 52.
+
+Form, worksheets and instructions: nj-2210-2025.pdf, pinned in data/nj-2025-sources-sha256.json. Option 1 multipliers
+.018, .027, .036 and .025.
+"""
+import unittest
+from decimal import Decimal as D
+
+from taxora import release_scope
+from taxora.state_nj_2210 import compute_nj2210
+from taxora.state_nj_nj1040 import compute_nj1040
+
+
+@unittest.skipUnless(release_scope.states_active(), "state packages off")
+class FormNJ2210(unittest.TestCase):
+    def test_nothing_paid(self):
+        # 4a = 80% of 10,000 = 8,000; 5 = 2,000 each. Option 1 balances 2,000, 4,000, 6,000, 8,000:
+        # 36.00 + 108.00 + 216.00 + 200.00 = 560.
+        r = compute_nj2210(line1="10000")
+        self.assertEqual([r["opt1_" + c]["E"] for c in "ABCD"], [2000, 4000, 6000, 8000])
+        self.assertEqual([r["opt1_" + c]["G"] for c in "ABCD"], [D("36.00"), D("108.00"), D("216.00"), D("200.00")])
+        self.assertEqual(r["19"], 560)
+
+    def test_part_one_and_a_catch_up(self):
+        # 4b = 6,000 < 8,000; 5 = 1,500. Withholding 2,000 (500 a quarter); estimates 0, 2,000, 1,000, 1,000.
+        # Part I: (A) 10 = 500, 12 = 1,000; (B) 8 = 2,500, 9 = 1,000, 10 = 1,500, 12 = 0, 13 = 0.
+        r = compute_nj2210(line1="10000", line2="2000", prior_year_tax="6000",
+                           estimated_payments=["0", "2000", "1000", "1000"])
+        self.assertEqual((r["12A"], r["8B"], r["9B"], r["10B"], r["12B"], r["13B"]), (1000, 2500, 1000, 1500, 0, 0))
+        # Option 1: E = 1,000, then 1,500 + 1,000 - 2,500 = 0, then 0, 0: 1,000 x .018 = 18.00.
+        self.assertEqual(([r["opt1_" + c]["E"] for c in "ABCD"], r["19"]), ([1000, 0, 0, 0], 18))
+
+    def test_exceptions(self):
+        self.assertIn("exception", compute_nj2210(line1="5000", line2="4700"))
+        # Exception 1: 25% of the 2024 tax (2,000) met by 2,000 paid in column A; B-D short of 4,000, 6,000, 8,000.
+        r = compute_nj2210(line1="10000", prior_year_tax="8000", estimated_payments=["2000", "0", "0", "0"])
+        self.assertEqual((r["15A"], r["opt1_A"]["G"], r["opt1_B"]["E"], r["19"]), (2000, 0, 2000, 54 + 144 + 150))
+        # Exception 3: 20%, 40%, 60% of 0, nothing earned by August 31: A-C not charged, D: 8,000 x .025 = 200.
+        r = compute_nj2210(line1="10000", exception3_tax=["0", "0", "0"])
+        self.assertEqual((r["opt1_C"]["exception"], r["19"]), ("Exception 3", 200))
+        with self.assertRaises(ValueError):
+            compute_nj2210(line1="10000", late_payments=True)
+
+    def test_nj1040_line_52(self):
+        base = dict(filing_status="single", wages="200000", reviewed=True)
+        plain = compute_nj1040(**base)
+        r = compute_nj1040(**base, nj2210={})
+        self.assertEqual((r["nj2210"]["1"], r["52"]), (plain["50"], r["nj2210"]["19"]))
+        self.assertEqual(r["54"], plain["54"] + r["52"])
+        with self.assertRaises(ValueError):
+            compute_nj1040(**base, estimate_interest="5", nj2210={})
+
+    def test_screen_boxes(self):
+        from taxora import entry_states
+        r = entry_states.compute("NJ NJ-1040", {"filing_status": "single", "wages": "200000", "reviewed": "1",
+                                                "nj2210.estimated_payments.A": "1000"})
+        self.assertEqual((r["nj2210"]["6A"] >= 1000, r["52"]), (True, r["nj2210"]["19"]))

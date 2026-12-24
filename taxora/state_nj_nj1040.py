@@ -15,7 +15,7 @@ Refused: unreviewed input, nonresident income (NJ-1040NR), unknown status, negat
 with a typed line 44 (enter the jurisdictions instead), child credits on MFS, line 69-77 above line 68.
 Schedules NJ-BUS-1 and NJ-BUS-2 (lines 18, 21, 22, 23, 35), NJ-DOP (line 19) and NJ-WWC (line 62): see state_nj_schedules.
 Entered, not computed: income lines 15-26 when no schedule is filled, the special exclusion, 32-37c, 40a, property-tax eligibility (booklet page
-25), 46-48, 51, 52, 53c, 55, 57, 59-63. Not built: Schedule NJ-HCC (names and months only).
+25), 46-48, 51, 52 (unless Form NJ-2210 is given as nj2210), 53c, 55, 57, 59-63. Not built: Schedule NJ-HCC (names and months only).
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -102,6 +102,20 @@ ENTRY_TABLES = {
     "other_jurisdictions": rows(Box("name", "Jurisdiction", "text", True), Box("income", "Line 1: income taxed by both", "text", True),
                                 Box("tax_paid", "Line 9a: tax paid to it", "text", True)),
 }
+from taxora.entry_state_tables import record as _record  # noqa: E402
+
+_COLS4 = _record(("A", "April 15"), ("B", "June 15"), ("C", "September 15"), ("D", "January 15"))
+_COLS3 = _record(("A", "Through March 31"), ("B", "Through May 31"), ("C", "Through August 31"))
+ENTRY_TABLES["nj2210"] = _record(
+    ("prior_year_tax", "NJ-2210 line 4b: 2024 tax (NJ-1040 line 50; blank with no 12-month 2024 return)"),
+    ("farmer", "Qualified farmer (two-thirds)", "bool"),
+    ("estimated_payments", "Line 6: estimated tax paid by each due date (2024 credit in column B)", _COLS4),
+    ("withheld", "Line 6: withholding and credits actually paid in each period", _COLS4),
+    ("late_payments", "An estimated payment was made after its due date", "bool"),
+    ("exception2_tax", "Exception 2 worksheet line 6"),
+    ("exception3_tax", "Exception 3 worksheet line 8", _COLS3),
+    ("exception4_tax", "Exception 4 worksheet line 4", _COLS3))
+
 ENTRY_CAPTIONS = {
     "business_schedule": "Schedule NJ-BUS-1 (losses allowed): lines 18, 21, 22, 23 and 35", "property_sales": "Schedule NJ-DOP: line 19",
     "caregiver": "Schedule NJ-WWC: line 62",
@@ -172,7 +186,7 @@ def compute_nj1040(*, filing_status, wages="0", interest="0", dividends="0", bus
                    apply_to_estimates="0", donations="0", tax_exempt_interest="0", excludable_pensions="0",
                    use_unclaimed_exclusion=False, other_jurisdictions=None, months_nj_resident=12, whole_year_income=None,
                    whole_year_taxable_income=None, whole_year_earned_income=None, business_schedule=None, property_sales=None,
-                   caregiver=None, part_year_or_nonresident=False,
+                   caregiver=None, part_year_or_nonresident=False, nj2210=None,
                    reviewed=False):
     require_state_package("NJ")
     gate_inputs(_P, reviewed, part_year_or_nonresident)
@@ -280,6 +294,17 @@ def compute_nj1040(*, filing_status, wages="0", interest="0", dividends="0", bus
     each = next((a for top, a in ((30000, 1000), (40000, 800), (50000, 600), (60000, 400), (80000, 200)) if t <= top), 0)
     l["65"], l["65-children"] = prorate(Decimal(each * young)), Decimal(young)
     l["66"] = sum((l[k] for k in ("55", "56", "57", "58", "59-63", "64", "65")), ZERO)
+    if nj2210 is not None:
+        from taxora.state_nj_2210 import compute_nj2210
+        given = {**nj2210}
+        if set(given) & {"line1", "line2"}:
+            raise ValueError(f"{_P}: Form NJ-2210 takes its tax and withholding from this NJ-1040.")
+        if l["52"]:
+            raise ValueError(f"{_P} line 52 cannot be both entered and computed from Form NJ-2210.")
+        parts["nj2210"] = compute_nj2210(
+            line1=l["50"], line2=sum((l[k] for k in ("55", "56", "58", "59-63", "64", "65")), ZERO), **given)
+        l["52"] = parts["nj2210"]["penalty"]
+        l["54"] = l["50"] + l["51"] + l["52"] + l["53c"]
     l["67"], l["68"] = max(ZERO, l["54"] - l["66"]), max(ZERO, l["66"] - l["54"])
     credit, gifts = n("69", apply_to_estimates), detail(_P, "70-77", donations, _GIVEN, l)
     l["69"] = credit

@@ -12,7 +12,8 @@ Sources (pinned in data/ne-2025-sources-sha256.json): f_1040N.pdf, f_Individual_
   23 = 25% of the federal child care credit; 58 = 5.5% state use tax + typed local use tax.
 Refused: unreviewed input, unknown status, negative amounts other than lines 5 and 11, line 23 with AGI of $29,000 or less, line 42 with
 AGI above $29,000, lines 61 + 62 above line 60, credits a nonresident or part-year resident cannot claim, a total and its schedule together.
-Entered, not computed: lines 7 and 8, the federal tax for line 35, credit forms (CDN, 3800N, NFC, PTC and certificates), 2210N penalty,
+Entered, not computed: lines 7 and 8, the federal tax for line 35, credit forms (CDN, 3800N, NFC, PTC and certificates), 2210N penalty
+(unless Form 2210N is given as form2210n),
 local use tax. Not built: amended-return page, NOL worksheet, 4797N, 2210N, PTC.
 """
 from decimal import Decimal
@@ -94,7 +95,8 @@ def compute_1040n(*, filing_status, federal_agi, exemptions, residency="resident
                   federal_tax_before_credits=None, w2_withholding="0", other_withholding="0", k1n_withholding="0", ptet_credit="0",
                   estimated_payments="0", refundable_3800n="0", child_care=None, qualifying_persons=0, child_care_refundable="0",
                   farmer_credit="0", federal_eic="0", eic_children=0, other_refundable="0", amended_paid="0", amended_overpaid="0",
-                  penalty="0", use_tax_purchases="0", use_tax="0", apply_to_estimates="0", wildlife_donation="0", reviewed=False):
+                  penalty="0", use_tax_purchases="0", use_tax="0", apply_to_estimates="0", wildlife_donation="0", form2210n=None,
+                  reviewed=False):
     require_state_package("NE")
     if not reviewed:
         raise ValueError(f"{_P} input must be reviewed.")
@@ -195,6 +197,17 @@ def compute_1040n(*, filing_status, federal_agi, exemptions, residency="resident
     l.update(more or {"45-51": refundable})
     l["53"] = sum((l[str(k)] for k in range(36, 45)), ZERO) + refundable + l["52"]
     l["55"] = l["53"] - l["54"]
+    if form2210n is not None:
+        from taxora.state_ne_2210n import compute_2210n
+        given = {**form2210n}
+        if set(given) & {"line1", "line2", "line5"}:
+            raise ValueError(f"{_P}: Form 2210N takes its tax, credits and withholding from this Form 1040N.")
+        if l["56"]:
+            raise ValueError(f"{_P} line 56 cannot be both entered and computed from Form 2210N.")
+        nested["form2210n"] = compute_2210n(
+            line1=l["35"], line2=l["39"] + sum((l[str(k)] for k in range(41, 45)), ZERO) + refundable,
+            line5=l["36"] + l["37"] + l["38"], **given)
+        l["56"] = nested["form2210n"]["penalty"]
     l["57"] = l["35"] + l["56"]
     l["92"] = whole(l["91"] * Decimal("0.055"))
     l["58"] = l["92"] + n("58", use_tax)
@@ -205,3 +218,20 @@ def compute_1040n(*, filing_status, federal_agi, exemptions, residency="resident
         raise ValueError(f"{_P} lines 61 and 62 cannot exceed the line 60 overpayment.")
     l["63"] = l["60"] - l["61"] - l["62"]
     return {**{k: v for k, v in l.items() if v or k not in ("16a", "16b", "16c", "91", "92", "97", "98")}, **nested}
+
+
+from taxora.entry_state_tables import record as _record, tuples as _tuples  # noqa: E402
+
+_COLS4 = _record(("a", "April 15"), ("b", "June 15"), ("c", "September 15"), ("d", "January 15"))
+ENTRY_TABLES = {**ENTRY_TABLES, "form2210n": _record(
+    ("prior_year_tax", "2210N line 7: 2024 tax (blank with a short 2024 year)"),
+    ("prior_agi_over_limit", "2024 federal AGI over $150,000 ($75,000 married filing separately)", "bool"),
+    ("no_2024_liability", "No 2024 Nebraska liability (full year)", "bool"),
+    ("first_time_filer", "First-time Nebraska filer", "bool"),
+    ("farmer", "Farmer or rancher (two-thirds of gross income)", "bool"),
+    ("farmer_paid_by_march_1", "Farmer or rancher who filed and paid by March 1, 2026", "bool"),
+    ("balance_paid_by_january_31", "Return filed and balance paid by January 31, 2026", "bool"),
+    ("required_installments", "Line 10 from an annualized schedule", _COLS4),
+    ("estimated_payments", "Line 11: estimated tax paid for each quarter", _COLS4),
+    ("withheld", "Line 11: withholding actually withheld each quarter", _COLS4),
+    ("later_payments", "Payments after a due date", _tuples(("date", "Date (YYYY-MM-DD)"), ("amount", "Amount"))))}

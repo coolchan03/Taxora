@@ -72,6 +72,12 @@
       "url": "https://revenue.nebraska.gov/sites/default/files/doc/tax-forms/2025/f_Fiduciary_Booklet.pdf",
       "bytes": 1510897,
       "sha256": "5f74f0bad30c1c583ea3e49e05c248099ee32cdcb3c5082e7bc910ac28c59ae5"
+    },
+    {
+      "file": "f_2210N.pdf",
+      "url": "https://revenue.nebraska.gov/sites/default/files/doc/tax-forms/2025/f_2210N.pdf",
+      "bytes": 265903,
+      "sha256": "e1a9c945c385fefdc10fcd964cba336c5cfdfa59ceb41fd2acdbefe06eb6ba49"
     }
   ]
 }

@@ -11,7 +11,8 @@ Sources (pinned in data/or-2025-sources-sha256.json): 2025 Form OR-40 (Rev. 09-1
 The tables below the rate charts are derived from the chart amounts and table rows (bases 209/661 and 418/1,323).
 Refused: unreviewed input, part-year/nonresident (OR-40-P/N), unknown status, negative amounts, a claimed
 dependent who is not single, Kids Credit on MFS, line 30 above line 29, line 52 above line 47.
-Entered, not computed: 7, 8, 11-13, 16, 21, 22, 27, 30, 32 (kicker: 9.863% of 2024 liability), 33-36, 39, 43, 44,
+Entered, not computed: 7, 8, 11-13, 16, 21, 22, 27, 30, 32 (kicker: 9.863% of 2024 liability), 33-36, 39, 43, 44 (unless
+Form OR-10 is given as or10),
 49-51. Not built: alternative tax methods (20a-c). Kids Credit worksheet lines 2 and 3 (enter their total, compute_kids_addback in
 state_or_schedules.py). Schedules OR-A and OR-ASC are in state_or_schedules.py; Forms OR-40-N and OR-40-P in state_or_form40np.py.
 """
@@ -113,7 +114,7 @@ def compute_or40(*, filing_status, federal_agi, additions="0", federal_tax_liabi
                  withholding="0", prior_refund="0", estimated_payments="0", pte_payments="0", federal_eitc="0",
                  child_under_3=False, children_under_6=0, kids_addback="0", other_refundable="0",
                  penalty_interest="0", underpayment_interest="0", apply_to_estimates="0", donations="0",
-                 part_year_or_nonresident=False, reviewed=False):
+                 part_year_or_nonresident=False, or10=None, reviewed=False):
     require_state_package("OR")
     gate_inputs(_P, reviewed, part_year_or_nonresident)
     status(_P, filing_status, STATUSES)
@@ -161,6 +162,17 @@ def compute_or40(*, filing_status, federal_agi, additions="0", federal_tax_liabi
     l["40"] = sum((l[k] for k in ("32", "33", "34", "35", "36", "37", "38", "39")), ZERO)
     l["41"], l["42"] = max(ZERO, l["40"] - l["31"]), max(ZERO, l["31"] - l["40"])
     l["43"], l["44"] = n("43", penalty_interest), n("44", underpayment_interest)
+    if or10 is not None:
+        from taxora.state_or_or10 import compute_or10
+        given = {**or10}
+        if set(given) & {"line1", "line2", "line4"}:
+            raise ValueError(f"{_P}: Form OR-10 takes its tax, credits and withholding from this return.")
+        if l["44"]:
+            raise ValueError(f"{_P} line 44 cannot be both entered and computed from Form OR-10.")
+        l["or10"] = compute_or10(line1=l["31"], line2=l["32"] + l["37"] + l["38"] + l["39"], line4=l["33"], **given)
+        l["44"] = l["or10"]["penalty"]
+        if "1" in l["or10"]:
+            l["44a"] = l["or10"]["1"]
     l["45"] = l["43"] + l["44"]
     l["46"] = l["42"] + l["45"] - min(l["41"], l["45"]) if (l["42"] or l["45"] > l["41"]) else ZERO
     l["47"] = max(ZERO, l["41"] - l["45"])
@@ -170,3 +182,15 @@ def compute_or40(*, filing_status, federal_agi, additions="0", federal_tax_liabi
         raise ValueError(f"{_P} line 52 cannot exceed the line 47 refund.")
     l["53"] = l["47"] - l["52"]
     return l
+
+
+from taxora.entry_state_tables import record as _record, tuples as _tuples  # noqa: E402
+
+_PERIODS = _record(("A", "April 15"), ("B", "June 16"), ("C", "September 15"), ("D", "January 15"))
+ENTRY_TABLES = {**globals().get("ENTRY_TABLES", {}), "or10": _record(
+    ("exception", "OR-10 line 1: exception number (1-5), if one applies", "count"),
+    ("prior_line7", "Worksheet line 7: 2024 tax after nonrefundable credits (blank with no 2024 Oregon return)"),
+    ("prior_line8", "Worksheet line 8: 2024 credits (OR-40 lines 36-39)"),
+    ("required_installments", "Line 3: required installments when not a quarter each", _PERIODS),
+    ("withheld", "Withholding actually paid in each period", _PERIODS),
+    ("payments", "Estimated payments with their dates", _tuples(("date", "Date (YYYY-MM-DD)"), ("amount", "Amount"))))}
