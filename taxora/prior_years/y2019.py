@@ -78,6 +78,8 @@ DATA = {
             "mfs_extra_start": D(733700), "mfs_extra_cap": D(55850),
             "line11_to": (2, "1"), "line10_add": (2, "2"), "line10_subtract": (3, "1"),
             "line10_floor": False, "child_rule": True},
+    # Schedule E 2019 (f1040se--2019): line 41 (or line 26 alone) to Schedule 1 line 5.
+    "schedule_e": {"to": (1, "5")},
     "roles": {"interest": "2b", "dividends": "3b", "qualified_dividends": "3a", "deduction": "9",
               "taxable": "11b", "tax": "12a", "capital_gain": (None, "6"), "business_income": (1, "3"),
               "se_tax": (2, "4"), "se_half": (1, "14")},

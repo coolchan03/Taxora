@@ -293,6 +293,14 @@ def check(directory, year):
             for status, v in found[key].items():
                 if where[key][status] != v:
                     problems.append(f"Schedule D worksheet {key} {status}: {where[key][status]} vs {v}")
+    if data.get("schedule_e"):
+        pdf = Path(directory) / f"f1040se--{year}.pdf"
+        if hashlib.sha256(pdf.read_bytes()).hexdigest() != pins[pdf.name]:
+            raise SystemExit(f"{pdf.name} does not match its pinned SHA-256")
+        m = re.search(r"41 Total income or \(loss\)\. Combine lines 26, 32, 37, 39, and 40\. Enter the result here and on "
+                      r"Schedule 1 \(Form 1040(?: or 1040-SR)?\), line (\d+)", re.sub(r"\s+", " ", _text(pdf)))
+        if not m or data["schedule_e"]["to"] != (1, m.group(1)):
+            problems.append(f"Schedule E line 41 goes to {m and m.group(1)}, not {data['schedule_e']['to']}")
     if data.get("amt"):
         for name in (f"f6251--{year}.pdf", f"i6251--{year}.pdf"):
             pdf = Path(directory) / name
@@ -306,7 +314,7 @@ def check(directory, year):
             if mine != v:
                 problems.append(f"Form 6251 {key}: {mine} vs {v}")
     print(f"{year}: {len(rows)} of {len(table)} table rows read and equal; computation, QDCGT, standard "
-          f"deduction, Schedule SE{', Schedules A and D, Form 6251' if data.get('schedule_a') else ''} {'match' if not problems else 'DIFFER'}" + "".join(f"\n  {p}" for p in problems))
+          f"deduction, Schedule SE{', Schedules A, D, E, Form 6251' if data.get('schedule_a') else ''} {'match' if not problems else 'DIFFER'}" + "".join(f"\n  {p}" for p in problems))
     return not problems
 
 

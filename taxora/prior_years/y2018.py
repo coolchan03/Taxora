@@ -79,6 +79,8 @@ DATA = {
             "mfs_extra_start": D(718800), "mfs_extra_cap": D(54700),
             "line11_to": (2, "45"), "line10_add": (2, "46"), "line10_subtract": (3, "48"),
             "line10_floor": False, "child_rule": True},
+    # Schedule E 2018 (f1040se--2018): line 41 (or line 26 alone) to Schedule 1 line 17.
+    "schedule_e": {"to": (1, "17")},
     "roles": {"interest": "2b", "dividends": "3b", "qualified_dividends": "3a", "deduction": "8",
               "taxable": "10", "tax": "11a", "capital_gain": (1, "13"), "business_income": (1, "12"),
               "se_tax": (4, "57"), "se_half": (1, "27")},

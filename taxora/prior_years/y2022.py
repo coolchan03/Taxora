@@ -86,6 +86,8 @@ DATA = {
             "mfs_extra_start": D(776100), "mfs_extra_cap": D(59050),
             "line11_to": (2, "1"), "line10_add": (2, "2"), "line10_subtract": (3, "1"),
             "line10_floor": True, "child_rule": False},
+    # Schedule E 2022 (f1040se--2022): line 41 (or line 26 alone) to Schedule 1 line 5.
+    "schedule_e": {"to": (1, "5")},
     "roles": {"interest": "2b", "dividends": "3b", "qualified_dividends": "3a", "deduction": "12",
               "taxable": "15", "tax": "16", "capital_gain": (None, "7"), "business_income": (1, "3"),
               "se_tax": (2, "4"), "se_half": (1, "15")},

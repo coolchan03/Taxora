@@ -1,4 +1,5 @@
-"""Form 1040 core for tax years 2010-2023: Form 1040, Schedules 1-3, A (2018-2023), B, C, SE and the tax.
+"""Form 1040 core for tax years 2010-2023: Form 1040, Schedules 1-3, A, D, E and Form 6251 (2018-2023), B, C, SE
+and the tax.
 
 2010-2017 have no numbered schedules (their lines are all on Form 1040) and still have the personal
 exemption: `form1040(2017, ..., exemptions=N)` figures line 42 with the Deduction for Exemptions Worksheet. A 2010-2017
@@ -273,6 +274,81 @@ def schedule_d_tax_worksheet(year, status, taxable_income, qualified_dividends, 
     w[46] = tax(year, status, w[1])
     w[47] = min(w[45], w[46])
     return {str(k): v for k, v in w.items()}
+
+
+_SE_PROPERTY = ("3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "22")
+_SE_PART2 = ("g", "h", "i", "j", "k")
+_SE_PART3 = ("c", "d", "e", "f")
+
+
+def schedule_e(year, properties=(), partnerships=(), estates=(), remics=(), *, line40="0"):
+    """Schedule E (2018-2023) Parts I-V.
+
+    `properties`: one dict per property with lines 3-19 and, for a rental loss, line 22 (the loss
+    allowed after Form 8582, as a positive amount; enter the whole loss when nothing limits it).
+    `partnerships`: line 28 rows with columns g (passive loss allowed), h (passive income),
+    i (nonpassive loss), j (section 179 deduction) and k (nonpassive income), all positive.
+    `estates`: line 33 rows with c (passive deduction or loss allowed), d (passive income),
+    e (deduction or loss from K-1) and f (other income from K-1), all positive.
+    `remics`: line 38 rows with d (taxable income or net loss, signed) and e (income).
+    `line40`: net farm rental income or (loss) from Form 4835.
+    """
+    rules = data_for(year).get("schedule_e")
+    if rules is None:
+        raise PriorYearError(f"Schedule E for {year} is not built; enter its total instead.")
+    rows = []
+    for n, entered in enumerate(properties, 1):
+        entered = dict(entered)
+        if set(entered) - set(_SE_PROPERTY):
+            raise PriorYearError(f"Schedule E property {n}: line {sorted(set(entered) - set(_SE_PROPERTY))[0]} "
+                                 "is not an entry line.")
+        row = {k: money(entered.get(k, 0), what=f"Schedule E property {n} line {k}") for k in _SE_PROPERTY}
+        row["20"] = sum((row[str(k)] for k in range(5, 20)), ZERO)
+        row["21"] = row["3"] + row["4"] - row["20"]
+        rental_loss = row["21"] < 0 and row["3"] > 0
+        if rental_loss:
+            if "22" not in entered:
+                raise PriorYearError(f"Schedule E property {n} has a rental loss: enter line 22, the loss allowed "
+                                     "after Form 8582 (the whole loss when it isn't limited).")
+            if row["22"] > -row["21"]:
+                raise PriorYearError(f"Schedule E property {n} line 22 is more than the loss on line 21.")
+        elif row["22"]:
+            raise PriorYearError(f"Schedule E property {n} line 22 is only for a rental real estate loss.")
+        row["rental_loss"] = rental_loss
+        rows.append(row)
+    out = {"properties": rows,
+           "23a": sum((r["3"] for r in rows), ZERO), "23b": sum((r["4"] for r in rows), ZERO),
+           "23c": sum((r["12"] for r in rows), ZERO), "23d": sum((r["18"] for r in rows), ZERO),
+           "23e": sum((r["20"] for r in rows), ZERO)}
+    out["24"] = sum((r["21"] for r in rows if r["21"] > 0), ZERO)
+    out["25"] = (sum((r["21"] for r in rows if r["21"] < 0 and not r["rental_loss"]), ZERO)
+                 - sum((r["22"] for r in rows if r["rental_loss"]), ZERO))
+    out["26"] = out["24"] + out["25"]
+
+    def columns(entries, names, label):
+        table = []
+        for n, entered in enumerate(entries, 1):
+            entered = dict(entered)
+            if set(entered) - set(names):
+                raise PriorYearError(f"Schedule E {label} row {n} takes columns {', '.join(names)}.")
+            table.append({c: money(entered.get(c, 0), signed=(label == "line 38" and c == "d"),
+                                   what=f"Schedule E {label} row {n} column {c}") for c in names})
+        return table, {c: sum((r[c] for r in table), ZERO) for c in names}
+    out["28"], t28 = columns(partnerships, _SE_PART2, "line 28")
+    out["29a"] = {"h": t28["h"], "k": t28["k"]}
+    out["29b"] = {"g": t28["g"], "i": t28["i"], "j": t28["j"]}
+    out["30"] = t28["h"] + t28["k"]
+    out["31"] = -(t28["g"] + t28["i"] + t28["j"])
+    out["32"] = out["30"] + out["31"]
+    out["33"], t33 = columns(estates, _SE_PART3, "line 33")
+    out["35"] = t33["d"] + t33["f"]
+    out["36"] = -(t33["c"] + t33["e"])
+    out["37"] = out["35"] + out["36"]
+    out["38"], t38 = columns(remics, ("d", "e"), "line 38")
+    out["39"] = t38["d"] + t38["e"]
+    out["40"] = money(line40, signed=True, what="Schedule E line 40")
+    out["41"] = out["26"] + out["32"] + out["37"] + out["39"] + out["40"]
+    return {"tax_year": year, **out}
 
 
 def tax(year, status, taxable_income):
@@ -556,7 +632,7 @@ def _form1040(year, status, *, lines=None, schedules=None, schedule_b_result=Non
              schedule_se_results=(), boxes=0, dependent=False, earned_income="0",
              spouse_itemizes_or_dual_status=False, itemized_deductions=None, schedule_d=None,
              form8615_not_required=None, unemployment_exclusion_reviewed=False, exemptions=None,
-             schedule_a_result=None, schedule_d_result=None, form4952=None):
+             schedule_a_result=None, schedule_d_result=None, form4952=None, schedule_e_result=None):
     """Assemble Form 1040 and its schedules.
 
     `lines` holds entered Form 1040 lines and `schedules` {number: {line: amount}}, both with that
@@ -599,6 +675,11 @@ def _form1040(year, status, *, lines=None, schedules=None, schedule_b_result=Non
         farm_free = sum((c["31"] for c in schedule_c_results), ZERO)
         if cents(farm_free * D("0.9235")) >= 400 and not schedule_se_results:
             raise PriorYearError("Schedule C profit requires Schedule SE.")
+    if schedule_e_result is not None:
+        if schedule_e_result.get("tax_year") != year:
+            raise PriorYearError("A Schedule E computed for another year cannot be used.")
+        number, key = data["schedule_e"]["to"]
+        feed(target_of(number), key, schedule_e_result["41"], "Schedule E line 41")
     if schedule_d_result is not None:
         if schedule_d is not None:
             raise PriorYearError("Give schedule_d_result or the schedule_d figures, not both.")
