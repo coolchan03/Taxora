@@ -111,7 +111,10 @@ class EtipTests(unittest.TestCase):
         r = schedule_d(line1="13990000", line2="0", line5="0", line6="0", items=[base], reviewed=True)
         # 800,000 at 40% with no exemption = 320,000.
         self.assertEqual(r["rows"][0]["g"], D("320000.00"))
-        late = dict(base, etip_close=dict(base["etip_close"], late_filed_value="900000"))
+        late = dict(base, exemption="100000", etip_close=dict(base["etip_close"], late_filed_value="900000"))
+        with self.assertRaises(ValueError):
+            schedule_d(line1="13990000", line2="0", line5="0", line6="0", reviewed=True,
+                       items=[dict(late, exemption="0")])
         r = schedule_d(line1="13990000", line2="0", line5="0", line6="0", items=[late], reviewed=True)
         self.assertEqual(r["rows"][0]["b"], D("900000.00"))
         with self.assertRaises(ValueError):

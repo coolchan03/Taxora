@@ -875,5 +875,5 @@ def review_text(**kwargs):
                 if p["passive_8810"] is not None else None),
             "form_1118_schedule_k_carryforward": (
                 {row["code"]: row["schedule_k"]["carryforward_bundle"]
-                 for row in p["foreign_credit"]["categories"]}
+                 for row in p["foreign_credit"]["categories"] if row["schedule_k"] is not None}
                 if p["foreign_credit"] is not None else None)}

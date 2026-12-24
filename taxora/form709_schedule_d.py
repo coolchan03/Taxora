@@ -83,6 +83,11 @@ def schedule_d(*, line1, line2, line5, line6, items, reviewed, indirect_skips=No
             if not etip["closed_on"] or not etip["gift_year"] or not etip["schedule_a_item"]:
                 raise ValueError("Form 709 Schedule D ETIP item: give the close date and the year and Schedule A item "
                                  "of the gift.")
+            # The late-filed value applies only when GST exemption is being allocated on that late return.
+            allocating = money(str(it.get("exemption") or "0")) > 0
+            if etip["late_filed_value"] is not None and not allocating:
+                raise ValueError("Form 709 Schedule D ETIP item: the value at filing applies only when GST exemption "
+                                 "is allocated on a late return; otherwise use the value at the close.")
             raw_value = etip["late_filed_value"] if etip["late_filed_value"] is not None else etip["value_at_close"]
             if it.get("nontaxable") not in (None, "0", 0, "0.00"):
                 raise ValueError("Form 709 Schedule D ETIP item: no annual exclusion here; it went with the gift "

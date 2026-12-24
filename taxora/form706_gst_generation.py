@@ -13,11 +13,12 @@ person.
   5. Anyone else by birth date: born not more than 12 1/2 years after the transferor, generation 0; more than
      12 1/2 but not more than 37 1/2, generation 1; a new generation every 25 years after that.
   When more than one rule applies, the youngest generation that applies is used.
-  Predeceased parent (section 2651(e)): a descendant of a parent of the transferor whose parent (also such a
-  descendant) died before the transfer was subject to estate or gift tax -- or, for a transfer at death, no
+  Predeceased parent (section 2651(e)): a descendant of a parent of the transferor (or of the transferor's
+  spouse or former spouse) whose parent (also such a descendant) died before the transfer was subject to estate or gift tax -- or, for a transfer at death, no
   later than 90 days after it -- is one generation below the lower of the transferor's generation or that
   of the youngest living ancestor who is also a descendant of the transferor's parent. It doesn't apply to an
-  individual who isn't the transferor's lineal descendant when the transferor has living lineal descendants.
+  individual who isn't a lineal descendant of the transferor (or of the transferor's spouse or former spouse) when
+  the transferor has living lineal descendants (lineal_descendant_of_transferor covers both).
   Charitable organizations and trusts described in sections 511(a)(2) and 511(b)(2) are in the transferor's
   generation. A trust is a skip person if all interests in it are held by skip persons, or if no one holds an
   interest and future distributions or terminations can go only to skip persons; charitable remainder annuity
@@ -47,7 +48,7 @@ def _by_birth(transferor_birth, birth):
 def generation(person, *, transferor_birth=None):
     """person: {"kind": "family" | "spouse_family" | "married_to" | "spouse" | "unrelated" | "charity",
     "generations_from_grandparent" (family / spouse_family: the beneficiary's generations below the common
-    grandparent), "married_to_generation" (married_to), "birth_date" (unrelated, or to apply rule 5 as well),
+    grandparent), "married_to_generation" (married_to), "birth_date" (unrelated only, section 2651(d)),
     "predeceased_parent": {"lineal_descendant_of_transferor": bool, "transferor_has_living_descendants": bool,
     "youngest_living_ancestor_generation": int or None}} (only for a descendant of the transferor's parent)."""
     if type(person) is not dict or person.get("kind") not in ("family", "spouse_family", "married_to", "spouse",
@@ -68,7 +69,10 @@ def generation(person, *, transferor_birth=None):
         options.append(g)
     elif kind in ("spouse", "charity"):
         options.append(0)
-    if person.get("birth_date"):
+    if person.get("birth_date") and kind != "unrelated":
+        raise ValueError("The birth-date rule applies only to a transferee not placed by family or marriage "
+                         "(section 2651(d)); give no birth_date for this kind.")
+    if kind == "unrelated" and person.get("birth_date"):
         if not transferor_birth:
             raise ValueError("A generation by birth date needs the transferor's birth date.")
         options.append(_by_birth(transferor_birth, person["birth_date"]))
@@ -76,7 +80,7 @@ def generation(person, *, transferor_birth=None):
         raise ValueError("An unrelated transferee needs a birth date.")
     gen = max(options)  # the youngest generation that applies
     pp = person.get("predeceased_parent")
-    if pp is not None and kind == "family":
+    if pp is not None and kind in ("family", "spouse_family"):
         if type(pp) is not dict:
             raise ValueError("predeceased_parent must be a dict.")
         lineal = pp.get("lineal_descendant_of_transferor")

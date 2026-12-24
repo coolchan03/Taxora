@@ -41,6 +41,17 @@ class GenerationTests(unittest.TestCase):
         gn["predeceased_parent"]["transferor_has_living_descendants"] = False
         self.assertEqual(generation(gn), 1)
 
+    def test_audit_cases(self):
+        # A spouse is always in the transferor's generation; the birth-date rule is only for the unplaced.
+        with self.assertRaises(ValueError):
+            generation({"kind": "spouse", "birth_date": "1995-01-01"}, transferor_birth="1950-01-01")
+        # A step-grandchild (spouse's grandchild) whose parent died first also moves up (section 2651(e)(1)).
+        sg = {"kind": "spouse_family", "generations_from_grandparent": 4,
+              "predeceased_parent": {"lineal_descendant_of_transferor": True,
+                                     "transferor_has_living_descendants": True,
+                                     "youngest_living_ancestor_generation": None}}
+        self.assertEqual(generation(sg), 1)
+
     def test_trusts(self):
         # i706 example 1: a life estate to a child with remainder to grandchildren is not a skip person.
         self.assertFalse(trust_is_skip_person(interest_holders=[CHILD], future_beneficiaries=[GRANDCHILD]))
