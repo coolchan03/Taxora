@@ -82,6 +82,7 @@ from taxora.schedule_d_tax_worksheet import schedule_d_tax
 from taxora.form8995a import form8995a
 from taxora.amt_6251 import amt_2025, amt_2024, amt_2026
 from taxora.form8863 import form8863
+from taxora.schedule_h_2025 import schedule_h
 from taxora.schedule_r_2025 import schedule_r
 from taxora.eic_2024 import ATTESTATIONS as EIC_2024_ATTESTATIONS, earned_income_credit as eic_2024_credit
 from taxora.eic_2026 import earned_income_credit as eic_2026_credit
@@ -130,7 +131,8 @@ def _keys(name, given, allowed):
 def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None, schedule_a=None, schedule1=None,
                        schedule2=None, schedule3=None, capital=None, hsa=(), qbi=None, amt=None,
                        education=None, child_credits=None, eic=None, overrides=None, schedule_c=None,
-                       schedule_se=None, schedule3a=None, elderly_disabled=None, tax_year=2025):
+                       schedule_se=None, schedule3a=None, elderly_disabled=None, household=None,
+                       tax_year=2025):
     _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
     _need(type(itemized) is bool, "Say whether the return itemizes (itemized True or False).")
     _need(type(tax_year) is int and tax_year in (2024, 2025, 2026), "Tax year must be 2024, 2025 or 2026.")
@@ -528,6 +530,14 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     for k in ("17c", "17d"):
         _need(not (hsa and k in s2_in), f"Schedule 2 line {k} comes from Form 8889; don't enter it too.")
     s2_leaves = dict(s2_in, **{"2": usd(amt_line11)})
+    if household is not None:
+        # Schedule H line 26 -> Schedule 2 line 9 (f1040sh 2025, line 27 Yes).
+        _need(tax_year == 2025, "Schedule H is built for 2025 only.")
+        _need("9" not in s2_in, "Schedule 2 line 9 comes from Schedule H; don't enter it too.")
+        _need(type(household) is dict, "household must be a mapping of schedule_h entries.")
+        sh = schedule_h(**household)
+        s2_leaves["9"] = str(sh["schedule2_line9"])
+        trace["schedule_h"] = sh
     if hsa:
         s2_leaves.update({k: usd(v) for k, v in s2_8889.items()})
     s2 = schedule2_total(s2_leaves, year=form_year)

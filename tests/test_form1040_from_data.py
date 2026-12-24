@@ -318,3 +318,23 @@ class ScheduleRAndItemizedAmt(unittest.TestCase):
         with self.assertRaises(FromDataError):
             self.run_return(schedule3={"6d": "1"}, elderly_disabled={
                 "box": 1, "nontaxable_social_security": "0", "other_nontaxable_pensions": "0"})
+
+
+class ScheduleHIntoScheduleTwo(unittest.TestCase):
+    def test_household_taxes_reach_line_23(self):
+        # The nanny case from tests/test_schedule_h_2025.py: Schedule H line 26 4,632 goes to
+        # Schedule 2 line 9 and so to Form 1040 line 23.
+        base = dict(filing_status="single", itemized=False,
+                    lines=dict(ZERO, **{"1z": "100000", "12e": "15750", "25d": "0"}))
+        plain = form1040_from_data(**base)
+        r = form1040_from_data(household={
+            "employees": [{"name": "Nanny", "cash_wages": "30000", "fica_exempt": False,
+                           "futa_exempt": False}],
+            "quarter_1000_test": True,
+            "futa": {"section": "A", "state": "TX", "contributions": "100"}}, **base)
+        self.assertEqual(r["schedule2"]["9"], "4632.00")
+        self.assertEqual(r["form1040"]["23"], "4632.00")
+        self.assertEqual(float(r["form1040"]["24"]) - float(plain["form1040"]["24"]), 4632.0)
+        with self.assertRaises(FromDataError):
+            form1040_from_data(schedule2={"9": "1"}, household={
+                "employees": [], "quarter_1000_test": False}, **base)
