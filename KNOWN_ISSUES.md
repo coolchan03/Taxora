@@ -746,6 +746,12 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     of $50 million or more and no Form 8916-A, an open item asks for it. IRS ATS 1120-S scenario 7's
     Parts II and III check; its Part I lines add to -1,859,214,992 but it prints -1,859,214,922 on line 8
     and -1,860,100,750 on Schedule M-3 line 15, so Part I isn't checked against it.
+    (v) Tax year 2024 for Forms 1065 and 1120-S: the inputs added for 2025 (Schedule M-3, Forms 8916-A,
+    8996, 8804, 8990, 8697, 8866, 4255, 2220, 4136, 3800 Part III, the AAR, Schedules K-2/K-3, Form
+    8825, Schedule D and the AMT asset list) are refused for 2024 until each is checked against its
+    2024 form. The 2024 Schedules K-2/K-3 (Form 1065) differ from 2025's only in Part IV line 3 (one
+    reserved line, 3a/3b in 2025), Part X lines 15, 16 and 19 (reserved in 2024) and line 20's caption,
+    and the new item D box, compared 2026-12-24, so they are the next ones to open for 2024.
 
 S-2. **Partnership niche items (checklist 5.4, 5.6, 5.7): stopped partway on 2026-12-17.** Alex
     asked to merge the personal work and do the niche items, then asked to save everything and stop.

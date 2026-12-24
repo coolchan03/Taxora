@@ -137,6 +137,15 @@ def build(q, *, tax_year=2025):
             "The 2024 Schedules K-2 and K-3 filing exception rules are not verified in this "
             "return path; leave k2k3 out for tax year 2024.",
             "Remove k2k3 from the 2024 return input.")
+    if type(q) is dict and tax_year == 2024:
+        # These inputs follow 2025 forms, instructions or revisions and haven't been checked against 2024's.
+        blocked = sorted(set(q) & {"form_8990", "k2", "form8825", "schedule_d", "schedule_m3", "form_8996",
+                                   "form3800_part3", "form_4136", "form_2220", "form_8697", "form_8866",
+                                   "form_4255", "form_8916a", "amt_depreciation_assets"})
+        if blocked:
+            raise guided("Form 1120-S", "tax year",
+                "Tax year 2024 does not support these 2025-pinned inputs: " + ", ".join(blocked)
+                + ". Leave them out of a 2024 return.", f"Remove {', '.join(blocked)} from the 2024 return input.")
     if type(q) is not dict or not ROOT <= set(q) or set(q) - ROOT - OPTIONAL:
         raise guided("Form 1120-S", "return input",
             f"The Form 1120-S return input needs exactly: {', '.join(sorted(ROOT))} "
