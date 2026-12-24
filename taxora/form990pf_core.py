@@ -46,8 +46,14 @@ def _c(x):
     return x.quantize(CENT, rounding=ROUND_HALF_UP)
 
 
-def part5(*, kind, line27b, part1_line12b, line2, line4, credits, line8, reviewed):
-    """kind: "domestic", "exempt_foreign" or "exempt_operating"; credits: {"6a","6b","6c","6d"}."""
+def part5(*, kind, line27b, part1_line12b, line2, line4, credits, line8, reviewed, form_2220=None):
+    """kind: "domestic", "exempt_foreign" or "exempt_operating"; credits: {"6a","6b","6c","6d"}.
+
+    form_2220: Form 2220 inputs (taxora.form2220.compute) without filer and line_1_total_tax; line 8
+    is then the Form 2220 penalty, with Form 2220 line 1 the tax on Part V line 5 (i990pf 2025:
+    the section 6655 penalty "applies to the tax on net investment income"; Form 2220 uses the
+    5th month for the first installment and the period end). line8 must then be 0.
+    """
     if reviewed is not True:
         raise ValueError("Form 990-PF Part V requires an explicitly reviewed input set.")
     if kind not in ("domestic", "exempt_foreign", "exempt_operating"):
@@ -66,9 +72,22 @@ def part5(*, kind, line27b, part1_line12b, line2, line4, credits, line8, reviewe
     l3 = l1 + l2
     l5 = max(l3 - _amt("Part V line 4", line4), ZERO)
     l7 = sum((_amt(f"Part V line {k}", credits.get(k)) for k in ("6a", "6b", "6c", "6d")), ZERO)
-    owed = l5 + _amt("Part V line 8", line8)
-    return {"1": l1, "3": l3, "5": l5, "7": l7,
-            "9": owed - l7 if owed > l7 else ZERO, "10": l7 - owed if l7 > owed else ZERO}
+    l8 = _amt("Part V line 8", line8)
+    f2220 = None
+    if form_2220 is not None:
+        from taxora.form2220 import compute as form2220
+        if l8 != ZERO:
+            raise ValueError("Form 990-PF Part V line 8 is figured from Form 2220; don't enter it too.")
+        if type(form_2220) is not dict or {"filer", "line_1_total_tax"} & set(form_2220):
+            raise ValueError("Form 2220 inputs for Form 990-PF leave out filer and line_1_total_tax.")
+        f2220 = form2220({**form_2220, "filer": "990-PF", "line_1_total_tax": f"{l5:.2f}"})
+        l8 = f2220["penalty"]
+    owed = l5 + l8
+    out = {"1": l1, "3": l3, "5": l5, "7": l7, "8": l8,
+           "9": owed - l7 if owed > l7 else ZERO, "10": l7 - owed if l7 > owed else ZERO}
+    if f2220 is not None:
+        out["form_2220"] = f2220
+    return out
 
 
 def part9(*, line1a, line1b, line1c, line2, line4_cash_deemed=None, reviewed):
