@@ -3,7 +3,7 @@ Source: f990pf--2025.pdf."""
 import unittest
 from decimal import Decimal as D
 
-from taxora.form990pf_core import part5, part9, part10, part11, part12, part13
+from taxora.form990pf_core import part1, part5, part9, part10, part11, part12, part13
 
 C0 = {"6a": "0", "6b": "0", "6c": "0", "6d": "0"}
 
@@ -13,6 +13,27 @@ def p5(**kw):
              credits=C0, line8="0", reviewed=True)
     a.update(kw)
     return part5(**a)
+
+
+class Part1Tests(unittest.TestCase):
+    def test_totals_and_line_27(self):
+        # Revenue: contributions 50,000 (a); dividends 12,000 (a, b, c); net gain 6a -2,000 (a) and
+        # capital gain net income 0 (b). Line 12: a 60,000, b 12,000, c 12,000.
+        # Expenses: accounting 3,000 (a), 1,500 (b), 1,500 (d); grants paid 40,000 (a, d).
+        # Line 26: a 43,000, b 1,500, d 41,500. 27a = 17,000; 27b = 10,500; 27c = 12,000.
+        r = part1(entries={"1": {"a": "50000"}, "4": {"a": "12000", "b": "12000", "c": "12000"},
+                           "6a": {"a": "-2000"},
+                           "16b": {"a": "3000", "b": "1500", "d": "1500"},
+                           "25": {"a": "40000", "d": "40000"}}, reviewed=True)
+        self.assertEqual((r["12"]["a"], r["26"]["a"], r["26"]["d"], r["27a"], r["27b"], r["27c"]),
+                         (D("60000.00"), D("43000.00"), D("41500.00"), D("17000.00"),
+                          D("10500.00"), D("12000.00")))
+        # Line 27b feeds Part V line 1b: 1.39% x 10,500 = 145.95.
+        self.assertEqual(p5(line27b=str(r["27b"]))["1"], D("145.95"))
+        with self.assertRaises(ValueError):
+            part1(entries={"4": {"d": "1"}}, reviewed=True)
+        with self.assertRaises(ValueError):
+            part1(entries={"13": {"a": "-1"}}, reviewed=True)
 
 
 class Part12Tests(unittest.TestCase):
