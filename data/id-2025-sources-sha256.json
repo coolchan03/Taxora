@@ -66,6 +66,12 @@
       "url": "https://tax.idaho.gov/document-mngr/forms_EFO00035",
       "sha256": "077a2aa571810ad48142fe67a226589f7430005161ef7c8113c63dd3b4e3e09c",
       "bytes": 687157
+    },
+    {
+      "file": "EFO00036_03-02-2026.pdf",
+      "url": "https://tax.idaho.gov/wp-content/uploads/forms/EFO00036/EFO00036_03-02-2026.pdf",
+      "bytes": 756884,
+      "sha256": "3a43479d12887b1750d9be3778dd2a7ca9ef6770eb903b17295c37092db5fc59"
     }
   ]
 }
