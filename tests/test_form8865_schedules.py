@@ -43,3 +43,21 @@ class ScheduleL(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class K2Parts(unittest.TestCase):
+    def test_parts_through_the_1065_modules(self):
+        from taxora.form8865_schedules import k2_parts
+        from test_k2_part5 import row as dist_row
+        from test_k2_part7 import row as pfic_row
+        shares = {"P1": {"numerator": 1, "denominator": 2}, "P2": {"numerator": 1, "denominator": 2}}
+        out = k2_parts({"part2": {"items": [{"line": "1", "column": "d", "amount": "1001.00", "country": "CA"}]},
+                        "part5": {"rows": [dist_row()], "reviewed": True, "pfic_as_to_partner": {"P1": False, "P2": False}},
+                        "part7": {"rows": [pfic_row()]}}, shares)
+        self.assertEqual([out["part2"]["k3"][p]["lines"]["1"]["total"]["d"] for p in ("P1", "P2")],
+                         [D("500.50"), D("500.50")])
+        self.assertEqual(set(out), {"part2", "part5", "part7"})
+        with self.assertRaises(DiagnosticError):
+            k2_parts({"part8": {}}, shares)
+        with self.assertRaises(DiagnosticError):
+            k2_parts({"part2": {}}, shares)

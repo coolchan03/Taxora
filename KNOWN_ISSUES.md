@@ -624,6 +624,10 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     corporations. In the Form 1120-S return, line 25 must equal the Form 2220 penalty and line 1 is
     page 1 lines 23a and 23b (look-back interest on line 23c is left out, item p); the investment credit recapture tax isn't on page 1 yet, so it is zero there.
     Lines 24c (Form 4136) and 24d (Form 3800 Part III column (h)) are tied the same way;
+    (s) Schedule K-2/K-3 (Form 1065) Part I boxes (`k2k3.part_i`) and Parts XI and XII
+    (`k3_parts_11_12_13`) are now joined to the Form 1065 return as `k2.part1`, `part11` and
+    `part12`; Part XII line 6 adds lines 5a-5g column (c). Form 8865's Schedules K-2/K-3 Parts
+    II-VII reuse the same modules (`form8865_schedules.k2_parts`); its Part VIII (BEAT) isn't built.
     (q) Schedule K-2 (Form 1120-S) Parts III Sections 1-2, IV, V, VI and VII use the Form 1065 modules
     (`k2.part3_factors`, `part4`, `part5`, `part6`, `part7`), since the 2025 printed forms have the
     same lines and columns under other part numbers (compared 2026-12-24); Part III Section 2 line 2
