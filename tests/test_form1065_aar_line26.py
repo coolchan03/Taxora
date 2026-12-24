@@ -41,3 +41,17 @@ class Line26(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Line29(unittest.TestCase):
+    def test_elective_payment_from_form_3800_part_iii(self):
+        # Column (h) of Part III line 6: one line 1c item with 400.00 elected (synthetic).
+        q = return_input()
+        q["form3800_part3"] = {"items": [{"line": "1c", "passive": "0", "passive_allowed": "0", "nonpassive": "500",
+                                          "passive_transfer": "0", "nonpassive_transfer": "0", "epe": "400",
+                                          "applied": "0"}]}
+        q["tax_payment"]["29"] = "400.00"
+        self.assertEqual(str(build(q)["forms"]["form3800_part3"]["totals"]["6"]["h"]), "400.00")
+        q["tax_payment"]["29"] = "0.00"
+        with self.assertRaises((ValueError, WorkpaperError)):
+            build(q)
