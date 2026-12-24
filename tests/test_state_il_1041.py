@@ -1,0 +1,43 @@
+"""Hand-checked tests for Illinois 2025 Form IL-1041 (taxora/state_il_1041.py).
+
+Sources (data/il-2025-sources-sha256.json): il-1041.pdf and il-1041-instr.pdf (line 31 $1,000 standard exemption and
+the $250,000 limit, line 34 1.5%, line 42 4.95%).
+"""
+import unittest
+
+from taxora import release_scope
+from taxora.state_il_1041 import compute_il1041
+
+
+@unittest.skipUnless(release_scope.states_active(), "state packages off")
+class IL1041Tests(unittest.TestCase):
+    def test_resident_trust(self):
+        # 11 = 50,000 + 100 exemption + 2,000 municipal interest = 52,100; 25 = 3,000 Treasury interest;
+        # 26 = 49,100; 33 = 49,100 - 1,000 = 48,100; 34 = 721.50 -> 722; 42 = 2,380.95 -> 2,381;
+        # 54 = 3,103; 3,000 paid -> 103 due.
+        r = compute_il1041(federal_taxable_income="50000", additions={"4": "100", "6": (0, 2000)},
+                           subtractions={"15": (500, 3000)}, lines={"55b": "3000"}, reviewed=True)
+        self.assertEqual((r["11"], r["25"], r["26"], r["33"], r["34"], r["42"], r["54"], r["61"], r["15a"]),
+                         (52100, 3000, 49100, 48100, 722, 2381, 3103, 103, 500))
+
+    def test_estate_over_agi_limit(self):
+        # AGI over $250,000: no standard exemption. 33 = 300,600; 42 = 14,879.70 -> 14,880; no replacement tax.
+        r = compute_il1041(entity="estate", federal_taxable_income="300000", additions={"4": "600"},
+                           agi_67e="310000", lines={"55b": "15000"}, reviewed=True)
+        self.assertEqual((r["31"], r["33"], r["40"], r["42"], r["54"], r["57"], r["59"]),
+                         (0, 300600, 0, 14880, 14880, 120, 120))
+
+    def test_nonresident_and_loss(self):
+        # Schedule NR line 51 20,000, line 54 400 -> 33 = 19,600; 34 = 294; 42 = 970.20 -> 970.
+        r = compute_il1041(residency="nonresident", schedule_nr={"51": "20000", "54": "400"}, reviewed=True)
+        self.assertEqual((r["27"], r["31"], r["33"], r["34"], r["42"]), (20000, 400, 19600, 294, 970))
+        # A loss of 5,000 reduced by a 2,000 discharge of indebtedness adjustment: 29 = -3,000, no NLD, no tax.
+        r = compute_il1041(federal_taxable_income="-5000", lines={"28": "2000", "30": "700"}, reviewed=True)
+        self.assertEqual((r["29"], r["30"], r["33"], r["54"]), (-3000, 0, 0, 0))
+
+    def test_refusals(self):
+        for kw in (dict(reviewed=False), dict(short_year=True), dict(residency="nonresident"),
+                   dict(lines={"28": "5"}), dict(entity="estate", lines={"35": "5"}),
+                   dict(lines={"58": "1"}), dict(additions={"6": (0, "-1")}), dict(additions={"11": "1"})):
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                compute_il1041(**dict(dict(federal_taxable_income="1000", reviewed=True), **kw))
