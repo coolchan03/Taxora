@@ -519,6 +519,13 @@
    "revision": "Rev. December 2025",
    "bytes": 212812,
    "sha256": "16ae22860c6d604652d7b038b024bd162affa8b66ebccf80b77e390179bfde19"
+  },
+  {
+   "file": "f8916a--2019.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f8916a--2019.pdf",
+   "revision": "Rev. November 2019",
+   "bytes": 99330,
+   "sha256": "b06c2257d62998ef5f9ddd7af1aae821d57e1f112d86eaeb226865e9032b69bf"
   }
  ]
 }

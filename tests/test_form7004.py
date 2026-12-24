@@ -24,6 +24,19 @@ class Form7004Tests(unittest.TestCase):
         self.assertEqual((out["lines"]["1"], out["lines"]["5a_calendar_year"], out["lines"]["8"]), ("09", 2025, "0.00"))
         self.assertEqual((out["form_7004_due"], out["extended_due_date"]), ("2026-03-16", "2026-09-15"))
 
+    def test_line_4_section_1_6081_5(self):
+        # i7004 line 4: file and pay by the 15th day of the 6th month; 3 more months for a partnership or S
+        # corporation, 4 for a C corporation.
+        out = run(request(section_1_6081_5="partnership_books_outside_us"))
+        self.assertTrue(out["lines"]["4"])
+        self.assertEqual((out["form_7004_due"], out["pay_by"], out["extended_due_date"]),
+                         ("2026-06-15", "2026-06-15", "2026-09-15"))
+        out = run(request(form="1120", section_1_6081_5="domestic_corporation_income_from_territories"))
+        self.assertEqual((out["form_7004_due"], out["extended_due_date"]), ("2026-06-15", "2026-10-15"))
+        with self.assertRaises(WorkpaperError):
+            run(request(form="1120", section_1_6081_5="partnership_books_outside_us"))
+        self.assertFalse(run(request())["lines"]["4"])
+
     def test_hoa_uses_assigned_form_type(self):
         out = run(request(form="1120-H", irs_assigned_form_type="1120", tax="1200.00", paid="200.00"))
         self.assertEqual((out["lines"]["1"], out["lines"]["8"]), ("12", "1000.00"))

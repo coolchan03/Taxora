@@ -71,7 +71,7 @@ OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachm
             "k1_parts", "k2k3_exception", "self_employment", "form8825", "schedule_d",
             "schedule_b1", "schedule_b2", "other_deductions", "depreciation", "capital_gain_detail",
             "investment_income", "amt_depreciation", "self_employment_worksheet", "preparer",
-            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2", "schedule_m3", "form_8996", "form_8804", "form_8990", "aar_imputed_underpayment", "form3800_part3", "form_8697", "form_8866", "other_taxes_statement", "form4797_part3",
+            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2", "schedule_m3", "form_8916a", "form_8996", "form_8804", "form_8990", "aar_imputed_underpayment", "form3800_part3", "form_8697", "form_8866", "other_taxes_statement", "form4797_part3",
             "form4562_amortization", "header_print", "amt_depreciation_assets"}
 GAIN_DETAIL = ("9b", "9c")
 INVESTMENT = {"20A": "20a", "20B": "20b"}
@@ -1599,6 +1599,8 @@ def build(q, *, tax_year=2025):
         sched_m3 = form1065_m3_return.build(
             q["schedule_m3"], analysis_line1=net_income["line1"], total_assets_end=head["items"]["F"],
             schedule_m1_line1=sched_m1["lines"]["1"] if sched_m1 is not None else None)
+    from .form8916a import join as join_8916a
+    supplement = join_8916a(q, "1065", sched_m3, head["items"]["F"], open_items)
     if sched_l is not None and sched_m2 is not None:
         capital = next(r for r in sched_l["rows"] if r["line"] == "21")
         if _dec(capital["b"] or ZERO) != sched_m2["lines"]["1"]:
@@ -1662,7 +1664,7 @@ def build(q, *, tax_year=2025):
             "ready_for_review": package["complete"] and not open_items,
             "can_file": False, "page1_line23": f"{page1_values['23']:.2f}",
             "forms": {"header": head, "header_print": header_print, "page1": page1, "schedule_b": sched_b, "schedule_k": k_model,
-                      "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1, "schedule_m3": sched_m3, "form_8996": form8996, "form_8804": form8804, "form_8990": form8990, "aar_line26": aar, "form3800_part3": part3_3800, "form_8697": lookback, "form_8866": forecast, "other_taxes_statement": other_taxes, "form4797_part3": part3_4797,
+                      "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1, "schedule_m3": sched_m3, "form_8916a": supplement, "form_8996": form8996, "form_8804": form8804, "form_8990": form8990, "aar_line26": aar, "form3800_part3": part3_3800, "form_8697": lookback, "form_8866": forecast, "other_taxes_statement": other_taxes, "form4797_part3": part3_4797,
                       "schedule_m2": sched_m2, "k1s": k1s, "k1_parts": parts,
                       "typed_code_statements": _typed_statements(q, coded_k1, partners),
                       "k2_k3": k2k3_parts,
