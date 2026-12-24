@@ -2220,3 +2220,6 @@ Where to pick up:
   version-neutral "totals" (income, Form 4797, pass-through, net) and check the workpaper year. New
   tests/test_form8825_2018.py (3 tests, hand-checked) and a 2024 case in test_rental_partnership_needs_form_8825;
   test_2024_refusals drops form8825 from its list.
+- Partnership self-employment worksheet for 2024: i1065--2024 has the same worksheet and Worksheet Instructions
+  (compared 2026-12-24), so form1065_return takes self_employment_worksheet for 2024 and the preview names the year.
+  A 2024 case was added to test_worksheet_closes_box_14; test_2024_refusals keeps only depreciation.

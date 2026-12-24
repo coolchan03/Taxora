@@ -2,7 +2,9 @@
 
 Source: 2025 Instructions for Form 1065, "Self-Employment", Schedule K lines 14a-14c, the
 worksheet and its Worksheet Instructions (irs.gov/pub/irs-prior/i1065--2025.pdf, pages 44-45,
-read 2026-12-14). In short:
+read 2026-12-14). The 2024 Instructions for Form 1065 (irs.gov/pub/irs-prior/i1065--2024.pdf) have the
+same worksheet, lines and Worksheet Instructions (compared 2026-12-24; only wording and page breaks
+differ), so tax year 2024 uses it too. In short:
 
   1a Schedule K line 1; 1b net income (loss) from certain rental real estate activities
   (Schedule K line 2 rentals held by a dealer, or with services rendered to occupants);
@@ -153,8 +155,8 @@ CAPTIONS = (
 )
 
 
-def render_text(result):
-    out = ["Worksheet for Figuring Net Earnings (Loss) From Self-Employment (2025 Instructions for Form 1065)"]
+def render_text(result, tax_year=2025):
+    out = [f"Worksheet for Figuring Net Earnings (Loss) From Self-Employment ({tax_year} Instructions for Form 1065)"]
     for line, caption in CAPTIONS:
         out.append(f"  {line:>3}  {caption:<92} {result['lines'][line]:>14.2f}")
     return "\n".join(out)

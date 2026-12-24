@@ -1239,8 +1239,7 @@ def build(q, *, tax_year=2025):
     if tax_year == 2024:
         # The inputs below follow 2025 forms, instructions or revisions (added 2026-12-24 and before) and
         # haven't been checked against the 2024 ones, so a 2024 return refuses them rather than apply 2025 rules.
-        blocked = sorted(set(q) & {"self_employment_worksheet",
-                                   "depreciation", "form4562_amortization",
+        blocked = sorted(set(q) & {"depreciation", "form4562_amortization",
                                    "header_print", "form_8804",
                                    "form_8990", "aar_imputed_underpayment", "form3800_part3", "form_8697",
                                    "form_8866", "other_taxes_statement", "amt_depreciation_assets"})
@@ -1706,7 +1705,7 @@ def build(q, *, tax_year=2025):
                        schedule_m2=sched_m2, schedule_m3=sched_m3, tax_year=tax_year, **attachments)
     text = package["text"] + "".join("\n" + t for t in page1_text)
     if se_sheet is not None:
-        text += "\n" + partnership_self_employment.render_text(se_sheet)
+        text += "\n" + partnership_self_employment.render_text(se_sheet, tax_year)
     if parts is not None:
         for p in sorted(partners):
             m_n = parts["items_m_n"][p]
