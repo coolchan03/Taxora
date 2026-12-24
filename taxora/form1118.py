@@ -111,7 +111,7 @@ def compute(data):
 
     categories, seen = [], set()
     for row in data["categories"]:
-        if type(row) is not dict or set(row) != CATEGORY_FIELDS or row["reviewed"] is not True:
+        if type(row) is not dict or set(row) - {"schedule_c"} != CATEGORY_FIELDS or row["reviewed"] is not True:
             raise ValueError("Each Form 1118 category must have all reviewed Schedule B amounts and source IDs.")
         code = row["code"]
         if type(code) is not str or code not in CATEGORIES:
@@ -147,6 +147,13 @@ def compute(data):
         paid = _amount("line 1a taxes paid or accrued", row["taxes_paid_accrued"])
         suspended = _amount("line 1b suspended taxes", row["taxes_suspended_909"])
         deemed = _amount("line 2 taxes deemed paid", row["taxes_deemed_paid"])
+        if "schedule_c" in row:
+            # f1118 Schedule C: "include the column 10 amount in column 3 of the line in Schedule B, Part I".
+            from taxora.form1118_deemed_paid import schedule_c
+            sched_c = schedule_c(row["schedule_c"])
+            if sched_c["total"] != deemed:
+                raise ValueError(f"Form 1118 {code} taxes deemed paid ({deemed}) must equal the Schedule C column 10 "
+                                 f"total ({sched_c['total']}); Schedule E amounts aren't built.")
         reductions = _amount("line 3 Schedule G reductions", row["schedule_g_reductions"])
         reclass = _amount("line 4 high-tax reclassification", row["high_tax_reclass"], signed=True)
         carry = _amount("line 5 carryovers and carrybacks", row["carrybacks_carryovers"])
