@@ -72,6 +72,18 @@
       "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/business/s-corp-partner/2025-s-partner/28717-s-corporation-income-tax-booklet-2025.pdf",
       "sha256": "4c25004dd2549632e3783cd00e6ffe0c166d4fdbd99635d1b43591013f2a753b",
       "bytes": 658323
+    },
+    {
+      "file": "28707-form-38-2025.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/business/fiduciary/2025-fiduciary/28707-form-38-2025.pdf",
+      "bytes": 1061059,
+      "sha256": "c2a84bc8af85d8145c6b1e9fefe6818641b5ce5e89e7bb9d4b0fe53e0ccad7c2"
+    },
+    {
+      "file": "2025-fiduciary-income-tax-instructions.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/software-developer/fiduciary-forms/2025-fiduciary-income-tax-instructions.pdf",
+      "bytes": 698859,
+      "sha256": "bd862204bdbafa3908df406a7cb1fed93d54b14b1197b23d0b08ce838e137ae9"
     }
   ]
 }
