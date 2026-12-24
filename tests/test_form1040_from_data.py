@@ -757,3 +757,28 @@ class Form2439Notice(unittest.TestCase):
         with self.assertRaises(FromDataError):
             form1040_from_data(filing_status="single", itemized=False, lines=dict(ZERO, **{"1z": "50000", "12e": "15750"}),
                                capital={"schedule_d": {}, "form2439": [{"box_1a": "4000", "box_1c": "100"}]})
+
+
+class EicStep5FromTheReturn(unittest.TestCase):
+    KID = {"relationship": "son", "birth_date": "2015-05-01", "days_lived_with_you_in_us": 365, "valid_ssn": True}
+
+    def run_(self, **eic):
+        return form1040_from_data(
+            filing_status="hoh", itemized=False, lines=dict(ZERO, **{"1z": "25000", "2b": "300", "3b": "200",
+                                                                      "12e": "23625", "25d": "1000"}),
+            eic=dict({"filer": FILER, "children": [self.KID], "no_disallowance_requiring_8862": True}, **eic),
+            child_credits={"filer_tins": ["valid_ssn"], "dependents": [CHILD]})
+
+    def test_step5_and_step2(self):
+        # Step 5: line 1z 25,000 with no Medicaid waiver and no combat pay gives earned income 25,000. Step 2:
+        # 2a 100 + 2b 300 + 3b 200 + 7a 0 = 600 (under $11,950). The credit equals the one with both entered.
+        r = self.run_(tax_exempt_interest="100", no_pub596_worksheet=True)
+        e = r["trace"]["eic"]
+        self.assertEqual((e["figured_inputs"]["5"], e["figured_inputs"]["investment_income"]), ("25000.00", "600.00"))
+        entered = self.run_(earned_income="25000", investment_income="600")
+        self.assertEqual(r["form1040"]["27a"], entered["form1040"]["27a"])
+        # A Medicaid waiver payment of 5,000 excluded on Schedule 1 line 8s comes off line 1z: 20,000.
+        r = self.run_(medicaid_waiver_excluded="5000", investment_income="600")
+        self.assertEqual(r["trace"]["eic"]["figured_inputs"]["3"], "20000.00")
+        with self.assertRaises(FromDataError):       # Pub. 596 Worksheet 1 not confirmed away
+            self.run_(earned_income="25000")

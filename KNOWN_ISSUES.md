@@ -813,8 +813,11 @@ P1. **EIC eligibility: the tests are built; a few facts stay entered.** `taxora/
     married filer (MFS or married HOH), because Pub 596 doesn't say whether such a child carries
     the separated-spouse rule. Still open: Worksheet B line 4b's "SE tax not paid" reduction and the combat pay election; the
     child age cut-offs use the day-before-birthday convention (see P4 g). Line 27a now comes from
-    `eic_with_schedule` in `taxora/form1040_from_data.py` (2026-12-17); the EIC worksheets' earned
-    and investment income are still entered there. *How to fix:* add the Pub 596 no-SSN rule and
+    `eic_with_schedule` in `taxora/form1040_from_data.py` (2026-12-17). From 2026-12-24 a 2025 return
+    figures earned income by the i1040 Step 5 worksheet (line 1z less excluded Medicaid waiver payments,
+    plus elected combat pay) when there is no self-employment, and investment income by Step 2 (lines
+    2a + 2b + 3b + 7a) once the filer confirms no Pub. 596 Worksheet 1 case (2 tests); Worksheet B
+    earned income (self-employment, clergy) is still entered. *How to fix:* add the Pub 596 no-SSN rule and
     figure Step 5 earned income from line 1z, Schedule SE and the exclusions.
 
 P2. **Capital gain leaf forms: Forms 6252 and 4797 now feed Schedule D.** `taxora/form6252.py`

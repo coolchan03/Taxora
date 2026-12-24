@@ -897,8 +897,39 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             eic_result = eic_with_schedule_2026(filing_status=filing_status, agi=usd(agi), **ei)
         else:
             ei = _keys("eic", eic, ("filer", "spouse", "children", "married", "earned_income", "investment_income",
-                                    "no_disallowance_requiring_8862", "worksheet"))
+                                    "no_disallowance_requiring_8862", "worksheet", "medicaid_waiver_excluded",
+                                    "combat_pay_elected", "tax_exempt_interest", "no_pub596_worksheet"))
+            step = {}
+            if "earned_income" not in ei:
+                # i1040 2025 EIC Step 5 worksheet: 1 = line 1z; 2 = Medicaid waiver payments excluded on Schedule 1
+                # line 8s (unless chosen to include); 3 = 1 - 2; 4 = nontaxable combat pay elected (line 1i);
+                # 5 = 3 + 4. Self-employment and clergy use Worksheet B, so earned income is entered then.
+                _need(se_tax is None and schedule_c is None and ei.get("worksheet", "A") == "A",
+                      "With self-employment or Schedule SE, enter eic['earned_income'] from EIC Worksheet B.")
+                step["1"] = _c(entered["1z"])
+                step["2"] = _c(str(ei.pop("medicaid_waiver_excluded", "0")))
+                step["3"] = step["1"] - step["2"]
+                step["4"] = _c(str(ei.pop("combat_pay_elected", "0")))
+                step["5"] = step["3"] + step["4"]
+                ei["earned_income"] = usd(step["5"])
+            else:
+                _need(not {"medicaid_waiver_excluded", "combat_pay_elected"} & set(ei),
+                      "Give eic earned_income or the Step 5 amounts, not both.")
+            if "investment_income" not in ei:
+                # i1040 2025 EIC Step 2: lines 2a + 2b + 3b + 7a (a loss counts as zero). Question 4 sends Schedule E,
+                # personal property rental, Form 8814 and passive activity filers to Pub. 596 Worksheet 1.
+                _need(ei.pop("no_pub596_worksheet", False) is True and child_income is None,
+                      "Enter eic['investment_income'], or confirm no_pub596_worksheet (no Schedule E, personal "
+                      "property rental, Form 8814 or passive activity: i1040 EIC Step 2 question 4).")
+                ei["investment_income"] = usd(_c(str(ei.pop("tax_exempt_interest", "0"))) + _c(entered["2b"])
+                                              + _c(entered["3b"]) + max(0, line7a))
+                step["investment_income"] = ei["investment_income"]
+            else:
+                _need(not {"tax_exempt_interest", "no_pub596_worksheet"} & set(ei),
+                      "Give eic investment_income or the Step 2 amounts, not both.")
             eic_result = eic_with_schedule(filing_status=filing_status, agi=usd(agi), **ei)
+            if step:
+                eic_result = dict(eic_result, figured_inputs={k: usd(v) if type(v) is int else v for k, v in step.items()})
         line27a = _c(eic_result["credit"])
         trace["eic"] = eic_result
         if tax_year == 2025 and line27a != 0:
