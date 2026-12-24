@@ -131,9 +131,9 @@ def _form_2220(raw, result):
     separate section 6655(h) addition the IRS figures (taxora.form4466.excessive_amount)."""
     keys = {"tax_year_begins", "tax_year_ends", "section_338_tax", "line_2a", "line_2b", "prior_year",
             "large_corporation", "payments"}
-    if type(raw) is not dict or not keys <= set(raw) or set(raw) - keys - {"adjusted_seasonal", "annualized", "short_year", "week_52_53"}:
+    if type(raw) is not dict or not keys <= set(raw) or set(raw) - keys - {"adjusted_seasonal", "annualized", "short_year", "week_52_53", "postponed_due_dates"}:
         raise ReturnError(f"form_2220 needs exactly: {', '.join(sorted(keys))} (and may give adjusted_seasonal, "
-                          "annualized, short_year, week_52_53).")
+                          "annualized, short_year, week_52_53, postponed_due_dates).")
     j = result["schedule_j"]
     if "20b" not in j:
         raise ReturnError("form_2220 needs the reviewed Schedule J payment lines (lines 13-22b), so its "
