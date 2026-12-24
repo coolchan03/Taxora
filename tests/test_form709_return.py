@@ -58,15 +58,61 @@ class Form709ReturnTests(unittest.TestCase):
         self.assertEqual((r["part2"]["16"], r["part2"]["19"]), (D("400000.00"), D("400000.00")))
 
     def test_entered_part2_inputs_feed_lines(self):
+        # Line 8 comes from Schedule B column (c) = 1,000,000. Line 10 = 20% of a 30,000 specific
+        # exemption = 6,000. Line 9 = 5,541,800 - 1,000,000 = 4,541,800; line 11 = 4,535,800.
+        # Tax 345,800 is below that, so line 12 = 345,800; the 250 foreign credit makes line 15 = 0,
+        # and the 1,000 prepaid is all overpayment on line 20a.
         r = build_form709(gifts=[gift(amount="1019000.00")], reviewed=True,
-                          prior_credits="1000000.00", specific_exemption="500000.00",
-                          foreign_credit="250.00", prepaid="1000.00")
+                          prior_periods=[{"credit": "1000000.00", "exemption": "30000.00",
+                                          "taxable": "0"}],
+                          specific_exemption="30000.00", foreign_credit="250.00", prepaid="1000.00")
         p2 = r["part2"]
-        # credit 5,541,800 - prior 1,000,000 = 4,541,800; less specific exemption 500,000 = 4,041,800.
-        # Tax 345,800 is below that, so line 12 = 345,800; foreign credit makes line 15 = 0.
-        self.assertEqual((p2["8"], p2["9"], p2["10"], p2["11"], p2["12"], p2["13"], p2["14"]),
-                         (D("1000000.00"), D("4541800.00"), D("500000.00"), D("4041800.00"),
+        self.assertEqual((p2["2"], p2["8"], p2["9"], p2["10"], p2["11"], p2["12"], p2["13"], p2["14"]),
+                         (D("0.00"), D("1000000.00"), D("4541800.00"), D("6000.00"), D("4535800.00"),
                           D("345800.00"), D("250.00"), D("346050.00")))
+        self.assertEqual((p2["17"], p2["19"], p2["20a"]), (D("0.00"), D("0.00"), D("1000.00")))
+
+    def test_line8_and_line10_limits(self):
+        periods = [{"credit": "1000.00", "exemption": "0", "taxable": "5000.00"}]
+        r = build_form709(gifts=[gift()], reviewed=True, prior_periods=periods, prior_credits="1000.00")
+        self.assertEqual(r["part2"]["8"], D("1000.00"))
+        with self.assertRaisesRegex(ValueError, "Schedule B"):
+            build_form709(gifts=[gift()], reviewed=True, prior_periods=periods, prior_credits="0")
+        with self.assertRaisesRegex(ValueError, "30,000"):
+            build_form709(gifts=[gift()], reviewed=True, specific_exemption="30000.01")
+
+    def test_noncitizen_spouse_exclusion(self):
+        # i709: $190,000 when the gift would otherwise qualify for the marital deduction; no line 4.
+        spouse = gift(donee="Spouse", amount="250000.00", kind="noncitizen_spouse",
+                      treatment="nonterminable")
+        a = build_form709(gifts=[spouse], reviewed=True)["schedule_a_part4"]
+        self.assertEqual((a["1"], a["2"], a["4"], a["11"]),
+                         (D("250000.00"), D("190000.00"), D("0.00"), D("60000.00")))
+        plain = gift(donee="Spouse", amount="250000.00", kind="noncitizen_spouse")
+        a = build_form709(gifts=[plain], reviewed=True)["schedule_a_part4"]
+        self.assertEqual((a["2"], a["11"]), (D("19000.00"), D("231000.00")))
+        with self.assertRaises(ValueError):
+            build_form709(gifts=[gift(donee="Spouse", kind="noncitizen_spouse", treatment="qtip")],
+                          reviewed=True)
+
+    def test_split_return_with_spouse_and_charity(self):
+        # Child halves 30,000 + 10,000 = 40,000 (exclusion 19,000); charity half 50,000 less 19,000 =
+        # 31,000 on line 7; spouse 300,000 less 19,000 = 281,000 on line 6.
+        # Line 1 = 390,000; line 2 = 57,000; line 3 = 333,000; line 8 = 312,000; line 9 = 21,000.
+        elig = {fact: True for fact in FACTS}
+        gifts = [{"by": "self", "donee": "Child", "amount": "60000.00", "interest": "present"},
+                 {"by": "spouse", "donee": "Child", "amount": "20000.00", "interest": "present"},
+                 {"by": "self", "donee": "Charity", "amount": "100000.00", "interest": "present",
+                  "kind": "charitable"},
+                 gift(donee="Spouse", amount="300000.00", kind="marital", spouse_us_citizen=True,
+                      treatment="nonterminable")]
+        a = build_form709(gifts=gifts, split_eligibility=elig, reviewed=True)["schedule_a_part4"]
+        self.assertEqual((a["1"], a["2"], a["3"], a["6"], a["7"], a["8"], a["9"], a["11"]),
+                         (D("390000.00"), D("57000.00"), D("333000.00"), D("281000.00"),
+                          D("31000.00"), D("312000.00"), D("21000.00"), D("21000.00")))
+        with self.assertRaisesRegex(ValueError, "must be split"):
+            build_form709(gifts=gifts + [gift(donee="Niece", amount="5000.00")],
+                          split_eligibility=elig, reviewed=True)
 
     def test_refusals(self):
         elig = {fact: True for fact in FACTS}
