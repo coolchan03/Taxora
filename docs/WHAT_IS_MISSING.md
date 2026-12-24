@@ -1,4 +1,4 @@
-# What is missing, and why (as of v1.0.8)
+# What is missing, and why (as of v1.0.9)
 
 Written 2026-12-22. "Why" is one of: **not built**, **blocked source**, **not published**, **needs you**, **not verified**.
 **The current to-do list is `docs/WHAT_IS_LEFT.md`.** Sections below date from v1.0.7; the state section is out of date.

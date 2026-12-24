@@ -1,17 +1,14 @@
 # What is left to do
 
 Written 2026-12-23, when work was paused. Listed in the owner's priority order.
-Latest release: **v1.0.8** (Windows, web, Android).
+Latest release: **v1.0.9** (Windows, web, Android).
 
 ## 0. First, when work resumes
 
-1. Merge and test `work/r8-states-a` (North Dakota 40/58/60, Montana CIT/PTE, ratio-printing fix).
-2. Merge and test `work/r8-states-b` (Iowa, New Jersey, Connecticut fiduciary returns). Its "WIP" commits
-   (New Jersey partnership and schedules) are unfinished and untested: finish or leave them out.
-3. Unconfirmed reports from the stopped agents, to check: Utah's official TC-40 text and form may now be
-   reachable (would allow pinning and printing); two New Jersey blockers may be open through prior-year links.
-4. Get PR #17 green, merge it, and publish the next version for Windows, web and Android.
-5. Re-enable the hourly schedule (currently disabled).
+1. Finish or drop the two "WIP" commits on `work/r8-states-b` (New Jersey partnership and schedules; untested).
+2. Unconfirmed reports from the stopped agents, to check: Utah's official TC-40 may now be reachable;
+   two New Jersey blockers may be open through prior-year links.
+3. Re-enable the hourly schedule (currently disabled).
 
 ## 1. State and local income taxes
 

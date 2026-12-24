@@ -22,6 +22,10 @@ export function send(op, args) {
   });
 }
 
+// Whether the open return has changes that are not in a downloaded file yet.
+export const session = { unsaved: false };
+const CHANGES = /^(save_screen|calculate_screen|apply_1040|grid_put|grid_paste|put_screen|save_section_g|k1_load)$/;
+
 // A refusal from the engine becomes an Error carrying the module's own words.
 export async function rpc(name, params) {
   const reply = await send("call", { name, params });
@@ -30,6 +34,7 @@ export async function rpc(name, params) {
     error.kind = reply.kind;
     throw error;
   }
+  if (CHANGES.test(name)) session.unsaved = true;
   return reply.result;
 }
 
