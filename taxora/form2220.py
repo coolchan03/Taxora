@@ -44,7 +44,16 @@ What is figured, for a Form 1120 C corporation with a 12-month tax year beginnin
   adjusted seasonal method needs monthly figures the form doesn't carry, so it is a reviewed
   answer with its evidence.
 
-Refused: S corporations and other filers (Form 1120-S, 990-PF, 990-T and the like), a 2025
+Form 990-T and 990-PF filers (``filer``): line 1 is the total tax figured for estimated tax on
+that return (Form 990-T: tax less allowable credits, without the proxy tax, i990t 2025 "Estimated
+Tax Payments"; Form 990-PF: the tax on net investment income and any unrelated business income
+tax, i990pf 2025); the first installment is due the 15th day of the 5th month for Form 990-PF;
+the penalty period ends the 15th day of the 5th month after the year ends (i2220 2025, Part IV);
+a large organization for Form 990-PF is one with $1 million of net investment income in any of
+the 3 preceding years (i990pf 2025). Schedule A is refused for them (its tax lines use the 21%
+corporate rate here).
+
+Refused: S corporations and other filers (Form 1120-S, 1120-L and the like), a 2025
 tax year that isn't 12 whole months, payment periods past March 15, 2027 (the form's last line;
 the instructions call for an attached computation), and corporate AMT on Schedule A lines 15
 and 25 (repealed for corporations; CAMT is excluded for 2025). Form 1120-H filers don't make
@@ -89,7 +98,8 @@ APPLICABLE_PERCENT = (Decimal("0.25"), Decimal("0.50"), Decimal("0.75"), Decimal
 
 ROOT = {"tax_year_begins", "tax_year_ends", "line_1_total_tax", "camt", "section_338_tax",
         "line_2a", "line_2b", "line_2c", "prior_year", "large_corporation", "payments"}
-OPTIONAL = {"adjusted_seasonal", "annualized"}
+OPTIONAL = {"adjusted_seasonal", "annualized", "filer"}
+FILERS = ("1120", "990-T", "990-PF")
 
 
 class Form2220Error(ValueError):
@@ -124,9 +134,10 @@ def _add_months(d, n):
     return d.year + m // 12, m % 12 + 1
 
 
-def _due_dates(begins):
-    """Line 9: the 15th day of the 4th, 6th, 9th and 12th months of the tax year."""
-    return tuple(datetime.date(*_add_months(begins, n - 1), 15) for n in (4, 6, 9, 12))
+def _due_dates(begins, filer="1120"):
+    """Line 9: the 15th day of the 4th (Form 990-PF filers: 5th), 6th, 9th and 12th months."""
+    first = 5 if filer == "990-PF" else 4
+    return tuple(datetime.date(*_add_months(begins, n - 1), 15) for n in (first, 6, 9, 12))
 
 
 def _columns(label, raw, signed=False):
@@ -262,6 +273,12 @@ def compute(q):
     if type(q) is not dict or not ROOT <= set(q) or set(q) - ROOT - OPTIONAL:
         raise Form2220Error(f"Form 2220 input needs exactly: {', '.join(sorted(ROOT))} "
                             f"(and may give {', '.join(sorted(OPTIONAL))}).")
+    filer = q.get("filer", "1120")
+    if filer not in FILERS:
+        raise Form2220Error(f"Form 2220 filer must be one of {', '.join(FILERS)}; other filers aren't built.")
+    if filer != "1120" and (q.get("adjusted_seasonal") is not None or q.get("annualized") is not None):
+        raise Form2220Error("Form 2220 Schedule A is figured here at the Form 1120 21% rate only; for a "
+                            f"Form {filer} filer it isn't built.")
     begins = _date("tax_year_begins", q["tax_year_begins"])
     ends = _date("tax_year_ends", q["tax_year_ends"])
     y, m = _add_months(begins, 11)
@@ -269,7 +286,8 @@ def compute(q):
         raise Form2220Error("Form 2220 (2025) is figured here for a 12-month tax year beginning on the first day "
                             "of a month in 2025; short and 52-53 week years aren't built.")
 
-    total = _amount("line 1 total tax (Form 1120 line 31)", q["line_1_total_tax"])
+    total = _amount("line 1 total tax (Form 1120 line 31 or the filer's total tax line)",
+                    q["line_1_total_tax"])
     camt = _amount("CAMT (Schedule J line 3)", q["camt"])
     sec338 = _amount("section 338 tax", q["section_338_tax"])
     if camt + sec338 > total:
@@ -312,9 +330,15 @@ def compute(q):
     else:
         line10 = regular
 
-    dues = _due_dates(begins)
+    dues = _due_dates(begins, filer)
     timely = [next_business_day(d) for d in dues]
-    ey, em = _add_months(ends, 4 if ends.month != 6 else 3)
+    # i2220 line 11 instructions: the period ends on the 15th day of the 4th month after the year
+    # ends; the 3rd month for C corporations with a June 30 year end; the 5th month for Form
+    # 990-PF and 990-T filers.
+    if filer != "1120":
+        ey, em = _add_months(ends, 5)
+    else:
+        ey, em = _add_months(ends, 4 if ends.month != 6 else 3)
     end_date = datetime.date(ey, em, 15)
     if end_date > LAST_DAY:
         raise Form2220Error("Form 2220 (2025) Part IV ends March 15, 2027; a later underpayment period needs "

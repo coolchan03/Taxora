@@ -164,3 +164,36 @@ class ScheduleATests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ExemptFilerTests(unittest.TestCase):
+    """Form 990-PF and 990-T filers (i2220 2025 lines 9 and Part IV; i990pf and i990t 2025)."""
+
+    def q(self, filer):
+        return base(filer=filer, line_1_total_tax="4000",
+                    payments=[{"date": "2025-05-15", "amount": "1000"},
+                              {"date": "2025-06-16", "amount": "1000"},
+                              {"date": "2025-09-15", "amount": "1000"}])
+
+    def test_990pf_fifth_month_and_period_end(self):
+        r = compute(self.q("990-PF"))
+        self.assertEqual(r["9"][0], "2025-05-15")
+        # Column (d) 1,000 unpaid from Dec 15, 2025 to May 15, 2026 (5th month): 16 days at 7% = 3.07,
+        # 90 days at 7% = 17.26, 45 days at 6% = 7.40; total 27.73. The May 15 payment is timely.
+        self.assertEqual(r["part4"][3]["computations"][0]["line_19"], "2026-05-15")
+        self.assertEqual(r["38"], D("27.73"))
+        self.assertEqual(r["part4"][0]["37"], D("0.00"))
+
+    def test_990t_fourth_month_first_installment(self):
+        r = compute(self.q("990-T"))
+        self.assertEqual(r["9"][0], "2025-04-15")
+        self.assertEqual(r["part4"][3]["computations"][0]["line_19"], "2026-05-15")
+        # Column (a): 1,000 paid May 15, 30 days late at 7% = 5.75; with column (d) 27.73 = 33.48.
+        self.assertEqual(r["part4"][0]["37"], D("5.75"))
+        self.assertEqual(r["38"], D("33.48"))
+
+    def test_schedule_a_and_unknown_filer_refused(self):
+        with self.assertRaises(ValueError):
+            compute(base(filer="990-T", annualized={}))
+        with self.assertRaises(ValueError):
+            compute(base(filer="1120-S"))
