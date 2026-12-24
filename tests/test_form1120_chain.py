@@ -401,3 +401,44 @@ class ScheduleJFullLinesTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "true or false"):
             schedule_j(taxable_income="1.00", whole_dollars=1)
 
+
+
+class ScheduleJForm4626Tests(unittest.TestCase):
+    """Schedule J line 3 figured from Form 4626 (i4626--2025 Part II lines 10 and 11)."""
+    F4626 = {"determined_previously": True, "fpmg": False,
+             "part_ii": {"afs": {"1a": "10000000000"}}}
+
+    def test_line3_from_form4626(self):
+        from taxora.form1120_chain import schedule_j
+        # AFSI 10,000,000,000 x 15% = 1,500,000,000 tentative minimum tax (line 9). Line 10 =
+        # Schedule J line 1a (5,000,000,000 x 21% = 1,050,000,000) less 5a 0; line 13 = 450,000,000.
+        r = schedule_j(taxable_income="5000000000.00", form_4626=self.F4626)
+        self.assertEqual((r["form_4626"]["part_ii"]["10"], r["3"], r["4"]),
+                         (Decimal("1050000000.00"), Decimal("450000000.00"),
+                          Decimal("1500000000.00")))
+        # A 50,000,000 foreign tax credit on 5a lowers line 10 to 1,000,000,000: line 3 500,000,000,
+        # line 4 1,550,000,000, line 7 1,500,000,000.
+        r = schedule_j(taxable_income="5000000000.00", credit_lines={"5a": "50000000.00"},
+                       form_4626=self.F4626)
+        self.assertEqual((r["3"], r["4"], r["7"]),
+                         (Decimal("500000000.00"), Decimal("1550000000.00"),
+                          Decimal("1500000000.00")))
+
+    def test_lifo_step2_refigures_camt(self):
+        from taxora.form1120_chain import schedule_j
+        # Step 1: line 4 = 1,050,000,000 + 450,000,000 = 1,500,000,000. Step 2 at 4,000,000,000:
+        # line 1a 840,000,000, Form 4626 line 13 = 1,500,000,000 - 840,000,000 = 660,000,000, line 4
+        # still 1,500,000,000. The LIFO recapture tax is 0, so line 11c is 0.
+        r = schedule_j(taxable_income="5000000000.00", form_4626=self.F4626,
+                       lifo_recapture_amount="1000000000.00")
+        self.assertEqual((r["11a"], r["11c"]), (Decimal("1500000000.00"), Decimal("0.00")))
+
+    def test_form4626_refusals(self):
+        from taxora.form1120_chain import schedule_j
+        with self.assertRaises(Exception):
+            schedule_j(taxable_income="100.00", camt="1.00", form_4626=self.F4626)
+        with self.assertRaises(Exception):
+            schedule_j(taxable_income="100.00", form_4626=self.F4626, tax_year=2024)
+        bad = {**self.F4626, "part_ii": {"afs": {"1a": "1"}, "regular_tax": "0"}}
+        with self.assertRaises(Exception):
+            schedule_j(taxable_income="100.00", form_4626=bad)

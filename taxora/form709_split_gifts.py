@@ -56,4 +56,5 @@ def split_schedule_a_part4(*, gifts, eligibility, reviewed):
                        "interest": g.get("interest")})
     result = schedule_a_part4(gifts=halves, reviewed=True)
     result["column_g_total"] = column_g
+    result["by_donee_gifts"] = halves
     return result

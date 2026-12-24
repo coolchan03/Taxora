@@ -220,13 +220,18 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
                other_tax_lines=None, form_8611=None, deferred_11b="0.00", deferred_11c="0.00",
                payment_lines=None, tax_lines=None, camt="0.00", lifo_recapture_amount="0.00",
                whole_dollars=False, form_3800=None, form_8827=None, form_1118=None,
-               tax_year=2025) -> dict:
+               form_4626=None, tax_year=2025) -> dict:
     """Schedule J lines 1a through 12.
 
     1a = page 1 line 30 x 21% (printed 2025 Instructions for Form 1120, line 1a).
     tax_lines: reviewed Schedule J lines 1b-1z (Form 1120-L, 8621, 8978 increase, 197(f),
       8991, 4255 column (q), other chapter 1 tax); line 2 = 1a through 1z.
     camt: line 3, Form 4626 Part II line 13; line 4 = 2 + 3.
+    form_4626: reviewed Form 4626 entries (keyword arguments of taxora.form4626.corporate_amt
+      without ``reviewed``); line 3 is then figured and may not also be entered as camt. Part II
+      line 10 is Schedule J line 1a less the foreign tax credit on line 5a, and line 11 is
+      Schedule J line 1f (i4626--2025, Part II lines 10 and 11, which name line 1a, not line 2);
+      the caller leaves both out. The LIFO step 2 run figures Form 4626 again at its income.
     credit_lines: dict of Schedule J lines 5a-5f (line 6 = their sum; line 7 = 4 - 6).
       Refused if line 6 exceeds line 4.
     form_3800: reviewed Form 3800 amounts (taxora.form1120_credits.form3800_corporate); line 5c
@@ -253,8 +258,8 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
     """
     validate_business_year(tax_year)
     facts = form_facts(tax_year)
-    if tax_year == 2024 and any(x is not None for x in (form_8611, form_3800, form_8827, form_1118)):
-        raise refuse('Form 1118', 'n/a', "Form 1118, Form 3800, Form 8827 and Form 8611 are not verified for tax year 2024; "
+    if tax_year == 2024 and any(x is not None for x in (form_8611, form_3800, form_8827, form_1118, form_4626)):
+        raise refuse('Form 1118', 'n/a', "Form 1118, Form 3800, Form 8827, Form 8611 and Form 4626 are not verified for tax year 2024; "
                          "enter the reviewed Schedule J credit lines directly.", 'Enter the Schedule J credit lines as reviewed amounts for 2024.')
     l30 = _req("page 1 line 30 taxable income", taxable_income)
     if money(credits) != 0:
@@ -271,23 +276,63 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
     if any(v < 0 for v in taxes.values()):
         raise refuse('Schedule J (Form 1120)', '1b', "Schedule J lines 1b-1z cannot be negative (a Form 8978 decrease goes on line 5f).", 'Enter Schedule J lines 1b-1z as zero or more.')
     l2 = l1a + sum(taxes.values(), Decimal("0.00"))
-    l3 = _req("Schedule J line 3 corporate alternative minimum tax", camt)
-    if l3 < 0:
-        raise refuse('Schedule J (Form 1120)', '3', "Schedule J line 3 corporate alternative minimum tax cannot be negative.", 'Enter Schedule J line 3 corporate alternative minimum tax as zero or more.')
-    l4 = l2 + l3
     credit_lines = dict(credit_lines or {})
     for key in credit_lines:
         if key not in CREDIT_LINES:
             raise refuse('Schedule J (Form 1120)', 'n/a', f"Schedule J line {key} is not a credit line 5a-5f.", 'Enter a credit line from 5a through 5f.')
     figured = {}
+    camt_entered = camt
     if form_1118 is not None:
         from . import form1118 as _f1118
+        if type(form_1118) is not dict:
+            raise refuse('Form 1118', 'n/a', "Form 1118 entries must be a dict.", 'Enter the reviewed Form 1118 input set.')
         if "5a" in credit_lines:
             raise refuse('Schedule J (Form 1120)', '5a', "Schedule J line 5a is figured from Form 1118; don't enter it too.", 'Remove line 5a from the entered credits; Form 1118 figures it.')
+        # Form 1118 Schedule B line 8a is "taxable income from the corporation's tax return" (page 1
+        # line 30) and line 10 is the regular tax liability of section 26(b): Schedule J line 2
+        # less lines 1c, 1e and 1f, the same corporate regular tax Form 8827 line 4 uses. Left out
+        # (None), they are filled from this Schedule J; entered, they must agree.
+        regular_26b = l2 - taxes["1c"] - taxes["1e"] - taxes["1f"]
+        form_1118 = dict(form_1118)
+        if form_1118.get("us_tax_liability") is None:
+            form_1118["us_tax_liability"] = f"{regular_26b:.2f}"
+        elif _req("Form 1118 line 10", form_1118["us_tax_liability"]).quantize(unit, rounding=ROUND_HALF_UP) != regular_26b:
+            raise refuse('Form 1118', '10', "Form 1118 line 10 must equal the regular tax on Schedule J (line 2 less lines 1c, 1e and 1f).", 'Leave Form 1118 line 10 out so it is taken from Schedule J, or correct it.')
+        if type(form_1118.get("categories")) is list:
+            cats = []
+            for cat in form_1118["categories"]:
+                cat = dict(cat) if type(cat) is dict else cat
+                if type(cat) is dict:
+                    if cat.get("worldwide_taxable_income") is None:
+                        cat["worldwide_taxable_income"] = f"{l30:.2f}"
+                    elif _req("Form 1118 line 8a", cat["worldwide_taxable_income"]).quantize(unit, rounding=ROUND_HALF_UP) != l30.quantize(unit, rounding=ROUND_HALF_UP):
+                        raise refuse('Form 1118', '8a', "Form 1118 line 8a must equal Form 1120 page 1 line 30 taxable income.", 'Leave Form 1118 line 8a out so it is taken from line 30, or correct it.')
+                cats.append(cat)
+            form_1118["categories"] = cats
         figured["form_1118"] = _f1118.compute(form_1118)
-        if _req("Form 1118 U.S. tax liability", form_1118["us_tax_liability"]) > l4:
-            raise refuse('Form 1118', '4', "Form 1118 U.S. tax liability cannot exceed Schedule J line 4.", 'Reduce Form 1118 U.S. tax liability so it is not more than Schedule J line 4.')
         credit_lines["5a"] = f"{figured['form_1118']['part_iii_line10']:.2f}"
+    if form_4626 is not None:
+        from . import form4626 as _f4626
+        if _req("Schedule J line 3 corporate alternative minimum tax", camt) != 0:
+            raise refuse('Schedule J (Form 1120)', '3', "Schedule J line 3 is figured from Form 4626; don't enter camt too.", 'Leave camt at zero; Form 4626 figures line 3.')
+        if type(form_4626) is not dict:
+            raise refuse('Form 4626', '1', "Form 4626 entries must be a dict.", 'Enter the Form 4626 answers and Part II amounts.')
+        part_ii = form_4626.get("part_ii")
+        if part_ii is not None and ("regular_tax" in part_ii or "base_erosion_tax" in part_ii):
+            raise refuse('Form 4626', '10', "Form 4626 Part II lines 10 and 11 come from Schedule J; don't enter them.", 'Remove regular_tax and base_erosion_tax from the Part II entries.')
+        ftc = _req("Schedule J line 5a", credit_lines.get("5a", "0.00"))
+        if part_ii is not None:
+            part_ii = {**part_ii, "regular_tax": f"{max(l1a - ftc, Decimal('0.00')):.2f}",
+                       "base_erosion_tax": f"{taxes['1f']:.2f}"}
+        figured["form_4626"] = _f4626.corporate_amt(**{**form_4626, "part_ii": part_ii}, reviewed=True)
+        camt_part_ii = figured["form_4626"]["part_ii"]
+        camt = f"{(camt_part_ii['13'] if camt_part_ii else Decimal('0.00')):.2f}"
+    l3 = _req("Schedule J line 3 corporate alternative minimum tax", camt)
+    if l3 < 0:
+        raise refuse('Schedule J (Form 1120)', '3', "Schedule J line 3 corporate alternative minimum tax cannot be negative.", 'Enter Schedule J line 3 corporate alternative minimum tax as zero or more.')
+    l4 = l2 + l3
+    if form_1118 is not None and _req("Form 1118 U.S. tax liability", form_1118["us_tax_liability"]) > l4:
+        raise refuse('Form 1118', '4', "Form 1118 U.S. tax liability cannot exceed Schedule J line 4.", 'Reduce Form 1118 U.S. tax liability so it is not more than Schedule J line 4.')
     if form_3800 is not None or form_8827 is not None:
         base = {k: _req(f"Schedule J line {k}", credit_lines.get(k, "0.00")) for k in CREDIT_LINES}
         if any(v < 0 for v in base.values()):
@@ -349,8 +394,8 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
                    and not (k == "5d" and form_8827 is not None)}
         step2 = schedule_j(taxable_income=f"{l30 - lifo_amount:.2f}", credit_lines=entered,
                            phc_tax=phc_tax, other_tax_lines=other_tax_lines, tax_lines=tax_lines,
-                           camt=camt, whole_dollars=whole_dollars, form_3800=form_3800,
-                           form_8827=form_8827, tax_year=tax_year)
+                           camt=camt_entered, whole_dollars=whole_dollars, form_3800=form_3800,
+                           form_8827=form_8827, form_4626=form_4626, tax_year=tax_year)
         lifo_tax = l11a - step2["11a"]  # Step 3 (Step 1 is this computation)
     l11c = (lifo_tax * DEFERRED_LIFO_SHARE).quantize(unit, rounding=ROUND_HALF_UP)  # Step 4
     l12 = l11a - l11b - l11c

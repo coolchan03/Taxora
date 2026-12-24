@@ -26,14 +26,16 @@ lines 25, 30, 33, 34 and 35 are reviewed inputs here unless the credits are give
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.form3800 import form3800_bcd
-from taxora.form1120_gbc import GeneralBusinessCreditError, credit_use, part_i
+from taxora.form1120_gbc import (EMPOWERMENT_ZONE_LINES, SPECIFIED_LINES,
+                                 GeneralBusinessCreditError, credit_use, empowerment_zone_part,
+                                 part_i, specified_part)
 from taxora.money import money
 
 ZERO = Decimal("0.00")
 GBC_THRESHOLD = Decimal("25000")
 GBC_SHARE = Decimal("0.25")
 
-FORM_3800_KEYS = {"part1_line6", "credits", "line25", "line30", "line33", "line34", "line35",
+FORM_3800_KEYS = {"part1_line6", "credits", "specified_credits", "empowerment_zone", "line25", "line30", "line33", "line34", "line35",
                   "controlled_group_member", "controlled_group_share", "section_383_384"}
 FORM_8827_KEYS = {"prior_year_camt", "prior_year_carryforward", "tentative_minimum_tax",
                   "applicable_corporation", "section_383_384"}
@@ -63,7 +65,10 @@ def form3800_corporate(j, raw, *, unit=Decimal("0.01")) -> dict:
     j: Schedule J values with lines 1c, 1e, 1f, 2, 3, 5a, 5b and 5f (Decimal).
     raw: dict with part1_line6 (Part I line 6) or credits (taxora.form1120_gbc: nonpassive Part III
       lines 1a-1zz and 2005-2024 carryforwards; adds part_i and credit_use to the result),
-      optional line25/30/33/34/35 (Part III/IV),
+      optional line25/30/33/34/35 (Part III/IV), or specified_credits (Part III lines 4a-4z and
+      their carryforwards to 2025: lines 30 and 34 figured, used under line 37; adds specified and
+      specified_credit_use), or empowerment_zone (Part III line 3 and its carryforwards: lines 22
+      and 25 figured, used under line 26; adds empowerment_zone and empowerment_zone_credit_use),
       controlled_group_member (bool) with controlled_group_share, section_383_384 (bool).
     """
     if type(raw) is not dict:
@@ -99,6 +104,29 @@ def form3800_corporate(j, raw, *, unit=Decimal("0.01")) -> dict:
         line6 = _amount("Form 3800 Part I line 6", raw.get("part1_line6"))
     more = {k: _amount(f"Form 3800 {k.replace('line', 'line ')}", raw.get(k, "0.00"))
             for k in ("line25", "line30", "line33", "line34", "line35")}
+    zone = None
+    if "empowerment_zone" in raw:
+        if "line25" in raw:
+            raise CorporateCreditError("Form 3800 line 25 is figured from the empowerment zone "
+                                       "credits; don't enter it too.")
+        try:
+            zone = empowerment_zone_part(raw["empowerment_zone"])
+        except GeneralBusinessCreditError as exc:
+            raise CorporateCreditError(str(exc)) from None
+        more["line25"] = zone["25"]
+        zone_lines = {"22": zone["22"], "24": zone["24"]}
+    specified = None
+    if "specified_credits" in raw:
+        if {"line30", "line33", "line34", "line35"} & set(raw):
+            raise CorporateCreditError("Form 3800 lines 30 and 34 are figured from the specified "
+                                       "credits; lines 30, 33, 34 and 35 can't be entered with them "
+                                       "(passive specified credits and carrybacks from 2026 aren't "
+                                       "built for this route).")
+        try:
+            specified = specified_part(raw["specified_credits"])
+        except GeneralBusinessCreditError as exc:
+            raise CorporateCreditError(str(exc)) from None
+        more["line30"], more["line34"] = specified["30"], specified["34"]
     line7 = _regular_tax(j)
     line8 = j["3"]
     line9 = line7 + line8
@@ -130,6 +158,21 @@ def form3800_corporate(j, raw, *, unit=Decimal("0.01")) -> dict:
     if figured is not None:
         lines["part_i"] = figured
         lines["credit_use"] = credit_use(raw["credits"], line17)
+    if zone is not None:
+        lines.update(zone_lines)
+        lines["empowerment_zone"] = zone
+        try:
+            lines["empowerment_zone_credit_use"] = credit_use(
+                raw["empowerment_zone"], lines["26"], allowed=EMPOWERMENT_ZONE_LINES, label="line 26")
+        except GeneralBusinessCreditError as exc:
+            raise CorporateCreditError(str(exc)) from None
+    if specified is not None:
+        lines["specified"] = specified
+        try:
+            lines["specified_credit_use"] = credit_use(raw["specified_credits"], lines["37"],
+                                                       allowed=SPECIFIED_LINES, label="line 37")
+        except GeneralBusinessCreditError as exc:
+            raise CorporateCreditError(str(exc)) from None
     return lines
 
 

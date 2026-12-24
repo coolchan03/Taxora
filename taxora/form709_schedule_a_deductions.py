@@ -19,9 +19,16 @@ qualifies), "qtip" (deducted and listed, the QTIP election is presumed), or "lif
 life estate with power of appointment tests are met). A terminable interest that is none of these is
 refused (no deduction is guessed).
 
-Refused (ValueError): a spouse who isn't a U.S. citizen ($190,000 exclusion and QDOT-type rules are not
-built), terminable interests without a qualifying treatment, mixed kinds for one donee, split gifts,
-non-zero GST tax (Schedule D), a missing donee, interest or amount, an unreviewed input set.
+A spouse who isn't a U.S. citizen is kind "noncitizen_spouse": no marital deduction (line 4 tip: "Do not
+enter on line 4 any gifts to your spouse who was not a U.S. citizen"), and the annual exclusion for present
+interests is $190,000 "provided the additional $171,000 gift (above the $19,000 annual exclusion) would
+otherwise qualify for the gift tax marital deduction" (i709--2025 Annual Exclusion note). So the $190,000
+applies when every gift to that spouse states treatment nonterminable or life_estate_power; with no
+treatment stated, only the $19,000 exclusion applies. A QTIP treatment for that spouse is refused.
+
+Refused (ValueError): terminable interests without a qualifying treatment, mixed kinds or mixed
+noncitizen-spouse treatments for one donee, split gifts, non-zero GST tax (Schedule D), a missing donee,
+interest or amount, an unreviewed input set.
 Not built: the line 12 annuity election, special QTIP column (m), the fractional QTIP, Schedule B/C/D.
 """
 from decimal import Decimal
@@ -30,7 +37,9 @@ from taxora.form709_annual_exclusion import excluded_by_donee
 from taxora.money import money
 
 ZERO = Decimal("0.00")
-KINDS = ("other", "marital", "charitable")
+KINDS = ("other", "marital", "charitable", "noncitizen_spouse")
+NONCITIZEN_SPOUSE_EXCLUSION_2025 = Decimal("190000.00")
+NONCITIZEN_TREATMENTS = ("nonterminable", "life_estate_power")
 MARITAL_TREATMENTS = ("nonterminable", "qtip", "life_estate_power")
 
 
@@ -44,13 +53,15 @@ def schedule_a_part4_deductions(*, gifts, gst_tax_payable="0.00", reviewed):
     if money(str(gst_tax_payable)) != ZERO:
         raise ValueError("Form 709 line 10 GST tax needs Schedule D; not built, refused.")
     kinds = {}
+    noncitizen_treatment = {}
     plain = []
     for g in gifts:
         if g.get("split"):
             raise ValueError("Form 709 split gifts are not built; refused.")
         kind = g.get("kind")
         if kind not in KINDS:
-            raise ValueError("Each gift must state kind 'other', 'marital' or 'charitable'.")
+            raise ValueError("Each gift must state kind 'other', 'marital', 'charitable' or "
+                             "'noncitizen_spouse'.")
         donee = g.get("donee")
         if not donee:
             raise ValueError("Each gift must name the donee; refusing.")
@@ -64,8 +75,22 @@ def schedule_a_part4_deductions(*, gifts, gst_tax_payable="0.00", reviewed):
             if g.get("treatment") not in MARITAL_TREATMENTS:
                 raise ValueError("Form 709 marital gift: state treatment nonterminable, qtip or "
                                  "life_estate_power; a terminable interest otherwise isn't deductible.")
+        if kind == "noncitizen_spouse":
+            treatment = g.get("treatment")
+            if treatment is not None and treatment not in NONCITIZEN_TREATMENTS:
+                raise ValueError("Form 709 gift to a spouse who isn't a U.S. citizen: treatment must be "
+                                 "nonterminable or life_estate_power, or left out (QTIP isn't available).")
+            if noncitizen_treatment.setdefault(donee, treatment) != treatment:
+                raise ValueError(f"Form 709 donee {donee}: state the same treatment for every gift.")
         plain.append({"donee": donee, "amount": g.get("amount"), "interest": g.get("interest")})
     donees = excluded_by_donee(plain)
+    for donee, treatment in noncitizen_treatment.items():
+        if treatment is not None:
+            present = sum((money(p["amount"] if isinstance(p["amount"], str) else str(p["amount"]))
+                           for p in plain if p["donee"] == donee and p["interest"] == "present"), ZERO)
+            excluded = min(present, NONCITIZEN_SPOUSE_EXCLUSION_2025)
+            donees[donee] = {**donees[donee], "excluded": excluded,
+                             "taxable_gifts": donees[donee]["total_gifts"] - excluded}
     line1 = sum((d["total_gifts"] for d in donees.values()), ZERO)
     line2 = sum((d["excluded"] for d in donees.values()), ZERO)
     line3 = line1 - line2

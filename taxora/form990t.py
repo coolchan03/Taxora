@@ -180,12 +180,16 @@ def form990t(*, entity, schedules, contributions="0.00", pre2018_nol="0.00",
              trust_contributions_50="0.00", trust_contributions_other="0.00",
              local_unit_gross_income=None, section199a="0.00", part2=None, part3=None,
              payments=None, penalty="0.00", line5a="0.00", line5b="0.00",
-             credited_to_next_year="0.00", trust_schedule_d_tax=None):
+             credited_to_next_year="0.00", trust_schedule_d_tax=None, form_2220=None):
     """Form 990-T Parts I-III from Schedule A results.
 
     entity: "corporation" or "trust". part2: lines 3, 4a, 4b, 5, 6. part3: 1a-1d, 3a-3e.
     payments: 6a-6k. contributions (corporations) and trust_contributions_50 /
     trust_contributions_other (trusts) include carryovers from earlier years.
+    form_2220: Form 2220 inputs (taxora.form2220.compute) without filer and line_1_total_tax;
+    line 8 is then the Form 2220 penalty (i990t 2025 line 8), with Form 2220 line 1 the total tax
+    on Part III line 4 less the proxy tax on Part II line 3 ("Don't include the proxy tax when
+    computing your estimated tax liability", i990t 2025 Estimated Tax Payments).
     """
     if entity not in ("corporation", "trust"):
         raise ValueError("Form 990-T entity must be 'corporation' or 'trust'.")
@@ -267,6 +271,23 @@ def form990t(*, entity, schedules, contributions="0.00", pre2018_nol="0.00",
         t3[k] = _get(pay, k, f"Part III line {k}")
     t3["7"] = sum((t3[k] for k in PAYMENTS), ZERO)
     t3["8"] = _amt("estimated tax penalty", penalty)
+    if form_2220 is not None:
+        from taxora.form2220 import compute as form2220
+        if t3["8"] != ZERO:
+            raise ValueError("Line 8 is figured from Form 2220; don't enter the penalty too.")
+        if type(form_2220) is not dict or {"filer", "line_1_total_tax"} & set(form_2220):
+            raise ValueError("Form 2220 inputs for Form 990-T leave out filer and line_1_total_tax.")
+        paid = sum((money(p["amount"] if isinstance(p.get("amount"), str) else str(p.get("amount")))
+                    for p in form_2220.get("payments") or []), ZERO)
+        if paid != t3["6a"] + t3["6b"]:
+            raise ValueError("Form 2220 payments must add up to Part III lines 6a and 6b "
+                             "(overpayment credited and estimated tax payments).")
+        if money(str(form_2220.get("line_2c", "0"))) != t3["6i"]:
+            raise ValueError("Form 2220 line 2c (fuels credit) must equal Part III line 6i (Form 4136).")
+        f2220 = form2220({**form_2220, "filer": "990-T",
+                          "line_1_total_tax": f"{max(t3['4'] - tax['3'], ZERO):.2f}"})
+        t3["8"] = f2220["penalty"]
+        out["form_2220"] = f2220
     owed = t3["4"] + t3["5a"] + t3["5b"] + t3["8"]
     t3["9"] = max(owed - t3["7"], ZERO)
     t3["10"] = max(t3["7"] - owed, ZERO)

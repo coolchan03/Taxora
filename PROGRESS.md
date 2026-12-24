@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2026-12-24 Estate, gift, exempt and C corporation follow-ups (branch claude/project-thread-tffkoe, draft PR #18)
+- Form 709: line 8 from Schedule B column (c), line 10 is 20% of the 1976 specific exemption (`specific_exemption_1976`, at most 30,000), line 20a overpayment, the $190,000 exclusion for a spouse who isn't a U.S. citizen, split-gift returns with spouse and charity gifts.
+- Form 706 Schedule M: item-level terminable-interest checks and QDOT property for a spouse who isn't a citizen. Form 990: whole-return assembly (`taxora/form990_return.py`).
+- Form 1120: Schedule J line 3 figured from Form 4626 (also in the LIFO step 2 run; Form 4626 cited in the print set); Form 1118 lines 8a and 10 tied to the return.
+- Audited with the code-review pass; its findings were fixed. Full suite: the only failures are missing `references/` PDFs, `tkinter` and `pymupdf` in this container (KNOWN_ISSUES G-4). Open: KNOWN_ISSUES G-1 to G-7, C-1, C-2.
+
 ## 2026-12-23 Spreadsheet entry, live preview and UI audit (branch work/r7-ui)
 - Twelve entry grids with detail below, on the desktop and web, feeding the existing engine (`taxora/entry_grids.py`). Live preview of the official page, in memory. Pattern in `design-system/taxora/MASTER.md`; findings in `docs/UI_AUDIT.md`.
 - Web: Section G, 8949 CSV import, K-1 sets, labelled Schedules 1-3 and 2018-2023 screens. Adds pdf.js 5.4.394 (Apache-2.0), pinned by SHA-256.
