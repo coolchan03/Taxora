@@ -92,10 +92,13 @@ def adjusted_seasonal(q, expected_digest):
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
-    if q["tax_year"] != 2025:
+    year = q["tax_year"]
+    if type(year) is not int or year not in (2024, 2025):
+        # The 2024 Part IV has the same lines with the prior years one earlier (f8804sa--2024.pdf,
+        # compared 2026-12-24).
         raise guided("Schedule A (Form 8804) Part IV", "Tax year",
-            "Schedule A (Form 8804) Part IV supports the 2025 form only.",
-            "Use the 2025 form.")
+            "Schedule A (Form 8804) Part IV supports the 2024 and 2025 forms only.",
+            "Use tax_year 2024 or 2025.")
     if type(q["expanded_schedule_attached"]) is not bool:
         raise guided("Schedule A (Form 8804) Part IV", "Preferential rates",
             "Say whether the expanded preferential-rate schedule is attached.",
@@ -113,8 +116,8 @@ def adjusted_seasonal(q, expected_digest):
     prior = q["prior_years"]
     if type(prior) is not list or len(prior) != 3:
         raise guided("Schedule A (Form 8804) Part IV", "Prior years",
-            "Give the three prior tax years (2022, 2023 and 2024).",
-            "Supply 2022, 2023 and 2024.")
+            f"Give the three prior tax years ({year - 3}, {year - 2} and {year - 1}).",
+            f"Supply {year - 3}, {year - 2} and {year - 1}.")
     p14 = {"14a": [], "14b": [], "14c": []}
     p16 = {"16a": [], "16b": [], "16c": []}
     ratios = {"17": [], "18": [], "19": []}
@@ -232,7 +235,7 @@ def adjusted_seasonal(q, expected_digest):
     def money_list(values):
         return [usd(v) for v in values]
 
-    return {"tax_year": 2025,
+    return {"tax_year": year,
             "14a": money_list(p14["14a"]), "14b": money_list(p14["14b"]), "14c": money_list(p14["14c"]),
             "15": money_list(line15),
             "16a": money_list(p16["16a"]), "16b": money_list(p16["16b"]), "16c": money_list(p16["16c"]),
@@ -255,4 +258,4 @@ def adjusted_seasonal(q, expected_digest):
                        "Schedule A and check the box on Form 8804 line 8."]
                       + (["Mixed corporate/non-corporate partner statement attached (instructions, Part IV)."]
                          if mixed else []),
-            "source": SOURCE}
+            "source": SOURCE if year == 2025 else "2024 Schedule A (Form 8804) Part IV and its instructions"}

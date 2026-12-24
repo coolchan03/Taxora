@@ -645,6 +645,20 @@
    "revision": "2024",
    "bytes": 221114,
    "sha256": "ed8e866c5a826bdb9dd50d56f68b149927e153a23351e1c0f9ab82353567e1d6"
+  },
+  {
+   "file": "f8804sa--2024.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f8804sa--2024.pdf",
+   "revision": "2024",
+   "bytes": 227426,
+   "sha256": "365ed4fdd3382df6be015e40aeca2c43a52a2ee0ce737e136f88b891d7e41c3c"
+  },
+  {
+   "file": "i8804sa--2024.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i8804sa--2024.pdf",
+   "revision": "2024",
+   "bytes": 165901,
+   "sha256": "b3a95dac3ebabd621cc5ce3ecbd4845fa0545f264da22613b271577c802e78b5"
   }
  ]
 }

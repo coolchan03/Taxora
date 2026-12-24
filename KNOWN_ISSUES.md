@@ -775,8 +775,8 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     the AMT asset list for the post-1986 depreciation adjustment (the 2024 line 17a / 15a text is the same).
     The Form 1065 Form 4562 workpaper (`corporate_4562.prepare(tax_year=2024)`) uses the 2024 section 179
     limits and 60% special allowance; Part V listed property is still 2025-only. Still refused for 2024 (annual
-    forms or changed rules to compare first): the Form 8804 Schedule A penalty
-    and the 1065 header print (a print item). Form 4562 Part V (listed property) is open for 2024 with the
+    forms or changed rules to compare first): the 1065 header print (a print item).
+    Schedule A (Form 8804) Parts IV-VII figure 2024 too (8% over 366 days for 2024 quarters). Form 4562 Part V (listed property) is open for 2024 with the
     Rev. Proc. 2024-13 limits, Form 2220 (1120-S line 25) with its 2024 dates and rates, and Form 4136 (1120-S
     line 24c) by its own 2024 module (taxora/form4136_2024.py: no line 10d SAF mixtures, no printing). Form 3800 Part III (same
     Part III lines in 2024; 2025 adds item B), the line 27 statement and Form 4562 Part VI amortization are
