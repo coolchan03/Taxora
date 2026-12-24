@@ -18,8 +18,13 @@ capped at $19,000 per donee across the items given the same donee.
 Refused (ValueError): column (c) above column (b) or above Part 2 line 3; total exemption (Part 2 line 7)
 above line 3; line 1 above $13,990,000; an item without a donee; a nontaxable portion above its value
 or above $19,000 per donee in total; missing or negative entries; an unreviewed input set.
-Not built: the ETIP rules, the Schedule A Part 3 automatic allocation computation (line 5 is entered), the
-"direct skip to a trust" annual exclusion test, and the election-out statement.
+Part 2 line 5 (automatic allocation to indirect skips, section 2632(c); i709 2025 Schedule D line 5 and
+Schedule A Part 3 column (n)) is figured when ``indirect_skips`` is given: in the order the gifts were
+made, each indirect skip to a GST trust (or a trust treated as one under election 3) that isn't elected
+out (elections 1 and 2) gets the unused exemption left after line 4, up to its value ("to the extent
+necessary to make the inclusion ratio zero"). A direct skip to a trust has a nontaxable portion only when
+the section 2642(c)(2) trust rules are met (``to_trust`` with ``section_2642c2_met``).
+Not built: the ETIP rules and the election-out statement.
 """
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -42,9 +47,11 @@ def _amt(label, value):
     return amount
 
 
-def schedule_d(*, line1, line2, line5, line6, items, reviewed):
+def schedule_d(*, line1, line2, line5, line6, items, reviewed, indirect_skips=None):
     """items: list of {"item", "donee", "value" (Part 1 c), "nontaxable" (Part 1 d),
-    "exemption" (Part 3 c)}; spouse (gift splitting) items belong in the same list."""
+    "exemption" (Part 3 c)[, "to_trust", "section_2642c2_met"]}; spouse (gift splitting) items belong
+    in the same list. indirect_skips: Schedule A Part 3 gifts in the order made, each {"item",
+    "value", "gst_trust": bool, "election": None, "1", "2" or "3"}; line5 is then None."""
     if reviewed is not True:
         raise ValueError("Form 709 Schedule D requires an explicitly reviewed input set.")
     l1 = _amt("Part 2 line 1", line1)
@@ -63,6 +70,18 @@ def schedule_d(*, line1, line2, line5, line6, items, reviewed):
         nontax = _amt(f"item {it.get('item')} nontaxable portion", it.get("nontaxable"))
         if nontax > value:
             raise ValueError("Form 709 Schedule D nontaxable portion can't be more than the value.")
+        to_trust = it.get("to_trust", False)
+        if type(to_trust) is not bool:
+            raise ValueError("Form 709 Schedule D to_trust must be true or false.")
+        if to_trust:
+            met = it.get("section_2642c2_met")
+            if type(met) is not bool:
+                raise ValueError("Form 709 Schedule D: a direct skip to a trust needs section_2642c2_met (true or "
+                                 "false).")
+            if nontax and not met:
+                raise ValueError("Form 709 Schedule D: a direct skip to a trust has no nontaxable portion unless the "
+                                 "trust meets section 2642(c)(2) (income and corpus only for the skip person while "
+                                 "alive, and included in that person's gross estate).")
         by_donee[it["donee"]] = by_donee.get(it["donee"], ZERO) + nontax
         if by_donee[it["donee"]] > ANNUAL_EXCLUSION:
             raise ValueError("Form 709 Schedule D nontaxable portions for a donee can't exceed "
@@ -78,10 +97,33 @@ def schedule_d(*, line1, line2, line5, line6, items, reviewed):
         g = (b * f).quantize(CENT, rounding=ROUND_HALF_UP)
         rows.append({"item": it.get("item"), "b": b, "c": c, "d": d, "e": e, "f": f, "g": g})
     l4 = sum((r["c"] for r in rows), ZERO)
-    l7 = l4 + _amt("Part 2 line 5", line5) + _amt("Part 2 line 6", line6)
+    automatic = None
+    if indirect_skips is not None:
+        if line5 is not None:
+            raise ValueError("Form 709 Schedule D Part 2 line 5 is figured from indirect_skips; leave line5 None.")
+        if l4 > l3:
+            raise ValueError("Form 709 Schedule D Part 2 line 4 can't be more than line 3.")
+        remaining = l3 - l4
+        automatic = []
+        for i, sk in enumerate(indirect_skips, 1):
+            if type(sk) is not dict or set(sk) != {"item", "value", "gst_trust", "election"}:
+                raise ValueError(f"Form 709 indirect skip {i} needs item, value, gst_trust and election.")
+            if type(sk["gst_trust"]) is not bool or sk["election"] not in (None, "1", "2", "3"):
+                raise ValueError(f"Form 709 indirect skip {i}: gst_trust is true or false and election is None, "
+                                 "1, 2 or 3 (i709 2025, column (n)).")
+            value = _amt(f"indirect skip {i} value", sk["value"])
+            applies = (sk["gst_trust"] or sk["election"] == "3") and sk["election"] not in ("1", "2")
+            allocated = min(value, remaining) if applies else ZERO
+            remaining -= allocated
+            automatic.append({"item": sk["item"], "value": value, "allocated": allocated})
+        l5 = sum((a["allocated"] for a in automatic), ZERO)
+    else:
+        l5 = _amt("Part 2 line 5", line5)
+    l7 = l4 + l5 + _amt("Part 2 line 6", line6)
     if l7 > l3:
         raise ValueError("Form 709 Schedule D Part 2 line 7 can't be more than line 3.")
     total_g = sum((r["g"] for r in rows), ZERO)
-    return {"part2": {"3": l3, "4": l4, "7": l7, "8": l3 - l7}, "rows": rows,
+    return {"part2": {"3": l3, "4": l4, "5": l5, "7": l7, "8": l3 - l7}, "rows": rows,
+            "automatic_allocation": automatic,
             "total_exemption_claimed": l4, "total_gst_tax": total_g,
             "schedule_a_part4_line_10": total_g, "part2_line_16": total_g}

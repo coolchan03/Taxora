@@ -64,5 +64,35 @@ class ScheduleDTests(unittest.TestCase):
             run(reviewed=False)
 
 
+
+class AutomaticAllocationTests(unittest.TestCase):
+    """Section 2632(c) automatic allocation (i709 2025 Schedule D line 5, Schedule A Part 3 column (n))."""
+
+    def skip(self, n, value, gst_trust=True, election=None):
+        return {"item": n, "value": value, "gst_trust": gst_trust, "election": election}
+
+    def test_unused_exemption_goes_to_gst_trusts_in_order(self):
+        # Exemption left after a 1,000,000 direct skip allocation: 13,990,000 - 10,000,000 (line 2)
+        # - 1,000,000 = 2,990,000. Trust 1 (2,000,000) takes it all; trust 2 (500,000, elected out) gets
+        # none; a non-GST trust gets none unless election 3; trust 4 (1,500,000) takes the last 990,000.
+        r = run(line2="10000000", line5=None, items=[item("1000000.00", exemption="1000000.00")],
+                indirect_skips=[self.skip(1, "2000000"), self.skip(2, "500000", election="1"),
+                                self.skip(3, "300000", gst_trust=False), self.skip(4, "1500000")])
+        self.assertEqual([a["allocated"] for a in r["automatic_allocation"]],
+                         [D("2000000.00"), D("0.00"), D("0.00"), D("990000.00")])
+        self.assertEqual((r["part2"]["5"], r["part2"]["7"], r["part2"]["8"]),
+                         (D("2990000.00"), D("3990000.00"), D("0.00")))
+        r = run(line5=None, indirect_skips=[self.skip(1, "300000", gst_trust=False, election="3")])
+        self.assertEqual(r["part2"]["5"], D("300000.00"))
+        with self.assertRaises(ValueError):  # line 5 entered and figured
+            run(line5="1", indirect_skips=[])
+
+    def test_direct_skip_to_trust_exclusion(self):
+        ok = dict(item("50000.00", nontaxable="19000.00"), to_trust=True, section_2642c2_met=True)
+        self.assertEqual(run(items=[ok])["rows"][0]["b"], D("31000.00"))
+        with self.assertRaises(ValueError):
+            run(items=[dict(ok, section_2642c2_met=False)])
+
+
 if __name__ == "__main__":
     unittest.main()
