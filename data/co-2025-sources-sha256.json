@@ -96,6 +96,12 @@
       "url": "https://tax.colorado.gov/sites/default/files/documents/DR0347_2025.pdf",
       "bytes": 746037,
       "sha256": "90720aaf339f4d8fdad124b5ba5fc32adfc90f31c7b917ef172fb56c85ae5fde"
+    },
+    {
+      "file": "DR0104TN_2025.pdf",
+      "url": "https://tax.colorado.gov/sites/default/files/documents/DR0104TN_2025.pdf",
+      "bytes": 3175331,
+      "sha256": "5edfa24a5fb17334da3b189fb586ac1cd8d4519fc3d15287e54586b43725143d"
     }
   ]
 }

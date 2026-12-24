@@ -116,9 +116,23 @@ _OTHER = {35: "plastic recycling carryforward", 36: "minimum tax credit", 37: "h
 
 @sheet("CO", "Colorado DR 0104CR", _REFUNDABLE + "; 28 dr0104 lines 13 and 14; 29 income from the other state; 30 modified colorado agi; "
        "33 tax liability to the other state; " + "; ".join(f"{n}a available {w}; {n}b used {w}" for n, w in _OTHER.items()),
-       part_year_percentage_dr0104pn_line_34=None, colorado_nonresident=False, dr0104cn=None, dr0347=None)
-def compute_dr0104cr(l, part_year_percentage_dr0104pn_line_34, colorado_nonresident, dr0104cn, dr0347):
+       part_year_percentage_dr0104pn_line_34=None, colorado_nonresident=False, dr0104cn=None, dr0347=None,
+       dr0104tn=None)
+def compute_dr0104cr(l, part_year_percentage_dr0104pn_line_34, colorado_nonresident, dr0104cn, dr0347, dr0104tn):
     require_state_package("CO")
+    if dr0104tn is not None:
+        # Line 9 from Form DR 0104TN (line 18, or line 19 for a part-year resident), state_co_dr0104tn.
+        from taxora.state_co_dr0104tn import compute_dr0104tn
+        given = dict(dr0104tn)
+        if l["9"]:
+            raise ValueError("Colorado DR 0104CR line 9 comes from Form DR 0104TN; don't enter it too.")
+        if {"part_year_percentage", "reviewed"} & set(given):
+            raise ValueError("Colorado DR 0104CR: Form DR 0104TN takes the DR 0104PN percentage from this form.")
+        if colorado_nonresident:
+            raise ValueError("Colorado DR 0104CR line 9: a full-year nonresident cannot claim the Colorado EITC.")
+        tn = compute_dr0104tn(part_year_percentage=part_year_percentage_dr0104pn_line_34, reviewed=True, **given)
+        l["dr0104tn"] = tn
+        l["9"] = tn["credit"]
     if dr0347 is not None:
         # Line 2 from Form DR 0347 (line 9 or 12, or line 14 for a part-year resident), state_co_dr0347.
         from taxora.state_co_dr0347 import compute_dr0347
@@ -203,4 +217,13 @@ ENTRY_TABLES = {**globals().get("ENTRY_TABLES", {}), "dr0104cn": _record(
     ("children", "Part II: qualifying persons (up to four)", _rows(("year_of_birth", "Year of birth", "count"), ("expenses", "Expenses paid in 2025"), limit=4)),
     ("earned_income", "Line 2(f): your earned income"), ("spouse_earned_income", "Line 2(g): spouse's earned income"),
     ("federal_2441_line9a", "Line 5: federal Form 2441 line 9a"), ("federal_2441_line11", "Line 8: federal Form 2441 line 11"),
-    ("federal_1040_line18", "Line 6: federal Form 1040 line 18"))}
+    ("federal_1040_line18", "Line 6: federal Form 1040 line 18")),
+    "dr0104tn": _record(
+    ("checklist_met", "Eligibility checklist Parts 1-4 all point to the credit", "bool"),
+    ("federal_agi", "Line 14: federal AGI"), ("joint", "Married filing jointly", "bool"),
+    ("qualifying_children", "Qualifying children (Part 3)", "count"), ("investment_income", "Part 5a: investment income"),
+    ("lines", "DR 0104TN lines", _record(("1", "Line 1: Form 1040 line 1z"), ("2", "Line 2: clergy wages on Schedule SE"),
+        ("3", "Line 3: church employee wages"), ("4", "Line 4: Medicaid waiver payments excluded"), ("7", "Line 7: combat pay included"),
+        ("9a", "Line 9a: Schedule SE line 3"), ("9b", "Line 9b: Schedule SE lines 4b and 5a"), ("9d", "Line 9d: Schedule SE line 13"),
+        ("10a", "Line 10a: farm profit or loss"), ("10b", "Line 10b: business profit or loss"), ("11", "Line 11: statutory employee"))),
+    ("under_25_basis", "Section D: not_specified_student, specified_student, homeless_youth or former_foster_youth"))}
