@@ -1255,7 +1255,7 @@ def build(q, *, tax_year=2025):
         # haven't been checked against the 2024 ones, so a 2024 return refuses them rather than apply 2025 rules.
         blocked = sorted(set(q) & {"form4562_amortization",
                                    "header_print",
-                                   "form_8990", "aar_imputed_underpayment", "form3800_part3",
+                                   "aar_imputed_underpayment", "form3800_part3",
                                    "other_taxes_statement", "amt_depreciation_assets"})
         if blocked:
             raise guided("Form 1065", "tax year",
@@ -1558,7 +1558,7 @@ def build(q, *, tax_year=2025):
         form8990 = form1065_interest.figure(
             q["form_8990"], analysis_line1=net_income["line1"], k4c=k_values["4c"] or ZERO,
             page1_line15=page1_values["15"], k13e_code_k=money(str(_flat_codes(q).get("13e", {}).get("K", "0"))),
-            partners=partners, line11_default=page1_values["16c"] + page1_values["17"])
+            partners=partners, line11_default=page1_values["16c"] + page1_values["17"], tax_year=tax_year)
 
     open_items = list(notes) + page1_open + _line4_routing(q, page1_inputs)
     prep = check_preparer(q["preparer"]) if "preparer" in q else None

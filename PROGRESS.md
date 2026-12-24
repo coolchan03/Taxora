@@ -2237,3 +2237,9 @@ Where to pick up:
   December 2025, refund on line 14), with the Rev. November 2022 instructions already in the manifest.
   form8804.calculate takes tax year 2024; the 1065 return checks the workpaper year. 2024 case added to
   tests/test_form1065_return_8804.py.
+- Form 8990 for 2024: Rev. December 2022 form and instructions (pinned as f8990--rev12-2022.pdf, i8990--rev12-2022.pdf):
+  same lines except line 11 reserved; small business limit $30 million for 2024 (2024 i1065 and i1120-S). form8990,
+  form1065_interest.figure and form1120s_interest.limit take tax_year; line 11 defaults to zero and is refused if
+  entered for 2024. New tests: test_tax_year_2024 and test_small_business_limit_by_year (test_form1065_interest),
+  test_binding_limit_2024 (hand-checked: ATI 125,000, allowed 37,500). Changed tests: both 2024 refusal tests now
+  use aar_imputed_underpayment.

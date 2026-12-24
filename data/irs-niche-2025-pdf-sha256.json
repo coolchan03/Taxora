@@ -603,6 +603,20 @@
    "revision": "Rev. November 2022",
    "bytes": 90956,
    "sha256": "ca68e4d3d8fdd4f0d23d9bcc2de785094aa0ba2dc3e04858fc365134d6258574"
+  },
+  {
+   "file": "f8990--rev12-2022.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f8990--2022.pdf",
+   "revision": "Rev. December 2022",
+   "bytes": 120157,
+   "sha256": "f36227f98b4b26a96815b490445182b9f61578a7c133736d0a879cae6569fd2e"
+  },
+  {
+   "file": "i8990--rev12-2022.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i8990--2022.pdf",
+   "revision": "Rev. December 2022",
+   "bytes": 305366,
+   "sha256": "85d5a156e5f0fae856476cfa39ff36b7024f6738e5f7b6e6f2210317e8a72790"
   }
  ]
 }
