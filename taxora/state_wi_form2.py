@@ -8,7 +8,8 @@ Refused: unreviewed input, Schedule A or B amounts together with Schedule NR amo
 Schedule NR (I-052, pinned 2025-ScheduleNR.pdf): Part I columns a-c with 9 = 1-8, 17 = 10-16, 18 = 9 - 17, 23 = 19-22, 24 = 18 - 23 (lines 11
   and 21 not deductible for Wisconsin); Part II 3 = 2 - 1 and 4 = 1 - 2 when positive, the signed differences giving the
   instructions' results for negative amounts; computed when given as schedule_nr_lines, otherwise lines 2 and 4 are typed.
-Entered, not computed: Schedule NR Part I amounts, Schedules ESBT, CR, OS, FC, U, 2M and 2WD. Not built: Schedule C basis
+Entered, not computed: Schedule NR Part I amounts, Schedules ESBT, CR, OS, FC, 2M and 2WD, and Schedule U unless given as
+schedule_u (state_wi_schedule_u: line 1 = line 10, 2 = lines 14a, 14b and 15, 5 = line 12). Not built: Schedule C basis
   differences, Schedule 2K-1.
 """
 from decimal import Decimal
@@ -71,7 +72,7 @@ def figure_schedule_nr(lines, federal_income):
 
 
 def compute_wi_form2(*, kind="estate or trust", federal_taxable_income="0", schedule_a=None, schedule_b=None, schedule_nr=None, form_1_tax=0, taxes=None,
-                     payments=None, schedule_nr_lines=None, reviewed=False):
+                     payments=None, schedule_nr_lines=None, schedule_u=None, reviewed=False):
     require_state_package("WI")
     p = "Wisconsin Form 2"
     if not reviewed:
@@ -113,6 +114,18 @@ def compute_wi_form2(*, kind="estate or trust", federal_taxable_income="0", sche
     s["11a"] = s.total("10", "6c -9", least=0)
     s.total("11d", "11a 11b 11c")
     s.typed(payments, "12 13 14a 14b 15 16 18 22 24", label="payment line")
+    form_u = None
+    if schedule_u is not None:
+        from taxora.state_wi_schedule_u import compute_schedule_u
+        given = dict(schedule_u)
+        if s("24") or {"net_tax", "refundable_credits", "withholding"} & set(given):
+            raise ValueError(f"{p}: Schedule U takes lines 1, 2 and 5 from Form 2 and fills line 24; clear the typed interest.")
+        if given.get("prior_year_tax") not in (None, "") and s("5") >= 20000:
+            raise ValueError(f"{p} Schedule U line 7: an estate or trust with 2025 taxable income of $20,000 or more "
+                             "cannot use the 2024 tax.")
+        form_u = compute_schedule_u(net_tax=str(s["10"]), refundable_credits=str(s("14a") + s("14b") + s("15")),
+                                    withholding=str(s("12")), **given)
+        s["24"] = form_u["interest"]
     s.total("17", "12 13 14a 14b 15 16")
     s.total("19", "17 -18")
     s.total("23", "11d -19", least=0)
@@ -122,7 +135,7 @@ def compute_wi_form2(*, kind="estate or trust", federal_taxable_income="0", sche
     if s("22") > s["20"]:
         raise ValueError(f"{p} line 22 cannot be more than the overpayment.")
     s.total("21", "20 -22")
-    out = {**s, **a, **b}
+    out = {**s, **a, **b, **({"schedule_u": form_u} if form_u else {})}
     if nr is not None:
         out["schedule_nr"] = nr
     return out
@@ -136,3 +149,8 @@ _NR_CAPTIONS = {"1": "Interest income", "2": "Dividends", "3": "Business income 
                 "22": "Exemption"}
 ENTRY_TABLES = {**ENTRY_TABLES, "schedule_nr_lines": grid(tuple((k, f"Schedule NR line {k}: {v}") for k, v in _NR_CAPTIONS.items()),
                                                          ("a", "Federal"), ("b", "Wisconsin"), ("c", "Non-Wisconsin"))}
+
+
+from taxora.state_wi_form1 import ENTRY_TABLES as _FORM1_TABLES  # noqa: E402
+
+ENTRY_TABLES = {**ENTRY_TABLES, "schedule_u": _FORM1_TABLES["schedule_u"]}
