@@ -43,7 +43,7 @@ class IT112R(unittest.TestCase):
         x = r["it112r"][0]
         self.assertEqual((x["25"], x["27"], x["28_limit"], x["34"]), (D("2972"), D("914"), D("1100"), D("900")))
         self.assertEqual((r["41"], r["44"]), (D("900"), D("2072")))
-        with self.assertRaisesRegex(ValueError, "come from Form IT-201"):
+        with self.assertRaisesRegex(ValueError, "come from the return"):
             compute_it201(filing_status="single", federal_agi="65000", reviewed=True,
                           it112r=[{"column_a": {"1": "65000"}, "column_b": {"1": "20000"}, "line24a": "900",
                                    "line25": "1"}])
@@ -60,3 +60,41 @@ class IT112R(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(release_scope.states_active(), "state packages off")
+class IT203Attachment(unittest.TestCase):
+    def test_line_1_from_it112r(self):
+        # IT-203 line 40 1,800 and line 46 1,500, IT-203-ATT line 19 100: IT-112-R line 25 1,800, line 31 1,600.
+        # 10,000 / 40,000 = 0.2500; line 27 450; other tax 600 so line 28 450; floor entered 1,500 (limit 300).
+        from taxora.state_ny_it203 import compute_it203_att
+        form = {"column_a": {"1": "40000"}, "column_b": {"1": "10000"}, "line24a": "600"}
+        r = compute_it203_att(it203_line_46="1500", other_taxes="100", it203_line_40="1800",
+                              it112r=[dict(form, tax_if_excluded="1500")], reviewed=True)
+        x = r["it112r"][0]
+        self.assertEqual((x["25"], x["27"], x["28_limit"], x["28"], x["31"], x["34"]),
+                         (D("1800"), D("450"), D("300"), D("300"), D("1600"), D("300")))
+        self.assertEqual(r["1"], D("300"))
+        with self.assertRaisesRegex(ValueError, "tax_if_excluded"):
+            compute_it203_att(it203_line_46="1500", it203_line_40="1800", it112r=[form], reviewed=True)
+        with self.assertRaisesRegex(ValueError, "line 40"):
+            compute_it203_att(it203_line_46="1500", it112r=[dict(form, tax_if_excluded="0")], reviewed=True)
+
+
+@unittest.skipUnless(release_scope.states_active(), "state packages off")
+class IT205Line10(unittest.TestCase):
+    def test_resident_trust(self):
+        # Same trust as tests/test_state_ny_it205 (line 8 = 2,046 with line 10 = 50 entered). IT-112-R line 25
+        # 2,046; 10,000 / 40,190 = 0.2488; line 27 509; other tax 400 so line 28 400; floor 1,500 limits it to 546,
+        # not binding; line 10 = 50 + 400 = 450; line 11 = 2,046 - 450 = 1,596.
+        from taxora.state_ny_it205 import compute_it205
+        args = dict(nyc_resident=True, yonkers_resident=True, income={"43": 20000, "46": "30000"},
+                    deductions={"54": 3000, "58": 7000, "60": 100}, adjustment={"63": 1000, "67": 400},
+                    beneficiaries=[{"income": 7000}], fiduciary_income=13000, principal_modifications="-100",
+                    federal_agi="40000", state_taxes={"10": 50}, reviewed=True)
+        plain = compute_it205(**args)
+        r = compute_it205(it112r=[{"column_a": {"11": "40190"}, "column_b": {"11": "10000"}, "line24a": "400",
+                                   "tax_if_excluded": "1500"}], **args)
+        x = r["it112r"][0]
+        self.assertEqual((x["25"], x["26"], x["27"], x["28"], x["34"]), (D("2046"), D("0.2488"), D("509"), D("400"), D("400")))
+        self.assertEqual((plain["11"], r["10"], r["11"]), (1996, 450, 1596))

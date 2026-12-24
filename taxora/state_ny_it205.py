@@ -9,7 +9,7 @@ Readings: NYAGI worksheet line 3 is taken as line 4 unless entered. The percenta
 Refused: unreviewed input, more than three beneficiaries, a resident return with an allocated tax (line 9) and the reverse, credits above the
   tax, City resident and part-year tax together, line 40 above the overpayment.
 Entered, not computed: Form IT-205-A (nonresident estates and trusts and part-year trusts), IT-230, Y-206, part-year City and Yonkers tax,
-  credits, penalties (line 42 comes from Form IT-2105.9 when given as it2105_9: line 1 = line 29 - 28, 10 = line 33,
+  credits (Form IT-112-R line 34 is added to line 10 when given as it112r), penalties (line 42 comes from Form IT-2105.9 when given as it2105_9: line 1 = line 29 - 28, 10 = line 33,
   14 = lines 34-36). Not built: Form IT-205-A itself, IT-205-T.
 """
 from decimal import Decimal
@@ -45,7 +45,7 @@ ENTRY_CAPTIONS = {"income": "Schedule A income", "deductions": "Schedule A deduc
 
 def compute_it205(*, residency="resident", nyc_resident=False, yonkers_resident=False, income=None, deductions=None, adjustment=None, beneficiaries=(),
                   fiduciary_income=0, principal_modifications="0", federal_agi="0", nyagi_adjustment=None, state_taxes=None, city_taxes=None,
-                  payments=None, claim_of_right_credit=0, it2105_9=None, reviewed=False):
+                  payments=None, claim_of_right_credit=0, it2105_9=None, it112r=None, reviewed=False):
     require_state_package("NY")
     p = "New York IT-205"
     if not reviewed:
@@ -93,6 +93,14 @@ def compute_it205(*, residency="resident", nyc_resident=False, yonkers_resident=
         s["6"] = (whole(_exact(taxable, _SINGLE)) if s["b"] <= 107650
                   else state_tax(filing_status="single", ny_agi=str(s["b"]), taxable_income=str(taxable)))
         s.total("8", "6 7")
+    if it112r is not None:
+        # IT-112-R-I (2025): line 25 = line 8 (residents) or line 9 (part-year resident trusts); line 31 = the same
+        # plus line 1 of the IT-205 line 12 Addbacks worksheet (att_line21 on each form); line 34 is included on
+        # line 10 with the other credits entered there. The line 28 floor is entered as tax_if_excluded.
+        from taxora.state_ny_it112r import compute_forms
+        tax = s("8") if resident else s("9")
+        resident_credit = compute_forms(it112r, line25=tax, line31=tax, line32=ZERO, label=p)
+        s["10"] = s("10") + resident_credit[0]["34"]
     if s("10") > s("8") + s("9"):
         raise ValueError(f"{p} line 10: credits cannot be more than the tax.")
     s.total("11", "8 9 -10")
@@ -132,9 +140,9 @@ def compute_it205(*, residency="resident", nyc_resident=False, yonkers_resident=
         raise ValueError(f"{p} line 40 cannot be more than the overpayment.")
     s.total("39", "38 -40")
     s.total("41", "29 42 42a -37", least=0)
-    return {**s, **({"it2105_9": form2105} if form2105 else {})}
+    return {**s, **({"it2105_9": form2105} if form2105 else {}), **({"it112r": resident_credit} if it112r is not None else {})}
 
 
 from taxora.state_ny_it201 import ENTRY_TABLES as _IT201_TABLES  # noqa: E402
 
-ENTRY_TABLES = {**ENTRY_TABLES, "it2105_9": _IT201_TABLES["it2105_9"]}
+ENTRY_TABLES = {**ENTRY_TABLES, "it2105_9": _IT201_TABLES["it2105_9"], "it112r": _IT201_TABLES["it112r"]}

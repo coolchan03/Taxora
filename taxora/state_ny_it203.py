@@ -9,7 +9,8 @@ Sources (pinned in data/ny-2025-sources-sha256.json): 2025 IT-203 (fill-in) and 
 Refused: unreviewed input, unknown status, negative amounts, a claimed filer on a joint return, line 69 above line 67.
   Columns: federal and new_york take {line: amount} for lines 1-11, 13-16, 18, 20-22 and 24-29; line 24 repeats line 4
   and line 26 repeats line 15. New York column results carry "-ny". Without them the two line 31 totals are typed.
-  allocate_wages is IT-203-B Schedule A. compute_it203_att is IT-203-ATT (totals of the coded lines are typed).
+  allocate_wages is IT-203-B Schedule A. compute_it203_att is IT-203-ATT (totals of the coded lines are typed; line 1 from Form IT-112-R when given
+  as it112r, state_ny_it112r).
 Entered, not computed: 33 itemized (state_ny_it196), 41 (state_ny_it216), 43 (state_ny_credits), 51-54
 (state_ny_city_taxes), 56, 57, 60-65, 71, 72. Which income is New York source is the preparer's entry.
 """
@@ -34,7 +35,10 @@ NY_LINES = form_lines(
     "bonds; 21 Public employee 414(h) contributions; 22 Other additions (IT-225); 24 State refunds, "
     "if not line 4; 25 Government pensions; 26 Social security, if not line 15; 27 U.S. government "
     "bond interest; 28 Pension and annuity exclusion; 29 Other subtractions (IT-225)")
+from taxora.state_ny_it112r import ENTRY_TABLE as _IT112R  # noqa: E402
+
 ENTRY_TABLES = {
+    "it112r": _IT112R,
     "federal": NY_LINES,
     "new_york": NY_LINES,
     "mctmt": form_lines(
@@ -87,13 +91,26 @@ def allocate_wages(*, total_days, nonworking_days="0", days_worked_outside="0", 
 def compute_it203_att(*, it203_line_46, resident_credit="0", accumulation_credit="0", other_noncarryover="0",
                       carryover_credits="0", refundable="0", claim_of_right="0", capital_gain_lump_sum_tax="0",
                       other_taxes="0", lump_sum_tax="0", lump_sum_resident_credit="0", excess_care_credit="0",
-                      excess_eitc="0", reviewed=False):
+                      excess_eitc="0", it203_line_40=None, it112r=None, reviewed=False):
     require_state_package("NY")
     p = "New York IT-203-ATT"
     gate_inputs(p, reviewed, False)
     l = {}
     n = lambda label, v: nonneg(p, "line " + label, v)
     l["1"], l["2"], l["3"] = n("1", resident_credit), n("2", accumulation_credit), n("3", other_noncarryover)
+    if it112r is not None:
+        # IT-112-R-I (2025): line 25 = IT-203 line 40 plus the IT-230 Worksheet C line 5 amount (it230_tax on
+        # each form); line 31 = IT-203 line 46 plus IT-203-ATT line 20; line 34 goes to IT-203-ATT line 1. The
+        # line 28 floor (tax with the other authority's income left out) is entered as tax_if_excluded.
+        from taxora.state_ny_it112r import compute_forms
+        if l["1"]:
+            raise ValueError(f"{p} line 1 comes from Form IT-112-R; don't enter resident_credit too.")
+        if it203_line_40 is None:
+            raise ValueError(f"{p} Form IT-112-R needs IT-203 line 40 (it203_line_40) for its line 25.")
+        line20 = n("18", capital_gain_lump_sum_tax) + n("19", other_taxes)
+        l["it112r"] = compute_forms(it112r, line25=n("IT-203 line 40", it203_line_40),
+                                    line31=n("22", it203_line_46) + line20, line32=ZERO, label=p)
+        l["1"] = l["it112r"][0]["34"]
     carry = detail(p, "4-7", carryover_credits, ("4", "5", "6", "7"), l)
     l["8"] = l["1"] + l["2"] + l["3"] + carry
     l["13"] = detail(p, "9-12", refundable, ("9", "9a", "10", "11", "12"), l)

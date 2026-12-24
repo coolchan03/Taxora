@@ -193,37 +193,18 @@ def _resident_credit(l, forms, entered, filing_status):
     credits_before. The line 28 floor (the tax with the other authority's income left out) is, in my reading,
     line 39 refigured on New York AGI and taxable income each less line 22 column B, less the same household
     credit; give tax_if_excluded on a form to use another figure."""
-    from taxora.state_ny_it112r import compute_it112r
+    from taxora.state_ny_it112r import column_b_line22, compute_forms
     if entered not in (None, "", "0", 0):
         raise ValueError(f"{_P} line 41 comes from Form IT-112-R; don't enter resident_credit too.")
-    if not isinstance(forms, (list, tuple)) or not forms:
-        raise ValueError(f"{_P} it112r takes a list of Form IT-112-R entries, one for each other authority.")
-    figured = []
-    for f in forms:
-        f = dict(f)
-        if {"line25", "line29", "line31", "reviewed"} & set(f):
-            raise ValueError(f"{_P}: Form IT-112-R lines 25, 29 and 31 come from Form IT-201.")
-        it230 = nonneg(_P, "IT-230 tax", f.pop("it230_tax", "0"))
-        att21 = nonneg(_P, "IT-201-ATT line 21", f.pop("att_line21", "0"))
-        before = nonneg(_P, "credits applied before the resident credit", f.pop("credits_before", "0"))
-        line25 = max(ZERO, l["39"] + it230 - l["40"])
-        if "tax_if_excluded" not in f:
-            b22 = (Decimal(str(sum(Decimal(str(v or 0)) for k, v in (f.get("column_b") or {}).items()
-                                   if k in [str(n) for n in range(1, 16)] + ["21"])))
-                   - Decimal(str((f.get("column_b") or {}).get("17") or 0)))
-            excl = state_tax(filing_status=filing_status, ny_agi=str(max(ZERO, l["33"] - b22)),
-                             taxable_income=str(max(ZERO, l["38"] - b22)))
-            f["tax_if_excluded"] = str(max(ZERO, excl + it230 - l["40"]))
-        figured.append((f, line25, l["39"] + att21, l["40"] + before))
-    results = [compute_it112r(line25=str(x[1]), line31=str(x[2]), line32=str(x[3]), reviewed=True, **x[0])
-               for x in figured]
-    others = sum((r["28"] for r in results[1:]), ZERO)
-    if others:
-        f, line25, line31, line32 = figured[0]
-        results[0] = compute_it112r(line25=str(line25), line29=str(others), line31=str(line31), line32=str(line32),
-                                    reviewed=True, **f)
-    l["it112r"] = results
-    return results[0]["34"]
+
+    def floor(entry):
+        b22 = column_b_line22(entry)
+        excl = state_tax(filing_status=filing_status, ny_agi=str(max(ZERO, l["33"] - b22)),
+                         taxable_income=str(max(ZERO, l["38"] - b22)))
+        return excl - l["40"]
+    l["it112r"] = compute_forms(forms, line25=max(ZERO, l["39"] - l["40"]), line31=l["39"], line32=l["40"],
+                                label=_P, floor=floor)
+    return l["it112r"][0]["34"]
 
 
 def compute_it201(*, filing_status, federal_agi=None, federal_income=None, additions="0", subtractions="0", itemized="0",
@@ -335,28 +316,11 @@ def compute_it201(*, filing_status, federal_agi=None, federal_income=None, addit
     return l
 
 
-from taxora.entry_state_tables import record as _record, rows as _rows, tuples as _tuples  # noqa: E402
+from taxora.entry_state_tables import record as _record, tuples as _tuples  # noqa: E402
 from taxora.state_ny_it209 import ELIGIBILITY as _ELIGIBLE  # noqa: E402
 
 _COLS4 = _record(("a", "Column A"), ("b", "Column B"), ("c", "Column C"), ("d", "Column D"))
-_IT112R_LINES = (("1", "Wages"), ("2", "Taxable interest"), ("3", "Ordinary dividends"), ("4", "Taxable refunds"),
-                 ("5", "Alimony received"), ("6", "Business income or loss"), ("7", "Capital gain or loss"),
-                 ("8", "Other gains or losses"), ("9", "Taxable IRA distributions"), ("10", "Taxable pensions"),
-                 ("11", "Rental, partnership, S corp, trust income"), ("12", "Farm income or loss"),
-                 ("13", "Unemployment compensation"), ("14", "Taxable Social Security"), ("15", "Other income"),
-                 ("17", "Total federal adjustments"), ("21", "Lump-sum capital gain part"))
-_IT112R = _rows(("column_a", "Column A: as on the New York return",
-                 _record(*(_IT112R_LINES + (("19", "Line 19: New York adjustments"),)))),
-                ("column_b", "Column B: sourced to and taxed by the other authority", _record(*_IT112R_LINES)),
-                ("line24a", "Line 24a: income tax paid to the other authority (can be negative)"),
-                ("line24b", "Line 24b: tax like New York's PTET paid for you"),
-                ("tax_if_excluded", "New York tax with that income left out (blank: figured)"),
-                ("dual_residency_other_total_income", "Dual residency: total income on the other return"),
-                ("dual_residency_other_tax", "Dual residency: tax on the other return"),
-                ("it230_tax", "IT-230 Part 2 line 2 tax"), ("att_line21", "IT-201-ATT line 21"),
-                ("credits_before", "Credits applied before this one, besides the household credit"),
-                ("part4", "Part 4", _record(("35", "Line 35: prepayments"), ("36", "Line 36: overpayment"),
-                                            ("37", "Line 37: balance due"))))
+from taxora.state_ny_it112r import ENTRY_TABLE as _IT112R  # noqa: E402
 ENTRY_TABLES = {**globals().get("ENTRY_TABLES", {}), "it112r": _IT112R,
     "it209": _record(("earned_income", "IT-209 line 16: earned income"), ("investment_income", "Investment income"),
                      ("eligibility", "IT-209 Part 1 (each must be yes)", _record(*((k, k.replace("_", " ").capitalize(), "bool") for k in _ELIGIBLE))),

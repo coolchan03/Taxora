@@ -88,3 +88,65 @@ def compute_it112r(*, column_a, column_b, line24a, line24b="0", line25, line29="
         l.update({k: _d(f"line {k}", v) for k, v in part4.items()})
     out.update(l)
     return out
+
+
+def compute_forms(forms, *, line25, line31, line32, label, floor=None):
+    """Several IT-112-R forms, one for each other authority (IT-112-R-I line 29): each form's lines 1-28, then the
+    first form's line 29 = the other forms' line 28 and lines 30-34 on it. Each entry may also hold it230_tax (added
+    to line 25), att_line21 (added to line 31) and credits_before (added to line 32). `floor(entry)` gives the line
+    28 floor when the entry has no tax_if_excluded; without it, tax_if_excluded must be given."""
+    require_state_package("NY")
+    if not isinstance(forms, (list, tuple)) or not forms:
+        raise ValueError(f"{label} it112r takes a list of Form IT-112-R entries, one for each other authority.")
+    prepared = []
+    for f in forms:
+        f = dict(f)
+        if {"line25", "line29", "line31", "line32", "reviewed"} & set(f):
+            raise ValueError(f"{label}: Form IT-112-R lines 25, 29, 31 and 32 come from the return.")
+        it230 = _d("IT-230 tax", f.pop("it230_tax", "0"))
+        att = _d("attachment tax", f.pop("att_line21", "0"))
+        before = _d("credits applied before the resident credit", f.pop("credits_before", "0"))
+        l25 = max(ZERO, Decimal(str(line25)) + it230)
+        if f.get("tax_if_excluded") in (None, ""):
+            if floor is None:
+                raise ValueError(f"{label}: give tax_if_excluded, the New York tax with the other authority's "
+                                 "income left out (IT-112-R line 28).")
+            f["tax_if_excluded"] = str(max(ZERO, floor(f) + it230))
+        prepared.append((f, l25, Decimal(str(line31)) + att, Decimal(str(line32)) + before))
+    run = lambda x, l29="0": compute_it112r(line25=str(x[1]), line29=l29, line31=str(x[2]), line32=str(x[3]),
+                                            reviewed=True, **x[0])
+    results = [run(x) for x in prepared]
+    others = sum((r["28"] for r in results[1:]), ZERO)
+    if others:
+        results[0] = run(prepared[0], str(others))
+    return results
+
+
+def column_b_line22(entry):
+    """Line 22 column B of one entry, as compute_it112r figures it (used for the line 28 floor)."""
+    require_state_package("NY")
+    b = dict(entry.get("column_b") or {})
+    return (sum((_d(f"line {k} column B", b.get(k), signed=True) for k in INCOME + ("21",)), ZERO)
+            - _d("line 17 column B", b.get("17")))
+
+
+from taxora.entry_state_tables import record as _record, rows as _rows  # noqa: E402
+
+_LINES = (("1", "Wages"), ("2", "Taxable interest"), ("3", "Ordinary dividends"), ("4", "Taxable refunds"),
+          ("5", "Alimony received"), ("6", "Business income or loss"), ("7", "Capital gain or loss"),
+          ("8", "Other gains or losses"), ("9", "Taxable IRA distributions"), ("10", "Taxable pensions"),
+          ("11", "Rental, partnership, S corp, trust income"), ("12", "Farm income or loss"),
+          ("13", "Unemployment compensation"), ("14", "Taxable Social Security"), ("15", "Other income"),
+          ("17", "Total federal adjustments"), ("21", "Lump-sum capital gain part"))
+ENTRY_TABLE = _rows(("column_a", "Column A: as on the New York return",
+                 _record(*(_LINES + (("19", "Line 19: New York adjustments"),)))),
+                ("column_b", "Column B: sourced to and taxed by the other authority", _record(*_LINES)),
+                ("line24a", "Line 24a: income tax paid to the other authority (can be negative)"),
+                ("line24b", "Line 24b: tax like New York's PTET paid for you"),
+                ("tax_if_excluded", "New York tax with that income left out (blank: figured)"),
+                ("dual_residency_other_total_income", "Dual residency: total income on the other return"),
+                ("dual_residency_other_tax", "Dual residency: tax on the other return"),
+                ("it230_tax", "IT-230 Part 2 line 2 tax"), ("att_line21", "IT-201-ATT line 21 (IT-203-ATT adds its own line 20)"),
+                ("credits_before", "Credits applied before this one, besides the household credit"),
+                ("part4", "Part 4", _record(("35", "Line 35: prepayments"), ("36", "Line 36: overpayment"),
+                                            ("37", "Line 37: balance due"))))
