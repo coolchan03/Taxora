@@ -150,6 +150,33 @@ def exemptions(text):
     return {"amount": _n(amount.group(1)), "threshold": th}
 
 
+def schedule_a_d(sa_text, sd_instructions):
+    """Schedule A line 3 rate and line 5e limits; Schedule D Tax Worksheet lines 15, 19 (2018: 18b) and 26."""
+    flat = re.sub(r"\s+", " ", sa_text)
+    out = {"medical_rate": Decimal(re.search(r"Multiply line 2 by ([\d.]+)%", flat).group(1)) / 100}
+    m = re.search(r"smaller of line 5d or \$([\d,]+) \(\$([\d,]+) if married filing separately\)", flat)
+    out["salt_cap"], out["salt_cap_mfs"] = _n(m.group(1)), _n(m.group(2))
+    out["mortgage_insurance"] = "Mortgage insurance premiums" in flat
+    t = sd_instructions[sd_instructions.index("Schedule D Tax Worksheet                "):]
+    t = t[:16000]
+
+    def amounts(n, ahead):
+        m = re.search(r"\n\s*%s\.\s+Enter(.*?)\n\s*%s\." % (n, ahead), t, re.S)
+        return [_n(x) for x in re.findall(r"\$([\d,]+)", m.group(1))]
+    z = amounts(15, 16)
+    out["zero_top"] = {"single": z[0], "mfs": z[0], "mfj": z[1], "qss": z[1], "hoh": z[2]}
+    if re.search(r"\n\s*18a\.", t):              # 2018: 18b is "smaller of line 1 or $X ($Y if MFJ or QW)"
+        b = [_n(x) for x in re.findall(r"smaller of line 1 or \$([\d,]+)\s*\(\$([\d,]+)", t)[0]]
+        out["worksheet_bracket"] = {"single": b[0], "mfs": b[0], "hoh": b[0], "mfj": b[1], "qss": b[1]}
+        f = amounts(24, 25)
+    else:
+        b = amounts(19, 20)
+        out["worksheet_bracket"] = {"single": b[0], "mfs": b[0], "mfj": b[1], "qss": b[1], "hoh": b[2]}
+        f = amounts(26, 27)
+    out["fifteen_top"] = {"single": f[0], "mfs": f[1], "mfj": f[2], "qss": f[2], "hoh": f[3]}
+    return out
+
+
 def check(directory, year):
     pins = _pins()
     texts = {}
@@ -209,8 +236,24 @@ def check(directory, year):
     for status, v in printed.items():
         if data["deduction"]["basic"][status] != v:
             problems.append(f"standard deduction {status}: {data['deduction']['basic'][status]} vs {v}")
+    if data.get("schedule_a"):
+        extra = {}
+        for name in (f"f1040sa--{year}.pdf", f"i1040sd--{year}.pdf"):
+            pdf = Path(directory) / name
+            if hashlib.sha256(pdf.read_bytes()).hexdigest() != pins[name]:
+                raise SystemExit(f"{name} does not match its pinned SHA-256")
+            extra[name.split("--")[0]] = _text(pdf)
+        found = schedule_a_d(extra["f1040sa"], extra["i1040sd"])
+        for key in ("medical_rate", "salt_cap", "salt_cap_mfs", "mortgage_insurance"):
+            if data["schedule_a"][key] != found[key]:
+                problems.append(f"Schedule A {key}: {data['schedule_a'][key]} vs {found[key]}")
+        for key, where in (("zero_top", data), ("fifteen_top", data),
+                           ("worksheet_bracket", data["schedule_d"])):
+            for status, v in found[key].items():
+                if where[key][status] != v:
+                    problems.append(f"Schedule D worksheet {key} {status}: {where[key][status]} vs {v}")
     print(f"{year}: {len(rows)} of {len(table)} table rows read and equal; computation, QDCGT, standard "
-          f"deduction and Schedule SE {'match' if not problems else 'DIFFER'}" + "".join(f"\n  {p}" for p in problems))
+          f"deduction, Schedule SE{', Schedules A and D' if data.get('schedule_a') else ''} {'match' if not problems else 'DIFFER'}" + "".join(f"\n  {p}" for p in problems))
     return not problems
 
 

@@ -71,6 +71,12 @@ DATA = {
                   ("15", "9 10 11 12 14"))),
     },
     "carry": ((1, "10", "8"), (1, "26", "10"), (2, "3", "17"), (3, "8", "20"), (2, "21", "23"), (3, "15", "31")),
+    # Schedule A 2022 (f1040sa--2022): line 3 rate, line 5e limit (line 8d reserved).
+    "schedule_a": {"medical_rate": D("0.075"), "salt_cap": D(10000), "salt_cap_mfs": D(5000),
+                   "mortgage_insurance": False},
+    # Schedule D 2022 (f1040sd--2022 line 21) and its Schedule D Tax Worksheet (i1040sd--2022) line 19.
+    "schedule_d": {"loss_limit": D(3000), "loss_limit_mfs": D(1500),
+                   "worksheet_bracket": _by_status(170050, 340100, 170050, 170050, 340100)},
     "roles": {"interest": "2b", "dividends": "3b", "qualified_dividends": "3a", "deduction": "12",
               "taxable": "15", "tax": "16", "capital_gain": (None, "7"), "business_income": (1, "3"),
               "se_tax": (2, "4"), "se_half": (1, "15")},

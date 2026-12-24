@@ -63,6 +63,12 @@ DATA = {
     # s2_3 and s3_7 are Schedule 2 line 3 and Schedule 3 line 7, added inside lines 12b and 13b.
     "carry": ((1, "9", "7a"), (1, "22", "8a"), (2, "3", "s2_3"), (3, "7", "s3_7"), (2, "10", "15"),
               (3, "14", "18d")),
+    # Schedule A 2019 (f1040sa--2019): line 3 rate, line 5e limit, line 8d with the i1040sca--2019 Mortgage Insurance Premiums Deduction Worksheet.
+    "schedule_a": {"medical_rate": D("0.075"), "salt_cap": D(10000), "salt_cap_mfs": D(5000),
+                   "mortgage_insurance": True},
+    # Schedule D 2019 (f1040sd--2019 line 21) and its Schedule D Tax Worksheet (i1040sd--2019) line 19.
+    "schedule_d": {"loss_limit": D(3000), "loss_limit_mfs": D(1500),
+                   "worksheet_bracket": _by_status(160725, 321450, 160725, 160700, 321450)},
     "roles": {"interest": "2b", "dividends": "3b", "qualified_dividends": "3a", "deduction": "9",
               "taxable": "11b", "tax": "12a", "capital_gain": (None, "6"), "business_income": (1, "3"),
               "se_tax": (2, "4"), "se_half": (1, "14")},

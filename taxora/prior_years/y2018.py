@@ -64,6 +64,12 @@ DATA = {
     # s1_22, s1_36, s2_47, s3_55 and s5_75 are those schedule lines, added inside 1040 lines.
     "carry": ((1, "22", "s1_22"), (1, "36", "s1_36"), (2, "47", "s2_47"), (3, "55", "s3_55"), (4, "64", "14"),
               (5, "75", "s5_75")),
+    # Schedule A 2018 (f1040sa--2018): line 3 rate, line 5e limit, line 8d with the i1040sca--2018 Mortgage Insurance Premiums Deduction Worksheet.
+    "schedule_a": {"medical_rate": D("0.075"), "salt_cap": D(10000), "salt_cap_mfs": D(5000),
+                   "mortgage_insurance": True},
+    # Schedule D 2018 (f1040sd--2018 line 21) and its Schedule D Tax Worksheet (i1040sd--2018) line 18b.
+    "schedule_d": {"loss_limit": D(3000), "loss_limit_mfs": D(1500),
+                   "worksheet_bracket": _by_status(157500, 315000, 157500, 157500, 315000)},
     "roles": {"interest": "2b", "dividends": "3b", "qualified_dividends": "3a", "deduction": "8",
               "taxable": "10", "tax": "11a", "capital_gain": (1, "13"), "business_income": (1, "12"),
               "se_tax": (4, "57"), "se_half": (1, "27")},

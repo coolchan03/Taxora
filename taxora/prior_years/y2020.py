@@ -64,6 +64,12 @@ DATA = {
                  (("7", "1 2 3 4 5 6"), ("12f", "12a 12b 12c 12d 12e"), ("13", "8 9 10 11 12f"))),
     },
     "carry": ((1, "9", "8"), (1, "22", "10a"), (2, "3", "17"), (3, "7", "20"), (2, "10", "23"), (3, "13", "31")),
+    # Schedule A 2020 (f1040sa--2020): line 3 rate, line 5e limit, line 8d with the i1040sca--2020 Mortgage Insurance Premiums Deduction Worksheet.
+    "schedule_a": {"medical_rate": D("0.075"), "salt_cap": D(10000), "salt_cap_mfs": D(5000),
+                   "mortgage_insurance": True},
+    # Schedule D 2020 (f1040sd--2020 line 21) and its Schedule D Tax Worksheet (i1040sd--2020) line 19.
+    "schedule_d": {"loss_limit": D(3000), "loss_limit_mfs": D(1500),
+                   "worksheet_bracket": _by_status(163300, 326600, 163300, 163300, 326600)},
     "roles": {"interest": "2b", "dividends": "3b", "qualified_dividends": "3a", "deduction": "12",
               "charity": "10b", "taxable": "15", "tax": "16", "capital_gain": (None, "7"),
               "business_income": (1, "3"), "se_tax": (2, "4"), "se_half": (1, "14")},

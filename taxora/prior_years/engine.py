@@ -1,4 +1,4 @@
-"""Form 1040 core for tax years 2010-2023: Form 1040, Schedules 1-3, B, C, SE and the tax.
+"""Form 1040 core for tax years 2010-2023: Form 1040, Schedules 1-3, A (2018-2023), B, C, SE and the tax.
 
 2010-2017 have no numbered schedules (their lines are all on Form 1040) and still have the personal
 exemption: `form1040(2017, ..., exemptions=N)` figures line 42 with the Deduction for Exemptions Worksheet. A 2010-2017
@@ -104,6 +104,175 @@ def standard_deduction(year, status, *, boxes=0, dependent=False, earned_income=
         floor = earned + rules["earned_add"] if earned > rules["earned_over"] else rules["floor"]
         basic = min(cents(floor), basic)
     return cents(basic + boxes * rules["additional"][status])
+
+
+SCHEDULE_A_ENTRIES = ("1", "5a", "5b", "5c", "6", "8a", "8b", "8c", "9", "11", "12", "13", "15", "16")
+
+
+def schedule_a(year, status, agi, entered=None, *, mortgage_insurance_premiums="0", sales_tax_elected=False,
+               gift_limits_reviewed=False, elect_to_itemize=False):
+    """Schedule A (2018-2023): itemized deductions, line 17 to the Form 1040 deduction line.
+
+    `agi` is Form 1040's AGI line. `entered` holds lines 1, 5a-5c, 6, 8a-8c, 9 (from Form 4952),
+    11-13, 15 (from Form 4684) and 16, each already limited as the instructions say (home mortgage
+    interest over the debt limit, charity over the AGI limits in Pub. 526). Gifts (line 14) over 20%
+    of AGI need `gift_limits_reviewed`, since the instructions send those to Pub. 526.
+    Line 8d (2018-2021) is figured from `mortgage_insurance_premiums` with the Mortgage Insurance
+    Premiums Deduction Worksheet.
+    """
+    rules = data_for(year).get("schedule_a")
+    if rules is None:
+        raise PriorYearError(f"Schedule A for {year} is not built; enter the itemized deduction instead.")
+    status = _status(status)
+    entered = dict(entered or {})
+    unknown = set(entered) - set(SCHEDULE_A_ENTRIES)
+    if unknown:
+        raise PriorYearError(f"{year} Schedule A line {sorted(unknown)[0]} is not an entry line.")
+    line = {k: money(entered.get(k, 0), what=f"Schedule A line {k}") for k in SCHEDULE_A_ENTRIES}
+    line["2"] = money(agi, signed=True, what="AGI")
+    line["3"] = cents(max(ZERO, line["2"]) * rules["medical_rate"])
+    line["4"] = max(ZERO, line["1"] - line["3"])
+    line["5d"] = line["5a"] + line["5b"] + line["5c"]
+    line["5e"] = cents(min(line["5d"], rules["salt_cap_mfs"] if status == "mfs" else rules["salt_cap"]))
+    line["7"] = line["5e"] + line["6"]
+    premiums = money(mortgage_insurance_premiums, what="mortgage insurance premiums")
+    worksheet = None
+    if not rules["mortgage_insurance"]:
+        if premiums:
+            raise PriorYearError(f"{year} Schedule A line 8d is reserved; mortgage insurance premiums aren't deductible.")
+        line["8d"] = ZERO
+    else:
+        mfs = status == "mfs"
+        threshold, step, span = (D(50000), D(500), D(5000)) if mfs else (D(100000), D(1000), D(10000))
+        worksheet = {"1": premiums, "2": line["2"], "3": threshold}
+        if line["2"] > threshold:
+            over = line["2"] - threshold
+            worksheet["4"] = (over / step).to_integral_value(ROUND_CEILING) * step
+            worksheet["5"] = min(D(1), worksheet["4"] / span)
+            worksheet["6"] = cents(premiums * worksheet["5"])
+            worksheet["7"] = premiums - worksheet["6"]
+        else:
+            worksheet["7"] = premiums
+        line["8d"] = worksheet["7"]
+    line["8e"] = line["8a"] + line["8b"] + line["8c"] + line["8d"]
+    line["10"] = line["8e"] + line["9"]
+    line["14"] = line["11"] + line["12"] + line["13"]
+    if line["14"] > cents(max(ZERO, line["2"]) * D("0.20")) and not gift_limits_reviewed:
+        raise PriorYearError("Gifts to charity are more than 20% of AGI: apply the Pub. 526 limits to lines 11-13, "
+                             "then pass gift_limits_reviewed=True.")
+    line["17"] = line["4"] + line["7"] + line["10"] + line["14"] + line["15"] + line["16"]
+    line["18"] = bool(elect_to_itemize)
+    line["5a_sales_tax"] = bool(sales_tax_elected)
+    result = {"tax_year": year, "filing_status": status, **line}
+    if worksheet is not None:
+        result["mortgage_insurance_worksheet"] = worksheet
+    return result
+
+
+_SD_COLUMNS = ("1a", "1b", "2", "3", "8a", "8b", "9", "10")
+_SD_SIGNED = ("4", "5", "11", "12")
+_SD_POSITIVE = ("6", "13", "14", "18", "19")
+
+
+def schedule_d(year, status, entered=None):
+    """Schedule D (2018-2023), Parts I-III.
+
+    Lines 1a-3 and 8a-10 take {"d": proceeds, "e": cost, "g": adjustment} (column h = d - e + g;
+    1a and 8a have no adjustment). Lines 4, 5, 11 and 12 take the gain or (loss); 13 the capital gain
+    distributions; 6 and 14 the carryovers as positive amounts; 18 and 19 the 28% Rate Gain and
+    Unrecaptured Section 1250 Gain Worksheet amounts.
+    """
+    rules = data_for(year).get("schedule_d")
+    if rules is None:
+        raise PriorYearError(f"Schedule D for {year} is not built; enter the Form 1040 amounts instead.")
+    status = _status(status)
+    entered = dict(entered or {})
+    unknown = set(entered) - set(_SD_COLUMNS + _SD_SIGNED + _SD_POSITIVE)
+    if unknown:
+        raise PriorYearError(f"{year} Schedule D line {sorted(unknown)[0]} is not an entry line.")
+    line, columns = {}, {}
+    for key in _SD_COLUMNS:
+        row = dict(entered.get(key) or {})
+        if set(row) - {"d", "e", "g"}:
+            raise PriorYearError(f"Schedule D line {key} takes columns d, e and g.")
+        d, e, g = (money(row.get(c, 0), signed=c == "g", what=f"Schedule D line {key} ({c})") for c in "deg")
+        if key in ("1a", "8a") and g:
+            raise PriorYearError(f"Schedule D line {key} is for transactions with no adjustments.")
+        columns[key] = {"d": d, "e": e, "g": g}
+        line[key] = d - e + g
+    for key in _SD_SIGNED:
+        line[key] = money(entered.get(key, 0), signed=True, what=f"Schedule D line {key}")
+    for key in _SD_POSITIVE:
+        line[key] = money(entered.get(key, 0), what=f"Schedule D line {key}")
+    line["7"] = sum((line[k] for k in ("1a", "1b", "2", "3", "4", "5")), ZERO) - line["6"]
+    line["15"] = sum((line[k] for k in ("8a", "8b", "9", "10", "11", "12", "13")), ZERO) - line["14"]
+    line["16"] = line["7"] + line["15"]
+    line["17"] = line["15"] > 0 and line["16"] > 0
+    if not line["17"] and (line["18"] or line["19"]):
+        raise PriorYearError("Lines 18 and 19 are filled only when lines 15 and 16 are both gains.")
+    limit = rules["loss_limit_mfs"] if status == "mfs" else rules["loss_limit"]
+    line["21"] = cents(max(line["16"], -limit)) if line["16"] < 0 else ZERO
+    line["to_form_1040"] = line["16"] if line["16"] > 0 else line["21"]
+    return {"tax_year": year, "filing_status": status, "columns": columns, **line}
+
+
+def schedule_d_tax_worksheet(year, status, taxable_income, qualified_dividends, sd, form4952_4g="0",
+                             form4952_4e="0"):
+    """Schedule D Tax Worksheet (i1040sd 2019-2023 lines 1-47; 2018's lines 18a-18c are lines 18-20 here)."""
+    data = data_for(year)
+    status = _status(status)
+    w = {1: money(taxable_income, what="taxable income"), 2: money(qualified_dividends, what="qualified dividends"),
+         3: money(form4952_4g, what="Form 4952 line 4g"), 4: money(form4952_4e, what="Form 4952 line 4e")}
+    w[5] = max(ZERO, w[3] - w[4])
+    w[6] = max(ZERO, w[2] - w[5])
+    w[7] = min(sd["15"], sd["16"]) if sd is not None and sd["17"] else ZERO
+    w[8] = min(w[3], w[4])
+    w[9] = max(ZERO, w[7] - w[8])
+    w[10] = w[6] + w[9]
+    w[11] = (sd["18"] + sd["19"]) if sd is not None else ZERO
+    w[12] = min(w[9], w[11])
+    w[13] = w[10] - w[12]
+    w[14] = max(ZERO, w[1] - w[13])
+    w[15] = data["zero_top"][status]
+    w[16] = min(w[1], w[15])
+    w[17] = min(w[14], w[16])
+    w[18] = max(ZERO, w[1] - w[10])
+    w[19] = min(w[1], data["schedule_d"]["worksheet_bracket"][status])
+    w[20] = min(w[14], w[19])
+    w[21] = max(w[18], w[20])
+    w[22] = w[16] - w[17]
+    for k in range(23, 44):
+        w[k] = ZERO
+    if w[1] != w[16]:
+        w[23] = min(w[1], w[13])
+        w[24] = w[22]
+        w[25] = max(ZERO, w[23] - w[24])
+        w[26] = data["fifteen_top"][status]
+        w[27] = min(w[1], w[26])
+        w[28] = w[21] + w[22]
+        w[29] = max(ZERO, w[27] - w[28])
+        w[30] = min(w[25], w[29])
+        w[31] = cents(w[30] * D("0.15"))
+        w[32] = w[24] + w[30]
+        if w[1] != w[32]:
+            w[33] = w[23] - w[32]
+            w[34] = cents(w[33] * D("0.20"))
+            if sd is not None and sd["19"]:
+                w[35] = min(w[9], sd["19"])
+                w[36] = w[10] + w[21]
+                w[37] = w[1]
+                w[38] = max(ZERO, w[36] - w[37])
+                w[39] = max(ZERO, w[35] - w[38])
+                w[40] = cents(w[39] * D("0.25"))
+            if sd is not None and sd["18"]:
+                w[41] = w[21] + w[22] + w[30] + w[33] + w[39]
+                w[42] = w[1] - w[41]
+                w[43] = cents(w[42] * D("0.28"))
+    w[44] = tax(year, status, w[21])
+    w[45] = w[31] + w[34] + w[40] + w[43] + w[44]
+    w[46] = tax(year, status, w[1])
+    w[47] = min(w[45], w[46])
+    return {str(k): v for k, v in w.items()}
 
 
 def tax(year, status, taxable_income):
@@ -291,7 +460,8 @@ def schedule_se(year, *, line_1a="0", line_1b="0", line_2="0", line_5a="0", line
 def form1040(year, status, *, lines=None, schedules=None, schedule_b_result=None, schedule_c_results=(),
              schedule_se_results=(), boxes=0, dependent=False, earned_income="0",
              spouse_itemizes_or_dual_status=False, itemized_deductions=None, schedule_d=None,
-             form8615_not_required=None, unemployment_exclusion_reviewed=False, exemptions=None):
+             form8615_not_required=None, unemployment_exclusion_reviewed=False, exemptions=None,
+             schedule_a_result=None, schedule_d_result=None, form4952=None):
     """Assemble Form 1040 and its schedules.
 
     `lines` holds entered Form 1040 lines and `schedules` {number: {line: amount}}, both with that
@@ -334,6 +504,13 @@ def form1040(year, status, *, lines=None, schedules=None, schedule_b_result=None
         farm_free = sum((c["31"] for c in schedule_c_results), ZERO)
         if cents(farm_free * D("0.9235")) >= 400 and not schedule_se_results:
             raise PriorYearError("Schedule C profit requires Schedule SE.")
+    if schedule_d_result is not None:
+        if schedule_d is not None:
+            raise PriorYearError("Give schedule_d_result or the schedule_d figures, not both.")
+        if schedule_d_result.get("tax_year") != year or schedule_d_result.get("filing_status") != status:
+            raise PriorYearError("A Schedule D computed for another year or filing status cannot be used.")
+        number, key = roles["capital_gain"]
+        feed(target_of(number), key, schedule_d_result["to_form_1040"], "Schedule D")
     if schedule_se_results:
         for role, key, source in (("se_tax", "12", "Schedule SE line 12"), ("se_half", "13", "Schedule SE line 13")):
             number, target = roles[role]
@@ -381,8 +558,21 @@ def form1040(year, status, *, lines=None, schedules=None, schedule_b_result=None
     total(spec["before_deduction"])
     standard = standard_deduction(year, status, boxes=boxes, dependent=dependent, earned_income=earned_income,
                                   spouse_itemizes_or_dual_status=spouse_itemizes_or_dual_status)
-    lines[roles["deduction"]] = (standard if itemized_deductions is None
-                                 else money(itemized_deductions, what="itemized deductions"))
+    if schedule_a_result is not None:
+        if itemized_deductions is not None:
+            raise PriorYearError("Give Schedule A or the itemized deduction amount, not both.")
+        if schedule_a_result.get("tax_year") != year or schedule_a_result.get("filing_status") != status:
+            raise PriorYearError("A Schedule A computed for another year or filing status cannot be used.")
+        agi_line = spec["before_deduction"][-1][0]
+        if schedule_a_result["2"] != lines[agi_line]:
+            raise PriorYearError(f"Schedule A line 2 must equal Form 1040 line {agi_line} ({lines[agi_line]}).")
+        if schedule_a_result["17"] < standard and not schedule_a_result["18"]:
+            raise PriorYearError("Itemized deductions are less than the standard deduction; check Schedule A line 18 "
+                                 "(elect_to_itemize) to itemize anyway.")
+        lines[roles["deduction"]] = schedule_a_result["17"]
+    else:
+        lines[roles["deduction"]] = (standard if itemized_deductions is None
+                                     else money(itemized_deductions, what="itemized deductions"))
     if ex is not None:
         lines[ex["line"]] = exemption_deduction(year, status, lines[spec["before_deduction"][-1][0]], exemptions)
     total(spec["before_tax"])
@@ -393,7 +583,23 @@ def form1040(year, status, *, lines=None, schedules=None, schedule_b_result=None
     qualified = lines.get(roles["qualified_dividends"], ZERO)
     if qualified > lines.get(roles["dividends"], ZERO):
         raise PriorYearError("Qualified dividends exceed ordinary dividends.")
-    if schedule_d is None:
+    f4952 = {k: money((form4952 or {}).get(k, 0), what=f"Form 4952 line {k}") for k in ("4e", "4g")}
+    if set(form4952 or {}) - {"4e", "4g"}:
+        raise PriorYearError("form4952 takes lines 4e and 4g.")
+    sdr = schedule_d_result
+    if (sdr is not None and sdr["17"] and (sdr["18"] or sdr["19"])) or f4952["4g"]:
+        if data.get("schedule_d") is None:
+            raise PriorYearError(f"The Schedule D Tax Worksheet for {year} is not built.")
+        worksheet = schedule_d_tax_worksheet(year, status, max(ZERO, taxable), qualified, sdr,
+                                             form4952_4g=f4952["4g"], form4952_4e=f4952["4e"])
+        lines[roles["tax"]] = worksheet["47"] if taxable > 0 else ZERO
+        total(spec["after_tax"])
+        return {"tax_year": year, "filing_status": status, "lines": lines, "schedules": results,
+                "schedule_d_tax_worksheet": worksheet, "return_complete": False,
+                "scope": "Form 1040 core only; other forms' amounts are caller-reviewed entries."}
+    if sdr is not None:
+        gain = min(sdr["15"], sdr["16"]) if sdr["17"] else ZERO
+    elif schedule_d is None:
         number, key = roles["capital_gain"]
         value = lines.get(key, ZERO) if number is None else results[number].get(key, ZERO)
         if value < 0:
