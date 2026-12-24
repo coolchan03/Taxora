@@ -2214,3 +2214,4 @@ Where to pick up:
   test_form1065_return (test_capital_gains_need_schedule_d extended).
 - Changed test: tests/test_year_2024_pass_through_return.py test_schedule_b_2024_and_k2k3_refusal expected the old
   "filing exception rules are not verified" refusal for a 2024 k2k3; it now expects the k2k3 shape refusal.
+  Same file, test_2024_refusals: k2k3_exception, schedule_d and k2 are taken off its list of 2024 refusals (built now).

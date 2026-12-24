@@ -242,12 +242,10 @@ class Form10652024ReturnTests(unittest.TestCase):
         self.assertEqual(forms["schedule_m2"]["lines"]["9"], D("51000.00"))
 
     def test_2024_refusals(self):
-        for key, value in (("k2k3_exception", {"tax_year": 2024}),
-                           ("form8825", {"workpaper": {}}),
-                           ("schedule_d", {}),
+        # k2k3_exception, schedule_d and k2 are built for 2024 now (2024 sources compared 2026-12-24).
+        for key, value in (("form8825", {"workpaper": {}}),
                            ("depreciation", {"form4562_required": False}),
-                           ("self_employment_worksheet", {"line1b": "0"}),
-                           ("k2", {})):
+                           ("self_employment_worksheet", {"line1b": "0"})):
             q = partnership_2024()
             q[key] = value
             with self.subTest(key=key), self.assertRaisesRegex(WorkpaperError, "Tax year 2024 does not support"):
