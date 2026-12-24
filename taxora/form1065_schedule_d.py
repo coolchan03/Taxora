@@ -15,8 +15,17 @@ Sources (read 2026-12-14):
 Column (h) = (d) - (e) + (g). Line 7 combines lines 1a through 6 and goes to Schedule K line 8
 (or 11); line 15 combines lines 8a through 14 and goes to Schedule K line 9a (or 11). The
 condition for line 11 was not read here, so routing to line 11 takes a reviewed reason.
-Collectibles (28%) gain for Schedule K line 9b and unrecaptured section 1250 gain are not
-computed here. There is no capital loss limit at the partnership level: both nets pass through.
+Unrecaptured section 1250 gain is not computed here. There is no capital loss limit at the
+partnership level: both nets pass through.
+
+Collectibles (28%) gain for Schedule K line 9b (optional `collectibles`, added 2026-12-24): the
+2025 i1065 line 9b says to "Figure the amount attributable to collectibles from the amount
+reported on Schedule D (Form 1065), line 15": long-term gain or deductible loss from collectibles
+that are capital assets, plus gain (not loss) on the sale of a partnership or trust interest held
+more than 1 year that is attributable to unrealized appreciation of collectibles (Regulations
+1.1(h)-1, with its statement under 1.1(h)-1(e)). The preparer lists the collectible transactions
+(inside the long-term Form 8949 box totals) and the collectibles parts of lines 8a, 13 and 14;
+line 9b is their sum. Each part is checked against the line it comes from.
 """
 from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
 
@@ -63,13 +72,56 @@ def _columns(r, label, adjustments_allowed=True):
     return {"d": d, "e": e, "g": g, "h": d - e + g}
 
 
+COLLECTIBLE_KEYS = ("transactions", "line_8a", "line_13", "line_14", "lookthrough_gain")
+LONG_BOXES = ("D", "E", "F", "J", "K", "L")
+
+
+def _collectibles(c, cols, h):
+    """Schedule K line 9b from the listed collectibles (2025 i1065, line 9b)."""
+    where = "9b"
+    shape(c, COLLECTIBLE_KEYS)
+    per_box = {}
+    for t in rows(c["transactions"], 1000):
+        shape(t, ("box", "description", "proceeds", "cost", "adjustments"))
+        if t["box"] not in LONG_BOXES:
+            raise guided("Schedule K (Form 1065)", where,
+                "Collectibles (28%) gain comes from long-term transactions (Form 8949 boxes D, E, F, J, K and L).",
+                "Move the transaction to a long-term box, or leave it out of collectibles.")
+        if type(t["description"]) is not str or not t["description"].strip():
+            raise guided("Schedule K (Form 1065)", where,
+                "Each collectible transaction needs its description.",
+                "Describe the collectible (for example, the coin or work of art) in description.")
+        col = _columns({k: t[k] for k in ("proceeds", "cost", "adjustments")}, where)
+        box = per_box.setdefault(t["box"], {"d": 0, "e": 0, "g": 0, "h": 0})
+        for k in "degh":
+            box[k] += col[k]
+    for b, tot in per_box.items():
+        line = cols[BOX_LINE[b]]
+        if tot["d"] > line["d"] or tot["e"] > line["e"]:
+            raise guided("Schedule K (Form 1065)", where,
+                f"Collectible transactions in box {b} exceed that box's proceeds or cost on line {BOX_LINE[b]}.",
+                "List only collectibles that are inside the Form 8949 box totals.")
+    parts = {"transactions": sum((t["h"] for t in per_box.values()), 0)}
+    for key, line, source in (("line_8a", "8a", cols["8a"]["h"]), ("line_13", "13", h["13"]),
+                              ("line_14", "14", h["14"]), ):
+        v = cents(c[key], signed=key != "line_14")
+        if v and (v > 0) != (source > 0) or abs(v) > abs(source):
+            raise guided("Schedule K (Form 1065)", where,
+                f"The collectibles part of Schedule D line {line} is more than line {line} itself.",
+                f"Enter at most line {line}'s amount, with the same sign, as its collectibles part.")
+        parts[key] = v
+    parts["lookthrough_gain"] = cents(c["lookthrough_gain"])
+    total = sum(parts.values(), 0)
+    return {"parts": {k: usd(v) for k, v in parts.items()}, "line_9b": usd(total)}
+
+
 def calculate(q, expected_digest):
     """Return lines 1a-15 with columns (d), (e), (g), (h) and the Schedule K entries."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
         raise guided("Schedule D (Form 1065)", "review digest",
             "Schedule D (Form 1065) input changed after review.",
             "Review the Schedule D input again and pass the digest of the reviewed version.")
-    shape(q, ROOT)
+    shape(q, ROOT + (("collectibles",) if type(q) is dict and "collectibles" in q else ()))
     reviewed(q["reviewed"])
     ident(q["source_id"])
     if q["tax_year"] != 2025:
@@ -135,11 +187,16 @@ def calculate(q, expected_digest):
         review.append("Qualified opportunity fund disposal: see Form 8949 instructions for the added reporting.")
     if eleven:
         review.append("A net goes to Schedule K line 11; attach the statement the instructions call for.")
+    collectibles = _collectibles(q["collectibles"], cols, h) if "collectibles" in q else None
+    if collectibles is not None:
+        review.append("Schedule K line 9b (collectibles (28%) gain) is figured from the collectibles the "
+                      "preparer listed; attach the Regulations 1.1(h)-1(e) statement for any look-through gain.")
     lines = {key: {c: usd(v) for c, v in val.items()} for key, val in cols.items()}
     lines.update({key: usd(v) for key, v in h.items()})
     lines["7"], lines["15"] = usd(line7), usd(line15)
     return {"qof_disposed": q["qof_disposed"], "lines": lines,
             "schedule_k": {key: usd(v) for key, v in k.items()}, "form_8949_attached": bool(seen),
+            "collectibles": collectibles,
             "review": review, "source": SOURCE}
 
 

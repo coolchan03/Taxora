@@ -313,6 +313,28 @@ class SimplePartnershipReturn(unittest.TestCase):
         q["schedule_d"] = {"workpaper": x, "digest": digest(x)}
         self.assertNotIn("Schedule D (Form 1065) (Capital Gains and Losses)", build(q)["open_parts"])
 
+    def test_line_9b_from_schedule_d_collectibles(self):
+        from tests.test_form1065_schedule_d import ZERO as DZERO, q as dq
+        q = return_input()
+        w = q["allocation"]["workpaper"]
+        w["schedule_k"]["9a"] = m(25, "k-9a")
+        q["allocation"]["digest"] = digest(w)
+        q["net_income_analysis"]["limited"]["individual_passive"] = "81025"
+        q["schedule_m1"]["net_income_per_books"] = "81025"
+        x = dq(amounts=dict(DZERO, **{"14": "25.00"}),
+               collectibles={"transactions": [], "line_8a": "0", "line_13": "0", "line_14": "20.00",
+                             "lookthrough_gain": "0"})
+        q["schedule_d"] = {"workpaper": x, "digest": digest(x)}
+        self.assertIn("Schedule K line 9b (collectibles (28%) gain) is 20.00 from Schedule D; enter each "
+                      "partner's share (K-1 box 9b) in capital_gain_detail.", build(q)["open_items"])
+        q["capital_gain_detail"] = {"entered_by": "preparer", "partners": {
+            "A": {"9b": "10.00", "9c": "0"}, "B": {"9b": "10.00", "9c": "0"}}}
+        out = build(q)
+        self.assertFalse(any(i.startswith("Schedule K line 9b") for i in out["open_items"]))
+        q["capital_gain_detail"]["partners"]["B"]["9b"] = "9.99"
+        with self.assertRaisesRegex(WorkpaperError, "20.00"):
+            build(q)
+
     def test_self_employment_input_is_checked(self):
         q = return_input(general=True)
         q["self_employment"] = {"entered_by": "software", "partners": {}}

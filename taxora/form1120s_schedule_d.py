@@ -16,6 +16,14 @@ SHA-256 in data/irs-2025-pdf-sha256.json) and the Instructions for Schedule D (F
     Schedule K-1 code list names code S, "Non-portfolio capital gain (loss)".
 Line 13 capital gain distributions and lines 4, 5, 11 and 12 are entered from Forms 1099-DIV, 6252
 and 8824. Form 8949 detail is outside this module: give its box totals.
+
+Optional `collectibles` (added 2026-12-24) figures Schedule K line 8b: the 2025 i1120s line 8b says to
+"Figure the amount attributable to collectibles from the amount reported on Schedule D (Form 1120-S),
+line 15": long-term gain or deductible loss on collectibles that are capital assets, plus gain (not
+loss) on the sale of a partnership or trust interest held more than 1 year that is attributable to
+unrealized appreciation of collectibles (Regulations 1.1(h)-1, statement under 1.1(h)-1(e)). The
+preparer lists the collectible transactions (inside rows 8b, 9 and 10) and the collectibles parts of
+lines 8a and 13; line 8b is their sum.
 """
 from decimal import Decimal
 
@@ -27,7 +35,9 @@ ROWS_ST = ("1a", "1b", "2", "3")
 ROWS_LT = ("8a", "8b", "9", "10")
 SINGLE_ST = ("4", "5")
 SINGLE_LT = ("11", "12", "13")
-KEYS = set(ROWS_ST + ROWS_LT + SINGLE_ST + SINGLE_LT) | {"6", "14", "non_portfolio_7", "non_portfolio_15"}
+KEYS = set(ROWS_ST + ROWS_LT + SINGLE_ST + SINGLE_LT) | {"6", "14", "non_portfolio_7", "non_portfolio_15",
+                                                          "collectibles"}
+COLLECTIBLE_KEYS = {"transactions", "line_8a", "line_13", "lookthrough_gain"}
 
 
 def _fail(line, message, fix):
@@ -53,6 +63,47 @@ def _row(line, given):
     if d < 0 or e < 0:
         _fail(line, f"Line {line} proceeds and cost can't be negative.", "Enter zero or more in columns (d) and (e).")
     return {"d": d, "e": e, "g": g, "h": d - e + g}
+
+
+def _collectibles(c, lines, amounts):
+    """Schedule K line 8b (collectibles (28%) gain (loss)) from the listed collectibles."""
+    if type(c) is not dict or set(c) != COLLECTIBLE_KEYS:
+        _fail("8b", "collectibles needs transactions, line_8a, line_13 and lookthrough_gain.",
+              "Give collectibles with exactly those four entries.")
+    if type(c["transactions"]) is not list:
+        _fail("8b", "Collectible transactions must be a list.", "Give transactions as a list, empty if none.")
+    per_row = {}
+    for t in c["transactions"]:
+        if type(t) is not dict or set(t) != {"line", "description", "d", "e", "g"}:
+            _fail("8b", "Each collectible transaction needs line, description, d, e and g.",
+                  "Give each transaction exactly those entries.")
+        if t["line"] not in ("8b", "9", "10"):
+            _fail("8b", "Collectibles (28%) gain comes from long-term Form 8949 transactions (lines 8b, 9 and 10).",
+                  "Set line to 8b, 9 or 10, or leave the transaction out of collectibles.")
+        if type(t["description"]) is not str or not t["description"].strip():
+            _fail("8b", "Each collectible transaction needs its description.",
+                  "Describe the collectible (for example, the coin or work of art).")
+        r = _row(t["line"], {k: t[k] for k in "deg"})
+        tot = per_row.setdefault(t["line"], {"d": ZERO, "e": ZERO, "h": ZERO})
+        for k in "deh":
+            tot[k] += r[k]
+    for line, tot in per_row.items():
+        if line not in lines or tot["d"] > lines[line]["d"] or tot["e"] > lines[line]["e"]:
+            _fail("8b", f"Collectible transactions on line {line} exceed that line's proceeds or cost.",
+                  "List only collectibles that are inside the Form 8949 totals on lines 8b, 9 and 10.")
+    parts = {"transactions": sum((t["h"] for t in per_row.values()), ZERO)}
+    for key, line, source in (("line_8a", "8a", lines["8a"]["h"] if "8a" in lines else ZERO),
+                              ("line_13", "13", amounts["13"])):
+        v = _money(line, c[key])
+        if abs(v) > abs(source) or (v != 0 and (v > 0) != (source > 0)):
+            _fail("8b", f"The collectibles part of line {line} ({v}) can't be more than line {line} ({source}) "
+                  "or have the other sign.", f"Enter only the collectibles part of line {line}.")
+        parts[key] = v
+    parts["lookthrough_gain"] = _money("8b", c["lookthrough_gain"])
+    if parts["lookthrough_gain"] < 0:
+        _fail("8b", "Look-through collectibles gain is a gain only (Regulations 1.1(h)-1).",
+              "Enter zero or more as lookthrough_gain.")
+    return {"parts": parts, "line_8b": sum(parts.values(), ZERO)}
 
 
 def calculate(raw, *, line23b=None):
@@ -90,6 +141,7 @@ def calculate(raw, *, line23b=None):
         if abs(part) > abs(total) or (part != 0 and (part > 0) != (total > 0)):
             _fail(line, f"The non-portfolio part of line {line} ({part}) can't be more than line {line} ({total}) "
                   "or have the other sign.", "Enter only the part of the line that isn't portfolio income.")
-    return {"lines": lines, "amounts": amounts, "7": line7, "15": line15,
+    collectibles = _collectibles(raw["collectibles"], lines, amounts) if "collectibles" in raw else None
+    return {"lines": lines, "amounts": amounts, "7": line7, "15": line15, "collectibles": collectibles,
             "schedule_k": {"7": line7 - np7, "8a": line15 - np15, "10_code_S": np7 + np15},
             "source": "2025 Schedule D (Form 1120-S) Parts I-II; i1120ssd (2025); i1120s (2025) lines 7, 8a, 10"}
