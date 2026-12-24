@@ -23,8 +23,10 @@ Schedules D (Parts VI, XI, XII), G (Parts II, III), I (Parts II, III) and M are 
 lines 1 and 2 column (A), Part VIII line 1g, and for Schedule G Part VIII lines 9a, 9b and 9c, which
 Part III line 1 column (d), line 7 and line 8 must equal (i990sg Rev. 12-2024, Part III TIP). Schedule G
 Part II lists only events over $5,000, so its line 3 column (d) can't be more than Part VIII line 8a and
-its line 2 can't be more than line 1c. A required schedule part not given is listed in
-``required_not_figured``.
+its line 2 can't be more than line 1c. A required part that this assembly figures but wasn't
+given is listed in ``required_not_figured`` (by Part IV line; line 12a needs both Parts XI and XII, and lines
+21 and 22 cover Schedule I Part I only by the separate narrative); every other required schedule part is
+listed in ``required_outside_this_return``.
 Not built: Part II (the signature block; nothing to compute), the other Schedules A-R in this assembly,
 and printing. A broken tie raises ValueError; nothing is adjusted to force a tie.
 """
@@ -154,16 +156,19 @@ def build_form990(*, core, part3_inputs, part4_answers, part9_line3_foreign_orgs
     o = schedule_o(form="990", entries=schedule_o_entries, required=required, name=name, ein=ein,
                    reviewed=True)
     figured = _schedules(schedules, part1=part1, p8=p8, p9=p9, p10=p10)
-    required_not_figured = [s for s in p4["schedules"] if s["schedule"] in BUILT_PARTS
-                            and not any(k.split("_")[0] == s["schedule"] for k in figured)]
+    required_not_figured = [s for s in p4["schedules"]
+                            if s["line"] in LINE_KEYS and not LINE_KEYS[s["line"]] <= set(figured)]
+    figured_elsewhere = [s for s in p4["schedules"] if s["line"] not in LINE_KEYS and s["schedule"] != "O"]
     return {"form": FORM, "tax_year": 2025, "part1": part1, "schedules": figured,
-            "required_not_figured": required_not_figured, "part3": p3, "part4": p4, "part5": p5, "part6": p6,
+            "required_not_figured": required_not_figured, "required_outside_this_return": figured_elsewhere, "part3": p3, "part4": p4, "part5": p5, "part6": p6,
             "part7": {"section_a": p7a, "section_b": p7b}, "part8": p8, "part9": p9,
             "part10": p10, "part11": c["part11"], "part12": p12, "schedule_o": o,
             "required_schedules": p4["schedules"]}
 
 
-BUILT_PARTS = {"D", "G", "I", "M"}
+# Part IV line -> the schedule keys that complete it here (Part IV lists the schedule part per line).
+LINE_KEYS = {"11a": {"D_part6"}, "12a": {"D_part11", "D_part12"}, "18": {"G_part2"}, "19": {"G_part3"},
+             "21": {"I_part2"}, "22": {"I_part3"}, "29": {"M"}, "30": {"M"}}
 SCHEDULE_KEYS = ("D_part6", "D_part11", "D_part12", "G_part2", "G_part3", "I_part2", "I_part3", "M")
 
 

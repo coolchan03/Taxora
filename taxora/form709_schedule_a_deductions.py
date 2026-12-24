@@ -54,15 +54,18 @@ MARITAL_TREATMENTS = ("nonterminable", "qtip", "life_estate_power", "joint_survi
 def _share(g):
     """The part of a marital gift deducted on line 4 (1, a fraction, or 0 for a line 12 election out)."""
     from decimal import Decimal as _D, InvalidOperation
+    if "special_qtip" in g and (type(g["special_qtip"]) is not bool
+                                or (g["special_qtip"] and (g.get("treatment") not in ("qtip", "joint_survivor_annuity")
+                                                           or g.get("elect_out") is True))):
+        raise ValueError("Form 709 column (m): the special QTIP election goes only with a QTIP gift.")
     if g.get("elect_out") is not None:
         if g.get("treatment") != "joint_survivor_annuity" or type(g["elect_out"]) is not bool:
             raise ValueError("Form 709 line 12: elect_out (True or False) goes only with a joint and survivor "
                              "annuity (section 2523(f)(6)).")
         if g["elect_out"]:
+            if not str(g.get("item") or "").strip():
+                raise ValueError("Form 709 line 12 lists the Schedule A item number: give the annuity's item.")
             return _D("0")
-    if "special_qtip" in g and (type(g["special_qtip"]) is not bool
-                                or (g["special_qtip"] and g.get("treatment") not in ("qtip", "joint_survivor_annuity"))):
-        raise ValueError("Form 709 column (m): the special QTIP election goes only with a QTIP gift.")
     if "deductible_fraction" not in g:
         return _D("1")
     try:
@@ -119,7 +122,7 @@ def schedule_a_part4_deductions(*, gifts, gst_tax_payable="0.00", reviewed):
             raise ValueError("Form 709 deductible_fraction, elect_out and special_qtip go only with a marital gift.")
         share = _share(g) if kind == "marital" else None
         plain.append({"donee": donee, "amount": g.get("amount"), "interest": g.get("interest"), "share": share,
-                      "line12": kind == "marital" and g.get("elect_out") is True})
+                      "line12": g.get("item") if kind == "marital" and g.get("elect_out") is True else None})
     donees = excluded_by_donee([{k: p[k] for k in ("donee", "amount", "interest")} for p in plain])
     for donee, treatment in noncitizen_treatment.items():
         if treatment is not None:
@@ -153,4 +156,4 @@ def schedule_a_part4_deductions(*, gifts, gst_tax_payable="0.00", reviewed):
     line10 = ZERO
     return {"1": line1, "2": line2, "3": line3, "4": line4, "5": line5, "6": line6, "7": line7,
             "8": line8, "9": line9, "10": line10, "11": line9 + line10, "by_donee": donees,
-            "line12_elect_out": [n for n, p in enumerate(plain, 1) if p["line12"]]}
+            "line12_elect_out": sorted({str(p["line12"]) for p in plain if p["line12"]})}

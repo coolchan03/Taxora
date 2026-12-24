@@ -108,6 +108,8 @@ class Form990ScheduleWiringTests(unittest.TestCase):
         self.assertEqual(r["schedules"]["I_part2"]["line2"], 1)
         self.assertEqual(r["required_not_figured"], [])
         self.assertEqual(len(build()["required_not_figured"]), 2)
+        partial = build(schedules={"D_part11": {"line1": "80700", "lines2": {}, "lines4": {}}})
+        self.assertEqual([x["line"] for x in partial["required_not_figured"]], ["11a", "21"])
 
     def test_ties_are_checked(self):
         bad = {"rows": dict(self.D6["rows"], **{"1e": {"a": "1", "b": "0", "c": "0"}})}
