@@ -3,7 +3,7 @@
 Column B deductions are the federal amount times Oklahoma income over federal income (at most 100 percent), unless an Oklahoma amount is entered
 because it is allocated directly. The tax is the packet's trusts and estates table, which equals the single column of the Form 511 table up to 81,000.
 Entered: taxes and capital gain deduction (Form 561-F) in column B, the distribution deduction, Form 511-CR credits, late charges.
-Refused: the special tax of electing small business and charitable trusts; nonresidents (Form 513-NR).
+Refused: the special tax of electing small business and charitable trusts; nonresidents (Form 513-NR is `state_ok_513nr`).
 """
 from decimal import Decimal
 
@@ -35,7 +35,7 @@ def fiduciary_tax(taxable_income):
 def compute(l, nonresident, special_trust):
     require_state_package("OK")
     if nonresident:
-        raise ValueError(f"{FORM} is for residents. A nonresident estate or trust uses Form 513-NR, which is not supported.")
+        raise ValueError(f"{FORM} is for residents. A nonresident estate or trust uses Form 513-NR (state_ok_513nr.compute_513nr).")
     if special_trust:
         raise ValueError(f"{FORM}: an electing small business or charitable trust attaches its own tax computation, which is not supported.")
     for c in "ab":

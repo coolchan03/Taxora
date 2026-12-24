@@ -49,6 +49,12 @@
       "url": "https://oklahoma.gov/content/dam/ok/en/tax/documents/forms/individuals/past-year/2025/511-EIC-2025.pdf",
       "bytes": 255930,
       "sha256": "bed4b07232f6bcdcd76284fbb1f8a46545f6ec8a6a991b1a319e3c0760cc13f9"
+    },
+    {
+      "file": "513-NR-Pkt-2025.pdf",
+      "url": "https://oklahoma.gov/content/dam/ok/en/tax/documents/forms/businesses/corporate-income-tax/past-year/2025/513-NR-Pkt-2025.pdf",
+      "bytes": 755434,
+      "sha256": "bbd5d20b1431be48867a5d47ea8be99757bf03406d24a4f0a1bd181d33c86c4b"
     }
   ]
 }
