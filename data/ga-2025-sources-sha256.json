@@ -54,6 +54,12 @@
       "url": "https://dor.georgia.gov/document/document/2025-501-and-501x-fiduciary-income-tax-instruction-booklet/download",
       "bytes": 2205597,
       "sha256": "848f4ca1bd81c9e6a81c6c46864ed60fd5ffa669d38c9ec94719dc40d61df450"
+    },
+    {
+      "file": "ga-500uet.pdf",
+      "url": "https://dor.georgia.gov/document/document/beginning-or-after-january-1-2025-500-uet-underpayment-estimated-tax-individuals/download",
+      "bytes": 1837624,
+      "sha256": "364ea3b0644fbd26a9753732b3b91c16f0e6b8b7a5772451c70d08677432b9b0"
     }
   ]
 }
