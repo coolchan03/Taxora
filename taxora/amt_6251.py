@@ -133,10 +133,16 @@ def part3(filing_status, *, line12, line13, line14, line20, line27, sdtw_line10=
 
 def amt_2025(*, filing_status, agi, line14, sch1a37, salt_addback, refund, nol,
              regular_tax, other_adjustments, net_capital_gain, qualified_dividends, part3_inputs=None,
-             form2555=False) -> dict:
+             form2555=False, form2555_line2c=None) -> dict:
     """Form 6251 lines 1-11. When Part III is required (qualified dividends, capital gain distributions
     on line 7, or gains on both Schedule D lines 15 and 16), pass `part3_inputs` (the `part3` keyword
-    arguments other than line12) and line 7 is Part III line 40."""
+    arguments other than line12) and line 7 is Part III line 40.
+
+    form2555_line2c: Form 2555 lines 45 and 50 less the disallowed related deductions (the i6251 2025
+    Foreign Earned Income Tax Worksheet line 2c). Line 7 is then that worksheet's line 6: the tax on
+    line 6 + 2c (Part III with line 12 = worksheet line 3 when Part III applies) less the 26%/28% tax on
+    2c. An AMT capital gain excess (Part III line 13 more than line 6) is refused: its Part III
+    modifications aren't built."""
     if filing_status not in EXEMPTION:
         raise AmtError("Unsupported filing status for Form 6251 in this package.")
     adj = {}
@@ -147,8 +153,9 @@ def amt_2025(*, filing_status, agi, line14, sch1a37, salt_addback, refund, nol,
         if k in ADJ_NONNEG and adj[k] < 0:
             raise AmtError(f"Form 6251 line {k} is entered as a positive amount.")
     other = sum((-v if k in ADJ_SUBTRACT else v) for k, v in adj.items())
-    if form2555:
-        raise AmtError("Form 2555 filers need the Foreign Earned Income Tax Worksheet for line 7; not built.")
+    if form2555 and form2555_line2c is None:
+        raise AmtError("Form 2555 filers need the Foreign Earned Income Tax Worksheet for line 7; give form2555_line2c.")
+    fe2c = None if form2555_line2c is None else max(Decimal("0"), money(form2555_line2c))
     needs_part3 = money(net_capital_gain) != 0 or money(qualified_dividends) != 0
     if needs_part3 and part3_inputs is None:
         raise AmtError("Qualified dividends or capital gain need Form 6251 Part III; give part3_inputs.")
@@ -166,8 +173,25 @@ def amt_2025(*, filing_status, agi, line14, sch1a37, salt_addback, refund, nol,
     line5 = max(Decimal("0"), base - _q(max(Decimal("0"), line4 - phase_start) * Decimal("0.25")))
     line6 = max(Decimal("0"), line4 - line5)
     p3 = None
+    feitw = None
     if line6 <= 0:
         tmt = Decimal("0")
+    elif fe2c is not None:
+        w3 = line6 + fe2c
+        if part3_inputs is not None:
+            if not needs_part3:
+                raise AmtError("Part III is used only with qualified dividends or capital gain.")
+            if money(part3_inputs.get("line13", "0")) > line6:
+                raise AmtError("Form 2555 with an AMT capital gain excess needs the i6251 Part III "
+                               "modifications, which aren't built; refused.")
+            p3 = part3(filing_status, line12=w3, **part3_inputs)
+            w4 = money(p3["line7"])
+        else:
+            w4 = _tmt(w3, filing_status)
+        w5 = _tmt(fe2c, filing_status)
+        tmt = max(Decimal("0"), w4 - w5)
+        feitw = {"1": f"{line6:.2f}", "2c": f"{fe2c:.2f}", "3": f"{w3:.2f}", "4": f"{w4:.2f}",
+                 "5": f"{w5:.2f}", "6": f"{tmt:.2f}"}
     elif part3_inputs is not None:
         if not needs_part3:
             raise AmtError("Part III is used only with qualified dividends or capital gain.")
@@ -181,6 +205,8 @@ def amt_2025(*, filing_status, agi, line14, sch1a37, salt_addback, refund, nol,
            "line11": f(line11), "schedule2.2": f(line11)}
     if p3 is not None:
         out["part3"] = p3
+    if feitw is not None:
+        out["foreign_earned_income_tax_worksheet"] = feitw
     return out
 
 

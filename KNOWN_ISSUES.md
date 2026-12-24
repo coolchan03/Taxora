@@ -862,7 +862,7 @@ P3. **Schedule 1, Schedule SE and Form 8582: what the core run left out.**
     only; the QDCGT, Schedule D Tax Worksheet and Schedule J routes stay refused) and Form 4972
     (`lump_sum`, line 30 to line 16) and the Form 4952 line 4g election (`form4952`, line 16 through
     the Schedule D Tax Worksheet; refused with capital gain distributions but no Schedule D);
-    4 tests. Schedule J is wired too (`farm_averaging`, 2026-12-24, 2 tests: its line 23 replaces the line 16 tax; refused with the Schedule D Tax Worksheet, a Form 4952 election or Form 8615, whose Schedule J routes aren't built). Not wired, refused: Form 2555, AMT foreign tax credit, NOL figured
+    4 tests. Schedule J is wired too (`farm_averaging`, 2026-12-24, 2 tests: its line 23 replaces the line 16 tax; refused with the Schedule D Tax Worksheet, a Form 4952 election or Form 8615, whose Schedule J routes aren't built). Form 2555 is built and wired too (`taxora/form2555_2025.py`, 8 tests, and `foreign_earned`, 1 test, 2026-12-24): Parts IV and VI-IX with the line 29b and line 49 worksheets, Schedule 1 lines 8d and 24j, and the Foreign Earned Income Tax Worksheet on line 16. Entered: qualification facts, qualifying days, the Notice 2025-16 limit for a listed place, line 34 and line 44. Settled by the 2025 instructions and built with it: Schedule 8812 line 2b with no additional child tax credit and no Credit Limit Worksheet B; no EIC; Form 6251 line 7 by the i6251 Foreign Earned Income Tax Worksheet (Part III on its line 3, lines 20 and 27 from the regular worksheet); and the capital gain excess modifications 1-2 on the regular Qualified Dividends and Capital Gain Tax Worksheet. Still refused with it: the Schedule D Tax Worksheet route (modifications 3-4), an AMT capital gain excess (its Part III modifications), Forms 4952 election, 8615 and Schedule J, education credits (Form 8863 MAGI), and the IRA and student loan worksheets (Pub. 590-A and Pub. 970). Not wired, refused: AMT foreign tax credit, NOL figured
     inside the new path (enter Schedule 1 line 8a, or use `chain(nol=...)`), Schedule SE (enter
     Schedule 1 line 15 and Schedule 2 line 4), and QBI trade amounts (entered as Form 8995 line 1c).
     *How to fix:* build Form 7206 from its 2025 instructions; add the Pub 590-A and
@@ -870,10 +870,10 @@ P3. **Schedule 1, Schedule SE and Form 8582: what the core run left out.**
     point `form1040_return.build` at `form1040_from_data` once the settlement route is retired.
 
 P4. **Personal core finished on 2026-12-17: what it still leaves to review.**
-    (a) Form 6251: line 8 (AMT foreign tax credit) is not built and is zero; Form 2555 filers are
-    refused; lines 2c-2t and 3 are entered differences, not figured from their own worksheets.
-    (b) Schedule 8812 (`taxora/schedule8812_limits.py`): MAGI lines 2a-2c (Form 2555, 4563, Puerto
-    Rico) are refused, as are the Additional Medicare Tax / RRTA path and Puerto Rico residents.
+    (a) Form 6251: line 8 (AMT foreign tax credit) is not built and is zero; Form 2555 filers use the
+    i6251 Foreign Earned Income Tax Worksheet (2026-12-24); lines 2c-2t and 3 are entered differences, not figured from their own worksheets.
+    (b) Schedule 8812 (`taxora/schedule8812_limits.py`): MAGI lines 2a and 2c (Form 4563, Puerto
+    Rico) are refused (line 2b, Form 2555, is built 2026-12-24), as are the Additional Medicare Tax / RRTA path and Puerto Rico residents.
     Credit Limit Worksheet A line 5 is floored at zero (my reading). Lines 1-27 are now figured by
     `schedule8812` with the worksheets and the dependent counts (`dependent_counts`, filer valid-SSN
     rule from the 2025 instructions), and `form1040_from_data` uses them. The older

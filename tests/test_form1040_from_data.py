@@ -467,3 +467,90 @@ class FarmIncomeAveraging(unittest.TestCase):
                                             "taxable_income": "1"})
         with self.assertRaisesRegex(FromDataError, "Schedule J: Line 2a"):
             self.run_return(farm_averaging={"elected_farm_income": "90000", "base_years": self.BASE})
+
+
+class ForeignEarnedIncome(unittest.TestCase):
+    """Form 2555 onto Schedule 1 line 8d and Form 1040 line 16 (i1040 2025 worksheet)."""
+
+    def test_exclusion_and_worksheet(self):
+        from taxora.form2555_2025 import form2555
+        f2555 = form2555(income={"19": "150000"}, qualifying_days=365, housing_expenses="40000",
+                         employer_provided="150000", reviewed=True)
+        lines = dict(ZERO, **{"1z": "205750", "12e": "15750", "25d": "0"})
+        r = form1040_from_data(filing_status="single", itemized=False, lines=lines, foreign_earned=[f2555])
+        f = r["form1040"]
+        # Line 8 -148,200; AGI 57,550; line 15 41,800; worksheet: tax on 190,000 = 17,651 + 24% x
+        # 86,650 = 38,447, less 28,415 on 148,200: line 16 10,032.
+        self.assertEqual((f["8"], f["15"], f["16"]), ("-148200.00", "41800.00", "10032.00"))
+        self.assertEqual(r["trace"]["line16_method"], "foreign_earned_income_tax_worksheet")
+        with self.assertRaisesRegex(FromDataError, "come from Form 2555"):
+            form1040_from_data(filing_status="single", itemized=False, lines=lines, foreign_earned=[f2555],
+                               schedule1={"part1": {"8d": "1"}})
+        with self.assertRaisesRegex(FromDataError, "one Form 2555 per person"):
+            form1040_from_data(filing_status="single", itemized=False, lines=lines,
+                               foreign_earned=[f2555, f2555])
+
+
+class ForeignEarnedIncomeCredits(unittest.TestCase):
+    """With Form 2555: Schedule 8812 line 2b and no additional child tax credit; no EIC (2025)."""
+
+    def setUp(self):
+        from taxora.form2555_2025 import form2555
+        self.f2555 = form2555(income={"19": "150000"}, qualifying_days=365, housing_expenses="40000",
+                              employer_provided="150000", reviewed=True)
+
+    def test_schedule_8812(self):
+        # AGI 57,550 + line 2b 148,200 = 205,750; over 200,000 by 5,750 -> 6,000 x 5% = 300;
+        # line 12 = 2,200 - 300 = 1,900, under the tax: line 19 1,900; no line 28.
+        r = form1040_from_data(filing_status="hoh", itemized=False,
+                               lines=dict(ZERO, **{"1z": "205750", "12e": "23625", "25d": "0"}),
+                               foreign_earned=[self.f2555],
+                               child_credits={"filer_tins": ["valid_ssn"], "dependents": [CHILD]})
+        s = r["trace"]["schedule8812"]["lines"]
+        self.assertEqual((s["2b"], s["3"], s["11"], s["12"]), ("148200.00", "205750.00", "300.00", "1900.00"))
+        self.assertEqual((r["form1040"]["19"], r["form1040"]["28"]), ("1900.00", "0.00"))
+        self.assertIn("16a", r["trace"]["schedule8812"]["skipped_lines"])
+
+    def test_no_eic(self):
+        kid = {"relationship": "son", "birth_date": "2015-05-01", "days_lived_with_you_in_us": 365,
+               "valid_ssn": True}
+        r = form1040_from_data(filing_status="hoh", itemized=False,
+                               lines=dict(ZERO, **{"1z": "160000", "12e": "23625", "25d": "0"}),
+                               foreign_earned=[self.f2555],
+                               eic={"filer": FILER, "children": [kid], "earned_income": "160000",
+                                    "investment_income": "0", "no_disallowance_requiring_8862": True})
+        self.assertEqual(r["form1040"]["27a"], "0.00")
+        self.assertIn("Form 2555", r["trace"]["eic"]["not_allowed"])
+
+
+class ForeignEarnedIncomeAmt(unittest.TestCase):
+    """i6251 2025 Foreign Earned Income Tax Worksheet, line 7."""
+
+    def test_line7(self):
+        from taxora.form2555_2025 import form2555
+        f2555 = form2555(income={"19": "150000"}, qualifying_days=365, housing_expenses="40000",
+                         employer_provided="150000", reviewed=True)
+        r = form1040_from_data(filing_status="single", itemized=False,
+                               lines=dict(ZERO, **{"1z": "205750", "12e": "15750", "25d": "0"}),
+                               foreign_earned=[f2555], amt={"other_adjustments": {"2i": "300000"}})
+        a = r["trace"]["form6251"]
+        # Line 4 57,550 + 300,000 = 357,550; exemption 88,100; line 6 269,450. Worksheet: line 3
+        # 417,650 x 28% - 4,782 = 112,160; line 5 148,200 x 26% = 38,532; line 7 73,628; regular tax
+        # 10,032: line 11 63,596.
+        w = a["foreign_earned_income_tax_worksheet"]
+        self.assertEqual((a["line4"], a["line6"], w["3"], w["4"], w["5"], a["line7"], a["line11"]),
+                         ("357550.00", "269450.00", "417650.00", "112160.00", "38532.00", "73628.00", "63596.00"))
+
+    def test_part3_on_worksheet_line3(self):
+        # Qualified dividends 20,000: Part III line 12 = 301,900 + 130,000 = 431,900; lines 20 and
+        # 27 are the regular QDCGT line 5 figured on 204,250 (184,250). Line 18 on 411,900:
+        # 115,332 - 4,782 = 110,550; line 31 20,000 x 15% = 3,000; line 40 113,550.
+        from taxora.form2555_2025 import form2555
+        f2555 = form2555(income={"19": "150000"}, qualifying_days=365, reviewed=True)
+        r = form1040_from_data(filing_status="single", itemized=False,
+                               lines=dict(ZERO, **{"1z": "200000", "3a": "20000", "3b": "20000",
+                                                   "12e": "15750", "25d": "0"}),
+                               foreign_earned=[f2555], amt={"other_adjustments": {"2i": "300000"}})
+        p = r["trace"]["form6251"]["part3"]["lines"]
+        self.assertEqual((p["12"], p["20"], p["27"], p["18"], p["31"], p["40"]),
+                         ("431900.00", "184250.00", "184250.00", "110550.00", "3000.00", "113550.00"))
