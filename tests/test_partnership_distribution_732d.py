@@ -43,7 +43,12 @@ class Section732dTests(unittest.TestCase):
         self.assertEqual([(r["b"], r["c_i_732d"]) for r in f["part_ii"]],
                          [("4000.00", True), ("2000.00", False), ("4000.00", False)])
         self.assertEqual(f["10"], "15500.00")
-        self.assertIsNone(out["section_734b_inputs"])
+        # Regs. 1.734-1(b)(2)(ii) and 1.734-2(a): the partnership's basis includes the 732(d) adjustment,
+        # so the liquidation's 734(b)(2)(B) excess is 15,500 - 10,000 = 5,500 (not 6,000).
+        rows = {r["asset_id"]: (r["partnership_basis"], r["distributee_basis"])
+                for r in out["section_734b_inputs"]["distributed_property"]}
+        self.assertEqual(rows, {"INV": ("4000.00", "4000.00"), "X": ("2000.00", "5111.11"),
+                                "Y": ("4000.00", "6388.89")})
         self.assertEqual(out["section_732d"]["basis"], "election")
         self.assertEqual(out["gain_recognized_731a1"], "0.00")
 
