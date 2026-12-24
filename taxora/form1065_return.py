@@ -628,48 +628,65 @@ def _line_types(coded):
 def _coded_lines(q, result, partners):
     """Optional coded_lines: Schedule K lines 11, 13b, 13d, 13e, 20b and 21 by K-1 code, shared
     out by each partner's allocation fraction (the same ratio the allocation uses for the
-    boxes it carries). Returns (Schedule K totals, per-partner K-1 amounts by box key)."""
+    boxes it carries). Returns (Schedule K totals, per-partner K-1 amounts by box key).
+
+    Under the interim closing method (Regulations 1.706-4) each segment's items follow its own
+    closed books, so coded_lines is {"by_segment": [{"start": ..., "lines": {line: {code: amount}}}]},
+    one entry per segment in order, and each segment's amounts are shared by that segment's units."""
     if "coded_lines" not in q:
         return {}, {p: {} for p in partners}
     given = q["coded_lines"]
-    if type(given) is not dict or set(given) - set(SPREAD_CODES):
-        raise guided("Schedule K (Form 1065)", "11, 13b, 13d, 13e, 20b, 21",
-            "coded_lines takes Schedule K lines " + ", ".join(SPREAD_CODES) + ".",
-            f"Remove any coded_lines key other than {', '.join(SPREAD_CODES)}.")
-    if "segments" in result:
-        raise guided("Schedule K (Form 1065)", "11, 13b, 13d, 13e, 20b, 21",
-            "coded_lines can't be shared out under the interim closing method; each "
-            "segment's items follow its own books.",
-            "Remove coded_lines; this return path cannot share those lines out for an interim closing allocation.")
-    fractions = {}
     from fractions import Fraction
-    for pid, owner in result["owners"].items():
-        f = owner["allocation_fraction"]
-        fractions[pid] = Fraction(f["numerator"], f["denominator"])
-    if sum(fractions.values()) != 1 or set(fractions) != set(partners):
-        raise guided("Schedule K (Form 1065)", "11, 13b, 13d, 13e, 20b, 21",
-            "coded_lines needs the partners' allocation fractions to add up to 1.",
-            "Correct the allocation workpaper so the listed partners' allocation fractions add up to exactly 1.")
+    if "segments" in result:
+        segs = result["segments"]
+        if type(given) is not dict or set(given) != {"by_segment"} or type(given["by_segment"]) is not list \
+                or len(given["by_segment"]) != len(segs):
+            raise guided("Schedule K (Form 1065)", "11, 13b, 13d, 13e, 20b, 21",
+                "Under the interim closing method coded_lines is given by segment, one entry per segment in order.",
+                "Give coded_lines as by_segment: a list with one {start, lines} entry for each segment.")
+        pieces = []
+        for entry, seg in zip(given["by_segment"], segs):
+            if type(entry) is not dict or set(entry) != {"start", "lines"} or entry["start"] != seg["start"]:
+                raise guided("Schedule K (Form 1065)", "11, 13b, 13d, 13e, 20b, 21",
+                    "Each coded_lines segment needs start and lines, with start matching its segment, in order.",
+                    "Match each by_segment entry's start to the allocation's segment start, in segment order.")
+            total_units = sum(seg["holdings"].values())
+            pieces.append(({pid: Fraction(u, total_units) for pid, u in seg["holdings"].items()}, entry["lines"]))
+    else:
+        fractions = {}
+        for pid, owner in result["owners"].items():
+            f = owner["allocation_fraction"]
+            fractions[pid] = Fraction(f["numerator"], f["denominator"])
+        if sum(fractions.values()) != 1 or set(fractions) != set(partners):
+            raise guided("Schedule K (Form 1065)", "11, 13b, 13d, 13e, 20b, 21",
+                "coded_lines needs the partners' allocation fractions to add up to 1.",
+                "Correct the allocation workpaper so the listed partners' allocation fractions add up to exactly 1.")
+        pieces = [(fractions, given)]
     totals, per_partner = {}, {p: {} for p in partners}
-    for line, codes in given.items():
-        if type(codes) is not dict or not codes or set(codes) - set(SPREAD_CODES[line]):
-            raise guided("Schedule K (Form 1065)", line,
-                f"coded_lines line {line} takes codes "
-                + ", ".join(c or "(none)" for c in SPREAD_CODES[line]) + ".",
-                f"Give coded_lines {line} a non-empty mapping that uses only the codes named in the message.")
-        total = ZERO
-        for code, value in codes.items():
-            amount = money(str(value))
-            if line != "11" and amount < ZERO:
+    for fractions, lines in pieces:
+        if type(lines) is not dict or set(lines) - set(SPREAD_CODES):
+            raise guided("Schedule K (Form 1065)", "11, 13b, 13d, 13e, 20b, 21",
+                "coded_lines takes Schedule K lines " + ", ".join(SPREAD_CODES) + ".",
+                f"Remove any coded_lines key other than {', '.join(SPREAD_CODES)}.")
+        for line, codes in lines.items():
+            if type(codes) is not dict or not codes or set(codes) - set(SPREAD_CODES[line]):
                 raise guided("Schedule K (Form 1065)", line,
-                    f"Schedule K line {line} code {code or '(none)'} can't be negative.",
-                    f"Enter zero or a positive amount for coded_lines {line} code {code or '(none)'}.")
-            total += amount
-            for pid, part in _share(amount, fractions).items():
-                if part != ZERO:
-                    key = SPREAD_BOX[line] + code
-                    per_partner[pid][key] = per_partner[pid].get(key, ZERO) + part
-        totals[line] = total
+                    f"coded_lines line {line} takes codes "
+                    + ", ".join(c or "(none)" for c in SPREAD_CODES[line]) + ".",
+                    f"Give coded_lines {line} a non-empty mapping that uses only the codes named in the message.")
+            total = ZERO
+            for code, value in codes.items():
+                amount = money(str(value))
+                if line != "11" and amount < ZERO:
+                    raise guided("Schedule K (Form 1065)", line,
+                        f"Schedule K line {line} code {code or '(none)'} can't be negative.",
+                        f"Enter zero or a positive amount for coded_lines {line} code {code or '(none)'}.")
+                total += amount
+                for pid, part in _share(amount, fractions).items():
+                    if part != ZERO:
+                        key = SPREAD_BOX[line] + code
+                        per_partner[pid][key] = per_partner[pid].get(key, ZERO) + part
+            totals[line] = totals.get(line, ZERO) + total
     return totals, per_partner
 
 
