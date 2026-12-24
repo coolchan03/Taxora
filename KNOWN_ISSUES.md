@@ -107,8 +107,10 @@ from that text with tests.
 6. **Schedule B question 10 netting.** The 743(b)/734(b) netting follows the printed words only;
    the instructions' netting text was not readable, so netting is flagged for review.
 7. **K-1 codes without a read heading are refused, not guessed:** box 11 G, H, T-X; box 13 Q, T,
-   U, AF-AJ; box 19 E-G; and codes that share a heading without their own caption (box 15 C, D, P,
-   AN, BD-BG; box 20 F, G, BA-BD). Box 17 D and E were added 2026-12-24 from the code list.
+   U, AF-AJ; box 19 E; box 15 AN, BD-BG; box 20 BA-BD. On 2026-12-24 the instructions' "List of
+   Codes for Schedule K-1 (Form 1065)" supplied captions for box 11 L and N, box 15 C, D and P, box
+   17 D and E, box 19 F and G and box 20 F and G, which are now built; the list marks box 11 G and
+   H, box 13 Q, box 15 AN and box 19 E "Reserved for future use", so those stay refused.
 
 8. **Schedule K line 20a and 20b (investment income and expenses).** CLOSED 2026-12-14 for the
     return path, updated 2026-12-17: 2025 i1065 p. 51 says line 20a is the investment income

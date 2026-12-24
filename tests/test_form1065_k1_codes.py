@@ -19,7 +19,7 @@ class K1CodeTableTests(unittest.TestCase):
         self.assertIn("i1065sk1", codes.SOURCE)
 
     def test_unverified_codes_are_refused(self):
-        for key in ("11G", "11T", "13Q", "13AF", "19E", "14D", "18D", "15C", "15P", "15BD", "20F", "20BA"):
+        for key in ("11G", "11T", "13Q", "13AF", "19E", "14D", "18D", "15AN", "15BD", "20BA"):
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, "not built"):
                 codes.caption(key)
         for key in ("16A", "21A", "13", "13a", 13, "13AAA"):
