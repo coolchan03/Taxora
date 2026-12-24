@@ -75,20 +75,25 @@ TAX_PAYMENT_NOT_BUILT = {"24": "Form 8697", "25": "Form 8866", "26": "the BBA ad
                          "27": "the other-taxes statement", "29": "Form 3800"}
 
 
-def tax_and_payment(entries):
+def tax_and_payment(entries, joined=None):
     """Page 1 lines 24-32a.
 
     Line 28 adds lines 24 through 27. Line 31 is the amount owed when lines 29 plus 30 are
     smaller than line 28; line 32a is the overpayment when they are larger (printed line
     text, f1065 Tax and Payment section). Lines 24-27 and 29 must be zero here because the
-    forms behind them are not joined to page 1 yet; line 30 is the payment made.
+    forms behind them are not joined to page 1 yet; line 30 is the payment made. joined maps a line
+    whose form is joined (line 26, the BBA AAR imputed underpayment) to the amount it must hold.
     """
     if type(entries) is not dict or set(entries) != set(TAX_PAYMENT_INPUTS):
         raise ValueError("Form 1065 lines 24-32a need lines " + ", ".join(TAX_PAYMENT_INPUTS) + ".")
     v = {k: money(entries[k]) for k in TAX_PAYMENT_INPUTS}
     zero = Decimal("0.00")
+    joined = joined or {}
+    for line, amount in joined.items():
+        if line not in TAX_PAYMENT_NOT_BUILT or v[line] != amount:
+            raise ValueError(f"Form 1065 line {line} must be {amount:.2f}, from its joined form.")
     for line, form in TAX_PAYMENT_NOT_BUILT.items():
-        if v[line] != zero:
+        if line not in joined and v[line] != zero:
             raise ValueError(f"Form 1065 line {line} needs {form}, which is not joined to page 1 yet.")
     if v["30"] < zero:
         raise ValueError("Form 1065 line 30 payment cannot be negative.")
@@ -99,7 +104,7 @@ def tax_and_payment(entries):
     return v
 
 
-def build_page1_print(inputs, attachments=None, tax_payment=None, tax_year=2025):
+def build_page1_print(inputs, attachments=None, tax_payment=None, tax_year=2025, joined=None):
     """Recompute the page-1 chain and build its income/deduction preview.
 
     Lines 24-32 (2024) or 24-32a (2025) print MISSING unless `tax_payment` (see
@@ -122,7 +127,7 @@ def build_page1_print(inputs, attachments=None, tax_payment=None, tax_year=2025)
         "22": result["22"], "23": result["23"],
     }
     if tax_payment is not None:
-        paid = tax_and_payment(tax_payment)
+        paid = tax_and_payment(tax_payment, joined)
         if tax_year == 2024:
             paid["32"] = paid.pop("32a")
         values.update(paid)

@@ -67,7 +67,7 @@ OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachm
             "k1_parts", "k2k3_exception", "self_employment", "form8825", "schedule_d",
             "schedule_b1", "schedule_b2", "other_deductions", "depreciation", "capital_gain_detail",
             "investment_income", "amt_depreciation", "self_employment_worksheet", "preparer",
-            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2", "schedule_m3", "form_8996", "form_8804", "form_8990",
+            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2", "schedule_m3", "form_8996", "form_8804", "form_8990", "aar_imputed_underpayment",
             "form4562_amortization", "header_print"}
 GAIN_DETAIL = ("9b", "9c")
 INVESTMENT = {"20A": "20a", "20B": "20b"}
@@ -530,6 +530,26 @@ def _property_distributions(q, result, partners):
     return {p: sum((money(row["partnership_basis"]) for row in (rows[p] or [])), ZERO) for p in partners}
 
 
+def _aar_line26(q):
+    """Page 1 line 26, BBA AAR imputed underpayment: "Included on line 26 are any payments for the IU,
+    estimated interest and estimated penalties" (2025 i1065, line 26). The IU comes from the reviewed
+    section 6225 workpaper (`taxora/imputed_underpayment.py`); interest and penalties are entered, as the
+    Instructions for Form 8082 have them figured (section 6233)."""
+    given = q["aar_imputed_underpayment"]
+    if type(given) is not dict or set(given) != {"workpaper", "digest", "estimated_interest", "estimated_penalties"}:
+        raise guided("Form 1065", "26",
+            "aar_imputed_underpayment needs workpaper, digest, estimated_interest and estimated_penalties.",
+            "Give the reviewed imputed underpayment workpaper with its digest, and the interest and penalties.")
+    from .imputed_underpayment import calculate as imputed
+    iu = imputed(given["workpaper"], given["digest"])
+    interest, penalties = money(given["estimated_interest"]), money(given["estimated_penalties"])
+    if interest < ZERO or penalties < ZERO:
+        raise guided("Form 1065", "26", "Estimated interest and penalties can't be negative.", "Enter zero or more.")
+    amount = money(iu["imputed_underpayment"])
+    return {"imputed_underpayment": iu, "estimated_interest": interest, "estimated_penalties": penalties,
+            "line26": amount + interest + penalties}
+
+
 def _line_types(coded):
     """The type printed beside Schedule K lines 11 and 13e: the K-1 code's caption for one code,
     else "See statement" (2025 i1065: identify the type, attach a statement for more than one)."""
@@ -804,7 +824,9 @@ def build(q, *, tax_year=2025):
                           "reported_elsewhere": False})
             support_q = dict(q, other_deductions=items)
     page1_values = compute_page1(tax_year=tax_year, **page1_inputs)
+    aar = _aar_line26(q) if "aar_imputed_underpayment" in q else None
     page1 = build_page1_print(page1_inputs, q.get("page1_attachments"), _need(q, "tax_payment", dict),
+                              joined={"26": aar["line26"]} if aar else None,
                               tax_year=tax_year)
 
     page1_text, page1_open, page1_support = _page1_support(support_q, dict(page1_values, **{"16a": money(page1_inputs["depreciation_16a"])}),
@@ -1128,7 +1150,7 @@ def build(q, *, tax_year=2025):
             "ready_for_review": package["complete"] and not open_items,
             "can_file": False, "page1_line23": f"{page1_values['23']:.2f}",
             "forms": {"header": head, "header_print": header_print, "page1": page1, "schedule_b": sched_b, "schedule_k": k_model,
-                      "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1, "schedule_m3": sched_m3, "form_8996": form8996, "form_8804": form8804, "form_8990": form8990,
+                      "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1, "schedule_m3": sched_m3, "form_8996": form8996, "form_8804": form8804, "form_8990": form8990, "aar_line26": aar,
                       "schedule_m2": sched_m2, "k1s": k1s, "k1_parts": parts,
                       "k2_k3": k2k3_parts,
                       "line21_statement": page1_support.get("line21_statement"), "preparer": prep, "whole_dollars": whole, "amt_other_type": amt_type,

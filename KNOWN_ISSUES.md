@@ -156,6 +156,8 @@ from that text with tests.
     when:* curative income is shared across properties under Treas. Reg. 1.704-3(c), with tests.
 18. **Form 1065 page 1 lines 24-27 and 29** (look-back interest, BBA imputed underpayment, other
     taxes, elective payment) must be zero in the return path until their forms are joined.
+    Line 26 is joined 2026-12-24: with `aar_imputed_underpayment` (the reviewed section 6225
+    workpaper plus entered estimated interest and penalties) it must equal their total.
 19. **Schedule K lines not built in the return path** must be zero there (everything except
     the lines the allocation carries, 3a/3b, 9b/9c from `capital_gain_detail`, 14a-14c from
     `self_employment`, 17a from `amt_depreciation`, 17b-17f from `amt_items`, and 20a/20b from lines 5, 6a and 7 or the entered `investment_income`); line 20c is also refused when a
