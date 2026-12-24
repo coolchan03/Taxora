@@ -716,9 +716,10 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         _need("filing_status" not in p, "Form 8962 uses the return's filing status.")
         _need("9" not in s3_in and "1a" not in s2_in,
               "Schedule 3 line 9 and Schedule 2 line 1a come from Form 8962; don't enter them too.")
-        _need(not _c(s1["lines"].get("17", "0")),
-              "Form 8962 with the self-employed health insurance deduction needs the Pub. 974 computation, "
-              "which isn't built; refused.")
+        pub974 = p.pop("pub974_line17", False) is True
+        _need(pub974 or not _c(s1["lines"].get("17", "0")),
+              "Form 8962 with the self-employed health insurance deduction: use "
+              "taxora.ptc_se_health_2025.iterative (Pub. 974 Iterative Calculation Method).")
         ws = {"1": agi, "2": _c(str(p.pop("tax_exempt_interest", "0"))),
               "3": sum(_c(str(r["45"])) + _c(str(r["50"])) for r in f2555)}
         line6a = _c(str(p.pop("social_security_6a", "0")))

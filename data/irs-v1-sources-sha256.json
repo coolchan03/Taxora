@@ -639,6 +639,15 @@
    "bytes": 87914,
    "sha256": "1aee00af8e65a87974fec5f5c7b4e35be22cdb522fcc993014791196a82bccc1",
    "usable_for_2025": true
+  },
+  {
+   "file": "p974.pdf",
+   "name": "p974",
+   "source": "current",
+   "revision": "2025",
+   "bytes": 1861233,
+   "sha256": "e17265a7ff82e0b2541dbf7bd90797bdaa1eb5678c3d23d059f42939274f0845",
+   "usable_for_2025": true
   }
  ]
 }

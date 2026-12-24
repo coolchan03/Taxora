@@ -1031,7 +1031,7 @@ Part V (alternative calculation for year of marriage) is built too (2026-12-24, 
 Paulette and Quentin example: line 24 7,021, line 29 1,402) by Pub. 974 Steps 1-8 and Worksheets I-V; entered are the
 Table 4 answers, the marriage month, each spouse's alternative family size and the pre-marriage Form 1095-A amounts
 for the people in it (the start month is the first month with a premium). Refused: Part V below 100% of the poverty
-line, Pub. 974 cases (not lawfully present, self-employed health insurance deduction, which also refuses the 1040 wiring), MFS without the exception, and a not-applicable married
+line, Pub. 974's not-lawfully-present case, MFS without the exception, and a not-applicable married
 filer reconciling only allocated APTC (Allocation Situation 2). Line 2b (Worksheet 1-2) is entered.
 
 V1-8941. **Form 8941 (2025) built** (`taxora/form8941_small_employer_health.py`): lines 1-16, 20, Worksheets 2, 3, 5, 6. The
@@ -1714,4 +1714,14 @@ you assumed were subtracted, which overstated line 15 when you paid cash (the Fi
 line 25 175,000). Lines 25a-25c allocate line 25 by the entered FMVs of the classes received, and match the Finley
 example (131,250 and 43,750). *Check:* returns figured with cash paid and liabilities assumed by the other party before
 this change.
+
+P-PUB974-2026-12-24. **Self-employed health insurance deduction with the premium tax credit built**
+(`taxora/ptc_se_health_2025.py`, 3 tests): Pub. 974 (2025) Worksheets W and X and the Iterative Calculation Method,
+falling back to the Simplified Calculation Method when the iterative one swings between two values (the Table 2
+percentage steps can do that; Pub. 974's Step 6 caution allows for it). It drives `form1040_from_data` with Schedule 1
+line 17 and Form 8962 settled together. Entered: Worksheet W lines 1, 2 and 4, the business's Schedule 1 line 16
+amount and the months with specified premiums. *Still refused:* more than one trade or business, nonspecified
+premiums (Worksheet P / Form 7206), an S corporation, Form 2555, Form 8962 Parts IV and V or the annual calculation, and
+the special instructions (passive rental losses, an IRA deduction while covered by a plan, Form 8815, student loan
+interest), which need Worksheets Y and Z. *Source:* irs.gov/pub/irs-pdf/p974.pdf (2025), pinned in data/irs-v1-sources-sha256.json (sha256 e17265a7...).
 
