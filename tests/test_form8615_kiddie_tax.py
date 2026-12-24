@@ -42,7 +42,7 @@ class Form8615Tests(unittest.TestCase):
         self.assertEqual(run(child_taxable_income="0")["stopped"], "line 5 is zero")
 
     def test_refusals(self):
-        for kw in (dict(reviewed=False), dict(child_itemized=True), dict(worksheet_route=True), dict(form_2555=True),
+        for kw in (dict(reviewed=False), dict(worksheet_route=True), dict(form_2555=True),
                    dict(parent_status="x"), dict(unearned_income="-1")):
             with self.assertRaises(ValueError):
                 run(**kw)
@@ -85,3 +85,30 @@ class QualifiedDividendRoutes(unittest.TestCase):
             kiddie_tax(unearned_income="10000", child_taxable_income="6650", parent_taxable_income="100000",
                        parent_tax_line10="11828", parent_status="mfj", child_status="single",
                        child_qualified_dividends="6000", reviewed=True)
+
+
+class ItemizingChild(unittest.TestCase):
+    """i8615 2025 line 2 and Line 5 Worksheet #2 for a child who itemized."""
+
+    def test_roger_example(self):
+        # i8615 Line 2 Example 1: 8,000 of unearned income and 300 of directly connected itemized
+        # deductions: 1,350 + 300 = 1,650 is less than 2,700, so line 2 is 2,700.
+        r = kiddie_tax(unearned_income="8000", child_taxable_income="7700", parent_taxable_income="100000",
+                       parent_tax_line10="11828", parent_status="mfj", child_status="single",
+                       child_itemized=True, directly_connected_itemized="300", reviewed=True)
+        from decimal import Decimal as Dec
+        self.assertEqual((r["line2"], r["line3"]), (Dec("2700.00"), Dec("5300.00")))
+
+    def test_worksheet_2(self):
+        # 20,000 of qualified dividends; 2,000 of itemized deductions connected with them (2,500 in
+        # all): line 2 = 1,350 + 2,000 = 3,350; line 3 = line 5 = 16,650. Worksheet #2: line 6 2,000;
+        # line 9 18,000; line 13 1,350; line 15 16,650 of qualified dividends on line 5.
+        from decimal import Decimal as Dec
+        r = kiddie_tax(unearned_income="20000", child_taxable_income="17500", parent_taxable_income="100000",
+                       parent_tax_line10="11828", parent_status="mfj", child_status="single",
+                       child_itemized=True, directly_connected_itemized="2000", itemized_connected_qdcg="2000",
+                       child_qualified_dividends="20000", reviewed=True)
+        w = r["line5_worksheet"]
+        self.assertEqual((r["line2"], r["line5"]), (Dec("3350.00"), Dec("16650.00")))
+        self.assertEqual((w["form"], w["6"], w["9"], w["13"], w["15"]),
+                         ("#2", Dec("2000.00"), Dec("18000.00"), Dec("1350.00"), Dec("16650.00")))

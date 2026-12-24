@@ -13,7 +13,9 @@ Qualified dividends and net capital gain (i8615 2025, read 2026-12-24, sha256 90
   capped at 1.000; line 8 adds the parent's and other children's amounts (entered); line 9 is the Qualified Dividends and
   Capital Gain Tax Worksheet on line 8 at the parent's status; the child's amounts on line 14 are the worksheet's lines 1 and 2
   less its last two lines, and line 15 and line 17 use the worksheet at the child's status.
-Refused (ValueError): the child itemized (line 2 and Line 5 Worksheet #2 not built); the Schedule D Tax Worksheet and Schedule J
+A child who itemized: line 2 is the larger of 1,350 plus the directly connected Schedule A line 17 amount and 2,700, and
+  Line 5 Worksheet #2 (line 2 over 2,700) or #3 takes the itemized deductions connected and not connected with the income.
+Refused (ValueError): the Schedule D Tax Worksheet and Schedule J
 routes (`worksheet_route`); Form 2555 filers; a parent's or child's status outside single/mfj/mfs/hoh/qss; negative amounts; an
 unreviewed input.
 Entered, not computed: line 1 (unearned income), line 4, line 6, line 7, line 10 (parent's tax net of AMT and special taxes), the
@@ -53,9 +55,28 @@ def _ratio(a, b):
     return min((a / b).quantize(R3, rounding="ROUND_HALF_UP"), Decimal("1.000"))
 
 
-def line5_worksheet(*, l1, l3, l5, qd, cg, child_standard_deduction=None, child_agi=None):
-    """i8615 2025 Line 5 Worksheet #1 (lines 3 and 5 equal) or #3 (line 5 less than line 3) for a child who
-    didn't itemize. Returns (worksheet, qualified dividends on line 5, net capital gain on line 5)."""
+def line5_worksheet(*, l1, l2, l3, l5, qd, cg, child_standard_deduction=None, child_agi=None, itemized=None):
+    """i8615 2025 Line 5 Worksheet #1 (line 2 2,700, lines 3 and 5 equal), #2 (line 2 over 2,700, lines 3
+    and 5 equal) or #3 (line 5 less than line 3). itemized: None for a child who didn't itemize, else
+    {"connected_qdcg": deductions directly connected with the qualified dividends and net capital gain
+    (worksheets #2 and #3 line 5), "not_connected": deductions not directly connected (#3 line 11)}.
+    Returns (worksheet, qualified dividends on line 5, net capital gain on line 5)."""
+    if l5 == l3 and l2 > Decimal("2700"):
+        w = {"form": "#2", "1": qd, "2": cg, "3": qd + cg}
+        w["4"] = (qd / w["3"]).quantize(R3, rounding="ROUND_HALF_UP") if w["3"] else ZERO
+        w["5"] = _a("itemized deductions connected with the dividends and gain", (itemized or {}).get("connected_qdcg", "0"))
+        w["6"] = (w["4"] * w["5"]).quantize(CENT, rounding="ROUND_HALF_UP")
+        w["7"] = w["5"] - w["6"]
+        w["8"] = w["2"] - w["7"]
+        w["9"] = w["1"] - w["6"]
+        w["10"] = l1
+        w["11"] = _ratio(qd, l1)
+        w["12"] = min(_ratio(cg, l1), Decimal("1.000") - w["11"])
+        w["13"] = (Decimal("1350") * w["11"]).quantize(CENT, rounding="ROUND_HALF_UP")
+        w["14"] = (Decimal("1350") * w["12"]).quantize(CENT, rounding="ROUND_HALF_UP")
+        w["15"] = min(max(w["9"] - w["13"], ZERO), l5)
+        w["16"] = min(max(w["8"] - w["14"], ZERO), l5 - w["15"])
+        return w, w["15"], w["16"]
     if l5 == l3:
         w = {"form": "#1", "1": qd, "2": cg, "3": l1, "4": _ratio(qd, l1), "5": _ratio(cg, l1)}
         w["6"] = (Decimal("2700") * w["4"]).quantize(CENT, rounding="ROUND_HALF_UP")
@@ -63,14 +84,17 @@ def line5_worksheet(*, l1, l3, l5, qd, cg, child_standard_deduction=None, child_
         w["8"] = min(max(w["1"] - w["6"], ZERO), l5)
         w["9"] = min(max(w["2"] - w["7"], ZERO), l5 - w["8"])
         return w, w["8"], w["9"]
-    if child_standard_deduction in (None, "") or child_agi in (None, ""):
+    if (itemized is None and child_standard_deduction in (None, "")) or child_agi in (None, ""):
         raise ValueError("Form 8615 Line 5 Worksheet #3 needs the child's standard deduction and AGI.")
     w = {"form": "#3", "1": qd, "2": cg, "3": qd + cg}
     w["4"] = _ratio(qd, w["3"])
-    w["5"] = w["6"] = w["7"] = ZERO
-    w["8"], w["9"] = w["2"], w["1"]
+    w["5"] = _a("itemized deductions connected with line 3", itemized.get("connected_qdcg", "0")) if itemized else ZERO
+    w["6"] = (w["4"] * w["5"]).quantize(CENT, rounding="ROUND_HALF_UP")
+    w["7"] = w["5"] - w["6"]
+    w["8"], w["9"] = w["2"] - w["7"], w["1"] - w["6"]
     w["10"] = ZERO
-    w["11"] = _a("child's standard deduction", child_standard_deduction)
+    w["11"] = (_a("itemized deductions not directly connected", itemized.get("not_connected", "0")) if itemized
+               else _a("child's standard deduction", child_standard_deduction))
     w["12"] = w["10"] + w["11"]
     w["13"] = _a("child's AGI", child_agi)
     w["14"] = _ratio(w["3"], w["13"])
@@ -86,11 +110,10 @@ def kiddie_tax(*, unearned_income, child_taxable_income, parent_taxable_income, 
                parent_tax_line10, parent_status, child_status, child_itemized=False, worksheet_route=False,
                form_2555=False, reviewed, child_qualified_dividends="0", child_net_capital_gain="0",
                parent_qualified_dividends="0", parent_net_capital_gain="0", other_children_qualified_dividends="0",
-               other_children_net_capital_gain="0", child_standard_deduction=None, child_agi=None):
+               other_children_net_capital_gain="0", child_standard_deduction=None, child_agi=None,
+               directly_connected_itemized="0", itemized_connected_qdcg="0", itemized_not_connected="0"):
     if reviewed is not True:
         raise ValueError("Form 8615 requires an explicitly reviewed input set.")
-    if child_itemized:
-        raise ValueError("Form 8615 line 2 for a child who itemized is not built.")
     if worksheet_route:
         raise ValueError("Form 8615 'check here' routes through the Schedule D Tax Worksheet or Schedule J are not built.")
     if form_2555:
@@ -99,7 +122,11 @@ def kiddie_tax(*, unearned_income, child_taxable_income, parent_taxable_income, 
         if s not in STATUSES:
             raise ValueError("Form 8615 filing status must be single, mfj, mfs, hoh or qss.")
     l1 = _a("line 1", unearned_income)
+    # Line 2: 2,700, or for a child who itemized the larger of 1,350 plus the Schedule A line 17 amount
+    # directly connected with the unearned income, and 2,700 (i8615 2025, Line 2).
     l2 = Decimal("2700.00")
+    if child_itemized:
+        l2 = max(Decimal("1350.00") + _a("directly connected itemized deductions", directly_connected_itemized), l2)
     l3 = l1 - l2
     r = {"line1": l1, "line2": l2, "line3": max(ZERO, l3)}
     if l3 <= 0:
@@ -121,8 +148,10 @@ def kiddie_tax(*, unearned_income, child_taxable_income, parent_taxable_income, 
                 _a("other children's net capital gain", other_children_net_capital_gain))
     q5 = g5 = ZERO
     if cqd or ccg:
-        w5, q5, g5 = line5_worksheet(l1=l1, l3=l3, l5=l5, qd=cqd, cg=ccg,
-                                     child_standard_deduction=child_standard_deduction, child_agi=child_agi)
+        w5, q5, g5 = line5_worksheet(l1=l1, l2=l2, l3=l3, l5=l5, qd=cqd, cg=ccg,
+                                     child_standard_deduction=child_standard_deduction, child_agi=child_agi,
+                                     itemized=({"connected_qdcg": itemized_connected_qdcg,
+                                                "not_connected": itemized_not_connected} if child_itemized else None))
         r["line5_worksheet"] = w5
     l6, l7 = _a("line 6", parent_taxable_income), _a("line 7", other_children_line5)
     l8 = l5 + l6 + l7

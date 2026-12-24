@@ -545,9 +545,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                          "qualified_dividends_capital_gain_tax_worksheet"),
               "Form 8615 with the Schedule D Tax Worksheet or a Form 4952 election needs its worksheet routes, "
               "which aren't built; refused.")
-        _need(not itemized, "Form 8615 for a child who itemized isn't built; refused.")
         _need(not ({"child_taxable_income", "child_status", "child_qualified_dividends", "child_net_capital_gain",
-                    "child_agi", "child_standard_deduction"} & set(kiddie_tax)),
+                    "child_agi", "child_standard_deduction", "child_itemized"} & set(kiddie_tax)),
               "Form 8615 line 4, the child's status, AGI, standard deduction, qualified dividends and net "
               "capital gain come from this return; don't enter them.")
         child_qd = usd(qdiv) if method != "tax_table_or_tax_computation_worksheet" else "0"
@@ -555,7 +554,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         try:
             f8615 = form8615_kiddie_tax(child_taxable_income=usd(line15), child_status=filing_status,
                                         child_qualified_dividends=child_qd, child_net_capital_gain=child_cg,
-                                        child_agi=usd(agi), child_standard_deduction=entered["12e"],
+                                        child_agi=usd(agi), child_itemized=bool(itemized),
+                                        child_standard_deduction=None if itemized else entered["12e"],
                                         **kiddie_tax)
         except (TypeError, ValueError) as exc:
             raise FromDataError(f"Form 8615: {exc}") from None
