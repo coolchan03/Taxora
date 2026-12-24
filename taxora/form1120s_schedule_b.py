@@ -138,7 +138,7 @@ def compute(answers, *, shareholder_kinds, total_receipts, total_assets, end_sha
     out["3"] = any(kind != "individual" for kind in shareholder_kinds)
     if out["3"]:
         open_items.append("Schedule B question 3 is Yes (a shareholder isn't an individual), so attach "
-                          "Schedule B-1, which isn't built in this return path.")
+                          "Schedule B-1 (the Form 1120-S return fills it from K-1 items F2 and F3).")
 
     rows_a = []
     for i, row in enumerate(_rows(answers, "4a", ROW_4A), 1):

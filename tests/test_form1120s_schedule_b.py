@@ -109,3 +109,22 @@ class Refused(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScheduleB1(unittest.TestCase):
+    """Schedule B-1 (Form 1120-S) (Rev. 12-2020) rows from items F2 and F3."""
+
+    def test_rows_in_the_return(self):
+        q = ats5()
+        q["shareholders"]["SH5"]["kind"] = "grantor_trust"
+        q["shareholders"]["SH5"]["beneficial_owner"] = {"name": "Grantor Person", "tin": "000-00-0009"}
+        r = build(q)
+        self.assertTrue(r["schedule_b"]["3"])
+        self.assertEqual(r["schedule_b1"], [{"shareholder": "SH5", "a": q["shareholders"]["SH5"]["name"],
+                                             "b": q["shareholders"]["SH5"]["tin"], "c": "Grantor trust",
+                                             "d": {"name": "Grantor Person", "tin": "000-00-0009"}}])
+        self.assertFalse(any("Schedule B-1" in item for item in r["open_items"]))
+        q["shareholders"]["SH5"]["beneficial_owner"]["tin"] = "00-0000009"
+        with self.assertRaisesRegex(WorkpaperError, "SSN"):
+            build(q)
+        self.assertIsNone(build(ats5())["schedule_b1"])

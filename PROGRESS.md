@@ -2142,3 +2142,4 @@ Where to pick up:
 - Kansas K-41 `tax()` now checks the state switch (the activation test failed after the merge).
 - No existing tests changed.
 - Schedule K-2/K-3 (Form 1120-S) Part I check boxes and Parts III Sections 1-2, IV, V, VI and VII joined to the Form 1120-S return through the Form 1065 modules (same printed layouts).
+- Schedule B-1 (Form 1120-S) filled from K-1 items F2 and F3 when Schedule B question 3 is Yes.
