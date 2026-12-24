@@ -17,9 +17,11 @@ Insurance Deduction and PTC", pages 47-55.
   Simplified method (pages 55-56): Steps 1-3 as above once, then Step 4 the final Form 8962 on the Step 3 deduction.
     By default the iterative method is tried first and the simplified method is used when it doesn't settle (the
     percentage steps of Table 2 can make it swing between two values, as the Step 6 caution allows for).
+Special instructions (pages 56-58): the student loan interest deduction alone (special_deductions "student_loan", with
+Worksheet Y when Worksheet X was completed).
 Refused: more than one trade or business, nonspecified premiums (Worksheet P / Form 7206), an S corporation, Form 2555, the
-special instructions (passive rental losses, an IRA deduction while covered by a plan, Form 8815, student loan interest;
-special_deductions must be False), Form 8962 Part IV or V and the annual calculation.
+other special instructions (passive rental losses, an IRA deduction while covered by a plan, Form 8815, more than one
+deduction and Worksheet Z), Form 8962 Part IV or V and the annual calculation.
 """
 from decimal import Decimal
 
@@ -66,7 +68,7 @@ def _repayment_limit(household, fpl, w19, single, w2):
     return w2, x
 
 
-def iterative(*, se, method="iterative_then_simplified", **kwargs):
+def iterative(*, se, method="iterative_then_simplified", _start=None, _second_round=False, **kwargs):
     """Run form1040_from_data with the self-employed health insurance deduction (Schedule 1 line 17) and Form 8962 settled
     together by the Pub. 974 Iterative Calculation Method. `se`: specified_premiums (Worksheet W line 1), aptc_attributable
     (line 2), business_income (line 4), sep_line16 (the business's Schedule 1 line 16 amount, default 0), specified_months
@@ -76,9 +78,10 @@ def iterative(*, se, method="iterative_then_simplified", **kwargs):
                                           "specified_months", "special_deductions", "one_business"},
           "se takes specified_premiums, aptc_attributable, business_income, sep_line16, specified_months, "
           "special_deductions and one_business.")
-    _need(se.get("special_deductions") is False,
-          "the special instructions (passive rental losses, IRA deduction while covered, Form 8815, student loan "
-          "interest) aren't built; set special_deductions False only when none applies.")
+    special = se.get("special_deductions")
+    _need(special in (False, "student_loan"),
+          "special_deductions is False, or \"student_loan\" for the student loan interest deduction (the special "
+          "instructions for passive rental losses, an IRA deduction while covered and Form 8815 aren't built).")
     _need(se.get("one_business", True) is True, "more than one trade or business isn't built.")
     _need(kwargs.get("tax_year", 2025) == 2025, "built for 2025 only.")
     ptc = kwargs.get("premium_tax_credit")
@@ -88,9 +91,15 @@ def iterative(*, se, method="iterative_then_simplified", **kwargs):
     s1 = kwargs.get("schedule1") or {}
     _need("17" not in (s1.get("part2") or {}) and "se_health" not in (s1.get("options") or {}),
           "leave Schedule 1 line 17 to this method.")
-    for k in ("20", "21"):
-        _need(not _m((s1.get("part2") or {}).get(k, "0")) and not (s1.get("options") or {}).get({"20": "ira", "21": "student_loan"}[k]),
-              "an IRA or student loan interest deduction needs the special instructions, which aren't built.")
+    _need(not _m((s1.get("part2") or {}).get("20", "0")) and not (s1.get("options") or {}).get("ira"),
+          "an IRA deduction needs the special instructions, which aren't built.")
+    _need(_second_round or not _m((s1.get("part2") or {}).get("21", "0")),
+          "give student loan interest as schedule1 options['student_loan'] (figured here), not as line 21.")
+    sl_option = (s1.get("options") or {}).get("student_loan")
+    _need((special == "student_loan") == bool(sl_option),
+          "special_deductions \"student_loan\" goes with schedule1 options['student_loan'], and only with it.")
+    if special == "student_loan":
+        return _with_student_loan(se, method, kwargs, sl_option)
     months = se.get("specified_months")
     _need(isinstance(months, (list, tuple)) and months and all(type(m) is int and 1 <= m <= 12 for m in months)
           and len(set(months)) == len(months), "specified_months lists the months (1-12) with specified premiums.")
@@ -136,6 +145,8 @@ def iterative(*, se, method="iterative_then_simplified", **kwargs):
         x["30"] = min(x["28"], w["15"])
         x["31"] = x["5"] + x["30"]
         start, cap = x["31"], x["30"]
+    if _start is not None:
+        start, cap = _start          # Worksheet Y line 22 and line 20 (special instructions)
 
     rows_a = [_m(r["a"]) for r in ptc["months"]]
     enrolled = sum(1 for a in rows_a if a > 0)
@@ -187,4 +198,55 @@ def _simplified(kwargs, start, deduction, base):
     final = _run(kwargs, d)
     final["trace"]["pub974"] = dict(base, method="simplified", step1_deduction=start, step2_ptc=ptc2,
                                     line17=d + base["worksheet_w"]["14"])
+    return final
+
+
+def _strip_student_loan(kwargs, line21=None):
+    kw = dict(kwargs)
+    s1 = dict(kw.get("schedule1") or {})
+    opts = dict(s1.get("options") or {})
+    opts.pop("student_loan", None)
+    s1["options"] = opts
+    if line21 is not None:
+        s1["part2"] = dict(s1.get("part2") or {}, **{"21": f"{line21:.2f}"})
+    kw["schedule1"] = s1
+    return kw
+
+
+def _with_student_loan(se, method, kwargs, sl_option):
+    """Pub. 974 (2025) "Special Instructions for Self-Employed Individuals Who Claim Certain Deductions/Exclusions", for
+    the student loan interest deduction alone: (1) the method without it (the iterative method through Step 6, or the
+    simplified method through Step 3); (2) the deduction figured with that self-employed health insurance deduction;
+    (4) with Worksheet X, Worksheet Y (lines 1-22) and the method again from line 22, or (5) without it, the method
+    again; the student loan deduction stays in AGI, modified AGI and household income. Refused: an interim Form 8962
+    line 5 of 400 or more (the "400" entry isn't built)."""
+    se0 = dict(se, special_deductions=False)
+    first = iterative(se=se0, method=method, **_strip_student_loan(kwargs))
+    _need(first["trace"]["form8962"].get("line5", 0) < 400,
+          "an interim Form 8962 line 5 of 400 or more needs the \"400\" entry, which isn't built.")
+    p = first["trace"]["pub974"]
+    d1 = p["steps"][-1]["next_deduction"] if p["method"] == "iterative" else p["line17"]
+    probe = _run(dict(kwargs), d1)
+    line21 = _m(probe["trace"]["schedule1"]["lines"]["21"])
+    w, x = p["worksheet_w"], p["worksheet_x"]
+    kw = _strip_student_loan(kwargs, line21)
+    if x is None:
+        final = iterative(se=se0, method=method, _second_round=True, **kw)
+        final["trace"]["pub974"].update(special="student_loan", first_round_deduction=d1, student_loan_deduction=line21)
+        return final
+    y = {"1": x["14"], "2": line21}
+    y["3"] = y["1"] - y["2"]
+    fpl = poverty_line(kw["premium_tax_credit"]["family_size"], kw["premium_tax_credit"]["region"])
+    y["14"], y["steps"] = _repayment_limit(y["3"], fpl, w["19"], kw["filing_status"] == "single", w["2"])
+    y["15"] = x["6"]
+    y["16"] = y["14"] + y["15"]
+    y["17"] = w["1"]
+    y["18"] = min(y["16"], y["17"])
+    y["19"] = w["15"]
+    y["20"] = min(y["18"], y["19"])
+    y["21"] = x["5"]
+    y["22"] = y["20"] + y["21"]
+    final = iterative(se=se0, method=method, _start=(y["22"], y["20"]), _second_round=True, **kw)
+    final["trace"]["pub974"].update(special="student_loan", first_round_deduction=d1, student_loan_deduction=line21,
+                                    worksheet_y=y)
     return final
