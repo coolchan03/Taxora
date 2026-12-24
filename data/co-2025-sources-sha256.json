@@ -72,6 +72,18 @@
       "url": "https://tax.colorado.gov/sites/tax/files/documents/DR0105_2025.pdf",
       "bytes": 367335,
       "sha256": "db4a71e681dd83cbcaab9998bc1f9b52af367413b779248bd60789edaeb29a18"
+    },
+    {
+      "file": "DR0204_2025.pdf",
+      "url": "https://tax.colorado.gov/sites/tax/files/documents/DR0204_2025.pdf",
+      "bytes": 152246,
+      "sha256": "9027688e12dfe977c6bfe08f09a8bed759ed3391ad56e812d99473a1989111d5"
+    },
+    {
+      "file": "Individual_Income_Tax_Guide_January_2026.pdf",
+      "url": "https://tax.colorado.gov/sites/default/files/documents/Individual_Income_Tax_Guide_January_2026.pdf",
+      "bytes": 3209876,
+      "sha256": "9a7c0c7b732b76299deb4b0e8ba9fe8b955ca2691c01a4e38dd2bf3a193daaa7"
     }
   ]
 }
