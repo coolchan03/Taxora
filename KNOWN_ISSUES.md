@@ -739,6 +739,13 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     left out because the instructions disagree: "Basis Adjustment on Recapture" says energy property
     basis goes up by 50% of the recapture and carryforward reduction, but Example 1 (an energy credit)
     raises basis by the full $60,000 ($21,600 + $38,400). A reviewer should say which governs.
+    (u) Form 8916-A (Rev. November 2019), `taxora/form8916a.py`: Parts I-III with their totals, tied to
+    Schedule M-3 Part II lines 11 and 15 and the interest expense line (Part III line 27 for Form 1065,
+    line 26 for Form 1120-S; the 1120-S instructions' heading says line 26 and their sentence says line
+    27, the 1065 number). Joined to both returns as `form_8916a`; with Parts II and III and total assets
+    of $50 million or more and no Form 8916-A, an open item asks for it. IRS ATS 1120-S scenario 7's
+    Parts II and III check; its Part I lines add to -1,859,214,992 but it prints -1,859,214,922 on line 8
+    and -1,860,100,750 on Schedule M-3 line 15, so Part I isn't checked against it.
 
 S-2. **Partnership niche items (checklist 5.4, 5.6, 5.7): stopped partway on 2026-12-17.** Alex
     asked to merge the personal work and do the niche items, then asked to save everything and stop.
