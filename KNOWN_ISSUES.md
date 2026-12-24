@@ -687,7 +687,14 @@ P5. **Schedules H, J and R (Form 1040), started 2026-12-24.** Schedule R (credit
     (Pub. 926 family and under-18 rules), the quarterly $1,000 test across 2024 and 2025, state
     experience rates and contributions, late contributions and each credit reduction state's
     FUTA wages. Not covered: fiscal year filers, Puerto Rico employers, Part IV, and Schedule H
-    on Forms 1040-NR, 1040-SS and 1041. Schedule J: next in this track.
+    on Forms 1040-NR, 1040-SS and 1041. Schedule J (farm income averaging) is built in
+    `taxora/schedule_j_2025.py` (4 tests): lines 1-23 with the 2022-2024 Tax Rate Schedules and
+    each base year's Qualified Dividends and Capital Gain Tax Worksheet printed in i1040sj 2025.
+    Refused: capital gain in the elected farm income (lines 2b and 2c and their allocation),
+    base-year amounts that are zero or less (the Taxable Income Worksheets for NOL years), Form
+    2555 and base years that needed the Schedule D Tax Worksheet. Line 6 is rounded to cents (no
+    rule given). Not wired into `form1040_from_data`: Form 6251 has its own rules for Schedule J
+    filers that aren't built, so pass Schedule J line 23 as the line 16 override for now.
 
 ## Estate and gift track (2026-12-17)
 E-1. **Form 709 Schedule A Part 4 (gifts to non-spouse donees) is built** in `taxora/form709_schedule_a_part4.py` (lines 1-3, 8-11; 7 tests), feeding Part II (`taxora/form709_tax.py`). Verified against f709--2025 and i709--2025 (annual exclusion $19,000; credit 5,541,800; exclusion 13,990,000; Table for Computing Gift Tax matches the printed table). Open: marital deduction (lines 4-6, unlimited spouse rules), charitable deduction (line 7), split gifts, QTIP, GST tax (Schedule D; line 10 must be 0), Schedule B prior periods, Schedule C/D, and the printed form.
