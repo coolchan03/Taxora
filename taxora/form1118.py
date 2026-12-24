@@ -212,14 +212,20 @@ def compute(data):
                 raise ValueError("Form 1118 951A category: excess taxes aren't carried back or over (section 904(c)); "
                                  "give schedule_k None and line 5 as 0.")
             carry_schedule = None
-        else:
-            carry_schedule = form1118_schedule_k.compute(
-                row["schedule_k"], current_year_foreign_taxes=current_taxes, line11_limitation=line11)
         oil_gas_carry = sched_i["to_schedule_b_line5"] if sched_i is not None else ZERO
         if code == "951A" and oil_gas_carry:
             raise ValueError("Form 1118 951A category: no carryover goes on line 5 (section 904(c)).")
-        if carry_schedule is not None and carry != carry_schedule["schedule_b_line5"] + oil_gas_carry:
-            raise ValueError("Form 1118 Schedule B line 5 must match Schedule K carryover use plus Schedule I "
+        if code != "951A":
+            # Schedule I Part III line 2: section 907(f) applies before section 904(c), so the oil and gas
+            # carryover takes the room under line 11 first and Schedule K uses what is left.
+            oil_gas_used = min(oil_gas_carry, max(line11 - current_taxes, ZERO))
+            carry_schedule = form1118_schedule_k.compute(
+                row["schedule_k"], current_year_foreign_taxes=current_taxes + oil_gas_used,
+                line11_limitation=line11)
+        # i1118 Schedule B line 5: "the sum of any carryover of foreign taxes (from Schedule K, line 3, column
+        # (xiv), and from Schedule I, Part III, line 3)"; line 14 then caps the total at the limitation.
+        if carry_schedule is not None and carry != carry_schedule["line3_total"] + oil_gas_carry:
+            raise ValueError("Form 1118 Schedule B line 5 must equal Schedule K line 3 column (xiv) plus Schedule I "
                              "Part III line 3.")
         total_taxes = current_taxes + carry
         line13 = line11 + increase

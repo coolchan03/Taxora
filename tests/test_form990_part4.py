@@ -40,7 +40,13 @@ class Part4Tests(unittest.TestCase):
 
     def test_grant_thresholds_are_more_than(self):
         self.assertFalse(run(amounts={"1": "5000.00"})["answers"]["21"])
-        self.assertTrue(run(amounts={"1": "5000.01"})["answers"]["21"])
+        self.assertTrue(run({"21": True}, amounts={"1": "5000.01"})["answers"]["21"])
+        # Two $4,000 grants total 8,000 but no recipient got more than $5,000 (i990 line 21).
+        self.assertFalse(run({"21": False}, amounts={"1": "8000.00"})["answers"]["21"])
+        with self.assertRaisesRegex(ValueError, "line 21"):
+            run(amounts={"1": "8000.00"})
+        with self.assertRaisesRegex(ValueError, "line 15"):
+            run({"15": True}, amounts={"3_foreign_orgs": "5000.00"})
 
     def test_fundraising_fee_and_event_thresholds(self):
         self.assertTrue(run(amounts={"6": "10000.00", "11e": "5000.01"})["answers"]["17"])

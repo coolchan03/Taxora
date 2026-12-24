@@ -25,7 +25,7 @@ PART3 = {"mission": "Teaching music to children.", "line2": False, "line3": Fals
 
 def build(**kw):
     args = dict(
-        core=CORE, part3_inputs=PART3, part4_answers={**{k: False for k in ANSWER_LINES}, "1": True},
+        core=CORE, part3_inputs=PART3, part4_answers={**{k: False for k in ANSWER_LINES}, "1": True, "21": True},
         part9_line3_foreign_orgs="0", part9_line3_foreign_individuals="0",
         part5_inputs={"answers": {**{k: False for k in PART5_ALWAYS}, "2b": True}, "line1a": 0, "line1b": 0,
                       "line2a": 2, "unrelated_gross_income": "0"},
@@ -80,7 +80,7 @@ class Form990ReturnTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "line 3"):
             build(part9_line3_foreign_orgs="1.00")
         with self.assertRaisesRegex(ValueError, "line 23"):
-            build(part4_answers={**{k: False for k in ANSWER_LINES}, "1": True, "23": True})
+            build(part4_answers={**{k: False for k in ANSWER_LINES}, "1": True, "21": True, "23": True})
         with self.assertRaises(ValueError):  # Part VI line 19 explanation left out
             build(schedule_o_entries=SCHEDULE_O[:3])
         with self.assertRaises(ValueError):
@@ -129,10 +129,20 @@ class Form990MoreScheduleTests(unittest.TestCase):
     def test_schedule_l_uses_part_x(self):
         # Part X column (B) lines 5, 6 and 22 are 0 in the core case, so a loan balance can't be reported.
         ok = build(schedules={"L": {"loans": []}})
+        self.assertFalse(ok["part4"]["answers"]["26"])
         self.assertEqual(ok["schedules"]["L"]["II_total_balance"], D("0.00"))
         with self.assertRaises(ValueError):
             build(schedules={"L": {"loans": [{"name": "Officer", "original": "5000", "balance": "4000",
                                               "owed_to_organization": True}]}})
+
+    def test_schedule_h_total_expense_leaves_out_bad_debt(self):
+        # Part IX line 25 (A) less 1,000 bad debt plus 500 joint venture share; one row's (e) over that total.
+        rows = {str(i): {"c": "7420" if i == 1 else "0", "d": "0"} for i in range(1, 10)}
+        out = build(schedules={"H_part2": {"rows": rows, "bad_debt_expense": "1000", "joint_venture_expense": "500"}})
+        # 74,700 - 1,000 + 500 = 74,200; 7,420 is 10.00% of it.
+        self.assertEqual(out["schedules"]["H_part2"][0]["1"]["f"], D("10.00"))
+        with self.assertRaises(ValueError):
+            build(schedules={"H_part2": {"rows": rows}})
 
     def test_schedule_r_part6_uses_assets_and_revenue(self):
         from tests.test_form990_schedule_r import ID

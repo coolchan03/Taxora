@@ -224,7 +224,7 @@ def _schedules(schedules, *, part1, p8, p9, p10, p4, foreign):
         out["M"] = sched_m(**s["M"], part8_line_1g=str(p8["1g"]), reviewed=True)
     if "L" in s:
         out["L"] = sched_l.schedule_l(**s["L"], part_x_lines={k: str(b[k]) for k in ("5", "6", "22")},
-                                      reviewed=True)
+                                      part2_required=p4["answers"]["26"], reviewed=True)
     if "L_part3" in s:
         out["L_part3"] = sched_l.part3(**s["L_part3"], reviewed=True)
     if "L_part4" in s:
@@ -251,7 +251,18 @@ def _schedules(schedules, *, part1, p8, p9, p10, p4, foreign):
         out["F_part4"] = sched_f.part4(**s["F_part4"], reviewed=True)
     for key, fn in (("H_part1", sched_h.part1_line7), ("H_part2", sched_h.part2)):
         if key in s:
-            out[key] = fn(**s[key], total_expense=str(p9["25"]["A"]), reviewed=True)
+            # i990sh Worksheets 1 and 3: Part IX line 25 column (A) less bad debt expense included there, plus the
+            # organization's share of joint venture expenses.
+            args = dict(s[key])
+            try:
+                bad_debt = _amt(f"{key} bad_debt_expense", args.pop("bad_debt_expense"))
+                joint = _amt(f"{key} joint_venture_expense", args.pop("joint_venture_expense"))
+            except KeyError:
+                raise ValueError(f"Form 990 {key} needs bad_debt_expense (in Part IX line 25) and "
+                                 "joint_venture_expense (0 if none) to figure the total expense.")
+            if bad_debt > p9["25"]["A"]:
+                raise ValueError(f"Form 990 {key}: bad debt expense can't be more than Part IX line 25.")
+            out[key] = fn(**args, total_expense=str(p9["25"]["A"] - bad_debt + joint), reviewed=True)
     if "R_part6" in s:
         out["R_part6"] = sched_r.part6(**s["R_part6"], total_assets=str(b["16"]), total_revenue=str(p8["12"]["A"]),
                                        reviewed=True)

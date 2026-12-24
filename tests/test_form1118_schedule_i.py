@@ -41,6 +41,22 @@ class ScheduleITests(unittest.TestCase):
                       schedule_g_reductions="0", carrybacks_carryovers="500")
         self.assertEqual(compute(request([ok]))["categories"][0]["line5"], D("500.00"))
 
+    def test_oil_gas_carryover_comes_before_schedule_k(self):
+        # Limitation 6,300 (30% of 21,000); current taxes 5,000 leave 1,300 of room. Schedule I lets 470 of its
+        # carryover in (Part III line 3), so Schedule K may use only 830 of its 1,000 and keeps 170.
+        from tests.test_form1118 import empty_schedule_k
+        k = empty_schedule_k()
+        k["opening_vintages"][9]["amount"] = "1000"
+        cat = category(taxes_paid_accrued="5000", schedule_k=k, carrybacks_carryovers="1470", schedule_g={},
+                       schedule_g_reductions="0",
+                       schedule_i={"rows": [row(**{"11": "1000"}), row(country="GB", **{"2": "0", "7": "2000",
+                                                                                        "11": "0"})],
+                                   "carryover": "500"})
+        out = compute(request([cat]))["categories"][0]
+        self.assertEqual((out["line5"], out["line14"]), (D("1470.00"), D("6300.00")))
+        self.assertEqual((out["schedule_k"]["line4_total"], out["schedule_k"]["line8_total"]),
+                         (D("-830.00"), D("170.00")))
+
     def test_refusals(self):
         for bad in ([], [{"id": "x"}], [row(**{"2": "-1"})]):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
