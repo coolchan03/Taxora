@@ -43,6 +43,7 @@ Sources: 2025 Forms 1040, 6252, 8889, 8995, 6251, 8863 and Schedule 8812 and the
 P.L. 119-21 for the standard deductions ($31,500 MFJ, $23,625 HOH, $15,750 single).
 """
 import unittest
+from decimal import Decimal
 
 from taxora.form1040_from_data import FromDataError, form1040_from_data
 from taxora.form8995a import form8995a
@@ -432,3 +433,37 @@ class DualStatusReturn(unittest.TestCase):
                 self.run_return(status)
         with self.assertRaises(FromDataError):
             self.run_return(overrides={"27a": "600"})
+
+
+class FarmIncomeAveraging(unittest.TestCase):
+    """Schedule J line 23 replaces the line 16 tax (i1040sj 2025)."""
+
+    BASE = {2022: {"filing_status": "single", "base": "20000", "tax": "2000"},
+            2023: {"filing_status": "single", "base": "20000", "tax": "2000"},
+            2024: {"filing_status": "single", "base": "20000", "tax": "2000"}}
+
+    def run_return(self, **extra):
+        lines = dict(ZERO, **{"1z": "75750", "12e": "15750", "25d": "0"})
+        return form1040_from_data(filing_status="single", itemized=False, lines=lines, **extra)
+
+    def test_line_16_is_schedule_j_line_23(self):
+        # Line 15 60,000, elected 30,000: line 3 30,000 (2025 Tax Table row 30,000-30,050: 3,365).
+        # Line 6 10,000; each base year 30,000: 2022 1,027.50 + 12% x 19,725 = 3,394.50; 2023
+        # 1,100 + 12% x 19,000 = 3,380; 2024 1,160 + 12% x 18,400 = 3,368. Line 17 13,507.50;
+        # less 6,000 of base-year tax: line 23 7,507.50, under the 8,120 Tax Table figure.
+        r = self.run_return(farm_averaging={"elected_farm_income": "30000", "base_years": self.BASE})
+        sj = r["trace"]["schedule_j"]
+        self.assertEqual(r["form1040"]["15"], "60000.00")
+        self.assertEqual((sj["4"], sj["8"], sj["12"], sj["16"]),
+                         (Decimal("3365.00"), Decimal("3394.50"), Decimal("3380.00"), Decimal("3368.00")))
+        self.assertEqual(r["form1040"]["16"], "7507.50")
+        self.assertEqual(r["trace"]["line16_method"], "schedule_j")
+        self.assertEqual(sj["regular_tax_2025"], Decimal("8120.00"))
+        self.assertTrue(sj["schedule_j_lower"])
+
+    def test_refusals(self):
+        with self.assertRaisesRegex(FromDataError, "come from this return"):
+            self.run_return(farm_averaging={"elected_farm_income": "30000", "base_years": self.BASE,
+                                            "taxable_income": "1"})
+        with self.assertRaisesRegex(FromDataError, "Schedule J: Line 2a"):
+            self.run_return(farm_averaging={"elected_farm_income": "90000", "base_years": self.BASE})

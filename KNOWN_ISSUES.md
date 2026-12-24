@@ -852,7 +852,7 @@ P3. **Schedule 1, Schedule SE and Form 8582: what the core run left out.**
     only; the QDCGT, Schedule D Tax Worksheet and Schedule J routes stay refused) and Form 4972
     (`lump_sum`, line 30 to line 16) and the Form 4952 line 4g election (`form4952`, line 16 through
     the Schedule D Tax Worksheet; refused with capital gain distributions but no Schedule D);
-    4 tests. Not wired, refused: Schedule J (pass its line 23 as the line 16 override), Form 2555, AMT foreign tax credit, NOL figured
+    4 tests. Schedule J is wired too (`farm_averaging`, 2026-12-24, 2 tests: its line 23 replaces the line 16 tax; refused with the Schedule D Tax Worksheet, a Form 4952 election or Form 8615, whose Schedule J routes aren't built). Not wired, refused: Form 2555, AMT foreign tax credit, NOL figured
     inside the new path (enter Schedule 1 line 8a, or use `chain(nol=...)`), Schedule SE (enter
     Schedule 1 line 15 and Schedule 2 line 4), and QBI trade amounts (entered as Form 8995 line 1c).
     *How to fix:* build Form 7206 from its 2025 instructions; add the Pub 590-A and
