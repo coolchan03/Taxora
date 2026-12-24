@@ -196,9 +196,13 @@ from that text with tests.
     sales, other partnerships, estates, trusts, REITs and RICs (entered), and collectibles from Forms
     4684, 6252, 6781 and 8824 (enter them in the line they reach). *Closes when:* those are carried
     from their own forms, with tests.
-21. **K-1 item M Yes, item N not zero, and item K3 checked** leave the return open: the
-    built-in gain statement, section 704(c) reporting in the return path and box 20 code X are
-    not wired in.
+21. **K-1 item M Yes, item N not zero, and item K3 checked.** Since 2026-12-24 the return takes
+    `k1_parts.item_m_statements` (each contributed property's date and built-in gain or loss, or a
+    date's totals for more than 10 properties, not netted; 2025 i1065 Item M) and
+    `k1_parts.box_20x_statements` (X* STMT with the aggregate ending balance of each partner's or
+    related person's payment obligations; i1065 box 20 code X, Example 1 reproduced). Item N stays
+    an entered amount; it is an open item only when the allocation lists no section 704(c)
+    property. Still open: the X* STMT line on the printed K-1 (UI-LATER).
 22. **CLOSED 2026-12-24: Schedules K-2 and K-3 (Form 1065) Parts I-XIII are built and join the
     return as `k2`** (see S-2, S-10 to S-12); printing them is UI work. Earlier note: Schedules K-2
     and K-3 were not built; when the domestic filing exception is not met, or not given, the return

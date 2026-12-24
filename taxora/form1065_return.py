@@ -119,10 +119,12 @@ def _k1_parts(q, head, result, item_l, open_items):
         open_items.append("Schedule K-1 Parts I and II (partnership and partner details, items A-N) are not given.")
         return None
     given = q["k1_parts"]
-    if type(given) is not dict or set(given) != {"partnership", "partners", "items_m_n"}:
+    if type(given) is not dict or not {"partnership", "partners", "items_m_n"} <= set(given) \
+            or set(given) - {"partnership", "partners", "items_m_n", "item_m_statements", "box_20x_statements"}:
         raise guided("Schedule K-1 (Form 1065)", "Parts I and II",
-            "k1_parts needs partnership, partners and items_m_n.",
-            "Give k1_parts with exactly the keys partnership, partners and items_m_n.")
+            "k1_parts needs partnership, partners and items_m_n (item_m_statements and box_20x_statements "
+            "are optional).",
+            "Give k1_parts with the keys partnership, partners and items_m_n, and only those optional keys.")
     model = k1_parts_1_2.parts_1_2(partnership=given["partnership"], partners=given["partners"])
     if model["part_i"]["A"] != head["items"]["D"]:
         raise guided("Schedule K-1 (Form 1065)", "item A",
@@ -154,6 +156,8 @@ def _k1_parts(q, head, result, item_l, open_items):
             "items_m_n is keyed by partner.",
             "Key items_m_n by the partner ids in the allocation workpaper, one entry per partner.")
     out = {}
+    m_statements = _item_m_statements(given.get("item_m_statements", {}), m_n)
+    x_statements = _box_20x_statements(given.get("box_20x_statements", {}), model)
     for pid, v in m_n.items():
         if type(v) is not dict or set(v) != {"M", "N"} or type(v["M"]) is not bool or \
                 type(v["N"]) is not dict or set(v["N"]) != {"beginning", "ending"}:
@@ -161,14 +165,120 @@ def _k1_parts(q, head, result, item_l, open_items):
                 "Items M and N need M (true or false) and N beginning and ending.",
                 "Give each items_m_n entry M as true or false and N with beginning and ending amounts.")
         n = {c: money(v["N"][c]) for c in ("beginning", "ending")}
-        if v["M"]:
-            open_items.append(f"Item M is Yes for {pid}; the built-in gain (loss) statement is not built.")
-        if any(n.values()):
-            open_items.append(f"Item N is not zero for {pid}; section 704(c) property is outside this path.")
+        if v["M"] and pid not in m_statements:
+            open_items.append(f"Item M is Yes for {pid}; give the built-in gain (loss) statement (item_m_statements).")
+        if any(n.values()) and not result.get("section_704c"):
+            open_items.append(f"Item N is not zero for {pid}, but the allocation lists no section 704(c) property; "
+                              "confirm the amount (revaluations count, Notice 2019-66).")
         out[pid] = {"M": v["M"], "N": {c: f"{n[c]:.2f}" for c in n}}
-    if any(r["K3"] for r in model["part_ii"]):
-        open_items.append("Item K3 is checked; box 20 code X is not built in the return path.")
-    return {"model": model, "items_m_n": out}
+    for r in model["part_ii"]:
+        if r["K3"] and r["partner_id"] not in x_statements:
+            open_items.append(f"Item K3 is checked for {r['partner_id']}; give the box 20 code X statement of "
+                              "payment obligations (box_20x_statements).")
+    return {"model": model, "items_m_n": out, "item_m_statements": m_statements, "box_20x_statements": x_statements}
+
+
+def _item_m_statements(given, m_n):
+    """Item M statements (2025 i1065, Item M): each property the partner contributed in the year with
+    its date and built-in gain or loss (fair market value less adjusted tax basis at contribution);
+    more than 10 properties on one date may be given as that date's count with total built-in gain
+    and total built-in loss, not netted."""
+    from datetime import date as _date
+    if type(given) is not dict or set(given) - set(m_n):
+        raise guided("Schedule K-1 (Form 1065)", "item M",
+            "item_m_statements is keyed by partner.",
+            "Key item_m_statements by partners listed in items_m_n.")
+    out = {}
+    for pid, rows_ in given.items():
+        if not m_n[pid].get("M"):
+            raise guided("Schedule K-1 (Form 1065)", "item M",
+                f"An item M statement for {pid} goes with item M answered Yes.",
+                f"Answer item M Yes for {pid}, or remove the statement.")
+        if type(rows_) is not list or not rows_:
+            raise guided("Schedule K-1 (Form 1065)", "item M",
+                f"The item M statement for {pid} lists at least one property or date.",
+                "List each contributed property, or each date's totals.")
+        lines, per_date = [], {}
+        for r in rows_:
+            if type(r) is not dict or r.get("date_contributed") is None:
+                raise guided("Schedule K-1 (Form 1065)", "item M",
+                    "Each item M row needs date_contributed.", "Give each row its contribution date.")
+            try:
+                day = _date.fromisoformat(r["date_contributed"])
+            except (TypeError, ValueError):
+                day = None
+            if day is None or day.year != 2025:
+                raise guided("Schedule K-1 (Form 1065)", "item M",
+                    "Item M covers property contributed during the 2025 tax year.",
+                    "Enter the contribution date as a 2025 YYYY-MM-DD date.")
+            if set(r) == {"date_contributed", "description", "fair_market_value", "adjusted_tax_basis"}:
+                if type(r["description"]) is not str or not r["description"].strip():
+                    raise guided("Schedule K-1 (Form 1065)", "item M",
+                        "Each contributed property needs its description.", "Describe the property.")
+                fmv, basis = money(str(r["fair_market_value"])), money(str(r["adjusted_tax_basis"]))
+                if fmv < ZERO or basis < ZERO:
+                    raise guided("Schedule K-1 (Form 1065)", "item M",
+                        "Fair market value and adjusted tax basis can't be negative.", "Enter zero or more.")
+                per_date[day] = per_date.get(day, 0) + 1
+                lines.append({"date_contributed": r["date_contributed"], "description": r["description"].strip(),
+                              "built_in_gain_loss": f"{fmv - basis:.2f}"})
+            elif set(r) == {"date_contributed", "count", "total_built_in_gain", "total_built_in_loss"}:
+                if type(r["count"]) is not int or isinstance(r["count"], bool) or r["count"] <= 10:
+                    raise guided("Schedule K-1 (Form 1065)", "item M",
+                        "Totals by date are allowed only for more than 10 properties contributed on that date.",
+                        "List each property, or give a count above 10.")
+                gain, loss = money(str(r["total_built_in_gain"])), money(str(r["total_built_in_loss"]))
+                if gain < ZERO or loss < ZERO:
+                    raise guided("Schedule K-1 (Form 1065)", "item M",
+                        "Give total built-in gain and total built-in loss as positive amounts, not netted.",
+                        "Enter both totals as zero or more.")
+                if day in per_date:
+                    raise guided("Schedule K-1 (Form 1065)", "item M",
+                        "A date given as totals can't also list properties one by one.",
+                        "Use either totals or a list for each date.")
+                per_date[day] = None
+                lines.append({"date_contributed": r["date_contributed"], "count": r["count"],
+                              "total_built_in_gain": f"{gain:.2f}", "total_built_in_loss": f"{loss:.2f}"})
+            else:
+                raise guided("Schedule K-1 (Form 1065)", "item M",
+                    "An item M row is a property (description, date, fair_market_value, adjusted_tax_basis) or a "
+                    "date's totals (date, count, total_built_in_gain, total_built_in_loss).",
+                    "Give each row one of those two shapes.")
+        out[pid] = lines
+    return out
+
+
+def _box_20x_statements(given, model):
+    """Box 20 code X (2025 i1065): when item K3 is checked, X* with STMT and a statement of the
+    aggregate ending balance of the partner's or a related person's payment obligations (Regs.
+    1.752-2(b)(1), recognized under 1.752-2(b)(3)(i)(A) and (B)), each obligation identified."""
+    checked = {r["partner_id"] for r in model["part_ii"] if r["K3"]}
+    if type(given) is not dict or set(given) - checked:
+        raise guided("Schedule K-1 (Form 1065)", "box 20 code X",
+            "A box 20 code X statement goes only with item K3 checked.",
+            "Key box_20x_statements by partners whose item K3 is checked.")
+    out = {}
+    for pid, rows_ in given.items():
+        if type(rows_) is not list or not rows_:
+            raise guided("Schedule K-1 (Form 1065)", "box 20 code X",
+                f"The box 20 code X statement for {pid} lists at least one payment obligation.",
+                "List each payment obligation with its ending balance.")
+        items, total = [], ZERO
+        for r in rows_:
+            if type(r) is not dict or set(r) != {"obligation", "obligor", "ending_balance"} \
+                    or r["obligor"] not in ("partner", "related_person") \
+                    or type(r["obligation"]) is not str or not r["obligation"].strip():
+                raise guided("Schedule K-1 (Form 1065)", "box 20 code X",
+                    "Each payment obligation needs obligation, obligor (partner or related_person) and ending_balance.",
+                    "Give each obligation exactly those entries.")
+            bal = money(str(r["ending_balance"]))
+            if bal < ZERO:
+                raise guided("Schedule K-1 (Form 1065)", "box 20 code X",
+                    "A payment obligation's ending balance can't be negative.", "Enter zero or more.")
+            total += bal
+            items.append({"obligation": r["obligation"].strip(), "obligor": r["obligor"], "ending_balance": f"{bal:.2f}"})
+        out[pid] = {"code": "X*", "amount": "STMT", "aggregate_ending_balance": f"{total:.2f}", "obligations": items}
+    return out
 
 
 def _self_employment(q, partners):
