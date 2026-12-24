@@ -1352,16 +1352,27 @@ V1-GASCH3. **Georgia Schedule 3 (Form 500) part-year/nonresident built** (`taxor
 V1-PRINT3. **Print gaps closed in pass 3:** Form 1120-S page 3 Schedule K lines 14a/14b boxes print from the computed K-2/K-3 exception result; Form 1065 page 1 header takes an optional print-only `header_print` keyword (2025: tax-year dates, split address, item K initial/final boxes, direct deposit). Still open: the Form 1065 return input dict `q` and the CLI do not carry `header_print`, so the reviewed return path cannot set those fields yet; general partner/preparer signatures and dates stay blank; the other item K boxes have no mapped key; Schedule B-1/B-2 templates; Schedule B 4a/4b rows past four have no statement page; print set duplex ordering and page numbers (D5); Form 1040 official page layout (D6).
 V1-REFUSE3. **Refusal pass 3** converted 247 plain `ValueError` sites in `__main__.py`, `hoa_pdf.py`, `form1041_return.py`, `form1065_chain.py`, `form1065_schedules.py`, `hoa_3800.py` and `form1120s_chain.py` to `diagnostics.refuse`. Audit: 4,930 sites, 721 structured, 1,918 plain ValueError, 2,291 other custom errors; 221 modules with plain refusals only. Next top plain modules: `state_ga_form500.py` 34, `hoa_form8611.py` 25, `k1_print.py` 25, `storage.py` 24, `ui_session.py` 24, `form1065_other_pass_through.py` 22, `form4136_vendor.py` 22, `state_al_form40.py` 22. The 2,291 custom `*Error` raises are a separate list, not yet converted.
 
-## 2026 form revisions used for tax year 2025 (UNVERIFIED FOR 2025)
+## Forms 8867, 5472, 8858, 8938 for tax year 2025 (resolved 2026-12-24)
 
-Owner decision: no 2025 revision of these forms is published by the IRS. For tax year 2025 they use the 2026 revision copies in `references/federal/irs/2026-reference` (sha256 matches the pins in `data/irs-v1-sources-sha256.json`, `usable_for_2025` false). Every output that uses one shows the header "2026 form revision used for tax year 2025 - unverified" and the coverage registry records it as partial. Do not file a 2025 return that uses these forms until each is checked against the 2025 revision (or the owner confirms the 2026 layout is the same for 2025).
+Earlier owner decision: while no 2025 revision was known, tax year 2025 used the 2026 revision copies
+with a "2026 form revision used for tax year 2025 - unverified" warning. Checked 2026-12-24 against
+irs.gov/pub/irs-prior: each form has an earlier continuous-use revision that the IRS used for 2025 returns
+(the next revision of each is dated November or December 2026), pinned in
+`data/irs-continuous-use-2025-pdf-sha256.json`:
 
-- **Form 8867** (paid preparer due diligence, earned income credit). Used by the 2025 Form 1040 EIC path when the credit is nonzero (`trace["unverified_forms"]`). No 8867 PDF is printed yet.
-- **Form 5472** (25% foreign-owned corporation). Used by Form 1120 Schedule K question 7 when the count is above zero (`schedule_k["unverified_forms"]`). No 5472 PDF is printed yet.
-- **Form 8858** (foreign disregarded entities and branches). Used by Form 1065 Schedule B line 13a when the count is above zero (model `unverified_forms`, preview header). No PDF is printed yet.
-- **Form 8938** (specified foreign financial assets). Used by Form 1065 Schedule B line 20 when Yes (model `unverified_forms`, preview header). No PDF is printed yet. The Form 1040 path has no foreign-asset input, so it does not use 8938 today.
+- **Form 8867** (Rev. November 2024) with its instructions (Rev. November 2025), which cover 2025 returns;
+  no November 2025 form was issued.
+- **Form 5472** (Rev. December 2023) with its instructions (Rev. December 2024): "Use with December 2023
+  revision of Form 5472".
+- **Form 8858** (Rev. December 2024) with its instructions (Rev. December 2024): "Use with the December
+  2024 revision of Form 8858".
+- **Form 8938** (Rev. November 2021) with its instructions (Rev. November 2021).
 
-Open for each: compare the 2026 layout and line numbers with the 2025 instructions and fix any differences; add the printed PDF with a field map only after that check.
+Taxora computes nothing inside these forms; the 2025 returns only count or flag them (Form 1040 EIC, Form
+1120 Schedule K question 7, Form 1065 Schedule B lines 13a and 20), so the warning is no longer shown and
+the coverage registry names the 2025 revision. Still open: no PDF of any of the four is printed and no
+field map exists (a print item); the Form 1040 path has no foreign-asset input for Form 8938. *How to fix
+if the owner prefers the old behavior:* put the forms back in `unsupported_forms.UNVERIFIED_2025`.
 
 ## 2026-12-22 Schedule 1 line 15 single-source guard
 - **Income chain Schedule SE join (new guard).** `taxora/individual_income.py` takes a reviewed Schedule SE result (`schedule_se`, `se_owner`) and makes its line 13 the only source of Schedule 1 line 15. Refused: a hand-entered line 15 (any route) and self-employment activity rows for the same person (double entry). Still open: the `individual_workpapers.py` dispatcher and `form1040_from_data` do not pass the SE result to the income chain, so a return built through them still uses payroll-derived line 15 until the caller joins it. Close by passing `schedule_se` and `se_owner` through those paths with a dispatcher digest pin and tests.

@@ -2333,3 +2333,11 @@ Where to pick up:
   thresholds, the standard deductions and the Schedule SE amounts. All six years match. The 2018 worksheet prints "Over $500.000"
   in Section A; Taxora's 500,000 is right. Parsing tests in tests/test_verify_prior_years_pdftotext.py; the
   PDF check runs when TAXORA_PRIOR_PDF_DIR is set.
+- Forms 8867, 5472, 8858 and 8938 for 2025: the IRS used earlier continuous-use revisions for 2025 returns
+  (8867 Rev. November 2024 with instructions Rev. November 2025; 5472 Rev. December 2023, whose December
+  2024 instructions say "Use with December 2023 revision"; 8858 Rev. December 2024; 8938 Rev. November 2021).
+  Pinned in data/irs-continuous-use-2025-pdf-sha256.json; `unsupported_forms.REVISIONS_2025` names them and
+  the coverage registry notes them. The "2026 revision used for 2025 - unverified" warning no longer shows
+  for 2025 (nothing inside these forms is computed). CHANGED TESTS: tests/test_unsupported_forms_2025.py now
+  checks the revisions and the absence of the warning; tests/test_unverified_print_warning.py runs the
+  warning machinery with sample entries.

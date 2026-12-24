@@ -279,9 +279,9 @@ def schedule_b(answers, question_10, tax_year=2025):
     model = {"answers": out, "attachments": attach,
              "partnership_representative_required": not out["33"], "source": source}
     unverified = []
-    if tax_year == 2025 and type(answers["13a"]) is int and answers["13a"] > 0:
+    if unsupported_forms.is_unverified_2025(tax_year, "8858") and type(answers["13a"]) is int and answers["13a"] > 0:
         unverified.append(unsupported_forms.warning("8858", "Schedule B line 13a"))
-    if tax_year == 2025 and answers["20"] is True:
+    if unsupported_forms.is_unverified_2025(tax_year, "8938") and answers["20"] is True:
         unverified.append(unsupported_forms.warning("8938", "Schedule B line 20"))
     if unverified:
         model["unverified_forms"] = unverified

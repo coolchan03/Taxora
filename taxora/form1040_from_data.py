@@ -1171,7 +1171,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                 eic_result = dict(eic_result, figured_inputs={k: usd(v) if type(v) is int else v for k, v in step.items()})
         line27a = _c(eic_result["credit"])
         trace["eic"] = eic_result
-        if tax_year == 2025 and line27a != 0:
+        if line27a != 0 and unsupported_forms.is_unverified_2025(tax_year, "8867"):
             trace["unverified_forms"] = [unsupported_forms.warning("8867", "Schedule EIC / line 27a")]
     line27a = override("27a", line27a)
 

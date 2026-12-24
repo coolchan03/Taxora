@@ -1,18 +1,45 @@
-"""Forms 8867, 5472, 8858 and 8938: no 2025 revision published by the IRS.
+"""Forms 8867, 5472, 8858 and 8938 for tax year 2025: the continuous-use revisions in force for 2025.
 
-Owner decision: for tax year 2025 these forms are computed and printed from the 2026 revision copies
-(references/federal/irs/2026-reference, hash-matched to the pins in data/irs-v1-sources-sha256.json,
-usable_for_2025 false). Every output that uses one carries a visible warning and is recorded as
-partial, not complete. The 2024 and 2026 paths are unchanged.
+Checked 2026-12-24 against irs.gov/pub/irs-prior (pins in data/irs-continuous-use-2025-pdf-sha256.json).
+None of these forms has a revision dated 2025, but each has an earlier continuous-use revision that the IRS
+used for 2025 returns; the next revision of each is dated November or December 2026:
+
+- Form 8867 (Rev. November 2024) with its instructions (Rev. November 2025), which cover 2025 returns;
+  no November 2025 form was issued.
+- Form 5472 (Rev. December 2023) with its instructions (Rev. December 2024), which say "Use with December
+  2023 revision of Form 5472".
+- Form 8858 (Rev. December 2024) with its instructions (Rev. December 2024), which say "Use with the
+  December 2024 revision of Form 8858".
+- Form 8938 (Rev. November 2021) with its instructions (Rev. November 2021).
+
+Earlier, by the owner's direction while no 2025 revision was known, tax year 2025 used the 2026 copies with
+an "unverified" warning. Taxora computes nothing inside these forms; the returns only count or flag them
+(Form 1040 EIC, Form 1120 Schedule K question 7, Form 1065 Schedule B lines 13a and 20), so with the 2025
+revisions identified no 2025 output carries the warning. The warning machinery stays for any form put
+back in UNVERIFIED_2025.
 """
 
 HEADER_WARNING = "2026 form revision used for tax year 2025 - unverified"
 
-UNVERIFIED_2025 = {
-    "8867": "Form 8867 (Paid Preparer's Due Diligence Checklist): 2026 revision used for 2025",
-    "5472": "Form 5472 (Foreign-Owned U.S. Corporation): 2026 revision used for 2025",
-    "8858": "Form 8858 (Foreign Disregarded Entities and Foreign Branches): 2026 revision used for 2025",
-    "8938": "Form 8938 (Specified Foreign Financial Assets): 2026 revision used for 2025",
+UNVERIFIED_2025 = {}
+
+REVISIONS_2025 = {
+    "8867": {"form": ("f8867--2024.pdf", "(Rev. November 2024)",
+                      "626b6c8da0305aebf218f2ec3ea5b99072fab19dff8d361d73bcf84508321fa3"),
+             "instructions": ("i8867--2025.pdf", "(Rev. November 2025)",
+                              "c37c22953050c106d7f5233f6e521fbca38949209f2c6657e4f133532e2ab623")},
+    "5472": {"form": ("f5472--2023.pdf", "(Rev. December 2023)",
+                      "7ac5b2c3ea1c1184cde04f52b6f2faa88d30124d8617beda350da1be5e0c2c1d"),
+             "instructions": ("i5472--2024.pdf", "(Rev. December 2024)",
+                              "a2493d8dd967b9ec085984d1e6123dc408522d1f03fe19c9acfe546e755b7ac3")},
+    "8858": {"form": ("f8858--2024.pdf", "(Rev. December 2024)",
+                      "a15554afc0f5e7ec13976e35b19b91357689c86b5e35210683c95ac64b9217c9"),
+             "instructions": ("i8858--2024.pdf", "(Rev. December 2024)",
+                              "9b2c161b142f222689eb96afd55731902122357e358672b2d513b1794c3c3b67")},
+    "8938": {"form": ("f8938--2021.pdf", "(Rev. November 2021)",
+                      "841fe09a3999c44080ef33f0e476aed45acc8c9e60f034ffdb7f27cf969601ef"),
+             "instructions": ("i8938--2021.pdf", "(Rev. November 2021)",
+                              "6c6a5317c4a5f561b7b96ea48747a340b3cada7406538cbbca899d9eef83d430")},
 }
 
 # Pinned 2026 reference copies (sha256 from data/irs-v1-sources-sha256.json; usable_for_2025 false).
