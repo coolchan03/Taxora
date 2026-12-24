@@ -111,7 +111,7 @@ def compute(data):
 
     categories, seen = [], set()
     for row in data["categories"]:
-        if type(row) is not dict or set(row) - {"schedule_c"} != CATEGORY_FIELDS or row["reviewed"] is not True:
+        if type(row) is not dict or set(row) - {"schedule_c", "schedule_e", "schedule_g"} != CATEGORY_FIELDS or row["reviewed"] is not True:
             raise ValueError("Each Form 1118 category must have all reviewed Schedule B amounts and source IDs.")
         code = row["code"]
         if type(code) is not str or code not in CATEGORIES:
@@ -147,13 +147,21 @@ def compute(data):
         paid = _amount("line 1a taxes paid or accrued", row["taxes_paid_accrued"])
         suspended = _amount("line 1b suspended taxes", row["taxes_suspended_909"])
         deemed = _amount("line 2 taxes deemed paid", row["taxes_deemed_paid"])
-        if "schedule_c" in row:
-            # f1118 Schedule C: "include the column 10 amount in column 3 of the line in Schedule B, Part I".
-            from taxora.form1118_deemed_paid import schedule_c
-            sched_c = schedule_c(row["schedule_c"])
-            if sched_c["total"] != deemed:
-                raise ValueError(f"Form 1118 {code} taxes deemed paid ({deemed}) must equal the Schedule C column 10 "
-                                 f"total ({sched_c['total']}); Schedule E amounts aren't built.")
+        from taxora.form1118_deemed_paid import schedule_c, schedule_e, schedule_g
+        sched_e = schedule_e(**row["schedule_e"]) if "schedule_e" in row else None
+        if "schedule_c" in row or sched_e is not None:
+            # f1118 Schedules C and E Part I: the Schedule C column 10 and Schedule E column 11 amounts go in
+            # Schedule B, Part I, column 3 (taxes deemed paid).
+            want = (schedule_c(row["schedule_c"])["total"] if "schedule_c" in row else ZERO) + (
+                sched_e["totals"]["11"] if sched_e else ZERO)
+            if want != deemed:
+                raise ValueError(f"Form 1118 {code} taxes deemed paid ({deemed}) must equal Schedule C column 10 plus "
+                                 f"Schedule E column 11 ({want}).")
+        if "schedule_g" in row:
+            sched_g = schedule_g(row["schedule_g"], schedule_e_result=sched_e)
+            if sched_g["total"] != _amount("line 3 Schedule G reductions", row["schedule_g_reductions"]):
+                raise ValueError(f"Form 1118 {code} Schedule G total ({sched_g['total']}) must equal Schedule B Part II "
+                                 "line 3.")
         reductions = _amount("line 3 Schedule G reductions", row["schedule_g_reductions"])
         reclass = _amount("line 4 high-tax reclassification", row["high_tax_reclass"], signed=True)
         carry = _amount("line 5 carryovers and carrybacks", row["carrybacks_carryovers"])

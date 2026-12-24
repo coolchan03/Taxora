@@ -84,3 +84,67 @@ def schedule_d(*, part1, gilti):
     c4 = (c3 * Decimal("0.80")).quantize(CENT, rounding=ROUND_HALF_UP)
     return {"part1": rows, "column5_total": c5_total, "column9_total": c9_total,
             "part2": {"1": g, "2": pct.quantize(SHOW, rounding=ROUND_HALF_UP), "3": c3, "4": c4}}
+
+
+def schedule_e(*, part1, part2=None):
+    """Schedule E (PTEP). part1 rows: {"reference_id", "column7", "column8", "column9", "column12",
+    "column13", "column14", "column15", "column16"}: column 10 = 9 / 7; column 11 = 8 x 10 (taxes deemed
+    paid under section 960(b)(1)); totals of columns 11-16. Column 11 goes in Schedule B Part I column 3,
+    column 14 in column 2(b)(1), columns 12 and 15 in Schedule G line F and 13 and 16 in line H.
+    part2 rows (lower-tier, section 960(b)(2)): {"reference_id", "column10", "column11", "column12"}:
+    column 13 = 12 / 10; column 14 = 11 x 13."""
+    if type(part1) is not list or not part1:
+        raise ValueError("Form 1118 Schedule E Part I needs at least one PTEP distribution line.")
+    keys1 = {"reference_id", "column7", "column8", "column9", "column12", "column13", "column14", "column15",
+             "column16"}
+    lines, totals = [], {str(c): ZERO for c in range(11, 17)}
+    for i, r in enumerate(part1, 1):
+        if type(r) is not dict or set(r) != keys1:
+            raise ValueError(f"Form 1118 Schedule E Part I line {i} needs " + ", ".join(sorted(keys1)) + ".")
+        c7 = _amt(f"Schedule E line {i} column 7", r["column7"], positive=True)
+        c8 = _amt(f"Schedule E line {i} column 8", r["column8"])
+        c9 = _amt(f"Schedule E line {i} column 9", r["column9"])
+        if c9 > c7:
+            raise ValueError(f"Form 1118 Schedule E line {i}: the distribution can't be more than the PTEP in the group.")
+        ratio = _ratio(c9, c7)
+        row = {"reference_id": r["reference_id"], "10": ratio.quantize(SHOW, rounding=ROUND_HALF_UP),
+               "11": (c8 * ratio).quantize(CENT, rounding=ROUND_HALF_UP)}
+        for c in ("12", "13", "14", "15", "16"):
+            row[c] = _amt(f"Schedule E line {i} column {c}", r["column" + c])
+        if row["12"] + row["13"] > row["11"]:
+            raise ValueError(f"Form 1118 Schedule E line {i}: columns 12 and 13 can't be more than column 11.")
+        if row["15"] + row["16"] > row["14"]:
+            raise ValueError(f"Form 1118 Schedule E line {i}: columns 15 and 16 can't be more than column 14.")
+        for c in totals:
+            totals[c] += row[c]
+        lines.append(row)
+    lower = []
+    for i, r in enumerate(part2 or [], 1):
+        if type(r) is not dict or set(r) != {"reference_id", "column10", "column11", "column12"}:
+            raise ValueError(f"Form 1118 Schedule E Part II line {i} needs reference_id, column10, column11 and column12.")
+        c10 = _amt(f"Schedule E Part II line {i} column 10", r["column10"], positive=True)
+        c12 = _amt(f"Schedule E Part II line {i} column 12", r["column12"])
+        if c12 > c10:
+            raise ValueError(f"Form 1118 Schedule E Part II line {i}: the distribution can't be more than the PTEP.")
+        ratio = _ratio(c12, c10)
+        lower.append({"reference_id": r["reference_id"], "13": ratio.quantize(SHOW, rounding=ROUND_HALF_UP),
+                      "14": (_amt(f"Schedule E Part II line {i} column 11", r["column11"]) * ratio)
+                      .quantize(CENT, rounding=ROUND_HALF_UP)})
+    return {"part1": lines, "totals": totals, "part2": lower}
+
+
+G_LINES = ("A", "B", "C", "D", "E", "F", "G", "H", "I")
+
+
+def schedule_g(lines, *, schedule_e_result=None):
+    """Schedule G Part I lines A-I and their total (to Schedule B Part II line 3). Lines F and H add the
+    Schedule E columns 12 + 15 and 13 + 16 when a Schedule E result is given."""
+    if type(lines) is not dict or set(lines) - set(G_LINES):
+        raise ValueError("Form 1118 Schedule G takes lines A through I.")
+    out = {k: _amt(f"Schedule G line {k}", lines.get(k, "0")) for k in G_LINES}
+    if schedule_e_result is not None:
+        t = schedule_e_result["totals"]
+        out["F"] += t["12"] + t["15"]
+        out["H"] += t["13"] + t["16"]
+    out["total"] = sum((out[k] for k in G_LINES), ZERO)
+    return out

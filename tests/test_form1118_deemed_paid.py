@@ -35,3 +35,19 @@ class DeemedPaidTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScheduleEGTests(unittest.TestCase):
+    def test_schedule_e_and_g(self):
+        from taxora.form1118_deemed_paid import schedule_e, schedule_g
+        # PTEP group 500,000 with 100,000 of taxes; 200,000 distributed: 0.4 -> 40,000 deemed paid; 2,000
+        # disallowed under 965(g) (col 12) and 1,000 withholding disallowed (col 15). Lower tier: 300,000 PTEP,
+        # 60,000 taxes, 150,000 distributed -> 30,000.
+        e = schedule_e(part1=[{"reference_id": "1", "column7": "500000", "column8": "100000", "column9": "200000",
+                               "column12": "2000", "column13": "0", "column14": "5000", "column15": "1000",
+                               "column16": "0"}],
+                       part2=[{"reference_id": "2", "column10": "300000", "column11": "60000", "column12": "150000"}])
+        self.assertEqual((e["part1"][0]["11"], e["totals"]["14"], e["part2"][0]["14"]),
+                         (D("40000.00"), D("5000.00"), D("30000.00")))
+        g = schedule_g({"A": "500", "F": "100"}, schedule_e_result=e)
+        self.assertEqual((g["F"], g["total"]), (D("3100.00"), D("3600.00")))
