@@ -14,6 +14,9 @@ One builder ties the existing pieces together and checks them against each other
     PTEP and AE&P, and Schedule K line 17c must equal the AE&P part (reported on Form 1099-DIV,
     not on Schedule K-1);
   - with `form_8990`, page 1 line 13 is limited by Form 8990 (`taxora/form1120s_interest.py`);
+  - with `schedule_d`, Schedule D (Form 1120-S) Parts I and II (`taxora/form1120s_schedule_d.py`):
+    Schedule K lines 7 and 8a must equal the portfolio part of Schedule D lines 7 and 15, and any
+    non-portfolio part must be Schedule K line 10 code S; lines 6 and 14 can't exceed page 1 line 23b;
   - when Form 4797 inputs are given, Schedule K line 9 must equal Form 4797 line 7 (2025 Form 4797
     line 7: "Partnerships and S corporations. Report the gain or (loss) following the instructions
     for ... Form 1120-S, Schedule K, line 9").
@@ -36,7 +39,7 @@ from taxora import form4562_amortization, form4797_part3
 from taxora.form1125e import THRESHOLD as RECEIPTS_1125E, total_receipts_1120s
 from taxora.individual_payroll import WorkpaperError, digest, usd, guided
 from taxora.money import money
-from taxora import form1120s_interest, k2_part2, k2_part3_taxes
+from taxora import form1120s_interest, form1120s_schedule_d, k2_part2, k2_part3_taxes
 from taxora import form8825 as form8825_module
 from taxora.scorp_allocation import ALL_LINES as ALLOCATED, _allocate, _weights, calculate
 
@@ -46,7 +49,7 @@ ROOT = {"header", "page1", "allocation", "schedule_k_other_lines", "schedule_m2"
 # "If 'Yes,' the corporation isn't required to complete Schedules L and M-1"); total_assets_end
 # then gives item F.
 OPTIONAL = {"schedule_l", "schedule_m1", "total_assets_end", "whole_dollars", "coded_items", "sources", "schedule_b", "k2k3", "form_8990", "k2", "form8825",
-            "form4562_amortization", "form4797_part3"}
+            "form4562_amortization", "form4797_part3", "schedule_d"}
 OTHER_LINES = ("3a", "3b", "17c")
 SIGNED_OTHER = {"3a"}
 # Allocation workpaper line -> Schedule K line, and -> K-1 box. Every other Schedule K line
@@ -405,6 +408,24 @@ def build(q, *, tax_year=2025):
                           "brings total receipts to $500,000, which calls for Form 1125-E; Form 8825 isn't joined "
                           "to this return yet.")
     coded = _coded_items(q.get("coded_items", {}), k)
+    schedule_d = None
+    if "schedule_d" in q:
+        schedule_d = form1120s_schedule_d.calculate(q["schedule_d"], line23b=page1["23b"])
+        for line in ("7", "8a"):
+            if schedule_d["schedule_k"][line] != k[line]:
+                raise guided("Schedule K (Form 1120-S)", line,
+                    f"Schedule K line {line} ({k[line]}) does not equal the portfolio part of Schedule D "
+                    f"line {'7' if line == '7' else '15'} ({schedule_d['schedule_k'][line]}).",
+                    f"Make the allocation's line {line} equal Schedule D, or correct the non-portfolio part.")
+        code_s = schedule_d["schedule_k"]["10_code_S"]
+        if code_s != ZERO and coded.get("10", {}).get("S", ZERO) != code_s:
+            raise guided("Schedule K (Form 1120-S)", "10",
+                f"The non-portfolio capital gain (loss) from Schedule D ({code_s}) must be Schedule K line 10 "
+                "code S (2025 i1120s, line 10 code S).",
+                "Give coded_items line 10 code S equal to the non-portfolio part of Schedule D lines 7 and 15.")
+    elif k["7"] != ZERO or k["8a"] != ZERO:
+        open_items.append("Schedule K lines 7 and 8a (net capital gain or loss) need the Schedule D (Form 1120-S) "
+                          "that reports them (input schedule_d).")
     for line, text in CODED_OPEN.items():
         if k[line] != ZERO and line not in coded:
             open_items.append(f"Schedule K line {line} is nonzero: {text}, which aren't built in this return path.")
@@ -490,6 +511,7 @@ def build(q, *, tax_year=2025):
         "allocation_digest": digest(workpaper), "text": text, "sources": sources,
         "total_receipts": receipts,
         "form4562_amortization": extras, "form4797_part3": part3_4797, "form_8990": form8990,
+        "schedule_d": schedule_d,
         # 2025 i1120s line 17c: dividends from AE&P go on Form 1099-DIV, not on Schedule K-1.
         "form_1099_div_aep_dividends": k["17c"],
         "k1_box17_163j": _box17_163j(form8990, weights, owners),
