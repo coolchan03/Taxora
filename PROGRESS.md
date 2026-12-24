@@ -2263,3 +2263,8 @@ Where to pick up:
   tests/test_year_2024_depreciation.py expected 6,460 for that car in 2024; it now expects 10,800 (19.2% x 60,000 =
   11,520 cut to 10,800), with a 2025 case keeping the 6,460 fourth-year limit. tests/test_form1065_return.py's 2024
   listed-property refusal became a 9,600 line 21 case.
+- Form 2220 for 2024 (compute(q, tax_year=2024); 2025 unchanged): the 2024 form has the 2025 lines and Schedule A one
+  year earlier. Part IV: 8% over 366 days for 4/16-12/31/2024 and 7% over 365 for 2025 Q1 (2024 form), 7% for
+  4/1/2025-3/15/2026 (the 2025 form's printed lines 22-28). Each period now carries its day divisor. Joined to the
+  2024 Form 1120-S line 25. Pinned f2220--2024 and i2220--2024. Hand-checked tests in tests/test_form2220.py
+  (TaxYear2024Tests: 218.71 total) and a 2024 line 25 case in tests/test_joined_tax_and_payment_lines.py.

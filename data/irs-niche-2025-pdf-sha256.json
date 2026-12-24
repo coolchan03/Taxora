@@ -617,6 +617,20 @@
    "revision": "Rev. December 2022",
    "bytes": 305366,
    "sha256": "85d5a156e5f0fae856476cfa39ff36b7024f6738e5f7b6e6f2210317e8a72790"
+  },
+  {
+   "file": "f2220--2024.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f2220--2024.pdf",
+   "revision": "2024",
+   "bytes": 199079,
+   "sha256": "9936f75d0d5726025ff84d4db0b33759b0b2daf9e3eefcd9019080f093b9d1a3"
+  },
+  {
+   "file": "i2220--2024.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i2220--2024.pdf",
+   "revision": "2024",
+   "bytes": 169165,
+   "sha256": "1b44dcd06bc39e720e8838962d113f5cbfb9ba4436a140f4ecc5d268fb3bee51"
   }
  ]
 }

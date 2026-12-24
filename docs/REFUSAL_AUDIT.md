@@ -24,9 +24,9 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names no location | 1,235 | 3,009 | +1774 |
 | - message not readable (dynamic) | 10 | 17 | +7 |
 | Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,834 | +2695 |
-| Other custom `*Error` classes | 2,247 | 1,117 | -1130 |
+| Other custom `*Error` classes | 2,247 | 1,118 | -1129 |
 | Plain messages with a fix hint | 465 | 554 | +89 |
-| All refusal sites | 4,850 | 8,546 | +3696 |
+| All refusal sites | 4,850 | 8,547 | +3697 |
 
 Modules scanned: **796**. Modules with at least one refusal: **761**. Modules with plain refusals and no structured diagnostic yet: **463**. Modules that import `diagnostics`: **126**.
 
@@ -49,7 +49,7 @@ Modules scanned: **796**. Modules with at least one refusal: **761**. Modules wi
 | `form1120_return.py` | 52 | 1 | 0 | 0 | 0 | 0 | 51 | 2 |
 | `form1041_return.py` | 50 | 50 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `storage.py` | 46 | 0 | 0 | 0 | 23 | 1 | 22 | 3 |
-| `form2220.py` | 44 | 0 | 0 | 0 | 0 | 0 | 44 | 1 |
+| `form2220.py` | 45 | 0 | 0 | 0 | 0 | 0 | 45 | 1 |
 | `form3800_part3_carryforward.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form990t.py` | 42 | 0 | 9 | 19 | 14 | 0 | 0 | 8 |
 | `form1065_pdf.py` | 41 | 22 | 0 | 0 | 0 | 0 | 19 | 2 |
@@ -136,7 +136,7 @@ Top 25 by plain refusal count:
 - **Add the line where only the form is named:** 769 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
 - **Add the form and line where neither is named:** 3,009 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
 - **Add a fix hint where the message already names form and line:** 800 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
-- **Check the other custom `*Error` classes:** 1,117 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
+- **Check the other custom `*Error` classes:** 1,118 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
 - **Keep the baseline honest:** update `BASELINE` in `scripts/audit_refusals.py` only when starting a new pass; the `Change` column then shows that pass's progress.
 
 The adapter tests are in `tests/test_diagnostic_adapter.py`; this audit is tested in `tests/test_refusal_audit.py`.

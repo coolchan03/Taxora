@@ -117,6 +117,19 @@ class Form1120SLine25(unittest.TestCase):
         with self.assertRaises(WorkpaperError):
             rebuild(q)
 
+    def test_line_25_2024(self):
+        from test_form1120s_return import ats5_2024
+        from taxora.form1120s_return import build
+        q = ats5_2024()
+        q["form_2220"] = {"tax_year_begins": "2024-01-01", "tax_year_ends": "2024-12-31", "line_2a": "0",
+                          "line_2b": "0", "line_2c": "0", "prior_year": None, "payments": []}
+        r = build(q, tax_year=2024)
+        self.assertFalse(r["form_2220"]["required"])
+        q["form_2220"]["tax_year_begins"] = "2025-01-01"
+        q["form_2220"]["tax_year_ends"] = "2025-12-31"
+        with self.assertRaisesRegex(WorkpaperError, "beginning in 2024|month in 2024"):
+            build(q, tax_year=2024)
+
 
 class Form1065Line27(unittest.TestCase):
     def test_other_taxes_statement(self):

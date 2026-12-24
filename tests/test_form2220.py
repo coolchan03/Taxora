@@ -342,3 +342,48 @@ class ShortYearTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TaxYear2024Tests(unittest.TestCase):
+    """Form 2220 (2024): same lines as 2025; lines 22-26 are x 366 x 8% and line 28 x 365 x 7%
+    (f2220--2024.pdf), and 7% from April 1, 2025 (f2220--2025.pdf lines 22-28)."""
+
+    def q(self, **kw):
+        q = base(tax_year_begins="2024-01-01", tax_year_ends="2024-12-31",
+                 payments=[{"date": "2024-04-15", "amount": "10000"}, {"date": "2024-06-17", "amount": "10000"},
+                           {"date": "2024-09-16", "amount": "5000"}, {"date": "2024-12-16", "amount": "10000"}])
+        q.update(kw)
+        return q
+
+    def test_2024_rates_and_366_day_year(self):
+        r = compute(self.q(), tax_year=2024)
+        self.assertEqual(r["tax_year"], 2024)
+        self.assertIn("Form 2220 (2024)", r["source"])
+        self.assertEqual(r["17"], [D("0.00"), D("0.00"), D("5000.00"), D("5000.00")])
+        c = r["part4"][2]["computations"][0]
+        self.assertEqual(c["line_19"], "2024-12-16")
+        # 9/16-9/30 15 days: 5,000 x 15/366 x 8% = 16.39; 10/1-12/16 77 days: 5,000 x 77/366 x 8% = 84.15.
+        self.assertEqual([(p["days"], p["rate"], p["penalty"]) for p in c["periods"]],
+                         [(15, D("0.08"), D("16.39")), (77, D("0.08"), D("84.15"))])
+        d = r["part4"][3]["computations"][0]
+        self.assertEqual(d["line_19"], "2025-04-15")
+        # 12/16-12/31 16 days: 5,000 x 16/366 x 8% = 17.49; 2025 Q1 90 days x 365 x 7% = 86.30;
+        # 4/1-4/15 15 days x 365 x 7% = 14.38.
+        self.assertEqual([(p["days"], p["rate"], p["penalty"]) for p in d["periods"]],
+                         [(16, D("0.08"), D("17.49")), (90, D("0.07"), D("86.30")), (15, D("0.07"), D("14.38"))])
+        self.assertEqual(r["38"], D("218.71"))
+
+    def test_2025_unchanged_and_years_checked(self):
+        self.assertEqual(compute(base())["38"], D("201.23"))
+        with self.assertRaisesRegex(Form2220Error, "beginning on the first day of a month in 2024"):
+            compute(base(), tax_year=2024)
+        with self.assertRaisesRegex(Form2220Error, "2024 and 2025 only"):
+            compute(self.q(), tax_year=2023)
+
+    def test_fiscal_year_runs_to_march_15_2026(self):
+        # A year beginning December 1, 2024 ends November 30, 2025; Part IV ends March 15, 2026 (line 35).
+        q = self.q(tax_year_begins="2024-12-01", tax_year_ends="2025-11-30", payments=[])
+        r = compute(q, tax_year=2024)
+        last = r["part4"][3]["computations"][0]
+        self.assertEqual(last["line_19"], "2026-03-15")
+        self.assertEqual(last["periods"][-1]["lines"], "35-36")

@@ -1,5 +1,10 @@
 """Form 2220 (2025), Underpayment of Estimated Tax by Corporations: Parts I-IV and Schedule A.
 
+Also Form 2220 (2024) with compute(q, tax_year=2024): f2220--2024.pdf (SHA-256 9936f75d...b9d1a3; pinned in
+data/irs-niche-2025-pdf-sha256.json) has the same lines, Schedule A and
+instructions (i2220--2024.pdf; its CAMT relief is Notice 2024-66 in place of Notice 2025-27), one year
+earlier, with its own Part IV rates.
+
 Sources (pinned, read 2026-12-17 from irs.gov):
 - Form 2220 (2025), f2220--2025.pdf, SHA-256
   8ad67abbcec3c174699b0957090fdd0903f949980934d106369463a11d4291aa.
@@ -110,6 +115,23 @@ PERIODS = (
     ("35-36", datetime.date(2027, 1, 1), datetime.date(2027, 3, 15), Decimal("0.08"), "Rev. Rul. 2026-25"),
 )
 LAST_DAY = PERIODS[-1][2]
+# Form 2220 (2024), compared with the 2025 form on 2026-12-24: the same lines and Schedule A, with the
+# dates one year earlier. Lines 22-26 (4/16/2024-12/31/2024) print "x 366 x 8%", line 28 (1/1/2025-
+# 3/31/2025) "x 365 x 7%"; lines 30-36 print "*%", and the 2025 form's lines 22-28 give 7% for
+# 4/16/2025-3/31/2026 (its line 22 begins 4/16 only because that is its first due date; the rate is
+# the quarter's). Line 35 runs to 3/15/2026. Each period carries its day count divisor (366 in 2024).
+PERIODS_2024 = (
+    ("21-22", datetime.date(2024, 4, 16), datetime.date(2024, 6, 30), Decimal("0.08"), "Form 2220 (2024) line 22", 366),
+    ("23-24", datetime.date(2024, 7, 1), datetime.date(2024, 9, 30), Decimal("0.08"), "Form 2220 (2024) line 24", 366),
+    ("25-26", datetime.date(2024, 10, 1), datetime.date(2024, 12, 31), Decimal("0.08"), "Form 2220 (2024) line 26", 366),
+    ("27-28", datetime.date(2025, 1, 1), datetime.date(2025, 3, 31), Decimal("0.07"), "Form 2220 (2024) line 28", 365),
+    ("29-30", datetime.date(2025, 4, 1), datetime.date(2025, 6, 30), Decimal("0.07"), "Form 2220 (2025) line 22", 365),
+    ("31-32", datetime.date(2025, 7, 1), datetime.date(2025, 9, 30), Decimal("0.07"), "Form 2220 (2025) line 24", 365),
+    ("33-34", datetime.date(2025, 10, 1), datetime.date(2025, 12, 31), Decimal("0.07"), "Form 2220 (2025) line 26", 365),
+    ("35-36", datetime.date(2026, 1, 1), datetime.date(2026, 3, 15), Decimal("0.07"), "Form 2220 (2025) line 28", 365),
+)
+PERIODS_BY_YEAR = {2024: PERIODS_2024, 2025: tuple(p + (365,) for p in PERIODS)}
+SOURCE_2024 = "Form 2220 (2024) and its instructions; Form 2220 (2025) lines 22-28 (7% from April 1, 2025)"
 
 # i2220 2025, Schedule A line 20 and line 22 tables (corporations).
 ANNUALIZATION = {
@@ -320,24 +342,28 @@ def _schedule_a_part3(part1, part2, line35):
     return rows
 
 
-def _penalty_pieces(amount, due, paid_on, timely):
+def _penalty_pieces(amount, due, paid_on, timely, periods=None):
     """Penalty computations for one piece of underpayment (Part IV lines 20-36)."""
     if paid_on <= timely:
         return []
     out = []
-    for lines, first, last, rate, source in PERIODS:
+    for lines, first, last, rate, source, divisor in (periods or PERIODS_BY_YEAR[2025]):
         lo, hi = max(first, due + datetime.timedelta(days=1)), min(last, paid_on)
         days = (hi - lo).days + 1
         if days > 0:
             with localcontext() as ctx:
                 ctx.prec = 40
-                penalty = _cents(amount * days / 365 * rate)
+                penalty = _cents(amount * days / divisor * rate)
             out.append({"lines": lines, "days": days, "rate": rate, "penalty": penalty, "source": source})
     return out
 
 
-def compute(q):
-    """Figure Form 2220 (2025) for a Form 1120 corporation. See the module docstring."""
+def compute(q, tax_year=2025):
+    """Figure Form 2220 (2025, or 2024 with tax_year=2024) for a Form 1120 corporation. See the module docstring."""
+    if tax_year not in PERIODS_BY_YEAR:
+        raise Form2220Error("Form 2220 is built for tax years beginning in 2024 and 2025 only.")
+    periods = PERIODS_BY_YEAR[tax_year]
+    last_day = periods[-1][2]
     if type(q) is not dict or not ROOT <= set(q) or set(q) - ROOT - OPTIONAL:
         raise Form2220Error(f"Form 2220 input needs exactly: {', '.join(sorted(ROOT))} "
                             f"(and may give {', '.join(sorted(OPTIONAL))}).")
@@ -372,16 +398,16 @@ def compute(q):
         ends = prior if (ends - prior) < (last - ends) else last
         y, m = _add_months(begins, 11)
     if short is None:
-        if begins.year != 2025 or begins.day != 1 or ends != datetime.date(y, m, calendar.monthrange(y, m)[1]):
-            raise Form2220Error("Form 2220 (2025) is figured here for a 12-month tax year beginning on the first "
-                                "day of a month in 2025, or a short year marked short_year initial or "
+        if begins.year != tax_year or begins.day != 1 or ends != datetime.date(y, m, calendar.monthrange(y, m)[1]):
+            raise Form2220Error(f"Form 2220 ({tax_year}) is figured here for a 12-month tax year beginning on the first "
+                                f"day of a month in {tax_year}, or a short year marked short_year initial or "
                                 "termination, or a 52-53 week year marked week_52_53.")
     else:
         if short not in SHORT_YEARS:
             raise Form2220Error("short_year must be initial (the corporation's first tax year, ending on its "
                                 "annual period's last day) or termination (a year that ends early).")
-        if begins.year != 2025 or ends < begins:
-            raise Form2220Error("Form 2220 (2025) is for a tax year beginning in 2025.")
+        if begins.year != tax_year or ends < begins:
+            raise Form2220Error(f"Form 2220 ({tax_year}) is for a tax year beginning in {tax_year}.")
         month_end = ends == datetime.date(ends.year, ends.month, calendar.monthrange(ends.year, ends.month)[1])
         if short == "initial" and (not month_end or begins <= datetime.date(*_add_months(ends, -11), 1)):
             raise Form2220Error("An initial short year ends on the last day of a month and is shorter than 12 "
@@ -425,7 +451,7 @@ def compute(q):
     line2 = {k: _amount(f"line {k}", q[f"line_{k}"]) for k in ("2a", "2b", "2c")}
     line2d = line2["2a"] + line2["2b"] + line2["2c"]
     line3 = line1 - line2d
-    out = {"source": SOURCE, "1": line1, "camt_excluded": camt, "section_338_excluded": sec338,
+    out = {"source": SOURCE if tax_year == 2025 else SOURCE_2024, "tax_year": tax_year, "1": line1, "camt_excluded": camt, "section_338_excluded": sec338,
            **line2, "2d": line2d, "3": line3}
     if short is not None:
         out.update(short_year=short, full_months=months)
@@ -518,8 +544,8 @@ def compute(q):
     end_date = datetime.date(ey, em, 15)
     if dues[-1] > end_date:
         raise Form2220Error("A due date postponed past the end of the penalty period isn't built.")
-    if end_date > LAST_DAY:
-        raise Form2220Error("Form 2220 (2025) Part IV ends March 15, 2027; a later underpayment period needs "
+    if end_date > last_day:
+        raise Form2220Error(f"Form 2220 ({tax_year}) Part IV ends {last_day:%B} 15, {last_day.year}; a later underpayment period needs "
                             "an attached computation that isn't built.")
 
     payments = []
@@ -575,7 +601,7 @@ def compute(q):
             raise Form2220Error(f"Form 2220 column ({COLUMNS[i]}): Part IV underpayment {late} does not agree with "
                                 f"Part III line 17 {part3['17'][i]}.")
         comps = [{"underpayment": amt, "line_19": d.isoformat(), "line_20": (d - dues[i]).days,
-                  "periods": _penalty_pieces(amt, dues[i], d, timely[i])} for amt, d in pieces[i]]
+                  "periods": _penalty_pieces(amt, dues[i], d, timely[i], periods)} for amt, d in pieces[i]]
         line37 = sum((p["penalty"] for c in comps for p in c["periods"]), ZERO)
         columns.append({"computations": comps, "37": line37})
     penalty = sum((c["37"] for c in columns), ZERO)
