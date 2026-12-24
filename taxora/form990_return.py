@@ -165,7 +165,8 @@ def build_form990(*, core, part3_inputs, part4_answers, part9_line3_foreign_orgs
     o = schedule_o(form="990", entries=schedule_o_entries, required=required, name=name, ein=ein,
                    reviewed=True)
     figured = _schedules(schedules, part1=part1, p8=p8, p9=p9, p10=p10, p4=p4,
-                         foreign=(foreign_orgs, foreign_ind), part7_persons=part7_section_a["persons"])
+                         foreign=(foreign_orgs, foreign_ind), part7_persons=part7_section_a["persons"],
+                         all_columns=bool(core.get("all_columns")))
     required_not_figured = [s for s in p4["schedules"]
                             if s["line"] in LINE_KEYS and not LINE_KEYS[s["line"]] <= set(figured)]
     figured_elsewhere = [s for s in p4["schedules"] if s["line"] not in LINE_KEYS and s["schedule"] != "O"]
@@ -187,7 +188,7 @@ SCHEDULE_KEYS = ("D_part5", "D_part6", "D_part11", "D_part12", "G_part2", "G_par
                  "H_part1", "H_part2", "J_part1_and_3", "J_part2")
 
 
-def _schedules(schedules, *, part1, p8, p9, p10, p4, foreign, part7_persons):
+def _schedules(schedules, *, part1, p8, p9, p10, p4, foreign, part7_persons, all_columns):
     if schedules is None:
         return {}
     if type(schedules) is not dict or not set(schedules) <= set(SCHEDULE_KEYS):
@@ -265,6 +266,10 @@ def _schedules(schedules, *, part1, p8, p9, p10, p4, foreign, part7_persons):
                 raise ValueError(f"Form 990 {key}: bad debt expense can't be more than Part IX line 25.")
             out[key] = fn(**args, total_expense=str(p9["25"]["A"] - bad_debt + joint), reviewed=True)
     if "J_part1_and_3" in s:
+        if all_columns and s["J_part1_and_3"].get("section_501c3_c4_c29") is not True:
+            # Part IX all columns is for 501(c)(3) and (c)(4) organizations, which answer Schedule J lines 5-9.
+            raise ValueError("Form 990 Schedule J: this return completes all Part IX columns (a section 501(c)(3) or "
+                             "(c)(4) organization), so section_501c3_c4_c29 must be True.")
         out["J_part1_and_3"] = sched_j.part1_and_3(**s["J_part1_and_3"], reviewed=True)
     if "J_part2" in s:
         # Columns (B) tie to the person's own Part VII Section A columns (D) and (E), taken from the return.
@@ -273,9 +278,9 @@ def _schedules(schedules, *, part1, p8, p9, p10, p4, foreign, part7_persons):
             by_name.setdefault(str(person.get("name") or "").strip(), []).append(person)
         persons = []
         for p in s["J_part2"].get("persons") or []:
-            if type(p) is not dict or "part7_d" in p or "part7_e" in p:
-                raise ValueError("Form 990 J_part2: give each person's rows without part7_d or part7_e; they come "
-                                 "from Part VII.")
+            if type(p) is not dict or "part7_d" in p or "part7_e" in p or not {"i", "ii"} <= set(p):
+                raise ValueError("Form 990 J_part2: give each person's rows i and ii, without part7_d or part7_e; "
+                                 "those come from Part VII.")
             match = by_name.get(str(p.get("name") or "").strip(), [])
             if len(match) != 1:
                 raise ValueError(f"Form 990 Schedule J person {p.get('name')!r} must match exactly one Part VII "

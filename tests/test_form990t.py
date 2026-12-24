@@ -170,9 +170,6 @@ class Form990T(unittest.TestCase):
             schedule_a(part1={"13": "1"})
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class ScheduleAPartsVIToIXTests(unittest.TestCase):
     def test_parts_fill_lines_8_to_13(self):
@@ -203,3 +200,13 @@ class ScheduleAPartsVIToIXTests(unittest.TestCase):
             schedule_a(part1={"8": {"A": "1"}}, controlled={"exempt": [], "nonexempt": []})
         with self.assertRaises(ValueError):
             schedule_a(controlled={"exempt": [{"name": "X", "4": "100", "5": "200"}]})
+        with self.assertRaises(ValueError):
+            schedule_a(controlled={"other": []})
+        with self.assertRaises(ValueError):  # set-aside above net investment income
+            schedule_a(investment=[{"2": "1000", "3": "200", "4": "900"}])
+        with self.assertRaises(ValueError):
+            schedule_a(investment=[], debt_financed=[{"2": "1", "3a": "0", "3b": "0", "4": "1", "5": "2"}])
+
+
+if __name__ == "__main__":
+    unittest.main()

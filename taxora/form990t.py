@@ -122,9 +122,11 @@ def debt_financed_income(properties):
             "10": sum((r["9"] for r in rows), ZERO)}
 
 
-def controlled_organizations(*, exempt=(), nonexempt=()):
+def controlled_organizations(exempt=(), nonexempt=(), **unknown):
     """Schedule A Part VI (section 512(b)(13)): columns 5 and 10 (the part of the specified payments included in
     gross income, reviewed) total to Part I line 8 column (A); columns 6 and 11 to column (B)."""
+    if unknown:
+        raise ValueError("Schedule A Part VI takes exempt and nonexempt rows only.")
     rows, a, b = [], ZERO, ZERO
     for kind, entries, keys in (("exempt", exempt, ("3", "4", "5", "6")),
                                 ("nonexempt", nonexempt, ("7", "8", "9", "10", "11"))):
@@ -151,6 +153,9 @@ def investment_income(rows):
             raise ValueError(f"Schedule A Part VII row {i} must be a dict.")
         _known(e, ("description", "2", "3", "4"), "Schedule A Part VII")
         r = {k: _get(e, k, f"Part VII row {i} column {k}") for k in ("2", "3", "4")}
+        if r["4"] > max(r["2"] - r["3"], ZERO):
+            # A set-aside takes income that would otherwise be taxable (section 512(a)(3)); it can't make a loss.
+            raise ValueError(f"Schedule A Part VII row {i}: the set-aside is more than the net investment income.")
         r["5"] = r["3"] + r["4"]
         a += r["2"]
         b += r["5"]
@@ -220,6 +225,12 @@ def schedule_a(*, part1=None, cogs=None, rents=None, debt_financed=None, part2=N
     lines["6"] = {"A": rent["3"] if rent else ZERO, "B": rent["5"] if rent else ZERO}
     debt = debt_financed_income(debt_financed) if debt_financed else None
     lines["7"] = {"A": debt["8"] if debt else ZERO, "B": debt["10"] if debt else ZERO}
+    if investment is not None and debt_financed:
+        # i990t Part VII: a 501(c)(7), (9) or (17) organization reports all debt-financed income there, not on Part V.
+        raise ValueError("Schedule A: debt-financed income of a 501(c)(7), (9) or (17) organization goes on Part VII, "
+                         "not Part V.")
+    if controlled is not None and type(controlled) is not dict:
+        raise ValueError("Schedule A Part VI takes a dict of exempt and nonexempt rows.")
     figured = {"8": controlled_organizations(**controlled) if controlled is not None else None,
                "9": investment_income(investment) if investment is not None else None,
                "10": exploited_activity(exploited) if exploited is not None else None,
