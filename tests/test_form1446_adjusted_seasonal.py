@@ -41,3 +41,27 @@ class SeasonalTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BasePeriodPercentages(unittest.TestCase):
+    """Form 2220 (2025) Schedule A Part I method: each year's months over its whole year, averaged."""
+
+    def test_seasonal_business_meets_70_percent(self):
+        from taxora.form1446_adjusted_seasonal import base_period_percentages
+        year = ["10"] * 6 + ["190"] * 6                       # 60 + 1,140 = 1,200
+        r = base_period_percentages([year, [str(2 * int(v)) for v in year], [str(3 * int(v)) for v in year]])
+        self.assertEqual(r["installments"][1]["before"], D(30) / 1200)    # months 1-3
+        self.assertEqual(r["installments"][1]["through"], D(40) / 1200)   # months 1-4
+        self.assertEqual(r["best_window"], "7-12")
+        self.assertEqual(r["max_six_month_base_pct"], D(1140) / 1200)     # 0.95
+        self.assertTrue(r["seventy_percent_met"])
+
+    def test_average_of_the_years_ratios(self):
+        from taxora.form1446_adjusted_seasonal import base_period_percentages
+        flat, late = ["100"] * 12, ["0"] * 6 + ["200"] * 6
+        r = base_period_percentages([flat, late, flat])
+        # months 7-12: (0.5 + 1 + 0.5) / 3 = 0.6667, under 70%
+        self.assertFalse(r["seventy_percent_met"])
+        self.assertEqual(r["installments"][1]["before"], (D("0.25") + 0 + D("0.25")) / 3)
+        with self.assertRaises(ValueError):
+            base_period_percentages([flat, ["0"] * 12, flat])

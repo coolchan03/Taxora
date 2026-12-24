@@ -531,6 +531,35 @@ S-1. **Form 1120-S core (checklist 6.1, 6.2, 6.3, 6.5): what the core run left o
     *Fix:* build each from its 2025 text with hand-checked tests; for (a), join
     `taxora/business_interest_8990*.py` to page 1 line 13 the way the Form 1120 track joined it.
 
+S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S-2 follow-up).**
+    Done: S-1(a) Form 8990 joined to Form 1120-S page 1 line 13 (`taxora/form1120s_interest.py`);
+    S-1(b) Form 8825 joined to the Form 1120-S return (line 23 = Schedule K line 2; lines 2, 21, 22a
+    in total receipts); S-1(e) Schedules L and M-1 may be left out when Schedule B question 11 is
+    Yes (`total_assets_end` gives item F); S-1(g) Schedules K-2/K-3 (Form 1120-S) Part II and Part
+    III Section 3; S-1(h) Schedule M-2 columns (b) and (c) with the distribution order through PTEP
+    and AE&P and the elections to distribute AE&P first and to forego PTEP; S-2(b) K-3 shares default
+    to the allocation's fractions. Readings to review:
+    (a) Form 8990 line 6 for an S corporation is final Schedule K line 18 less final page 1 line 22
+    plus page 1 line 22 with all business interest (i8990: "generally ... Schedule K, line 18");
+    line 11 defaults to page 1 lines 14 and 15, so a section 179 deduction or line 20 amortization
+    must be entered on line 11 by hand;
+    (b) a binding Form 8990 limit changes page 1 line 22, so the allocation workpaper's line 1 must
+    be prepared with the limited interest (the return refuses a mismatch and names the amount);
+    (c) the deemed dividend election (Regulations 1.1368-1(f)(3)), AE&P adjustments other than
+    dividends and an AE&P deficit stay refused; dividends from AE&P (Schedule K line 17c) go on
+    Form 1099-DIV, not on Schedule K-1;
+    (d) section 1446 base period percentages follow Form 2220 Schedule A Part I (each year's months
+    over its whole year, averaged), the IRS's own method for section 6655(e)(3);
+    (e) Schedule K-2 Part X column (a) is checked against columns (b)-(g) (Example 18) and only
+    flagged, not refused, when it differs; the rental real estate ECI election moves Section 1
+    line 2 and Section 2 line 3 for that partner;
+    (f) for a batched Form 8985, each batch totals its own Forms 8986; whether the summary Form 8985
+    totals all batches isn't stated in the instructions;
+    (g) Form 8978 line 17 interest runs to the payment date the caller gives; a section 6603
+    deposit isn't figured.
+    Still open from S-1: (c) Form 4562 listed property; (d) Schedule B-1 and Form 8996; (f) header
+    items A, B, C, E, G, H and J (UI-LATER).
+
 S-2. **Partnership niche items (checklist 5.4, 5.6, 5.7): stopped partway on 2026-12-17.** Alex
     asked to merge the personal work and do the niche items, then asked to save everything and stop.
     Built and pushed: Schedule K-2/K-3 Part II (foreign tax credit limitation, lines 1-55 by line,

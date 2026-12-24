@@ -538,11 +538,18 @@ class Section199AInTheReturn(unittest.TestCase):
         q["k2"]["shares"] = {"A": {"numerator": 1, "denominator": 1}}
         with self.assertRaisesRegex(WorkpaperError, "allocation's partners"):
             build(q)
+        q["k2"]["part10"] = {"items": [{"section": "1", "line": "1", "description": None, "a": "800.00",
+                                        "b": "0.00", "c": "800.00", "d": "0.00", "e": "0.00", "f": "0.00",
+                                        "g": "0.00"}],
+                             "recipients": {"B": {"rental_ecie_election": False}}}
         # Without shares, each partner's K-3 share is the allocation's own fraction (here one half).
         del q["k2"]["shares"]
         parts = build(q)["forms"]["k2_k3"]
         self.assertEqual([parts["part2"]["k3"][p]["lines"]["54"]["total"]["a"] for p in "AB"],
                          [Decimal("2500.01"), Decimal("2500.00")])
+        # Part X goes to the foreign partner B only; B's half of 800 of U.S. source ECI.
+        self.assertEqual(parts["part10"]["k3"]["B"]["21"]["c"], Decimal("400.00"))
+        self.assertEqual(parts["part10"]["no_part_x"], ["A"])
 
     def test_k2_part4_figured_in_the_return(self):
         q = return_input()

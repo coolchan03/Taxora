@@ -2100,3 +2100,21 @@ Where to pick up:
 1. `taxora/form_calcs.py` adapters for the new screens whose modules exist: 1-A (`individual_deductions`), 5329, 6781, 7203, 8889, 8993, 1040-X, 1120-X. Column cells are keyed `<line>.<column>` (for example `1.B`, `47.e`); `taxora/print_from_calc.py` accepts only plain line ids, so extend `_LINE_KEY` and `_lines_of` first.
 2. New modules for Schedules H, R and J (sources pinned: f/i1040sh, f/i1040sr, f/i1040sj --2025).
 3. Draft the remaining maps with `scripts/build_niche_maps.py <references folder> <form>`: 1065x 1045 1139 4136 8810 1118, then 1120f 1120l 1120pc 1120rei 1120ric 1120fsc 1120icd 4626 4720 5227 5471 8865 3468 1041a 1041v 8872 5768 8971 8979 8288 8288a 56 2848 8821 8822 8822b 8233 8833 706ce 5884c 7205 2439 8826. All drafted without error on 2026-12-23 and every source URL returned the pinned hash; the drafts were not committed because their pages were not looked at. Look at the render, then approve.
+
+## 2026-12-24: Partnership and S corporation follow-up (checklist 5.4, 5.6, 5.7; KNOWN_ISSUES S-1, S-2)
+
+- Base: claude/taxora-progress-h51t5h merged with claude/eager-pascal-09kdse (main plus PR #17); files
+  identical to eager-pascal at the merge. Baseline full suite: 24 failed, 6,084 passed, 680 skipped,
+  25 collection errors, all from Tk, missing reference PDFs and the IRS archive.
+- Form 1120-S: Form 8990 on page 1 line 13 with Part III and K-1 box 17 AA/AB; Schedule M-2 columns
+  (b) and (c) with AE&P distributions and Schedule K line 17c; Schedules K-2/K-3 Parts II and III
+  Section 3; Form 8825 joined; Schedules L and M-1 optional under Schedule B question 11.
+- Form 1065: K-3 shares default to allocation fractions; Schedule K-2/K-3 Part X for foreign partners.
+- Section 1446: base period percentages and the 70% test (5.6 now DONE for calculations).
+- BBA: Form 8978 line 17 interest; Form 8985 batches and the AAR tracking number.
+- Sources: i8990--122025 and i1120s--2025 (pinned); i1065s23--2025 (sha256 7136d3cc...a59af);
+  i8978.pdf Rev. December 2024 (sha256 bbc268cc...e1816) and i8985.pdf Rev. December 2024
+  (sha256 eee9ff3b...6279a), read 2026-12-24.
+- Test changes: tests/test_form8986.py Form 8985 test now also expects item D (summary) checked;
+  all other changes are new tests or added assertions.
+
