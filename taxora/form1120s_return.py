@@ -477,7 +477,7 @@ def build(q, *, tax_year=2025):
         periods=[{"outstanding_shares": evidence[0]["outstanding_shares"], "holdings": first},
                  {"outstanding_shares": evidence[-1]["outstanding_shares"], "holdings": last}])
     open_items.extend(parts_open)
-    form8996 = None
+    form8996 = schedule_b1 = None
     if "schedule_b" in q:
         sched_b, b_open = form1120s_schedule_b.compute(
             q["schedule_b"], shareholder_kinds=[k1_parts[pid]["F3"] for pid in owners],
@@ -501,6 +501,10 @@ def build(q, *, tax_year=2025):
                     f"Schedule B question 15 ({sched_b['15_amount']}) must equal Form 8996 line 15 "
                     f"({form8996['lines']['15']}).", "Enter the Form 8996 line 15 amount on question 15.")
             b_open = [item for item in b_open if "Form 8996" not in item]
+        if sched_b["3"]:
+            from taxora import form1120s_schedule_b1
+            schedule_b1 = form1120s_schedule_b1.build(owners, holders, k1_parts)
+            b_open = [item for item in b_open if "Schedule B-1" not in item]
         open_items.extend(b_open)
         if sched_b["11"] and k["2"] != ZERO and rental is None:
             open_items.append("Schedule B question 11 is Yes without the Form 8825 lines 2, 21 and 22a income, "
@@ -639,7 +643,7 @@ def build(q, *, tax_year=2025):
         "allocation_digest": digest(workpaper), "text": text, "sources": sources,
         "total_receipts": receipts,
         "form4562_amortization": extras, "form4797_part3": part3_4797, "form_8990": form8990,
-        "schedule_d": schedule_d, "schedule_m3": m3, "form_8996": form8996, "form3800_part3": part3_3800, "form_4136": fuel, "form_2220": est, "form_8697": lookback, "form_8866": forecast,
+        "schedule_d": schedule_d, "schedule_m3": m3, "form_8996": form8996, "form3800_part3": part3_3800, "form_4136": fuel, "form_2220": est, "form_8697": lookback, "form_8866": forecast, "schedule_b1": schedule_b1,
         # 2025 i1120s line 17c: dividends from AE&P go on Form 1099-DIV, not on Schedule K-1.
         "form_1099_div_aep_dividends": k["17c"],
         "k1_box17_163j": _box17_163j(form8990, weights, owners),

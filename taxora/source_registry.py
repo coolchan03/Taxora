@@ -108,6 +108,11 @@ SOURCES = (
            "74a39cf3b04a97e5d9178e465ac2e1530cbdd0c0ce74cc8801f97b5b80009235", VERIFIED,
            used_by=("taxora/form1120s_m3.py",),
            note="Schedule M-3 (Form 1120-S) Rev. December 2019, the current revision for 2025 (read 2026-12-24)."),
+    Source("f1120ssb", 2025, _IRS_PDF + "f1120ssb.pdf",
+           "a180dd5b655241e2459d04d2931e3a9cb6d11334cddf5d2107834f6bf9f98a99", VERIFIED,
+           used_by=("taxora/form1120s_schedule_b1.py",),
+           note="Schedule B-1 (Form 1120-S) Rev. December 2020 with its instructions, the current revision for 2025 "
+                "(read 2026-12-24)."),
     Source("i1120ss3", 2025, _IRS_PDF + "i1120ss3.pdf",
            "64bec15a2036f70bbe5e5d3359525bff484919371bd231e2e18db28ffff10285", VERIFIED,
            used_by=("taxora/form1120s_m3.py",),
