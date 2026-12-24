@@ -12,6 +12,7 @@ Line 17 = 4,565 + 6,617 + 5,207.50 + 7,153 = 23,542.50. Base-year taxes 3,395 + 
 10,136. Line 23 = 13,406.50, below the 16,914 regular 2025 tax on 100,000.
 """
 import unittest
+from decimal import Decimal
 from decimal import Decimal as D
 
 from taxora.schedule_j_2025 import base_year_qdcg_tax, rate_schedule_tax, schedule_j
