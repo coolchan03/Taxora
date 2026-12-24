@@ -66,3 +66,25 @@ class DeductionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MaritalShareTests(unittest.TestCase):
+    def test_fractional_qtip_and_annuity_election_out(self):
+        # QTIP trust 600,000 (future interest), 40% elected: line 4 = 240,000; line 9 = 360,000.
+        r = run(gifts=[g("Spouse", "600000.00", "marital", "future", spouse_us_citizen=True, treatment="qtip",
+                         deductible_fraction="0.4")], reviewed=True)
+        self.assertEqual((r["4"], r["6"], r["9"]), (D("240000.00"), D("240000.00"), D("360000.00")))
+        # A joint and survivor annuity is deducted unless elected out on line 12.
+        jsa = dict(spouse_us_citizen=True, treatment="joint_survivor_annuity")
+        r = run(gifts=[g("Spouse", "100000.00", "marital", "future", **jsa)], reviewed=True)
+        self.assertEqual(r["9"], D("0.00"))
+        r = run(gifts=[g("Spouse", "100000.00", "marital", "future", elect_out=True, **jsa)], reviewed=True)
+        self.assertEqual((r["4"], r["9"], r["line12_elect_out"]), (D("0.00"), D("100000.00"), [1]))
+
+    def test_share_refusals(self):
+        with self.assertRaises(ValueError):  # partial share with an exclusion
+            run(gifts=[g("Spouse", "100000.00", "marital", spouse_us_citizen=True, treatment="life_estate_power",
+                         deductible_fraction="0.5")], reviewed=True)
+        for bad in ({"deductible_fraction": "1"}, {"elect_out": True}, {"special_qtip": True}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                run(gifts=[g("Spouse", "1.00", "marital", "future", **{**SP, **bad})], reviewed=True)

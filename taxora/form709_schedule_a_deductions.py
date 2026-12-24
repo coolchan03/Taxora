@@ -29,9 +29,17 @@ treatment stated, only the $19,000 exclusion applies. A QTIP treatment for that 
 Refused (ValueError): terminable interests without a qualifying treatment, mixed kinds or mixed
 noncitizen-spouse treatments for one donee, split gifts, non-zero GST tax (Schedule D), a missing donee,
 interest or amount, an unreviewed input set.
-Not built: the line 12 annuity election, special QTIP column (m), the fractional QTIP, Schedule B/C/D.
+A marital gift may carry ``deductible_fraction`` (0 < f < 1, at most six decimals): the portion that
+qualifies, when the spouse's income right or power covers only a fractional or percentile share, or the
+fraction of a trust elected as QTIP (i709--2025 Line 4: "only to the extent that the rights of your
+spouse meet all four of the above conditions"). Treatment ``joint_survivor_annuity`` is the automatic
+section 2523(f)(6) QTIP; ``elect_out`` True lists its item on line 12 instead of deducting it. A partial
+share for a donee who also has an annual exclusion is refused, since the line 5 exclusion on a partly
+deducted gift isn't settled by the instructions. ``special_qtip`` True (column (m)) is carried for
+Schedule D and changes no amount here.
+Not built: Schedule B/C/D (see form709_return).
 """
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.form709_annual_exclusion import excluded_by_donee
 from taxora.money import money
@@ -40,7 +48,32 @@ ZERO = Decimal("0.00")
 KINDS = ("other", "marital", "charitable", "noncitizen_spouse")
 NONCITIZEN_SPOUSE_EXCLUSION_2025 = Decimal("190000.00")
 NONCITIZEN_TREATMENTS = ("nonterminable", "life_estate_power")
-MARITAL_TREATMENTS = ("nonterminable", "qtip", "life_estate_power")
+MARITAL_TREATMENTS = ("nonterminable", "qtip", "life_estate_power", "joint_survivor_annuity")
+
+
+def _share(g):
+    """The part of a marital gift deducted on line 4 (1, a fraction, or 0 for a line 12 election out)."""
+    from decimal import Decimal as _D, InvalidOperation
+    if g.get("elect_out") is not None:
+        if g.get("treatment") != "joint_survivor_annuity" or type(g["elect_out"]) is not bool:
+            raise ValueError("Form 709 line 12: elect_out (True or False) goes only with a joint and survivor "
+                             "annuity (section 2523(f)(6)).")
+        if g["elect_out"]:
+            return _D("0")
+    if "special_qtip" in g and (type(g["special_qtip"]) is not bool
+                                or (g["special_qtip"] and g.get("treatment") not in ("qtip", "joint_survivor_annuity"))):
+        raise ValueError("Form 709 column (m): the special QTIP election goes only with a QTIP gift.")
+    if "deductible_fraction" not in g:
+        return _D("1")
+    try:
+        f = _D(str(g["deductible_fraction"]))
+    except (InvalidOperation, ValueError):
+        f = _D("NaN")
+    if not f.is_finite() or not _D("0") < f < _D("1") or f.as_tuple().exponent < -6:
+        raise ValueError("Form 709 deductible_fraction must be more than 0 and less than 1, at most six decimals.")
+    if g.get("treatment") == "nonterminable":
+        raise ValueError("Form 709 deductible_fraction is for a life estate with power or a QTIP share.")
+    return f
 
 
 def schedule_a_part4_deductions(*, gifts, gst_tax_payable="0.00", reviewed):
@@ -82,8 +115,12 @@ def schedule_a_part4_deductions(*, gifts, gst_tax_payable="0.00", reviewed):
                                  "nonterminable or life_estate_power, or left out (QTIP isn't available).")
             if noncitizen_treatment.setdefault(donee, treatment) != treatment:
                 raise ValueError(f"Form 709 donee {donee}: state the same treatment for every gift.")
-        plain.append({"donee": donee, "amount": g.get("amount"), "interest": g.get("interest")})
-    donees = excluded_by_donee(plain)
+        if kind != "marital" and any(k in g for k in ("deductible_fraction", "elect_out", "special_qtip")):
+            raise ValueError("Form 709 deductible_fraction, elect_out and special_qtip go only with a marital gift.")
+        share = _share(g) if kind == "marital" else None
+        plain.append({"donee": donee, "amount": g.get("amount"), "interest": g.get("interest"), "share": share,
+                      "line12": kind == "marital" and g.get("elect_out") is True})
+    donees = excluded_by_donee([{k: p[k] for k in ("donee", "amount", "interest")} for p in plain])
     for donee, treatment in noncitizen_treatment.items():
         if treatment is not None:
             present = sum((money(p["amount"] if isinstance(p["amount"], str) else str(p["amount"]))
@@ -94,7 +131,19 @@ def schedule_a_part4_deductions(*, gifts, gst_tax_payable="0.00", reviewed):
     line1 = sum((d["total_gifts"] for d in donees.values()), ZERO)
     line2 = sum((d["excluded"] for d in donees.values()), ZERO)
     line3 = line1 - line2
-    line4 = sum((d["total_gifts"] for n, d in donees.items() if kinds[n] == "marital"), ZERO)
+    line4 = ZERO
+    for n, d in donees.items():
+        if kinds[n] != "marital":
+            continue
+        rows = [p for p in plain if p["donee"] == n]
+        if all(p["share"] == 1 for p in rows):
+            line4 += d["total_gifts"]
+            continue
+        if d["excluded"] != ZERO:
+            raise ValueError(f"Form 709 donee {n}: a partly deducted or elected-out gift with an annual exclusion "
+                             "isn't built; enter lines 4 and 5 by hand.")
+        line4 += sum(((money(p["amount"] if isinstance(p["amount"], str) else str(p["amount"])) * p["share"])
+                      .quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) for p in rows), ZERO)
     line5 = sum((d["excluded"] for n, d in donees.items() if kinds[n] == "marital"), ZERO)
     line6 = line4 - line5
     line7 = sum((d["total_gifts"] - d["excluded"] for n, d in donees.items()
@@ -103,4 +152,5 @@ def schedule_a_part4_deductions(*, gifts, gst_tax_payable="0.00", reviewed):
     line9 = line3 - line8
     line10 = ZERO
     return {"1": line1, "2": line2, "3": line3, "4": line4, "5": line5, "6": line6, "7": line7,
-            "8": line8, "9": line9, "10": line10, "11": line9 + line10, "by_donee": donees}
+            "8": line8, "9": line9, "10": line10, "11": line9 + line10, "by_donee": donees,
+            "line12_elect_out": [n for n, p in enumerate(plain, 1) if p["line12"]]}
