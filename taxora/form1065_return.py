@@ -60,6 +60,7 @@ from .form1065_schedule_b2 import schedule_b2 as build_schedule_b2
 from . import form1065_other_deductions
 from . import corporate_4562
 from . import form4562_amortization
+from . import form1065_k1_codes as _k1_codes
 from . import amt_depreciation as amt_depreciation_module
 from .form4797 import form4797
 from . import partnership_self_employment
@@ -497,8 +498,14 @@ SPREAD_CODES = {
     "13e": ("I", "K", "L", "M", "N", "O", "P", "R", "S", "W", "X", "Y", "Z", "AA", "AB", "AC", "AD", "AE", "ZZ"),
     "20b": ("B",),
     "21": ("",),
+    # 2025 i1065 lines 15a-15f: 15a code C, 15b code D, 15c code E, 15d code F, 15e code G, and
+    # line 15f the other credit codes (H and the rest of the box 15 code list).
+    "15a": ("C",), "15b": ("D",), "15c": ("E",), "15d": ("F",), "15e": ("G",),
+    "15f": tuple(sorted((set(_k1_codes.CODE_CAPTIONS["15"]) | set(_k1_codes.FROM_CODE_LIST["15"]))
+                        - {"C", "D", "E", "F", "G"}, key=lambda c: (len(c), c))),
 }
-SPREAD_BOX = {"11": "11", "13b": "13", "13d": "13", "13e": "13", "20b": "20", "21": "21"}
+SPREAD_BOX = {"11": "11", "13b": "13", "13d": "13", "13e": "13", "20b": "20", "21": "21",
+              "15a": "15", "15b": "15", "15c": "15", "15d": "15", "15e": "15", "15f": "15"}
 
 
 def _k2k3_parts(q, partners, result=None):
@@ -721,34 +728,40 @@ def _aar_line26(q):
             "line26": amount + interest + penalties}
 
 
-def _flat_codes(q):
+def _flat_codes(q, with_types=False):
     """coded_lines as {line: {code: amount}}, adding up segments and taking the amount of a
     specially allocated code; _coded_lines checks the shape."""
     given = q.get("coded_lines") or {}
     pieces = [e.get("lines", {}) for e in given["by_segment"]] if type(given.get("by_segment")) is list else [given]
-    out = {}
+    out, types = {}, {}
     for lines in pieces:
         for line, codes in (lines.items() if type(lines) is dict else ()):
             for code, value in (codes.items() if type(codes) is dict else ()):
                 v = value.get("amount", "0") if type(value) is dict else value
                 try:
-                    amount = money(str(v))
-                except ValueError:
+                    amount = (sum((money(str(t.get("amount"))) for t in v), ZERO) if type(v) is list
+                              else money(str(v)))
+                except (ValueError, AttributeError):
                     continue            # _coded_lines refuses it in words
                 row = out.setdefault(line, {})
                 row[code] = format(money(row.get(code, "0")) + amount, ".2f")
-    return out
+                if type(v) is list:
+                    types.setdefault(line, []).extend(t.get("type") for t in v)
+    return (out, types) if with_types else out
 
 
-def _line_types(coded):
-    """The type printed beside Schedule K lines 11 and 13e: the K-1 code's caption for one code,
-    else "See statement" (2025 i1065: identify the type, attach a statement for more than one)."""
+def _line_types(flat):
+    """The type printed beside Schedule K lines 11, 13e, 15d, 15e and 15f: the K-1 code's caption
+    for one code (or the one type given for it), else "See statement" (2025 i1065: identify the
+    type on the dotted line, attach a statement for more than one)."""
     from .form1065_k1_codes import caption
+    coded, given_types = flat
     out = {}
-    for line in ("11", "13e"):
+    for line in ("11", "13e", "15d", "15e", "15f"):
         codes = [c for c, v in coded.get(line, {}).items() if money(str(v)) != ZERO]
-        if len(codes) == 1:
-            out[line] = caption(SPREAD_BOX[line] + codes[0])
+        named = [t for t in given_types.get(line, []) if t]
+        if len(codes) == 1 and len(named) <= 1:
+            out[line] = named[0] if named else caption(SPREAD_BOX[line] + codes[0])
         elif codes:
             out[line] = "See statement"
     return out
@@ -810,6 +823,13 @@ def _coded_lines(q, result, partners):
                 ratio = fractions
                 if type(value) is dict:
                     value, ratio = _special_coded(value, line, code, fractions, result)
+                if type(value) is list:
+                    value = _typed_amount(value, line, code)
+                elif line in ("15d", "15e") and money(str(value)) != ZERO:
+                    raise guided("Schedule K (Form 1065)", line,
+                        f"Schedule K line {line} needs the type of each credit (2025 i1065: identify it on the "
+                        "dotted line, with a statement for more than one).",
+                        f"Give coded_lines {line} code {code} as a list of {{type, amount}}.")
                 amount = money(str(value))
                 if line != "11" and amount < ZERO:
                     raise guided("Schedule K (Form 1065)", line,
@@ -822,6 +842,26 @@ def _coded_lines(q, result, partners):
                         per_partner[pid][key] = per_partner[pid].get(key, ZERO) + part
             totals[line] = totals.get(line, ZERO) + total
     return totals, per_partner
+
+
+TYPED_CODES = {"11": ("ZZ",), "13e": ("ZZ",), "15d": ("F",), "15e": ("G",), "15f": ("ZZ",)}
+
+
+def _typed_amount(value, line, code):
+    """A coded amount given as types: [{type, amount}] (lines 15d and 15e, and code ZZ), summed."""
+    if code not in TYPED_CODES.get(line, ()) or not value:
+        raise guided("Schedule K (Form 1065)", line,
+            f"Only " + ", ".join(f"line {ln} code {'/'.join(c)}" for ln, c in TYPED_CODES.items())
+            + " take a list of types.",
+            f"Enter coded_lines {line} code {code} as one amount.")
+    total = ZERO
+    for t in value:
+        if type(t) is not dict or set(t) != {"type", "amount"} or type(t["type"]) is not str or not t["type"].strip():
+            raise guided("Schedule K (Form 1065)", line,
+                f"Each type on line {line} code {code} needs type (a description) and amount.",
+                "Give each entry as {type, amount}.")
+        total += money(str(t["amount"]))
+    return format(total, ".2f")
 
 
 def _special_coded(value, line, code, fractions, result):
@@ -1350,7 +1390,7 @@ def build(q, *, tax_year=2025):
         se_totals[line] = total
     k_model, notes = schedule_k_from_allocation(result, _need(q, "schedule_k_other_lines", dict),
                                                 {"16b": True} if met else None, se_totals,
-                                                _line_types(_flat_codes(q)), tax_year=tax_year)
+                                                _line_types(_flat_codes(q, with_types=True)), tax_year=tax_year)
     notes = notes + k2k3_notes
     k_values = k_model["values"]
     net_income = analysis(k_model, _need(q, "net_income_analysis", dict))

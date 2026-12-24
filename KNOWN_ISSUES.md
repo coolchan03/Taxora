@@ -178,7 +178,9 @@ from that text with tests.
     from `other_taxes_statement` (each payment's purpose and amount). Item 18 is closed.
 19. **Schedule K lines not built in the return path** must be zero there (everything except
     the lines the allocation carries, 3a/3b, 9b/9c from `capital_gain_detail`, 14a-14c from
-    `self_employment`, 17a from `amt_depreciation`, 17b-17f from `amt_items`, and 20a/20b from lines 5, 6a and 7 or the entered `investment_income`); line 20c is also refused when a
+    `self_employment`, 17a from `amt_depreciation`, 17b-17f from `amt_items`, 15a-15f from `coded_lines`
+    (since 2026-12-24: 15a code C, 15b D, 15c E, 15d F and 15e G with each credit's type, 15f the
+    other box 15 codes), and 20a/20b from lines 5, 6a and 7 or the entered `investment_income`); line 20c is also refused when a
     section 199A statement is given.
 20. **Schedule K lines 9b and 9c (collectibles (28%) gain, unrecaptured section 1250 gain).**
     Not computed: neither the partner allocation nor Schedule D (Form 1065) carries them. The
@@ -567,8 +569,10 @@ elections.
     for core code only, so 5.1-5.3 are DONE for the core and these stay open:
     (a) page 1 lines 24-27 and 29 (Form 8697/8866 look-back interest, BBA AAR imputed underpayment,
     other taxes, the AAR payment) are refused when nonzero until those forms are joined;
-    (b) Schedule K line 15 credits, line 16 and the K-2/K-3 international items beyond the
-    domestic filing exception, line 20c statement codes other than Z, and the 704(c) statement;
+    (b) Schedule K line 15 credits (CLOSED 2026-12-24: entered by code on coded_lines; the credit
+    forms themselves, such as Forms 3468, 6765 and 8586, are figured elsewhere and their amounts
+    entered), line 16 and the K-2/K-3 international items beyond the domestic filing exception (both
+    built since), line 20c statement codes other than Z, and the 704(c) statement;
     (c) the grouped K-1 codes in item 7 above;
     (d) 704(c) with varying interests together with extraordinary items, a sale under interim
     closing, or interim closing with special allocations or extraordinary items (built since
