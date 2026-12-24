@@ -426,13 +426,14 @@ def _k2k3_parts(q, partners, result=None):
         out["part3_factors"] = k2_part3_factors.schedules_k3(factors, k2["shares"])
     if "part4" in k2:
         p4 = k2["part4"]
-        if type(p4) is not dict or set(p4) != {"section1", "section2", "section3", "partner_kinds",
-                                               "partner_qbai_specific", "reviewed"}:
+        if type(p4) is not dict or set(p4) - {"partner_qbai_assets"} != {"section1", "section2", "section3",
+                                                                    "partner_kinds", "partner_qbai_specific",
+                                                                    "reviewed"}:
             raise guided("Schedules K-2 and K-3 (Form 1065)", "Part IV",
                 "k2 part4 needs section1, section2, section3, partner_kinds, "
                 "partner_qbai_specific and reviewed.",
                 "Give k2 part4 exactly the keys section1, section2, section3, partner_kinds, "
-                "partner_qbai_specific and reviewed.")
+                "partner_qbai_specific and reviewed (and partner_qbai_assets if line 8 is figured by property).")
         out["part4"] = k2_part4.schedules_k3(shares=k2["shares"], **p4)
     if "part5" in k2:
         p5 = k2["part5"]
