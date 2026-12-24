@@ -2305,3 +2305,7 @@ Where to pick up:
   tax_year 2024 and check their dates against it. New tests/test_partnership_workpapers_2024.py (each 2025 case a year
   back gives the same amounts; 743(b) recovery with bonus 6,000 + 800 = 6,800). CHANGED TEST:
   tests/test_section743b_k1.py refused tax_year 2024; it now refuses 2023.
+- Form 1065 penalty estimates for 2024 (form1065_penalties): the 2024 i1065 amounts ($245 a partner-month; $330 a
+  statement, $660 intentional; caps $3,987,000 and $1,329,000). CHANGED TEST: tests/test_form1065_penalties.py refused
+  tax_year 2024; it now refuses 2023, with a 2024 case added. form1065_m3.part1_questions takes tax_year (same
+  revision for 2024).
