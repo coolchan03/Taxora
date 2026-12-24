@@ -59,3 +59,37 @@ class Form1120Return1118Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Form1118TiesToReturnTests(unittest.TestCase):
+    """Form 1118 line 8a = page 1 line 30 and line 10 = section 26(b) regular tax (f1118--2025
+    Schedule B Part II lines 8a and 10), filled from Schedule J when left out."""
+
+    def _capture(self, data, **kw):
+        from unittest import mock
+        seen = {}
+
+        def fake(d):
+            seen.update(d)
+            return {"part_iii_line10": D("0.00")}
+        with mock.patch("taxora.form1118.compute", fake):
+            schedule_j(taxable_income="100000.00", form_1118=data, **kw)
+        return seen
+
+    def test_left_out_lines_are_filled(self):
+        data = request()
+        data["us_tax_liability"] = None
+        data["categories"][0]["worldwide_taxable_income"] = None
+        # Line 2 = 21,000 (100,000 x 21%) + 1b 500 + 1f 300 = 21,800. Line 1f (base erosion tax)
+        # is not section 26(b) regular tax, so line 10 = 21,800 - 300 = 21,500.
+        seen = self._capture(data, tax_lines={"1b": "500.00", "1f": "300.00"})
+        self.assertEqual(seen["us_tax_liability"], "21500.00")
+        self.assertEqual(seen["categories"][0]["worldwide_taxable_income"], "100000.00")
+
+    def test_disagreeing_entries_refused(self):
+        with self.assertRaisesRegex(ValueError, "line 10"):
+            self._capture(request(tax="20000"))
+        data = request()
+        data["categories"][0]["worldwide_taxable_income"] = "90000"
+        with self.assertRaisesRegex(ValueError, "line 8a"):
+            self._capture(data)

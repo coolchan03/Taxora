@@ -284,6 +284,27 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
         from . import form1118 as _f1118
         if "5a" in credit_lines:
             raise refuse('Schedule J (Form 1120)', '5a', "Schedule J line 5a is figured from Form 1118; don't enter it too.", 'Remove line 5a from the entered credits; Form 1118 figures it.')
+        # Form 1118 Schedule B line 8a is "taxable income from the corporation's tax return" (page 1
+        # line 30) and line 10 is the regular tax liability of section 26(b): Schedule J line 2
+        # less lines 1c, 1e and 1f, the same corporate regular tax Form 8827 line 4 uses. Left out
+        # (None), they are filled from this Schedule J; entered, they must agree.
+        regular_26b = l2 - taxes["1c"] - taxes["1e"] - taxes["1f"]
+        form_1118 = dict(form_1118)
+        if form_1118.get("us_tax_liability") is None:
+            form_1118["us_tax_liability"] = f"{regular_26b:.2f}"
+        elif _req("Form 1118 line 10", form_1118["us_tax_liability"]) != regular_26b:
+            raise refuse('Form 1118', '10', "Form 1118 line 10 must equal the regular tax on Schedule J (line 2 less lines 1c, 1e and 1f).", 'Leave Form 1118 line 10 out so it is taken from Schedule J, or correct it.')
+        if type(form_1118.get("categories")) is list:
+            cats = []
+            for cat in form_1118["categories"]:
+                cat = dict(cat) if type(cat) is dict else cat
+                if type(cat) is dict:
+                    if cat.get("worldwide_taxable_income") is None:
+                        cat["worldwide_taxable_income"] = f"{l30:.2f}"
+                    elif _req("Form 1118 line 8a", cat["worldwide_taxable_income"]) != l30:
+                        raise refuse('Form 1118', '8a', "Form 1118 line 8a must equal Form 1120 page 1 line 30 taxable income.", 'Leave Form 1118 line 8a out so it is taken from line 30, or correct it.')
+                cats.append(cat)
+            form_1118["categories"] = cats
         figured["form_1118"] = _f1118.compute(form_1118)
         credit_lines["5a"] = f"{figured['form_1118']['part_iii_line10']:.2f}"
     if form_4626 is not None:
