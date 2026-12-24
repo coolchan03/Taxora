@@ -52,7 +52,10 @@ class Form1139Tests(unittest.TestCase):
     def test_refusals(self):
         for kw in ({"gbc_carryback": "1", "years": [year("12/31/2023", "1"), year("12/31/2024", "1")]},
                    {"nol_carryback": "1", "years": [year("12/31/2024", "1")]},  # no nol_kind
-                   {"capital_loss_carryback": "1", "years": [year("12/31/2017", "1")]}):
+                   {"capital_loss_carryback": "1", "years": [year("12/31/2017", "1")]},
+                   {"capital_loss_carryback": "1", "years": [year("6/30/2018", "1")]},  # blended rates
+                   {"capital_loss_carryback": "1", "gbc_carryback": "1",
+                    "years": [year("12/31/2023", "1"), year("12/31/2024", "1")]}):
             with self.subTest(kw=kw), self.assertRaises(ValueError):
                 form1139(reviewed=True, **kw)
         bad = year("12/31/2024", "1000")

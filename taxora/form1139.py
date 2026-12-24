@@ -24,7 +24,8 @@ Rules", lines 1a-1c and 11-28.
 Entered: lines 17, 18, 21, 24 and 25 after carryback (their own forms refigure them), the year's
 capital gain net income, its pre-2018 / post-2017 NOL split, section 250 deduction, tentative minimum
 tax and the general business credit available before the carryback.
-Refused: years before 2018 (graduated corporate rates), more years than the carryback period, a
+Line 11 here is the year's taxable income before the NOL deduction (line 14 holds that deduction).
+Refused: years beginning before 2018 (graduated or blended corporate rates), more years than the carryback period, a
 "before" column whose arithmetic doesn't hold, a general business credit carryback to any year but
 the 1st preceding.
 """
@@ -90,6 +91,9 @@ def form1139(*, nol_carryback="0", nol_kind=None, capital_loss_carryback="0", gb
         raise ValueError(f"Form 1139 needs 1 to {period} carryback years, earliest first.")
     if nol and len(years) > 2 or gbc and not cap and not nol and len(years) != 1:
         raise ValueError("Form 1139: an NOL goes back 2 years and a general business credit 1 year.")
+    if gbc and (nol or cap) and len(years) != (2 if nol else 3):
+        raise ValueError("Form 1139: with a general business credit carried back too, give every year of the loss's "
+                         "carryback period, so the last column is the 1st preceding year.")
     left_nol, left_cap = nol, cap
     cols = []
     for i, y in enumerate(years):
@@ -101,7 +105,7 @@ def form1139(*, nol_carryback="0", nol_kind=None, capital_loss_carryback="0", gb
         ended = re.search(r"(\d{4})\s*$", str(y["year_ended"]))
         if not ended:
             raise ValueError("Form 1139 year_ended must end with the 4-digit year (for example 12/31/2024).")
-        if int(ended.group(1)) < 2018:
+        if int(ended.group(1)) < 2018 or (int(ended.group(1)) == 2018 and not str(y["year_ended"]).strip().startswith("12/31")):
             raise ValueError("Form 1139 carryback years before 2018 (graduated corporate rates) aren't built.")
         b = {k: _amt(f"{label} line {k}", y["before"].get(k), signed=k in ("11", "13", "15"))
              for k in BEFORE}
