@@ -15,8 +15,9 @@ attestations: line 2's answer must be Yes.
 Refused (ValueError): line 2 not Yes; line 8 not above zero; line 18 below zero (reductions above the
 land value); missing or negative entries; unreviewed. A line 11 of 0.100 or less returns an exclusion of 0
 with the reason, per the form's own stop note.
-Not built: the separate date-of-contribution worksheet (values different from estate tax values), the
-qualified-organization and perpetuity tests, and the recapture under section 2031(c)(5).
+Date-of-contribution worksheet (``contribution_date_values``): lines 4, 5, 7 and 10 at the date of the
+contribution give worksheet lines 6-14, whose line 14 goes on Schedule U line 14 (i706 Schedule U Caution).
+Not built: the qualified-organization and perpetuity tests, and the recapture under section 2031(c)(5).
 """
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 
@@ -39,7 +40,32 @@ def _amt(label, value):
     return amount
 
 
-def schedule_u(*, line2_family_owned_3_years, line4, line5, line7, line10, line15, line16, reviewed):
+def _lines_6_to_14(l4, l5, l7, l10):
+    """Lines 6-14; returns (lines, line 14 or None when line 11 is 0.100 or less)."""
+    l6 = l4 + l5
+    l8 = l6 - l7
+    if l8 <= 0:
+        raise ValueError("Form 706 Schedule U line 8 must be above zero.")
+    l9 = (l8 * THIRTY).quantize(CENT, rounding=ROUND_HALF_UP)
+    out = {"6": l6, "8": l8, "9": l9}
+    if l10 >= l9:
+        return out, FORTY
+    l11 = (l10 / l8).quantize(THOUSANDTH, rounding=ROUND_HALF_UP)
+    out["11"] = l11
+    if l11 <= Decimal("0.100"):
+        return out, None
+    l12 = (Decimal("0.300") - l11).quantize(HUNDREDTH, rounding=ROUND_CEILING)
+    l13 = l12 * 2
+    out.update({"12": l12, "13": l13})
+    return out, FORTY - l13
+
+
+def schedule_u(*, line2_family_owned_3_years, line4, line5, line7, line10, line15, line16, reviewed,
+               contribution_date_values=None):
+    """contribution_date_values: {"line4", "line5", "line7", "line10"} as of the date the easement was
+    contributed, when they differ from the estate tax values (i706 Schedule U Caution): lines 6-14 are
+    then figured on that worksheet, its line 14 goes on Schedule U line 14, and lines 4, 7 and 15-20 use
+    the estate tax values ("worksheet attached")."""
     if reviewed is not True:
         raise ValueError("Form 706 Schedule U requires an explicitly reviewed input set.")
     if line2_family_owned_3_years is not True:
@@ -48,24 +74,22 @@ def schedule_u(*, line2_family_owned_3_years, line4, line5, line7, line10, line1
     l4, l5, l7, l10, l15, l16 = (_amt(k, v) for k, v in (
         ("4", line4), ("5", line5), ("7", line7), ("10", line10), ("15", line15),
         ("16", line16)))
-    l6 = l4 + l5
-    l8 = l6 - l7
-    if l8 <= 0:
-        raise ValueError("Form 706 Schedule U line 8 must be above zero.")
-    l9 = (l8 * THIRTY).quantize(CENT, rounding=ROUND_HALF_UP)
-    out = {"6": l6, "8": l8, "9": l9}
-    if l10 >= l9:
-        l14 = FORTY
+    worksheet = None
+    if contribution_date_values is not None:
+        c = contribution_date_values
+        if type(c) is not dict or set(c) != {"line4", "line5", "line7", "line10"}:
+            raise ValueError("Schedule U contribution_date_values needs line4, line5, line7 and line10.")
+        cw = {k: _amt(f"{k[4:]} (date of contribution)", c[k]) for k in c}
+        lines, l14 = _lines_6_to_14(cw["line4"], cw["line5"], cw["line7"], cw["line10"])
+        worksheet = {"4": cw["line4"], "5": cw["line5"], "7": cw["line7"], "10": cw["line10"], **lines,
+                     "14": l14}
+        out = {"worksheet": worksheet, "worksheet_attached": True}
     else:
-        l11 = (l10 / l8).quantize(THOUSANDTH, rounding=ROUND_HALF_UP)
-        out["11"] = l11
-        if l11 <= Decimal("0.100"):
-            out.update({"20": ZERO, "reason": "line 11 is 0.100 or less: no exclusion"})
-            return out
-        l12 = (Decimal("0.300") - l11).quantize(HUNDREDTH, rounding=ROUND_CEILING)
-        l13 = l12 * 2
-        l14 = FORTY - l13
-        out.update({"12": l12, "13": l13})
+        lines, l14 = _lines_6_to_14(l4, l5, l7, l10)
+        out = dict(lines)
+    if l14 is None:
+        out.update({"20": ZERO, "reason": "line 11 is 0.100 or less: no exclusion"})
+        return out
     l17 = l7 + l15 + l16
     l18 = l4 - l17
     if l18 < 0:
