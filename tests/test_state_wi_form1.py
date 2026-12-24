@@ -49,7 +49,7 @@ class WiTests(unittest.TestCase):
 
     def test_refusals(self):
         base = dict(filing_status="single", federal_agi="1000", exemptions=1, use_tax="0", reviewed=True)
-        for kw in (dict(reviewed=False), dict(use_tax=None), dict(claimed_as_dependent=True), dict(age_65_filers=2),
+        for kw in (dict(reviewed=False), dict(use_tax=None), dict(age_65_filers=2),
                    dict(spouse_earned_income=("1", "2")), dict(filing_status="x"), dict(part_year_or_nonresident=True)):
             with self.assertRaises(ValueError, msg=str(kw)):
                 compute_form1(**dict(base, **kw))

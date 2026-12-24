@@ -1,6 +1,8 @@
 // Other years, states and workpapers.
 import { rpc, send, h, field, select, action, warning, table, raw } from "./ui.js";
 import { saveFile, printFile } from "./files.js";
+import { sectionForm } from "./sections.js";
+import { setTheme } from "./app.js";
 import { loadForms, pdfResult } from "./print.js";
 
 const json = (input, name) => {
@@ -9,6 +11,9 @@ const json = (input, name) => {
   catch { throw new Error(`${name}: the text is not valid JSON.`); }
 };
 const area = (name, placeholder) => h("textarea", { rows: "8", spellcheck: "false", name, placeholder });
+
+const NAMES = { single: "Single", mfj: "Married filing jointly", mfs: "Married filing separately", hoh: "Head of household",
+  qss: "Qualifying surviving spouse", yes: "Yes", no: "No" };
 
 async function year2026(root) {
   const screens = await rpc("screens_2026_list");
@@ -19,7 +24,7 @@ async function year2026(root) {
     const fields = await rpc("screens_2026_fields", { key: meta.key });
     const inputs = {};
     const grid = h("div", { class: "grid" }, fields.map((f) => {
-      const input = f.kind === "choice" ? select(["", ...f.choices]) : h("input", { autocomplete: "off" });
+      const input = f.kind === "choice" ? select(["", ...f.choices].map((c) => [c, NAMES[c] || c])) : h("input", { autocomplete: "off" });
       input.name = f.name;
       inputs[f.name] = input;
       return field(f.label, input);
@@ -45,17 +50,23 @@ async function priorYears(root) {
   const info = await rpc("prior_years_list");
   const year = select(info.years.map(String).reverse(), "2023", { name: "prior_year" });
   const status = select(info.statuses, "single", { name: "prior_status" });
-  const data = area("prior_data", '{"lines": {"1": "50000"}}');
-  const out = h("div", { "aria-live": "polite", id: "prior-out" });
-  const run = action(h("button", { type: "button", class: "primary", id: "run-prior" }, "Calculate"), out, async () => {
-    const result = await rpc("prior_year_1040", { year: Number(year.value), status: status.value, data: json(data, "Entries") });
-    return [h("p", { class: "note" }, "Calculation only for Form 1040 and Schedules 1-3, B, C and SE. No printing; never a complete return."),
-      h("pre", { tabindex: "0" }, JSON.stringify(result, null, 1))];
-  });
-  root.append(h("div", { class: "grid" }, field("Tax year", year), field("Filing status", status)),
-    field("Entries (JSON, that year's line numbers)", data,
-      "Keys: lines, schedules, schedule_b, schedule_c, schedule_se, boxes, dependent, earned_income, itemized_deductions, schedule_d."),
-    h("div", { class: "actions" }, run), out);
+  const body = h("div", null);
+  const load = async () => {
+    body.replaceChildren(h("p", { role: "status" }, "Loading..."));
+    const { sections } = await rpc("prior_year_screen", { year: Number(year.value) });
+    const form = sectionForm(sections, { open: 2 });
+    const out = h("div", { "aria-live": "polite", id: "prior-out" });
+    const run = action(h("button", { type: "button", class: "primary", id: "run-prior" }, "Calculate"), out, async () => {
+      const result = await rpc("prior_year_run", { year: Number(year.value), status: status.value, values: form.values() });
+      return result.tables.flatMap((t) => [h("h2", null, t.title),
+        table(["Line", "Printed caption", "Amount"], t.rows.map(([line, text, amount]) => [line, text, h("span", { class: "money", "data-line": line }, amount)]))]);
+    });
+    body.replaceChildren(form.node, h("div", { class: "actions save-bar" }, run), out);
+  };
+  year.addEventListener("change", load);
+  root.append(warning("Calculation only for Form 1040 and its Schedules 1 to 5, B, C and SE. No printing, nothing is saved, and never a complete return."),
+    h("div", { class: "grid" }, field("Tax year", year, "Changing the year starts a new, empty screen."), field("Filing status", status)), body);
+  await load();
 }
 
 async function states(root) {
@@ -133,6 +144,9 @@ async function workpapers(root) {
 async function about(root) {
   const info = window.taxora.about;
   const crypto = window.taxora.storage.ready ? "Client files: the desktop's AES-256-GCM container with scrypt." : window.taxora.storage.reason;
+  const theme = select([["", "Same as this device"], ["light", "Light"], ["dark", "Dark"]], localStorage.getItem("taxora-theme") || "", { name: "theme" });
+  theme.addEventListener("change", () => setTheme(theme.value));
+  root.append(field("Appearance", theme));
   root.append(h("p", null, `Taxora ${info.version}. The desktop Python engine runs in this window. Nothing is sent anywhere.`),
     h("p", null, crypto),
     h("h2", null, "Not in the web and Android versions"),

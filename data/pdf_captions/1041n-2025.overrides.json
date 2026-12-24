@@ -1,0 +1,9 @@
+{
+ "note": "Hand-written from the official 2025 form where the machine-read caption was only \"Amount\", \"No\" or a field number.",
+ "captions": {
+  "p1:4": "Other income. List type and amount",
+  "p1:14": "Tax. If line 13 is a (loss), enter -0-",
+  "p1:15": "Credits (see instructions). Specify",
+  "p1:cb12": "May the IRS discuss this return with the preparer: No"
+ }
+}

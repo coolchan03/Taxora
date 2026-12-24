@@ -83,6 +83,7 @@
   "p2:28": "Line 28: Multiply each amount on line 24 by line 27 - Child 1",
   "p2:29": "Line 29: Excluded benefits (subtract line 28 from line 24) - Child 1",
   "p2:30": "Line 30: Add the amounts on line 29",
-  "p2:31": "Line 31: Taxable benefits"
+  "p2:31": "Line 31: Taxable benefits",
+  "p1:8": "If line 7 is more than $259,190, subtract $259,190 from line 7"
  }
 }

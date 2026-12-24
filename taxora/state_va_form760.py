@@ -8,30 +8,50 @@ Sources (pinned in data/va-2025-sources-sha256.json): the 2025 Form 760 resident
   Owner decision: where the 2025 Form 760 Tax Table and this schedule disagree, the SCHEDULE amounts are used for every taxable income, including
   table ranges. Line 16 is computed by `tax_rate_schedule` at all income levels; the Tax Table is not used.
   The booklet example $90,000 -> $4,917.50 rounds to $4,918. Amounts round to the nearest whole dollar.
-Refused (ValueError): part-year/nonresident, a dependent filer's earned-income limit on the standard deduction, claiming itemized and standard deductions together,
-65/blind exemptions where the Low-Income credit is claimed, a filer below the filing threshold (the form says to enter $0 tax; enter it as `below_filing_threshold`),
-negative inputs, an unreviewed input.
-Worksheets: `age_deduction_worksheet` (line 4) and `spouse_tax_adjustment_worksheet` (line 17) compute the printed worksheets; `compute_760` still
-takes both lines as entries. The booklet STA example (combined $47,000; $35,000 and $12,000) gives $220.
-Entered, not computed: Schedule ADJ additions and subtractions, itemized deductions from Schedule A.
+Line 9 below $11,950 ($23,900 joint) sets the tax to zero. A filer claimed as a dependent takes the smaller of the standard
+  deduction and earned income.
+Refused (ValueError): part-year/nonresident, a dependent filer without earned income entered, claiming itemized and standard deductions together,
+65/blind exemptions where the Low-Income credit is claimed, negative inputs, an unreviewed input.
+Worksheets: `age_deduction_worksheet` (line 4) and `spouse_tax_adjustment_worksheet` (line 17) compute the printed worksheets; `compute_760` uses
+them when birth dates or the spouse's VAGI are entered, and otherwise takes the typed amount. The booklet STA example (combined $47,000; $35,000 and $12,000) gives $220.
+Schedule ADJ, the low-income or earned income credit and Schedule OSC come from `state_va_schedules`.
+Entered, not computed: the ADJ amounts by code, itemized deductions from Schedule A, Schedule CR and VAC totals.
   Lines 19-36 (payments, credits, refund or amount owed): line 26 = lines 19a through 25;
   line 27 = 18 - 26 when 26 < 18, else 0; line 28 = 26 - 18 when 18 < 26, else 0;
   line 34 = lines 29 through 33; line 35 amount owed and line 36 refund follow the printed
   if/or wording: when line 27 is positive, 35 = 27 + 34; otherwise when 28 > 34, 36 = 28 - 34,
   else 35 = 34 - 28. Line 29, 30 and 31 are paid out of line 28, so together they cannot exceed 28.
   Line 19b is refused unless filing status is 2 (joint). Line 32 is the entered Schedule ADJ line 21.
-Not built: the Tax Table lookup (the schedule is used, which the form allows only for income not covered by the table: see KNOWN_ISSUES), Schedules ADJ, A, CR, OSC, STA and VAC, the separate-VAGI worksheet, direct deposit fields.
+Not built: the Tax Table lookup (the schedule is used, which the form allows only for income not covered by the table: see KNOWN_ISSUES), Schedules A, CR and VAC, the separate-VAGI worksheet, direct deposit fields.
 """
 from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from taxora.state_va_schedules import (
+    ADDITIONS, CLAIMS, DEDUCTIONS, SUBTRACTIONS, adjustments, birthday, family_credit, other_state_credit as schedule_osc)
 
 ZERO = Decimal("0.00")
 STANDARD = {1: Decimal("8750"), 2: Decimal("17500"), 3: Decimal("8750")}
 PERSONAL = Decimal("930")
 AGE_BLIND = Decimal("800")
+
+
+STATUSES = (1, 2, 3)
+ENTRY_TABLES = {"additions": ADDITIONS, "schedule_adj_subtractions": SUBTRACTIONS, "schedule_adj_deductions": DEDUCTIONS,
+                "other_states": CLAIMS}
+ENTRY_CAPTIONS = {
+    "federal_agi": "Line 1: federal AGI", "additions": "Schedule ADJ lines 1-2c: additions",
+    "age_deduction": "Line 4: age deduction, when birth dates are not entered", "birth_date": "Your birth date, for line 4",
+    "spouse_birth_date": "Spouse's birth date, when claiming line 4", "combined_federal_agi": "Filing separately: AGI of both spouses",
+    "social_security_subtraction": "Line 5: taxable social security", "state_refund_subtraction": "Line 6: state tax refund",
+    "schedule_adj_subtractions": "Schedule ADJ lines 4-6d: subtractions", "itemized_deductions": "Line 10: itemized deductions",
+    "schedule_adj_deductions": "Schedule ADJ lines 8a-8c: deductions", "spouse_vagi": "Line 17: spouse's Virginia AGI",
+    "spouse_age_blind_boxes": "Age 65 and blind boxes that are the spouse's", "earned_income": "Earned income, if a dependent filer",
+    "family_vagi": "Schedule ADJ line 10: family Virginia AGI", "family_size": "Schedule ADJ line 11: people in the family",
+    "federal_eic": "Schedule ADJ line 14: federal earned income credit", "other_states": "Schedule OSC: tax paid to other states",
+}
 
 
 def _w(v):
@@ -70,7 +90,9 @@ def compute_760(*, filing_status, federal_agi, additions="0", age_deduction="0",
                 line24_other_state_credit="0", line25_schedule_cr_credit="0", line29_credit_next_year="0",
                 line30_commonwealth_savers_contribution="0", line31_other_voluntary_contribution="0",
                 line32_penalty_interest="0", line33_consumer_use_tax="0",
-                part_year_or_nonresident=False, reviewed=False):
+                birth_date=None, spouse_birth_date=None, combined_federal_agi=None, spouse_vagi=None,
+                spouse_age_blind_boxes=0, earned_income=None, family_vagi=None, family_size=0, federal_eic="0",
+                other_states=None, part_year_or_nonresident=False, reviewed=False):
     require_state_package("VA")
     if not reviewed:
         raise ValueError("Virginia Form 760 input must be reviewed.")
@@ -78,28 +100,51 @@ def compute_760(*, filing_status, federal_agi, additions="0", age_deduction="0",
         raise ValueError("Virginia Form 760 part-year and nonresident returns (760PY/763) are not supported.")
     if filing_status not in STANDARD:
         raise ValueError("Virginia Form 760 filing status must be 1, 2 or 3.")
-    if dependent_filer:
-        raise ValueError("Virginia Form 760 standard deduction for a filer claimed as a dependent is limited by earned income; not supported.")
+    if dependent_filer and earned_income is None:
+        raise ValueError("Virginia Form 760 standard deduction for a filer claimed as a dependent is limited by earned income; enter it.")
     for n, label in ((personal_exemptions, "personal exemptions"), (age_blind_boxes, "65-or-older/blind boxes")):
         if isinstance(n, bool) or not isinstance(n, int) or n < 0:
             raise ValueError(f"Virginia Form 760 {label} must be a non-negative whole number.")
     if age_blind_boxes and low_income_credit_claimed:
         raise ValueError("Virginia Form 760 cannot claim 65-or-older or blind exemptions with the Credit for Low-Income Individuals.")
     l1 = money(federal_agi)
-    l2, l4 = _a("additions", additions), _a("age deduction", age_deduction)
-    l5, l6, l7 = _a("line 5", social_security_subtraction), _a("line 6", state_refund_subtraction), _a("line 7", schedule_adj_subtractions)
-    l13, l17 = _a("line 13", schedule_adj_deductions), _a("line 17", spouse_tax_adjustment)
+    adj, prefix = {}, "Virginia Form 760"
+    l2, l7, l13 = adjustments(prefix, additions, schedule_adj_subtractions, schedule_adj_deductions, adj)
+    l4, l5, l6 = _a("age deduction", age_deduction), _a("line 5", social_security_subtraction), _a("line 6", state_refund_subtraction)
+    ages = {}
+    if birth_date is not None:
+        if l4:
+            raise ValueError("Virginia Form 760 line 4: enter birth dates or the amount, not both.")
+        if filing_status == 3 and combined_federal_agi is None:
+            raise ValueError("Virginia Form 760 line 4 on a separate return needs the AGI of both spouses.")
+        ages = age_deduction_worksheet(
+            filing_status=filing_status, federal_agi=combined_federal_agi if filing_status == 3 else federal_agi,
+            birth_date=birthday(prefix, birth_date), spouse_birth_date=birthday(prefix, spouse_birth_date),
+            spouse_claims=spouse_birth_date is not None, conformity_addition=str(adj.get("2a", 0)),
+            conformity_subtraction=str(adj.get("6a", 0)), taxable_social_security=str(l5),
+            disability_subtraction_claimed=bool(adj.get("5a") or adj.get("5b")), reviewed=True)
+        l4 = ages["line4"]
+    l17 = _a("line 17", spouse_tax_adjustment)
     l3 = l1 + l2
     l8 = l4 + l5 + l6 + l7
     l9 = l3 - l8
     if itemized_deductions is None:
         l10, l11 = ZERO, STANDARD[filing_status]
+        if dependent_filer:
+            l11 = min(l11, _w(_a("earned income", earned_income)))
     else:
         l10, l11 = _a("itemized deductions", itemized_deductions), ZERO
     l12 = Decimal(personal_exemptions) * PERSONAL + Decimal(age_blind_boxes) * AGE_BLIND
     l14 = l10 + l11 + l12 + l13
     l15 = max(ZERO, l9 - l14)
-    l16 = Decimal(0) if below_filing_threshold else tax_rate_schedule(_w(l15))
+    below = below_filing_threshold or l9 < (23900 if filing_status == 2 else 11950)
+    l16 = Decimal(0) if below else tax_rate_schedule(_w(l15))
+    if spouse_vagi is not None:
+        if l17:
+            raise ValueError("Virginia Form 760 line 17: enter the spouse's VAGI or the amount, not both.")
+        l17 = min(l16, spouse_tax_adjustment_worksheet(
+            filing_status=filing_status, your_vagi=str(l9 - money(spouse_vagi)), spouse_vagi=spouse_vagi, taxable_income=str(_w(l15)),
+            your_age_blind_boxes=age_blind_boxes - spouse_age_blind_boxes, spouse_age_blind_boxes=spouse_age_blind_boxes, reviewed=True))
     if l17 > l16:
         raise ValueError("Virginia Form 760 spouse tax adjustment cannot exceed line 16.")
     l18 = l16 - l17
@@ -112,6 +157,17 @@ def compute_760(*, filing_status, federal_agi, additions="0", age_deduction="0",
     l22 = _a("line 22 extension payments", line22_extension_payments)
     l23 = _a("line 23 low-income or EIC credit", line23_low_income_or_eic_credit)
     l24 = _a("line 24 credit for tax paid to another state", line24_other_state_credit)
+    osc = {}
+    if other_states:
+        if l24:
+            raise ValueError("Virginia Form 760 line 24: enter the states (Schedule OSC) or the amount, not both.")
+        osc = schedule_osc(prefix, "760", other_states, _w(l15), l18)
+        l24 = osc["21"]
+    if family_vagi is not None or money(federal_eic):
+        if l23:
+            raise ValueError("Virginia Form 760 line 23: enter the Schedule ADJ amounts or the credit, not both.")
+        l23 = family_credit(prefix, "760", adj, family_income=family_vagi, family_size=family_size, exemptions=personal_exemptions,
+                            federal_eic=federal_eic, tax=l18 - l24, disqualified=bool(l4 or age_blind_boxes or dependent_filer))
     l25 = _a("line 25 Schedule CR credit", line25_schedule_cr_credit)
     l26 = l19a + l19b + l20 + l21 + l22 + l23 + l24 + l25
     l27 = l18 - l26 if l26 < l18 else ZERO
@@ -133,7 +189,13 @@ def compute_760(*, filing_status, federal_agi, additions="0", age_deduction="0",
     else:
         l35 = l34 - l28
     f = lambda d: Decimal(d).quantize(Decimal("0.00"))
-    return {"line3": f(l3), "line8": f(l8), "line9": f(l9), "line11": f(l11), "line12": f(l12), "line14": f(l14),
+    extra = {"line4-you": ages["you"], "line4-spouse": ages["spouse"]} if ages else {}
+    if spouse_vagi is not None:
+        extra["line17-vagi"] = f(money(spouse_vagi))
+    if l32:
+        adj["21"] = f(l32)
+    return {**extra, "schedule_adj": adj, "schedule_osc": osc, "line1": f(l1), "line2": f(l2), "line4": f(l4), "line5": f(l5),
+            "line6": f(l6), "line7": f(l7), "line10": f(l10), "line13": f(l13), "line17": f(l17), "line3": f(l3), "line8": f(l8), "line9": f(l9), "line11": f(l11), "line12": f(l12), "line14": f(l14),
             "line15": f(l15), "line16": f(l16), "line18": f(l18), "line19a": f(l19a), "line19b": f(l19b),
             "line20": f(l20), "line21": f(l21), "line22": f(l22), "line23": f(l23), "line24": f(l24),
             "line25": f(l25), "line26": f(l26), "line27": f(l27), "line28": f(l28), "line29": f(l29),

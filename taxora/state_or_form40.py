@@ -12,23 +12,24 @@ The tables below the rate charts are derived from the chart amounts and table ro
 Refused: unreviewed input, part-year/nonresident (OR-40-P/N), unknown status, negative amounts, a claimed
 dependent who is not single, Kids Credit on MFS, line 30 above line 29, line 52 above line 47.
 Entered, not computed: 7, 8, 11-13, 16, 21, 22, 27, 30, 32 (kicker: 9.863% of 2024 liability), 33-36, 39, 43, 44,
-49-51. Alternative tax methods (20a-c), Kids Credit loss add-back worksheet Part B (enter the Part B amount), and
-Schedules OR-A, OR-ASC are not built.
+49-51. Not built: alternative tax methods (20a-c). Kids Credit worksheet lines 2 and 3 (enter their total, compute_kids_addback in
+state_or_schedules.py). Schedules OR-A and OR-ASC are in state_or_schedules.py; Forms OR-40-N and OR-40-P in state_or_form40np.py.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
-from taxora._state_lines import ZERO, count, gate_inputs, nonneg, status, whole
+from taxora._state_lines import ZERO, count, gate_inputs, nonneg, signed, status, whole
 from taxora.release_scope import require_state_package
 
 _P = "Oregon Form OR-40"
 STATUSES = ("single", "mfj", "mfs", "hoh", "widowed")
 
 
-def tax_on_taxable_income(*, filing_status, taxable_income):
+def tax_on_taxable_income(*, filing_status, taxable_income, rate_chart_only=False):
+    """rate_chart_only: Forms OR-40-N and OR-40-P have no tables below $50,000 (their instructions, page 21)."""
     require_state_package("OR")
     status(_P, filing_status, STATUSES)
     t = nonneg(_P, "line 19", taxable_income)
-    if t < 50000:
+    if t < 50000 and not rate_chart_only:
         if t < 20:
             return ZERO
         x = Decimal(35 if t < 50 else 75) if t < 100 else Decimal(int(t) // 100 * 100 + 50)
@@ -73,6 +74,37 @@ def kids_credit(*, qualifying_income, children_under_6):
     return credit - whole(ratio * credit)
 
 
+def standard_deduction(*, filing_status, age_blind_boxes=0, claimed_dependent=False, earned_income="0", spouse_itemizes=False):
+    require_state_package("OR")
+    status(_P, filing_status, STATUSES)
+    boxes = count(_P, "age/blind boxes", age_blind_boxes, 4 if filing_status == "mfj" else 2)
+    add = Decimal((1200 if filing_status in ("single", "hoh") else 1000) * boxes)
+    basic = Decimal({"single": 2835, "mfs": 2835, "mfj": 5670, "widowed": 5670, "hoh": 4560}[filing_status])
+    if claimed_dependent:
+        if filing_status != "single":
+            raise ValueError(f"{_P} standard deduction for a married or other dependent is not supported.")
+        basic = min(basic, max(nonneg(_P, "earned income", earned_income) + 450, Decimal(1350)))
+    return ZERO if filing_status == "mfs" and spouse_itemizes else basic + add
+
+
+def exemption_credit(*, filing_status, federal_agi, claimed_dependent=False, regular_exemptions=1, severe_disability_exemptions=0,
+                     dependents=0, disabled_children=0):
+    """(line 6e, $256 for each exemption inside the income limits)."""
+    require_state_package("OR")
+    status(_P, filing_status, STATUSES)
+    people = 2 if filing_status == "mfj" else 1
+    regular = count(_P, "regular exemptions", regular_exemptions, people)
+    severe = count(_P, "severe disability exemptions", severe_disability_exemptions, people)
+    deps = count(_P, "line 6c", dependents)
+    disabled = count(_P, "line 6d", disabled_children, deps)
+    if claimed_dependent and regular:
+        raise ValueError(f"{_P} a claimed dependent has no regular exemption.")
+    agi = signed(federal_agi)
+    credited = (regular + deps if agi <= (100000 if filing_status in ("single", "mfs") else 200000) else 0) + (
+        severe + disabled if agi <= 100000 else 0)
+    return Decimal(regular + severe + deps + disabled), Decimal(256 * credited)
+
+
 def compute_or40(*, filing_status, federal_agi, additions="0", federal_tax_liability="0", social_security="0",
                  state_refund="0", other_subtractions="0", itemized="0", age_blind_boxes=0, claimed_dependent=False,
                  earned_income="0", spouse_itemizes=False, installment_interest="0", recapture="0",
@@ -86,8 +118,7 @@ def compute_or40(*, filing_status, federal_agi, additions="0", federal_tax_liabi
     gate_inputs(_P, reviewed, part_year_or_nonresident)
     status(_P, filing_status, STATUSES)
     n = lambda label, v: nonneg(_P, "line " + label, v)
-    joint, single_like = filing_status == "mfj", filing_status in ("single", "mfs")
-    people = 2 if joint else 1
+    joint = filing_status == "mfj"
     l = {"7": n("7", federal_agi), "8": n("8", additions)}
     l["9"] = l["7"] + l["8"]
     l["10"] = federal_tax_subtraction(filing_status=filing_status, federal_agi=federal_agi,
@@ -96,31 +127,19 @@ def compute_or40(*, filing_status, federal_agi, additions="0", federal_tax_liabi
     l["14"] = l["10"] + l["11"] + l["12"] + l["13"]
     l["15"] = max(ZERO, l["9"] - l["14"])
     l["16"] = n("16", itemized)
-    boxes = count(_P, "age/blind boxes", age_blind_boxes, 2 * people)
-    add = Decimal((1200 if filing_status in ("single", "hoh") else 1000) * boxes)
-    basic = Decimal({"single": 2835, "mfs": 2835, "mfj": 5670, "widowed": 5670, "hoh": 4560}[filing_status])
-    if claimed_dependent:
-        if filing_status != "single":
-            raise ValueError(f"{_P} standard deduction for a married or other dependent is not supported.")
-        basic = min(basic, max(n("17 earned income", earned_income) + 450, Decimal(1350)))
-    l["17"] = ZERO if filing_status == "mfs" and spouse_itemizes else basic + add
+    l["17"] = standard_deduction(filing_status=filing_status, age_blind_boxes=age_blind_boxes, claimed_dependent=claimed_dependent,
+                                 earned_income=earned_income, spouse_itemizes=spouse_itemizes)
     l["18"] = max(l["16"], l["17"])
     l["19"] = max(ZERO, l["15"] - l["18"])
     l["20"] = tax_on_taxable_income(filing_status=filing_status, taxable_income=str(l["19"]))
     l["21"], l["22"] = n("21", installment_interest), n("22", recapture)
     l["23"] = l["21"] + l["22"]
     l["24"] = l["20"] + l["23"]
-    regular = count(_P, "regular exemptions", regular_exemptions, people)
-    severe = count(_P, "severe disability exemptions", severe_disability_exemptions, people)
     deps = count(_P, "line 6c", dependents)
-    disabled = count(_P, "line 6d", disabled_children, deps)
-    if claimed_dependent and regular:
-        raise ValueError(f"{_P} a claimed dependent has no regular exemption.")
-    l["6e"] = Decimal(regular + severe + deps + disabled)
+    l["6e"], l["25"] = exemption_credit(filing_status=filing_status, federal_agi=str(l["7"]), claimed_dependent=claimed_dependent,
+                                        regular_exemptions=regular_exemptions, severe_disability_exemptions=severe_disability_exemptions,
+                                        dependents=dependents, disabled_children=disabled_children)
     agi = l["7"]
-    credited = (regular + deps if agi <= (100000 if single_like else 200000) else 0) + (
-        severe + disabled if agi <= 100000 else 0)
-    l["25"] = Decimal(256 * credited)
     political = n("26", political_contributions)
     l["26"] = min(political, Decimal(100 if joint else 50)) if agi <= (150000 if joint else 75000) else ZERO
     l["27"] = n("27", other_standard_credits)

@@ -64,7 +64,7 @@ def needed(key, result):
     out = []
     for part in parts(key):
         values = _amounts(part, result)
-        if values and (not part.get("section") or any(Decimal(v) for v in values.values())):
+        if values and (not part.get("section") or any(v.strip("-0.") for v in values.values())):
             out.append(part)
     return out
 
@@ -110,13 +110,17 @@ def line_values(result):
         line = str(name).lower().removeprefix("line").lstrip("_")
         if isinstance(value, bool) or not isinstance(value, (int, Decimal, str)):
             continue
+        if isinstance(value, str) and value.startswith("code:") and value.isascii() and value[5:].isalnum():
+            out[line] = value[5:]                         # a printed code (digits or letters) keeps its leading zeros
+            continue
         try:
             amount = Decimal(value)
         except ArithmeticError:
             continue
         if amount.is_finite():
             # Whole dollars print without a decimal point: most of these forms preprint the cents.
-            out[line] = str(int(amount)) if amount == amount.to_integral_value() else str(amount)
+            # A ratio or percentage keeps its decimals, so exactly 1.000 fills the boxes to the right of the point.
+            out[line] = str(int(amount)) if amount == amount.to_integral_value() and amount.as_tuple().exponent > -3 else f"{amount:f}"
     return out
 
 
@@ -138,7 +142,7 @@ def fill(key, template, result):
 def render(blank, lines, values, grouped=False, keep=None):
     """Stamp `values` into the mapped boxes of a static copy of the PDF. A box is [page, x0, y0, x1, y1, cells]: cells is
     0 for plain right-aligned text, a comb cell count, the list of digit centers, or {"digits": n, "whole": [x0, x1]} for a
-    decimal whose point is preprinted. `keep` lists the pages to output (a form printed inside a booklet)."""
+    decimal whose point is preprinted, {"cents": [centers]} for dollars and cents over digit boxes ("centers" when its digits have their own boxes). `keep` lists the pages to output (a form printed inside a booklet)."""
     reader = PdfReader(BytesIO(blank))
     if reader.is_encrypted:
         reader.decrypt("")
@@ -173,11 +177,15 @@ def _draw(text, rect, cells=0, grouped=False):
     x0, y0, x1, y1 = rect
     size = max(6.0, min(10.0, (y1 - y0) * 0.75))
     y = y0 + max(1.0, (y1 - y0 - size * 0.7) / 2)
+    if isinstance(cells, dict) and "cents" in cells:       # digit boxes whose last two are the cents
+        text, cells = f"{Decimal(text):.2f}".replace(".", ""), cells["cents"]
     if isinstance(cells, dict):                            # a decimal whose point is printed on the form
         head, _dot, tail = text.partition(".")
         if len(tail.rstrip("0")) > cells["digits"] or (int(head or 0) and "whole" not in cells):
             raise ValueError(f"The decimal {text} does not fit its boxes on the form.")
-        out = [_text(x0 + 2, y, size, tail.ljust(cells["digits"], "0")[:cells["digits"]])]
+        tail = tail.ljust(cells["digits"], "0")[:cells["digits"]]
+        out = [_text(x - 0.278 * size, y, size, c) for x, c in zip(cells["centers"], tail)] if "centers" in cells else [
+            _text(x0 + 2, y, size, tail)]
         if "whole" in cells:
             left, right = cells["whole"]
             out.append(_text(max(left + 1, right - 2 - 0.556 * size * len(head)), y, size, head or "0"))

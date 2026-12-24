@@ -1,4 +1,4 @@
-"""Colorado 2025 DR 0104 (full-year resident): lines 1-47.
+"""Colorado 2025 DR 0104 (resident, and part-year or nonresident with the DR 0104PN percentage): lines 1-47.
 
 Sources (pinned in data/co-2025-sources-sha256.json): DR0104_2025.pdf (DR 0104, 10/03/25) and Book104_2025.pdf
 (2025 filing guide).
@@ -10,11 +10,11 @@ Sources (pinned in data/co-2025-sources-sha256.json): DR0104_2025.pdf (DR 0104, 
   16 = 13 + 14 + 15; 17-20 together cannot exceed 16; 23 = 16 - (17..20) + 22; 33 = 24 through 32;
   37 = 34 + 35 + 36; 38 = TABOR table on page 6; 39 = 33 + 38; 40/43 = difference of 23 and 39; 42 = 40 - 41;
   47 = 43 + 44 + 45 + 46. Rounding: nearest dollar (form "Round To The Nearest Dollar").
-Refused: unreviewed input, part-year/nonresident (DR 0104PN), filing statuses other than single/mfj/mfs/hoh,
+Refused: unreviewed input, a part-year or nonresident return without DR 0104PN line 34, filing statuses other than single/mfj/mfs/hoh,
 negative amounts other than lines 1 and 34, credits above line 16, line 41 above line 40, penalty or interest
 with an overpayment.
 Entered, not computed: line 2, 5-7, 9, 11 (DR 0104AD), 14, 15, 17-20, 22, 24-32, 35, 36, 44-46, and whether the
-taxpayer meets the line 38 TABOR eligibility conditions (booklet "Line 38"). Not built: those schedules.
+taxpayer meets the line 38 TABOR eligibility conditions (booklet "Line 38"). DR 0104AD, PN, CR and AMT are in state_co_schedules.py.
 """
 from decimal import Decimal
 
@@ -61,9 +61,20 @@ def compute_dr0104(*, filing_status, federal_taxable_income, federal_agi, deduct
                    other_prepayments="0", conservation_credit="0", vehicle_credit="0", refundable_credits="0",
                    dr0619_credit="0", nontaxable_social_security="0", tax_exempt_interest="0", tabor_eligible=False,
                    apply_to_estimates="0", penalty="0", interest="0", estimated_tax_penalty="0",
-                   part_year_or_nonresident=False, reviewed=False):
+                   part_year_or_nonresident=False, dr0104pn_percentage_line_34=None, reviewed=False):
     require_state_package("CO")
-    gate_inputs(_P, reviewed, part_year_or_nonresident)
+    share = Decimal(100)
+    if part_year_or_nonresident:
+        if dr0104pn_percentage_line_34 in (None, ""):
+            raise ValueError(f"{_P} part-year resident or nonresident returns need the percentage on line 34 of the DR 0104PN.")
+        share = Decimal(str(dr0104pn_percentage_line_34))
+        if tabor_eligible:
+            raise ValueError(f"{_P} line 38 TABOR refund is only for a full-year Colorado resident.")
+        if share < 0:
+            raise ValueError(f"{_P} DR 0104PN line 34 cannot be negative.")
+    elif dr0104pn_percentage_line_34 not in (None, ""):
+        raise ValueError(f"{_P} the DR 0104PN percentage is only for a part-year resident or nonresident.")
+    gate_inputs(_P, reviewed, False)
     status(_P, filing_status, STATUSES)
     n = lambda label, v: nonneg(_P, "line " + label, v)
     joint = filing_status == "mfj"
@@ -83,7 +94,7 @@ def compute_dr0104(*, filing_status, federal_taxable_income, federal_agi, deduct
         l[line] = n(line, value)
     l["10"] = sum((l[k] for k in ("1", "2", "3", "4", "5", "6", "7", "9")), ZERO)
     l["12"] = max(ZERO, l["10"] - l["11"])
-    l["13"] = tax_on_taxable_income(str(l["12"]))
+    l["13"] = whole(tax_on_taxable_income(str(l["12"])) * share / 100)
     l["16"] = l["13"] + l["14"] + l["15"]
     for line, value in (("17", credits_cr), ("18", credits_ez), ("19", credits_chips), ("20", credits_strategic),
                         ("22", credit_repayment)):

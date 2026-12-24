@@ -43,7 +43,7 @@ class VtTests(unittest.TestCase):
         self.assertEqual(r["8"], D(6000))
 
     def test_refusals(self):
-        for kw in (dict(reviewed=False), dict(use_tax=None), dict(part_year_or_nonresident=True),
+        for kw in (dict(reviewed=False), dict(use_tax=None), dict(residency="part-year"),
                    dict(amended=True), dict(filing_status="x"), dict(age_blind_boxes=3),
                    dict(spouse_exemption=True), dict(credit_to_estimated="1")):
             with self.assertRaises(ValueError, msg=str(kw)):

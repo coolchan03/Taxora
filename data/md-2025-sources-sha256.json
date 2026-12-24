@@ -36,6 +36,54 @@
       "url": "https://www.marylandcomptroller.gov/content/dam/mdcomp/tax/forms/2025/510.pdf",
       "sha256": "5169a5d43ee9ffa116e7e84f0fe9239aa043798bc4657b91e4c553c76ca3c68d",
       "bytes": 1263927
+    },
+    {
+      "file": "502cr.pdf",
+      "url": "https://www.marylandcomptroller.gov/content/dam/mdcomp/tax/forms/2025/502cr.pdf",
+      "sha256": "7facc0ab593ac252fa1fe8b289e9da34844b2e682c263eb5c6ab15cb5ee9d842",
+      "bytes": 418060
+    },
+    {
+      "file": "502su.pdf",
+      "url": "https://www.marylandcomptroller.gov/content/dam/mdcomp/tax/forms/2025/502su.pdf",
+      "sha256": "c00958675a96bed7317d77785459958294bd84f7e193fc7e0b28f18cb1d99fe0",
+      "bytes": 156684
+    },
+    {
+      "file": "502cg.pdf",
+      "url": "https://www.marylandcomptroller.gov/content/dam/mdcomp/tax/forms/2025/502cg.pdf",
+      "sha256": "8e0a3f2928d010aef85a28ac5480414875dc6778b4a2f57d3ae099bcddd6055f",
+      "bytes": 121490
+    },
+    {
+      "file": "505nr.pdf",
+      "url": "https://www.marylandcomptroller.gov/content/dam/mdcomp/tax/forms/2025/505nr.pdf",
+      "sha256": "7177b20646147e2a7ccab64b1dc197b73836d5bcad53ded560beea96bfa345c4",
+      "bytes": 140757
+    },
+    {
+      "file": "515.pdf",
+      "url": "https://www.marylandcomptroller.gov/content/dam/mdcomp/tax/forms/2025/515.pdf",
+      "sha256": "e0fe52462271f6acd215560d9d37c58361255000075a105677359828849bd247",
+      "bytes": 1164652
+    },
+    {
+      "file": "505su.pdf",
+      "url": "https://www.marylandcomptroller.gov/content/dam/mdcomp/tax/forms/2025/505su.pdf",
+      "sha256": "a98e00e8434c268fdfd275fc29d91e17a2a5bfbb9f3589c0df9e0ffc736dd6ce",
+      "bytes": 214963
+    },
+    {
+      "file": "511.pdf",
+      "url": "https://www.marylandcomptroller.gov/content/dam/mdcomp/tax/forms/2025/511.pdf",
+      "sha256": "4a13aeceb77533f7bda840b3bf8666291f8385b196e3d3b732b1a08b88ba64f4",
+      "bytes": 686567
+    },
+    {
+      "file": "corporate-booklet.pdf",
+      "url": "https://www.marylandcomptroller.gov/content/dam/mdcomp/tax/instructions/2025/corporate-booklet.pdf",
+      "sha256": "c298503993fb45f2d388dee1275f93628a17cc2be893eb213e2f6de1525ba140",
+      "bytes": 1176402
     }
   ]
 }

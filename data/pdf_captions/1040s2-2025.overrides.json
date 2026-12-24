@@ -19,6 +19,11 @@
   "p1:w5": "Line 4: other exemption, describe",
   "p1:cb12": "Line 8: additional tax on IRAs or other tax-favored accounts not required (Form 5329 not required)",
   "p2:w1": "Line 17a: recapture of other credits, list type, form number and amount",
-  "p2:w2": "Line 17z: any other taxes, list type"
+  "p2:w2": "Line 17z: any other taxes, list type",
+  "p1:1e": "Excessive payments (EP) from Form 4255",
+  "p1:1f": "20% EP from Form 4255",
+  "p1:1y": "Other additions to tax (see instructions)",
+  "p1:4": "Self-employment tax. Attach Schedule SE",
+  "p1:8": "Additional tax on IRAs or other tax-favored accounts. Attach Form 5329 if required"
  }
 }

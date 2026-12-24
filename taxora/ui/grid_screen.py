@@ -63,16 +63,15 @@ class GridScreen(ttk.Frame):
         self.count = ttk.Label(bar, style="Heading.TLabel")
         self.count.pack(side=tk.LEFT, padx=(0, 10))
         self.buttons = {}
-        actions = [("Add row", self.add_row), ("Duplicate", self.duplicate_row), ("Paste rows", self.paste_rows)]
+        actions = [("Add row", self.add_row), ("Duplicate", self.duplicate_row), ("Paste", self.paste_rows)]
         if self.key == "8949":
             actions.append(("Mark all reviewed", self.mark_reviewed))
         for text, command in actions:
-            self.buttons[text] = ttk.Button(bar, text=text, command=command)
+            self.buttons[text] = ttk.Button(bar, text=text, command=command, width=0)
             self.buttons[text].pack(side=tk.LEFT, padx=2)
-        self.buttons["Delete row"] = ttk.Button(bar, text="Delete row", command=self.delete_row)
+        self.buttons["Delete row"] = ttk.Button(bar, text="Delete row", command=self.delete_row, width=0)
         self.buttons["Delete row"].pack(side=tk.RIGHT, padx=(14, 0))
-        self.buttons["Undo delete"] = ttk.Button(bar, text="Undo delete", command=self.undo_delete, state="disabled")
-        self.buttons["Undo delete"].pack(side=tk.RIGHT, padx=2)
+        self.buttons["Undo delete"] = ttk.Button(bar, text="Undo", command=self.undo_delete, state="disabled", width=0)    # shown once there is something to undo
 
         self.pane = ttk.Panedwindow(self, orient=tk.VERTICAL)
         self.pane.pack(fill=tk.BOTH, expand=True)
@@ -133,6 +132,8 @@ class GridScreen(ttk.Frame):
         self.pane.add(lower, weight=3)
         self.flow = ttk.Frame(lower)
         self.flow.pack(fill=tk.X, pady=(6, 2))
+        self._flow_width = 0
+        self.flow.bind("<Configure>", self._flow_resized)
         host = scroller(lower) if scroller else None
         if host is not None:
             host.pack(fill=tk.BOTH, expand=True)
@@ -394,6 +395,11 @@ class GridScreen(ttk.Frame):
         self._show_flow(notes)
         self._show_notes()
 
+    def _flow_resized(self, event):
+        if event.width != self._flow_width:
+            self._flow_width = event.width
+            self._show_flow(self.result.notes.get(self.key, []))
+
     def _show_flow(self, notes):
         for w in self.flow.winfo_children():
             w.destroy()
@@ -411,9 +417,15 @@ class GridScreen(ttk.Frame):
         filled = sorted({f for f, _n in self.result.routed.get(self.key, {})})
         text = "On the return:" if share else f"On the return: Form {filled[0]}" if filled else "Nothing from this grid is on the return yet."
         ttk.Label(self.flow, text=text).pack(side=tk.LEFT)
-        for (form, line), value in share[:3]:
-            ttk.Button(self.flow, text=f"{named(form)} line {line}: {self._comma(value)}",
-                       command=lambda f=form, n=line: self._on_jump and self._on_jump(f, n)).pack(side=tk.LEFT, padx=(6, 0))
+        for at, ((form, line), value) in enumerate(share[:3]):
+            button = ttk.Button(self.flow, text=f"{named(form)} line {line}: {self._comma(value)}", width=0,
+                                command=lambda f=form, n=line: self._on_jump and self._on_jump(f, n))
+            used = sum(w.winfo_reqwidth() + 6 for w in self.flow.winfo_children())
+            if 1 < self.flow.winfo_width() < used:
+                button.destroy()                               # an amount is shown whole or not at all
+                ttk.Label(self.flow, text=f"+{len(share) - at} more", style="Muted.TLabel").pack(side=tk.LEFT, padx=(6, 0))
+                break
+            button.pack(side=tk.LEFT, padx=(6, 0))
         if len(share) > 3:
             ttk.Label(self.flow, text=f"and {len(share) - 3} more", style="Muted.TLabel").pack(side=tk.LEFT, padx=8)
 
@@ -579,8 +591,9 @@ class GridScreen(ttk.Frame):
         if not self.rows:
             self.rows.append({})
         self.buttons["Undo delete"].configure(state="normal")
+        self.buttons["Undo delete"].pack(side=tk.RIGHT, padx=2)
         self._rebuild(min(self.row, len(self.rows) - 1))
-        self._say("Row deleted. Undo delete (Ctrl+Z) brings it back.")
+        self._say("Row deleted. Undo (Ctrl+Z) brings it back.")
 
     def undo_delete(self):
         if not self._deleted:
@@ -592,6 +605,7 @@ class GridScreen(ttk.Frame):
         self.rows.insert(min(at, len(self.rows)), row)
         if not self._deleted:
             self.buttons["Undo delete"].configure(state="disabled")
+            self.buttons["Undo delete"].pack_forget()
         self._rebuild(min(at, len(self.rows) - 1))
 
     def mark_reviewed(self):

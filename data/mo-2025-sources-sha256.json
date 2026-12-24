@@ -18,6 +18,138 @@
       "url": "https://dor.mo.gov/forms/MO-NRI_2025.pdf",
       "sha256": "1e435732c9544f422cca792059c47f939ea67b5e7cc49baefebb727b7aeb793d",
       "bytes": 1271430
+    },
+    {
+      "file": "MO-A.pdf",
+      "url": "https://dor.mo.gov/forms/MO-A_2025.pdf",
+      "bytes": 1232623,
+      "sha256": "2d52de8d4b29c28f0b9f2228a22ae644fb3b23bc1117e23e154f7090c61a481a"
+    },
+    {
+      "file": "MO-CR.pdf",
+      "url": "https://dor.mo.gov/forms/MO-CR_2025.pdf",
+      "bytes": 1196061,
+      "sha256": "6aa06119a2a064c26c4e9065139148017713206d1977fd3a44e6a4a83fbd5350"
+    },
+    {
+      "file": "MO-PTS.pdf",
+      "url": "https://dor.mo.gov/forms/MO-PTS_2025.pdf",
+      "bytes": 1214001,
+      "sha256": "5fc09e242071a39bb6faf9ba8c91e370db6f32cb2610ca96c1c6c5cb567a7927"
+    },
+    {
+      "file": "MO-WFTC.pdf",
+      "url": "https://dor.mo.gov/forms/MO-WFTC_2025.pdf",
+      "bytes": 658698,
+      "sha256": "ba3e734f74517386cbbac1c3447d389ad975f27ea342475305350275f183c9e4"
+    },
+    {
+      "file": "stl-e1-2026.pdf",
+      "url": "https://www.stlouis-mo.gov/government/departments/collector/earnings-tax/documents/upload/E-1_2026.pdf",
+      "bytes": 933103,
+      "sha256": "e22492de1f2b007c177b825f037d276b9d3f5daeb2d20c5ebfcf9ec10b1f6c66"
+    },
+    {
+      "file": "stl-e-1r_2026.pdf",
+      "url": "https://www.stlouis-mo.gov/government/departments/collector/earnings-tax/documents/upload/E-1R_2026.pdf",
+      "bytes": 796197,
+      "sha256": "0b85e3533cb6953261361f254f3e50c6045cc1be95a8249e04ff9a1d5dc5bd26"
+    },
+    {
+      "file": "stl-e-234_2026.pdf",
+      "url": "https://www.stlouis-mo.gov/government/departments/collector/earnings-tax/documents/upload/E-234_2026.pdf",
+      "bytes": 651895,
+      "sha256": "914bf202cbd826dfd8956806221ffe42d2e44d516f82f2806cd6b99efd0347be"
+    },
+    {
+      "file": "stl-e-234-instructions_2026.pdf",
+      "url": "https://www.stlouis-mo.gov/government/departments/collector/earnings-tax/documents/upload/E-234-Instructions_2026.pdf",
+      "bytes": 2199665,
+      "sha256": "7110bb7c9faabae72b203f32b4b71c61e732bb0052da6cc58bbd16bc20d1a4ea"
+    },
+    {
+      "file": "MO-1120.pdf",
+      "url": "https://dor.mo.gov/forms/MO-1120_2025.pdf",
+      "bytes": 950640,
+      "sha256": "2da0fd1ae9f3cac42220a5c72c53ad50b3a2b02721ec472b2e469bb1ddc15040"
+    },
+    {
+      "file": "MO-1120I.pdf",
+      "url": "https://dor.mo.gov/forms/MO-1120%20Instructions_2025.pdf",
+      "bytes": 347715,
+      "sha256": "aabb3bfc9312c0ad86cdcf01d49d43dede253c74ef7d8a7a2f8f82bf04ea619a"
+    },
+    {
+      "file": "MO-MS.pdf",
+      "url": "https://dor.mo.gov/forms/MO-MS_2025.pdf",
+      "bytes": 1212059,
+      "sha256": "080135d55f1114cd4bade56bd29197d95e75a31fc54366ac38178afddb802b06"
+    },
+    {
+      "file": "MO-C.pdf",
+      "url": "https://dor.mo.gov/forms/MO-C_2025.pdf",
+      "bytes": 512605,
+      "sha256": "350e399e9061a40d4d5cb15bbb4e359523a649be2ff1ece9b1a92b910fdfefe7"
+    },
+    {
+      "file": "MO-1120S.pdf",
+      "url": "https://dor.mo.gov/forms/MO-1120S_2025.pdf",
+      "bytes": 1298068,
+      "sha256": "4a26794d83188f525c155ea9d9ccbac5752a471e175825a0c9f85d9f6383be3e"
+    },
+    {
+      "file": "MO-1120SI.pdf",
+      "url": "https://dor.mo.gov/forms/MO-1120S%20Instructions_2025.pdf",
+      "bytes": 169480,
+      "sha256": "e513a6d7d049fdd1fc0efc4a5940339c4416a141e10785ac4002e33bca650fb3"
+    },
+    {
+      "file": "MO-MSS.pdf",
+      "url": "https://dor.mo.gov/forms/MO-MSS_2025.pdf",
+      "bytes": 654134,
+      "sha256": "0561a0dc3afe3f540a293dce0d8209e4635444050649254f0d1d8222a5fc4489"
+    },
+    {
+      "file": "MO-NRS.pdf",
+      "url": "https://dor.mo.gov/forms/MO-NRS_2025.pdf",
+      "bytes": 126674,
+      "sha256": "c3cad79386b87ed1df0edfd44e8e573aae4cfd19d67a73aff3eba321661341b4"
+    },
+    {
+      "file": "MO-1065.pdf",
+      "url": "https://dor.mo.gov/forms/MO-1065_2025.pdf",
+      "bytes": 1319511,
+      "sha256": "71cd0b356f82d07359ac45575a59ad787d1b58b9f5c977c9007656e5a31930ef"
+    },
+    {
+      "file": "MO-NRP.pdf",
+      "url": "https://dor.mo.gov/forms/MO-NRP_2025.pdf",
+      "bytes": 1236496,
+      "sha256": "1c327f8616d0fc255784e54561cba20ac1c0fd62eb833bc78ca7a2babec46ac7"
+    },
+    {
+      "file": "MO-PTE.pdf",
+      "url": "https://dor.mo.gov/forms/MO-PTE_2025.pdf",
+      "bytes": 1766839,
+      "sha256": "de5c7b4c0ab583e4854bf26b8ebe86ca4f8880630d33761aacb9da2633fab478"
+    },
+    {
+      "file": "MO-PTEI.pdf",
+      "url": "https://dor.mo.gov/forms/MO-PTE%20Instructions_2025.pdf",
+      "bytes": 239641,
+      "sha256": "e4dd6fbe7e20e34c2dae488a64c4aca679cbbd57567953c85020426719103cbc"
+    },
+    {
+      "file": "MO-MS-PTE.pdf",
+      "url": "https://dor.mo.gov/forms/MO-MS%20PTE_2025.pdf",
+      "bytes": 1160581,
+      "sha256": "fed475b4cce3ebb8137b6e09c1940b010db01111b089a2992980cc5d24f5edf5"
+    },
+    {
+      "file": "MO-1041.pdf",
+      "url": "https://dor.mo.gov/forms/MO-1041_2025.pdf",
+      "bytes": 887828,
+      "sha256": "79b7d4250bf5198dfa4be5ed1ea35d346f26fdd8683d41cf91f43e549ab74ba5"
     }
   ]
 }

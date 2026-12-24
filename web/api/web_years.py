@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 from taxora import entry_states, print_states, screens_2026
-from taxora.prior_years import engine
+from taxora.prior_years import engine, screens
 from taxora.release_scope import STATES_ENV_VAR
 from taxora_web import method
 
@@ -48,22 +48,7 @@ def screens_2026_pdf(key, values):
 
 @method
 def prior_years_list():
-    return {"years": list(engine.YEARS), "statuses": list(engine.STATUSES)}
-
-
-@method
-def prior_year_1040(year, status, data):
-    """data: the keyword arguments of prior_years.engine.form1040; schedule_b/c/se entries are computed by the engine first."""
-    args = dict(data)
-    if "schedules" in args:
-        args["schedules"] = {int(k): v for k, v in args["schedules"].items()}
-    if "schedule_b" in args:
-        args["schedule_b_result"] = engine.schedule_b(year, **args.pop("schedule_b"))
-    if "schedule_c" in args:
-        args["schedule_c_results"] = [engine.schedule_c(year, **c) for c in args.pop("schedule_c")]
-    if "schedule_se" in args:
-        args["schedule_se_results"] = [engine.schedule_se(year, **s) for s in args.pop("schedule_se")]
-    return engine.form1040(year, status, **args)
+    return {"years": list(engine.YEARS), "statuses": [[k, screens.STATUS_NAMES[k]] for k in engine.STATUSES]}
 
 
 @contextlib.contextmanager

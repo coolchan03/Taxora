@@ -54,10 +54,11 @@ public class MainActivity extends Activity {
         web = new WebView(this);
         FrameLayout root = new FrameLayout(this);
         root.addView(web);
-        // Keep the page clear of the status bar, navigation bar and keyboard (Android 15 draws edge to edge).
+        // Keep the page clear of the status bar, camera cutout, navigation bar and keyboard (Android 15 draws edge to edge).
         root.setOnApplyWindowInsetsListener((view, insets) -> {
             if (android.os.Build.VERSION.SDK_INT >= 30) {
-                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
+                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
                 view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
                 return WindowInsets.CONSUMED;
             }

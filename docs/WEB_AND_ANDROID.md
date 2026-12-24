@@ -30,12 +30,15 @@ Status: built; tested in desktop Chromium and, for the APK, on an Android emulat
 
 | Feature | Notes |
 |---|---|
-| Form 1040 from entered data, 2024, 2025, 2026 | Same engine call as the desktop. Schedules and worksheets are typed as JSON |
+| Form 1040 from entered data, 2024, 2025, 2026 | Same engine call as the desktop. Schedules 1-3 have labelled fields with that year's captions; other worksheets are still JSON |
+| Spreadsheet entry | W-2, 1099-R, 1099-INT, 1099-DIV, 1099-NEC, stock sales (Form 8949, with CSV import), K-1s from 1065, 1120-S and 1041, dependents, rentals, assets. Same rules module as the desktop (`taxora/entry_grids.py`) |
+| Live preview | On or off; the entered values on the official page, drawn in memory by pdf.js 5.4.394 (Apache-2.0, pinned, served by the app) |
+| Form 6765 Section G entry; K-1 sets from an allocation workpaper | Print page and Form 6765 screen |
 | Clients: create, unlock, lock, delete, change password, export, import | Individual, 1065, 1120, 1120-S |
 | Entry screens for every 2025 form with a checked field map | Save, diagnostics, and the desktop's "Calculate" for the forms that have it |
 | Print 2025 entries onto the official forms | Page content identical to the desktop in the tested case |
 | 2026 screens and 2026 review PDFs | As on the desktop; not for filing |
-| 2018-2023 Form 1040 core | Calculation only, JSON entry |
+| 2018-2023 Form 1040 core | Calculation only. Labelled entry screens; nothing is saved |
 | State workpapers | Off until turned on; unsupported; unverified states labeled. Printing needs you to pick the blank official PDF |
 | Desktop command-line JSON calculations | 28 routes, "More > Workpapers" |
 | Offline use | Web: after the first load; blank forms after first print or "Get all forms". Android: always |
@@ -44,14 +47,12 @@ Status: built; tested in desktop Chromium and, for the APK, on an Android emulat
 
 - Reading documents (OCR, document intake), the local AI assistant (`tax_assistant`) and MCP tools.
 - HOA (1120-H) qualification window, workpaper viewer, return evidence viewer, identity review.
-- Form 6765 Section G component entry (pages 3-4 cannot be entered).
-- Form 8949 CSV import; several 8949 sheets or K-1s from an allocation; Schedule K-1 sets.
-- Field search, clickable "go to the problem" diagnostics, audit log viewer, preparer name (audit shows "unknown").
+- Audit log viewer, preparer name (audit shows "unknown").
 - Backup with a 32-byte key file (export the client file instead). Restore of key-file backups.
 - Prior-year client copy/roll-forward, engagements, firm directory, approvals, return revision binding, Aera import.
 - CLI routes that write PDFs or open a return database (`--hoa-pdf`, `--form1065-pdf`, reviewed-workpaper binding).
 - 2024 official-form printing; any 2018-2023 printing. Saving 2026, prior-year or state entries.
-- Friendly forms for schedules on the 1040 screen and for prior years (JSON only).
+- Labelled fields for the 1040 screen's worksheets beyond Schedules 1-3, and for the workpaper routes (JSON only).
 - E-filing (not in the desktop either).
 
 Everything in `docs/WHAT_IS_MISSING.md` about the engine applies here too.

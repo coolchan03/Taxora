@@ -24,6 +24,84 @@
       "url": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140NR_f.pdf",
       "sha256": "968e6d01bdca5db7a6a5253df3bd9e8e699b415a8e28a85d44c13f5a259d0ea7",
       "bytes": 1168112
+    },
+    {
+      "file": "140pyi.pdf",
+      "url": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140PYBooklet.pdf",
+      "bytes": 3380210,
+      "sha256": "2fa324b5dd72c8e099d0db6a1a65c15443c5416e4767feb334d06eabafd6162c"
+    },
+    {
+      "file": "140nri.pdf",
+      "url": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140NRBooklet.pdf",
+      "bytes": 3312767,
+      "sha256": "e220d617bf187c98b5ca055d9d8259edbe5b97bc53ebb749914029740ad81f07"
+    },
+    {
+      "file": "scha.pdf",
+      "url": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140SCHA_f.pdf",
+      "bytes": 740092,
+      "sha256": "4ecef553756cd1f29ce378be10f1d0be565a67628095d67ebeb1fea0f092f450"
+    },
+    {
+      "file": "301_f.pdf",
+      "url": "https://azdor.gov/sites/default/files/document/FORMS_CREDIT_2025_301_f.pdf",
+      "bytes": 1120037,
+      "sha256": "0c36f5fc6efceed4b2f0d52fbd8d8ff5317dc962134e7eb6d29205bea9e4d464"
+    },
+    {
+      "file": "301_i.pdf",
+      "url": "https://azdor.gov/sites/default/files/document/FORMS_CREDIT_2025_301_i.pdf",
+      "bytes": 512152,
+      "sha256": "3eacb119ab70a98f15193f038fc9392c20ca5936fc1ee6b252b43aac39c8ec33"
+    },
+    {
+      "file": "309_f.pdf",
+      "url": "https://azdor.gov/sites/default/files/document/FORMS_CREDIT_2025_309_f.pdf",
+      "bytes": 1468710,
+      "sha256": "874ba67938184c4d5f22779b675f433dd9a8af4dfd25da72df4beb81fabea4c0"
+    },
+    {
+      "file": "309_i.pdf",
+      "url": "https://azdor.gov/sites/default/files/document/FORMS_CREDIT_2025_309_i.pdf",
+      "bytes": 581317,
+      "sha256": "3b428496fb45eafb0c6fa99b410c8157bbf6c143ef41072121ac70da9bcf318c"
+    },
+    {
+      "file": "120.pdf",
+      "url": "https://azdor.gov/sites/default/files/document/FORMS_CORPORATE_2025_120_f.pdf",
+      "bytes": 1040737,
+      "sha256": "1da64fd265a567391ba52e8d3b70c453bc3c795396d1408e71e4d8518435a366"
+    },
+    {
+      "file": "120i.pdf",
+      "url": "https://azdor.gov/sites/default/files/document/FORMS_CORPORATE_2025_120_i.pdf",
+      "bytes": 825689,
+      "sha256": "120d04fbb9ddd061609f450884336c9d9a15bc5adea45c8d164b7ec726e39885"
+    },
+    {
+      "file": "120s.pdf",
+      "url": "https://azdor.gov/sites/default/files/document/FORMS_CORPORATE_2025_120S_f.pdf",
+      "bytes": 1050777,
+      "sha256": "853126f362e95511327194da281e06b5bc8623c72cff31431820595a96d61f9b"
+    },
+    {
+      "file": "120si.pdf",
+      "url": "https://azdor.gov/sites/default/files/document/FORMS_CORPORATE_2025_120S_i.pdf",
+      "bytes": 1281639,
+      "sha256": "85a59656cd40d30408d1d154abf4320fb0a212fdd831783aec453fbfaeb30f5a"
+    },
+    {
+      "file": "165.pdf",
+      "url": "https://azdor.gov/sites/default/files/document/FORMS_PARTNERSHIP_2025_165_f.pdf",
+      "bytes": 1386129,
+      "sha256": "1bf3e8ccc39ccd6503c93019a900a895f9ceae8f10e36bbe6630d9cccf7bb0f6"
+    },
+    {
+      "file": "165i.pdf",
+      "url": "https://azdor.gov/sites/default/files/document/FORMS_PARTNERSHIP_2025_165_i.pdf",
+      "bytes": 1553205,
+      "sha256": "80c39ec7b63acb5de9d14b4a36b3725f397018995d7c853288f41145e3f2d263"
     }
   ]
 }

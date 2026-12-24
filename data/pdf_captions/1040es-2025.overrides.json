@@ -91,6 +91,13 @@
   "p11:w39": "Payment voucher 1: ZIP code",
   "p11:w40": "Payment voucher 1: Foreign country name",
   "p11:w41": "Payment voucher 1: Foreign province/county",
-  "p11:w42": "Payment voucher 1: Foreign postal code"
+  "p11:w42": "Payment voucher 1: Foreign postal code",
+  "p8:2b": "If you can take the qualified business income deduction, the estimated amount of the deduction",
+  "p8:2c": "Add lines 2a and 2b",
+  "p8:4": "Tax on the amount on line 3 by using the 2025 Tax Rate Schedules",
+  "p8:6": "Add lines 4 and 5, plus any other taxes you expect to include in the total on Form 1040 or 1040-SR, line 16",
+  "p8:12c": "Required annual payment to avoid a penalty: the smaller of line 12a or 12b",
+  "p8:13": "Income tax withheld and estimated to be withheld during 2025",
+  "p8:14b": "Subtract line 13 from line 11c"
  }
 }

@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import sys
+import tkinter as tk
 from tkinter import font as tkfont
 from tkinter import ttk
 
@@ -69,6 +71,7 @@ def apply_theme(root, mode="Light", accent="Green"):
     style.configure("SurfaceMuted.TLabel", background=p.surface, foreground=p.muted)
     style.configure("Title.TLabel", font=("Segoe UI Semibold", 16))
     style.configure("Brand.TLabel", background=p.surface, foreground=p.text, font=("Segoe UI Semibold", 16))
+    style.configure("Empty.TLabel", background=p.surface, foreground=p.muted)
     style.configure("Heading.TLabel", font=("Segoe UI Semibold", 11))
     style.configure("HeaderMuted.TLabel", background=p.surface, foreground=p.muted, font=("Segoe UI", 9))
     style.configure("Status.TLabel", background=p.surface, foreground=p.muted, font=("Segoe UI", 9))
@@ -139,3 +142,46 @@ def apply_theme(root, mode="Light", accent="Green"):
                     troughcolor=p.surface, arrowcolor=p.muted, bordercolor=p.border)
     style.configure("TScale", background=p.background, troughcolor=p.border)
     return p
+
+
+def use_real_pixels():
+    """Windows draws a program that does not declare this at 100 % and stretches the picture, which blurs all text at
+    125-150 %. Call it before the first window exists; Tk then sizes its fonts for the display. No effect elsewhere."""
+    if sys.platform != "win32":
+        return
+    import ctypes
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+    except (AttributeError, OSError):
+        pass                                    # older Windows, or already declared by the program's manifest
+
+
+def fit_window(root, width, height, min_width, min_height):
+    """Opens at the wanted size, or smaller when the screen (less its title and task bars) is smaller."""
+    try:
+        room_x, room_y = int(root.winfo_screenwidth()) - 16, int(root.winfo_screenheight()) - 80
+    except (TypeError, ValueError):
+        room_x, room_y = width, height
+    if room_x < 400 or room_y < 300:            # no usable answer from the display
+        room_x, room_y = width, height
+    root.geometry(f"{min(width, room_x)}x{min(height, room_y)}")
+    root.minsize(min(min_width, room_x), min(min_height, room_y))
+
+
+def column_width(widget, width):
+    """A table column width given for 100 %, in the pixels of this display."""
+    try:
+        return max(width, int(width * int(widget.tk.call("font", "measure", "TkDefaultFont", "0")) / 7))
+    except (TypeError, ValueError, tk.TclError):
+        return width
+
+
+def empty_note(tree, text):
+    """Says inside an empty table why it is empty and what to do next. Call after every refill."""
+    if not hasattr(tree, "note"):
+        tree.note = ttk.Label(tree, justify="center", style="Empty.TLabel")
+    if tree.get_children():
+        tree.note.place_forget()
+    else:
+        tree.note.configure(text=text)
+        tree.note.place(relx=0.5, rely=0.4, anchor="center")

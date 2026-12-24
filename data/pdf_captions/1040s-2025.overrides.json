@@ -1,0 +1,16 @@
+{
+ "note": "Read from the text of the official 2025 form (1040-SR lines match Form 1040); see 1040-2025.overrides.json.",
+ "captions": {
+  "p1:cb15": "Digital assets: No",
+  "p1:w5": "Deceased taxpayer: date of death (month)",
+  "p1:w6": "Deceased taxpayer: date of death (day)",
+  "p1:w7": "Deceased taxpayer: date of death (year)",
+  "p1:w8": "Deceased spouse: date of death (month)",
+  "p1:w9": "Deceased spouse: date of death (day)",
+  "p1:w10": "Deceased spouse: date of death (year)",
+  "p2:16": "Tax (see instructions). Check if any from Form(s) 8814, 4972 or other",
+  "p3:28": "Additional child tax credit (ACTC) from Schedule 8812",
+  "p3:35a": "Amount of line 34 you want refunded to you",
+  "p3:cb8": "Third party designee: No"
+ }
+}

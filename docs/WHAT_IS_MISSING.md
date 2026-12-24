@@ -1,6 +1,8 @@
-# What is missing, and why (as of v1.0.7)
+# What is missing, and why (as of v1.0.8)
 
 Written 2026-12-22. "Why" is one of: **not built**, **blocked source**, **not published**, **needs you**, **not verified**.
+**The current to-do list is `docs/WHAT_IS_LEFT.md`.** Sections below date from v1.0.7; the state section is out of date.
+
 Detail and IDs live in `KNOWN_ISSUES.md`; this is the map.
 
 ## 1. Federal 2025 (the supported scope)
@@ -11,7 +13,8 @@ Detail and IDs live in `KNOWN_ISSUES.md`; this is the map.
 | Professional review of judgment calls | needs you | a preparer works through `KNOWN_ISSUES.md` |
 | Forms 8867, 5472, 8858, 8938 | not verified: built from 2026 revision copies at the owner's direction | IRS 2025 revisions |
 | Code signing (Windows warns on the exe) | needs you: certificate | a signing certificate or service |
-| About 125 boxes still read "Line N" or "Field N" (mostly Schedule B of Form 990, 990-EZ) | not built: the IRS descriptions for them cite a number not printed on the page | hand-written captions |
+| Captions typed from the printed form for 277 boxes whose IRS description was unusable (`data/pdf_captions/*.overrides.json`) | built, not checked by a second person | a read-through against the forms |
+| Spreadsheet entry limits: K-1 and rental losses need the allowed amount typed; assets cover GDS 3-20 year property only (no real property, disposals or section 179); W-2 box 12, state and local boxes are kept but not used; stock sales wait until every row is marked reviewed | partly built | the matching engine rules |
 | Entry captions taken from the IRS PDF descriptions can carry an earlier year's wording | not verified: only cited line numbers and dollar amounts are checked against the page | a person reads the screens against the forms |
 | Form 6765 Section G: amended, controlled-group and ASC 730 entries, attachment sheet past 15 rows (the entry screen and printing of rows 1-15 are built; December 2025 instructions) | not built | build, plus your confirmation of the instructions revision |
 | Calculate button for the 21 supporting forms given screens and official-PDF printing on 2026-12-23: Form 1040-SR, Schedules 1-A, EIC, H, J and R, Forms 1040-V, 1040-X, 5329, 6781, 7203, 8611, 8859, 8889, 8993, Schedules A and D (8995-A), Schedule A (8825), Schedule N (1120), Schedule D (1120-S), Form 1120-X | not built: the screens collect and print only, and Form 1040 amounts are not copied to Form 1040-SR | an adapter in `taxora/form_calcs.py` for each |

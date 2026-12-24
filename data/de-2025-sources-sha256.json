@@ -24,6 +24,84 @@
       "url": "https://revenuefiles.delaware.gov/2025/PITForms_Instructions/PIT-NON_2025-01_PaperInteractiveIPM.pdf",
       "sha256": "67ab63aa8f554972cf747d8fe50410d0971d00798e2bba7cada66d048597d7f5",
       "bytes": 686950
+    },
+    {
+      "file": "PIT-NON_Instructions_2025-01.pdf",
+      "url": "https://revenuefiles.delaware.gov/2025/PITForms_Instructions/Instructions/PIT-NON_Instructions_2025-01.pdf",
+      "bytes": 636658,
+      "sha256": "1ba77d3a44abac7e2f1771f0b5975df46905a443fe91db073af2a833d7f97856"
+    },
+    {
+      "file": "PIT-RSA.pdf",
+      "url": "https://revenuefiles.delaware.gov/2025/PITForms_Instructions/PIT-RSA_2025-01_PaperInteractiveIPM.pdf",
+      "bytes": 331634,
+      "sha256": "78bef437d29f622b001f35ce5fdc4ab0eec9b4197358641601c56d761f893605"
+    },
+    {
+      "file": "PIT-RSS.pdf",
+      "url": "https://revenuefiles.delaware.gov/2025/PITForms_Instructions/PIT-RSS_2025-01_PaperInteractiveIPM.pdf",
+      "bytes": 437721,
+      "sha256": "21ae137e29a014c98d73afb822957d0b902ea7c38bccabc2c49c06fd882175ae"
+    },
+    {
+      "file": "PIT-NSA.pdf",
+      "url": "https://revenuefiles.delaware.gov/2025/PITForms_Instructions/PIT-NSA_2025-01_PaperInteractiveIPM.pdf",
+      "bytes": 937600,
+      "sha256": "455d376e9a2c4329e57ca81c3129668c829e870a88e064b430196f191b3c507e"
+    },
+    {
+      "file": "PIT-NNS.pdf",
+      "url": "https://revenuefiles.delaware.gov/2025/PITForms_Instructions/PIT-NNS_2025-01_PaperInteractiveIPM.pdf",
+      "bytes": 403451,
+      "sha256": "b83ba31af1219dddef07693ac024a33b4879f4821e5abc61200aeff7345b65ef"
+    },
+    {
+      "file": "CIT-TAX.pdf",
+      "url": "https://revenuefiles.delaware.gov/2025/BusinessTaxForms_Instructions/CIT-TAX_2025-01_PaperInteractiveIPM.pdf",
+      "bytes": 2224700,
+      "sha256": "b8c250f743df628bde0d09a2d8fdc30b432450c7f63a24a493e28c4504da9b99"
+    },
+    {
+      "file": "CIT-TAX-i.pdf",
+      "url": "https://revenuefiles.delaware.gov/2025/BusinessTaxForms_Instructions/CIT-TAX_2025-01_Instructions.pdf",
+      "bytes": 438133,
+      "sha256": "28e613197bbc54802c9e1b98d1dc428e2c8a7bd29aea8ff35d3df7921f9ff181"
+    },
+    {
+      "file": "SCT-RTN.pdf",
+      "url": "https://revenuefiles.delaware.gov/2025/BusinessTaxForms_Instructions/SCT-RTN_2025-01_PaperInteractiveIPM.pdf",
+      "bytes": 2630360,
+      "sha256": "87dec85b1d2c52d9793b3690e199534e9c0d9491d2ab6755725dd16a3919cdb8"
+    },
+    {
+      "file": "SCT-RTN-i.pdf",
+      "url": "https://revenuefiles.delaware.gov/2025/BusinessTaxForms_Instructions/SCT-RTN_2025-01_Instructions.pdf",
+      "bytes": 845610,
+      "sha256": "971fa5d8d771e4ee86e6a741ce422845ba6719105fc26e654a9a5968485b03a5"
+    },
+    {
+      "file": "SCT-SSA.pdf",
+      "url": "https://revenuefiles.delaware.gov/2025/BusinessTaxForms_Instructions/SCT-SSA_2025-01_PaperInteractiveIPM.pdf",
+      "bytes": 387111,
+      "sha256": "38a91cc15131855d7fa640c0e036621afc47b58a4e57da9eacd73474fb4496a6"
+    },
+    {
+      "file": "SCT-SSR.pdf",
+      "url": "https://revenuefiles.delaware.gov/2025/BusinessTaxForms_Instructions/SCT-SSR_2025-01_PaperInteractiveIPM.pdf",
+      "bytes": 325408,
+      "sha256": "e90f2b2827dc0ac7b77daf173fa1001a72ff050494f13d449b585c2ef86f065e"
+    },
+    {
+      "file": "PRT-RTN.pdf",
+      "url": "https://revenuefiles.delaware.gov/2025/PITForms_Instructions/PRT-RTN_2025-01_PaperInteractiveIPM.pdf",
+      "bytes": 1189887,
+      "sha256": "bc4d746fde0557ce9f37e2512b48d166e7f136888107f6ce82e8b0f7b1cc7a36"
+    },
+    {
+      "file": "PRT-RTN-i.pdf",
+      "url": "https://revenuefiles.delaware.gov/2025/BusinessTaxForms_Instructions/PRT-RTN_2025-01_Instructions.pdf",
+      "bytes": 705424,
+      "sha256": "00f39696dcb1a9f1b5ffe78b2c091044c0362d5b90eaab29595f644d097e28e3"
     }
   ]
 }

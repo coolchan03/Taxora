@@ -15,6 +15,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from taxora import encrypted_storage, entry_grids, form_calcs, form_screens, release_scope, ui_theme
+from taxora.ui_theme import column_width, empty_note, fit_window, use_real_pixels
 from taxora.k1_prompt import parse_header_answers, prompt_help
 from taxora.storage import InvalidStoreError, VersionConflict
 from taxora.ui.approvals_screen import ApprovalsScreen
@@ -25,6 +26,7 @@ from taxora.ui.password_dialog import PasswordDialog
 from taxora.ui.return_entry_screen import ReturnEntryScreen
 from taxora.workspace import ENTITY_TYPES, Workspace
 
+SEARCH_PAUSE_MS = 250
 SCREENS = ("Clients", "Forms", "Problems", "Print", "Backup", "Audit", "Settings", "Approvals")
 MODES = ("Light", "Dark")
 ACCENTS = ("Green", "Blue")
@@ -101,8 +103,7 @@ class WorkspaceApp:
         self.settings_path = Path(workspace.folder) / "workspace-settings.json"
         self._load_settings()
         root.title("Taxora")
-        root.geometry("1240x800")
-        root.minsize(1040, 660)
+        fit_window(root, 1240, 800, 1000, 640)
         self.palette = ui_theme.apply_theme(root, self.mode, self.accent)
         if self.palette is None:
             maker = getattr(ui_theme, "palette", None)
@@ -346,8 +347,8 @@ class WorkspaceApp:
         holder.pack(fill=tk.BOTH, expand=True)
         self.client_tree = ttk.Treeview(holder, columns=cols, show="headings", selectmode="browse", height=18)
         for column, width in zip(cols, (90, 110, 320, 90, 140, 130)):
-            self.client_tree.heading(column, text=column.capitalize())
-            self.client_tree.column(column, width=width, anchor="w")
+            self.client_tree.heading(column, text=column.capitalize(), anchor="w")
+            self.client_tree.column(column, width=column_width(f, width), anchor="w")
         bar = ttk.Scrollbar(holder, orient=tk.VERTICAL, command=self.client_tree.yview)
         self.client_tree.configure(yscrollcommand=bar.set)
         self.client_tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -355,7 +356,7 @@ class WorkspaceApp:
         self.client_tree.bind("<Double-1>", lambda _e: self.open_selected())
         self.client_tree.bind("<Return>", lambda _e: self.open_selected())
         actions = ttk.Frame(f)
-        actions.pack(fill=tk.X, pady=(8, 0))
+        actions.pack(side=tk.BOTTOM, fill=tk.X, pady=(8, 0), before=holder)    # a short window shrinks the table, not the buttons
         ttk.Button(actions, text="Open  (Enter)", style="Primary.TButton", command=self.open_selected).pack(side=tk.LEFT, padx=(0, 4))
         ttk.Button(actions, text="New client...  (Ctrl+N)", command=self.new_client).pack(side=tk.LEFT, padx=2)
         ttk.Button(actions, text="Refresh", command=self.refresh_clients).pack(side=tk.LEFT, padx=2)
@@ -376,6 +377,7 @@ class WorkspaceApp:
                 data = "REAL (unencrypted)" if r["real_data"] else "synthetic"
             self.client_tree.insert("", "end", iid=str(i), values=(r["number"], r["code"], r["name"], r["entity"], years, data))
             self.client_paths[str(i)] = r["path"]
+        empty_note(self.client_tree, "No clients in this folder yet.\nChoose New client (Ctrl+N) to add the first one.")
         if problems:
             self.say(f"{len(problems)} file(s) in the folder are not valid client files.", error=True)
 
@@ -611,7 +613,9 @@ class WorkspaceApp:
         self.form_filter = tk.StringVar(value="")
         self.form_filter_entry = ttk.Entry(left, textvariable=self.form_filter, width=34)
         self.form_filter_entry.pack(fill=tk.X, pady=(0, 5))
-        self.form_filter.trace_add("write", lambda *_: self._render_form_list())
+        self.form_filter.trace_add("write", lambda *_: self._search_soon())
+        self._search_job = None
+        self.form_filter_entry.bind("<Return>", lambda _e: self._search_now())
         list_frame = ttk.Frame(left)
         list_frame.pack(fill=tk.BOTH, expand=True)
         self.form_list = tk.Listbox(list_frame, width=34, exportselection=False, activestyle="none",
@@ -703,6 +707,18 @@ class WorkspaceApp:
     def refresh_forms(self):
         self.all_forms = self.ws.forms()
         self._render_form_list()
+
+    def _search_soon(self):
+        """The search reads every form's captions (up to half a second), so it waits for a pause in the typing."""
+        if self._search_job is not None:
+            self.root.after_cancel(self._search_job)
+        self._search_job = self.root.after(SEARCH_PAUSE_MS, self._search_now)
+
+    def _search_now(self):
+        if self._search_job is not None:
+            self.root.after_cancel(self._search_job)
+            self._search_job = None
+            self._render_form_list()
 
     def _render_form_list(self):
         raw = self.form_filter.get() if hasattr(self, "form_filter") else ""
@@ -1229,8 +1245,8 @@ class WorkspaceApp:
         holder.pack(fill=tk.BOTH, expand=True)
         self.audit_tree = ttk.Treeview(holder, columns=cols, show="headings")
         for column, width in zip(cols, (70, 190, 120, 140, 520)):
-            self.audit_tree.heading(column, text=column.capitalize())
-            self.audit_tree.column(column, width=width, anchor="w")
+            self.audit_tree.heading(column, text=column.capitalize(), anchor="w")
+            self.audit_tree.column(column, width=column_width(f, width), anchor="w")
         bar = ttk.Scrollbar(holder, orient=tk.VERTICAL, command=self.audit_tree.yview)
         self.audit_tree.configure(yscrollcommand=bar.set)
         self.audit_tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -1252,15 +1268,15 @@ class WorkspaceApp:
         theme_box = ttk.Combobox(f, textvariable=self.mode_var, values=MODES, state="readonly", width=12)
         theme_box.grid(row=1, column=1, sticky="w", padx=6, pady=3)
         theme_box.bind("<<ComboboxSelected>>", lambda _e: self.apply_settings())
-        ttk.Label(f, text="Accent").grid(row=1, column=2, sticky="w", padx=(20, 0))
+        ttk.Label(f, text="Accent").grid(row=1, column=2, sticky="e")
         accent_box = ttk.Combobox(f, textvariable=self.accent_var, values=ACCENTS, state="readonly", width=12)
         accent_box.grid(row=1, column=3, sticky="w", padx=6, pady=3)
         accent_box.bind("<<ComboboxSelected>>", lambda _e: self.apply_settings())
         ttk.Label(f, text="Preparer name (recorded in the audit log)").grid(row=2, column=0, sticky="w", pady=4)
-        ttk.Entry(f, textvariable=self.preparer_var, width=46).grid(row=2, column=1, columnspan=2, sticky="w", padx=6)
-        ttk.Label(f, text="Other folder for the blank PDFs (optional; leave empty to use the Form Library below)").grid(
-            row=3, column=0, sticky="w", pady=4)
-        ttk.Entry(f, textvariable=self.tpl_var, width=60).grid(row=3, column=1, columnspan=2, sticky="w", padx=6)
+        ttk.Entry(f, textvariable=self.preparer_var, width=28).grid(row=2, column=1, columnspan=2, sticky="ew", padx=6)
+        ttk.Label(f, text="Other folder for the blank PDFs\n(optional; leave empty to use the Form Library below)",
+                  justify="left").grid(row=3, column=0, sticky="w", pady=4)
+        ttk.Entry(f, textvariable=self.tpl_var, width=28).grid(row=3, column=1, columnspan=2, sticky="ew", padx=6)
         ttk.Button(f, text="Browse...", command=lambda: self.tpl_var.set(filedialog.askdirectory() or self.tpl_var.get())).grid(row=3, column=3, sticky="w", padx=4)
         ttk.Button(f, text="Apply", style="Primary.TButton", command=self.apply_settings).grid(row=4, column=1, sticky="w", pady=8)
         ttk.Separator(f).grid(row=5, column=0, columnspan=4, sticky="ew", pady=8)
@@ -1275,6 +1291,7 @@ class WorkspaceApp:
             row=10, column=0, columnspan=4, sticky="w")
         self.lib_label = ttk.Label(f, text="", wraplength=900, justify="left", style="Muted.TLabel")
         self.lib_label.grid(row=11, column=0, columnspan=4, sticky="w", pady=4)
+        f.bind("<Configure>", lambda e: self.lib_label.configure(wraplength=max(300, e.width - 30)))
         ttk.Button(f, text="Import PDFs from a folder...", command=self.import_library).grid(row=12, column=0, sticky="w", padx=(0, 6))
         ttk.Button(f, text="Download missing forms", command=self.download_library).grid(row=12, column=1, sticky="w")
         self.refresh_library()
@@ -1354,6 +1371,7 @@ class WorkspaceApp:
 
 
 def main(folder, template_dir=None):
+    use_real_pixels()
     root = tk.Tk()
     if sys.platform == "win32" and getattr(sys, "frozen", False):
         root.iconbitmap(default=sys.executable)     # the exe's own icon instead of Tk's feather

@@ -18,6 +18,42 @@
       "printed_revision": "'Revised 7-26' appears in the filename and PDF metadata (created 2026-07-15); no revision date is printed in the text layer",
       "bytes": 854765,
       "sha256": "b301af5be15b42c50f92c8849f36ab251ed84ca509858927775857f84967fbe2"
+    },
+    {
+      "file": "it540b.pdf",
+      "url": "https://dam.ldr.la.gov/taxforms/IT540B(2025)WEB-BC-F.pdf",
+      "sha256": "6308b16c06c49cf677a7cc8e1de40fef7ed5629154276f0756f02d337e00aab2",
+      "bytes": 505053
+    },
+    {
+      "file": "it540bi.pdf",
+      "url": "https://dam.ldr.la.gov/taxforms/IT540Bi-2025.pdf",
+      "sha256": "8ee6ea97c01c5ecec69e86a0356308315e51522eefb63c57b1f3de5e05f40299",
+      "bytes": 1235329
+    },
+    {
+      "file": "cit620.pdf",
+      "url": "https://dam.ldr.la.gov/taxforms/Cit620WEB-BC-2025-revised%204-10-26-F%20FINAL.pdf",
+      "sha256": "33ee7eaf0263191eb70b1c75c3470f806d356808525ed4d90baf0b29f8747965",
+      "bytes": 317381
+    },
+    {
+      "file": "cit620i.pdf",
+      "url": "https://dam.ldr.la.gov/taxforms/Cit620i-2025-revised%204-10-2026%20FINAL.pdf",
+      "sha256": "92b1336aea4720c8530263b0f5d738569c75b4046c4fba125d64d3fc2d84322e",
+      "bytes": 755842
+    },
+    {
+      "file": "it565_26.pdf",
+      "url": "https://dam.ldr.la.gov/taxforms/IT-565WEB-BC-1-26.pdf",
+      "sha256": "d435b8421a72caa61eb5cb8a7e832ac5c196e40f53b71f4b778f077215d00a1e",
+      "bytes": 610932
+    },
+    {
+      "file": "it565i_26.pdf",
+      "url": "https://dam.ldr.la.gov/taxforms/IT-565i-1-26-revised-8-10-2026.pdf",
+      "sha256": "39d2ed954828c2a070f191711b05759e0d2f9ebf446365424ba386b605f015cf",
+      "bytes": 667019
     }
   ]
 }

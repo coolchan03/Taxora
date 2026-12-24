@@ -90,8 +90,8 @@ def individual_income_tax(tax_year: int, taxable_income, pins=None) -> dict:
     """Tax Schedule of Tax Computation: 0% through $10,000, then 4.4%.
 
     Accepts either a single signed taxable amount or joint/combined taxpayer
-    and spouse amounts. Joint columns with a loss offset each other per the
-    instructions; other filing statuses support only a nonnegative taxpayer
+    and spouse amounts. Each column has its own $10,000 at 0%; a loss in one
+    column first offsets the other; other filing statuses support only a nonnegative taxpayer
     column. Returns whole-dollar tax as printed.
     """
     require_state_package("MS")
@@ -115,12 +115,13 @@ def individual_income_tax(tax_year: int, taxable_income, pins=None) -> dict:
             raise MSRefused("A spouse taxable-income column is supported only for joint/combined filing.")
         taxable = taxpayer + spouse if filing_status in {"married_joint", "married_combined", "spouse_died"} else taxpayer
         taxable = max(taxable, ZERO)
+        untaxed = Decimal("20000") if min(taxpayer, spouse) >= 10000 else Decimal("10000") + min(max(ZERO, min(taxpayer, spouse)), Decimal("10000"))
     else:
         taxable = max(_money(taxable_income, "Mississippi taxable income", signed=True), ZERO)
-        filing_status = None
+        filing_status, untaxed = None, Decimal("10000")
     with localcontext() as ctx:
         ctx.prec = 28
-        amount_above_threshold = max(taxable - Decimal("10000"), ZERO)
+        amount_above_threshold = max(taxable - untaxed, ZERO)
         tax = _whole(amount_above_threshold * Decimal("0.044"))
     return {"form": FORM, "tax_year": YEAR, "taxable_income": taxable,
             "tax": int(tax), "filing_status": filing_status, "sources": dict(SOURCES),

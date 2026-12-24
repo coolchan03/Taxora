@@ -144,6 +144,18 @@
       "url": "https://www.ftb.ca.gov/forms/2025/2025-3805q.pdf",
       "sha256": "01eee63150029b7f6d88ef851382ace8952c386691e85b2af9c04b6c374aebb2",
       "bytes": 72249
+    },
+    {
+      "file": "2025-100-r.pdf",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-100-r.pdf",
+      "sha256": "703cbdd6df76061b059bf5b4d8e64a19961798acd591aa69bb280888de591a3d",
+      "bytes": 325049
+    },
+    {
+      "file": "2025-3804.pdf",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-3804.pdf",
+      "sha256": "2b040f2a8d35fb5ef716097c2fc0c2b391db3ae43353f3034ba40ce28021bdf3",
+      "bytes": 273766
     }
   ]
 }

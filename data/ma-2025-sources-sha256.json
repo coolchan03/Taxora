@@ -12,6 +12,138 @@
       "url": "https://www.mass.gov/doc/2025-form-1-instructions/download",
       "bytes": 637936,
       "sha256": "f99acc9db3a4c83da890b7e2a26fd310f1a0ec6fa9e2744e4f975e32f64dd2cd"
+    },
+    {
+      "file": "ma-1nrpy.pdf",
+      "url": "https://www.mass.gov/doc/2025-form-1-nrpy-massachusetts-nonresidentpart-year-tax-return/download",
+      "sha256": "e5b9efc5c86d33d69e3c25df91275dbb005c4a672e44e7cde55b2f5fe0526921",
+      "bytes": 713552
+    },
+    {
+      "file": "ma-1nrpy-inst.pdf",
+      "url": "https://www.mass.gov/doc/2025-form-1-nrpy-instructions/download",
+      "sha256": "0666e9ea9eea916fee69cbdbe74cdd43fc9dd7894d5839b0340f442e06d4941f",
+      "bytes": 664034
+    },
+    {
+      "file": "sch-b.pdf",
+      "url": "https://www.mass.gov/doc/2025-schedule-b-interest-dividends-and-certain-capital-gains-and-losses/download",
+      "sha256": "4b3d348c69ddb4372042a44835642560250098d1a19021a2a45105fbd9971c05",
+      "bytes": 126505
+    },
+    {
+      "file": "sch-d.pdf",
+      "url": "https://www.mass.gov/doc/2025-schedule-d-long-term-capital-gains-and-losses-excluding-collectibles-and-pre-1996-installment-sales/download",
+      "sha256": "96713c968fc3dbc16a9e99b5aedc8419199ffa37da332fbffa40b0a0e978de94",
+      "bytes": 92868
+    },
+    {
+      "file": "sch-4.pdf",
+      "url": "https://www.mass.gov/doc/2025-schedule-4-surtax/download",
+      "sha256": "a2bc0f04190491b49b96eae0e6597eed3ef7617661c7950f4b925a13d913ae8c",
+      "bytes": 32905
+    },
+    {
+      "file": "sch-cb.pdf",
+      "url": "https://www.mass.gov/doc/2025-schedule-cb-circuit-breaker-credit/download",
+      "sha256": "d7681c445119c30ea7a163ecfb7a56ffcb2899ef1e9adfc441be88c13b1ffa71",
+      "bytes": 80481
+    },
+    {
+      "file": "sch-x.pdf",
+      "url": "https://www.mass.gov/doc/2025-schedule-x-other-income/download",
+      "sha256": "1056d583458cf5b0b743306e08524a9064f2ecfd2c9b0dfd03345c2fb4d7c218",
+      "bytes": 42705
+    },
+    {
+      "file": "sch-y.pdf",
+      "url": "https://www.mass.gov/doc/2025-schedule-y-other-deductions/download",
+      "sha256": "b28afcddf5cfe992156ec842404a6139b9958e6aaea07679f1e1d0031202b76b",
+      "bytes": 46260
+    },
+    {
+      "file": "sch-ojc.pdf",
+      "url": "https://www.mass.gov/doc/2025-schedule-ojc-income-tax-due-to-other-jurisdictions/download",
+      "sha256": "0ef906c513b7edbbd25ab80e105dc3bb9d9b1c25efb4141cde221210de744635",
+      "bytes": 36382
+    },
+    {
+      "file": "sch-hc.pdf",
+      "url": "https://www.mass.gov/doc/2025-schedule-hc-health-care-information/download",
+      "sha256": "3f4f6f04e4a82de0b938a0d7e780039730cb60a41561f788aa515c638eabb970",
+      "bytes": 171213
+    },
+    {
+      "file": "sch-hc-inst.pdf",
+      "url": "https://www.mass.gov/doc/2025-schedule-hc-instructions/download",
+      "sha256": "328f2c526a6f93a65e81b3c69ca2babfbead3180e81b5d84e9cf0da3a3bc1788",
+      "bytes": 410723
+    },
+    {
+      "file": "sch-nts.pdf",
+      "url": "https://www.mass.gov/doc/2025-schedule-nts-l-nrpy-no-tax-status-and-limited-income-credit/download",
+      "sha256": "47bcf82a9ef37120f4709bd7bcfb2248d6af2de59cadc02b57a5bf21416c1059",
+      "bytes": 41643
+    },
+    {
+      "file": "sch-c2.pdf",
+      "url": "https://www.mass.gov/doc/2025-schedule-c-2-excess-deductions-against-trade-or-business-income/download",
+      "sha256": "9fa95e1401d93e31b8bfaa75a6920808dea11dbc75d01a0097b7923d10165070",
+      "bytes": 46320
+    },
+    {
+      "file": "sch-cms.pdf",
+      "url": "https://www.mass.gov/doc/2025-schedule-cms-credit-manager-schedule/download",
+      "sha256": "1abf9bb5cb80b6e30a66f95e7871619083c69c96901352a7187aea8a6fa7ccf8",
+      "bytes": 146996
+    },
+    {
+      "file": "f355.pdf",
+      "url": "https://www.mass.gov/doc/2025-form-355-businessmanufacturing-corporation-excise-return/download",
+      "sha256": "ea9f6efde2f33430b374ea0907086644180a105099fa02b951366779e381205a",
+      "bytes": 816759
+    },
+    {
+      "file": "f355i.pdf",
+      "url": "https://www.mass.gov/doc/2025-form-355-instructions/download",
+      "sha256": "afbe07702ce652832d836981b01fc4f580b5d7e8caaec0e81c0c3570b9fa4082",
+      "bytes": 340404
+    },
+    {
+      "file": "f355s.pdf",
+      "url": "https://www.mass.gov/doc/2025-form-355s-s-corporation-excise-return/download",
+      "sha256": "8aed37e1a7747ca1e3a1d35a369b2cce6e23ec471b1798fb3aa891e8290bf7e9",
+      "bytes": 817588
+    },
+    {
+      "file": "f355si.pdf",
+      "url": "https://www.mass.gov/doc/2025-form-355s-instructions/download",
+      "sha256": "eb4523071ea27967b1f7fc1b1d97fbc067deaae1db671355a8c0c80fc8510d3d",
+      "bytes": 339241
+    },
+    {
+      "file": "schf355.pdf",
+      "url": "https://www.mass.gov/doc/2025-schedule-f-income-apportionment/download",
+      "sha256": "b14b8013c2725b1fa467253615cab4bc419c69d58259759fc1dbe40c8966312c",
+      "bytes": 713283
+    },
+    {
+      "file": "schs355s.pdf",
+      "url": "https://www.mass.gov/doc/2025-schedule-s-s-corporation-distributive-income/download",
+      "sha256": "fe5c61a68c069dc11d2767a98a0bc9f6499f42163dbcb99193604cd684d5caea",
+      "bytes": 825914
+    },
+    {
+      "file": "form3.pdf",
+      "url": "https://www.mass.gov/doc/2025-form-3-partnership-return-of-income/download",
+      "sha256": "78143bd46157cf13ee5362bcff83aa5669020974daf3e50bca63033e15691ea5",
+      "bytes": 779045
+    },
+    {
+      "file": "form3i.pdf",
+      "url": "https://www.mass.gov/doc/2025-form-3-instructions/download",
+      "sha256": "fcab7c9eaf442da1b4fe6259ecc518656c5fc7dc1b28a5c2d87d61363d750364",
+      "bytes": 266455
     }
   ]
 }
