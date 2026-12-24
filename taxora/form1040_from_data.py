@@ -64,9 +64,9 @@ The Schedule 8812 `business_profit` input stays entered by the preparer.
 `overrides` keeps hand entry where the chain always had it (lines 13a, 16, 19, 27a, 28, 29): the
 entered amount replaces the figured one from that step on, and both are reported. Not built here, so
 refused rather than guessed: Schedule 1 line 8a NOL deduction (enter the reviewed amount, or use
-chain's nol route), Form 4952 investment interest election, Schedule J (pass its line 23 as the
-line 16 override), Form 2555, and the AMT foreign tax credit (Form 6251 line 8). Forms 8814
-(child_income), 8615 (kiddie_tax, ordinary tax route only) and 4972 (lump_sum) are wired for 2025.
+chain's nol route), Schedule J (pass its line 23 as the line 16 override), Form 2555, and the AMT foreign tax credit (Form 6251 line 8). Forms 8814
+(child_income), 8615 (kiddie_tax, ordinary tax route only), 4972 (lump_sum) and the Form 4952 line
+4g election (form4952, through the Schedule D Tax Worksheet) are wired for 2025.
 Calculation only.
 """
 from taxora.individual_payroll import WorkpaperError, cents, usd
@@ -137,7 +137,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                        schedule2=None, schedule3=None, capital=None, hsa=(), qbi=None, amt=None,
                        education=None, child_credits=None, eic=None, overrides=None, schedule_c=None,
                        schedule_se=None, schedule3a=None, elderly_disabled=None, household=None,
-                       child_income=None, lump_sum=None, kiddie_tax=None, tax_year=2025):
+                       child_income=None, lump_sum=None, kiddie_tax=None, form4952=None,
+                       tax_year=2025):
     _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
     _need(type(itemized) is bool, "Say whether the return itemizes (itemized True or False).")
     _need(type(tax_year) is int and tax_year in (2024, 2025, 2026), "Tax year must be 2024, 2025 or 2026.")
@@ -428,9 +429,26 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     line14 = l12e + line13a + l13b
     line15 = max(0, agi - line14)
 
-    # 5. Regular tax, line 16.
+    # 5. Regular tax, line 16. A Form 4952 line 4g election sends line 16 to the Schedule D Tax
+    # Worksheet (its lines 3 and 4 take Form 4952 lines 4g and 4e; 2025 Form 1040 Line 16).
     sdtw = None
-    if sd18 or sd19:
+    f4952_4g = f4952_4e = 0
+    if form4952 is not None:
+        _need(tax_year == 2025, "The Form 4952 election is wired for 2025 only.")
+        _need(type(form4952) is dict and "4g" in form4952 and "4e" in form4952,
+              "form4952 must be a taxora.form4952.investment_interest result (lines 4e and 4g).")
+        f4952_4g, f4952_4e = _c(str(form4952["4g"])), _c(str(form4952["4e"]))
+        _need(not (f4952_4g and capital is None and line7a > 0),
+              "A Form 4952 election with capital gain distributions needs Schedule D; give capital.")
+        trace["form4952"] = form4952
+    if f4952_4g:
+        method = "schedule_d_tax_worksheet"
+        if line15 > 0:
+            tax16, sdtw = schedule_d_tax(line15, qdiv, sd15, sd16, sd18, sd19, filing_status,
+                                         f4952_4g=f4952_4g, f4952_4e=f4952_4e, tax_year=tax_year)
+        else:
+            tax16 = 0
+    elif sd18 or sd19:
         method = "schedule_d_tax_worksheet"
         if line15 > 0:
             tax16, sdtw = schedule_d_tax(line15, qdiv, sd15, sd16, sd18, sd19, filing_status, tax_year=tax_year)

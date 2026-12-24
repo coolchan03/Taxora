@@ -381,3 +381,31 @@ class ChildAndLumpSumForms(unittest.TestCase):
                                   "capital_gain": "1000"})
         # tests/test_form4972.py: this distribution's line 30 is 2,721.
         self.assertEqual(float(r["form1040"]["16"]) - float(plain["form1040"]["16"]), 2721.0)
+
+
+class Form4952Election(unittest.TestCase):
+    """A Form 4952 line 4g election treats that much of the qualified dividends as investment
+    income taxed at ordinary rates: line 16 goes through the Schedule D Tax Worksheet, whose
+    line 6 is qualified dividends less (4g - 4e)."""
+
+    def run_return(self, **extra):
+        return form1040_from_data(filing_status="single", itemized=False,
+                                  lines=dict(ZERO, **{"1z": "100000", "3a": "10000", "3b": "10000",
+                                                      "12e": "15750", "25d": "0"}), **extra)
+
+    def test_election(self):
+        from taxora.form4952 import investment_interest
+        from taxora.individual_regular_tax import ordinary_tax, preferential_tax
+        line15 = 9425000  # 110,000 - 15,750, in cents
+        full = investment_interest(entries={"1": "12000", "4a": "10000", "4b": "10000",
+                                            "4g": "10000"}, reviewed=True)
+        r = self.run_return(form4952=full)
+        self.assertEqual(r["trace"]["line16_method"], "schedule_d_tax_worksheet")
+        self.assertEqual(r["form1040"]["16"], f"{ordinary_tax(line15, 'single')[0] / 100:.2f}")
+        part = investment_interest(entries={"1": "4000", "4a": "10000", "4b": "10000",
+                                            "4g": "4000"}, reviewed=True)
+        r = self.run_return(form4952=part)
+        self.assertEqual(r["form1040"]["16"],
+                         f"{preferential_tax(line15, 600000, 0, 'single')[0] / 100:.2f}")
+        plain = self.run_return()
+        self.assertLess(float(plain["form1040"]["16"]), float(r["form1040"]["16"]))
