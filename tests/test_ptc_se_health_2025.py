@@ -48,6 +48,48 @@ class Pub974(unittest.TestCase):
         with self.assertRaises(FromDataError):
             iterative(se=se, method="iterative", **kw)
 
+    def test_special_instructions_student_loan_interest(self):
+        # Pub. 974 (2025) pages 56-58. (1) Without the deduction the simplified method gives 2,880 (test above).
+        # (2) Student loan interest of 2,000 is fully deductible at that modified AGI (52,881). (4) Worksheet Y: line 3
+        # = 52,161 - 2,000 = 50,161; 330%, 326%, 322% -> line 14 = 1,625; line 16 = 1,625 + 3,600 = 5,225 = lines 20
+        # and 22. Then the iterative method from 5,225 settles at 2,928: AGI 60,000 - 4,239 - 2,928 - 2,000 = 50,833
+        # (337%), PTC 5,472, and 8,400 - 5,472 = 2,928 again; net PTC 672.
+        se = {"specified_premiums": "8400", "aptc_attributable": "4800", "business_income": "60000",
+              "specified_months": list(range(1, 13)), "special_deductions": "student_loan"}
+        kw = setup("60000", "4239", "700", "750", "400")
+        kw["schedule1"]["options"] = {"student_loan": {"interest_paid": "2000"}}
+        r = iterative(se=se, **kw)
+        p = r["trace"]["pub974"]
+        self.assertEqual((p["rounds"][0]["se_health_used"], p["worksheet_y"]["14"], p["worksheet_y"]["22"]),
+                         (D("2880.00"), D(1625), D("5225.00")))
+        lines = r["trace"]["schedule1"]["lines"]
+        self.assertEqual((r["form1040"]["11a"], lines["17"], lines["21"], r["form1040"]["31"]),
+                         ("50833.00", "2928.00", "2000.00", "672.00"))
+        with self.assertRaises(FromDataError):   # the option without the flag
+            iterative(se=dict(se, special_deductions=False), **kw)
+
+    def test_special_instructions_ira_then_student_loan_with_worksheet_z(self):
+        # IRA 3,000 (covered by a plan, under the phase-out) comes first in the Pub. 974 list. Round 1: 2,880 (as
+        # above); IRA 3,000; Worksheet Y line 3 = 52,161 - 3,000 = 49,161 -> line 22 = 5,225; round 2 settles at 2,784;
+        # student loan interest 2,000; Worksheet Z line 1 = 49,161, line 3 = 47,161 -> line 22 = 5,225. Final round:
+        # AGI 60,000 - 4,239 - 2,532 - 3,000 - 2,000 = 48,229 (320%), PTC 5,868, 8,400 - 5,868 = 2,532; net PTC 1,068.
+        se = {"specified_premiums": "8400", "aptc_attributable": "4800", "business_income": "60000",
+              "specified_months": list(range(1, 13)), "special_deductions": ["student_loan", "ira"]}
+        kw = setup("60000", "4239", "700", "750", "400")
+        kw["schedule1"]["options"] = {
+            "student_loan": {"interest_paid": "2000"},
+            "ira": dict(you=dict(covered=True, age_50=False, contribution="3000"), earned_wages="0",
+                        earned_self_employment="55761")}
+        r = iterative(se=se, **kw)
+        p = r["trace"]["pub974"]
+        self.assertEqual([(x["deduction"], x["se_health_used"]) for x in p["rounds"]],
+                         [("ira", D("2880.00")), ("student_loan", D("2784.00"))])
+        self.assertEqual((p["worksheet_y"]["3"], p["worksheets_z"][0]["1"], p["worksheets_z"][0]["3"]),
+                         (D("49161.00"), D("49161.00"), D("47161.00")))
+        lines = r["trace"]["schedule1"]["lines"]
+        self.assertEqual((r["form1040"]["11a"], lines["17"], lines["20"], lines["21"], r["form1040"]["31"]),
+                         ("48229.00", "2532.00", "3000.00", "2000.00", "1068.00"))
+
     def test_refusals(self):
         kw = setup("60000", "4239", "700", "750", "400")
         se = {"specified_premiums": "8400", "aptc_attributable": "4800", "business_income": "60000",
