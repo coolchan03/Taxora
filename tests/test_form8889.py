@@ -142,3 +142,18 @@ class Form8889_2026Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Line6StepsOneToFour(unittest.TestCase):
+    def test_refigure(self):
+        # Family January-June, self-only July-November, not eligible in December (i8889 2025 line 6 Steps 1-4).
+        # Step 1: 8,550 x 6 / 12 = 4,275; Step 2: half to the spouse; Step 3: 2,137.50; Step 4 entered 1,791.67
+        # (the self-only months' 4,300 x 5 / 12): line 6 = 3,929.17. Line 3 is the chart: 72,800 / 12 = 6,066.67.
+        months = ["family"] * 6 + ["self"] * 5 + ["none"]
+        r = form8889(months=months, married=True, spouse_separate_hsa_family=True,
+                     line6_step4_other_limits="1791.67", line2="3000")
+        self.assertEqual((r["lines"]["3"], r["lines"]["6"]), ("6066.67", "3929.17"))
+        self.assertEqual(r["line6_steps"], {"1": "4275.00", "2_spouse": "2137.50", "3": "2137.50", "4": "1791.67"})
+        r = form8889(months=months, married=True, spouse_separate_hsa_family=True, line6_share="4275",
+                     line6_step4_other_limits="0")
+        self.assertEqual(r["lines"]["6"], "4275.00")

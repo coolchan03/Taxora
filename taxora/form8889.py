@@ -20,8 +20,9 @@ Sources:
 last-month rule is applied whenever December is "self" or "family" (rule 2); a failed testing
 period is reported later through Part III lines 18 and 19, which are reviewed inputs here because
 they come from an earlier year's figures. Refused rather than guessed: a married filer 55 or older
-whose coverage mixed self-only and family months (the instructions leave the $1,000 split unclear),
-and the line 6 Steps 1-4 refigure for spouses who were not family-covered every month. Int cents.
+whose coverage mixed self-only and family months (the instructions leave the $1,000 split unclear).
+The line 6 Steps 1-4 refigure for spouses not family-covered every month is built (Step 4's other
+limits are entered). Int cents.
 """
 from taxora.individual_payroll import WorkpaperError, cents, rate, usd, guided
 
@@ -61,7 +62,7 @@ def form8889(*, months, age_55_or_older=False, married=False, dependent=False, l
              line4_archer_msa="0", line9_employer="0", line10_qhsa_funding="0",
              spouse_separate_hsa_family=False, line6_share=None, line14a="0", line14b="0",
              line15="0", excepted_distributions="0", line18_last_month_rule="0",
-             line19_qhsa_funding="0", tax_year=2025):
+             line19_qhsa_funding="0", line6_step4_other_limits=None, tax_year=2025):
     _need(tax_year in LIMITS, "This Form 8889 path is built for 2024 and 2025 (2026 is form8889_2026).")
     _need(isinstance(months, (list, tuple)) and len(months) == 12 and all(m in COVER for m in months),
           "months must be 12 entries of 'self', 'family', 'none' or 'medicare'.")
@@ -102,17 +103,35 @@ def form8889(*, months, age_55_or_older=False, married=False, dependent=False, l
 
     line5 = max(0, line3 - v["4"])
     line6 = line5
-    if spouse_separate_hsa_family:
-        _need(all(m == "family" for m in months) or dec == "family",
-              "Spouses with separate HSAs not family-covered every month need line 6 Steps 1-4; "
-              "enter line 6 by hand.")
+    steps = None
+    if spouse_separate_hsa_family and not (all(m == "family" for m in months) or dec == "family"):
+        # i8889 2025 line 6, not treated as family-covered every month: Step 1 refigures line 5 with line 3 = the
+        # chart amounts for the family months only (/ 12, same line 4); Step 2 splits it between the spouses
+        # (equally unless line6_share gives your agreed part); Step 3 is your part; Step 4 adds any other
+        # contribution limits for the year, entered as line6_step4_other_limits.
+        _need(line6_step4_other_limits is not None,
+              "Line 6 Steps 1-4: enter line6_step4_other_limits (Step 4, the other contribution limits for the year).")
+        family_total = sum(a for a, m in zip(amounts, months) if m == "family")
+        step1 = max(0, rate(family_total, 1, 12) - v["4"])
+        if line6_share is None:
+            step3 = rate(step1, 1, 2)
+        else:
+            step3 = cents(line6_share)
+            _need(0 <= step3 <= step1, "line6_share must be between zero and the Step 1 limit.")
+        step4 = cents(line6_step4_other_limits)
+        _need(step4 >= 0, "Line 6 Step 4 can't be negative.")
+        line6 = step3 + step4
+        steps = {"1": usd(step1), "2_spouse": usd(step1 - step3), "3": usd(step3), "4": usd(step4)}
+    elif spouse_separate_hsa_family:
+        _need(line6_step4_other_limits is None, "line6_step4_other_limits applies only to the Steps 1-4 refigure.")
         if line6_share is None:
             line6 = rate(line5, 1, 2)
         else:
             line6 = cents(line6_share)
             _need(0 <= line6 <= line5, "line6_share must be between zero and line 5.")
     else:
-        _need(line6_share is None, "line6_share applies only with spouse_separate_hsa_family.")
+        _need(line6_share is None and line6_step4_other_limits is None,
+              "line6_share and line6_step4_other_limits apply only with spouse_separate_hsa_family.")
 
     line7 = 0
     if married and age_55_or_older and family_any:
@@ -147,6 +166,7 @@ def form8889(*, months, age_55_or_older=False, married=False, dependent=False, l
         "lines": out,
         "line3_rule": rule,
         "line3_chart": {"monthly": [usd(a) for a in amounts], "total": usd(total), "limit": usd(chart)},
+        "line6_steps": steps,
         "excess_contributions": usd(v["2"] - line13),
         "excess_employer_contributions": usd(excess_employer),
         "schedule1": {"8f": usd(line16 + line20), "13": usd(line13)},

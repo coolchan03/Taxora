@@ -887,8 +887,10 @@ P4. **Personal core finished on 2026-12-17: what it still leaves to review.**
     Schedule C puts the last-cent remainder of a netted loss on the last positive trade (my
     reading; the instructions give no rounding rule).
     (e) Form 8889: married filers 55 or older with both self-only and family months are refused
-    (the $1,000 split is unclear in the 2025 instructions), as is the line 6 Steps 1-4 refigure for
-    spouses not family-covered every month. Part III lines 18 and 19 (testing-period failures from
+    (the $1,000 split is unclear in the 2025 instructions: the line 3 note moves the $1,000 to line 7,
+    but the line 7 worksheet counts only family-coverage months). The line 6 Steps 1-4 refigure for
+    spouses not family-covered every month is built (2026-12-24, 1 test), with Step 4's "other
+    contribution limits" entered, since neither i8889 nor Pub. 969 gives an example of it. Part III lines 18 and 19 (testing-period failures from
     earlier years) are entered. A dependent gets no line 13 deduction and the whole line 2 shows as
     excess; confirm against Pub 969.
     (f) Form 6252: line 19 uses exactly four decimals (the form says "at least 4").
