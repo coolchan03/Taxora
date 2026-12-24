@@ -64,7 +64,8 @@ The Schedule 8812 `business_profit` input stays entered by the preparer.
 `overrides` keeps hand entry where the chain always had it (lines 13a, 16, 19, 27a, 28, 29): the
 entered amount replaces the figured one from that step on, and both are reported. Not built here, so
 refused rather than guessed: Schedule 1 line 8a NOL deduction (enter the reviewed amount, or use
-chain's nol route) and the AMT foreign tax credit (Form 6251 line 8). Form 2555 (`foreign_earned`,
+chain's nol route) and the AMT foreign tax credit (Form 6251 line 8) except for a credit claimed
+without Form 1116 (amt['ftc_without_form1116']: line 8 is Schedule 3 line 1, i6251 2025). Form 2555 (`foreign_earned`,
 a list of taxora.form2555_2025.form2555 results, one per spouse) gives Schedule 1 lines 8d and 24j and
 puts line 16 through the Foreign Earned Income Tax Worksheet (`foreign_earned_line2b`: its line 2b,
 the itemized deductions or exclusions disallowed as related to the excluded income). With it, Schedule
@@ -661,7 +662,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         trace["form6251"] = figured_amt
     a = None
     if tax_year == 2025:
-        a = _keys("amt", amt, ("schedule1a_line37", "refund_in_line_8z", "other_adjustments", "part3_inputs"))
+        a = _keys("amt", amt, ("schedule1a_line37", "refund_in_line_8z", "other_adjustments", "part3_inputs",
+                               "ftc_without_form1116"))
     elif tax_year == 2026:
         a = _keys("amt", amt, ("schedule1a_line43", "refund_in_line_8z", "other_adjustments", "part3_inputs"))
     if a is not None:
@@ -677,11 +679,18 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                                other_adjustments=a.get("other_adjustments") or {}, net_capital_gain=usd(netcg),
                                qualified_dividends=usd(qdiv), part3_inputs=part3,
                                form2555_line2c=(f'{trace["foreign_earned_income_tax_worksheet"]["2c"]:.2f}'
-                                                if f2555 else None))
+                                                if f2555 else None),
+                               amtftc=(usd(_c(s3_in.get("1", "0"))) if a.get("ftc_without_form1116") is True
+                                       else None))
         amt_line11 = _c(figured_amt["line11"])
-        _need(not (amt_line11 and _c(s3_in.get("1", "0"))),
-              "This return owes AMT and claims a foreign tax credit; the AMT foreign tax credit (Form 6251 "
-              "line 8) is not built. Figure Form 6251 by hand.")
+        _need(a.get("ftc_without_form1116") is not True
+              or _c(s3_in.get("1", "0")) <= (60000 if filing_status == "mfj" else 30000),
+              "A foreign tax credit claimed without Form 1116 is limited to $300 ($600 joint) of foreign "
+              "taxes (Schedule 3 line 1 instructions); use Form 1116.")
+        _need(not (amt_line11 and _c(s3_in.get("1", "0"))) or a.get("ftc_without_form1116") is True,
+              "This return owes AMT and claims a foreign tax credit with Form 1116; the AMT Form 1116 "
+              "(Form 6251 line 8) is not built. Set amt['ftc_without_form1116'] when the credit was "
+              "claimed without Form 1116, or figure Form 6251 by hand.")
         trace["form6251"] = figured_amt
     if tax_year == 2026:
         # Schedule 1-A 2026 line 43 (senior deduction) is added back on Form 6251 line 1a. It is part of the

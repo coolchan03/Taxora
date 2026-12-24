@@ -870,7 +870,7 @@ P3. **Schedule 1, Schedule SE and Form 8582: what the core run left out.**
     point `form1040_return.build` at `form1040_from_data` once the settlement route is retired.
 
 P4. **Personal core finished on 2026-12-17: what it still leaves to review.**
-    (a) Form 6251: line 8 (AMT foreign tax credit) is not built and is zero; Form 2555 filers use the
+    (a) Form 6251: line 8 (AMT foreign tax credit) is built only for a credit claimed without Form 1116 (`amt['ftc_without_form1116']`, 2026-12-24, 2 tests: line 8 is Schedule 3 line 1, at most $300/$600 of foreign taxes); the AMT Form 1116 route is not built and stays refused; Form 2555 filers use the
     i6251 Foreign Earned Income Tax Worksheet (2026-12-24); lines 2c-2t and 3 are entered differences, not figured from their own worksheets.
     (b) Schedule 8812 (`taxora/schedule8812_limits.py`): MAGI lines 2a and 2c (Form 4563, Puerto
     Rico) are refused (line 2b, Form 2555, is built 2026-12-24), as are the Additional Medicare Tax / RRTA path and Puerto Rico residents.

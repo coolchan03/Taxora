@@ -591,3 +591,30 @@ class ForeignEarnedIncomeMagi(unittest.TestCase):
         f = r["trace"]["form8863"]
         self.assertEqual(f["lines"]["3"], "85000.00")
         self.assertEqual(f["lines"]["7"], "1250.00")
+
+
+class AmtForeignTaxCreditWithoutForm1116(unittest.TestCase):
+    """i6251 2025 line 8: with the foreign tax credit claimed without Form 1116, the AMTFTC is the
+    Schedule 3 line 1 credit."""
+
+    def run_return(self, **amt):
+        return form1040_from_data(
+            filing_status="single", itemized=False,
+            lines=dict(ZERO, **{"1z": "200000", "3a": "20000", "3b": "20000", "12e": "15750", "25d": "60000"}),
+            schedule3={"1": "250"}, amt=dict({"other_adjustments": {"2i": "150000"}}, **amt))
+
+    def test_line8(self):
+        # Without the credit (ReturnC): line 7 71,550, line 11 31,483. Line 8 250 lowers line 9 to
+        # 71,300, and line 10 falls by the same 250, so line 11 stays 31,483.
+        a = self.run_return(ftc_without_form1116=True)["trace"]["form6251"]
+        self.assertEqual((a["line7"], a["line8"], a["line9"], a["line11"]),
+                         ("71550.00", "250.00", "71300.00", "31483.00"))
+
+    def test_refusals(self):
+        with self.assertRaisesRegex(FromDataError, "AMT Form 1116"):
+            self.run_return()
+        with self.assertRaisesRegex(FromDataError, r"\$300"):
+            form1040_from_data(
+                filing_status="single", itemized=False,
+                lines=dict(ZERO, **{"1z": "200000", "12e": "15750", "25d": "60000"}),
+                schedule3={"1": "400"}, amt={"other_adjustments": {"2i": "150000"}, "ftc_without_form1116": True})
