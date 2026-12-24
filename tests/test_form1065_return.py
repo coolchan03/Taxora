@@ -1180,3 +1180,11 @@ class K2PlainErrors(unittest.TestCase):
         q["k2"] = {"shares": {"A": half, "B": half}, "part4": part4}
         with self.assertRaisesRegex(WorkpaperError, "Schedule K-2/K-3"):
             build(q)
+
+
+class Year2024Refuses2025Inputs(unittest.TestCase):
+    def test_2025_pinned_inputs_are_refused_for_2024(self):
+        q = return_input()
+        q["form_8697"] = {}
+        with self.assertRaisesRegex(WorkpaperError, "2025-pinned inputs: form_8697"):
+            build(q, tax_year=2024)

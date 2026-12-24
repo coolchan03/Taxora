@@ -613,3 +613,12 @@ class Form4255OnLine23c(unittest.TestCase):
         q["form_4255"]["credits_from_years_before_s_corporation"] = False
         with self.assertRaisesRegex(Exception, "before the S"):
             build(q)
+
+
+class Year2024Refuses2025Inputs(unittest.TestCase):
+    def test_2025_pinned_inputs_are_refused_for_2024(self):
+        q = ats5()
+        q.pop("k2k3", None)
+        q["form_8916a"] = {}
+        with self.assertRaisesRegex(Exception, "2025-pinned inputs: form_8916a"):
+            build(q, tax_year=2024)

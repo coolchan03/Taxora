@@ -1188,9 +1188,13 @@ def build(q, *, tax_year=2025):
             "The Form 1065 return input has missing or unknown parts.",
             "Give every required part of the return input and remove any part the return path does not define.")
     if tax_year == 2024:
+        # The inputs below follow 2025 forms, instructions or revisions (added 2026-12-24 and before) and
+        # haven't been checked against the 2024 ones, so a 2024 return refuses them rather than apply 2025 rules.
         blocked = sorted(set(q) & {"k2k3_exception", "k2", "self_employment_worksheet",
                                    "form8825", "schedule_d", "depreciation", "form4562_amortization",
-                                   "header_print"})
+                                   "header_print", "schedule_m3", "form_8916a", "form_8996", "form_8804",
+                                   "form_8990", "aar_imputed_underpayment", "form3800_part3", "form_8697",
+                                   "form_8866", "other_taxes_statement", "amt_depreciation_assets"})
         if blocked:
             raise guided("Form 1065", "tax year",
                 "Tax year 2024 does not support these 2025-pinned inputs: " + ", ".join(blocked)
