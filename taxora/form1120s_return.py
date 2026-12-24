@@ -56,7 +56,7 @@ ROOT = {"header", "page1", "allocation", "schedule_k_other_lines", "schedule_m2"
 # "If 'Yes,' the corporation isn't required to complete Schedules L and M-1"); total_assets_end
 # then gives item F.
 OPTIONAL = {"schedule_l", "schedule_m1", "total_assets_end", "whole_dollars", "coded_items", "sources", "schedule_b", "k2k3", "form_8990", "k2", "form8825",
-            "form4562_amortization", "form4797_part3", "schedule_d", "schedule_m3", "form_8996", "form3800_part3", "form_4136", "form_2220", "form_8697", "form_8866",
+            "form4562_amortization", "form4797_part3", "schedule_d", "schedule_m3", "form_8996", "form3800_part3", "form_4136", "form_2220", "form_8697", "form_8866", "form_4255",
             "amt_depreciation_assets"}
 OTHER_LINES = ("3a", "3b", "17c")
 SIGNED_OTHER = {"3a"}
@@ -255,6 +255,21 @@ def build(q, *, tax_year=2025):
                     "recomputation_year_due_date.", "Give the Form 8866 inputs.")
             forecast = form8866(**g)
         joined23c = (lookback["11"] if lookback else ZERO) + (forecast["10"] if forecast else ZERO)
+    recapture = None
+    if "form_4255" in q:
+        # i1120s (2025), line 23c: "The corporation is liable for any required investment credit recapture
+        # attributable to credits allowed for tax years for which the corporation wasn't an S corporation",
+        # entered with "From Form 4255"; credits from S corporation years pass to the shareholders instead.
+        from taxora.form4255 import part_ii as form4255_part2
+        g = q["form_4255"]
+        if type(g) is not dict or set(g) != {"properties", "credits_from_years_before_s_corporation"} \
+                or g["credits_from_years_before_s_corporation"] is not True:
+            raise guided("Form 4255", "Part II", "form_4255 needs properties and "
+                "credits_from_years_before_s_corporation true: only recapture of credits allowed before the S "
+                "election is the corporation's tax (i1120s, line 23c).", "Give the Form 4255 Part II properties for "
+                "credits from C corporation years; report other recapture information to the shareholders.")
+        recapture = form4255_part2(g["properties"])
+        joined23c = (joined23c or ZERO) + recapture["20"]
 
     def run_page(inputs):
         try:
@@ -420,12 +435,16 @@ def build(q, *, tax_year=2025):
             "Make Schedule K line 17c equal the AE&P part of the distributions (2025 i1120s, Distributions).")
 
     open_items = []
-    if joined23c:
+    lookback_interest = (joined23c or ZERO) - (recapture["20"] if recapture else ZERO)
+    if lookback_interest:
         # Section 1366(f) reduces pass-through items only for the built-in gains and excess net passive income
         # taxes; look-back interest isn't deductible for an S corporation (i8697, line 10), so it is a
         # nondeductible expense for Schedule M-2.
-        open_items.append(f"Look-back interest of {joined23c:.2f} on line 23c isn't deductible: include it in "
+        open_items.append(f"Look-back interest of {lookback_interest:.2f} on line 23c isn't deductible: include it in "
                           "Schedule M-2 line 5 (other reductions) with the other nondeductible expenses.")
+    if recapture is not None and recapture["20"]:
+        open_items.append(f"Form 4255 recapture of {recapture['20']:.2f} is in line 23c: write \"From Form 4255\" "
+                          "to the left of the total and attach Form 4255.")
     if page1_inputs.get("form4797_inputs") is not None:
         line7 = money(form4797(**page1_inputs["form4797_inputs"], pass_through=True)["lines"]["7"])
         if line7 != k["9"]:
@@ -556,8 +575,9 @@ def build(q, *, tax_year=2025):
     est = None
     if "form_2220" in q:
         # Line 25: "Estimated tax penalty ... Check if Form 2220 is attached" (2025 Form 1120-S). Form 2220
-        # line 1 is the excess net passive income tax (23a) and the built-in gains tax (23b); look-back
-        # interest on line 23c isn't subject to the penalty (i8697, Estimated Tax Penalty).
+        # line 1 is the excess net passive income tax (23a), the built-in gains tax (23b) and the Form 4255
+        # investment credit recapture on line 23c (i2220 line 4 names it among the S corporation taxes);
+        # look-back interest on line 23c isn't subject to the penalty (i8697, Estimated Tax Penalty).
         from taxora.form2220 import Form2220Error, compute as form2220
         given = q["form_2220"]
         filled = {"line_1_total_tax", "camt", "section_338_tax", "large_corporation", "s_corporation"}
@@ -566,12 +586,13 @@ def build(q, *, tax_year=2025):
                          "line 1 and the S corporation taxes come from page 1.",
                          "Remove " + ", ".join(sorted(filled)) + " from form_2220.")
         try:
-            est = form2220(dict(given, line_1_total_tax=f"{page1['23a'] + page1['23b']:.2f}", camt="0",
+            ic_recapture = recapture["20"] if recapture else ZERO
+            est = form2220(dict(given, line_1_total_tax=f"{page1['23a'] + page1['23b'] + ic_recapture:.2f}", camt="0",
                                 section_338_tax="0",
                                 large_corporation=False,
                                 s_corporation={"built_in_gains_tax": f"{page1['23b']:.2f}",
                                                "excess_net_passive_income_tax": f"{page1['23a']:.2f}",
-                                               "investment_credit_recapture_tax": "0"}))
+                                               "investment_credit_recapture_tax": f"{ic_recapture:.2f}"}))
         except Form2220Error as exc:
             raise guided("Form 2220", "Parts I-IV", f"Form 2220: {exc}", "Correct the form_2220 input named in the message.") from None
         if page1["25"] != est["penalty"]:
@@ -661,7 +682,7 @@ def build(q, *, tax_year=2025):
         "allocation_digest": digest(workpaper), "text": text, "sources": sources,
         "total_receipts": receipts,
         "form4562_amortization": extras, "form4797_part3": part3_4797, "form_8990": form8990,
-        "schedule_d": schedule_d, "schedule_m3": m3, "form_8996": form8996, "form3800_part3": part3_3800, "form_4136": fuel, "form_2220": est, "form_8697": lookback, "form_8866": forecast, "amt_depreciation": amt_assets, "schedule_b1": schedule_b1, "zz_statements": zz_statements,
+        "schedule_d": schedule_d, "schedule_m3": m3, "form_8996": form8996, "form3800_part3": part3_3800, "form_4136": fuel, "form_2220": est, "form_8697": lookback, "form_8866": forecast, "form_4255": recapture, "amt_depreciation": amt_assets, "schedule_b1": schedule_b1, "zz_statements": zz_statements,
         # 2025 i1120s line 17c: dividends from AE&P go on Form 1099-DIV, not on Schedule K-1.
         "form_1099_div_aep_dividends": k["17c"],
         "k1_box17_163j": _box17_163j(form8990, weights, owners),

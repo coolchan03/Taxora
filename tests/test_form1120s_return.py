@@ -587,3 +587,29 @@ class AmtDepreciationAssets(unittest.TestCase):
         r = rebuild(q)
         self.assertEqual(r["schedule_k"]["15a"], Decimal("375.20"))
         self.assertEqual(r["amt_depreciation"]["assets"][0]["amt"], Decimal("1339.10"))
+
+
+class Form4255OnLine23c(unittest.TestCase):
+    """i1120s (2025) line 23c: investment credit recapture of credits from years before the S election, from
+    Form 4255 (i4255 Example 1 figures: 36,000 used, 60% recapture, 21,600)."""
+    def test_recapture_joins_line_23c(self):
+        prop = {"property_id": "A", "description": "Energy property (section 48)", "original_rate": "0.10",
+                "credit_base": "1000000", "financing_change": "0", "credit_limit": None, "credit_taken": "36000",
+                "worksheet1_unused_credits": "0", "carryforward": None,
+                "disposition": {"placed_in_service": "2023-01-15", "ceased": "2025-06-15",
+                                "worksheet2_unused_credits": "0", "zero_years_rule": False,
+                                "section_50a3a_expansion": False}}
+        q = ats5()
+        q["form_4255"] = {"properties": [prop], "credits_from_years_before_s_corporation": True}
+        q["page1"]["other_line23c_taxes"] = "21600"
+        r = build(q)
+        self.assertEqual(r["form_4255"]["20"], D("21600.00"))
+        self.assertEqual(r["page1"]["23c"], D("21600"))
+        self.assertTrue(any("From Form 4255" in i for i in r["open_items"]))
+        self.assertFalse(any("Look-back interest" in i for i in r["open_items"]))
+        q["page1"]["other_line23c_taxes"] = "0"
+        with self.assertRaisesRegex(Exception, "21600.00"):
+            build(q)
+        q["form_4255"]["credits_from_years_before_s_corporation"] = False
+        with self.assertRaisesRegex(Exception, "before the S"):
+            build(q)
