@@ -730,7 +730,11 @@ P5. **Schedules H, J and R (Form 1040), started 2026-12-24.** Schedule R (credit
     `taxora/estimated_tax_2026.py` (5 tests) with the 2026 Tax Rate Schedules printed in the 2026
     package and the line 12b 110% rule. Its inputs are estimates or come from other worksheets
     (self-employment tax, AMT, credits) and are entered. Refused: qualified dividends, net
-    capital gain or foreign earned income (Pub. 505 worksheet). Form 1045 isn't started.
+    capital gain or foreign earned income (Pub. 505 worksheet). Form 1045 lines 10-32 built
+    2026-12-24 (`taxora/form1045_2025.py`, 4 tests): carryback years 2022-2024; line 16 "after"
+    figured on ordinary rates (Tax Table rebuilt from each year's rate schedule, which matches every
+    2024 table row) or entered with its method; line 10 and the other refigured lines are entered
+    from Form 172 and each year's worksheets. Not built: the Form 172 carryback allocation itself.
 
 ## Estate and gift track (2026-12-17)
 E-1. **Form 709 Schedule A Part 4 (gifts to non-spouse donees) is built** in `taxora/form709_schedule_a_part4.py` (lines 1-3, 8-11; 7 tests), feeding Part II (`taxora/form709_tax.py`). Verified against f709--2025 and i709--2025 (annual exclusion $19,000; credit 5,541,800; exclusion 13,990,000; Table for Computing Gift Tax matches the printed table). Open: marital deduction (lines 4-6, unlimited spouse rules), charitable deduction (line 7), split gifts, QTIP, GST tax (Schedule D; line 10 must be 0), Schedule B prior periods, Schedule C/D, and the printed form.
@@ -894,7 +898,7 @@ V1-8908. **Form 8908 built** (`form8908_energy_efficient_home`): questions A-E a
 V1-8864. **Form 8864 built** (`form8864_biodiesel_credit`): lines 7-13 (Rev. 12-2025; lines 1-6 reserved). Registration/eligibility rules not built.
 V1-6252-AUDIT. **Form 6252 already built** (`form6252`, audited against f6252--2025 this session): no change needed.
 V1-8582-AUDIT. **Form 8582 already built** (`form8582`, `form8582_allocation`; sources cited are the 2025 form and i8582--2025): no change needed.
-V1-1045. **Form 1045 not built.** It recomputes prior-year tax before and after the carryback, which needs the prior-year engine (v1.4/v1.5 years) and the Form 1045 instructions (not pinned). Revisit with the NOL/carryback work.
+V1-1045. **Form 1045: lines 10-32 built 2026-12-24 (see P5); earlier note kept for history.** It recomputes prior-year tax before and after the carryback, which needs the prior-year engine (v1.4/v1.5 years) and the Form 1045 instructions (not pinned). Revisit with the NOL/carryback work.
 
 V1-8594. **Form 8594 built** (`form8594_asset_acquisition`): Part II residual-method allocation by class (I-VI, VII residual) and Part III supplemental redetermination, from f8594/i8594 (Rev. 11-2021, latest posted). Per-asset allocation within a class not built.
 
