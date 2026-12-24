@@ -84,3 +84,21 @@ class Form1120SLine24c(unittest.TestCase):
         self.assertEqual(str(rebuild(q)["form_4136"]["total"]), "66.90")
         del q["form_4136"]
         self.assertTrue(any("Form 4136" in i for i in rebuild(q)["open_items"]))
+
+
+class Form1120SLine25(unittest.TestCase):
+    def test_line_25_ties_to_form_2220(self):
+        # ATS scenario 5 has no line 23c tax, so Form 2220 line 3 is under $500 and the penalty is zero.
+        from test_form1120s_return import ats5, rebuild
+        q = ats5()
+        q["form_2220"] = {"tax_year_begins": "2025-01-01", "tax_year_ends": "2025-12-31", "line_2a": "0",
+                          "line_2b": "0", "line_2c": "0", "prior_year": None, "payments": []}
+        r = rebuild(q)
+        self.assertFalse(r["form_2220"]["required"])
+        q["page1"]["estimated_penalty"] = "10"
+        with self.assertRaises(WorkpaperError):
+            rebuild(q)
+        q["page1"]["estimated_penalty"] = "0"
+        q["form_2220"]["camt"] = "0"
+        with self.assertRaises(WorkpaperError):
+            rebuild(q)

@@ -593,6 +593,12 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     the regulation text; www.ecfr.gov is refused by this session's network settings. Fix: allow
     www.ecfr.gov (or pin the regulation text another way), then build each modification with the
     regulation's examples as tests.
+    (o) Form 2220 for an S corporation (`taxora/form2220.py`, optional s_corporation): with no 2024
+    return, line 4 takes the 2024 excess net passive income tax as zero (the instructions name only
+    the short-year case); Schedule A (adjusted seasonal and annualized) stays refused for S
+    corporations. In the Form 1120-S return, line 25 must equal the Form 2220 penalty and line 1 is
+    page 1 line 23c; the investment credit recapture tax isn't on page 1 yet, so it is zero there.
+    Lines 24c (Form 4136) and 24d (Form 3800 Part III column (h)) are tied the same way;
     Still open from S-1: (d) Schedule B-1 (Form 1120-S), an identification list; (f) header items A, B, C, E, G, H and J (UI-LATER).
 
 S-2. **Partnership niche items (checklist 5.4, 5.6, 5.7): stopped partway on 2026-12-17.** Alex

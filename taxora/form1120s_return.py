@@ -54,7 +54,7 @@ ROOT = {"header", "page1", "allocation", "schedule_k_other_lines", "schedule_m2"
 # "If 'Yes,' the corporation isn't required to complete Schedules L and M-1"); total_assets_end
 # then gives item F.
 OPTIONAL = {"schedule_l", "schedule_m1", "total_assets_end", "whole_dollars", "coded_items", "sources", "schedule_b", "k2k3", "form_8990", "k2", "form8825",
-            "form4562_amortization", "form4797_part3", "schedule_d", "schedule_m3", "form_8996", "form3800_part3", "form_4136"}
+            "form4562_amortization", "form4797_part3", "schedule_d", "schedule_m3", "form_8996", "form3800_part3", "form_4136", "form_2220"}
 OTHER_LINES = ("3a", "3b", "17c")
 SIGNED_OTHER = {"3a"}
 # Allocation workpaper line -> Schedule K line, and -> K-1 box. Every other Schedule K line
@@ -504,6 +504,30 @@ def build(q, *, tax_year=2025):
                 "Enter the Form 4136 line 17 total on line 24c.")
     elif money(page1_inputs["fuel_credit"]) != ZERO:
         open_items.append("Page 1 line 24c (fuel tax credit) needs the Form 4136 that figures it (input form_4136).")
+    est = None
+    if "form_2220" in q:
+        # Line 25: "Estimated tax penalty ... Check if Form 2220 is attached" (2025 Form 1120-S). Form 2220
+        # line 1 is page 1 line 23c here: the excess net passive income tax (23a) and the built-in gains tax
+        # (23b); LIFO recapture and other line 23c taxes are refused by the page 1 chain.
+        from taxora.form2220 import Form2220Error, compute as form2220
+        given = q["form_2220"]
+        filled = {"line_1_total_tax", "camt", "section_338_tax", "large_corporation", "s_corporation"}
+        if type(given) is not dict or set(given) & filled:
+            raise guided("Form 2220", "1", "form_2220 takes the payments, dates, lines 2a-2c and prior year; "
+                         "line 1 and the S corporation taxes come from page 1.",
+                         "Remove " + ", ".join(sorted(filled)) + " from form_2220.")
+        try:
+            est = form2220(dict(given, line_1_total_tax=f"{page1['23c']:.2f}", camt="0", section_338_tax="0",
+                                large_corporation=False,
+                                s_corporation={"built_in_gains_tax": f"{page1['23b']:.2f}",
+                                               "excess_net_passive_income_tax": f"{page1['23a']:.2f}",
+                                               "investment_credit_recapture_tax": "0"}))
+        except Form2220Error as exc:
+            raise guided("Form 2220", "Parts I-IV", f"Form 2220: {exc}", "Correct the form_2220 input named in the message.") from None
+        if page1["25"] != est["penalty"]:
+            raise guided("Form 1120-S", "25",
+                f"Page 1 line 25 ({page1['25']}) must equal the Form 2220 penalty ({est['penalty']}).",
+                "Enter the Form 2220 penalty on line 25.")
     if "form_8996" in q and sched_b is None:
         raise guided("Form 8996", "15", "Form 8996 needs the Schedule B answers (question 15).", "Give schedule_b.")
     m3 = None
@@ -582,7 +606,7 @@ def build(q, *, tax_year=2025):
         "allocation_digest": digest(workpaper), "text": text, "sources": sources,
         "total_receipts": receipts,
         "form4562_amortization": extras, "form4797_part3": part3_4797, "form_8990": form8990,
-        "schedule_d": schedule_d, "schedule_m3": m3, "form_8996": form8996, "form3800_part3": part3_3800, "form_4136": fuel,
+        "schedule_d": schedule_d, "schedule_m3": m3, "form_8996": form8996, "form3800_part3": part3_3800, "form_4136": fuel, "form_2220": est,
         # 2025 i1120s line 17c: dividends from AE&P go on Form 1099-DIV, not on Schedule K-1.
         "form_1099_div_aep_dividends": k["17c"],
         "k1_box17_163j": _box17_163j(form8990, weights, owners),
