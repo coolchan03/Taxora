@@ -7,7 +7,8 @@ Sources (pinned): f1116--2025 and i1116, data/irs-v1b-sources-sha256.json.
   Part IV: line 32 = sum of the category line 24 amounts (lines 25-31); line 33 = smaller of line 20 and line 32;
   line 35 = 33 - 34 (Schedule 3 line 1).
 Refused (ValueError): an unknown category; a category with taxes paid to a sanctioned country (flag); taxable income taxed at the lower
-qualified dividend/capital gain rates or Form 8978 / lump-sum cases (the line 18 and line 20 adjustments aren't built); more than one
+qualified dividend/capital gain rates or Form 8978 cases in category_credit (use line18_worksheet; lump-sum distributions use
+lump_sum_credit, the i1116 Worksheet for Lump-Sum Distributions); more than one
 line 20 value across categories; negative amounts on lines 9, 10, 13, 18, 20; an unreviewed input.
 Entered, not computed: Part I net foreign source income (line 15), line 12 reductions, line 16 adjustments, line 18 (taxable income
 less Schedule 1-A), line 20 (regular tax), line 22 (section 960(c)), line 34 (boycott reduction).
@@ -44,7 +45,7 @@ def category_credit(*, category, taxes_paid_line9, carryover_line10="0", reducti
         raise ValueError("Form 1116 taxes paid to sanctioned countries are excluded and not built.")
     if qdcg_adjustment_needed or category == "lump_sum":
         raise ValueError("Form 1116: figure line 18 with line18_worksheet (qualified dividends and capital gains); the "
-                         "lump-sum distribution category is not built.")
+                         "lump-sum distribution category uses lump_sum_credit.")
     l9 = _a("line 9", taxes_paid_line9)
     l10 = ZERO if category == "951a" else _a("line 10", carryover_line10)
     l14 = l9 + l10 - _a("line 12", reduction_line12) + _a("line 13", reclassified_line13)
@@ -63,19 +64,54 @@ def category_credit(*, category, taxes_paid_line9, carryover_line10="0", reducti
             "line24": max(ZERO, min(l14, l23))}
 
 
+def lump_sum_credit(*, taxes_paid_line9, foreign_source_form4972_lines_6_12, form4972_line6, form4972_line12,
+                    form4972_line30, reviewed):
+    """Category g, lump-sum distributions taxed on Form 4972: the Worksheet for Lump-Sum Distributions (i1116 2025).
+    Line 1 = Form 1116 line 8 (taxes_paid_line9, Part II taxes on the distribution only); line 2 = the foreign-source
+    part of Form 4972 lines 6 + 12 (line 17); line 3 = Form 4972 lines 6 + 12 from all sources (line 18); line 4 =
+    line 2 / line 3 to four places, 1 when line 2 is at least line 3 (line 19); line 5 = Form 4972 line 30 (line 20);
+    line 6 = line 5 x line 4 (line 21); line 7 = smaller of lines 1 and 6 (line 24, marked LSD). Carryovers and the
+    line 12 and 13 entries aren't on the worksheet, so they aren't taken here."""
+    if reviewed is not True:
+        raise ValueError("Form 1116 requires an explicitly reviewed input set.")
+    w1 = _a("lump-sum worksheet line 1", taxes_paid_line9)
+    w2 = _a("lump-sum worksheet line 2", foreign_source_form4972_lines_6_12)
+    w3 = _a("Form 4972 line 6", form4972_line6) + _a("Form 4972 line 12", form4972_line12)
+    if w2 > w3:
+        raise ValueError("Form 1116 lump-sum worksheet: the foreign-source part can't be more than Form 4972 "
+                         "lines 6 and 12.")
+    if w3 == 0:
+        w4 = Decimal("0")
+    elif w2 >= w3:
+        w4 = Decimal("1")
+    else:
+        w4 = (w2 / w3).quantize(FOUR, rounding="ROUND_HALF_UP")
+    w5 = _a("Form 4972 line 30", form4972_line30)
+    w6 = (w5 * w4).quantize(CENT, rounding="ROUND_HALF_UP")
+    w7 = min(w1, w6)
+    return {"category": "lump_sum", "line14": w1, "line17": w2, "line18": w3, "line19": w4, "line20": w5,
+            "line21": w6, "line23": w6, "line24": w7, "worksheet": {"1": w1, "2": w2, "3": w3, "4": w4, "5": w5,
+                                                                   "6": w6, "7": w7}}
+
+
 def summary(categories, *, boycott_reduction_line34="0", reviewed):
     if reviewed is not True:
         raise ValueError("Form 1116 requires an explicitly reviewed input set.")
     if not categories:
         raise ValueError("Form 1116 needs at least one category.")
-    if len({c["line20"] for c in categories}) > 1:
-        raise ValueError("Form 1116 line 20 must be the same on every category.")
+    if len({c["line20"] for c in categories if c["category"] not in ("lump_sum", "901j")}) > 1:
+        raise ValueError("Form 1116 line 20 must be the same on every category (other than lump-sum "
+                         "distributions, whose line 20 is Form 4972 line 30).")
     seen = [c["category"] for c in categories]
     if len(set(seen)) != len(seen):
         raise ValueError("Form 1116 a category can be used only once.")
+    regular = [c for c in categories if c["category"] not in ("lump_sum", "901j")]
+    if not regular:
+        raise ValueError("Form 1116: Part IV goes on a Form 1116 other than category g or e (i1116 2025 Part IV, "
+                         "Exception); a summary for g and e alone isn't built.")
     rows = {CATEGORIES[c["category"]]: c["line24"] for c in categories}
     l32 = sum(rows.values(), ZERO)
-    l33 = min(categories[0]["line20"], l32)
+    l33 = min(regular[0]["line20"], l32)
     l35 = l33 - _a("line 34", boycott_reduction_line34)
     if l35 < 0:
         raise ValueError("Form 1116 line 34 can't exceed line 33.")

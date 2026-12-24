@@ -1751,3 +1751,9 @@ P-1040NR-SDTW-2026-12-24. **Form 1040-NR line 16 through the Schedule D Tax Work
 the 2025 Schedule D Tax Worksheet, as i1040nr Line 16 says; Schedule P no longer refuses those lines. Estates and trusts
 filing Form 1040-NR still use their own path.
 
+P-1116-LSD-2026-12-24. **Form 1116 category g (lump-sum distributions)** (`form1116_foreign_tax_credit.lump_sum_credit`,
+wired as a `lump_sum` category in `form1040_from_data(foreign_tax_credit=...)` from the return's Form 4972, 2 tests): the
+i1116 2025 Worksheet for Lump-Sum Distributions; Part IV stays on another category's Form 1116 and its line 33 uses that
+form's line 20. Not built: carryovers or line 12/13 entries for category g (the worksheet takes only line 8), and a
+summary for categories g and e alone (the Part IV Exception).
+

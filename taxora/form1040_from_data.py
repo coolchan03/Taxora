@@ -118,7 +118,7 @@ from taxora.schedule_eic_2025 import eic_with_schedule
 from taxora.schedule_eic_2026 import eic_with_schedule as eic_with_schedule_2026
 from taxora.form8962_ptc import ptc as form8962_ptc
 from taxora.form1116_foreign_tax_credit import (category_credit as form1116_category, line18_worksheet as form1116_line18,
-                                                summary as form1116_summary)
+                                                lump_sum_credit as form1116_lump_sum, summary as form1116_summary)
 from taxora.schedule8812_limits import (credit_limit_worksheet_a, credit_limit_worksheet_b,
                                         dependent_counts, earned_income_worksheet, lines_1_to_11,
                                         schedule8812, LIMIT_A_LINES, LIMIT_B_LINES)
@@ -776,6 +776,18 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             for c in cats:
                 _need(type(c) is dict and not {"taxable_income_line18", "regular_tax_line20", "reviewed"} & set(c),
                       "Form 1116 lines 18 and 20 come from this return; don't enter them in a category.")
+                if c.get("category") == "lump_sum":
+                    # Category g: the Worksheet for Lump-Sum Distributions from this return's Form 4972 (i1116 2025).
+                    _need(lump_sum is not None, "Form 1116 category g needs the Form 4972 (lump_sum) on this return.")
+                    _need(set(c) == {"category", "taxes_paid_line9", "foreign_source_form4972_lines_6_12"},
+                          "Form 1116 category g takes taxes_paid_line9 and foreign_source_form4972_lines_6_12.")
+                    fl = f4972["lines"]
+                    rows.append(form1116_lump_sum(
+                        taxes_paid_line9=c["taxes_paid_line9"],
+                        foreign_source_form4972_lines_6_12=c["foreign_source_form4972_lines_6_12"],
+                        form4972_line6=str(fl.get("6", "0")), form4972_line12=str(fl.get("12", "0")),
+                        form4972_line30=str(fl["30"]), reviewed=ft.get("reviewed") is True))
+                    continue
                 rows.append(form1116_category(**c, taxable_income_line18=f"{l18_1116:.2f}",
                                               regular_tax_line20=usd(l20_1116), reviewed=ft.get("reviewed") is True))
             f1116 = form1116_summary(rows, boycott_reduction_line34=ft.get("boycott_reduction_line34", "0"),

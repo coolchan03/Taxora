@@ -904,3 +904,36 @@ class ForeignTaxCreditOnTheReturn(unittest.TestCase):
         self.assertEqual((r["trace"]["form1116"]["line18"], r["form1040"]["20"]), ("94250.00", "1500.00"))
         with self.assertRaises(FromDataError):
             self.run_1116(foreign_qd_and_net_capital_gain="25000", elect_adjustment_exception=True)
+
+
+class ForeignTaxCreditLumpSumCategory(unittest.TestCase):
+    """Form 1116 category g by the i1116 2025 Worksheet for Lump-Sum Distributions, from this return's Form 4972."""
+
+    def go(self, taxes, foreign="15500", with_lump=True):
+        lump = {"entire_balance": True, "rolled_over": False, "born_before_1936_qualifies": True,
+                "used_before": False, "use_10_year": True, "reviewed": True, "ordinary": "30000",
+                "capital_gain": "1000"}
+        return form1040_from_data(
+            filing_status="single", itemized=False,
+            lines=dict(ZERO, **{"1z": "100000", "3a": "10000", "3b": "10000", "12e": "15750", "25d": "0"}),
+            lump_sum=lump if with_lump else None,
+            foreign_tax_credit={"categories": [
+                {"category": "passive", "taxes_paid_line9": "1500", "foreign_income_line15": "4054"},
+                {"category": "lump_sum", "taxes_paid_line9": taxes, "foreign_source_form4972_lines_6_12": foreign}],
+                "foreign_qd_and_net_capital_gain": "10000", "reviewed": True})
+
+    def test_worksheet(self):
+        # Form 4972 lines 6 + 12 = 1,000 + 30,000 = 31,000, half foreign (15,500): line 4 = 0.5000; line 5 = 2,721
+        # (Form 4972 line 30); line 6 = 1,360.50; line 7 = smaller of 1,000 tax paid and 1,360.50 = 1,000 (line 31).
+        # The passive Form 1116 keeps line 20 = 14,955 (line 16 less the Form 4972 tax) and line 24 = 686.43, so
+        # line 32 = 1,686.43 and line 33 = 1,686.43.
+        r = self.go("1000")
+        lump = [c for c in r["trace"]["form1116"]["categories"] if c["category"] == "lump_sum"][0]
+        self.assertEqual((str(lump["line19"]), str(lump["line21"]), str(lump["line24"])), ("0.5000", "1360.50", "1000.00"))
+        self.assertEqual(r["trace"]["form1116"]["line20"], "14955.00")
+        self.assertEqual(r["form1040"]["20"], "1686.43")
+        self.assertEqual(self.go("2000")["form1040"]["20"], "2046.93")  # 686.43 + 1,360.50
+
+    def test_needs_form_4972(self):
+        with self.assertRaises(FromDataError):
+            self.go("1000", with_lump=False)
