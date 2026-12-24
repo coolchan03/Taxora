@@ -522,6 +522,47 @@ SPREAD_BOX = {"11": "11", "13b": "13", "13d": "13", "13e": "13", "20b": "20", "2
               "15a": "15", "15b": "15", "15c": "15", "15d": "15", "15e": "15", "15f": "15"}
 
 
+K2_2024_NOTE = ("2024 Schedules K-2 and K-3 use the same figuring as 2025. The 2024 form and instructions "
+                "(f1065sk2--2024.pdf, f1065sk3--2024.pdf, i1065s23--2024.pdf) were compared with 2025's on "
+                "2026-12-24: Part IV line 3 and Part X Section 1 lines 15, 16 and 19 are reserved, Part III "
+                "Section 5 column (b) takes no amounts, line 20 of Part X is other income not on lines 1-19, and "
+                "there is no item D (Amended K-2) box; the other changes are wording and entry guidance.")
+
+
+def _k2_2024_lines(k2):
+    """Refuse amounts on lines the 2024 Schedules K-2/K-3 reserve (i1065s23--2024; f1065sk2--2024)."""
+    if type(k2) is not dict:
+        return
+    def nonzero(v, label):
+        return k2_part2._amount(v, label) != Decimal("0.00")
+    p4 = k2.get("part4")
+    if type(p4) is dict and type(p4.get("section1")) is dict:
+        for line in ("3a", "3b"):
+            if line in p4["section1"]:
+                cells = p4["section1"][line]
+                vals = cells.values() if type(cells) is dict else [cells]
+                if any(nonzero(v, f"Part IV Section 1 line {line}") for v in vals):
+                    raise guided("Schedules K-2 and K-3 (Form 1065)", "Part IV line 3",
+                        "2024 Schedule K-2 Part IV line 3 is reserved for future use; lines 3a and 3b are 2025 lines.",
+                        "Enter 0 on Part IV lines 3a and 3b for 2024.")
+    f3 = k2.get("part3_factors")
+    s5 = f3.get("section5") if type(f3) is dict else None
+    if type(s5) is dict:
+        for line in ("positive", "negative"):
+            cols = s5.get(line)
+            if type(cols) is dict and "b" in cols and nonzero(cols["b"], "Part III Section 5 column (b)"):
+                raise guided("Schedules K-2 and K-3 (Form 1065)", "Part III Section 5",
+                    "For 2024, Part III Section 5 column (b) takes no amounts (i1065s23 2024).",
+                    "Enter 0 in column (b) of Part III Section 5 for 2024.")
+    p10 = k2.get("part10")
+    if type(p10) is dict and type(p10.get("items")) is list:
+        for it in p10["items"]:
+            if type(it) is dict and it.get("section") == "1" and it.get("line") in ("15", "16", "19"):
+                raise guided("Schedules K-2 and K-3 (Form 1065)", "Part X",
+                    f"2024 Schedule K-2 Part X Section 1 line {it['line']} is reserved for future use.",
+                    "Report other gain or other income for 2024 on Part X Section 1 line 20.")
+
+
 def _k2k3_parts(q, partners, result=None):
     """Schedule K-2 Parts II, III (Sections 1-5), IV, V and VI, with each partner's K-3 shares.
 
@@ -1190,7 +1231,7 @@ def build(q, *, tax_year=2025):
     if tax_year == 2024:
         # The inputs below follow 2025 forms, instructions or revisions (added 2026-12-24 and before) and
         # haven't been checked against the 2024 ones, so a 2024 return refuses them rather than apply 2025 rules.
-        blocked = sorted(set(q) & {"k2", "self_employment_worksheet",
+        blocked = sorted(set(q) & {"self_employment_worksheet",
                                    "form8825", "schedule_d", "depreciation", "form4562_amortization",
                                    "header_print", "schedule_m3", "form_8916a", "form_8996", "form_8804",
                                    "form_8990", "aar_imputed_underpayment", "form3800_part3", "form_8697",
@@ -1420,6 +1461,9 @@ def build(q, *, tax_year=2025):
         k2k3_notes.append("Whether Schedules K-2 and K-3 are required (domestic filing exception) is not given.")
     met = k2k3 is not None and k2k3["exception_met"]
     try:
+        if "k2" in q and tax_year == 2024:
+            _k2_2024_lines(q["k2"])
+            k2k3_notes.append(K2_2024_NOTE)
         k2k3_parts = _k2k3_parts(q, partners, result) if "k2" in q else None
     except (WorkpaperError, DiagnosticError):
         raise

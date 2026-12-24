@@ -2195,3 +2195,6 @@ Where to pick up:
   16b box, so nothing is checked there. Schedules K-2/K-3 amounts (k2) stay refused for 2024.
 - Changed test: tests/test_k2k3_filing_exception.py test_entity_level_refusals now expects the 2023 refusal message
   ("Only the 2024 and 2025") instead of a 2024 refusal; new tests test_2024_rules and test_2024_domestic_filing_exception.
+- 2024 Schedules K-2/K-3 (Form 1065) amounts are allowed: form1065_return refuses 2024-reserved lines (Part IV 3a/3b,
+  Part X Section 1 lines 15, 16, 19) and Part III Section 5 column (b), and adds a review note that 2024 uses the 2025
+  figuring after the 2026-12-24 comparison of f1065sk2/sk3--2024 and i1065s23--2024. New test test_2024_schedules_k2_k3.
