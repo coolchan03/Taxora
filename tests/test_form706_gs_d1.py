@@ -96,3 +96,44 @@ class ConsolidationTests(unittest.TestCase):
         self.assertEqual(consolidated_ratio(trusts=[{"value": "600000", "inclusion_ratio": "0.000"},
                                                     {"value": "400000", "inclusion_ratio": "1.000"}],
                                             value_after="1000000"), D("0.400"))
+
+
+class RatioAuditTests(unittest.TestCase):
+    EV = {"value_before": "500000", "exemption_allocated": "100000", "value_after": "500000",
+          "death_taxes_recovered": "0", "charitable_deduction": "0"}
+
+    def test_reg_example_late_allocation_without_line_5(self):
+        from taxora.form706_gs_d1 import redetermined_ratio
+        # 26.2642-4 example style: a late 100,000 allocation to a 500,000 trust at fraction .400 gives
+        # (100,000 + 200,000) / 500,000 = .600, with no property added, so line 5 can stay No.
+        initial = {"exemption_allocated": "200000", "value_transferred": "500000"}
+        self.assertEqual(redetermined_ratio(initial=initial, events=[dict(self.EV)])[0], D("0.400"))
+        out = notification(reviewed=True, items=[{"description": "Cash", "date": "2025-06-01", "value": "1000",
+                                                  "redetermined": {"initial": initial, "events": [dict(self.EV)]}}])
+        self.assertEqual(str(out["items"][0]["d"]), "0.400")
+
+    def test_reductions_only_for_property_added(self):
+        from taxora.form706_gs_d1 import redetermined_ratio
+        ev = dict(self.EV, death_taxes_recovered="100000")
+        with self.assertRaises(DiagnosticError):
+            redetermined_ratio(initial={"exemption_allocated": "200000", "value_transferred": "500000"}, events=[ev])
+
+    def test_clamped_ratio_keeps_three_decimals(self):
+        from taxora.form706_gs_d1 import clat_ratio
+        self.assertEqual(str(clat_ratio(exemption_allocated="400000", rate="0.05", years=10,
+                                        value_after_lead="500000")[0]), "0.000")
+
+    def test_clat_refused_with_line_5_and_bad_inputs(self):
+        item = {"description": "Stock", "date": "2025-06-01", "value": "1000",
+                "clat": {"exemption_allocated": "1", "rate": "0.05", "years": 10, "value_after_lead": "10"}}
+        with self.assertRaises(DiagnosticError):
+            notification(reviewed=True, items=[item], contributed_since_last=True)
+        for bad in (None, {"rate": "0.05"}):
+            with self.assertRaises(DiagnosticError):
+                notification(reviewed=True, items=[dict(item, clat=bad)])
+        with self.assertRaises(DiagnosticError):
+            notification(reviewed=True, items=[dict(item, clat=dict(item["clat"], years=10 ** 6))])
+
+    def test_zero_denominator_gives_zero_ratio(self):
+        self.assertEqual(str(inclusion_ratio_from_fraction(exemption_allocated="0", value_transferred="1000",
+                                                           charitable_deduction="1000")), "0.000")

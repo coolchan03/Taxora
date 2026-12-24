@@ -19,7 +19,7 @@ cent. Part III answers list the attachments the form requires.
 The refigured fraction after additions or later allocations (line 5) is figured by ``redetermined_ratio``
 (Regs. 26.2642-4(a)(1)) from the trust's event history; a charitable lead annuity trust's ratio by
 ``clat_ratio`` (Regs. 26.2642-3).
-Consolidated trusts: ``consolidated_ratio`` (Regs. 26.2642-4(a)(2)).
+Consolidated trusts: ``consolidated_ratio`` (Regs. 26.2642-4(a)(2)); enter its result as the item's inclusion_ratio.
 Refused (DiagnosticError), not built: estate tax inclusion periods, the
 allocation fraction for additions to pre-September 25, 1985 trusts, and distributions outside 2025.
 """
@@ -65,22 +65,28 @@ def inclusion_ratio_from_fraction(*, exemption_allocated, value_transferred,
     charity = _amount(charitable_deduction, "3(d)", "charitable deduction")
     with localcontext(arithmetic_context()):
         den = value - taxes - charity
-        if den <= ZERO:
-            raise refuse(FORM, "3(d)", "The applicable fraction denominator is not more than zero.",
+        if den == ZERO:  # Regs. 26.2642-1(c)(2): a zero denominator gives an inclusion ratio of zero
+            return Decimal("0.000")
+        if den < ZERO:
+            raise refuse(FORM, "3(d)", "The applicable fraction denominator is less than zero.",
                          "Check the transfer value, death taxes and charitable deduction.")
         if num > den:
             raise refuse(FORM, "3(d)", "GST exemption allocated is more than the denominator.",
                          "Enter only the exemption that applies to this trust.")
-        return ONE - (num / den).quantize(MILLI, rounding=ROUND_HALF_UP)
+        return (ONE - (num / den).quantize(MILLI, rounding=ROUND_HALF_UP)).quantize(MILLI)
 
 
 def redetermined_ratio(*, initial, events):
     """Regs. 26.2642-4(a) and (a)(1) (eCFR): after each addition or allocation the applicable fraction is
     (GST exemption allocated now + the nontax portion: the trust value just before x the fraction then in
-    effect) / (the trust value just after, reduced as in 26.2642-1(c) for death taxes recovered and the
-    charitable deduction), each rounded to the nearest one-thousandth (26.2642-1(a)). initial: the
+    effect) / (the trust value just after; for an addition only, reduced as in 26.2642-1(c) for death taxes
+    recovered and the charitable deduction on the property added), each rounded to the nearest one-thousandth (26.2642-1(a)). initial: the
     inclusion_ratio_from_fraction arguments of the first transfer; events: [{"value_before",
     "exemption_allocated", "value_after", "death_taxes_recovered", "charitable_deduction"}] in order."""
+    if type(initial) is not dict or not set(initial) <= {"exemption_allocated", "value_transferred",
+                                                          "death_taxes_recovered", "charitable_deduction"}:
+        raise refuse(FORM, "5", "initial needs the first transfer's exemption_allocated and value_transferred.",
+                     "Give the first transfer's figures.")
     fraction = ONE - inclusion_ratio_from_fraction(**initial)
     if type(events) is not list or not events:
         raise refuse(FORM, "5", "A refigured fraction needs at least one later addition or allocation.",
@@ -94,17 +100,21 @@ def redetermined_ratio(*, initial, events):
         before = _amount(ev["value_before"], "5", f"event {n} value just before")
         allocated = _amount(ev["exemption_allocated"], "5", f"event {n} exemption allocated")
         after = _amount(ev["value_after"], "5", f"event {n} value just after", positive=True)
-        den = after - _amount(ev["death_taxes_recovered"], "5", f"event {n} death taxes recovered") \
-            - _amount(ev["charitable_deduction"], "5", f"event {n} charitable deduction")
-        if den <= ZERO:
-            raise refuse(FORM, "5", f"Event {n}: the refigured denominator is not more than zero.",
-                         "Check the trust value, taxes and charitable deduction.")
+        reductions = _amount(ev["death_taxes_recovered"], "5", f"event {n} death taxes recovered") \
+            + _amount(ev["charitable_deduction"], "5", f"event {n} charitable deduction")
+        # 26.2642-4(a)(1) applies the 26.2642-1(c) reductions to an addition only, and they belong to the
+        # property added, so they can't be more than the addition.
+        if reductions > max(after - before, ZERO):
+            raise refuse(FORM, "5", f"Event {n}: death taxes and the charitable deduction are more than the property added.",
+                         "Enter them only for an addition, and only for the property added.")
+        den = after - reductions
         with localcontext(arithmetic_context()):
             nontax = before * fraction
-            fraction = min(ONE, ((allocated + nontax) / den).quantize(MILLI, rounding=ROUND_HALF_UP))
+            fraction = ONE if den == ZERO else \
+                min(ONE, ((allocated + nontax) / den).quantize(MILLI, rounding=ROUND_HALF_UP))
         steps.append({"nontax_portion": nontax.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
-                      "applicable_fraction": fraction, "inclusion_ratio": ONE - fraction})
-    return ONE - fraction, steps
+                      "applicable_fraction": fraction, "inclusion_ratio": (ONE - fraction).quantize(MILLI)})
+    return (ONE - fraction).quantize(MILLI), steps
 
 
 def consolidated_ratio(*, trusts, value_after):
@@ -121,7 +131,7 @@ def consolidated_ratio(*, trusts, value_after):
     after = _amount(value_after, "5", "value after the consolidation", positive=True)
     with localcontext(arithmetic_context()):
         fraction = min(ONE, (total / after).quantize(MILLI, rounding=ROUND_HALF_UP))
-    return ONE - fraction
+    return (ONE - fraction).quantize(MILLI)
 
 
 def clat_ratio(*, exemption_allocated, rate, years, value_after_lead):
@@ -139,13 +149,13 @@ def clat_ratio(*, exemption_allocated, rate, years, value_after_lead):
     if not r.is_finite() or not ZERO <= r < ONE:
         raise refuse(FORM, "3(d)", "The charitable deduction rate must be a decimal such as 0.052.",
                      "Enter the section 7520 rate used for the charitable deduction.")
-    if type(years) is not int or years < 1:
+    if type(years) is not int or not 1 <= years <= 99:
         raise refuse(FORM, "3(d)", "The lead period must be a whole number of years here.",
                      "Enter the actual lead period in whole years; a part year isn't built.")
     with localcontext(arithmetic_context()):
         adjusted = (allocated * (ONE + r) ** years).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         fraction = min(ONE, (adjusted / value).quantize(MILLI, rounding=ROUND_HALF_UP))
-    return ONE - fraction, adjusted
+    return (ONE - fraction).quantize(MILLI), adjusted
 
 
 def entered_ratio(text, form=FORM, line="3(d)"):
@@ -187,15 +197,30 @@ def notification(*, items, reviewed, nonexplicit_trust=False, contributed_since_
             if not str(item.get("description") or "").strip():
                 raise refuse(FORM, "3(b)", "Description of property is blank.", "Describe the property.")
             if sum(k in item for k in ("inclusion_ratio", "fraction", "redetermined", "clat")) != 1:
-                raise refuse(FORM, "3(d)", "Give exactly one of inclusion_ratio, fraction or redetermined.",
+                raise refuse(FORM, "3(d)", "Give exactly one of inclusion_ratio, fraction, redetermined or clat.",
                              "Enter the ratio or the applicable fraction figures.")
+            wanted = {"fraction": {"exemption_allocated", "value_transferred", "death_taxes_recovered",
+                                   "charitable_deduction"},
+                      "redetermined": {"initial", "events"},
+                      "clat": {"exemption_allocated", "rate", "years", "value_after_lead"}}
+            for key, names in wanted.items():
+                if key in item and (type(item[key]) is not dict or not set(item[key]) <= names
+                                    or (key != "fraction" and set(item[key]) != names)):
+                    raise refuse(FORM, "3(d)", f"{key} needs " + ", ".join(sorted(names)) + ".",
+                                 "Give the figures from the trust records.")
             if "clat" in item:
+                if contributed_since_last:
+                    raise refuse(FORM, "5", "A lead annuity trust with later contributions is not built.",
+                                 "Enter the refigured inclusion_ratio and attach the schedule.")
                 ratio, _ = clat_ratio(**item["clat"])
             elif "redetermined" in item:
-                if not contributed_since_last:
-                    raise refuse(FORM, "5", "A refigured fraction goes with line 5 answered Yes.",
+                ratio, steps = redetermined_ratio(**item["redetermined"])
+                added = any(_amount(ev["value_after"], "5", "value just after")
+                            > _amount(ev["value_before"], "5", "value just before")
+                            for ev in item["redetermined"]["events"])
+                if added and not contributed_since_last:
+                    raise refuse(FORM, "5", "Property was added, so line 5 must be answered Yes.",
                                  "Answer line 5 Yes and attach the refigured schedule.")
-                ratio, _ = redetermined_ratio(**item["redetermined"])
             elif "fraction" in item:
                 if contributed_since_last:
                     raise refuse(FORM, "5", "The refigured fraction after a contribution is not built.",
