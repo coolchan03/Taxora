@@ -1,4 +1,12 @@
-# Taxora 1.0.7 release notes
+# Taxora 1.0.8 release notes
+
+## 1.0.8 (2026-12-24)
+Tax year 2025 federal remains the supported scope.
+
+- Web: spreadsheet entry and live preview of the draft form pages.
+- Android: pages stay clear of camera cutouts.
+- More state and local calculations and printing, including business, fiduciary, part-year and nonresident returns in several states. State returns stay switched off and unreviewed.
+- State print: a ratio of exactly 1.000 keeps its decimals.
 
 ## 1.0.7 (2026-12-23)
 Tax year 2025 federal remains the supported scope.

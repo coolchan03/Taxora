@@ -1,7 +1,7 @@
 # What is left to do
 
 Written 2026-12-23, when work was paused. Listed in the owner's priority order.
-Latest release: **v1.0.7** (Windows, web, Android). Newer work is in draft PR #17 and is not released.
+Latest release: **v1.0.8** (Windows, web, Android).
 
 ## 0. First, when work resumes
 

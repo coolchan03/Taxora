@@ -1,6 +1,6 @@
 # Taxora
 
-Taxora is a professional tax-preparation application under active development. Version 1.0.7 provides a deterministic calculation core for tax year 2025 federal forms 1040, 1065, 1120 and 1120-S (plus selected state and supporting forms), a multi-year client-container design, a Tk preparer workspace, official-form PDF printing, and explicit coverage diagnostics. Partial 2024 support and a first-pass 2026 individual path (Schedule EIC and Form 6251 AMT included) are included and fail closed on unbuilt items.
+Taxora is a professional tax-preparation application under active development. Version 1.0.8 provides a deterministic calculation core for tax year 2025 federal forms 1040, 1065, 1120 and 1120-S (plus selected state and supporting forms), a multi-year client-container design, a Tk preparer workspace, official-form PDF printing, and explicit coverage diagnostics. Partial 2024 support and a first-pass 2026 individual path (Schedule EIC and Form 6251 AMT included) are included and fail closed on unbuilt items.
 
 **No complete return is ready for filing. Every figure must be reviewed by a preparer. Synthetic test data is used in this repository.**
 
