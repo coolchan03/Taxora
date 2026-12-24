@@ -41,6 +41,34 @@ class Parts1And2(unittest.TestCase):
                 calculate(bad, line23b=l23b)
 
 
+class Collectibles(unittest.TestCase):
+    # 2025 i1120s line 8b: the collectibles part of Schedule D line 15, plus look-through gain on the
+    # sale of a partnership interest (Regulations 1.1(h)-1).
+    def coll(self, **c):
+        out = {"transactions": [{"line": "8b", "description": "Silver bullion", "d": "6000.00", "e": "2500.00",
+                                 "g": "0"}],
+               "line_8a": "0", "line_13": "200.00", "lookthrough_gain": "75.00"}
+        out.update(c)
+        return raw(collectibles=out)
+
+    def test_line_8b(self):
+        # 3,500.00 on the bullion + 200.00 of the capital gain distributions + 75.00 look-through gain.
+        r = calculate(self.coll())
+        self.assertEqual(r["collectibles"]["line_8b"], D("3775.00"))
+        self.assertIsNone(calculate(raw())["collectibles"])
+
+    def test_refusals(self):
+        for bad in (self.coll(transactions=[{"line": "1b", "description": "Coin", "d": "1", "e": "0", "g": "0"}]),
+                    self.coll(transactions=[{"line": "9", "description": "Coin", "d": "1", "e": "0", "g": "0"}]),
+                    self.coll(transactions=[{"line": "8b", "description": "Coin", "d": "40000.01", "e": "0",
+                                             "g": "0"}]),
+                    self.coll(transactions=[{"line": "8b", "description": "", "d": "1", "e": "0", "g": "0"}]),
+                    self.coll(line_13="1200.01"), self.coll(line_8a="5.00"), self.coll(lookthrough_gain="-1"),
+                    raw(collectibles={"transactions": []})):
+            with self.subTest(bad=bad["collectibles"]), self.assertRaises(WorkpaperError):
+                calculate(bad)
+
+
 class InTheReturn(unittest.TestCase):
     def test_schedule_k_must_match(self):
         q = ats5()
@@ -54,6 +82,19 @@ class InTheReturn(unittest.TestCase):
         self.assertNotIn("Schedule K lines 7 and 8a", " ".join(r["open_items"]))
         q["schedule_d"]["8b"]["e"] = "36000"
         with self.assertRaises(WorkpaperError):
+            rebuild(q)
+
+    def test_line_8b_must_match_the_collectibles(self):
+        q = ats5()
+        w = q["allocation"]["workpaper"]
+        self._set(w, {"7": "-3000", "8a": "3000", "8b": "1000"})
+        q["schedule_d"] = {"1a": {"d": "12000", "e": "15000"}, "8b": {"d": "40000", "e": "37000"},
+                           "collectibles": {"transactions": [{"line": "8b", "description": "Gold coins", "d": "2000",
+                                                              "e": "1000", "g": "0"}],
+                                            "line_8a": "0", "line_13": "0", "lookthrough_gain": "0"}}
+        self.assertEqual(rebuild(q)["schedule_d"]["collectibles"]["line_8b"], D("1000.00"))
+        q["schedule_d"]["collectibles"]["transactions"][0]["e"] = "1001"
+        with self.assertRaisesRegex(WorkpaperError, "8b"):
             rebuild(q)
 
     def _set(self, w, lines):

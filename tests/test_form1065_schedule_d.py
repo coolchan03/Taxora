@@ -56,5 +56,45 @@ class ScheduleD1065(unittest.TestCase):
                                            "11 long-term capital gain (loss)": "50.00"})
 
 
+
+class Collectibles(unittest.TestCase):
+    # 2025 i1065 line 9b: the collectibles part of Schedule D line 15, plus look-through gain
+    # on the sale of a partnership interest (Regulations 1.1(h)-1).
+    def base(self, **c):
+        coll = {"transactions": [{"box": "D", "description": "Gold coins", "proceeds": "3000.00",
+                                  "cost": "1200.00", "adjustments": "0"},
+                                 {"box": "F", "description": "Painting", "proceeds": "500.00",
+                                  "cost": "800.00", "adjustments": "0"}],
+                "line_8a": "0", "line_13": "150.00", "line_14": "40.00", "lookthrough_gain": "60.00"}
+        coll.update(c)
+        return q(form_8949_boxes=[{"box": "D", "proceeds": "10000.00", "cost": "4000.00", "adjustments": "0"},
+                                  {"box": "F", "proceeds": "500.00", "cost": "800.00", "adjustments": "0"}],
+                 amounts=dict(ZERO, **{"13": "400.00", "14": "125.00"}), collectibles=coll)
+
+    def test_line_9b_from_the_listed_collectibles(self):
+        m = run(self.base())
+        # 1,800.00 gain on the coins - 300.00 loss on the painting + 150.00 + 40.00 + 60.00.
+        self.assertEqual(m["collectibles"]["line_9b"], "1750.00")
+        self.assertEqual(m["collectibles"]["parts"]["transactions"], "1500.00")
+        self.assertEqual(m["lines"]["15"], "6225.00")   # 6000 - 300 + 400 + 125
+        self.assertTrue(any("1.1(h)-1(e)" in r for r in m["review"]))
+        self.assertIsNone(run(q())["collectibles"])
+
+    def test_collectibles_must_sit_inside_their_lines(self):
+        bad = (self.base(transactions=[{"box": "A", "description": "Coin", "proceeds": "1", "cost": "0",
+                                        "adjustments": "0"}]),                       # short-term box
+               self.base(transactions=[{"box": "D", "description": "Coin", "proceeds": "10000.01", "cost": "0",
+                                        "adjustments": "0"}]),                       # more than box D
+               self.base(transactions=[{"box": "E", "description": "Coin", "proceeds": "1", "cost": "0",
+                                        "adjustments": "0"}]),                       # box E not entered
+               self.base(transactions=[{"box": "D", "description": " ", "proceeds": "1", "cost": "0",
+                                        "adjustments": "0"}]),
+               self.base(line_13="400.01"), self.base(line_13="-1.00"), self.base(line_14="125.01"),
+               self.base(line_8a="1.00"), self.base(lookthrough_gain="-1.00"))
+        for x in bad:
+            with self.subTest(x=x["collectibles"]), self.assertRaises(WorkpaperError):
+                run(x)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -343,6 +343,7 @@ def _interim_segments(q,roster,k):
     for e,(_,items),p in zip(evidence,per_segment,segs):
         e["total_units"]=e.pop("outstanding_shares")
         e["items"]={n:usd(cents(p["items"][n]["amount"],signed=n in SIGNED)) for n in PRO_RATA}
+        e["holdings"]=dict(p["holdings"])
     return allocations,day_weights,evidence,convention,agreement,ei_evidence,special_evidence
 
 def _special_interim(q,segs):

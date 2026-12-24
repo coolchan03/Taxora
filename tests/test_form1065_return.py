@@ -313,6 +313,28 @@ class SimplePartnershipReturn(unittest.TestCase):
         q["schedule_d"] = {"workpaper": x, "digest": digest(x)}
         self.assertNotIn("Schedule D (Form 1065) (Capital Gains and Losses)", build(q)["open_parts"])
 
+    def test_line_9b_from_schedule_d_collectibles(self):
+        from tests.test_form1065_schedule_d import ZERO as DZERO, q as dq
+        q = return_input()
+        w = q["allocation"]["workpaper"]
+        w["schedule_k"]["9a"] = m(25, "k-9a")
+        q["allocation"]["digest"] = digest(w)
+        q["net_income_analysis"]["limited"]["individual_passive"] = "81025"
+        q["schedule_m1"]["net_income_per_books"] = "81025"
+        x = dq(amounts=dict(DZERO, **{"14": "25.00"}),
+               collectibles={"transactions": [], "line_8a": "0", "line_13": "0", "line_14": "20.00",
+                             "lookthrough_gain": "0"})
+        q["schedule_d"] = {"workpaper": x, "digest": digest(x)}
+        self.assertIn("Schedule K line 9b (collectibles (28%) gain) is 20.00 from Schedule D; enter each "
+                      "partner's share (K-1 box 9b) in capital_gain_detail.", build(q)["open_items"])
+        q["capital_gain_detail"] = {"entered_by": "preparer", "partners": {
+            "A": {"9b": "10.00", "9c": "0"}, "B": {"9b": "10.00", "9c": "0"}}}
+        out = build(q)
+        self.assertFalse(any(i.startswith("Schedule K line 9b") for i in out["open_items"]))
+        q["capital_gain_detail"]["partners"]["B"]["9b"] = "9.99"
+        with self.assertRaisesRegex(WorkpaperError, "20.00"):
+            build(q)
+
     def test_self_employment_input_is_checked(self):
         q = return_input(general=True)
         q["self_employment"] = {"entered_by": "software", "partners": {}}
@@ -903,6 +925,28 @@ class CodedLines(unittest.TestCase):
         q["investment_income"]["partners"]["B"]["20A"] = "1000.01"
         with self.assertRaises(WorkpaperError):
             build(q)
+
+    def test_interim_closing_segments(self):
+        # Regulations 1.706-4: each segment's items follow its own books, shared by that segment's
+        # units. Segment 1 is A 60 / B 40, segment 2 is A 40 / B 40 / C 20.
+        from taxora.form1065_return import _coded_lines
+        from tests.test_partnership_interim_closing import interim_fixture, run
+        result = run(interim_fixture())
+        q = {"coded_lines": {"by_segment": [
+            {"start": "2025-01-01", "lines": {"13e": {"L": "100.01"}}},
+            {"start": "2025-07-01", "lines": {"13e": {"L": "200.00"}, "11": {"A": "-50.00"}}}]}}
+        totals, per = _coded_lines(q, result, {"A", "B", "C"})
+        self.assertEqual(totals, {"13e": Decimal("300.01"), "11": Decimal("-50.00")})
+        # 13e: A 60.01 + 80.00, B 40.00 + 80.00, C 40.00; line 11: A -20, B -20, C -10.
+        self.assertEqual([per[p].get("13L") for p in "ABC"], [Decimal("140.01"), Decimal("120.00"), Decimal("40.00")])
+        self.assertEqual([per[p].get("11A") for p in "ABC"], [Decimal("-20.00"), Decimal("-20.00"), Decimal("-10.00")])
+        for bad in ({"13e": {"L": "1"}},
+                    {"by_segment": [{"start": "2025-01-01", "lines": {}}]},
+                    {"by_segment": [{"start": "2025-07-01", "lines": {}}, {"start": "2025-01-01", "lines": {}}]},
+                    {"by_segment": [{"start": "2025-01-01", "lines": {"12": {"": "1"}}},
+                                    {"start": "2025-07-01", "lines": {}}]}):
+            with self.subTest(bad=bad), self.assertRaises(WorkpaperError):
+                _coded_lines({"coded_lines": bad}, result, {"A", "B", "C"})
 
     def test_refusals(self):
         for bad in ({"12": {"": "1"}}, {"11": {"X": "1"}}, {"13e": {"Q": "1"}}, {"13b": {"C": "-1"}},
