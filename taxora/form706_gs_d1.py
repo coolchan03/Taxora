@@ -16,8 +16,9 @@ Built: per item, the ratio is either entered (exactly three decimals) or figured
 fraction for a single transfer to the trust; column (f) = column (e) x column (d), half-up to the
 cent. Part III answers list the attachments the form requires.
 
-Refused (DiagnosticError), not built: the applicable fraction after more than one transfer or an
-addition (the refigured fraction), charitable lead annuity trusts, estate tax inclusion periods, the
+The refigured fraction after additions or later allocations (line 5) is figured by ``redetermined_ratio``
+(Regs. 26.2642-4(a)(1)) from the trust's event history.
+Refused (DiagnosticError), not built: consolidations of trusts, charitable lead annuity trusts, estate tax inclusion periods, the
 allocation fraction for additions to pre-September 25, 1985 trusts, and distributions outside 2025.
 """
 import datetime
@@ -71,6 +72,39 @@ def inclusion_ratio_from_fraction(*, exemption_allocated, value_transferred,
         return ONE - (num / den).quantize(MILLI, rounding=ROUND_HALF_UP)
 
 
+def redetermined_ratio(*, initial, events):
+    """Regs. 26.2642-4(a) and (a)(1) (eCFR): after each addition or allocation the applicable fraction is
+    (GST exemption allocated now + the nontax portion: the trust value just before x the fraction then in
+    effect) / (the trust value just after, reduced as in 26.2642-1(c) for death taxes recovered and the
+    charitable deduction), each rounded to the nearest one-thousandth (26.2642-1(a)). initial: the
+    inclusion_ratio_from_fraction arguments of the first transfer; events: [{"value_before",
+    "exemption_allocated", "value_after", "death_taxes_recovered", "charitable_deduction"}] in order."""
+    fraction = ONE - inclusion_ratio_from_fraction(**initial)
+    if type(events) is not list or not events:
+        raise refuse(FORM, "5", "A refigured fraction needs at least one later addition or allocation.",
+                     "List each addition or allocation after the first transfer.")
+    steps = []
+    for n, ev in enumerate(events, 1):
+        keys = {"value_before", "exemption_allocated", "value_after", "death_taxes_recovered", "charitable_deduction"}
+        if type(ev) is not dict or set(ev) != keys:
+            raise refuse(FORM, "5", f"Event {n} needs " + ", ".join(sorted(keys)) + ".",
+                         "Give each event's values from the trust records.")
+        before = _amount(ev["value_before"], "5", f"event {n} value just before")
+        allocated = _amount(ev["exemption_allocated"], "5", f"event {n} exemption allocated")
+        after = _amount(ev["value_after"], "5", f"event {n} value just after", positive=True)
+        den = after - _amount(ev["death_taxes_recovered"], "5", f"event {n} death taxes recovered") \
+            - _amount(ev["charitable_deduction"], "5", f"event {n} charitable deduction")
+        if den <= ZERO:
+            raise refuse(FORM, "5", f"Event {n}: the refigured denominator is not more than zero.",
+                         "Check the trust value, taxes and charitable deduction.")
+        with localcontext(arithmetic_context()):
+            nontax = before * fraction
+            fraction = min(ONE, ((allocated + nontax) / den).quantize(MILLI, rounding=ROUND_HALF_UP))
+        steps.append({"nontax_portion": nontax.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
+                      "applicable_fraction": fraction, "inclusion_ratio": ONE - fraction})
+    return ONE - fraction, steps
+
+
 def entered_ratio(text, form=FORM, line="3(d)"):
     try:
         value = Decimal(str(text))
@@ -109,10 +143,15 @@ def notification(*, items, reviewed, nonexplicit_trust=False, contributed_since_
         for number, item in enumerate(items, start=1):
             if not str(item.get("description") or "").strip():
                 raise refuse(FORM, "3(b)", "Description of property is blank.", "Describe the property.")
-            if ("inclusion_ratio" in item) == ("fraction" in item):
-                raise refuse(FORM, "3(d)", "Give exactly one of inclusion_ratio or fraction.",
+            if sum(k in item for k in ("inclusion_ratio", "fraction", "redetermined")) != 1:
+                raise refuse(FORM, "3(d)", "Give exactly one of inclusion_ratio, fraction or redetermined.",
                              "Enter the ratio or the applicable fraction figures.")
-            if "fraction" in item:
+            if "redetermined" in item:
+                if not contributed_since_last:
+                    raise refuse(FORM, "5", "A refigured fraction goes with line 5 answered Yes.",
+                                 "Answer line 5 Yes and attach the refigured schedule.")
+                ratio, _ = redetermined_ratio(**item["redetermined"])
+            elif "fraction" in item:
                 if contributed_since_last:
                     raise refuse(FORM, "5", "The refigured fraction after a contribution is not built.",
                                  "Enter the refigured inclusion_ratio and attach the schedule.")

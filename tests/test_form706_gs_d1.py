@@ -63,3 +63,16 @@ class D1Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RedeterminedFractionTests(unittest.TestCase):
+    def test_addition_refigures_the_fraction(self):
+        from taxora.form706_gs_d1 import redetermined_ratio
+        # First transfer 1,000,000 with 500,000 exemption: fraction 0.500. The trust grows to 1,200,000; 300,000
+        # is added (after 1,500,000) with 100,000 exemption: (100,000 + 600,000) / 1,500,000 = 0.467;
+        # inclusion ratio 0.533.
+        ratio, steps = redetermined_ratio(
+            initial={"exemption_allocated": "500000", "value_transferred": "1000000"},
+            events=[{"value_before": "1200000", "exemption_allocated": "100000", "value_after": "1500000",
+                     "death_taxes_recovered": "0", "charitable_deduction": "0"}])
+        self.assertEqual((steps[0]["nontax_portion"], ratio), (D("600000.00"), D("0.533")))
