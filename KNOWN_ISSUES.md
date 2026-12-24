@@ -535,7 +535,15 @@ credit, recapture amounts on line 22 (still reviewed entries tied to their forms
 elections.
 47. **Form 7203 gaps (S corp and partnership track).** `taxora/form7203.py` builds Parts I-III
     from a K-1 with several loans. Not built: the Regulations 1.1367-1(g) election (refused),
-    two forms for a partial sale or redemption of stock during the year. Open-account debt over
+    two forms for a partial sale or redemption of stock during the year. Why the election stays
+    refused (read 2026-12-24): Regulations 1.1367-1(g) (eCFR, current as of 2025-12-01) has losses
+    reduce basis before nondeductible expenses, and the excess over stock and debt basis carries
+    to the next year; the Form 7203 instructions put the nondeductibles on line 13 (after the
+    losses in column (c)) but still take line 28 ("the portion of line 13 that is attributable to
+    the election") out of debt basis before the column (d) losses. Following the form would let
+    nondeductibles use debt basis ahead of losses, which the regulation's order doesn't. A reviewer
+    should say whether line 28 is the nondeductible amount left after the losses in column (d), or
+    the IRS should clarify; then build it with the regulation's order. Open-account debt over
     $25,000 is now listed for formal-note tracking next year (2026-12-17); its repayment gain stays
     ordinary, as the instructions' line 34 says, though their line 17 caution reads the other way
     for gain, so a reviewer should confirm. My readings to
