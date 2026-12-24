@@ -117,6 +117,8 @@ from taxora.eic_2026 import earned_income_credit as eic_2026_credit
 from taxora.schedule_eic_2025 import eic_with_schedule
 from taxora.schedule_eic_2026 import eic_with_schedule as eic_with_schedule_2026
 from taxora.form8962_ptc import ptc as form8962_ptc
+from taxora.form1116_foreign_tax_credit import (category_credit as form1116_category, line18_worksheet as form1116_line18,
+                                                summary as form1116_summary)
 from taxora.schedule8812_limits import (credit_limit_worksheet_a, credit_limit_worksheet_b,
                                         dependent_counts, earned_income_worksheet, lines_1_to_11,
                                         schedule8812, LIMIT_A_LINES, LIMIT_B_LINES)
@@ -163,7 +165,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                        schedule_se=None, schedule3a=None, elderly_disabled=None, household=None,
                        child_income=None, lump_sum=None, kiddie_tax=None, form4952=None,
                        farm_averaging=None, foreign_earned=None, foreign_earned_line2b="0", nol=None, estimated_penalty=None,
-                       dual_status=False, premium_tax_credit=None,
+                       dual_status=False, premium_tax_credit=None, foreign_tax_credit=None,
                        tax_year=2025):
     _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
     # Dual-status return (resident at the end of the year; Pub. 519 2025 chapter 6, Form 1040
@@ -743,6 +745,47 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             s3_in["9"] = f"{f8962['line26']:.2f}"
         if f8962.get("line29"):
             s2_in["1a"] = f"{f8962['line29']:.2f}"
+    if foreign_tax_credit is not None:
+        # Form 1116 (2025): line 18 from this return (i1116 Line 18 and its worksheet from the line 16 worksheet), line
+        # 20 = line 16 + Schedule 2 line 1z less Form 4972 tax; line 35 -> Schedule 3 line 1.
+        _need(tax_year == 2025, "Form 1116 is wired for 2025 only.")
+        _need(type(foreign_tax_credit) is dict and set(foreign_tax_credit) <= {
+            "categories", "boycott_reduction_line34", "schedule1a_line37", "foreign_qd_and_net_capital_gain",
+            "elect_adjustment_exception", "reviewed"}, "foreign_tax_credit takes categories, boycott_reduction_line34, "
+              "schedule1a_line37, foreign_qd_and_net_capital_gain, elect_adjustment_exception and reviewed.")
+        _need("1" not in s3_in, "Schedule 3 line 1 comes from Form 1116; don't enter it too.")
+        ft = foreign_tax_credit
+        ws_method = {"qualified_dividends_capital_gain_tax_worksheet": "qdcgt",
+                     "schedule_d_tax_worksheet": "sdtw"}.get(method, "ordinary")
+        _need(method in ("qualified_dividends_capital_gain_tax_worksheet", "schedule_d_tax_worksheet",
+                         "tax_table_or_tax_computation_worksheet"),
+              f"Form 1116 with line 16 figured by {method} isn't wired; refused.")
+        ws_lines = (trace.get("qdcgt") if ws_method == "qdcgt" else trace.get("schedule_d_tax_worksheet")) or {}
+        try:
+            l18_1116, l18_ws = form1116_line18(
+                form1040_line11b=usd(agi), form1040_line14=usd(line14),
+                schedule1a_line37=ft.get("schedule1a_line37", "0"), filing_status=filing_status, method=ws_method,
+                worksheet=ws_lines.get("line_candidates") or {},
+                foreign_qd_and_net_capital_gain=ft.get("foreign_qd_and_net_capital_gain", "0"),
+                elect_adjustment_exception=ft.get("elect_adjustment_exception", False) is True)
+            s2_1z_now = sum(_c(s2_in.get(k, "0")) for k in ("1a", "1b", "1c", "1d", "1e", "1f", "1y"))
+            l20_1116 = max(0, line16 + s2_1z_now - lump)
+            cats = ft.get("categories")
+            _need(type(cats) is list and cats, "foreign_tax_credit needs a list of categories.")
+            rows = []
+            for c in cats:
+                _need(type(c) is dict and not {"taxable_income_line18", "regular_tax_line20", "reviewed"} & set(c),
+                      "Form 1116 lines 18 and 20 come from this return; don't enter them in a category.")
+                rows.append(form1116_category(**c, taxable_income_line18=f"{l18_1116:.2f}",
+                                              regular_tax_line20=usd(l20_1116), reviewed=ft.get("reviewed") is True))
+            f1116 = form1116_summary(rows, boycott_reduction_line34=ft.get("boycott_reduction_line34", "0"),
+                                     reviewed=ft.get("reviewed") is True)
+        except (TypeError, ValueError) as exc:
+            raise FromDataError(f"Form 1116: {exc}") from None
+        trace["form1116"] = {"line18": f"{l18_1116:.2f}", "line18_worksheet": l18_ws, "line20": usd(l20_1116),
+                             "categories": rows, "summary": f1116}
+        if f1116["line35"]:
+            s3_in["1"] = f"{f1116['line35']:.2f}"
     _need("2" not in s2_in, "Schedule 2 line 2 is the AMT figured here; don't enter it.")
     if tax_year == 2026:
         _need(not s2_in, "Schedule 2 entries for 2026 are not built; leave schedule2 empty for a 2026 return "

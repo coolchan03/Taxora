@@ -872,3 +872,35 @@ class PremiumTaxCreditOnTheReturn(unittest.TestCase):
         self.assertEqual((r["form1040"]["17"], r["form1040"]["31"]), ("975.00", "0.00"))
         with self.assertRaises(FromDataError):
             self.run_ptc("600", modified_agi="1")
+
+
+class ForeignTaxCreditOnTheReturn(unittest.TestCase):
+    """Form 1116 (2025) wired: line 18 by the i1116 Worksheet for Line 18, line 20 = line 16 + Schedule 2 line 1z,
+    line 35 -> Schedule 3 line 1."""
+
+    def run_1116(self, **ft):
+        return form1040_from_data(
+            filing_status="single", itemized=False,
+            lines=dict(ZERO, **{"1z": "100000", "3a": "10000", "3b": "10000", "12e": "15750", "25d": "0"}),
+            foreign_tax_credit=dict({"categories": [{"category": "passive", "taxes_paid_line9": "1500",
+                                                    "foreign_income_line15": "4054"}],
+                                     "foreign_qd_and_net_capital_gain": "10000", "reviewed": True}, **ft))
+
+    def test_worksheet_for_line_18(self):
+        # Taxable income 94,250 with 10,000 of foreign qualified dividends at 15% (QDCGT line 17): Worksheet line 9 =
+        # 10,000 x 0.5946 = 5,946, line 18 = 88,304. Line 1a used 10,000 x 0.4054 = 4,054 (entered on line 15).
+        # Line 19 = 0.0459, line 20 = 14,955, line 21 = 686.43 -> Schedule 3 line 1.
+        r = self.run_1116()
+        t = r["trace"]["form1116"]
+        self.assertEqual((t["line18"], t["line20"]), ("88304.00", "14955.00"))
+        self.assertEqual((r["form1040"]["20"], r["form1040"]["22"]), ("686.43", "14268.57"))
+
+    def test_adjustment_exception_elected(self):
+        # Under $20,000 of foreign dividends and QDCGT line 5 at most $197,300: no adjustments, line 18 = 94,250,
+        # line 19 = 0.1061, line 21 = 1,586.73, limited to the 1,500 of tax paid.
+        r = self.run_1116(elect_adjustment_exception=True,
+                          categories=[{"category": "passive", "taxes_paid_line9": "1500",
+                                       "foreign_income_line15": "10000"}])
+        self.assertEqual((r["trace"]["form1116"]["line18"], r["form1040"]["20"]), ("94250.00", "1500.00"))
+        with self.assertRaises(FromDataError):
+            self.run_1116(foreign_qd_and_net_capital_gain="25000", elect_adjustment_exception=True)
