@@ -180,6 +180,58 @@ PART_I_ATTACHMENTS = {
 K3_SHARE_BOXES = ("1", "2", "3", "4", "5", "10", "11")
 
 
+# Schedules K-2 and K-3 (Form 1120-S) 2025 Part I (f1120sk2--2025 and f1120sk3--2025 page 1; Instructions for
+# Schedules K-2 and K-3 (Form 1120-S) (2025), Specific Instructions, boxes 1-13, read 2026-12-24). Box 7 on both
+# schedules is Form 8858 information (not reserved); box 12 is reserved on K-2 and Form 8865 information on K-3.
+PART_I_1120S = {
+    "1": ("Gain on personal property sale", "statement"),
+    "2": ("Foreign oil and gas taxes", "partially completed Schedule I (Form 1118)"),
+    "3": ("Splitter arrangements", "statement (Section 1, potentially suspended taxes; Section 2 if applicable)"),
+    "4": ("Foreign tax translation", "statement"),
+    "5": ("High-taxed income", "statement with Attachment 1, Attachment 2, or both"),
+    "6": ("Section 267A disallowed deduction", "Section 267A Disallowed Deduction statement (Schedule K-3)"),
+    "7": ("Form 8858 information", "Form(s) 8858 attached to Form 1120-S"),
+    "8": ("Form 5471 information", "Form(s) 5471"),
+    "9": ("Other forms", "applicable forms"),
+    "10": ("Shareholder loan transactions", "Table 2 or Table 3 statement"),
+    "11": ("Entity treatment for certain S corporations",
+           "none named; the box shows the Proposed Regulations 1.958-1(e)(2) election"),
+    "12": ("Form 8865 information", "Form(s) 8865 attached to Form 1120-S (Schedule K-3 only)"),
+    "13": ("Other international items", "description and statement"),
+}
+# "Shareholders will use the information reported in the attachments with respect to boxes 1 through 5 and 10".
+K3_SHARE_BOXES_1120S = ("1", "2", "3", "4", "5", "10")
+
+
+def part_i_1120s(form, checked):
+    """Schedule K-2 or K-3 (Form 1120-S) Part I check boxes, each with its attachment and review."""
+    if form not in ("K-2", "K-3"):
+        raise guided("Schedule K-2 / K-3 (Form 1120-S)", "Part I",
+            "Part I check boxes are for Schedule K-2 or K-3.", "Choose Schedule K-2 or K-3.")
+    if type(checked) is not dict:
+        raise guided("Schedule K-2 / K-3 (Form 1120-S)", "Part I",
+            "Part I check boxes must be a mapping of box numbers.", "Supply the check boxes as a mapping of box numbers.")
+    out = []
+    for box in sorted(checked, key=lambda b: int(b) if type(b) is str and b.isdigit() else 0):
+        if box not in PART_I_1120S:
+            raise guided("Schedule K-2 / K-3 (Form 1120-S)", "Part I",
+                "Unknown Schedule K-2/K-3 (Form 1120-S) Part I box.", "Use box 1 through 13.")
+        if box == "12" and form == "K-2":
+            raise guided("Schedule K-2 (Form 1120-S)", "Part I box 12",
+                "Schedule K-2 (Form 1120-S) Part I box 12 is reserved for future use.",
+                "Leave box 12 unchecked on Schedule K-2; it is used on Schedule K-3 for Form 8865 information.")
+        v = checked[box]
+        if type(v) is not dict or set(v) != {"attached", "reviewed"} or v["attached"] is not True \
+                or v["reviewed"] is not True:
+            raise guided("Schedule K-2 / K-3 (Form 1120-S)", f"Part I box {box}",
+                f"Schedule {form} (Form 1120-S) Part I box {box} needs its attachment and a review.",
+                "Attach the required statement or form and mark it reviewed.")
+        caption, attachment = PART_I_1120S[box]
+        out.append({"box": box, "caption": caption, "attachment": attachment,
+                    "shareholder_share": form == "K-3" and box in K3_SHARE_BOXES_1120S})
+    return out
+
+
 def part_i(form, checked):
     """Validate Part I check boxes and list the attachment each needs.
 

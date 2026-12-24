@@ -503,3 +503,49 @@ class SmallCorporationQuestion11(unittest.TestCase):
         del q["total_assets_end"]
         with self.assertRaisesRegex(WorkpaperError, "total_assets_end"):
             build(q)
+
+
+class K2LaterParts(unittest.TestCase):
+    """Schedule K-2 (Form 1120-S) Parts III Sections 1-2, IV, V, VI and VII through the Form 1065 modules."""
+
+    def test_parts_by_daily_weights(self):
+        from test_k2_part3_factors import s2
+        from test_k2_part5 import row as dist_row
+        from test_k2_part6 import cfc
+        from test_k2_part7 import row as pfic_row
+        from test_k2_part8 import sheet
+        q = ats5()
+        q["k2"] = {"part3_factors": {"reviewed": True, "section2": s2(d={"1": "1000.00"})},
+                   "part4": {"rows": [dist_row()], "reviewed": True, "pfic_as_to_shareholder": {"SH1": False, "SH5": False}},
+                   "part5": {"separate_category": "GENERAL", "us_source": False,
+                             "cfcs": [cfc(e="1000.00", g="4000.00")], "reviewed": True},
+                   "part6": {"rows": [pfic_row()]},
+                   "part7": [sheet()]}
+        k = build(q)["k2_k3"]
+        self.assertEqual([k["part3_factors"]["k3"][p]["section2"]["total"]["1"] for p in ("SH1", "SH5")],
+                         [Decimal("500.00"), Decimal("500.00")])
+        self.assertEqual(set(k), {"part3_factors", "part4", "part5", "part6", "part7"})
+
+    def test_reserved_line_and_missing_sections(self):
+        from test_k2_part3_factors import s2
+        q = ats5()
+        q["k2"] = {"part3_factors": {"reviewed": True, "section2": s2(a={"2": "5.00", "1": "10.00"})}}
+        with self.assertRaisesRegex(WorkpaperError, "reserved"):
+            build(q)
+        q["k2"] = {"part3_factors": {"reviewed": True, "section5": {}}}
+        with self.assertRaisesRegex(WorkpaperError, "Sections 1 and 2"):
+            build(q)
+
+
+class K2PartI(unittest.TestCase):
+    def test_boxes(self):
+        ok = {"attached": True, "reviewed": True}
+        q = ats5()
+        q["k2"] = {"part1": {"k2": {"7": ok, "10": ok}, "k3": {"7": ok, "10": ok, "12": ok}}}
+        p = build(q)["k2_k3"]["part1"]
+        self.assertEqual([b["caption"] for b in p["k2"]], ["Form 8858 information", "Shareholder loan transactions"])
+        self.assertEqual([b["shareholder_share"] for b in p["k3"]], [False, True, False])
+        for bad in ({"k2": {"12": ok}}, {"k2": {"7": ok}}, {"k3": {"14": ok}}, {"k2": {"1": {"attached": True}}}):
+            q["k2"] = {"part1": bad}
+            with self.assertRaises(WorkpaperError):
+                build(q)
