@@ -40,3 +40,25 @@ class IT209Tests(unittest.TestCase):
         r = compute_it209(filing_status="hoh", earned_income="20000", federal_agi="24000", eligibility=YES,
                           reviewed=True)
         self.assertEqual((r["18"], r["22"], r["24"], r["29"], r["32"]), (4328, 4220, 844, 0, 844))
+
+
+@unittest.skipUnless(release_scope.states_active(), "state packages off")
+class WiredIT201Tests(unittest.TestCase):
+    def test_it201_line_66(self):
+        from taxora.state_ny_it201 import compute_it201
+        # Federal AGI 5,000 single: IT-201 line 38 is 0 after the $8,000 standard deduction, so line 39 = 0 and the
+        # household credit is 0; IT-209 as in the first test gives 960 on line 66, added to lines 63-68.
+        r = compute_it201(filing_status="single", federal_agi="5000",
+                          it209={"earned_income": "5000", "eligibility": YES}, reviewed=True)
+        self.assertEqual((r["it209"]["17"], r["it209"]["32"], r["66"], r["63-68"]), (5000, 960, 960, 960))
+        with self.assertRaises(ValueError):
+            compute_it201(filing_status="single", federal_agi="5000", refundable_credits="10",
+                          it209={"earned_income": "5000", "eligibility": YES}, reviewed=True)
+
+    def test_it201_keeps_other_credits(self):
+        from taxora.state_ny_it201 import compute_it201
+        # With a federal EIC of 600 the NYS EIC (30% = 180) is still below the noncustodial 960, so line 66 holds;
+        # the other credits given line by line stay.
+        r = compute_it201(filing_status="single", federal_agi="5000", refundable_credits={"64": "100"},
+                          it209={"earned_income": "5000", "eligibility": YES, "federal_eic": "600"}, reviewed=True)
+        self.assertEqual((r["it209"]["37"], r["it209"]["claim"], r["66"], r["63-68"]), (180, "noncustodial", 960, 1060))

@@ -34,3 +34,20 @@ class Schedule540NRPTests(unittest.TestCase):
                    dict(itemized=True, part1={"1": "1"}), dict(part2={"40": "1"}), dict(filing_status="x")):
             with self.subTest(kw=kw), self.assertRaises(ValueError):
                 compute_540nr_p(**dict(dict(filing_status="single", reviewed=True), **kw))
+
+
+@unittest.skipUnless(release_scope.states_active(), "state packages off")
+class Wired540NRTests(unittest.TestCase):
+    def test_form_540nr_line_71(self):
+        from taxora.state_ca_540nr import compute_540nr
+        # Single, federal AGI 500,000 (CA 200,000), standard deduction 5,706 -> line 19 = 494,294. ISO 300,000 in Part I
+        # (100,000 of it California): 21 = 5,706 + 300,000 + 494,294 = 800,000; the exemption is phased out; 24 = 56,000;
+        # 32 = 300,000 = 40; 42 = 0.0700; 43 = 21,000; line 71 = 43 - Form 540NR line 37.
+        r = compute_540nr(filing_status="single", federal_agi="500000", ca_agi="200000",
+                          amt_schedule={"part1": {"10": "300000"}, "part2": {"29": "100000"}}, reviewed=True)
+        s = r["schedule_p_540nr"]
+        self.assertEqual((s["1"], s["15"], s["21"], s["24"], s["40"], s["42"], s["43"]),
+                         (5706, 494294, 800000, 56000, 300000, D("0.0700"), 21000))
+        self.assertEqual((s["44"], r["71"]), (r["37"], max(D(21000) - r["37"], D(0))))
+        with self.assertRaises(ValueError):
+            compute_540nr(filing_status="single", federal_agi="1", ca_agi="1", amt="5", amt_schedule={}, reviewed=True)

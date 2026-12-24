@@ -18,7 +18,7 @@ with the 2025 EIC table).
 Readings: whole dollars; line 42 not below zero.
 Refused: unreviewed input; an unknown status.
 Entered, not computed: total earned income (line 16, from Worksheets A and B), lines 35, 38a-38c and 40.
-  Not built: Schedule C (New York City EIC, Worksheet C).
+  Not built: Schedule C (New York City EIC, Worksheet C). Form IT-201 fills lines 65/66 from it when given as it209.
 """
 from decimal import Decimal
 
