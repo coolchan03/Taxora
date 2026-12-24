@@ -46,7 +46,7 @@ from .partnership_workpapers import allocate
 from . import partnership_199a_statement as qbi_statement
 from . import k1_parts_1_2
 from .k2k3_filing_exception import domestic_filing_exception
-from . import k2_part2, k2_part3_factors, k2_part3_taxes, k2_part4, k2_part5, k2_part6, k2_part7, k2_part8, k2_part9, k2_part10
+from . import k2_part2, k2_part3_factors, k2_part3_taxes, k2_part4, k2_part5, k2_part6, k2_part7, k2_part8, k2_part9, k2_part10, k3_part13
 from . import form8825 as form8825_module
 from . import form1065_schedule_d as schedule_d_module
 from . import form1065_m3_return
@@ -362,11 +362,11 @@ def _k2k3_parts(q, partners, result=None):
                                     "denominator": o["allocation_fraction"]["denominator"]}
                               for pid, o in result["owners"].items()})
     if type(k2) is not dict or "shares" not in k2 or not set(k2) - {"shares"} \
-            or set(k2) - {"shares", "part2", "part3_section4", "part3_factors", "part4", "part5", "part6", "part7", "part8", "part9", "part10"}:
-        raise guided("Schedules K-2 and K-3 (Form 1065)", "Parts II, III, IV, V and VI",
-            "k2 needs shares and part2, part3_section4, part3_factors, part4, part5 and/or part6.",
-            "Give k2 with shares and at least one of part2, part3_section4, part3_factors, part4, part5 or "
-            "part6, and no other keys.")
+            or set(k2) - {"shares", "part2", "part3_section4", "part3_factors", "part4", "part5", "part6", "part7", "part8", "part9", "part10", "part13"}:
+        raise guided("Schedules K-2 and K-3 (Form 1065)", "Parts II-XIII",
+            "k2 needs shares and at least one of part2, part3_section4, part3_factors and part4-part10, "
+            "or part13 (K-3 only).",
+            "Give k2 with shares and at least one of those parts, and no other keys.")
     if set(k2["shares"]) != set(partners):
         raise guided("Schedules K-2 and K-3 (Form 1065)", "partner shares",
             "k2 shares must list the allocation's partners.",
@@ -430,6 +430,18 @@ def _k2k3_parts(q, partners, result=None):
         out["part6"] = k2_part6.schedules_k3(separate_category=p6["separate_category"],
                                              us_source=p6["us_source"], cfcs=p6["cfcs"],
                                              shares=k2["shares"], reviewed=p6["reviewed"])
+    if "part13" in k2:
+        p13 = k2["part13"]
+        if type(p13) is not dict or set(p13) - set(partners) or any(type(v) is not list or not v for v in p13.values()):
+            raise guided("Schedule K-3 (Form 1065)", "Part XIII",
+                "k2 part13 maps each foreign transferor partner to a list of Part XIII schedules.",
+                "Key part13 by partner, one schedule for each type of interest transferred.")
+        try:
+            out["part13"] = {pid: [k3_part13.build(**sched) for sched in v] for pid, v in p13.items()}
+        except TypeError as exc:
+            raise guided("Schedule K-3 (Form 1065)", "Part XIII", f"Part XIII: {exc}",
+                "Give each Part XIII schedule transfer_date, percent or units, interest_type, "
+                "corporate_transferor, subject_to_864c8 and assets.") from None
     if "part7" in k2:
         p7 = k2["part7"]
         if type(p7) is not dict or "rows" not in p7 or set(p7) - {"rows", "basis_adjustments"}:
