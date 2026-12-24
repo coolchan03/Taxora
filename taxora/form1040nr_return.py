@@ -8,7 +8,8 @@ lines 16-18: gains and losses count only if the taxpayer was in the United State
 Line 16 uses the 2025 Tax Table or Tax Computation Worksheet and, for effectively connected
 qualified dividends or net capital gain, the Qualified Dividends and Capital Gain Tax
 Worksheet (taxora/individual_regular_tax.py), as the i1040nr Line 16 instructions direct.
-Refused: estates and trusts (Schedule W, line 13b), treaty-exempt income, column (d) without
+Estates and trusts: line 13b and Tax Rate Schedule W (see _estate_trust_tax_lines). Refused:
+treaty-exempt income, column (d) without
 a stated rate. Screens and printing belong to the UI work.
 """
 from __future__ import annotations
@@ -23,6 +24,9 @@ CENT = Decimal("0.01")
 NEC_LINES = ("1a", "1b", "1c", "2a", "2b", "2c", "3", "4", "5", "6", "7", "11", "12")
 COLUMNS = {"a": Decimal("0.10"), "b": Decimal("0.15"), "c": Decimal("0.30")}
 STATUSES = ("single", "mfs", "qss")
+# i1040nr 2025 Line 13b: estates $600; a trust that must distribute all income currently $300;
+# a qualified disability trust $5,100; any other trust $100.
+ESTATE_TRUST = ("decedent_estate", "simple_trust", "qualified_disability_trust", "other_trust")
 INPUTS = ("12", "13a", "13c", "17", "19", "20", "23b", "23c", "25a", "25b", "25c", "25e",
           "25f", "25g", "26", "28", "29", "30", "31")
 SS_INCLUDED = Decimal("0.85")
@@ -110,7 +114,7 @@ def schedule_nec(*, rows=None, column_d_rate=None, social_security_benefits="0.0
 
 def tax_lines(*, income, filing_status, lines, nec=None, eci_qualified_dividends="0.00",
               eci_net_capital_gain="0.00", line35a="0.00", line36="0.00", schedule_a=None,
-              india_student=False):
+              india_student=False, dual_status=False):
     """Lines 11b-37 for an individual.
 
     income: a taxora.form1040nr_chain.compute_income result (line 11a).
@@ -120,10 +124,24 @@ def tax_lines(*, income, filing_status, lines, nec=None, eci_qualified_dividends
     india_student: True for an eligible student or business apprentice under Article 21(2) of the
         U.S.-India treaty; line 12 is the 2025 Form 1040 standard deduction for the filing status
         (i1040nr 2025, Line 12). Cannot be combined with Schedule A or an entered line 12.
+    dual_status: True for a dual-status return (nonresident at the end of the year; Pub. 519 2025
+        chapter 6). The standard deduction isn't allowed, so india_student is refused; the
+        resident period's income is entered with the rest. Not for an estate or trust.
     """
+    if type(dual_status) is not bool:
+        raise ValueError("dual_status must be True or False.")
+    if dual_status and (india_student or filing_status in ESTATE_TRUST):
+        raise ValueError("A dual-status return can't take the standard deduction (Pub. 519 chapter 6), "
+                         "and dual status is for individuals only; refused.")
+    if filing_status in ESTATE_TRUST:
+        return _estate_trust_tax_lines(income=income, entity_type=filing_status, lines=lines,
+                                       nec=nec, eci_qualified_dividends=eci_qualified_dividends,
+                                       eci_net_capital_gain=eci_net_capital_gain,
+                                       line35a=line35a, line36=line36, schedule_a=schedule_a,
+                                       india_student=india_student)
     if filing_status not in STATUSES:
-        raise ValueError("Form 1040-NR individuals file as single, mfs or qss here; estates and "
-                         "trusts (Schedule W) are refused.")
+        raise ValueError("Form 1040-NR files as single, mfs or qss for an individual, or as "
+                         f"{', '.join(ESTATE_TRUST)} for an estate or trust.")
     if "13b" in lines and _amt("line 13b", lines["13b"]) != 0:
         raise ValueError("Line 13b exemptions are for estates and trusts only; refused.")
     extra = set(lines) - set(INPUTS) - {"13b"}
@@ -175,6 +193,10 @@ def tax_lines(*, income, filing_status, lines, nec=None, eci_qualified_dividends
         due, trace = ordinary_tax(taxable, filing_status)
     out["16"] = (Decimal(due) / 100).quantize(CENT)
     out["16_method"] = trace["method"]
+    return _lines_18_to_37(out, v, nec, line35a, line36)
+
+
+def _lines_18_to_37(out, v, nec, line35a, line36):
     out["18"] = out["16"] + v["17"]
     out["21"] = v["19"] + v["20"]
     out["22"] = max(out["18"] - out["21"], ZERO)
@@ -192,3 +214,55 @@ def tax_lines(*, income, filing_status, lines, nec=None, eci_qualified_dividends
     out["35a"], out["36"] = a35, a36
     out.update({k: v[k] for k in INPUTS})
     return out
+
+
+def _estate_trust_tax_lines(*, income, entity_type, lines, nec, eci_qualified_dividends,
+                            eci_net_capital_gain, line35a, line36, schedule_a, india_student):
+    """Lines 11b-37 for a nonresident alien estate or trust (i1040nr 2025).
+
+    Line 13b: the Form 1041 exemption for the entity (i1040nr Line 13b), allowed only to the
+    extent of income effectively connected with a U.S. trade or business, read here as line 11b
+    (all of it is effectively connected) and never below zero. Line 16: Tax Rate Schedule W
+    (i1040nr 2025, the same brackets as the 2025 Form 1041 Tax Rate Schedule). With qualified
+    dividends, i1040nr Line 16 Exception 3 has the Qualified Dividends and Capital Gain Tax
+    Worksheet use Schedule W; the estate and trust 0% and 15% thresholds ($3,250 and $15,900)
+    come from the 2025 Form 1041 Qualified Dividends Tax Worksheet, which the i1040nr points to
+    for estates and trusts ("refer to Form 1041 and its instructions").
+    Refused: net capital gain (it needs the Schedule D (Form 1041) Tax Worksheet amounts),
+    Schedule A (Form 1040-NR), the India student standard deduction, Schedule 1-A (line 13c)
+    and the child tax credit (line 19), which are for individuals, and an entered line 13b that
+    differs from the figured one.
+    """
+    from taxora.form1041_chain import EXEMPTIONS, qualified_dividends_worksheet, rate_tax
+
+    if schedule_a is not None or india_student:
+        raise ValueError("Schedule A (Form 1040-NR) and the India student standard deduction are "
+                         "for individuals; an estate or trust enters its deductions on line 12.")
+    extra = set(lines) - set(INPUTS) - {"13b"}
+    if extra:
+        raise ValueError(f"Unknown Form 1040-NR lines: {sorted(extra)}.")
+    v = {k: _amt(f"line {k}", lines.get(k)) for k in INPUTS}
+    for k, why in (("13c", "Schedule 1-A deductions"), ("19", "the child tax credit")):
+        if v[k] != 0:
+            raise ValueError(f"Line {k} ({why}) is for individuals; an estate or trust can't "
+                             "claim it here.")
+    if _amt("ECI net capital gain", eci_net_capital_gain) != 0:
+        raise ValueError("Net capital gain for an estate or trust needs the Schedule D (Form 1041) "
+                         "Tax Worksheet amounts; refused.")
+    out = {"11b": income["11a"]}
+    out["13b"] = min(EXEMPTIONS[entity_type].quantize(CENT), max(out["11b"], ZERO))
+    if "13b" in lines and _amt("line 13b", lines["13b"]) != out["13b"]:
+        raise ValueError(f"Line 13b is figured as {out['13b']} for a {entity_type}; an entered "
+                         "amount that differs is refused.")
+    out["14"] = v["12"] + v["13a"] + out["13b"]
+    out["15"] = max(out["11b"] - out["14"], ZERO)
+    qd = _amt("ECI qualified dividends", eci_qualified_dividends)
+    if qd:
+        tax = qualified_dividends_worksheet(taxable_income=out["15"], qualified_dividends=qd)
+        method = "Qualified Dividends and Capital Gain Tax Worksheet with Schedule W"
+    else:
+        tax = rate_tax(out["15"])
+        method = "Tax Rate Schedule W"
+    out["16"] = tax.quantize(CENT, rounding=ROUND_HALF_UP)
+    out["16_method"] = method
+    return _lines_18_to_37(out, v, nec, line35a, line36)

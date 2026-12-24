@@ -23,6 +23,9 @@ ROWS = (
     *(("ID", f"Form {n}", "id_business", f"compute_id{n.lower()}") for n in ("41", "41S", "65")),
     *(("HI", f"Form N-{n}", "hi_business", f"compute_n{n}") for n in ("30", "35", "20")),
     *(("AR", n, "ar_business", f"compute_{n.lower()}") for n in ("AR1100CT", "AR1100S", "AR1050", "AR1100PET")),
+    ("MT", "Form CIT", "mt_business", "compute_mt_cit"),
+    ("MT", "Form PTE", "mt_business", "compute_mt_pte"),
+    *(("ND", f"Form {n}", "nd_business", f"compute_nd{n}") for n in (40, 58, 60)),
     ("TX", "Form 05-158", "tx_report", "compute_tx_05_158"), ("TX", "Form 05-169", "tx_report", "compute_tx_05_169"),
     ("NC", "Form CD-405", "nc_business", "compute_cd405"), ("NC", "Form CD-401S", "nc_business", "compute_cd401s"),
 )

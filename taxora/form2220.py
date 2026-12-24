@@ -59,6 +59,7 @@ and investment credit recapture taxes (2025 i1120s, Estimated Tax Payments); lin
 investment credit recapture and built-in gains taxes plus the 2024 excess net passive income tax
 (i2220 line 4); no large corporation box; Part IV runs to the 15th day of the 3rd month after the
 year ends; Schedule A is refused for them.
+<<<<<<< HEAD
 Short years (optional short_year, Regs. 1.6655-5): "initial" for a first year that ends on the last
 day of its annual period, "termination" for a year that begins on the first of a month and ends
 early. Under 4 full calendar months needs no estimated tax; the due dates follow 1.6655-5(c) (an
@@ -73,6 +74,11 @@ Refused: other filers (Form 1120-L and the like), an S corporation with a 990 fi
 tax year that isn't 12 whole months unless it is a short year above (52-53 week years, short years
 with Schedule A, an S corporation's short year, an initial year that also ends early, and a large
 corporation's short year that uses the 2024 tax for its first installment), payment periods past March 15, 2027 (the form's last line;
+=======
+
+Refused: other filers (Form 1120-L and the like), a 2025
+tax year that isn't 12 whole months, payment periods past March 15, 2027 (the form's last line;
+>>>>>>> origin/claude/taxora-progress-h51t5h
 the instructions call for an attached computation), and corporate AMT on Schedule A lines 15
 and 25 (repealed for corporations; CAMT is excluded for 2025). Form 1120-H filers don't make
 estimated tax payments (i1120h 2025, "Estimated Tax and Alternative Minimum Tax").
@@ -116,8 +122,12 @@ APPLICABLE_PERCENT = (Decimal("0.25"), Decimal("0.50"), Decimal("0.75"), Decimal
 
 ROOT = {"tax_year_begins", "tax_year_ends", "line_1_total_tax", "camt", "section_338_tax",
         "line_2a", "line_2b", "line_2c", "prior_year", "large_corporation", "payments"}
+<<<<<<< HEAD
 OPTIONAL = {"adjusted_seasonal", "annualized", "filer", "s_corporation", "short_year"}
 SHORT_YEARS = ("initial", "termination")
+=======
+OPTIONAL = {"adjusted_seasonal", "annualized", "filer", "s_corporation"}
+>>>>>>> origin/claude/taxora-progress-h51t5h
 FILERS = ("1120", "990-T", "990-PF")
 S_CORP = {"built_in_gains_tax", "excess_net_passive_income_tax", "investment_credit_recapture_tax"}
 
@@ -380,6 +390,8 @@ def compute(q):
         # 2025 i1120s, Estimated Tax Payments: the built-in gains tax, the excess net passive income tax
         # and the investment credit recapture tax; i2220 line 4 for S corporations: the investment credit
         # recapture tax and built-in gains tax for 2025 plus the 2024 excess net passive income tax.
+        if filer != "1120":
+            raise Form2220Error("s_corporation goes with the default filer, not Form 990-T or 990-PF.")
         if type(scorp) is not dict or set(scorp) != S_CORP:
             raise Form2220Error("s_corporation needs " + ", ".join(sorted(S_CORP)) + ".")
         taxes = {k: _amount(k, scorp[k]) for k in S_CORP}
@@ -465,6 +477,10 @@ def compute(q):
     if filer != "1120":
         ey, em = _add_months(ends, 5)
     else:
+<<<<<<< HEAD
+=======
+        # "C corporations with tax years ending June 30 and S corporations use the third month".
+>>>>>>> origin/claude/taxora-progress-h51t5h
         ey, em = _add_months(ends, 4 if ends.month != 6 and scorp is None else 3)
     end_date = datetime.date(ey, em, 15)
     if end_date > LAST_DAY:

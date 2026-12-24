@@ -348,7 +348,10 @@ from that text with tests.
     column totals; it doesn't build Form 8949 line by line, the Unrecaptured Section 1250 Gain
     Worksheet or the 28% Rate Gain Worksheet (lines 18b/18c are entered), the section 1202 QSB
     exclusion, or the section 691(c) reduction of Part V line 22 for income in respect of a
-    decedent. The Schedule D Tax Worksheet exception case (line 18b/18c gains with line 18a or
+    decedent (built 2026-12-24: `compute_page1` and `tax_line_1a` take the part of line 19
+    attributable to qualified dividends or capital gain and lower line 2b(2) and line 22 or
+    Schedule D Tax Worksheet line 7 for the tax, per i1041sd 2025 Line 26; the split itself is
+    entered; 3 tests). The Schedule D Tax Worksheet exception case (line 18b/18c gains with line 18a or
     19 column (2) zero or less) is refused. *How to fix:* build those worksheets from
     i1041sd 2025 next to Schedule D; no data is missing.
 
@@ -382,7 +385,15 @@ from that text with tests.
     with Alex or an IRS example; build the line 23 loss and NOL carryover from i1041 2025
     (line 23 and Schedule B instructions); use ATS scenarios only for field mapping once
     e-file work starts.
-    (d) Work in progress, saved when Alex paused work on Dec 17, 2026: `taxora/form1041_schedule_a.py`
+    (b) closed 2026-12-24: page 1 now returns `23_before_floor` and `23_printed` (the loss the
+    form prints; line `23` stays floored for tax), and `form1041_return.build` figures Form 172
+    Part I for this year's loss from `q["form172_part1"]` (the business and nonbusiness split and
+    the section 1202 exclusion are entered; line 1, line 16 and line 23 come from the return).
+    Without the split, a loss return reports `current_year_nol_needs_form172_part1`. 4 tests in
+    `tests/test_form1041_return.py` (NOL 20,000 hand check). Still open: carrying a beneficiary
+    share of an unused NOL in a final year (K-1 box 11 code E/F inputs stay entered).
+    (d) Closed by 2026-12-22 (Schedule A wired with tests; Form 172 Parts I and II built).
+    Original note: work in progress, saved when Alex paused work on Dec 17, 2026: `taxora/form1041_schedule_a.py`
     builds Schedule A (Form 1041) lines 1-7 and Schedule B lines 2, 4 and 5 from i1041 2025, but
     it has no tests yet and isn't wired into `form1041_return.build` (page 1 line 13 and
     Schedule B lines 2, 4, 5 are still entered there). Its line 2 reads "gross income" as all
@@ -398,7 +409,12 @@ from that text with tests.
     through `tax_lines(schedule_a=...)` (line 12 entered by hand is refused with it). The line 1b phase-down is built (2026-12-21): 30% of line 11b over $500,000 ($250,000 MFS), using the State and Local Tax Deduction Worksheet in i1040sca--2025.pdf for the rate and the 1040-NR instructions for the thresholds and floor; MFS halves the limit. Not built: Schedule OI (residency and
     treaty facts), Schedule P Part II lines 8, 9 and 17 reach 1040-NR lines 7a and 8; lines 10-16 and 18 are refused when nonzero (see N-1; Part I columns (a)-(f) and the Part I/II pairing are built in `taxora/form1040nr_schedule_p.py`; a partnership with no EIN is refused because the instructions do not say how to report one) (Part I columns (a)-(f) and the Part I/II pairing are built in `taxora/form1040nr_schedule_p.py`; a partnership with no EIN is refused because the instructions do not say how to report one), treaty claims (line 1k and
     reduced NEC rates are entered, not checked against a treaty), estates and trusts
-    (Schedule W tax and the line 13b exemption are refused), dual-status returns, Form 1040-C
+    beyond lines 13b and 16 (built 2026-12-24: line 13b from the i1040nr exemption amounts,
+    limited to line 11b, and Tax Rate Schedule W, with qualified dividends through the 2025
+    Form 1041 Qualified Dividends Tax Worksheet thresholds; still refused or entered: net capital
+    gain, the subchapter J distribution deduction and K-1s, which the instructions say to take
+    from Form 1041; my reading: the line 13b limit uses line 11b), dual-status returns (started
+    2026-12-24, see P5: the India student standard deduction is refused), Form 1040-C
     credits (line 29 is entered), and the Schedule NEC line 14 rounding (each column is
     rounded to cents; the form gives no rule). Lines 16-18 day count now comes from Schedule OI
     item H (2025) when a Schedule OI result is passed (2026-12-22). *How to fix:* queued work from i1040nr 2025;
@@ -588,11 +604,12 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     to line 7 inside the line 8 and line 12 limits, `form1120s_sources._listed_property` and
     `corporate_4562._part_one(listed=...)`); line 2 counts the business-use cost (column (d) x
     column (c)) of 2025 listed property used more than 50% in a qualified business use;
-    (n) checklist 5.7's other modifications (Regulations 301.6225-2(d)(4)-(10): closing agreements,
-    specified passive activity losses, qualified investment entities, treaties and others) need
-    the regulation text; www.ecfr.gov is refused by this session's network settings. Fix: allow
-    www.ecfr.gov (or pin the regulation text another way), then build each modification with the
-    regulation's examples as tests.
+    (n) checklist 5.7's other modifications: built 2026-12-24 after Alex allowed www.ecfr.gov
+    (301.6225-2 read through the eCFR versioner API, current as of 2025-12-01): (d)(5), (d)(7),
+    (d)(8) and (d)(9) as exclusions under (b)(2), and closing-agreement and treaty rates under
+    (b)(3) at the approved rate. The regulation has no worked example for these, so the tests are
+    synthetic; (d)(10) other modifications stay refused, and (d)(6) regrouping is entered as the
+    grouping itself.
     (o) Form 2220 for an S corporation (`taxora/form2220.py`, optional s_corporation): with no 2024
     return, line 4 takes the 2024 excess net passive income tax as zero (the instructions name only
     the short-year case); Schedule A (adjusted seasonal and annualized) stays refused for S
@@ -627,8 +644,10 @@ P1. **EIC eligibility: the tests are built; a few facts stay entered.** `taxora/
     the separated-spouse rule, and the no-child age 25-64, main-home and dependent tests. It feeds
     `eic_2025.earned_income_credit` through `eic_with_schedule`. Still entered: the facts themselves
     (days lived together, SSN validity, whether someone else could claim the child or the filer),
-    and Form 8862. Still open: a qualifying child without a valid SSN is refused (Pub 596 rule not
-    built); Worksheet B line 4b's "SE tax not paid" reduction and the combat pay election; the
+    and Form 8862. A qualifying child without a valid SSN now gives the self-only EIC through the
+    no-child tests (Pub 596 2025 Rule 2; built 2026-12-24, 2 tests); it is still refused for a
+    married filer (MFS or married HOH), because Pub 596 doesn't say whether such a child carries
+    the separated-spouse rule. Still open: Worksheet B line 4b's "SE tax not paid" reduction and the combat pay election; the
     child age cut-offs use the day-before-birthday convention (see P4 g). Line 27a now comes from
     `eic_with_schedule` in `taxora/form1040_from_data.py` (2026-12-17); the EIC worksheets' earned
     and investment income are still entered there. *How to fix:* add the Pub 596 no-SSN rule and
@@ -664,8 +683,13 @@ P3. **Schedule 1, Schedule SE and Form 8582: what the core run left out.**
     checks every step against `form1040_chain.chain` (12 tests, three hand-checked returns). The older
     `form1040_return.py` reviewed settlement route is left as it was and still takes the
     hand-entered workpaper figures; the new path keeps hand entry for lines 13a, 16, 19, 27a, 28 and
-    29 as overrides that are reported next to the figured amount. Not wired, refused: Form 4952
-    election, Forms 8615/8814, Schedule J, Form 4972, Form 2555, AMT foreign tax credit, NOL figured
+    29 as overrides that are reported next to the figured amount. Wired 2026-12-24: Form 8814
+    (`child_income`: line 9 to lines 3a/3b, line 10 to Schedule D line 13 or line 7a, line 12 to
+    Schedule 1 line 8z, line 15 to line 16), Form 8615 (`kiddie_tax`, its ordinary-tax route
+    only; the QDCGT, Schedule D Tax Worksheet and Schedule J routes stay refused) and Form 4972
+    (`lump_sum`, line 30 to line 16) and the Form 4952 line 4g election (`form4952`, line 16 through
+    the Schedule D Tax Worksheet; refused with capital gain distributions but no Schedule D);
+    4 tests. Not wired, refused: Schedule J (pass its line 23 as the line 16 override), Form 2555, AMT foreign tax credit, NOL figured
     inside the new path (enter Schedule 1 line 8a, or use `chain(nol=...)`), Schedule SE (enter
     Schedule 1 line 15 and Schedule 2 line 4), and QBI trade amounts (entered as Form 8995 line 1c).
     *How to fix:* build Form 7206 from its 2025 instructions; add the Pub 590-A and
@@ -699,6 +723,46 @@ P4. **Personal core finished on 2026-12-17: what it still leaves to review.**
     January 1, 2007 is not under 19. Confirm against Pub 596 (2025).
     *How to fix:* each item names its source; build or confirm in that order when the niche work
     starts.
+
+P5. **Schedules H, J and R (Form 1040), started 2026-12-24.** Schedule R (credit for the elderly
+    or the disabled) is built in `taxora/schedule_r_2025.py` (5 tests, the i1040sr 2025 Examples 1
+    and 2) and feeds Schedule 3 line 6d through `form1040_from_data(elderly_disabled=...)`. The
+    Part I box, the Part II physician's statement and the taxable disability income are entered
+    facts. The i1040sr examples round line 20 to whole dollars; Taxora keeps cents. Fixed with it:
+    `form1040_from_data` passed the itemized Schedule A line 7 add-back to Form 6251 in cents
+    where dollars were expected, so an itemizing return showed a false AMT (regression test
+    added). Schedule H (household employment taxes) is built in `taxora/schedule_h_2025.py`
+    (7 tests: wage bases, Section A, Section B with a credit reduction state and with late
+    contributions) and feeds Schedule 2 line 9 through `form1040_from_data(household=...)`.
+    Entered, not figured: which employees are exempt from social security, Medicare or FUTA
+    (Pub. 926 family and under-18 rules), the quarterly $1,000 test across 2024 and 2025, state
+    experience rates and contributions, late contributions and each credit reduction state's
+    FUTA wages. Not covered: fiscal year filers, Puerto Rico employers, Part IV, and Schedule H
+    on Forms 1040-NR, 1040-SS and 1041. Schedule J (farm income averaging) is built in
+    `taxora/schedule_j_2025.py` (4 tests): lines 1-23 with the 2022-2024 Tax Rate Schedules and
+    each base year's Qualified Dividends and Capital Gain Tax Worksheet printed in i1040sj 2025.
+    Refused: capital gain in the elected farm income (lines 2b and 2c and their allocation),
+    base-year amounts that are zero or less (the Taxable Income Worksheets for NOL years), Form
+    2555 and base years that needed the Schedule D Tax Worksheet. Line 6 is rounded to cents (no
+    rule given). Not wired into `form1040_from_data`: Form 6251 has its own rules for Schedule J
+    filers that aren't built, so pass Schedule J line 23 as the line 16 override for now.
+    The 2026 Estimated Tax Worksheet (Form 1040-ES lines 1-15) is built in
+    `taxora/estimated_tax_2026.py` (5 tests) with the 2026 Tax Rate Schedules printed in the 2026
+    package and the line 12b 110% rule. Its inputs are estimates or come from other worksheets
+    (self-employment tax, AMT, credits) and are entered. Refused: qualified dividends, net
+    capital gain or foreign earned income (Pub. 505 worksheet). Form 1045 lines 10-32 built
+    2026-12-24 (`taxora/form1045_2025.py`, 4 tests): carryback years 2022-2024; line 16 "after"
+    figured on ordinary rates (Tax Table rebuilt from each year's rate schedule, which matches every
+    2024 table row) or entered with its method; line 10 and the other refigured lines are entered
+    from Form 172 and each year's worksheets. For an estate or trust, `form172_part2` ties each
+    year's added line 10 to what Form 172 Part II absorbs there (1 more test).
+    Dual-status returns (Pub. 519 2025 chapter 6), 2026-12-24: the deductions workpaper takes
+    `dual_status_alien` (Form 1040 line 12c: standard deduction zero; joint and head of household
+    refused); `form1040_from_data(dual_status=True)` refuses the standard deduction, a joint or
+    head-of-household return, the EIC, education credits and Schedule R; `form1040nr_return.tax_lines
+    (dual_status=True)` refuses the India student standard deduction. Not built: where the
+    nonresident period's 30% tax goes on a Form 1040 dual-status return (no 2025 text found that
+    places it), so that statement's tax isn't added; the 1040-NR side already takes Schedule NEC.
 
 ## Estate and gift track (2026-12-17)
 E-1. **Form 709 Schedule A Part 4 (gifts to non-spouse donees) is built** in `taxora/form709_schedule_a_part4.py` (lines 1-3, 8-11; 7 tests), feeding Part II (`taxora/form709_tax.py`). Verified against f709--2025 and i709--2025 (annual exclusion $19,000; credit 5,541,800; exclusion 13,990,000; Table for Computing Gift Tax matches the printed table). Open: marital deduction (lines 4-6, unlimited spouse rules), charitable deduction (line 7), split gifts, QTIP, GST tax (Schedule D; line 10 must be 0), Schedule B prior periods, Schedule C/D, and the printed form.
@@ -862,7 +926,7 @@ V1-8908. **Form 8908 built** (`form8908_energy_efficient_home`): questions A-E a
 V1-8864. **Form 8864 built** (`form8864_biodiesel_credit`): lines 7-13 (Rev. 12-2025; lines 1-6 reserved). Registration/eligibility rules not built.
 V1-6252-AUDIT. **Form 6252 already built** (`form6252`, audited against f6252--2025 this session): no change needed.
 V1-8582-AUDIT. **Form 8582 already built** (`form8582`, `form8582_allocation`; sources cited are the 2025 form and i8582--2025): no change needed.
-V1-1045. **Form 1045 not built.** It recomputes prior-year tax before and after the carryback, which needs the prior-year engine (v1.4/v1.5 years) and the Form 1045 instructions (not pinned). Revisit with the NOL/carryback work.
+V1-1045. **Form 1045: lines 10-32 built 2026-12-24 (see P5); earlier note kept for history.** It recomputes prior-year tax before and after the carryback, which needs the prior-year engine (v1.4/v1.5 years) and the Form 1045 instructions (not pinned). Revisit with the NOL/carryback work.
 
 V1-8594. **Form 8594 built** (`form8594_asset_acquisition`): Part II residual-method allocation by class (I-VI, VII residual) and Part III supplemental redetermination, from f8594/i8594 (Rev. 11-2021, latest posted). Per-asset allocation within a class not built.
 

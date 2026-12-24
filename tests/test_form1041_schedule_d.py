@@ -200,3 +200,17 @@ class PageOne(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Section691cCapitalGain(unittest.TestCase):
+    def test_reduces_line_22(self):
+        # i1041sd 2025 Part V Line 26: 2,500 of the section 691(c) deduction belongs to the
+        # capital gain, so line 22 drops from 12,500 to 10,000: line 27 4,000 taxed 519
+        # (315 + 24% x 850), 11,000 at 15% = 1,650; tax 2,169 instead of 1,912.50.
+        r = tax_line_1a(taxable_income="15000", schedule_d_result=gain_case(),
+                        qualified_dividends_estate="1000", section_691c_capital_gain="2500")
+        self.assertEqual((r["part_v"]["22"], r["part_v"]["42"], r["1a"]),
+                         (D("10000.00"), D("519.00"), D("2169.00")))
+        with self.assertRaisesRegex(ValueError, "line 22"):
+            tax_line_1a(taxable_income="15000", schedule_d_result=gain_case(),
+                        qualified_dividends_estate="1000", section_691c_capital_gain="12500.01")

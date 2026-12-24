@@ -33,7 +33,12 @@ corporation) partner's share of capital gain or qualified dividends, is taxed at
 highest rate for that type of income and taxpayer, which for 2018-2025 is 21 percent
 (section 11) and 20 percent (section 1(h)). Approval by the IRS (or, for an AAR, the
 partnership's own determination) and each partner's allocable share are reviewed inputs.
-301.6225-2(f) Examples 2, 3, 4 and 6 are reproduced in the tests.
+301.6225-2(f) Examples 2, 3, 4 and 6 are reproduced in the tests. Added 2026-12-24 from the eCFR text of
+301.6225-2 (www.ecfr.gov, current as of 2025-12-01): (d)(5) specified passive activity losses, (d)(7)
+qualified investment entity deficiency dividends, (d)(8) closing agreements and (d)(9) treaties, which
+exclude the approved adjustment under (b)(2) or, for a closing agreement or treaty that sets a rate, apply
+that rate under (b)(3). Whether each is approved, and the amounts, are reviewed inputs; (d)(6) regrouping
+is entered as the grouping itself, and (d)(10) other modifications aren't built.
 """
 from fractions import Fraction
 
@@ -47,7 +52,15 @@ SCOPE_MOD = ("groupings_and_subgroupings_reviewed", "related_adjustments_treated
              "withholding_already_collected_removed", "modifications_approved_and_shares_reviewed")
 MODIFICATION = ("partner_id", "kind", "grouping", "subgroup", "amount")
 MOD_KINDS = {"amended_return": None, "tax_exempt": None, "rate_c_corporation": Fraction(21),
-             "rate_individual_capital_gain_or_qualified_dividend": Fraction(20)}
+             "rate_individual_capital_gain_or_qualified_dividend": Fraction(20),
+             # 301.6225-2(b)(2): (d)(5) specified passive activity losses of a publicly traded partnership,
+             # (d)(7) qualified investment entity deficiency dividends, (d)(8) closing agreements and (d)(9)
+             # tax treaties take the approved adjustment out of the total netted partnership adjustment.
+             "specified_passive_activity_loss": None, "qie_deficiency_dividend": None,
+             "closing_agreement": None, "treaty_exemption": None,
+             # 301.6225-2(b)(3)(i)(B)-(C): a closing agreement or treaty that sets a lower rate is a rate
+             # modification at the approved rate (given as rate_percent).
+             "closing_agreement_rate": "given", "treaty_rate": "given"}
 ADJ = ("adjustment_id", "grouping", "subgroup", "credit_kind", "amount")
 GROUPINGS = ("reallocation", "credit", "creditable_expenditure", "residual")
 CREDIT_KINDS = ("credit", "chapter_1_tax_or_partnership_imputed_underpayment")
@@ -158,12 +171,13 @@ def calculate(q, expected_digest):
     if mods:
         taken = {}
         for m in rows(q["modifications"], 1000):
-            shape(m, MODIFICATION)
+            given_rate = MOD_KINDS.get(m.get("kind")) == "given" if type(m) is dict else False
+            shape(m, MODIFICATION + (("rate_percent",) if given_rate else ()))
             ident(m["partner_id"])
             if m["kind"] not in MOD_KINDS:
                 raise guided("Imputed underpayment", "Modifications",
-                    "Modification kind must be amended_return, tax_exempt, rate_c_corporation or "
-                                     "rate_individual_capital_gain_or_qualified_dividend.",
+                    "Modification kind must be one of " + ", ".join(sorted(MOD_KINDS)) + " (other modifications "
+                    "under 301.6225-2(d)(10) aren't built).",
                     "Choose a modification kind this message lists.")
             key = (m["grouping"], m["subgroup"])
             if key not in subgroups or key not in in_calc or m["grouping"] not in ("reallocation", "residual"):
@@ -181,6 +195,15 @@ def calculate(q, expected_digest):
                     "Modifications cannot exceed the subgroup's net positive adjustment.",
                     "Lower the modifications to no more than the subgroup's net positive adjustment.")
             low = MOD_KINDS[m["kind"]]
+            if low == "given":
+                try:
+                    low = Fraction(str(m["rate_percent"]))
+                except (ValueError, TypeError, ZeroDivisionError):
+                    low = Fraction(-1)
+                if low < 0:
+                    raise guided("Imputed underpayment", "Rate modification",
+                        "rate_percent must be the approved rate as a percent, such as 15.",
+                        "Enter the rate from the closing agreement or treaty.")
             if low is None:
                 excluded += amt
             else:

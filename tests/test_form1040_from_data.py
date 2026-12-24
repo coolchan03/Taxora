@@ -291,3 +291,144 @@ class CapitalLeavesAndScheduleA(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScheduleRAndItemizedAmt(unittest.TestCase):
+    """Single filer, 70, taxable pension 12,000, itemized deductions of 1,000 (state and local
+    taxes on Schedule A line 7). Line 15 11,000; Tax Table $11,000-11,050 single = 1,103.
+    Form 6251 line 4 = 11,000 + the 1,000 taxes added back = 12,000, under the exemption: no AMT.
+    Schedule R box 1: 5,000 - (12,000 - 7,500) / 2 = 2,750; 15% = 412.50; the Credit Limit
+    Worksheet allows 1,103. Schedule 3 line 6d 412.50; line 22 = 1,103 - 412.50 = 690.50."""
+
+    def run_return(self, **extra):
+        return form1040_from_data(filing_status="single", itemized=True, schedule_a_line7="1000",
+                                  lines=dict(ZERO, **{"1z": "0", "5b": "12000", "12e": "1000",
+                                                      "25d": "0"}), **extra)
+
+    def test_itemized_salt_addback_is_in_dollars(self):
+        r = self.run_return()
+        self.assertEqual(r["trace"]["form6251"]["line4"], "12000.00")
+        self.assertEqual((r["form1040"]["16"], r["form1040"]["17"]), ("1103.00", "0.00"))
+
+    def test_schedule_r_feeds_schedule_3_line_6d(self):
+        r = self.run_return(elderly_disabled={"box": 1, "nontaxable_social_security": "0",
+                                              "other_nontaxable_pensions": "0"})
+        self.assertEqual(r["schedule3"]["6d"], "412.50")
+        self.assertEqual((r["form1040"]["20"], r["form1040"]["22"]), ("412.50", "690.50"))
+        with self.assertRaises(FromDataError):
+            self.run_return(schedule3={"6d": "1"}, elderly_disabled={
+                "box": 1, "nontaxable_social_security": "0", "other_nontaxable_pensions": "0"})
+
+
+class ScheduleHIntoScheduleTwo(unittest.TestCase):
+    def test_household_taxes_reach_line_23(self):
+        # The nanny case from tests/test_schedule_h_2025.py: Schedule H line 26 4,632 goes to
+        # Schedule 2 line 9 and so to Form 1040 line 23.
+        base = dict(filing_status="single", itemized=False,
+                    lines=dict(ZERO, **{"1z": "100000", "12e": "15750", "25d": "0"}))
+        plain = form1040_from_data(**base)
+        r = form1040_from_data(household={
+            "employees": [{"name": "Nanny", "cash_wages": "30000", "fica_exempt": False,
+                           "futa_exempt": False}],
+            "quarter_1000_test": True,
+            "futa": {"section": "A", "state": "TX", "contributions": "100"}}, **base)
+        self.assertEqual(r["schedule2"]["9"], "4632.00")
+        self.assertEqual(r["form1040"]["23"], "4632.00")
+        self.assertEqual(float(r["form1040"]["24"]) - float(plain["form1040"]["24"]), 4632.0)
+        with self.assertRaises(FromDataError):
+            form1040_from_data(schedule2={"9": "1"}, household={
+                "employees": [], "quarter_1000_test": False}, **base)
+
+
+class ChildAndLumpSumForms(unittest.TestCase):
+    """Forms 8814, 8615 and 4972 wired into line 16 (2025)."""
+
+    def parent(self, **extra):
+        lines = dict(ZERO, **{"1z": "60000", "12e": "15750", "25d": "0"})
+        lines.update(extra.pop("lines", {}))
+        return form1040_from_data(filing_status="single", itemized=False, lines=lines, **extra)
+
+    def test_form_8814_matches_entering_its_lines_by_hand(self):
+        # i8814 2025 example (Fred): dividends 2,190 (qualified), capital gain distributions 610:
+        # line 9 78.21 (to lines 3a and 3b), line 10 21.79 (to line 7a), line 12 0, line 15 135.
+        r = self.parent(child_income={"taxable_interest": "0", "ordinary_dividends": "2190",
+                                      "qualified_dividends": "2190",
+                                      "capital_gain_distributions": "610", "reviewed": True})
+        by_hand = self.parent(lines={"3a": "78.21", "3b": "78.21", "7a": "21.79"})
+        f, h = r["form1040"], by_hand["form1040"]
+        self.assertEqual((f["3a"], f["3b"], f["7a"], f["11a"]), (h["3a"], h["3b"], h["7a"], h["11a"]))
+        self.assertEqual(float(f["16"]) - float(h["16"]), 135.0)
+
+    def test_form_8615_sets_the_childs_tax(self):
+        # Child, single, 10,000 of interest, 12e 1,350: line 15 8,650. Form 8615: line 5 7,300;
+        # parents (joint) 100,000 taxable with 11,828 tax; tax on 107,300 = 13,434; line 13
+        # 1,606; tax on 1,350 = 136; line 16 1,742, more than 868 on 8,650: line 18 1,742.
+        r = form1040_from_data(filing_status="single", itemized=False,
+                               lines=dict(ZERO, **{"1z": "0", "2b": "10000", "12e": "1350",
+                                                   "25d": "0"}),
+                               kiddie_tax={"unearned_income": "10000",
+                                           "parent_taxable_income": "100000",
+                                           "parent_tax_line10": "11828", "parent_status": "mfj",
+                                           "reviewed": True})
+        self.assertEqual(r["form1040"]["16"], "1742.00")
+        self.assertEqual(r["trace"]["line16_method"], "form_8615")
+
+    def test_form_4972_adds_to_line_16(self):
+        plain = self.parent()
+        r = self.parent(lump_sum={"entire_balance": True, "rolled_over": False,
+                                  "born_before_1936_qualifies": True, "used_before": False,
+                                  "use_10_year": True, "reviewed": True, "ordinary": "30000",
+                                  "capital_gain": "1000"})
+        # tests/test_form4972.py: this distribution's line 30 is 2,721.
+        self.assertEqual(float(r["form1040"]["16"]) - float(plain["form1040"]["16"]), 2721.0)
+
+
+class Form4952Election(unittest.TestCase):
+    """A Form 4952 line 4g election treats that much of the qualified dividends as investment
+    income taxed at ordinary rates: line 16 goes through the Schedule D Tax Worksheet, whose
+    line 6 is qualified dividends less (4g - 4e)."""
+
+    def run_return(self, **extra):
+        return form1040_from_data(filing_status="single", itemized=False,
+                                  lines=dict(ZERO, **{"1z": "100000", "3a": "10000", "3b": "10000",
+                                                      "12e": "15750", "25d": "0"}), **extra)
+
+    def test_election(self):
+        from taxora.form4952 import investment_interest
+        from taxora.individual_regular_tax import ordinary_tax, preferential_tax
+        line15 = 9425000  # 110,000 - 15,750, in cents
+        full = investment_interest(entries={"1": "12000", "4a": "10000", "4b": "10000",
+                                            "4g": "10000"}, reviewed=True)
+        r = self.run_return(form4952=full)
+        self.assertEqual(r["trace"]["line16_method"], "schedule_d_tax_worksheet")
+        self.assertEqual(r["form1040"]["16"], f"{ordinary_tax(line15, 'single')[0] / 100:.2f}")
+        part = investment_interest(entries={"1": "4000", "4a": "10000", "4b": "10000",
+                                            "4g": "4000"}, reviewed=True)
+        r = self.run_return(form4952=part)
+        self.assertEqual(r["form1040"]["16"],
+                         f"{preferential_tax(line15, 600000, 0, 'single')[0] / 100:.2f}")
+        plain = self.run_return()
+        self.assertLess(float(plain["form1040"]["16"]), float(r["form1040"]["16"]))
+
+
+class DualStatusReturn(unittest.TestCase):
+    """Pub. 519 (2025) chapter 6 restrictions on a dual-status Form 1040 (line 12c)."""
+
+    def run_return(self, status="single", **extra):
+        lines = dict(ZERO, **{"1z": "60000", "12e": "0", "25d": "0"})
+        lines.update(extra.pop("lines", {}))
+        return form1040_from_data(filing_status=status, itemized=False, lines=lines,
+                                  dual_status=True, **extra)
+
+    def test_no_standard_deduction_and_the_tax(self):
+        r = self.run_return()
+        self.assertEqual(r["form1040"]["15"], "60000.00")
+        with self.assertRaises(FromDataError):
+            self.run_return(lines={"12e": "15750"})
+
+    def test_refused_statuses_and_credits(self):
+        for status in ("mfj", "hoh"):
+            with self.assertRaises(FromDataError):
+                self.run_return(status)
+        with self.assertRaises(FromDataError):
+            self.run_return(overrides={"27a": "600"})

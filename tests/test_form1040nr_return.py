@@ -91,6 +91,18 @@ class Lines11bTo37(unittest.TestCase):
                          (D("20000.00"), D("1565.00"),
                           "qualified_dividends_capital_gain_tax_worksheet"))
 
+    def test_dual_status_return(self):
+        # Pub. 519 (2025) chapter 6: no standard deduction on a dual-status return, so the India
+        # student deduction is refused; otherwise the lines figure as usual.
+        no12 = {k: "0" for k in ZERO_LINES if k != "12"}
+        with self.assertRaisesRegex(ValueError, "dual-status"):
+            tax_lines(income=income("60000"), filing_status="single", lines=no12,
+                      india_student=True, dual_status=True)
+        plain = tax_lines(income=income("60000"), filing_status="single", lines=dict(ZERO_LINES))
+        dual = tax_lines(income=income("60000"), filing_status="single", lines=dict(ZERO_LINES),
+                         dual_status=True)
+        self.assertEqual(dual["16"], plain["16"])
+
     def test_india_student_standard_deduction(self):
         # i1040nr 2025 p. 20, Line 12: an eligible India student/apprentice enters the Form 1040
         # standard deduction for the filing status on line 12 instead of Schedule A.
@@ -207,3 +219,47 @@ class ScheduleNECDaysFromScheduleOI(unittest.TestCase):
                          schedule_oi={"line_1k": "0"})
         with self.assertRaisesRegex(ValueError, "Days"):
             schedule_nec(capital_rows=[{"d": "15000", "e": "10000"}])
+
+
+class EstateAndTrustTests(unittest.TestCase):
+    """Nonresident alien estates and trusts: line 13b and Tax Rate Schedule W (i1040nr 2025
+    Lines 13b and 16, Schedule W)."""
+
+    def test_other_trust_schedule_w(self):
+        # 20,000 less 1,000 deductions and the 100 exemption = 18,900;
+        # Schedule W: 3,777 + 37% x (18,900 - 15,650) = 3,777 + 1,202.50 = 4,979.50.
+        r = tax_lines(income=income("20000"), filing_status="other_trust",
+                      lines=dict(ZERO_LINES, **{"12": "1000"}))
+        self.assertEqual((r["13b"], r["14"], r["15"], r["16"]),
+                         (D("100.00"), D("1100.00"), D("18900.00"), D("4979.50")))
+        self.assertEqual(r["16_method"], "Tax Rate Schedule W")
+        self.assertEqual(r["24"], D("4979.50"))
+
+    def test_exemption_limited_to_effectively_connected_income(self):
+        r = tax_lines(income=income("400"), filing_status="decedent_estate",
+                      lines=dict(ZERO_LINES))
+        self.assertEqual((r["13b"], r["15"], r["16"]), (D("400.00"), D("0.00"), D("0.00")))
+        r = tax_lines(income=income("10000"), filing_status="qualified_disability_trust",
+                      lines=dict(ZERO_LINES, **{"13b": "5100"}))
+        # 10,000 - 5,100 = 4,900: 315 + 24% x 1,750 = 735.
+        self.assertEqual((r["13b"], r["16"]), (D("5100.00"), D("735.00")))
+
+    def test_qualified_dividends(self):
+        # 5,000 qualified dividends less the 100 exemption: 4,900 taxable. 3,250 at 0% and
+        # 1,650 at 15% = 247.50, less than 735 on Schedule W alone.
+        r = tax_lines(income=income("0", dividends="5000", eci_dividends="5000"),
+                      filing_status="other_trust", lines=dict(ZERO_LINES),
+                      eci_qualified_dividends="5000")
+        self.assertEqual((r["15"], r["16"]), (D("4900.00"), D("247.50")))
+
+    def test_refusals(self):
+        base = dict(income=income("10000"), filing_status="simple_trust", lines=dict(ZERO_LINES))
+        for kw, msg in ((dict(lines=dict(ZERO_LINES, **{"13c": "1"})), "individuals"),
+                        (dict(lines=dict(ZERO_LINES, **{"19": "1"})), "individuals"),
+                        (dict(lines=dict(ZERO_LINES, **{"13b": "600"})), "figured"),
+                        (dict(eci_net_capital_gain="1"), "Schedule D"),
+                        (dict(india_student=True), "individuals")):
+            args = dict(base)
+            args.update(kw)
+            with self.assertRaisesRegex(ValueError, msg):
+                tax_lines(**args)
