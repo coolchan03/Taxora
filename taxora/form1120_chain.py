@@ -136,6 +136,13 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
                                             line4_dividends=f"{page['4']:.2f}",
                                             nol_deduction=f"{nol:.2f}",
                                             section250_deduction=f"{form8993['section250_deduction']:.2f}")
+            ws = schedule_c["worksheet"]
+            if figure_nol and ws is not None and schedule_c["line22"] and (ws[8] is None or ws[21] is None):
+                # The section 246(b) worksheet then splits a limit (its 65% or 50% tier) between the
+                # dividends-received deductions and section 250, so each depends on the other through the
+                # NOL; the final section 250 regulations give no order.
+                raise refuse('Form 1120', '29a', "Figuring line 29a when the section 246(b) limit splits between "
+                             "dividends and section 250 isn't built.", 'Enter line 29a as a reviewed amount.')
         elif schedule_c["line22"]:
             raise refuse('Form 1120', '22', "Form 1120 Schedule C line 22 requires a computed Form 8993 workpaper.", 'Check the entry meets: a computed Form 8993 workpaper.')
         if schedule_c["line24"] != special:
@@ -144,12 +151,6 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
             raise refuse('Form 1120', '24', "Form 8993 line 24 must reconcile to Form 1120 line 30 plus Schedule C line 22.", 'Correct the entries so line 24 reconciles to Form 1120 line 30 plus Schedule C line 22.')
     elif form8993_inputs is not None:
         raise refuse('Form 1120', 'n/a', "Form 8993 calculation requires the Form 1120 Schedule C workpaper.", 'Check the entry meets: the Form 1120 Schedule C workpaper.')
-    if figure_nol and schedule_c is not None and form8993 is not None \
-            and schedule_c["worksheet"] is not None and schedule_c["worksheet"][8] is None:
-        # The section 246(b) worksheet then splits its limit between the dividends-received deductions and
-        # section 250, so each depends on the other through the NOL; final regulations give no order.
-        raise refuse('Form 1120', '29a', "Figuring line 29a when the section 246(b) limit splits between "
-                     "dividends and section 250 isn't built.", 'Enter line 29a as a reviewed amount.')
     nol_detail = _corporate_nol(l28, special, schedule_c["line22"] if schedule_c else Decimal("0.00"),
                                 amounts, nol_given=nol)
     if nol != nol_detail["deduction"]:

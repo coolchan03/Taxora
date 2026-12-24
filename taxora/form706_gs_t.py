@@ -106,7 +106,13 @@ def _termination_date(text):
 
 def _sum_items(items, key, label):
     total = ZERO
-    for item in items or []:
+    if items is None:
+        return total
+    if not isinstance(items, (list, tuple)):
+        raise ValueError(f"Form 706-GS(T) {label} items must be a list.")
+    for item in items:
+        if type(item) is not dict or key not in item or not str(item.get("description") or "").strip():
+            raise ValueError(f"Form 706-GS(T) each {label} item needs a description and {key}.")
         total += _money_value(item[key], label)
     return total
 
@@ -136,7 +142,8 @@ def schedule_a(*, termination_date, value_items, general_expenses=(), specific_e
         raise ValueError(f"Form 706-GS(T) unknown input: {', '.join(sorted(flags))}.")
     if additional_schedules:
         raise ValueError("Form 706-GS(T) additional Schedules A (Part I line 9, Part II line 13, "
-                         "Part III line 19, Part III line 6b) are not built; refused.")
+                         "Part III line 19) are not built; put every item in the one list. More than one Schedule A "
+                         "(line 6b) goes through form706gst_return.")
     _termination_date(termination_date)
     if not value_items:
         raise ValueError("Form 706-GS(T) Schedule A needs at least one property item in Part I line 7.")
@@ -212,28 +219,40 @@ def form706gst_return(*, schedules, payments="0.00", statements=None, **answers)
     for number, sched in enumerate(schedules, 1):
         if type(sched) is not dict or "payments" in sched:
             raise ValueError(f"Form 706-GS(T) Schedule A {number}: give its inputs as a dict, without payments.")
+        needed = {"termination_date", "value_items", "allocation_percent", "inclusion_ratio", "reviewed"}
+        if not needed <= set(sched):
+            raise ValueError(f"Form 706-GS(T) Schedule A {number} needs " + ", ".join(sorted(needed - set(sched))) + ".")
         alt = sched.get("alternate_valuation", False)
         if alt is True:
             items = sched.get("value_items") or []
-            if any(type(i) is not dict or "termination_value" not in i for i in items):
+            if not isinstance(items, (list, tuple)) or not items or any(
+                    type(i) is not dict or "termination_value" not in i or "description" not in i for i in items):
                 raise ValueError(f"Form 706-GS(T) Schedule A {number}: alternate valuation needs each item's "
                                  "termination_value to test the election.")
             plain = [{k: v for k, v in i.items() if k != "termination_value"} for i in items]
             at_term = [{"description": i["description"], "value": i["termination_value"]} for i in items]
             result = schedule_a(**{**sched, "value_items": plain})
             base_case = schedule_a(**{**sched, "value_items": at_term, "alternate_valuation": False})
-            electing.append((result, base_case))
+            electing.append((str(sched["termination_date"]), result, base_case))
         else:
             result = schedule_a(**sched)
         results.append(result)
-    if electing:
-        alt_value = sum((r["part1_line10"] for r, _ in electing), ZERO)
-        term_value = sum((b["part1_line10"] for _, b in electing), ZERO)
-        alt_tax = sum((r["part4_line28"] for r, _ in electing), ZERO)
-        term_tax = sum((b["part4_line28"] for _, b in electing), ZERO)
+    # i706gst--2025 Line 6: the election covers all terminations in the trust at the same time as, and as a
+    # result of, one death, and must lower both their total value and their total net GST tax.
+    dates = {d for d, _, _ in electing}
+    for sched, result in zip(schedules, results):
+        if str(sched["termination_date"]) in dates and not result["part1_answers"]["alternate_valuation"]:
+            raise ValueError("Form 706-GS(T) alternate valuation must cover every termination at that death; "
+                             "check line 6 on each of its Schedules A.")
+    for date in sorted(dates):
+        group = [(r, b) for d, r, b in electing if d == date]
+        alt_value = sum((r["part1_line10"] for r, _ in group), ZERO)
+        term_value = sum((b["part1_line10"] for _, b in group), ZERO)
+        alt_tax = sum((r["part4_line28"] for r, _ in group), ZERO)
+        term_tax = sum((b["part4_line28"] for _, b in group), ZERO)
         if not (alt_value < term_value and alt_tax < term_tax):
-            raise ValueError("Form 706-GS(T) alternate valuation must lower both the total value and the "
-                             "total GST tax of the terminations (i706gst--2025, Line 6); refused.")
+            raise ValueError(f"Form 706-GS(T) alternate valuation for the terminations on {date} must lower both "
+                             "their total value and total GST tax (i706gst--2025, Line 6); refused.")
     taxes = [r["part4_line28"] for r in results]
     lines6a = {f"6a{n}": taxes[n - 1] for n in range(1, min(6, len(taxes)) + 1)}
     line6b = sum(taxes[6:], ZERO)

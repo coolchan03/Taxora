@@ -164,3 +164,24 @@ class FormGSTReturnTests(unittest.TestCase):
             form706gst_return(schedules=[base(alternate_valuation=True, value_items=items)])
         with self.assertRaises(ValueError):
             form706gst_return(schedules=[base(alternate_valuation=True)])
+
+
+class FormGSTAuditTests(unittest.TestCase):
+    def test_alternate_valuation_tested_per_death(self):
+        up = [{"description": "Stock", "value": "1400000.00", "termination_value": "1500000.00"}]
+        down = [{"description": "Land", "value": "1600000.00", "termination_value": "1500000.00"}]
+        with self.assertRaises(ValueError):
+            form706gst_return(schedules=[base(alternate_valuation=True, value_items=up, termination_date="2025-03-01"),
+                                         base(alternate_valuation=True, value_items=down)])
+        with self.assertRaises(ValueError):  # a same-death schedule left without the election
+            form706gst_return(schedules=[base(alternate_valuation=True, value_items=up), base()])
+
+    def test_bad_inputs_raise_value_error(self):
+        for bad in (["x"], 5, [{"description": "A"}]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                schedule_a(**base(value_items=bad))
+        with self.assertRaises(ValueError):
+            schedule_a(**base(general_expenses="abc"))
+        sched = base(); del sched["reviewed"]
+        with self.assertRaises(ValueError):
+            form706gst_return(schedules=[sched])

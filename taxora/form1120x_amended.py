@@ -75,7 +75,7 @@ def amend(*, original, corrected, paid_with_original_line6="0", prior_overpaymen
                              f"Leave line {line} out of column (c) or enter the corrected return's amount.")
         corrected = {**corrected, **{k: str(v) for k, v in figured.items()}}
     for label, text in (("A", election_a), ("B", election_b)):
-        if text is not None and not str(text).strip():
+        if text is not None and (type(text) is not str or not text.strip()):
             raise refuse(FORM, label, f"Question {label} is Yes: identify the election.", "Name the election.")
     if type(carryback) is not bool:
         raise refuse(FORM, "Part II", "The carryback box is True or False.", "Check the box only for a carryback claim.")
@@ -102,7 +102,9 @@ def amend(*, original, corrected, paid_with_original_line6="0", prior_overpaymen
     cols = {k: {"a": a[k], "c": c[k], "b": c[k] - a[k]} for k in LINES}
     cols["3"] = {"a": a["1"] - a["2"], "c": c["1"] - c["2"]}
     cols["3"]["b"] = cols["3"]["c"] - cols["3"]["a"]
-    changed = [k for k in ("1", "2", "3", "4", *LINES[3:]) if cols[k]["b"] != 0]
+    cols["5d"] = {"a": a["5a"] + a["5b"] - a["5c"], "c": l5d}
+    cols["5d"]["b"] = cols["5d"]["c"] - cols["5d"]["a"]
+    changed = [k for k in ("1", "2", "3", "4", "5a", "5b", "5c", "5d", "5e", "5f", "5g") if cols[k]["b"] != 0]
     if explanations is not None:
         if type(explanations) is not dict or set(explanations) != set(changed) \
                 or any(not str(v).strip() for v in explanations.values()):

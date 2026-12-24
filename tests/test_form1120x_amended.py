@@ -69,3 +69,12 @@ class Form1120XReturnTests(unittest.TestCase):
             run(c={"4": "30000"}, refunded="10000", explanations={})
         with self.assertRaises(ValueError):
             run(election_b="  ")
+
+
+class Form1120XAuditTests(unittest.TestCase):
+    def test_election_must_be_text_and_line_5d_has_columns(self):
+        with self.assertRaises(ValueError):
+            run(election_a=False)
+        r = run(c={"5b": "45000", "4": "45000"})
+        self.assertEqual(r["columns"]["5d"], {"a": D("40000.00"), "c": D("45000.00"), "b": D("5000.00")})
+        self.assertIn("5d", r["changed_lines"])
