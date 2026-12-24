@@ -108,7 +108,7 @@ from that text with tests.
    the instructions' netting text was not readable, so netting is flagged for review.
 7. **K-1 codes without a read heading are refused, not guessed:** box 11 G, H, T-X; box 13 Q, T,
    U, AF-AJ; box 19 E-G; and codes that share a heading without their own caption (box 15 C, D, P,
-   AN, BD-BG; box 17 D, E; box 20 F, G, BA-BD).
+   AN, BD-BG; box 20 F, G, BA-BD). Box 17 D and E were added 2026-12-24 from the code list.
 
 8. **Schedule K line 20a and 20b (investment income and expenses).** CLOSED 2026-12-14 for the
     return path, updated 2026-12-17: 2025 i1065 p. 51 says line 20a is the investment income
@@ -258,7 +258,11 @@ from that text with tests.
     ATS copy, which asks 13b for Form 8964 counts; the final 2025 form and instructions (page 28)
     reserve 13b. CLOSED 2026-12-14: 13b is no longer asked, the rest of the wording was compared
     with the final form and matches, and the source now names the final form.
-31. **Schedule K lines 17d and 17e (oil, gas and geothermal AMT items) are refused.** i1065 lines
+31. **CLOSED 2026-12-24: Schedule K lines 17d and 17e are built.** `amt_items.oil_gas_geothermal`
+    gives each partner's separate oil and gas and geothermal amounts, which must add up to codes D
+    and E and make the partner's statement; the K-1 captions come from the 2025 i1065sk1 list of
+    codes. The amounts passed through in other boxes are still the preparer's statement. Earlier
+    note: **Schedule K lines 17d and 17e (oil, gas and geothermal AMT items) are refused.** i1065 lines
     17d-17e: each partner needs a statement with the amounts figured separately for oil and gas
     properties and for geothermal deposits, and items passed through in other boxes stay out of
     17d/17e. That statement isn't built, so nonzero 17d or 17e is refused. *Closes when:* the

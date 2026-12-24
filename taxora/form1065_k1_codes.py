@@ -5,7 +5,7 @@ for Schedule K-1 (Form 1065) (2025), https://www.irs.gov/instructions/i1065sk1
 (read 2026-12-14). Only codes whose heading text was read are listed. Codes
 that the instructions group under a shared heading without their own caption
 (box 11 codes G, H and T-X; box 13 codes Q, T, U and AF-AJ; box 15 codes C, D,
-P, AN and BD-BG; box 17 codes D and E; box 19 codes E-G; box 20 codes F, G and
+P, AN and BD-BG; box 19 codes E-G; box 20 codes F, G and
 BA-BD), are refused rather than guessed.
 
 Keys use Taxora's normalized form: box number followed by the code letter, for
@@ -128,6 +128,9 @@ CODE_CAPTIONS = {
         "A": "Post-1986 depreciation adjustment",
         "B": "Adjusted gain or loss",
         "C": "Depletion (other than oil & gas)",
+        # The instructions' list of codes (2025 i1065sk1, box 17) captions D and E on their own.
+        "D": "Oil, gas, & geothermal—gross income",
+        "E": "Oil, gas, & geothermal—deductions",
         "F": "Other AMT items",
     },
     "18": {

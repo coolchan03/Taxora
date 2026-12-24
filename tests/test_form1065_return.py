@@ -762,12 +762,29 @@ class AmtItems(unittest.TestCase):
     def test_rejected_inputs(self):
         for bad in (amt_items(f="-5"),                        # 17f without its type
                     amt_items(kind="Something"),              # a type with no 17f
-                    amt_items(**{"17D": "5"}),                # 17d/17e statement not built
+                    amt_items(**{"17D": "5"}),                # 17d without the oil and gas / geothermal split
                     {"entered_by": "preparer", "partners": {}}):
             q = return_input()
             q["amt_items"] = bad
             with self.subTest(bad=bad), self.assertRaises(WorkpaperError):
                 build(q)
+
+
+class OilGasGeothermal(unittest.TestCase):
+    # 2025 i1065 lines 17d and 17e: separate amounts for oil and gas properties and geothermal deposits.
+    def test_codes_d_and_e_with_their_statement(self):
+        q = return_input()
+        q["amt_items"] = amt_items(**{"17D": "500", "17E": "120"})
+        split = {"oil_gas": {"gross_income": "300", "deductions": "100"},
+                 "geothermal": {"gross_income": "200", "deductions": "20"}}
+        q["amt_items"]["oil_gas_geothermal"] = {"A": split, "B": split}
+        r = build(q)
+        k = r["forms"]["schedule_k"]["values"]
+        self.assertEqual((k["17d"], k["17e"]), (Decimal("1000"), Decimal("240")))
+        self.assertEqual(r["forms"]["amt_oil_gas_geothermal"]["A"]["geothermal"]["gross_income"], Decimal("200"))
+        q["amt_items"]["oil_gas_geothermal"]["B"] = dict(split, geothermal={"gross_income": "199", "deductions": "20"})
+        with self.assertRaisesRegex(WorkpaperError, "add up"):
+            build(q)
 
 
 class AmtDepreciation(unittest.TestCase):
