@@ -409,3 +409,26 @@ class Form4952Election(unittest.TestCase):
                          f"{preferential_tax(line15, 600000, 0, 'single')[0] / 100:.2f}")
         plain = self.run_return()
         self.assertLess(float(plain["form1040"]["16"]), float(r["form1040"]["16"]))
+
+
+class DualStatusReturn(unittest.TestCase):
+    """Pub. 519 (2025) chapter 6 restrictions on a dual-status Form 1040 (line 12c)."""
+
+    def run_return(self, status="single", **extra):
+        lines = dict(ZERO, **{"1z": "60000", "12e": "0", "25d": "0"})
+        lines.update(extra.pop("lines", {}))
+        return form1040_from_data(filing_status=status, itemized=False, lines=lines,
+                                  dual_status=True, **extra)
+
+    def test_no_standard_deduction_and_the_tax(self):
+        r = self.run_return()
+        self.assertEqual(r["form1040"]["15"], "60000.00")
+        with self.assertRaises(FromDataError):
+            self.run_return(lines={"12e": "15750"})
+
+    def test_refused_statuses_and_credits(self):
+        for status in ("mfj", "hoh"):
+            with self.assertRaises(FromDataError):
+                self.run_return(status)
+        with self.assertRaises(FromDataError):
+            self.run_return(overrides={"27a": "600"})

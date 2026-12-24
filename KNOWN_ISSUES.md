@@ -745,6 +745,13 @@ P5. **Schedules H, J and R (Form 1040), started 2026-12-24.** Schedule R (credit
     figured on ordinary rates (Tax Table rebuilt from each year's rate schedule, which matches every
     2024 table row) or entered with its method; line 10 and the other refigured lines are entered
     from Form 172 and each year's worksheets. Not built: the Form 172 carryback allocation itself.
+    Dual-status returns (Pub. 519 2025 chapter 6), 2026-12-24: the deductions workpaper takes
+    `dual_status_alien` (Form 1040 line 12c: standard deduction zero; joint and head of household
+    refused); `form1040_from_data(dual_status=True)` refuses the standard deduction, a joint or
+    head-of-household return, the EIC, education credits and Schedule R; `form1040nr_return.tax_lines
+    (dual_status=True)` refuses the India student standard deduction. Not built: where the
+    nonresident period's 30% tax goes on a Form 1040 dual-status return (no 2025 text found that
+    places it), so that statement's tax isn't added; the 1040-NR side already takes Schedule NEC.
 
 ## Estate and gift track (2026-12-17)
 E-1. **Form 709 Schedule A Part 4 (gifts to non-spouse donees) is built** in `taxora/form709_schedule_a_part4.py` (lines 1-3, 8-11; 7 tests), feeding Part II (`taxora/form709_tax.py`). Verified against f709--2025 and i709--2025 (annual exclusion $19,000; credit 5,541,800; exclusion 13,990,000; Table for Computing Gift Tax matches the printed table). Open: marital deduction (lines 4-6, unlimited spouse rules), charitable deduction (line 7), split gifts, QTIP, GST tax (Schedule D; line 10 must be 0), Schedule B prior periods, Schedule C/D, and the printed form.

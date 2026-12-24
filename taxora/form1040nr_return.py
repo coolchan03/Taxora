@@ -114,7 +114,7 @@ def schedule_nec(*, rows=None, column_d_rate=None, social_security_benefits="0.0
 
 def tax_lines(*, income, filing_status, lines, nec=None, eci_qualified_dividends="0.00",
               eci_net_capital_gain="0.00", line35a="0.00", line36="0.00", schedule_a=None,
-              india_student=False):
+              india_student=False, dual_status=False):
     """Lines 11b-37 for an individual.
 
     income: a taxora.form1040nr_chain.compute_income result (line 11a).
@@ -124,7 +124,15 @@ def tax_lines(*, income, filing_status, lines, nec=None, eci_qualified_dividends
     india_student: True for an eligible student or business apprentice under Article 21(2) of the
         U.S.-India treaty; line 12 is the 2025 Form 1040 standard deduction for the filing status
         (i1040nr 2025, Line 12). Cannot be combined with Schedule A or an entered line 12.
+    dual_status: True for a dual-status return (nonresident at the end of the year; Pub. 519 2025
+        chapter 6). The standard deduction isn't allowed, so india_student is refused; the
+        resident period's income is entered with the rest. Not for an estate or trust.
     """
+    if type(dual_status) is not bool:
+        raise ValueError("dual_status must be True or False.")
+    if dual_status and (india_student or filing_status in ESTATE_TRUST):
+        raise ValueError("A dual-status return can't take the standard deduction (Pub. 519 chapter 6), "
+                         "and dual status is for individuals only; refused.")
     if filing_status in ESTATE_TRUST:
         return _estate_trust_tax_lines(income=income, entity_type=filing_status, lines=lines,
                                        nec=nec, eci_qualified_dividends=eci_qualified_dividends,

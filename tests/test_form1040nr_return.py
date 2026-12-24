@@ -91,6 +91,18 @@ class Lines11bTo37(unittest.TestCase):
                          (D("20000.00"), D("1565.00"),
                           "qualified_dividends_capital_gain_tax_worksheet"))
 
+    def test_dual_status_return(self):
+        # Pub. 519 (2025) chapter 6: no standard deduction on a dual-status return, so the India
+        # student deduction is refused; otherwise the lines figure as usual.
+        no12 = {k: "0" for k in ZERO_LINES if k != "12"}
+        with self.assertRaisesRegex(ValueError, "dual-status"):
+            tax_lines(income=income("60000"), filing_status="single", lines=no12,
+                      india_student=True, dual_status=True)
+        plain = tax_lines(income=income("60000"), filing_status="single", lines=dict(ZERO_LINES))
+        dual = tax_lines(income=income("60000"), filing_status="single", lines=dict(ZERO_LINES),
+                         dual_status=True)
+        self.assertEqual(dual["16"], plain["16"])
+
     def test_india_student_standard_deduction(self):
         # i1040nr 2025 p. 20, Line 12: an eligible India student/apprentice enters the Form 1040
         # standard deduction for the filing status on line 12 instead of Schedule A.

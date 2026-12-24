@@ -138,8 +138,27 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                        education=None, child_credits=None, eic=None, overrides=None, schedule_c=None,
                        schedule_se=None, schedule3a=None, elderly_disabled=None, household=None,
                        child_income=None, lump_sum=None, kiddie_tax=None, form4952=None,
-                       tax_year=2025):
+                       dual_status=False, tax_year=2025):
     _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
+    # Dual-status return (resident at the end of the year; Pub. 519 2025 chapter 6, Form 1040
+    # line 12c): no standard deduction, no joint return or head of household, and no EIC,
+    # education credits or credit for the elderly or disabled. The nonresident period's income that
+    # isn't effectively connected goes on the attached statement (Form 1040-NR); its 30% tax isn't
+    # placed on this return here.
+    _need(type(dual_status) is bool, "dual_status is True or False.")
+    if dual_status:
+        _need(filing_status not in ("mfj", "hoh"),
+              "A dual-status alien can't file a joint return or as head of household (Pub. 519 chapter 6).")
+        _need(itemized or _c(str((lines if type(lines) is dict else {}).get("12e", "0"))) == 0,
+              "A dual-status alien's standard deduction is zero (line 12c); itemize or enter 0 on line 12e.")
+        _need(eic is None and education is None and elderly_disabled is None,
+              "A dual-status alien can't claim the EIC, education credits or the credit for the elderly "
+              "or disabled (Pub. 519 chapter 6).")
+        _s3 = schedule3 or {}
+        _need(not _c(str((overrides or {}).get("27a", "0")), True) and not _c(str(_s3.get("3", "0")), True)
+              and not _c(str(_s3.get("6d", "0")), True),
+              "A dual-status alien can't claim the EIC, education credits or the credit for the elderly "
+              "or disabled (Pub. 519 chapter 6).")
     _need(type(itemized) is bool, "Say whether the return itemizes (itemized True or False).")
     _need(type(tax_year) is int and tax_year in (2024, 2025, 2026), "Tax year must be 2024, 2025 or 2026.")
     _need(schedule3a is None or tax_year == 2026, "Schedule 3-A is a 2026 schedule; leave schedule3a out.")
