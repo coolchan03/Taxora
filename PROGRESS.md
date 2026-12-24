@@ -2117,4 +2117,8 @@ Where to pick up:
   (sha256 eee9ff3b...6279a), read 2026-12-24.
 - Test changes: tests/test_form8986.py Form 8985 test now also expects item D (summary) checked;
   all other changes are new tests or added assertions.
+- Later on 2026-12-24: Schedules K-2/K-3 Parts VII (Section 2), VIII, IX, XI and XII line 6 added and
+  joined to the Form 1065 return. Full suite after the work: 22 failed, 6,121 passed, 680 skipped,
+  25 collection errors; the only difference from the baseline is two refusal-audit tests that now
+  pass. docs/REFUSAL_AUDIT.md regenerated (it was already stale on the merged branch).
 
