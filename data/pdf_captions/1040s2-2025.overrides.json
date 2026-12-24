@@ -1,0 +1,29 @@
+{
+ "note": "Hand-written from the rendered 2025 form; see 1040-2025.overrides.json.",
+ "captions": {
+  "p1:w1": "Name(s) shown on Form 1040, 1040-SR or 1040-NR",
+  "p1:w2": "Your social security number",
+  "p1:cb1": "Line 1e: excessive payments (i) Line 1a",
+  "p1:cb2": "Line 1e: excessive payments (ii) Line 1c",
+  "p1:cb3": "Line 1e: excessive payments (iii) Line 1d",
+  "p1:cb4": "Line 1e: excessive payments (iv) Line 2a",
+  "p1:cb5": "Line 1f: 20% EP (i) Line 1a",
+  "p1:cb6": "Line 1f: 20% EP (ii) Line 1c",
+  "p1:cb7": "Line 1f: 20% EP (iii) Line 1d",
+  "p1:cb8": "Line 1f: 20% EP (iv) Line 2a",
+  "p1:w3": "Line 1y: other additions to tax, list type",
+  "p1:w4": "Line 3: add lines 1z and 2",
+  "p1:cb9": "Line 4: exemption from SE tax - 1 Form 4361",
+  "p1:cb10": "Line 4: exemption from SE tax - 2 Form 4029",
+  "p1:cb11": "Line 4: exemption from SE tax - 3 other",
+  "p1:w5": "Line 4: other exemption, describe",
+  "p1:cb12": "Line 8: additional tax on IRAs or other tax-favored accounts not required (Form 5329 not required)",
+  "p2:w1": "Line 17a: recapture of other credits, list type, form number and amount",
+  "p2:w2": "Line 17z: any other taxes, list type",
+  "p1:1e": "Excessive payments (EP) from Form 4255",
+  "p1:1f": "20% EP from Form 4255",
+  "p1:1y": "Other additions to tax (see instructions)",
+  "p1:4": "Self-employment tax. Attach Schedule SE",
+  "p1:8": "Additional tax on IRAs or other tax-favored accounts. Attach Form 5329 if required"
+ }
+}

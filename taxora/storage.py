@@ -1,7 +1,9 @@
-"""Transactional, synthetic-only client storage for Taxora's foundation.
+"""Transactional single-file client storage (.taxora) for Taxora.
 
-Amounts are exact decimal strings. This backend provides no encryption;
-production taxpayer data is intentionally not supported.
+Amounts are exact decimal strings. This backend provides no encryption (planned for v1.1).
+A client holding real taxpayer data must be created with synthetic=False and
+acknowledge_unencrypted=True, which records that the owner accepted the unencrypted file.
+Schema version 2 adds a persisted, hash-chained audit log; version 1 files are migrated on open.
 """
 from __future__ import annotations
 
@@ -11,13 +13,16 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import sqlite3
 from uuid import UUID, uuid4
 
-APPLICATION_ID = 0x5441584F
-SCHEMA_VERSION = 1
+from taxora.audit_history import AuditLog, AuditEntry, AuditError, _digest as _audit_digest
 
-_SCHEMA = {
+APPLICATION_ID = 0x5441584F
+SCHEMA_VERSION = 2
+
+_SCHEMA_V1 = {
     "client": """CREATE TABLE client (
         singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
         client_id TEXT NOT NULL UNIQUE,
@@ -45,6 +50,19 @@ _SCHEMA = {
         digest TEXT NOT NULL CHECK (length(digest) = 64),
         saved_at TEXT NOT NULL,
         PRIMARY KEY (tax_year, revision)
+    )""",
+}
+_SCHEMA = {
+    **_SCHEMA_V1,
+    "client": _SCHEMA_V1["client"].replace("CHECK (synthetic = 1)", "CHECK (synthetic IN (0, 1))"),
+    "audit_log": """CREATE TABLE audit_log (
+        sequence INTEGER PRIMARY KEY CHECK (sequence > 0),
+        actor TEXT NOT NULL,
+        action TEXT NOT NULL,
+        detail TEXT NOT NULL,
+        previous_hash TEXT NOT NULL CHECK (length(previous_hash) = 64),
+        entry_hash TEXT NOT NULL CHECK (length(entry_hash) = 64),
+        at TEXT NOT NULL
     )""",
 }
 _EDITABLE = frozenset({"client_code", "display_name", "preparer", "reviewer"})
@@ -202,6 +220,20 @@ def _connection(path: Path) -> sqlite3.Connection:
         raise
 
 
+def _connection_readonly(path: Path) -> sqlite3.Connection:
+    db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=5.0,
+                         isolation_level=None,
+                         autocommit=sqlite3.LEGACY_TRANSACTION_CONTROL)
+    try:
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA trusted_schema=OFF")
+        db.execute("PRAGMA foreign_keys=ON")
+        return db
+    except BaseException:
+        db.close()
+        raise
+
+
 def _configure(db: sqlite3.Connection) -> None:
     mode = db.execute("PRAGMA journal_mode=DELETE").fetchone()[0]
     if mode.lower() != "delete":
@@ -253,6 +285,47 @@ def _record_leaves(value, prefix, paths):
             paths.append(path)
 
 
+def _append_audit(db, actor, action, detail):
+    """Append one hash-chained entry inside the caller's transaction."""
+    if not actor or not actor.strip() or not action or not action.strip():
+        raise AuditError("Audit entries need an actor and an action.")
+    last = db.execute("SELECT sequence, entry_hash FROM audit_log ORDER BY sequence DESC LIMIT 1").fetchone()
+    previous = last[1] if last is not None else AuditLog.GENESIS
+    seq = (last[0] if last is not None else 0) + 1
+    entry = AuditEntry(seq, actor, action, detail, previous, _audit_digest(seq, actor, action, detail, previous))
+    db.execute("INSERT INTO audit_log (sequence,actor,action,detail,previous_hash,entry_hash,at) VALUES (?,?,?,?,?,?,?)",
+               (entry.sequence, entry.actor, entry.action, entry.detail, entry.previous_hash, entry.entry_hash, _now()))
+    return entry
+
+
+def _migrate_v1(db):
+    """Upgrade a version 1 file in place: relax the synthetic check and add the audit log."""
+    if db.execute("PRAGMA application_id").fetchone()[0] != APPLICATION_ID:
+        return
+    if db.execute("PRAGMA user_version").fetchone()[0] != 1:
+        return
+    objects = {r["name"]: r for r in db.execute(
+        "SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'")}
+    if set(objects) != set(_SCHEMA_V1) or any(
+            objects[n]["type"] != "table" or "".join(objects[n]["sql"].split()) != "".join(st.split())
+            for n, st in _SCHEMA_V1.items()):
+        raise InvalidStoreError("Unexpected or incomplete client schema.")
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("ALTER TABLE client RENAME TO client_v1")
+        db.execute(_SCHEMA["client"])
+        db.execute("INSERT INTO client SELECT * FROM client_v1")
+        db.execute("DROP TABLE client_v1")
+        db.execute(_SCHEMA["audit_log"])
+        _append_audit(db, "system", "migrate_schema", "version 1 to 2")
+        db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+        db.execute("COMMIT")
+    except BaseException:
+        if db.in_transaction:
+            db.execute("ROLLBACK")
+        raise
+
+
 class ClientStore:
     """A single synthetic client's transactional, versioned SQLite store."""
 
@@ -261,8 +334,14 @@ class ClientStore:
         self._db = None
         if not self.path.is_file():
             raise FileNotFoundError(self.path)
+        with self.path.open("rb") as handle:
+            if handle.read(4) in (b"TXEN", b"TXBK", b"TXBA"):
+                raise InvalidStoreError(
+                    "This file is encrypted or is a backup archive; it cannot be opened as a plain client file. "
+                    "Use the password with taxora.encrypted_storage (or --decrypt-client).")
         try:
             self._db = _connection(self.path)
+            _migrate_v1(self._db)
             with self._transaction(write=False):
                 self._validate()
             _configure(self._db)
@@ -276,12 +355,43 @@ class ClientStore:
             raise
 
     @classmethod
+    def open_readonly(cls, path):
+        """Open a .taxora client file for reading only. Never migrates or writes."""
+        store = cls.__new__(cls)
+        store.path = _path(path)
+        store._db = None
+        if not store.path.is_file():
+            raise FileNotFoundError(store.path)
+        try:
+            store._db = _connection_readonly(store.path)
+            version = store._db.execute("PRAGMA user_version").fetchone()[0]
+            if version != SCHEMA_VERSION:
+                raise InvalidStoreError(
+                    "The client schema version is not supported for read-only import.")
+            with store._transaction(write=False):
+                store._validate()
+            return store
+        except BaseException as exc:
+            store.close()
+            if isinstance(exc, InvalidStoreError):
+                raise
+            corrupt = isinstance(exc, sqlite3.DatabaseError) and (
+                getattr(exc, "sqlite_errorcode", 0) & 0xFF
+            ) in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB)
+            if corrupt or isinstance(exc, (ValueError, TypeError)):
+                raise InvalidStoreError("Unsupported or malformed .taxora client file.") from exc
+            raise
+
+    @classmethod
     def create(cls, path, *, client_number: str, client_code: str,
-               display_name: str, entity_type: str, synthetic: bool = True):
-        if synthetic is not True:
+               display_name: str, entity_type: str, synthetic: bool = True,
+               acknowledge_unencrypted: bool = False):
+        if type(synthetic) is not bool:
+            raise ValueError("synthetic must be true or false.")
+        if synthetic is False and acknowledge_unencrypted is not True:
             raise ValueError(
-                "Only synthetic development data is supported. Real taxpayer storage "
-                "requires reviewed encryption and access controls."
+                "A client with real taxpayer data is stored unencrypted in version 1; "
+                "pass acknowledge_unencrypted=True to accept that."
             )
         values = [_text(value, key) for key, value in (
             ("client_number", client_number), ("client_code", client_code),
@@ -302,9 +412,11 @@ class ClientStore:
             db.execute(
                 "INSERT INTO client (singleton,client_id,client_number,client_code,"
                 "display_name,entity_type,preparer,reviewer,synthetic,created_at,updated_at) "
-                "VALUES (1,?,?,?,?,?,'','',1,?,?)",
-                (str(uuid4()), *values, stamp, stamp),
+                "VALUES (1,?,?,?,?,?,'','',?,?,?)",
+                (str(uuid4()), *values, 1 if synthetic else 0, stamp, stamp),
             )
+            _append_audit(db, "system", "create_client",
+                          "synthetic" if synthetic else "real data, unencrypted file acknowledged")
             db.execute("COMMIT")
             db.close()
             db = None
@@ -347,7 +459,7 @@ class ClientStore:
         for name, statement in _SCHEMA.items():
             row = actual[name]
             if row["type"] != "table" or "".join(row["sql"].split()) != "".join(statement.split()):
-                raise InvalidStoreError("The client schema definition does not match version 1.")
+                raise InvalidStoreError("The client schema definition does not match version 2.")
         if db.execute("PRAGMA quick_check").fetchall()[0][0] != "ok":
             raise InvalidStoreError("SQLite integrity validation failed.")
         if db.execute("PRAGMA foreign_key_check").fetchone() is not None:
@@ -356,7 +468,7 @@ class ClientStore:
         if len(clients) != 1:
             raise InvalidStoreError("The client file must have exactly one client.")
         client = dict(clients[0])
-        if (client["singleton"] != 1 or client["synthetic"] != 1
+        if (client["singleton"] != 1 or client["synthetic"] not in (0, 1)
                 or str(UUID(client["client_id"])) != client["client_id"]):
             raise InvalidStoreError("Invalid permanent identity or synthetic-data marker.")
         for field in ("client_number", "client_code", "display_name", "entity_type"):
@@ -365,6 +477,12 @@ class ClientStore:
             _text(client[field], field, required=False)
         _timestamp(client["created_at"])
         _timestamp(client["updated_at"])
+        log = AuditLog()
+        for row in db.execute("SELECT * FROM audit_log ORDER BY sequence"):
+            log.entries.append(AuditEntry(row["sequence"], row["actor"], row["action"], row["detail"],
+                                          row["previous_hash"], row["entry_hash"]))
+        if not log.verify():
+            raise InvalidStoreError("The audit log hash chain is broken.")
         for row in db.execute("SELECT * FROM drafts ORDER BY tax_year"):
             current = _snapshot(row)
             history = db.execute(
@@ -390,6 +508,7 @@ class ClientStore:
         return result
 
     def update_client(self, **changes) -> dict:
+        actor = changes.pop("_actor", None)
         if not set(changes) <= _EDITABLE:
             raise ValueError("Only client_code, display_name, preparer, and reviewer may be updated.")
         for field, value in changes.items():
@@ -401,6 +520,9 @@ class ClientStore:
             assignments = ",".join(f"{column}=?" for column in columns)
             db.execute(f"UPDATE client SET {assignments},updated_at=? WHERE singleton=1",
                        (*[changes[column] for column in columns], _now()))
+            who = _text(actor, "actor").strip() if actor is not None else (
+                db.execute("SELECT preparer FROM client").fetchone()[0] or "unknown")
+            _append_audit(db, who, "update_client", ",".join(columns))
             return self.client
 
     def _get(self, tax_year):
@@ -417,13 +539,26 @@ class ClientStore:
             "SELECT tax_year FROM drafts ORDER BY tax_year"
         )]
 
+    def audit_entries(self) -> list[dict]:
+        return [dict(r) for r in self._ensure_open().execute("SELECT * FROM audit_log ORDER BY sequence")]
+
+    def record_audit(self, actor: str, action: str, detail: str = "") -> dict:
+        """Append an audit entry (open, print, export, review ...) for this client."""
+        try:
+            with self._transaction():
+                entry = _append_audit(self._db, actor, action, detail)
+        except AuditError as exc:
+            raise ValueError(str(exc)) from None
+        return {"sequence": entry.sequence, "entry_hash": entry.entry_hash}
+
     def history(self, tax_year: int) -> list[dict]:
         year = _year(tax_year)
         return [_snapshot(row) for row in self._ensure_open().execute(
             "SELECT * FROM draft_history WHERE tax_year=? ORDER BY revision", (year,)
         )]
 
-    def _save(self, tax_year, encoded, digest, expected_revision):
+    def _save(self, tax_year, encoded, digest, expected_revision, *,
+              action="save_draft", note="", actor=None):
         db = self._ensure_open()
         row = db.execute("SELECT revision FROM drafts WHERE tax_year=?", (tax_year,)).fetchone()
         actual = row[0] if row is not None else 0
@@ -442,14 +577,81 @@ class ClientStore:
             "INSERT INTO draft_history (tax_year,revision,data_json,digest,saved_at) "
             "VALUES (?,?,?,?,?)", values,
         )
+        who = _text(actor, "actor").strip() if actor is not None else (
+            db.execute("SELECT preparer FROM client").fetchone()[0] or "unknown")
+        detail = f"year {tax_year} revision {revision} digest {digest}" + note
+        _append_audit(db, who, action, detail)
         return {"tax_year": tax_year, "revision": revision, "data": json.loads(encoded),
                 "digest": digest, "saved_at": stamp}
 
-    def save_draft(self, tax_year: int, data: dict, *, expected_revision: int) -> dict:
+    def save_draft(self, tax_year: int, data: dict, *, expected_revision: int, actor=None) -> dict:
         year, revision = _year(tax_year), _revision(expected_revision)
+        if actor is not None:
+            _text(actor, "actor")
         encoded, digest = _canonical(data)
         with self._transaction():
-            return self._save(year, encoded, digest, revision)
+            return self._save(year, encoded, digest, revision, actor=actor)
+
+    def autosave_draft(self, tax_year: int, data: dict, *, expected_revision: int, actor=None) -> dict:
+        """Save a draft snapshot flagged as an autosave.
+
+        Autosave uses the same revision check as an explicit save: a stale
+        expected_revision raises VersionConflict and never overwrites a newer
+        edit. All-or-nothing history and audit entries roll back on failure.
+        """
+        year, revision = _year(tax_year), _revision(expected_revision)
+        if actor is not None:
+            _text(actor, "actor")
+        encoded, digest = _canonical(data)
+        with self._transaction():
+            return self._save(year, encoded, digest, revision, action="autosave_draft", actor=actor)
+
+    def get_revision(self, tax_year: int, revision: int) -> dict:
+        """Return the recorded snapshot for one historical revision."""
+        year, number = _year(tax_year), _revision(revision)
+        if number < 1:
+            raise ValueError("Revision numbers start at one.")
+        row = self._ensure_open().execute(
+            "SELECT * FROM draft_history WHERE tax_year=? AND revision=?", (year, number)
+        ).fetchone()
+        if row is None:
+            raise ValueError(f"Tax year {year} has no revision {number}.")
+        return _snapshot(row)
+
+    def restore_revision(self, tax_year: int, revision: int, *, expected_revision: int, actor=None) -> dict:
+        """Restore an older revision as a new revision; no history is removed."""
+        year = _year(tax_year)
+        expected = _revision(expected_revision)
+        if actor is not None:
+            _text(actor, "actor")
+        old = self.get_revision(year, revision)
+        encoded, digest = _canonical(old["data"])
+        with self._transaction():
+            return self._save(
+                year, encoded, digest, expected, action="restore_revision",
+                note=f" restored_from {old['revision']}", actor=actor,
+            )
+
+    def revision_history(self, tax_year: int) -> list[dict]:
+        """List revision metadata (no data payload) with the audit action."""
+        year = _year(tax_year)
+        db = self._ensure_open()
+        actions = {}
+        pattern = re.compile(r"^year (\d+) revision (\d+) digest ([0-9a-f]{64})(?: |$)")
+        for row in db.execute(
+                "SELECT action, detail FROM audit_log "
+                "WHERE action IN ('save_draft','autosave_draft','restore_revision') ORDER BY sequence"):
+            match = pattern.match(row["detail"])
+            if match is not None:
+                actions[(int(match.group(1)), int(match.group(2)), match.group(3))] = row["action"]
+        rows = db.execute(
+            "SELECT tax_year, revision, digest, saved_at FROM draft_history "
+            "WHERE tax_year=? ORDER BY revision", (year,)
+        ).fetchall()
+        return [{"tax_year": row["tax_year"], "revision": row["revision"],
+                 "digest": row["digest"], "saved_at": row["saved_at"],
+                 "action": actions.get((row["tax_year"], row["revision"], row["digest"]), "saved")}
+                for row in rows]
 
     def transfer_identity(self, source_year: int, target_year: int,
                           *, expected_revision: int = 0) -> dict:

@@ -111,6 +111,19 @@ class ScheduleAArithmetic(unittest.TestCase):
         r=run(fixture(expenses=[expense("medical","12000"),expense("state_income","15000"),expense("real_estate","12000"),expense("cash_charity60","8000"),expense("investment_interest_allowed","1000")],mortgages=[loan(balance="1000000",interest="40000")]))
         self.assertEqual(r["line_candidates"]["17"],"70500.00")
         self.assertFalse(r["can_file"])
+    def test_casualty_loss_line16_from_form4684_section_b(self):
+        from decimal import Decimal
+        from taxora.form4684_section_b import casualty, part2
+        loss=casualty([dict(basis="2000", totally_destroyed=True, held="short", kind="income_producing",
+                            reimbursement="0", fmv_before="0", fmv_after="0", reviewed=True)])
+        b=part2([loss])
+        a,p=fixture("100000",expenses=[expense("state_income","5000")])
+        r=calculate(a,p,pins(a,p),casualty_loss=b)
+        self.assertEqual((r["line_candidates"]["7"],r["line_candidates"]["16"],r["line_candidates"]["17"]),
+                         ("5000.00","2000.00","7000.00"))
+        self.assertEqual(r["casualty_loss_line16"],"2000.00")
+        for raw in ({"to_schedule_a_line_16":Decimal("-1")},{"to_schedule_a_line_16":Decimal("1.005")},{"x":"1"}):
+            with self.assertRaises(WorkpaperError):calculate(a,p,pins(a,p),casualty_loss=raw)
     def test_no_input_mutation(self):
         f=fixture();before=copy.deepcopy(f);run(f);self.assertEqual(f,before)
 

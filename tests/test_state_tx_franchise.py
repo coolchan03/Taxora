@@ -1,5 +1,7 @@
+import os
 import unittest
 from decimal import Decimal
+from unittest import mock
 
 from taxora.state_tx_franchise import (
     TxFranchiseError,
@@ -13,6 +15,7 @@ from taxora.state_tx_franchise import (
     compute_tx_credit_claims,
     FORM_05_160_SOURCE,
     compute_tx_item28,
+    compute_tx_item17,
     FORM_05_914_SOURCE,
 )
 
@@ -288,6 +291,90 @@ class TxItem28Tests(unittest.TestCase):
     def test_2025_franchise_instruction_source_hash_pin(self):
         self.assertEqual(FORM_05_914_SOURCE[0], "references/state-local/US-TX/2025/05-914.pdf")
         self.assertEqual(FORM_05_914_SOURCE[1], "d0066e19c5b180f22687737796209e80b51bd06c73c375f6f59c2c828a7a7f09")
+
+
+# Base for Item 17 hand checks: revenue 3,000,000, six people paid 2,650,000 in total (the cap
+# applies to none of them), so revenue less compensation = 350,000, the lowest margin option.
+# Item 17 then moves compensation and therefore the margin and the tax at 0.75%.
+_ITEM17_PEOPLE = {"a": Decimal("450000"), "b": Decimal("450000"), "c": Decimal("450000"),
+                  "d": Decimal("450000"), "e": Decimal("450000"), "f": Decimal("400000")}
+
+
+class TxItem17Tests(unittest.TestCase):
+    def test_item17_is_signed_sum_of_three_categories(self):
+        self.assertEqual(compute_tx_item17(active_duty=Decimal("20000"), aerospace=Decimal("5000"),
+                                           undocumented_worker=Decimal("50000")), Decimal("-25000"))
+
+    def test_no_item17_inputs_gives_zero(self):
+        self.assertEqual(compute_tx_item17(), Decimal("0"))
+
+    def test_base_margin_without_item17(self):
+        result = _calc(compensation_by_person=_ITEM17_PEOPLE)
+        self.assertEqual(result["margin"], Decimal("350000.00"))
+        self.assertEqual(result["tax"], Decimal("2625.00"))  # 350,000 x 0.75%
+
+    def test_active_duty_adds_to_compensation_and_lowers_margin(self):
+        # Compensation 2,650,000 + 20,000 = 2,670,000; revenue less = 330,000; tax 2,475.00
+        result = _calc(compensation_by_person=_ITEM17_PEOPLE,
+                       compensation_other={"active_duty": Decimal("20000")})
+        self.assertEqual(result["margin"], Decimal("330000.00"))
+        self.assertEqual(result["tax"], Decimal("2475.00"))
+
+    def test_undocumented_worker_reduces_compensation_and_raises_margin(self):
+        # Compensation 2,650,000 - 50,000 = 2,600,000; revenue less = 400,000; tax 3,000.00
+        result = _calc(compensation_by_person=_ITEM17_PEOPLE,
+                       compensation_other={"undocumented_worker": Decimal("50000")})
+        self.assertEqual(result["margin"], Decimal("400000.00"))
+        self.assertEqual(result["tax"], Decimal("3000.00"))
+
+    def test_three_categories_offset_each_other(self):
+        # Item 17 = 20,000 + 5,000 - 50,000 = -25,000; compensation 2,625,000; margin 375,000; tax 2,812.50
+        result = _calc(compensation_by_person=_ITEM17_PEOPLE,
+                       compensation_other={"active_duty": Decimal("20000"), "aerospace": Decimal("5000"),
+                                           "undocumented_worker": Decimal("50000")})
+        self.assertEqual(result["margin"], Decimal("375000.00"))
+        self.assertEqual(result["tax"], Decimal("2812.50"))
+
+    def test_item17_applies_after_apportionment(self):
+        # Half Texas receipts: factor 0.5; margin 330,000 x 0.5 = 165,000; tax 1,237.50
+        result = _calc(compensation_by_person=_ITEM17_PEOPLE, tx_gross_receipts=Decimal("1500000"),
+                       compensation_other={"active_duty": Decimal("20000")})
+        self.assertEqual(result["apportionment_factor"], Decimal("0.5000"))
+        self.assertEqual(result["apportioned_margin_item27"], Decimal("165000.00"))
+        self.assertEqual(result["tax"], Decimal("1237.50"))
+
+    def test_item17_alone_creates_compensation_deduction(self):
+        # No per-person pay; active duty 2,000,000 gives revenue less compensation = 1,000,000,
+        # which is the lowest option; tax 7,500.00
+        result = _calc(compensation_other={"active_duty": Decimal("2000000")})
+        self.assertEqual(result["margin"], Decimal("1000000.00"))
+        self.assertEqual(result["tax"], Decimal("7500.00"))
+
+    def test_negative_category_amount_refused(self):
+        with self.assertRaises(TxFranchiseError):
+            compute_tx_item17(undocumented_worker=Decimal("-1"))
+        with self.assertRaises(TxFranchiseError):
+            _calc(compensation_other={"active_duty": Decimal("-1")})
+
+    def test_unknown_category_and_float_refused(self):
+        with self.assertRaises(TxFranchiseError):
+            _calc(compensation_other={"bonus": Decimal("1")})
+        with self.assertRaises(TxFranchiseError):
+            _calc(compensation_other={"active_duty": 1.0})
+        with self.assertRaises(TxFranchiseError):
+            _calc(compensation_other=[Decimal("1")])
+
+    def test_ez_computation_rejects_item17(self):
+        with self.assertRaises(TxFranchiseError):
+            _calc(ez=True, compensation_other={"active_duty": Decimal("1")})
+
+    def test_item17_refused_when_states_switch_is_off(self):
+        env = dict(os.environ)
+        env.pop("TAXORA_STATES", None)
+        with mock.patch.dict(os.environ, env, clear=True):
+            with self.assertRaises(ValueError) as ctx:
+                compute_tx_item17(active_duty=Decimal("1"))
+        self.assertIn("TX state workpaper is not active", str(ctx.exception))
 
 
 if __name__ == "__main__":

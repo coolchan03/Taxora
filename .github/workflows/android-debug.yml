@@ -1,0 +1,144 @@
+name: Build Android debug APK
+
+# Builds and unit-tests the Compose Android app, verifies the debug APK with
+# aapt, uploads it as an artifact, and publishes it to a prerelease.
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Prerelease tag for the debug APK"
+        required: false
+        default: "android-debug-v1.0.2"
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android-debug.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag || 'android-debug-v1.0.2' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Configure Android SDK
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK" ]; then
+            echo "Android SDK not found at $SDK" >&2
+            exit 1
+          fi
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+          if [ -d "$SDK/cmdline-tools/latest/bin" ]; then
+            echo "$SDK/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          fi
+          echo "SDK contents:"
+          ls "$SDK"
+
+      - name: Install Android platform and build tools
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKM="$(find "$SDK" -name sdkmanager -type f 2>/dev/null | head -1)"
+          if [ ! -d "$SDK/platforms/android-35" ] || [ ! -d "$SDK/build-tools/35.0.0" ]; then
+            if [ -z "$SDKM" ]; then
+              echo "sdkmanager not found and platform 35/build-tools 35.0.0 are missing" >&2
+              exit 1
+            fi
+            yes | "$SDKM" --licenses >/dev/null || true
+            "$SDKM" "platforms;android-35" "build-tools;35.0.0" >/dev/null
+          fi
+          echo "Platforms:"
+          ls "$SDK/platforms"
+          echo "Build tools:"
+          ls "$SDK/build-tools"
+
+      - name: Run calculator unit tests and build debug APK
+        working-directory: android
+        run: gradle testDebugUnitTest assembleDebug --no-daemon --stacktrace
+
+      - name: Verify APK and prepare artifact
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK"
+          cp "$APK" "Taxora-1.0.2-debug.apk"
+          AAPT="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt -type f | sort -V | tail -1)"
+          echo "Using $AAPT"
+          "$AAPT" dump badging "Taxora-1.0.2-debug.apk" | grep -E "^(package|sdkVersion|targetSdkVersion|application-label|launchable-activity):"
+          ls -lh "Taxora-1.0.2-debug.apk"
+
+      - name: Upload UI test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Taxora-android-test-diagnostics
+          path: |
+            android/app/build/outputs/roborazzi/*.png
+            android/app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: warn
+
+      - name: Verify UI screenshots exist
+        run: |
+          ls -lh android/app/build/outputs/roborazzi/
+          test "$(find android/app/build/outputs/roborazzi -name '*.png' | wc -l)" -ge 10
+          cd android/app/build/outputs/roborazzi
+          zip -j "$GITHUB_WORKSPACE/Taxora-1.0.2-ui-screenshots.zip" *.png
+
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Taxora-android-debug-apk
+          path: Taxora-1.0.2-debug.apk
+          if-no-files-found: error
+
+      - name: Upload UI screenshots artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Taxora-android-ui-screenshots
+          path: Taxora-1.0.2-ui-screenshots.zip
+          if-no-files-found: error
+
+      - name: Publish debug APK to prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > android-debug-notes.md <<'EOF'
+          Unsigned debug build of the Taxora Android app (version 1.0.2-debug).
+
+          This is a test build for sideloading. It is not for filing.
+          It contains a federal 2025 estimate (standard deduction only), a local client list and a form reference catalogue.
+
+          - Package: `com.taxora.mobile`
+          - Version: `1.0.2-debug` (versionCode 10002)
+          - UI/UX design system: UI/UX Pro Max (nicohodt/claude-code-ui-ux-skill)
+          - Built by GitHub Actions from `main`.
+          EOF
+          if gh release view "$RELEASE_TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "Taxora-1.0.2-debug.apk" "Taxora-1.0.2-ui-screenshots.zip" --clobber --repo "${{ github.repository }}"
+            gh release edit "$RELEASE_TAG" --notes-file android-debug-notes.md --repo "${{ github.repository }}"
+          else
+            gh release create "$RELEASE_TAG" "Taxora-1.0.2-debug.apk" "Taxora-1.0.2-ui-screenshots.zip" \
+              --repo "${{ github.repository }}" \
+              --target "${{ github.sha }}" \
+              --title "Taxora Android 1.0.2 debug" \
+              --prerelease \
+              --notes-file android-debug-notes.md
+          fi

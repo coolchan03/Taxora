@@ -1,0 +1,5 @@
+Form 1099-NEC Nonemployee Compensation (SYNTHETIC SAMPLE - NOT A REAL FORM)
+Tax Year: 2025
+Payer's TIN: 98-7654321
+Recipient's TIN: 900-00-0001
+Box 1 Nonemployee compensation 12500.00 Box 4 Federal income tax withheld 0.00

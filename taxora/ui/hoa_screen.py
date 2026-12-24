@@ -700,14 +700,17 @@ class HoaScreen(ttk.Frame):
 
         ttk.Label(entry, text="Association type").grid(row=2, column=0, sticky="w", pady=(6, 0))
         self.assoc_var = tk.StringVar(value="residential")
-        ttk.Combobox(entry, textvariable=self.assoc_var, values=list(ASSOCIATION_TYPES),
-                     state="readonly", width=14).grid(row=3, column=0, sticky="w")
+        self.assoc_box = ttk.Combobox(entry, textvariable=self.assoc_var, values=list(ASSOCIATION_TYPES),
+                                      state="readonly", width=14)
+        self.assoc_box.grid(row=3, column=0, sticky="w")
         ttk.Label(entry, text="Total expenditures").grid(row=2, column=1, sticky="w", pady=(6, 0))
         self.expend_var = tk.StringVar()
-        ttk.Entry(entry, textvariable=self.expend_var, width=14).grid(row=3, column=1, sticky="w")
+        self.expend_entry = ttk.Entry(entry, textvariable=self.expend_var, width=14)
+        self.expend_entry.grid(row=3, column=1, sticky="w")
         ttk.Label(entry, text="Qualifying expenditures").grid(row=2, column=2, sticky="w", pady=(6, 0))
         self.qualifying_var = tk.StringVar()
-        ttk.Entry(entry, textvariable=self.qualifying_var, width=14).grid(row=3, column=2, sticky="w")
+        self.qualifying_entry = ttk.Entry(entry, textvariable=self.qualifying_var, width=14)
+        self.qualifying_entry.grid(row=3, column=2, sticky="w")
         ttk.Button(entry, text="Check (F5)", command=self._refresh).grid(row=3, column=3)
 
         body = ttk.Panedwindow(self, orient="vertical")
@@ -751,6 +754,21 @@ class HoaScreen(ttk.Frame):
         self.label_entry.focus_set()
 
     # ----- actions -----
+    def focus_field(self, name):
+        """Focus the widget that fixes a diagnostic target on this screen, when mapped."""
+        widgets = {
+            "association_type": self.assoc_box,
+            "income_items": self.label_entry,
+            "gross_income": self.label_entry,
+            "exempt_function_income": self.label_entry,
+            "expenditures": self.expend_entry,
+            "qualifying_expenditures": self.qualifying_entry,
+        }
+        widget = widgets.get(str(name))
+        if widget is not None:
+            widget.focus_set()
+        return widget is not None
+
     def add_item(self):
         label = self.label_var.get().strip() or f"Item {len(self.items) + 1}"
         key = self._label_to_key.get(self.category_var.get(), "")

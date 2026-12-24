@@ -1,0 +1,11 @@
+{
+ "note": "Hand-written from the official 2025 form where the machine-read caption was only \"Amount\", \"No\" or a field number.",
+ "captions": {
+  "p2:16": "Tax (see instructions). Check if any from Form(s) 8814, 4972 or other",
+  "p2:28": "Additional child tax credit (ACTC) from Schedule 8812 (Form 1040)",
+  "p2:35a": "Amount of line 34 you want refunded to you",
+  "p1:cb11": "Digital assets: No",
+  "p1:w5": "Deceased: date of death, MM / DD / YYYY",
+  "p2:cb9": "Third party designee: No"
+ }
+}

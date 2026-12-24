@@ -13,7 +13,7 @@ This module validates items only. It does not compute foreign tax credits,
 Form 1116/1118 amounts, or any apportionment.
 """
 import re
-from .individual_payroll import WorkpaperError, cents, usd
+from .individual_payroll import WorkpaperError, cents, usd, guided
 
 # Printed category captions (K-3 Part III and Form 1116 categories). Category
 # code letters are blank in the text layer, so only the caption is stored.
@@ -113,7 +113,9 @@ _ITEM_KEYS = {"form", "part", "line", "amount", "source", "country_code", "categ
 def caption(form, part, line):
     table = CAPTIONS.get((form, part))
     if table is None or line not in table:
-        raise WorkpaperError("Unknown Schedule K-2/K-3 form, part or line.")
+        raise guided("Schedule K-2 / K-3 (Form 1065)", "Line captions",
+            "Unknown Schedule K-2/K-3 form, part or line.",
+            "Use a listed form, part and line.")
     return table[line]
 
 
@@ -131,18 +133,26 @@ def validate_items(items):
     out = []
     for it in items:
         if type(it) is not dict or set(it) != _ITEM_KEYS:
-            raise WorkpaperError("Missing or unknown K-2/K-3 item fields.")
+            raise guided("Schedule K-2 / K-3 (Form 1065)", "Foreign items",
+                "Missing or unknown K-2/K-3 item fields.",
+                "Supply exactly the K-2/K-3 item fields.")
         caption(it["form"], it["part"], it["line"])
         amount = usd(cents(it["amount"], True))
         if it["source"] not in SOURCES:
-            raise WorkpaperError("Item source must be 'us' or 'foreign'.")
+            raise guided("Schedule K-2 / K-3 (Form 1065)", "Item source",
+                "Item source must be 'us' or 'foreign'.",
+                "Set source to us or foreign.")
         country = _text(it["country_code"])
         category = _text(it["category"]).lower()
         if it["source"] == "foreign":
             if not _CC.fullmatch(country):
-                raise WorkpaperError("Foreign-source item needs a two-letter country code.")
+                raise guided("Schedule K-2 / K-3 (Form 1065)", "Country code",
+                    "Foreign-source item needs a two-letter country code.",
+                    "Enter a two-letter country code for the foreign-source item.")
             if category not in CATEGORIES:
-                raise WorkpaperError("Foreign-source item needs a printed category.")
+                raise guided("Schedule K-2 / K-3 (Form 1065)", "Category",
+                    "Foreign-source item needs a printed category.",
+                    "Enter a printed category for the foreign-source item.")
         out.append(dict(form=it["form"], part=it["part"], line=it["line"], amount=amount,
                         source=it["source"], country_code=country if it["source"] == "foreign" else "",
                         category=category if it["source"] == "foreign" else ""))
@@ -178,20 +188,30 @@ def part_i(form, checked):
     K3_SHARE_BOXES is flagged as carrying the partner's distributive share.
     """
     if form not in ("K-2", "K-3"):
-        raise WorkpaperError("Part I check boxes are for Schedule K-2 or K-3.")
+        raise guided("Schedule K-2 / K-3 (Form 1065)", "Part I",
+            "Part I check boxes are for Schedule K-2 or K-3.",
+            "Choose Schedule K-2 or K-3.")
     if type(checked) is not dict:
-        raise WorkpaperError("Part I check boxes must be a mapping of box numbers.")
+        raise guided("Schedule K-2 / K-3 (Form 1065)", "Part I",
+            "Part I check boxes must be a mapping of box numbers.",
+            "Supply the check boxes as a mapping of box numbers.")
     table = CAPTIONS[(form, "I")]
     out = []
     for box in sorted(checked, key=lambda b: int(b) if type(b) is str and b.isdigit() else 0):
         if box not in table:
-            raise WorkpaperError("Unknown Schedule K-2/K-3 Part I box.")
+            raise guided("Schedule K-2 / K-3 (Form 1065)", "Part I",
+                "Unknown Schedule K-2/K-3 Part I box.",
+                "Use a listed Part I box number.")
         if table[box] == "Reserved for future use":
-            raise WorkpaperError(f"Schedule {form} Part I box {box} is reserved for future use.")
+            raise guided("Schedule K-2 / K-3 (Form 1065)", f"Part I box {box}",
+                f"Schedule {form} Part I box {box} is reserved for future use.",
+                "Leave the reserved box unchecked.")
         v = checked[box]
         if type(v) is not dict or set(v) != {"attached", "reviewed"} or v["attached"] is not True \
                 or v["reviewed"] is not True:
-            raise WorkpaperError(f"Schedule {form} Part I box {box} needs its attachment and a review.")
+            raise guided("Schedule K-2 / K-3 (Form 1065)", f"Part I box {box}",
+                f"Schedule {form} Part I box {box} needs its attachment and a review.",
+                "Attach the required statement and mark it reviewed.")
         out.append({"box": box, "caption": table[box], "attachment": PART_I_ATTACHMENTS[box],
                     "partner_share": form == "K-3" and box in K3_SHARE_BOXES})
     return out

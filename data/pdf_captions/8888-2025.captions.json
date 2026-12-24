@@ -1,0 +1,24 @@
+{
+ "captions": {
+  "p1:1a": "Amount to be deposited in first account (see instructions)",
+  "p1:2a": "Amount to be deposited in second account",
+  "p1:3a": "Amount to be deposited in third account",
+  "p1:4": "Reserved for future use",
+  "p1:5": "Add lines 1a, 2a, and 3a. The total must equal the refund amount shown on your tax return",
+  "p1:cb1": "1c. Checking",
+  "p1:cb2": "1c. Savings",
+  "p1:cb3": "2c. Checking",
+  "p1:cb4": "2c. Savings",
+  "p1:cb5": "3c. Checking",
+  "p1:cb6": "3c. Savings",
+  "p1:w1": "For calendar year 20. 2 digit year",
+  "p1:w2": "Name(s) shown on return",
+  "p1:w3": "Your social security number",
+  "p1:w4": "1b. Routing number",
+  "p1:w5": "1d. Account number",
+  "p1:w6": "2b. Routing number",
+  "p1:w7": "2d. Account number",
+  "p1:w8": "3b. Routing number",
+  "p1:w9": "3d. Account number"
+ }
+}

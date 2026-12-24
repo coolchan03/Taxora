@@ -1,0 +1,15 @@
+{
+ "note": "Hand-written from renders of the pinned 2025 form.",
+ "captions": {
+  "p1:w1": "Name(s) shown on return",
+  "p1:w2": "Your social security number",
+  "p1:cb1": "Line 12: Is the amount on line 8 more than the amount on line 11? - No (stop here)",
+  "p1:cb2": "Line 12: Is the amount on line 8 more than the amount on line 11? - Yes (subtract line 11 from line 8)",
+  "p2:w1": "Line 16b: Number of qualifying children under age 17 with the required social security number (x $1,700)",
+  "p2:cb1": "Line 19: Is the amount on line 18a more than $2,500? - No (leave blank and enter -0- on line 20)",
+  "p2:cb2": "Line 19: Is the amount on line 18a more than $2,500? - Yes (subtract $2,500)",
+  "p2:cb3": "Line 20 Next: Is the amount on line 16b $5,100 or more? - No",
+  "p2:cb4": "Line 20 Next: Is the amount on line 16b $5,100 or more? - Yes",
+  "p2:19": "If line 18a is more than $2,500, subtract $2,500 from line 18a"
+ }
+}

@@ -3,7 +3,7 @@ No special elections, stock dispositions, noncash contributions, open-account
 debt, multiple notes, or final deduction/filing authorization.
 """
 from fractions import Fraction
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, rate
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, rate, guided
 from .scorp_allocation import _allocate
 from .source_registry import require_verified
 
@@ -63,12 +63,18 @@ def calculate(q,expected_digest):
     form_source=require_verified("f7203",2025)
     shape(q,ROOT)
     if q["schema"]!=SCHEMA or type(q["tax_year"]) is not int or q["tax_year"]!=2025:
-        raise WorkpaperError("Only reviewed 2025 calendar-year shareholder basis is supported.")
+        raise guided("Form 7203", "Schema and tax year",
+            "Only reviewed 2025 calendar-year shareholder basis is supported.",
+            "Use the shareholder basis schema with tax_year 2025.")
     if type(expected_digest) is not str or digest(q)!=expected_digest:
-        raise WorkpaperError("Reviewed shareholder basis digest mismatch.")
+        raise guided("Form 7203", "Source digest",
+            "Reviewed shareholder basis digest mismatch.",
+            "Recompute the digest from the reviewed request, or restore the request that matches it.")
     for key in ("client_id","issuer_id","return_id","revision_id"):ident(q[key])
     if type(q["opening_year"]) is not int or q["opening_year"]!=2024:
-        raise WorkpaperError("Explicit preceding-year opening basis evidence required.")
+        raise guided("Form 7203", "Opening basis",
+            "Explicit preceding-year opening basis evidence required.",
+            "Supply opening basis evidence with opening_year 2024.")
     shape(q["scope"],SCOPE)
     for k in SCOPE:reviewed(q["scope"][k])
     start=_amount(q["opening_stock_basis"]); capital=_amount(q["capital_contributions"])
@@ -77,28 +83,38 @@ def calculate(q,expected_digest):
     controls=q["controls"];shape(controls,CONTROLS)
     ca=_money_map(controls["current_by_line"],LOSS);cb=_money_map(controls["prior_by_line"],LOSS)
     if any(ca[k] or cb[k] for k in set(LOSS)-SUPPORTED_LOSS):
-        raise WorkpaperError("Unsupported loss or deduction category requires separate treatment.")
+        raise guided("Form 7203", "Loss categories",
+            "Unsupported loss or deduction category requires separate treatment.",
+            "Figure the unsupported loss or deduction categories outside this workpaper.")
     items={};aa=dict.fromkeys(LOSS,0);bb=dict.fromkeys(LOSS,0)
     for item in rows(q["loss_items"]):
         shape(item,ITEM)
         key,act,char=(ident(item[k]) for k in ("loss_id","activity_id","character_id"))
         line=item["line"]
         if type(line) is not str or line not in SUPPORTED_LOSS or key in items:
-            raise WorkpaperError("Unique supported loss item required.")
+            raise guided("Form 7203", "Loss items",
+                "Unique supported loss item required.",
+                "List each supported loss line once.")
         current,carry=_amount(item["current"]),_amount(item["carryin"])
         if not current and not carry:
-            raise WorkpaperError("Omit zero loss items; reviewed controls preserve explicit zero.")
+            raise guided("Form 7203", "Loss items",
+                "Omit zero loss items; reviewed controls preserve explicit zero.",
+                "Remove loss items that have zero current and carryin amounts.")
         items[key]=(line,act,char,current,carry,item["current"]["source_id"],item["carryin"]["source_id"])
         aa[line]+=current;bb[line]+=carry
     # These are reviewed net categories, not independently netted gross K-1 boxes.
     for gain,loss in (("3a","35"),("3b","36"),("3c","37"),("3g","38"),("3h","39"),("3i","40")):
-        if income[gain] and aa[loss]:raise WorkpaperError("Conflicting net income and loss classifications.")
+        if income[gain] and aa[loss]:raise guided("Form 7203", "Income and loss lines",
+                                         "Conflicting net income and loss classifications.",
+                                         "Report only the net income or the net loss for each category.")
     loan=q["loan"];op=ob=new=rep=end=0
     if loan is not None:
         shape(loan,LOAN);ident(loan["note_id"])
         op,ob,new,rep,end=(_amount(loan[k]) for k in LOAN[1:])
         if ob>op or (op and new) or rep>op+new or not op+new:
-            raise WorkpaperError("Invalid formal note or unsupported advance to an existing note.")
+            raise guided("Form 7203", "Part II debt basis",
+                "Invalid formal note or unsupported advance to an existing note.",
+                "Check the loan face, basis, advance and repayment amounts for the single formal note.")
     checks={};diagnostics=[]
     def control(key,computed,independent,source):
         diff=computed-independent
@@ -130,7 +146,9 @@ def calculate(q,expected_digest):
     carry={k:remain[k]-dl[k] for k in remain}
     su,du=sum(sl.values()),sum(dl.values())
     se=stock_capacity-su-restoration;de=debt_capacity-du
-    if se<0 or not 0<=de<=face-rep:raise WorkpaperError("Basis conservation failed.")
+    if se<0 or not 0<=de<=face-rep:raise guided("Form 7203", "Basis conservation",
+                                       "Basis conservation failed.",
+                                       "Check the capacity, loss and repayment amounts so basis stays within its limits.")
     p1={"1":start,"2":capital,**income,"4":total_income,"5":before,
         "6":dist,"7":after,"8a":nd,"8b":0,"8c":0,"9":nd,"10":stock_capacity,"11":su,
         "12":restoration,"13":0,"14":su+restoration,"15":se}

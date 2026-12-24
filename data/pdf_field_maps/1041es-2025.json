@@ -1,0 +1,718 @@
+{
+ "form": "1041es",
+ "inventory": [
+  {
+   "field": "topmostSubform[0].Page4[0].f4_1[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_2[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_3[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_4[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_5[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_6[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_7[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_8[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_9[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_10[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_11[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_12[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_13[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_14[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_15[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_16[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_17[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_18[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_19[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_20[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_21[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_22[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_23[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_24[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_25[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_26[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_27[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_28[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_29[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_30[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_31[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_32[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_33[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_34[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_35[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_36[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_37[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_38[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_39[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_40[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_41[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page4[0].f4_42[0]",
+   "page": 4,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_1[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_2[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_3[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_4[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_5[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_6[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_7[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_8[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_9[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_10[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_11[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_12[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_13[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_14[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_15[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_16[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_17[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_18[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_19[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row1[0].f5_20[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row1[0].f5_21[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row1[0].f5_22[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row1[0].f5_23[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row1[0].f5_24[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row2[0].f5_25[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row2[0].f5_26[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row2[0].f5_27[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row2[0].f5_28[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row2[0].f5_29[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row3[0].f5_30[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row3[0].f5_31[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row3[0].f5_32[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row3[0].f5_33[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row3[0].f5_34[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row4[0].f5_35[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row4[0].f5_36[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row4[0].f5_37[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row4[0].f5_38[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row4[0].f5_39[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_40[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_41[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_42[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_43[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_44[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_45[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_46[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_47[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_48[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_49[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page5[0].f5_50[0]",
+   "page": 5,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page7[0].f7_1[0]",
+   "page": 7,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page7[0].f7_2[0]",
+   "page": 7,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page7[0].f7_3[0]",
+   "page": 7,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page7[0].f7_4[0]",
+   "page": 7,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page7[0].f7_5[0]",
+   "page": 7,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page7[0].f7_6[0]",
+   "page": 7,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page7[0].f7_7[0]",
+   "page": 7,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page7[0].f7_8[0]",
+   "page": 7,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page7[0].f7_9[0]",
+   "page": 7,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page7[0].f7_10[0]",
+   "page": 7,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page7[0].f7_11[0]",
+   "page": 7,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page7[0].f7_12[0]",
+   "page": 7,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page7[0].f7_13[0]",
+   "page": 7,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page7[0].f7_14[0]",
+   "page": 7,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page7[0].f7_15[0]",
+   "page": 7,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page7[0].f7_16[0]",
+   "page": 7,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page7[0].f7_17[0]",
+   "page": 7,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page7[0].f7_18[0]",
+   "page": 7,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page7[0].f7_19[0]",
+   "page": 7,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page7[0].f7_20[0]",
+   "page": 7,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page7[0].f7_21[0]",
+   "page": 7,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page7[0].f7_22[0]",
+   "page": 7,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page7[0].f7_23[0]",
+   "page": 7,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page7[0].f7_24[0]",
+   "page": 7,
+   "type": "/Tx"
+  }
+ ],
+ "mapped": {
+  "p4:1": "topmostSubform[0].Page4[0].f4_1[0]",
+  "p4:10a": "topmostSubform[0].Page4[0].f4_10[0]",
+  "p4:10b": "topmostSubform[0].Page4[0].f4_11[0]",
+  "p4:10c": "topmostSubform[0].Page4[0].f4_12[0]",
+  "p4:11": "topmostSubform[0].Page4[0].f4_13[0]",
+  "p4:12": "topmostSubform[0].Page4[0].f4_14[0]",
+  "p4:13": "topmostSubform[0].Page4[0].f4_15[0]",
+  "p4:14": "topmostSubform[0].Page4[0].f4_16[0]",
+  "p4:15": "topmostSubform[0].Page4[0].f4_17[0]",
+  "p4:16": "topmostSubform[0].Page4[0].f4_18[0]",
+  "p4:17": "topmostSubform[0].Page4[0].f4_19[0]",
+  "p4:18": "topmostSubform[0].Page4[0].f4_20[0]",
+  "p4:19": "topmostSubform[0].Page4[0].f4_21[0]",
+  "p4:2": "topmostSubform[0].Page4[0].f4_2[0]",
+  "p4:20": "topmostSubform[0].Page4[0].f4_22[0]",
+  "p4:21": "topmostSubform[0].Page4[0].f4_23[0]",
+  "p4:22": "topmostSubform[0].Page4[0].f4_24[0]",
+  "p4:23": "topmostSubform[0].Page4[0].f4_25[0]",
+  "p4:24": "topmostSubform[0].Page4[0].f4_26[0]",
+  "p4:25": "topmostSubform[0].Page4[0].f4_27[0]",
+  "p4:26": "topmostSubform[0].Page4[0].f4_28[0]",
+  "p4:27": "topmostSubform[0].Page4[0].f4_29[0]",
+  "p4:28": "topmostSubform[0].Page4[0].f4_30[0]",
+  "p4:29": "topmostSubform[0].Page4[0].f4_31[0]",
+  "p4:3": "topmostSubform[0].Page4[0].f4_3[0]",
+  "p4:30": "topmostSubform[0].Page4[0].f4_32[0]",
+  "p4:31": "topmostSubform[0].Page4[0].f4_33[0]",
+  "p4:32": "topmostSubform[0].Page4[0].f4_34[0]",
+  "p4:33": "topmostSubform[0].Page4[0].f4_35[0]",
+  "p4:34": "topmostSubform[0].Page4[0].f4_36[0]",
+  "p4:35": "topmostSubform[0].Page4[0].f4_37[0]",
+  "p4:36": "topmostSubform[0].Page4[0].f4_38[0]",
+  "p4:37": "topmostSubform[0].Page4[0].f4_39[0]",
+  "p4:38": "topmostSubform[0].Page4[0].f4_40[0]",
+  "p4:39": "topmostSubform[0].Page4[0].f4_41[0]",
+  "p4:4": "topmostSubform[0].Page4[0].f4_4[0]",
+  "p4:40": "topmostSubform[0].Page4[0].f4_42[0]",
+  "p4:5": "topmostSubform[0].Page4[0].f4_5[0]",
+  "p4:6": "topmostSubform[0].Page4[0].f4_6[0]",
+  "p4:7": "topmostSubform[0].Page4[0].f4_7[0]",
+  "p4:8": "topmostSubform[0].Page4[0].f4_8[0]",
+  "p4:9": "topmostSubform[0].Page4[0].f4_9[0]",
+  "p5:1": "topmostSubform[0].Page5[0].f5_1[0]",
+  "p5:10": "topmostSubform[0].Page5[0].f5_10[0]",
+  "p5:11": "topmostSubform[0].Page5[0].f5_11[0]",
+  "p5:12": "topmostSubform[0].Page5[0].f5_12[0]",
+  "p5:13": "topmostSubform[0].Page5[0].f5_13[0]",
+  "p5:14a": "topmostSubform[0].Page5[0].f5_14[0]",
+  "p5:14b": "topmostSubform[0].Page5[0].f5_15[0]",
+  "p5:14c": "topmostSubform[0].Page5[0].f5_16[0]",
+  "p5:15": "topmostSubform[0].Page5[0].f5_17[0]",
+  "p5:16": "topmostSubform[0].Page5[0].f5_18[0]",
+  "p5:17": "topmostSubform[0].Page5[0].f5_19[0]",
+  "p5:2": "topmostSubform[0].Page5[0].f5_2[0]",
+  "p5:3": "topmostSubform[0].Page5[0].f5_3[0]",
+  "p5:4": "topmostSubform[0].Page5[0].f5_4[0]",
+  "p5:5": "topmostSubform[0].Page5[0].f5_5[0]",
+  "p5:6": "topmostSubform[0].Page5[0].f5_6[0]",
+  "p5:7": "topmostSubform[0].Page5[0].f5_7[0]",
+  "p5:8": "topmostSubform[0].Page5[0].f5_8[0]",
+  "p5:9": "topmostSubform[0].Page5[0].f5_9[0]",
+  "p5:w10": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row2[0].f5_25[0]",
+  "p5:w11": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row2[0].f5_26[0]",
+  "p5:w12": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row2[0].f5_27[0]",
+  "p5:w13": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row2[0].f5_28[0]",
+  "p5:w14": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row2[0].f5_29[0]",
+  "p5:w15": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row3[0].f5_30[0]",
+  "p5:w16": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row3[0].f5_31[0]",
+  "p5:w17": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row3[0].f5_32[0]",
+  "p5:w18": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row3[0].f5_33[0]",
+  "p5:w19": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row3[0].f5_34[0]",
+  "p5:w20": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row4[0].f5_35[0]",
+  "p5:w21": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row4[0].f5_36[0]",
+  "p5:w22": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row4[0].f5_37[0]",
+  "p5:w23": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row4[0].f5_38[0]",
+  "p5:w24": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row4[0].f5_39[0]",
+  "p5:w25": "topmostSubform[0].Page5[0].f5_40[0]",
+  "p5:w26": "topmostSubform[0].Page5[0].f5_41[0]",
+  "p5:w27": "topmostSubform[0].Page5[0].f5_42[0]",
+  "p5:w28": "topmostSubform[0].Page5[0].f5_43[0]",
+  "p5:w29": "topmostSubform[0].Page5[0].f5_44[0]",
+  "p5:w30": "topmostSubform[0].Page5[0].f5_46[0]",
+  "p5:w31": "topmostSubform[0].Page5[0].f5_47[0]",
+  "p5:w32": "topmostSubform[0].Page5[0].f5_45[0]",
+  "p5:w33": "topmostSubform[0].Page5[0].f5_48[0]",
+  "p5:w34": "topmostSubform[0].Page5[0].f5_49[0]",
+  "p5:w35": "topmostSubform[0].Page5[0].f5_50[0]",
+  "p5:w5": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row1[0].f5_20[0]",
+  "p5:w6": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row1[0].f5_21[0]",
+  "p5:w7": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row1[0].f5_22[0]",
+  "p5:w8": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row1[0].f5_23[0]",
+  "p5:w9": "topmostSubform[0].Page5[0].Table_RecordEstTaxPayments[0].Row1[0].f5_24[0]",
+  "p7:w1": "topmostSubform[0].Page7[0].f7_1[0]",
+  "p7:w10": "topmostSubform[0].Page7[0].f7_10[0]",
+  "p7:w11": "topmostSubform[0].Page7[0].f7_12[0]",
+  "p7:w12": "topmostSubform[0].Page7[0].f7_13[0]",
+  "p7:w13": "topmostSubform[0].Page7[0].f7_11[0]",
+  "p7:w14": "topmostSubform[0].Page7[0].f7_14[0]",
+  "p7:w15": "topmostSubform[0].Page7[0].f7_15[0]",
+  "p7:w16": "topmostSubform[0].Page7[0].f7_16[0]",
+  "p7:w17": "topmostSubform[0].Page7[0].f7_17[0]",
+  "p7:w18": "topmostSubform[0].Page7[0].f7_18[0]",
+  "p7:w19": "topmostSubform[0].Page7[0].f7_20[0]",
+  "p7:w2": "topmostSubform[0].Page7[0].f7_2[0]",
+  "p7:w20": "topmostSubform[0].Page7[0].f7_21[0]",
+  "p7:w21": "topmostSubform[0].Page7[0].f7_19[0]",
+  "p7:w22": "topmostSubform[0].Page7[0].f7_22[0]",
+  "p7:w23": "topmostSubform[0].Page7[0].f7_23[0]",
+  "p7:w24": "topmostSubform[0].Page7[0].f7_24[0]",
+  "p7:w3": "topmostSubform[0].Page7[0].f7_4[0]",
+  "p7:w4": "topmostSubform[0].Page7[0].f7_5[0]",
+  "p7:w5": "topmostSubform[0].Page7[0].f7_3[0]",
+  "p7:w6": "topmostSubform[0].Page7[0].f7_6[0]",
+  "p7:w7": "topmostSubform[0].Page7[0].f7_7[0]",
+  "p7:w8": "topmostSubform[0].Page7[0].f7_8[0]",
+  "p7:w9": "topmostSubform[0].Page7[0].f7_9[0]"
+ },
+ "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",
+ "refused": [],
+ "review": {
+  "note": "Rendered with every key in its box and every check box marked; numbered keys checked against the printed line numbers.",
+  "pages": [
+   4,
+   5,
+   7
+  ],
+  "status": "visually_checked"
+ },
+ "sha256": "acd29eebaf6c08f615eaf1fbbf971d0ff51c1e00f37fcc200e6cad9b36d65b76",
+ "source": "https://www.irs.gov/pub/irs-prior/f1041es--2025.pdf",
+ "text_lines": [],
+ "year": 2025
+}

@@ -13,6 +13,7 @@ Anything outside these pinned rules is refused with a diagnostic. No other year,
 status, election or rate is inferred. Money is integer dollars; rounding is half-up.
 """
 from decimal import Decimal, ROUND_HALF_UP
+from taxora.release_scope import require_state_package
 
 YEAR = 2025
 IT540_SOURCES = (
@@ -53,6 +54,7 @@ def _round_dollar(amount):
 
 
 def la_status(kind, year):
+    require_state_package("LA")
     if kind not in ("individual", "corporate"):
         raise LaInvalidInput("Louisiana kind must be 'individual' or 'corporate'.")
     if year != YEAR:
@@ -67,6 +69,7 @@ def la_status(kind, year):
 
 
 def individual_income_tax(year, filing_status, line7, line9d=0):
+    require_state_package("LA")
     if year != YEAR:
         raise LaUnsupported(f"No pinned Louisiana individual rule for tax year {year}; only 2025 is verified.")
     if filing_status not in STANDARD_DEDUCTION:
@@ -87,6 +90,7 @@ def individual_income_tax(year, filing_status, line7, line9d=0):
 
 
 def corporate_income_tax(period_start_year, taxable_income, *, schedule_h_inputs=None):
+    require_state_package("LA")
     if period_start_year != YEAR:
         raise LaUnsupported(
             f"No pinned Louisiana corporate rule for periods beginning {period_start_year}; only 2025 is verified.")
@@ -111,6 +115,57 @@ def corporate_income_tax(period_start_year, taxable_income, *, schedule_h_inputs
     }
 
 
+IT540_SETTLEMENT_SOURCES = (
+    "IT-540 instructions 2025 (IT540i-WEB-2025-Revised-7-26.pdf), Line 13 and Lines 18-22, pinned sha256 "
+    "b301af5be15b42c50f92c8849f36ab251ed84ca509858927775857f84967fbe2",
+)
+
+
+def it540_credit_settlement(*, line11_tax, line12_priority1, line14_child_care_refundable=0,
+                            line15_school_readiness_refundable=0, line16_earned_income=0,
+                            line17_other_priority2=0, line21_priority3_nonrefundable=0):
+    """Compute IT-540 Lines 13 and 18-22 (2025) from reviewed line amounts.
+
+    Line 13 = Line 11 - Line 12, floor 0. Line 18 = Lines 14, 15, 16 and 17 (14A and 14B are not
+    added). Line 19 = Line 13 - Line 18 (floor 0); Line 20 = Line 18 - Line 13 (floor 0).
+    Line 21 is the Schedule J total limited to Line 19 as printed; Line 22 = Line 19 - Line 21.
+
+    Entered, not computed: Lines 12, 14, 15, 16, 17 and 21 are reviewed amounts from their own
+    worksheets and schedules (Schedule C, the child care and school readiness worksheets, the
+    earned income credit, Schedule F and Schedule J). Not built: the "not required to file a federal
+    return" shortcut, and Lines 23 onward (use tax, payments, overpayment, penalties and interest).
+    Negative amounts and non-integer amounts are refused.
+    """
+    require_state_package("LA")
+    amounts = {
+        "Line 11 (tax)": line11_tax,
+        "Line 12 (Schedule C priority 1 credits)": line12_priority1,
+        "Line 14 (refundable child care credit)": line14_child_care_refundable,
+        "Line 15 (refundable school readiness credit)": line15_school_readiness_refundable,
+        "Line 16 (Louisiana earned income credit)": line16_earned_income,
+        "Line 17 (Schedule F priority 2 credits)": line17_other_priority2,
+        "Line 21 (Schedule J priority 3 credits)": line21_priority3_nonrefundable,
+    }
+    values = {label: _int(label, value) for label, value in amounts.items()}
+    if any(value < 0 for value in values.values()):
+        raise LaInvalidInput("IT-540 settlement lines cannot be negative; enter reviewed amounts only.")
+    line11 = values["Line 11 (tax)"]
+    line12 = values["Line 12 (Schedule C priority 1 credits)"]
+    line18 = (values["Line 14 (refundable child care credit)"]
+              + values["Line 15 (refundable school readiness credit)"]
+              + values["Line 16 (Louisiana earned income credit)"]
+              + values["Line 17 (Schedule F priority 2 credits)"])
+    line13 = max(line11 - line12, 0)
+    line19 = max(line13 - line18, 0)
+    line20 = max(line18 - line13, 0)
+    line21 = min(values["Line 21 (Schedule J priority 3 credits)"], line19)
+    line22 = line19 - line21
+    return {
+        "13": line13, "18": line18, "19": line19, "20": line20, "21": line21, "22": line22,
+        "sources": IT540_SETTLEMENT_SOURCES,
+    }
+
+
 def corporate_schedule_h_settlement(line2_tax, *, line3_priority1=0, line5_priority2=0,
                                     line8_priority3=0, line10b_priority4=0,
                                     line10c_carryforward=0, line10d_estimated=0,
@@ -120,6 +175,7 @@ def corporate_schedule_h_settlement(line2_tax, *, line3_priority1=0, line5_prior
     Credit schedules and eligibility are not computed here; callers must supply their
     reviewed totals. Schedule H-1 composite treatment and penalties/interest remain out of scope.
     """
+    require_state_package("LA")
     names = {
         "line2": line2_tax, "line3": line3_priority1, "line5": line5_priority2,
         "line8": line8_priority3, "line10b": line10b_priority4,

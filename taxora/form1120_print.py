@@ -10,6 +10,7 @@ and are the only text this module prints. Rules enforced here:
 This is a print model, not the official government copy, and it does not decide filing.
 """
 from taxora.money import amount, money
+from taxora.diagnostics import refuse
 
 # Page 1 lines, printed order (lines 37c-37e bank routing/account fields are intentionally not printed).
 PAGE1_LINES = (
@@ -238,7 +239,7 @@ _CITING_LOCATION = {
 def _check_captions(keys, captions):
     for key in keys:
         if key not in captions or not str(captions[key]).strip():
-            raise ValueError(f"Missing printed caption for line {key}; refusing to print.")
+            raise refuse("Form 1120", 'n/a', f"Missing printed caption for line {key}; refusing to print.", 'Add a printed caption for this line in the caption table before printing.')
 
 
 def _value(raw):
@@ -254,7 +255,7 @@ def build_section(title, lines, values, *, captions=None):
     _check_captions(keys, captions)
     unknown = [k for k in values if k not in keys]
     if unknown:
-        raise ValueError(f"{title}: no printed caption for line(s) {unknown}; refusing.")
+        raise refuse("Form 1120", 'n/a', f"{title}: no printed caption for line(s) {unknown}; refusing.", 'Remove the unknown line keys, or add captions for them.')
     out = []
     for key in keys:
         value = _value(values.get(key))
@@ -275,17 +276,22 @@ def build_calculated_form1120(result, *, schedule_l, m1, m2, attachments,
     incomplete corporate schedules continue to print as MISSING in the normal model.
     """
     if type(result) is not dict or type(result.get("schedule_j")) is not dict:
-        raise ValueError("A calculated Form 1120 result with Schedule J is required.")
+        raise refuse("Form 1120", 'n/a', "A calculated Form 1120 result with Schedule J is required.", 'Pass a computed Form 1120 result that includes Schedule J.')
     schedule_j = result["schedule_j"]
     if result.get("31") != schedule_j.get("12"):
-        raise ValueError("Form 1120 line 31 does not reconcile to Schedule J line 12.")
+        raise refuse("Form 1120", '31', "Form 1120 line 31 does not reconcile to Schedule J line 12.", 'Correct line 31 or Schedule J line 12 so they agree.')
     page1 = {key: result.get(key) for key, _ in PAGE1_LINES}
     page1["33"] = result.get("payments")
     page1 = {key: None if value is None else f"{value:.2f}" for key, value in page1.items()}
-    schedule_j = {key: f"{value:.2f}" for key, value in schedule_j.items()}
+    # Computed workpapers (Form 1118, 3800, 8827) travel inside schedule_j; only printed lines here.
+    schedule_j_keys = {key for key, _ in SCHEDULE_J_LINES}
+    form_1118 = result.get("form_1118") or schedule_j.get("form_1118")
+    schedule_j = {key: f"{value:.2f}" for key, value in schedule_j.items() if key in schedule_j_keys}
     attachments = list(attachments)
     if result.get("form_8611"):
         attachments.append(("Form 8611", "9b"))
+    if form_1118:
+        attachments.append(("Form 1118", "5a"))
     if result.get("form_8993"):
         attachments.append(("Form 8993", "22"))
     schedule_c = None
@@ -334,13 +340,13 @@ def build_schedule_l(values):
     _check_captions(keys, dict(SCHEDULE_L_LINES))
     unknown = [k for k in values if k not in keys]
     if unknown:
-        raise ValueError(f"Schedule L: no printed caption for line(s) {unknown}; refusing.")
+        raise refuse("Schedule L", 'n/a', f"Schedule L: no printed caption for line(s) {unknown}; refusing.", 'Remove the unknown Schedule L line keys, or add their captions.')
     out = []
     for key, caption in SCHEDULE_L_LINES:
         cols = values.get(key, {})
         bad = [c for c in cols if c not in SCHEDULE_L_COLUMNS]
         if bad:
-            raise ValueError(f"Schedule L line {key}: unknown column {bad}; refusing.")
+            raise refuse("Schedule L", 'n/a', f"Schedule L line {key}: unknown column {bad}; refusing.", 'Use only Schedule L columns c and d.')
         row = {"key": key, "caption": caption}
         for col, name in SCHEDULE_L_COLUMNS.items():
             row[name] = _value(cols.get(col))
@@ -364,7 +370,7 @@ def build_attachments(requests):
                 location = (section, key, caption)
                 break
         if location is None:
-            raise ValueError(f"Attachment {form}: line {cited} is not a printed caption; refusing.")
+            raise refuse("Form 1120", 'Attachments', f"Attachment {form}: line {cited} is not a printed caption; refusing.", 'Cite a printed line that names this form, or remove the attachment.')
         section, key, caption = location
         if form in seen:
             continue

@@ -11,7 +11,16 @@ class CoverageTests(unittest.TestCase):
         self.assertEqual(result["minimum_tax_year"], 2010)
         partial = [x for x in result["entries"] if x["calculation"] == "partial"]
         self.assertEqual({(x["tax_year"], x["form"], x["item_type"]) for x in partial},
-            {(2024,"1120-H","form"), (2025,"1120-H","form"), (2025,"Schedule-SE","schedule"), (2025,"8959","schedule"),
+            {(2024,"1120-H","form"),
+             (2024,"individual-deductions","worksheet"), (2024,"regular-income-tax","worksheet"),
+             (2024,"qualified-dividends-capital-gain-tax","worksheet"), (2024,"individual-tax-chain","worksheet"),
+             (2024,"8995","schedule"),
+             (2024,"Schedule-1","schedule"), (2024,"Schedule-2","schedule"), (2024,"Schedule-3","schedule"),
+             (2024,"Schedule-B","schedule"), (2024,"Schedule-C","schedule"), (2024,"Schedule-SE","schedule"),
+             (2026,"individual-deductions","worksheet"), (2026,"regular-income-tax","worksheet"),
+             (2026,"qualified-dividends-capital-gain-tax","worksheet"), (2026,"individual-tax-chain","worksheet"),
+             (2026,"8995","schedule"),
+             (2025,"1120-H","form"), (2025,"Schedule-SE","schedule"), (2025,"8959","schedule"),
              (2025,"employment-tax","worksheet"), (2025,"excess-social-security","worksheet"),
              (2025,"Schedule-A","schedule"), (2025,"Schedule-1-A","schedule"),
              (2025,"individual-deductions","worksheet"), (2025,"1040-settlement","worksheet"),
@@ -37,7 +46,8 @@ class CoverageTests(unittest.TestCase):
              (2025,"1065-fixed-allocation","worksheet"), (2025,"1065-outside-basis","worksheet"),
              (2025,"6198","schedule"), (2025,"8582","schedule"),
              (2025,"at-risk","worksheet"), (2025,"passive-loss","worksheet"),
-             (2025,"ordinary-loss-limitations","worksheet"), (2025,"461","schedule"), (2025,"excess-business-loss","worksheet"), (2025,"172","schedule"), (2025,"individual-nol-continuity","worksheet"), (2025,"linked-k1-source-review","worksheet"), (2025,"linked-k1-basis-review","worksheet"), (2025,"linked-k1-activity-review","worksheet"),(2025,"linked-k1-nol-chain-review","worksheet"), (2025,"linked-k1-income-review","worksheet"),(2025,"linked-k1-tax-review","worksheet")})
+             (2025,"ordinary-loss-limitations","worksheet"), (2025,"461","schedule"), (2025,"excess-business-loss","worksheet"), (2025,"172","schedule"), (2025,"individual-nol-continuity","worksheet"), (2025,"linked-k1-source-review","worksheet"), (2025,"linked-k1-basis-review","worksheet"), (2025,"linked-k1-activity-review","worksheet"),(2025,"linked-k1-nol-chain-review","worksheet"), (2025,"linked-k1-income-review","worksheet"),(2025,"linked-k1-tax-review","worksheet"),
+             (2025,"8867","schedule"), (2025,"5472","schedule"), (2025,"8858","schedule"), (2025,"8938","schedule")})
         self.assertFalse(any(x["return_complete"] for x in result["entries"]))
         self.assertTrue(all(x["tax_year"] >= 2010 for x in result["entries"]))
     def test_year_bounds(self):

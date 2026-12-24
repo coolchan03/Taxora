@@ -1,11 +1,6 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-if /I not "%~d0"=="D:" (
-  echo Taxora source and workspaces must remain on D:.
-  pause
-  exit /b 1
-)
 if not exist ".artifacts\temp" mkdir ".artifacts\temp"
 set "TEMP=%~dp0.artifacts\temp"
 set "TMP=%~dp0.artifacts\temp"

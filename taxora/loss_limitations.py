@@ -6,7 +6,7 @@ dispositions, recapture, former passive activities, credits, mixed character,
 or automatic participation, financing, grouping or MAGI determinations.
 """
 from fractions import Fraction
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
 from .scorp_allocation import _allocate
 
 VERSION="2025.US.ordinary-loss-limitations.1"
@@ -48,7 +48,9 @@ def _ctrl(controls,diags,key,actual,v,signed=False):
 
 def _share(total,weights):
     capacity=sum(weights.values())
-    if not 0<=total<=capacity:raise WorkpaperError("Loss allocation exceeds claims.")
+    if not 0<=total<=capacity:raise guided("Loss limitations", "Loss allocation",
+                                  "Loss allocation exceeds claims.",
+                                  "Check the claim and allowed amounts so the allowed total is between zero and the claims.")
     if total==capacity:return dict(weights)
     if not total:return dict.fromkeys(weights,0)
     return _allocate(total,{k:Fraction(v,capacity) for k,v in weights.items() if v}) | {
@@ -59,40 +61,62 @@ def _money(d):return {k:usd(v) if v is not None else None for k,v in d.items()}
 def calculate(q,h):
     shape(q,ROOT)
     if q["schema"]!=SCHEMA or type(q["tax_year"]) is not int or q["tax_year"]!=2025:
-        raise WorkpaperError("Only reviewed 2025 individual loss limitations are supported.")
-    if type(h) is not str or digest(q)!=h:raise WorkpaperError("Reviewed loss limitation digest mismatch.")
+        raise guided("Loss limitations", "Schema and tax year",
+            "Only reviewed 2025 individual loss limitations are supported.",
+            "Use the loss limitation request schema with tax_year 2025.")
+    if type(h) is not str or digest(q)!=h:raise guided("Loss limitations", "Source digest",
+                                              "Reviewed loss limitation digest mismatch.",
+                                              "Recompute the digest from the reviewed request, or restore the request that matches it.")
     for k in ("client_id","return_id","revision_id"):ident(q[k])
     shape(q["scope"],SCOPE)
     for k in SCOPE:reviewed(q["scope"][k])
     status=q["filing_status"];apart=q["mfs_lived_apart_all_year"]
     if type(status) is not str or status not in STATUSES or type(apart) is not bool or (status!="mfs" and apart):
-        raise WorkpaperError("Explicit consistent filing status and MFS living arrangement required.")
+        raise guided("Loss limitations", "Filing status",
+            "Explicit consistent filing status and MFS living arrangement required.",
+            "Enter the filing status; set mfs_lived_apart_all_year true only for mfs.")
     magi=max(0,amount(q["passive_magi"],True))
     controls={};diags=[];data={};claims=set()
     totals=dict.fromkeys(CONTROLS,0)
     for a in rows(q["activities"],1000):
         shape(a,ACTIVITY);reviewed(a["reviewed"])
         key=ident(a["activity_id"]);issuer=ident(a["issuer_id"]);ident(a["classification_source_id"])
-        if key in data:raise WorkpaperError("Duplicate reviewed activity.")
+        if key in data:raise guided("Loss limitations", "Activities",
+                           "Duplicate reviewed activity.",
+                           "List each activity_id once.")
         report,cls=a["reporting"],a["passive_class"]
         if type(report) is not str or report not in REPORTING or type(cls) is not str or cls not in CLASSES:
-            raise WorkpaperError("Unsupported activity reporting or passive classification.")
-        if cls=="active_rental" and report not in RENTAL:raise WorkpaperError("Only rental real estate can qualify for this special allowance.")
+            raise guided("Loss limitations", "Activity classification",
+                "Unsupported activity reporting or passive classification.",
+                "Use a listed reporting category and passive_class.")
+        if cls=="active_rental" and report not in RENTAL:raise guided("Form 8582", "Special allowance",
+                                                             "Only rental real estate can qualify for this special allowance.",
+                                                             "Use active_rental only for a rental real estate reporting category.")
         active_prior=a["prior_active_participation"]
         if type(active_prior) is not bool or (active_prior and cls!="active_rental"):
-            raise WorkpaperError("Explicit consistent prior participation required.")
+            raise guided("Form 8582", "Active participation",
+                "Explicit consistent prior participation required.",
+                "Set prior_active_participation true or false, true only for active_rental.")
         # Source IDs identify individual reviewed amounts, not an entire document.
         for field in ("net_before_basis","basis_suspended","at_risk_carryin","passive_carryin"):
             v=a[field];n=amount(v,field=="net_before_basis")
             if n:
-                if v["source_id"] in claims:raise WorkpaperError("Duplicate nonzero claim source across loss stages.")
+                if v["source_id"] in claims:raise guided("Loss limitations", "Claim sources",
+                                                "Duplicate nonzero claim source across loss stages.",
+                                                "Give each nonzero amount its own source_id.")
                 claims.add(v["source_id"])
         before=amount(a["net_before_basis"],True);bs=amount(a["basis_suspended"])
         ar=amount(a["at_risk_carryin"]);pal=amount(a["passive_carryin"])
-        if bs>max(0,-before):raise WorkpaperError("Basis suspension exceeds the reviewed net loss.")
-        if cls=="nonpassive" and pal:raise WorkpaperError("Former passive activity requires separate treatment.")
+        if bs>max(0,-before):raise guided("Basis", "Suspended loss",
+                                 "Basis suspension exceeds the reviewed net loss.",
+                                 "Lower basis_suspended to no more than the net loss.")
+        if cls=="nonpassive" and pal:raise guided("Form 8582", "Former passive activity",
+                                         "Former passive activity requires separate treatment.",
+                                         "Treat a former passive activity carryover outside this workpaper.")
         if cls=="active_rental" and pal and not active_prior and not (status=="mfs" and not apart):
-            raise WorkpaperError("Prior passive losses with different active-participation status require split treatment.")
+            raise guided("Form 8582", "Prior passive losses",
+                "Prior passive losses with different active-participation status require split treatment.",
+                "Split losses from years with different active participation and figure them separately.")
         effective_cls="other_passive" if cls=="active_rental" and status=="mfs" and not apart else cls
         after=before+bs
         _ctrl(controls,diags,key+".net_after_basis",after,a["net_after_basis_control"],True)
@@ -102,19 +126,25 @@ def calculate(q,h):
         method=risk["method"];net=after-ar;form=None
         if method=="not_required":
             if ar or any(risk[k] is not None for k in RISK[3:]):
-                raise WorkpaperError("At-risk bypass cannot contain at-risk carryins or computation amounts.")
+                raise guided("Form 6198", "Not required",
+                    "At-risk bypass cannot contain at-risk carryins or computation amounts.",
+                    "Remove at-risk carryins and computation amounts, or choose the simplified calculation.")
             risk_suspended=0;eligible=net
         elif method=="simplified":
             opening=amount(risk["opening_adjusted_basis"]);inc=amount(risk["increases"]);dec=amount(risk["decreases"])
             capacity=opening+inc-dec
             _ctrl(controls,diags,key+".6198.10a",capacity,risk["capacity_control"],True)
-            if capacity<0:raise WorkpaperError("Negative amount at risk requires recapture and separate review.")
+            if capacity<0:raise guided("Form 6198", "Line 10a",
+                              "Negative amount at risk requires recapture and separate review.",
+                              "Figure the at-risk recapture outside the package.")
             admitted=min(max(0,-net),capacity);risk_suspended=max(0,-net)-admitted
             eligible=net+risk_suspended
             form=_money({"5":net,"6":opening,"7":inc,"8":opening+inc,"9":dec,
                          "10a":capacity,"10b":capacity,"20":capacity if net<0 else None,
                          "21":-admitted if net<0 else None})
-        else:raise WorkpaperError("Reviewed simplified calculation or explicit not-required method only.")
+        else:raise guided("Form 6198", "Method",
+                 "Reviewed simplified calculation or explicit not-required method only.",
+                 "Choose the simplified calculation or not_required.")
         data[key]={"issuer_id":issuer,"reporting":report,"class":effective_cls,
                    "reviewed_class":cls,"classification_source_id":a["classification_source_id"],
                    "before":before,"basis_suspended":bs,"after":after,"at_risk_carryin":ar,
@@ -122,7 +152,9 @@ def calculate(q,h):
                    "form6198":form,"at_risk_source_id":risk["source_id"],
                    "source_ids":{k:a[k]["source_id"] for k in ("net_before_basis","basis_suspended",
                         "net_after_basis_control","at_risk_carryin","passive_carryin")}}
-    if not data:raise WorkpaperError("At least one reviewed activity required.")
+    if not data:raise guided("Loss limitations", "Activities",
+                    "At least one reviewed activity required.",
+                    "Add at least one reviewed activity.")
     shape(q["controls"],CONTROLS)
     for k,n in totals.items():_ctrl(controls,diags,"total."+k,n,q["controls"][k],k in ("net_before_basis","net_after_basis"))
     matched=not diags
@@ -165,9 +197,13 @@ def calculate(q,h):
             carry=suspended.get(key,0)
             loss_claim=max(0,-n)+prior
             reportable=n-prior+carry
-            if not 0<=carry<=loss_claim:raise WorkpaperError("Passive carryout conservation failed.")
+            if not 0<=carry<=loss_claim:raise guided("Form 8582", "Carryout",
+                                            "Passive carryout conservation failed.",
+                                            "Check the current, prior and carryin loss amounts so the carryout conserves.")
             if a["before"]-a["at_risk_carryin"]-prior+a["basis_suspended"]+a["at_risk_suspended"]+carry!=reportable:
-                raise WorkpaperError("Loss-stage conservation failed.")
+                raise guided("Loss limitations", "Carryouts",
+                    "Loss-stage conservation failed.",
+                    "Check the suspended amounts at each stage so they total the unallowed loss.")
             output[key]={k:a[k] for k in ("issuer_id","reporting","class","reviewed_class",
                 "classification_source_id","source_ids","at_risk_source_id","form6198")}
             output[key].update(_money({"net_before_basis":a["before"],"basis_suspended":a["basis_suspended"],

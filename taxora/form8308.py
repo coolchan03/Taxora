@@ -17,7 +17,7 @@ Due dates on a weekend or legal holiday move to the next business day (26 U.S.C.
 import datetime
 from fractions import Fraction
 
-from .individual_payroll import WorkpaperError, cents, usd, ident
+from .individual_payroll import WorkpaperError, cents, usd, ident, guided
 from .return_due_dates import next_business_day
 
 SOURCE = "Instructions for Form 8308 (11/2025); 2025 Partner's Instructions for Schedule K-1 (Form 1065)"
@@ -35,42 +35,64 @@ def form8308(*, partner_id, exchange_date, notice_date, part_iv, percentage_tran
     pid = ident(partner_id)
     for d in (exchange_date, notice_date):
         if not isinstance(d, datetime.date):
-            raise WorkpaperError("Give the exchange and notice dates as dates.")
+            raise guided("Form 8308", "Exchange and notice dates",
+                "Give the exchange and notice dates as dates.",
+                "Pass both dates as date values.")
     if notice_date < exchange_date:
-        raise WorkpaperError("The partnership cannot have notice before the exchange.")
+        raise guided("Form 8308", "Notice date",
+            "The partnership cannot have notice before the exchange.",
+            "Enter a notice date on or after the exchange date.")
     if (percentage_transferred is None) == (units_transferred is None):
-        raise WorkpaperError("Give the percentage transferred (column b1) or the units transferred (b2), not both.")
+        raise guided("Form 8308", "Columns (b1) and (b2)",
+            "Give the percentage transferred (column b1) or the units transferred (b2), not both.",
+            "Give only the percentage or only the units transferred.")
     b1 = b2 = None
     if percentage_transferred is not None:
         try:
             b1 = Fraction(percentage_transferred)
         except (TypeError, ValueError, ZeroDivisionError):
-            raise WorkpaperError("The percentage transferred must be a number string.") from None
+            raise guided("Form 8308", "Column (b1)",
+                "The percentage transferred must be a number string.",
+                "Enter the percentage as a number string.") from None
         if not 0 <= b1 <= 100:
-            raise WorkpaperError("The percentage transferred is 0 to 100.")
+            raise guided("Form 8308", "Column (b1)",
+                "The percentage transferred is 0 to 100.",
+                "Enter a percentage from 0 to 100.")
     else:
         if type(units_transferred) is not int or units_transferred < 0:
-            raise WorkpaperError("Units transferred must be a whole number.")
+            raise guided("Form 8308", "Column (b2)",
+                "Units transferred must be a whole number.",
+                "Enter a whole number of units.")
         b2 = units_transferred
     if type(part_iv) is not dict or set(part_iv) != {r[0] for r in ROWS}:
-        raise WorkpaperError("Part IV needs the section 751, collectibles and unrecaptured 1250 rows.")
+        raise guided("Form 8308", "Part IV",
+            "Part IV needs the section 751, collectibles and unrecaptured 1250 rows.",
+            "Supply the section 751, collectibles and unrecaptured section 1250 rows.")
     rows_out, box20 = [], []
     for key, caption, code, signed in ROWS:
         r = part_iv[key]
         if type(r) is not dict or set(r) != {"a", "c"}:
-            raise WorkpaperError(f"Part IV {caption} needs columns (a) and (c).")
+            raise guided("Form 8308", f"Part IV {caption}",
+                f"Part IV {caption} needs columns (a) and (c).",
+                "Supply columns (a) and (c) for this row.")
         a, c = cents(r["a"], signed), cents(r["c"], signed)
         if not signed and (a < 0 or c < 0):
-            raise WorkpaperError(f"{caption} is a gain amount.")
+            raise guided("Form 8308", f"Part IV {caption}",
+                f"{caption} is a gain amount.",
+                "Enter a gain amount.")
         if abs(c) > abs(a) or (a and c and (a > 0) != (c > 0)):
-            raise WorkpaperError(f"{caption}: the partner's share cannot exceed or run opposite to the "
-                                 "partnership amount.")
+            raise guided("Form 8308", f"Part IV {caption}",
+                f"{caption}: the partner's share cannot exceed or run opposite to the "
+                                 "partnership amount.",
+                "Make the partner's share the same sign as and no larger than the partnership amount.")
         rows_out.append({"row": caption, "a": usd(a), "c": usd(c)})
         if c:
             box20.append({"code": code, "amount": usd(c)})
     if not any(cents(r["c"], True) for r in rows_out) and not cents(part_iv["section_751"]["a"], True):
-        raise WorkpaperError("With no section 751 property gain or loss, check whether this was a section 751(a) "
-                             "exchange at all.")
+        raise guided("Form 8308", "Part IV",
+            "With no section 751 property gain or loss, check whether this was a section 751(a) "
+                             "exchange at all.",
+            "Confirm the transfer is a section 751(a) exchange before filing Form 8308.")
     jan15 = datetime.date(exchange_date.year + 1, 1, 15)
     notice_due = next_business_day(min(exchange_date + datetime.timedelta(days=30), jan15))
     furnish = next_business_day(max(datetime.date(exchange_date.year + 1, 1, 31),

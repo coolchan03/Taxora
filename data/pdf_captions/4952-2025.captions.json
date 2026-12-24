@@ -1,0 +1,21 @@
+{
+ "captions": {
+  "p1:1": "Investment interest expense paid or accrued in 2025 (see instructions)",
+  "p1:2": "Disallowed investment interest expense from 2024 Form 4952, line 7",
+  "p1:3": "Total investment interest expense. Add lines 1 and 2",
+  "p1:4a": "Gross income from property held for investment (excluding any net gain from the disposition of property held for investment)",
+  "p1:4b": "Qualified dividends included on line 4a",
+  "p1:4c": "Subtract line 4b from line 4a",
+  "p1:4d": "Net gain from the disposition of property held for investment",
+  "p1:4e": "Enter the smaller of line 4d or your net capital gain from the disposition of property held for investment. See instructions",
+  "p1:4f": "Subtract line 4e from line 4d",
+  "p1:4g": "Enter the amount from lines 4b and 4e that you elect to include in investment income. See instructions",
+  "p1:4h": "Investment income. Add lines 4c, 4f, and 4g",
+  "p1:5": "Investment expenses (see instructions)",
+  "p1:6": "Net investment income. Subtract line 5 from line 4h. If zero or less, enter 0",
+  "p1:7": "Disallowed investment interest expense to be carried forward to 2026. Subtract line 6 from line 3. If zero or less, enter 0",
+  "p1:8": "Investment interest expense deduction. Enter the smaller of line 3 or line 6. See instructions",
+  "p1:w1": "Name(s) shown on return",
+  "p1:w2": "Identifying number"
+ }
+}

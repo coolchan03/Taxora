@@ -29,7 +29,7 @@ criterion is a reviewed attestation, not something this module decides.
 """
 from datetime import date, timedelta
 
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, rows, cents, usd
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, rows, cents, usd, guided
 
 SOURCE = "Partnership Instructions for Schedules K-2 and K-3 (Form 1065) (2025), https://www.irs.gov/instructions/i1065s23"
 FOREIGN_TAX_LIMIT_CENTS = 30000
@@ -58,12 +58,16 @@ def _date(v, label):
             raise ValueError
         return date.fromisoformat(v)
     except ValueError:
-        raise WorkpaperError(f"{label} must be an ISO date such as 2026-03-15.") from None
+        raise guided("Schedules K-2 and K-3 (Form 1065) domestic filing exception", label,
+            f"{label} must be an ISO date such as 2026-03-15.",
+            "Enter " + label + " as YYYY-MM-DD.") from None
 
 
 def _flag(v, label):
     if type(v) is not bool:
-        raise WorkpaperError(f"{label} must be true or false.")
+        raise guided("Schedules K-2 and K-3 (Form 1065) domestic filing exception", label,
+            f"{label} must be true or false.",
+            "Set " + label + " to true or false.")
     return v
 
 
@@ -93,7 +97,9 @@ def _partner_failures(p):
     facts = p["facts"]
     need = PARTNER_KINDS[kind]
     if type(facts) is not dict or set(facts) != set(need):
-        raise WorkpaperError(f"Partner {p['partner_id']} ({kind}) needs exactly these reviewed facts: {', '.join(need) or 'none'}.")
+        raise guided("Schedules K-2 and K-3 (Form 1065) domestic filing exception", "Partner facts",
+            f"Partner {p['partner_id']} ({kind}) needs exactly these reviewed facts: {', '.join(need) or 'none'}.",
+            "Supply exactly the reviewed facts this message lists.")
     out = []
     for f in need:
         v = facts[f]
@@ -102,7 +108,9 @@ def _partner_failures(p):
                 out.append(f"Partner {p['partner_id']}: the disregarded LLC's sole member is not a kind listed in (a) through (f).")
         elif f == "direct_partner_kinds":
             if type(v) is not list or not v:
-                raise WorkpaperError(f"Partner {p['partner_id']}: list the kinds of the partnership's own direct partners.")
+                raise guided("Schedules K-2 and K-3 (Form 1065) domestic filing exception", "Partner facts",
+                    f"Partner {p['partner_id']}: list the kinds of the partnership's own direct partners.",
+                    "List the kinds of the partnership partner's own direct partners.")
             if any(k not in _ALLOWED_THROUGH_G for k in v):
                 out.append(f"Partner {p['partner_id']}: the partnership has a direct partner that is not a kind listed in (a) through (g).")
         elif not _flag(v, f"Partner {p['partner_id']} {f}"):
@@ -114,7 +122,9 @@ def domestic_filing_exception(q):
     shape(q, ROOT)
     reviewed(q["reviewed"]); ident(q["source_id"])
     if q["tax_year"] != 2025 or type(q["tax_year"]) is not int:
-        raise WorkpaperError("Only the 2025 domestic filing exception is built.")
+        raise guided("Schedules K-2 and K-3 (Form 1065) domestic filing exception", "Tax year",
+            "Only the 2025 domestic filing exception is built.",
+            "Use tax year 2025.")
     failures = []
     if not _flag(q["domestic_partnership"], "domestic_partnership"):
         failures.append("Only a domestic partnership can use the domestic filing exception.")
@@ -124,7 +134,9 @@ def domestic_filing_exception(q):
     shape(fa, FOREIGN)
     if _flag(fa["none"], "foreign_activity.none"):
         if fa["passive_category_only"] is not None or fa["creditable_foreign_taxes"] is not None or fa["on_payee_statement"] is not None:
-            raise WorkpaperError("With no foreign activity, leave the other foreign activity answers empty.")
+            raise guided("Schedules K-2 and K-3 (Form 1065) domestic filing exception", "Foreign activity",
+                "With no foreign activity, leave the other foreign activity answers empty.",
+                "Leave the other foreign activity answers empty.")
     else:
         taxes = cents(fa["creditable_foreign_taxes"])
         if not _flag(fa["passive_category_only"], "foreign_activity.passive_category_only"):
@@ -137,7 +149,9 @@ def domestic_filing_exception(q):
     for p in rows(q["partners"], 10000):
         shape(p, PARTNER); reviewed(p["reviewed"]); pid = ident(p["partner_id"]); ident(p["source_id"])
         if pid in partners:
-            raise WorkpaperError("Duplicate partner.")
+            raise guided("Schedules K-2 and K-3 (Form 1065) domestic filing exception", "Partners",
+                "Duplicate partner.",
+                "List each partner once.")
         partners[pid] = p
         failures += [f"Criterion 2: {m}" for m in _partner_failures(p)]
         furnished = _date(p["k1_furnished_date"], "Schedule K-1 furnished date")
@@ -145,14 +159,18 @@ def domestic_filing_exception(q):
         if notified is None or notified > furnished:
             failures.append(f"Criterion 3: partner {pid} was not notified by the time its Schedule K-1 was furnished.")
     if not partners:
-        raise WorkpaperError("List every direct partner.")
+        raise guided("Schedules K-2 and K-3 (Form 1065) domestic filing exception", "Partners",
+            "List every direct partner.",
+            "List every direct partner.")
     filed = _date(q["form1065_filing_date"], "Form 1065 filing date")
     raw, cutoff = one_month_date(filed)
     early, late = [], []
     for r in rows(q["k3_requests"], 10000):
         shape(r, REQUEST); reviewed(r["reviewed"]); pid = ident(r["partner_id"]); ident(r["source_id"])
         if pid not in partners:
-            raise WorkpaperError("A Schedule K-3 request must come from a listed partner.")
+            raise guided("Schedules K-2 and K-3 (Form 1065) domestic filing exception", "Schedule K-3 requests",
+                "A Schedule K-3 request must come from a listed partner.",
+                "Record requests only from listed partners.")
         d = _date(r["request_date"], "Schedule K-3 request date")
         (early if d <= cutoff else late).append((pid, d))
     if early:
@@ -192,7 +210,9 @@ def form1116_exemption_exception(partner_ids, notices, form1065_filing_date):
     """
     if type(partner_ids) is not list or not partner_ids or any(type(p) is not str for p in partner_ids) \
             or len(set(partner_ids)) != len(partner_ids):
-        raise WorkpaperError("List every direct partner once.")
+        raise guided("Form 1116 exemption", "Partners",
+            "List every direct partner once.",
+            "List every direct partner once.")
     for p in partner_ids:
         ident(p)
     raw, cutoff = one_month_date(_date(form1065_filing_date, "Form 1065 filing date"))
@@ -200,9 +220,13 @@ def form1116_exemption_exception(partner_ids, notices, form1065_filing_date):
     for n in rows(notices, 10000):
         shape(n, NOTICE); reviewed(n["reviewed"]); pid = ident(n["partner_id"]); ident(n["source_id"])
         if pid not in partner_ids:
-            raise WorkpaperError("A Form 1116 exemption notice must come from a listed partner.")
+            raise guided("Form 1116 exemption", "Notices",
+                "A Form 1116 exemption notice must come from a listed partner.",
+                "Record notices only from listed partners.")
         if pid in seen:
-            raise WorkpaperError("Duplicate Form 1116 exemption notice.")
+            raise guided("Form 1116 exemption", "Notices",
+                "Duplicate Form 1116 exemption notice.",
+                "Record one notice per partner.")
         seen.add(pid)
         if _date(n["notice_date"], "Form 1116 exemption notice date") <= cutoff:
             exempt.add(pid)

@@ -32,7 +32,7 @@ income), which the preparer enters per partner.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
-from .individual_payroll import WorkpaperError
+from .individual_payroll import WorkpaperError, guided
 from .money import money
 
 ZERO = Decimal("0.00")
@@ -48,13 +48,17 @@ def worksheet(*, k_values, page1_line6, partners, line1b, gp_from_trade_or_busin
     for each individual partner (zero allowed).
     """
     if type(gp_from_trade_or_business) is not bool:
-        raise WorkpaperError("Say whether the guaranteed payments are derived from a trade or business "
-                             "(section 1402(c)).")
+        raise guided("Self-employment worksheet", "Guaranteed payments",
+            "Say whether the guaranteed payments are derived from a trade or business "
+                             "(section 1402(c)).",
+            "Set the guaranteed payments trade or business flag to true or false.")
     k = {key: money(str(k_values[key])) for key in ("1", "2", "3c", "4c")}
     line6 = money(str(page1_line6))
     l1a, l1b, l1c = k["1"], money(str(line1b)), k["3c"]
     if k["2"] == ZERO and l1b != ZERO:
-        raise WorkpaperError("Worksheet line 1b comes from Schedule K line 2, which is zero.")
+        raise guided("Self-employment worksheet", "Line 1b",
+            "Worksheet line 1b comes from Schedule K line 2, which is zero.",
+            "Set line 1b to zero, or enter Schedule K line 2.")
     l1d = max(ZERO, -line6)
     l1e = l1a + l1b + l1c + l1d
     l2 = max(ZERO, line6)
@@ -63,12 +67,16 @@ def worksheet(*, k_values, page1_line6, partners, line1b, gp_from_trade_or_busin
     shares = {}
     for pid, p in partners.items():
         if set(p) != {"individual", "general", "box1", "box4a", "box4b"}:
-            raise WorkpaperError(f"Self-employment worksheet partner {pid} is incomplete.")
+            raise guided("Form 1065", f"Self-employment worksheet partner {pid}",
+                f"Self-employment worksheet partner {pid} is incomplete.",
+                "Supply individual, general, box1, box4a and box4b for the partner.")
         share = ZERO
         if p["individual"] and p["general"] and l3a != ZERO:
             if k["1"] == ZERO:
-                raise WorkpaperError("Worksheet line 3b follows the page 1 line 23 allocation, and Schedule K "
-                                     "line 1 is zero, so the general partners' shares can't be figured.")
+                raise guided("Self-employment worksheet", "Line 3b",
+                    "Worksheet line 3b follows the page 1 line 23 allocation, and Schedule K "
+                                     "line 1 is zero, so the general partners' shares can't be figured.",
+                    "Review Schedule K line 1 and figure the general partners' shares outside the package.")
             share = (l3a * money(str(p["box1"])) / k["1"]).quantize(CENT, rounding=ROUND_HALF_UP)
         shares[pid] = share
     l3c = sum(shares.values(), ZERO)
@@ -85,22 +93,30 @@ def worksheet(*, k_values, page1_line6, partners, line1b, gp_from_trade_or_busin
             gp[pid] = money(str(p["box4a"]))  # services only
     if gp_from_trade_or_business and sum((money(str(p["box4a"])) + money(str(p["box4b"]))
                                           for p in partners.values()), ZERO) != l4a:
-        raise WorkpaperError("The partners' guaranteed payments don't add up to Schedule K line 4c.")
+        raise guided("Schedule K", "Line 4c",
+            "The partners' guaranteed payments don't add up to Schedule K line 4c.",
+            "Make the partners' box 4a and 4b amounts total Schedule K line 4c.")
     l4c = sum(gp.values(), ZERO)
     l4b = l4a - l4c
     l5 = l3c + l4c
 
     individuals = {pid for pid, p in partners.items() if p["individual"]}
     if type(codes_b_c) is not dict or set(codes_b_c) != individuals:
-        raise WorkpaperError("Give the reviewed box 14 codes B and C for each individual partner (zero allowed).")
+        raise guided("Box 14", "Codes B and C",
+            "Give the reviewed box 14 codes B and C for each individual partner (zero allowed).",
+            "Give codes B and C for each individual partner and no one else.")
     out = {}
     for pid in sorted(individuals):
         row = codes_b_c[pid]
         if type(row) is not dict or set(row) != {"B", "C"}:
-            raise WorkpaperError(f"Box 14 codes B and C for {pid} are needed.")
+            raise guided("Box 14", "Codes B and C",
+                f"Box 14 codes B and C for {pid} are needed.",
+                "Supply both B and C for the partner, using zero if none.")
         b, c = money(str(row["B"])), money(str(row["C"]))
         if b < ZERO or c < ZERO:
-            raise WorkpaperError("Gross farming or fishing income and gross nonfarm income cannot be negative.")
+            raise guided("Box 14", "Codes B and C",
+                "Gross farming or fishing income and gross nonfarm income cannot be negative.",
+                "Enter gross income amounts of zero or more.")
         out[pid] = {"A": shares[pid] + gp[pid], "B": b, "C": c}
     lines = {"1a": l1a, "1b": l1b, "1c": l1c, "1d": l1d, "1e": l1e, "2": l2, "3a": l3a, "3b": l3b,
              "3c": l3c, "4a": l4a, "4b": l4b, "4c": l4c, "5": l5}

@@ -47,6 +47,25 @@ class HoaScreenWidgetTests(unittest.TestCase):
     def tearDown(self):
         self.root.destroy()
 
+    def test_workspace_jump_opens_hoa_entry_screen_for_diagnostic_targets(self):
+        import tempfile
+        from taxora.ui.hoa_screen import HoaScreen
+        from taxora.ui.workspace import WorkspaceApp
+        from taxora.workspace import Workspace
+        ws = Workspace(tempfile.mkdtemp())
+        path = ws.create_client(number="9", code="H", name="Synthetic HOA", entity="1120")
+        ws.open_client(path)
+        app = WorkspaceApp(self.root, ws)
+        try:
+            app.show("Forms")
+            app.jump("hoa_1120h", "expenditures")
+            self.assertEqual(app.entry_form, "hoa_1120h")
+            self.assertIsInstance(app.hoa, HoaScreen)
+            self.assertTrue(app.hoa.focus_field("association_type"))
+            self.assertFalse(app.hoa.focus_field("unknown_field"))
+        finally:
+            ws.close()
+
     def test_fuel_roundtrip(self):
         from tests.test_hoa_4136 import fuel_sample
         from taxora.ui.hoa_screen import HoaReviewEditor

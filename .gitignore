@@ -25,3 +25,14 @@ dist/
 .claude/ralph-loop.local.md
 taxora-evidence-adapter-vpjyp1ln/
 tmpgsha3exl/
+/data/form_library/
+
+# Android build output and local SDK settings
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+*.apk
+
+# Subagent worktrees, local only
+.claude/worktrees/

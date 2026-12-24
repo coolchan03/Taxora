@@ -21,9 +21,18 @@ class LimitTests(unittest.TestCase):
         self.assertEqual(limit(2025, "4000000.01"), Decimal("2499999.99"))
 
     def test_other_years_are_refused(self):
-        for year in (2024, 2026, 2010):
+        for year in (2023, 2027, 2010):
             with self.subTest(year=year), self.assertRaises(ValueError):
                 limit(year, "1000.00")
+
+    def test_2024_limits(self):
+        # i4562--2024.pdf "What's New": $1,220,000 maximum, $3,050,000 threshold, $30,500 SUV.
+        self.assertEqual(limit(2024, "0.00"), Decimal("1220000.00"))
+        self.assertEqual(limit(2024, "3050000.00"), Decimal("1220000.00"))
+        self.assertEqual(limit(2024, "3350000.00"), Decimal("920000.00"))
+        self.assertEqual(limit(2024, "4270000.00"), Decimal("0.00"))
+        self.assertEqual(suv_cap(2024, "50000.00"), Decimal("30500.00"))
+        self.assertEqual(suv_cap(2024, "20000.00"), Decimal("20000.00"))
 
     def test_negative_cost_is_rejected(self):
         with self.assertRaises(ValueError):
@@ -46,8 +55,9 @@ class SuvTests(unittest.TestCase):
         self.assertEqual(suv_cap(2025, "12000.00"), Decimal("12000.00"))
 
     def test_other_years_are_refused(self):
-        with self.assertRaises(ValueError):
-            suv_cap(2024, "1.00")
+        for year in (2023, 2027):
+            with self.subTest(year=year), self.assertRaises(ValueError):
+                suv_cap(year, "1.00")
 
 
 if __name__ == "__main__":

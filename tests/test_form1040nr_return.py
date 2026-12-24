@@ -91,6 +91,27 @@ class Lines11bTo37(unittest.TestCase):
                          (D("20000.00"), D("1565.00"),
                           "qualified_dividends_capital_gain_tax_worksheet"))
 
+    def test_india_student_standard_deduction(self):
+        # i1040nr 2025 p. 20, Line 12: an eligible India student/apprentice enters the Form 1040
+        # standard deduction for the filing status on line 12 instead of Schedule A.
+        no12 = {k: "0" for k in ZERO_LINES if k != "12"}
+        r = tax_lines(income=income("60000"), filing_status="single", lines=no12, india_student=True)
+        self.assertEqual((r["12"], r["14"], r["15"]), (D("15750.00"), D("15750.00"), D("44250.00")))
+        r = tax_lines(income=income("60000"), filing_status="qss", lines=no12, india_student=True)
+        self.assertEqual(r["12"], D("31500.00"))
+        r = tax_lines(income=income("60000"), filing_status="mfs", lines=no12, india_student=True)
+        self.assertEqual(r["12"], D("15750.00"))
+        with self.assertRaisesRegex(ValueError, "not more than one"):
+            tax_lines(income=income("60000"), filing_status="single", lines=ZERO_LINES,
+                      india_student=True)
+        with self.assertRaisesRegex(ValueError, "not more than one"):
+            from taxora.form1040nr_schedule_a import schedule_a
+            sa = schedule_a(filing_status="single", line11b="60000.00",
+                            entries={"1a": "0", "2": "0", "3": "0", "4": "0", "6": "0"},
+                            reviewed=True)
+            tax_lines(income=income("60000"), filing_status="single", lines=no12, schedule_a=sa,
+                      india_student=True)
+
     def test_refusals(self):
         for kw in (dict(filing_status="mfj"),
                    dict(lines=dict(ZERO_LINES, **{"13b": "600"})),
@@ -102,5 +123,87 @@ class Lines11bTo37(unittest.TestCase):
                 tax_lines(**args)
 
 
+
+class ScheduleAValidationTests(unittest.TestCase):
+    def _sa(self, **kw):
+        from taxora.form1040nr_schedule_a import schedule_a
+        args = {"filing_status": "single", "line11b": "60000.00",
+                "entries": {"1a": "1000.00", "2": "0", "3": "0", "4": "0", "6": "0"},
+                "reviewed": True}
+        args.update(kw)
+        return schedule_a(**args)
+
+    def test_schedule_a_result_records_status_and_line11b(self):
+        sa = self._sa()
+        self.assertEqual((sa["filing_status"], sa["line11b"]), ("single", D("60000.00")))
+
+    def test_valid_schedule_a_sets_line_12(self):
+        sa = self._sa()
+        lines = {k: "0" for k in ZERO_LINES if k != "12"}
+        r = tax_lines(income=income("60000"), filing_status="single", lines=lines, schedule_a=sa)
+        self.assertEqual((r["12"], r["14"], r["15"]), (D("1000.00"), D("1000.00"), D("59000.00")))
+
+    def test_refuses_mismatched_filing_status(self):
+        sa = self._sa()
+        lines = {k: "0" for k in ZERO_LINES if k != "12"}
+        with self.assertRaisesRegex(ValueError, "filing status"):
+            tax_lines(income=income("60000"), filing_status="mfs", lines=lines, schedule_a=sa)
+
+    def test_refuses_mismatched_line_11b(self):
+        sa = self._sa()
+        lines = {k: "0" for k in ZERO_LINES if k != "12"}
+        with self.assertRaisesRegex(ValueError, "line 11b"):
+            tax_lines(income=income("61000"), filing_status="single", lines=lines, schedule_a=sa)
+
+    def test_refuses_incomplete_or_tampered_schedule_a(self):
+        sa = self._sa()
+        lines = {k: "0" for k in ZERO_LINES if k != "12"}
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            tax_lines(income=income("60000"), filing_status="single", lines=lines,
+                      schedule_a={"8": "1000.00"})
+        bad = dict(sa, **{"8": "9999.00"})
+        with self.assertRaisesRegex(ValueError, "does not equal"):
+            tax_lines(income=income("60000"), filing_status="single", lines=lines, schedule_a=bad)
+        with self.assertRaises(ValueError):
+            tax_lines(income=income("60000"), filing_status="single", lines=lines,
+                      schedule_a="not a result")
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScheduleNECDaysFromScheduleOI(unittest.TestCase):
+    """Schedule OI item H (2025) is the day count for the lines 16-18 183-day test.
+    Hand-checked: gain 15,000 - 10,000 = 5,000 in column (c) at 30% = 1,500.00."""
+
+    def _oi(self, days):
+        from datetime import date
+        from taxora.form1040nr_schedule_oi import schedule_oi
+        ans = {"A": "India", "B": "India", "E": "F-1", "C": False, "D1": False, "D2": False,
+               "F": False, "I": False, "J": False, "K": False, "L2": False, "L3": False}
+        stays = [(date(2025, 1, 10), date(2025, 12, 31))]
+        return schedule_oi(answers=ans, stays=stays, days_present={2023: 0, 2024: 0, 2025: days},
+                           treaty_rows=[], reviewed=True)
+
+    def test_oi_days_280_count_the_gain(self):
+        n = schedule_nec(capital_rows=[{"d": "15000", "e": "10000"}], schedule_oi=self._oi(280))
+        self.assertEqual((n["18"], n["15"]), (D("5000.00"), D("1500.00")))
+
+    def test_oi_days_under_183_drop_the_gain(self):
+        n = schedule_nec(capital_rows=[{"d": "15000", "e": "10000"}], schedule_oi=self._oi(120))
+        self.assertEqual((n["18"], n["15"]), (D("0.00"), D("0.00")))
+
+    def test_oi_days_used_when_days_not_given(self):
+        n = schedule_nec(capital_rows=[{"d": "15000", "e": "10000"}], schedule_oi=self._oi(183))
+        self.assertEqual(n["18"], D("5000.00"))
+
+    def test_mismatch_and_bad_oi_refused(self):
+        with self.assertRaisesRegex(ValueError, "item H"):
+            schedule_nec(capital_rows=[{"d": "15000", "e": "10000"}], days_in_us=100,
+                         schedule_oi=self._oi(280))
+        with self.assertRaisesRegex(ValueError, "Schedule OI result"):
+            schedule_nec(capital_rows=[{"d": "15000", "e": "10000"}],
+                         schedule_oi={"line_1k": "0"})
+        with self.assertRaisesRegex(ValueError, "Days"):
+            schedule_nec(capital_rows=[{"d": "15000", "e": "10000"}])

@@ -1,0 +1,53 @@
+{
+  "note": "New Jersey Division of Taxation 2025 NJ-1040 sources fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "1040.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/1040.pdf",
+      "bytes": 830686,
+      "sha256": "3d15ad99f3ced62a38eb53c25bd53830a0b9e3927abcb75030ef06ec4c7eb6a3"
+    },
+    {
+      "file": "1040i.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/1040i.pdf",
+      "bytes": 1528376,
+      "sha256": "fe7977419b70d0c3dcc392c328adc5f58f3b99937e0d2f79aecf6ac368872c31"
+    },
+    {
+      "file": "1040nr.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/1040nr.pdf",
+      "bytes": 348903,
+      "sha256": "09f8c9fa377114fec32222120d3b4897407e37760c2a905d9f66c7fa66e88222"
+    },
+    {
+      "file": "1040nri.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/1040nri.pdf",
+      "bytes": 1095450,
+      "sha256": "53c2f31419964229e5f26eb8ba862de79a4562f46b2e8665447a3d6f5bd8f806"
+    },
+    {
+      "file": "25cbt100.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/cbt/2025/cbt100.pdf",
+      "bytes": 1025268,
+      "sha256": "12425c2d70561f70087ffbb9986def3c18c501c5dfb7af8fe979c1bb4e301e55"
+    },
+    {
+      "file": "25cbt100ins.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/cbt/2025/cbt100ins.pdf",
+      "bytes": 423452,
+      "sha256": "8b060a341194ca7db8cc5eacd684913c6c732ad716e5e2f5584cb43c1b7adca6"
+    },
+    {
+      "file": "25cbt100s.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/cbt/2025/cbt100s.pdf",
+      "bytes": 697667,
+      "sha256": "b715f98bea27404a0cd44609b0bf659786516d5899c28b2af9e971f4c97e1808"
+    },
+    {
+      "file": "25cbt100sins.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/cbt/2025/cbt100sins.pdf",
+      "bytes": 957426,
+      "sha256": "97923f05a23d7c4774f217d80d33e9ecb82a6c426e4d586460a13cb17cf08a74"
+    }
+  ]
+}

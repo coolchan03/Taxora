@@ -18,6 +18,7 @@ carryovers less the amount used.
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from taxora.diagnostics import refuse
 
 ZERO = Decimal("0.00")
 
@@ -25,15 +26,17 @@ ZERO = Decimal("0.00")
 def deduction(*, agi_before_nol, line12e, line13b, pre2018_carryover, post2017_carryover,
               deductions_fixed):
     if deductions_fixed is not True:
-        raise ValueError("Confirm deductions_fixed: lines 12e and 13b don't change with AGI "
-                         "(otherwise figure the NOL deduction reviewed).")
+        raise refuse("Form 1040", "12e, 13b", "Confirm deductions_fixed: lines 12e and 13b don't change with AGI "
+                     "(otherwise figure the NOL deduction reviewed).",
+                     "Confirm that lines 12e and 13b do not change with AGI, or figure the NOL deduction by review.")
     pre, post = money(pre2018_carryover), money(post2017_carryover)
     if pre < 0 or post < 0:
-        raise ValueError("NOL carryovers cannot be negative.")
+        raise refuse("Form 1040", 'n/a', "NOL carryovers cannot be negative.", 'Enter the NOL carryovers as zero or more.')
     base = money(agi_before_nol) - money(line12e) - money(line13b)
     if pre > max(base, ZERO):
-        raise ValueError("The pre-2018 NOL is more than taxable income before the NOL; its carryover "
-                         "needs the Form 172 Part II worksheet, so enter line 8a reviewed.")
+        raise refuse("Form 1040", "8a", "The pre-2018 NOL is more than taxable income before the NOL; its carryover "
+                     "needs the Form 172 Part II worksheet, so enter line 8a reviewed.",
+                     "Complete the Form 172 Part II worksheet and enter the reviewed line 8a amount.")
     excess = max(base - pre, ZERO)
     eighty = (excess * Decimal("0.80")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     post_used = min(post, eighty)

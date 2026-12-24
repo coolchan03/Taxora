@@ -20,8 +20,9 @@ Sources (read 2026-12-14):
   each (shown here as segments). `annualized` figures Part V (lines 30-37, the printed 21/37/
   28/25/20% rates and 25/50/75/100% applicable percentages) and Part VI (lines 38-43, line 40
   being 25% of line 1 as printed); extraordinary items and section 481(a) adjustments are
-  refused. The adjusted seasonal method (Part IV) is not built; its line 43 is a reviewed
-  entry. Part I's boxes are reported.
+  refused in Part V. The adjusted seasonal method (Part IV) is in
+  `taxora/form8804_schedule_a_part4.py`; its line 43 installments feed the same reviewed entry.
+  Part I's boxes are reported.
 
 Scope: a 12-month tax year beginning in 2025. Amounts in cents; each Part VII line is
 rounded half up to the cent before lines 64-65 add them.
@@ -30,7 +31,7 @@ from datetime import date, timedelta
 from fractions import Fraction
 
 from .form1065_penalties import _add_months
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
 from .return_due_dates import next_business_day
 
 SOURCE = "2025 Schedule A (Form 8804) and its instructions"
@@ -57,7 +58,9 @@ def _day(v, label):
     except ValueError:
         d = None
     if d is None or d.isoformat() != v:
-        raise WorkpaperError(f"{label} must be a YYYY-MM-DD date.")
+        raise guided("Schedule A (Form 8804)", label,
+            f"{label} must be a YYYY-MM-DD date.",
+            "Enter " + label + " as YYYY-MM-DD.")
     return d
 
 
@@ -68,17 +71,25 @@ def _round(f):
 def calculate(q, expected_digest):
     """Return Schedule A lines 1-13 and 44-65 for a 2025 tax year."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
-        raise WorkpaperError("Schedule A (Form 8804) input changed after review.")
+        raise guided("Schedule A (Form 8804)", "Review digest",
+            "Schedule A (Form 8804) input changed after review.",
+            "Review the changed input again and recompute its digest.")
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
     if q["tax_year"] != 2025:
-        raise WorkpaperError("Schedule A (Form 8804) supports the 2025 form only.")
+        raise guided("Schedule A (Form 8804)", "Tax year",
+            "Schedule A (Form 8804) supports the 2025 form only.",
+            "Use the 2025 form.")
     begins = _day(q["tax_year_begins"], "Tax year beginning")
     if begins.year != 2025:
-        raise WorkpaperError("The 2025 Schedule A is for a tax year beginning in 2025.")
+        raise guided("Schedule A (Form 8804)", "Tax year",
+            "The 2025 Schedule A is for a tax year beginning in 2025.",
+            "Use a tax year beginning in 2025.")
     if type(q["books_outside_us_and_puerto_rico"]) is not bool:
-        raise WorkpaperError("Say whether the books are kept outside the United States and Puerto Rico.")
+        raise guided("Schedule A (Form 8804)", "Books location",
+            "Say whether the books are kept outside the United States and Puerto Rico.",
+            "Answer true or false for books kept outside the United States and Puerto Rico.")
     line1 = cents(q["line_1_form_8804_line_5f"])
     if line1 < 50000:
         return {"tax_year": 2025, "line_1": usd(line1), "must_attach": False, "line_65_penalty": usd(0),
@@ -89,8 +100,10 @@ def calculate(q, expected_digest):
     if prior is not None:
         shape(prior, PRIOR)
         if not all(prior[k] is True for k in PRIOR[1:]):
-            raise WorkpaperError("Line 2 needs a 12-month 2024 tax year, a timely 2024 return and 2024 ECTI of at "
-                                 "least 50% of 2025's; otherwise skip line 2.")
+            raise guided("Schedule A (Form 8804)", "Line 2",
+                "Line 2 needs a 12-month 2024 tax year, a timely 2024 return and 2024 ECTI of at "
+                                 "least 50% of 2025's; otherwise skip line 2.",
+                "Skip line 2 unless the 2024 year, return and ECTI meet the listed conditions.")
         line2 = cents(prior["section_1446_tax_without_partner_level_reductions"])
     line3 = line1 if line2 is None else min(line1, line2)
 
@@ -102,7 +115,9 @@ def calculate(q, expected_digest):
         boxes = []
     else:
         if type(q["line_43_installments"]) is not list or len(q["line_43_installments"]) != 4:
-            raise WorkpaperError("Line 43 has four installments.")
+            raise guided("Schedule A (Form 8804)", "Line 43",
+                "Line 43 has four installments.",
+                "Supply four installments.")
         line5 = [cents(v) for v in q["line_43_installments"]]
         boxes = ["Part I: check the adjusted seasonal and/or annualized income installment method box, complete "
                  "Parts IV-VI as they apply, attach Schedule A and check the box on Form 8804 line 8."]
@@ -114,7 +129,9 @@ def calculate(q, expected_digest):
     pays.sort(key=lambda x: x[0])
     rates = q["later_quarter_rates"]
     if type(rates) is not dict:
-        raise WorkpaperError("Later quarter rates must be a map of quarter start date to percent.")
+        raise guided("Schedule A (Form 8804)", "Quarter rates",
+            "Later quarter rates must be a map of quarter start date to percent.",
+            "Supply later quarter rates as a map of quarter start date to percent.")
 
     # Columns (a)-(d) of lines 6-13.
     grace = [next_business_day(d) for d in dues]
@@ -158,7 +175,9 @@ def calculate(q, expected_digest):
         take = min(credit, line5[i])
         credit -= take
         if line5[i] - take != cents(cols[i]["12"]):
-            raise WorkpaperError("Part VII payment order does not match Part III line 12; review the payments.")
+            raise guided("Schedule A (Form 8804)", "Part VII",
+                "Part VII payment order does not match Part III line 12; review the payments.",
+                "Review the payments so the order matches Part III line 12.")
         if line5[i] - take:
             outstanding.append([i, line5[i] - take])
     pay_until(cap - timedelta(days=1))
@@ -181,13 +200,19 @@ def calculate(q, expected_digest):
             if pct is None:
                 key = lo.isoformat()
                 if key not in rates:
-                    raise WorkpaperError(f"Enter the published penalty rate for the quarter beginning {key}.")
+                    raise guided("Schedule A (Form 8804)", "Quarter rates",
+                        f"Enter the published penalty rate for the quarter beginning {key}.",
+                        "Add the published rate for the quarter this message names.")
                 try:
                     pct = Fraction(str(rates[key]))
                 except (ValueError, ZeroDivisionError):
-                    raise WorkpaperError("Quarter rates are percent strings.") from None
+                    raise guided("Schedule A (Form 8804)", "Quarter rates",
+                        "Quarter rates are percent strings.",
+                        "Enter each rate as a percent string.") from None
                 if not 0 <= pct <= 20:
-                    raise WorkpaperError("A quarter rate must be a percent between 0 and 20.")
+                    raise guided("Schedule A (Form 8804)", "Quarter rates",
+                        "A quarter rate must be a percent between 0 and 20.",
+                        "Enter a percent from 0 to 20.")
             value = _round(Fraction(amount * days, 365) * pct / 100)
             seg[str(line - 1)] = days
             seg[str(line)] = usd(value)
@@ -228,22 +253,34 @@ APPLICABLE = (Fraction(1, 4), Fraction(1, 2), Fraction(3, 4), Fraction(1))
 def annualized(q, expected_digest):
     """Return Part V lines 30-37 and Part VI lines 38-43 (annualized income installment method)."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
-        raise WorkpaperError("Schedule A Part V input changed after review.")
+        raise guided("Part V", "Review digest",
+            "Schedule A Part V input changed after review.",
+            "Review the changed input again and recompute its digest.")
     shape(q, PART_V)
     reviewed(q["reviewed"])
     ident(q["source_id"])
     if q["tax_year"] != 2025:
-        raise WorkpaperError("Schedule A (Form 8804) supports the 2025 form only.")
+        raise guided("Schedule A (Form 8804)", "Tax year",
+            "Schedule A (Form 8804) supports the 2025 form only.",
+            "Use the 2025 form.")
     if q["annualization_option"] not in OPTIONS:
-        raise WorkpaperError("Annualization option must be standard, option_1 or option_2.")
+        raise guided("Part V", "Annualization option",
+            "Annualization option must be standard, option_1 or option_2.",
+            "Choose standard, option_1 or option_2.")
     if q["annualization_option"] != "standard" and q["form_8842_filed"] is not True:
-        raise WorkpaperError("Options 1 and 2 need Form 8842 filed by the first installment's due date.")
+        raise guided("Part V", "Form 8842",
+            "Options 1 and 2 need Form 8842 filed by the first installment's due date.",
+            "File Form 8842 on time, or use the standard option.")
     if q["no_extraordinary_items_or_481a_adjustments"] is not True:
-        raise WorkpaperError("Extraordinary items and section 481(a) adjustments on line 33 are not built.")
+        raise guided("Part V", "Line 33",
+            "Extraordinary items and section 481(a) adjustments on line 33 are not built.",
+            "Figure extraordinary items and section 481(a) adjustments outside the package.")
     months, amounts = OPTIONS[q["annualization_option"]]
     line1 = cents(q["line_1_form_8804_line_5f"])
     if type(q["periods"]) is not list or len(q["periods"]) != 4:
-        raise WorkpaperError("Give the four annualization periods.")
+        raise guided("Part V", "Periods",
+            "Give the four annualization periods.",
+            "Supply the four annualization periods.")
     cols, line43 = [], []
     prev42 = prev43 = 0
     for i, p in enumerate(q["periods"]):
@@ -261,7 +298,9 @@ def annualized(q, expected_digest):
             gross = _round(ecti * factor)
             net = gross - sl - fc
             if net < 0:
-                raise WorkpaperError("Reductions cannot take an annualized ECTI line below zero.")
+                raise guided("Part V", "Reductions",
+                    "Reductions cannot take an annualized ECTI line below zero.",
+                    "Lower the reductions so no annualized ECTI line is below zero.")
             col["31" + letter] = usd(ecti)
             col.update({"33" + first[0]: usd(gross), "33" + first[1]: usd(-sl), "33" + first[2]: usd(-fc),
                         "33" + first[3]: usd(net)})

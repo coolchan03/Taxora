@@ -15,6 +15,7 @@ from taxora.money import money
 from taxora.state_ms_apportionment import compute_83_125
 from taxora.state_ms_nonbusiness import compute_83_150
 from taxora.state_ms_loss_schedule import compute_83_155
+from taxora.release_scope import require_state_package
 
 ZERO = Decimal("0")
 CENT = Decimal("0.01")
@@ -69,6 +70,7 @@ def compute_83_122(*, is_100_percent_mississippi, apportionment_ratio=None,
     feeds this schedule. Line 17 is required only for a multistate taxpayer. All
     named schedule amounts must be supplied, with explicit zero for nonapplicable rows.
     """
+    require_state_package("MS")
     if type(is_100_percent_mississippi) is not bool:
         raise MississippiIncomeScheduleError("The 100%-Mississippi indicator must be explicitly true or false.")
     unknown = set(inputs) - set(_INPUTS)

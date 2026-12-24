@@ -129,3 +129,66 @@ class Part3Tests(unittest.TestCase):
     def test_qss_uses_joint_amounts(self):
         r=run(filing_status="qss",agi="300000.00")
         self.assertEqual(r["line5"],"137000.00")
+
+
+from taxora.amt_6251 import amt_2026
+
+
+def run26(**kw):
+    d=dict(filing_status="single",agi="300000.00",line14="20000.00",sch1a43="0.00",salt_addback="0.00",
+           refund="0.00",nol="0.00",regular_tax="40000.00",other_adjustments={},net_capital_gain="0.00",
+           qualified_dividends="0.00")
+    d.update(kw);return amt_2026(**d)
+
+
+class Amt2026Tests(unittest.TestCase):
+    """Form 6251 (2026) lines 1-11 from the printed 2026 form and Rev. Proc. 2025-32."""
+    def test_single_26_percent_bracket(self):
+        r=run26()
+        self.assertEqual((r["line1a"],r["line1b"],r["line4"],r["line5"],r["line6"],r["line9"],r["line11"]),
+                         ("20000.00","280000.00","280000.00","90100.00","189900.00","49374.00","9374.00"))
+
+    def test_28_percent_bracket_with_subtraction(self):
+        # Line 4 = 420,000 - 20,000 = 400,000; line 6 = 309,900; 28% x 309,900 - 4,890.
+        r=run26(agi="420000.00")
+        self.assertEqual((r["line4"],r["line6"],r["line9"],r["line11"]),
+                         ("400000.00","309900.00","81882.00","41882.00"))
+
+    def test_50_percent_exemption_phase_out(self):
+        # Line 4 = 600,000; exemption 90,100 - 50% x (600,000 - 500,000) = 40,100;
+        # line 6 = 559,900; 28% x 559,900 - 4,890 = 151,882.
+        r=run26(agi="600000.00",line14="0.00",regular_tax="0.00")
+        self.assertEqual((r["line4"],r["line5"],r["line6"],r["line9"]),
+                         ("600000.00","40100.00","559900.00","151882.00"))
+
+    def test_exemption_zero_at_680200(self):
+        r=run26(agi="680200.00",line14="0.00",regular_tax="0.00")
+        self.assertEqual((r["line5"],r["line6"]),("0.00","680200.00"))
+
+    def test_schedule1a_line43_subtracts_from_line14(self):
+        r=run26(sch1a43="5000.00")
+        self.assertEqual((r["line1a"],r["line1b"],r["line4"]),
+                         ("15000.00","285000.00","285000.00"))
+
+    def test_mfs_bracket_and_26_percent(self):
+        r=run26(filing_status="mfs",agi="192350.00",line14="0.00",salt_addback="0.00",regular_tax="0.00")
+        self.assertEqual((r["line4"],r["line5"],r["line6"],r["line9"]),
+                         ("192350.00","70100.00","122250.00","31785.00"))
+        r=run26(filing_status="mfs",agi="192351.00",line14="0.00",salt_addback="0.00",regular_tax="0.00")
+        self.assertEqual((r["line6"],r["line9"]),("122251.00","31785.28"))
+
+    def test_mfs_over_640200_refused(self):
+        with self.assertRaisesRegex(AmtError, "640,200"):
+            run26(filing_status="mfs",agi="700000.00",line14="0.00",salt_addback="0.00")
+
+    def test_part3_uses_2026_line19_and_line25(self):
+        r=part3("mfj",line12="100000",line13="20000",line14="0",line20="0",line27="0",year=2026)
+        self.assertEqual((r["lines"]["19"],r["lines"]["25"],r["line7"]),
+                         ("98900.00","613700.00","20800.00"))
+
+    def test_full_form_uses_part3_2026(self):
+        r=run26(agi="300000.00",line14="0.00",salt_addback="0.00",qualified_dividends="50000.00",
+                part3_inputs=dict(line13="50000",line14="0",line20="200000",line27="200000"))
+        # 17 = 159,900 at 26% = 41,574; 31 = 15% x 50,000 = 7,500; 38 = 49,074.
+        self.assertEqual((r["line6"],r["line7"],r["line11"]),
+                         ("209900.00","49074.00","9074.00"))

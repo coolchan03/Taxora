@@ -7,6 +7,10 @@ the IRA value at year end are supplied by the caller and are required; nothing i
 inferred. Negative inputs and an exception amount larger than the distribution are
 refused. Parts II and V-VIII (ABLE, Coverdell, Archer MSA, HSA) are not built here.
 Money is rounded half-up to cents. Review-only.
+
+2026: f5329--2026.pdf (sha256 ebc438f7a940...). Parts I-IX keep the 2025 lines and rates, so the same functions apply.
+New Parts X and XI (Trump accounts) are part10 and part11. The additional taxes go to two Schedule 2 lines: line 5 (Parts I,
+II and XI) and line 18 (the rest); see schedule2_lines_2026.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -129,3 +133,29 @@ def schedule2_line8(computed):
         if key in computed:
             total += money(computed[key])
     return amount(total)
+
+
+def part10(values):
+    """2026 only: excess contributions to a Trump account during the growth period (lines 56-61)."""
+    v = _need(values, ("56", "57", "59", "trump_account_value"))
+    if v["56"]:
+        raise Form5329Error("Line 56 is zero for 2026: there were no Trump accounts in 2025.")
+    line58 = v["56"] + v["57"]
+    line60 = max(ZERO, line58 - v["59"])
+    line61 = _pct(min(line60, v["trump_account_value"]), Decimal("0.06"))
+    return {k: amount(x) for k, x in {"58": line58, "60": line60, "61": line61}.items()}
+
+
+def part11(values):
+    """2026 only: the tax is 100% of the earnings on excess contributions distributed (lines 62-63)."""
+    return {"63": amount(_need(values, ("62",))["62"])}
+
+
+# Printed 2026 destinations.
+SCHEDULE2_SOURCES_2026 = {"5": ("4", "8", "63"), "18": ("17", "25", "33", "41", "49", "51", "55", "61")}
+
+
+def schedule2_lines_2026(computed):
+    """2026 Schedule 2 (Form 1040) lines 5 and 18 from the merged outputs of the computed parts."""
+    return {line: amount(sum((money(computed[k]) for k in keys if k in computed), ZERO))
+            for line, keys in SCHEDULE2_SOURCES_2026.items()}

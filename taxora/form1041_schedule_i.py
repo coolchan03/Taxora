@@ -11,7 +11,12 @@ Sources (pinned, official IRS 2025 text):
     as Schedule B line 12), lines 56-58 and 63/70 (amounts from Schedule D Part V, the
     Schedule D Tax Worksheet or the Qualified Dividends Tax Worksheet).
 
-Not built, refused (ValueError): ESBTs (separate S-portion Schedule I); ATNOLs from the
+ESBT S-portion Schedule I (esbt=True in schedule_i; form1041_esbt_s_portion.s_portion_schedule_i):
+no Part II, line 27 to line 49, line 53 from ESBT Tax Worksheet line 14a less line 15a, line 54
+to ESBT line 14b (i1041si 2025, "ESBTs" and "Line 53/54"). Refused for the S portion: qualified
+dividends or capital gain (Part IV), an estate tax deduction, line 6/22/199A entries.
+
+Not built, refused (ValueError): ATNOLs from the
 disaster and other losses that escape the 90% limit; AMT refigured capital gain amounts that
 differ from the regular tax (lines 56-58 are entered or taken from the regular-tax Part V).
 Exact Decimal money; lines 50 and 54 round half up to cents.
@@ -158,18 +163,33 @@ def part_iv(*, line55, line56, line57, line63, line70, sdtw_line10=None):
     return {str(n): names[f"l{n}"] for n in range(55, 84)}
 
 
-def schedule_i(*, part_i_result, part_ii_result, estate_tax_deduction="0.00",
+def schedule_i(*, part_i_result, part_ii_result=None, estate_tax_deduction="0.00",
                schedule_g_1a, schedule_g_2a="0.00", amt_foreign_tax_credit="0.00",
                capital_gain_rates=None, esbt=False):
     """Lines 24-27 and Part III lines 43-54.
 
     capital_gain_rates: Part IV inputs (line56, line57, line63, line70, sdtw_line10) when the
     trust has qualified dividends or a Schedule D column (2) gain on lines 18a and 19.
+
+    esbt=True is the S-portion Schedule I of an ESBT (i1041si 2025: "ESBTs. Use a separate
+    Schedule I"; "Do not complete Part II"; line 27 goes to line 49). Then part_ii_result is None,
+    lines 24-25 are zero, there is no Part IV (refused here), and schedule_g_1a / schedule_g_2a
+    carry the ESBT Tax Worksheet lines 14a and 15a (i1041si line 53 for ESBTs).
     """
     if esbt:
-        raise ValueError("ESBT S-portion Schedule I isn't built; refused.")
-    out = {"23": part_i_result["23"], "24": part_ii_result["42"],
-           "25": _amt("line 25 (Form 1041 line 19)", estate_tax_deduction)}
+        if part_ii_result is not None:
+            raise ValueError("ESBT S-portion Schedule I doesn't complete Part II; refused.")
+        if capital_gain_rates is not None:
+            raise ValueError("ESBT S-portion Part IV (qualified dividends or capital gain) isn't "
+                             "built; refused.")
+        if _amt("line 25 (ESBT estate tax deduction)", estate_tax_deduction) != 0:
+            raise ValueError("ESBT S portion has no estate tax deduction; refused.")
+        out = {"23": part_i_result["23"], "24": ZERO, "25": ZERO}
+    else:
+        if part_ii_result is None:
+            raise ValueError("Schedule I (Form 1041) needs Part II (line 42) for a non-ESBT trust.")
+        out = {"23": part_i_result["23"], "24": part_ii_result["42"],
+               "25": _amt("line 25 (Form 1041 line 19)", estate_tax_deduction)}
     out["26"] = out["24"] + out["25"]
     out["27"] = out["23"] - out["26"]
     if out["27"] <= NO_AMT_LIMIT:

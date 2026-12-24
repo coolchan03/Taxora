@@ -12,6 +12,7 @@ Exact cents.
 """
 from decimal import Decimal, ROUND_HALF_UP
 from taxora.money import money
+from taxora.diagnostics import refuse
 
 
 def roll_forward(*, prior_balance, base, generated) -> dict:
@@ -19,7 +20,7 @@ def roll_forward(*, prior_balance, base, generated) -> dict:
     prior = money(prior_balance)
     gen = money(generated)
     if prior < 0 or gen < 0:
-        raise ValueError("Prior NOL balance and generated NOL cannot be negative.")
+        raise refuse("Form 1120", '29a', "Prior NOL balance and generated NOL cannot be negative.", 'Enter the prior NOL balance and generated NOL as zero or more.')
     base_v = money(base)
     limit = (max(base_v, Decimal("0.00")) * Decimal("0.80")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     used = min(prior, limit)
@@ -36,19 +37,19 @@ def eligible_vintages_2025(vintages: list[dict]) -> dict:
     post-2017 vintage remains eligible indefinitely under the general rule.
     """
     if not isinstance(vintages, list):
-        raise ValueError("NOL vintages must be a list.")
+        raise refuse("Form 1120", '29a', "NOL vintages must be a list.", 'Enter the NOL vintages as a list, or an empty list.')
     eligible, expired = [], []
     seen = set()
     for row in vintages:
         if not isinstance(row, dict) or set(row) != {"origin_year", "amount"}:
-            raise ValueError("Each vintage requires only origin_year and amount.")
+            raise refuse("Form 1120", '29a', "Each vintage requires only origin_year and amount.", 'Give each vintage only origin_year and amount.')
         year = row["origin_year"]
         if type(year) is not int or not 1900 <= year <= 2024 or year in seen:
-            raise ValueError("NOL vintage year is duplicate or outside 1900-2024.")
+            raise refuse("Form 1120", '29a', "NOL vintage year is duplicate or outside 1900-2024.", 'Use one vintage per origin year from 1900 through 2024.')
         seen.add(year)
         amount = money(row["amount"])
         if amount <= 0:
-            raise ValueError("NOL vintage amount must be positive.")
+            raise refuse("Form 1120", '29a', "NOL vintage amount must be positive.", 'Enter each vintage amount as a positive number.')
         target = expired if year <= 2017 and 2025 > year + 20 else eligible
         target.append({"origin_year": year, "amount": amount})
     return {"eligible": sorted(eligible, key=lambda x: x["origin_year"]),
@@ -70,7 +71,7 @@ def nol_deduction_2025(*, taxable_income_without_nol_199a_250, pre2018_carryover
     pre = money(pre2018_carryover)
     post = money(post2017_carryover)
     if pre < 0 or post < 0:
-        raise ValueError("NOL carryovers cannot be negative.")
+        raise refuse("Form 1120", '29a', "NOL carryovers cannot be negative.", 'Enter the NOL carryovers as zero or more.')
     pre_used = min(pre, max(base, Decimal("0.00")))
     excess = max(base - pre_used, Decimal("0.00"))
     eighty = (excess * Decimal("0.80")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -96,5 +97,5 @@ def corporate_nol_base_2025(*, line28_taxable_income_before_nol_and_special, sch
     # schedule_c_line22_250 is accepted for the caller's record only: line 28 precedes line 29b,
     # so the section 250 deduction is never subtracted from the base a second time.
     if line199a is not None and money(line199a) != Decimal("0.00"):
-        raise ValueError("A corporation has no 199A deduction on Form 1120; enter 0 or leave blank.")
+        raise refuse("Form 1120", 'n/a', "A corporation has no 199A deduction on Form 1120; enter 0 or leave blank.", 'Enter 0 or leave the 199A input blank.')
     return base

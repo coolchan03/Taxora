@@ -1,0 +1,169 @@
+{
+ "form": "1125a",
+ "inventory": [
+  {
+   "field": "topmostSubform[0].Page1[0].f1_1[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_2[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_3[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_5[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_7[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_9[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_11[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_13[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_15[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_17[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_1[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_2[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_3[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_19[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_4[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_5[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_6[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_7[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_8[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_20[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_22[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_9[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_9[1]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_10[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_10[1]",
+   "page": 1,
+   "type": "/Btn"
+  }
+ ],
+ "mapped": {
+  "p1:name": "topmostSubform[0].Page1[0].f1_1[0]",
+  "p1:ein": "topmostSubform[0].Page1[0].f1_2[0]",
+  "p1:1": "topmostSubform[0].Page1[0].f1_3[0]",
+  "p1:2": "topmostSubform[0].Page1[0].f1_5[0]",
+  "p1:3": "topmostSubform[0].Page1[0].f1_7[0]",
+  "p1:4": "topmostSubform[0].Page1[0].f1_9[0]",
+  "p1:5": "topmostSubform[0].Page1[0].f1_11[0]",
+  "p1:6": "topmostSubform[0].Page1[0].f1_13[0]",
+  "p1:7": "topmostSubform[0].Page1[0].f1_15[0]",
+  "p1:8": "topmostSubform[0].Page1[0].f1_17[0]",
+  "p1:9a_i": "topmostSubform[0].Page1[0].c1_1[0]",
+  "p1:9a_ii": "topmostSubform[0].Page1[0].c1_2[0]",
+  "p1:9a_iii": "topmostSubform[0].Page1[0].c1_3[0]",
+  "p1:9a_other": "topmostSubform[0].Page1[0].f1_19[0]",
+  "p1:9a_iv": "topmostSubform[0].Page1[0].c1_4[0]",
+  "p1:9a_v": "topmostSubform[0].Page1[0].c1_5[0]",
+  "p1:9a_vi": "topmostSubform[0].Page1[0].c1_6[0]",
+  "p1:9b": "topmostSubform[0].Page1[0].c1_7[0]",
+  "p1:9c": "topmostSubform[0].Page1[0].c1_8[0]",
+  "p1:9d_i": "topmostSubform[0].Page1[0].f1_20[0]",
+  "p1:9d_ii": "topmostSubform[0].Page1[0].f1_22[0]",
+  "p1:9e_yes": "topmostSubform[0].Page1[0].c1_9[0]",
+  "p1:9e_no": "topmostSubform[0].Page1[0].c1_9[1]",
+  "p1:9f_yes": "topmostSubform[0].Page1[0].c1_10[0]",
+  "p1:9f_no": "topmostSubform[0].Page1[0].c1_10[1]"
+ },
+ "method": "PyMuPDF/PyPDF widget geometry read against the rendered page 1 (label, line number and box position checked by eye on the 110 dpi render)",
+ "refused": [],
+ "review": {
+  "status": "visually_checked",
+  "pages": [
+   1
+  ],
+  "note": "Page 1 of the pinned Form 1125-A (Rev. November 2024) mapped: lines 1-8, header Name and EIN, line 9a valuation check boxes (i)-(vi) with the 9a(iii) method text, and line 9b-9f check boxes (9e/9f Yes and No as separate boxes). Pages 2 and 3 are instructions and have no fields."
+ },
+ "sha256": "447270f7a058c5b8e3f3e31853bf2bf97470ccc0f5f07359fbcd5ec6a23be5c2",
+ "source": "https://www.irs.gov/pub/irs-pdf/f1125a.pdf",
+ "year": 2025
+}

@@ -1,0 +1,15 @@
+{
+ "note": "Hand-written from the rendered 2025 form; see 1040-2025.overrides.json.",
+ "captions": {
+  "p1:w1": "Name(s) shown on Form 1040 or 1040-SR",
+  "p1:w2": "Your social security number",
+  "p1:cb1": "Line 5a: elect to include general sales taxes instead of income taxes",
+  "p1:cb2": "Line 8: did not use all of your home mortgage loan(s) to buy, build or improve your home",
+  "p1:cb3": "Line 18: elect to itemize even though deductions are less than the standard deduction",
+  "p1:w3": "Line 6: other taxes, list type",
+  "p1:w4": "Line 8b: person you bought the home from (name, identifying no. and address)",
+  "p1:w5": "Line 16: other itemized deductions, list type",
+  "p1:5a": "State and local income taxes or general sales taxes",
+  "p1:8b": "Home mortgage interest not reported to you on Form 1098"
+ }
+}

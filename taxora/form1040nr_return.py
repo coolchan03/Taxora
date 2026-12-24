@@ -43,7 +43,7 @@ def _round(value):
 
 
 def schedule_nec(*, rows=None, column_d_rate=None, social_security_benefits="0.00",
-                 canada_gambling=None, capital_rows=None, days_in_us=None):
+                 canada_gambling=None, capital_rows=None, days_in_us=None, schedule_oi=None):
     """Schedule NEC lines 1-18.
 
     rows: {line: {"a"|"b"|"c"|"d": amount}} for lines 1a-7, 11 and 12.
@@ -51,7 +51,17 @@ def schedule_nec(*, rows=None, column_d_rate=None, social_security_benefits="0.0
     social_security_benefits: total U.S. benefits; 85% goes on line 8, column (c).
     canada_gambling: {"winnings", "losses"} for a resident of Canada (line 10, column (c)).
     capital_rows: [{"d": sales price, "e": cost}] for line 16; days_in_us is then required.
+    schedule_oi: a form1040nr_schedule_oi.schedule_oi result. Its item H days for 2025 is the
+        day count for lines 16-18; days_in_us, if also given, must equal it.
     """
+    if schedule_oi is not None:
+        if not isinstance(schedule_oi, dict) or not isinstance(schedule_oi.get("H"), dict) \
+                or 2025 not in schedule_oi["H"]:
+            raise ValueError("schedule_oi must be a Schedule OI result with item H days for 2025.")
+        oi_days = schedule_oi["H"][2025]
+        if days_in_us is not None and days_in_us != oi_days:
+            raise ValueError("Days in the United States in 2025 must equal Schedule OI item H (2025).")
+        days_in_us = oi_days
     cols = {c: {} for c in ("a", "b", "c", "d")}
     for line, entry in (rows or {}).items():
         if line not in NEC_LINES:
@@ -99,12 +109,17 @@ def schedule_nec(*, rows=None, column_d_rate=None, social_security_benefits="0.0
 
 
 def tax_lines(*, income, filing_status, lines, nec=None, eci_qualified_dividends="0.00",
-              eci_net_capital_gain="0.00", line35a="0.00", line36="0.00"):
+              eci_net_capital_gain="0.00", line35a="0.00", line36="0.00", schedule_a=None,
+              india_student=False):
     """Lines 11b-37 for an individual.
 
     income: a taxora.form1040nr_chain.compute_income result (line 11a).
     lines: entries for 12, 13a, 13c, 17, 19, 20, 23b, 23c, 25a-25c, 25e-25g, 26, 28-31.
     nec: a schedule_nec result; its line 15 goes on line 23a.
+    schedule_a: a form1040nr_schedule_a.schedule_a result; its line 8 goes on line 12.
+    india_student: True for an eligible student or business apprentice under Article 21(2) of the
+        U.S.-India treaty; line 12 is the 2025 Form 1040 standard deduction for the filing status
+        (i1040nr 2025, Line 12). Cannot be combined with Schedule A or an entered line 12.
     """
     if filing_status not in STATUSES:
         raise ValueError("Form 1040-NR individuals file as single, mfs or qss here; estates and "
@@ -114,6 +129,36 @@ def tax_lines(*, income, filing_status, lines, nec=None, eci_qualified_dividends
     extra = set(lines) - set(INPUTS) - {"13b"}
     if extra:
         raise ValueError(f"Unknown Form 1040-NR lines: {sorted(extra)}.")
+    if type(india_student) is not bool:
+        raise ValueError("india_student must be True or False.")
+    if india_student:
+        if schedule_a is not None or "12" in lines:
+            raise ValueError("Give India student standard deduction, Schedule A (Form 1040-NR) or line "
+                             "12, not more than one.")
+        from taxora.individual_deductions import BASE as STANDARD_BASE
+        lines = {**lines, "12": f"{Decimal(STANDARD_BASE[filing_status]) / 100:.2f}"}
+    if schedule_a is not None:
+        if "12" in lines:
+            raise ValueError("Give either Schedule A (Form 1040-NR) or line 12, not both.")
+        if not isinstance(schedule_a, dict):
+            raise ValueError("schedule_a must be a Schedule A (Form 1040-NR) result.")
+        needed = ("1b", "5", "6", "7", "8", "filing_status", "line11b")
+        if any(key not in schedule_a for key in needed):
+            raise ValueError("schedule_a is an incomplete Schedule A (Form 1040-NR) result; "
+                             "re-run taxora.form1040nr_schedule_a.schedule_a.")
+        if schedule_a["filing_status"] != filing_status:
+            raise ValueError("Schedule A (Form 1040-NR) filing status does not match this return.")
+        line_11b = _amt("Schedule A line 11b", schedule_a["line11b"])
+        if line_11b != _amt("Form 1040-NR line 11b", income["11a"]):
+            raise ValueError("Schedule A (Form 1040-NR) line 11b must equal Form 1040-NR line 11b.")
+        rebuilt = (_amt("Schedule A line 1b", schedule_a["1b"])
+                   + _amt("Schedule A line 5", schedule_a["5"])
+                   + _amt("Schedule A line 6", schedule_a["6"])
+                   + _amt("Schedule A line 7", schedule_a["7"]))
+        line_8 = _amt("Schedule A line 8", schedule_a["8"])
+        if line_8 != rebuilt:
+            raise ValueError("Schedule A (Form 1040-NR) line 8 does not equal lines 1b + 5 + 6 + 7.")
+        lines = {**lines, "12": line_8}
     v = {k: _amt(f"line {k}", lines.get(k)) for k in INPUTS}
     out = {"11b": income["11a"]}
     out["14"] = v["12"] + v["13a"] + v["13c"]
@@ -121,6 +166,9 @@ def tax_lines(*, income, filing_status, lines, nec=None, eci_qualified_dividends
     taxable = int(out["15"] * 100)
     qd = int(_amt("ECI qualified dividends", eci_qualified_dividends) * 100)
     cg = int(_amt("ECI net capital gain", eci_net_capital_gain) * 100)
+    sp = income.get("schedule_p_lines") or {}
+    if "net_capital_gain" in sp and cg != int(sp["net_capital_gain"] * 100):
+        raise ValueError(f"ECI net capital gain must equal {sp['net_capital_gain']} from Schedule D (Schedule P).")
     if qd or cg:
         due, trace = preferential_tax(taxable, qd, cg, filing_status)
     else:

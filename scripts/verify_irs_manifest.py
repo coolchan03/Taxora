@@ -7,14 +7,16 @@ from pathlib import Path
 from taxora.reference_files import reference_path
 
 MANIFEST = Path(__file__).resolve().parents[1] / "data" / "irs-2025-pdf-sha256.json"
+NICHE_MANIFEST = MANIFEST.with_name("irs-niche-2025-pdf-sha256.json")  # same archive folder
 GENERATED_BY = "federal/irs/2025 PDFs, SHA-256 verified 2026-12-15"
 
 def verify(root=None):
     manifest = json.loads(MANIFEST.read_text(encoding="utf8"))
     base = Path(root) if root else reference_path(*manifest["archive"].split("/"))
     problems = []
-    expected = {item["file"] for item in manifest["files"]}
-    for item in manifest["files"]:
+    items = manifest["files"] + json.loads(NICHE_MANIFEST.read_text(encoding="utf8"))["files"]
+    expected = {item["file"] for item in items}
+    for item in items:
         path = base / item["file"]
         if not path.is_file():
             problems.append(f"missing: {item['file']}")

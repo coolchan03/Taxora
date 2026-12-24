@@ -36,7 +36,7 @@ year and has not been revoked.
 import datetime
 
 from .form8804 import GROUPS, KINDS, _group
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, rate
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, rate, guided
 
 SOURCE = "26 CFR 1.1446-6(c) and (d)(3)"
 ROOT = ("tax_year", "filing", "filing_due_date", "nol_percentage", "partners", "source_id", "reviewed")
@@ -63,12 +63,16 @@ def _date(v, label):
     try:
         return datetime.date.fromisoformat(v)
     except (TypeError, ValueError):
-        raise WorkpaperError(f"{label} is a date like 2025-04-15.") from None
+        raise guided("Form 8804-C", label,
+            f"{label} is a date like 2025-04-15.",
+            "Enter " + label + " as YYYY-MM-DD.") from None
 
 
 def _flag(v, label):
     if v is not True:
-        raise WorkpaperError(f"Confirm {label}.")
+        raise guided("Form 8804-C", label,
+            f"Confirm {label}.",
+            "Review and confirm " + label + ".")
 
 
 def _split(total, ecti, given, label, pid):
@@ -78,45 +82,63 @@ def _split(total, ecti, given, label, pid):
     if len(used) == 1 and given is None:
         return {k: total if k == used[0] else 0 for k in KINDS}
     if given is None:
-        raise WorkpaperError(f"{pid}: split the {label} across rate categories under "
-                             "the section 1(h) netting rules and Notice 97-59 (reviewed entry).")
+        raise guided("Form 8804-C", label,
+            f"{pid}: split the {label} across rate categories under "
+                             "the section 1(h) netting rules and Notice 97-59 (reviewed entry).",
+            "Enter the reviewed rate category split for " + label + ".")
     shape(given, KINDS)
     out = {k: cents(given[k]) for k in KINDS}
     if sum(out.values()) != total or any(out[k] and not ecti[k] for k in KINDS):
-        raise WorkpaperError(f"{pid}: the {label} split must add up to {usd(total)} and fall on ECTI.")
+        raise guided("Form 8804-C", label,
+            f"{pid}: the {label} split must add up to {usd(total)} and fall on ECTI.",
+            "Make the " + label + " split add up to the total and fall on ECTI.")
     return out
 
 
 def consider(q, expected_digest):
     """Return each partner's state and local and certified reductions in the form8804 shape."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
-        raise WorkpaperError("Form 8804-C input changed after review.")
+        raise guided("Form 8804-C", "Review digest",
+            "Form 8804-C input changed after review.",
+            "Review the changed input again and recompute its digest.")
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
     if q["tax_year"] != 2025:
-        raise WorkpaperError("Form 8804-C is supported for tax year 2025 only.")
+        raise guided("Form 8804-C", "Tax year",
+            "Form 8804-C is supported for tax year 2025 only.",
+            "Use tax_year 2025.")
     if q["filing"] not in FILINGS:
-        raise WorkpaperError("Say which installment, or Form 8804, this is for.")
+        raise guided("Form 8804-C", "Installment",
+            "Say which installment, or Form 8804, this is for.",
+            "Say which installment, or Form 8804, this is for.")
     due = _date(q["filing_due_date"], "The filing due date")
     pct = q["nol_percentage"]
     if type(pct) is not int or not 0 <= pct <= 100:
-        raise WorkpaperError("Enter the reviewed section 56 percentage for net operating losses, such as 90.")
+        raise guided("Form 8804-C", "Section 56 percentage",
+            "Enter the reviewed section 56 percentage for net operating losses, such as 90.",
+            "Enter the reviewed section 56 percentage for net operating losses.")
     out, ids, review = [], set(), []
     for p in rows(q["partners"], 5000):
         shape(p, PARTNER)
         pid = ident(p["partner_id"])
         if pid in ids:
-            raise WorkpaperError("Enter each foreign partner once.")
+            raise guided("Form 8804-C", "Partners",
+                "Enter each foreign partner once.",
+                "List each foreign partner once.")
         ids.add(pid)
         if type(p["corporate"]) is not bool:
-            raise WorkpaperError(f"{pid}: say whether the partner is a corporation.")
+            raise guided("Form 8804-C", "Partners",
+                f"{pid}: say whether the partner is a corporation.",
+                "Answer whether the partner is a corporation.")
         shape(p["ecti"], KINDS)
         ecti = {k: cents(p["ecti"][k]) for k in KINDS}
         total = sum(ecti.values())
         state = rate(cents(p["state_local_tax_withheld"]), 90, 100)
         if state > total:
-            raise WorkpaperError(f"{pid}: the state and local reduction is more than the partner's ECTI.")
+            raise guided("Form 8804-C", "State and local reduction",
+                f"{pid}: the state and local reduction is more than the partner's ECTI.",
+                "Lower the reduction to no more than the partner's ECTI.")
         cert, row = 0, {"partner_id": pid, "state_local_reduction_total": usd(state), "certificate_used": False,
                         "de_minimis_no_tax": False}
         c = p["certificate"]
@@ -137,12 +159,16 @@ def consider(q, expected_digest):
                 row["allowed"] = usd(allowed)
                 cert = allowed if c["amount_considered"] is None else cents(c["amount_considered"])
                 if cert > allowed:
-                    raise WorkpaperError(f"{pid}: the amount considered is more than the {usd(allowed)} allowed.")
+                    raise guided("Form 8804-C", "Certified reductions",
+                        f"{pid}: the amount considered is more than the {usd(allowed)} allowed.",
+                        "Lower the amount considered to no more than the allowed amount.")
                 if c["de_minimis"] is not None:
                     d = c["de_minimis"]
                     shape(d, DE_MINIMIS)
                     if p["corporate"]:
-                        raise WorkpaperError(f"{pid}: the $1,000 rule is for nonresident alien individuals.")
+                        raise guided("Form 8804-C", "$1,000 rule",
+                            f"{pid}: the $1,000 rule is for nonresident alien individuals.",
+                            "Apply the $1,000 rule only to nonresident alien individuals.")
                     _flag(d["nonresident_alien_individual"], f"{pid} is a nonresident alien individual")
                     _flag(d["only_effectively_connected_activity_is_this_partnership"],
                           f"{pid}'s only effectively connected activity is this partnership")
@@ -155,8 +181,10 @@ def consider(q, expected_digest):
         split = p["reduction_split"]
         if type(split) is dict and set(split) == set(ORDER_SPLIT):
             if split["method"] != "section_1h_order" or split["no_capital_losses_certified"] is not True:
-                raise WorkpaperError(f"{pid}: the section 1(h) order needs confirmation that no capital losses "
-                                     "are certified (they net under Notice 97-59).")
+                raise guided("Form 8804-C", "Capital losses",
+                    f"{pid}: the section 1(h) order needs confirmation that no capital losses "
+                                     "are certified (they net under Notice 97-59).",
+                    "Confirm that no capital losses are certified.")
             s = _in_order(state, ecti)
             r = _in_order(cert, {k: ecti[k] - s[k] for k in KINDS})
             row["reduction_order"] = "26 U.S.C. 1(h)(1): ordinary, unrecaptured section 1250, 28% rate, adjusted net capital gain"
@@ -167,7 +195,9 @@ def consider(q, expected_digest):
             r = _split(cert, ecti, None if split is None else split["certified"], "certified reduction", pid)
         for k in KINDS:
             if s[k] + r[k] > ecti[k]:
-                raise WorkpaperError(f"{pid}: reductions to {k} exceed its ECTI.")
+                raise guided("Form 8804-C", f"{k} reductions",
+                    f"{pid}: reductions to {k} exceed its ECTI.",
+                    "Lower the reductions to no more than the partner's ECTI in this category.")
         row["state_local_reduction"] = {k: usd(s[k]) for k in KINDS}
         row["certified_reduction"] = {k: usd(r[k]) for k in KINDS}
         row["certified_reduction_total"] = usd(cert)
@@ -176,5 +206,7 @@ def consider(q, expected_digest):
                           "Form 8805 (1.1446-6(d)(3)(i)).")
         out.append(row)
     if not out:
-        raise WorkpaperError("Enter at least one foreign partner.")
+        raise guided("Form 8804-C", "Partners",
+            "Enter at least one foreign partner.",
+            "Add at least one foreign partner.")
     return {"filing": q["filing"], "partners": out, "review": review, "source": SOURCE}

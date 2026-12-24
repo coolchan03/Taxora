@@ -179,12 +179,12 @@ class SocialSecurity(unittest.TestCase):
     def test_benefit_half_cap_first_band(self):self.assertEqual(ss("1000","33000")["taxable_benefits"],"500.00")
     def test_no_social_security(self):self.assertEqual(ss("0","100000")["taxable_benefits"],"0.00")
 
-def income_fixture(ret=None,pay=None,status="single",vals=None,adjust=None,benefits="20000",withhold="0",expected_ss="0"):
+def income_fixture(ret=None,pay=None,status="single",vals=None,adjust=None,benefits="20000",withhold="0",expected_ss="0",se=None):
     ret=ret if ret is not None else ret_fixture(status)
     pay=pay if pay is not None else payroll_fixture(status)
     v=dict.fromkeys(INCOME,0);v.update({k:cents(n,True) for k,n in (vals or {}).items()})
     a=dict.fromkeys(ADJUST,0);a.update({k:cents(n) for k,n in (adjust or {}).items()})
-    rr=rt(ret);pp=payroll(pay,digest(pay))
+    rr=rt(ret);pp=payroll(pay,digest(pay),{"p1":se} if se is not None else None)
     # Build explicit controls with separately expected SS amount.
     lv=dict(v)
     for k in ("4a","4b","5a","5b"):lv[k]=cents(rr["return_line_candidates"]["1040."+k])
@@ -203,7 +203,7 @@ def income_fixture(ret=None,pay=None,status="single",vals=None,adjust=None,benef
         scope_reviewed=True,no_ira_social_security_interaction_reviewed=True,no_lump_sum_election_reviewed=True)
     return r,ret[0],ret[1],pay
 def ipins(t):return dict(zip(("income","retirement","retirement_prior","payroll"),map(digest,t)))
-def ir(t):return income(*t,ipins(t))
+def ir(t,**kw):return income(*t,ipins(t),**kw)
 
 class IncomeChain(unittest.TestCase):
     def test_retirement_agi(self):

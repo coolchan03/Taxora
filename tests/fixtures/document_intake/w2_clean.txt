@@ -1,0 +1,8 @@
+Form W-2 Wage and Tax Statement (SYNTHETIC SAMPLE - NOT A REAL FORM)
+Tax Year: 2025
+Employer identification number (EIN): 98-7654321
+Employer name: Example Synthetic Company
+Employee's social security number: 900-00-0001
+Employee name: Sample Taxpayer
+Box 1 Wages, tips, other compensation 52310.45 Box 2 Federal income tax withheld 6120.00
+Box 3 Social security wages 52310.45 Box 4 Social security tax withheld 3243.24

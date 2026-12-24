@@ -11,6 +11,10 @@ from .source_registry import require_verified
 from . import form4136_vendor
 from . import form4136_alternative
 
+from .diagnostics import refuse
+
+FORM = "Form 4136"
+
 
 FIELDS = ("code", "make", "model", "equipment", "gas_gallons", "gas_cost", "diesel_gallons", "diesel_cost")
 FARM_FIELDS = ("farm_gas_gallons", "farm_gas_cost", "farm_diesel_gallons", "farm_diesel_cost")
@@ -112,7 +116,7 @@ def compute(data):
     }
     if (not isinstance(data, dict) or set(data) - {"activities", "reviewed"} - attestations
             or data["reviewed"] is not True or type(data["activities"]) is not list or not data["activities"]):
-        raise ValueError("Review each qualifying Form 4136 business activity and its fuel records.")
+        raise refuse('Form 4136', 'n/a', "Review each qualifying Form 4136 business activity and its fuel records.", 'Review each qualifying Form 4136 business activity and its fuel records.')
     vendor_result = form4136_vendor.compute(data.get("ultimate_vendor_claims", []), len(data["activities"]),
                                              data.get("ultimate_vendor_sales_reviewed", False))
     card_registration = data.get("card_issuer_registration", "")
@@ -122,18 +126,18 @@ def compute(data):
         card_registration = card_registration.strip()
     card_rate = data.get("card_issuer_aviation_kerosene_tax_rate", "0.219")
     if card_rate not in ("0.219", "0.244"):
-        raise ValueError("Choose the tax-paid rate for Form 4136 line 13c.")
+        raise refuse('Form 4136', '13c', "Choose the tax-paid rate for Form 4136 line 13c.", 'Choose the tax-paid rate for Form 4136 line 13c.')
     card_issuer_claims = {}
     for fuel in ("diesel", "kerosene", "aviation_kerosene"):
         gallons_key, cost_key = f"card_issuer_{fuel}_gallons", f"card_issuer_{fuel}_cost"
         raw = str(data.get(gallons_key, "0"))
         if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw):
-            raise ValueError("Enter nonnegative Form 4136 line 13 gallons with up to three decimals.")
+            raise refuse('Form 4136', '13', "Enter nonnegative Form 4136 line 13 gallons with up to three decimals.", 'Enter nonnegative Form 4136 line 13 gallons with up to three decimals.')
         gallons, cost = Decimal(raw), money(data.get(cost_key, 0))
         if cost < 0 or bool(gallons) != bool(cost):
-            raise ValueError("Match actual fuel costs to Form 4136 line 13 qualified gallons.")
+            raise refuse('Form 4136', '13', "Match actual fuel costs to Form 4136 line 13 qualified gallons.", 'Match actual fuel costs to Form 4136 line 13 qualified gallons.')
         if gallons and (not card_registration or data.get("card_issuer_eligibility_reviewed") is not True):
-            raise ValueError("Line 13 requires the IRS issuer registration and review of every issuer eligibility condition.")
+            raise refuse('Form 4136', 'n/a', "Line 13 requires the IRS issuer registration and review of every issuer eligibility condition.", 'Check that you have the IRS issuer registration and review of every issuer eligibility condition.')
         rate = {"diesel": Decimal("0.243"), "kerosene": Decimal("0.243"),
                 "aviation_kerosene": Decimal("0.243") if card_rate == "0.244" else Decimal("0.218")}[fuel]
         card_issuer_claims[fuel] = {"gallons": gallons, "cost": cost,
@@ -163,17 +167,17 @@ def compute(data):
         if (not isinstance(row, dict) or not set(FIELDS).issubset(row)
                 or not set(row).issubset(allowed_row_fields)
                 or any((present_optional & group) and not group.issubset(present_optional) for group in groups)):
-            raise ValueError("Complete all Form 4136 business and fuel fields.")
+            raise refuse('Form 4136', 'n/a', "Complete all Form 4136 business and fuel fields.", 'Complete all Form 4136 business and fuel fields.')
         if type(row["code"]) is not str or not re.fullmatch(r"[0-9]{6}", row["code"]):
-            raise ValueError("Enter the six-digit principal business activity code.")
+            raise refuse('Form 4136', 'n/a', "Enter the six-digit principal business activity code.", 'Enter the six-digit principal business activity code.')
         for key in ("make", "model", "equipment"):
             value = row[key]
             if (type(value) is not str or not value.strip() or not value.isprintable()
                     or "|" in value or len(value) > 36):
-                raise ValueError("Enter equipment make, model and type for Form 4136.")
+                raise refuse('Form 4136', 'n/a', "Enter equipment make, model and type for Form 4136.", 'Enter equipment make, model and type for Form 4136.')
         signature = tuple(str(row[k]).strip().casefold() for k in FIELDS[:4])
         if signature in seen:
-            raise ValueError("Review duplicate Form 4136 activities.")
+            raise refuse('Form 4136', 'n/a', "Review duplicate Form 4136 activities.", 'Review duplicate Form 4136 activities.')
         seen.add(signature)
         activity = dict(row)
         alternative_reviewed = data.get("alternative_fuel_use_reviewed") is True
@@ -181,23 +185,19 @@ def compute(data):
             row, row.get("alternative_fuel_use_type"), alternative_reviewed)
         if "diesel_use_type" in activity and activity["diesel_use_type"] not in (
                 "2", "6", "7", "8", "11", "13", "14", "15"):
-            raise ValueError("Undyed diesel line 3a supports reviewed type of use 2, 6, 7, 8, 11, 13, 14, or 15.")
+            raise refuse('Form 4136', '3a', "Undyed diesel line 3a supports reviewed type of use 2, 6, 7, 8, 11, 13, 14, or 15.", 'Enter one of the listed type-of-use codes for undyed diesel line 3a.')
         diesel_use_type = activity.get("diesel_use_type", "2")
         if "diesel_use_type" in activity and diesel_use_type in ("6", "7") \
                 and data.get("diesel_type67_use_reviewed") is not True:
-            raise ValueError("Review that type 6 qualified local-bus or type 7 school-bus diesel qualifies.")
+            raise refuse('Form 4136', 'n/a', "Review that type 6 qualified local-bus or type 7 school-bus diesel qualifies.", 'Review that type 6 qualified local-bus or type 7 school-bus diesel qualifies.')
         if "diesel_use_type" in activity and diesel_use_type == "8" \
                 and data.get("diesel_type8_use_reviewed") is not True:
-            raise ValueError(
-                "Review that type 8 diesel was used other than as fuel in a train or diesel highway vehicle, "
-                "and not for off-highway business use."
-            )
+            raise refuse('Form 4136', 'n/a', "Review that type 8 diesel was used other than as fuel in a train or diesel highway vehicle, "
+                "and not for off-highway business use.", 'Review that type 8 diesel was used other than as fuel in a train or diesel highway vehicle, and not for off-highway business use.')
         if "diesel_use_type" in activity and diesel_use_type in ("11", "13", "14", "15") \
                 and data.get("diesel_other_use_reviewed") is not True:
-            raise ValueError(
-                "Review qualified blood-collector, nonprofit educational, government, or aircraft-museum "
-                "use and claimant eligibility, including any required no-waiver condition."
-            )
+            raise refuse('Form 4136', 'n/a', "Review qualified blood-collector, nonprofit educational, government, or aircraft-museum "
+                "use and claimant eligibility, including any required no-waiver condition.", 'Review qualified blood-collector, nonprofit educational, government, or aircraft-museum use and claimant eligibility, including any required no-waiver condition.')
         activity["diesel_use_type"] = diesel_use_type
         has_farm_fields = set(FARM_FIELDS).issubset(row)
         has_train_fields = set(TRAIN_FIELDS).issubset(row)
@@ -205,25 +205,25 @@ def compute(data):
         has_fishing_fields = set(FISH_FIELDS).issubset(row)
         has_aviation_fields = set(AVIATION_FIELDS).issubset(row)
         if "aviation_use_type" in row and not has_aviation_fields:
-            raise ValueError("Enter aviation gasoline line 2b gallons and cost with its use type.")
+            raise refuse('Form 4136', '2b', "Enter aviation gasoline line 2b gallons and cost with its use type.", 'Enter aviation gasoline line 2b gallons and cost with its use type.')
         aviation_gallons, aviation_cost = Decimal("0"), money(0)
         if has_aviation_fields:
             raw_aviation = str(row["aviation_gallons"])
             if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw_aviation):
-                raise ValueError("Enter nonnegative aviation gasoline gallons with up to three decimals.")
+                raise refuse('Form 4136', 'n/a', "Enter nonnegative aviation gasoline gallons with up to three decimals.", 'Enter nonnegative aviation gasoline gallons with up to three decimals.')
             aviation_gallons = Decimal(raw_aviation)
             aviation_cost = money(row["aviation_cost"])
             if aviation_cost < 0 or bool(aviation_gallons) != bool(aviation_cost):
-                raise ValueError("Match actual aviation gasoline costs to qualified gallons.")
+                raise refuse('Form 4136', 'n/a', "Match actual aviation gasoline costs to qualified gallons.", 'Match actual aviation gasoline costs to qualified gallons.')
             aviation_type = row.get("aviation_use_type", "")
             if aviation_gallons:
                 if aviation_type not in ("1", "2", "9", "10", "11", "13", "14", "15"):
-                    raise ValueError("Aviation gasoline line 2b supports reviewed types 1, 2, 9, 10, 11, 13, 14, or 15.")
+                    raise refuse('Form 4136', '2b', "Aviation gasoline line 2b supports reviewed types 1, 2, 9, 10, 11, 13, 14, or 15.", 'Enter one of the listed type-of-use codes for aviation gasoline line 2b.')
                 if data.get("aviation_use_reviewed") is not True:
-                    raise ValueError("Review aviation gasoline use, ultimate-purchaser status and any type 13/14 no-waiver rules.")
+                    raise refuse('Form 4136', 'n/a', "Review aviation gasoline use, ultimate-purchaser status and any type 13/14 no-waiver rules.", 'Review aviation gasoline use, ultimate-purchaser status and any type 13/14 no-waiver rules.')
                 activity["aviation_use_type"] = aviation_type
             elif aviation_type not in ("", None):
-                raise ValueError("Aviation gasoline line 2b type requires positive qualified gallons.")
+                raise refuse('Form 4136', '2b', "Aviation gasoline line 2b type requires positive qualified gallons.", 'Enter positive qualified gallons, or clear the use type.')
             else:
                 activity["aviation_use_type"] = None
         activity["aviation_gallons"] = aviation_gallons
@@ -235,13 +235,13 @@ def compute(data):
         if has_aviation_export_fields:
             raw_export = str(row["aviation_export_gallons"])
             if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw_export):
-                raise ValueError("Enter nonnegative exported aviation gasoline gallons with up to three decimals.")
+                raise refuse('Form 4136', 'n/a', "Enter nonnegative exported aviation gasoline gallons with up to three decimals.", 'Enter nonnegative exported aviation gasoline gallons with up to three decimals.')
             export_gallons = Decimal(raw_export)
             export_cost = money(row["aviation_export_cost"])
             if export_cost < 0 or bool(export_gallons) != bool(export_cost):
-                raise ValueError("Match actual costs to exported aviation gasoline gallons.")
+                raise refuse('Form 4136', 'n/a', "Match actual costs to exported aviation gasoline gallons.", 'Match actual costs to exported aviation gasoline gallons.')
             if export_gallons and data.get("aviation_export_reviewed") is not True:
-                raise ValueError("Review exported aviation gasoline and retain proof of exportation.")
+                raise refuse('Form 4136', 'n/a', "Review exported aviation gasoline and retain proof of exportation.", 'Review exported aviation gasoline and retain proof of exportation.')
         activity["aviation_export_gallons"] = export_gallons
         activity["aviation_export_cost"] = export_cost
         activity["aviation_export_credit"] = (export_gallons * AVIATION_EXPORT_RATE).quantize(
@@ -251,13 +251,13 @@ def compute(data):
         if has_aviation_lust_fields:
             raw_lust = str(row["aviation_lust_gallons"])
             if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw_lust):
-                raise ValueError("Enter nonnegative aviation fuel gallons for line 2d.")
+                raise refuse('Form 4136', '2d', "Enter nonnegative aviation fuel gallons for line 2d.", 'Enter nonnegative aviation fuel gallons for line 2d.')
             lust_gallons = Decimal(raw_lust)
             lust_cost = money(row["aviation_lust_cost"])
             if lust_cost < 0 or bool(lust_gallons) != bool(lust_cost):
-                raise ValueError("Match actual costs to aviation fuel gallons claimed for line 2d.")
+                raise refuse('Form 4136', '2d', "Match actual costs to aviation fuel gallons claimed for line 2d.", 'Match actual costs to aviation fuel gallons claimed for line 2d.')
             if lust_gallons and data.get("aviation_lust_reviewed") is not True:
-                raise ValueError("Review that aviation fuel was used in foreign trade and LUST tax was paid.")
+                raise refuse('Form 4136', 'n/a', "Review that aviation fuel was used in foreign trade and LUST tax was paid.", 'Review that aviation fuel was used in foreign trade and LUST tax was paid.')
         activity["aviation_lust_gallons"] = lust_gallons
         activity["aviation_lust_cost"] = lust_cost
         activity["aviation_lust_credit"] = (lust_gallons * AVIATION_LUST_RATE).quantize(
@@ -267,13 +267,13 @@ def compute(data):
         if has_aviation_commercial_fields:
             raw_commercial = str(row["aviation_commercial_gallons"])
             if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw_commercial):
-                raise ValueError("Enter nonnegative commercial aviation gasoline gallons for line 2a.")
+                raise refuse('Form 4136', '2a', "Enter nonnegative commercial aviation gasoline gallons for line 2a.", 'Enter nonnegative commercial aviation gasoline gallons for line 2a.')
             commercial_gallons = Decimal(raw_commercial)
             commercial_cost = money(row["aviation_commercial_cost"])
             if commercial_cost < 0 or bool(commercial_gallons) != bool(commercial_cost):
-                raise ValueError("Match actual costs to commercial aviation gasoline gallons.")
+                raise refuse('Form 4136', 'n/a', "Match actual costs to commercial aviation gasoline gallons.", 'Match actual costs to commercial aviation gasoline gallons.')
             if commercial_gallons and data.get("aviation_commercial_reviewed") is not True:
-                raise ValueError("Review that aviation gasoline was used in commercial aviation, not foreign trade.")
+                raise refuse('Form 4136', 'n/a', "Review that aviation gasoline was used in commercial aviation, not foreign trade.", 'Review that aviation gasoline was used in commercial aviation, not foreign trade.')
         activity["aviation_commercial_gallons"] = commercial_gallons
         activity["aviation_commercial_cost"] = commercial_cost
         activity["aviation_commercial_credit"] = (commercial_gallons * AVIATION_COMMERCIAL_RATE).quantize(
@@ -284,13 +284,13 @@ def compute(data):
             if {gallons_key, cost_key}.issubset(row):
                 raw_export = str(row[gallons_key])
                 if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw_export):
-                    raise ValueError(f"Enter nonnegative {fuel.replace('_', ' ')} gallons with up to three decimals.")
+                    raise refuse('Form 4136', 'n/a', f"Enter nonnegative {fuel.replace('_', ' ')} gallons with up to three decimals.", f"Enter nonnegative {fuel.replace('_', ' ')} gallons with up to three decimals.")
                 gallons = Decimal(raw_export)
                 cost = money(row[cost_key])
                 if cost < 0 or bool(gallons) != bool(cost):
-                    raise ValueError(f"Match actual costs to {fuel.replace('_', ' ')} gallons.")
+                    raise refuse('Form 4136', 'n/a', f"Match actual costs to {fuel.replace('_', ' ')} gallons.", 'Correct the entered cost or gallons so the cost matches the qualified gallons.')
                 if gallons and data.get("exported_fuel_reviewed") is not True:
-                    raise ValueError("Review export eligibility and retain proof of exportation for the fuel claim.")
+                    raise refuse('Form 4136', 'n/a', "Review export eligibility and retain proof of exportation for the fuel claim.", 'Review export eligibility and retain proof of exportation for the fuel claim.')
             activity[gallons_key] = gallons
             activity[cost_key] = cost
             activity[fuel + "_credit"] = (gallons * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -298,23 +298,23 @@ def compute(data):
         kerosene_type = row.get("kerosene_use_type", "")
         if "kerosene_use_type" in row and not set(KEROSENE_FIELDS).issubset(row) \
                 and kerosene_type not in ("", None):
-            raise ValueError("Enter kerosene line 4a gallons and cost with its use type.")
+            raise refuse('Form 4136', '4a', "Enter kerosene line 4a gallons and cost with its use type.", 'Enter kerosene line 4a gallons and cost with its use type.')
         if set(KEROSENE_FIELDS).issubset(row):
             raw_kerosene = str(row["kerosene_gallons"])
             if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw_kerosene):
-                raise ValueError("Enter nonnegative nontaxable-use kerosene gallons with up to three decimals.")
+                raise refuse('Form 4136', 'n/a', "Enter nonnegative nontaxable-use kerosene gallons with up to three decimals.", 'Enter nonnegative nontaxable-use kerosene gallons with up to three decimals.')
             kerosene_gallons = Decimal(raw_kerosene)
             kerosene_cost = money(row["kerosene_cost"])
             if kerosene_cost < 0 or bool(kerosene_gallons) != bool(kerosene_cost):
-                raise ValueError("Match actual kerosene costs to qualified gallons.")
+                raise refuse('Form 4136', 'n/a', "Match actual kerosene costs to qualified gallons.", 'Match actual kerosene costs to qualified gallons.')
             if kerosene_gallons and data.get("kerosene_use_reviewed") is not True:
-                raise ValueError("Review eligible nontaxable kerosene use, claimant status and undyed-fuel status.")
+                raise refuse('Form 4136', 'n/a', "Review eligible nontaxable kerosene use, claimant status and undyed-fuel status.", 'Review eligible nontaxable kerosene use, claimant status and undyed-fuel status.')
             if kerosene_gallons and kerosene_type not in ("2", "6", "7", "8", "11", "13", "14", "15"):
-                raise ValueError("Kerosene line 4a requires type of use 2, 6, 7, 8, 11, 13, 14, or 15.")
+                raise refuse('Form 4136', '4a', "Kerosene line 4a requires type of use 2, 6, 7, 8, 11, 13, 14, or 15.", 'Check the entry meets: type of use 2, 6, 7, 8, 11, 13, 14, or 15.')
             if kerosene_gallons and kerosene_type in ("13", "14") and data.get("kerosene_use_reviewed") is not True:
-                raise ValueError("Review that the type 13/14 kerosene claim was not waived.")
+                raise refuse('Form 4136', 'n/a', "Review that the type 13/14 kerosene claim was not waived.", 'Review that the type 13/14 kerosene claim was not waived.')
             if not kerosene_gallons and kerosene_type not in ("", None):
-                raise ValueError("Kerosene line 4a use type requires positive qualified gallons.")
+                raise refuse('Form 4136', '4a', "Kerosene line 4a use type requires positive qualified gallons.", 'Enter positive qualified gallons, or clear the use type.')
         activity["kerosene_gallons"] = kerosene_gallons
         activity["kerosene_cost"] = kerosene_cost
         activity["kerosene_credit"] = (kerosene_gallons * KEROSENE_RATE).quantize(
@@ -332,13 +332,13 @@ def compute(data):
                 gallons_key, cost_key = fields
                 raw_gallons = str(row[gallons_key])
                 if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw_gallons):
-                    raise ValueError("Enter nonnegative kerosene gallons with up to three decimals.")
+                    raise refuse('Form 4136', 'n/a', "Enter nonnegative kerosene gallons with up to three decimals.", 'Enter nonnegative kerosene gallons with up to three decimals.')
                 gallons = Decimal(raw_gallons)
                 cost = money(row[cost_key])
                 if cost < 0 or bool(gallons) != bool(cost):
-                    raise ValueError("Match actual costs to qualified kerosene gallons.")
+                    raise refuse('Form 4136', 'n/a', "Match actual costs to qualified kerosene gallons.", 'Match actual costs to qualified kerosene gallons.')
                 if gallons and data.get(review_flag) is not True:
-                    raise ValueError(message)
+                    raise refuse('Form 4136', 'n/a', message, message)
             activity[fields[0]] = gallons
             activity[fields[1]] = cost
             activity[fuel + "_credit"] = (gallons * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -348,13 +348,13 @@ def compute(data):
             if {gallons_key, cost_key}.issubset(row):
                 raw_gallons = str(row[gallons_key])
                 if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw_gallons):
-                    raise ValueError("Enter nonnegative reduced-rate kerosene gallons with up to three decimals.")
+                    raise refuse('Form 4136', 'n/a', "Enter nonnegative reduced-rate kerosene gallons with up to three decimals.", 'Enter nonnegative reduced-rate kerosene gallons with up to three decimals.')
                 gallons = Decimal(raw_gallons)
                 cost = money(row[cost_key])
                 if cost < 0 or bool(gallons) != bool(cost):
-                    raise ValueError("Match actual costs to reduced-rate kerosene gallons.")
+                    raise refuse('Form 4136', 'n/a', "Match actual costs to reduced-rate kerosene gallons.", 'Match actual costs to reduced-rate kerosene gallons.')
                 if gallons and data.get("kerosene_offhighway_reviewed") is not True:
-                    raise ValueError("Review type 2 off-highway business use and the kerosene tax rate paid.")
+                    raise refuse('Form 4136', 'n/a', "Review type 2 off-highway business use and the kerosene tax rate paid.", 'Review type 2 off-highway business use and the kerosene tax rate paid.')
             activity[gallons_key] = gallons
             activity[cost_key] = cost
             activity[fuel + "_credit"] = (gallons * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -364,13 +364,13 @@ def compute(data):
             if {gallons_key, cost_key}.issubset(row):
                 raw_gallons = str(row[gallons_key])
                 if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw_gallons):
-                    raise ValueError("Enter nonnegative aviation kerosene gallons with up to three decimals.")
+                    raise refuse('Form 4136', 'n/a', "Enter nonnegative aviation kerosene gallons with up to three decimals.", 'Enter nonnegative aviation kerosene gallons with up to three decimals.')
                 gallons = Decimal(raw_gallons)
                 cost = money(row[cost_key])
                 if cost < 0 or bool(gallons) != bool(cost):
-                    raise ValueError("Match actual costs to qualified aviation kerosene gallons.")
+                    raise refuse('Form 4136', 'n/a', "Match actual costs to qualified aviation kerosene gallons.", 'Match actual costs to qualified aviation kerosene gallons.')
                 if gallons and data.get(review_flag) is not True:
-                    raise ValueError(f"Review eligibility and claimant status for {fuel.replace('_', ' ')}.")
+                    raise refuse('Form 4136', 'n/a', f"Review eligibility and claimant status for {fuel.replace('_', ' ')}.", f"Review eligibility and claimant status for {fuel.replace('_', ' ')}.")
             activity[gallons_key] = gallons
             activity[cost_key] = cost
             activity[fuel + "_credit"] = (gallons * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -378,33 +378,33 @@ def compute(data):
                 type_key = fuel + "_use_type"
                 use_type = row.get(type_key, "")
                 if gallons and use_type not in use_types.split("|"):
-                    raise ValueError("Noncommercial aviation kerosene requires type 1, 9, 10, 11, 13, 15, or 16.")
+                    raise refuse('Form 4136', 'n/a', "Noncommercial aviation kerosene requires type 1, 9, 10, 11, 13, 15, or 16.", 'Check the entry meets: type 1, 9, 10, 11, 13, 15, or 16.')
                 if not gallons and use_type not in ("", None):
-                    raise ValueError("Aviation kerosene use type requires positive qualified gallons.")
+                    raise refuse('Form 4136', 'n/a', "Aviation kerosene use type requires positive qualified gallons.", 'Enter positive qualified gallons, or clear the use type.')
                 activity[type_key] = use_type or None
         if activity["aviation_kerosene_lust_gallons"] and not any(
                 activity[fuel + "_gallons"] and activity.get(fuel + "_use_type") == "9"
                 for fuel in ("aviation_kerosene_noncommercial_243", "aviation_kerosene_noncommercial_218")):
-            raise ValueError("Aviation kerosene line 5e LUST tax requires the corresponding type 9 line 5c or 5d claim.")
+            raise refuse('Form 4136', '5e', "Aviation kerosene line 5e LUST tax requires the corresponding type 9 line 5c or 5d claim.", 'Check that you have the corresponding type 9 line 5c or 5d claim.')
         diesel_water_type = row.get("diesel_water_use_type", "")
         if "diesel_water_use_type" in row and not set(DIESEL_WATER_FIELDS).issubset(row) \
                 and diesel_water_type not in ("", None):
-            raise ValueError("Enter diesel-water emulsion line 14a gallons and cost with its use type.")
+            raise refuse('Form 4136', '14a', "Enter diesel-water emulsion line 14a gallons and cost with its use type.", 'Enter diesel-water emulsion line 14a gallons and cost with its use type.')
         diesel_water_gallons, diesel_water_cost = Decimal("0"), money(0)
         if set(DIESEL_WATER_FIELDS).issubset(row):
             raw_gallons = str(row["diesel_water_gallons"])
             if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw_gallons):
-                raise ValueError("Enter nonnegative diesel-water emulsion gallons with up to three decimals.")
+                raise refuse('Form 4136', 'n/a', "Enter nonnegative diesel-water emulsion gallons with up to three decimals.", 'Enter nonnegative diesel-water emulsion gallons with up to three decimals.')
             diesel_water_gallons = Decimal(raw_gallons)
             diesel_water_cost = money(row["diesel_water_cost"])
             if diesel_water_cost < 0 or bool(diesel_water_gallons) != bool(diesel_water_cost):
-                raise ValueError("Match actual costs to qualified diesel-water emulsion gallons.")
+                raise refuse('Form 4136', 'n/a', "Match actual costs to qualified diesel-water emulsion gallons.", 'Match actual costs to qualified diesel-water emulsion gallons.')
             if diesel_water_gallons and diesel_water_type not in ("1", "2", "5", "6", "7", "8", "11", "13", "14", "15"):
-                raise ValueError("Diesel-water emulsion line 14a requires type 1, 2, 5, 6, 7, 8, 11, 13, 14, or 15.")
+                raise refuse('Form 4136', '14a', "Diesel-water emulsion line 14a requires type 1, 2, 5, 6, 7, 8, 11, 13, 14, or 15.", 'Check the entry meets: type 1, 2, 5, 6, 7, 8, 11, 13, 14, or 15.')
             if diesel_water_gallons and data.get("diesel_water_use_reviewed") is not True:
-                raise ValueError("Review qualified diesel-water emulsion use, ultimate-purchaser status and no-waiver rules.")
+                raise refuse('Form 4136', 'n/a', "Review qualified diesel-water emulsion use, ultimate-purchaser status and no-waiver rules.", 'Review qualified diesel-water emulsion use, ultimate-purchaser status and no-waiver rules.')
             if not diesel_water_gallons and diesel_water_type not in ("", None):
-                raise ValueError("Diesel-water emulsion use type requires positive qualified gallons.")
+                raise refuse('Form 4136', 'n/a', "Diesel-water emulsion use type requires positive qualified gallons.", 'Enter positive qualified gallons, or clear the use type.')
         activity["diesel_water_gallons"] = diesel_water_gallons
         activity["diesel_water_cost"] = diesel_water_cost
         diesel_water_rate = Decimal("0.124") if diesel_water_type == "5" else Decimal("0.197")
@@ -415,13 +415,13 @@ def compute(data):
         if set(DIESEL_WATER_EXPORT_FIELDS).issubset(row):
             raw_gallons = str(row["diesel_water_export_gallons"])
             if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw_gallons):
-                raise ValueError("Enter nonnegative exported diesel-water emulsion gallons with up to three decimals.")
+                raise refuse('Form 4136', 'n/a', "Enter nonnegative exported diesel-water emulsion gallons with up to three decimals.", 'Enter nonnegative exported diesel-water emulsion gallons with up to three decimals.')
             diesel_water_export_gallons = Decimal(raw_gallons)
             diesel_water_export_cost = money(row["diesel_water_export_cost"])
             if diesel_water_export_cost < 0 or bool(diesel_water_export_gallons) != bool(diesel_water_export_cost):
-                raise ValueError("Match actual costs to exported diesel-water emulsion gallons.")
+                raise refuse('Form 4136', 'n/a', "Match actual costs to exported diesel-water emulsion gallons.", 'Match actual costs to exported diesel-water emulsion gallons.')
             if diesel_water_export_gallons and data.get("diesel_water_export_reviewed") is not True:
-                raise ValueError("Review diesel-water emulsion type 3 export and retain proof of exportation.")
+                raise refuse('Form 4136', 'n/a', "Review diesel-water emulsion type 3 export and retain proof of exportation.", 'Review diesel-water emulsion type 3 export and retain proof of exportation.')
         activity["diesel_water_export_gallons"] = diesel_water_export_gallons
         activity["diesel_water_export_cost"] = diesel_water_export_cost
         activity["diesel_water_export_credit"] = (diesel_water_export_gallons * Decimal("0.198")).quantize(
@@ -430,21 +430,21 @@ def compute(data):
         if set(DIESEL_WATER_BLEND_FIELDS).issubset(row):
             raw_gallons = str(row["diesel_water_blender_gallons"])
             if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw_gallons):
-                raise ValueError("Enter nonnegative gallons of undyed diesel fuel used to produce the emulsion.")
+                raise refuse('Form 4136', 'n/a', "Enter nonnegative gallons of undyed diesel fuel used to produce the emulsion.", 'Enter nonnegative gallons of undyed diesel fuel used to produce the emulsion.')
             diesel_water_blender_gallons = Decimal(raw_gallons)
             diesel_water_blender_cost = money(row["diesel_water_blender_cost"])
             if diesel_water_blender_cost < 0 or bool(diesel_water_blender_gallons) != bool(diesel_water_blender_cost):
-                raise ValueError("Match actual taxed-diesel cost to blender-claim gallons.")
+                raise refuse('Form 4136', 'n/a', "Match actual taxed-diesel cost to blender-claim gallons.", 'Match actual taxed-diesel cost to blender-claim gallons.')
             registration = data.get("diesel_water_blender_registration")
             if diesel_water_blender_gallons and (
                     type(registration) is not str or not registration.strip()
                     or len(registration.strip()) > 32 or any(ord(char) < 32 for char in registration)):
-                raise ValueError("Enter the IRS Form 637 M registration number for a line 15 blender claim.")
+                raise refuse('Form 4136', '15', "Enter the IRS Form 637 M registration number for a line 15 blender claim.", 'Enter the IRS Form 637 M registration number for a line 15 blender claim.')
             if diesel_water_blender_gallons and not re.fullmatch(
                     r"[A-Za-z0-9][A-Za-z0-9 -]{0,31}", registration.strip()):
-                raise ValueError("Enter the IRS Form 637 M registration number using letters, digits, spaces or hyphens.")
+                raise refuse('Form 4136', 'n/a', "Enter the IRS Form 637 M registration number using letters, digits, spaces or hyphens.", 'Enter the IRS Form 637 M registration number using letters, digits, spaces or hyphens.')
             if diesel_water_blender_gallons and data.get("diesel_water_blending_reviewed") is not True:
-                raise ValueError("Review blender eligibility, registration and all four Form 4136 line 15 certifications.")
+                raise refuse('Form 4136', '15', "Review blender eligibility, registration and all four Form 4136 line 15 certifications.", 'Review blender eligibility, registration and all four Form 4136 line 15 certifications.')
         activity["diesel_water_blender_gallons"] = diesel_water_blender_gallons
         activity["diesel_water_blender_cost"] = diesel_water_blender_cost
         activity["diesel_water_blender_credit"] = (diesel_water_blender_gallons * Decimal("0.046")).quantize(
@@ -457,10 +457,10 @@ def compute(data):
             if {gallon_key, cost_key}.issubset(row):
                 raw_gallons = str(row[gallon_key])
                 if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw_gallons):
-                    raise ValueError("Enter nonnegative exported dyed-fuel gallons with up to three decimals.")
+                    raise refuse('Form 4136', 'n/a', "Enter nonnegative exported dyed-fuel gallons with up to three decimals.", 'Enter nonnegative exported dyed-fuel gallons with up to three decimals.')
                 gallons, cost = Decimal(raw_gallons), money(row[cost_key])
                 if cost < 0 or bool(gallons) != bool(cost):
-                    raise ValueError("Match actual cost to exported dyed-fuel gallons.")
+                    raise refuse('Form 4136', 'n/a', "Match actual cost to exported dyed-fuel gallons.", 'Match actual cost to exported dyed-fuel gallons.')
                 dyed_claimed = dyed_claimed or bool(gallons)
             activity[gallon_key] = gallons
             activity[cost_key] = cost
@@ -470,39 +470,37 @@ def compute(data):
         activity["exported_dyed_fuel_credit"] = (line16a_gallons * Decimal("0.001")).quantize(
             Decimal("0.01"), rounding=ROUND_HALF_UP)
         if dyed_claimed and data.get("dyed_fuel_export_reviewed") is not True:
-            raise ValueError("Review exporter eligibility, dyed-fuel status, $.001 tax paid and proof of exportation.")
+            raise refuse('Form 4136', 'n/a', "Review exporter eligibility, dyed-fuel status, $.001 tax paid and proof of exportation.", 'Review exporter eligibility, dyed-fuel status, $.001 tax paid and proof of exportation.')
         if "gas_other_use_type" in row and not has_fishing_fields:
-            raise ValueError("Enter gasoline line 1c gallons and cost with its use type.")
+            raise refuse('Form 4136', '1c', "Enter gasoline line 1c gallons and cost with its use type.", 'Enter gasoline line 1c gallons and cost with its use type.')
         if has_farm_fields and data.get("farm_use_reviewed") is not True:
-            raise ValueError("Review that farm-use fuel was used on a farm for farming purposes.")
+            raise refuse('Form 4136', 'n/a', "Review that farm-use fuel was used on a farm for farming purposes.", 'Review that farm-use fuel was used on a farm for farming purposes.')
         if has_train_fields and data.get("train_use_reviewed") is not True:
-            raise ValueError("Review that the undyed diesel was used in trains.")
+            raise refuse('Form 4136', 'n/a', "Review that the undyed diesel was used in trains.", 'Review that the undyed diesel was used in trains.')
         if has_bus_fields and data.get("bus_use_reviewed") is not True:
-            raise ValueError("Review that the diesel qualifies for the intercity or local bus credit.")
+            raise refuse('Form 4136', 'n/a', "Review that the diesel qualifies for the intercity or local bus credit.", 'Review that the diesel qualifies for the intercity or local bus credit.')
         if has_fishing_fields:
             gas_other_use_type = row.get("gas_other_use_type", "4")
             if gas_other_use_type not in ("4", "5", "7", "11", "13", "14", "15"):
-                raise ValueError("Gasoline line 1c supports reviewed type of use 4, 5, 7, 11, 13, 14, or 15.")
+                raise refuse('Form 4136', '1c', "Gasoline line 1c supports reviewed type of use 4, 5, 7, 11, 13, 14, or 15.", 'Enter one of the listed type-of-use codes for gasoline line 1c.')
             if gas_other_use_type == "4" and data.get("fishing_use_reviewed") is not True:
-                raise ValueError("Review that gasoline was used in a boat engaged in commercial fishing.")
+                raise refuse('Form 4136', 'n/a', "Review that gasoline was used in a boat engaged in commercial fishing.", 'Review that gasoline was used in a boat engaged in commercial fishing.')
             if gas_other_use_type in ("5", "7") and data.get("gas_bus_use_reviewed") is not True:
-                raise ValueError("Review that gasoline qualifies for the intercity/local or school-bus use.")
+                raise refuse('Form 4136', 'n/a', "Review that gasoline qualifies for the intercity/local or school-bus use.", 'Review that gasoline qualifies for the intercity/local or school-bus use.')
             if gas_other_use_type in ("11", "13", "14", "15") \
                     and data.get("gas_other_use_reviewed") is not True:
-                raise ValueError(
-                    "Review qualified blood-collector, nonprofit educational, government, or aircraft-museum "
-                    "use and claimant eligibility, including any required no-waiver condition."
-                )
+                raise refuse('Form 4136', 'n/a', "Review qualified blood-collector, nonprofit educational, government, or aircraft-museum "
+                    "use and claimant eligibility, including any required no-waiver condition.", 'Review qualified blood-collector, nonprofit educational, government, or aircraft-museum use and claimant eligibility, including any required no-waiver condition.')
             activity["gas_other_use_type"] = gas_other_use_type
         activity["farm_use_reviewed"] = data.get("farm_use_reviewed") is True
         for fuel, rate in RATES.items():
             raw = str(row[fuel + "_gallons"])
             if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw):
-                raise ValueError("Enter nonnegative qualified gallons with up to three decimal places.")
+                raise refuse('Form 4136', 'n/a', "Enter nonnegative qualified gallons with up to three decimal places.", 'Enter nonnegative qualified gallons with up to three decimal places.')
             gallons = Decimal(raw)
             cost = money(row[fuel + "_cost"])
             if cost < 0 or bool(gallons) != bool(cost):
-                raise ValueError("Match actual fuel costs to qualified gallons.")
+                raise refuse('Form 4136', 'n/a', "Match actual fuel costs to qualified gallons.", 'Match actual fuel costs to qualified gallons.')
             activity[fuel + "_gallons"] = gallons
             activity[fuel + "_cost"] = cost
             activity[fuel + "_credit"] = (gallons * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -512,11 +510,11 @@ def compute(data):
             if has_farm_fields:
                 raw_farm = str(row[farm_gallons_key])
                 if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw_farm):
-                    raise ValueError("Enter nonnegative farm-use gallons with up to three decimal places.")
+                    raise refuse('Form 4136', 'n/a', "Enter nonnegative farm-use gallons with up to three decimal places.", 'Enter nonnegative farm-use gallons with up to three decimal places.')
                 farm_gallons = Decimal(raw_farm)
                 farm_cost = money(row[farm_cost_key])
                 if farm_cost < 0 or bool(farm_gallons) != bool(farm_cost):
-                    raise ValueError("Match actual fuel costs to qualified farm-use gallons.")
+                    raise refuse('Form 4136', 'n/a', "Match actual fuel costs to qualified farm-use gallons.", 'Match actual fuel costs to qualified farm-use gallons.')
             activity[farm_gallons_key] = farm_gallons
             activity[farm_cost_key] = farm_cost
             activity[f"farm_{fuel}_credit"] = (farm_gallons * rate).quantize(
@@ -525,11 +523,11 @@ def compute(data):
         if has_train_fields:
             raw_train = str(row["train_diesel_gallons"])
             if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw_train):
-                raise ValueError("Enter nonnegative train diesel gallons with up to three decimal places.")
+                raise refuse('Form 4136', 'n/a', "Enter nonnegative train diesel gallons with up to three decimal places.", 'Enter nonnegative train diesel gallons with up to three decimal places.')
             train_gallons = Decimal(raw_train)
             train_cost = money(row["train_diesel_cost"])
             if train_cost < 0 or bool(train_gallons) != bool(train_cost):
-                raise ValueError("Match actual fuel costs to qualified train diesel gallons.")
+                raise refuse('Form 4136', 'n/a', "Match actual fuel costs to qualified train diesel gallons.", 'Match actual fuel costs to qualified train diesel gallons.')
         activity["train_diesel_gallons"] = train_gallons
         activity["train_diesel_cost"] = train_cost
         activity["train_diesel_credit"] = (train_gallons * RATES["diesel"]).quantize(
@@ -538,11 +536,11 @@ def compute(data):
         if has_bus_fields:
             raw_bus = str(row["bus_diesel_gallons"])
             if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw_bus):
-                raise ValueError("Enter nonnegative eligible bus diesel gallons with up to three decimal places.")
+                raise refuse('Form 4136', 'n/a', "Enter nonnegative eligible bus diesel gallons with up to three decimal places.", 'Enter nonnegative eligible bus diesel gallons with up to three decimal places.')
             bus_gallons = Decimal(raw_bus)
             bus_cost = money(row["bus_diesel_cost"])
             if bus_cost < 0 or bool(bus_gallons) != bool(bus_cost):
-                raise ValueError("Match actual fuel costs to eligible bus diesel gallons.")
+                raise refuse('Form 4136', 'n/a', "Match actual fuel costs to eligible bus diesel gallons.", 'Match actual fuel costs to eligible bus diesel gallons.')
         activity["bus_diesel_gallons"] = bus_gallons
         activity["bus_diesel_cost"] = bus_cost
         activity["bus_diesel_credit"] = (bus_gallons * Decimal("0.17")).quantize(
@@ -551,11 +549,11 @@ def compute(data):
         if has_fishing_fields:
             raw_fishing = str(row["fishing_gas_gallons"])
             if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw_fishing):
-                raise ValueError("Enter nonnegative commercial-fishing gasoline gallons with up to three decimals.")
+                raise refuse('Form 4136', 'n/a', "Enter nonnegative commercial-fishing gasoline gallons with up to three decimals.", 'Enter nonnegative commercial-fishing gasoline gallons with up to three decimals.')
             fishing_gallons = Decimal(raw_fishing)
             fishing_cost = money(row["fishing_gas_cost"])
             if fishing_cost < 0 or bool(fishing_gallons) != bool(fishing_cost):
-                raise ValueError("Match actual gasoline costs to commercial-fishing gallons.")
+                raise refuse('Form 4136', 'n/a', "Match actual gasoline costs to commercial-fishing gallons.", 'Match actual gasoline costs to commercial-fishing gallons.')
         activity["fishing_gas_gallons"] = fishing_gallons
         activity["fishing_gas_cost"] = fishing_cost
         activity["fishing_gas_credit"] = (fishing_gallons * RATES["gas"]).quantize(
@@ -580,7 +578,7 @@ def compute(data):
         activity["vendor_claims"] = vendor_result["activities"][len(activities)]
         activity["total"] += sum((claim["credit"] for claim in activity["vendor_claims"].values()), money(0))
         if not activity["total"]:
-            raise ValueError("Each Form 4136 activity needs a positive fuel credit.")
+            raise refuse('Form 4136', 'n/a', "Each Form 4136 activity needs a positive fuel credit.", 'Enter a positive fuel credit.')
         activities.append(activity)
     main = max(activities, key=lambda a: a["total"]).copy()
     for key in (*FIELDS[4:], *FARM_FIELDS, "gas_credit", "diesel_credit",
@@ -898,7 +896,7 @@ def append_pdf(writer, root, identity, result):
         if form not in templates:
             source = (root / f"{form}--2025.pdf").read_bytes()
             if sha256(source).hexdigest() != require_verified(form, 2025).sha256:
-                raise ValueError("Unexpected Form 4136 or Schedule A template.")
+                raise refuse('Form 4136', 'n/a', "Unexpected Form 4136 or Schedule A template.", 'Use the pinned 2025 Form 4136 and Schedule A templates from the form library.')
             templates[form] = source
         doc = PdfWriter(clone_from=PdfReader(BytesIO(templates[form])))
         values = [identity["name"], identity["ein"]]

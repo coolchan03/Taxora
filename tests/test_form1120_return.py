@@ -473,3 +473,84 @@ class ScheduleJCreditLimits(unittest.TestCase):
         self.assertEqual((out["schedule_j"]["5c"], use["unused_2025_credit"], out["page1"]["31"]),
                          (D("4200.00"), D("800.00"), D("0.00")))
         self.assertEqual(use["used_by_origin"], {2020: D("2000.00"), 2025: D("2200.00")})
+
+
+def amortization_row():
+    """18,000 of startup costs over 180 months from 2025-07-01 (July-December = 6 months -> 600.00)."""
+    return {"description": "Startup costs", "date_amortization_begins": "2025-07-01",
+            "amortizable_amount": "18000.00", "code_section": "195", "period_months": 180,
+            "percentage": None}
+
+
+class Form4562AmortizationWiring(unittest.TestCase):
+    """2025 Instructions for Form 4562 page 19 line 44: Part VI line 44 goes on Other deductions,
+    Form 1120 page 1 line 26. The entered line 26 is the base without that amortization."""
+
+    def test_line44_is_added_to_line26(self):
+        # Base line 26 50,000 + 600 = 50,600; line 27 200,600; line 28 99,400; tax 20,874.00;
+        # line 35 = 20,874 + 250 - 15,000 = 6,124. M-1: 79,000 + 20,400 = 99,400.
+        # L end: cash 115,124 = tax payable 6,124 + stock 10,000 + retained earnings 99,000.
+        q = small_variant("50000", "79000", "115124", "6124")
+        q["schedule_m1"]["federal_income_tax_per_books"] = "20400"
+        q["form4562_amortization"] = {"part_vi": {"current_year": [amortization_row()]}}
+        r = build(q)
+        self.assertEqual(q["page1"]["other_deductions"], "50000")  # the caller's input is not changed
+        self.assertEqual(r["form4562_amortization"]["line44"], "600.00")
+        p = r["page1"]
+        self.assertEqual((p["26"], p["27"], p["28"], p["30"]), (D("50600"), D("200600"), D("99400"), D("99400")))
+        self.assertEqual((r["schedule_j"]["1a"], p["31"], p["35"], p["36"]),
+                         (D("20874.00"), D("20874.00"), D("6124.00"), D("0")))
+        self.assertEqual(r["schedule_m1"]["10"], D("99400"))
+        self.assertEqual(r["item_d"], D("115124"))
+
+    def test_section_c_records_exceptions_without_changing_line26(self):
+        q = small()
+        q["form4562_amortization"] = {"section_c": {"answers": {
+            "37": "No", "38": "No", "39": "No", "40": "Yes", "41": "No"}}}
+        r = build(q)
+        section = r["form4562_amortization"]
+        self.assertEqual(section["line44"], "0.00")
+        self.assertEqual(section["part_vi"], None)
+        self.assertEqual(section["section_c"]["exceptions"], ["40"])
+        self.assertTrue(section["section_c"]["skip_section_b_for_covered_vehicles"])
+        self.assertEqual(r["page1"]["26"], D("50000"))
+        self.assertEqual(r["page1"]["31"], D("21000"))
+
+    def test_small_corporation_early_return_includes_the_wiring(self):
+        # tiny(): line 26 31,500 + 600 = 32,100; line 28 20,000 - 600 = 19,400; tax 4,074.
+        # Paid 4,200, so line 35 is 0 and line 36 overpayment is 4,200 - 4,074 = 126.
+        q = without_schedules(tiny())
+        q["form4562_amortization"] = {"part_vi": {"current_year": [amortization_row()]}}
+        r = build(q)
+        self.assertEqual(r["form4562_amortization"]["line44"], "600.00")
+        self.assertEqual((r["page1"]["26"], r["page1"]["28"], r["page1"]["31"]), (D("32100"), D("19400"), D("4074")))
+        self.assertEqual((r["page1"]["35"], r["page1"]["36"]), (D("0"), D("126")))
+        self.assertIsNone(r["schedule_m1"])
+
+    def test_no_amortization_input_leaves_the_key_empty(self):
+        self.assertIsNone(build(small())["form4562_amortization"])
+
+    def test_bad_rows_and_bad_base_are_refused(self):
+        q = small()
+        q["form4562_amortization"] = {"part_vi": {"current_year": [
+            {"description": "Startup costs", "date_amortization_begins": "2025-07-01",
+             "amortizable_amount": "18000.00", "code_section": "195", "period_months": 180,
+             "percentage": "0.10"}]}}
+        with self.assertRaisesRegex(ReturnError, "Form 4562"):
+            build(q)
+        q = small()
+        q["page1"]["other_deductions"] = "abc"
+        q["form4562_amortization"] = {"part_vi": {"current_year": [amortization_row()]}}
+        with self.assertRaisesRegex(ReturnError, "line 26 other deductions"):
+            build(q)
+        q = small()
+        q["page1"]["other_deductions"] = "-1"
+        q["form4562_amortization"] = {"part_vi": {"current_year": [amortization_row()]}}
+        with self.assertRaisesRegex(ReturnError, "line 26 other deductions is entered as a positive amount"):
+            build(q)
+
+    def test_tax_year_2024_refuses_the_2025_pinned_input(self):
+        q = small()
+        q["form4562_amortization"] = {"part_vi": {"current_year": [amortization_row()]}}
+        with self.assertRaisesRegex(ReturnError, "Form 4562 Part VI/Section C amortization is not verified for tax year 2024"):
+            build(q, tax_year=2024)

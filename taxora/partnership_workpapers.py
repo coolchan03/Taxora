@@ -46,7 +46,7 @@ record contains normalized K-1 box totals (not literal Schedule K line names). N
 special allocations, liability allocation rules, ownership, or tax capital.
 """
 from fractions import Fraction
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
 from .scorp_allocation import _allocate, _allocate_dividends, _date, _weights as _period_weights
 from ._corporate_nodes.business import ordinary_income
 from ._corporate_nodes.common import InputError
@@ -178,10 +178,14 @@ def _scope(v,keys):
 
 def _validate(q,schema,fields,h):
     shape(q,fields)
-    if q["schema"]!=schema or type(q["tax_year"]) is not int or q["tax_year"]!=2025:
-        raise WorkpaperError("Only the reviewed 2025 partnership scope is supported.")
+    if q["schema"]!=schema or type(q["tax_year"]) is not int or q["tax_year"] not in (2024,2025):
+        raise guided("Form 1065", "Schema and tax year",
+            "Only the reviewed 2024 and 2025 partnership scope is supported.",
+            "Use the partnership schema with tax_year 2024 or 2025.")
     if type(h) is not str or digest(q)!=h:
-        raise WorkpaperError("Reviewed partnership input digest mismatch.")
+        raise guided("Form 1065", "Source digest",
+            "Reviewed partnership input digest mismatch.",
+            "Recompute the digest from the reviewed input, or restore the input that matches it.")
     for k in ("client_id","return_id","revision_id"):ident(q[k])
 
 def _control(controls,diagnostics,key,actual,record,signed=False):
@@ -193,7 +197,7 @@ def _control(controls,diagnostics,key,actual,record,signed=False):
         "field":key,"difference":usd(diff),"message":"Resolve independent reviewed source mismatch."})
 
 def _base(q,h,version,schema,controls,diags,matched):
-    return {"schema":schema,"version":version,"tax_year":2025,
+    return {"schema":schema,"version":version,"tax_year":q["tax_year"],
             **{k:q[k] for k in ("client_id","return_id","revision_id")},
             "input_digest":h,"controls":controls,"diagnostics":diags,
             "component_reconciled":matched,"sources":dict(SOURCES),
@@ -201,10 +205,16 @@ def _base(q,h,version,schema,controls,diags,matched):
 
 def _iso(v,label):
     from datetime import date
-    if type(v) is not str or len(v)!=10:raise WorkpaperError(label+" must be a YYYY-MM-DD date.")
+    if type(v) is not str or len(v)!=10:raise guided("Form 1065", label,
+                                            label+" must be a YYYY-MM-DD date.",
+                                            "Enter " + label + " as YYYY-MM-DD.")
     try:d=date.fromisoformat(v)
-    except ValueError:raise WorkpaperError(label+" is not a valid date.") from None
-    if d.isoformat()!=v:raise WorkpaperError(label+" is not a valid date.")
+    except ValueError:raise guided("Form 1065", label,
+                          label+" is not a valid date.",
+                          "Enter " + label + " as a real calendar date.") from None
+    if d.isoformat()!=v:raise guided("Form 1065", label,
+                            label+" is not a valid date.",
+                            "Enter " + label + " as YYYY-MM-DD.")
     return d
 
 def _varying_weights(q,roster):
@@ -213,17 +223,23 @@ def _varying_weights(q,roster):
     signed=_iso(a["agreement_date"],"Proration agreement date")
     due=_iso(a["return_due_date"],"Return due date including extensions")
     if not (2026<=due.year<=2027) or signed>due:
-        raise WorkpaperError("The proration agreement must be dated by the 2025 return due date, including extensions.")
+        raise guided("Form 1065", "Proration agreement",
+            "The proration agreement must be dated by the 2025 return due date, including extensions.",
+            "Enter an agreement signed by the return due date, including extensions, with a matching due date.")
     periods=[]
     for p in rows(q["interest_periods"],365):
         shape(p,INTEREST_PERIOD)
         h=p["holdings"]
         if type(h) is not dict or not h or not all(type(v) is int and v>0 for v in h.values()):
-            raise WorkpaperError("Each interest period needs positive whole units for each partner holding an interest.")
+            raise guided("Form 1065", "Interest periods",
+                "Each interest period needs positive whole units for each partner holding an interest.",
+                "Give each period positive whole units for every partner holding an interest.")
         periods.append({"start":p["start"],"end":p["end"],"source_id":p["source_id"],"reviewed":p["reviewed"],
                         "outstanding_shares":p["total_units"],"holdings":dict(h)})
     if len(periods)<2:
-        raise WorkpaperError("A varying-interest allocation needs at least two interest periods; use the fixed schema otherwise.")
+        raise guided("Form 1065", "Interest periods",
+            "A varying-interest allocation needs at least two interest periods; use the fixed schema otherwise.",
+            "Add the interest periods, or use the fixed allocation schema.")
     owners,weights,_,_,evidence=_period_weights({"owner_ids":sorted(roster),"ownership_periods":periods})
     for e in evidence:e["total_units"]=e.pop("outstanding_shares")
     return weights,evidence,{"source_id":a["source_id"],"agreement_date":signed.isoformat(),
@@ -247,38 +263,60 @@ def _interim_segments(q,roster,k):
         signed=_iso(a["agreement_date"],"Closing agreement date")
         due=_iso(a["return_due_date"],"Return due date including extensions")
         if not (2026<=due.year<=2027) or signed>due:
-            raise WorkpaperError("The partners' agreement must be dated by the 2025 return due date, including extensions.")
+            raise guided("Form 1065", "Closing agreement",
+                "The partners' agreement must be dated by the 2025 return due date, including extensions.",
+                "Enter an agreement signed by the return due date, including extensions, with a matching due date.")
         convention,regular=a["convention"],a["regular_closings"]
         if convention not in CONVENTIONS or type(regular) is not bool:
-            raise WorkpaperError("Closing agreement needs a calendar_day, semi_monthly or monthly convention and a true/false regular_closings.")
+            raise guided("Form 1065", "Closing agreement",
+                "Closing agreement needs a calendar_day, semi_monthly or monthly convention and a true/false regular_closings.",
+                "Set convention to calendar_day, semi_monthly or monthly and regular_closings to true or false.")
         if convention=="calendar_day" and not regular:
-            raise WorkpaperError("The calendar day convention with closings only at variations needs no agreement; leave closing_agreement null.")
+            raise guided("Form 1065", "Closing agreement",
+                "The calendar day convention with closings only at variations needs no agreement; leave closing_agreement null.",
+                "Set closing_agreement to null.")
         if regular and convention=="calendar_day":
-            raise WorkpaperError("Regular closings are monthly or semi-monthly; choose that convention.")
+            raise guided("Form 1065", "Closing agreement",
+                "Regular closings are monthly or semi-monthly; choose that convention.",
+                "Choose the monthly or semi_monthly convention for regular closings.")
         agreement={"source_id":a["source_id"],"agreement_date":signed.isoformat(),"return_due_date":due.isoformat(),
                    "convention":convention,"regular_closings":regular}
     segs=list(rows(q["segments"],365))
     if len(segs)<2:
-        raise WorkpaperError("An interim closing allocation needs at least two segments; use the fixed schema otherwise.")
+        raise guided("Form 1065", "Interim closing segments",
+            "An interim closing allocation needs at least two segments; use the fixed schema otherwise.",
+            "Add at least two segments, or use the fixed allocation schema.")
     periods=[];totals={n:0 for n in PRO_RATA};per_segment=[];previous=None
     for p in segs:
         shape(p,SEGMENT)
         h=p["holdings"]
         if type(h) is not dict or not h or not all(type(v) is int and v>0 for v in h.values()):
-            raise WorkpaperError("Each segment needs positive whole units for each partner holding an interest.")
+            raise guided("Form 1065", "Interim closing segments",
+                "Each segment needs positive whole units for each partner holding an interest.",
+                "Give each segment positive whole units for every partner holding an interest.")
         if type(p["total_units"]) is not int or sum(h.values())!=p["total_units"]:
-            raise WorkpaperError("Segment units must add up to the segment's total units.")
+            raise guided("Form 1065", "Interim closing segments",
+                "Segment units must add up to the segment's total units.",
+                "Make the holdings add up to the segment's total_units.")
         end=_iso(p["end"],"Segment end")
         if end.isoformat()!="2025-12-31":
             if convention=="monthly" and not _month_end(end):
-                raise WorkpaperError("Under the monthly convention a segment can only end on the last day of a month.")
+                raise guided("Form 1065", "Interim closing segments",
+                    "Under the monthly convention a segment can only end on the last day of a month.",
+                    "End the segment on the last day of its month, or change the convention.")
             if convention=="semi_monthly" and not (end.day==15 or _month_end(end)):
-                raise WorkpaperError("Under the semi-monthly convention a segment can only end on the 15th or the last day of a month.")
+                raise guided("Form 1065", "Interim closing segments",
+                    "Under the semi-monthly convention a segment can only end on the 15th or the last day of a month.",
+                    "End the segment on the 15th or last day of its month, or change the convention.")
         if previous is not None and previous==h and not regular:
-            raise WorkpaperError("Without an agreement for regular closings, a segment ends only when an interest varies.")
+            raise guided("Form 1065", "Interim closing segments",
+                "Without an agreement for regular closings, a segment ends only when an interest varies.",
+                "Merge segments with the same holdings, or enter an agreement for regular closings.")
         previous=dict(h)
         items=_money_map(p["items"],PRO_RATA,SIGNED)
-        if items["6b"]>items["6a"]:raise WorkpaperError("Qualified dividends exceed ordinary dividends in a segment.")
+        if items["6b"]>items["6a"]:raise guided("Form 1065", "Lines 6a and 6b",
+                                       "Qualified dividends exceed ordinary dividends in a segment.",
+                                       "Lower the segment's box 6b to no more than box 6a.")
         for n in PRO_RATA:totals[n]+=items[n]
         weights={o:Fraction(u,p["total_units"]) for o,u in h.items()}
         per_segment.append((weights,items))
@@ -287,7 +325,9 @@ def _interim_segments(q,roster,k):
     owners,day_weights,_,_,evidence=_period_weights({"owner_ids":sorted(roster),"ownership_periods":periods})
     for n in PRO_RATA:
         if totals[n]!=k[n]:
-            raise WorkpaperError(f"Segment amounts for box {n} do not add up to the Schedule K total.")
+            raise guided("Form 1065", f"Schedule K box {n}",
+                f"Segment amounts for box {n} do not add up to the Schedule K total.",
+                "Correct the segment amounts so they add up to the Schedule K amount.")
     allocations={n:{o:0 for o in owners} for n in PRO_RATA}
     ei_evidence=[]
     if "extraordinary_items" in q:
@@ -312,34 +352,52 @@ def _special_interim(q,segs):
     out=[{} for _ in segs];evidence=[];seen=set();taken=set()
     for a in rows(q["special_allocations"],100):
         shape(a,INTERIM_SPECIAL_ALLOCATION);reviewed(a["reviewed"]);aid=ident(a["allocation_id"]);ident(a["agreement_source_id"])
-        if aid in seen:raise WorkpaperError("Duplicate special allocation.")
+        if aid in seen:raise guided("Form 1065", "Special allocations",
+                           "Duplicate special allocation.",
+                           "Use each allocation_id once.")
         seen.add(aid)
         boxes=a["boxes"]
         if type(boxes) is not list or not boxes or any(type(b) is not str or b not in PRO_RATA for b in boxes):
-            raise WorkpaperError("Special allocation boxes must be supported pro-rata K-1 boxes.")
+            raise guided("Form 1065", "Special allocations",
+                "Special allocation boxes must be supported pro-rata K-1 boxes.",
+                "List only supported pro-rata K-1 boxes.")
         if ("6a" in boxes)!=("6b" in boxes):
-            raise WorkpaperError("Ordinary and qualified dividends (6a and 6b) must share one special allocation.")
+            raise guided("Form 1065", "Special allocations",
+                "Ordinary and qualified dividends (6a and 6b) must share one special allocation.",
+                "Put boxes 6a and 6b in the same allocation.")
         su=a["segment_units"]
         if type(su) is not list or len(su)!=len(segs):
-            raise WorkpaperError("Give special allocation units for each segment, in order.")
+            raise guided("Form 1065", "Special allocations",
+                "Give special allocation units for each segment, in order.",
+                "Supply segment_units with one entry per segment, in segment order.")
         shown=[]
         for i,(row,seg) in enumerate(zip(su,segs)):
             shape(row,("start","units"))
-            if row["start"]!=seg["start"]:raise WorkpaperError("Give special allocation units for each segment, in order.")
+            if row["start"]!=seg["start"]:raise guided("Form 1065", "Special allocations",
+                                              "Give special allocation units for each segment, in order.",
+                                              "Match each entry's start to its segment's start, in order.")
             u=row["units"]
             if type(u) is not dict or not u or not all(type(v) is int and v>=0 for v in u.values()) or not sum(u.values()):
-                raise WorkpaperError("Special allocation units must be whole nonnegative numbers.")
+                raise guided("Form 1065", "Special allocations",
+                    "Special allocation units must be whole nonnegative numbers.",
+                    "Enter whole units of zero or more with a total above zero.")
             if set(u)-set(seg["holdings"]):
-                raise WorkpaperError("A special allocation can't give a segment's items to a partner holding no interest in that segment.")
+                raise guided("Form 1065", "Special allocations",
+                    "A special allocation can't give a segment's items to a partner holding no interest in that segment.",
+                    "Give units only to partners holding an interest in that segment.")
             total=sum(u.values());w={o:Fraction(n,total) for o,n in u.items()}
             for b in boxes:out[i][b]=w
             shown.append({"start":seg["start"],"end":seg["end"],"units":dict(u)})
         for b in boxes:
-            if b in taken:raise WorkpaperError("A K-1 box can have only one special allocation.")
+            if b in taken:raise guided("Form 1065", "Special allocations",
+                              "A K-1 box can have only one special allocation.",
+                              "Put each box in only one special allocation.")
             taken.add(b)
         evidence.append({"allocation_id":aid,"boxes":list(boxes),"segment_units":shown,
                          "agreement_source_id":a["agreement_source_id"]})
-    if not evidence:raise WorkpaperError("List at least one special allocation or use the standard schema.")
+    if not evidence:raise guided("Form 1065", "Special allocations",
+                        "List at least one special allocation or use the standard schema.",
+                        "Add a special allocation, or use the standard schema.")
     return out,evidence
 
 def _interim_extraordinary(q,owners,segs,per_segment,allocations):
@@ -352,26 +410,40 @@ def _interim_extraordinary(q,owners,segs,per_segment,allocations):
     pools=[(w,dict(items)) for w,items in per_segment];evidence=[];seen=set()
     for it in rows(q["extraordinary_items"],1000):
         shape(it,INTERIM_EXTRAORDINARY_ITEM);reviewed(it["reviewed"]);item=ident(it["item_id"]);ident(it["source_id"])
-        if item in seen:raise WorkpaperError("Duplicate extraordinary item.")
+        if item in seen:raise guided("Form 1065", "Extraordinary items",
+                            "Duplicate extraordinary item.",
+                            "Use each item_id once.")
         seen.add(item)
         box=it["box"]
         if type(box) is not str or box not in EXTRAORDINARY_BOXES:
-            raise WorkpaperError("Extraordinary item box must be a supported pro-rata K-1 box other than dividends.")
+            raise guided("Form 1065", "Extraordinary items",
+                "Extraordinary item box must be a supported pro-rata K-1 box other than dividends.",
+                "Choose a supported pro-rata box other than the dividend boxes.")
         if it["category"] not in EXTRAORDINARY_CATEGORIES:
-            raise WorkpaperError("Extraordinary item category must be a Treas. Reg. 1.706-4(e)(2) paragraph, i through xiii.")
+            raise guided("Form 1065", "Extraordinary items",
+                "Extraordinary item category must be a Treas. Reg. 1.706-4(e)(2) paragraph, i through xiii.",
+                "Enter the Treas. Reg. 1.706-4(e)(2) paragraph, i through xiii.")
         n=cents(it["amount"],signed=box in SIGNED)
-        if not n:raise WorkpaperError("Omit a zero extraordinary item.")
+        if not n:raise guided("Form 1065", "Extraordinary items",
+                     "Omit a zero extraordinary item.",
+                     "Remove the zero item or enter its amount.")
         d=_iso(it["date"],"Extraordinary item date")
         idx=[i for i,(a,b) in enumerate(bounds) if a<=d<=b]
-        if len(idx)!=1:raise WorkpaperError("Extraordinary item date must fall in a segment.")
+        if len(idx)!=1:raise guided("Form 1065", "Extraordinary items",
+                           "Extraordinary item date must fall in a segment.",
+                           "Enter a date that falls inside one of the segments.")
         h=it["holdings"]
         if type(h) is not dict or not h or set(h)-set(owners) or not all(type(v) is int and v>0 for v in h.values()) \
                 or type(it["total_units"]) is not int or sum(h.values())!=it["total_units"]:
-            raise WorkpaperError("An extraordinary item needs positive whole units, adding up to its total units, for the known partners holding an interest when it occurred.")
+            raise guided("Form 1065", "Extraordinary items",
+                "An extraordinary item needs positive whole units, adding up to its total units, for the known partners holding an interest when it occurred.",
+                "Give positive whole units for known partners that add up to total_units.")
         pool=pools[idx[0]][1]
         remaining=pool[box]-n
         if box not in SIGNED and remaining<0:
-            raise WorkpaperError("An extraordinary item is larger than its segment's amount for that box.")
+            raise guided("Form 1065", "Extraordinary items",
+                "An extraordinary item is larger than its segment's amount for that box.",
+                "Lower the item, or correct the segment amount for that box.")
         pool[box]=remaining
         for o,v in _allocate(n,{o:Fraction(u,it["total_units"]) for o,u in h.items()}).items():allocations[box][o]+=v
         evidence.append({"item_id":item,"box":box,"amount":usd(n),"date":d.isoformat(),"segment_start":segs[idx[0]]["start"],
@@ -390,21 +462,33 @@ def _extraordinary(q,owners,special_periods=None):
     evidence=[];seen=set()
     for it in rows(q["extraordinary_items"],1000):
         shape(it,EXTRAORDINARY_ITEM);reviewed(it["reviewed"]);item=ident(it["item_id"]);ident(it["source_id"])
-        if item in seen:raise WorkpaperError("Duplicate extraordinary item.")
+        if item in seen:raise guided("Form 1065", "Extraordinary items",
+                            "Duplicate extraordinary item.",
+                            "Use each item_id once.")
         seen.add(item)
         box=it["box"]
         if type(box) is not str or box not in EXTRAORDINARY_BOXES:
-            raise WorkpaperError("Extraordinary item box must be a supported pro-rata K-1 box other than dividends.")
+            raise guided("Form 1065", "Extraordinary items",
+                "Extraordinary item box must be a supported pro-rata K-1 box other than dividends.",
+                "Choose a supported pro-rata box other than the dividend boxes.")
         if it["category"] not in EXTRAORDINARY_CATEGORIES:
-            raise WorkpaperError("Extraordinary item category must be a Treas. Reg. 1.706-4(e)(2) paragraph, i through xiii.")
+            raise guided("Form 1065", "Extraordinary items",
+                "Extraordinary item category must be a Treas. Reg. 1.706-4(e)(2) paragraph, i through xiii.",
+                "Enter the Treas. Reg. 1.706-4(e)(2) paragraph, i through xiii.")
         n=cents(it["amount"],signed=box in SIGNED)
-        if not n:raise WorkpaperError("Omit a zero extraordinary item.")
+        if not n:raise guided("Form 1065", "Extraordinary items",
+                     "Omit a zero extraordinary item.",
+                     "Remove the zero item or enter its amount.")
         d=_iso(it["date"],"Extraordinary item date")
         match=[p for a,b,p in periods if a<=d<=b]
-        if len(match)!=1:raise WorkpaperError("Extraordinary item date must fall in 2025.")
+        if len(match)!=1:raise guided("Form 1065", "Extraordinary items",
+                             "Extraordinary item date must fall in 2025.",
+                             "Enter a date in 2025.")
         p=match[0]
         if d.isoformat()==p["end"] and p["end"]!="2025-12-31":
-            raise WorkpaperError("An extraordinary item on the day an interest varies depends on the time of day; review it outside this workpaper.")
+            raise guided("Form 1065", "Extraordinary items",
+                "An extraordinary item on the day an interest varies depends on the time of day; review it outside this workpaper.",
+                "Review the time of day of this item and figure it outside this workpaper.")
         weights={o:Fraction(u,p["total_units"]) for o,u in p["holdings"].items()}
         if box in special_periods:
             weights=special_periods[box][[x for _,_,x in periods].index(p)]
@@ -419,24 +503,36 @@ def _special(q,owners):
     out={};evidence=[];seen=set()
     for a in rows(q["special_allocations"],100):
         shape(a,SPECIAL_ALLOCATION);reviewed(a["reviewed"]);aid=ident(a["allocation_id"]);ident(a["agreement_source_id"])
-        if aid in seen:raise WorkpaperError("Duplicate special allocation.")
+        if aid in seen:raise guided("Form 1065", "Special allocations",
+                           "Duplicate special allocation.",
+                           "Use each allocation_id once.")
         seen.add(aid)
         boxes=a["boxes"]
         if type(boxes) is not list or not boxes or any(type(b) is not str or b not in PRO_RATA for b in boxes):
-            raise WorkpaperError("Special allocation boxes must be supported pro-rata K-1 boxes.")
+            raise guided("Form 1065", "Special allocations",
+                "Special allocation boxes must be supported pro-rata K-1 boxes.",
+                "List only supported pro-rata K-1 boxes.")
         if ("6a" in boxes)!=("6b" in boxes):
-            raise WorkpaperError("Ordinary and qualified dividends (6a and 6b) must share one special allocation.")
+            raise guided("Form 1065", "Special allocations",
+                "Ordinary and qualified dividends (6a and 6b) must share one special allocation.",
+                "Put boxes 6a and 6b in the same allocation.")
         u=a["units"]
         if type(u) is not dict or not u or set(u)-set(owners) or not all(type(v) is int and v>=0 for v in u.values()) \
                 or not sum(u.values()):
-            raise WorkpaperError("Special allocation units must be whole nonnegative numbers for known partners.")
+            raise guided("Form 1065", "Special allocations",
+                "Special allocation units must be whole nonnegative numbers for known partners.",
+                "Give whole units of zero or more to listed partners, with a total above zero.")
         total=sum(u.values());w={o:Fraction(u.get(o,0),total) for o in owners}
         for b in boxes:
-            if b in out:raise WorkpaperError("A K-1 box can have only one special allocation.")
+            if b in out:raise guided("Form 1065", "Special allocations",
+                            "A K-1 box can have only one special allocation.",
+                            "Put each box in only one special allocation.")
             out[b]=w
         evidence.append({"allocation_id":aid,"boxes":list(boxes),"units":dict(u),
                          "agreement_source_id":a["agreement_source_id"]})
-    if not out:raise WorkpaperError("List at least one special allocation or use the standard schema.")
+    if not out:raise guided("Form 1065", "Special allocations",
+                   "List at least one special allocation or use the standard schema.",
+                   "Add a special allocation, or use the standard schema.")
     return out,evidence
 
 def _special_varying(q,owners,period_evidence):
@@ -446,35 +542,53 @@ def _special_varying(q,owners,period_evidence):
     out={};evidence=[];seen=set();year=sum(e["days"] for e in period_evidence);by_period={}
     for a in rows(q["special_allocations"],100):
         shape(a,VARYING_SPECIAL_ALLOCATION);reviewed(a["reviewed"]);aid=ident(a["allocation_id"]);ident(a["agreement_source_id"])
-        if aid in seen:raise WorkpaperError("Duplicate special allocation.")
+        if aid in seen:raise guided("Form 1065", "Special allocations",
+                           "Duplicate special allocation.",
+                           "Use each allocation_id once.")
         seen.add(aid)
         boxes=a["boxes"]
         if type(boxes) is not list or not boxes or any(type(b) is not str or b not in PRO_RATA for b in boxes):
-            raise WorkpaperError("Special allocation boxes must be supported pro-rata K-1 boxes.")
+            raise guided("Form 1065", "Special allocations",
+                "Special allocation boxes must be supported pro-rata K-1 boxes.",
+                "List only supported pro-rata K-1 boxes.")
         if ("6a" in boxes)!=("6b" in boxes):
-            raise WorkpaperError("Ordinary and qualified dividends (6a and 6b) must share one special allocation.")
+            raise guided("Form 1065", "Special allocations",
+                "Ordinary and qualified dividends (6a and 6b) must share one special allocation.",
+                "Put boxes 6a and 6b in the same allocation.")
         pu=a["period_units"]
         if type(pu) is not list or len(pu)!=len(period_evidence):
-            raise WorkpaperError("Give special allocation units for each interest period, in order.")
+            raise guided("Form 1065", "Special allocations",
+                "Give special allocation units for each interest period, in order.",
+                "Supply period_units with one entry per interest period, in order.")
         w={o:Fraction(0) for o in owners};shown=[];each=[]
         for row,e,src in zip(pu,period_evidence,q["interest_periods"]):
             shape(row,("start","units"))
-            if row["start"]!=e["start"]:raise WorkpaperError("Give special allocation units for each interest period, in order.")
+            if row["start"]!=e["start"]:raise guided("Form 1065", "Special allocations",
+                                            "Give special allocation units for each interest period, in order.",
+                                            "Match each entry's start to its period's start, in order.")
             u=row["units"]
             if type(u) is not dict or not u or not all(type(v) is int and v>=0 for v in u.values()) or not sum(u.values()):
-                raise WorkpaperError("Special allocation units must be whole nonnegative numbers.")
+                raise guided("Form 1065", "Special allocations",
+                    "Special allocation units must be whole nonnegative numbers.",
+                    "Enter whole units of zero or more with a total above zero.")
             if set(u)-set(src["holdings"]):
-                raise WorkpaperError("A special allocation can't give a period's items to a partner holding no interest in that period.")
+                raise guided("Form 1065", "Special allocations",
+                    "A special allocation can't give a period's items to a partner holding no interest in that period.",
+                    "Give units only to partners holding an interest in that period.")
             total=sum(u.values())
             for o,n in u.items():w[o]+=Fraction(n*e["days"],total*year)
             each.append({o:Fraction(n,total) for o,n in u.items()})
             shown.append({"start":e["start"],"end":e["end"],"units":dict(u)})
         for b in boxes:
-            if b in out:raise WorkpaperError("A K-1 box can have only one special allocation.")
+            if b in out:raise guided("Form 1065", "Special allocations",
+                            "A K-1 box can have only one special allocation.",
+                            "Put each box in only one special allocation.")
             out[b]=w;by_period[b]=each
         evidence.append({"allocation_id":aid,"boxes":list(boxes),"period_units":shown,
                          "agreement_source_id":a["agreement_source_id"]})
-    if not out:raise WorkpaperError("List at least one special allocation or use the standard schema.")
+    if not out:raise guided("Form 1065", "Special allocations",
+                   "List at least one special allocation or use the standard schema.",
+                   "Add a special allocation, or use the standard schema.")
     return out,evidence,by_period
 
 def _section_704c(q,owners,units,page1_tax_depreciation,box1=0,special_units=None):
@@ -499,10 +613,14 @@ def _section_704c(q,owners,units,page1_tax_depreciation,box1=0,special_units=Non
         terms=None
         if type(it) is dict and "curative_terms" in it:
             shape(it,SECTION_704C_PROPERTY+("curative_terms",));terms=it["curative_terms"];shape(terms,SECTION_704C_CURATIVE_TERMS)
-            if it["method"]!="curative":raise WorkpaperError("Curative terms go with a curative property only.")
+            if it["method"]!="curative":raise guided("Form 1065", "Section 704(c) property",
+                                            "Curative terms go with a curative property only.",
+                                            "Set method to curative, or remove curative_terms.")
             ps=terms["prior_shortfall"]
             if type(ps) is not dict or not all(o in owners and o!=it["contributor"] for o in ps):
-                raise WorkpaperError("Prior shortfalls are for listed noncontributing partners only.")
+                raise guided("Form 1065", "Section 704(c) property",
+                    "Prior shortfalls are for listed noncontributing partners only.",
+                    "List prior shortfalls only for listed partners other than the contributor.")
             terms={"prior_shortfall":{ident(o):usd(cents(v)) for o,v in ps.items()},
                    "catch_up_agreement":terms["catch_up_agreement"],
                    "curative_cap":None if terms["curative_cap"] is None else usd(cents(terms["curative_cap"])),
@@ -510,31 +628,45 @@ def _section_704c(q,owners,units,page1_tax_depreciation,box1=0,special_units=Non
         else:
             shape(it,SECTION_704C_PROPERTY)
         reviewed(it["reviewed"]);pid=ident(it["property_id"]);ident(it["source_id"])
-        if pid in seen:raise WorkpaperError("Duplicate section 704(c) property.")
+        if pid in seen:raise guided("Form 1065", "Section 704(c) property",
+                           "Duplicate section 704(c) property.",
+                           "Use each property_id once.")
         seen.add(pid)
-        if it["contributor"] not in owners:raise WorkpaperError("Section 704(c) contributor must be a listed partner.")
+        if it["contributor"] not in owners:raise guided("Form 1065", "Section 704(c) property",
+                                               "Section 704(c) contributor must be a listed partner.",
+                                               "Set contributor to a listed partner.")
         vals={f:cents(it[f]) for f in ("book_value_start","tax_basis_start","book_depreciation","tax_depreciation")}
         sale=it["sale"];box=it["gain_box"]
         if sale is None:
-            if box is not None:raise WorkpaperError("A section 704(c) gain box needs a sale.")
+            if box is not None:raise guided("Form 1065", "Section 704(c) property",
+                                   "A section 704(c) gain box needs a sale.",
+                                   "Set gain_box to null, or enter the sale.")
         else:
             if type(sale) is not dict or set(sale)!={"amount_realized"}:
-                raise WorkpaperError("A section 704(c) sale needs exactly amount_realized.")
+                raise guided("Form 1065", "Section 704(c) property",
+                    "A section 704(c) sale needs exactly amount_realized.",
+                    "Supply the sale with amount_realized only.")
             if type(box) is not str or box not in SECTION_704C_GAIN_BOXES:
-                raise WorkpaperError("Section 704(c) sale gain goes to box 1, 9a or 10.")
+                raise guided("Form 1065", "Section 704(c) property",
+                    "Section 704(c) sale gain goes to box 1, 9a or 10.",
+                    "Set gain_box to 1, 9a or 10.")
             sale={"amount_realized":usd(cents(sale["amount_realized"]))}
             gain_units={o:special_units[box].get(o,0) for o in owners} if box in special_units else dict(units)
             if {o:Fraction(n,sum(gain_units.values())) for o,n in gain_units.items()}!=\
                     {o:Fraction(n,sum(book_units.values())) for o,n in book_units.items()}:
-                raise WorkpaperError("A sold section 704(c) property needs the same book sharing for its depreciation (box 1) "
-                                     "and its gain box; different special ratios are not built.")
+                raise guided("Form 1065", "Section 704(c) property",
+                    "A sold section 704(c) property needs the same book sharing for its depreciation (box 1) "
+                                     "and its gain box; different special ratios are not built.",
+                    "Figure different sharing ratios for depreciation and sale gain outside the package.")
         try:
             r=traditional_year(contributor=it["contributor"],book_sharing_units=dict(book_units),
                                **{f:usd(v) for f,v in vals.items()},sale=sale,method=it["method"],
                                curative_income=usd(max(0,box1)) if it["method"]=="curative" else None,
                                **(terms or {}))
         except ValueError as e:
-            raise WorkpaperError(str(e)) from None
+            raise guided("Form 1065", "Section 704(c) property",
+                str(e),
+                "Correct the property item this message names, then recompute.") from None
         dep_total+=vals["tax_depreciation"]
         add("1",-vals["tax_depreciation"],{o:-v for o,v in r["tax_depreciation"].items()})
         if sale is not None:
@@ -554,13 +686,19 @@ def _section_704c(q,owners,units,page1_tax_depreciation,box1=0,special_units=Non
                          **{k:({o:usd(int(v*100)) for o,v in x.items()} if type(x) is dict else
                                usd(int(x*100)) if not isinstance(x,(str,bool)) else x)
                             for k,x in r.items()}})
-    if not evidence:raise WorkpaperError("List at least one section 704(c) property or use the standard schema.")
+    if not evidence:raise guided("Form 1065", "Section 704(c) property",
+                        "List at least one section 704(c) property or use the standard schema.",
+                        "Add a section 704(c) property, or use the standard schema.")
     if sum(1 for it in q["section_704c_properties"] if it["method"]=="curative")>1:
         # Each curative property would draw on the same box 1 income; sharing it among
         # several properties is not built.
-        raise WorkpaperError("More than one curative section 704(c) property is not built.")
+        raise guided("Form 1065", "Section 704(c) property",
+            "More than one curative section 704(c) property is not built.",
+            "Figure more than one curative property outside the package.")
     if dep_total>page1_tax_depreciation:
-        raise WorkpaperError("Section 704(c) tax depreciation exceeds page 1 tax depreciation.")
+        raise guided("Form 1065", "Section 704(c) property",
+            "Section 704(c) tax depreciation exceeds page 1 tax depreciation.",
+            "Correct the property tax depreciation or page 1 tax depreciation so it does not exceed page 1.")
     return pool,shares,evidence
 
 def _with_property(scope,prop):
@@ -571,17 +709,41 @@ def _property_distributions(q,owners):
     for d in rows(q["property_distributions"],1000):
         shape(d,PROPERTY_DISTRIBUTION);reviewed(d["reviewed"])
         item,o,prop,source=(ident(d[n]) for n in ("distribution_id","owner_id","property_id","source_id"))
-        if o not in owners:raise WorkpaperError("Property distribution to an unknown partner.")
-        if item in seen:raise WorkpaperError("Duplicate property distribution.")
+        if o not in owners:raise guided("Form 1065", "Property distributions",
+                               "Property distribution to an unknown partner.",
+                               "Set owner_id to a listed partner.")
+        if item in seen:raise guided("Form 1065", "Property distributions",
+                            "Duplicate property distribution.",
+                            "Use each distribution_id once.")
         seen.add(item);day=_iso(d["date"],"Property distribution date")
-        if day.year!=2025:raise WorkpaperError("Property distributions must fall in the 2025 tax year.")
+        if day.year!=2025:raise guided("Form 1065", "Property distributions",
+                              "Property distributions must fall in the 2025 tax year.",
+                              "Enter a distribution dated in 2025.")
         basis,fmv=cents(d["partnership_basis"]),cents(d["fair_market_value"])
         out[o].append({"distribution_id":item,"date":d["date"],"property_id":prop,
                        "partnership_basis":usd(basis),"fair_market_value":usd(fmv),"source_id":source})
-    if not seen:raise WorkpaperError("List at least one property distribution or leave the key out.")
+    if not seen:raise guided("Form 1065", "Property distributions",
+                    "List at least one property distribution or leave the key out.",
+                    "Add a property distribution, or remove the key.")
     return out
 
 def allocate(q,h):
+    if type(q) is not dict:
+        raise guided("Form 1065", "Allocation input",
+            "Partnership allocation input must be an object.",
+            "Supply the allocation input as a JSON object.")
+    tax_year=q.get("tax_year")
+    if type(tax_year) is not int or tax_year not in (2024,2025):
+        raise guided("Form 1065", "Tax year",
+            "Only the reviewed 2024 and 2025 partnership scope is supported.",
+            "Use tax_year 2024 or 2025.")
+    if tax_year==2024 and (q.get("schema") in (VARYING_SCHEMA,INTERIM_SCHEMA)
+                           or any(k in q for k in ("special_allocations","section_704c_properties","property_distributions"))):
+        raise guided("Form 1065", "Tax year 2024",
+            "The 2024 Form 1065 allocation supports only the fixed unchanged-roster schema; "
+                             "varying interests, interim closing, special allocations, section 704(c) properties "
+                             "and property distributions are not verified for 2024.",
+            "Use the fixed unchanged-roster schema for 2024 and remove the listed features.")
     prop=type(q) is dict and "property_distributions" in q
     pkey=("property_distributions",) if prop else ()
     varying=type(q) is dict and q.get("schema")==VARYING_SCHEMA
@@ -592,7 +754,9 @@ def allocate(q,h):
         special="special_allocations" in q
         sec704c="section_704c_properties" in q
         if sec704c and (special or extraordinary):
-            raise WorkpaperError("Section 704(c) property with varying interests is built without special allocations or extraordinary items.")
+            raise guided("Form 1065", "Section 704(c) property",
+                "Section 704(c) property with varying interests is built without special allocations or extraordinary items.",
+                "Remove the special allocations and extraordinary items, or figure this case outside the package.")
         _validate(q,VARYING_SCHEMA,VARYING_ROOT+(("extraordinary_items",) if extraordinary else ())
                   +(("special_allocations",) if special else ())+(("section_704c_properties",) if sec704c else ())+pkey,h)
         _scope(q["scope"],_with_property(VARYING_704C_SCOPE if sec704c else VARYING_EI_SPECIAL_SCOPE if extraordinary and special
@@ -601,7 +765,9 @@ def allocate(q,h):
         extraordinary="extraordinary_items" in q
         special="special_allocations" in q
         if special and extraordinary:
-            raise WorkpaperError("Special allocations together with extraordinary items are not built.")
+            raise guided("Form 1065", "Special allocations",
+                "Special allocations together with extraordinary items are not built.",
+                "Remove the special allocations or the extraordinary items, or figure the combination outside the package.")
         _validate(q,INTERIM_SCHEMA,INTERIM_ROOT+(("extraordinary_items",) if extraordinary else ())
                   +(("special_allocations",) if special else ())+pkey,h)
         _scope(q["scope"],_with_property(INTERIM_EI_SCOPE if extraordinary else INTERIM_SPECIAL_SCOPE if special
@@ -616,22 +782,30 @@ def allocate(q,h):
     k=_money_map(q["schedule_k"],K_LINES,SIGNED)
     values=_money_map(q["ordinary"],ORDINARY_FIELDS)
     try:
-        ordinary=ordinary_income(2025,"1065",{n:usd(v) for n,v in values.items()} |
+        ordinary=ordinary_income(tax_year,"1065",{n:usd(v) for n,v in values.items()} |
                                 {"classified_and_reviewed":True})
     except InputError:
-        raise WorkpaperError("Unsupported or conflicting ordinary partnership income classification.") from None
+        raise guided("Form 1065", "Page 1 income classification",
+            "Unsupported or conflicting ordinary partnership income classification.",
+            "Review the ordinary income items' classification and resolve unsupported or conflicting entries.") from None
     line23=cents(ordinary["outputs"]["page_1_line_23"],signed=True)
-    if k["6b"]>k["6a"]:raise WorkpaperError("Qualified dividends exceed ordinary dividends.")
+    if k["6b"]>k["6a"]:raise guided("Form 1065", "Lines 6a and 6b",
+                           "Qualified dividends exceed ordinary dividends.",
+                           "Lower Schedule K line 6b to no more than line 6a.")
     owners={};units={};debts={}
     for o in rows(q["owners"],100):
         shape(o,VARYING_OWNER if varying or interim else OWNER);reviewed(o["reviewed"]);key=ident(o["owner_id"]);ident(o["agreement_source_id"])
         weight=1 if varying or interim else o["allocation_units"]
         if key in owners or type(weight) is not int or not 0<weight<=1000000000:
-            raise WorkpaperError("Unique partner and positive whole allocation units required.")
+            raise guided("Form 1065", "Partners",
+                "Unique partner and positive whole allocation units required.",
+                "List each partner once with positive whole allocation units.")
         owners[key]=o;units[key]=weight
         shape(o["liabilities"],PERIODS)
         debts[key]={p:_money_map(o["liabilities"][p],DEBT) for p in PERIODS}
-    if len(owners)<2:raise WorkpaperError("At least two reviewed partners required.")
+    if len(owners)<2:raise guided("Form 1065", "Partners",
+                         "At least two reviewed partners required.",
+                         "Add at least two reviewed partners.")
     property_rows=_property_distributions(q,owners) if prop else {o:[] for o in owners}
     if interim:
         allocations,weights,period_evidence,convention,agreement,ei_evidence,special_evidence=_interim_segments(q,owners,k)
@@ -649,7 +823,9 @@ def allocate(q,h):
             ei_totals,ei_shares,ei_evidence=_extraordinary(q,owners,special_periods)
             for n,v in ei_totals.items():
                 if n not in SIGNED and v>k[n]:
-                    raise WorkpaperError(f"Extraordinary items in box {n} are more than the Schedule K amount.")
+                    raise guided("Form 1065", f"Schedule K box {n}",
+                        f"Extraordinary items in box {n} are more than the Schedule K amount.",
+                        "Lower the extraordinary items, or correct the Schedule K amount.")
         else:
             ei_totals,ei_shares,ei_evidence={},{},[]
         special_units={b:e["units"] for e in special_evidence for b in e["boxes"]} if special and not varying else {}
@@ -659,8 +835,10 @@ def allocate(q,h):
             # day-weighted interest; the contributor must hold an interest in every period.
             for it in rows(q["section_704c_properties"],100):
                 if type(it) is dict and any(it.get("contributor") not in p["holdings"] for p in q["interest_periods"]):
-                    raise WorkpaperError("A section 704(c) contributor must hold an interest all year here; "
-                                         "a transfer of the contributor's interest is not built.")
+                    raise guided("Form 1065", "Section 704(c) property",
+                        "A section 704(c) contributor must hold an interest all year here; "
+                                         "a transfer of the contributor's interest is not built.",
+                        "Figure a transfer of the contributor's interest outside the package.")
             from math import lcm
             d=lcm(*(w.denominator for w in weights.values()))
             c_units={o:int(w*d) for o,w in weights.items()}
@@ -676,13 +854,19 @@ def allocate(q,h):
     for p in rows(q["payments"],10000):
         shape(p,PAYMENT);reviewed(p["reviewed"])
         item,source,o=(ident(p[n]) for n in ("allocation_id","source_id","owner_id"))
-        line=p["line"];_date(p["date"])
+        line=p["line"];_date(p["date"],tax_year)
         if o not in owners or type(line) is not str or line not in PAYMENTS:
-            raise WorkpaperError("Unknown partner or payment category.")
-        if item in seen_ids or source in seen_sources:raise WorkpaperError("Duplicate payment evidence.")
+            raise guided("Form 1065", "Payments",
+                "Unknown partner or payment category.",
+                "Name a listed partner and a supported payment category.")
+        if item in seen_ids or source in seen_sources:raise guided("Form 1065", "Payments",
+                                                          "Duplicate payment evidence.",
+                                                          "Use each payment item_id and source_id once.")
         seen_ids.add(item);seen_sources.add(source)
         n=cents(p["amount"])
-        if not n:raise WorkpaperError("Omit zero payments; explicit reviewed controls retain zeros.")
+        if not n:raise guided("Form 1065", "Payments",
+                     "Omit zero payments; explicit reviewed controls retain zeros.",
+                     "Remove the zero payment.")
         actual[o][line]+=n;payment_refs[o].append(dict(p))
     controls={};diags=[]
     _control(controls,diags,"1065.23",line23,q["page1_line23"],True)
@@ -718,15 +902,21 @@ def allocate(q,h):
     for u in rows(q["unhandled_items"],1000):
         shape(u,("item_id","source_id","reviewed"));reviewed(u["reviewed"])
         item=ident(u["item_id"]);ident(u["source_id"])
-        if item in seen or item in K_LINES:raise WorkpaperError("Duplicate or supported item marked unhandled.")
+        if item in seen or item in K_LINES:raise guided("Form 1065", "Unhandled items",
+                                               "Duplicate or supported item marked unhandled.",
+                                               "Give each unhandled item a unique item_id that is not a Schedule K line.")
         seen.add(item);unhandled.append(dict(u))
     matched=not diags
     if unhandled:diags.append({"code":"1065.UNHANDLED_ITEMS","severity":"critical",
         "message":"Additional source items require review before linked basis computation."})
     diags.append({"code":"1065.RETURN_INCOMPLETE","severity":"critical",
         "message":"Partial K-1 allocation; ownership eligibility, SE, QBI, credits, activity and filing decisions remain."})
-    result=_base(q,h,INTERIM_VERSION if interim else VARYING_VERSION if varying else ALLOCATION_VERSION,
-                 ALLOCATION_RESULT,controls,diags,matched)
+    version=(INTERIM_VERSION if interim else VARYING_VERSION if varying else ALLOCATION_VERSION)
+    if tax_year==2024:
+        version="2024.US.1065.fixed-allocation.1"
+    result=_base(q,h,version,ALLOCATION_RESULT,controls,diags,matched)
+    if tax_year==2024:
+        result["sources"]["i1065-2024"]="https://www.irs.gov/pub/irs-prior/i1065--2024.pdf"
     if prop:
         diags.append({"code":"1065.PROPERTY_DISTRIBUTIONS_K19B","severity":"critical",
             "message":"Property distributions are listed per partner with the partnership's basis and value; "
@@ -765,17 +955,25 @@ def basis(q,h):
     _validate(q,BASIS_SCHEMA,BASIS_ROOT,h)
     for n in ("issuer_id","issuer_return_id","issuer_revision_id"):ident(q[n])
     if type(q["opening_year"]) is not int or q["opening_year"]!=2024:
-        raise WorkpaperError("Prior-year reviewed outside basis required.")
+        raise guided("Partner outside basis", "Opening basis",
+            "Prior-year reviewed outside basis required.",
+            "Supply reviewed outside basis with opening_year 2024.")
     source=q["allocation"]
     if type(source) is not dict or any(source.get(k)!=q[v] for k,v in (
         ("client_id","issuer_id"),("return_id","issuer_return_id"),("revision_id","issuer_revision_id"))):
-        raise WorkpaperError("Issuer identity or revision differs from reviewed linked source.")
+        raise guided("Partner outside basis", "Issuer",
+            "Issuer identity or revision differs from reviewed linked source.",
+            "Use the same issuer id, return and revision as the linked allocation source.")
     result=allocate(source,q["allocation_digest"])
     if not result["component_reconciled"] or result["unhandled_items"]:
-        raise WorkpaperError("Linked allocation must reconcile and have no unresolved source items.")
+        raise guided("Partner outside basis", "Allocation",
+            "Linked allocation must reconcile and have no unresolved source items.",
+            "Resolve the allocation's reconciliation and unhandled items first.")
     partner=q["client_id"]
     if partner not in result["owners"]:
-        raise WorkpaperError("Recipient is not the reviewed partner.")
+        raise guided("Partner outside basis", "Partner",
+            "Recipient is not the reviewed partner.",
+            "Set client_id to a partner in the allocation.")
     owner=result["owners"][partner];boxes={k:cents(v,signed=True) for k,v in owner["box_candidates"].items()}
     property_rows=owner.get("property_distributions",[])
     _scope(q["scope"],BASIS_PROPERTY_SCOPE if property_rows else BASIS_SCOPE)
@@ -786,9 +984,13 @@ def basis(q,h):
         key,source_id,activity,char=(ident(i[n]) for n in ("item_id","source_id","activity_id","character_id"))
         box=i["box"]
         if key in seen or type(box) is not str or box not in CARRY_BOXES:
-            raise WorkpaperError("Unique supported prior basis loss item required.")
+            raise guided("Partner outside basis", "Prior losses",
+                "Unique supported prior basis loss item required.",
+                "List each supported carryover box item once.")
         n=cents(i["amount"])
-        if not n:raise WorkpaperError("Omit zero carryin items.")
+        if not n:raise guided("Partner outside basis", "Prior losses",
+                     "Omit zero carryin items.",
+                     "Remove the zero carryin item.")
         seen.add(key);prior[box]+=n
         items["prior:"+key]={"box":box,"activity_id":activity,"character_id":char,
                             "source_id":source_id,"current":0,"prior":n}
@@ -810,7 +1012,9 @@ def basis(q,h):
         start=sum(cents(v) for v in liabilities["opening"].values())
         end=sum(cents(v) for v in liabilities["closing"].values())
         delta=end-start;contribution=cents(owner["cash_contributions"]);distribution=boxes["19A"]
-        if boxes["19D"]!=max(0,-delta):raise WorkpaperError("Linked liability reduction control failed.")
+        if boxes["19D"]!=max(0,-delta):raise guided("Form 1065", "Box 19 and liabilities",
+                                           "Linked liability reduction control failed.",
+                                           "Make box 19D equal the decrease in the partner's share of liabilities.")
         before=opening+contribution+max(0,delta)+sum(inc.values())
         money=distribution+max(0,-delta)
         # Section 732(a): distributed property takes the partnership's adjusted basis, but not more
@@ -818,9 +1022,11 @@ def basis(q,h):
         # liability decrease, applied first under the reviewed worksheet timing).
         room=max(0,before-money);bases=[cents(r["partnership_basis"]) for r in property_rows]
         if sum(bases)>room and len(bases)>1:
-            raise WorkpaperError("Distributed property bases exceed the partner's remaining basis; the "
+            raise guided("Form 1065", "Box 19 property",
+                "Distributed property bases exceed the partner's remaining basis; the "
                                  "section 732(c) allocation among several properties is in "
-                                 "taxora.partnership_distribution, not this worksheet.")
+                                 "taxora.partnership_distribution, not this worksheet.",
+                "Use taxora.partnership_distribution for the section 732(c) allocation.")
         partner_bases=[min(b,room) for b in bases]
         prop_total=sum(partner_bases)
         decreases=money+prop_total
@@ -865,7 +1071,9 @@ def basis(q,h):
             out["distributed_property"]=[{"property_id":r["property_id"],"distribution_id":r["distribution_id"],
                 "partnership_basis":r["partnership_basis"],"partner_basis_section_732a":usd(n),
                 "basis_limited_by_732a2":n<b} for r,b,n in zip(property_rows,bases,partner_bases)]
-        if final<0:raise WorkpaperError("Outside basis conservation failed.")
+        if final<0:raise guided("Partner outside basis", "Ending basis",
+                       "Outside basis conservation failed.",
+                       "Check the contributions, distributions and loss amounts so ending basis is not negative.")
     if property_rows:diags.append({"code":"1065.BASIS.FORM_7217","severity":"critical",
         "message":"The partner reports each property distribution on Form 7217; see taxora.partnership_distribution."})
     diags.extend([{"code":"1065.BASIS.LATER_LIMITS","severity":"critical",

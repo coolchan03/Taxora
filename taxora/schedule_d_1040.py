@@ -1,4 +1,8 @@
-"""2025 Schedule D (Form 1040) lines 1a-22 with the line 18 and line 19 worksheets.
+"""2024 and 2025 Schedule D (Form 1040) lines 1a-22 with the line 18 and line 19 worksheets.
+
+tax_year=2024 (f1040sd--2024.pdf, i1040sd--2024.pdf, pinned): the same lines, worksheets and
+$3,000 / $1,500 loss limit; Form 8949 has boxes A-F only; prior_year holds the 2023 inputs to the
+carryover worksheet, which has the same 13 steps as the 2025 one.
 
 Sources: 2025 Schedule D (Form 1040) and its 2025 instructions,
 https://www.irs.gov/pub/irs-prior/i1040sd--2025.pdf (sha256 650643a6...):
@@ -18,7 +22,7 @@ from __future__ import annotations
 
 from .capital_loss_carryover import carryover_2025
 from .form8949 import LONG, schedule_d_totals
-from .individual_payroll import WorkpaperError, cents, usd
+from .individual_payroll import WorkpaperError, cents, usd, guided
 
 STATUSES = ("single", "mfj", "mfs", "hoh", "qss")
 SECTION_1202_SHARE = {50: (1, 1), 60: (2, 3), 75: (1, 3), 100: (0, 1)}
@@ -26,7 +30,9 @@ SECTION_1202_SHARE = {50: (1, 1), 60: (2, 3), 75: (1, 3), 100: (0, 1)}
 
 def need(ok, msg):
     if not ok:
-        raise WorkpaperError(msg)
+        raise guided("Schedule D (Form 1040)", "Lines 1a to 22",
+            msg,
+            "Correct the Schedule D entry this message names, then recompute.")
 
 
 def _pos(name, v):
@@ -100,13 +106,14 @@ def unrecaptured_1250(*, properties=(), form6252_line4="0", k1_partnership_scorp
 
 def schedule_d(*, filing_status, rows=(), line1a="0", line4="0", line5="0", line8a="0", line11="0",
                line12="0", line13="0", carryover=None, prior_year=None, rate_28=None, section_1250=None,
-               qualified_dividends="0"):
+               qualified_dividends="0", tax_year=2025):
     """Schedule D lines 1a-22 and Form 1040 line 7a.
 
     carryover: {"line6": positive short-term carryover, "line14": positive long-term carryover}, or
     prior_year: the 2024 inputs to the Capital Loss Carryover Worksheet (see carryover_2025). Not both.
     """
     need(filing_status in STATUSES, "Unsupported filing status.")
+    need(tax_year in (2024, 2025), "This Schedule D is built for 2024 and 2025.")
     need(not (carryover and prior_year), "Give the carryover or the 2024 worksheet inputs, not both.")
     if prior_year:
         carryover = carryover_2025(**prior_year)
@@ -119,7 +126,7 @@ def schedule_d(*, filing_status, rows=(), line1a="0", line4="0", line5="0", line
         if r.get("collectible") or r.get("section_1202_exclusion_pct") is not None:
             need(r.get("box") in LONG, "Collectibles and section 1202 gain belong in Form 8949 Part II.")
     t = schedule_d_totals(rows, line1a=line1a, line4=line4, line5=line5, line6=usd(-c6), line8a=line8a,
-                          line11=line11, line12=line12, line13=_check13(line13), line14=usd(-c14))
+                          line11=line11, line12=line12, line13=_check13(line13), line14=usd(-c14), tax_year=tax_year)
     l7, l15, l16 = (cents(t["schedule_d_7"], True), cents(t["schedule_d_15"], True),
                     cents(t["schedule_d_16"], True))
     lines = {k: cents(v, True) for k, v in t["lines"].items()}

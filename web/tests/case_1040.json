@@ -1,0 +1,11 @@
+{"filing_status":"mfj","tax_year":2025,"itemized":false,
+ "lines":{"1z":"120000","2b":"500","3a":"2000","3b":"3000","4b":"0","5b":"0","6b":"0","12e":"31500","13b":"0","25d":"11000","26":"0","30":"0"},
+ "schedule1":{"part1":{"3":"10000"},"options":{"se_line13":"706.48"}},
+ "schedule2":{"4":"1412.96"},
+ "capital":{"form6252":[{"kind":"capital_long","year_of_sale":true,"line5":"100000","line8":"60000","line21":"20000"}],"schedule_d":{"line5":"-1000"}},
+ "hsa":[{"months":["family","family","family","family","family","family","family","family","family","family","family","family"],"married":true,"line2":"6000","line14a":"1000","line15":"1000"}],
+ "qbi":{"trades":[{"qbi":"9293.52","w2":"0","ubia":"0","sstb":false}]},
+ "education":{"students":[{"credit":"aoc","expenses":"4000","answers":{"line23_aoc_claimed_4_prior_years":false,"line24_half_time_degree_program":true,"line25_completed_first_4_years":false,"line26_drug_felony":false}}]},
+ "child_credits":{"filer_tins":["valid_ssn","valid_ssn"],"business_profit":"10000","dependents":[
+  {"age_at_year_end":10,"qualifying_child":true,"us_citizen_national_or_resident":true,"tin":"valid_ssn"},
+  {"age_at_year_end":4,"qualifying_child":true,"us_citizen_national_or_resident":true,"tin":"valid_ssn"}]}}

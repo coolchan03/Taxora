@@ -1,0 +1,130 @@
+# What is missing, and why (as of v1.0.7)
+
+Written 2026-12-22. "Why" is one of: **not built**, **blocked source**, **not published**, **needs you**, **not verified**.
+**The current to-do list is `docs/WHAT_IS_LEFT.md`.** Sections below date from v1.0.7; the state section is out of date.
+
+Detail and IDs live in `KNOWN_ISSUES.md`; this is the map.
+
+## 1. Federal 2025 (the supported scope)
+
+| Missing | Why | What would close it |
+|---|---|---|
+| A screen-by-screen check of the app on Windows | needs you: no Windows desktop in the build environment | `docs/WINDOWS_TEST_CHECKLIST.md` |
+| Professional review of judgment calls | needs you | a preparer works through `KNOWN_ISSUES.md` |
+| Forms 8867, 5472, 8858, 8938 | not verified: built from 2026 revision copies at the owner's direction | IRS 2025 revisions |
+| Code signing (Windows warns on the exe) | needs you: certificate | a signing certificate or service |
+| Captions typed from the printed form for 277 boxes whose IRS description was unusable (`data/pdf_captions/*.overrides.json`) | built, not checked by a second person | a read-through against the forms |
+| Spreadsheet entry limits: K-1 and rental losses need the allowed amount typed; assets cover GDS 3-20 year property only (no real property, disposals or section 179); W-2 box 12, state and local boxes are kept but not used; stock sales wait until every row is marked reviewed | partly built | the matching engine rules |
+| Entry captions taken from the IRS PDF descriptions can carry an earlier year's wording | not verified: only cited line numbers and dollar amounts are checked against the page | a person reads the screens against the forms |
+| Form 6765 Section G: amended, controlled-group and ASC 730 entries, attachment sheet past 15 rows (the entry screen and printing of rows 1-15 are built; December 2025 instructions) | not built | build, plus your confirmation of the instructions revision |
+| Calculate button for the 21 supporting forms given screens and official-PDF printing on 2026-12-23: Form 1040-SR, Schedules 1-A, EIC, H, J and R, Forms 1040-V, 1040-X, 5329, 6781, 7203, 8611, 8859, 8889, 8993, Schedules A and D (8995-A), Schedule A (8825), Schedule N (1120), Schedule D (1120-S), Form 1120-X | not built: the screens collect and print only, and Form 1040 amounts are not copied to Form 1040-SR | an adapter in `taxora/form_calcs.py` for each |
+| Schedules H, J and R (Form 1040): the calculation itself | not built; the 2025 forms and instructions are pinned | a module for each |
+| Form 1040-ES worksheet, Forms 1045 and 1139 calculations | not built; sources are pinned | a module for each |
+| Print maps for Forms 1065-X, 1045, 1139, 4136, 8810, 1118 | not built | `scripts/build_niche_maps.py`, a look at each page, `scripts/approve_pages.py` |
+
+## 2. Niche 2025 forms
+
+Most now calculate from typed, reviewed entries. They are **not** filing-ready returns.
+
+- **Partly assembled:** 1120-C, F, L, PC, REIT and RIC calculate with their balance sheets and reconciliations (`python -m taxora --corporate-package`, review copy only). Other niche calculations are not wired into a whole return, and most have no coverage-registry row. Schedule M-3 and attached statements are not built.
+- **Screens and printing:** 70 niche forms have entry screens and official-PDF printing.
+- **Calculate button:** nine screens run their calculation (4952, 1120-POL, 1120-SF, 1120-ND, 706-A, 706-QDT, 4835, 8868, 4768). The other screens still collect and print only; results must be copied from the module. Not built: adapters for modules that need lists, prior-year figures or nested inputs (for example 1041, 706, 709, 990, 990-T, 990-PF, 1040-NR, 8804, 461, 6198, 172, and the newly screened 1120-C, 1040-SS, 1042, 4972, 8582-CR, 8621 and 8843).
+- **No screen or print yet:** 1120-F, L, PC, REIT, RIC, FSC, IC-DISC, 4626, 4720, 5227, 5471, 8865, 3468 and the other modules without a checked map. Not built: each needs a draft map and a page-by-page visual check.
+- **Record-only** (entries checked, nothing computed): 56, 2848, 8821, 8822, 8822-B, 8233, 8833, 8288-A, 8979, 706-CE.
+- **No screen or print:** 8985 (XFA form), 8986 and 990 Schedule R (no fillable fields), 706-P, 8805, 8288 (no usable pinned 2025 PDF), most of K-2/K-3 outside Part IV.
+- **Blocked source:** 8813 (only a December 2026 revision found). Several other forms are served only as later revisions; 56, 8288 and 8979 use the revisions in force during 2025 (confirm).
+- **Deferred by you:** 706 Schedule P, 8980.
+- Inventory: `docs/NICHE_FORMS_INVENTORY.md`.
+
+## 3. Tax year 2026
+
+| Missing | Why |
+|---|---|
+| Final Form 8949, Schedule D instructions, Forms 8995 and 8995-A, Schedule A, 1120, 4562, 4797, Form 1040 and most other instructions | not published (irs.gov served 2025 revisions or drafts) |
+| Schedule 3-A | built from an IRS early-release draft, labeled unverified |
+| Form 8824 expense and recapture ordering | not verified: 2025 instructions, labeled unverified |
+| New calculators (8606, 5695, 8880, 6252, 4684, 8824 and others) flowing into the return | not built; they calculate and print on their own |
+| Entry screens and print maps for the 2026 Forms 2441, 461, 4835, 4970, 5329, 8582, 8801, 8829, 8839, 8941 and Schedules B, C, E, F | not built; they calculate from Python only (hand-checked tests) |
+| Schedule 2 and Schedule 3 entries on a 2026 return | not built: refused, so the credits and taxes above do not reach Form 1040. The 2026 Schedule 2 is renumbered |
+| Forms 8993, 8962, 3468, 3800 for 2026 | not built |
+| Schedule 8812, Form 8863 and Form 8995 rules for 2026 | not verified against 2026 instructions: irs.gov still serves the 2025 text (they had been pinned as 2026 by mistake; corrected 2026-12-23) |
+| Business returns beyond page 1 of 1065, 1120-S, 1120-H; Form 1120 | not built; Form 1120 not published |
+| Niche and state returns | not built |
+| Qualified production property allowance (Form 8829), Form 8801 Part III, Form 461 for estates, trusts and 1040-NR | not built |
+| Saving 2026 screen entries; 2026 screens inside the main window | not built |
+| Partial-year, age 55+ and spouse-split Form 8889 | blocked source (2026 instructions) |
+
+2026 output is a review copy, not for filing.
+
+## 4. Tax year 2024
+
+Built: Schedules 1, 2, 3, A, B, C, D, SE, Forms 8889, 8995-A, 7206, EIC child and filer tests, capital path.
+
+- Form 7206 with marketplace premium tax credit (needs Pub. 974): refused.
+- No print maps for 8889, 7206, 8824, 4684; the Schedule F map needs a person to check it. Schedule F and Schedule E Part I calculate for 2024 but have no screen and do not flow into the return.
+- New calculators have no coverage-registry rows.
+- Not checked: whether the 2024 print summary accepts the calculation's line ids (7a, 11a, 27a).
+- State and niche returns for 2024: not built.
+
+## 5. Tax years 2018-2023
+
+Built: Form 1040 line chain, Schedules 1-3 (1-5 for 2018), B, C, SE, standard deduction, tax table and worksheets (`taxora/prior_years/`).
+
+Not built: screens, printing, registry rows, Schedule D Tax Worksheet, EIC and credits, Forms 8615, 6251, 8960, 8995, Schedule 1 worksheets, 2020 self-employment tax deferral, and every business, niche and state return.
+2020 unemployment income stops with a refusal until the later-enacted exclusion is confirmed. Transcribed values have had no second review.
+
+### Tax years 2018-2026 at a glance (individual return, 2026-12-23)
+
+"Entered" means you type a reviewed amount. No year here is a filing copy except the 2025 scope in section 1.
+
+| Year | Form 1040 and tax | Schedules that calculate | Credits that calculate | Screens | Official-form printing |
+|---|---|---|---|---|---|
+| 2026 | yes; Form 1040 instructions not published | 1, B, C, D, E Part I, F, SE; 3-A from a draft; 2 and 3 entries refused | 8812, EIC, 8863 in the return; 2441, 8839, 8880, 8941, 8801 and others on their own | some, not saved | review copy of 1040, 1-3, D, SE, 8812 and several forms |
+| 2024 | yes | 1, 2, 3, A, B, C, D, E Part I, F, SE | 8812, EIC, 8863; others entered | none of its own | 1040 and most schedules; not 8889, 7206, 8824, 4684 |
+| 2023 | yes | 1-3, B, C, SE | none: entered | none | none |
+| 2022 | yes | 1-3, B, C, SE | none: entered | none | none |
+| 2021 | yes | 1-3, B, C, SE | none: entered | none | none |
+| 2020 | yes; unemployment refused until reviewed | 1-3, B, C, SE | none: entered | none | none |
+| 2019 | yes | 1-3, B, C, SE | none: entered | none | none |
+| 2018 | yes | 1-5, B, C, SE | none: entered | none | none |
+
+## 6. States
+
+Packages exist for the income-tax states, but **all are switched off** (set `TAXORA_STATES=1` to turn on) and unsupported.
+
+- Mostly partial full-year resident calculations; many credits and schedules are still typed in or refused.
+- Added in the state depth pass (2025, official pinned sources, not reviewed by a second person): part-year or nonresident
+  returns for CA (540NR), NY (IT-203), PA (PA-40 residency path), IL (Schedule NR), NC (Schedule PN percentage), VA
+  (Form 763, nonresidents only), NJ (NJ-1040NR); credits and schedules for NY (IT-213, State part of IT-215), PA
+  (Schedule SP), IL (ICR, IL-E/EITC), OH (Schedule of Credits lines 6-8, 13-16). GA already had Schedule 3.
+- Still no part-year or nonresident return for every other state; OH IT NRC is blocked (form file not obtained); VA 760PY
+  (part-year) is not built. Third-party (unverified) states were not deepened.
+- No local taxes beyond what a module names (NY includes NYC for full-year residents only).
+- No entry screens or printing for any state.
+- Partial full-year resident calculations; many credits and schedules are typed in or refused.
+- No part-year or nonresident returns (NC and others refuse them), no local taxes beyond what a module names (NY includes NYC).
+- Entry screens: one generic screen (State returns button, shown only with `TAXORA_STATES`). Entries are not saved in the client file; lists and tables are typed as name=value pairs or JSON, with no per-field help.
+- Printing: amounts only, onto the pinned official PDF, for AL 40, AZ 140, CA 540, CO 104, DE PIT-RES, ID 40, IL-1040, IN IT-40, MA 1, MD 502, MN M1, MO-1040, MT 2, ND-1, NE 1040N, NY IT-201, OR-40, PA-40, VA 760. Some lines are not mapped (the screen lists them to copy by hand; MN page 1 is mostly unmapped). Names, identifiers, check boxes (including loss ovals: a negative prints with a minus sign) and schedules are blank.
+- No printing: CT, DC, FL, GA, HI, IA, NC, NM, OH, SC, TN, WI, WV (the pinned return PDF has no fillable fields or was not pinned as fillable); AR (no return PDF pinned); KY, ME, MI, RI, UT, VT (no official PDF); KS (the fillable copy is watermarked do-not-submit); NJ (digit boxes not matched); OK, LA, MS, TX and AL business forms (not mapped).
+- **Third-party sources, unverified:** MI, KY, VT, ME, RI, UT (the official sites returned HTTP 403). Rhode Island's tax table came from what appears to be a commercial publisher's file server; decide whether to keep it. Official copies downloaded by you would replace these.
+- NM official PDFs came from the file host embedded on the state site.
+- AK, NV, SD, WY, NH: no-income-tax notes only, unverified. WA capital gains excise tax: not built.
+- No second person has reviewed any state line rule.
+
+## 7. AI and Aera
+
+- Vision-model intake: built and tested with a stand-in server only. Reading accuracy with a real model is unmeasured; a confidently misread digit would pass the threshold, so check every draft.
+- Atlas connection (local MCP server): untested with Atlas; no launcher in the exe. A cloud model would send client data off the computer.
+- Approved values reach Form 1040 and selected Schedule 1, A and C entry lines, and page 1 of 1065, 1120 and 1120-S. Schedules K, L, M, other forms and niche returns are not covered; document import still feeds only the 1040 wage, withholding, interest, dividend and nonemployee-compensation lines.
+- Training the accountant model: needs you.
+- Aera: review-only mapping; no live connection (no API), Schedule C approval only.
+
+## 8. Other
+
+- Raw-key encrypted containers have no screen.
+- State and city e-file: not built.
+- One test fails only in the build container: an extra local PDF in `references/` not listed in the manifest.
+
+## Web and Android (new in 1.0.6)
+
+Not full parity with the Windows app; see `docs/WEB_AND_ANDROID.md`. The APK has never run on a phone or emulator. Without a signing key it is debug-signed, and updating means uninstalling, which deletes stored clients: export them first.

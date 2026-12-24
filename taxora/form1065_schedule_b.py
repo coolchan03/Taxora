@@ -13,7 +13,8 @@ belongs to a "Yes" is refused after a "No". It decides no answer.
 """
 import re
 
-from .individual_payroll import WorkpaperError, cents, usd
+from .individual_payroll import WorkpaperError, cents, usd, guided
+from taxora import unsupported_forms
 
 SOURCE = "Form 1065 (2025) Schedule B, irs.gov/pub/irs-prior/f1065--2025.pdf pages 2-4"
 
@@ -105,19 +106,25 @@ PCT = re.compile(r"(?:100|[0-9]{1,2})(?:\.[0-9]{1,4})?")
 def _yn(answers, k):
     v = answers[k]
     if type(v) is not bool:
-        raise WorkpaperError(f"Schedule B question {k} needs Yes or No.")
+        raise guided("Schedule B (Form 1065)", f"question {k}",
+            f"Schedule B question {k} needs Yes or No.",
+            f"Set answers[\"{k}\"] to true (Yes) or false (No).")
     return v
 
 
 def _count(v, label):
     if type(v) is not int or isinstance(v, bool) or not 0 <= v <= 100000:
-        raise WorkpaperError(f"Schedule B {label} needs a whole number.")
+        raise guided("Schedule B (Form 1065)", label,
+            f"Schedule B {label} needs a whole number.",
+            f"Enter a whole number from 0 to 100,000 for {label}.")
     return v
 
 
 def _pct(v, label):
     if type(v) is not str or not PCT.fullmatch(v) or float(v) > 100:
-        raise WorkpaperError(f"Schedule B {label} needs a percentage from 0 to 100.")
+        raise guided("Schedule B (Form 1065)", label,
+            f"Schedule B {label} needs a percentage from 0 to 100.",
+            f"Enter {label} as a percentage string from 0 to 100 with at most four decimals.")
     return v
 
 
@@ -125,26 +132,66 @@ def _text(v, label, required=True):
     if v is None and not required:
         return None
     if type(v) is not str or not v.strip() or len(v) > 200:
-        raise WorkpaperError(f"Schedule B {label} needs an entry.")
+        raise guided("Schedule B (Form 1065)", label,
+            f"Schedule B {label} needs an entry.",
+            f"Enter {label} as 1 to 200 characters.")
     return v.strip()
 
 
 def _only_if(flag, value, label):
     if not flag and value is not None:
-        raise WorkpaperError(f"Schedule B {label} is entered only after a Yes.")
+        raise guided("Schedule B (Form 1065)", label,
+            f"Schedule B {label} is entered only after a Yes.",
+            f"Set {label} to null, or change its question's answer to Yes if that is the fact.")
     if flag and value is None:
-        raise WorkpaperError(f"Schedule B {label} is required after a Yes.")
+        raise guided("Schedule B (Form 1065)", label,
+            f"Schedule B {label} is required after a Yes.",
+            f"Enter {label}; the question it belongs to is answered Yes.")
 
 
-def schedule_b(answers, question_10):
-    """Validate the answers and return the Schedule B model with its required attachments."""
+def _text_for(tax_year):
+    if type(tax_year) is not int or tax_year not in (2024, 2025):
+        raise guided("Schedule B (Form 1065)", "tax year",
+            "Form 1065 Schedule B supports tax years 2024 and 2025.",
+            "Set tax_year to 2024 or 2025.")
+    if tax_year == 2025:
+        return TEXT
+    out = dict(TEXT)
+    out["8"] = out["8"].replace("calendar year 2025", "calendar year 2024")
+    out["16a"] = out["16a"].replace("in 2025", "in 2024")
+    out["24b"] = out["24b"].replace("more than $31 million", "more than $30 million")
+    out["25"] = "Is the partnership attaching Form 8996 to certify as a Qualified Opportunity Fund?"
+    return out
+
+
+def schedule_b(answers, question_10, tax_year=2025):
+    """Validate the answers and return the Schedule B model with its required attachments.
+
+    The 2024 Form 1065 Schedule B (f1065--2024.pdf pages 2-4) has the same
+    question numbers 1-33 as 2025. Questions 24b, 25, 8 and 16a differ only in
+    the printed text (2024: $30 million, attaching Form 8996, calendar year 2024,
+    payments in 2024); the Yes/No rules and required entries are the same.
+    """
+    _text_for(tax_year)
+    if type(answers) is dict and {"4a", "4b", "4a_rows", "4b_rows"} & set(answers):
+        raise guided("Schedule B (Form 1065)", "4",
+            "Schedule B has no question 4a or 4b on the 2025 Form 1065 (f1065--2025.pdf, "
+            "page 2). Question 4 is one Yes or No on whether the partnership meets all four "
+            "conditions (a-d); enter question 4 only. There is no 4a/4b statement to attach.",
+            "Remove 4a, 4b and their rows, and answer question 4 once with true or false.")
     if type(answers) is not dict or set(answers) != set(KEYS):
-        raise WorkpaperError("Schedule B needs every question's answer field.")
+        raise guided("Schedule B (Form 1065)", "answers",
+            "Schedule B needs every question's answer field.",
+            f"Give answers with exactly these keys, using null where an entry does not apply: {', '.join(KEYS)}.")
     if type(question_10) is not dict or not {"10a", "10b", "10c", "10d"} <= set(question_10):
-        raise WorkpaperError("Schedule B question 10 comes from the question 10 workpaper.")
+        raise guided("Schedule B (Form 1065)", "10",
+            "Schedule B question 10 comes from the question 10 workpaper.",
+            "Pass the result of the question 10 workpaper (question_10) with its 10a-10d answers.")
     out, attach = {}, []
     if answers["1"] not in ENTITY_TYPES:
-        raise WorkpaperError("Schedule B question 1 needs one entity type box (a-f).")
+        raise guided("Schedule B (Form 1065)", "1",
+            "Schedule B question 1 needs one entity type box (a-f).",
+            "Set question 1 to one letter, \"a\" through \"f\".")
     out["1"] = answers["1"]
     _only_if(answers["1"] == "f", answers["1_other"], "question 1 'Other' description")
     if answers["1"] == "f":
@@ -153,7 +200,9 @@ def schedule_b(answers, question_10):
         out[k] = _yn(answers, k)
     for k in BOXES:
         if type(answers[k]) is not bool:
-            raise WorkpaperError(f"Schedule B question {k} is a checkbox (true or false).")
+            raise guided("Schedule B (Form 1065)", f"question {k}",
+                f"Schedule B question {k} is a checkbox (true or false).",
+                f"Set answers[\"{k}\"] to true if the box is checked, otherwise false.")
         out[k] = answers[k]
     for k in COUNTS:
         out[k] = _count(answers[k], f"question {k}")
@@ -163,15 +212,21 @@ def schedule_b(answers, question_10):
                     ("3b", ("name", "ein", "entity_type", "country", "max_percent_profit_loss_capital"))):
         rows = answers[f"{k}_rows"]
         if type(rows) is not list or len(rows) > 500:
-            raise WorkpaperError(f"Schedule B question {k} table must be a list.")
+            raise guided("Schedule B (Form 1065)", f"question {k} table",
+                f"Schedule B question {k} table must be a list.",
+                f"Give answers[\"{k}_rows\"] as a list of no more than 500 rows.")
         _only_if(out[k], rows if rows else None, f"question {k} table")
         out[f"{k}_rows"] = []
         for r in rows or []:
             if type(r) is not dict or set(r) != set(cols):
-                raise WorkpaperError(f"Schedule B question {k} rows need columns {', '.join(cols)}.")
+                raise guided("Schedule B (Form 1065)", f"question {k} table",
+                    f"Schedule B question {k} rows need columns {', '.join(cols)}.",
+                    f"Give each question {k} row exactly the columns {', '.join(cols)}.")
             row = {c: _text(r[c], f"question {k} {c}", required=c != "ein") for c in cols[:-1]}
             if row["ein"] is not None and not re.fullmatch(r"[0-9]{2}-[0-9]{7}", row["ein"]):
-                raise WorkpaperError(f"Schedule B question {k} EIN must be NN-NNNNNNN.")
+                raise guided("Schedule B (Form 1065)", f"question {k} EIN",
+                    f"Schedule B question {k} EIN must be NN-NNNNNNN.",
+                    f"Enter the question {k} row EIN as NN-NNNNNNN, or null.")
             row[cols[-1]] = _pct(r[cols[-1]], f"question {k} percentage")
             out[f"{k}_rows"].append(row)
     _only_if(out["8"], answers["8_country"], "question 8 foreign country")
@@ -180,21 +235,29 @@ def schedule_b(answers, question_10):
     out["14_forms_8805"] = None if answers["14_forms_8805"] is None else _count(answers["14_forms_8805"], "question 14")
     if out["16a"]:
         if type(answers["16b"]) is not bool:
-            raise WorkpaperError("Schedule B question 16b needs Yes or No after a Yes on 16a.")
+            raise guided("Schedule B (Form 1065)", "16b",
+                "Schedule B question 16b needs Yes or No after a Yes on 16a.",
+                "Set question 16b to true or false.")
     elif answers["16b"] is not None:
-        raise WorkpaperError("Schedule B question 16b is answered only after a Yes on 16a.")
+        raise guided("Schedule B (Form 1065)", "16b",
+            "Schedule B question 16b is answered only after a Yes on 16a.",
+            "Set question 16b to null, or change 16a to Yes if that is the fact.")
     out["16b"] = answers["16b"]
     _only_if(out["22"], answers["22_amount"], "question 22 disallowed deductions")
     out["22_amount"] = None if answers["22_amount"] is None else usd(cents(answers["22_amount"]))
     if not out["25"] and answers["25_amount"] is not None:
-        raise WorkpaperError("Schedule B question 25 amount is entered only after a Yes.")
+        raise guided("Schedule B (Form 1065)", "25",
+            "Schedule B question 25 amount is entered only after a Yes.",
+            "Set 25_amount to null, or change question 25 to Yes if that is the fact.")
     out["25_amount"] = None if answers["25_amount"] is None else usd(cents(answers["25_amount"]))
     if out["25"]:
         attach.append("Form 8996, Qualified Opportunity Fund")
     p = answers["28_percent"]
     _only_if(out["28"], p, "question 28 ownership percentages")
     if p is not None and (type(p) is not dict or set(p) != {"by_vote", "by_value"}):
-        raise WorkpaperError("Schedule B question 28 needs by_vote and by_value.")
+        raise guided("Schedule B (Form 1065)", "28",
+            "Schedule B question 28 needs by_vote and by_value.",
+            "Give 28_percent with exactly by_vote and by_value.")
     out["28_percent"] = None if p is None else {
         "by_vote": _pct(p["by_vote"], "question 28 by vote"),
         "by_value": _pct(p["by_value"], "question 28 by value")}
@@ -211,16 +274,30 @@ def schedule_b(answers, question_10):
     for k in ("10b", "10c", "10d"):
         if question_10[k]["answer"]:
             attach.append(f"Statement for question {k}: computation and allocation of each basis adjustment")
-    return {"answers": out, "attachments": attach,
-            "partnership_representative_required": not out["33"], "source": SOURCE}
+    source = (SOURCE if tax_year == 2025 else
+              "Form 1065 (2024) Schedule B, irs.gov/pub/irs-prior/f1065--2024.pdf pages 2-4")
+    model = {"answers": out, "attachments": attach,
+             "partnership_representative_required": not out["33"], "source": source}
+    unverified = []
+    if tax_year == 2025 and type(answers["13a"]) is int and answers["13a"] > 0:
+        unverified.append(unsupported_forms.warning("8858", "Schedule B line 13a"))
+    if tax_year == 2025 and answers["20"] is True:
+        unverified.append(unsupported_forms.warning("8938", "Schedule B line 20"))
+    if unverified:
+        model["unverified_forms"] = unverified
+    return model
 
 
-def render_text(model):
+def render_text(model, tax_year=2025):
     """Plain-text preview of Schedule B in printed order."""
+    text = _text_for(tax_year)
     a = model["answers"]
     yn = lambda v: "Yes" if v else "No"
-    lines = ["Schedule B  Other Information (Form 1065, 2025) - preview, not a filing copy",
-             f"1  {TEXT['1']}  {a['1']}. {ENTITY_TYPES[a['1']]}" + (f": {a['1_other']}" if a.get("1_other") else "")]
+    lines = [f"Schedule B  Other Information (Form 1065, {tax_year}) - preview, not a filing copy"]
+    if model.get("unverified_forms"):
+        lines.append(unsupported_forms.HEADER_WARNING.upper())
+    lines += [
+             f"1  {text['1']}  {a['1']}. {ENTITY_TYPES[a['1']]}" + (f": {a['1_other']}" if a.get("1_other") else "")]
     order = ["2a", "2b", "3a", "3b", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13a", "13b", "14", "15", "16a",
              "16b", "17", "18", "19", "20", "21", "22", "23", "24a", "24b", "24c", "25", "26", "27", "28", "29a", "29b",
              "30", "31", "32", "33"]
@@ -248,7 +325,7 @@ def render_text(model):
                  "25": a["25_amount"] and f"${a['25_amount']}",
                  "28": a["28_percent"] and f"vote {a['28_percent']['by_vote']}%, value {a['28_percent']['by_value']}%",
                  "33": a["33_schedule_b2_total"]}.get(k)
-        lines.append(f"{k}  {TEXT[k]}  {shown}" + (f"  {extra}" if extra not in (None, "") else ""))
+        lines.append(f"{k}  {text[k]}  {shown}" + (f"  {extra}" if extra not in (None, "") else ""))
         for r in a.get(f"{k}_rows", []) if k in ("3a", "3b") else []:
             lines.append("     " + " | ".join("" if v is None else str(v) for v in r.values()))
     if model["attachments"]:
@@ -272,19 +349,25 @@ PHONE = re.compile(r"[0-9]{3}-[0-9]{3}-[0-9]{4}")
 
 def _person(row, label, entity=False):
     if type(row) is not dict or set(row) != set(PERSON):
-        raise WorkpaperError(f"The {label} needs {', '.join(PERSON)}.")
+        raise guided("Schedule B (Form 1065)", f"Designation of Partnership Representative, {label}",
+            f"The {label} needs {', '.join(PERSON)}.",
+            f"Give the {label} exactly these keys: {', '.join(PERSON)}.")
     out = {}
     for k in PERSON:
         if k == "last_name" and entity:
             if row[k] is not None:
-                raise WorkpaperError(f"The {label} is an entity; its name goes in first_name and last_name is left empty.")
+                raise guided("Schedule B (Form 1065)", f"Designation of Partnership Representative, {label}",
+                    f"The {label} is an entity; its name goes in first_name and last_name is left empty.",
+                    "Put the entity's name in first_name and set last_name to null.")
             out[k] = None
             continue
         out[k] = _text(row[k], f"{label} {k.replace('_', ' ')}")
     for k, pattern, what in (("state", STATE, "a two-letter state code"), ("zip", ZIP, "a ZIP code"),
                              ("phone", PHONE, "a U.S. phone number as NNN-NNN-NNNN")):
         if not pattern.fullmatch(out[k]):
-            raise WorkpaperError(f"The {label} {k} needs {what}.")
+            raise guided("Schedule B (Form 1065)", f"Designation of Partnership Representative, {label}",
+                f"The {label} {k} needs {what}.",
+                f"Correct the {label} {k} to {what}.")
     return out
 
 
@@ -298,16 +381,26 @@ def partnership_representative(given, model):
     if given is None:
         return None
     if not required:
-        raise WorkpaperError("The partnership representative is designated only when question 33 is No.")
+        raise guided("Schedule B (Form 1065)", "33",
+            "The partnership representative is designated only when question 33 is No.",
+            "Remove partnership_representative, or change question 33 to No if the partnership does not elect out.")
     if type(given) is not dict or set(given) != {"entity", "representative", "designated_individual"}:
-        raise WorkpaperError("partnership_representative needs entity, representative and designated_individual.")
+        raise guided("Schedule B (Form 1065)", "Designation of Partnership Representative",
+            "partnership_representative needs entity, representative and designated_individual.",
+            "Give partnership_representative with exactly entity, representative and designated_individual.")
     if type(given["entity"]) is not bool:
-        raise WorkpaperError("Say whether the partnership representative is an entity (true or false).")
+        raise guided("Schedule B (Form 1065)", "Designation of Partnership Representative",
+            "Say whether the partnership representative is an entity (true or false).",
+            "Set entity to true or false.")
     pr = _person(given["representative"], "partnership representative", entity=given["entity"])
     di = given["designated_individual"]
     if given["entity"] and di is None:
-        raise WorkpaperError("An entity partnership representative needs a designated individual (DI).")
+        raise guided("Schedule B (Form 1065)", "Designation of Partnership Representative, designated individual",
+            "An entity partnership representative needs a designated individual (DI).",
+            "Enter designated_individual with the individual's name, U.S. address and phone.")
     if not given["entity"] and di is not None:
-        raise WorkpaperError("A designated individual is named only when the partnership representative is an entity.")
+        raise guided("Schedule B (Form 1065)", "Designation of Partnership Representative, designated individual",
+            "A designated individual is named only when the partnership representative is an entity.",
+            "Set designated_individual to null, or set entity to true if the representative is an entity.")
     return {"entity": given["entity"], "representative": pr,
             "designated_individual": None if di is None else _person(di, "designated individual")}

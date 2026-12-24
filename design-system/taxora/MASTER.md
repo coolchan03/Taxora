@@ -232,3 +232,39 @@ Before delivering any UI code, verify:
 - [ ] Responsive: 375px, 768px, 1024px, 1440px
 - [ ] No content hidden behind fixed navbars
 - [ ] No horizontal scroll on mobile
+
+---
+
+## Taxora Overrides (these win over everything above)
+
+Taxora is a dense tool for preparers. The generated page pattern, scroll reveal, hero spacing, lifting cards and web
+fonts above are not used. Fonts: Segoe UI on Windows, the system font on the web (nothing is fetched at run time).
+Boxes and buttons are outlined at 3:1 or more (`#64748B` light, `#94A3B8` dark), not `#E4E7EB`.
+
+### Entry grid and detail
+
+For anything a client has several of (W-2s, 1099s, sales, K-1s, dependents, rentals, assets).
+
+- Grid across about the top quarter, one row per item. Detail of the selected row below, every box of the paper form.
+  Both edit the same value.
+- Labels are the words and box numbers printed on the official form. No text, icon or art from another product.
+- Order of the bar: count, Add row, Duplicate, Paste, gap, Undo (only after a delete), Delete row. Delete is never beside Add.
+- Header up to three lines, numbers right-aligned, a totals row that stays in view.
+- Keys: Tab / Shift+Tab by cell, Enter and Up / Down by row, Left / Right at the ends of the text, Ctrl+D duplicate,
+  F2 to the detail. Tab after the last cell leaves the grid. Paste takes rows copied from a spreadsheet.
+- Under the grid: which line of the return the total reaches. An amount is shown whole or not at all ("+1 more").
+- An entry the engine does not use is kept and marked "kept, not used". Never drop it, never imply it was used.
+- Problems sit beside the box, and the row is marked with a sign as well as a color. Typed text is never cleared.
+- Must stay usable with 500 rows.
+
+### Live preview
+
+- Off by default; one switch (F8 on the desktop). It sits beside the entry when there is room, below it on a phone.
+- Always labelled "Draft preview" and "Not for filing", with DRAFT across the page.
+- Drawn in memory only. A refusal is shown in place of the page, in the engine's own words.
+
+### Tables and scaling
+
+- An empty table says why it is empty and what to do next.
+- Column widths, row heights and wrapping follow the display scale; check at 100, 125 and 150 %, 1366x768.
+- Buttons claim their space before the table, so a short window never hides them.

@@ -1,0 +1,31 @@
+{
+ "captions": {
+  "p1:1b": "Taxpayer identification number. Column: A",
+  "p1:2.A": "Row: 2. Qualified business income allocable to qualified payments received from cooperative. See instructions. Column: A",
+  "p1:2.B": "Row: 2. Qualified business income allocable to qualified payments received from cooperative. See instructions. Column: B",
+  "p1:2.C": "Row: 2. Qualified business income allocable to qualified payments received from cooperative. See instructions. Column: C",
+  "p1:3.A": "Row: 3. Multiply line 2 by 9% (0.09). Column: A",
+  "p1:3.B": "Row: 3. Multiply line 2 by 9% (0.09). Column: B",
+  "p1:3.C": "Row: 3. Multiply line 2 by 9% (0.09). Column: C",
+  "p1:4.A": "Row: 4. W-2 wages from trade or business allocable to the qualified payments. Column: A",
+  "p1:4.B": "Row: 4. W-2 wages from trade or business allocable to the qualified payments. Column: B",
+  "p1:4.C": "Row: 4. W-2 wages from trade or business allocable to the qualified payments. Column: C",
+  "p1:5.A": "Row: 5. Multiply line 4 by 50% (0.50). Column: A",
+  "p1:5.B": "Row: 5. Multiply line 4 by 50% (0.50). Column: B",
+  "p1:5.C": "Row: 5. Multiply line 4 by 50% (0.50). Column: C",
+  "p1:6.A": "Row: 6. Patron reduction. Enter the smaller of line 3 or line 5. Enter this amount on Form 8995-A, line 14, for the corresponding trade, business, or aggregation. Column: A",
+  "p1:6.B": "Row: 6. Patron reduction. Enter the smaller of line 3 or line 5. Enter this amount on Form 8995-A, line 14, for the corresponding trade, business, or aggregation. Column: B",
+  "p1:6.C": "Row: 6. Patron reduction. Enter the smaller of line 3 or line 5. Enter this amount on Form 8995-A, line 14, for the corresponding trade, business, or aggregation. Column: C",
+  "p1:w1": "Name(s) shown on return",
+  "p1:w2": "Your taxpayer identification number",
+  "p1:w3": "Complete Schedule D only if you’re a patron of an agricultural or horticultural cooperative. If you have more than ... 1a. Trade, business, or aggregation name. Column: A",
+  "p1:w4": "Row: 1a. Trade, business, or aggregation name. Column: B",
+  "p1:w5": "Row: 1a. Trade, business, or aggregation name. Column: C",
+  "p1:w6": "Row: 1b. Taxpayer identification number. Column: B",
+  "p1:w7": "Row: 1b. Taxpayer identification number. Column: C"
+ },
+ "form": "8995ad",
+ "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",
+ "sha256": "993afb4447fb6d0de29319bc26e811f6cc5c19dde6b28dad818c42f13a71d8ad",
+ "year": 2025
+}

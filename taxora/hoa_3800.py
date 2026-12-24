@@ -4,6 +4,7 @@ from io import BytesIO
 import re
 from pypdf import PdfReader, PdfWriter
 
+from .diagnostics import refuse
 from .form3800 import form3800_limit, form3800_bcd
 from .form3800_part3_carryforward import FORM_SOURCE, part_iii_detail, part_iv_detail
 from .money import money
@@ -58,31 +59,43 @@ def _carryovers(rows):
     optional = {"history", "history_changed", "pass_through_ein", "part_vi_item_count",
                 "passive_before", "passive_after"}
     if not isinstance(rows, list):
-        raise ValueError("Provide a list of Form 3800 carryforwards.")
+        raise refuse("Form 3800", "Part IV", "Provide a list of Form 3800 carryforwards.",
+                     "Pass carryovers as a list of reviewed line, year and amount rows.")
     for row in rows:
         if (type(row) is not dict
                 or set(row) - optional != {"line", "year", "amount", "reviewed"}
                 or row["reviewed"] is not True or row["line"] not in ORDER
                 or type(row["year"]) is not int):
-            raise ValueError("Review the Form 3800 carryforward line, originating year and positive amount.")
+            raise refuse("Form 3800", "Part IV",
+                         "Review the Form 3800 carryforward line, originating year and positive amount.",
+                         "Give line, year, amount and reviewed=true, and use a supported Part IV line.")
         amount = money(str(row["amount"]))
         passive_before = money(str(row.get("passive_before", 0)))
         passive_after = money(str(row.get("passive_after", 0)))
         if (min(amount, passive_before, passive_after) < 0 or passive_after > passive_before
                 or amount + passive_before <= 0):
-            raise ValueError("Form 3800 carryover needs nonnegative, reconciled passive and nonpassive balances.")
+            raise refuse("Form 3800", "Part IV",
+                         "Form 3800 carryover needs nonnegative, reconciled passive and nonpassive balances.",
+                         "Enter nonnegative passive and nonpassive amounts with passive_after not above passive_before.")
         ein = row.get("pass_through_ein")
         if ein is not None and (type(ein) is not str or not re.fullmatch(r"[0-9]{2}-[0-9]{7}", ein)):
-            raise ValueError("Form 3800 pass-through entity EIN must use NN-NNNNNNN format.")
+            raise refuse("Form 3800", "Part IV",
+                         "Form 3800 pass-through entity EIN must use NN-NNNNNNN format.",
+                         "Enter the pass-through EIN as NN-NNNNNNN.")
         item_count = row.get("part_vi_item_count")
         history_changed = row.get("history_changed", False)
         if type(history_changed) is not bool:
-            raise ValueError("Form 3800 carryforward history-change review must be true or false.")
+            raise refuse("Form 3800", "Part IV",
+                         "Form 3800 carryforward history-change review must be true or false.",
+                         "Set history_changed to true or false.")
         if item_count is not None and (type(item_count) is not int or item_count < 1):
-            raise ValueError("Form 3800 Part VI item count must be a positive integer.")
+            raise refuse("Form 3800", "Part VI", "Form 3800 Part VI item count must be a positive integer.",
+                         "Enter part_vi_item_count as a whole number of 1 or more.")
         key = (row["line"], row["year"], ein)
         if key in seen:
-            raise ValueError("Combine carryforwards for the same line, year and pass-through EIN.")
+            raise refuse("Form 3800", "Part IV",
+                         "Combine carryforwards for the same line, year and pass-through EIN.",
+                         "Add same line, year and EIN rows together before entering them.")
         seen.add(key)
         item = dict(line=row["line"], origin_year=row["year"], nonpassive=str(amount),
                     passive_before=str(passive_before), passive_after=str(passive_after),
@@ -112,7 +125,9 @@ def history_statements(rows):
             continue
         history = row["history"]
         if not isinstance(history, str) or not history.strip() or not history.isprintable():
-            raise ValueError("Enter the original credit followed by year=allowed amounts.")
+            raise refuse("Form 3800", "Part IV history",
+                         "Enter the original credit followed by year=allowed amounts.",
+                         "Write the history as 'original year=amount year=amount ...'.")
         original, *entries = history.split()
         original = money(original)
         allowed = {}
@@ -123,13 +138,19 @@ def history_statements(rows):
             key, _, amount = entry.partition("=")
             if (len(key) != 4 or not key.isdecimal() or not year - carryback_years <= int(key) < 2025
                     or int(key) in allowed):
-                raise ValueError("Check duplicate or invalid credit history years.")
+                raise refuse("Form 3800", "Part IV history",
+                             "Check duplicate or invalid credit history years.",
+                             "List each carryback, origin and carryforward year once, within the carryback window.")
             allowed[int(key)] = money(amount)
         if any(y not in allowed for y in range(year, 2025)) or any(v < 0 for v in allowed.values()):
-            raise ValueError("Include nonnegative amounts for every year from origin through 2024.")
+            raise refuse("Form 3800", "Part IV history",
+                         "Include nonnegative amounts for every year from origin through 2024.",
+                         "Give a year=amount entry for each year from the origin year through 2024.")
         balance = money(str(row["amount"])) + money(str(row.get("passive_before", 0)))
         if original - sum(allowed.values()) != balance:
-            raise ValueError("Original credit less prior use must match the carryforward into 2025.")
+            raise refuse("Form 3800", "Part IV history",
+                         "Original credit less prior use must match the carryforward into 2025.",
+                         "Correct the history amounts so original less prior use equals the 2025 carryforward.")
         changed = "Yes" if row.get("history_changed", False) else "No"
         body = [f"Original credit {original:.2f}   Carryforward changed from original report: {changed}"]
         for y, value in sorted(allowed.items()):
@@ -209,11 +230,14 @@ def figure_credit_use(rows, regular_tax, foreign_credit, *, carryovers=None):
     credit (carried back to 2024 first, then forward).
     """
     if not isinstance(rows, list):
-        raise ValueError("Enter reviewed Form 3800 Part III credits.")
+        raise refuse("Form 3800", "Part III", "Enter reviewed Form 3800 Part III credits.",
+                     "Pass the reviewed Part III credit rows as a list.")
     if any(not isinstance(row, dict) or "applied" in row or row.get("line") in INVESTMENT_ELECTIONS
            for row in rows):
-        raise ValueError("Leave column (i) out of every row to have it figured; section 48, 48C "
-                         "and 48E elections keep a reviewed column (i).")
+        raise refuse("Form 3800", "Part III",
+                     "Leave column (i) out of every row to have it figured; section 48, 48C "
+                     "and 48E elections keep a reviewed column (i).",
+                     "Remove applied from each row, or leave section 48, 48C and 48E elections out of the figured route.")
     figured = {}
     pages, forms, unused = compute([dict(row, applied=0) for row in rows], regular_tax,
                                    foreign_credit, None, carryovers=carryovers, _figured=figured)
@@ -227,7 +251,8 @@ def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0, c
     """i3800--2025.pdf pp. 6–10. Reconcile reviewed column (i) by credit class."""
     prior, iv = _carryovers([] if carryovers is None else carryovers)
     if not isinstance(rows, list) or not (rows or prior):
-        raise ValueError("Enter reviewed Form 3800 Part III credits.")
+        raise refuse("Form 3800", "Part III", "Enter reviewed Form 3800 Part III credits.",
+                     "Pass at least one reviewed Part III credit row or a carryforward.")
     items = []
     seen = set()
     registrations = set()
@@ -236,10 +261,14 @@ def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0, c
     for row in rows:
         if (not isinstance(row, dict) or row.get("reviewed") is not True or type(row.get("line")) is not str
                 or row["line"] not in ROWS):
-            raise ValueError("Use reviewed entries for supported Form 3800 Part III lines.")
+            raise refuse("Form 3800", "Part III",
+                         "Use reviewed entries for supported Form 3800 Part III lines.",
+                         "Set reviewed=true and use a printed Form 3800 Part III line.")
         election = row["line"] in INVESTMENT_ELECTIONS
         if not election and row["line"] in seen:
-            raise ValueError("Combine non-election credits for each Form 3800 Part III line.")
+            raise refuse("Form 3800", row["line"],
+                         "Combine non-election credits for each Form 3800 Part III line.",
+                         "Add same-line credits into one row; keep section 48, 48C and 48E elections separate.")
         required = {"line", "amount", "applied", "reviewed"}
         if election:
             required.add("registration")
@@ -248,13 +277,17 @@ def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0, c
         if has_passive:
             required.update(passive_fields)
         if set(row) != required:
-            raise ValueError("Section 48, 48C and 48E elections require a Form 3468 registration number.")
+            raise refuse("Form 3800", row["line"],
+                         "Section 48, 48C and 48E elections require a Form 3468 registration number.",
+                         "Give registration for each election row and no extra fields.")
         registration = row.get("registration")
         if election:
             if (not isinstance(registration, str) or not registration.isascii()
                     or not registration.isalnum() or len(registration) != 12
                     or registration.upper() in registrations):
-                raise ValueError("Check the unique registration number from each Form 3468.")
+                raise refuse("Form 3800", row["line"],
+                             "Check the unique registration number from each Form 3468.",
+                             "Enter the 12-character alphanumeric registration number once.")
             registrations.add(registration.upper())
         seen.add(row["line"])
         amount, applied = money(row["amount"]), money(row["applied"])
@@ -262,19 +295,25 @@ def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0, c
         passive_allowed = money(row.get("passive_allowed", 0))
         report_line = row.get("passive_report_line")
         if amount < 0 or passive < 0 or passive_allowed < 0 or passive_allowed > passive:
-            raise ValueError("Form 3800 passive and nonpassive credit amounts are invalid.")
+            raise refuse("Form 3800", row["line"],
+                         "Form 3800 passive and nonpassive credit amounts are invalid.",
+                         "Enter nonnegative amounts with passive_allowed not above passive.")
         if amount + passive <= 0:
-            raise ValueError("Enter a positive Form 3800 credit.")
+            raise refuse("Form 3800", row["line"], "Enter a positive Form 3800 credit.",
+                         "Enter a credit amount above zero.")
         if has_passive:
             expected_report_line = "24" if row["line"] == "3" else "33" if row["line"].startswith("4") else "3"
             if report_line != expected_report_line:
-                raise ValueError("Passive Form 3800 credit has the wrong 2025 destination line.")
+                raise refuse("Form 3800", row["line"],
+                             "Passive Form 3800 credit has the wrong 2025 destination line.",
+                             "Use report line 3 for general business credits, 24 for the zone credit and 33 for specified credits.")
             passive_allowed_by_report[report_line] += passive_allowed
         if not 0 <= applied <= amount + passive_allowed:
             message = ("Applied credit cannot exceed the credit for that facility or line."
                        if not has_passive else
                        "Applied credit cannot exceed nonpassive plus allowed passive credit.")
-            raise ValueError(message)
+            raise refuse("Form 3800", row["line"], message,
+                         "Reduce the applied credit to the credit available for that line or facility.")
         if election:
             facilities.setdefault(row["line"], []).append((registration, amount, applied))
         items.append(dict(line=row["line"], nonpassive=amount, applied=applied, passive=passive,
@@ -295,7 +334,9 @@ def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0, c
     passive_before = totals["2"]["d"] + iv["6"]["d"]
     passive_general_allowed = passive_allowed_by_report["3"] + iv["6"]["e"]
     if passive_general_allowed > passive_before:
-        raise ValueError("Form 3800 Part I line 3 cannot exceed passive credits on line 2.")
+        raise refuse("Form 3800", "3",
+                     "Form 3800 Part I line 3 cannot exceed passive credits on line 2.",
+                     "Reduce the passive credits allowed to line 2 or less.")
     # Without CAMT, corporate line 11 equals line 12 and line 14 is zero.
     a = form3800_limit(regular_tax=regular_tax, amt=0, tmt=0, ftc=str(foreign_credit),
                        other_10b=0, credits=str(ordinary + passive_general_allowed + iv["6"]["f"]))
@@ -322,17 +363,25 @@ def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0, c
         _figured.update(applied=applied, line38=claimed)
     for group, allowed in limits.items():
         if totals[group]["i"] != allowed:
-            raise ValueError(f"Form 3800 Part III line {group} applied credit must total {allowed}.")
+            raise refuse("Form 3800", str(group),
+                         f"Form 3800 Part III line {group} applied credit must total {allowed}.",
+                         f"Set the applied amounts so Part III line {group} column (i) totals {allowed}.")
     if claimed != money(b["line38"]):
-        raise ValueError(f"Form 3800 line 38 ({b['line38']}) must match the business credit on line 21.")
+        raise refuse("Form 3800", "38",
+                     f"Form 3800 line 38 ({b['line38']}) must match the business credit on line 21.",
+                     "Make line 38 equal the business credit shown on Form 1120-H line 21.")
     # 26 CFR 1.6417-2(e)(2)(iii). Column (i) allocations must preserve the aggregate net election.
     total = totals["6"]
     excess = max(0, total["g"] + iv["7"]["f"] - money(a["line16"]))
     net = min(total["h"], excess)
     if total["j"] != net:
-        raise ValueError("Review Form 3800 column (i) allocations against the aggregate net election.")
+        raise refuse("Form 3800", "6(j)",
+                     "Review Form 3800 column (i) allocations against the aggregate net election.",
+                     "Set each election row's applied amount so column (i) totals the aggregate net election.")
     if money(elective_payment) != net:
-        raise ValueError(f"Form 3800 Part III line 6(j) ({net:.2f}) must match Form 1120-H line 23f.")
+        raise refuse("Form 3800", "6(j)",
+                     f"Form 3800 Part III line 6(j) ({net:.2f}) must match Form 1120-H line 23f.",
+                     "Make Form 1120-H line 23f equal Form 3800 Part III line 6(j).")
     first = {4: ordinary, 5: passive_before, 6: passive_general_allowed,
              7: iv["6"]["f"], 9: ordinary + passive_general_allowed + iv["6"]["f"],
              10: regular_tax, 11: 0, 12: regular_tax, 13: foreign_credit,
@@ -376,7 +425,9 @@ def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0, c
 def passive_carryovers_from_8810(allocation):
     """Convert reviewed Form 8810 Worksheet 6 vintages into Form 3800 Part IV rows."""
     if type(allocation) is not dict or type(allocation.get("vintages")) is not list:
-        raise ValueError("Form 3800 passive carryovers require computed Form 8810 Worksheet 6 vintages.")
+        raise refuse("Form 3800", "Part IV",
+                     "Form 3800 passive carryovers require computed Form 8810 Worksheet 6 vintages.",
+                     "Pass the Form 8810 allocation result with its Worksheet 6 vintages.")
     rows = []
     for vintage in allocation["vintages"]:
         if vintage["origin_year"] >= 2025:
@@ -390,7 +441,9 @@ def passive_carryovers_from_8810(allocation):
                        or (vintage["report_line"] == "24" and line == "3")
                        or (vintage["report_line"] == "33" and line.startswith("4"))))
         if not valid_line:
-            raise ValueError("Form 8810 credit carryforward needs its reviewed Form 3800 Part IV originating line.")
+            raise refuse("Form 8810", "Worksheet 6",
+                         "Form 8810 credit carryforward needs its reviewed Form 3800 Part IV originating line.",
+                         "Set part_iv_line to a supported Form 3800 Part IV line for the vintage's report line.")
         item = {"line": line, "year": vintage["origin_year"], "amount": "0",
                 "passive_before": str(vintage["credits"]),
                 "passive_after": str(vintage["allowed"]), "reviewed": True}
@@ -427,7 +480,8 @@ def combine_passive_carryovers(rows):
 def append_pdf(writer, root, identity, pages):
     source = (root / "f3800--2025.pdf").read_bytes()
     if sha256(source).hexdigest() != FORM_SOURCE["sha256"]:
-        raise ValueError("Unexpected 2025 Form 3800 template.")
+        raise refuse("Form 3800", "template", "Unexpected 2025 Form 3800 template.",
+                     "Use the pinned f3800--2025.pdf template.")
     document = PdfWriter(clone_from=PdfReader(BytesIO(source)))
     for number, fields in enumerate(pages[:9], 1):
         if not fields:

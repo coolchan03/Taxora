@@ -13,6 +13,7 @@ for Form 83-100 (2025), pp. 9 and 19, SHA-256
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from taxora.release_scope import require_state_package
 
 FORM_SHA256 = "fc0ff6b05e101e0560ef8fe524bef8efbb1314d580fe5033374a656b801ee515"
 INSTRUCTIONS_SHA256 = "319588af52ce61eb602d224ad9b1fb19ea7569e42149d3e86b03b19818b08a5b"
@@ -85,6 +86,7 @@ def compute_83_155(*, tax_year, nol_vintages, capital_loss_vintages,
     carryback history. For a 2025 return the computed windows are NOL 2005-2045
     and capital loss 2020-2030; current-year losses are intentionally excluded.
     """
+    require_state_package("MS")
     if type(tax_year) is not int or tax_year < 1900:
         raise MississippiLossScheduleError("Form 83-155 tax_year must be a four-digit year.")
     taxable = _amount(mississippi_taxable_income_before_nol, "income before NOL")

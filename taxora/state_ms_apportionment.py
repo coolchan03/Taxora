@@ -7,6 +7,7 @@ Special transportation/communications formulas remain caller-supplied and review
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money, rate
+from taxora.release_scope import require_state_package
 
 ZERO = Decimal("0")
 DOLLAR = Decimal("1")
@@ -51,6 +52,7 @@ def compute_83_125(*, property_begin_ms, property_end_ms, annual_rent_ms,
     (three-factor average), ``major_pharmaceutical_supplier`` (2:2:1 special factor),
     or ``other_special_formula`` (explicit caller-reviewed ratio).
     """
+    require_state_package("MS")
     inputs = {
         "1a_ms": _amount(property_begin_ms, "1A beginning property"),
         "1b_ms": _amount(property_end_ms, "1A ending property"),

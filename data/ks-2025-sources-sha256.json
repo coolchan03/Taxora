@@ -1,0 +1,83 @@
+{
+  "note": "Kansas DOR 2025 Form K-40 sources fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "k-4025.pdf",
+      "url": "https://www.ksrevenue.gov/pdf/k-4025.pdf",
+      "bytes": 3696904,
+      "sha256": "dfff7caae33d2527ae9655f562a3469835556cc6ec6ab40297641caf10379fdb"
+    },
+    {
+      "file": "ip25.pdf",
+      "url": "https://www.ksrevenue.gov/pdf/ip25.pdf",
+      "bytes": 3004102,
+      "sha256": "8cbc2ea8d4f877a0d57e1e008c203ec06aa087fb3d4ab7319d91c157ee628871"
+    },
+    {
+      "file": "schs25.pdf",
+      "url": "https://www.ksrevenue.gov/pdf/schs25.pdf",
+      "bytes": 1376869,
+      "sha256": "743a39941df894175e9f9f7d68f0d889262b0124d43ef97cea136925f50e01cb"
+    },
+    {
+      "file": "scha25.pdf",
+      "url": "https://www.ksrevenue.gov/pdf/scha25.pdf",
+      "bytes": 850402,
+      "sha256": "a840c789b187d26b045a88c592c0e1a9f54fd1dd7800b1fe4bbcc8ee66c938aa"
+    },
+    {
+      "file": "k-12025.pdf",
+      "url": "https://www.ksrevenue.gov/pdf/k-12025.pdf",
+      "bytes": 6434272,
+      "sha256": "a05b577594aba0935af5cf163494c0549159b4131caa16adecf32046ec20d31c"
+    },
+    {
+      "file": "k-120s25.pdf",
+      "url": "https://www.ksrevenue.gov/pdf/k-120s25.pdf",
+      "bytes": 2433952,
+      "sha256": "9c5d52913cb91246713e712091d2328230b0b8578daad772978d4f7ee3799b2b"
+    },
+    {
+      "file": "corpbook25.pdf",
+      "url": "https://ksrevenue.gov/pdf/corpbook2025.pdf",
+      "bytes": 1994655,
+      "sha256": "9c08635741778288dd71b912285ce25ea471592e14e0d06f0c774da7c8dd3434"
+    },
+    {
+      "file": "scorp25.pdf",
+      "url": "https://ksrevenue.gov/pdf/k-120s25booklet.pdf",
+      "bytes": 1104666,
+      "sha256": "96d55f78e78698e6e8ec2f42ce7ce9ceac4420cfcbee817831879d3c3b719361"
+    },
+    {
+      "file": "k-40h25.pdf",
+      "url": "https://www.ksrevenue.gov/pdf/k-40h25.pdf",
+      "bytes": 2816644,
+      "sha256": "8dc14c0b42b21f13e3ca6ea47dd5abe70ec9b14823c9a232199098be7b78367f"
+    },
+    {
+      "file": "k-40pt25.pdf",
+      "url": "https://www.ksrevenue.gov/pdf/k-40pt25.pdf",
+      "bytes": 2590395,
+      "sha256": "12f4732f132da50e306262542e2e7e77eb88994d5028ff71e7d0eb145164e61d"
+    },
+    {
+      "file": "k-40svr25.pdf",
+      "url": "https://www.ksrevenue.gov/pdf/k-40svr25.pdf",
+      "bytes": 3496881,
+      "sha256": "6624dd6c8f531fa73e4daaff7dbf333f95614a1ffee944beefb12b89d095e7e5"
+    },
+    {
+      "file": "k-21025.pdf",
+      "url": "https://www.ksrevenue.gov/pdf/k-21025.pdf",
+      "bytes": 892209,
+      "sha256": "c7f656eb8d9fb61ac0f2935b917406e9a1e0c87dd1cc91eae88ffb83b0b1dfae"
+    },
+    {
+      "file": "k-40hbook25.pdf",
+      "url": "https://www.ksrevenue.gov/pdf/k-40hbook25.pdf",
+      "bytes": 1935873,
+      "sha256": "c7eb88fe93939b48e75ac06aa251197d1a413bf8cede0a3d1849fd3976813fd8"
+    }
+  ]
+}

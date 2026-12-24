@@ -1,4 +1,8 @@
-"""2025 Form 8995-A (Qualified Business Income Deduction), Parts II-IV, review-only.
+"""2024 and 2025 Form 8995-A (Qualified Business Income Deduction), Parts II-IV, review-only.
+
+tax_year=2024 (f8995a--2024.pdf, f8995aa--2024.pdf and i8995a--2024.pdf, pinned): the same lines with
+thresholds $191,950 ($383,900 married filing jointly) and the same $50,000 / $100,000 phase-in ranges.
+Schedules C and D are the same continuous-use revision (December 2022) for both years.
 
 Lines from the printed 2025 Form 8995-A, https://www.irs.gov/pub/irs-prior/f8995a--2025.pdf
 (sha256 3362db81b8ef60cfaa93354858c6c92bac16e63984be0805c6479d272a6ec9aa), extracted with pdftotext.
@@ -34,11 +38,15 @@ def _q(x):
     return x.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
-def _thresholds(filing_status):
+THRESHOLDS = {2024: ("383900", "191950"), 2025: ("394600", "197300")}  # (MFJ, all other returns)
+
+
+def _thresholds(filing_status, tax_year=2025):
+    joint, other = THRESHOLDS[tax_year]
     if filing_status == "mfj":
-        return Decimal("394600"), Decimal("100000")
+        return Decimal(joint), Decimal("100000")
     if filing_status in ("single", "hoh", "mfs", "qss"):
-        return Decimal("197300"), Decimal("50000")
+        return Decimal(other), Decimal("50000")
     raise Form8995AError("Filing status must be single, mfj, hoh or mfs.")
 
 
@@ -77,14 +85,22 @@ def _schedule_c(qbis, carryforward):
 
 
 def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carryforward,
-              net_capital_gain_and_qualified_dividends, dpad, qbi_loss_carryforward="0.00") -> dict:
-    """Form 8995-A (2025). Each trade: qbi (signed), w2, ubia, sstb (bool), and for a cooperative
+              net_capital_gain_and_qualified_dividends, dpad, qbi_loss_carryforward="0.00",
+              tax_year=2025) -> dict:
+    """Form 8995-A (2024 or 2025 rules). Each trade: qbi (signed), w2, ubia, sstb (bool), and for a cooperative
     patron patron_qbi / patron_w2 (Schedule D lines 2 and 4). `qbi_loss_carryforward` is the prior-year
     qualified business net loss carryforward entered as a positive amount (Schedule C line 2).
-    `dpad` is the cooperative's section 199A(g) amount for line 38."""
+    `dpad` is the cooperative's section 199A(g) amount for line 38.
+    Any other tax year is refused: the 2026 Form 8995-A and Instructions for Form 8995-A are not pinned
+    (data/irs-2026-pdf-sha256.json lists them as 2025 revisions), so 2025 thresholds must not be reused."""
+    if tax_year not in THRESHOLDS:
+        raise Form8995AError(
+            f"Form 8995-A for {tax_year} is not built: the {tax_year} Form 8995-A and its instructions are not "
+            "pinned in data/. Use the simplified Form 8995 only if taxable income is at or under the year's "
+            "threshold and there are no cooperative amounts; otherwise enter the QBI deduction as reviewed input.")
     if not trades:
         raise Form8995AError("At least one trade or business is required.")
-    threshold, phase_range = _thresholds(filing_status)
+    threshold, phase_range = _thresholds(filing_status, tax_year)
     ti = money(taxable_income)                                   # line 33
     dpad_in = money(dpad)
     if dpad_in < 0:

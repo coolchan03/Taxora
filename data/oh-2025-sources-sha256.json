@@ -1,0 +1,161 @@
+{
+  "note": "Ohio Department of Taxation 2025 sources (dam.assets.ohio.gov) fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "it1040-booklet.pdf",
+      "url": "https://dam.assets.ohio.gov/image/upload/v1767095693/tax.ohio.gov/forms/ohio_individual/individual/2025/it1040-booklet.pdf",
+      "bytes": 3427251,
+      "sha256": "931b21e7484ba96e561cf2346d8a7d2a8005bd990724b5903c9a90acede5f50e"
+    },
+    {
+      "file": "1040-bundle.pdf",
+      "url": "https://dam.assets.ohio.gov/image/upload/v1758139620/tax.ohio.gov/forms/ohio_individual/individual/2025/1040-bundle.pdf",
+      "bytes": 823378,
+      "sha256": "612775da1fdce580451a4c8b9d0e47c5a1a3ffbf0054a06f000edd9c0b5d343b"
+    },
+    {
+      "file": "sd100.pdf",
+      "url": "https://dam.assets.ohio.gov/image/upload/tax.ohio.gov/forms/ohio_individual/individual/2025/sd100-bundle.pdf",
+      "sha256": "bed0ccb75c98db61e066699b972773cd388f0656c96f5615f668e56f40843ec0",
+      "bytes": 513836
+    },
+    {
+      "file": "itnrc.pdf",
+      "url": "https://dam.assets.ohio.gov/image/upload/tax.ohio.gov/forms/ohio_individual/individual/2025/itnrc.pdf",
+      "bytes": 276648,
+      "sha256": "059ccc03055b3c1580261826e810b346d491d0de7c9a7a3cb0cc17b18ddabdaf"
+    },
+    {
+      "file": "itrc.pdf",
+      "url": "https://dam.assets.ohio.gov/image/upload/tax.ohio.gov/forms/ohio_individual/individual/2025/itrc.pdf",
+      "bytes": 166615,
+      "sha256": "b0a73a9132b41b680e932027a294213d770663a20e30d29e247f7c9a071a8c5f"
+    },
+    {
+      "file": "sd-list.pdf",
+      "url": "https://dam.assets.ohio.gov/image/upload/v1767907106/tax.ohio.gov/ohio_individual/2025_All_School_Districts.pdf",
+      "bytes": 111986,
+      "sha256": "5231407a09624e9b17f5066fb4c83db475185555afc17a66ab08f5ff1b298906"
+    },
+    {
+      "file": "columbus-ir25.pdf",
+      "url": "https://www.columbus.gov/files/sharedassets/city/v/1/city-auditor/tax-forms/individuals/2025-ir-25_readerext.pdf",
+      "bytes": 1066890,
+      "sha256": "50a000975cf8dda5bde82d97a75fba2b23d4de16e579c18db0a77bb1db8367cc"
+    },
+    {
+      "file": "columbus-ir25-i.pdf",
+      "url": "https://www.columbus.gov/files/sharedassets/city/v/4/city-auditor/tax-forms/individuals/2025-ir-25-instructions.pdf",
+      "bytes": 446632,
+      "sha256": "fb3cfc7943dbf1b26a588cd5c637590fda21c2f6b03316cda704704e42cde395"
+    },
+    {
+      "file": "cincinnati.pdf",
+      "url": "https://www.cincinnati-oh.gov/finance/income-taxes/2025-tax-forms11111/2025-individual-tax-return/",
+      "bytes": 427111,
+      "sha256": "979900e7373db9c9352ecd6c6ead14bfb1d81914e13daf0e751e9bfda44da3b1"
+    },
+    {
+      "file": "toledo-r.pdf",
+      "url": "https://cdn.toledo.oh.gov/uploads/documents/2025-Individual-fillable.pdf",
+      "bytes": 375895,
+      "sha256": "0da429c8fb10f7e48237d5c0c5632945b54920579c343c83944f0066ce6a3129"
+    },
+    {
+      "file": "toledo-nr.pdf",
+      "url": "https://cdn.toledo.oh.gov/uploads/documents/2025-Non-Resident-fillable.pdf",
+      "bytes": 568577,
+      "sha256": "19921e7a17681827b714134e296f962c5f5f1bda786dc4de4d9d43bddd0c930c"
+    },
+    {
+      "file": "dayton.pdf",
+      "url": "https://www.daytonohio.gov/DocumentCenter/View/10280/Dayton-Individual-Return-2019",
+      "bytes": 745180,
+      "sha256": "3ef10001186107f77b6aa6308831e06852ee0672444d77f7b27ed43f5335186a"
+    },
+    {
+      "file": "dayton-i.pdf",
+      "url": "https://www.daytonohio.gov/DocumentCenter/View/10282/Dayton-Individual-Instructions-2019",
+      "bytes": 905877,
+      "sha256": "e78ea34b7f9a432aa78e110c31299c36e0b68e520f5ef03b5564803d8575ad8b"
+    },
+    {
+      "file": "akron-ir.pdf",
+      "url": "https://cms2.revize.com/revize/akronoh/Documents/Departments/Finance/Income%20Tax/Residential/Individual%20Joint%20Filer%20Form%20IR%20For%20All%20Years.pdf",
+      "bytes": 863039,
+      "sha256": "95c5379837132ccb55e9973d70fe14d9bf40ded217d7f1ca7f30b8c69ca11e5a"
+    },
+    {
+      "file": "rita37.pdf",
+      "url": "https://service.ritaohio.com/Individual/2025%20FORM%2037.pdf",
+      "bytes": 399248,
+      "sha256": "2935d5575aa869dec0792e2dca51b6d934926b9b33a371bd8c8d8b0253fcf3ac"
+    },
+    {
+      "file": "rita37i.pdf",
+      "url": "https://service.ritaohio.com/Individual/2025%20FORM%2037%20INSTRUCTIONS.pdf",
+      "bytes": 332933,
+      "sha256": "146971eac96b36847039be1ae186c139b096d389f110c9a6b67080c20975be21"
+    },
+    {
+      "file": "cca-ir.pdf",
+      "url": "https://www.ccaohio.gov/sites/default/files/2026-02/2025%20Individual%20City%20Tax%20Form-i.pdf",
+      "bytes": 1751908,
+      "sha256": "38212d1291ceee66778f9e802890ac61c91e357cdb817d9964ea8f518b5dfee0"
+    },
+    {
+      "file": "cca-i.pdf",
+      "url": "https://www.ccaohio.gov/sites/default/files/2025-12/2025%20Individual%20Instruction%20Booklet.pdf",
+      "bytes": 2310936,
+      "sha256": "1815854d89f65746b5d87eb5f77dfe32e62a0e67257bd7ef8de71bf85ca8ba92"
+    },
+    {
+      "file": "it4738fi.pdf",
+      "url": "https://dam.assets.ohio.gov/image/upload/tax.ohio.gov/forms/pass-through_entities/2025/it4738-fi.pdf",
+      "bytes": 870143,
+      "sha256": "2bfc3fe8f482a27e03e52ae5225428e82f130b2db3d856b5e7da32da7d3041b9"
+    },
+    {
+      "file": "it4738i.pdf",
+      "url": "https://dam.assets.ohio.gov/image/upload/tax.ohio.gov/forms/pass-through_entities/2025/it4738-instructions.pdf",
+      "bytes": 735888,
+      "sha256": "1145297992cef2a7f118f8723b4ac8d5349bfbdea11a78c1a99cb23ac63cb121"
+    },
+    {
+      "file": "it1140.pdf",
+      "url": "https://dam.assets.ohio.gov/image/upload/tax.ohio.gov/forms/pass-through_entities/2025/it1140-fi.pdf",
+      "bytes": 1618723,
+      "sha256": "0876fb0151d395ce94b1f1b8c04adebc70b35807816df237654e09a7a0dcd947"
+    },
+    {
+      "file": "it1140i.pdf",
+      "url": "https://dam.assets.ohio.gov/image/upload/tax.ohio.gov/forms/pass-through_entities/2025/it1140-instructions.pdf",
+      "bytes": 1967404,
+      "sha256": "904908e73bf6476ea806f7441b258bd4f79f9f65bfd293dd478deb853b240e3f"
+    },
+    {
+      "file": "columbus-br25.pdf",
+      "url": "https://www.columbus.gov/files/sharedassets/city/v/2/city-auditor/tax-forms/businesses/2025-br-25_readerext.pdf",
+      "bytes": 1078285,
+      "sha256": "61fc5e73bd8d2e2cf14f6021cd7882813527cf49734df447628384f8ed7724bc"
+    },
+    {
+      "file": "columbus-br25-i.pdf",
+      "url": "https://www.columbus.gov/files/sharedassets/city/v/5/city-auditor/tax-forms/businesses/2025-br-25-instructions.pdf",
+      "bytes": 265360,
+      "sha256": "0c597034a405eec25b6935a23b57a1542dee48dace859052f6b3f9346dc48464"
+    },
+    {
+      "file": "rita27.pdf",
+      "url": "https://service.ritaohio.com/Business/2025%20F-27.pdf",
+      "bytes": 1470307,
+      "sha256": "e7a556e70e75a4b8404163cb9ffc0494f7e5a15af56f0121fbfd4950f912ad6b"
+    },
+    {
+      "file": "cca-br.pdf",
+      "url": "https://www.ccaohio.gov/sites/default/files/2026-02/2025%20Net%20Profit%20Tax%20Return%20-%20i.pdf",
+      "bytes": 1326816,
+      "sha256": "9c9cc222b3fcea2d4ed4b7c9223db29e623a06634749b937b2bd17c22f695440"
+    }
+  ]
+}

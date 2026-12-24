@@ -10,13 +10,15 @@ Part II lines 10-17 and individual lines 18a/18b. Not built: Part III (lines 19-
 line 32 in taxora/form4797_part3.py) and lines 10, 13-16 (signed) are carried in; line 13 comes
 from Part III line 31.
 """
-from taxora.individual_payroll import WorkpaperError, cents, usd
+from taxora.individual_payroll import WorkpaperError, cents, usd, guided
 
 
 def _nonneg(v):
     n = cents(v, True)
     if n < 0:
-        raise WorkpaperError("Enter this amount as a positive value.")
+        raise guided("Form 4797", "Amounts",
+            "Enter this amount as a positive value.",
+            "Enter the amount as a positive value without a minus sign.")
     return n
 
 
@@ -24,7 +26,7 @@ def _signed(v):
     return cents(v, True)
 
 
-def form4797(*, part1, line4="0.00", line6="0.00", line8="0.00", line10="0.00", line13="0.00", line14="0.00",
+def form4797(*, part1, line3="0.00", line4="0.00", line5="0.00", line6="0.00", line8="0.00", line10="0.00", line13="0.00", line14="0.00",
              line15="0.00", line16="0.00", line18a="0.00", pass_through=False) -> dict:
     """Return Form 4797 line values and routing amounts.
 
@@ -43,13 +45,17 @@ def form4797(*, part1, line4="0.00", line6="0.00", line8="0.00", line10="0.00", 
         dep = _nonneg(r.get("depreciation", "0.00"))
         g_total += proceeds + dep - cost            # line 2 column (g) per row
 
+    l3 = _nonneg(line3)                             # line 3: gain, if any, from Form 4684 line 39
+    l5 = _signed(line5)                             # line 5: section 1231 gain or (loss) from like-kind exchanges, Form 8824
     l4 = _nonneg(line4)                             # line 4: section 1231 gain from Form 6252 line 26 or 37
     l6 = _nonneg(line6)                             # line 6: Part III line 32 gain other than casualty or theft
-    l7 = g_total + l4 + l6                          # line 7: combine lines 2-6 (3 and 5 are 0 here)
+    l7 = g_total + l3 + l4 + l5 + l6                # line 7: combine lines 2-6
     l8 = _nonneg(line8)                             # nonrecaptured net 1231 losses, prior years
     if pass_through:
         if l8:
-            raise WorkpaperError("Partnerships and S corporations skip Form 4797 line 8.")
+            raise guided("Form 4797", "Line 8",
+                "Partnerships and S corporations skip Form 4797 line 8.",
+                "Leave line 8 empty for a partnership or S corporation return.")
         l9 = l11 = l12 = 0                          # skipped; line 7 goes to Schedule K
     else:
         l9 = max(0, l7 - l8)                        # line 9
@@ -67,14 +73,16 @@ def form4797(*, part1, line4="0.00", line6="0.00", line8="0.00", line10="0.00", 
     l17 = l10 + l11 + l12 + l13 + l14 + l15 + l16   # line 17: lines 10-16 combined
 
     if pass_through and _nonneg(line18a):
-        raise WorkpaperError("Form 4797 line 18a is for individual returns only.")
+        raise guided("Form 4797", "Line 18a",
+            "Form 4797 line 18a is for individual returns only.",
+            "Leave line 18a empty for a partnership or S corporation return.")
     l18a = _nonneg(line18a)
     l18b = l17 + l18a                               # redetermine excluding the 4684 loss
 
     return {
         "lines": {
             "2g": usd(g_total) if part1 else usd(0),
-            "4": usd(l4), "6": usd(l6), "7": usd(l7), "8": usd(l8), "9": usd(l9), "11": usd(l11), "12": usd(l12),
+            "3": usd(l3), "4": usd(l4), "5": usd(l5), "6": usd(l6), "7": usd(l7), "8": usd(l8), "9": usd(l9), "11": usd(l11), "12": usd(l12),
             "10": usd(l10), "13": usd(l13), "14": usd(l14), "15": usd(l15), "16": usd(l16),
             "17": usd(l17), "18a": usd(l18a), "18b": usd(l18b),
         },

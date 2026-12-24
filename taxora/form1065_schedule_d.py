@@ -18,7 +18,7 @@ condition for line 11 was not read here, so routing to line 11 takes a reviewed 
 Collectibles (28%) gain for Schedule K line 9b and unrecaptured section 1250 gain are not
 computed here. There is no capital loss limit at the partnership level: both nets pass through.
 """
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
 
 SOURCE = "Schedule D (Form 1065) 2024 form and 2025 instructions; 2026 draft captions for lines 1a-3 and 8a-10"
 ROOT = ("tax_year", "qof_disposed", "line_1a", "line_8a", "form_8949_boxes", "amounts", "short_term_route",
@@ -56,22 +56,30 @@ def _columns(r, label, adjustments_allowed=True):
     shape(r, ("proceeds", "cost", "adjustments"))
     d, e, g = cents(r["proceeds"]), cents(r["cost"]), cents(r["adjustments"], signed=True)
     if g and not adjustments_allowed:
-        raise WorkpaperError(f"Schedule D line {label} is only for transactions with no adjustments; "
-                             "report adjusted ones on Form 8949.")
+        raise guided("Schedule D (Form 1065)", label,
+            f"Schedule D line {label} is only for transactions with no adjustments; "
+            "report adjusted ones on Form 8949.",
+            f"Set adjustments to 0 on line {label}, and put adjusted transactions in form_8949_boxes.")
     return {"d": d, "e": e, "g": g, "h": d - e + g}
 
 
 def calculate(q, expected_digest):
     """Return lines 1a-15 with columns (d), (e), (g), (h) and the Schedule K entries."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
-        raise WorkpaperError("Schedule D (Form 1065) input changed after review.")
+        raise guided("Schedule D (Form 1065)", "review digest",
+            "Schedule D (Form 1065) input changed after review.",
+            "Review the Schedule D input again and pass the digest of the reviewed version.")
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
     if q["tax_year"] != 2025:
-        raise WorkpaperError("Schedule D (Form 1065) is supported for tax year 2025 only.")
+        raise guided("Schedule D (Form 1065)", "tax year",
+            "Schedule D (Form 1065) is supported for tax year 2025 only.",
+            "Set tax_year to 2025.")
     if type(q["qof_disposed"]) is not bool:
-        raise WorkpaperError("Answer the qualified opportunity fund question Yes or No.")
+        raise guided("Schedule D (Form 1065)", "qualified opportunity fund question",
+            "Answer the qualified opportunity fund question Yes or No.",
+            "Set qof_disposed to true or false.")
     cols = {k: {"d": 0, "e": 0, "g": 0, "h": 0} for k in COLUMN_LINES}
     for k, line in (("line_1a", "1a"), ("line_8a", "8a")):
         if q[k] is not None:
@@ -80,16 +88,22 @@ def calculate(q, expected_digest):
     for b in rows(q["form_8949_boxes"], 12):
         shape(b, ("box", "proceeds", "cost", "adjustments"))
         if b["box"] not in BOX_LINE:
-            raise WorkpaperError("Form 8949 box is A through L.")
+            raise guided("Schedule D (Form 1065)", "1b, 2, 3, 8b, 9 and 10",
+                "Form 8949 box is A through L.",
+                "Set each form_8949_boxes row's box to one letter from A through L.")
         if b["box"] in seen:
-            raise WorkpaperError("Enter each Form 8949 box's totals once.")
+            raise guided("Schedule D (Form 1065)", "1b, 2, 3, 8b, 9 and 10",
+                "Enter each Form 8949 box's totals once.",
+                "Combine that box's totals into one form_8949_boxes row.")
         seen.add(b["box"])
         c = _columns({k: b[k] for k in ("proceeds", "cost", "adjustments")}, BOX_LINE[b["box"]])
         line = cols[BOX_LINE[b["box"]]]
         for k in "degh":
             line[k] += c[k]
     if q["qof_disposed"] and not seen:
-        raise WorkpaperError("A qualified opportunity fund disposal is reported on Form 8949; attach its totals.")
+        raise guided("Schedule D (Form 1065)", "qualified opportunity fund question",
+            "A qualified opportunity fund disposal is reported on Form 8949; attach its totals.",
+            "Add the Form 8949 box totals for the disposal, or set qof_disposed to false if there was none.")
     a = q["amounts"]
     shape(a, H_ONLY)
     h = {}
@@ -100,13 +114,19 @@ def calculate(q, expected_digest):
     routes = {"short_term_route": ("8", "11"), "long_term_route": ("9a", "11")}
     for key, allowed in routes.items():
         if q[key] not in allowed:
-            raise WorkpaperError(f"Schedule D {key.replace('_', ' ')} is Schedule K line {' or '.join(allowed)}.")
+            raise guided("Schedule D (Form 1065)", key.replace('_', ' '),
+                f"Schedule D {key.replace('_', ' ')} is Schedule K line {' or '.join(allowed)}.",
+                f"Set {key} to one of: {', '.join(allowed)}.")
     eleven = q["short_term_route"] == "11" or q["long_term_route"] == "11"
     if eleven:
         if type(q["route_reason"]) is not str or not q["route_reason"].strip():
-            raise WorkpaperError("Routing a Schedule D net to Schedule K line 11 needs the reviewed reason.")
+            raise guided("Schedule D (Form 1065)", "7 and 15",
+                "Routing a Schedule D net to Schedule K line 11 needs the reviewed reason.",
+                "Enter route_reason with the reviewed reason for sending the net to Schedule K line 11.")
     elif q["route_reason"] is not None:
-        raise WorkpaperError("A route reason is entered only when a net goes to Schedule K line 11.")
+        raise guided("Schedule D (Form 1065)", "7 and 15",
+            "A route reason is entered only when a net goes to Schedule K line 11.",
+            "Set route_reason to null, or route a net to line 11 if that is what was reviewed.")
     # Each net keeps its character; on line 11 they are two separately described items.
     k = {("8" if q["short_term_route"] == "8" else "11 short-term capital gain (loss)"): line7,
          ("9a" if q["long_term_route"] == "9a" else "11 long-term capital gain (loss)"): line15}

@@ -1,0 +1,101 @@
+{
+  "note": "IRS PDFs for the remaining v1.0 federal forms. '--2025' files are the 2025 revision; '.cur' files are the current irs-pdf posting (revision recorded).",
+  "files": [
+    {
+      "file": "f4137--2025.pdf",
+      "bytes": 87668,
+      "sha256": "f2f7a8220e10c98e1aa0fee4bdb83a8ece8c2c97449208b2a8f9be0189bcb438",
+      "revision_seen": "2025"
+    },
+    {
+      "file": "f4137.cur.pdf",
+      "bytes": 84583,
+      "sha256": "9bd93a180bb4e438fc7fa6c0f912f696e14f40d3e8fb62e5749b8c925900980a",
+      "revision_seen": "2026"
+    },
+    {
+      "file": "f8829--2025.pdf",
+      "bytes": 82821,
+      "sha256": "994834c9eeacdb371f5d75e8ed272bda6e9fd601898af57670b6b2c47665890b",
+      "revision_seen": "2025"
+    },
+    {
+      "file": "f8829.cur.pdf",
+      "bytes": 78882,
+      "sha256": "b2b1a269a18d254818ed084f1796223b94c4ea731d81dc2cd9bebd03f9e49c24",
+      "revision_seen": "2026"
+    },
+    {
+      "file": "f8839--2025.pdf",
+      "bytes": 125260,
+      "sha256": "3d3102f9b3dc3e4e87676ef1cdc8b6d39e93a79d1df68729df7c9591ecb53d12",
+      "revision_seen": "2025"
+    },
+    {
+      "file": "f8839.cur.pdf",
+      "bytes": 119754,
+      "sha256": "6e32ea8ea4120914b66b7ec1de2847dccf538278e8801ad48adb0c818c0c4e8b",
+      "revision_seen": "2026"
+    },
+    {
+      "file": "f8869.cur.pdf",
+      "bytes": 64892,
+      "sha256": "9cf95d2c8d55bfca3453a4d9025661ad00e60a790ea8bd9f0664a2e723876dc3",
+      "revision_seen": "(Rev. December 2020)"
+    },
+    {
+      "file": "f8918.cur.pdf",
+      "bytes": 2656447,
+      "sha256": "ebb597ac69b1967394e0717627aed6f0b991327d39d348ca86f1a04d13ce9070",
+      "revision_seen": "(Rev. November 2021)"
+    },
+    {
+      "file": "f8919--2025.pdf",
+      "bytes": 93185,
+      "sha256": "84102b12172602529533516ffe3b557794fb1b7453e97f9427a4d3e557f4003e",
+      "revision_seen": "2025"
+    },
+    {
+      "file": "f8919.cur.pdf",
+      "bytes": 85924,
+      "sha256": "b7bfa1eb7b4b1893acdcc6399103e8cc0388e4dd64c9522e586adccdba0b42dc",
+      "revision_seen": "2026"
+    },
+    {
+      "file": "f8991.cur.pdf",
+      "bytes": 231436,
+      "sha256": "511a09fb07e4fa8ca223f90f12803bd8ffce6b99ce5139c425923697d501d3cc",
+      "revision_seen": "(Rev. December 2024)"
+    },
+    {
+      "file": "f8992.cur.pdf",
+      "bytes": 46973,
+      "sha256": "1c6cc45e4d22bc41bd03e7fe0ec0f8fd7f684882a6914b67ea255b1275af8f21",
+      "revision_seen": "(Rev. December 2026)"
+    },
+    {
+      "file": "i8829--2025.pdf",
+      "bytes": 182532,
+      "sha256": "6a02b8a4e5f9295ea5ab1ba03987c8dcf2a6313e5eb526b438210e10d19abee8",
+      "revision_seen": "2025"
+    },
+    {
+      "file": "i8829.cur.pdf",
+      "bytes": 218632,
+      "sha256": "c6b824d9b6d9946e47575caa77c3b8106cee4d0a5359f7efe51d0960f64b21f3",
+      "revision_seen": "2026"
+    },
+    {
+      "file": "i8839--2025.pdf",
+      "bytes": 239505,
+      "sha256": "90dd5f4de0ca435d4e92666b5b50434e1ece488c67fc43a8c6697765bfb684eb",
+      "revision_seen": "2025"
+    },
+    {
+      "file": "i8839.cur.pdf",
+      "bytes": 273070,
+      "sha256": "0e933be6f55ae82476b3d52581b27de02cc468ff69a425410948f54628c1da15",
+      "revision_seen": "2026"
+    }
+  ]
+}

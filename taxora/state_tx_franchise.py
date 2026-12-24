@@ -14,8 +14,14 @@ Form 05-914, copy at references/state-local/US-TX/2025/05-914.pdf (text extracte
     receipts are zero.
   - Item 27 apportioned margin = margin x factor; Item 31 tax due = taxable margin x rate.
 
+Item 17 (Other compensation, 05-914 instructions): compute_tx_item17 adds active duty personnel
+compensation and aerospace costs and subtracts undocumented worker compensation; the result is signed
+and feeds Item 18 compensation. Each category is caller-attested. Items 13 (Other COGS, the same three
+categories) is not built.
+
 Not built here (refused or left to the caller, never estimated):
-  - COGS and compensation detail rules (Items 11-16 instructions), employee benefits, and any
+  - COGS detail rules (Items 11-14 instructions, including Item 13 Other), net distributive income
+    (negative amounts count with no cap), and any
     Item 28 allowable deductions other than those above (Item 28 must be zero: not supplied).
   - Credits (Form 05-158-B Part A/B), combined group, tiered partnership, and Texas nexus
     determinations. Apportionment inputs are supplied by the caller from the entity's own records.
@@ -27,6 +33,7 @@ Not built here (refused or left to the caller, never estimated):
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.state_registry import jurisdiction_status
+from taxora.release_scope import require_state_package
 
 NO_TAX_DUE_THRESHOLD_2025 = Decimal("2470000")
 EZ_REVENUE_LIMIT_2025 = Decimal("20000000")
@@ -60,6 +67,7 @@ def compute_tx_credit_claims(*, tax_due_before_credits: Decimal,
     The caller supplies those reviewed balances; this function never allocates an unspecified
     credit priority. The sum claimed cannot exceed the form's 50% limit.
     """
+    require_state_package("TX")
     tax = _money(tax_due_before_credits)
     if not isinstance(available, dict) or not isinstance(claimed, dict):
         raise TxFranchiseError("Available and claimed credits must be category dictionaries.")
@@ -98,6 +106,7 @@ def compute_tx_item28(*, apportioned_margin: Decimal,
     statutory eligibility criteria are met; the function verifies the report-year timing
     requirement for relocation and applies the 10% rates and zero-margin floor.
     """
+    require_state_package("TX")
     margin = _money(apportioned_margin)
     solar_cost = _money(solar_amortized_cost)
     coal_cost = _money(clean_coal_amortized_cost)
@@ -146,6 +155,7 @@ def _money(value) -> Decimal:
 
 
 def total_revenue(lines) -> Decimal:
+    require_state_package("TX")
     total = Decimal("0")
     for line in lines:
         total += _money(line)
@@ -153,10 +163,12 @@ def total_revenue(lines) -> Decimal:
 
 
 def no_tax_due_check(annualized_total_revenue: Decimal) -> bool:
+    require_state_package("TX")
     return _money(annualized_total_revenue) <= NO_TAX_DUE_THRESHOLD_2025
 
 
 def tx_franchise_status(annualized_total_revenue: Decimal) -> dict:
+    require_state_package("TX")
     no_tax_due = no_tax_due_check(annualized_total_revenue)
     return {
         "jurisdiction": "TX",
@@ -170,6 +182,7 @@ def tx_franchise_status(annualized_total_revenue: Decimal) -> dict:
 
 def apportionment_factor(tx_gross_receipts: Decimal, everywhere_gross_receipts: Decimal) -> Decimal:
     """Form 05-158-A Items 24-26."""
+    require_state_package("TX")
     tx = _money(tx_gross_receipts)
     everywhere = _money(everywhere_gross_receipts)
     if tx == 0:
@@ -181,11 +194,38 @@ def apportionment_factor(tx_gross_receipts: Decimal, everywhere_gross_receipts: 
     return (tx / everywhere).quantize(FACTOR_PLACES, rounding=ROUND_HALF_UP)
 
 
-def _compensation_total(compensation_by_person, benefits) -> Decimal:
+COMP_OTHER_KEYS = ("active_duty", "aerospace", "undocumented_worker")
+
+
+def compute_tx_item17(*, active_duty: Decimal = Decimal("0"), aerospace: Decimal = Decimal("0"),
+                      undocumented_worker: Decimal = Decimal("0")) -> Decimal:
+    """Form 05-158-A Item 17 (Other), the compensation-side adjustment (05-914 instructions, Item 17).
+
+    The only allowable amounts are compensation of active duty personnel (added), aerospace costs
+    (added), and undocumented worker compensation (subtracted). The three offset one another and the
+    result can be negative. Each category is entered as a non-negative amount by the caller; the
+    undocumented worker amount is subtracted here. The caller attests eligibility for each category.
+    """
+    require_state_package("TX")
+    return _money(active_duty) + _money(aerospace) - _money(undocumented_worker)
+
+
+def _compensation_other_total(compensation_other) -> Decimal:
+    if compensation_other is None:
+        return Decimal("0")
+    if type(compensation_other) is not dict:
+        raise TxFranchiseError("Item 17 other compensation must be an object.")
+    unknown = set(compensation_other) - set(COMP_OTHER_KEYS)
+    if unknown:
+        raise TxFranchiseError(f"Unsupported Item 17 category: {sorted(unknown)[0]!r}.")
+    return compute_tx_item17(**compensation_other)
+
+
+def _compensation_total(compensation_by_person, benefits, other: Decimal = Decimal("0")) -> Decimal:
     total = Decimal("0")
     for amount in (compensation_by_person or {}).values():
         total += min(_money(amount), COMP_CAP_PER_PERSON_2025)
-    return total + _money(benefits)
+    return total + _money(benefits) + other
 
 
 def compute_tx_franchise_tax(*, total_revenue: Decimal, tx_gross_receipts: Decimal,
@@ -194,12 +234,14 @@ def compute_tx_franchise_tax(*, total_revenue: Decimal, tx_gross_receipts: Decim
                              benefits: Decimal = Decimal("0"), rate_class: str = "standard",
                              ez: bool = False, item28_inputs: dict | None = None,
                              credit_available: dict | None = None,
-                             credit_claimed: dict | None = None) -> dict:
+                             credit_claimed: dict | None = None,
+                             compensation_other: dict | None = None) -> dict:
     """Texas franchise tax for report year 2025, single entity (no combined group).
 
     Returns tax, the margin (None for EZ), apportionment factor and rate. Missing or non-Decimal
     inputs raise TxFranchiseError; nothing is estimated.
     """
+    require_state_package("TX")
     revenue = _money(total_revenue)
     if rate_class not in RATE_CLASSES:
         raise TxFranchiseError(f"Unknown rate class {rate_class!r}.")
@@ -217,7 +259,7 @@ def compute_tx_franchise_tax(*, total_revenue: Decimal, tx_gross_receipts: Decim
     if ez:
         if revenue > EZ_REVENUE_LIMIT_2025:
             raise TxFranchiseError("EZ computation is available only at $20 million or less of revenue.")
-        if cogs is not None or compensation_by_person or _money(benefits) != 0:
+        if cogs is not None or compensation_by_person or _money(benefits) != 0 or compensation_other is not None:
             raise TxFranchiseError("EZ computation allows no margin deductions.")
         if rate_class != "standard":
             raise TxFranchiseError("EZ computation uses the 0.331% rate only.")
@@ -233,11 +275,12 @@ def compute_tx_franchise_tax(*, total_revenue: Decimal, tx_gross_receipts: Decim
                 "discount_item34": Decimal("0.00"), "total_tax_due_item35": tax,
                 "apportionment_factor": factor, "rate": RATE_EZ}
 
+    other_comp = _compensation_other_total(compensation_other)
     options = [revenue * MARGIN_PERCENT_70, revenue - DEDUCTION_1M]
     if cogs is not None:
         options.append(revenue - _money(cogs))
-    if compensation_by_person or _money(benefits) != 0:
-        options.append(revenue - _compensation_total(compensation_by_person, benefits))
+    if compensation_by_person or _money(benefits) != 0 or other_comp != 0:
+        options.append(revenue - _compensation_total(compensation_by_person, benefits, other_comp))
     margin = min(options)
     if margin < 0:
         margin = Decimal("0")

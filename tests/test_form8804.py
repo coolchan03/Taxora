@@ -57,5 +57,23 @@ class Form8804(unittest.TestCase):
                 run(x)
 
 
+
+
+class Form8804Line14(unittest.TestCase):
+    def test_counts_refund_and_credit_forward(self):
+        # 10,000.00 corporate ECTI x 21% = 2,100.00; paid 3,000.00; 100.00 to partners; 800.00 net
+        x = q([partner("CORP", True, ordinary="10000.00")], allocated_to_partners="100.00",
+              payments={"6a": "3000.00", "6b": "0", "6c": "0", "6d": "0", "6e": "0", "6f": "0", "6g": "0"},
+              refund="300.00")
+        m = run(x)
+        L = m["lines"]
+        self.assertEqual((L["13"], L["14a"], L["15"]), ("800.00", "300.00", "500.00"))
+        self.assertEqual(m["part3_line3"], {"3a": 1, "3b": 1})
+        x["refund"] = "800.01"
+        with self.assertRaises(ValueError):
+            run(x)
+
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,28 @@
+{
+ "captions": {
+  "p1:13": "If you elect to reduce the credit under section 280C, multiply line 12 by 15.8% (0.158). If not, multiply line 12 by 20% (0.20) and see instructions for the statement that must be attached",
+  "p1:21": "Enter your total QREs for the prior 3 tax years. If you had no QREs in any 1 of those years, skip lines 22 and 23",
+  "p1:26": "If you elect to reduce the credit under section 280C, then multiply line 25 by 79% (0.79). If not, enter the amount from line 25 and see the line 13 instructions for the statement that must be attached",
+  "p1:cb1": "A - Electing the reduced credit under section 280C - Yes",
+  "p1:cb2": "A - Electing the reduced credit under section 280C - No",
+  "p1:cb3": "B - Member of a controlled group or business under common control - Yes",
+  "p1:cb4": "B - Member of a controlled group or business under common control - No",
+  "p2:27": "Enter the portion of the credit from Form 8932, line 2, that is attributable to wages that were also used to figure the credit on line 13 or line 26 (whichever applies)",
+  "p2:34": "Enter the portion of line 28 elected as a payroll tax credit (do not enter more than $500,000). See instructions",
+  "p2:35": "General business credit carryforward from the current year. See instructions. Partnerships and S corporations, skip this line and go to line 36",
+  "p2:42": "Total wages for qualified services for all business components (do not include any wages used in figuring the work opportunity credit)",
+  "p2:45": "Total applicable amount of contract research for all business components (do not include basic research payments)",
+  "p2:cb1": "33a - Qualified small business electing the payroll tax credit",
+  "p2:cb10": "Section F A - Required to complete Section G - No",
+  "p2:cb2": "33b - Payroll tax is reported on a different EIN",
+  "p2:cb3": "39 - Acquired or disposed of any major portion of a trade or business - Yes",
+  "p2:cb4": "39 - Acquired or disposed of any major portion of a trade or business - No",
+  "p2:cb5": "40 - Included any new categories of expenses as current year QREs - Yes",
+  "p2:cb6": "40 - Included any new categories of expenses as current year QREs - No",
+  "p2:cb7": "41 - Determined any QREs following the ASC 730 Directive - Yes",
+  "p2:cb8": "41 - Determined any QREs following the ASC 730 Directive - No",
+  "p2:cb9": "Section F A - Required to complete Section G - Yes"
+ },
+ "form": "6765",
+ "year": 2025
+}

@@ -54,14 +54,26 @@ class Form1065ChainPrintTests(unittest.TestCase):
                 build_k1_print({key: "1.00"})
 
     def test_k1_bridge_prints_box_15_17_and_20_codes_in_place(self):
-        rows = build_k1_print({"1": "100.00", "15J": "50.00", "17A": "-20.00", "20AA": "300.00", "20Z": "100.00"}).rows
+        rows = build_k1_print({"1": "100.00", "15J": "50.00", "17A": "-20.00", "20AA": "300.00"},
+                              statements=("20Z",)).rows
         lines = [r.line for r in rows]
         self.assertLess(lines.index("15J"), lines.index("16"))
         self.assertLess(lines.index("17A"), lines.index("18"))
         self.assertEqual(lines[lines.index("19") + 1:lines.index("21")], ["20Z", "20AA"])
+        self.assertEqual(rows[lines.index("20Z")].amount, "STMT")
         self.assertNotIn("20", lines)
         with self.assertRaisesRegex(ValueError, "reported by code"):
             build_k1_print({"20": "1.00"})
+
+    def test_k1_bridge_20z_is_statement_only(self):
+        with self.assertRaisesRegex(ValueError, "statement-only"):
+            build_k1_print({"20Z": "100.00"})
+        with self.assertRaisesRegex(ValueError, "not a statement-only"):
+            build_k1_print({}, statements=("20A",))
+        with self.assertRaisesRegex(ValueError, "must not repeat"):
+            build_k1_print({}, statements=("20Z", "20Z"))
+        with self.assertRaisesRegex(ValueError, "has entries and cannot be marked none"):
+            build_k1_print({}, none_reported=("20",), statements=("20Z",))
 
     def test_k1_bridge_prints_reconciled_item_l_capital_rows(self):
         item_l = {

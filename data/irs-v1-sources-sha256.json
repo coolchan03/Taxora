@@ -1,0 +1,644 @@
+{
+ "note": "IRS PDFs fetched 2026-12-17 for v1 coverage. 'prior' = irs-prior/<n>--2025.pdf (named for 2025); 'current' = irs-pdf/<n>.pdf (latest posting, revision printed on page 1; confirm applies to 2025). usable_for_2025 is False for revisions dated after 2025 (those are for 2026 returns; the 2025 versions aren't served).",
+ "files": [
+  {
+   "file": "f8606--2025.pdf",
+   "name": "f8606",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 96165,
+   "sha256": "748a2bf2ef45918eac8d48fab8b1958c8c0c24102b7d2103c78f6f92a69486ae",
+   "usable_for_2025": true
+  },
+  {
+   "file": "i8606--2025.pdf",
+   "name": "i8606",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 315925,
+   "sha256": "735fb7aebc36f6c933d0623a5ba680e7133b9fe62549ddd9652319fc8cac7e8f",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f8615--2025.pdf",
+   "name": "f8615",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 79087,
+   "sha256": "f1a9ce61a62faa917fd9a565805de69bf132313a6070010dfd77cfb2ca3bcb57",
+   "usable_for_2025": true
+  },
+  {
+   "file": "i8615--2025.pdf",
+   "name": "i8615",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 224742,
+   "sha256": "902ca736f1205e726e80211c40630178c88fa5d57ca9b9bbdbb89189166fc780",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f2210--2025.pdf",
+   "name": "f2210",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 163566,
+   "sha256": "6899ce672648b280bf00ab47200f1b0fbf40368cfbf137df507b945b8577159a",
+   "usable_for_2025": true
+  },
+  {
+   "file": "i2210--2025.pdf",
+   "name": "i2210",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 270086,
+   "sha256": "7bd6a47494e588fcb422a9ae97970a369fe24fd778ad33b224aeb1cd759e831d",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f8283--2025.pdf",
+   "name": "f8283",
+   "source": "prior",
+   "revision": "(Rev. December 2025)",
+   "bytes": 124569,
+   "sha256": "389ab1b7c01b542724092f82a55dd43ab00792770b5254a87c4cd4082d8d4c69",
+   "usable_for_2025": true
+  },
+  {
+   "file": "i8283--2025.pdf",
+   "name": "i8283",
+   "source": "prior",
+   "revision": "(Rev. December 2025)",
+   "bytes": 214214,
+   "sha256": "2de015f75bcf2fa9222f8ce6f5ab394d1845ec64ec6cb53ce4e60a4c88150073",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f6252--2025.pdf",
+   "name": "f6252",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 124606,
+   "sha256": "b2d42f3194dc715cc6c3e6ee3d168b5b8fb5cff6afd169940cf93d34a17e6a77",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f4684--2025.pdf",
+   "name": "f4684",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 155627,
+   "sha256": "911e0fe84adab9c721b4e32ae7cf8a8a8cabf169019f89383692d81fd61eda5a",
+   "usable_for_2025": true
+  },
+  {
+   "file": "i4684--2025.pdf",
+   "name": "i4684",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 251000,
+   "sha256": "830b752edd1e945dc98ccb0ea91992643106840091c42ce0fcc0bf319ba5271a",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f5695--2025.pdf",
+   "name": "f5695",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 174928,
+   "sha256": "e2ac6a5c4b39e9032d3716827992fc0de46289a951e8b1ffaa3d5a969278baf2",
+   "usable_for_2025": true
+  },
+  {
+   "file": "i5695--2025.pdf",
+   "name": "i5695",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 192614,
+   "sha256": "55113467f9689346adc0faf8add25d7fa50a0c5a91765c67f5ff24682a68cb66",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f8880--2025.pdf",
+   "name": "f8880",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 91662,
+   "sha256": "ba2b28770bc82d318ab0b884e56a572771030ce1a3ec80d85bafd2eea3a2778e",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f8867.pdf",
+   "name": "f8867",
+   "source": "current",
+   "revision": "(Rev. November 2026)",
+   "bytes": 137513,
+   "sha256": "67d011ae6bf378ce370f551c2dc5da8068fa3aafc7b972d9fdcf7ac3c55ea150",
+   "usable_for_2025": false
+  },
+  {
+   "file": "i8867--2025.pdf",
+   "name": "i8867",
+   "source": "prior",
+   "revision": "(Rev. November 2025)",
+   "bytes": 168951,
+   "sha256": "c37c22953050c106d7f5233f6e521fbca38949209f2c6657e4f133532e2ab623",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f8941--2025.pdf",
+   "name": "f8941",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 75267,
+   "sha256": "3835e40ade9cd0916281c891610f9ce8bd3999bc24d6f3f47876af27c9210de3",
+   "usable_for_2025": true
+  },
+  {
+   "file": "i8941--2025.pdf",
+   "name": "i8941",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 832881,
+   "sha256": "ef65c00179336e2419745c3d8289ba79f9c8b3e3aa0850ff9d10e7552ddc042f",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f8801--2025.pdf",
+   "name": "f8801",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 104996,
+   "sha256": "b82dff67ecf37406bab02f177c706295bd6084853a9ba8be5c87a35c74668a78",
+   "usable_for_2025": true
+  },
+  {
+   "file": "i8801--2025.pdf",
+   "name": "i8801",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 173527,
+   "sha256": "cf99d034d0332110613c8b61b5d3be046fefb638c85ade7e8046b3d79a8ab2ff",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f8814--2025.pdf",
+   "name": "f8814",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 76850,
+   "sha256": "d88849a33a390cee07375ec41d9e6936607a45e387e5e56b5017e9e6c5a0ba9f",
+   "usable_for_2025": true
+  },
+  {
+   "file": "i8814--2025.pdf",
+   "name": "i8814",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 159244,
+   "sha256": "2a2ec11f8a81248b96c6cab98e8867792e395b515362b23ed6acff6bcc209cc6",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f6765.pdf",
+   "name": "f6765",
+   "source": "current",
+   "revision": "(Rev. December 2024)",
+   "bytes": 153023,
+   "sha256": "55cbe3ac2c2ab1987776c76a4835fbe85bd2e45940dcf5762fa69b1a933be0ee",
+   "usable_for_2025": true
+  },
+  {
+   "file": "i6765--2025.pdf",
+   "name": "i6765",
+   "source": "prior",
+   "revision": "(Rev. December 2025)",
+   "bytes": 226110,
+   "sha256": "2d8bbacca71ded4b573d01eb9fb6a6108441f40755516d8a3e7015d9dc0aafba",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f8832.pdf",
+   "name": "f8832",
+   "source": "current",
+   "revision": "(Rev. December 2013)",
+   "bytes": 544716,
+   "sha256": "bc7f2715e631b5bc3fc60eedaace27f68bd71cfc9236589f1e08f600dc37507f",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f1122.pdf",
+   "name": "f1122",
+   "source": "current",
+   "revision": "(Rev. December 2003)",
+   "bytes": 50890,
+   "sha256": "71fe8dbe5f31ee6ad9ab417cef5eaa285e9b99a8101d51f7bf6e6eb8ff06040f",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f851.pdf",
+   "name": "f851",
+   "source": "current",
+   "revision": "(Rev. October 2016)",
+   "bytes": 142362,
+   "sha256": "db6ce2df9a938b3c4917323d771639f3ecb0867b96e59284764aae5bf83686bd",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f8379.pdf",
+   "name": "f8379",
+   "source": "current",
+   "revision": "(Rev. December 2026)",
+   "bytes": 94004,
+   "sha256": "7d7662121852ec7efd839f088b57eb4be60730bf7bcc69ea990ee64899be1b2c",
+   "usable_for_2025": false
+  },
+  {
+   "file": "i8379.pdf",
+   "name": "i8379",
+   "source": "current",
+   "revision": "(Rev. December 2026)",
+   "bytes": 181343,
+   "sha256": "9471520385b50641d4fec5a5dc2df89ab5d707c1bb8a12036e8475d9171145a1",
+   "usable_for_2025": false
+  },
+  {
+   "file": "f3115.pdf",
+   "name": "f3115",
+   "source": "current",
+   "revision": "(Rev. December 2022)",
+   "bytes": 330982,
+   "sha256": "cdfcb43e61467926acab03c5da3d7c21111c35b0e6208ee183b4fe2de636cd2c",
+   "usable_for_2025": true
+  },
+  {
+   "file": "i3115.pdf",
+   "name": "i3115",
+   "source": "current",
+   "revision": "(Rev. December 2022)",
+   "bytes": 390464,
+   "sha256": "aa1999be0a8b79ef5ef28c45fdf1d6f2b2c91beb6c6b8c4f4f7b8cd9b72d38df",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f8594.pdf",
+   "name": "f8594",
+   "source": "current",
+   "revision": "(Rev. November 2021)",
+   "bytes": 75221,
+   "sha256": "5e0878b8a9d362c0e75ca6924b3ed55713bed837a6e6ad9fa7aa4099dcc4e2e9",
+   "usable_for_2025": true
+  },
+  {
+   "file": "i8594.pdf",
+   "name": "i8594",
+   "source": "current",
+   "revision": "(Rev. November 2021)",
+   "bytes": 140044,
+   "sha256": "99c03a7edc08297781912354b5faf8cd63937e7f35027163f31bbc7d3bd02627",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f6781--2025.pdf",
+   "name": "f6781",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 126572,
+   "sha256": "69212af20e69e628a1a7b3a59cf8855c38c4c5b8b6843e9292f5a7234d757a55",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f1045--2025.pdf",
+   "name": "f1045",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 122084,
+   "sha256": "13c697f0107ff6132288333f2d6a9e8ee4110ddbaa654428ed9107629b5c851f",
+   "usable_for_2025": true
+  },
+  {
+   "file": "i1045--2025.pdf",
+   "name": "i1045",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 165588,
+   "sha256": "ba5f04a1c504220d828a2095a213351b507110fa3fa045bdc227c1cded7a9c3b",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f1139--2025.pdf",
+   "name": "f1139",
+   "source": "prior",
+   "revision": "(Rev. December 2025)",
+   "bytes": 131244,
+   "sha256": "7560f60f51fc34259f95b1083bdfba7748f2a4047752b8cdfc877837960173d5",
+   "usable_for_2025": true
+  },
+  {
+   "file": "i1139--2025.pdf",
+   "name": "i1139",
+   "source": "prior",
+   "revision": "(Rev. December 2025)",
+   "bytes": 157439,
+   "sha256": "3c27b2a8931507cc5dd1c29303c1c7bb322502e6adb06ae856e06b08f4db1ffe",
+   "usable_for_2025": true
+  },
+  {
+   "file": "i8962--2025.pdf",
+   "name": "i8962",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 402164,
+   "sha256": "f4ac86ada178e8aaaf98124b3450cad0cd5d84f7b16bcadd2dd47910e07bf9a2",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f5472.pdf",
+   "name": "f5472",
+   "source": "current",
+   "revision": "(Rev. December 2026)",
+   "bytes": 150041,
+   "sha256": "e885f1535c617fa2fd572c99240ec7ac52e279a4ca6b6372dfd5790b459c8d7f",
+   "usable_for_2025": false
+  },
+  {
+   "file": "i5472.pdf",
+   "name": "i5472",
+   "source": "current",
+   "revision": "(Rev. December 2026)",
+   "bytes": 217505,
+   "sha256": "93420acc0935c16451449a4f83ba8155bb919bf2aed97820e0f0744fea948fbd",
+   "usable_for_2025": false
+  },
+  {
+   "file": "f8858.pdf",
+   "name": "f8858",
+   "source": "current",
+   "revision": "(Rev. December 2026)",
+   "bytes": 191877,
+   "sha256": "457475ab5a4746ad7d508b9f4854d31ab312e975662a44df6343f73bd0fa2c47",
+   "usable_for_2025": false
+  },
+  {
+   "file": "i8858.pdf",
+   "name": "i8858",
+   "source": "current",
+   "revision": "(Rev. December 2026)",
+   "bytes": 265675,
+   "sha256": "5b9813eab530f2b5c8cede90a78892db433da1c57815831f39c5bd05ad73ed2c",
+   "usable_for_2025": false
+  },
+  {
+   "file": "f8938.pdf",
+   "name": "f8938",
+   "source": "current",
+   "revision": "(Rev. December 2026)",
+   "bytes": 140989,
+   "sha256": "dbc61d2a5b9828fed2471ff356e7af00b09b1f01ab46661e1a6f6ba23f47072e",
+   "usable_for_2025": false
+  },
+  {
+   "file": "i8938.pdf",
+   "name": "i8938",
+   "source": "current",
+   "revision": "(Rev. December 2026)",
+   "bytes": 296298,
+   "sha256": "bc4adcc1d4886d3aee0aaff96cd4710617357fc0c61a8e218ee9b5aad863dd74",
+   "usable_for_2025": false
+  },
+  {
+   "file": "f4972--2025.pdf",
+   "name": "f4972",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 148078,
+   "sha256": "d3e05491dca9f7783b31e26148f9da02502ddc895e9ec80e4849e2b9796404ab",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f8396--2025.pdf",
+   "name": "f8396",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 86825,
+   "sha256": "5c035af748405ec42ef6da99efc4315ca6e666d5ba0fcdd82fc05808803dee0d",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f8859--2025.pdf",
+   "name": "f8859",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 65232,
+   "sha256": "7d97367bf8948c9c6d02042c216f3298b42e39ce8b735d017bc46b5ec32fa04f",
+   "usable_for_2025": true
+  },
+  {
+   "file": "i461--2025.pdf",
+   "name": "i461",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 146892,
+   "sha256": "b809a8aafd955b9e4ba81c6fc9b81d2dc975c3896add21410b590f8a91d3a31e",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f8453--2025.pdf",
+   "name": "f8453",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 84101,
+   "sha256": "cc92755b41af6e909c61c58cce903f93b984c67605ffcf87cb8b45b75ebae04e",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f1120sb.pdf",
+   "name": "f1120sb",
+   "source": "current",
+   "revision": "(Rev. December 2018)",
+   "bytes": 86762,
+   "sha256": "73c00245b47157d1a66385580c4b6022584e869038f4d87d3297ccc2446b6f43",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f1125a.pdf",
+   "name": "f1125a",
+   "source": "current",
+   "revision": "(Rev. November 2024)",
+   "bytes": 87984,
+   "sha256": "447270f7a058c5b8e3f3e31853bf2bf97470ccc0f5f07359fbcd5ec6a23be5c2",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f1125e.pdf",
+   "name": "f1125e",
+   "source": "current",
+   "revision": "(Rev. October 2016)",
+   "bytes": 64870,
+   "sha256": "7d3295ba7039b4b0e84786f75f481dd1ca98df10c0695fade6fdaacc6817e729",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f1128.pdf",
+   "name": "f1128",
+   "source": "current",
+   "revision": "(Rev. October 2014)",
+   "bytes": 209276,
+   "sha256": "106629e7dbaad048186a66fa94a79ede8f3303375a1c54b3b6c34b15647e39a7",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f2553.pdf",
+   "name": "f2553",
+   "source": "current",
+   "revision": "(Rev. December 2017)",
+   "bytes": 123289,
+   "sha256": "b462579a45e4ce3877019b02ee159b11d5abee6e71a5a8c9d9271daa7ec25b66",
+   "usable_for_2025": true
+  },
+  {
+   "file": "i2553.pdf",
+   "name": "i2553",
+   "source": "current",
+   "revision": "(Rev. December 2020)",
+   "bytes": 147050,
+   "sha256": "763b540a616086edcecf3a87d5edf98dff1e05704299a9736a42a918435cd4d3",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f8869.pdf",
+   "name": "f8869",
+   "source": "current",
+   "revision": "(Rev. December 2020)",
+   "bytes": 64892,
+   "sha256": "9cf95d2c8d55bfca3453a4d9025661ad00e60a790ea8bd9f0664a2e723876dc3",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f8023.pdf",
+   "name": "f8023",
+   "source": "current",
+   "revision": "(Rev. October 2023)",
+   "bytes": 1045588,
+   "sha256": "3b3fd2b4befdc80784ef61cd56749002d6f8270299b03a6ccd7978de90ed1aa4",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f5884.pdf",
+   "name": "f5884",
+   "source": "current",
+   "revision": "(Rev. March 2021)",
+   "bytes": 52478,
+   "sha256": "2d4d730f198d116a52a2cb174db8f420b5c49cfb5593e77de61c3efc89624f23",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f8864--2025.pdf",
+   "name": "f8864",
+   "source": "prior",
+   "revision": "(Rev. December 2025)",
+   "bytes": 67023,
+   "sha256": "1196e40fe4a450c30a0a30b12699f6d976a48bf94e14f233f7ac3c0a45890966",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f8908--2025.pdf",
+   "name": "f8908",
+   "source": "prior",
+   "revision": "(Rev. December 2025)",
+   "bytes": 141324,
+   "sha256": "5b94f5ad83d3aca3fa608c2aac4f420f26dbce137aececd30190febb3ce856b3",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f8911--2025.pdf",
+   "name": "f8911",
+   "source": "prior",
+   "revision": "(Rev. December 2025)",
+   "bytes": 62710,
+   "sha256": "0960be0efb864a6bbaf62565908cbf4bfa4af00f3574eb592a76af39c5c1aeda",
+   "usable_for_2025": true
+  },
+  {
+   "file": "i8911--2025.pdf",
+   "name": "i8911",
+   "source": "prior",
+   "revision": "(Rev. December 2025)",
+   "bytes": 153260,
+   "sha256": "a85de22466ee5c65f7211199c6d0e655211be0cd6e9a682a15bdb98540bcc8b3",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f8936--2025.pdf",
+   "name": "f8936",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 75930,
+   "sha256": "de9c6988fbe34811716a7c0ad10c918bf35d4a4869758e93cfa59cacfd354710",
+   "usable_for_2025": true
+  },
+  {
+   "file": "i8936--2025.pdf",
+   "name": "i8936",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 188392,
+   "sha256": "49aa7277e16c54c2010e985aed96b37033da2ac223fe283d6266b014c445e057",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f8933--2025.pdf",
+   "name": "f8933",
+   "source": "prior",
+   "revision": "(Rev. December 2025)",
+   "bytes": 184281,
+   "sha256": "385dbc4289027714e8d09440bd418950f05d37f20da8c6f85ee4f03ce0474b12",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f8826.pdf",
+   "name": "f8826",
+   "source": "current",
+   "revision": "(Rev. September 2017)",
+   "bytes": 126045,
+   "sha256": "480502e4167833f1758f2a0fa200c4b0b113b8cb7d7d70ae808f1812d5d16ece",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f8834.pdf",
+   "name": "f8834",
+   "source": "current",
+   "revision": "(Rev. October 2024)",
+   "bytes": 69296,
+   "sha256": "6a48b2d674eaf6d41eb7c0d0fb1195ce996702b1ce32cacb44ee19f655ef81f9",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f8820.pdf",
+   "name": "f8820",
+   "source": "current",
+   "revision": "(Rev. September 2018)",
+   "bytes": 89910,
+   "sha256": "8b8cd178590008b881ab43f47cbabcf3ead834966eafd9eab506d1daa71251df",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f8810--2025.pdf",
+   "name": "f8810",
+   "source": "prior",
+   "revision": "2025",
+   "bytes": 64088,
+   "sha256": "54c7216971125a9108298f5ac6d6cc5ee438593471c33a3e01ac25a5d1bc0c98",
+   "usable_for_2025": true
+  },
+  {
+   "file": "f8582cr.pdf",
+   "name": "f8582cr",
+   "source": "current",
+   "revision": "(Rev. December 2024)",
+   "bytes": 87914,
+   "sha256": "1aee00af8e65a87974fec5f5c7b4e35be22cdb522fcc993014791196a82bccc1",
+   "usable_for_2025": true
+  }
+ ]
+}

@@ -77,6 +77,20 @@ class Form4797Tests(unittest.TestCase):
         self.assertEqual(r["lines"]["17"], "0.00")
         self.assertEqual(r["schedule_d_long_term_gain"], "0.00")
 
+    def test_lines_3_and_5_combine_into_line_7(self):
+        # 4000 (line 2g) + 500 (line 3) + 200 (line 4) - 300 (line 5) = 4400 on line 7, all to Schedule D (line 9).
+        r = form4797(part1=[row("5000.00", "2000.00", "1000.00")], line3="500.00", line4="200.00", line5="-300.00")
+        self.assertEqual((r["lines"]["3"], r["lines"]["5"], r["lines"]["7"], r["lines"]["9"]),
+                         ("500.00", "-300.00", "4400.00", "4400.00"))
+
+    def test_line_5_loss_alone_is_a_line_11_loss(self):
+        r = form4797(part1=[], line5="-300.00")
+        self.assertEqual((r["lines"]["7"], r["lines"]["9"], r["lines"]["11"]), ("-300.00", "0.00", "-300.00"))
+
+    def test_line_3_cannot_be_negative(self):
+        with self.assertRaises(WorkpaperError):
+            form4797(part1=[], line3="-1.00")
+
 
 if __name__ == "__main__":
     unittest.main()

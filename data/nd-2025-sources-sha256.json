@@ -1,0 +1,41 @@
+{
+  "note": "North Dakota Office of State Tax Commissioner 2025 ND-1 sources fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "28702-form-nd-1-2025.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/individual/2025-iit/28702-form-nd-1-2025.pdf",
+      "bytes": 565408,
+      "sha256": "e7c35d515b7b1e101bef3ceb04cd8363d5df3e44da19654982b8f26bfeed83da"
+    },
+    {
+      "file": "2025-individual-income-tax-booklet.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/individual/2025-iit/2025-individual-income-tax-booklet.pdf",
+      "bytes": 8129465,
+      "sha256": "cea20eda0416339cdd2b049c67c772ca62665eafe2f0384795204c4197b4d75b"
+    },
+    {
+      "file": "nd1nr.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/individual/2025-iit/28724-schedule-nd-1nr-2025.pdf",
+      "sha256": "1c4d3d94dffba8ce845d64963ccb54efc685eda631ec24d1c2a9fb2e5d40432e",
+      "bytes": 337540
+    },
+    {
+      "file": "sa.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/individual/2025-iit/28710-schedule-nd-1sa-2025.pdf",
+      "sha256": "b89d6e92eb61fd5f7f01441fc55b919f2fadbf12f7abd7587ee0ad04463e3c71",
+      "bytes": 359268
+    },
+    {
+      "file": "cr.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/individual/2025-iit/28721-schedule-nd-cr-2025.pdf",
+      "sha256": "1ea8eb5f33038e41861204ece4eb7db09305d8d4aca7dd30437bb6157b7e0013",
+      "bytes": 400437
+    },
+    {
+      "file": "tc.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/individual/2025-iit/28742-schedule-nd-1tc-2025.pdf",
+      "sha256": "6dbc52477179331807b7e91ee4008f8faf7ecf21cd74bd9a267f96f1a4fca8ac",
+      "bytes": 432406
+    }
+  ]
+}

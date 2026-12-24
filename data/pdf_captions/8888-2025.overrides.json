@@ -1,0 +1,20 @@
+{
+ "note": "Hand-written from renders of the pinned 2025 form; table cells assigned by box position.",
+ "captions": {
+  "p1:w1": "For calendar year 20__ (2-digit year)",
+  "p1:w2": "Name(s) shown on return",
+  "p1:w3": "Your social security number",
+  "p1:cb1": "Line 1c: Type of account - Checking",
+  "p1:cb2": "Line 1c: Type of account - Savings",
+  "p1:w4": "Line 1b: Routing number",
+  "p1:w5": "Line 1d: Account number",
+  "p1:cb3": "Line 2c: Type of account - Checking",
+  "p1:cb4": "Line 2c: Type of account - Savings",
+  "p1:w6": "Line 2b: Routing number",
+  "p1:w7": "Line 2d: Account number",
+  "p1:cb5": "Line 3c: Type of account - Checking",
+  "p1:cb6": "Line 3c: Type of account - Savings",
+  "p1:w8": "Line 3b: Routing number",
+  "p1:w9": "Line 3d: Account number"
+ }
+}

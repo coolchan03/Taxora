@@ -25,7 +25,7 @@ flagged for review (section 280A); the limits themselves are not computed here.
 """
 import re
 
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
 
 SOURCE = "Form 8825 (Rev. December 2025) IRS draft and its December 2025 instructions"
 ROOT = ("tax_year", "filer", "schedule_m3_required", "properties", "form_4797_gains", "pass_through_items",
@@ -63,61 +63,89 @@ PER_PAGE = 4
 
 def _days(v, label):
     if type(v) is not int or isinstance(v, bool) or not 0 <= v <= 366:
-        raise WorkpaperError(f"Form 8825 {label} must be a whole number of days from 0 to 366.")
+        raise guided("Form 8825", label,
+            f"Form 8825 {label} must be a whole number of days from 0 to 366.",
+            "Enter " + label + " as a whole number of days from 0 to 366.")
     return v
 
 
 def _text(v, label, limit=200):
     if type(v) is not str or not v.strip() or len(v) > limit:
-        raise WorkpaperError(f"Form 8825 {label} needs an entry.")
+        raise guided("Form 8825", label,
+            f"Form 8825 {label} needs an entry.",
+            "Enter " + label + " within the allowed length.")
     return v.strip()
 
 
 def calculate(q, expected_digest):
     """Return the per-property lines 2a-19, lines 20a-23, pages, activity statement and review flags."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
-        raise WorkpaperError("Form 8825 input changed after review.")
+        raise guided("Form 8825", "Review digest",
+            "Form 8825 input changed after review.",
+            "Review the changed input again and recompute its digest.")
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
     if q["tax_year"] != 2025:
-        raise WorkpaperError("Form 8825 (Rev. December 2025) is supported for tax year 2025 only.")
+        raise guided("Form 8825", "Tax year",
+            "Form 8825 (Rev. December 2025) is supported for tax year 2025 only.",
+            "Use tax_year 2025.")
     if q["filer"] not in ("partnership", "s_corporation"):
-        raise WorkpaperError("Form 8825 is filed by a partnership or an S corporation.")
+        raise guided("Form 8825", "Filer",
+            "Form 8825 is filed by a partnership or an S corporation.",
+            "Set the filer to a partnership or an S corporation.")
     if type(q["schedule_m3_required"]) is not bool:
-        raise WorkpaperError("Form 8825 needs whether the filer has a Schedule M-3 filing requirement.")
+        raise guided("Form 8825", "Schedule M-3 requirement",
+            "Form 8825 needs whether the filer has a Schedule M-3 filing requirement.",
+            "Answer true or false for the Schedule M-3 filing requirement.")
     m3 = q["schedule_m3_required"]
     props, seen, review, activities = [], set(), [], {}
     for p in rows(q["properties"], 2000):
         shape(p, PROPERTY)
         pid = ident(p["property_id"])
         if pid in seen:
-            raise WorkpaperError("Form 8825 lists a property twice.")
+            raise guided("Form 8825", "Line 1",
+                "Form 8825 lists a property twice.",
+                "List each property once.")
         seen.add(pid)
         act = ident(p["activity_id"])
         if type(p["type_code"]) is not int or p["type_code"] not in TYPE_CODES:
-            raise WorkpaperError("Form 8825 line 1(b) type is code 1 through 8.")
+            raise guided("Form 8825", "Line 1(b)",
+                "Form 8825 line 1(b) type is code 1 through 8.",
+                "Enter a type code from 1 through 8.")
         desc = None
         if p["type_code"] == 8:
             desc = _text(p["type_description"], "type 8 'Other' description")
         elif p["type_description"] is not None:
-            raise WorkpaperError("Form 8825 line 1(b) description is entered only for type 8 'Other'.")
+            raise guided("Form 8825", "Line 1(b)",
+                "Form 8825 line 1(b) description is entered only for type 8 'Other'.",
+                "Remove the description, or use type 8.")
         code_c = p["other_information_code"]
         if code_c == "E":
-            raise WorkpaperError("Form 8825 line 1(c) code E is reserved for future use.")
+            raise guided("Form 8825", "Line 1(c)",
+                "Form 8825 line 1(c) code E is reserved for future use.",
+                "Choose a code other than E.")
         if code_c is not None and code_c not in OTHER_CODES:
-            raise WorkpaperError("Form 8825 line 1(c) is code A through I.")
+            raise guided("Form 8825", "Line 1(c)",
+                "Form 8825 line 1(c) is code A through I.",
+                "Enter a code from A through I.")
         if m3 and code_c is None:
-            raise WorkpaperError("Form 8825 line 1(c) is required for a filer with a Schedule M-3 filing requirement.")
+            raise guided("Form 8825", "Line 1(c)",
+                "Form 8825 line 1(c) is required for a filer with a Schedule M-3 filing requirement.",
+                "Enter the line 1(c) code for this property.")
         fair, personal = _days(p["fair_rental_days"], "fair rental days"), _days(p["personal_use_days"],
                                                                                  "personal-use days")
         if fair + personal > 366:
-            raise WorkpaperError("Form 8825 fair rental and personal-use days cannot exceed the year.")
+            raise guided("Form 8825", "Line 2",
+                "Form 8825 fair rental and personal-use days cannot exceed the year.",
+                "Lower the fair rental or personal-use days to fit within the year.")
         a = p["amounts"]
         shape(a, INCOME + EXPENSES)
         n = {k: cents(a[k]) for k in INCOME + EXPENSES}
         if n["15"] or n["16"]:
-            raise WorkpaperError("Form 8825 lines 15 and 16 are reserved for future use.")
+            raise guided("Form 8825", "Lines 15 and 16",
+                "Form 8825 lines 15 and 16 are reserved for future use.",
+                "Leave lines 15 and 16 empty.")
         sched_a = None
         if m3:
             sched_a = []
@@ -126,11 +154,15 @@ def calculate(q, expected_digest):
                 sched_a.append({"description": _text(r["description"], "Schedule A description"),
                                 "amount": cents(r["amount"])})
             if sum(r["amount"] for r in sched_a) != n["17"]:
-                raise WorkpaperError("Form 8825 line 17 must equal the property's Schedule A (Form 8825) total.")
+                raise guided("Form 8825", "Line 17",
+                    "Form 8825 line 17 must equal the property's Schedule A (Form 8825) total.",
+                    "Make line 17 equal the Schedule A total for this property.")
             sched_a = [dict(r, amount=usd(r["amount"])) for r in sched_a]
         elif p["schedule_a"] is not None:
-            raise WorkpaperError("Schedule A (Form 8825) is completed only by a filer with a Schedule M-3 "
-                                 "filing requirement; others enter all other deductions on line 17.")
+            raise guided("Form 8825", "Schedule A (Form 8825)",
+                "Schedule A (Form 8825) is completed only by a filer with a Schedule M-3 "
+                                 "filing requirement; others enter all other deductions on line 17.",
+                "Remove Schedule A and enter the other deductions on line 17.")
         n["2c"] = n["2a"] + n["2b"]
         n["18"] = sum(n[k] for k in EXPENSES)
         n["19"] = n["2c"] - n["18"]
@@ -147,13 +179,17 @@ def calculate(q, expected_digest):
                       "fair_rental_days": fair, "personal_use_days": personal, "schedule_a": sched_a,
                       "lines": {k: usd(v) for k, v in n.items()}, "_n": n})
     if not props:
-        raise WorkpaperError("Form 8825 needs at least one rental real estate property.")
+        raise guided("Form 8825", "Line 1",
+            "Form 8825 needs at least one rental real estate property.",
+            "Add at least one rental real estate property.")
     line21 = 0
     for g in rows(q["form_4797_gains"], 500):
         shape(g, ("activity_id", "amount"))
         act = ident(g["activity_id"])
         if act not in activities:
-            raise WorkpaperError("Form 8825 line 21 gain must belong to a listed rental real estate activity.")
+            raise guided("Form 8825", "Line 21",
+                "Form 8825 line 21 gain must belong to a listed rental real estate activity.",
+                "Assign the gain to a listed rental real estate activity.")
         amt = cents(g["amount"], signed=True)
         line21 += amt
         activities[act] += amt
@@ -162,7 +198,9 @@ def calculate(q, expected_digest):
         shape(s, ("name", "ein", "activity_id", "amount"))
         ein = s["ein"]
         if type(ein) is not str or not EIN.fullmatch(ein):
-            raise WorkpaperError("Form 8825 line 22b needs each partnership, estate or trust's EIN (NN-NNNNNNN).")
+            raise guided("Form 8825", "Line 22b",
+                "Form 8825 line 22b needs each partnership, estate or trust's EIN (NN-NNNNNNN).",
+                "Enter each entity's EIN as NN-NNNNNNN.")
         act = ident(s["activity_id"])
         amt = cents(s["amount"], signed=True)
         line22 += amt
@@ -173,7 +211,9 @@ def calculate(q, expected_digest):
     l20b = sum(p["_n"]["18"] for p in props)
     l23 = l20a - l20b + line21 + line22
     if sum(activities.values()) != l23:
-        raise WorkpaperError("Form 8825 activity statement does not add up to line 23.")
+        raise guided("Form 8825", "Line 23",
+            "Form 8825 activity statement does not add up to line 23.",
+            "Correct the activity statement rows so they add up to line 23.")
     for p in props:
         del p["_n"]
     pages = [props[i:i + PER_PAGE] for i in range(0, len(props), PER_PAGE)]

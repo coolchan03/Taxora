@@ -37,6 +37,13 @@ Part I line 11 and line 30(d) must equal page 1 line 28 (form notes). Each row m
 (a) + (b) + (c) = (d), as every worked example in i1120sm3 2025 does (Part III line 28: 6,000 +
 3,000 = 9,000; line 26: 5,000 + (5,000) = 0), and line 28 ("Other items with no differences")
 must carry nothing in columns (b) and (c).
+Form 4562 Part VI amortization and Part V Section C (`form4562_amortization`, wired through
+`taxora/form4562_amortization.return_wiring`): Part VI line 44 goes on page 1 line 26 other
+deductions (2025 Instructions for Form 4562, page 19: line 44, "Other deductions or Other
+expenses"). The entered `page1.other_deductions` is the line 26 base without that amortization;
+the return adds line 44 to it, so the amount is never entered twice. Section C records whether
+Section B can be skipped for covered employee vehicles and changes no amount. Both inputs pin
+2025 sources, so tax year 2024 refuses them.
 `whole_dollars: true` follows i1120 2025 "Rounding Off to Whole Dollars": every amount on the
 return is in whole dollars or every amount uses cents. Schedule J lines 1a and 11c are rounded
 to the dollar (50 cents and over up), and any entered or computed amount left with cents is
@@ -46,21 +53,23 @@ The result is a review draft, never a filed return.
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.form1120_chain import compute as compute_page1
+from taxora.diagnostics import refuse
 from taxora.form1120_print import SCHEDULE_L_LINES
 from taxora.form2220 import Form2220Error, compute as compute_2220
-from taxora import form1120_interest, form1120_sources
+from taxora import form1120_interest, form1120_sources, form4562_amortization
 from taxora.form1120_schedule_k import ScheduleKError, compute as compute_schedule_k
 from taxora.money import money
 from taxora.schedule_m1 import reconcile as reconcile_m1
 from taxora.schedule_m2 import roll_forward as roll_m2
 from taxora.schedule_m3_draft import part1_line11 as m3_part1_line11
+from taxora import unsupported_forms
 from taxora.schedule_m3_part23 import COLUMNS as M3_COLUMNS, PART2_ROWS as M3_PART2_ROWS, \
     PART3_ROWS as M3_PART3_ROWS, part2_totals as m3_part2_totals
 
 ZERO = Decimal("0.00")
 M3_THRESHOLD = Decimal("10000000")
 ROOT = {"header", "page1", "schedule_l", "schedule_m1", "schedule_m2"}
-OPTIONAL = {"form_8990", "estimated_tax_penalty", "small_corporation", "whole_dollars", "schedule_m3", "form_2220", "sources", "schedule_k"}
+OPTIONAL = {"form_8990", "estimated_tax_penalty", "small_corporation", "whole_dollars", "schedule_m3", "form_2220", "sources", "schedule_k", "form4562_amortization"}
 PAYMENT_KINDS = {"overpayment_credit": "13", "estimated": "14", "extension_deposit": "17"}
 M3_PART1 = ("4a", "5a", "5b", "6a", "6b", "7a", "7b", "7c", "8", "9", "10a", "10b", "10c")
 SMALL_LIMIT = Decimal("250000")
@@ -156,16 +165,24 @@ def _form_2220(raw, result):
         raise ReturnError(str(exc)) from None
 
 
-def build(q):
-    out = _build(q)
-    out["schedule_k"] = _schedule_k(q, out) if "schedule_k" in q else None
+def build(q, *, tax_year=2025):
+    out = _build(q, tax_year=tax_year)
+    out["schedule_k"] = _schedule_k(q, out, tax_year=tax_year) if "schedule_k" in q else None
     if q.get("whole_dollars") is True:
         _check_whole(out)
     return out
 
 
-def _schedule_k(q, out):
+def _schedule_k(q, out, tax_year=2025):
     """Schedule K questions 1-12 and 14-31 tied to the return (taxora/form1120_schedule_k.py)."""
+    result = _schedule_k_compute(q, out)
+    seven = result["answers"].get("7") if type(result) is dict else None
+    if tax_year == 2025 and seven and seven.get("forms_5472"):
+        result["unverified_forms"] = [unsupported_forms.warning("5472", "Schedule K question 7")]
+    return result
+
+
+def _schedule_k_compute(q, out):
     page1 = q["page1"]
     carryover = None
     if "pre2018_nol_carryover" in page1 and "post2017_nol_carryover" in page1:
@@ -181,11 +198,24 @@ def _schedule_k(q, out):
         raise ReturnError(f"Schedule K: {exc}") from None
 
 
-def _build(q):
+def _build(q, *, tax_year=2025):
     """Build a Form 1120 review set from entered data. See the module docstring for the gates."""
+    if type(tax_year) is not int or tax_year not in (2024, 2025):
+        raise ReturnError("Form 1120 return set supports tax years 2024 and 2025.")
     if type(q) is not dict or not ROOT <= set(q) or set(q) - ROOT - OPTIONAL:
         raise ReturnError(f"The Form 1120 return input needs exactly: {', '.join(sorted(ROOT))} "
                           f"(and may give {', '.join(sorted(OPTIONAL))}).")
+    if tax_year == 2024:
+        for key, label in (("form_8990", "Form 8990 business interest limit"),
+                           ("form_2220", "Form 2220 estimated tax penalty worksheet"),
+                           ("schedule_m3", "Schedule M-3"),
+                           ("form4562_amortization", "Form 4562 Part VI/Section C amortization")):
+            if key in q:
+                raise ReturnError(f"{label} is not verified for tax year 2024.")
+        if "sources" in q:
+            if type(q["sources"]) is not dict or set(q["sources"]) - {"form_1125a", "form_1125e"}:
+                raise ReturnError("Only Form 1125-A and Form 1125-E sources are verified for tax year 2024 "
+                                  "(Form 4797, Schedule D, Form 4562 and the charitable limit are 2025-only).")
     head = q["header"]
     if type(head) is not dict or set(head) != {"name", "ein"} or \
             any(type(head[k]) is not str or not head[k].strip() for k in head):
@@ -201,6 +231,16 @@ def _build(q):
         if type(sj) is not dict:
             raise ReturnError("Form 1120 page 1: Reviewed Schedule J inputs must be an object.")
         page1_in["schedule_j_inputs"] = dict(sj, whole_dollars=True)
+    extras = None
+    if "form4562_amortization" in q:
+        try:
+            extras = form4562_amortization.return_wiring(q["form4562_amortization"], tax_year=tax_year)
+        except ValueError as exc:
+            raise ReturnError(f"Form 4562 amortization: {exc}") from None
+        line44 = money(extras["line44"])
+        if line44 != ZERO:
+            base = _amount("line 26 other deductions", page1_in.get("other_deductions", "0.00"))
+            page1_in["other_deductions"] = f"{base + line44:.2f}"
     sources = None
     form8990 = None
 
@@ -210,7 +250,7 @@ def _build(q):
             page_in, found = form1120_sources.apply(page_in, q["sources"])
         if not schedule_j:
             page_in = {k: v for k, v in page_in.items() if k != "schedule_j_inputs"}
-        figured = compute_page1(**page_in)
+        figured = compute_page1(tax_year=tax_year, **page_in)
         if found is not None:
             form1120_sources.check(figured, found)
         return figured, found
@@ -218,7 +258,8 @@ def _build(q):
     try:
         if "form_8990" in q:
             if "interest_expense" in page1_in:
-                raise ValueError("Line 18 interest is figured from form_8990; don't enter interest_expense too.")
+                raise refuse("Form 1120", "18", "Line 18 interest is figured from form_8990; don't enter interest_expense too.",
+                             "Remove interest_expense from the page 1 inputs, or remove form_8990 if line 18 should be entered directly.")
             first_in = dict(page1_in)
             if first_in.get("nol_deduction") is not None and "post2017_nol_carryover" not in first_in:
                 # Line 29a entered without vintages: figure it on each page as a post-2017 carryover.
@@ -264,7 +305,9 @@ def _build(q):
             raise ReturnError(f"Schedules L, M-1 and M-2 are required: total receipts ({total_receipts}) and "
                               f"total assets ({item_d}) must both be less than $250,000 to answer "
                               f"Schedule K question 13 \"Yes\".")
-        return {"page1": _page1(result), "form_2220": form2220, "form_8990": form8990, "sources": sources, "schedule_j": result["schedule_j"],
+        return {"page1": _page1(result), "form_2220": form2220, "form_8990": form8990, "sources": sources,
+                "form4562_amortization": extras, "schedule_j": result["schedule_j"],
+                "form_1118": result.get("form_1118"),
                 "schedule_c": result["schedule_c"], "schedule_l": None, "schedule_m1": None,
                 "schedule_m2": None, "item_d": item_d, "schedule_m3_required": False, "schedule_m3": None,
                 "schedule_k_13": {"total_receipts": total_receipts, "total_assets_end": item_d,
@@ -281,6 +324,9 @@ def _build(q):
     item_d = sched_l["ending"]["15"]
     open_items = []
     m3_required = item_d >= M3_THRESHOLD
+    if tax_year == 2024 and m3_required:
+        raise ReturnError("Total assets are $10 million or more: 2024 Schedule M-3 is not built, so the "
+                          "2024 return is refused rather than leaving Schedule M-1 in its place.")
     m1_raw = q["schedule_m1"]
     m3_raw = q.get("schedule_m3")
     if m3_required or m3_raw is not None:
@@ -323,7 +369,9 @@ def _build(q):
            "distributions": (money(m2_in["cash_distributions"]) + money(m2_in["property_distributions"]))
            if small_yes else None}
     return {"page1": _page1(result), "form_2220": form2220, "form_8990": form8990, "sources": sources,
-            "schedule_j": result["schedule_j"], "schedule_c": result["schedule_c"],
+            "form4562_amortization": extras,
+            "schedule_j": result["schedule_j"], "form_1118": result.get("form_1118"),
+            "schedule_c": result["schedule_c"],
             "schedule_l": sched_l, "schedule_m1": m1, "schedule_m2": m2, "item_d": item_d,
             "schedule_m3_required": m3_required, "schedule_m3": m3, "schedule_k_13": k13,
             "open_items": open_items,
@@ -378,7 +426,7 @@ def _schedule_m3(raw, line28):
 
 def _page1(result):
     return {k: v for k, v in result.items()
-            if k not in ("schedule_j", "schedule_c", "form_8993", "form_8611", "payments")}
+            if k not in ("schedule_j", "schedule_c", "form_8993", "form_8611", "form_1118", "payments")}
 
 
 def _check_whole(out):

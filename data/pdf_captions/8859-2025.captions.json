@@ -1,0 +1,17 @@
+{
+ "captions": {
+  "p1:1": "Credit carryforward from 2024. Enter the amount from line 4 of your 2024 Form 8859",
+  "p1:2": "Limitation based on tax liability. Enter the amount from the Tax Liability Limit Worksheet in the instructions below",
+  "p1:3": "Current year credit. Enter the smaller of line 1 or line 2 here. Include this amount on Schedule 3 (Form 1040), line 6h. See your tax return instructions",
+  "p1:4": "Credit carryforward to 2026. Subtract line 3 from line 1",
+  "p1:w1": "Name(s) shown on return",
+  "p1:w2": "Your social security number",
+  "p1:w3": "Tax Liability Limit Worksheet—Line 2. 1. Enter the tax liability before the application of credits from your 2025 income tax return (Form 1040, 1040-S R, or 1040-N R, line 18)",
+  "p1:w4": "2. Enter the total of the following credit(s)/adjustment(s) if you are taking the credit(s)/adjustment(s) on your ... See the instructions for your 2025 income tax return",
+  "p1:w5": "3. Subtract line 2 from line 1. Enter this amount on Form 8859, line 2. If zero or less, enter 0 here and on Form 8859, lines 2 and 3"
+ },
+ "form": "8859",
+ "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",
+ "sha256": "7d97367bf8948c9c6d02042c216f3298b42e39ce8b735d017bc46b5ec32fa04f",
+ "year": 2025
+}

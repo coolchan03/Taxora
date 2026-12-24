@@ -1,0 +1,74 @@
+{
+ "form": "8859",
+ "inventory": [
+  {
+   "field": "topmostSubform[0].Page1[0].f1_1[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_2[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_3[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_4[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_5[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_6[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Col1[0].Line1[0].f1_7[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Col2[0].Line2[0].f1_8[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Col2[0].Line3[0].f1_9[0]",
+   "page": 1,
+   "type": "/Tx"
+  }
+ ],
+ "mapped": {
+  "p1:1": "topmostSubform[0].Page1[0].f1_3[0]",
+  "p1:2": "topmostSubform[0].Page1[0].f1_4[0]",
+  "p1:3": "topmostSubform[0].Page1[0].f1_5[0]",
+  "p1:4": "topmostSubform[0].Page1[0].f1_6[0]",
+  "p1:w1": "topmostSubform[0].Page1[0].f1_1[0]",
+  "p1:w2": "topmostSubform[0].Page1[0].f1_2[0]",
+  "p1:w3": "topmostSubform[0].Page1[0].Col1[0].Line1[0].f1_7[0]",
+  "p1:w4": "topmostSubform[0].Page1[0].Col2[0].Line2[0].f1_8[0]",
+  "p1:w5": "topmostSubform[0].Page1[0].Col2[0].Line3[0].f1_9[0]"
+ },
+ "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",
+ "refused": [],
+ "review": {
+  "note": "rendered pages looked at 2026-12-23 (scripts/render_map.py); printed lines and cells checked against the page",
+  "pages": [
+   1
+  ],
+  "status": "visually_checked"
+ },
+ "sha256": "7d97367bf8948c9c6d02042c216f3298b42e39ce8b735d017bc46b5ec32fa04f",
+ "source": "https://www.irs.gov/pub/irs-prior/f8859--2025.pdf",
+ "text_lines": [],
+ "year": 2025
+}

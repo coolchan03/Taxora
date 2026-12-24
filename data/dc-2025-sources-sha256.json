@@ -1,0 +1,53 @@
+{
+  "note": "DC Office of Tax and Revenue 2025 D-40 booklet (otr.cfo.dc.gov) fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "2025_D40_Book_082026_v1.pdf",
+      "url": "https://otr.cfo.dc.gov/sites/default/files/dc/sites/otr/publication/attachments/2025_D40_Book_082026_v1.pdf",
+      "bytes": 8200629,
+      "sha256": "6c1df426c2a6b4cdbe5182f7b83b3f9c0cf31011ce177f1ce404ed566d1754d0"
+    },
+    {
+      "file": "D20book.pdf",
+      "url": "https://otr.cfo.dc.gov/sites/default/files/dc/sites/otr/publication/attachments/2025_D-20_Book_Final_wLinks_02272026.pdf",
+      "bytes": 6794061,
+      "sha256": "b25b70e8ba15870bd26b26cc30cb3c2ae478b3341d0463b9782e01da22e84996"
+    },
+    {
+      "file": "D30book.pdf",
+      "url": "https://otr.cfo.dc.gov/sites/default/files/dc/sites/otr/publication/attachments/2025_D30_Book_Final_wLinks_02232026.pdf",
+      "bytes": 8259736,
+      "sha256": "e3b1689366b02b7c68245fb935012e7788a41e970fabab31d08d8ae27763b90b"
+    },
+    {
+      "file": "D65form.pdf",
+      "url": "https://otr.cfo.dc.gov/sites/default/files/dc/sites/otr/publication/attachments/2025_D-65_Form_0002_02232026.pdf",
+      "bytes": 433864,
+      "sha256": "ad45db23c8011dfa38d4aefa35ab9894c87d46f2984eeca99d131424d4ae92bd"
+    },
+    {
+      "file": "D65book.pdf",
+      "url": "https://otr.cfo.dc.gov/sites/default/files/dc/sites/otr/publication/attachments/2025_D-65_Book_Final_wLinks_02232026.pdf",
+      "bytes": 1282695,
+      "sha256": "dc1e45ef599e163e1c02ff9ada5d65fc9d70f3003f383ba549b3b700e1f0304a"
+    },
+    {
+      "file": "D40Bform.pdf",
+      "url": "https://otr.cfo.dc.gov/sites/default/files/dc/sites/otr/publication/attachments/2025_D40B_Form_012026.pdf",
+      "bytes": 352850,
+      "sha256": "1cc5bc24e49ef84e3473944103bf8b247986f219957c8e3673e8cd98ef3da7d7"
+    },
+    {
+      "file": "2025_D41b.pdf",
+      "url": "https://otr.cfo.dc.gov/sites/default/files/dc/sites/otr/publication/attachments/2025_D41_Form_02232026.pdf",
+      "bytes": 222333,
+      "sha256": "75922784ee3cc780898b7e1ede51ed95d4b205c046e7aef1a84be35360bbbaa6"
+    },
+    {
+      "file": "2025_D41_Book.pdf",
+      "url": "https://otr.cfo.dc.gov/sites/default/files/dc/sites/otr/publication/attachments/2025_D41_Book_Final_wLinks_02232026.pdf",
+      "bytes": 1930512,
+      "sha256": "5a843457cc58b3e41a0b2956ef5db12cdc56be38e4a47fb7857fe54c10fef9a6"
+    }
+  ]
+}

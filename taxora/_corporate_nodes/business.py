@@ -2,10 +2,12 @@
 Inputs must be classified and reviewed before calling; no inferred deductions.
 """
 from .common import *
-IRS={2025:{'1065':'https://www.irs.gov/instructions/i1065','1120-S':'https://www.irs.gov/instructions/i1120s','1120':'https://www.irs.gov/instructions/i1120','1120-H':'https://www.irs.gov/instructions/i1120h'}}
+IRS={2024:{'1065':'https://www.irs.gov/pub/irs-prior/i1065--2024.pdf','1120-S':'https://www.irs.gov/pub/irs-prior/i1120s--2024.pdf','1120':'https://www.irs.gov/pub/irs-prior/i1120--2024.pdf','1120-H':'https://www.irs.gov/pub/irs-prior/i1120h--2024.pdf'},2025:{'1065':'https://www.irs.gov/instructions/i1065','1120-S':'https://www.irs.gov/instructions/i1120s','1120':'https://www.irs.gov/instructions/i1120','1120-H':'https://www.irs.gov/instructions/i1120h'}}
 
 def ordinary_income(year, form, inputs):
-    require_year(year,(2025,))
+    # Ordinary-income arithmetic (sales less returns, COGS, expenses) is the same
+    # printed page 1 line 23 formula for the reviewed 2024 and 2025 forms.
+    require_year(year,(2024,2025))
     if form not in ('1065','1120-S','1120'):
         raise Unsupported('Unsupported ordinary-income form')
     shape(inputs, ['gross_receipts','returns_allowances','cogs','other_ordinary_income','wages','officer_compensation','guaranteed_payments','other_deductible_expenses','tax_depreciation','classified_and_reviewed'])

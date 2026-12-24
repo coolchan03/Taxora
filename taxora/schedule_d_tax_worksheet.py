@@ -7,6 +7,10 @@ $394,600 MFJ/QSS; line 26 $533,400 single, $300,000 MFS, $600,050 MFJ/QSS, $566,
 Lines 44 and 46 use the 2025 Tax Table under $100,000 and the Tax Computation Worksheet above it
 (taxora/individual_regular_tax.ordinary_tax).
 
+tax_year=2024 (i1040sd--2024.pdf, pinned): the same 47 lines with line 15 $47,025 single/MFS,
+$94,050 MFJ/QSS, $63,000 HOH; line 19 $191,950 single/MFS/HOH, $383,900 MFJ/QSS; line 26 $518,900
+single, $291,850 MFS, $583,750 MFJ/QSS, $551,350 HOH; lines 44 and 46 use the 2024 table.
+
 Use it when Schedule D line 18 (28% rate gain) or line 19 (unrecaptured section 1250 gain) is more
 than zero and lines 15 and 16 are gains, or when Form 4952 line 4g has an amount. Otherwise the
 Qualified Dividends and Capital Gain Tax Worksheet applies (individual_regular_tax.preferential_tax).
@@ -15,23 +19,33 @@ Form 2555 filers (Foreign Earned Income Tax Worksheet) are refused. Calculation 
 """
 from __future__ import annotations
 
-from .individual_payroll import WorkpaperError, rate, usd
+from .individual_payroll import WorkpaperError, rate, usd, guided
 from .individual_regular_tax import ordinary_tax, status_check
 
 LINE15 = {"single": 4835000, "mfs": 4835000, "mfj": 9670000, "qss": 9670000, "hoh": 6475000}
 LINE19 = {"single": 19730000, "mfs": 19730000, "mfj": 39460000, "qss": 39460000, "hoh": 19730000}
 LINE26 = {"single": 53340000, "mfs": 30000000, "mfj": 60005000, "qss": 60005000, "hoh": 56670000}
+THRESHOLDS = {
+    2025: (LINE15, LINE19, LINE26),
+    2024: ({"single": 4702500, "mfs": 4702500, "mfj": 9405000, "qss": 9405000, "hoh": 6300000},
+           {"single": 19195000, "mfs": 19195000, "mfj": 38390000, "qss": 38390000, "hoh": 19195000},
+           {"single": 51890000, "mfs": 29185000, "mfj": 58375000, "qss": 58375000, "hoh": 55135000}),
+}
 
 
 def need(ok, msg):
     if not ok:
-        raise WorkpaperError(msg)
+        raise guided("Schedule D (Form 1040)", "Tax Worksheet",
+            msg,
+            "Correct the worksheet input this message names, then recompute.")
 
 
 def schedule_d_tax(taxable, qualified_dividends, sd15, sd16, sd18, sd19, status,
-                   f4952_4g=0, f4952_4e=0, form_2555=False):
+                   f4952_4g=0, f4952_4e=0, form_2555=False, tax_year=2025):
     """Return (Form 1040 line 16 tax in cents, worksheet trace)."""
     status_check(status)
+    need(tax_year in THRESHOLDS, "The Schedule D Tax Worksheet is built for 2024 and 2025.")
+    line15_top, line19_top, line26_top = THRESHOLDS[tax_year]
     need(not form_2555, "Form 2555 filers need the Foreign Earned Income Tax Worksheet, not built.")
     for v in (taxable, qualified_dividends, sd15, sd16, sd18, sd19, f4952_4g, f4952_4e):
         need(type(v) is int, "Exact integer cents required.")
@@ -56,11 +70,11 @@ def schedule_d_tax(taxable, qualified_dividends, sd15, sd16, sd18, sd19, status,
     l[12] = min(l[9], l[11])
     l[13] = l[10] - l[12]
     l[14] = max(0, l[1] - l[13])
-    l[15] = LINE15[status]
+    l[15] = line15_top[status]
     l[16] = min(l[1], l[15])
     l[17] = min(l[14], l[16])
     l[18] = max(0, l[1] - l[10])
-    l[19] = min(l[1], LINE19[status])
+    l[19] = min(l[1], line19_top[status])
     l[20] = min(l[14], l[19])
     l[21] = max(l[18], l[20])
     l[22] = l[16] - l[17]
@@ -73,7 +87,7 @@ def schedule_d_tax(taxable, qualified_dividends, sd15, sd16, sd18, sd19, status,
         l[23] = min(l[1], l[13])
         l[24] = l[22]
         l[25] = max(0, l[23] - l[24])
-        l[26] = LINE26[status]
+        l[26] = line26_top[status]
         l[27] = min(l[1], l[26])
         l[28] = l[21] + l[22]
         l[29] = max(0, l[27] - l[28])
@@ -101,9 +115,9 @@ def schedule_d_tax(taxable, qualified_dividends, sd15, sd16, sd18, sd19, status,
                 l[42] = l[1] - l[41]
                 need(l[42] >= 0, "Schedule D Tax Worksheet line 42 is negative; check lines 18 and 19.")
                 l[43] = rate(l[42], 28, 100)
-    l[44], trace44 = ordinary_tax(l[21], status)
+    l[44], trace44 = ordinary_tax(l[21], status, tax_year)
     l[45] = l[31] + l[34] + l[40] + l[43] + l[44]
-    l[46], trace46 = ordinary_tax(l[1], status)
+    l[46], trace46 = ordinary_tax(l[1], status, tax_year)
     l[47] = min(l[45], l[46])
     lines = {str(k): usd(v) for k, v in l.items() if k not in skipped}
     return l[47], {"method": "schedule_d_tax_worksheet", "line_candidates": lines,
@@ -111,4 +125,4 @@ def schedule_d_tax(taxable, qualified_dividends, sd15, sd16, sd18, sd19, status,
                    "rate_buckets": {"zero": usd(l[22]), "fifteen": usd(l[30]), "twenty": usd(l[33]),
                                     "twenty_five": usd(l[39]), "twenty_eight": usd(l[42])},
                    "line44_trace": trace44, "line46_trace": trace46, "ordinary_tax_ceiling_used": l[46] < l[45],
-                   "source": "https://www.irs.gov/pub/irs-prior/i1040sd--2025.pdf"}
+                   "source": f"https://www.irs.gov/pub/irs-prior/i1040sd--{tax_year}.pdf"}

@@ -1,0 +1,71 @@
+{
+  "note": "Colorado DOR 2025 DR 0104 sources fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "DR0104_2025.pdf",
+      "url": "https://tax.colorado.gov/sites/tax/files/documents/DR0104_2025.pdf",
+      "bytes": 1072705,
+      "sha256": "6deb6c181848797505c80ffc351ee973778cbb834ba18ea7007f78fa26ecb49c"
+    },
+    {
+      "file": "Book104_2025.pdf",
+      "url": "https://tax.colorado.gov/sites/default/files/documents/Book104_2025.pdf",
+      "bytes": 1957689,
+      "sha256": "69c80c89118eccd21dc18e564237539e647c623a361a7f0beebed99ef5b0c7f8"
+    },
+    {
+      "file": "dr0104AD.pdf",
+      "url": "https://tax.colorado.gov/sites/tax/files/documents/DR0104AD_2025.pdf",
+      "bytes": 777897,
+      "sha256": "1b4430618a9df3f9d748b3e18bedc8ae3309abd1cf070475603ea5cdd1be38f2"
+    },
+    {
+      "file": "dr0104PN.pdf",
+      "url": "https://tax.colorado.gov/sites/tax/files/documents/DR0104PN_2025.pdf",
+      "bytes": 1205199,
+      "sha256": "caba6d564e48bac314ccd66f2981d189ee03f1990b00da377ed304e1b52c822d"
+    },
+    {
+      "file": "dr0104CR.pdf",
+      "url": "https://tax.colorado.gov/sites/tax/files/documents/DR0104CR_2025.pdf",
+      "bytes": 651596,
+      "sha256": "1e74d19593a456f92ecb3560f56a283d4fe0dc49402f555416e92eb778b86363"
+    },
+    {
+      "file": "dr0104AMT.pdf",
+      "url": "https://tax.colorado.gov/sites/tax/files/documents/DR0104AMT_2025.pdf",
+      "bytes": 414154,
+      "sha256": "73d9189d753e1a758acef66a186cc40bdfa3912a3ae1e084c7c3d667fba576f0"
+    },
+    {
+      "file": "dr0112.pdf",
+      "url": "https://tax.colorado.gov/sites/tax/files/documents/DR0112_2025.pdf",
+      "bytes": 307071,
+      "sha256": "60a7ea88b3e4002b87dc544f494b920b5c498f1381af5d79a11913bdbaa0da08"
+    },
+    {
+      "file": "dr0112RF.pdf",
+      "url": "https://tax.colorado.gov/sites/tax/files/documents/DR0112RF_2025.pdf",
+      "bytes": 175745,
+      "sha256": "4693ac04af95adcfb9cccf333969e2eeb360ca8dc5083e84c04623f3e173010d"
+    },
+    {
+      "file": "dr0106.pdf",
+      "url": "https://tax.colorado.gov/sites/tax/files/documents/DR0106_2025.pdf",
+      "bytes": 368559,
+      "sha256": "e2103abfe254441c4ea03adee5b69ffcf78a76ca905e348f8578e97bc98a5f63"
+    },
+    {
+      "file": "dr0106CR.pdf",
+      "url": "https://tax.colorado.gov/sites/tax/files/documents/DR0106CR_2025.pdf",
+      "bytes": 323897,
+      "sha256": "103d50a81d0db9a2044dce27269a6513e390e82b90045702ae29583f276da17e"
+    },
+    {
+      "file": "dr0106K.pdf",
+      "url": "https://tax.colorado.gov/sites/tax/files/documents/DR0106K_2025.pdf",
+      "bytes": 184435,
+      "sha256": "063c3dbc85341cb6a6c0e18f0b5f838c039407f9d66cfc32aae6eaade2faa20e"
+    }
+  ]
+}

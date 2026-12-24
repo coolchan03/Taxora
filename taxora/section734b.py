@@ -29,7 +29,7 @@ inputs. Cents are assigned by largest remainder; the regulation example rounds t
 from datetime import date
 from fractions import Fraction
 
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
 from .scorp_allocation import _allocate
 
 SOURCE = "26 USC 734(a), (b), (d)(1); 26 CFR 1.755-1(c)"
@@ -86,14 +86,20 @@ def _decrease(amount, items):
 def calculate(q, expected_digest):
     """Return the section 734(b) adjustment by class and by remaining property."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
-        raise WorkpaperError("Section 734(b) input changed after review.")
+        raise guided("Section 734(b) adjustment", "Review digest",
+            "Section 734(b) input changed after review.",
+            "Review the changed input again and recompute its digest.")
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
     if q["tax_year"] != 2025:
-        raise WorkpaperError("Section 734(b) workpaper supports tax year 2025 only.")
+        raise guided("Section 734(b) adjustment", "Tax year",
+            "Section 734(b) workpaper supports tax year 2025 only.",
+            "Use tax_year 2025.")
     if type(q["section_754_election"]) is not bool:
-        raise WorkpaperError("Say whether a section 754 election is in effect.")
+        raise guided("Section 734(b) adjustment", "Section 754 election",
+            "Say whether a section 754 election is in effect.",
+            "Set section_754_election to true or false.")
     d = q["distribution"]
     shape(d, DISTRIBUTION)
     distributee = ident(d["distributee"])
@@ -102,15 +108,23 @@ def calculate(q, expected_digest):
     except ValueError:
         when = None
     if when is None or when.isoformat() != d["date"] or when.year != 2025:
-        raise WorkpaperError("Section 734(b) distribution date must be a 2025 YYYY-MM-DD date.")
+        raise guided("Section 734(b) adjustment", "Distribution date",
+            "Section 734(b) distribution date must be a 2025 YYYY-MM-DD date.",
+            "Enter a 2025 date as YYYY-MM-DD.")
     if type(d["liquidating"]) is not bool:
-        raise WorkpaperError("Say whether the distribution liquidates the partner's interest.")
+        raise guided("Section 734(b) adjustment", "Liquidating",
+            "Say whether the distribution liquidates the partner's interest.",
+            "Set liquidating to true or false.")
     gain = cents(d["gain_recognized_731a1"])
     loss = cents(d["loss_recognized_731a2"])
     if loss and not d["liquidating"]:
-        raise WorkpaperError("Section 731(a)(2) loss arises only on a liquidating distribution.")
+        raise guided("Section 734(b) adjustment", "Loss recognized",
+            "Section 731(a)(2) loss arises only on a liquidating distribution.",
+            "Enter zero loss for a nonliquidating distribution, or correct liquidating.")
     if gain and loss:
-        raise WorkpaperError("One distribution can't produce both section 731(a)(1) gain and 731(a)(2) loss.")
+        raise guided("Section 734(b) adjustment", "Gain or loss recognized",
+            "One distribution can't produce both section 731(a)(1) gain and 731(a)(2) loss.",
+            "Enter either the gain or the loss, not both.")
     by_class = {"capital_gain": gain - loss, "ordinary_income": 0}
     reduction_b = 0
     seen = set()
@@ -118,15 +132,21 @@ def calculate(q, expected_digest):
         shape(p, DISTRIBUTED)
         aid = ident(p["asset_id"])
         if aid in seen:
-            raise WorkpaperError("Duplicate section 734(b) asset id.")
+            raise guided("Section 734(b) adjustment", "Distributed property",
+                "Duplicate section 734(b) asset id.",
+                "List each asset_id once.")
         seen.add(aid)
         if p["property_class"] not in CLASSES:
-            raise WorkpaperError("Section 755 property class must be capital_gain or ordinary_income.")
+            raise guided("Section 734(b) adjustment", "Property class",
+                "Section 755 property class must be capital_gain or ordinary_income.",
+                "Set property_class to capital_gain or ordinary_income.")
         diff = cents(p["partnership_basis"]) - cents(p["distributee_basis"])
         if diff < 0:
             if not d["liquidating"]:
-                raise WorkpaperError("A distributee's basis above the partnership's arises only under section 732(b); "
-                                     "review a nonliquidating distribution.")
+                raise guided("Section 734(b) adjustment", "Distributee basis",
+                    "A distributee's basis above the partnership's arises only under section 732(b); "
+                                     "review a nonliquidating distribution.",
+                    "Review the distributee's basis for this nonliquidating distribution.")
             reduction_b += -diff
         by_class[p["property_class"]] += diff
     substantial = loss + reduction_b > SUBSTANTIAL_CENTS
@@ -136,10 +156,14 @@ def calculate(q, expected_digest):
         shape(r, REMAINING)
         aid = ident(r["asset_id"])
         if aid in seen:
-            raise WorkpaperError("Duplicate section 734(b) asset id.")
+            raise guided("Section 734(b) adjustment", "Remaining property",
+                "Duplicate section 734(b) asset id.",
+                "List each asset_id once.")
         seen.add(aid)
         if r["property_class"] not in CLASSES:
-            raise WorkpaperError("Section 755 property class must be capital_gain or ordinary_income.")
+            raise guided("Section 734(b) adjustment", "Property class",
+                "Section 755 property class must be capital_gain or ordinary_income.",
+                "Set property_class to capital_gain or ordinary_income.")
         remaining[r["property_class"]].append({"asset_id": aid, "basis": cents(r["adjusted_basis"]),
                                                "fmv": cents(r["fair_market_value"])})
     allocation, carryover = [], {}

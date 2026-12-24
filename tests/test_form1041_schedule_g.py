@@ -8,7 +8,7 @@ i8960--2025.pdf lines 18a-21 and the QFT example ($216.60).
 import unittest
 from decimal import Decimal as D
 
-from taxora.form1041_schedule_g import compute, niit_trust, page1_lines_24_30, schedule_g
+from taxora.form1041_schedule_g import compute, niit_esbt, niit_trust, page1_lines_24_30, schedule_g
 from tests.test_form1041_chain import PAGE1_BASE
 
 ZERO = "0.00"
@@ -69,6 +69,61 @@ class Form8960TrustTests(unittest.TestCase):
             niit_trust(nii="-1", deductions_18b="0", agi="1")
         with self.assertRaisesRegex(ValueError, "19a"):
             niit_trust(nii="1", deductions_18b="0", agi=None)
+
+
+class EsbtNiitTests(unittest.TestCase):
+    def esbt(self, **kw):
+        args = dict(non_s_line8="80000", s_portion_nii="20000", deductions_line11="5000",
+                    non_s_agi="60000", s_portion_net_income="25000", deductions_18b="10000",
+                    reviewed=True)
+        args.update(kw)
+        return niit_esbt(**args)
+
+    def test_esbt_combines_non_s_and_s_portion(self):
+        # i8960 2025 ESBT steps: line 8 = 80,000 + 20,000; line 12 = 100,000 - 5,000;
+        # 18c = 95,000 - 10,000; 19a = 60,000 + 25,000; 19c = 85,000 - 15,650 = 69,350;
+        # line 20 = 69,350; 3.8% = 2,635.30.
+        r = self.esbt()
+        self.assertEqual((r["8"], r["11"], r["12"], r["18a"], r["18b"], r["18c"]),
+                         (D("100000.00"), D("5000.00"), D("95000.00"), D("95000.00"),
+                          D("10000.00"), D("85000.00")))
+        self.assertEqual((r["19a"], r["19b"], r["19c"], r["20"], r["21"]),
+                         (D("85000.00"), D("15650.00"), D("69350.00"), D("69350.00"),
+                          D("2635.30")))
+
+    def test_s_portion_loss_and_zero_floor(self):
+        # S portion loss of 10,000 takes AGI to 10,000, below the 15,650 threshold: no NIIT.
+        r = self.esbt(non_s_line8="10000", s_portion_nii="-2000", deductions_line11="500",
+                      non_s_agi="20000", s_portion_net_income="-10000")
+        self.assertEqual((r["12"], r["19a"], r["19c"], r["21"]),
+                         (D("7500.00"), D("10000.00"), D("0.00"), D("0.00")))
+        # A negative combined line 8 floors line 12 and line 20 at zero.
+        r = self.esbt(non_s_line8="1000", s_portion_nii="-5000", deductions_line11="0",
+                      non_s_agi="50000", s_portion_net_income="25000")
+        self.assertEqual((r["8"], r["12"], r["18a"], r["18c"], r["21"]),
+                         (D("-4000.00"), D("0.00"), D("0.00"), D("0.00"), D("0.00")))
+
+    def test_refusals_and_schedule_g_route(self):
+        with self.assertRaisesRegex(ValueError, "reviewed"):
+            self.esbt(reviewed=False)
+        for kw in (dict(non_s_line8="-1"), dict(deductions_line11="-1"),
+                   dict(deductions_18b="-1"), dict(s_portion_nii=None)):
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                self.esbt(**kw)
+        p1 = part1()
+        del p1["5"]
+        g = schedule_g(part1=p1, part2=part2(),
+                       form8960_esbt=dict(non_s_line8="80000", s_portion_nii="20000",
+                                          deductions_line11="5000", non_s_agi="60000",
+                                          s_portion_net_income="25000", deductions_18b="10000",
+                                          reviewed=True))
+        self.assertEqual((g["5"], g["9"], g["form8960"]["21"]),
+                         (D("2635.30"), D("2635.30"), D("2635.30")))
+        with self.assertRaisesRegex(ValueError, "not both"):
+            schedule_g(part1=part1(), part2=part2(), form8960=dict(nii="1", deductions_18b="0", agi="1"),
+                       form8960_esbt=dict(non_s_line8="1", s_portion_nii="0", deductions_line11="0",
+                                          non_s_agi="1", s_portion_net_income="0",
+                                          deductions_18b="0", reviewed=True))
 
 
 class ScheduleGTests(unittest.TestCase):

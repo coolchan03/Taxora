@@ -114,11 +114,31 @@ class PartThree(unittest.TestCase):
         self.assertEqual(r["54"], D("0.00"))
         self.assertNotIn("49", r)
 
-    def test_esbt_refused(self):
-        p1 = part_i(line1="1")
-        with self.assertRaisesRegex(ValueError, "ESBT"):
+    def test_esbt_s_portion_schedule_i(self):
+        # S portion: no Part II. Line 27 = 110,000 -> line 49 = 110,000 - 28,825 = 81,175 (the
+        # 25% phase-out of 7,500 is 1,875); line 50 = 26% = 21,105.50; line 53 = 3,700 (ESBT
+        # line 14a); line 54 = 17,405.50.
+        p1 = part_i(line1="110000")
+        r = schedule_i(part_i_result=p1, schedule_g_1a="3700", esbt=True)
+        self.assertEqual((r["24"], r["25"], r["27"], r["49"]),
+                         (D("0.00"), D("0.00"), D("110000.00"), D("81175.00")))
+        self.assertEqual((r["50"], r["53"], r["54"]),
+                         (D("21105.50"), D("3700.00"), D("17405.50")))
+
+    def test_esbt_refusals(self):
+        p1 = part_i(line1="110000")
+        with self.assertRaisesRegex(ValueError, "Part II"):
             schedule_i(part_i_result=p1, part_ii_result=no_distribution_part_ii(p1),
                        schedule_g_1a="0", esbt=True)
+        with self.assertRaisesRegex(ValueError, "Part IV"):
+            schedule_i(part_i_result=p1, schedule_g_1a="0", esbt=True,
+                       capital_gain_rates=dict(line56="0", line57="0", line63="0", line70="0"))
+        with self.assertRaisesRegex(ValueError, "estate tax deduction"):
+            schedule_i(part_i_result=p1, estate_tax_deduction="1", schedule_g_1a="0", esbt=True)
+
+    def test_non_esbt_requires_part_ii(self):
+        with self.assertRaisesRegex(ValueError, "Part II"):
+            schedule_i(part_i_result=part_i(line1="1"), schedule_g_1a="0")
 
 
 class PartFour(unittest.TestCase):

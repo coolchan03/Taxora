@@ -1,0 +1,65 @@
+"""Hand-checked synthetic tests for Form 706-GS(D-1) (2025)."""
+import unittest
+from decimal import Decimal
+
+from taxora.diagnostics import DiagnosticError
+from taxora.form706_gs_d1 import inclusion_ratio_from_fraction, notification
+
+D = Decimal
+
+
+def item(**kw):
+    base = {"description": "Synthetic cash", "date": "2025-03-01", "value": "10000.00",
+            "inclusion_ratio": "0.250"}
+    base.update(kw)
+    return base
+
+
+class D1Tests(unittest.TestCase):
+    def test_columns_and_totals(self):
+        out = notification(items=[item(), item(value="20000.00", inclusion_ratio="0.330")],
+                           reviewed=True)
+        self.assertEqual([r["a"] for r in out["items"]], [1, 2])
+        self.assertEqual(out["items"][0]["f"], D("2500.00"))
+        self.assertEqual(out["items"][1]["f"], D("6600.00"))
+        self.assertEqual(out["total_tentative_transfer"], D("9100.00"))
+        self.assertEqual(out["total_value"], D("30000.00"))
+        self.assertEqual(out["attachments"], [])
+
+    def test_fraction(self):
+        # 1,000,000 / (3,100,000 - 100,000) = 0.3333 -> 0.333; ratio 0.667
+        ratio = inclusion_ratio_from_fraction(exemption_allocated="1000000",
+                                              value_transferred="3100000",
+                                              death_taxes_recovered="100000")
+        self.assertEqual(ratio, D("0.667"))
+        it = item(value="1000.01")
+        del it["inclusion_ratio"]
+        it["fraction"] = {"exemption_allocated": "1000000", "value_transferred": "3000000"}
+        out = notification(items=[it], reviewed=True)
+        self.assertEqual(out["items"][0]["f"], D("667.01"))  # 1000.01 x 0.667 = 667.00667
+
+    def test_zero_ratio_still_reported_and_attachments(self):
+        out = notification(items=[item(inclusion_ratio="0.000")], reviewed=True,
+                           nonexplicit_trust=True, contributions_not_included=True,
+                           deemed_allocation=True)
+        self.assertEqual(out["items"][0]["f"], D("0.00"))
+        self.assertEqual(len(out["attachments"]), 2)
+        self.assertTrue(out["answers"]["7"])
+
+    def test_refusals(self):
+        for kw in ({"items": []}, {"items": [item(date="2024-12-31")]},
+                   {"items": [item(inclusion_ratio="0.25")]}, {"items": [item(value="-1")]},
+                   {"items": [item(description=" ")]}, {"items": [item()], "reviewed": False}):
+            with self.subTest(kw=kw), self.assertRaises(DiagnosticError):
+                notification(**{"reviewed": True, **kw})
+        with self.assertRaises(DiagnosticError):
+            inclusion_ratio_from_fraction(exemption_allocated="2", value_transferred="1")
+        it = item()
+        del it["inclusion_ratio"]
+        it["fraction"] = {"exemption_allocated": "1", "value_transferred": "2"}
+        with self.assertRaises(DiagnosticError):
+            notification(items=[it], reviewed=True, contributed_since_last=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

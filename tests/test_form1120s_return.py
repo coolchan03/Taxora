@@ -127,6 +127,59 @@ def rebuild(q):
     return build(q)
 
 
+class Form4562And4797WiringTests(unittest.TestCase):
+    def test_section_c_reaches_return_text(self):
+        q = ats5()
+        q["form4562_amortization"] = {"section_c": {"answers": {"37": "No", "38": "Yes", "39": "No",
+                                                                    "40": "No", "41": "No"},
+                                                       "officer_or_owner_commuter": True}}
+        out = build(q)
+        self.assertEqual(out["form4562_amortization"]["section_c"]["exceptions"], ["38"])
+        self.assertTrue(out["form4562_amortization"]["section_c"]["section_b_required_for_officer_commuter"])
+        self.assertIn("Part V Section C exceptions: 38", out["text"])
+
+    def test_part_vi_line44_must_be_in_line20(self):
+        q = ats5()
+        q["form4562_amortization"] = {"part_vi": {"current_year": [
+            {"description": "Startup costs", "date_amortization_begins": "2025-07-01",
+             "amortizable_amount": "18000.00", "code_section": "195", "period_months": 180,
+             "percentage": None}]}}
+        with self.assertRaisesRegex(WorkpaperError, "Form 1120-S page 1"):
+            build(q)
+
+    def _part3(self, flag=False):
+        w = {"tax_year": 2025, "filer": "s_corporation", "source_id": "src-4797", "reviewed": True,
+             "properties": [{"property_id": "BLDG", "description": "Synthetic BLDG",
+                             "date_acquired": "2020-03-01", "date_sold": "2025-06-30", "section": "1250",
+                             "casualty_or_theft": False, "line_20": "10000.00", "line_21": "8000.00",
+                             "line_22": "3000.00",
+                             "detail": {"straight_line": False, "residential_rental": False,
+                                        "line_26a": "1000.00", "applicable_percentage": "100",
+                                        "line_26d": "0"}}],
+             "part_iv": []}
+        if flag:
+            w["s_corp_c_corp_3_years"] = True
+        return {"workpaper": w, "digest": digest(w)}
+
+    def test_section_291_workpaper_is_joined_to_form_4797(self):
+        q = ats5()
+        q["page1"]["form4797_inputs"] = {"part1": []}
+        q["form4797_part3"] = self._part3(flag=True)
+        # The Part III line 6/13 amounts replaced the old line 13 input; the return now
+        # stops at the Form 4797 line 17 tie, proving the section 291 flag reached Form 4797.
+        with self.assertRaisesRegex(WorkpaperError, "line 4 does not reconcile to Form 4797 line 17"):
+            build(q)
+
+    def test_section_291_refuses_non_s_corp_and_casualty(self):
+        q = ats5()
+        bad = self._part3(flag=True)
+        bad["workpaper"]["filer"] = "partnership"
+        bad["digest"] = digest(bad["workpaper"])
+        q["form4797_part3"] = bad
+        with self.assertRaisesRegex(WorkpaperError, "filer s_corporation"):
+            build(q)
+
+
 class AtsScenario5(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -187,7 +240,8 @@ class OwnershipChange(unittest.TestCase):
         q["shareholders"] = {p: {"name": f"Shareholder {p}", "tin": f"000-00-000{i}"}
                              for i, p in enumerate("ABC", 1)}
         q["k2k3"]["notified"] = dict.fromkeys("ABC", True)
-        q["schedule_k_other_lines"].update({"15a": "365", "17a": "730"})
+        w["schedule_k"]["15a"]["amount"] = "365"
+        w["schedule_k"]["17a"]["amount"] = "730"
         self.q = q
 
     def test_daily_weights_for_spread_lines(self):
@@ -197,8 +251,21 @@ class OwnershipChange(unittest.TestCase):
         self.assertEqual([r["k1s"][p]["17A"] for p in "ABC"], [D("217.20"), D("292.00"), D("220.80")])
         self.assertEqual(sum(r["k1s"][p]["1"] for p in "ABC"), D("87920"))
 
+    def test_other_boxes_come_from_the_allocation_workpaper(self):
+        w = self.q["allocation"]["workpaper"]
+        w["schedule_k"]["8b"]["amount"] = "-365.00"
+        w["schedule_k"]["8c"]["amount"] = "730.00"
+        w["schedule_k"]["10"]["amount"] = "0.00"
+        w["schedule_k"]["16f"]["amount"] = "182.50"
+        self.q["schedule_m1"]["deductions_k_not_books"] = "13032.50"
+        r = rebuild(self.q)
+        self.assertEqual([r["k1s"][p]["8b"] for p in "ABC"], [D("-108.60"), D("-146.00"), D("-110.40")])
+        self.assertEqual([r["k1s"][p]["8c"] for p in "ABC"], [D("217.20"), D("292.00"), D("220.80")])
+        self.assertEqual([r["k1s"][p]["16F"] for p in "ABC"], [D("54.30"), D("73.00"), D("55.20")])
+        self.assertEqual(sum(r["k1s"][p]["16F"] for p in "ABC"), D("182.50"))
+
     def test_coded_lines_are_open_items(self):
-        self.q["schedule_k_other_lines"]["12a"] = "1000"
+        self.q["allocation"]["workpaper"]["schedule_k"]["12a"]["amount"] = "1000"
         self.q["schedule_m1"]["deductions_k_not_books"] = "13850"
         r = rebuild(self.q)
         self.assertTrue(any("line 12a" in item for item in r["open_items"]))
@@ -234,6 +301,9 @@ class Gates(unittest.TestCase):
     def test_shareholders_must_match(self):
         self.check(lambda q: q["shareholders"].pop("SH5"), "shareholders")
 
+    def test_other_lines_only_manual_ones(self):
+        self.check(lambda q: q["schedule_k_other_lines"].update({"15a": "1"}), "schedule_k_other_lines")
+
     def test_line9_must_equal_form4797_line7(self):
         def change(q):
             w = q["allocation"]["workpaper"]
@@ -261,7 +331,8 @@ class WholeDollars(unittest.TestCase):
     def test_cents_on_schedule_k_refused(self):
         q = ats5()
         q["whole_dollars"] = True
-        q["schedule_k_other_lines"]["17a"] = "10.25"
+        q["allocation"]["workpaper"]["schedule_k"]["17a"]["amount"] = "10.25"
+        q["allocation"]["digest"] = digest(q["allocation"]["workpaper"])
         with self.assertRaisesRegex(WorkpaperError, "whole dollars"):
             build(q)
 
@@ -284,7 +355,8 @@ class CodedBoxes(unittest.TestCase):
         oc = OwnershipChange()
         oc.setUp()
         self.q = oc.q
-        self.q["schedule_k_other_lines"].update({"12a": "1000", "13g": "365"})
+        self.q["allocation"]["workpaper"]["schedule_k"]["12a"]["amount"] = "1000"
+        self.q["allocation"]["workpaper"]["schedule_k"]["13g"]["amount"] = "365"
         self.q["schedule_m1"]["deductions_k_not_books"] = "13850"
         self.q["coded_items"] = {"12a": {"A": "700", "B": "300"}, "13g": {"ZZ": "365"}}
 
@@ -314,7 +386,6 @@ class CodedBoxes(unittest.TestCase):
             rebuild(self.q)
 
     def test_code_g_conservation_refused(self):
-        self.q["schedule_k_other_lines"]["12b"] = "0"
         self.q["coded_items"]["12b"] = {"G": "0"}
         with self.assertRaisesRegex(WorkpaperError, "code G"):
             rebuild(self.q)

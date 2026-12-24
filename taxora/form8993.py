@@ -12,6 +12,7 @@ from io import BytesIO
 from .money import money
 from .reference_files import reference_path
 from .source_registry import require_verified
+from .diagnostics import refuse
 
 FORM_SOURCE = require_verified("f8993", 2025)
 INSTRUCTIONS_SOURCE = require_verified("i8993", 2025)
@@ -23,16 +24,16 @@ EXCLUSIONS = ("2a", "2b", "2c", "2d", "2e", "2f", "2g", "2h")
 
 def _amount(value, label):
     if value is None or isinstance(value, bool):
-        raise ValueError(f"Form 8993 {label} is required as a reviewed amount.")
+        raise refuse("Form 8993", 'n/a', f"Form 8993 {label} is required as a reviewed amount.", 'Enter this amount as a reviewed number; leave no field blank.')
     result = money(value)
     if result < ZERO:
-        raise ValueError(f"Form 8993 {label} cannot be negative in this supported calculation.")
+        raise refuse("Form 8993", 'n/a', f"Form 8993 {label} cannot be negative in this supported calculation.", 'Enter this amount as zero or more.')
     return result
 
 
 def _category_amounts(value, label):
     if type(value) is not dict or set(value) != set(CATEGORIES):
-        raise ValueError(f"Form 8993 {label} requires general, intangible, and services columns.")
+        raise refuse("Form 8993", 'n/a', f"Form 8993 {label} requires general, intangible, and services columns.", 'Enter all three columns: general, intangible and services.')
     return {key: _amount(value[key], f"{label} {key}") for key in CATEGORIES}
 
 
@@ -54,15 +55,15 @@ def compute(*, workpaper, form1120_line11, taxable_income_without_section250):
               "partnership_other_apportioned_deductions", "gilti_inclusion",
               "section78_gilti_grossup", "reviewed"}
     if type(workpaper) is not dict or set(workpaper) != fields or workpaper["reviewed"] is not True:
-        raise ValueError("Provide a reviewed Form 8993 source-allocation workpaper with exact fields.")
+        raise refuse("Form 8993", 'n/a', "Provide a reviewed Form 8993 source-allocation workpaper with exact fields.", 'Complete the source-allocation workpaper with all exact fields and mark it reviewed.')
     if type(workpaper["exclusions"]) is not dict or set(workpaper["exclusions"]) != set(EXCLUSIONS):
-        raise ValueError("Form 8993 lines 2a-2h require explicit reviewed exclusion amounts, including zeros.")
+        raise refuse("Form 8993", '2a-2h', "Form 8993 lines 2a-2h require explicit reviewed exclusion amounts, including zeros.", 'Enter an amount for each exclusion line 2a through 2h, using zero where none applies.')
     line1 = _amount(form1120_line11, "line 1 gross income (Form 1120 line 11)")
     exclusions = {key: _amount(value, f"line {key} exclusion")
                   for key, value in workpaper["exclusions"].items()}
     line3 = sum(exclusions.values(), ZERO)
     if line3 > line1:
-        raise ValueError("Form 8993 line 3 exclusions exceed line 1 gross income.")
+        raise refuse("Form 8993", '3', "Form 8993 line 3 exclusions exceed line 1 gross income.", 'Reduce the exclusions so line 3 does not exceed line 1 gross income.')
     line4 = line1 - line3
     line5 = _amount(workpaper["dei_allocable_deductions"], "line 5 DEI-allocable deductions")
     line6 = max(line4 - line5, ZERO)
@@ -86,7 +87,7 @@ def compute(*, workpaper, form1120_line11, taxable_income_without_section250):
     line11_columns = {}
     for key in CATEGORIES:
         if line10c_columns[key] > line9c_columns[key]:
-            raise ValueError(f"Form 8993 line 10c {key} COGS exceeds line 9c receipts; review source attribution.")
+            raise refuse("Form 8993", '10c', f"Form 8993 line 10c {key} COGS exceeds line 9c receipts; review source attribution.", 'Check the source attribution; COGS cannot exceed receipts for the same category.')
         line11_columns[key] = line9c_columns[key] - line10c_columns[key]
     line11 = sum(line11_columns.values(), ZERO)
 
@@ -102,10 +103,10 @@ def compute(*, workpaper, form1120_line11, taxable_income_without_section250):
                      "line 17 partnership other apportioned deductions")
     line18 = sum((line12, line13, line14, line15, line16, line17), ZERO)
     if line18 > line11:
-        raise ValueError("Form 8993 allocable FDDEI deductions exceed gross FDDEI; loss allocation is not supported.")
+        raise refuse("Form 8993", '18', "Form 8993 allocable FDDEI deductions exceed gross FDDEI; loss allocation is not supported.", 'Reduce the allocable deductions so they do not exceed gross FDDEI; loss allocation is not supported.')
     line19 = line11 - line18
     if line19 > line6:
-        raise ValueError("Form 8993 line 19 FDDEI cannot exceed line 6 DEI; review source allocations.")
+        raise refuse("Form 8993", '19', "Form 8993 line 19 FDDEI cannot exceed line 6 DEI; review source allocations.", 'Review the source allocations so FDDEI does not exceed line 6 DEI.')
     line20 = line19 / line6 if line6 else ZERO
     line21 = _cent(line8 * line20)
     line22 = _amount(workpaper["gilti_inclusion"], "line 22 GILTI inclusion")
@@ -114,7 +115,7 @@ def compute(*, workpaper, form1120_line11, taxable_income_without_section250):
     line24 = _amount(taxable_income_without_section250, "line 24 taxable income without section 250")
     line25 = max(line23 - line24, ZERO)
     if line25 and not line23:
-        raise ValueError("Form 8993 line 25 limitation has a zero FDII/GILTI denominator.")
+        raise refuse("Form 8993", '25', "Form 8993 line 25 limitation has a zero FDII/GILTI denominator.", 'Enter a nonzero FDII or GILTI amount, or review the line 25 limitation.')
     line26 = _cent(line25 * line21 / line23) if line23 else ZERO
     line27 = line25 - line26
     line28 = _cent(max(line21 - line26, ZERO) * Decimal("0.375"))
@@ -143,11 +144,11 @@ def append_pdf(writer, identity, result):
     path = reference_path("federal", "irs", "2025", "f8993--2025.pdf")
     source = path.read_bytes()
     if sha256(source).hexdigest() != FORM_SOURCE.sha256:
-        raise ValueError("Unexpected Form 8993 revision.")
+        raise refuse("Form 8993", 'n/a', "Unexpected Form 8993 revision.", 'Restore the pinned official Form 8993 file in the references folder.')
     if type(result) is not dict or result.get("form") != "8993":
-        raise ValueError("Attach a computed Form 8993 result.")
+        raise refuse("Form 8993", 'n/a', "Attach a computed Form 8993 result.", 'Pass the result of compute() for the Form 8993.')
     if type(identity) is not dict or not all(type(identity.get(key)) is str for key in ("name", "ein")):
-        raise ValueError("Form 8993 requires the reviewed return name and EIN.")
+        raise refuse("Form 8993", 'n/a', "Form 8993 requires the reviewed return name and EIN.", 'Enter the return name and EIN and mark them reviewed.')
     lines = result["lines"]
     fields = {"f1_1[0]": identity["name"], "f1_2[0]": identity["ein"]}
     def field(number, value):

@@ -50,6 +50,115 @@ def complex_trust():
 
 
 class ComplexTrust(unittest.TestCase):
+    def test_schedule_a_worksheet_sets_page1_line13(self):
+        q = complex_trust()
+        q.pop("k1")
+        q["schedule_a"] = {"entity_type": "complex_trust", "paid_or_set_aside": "4000",
+                           "tax_exempt_income": "0", "gross_income": "55000"}
+        q["page1"]["charitable"] = "0"
+        r = build(q)
+        direct = complex_trust()
+        direct.pop("k1")
+        direct["page1"]["charitable"] = "4000"
+        d = build(direct)
+        self.assertEqual(r["schedule_a"]["7"], D("4000.00"))
+        self.assertEqual(r["schedule_a"]["page1_line13"], D("4000.00"))
+        self.assertEqual(r["page1"]["16"], D("9000.00"))  # taxes 1,000 + fees 4,000 + charity 4,000
+        self.assertEqual(r["page1"], d["page1"])
+        both = complex_trust()
+        both["page1"]["charitable"] = "4000"
+        both["schedule_a"] = dict(q["schedule_a"])
+        with self.assertRaisesRegex(ValueError, "schedule_a"):
+            build(both)
+
+    def _schedule_a_q(self):
+        q = complex_trust()
+        q.pop("k1")
+        q["page1"]["charitable"] = "0"
+        q["schedule_a"] = {"entity_type": "other_trust", "paid_or_set_aside": "11000",
+                           "corpus_gains_to_charity": "1000", "tax_exempt_income": "5500",
+                           "gross_income": "55000"}
+        return q
+
+    def test_schedule_b_lines_two_four_five_from_schedule_a(self):
+        q = self._schedule_a_q()
+        q["schedule_b_from_schedule_a"] = {
+            "line2": {"tax_exempt_interest_received": "3000", "section_212_allocable": "100",
+                      "interest_expense_allocable": "100"},
+            "line4": {"section_1202_allocable": "100"},
+            "line5": {"charity_gain_in_accounting_income": "4000",
+                      "dni_income_items": "40000", "section_1202_allocable": "50"},
+        }
+        r = build(q)
+        sa = r["schedule_a"]
+        # Line 2: 11,000 x 5,500 / 55,000 = 1,100; line 5 = 9,900 + 1,000 = 10,900; line 7 10,900.
+        self.assertEqual((sa["2"], sa["5"], sa["7"]),
+                         (D("1100.00"), D("10900.00"), D("10900.00")))
+        # Page 1 line 16 = taxes 1,000 + fees 4,000 + charity 10,900.
+        self.assertEqual(r["page1"]["16"], D("15900.00"))
+        sb = r["page1"]["schedule_b"]
+        support = r["schedule_b_from_schedule_a"]
+        # Line 2: 3,000 - (1,100 + 100 + 100) = 1,700.
+        self.assertEqual(support["line2"], {"field": "tax_exempt_interest", "value": D("1700.00")})
+        # Line 4: 1,000 - 100 = 900. Line 5: 11,000 x 4,000 / 40,000 = 1,100 - 50 = 1,050.
+        self.assertEqual(support["line4"], {"field": "schedule_a_line4", "value": D("900.00")})
+        self.assertEqual(support["line5"], {"field": "schedule_a_line5", "value": D("1050.00")})
+        # Page 1 line 17 39,100 + 1,700 + 900 + 1,050 - 30,000 corpus gain = 12,750 DNI.
+        self.assertEqual((sb["1"], sb["7"], sb["15"]),
+                         (D("39100.00"), D("12750.00"), D("10000.00")))
+        # The caller's nested schedule_b dict is not changed.
+        self.assertEqual(q["page1"]["schedule_b"]["tax_exempt_interest"], "0")
+
+    def test_schedule_b_line5_instrument_path_in_build(self):
+        q = self._schedule_a_q()
+        q["schedule_b_from_schedule_a"] = {
+            "line5": {"instrument_amount": "1200", "section_1202_allocable": "100"}}
+        r = build(q)
+        self.assertEqual(r["schedule_b_from_schedule_a"],
+                         {"line5": {"field": "schedule_a_line5", "value": D("1100.00")}})
+        # DNI = 39,100 + 0 line 2 + 0 line 4 + 1,100 line 5 - 30,000 corpus gain = 10,200.
+        self.assertEqual(r["page1"]["schedule_b"]["7"], D("10200.00"))
+
+    def test_schedule_b_worksheet_conflicts_and_unknowns(self):
+        for target, cfg in (("schedule_a_line4", {"line4": {}}),
+                            ("schedule_a_line5", {"line5": {"instrument_amount": "0"}}),
+                            ("tax_exempt_interest", {"line2": {"tax_exempt_interest_received": "5000"}})):
+            q = self._schedule_a_q()
+            q["page1"]["schedule_b"][target] = "500"
+            q["schedule_b_from_schedule_a"] = cfg
+            with self.subTest(target=target), self.assertRaisesRegex(ValueError, "both directly"):
+                build(q)
+        q = complex_trust()
+        q.pop("k1")
+        q["schedule_b_from_schedule_a"] = {"line4": {}}
+        with self.assertRaisesRegex(ValueError, r"needs q\['schedule_a'\]"):
+            build(q)
+        q = self._schedule_a_q()
+        q["schedule_b_from_schedule_a"] = {"line9": {}}
+        with self.assertRaisesRegex(ValueError, "Unknown schedule_b_from_schedule_a"):
+            build(q)
+        q = self._schedule_a_q()
+        q["schedule_b_from_schedule_a"] = {"line4": {"extra": "1"}}
+        with self.assertRaisesRegex(ValueError, "Unknown schedule_b_from_schedule_a.line4"):
+            build(q)
+        q = self._schedule_a_q()
+        q["page1"].pop("schedule_b")
+        q["schedule_b_from_schedule_a"] = {"line4": {}}
+        with self.assertRaisesRegex(ValueError, r"needs page1\['schedule_b'\]"):
+            build(q)
+        q = self._schedule_a_q()
+        q["schedule_b_from_schedule_a"] = {"line5": {"instrument_amount": "1", "dni_income_items": "1"}}
+        with self.assertRaisesRegex(ValueError, "not both"):
+            build(q)
+        q = self._schedule_a_q()
+        q["schedule_b_from_schedule_a"] = {"line5": {"charity_gain_in_accounting_income": "1"}}
+        with self.assertRaisesRegex(ValueError, "needs instrument_amount"):
+            build(q)
+        q = self._schedule_a_q()
+        q["schedule_b_from_schedule_a"] = {"line2": {}}
+        with self.assertRaisesRegex(ValueError, "needs tax_exempt_interest_received"):
+            build(q)
+
     def test_return_set(self):
         r = build(complex_trust())
         p = r["page1"]
@@ -172,6 +281,164 @@ class ScheduleBLine1(unittest.TestCase):
                                 schedule_a_line5="0", page1_line4_gain="0",
                                 accounting_income="10000", required_current="0",
                                 other_distributions="0", tax_exempt_in_distributions="0")))
+
+
+class EsbtTrustReturn(unittest.TestCase):
+    def test_esbt_niit_and_schedule_g_line5(self):
+        import copy
+        q = complex_trust()
+        q.pop("form8960")
+        q["form8960_esbt"] = dict(non_s_line8="50000", s_portion_nii="5000",
+                                  deductions_line11="0", non_s_agi="39900",
+                                  s_portion_net_income="10000", deductions_18b="10000",
+                                  reviewed=True)
+        r = build(q)
+        g = r["schedule_g"]
+        # 18a = 55,000; 18c = 45,000; 19a = 49,900; 19c = 34,250; 3.8% = 1,301.50.
+        self.assertEqual((g["form8960"]["18a"], g["form8960"]["18c"],
+                          g["form8960"]["19a"], g["form8960"]["19c"]),
+                         (D("55000.00"), D("45000.00"), D("49900.00"), D("34250.00")))
+        self.assertEqual((g["5"], g["1a"], r["page1"]["24"]),
+                         (D("1301.50"), D("6967.50"), D("8269.00")))
+        with self.assertRaisesRegex(ValueError, "not both"):
+            q2 = copy.deepcopy(q)
+            q2["form8960"] = {"nii": "50000", "deductions_18b": "10000", "agi": "39900"}
+            build(q2)
+
+
+    def test_coded_boxes_attach_to_k1_and_need_activity_statement(self):
+        q = complex_trust()
+        rows = [{"activity": "Rental 1", "code": "A", "beneficiary": "B", "amount": "100.00"}]
+        q["k1"]["coded_boxes"] = {
+            "totals": {"9": {"A": "100.00"}, "12": {"B": "0.00"}, "14": {"A": "50.00"}},
+            "by_beneficiary": {"9": {"A": {"B": "100.00"}}, "12": {"B": {"B": "0.00"}},
+                               "14": {"A": {"B": "50.00"}}},
+            "box9_activity_statement": rows,
+            "reviewed": True,
+        }
+        r = build(q)
+        k = r["k1"]["k1"][0]
+        self.assertEqual(k["coded"]["9"]["A"], D("100.00"))
+        self.assertEqual(k["coded"]["12"]["B"], D("0.00"))
+        self.assertEqual(k["coded"]["14"]["A"], D("50.00"))
+        q = complex_trust()
+        q["k1"]["coded_boxes"] = dict(
+            totals={"9": {"A": "100.00"}}, by_beneficiary={"9": {"A": {"B": "100.00"}}},
+            reviewed=True)
+        with self.assertRaisesRegex(ValueError, "activity statement"):
+            build(q)
+
+    def test_coded_boxes_must_match_k1_beneficiaries_and_review(self):
+        q = complex_trust()
+        q["k1"]["coded_boxes"] = {
+            "totals": {"14": {"A": "5.00"}}, "by_beneficiary": {"14": {"A": {"Other": "5.00"}}},
+            "reviewed": True}
+        with self.assertRaisesRegex(ValueError, "same beneficiaries as the K-1s"):
+            build(q)
+        q = complex_trust()
+        q["k1"]["coded_boxes"] = {
+            "totals": {"14": {"A": "5.00"}}, "by_beneficiary": {"14": {"A": {"B": "5.00"}}}}
+        with self.assertRaisesRegex(ValueError, "reviewed"):
+            build(q)
+
+    def test_direct_boxes_attach_to_k1_and_tie_box_13a(self):
+        q = complex_trust()
+        rows = [{"activity": "Rental 1", "code": "A", "beneficiary": "B", "amount": "100.00"}]
+        q["k1"]["direct_boxes"] = {
+            "box10_total": "0.00", "box10_by_beneficiary": {"B": "0.00"},
+            "final_year": False, "reviewed": True,
+            "coded_totals": {"9": {"A": "100.00"}, "13": {"A": "0.00"}},
+            "coded_by_beneficiary": {"9": {"A": {"B": "100.00"}}, "13": {"A": {"B": "0.00"}}},
+            "box9_activity_statement": rows,
+        }
+        r = build(q)
+        k = r["k1"]["k1"][0]
+        self.assertEqual(k["9"], D("100.00"))          # sum of box 9 code detail
+        self.assertEqual(k["10"], D("0.00"))
+        self.assertEqual(k["13A"], D("0.00"))
+        self.assertEqual(k["coded"]["9"]["A"], D("100.00"))
+
+    def test_direct_box_13a_must_match_entered_estimated_credit(self):
+        q = complex_trust()
+        q["k1"]["beneficiaries"][0]["estimated_tax_credit"] = "5.00"
+        q["k1"]["direct_boxes"] = {
+            "box9_total": "0.00", "box9_by_beneficiary": {"B": "0.00"},
+            "box10_total": "0.00", "box10_by_beneficiary": {"B": "0.00"},
+            "final_year": False, "reviewed": True,
+            "coded_totals": {"13": {"A": "0.00"}},
+            "coded_by_beneficiary": {"13": {"A": {"B": "0.00"}}},
+        }
+        with self.assertRaisesRegex(ValueError, "differs"):
+            build(q)
+
+    def test_coded_and_direct_boxes_cannot_be_combined(self):
+        q = complex_trust()
+        q["k1"]["coded_boxes"] = {"totals": {}, "by_beneficiary": {}, "reviewed": True}
+        q["k1"]["direct_boxes"] = {}
+        with self.assertRaisesRegex(ValueError, "not both"):
+            build(q)
+
+class ScheduleAMinimalTrust(unittest.TestCase):
+    """Hand-checked: 4,000 set aside, 1,000 of 10,000 interest tax-exempt (400 of line 2).
+
+    Schedule A line 7 = 3,600 -> page 1 line 13. Line 17 = 10,000 - 3,600 = 6,400; line 21
+    exemption 100; line 23 = 6,300; tax = 315 + 24% x (6,300 - 3,150) = 1,071 (2025 rate
+    schedule). Form 8960 line 18b carries the charitable deduction (3,600), so line 19a = 6,400
+    is under the $15,650 threshold and NIIT is 0. Estimated tax 8,000 -> overpayment 6,929.
+    """
+
+    def test_line7_reaches_page1_and_tax(self):
+        z = dict(ZEROS)
+        z.pop("charitable")
+        page1 = dict(z, entity_type="other_trust", interest="10000", ordinary_dividends="0",
+                     capital_gain="0", taxes="0", fiduciary_fees="0",
+                     qualified_dividends_beneficiaries="0", qualified_dividends_estate="0",
+                     no_distributions=True)
+        r = build({
+            "page1": page1,
+            "schedule_a": dict(entity_type="other_trust", paid_or_set_aside="4000",
+                               tax_exempt_income="1000", gross_income="10000"),
+            "form8960": {"nii": "10000", "deductions_18b": "3600", "agi": "6400"},
+            "schedule_g": {"part1": {"1b": "0", "1d": "0", "2a": "0", "2b": "0", "2c": "0",
+                                     "2d": "0", "6a": "0", "6b": "0", "6c": "0", "7": "0",
+                                     "8": "0"}, "part2": PART2},
+        })
+        self.assertEqual(r["schedule_a"]["7"], D("3600.00"))
+        p = r["page1"]
+        self.assertEqual((p["17"], p["21"], p["23"], p["24"], p["29"]),
+                         (D("6400.00"), D("100.00"), D("6300.00"), D("1071.00"), D("6929.00")))
+        self.assertEqual(r["schedule_g"]["form8960"]["19c"], D("0.00"))
+
+
+class Form1041TFeed(unittest.TestCase):
+    def _q(self):
+        q = complex_trust()
+        # 13,000 of DNI 20,000 is now distributed, so box 2b is 9,600 x 13/20 = 6,240.
+        q["page1"].update(qualified_dividends_beneficiaries="6240", qualified_dividends_estate="5760")
+        q["form1041t"] = {"allocated_total": "3000", "reviewed": True, "beneficiaries": [
+            {"name": "B", "tin": "900-00-0001", "individual": True, "amount": "3000"}]}
+        return q
+
+    def test_allocation_flows_to_schedules_and_k1(self):
+        q = self._q()
+        out = build(q)
+        self.assertEqual(out["schedule_g"]["11"], D("3000.00"))
+        self.assertEqual(out["schedule_g"]["12"], D("5000.00"))  # 8,000 - 3,000
+        self.assertEqual(out["page1"]["schedule_b"]["11"], D("13000.00"))  # 10,000 + 3,000
+        self.assertEqual(out["k1"]["k1"][0]["13A"], D("3000.00"))
+        self.assertEqual(out["k1"]["k1"][0]["tier2"], D("13000.00"))
+        self.assertEqual(q["page1"]["schedule_b"]["other_distributions"], "10000")  # not mutated
+
+    def test_refusals(self):
+        entered = self._q()
+        entered["schedule_g"]["part2"] = dict(PART2, **{"11": "3000"})
+        unknown = self._q()
+        unknown["form1041t"]["beneficiaries"][0]["name"] = "C"
+        estate = self._q()
+        estate["page1"]["entity_type"] = "decedent_estate"
+        for q in (entered, unknown, estate):
+            with self.assertRaises(ValueError):
+                build(q)
 
 
 if __name__ == "__main__":
