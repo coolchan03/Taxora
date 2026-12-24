@@ -1,8 +1,8 @@
 """The independent 2018-2023 year-value check (scripts/verify_prior_years_pdftotext.py).
 
 The parsing is tested on small synthetic text shaped like pdftotext's layout output. The full check
-against the pinned IRS PDFs runs when TAXORA_PRIOR_PDF_DIR names a folder holding i1040gi--YEAR.pdf
-and f1040--YEAR.pdf (they are never committed); on 2026-12-24 it passed for all six years.
+against the pinned IRS PDFs runs when TAXORA_PRIOR_PDF_DIR names a folder holding i1040gi--YEAR.pdf,
+f1040--YEAR.pdf and f1040sse--YEAR.pdf (they are never committed); on 2026-12-24 it passed for all six years.
 """
 import importlib.util
 import os
@@ -47,6 +47,14 @@ class Parsing(unittest.TestCase):
         margin = ("Deduction for—  5a\n• Single or   6a\n  $13,850     7\n• Married filing\n"
                   "  $27,700     10\n• Head of\n  $20,800\n")
         self.assertEqual(v.standard_deduction(margin)["hoh"], D("20800"))
+
+    def test_schedule_se(self):
+        text = ("compensation. If $160,200 or more, skip lines\n   8b through 10\n"
+                "Farm Optional Method. You may use this method only if (a) your gross farm income1 wasn\u2019t more than\n"
+                "$9,840, or (b) your net farm profits2 were less than $7,103.\n"
+                " 15    Enter the smaller of: two-thirds (2/3) of gross farm income1 (not less than zero) or $6,560.\n")
+        self.assertEqual(v.schedule_se(text), {"wage_base": D("160200"), "optional_max": D("6560"),
+                                               "farm_gross_limit": D("9840"), "profit_limit": D("7103")})
 
 
 @unittest.skipUnless(os.environ.get("TAXORA_PRIOR_PDF_DIR"), "pinned 2018-2023 IRS PDFs not present")

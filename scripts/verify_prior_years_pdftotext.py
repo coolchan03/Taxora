@@ -1,7 +1,7 @@
 """Second, independent check of the 2018-2023 year values against each year's own IRS PDFs.
 
 Usage: python scripts/verify_prior_years_pdftotext.py DIR [YEAR ...]
-DIR holds i1040gi--YEAR.pdf and f1040--YEAR.pdf from https://www.irs.gov/pub/irs-prior/ (never
+DIR holds i1040gi--YEAR.pdf, f1040--YEAR.pdf and f1040sse--YEAR.pdf from https://www.irs.gov/pub/irs-prior/ (never
 committed); each must match its SHA-256 in data/irs-2018-2023-pdf-sha256.json. The Tax Tables in
 taxora/prior_years/table_YYYY.py were built with PyMuPDF (scripts/build_prior_tax_tables.py); this
 script reads the same PDFs with poppler's pdftotext, a different text extractor, and compares:
@@ -10,7 +10,9 @@ script reads the same PDFs with poppler's pdftotext, a different text extractor,
   lines in the PDF and are checked by the year's unit tests instead);
 - the Tax Computation Worksheet sections A-D (income over, rate, subtraction);
 - the Qualified Dividends and Capital Gain Tax Worksheet lines 6 and 13 amounts;
-- the standard deductions printed in the Form 1040 margin.
+- the standard deductions printed in the Form 1040 margin;
+- the Schedule SE amounts (f1040sse--YEAR.pdf): the social security wage base (line 8a text), the
+  optional methods maximum (line 15 text) and the farm and nonfarm optional method tests.
 
 Prints one line per year and exits 1 on any mismatch. Needs pdftotext (poppler-utils).
 """
@@ -104,38 +106,53 @@ def standard_deduction(form_text):
     return {"single": a[0], "mfs": a[0], "mfj": a[1], "qss": a[1], "hoh": a[2]}
 
 
+def schedule_se(text):
+    def one(pattern):
+        m = re.search(pattern, text, re.S)
+        if not m:
+            raise SystemExit(f"Schedule SE text not found: {pattern}")
+        return _n(m.group(1))
+    return {"wage_base": one(r"If \$([\d,]+) or more, skip lines?\s+8b"),
+            "optional_max": one(r"two-thirds \(2/3\) of gross farm income\d? \(not less than zero\) or \$([\d,]+)"),
+            "farm_gross_limit": one(r"gross farm income\d? wasn.t more\s+than\s+\$([\d,]+)"),
+            "profit_limit": one(r"net farm profits\d? were less than \$([\d,]+)")}
+
+
 def check(directory, year):
     pins = _pins()
     texts = {}
-    for name in (f"i1040gi--{year}.pdf", f"f1040--{year}.pdf"):
+    for name in (f"i1040gi--{year}.pdf", f"f1040--{year}.pdf", f"f1040sse--{year}.pdf"):
         pdf = Path(directory) / name
         if hashlib.sha256(pdf.read_bytes()).hexdigest() != pins[name]:
             raise SystemExit(f"{name} does not match its pinned SHA-256")
-        texts[name[0]] = _text(pdf)
+        texts[name.split("--")[0]] = _text(pdf)
     data = importlib.import_module(f"taxora.prior_years.y{year}").DATA
     table = importlib.import_module(f"taxora.prior_years.table_{year}").TABLE
     problems = []
-    rows = table_rows(texts["i"], year)
+    rows = table_rows(texts["i1040gi"], year)
     have = {r[0]: tuple(r) for r in table}
     unread = sorted(k for k in have if k not in rows)
     problems += [f"table row {k}: {have[k]} vs {rows[k]}" for k in have if k in rows and rows[k] != have[k]]
     problems += [f"extra row {k}" for k in rows if k not in have]
     if unread not in ([5, 15], [0, 5], [0, 5, 15]):
         problems.append(f"unread table rows {unread[:10]}")
-    comp = computation(texts["i"], year)
+    comp = computation(texts["i1040gi"], year)
     for status, rows_ in comp.items():
         mine = tuple((int(o), int(r), Decimal(s)) for o, r, s in data["computation"][status])
         if rows_ != mine:
             problems.append(f"computation {status}: {mine} vs {rows_}")
-    for key, by in qdcgt(texts["i"]).items():
+    for key, by in qdcgt(texts["i1040gi"]).items():
         for status, v in by.items():
             if data[key][status] != v:
                 problems.append(f"{key} {status}: {data[key][status]} vs {v}")
-    for status, v in standard_deduction(texts["f"]).items():
+    for key, v in schedule_se(texts["f1040sse"]).items():
+        if data["se"][key] != v:
+            problems.append(f"Schedule SE {key}: {data['se'][key]} vs {v}")
+    for status, v in standard_deduction(texts["f1040"]).items():
         if data["deduction"]["basic"][status] != v:
             problems.append(f"standard deduction {status}: {data['deduction']['basic'][status]} vs {v}")
-    print(f"{year}: {len(rows)} of {len(table)} table rows read and equal; computation, QDCGT and standard "
-          f"deduction {'match' if not problems else 'DIFFER'}" + "".join(f"\n  {p}" for p in problems))
+    print(f"{year}: {len(rows)} of {len(table)} table rows read and equal; computation, QDCGT, standard "
+          f"deduction and Schedule SE {'match' if not problems else 'DIFFER'}" + "".join(f"\n  {p}" for p in problems))
     return not problems
 
 
