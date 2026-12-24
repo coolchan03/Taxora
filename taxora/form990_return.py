@@ -18,7 +18,7 @@ one part's figures into the next and checks the ties the form prints:
     (Part IX in all columns) line 4e must equal Part IX line 25 column (B), and total grants on
     4a-4d can't exceed Part IX lines 1-3 column (B) (i990 2025, Part III lines 4a-4e). A Yes on
     line 2 or 3 and any line 4d amount need Schedule O.
-Schedules D (Parts VI, XI, XII), G (Parts II, III), I (Parts II, III) and M are figured when given in
+Schedules D (Parts V, VI, XI, XII), G (Parts II, III), I (Parts II, III) and M are figured when given in
 ``schedules``, each fed the return's own figures: Part X lines 10a-10c, Part I lines 12 and 18, Part IX
 lines 1 and 2 column (A), Part VIII line 1g, and for Schedule G Part VIII lines 9a, 9b and 9c, which
 Part III line 1 column (d), line 7 and line 8 must equal (i990sg Rev. 12-2024, Part III TIP). Schedule G
@@ -167,9 +167,9 @@ def build_form990(*, core, part3_inputs, part4_answers, part9_line3_foreign_orgs
 
 
 # Part IV line -> the schedule keys that complete it here (Part IV lists the schedule part per line).
-LINE_KEYS = {"11a": {"D_part6"}, "12a": {"D_part11", "D_part12"}, "18": {"G_part2"}, "19": {"G_part3"},
+LINE_KEYS = {"10": {"D_part5"}, "11a": {"D_part6"}, "12a": {"D_part11", "D_part12"}, "18": {"G_part2"}, "19": {"G_part3"},
              "21": {"I_part2"}, "22": {"I_part3"}, "29": {"M"}, "30": {"M"}}
-SCHEDULE_KEYS = ("D_part6", "D_part11", "D_part12", "G_part2", "G_part3", "I_part2", "I_part3", "M")
+SCHEDULE_KEYS = ("D_part5", "D_part6", "D_part11", "D_part12", "G_part2", "G_part3", "I_part2", "I_part3", "M")
 
 
 def _schedules(schedules, *, part1, p8, p9, p10):
@@ -183,6 +183,8 @@ def _schedules(schedules, *, part1, p8, p9, p10):
     out = {}
     b = p10["B"]
     s = schedules
+    if "D_part5" in s:
+        out["D_part5"] = sched_d.part5(**s["D_part5"], reviewed=True)
     if "D_part6" in s:
         out["D_part6"] = sched_d.part6(**s["D_part6"], form990_10a=str(b["10a"]), form990_10b=str(b["10b"]),
                                        form990_10c_b=str(b["10c"]), reviewed=True)
