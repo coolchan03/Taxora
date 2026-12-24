@@ -64,7 +64,7 @@ def needed(key, result):
     out = []
     for part in parts(key):
         values = _amounts(part, result)
-        if values and (not part.get("section") or any(Decimal(v) for v in values.values())):
+        if values and (not part.get("section") or any(v.strip("-0.") for v in values.values())):
             out.append(part)
     return out
 
@@ -110,8 +110,8 @@ def line_values(result):
         line = str(name).lower().removeprefix("line").lstrip("_")
         if isinstance(value, bool) or not isinstance(value, (int, Decimal, str)):
             continue
-        if isinstance(value, str) and value.startswith("code:") and value[5:].isdigit():
-            out[line] = value[5:]                         # a printed credit or exemption code keeps its leading zeros
+        if isinstance(value, str) and value.startswith("code:") and value.isascii() and value[5:].isalnum():
+            out[line] = value[5:]                         # a printed code (digits or letters) keeps its leading zeros
             continue
         try:
             amount = Decimal(value)
@@ -119,7 +119,8 @@ def line_values(result):
             continue
         if amount.is_finite():
             # Whole dollars print without a decimal point: most of these forms preprint the cents.
-            out[line] = str(int(amount)) if amount == amount.to_integral_value() else str(amount)
+            # A ratio or percentage keeps its decimals, so exactly 1.000 fills the boxes to the right of the point.
+            out[line] = str(int(amount)) if amount == amount.to_integral_value() and amount.as_tuple().exponent > -3 else f"{amount:f}"
     return out
 
 
