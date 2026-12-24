@@ -45,6 +45,7 @@ from taxora.individual_payroll import WorkpaperError, digest, usd, guided
 from taxora.money import money
 from taxora import form8996 as form8996_module
 from taxora import form1120s_interest, form1120s_m3, form1120s_schedule_d, k2_part2, k2_part3_taxes
+from taxora import k2_part3_factors, k2_part5, k2_part6, k2_part7, k2_part8
 from taxora import form8825 as form8825_module
 from taxora.scorp_allocation import ALL_LINES as ALLOCATED, _allocate, _weights, calculate
 
@@ -667,13 +668,19 @@ def _form8825(q, k):
     return dict(out, receipts=receipts)
 
 
+K2_PARTS = ("part2", "part3_section3", "part3_factors", "part4", "part5", "part6", "part7")
+
+
 def _k2_parts(raw, weights):
-    """Schedule K-2 (Form 1120-S) Part II and Part III Section 3 with each shareholder's Schedule K-3
-    share by the allocation's daily weights (`taxora/k2_part2.py`, `taxora/k2_part3_taxes.py`)."""
-    if type(raw) is not dict or not raw or set(raw) - {"part2", "part3_section3"}:
-        raise guided("Schedule K-2 (Form 1120-S)", "Parts II and III",
-            "k2 takes part2 and/or part3_section3.",
-            "Give k2 with part2 (items, category_code) and/or part3_section3 (taxes, category_code).")
+    """Schedule K-2 (Form 1120-S) parts with each shareholder's Schedule K-3 share by the allocation's daily
+    weights. The 2025 Schedule K-2 (Form 1120-S) uses the Form 1065 layouts with other part numbers (the
+    printed forms compared line by line on 2026-12-24): Part II and Part III Section 3 (foreign taxes) are
+    the 1065 Part II and Part III Section 4; Part III Sections 1 and 2 are the 1065 Sections 1 and 2 with
+    Section 2 line 2 reserved; Parts IV, V, VI (Section 2) and VII are the 1065 Parts V, VI, VII and VIII."""
+    if type(raw) is not dict or not raw or set(raw) - set(K2_PARTS):
+        raise guided("Schedule K-2 (Form 1120-S)", "Parts II-VII",
+            "k2 takes " + ", ".join(K2_PARTS) + ".",
+            "Give k2 only those parts.")
     out = {}
     try:
         if "part2" in raw:
@@ -688,8 +695,41 @@ def _k2_parts(raw, weights):
                 raise ValueError("k2 part3_section3 needs taxes (and may give category_code).")
             out["part3_section3"] = k2_part3_taxes.schedules_k3(p3["taxes"], weights,
                                                                 category_code=p3.get("category_code"))
+        if "part3_factors" in raw:
+            f = raw["part3_factors"]
+            if type(f) is not dict or set(f) & {"section3", "section5"}:
+                raise ValueError("k2 part3_factors takes Part III Sections 1 and 2 only (Form 1120-S has no "
+                                 "FDII or section 743(b) sections).")
+            if "section2" in f and any(money(str(col.get("2", "0"))) != ZERO for col in f["section2"].values()
+                                       if type(col) is dict):
+                raise ValueError("Part III Section 2 line 2 is reserved for future use on Schedule K-2 (Form 1120-S).")
+            if "part2" in out and "part2_line32_total" in f and "32" in out["part2"]["k2"]["lines"]:
+                if k2_part2._amount(f["part2_line32_total"], "Part II line 32 R&E expenses total") \
+                        != out["part2"]["k2"]["lines"]["32"]["total"]["g"]:
+                    raise ValueError("Part III Section 1 part2_line32_total must equal the Part II line 32 total.")
+            out["part3_factors"] = k2_part3_factors.schedules_k3(f, weights)
+        if "part4" in raw:
+            p = raw["part4"]
+            if type(p) is not dict or set(p) != {"rows", "reviewed", "pfic_as_to_shareholder"}:
+                raise ValueError("k2 part4 needs rows, reviewed and pfic_as_to_shareholder.")
+            out["part4"] = k2_part5.schedules_k3(p["rows"], weights, reviewed=p["reviewed"],
+                                                 pfic_as_to_partner=p["pfic_as_to_shareholder"])
+        if "part5" in raw:
+            p = raw["part5"]
+            if type(p) is not dict or set(p) != {"separate_category", "us_source", "cfcs", "reviewed"}:
+                raise ValueError("k2 part5 needs separate_category, us_source, cfcs and reviewed.")
+            out["part5"] = k2_part6.schedules_k3(shares=weights, **p)
+        if "part6" in raw:
+            p = raw["part6"]
+            if type(p) is not dict or "rows" not in p or set(p) - {"rows"}:
+                raise ValueError("k2 part6 needs rows (PFIC Section 2 amounts).")
+            out["part6"] = k2_part7.schedules_k3(p["rows"], weights)
+        if "part7" in raw:
+            if type(raw["part7"]) is not list or not raw["part7"]:
+                raise ValueError("k2 part7 is a list of sheets, one for each CFC and separate category.")
+            out["part7"] = [k2_part8.schedules_k3(sheet, weights) for sheet in raw["part7"]]
     except (TypeError, ValueError) as exc:
-        raise guided("Schedule K-2 (Form 1120-S)", "Parts II and III", f"Schedule K-2: {exc}",
+        raise guided("Schedule K-2 (Form 1120-S)", "Parts II-VII", f"Schedule K-2: {exc}",
             "Correct the k2 input named in the message.") from None
     return out
 
