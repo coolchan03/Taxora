@@ -1611,6 +1611,10 @@ def build(q, *, tax_year=2025):
                 "section_199a needs the reviewed workpaper and its digest.",
                 "Give section_199a as exactly the reviewed workpaper and its digest.")
         qbi = qbi_statement.calculate(s199a["workpaper"], s199a["digest"])
+        if qbi["tax_year"] != tax_year:
+            raise guided("Schedule K-1 (Form 1065)", "20",
+                "The Section 199A statement workpaper's tax year must be the return's.",
+                f"Set the section_199a workpaper tax_year to {tax_year}.")
         if set(qbi["statements"]) != partners:
             raise guided("Schedule K-1 (Form 1065)", "20",
                 "The Section 199A statement must cover the allocation's partners.",

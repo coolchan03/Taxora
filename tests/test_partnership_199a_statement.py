@@ -96,11 +96,14 @@ class Section199AStatementTests(unittest.TestCase):
         q = request()
         with self.assertRaises(WorkpaperError):
             calculate(q, "0" * 64)
-        for bad in (request(tax_year=2024), request(reviewed=False), request(businesses=[business(), business()]),
+        for bad in (request(tax_year=2023), request(reviewed=False), request(businesses=[business(), business()]),
                     request(businesses=[business(sstb="no")])):
             with self.assertRaises(WorkpaperError):
                 run(bad)
         self.assertIn("presumed to be zero", run(q)["review"][0])
+        # 2024: the 2024 i1065 box 20 code Z text reads the same, so the statement is figured for 2024 too.
+        r = run(request(tax_year=2024))
+        self.assertEqual(r["tax_year"], 2024)
 
 
 if __name__ == "__main__":

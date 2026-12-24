@@ -2289,3 +2289,7 @@ Where to pick up:
   2023 instructions, whose worksheet is for 2023) and the Schedule D (Form 1120-S) Part III built-in gains tax. New
   tests/test_form7205_2024.py. CHANGED TESTS: tests/test_year_2024_business.py's two "refused for 2024" tests became
   2024 cases (1120-S line 6 462,055 and line 23b 16,800; 1065 line 8 302,000 and a refused 2026 line 4 period).
+- Section 199A statement (Schedule K-1 box 20 code Z) for 2024: the 2024 i1065 code Z text reads the same as 2025's,
+  so partnership_199a_statement accepts tax_year 2024; the Form 1065 return checks that the workpaper's year is the
+  return's. CHANGED TEST: tests/test_partnership_199a_statement.py refused tax_year 2024; it now refuses 2023 and
+  figures 2024. New 2024 case in tests/test_form1065_return.py.
