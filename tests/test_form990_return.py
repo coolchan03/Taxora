@@ -91,3 +91,33 @@ class Form990ReturnTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Form990ScheduleWiringTests(unittest.TestCase):
+    D6 = {"rows": {"1a": {"a": "10000", "b": "0", "c": "0"}, "1b": {"a": "30000", "b": "0", "c": "8000"},
+                   "1c": {"a": "0", "b": "0", "c": "0"}, "1d": {"a": "10000", "b": "0", "c": "3500"},
+                   "1e": {"a": "0", "b": "0", "c": "0"}}}
+
+    def test_schedules_take_the_return_figures(self):
+        # Part X 10a 50,000, 10b 11,500, 10c 38,500; Part IX line 1(A) 10,000.
+        r = build(schedules={"D_part6": self.D6,
+                             "I_part2": {"recipients": [{"kind": "exempt_or_government", "cash": "10000",
+                                                         "noncash": "0"}]},
+                             "D_part11": {"line1": "80700", "lines2": {}, "lines4": {}}})
+        self.assertEqual(r["schedules"]["D_part6"]["total_d"], D("38500.00"))
+        self.assertEqual(r["schedules"]["I_part2"]["line2"], 1)
+        self.assertEqual(r["required_not_figured"], [])
+        self.assertEqual(len(build()["required_not_figured"]), 2)
+
+    def test_ties_are_checked(self):
+        bad = {"rows": dict(self.D6["rows"], **{"1e": {"a": "1", "b": "0", "c": "0"}})}
+        with self.assertRaises(ValueError):
+            build(schedules={"D_part6": bad})
+        with self.assertRaises(ValueError):  # Part VIII line 9a is 0 in the core case
+            build(schedules={"G_part3": {"columns": {c: {f"line{k}": "100" if k == "1" else "0"
+                                                          for k in "12345"} for c in "abc"}}})
+        with self.assertRaises(ValueError):  # line 3 above Part VIII line 8a of 6,000
+            build(schedules={"G_part2": {"columns": {c: {f"line{k}": ("7000" if k == "1" and c == "a" else "0")
+                                                          for k in "12456789"} for c in "abc"}}})
+        with self.assertRaises(ValueError):
+            build(schedules={"X": {}})

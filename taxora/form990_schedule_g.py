@@ -9,8 +9,8 @@ against the 2025 revision.
     shown in parentheses).
 Refused (ValueError): contributions above gross receipts, a negative entered amount, a missing line (enter 0), and an
 unreviewed input set.
-Not built: Part I fundraiser listing, Part III lines 9-16 (state licensing, operating data), Part IV, and the tie of
-Part II/III totals to Form 990 Part VIII lines 1c, 8a, 8b and 9a-9c.
+Not built: Part I fundraiser listing, Part III lines 9-16 (state licensing, operating data), and Part IV. The ties to
+Form 990 Part VIII are checked by taxora.form990_return (schedules=...).
 """
 from decimal import Decimal
 
@@ -44,7 +44,8 @@ def part2(*, columns, reviewed):
             tot[k] += vals[k]
     line3_d = sum(line3.values(), ZERO)
     line10 = sum((tot[k] for k in ("4", "5", "6", "7", "8", "9")), ZERO)
-    return {"line3": line3, "line3_total": line3_d, "line10": line10, "line11": line3_d - line10}
+    return {"line3": line3, "line3_total": line3_d, "line10": line10, "line11": line3_d - line10,
+            "line1_total": tot["1"], "line2_total": tot["2"]}
 
 
 def part3(*, columns, reviewed):
