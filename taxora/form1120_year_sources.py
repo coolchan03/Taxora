@@ -78,8 +78,10 @@ PINS_2024 = {
               _IRS_PRIOR + "i4562--2024.pdf", "2024"),
     "f7205": ("f7205--2023.pdf", "fe61e0c1e5797859d00e03306f22d988c1de9086fed75ffa56b3dc7ca8b33ae1",
               _IRS_PRIOR + "f7205--2023.pdf", "2024"),
-    "i7205": ("i7205--2023.pdf", "e1ef368b3bafc2a71fa49376bb231cd7b75ecfc7a53620a43c92f005bea2211b",
-              _IRS_PRIOR + "i7205--2023.pdf", "2024"),
+    # Rev. December 2024: its worksheet is the one "for tax years beginning on or after January 1, 2024"
+    # (the Rev. December 2023 instructions give the 2023 amounts). Changed 2026-12-24.
+    "i7205": ("i7205--2024.pdf", "6c943c482b3da64f9c916e1afa782b3e98565f2bbd416fd51b2ca784048d1227",
+              _IRS_PRIOR + "i7205--2024.pdf", "2024"),
     "f1120sm3": ("f1120sm3--2019.pdf", "2e53aa4f016b7a0d257c797421cc7ac740f4e5b1cc0596f23c774bb6beae5d57",
                  _IRS_PRIOR + "f1120sm3--2019.pdf", "2024"),
     "f1065sm3": ("f1065sm3--2021.pdf", "e4089c97675ba01eb02d53e8a549e6b41f83f4d72fe33e25ac45172470f858c9",

@@ -763,6 +763,11 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
       Rev. Proc. 2024-13 limits), Form 2220 and Schedule A (Form 8804) (8% over 366 days for 2024
       quarters, 7% from 2025), and Form 4136 by its own module (`taxora/form4136_2024.py`; line 10d SAF
       mixtures and printing not built).
+    - Page 1 supporting inputs (opened the same day): Form 1065 lines 4 and 7 statements (same i1065 text;
+      line 4 rental real estate goes on Form 8825 line 20a for 2024), Schedule F, Form 4797 (both returns;
+      the 2024 form has the 2025 lines), Form 7205 (2024 worksheet: add 0.57, $1.13; x 11, add 2.83, $5.65,
+      from the Rev. December 2024 instructions, which replace the Rev. December 2023 pin for 2024) and
+      Schedule D (Form 1120-S) Part III built-in gains tax (same lines 16-23).
     (w) Form 2553 (`taxora/form2553.py`): the filing deadline (2 months and 15 days, as the
     instructions count it), the late-election window (3 years and 75 days), who must consent (item E),
     the natural business year 25-percent test and the ownership tax year (Rev. Proc. 2006-46, sections

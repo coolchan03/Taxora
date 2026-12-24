@@ -18,15 +18,15 @@ but a message with no form or line cannot jump to the field that fixes it.
 
 | Measure | Before pass | Now | Change |
 |---|---:|---:|---:|
-| Plain `ValueError` refusals | 2,464 | 4,614 | +2150 |
+| Plain `ValueError` refusals | 2,464 | 4,616 | +2152 |
 | - names a form and a line | 534 | 805 | +271 |
-| - names a form only | 685 | 780 | +95 |
+| - names a form only | 685 | 782 | +97 |
 | - names no location | 1,235 | 3,012 | +1777 |
 | - message not readable (dynamic) | 10 | 17 | +7 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,850 | +2711 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,849 | +2710 |
 | Other custom `*Error` classes | 2,247 | 1,123 | -1124 |
 | Plain messages with a fix hint | 465 | 558 | +93 |
-| All refusal sites | 4,850 | 8,587 | +3737 |
+| All refusal sites | 4,850 | 8,588 | +3738 |
 
 Modules scanned: **798**. Modules with at least one refusal: **763**. Modules with plain refusals and no structured diagnostic yet: **464**. Modules that import `diagnostics`: **127**.
 
@@ -34,7 +34,7 @@ Modules scanned: **798**. Modules with at least one refusal: **763**. Modules wi
 
 | Module | Total | Structured | Form + line | Form only | No location | Dynamic | Custom `*Error` | Fix hint |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `form1065_return.py` | 145 | 144 | 0 | 0 | 1 | 0 | 0 | 0 |
+| `form1065_return.py` | 146 | 145 | 0 | 0 | 1 | 0 | 0 | 0 |
 | `partnership_workpapers.py` | 104 | 104 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1120s_return.py` | 90 | 79 | 0 | 0 | 11 | 0 | 0 | 2 |
 | `hoa_passive_8810.py` | 88 | 88 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -55,9 +55,9 @@ Modules scanned: **798**. Modules with at least one refusal: **763**. Modules wi
 | `form1065_pdf.py` | 41 | 22 | 0 | 0 | 0 | 0 | 19 | 2 |
 | `hoa_pdf.py` | 38 | 38 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `prior_year_rollover.py` | 38 | 0 | 0 | 0 | 0 | 0 | 38 | 0 |
-| `form1065_chain.py` | 36 | 36 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1120_schedule_c.py` | 36 | 36 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_ga_form500.py` | 36 | 0 | 17 | 0 | 19 | 0 | 0 | 0 |
+| `form1065_chain.py` | 35 | 35 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form4562_listed_property.py` | 35 | 35 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_schedules.py` | 32 | 32 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `k2_part3_factors.py` | 32 | 32 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -133,7 +133,7 @@ Top 25 by plain refusal count:
 
 ## What to do next
 
-- **Add the line where only the form is named:** 780 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
+- **Add the line where only the form is named:** 782 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
 - **Add the form and line where neither is named:** 3,012 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
 - **Add a fix hint where the message already names form and line:** 805 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
 - **Check the other custom `*Error` classes:** 1,123 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.

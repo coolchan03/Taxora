@@ -620,6 +620,14 @@ class Section199AInTheReturn(unittest.TestCase):
         self.assertIn("Schedule K-1 Parts I and II for partner A", out["text"])
         self.assertIn("M  Did the partner contribute property with a built-in gain (loss)?  No", out["text"])
 
+    def test_statement_for_2024(self):
+        q = return_input()
+        w = dict(qbi_workpaper()["workpaper"], tax_year=2024)
+        q["section_199a"] = {"workpaper": w, "digest": digest(w)}
+        self.assertIn("Section 199A information for partner B (tax year 2024)", build(q, tax_year=2024)["text"])
+        with self.assertRaisesRegex(WorkpaperError, "tax year must be the return's"):
+            build(q)
+
     def test_missing_parts_1_2_is_open(self):
         q = return_input()
         q["section_199a"] = qbi_workpaper()

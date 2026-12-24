@@ -120,10 +120,12 @@ def calculate(q, expected_digest):
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
-    if q["tax_year"] != 2025:
+    # The 2024 Instructions for Form 1065, box 20 code Z, read the same as 2025's (compared 2026-12-24),
+    # and the regulations cited above apply to both years.
+    if q["tax_year"] not in (2024, 2025) or type(q["tax_year"]) is not int:
         raise guided("Section 199A statement (Schedule K-1 box 20 code Z)", "Tax year",
-            "Section 199A statement supports tax year 2025 only.",
-            "Use tax_year 2025.")
+            "Section 199A statement supports tax years 2024 and 2025 only.",
+            "Use tax_year 2024 or 2025.")
     partners = [ident(p) for p in rows(q["partners"], 1000)]
     if not partners or len(set(partners)) != len(partners):
         raise guided("Section 199A statement (Schedule K-1 box 20 code Z)", "Partners",
@@ -200,7 +202,7 @@ def calculate(q, expected_digest):
         split = _split(cents(v["amount"], signed=signed), _weights(v["allocation"], partners, key.replace("_", " ")))
         for p in partners:
             statements[p][key] = usd(split[p])
-    return {"form": "Schedule K-1 (Form 1065) box 20 code Z statement", "tax_year": 2025,
+    return {"form": "Schedule K-1 (Form 1065) box 20 code Z statement", "tax_year": q["tax_year"],
             "statements": statements, "business_totals": totals, "aggregation_disclosures": disclosures,
             "review": ["Positive QBI, W-2 wages or UBIA left off this statement is presumed to be zero for the "
                        "partner (26 CFR 1.199A-6(b)(3)(iii)), so every trade or business must be listed.",
@@ -212,7 +214,7 @@ def calculate(q, expected_digest):
 def render_text(result, partner):
     """Text of one partner's box 20 code Z statement."""
     s = result["statements"][partner]
-    out = [f"Schedule K-1 box 20, code Z - Section 199A information for partner {partner} (tax year 2025)"]
+    out = [f"Schedule K-1 box 20, code Z - Section 199A information for partner {partner} (tax year {result['tax_year']})"]
     for row in s["direct"]:
         out.append(f"  {row['name']}: SSTB {'Yes' if row['sstb'] else 'No'}"
                    f"{'; aggregated' if row['aggregated'] else ''}; QBI {row['qbi']}; "
