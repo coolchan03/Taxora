@@ -105,3 +105,39 @@ class VaryingAllocationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VaryingAllocation2024Tests(unittest.TestCase):
+    """2024 (a 366-day year): the same proration rules (Treas. Reg. 1.706-4), with the 2024 dates."""
+
+    def fixture_2024(self):
+        q = varying_fixture()
+        q["tax_year"] = 2024
+        q["return_id"] = "1065-2024"
+        q["interest_periods"] = [period("2024-01-01", "2024-06-30", {"A": 60, "B": 40}),
+                                 period("2024-07-01", "2024-12-31", {"A": 40, "B": 40, "C": 20})]
+        q["proration_agreement"].update(agreement_date="2025-02-01", return_due_date="2025-03-17")
+        for pay in q["payments"]:
+            pay["date"] = pay["date"].replace("2025", "2024")
+        return q
+
+    def test_day_weighted_shares_in_a_leap_year(self):
+        r = run(self.fixture_2024())
+        a, b, c = (r["owners"][o] for o in ("A", "B", "C"))
+        # A: (60 x 182 + 40 x 184) / (100 x 366) = 18280/36600 = 457/915; C: 20 x 184 / 36600 = 92/915.
+        self.assertEqual(a["allocation_fraction"], {"numerator": 457, "denominator": 915})
+        self.assertEqual(c["allocation_fraction"], {"numerator": 92, "denominator": 915})
+        # Line 1 of 40,000.00: A 19,978.14, B 16,000.00, C 4,021.86.
+        self.assertEqual([a["box_candidates"]["1"], b["box_candidates"]["1"], c["box_candidates"]["1"]],
+                         ["19978.14", "16000.00", "4021.86"])
+        self.assertEqual([p["days"] for p in r["interest_periods"]], [182, 184])
+
+    def test_2024_dates_checked(self):
+        q = self.fixture_2024()
+        q["proration_agreement"].update(agreement_date="2027-02-01", return_due_date="2027-03-15")
+        with self.assertRaisesRegex(WorkpaperError, "2024 return due date"):
+            run(q)
+        q = self.fixture_2024()
+        q["interest_periods"][1]["end"] = "2025-12-31"
+        with self.assertRaises(WorkpaperError):
+            run(q)

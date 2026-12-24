@@ -768,6 +768,10 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
       the 2024 form has the 2025 lines), Form 7205 (2024 worksheet: add 0.57, $1.13; x 11, add 2.83, $5.65,
       from the Rev. December 2024 instructions, which replace the Rev. December 2023 pin for 2024) and
       Schedule D (Form 1120-S) Part III built-in gains tax (same lines 16-23).
+    - Partnership allocations: varying interests (proration and interim closing), extraordinary items,
+      special allocations, section 704(c) properties and property distributions (sections 704 and 706,
+      Treas. Regs. 1.704-1, 1.704-3, 1.706-4; the date checks follow the workpaper's tax_year), and the
+      Section 199A statement (the 2024 i1065 code Z text is the same).
     (w) Form 2553 (`taxora/form2553.py`): the filing deadline (2 months and 15 days, as the
     instructions count it), the late-election window (3 years and 75 days), who must consent (item E),
     the natural business year 25-percent test and the ownership tax year (Rev. Proc. 2006-46, sections
