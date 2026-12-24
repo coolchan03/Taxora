@@ -47,6 +47,39 @@ class Form1120ChainTests(unittest.TestCase):
         self.assertEqual(result["30"] + result["schedule_c"]["line22"],
                          result["form_8993"]["lines"][24])
 
+    def test_line29a_figured_with_form8993(self):
+        # Section 172(a)(2)(B)(ii)(I): the 80% base leaves out section 250. 80% x 393,000 = 314,400, so the
+        # 100,000 carryover is used in full; section 250 is then 37.5% x 100,000 FDII = 37,500, limited by
+        # 293,000 taxable income; line 30 = 393,000 - 100,000 - 37,500 = 255,500.
+        from tests.test_form1120_schedule_c import workpaper
+        from tests.test_form8993 import workpaper as section250_workpaper
+        dividends = workpaper()
+        dividends["dividends"] = []
+        section250 = section250_workpaper()
+        section250["exclusions"] = {key: "0.00" for key in section250["exclusions"]}
+        section250["dei_allocable_deductions"] = section250["qbai"] = "0.00"
+        section250["foreign_receipts"] = {"general": "100000.00", "intangible": "0.00", "services": "0.00"}
+        section250["foreign_cogs"] = {"general": "0.00", "intangible": "0.00", "services": "0.00"}
+        section250["foreign_allocable_deductions"] = {"general": "0.00", "intangible": "0.00", "services": "0.00"}
+        section250["interest_deductions"] = section250["research_deductions"] = "0.00"
+        section250["other_apportioned_deductions"] = "0.00"
+        section250["gilti_inclusion"] = section250["section78_gilti_grossup"] = "0.00"
+        result = compute(**{**BASE, "dividends": "0.00", "special_deductions": "37500.00", "nol_deduction": None,
+                           "pre2018_nol_carryover": "0.00", "post2017_nol_carryover": "100000.00",
+                           "schedule_c_inputs": dividends,
+                           "form8993_inputs": {"workpaper": section250,
+                                                "taxable_income_without_section250": "293000.00"}})
+        self.assertEqual((result["29a"], result["30"]), (Decimal("100000.00"), Decimal("255500.00")))
+        self.assertEqual(result["nol"]["base_80pct"], Decimal("393000.00"))
+
+    def test_line29a_not_figured_with_section247(self):
+        from tests.test_form1120_schedule_c import workpaper
+        wp = dict(workpaper(), section247={"preferred_dividends_paid": "1000", "public_utility": True,
+                                          "reviewed": True})
+        with self.assertRaisesRegex(ValueError, "section 247"):
+            compute(**dict(BASE, dividends="200000.00", nol_deduction=None, pre2018_nol_carryover="0",
+                           post2017_nol_carryover="1000", schedule_c_inputs=wp))
+
     def test_schedule_c_computes_page1_dividends_and_special_deduction(self):
         from tests.test_form1120_schedule_c import workpaper
         result = compute(**{**BASE, "dividends": "200000.00", "special_deductions": "115000.00",
@@ -204,7 +237,7 @@ class Form1120NolLimitAndScheduleJTests(unittest.TestCase):
     def test_line29a_needs_an_amount_or_the_carryovers(self):
         with self.assertRaisesRegex(ValueError, "line 29a"):
             compute(**dict(BASE, nol_deduction=None))
-        with self.assertRaisesRegex(ValueError, "Schedule C or Form 8993"):
+        with self.assertRaisesRegex(ValueError, "Schedule C"):
             compute(**dict(BASE, nol_deduction=None, pre2018_nol_carryover="0",
                            post2017_nol_carryover="1000", schedule_c_inputs={}))
 

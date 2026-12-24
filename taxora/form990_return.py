@@ -18,7 +18,14 @@ one part's figures into the next and checks the ties the form prints:
     (Part IX in all columns) line 4e must equal Part IX line 25 column (B), and total grants on
     4a-4d can't exceed Part IX lines 1-3 column (B) (i990 2025, Part III lines 4a-4e). A Yes on
     line 2 or 3 and any line 4d amount need Schedule O.
-Not built: Part II (the signature block; nothing to compute), Schedules A-R themselves (Part IV only lists which are required),
+Schedules D (Parts VI, XI, XII), G (Parts II, III), I (Parts II, III) and M are figured when given in
+``schedules``, each fed the return's own figures: Part X lines 10a-10c, Part I lines 12 and 18, Part IX
+lines 1 and 2 column (A), Part VIII line 1g, and for Schedule G Part VIII lines 9a, 9b and 9c, which
+Part III line 1 column (d), line 7 and line 8 must equal (i990sg Rev. 12-2024, Part III TIP). Schedule G
+Part II lists only events over $5,000, so its line 3 column (d) can't be more than Part VIII line 8a and
+its line 2 can't be more than line 1c. A required schedule part not given is listed in
+``required_not_figured``.
+Not built: Part II (the signature block; nothing to compute), the other Schedules A-R in this assembly,
 and printing. A broken tie raises ValueError; nothing is adjusted to force a tie.
 """
 from decimal import Decimal
@@ -28,6 +35,10 @@ from taxora.form990_part4 import part4
 from taxora.form990_part5_part6 import part5, part6
 from taxora.form990_part7 import section_a, section_b
 from taxora.form990_part12 import part12
+from taxora import form990_schedule_d as sched_d
+from taxora import form990_schedule_g as sched_g
+from taxora import form990_schedule_i as sched_i
+from taxora.form990_schedule_m import schedule_m as sched_m
 from taxora.form990_schedule_o import schedule_o
 from taxora.money import money
 
@@ -92,7 +103,7 @@ def part3(*, mission, line2, line3, programs, other, all_columns):
 
 def build_form990(*, core, part3_inputs, part4_answers, part9_line3_foreign_orgs, part9_line3_foreign_individuals,
                   part5_inputs, part6_inputs, part7_section_a, part7_section_b, part12_inputs,
-                  volunteers, schedule_o_entries, reviewed, name=None, ein=None):
+                  volunteers, schedule_o_entries, reviewed, name=None, ein=None, schedules=None):
     """core: keyword arguments for ``form990.form990`` (Parts VIII-XI and I).
     part5_inputs, part6_inputs, part12_inputs, part7_section_a, part7_section_b: keyword arguments
     for those parts without ``reviewed``. schedule_o_entries: (reference, text) pairs."""
@@ -142,7 +153,52 @@ def build_form990(*, core, part3_inputs, part4_answers, part9_line3_foreign_orgs
         p12["schedule_o_explanations"])
     o = schedule_o(form="990", entries=schedule_o_entries, required=required, name=name, ein=ein,
                    reviewed=True)
-    return {"form": FORM, "tax_year": 2025, "part1": part1, "part3": p3, "part4": p4, "part5": p5, "part6": p6,
+    figured = _schedules(schedules, part1=part1, p8=p8, p9=p9, p10=p10)
+    required_not_figured = [s for s in p4["schedules"] if s["schedule"] in BUILT_PARTS
+                            and not any(k.split("_")[0] == s["schedule"] for k in figured)]
+    return {"form": FORM, "tax_year": 2025, "part1": part1, "schedules": figured,
+            "required_not_figured": required_not_figured, "part3": p3, "part4": p4, "part5": p5, "part6": p6,
             "part7": {"section_a": p7a, "section_b": p7b}, "part8": p8, "part9": p9,
             "part10": p10, "part11": c["part11"], "part12": p12, "schedule_o": o,
             "required_schedules": p4["schedules"]}
+
+
+BUILT_PARTS = {"D", "G", "I", "M"}
+SCHEDULE_KEYS = ("D_part6", "D_part11", "D_part12", "G_part2", "G_part3", "I_part2", "I_part3", "M")
+
+
+def _schedules(schedules, *, part1, p8, p9, p10):
+    if schedules is None:
+        return {}
+    if type(schedules) is not dict or not set(schedules) <= set(SCHEDULE_KEYS):
+        raise ValueError("Form 990 schedules takes only " + ", ".join(SCHEDULE_KEYS) + ".")
+    for key, value in schedules.items():
+        if type(value) is not dict or "reviewed" in value:
+            raise ValueError(f"Form 990 {key}: give its inputs as a dict, without reviewed (the return's applies).")
+    out = {}
+    b = p10["B"]
+    s = schedules
+    if "D_part6" in s:
+        out["D_part6"] = sched_d.part6(**s["D_part6"], form990_10a=str(b["10a"]), form990_10b=str(b["10b"]),
+                                       form990_10c_b=str(b["10c"]), reviewed=True)
+    if "D_part11" in s:
+        out["D_part11"] = sched_d.part11(**s["D_part11"], form990_part1_line12=str(part1["12"]), reviewed=True)
+    if "D_part12" in s:
+        out["D_part12"] = sched_d.part12(**s["D_part12"], form990_part1_line18=str(part1["18"]), reviewed=True)
+    if "G_part2" in s:
+        g2 = out["G_part2"] = sched_g.part2(**s["G_part2"], reviewed=True)
+        if g2["line3_total"] > p8["8"]["a"] or g2["line2_total"] > p8["1c"]:
+            raise ValueError("Schedule G Part II lists only events over $5,000, so its gross income (line 3) and "
+                             "contributions (line 2) can't be more than Form 990 Part VIII lines 8a and 1c.")
+    if "G_part3" in s:
+        g3 = out["G_part3"] = sched_g.part3(**s["G_part3"], reviewed=True)
+        if (g3["line1_total"], g3["line7"], g3["line8"]) != (p8["9"]["a"], p8["9"]["b"], p8["9"]["c"]):
+            raise ValueError("Schedule G Part III line 1 column (d), line 7 and line 8 must equal Form 990 "
+                             "Part VIII lines 9a, 9b and 9c.")
+    if "I_part2" in s:
+        out["I_part2"] = sched_i.part2(**s["I_part2"], form990_part9_line1_a=str(p9["1"]["A"]), reviewed=True)
+    if "I_part3" in s:
+        out["I_part3"] = sched_i.part3(**s["I_part3"], form990_part9_line2_a=str(p9["2"]["A"]), reviewed=True)
+    if "M" in s:
+        out["M"] = sched_m(**s["M"], part8_line_1g=str(p8["1g"]), reviewed=True)
+    return out

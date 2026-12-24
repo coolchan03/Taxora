@@ -18,15 +18,15 @@ but a message with no form or line cannot jump to the field that fixes it.
 
 | Measure | Before pass | Now | Change |
 |---|---:|---:|---:|
-| Plain `ValueError` refusals | 2,464 | 4,296 | +1832 |
-| - names a form and a line | 534 | 765 | +231 |
-| - names a form only | 685 | 727 | +42 |
+| Plain `ValueError` refusals | 2,464 | 4,323 | +1859 |
+| - names a form and a line | 534 | 773 | +239 |
+| - names a form only | 685 | 746 | +61 |
 | - names no location | 1,235 | 2,788 | +1553 |
 | - message not readable (dynamic) | 10 | 16 | +6 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,754 | +2615 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,771 | +2632 |
 | Other custom `*Error` classes | 2,247 | 1,114 | -1133 |
-| Plain messages with a fix hint | 465 | 516 | +51 |
-| All refusal sites | 4,850 | 8,164 | +3314 |
+| Plain messages with a fix hint | 465 | 519 | +54 |
+| All refusal sites | 4,850 | 8,208 | +3358 |
 
 Modules scanned: **770**. Modules with at least one refusal: **735**. Modules with plain refusals and no structured diagnostic yet: **441**. Modules that import `diagnostics`: **122**.
 
@@ -34,7 +34,7 @@ Modules scanned: **770**. Modules with at least one refusal: **735**. Modules wi
 
 | Module | Total | Structured | Form + line | Form only | No location | Dynamic | Custom `*Error` | Fix hint |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `form1065_return.py` | 111 | 110 | 0 | 0 | 1 | 0 | 0 | 0 |
+| `form1065_return.py` | 116 | 115 | 0 | 0 | 1 | 0 | 0 | 0 |
 | `partnership_workpapers.py` | 97 | 97 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `hoa_passive_8810.py` | 88 | 88 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1120s_return.py` | 87 | 76 | 0 | 0 | 11 | 0 | 0 | 2 |
@@ -45,7 +45,7 @@ Modules scanned: **770**. Modules with at least one refusal: **735**. Modules wi
 | `state_la_credits.py` | 59 | 0 | 0 | 0 | 0 | 0 | 59 | 2 |
 | `__main__.py` | 57 | 52 | 0 | 0 | 3 | 0 | 2 | 1 |
 | `practice.py` | 55 | 0 | 0 | 0 | 0 | 0 | 55 | 1 |
-| `form1120_chain.py` | 52 | 52 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `form1120_chain.py` | 53 | 53 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1120_return.py` | 52 | 1 | 0 | 0 | 0 | 0 | 51 | 2 |
 | `form1041_return.py` | 50 | 50 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `storage.py` | 46 | 0 | 0 | 0 | 23 | 1 | 22 | 3 |
@@ -90,6 +90,7 @@ Top 25 by plain refusal count:
 | `form706_return.py` | 29 | 5 | 23 | 1 | 0 | no |
 | `state_oh_local.py` | 28 | 0 | 0 | 28 | 0 | no |
 | `form1118.py` | 27 | 7 | 12 | 8 | 0 | no |
+| `form706_gs_t.py` | 27 | 11 | 16 | 0 | 0 | no |
 | `state_il_il1040.py` | 27 | 4 | 0 | 23 | 0 | no |
 | `form990t.py` | 26 | 4 | 8 | 14 | 0 | no |
 | `workspace.py` | 26 | 1 | 0 | 25 | 0 | yes |
@@ -105,7 +106,6 @@ Top 25 by plain refusal count:
 | `form4136_vendor.py` | 22 | 8 | 1 | 13 | 0 | no |
 | `form6765_section_g.py` | 22 | 4 | 18 | 0 | 0 | no |
 | `state_al_form40.py` | 22 | 9 | 0 | 13 | 0 | no |
-| `state_ca_schedules.py` | 22 | 2 | 0 | 20 | 0 | no |
 
 <details><summary>All 441 modules with plain refusals and zero structured diagnostics</summary>
 
@@ -124,18 +124,18 @@ Top 25 by plain refusal count:
 7. `form706_return.py` — 29 plain sites (5 form + line, 23 form only, 1 no location, 0 dynamic)
 8. `state_oh_local.py` — 28 plain sites (0 form + line, 0 form only, 28 no location, 0 dynamic)
 9. `form1118.py` — 27 plain sites (7 form + line, 12 form only, 8 no location, 0 dynamic)
-10. `state_il_il1040.py` — 27 plain sites (4 form + line, 0 form only, 23 no location, 0 dynamic)
-11. `form990t.py` — 26 plain sites (4 form + line, 8 form only, 14 no location, 0 dynamic)
-12. `workspace.py` — 26 plain sites (1 form + line, 0 form only, 25 no location, 0 dynamic)
-13. `k1_print.py` — 25 plain sites (0 form + line, 9 form only, 16 no location, 0 dynamic)
-14. `state_mt_business.py` — 25 plain sites (4 form + line, 0 form only, 21 no location, 0 dynamic)
-15. `state_va_form760.py` — 25 plain sites (15 form + line, 0 form only, 10 no location, 0 dynamic)
+10. `form706_gs_t.py` — 27 plain sites (11 form + line, 16 form only, 0 no location, 0 dynamic)
+11. `state_il_il1040.py` — 27 plain sites (4 form + line, 0 form only, 23 no location, 0 dynamic)
+12. `form990t.py` — 26 plain sites (4 form + line, 8 form only, 14 no location, 0 dynamic)
+13. `workspace.py` — 26 plain sites (1 form + line, 0 form only, 25 no location, 0 dynamic)
+14. `k1_print.py` — 25 plain sites (0 form + line, 9 form only, 16 no location, 0 dynamic)
+15. `state_mt_business.py` — 25 plain sites (4 form + line, 0 form only, 21 no location, 0 dynamic)
 
 ## What to do next
 
-- **Add the line where only the form is named:** 727 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
+- **Add the line where only the form is named:** 746 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
 - **Add the form and line where neither is named:** 2,788 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
-- **Add a fix hint where the message already names form and line:** 765 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
+- **Add a fix hint where the message already names form and line:** 773 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
 - **Check the other custom `*Error` classes:** 1,114 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
 - **Keep the baseline honest:** update `BASELINE` in `scripts/audit_refusals.py` only when starting a new pass; the `Change` column then shows that pass's progress.
 

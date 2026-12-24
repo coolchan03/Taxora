@@ -6,7 +6,7 @@ Line 25 and the Line 26 maximum-rate table (40% after December 31, 2012).
 import unittest
 from decimal import Decimal as D
 
-from taxora.form706_gs_t import schedule_a
+from taxora.form706_gs_t import form706gst_return, schedule_a
 
 TERMINATION = "2025-06-30"
 
@@ -85,9 +85,7 @@ class FormGSTRefusalTests(unittest.TestCase):
             schedule_a(**base(reviewed=False))
 
     def test_each_refused_yes_answer_is_refused(self):
-        for flag in ("deemed_allocation", "unreported_contributions", "special_qtip",
-                     "alternate_valuation", "contributions_since_last",
-                     "unreported_terminations", "not_explicit_trust"):
+        for flag in ("contributions_since_last", "unreported_terminations", "not_explicit_trust"):
             with self.subTest(flag=flag):
                 with self.assertRaises(ValueError):
                     schedule_a(**base(**{flag: True}))
@@ -135,3 +133,55 @@ class FormGSTRefusalTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FormGSTReturnTests(unittest.TestCase):
+    def test_seven_schedules_use_line_6b(self):
+        # Each schedule as in the hand case: (1,500,000 - 15,000 - 5,000) x 0.250 x 40% = 148,000.
+        sched = {k: v for k, v in base().items()}
+        out = form706gst_return(schedules=[dict(sched) for _ in range(7)], payments="1000000.00")
+        self.assertEqual((out["6a6"], out["6b"], out["7"], out["10a"]),
+                         (D("148000.00"), D("148000.00"), D("1036000.00"), D("0.00")))
+        self.assertEqual(out["9"], D("36000.00"))
+
+    def test_part1_answers_are_taken_with_statements(self):
+        out = form706gst_return(schedules=[base(deemed_allocation=True, special_qtip=True)])
+        self.assertEqual(len(out["schedules"][0]["attachments"]), 2)
+
+    def test_part2_yes_needs_its_statement(self):
+        with self.assertRaises(ValueError):
+            form706gst_return(schedules=[base()], not_explicit_trust=True)
+        out = form706gst_return(schedules=[base()], not_explicit_trust=True, statements={"13": "Life estate"})
+        self.assertTrue(out["part2_answers"]["not_explicit_trust"])
+
+    def test_alternate_valuation_must_lower_value_and_tax(self):
+        items = [{"description": "Stock", "value": "1400000.00", "termination_value": "1500000.00"}]
+        out = form706gst_return(schedules=[base(alternate_valuation=True, value_items=items)])
+        # (1,400,000 - 20,000) x 0.1 = 138,000 against 148,000 at the termination date.
+        self.assertEqual(out["7"], D("138000.00"))
+        items[0]["termination_value"] = "1300000.00"
+        with self.assertRaises(ValueError):
+            form706gst_return(schedules=[base(alternate_valuation=True, value_items=items)])
+        with self.assertRaises(ValueError):
+            form706gst_return(schedules=[base(alternate_valuation=True)])
+
+
+class FormGSTAuditTests(unittest.TestCase):
+    def test_alternate_valuation_tested_per_death(self):
+        up = [{"description": "Stock", "value": "1400000.00", "termination_value": "1500000.00"}]
+        down = [{"description": "Land", "value": "1600000.00", "termination_value": "1500000.00"}]
+        with self.assertRaises(ValueError):
+            form706gst_return(schedules=[base(alternate_valuation=True, value_items=up, termination_date="2025-03-01"),
+                                         base(alternate_valuation=True, value_items=down)])
+        with self.assertRaises(ValueError):  # a same-death schedule left without the election
+            form706gst_return(schedules=[base(alternate_valuation=True, value_items=up), base()])
+
+    def test_bad_inputs_raise_value_error(self):
+        for bad in (["x"], 5, [{"description": "A"}]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                schedule_a(**base(value_items=bad))
+        with self.assertRaises(ValueError):
+            schedule_a(**base(general_expenses="abc"))
+        sched = base(); del sched["reviewed"]
+        with self.assertRaises(ValueError):
+            form706gst_return(schedules=[sched])
