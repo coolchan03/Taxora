@@ -949,3 +949,26 @@ class Line4Routing(unittest.TestCase):
     def test_ptp_with_code_zz_is_a_review_check(self):
         items = build(self.routed({"11": {"ZZ": "0"}}))["open_items"]
         self.assertTrue(any("code ZZ ($0.00) includes the $400.00" in i for i in items), items)
+
+
+class K2PartsIXIXII(unittest.TestCase):
+    """Schedule K-2/K-3 (Form 1065) Part I boxes and Parts XI and XII in the return."""
+
+    def test_parts(self):
+        half = {"numerator": 1, "denominator": 2}
+        ok = {"attached": True, "reviewed": True}
+        q = return_input()
+        q["k2"] = {"shares": {"A": half, "B": half},
+                   "part1": {"k2": {"10": ok}, "k3": {"A": {"10": ok}}},
+                   "part11": {"covered": True, "units_outstanding": 100, "units_held": {"A": 60, "B": 40},
+                              "periods": [{"dividends": "0.1250", "dividend_equivalents": "0.0075"}], "reviewed": True},
+                   "part12": {"lines": {"5a": {"gross": "1000.00", "rate": "0.30"},
+                                        "5b": {"gross": "10.00", "rate": "0.15"}}, "reviewed": True}}
+        k = build(q)["forms"]["k2_k3"]
+        self.assertEqual(k["part1"]["k2"][0]["box"], "10")
+        self.assertTrue(k["part1"]["k3"]["A"][0]["partner_share"])
+        self.assertEqual(k["part11"]["k3"]["A"]["2"], 60)
+        self.assertEqual(str(k["part12"]["6"]), "301.50")
+        q["k2"]["part11"]["units_held"] = {"A": 60, "C": 40}
+        with self.assertRaises(WorkpaperError):
+            build(q)
