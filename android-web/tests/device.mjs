@@ -108,6 +108,16 @@ async function calculate1040(page) {
   console.log("ok Form 1040 on the phone equals the desktop engine, line by line");
 }
 
+// Tap a page element through adb: its box in CSS pixels, times the device pixel ratio, from the WebView's corner.
+async function tapField(page, selector) {
+  const box = await page.locator(selector).boundingBox();
+  const ratio = await page.evaluate(() => window.devicePixelRatio);
+  const view = nodes().find((n) => n.class === "android.webkit.WebView");
+  if (!box || !view) return;
+  const [x1, y1] = view.bounds.match(/\d+/g).map(Number);
+  shell(`input tap ${Math.round(x1 + (box.x + box.width / 2) * ratio)} ${Math.round(y1 + (box.y + box.height / 2) * ratio)}`);
+}
+
 async function createClient(page) {
   await go(page, "clients");
   shot("clients-empty");
@@ -115,9 +125,12 @@ async function createClient(page) {
   // The emulator's keyboard sometimes isn't ready when the text is sent (CI runs failed with an empty field
   // after every other step passed, also with one retry), so wait for the text and send it up to four times,
   // waiting longer each time for the keyboard to come up.
+  // From the second try the field is also tapped through adb at its place on the screen, since a page click can
+  // leave the WebView itself without Android's input focus, and then the typed text goes nowhere.
   let typed = "";
   for (let attempt = 0; attempt < 4 && typed !== "C-100"; attempt++) {
     await page.click("[name=number]");
+    if (attempt) await tapField(page, "[name=number]");
     await sleep(1500 + 1500 * attempt);
     if (attempt) await page.fill("[name=number]", "");
     shell("input text C-100");
