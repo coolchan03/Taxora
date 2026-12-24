@@ -78,6 +78,18 @@
       "url": "https://revenue.iowa.gov/media/4373/download",
       "bytes": 291979,
       "sha256": "920a274b9be20d3324da566b787ff92f70e9e4b143bfb190fe61bae2d3e7f8fd"
+    },
+    {
+      "file": "ia1041-2025.pdf",
+      "url": "https://revenue.iowa.gov/media/4378/download?inline=",
+      "bytes": 858752,
+      "sha256": "10e4557d8d44c2f027895b3d60624d2ac605699aed837c54b71ab8740ebc88ee"
+    },
+    {
+      "file": "ia1041i-2025.pdf",
+      "url": "https://revenue.iowa.gov/media/4379/download?inline=",
+      "bytes": 275539,
+      "sha256": "38750308a63e448d1be6b8681b70d746e3a3afbd04f0cc5836815fb473ee932b"
     }
   ]
 }
