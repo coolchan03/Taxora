@@ -202,7 +202,8 @@ def advertising_income(periodicals):
 
 
 def schedule_a(*, part1=None, cogs=None, rents=None, debt_financed=None, part2=None,
-               nol_carryover="0.00", controlled=None, investment=None, exploited=None, advertising=None):
+               nol_carryover="0.00", controlled=None, investment=None, exploited=None, advertising=None,
+               officers=None):
     """One Schedule A (Form 990-T), Parts I-V.
 
     part1: 1a, 1b; 4a-4c, 5, 12 (column (A)); 8-11 as {"A": ..., "B": ...}.
@@ -253,6 +254,28 @@ def schedule_a(*, part1=None, cogs=None, rents=None, debt_financed=None, part2=N
     p2 = dict(part2 or {})
     _known(p2, PART2, "Schedule A Part II")
     d = {k: _get(p2, k, f"Part II line {k}") for k in PART2}
+    part10 = None
+    if officers is not None:
+        # Part X: column 4 total goes to Part II line 1 (f990tsa--2025 Part X "Total. Enter here and on Part II, line 1").
+        if "1" in p2:
+            raise ValueError("Schedule A Part II line 1 comes from Part X; don't enter it too.")
+        if type(officers) is not list:
+            raise ValueError("Schedule A Part X takes a list of officers, directors and trustees.")
+        rows = []
+        for i, o in enumerate(officers, 1):
+            if type(o) is not dict or not str(o.get("name") or "").strip():
+                raise ValueError(f"Schedule A Part X row {i} needs a name.")
+            _known(o, ("name", "title", "percent", "4"), "Schedule A Part X")
+            try:
+                pct = Decimal(str(o.get("percent", "0")))
+            except Exception:
+                pct = Decimal("NaN")
+            if not pct.is_finite() or not ZERO <= pct <= 100:
+                raise ValueError(f"Schedule A Part X row {i}: percentage of time is 0 through 100.")
+            rows.append({"name": o["name"], "title": o.get("title"), "3": pct,
+                         "4": _get(o, "4", f"Part X row {i} column 4")})
+        part10 = {"rows": rows, "total": sum((r["4"] for r in rows), ZERO)}
+        d["1"] = part10["total"]
     for line, part, key in (("12", "10", "7"), ("13", "11", "8_total")):
         if figured[part] is not None:
             if line in p2:
@@ -272,6 +295,7 @@ def schedule_a(*, part1=None, cogs=None, rents=None, debt_financed=None, part2=N
     out["nol_carryover_left"] = carry - out["17"]
     out["cogs"], out["rents"], out["debt_financed"] = cg, rent, debt
     out["part6"], out["part7"], out["part8"], out["part9"] = (figured[k] for k in ("8", "9", "10", "11"))
+    out["part10"] = part10
     return out
 
 

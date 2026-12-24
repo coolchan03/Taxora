@@ -208,5 +208,14 @@ class ScheduleAPartsVIToIXTests(unittest.TestCase):
             schedule_a(investment=[], debt_financed=[{"2": "1", "3a": "0", "3b": "0", "4": "1", "5": "2"}])
 
 
+class SchedulePartXTests(unittest.TestCase):
+    def test_officers_total_to_part2_line1(self):
+        out = schedule_a(part1={"1a": "50000"}, officers=[{"name": "Pat", "title": "Director", "percent": "20",
+                                                           "4": "12000"}])
+        self.assertEqual((out["part2"]["1"], out["16"]), (D("12000.00"), D("38000.00")))
+        with self.assertRaises(ValueError):
+            schedule_a(part2={"1": "5"}, officers=[])
+
+
 if __name__ == "__main__":
     unittest.main()
