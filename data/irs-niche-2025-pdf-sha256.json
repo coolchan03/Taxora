@@ -596,6 +596,13 @@
    "revision": "Rev. December 2024",
    "bytes": 209923,
    "sha256": "b7ab913c399ce8abd7702abcd090796b7e9abae3f4854bc138fffb34e52182c6"
+  },
+  {
+   "file": "f8804--rev11-2022.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f8804--2022.pdf",
+   "revision": "Rev. November 2022",
+   "bytes": 90956,
+   "sha256": "ca68e4d3d8fdd4f0d23d9bcc2de785094aa0ba2dc3e04858fc365134d6258574"
   }
  ]
 }

@@ -767,8 +767,9 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     4562 "not required" answers (the Form 4562 workpaper is still 2025-only). Forms 8697 and 8866 are open
     for 2024 with their Rev. November 2018 forms (same lines and arithmetic, no direct deposit lines), and
     Form 4255 Part II with its Rev. December 2024 form (same Sections B-D; no lines 18-20, and the hydrogen
-    emissions tier is Worksheet 3, so `part_iii` stays 2025-only). Still refused for 2024 (annual
-    forms or changed rules to compare first): Forms 8990, 8804, 4136, 2220 and 3800 Part III,
+    emissions tier is Worksheet 3, so `part_iii` stays 2025-only). Form 8804 (Rev. November 2022) is open for
+    2024: the same Part III lines and rates, with the refund on line 14; its Schedule A penalty is entered. Still refused for 2024 (annual
+    forms or changed rules to compare first): Forms 8990, 4136, 2220 and 3800 Part III, the Form 8804 Schedule A penalty,
     the AAR, the AMT asset list, the Form 4562 workpaper, the amortization input and the header print.
     (w) Form 2553 (`taxora/form2553.py`): the filing deadline (2 months and 15 days, as the
     instructions count it), the late-election window (3 years and 75 days), who must consent (item E),

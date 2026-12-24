@@ -1254,7 +1254,7 @@ def build(q, *, tax_year=2025):
         # The inputs below follow 2025 forms, instructions or revisions (added 2026-12-24 and before) and
         # haven't been checked against the 2024 ones, so a 2024 return refuses them rather than apply 2025 rules.
         blocked = sorted(set(q) & {"form4562_amortization",
-                                   "header_print", "form_8804",
+                                   "header_print",
                                    "form_8990", "aar_imputed_underpayment", "form3800_part3",
                                    "other_taxes_statement", "amt_depreciation_assets"})
         if blocked:
@@ -1437,6 +1437,9 @@ def build(q, *, tax_year=2025):
             raise guided("Form 8804", "Part III", "form_8804 needs the reviewed workpaper and its digest.",
                 "Give form_8804 with exactly workpaper and digest.")
         form8804 = form8804_module.calculate(given["workpaper"], given["digest"])
+        if form8804["tax_year"] != tax_year:
+            raise guided("Form 8804", "tax year", "The Form 8804 workpaper's tax year must be the return's.",
+                f"Set the Form 8804 workpaper tax_year to {tax_year}.")
         unknown = sorted({f["partner_id"] for f in form8804["forms_8805"]} - set(partners))
         if unknown:
             raise guided("Form 8804", "Forms 8805",

@@ -2233,3 +2233,7 @@ Where to pick up:
 - Form 4255 for 2024: Rev. December 2024 (pinned as f4255--rev12-2024.pdf and i4255--rev12-2024.pdf); part_ii takes
   tax_year 2024 (no printed totals lines 18-20) and the 1120-S return passes its year. i4255 (2024) Examples 1-3
   reproduced (Examples2024). The 1120-S 2024 refusal test now uses form_4136.
+- Form 8804 for 2024: Rev. November 2022 (pinned as f8804--rev11-2022.pdf; same Part III lines and rates as Rev.
+  December 2025, refund on line 14), with the Rev. November 2022 instructions already in the manifest.
+  form8804.calculate takes tax year 2024; the 1065 return checks the workpaper year. 2024 case added to
+  tests/test_form1065_return_8804.py.
