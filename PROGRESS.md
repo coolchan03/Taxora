@@ -2309,3 +2309,9 @@ Where to pick up:
   statement, $660 intentional; caps $3,987,000 and $1,329,000). CHANGED TEST: tests/test_form1065_penalties.py refused
   tax_year 2024; it now refuses 2023, with a 2024 case added. form1065_m3.part1_questions takes tax_year (same
   revision for 2024).
+- Form 1120-S penalty estimates (new taxora/form1120s_penalties.py, 2024 and 2025): the per-shareholder late filing
+  amount ($255; $245 for 2024), 5% a month of unpaid tax up to 25% reduced under section 6651(c)(1) by the late
+  payment addition, the 60-day minimum (smaller of the tax or $525; $510 for 2024) applied to the 6651(a)(1)
+  addition, late payment 1/2% a month up to 25%, and the K-1 furnishing amounts ($340/$680; $330/$660). Not
+  applied: payments after the due date, the section 6722 yearly maximum and interest. Hand-checked tests in
+  tests/test_form1120s_penalties.py.
