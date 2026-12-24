@@ -170,8 +170,14 @@ from that text with tests.
 20. **Schedule K lines 9b and 9c (collectibles (28%) gain, unrecaptured section 1250 gain).**
     Not computed: neither the partner allocation nor Schedule D (Form 1065) carries them. The
     preparer can enter reviewed per-partner amounts (`capital_gain_detail`), and the return notes
-    that they were entered by hand; nothing checks them against line 9a or Schedule D. *Closes
-    when:* the rules for both are read and built into Schedule D and the allocation, with tests.
+    that they were entered by hand; nothing checks them against line 9a or Schedule D. Since
+    2026-12-24 the return takes an optional reviewed Form 4797 Part III workpaper
+    (`form4797_part3`, filer partnership): its lines 31 and 32 feed Form 4797 lines 13 and 6, and
+    line 9c must be at least the unrecaptured section 1250 gain Part III figures for business
+    assets (smaller of line 22 or 24 less line 26g, per property with a Part I entry). Still open:
+    line 9b (collectibles, which Schedule D's box totals don't identify) and the 9c amounts from
+    installment sales, other partnerships, estates, trusts, REITs and RICs (entered). *Closes
+    when:* collectibles are carried by transaction, with tests.
 21. **K-1 item M Yes, item N not zero, and item K3 checked** leave the return open: the
     built-in gain statement, section 704(c) reporting in the return path and box 20 code X are
     not wired in.
