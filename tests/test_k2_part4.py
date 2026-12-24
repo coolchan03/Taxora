@@ -110,3 +110,14 @@ class K2Part4Print(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class QbaiByProperty(unittest.TestCase):
+    def test_line_8_from_property_detail(self):
+        from decimal import Decimal
+        from test_partnership_qbai import EX1
+        out = k2_part4.schedules_k3(**inputs(partner_qbai_assets={"DC": EX1}))
+        self.assertEqual(out["k3"]["DC"]["8"], Decimal("180.00"))   # Treas. Reg. 1.250(b)-2(g)(8) Example 1
+        self.assertEqual(out["qbai_detail"]["DC"]["total"], Decimal("180.00"))
+        with self.assertRaises(Exception):
+            k2_part4.schedules_k3(**inputs(partner_qbai_assets={"IND": EX1}))

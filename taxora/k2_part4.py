@@ -55,12 +55,16 @@ def build(*, section1, section2, section3, reviewed):
     }
 
 
-def schedules_k3(*, section1, section2, section3, shares, partner_kinds, partner_qbai_specific, reviewed):
+def schedules_k3(*, section1, section2, section3, shares, partner_kinds, partner_qbai_specific, reviewed,
+                 partner_qbai_assets=None):
     """Schedule K-2 Part IV and each domestic corporate partner's Schedule K-3 Part IV.
 
     shares: {partner: {numerator, denominator}}, adding up to 1 (all partners).
     partner_kinds: {partner: kind}; "domestic_corporation", "unknown" (presumed corporate) or an OTHER_KINDS value.
     partner_qbai_specific: {corporate partner: "0.00"}; required for each partner that gets a K-3.
+    partner_qbai_assets: optional {corporate partner: [property, ...]}; that partner's K-3 line 8 is then its
+      partnership QBAI figured by property under Regulations 1.250(b)-2(g) (taxora/partnership_qbai.py), with any
+      section 743(b) amounts inside the property entries, in place of the pro rata line 8.
     """
     fractions = _fractions(shares)
     if type(partner_kinds) is not dict or set(partner_kinds) != set(fractions):
@@ -104,4 +108,16 @@ def schedules_k3(*, section1, section2, section3, shares, partner_kinds, partner
             partner_qbai_specific=partner_qbai_specific[pid], reviewed=reviewed)
         for pid in corporate
     }
+    if partner_qbai_assets is not None:
+        from .partnership_qbai import partner_qbai
+        if type(partner_qbai_assets) is not dict or not set(partner_qbai_assets) <= set(corporate) \
+                or not partner_qbai_assets:
+            raise guided("Schedules K-2 and K-3 (Form 1065)", "Part IV",
+                "partner_qbai_assets is keyed by domestic corporate partners only.",
+                "Give partner_qbai_assets only for partners that get Schedule K-3 Part IV.")
+        detail = {}
+        for pid, assets in partner_qbai_assets.items():
+            detail[pid] = partner_qbai(assets)
+            k3[pid]["8"] = detail[pid]["total"]
+        return {"k2": k2, "k3": k3, "qbai_detail": detail}
     return {"k2": k2, "k3": k3}

@@ -2134,3 +2134,10 @@ Where to pick up:
   invalid line 13e code. Form 8804 joined through Schedule B question 14; Form 4562 line 7 takes Part V
   line 29 in the Form 1120-S sources.
 
+
+## 2026-12-24 partnership and S corp round (continued)
+- Form 1120-S line 23c takes look-back interest from Forms 8697 and 8866; Form 1065 line 27 from an other-taxes statement (KNOWN_ISSUES 18 closed).
+- Form 4797 Part III figures unrecaptured section 1250 gain from business assets; Form 1120-S line 8c must be at least that amount.
+- Partnership QBAI by property for Schedule K-3 Part IV line 8 (Treas. Reg. 1.250(b)-2(g), Examples 1-3), joined through `k2.part4.partner_qbai_assets`.
+- Kansas K-41 `tax()` now checks the state switch (the activation test failed after the merge).
+- No existing tests changed.
