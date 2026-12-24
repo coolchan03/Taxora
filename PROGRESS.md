@@ -2198,3 +2198,7 @@ Where to pick up:
 - 2024 Schedules K-2/K-3 (Form 1065) amounts are allowed: form1065_return refuses 2024-reserved lines (Part IV 3a/3b,
   Part X Section 1 lines 15, 16, 19) and Part III Section 5 column (b), and adds a review note that 2024 uses the 2025
   figuring after the 2026-12-24 comparison of f1065sk2/sk3--2024 and i1065s23--2024. New test test_2024_schedules_k2_k3.
+- 2024 Schedules K-2/K-3 (Form 1120-S): form1120s_k2k3_exception.compute takes tax_year (2024: no small S corporation
+  exception, late K-3 due the later of filing and 1 month after the request, a review line for the 2025 follow-up);
+  form1120s_return allows k2k3 and k2 for 2024 with an open item to review entries against the 2024 instructions.
+  The old 2024 refusal of k2k3 is removed. New tests: TaxYear2024 (2 tests) and test_2024_schedules_k2_k3.

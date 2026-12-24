@@ -36,7 +36,7 @@ Modules scanned: **794**. Modules with at least one refusal: **759**. Modules wi
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | `form1065_return.py` | 142 | 141 | 0 | 0 | 1 | 0 | 0 | 0 |
 | `partnership_workpapers.py` | 104 | 104 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `form1120s_return.py` | 91 | 80 | 0 | 0 | 11 | 0 | 0 | 2 |
+| `form1120s_return.py` | 90 | 79 | 0 | 0 | 11 | 0 | 0 | 2 |
 | `hoa_passive_8810.py` | 88 | 88 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form4136.py` | 87 | 87 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `data_import.py` | 63 | 0 | 0 | 0 | 0 | 0 | 63 | 1 |

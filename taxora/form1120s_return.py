@@ -125,21 +125,16 @@ def build(q, *, tax_year=2025):
     ``tax_year`` is 2025 by default.  The 2024 printed Form 1120-S page 1
     lines 1a-27, Schedule K (except the 2024 single line 14 checkbox vs 2025
     14a/14b), Schedule K-1, Schedule L, M-1 and M-2 match 2025 (f1120s--2024.pdf);
-    Schedule B is the 2024 wording (no question 17).  The 2024 K-2/K-3 filing
-    exception (`k2k3`) is not verified and is refused.
+    Schedule B is the 2024 wording (no question 17).  The 2024 K-2/K-3 domestic filing
+    exception (`k2k3`) follows the 2024 instructions (no small S corporation exception).
     """
     if type(tax_year) is not int or tax_year not in (2024, 2025):
         raise guided("Form 1120-S", "tax year",
             "Form 1120-S return set supports tax years 2024 and 2025.",
             "Set tax_year to 2024 or 2025.")
-    if type(q) is dict and tax_year == 2024 and "k2k3" in q:
-        raise guided("Schedules K-2 and K-3 (Form 1120-S)", "filing exceptions",
-            "The 2024 Schedules K-2 and K-3 filing exception rules are not verified in this "
-            "return path; leave k2k3 out for tax year 2024.",
-            "Remove k2k3 from the 2024 return input.")
     if type(q) is dict and tax_year == 2024:
         # These inputs follow 2025 forms, instructions or revisions and haven't been checked against 2024's.
-        blocked = sorted(set(q) & {"form_8990", "k2", "form8825", "schedule_d", "schedule_m3", "form_8996",
+        blocked = sorted(set(q) & {"form_8990", "form8825", "schedule_d", "schedule_m3", "form_8996",
                                    "form3800_part3", "form_4136", "form_2220", "form_8697", "form_8866",
                                    "form_4255", "form_8916a", "amt_depreciation_assets"})
         if blocked:
@@ -640,7 +635,8 @@ def build(q, *, tax_year=2025):
         k2k3 = form1120s_k2k3_exception.compute(
             q["k2k3"], shareholders=owners,
             question_11=sched_b["11"] if sched_b else (receipts < form1120s_schedule_b.LIMIT_11
-                                                       and header_items["F"] < form1120s_schedule_b.LIMIT_11))
+                                                       and header_items["F"] < form1120s_schedule_b.LIMIT_11),
+            tax_year=tax_year)
         if k2k3["file_k2_k3"] and "k2" not in q:
             open_items.append("Schedules K-2 and K-3 must be filed (" + " ".join(k2k3["failures"])
                               + "); their parts aren't given (k2).")
@@ -648,6 +644,12 @@ def build(q, *, tax_year=2025):
         k2k3 = None
         open_items.append("Schedules K-2 and K-3: the filing exceptions aren't checked (k2k3).")
     k2_parts = _k2_parts(q["k2"], weights) if "k2" in q else None
+    if k2_parts is not None and tax_year == 2024:
+        # f1120sk2--2024.pdf, f1120sk3--2024.pdf and i1120s23--2024.pdf compared with 2025 on 2026-12-24.
+        open_items.append("2024 Schedules K-2 and K-3 (Form 1120-S) use the same figuring as 2025: the 2024 "
+                          "forms have the same lines (no Amended box), and the instructions differ only in the "
+                          "filing exception and in wording or entry guidance. Review the entries against the "
+                          "2024 instructions.")
     k1 = {pid: {} for pid in owners}
     for pid in owners:
         boxes = result["owners"][pid]["box_candidates"]
