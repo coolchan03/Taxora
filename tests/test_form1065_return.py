@@ -538,6 +538,11 @@ class Section199AInTheReturn(unittest.TestCase):
         q["k2"]["shares"] = {"A": {"numerator": 1, "denominator": 1}}
         with self.assertRaisesRegex(WorkpaperError, "allocation's partners"):
             build(q)
+        # Without shares, each partner's K-3 share is the allocation's own fraction (here one half).
+        del q["k2"]["shares"]
+        parts = build(q)["forms"]["k2_k3"]
+        self.assertEqual([parts["part2"]["k3"][p]["lines"]["54"]["total"]["a"] for p in "AB"],
+                         [Decimal("2500.01"), Decimal("2500.00")])
 
     def test_k2_part4_figured_in_the_return(self):
         q = return_input()
