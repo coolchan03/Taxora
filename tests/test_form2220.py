@@ -194,7 +194,32 @@ class ExemptFilerTests(unittest.TestCase):
             compute(base(filer="990-T", annualized={}))
         with self.assertRaises(ValueError):
             compute(base(filer="1120-S"))
+        with self.assertRaisesRegex(ValueError, "S corporation files Form 1120-S"):
+            compute(base(filer="990-T", line_1_total_tax="8000", large_corporation=False,
+                         s_corporation={"built_in_gains_tax": "8000",
+                                        "excess_net_passive_income_tax": "0",
+                                        "investment_credit_recapture_tax": "0"}))
 
 
+
+class SCorporationTests(unittest.TestCase):
+    def test_built_in_gains_tax_and_third_month_end(self):
+        # Built-in gains tax 8,000 (no excess net passive income or recapture tax); 2024 excess net passive
+        # income tax 1,500 for a full year: line 4 = 8,000 + 0 + 1,500 = 9,500; line 5 = smaller of 8,000 and
+        # 9,500 = 8,000; 2,000 per installment. Nothing paid: each underpayment runs to March 15, 2026 (the
+        # 15th day of the 3rd month after the year ends, i2220 Part IV for S corporations).
+        q = base(line_1_total_tax="8000", payments=[], prior_year={"tax": "1500", "full_12_months": True},
+                 s_corporation={"built_in_gains_tax": "8000", "excess_net_passive_income_tax": "0",
+                                "investment_credit_recapture_tax": "0"})
+        r = compute(q)
+        self.assertEqual((r["4"], r["5"]), (D("9500.00"), D("8000.00")))
+        self.assertEqual(r["10"], [D("2000.00")] * 4)
+        self.assertEqual(r["part4"][0]["computations"][0]["line_19"], "2026-03-15")
+
+    def test_refusals(self):
+        s = {"built_in_gains_tax": "8000", "excess_net_passive_income_tax": "0", "investment_credit_recapture_tax": "0"}
+        for change in ({"line_1_total_tax": "9000"}, {"large_corporation": True}, {"camt": "1"}):
+            with self.assertRaises(Form2220Error):
+                compute(base(**dict({"line_1_total_tax": "8000", "s_corporation": s}, **change)))
 if __name__ == "__main__":
     unittest.main()

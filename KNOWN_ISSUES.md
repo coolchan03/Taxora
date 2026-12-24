@@ -156,6 +156,10 @@ from that text with tests.
     when:* curative income is shared across properties under Treas. Reg. 1.704-3(c), with tests.
 18. **Form 1065 page 1 lines 24-27 and 29** (look-back interest, BBA imputed underpayment, other
     taxes, elective payment) must be zero in the return path until their forms are joined.
+    Line 26 is joined 2026-12-24: with `aar_imputed_underpayment` (the reviewed section 6225
+    workpaper plus entered estimated interest and penalties) it must equal their total.
+    Line 29 is joined the same day: with `form3800_part3` it must equal Form 3800 Part III line 6
+    column (h). Lines 24, 25 and 27 (Forms 8697 and 8866, other taxes) stay refused.
 19. **Schedule K lines not built in the return path** must be zero there (everything except
     the lines the allocation carries, 3a/3b, 9b/9c from `capital_gain_detail`, 14a-14c from
     `self_employment`, 17a from `amt_depreciation`, 17b-17f from `amt_items`, and 20a/20b from lines 5, 6a and 7 or the entered `investment_income`); line 20c is also refused when a
@@ -589,6 +593,12 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     the regulation text; www.ecfr.gov is refused by this session's network settings. Fix: allow
     www.ecfr.gov (or pin the regulation text another way), then build each modification with the
     regulation's examples as tests.
+    (o) Form 2220 for an S corporation (`taxora/form2220.py`, optional s_corporation): with no 2024
+    return, line 4 takes the 2024 excess net passive income tax as zero (the instructions name only
+    the short-year case); Schedule A (adjusted seasonal and annualized) stays refused for S
+    corporations. In the Form 1120-S return, line 25 must equal the Form 2220 penalty and line 1 is
+    page 1 line 23c; the investment credit recapture tax isn't on page 1 yet, so it is zero there.
+    Lines 24c (Form 4136) and 24d (Form 3800 Part III column (h)) are tied the same way;
     Still open from S-1: (d) Schedule B-1 (Form 1120-S), an identification list; (f) header items A, B, C, E, G, H and J (UI-LATER).
 
 S-2. **Partnership niche items (checklist 5.4, 5.6, 5.7): stopped partway on 2026-12-17.** Alex

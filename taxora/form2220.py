@@ -54,7 +54,12 @@ a large organization for Form 990-PF is one with $1 million of net investment in
 the 3 preceding years (i990pf 2025). Schedule A is refused for them (its tax lines use the 21%
 corporate rate here).
 
-Refused: S corporations and other filers (Form 1120-S, 1120-L and the like), a 2025
+S corporations (optional s_corporation): line 1 is the built-in gains, excess net passive income
+and investment credit recapture taxes (2025 i1120s, Estimated Tax Payments); line 4 is the 2025
+investment credit recapture and built-in gains taxes plus the 2024 excess net passive income tax
+(i2220 line 4); no large corporation box; Part IV runs to the 15th day of the 3rd month after the
+year ends; Schedule A is refused for them.
+Refused: other filers (Form 1120-L and the like), an S corporation with a 990 filer type, a 2025
 tax year that isn't 12 whole months, payment periods past March 15, 2027 (the form's last line;
 the instructions call for an attached computation), and corporate AMT on Schedule A lines 15
 and 25 (repealed for corporations; CAMT is excluded for 2025). Form 1120-H filers don't make
@@ -99,8 +104,9 @@ APPLICABLE_PERCENT = (Decimal("0.25"), Decimal("0.50"), Decimal("0.75"), Decimal
 
 ROOT = {"tax_year_begins", "tax_year_ends", "line_1_total_tax", "camt", "section_338_tax",
         "line_2a", "line_2b", "line_2c", "prior_year", "large_corporation", "payments"}
-OPTIONAL = {"adjusted_seasonal", "annualized", "filer"}
+OPTIONAL = {"adjusted_seasonal", "annualized", "filer", "s_corporation"}
 FILERS = ("1120", "990-T", "990-PF")
+S_CORP = {"built_in_gains_tax", "excess_net_passive_income_tax", "investment_credit_recapture_tax"}
 
 
 class Form2220Error(ValueError):
@@ -291,6 +297,25 @@ def compute(q):
                     q["line_1_total_tax"])
     camt = _amount("CAMT (Schedule J line 3)", q["camt"])
     sec338 = _amount("section 338 tax", q["section_338_tax"])
+    scorp = q.get("s_corporation")
+    if scorp is not None and filer != "1120":
+        raise Form2220Error("An S corporation files Form 1120-S; leave filer at 1120 (the corporate default).")
+    if scorp is not None:
+        # 2025 i1120s, Estimated Tax Payments: the built-in gains tax, the excess net passive income tax
+        # and the investment credit recapture tax; i2220 line 4 for S corporations: the investment credit
+        # recapture tax and built-in gains tax for 2025 plus the 2024 excess net passive income tax.
+        if type(scorp) is not dict or set(scorp) != S_CORP:
+            raise Form2220Error("s_corporation needs " + ", ".join(sorted(S_CORP)) + ".")
+        taxes = {k: _amount(k, scorp[k]) for k in S_CORP}
+        if total != sum(taxes.values(), ZERO):
+            raise Form2220Error("For an S corporation, line 1 is the built-in gains, excess net passive income and "
+                                "investment credit recapture taxes (2025 i1120s, Estimated Tax Payments).")
+        if camt or sec338 or q["large_corporation"] is not False:
+            raise Form2220Error("An S corporation has no CAMT or section 338 tax here and isn't a large corporation "
+                                "(i2220 line 8).")
+        if q.get("adjusted_seasonal") is not None or q.get("annualized") is not None:
+            raise Form2220Error("Schedule A for an S corporation figures the installments from its own taxes; "
+                                "it isn't built here.")
     if camt + sec338 > total:
         raise Form2220Error("Form 2220 line 1: CAMT and section 338 tax can't be more than Form 1120 line 31.")
     line1 = total - camt - sec338
@@ -305,7 +330,17 @@ def compute(q):
 
     prior = q["prior_year"]
     line4 = None
-    if prior is not None:
+    if scorp is not None:
+        # Line 4 for an S corporation; with a 2024 tax year under 12 months, line 3 is used. With no 2024
+        # return, the 2024 excess net passive income tax is taken as zero (a reading: the instructions
+        # don't say).
+        if prior is not None and (type(prior) is not dict or set(prior) != {"tax", "full_12_months"}
+                                  or type(prior["full_12_months"]) is not bool):
+            raise Form2220Error("prior_year needs tax (the 2024 excess net passive income tax) and full_12_months.")
+        if prior is None or prior["full_12_months"]:
+            prior_enpi = _amount("2024 excess net passive income tax", prior["tax"]) if prior else ZERO
+            line4 = taxes["built_in_gains_tax"] + taxes["investment_credit_recapture_tax"] + prior_enpi
+    elif prior is not None:
         if type(prior) is not dict or set(prior) != {"tax", "full_12_months"} \
                 or type(prior["full_12_months"]) is not bool:
             raise Form2220Error("prior_year needs tax (the 2024 tax figured like line 3) and full_12_months, "
@@ -334,12 +369,13 @@ def compute(q):
     dues = _due_dates(begins, filer)
     timely = [next_business_day(d) for d in dues]
     # i2220 line 11 instructions: the period ends on the 15th day of the 4th month after the year
-    # ends; the 3rd month for C corporations with a June 30 year end; the 5th month for Form
-    # 990-PF and 990-T filers.
+    # ends; the 3rd month for C corporations with a June 30 year end and for S corporations ("C
+    # corporations with tax years ending June 30 and S corporations use the third month", i2220
+    # Part IV); the 5th month for Form 990-PF and 990-T filers.
     if filer != "1120":
         ey, em = _add_months(ends, 5)
     else:
-        ey, em = _add_months(ends, 4 if ends.month != 6 else 3)
+        ey, em = _add_months(ends, 4 if ends.month != 6 and scorp is None else 3)
     end_date = datetime.date(ey, em, 15)
     if end_date > LAST_DAY:
         raise Form2220Error("Form 2220 (2025) Part IV ends March 15, 2027; a later underpayment period needs "

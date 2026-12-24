@@ -866,7 +866,7 @@ class CodedLines(unittest.TestCase):
             build(q)
 
     def test_refusals(self):
-        for bad in ({"12": {"": "1"}}, {"11": {"X": "1"}}, {"13e": {"K": "1"}}, {"13b": {"C": "-1"}},
+        for bad in ({"12": {"": "1"}}, {"11": {"X": "1"}}, {"13e": {"Q": "1"}}, {"13b": {"C": "-1"}},
                     {"11": {}}, {"20b": {"A": "1"}}):
             q = return_input()
             q["coded_lines"] = bad
