@@ -1,5 +1,5 @@
 {
-  "note": "Colorado DOR 2025 DR 0104 sources fetched 2026-12-22.",
+  "note": "Colorado DOR 2025 DR 0104 sources fetched 2026-12-22. DR 0105 (fiduciary) 2025 fetched 2026-12-24.",
   "files": [
     {
       "file": "DR0104_2025.pdf",
@@ -66,6 +66,12 @@
       "url": "https://tax.colorado.gov/sites/tax/files/documents/DR0106K_2025.pdf",
       "bytes": 184435,
       "sha256": "063c3dbc85341cb6a6c0e18f0b5f838c039407f9d66cfc32aae6eaade2faa20e"
+    },
+    {
+      "file": "DR0105_2025.pdf",
+      "url": "https://tax.colorado.gov/sites/tax/files/documents/DR0105_2025.pdf",
+      "bytes": 367335,
+      "sha256": "db4a71e681dd83cbcaab9998bc1f9b52af367413b779248bd60789edaeb29a18"
     }
   ]
 }
