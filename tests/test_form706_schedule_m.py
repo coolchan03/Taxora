@@ -38,6 +38,33 @@ class ScheduleMTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "QDOT"):
             run(spouse_us_citizen=False, other_items=["1.00"])
 
+    def test_noncitizen_spouse_with_qdot(self):
+        # QDOT trust 800,000 (QTIP income interest) + QDOT outright assignment 200,000 = 1,000,000.
+        r = run(spouse_us_citizen=False,
+                qtip_items=[{"amount": "800000.00", "interest": "qtip", "qdot": True}],
+                other_items=[{"amount": "200000.00", "interest": "outright", "qdot": True}])
+        self.assertEqual((r["12"], r["14"], r["qdot_total"]),
+                         (D("1000000.00"), D("1000000.00"), D("1000000.00")))
+        with self.assertRaisesRegex(ValueError, "QDOT"):
+            run(spouse_us_citizen=False,
+                other_items=[{"amount": "1.00", "interest": "outright", "qdot": False}])
+        with self.assertRaisesRegex(ValueError, "Schedule W"):
+            run(spouse_us_citizen=False, w_other="5.00",
+                other_items=[{"amount": "1.00", "interest": "outright", "qdot": True}])
+
+    def test_terminable_interest_rules(self):
+        r = run(other_items=[{"amount": "300.00", "interest": "life_estate_power"},
+                             {"amount": "200.00", "interest": "charitable_remainder_trust"}],
+                qtip_items=[{"amount": "100.00", "interest": "joint_survivor_annuity"}])
+        self.assertEqual((r["7"], r["11"], r["14"]), (D("100.00"), D("500.00"), D("600.00")))
+        with self.assertRaisesRegex(ValueError, "terminable"):
+            run(other_items=[{"amount": "1.00", "interest": "terminable"}])
+        with self.assertRaisesRegex(ValueError, "line 3"):
+            run(line3_election_out_of_annuity_qtip=True,
+                qtip_items=[{"amount": "1.00", "interest": "joint_survivor_annuity"}])
+        with self.assertRaises(ValueError):
+            run(qtip_items=[{"amount": "1.00", "interest": "outright"}])
+
     def test_refuses_taxes_over_line_12(self):
         with self.assertRaisesRegex(ValueError, "13d"):
             run(other_items=["100.00"], tax_13a="100.01")
