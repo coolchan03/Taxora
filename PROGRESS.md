@@ -2327,3 +2327,9 @@ Where to pick up:
   and lowers Form 6251 line 10 and Form 1116 line 20 as the 2025 i6251 and i1116 say. Form 6251 (2025) line 10
   now also takes out the Form 4972 tax, as its caption says (no test changed by this). Schedule 2 takes a
   `form8978_adjustment`. Hand-checked tests in tests/test_form1040_from_data.py (Form8978LineFourteen).
+- Checklist 1.6, a second check of the 2018-2023 year values (new scripts/verify_prior_years_pdftotext.py):
+  it reads each year's pinned i1040gi and f1040 with pdftotext (the tables were built with PyMuPDF) and
+  compares 2,060 of 2,062 Tax Table rows per year, the Tax Computation Worksheets, the QDCGT worksheet
+  thresholds and the standard deductions. All six years match. The 2018 worksheet prints "Over $500.000"
+  in Section A; Taxora's 500,000 is right. Parsing tests in tests/test_verify_prior_years_pdftotext.py; the
+  PDF check runs when TAXORA_PRIOR_PDF_DIR is set.
