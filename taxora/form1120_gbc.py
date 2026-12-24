@@ -19,7 +19,9 @@ smaller of lines 29 and 36) the limit they are used under, carryforwards first.
 
 Bounded (refused, not guessed): passive credits (Part I lines 2-3 and Part II lines 32-33, closely
 held and personal service corporations), Part III line 3 (eligible small business credits stay a
-reviewed entry on Form 3800 line 25), transfer elections and elective payments,
+reviewed entry on Form 3800 line 25, unless given as ``empowerment_zone`` credits: Part III
+line 3, the section 38(c)(2) empowerment zone employment credit, gives Part II lines 22 and 25 and
+is used under line 26, carryforwards first), transfer elections and elective payments,
 marginal oil and gas well or section 6417(b) credits (other carryback periods), carrybacks from
 2026 (line 5), changed or recaptured carryforwards, and vintages already past their 20 years.
 The 2025 credit left unused is carried back to 2024 first; that carryback needs an amended 2024
@@ -34,6 +36,7 @@ ZERO = Decimal("0.00")
 TAX_YEAR = 2025
 CURRENT_LINES = tuple(line for line in _PART_III_LINES if line.startswith("1"))
 SPECIFIED_LINES = tuple(line for line in _PART_III_LINES if line.startswith("4"))
+EMPOWERMENT_ZONE_LINES = ("3",)  # Part III line 3: section 38(c)(2) empowerment zone credit
 
 
 class GeneralBusinessCreditError(ValueError):
@@ -60,6 +63,9 @@ def _rows(credits, allowed=CURRENT_LINES):
         if type(row) is not dict or set(row) != {"line", "amount"}:
             raise GeneralBusinessCreditError("Each current credit needs only its Part III line and amount.")
         if row["line"] not in allowed:
+            if allowed is EMPOWERMENT_ZONE_LINES:
+                raise GeneralBusinessCreditError(
+                    f"Part III line {row['line']!s} isn't the empowerment zone credit line 3.")
             if allowed is SPECIFIED_LINES:
                 raise GeneralBusinessCreditError(
                     f"Part III line {row['line']!s} isn't a specified credit line 4a-4z.")
@@ -100,6 +106,14 @@ def specified_part(credits) -> dict:
     lines, vintages = _rows(credits, SPECIFIED_LINES)
     return {"part_iii": dict(sorted(lines.items())), "30": sum(lines.values(), ZERO),
             "34": sum(vintages.values(), ZERO)}
+
+
+def empowerment_zone_part(credits) -> dict:
+    """Form 3800 Part II line 22 (Part III line 3 column (e) plus the Part IV line 3 column (f)
+    carryforward) and line 25 (= 22 + 24; passive line 24 isn't built, so 0)."""
+    lines, vintages = _rows(credits, EMPOWERMENT_ZONE_LINES)
+    l22 = sum(lines.values(), ZERO) + sum(vintages.values(), ZERO)
+    return {"part_iii": dict(lines), "22": l22, "24": ZERO, "25": l22}
 
 
 def credit_use(credits, line17, *, allowed=CURRENT_LINES, label="line 17") -> dict:

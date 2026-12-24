@@ -183,6 +183,26 @@ class SpecifiedCreditsTests(unittest.TestCase):
         self.assertEqual((use["carryforward_used"], use["current_used"], use["unused_2025_credit"]),
                          (D("20000.00"), D("93750.00"), D("6250.00")))
 
+    def test_empowerment_zone_credit_lines_22_to_26(self):
+        from taxora.form1120_chain import schedule_j
+        # Line 19 = greater of line 13 (46,250) or 75% of line 14 (0); line 20 = 210,000 - 46,250
+        # = 163,750; line 21 = 163,750 - 50,000 = 113,750. Line 22 = Part III line 3 30,000 + the
+        # 2022 carryforward 10,000 = 40,000 = line 25 = line 26 (smaller of 21 and 25); line 28 =
+        # 50,000 + 40,000 = 90,000 = line 38. The carryforward is used first.
+        r = schedule_j(taxable_income="1000000.00", form_3800={
+            "credits": {"current": [{"line": "1a", "amount": "50000"}]},
+            "empowerment_zone": {"current": [{"line": "3", "amount": "30000"}],
+                                 "carryforwards": [{"origin_year": 2022, "amount": "10000"}]}})
+        f = r["form_3800"]
+        self.assertEqual((f["21"], f["25"], f["26"], f["28"], f["38"]),
+                         (D("113750.00"), D("40000.00"), D("40000.00"), D("90000.00"),
+                          D("90000.00")))
+        self.assertEqual(f["empowerment_zone_credit_use"]["carryforward_used"], D("10000.00"))
+        with self.assertRaises(ValueError):
+            schedule_j(taxable_income="1000000.00", form_3800={
+                "part1_line6": "0", "line25": "1",
+                "empowerment_zone": {"current": [{"line": "3", "amount": "1"}]}})
+
     def test_specified_refusals(self):
         from taxora.form1120_chain import schedule_j
         with self.assertRaises(ValueError):
