@@ -498,3 +498,46 @@ class CurrentYearNol(unittest.TestCase):
         self.assertEqual(r["page1"]["23_printed"], r["page1"]["23"])
         self.assertEqual(r["current_year_nol"]["nol"], D("0"))
         self.assertFalse(r["current_year_nol_needs_form172_part1"])
+
+
+class TierOneWithCharityOnTheReturn(unittest.TestCase):
+    """26 CFR 1.662(b)-2 Example 1 as a whole return: 40,000 taxable interest, 10,000 tax-exempt, 50,000 paid to
+    charity (Schedule A line 2 = 10,000, line 7 = 40,000), 30,000 required to A and 10,000 to B."""
+
+    def q(self):
+        q = {"page1": dict(ZEROS, entity_type="other_trust", interest="40000", ordinary_dividends="0", capital_gain="0",
+                   taxes="0", fiduciary_fees="0", qualified_dividends_beneficiaries="0", qualified_dividends_estate="0",
+                   schedule_b=dict(tax_exempt_interest="0", net_gain_schedule_d="0", schedule_a_line4="0", schedule_a_line5="0",
+                                   page1_line4_gain="0", accounting_income="50000", required_current="30000",
+                                   other_distributions="10000", tax_exempt_in_distributions="0")),
+           "schedule_a": {"entity_type": "other_trust", "paid_or_set_aside": "50000", "tax_exempt_income": "10000",
+                          "gross_income": "50000"},
+           "schedule_b_from_schedule_a": {"line2": {"tax_exempt_interest_received": "10000", "section_212_allocable": "0",
+                                                    "interest_expense_allocable": "0"}},
+           "schedule_g": {"part1": {"1b": "0", "1d": "0", "2a": "0", "2b": "0", "2c": "0", "2d": "0", "6a": "0", "6b": "0",
+                                    "5": "0", "6c": "0", "7": "0", "8": "0"}, "part2": dict(PART2, **{"10": "0"})},
+           "k1": {"classes_before_charity": {"interest": "40000", "tax_exempt": "10000"}, "trust_income": "50000",
+                  "beneficiaries": [{"name": "A", "required_current": "30000", "other_amounts": "0"},
+                                    {"name": "B", "required_current": "0", "other_amounts": "10000"}]}}
+        return q
+
+    def test_regulation_example(self):
+        r = build(self.q())
+        sb, (a, b) = r["page1"]["schedule_b"], r["k1"]["k1"]
+        # DNI with the charitable deduction is 0 (Schedule B line 15 is 0); tier 1 uses DNI without it (50,000),
+        # with 20,000 (50,000 income less 30,000 required) of the charity spread over the classes.
+        self.assertEqual((sb["7"], sb["15"], r["schedule_a"]["7"]), (D("0.00"), D("0.00"), D("40000.00")))
+        self.assertEqual((a["1"], a["14A"], b["1"], b["14A"]), (D("24000.00"), D("6000.00"), D("0.00"), D("0.00")))
+
+    def test_refusals(self):
+        both = self.q()
+        both["k1"]["classes"] = {"interest": "0"}
+        with self.assertRaises(ValueError):
+            build(both)
+        within = self.q()
+        within["page1"]["schedule_b"]["required_current"] = "0"
+        within["page1"]["schedule_b"]["other_distributions"] = "40000"
+        within["k1"]["beneficiaries"] = [{"name": "A", "required_current": "0", "other_amounts": "30000"},
+                                         {"name": "B", "required_current": "0", "other_amounts": "10000"}]
+        with self.assertRaises(ValueError):
+            build(within)

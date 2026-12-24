@@ -476,9 +476,11 @@ from that text with tests.
     `taxora/form1041_k1.py` now allows a charitable deduction when income required currently is
     within DNI. When tier 1 is more than DNI, `tier1_with_charity` (2026-12-24, 1 test, the 26 CFR
     1.662(b)-2 Example 1) figures tier 1 by section 662(a)(1) and 1.662(b)-2, with the charitable deduction
-    allocated among the classes in proportion and tier 2 only when it is zero; it isn't wired into
-    `form1041_return.build`, which still refuses that case, because the return takes classes after the
-    charitable deduction. Also queued: Form 172 Part I
+    allocated among the classes in proportion and tier 2 only when it is zero. It is wired into
+    `form1041_return.build` (k1 `classes_before_charity` and `trust_income`, with Schedule A lines 1 and 4 as the
+    charitable amount; 2 tests on the same example as a whole return). The K-1 taxable total is then more than
+    Schedule B line 15, as the regulations give (1.661(a)-2(a) limits the deduction to DNI); box 13 code A on this
+    path is refused. Also queued: Form 172 Part I
     for estates and trusts (line 1 = line 23 before the floor plus lines 13, 18 and 21). *How to
     fix:* add hand-checked tests, wire Schedule A into the return set, then build Form 172 Part I.
 

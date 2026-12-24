@@ -20,7 +20,7 @@ from decimal import Decimal
 
 from taxora.diagnostics import refuse
 from taxora.form1041_chain import compute_page1
-from taxora.form1041_k1 import beneficiary_shares
+from taxora.form1041_k1 import beneficiary_shares, tier1_with_charity
 from taxora.form1041_k1_coded_boxes import coded_boxes
 from taxora.form1041_k1_direct_boxes import direct_boxes
 from taxora.form1041_nol import form172_part1_estate_trust, nol_deduction_limit_80
@@ -265,7 +265,9 @@ def build(q):
     q["form8960"]: optional niit_trust keyword arguments.
     q["form8960_esbt"]: optional niit_esbt keyword arguments for an ESBT (give at most
         one of form8960 and form8960_esbt).
-    q["k1"]: optional {"classes": {...}, "beneficiaries": [...]} plus at most one of
+    q["k1"]: optional {"classes": {...}, "beneficiaries": [...]} (or, when income required currently is more
+        than DNI and the trust has a charitable deduction, "classes_before_charity" and "trust_income" in place of
+        "classes", with q["schedule_a"]: form1041_k1.tier1_with_charity) plus at most one of
         "coded_boxes" (totals, by_beneficiary, reviewed, box9_activity_statement; see
         form1041_k1_coded_boxes.coded_boxes) and "direct_boxes" (box 9, 10 and 11 inputs plus
         optional coded box inputs; see form1041_k1_direct_boxes.direct_boxes). The coded
@@ -411,11 +413,20 @@ def build(q):
                          "Schedules K-1 need Schedule B; refused.",
                          "Add page1['schedule_b'] so the K-1 shares can be computed.")
         k_in = q["k1"]
-        extra_k1 = set(k_in) - {"classes", "beneficiaries", "coded_boxes", "direct_boxes"}
+        extra_k1 = set(k_in) - {"classes", "beneficiaries", "coded_boxes", "direct_boxes",
+                                "classes_before_charity", "trust_income"}
         if extra_k1:
             raise refuse("Schedule K-1 (Form 1041)", "k1 inputs",
                          f"Unknown Form 1041 K-1 inputs: {sorted(extra_k1)}.",
-                         "Use only classes, beneficiaries, coded_boxes and direct_boxes.")
+                         "Use only classes, beneficiaries, coded_boxes, direct_boxes, "
+                         "classes_before_charity and trust_income.")
+        tier1_charity = "classes_before_charity" in k_in or "trust_income" in k_in
+        if tier1_charity and (set(k_in) & {"classes"} or not {"classes_before_charity", "trust_income"} <= set(k_in)
+                              or sa is None):
+            raise refuse("Schedule K-1 (Form 1041)", "classes_before_charity",
+                         "Tier 1 above DNI with a charitable deduction takes classes_before_charity and "
+                         "trust_income (not classes) and needs q['schedule_a']; refused.",
+                         "Give classes_before_charity, trust_income and Schedule A, and leave out classes.")
         coded_cfg = k_in.get("coded_boxes")
         direct_cfg = k_in.get("direct_boxes")
         if coded_cfg is not None and direct_cfg is not None:
@@ -481,9 +492,38 @@ def build(q):
                          "K-1 income required to be distributed currently must add up to "
                          "Schedule B line 9; refused.",
                          "Make the beneficiaries' required_current amounts add up to Schedule B line 9.")
-        k1 = beneficiary_shares(schedule_b_result=p["schedule_b"], classes=k_in["classes"],
-                                beneficiaries=beneficiaries,
-                                schedule_g_line11=g["11"])
+        if tier1_charity:
+            # Section 662(a)(1) and 26 CFR 1.662(a)-2(b), 1.662(b)-2: tier 1 is limited by DNI figured without the
+            # charitable deduction (the amounts paid or set aside, Schedule A lines 1 and 4), so the K-1 taxable
+            # total can be more than the distribution deduction (Schedule B line 15, limited by DNI, 1.661(a)-2(a)).
+            if _amt("Schedule G line 11", g["11"]) or any(b.get("estimated_tax_credit") for b in beneficiaries):
+                raise refuse("Schedule K-1 (Form 1041)", "box 13 code A",
+                             "Box 13 code A with tier 1 above DNI and a charitable deduction isn't built; refused.",
+                             "Leave Form 1041-T out of this return or enter the K-1s by hand.")
+            total_dist = sum((_amt("distribution", b.get(k, "0")) for b in beneficiaries
+                              for k in ("required_current", "other_amounts")), ZERO)
+            if total_dist != p["schedule_b"]["11"]:
+                raise refuse("Schedule K-1 (Form 1041)", "beneficiaries",
+                             "Beneficiary distributions must add up to Schedule B line 11.",
+                             "Make the distributions add up to Schedule B line 11.")
+            try:
+                k1 = tier1_with_charity(classes_before_charity=k_in["classes_before_charity"],
+                                        charitable_deduction=str(sa["1"] + sa["4"]),
+                                        trust_income=k_in["trust_income"], beneficiaries=beneficiaries,
+                                        dni_line7=str(p["schedule_b"]["7"]))
+            except ValueError as exc:
+                raise refuse("Schedule K-1 (Form 1041)", "tier 1 with charity", str(exc),
+                             "Check the classes before the charitable deduction and the trust income.") from None
+            if sum((_amt("required_current", b.get("required_current", "0")) for b in beneficiaries),
+                   ZERO) <= p["schedule_b"]["7"]:
+                raise refuse("Schedule K-1 (Form 1041)", "classes_before_charity",
+                             "Income required currently isn't more than DNI; use classes instead.",
+                             "Give classes (the usual K-1 path).")
+            k1["distribution_deduction_line15"] = p["schedule_b"]["15"]
+        else:
+            k1 = beneficiary_shares(schedule_b_result=p["schedule_b"], classes=k_in["classes"],
+                                    beneficiaries=beneficiaries,
+                                    schedule_g_line11=g["11"])
         box2b = sum((k["2b"] for k in k1["k1"]), ZERO)
         if box2b != _amt("line 2b(1)", page1["qualified_dividends_beneficiaries"]):
             raise refuse("Schedule K-1 (Form 1041)", "box 2b",
