@@ -18,15 +18,15 @@ but a message with no form or line cannot jump to the field that fixes it.
 
 | Measure | Before pass | Now | Change |
 |---|---:|---:|---:|
-| Plain `ValueError` refusals | 2,464 | 3,936 | +1472 |
+| Plain `ValueError` refusals | 2,464 | 3,939 | +1475 |
 | - names a form and a line | 534 | 689 | +155 |
-| - names a form only | 685 | 660 | -25 |
+| - names a form only | 685 | 663 | -22 |
 | - names no location | 1,235 | 2,571 | +1336 |
 | - message not readable (dynamic) | 10 | 16 | +6 |
 | Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,668 | +2529 |
 | Other custom `*Error` classes | 2,247 | 1,083 | -1164 |
 | Plain messages with a fix hint | 465 | 491 | +26 |
-| All refusal sites | 4,850 | 7,687 | +2837 |
+| All refusal sites | 4,850 | 7,690 | +2840 |
 
 Modules scanned: **732**. Modules with at least one refusal: **697**. Modules with plain refusals and no structured diagnostic yet: **408**. Modules that import `diagnostics`: **120**.
 
@@ -69,11 +69,11 @@ Modules scanned: **732**. Modules with at least one refusal: **697**. Modules wi
 | `form1040nr_return.py` | 29 | 0 | 6 | 6 | 17 | 0 | 0 | 0 |
 | `form1120_schedule_c.py` | 29 | 29 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1120_schedule_k.py` | 29 | 0 | 0 | 0 | 0 | 0 | 29 | 0 |
+| `form706_return.py` | 29 | 0 | 5 | 23 | 1 | 0 | 0 | 1 |
 | `minimum_gain.py` | 29 | 29 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `ui_session.py` | 29 | 0 | 0 | 0 | 24 | 0 | 5 | 6 |
 | `state_oh_local.py` | 28 | 0 | 0 | 0 | 28 | 0 | 0 | 5 |
 | `amt_6251.py` | 27 | 0 | 0 | 0 | 0 | 0 | 27 | 0 |
-| `form1065_schedule_b.py` | 27 | 27 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 ## Modules with plain refusals and no structured diagnostic yet
 
@@ -87,9 +87,9 @@ Top 25 by plain refusal count:
 | `state_ny_corporation.py` | 32 | 1 | 0 | 31 | 0 | no |
 | `form1040nr_schedule_p.py` | 31 | 4 | 26 | 1 | 0 | no |
 | `form1040nr_return.py` | 29 | 6 | 6 | 17 | 0 | no |
+| `form706_return.py` | 29 | 5 | 23 | 1 | 0 | no |
 | `state_oh_local.py` | 28 | 0 | 0 | 28 | 0 | no |
 | `state_il_il1040.py` | 27 | 4 | 0 | 23 | 0 | no |
-| `form706_return.py` | 26 | 5 | 20 | 1 | 0 | no |
 | `workspace.py` | 26 | 1 | 0 | 25 | 0 | yes |
 | `k1_print.py` | 25 | 0 | 9 | 16 | 0 | no |
 | `state_mt_business.py` | 25 | 4 | 0 | 21 | 0 | no |
@@ -121,9 +121,9 @@ Top 25 by plain refusal count:
 4. `state_ny_corporation.py` — 32 plain sites (1 form + line, 0 form only, 31 no location, 0 dynamic)
 5. `form1040nr_schedule_p.py` — 31 plain sites (4 form + line, 26 form only, 1 no location, 0 dynamic)
 6. `form1040nr_return.py` — 29 plain sites (6 form + line, 6 form only, 17 no location, 0 dynamic)
-7. `state_oh_local.py` — 28 plain sites (0 form + line, 0 form only, 28 no location, 0 dynamic)
-8. `state_il_il1040.py` — 27 plain sites (4 form + line, 0 form only, 23 no location, 0 dynamic)
-9. `form706_return.py` — 26 plain sites (5 form + line, 20 form only, 1 no location, 0 dynamic)
+7. `form706_return.py` — 29 plain sites (5 form + line, 23 form only, 1 no location, 0 dynamic)
+8. `state_oh_local.py` — 28 plain sites (0 form + line, 0 form only, 28 no location, 0 dynamic)
+9. `state_il_il1040.py` — 27 plain sites (4 form + line, 0 form only, 23 no location, 0 dynamic)
 10. `workspace.py` — 26 plain sites (1 form + line, 0 form only, 25 no location, 0 dynamic)
 11. `k1_print.py` — 25 plain sites (0 form + line, 9 form only, 16 no location, 0 dynamic)
 12. `state_mt_business.py` — 25 plain sites (4 form + line, 0 form only, 21 no location, 0 dynamic)
@@ -133,7 +133,7 @@ Top 25 by plain refusal count:
 
 ## What to do next
 
-- **Add the line where only the form is named:** 660 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
+- **Add the line where only the form is named:** 663 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
 - **Add the form and line where neither is named:** 2,571 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
 - **Add a fix hint where the message already names form and line:** 689 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
 - **Check the other custom `*Error` classes:** 1,083 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
