@@ -19,7 +19,7 @@ instructions).
   NJ-1040 line 52.
 Readings: whole dollars on Parts I and II and on line 19; column G to the cent.
   Option 2 (payments after a due date): interest on each line 12 underpayment from the date it was incurred to the
-  date it was satisfied or April 15, 2026, for each month or fraction, at 10.75% a year for months starting before
+  date it was satisfied or April 15, 2026 (the June installment was due June 16, 2025), for each month or fraction, at 10.75% a year for months starting before
   January 15, 2026 and 10.00% after; payments go to the earliest underpayment on their own dates.
 Refused: fiscal years.
 Entered, not computed: the 2024 tax, estimated payments for each period, withholding actually withheld, and the taxes
@@ -37,7 +37,7 @@ MULTIPLIER = (Decimal("0.018"), Decimal("0.027"), Decimal("0.036"), Decimal("0.0
 PRIOR = (Decimal("0.25"), Decimal("0.50"), Decimal("0.75"), Decimal(1))
 ANNUAL = (Decimal("0.20"), Decimal("0.40"), Decimal("0.60"))
 CENT = Decimal("0.01")
-DUE = (date(2025, 4, 15), date(2025, 6, 15), date(2025, 9, 15), date(2026, 1, 15))
+DUE = (date(2025, 4, 15), date(2025, 6, 16), date(2025, 9, 15), date(2026, 1, 15))   # June 15, 2025 was a Sunday
 LAST, RATE_CHANGE = date(2026, 4, 15), date(2026, 1, 15)
 
 

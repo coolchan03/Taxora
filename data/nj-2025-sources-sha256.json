@@ -132,6 +132,12 @@
       "url": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/2210.pdf",
       "bytes": 219588,
       "sha256": "376d6913ab27304556a95d242f34c972c386ad16758ce35a0eee68fa172bbb14"
+    },
+    {
+      "file": "nj-2210nr-2025.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/2210nr.pdf",
+      "bytes": 220696,
+      "sha256": "a97f15cce28a83ca431609e767b84a55564cefecacf2d8e6552179c51d927555"
     }
   ]
 }

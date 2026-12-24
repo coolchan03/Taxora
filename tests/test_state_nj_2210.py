@@ -77,3 +77,17 @@ class NJ2210Option2(unittest.TestCase):
         self.assertEqual(r["19"], 558)    # Option 1 gives 560 on the same facts
         with self.assertRaisesRegex(ValueError, "later_payments"):
             self.f(line1="10000", late_payments=True)
+
+
+@unittest.skipUnless(release_scope.states_active(), "state packages off")
+class NJ2210NR(unittest.TestCase):
+    def test_on_the_nj1040nr(self):
+        from taxora.state_nj_1040nr import compute_1040nr
+        base = dict(filing_status="single", income_everywhere={"15": "300000"}, income_new_jersey={"15": "200000"},
+                    withholding="1000", reviewed=True)
+        plain = compute_1040nr(**base)
+        r = compute_1040nr(**base, nj2210nr={})
+        self.assertEqual((r["nj2210nr"]["form"], r["nj2210nr"]["1"], r["nj2210nr"]["2"]), ("NJ-2210NR", plain["47"], 1000))
+        self.assertEqual((r["48"], r["49"]), (r["nj2210nr"]["19"], plain["49"] + r["nj2210nr"]["19"]))
+        with self.assertRaisesRegex(ValueError, "not both"):
+            compute_1040nr(**base, estimate_interest="5", nj2210nr={})
