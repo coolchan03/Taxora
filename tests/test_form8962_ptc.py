@@ -85,6 +85,7 @@ class Form8962Tests(unittest.TestCase):
 
     def test_refusals(self):
         for kw in (dict(reviewed=False), dict(part_iv_allocation=True), dict(alternative_marriage=True),
+                   dict(part_v={}),
                    dict(filing_status="mfs"), dict(not_lawfully_present_aptc=True), dict(modified_agi="-1"),
                    dict(family_size=0), dict(region="TX"), dict(months=months("1", "1", "1")[:11])):
             with self.assertRaises(ValueError):
@@ -128,3 +129,46 @@ class PartIVAllocations(unittest.TestCase):
                 run(part_iv_policies=[bad], months=other)
         with self.assertRaises(ValueError):
             run(part_iv_policies=[pol], calculation="annual", annual_allowed=True, annual={"a": "1", "b": "1", "f": "0"})
+
+
+class PartVYearOfMarriage(unittest.TestCase):
+    """Pub. 974 (2025) example, Paulette Oak and Quentin Cedar (pages 44-46): married July 18; household income
+    117,000, family of 4, 375%, 0.0788, 8a = 9,220, 8b = 768. Worksheet 3: 1,500 / 1,266 / 794 a month for
+    January-July and 1,350 / 1,167 / 573 for August-December, PTC 5,481, APTC 8,423. Worksheet I (Paulette,
+    family of 1): 400 a month; Worksheet III (Quentin, family of 3): 148. Their own 1095-A splits are not printed;
+    any split with Paulette's SLCSP at least 400 and Quentin's at least 148 gives the printed 718 a month."""
+
+    def go(self, **kw):
+        months_ = [{"a": "1500", "b": "1266", "f": "794"}] * 7 + [{"a": "1350", "b": "1167", "f": "573"}] * 5
+        pv = {"marriage_month": 7, "table4_eligible": True,
+              "you": {"family_size": 1, "a": ["500"] * 7 + ["0"] * 5, "b": ["466"] * 7 + ["0"] * 5},
+              "spouse": {"family_size": 3, "a": ["1000"] * 7 + ["0"] * 5, "b": ["800"] * 7 + ["0"] * 5}}
+        base = dict(filing_status="mfj", mfs_exception=False, family_size=4, region="48", modified_agi="117000",
+                    dependents_modified_agi="0", calculation="monthly", months=months_, reviewed=True,
+                    alternative_marriage=True, part_v=pv)
+        base.update(kw)
+        return ptc(**base)
+
+    def test_pub974_example(self):
+        r = self.go()
+        v = r["part_v"]
+        self.assertEqual((r["line5"], r["line8a"], r["line8b"]), (375, D(9220), D(768)))
+        self.assertEqual((v["sheets"]["you"]["worksheet"]["7"], v["sheets"]["spouse"]["worksheet"]["7"]), (D(400), D(148)))
+        self.assertEqual((v["worksheet_v"]["13a"], v["worksheet_v"]["13b"]), (D("5026.00"), D("3486.00")))
+        self.assertTrue(v["elected"])
+        self.assertEqual((r["rows"][0]["c"], r["rows"][0]["e"], r["rows"][7]["c"], r["rows"][7]["e"]),
+                         (D(548), D("718.00"), D(768), D("399.00")))
+        self.assertEqual((r["line24"], r["line25"], r["line26"], r["line27"], r["line28"], r["line29"]),
+                         (D("7021.00"), D("8423.00"), D("0.00"), D("1402.00"), D(3250), D("1402.00")))
+        self.assertEqual(v["line35"], {"a": 1, "b": D(400), "c": "01", "d": "07"})
+
+    def test_refusals_and_no_benefit(self):
+        for kw in (dict(filing_status="single"), dict(part_v={"marriage_month": 7}),
+                   dict(calculation="annual", annual_allowed=True, annual={"a": "1", "b": "1", "f": "0"})):
+            with self.assertRaises(ValueError):
+                self.go(**kw)
+        # No excess APTC on the regular calculation: Part V is left blank (Worksheet 3 line 14).
+        months_ = [{"a": "1500", "b": "1266", "f": "100"}] * 12
+        r = self.go(months=months_)
+        self.assertFalse(r["part_v"]["elected"])
+        self.assertTrue(r["line26"] > 0)

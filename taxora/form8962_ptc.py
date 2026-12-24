@@ -19,11 +19,12 @@ Part IV (lines 30-34, i8962 2025): each Form 1095-A's columns A-C times the allo
 for the allocated months, added to the other policies on lines 12-23; a blank column (f) takes the correct applicable
 SLCSP premium for the coverage family (entered). Allocated amounts are rounded to the cent (my reading; the form also
 takes whole dollars).
-Refused (ValueError): married filing separately without the exception flag; negative household income; family size below 1;
-the alternative marriage calculation (Part V, Pub. 974 worksheets); an individual not lawfully present or the
+Part V (alternative calculation for year of marriage) by Pub. 974 (2025) Steps 1-8 and Worksheets I-V: entered are the
+Table 4 answers, the marriage month, and each spouse's alternative family size and pre-marriage Form 1095-A amounts.
+Refused (ValueError): married filing separately without the exception flag; negative household income; family size below 1; an individual not lawfully present or the
 self-employed health insurance deduction on the repayment limit (Pub. 974 computations); annual calculation chosen without
 the flag that allows it; an amount that isn't zero or more; an unreviewed input set.
-Not built: Part V, Pub. 974 repayment special cases, Worksheets 1-1 and 1-2 (modified AGI is entered on lines 2a, 2b).
+Not built: Pub. 974 repayment special cases, Worksheets 1-1 and 1-2 (modified AGI is entered on lines 2a, 2b).
 """
 from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 
@@ -161,15 +162,23 @@ def part_iv(policies):
 def ptc(*, filing_status, mfs_exception, family_size, region, modified_agi, dependents_modified_agi, calculation,
         annual=None, months=None, annual_allowed=None, below_100_conditions_met=None,
         part_iv_allocation=False, alternative_marriage=False, not_lawfully_present_aptc=False,
-        self_employed_health_deduction=False, part_iv_policies=None, reviewed):
+        self_employed_health_deduction=False, part_iv_policies=None, part_v=None, reviewed):
     """calculation: 'annual' with annual={"a","b","f"} (needs annual_allowed=True) or 'monthly' with months = 12 dicts
     {"a","b","f"} (premiums, SLCSP premium, advance payments). With part_iv_policies (see part_iv), the
     calculation is monthly (line 10 "No") and `months`, if given, holds only the policies not allocated."""
     if reviewed is not True:
         raise ValueError("Form 8962 requires an explicitly reviewed input set.")
+    if alternative_marriage and part_v is None:
+        raise ValueError("Form 8962 Part V (alternative calculation for year of marriage): give part_v with the "
+                         "marriage month and your and your spouse's pre-marriage Form 1095-A amounts (Pub. 974).")
+    if part_v is not None and not alternative_marriage:
+        raise ValueError("Form 8962: part_v applies only with alternative_marriage=True.")
     if alternative_marriage:
-        raise ValueError("Form 8962 Part V (alternative calculation for year of marriage) needs Pub. 974's worksheets, "
-                         "which aren't built.")
+        if filing_status != "mfj" or calculation != "monthly":
+            raise ValueError("Form 8962 Part V needs a joint return (Table 4 question 3) and lines 12-23 "
+                             "(calculation='monthly').")
+        if part_v.get("table4_eligible") is not True:
+            raise ValueError("Form 8962 Part V: answer Yes to all five Table 4 questions first (table4_eligible=True).")
     if part_iv_allocation and part_iv_policies is None:
         raise ValueError("Form 8962 Part IV: give part_iv_policies (each Form 1095-A with its allocations).")
     part4 = None
@@ -209,6 +218,8 @@ def ptc(*, filing_status, mfs_exception, family_size, region, modified_agi, depe
         result["part_iv"] = part4
     single = filing_status == "single"
     if line5 < 100:
+        if alternative_marriage:
+            raise ValueError("Form 8962 Part V with household income below 100% of the poverty line isn't built.")
         if below_100_conditions_met is not True:
             total_ptc = ZERO
             result.update(line24=total_ptc, line25=aptc_total, line26=ZERO)
@@ -228,7 +239,98 @@ def ptc(*, filing_status, mfs_exception, family_size, region, modified_agi, depe
     result.update(line7=line7, line8a=line8a, line8b=line8b, rows=out_rows, line24=total_ptc, line25=aptc_total)
     if part4 is not None:
         result["part_iv"] = part4
+    if alternative_marriage:
+        alt = _part_v(part_v, line3, region, line8b, rows, out_rows, total_ptc, aptc_total)
+        result["part_v"] = alt
+        if alt["elected"]:
+            result.update(rows=alt["rows"], line24=alt["line24"])
+            # Pub. 974 Step 8: line 26 is zero with the alternative calculation; lines 27-29 if line 24 < line 25.
+            if alt["line24"] < aptc_total:
+                return _repay(result, alt["line24"], aptc_total, line5, single)
+            result.update(line26=ZERO, line29=ZERO)
+            return result
     return _repay(result, total_ptc, aptc_total, line5, single)
+
+
+def _alt_amount(size, line3, region):
+    """Pub. 974 (2025) Worksheet I or III lines 1-7: one-half of household income, the alternative poverty line,
+    percentage, applicable figure and monthly contribution."""
+    l2 = _rnd(line3 / 2)
+    l3 = poverty_line(size, region)
+    l4 = line5_percent(l2, l3)
+    l5 = applicable_figure(l4)
+    l6 = _rnd(l2 * l5)
+    return {"1": size, "2": l2, "3": l3, "4": l4, "5": l5, "6": l6, "7": _rnd(l6 / 12)}
+
+
+def _part_v(pv, line3, region, line8b, rows, regular, total_ptc, aptc_total):
+    """Form 8962 Part V by Pub. 974 (2025) Steps 1-8 and Worksheets I-V. pv: marriage_month (1-12, the month you
+    married), table4_eligible, and "you" and/or "spouse", each {"family_size": the alternative family size,
+    "a", "b": 12 monthly Form 1095-A column A and B amounts for the individuals in that alternative family size}.
+    The start month is the first month with a column A amount; the stop month is the last such month or the
+    marriage month, whichever is earlier."""
+    if not isinstance(pv, dict) or not set(pv) <= {"marriage_month", "table4_eligible", "you", "spouse"}:
+        raise ValueError("Form 8962 part_v takes marriage_month, table4_eligible, you and spouse.")
+    mm = pv.get("marriage_month")
+    if not isinstance(mm, int) or isinstance(mm, bool) or not 1 <= mm <= 12:
+        raise ValueError("Form 8962 part_v marriage_month must be the month (1-12) you got married.")
+    # Worksheet 3 line 14: eligible only if excess APTC was paid on the regular calculation.
+    if not total_ptc < aptc_total:
+        return {"elected": False, "reason": "Worksheet 3 line 14: no excess APTC was paid, so Part V is left blank."}
+    people = {k: pv[k] for k in ("you", "spouse") if pv.get(k) is not None}
+    if not people:
+        raise ValueError("Form 8962 part_v needs you and/or spouse pre-marriage amounts (Table A).")
+    sheets, col_c, col_e = {}, [None] * 12, [None] * 12
+    for who, d in people.items():
+        if not isinstance(d, dict) or set(d) != {"family_size", "a", "b"}:
+            raise ValueError(f"Form 8962 part_v {who}: give family_size, a and b.")
+        a = [_a("Form 1095-A column A", v) for v in d["a"]] if len(d["a"]) == 12 else None
+        b = [_a("Form 1095-A column B", v) for v in d["b"]] if len(d["b"]) == 12 else None
+        if a is None or b is None:
+            raise ValueError(f"Form 8962 part_v {who}: a and b need 12 monthly amounts.")
+        covered = [m for m in range(12) if a[m] > 0]
+        if not covered or covered[0] + 1 > mm:
+            raise ValueError(f"Form 8962 part_v {who}: no qualified health plan coverage before the first full "
+                             "month of marriage (Table A).")
+        ws = _alt_amount(d["family_size"], line3, region)
+        start, stop = covered[0] + 1, min(covered[-1] + 1, mm)
+        ws.update({"8": f"{start:02d}", "9": f"{stop:02d}"})
+        monthly = []
+        for m in range(start - 1, stop):
+            c = ws["7"]
+            dd = max(ZERO, b[m] - c)
+            e = min(a[m], dd)
+            monthly.append({"month": m + 1, "a": a[m], "b": b[m], "c": c, "d": dd, "e": e})
+            col_c[m] = (col_c[m] or ZERO) + c
+            col_e[m] = (col_e[m] or ZERO) + e
+        sheets[who] = {"worksheet": ws, "monthly": monthly}
+    total_a = sum((x for x in col_e if x is not None), ZERO)
+    total_b = sum((regular[m]["e"] for m in range(12) if col_e[m] is not None), ZERO)
+    out = {"sheets": sheets, "worksheet_v": {"13a": total_a, "13b": total_b}, "marriage_month": mm}
+    if not total_a > total_b:
+        out.update(elected=False, reason="Worksheet V line 14: the alternative calculation doesn't reduce excess APTC.")
+        return out
+    new_rows, total = [], ZERO
+    for m in range(12):
+        a, b, f = _a("premium", rows[m]["a"]), _a("SLCSP premium", rows[m]["b"]), _a("APTC", rows[m]["f"])
+        if m + 1 <= mm:
+            if col_e[m] is None:
+                if a:
+                    raise ValueError(f"Form 8962 Part V: month {m + 1} is a pre-marriage month with a premium but no "
+                                     "Worksheet II or IV entry; check the alternative family sizes.")
+                c, e = ZERO, ZERO
+            else:
+                c, e = col_c[m], col_e[m]
+        else:
+            c = line8b
+            e = min(a, max(ZERO, b - c))
+        new_rows.append({"c": c, "d": max(ZERO, b - c), "e": e, "f": f})
+        total += e
+    lines35_36 = {who: {"a": sh["worksheet"]["1"], "b": sh["worksheet"]["7"], "c": sh["worksheet"]["8"],
+                        "d": sh["worksheet"]["9"]} for who, sh in sheets.items()}
+    out.update(elected=True, rows=new_rows, line24=total,
+               line35=lines35_36.get("you"), line36=lines35_36.get("spouse"))
+    return out
 
 
 def _repay(result, total_ptc, aptc_total, line5, single):

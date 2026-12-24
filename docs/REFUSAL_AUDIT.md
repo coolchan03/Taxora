@@ -18,15 +18,15 @@ but a message with no form or line cannot jump to the field that fixes it.
 
 | Measure | Before pass | Now | Change |
 |---|---:|---:|---:|
-| Plain `ValueError` refusals | 2,464 | 4,726 | +2262 |
-| - names a form and a line | 534 | 816 | +282 |
-| - names a form only | 685 | 799 | +114 |
+| Plain `ValueError` refusals | 2,464 | 4,737 | +2273 |
+| - names a form and a line | 534 | 817 | +283 |
+| - names a form only | 685 | 809 | +124 |
 | - names no location | 1,235 | 3,094 | +1859 |
 | - message not readable (dynamic) | 10 | 17 | +7 |
 | Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,848 | +2709 |
 | Other custom `*Error` classes | 2,247 | 1,128 | -1119 |
-| Plain messages with a fix hint | 465 | 589 | +124 |
-| All refusal sites | 4,850 | 8,702 | +3852 |
+| Plain messages with a fix hint | 465 | 590 | +125 |
+| All refusal sites | 4,850 | 8,713 | +3863 |
 
 Modules scanned: **809**. Modules with at least one refusal: **774**. Modules with plain refusals and no structured diagnostic yet: **475**. Modules that import `diagnostics`: **127**.
 
@@ -59,6 +59,7 @@ Modules scanned: **809**. Modules with at least one refusal: **774**. Modules wi
 | `state_ga_form500.py` | 36 | 0 | 17 | 0 | 19 | 0 | 0 | 0 |
 | `form1065_chain.py` | 35 | 35 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form4562_listed_property.py` | 35 | 35 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `form8962_ptc.py` | 35 | 0 | 6 | 29 | 0 | 0 | 0 | 3 |
 | `form1065_schedules.py` | 32 | 32 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `k2_part3_factors.py` | 32 | 32 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_al_business.py` | 32 | 0 | 14 | 0 | 18 | 0 | 0 | 4 |
@@ -73,7 +74,6 @@ Modules scanned: **809**. Modules with at least one refusal: **774**. Modules wi
 | `form1040nr_return.py` | 29 | 0 | 6 | 6 | 17 | 0 | 0 | 0 |
 | `form1120_schedule_k.py` | 29 | 0 | 0 | 0 | 0 | 0 | 29 | 0 |
 | `form706_return.py` | 29 | 0 | 5 | 23 | 1 | 0 | 0 | 1 |
-| `minimum_gain.py` | 29 | 29 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 ## Modules with plain refusals and no structured diagnostic yet
 
@@ -84,6 +84,7 @@ Top 25 by plain refusal count:
 | `form990pf_core.py` | 63 | 33 | 28 | 2 | 0 | no |
 | `form990t.py` | 42 | 9 | 19 | 14 | 0 | no |
 | `state_ga_form500.py` | 36 | 17 | 0 | 19 | 0 | no |
+| `form8962_ptc.py` | 35 | 6 | 29 | 0 | 0 | no |
 | `state_al_business.py` | 32 | 14 | 0 | 18 | 0 | no |
 | `state_ny_corporation.py` | 32 | 1 | 0 | 31 | 0 | no |
 | `form1040nr_schedule_p.py` | 31 | 4 | 26 | 1 | 0 | no |
@@ -98,7 +99,6 @@ Top 25 by plain refusal count:
 | `workspace.py` | 26 | 1 | 0 | 25 | 0 | yes |
 | `k1_print.py` | 25 | 0 | 9 | 16 | 0 | no |
 | `state_mt_business.py` | 25 | 4 | 0 | 21 | 0 | no |
-| `form8962_ptc.py` | 24 | 5 | 19 | 0 | 0 | no |
 | `state_sc_business.py` | 24 | 3 | 0 | 21 | 0 | no |
 | `storage.py` | 24 | 0 | 0 | 23 | 1 | no |
 | `ui_session.py` | 24 | 0 | 0 | 24 | 0 | no |
@@ -118,24 +118,24 @@ Top 25 by plain refusal count:
 1. `form990pf_core.py` — 63 plain sites (33 form + line, 28 form only, 2 no location, 0 dynamic)
 2. `form990t.py` — 42 plain sites (9 form + line, 19 form only, 14 no location, 0 dynamic)
 3. `state_ga_form500.py` — 36 plain sites (17 form + line, 0 form only, 19 no location, 0 dynamic)
-4. `state_al_business.py` — 32 plain sites (14 form + line, 0 form only, 18 no location, 0 dynamic)
-5. `state_ny_corporation.py` — 32 plain sites (1 form + line, 0 form only, 31 no location, 0 dynamic)
-6. `form1040nr_schedule_p.py` — 31 plain sites (4 form + line, 26 form only, 1 no location, 0 dynamic)
-7. `form1118.py` — 30 plain sites (9 form + line, 13 form only, 8 no location, 0 dynamic)
-8. `form1040nr_return.py` — 29 plain sites (6 form + line, 6 form only, 17 no location, 0 dynamic)
-9. `form706_return.py` — 29 plain sites (5 form + line, 23 form only, 1 no location, 0 dynamic)
-10. `state_il_il1040.py` — 29 plain sites (4 form + line, 0 form only, 25 no location, 0 dynamic)
-11. `state_oh_local.py` — 28 plain sites (0 form + line, 0 form only, 28 no location, 0 dynamic)
-12. `form706_gs_t.py` — 27 plain sites (11 form + line, 16 form only, 0 no location, 0 dynamic)
-13. `form990_return.py` — 26 plain sites (16 form + line, 10 form only, 0 no location, 0 dynamic)
-14. `state_va_form760.py` — 26 plain sites (15 form + line, 0 form only, 11 no location, 0 dynamic)
-15. `workspace.py` — 26 plain sites (1 form + line, 0 form only, 25 no location, 0 dynamic)
+4. `form8962_ptc.py` — 35 plain sites (6 form + line, 29 form only, 0 no location, 0 dynamic)
+5. `state_al_business.py` — 32 plain sites (14 form + line, 0 form only, 18 no location, 0 dynamic)
+6. `state_ny_corporation.py` — 32 plain sites (1 form + line, 0 form only, 31 no location, 0 dynamic)
+7. `form1040nr_schedule_p.py` — 31 plain sites (4 form + line, 26 form only, 1 no location, 0 dynamic)
+8. `form1118.py` — 30 plain sites (9 form + line, 13 form only, 8 no location, 0 dynamic)
+9. `form1040nr_return.py` — 29 plain sites (6 form + line, 6 form only, 17 no location, 0 dynamic)
+10. `form706_return.py` — 29 plain sites (5 form + line, 23 form only, 1 no location, 0 dynamic)
+11. `state_il_il1040.py` — 29 plain sites (4 form + line, 0 form only, 25 no location, 0 dynamic)
+12. `state_oh_local.py` — 28 plain sites (0 form + line, 0 form only, 28 no location, 0 dynamic)
+13. `form706_gs_t.py` — 27 plain sites (11 form + line, 16 form only, 0 no location, 0 dynamic)
+14. `form990_return.py` — 26 plain sites (16 form + line, 10 form only, 0 no location, 0 dynamic)
+15. `state_va_form760.py` — 26 plain sites (15 form + line, 0 form only, 11 no location, 0 dynamic)
 
 ## What to do next
 
-- **Add the line where only the form is named:** 799 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
+- **Add the line where only the form is named:** 809 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
 - **Add the form and line where neither is named:** 3,094 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
-- **Add a fix hint where the message already names form and line:** 816 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
+- **Add a fix hint where the message already names form and line:** 817 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
 - **Check the other custom `*Error` classes:** 1,128 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
 - **Keep the baseline honest:** update `BASELINE` in `scripts/audit_refusals.py` only when starting a new pass; the `Change` column then shows that pass's progress.
 

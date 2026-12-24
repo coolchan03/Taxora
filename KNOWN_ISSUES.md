@@ -1027,8 +1027,11 @@ premium for the coverage family, which is entered. Allocated amounts are rounded
 takes whole dollars too). Wired into `form1040_from_data(premium_tax_credit=...)` (2026-12-24, 2 tests): line 2a by
 Worksheet 1-1 (AGI, tax-exempt interest, Form 2555 lines 45 and 50, line 6a over 6b; 2a and 6a are entered with the
 Form 8962 inputs because the 1040 path doesn't take them), line 26 to Schedule 3 line 9, line 29 to Schedule 2 line 1a.
-Refused: Part V alternative marriage (Pub. 974 worksheets), Pub. 974 cases (not lawfully present, self-employed health
-insurance deduction, which also refuses the 1040 wiring), MFS without the exception, and a not-applicable married
+Part V (alternative calculation for year of marriage) is built too (2026-12-24, 2 tests, matching the Pub. 974 (2025)
+Paulette and Quentin example: line 24 7,021, line 29 1,402) by Pub. 974 Steps 1-8 and Worksheets I-V; entered are the
+Table 4 answers, the marriage month, each spouse's alternative family size and the pre-marriage Form 1095-A amounts
+for the people in it (the start month is the first month with a premium). Refused: Part V below 100% of the poverty
+line, Pub. 974 cases (not lawfully present, self-employed health insurance deduction, which also refuses the 1040 wiring), MFS without the exception, and a not-applicable married
 filer reconciling only allocated APTC (Allocation Situation 2). Line 2b (Worksheet 1-2) is entered.
 
 V1-8941. **Form 8941 (2025) built** (`taxora/form8941_small_employer_health.py`): lines 1-16, 20, Worksheets 2, 3, 5, 6. The
