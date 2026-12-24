@@ -656,8 +656,12 @@ P3. **Schedule 1, Schedule SE and Form 8582: what the core run left out.**
     checks every step against `form1040_chain.chain` (12 tests, three hand-checked returns). The older
     `form1040_return.py` reviewed settlement route is left as it was and still takes the
     hand-entered workpaper figures; the new path keeps hand entry for lines 13a, 16, 19, 27a, 28 and
-    29 as overrides that are reported next to the figured amount. Not wired, refused: Form 4952
-    election, Forms 8615/8814, Schedule J, Form 4972, Form 2555, AMT foreign tax credit, NOL figured
+    29 as overrides that are reported next to the figured amount. Wired 2026-12-24: Form 8814
+    (`child_income`: line 9 to lines 3a/3b, line 10 to Schedule D line 13 or line 7a, line 12 to
+    Schedule 1 line 8z, line 15 to line 16), Form 8615 (`kiddie_tax`, its ordinary-tax route
+    only; the QDCGT, Schedule D Tax Worksheet and Schedule J routes stay refused) and Form 4972
+    (`lump_sum`, line 30 to line 16); 3 tests. Not wired, refused: Form 4952
+    election, Schedule J (pass its line 23 as the line 16 override), Form 2555, AMT foreign tax credit, NOL figured
     inside the new path (enter Schedule 1 line 8a, or use `chain(nol=...)`), Schedule SE (enter
     Schedule 1 line 15 and Schedule 2 line 4), and QBI trade amounts (entered as Form 8995 line 1c).
     *How to fix:* build Form 7206 from its 2025 instructions; add the Pub 590-A and

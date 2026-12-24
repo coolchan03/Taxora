@@ -338,3 +338,46 @@ class ScheduleHIntoScheduleTwo(unittest.TestCase):
         with self.assertRaises(FromDataError):
             form1040_from_data(schedule2={"9": "1"}, household={
                 "employees": [], "quarter_1000_test": False}, **base)
+
+
+class ChildAndLumpSumForms(unittest.TestCase):
+    """Forms 8814, 8615 and 4972 wired into line 16 (2025)."""
+
+    def parent(self, **extra):
+        lines = dict(ZERO, **{"1z": "60000", "12e": "15750", "25d": "0"})
+        lines.update(extra.pop("lines", {}))
+        return form1040_from_data(filing_status="single", itemized=False, lines=lines, **extra)
+
+    def test_form_8814_matches_entering_its_lines_by_hand(self):
+        # i8814 2025 example (Fred): dividends 2,190 (qualified), capital gain distributions 610:
+        # line 9 78.21 (to lines 3a and 3b), line 10 21.79 (to line 7a), line 12 0, line 15 135.
+        r = self.parent(child_income={"taxable_interest": "0", "ordinary_dividends": "2190",
+                                      "qualified_dividends": "2190",
+                                      "capital_gain_distributions": "610", "reviewed": True})
+        by_hand = self.parent(lines={"3a": "78.21", "3b": "78.21", "7a": "21.79"})
+        f, h = r["form1040"], by_hand["form1040"]
+        self.assertEqual((f["3a"], f["3b"], f["7a"], f["11a"]), (h["3a"], h["3b"], h["7a"], h["11a"]))
+        self.assertEqual(float(f["16"]) - float(h["16"]), 135.0)
+
+    def test_form_8615_sets_the_childs_tax(self):
+        # Child, single, 10,000 of interest, 12e 1,350: line 15 8,650. Form 8615: line 5 7,300;
+        # parents (joint) 100,000 taxable with 11,828 tax; tax on 107,300 = 13,434; line 13
+        # 1,606; tax on 1,350 = 136; line 16 1,742, more than 868 on 8,650: line 18 1,742.
+        r = form1040_from_data(filing_status="single", itemized=False,
+                               lines=dict(ZERO, **{"1z": "0", "2b": "10000", "12e": "1350",
+                                                   "25d": "0"}),
+                               kiddie_tax={"unearned_income": "10000",
+                                           "parent_taxable_income": "100000",
+                                           "parent_tax_line10": "11828", "parent_status": "mfj",
+                                           "reviewed": True})
+        self.assertEqual(r["form1040"]["16"], "1742.00")
+        self.assertEqual(r["trace"]["line16_method"], "form_8615")
+
+    def test_form_4972_adds_to_line_16(self):
+        plain = self.parent()
+        r = self.parent(lump_sum={"entire_balance": True, "rolled_over": False,
+                                  "born_before_1936_qualifies": True, "used_before": False,
+                                  "use_10_year": True, "reviewed": True, "ordinary": "30000",
+                                  "capital_gain": "1000"})
+        # tests/test_form4972.py: this distribution's line 30 is 2,721.
+        self.assertEqual(float(r["form1040"]["16"]) - float(plain["form1040"]["16"]), 2721.0)
