@@ -242,9 +242,8 @@ class Form10652024ReturnTests(unittest.TestCase):
         self.assertEqual(forms["schedule_m2"]["lines"]["9"], D("51000.00"))
 
     def test_2024_refusals(self):
-        # k2k3_exception, schedule_d and k2 are built for 2024 now (2024 sources compared 2026-12-24).
-        for key, value in (("form8825", {"workpaper": {}}),
-                           ("depreciation", {"form4562_required": False}),
+        # k2k3_exception, schedule_d, k2 and form8825 are built for 2024 now (2024 sources compared 2026-12-24).
+        for key, value in (("depreciation", {"form4562_required": False}),
                            ("self_employment_worksheet", {"line1b": "0"})):
             q = partnership_2024()
             q[key] = value

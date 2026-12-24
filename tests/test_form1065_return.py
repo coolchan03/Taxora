@@ -209,6 +209,15 @@ class SimplePartnershipReturn(unittest.TestCase):
         q["form8825"]["digest"] = "0" * 64
         with self.assertRaises(Exception):
             build(q)
+        # 2024: Form 8825 (Rev. November 2018), line 21 to Schedule K line 2.
+        from tests.test_form8825_2018 import prop as prop18, q as q18
+        x = q18([prop18("P1")])
+        q["form8825"] = {"workpaper": x, "digest": digest(x)}
+        out = build(q, tax_year=2024)
+        self.assertIn("Form 8825 (Rev. November 2018)", out["text"])
+        self.assertIn("Combine lines 18a through 20a  12000.00", out["text"])
+        with self.assertRaisesRegex(WorkpaperError, "tax year must be the return's"):
+            build(q)
 
     def test_depreciation_and_form_4562(self):
         from tests.test_hoa_4562 import inventory

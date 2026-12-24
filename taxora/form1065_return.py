@@ -433,6 +433,10 @@ def _attachments(q, sched_b, tax_year=2025):
     out = {}
     if "form8825" in q:
         out["form8825"] = _reviewed(q, "form8825", form8825_module)
+        if out["form8825"]["tax_year"] != tax_year:
+            raise guided("Form 8825", "tax year",
+                "The Form 8825 workpaper's tax year must be the return's.",
+                f"Set the Form 8825 workpaper tax_year to {tax_year}.")
     if "schedule_d" in q:
         out["schedule_d"] = _reviewed(q, "schedule_d", schedule_d_module)
         if out["schedule_d"]["tax_year"] != tax_year:
@@ -1236,7 +1240,7 @@ def build(q, *, tax_year=2025):
         # The inputs below follow 2025 forms, instructions or revisions (added 2026-12-24 and before) and
         # haven't been checked against the 2024 ones, so a 2024 return refuses them rather than apply 2025 rules.
         blocked = sorted(set(q) & {"self_employment_worksheet",
-                                   "form8825", "depreciation", "form4562_amortization",
+                                   "depreciation", "form4562_amortization",
                                    "header_print", "form_8804",
                                    "form_8990", "aar_imputed_underpayment", "form3800_part3", "form_8697",
                                    "form_8866", "other_taxes_statement", "amt_depreciation_assets"})
