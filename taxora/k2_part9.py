@@ -63,6 +63,31 @@ def worksheet_b(rows):
     return {"rows": out, "line18": total}
 
 
+WS_A_ROWS = ("1", "2", "3")
+
+
+def worksheet_a(rows):
+    """Worksheet A, Interest Paid or Accrued by the Partnership, for a foreign partner's share: rows (1)
+    liabilities under Regulations 1.882-5(a)(1)(ii)(A) or (B), (2) U.S.-booked liabilities under
+    1.882-5(d)(2)(vii), (3) all other liabilities; columns (a) total interest, (b) to foreign related
+    parties of the foreign partner, (c) the part of (b) allowed as a deduction this year. The totals go
+    on the partner's Schedule K-3 line 11 columns (a), (b) and (c) (2025 i1065s23, line 11)."""
+    if type(rows) is not dict or set(rows) != set(WS_A_ROWS):
+        _fail("Worksheet A", "Worksheet A needs rows 1, 2 and 3.", "Give each row; zeros for a blank row.")
+    out = {}
+    for r in WS_A_ROWS:
+        cols = rows[r]
+        if type(cols) is not dict or set(cols) != {"a", "b", "c"}:
+            _fail("Worksheet A", f"Worksheet A row {r} needs columns a, b and c.", "Give all three columns.")
+        a, b, c = (_nonneg(cols[k], f"Worksheet A row {r} ({k})") for k in "abc")
+        if b > a or c > b:
+            _fail("Worksheet A", f"Worksheet A row {r}: column (b) is part of (a) and (c) is part of (b).",
+                  "Check the three columns.")
+        out[r] = {"a": a, "b": b, "c": c}
+    out["total"] = {k: sum((out[r][k] for r in WS_A_ROWS), ZERO) for k in "abc"}
+    return out
+
+
 def build(q, shares):
     """q = {"section1": {"1".."4": {"a", "b"}, "5": amount}, "section2_a": {line: amount},
             "partners": {pid: {"kind", "section2": {line: {"b", "c"}}, "line17": amount, "worksheet_b": rows}}}"""
@@ -96,6 +121,16 @@ def build(q, shares):
     split_s1 = {line: {c: split(k2_s1[line][c], base) for c in k2_s1[line]} for line in k2_s1}
     for pid in sorted(partners):
         p = partners[pid]
+        ws_a = None
+        if type(p) is dict and "worksheet_a" in p:
+            p = dict(p)
+            ws_a = worksheet_a(p.pop("worksheet_a"))
+            if "11" in (p.get("section2") or {}):
+                _fail(f"partner {pid} line 11", "With Worksheet A, line 11 comes from its totals.",
+                      "Leave line 11 out of the partner's section2.")
+        if ws_a is not None and p.get("kind") != "foreign_corporation":
+            _fail(f"partner {pid}", "Worksheet A is completed for a foreign partner's share.",
+                  "Give worksheet_a only for a foreign corporation partner.")
         if type(p) is not dict or set(p) != {"kind", "section2", "line17", "worksheet_b"} or p["kind"] not in KINDS:
             _fail(f"partner {pid}", "Each partner needs kind (" + ", ".join(sorted(KINDS)) + "), section2, line17 and "
                   "worksheet_b.", "Give each partner those keys.")
@@ -126,13 +161,17 @@ def build(q, shares):
             k3[pid] = {"section1": sec1}
             continue
         rows = {line: {"a": split_a[line][pid], **bc[line]} for line in S2_LINES}
+        if ws_a is not None:
+            rows["11"] = dict(ws_a["total"])
+            k2_b["11"] += ws_a["total"]["b"]
+            k2_c["11"] += ws_a["total"]["c"]
         l19 = sum((rows[line]["c"] for line in S2_LINES), ZERO) - (l17 + wb["line18"])
         k3[pid] = {"section1": sec1, "section2": rows, "17": l17, "18": wb["line18"], "worksheet_b": wb["rows"],
-                   "19": l19}
+                   "19": l19, "worksheet_a": ws_a}
     k2_rows = {line: {"a": col_a[line], "b": k2_b[line], "c": k2_c[line]} for line in S2_LINES}
     k2 = {"section1": k2_s1, "section2": k2_rows, "17": k2_17, "18": k2_18,
           "19": sum(k2_c.values(), ZERO) - (k2_17 + k2_18)}
-    review = ["Worksheet A (interest for foreign partners) and the line 16 statement aren't built."]
+    review = ["The line 16 statement isn't built."]
     if any(k2_c[line] for line in ("10b", "14b")):
         review.append("Lines 10b and 14b are excepted payments; check that their column (c) belongs in line 19.")
     return {"k2": k2, "k3": k3, "no_part_ix": sorted(set(base) - set(k3)), "review": review,
