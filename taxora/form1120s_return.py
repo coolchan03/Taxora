@@ -136,7 +136,7 @@ def build(q, *, tax_year=2025):
         # These inputs follow 2025 forms, instructions or revisions and haven't been checked against 2024's.
         # Schedule M-3 (Form 1120-S) and Form 8916-A (Rev. December 2019 and Rev. November 2019) and
         # Form 8996 (Rev. December 2021) are the revisions for 2024 as well, so they aren't in this list.
-        blocked = sorted(set(q) & {"form_8990", "form8825",
+        blocked = sorted(set(q) & {"form_8990",
                                    "form3800_part3", "form_4136", "form_2220", "form_8697", "form_8866",
                                    "form_4255", "amt_depreciation_assets"})
         if blocked:
@@ -464,7 +464,7 @@ def build(q, *, tax_year=2025):
             f"Schedule K line 11 ({k['11']}) does not equal the Form 4562 line 12 section 179 "
             f"deduction ({sources['form_4562']['12']}).",
             "Correct the Form 4562 source or the allocation's line 11 so the two amounts are equal.")
-    rental = _form8825(q, k) if "form8825" in q else None
+    rental = _form8825(q, k, tax_year) if "form8825" in q else None
     receipts = total_receipts_1120s(page1_1a=page1_inputs["gross_receipts"], page1_4=page1_inputs["gain_form_4797"],
                                     page1_5=page1_inputs["other_income"],
                                     schedule_k={line: k[line] for line in ("3a", "4", "5a", "6", "7", "8a", "9", "10")},
@@ -705,7 +705,7 @@ def build(q, *, tax_year=2025):
     }
 
 
-def _form8825(q, k):
+def _form8825(q, k, tax_year=2025):
     """Form 8825 (Rev. December 2025) for the S corporation: line 23 must equal Schedule K line 2,
     and its lines 2, 21 and 22a income or net gain count in total receipts (2025 i1120s line 7 and
     Schedule B question 11)."""
@@ -717,12 +717,17 @@ def _form8825(q, k):
         raise guided("Form 8825", "filer", "Form 8825 in the Form 1120-S return must have filer s_corporation.",
             "Set the Form 8825 workpaper's filer to \"s_corporation\", review it and recompute its digest.")
     out = form8825_module.calculate(given["workpaper"], given["digest"])
-    summary = {key: money(str(out["summary"][key])) for key in ("20a", "21", "22a", "23")}
-    if summary["23"] != k["2"]:
+    if out["tax_year"] != tax_year:
+        raise guided("Form 8825", "tax year", "The Form 8825 workpaper's tax year must be the return's.",
+            f"Set the Form 8825 workpaper tax_year to {tax_year}.")
+    # totals: 2025 lines 20a, 21, 22a and 23; Rev. November 2018 (2024) lines 18a, 19, 20a and 21.
+    t = {key: money(str(v)) for key, v in out["totals"].items()}
+    if t["net"] != k["2"]:
         raise guided("Schedule K (Form 1120-S)", "2",
-            f"Schedule K line 2 ({k['2']}) does not equal Form 8825 line 23 ({summary['23']}).",
+            f"Schedule K line 2 ({k['2']}) does not equal Form 8825 line {'23' if tax_year == 2025 else '21'} "
+            f"({t['net']}).",
             "Correct the allocation's line 2 or the Form 8825 workpaper so they agree.")
-    receipts = summary["20a"] + max(summary["21"], ZERO) + max(summary["22a"], ZERO)
+    receipts = t["income"] + max(t["form_4797"], ZERO) + max(t["pass_through"], ZERO)
     return dict(out, receipts=receipts)
 
 

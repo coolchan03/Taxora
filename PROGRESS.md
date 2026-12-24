@@ -2214,3 +2214,12 @@ Where to pick up:
   test_form1065_return (test_capital_gains_need_schedule_d extended).
 - Changed test: tests/test_year_2024_pass_through_return.py test_schedule_b_2024_and_k2k3_refusal expected the old
   "filing exception rules are not verified" refusal for a 2024 k2k3; it now expects the k2k3 shape refusal.
+  Same file, test_2024_refusals: k2k3_exception, schedule_d and k2 are taken off its list of 2024 refusals (built now).
+- Form 8825 for tax year 2024: Rev. November 2018 (f8825--2018.pdf, pinned in data/irs-niche-2025-pdf-sha256.json as
+  f8825--rev11-2018.pdf), built in form8825._calculate_2018 with its own preview. Both returns now read the
+  version-neutral "totals" (income, Form 4797, pass-through, net) and check the workpaper year. New
+  tests/test_form8825_2018.py (3 tests, hand-checked) and a 2024 case in test_rental_partnership_needs_form_8825;
+  test_2024_refusals drops form8825 from its list.
+- Partnership self-employment worksheet for 2024: i1065--2024 has the same worksheet and Worksheet Instructions
+  (compared 2026-12-24), so form1065_return takes self_employment_worksheet for 2024 and the preview names the year.
+  A 2024 case was added to test_worksheet_closes_box_14; test_2024_refusals keeps only depreciation.

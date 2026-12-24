@@ -110,6 +110,10 @@ class InTheReturn(unittest.TestCase):
         self.assertRegex(out["text"], r"14C  Box 14, code C: .*\s75000\.00")
         self.assertIn("Worksheet for Figuring Net Earnings (Loss) From Self-Employment", out["text"])
         self.assertTrue(any("self-employment worksheet" in n for n in out["review_notes"]))
+        # The 2024 i1065 has the same worksheet (compared 2026-12-24).
+        out24 = build(q, tax_year=2024)
+        self.assertRegex(out24["text"], r"14a  Net earnings \(loss\) from self-employment\s+80000\.00")
+        self.assertIn("(2024 Instructions for Form 1065)", out24["text"])
         q["self_employment"] = {"entered_by": "preparer",
                                 "partners": {p: {"A": "1", "B": "0", "C": "0"} for p in "AB"}}
         with self.assertRaisesRegex(WorkpaperError, "not both"):

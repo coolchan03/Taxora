@@ -561,6 +561,13 @@
    "revision": "Rev. August 2021",
    "bytes": 81024,
    "sha256": "17e1caa3de5f71a3f74954f6efee5a02f7ca4576732b1f2cf96fdc39e95b958b"
+  },
+  {
+   "file": "f8825--rev11-2018.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f8825--2018.pdf",
+   "revision": "Rev. November 2018",
+   "bytes": 147796,
+   "sha256": "61d3cd18e839553c8fb5159b9f3b1400405d37e668fa9d40b1f4de24d59c7278"
   }
  ]
 }

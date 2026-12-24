@@ -81,8 +81,8 @@ def assemble(*, header, page1, schedule_b, k1s, schedule_k=None, net_income_anal
     if form8825 is not None:
         if form8825.get("schedule_k_form") != "Form 1065":
             raise ValueError("Attach the partnership's Form 8825, not an S corporation's.")
-        if schedule_k is not None and schedule_k["values"]["2"] != Decimal(form8825["summary"]["23"]):
-            raise ValueError("Schedule K line 2 must equal Form 8825 line 23.")
+        if schedule_k is not None and schedule_k["values"]["2"] != Decimal(form8825["totals"]["net"]):
+            raise ValueError("Schedule K line 2 must equal Form 8825 line 23 (line 21 on the Rev. November 2018 form).")
     elif schedule_k is not None and schedule_k["values"]["2"] not in (None, Decimal("0.00")):
         open_parts.append("Form 8825 (Rental Real Estate Income and Expenses)")
     if schedule_d is not None:
