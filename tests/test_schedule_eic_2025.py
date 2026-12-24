@@ -116,9 +116,25 @@ class EligibilityTests(unittest.TestCase):
         r = eic_eligibility(filing_status="single", filer=FILER, children=[kid(treated_as_yours=False)])
         self.assertEqual((r["qualifying_children"], r["age_25_to_64"]), (0, True))
 
-    def test_child_without_ssn_refused(self):
+    def test_child_without_ssn_gives_self_only_eic(self):
+        # Pub 596 (2025) Rule 2: the no-SSN child gives no higher EIC; the filer (35, U.S. home)
+        # gets the no-child credit, $649 at $10,000 in the 2025 EIC Table.
+        e = eic_eligibility(filing_status="single", filer=FILER, children=[kid(valid_ssn=False)])
+        self.assertEqual((e["eligible"], e["qualifying_children"], e["self_only_children_without_ssn"]),
+                         (True, 0, True))
+        r = eic_with_schedule(filing_status="single", filer=FILER, children=[kid(valid_ssn=False)],
+                              earned_income="10000", agi="10000", investment_income="0",
+                              no_disallowance_requiring_8862=True)
+        self.assertEqual(r["credit"], "649.00")
+        # Self-only still needs age 25-64: a 22-year-old filer gets nothing.
+        young = eic_eligibility(filing_status="single", filer=dict(FILER, birth_date="2003-06-01"),
+                                children=[kid(valid_ssn=False)])
+        self.assertTrue(young["stop"].startswith("Step 4 question 2"))
+
+    def test_child_without_ssn_married_refused(self):
         with self.assertRaises(EICError):
-            eic_eligibility(filing_status="single", filer=FILER, children=[kid(valid_ssn=False)])
+            eic_eligibility(filing_status="hoh", married=True, filer=FILER,
+                            children=[kid(valid_ssn=False)])
 
 
 if __name__ == "__main__":

@@ -569,8 +569,10 @@ P1. **EIC eligibility: the tests are built; a few facts stay entered.** `taxora/
     the separated-spouse rule, and the no-child age 25-64, main-home and dependent tests. It feeds
     `eic_2025.earned_income_credit` through `eic_with_schedule`. Still entered: the facts themselves
     (days lived together, SSN validity, whether someone else could claim the child or the filer),
-    and Form 8862. Still open: a qualifying child without a valid SSN is refused (Pub 596 rule not
-    built); Worksheet B line 4b's "SE tax not paid" reduction and the combat pay election; the
+    and Form 8862. A qualifying child without a valid SSN now gives the self-only EIC through the
+    no-child tests (Pub 596 2025 Rule 2; built 2026-12-24, 2 tests); it is still refused for a
+    married filer (MFS or married HOH), because Pub 596 doesn't say whether such a child carries
+    the separated-spouse rule. Still open: Worksheet B line 4b's "SE tax not paid" reduction and the combat pay election; the
     child age cut-offs use the day-before-birthday convention (see P4 g). Line 27a now comes from
     `eic_with_schedule` in `taxora/form1040_from_data.py` (2026-12-17); the EIC worksheets' earned
     and investment income are still entered there. *How to fix:* add the Pub 596 no-SSN rule and
