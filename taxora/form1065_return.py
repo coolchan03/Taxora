@@ -49,6 +49,7 @@ from .k2k3_filing_exception import domestic_filing_exception
 from . import k2_part2, k2_part3_factors, k2_part3_taxes, k2_part4, k2_part5, k2_part6, k2_part7, k2_part8, k2_part9, k2_part10
 from . import form8825 as form8825_module
 from . import form1065_schedule_d as schedule_d_module
+from . import form1065_m3_return
 from .form1065_schedule_b1 import schedule_b1 as build_schedule_b1
 from .form1065_schedule_b2 import schedule_b2 as build_schedule_b2
 from . import form1065_other_deductions
@@ -63,7 +64,7 @@ OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachm
             "k1_parts", "k2k3_exception", "self_employment", "form8825", "schedule_d",
             "schedule_b1", "schedule_b2", "other_deductions", "depreciation", "capital_gain_detail",
             "investment_income", "amt_depreciation", "self_employment_worksheet", "preparer",
-            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2",
+            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2", "schedule_m3",
             "form4562_amortization", "header_print"}
 GAIN_DETAIL = ("9b", "9c")
 INVESTMENT = {"20A": "20a", "20B": "20b"}
@@ -996,6 +997,11 @@ def build(q, *, tax_year=2025):
     sched_l = schedule_l_print(**q["schedule_l"], tax_year=tax_year) if "schedule_l" in q else None
     sched_m1 = schedule_m1_print(**q["schedule_m1"], tax_year=tax_year) if "schedule_m1" in q else None
     sched_m2 = schedule_m2_print(**q["schedule_m2"], tax_year=tax_year) if "schedule_m2" in q else None
+    sched_m3 = None
+    if "schedule_m3" in q:
+        sched_m3 = form1065_m3_return.build(
+            q["schedule_m3"], analysis_line1=net_income["line1"], total_assets_end=head["items"]["F"],
+            schedule_m1_line1=sched_m1["lines"]["1"] if sched_m1 is not None else None)
     if sched_l is not None and sched_m2 is not None:
         capital = next(r for r in sched_l["rows"] if r["line"] == "21")
         if _dec(capital["b"] or ZERO) != sched_m2["lines"]["1"]:
@@ -1026,7 +1032,7 @@ def build(q, *, tax_year=2025):
     attachments = _attachments(q, sched_b)
     package = assemble(header=head, page1=page1, schedule_b=sched_b, k1s=k1s, schedule_k=k_model,
                        net_income_analysis=net_income, schedule_l=sched_l, schedule_m1=sched_m1,
-                       schedule_m2=sched_m2, tax_year=tax_year, **attachments)
+                       schedule_m2=sched_m2, schedule_m3=sched_m3, tax_year=tax_year, **attachments)
     text = package["text"] + "".join("\n" + t for t in page1_text)
     if se_sheet is not None:
         text += "\n" + partnership_self_employment.render_text(se_sheet)
@@ -1047,7 +1053,7 @@ def build(q, *, tax_year=2025):
             "ready_for_review": package["complete"] and not open_items,
             "can_file": False, "page1_line23": f"{page1_values['23']:.2f}",
             "forms": {"header": head, "header_print": header_print, "page1": page1, "schedule_b": sched_b, "schedule_k": k_model,
-                      "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1,
+                      "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1, "schedule_m3": sched_m3,
                       "schedule_m2": sched_m2, "k1s": k1s, "k1_parts": parts,
                       "k2_k3": k2k3_parts,
                       "line21_statement": page1_support.get("line21_statement"), "preparer": prep, "whole_dollars": whole, "amt_other_type": amt_type,

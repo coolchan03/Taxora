@@ -17,6 +17,10 @@ One builder ties the existing pieces together and checks them against each other
   - with `schedule_d`, Schedule D (Form 1120-S) Parts I and II (`taxora/form1120s_schedule_d.py`):
     Schedule K lines 7 and 8a must equal the portfolio part of Schedule D lines 7 and 15, and any
     non-portfolio part must be Schedule K line 10 code S; lines 6 and 14 can't exceed page 1 line 23b;
+  - with `schedule_m3`, Schedule M-3 (Form 1120-S) (`taxora/form1120s_m3.py`): Part II line 26 column (d)
+    must equal Schedule K line 18 and Schedule M-1 is left out; with Part I only (total assets under
+    $50 million), Schedule M-1 line 1 must equal Part I line 11; with total assets of $10 million or
+    more and no schedule_m3, an open item says Schedule M-3 is required;
   - when Form 4797 inputs are given, Schedule K line 9 must equal Form 4797 line 7 (2025 Form 4797
     line 7: "Partnerships and S corporations. Report the gain or (loss) following the instructions
     for ... Form 1120-S, Schedule K, line 9").
@@ -39,7 +43,7 @@ from taxora import form4562_amortization, form4797_part3
 from taxora.form1125e import THRESHOLD as RECEIPTS_1125E, total_receipts_1120s
 from taxora.individual_payroll import WorkpaperError, digest, usd, guided
 from taxora.money import money
-from taxora import form1120s_interest, form1120s_schedule_d, k2_part2, k2_part3_taxes
+from taxora import form1120s_interest, form1120s_m3, form1120s_schedule_d, k2_part2, k2_part3_taxes
 from taxora import form8825 as form8825_module
 from taxora.scorp_allocation import ALL_LINES as ALLOCATED, _allocate, _weights, calculate
 
@@ -49,7 +53,7 @@ ROOT = {"header", "page1", "allocation", "schedule_k_other_lines", "schedule_m2"
 # "If 'Yes,' the corporation isn't required to complete Schedules L and M-1"); total_assets_end
 # then gives item F.
 OPTIONAL = {"schedule_l", "schedule_m1", "total_assets_end", "whole_dollars", "coded_items", "sources", "schedule_b", "k2k3", "form_8990", "k2", "form8825",
-            "form4562_amortization", "form4797_part3", "schedule_d"}
+            "form4562_amortization", "form4797_part3", "schedule_d", "schedule_m3"}
 OTHER_LINES = ("3a", "3b", "17c")
 SIGNED_OTHER = {"3a"}
 # Allocation workpaper line -> Schedule K line, and -> K-1 box. Every other Schedule K line
@@ -454,7 +458,26 @@ def build(q, *, tax_year=2025):
     else:
         sched_b = None
         open_items.append("Schedule B (Other Information) answers aren't given (schedule_b).")
-    if (sched_l is None or m1 is None) and not (sched_b is not None and sched_b["11"]):
+    m3 = None
+    if "schedule_m3" in q:
+        g = q["schedule_m3"]
+        if type(g) is not dict or "part1" not in g or set(g) - {"part1", "part2", "part3"}:
+            raise guided("Schedule M-3 (Form 1120-S)", "Parts I-III",
+                "schedule_m3 needs part1, and part2 and part3 unless Schedule M-1 is completed instead.",
+                "Give schedule_m3 with part1 (and part2 and part3).")
+        m3 = form1120s_m3.reconcile(
+            part1_lines=g["part1"], part2_rows=g.get("part2"), part3_rows=g.get("part3"),
+            schedule_k_line18=k18, total_assets_end=header_items["F"],
+            schedule_m1_line1=m1_inputs["net_income_per_books"] if m1_inputs else None)
+        if m3["part2"] is not None and m1 is not None:
+            raise guided("Schedule M-1 (Form 1120-S)", "1-8",
+                "A corporation that completes Schedule M-3 Parts II and III doesn't complete Schedule M-1.",
+                "Remove schedule_m1, or leave out Schedule M-3 Parts II and III.")
+    elif header_items["F"] >= form1120s_m3.TEN_MILLION:
+        open_items.append("Total assets are $10 million or more, so Schedule M-3 (Form 1120-S) is required "
+                          "(input schedule_m3) and item C is checked.")
+    m3_full = m3 is not None and m3["part2"] is not None
+    if (sched_l is None or (m1 is None and not m3_full)) and not (sched_b is not None and sched_b["11"]):
         raise guided("Schedule B (Form 1120-S)", "11",
             "Schedules L and M-1 can be left out only when Schedule B question 11 is Yes (receipts and total "
             "assets both under $250,000).",
@@ -511,7 +534,7 @@ def build(q, *, tax_year=2025):
         "allocation_digest": digest(workpaper), "text": text, "sources": sources,
         "total_receipts": receipts,
         "form4562_amortization": extras, "form4797_part3": part3_4797, "form_8990": form8990,
-        "schedule_d": schedule_d,
+        "schedule_d": schedule_d, "schedule_m3": m3,
         # 2025 i1120s line 17c: dividends from AE&P go on Form 1099-DIV, not on Schedule K-1.
         "form_1099_div_aep_dividends": k["17c"],
         "k1_box17_163j": _box17_163j(form8990, weights, owners),
