@@ -418,6 +418,15 @@ class Form2220Line34(unittest.TestCase):
         self.assertEqual(out["page1"]["34"], D("23.93"))
         self.assertEqual(out["page1"]["35"], D("23.93"))
 
+    def test_form_4466_refund_left_out_of_form_2220(self):
+        # Regs. 1.6655-7(f): a quick refund is treated as not made for the underpayment and its period,
+        # so line 14 stays the gross 3,150 and the penalty is still 23.93 with a 500 refund on line 15.
+        q = with_2220()
+        q["page1"]["schedule_j_inputs"]["payment_lines"]["15"] = "500"
+        q["page1"]["payments"] = "3700"  # line 33 = Schedule J line 23 = 3,150 - 500 + 1,050
+        out = build(q)
+        self.assertEqual((out["form_2220"]["38"], out["page1"]["34"]), (D("23.93"), D("23.93")))
+
     def test_whole_dollar_return_rounds_line_34(self):
         out = build(with_2220(whole=True))
         self.assertEqual(out["page1"]["34"], D("24.00"))

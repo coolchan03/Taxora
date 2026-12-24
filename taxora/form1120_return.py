@@ -124,7 +124,11 @@ def _form_2220(raw, result):
     line 2c = Schedule J line 20b (i2220 2025 lines 1 and 2c). Each payment's kind ties it to the
     Schedule J line it is reported on: overpayment credit line 13, estimated payments line 14 and
     deposits with Form 7004 line 17 (i2220 line 11 includes the overpayment credited from 2024;
-    a later payment shortens the Part IV period). A Form 4466 quick refund (line 15) isn't built."""
+    a later payment shortens the Part IV period). A Form 4466 quick refund (Schedule J line 15) is left out
+    of Form 2220: Regulations section 1.6655-7(f) treats the adjustment "as if not made in determining
+    whether there has been any underpayment of estimated income tax and ... the period during which
+    the underpayment existed", so line 14 stays the gross estimated payments; any excessive refund is a
+    separate section 6655(h) addition the IRS figures (taxora.form4466.excessive_amount)."""
     keys = {"tax_year_begins", "tax_year_ends", "section_338_tax", "line_2a", "line_2b", "prior_year",
             "large_corporation", "payments"}
     if type(raw) is not dict or not keys <= set(raw) or set(raw) - keys - {"adjusted_seasonal", "annualized", "short_year"}:
@@ -134,8 +138,6 @@ def _form_2220(raw, result):
     if "20b" not in j:
         raise ReturnError("form_2220 needs the reviewed Schedule J payment lines (lines 13-22b), so its "
                           "payments can be tied to lines 13, 14 and 17 and line 2c to line 20b.")
-    if j["15"] != 0:
-        raise ReturnError("form_2220 with a Form 4466 quick refund (Schedule J line 15) isn't built.")
     # f2220--2025 line 2a: PHC tax (Schedule PH line 26) included on line 1 = Schedule J line 8;
     # line 2b: look-back interest under sections 460(b)(2) and 167(g) = Schedule J lines 9c and 9d.
     for key, expected, where in (("line_2a", j["8"], "Schedule J line 8"),
