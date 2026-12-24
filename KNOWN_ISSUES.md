@@ -622,8 +622,13 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     return, line 4 takes the 2024 excess net passive income tax as zero (the instructions name only
     the short-year case); Schedule A (adjusted seasonal and annualized) stays refused for S
     corporations. In the Form 1120-S return, line 25 must equal the Form 2220 penalty and line 1 is
-    page 1 line 23c; the investment credit recapture tax isn't on page 1 yet, so it is zero there.
+    page 1 lines 23a and 23b (look-back interest on line 23c is left out, item p); the investment credit recapture tax isn't on page 1 yet, so it is zero there.
     Lines 24c (Form 4136) and 24d (Form 3800 Part III column (h)) are tied the same way;
+    (q) Schedule K-2 (Form 1120-S) Parts III Sections 1-2, IV, V, VI and VII use the Form 1065 modules
+    (`k2.part3_factors`, `part4`, `part5`, `part6`, `part7`), since the 2025 printed forms have the
+    same lines and columns under other part numbers (compared 2026-12-24); Part III Section 2 line 2
+    is reserved on the 1120-S form and must be zero; Part VI is Section 2 (amounts) only, as for
+    the 1065; Part I check boxes for the 1120-S aren't built.
     Still open from S-1: (d) Schedule B-1 (Form 1120-S), an identification list; (f) header items A, B, C, E, G, H and J (UI-LATER).
 
 S-2. **Partnership niche items (checklist 5.4, 5.6, 5.7): stopped partway on 2026-12-17.** Alex
