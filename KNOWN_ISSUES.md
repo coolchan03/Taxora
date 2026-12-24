@@ -560,12 +560,15 @@ elections.
     (b) Schedule K line 15 credits, line 16 and the K-2/K-3 international items beyond the
     domestic filing exception, line 20c statement codes other than Z, and the 704(c) statement;
     (c) the grouped K-1 codes in item 7 above;
-    (d) 704(c) with varying interests together with special allocations, extraordinary items or
-    interim closing, and 743(b) recovery for property the transferee has no interest in;
+    (d) 704(c) with varying interests together with extraordinary items or interim closing
+    (with special allocations under proration it is built since 2026-12-24: book shares follow box
+    1's day-weighted special ratio, `VARYING_SPECIAL_704C_SCOPE`), and 743(b) recovery for property the transferee has no interest in;
     (e) CLOSED 2026-12-24: under the interim closing method coded_lines is given by segment
     (`by_segment`), and each segment's amounts are shared by that segment's units (Regulations
     1.706-4); the allocation result now lists each segment's holdings;
-    (f) the 734(b) effect of a 732(d) election;
+    (f) CLOSED 2026-12-24: the 734(b) effect of a 732(d) election (the partnership's basis in the
+    734(b) inputs includes the 732(d) adjustment, Regulations 1.734-1(b) and 1.734-2(a); the
+    1.734-2(b) unused-adjustment rule for retained property is a review note);
     (g) partner-level limits (basis for lower-tier losses, at-risk, passive) are reviewed entries;
     (h) CLOSED 2026-12-24: a coded_lines amount can be given as a special allocation ({amount,
     units, agreement_source_id, reviewed}), shared by the agreement's units among partners holding
