@@ -142,7 +142,7 @@ def _skipped(label, value, reason):
 
 
 def part1_questions(*, line1a, line1b=None, line1c=None, line2=None, line3a=None, line3b=None,
-                    restatement_statements_attached=False, line4a_standard, line4a_other=None):
+                    restatement_statements_attached=False, line4a_standard, line4a_other=None, tax_year=2025):
     """Validate the Part I answers and their skip pattern; return the income statement source."""
     from datetime import date
     if _yes_no("line 1a", line1a):
@@ -169,8 +169,8 @@ def part1_questions(*, line1a, line1b=None, line1c=None, line2=None, line3a=None
             raise ValueError("Schedule M-3 (Form 1065) Part I line 2 dates must be YYYY-MM-DD.") from None
         if begin > end:
             raise ValueError("Schedule M-3 (Form 1065) Part I line 2 begins after it ends.")
-        if end.year != 2025:
-            raise ValueError("Schedule M-3 (Form 1065) Part I line 2 income statement period must end with or within the 2025 tax year.")
+        if end.year != tax_year:   # the same revision serves 2024 and 2025
+            raise ValueError(f"Schedule M-3 (Form 1065) Part I line 2 income statement period must end with or within the {tax_year} tax year.")
         restated = [_yes_no("line 3a", line3a), _yes_no("line 3b", line3b)]
         if any(restated) and restatement_statements_attached is not True:
             raise ValueError("A Yes on Schedule M-3 (Form 1065) Part I line 3a or 3b needs an attached statement "
@@ -191,4 +191,4 @@ def part1_questions(*, line1a, line1b=None, line1c=None, line2=None, line3a=None
     attachments = ("Restatement statement",) if answers.get("3a") or answers.get("3b") else ()
     return {"answers": answers, "income_statement_source": _SOURCE_NAMES[source],
             "line4a_is_books_and_records": source is None, "attachments": attachments,
-            "source_form": "Schedule M-3 (Form 1065)", "tax_year": 2025}
+            "source_form": "Schedule M-3 (Form 1065)", "tax_year": tax_year}
