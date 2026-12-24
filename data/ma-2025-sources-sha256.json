@@ -144,6 +144,18 @@
       "url": "https://www.mass.gov/doc/2025-form-3-instructions/download",
       "sha256": "fcab7c9eaf442da1b4fe6259ecc518656c5fc7dc1b28a5c2d87d61363d750364",
       "bytes": 266455
+    },
+    {
+      "file": "2025-form-2.pdf",
+      "url": "https://www.mass.gov/doc/2025-form-2-fiduciary-income-tax-return/download",
+      "bytes": 90053,
+      "sha256": "1ea3ed970bbfbbceaf10958701d129502e835459d045ee84189102ac8572c7ce"
+    },
+    {
+      "file": "2025-form-2-instructions.pdf",
+      "url": "https://www.mass.gov/doc/2025-form-2-instructions/download",
+      "bytes": 462727,
+      "sha256": "a355f59ba550dda8f48ecf61214517fedf15b9b6a529a7e31f1f1571dbecc578"
     }
   ]
 }

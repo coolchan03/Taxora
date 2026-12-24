@@ -12,6 +12,9 @@ Fiduciary Income Tax Booklet, with the 2025 Tax Rate Schedule and the line instr
   Rate schedule: 1% to $11,079; $110.79 + 2% to $26,264; $414.49 + 4% to $41,452; $1,022.01 + 6% to $57,542;
   $1,987.41 + 8% to $72,724; $3,201.97 + 9.3% to $371,479; $30,986.19 + 10.3% to $445,771; $38,638.27 + 11.3% to
   $742,953; $72,219.84 + 12.3% over.
+  Schedule D (541) (2025-541-d.pdf): 1 (f) = (d) - (e); 5 = 1 (f) + 2 + 3 + 4; 8 = 5 + 6 - 7 (the carryover is a loss);
+  9 (c) = 8, split between beneficiaries (a) and the fiduciary (b); a net gain goes to Side 1 line 4, a net loss as
+  line 10, the smaller of the loss and $3,000.
   Schedule A: 1c = 1a + 1b; 3 = 1c - 2; 5 = 3 + 4 (to Side 1 line 13).
   Schedule B: 1 = Side 1 line 17; 4 = Schedule A line 4; 6 = minus a Side 1 line 4 gain, or the loss as a positive
   number; 7 = 1 to 6; 11 = 9 + 10; 13 = 11 - 12; 14 = 7 - 2; 15 = the smaller of 13 and 14.
@@ -23,8 +26,8 @@ Readings: whole dollars; Schedule G columns C and E rounded per line, the column
 Refused: unreviewed input; bankruptcy estates (figured on Form 540), qualified settlement funds (corporate rates) and
   REMICs; Schedule G with no trustees or beneficiaries counted, or with every trustee or beneficiary a California
   resident (all income is then taxable, so Schedule G is not completed); line 40 above line 39; unknown lines.
-Entered, not computed: income and deduction lines, Schedule B lines 2, 3, 5, 8-10 and 12, Schedule D (541), credits
-  (line 23 and Schedule P), AMT (line 26), payments, use tax, voluntary contributions, the line 45 penalty.
+Entered, not computed: income and deduction lines (line 4 can come from schedule_d), Schedule B lines 2, 3, 5,
+  8-10 and 12, Schedule D-1, credits (line 23 and Schedule P), AMT (line 26), payments, use tax, voluntary contributions, the line 45 penalty.
 """
 from decimal import Decimal
 
@@ -65,6 +68,29 @@ def _known(label, given, allowed):
     extra = set(given) - set(allowed)
     if extra:
         raise ValueError(f"{_P} {label}: unknown lines {sorted(extra)}.")
+
+
+def schedule_d(*, sales=(), installment="0", pass_through="0", distributions="0", d1_gain="0", carryover="0",
+               beneficiaries_share="0"):
+    """Schedule D (541): sales are (gross sales price, cost or other basis) pairs."""
+    require_state_package("CA")
+    out = {"1f": ZERO}
+    for i, (price, basis) in enumerate(sales, 1):
+        out[f"1f_{i}"] = _amt(f"Schedule D line 1 row {i} sales price", price) - _amt(f"Schedule D line 1 row {i} basis", basis)
+        out["1f"] += out[f"1f_{i}"]
+    out["2"] = _amt("Schedule D line 2", installment)
+    out["3"] = _amt("Schedule D line 3", pass_through, True)
+    out["4"] = _amt("Schedule D line 4", distributions)
+    out["5"] = out["1f"] + out["2"] + out["3"] + out["4"]
+    out["6"] = _amt("Schedule D line 6", d1_gain)
+    out["7"] = _amt("Schedule D line 7 (capital loss carryover)", carryover)
+    out["8"] = out["5"] + out["6"] - out["7"]
+    out["9c"] = out["8"]
+    out["9a"] = _amt("Schedule D line 9 column (a)", beneficiaries_share, True)
+    out["9b"] = out["9c"] - out["9a"]
+    out["10"] = min(-out["9c"], Decimal(3000)) if out["9c"] < 0 else ZERO
+    out["to_541_line_4"] = out["9c"] if out["9c"] >= 0 else -out["10"]
+    return out
 
 
 def compute_541(*, entity="trust", income=None, deductions=None, schedule_a=None, schedule_b=None, schedule_g=None,
