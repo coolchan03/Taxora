@@ -1,0 +1,45 @@
+"""Form 8865 (2025) Schedule K, Schedule L and Schedule K-1 Part III amounts (synthetic)."""
+import unittest
+from decimal import Decimal as D
+
+from taxora import form8865
+from taxora.diagnostics import DiagnosticError
+from taxora.form8865_schedules import schedule_k, schedule_l, schedules_k1
+
+B = form8865.schedule_b({"1a": "1000", "1b": "100", "2": "300", "7": "-50", "9": "200"}, reviewed=True)
+
+
+class ScheduleK(unittest.TestCase):
+    def test_lines_and_k1_split(self):
+        k = schedule_k({"3a": "500", "3b": "120", "4a": "60", "4b": "40", "5": "100.01"}, schedule_b=B, reviewed=True)
+        self.assertEqual(k["lines"]["1"], B["lines"]["22"])
+        self.assertEqual((k["lines"]["3c"], k["lines"]["4c"]), (D("380.00"), D("100.00")))
+        k1 = schedules_k1(k, {"P1": {"numerator": 1, "denominator": 2}, "P2": {"numerator": 1, "denominator": 2}})
+        self.assertEqual(k1["P1"]["5"] + k1["P2"]["5"], D("100.01"))
+        self.assertEqual(k1["P1"]["3c"], D("190.00"))
+
+    def test_refusals(self):
+        with self.assertRaises(DiagnosticError):
+            schedule_k({"1": "5"}, schedule_b=B, reviewed=True)          # line 1 comes from Schedule B
+        with self.assertRaises(DiagnosticError):
+            schedule_k({"6a": "10", "6b": "20"}, schedule_b=B, reviewed=True)
+        k = schedule_k({}, schedule_b=B, reviewed=True)
+        with self.assertRaises(DiagnosticError):
+            schedules_k1(k, {"P1": {"numerator": 1, "denominator": 3}})
+
+
+class ScheduleL(unittest.TestCase):
+    def test_balanced(self):
+        assets = {line: "0" for line in ("1", "2a", "2b", "3", "4", "5", "6", "7a", "7b", "8", "9a", "9b", "10a",
+                                         "10b", "11", "12a", "12b", "13")}
+        assets.update({"1": "500", "9a": "1000", "9b": "200"})
+        liab = {line: "0" for line in ("15", "16", "17", "18", "19a", "19b", "20", "21")}
+        liab.update({"15": "300", "21": "1000"})
+        self.assertEqual(schedule_l(assets=assets, liabilities_capital=liab, reviewed=True)["lines"]["14"], D("1300"))
+        liab["21"] = "900"
+        with self.assertRaises(Exception):
+            schedule_l(assets=assets, liabilities_capital=liab, reviewed=True)
+
+
+if __name__ == "__main__":
+    unittest.main()
