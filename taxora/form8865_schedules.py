@@ -82,20 +82,20 @@ def schedules_k1(k, shares):
     return out
 
 
-K2_PARTS = ("part2", "part3_section4", "part3_factors", "part4", "part5", "part6", "part7")
+K2_PARTS = ("part2", "part3_section4", "part3_factors", "part4", "part5", "part6", "part7", "part8")
 
 
 def k2_parts(raw, shares):
-    """Schedules K-2 and K-3 (Form 8865) Parts II-VII through the Form 1065 modules.
+    """Schedules K-2 and K-3 (Form 8865) Parts II-VIII through the Form 1065 modules.
 
     The 2025 Schedule K-2 (Form 8865) Parts II through VII have the Form 1065 Parts II through VII lines and
     columns (the printed forms compared line by line on 2026-12-24; Part VII Section 2 differs only in line
-    wrapping); Part VIII (BEAT) and the Part I boxes aren't built here. Keys and inputs are those of the Form 1065
+    wrapping); Part VIII (BEAT) is the Form 1065 Part IX (`k2_part9`). The Part I boxes aren't built here. Keys and inputs are those of the Form 1065
     return's `k2` input for the same parts; Part VII is Section 2 (amounts) only.
     """
-    from . import k2_part2, k2_part3_factors, k2_part3_taxes, k2_part4, k2_part5, k2_part6, k2_part7
+    from . import k2_part2, k2_part3_factors, k2_part3_taxes, k2_part4, k2_part5, k2_part6, k2_part7, k2_part9
     if type(raw) is not dict or not raw or set(raw) - set(K2_PARTS):
-        raise refuse("Schedule K-2 (Form 8865)", "Parts II-VII", "k2 takes " + ", ".join(K2_PARTS) + ".",
+        raise refuse("Schedule K-2 (Form 8865)", "Parts II-VIII", "k2 takes " + ", ".join(K2_PARTS) + ".",
                      "Give only those parts.")
     out = {}
     try:
@@ -118,7 +118,9 @@ def k2_parts(raw, shares):
             out["part6"] = k2_part6.schedules_k3(shares=shares, **raw["part6"])
         if "part7" in raw:
             out["part7"] = k2_part7.schedules_k3(raw["part7"]["rows"], shares, raw["part7"].get("basis_adjustments"))
+        if "part8" in raw:
+            out["part8"] = k2_part9.build(raw["part8"], shares)
     except (KeyError, TypeError) as exc:
-        raise refuse("Schedule K-2 (Form 8865)", "Parts II-VII", f"Schedule K-2 input is missing {exc}.",
+        raise refuse("Schedule K-2 (Form 8865)", "Parts II-VIII", f"Schedule K-2 input is missing {exc}.",
                      "Give each part the same keys as the Form 1065 return's k2 input.") from None
     return out
