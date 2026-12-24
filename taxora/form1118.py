@@ -124,7 +124,7 @@ def compute(data):
 
     categories, seen = [], set()
     for row in data["categories"]:
-        if type(row) is not dict or set(row) - {"schedule_c", "schedule_d", "schedule_e", "schedule_g"} != CATEGORY_FIELDS or row["reviewed"] is not True:
+        if type(row) is not dict or set(row) - {"schedule_c", "schedule_d", "schedule_e", "schedule_g", "schedule_i"} != CATEGORY_FIELDS or row["reviewed"] is not True:
             raise ValueError("Each Form 1118 category must have all reviewed Schedule B amounts and source IDs.")
         code = row["code"]
         if type(code) is not str or code not in CATEGORIES:
@@ -186,6 +186,16 @@ def compute(data):
             if sched_g["total"] != _amount("line 3 Schedule G reductions", row["schedule_g_reductions"]):
                 raise ValueError(f"Form 1118 {code} Schedule G total ({sched_g['total']}) must equal Schedule B Part II "
                                  "line 3.")
+        sched_i = None
+        if "schedule_i" in row:
+            from taxora.form1118_schedule_i import schedule_i
+            if "schedule_g" not in row:
+                raise ValueError(f"Form 1118 {code}: Schedule I's reduction goes on Schedule G line B, so give "
+                                 "schedule_g too.")
+            sched_i = schedule_i(**row["schedule_i"], reviewed=True)
+            if _amount("Schedule G line B", row["schedule_g"].get("B", "0")) != sched_i["to_schedule_g_line_b"]:
+                raise ValueError(f"Form 1118 {code} Schedule G line B must equal Schedule I Part II line 4 "
+                                 f"({sched_i['to_schedule_g_line_b']}).")
         reductions = _amount("line 3 Schedule G reductions", row["schedule_g_reductions"])
         reclass = _amount("line 4 high-tax reclassification", row["high_tax_reclass"], signed=True)
         carry = _amount("line 5 carryovers and carrybacks", row["carrybacks_carryovers"])
@@ -205,8 +215,12 @@ def compute(data):
         else:
             carry_schedule = form1118_schedule_k.compute(
                 row["schedule_k"], current_year_foreign_taxes=current_taxes, line11_limitation=line11)
-        if carry_schedule is not None and carry != carry_schedule["schedule_b_line5"]:
-            raise ValueError("Form 1118 Schedule B line 5 must match Schedule K carryover use.")
+        oil_gas_carry = sched_i["to_schedule_b_line5"] if sched_i is not None else ZERO
+        if code == "951A" and oil_gas_carry:
+            raise ValueError("Form 1118 951A category: no carryover goes on line 5 (section 904(c)).")
+        if carry_schedule is not None and carry != carry_schedule["schedule_b_line5"] + oil_gas_carry:
+            raise ValueError("Form 1118 Schedule B line 5 must match Schedule K carryover use plus Schedule I "
+                             "Part III line 3.")
         total_taxes = current_taxes + carry
         line13 = line11 + increase
         line14 = min(total_taxes, line13)
