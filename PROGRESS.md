@@ -2293,3 +2293,10 @@ Where to pick up:
   so partnership_199a_statement accepts tax_year 2024; the Form 1065 return checks that the workpaper's year is the
   return's. CHANGED TEST: tests/test_partnership_199a_statement.py refused tax_year 2024; it now refuses 2023 and
   figures 2024. New 2024 case in tests/test_form1065_return.py.
+- 2024 partnership allocations beyond the fixed schema: the 2024 refusal in partnership_workpapers.allocate is gone;
+  the proration and closing agreement due-date windows, segment and extraordinary-item year ends, property
+  distribution dates and the day weights (scorp_allocation._weights now gets the year; it defaulted to 2025) follow
+  the workpaper's tax_year. New tests: 2024 leap-year proration (457/915 and 92/915; line 1 19,978.14 / 16,000.00 /
+  4,021.86) in tests/test_partnership_varying_allocation.py, and tests/test_partnership_2024_allocations.py (interim
+  closing, special allocations, 704(c), extraordinary items, property distributions). CHANGED TEST:
+  tests/test_year_2024_pass_through_return.py no longer expects the 2024 special-allocation refusal.

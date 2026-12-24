@@ -1234,10 +1234,9 @@ def build(q, *, tax_year=2025):
     lines 1a-32 (2024 line 32 is the single overpayment line), Schedule K (same
     amount lines; line 16 is one checkbox), Schedule K-1 (same boxes), Schedule B
     (same questions 1-33; 24b $30 million and 25/8/16a 2024 wording), and
-    Schedules L, M-1 and M-2.  The fixed unchanged-roster allocation is supported
-    for 2024; varying interests, Form 8825, Schedule D, the Form 4562 workpaper,
-    self-employment worksheet, K-2/K-3 and the domestic filing exception are
-    refused for 2024 because their workpapers pin 2025 sources.
+    Schedules L, M-1 and M-2.  Since 2026-12-24 every 2025 input is compared with its
+    2024 form and figured for 2024 too (KNOWN_ISSUES S-12 (v)); only the header print
+    is refused for 2024.
     """
     if type(tax_year) is not int or tax_year not in (2024, 2025):
         raise guided("Form 1065", "tax year",

@@ -231,9 +231,10 @@ def _varying_weights(q,roster):
     a=q["proration_agreement"];shape(a,AGREEMENT);reviewed(a["reviewed"]);ident(a["source_id"])
     signed=_iso(a["agreement_date"],"Proration agreement date")
     due=_iso(a["return_due_date"],"Return due date including extensions")
-    if not (2026<=due.year<=2027) or signed>due:
+    year=q["tax_year"]
+    if not (year+1<=due.year<=year+2) or signed>due:
         raise guided("Form 1065", "Proration agreement",
-            "The proration agreement must be dated by the 2025 return due date, including extensions.",
+            f"The proration agreement must be dated by the {year} return due date, including extensions.",
             "Enter an agreement signed by the return due date, including extensions, with a matching due date.")
     periods=[]
     for p in rows(q["interest_periods"],365):
@@ -249,7 +250,7 @@ def _varying_weights(q,roster):
         raise guided("Form 1065", "Interest periods",
             "A varying-interest allocation needs at least two interest periods; use the fixed schema otherwise.",
             "Add the interest periods, or use the fixed allocation schema.")
-    owners,weights,_,_,evidence=_period_weights({"owner_ids":sorted(roster),"ownership_periods":periods})
+    owners,weights,_,_,evidence=_period_weights({"owner_ids":sorted(roster),"ownership_periods":periods},year)
     for e in evidence:e["total_units"]=e.pop("outstanding_shares")
     return weights,evidence,{"source_id":a["source_id"],"agreement_date":signed.isoformat(),
                              "return_due_date":due.isoformat()}
@@ -271,9 +272,9 @@ def _interim_segments(q,roster,k):
         shape(a,CLOSING_AGREEMENT);reviewed(a["reviewed"]);ident(a["source_id"])
         signed=_iso(a["agreement_date"],"Closing agreement date")
         due=_iso(a["return_due_date"],"Return due date including extensions")
-        if not (2026<=due.year<=2027) or signed>due:
+        if not (q["tax_year"]+1<=due.year<=q["tax_year"]+2) or signed>due:
             raise guided("Form 1065", "Closing agreement",
-                "The partners' agreement must be dated by the 2025 return due date, including extensions.",
+                f"The partners' agreement must be dated by the {q['tax_year']} return due date, including extensions.",
                 "Enter an agreement signed by the return due date, including extensions, with a matching due date.")
         convention,regular=a["convention"],a["regular_closings"]
         if convention not in CONVENTIONS or type(regular) is not bool:
@@ -308,7 +309,7 @@ def _interim_segments(q,roster,k):
                 "Segment units must add up to the segment's total units.",
                 "Make the holdings add up to the segment's total_units.")
         end=_iso(p["end"],"Segment end")
-        if end.isoformat()!="2025-12-31":
+        if end.isoformat()!=f"{q['tax_year']}-12-31":
             if convention=="monthly" and not _month_end(end):
                 raise guided("Form 1065", "Interim closing segments",
                     "Under the monthly convention a segment can only end on the last day of a month.",
@@ -331,7 +332,7 @@ def _interim_segments(q,roster,k):
         per_segment.append((weights,items))
         periods.append({"start":p["start"],"end":p["end"],"source_id":p["source_id"],"reviewed":p["reviewed"],
                         "outstanding_shares":p["total_units"],"holdings":dict(h)})
-    owners,day_weights,_,_,evidence=_period_weights({"owner_ids":sorted(roster),"ownership_periods":periods})
+    owners,day_weights,_,_,evidence=_period_weights({"owner_ids":sorted(roster),"ownership_periods":periods},q["tax_year"])
     for n in PRO_RATA:
         if totals[n]!=k[n]:
             raise guided("Form 1065", f"Schedule K box {n}",
@@ -492,10 +493,10 @@ def _extraordinary(q,owners,special_periods=None):
         d=_iso(it["date"],"Extraordinary item date")
         match=[p for a,b,p in periods if a<=d<=b]
         if len(match)!=1:raise guided("Form 1065", "Extraordinary items",
-                             "Extraordinary item date must fall in 2025.",
-                             "Enter a date in 2025.")
+                             f"Extraordinary item date must fall in {q['tax_year']}.",
+                             f"Enter a date in {q['tax_year']}.")
         p=match[0]
-        if d.isoformat()==p["end"] and p["end"]!="2025-12-31":
+        if d.isoformat()==p["end"] and p["end"]!=f"{q['tax_year']}-12-31":
             raise guided("Form 1065", "Extraordinary items",
                 "An extraordinary item on the day an interest varies depends on the time of day; review it outside this workpaper.",
                 "Review the time of day of this item and figure it outside this workpaper.")
@@ -787,9 +788,9 @@ def _property_distributions(q,owners):
                             "Duplicate property distribution.",
                             "Use each distribution_id once.")
         seen.add(item);day=_iso(d["date"],"Property distribution date")
-        if day.year!=2025:raise guided("Form 1065", "Property distributions",
-                              "Property distributions must fall in the 2025 tax year.",
-                              "Enter a distribution dated in 2025.")
+        if day.year!=q["tax_year"]:raise guided("Form 1065", "Property distributions",
+                              f"Property distributions must fall in the {q['tax_year']} tax year.",
+                              f"Enter a distribution dated in {q['tax_year']}.")
         basis,fmv=cents(d["partnership_basis"]),cents(d["fair_market_value"])
         out[o].append({"distribution_id":item,"date":d["date"],"property_id":prop,
                        "partnership_basis":usd(basis),"fair_market_value":usd(fmv),"source_id":source})
@@ -808,13 +809,9 @@ def allocate(q,h):
         raise guided("Form 1065", "Tax year",
             "Only the reviewed 2024 and 2025 partnership scope is supported.",
             "Use tax_year 2024 or 2025.")
-    if tax_year==2024 and (q.get("schema") in (VARYING_SCHEMA,INTERIM_SCHEMA)
-                           or any(k in q for k in ("special_allocations","section_704c_properties","property_distributions"))):
-        raise guided("Form 1065", "Tax year 2024",
-            "The 2024 Form 1065 allocation supports only the fixed unchanged-roster schema; "
-                             "varying interests, interim closing, special allocations, section 704(c) properties "
-                             "and property distributions are not verified for 2024.",
-            "Use the fixed unchanged-roster schema for 2024 and remove the listed features.")
+    # 2024 (opened 2026-12-24): varying interests, interim closing, extraordinary items, special allocations,
+    # section 704(c) properties and property distributions follow sections 704 and 706 and Treas. Regs.
+    # 1.704-1, 1.704-3 and 1.706-4, which are the same for 2024; the date checks use q["tax_year"].
     prop=type(q) is dict and "property_distributions" in q
     pkey=("property_distributions",) if prop else ()
     varying=type(q) is dict and q.get("schema")==VARYING_SCHEMA

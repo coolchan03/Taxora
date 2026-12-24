@@ -248,13 +248,8 @@ class Form10652024ReturnTests(unittest.TestCase):
             q[key] = value
             with self.subTest(key=key), self.assertRaisesRegex(WorkpaperError, "Tax year 2024 does not support"):
                 build_1065(q, tax_year=2024)
-        # A varying-interest or special-allocation workpaper is 2025-only.
-        q = partnership_2024()
-        w = q["allocation"]["workpaper"]
-        w["special_allocations"] = []
-        q["allocation"]["digest"] = digest(w)
-        with self.assertRaisesRegex(WorkpaperError, "2024 Form 1065 allocation supports only the fixed"):
-            build_1065(q, tax_year=2024)
+        # Varying interests and special allocations are open for 2024 since 2026-12-24
+        # (tests/test_partnership_2024_allocations.py).
         with self.assertRaisesRegex(WorkpaperError, "2024 and 2025"):
             build_1065({}, tax_year=2023)
 
