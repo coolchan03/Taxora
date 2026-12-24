@@ -17,9 +17,19 @@ line 6; 16 = Schedule K line 10; 17 = 14 + 15 + 16; 18 entered (allowable amount
 19 = Schedule L line 4; 20 = Schedule L line 8; 21 = Schedule M line 14; 22 = Schedule O line 8;
 23 entered; 24 = 18 + 19 + 20 + 21 + 22 + 23 (Part II line 2).
 
+Part VI (optional ``part6``, f706 Rev. 8-2025 Part VI and i706 Rev. 9-2025 Sections C and D):
+  Section D: column G = D - E for each predeceased spouse (dates of death after December 31, 2010;
+  no DSUE without a portability election); line 3 = the column E amounts of the other predeceased
+  spouses; line 4 = line 3 + the last deceased spouse's column D, which is Part II line 9b.
+  Section C, for a decedent with a surviving spouse who doesn't opt out: line 1 = Part II line 9d,
+  line 2 = the cumulative lifetime gifts on which gift tax was paid or payable (entered, from the
+  Line 7 Worksheet Part B line 6), line 4 = Part II line 10, line 7 = Part II line 5, line 9 = Part
+  II line 9a; line 10 is the DSUE amount portable to the surviving spouse. With a QDOT on Schedule
+  M the amount is preliminary (i706 Part VI, Section B).
+
 Not built and kept as explicit reviewed entries: Schedule P line 13 credit for foreign death
 taxes (the 2025 Schedule P PDF is not in the pinned references), Part II line 15/16 credits,
-line 21 prior payments, Part VI Section C/D portability amounts, Part V item 10/18/23 estimates,
+line 21 prior payments, Part V item 10/18/23 estimates,
 and item-level descriptions. Alternate valuation uses the alternate column of the gross estate
 when the election is made.
 
@@ -30,7 +40,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from taxora.form706_gross_estate import schedules
 from taxora.form706_part2_credits import part2_credits
-from taxora.form706_part5_part6 import part5
+from taxora.form706_part5_part6 import dsue_portable, part5
 from taxora.form706_schedule_m import schedule_m as schedule_m_calc
 from taxora.form706_schedule_q import schedule_q as schedule_q_calc
 from taxora.form706_schedule_r import schedule_r as schedule_r_calc
@@ -67,13 +77,18 @@ def _need(mapping, keys, label):
 
 def build_form706(*, gross_estate, deductions, part5_items, part2, reviewed,
                   exclusions=None, schedule_m=None, schedule_u=None, schedule_r=None,
-                  schedule_q=None, tax_year=2025):
+                  schedule_q=None, part6=None, tax_year=2025):
     """Assemble one reviewed 2025 Form 706 from its reviewed parts.
 
     ``part2``: required entries state_death_tax_deduction, adjusted_taxable_gifts,
     gift_tax_payable, adjustment_to_credit, line13_foreign_credit, line15, line16 and line21.
     ``exclusions``: optional basic_exclusion, dsue and restored (default 13,990,000 and zeros).
     ``part5_items``: required item10, item18 and item23 entries.
+    ``part6``: optional {"surviving_spouse": bool, "opt_out": bool, "lifetime_gifts": amount
+    (Section C line 2), "section_d": None or {"last": spouse or None, "others": [spouse, ...]}},
+    a spouse being {"date_of_death", "portability": bool, "received" (column D),
+    "applied_to_gifts" (column E)}. Part II line 9b then comes from Section D (``exclusions``
+    dsue is refused); without part6 line 9b is 0.
     """
     if type(tax_year) is not int or tax_year != 2025:
         raise ValueError("Form 706 return assembly is built for tax year 2025 only.")
@@ -86,6 +101,10 @@ def build_form706(*, gross_estate, deductions, part5_items, part2, reviewed,
     exclusions = {} if exclusions is None else exclusions
     if type(exclusions) is not dict:
         raise ValueError("Form 706 exclusions must be a dictionary.")
+    if "dsue" in exclusions:
+        raise ValueError("Form 706 Part II line 9b is Part VI Section D line 4; give the predeceased spouses "
+                         "in part6 section_d instead of entering it.")
+    section_d = _section_d(part6)
 
     gross = schedules(reviewed=True, **gross_estate)
     j = schedule_j(**deductions["j"])
@@ -118,7 +137,7 @@ def build_form706(*, gross_estate, deductions, part5_items, part2, reviewed,
         "7": str(_amount("Part II line 7", part2["gift_tax_payable"])),
         "9a": str(_amount("Part II line 9a", exclusions.get("basic_exclusion",
                                                             str(BASIC_EXCLUSION_2025)))),
-        "9b": str(_amount("Part II line 9b", exclusions.get("dsue", "0"))),
+        "9b": str(section_d["4"] if section_d else ZERO),
         "9c": str(_amount("Part II line 9c", exclusions.get("restored", "0"))),
         "10": str(_amount("Part II line 10", part2["adjustment_to_credit"])),
     })
@@ -139,7 +158,7 @@ def build_form706(*, gross_estate, deductions, part5_items, part2, reviewed,
     line12 = tax["12"].quantize(CENT, rounding=ROUND_HALF_UP)
     line3b = _amount("Part II line 3b", part2["state_death_tax_deduction"])
     l9a = _amount("Part II line 9a", exclusions.get("basic_exclusion", str(BASIC_EXCLUSION_2025)))
-    l9b = _amount("Part II line 9b", exclusions.get("dsue", "0"))
+    l9b = section_d["4"] if section_d else ZERO
     l9c = _amount("Part II line 9c", exclusions.get("restored", "0"))
     lines = {
         "1": line1, "2": line2, "3a": line3a, "3b": line3b, "3c": tax["3c"],
@@ -155,6 +174,64 @@ def build_form706(*, gross_estate, deductions, part5_items, part2, reviewed,
         "21": _amount("Part II line 21", part2["line21"]), "22": credits["22"],
         "23a": credits["23a"],
     }
-    return {"schema": SCHEMA, "form": FORM, "tax_year": 2025, "gross_estate": gross,
+    section_c = None
+    if part6 is not None and part6["surviving_spouse"] and not part6["opt_out"]:
+        c = dsue_portable({"1": str(tax["9d"]), "2": str(_amount("Part VI Section C line 2",
+                                                                part6["lifetime_gifts"])),
+                           "4": str(lines["10"]), "7": str(tax["5"]), "9": str(l9a)})
+        section_c = {k: v.quantize(CENT, rounding=ROUND_HALF_UP) for k, v in c.items()}
+        section_c["preliminary"] = bool(m is not None and m.get("qdot_total", ZERO) > 0)
+    elif part6 is not None and part6["lifetime_gifts"] not in (None, "0", 0, "0.00"):
+        raise ValueError("Form 706 Part VI Section C line 2 is only for an estate electing portability.")
+    part6_out = None if part6 is None else {"section_c": section_c, "section_d": section_d}
+    return {"schema": SCHEMA, "form": FORM, "tax_year": 2025, "gross_estate": gross, "part6": part6_out,
             "schedules": {"j": j, "k": k, "l": l, "o": o, "m": m, "u": u, "r": r, "q": q},
             "part5": p5, "part2": lines, "tax_due": lines["22"], "overpayment": lines["23a"]}
+
+
+def _section_d(part6):
+    """Part VI Section D (f706 Rev. 8-2025): column G = D - E; line 3 = column E of the other
+    predeceased spouses; line 4 = line 3 + line 1 column D (Part II line 9b)."""
+    if part6 is None:
+        return None
+    import datetime
+    _need(part6, ("surviving_spouse", "opt_out", "lifetime_gifts", "section_d"), "part6")
+    if set(part6) - {"surviving_spouse", "opt_out", "lifetime_gifts", "section_d"}:
+        raise ValueError("Form 706 part6 takes surviving_spouse, opt_out, lifetime_gifts and section_d.")
+    if type(part6["surviving_spouse"]) is not bool or type(part6["opt_out"]) is not bool:
+        raise ValueError("Form 706 part6 surviving_spouse and opt_out must be true or false.")
+    if part6["opt_out"] and not part6["surviving_spouse"]:
+        raise ValueError("Form 706 Part VI: only the estate of a decedent with a surviving spouse opts out.")
+    d = part6["section_d"]
+    if d is None:
+        return None
+    _need(d, ("last", "others"), "Part VI Section D")
+    if type(d["others"]) is not list:
+        raise ValueError("Form 706 Part VI Section D others must be a list.")
+
+    def spouse(row, label):
+        _need(row, ("date_of_death", "portability", "received", "applied_to_gifts"), label)
+        try:
+            died = datetime.date.fromisoformat(row["date_of_death"])
+        except (TypeError, ValueError):
+            raise ValueError(f"Form 706 {label} date_of_death must be YYYY-MM-DD.") from None
+        if died <= datetime.date(2010, 12, 31):
+            raise ValueError(f"Form 706 {label}: Section D lists spouses who died after December 31, 2010.")
+        if type(row["portability"]) is not bool:
+            raise ValueError(f"Form 706 {label} portability must be true or false.")
+        received = _amount(f"{label} column D", row["received"])
+        applied = _amount(f"{label} column E", row["applied_to_gifts"])
+        if received and not row["portability"]:
+            raise ValueError(f"Form 706 {label}: no DSUE amount is received without a portability election.")
+        if applied > received:
+            raise ValueError(f"Form 706 {label}: column E can't be more than column D.")
+        return {"date_of_death": died.isoformat(), "portability": row["portability"], "D": received,
+                "E": applied, "G": received - applied}
+    last = None if d["last"] is None else spouse(d["last"], "Part VI Section D line 1")
+    others = [spouse(row, f"Part VI Section D line 2 row {i}") for i, row in enumerate(d["others"], 1)]
+    if last is not None and any(o["date_of_death"] > last["date_of_death"] for o in others):
+        raise ValueError("Form 706 Part VI Section D line 1 is the last deceased spouse; another listed spouse "
+                         "died later.")
+    line3 = sum((o["E"] for o in others), ZERO)
+    line4 = line3 + (last["D"] if last else ZERO)
+    return {"1": last, "2": others, "3": line3, "4": line4}

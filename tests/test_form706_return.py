@@ -112,5 +112,57 @@ class Form706ReturnTests(unittest.TestCase):
             build(gross_estate={"elected": False, "items": {}})
 
 
+
+def spouse(died, received, applied, portability=True):
+    return {"date_of_death": died, "portability": portability, "received": received,
+            "applied_to_gifts": applied}
+
+
+class Form706Part6Tests(unittest.TestCase):
+    def test_section_d_gives_line_9b(self):
+        # Last deceased spouse: DSUE 3,000,000 (1,000,000 used on gifts, 2,000,000 left); another
+        # predeceased spouse's DSUE used on gifts 500,000. Line 3 = 500,000; line 4 = 3,500,000 = line 9b.
+        # 9d = 13,990,000 + 3,500,000 = 17,490,000; 9e = 345,800 + 40% x 16,490,000 = 6,941,800;
+        # line 12 = 7,745,800 - 6,941,800 = 804,000; due 804,000 - 500,000 = 304,000.
+        r = build(part6={"surviving_spouse": False, "opt_out": False, "lifetime_gifts": "0",
+                         "section_d": {"last": spouse("2020-05-01", "3000000", "1000000"),
+                                       "others": [spouse("2015-01-01", "2000000", "500000")]}})
+        d = r["part6"]["section_d"]
+        self.assertEqual((d["1"]["G"], d["3"], d["4"]), (D("2000000.00"), D("500000.00"), D("3500000.00")))
+        self.assertEqual((r["part2"]["9b"], r["part2"]["9d"], r["part2"]["9e"], r["part2"]["12"],
+                          r["part2"]["22"]),
+                         (D("3500000.00"), D("17490000.00"), D("6941800.00"), D("804000.00"),
+                          D("304000.00")))
+        self.assertIsNone(r["part6"]["section_c"])
+
+    def test_section_c_portable_dsue(self):
+        # Gross estate 5,000,000 less 500,000 of deductions: line 5 = 4,500,000. Lifetime gifts on which
+        # tax was paid or payable 1,000,000. Line 3 = 13,990,000 + 1,000,000; line 5 = 0 / 0.40;
+        # line 8 = 14,990,000 - 4,500,000 = 10,490,000, under line 9 (13,990,000).
+        r = build(gross_estate=gross(A={"dod": ["5000000.00"]}),
+                  part2={"state_death_tax_deduction": "0", "adjusted_taxable_gifts": "0",
+                         "gift_tax_payable": "0", "adjustment_to_credit": "0", "line13_foreign_credit": "0",
+                         "line15": "0", "line16": "0", "line21": "0"},
+                  part6={"surviving_spouse": True, "opt_out": False, "lifetime_gifts": "1000000",
+                         "section_d": None})
+        c = r["part6"]["section_c"]
+        self.assertEqual((c["3"], c["6"], c["8"], c["10"], c["preliminary"]),
+                         (D("14990000.00"), D("14990000.00"), D("10490000.00"), D("10490000.00"), False))
+
+    def test_part6_refusals(self):
+        base6 = {"surviving_spouse": False, "opt_out": False, "lifetime_gifts": "0", "section_d": None}
+        for kw in ({"exclusions": {"dsue": "1"}},
+                   {"part6": dict(base6, section_d={"last": spouse("2009-06-01", "1", "0"), "others": []})},
+                   {"part6": dict(base6, section_d={"last": spouse("2020-06-01", "1", "2"), "others": []})},
+                   {"part6": dict(base6, section_d={"last": spouse("2020-06-01", "1", "0", False),
+                                                    "others": []})},
+                   {"part6": dict(base6, section_d={"last": spouse("2016-06-01", "1", "0"),
+                                                    "others": [spouse("2020-06-01", "1", "0")]})},
+                   {"part6": dict(base6, opt_out=True)},
+                   {"part6": dict(base6, lifetime_gifts="5")}):
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                build(**kw)
+
+
 if __name__ == "__main__":
     unittest.main()
