@@ -150,6 +150,12 @@
       "url": "https://dor.mo.gov/forms/MO-1041_2025.pdf",
       "bytes": 887828,
       "sha256": "79b7d4250bf5198dfa4be5ed1ea35d346f26fdd8683d41cf91f43e549ab74ba5"
+    },
+    {
+      "file": "MO-NRF_2025.pdf",
+      "url": "https://dor.mo.gov/forms/MO-NRF_2025.pdf",
+      "bytes": 665329,
+      "sha256": "1e3008bc7d21f1fc3d65af391340e8257d63f25ba69c496c9ce74df80ea21e83"
     }
   ]
 }

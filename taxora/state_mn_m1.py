@@ -15,7 +15,7 @@ Sources (pinned in data/mn-2025-sources-sha256.json): m1-25.pdf and m1-inst-25.p
   A person claimed as a dependent: standard deduction = earned income + $350 (at least $1,250), up to the usual amount; no exemptions.
 The schedules are in state_mn_schedules; without one of them its total is entered.
 Entered: AMT (unless Schedule M1MT is given, as m1mt; Schedule M1MTC then fills M1C line 18 when given as m1mtc),
-other taxes on line 14a, Schedule M15 penalty, line 28.
+other taxes on line 14a, Schedule M15 penalty (unless given as m15, state_mn_m15), line 28.
 Refused: part-year or nonresident without Schedule M1NR, unreviewed input, unknown status, an amount both typed and computed, married
 filing separately when the spouse itemizes without itemized input, credits a nonresident or a dependent cannot claim.
 """
@@ -127,7 +127,7 @@ def compute_m1(*, filing_status, federal_agi, additions="0", itemized_deductions
                m1m=None, charitable_contributions="0", social_security=None, m1mb=None, m1sa=None, m1nr=None, minnesota_gross_income=None,
                m1c=None, military_credit_people=0, marriage=None, long_term_care=None, other_states=(), m1ref=None, child_credits=None,
                renter=None, child_care=None, w2s=(), forms_1099=(), entities=(), spouse_itemizes=False, claimed_as_dependent=False,
-               dependent_earned_income=None, part_year_or_nonresident=False, full_year_nonresident=False, m1mt=None, m1mtc=None,
+               dependent_earned_income=None, part_year_or_nonresident=False, full_year_nonresident=False, m1mt=None, m1mtc=None, m15=None,
                reviewed=False):
     require_state_package("MN")
     check_common("Minnesota M1", reviewed=reviewed, part_year_or_nonresident=part_year_or_nonresident and not m1nr,
@@ -259,6 +259,13 @@ def compute_m1(*, filing_status, federal_agi, additions="0", itemized_deductions
     l["22"] = _one("22", a("line 22", refundable_credits), r["14"] if r else None)
     l["23"] = l["20"] + l["21"] + l["22"]
     l["27"], l["28"] = a("line 27", penalty_m15), a("line 28", penalty_interest)
+    if m15 is not None:
+        from taxora.state_mn_m15 import compute_m15
+        given = dict(m15)
+        if {"m1_line17", "m1_lines_20_22"} & set(given):
+            raise ValueError("Minnesota M1: Schedule M15 takes lines 1 and 2 from Form M1.")
+        extra["schedule_m15"] = compute_m15(m1_line17=str(l["17"]), m1_lines_20_22=str(l["20"] + l["22"]), **given)
+        l["27"] = _one("27", l["27"], extra["schedule_m15"]["penalty"])
     net = l["23"] - l["19"] - l["27"]
     l["24"], l["26"], l["30"] = max(ZERO, net), max(ZERO, -net), a("line 30", apply_to_estimates)
     if l["30"] > l["24"]:

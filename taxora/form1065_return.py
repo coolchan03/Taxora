@@ -611,6 +611,25 @@ def _aar_line26(q):
             "line26": amount + interest + penalties}
 
 
+def _flat_codes(q):
+    """coded_lines as {line: {code: amount}}, adding up segments and taking the amount of a
+    specially allocated code; _coded_lines checks the shape."""
+    given = q.get("coded_lines") or {}
+    pieces = [e.get("lines", {}) for e in given["by_segment"]] if type(given.get("by_segment")) is list else [given]
+    out = {}
+    for lines in pieces:
+        for line, codes in (lines.items() if type(lines) is dict else ()):
+            for code, value in (codes.items() if type(codes) is dict else ()):
+                v = value.get("amount", "0") if type(value) is dict else value
+                try:
+                    amount = money(str(v))
+                except ValueError:
+                    continue            # _coded_lines refuses it in words
+                row = out.setdefault(line, {})
+                row[code] = format(money(row.get(code, "0")) + amount, ".2f")
+    return out
+
+
 def _line_types(coded):
     """The type printed beside Schedule K lines 11 and 13e: the K-1 code's caption for one code,
     else "See statement" (2025 i1065: identify the type, attach a statement for more than one)."""
@@ -632,7 +651,9 @@ def _coded_lines(q, result, partners):
 
     Under the interim closing method (Regulations 1.706-4) each segment's items follow its own
     closed books, so coded_lines is {"by_segment": [{"start": ..., "lines": {line: {code: amount}}}]},
-    one entry per segment in order, and each segment's amounts are shared by that segment's units."""
+    one entry per segment in order, and each segment's amounts are shared by that segment's units.
+    A code's amount may instead be {amount, units, agreement_source_id, reviewed}, a special
+    allocation the partnership agreement makes (see _special_coded)."""
     if "coded_lines" not in q:
         return {}, {p: {} for p in partners}
     given = q["coded_lines"]
@@ -676,18 +697,56 @@ def _coded_lines(q, result, partners):
                     f"Give coded_lines {line} a non-empty mapping that uses only the codes named in the message.")
             total = ZERO
             for code, value in codes.items():
+                ratio = fractions
+                if type(value) is dict:
+                    value, ratio = _special_coded(value, line, code, fractions, result)
                 amount = money(str(value))
                 if line != "11" and amount < ZERO:
                     raise guided("Schedule K (Form 1065)", line,
                         f"Schedule K line {line} code {code or '(none)'} can't be negative.",
                         f"Enter zero or a positive amount for coded_lines {line} code {code or '(none)'}.")
                 total += amount
-                for pid, part in _share(amount, fractions).items():
+                for pid, part in _share(amount, ratio).items():
                     if part != ZERO:
                         key = SPREAD_BOX[line] + code
                         per_partner[pid][key] = per_partner[pid].get(key, ZERO) + part
             totals[line] = totals.get(line, ZERO) + total
     return totals, per_partner
+
+
+def _special_coded(value, line, code, fractions, result):
+    """A coded amount the partnership agreement allocates specially: {amount, units,
+    agreement_source_id, reviewed}. The units name the sharing ratio among partners who hold an
+    interest (in the segment, under the interim closing method); whether the allocation has
+    substantial economic effect under section 704(b) is the reviewed attestation."""
+    from fractions import Fraction
+    where = f"{line} code {code or '(none)'}"
+    if set(value) != {"amount", "units", "agreement_source_id", "reviewed"}:
+        raise guided("Schedule K (Form 1065)", line,
+            f"A specially allocated coded_lines amount ({where}) needs amount, units, agreement_source_id and reviewed.",
+            "Give exactly those four entries, or enter a plain amount shared by the allocation fractions.")
+    if value["reviewed"] is not True:
+        raise guided("Schedule K (Form 1065)", line,
+            f"The special allocation of {where} must be reviewed against the partnership agreement (section 704(b)).",
+            "Review the special allocation and set reviewed to true.")
+    if type(value["agreement_source_id"]) is not str or not value["agreement_source_id"].strip():
+        raise guided("Schedule K (Form 1065)", line,
+            f"The special allocation of {where} needs the agreement it comes from.",
+            "Enter agreement_source_id naming the partnership agreement provision.")
+    if "interest_periods" in result:
+        raise guided("Schedule K (Form 1065)", line,
+            f"A special allocation of {where} in a year of varying interests under the proration method is not built.",
+            "Enter the amount without units, or figure this allocation outside the package.")
+    units = value["units"]
+    if type(units) is not dict or not units or set(units) - set(fractions) \
+            or not all(type(u) is int and not isinstance(u, bool) and u >= 0 for u in units.values()) \
+            or not sum(units.values()):
+        raise guided("Schedule K (Form 1065)", line,
+            f"Special allocation units for {where} must be whole numbers for partners holding an interest, "
+            "with a positive total.",
+            "Give units only for partners holding an interest (in that segment), as whole numbers.")
+    total = sum(units.values())
+    return value["amount"], {pid: Fraction(u, total) for pid, u in units.items()}
 
 
 def _amt_items(q, partners):
@@ -854,7 +913,7 @@ def _line4_routing(q, page1_inputs):
     items = []
     ptp = sum((r["amount"] for r in routed["schedule_k_11_zz"]), ZERO)
     if ptp != ZERO:
-        zz = (q.get("coded_lines") or {}).get("11", {}).get("ZZ")
+        zz = _flat_codes(q).get("11", {}).get("ZZ")
         if zz is None:
             items.append(f"Page 1 line 4 sources include {_dollars(ptp)} of PTP ordinary income (loss), which goes on "
                          "Schedule K line 11 code ZZ; coded_lines has no line 11 code ZZ amount.")
@@ -1181,7 +1240,7 @@ def build(q, *, tax_year=2025):
         se_totals[line] = total
     k_model, notes = schedule_k_from_allocation(result, _need(q, "schedule_k_other_lines", dict),
                                                 {"16b": True} if met else None, se_totals,
-                                                _line_types(q.get("coded_lines", {})), tax_year=tax_year)
+                                                _line_types(_flat_codes(q)), tax_year=tax_year)
     notes = notes + k2k3_notes
     k_values = k_model["values"]
     net_income = analysis(k_model, _need(q, "net_income_analysis", dict))
@@ -1189,7 +1248,7 @@ def build(q, *, tax_year=2025):
     if "form_8990" in q:
         form8990 = form1065_interest.figure(
             q["form_8990"], analysis_line1=net_income["line1"], k4c=k_values["4c"] or ZERO,
-            page1_line15=page1_values["15"], k13e_code_k=money(str(q.get("coded_lines", {}).get("13e", {}).get("K", "0"))),
+            page1_line15=page1_values["15"], k13e_code_k=money(str(_flat_codes(q).get("13e", {}).get("K", "0"))),
             partners=partners, line11_default=page1_values["16c"] + page1_values["17"])
 
     open_items = list(notes) + page1_open + _line4_routing(q, page1_inputs)

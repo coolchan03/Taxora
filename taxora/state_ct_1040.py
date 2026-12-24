@@ -111,7 +111,7 @@ def compute_ct1040(*, filing_status, federal_agi, additions="0", subtractions="0
                    use_tax="0", withholding="0", estimated_payments="0", extension_payment="0", federal_eic="0",
                    eitc_qualifying_child=False, joint_federal_agi=None, claim_of_right_credit="0", pass_through_credit="0",
                    historic_home_credit="0", apply_to_estimates="0", chet="0", charity="0", months_late=0,
-                   underpayment_interest="0", part_year_or_nonresident=False, amt_schedule=None, reviewed=False):
+                   underpayment_interest="0", part_year_or_nonresident=False, amt_schedule=None, ct2210=None, reviewed=False):
     require_state_package("CT")
     gate_inputs(_P, reviewed, part_year_or_nonresident)
     status(_P, filing_status, STATUSES)
@@ -169,6 +169,13 @@ def compute_ct1040(*, filing_status, federal_agi, additions="0", subtractions="0
     l["20b"], l["20c"], l["20d"] = n("20b", claim_of_right_credit), n("20c", pass_through_credit), n("20d", historic_home_credit)
     l["21"] = sum((l[k] for k in ("18", "19", "20", "20a", "20b", "20c", "20d")), ZERO)
     gifts = l["70"] = sch.charities(_P, charity, 70, l)
+    if ct2210 is not None:
+        from taxora.state_ct_2210 import compute_ct2210
+        given = dict(ct2210)
+        if n("underpayment interest", underpayment_interest) or {"line1", "withholding", "pe_credit"} & set(given):
+            raise ValueError(f"{_P}: Form CT-2210 takes lines 1, 3 and 3a from this return and fills the interest line.")
+        l["ct_2210"] = compute_ct2210(line1=str(l["14"]), withholding=str(l["18"]), pe_credit=str(l["20c"]), **given)
+        underpayment_interest = str(l["ct_2210"]["17"])
     sch.finish(_P, l, 0, apply_to_estimates=apply_to_estimates, chet=chet, charity=gifts, months_late=months_late,
                underpayment_interest=underpayment_interest)
     if eic:

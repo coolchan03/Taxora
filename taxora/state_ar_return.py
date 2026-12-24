@@ -4,7 +4,7 @@ Sources (pinned in data/ar-2025-sources-sha256.json): 2025 AR1000F, AR1000NR, in
 income tables on pages 24-25 in data/ar-2025-low-income-tax-table.json). Whole dollars. Schedules are in state_ar_schedules.py.
   18A/18B = taxable pension or qualified IRA less $6,000 (less any military retirement exemption); 25 = 23 - 24; 27 standard deduction $2,470 per
   taxpayer (not above line 25), AR3, or 0 with a low income table; 29 from the table by column; 34 = $29 per box and dependent;
-  38 = 33 - 37. AR1000NR: 38C = line 25C / (25A + 25B), six places, 0 to 1; 38D = 38 x 38C. 51 = 38 (38D) - 46; 52C = 51 + penalty.
+  38 = 33 - 37. AR1000NR: 38C = line 25C / (25A + 25B), six places, 0 to 1; 38D = 38 x 38C. 51 = 38 (38D) - 46; 52C = 51 + penalty (52B, figured by Form AR2210 when given as ar2210, state_ar_2210).
   Low income table: statuses 1, 2, 3, 6, no itemizing, no military or retirement exemption (give up the $6,000 to use it), income within the table.
 Refused: unreviewed input, a dependent filer's standard deduction, columns the return does not use, separate returns (status 5) without the
 spouse's deduction type agreeing, lines 42 and 45 unless amended.
@@ -60,7 +60,7 @@ def low_income_tax(*, filing_status, dependents, income):
 
 def _compute(form, nr, *, filing_status, dependents=0, taxpayer=None, spouse=None, income=None, itemize=False, use_low_income_table=False,
              dependent_filer=False, give_up_exemption=False, spouse_agi="0", ar3=None, ar1000d=None, ar1000adj=None, ar_oi=None, ar2441=None, ar1000tc=None,
-             lump_sum_tax="0", federal_5329_tax="0", payments=None, penalty_exception=0, amended=False, reviewed=False):
+             lump_sum_tax="0", federal_5329_tax="0", payments=None, penalty_exception=0, amended=False, ar2210=None, reviewed=False):
     require_state_package("AR")
     if not reviewed:
         raise ValueError(f"{form} input must be reviewed.")
@@ -162,6 +162,14 @@ def _compute(form, nr, *, filing_status, dependents=0, taxpayer=None, spouse=Non
     exception = count(form, "line 52A exception", penalty_exception, 6)
     if exception:
         l["52a"] = "code:" + str(exception)
+    if ar2210 is not None:
+        from taxora.state_ar_2210 import compute_ar2210
+        given = dict(ar2210)
+        if exception or l["52b"] or {"line1", "line3"} & set(given):
+            raise ValueError(f"{form}: Form AR2210 takes lines 1 and 3 from this return and fills line 52B; clear the "
+                             "exception and the typed penalty.")
+        l["ar2210"] = compute_ar2210(line1=str(net), line3=str(l["39a"] + l["39b"]), **given)
+        l["52b"] = l["ar2210"]["17"] if "17" in l["ar2210"] else ZERO
     l["52c"] = l["51"] + l["52b"]
     return {**l, **{k: x for k, x in out.items() if x}}
 

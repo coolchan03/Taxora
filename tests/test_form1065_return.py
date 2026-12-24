@@ -926,6 +926,24 @@ class CodedLines(unittest.TestCase):
         with self.assertRaises(WorkpaperError):
             build(q)
 
+    def test_special_allocation_of_a_coded_amount(self):
+        # The agreement gives all of the line 13e code L deduction to partner A; line 11 still 50/50.
+        q = self.coded()
+        q["coded_lines"]["13e"] = {"L": {"amount": "600", "units": {"A": 1}, "agreement_source_id": "lpa-4.2",
+                                         "reviewed": True}}
+        r = build(q)
+        self.assertRegex(r["text"], r"13e  Other deductions[^\n]*600\.00")
+        self.assertEqual([x.amount for x in r["forms"]["k1s"]["A"].rows if x.line == "13L"], [Decimal("600.00")])
+        self.assertEqual([x.amount for x in r["forms"]["k1s"]["B"].rows if x.line == "13L"], [])
+        for bad in ({"amount": "600", "units": {"A": 1}, "agreement_source_id": "lpa", "reviewed": False},
+                    {"amount": "600", "units": {"Z": 1}, "agreement_source_id": "lpa", "reviewed": True},
+                    {"amount": "600", "units": {"A": 0}, "agreement_source_id": "lpa", "reviewed": True},
+                    {"amount": "600", "units": {"A": 1}, "agreement_source_id": " ", "reviewed": True},
+                    {"amount": "600", "units": {"A": 1}}):
+            q["coded_lines"]["13e"] = {"L": bad}
+            with self.subTest(bad=bad), self.assertRaises(WorkpaperError):
+                build(q)
+
     def test_interim_closing_segments(self):
         # Regulations 1.706-4: each segment's items follow its own books, shared by that segment's
         # units. Segment 1 is A 60 / B 40, segment 2 is A 40 / B 40 / C 20.
@@ -940,6 +958,16 @@ class CodedLines(unittest.TestCase):
         # 13e: A 60.01 + 80.00, B 40.00 + 80.00, C 40.00; line 11: A -20, B -20, C -10.
         self.assertEqual([per[p].get("13L") for p in "ABC"], [Decimal("140.01"), Decimal("120.00"), Decimal("40.00")])
         self.assertEqual([per[p].get("11A") for p in "ABC"], [Decimal("-20.00"), Decimal("-20.00"), Decimal("-10.00")])
+        special = {"by_segment": [
+            {"start": "2025-01-01", "lines": {}},
+            {"start": "2025-07-01", "lines": {"13e": {"L": {"amount": "90", "units": {"B": 1, "C": 2},
+                                                             "agreement_source_id": "lpa", "reviewed": True}}}}]}
+        totals, per = _coded_lines({"coded_lines": special}, result, {"A", "B", "C"})
+        self.assertEqual([per[p].get("13L") for p in "ABC"], [None, Decimal("30.00"), Decimal("60.00")])
+        special["by_segment"][0]["lines"] = {"13e": {"L": {"amount": "90", "units": {"C": 1},
+                                                           "agreement_source_id": "lpa", "reviewed": True}}}
+        with self.assertRaises(WorkpaperError):   # C held no interest in the first segment
+            _coded_lines({"coded_lines": special}, result, {"A", "B", "C"})
         for bad in ({"13e": {"L": "1"}},
                     {"by_segment": [{"start": "2025-01-01", "lines": {}}]},
                     {"by_segment": [{"start": "2025-07-01", "lines": {}}, {"start": "2025-01-01", "lines": {}}]},
