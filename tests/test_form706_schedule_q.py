@@ -70,7 +70,8 @@ class ScheduleQTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "2013"):
             run(section_2013f_adjustments=True)
         with self.assertRaises(ValueError):  # imposed more than 2 years after the decedent's death
-            run(section_2013f_adjustments=[{"fmv_increase": "1", "additional_tax": "1", "imposed_date": "2027-03-02"}])
+            run(section_2013f_adjustments=[{"fmv_increase_line1": "1", "fmv_increase_line9": "1", "additional_tax": "1",
+                                                "imposed_date": "2027-03-02"}])
         with self.assertRaisesRegex(ValueError, "line 15"):
             run(t={**T, "tentative_taxable_estate": "0"})
         with self.assertRaisesRegex(ValueError, "line 7"):
@@ -91,12 +92,16 @@ if __name__ == "__main__":
 
 class Section2013fTests(unittest.TestCase):
     def test_fmv_and_additional_tax(self):
-        # Line 1 = 1,000,000 + 200,000; line 9 = 4,200,000; line 10 = 80,000; line 15 = 4,120,000;
-        # line 20 = 1,200,000 / 4,120,000 x 500,000 = 145,631.07.
+        # Line 1 = 1,000,000 + 200,000; line 9 = 4,000,000 + 300,000; line 10 = 80,000; line 15 = 4,220,000;
+        # line 19 = 500,000 + 80,000 (section 2013(f)(2)); line 20 = 1,200,000 / 4,220,000 x 580,000 = 164,928.91.
         # Transferee: 24 = 5,000,000 - 1,200,000; 32 = 1,465,800; 35 = 2,000,000 - 1,465,800 = 534,200.
         r = run(x={**X, "line21": "2000000.00"},
-                section_2013f_adjustments=[{"fmv_increase": "200000", "additional_tax": "80000",
-                                            "imposed_date": "2026-06-30"}])
+                section_2013f_adjustments=[{"fmv_increase_line1": "200000", "fmv_increase_line9": "300000",
+                                            "additional_tax": "80000", "imposed_date": "2026-06-30"}])
         self.assertEqual((r["columns"][0]["line2"], r["worksheet"]["35"], r["columns"][0]["line5"]),
-                         (D("145631.07"), D("534200.00"), D("145631.07")))
+                         (D("164928.91"), D("534200.00"), D("164928.91")))
         self.assertTrue(r["section_2013f_box"])
+        with self.assertRaises(ValueError):
+            run(x={**X, "line21": "2000000.00"},
+                section_2013f_adjustments=[{"fmv_increase_line1": "3", "fmv_increase_line9": "2",
+                                            "additional_tax": "0", "imposed_date": "2026-06-30"}])

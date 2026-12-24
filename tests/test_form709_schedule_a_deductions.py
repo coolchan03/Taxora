@@ -78,8 +78,12 @@ class MaritalShareTests(unittest.TestCase):
         jsa = dict(spouse_us_citizen=True, treatment="joint_survivor_annuity")
         r = run(gifts=[g("Spouse", "100000.00", "marital", "future", **jsa)], reviewed=True)
         self.assertEqual(r["9"], D("0.00"))
-        r = run(gifts=[g("Spouse", "100000.00", "marital", "future", elect_out=True, **jsa)], reviewed=True)
-        self.assertEqual((r["4"], r["9"], r["line12_elect_out"]), (D("0.00"), D("100000.00"), [1]))
+        r = run(gifts=[g("Spouse", "100000.00", "marital", "future", elect_out=True, item="Part 1, 2", **jsa)],
+                reviewed=True)
+        self.assertEqual((r["4"], r["9"], r["line12_elect_out"]), (D("0.00"), D("100000.00"), ["Part 1, 2"]))
+        for bad in ({"item": None}, {"item": "Part 1, 2", "special_qtip": True}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                run(gifts=[g("Spouse", "1.00", "marital", "future", elect_out=True, **{**jsa, **bad})], reviewed=True)
 
     def test_share_refusals(self):
         with self.assertRaises(ValueError):  # partial share with an exclusion

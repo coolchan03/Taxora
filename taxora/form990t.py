@@ -27,8 +27,9 @@ Schedule C Part III-B is given too.
 A trust's Part II line 2 tax at capital gain rates is figured with Schedule D (Form 1041) Part V
 (taxora.form1041_schedule_d.part_v) when trust_schedule_d_tax is a dict of its line 18a/19 column (2)
 gains and qualified dividends; a number is still taken as a reviewed entry.
-Refused or entered (KNOWN_ISSUES): the Part VI-IX computations (their results are entered on Part I lines
-8-11).
+Schedule A Parts VI-IX (``controlled``, ``investment``, ``exploited``, ``advertising``) fill Part I lines 8-11 and
+Part II lines 12 and 13 when given (f990tsa--2025 and i990t 2025 Parts VI-IX); entered lines 8-11 are still taken
+otherwise.
 """
 from __future__ import annotations
 
@@ -121,8 +122,87 @@ def debt_financed_income(properties):
             "10": sum((r["9"] for r in rows), ZERO)}
 
 
+def controlled_organizations(exempt=(), nonexempt=(), **unknown):
+    """Schedule A Part VI (section 512(b)(13)): columns 5 and 10 (the part of the specified payments included in
+    gross income, reviewed) total to Part I line 8 column (A); columns 6 and 11 to column (B)."""
+    if unknown:
+        raise ValueError("Schedule A Part VI takes exempt and nonexempt rows only.")
+    rows, a, b = [], ZERO, ZERO
+    for kind, entries, keys in (("exempt", exempt, ("3", "4", "5", "6")),
+                                ("nonexempt", nonexempt, ("7", "8", "9", "10", "11"))):
+        for i, e in enumerate(entries, 1):
+            if type(e) is not dict or not str(e.get("name") or "").strip():
+                raise ValueError(f"Schedule A Part VI {kind} row {i} needs a name.")
+            _known(e, ("name", "ein") + keys, "Schedule A Part VI")
+            r = {k: _get(e, k, f"Part VI {kind} row {i} column {k}", signed=k in ("3", "7", "8")) for k in keys}
+            pay, incl, ded = (("4", "5", "6") if kind == "exempt" else ("9", "10", "11"))
+            if r[incl] > r[pay]:
+                raise ValueError(f"Schedule A Part VI {kind} row {i}: column {incl} is part of column {pay}.")
+            a += r[incl]
+            b += r[ded]
+            rows.append({"kind": kind, "name": e["name"], **r})
+    return {"rows": rows, "A": a, "B": b}
+
+
+def investment_income(rows):
+    """Schedule A Part VII (section 501(c)(7), (9) or (17)): column 5 = 3 + 4; totals of columns 2 and 5 go to
+    Part I line 9 columns (A) and (B)."""
+    out, a, b = [], ZERO, ZERO
+    for i, e in enumerate(rows, 1):
+        if type(e) is not dict:
+            raise ValueError(f"Schedule A Part VII row {i} must be a dict.")
+        _known(e, ("description", "2", "3", "4"), "Schedule A Part VII")
+        r = {k: _get(e, k, f"Part VII row {i} column {k}") for k in ("2", "3", "4")}
+        if r["4"] > max(r["2"] - r["3"], ZERO):
+            # A set-aside takes income that would otherwise be taxable (section 512(a)(3)); it can't make a loss.
+            raise ValueError(f"Schedule A Part VII row {i}: the set-aside is more than the net investment income.")
+        r["5"] = r["3"] + r["4"]
+        a += r["2"]
+        b += r["5"]
+        out.append({"description": e.get("description"), **r})
+    return {"rows": out, "A": a, "B": b}
+
+
+def exploited_activity(entries):
+    """Schedule A Part VIII: 4 = 2 - 3; with a gain on line 4, 7 = line 6 less line 5, not below zero and not
+    more than line 4 (to Part II line 12); with no gain, lines 5-7 stay blank."""
+    _known(entries, ("description", "2", "3", "5", "6"), "Schedule A Part VIII")
+    r = {k: _get(entries, k, f"Part VIII line {k}") for k in ("2", "3", "5", "6")}
+    r["4"] = r["2"] - r["3"]
+    if r["4"] > 0:
+        r["7"] = min(max(r["6"] - r["5"], ZERO), r["4"])
+    else:
+        if r["5"] or r["6"]:
+            raise ValueError("Schedule A Part VIII lines 5-7 are completed only when line 4 shows a gain.")
+        r["7"] = ZERO
+    return {**r, "description": entries.get("description"), "A": r["2"], "B": r["3"]}
+
+
+def advertising_income(periodicals):
+    """Schedule A Part IX, columns A-D: 4 = 2 - 3; for a gain on line 4, 7 = line 5 less line 6 (not below
+    zero) and 8 = the lesser of lines 4 and 7; otherwise 8 = 0. Lines 2a and 3a go to Part I line 11 and the
+    line 8 total to Part II line 13."""
+    if not 1 <= len(periodicals) <= 4:
+        raise ValueError("Schedule A Part IX has columns A-D; attach a statement for more periodicals.")
+    cols = []
+    for i, e in enumerate(periodicals):
+        _known(e, ("name", "2", "3", "5", "6"), "Schedule A Part IX")
+        r = {k: _get(e, k, f"Part IX column {'ABCD'[i]} line {k}") for k in ("2", "3", "5", "6")}
+        r["4"] = r["2"] - r["3"]
+        if r["4"] > 0:
+            r["7"] = max(r["5"] - r["6"], ZERO)
+            r["8"] = min(r["4"], r["7"])
+        else:
+            if r["5"] or r["6"]:
+                raise ValueError("Schedule A Part IX lines 5-7 are completed only for a column with a gain on line 4.")
+            r["7"] = r["8"] = ZERO
+        cols.append({"name": e.get("name"), **r})
+    return {"columns": cols, "2a": sum((c["2"] for c in cols), ZERO), "3a": sum((c["3"] for c in cols), ZERO),
+            "8_total": sum((c["8"] for c in cols), ZERO)}
+
+
 def schedule_a(*, part1=None, cogs=None, rents=None, debt_financed=None, part2=None,
-               nol_carryover="0.00"):
+               nol_carryover="0.00", controlled=None, investment=None, exploited=None, advertising=None):
     """One Schedule A (Form 990-T), Parts I-V.
 
     part1: 1a, 1b; 4a-4c, 5, 12 (column (A)); 8-11 as {"A": ..., "B": ...}.
@@ -145,7 +225,23 @@ def schedule_a(*, part1=None, cogs=None, rents=None, debt_financed=None, part2=N
     lines["6"] = {"A": rent["3"] if rent else ZERO, "B": rent["5"] if rent else ZERO}
     debt = debt_financed_income(debt_financed) if debt_financed else None
     lines["7"] = {"A": debt["8"] if debt else ZERO, "B": debt["10"] if debt else ZERO}
+    if investment is not None and debt_financed:
+        # i990t Part VII: a 501(c)(7), (9) or (17) organization reports all debt-financed income there, not on Part V.
+        raise ValueError("Schedule A: debt-financed income of a 501(c)(7), (9) or (17) organization goes on Part VII, "
+                         "not Part V.")
+    if controlled is not None and type(controlled) is not dict:
+        raise ValueError("Schedule A Part VI takes a dict of exempt and nonexempt rows.")
+    figured = {"8": controlled_organizations(**controlled) if controlled is not None else None,
+               "9": investment_income(investment) if investment is not None else None,
+               "10": exploited_activity(exploited) if exploited is not None else None,
+               "11": advertising_income(advertising) if advertising is not None else None}
     for k in PART1_AB:
+        if figured[k] is not None:
+            if k in p1:
+                raise ValueError(f"Schedule A Part I line {k} comes from its Part; don't enter it too.")
+            f = figured[k]
+            lines[k] = {"A": f["2a"] if k == "11" else f["A"], "B": f["3a"] if k == "11" else f["B"]}
+            continue
         e = p1.get(k) or {}
         lines[k] = {"A": _amt(f"line {k} (A)", e.get("A", "0"), signed=True),
                     "B": _amt(f"line {k} (B)", e.get("B", "0"))}
@@ -157,6 +253,12 @@ def schedule_a(*, part1=None, cogs=None, rents=None, debt_financed=None, part2=N
     p2 = dict(part2 or {})
     _known(p2, PART2, "Schedule A Part II")
     d = {k: _get(p2, k, f"Part II line {k}") for k in PART2}
+    for line, part, key in (("12", "10", "7"), ("13", "11", "8_total")):
+        if figured[part] is not None:
+            if line in p2:
+                raise ValueError(f"Schedule A Part II line {line} comes from Part {'VIII' if part == '10' else 'IX'}; "
+                                 "don't enter it too.")
+            d[line] = figured[part][key]
     if d["8a"] > d["7"]:
         raise ValueError("Part II line 8a can't be more than line 7 depreciation.")
     d["8b"] = d["7"] - d["8a"]
@@ -169,6 +271,7 @@ def schedule_a(*, part1=None, cogs=None, rents=None, debt_financed=None, part2=N
     out["18"] = out["16"] - out["17"]
     out["nol_carryover_left"] = carry - out["17"]
     out["cogs"], out["rents"], out["debt_financed"] = cg, rent, debt
+    out["part6"], out["part7"], out["part8"], out["part9"] = (figured[k] for k in ("8", "9", "10", "11"))
     return out
 
 

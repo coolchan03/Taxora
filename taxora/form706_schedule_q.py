@@ -20,9 +20,11 @@ Refused (ValueError): missing or negative entries; line 7 above line 1; line 15 
 22 - 25 not above zero; reduced taxable estate (31a) or net tax (34) below zero, which the instructions
 don't address; more than three transferors; unreviewed.
 Section 2013(f) (i706--2025 "Section 2032A additional tax"): section_2013f_adjustments is False, or a list with
-one entry per transferor, None or {"fmv_increase", "additional_tax", "imposed_date"}. The box is checked;
-lines 1 and 9 take the property at FMV (the increase over its special-use value is added to both) and line
-10 takes the additional estate tax paid; refused unless the tax was imposed no later than 2 years after the
+one entry per transferor, None or {"fmv_increase_line1", "fmv_increase_line9", "additional_tax",
+"imposed_date"}. The box is checked; lines 1 and 9 take the property at FMV (line 1 only the part transferred
+to this transferee, line 9 all of it, so line 1's increase can't be more than line 9's), line 10 takes the
+additional estate tax paid, and line 16 takes it too, since section 2013(f)(2) treats it as federal estate
+tax payable for the transferor's estate (the instructions name only line 10); refused unless the tax was imposed no later than 2 years after the
 decedent's (transferee's) death.
 Not built: the foreign-situs 2014 computation,
 and the community-property reduced adjusted gross estate.
@@ -96,32 +98,37 @@ def schedule_q(*, transferors, transferee, section_2013f_adjustments, reviewed):
         for i, a in enumerate(section_2013f_adjustments):
             if a is None:
                 continue
-            if type(a) is not dict or set(a) != {"fmv_increase", "additional_tax", "imposed_date"}:
-                raise ValueError("Form 706 Schedule Q section 2013(f) entry needs fmv_increase, additional_tax "
-                                 "and imposed_date.")
+            if type(a) is not dict or set(a) != {"fmv_increase_line1", "fmv_increase_line9", "additional_tax",
+                                                 "imposed_date"}:
+                raise ValueError("Form 706 Schedule Q section 2013(f) entry needs fmv_increase_line1, "
+                                 "fmv_increase_line9, additional_tax and imposed_date.")
             imposed = _date(a["imposed_date"], "section 2032A additional tax imposed_date")
             if imposed > _add_years(decedent_death, 2):
                 raise ValueError("Form 706 Schedule Q section 2013(f): the additional tax was imposed more than "
                                  "2 years after the decedent's death, so the box doesn't apply.")
-            adjust[i] = {"fmv": _amt("section 2013(f) fmv_increase", a["fmv_increase"]),
+            adjust[i] = {"fmv1": _amt("section 2013(f) fmv_increase_line1", a["fmv_increase_line1"]),
+                         "fmv9": _amt("section 2013(f) fmv_increase_line9", a["fmv_increase_line9"]),
                          "tax": _amt("section 2013(f) additional_tax", a["additional_tax"])}
+            if adjust[i]["fmv1"] > adjust[i]["fmv9"]:
+                raise ValueError("Form 706 Schedule Q section 2013(f): line 1's FMV increase is part of line 9's, "
+                                 "so it can't be more.")
         if all(a is None for a in adjust):
             raise ValueError("Form 706 Schedule Q section 2013(f): no transferor has an adjustment; use False.")
     cols = []
     for i, t in enumerate(transferors):
         g = lambda k, i=i, t=t: _amt(f"transferor {'ABC'[i]} {k}", t.get(k))
-        adj = adjust[i] or {"fmv": ZERO, "tax": ZERO}
-        l1 = g("gross_value") + adj["fmv"]
+        adj = adjust[i] or {"fmv1": ZERO, "fmv9": ZERO, "tax": ZERO}
+        l1 = g("gross_value") + adj["fmv1"]
         l6 = g("death_taxes") + g("encumbrances") + g("obligations") + g("marital")
         l7 = l1 - l6
         if l7 < 0:
             raise ValueError(f"Form 706 Schedule Q transferor {'ABC'[i]}: line 7 can't be negative.")
         l10 = g("federal_tax") + adj["tax"]
         l14 = l10 + g("state_tax") + g("foreign_tax") + g("other_tax")
-        l15 = g("tentative_taxable_estate") + adj["fmv"] - l14
+        l15 = g("tentative_taxable_estate") + adj["fmv9"] - l14
         if l15 <= 0:
             raise ValueError(f"Form 706 Schedule Q transferor {'ABC'[i]}: line 15 must be above zero.")
-        l19 = g("net_federal_tax") + g("credit_2012") + g("credit_prior")
+        l19 = g("net_federal_tax") + adj["tax"] + g("credit_2012") + g("credit_prior")
         cols.append({"7": l7, "15": l15, "19": l19, "20": _cents(l7 / l15 * l19),
                      "death_date": t.get("death_date")})
     l8 = sum((c["7"] for c in cols), ZERO)
