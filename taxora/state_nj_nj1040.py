@@ -102,7 +102,7 @@ ENTRY_TABLES = {
     "other_jurisdictions": rows(Box("name", "Jurisdiction", "text", True), Box("income", "Line 1: income taxed by both", "text", True),
                                 Box("tax_paid", "Line 9a: tax paid to it", "text", True)),
 }
-from taxora.entry_state_tables import record as _record  # noqa: E402
+from taxora.entry_state_tables import record as _record, tuples as _tuples  # noqa: E402
 
 _COLS4 = _record(("A", "April 15"), ("B", "June 15"), ("C", "September 15"), ("D", "January 15"))
 _COLS3 = _record(("A", "Through March 31"), ("B", "Through May 31"), ("C", "Through August 31"))
@@ -111,7 +111,7 @@ ENTRY_TABLES["nj2210"] = _record(
     ("farmer", "Qualified farmer (two-thirds)", "bool"),
     ("estimated_payments", "Line 6: estimated tax paid by each due date (2024 credit in column B)", _COLS4),
     ("withheld", "Line 6: withholding and credits actually paid in each period", _COLS4),
-    ("late_payments", "An estimated payment was made after its due date", "bool"),
+    ("later_payments", "Option 2: payments made after a due date", _tuples(("date", "Date (YYYY-MM-DD)"), ("amount", "Amount"))),
     ("exception2_tax", "Exception 2 worksheet line 6"),
     ("exception3_tax", "Exception 3 worksheet line 8", _COLS3),
     ("exception4_tax", "Exception 4 worksheet line 4", _COLS3))
