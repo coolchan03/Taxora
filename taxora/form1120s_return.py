@@ -137,7 +137,7 @@ def build(q, *, tax_year=2025):
         # Schedule M-3 (Form 1120-S) and Form 8916-A (Rev. December 2019 and Rev. November 2019) and
         # Form 8996 (Rev. December 2021) are the revisions for 2024 as well, so they aren't in this list.
         blocked = sorted(set(q) & {"form_8990",
-                                   "form3800_part3", "form_4136", "form_2220", "form_8697", "form_8866",
+                                   "form3800_part3", "form_4136", "form_2220",
                                    "form_4255", "amt_depreciation_assets"})
         if blocked:
             raise guided("Form 1120-S", "tax year",
@@ -254,12 +254,16 @@ def build(q, *, tax_year=2025):
                 raise guided("Form 8697", "Part II", "form_8697 needs years, held_by_individuals and "
                     "filing_year_due_date.", "Give the Form 8697 Part II inputs.")
             lookback = form8697_part2(**g)
+            if tax_year == 2024:
+                lookback = dict(lookback, source="Form 8697 (Rev. November 2018) Part II, for tax year 2024")
         if "form_8866" in q:
             g = q["form_8866"]
             if type(g) is not dict or set(g) != {"years", "held_by_individuals", "recomputation_year_due_date"}:
                 raise guided("Form 8866", "2-10", "form_8866 needs years, held_by_individuals and "
                     "recomputation_year_due_date.", "Give the Form 8866 inputs.")
             forecast = form8866(**g)
+            if tax_year == 2024:
+                forecast = dict(forecast, source="Form 8866 (Rev. November 2018), for tax year 2024")
         joined23c = (lookback["11"] if lookback else ZERO) + (forecast["10"] if forecast else ZERO)
     recapture = None
     if "form_4255" in q:

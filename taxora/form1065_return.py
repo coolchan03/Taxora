@@ -577,6 +577,12 @@ def _k2_2024_lines(k2):
                     "Report other gain or other income for 2024 on Part X Section 1 line 20.")
 
 
+# For tax year 2024 the return files Form 8697 and Form 8866 (Rev. November 2018; f8697--2018.pdf,
+# f8866--2018.pdf, i8697--2018.pdf, i8866--2018.pdf, compared with Rev. December 2025 on 2026-12-24): the
+# same lines and arithmetic, without the 2025 direct deposit lines (the refund line is 9 or 10, not 9a or 10a).
+LOOKBACK_2018 = "Forms 8697 and 8866 (Rev. November 2018) and their instructions, for tax year 2024"
+
+
 def _k2k3_parts(q, partners, result=None):
     """Schedule K-2 Parts II, III (Sections 1-5), IV, V and VI, with each partner's K-3 shares.
 
@@ -1249,8 +1255,8 @@ def build(q, *, tax_year=2025):
         # haven't been checked against the 2024 ones, so a 2024 return refuses them rather than apply 2025 rules.
         blocked = sorted(set(q) & {"form4562_amortization",
                                    "header_print", "form_8804",
-                                   "form_8990", "aar_imputed_underpayment", "form3800_part3", "form_8697",
-                                   "form_8866", "other_taxes_statement", "amt_depreciation_assets"})
+                                   "form_8990", "aar_imputed_underpayment", "form3800_part3",
+                                   "other_taxes_statement", "amt_depreciation_assets"})
         if blocked:
             raise guided("Form 1065", "tax year",
                 "Tax year 2024 does not support these 2025-pinned inputs: " + ", ".join(blocked)
@@ -1322,6 +1328,8 @@ def build(q, *, tax_year=2025):
             raise guided("Form 8697", "Part II", "form_8697 needs years, held_by_individuals and filing_year_due_date.",
                 "Give the Form 8697 Part II inputs.")
         lookback = form8697_part2(**given)
+        if tax_year == 2024:
+            lookback = dict(lookback, source=LOOKBACK_2018)
         joined["24"] = lookback["11"]
     forecast = None
     if "form_8866" in q:
@@ -1333,6 +1341,8 @@ def build(q, *, tax_year=2025):
             raise guided("Form 8866", "2-10", "form_8866 needs years, held_by_individuals and "
                 "recomputation_year_due_date.", "Give the Form 8866 inputs.")
         forecast = form8866(**given)
+        if tax_year == 2024:
+            forecast = dict(forecast, source=LOOKBACK_2018)
         joined["25"] = forecast["10"]
     other_taxes = None
     if "other_taxes_statement" in q:

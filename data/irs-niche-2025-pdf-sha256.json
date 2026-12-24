@@ -568,6 +568,20 @@
    "revision": "Rev. November 2018",
    "bytes": 147796,
    "sha256": "61d3cd18e839553c8fb5159b9f3b1400405d37e668fa9d40b1f4de24d59c7278"
+  },
+  {
+   "file": "f8697--rev11-2018.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f8697--2018.pdf",
+   "revision": "Rev. November 2018",
+   "bytes": 102569,
+   "sha256": "c82b152122a4291b4a48601546be2151ba5cf77b3f5483662e4bfbb7bd0cdba3"
+  },
+  {
+   "file": "f8866--rev11-2018.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f8866--2018.pdf",
+   "revision": "Rev. November 2018",
+   "bytes": 80511,
+   "sha256": "63c8fa382e540342c476830d30860d4f17cc7396e574654611d990e51fd86458"
   }
  ]
 }

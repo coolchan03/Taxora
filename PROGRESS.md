@@ -2226,3 +2226,7 @@ Where to pick up:
 - Form 1065 depreciation for 2024: the "Form 4562 not required" answers are taken for 2024 (i4562--2024 Who Must File
   has the same items; the 2024 keys say 2024); the Form 4562 workpaper stays 2025-only and is refused for 2024 with a
   fix. test_depreciation_and_form_4562 has 2024 cases; test_2024_refusals now checks form_8990.
+- Forms 8697 and 8866 for 2024: Rev. November 2018 (pinned in the niche manifest as f8697--rev11-2018.pdf and
+  f8866--rev11-2018.pdf); same Part II / pass-through arithmetic as Rev. December 2025, so both returns take them for
+  2024 and label the source. Tests: 2024 cases in test_form8697_smim and test_form8866_passthrough (one on the 1120-S
+  line 23c with ats5_2024). Changed test: test_2025_pinned_inputs_are_refused_for_2024 (1065) now uses form_8990.
