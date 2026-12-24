@@ -73,7 +73,7 @@ the itemized deductions or exclusions disallowed as related to the excluded inco
 line 3, with an AMT capital gain excess refused); Form 8863 MAGI (Pub. 970 Worksheets 2-1 and
 3-1) and the IRA (Pub. 590-A Worksheet 1-1) and student loan (Pub. 970 Worksheet 4-1) worksheets add
 Form 2555 lines 45 and 50. Forms 8814
-(child_income), 8615 (kiddie_tax, ordinary tax route only), 4972 (lump_sum), the Form 4952 line
+(child_income), 8615 (kiddie_tax, ordinary and qualified dividend routes), 4972 (lump_sum), the Form 4952 line
 4g election (form4952, through the Schedule D Tax Worksheet) and Schedule J (farm_averaging: the
 elected farm income and the 2022-2024 base years; its line 23 replaces the line 16 tax, i1040sj 2025)
 are wired for 2025, and so is the NOL deduction (nol: the pre-2018 and post-2017 carryovers and
@@ -541,13 +541,21 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         # Form 8615 line 18 is the child's line 16 tax (i8615 2025); its worksheet routes aren't built.
         _need(tax_year == 2025, "Form 8615 is wired for 2025 only.")
         _need(type(kiddie_tax) is dict, "kiddie_tax must be a mapping of Form 8615 entries.")
-        _need(method == "tax_table_or_tax_computation_worksheet",
-              "Form 8615 with qualified dividends or capital gain needs its worksheet routes, "
+        _need(method in ("tax_table_or_tax_computation_worksheet",
+                         "qualified_dividends_capital_gain_tax_worksheet"),
+              "Form 8615 with the Schedule D Tax Worksheet or a Form 4952 election needs its worksheet routes, "
               "which aren't built; refused.")
-        _need(not ({"child_taxable_income", "child_status"} & set(kiddie_tax)),
-              "Form 8615 line 4 and the child's status come from this return; don't enter them.")
+        _need(not itemized, "Form 8615 for a child who itemized isn't built; refused.")
+        _need(not ({"child_taxable_income", "child_status", "child_qualified_dividends", "child_net_capital_gain",
+                    "child_agi", "child_standard_deduction"} & set(kiddie_tax)),
+              "Form 8615 line 4, the child's status, AGI, standard deduction, qualified dividends and net "
+              "capital gain come from this return; don't enter them.")
+        child_qd = usd(qdiv) if method != "tax_table_or_tax_computation_worksheet" else "0"
+        child_cg = usd(netcg) if method != "tax_table_or_tax_computation_worksheet" else "0"
         try:
             f8615 = form8615_kiddie_tax(child_taxable_income=usd(line15), child_status=filing_status,
+                                        child_qualified_dividends=child_qd, child_net_capital_gain=child_cg,
+                                        child_agi=usd(agi), child_standard_deduction=entered["12e"],
                                         **kiddie_tax)
         except (TypeError, ValueError) as exc:
             raise FromDataError(f"Form 8615: {exc}") from None

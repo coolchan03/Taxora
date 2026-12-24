@@ -7,14 +7,22 @@ Sources (pinned): f8615--2025 and i8615, data/irs-v1-sources-sha256.json; tax on
   line 11 = 9 - 10; line 12a = 5 + 7 and 12b = 5 / 12a (to 6 places; line 7 blank means line 13 = line 11);
   line 13 = 11 x 12b; line 14 = 4 - 5; line 15 = tax on line 14 at the child's status (zero when lines 4 and 5 are equal);
   line 16 = 13 + 15; line 17 = tax on line 4 at the child's status; line 18 = larger of 16 and 17 (to Form 1040 line 16).
-Refused (ValueError): the child itemized (line 2 rules not built); any worksheet or Schedule J route ("check here" on lines 9,
-10, 15 or 17); Form 2555 filers; a parent's or child's status outside single/mfj/mfs/hoh/qss; negative amounts; an unreviewed input.
-Entered, not computed: line 1 (unearned income), line 4, line 6, line 7, line 10 (parent's tax net of AMT and special taxes).
-Not built: the line 1 unearned income worksheet, the QDCGT/Schedule D Tax Worksheet/Schedule J routes, Form 2555 rules.
+Qualified dividends and net capital gain (i8615 2025, read 2026-12-24, sha256 902ca736...166fc780): the child's amounts on
+  line 5 come from Line 5 Worksheet #1 (lines 3 and 5 the same: $2,700 shared by the line 1 ratios) or #3 (line 5 less than
+  line 3: the child's standard deduction shared by the AGI ratio, no itemized deductions), ratios rounded to three places and
+  capped at 1.000; line 8 adds the parent's and other children's amounts (entered); line 9 is the Qualified Dividends and
+  Capital Gain Tax Worksheet on line 8 at the parent's status; the child's amounts on line 14 are the worksheet's lines 1 and 2
+  less its last two lines, and line 15 and line 17 use the worksheet at the child's status.
+Refused (ValueError): the child itemized (line 2 and Line 5 Worksheet #2 not built); the Schedule D Tax Worksheet and Schedule J
+routes (`worksheet_route`); Form 2555 filers; a parent's or child's status outside single/mfj/mfs/hoh/qss; negative amounts; an
+unreviewed input.
+Entered, not computed: line 1 (unearned income), line 4, line 6, line 7, line 10 (parent's tax net of AMT and special taxes), the
+parent's and other children's qualified dividends and net capital gain.
+Not built: the line 1 unearned income worksheet, the Schedule D Tax Worksheet/Schedule J routes, Form 2555 rules.
 """
 from decimal import Decimal
 
-from taxora.individual_regular_tax import ordinary_tax
+from taxora.individual_regular_tax import ordinary_tax, preferential_tax
 from taxora.money import CENT, money
 
 ZERO = Decimal("0.00")
@@ -29,20 +37,62 @@ def _a(label, v):
     return m
 
 
-def _tax(amount, status):
+def _tax(amount, status, qd=ZERO, cg=ZERO):
     cents = int((amount * 100).to_integral_value())
-    return Decimal(ordinary_tax(cents, status)[0]) / 100
+    if qd or cg:
+        return (Decimal(preferential_tax(cents, int(qd * 100), int(cg * 100), status)[0]) / 100).quantize(CENT)
+    return (Decimal(ordinary_tax(cents, status)[0]) / 100).quantize(CENT)
+
+
+R3 = Decimal("0.001")
+
+
+def _ratio(a, b):
+    if b <= 0:
+        return ZERO
+    return min((a / b).quantize(R3, rounding="ROUND_HALF_UP"), Decimal("1.000"))
+
+
+def line5_worksheet(*, l1, l3, l5, qd, cg, child_standard_deduction=None, child_agi=None):
+    """i8615 2025 Line 5 Worksheet #1 (lines 3 and 5 equal) or #3 (line 5 less than line 3) for a child who
+    didn't itemize. Returns (worksheet, qualified dividends on line 5, net capital gain on line 5)."""
+    if l5 == l3:
+        w = {"form": "#1", "1": qd, "2": cg, "3": l1, "4": _ratio(qd, l1), "5": _ratio(cg, l1)}
+        w["6"] = (Decimal("2700") * w["4"]).quantize(CENT, rounding="ROUND_HALF_UP")
+        w["7"] = (Decimal("2700") * w["5"]).quantize(CENT, rounding="ROUND_HALF_UP")
+        w["8"] = min(max(w["1"] - w["6"], ZERO), l5)
+        w["9"] = min(max(w["2"] - w["7"], ZERO), l5 - w["8"])
+        return w, w["8"], w["9"]
+    if child_standard_deduction in (None, "") or child_agi in (None, ""):
+        raise ValueError("Form 8615 Line 5 Worksheet #3 needs the child's standard deduction and AGI.")
+    w = {"form": "#3", "1": qd, "2": cg, "3": qd + cg}
+    w["4"] = _ratio(qd, w["3"])
+    w["5"] = w["6"] = w["7"] = ZERO
+    w["8"], w["9"] = w["2"], w["1"]
+    w["10"] = ZERO
+    w["11"] = _a("child's standard deduction", child_standard_deduction)
+    w["12"] = w["10"] + w["11"]
+    w["13"] = _a("child's AGI", child_agi)
+    w["14"] = _ratio(w["3"], w["13"])
+    w["15"] = (w["12"] * w["14"]).quantize(CENT, rounding="ROUND_HALF_UP")
+    w["16"] = (w["15"] * w["4"]).quantize(CENT, rounding="ROUND_HALF_UP")
+    w["17"] = w["15"] - w["16"]
+    w["18"] = min(max(w["9"] - w["16"], ZERO), l5)
+    w["19"] = min(max(w["8"] - w["17"], ZERO), l5 - w["18"])
+    return w, w["18"], w["19"]
 
 
 def kiddie_tax(*, unearned_income, child_taxable_income, parent_taxable_income, other_children_line5="0",
                parent_tax_line10, parent_status, child_status, child_itemized=False, worksheet_route=False,
-               form_2555=False, reviewed):
+               form_2555=False, reviewed, child_qualified_dividends="0", child_net_capital_gain="0",
+               parent_qualified_dividends="0", parent_net_capital_gain="0", other_children_qualified_dividends="0",
+               other_children_net_capital_gain="0", child_standard_deduction=None, child_agi=None):
     if reviewed is not True:
         raise ValueError("Form 8615 requires an explicitly reviewed input set.")
     if child_itemized:
         raise ValueError("Form 8615 line 2 for a child who itemized is not built.")
     if worksheet_route:
-        raise ValueError("Form 8615 'check here' routes (QDCGT, Schedule D Tax Worksheet, Schedule J) are not built.")
+        raise ValueError("Form 8615 'check here' routes through the Schedule D Tax Worksheet or Schedule J are not built.")
     if form_2555:
         raise ValueError("Form 8615 Form 2555 rules are not built.")
     for s in (parent_status, child_status):
@@ -63,9 +113,23 @@ def kiddie_tax(*, unearned_income, child_taxable_income, parent_taxable_income, 
         r["line18"] = None
         r["stopped"] = "line 5 is zero"
         return r
+    cqd, ccg = _a("child's qualified dividends", child_qualified_dividends), _a("child's net capital gain",
+                                                                                 child_net_capital_gain)
+    pqd, pcg = _a("parent's qualified dividends", parent_qualified_dividends), _a("parent's net capital gain",
+                                                                                   parent_net_capital_gain)
+    oqd, ocg = (_a("other children's qualified dividends", other_children_qualified_dividends),
+                _a("other children's net capital gain", other_children_net_capital_gain))
+    q5 = g5 = ZERO
+    if cqd or ccg:
+        w5, q5, g5 = line5_worksheet(l1=l1, l3=l3, l5=l5, qd=cqd, cg=ccg,
+                                     child_standard_deduction=child_standard_deduction, child_agi=child_agi)
+        r["line5_worksheet"] = w5
     l6, l7 = _a("line 6", parent_taxable_income), _a("line 7", other_children_line5)
     l8 = l5 + l6 + l7
-    l9, l10 = _tax(l8, parent_status), _a("line 10", parent_tax_line10)
+    q8, g8 = q5 + pqd + oqd, g5 + pcg + ocg
+    if q8 or g8:
+        r.update(line8_qualified_dividends=q8, line8_net_capital_gain=g8)
+    l9, l10 = _tax(l8, parent_status, q8, g8), _a("line 10", parent_tax_line10)
     l11 = l9 - l10
     if l7 == 0:
         l13 = l11
@@ -76,9 +140,10 @@ def kiddie_tax(*, unearned_income, child_taxable_income, parent_taxable_income, 
         l13 = (l11 * l12b).quantize(CENT, rounding="ROUND_HALF_UP")
         r.update(line12a=l12a, line12b=l12b)
     l14 = l4 - l5
-    l15 = ZERO if l4 == l5 else _tax(l14, child_status)
+    q14, g14 = cqd - q5, ccg - g5      # worksheet lines 1 and 2 less its last two lines
+    l15 = ZERO if l4 == l5 else _tax(l14, child_status, q14, g14)
     l16 = l13 + l15
-    l17 = _tax(l4, child_status)
+    l17 = _tax(l4, child_status, cqd, ccg)
     r.update(line7=l7, line8=l8, line9=l9, line10=l10, line11=l11, line13=l13, line14=l14, line15=l15, line16=l16,
              line17=l17, line18=max(l16, l17))
     return r

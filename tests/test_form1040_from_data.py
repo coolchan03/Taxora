@@ -684,3 +684,16 @@ class EstimatedTaxPenalty(unittest.TestCase):
                                "payments": [(date(2026, 1, 15), "5000")]})
         self.assertEqual(r["trace"]["form2210f"]["13"], Decimal("3974.49"))
         self.assertEqual((r["form1040"]["38"], r["form1040"]["37"]), ("68.60", "8523.60"))
+
+
+class KiddieTaxQualifiedDividends(unittest.TestCase):
+    def test_child_with_dividends(self):
+        # The child's 10,000 of qualified dividends (line 15 8,650): Form 8615 line 18 1,095 (see
+        # tests/test_form8615_kiddie_tax.py, Worksheet #1).
+        r = form1040_from_data(filing_status="single", itemized=False,
+                               lines=dict(ZERO, **{"1z": "0", "3a": "10000", "3b": "10000", "12e": "1350",
+                                                   "25d": "0"}),
+                               kiddie_tax={"unearned_income": "10000", "parent_taxable_income": "100000",
+                                           "parent_tax_line10": "11828", "parent_status": "mfj", "reviewed": True})
+        self.assertEqual(r["form1040"]["16"], "1095.00")
+        self.assertEqual(r["trace"]["form8615"]["line5_worksheet"]["form"], "#1")

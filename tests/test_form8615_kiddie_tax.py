@@ -50,3 +50,38 @@ class Form8615Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class QualifiedDividendRoutes(unittest.TestCase):
+    """i8615 2025: Line 5 Worksheets #1 and #3 and the Qualified Dividends and Capital Gain Tax
+    Worksheet on lines 9, 15 and 17."""
+
+    def test_worksheet_1(self):
+        # Child: 10,000 of qualified dividends, line 4 8,650; line 3 = line 5 = 7,300. Worksheet #1:
+        # 2,700 x 1.000 = 2,700; 10,000 - 2,700 = 7,300 qualified dividends on line 5. Line 9 on
+        # 107,300 (MFJ): 100,000 ordinary 11,828 + 7,300 at 15% = 1,095 -> 12,923. Line 11 1,095.
+        # Line 14 1,350 holds 2,700 of dividends: 0% tax; line 17 on 8,650 of dividends: 0%.
+        from decimal import Decimal as Dec
+        r = kiddie_tax(unearned_income="10000", child_taxable_income="8650", parent_taxable_income="100000",
+                       parent_tax_line10="11828", parent_status="mfj", child_status="single",
+                       child_qualified_dividends="10000", reviewed=True)
+        self.assertEqual(r["line5_worksheet"]["8"], Dec("7300.00"))
+        self.assertEqual((r["line9"], r["line11"], r["line15"], r["line17"], r["line18"]),
+                         (Dec("12923.00"), Dec("1095.00"), Dec("0.00"), Dec("0.00"), Dec("1095.00")))
+
+    def test_worksheet_3(self):
+        # Line 5 (6,650) under line 3 (7,300): Worksheet #3 with 6,000 of dividends, AGI 8,000 and a
+        # 1,350 standard deduction: line 14 0.750; line 15 1,012.50; line 16 1,012.50; line 18
+        # 6,000 - 1,012.50 = 4,987.50 qualified dividends on line 5.
+        from decimal import Decimal as Dec
+        r = kiddie_tax(unearned_income="10000", child_taxable_income="6650", parent_taxable_income="100000",
+                       parent_tax_line10="11828", parent_status="mfj", child_status="single",
+                       child_qualified_dividends="6000", child_standard_deduction="1350", child_agi="8000",
+                       reviewed=True)
+        w = r["line5_worksheet"]
+        self.assertEqual((w["form"], w["14"], w["15"], w["18"]), ("#3", Dec("0.750"), Dec("1012.50"), Dec("4987.50")))
+        self.assertEqual(r["line8_qualified_dividends"], Dec("4987.50"))
+        with self.assertRaisesRegex(ValueError, "standard deduction and AGI"):
+            kiddie_tax(unearned_income="10000", child_taxable_income="6650", parent_taxable_income="100000",
+                       parent_tax_line10="11828", parent_status="mfj", child_status="single",
+                       child_qualified_dividends="6000", reviewed=True)
