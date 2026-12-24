@@ -17,14 +17,14 @@ Sources (pinned in data/il-2025-sources-sha256.json): il-1040.pdf (IL-1040, R-12
 Refused (ValueError): a part-year or nonresident flag without Schedule NR inputs, a line 16 credit above the federal AGI limit, credits above line 14 are limited by
 the form (line 18), negative amounts other than federal AGI and Schedule NR income totals, a computed and an entered amount for the same line, unknown filing status, line 38 above line 37, unreviewed input.
 Schedule M, Schedule CR, Schedule NR by line and the UT worksheet are computed in state_il_schedules when filled in.
-Entered, not computed: IL-E/EITC line 10d, Schedules 1299-C and 4255, payments, penalty (line 34), donations.
+Entered, not computed: IL-E/EITC line 10d, Schedules 1299-C and 4255, payments, penalty (line 34, unless Form IL-2210 is given as il2210), donations.
 Not built: those schedules and the Expanded EITC Worksheet.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
 from taxora import state_il_schedules as sched
-from taxora.entry_state_tables import call
+from taxora.entry_state_tables import call, record, tuples
 from taxora.release_scope import require_state_package
 
 ZERO = Decimal(0)
@@ -147,7 +147,7 @@ def compute_il1040(*, filing_status, federal_agi, tax_exempt_interest="0", addit
                    pass_through_withholding="0", pte_credit="0", eitc="0", child_tax_credit="0", penalty="0",
                    donations="0", refund_requested=None, part_year_or_nonresident=False, nr=None, nr_is_nonresident=False,
                    icr=None, eitc_inputs=None, schedule_m=None, nr_lines=None, schedule_cr=None,
-                   other_state_tax_paid="0", use_tax_inputs=None, reviewed=False):
+                   other_state_tax_paid="0", use_tax_inputs=None, il2210=None, reviewed=False):
     require_state_package("IL")
     if not reviewed:
         raise ValueError("Illinois IL-1040 input must be reviewed.")
@@ -236,6 +236,19 @@ def compute_il1040(*, filing_status, federal_agi, tax_exempt_interest="0", addit
     l["31"] = sum((l[str(n)] for n in range(25, 31)), ZERO)
     l["32"], l["33"] = max(ZERO, l["31"] - l["24"]), max(ZERO, l["24"] - l["31"])
     l["34"], l["35"] = _a("line 34", penalty), _a("line 35", donations)
+    if il2210 is not None:
+        from taxora.state_il_2210 import compute_il2210
+        given = {**il2210}
+        own = {"line1", "line2", "withholding", "pass_through", "household_employment_tax", "use_tax", "late_filing_lines", "line36"}
+        if set(given) & own:
+            raise ValueError("Illinois IL-2210 takes its tax, credits, withholding and Step 5 lines from this IL-1040.")
+        if l["34"]:
+            raise ValueError("Illinois IL-1040 line 34 cannot be both entered and computed from Form IL-2210.")
+        form = nested["il2210"] = compute_il2210(
+            line1=l["14"] + l["22"], line2=sum((l[k] for k in ("15", "16", "17", "28", "29", "30")), ZERO),
+            withholding=l["25"], pass_through=l["27"], household_employment_tax=l["20"], use_tax=l["21"],
+            late_filing_lines={"25": l["14"], "26": l["20"], "27": l["21"], "28": l["22"]}, **given)
+        l["34"] = form["22"]
     l["36"] = l["34"] + l["35"]
     l["37"] = max(ZERO, l["32"] - l["36"])
     l["38"] = l["37"] if refund_requested is None else _a("line 38", refund_requested)
@@ -243,16 +256,32 @@ def compute_il1040(*, filing_status, federal_agi, tax_exempt_interest="0", addit
         raise ValueError("Illinois IL-1040 line 38 refund cannot exceed the line 37 overpayment.")
     l["40"] = l["37"] - l["38"]
     l["41"] = l["33"] + l["36"] if l["33"] else max(ZERO, l["36"] - l["32"])
+    if il2210 is not None:
+        form = nested["il2210"]
+        form["36"] = -l["37"] if l["37"] else l["41"]
+        form["37"] = form["34"] + form["35"] + form["36"]
     l.update(nested)
     return l
 
 
+_QUARTERS = record(("1", "Quarter 1"), ("2", "Quarter 2"), ("3", "Quarter 3"), ("4", "Quarter 4"))
 ENTRY_TABLES = {
     "schedule_m": sched.M_TABLE, "nr_lines": sched.NR_TABLE, "schedule_cr": sched.CR_TABLE,
     "use_tax_inputs": call("taxora.state_il_schedules", "use_tax_worksheet", ("filing_status", "federal_agi")),
     "nr": call(__name__, "schedule_nr", ("base_income_line_9", "exemption_line_10")),
     "icr": call(__name__, "schedule_icr", ("filing_status", "federal_agi", "tax_line_14", "other_state_line_15", "nonresident")),
     "eitc_inputs": call(__name__, "il_eitc", ("nr_decimal",)),
+    "il2210": record(
+        ("prior_line1", "IL-2210 line 1B: 2024 tax and surcharges"), ("prior_line2", "Line 2B: 2024 credits"),
+        ("prior_line3", "Line 3B, instead of 1B and 2B (prior joint return split)"),
+        ("not_required", "Line 34a, 34b or 34d box (farmer, nursing home, not required to file last year)", "bool"),
+        ("payments", "Line 20: each payment and its date", tuples(("date", "Date (YYYY-MM-DD)"), ("amount", "Amount"))),
+        ("withheld", "Line 10a: tax actually withheld each quarter", _QUARTERS),
+        ("pass_through_by_quarter", "Line 10b: pass-through withholding by quarter", _QUARTERS),
+        ("annualized", "Step 6: annualized income", record(("line38", "Line 38: base income", _QUARTERS),
+                                                          ("line41", "Line 41: exemptions", _QUARTERS),
+                                                          ("line44", "Line 44: surcharges", _QUARTERS))),
+        ("filed_after_extended_due_date", "Filed after the extended due date (Step 5)", "bool")),
 }
 ENTRY_CAPTIONS = {
     "schedule_m": "Schedule M: other additions and subtractions (lines 3 and 7)", "nr_lines": "Schedule NR: income by column",
