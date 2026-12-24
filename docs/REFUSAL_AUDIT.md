@@ -23,12 +23,12 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names a form only | 685 | 605 | -80 |
 | - names no location | 1,235 | 2,437 | +1202 |
 | - message not readable (dynamic) | 10 | 16 | +6 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,601 | +2462 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,609 | +2470 |
 | Other custom `*Error` classes | 2,247 | 1,055 | -1192 |
 | Plain messages with a fix hint | 465 | 462 | -3 |
-| All refusal sites | 4,850 | 7,331 | +2481 |
+| All refusal sites | 4,850 | 7,339 | +2489 |
 
-Modules scanned: **705**. Modules with at least one refusal: **670**. Modules with plain refusals and no structured diagnostic yet: **395**. Modules that import `diagnostics`: **120**.
+Modules scanned: **706**. Modules with at least one refusal: **671**. Modules with plain refusals and no structured diagnostic yet: **395**. Modules that import `diagnostics`: **120**.
 
 ## Top modules by refusal sites (top 40)
 
@@ -45,8 +45,8 @@ Modules scanned: **705**. Modules with at least one refusal: **670**. Modules wi
 | `__main__.py` | 57 | 52 | 0 | 0 | 3 | 0 | 2 | 1 |
 | `practice.py` | 55 | 0 | 0 | 0 | 0 | 0 | 55 | 1 |
 | `form1120_return.py` | 53 | 1 | 0 | 0 | 0 | 0 | 52 | 2 |
+| `form1120_chain.py` | 49 | 49 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1041_return.py` | 48 | 48 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `form1120_chain.py` | 48 | 48 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `storage.py` | 46 | 0 | 0 | 0 | 23 | 1 | 22 | 3 |
 | `form3800_part3_carryforward.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_pdf.py` | 41 | 22 | 0 | 0 | 0 | 0 | 19 | 2 |
@@ -71,9 +71,9 @@ Modules scanned: **705**. Modules with at least one refusal: **670**. Modules wi
 | `amt_6251.py` | 27 | 0 | 0 | 0 | 0 | 0 | 27 | 0 |
 | `form1065_schedule_b.py` | 27 | 27 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form4562_amortization.py` | 27 | 27 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `form8986.py` | 27 | 27 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_il_il1040.py` | 27 | 0 | 4 | 0 | 23 | 0 | 0 | 2 |
 | `firm_directory.py` | 26 | 0 | 0 | 0 | 3 | 0 | 23 | 1 |
-| `k2_part2.py` | 26 | 26 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 ## Modules with plain refusals and no structured diagnostic yet
 

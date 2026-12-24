@@ -292,6 +292,9 @@ def build_calculated_form1120(result, *, schedule_l, m1, m2, attachments,
         attachments.append(("Form 8611", "9b"))
     if form_1118:
         attachments.append(("Form 1118", "5a"))
+    form_4626 = result["schedule_j"].get("form_4626")
+    if form_4626 and form_4626.get("applicable"):
+        attachments.append(("Form 4626", "3"))
     if result.get("form_8993"):
         attachments.append(("Form 8993", "22"))
     schedule_c = None

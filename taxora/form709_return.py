@@ -12,7 +12,7 @@ already-reviewed modules:
 Part 2 line 8 is Schedule B line 1, column (c) (credit allowable for prior periods); a
 ``prior_credits`` entry is accepted only when it equals that total. Line 10 is 20% of the
 specific exemption allowed for gifts made after September 8, 1976, and before January 1, 1977
-(f709--2025 line 10; the specific exemption was $30,000 at most, so more is refused). The caller
+(f709--2025 line 10; ``specific_exemption_1976`` is that exemption, not the line 10 amount; the specific exemption was $30,000 at most, so more is refused). The caller
 also supplies the foreign gift tax credit (line 13) and tax prepaid (line 18), each defaulting
 to zero. Line 20a is the overpayment, line 18 less line 17 when line 18 is more.
 
@@ -50,7 +50,7 @@ def _amount(label, value):
 
 def build_form709(*, gifts, reviewed, split_eligibility=None, prior_periods=(),
                   basic_exclusion=None, dsue_spouses=(), restored_exclusion="0", gst=None,
-                  prior_credits=None, specific_exemption="0", foreign_credit="0", prepaid="0",
+                  prior_credits=None, specific_exemption_1976="0", foreign_credit="0", prepaid="0",
                   tax_year=2025):
     """Assemble one reviewed 2025 Form 709 from its reviewed parts.
 
@@ -84,7 +84,7 @@ def build_form709(*, gifts, reviewed, split_eligibility=None, prior_periods=(),
     line13_credit = _amount("line 13 foreign gift tax credit", foreign_credit)
     line16_gst = ZERO if gst_result is None else gst_result["part2_line_16"]
     line18_prepaid = _amount("line 18 tax prepaid", prepaid)
-    exemption_1976 = _amount("specific exemption for gifts after Sept. 8, 1976", specific_exemption)
+    exemption_1976 = _amount("specific exemption for gifts after Sept. 8, 1976", specific_exemption_1976)
     if exemption_1976 > SPECIFIC_EXEMPTION_MAX:
         raise ValueError("Form 709 line 10: the specific exemption was $30,000 at most.")
     line10_exemption = (exemption_1976 * Decimal("0.20")).quantize(CENT)

@@ -424,10 +424,21 @@ class ScheduleJForm4626Tests(unittest.TestCase):
                          (Decimal("500000000.00"), Decimal("1550000000.00"),
                           Decimal("1500000000.00")))
 
+    def test_lifo_step2_refigures_camt(self):
+        from taxora.form1120_chain import schedule_j
+        # Step 1: line 4 = 1,050,000,000 + 450,000,000 = 1,500,000,000. Step 2 at 4,000,000,000:
+        # line 1a 840,000,000, Form 4626 line 13 = 1,500,000,000 - 840,000,000 = 660,000,000, line 4
+        # still 1,500,000,000. The LIFO recapture tax is 0, so line 11c is 0.
+        r = schedule_j(taxable_income="5000000000.00", form_4626=self.F4626,
+                       lifo_recapture_amount="1000000000.00")
+        self.assertEqual((r["11a"], r["11c"]), (Decimal("1500000000.00"), Decimal("0.00")))
+
     def test_form4626_refusals(self):
         from taxora.form1120_chain import schedule_j
         with self.assertRaises(Exception):
             schedule_j(taxable_income="100.00", camt="1.00", form_4626=self.F4626)
+        with self.assertRaises(Exception):
+            schedule_j(taxable_income="100.00", form_4626=self.F4626, tax_year=2024)
         bad = {**self.F4626, "part_ii": {"afs": {"1a": "1"}, "regular_tax": "0"}}
         with self.assertRaises(Exception):
             schedule_j(taxable_income="100.00", form_4626=bad)

@@ -65,7 +65,7 @@ class Form709ReturnTests(unittest.TestCase):
         r = build_form709(gifts=[gift(amount="1019000.00")], reviewed=True,
                           prior_periods=[{"credit": "1000000.00", "exemption": "30000.00",
                                           "taxable": "0"}],
-                          specific_exemption="30000.00", foreign_credit="250.00", prepaid="1000.00")
+                          specific_exemption_1976="30000.00", foreign_credit="250.00", prepaid="1000.00")
         p2 = r["part2"]
         self.assertEqual((p2["2"], p2["8"], p2["9"], p2["10"], p2["11"], p2["12"], p2["13"], p2["14"]),
                          (D("0.00"), D("1000000.00"), D("4541800.00"), D("6000.00"), D("4535800.00"),
@@ -79,7 +79,7 @@ class Form709ReturnTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Schedule B"):
             build_form709(gifts=[gift()], reviewed=True, prior_periods=periods, prior_credits="0")
         with self.assertRaisesRegex(ValueError, "30,000"):
-            build_form709(gifts=[gift()], reviewed=True, specific_exemption="30000.01")
+            build_form709(gifts=[gift()], reviewed=True, specific_exemption_1976="30000.01")
 
     def test_noncitizen_spouse_exclusion(self):
         # i709: $190,000 when the gift would otherwise qualify for the marital deduction; no line 4.
