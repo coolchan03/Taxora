@@ -79,6 +79,7 @@ def _tax(taxable):
 
 def exception2_tax(*, vagi, deductions="0", exemptions="0", sta_and_credits="0"):
     """Exception 2 worksheet: tax on the 2024 income at 2025 rates and exemptions."""
+    require_state_package("VA")
     four = _n("exception 2 VAGI", vagi) - _n("exception 2 deductions", deductions) - _n("exception 2 exemptions", exemptions)
     return max(_tax(four) - _n("exception 2 credits", sta_and_credits), ZERO)
 

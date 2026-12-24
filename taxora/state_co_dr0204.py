@@ -73,6 +73,7 @@ def _day(label, v):
 
 def annualize(line21):
     """Part 4, lines 21-26, by column."""
+    require_state_package("CO")
     l, earlier = {}, ZERO
     for i, (c, v) in enumerate(zip(COLS, _four("line 21", line21))):
         l["21" + c] = v
