@@ -2275,3 +2275,11 @@ Where to pick up:
   Not built: line 10d (SAF rate depends on the certified reduction) and printing. Hand-checked tests in
   tests/test_form4136_2024.py. CHANGED TEST: tests/test_form1120s_return.py's 2024 refusal of form_4136 became a
   2024 line 24c case (243.00); no 2024 Form 1120-S input is refused for its year any more.
+- Schedule A (Form 8804) for 2024 (penalty, Parts IV-VII): the 2024 schedule has the 2025 lines one year earlier;
+  lines 47-51 are 8% over 366 days, line 53 7% over 365, lines 55-63 the reviewed later-quarter rates. Pinned
+  f8804sa--2024 and i8804sa--2024. Hand-checked 2024 tests in tests/test_form8804_schedule_a.py (124.59 and
+  176.89). CHANGED TEST: tests/test_form8804_schedule_a_part4.py refused tax_year 2024; it now refuses 2023.
+- Fix: a 2024 Form 1120-S with sources.form_4562 was figured with the 2025 Form 4562 rules (section 179 limits,
+  special allowance, listed property limits). form1120s_sources.apply now takes tax_year and passes it to
+  corporate_4562.prepare and part_v_for_return. 2024 test in tests/test_form1120s_sources.py (4,143.50, and
+  13,743.50 with a 2023 sedan in Part V).

@@ -134,3 +134,42 @@ class ScheduleATests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TaxYear2024Tests(unittest.TestCase):
+    """2024 Schedule A (Form 8804): lines 47-51 x 366 x 8%, line 53 x 365 x 7% (f8804sa--2024.pdf)."""
+
+    def q(self, payments, **kw):
+        q = request("40000.00", payments, begins="2024-01-01", **kw)
+        q["tax_year"] = 2024
+        return q
+
+    def test_late_first_installment(self):
+        # Due 4/15/2024, paid 6/11/2024: 57 days, 10,000 x 57/366 x 8% = 124.59. June 15 and
+        # September 15 and December 15, 2024 fall on weekends, so the next business day is on time.
+        out = run(self.q([("2024-06-11", "10000.00"), ("2024-06-17", "10000.00"),
+                          ("2024-09-16", "10000.00"), ("2024-12-16", "10000.00")]))
+        self.assertEqual(out["tax_year"], 2024)
+        self.assertIn("2024 Schedule A", out["source"])
+        seg = out["part_vii_segments"][0]
+        self.assertEqual((seg["line_44"], seg["line_45"], seg["46"], seg["47"]), ("2024-06-11", 57, 57, "124.59"))
+        self.assertEqual(out["line_65_penalty"], "124.59")
+
+    def test_unpaid_fourth_installment_crosses_into_2025(self):
+        # 12/16-12/31/2024 16 days: 10,000 x 16/366 x 8% = 34.97; 1/1-3/15/2025 74 days x 365 x 7% = 141.92.
+        out = run(self.q([("2024-04-15", "10000.00"), ("2024-06-17", "10000.00"), ("2024-09-16", "10000.00")]))
+        seg = out["part_vii_segments"][0]
+        self.assertEqual((seg["column"], seg["line_44"], seg["50"], seg["51"], seg["52"], seg["53"]),
+                         ("d", "2025-03-15", 16, "34.97", 74, "141.92"))
+        self.assertEqual(out["line_65_penalty"], "176.89")
+
+    def test_year_checks(self):
+        q = self.q([])
+        q["tax_year_begins"] = "2025-01-01"
+        with self.assertRaisesRegex(WorkpaperError, "beginning in 2024"):
+            run(q)
+        q = self.q([])
+        q["tax_year"] = 2023
+        with self.assertRaisesRegex(WorkpaperError, "2024 and 2025"):
+            run(q)
+

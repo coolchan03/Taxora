@@ -87,7 +87,7 @@ class PartIVTests(unittest.TestCase):
                          ("0.00", "2079.00", "2079.00"))
 
     def test_refusals(self):
-        for kw in (dict(tax_year=2024),
+        for kw in (dict(tax_year=2023),
                    dict(expanded_schedule_attached=True),
                    dict(prior_years=[prior()] * 2),
                    dict(prior_years=[prior(year=["300.00", "500.00", "750.00", "0.00"])] * 3),

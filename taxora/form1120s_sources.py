@@ -22,8 +22,12 @@ KEYS = {"form_1125a", "form_4562", "form_1125e"}
 FIELD = {"form_1125a": "cost_of_goods_sold", "form_4562": "depreciation", "form_1125e": "compensation_officers"}
 
 
-def apply(page1, sources):
-    """Fill page 1 lines from reviewed supporting-form inputs; returns (page1, detail)."""
+def apply(page1, sources, tax_year=2025):
+    """Fill page 1 lines from reviewed supporting-form inputs; returns (page1, detail).
+
+    tax_year 2024 figures Form 4562 with the 2024 section 179 limits, special allowance and listed
+    property limits (`corporate_4562.prepare` and `part_v_for_return` take the year); Forms 1125-A
+    (Rev. November 2024) and 1125-E (Rev. October 2016) are the current revisions for both years."""
     if type(sources) is not dict or not sources or set(sources) - KEYS:
         raise refuse("Form 1120-S", "supporting forms", f"sources may give: {', '.join(sorted(KEYS))}.",
                      "Give only the supporting-form inputs listed, as a non-empty dict.")
@@ -49,13 +53,13 @@ def apply(page1, sources):
         line21 = ZERO
         part_v = None
         if listed is not None:
-            part_v = _listed_property(listed)
+            part_v = _listed_property(listed, tax_year)
             line21 = part_v["21"]
         s179_listed = None
         if part_v is not None and part_v["29"] != ZERO:
             s179_listed = {"cost": part_v["section179_cost"], "line29": part_v["29"]}
         try:
-            fields, line22, _ = corporate_4562.prepare(raw, listed=s179_listed)
+            fields, line22, _ = corporate_4562.prepare(raw, listed=s179_listed, tax_year=tax_year)
         except ValueError as exc:
             raise refuse("Form 4562", "Part I", str(exc), "Correct the Form 4562 input named in the message.") from None
         section179 = fields.get(20, ZERO)
@@ -71,6 +75,6 @@ def apply(page1, sources):
 
 
 
-def _listed_property(listed):
+def _listed_property(listed, tax_year=2025):
     from taxora.form4562_listed_property import part_v_for_return
-    return part_v_for_return(listed)
+    return part_v_for_return(listed, tax_year)

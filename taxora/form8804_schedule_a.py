@@ -50,6 +50,20 @@ PERIODS = ((47, date(2025, 4, 16), date(2025, 6, 30), Fraction(7)),
            (59, date(2026, 10, 1), date(2026, 12, 31), None),
            (61, date(2027, 1, 1), date(2027, 3, 31), None),
            (63, date(2027, 4, 1), date(2027, 5, 15), None))
+# 2024 Schedule A (Form 8804), f8804sa--2024.pdf (compared with 2025 on 2026-12-24: the same lines and
+# instructions, one year earlier): lines 47-51 print "x 366 x 8%", line 53 "x 365 x 7%", lines 55-63 "*%"
+# (the reviewed later_quarter_rates entries). The 2025 lines use 365 days.
+PERIODS_2024 = ((47, date(2024, 4, 16), date(2024, 6, 30), Fraction(8), 366),
+                (49, date(2024, 7, 1), date(2024, 9, 30), Fraction(8), 366),
+                (51, date(2024, 10, 1), date(2024, 12, 31), Fraction(8), 366),
+                (53, date(2025, 1, 1), date(2025, 3, 31), Fraction(7), 365),
+                (55, date(2025, 4, 1), date(2025, 6, 30), None, 365),
+                (57, date(2025, 7, 1), date(2025, 9, 30), None, 365),
+                (59, date(2025, 10, 1), date(2025, 12, 31), None, 365),
+                (61, date(2026, 1, 1), date(2026, 3, 31), None, 365),
+                (63, date(2026, 4, 1), date(2026, 5, 15), None, 365))
+PERIODS_BY_YEAR = {2024: PERIODS_2024, 2025: tuple(p + (365,) for p in PERIODS)}
+SOURCE_2024 = "2024 Schedule A (Form 8804) and its instructions"
 
 
 def _day(v, label):
@@ -69,7 +83,7 @@ def _round(f):
 
 
 def calculate(q, expected_digest):
-    """Return Schedule A lines 1-13 and 44-65 for a 2025 tax year."""
+    """Return Schedule A lines 1-13 and 44-65 for a 2025 (or 2024) tax year."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
         raise guided("Schedule A (Form 8804)", "Review digest",
             "Schedule A (Form 8804) input changed after review.",
@@ -77,33 +91,35 @@ def calculate(q, expected_digest):
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
-    if q["tax_year"] != 2025:
+    year = q["tax_year"]
+    if type(year) is not int or year not in PERIODS_BY_YEAR:
         raise guided("Schedule A (Form 8804)", "Tax year",
-            "Schedule A (Form 8804) supports the 2025 form only.",
-            "Use the 2025 form.")
+            "Schedule A (Form 8804) supports the 2024 and 2025 forms only.",
+            "Use tax_year 2024 or 2025.")
+    source = SOURCE if year == 2025 else SOURCE_2024
     begins = _day(q["tax_year_begins"], "Tax year beginning")
-    if begins.year != 2025:
+    if begins.year != year:
         raise guided("Schedule A (Form 8804)", "Tax year",
-            "The 2025 Schedule A is for a tax year beginning in 2025.",
-            "Use a tax year beginning in 2025.")
+            f"The {year} Schedule A is for a tax year beginning in {year}.",
+            f"Use a tax year beginning in {year}.")
     if type(q["books_outside_us_and_puerto_rico"]) is not bool:
         raise guided("Schedule A (Form 8804)", "Books location",
             "Say whether the books are kept outside the United States and Puerto Rico.",
             "Answer true or false for books kept outside the United States and Puerto Rico.")
     line1 = cents(q["line_1_form_8804_line_5f"])
     if line1 < 50000:
-        return {"tax_year": 2025, "line_1": usd(line1), "must_attach": False, "line_65_penalty": usd(0),
+        return {"tax_year": year, "line_1": usd(line1), "must_attach": False, "line_65_penalty": usd(0),
                 "note": "Line 1 is less than $500: no penalty, and don't complete or file Schedule A.",
-                "source": SOURCE}
+                "source": source}
     prior = q["prior_year"]
     line2 = None
     if prior is not None:
         shape(prior, PRIOR)
         if not all(prior[k] is True for k in PRIOR[1:]):
             raise guided("Schedule A (Form 8804)", "Line 2",
-                "Line 2 needs a 12-month 2024 tax year, a timely 2024 return and 2024 ECTI of at "
-                                 "least 50% of 2025's; otherwise skip line 2.",
-                "Skip line 2 unless the 2024 year, return and ECTI meet the listed conditions.")
+                f"Line 2 needs a 12-month {year - 1} tax year, a timely {year - 1} return and {year - 1} ECTI of at "
+                                 f"least 50% of {year}'s; otherwise skip line 2.",
+                f"Skip line 2 unless the {year - 1} year, return and ECTI meet the listed conditions.")
         line2 = cents(prior["section_1446_tax_without_partner_level_reductions"])
     line3 = line1 if line2 is None else min(line1, line2)
 
@@ -192,7 +208,7 @@ def calculate(q, expected_digest):
             continue
         seg = {"column": "abcd"[i], "underpayment": usd(amount), "line_44": end.isoformat(),
                "line_45": (end - start).days}
-        for line, lo, hi, pct in PERIODS:
+        for line, lo, hi, pct, divisor in PERIODS_BY_YEAR[year]:
             first, last = max(lo, start + timedelta(days=1)), min(hi, end)
             days = (last - first).days + 1
             if days <= 0:
@@ -213,7 +229,7 @@ def calculate(q, expected_digest):
                     raise guided("Schedule A (Form 8804)", "Quarter rates",
                         "A quarter rate must be a percent between 0 and 20.",
                         "Enter a percent from 0 to 20.")
-            value = _round(Fraction(amount * days, 365) * pct / 100)
+            value = _round(Fraction(amount * days, divisor) * pct / 100)
             seg[str(line - 1)] = days
             seg[str(line)] = usd(value)
             lines[i][line] = lines[i].get(line, 0) + value
@@ -227,12 +243,12 @@ def calculate(q, expected_digest):
     if not boxes:
         review.append("Without the adjusted seasonal or annualized method the partnership generally need not file "
                       "Schedule A; the IRS figures the penalty and sends a notice.")
-    return {"tax_year": 2025, "must_attach": bool(boxes), "line_1": usd(line1),
+    return {"tax_year": year, "must_attach": bool(boxes), "line_1": usd(line1),
             "line_2": None if line2 is None else usd(line2), "line_3": usd(line3), "columns": cols,
             "part_vii_segments": detail,
             "line_64": {"abcd"[i]: usd(line64[i]) for i in range(4)},
             "line_65_penalty": usd(sum(line64)), "form_8804_line_8": usd(sum(line64)),
-            "review": review, "source": SOURCE}
+            "review": review, "source": source}
 
 
 # Part V and Part VI, printed on the 2025 form; annualization periods and amounts from the
@@ -259,10 +275,11 @@ def annualized(q, expected_digest):
     shape(q, PART_V)
     reviewed(q["reviewed"])
     ident(q["source_id"])
-    if q["tax_year"] != 2025:
+    if type(q["tax_year"]) is not int or q["tax_year"] not in PERIODS_BY_YEAR:
+        # The 2024 Parts V and VI print the same lines, rates and percentages (f8804sa--2024.pdf).
         raise guided("Schedule A (Form 8804)", "Tax year",
-            "Schedule A (Form 8804) supports the 2025 form only.",
-            "Use the 2025 form.")
+            "Schedule A (Form 8804) supports the 2024 and 2025 forms only.",
+            "Use tax_year 2024 or 2025.")
     if q["annualization_option"] not in OPTIONS:
         raise guided("Part V", "Annualization option",
             "Annualization option must be standard, option_1 or option_2.",
@@ -320,7 +337,7 @@ def annualized(q, expected_digest):
         prev42, prev43 = l42, l43
         line43.append(l43)
         cols.append(col)
-    return {"tax_year": 2025, "annualization_option": q["annualization_option"], "columns": cols,
+    return {"tax_year": q["tax_year"], "annualization_option": q["annualization_option"], "columns": cols,
             "line_43": [usd(v) for v in line43],
             "review": ["Check the annualized income installment method box in Part I and attach Schedule A."],
-            "source": SOURCE}
+            "source": SOURCE if q["tax_year"] == 2025 else SOURCE_2024}
