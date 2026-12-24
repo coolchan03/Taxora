@@ -39,6 +39,15 @@ class Limit(unittest.TestCase):
         self.assertEqual(r["line13"], D("42500.00"))     # allowed + excepted interest
         self.assertEqual(r["part_iii"]["41"], D("0.00"))
 
+    def test_binding_limit_2024(self):
+        # Form 8990 (Rev. December 2022) for 2024: line 11 is reserved, so the 10,000 of depreciation isn't added
+        # back: ATI 125,000, line 26 37,500 allowed, 62,500 carried forward.
+        r = limit(raw(), full_page={"22": D("20000")}, k18_final=D("50000"), line22_final=D("45000"),
+                  line11_default=D("10000"), tax_year=2024)
+        self.assertEqual((r["lines"]["11"], r["lines"]["22"], r["lines"]["26"], r["lines"]["31"]),
+                         ("0.00", "125000.00", "37500.00", "62500.00"))
+        self.assertEqual(r["line13"], D("39500.00"))
+
     def test_excess_business_interest_income(self):
         r = limit(raw(current_business_interest="1000", business_interest_income="5000",
                       excepted_interest_expense="0"),

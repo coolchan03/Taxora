@@ -243,7 +243,7 @@ class Form10652024ReturnTests(unittest.TestCase):
 
     def test_2024_refusals(self):
         # k2k3_exception, schedule_d, k2, form8825, self_employment_worksheet and depreciation (not-required answers) are built for 2024 now (2024 sources compared 2026-12-24).
-        for key, value in (("form_8990", {}),):
+        for key, value in (("form3800_part3", {}),):
             q = partnership_2024()
             q[key] = value
             with self.subTest(key=key), self.assertRaisesRegex(WorkpaperError, "Tax year 2024 does not support"):

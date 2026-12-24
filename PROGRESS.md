@@ -2237,3 +2237,15 @@ Where to pick up:
   December 2025, refund on line 14), with the Rev. November 2022 instructions already in the manifest.
   form8804.calculate takes tax year 2024; the 1065 return checks the workpaper year. 2024 case added to
   tests/test_form1065_return_8804.py.
+- Form 8990 for 2024: Rev. December 2022 form and instructions (pinned as f8990--rev12-2022.pdf, i8990--rev12-2022.pdf):
+  same lines except line 11 reserved; small business limit $30 million for 2024 (2024 i1065 and i1120-S). form8990,
+  form1065_interest.figure and form1120s_interest.limit take tax_year; line 11 defaults to zero and is refused if
+  entered for 2024. New tests: test_tax_year_2024 and test_small_business_limit_by_year (test_form1065_interest),
+  test_binding_limit_2024 (hand-checked: ATI 125,000, allowed 37,500). Changed tests: both 2024 refusal tests now
+  use aar_imputed_underpayment.
+- AAR imputed underpayment (Form 1065 line 26) for 2024: the 2024 Form 1065 line 26 and i1065 (2024) text match 2025,
+  and the IU follows the regulations (reviewed years 2018-2025), so it's open for 2024. A 2024 case was added to
+  test_iu_interest_and_penalties; both 2024 refusal tests now use form3800_part3.
+- AMT asset list (post-1986 depreciation adjustment) for 2024: the i1065 (2024) line 17a text matches 2025's; both
+  returns pass the return year to amt_depreciation.post1986_adjustment. New test test_asset_list_2024 (hand-checked
+  from Pub. 946 Tables A-1 and A-14: 3,200.00 - 2,550.00 = 650.00).

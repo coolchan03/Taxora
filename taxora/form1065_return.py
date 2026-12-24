@@ -466,7 +466,7 @@ def _attachments(q, sched_b, tax_year=2025):
     return out
 
 
-def amt_depreciation_assets(q, form, line):
+def amt_depreciation_assets(q, form, line, tax_year=2025):
     """Optional reviewed asset list for the post-1986 depreciation adjustment (Form 1065 line 17a,
     Form 1120-S line 15a), figured by taxora.amt_depreciation."""
     if "amt_depreciation_assets" not in q:
@@ -481,8 +481,9 @@ def amt_depreciation_assets(q, form, line):
             "The asset list for the post-1986 depreciation adjustment must be reviewed.",
             "Review the asset list and set reviewed to true.")
     try:
+        # The 2024 i1065 line 17a and i1120-S line 15a text is the same as 2025's (compared 2026-12-24).
         return amt_depreciation_module.post1986_adjustment(given["assets"], short_year=given["short_year"],
-                                                           disposals=given["disposals"])
+                                                           disposals=given["disposals"], tax_year=tax_year)
     except ValueError as e:
         raise guided(form, line, str(e), "Correct the asset this message names, or leave the asset list out.") from None
 
@@ -1255,8 +1256,8 @@ def build(q, *, tax_year=2025):
         # haven't been checked against the 2024 ones, so a 2024 return refuses them rather than apply 2025 rules.
         blocked = sorted(set(q) & {"form4562_amortization",
                                    "header_print",
-                                   "form_8990", "aar_imputed_underpayment", "form3800_part3",
-                                   "other_taxes_statement", "amt_depreciation_assets"})
+                                   "form3800_part3",
+                                   "other_taxes_statement"})
         if blocked:
             raise guided("Form 1065", "tax year",
                 "Tax year 2024 does not support these 2025-pinned inputs: " + ", ".join(blocked)
@@ -1522,7 +1523,7 @@ def build(q, *, tax_year=2025):
     amt_given = _entered(q, "amt_depreciation", partners, ("17A",), signed=True)
     if amt_given:
         se_totals["17a"] = sum((amt_given[p]["17A"] for p in amt_given), ZERO)
-    amt_assets = amt_depreciation_assets(q, "Schedule K (Form 1065)", "17a")
+    amt_assets = amt_depreciation_assets(q, "Schedule K (Form 1065)", "17a", tax_year)
     amt_entered = sum((amt_given[p]["17A"] for p in amt_given), ZERO) if amt_given is not None else None
     if amt_assets is not None and amt_given is not None and amt_entered != amt_assets["adjustment"]:
         raise guided("Schedule K (Form 1065)", "17a",
@@ -1558,7 +1559,7 @@ def build(q, *, tax_year=2025):
         form8990 = form1065_interest.figure(
             q["form_8990"], analysis_line1=net_income["line1"], k4c=k_values["4c"] or ZERO,
             page1_line15=page1_values["15"], k13e_code_k=money(str(_flat_codes(q).get("13e", {}).get("K", "0"))),
-            partners=partners, line11_default=page1_values["16c"] + page1_values["17"])
+            partners=partners, line11_default=page1_values["16c"] + page1_values["17"], tax_year=tax_year)
 
     open_items = list(notes) + page1_open + _line4_routing(q, page1_inputs)
     prep = check_preparer(q["preparer"]) if "preparer" in q else None

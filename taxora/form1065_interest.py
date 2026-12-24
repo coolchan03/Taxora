@@ -54,7 +54,7 @@ def _amount(value, label):
     return v
 
 
-def figure(raw, *, analysis_line1, k4c, page1_line15, k13e_code_k, partners, line11_default):
+def figure(raw, *, analysis_line1, k4c, page1_line15, k13e_code_k, partners, line11_default, tax_year=2025):
     """Returns the Form 8990 detail with each partner's box 13 code K and box 20 codes AE and AF."""
     if type(raw) is not dict or set(raw) != KEYS:
         _fail("inputs", "form_8990 needs exactly: " + ", ".join(sorted(KEYS)) + ".", "Give those keys.")
@@ -73,11 +73,12 @@ def figure(raw, *, analysis_line1, k4c, page1_line15, k13e_code_k, partners, lin
     adj["8"] = f"{bie + fp:.2f}"
     adj["18"] = f"{bii:.2f}"
     if "11" not in adj:
-        adj["11"] = f"{money(str(line11_default)):.2f}"
+        # Line 11 is reserved on the 2024 form (Rev. December 2022), so it defaults to zero for 2024.
+        adj["11"] = f"{money(str(line11_default)):.2f}" if tax_year == 2025 else "0.00"
     try:
         figured = form8990(current_bie=f"{bie:.2f}", carryforward="0.00", taxable_income=f"{line6:.2f}",
                            avg_gross_receipts=raw["avg_gross_receipts"], bii=f"{bii:.2f}", floor_plan=f"{fp:.2f}",
-                           adjustments=adj, tax_shelter=raw["tax_shelter"], entity_type="partnership")
+                           adjustments=adj, tax_shelter=raw["tax_shelter"], tax_year=tax_year, entity_type="partnership")
     except ValueError as exc:
         _fail("Part I", f"Form 8990: {exc}", "Correct the form_8990 input named in the message.")
     lines = figured["lines"]

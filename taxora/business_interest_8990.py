@@ -9,6 +9,14 @@ and partnership-excess-interest conditions are explicit reviewed inputs. Lines 7
 and 17-20 (reductions) are explicit positive amounts. Pass-through schedule detail is computed
 in the companion module; specialized CFC elections, allocations, and exceptional carryforward
 adjustments remain outside this bounded review workpaper.
+
+Tax year 2024 (``tax_year=2024``, added 2026-12-24) files Form 8990 (Rev. December 2022) with its
+Rev. December 2022 instructions (irs-prior f8990--2022.pdf and i8990--2022.pdf, pinned in the niche
+manifest as f8990--rev12-2022.pdf and i8990--rev12-2022.pdf): every line is the same except line 11,
+"Reserved for future use" ("For tax years beginning after 2021, the computation for ATI is computed
+with the deductions for depreciation, amortization, or depletion"), so line 11 must be zero; the
+small business gross receipts test is $30 million for 2024 (2024 Instructions for Forms 1065 and
+1120-S, "average annual gross receipts of $30 million or less for the 3 prior tax years").
 """
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 from taxora.money import money
@@ -16,6 +24,7 @@ from taxora.money import arithmetic_context
 from taxora.source_registry import require_verified
 
 SMALL_BUSINESS_LIMIT = Decimal("31000000")
+SMALL_BUSINESS_LIMITS = {2024: Decimal("30000000"), 2025: SMALL_BUSINESS_LIMIT}
 APPLICABLE_PERCENTAGE = Decimal("0.30")
 
 
@@ -34,7 +43,9 @@ REDUCTION_LINES = ("17", "18", "19", "20")
 def form8990(*, current_bie, carryforward, taxable_income, avg_gross_receipts, bii, floor_plan,
              adjustments, partner_excess_bie="0.00", tax_shelter,
              has_partner_excess_business_interest_expense=False, entity_type="nonpartnership",
-             pass_through_bii="0.00") -> dict:
+             pass_through_bii="0.00", tax_year=2025) -> dict:
+    if type(tax_year) is not int or tax_year not in SMALL_BUSINESS_LIMITS:
+        raise Form8990Error("Form 8990 is built for tax years 2024 (Rev. December 2022) and 2025 (Rev. December 2025).")
     if type(adjustments) is not dict:
         raise Form8990Error("Form 8990 adjustments must be a line-keyed mapping.")
     if type(tax_shelter) is not bool:
@@ -50,6 +61,9 @@ def form8990(*, current_bie, carryforward, taxable_income, avg_gross_receipts, b
             raise Form8990Error(f"Form 8990 line {k} is not an adjustment line.")
         if money(v) < 0:
             raise Form8990Error(f"Form 8990 line {k} must be entered as a positive amount.")
+        if tax_year == 2024 and k == "11" and money(v) != 0:
+            raise Form8990Error("Form 8990 (Rev. December 2022) line 11 is reserved for 2024: depreciation, "
+                                "amortization and depletion aren't added back to adjusted taxable income.")
     bie = money(current_bie)
     cf = money(carryforward)
     partner_bie = money(partner_excess_bie)
@@ -84,7 +98,7 @@ def form8990(*, current_bie, carryforward, taxable_income, avg_gross_receipts, b
     line27 = line25
     line28 = fp
     line29 = line26 + line27 + line28
-    small = (avg <= SMALL_BUSINESS_LIMIT and not tax_shelter
+    small = (avg <= SMALL_BUSINESS_LIMITS[tax_year] and not tax_shelter
              and not has_partner_excess_business_interest_expense)
     if small:
         line30 = line5
@@ -105,4 +119,5 @@ def form8990(*, current_bie, carryforward, taxable_income, avg_gross_receipts, b
             "line5": f(line5), "line6": f(line6), "line16": f(line16), "line21": f(line21),
             "line22": f(line22), "line23": f(line23), "line24": f(line24), "line25": f(line25),
             "line26": f(line26), "line27": f(line27), "line28": f(line28), "line29": f(line29),
-            "line30": f(line30), "line31": f(line31), "small_business": small}
+            "line30": f(line30), "line31": f(line31), "small_business": small, "tax_year": tax_year,
+            "revision": "Rev. December 2025" if tax_year == 2025 else "Rev. December 2022"}

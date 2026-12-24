@@ -136,9 +136,7 @@ def build(q, *, tax_year=2025):
         # These inputs follow 2025 forms, instructions or revisions and haven't been checked against 2024's.
         # Schedule M-3 (Form 1120-S) and Form 8916-A (Rev. December 2019 and Rev. November 2019) and
         # Form 8996 (Rev. December 2021) are the revisions for 2024 as well, so they aren't in this list.
-        blocked = sorted(set(q) & {"form_8990",
-                                   "form3800_part3", "form_4136", "form_2220",
-                                   "amt_depreciation_assets"})
+        blocked = sorted(set(q) & {"form3800_part3", "form_4136", "form_2220"})
         if blocked:
             raise guided("Form 1120-S", "tax year",
                 "Tax year 2024 does not support these 2025-pinned inputs: " + ", ".join(blocked)
@@ -362,7 +360,7 @@ def build(q, *, tax_year=2025):
 
     if part3_4797 is not None:
         check_line_8c(k["8c"], part3_4797)
-    amt_assets = amt_depreciation_assets(q, "Schedule K (Form 1120-S)", "15a")
+    amt_assets = amt_depreciation_assets(q, "Schedule K (Form 1120-S)", "15a", tax_year)
     if amt_assets is not None and k["15a"] != amt_assets["adjustment"]:
         raise guided("Schedule K (Form 1120-S)", "15a",
             f"Line 15a from the allocation is {k['15a']}, but the asset list figures {amt_assets['adjustment']} "
@@ -376,7 +374,7 @@ def build(q, *, tax_year=2025):
             form8990 = form1120s_interest.limit(q["form_8990"], full_page=page1_full, k18_final=k18,
                                                 line22_final=candidates["1"],
                                                 line11_default=money(str(page1_inputs["depreciation"]))
-                                                + money(str(page1_inputs["depletion"])))
+                                                + money(str(page1_inputs["depletion"])), tax_year=tax_year)
         except (TypeError, ValueError) as exc:
             raise guided("Form 8990", "Part I", f"Form 8990: {exc}",
                 "Correct the form_8990 input named in the message.") from None

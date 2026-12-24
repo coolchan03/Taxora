@@ -69,7 +69,7 @@ def check(raw):
     return bie + fp + excepted
 
 
-def limit(raw, *, full_page, k18_final, line22_final, line11_default):
+def limit(raw, *, full_page, k18_final, line22_final, line11_default, tax_year=2025):
     """full_page: page 1 figured with all of this year's interest on line 13. k18_final and
     line22_final: final Schedule K line 18 and page 1 line 22 (the allocation's line 1).
     line11_default: page 1 lines 14 and 15, used for Form 8990 line 11 unless it's entered.
@@ -85,10 +85,11 @@ def limit(raw, *, full_page, k18_final, line22_final, line11_default):
     adj["8"] = f"{bie + fp:.2f}"
     adj["18"] = f"{bii:.2f}"
     if "11" not in adj:
-        adj["11"] = f"{money(str(line11_default)):.2f}"
+        # Line 11 is reserved on the 2024 form (Rev. December 2022), so it defaults to zero for 2024.
+        adj["11"] = f"{money(str(line11_default)):.2f}" if tax_year == 2025 else "0.00"
     figured = form8990(current_bie=f"{bie:.2f}", carryforward=f"{cf:.2f}", taxable_income=f"{line6:.2f}",
                        avg_gross_receipts=raw["avg_gross_receipts"], bii=f"{bii:.2f}", floor_plan=f"{fp:.2f}",
-                       adjustments=adj, tax_shelter=raw["tax_shelter"], entity_type="s_corporation")
+                       adjustments=adj, tax_shelter=raw["tax_shelter"], tax_year=tax_year, entity_type="s_corporation")
     lines = figured["lines"]
     part3 = part3_s_corp(line1=lines["1"], line2=lines["2"], line3=lines["3"], line4=lines["4"],
                          line5=lines["5"], line22=lines["22"], line25=lines["25"], line26=lines["26"])

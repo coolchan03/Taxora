@@ -27,6 +27,26 @@ class InTheReturn(unittest.TestCase):
         self.assertEqual(r["k1_box20_163j"]["A"]["AE"], D("40500.00"))
         self.assertEqual(r["schedule_k_13e_code_k"], D("0.00"))
 
+    def test_tax_year_2024(self):
+        # Form 8990 (Rev. December 2022) for 2024: line 11 is reserved, so the line 11 default (page 1 lines 16c
+        # and 17) isn't added; with none here the result matches 2025. The small business test is $30 million.
+        q = return_input()
+        q["form_8990"] = form8990()
+        r = build(q, tax_year=2024)["forms"]["form_8990"]
+        self.assertEqual((r["part_ii"]["36"], r["lines"]["11"], r["revision"]), (D("81000.00"), "0.00",
+                                                                                 "Rev. December 2022"))
+        q["form_8990"] = form8990(adjustments={"11": "500.00"})
+        with self.assertRaisesRegex(WorkpaperError, "line 11 is reserved"):
+            build(q, tax_year=2024)
+
+    def test_small_business_limit_by_year(self):
+        from taxora.business_interest_8990 import form8990 as f8990
+        kw = dict(current_bie="100", carryforward="0", taxable_income="0", bii="0", floor_plan="0", adjustments={},
+                  tax_shelter=False)
+        self.assertTrue(f8990(avg_gross_receipts="30500000", **kw)["small_business"])          # 2025: $31 million
+        self.assertFalse(f8990(avg_gross_receipts="30500000", tax_year=2024, **kw)["small_business"])
+        self.assertTrue(f8990(avg_gross_receipts="30000000", tax_year=2024, **kw)["small_business"])
+
     def test_refusals(self):
         q = return_input()
         q["form_8990"] = form8990(partners={"A": {"AE": "40000.00", "AF": "0.00"}, "B": {"AE": "40500.00", "AF": "0.00"}})
