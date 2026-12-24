@@ -757,7 +757,10 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     the natural business year 25-percent test and the ownership tax year (Rev. Proc. 2006-46, sections
     5.07 and 5.08). Not built: moving a deadline that falls on a weekend or holiday (section 7503), the
     QSST election deadline (Regulations 1.1361-1(j)(6)), the annual business cycle and seasonal tests,
-    and Form 8716 / Form 8752 for a section 444 election.
+    and Form 8716 itself. Form 8752 (Rev. December 2025, `taxora/form8752.py`) figures the section 7519
+    required payment or refund (lines 1-12a, line 3 rounded to a tenth of a percent and the short-year ratio
+    to 3 places, the least precision the instructions allow) and the Form 8716 filing deadline; line 1's net
+    income is entered (the instructions tie it to the 2024 Analysis line 1 or Schedule K line 18).
 
 S-2. **Partnership niche items (checklist 5.4, 5.6, 5.7): stopped partway on 2026-12-17.** Alex
     asked to merge the personal work and do the niche items, then asked to save everything and stop.
