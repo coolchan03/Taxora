@@ -99,13 +99,16 @@ def _ceil10(n):
 
 def ira_deduction(filing_status, line3_total_income, line4_adjustments, you, spouse=None, *,
                   earned_wages, earned_self_employment, mfs_lived_apart=False,
-                  pub590a_case=False, year=2025):
+                  pub590a_case=False, form2555_lines_45_50=None, year=2025):
     """IRA Deduction Worksheet (Schedule 1, line 20), 2024 or 2025.
 
     `you`/`spouse`: dict(covered=bool, age_50=bool, contribution=str). A spouse column only on
     a joint return. For married filing separately, `you["spouse_covered"]` says whether the
     spouse was covered; if so, you are treated as covered unless you lived apart all year.
     Line 4 is Schedule 1 lines 11 through 19a plus 23 and 25. Line 9 may be negative (enters 0).
+    form2555_lines_45_50 (2025): with Form 2555 the modified AGI is Pub. 590-A (2025) Worksheet 1-1,
+    which adds Form 2555 lines 45 and 50 to AGI figured without line 20 (line 5 here); the phaseout is
+    then the same. Forms 8815 and 8839 (pub590a_case) stay refused.
     """
     y = _year(year)
     _need(filing_status in STATUSES, "Unsupported filing status.")
@@ -133,6 +136,11 @@ def ira_deduction(filing_status, line3_total_income, line4_adjustments, you, spo
         l4 = cents(line4_adjustments)
         l5 = l3 - l4
         w.update({"3": usd(l3), "4": usd(l4), "5": usd(l5)})
+        if form2555_lines_45_50 is not None:
+            _need(year == 2025, "The IRA deduction with Form 2555 is built for 2025 only.")
+            fe = cents(form2555_lines_45_50)
+            l5 += fe
+            w.update({"pub590a_1-1_line3_4": usd(fe), "5": usd(l5)})
         for k, _ in people:
             if filing_status in ("single", "hoh") or (filing_status == "mfs" and mfs_lived_apart):
                 l2 = y["ira_single"]
@@ -179,10 +187,14 @@ def ira_deduction(filing_status, line3_total_income, line4_adjustments, you, spo
 
 
 def student_loan_interest(filing_status, interest_paid, line2_total_income, line3_adjustments, *,
-                          claimed_as_dependent=False, foreign_or_puerto_rico_exclusion=False, year=2025):
+                          claimed_as_dependent=False, foreign_or_puerto_rico_exclusion=False,
+                          form2555_8d_24j=None, year=2025):
     """Student Loan Interest Deduction Worksheet (Schedule 1, line 21), 2024 or 2025.
     Line 3 is Schedule 1 lines 11 through 20 plus 23 and 25. Line 7 is rounded to three
-    places, half up ("at least three places" in the instructions)."""
+    places, half up ("at least three places" in the instructions).
+    form2555_8d_24j (2025): with Form 2555 this is Pub. 970 (2025) Worksheet 4-1, whose modified AGI
+    adds Schedule 1 line 8d (as a positive amount) and line 24j to line 4; its lines 10-14 are the
+    same steps. Excluded Puerto Rico or American Samoa income stays refused."""
     y = _year(year)
     _need(filing_status != "mfs", "Married filing separately can't take the student loan interest deduction.")
     _need(not claimed_as_dependent, "Someone claimed as a dependent can't take this deduction.")
@@ -192,8 +204,14 @@ def student_loan_interest(filing_status, interest_paid, line2_total_income, line
     l2 = cents(line2_total_income, True)
     l3 = cents(line3_adjustments)
     l4 = l2 - l3
+    w0 = {}
+    if form2555_8d_24j is not None:
+        _need(year == 2025, "The student loan interest deduction with Form 2555 is built for 2025 only.")
+        fe = cents(form2555_8d_24j)
+        l4 += fe
+        w0 = {"pub970_4-1_lines5_6": usd(fe), "pub970_4-1_line9": usd(l4)}
     l5 = y["sli_start"][filing_status]
-    w = {"1": usd(l1), "2": usd(l2), "3": usd(l3), "4": usd(l4), "5": usd(l5)}
+    w = {"1": usd(l1), "2": usd(l2), "3": usd(l3), "4": usd(l4), "5": usd(l5), **w0}
     if l4 > l5:
         l6 = l4 - l5
         l7_thousandths = min(1000, rate(l6, 1000, y["sli_range"][filing_status]))
@@ -248,13 +266,15 @@ def schedule1(filing_status, part1, part2, *, form1040_other_income="0", se_line
         l["17"] = se_health_insurance(se_health["premiums"], se_health["business_earned_income"],
                                       form7206_case=se_health.get("form7206_case", False))
     l["25"] = sum(l[k] for k in PART2 if k.startswith("24"))
+    fe_2555 = l.get("8d", 0) + l.get("24j", 0)     # Form 2555 lines 45 and 50
     if ira is not None:
         _need(type(ira) is dict, "ira must be a mapping.")
         line4 = sum(l[k] for k in ("11", "12", "13", "14", "15", "16", "17", "18", "19a", "23", "25"))
         l["20"], worksheets["ira"] = ira_deduction(
             filing_status, usd(line9_1040), usd(line4), ira["you"], ira.get("spouse"),
             earned_wages=ira["earned_wages"], earned_self_employment=ira["earned_self_employment"],
-            mfs_lived_apart=ira.get("mfs_lived_apart", False), pub590a_case=ira.get("pub590a_case", False), year=year)
+            mfs_lived_apart=ira.get("mfs_lived_apart", False), pub590a_case=ira.get("pub590a_case", False),
+            form2555_lines_45_50=usd(fe_2555) if fe_2555 else None, year=year)
     if student_loan is not None:
         _need(type(student_loan) is dict, "student_loan must be a mapping.")
         line3 = sum(l[k] for k in ("11", "12", "13", "14", "15", "16", "17", "18", "19a", "20", "23", "25"))
@@ -262,7 +282,7 @@ def schedule1(filing_status, part1, part2, *, form1040_other_income="0", se_line
             filing_status, student_loan["interest_paid"], usd(line9_1040), usd(line3),
             claimed_as_dependent=student_loan.get("claimed_as_dependent", False),
             foreign_or_puerto_rico_exclusion=student_loan.get("foreign_or_puerto_rico_exclusion", False),
-            year=year)
+            form2555_8d_24j=usd(fe_2555) if fe_2555 else None, year=year)
     _need(filing_status != "mfs" or not l["21"], "Married filing separately can't deduct student loan interest.")
     l["26"] = sum(l[k] for k in ("11", "12", "13", "14", "15", "16", "17", "18", "19a", "20", "21", "23")) + l["25"]
     return {"lines": {k: usd(v) for k, v in l.items()},
