@@ -152,8 +152,11 @@ from that text with tests.
     (`tests/test_form1120h_ats.py`): lines 8 through 25 match. That scenario leaves items B to D
     blank, so the review path refuses it on the 60% gross income test, as it should.
 14. **Form 1065 line 21 (other deductions) statement.** Items are the preparer's reviewed
-    list (`taxora/form1065_other_deductions.py`); the 2025 instruction list for line 21 was not
-    read here, so nothing checks that each item belongs on line 21 beyond the reviewed answers.
+    list (`taxora/form1065_other_deductions.py`). The 2025 i1065 line 21 list was read on
+    2026-12-24: an item may now carry an optional `kind`; the instruction's examples are accepted
+    and the items it bars (government fines, expenses for tax-exempt income, NOLs, political and
+    lobbying costs, section 162(q) settlements, entertainment) are refused with its direction. An
+    item without `kind` is still only the preparer's answer, and the 50% meals limit isn't figured.
 15. **"Form 4562 not required" for line 16a** is the preparer's reviewed answer. Since
     2026-12-24 it can be backed by the 2025 i4562 Who Must File items (`depreciation.who_must_file`,
     five yes/no answers; any yes refuses "not required"). The plain `{"form4562_required": false}`
