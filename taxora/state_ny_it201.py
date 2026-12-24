@@ -16,7 +16,8 @@ Entered, not computed: federal AGI (line 19), 20-23, 25-31, itemized deduction, 
 as it112r, state_ny_it112r), 42, 45, 50, 51, 53, 54e,
 55-57, 59, 60, 63-68, 70-75, 81-82. A range (20-23, 25-31, 55-57, 63-68, 70-71, 81-82) takes one total or each line
 ("63=500, 65=200"). Computed elsewhere: 34 state_ny_it196; 50, 54a-57 state_ny_city_taxes; 63, 65, 70 state_ny_credits;
-64 state_ny_it216; 67 from Form IT-214 when given as it214 (state_ny_it214); 65 or 66 from Form IT-209 when given as it209 (state_ny_it209); 81 from Form IT-2105.9 when
+64 state_ny_it216; 67 from Form IT-214 when given as it214 (state_ny_it214); 68 from Form IT-272 when
+given as it272 (state_ny_it272); 65 or 66 from Form IT-209 when given as it209 (state_ny_it209); 81 from Form IT-2105.9 when
 given as it2105_9 (state_ny_it2105_9); IT-201-ATT is entered as lines 42, 45, 51, 53, 71.
 """
 from decimal import Decimal, ROUND_HALF_UP
@@ -213,7 +214,7 @@ def compute_it201(*, filing_status, federal_agi=None, federal_income=None, addit
                   nyc_credits="0", mctmt="0", yonkers="0", use_tax="0", contributions="0",
                   refundable_credits="0", nyc_credits_refundable="0", state_withholding="0", nyc_withholding="0",
                   yonkers_withholding="0", estimated_payments="0", apply_to_estimates="0", penalties="0",
-                  part_year_or_nonresident=False, it209=None, it2105_9=None, it112r=None, it214=None, reviewed=False):
+                  part_year_or_nonresident=False, it209=None, it2105_9=None, it112r=None, it214=None, it272=None, reviewed=False):
     require_state_package("NY")
     gate_inputs(_P, reviewed, part_year_or_nonresident)
     status(_P, filing_status, STATUSES)
@@ -293,6 +294,18 @@ def compute_it201(*, filing_status, federal_agi=None, federal_income=None, addit
                                    claimed_as_dependent=bool(claimed_dependent), reviewed=True, **given)
         l["67"] = l["it214"]["20"]
         l["63-68"] += l["67"]
+    if it272 is not None:
+        # Form IT-272 line 5 or 7 goes to line 68 unless the itemized deduction is elected (IT-272, 2025).
+        from taxora.state_ny_it272 import compute_it272
+        given = dict(it272)
+        if {"claimed_as_dependent", "full_year_resident", "filing_status", "ny_agi", "reviewed"} & set(given):
+            raise ValueError(f"{_P}: Form IT-272 takes the filing status, line 33 and the dependent answer from Form IT-201.")
+        if "68" in l or (refundable_credits not in (None, "", "0", 0) and not isinstance(refundable_credits, dict)):
+            raise ValueError(f"{_P} line 68 comes from Form IT-272; give the other refundable credits line by line.")
+        l["it272"] = compute_it272(claimed_as_dependent=bool(claimed_dependent), full_year_resident=True,
+                                   filing_status=filing_status, ny_agi=str(l["33"]), reviewed=True, **given)
+        l["68"] = l["it272"]["credit"]
+        l["63-68"] += l["68"]
     l["69"] = l["69a"] = ZERO
     if nyc_resident and not claimed_dependent:
         if l["19"] <= 250000:
@@ -328,7 +341,7 @@ def compute_it201(*, filing_status, federal_agi=None, federal_income=None, addit
     return l
 
 
-from taxora.entry_state_tables import record as _record, tuples as _tuples  # noqa: E402
+from taxora.entry_state_tables import record as _record, rows as _rows, tuples as _tuples  # noqa: E402
 from taxora.state_ny_it209 import ELIGIBILITY as _ELIGIBLE  # noqa: E402
 
 _COLS4 = _record(("a", "Column A"), ("b", "Column B"), ("c", "Column C"), ("d", "Column D"))
@@ -342,6 +355,14 @@ ENTRY_TABLES = {**globals().get("ENTRY_TABLES", {}), "it112r": _IT112R,
                      ("rent_paid", "Line 11: rent paid"), ("rent_includes", "Line 12: what the rent includes"),
                      ("months_rented", "Line 13: months rent was paid", "count"),
                      ("property_taxes", "Line 15: real property taxes paid"), ("special_assessments", "Line 16: special assessments")),
+    "it272": _record(("students", "IT-272 Part 1: eligible students", _rows(
+                         ("expenses", "H: qualified tuition, net of scholarships and aid"),
+                         ("undergraduate", "G: undergraduate tuition", "bool"),
+                         ("filer_or_spouse", "The student is you or your spouse", "bool"),
+                         ("dependent_on_this_return", "D: claimed as a dependent on this return", "bool"))),
+                     ("elect_itemized", "Line 8: elect the itemized deduction instead", "bool"),
+                     ("it196_line45", "IT-196 line 45 (Worksheet 1 line 3)"),
+                     ("it196_line47", "IT-196 line 47 (Worksheet 1 line 2)")),
     "it209": _record(("earned_income", "IT-209 line 16: earned income"), ("investment_income", "Investment income"),
                      ("eligibility", "IT-209 Part 1 (each must be yes)", _record(*((k, k.replace("_", " ").capitalize(), "bool") for k in _ELIGIBLE))),
                      ("form_2555", "Filing federal Form 2555", "bool"), ("mfs_separated", "Married filing separately: lived apart", "bool"),
