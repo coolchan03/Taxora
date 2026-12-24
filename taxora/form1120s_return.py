@@ -33,12 +33,13 @@ from taxora import form4562_amortization, form4797_part3
 from taxora.form1125e import THRESHOLD as RECEIPTS_1125E, total_receipts_1120s
 from taxora.individual_payroll import WorkpaperError, digest, usd, guided
 from taxora.money import money
+from taxora import form1120s_interest
 from taxora.scorp_allocation import ALL_LINES as ALLOCATED, _allocate, _weights, calculate
 
 ZERO = Decimal("0.00")
 ROOT = {"header", "page1", "allocation", "schedule_k_other_lines", "schedule_l", "schedule_m1",
         "schedule_m2", "shareholders"}
-OPTIONAL = {"whole_dollars", "coded_items", "sources", "schedule_b", "k2k3",
+OPTIONAL = {"whole_dollars", "coded_items", "sources", "schedule_b", "k2k3", "form_8990",
             "form4562_amortization", "form4797_part3"}
 OTHER_LINES = ("3a", "3b", "17c")
 SIGNED_OTHER = {"3a"}
@@ -217,12 +218,29 @@ def build(q, *, tax_year=2025):
             raise guided("Form 1120-S", "supporting forms",
                 f"Form 1120-S supporting forms: {exc}",
                 "Correct the sources entry named in the message.") from None
-    try:
-        page1 = compute_page1(tax_year=tax_year, **page1_inputs)
-    except (TypeError, ValueError) as exc:
-        raise guided("Form 1120-S", "page 1",
-            f"Form 1120-S page 1: {exc}",
-            "Correct the page1 input named in the message.") from None
+    def run_page(inputs):
+        try:
+            return compute_page1(tax_year=tax_year, **inputs)
+        except (TypeError, ValueError) as exc:
+            raise guided("Form 1120-S", "page 1",
+                f"Form 1120-S page 1: {exc}",
+                "Correct the page1 input named in the message.") from None
+
+    form8990 = None
+    if "form_8990" in q:
+        if "interest" in page1_inputs:
+            raise guided("Form 1120-S", "13",
+                "Line 13 interest is figured from form_8990; don't enter interest too.",
+                "Remove interest from the page1 inputs, or remove form_8990 if line 13 should be entered directly.")
+        try:
+            full_interest = form1120s_interest.check(q["form_8990"])
+        except (TypeError, ValueError) as exc:
+            raise guided("Form 8990", "Part I", f"Form 8990: {exc}",
+                "Correct the form_8990 input named in the message.") from None
+        page1_full = run_page(dict(page1_inputs, interest=f"{full_interest:.2f}"))
+        page1 = None
+    else:
+        page1 = run_page(page1_inputs)
 
     alloc = _part(q, "allocation")
     if set(alloc) != {"workpaper", "digest"}:
@@ -237,7 +255,7 @@ def build(q, *, tax_year=2025):
             f"The shareholder allocation doesn't reconcile: {', '.join(bad)}.",
             "Correct the fields named in the message in the allocation workpaper and recompute its digest.")
     candidates = {line: _money(f"allocation line {line}", v) for line, v in result["schedule_k_candidates"].items()}
-    if candidates["1"] != page1["22"]:
+    if page1 is not None and candidates["1"] != page1["22"]:
         raise guided("Schedule K (Form 1120-S)", "1",
             "Schedule K line 1 (the allocation's line 1) does not equal page 1 line 22.",
             "Make the allocation workpaper's line 1 equal page 1 line 22, or correct the page1 inputs.")
@@ -279,6 +297,22 @@ def build(q, *, tax_year=2025):
     k18 = schedule_k_1120s({line: format(k[line], ".2f") for line in
                             ("1", "2", "3a", "3b", "4", "5a", "6", "7", "8a", "9", "10",
                              "11", "12a", "12b", "12c", "12d", "12e", "16f")})["18"]
+    if "form_8990" in q:
+        try:
+            form8990 = form1120s_interest.limit(q["form_8990"], full_page=page1_full, k18_final=k18,
+                                                line22_final=candidates["1"],
+                                                line11_default=money(str(page1_inputs["depreciation"]))
+                                                + money(str(page1_inputs["depletion"])))
+        except (TypeError, ValueError) as exc:
+            raise guided("Form 8990", "Part I", f"Form 8990: {exc}",
+                "Correct the form_8990 input named in the message.") from None
+        page1_inputs = dict(page1_inputs, interest=f"{form8990['line13']:.2f}")
+        page1 = run_page(page1_inputs)
+        if candidates["1"] != page1["22"]:
+            raise guided("Schedule K (Form 1120-S)", "1",
+                f"Schedule K line 1 (the allocation's line 1) does not equal page 1 line 22 ({page1['22']}) "
+                f"after the Form 8990 limit (line 13 interest {form8990['line13']:.2f}).",
+                "Make the allocation workpaper's line 1 equal page 1 line 22 with the limited interest.")
     m1_inputs = _part(q, "schedule_m1")
     try:
         m1 = m1_reconcile(**m1_inputs)
@@ -364,6 +398,8 @@ def build(q, *, tax_year=2025):
             q["schedule_b"], shareholder_kinds=[k1_parts[pid]["F3"] for pid in owners],
             total_receipts=receipts, total_assets=header_items["F"],
             end_shares=next(iter(k1_parts.values()))["D"]["ending"], tax_year=tax_year)
+        if form8990 is not None:
+            b_open = [item for item in b_open if "Form 8990" not in item]
         open_items.extend(b_open)
         if sched_b["11"] and k["2"] != ZERO:
             open_items.append("Schedule B question 11 is Yes without the Form 8825 lines 2, 21 and 22a income, "
@@ -421,9 +457,24 @@ def build(q, *, tax_year=2025):
         "k1_parts": k1_parts, "schedule_b": sched_b, "k2k3": k2k3,
         "allocation_digest": digest(workpaper), "text": text, "sources": sources,
         "total_receipts": receipts,
-        "form4562_amortization": extras, "form4797_part3": part3_4797,
+        "form4562_amortization": extras, "form4797_part3": part3_4797, "form_8990": form8990,
+        "k1_box17_163j": _box17_163j(form8990, weights, owners),
         "whole_dollars": whole, "can_file": False,
     }
+
+
+def _box17_163j(form8990, weights, owners):
+    """Schedule K-1 box 17 codes AA and AB: each shareholder's pro rata share of Form 8990 Part III
+    lines 41 and 42 (i8990 Part III; 2025 i1120s box 17), by the allocation's daily weights."""
+    if form8990 is None:
+        return None
+    out = {pid: {} for pid in owners}
+    for code, amount in form8990["schedule_k_17"].items():
+        if amount == ZERO:
+            continue
+        for pid, cents in _allocate(_cents(amount), weights).items():
+            out[pid][code] = usd(cents)
+    return out
 
 
 def _coded_items(raw, k):
