@@ -159,9 +159,6 @@ class Form8827Tests(unittest.TestCase):
             sj(form_8827=dict(good, section_383_384=True))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class SpecifiedCreditsTests(unittest.TestCase):
     """Form 3800 Part II lines 30, 34 and 37 from specified credits (f3800--2025.pdf Part II;
@@ -195,3 +192,11 @@ class SpecifiedCreditsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             schedule_j(taxable_income="1000000.00", form_3800={
                 "part1_line6": "0", "specified_credits": {"current": [{"line": "1a", "amount": "1"}]}})
+        with self.assertRaises(ValueError):
+            schedule_j(taxable_income="1000000.00", form_3800={
+                "part1_line6": "0", "line35": "5000",
+                "specified_credits": {"current": [{"line": "4a", "amount": "100"}]}})
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -80,6 +80,13 @@ def part5(*, kind, line27b, part1_line12b, line2, line4, credits, line8, reviewe
             raise ValueError("Form 990-PF Part V line 8 is figured from Form 2220; don't enter it too.")
         if type(form_2220) is not dict or {"filer", "line_1_total_tax"} & set(form_2220):
             raise ValueError("Form 2220 inputs for Form 990-PF leave out filer and line_1_total_tax.")
+        paid = sum((money(p["amount"] if isinstance(p.get("amount"), str) else str(p.get("amount")))
+                    for p in form_2220.get("payments") or []), ZERO)
+        if paid != money(str(credits.get("6a"))):
+            raise ValueError("Form 2220 payments must add up to Part V line 6a (2025 estimated tax "
+                             "payments and the 2024 overpayment credited).")
+        if money(str(form_2220.get("line_2c", "0"))) != ZERO:
+            raise ValueError("Form 990-PF has no fuels credit; Form 2220 line 2c must be 0.")
         f2220 = form2220({**form_2220, "filer": "990-PF", "line_1_total_tax": f"{l5:.2f}"})
         l8 = f2220["penalty"]
     owed = l5 + l8

@@ -19,7 +19,8 @@ class Part5Tests(unittest.TestCase):
     def test_form2220_penalty_feeds_line_8(self):
         # Line 5 1,390.00 is Form 2220 line 1; installments 347.50, first due May 15 (990-PF).
         # December 15 is unpaid until May 15, 2026: 16 days at 7% = 1.07, 90 days at 7% = 6.00,
-        # 45 days at 6% = 2.57; line 8 = 9.64. Line 9 = 1,390 + 9.64 - 1,042.50 = 357.14.
+        # 45 days at 6% = 2.57; line 8 = 9.64. Line 6a is the three payments, 1,042.50; line 9 =
+        # 1,390 + 9.64 - 1,042.50 = 357.14.
         f2220 = {"tax_year_begins": "2025-01-01", "tax_year_ends": "2025-12-31", "camt": "0",
                  "section_338_tax": "0", "line_2a": "0", "line_2b": "0", "line_2c": "0",
                  "prior_year": None, "large_corporation": False,
@@ -31,6 +32,8 @@ class Part5Tests(unittest.TestCase):
                          (D("1390.00"), D("9.64"), D("357.14")))
         with self.assertRaises(ValueError):
             p5(line8="1", form_2220=f2220)
+        with self.assertRaisesRegex(ValueError, "6a"):
+            p5(credits={**C0, "6a": "1000.00"}, form_2220=f2220)
 
     def test_domestic_hand_case(self):
         # 1.39% x 100,000 = 1,390.00; payments 1,000 -> due 390.

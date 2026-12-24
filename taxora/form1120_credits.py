@@ -64,7 +64,9 @@ def form3800_corporate(j, raw, *, unit=Decimal("0.01")) -> dict:
     j: Schedule J values with lines 1c, 1e, 1f, 2, 3, 5a, 5b and 5f (Decimal).
     raw: dict with part1_line6 (Part I line 6) or credits (taxora.form1120_gbc: nonpassive Part III
       lines 1a-1zz and 2005-2024 carryforwards; adds part_i and credit_use to the result),
-      optional line25/30/33/34/35 (Part III/IV),
+      optional line25/30/33/34/35 (Part III/IV), or specified_credits (Part III lines 4a-4z and
+      their carryforwards to 2025: lines 30 and 34 figured, used under line 37; adds specified and
+      specified_credit_use),
       controlled_group_member (bool) with controlled_group_share, section_383_384 (bool).
     """
     if type(raw) is not dict:
@@ -102,9 +104,11 @@ def form3800_corporate(j, raw, *, unit=Decimal("0.01")) -> dict:
             for k in ("line25", "line30", "line33", "line34", "line35")}
     specified = None
     if "specified_credits" in raw:
-        if "line30" in raw or "line34" in raw:
+        if {"line30", "line33", "line34", "line35"} & set(raw):
             raise CorporateCreditError("Form 3800 lines 30 and 34 are figured from the specified "
-                                       "credits; don't enter them too.")
+                                       "credits; lines 30, 33, 34 and 35 can't be entered with them "
+                                       "(passive specified credits and carrybacks from 2026 aren't "
+                                       "built for this route).")
         try:
             specified = specified_part(raw["specified_credits"])
         except GeneralBusinessCreditError as exc:
@@ -143,8 +147,11 @@ def form3800_corporate(j, raw, *, unit=Decimal("0.01")) -> dict:
         lines["credit_use"] = credit_use(raw["credits"], line17)
     if specified is not None:
         lines["specified"] = specified
-        lines["specified_credit_use"] = credit_use(raw["specified_credits"], lines["37"],
-                                                   allowed=SPECIFIED_LINES)
+        try:
+            lines["specified_credit_use"] = credit_use(raw["specified_credits"], lines["37"],
+                                                       allowed=SPECIFIED_LINES, label="line 37")
+        except GeneralBusinessCreditError as exc:
+            raise CorporateCreditError(str(exc)) from None
     return lines
 
 

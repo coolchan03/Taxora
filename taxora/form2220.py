@@ -46,8 +46,9 @@ What is figured, for a Form 1120 C corporation with a 12-month tax year beginnin
 
 Form 990-T and 990-PF filers (``filer``): line 1 is the total tax figured for estimated tax on
 that return (Form 990-T: tax less allowable credits, without the proxy tax, i990t 2025 "Estimated
-Tax Payments"; Form 990-PF: the tax on net investment income and any unrelated business income
-tax, i990pf 2025); the first installment is due the 15th day of the 5th month for Form 990-PF;
+Tax Payments"; Form 990-PF: the tax based on investment income, Part V line 5, as i990pf 2025 says the
+penalty "applies to the tax on net investment income"; a foundation's unrelated business income
+tax goes on its Form 990-T); the first installment is due the 15th day of the 5th month for Form 990-PF;
 the penalty period ends the 15th day of the 5th month after the year ends (i2220 2025, Part IV);
 a large organization for Form 990-PF is one with $1 million of net investment income in any of
 the 3 preceding years (i990pf 2025). Schedule A is refused for them (its tax lines use the 21%

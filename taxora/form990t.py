@@ -277,8 +277,15 @@ def form990t(*, entity, schedules, contributions="0.00", pre2018_nol="0.00",
             raise ValueError("Line 8 is figured from Form 2220; don't enter the penalty too.")
         if type(form_2220) is not dict or {"filer", "line_1_total_tax"} & set(form_2220):
             raise ValueError("Form 2220 inputs for Form 990-T leave out filer and line_1_total_tax.")
+        paid = sum((money(p["amount"] if isinstance(p.get("amount"), str) else str(p.get("amount")))
+                    for p in form_2220.get("payments") or []), ZERO)
+        if paid != t3["6a"] + t3["6b"]:
+            raise ValueError("Form 2220 payments must add up to Part III lines 6a and 6b "
+                             "(overpayment credited and estimated tax payments).")
+        if money(str(form_2220.get("line_2c", "0"))) != t3["6i"]:
+            raise ValueError("Form 2220 line 2c (fuels credit) must equal Part III line 6i (Form 4136).")
         f2220 = form2220({**form_2220, "filer": "990-T",
-                          "line_1_total_tax": f"{t3['4'] - tax['3']:.2f}"})
+                          "line_1_total_tax": f"{max(t3['4'] - tax['3'], ZERO):.2f}"})
         t3["8"] = f2220["penalty"]
         out["form_2220"] = f2220
     owed = t3["4"] + t3["5a"] + t3["5b"] + t3["8"]

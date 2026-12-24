@@ -162,9 +162,6 @@ class ScheduleATests(unittest.TestCase):
                 compute(copy.deepcopy(q))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class ExemptFilerTests(unittest.TestCase):
     """Form 990-PF and 990-T filers (i2220 2025 lines 9 and Part IV; i990pf and i990t 2025)."""
@@ -197,3 +194,7 @@ class ExemptFilerTests(unittest.TestCase):
             compute(base(filer="990-T", annualized={}))
         with self.assertRaises(ValueError):
             compute(base(filer="1120-S"))
+
+
+if __name__ == "__main__":
+    unittest.main()

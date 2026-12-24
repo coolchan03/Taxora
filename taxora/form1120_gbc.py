@@ -102,7 +102,7 @@ def specified_part(credits) -> dict:
             "34": sum(vintages.values(), ZERO)}
 
 
-def credit_use(credits, line17, *, allowed=CURRENT_LINES) -> dict:
+def credit_use(credits, line17, *, allowed=CURRENT_LINES, label="line 17") -> dict:
     """Apply the Part II line 17 (or line 37) limit: carryforwards earliest first, then the 2025
     credit."""
     lines, vintages = _rows(credits, allowed)
@@ -111,7 +111,7 @@ def credit_use(credits, line17, *, allowed=CURRENT_LINES) -> dict:
         [{"tax_year": TAX_YEAR, "current": f"{sum(lines.values(), ZERO):.2f}", "limit": f"{limit:.2f}"}],
         opening_vintages=[{"origin_year": y, "amount": f"{a:.2f}"} for y, a in sorted(vintages.items())])[0]
     if roll["allowed"] != limit:
-        raise GeneralBusinessCreditError("Form 3800 line 17 is more than the credits available.")
+        raise GeneralBusinessCreditError(f"Form 3800 {label} is more than the credits available.")
     left = {row["origin_year"]: row["amount"] for row in roll["carryforward_out"]}
     unused_2025 = left.pop(TAX_YEAR, ZERO)
     oldest = TAX_YEAR - 20
