@@ -116,6 +116,10 @@ SPECIAL_704C_SCOPE=tuple(x for x in SCOPE if x!="no_special_allocations_704c_743
 VARYING_704C_SCOPE=tuple(x for x in VARYING_SCOPE if x!="no_special_allocations_704c_743b_or_ptp")+(
        "section_704c_traditional_method_per_agreement_reviewed","section_704c_properties_complete",
        "no_special_allocations_743b_or_ptp_items","section_704c_book_items_prorated_by_day_like_other_items")
+VARYING_SPECIAL_704C_SCOPE=tuple(x for x in VARYING_SPECIAL_SCOPE if x!="no_704c_743b_or_ptp_items")+(
+       "section_704c_traditional_method_per_agreement_reviewed","section_704c_properties_complete",
+       "no_743b_or_ptp_items","section_704c_book_items_prorated_by_day_like_other_items",
+       "section_704c_book_shares_follow_the_box_1_special_allocation")
 SECTION_704C_PROPERTY=("property_id","contributor","method","book_value_start","tax_basis_start","book_depreciation",
        "tax_depreciation","sale","gain_box","source_id","reviewed")
 SECTION_704C_GAIN_BOXES=("1","9a","10")
@@ -754,13 +758,14 @@ def allocate(q,h):
     if varying:
         special="special_allocations" in q
         sec704c="section_704c_properties" in q
-        if sec704c and (special or extraordinary):
+        if sec704c and extraordinary:
             raise guided("Form 1065", "Section 704(c) property",
-                "Section 704(c) property with varying interests is built without special allocations or extraordinary items.",
-                "Remove the special allocations and extraordinary items, or figure this case outside the package.")
+                "Section 704(c) property with varying interests is built without extraordinary items.",
+                "Remove the extraordinary items, or figure this case outside the package.")
         _validate(q,VARYING_SCHEMA,VARYING_ROOT+(("extraordinary_items",) if extraordinary else ())
                   +(("special_allocations",) if special else ())+(("section_704c_properties",) if sec704c else ())+pkey,h)
-        _scope(q["scope"],_with_property(VARYING_704C_SCOPE if sec704c else VARYING_EI_SPECIAL_SCOPE if extraordinary and special
+        _scope(q["scope"],_with_property(VARYING_SPECIAL_704C_SCOPE if sec704c and special else
+               VARYING_704C_SCOPE if sec704c else VARYING_EI_SPECIAL_SCOPE if extraordinary and special
                else VARYING_EI_SCOPE if extraordinary else VARYING_SPECIAL_SCOPE if special else VARYING_SCOPE,prop))
     elif interim:
         extraordinary="extraordinary_items" in q
@@ -843,6 +848,12 @@ def allocate(q,h):
             from math import lcm
             d=lcm(*(w.denominator for w in weights.values()))
             c_units={o:int(w*d) for o,w in weights.items()}
+            # With special allocations under proration, a box's year ratio is each period's agreed
+            # ratio weighted by its days (_special_varying); the book shares for depreciation follow
+            # box 1's, and a sold property's gain box must share the same ratio.
+            for b,w in box_weights.items():
+                bd=lcm(*(x.denominator for x in w.values()))
+                special_units[b]={o:int(x*bd) for o,x in w.items()}
         c_pool,c_shares,c_evidence=_section_704c(q,owners,c_units,values["tax_depreciation"],k["1"],special_units) \
             if sec704c else ({},{},[])
         allocations={n:_allocate(k[n]-ei_totals.get(n,0)-c_pool.get(n,0),box_weights.get(n,weights)) for n in PRO_RATA}
