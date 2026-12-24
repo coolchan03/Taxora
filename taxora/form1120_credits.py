@@ -26,14 +26,15 @@ lines 25, 30, 33, 34 and 35 are reviewed inputs here unless the credits are give
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.form3800 import form3800_bcd
-from taxora.form1120_gbc import GeneralBusinessCreditError, credit_use, part_i
+from taxora.form1120_gbc import (SPECIFIED_LINES, GeneralBusinessCreditError, credit_use, part_i,
+                                 specified_part)
 from taxora.money import money
 
 ZERO = Decimal("0.00")
 GBC_THRESHOLD = Decimal("25000")
 GBC_SHARE = Decimal("0.25")
 
-FORM_3800_KEYS = {"part1_line6", "credits", "line25", "line30", "line33", "line34", "line35",
+FORM_3800_KEYS = {"part1_line6", "credits", "specified_credits", "line25", "line30", "line33", "line34", "line35",
                   "controlled_group_member", "controlled_group_share", "section_383_384"}
 FORM_8827_KEYS = {"prior_year_camt", "prior_year_carryforward", "tentative_minimum_tax",
                   "applicable_corporation", "section_383_384"}
@@ -99,6 +100,16 @@ def form3800_corporate(j, raw, *, unit=Decimal("0.01")) -> dict:
         line6 = _amount("Form 3800 Part I line 6", raw.get("part1_line6"))
     more = {k: _amount(f"Form 3800 {k.replace('line', 'line ')}", raw.get(k, "0.00"))
             for k in ("line25", "line30", "line33", "line34", "line35")}
+    specified = None
+    if "specified_credits" in raw:
+        if "line30" in raw or "line34" in raw:
+            raise CorporateCreditError("Form 3800 lines 30 and 34 are figured from the specified "
+                                       "credits; don't enter them too.")
+        try:
+            specified = specified_part(raw["specified_credits"])
+        except GeneralBusinessCreditError as exc:
+            raise CorporateCreditError(str(exc)) from None
+        more["line30"], more["line34"] = specified["30"], specified["34"]
     line7 = _regular_tax(j)
     line8 = j["3"]
     line9 = line7 + line8
@@ -130,6 +141,10 @@ def form3800_corporate(j, raw, *, unit=Decimal("0.01")) -> dict:
     if figured is not None:
         lines["part_i"] = figured
         lines["credit_use"] = credit_use(raw["credits"], line17)
+    if specified is not None:
+        lines["specified"] = specified
+        lines["specified_credit_use"] = credit_use(raw["specified_credits"], lines["37"],
+                                                   allowed=SPECIFIED_LINES)
     return lines
 
 

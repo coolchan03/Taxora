@@ -24,9 +24,9 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names no location | 1,235 | 2,444 | +1209 |
 | - message not readable (dynamic) | 10 | 16 | +6 |
 | Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,616 | +2477 |
-| Other custom `*Error` classes | 2,247 | 1,057 | -1190 |
-| Plain messages with a fix hint | 465 | 462 | -3 |
-| All refusal sites | 4,850 | 7,355 | +2505 |
+| Other custom `*Error` classes | 2,247 | 1,060 | -1187 |
+| Plain messages with a fix hint | 465 | 463 | -2 |
+| All refusal sites | 4,850 | 7,358 | +2508 |
 
 Modules scanned: **710**. Modules with at least one refusal: **675**. Modules with plain refusals and no structured diagnostic yet: **395**. Modules that import `diagnostics`: **120**.
 
@@ -136,7 +136,7 @@ Top 25 by plain refusal count:
 - **Add the line where only the form is named:** 605 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
 - **Add the form and line where neither is named:** 2,444 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
 - **Add a fix hint where the message already names form and line:** 617 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
-- **Check the other custom `*Error` classes:** 1,057 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
+- **Check the other custom `*Error` classes:** 1,060 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
 - **Keep the baseline honest:** update `BASELINE` in `scripts/audit_refusals.py` only when starting a new pass; the `Change` column then shows that pass's progress.
 
 The adapter tests are in `tests/test_diagnostic_adapter.py`; this audit is tested in `tests/test_refusal_audit.py`.

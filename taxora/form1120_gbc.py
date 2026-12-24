@@ -12,9 +12,14 @@ sha256 97e4570d...a49a146e):
   1 year and forward 20 years; a qualified business credit still unused after the last
   carryforward year may be deducted (section 196) in the following tax year.
 
-Bounded (refused, not guessed): passive credits (Part I lines 2-3, closely held and personal
-service corporations), Part III lines 3 and 4a-4z (eligible small business and specified credits
-stay reviewed entries on Form 3800 lines 25 and 30-35), transfer elections and elective payments,
+Specified credits (Part III lines 4a-4z) are taken the same way through ``specified_part`` and
+``credit_use(..., allowed=SPECIFIED_LINES)``: f3800--2025.pdf Part II line 30 is Part III line 5
+column (e) (nonpassive), line 34 the carryforward of business credit to 2025, and line 37 (the
+smaller of lines 29 and 36) the limit they are used under, carryforwards first.
+
+Bounded (refused, not guessed): passive credits (Part I lines 2-3 and Part II lines 32-33, closely
+held and personal service corporations), Part III line 3 (eligible small business credits stay a
+reviewed entry on Form 3800 line 25), transfer elections and elective payments,
 marginal oil and gas well or section 6417(b) credits (other carryback periods), carrybacks from
 2026 (line 5), changed or recaptured carryforwards, and vintages already past their 20 years.
 The 2025 credit left unused is carried back to 2024 first; that carryback needs an amended 2024
@@ -28,6 +33,7 @@ from taxora.money import money
 ZERO = Decimal("0.00")
 TAX_YEAR = 2025
 CURRENT_LINES = tuple(line for line in _PART_III_LINES if line.startswith("1"))
+SPECIFIED_LINES = tuple(line for line in _PART_III_LINES if line.startswith("4"))
 
 
 class GeneralBusinessCreditError(ValueError):
@@ -43,7 +49,7 @@ def _positive(value, label):
     return amount
 
 
-def _rows(credits):
+def _rows(credits, allowed=CURRENT_LINES):
     if type(credits) is not dict or set(credits) - {"current", "carryforwards"}:
         raise GeneralBusinessCreditError("Form 3800 credits take 'current' and 'carryforwards' lists.")
     current, carry = credits.get("current", []), credits.get("carryforwards", [])
@@ -53,10 +59,14 @@ def _rows(credits):
     for row in current:
         if type(row) is not dict or set(row) != {"line", "amount"}:
             raise GeneralBusinessCreditError("Each current credit needs only its Part III line and amount.")
-        if row["line"] not in CURRENT_LINES:
+        if row["line"] not in allowed:
+            if allowed is SPECIFIED_LINES:
+                raise GeneralBusinessCreditError(
+                    f"Part III line {row['line']!s} isn't a specified credit line 4a-4z.")
             raise GeneralBusinessCreditError(
-                f"Part III line {row['line']!s} isn't a general credit line 1a-1zz; enter eligible small "
-                "business and specified credits on Form 3800 lines 25 and 30-35.")
+                f"Part III line {row['line']!s} isn't a general credit line 1a-1zz; enter specified "
+                "credits (lines 4a-4z) as specified_credits, and eligible small business credits on "
+                "Form 3800 line 25.")
         if row["line"] in lines:
             raise GeneralBusinessCreditError("Combine the credits for each Part III line.")
         lines[row["line"]] = _positive(row["amount"], f"Part III line {row['line']} credit")
@@ -84,9 +94,18 @@ def part_i(credits) -> dict:
             "4": line4, "5": ZERO, "6": line1 + line4}
 
 
-def credit_use(credits, line17) -> dict:
-    """Apply the Part II line 17 limit: carryforwards earliest first, then the 2025 credit."""
-    lines, vintages = _rows(credits)
+def specified_part(credits) -> dict:
+    """Form 3800 Part II lines 30 and 34 from nonpassive specified credits (Part III lines 4a-4z,
+    totaled on line 5, column (e)) and specified credit carryforwards to 2025 (Part IV)."""
+    lines, vintages = _rows(credits, SPECIFIED_LINES)
+    return {"part_iii": dict(sorted(lines.items())), "30": sum(lines.values(), ZERO),
+            "34": sum(vintages.values(), ZERO)}
+
+
+def credit_use(credits, line17, *, allowed=CURRENT_LINES) -> dict:
+    """Apply the Part II line 17 (or line 37) limit: carryforwards earliest first, then the 2025
+    credit."""
+    lines, vintages = _rows(credits, allowed)
     limit = money(f"{line17:.2f}") if isinstance(line17, Decimal) else money(line17)
     roll = carryforward_roll(
         [{"tax_year": TAX_YEAR, "current": f"{sum(lines.values(), ZERO):.2f}", "limit": f"{limit:.2f}"}],
