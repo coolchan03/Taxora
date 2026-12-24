@@ -7,7 +7,18 @@ let current = "";  // form shown
 // Typed but unsaved values, kept in this page's memory while the user looks at another form or section.
 const drafts = new Map();
 const gridState = { dirty: false, flush: () => null };
-export const clearDrafts = () => { drafts.clear(); gridState.dirty = false; };
+export const clearDrafts = () => { drafts.clear(); gridState.dirty = false; gridState.flush = () => null; };
+export const savedNote = () => (window.taxora.inSession
+  ? "Kept in this page. Use Save on the Return screen to download your file." : "Saved, encrypted, on this device.");
+export const hasDrafts = () => drafts.size > 0 || gridState.dirty;
+// Everything typed goes into the return before it is written to a file or printed.
+export async function flushDrafts() {
+  await gridState.flush();
+  for (const [form, values] of [...drafts]) {
+    await rpc("save_screen", { form, values });
+    drafts.delete(form);
+  }
+}
 addEventListener("beforeunload", (event) => { if (drafts.size || gridState.dirty) event.preventDefault(); });
 let previewOn = false;
 
@@ -16,7 +27,8 @@ export async function entryView(root) {
   root.append(h("h1", null, "Entry screens"));
   if (!state.ready) return root.append(refusal(new Error(state.reason)));
   const { open } = await rpc("list_clients");
-  if (!open) return root.append(h("p", null, "Unlock or create a client first. ", h("a", { href: "#clients" }, "Go to Clients")));
+  if (!open) return root.append(h("p", null, "Start or open a return first. ", h("a", { href: window.taxora.home }, "Go there")));
+  window.taxora.inSession = open.session;
   const forms = await rpc("screen_list");
   const grids = await rpc("grid_list");
   if (!forms.some((f) => f.form === current) && !grids.some((g) => `grid:${g.key}` === current)) current = open.primary;
@@ -95,7 +107,8 @@ export async function entryView(root) {
     soon = setTimeout(async () => { await rpc("put_screen", { form, values: drafts.get(form) || {} }); panel?.refresh(0); }, 350);
   };
   picker.addEventListener("change", load);
-  root.append(h("p", null, `${open.number} ${open.name}, tax year 2025. `, h("a", { href: "#clients", class: "link" }, "Lock or switch")),
+  root.append(h("p", null, open.session ? `Form ${open.primary}, tax year 2025. ` : `${open.number} ${open.name}, tax year 2025. `,
+    h("a", { href: window.taxora.home, class: "link" }, open.session ? "Save or start over" : "Lock or switch")),
     h("div", { class: "pickbar" }, field("Form or schedule", picker), field("Find a line", finder), toggle), hits, work);
   await load();
   if (previewOn) setPreview(true);
@@ -152,7 +165,7 @@ function screenView(data, { onInput, onFocus, onSaved }) {
     fill(saved.values);
     showProblems(saved.problems, true);
     onSaved();
-    toast("Saved, encrypted, on this device." + (saved.problems.length ? " Some entries need a correction." : ""));
+    toast(savedNote() + (saved.problems.length ? " Some entries need a correction." : ""));
   });
 
   let calc = null;
@@ -202,7 +215,7 @@ function sectionG(onSaved) {
     const out = h("div", { "aria-live": "polite", id: "g-out" });
     const save = action(h("button", { type: "button", id: "save-g" }, "Save Section G"), out, async () => {
       const made = await rpc("save_section_g", { values: form.values(), reviewed: reviewed.checked });
-      note.textContent = "Saved, encrypted, on this device";
+      note.textContent = savedNote();
       onSaved();
       return [table(["Line", "Amount"], made.lines.map(([k, v]) => [k, h("span", { class: "money" }, v)])),
         made.excluded.length ? h("p", { class: "note" }, `No qualified expenses, so not listed on the form: ${made.excluded.join(", ")}.`) : null,

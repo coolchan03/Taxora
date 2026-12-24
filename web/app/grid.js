@@ -261,7 +261,7 @@ export function gridView(data, { onChange, onPlace, onJump, state }) {
       info = made;
       // Amounts come back in their stored form (1,234.5 becomes 1234.50).
       made.rows.forEach((r, i) => { if (rows[i]) rows[i] = r; });
-      if (save) { state.dirty = false; status.textContent = "Saved, encrypted, on this device"; }
+      if (save) { state.dirty = false; status.textContent = window.taxora.inSession ? "Kept in this page, not yet in a saved file" : "Saved, encrypted, on this device"; }
       draw();
       showInfo();
       onChange?.();

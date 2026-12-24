@@ -1,4 +1,10 @@
-# Taxora 1.0.8 release notes
+# Taxora 1.0.9 release notes
+
+## 1.0.9 (2026-12-24)
+Tax year 2025 federal remains the supported scope.
+
+- Web: made for one person. Choose the tax year and return type and start, with no client number or password. Save downloads your file, with a password only if you want one, and can make the PDF. Nothing is kept in the browser.
+- Windows and Android: no change in behaviour.
 
 ## 1.0.8 (2026-12-24)
 Tax year 2025 federal remains the supported scope.

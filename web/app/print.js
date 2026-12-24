@@ -30,12 +30,19 @@ export async function pdfResult(path, name, manifest) {
   ];
 }
 
+// `forms` are rows from print_choices.
+export async function makePdf(forms, copy) {
+  await loadForms("2025", forms.map((f) => f.file));
+  const made = await rpc("print_return", { forms: forms.map((f) => f.form), copy });
+  return pdfResult(made.path, `taxora-2025-${copy}.pdf`, made.manifest);
+}
+
 export async function printView(root) {
   const state = window.taxora.storage;
   root.append(h("h1", null, "Print"));
   if (!state.ready) return root.append(refusal(new Error(state.reason)));
   const { open } = await rpc("list_clients");
-  if (!open) return root.append(h("p", null, "Unlock a client first. ", h("a", { href: "#clients" }, "Go to Clients")));
+  if (!open) return root.append(h("p", null, "Start or open a return first. ", h("a", { href: window.taxora.home }, "Go there")));
   const data = await rpc("print_choices");
   const boxes = data.forms.map((f) => {
     const box = h("input", { type: "checkbox", name: `print_${f.form}` });
@@ -45,12 +52,9 @@ export async function printView(root) {
   const copy = select([["client", "Client copy"], ["government", "Government copy"], ["preparer", "Preparer copy"]], "client", { name: "copy" });
   const out = h("div", { id: "print-out", "aria-live": "polite" });
   const button = action(h("button", { type: "button", class: "primary", id: "make-pdf" }, "Make PDF"), out, async () => {
-    const chosen = boxes.filter((b) => b.box.checked);
-    await loadForms("2025", chosen.map((b) => b.file));
-    const made = await rpc("print_return", { forms: chosen.map((b) => b.form), copy: copy.value });
-    return pdfResult(made.path, `taxora-2025-${copy.value}.pdf`, made.manifest);
+    return makePdf(boxes.filter((b) => b.box.checked), copy.value);
   });
-  root.append(h("p", null, `${open.number} ${open.name}, tax year 2025. Only forms with saved entries are listed.`),
+  root.append(h("p", null, `${open.session ? `Form ${open.primary}` : `${open.number} ${open.name}`}, tax year 2025. Only forms with saved entries are listed.`),
     boxes.length ? h("div", null, boxes.map((b) => h("label", { class: "check" }, b.box, " " + b.title)), field("Copy", copy),
       h("div", { class: "actions" }, button), out) : h("p", null, "No form has saved entries yet. ", h("a", { href: "#entry" }, "Enter values")));
 

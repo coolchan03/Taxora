@@ -174,6 +174,50 @@ async function clientsAndEntry(browser) {
   console.log("ok clients: encrypted at rest, unlock, refusal, export, delete, import, one tab");
 }
 
+async function onePerson(browser) {
+  for (const size of ["phone", "desktop"]) {
+    const { context, page } = await open(browser, size);
+    // No password and no client number before starting.
+    await go(page, "start");
+    await page.waitForSelector("#start-return");
+    assert.equal(await page.locator("[name=number]").count(), 0);
+    await page.click("#start-return");
+    await page.waitForSelector('[name="1040:p1:1z"]', { timeout: 60000 });
+    await page.fill('[name="1040:p1:1z"]', "43210"); // typed, not saved on the entry screen
+    await go(page, "start");
+    await page.click("#save-return");
+    const files = {};
+    for (const [kind, secret] of [["plain", ""], ["locked", "correct horse battery"]]) {
+      await page.fill("[name=save-password]", secret);
+      await page.fill("[name=save-password2]", secret);
+      const [download] = await Promise.all([page.waitForEvent("download"), page.click("#download-file")]);
+      files[kind] = `${SHOTS}/${kind}-${size}.taxora`;
+      await download.saveAs(files[kind]);
+    }
+    assert.equal(readFileSync(files.plain).subarray(0, 6).toString(), "SQLite");
+    assert.equal(readFileSync(files.locked).subarray(0, 5).toString(), "TXENP");
+    await page.click("#download-pdf");
+    await page.waitForSelector("#pdf-out #save-pdf, #pdf-out .refusal", { timeout: 90000 });
+    assert.equal(await page.locator("#pdf-out .refusal").count(), 0);
+    await shot(page, `return-save-${size}`);
+    // Nothing is left in the browser after a reload, and both files open again.
+    await page.reload();
+    await page.waitForSelector("body[data-ready='1']", { timeout: 180000 });
+    assert.equal(await page.locator("#open-return").count(), 0);
+    assert.equal(await page.locator('a[href="#clients"]').count(), 0);
+    for (const [kind, secret] of [["plain", ""], ["locked", "correct horse battery"]]) {
+      await go(page, "start");
+      await page.setInputFiles("[name=saved-file]", files[kind]);
+      await page.fill("[name=saved-password]", secret);
+      await page.click("#open-saved");
+      await page.waitForSelector('[name="1040:p1:1z"]', { timeout: 60000 });
+      assert.equal(await page.inputValue('[name="1040:p1:1z"]'), "43210");
+    }
+    await context.close();
+  }
+  console.log("ok one-person return: no password to start, save with or without one, nothing stored, PDF");
+}
+
 async function printing(browser) {
   for (const size of ["phone", "desktop"]) {
     const { context, page } = await open(browser, size);
@@ -431,7 +475,7 @@ async function sectionGAndK1s(browser) {
   console.log("ok Section G entry and K-1s from an allocation workpaper");
 }
 
-const suites = [calcMatchesDesktop, clientsAndEntry, gridsAndPreview, sectionGAndK1s, printing, offline, otherReturns, androidShell];
+const suites = [calcMatchesDesktop, onePerson, clientsAndEntry, gridsAndPreview, sectionGAndK1s, printing, offline, otherReturns, androidShell];
 
 let failed = null;
 const browser = await playwright.chromium.launch();

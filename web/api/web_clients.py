@@ -1,6 +1,7 @@
 """Clients and entry screens for the web app, on the desktop Workspace. Client files are only ever the desktop's
 password-encrypted .taxora containers; a plaintext client file is never kept."""
 import hashlib
+import secrets
 import shutil
 from pathlib import Path
 
@@ -11,6 +12,9 @@ from taxora_web import method
 
 ROOT = Path("/home/pyodide/clients")   # held in memory; the page copies each encrypted file into IndexedDB
 INBOX = Path("/tmp/inbox")
+SESSION = Path("/tmp/session")   # the one-person web flow: in memory only, never copied into browser storage
+OUTBOX = Path("/tmp/outbox")
+_session_password = None
 FORMS = Path("/tmp/forms2025")
 MIN_PASSWORD = 8
 _ws = None
@@ -52,7 +56,8 @@ def _summary():
     client = store.client
     return {"file": Path(store.path).name, "number": client["client_number"], "code": client["client_code"],
             "name": client["display_name"], "entity": client["entity_type"], "synthetic": bool(client["synthetic"]),
-            "primary": ws().primary_form(), "years": store.list_years()}
+            "primary": ws().primary_form(), "years": store.list_years(),
+            "session": Path(store.path).parent == SESSION.resolve()}
 
 
 @method
@@ -155,6 +160,85 @@ def import_client(source, password):
     finally:
         staged.unlink(missing_ok=True)
         converted.unlink(missing_ok=True)
+
+
+def _open_session(path, password):
+    """Open `path` as the one return in memory and drop whatever return was there before."""
+    global _session_password
+    ws().open_client(path, password)
+    _session_password = password
+    for other in SESSION.glob("*.taxora"):
+        if other != path:
+            other.unlink()
+    return _summary()
+
+
+def _session_path():
+    SESSION.mkdir(parents=True, exist_ok=True)
+    return SESSION / f"{secrets.token_hex(8)}.taxora"
+
+
+@method
+def start_return(entity, year):
+    """A new return for one person: no client number and no password until the file is saved."""
+    if entity not in workspace.ENTITY_TYPES:
+        raise ValueError(f"Return type must be one of {workspace.ENTITY_TYPES}.")
+    if int(year) != workspace.SUPPORTED_YEAR:
+        raise ValueError(f"Returns can be entered for tax year {workspace.SUPPORTED_YEAR} only.")
+    path, password = _session_path(), secrets.token_urlsafe(32)
+    enc.EncryptedClientStore.create_with_password(path, password, client_number="1", client_code="SELF",
+                                                  display_name="My return", entity_type=entity, synthetic=False,
+                                                  acknowledge_unencrypted=True).close()
+    return _open_session(path, password)
+
+
+@method
+def open_saved(source, password):
+    """A file saved earlier, with or without a password. The return already open is kept if this one fails."""
+    staged = INBOX / Path(source).name
+    plain = INBOX / "plain.taxora"
+    path, session_password = _session_path(), secrets.token_urlsafe(32)
+    try:
+        plain.unlink(missing_ok=True)
+        if enc.is_password_encrypted(staged):
+            if not password:
+                raise ValueError("This file has a password. Type it and open the file again.")
+            enc.decrypt_to_plaintext(staged, plain, password)
+        else:
+            with open(staged, "rb") as handle:
+                if not handle.read(16).startswith(enc.SQLITE_MAGIC):
+                    raise ValueError("This is not a saved Taxora return.")
+            shutil.copyfile(staged, plain)
+        enc.migrate_to_encrypted(plain, path, session_password)
+        return _open_session(path, session_password)
+    finally:
+        staged.unlink(missing_ok=True)
+        plain.unlink(missing_ok=True)
+
+
+@method
+def save_file(password=""):
+    """Write the open return to a file for download. A password is optional."""
+    store = _current()
+    if Path(store.path).parent != SESSION.resolve():
+        raise ValueError("This return is a stored client; use Export instead.")
+    if password:
+        _new_password(password)
+    ws().save()
+    ws().persist()
+    OUTBOX.mkdir(parents=True, exist_ok=True)
+    out, plain = OUTBOX / "return.taxora", OUTBOX / "plain.taxora"
+    out.unlink(missing_ok=True)
+    plain.unlink(missing_ok=True)
+    try:
+        enc.decrypt_to_plaintext(store.path, plain, _session_password)
+        if password:
+            enc.migrate_to_encrypted(plain, out, password)
+        else:
+            shutil.copyfile(plain, out)
+    finally:
+        plain.unlink(missing_ok=True)
+    return {"path": str(out)}
 
 
 @method

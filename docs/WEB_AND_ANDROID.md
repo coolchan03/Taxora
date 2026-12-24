@@ -2,6 +2,13 @@
 
 Status: built; tested in desktop Chromium and, for the APK, on an Android emulator. **Not full parity with the desktop app.** Not published yet.
 
+## The web app is for one person (1.0.9)
+
+Pick the tax year and return type and start: no client number and no password. Nothing is kept in the browser.
+Save downloads the return file (password optional, asked only then) and can make the PDF of the forms. Open the
+file again to continue. The PDF is never password protected. Entry covers tax year 2025. Returns stored by an
+earlier web version stay reachable from a link on the first screen. The Android app keeps its client list.
+
 ## How it works
 
 - `web/` is a static app. The desktop Python package runs in the browser with Pyodide 0.29.5 (Python 3.13) in a
