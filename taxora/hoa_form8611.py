@@ -124,8 +124,11 @@ def compute(data):
             if (type(vintage["prior_return_due_date"]) is not str
                     or not vintage["prior_return_due_date"].startswith(str(due_year) + "-")):
                 raise refuse("Form 8611", '11', "Form 8611 prior-year interest must start on that year's reviewed unextended return due date.", "Start prior-year interest on that year's reviewed unextended return due date.")
+            # Like the prior-year date above, a calendar or fiscal year's unextended due date falls in that
+            # year or the next (a calendar-year 2025 return is due April 15, 2026).
             if (type(vintage["recapture_return_due_date"]) is not str
-                    or not vintage["recapture_return_due_date"].startswith(str(recapture_tax_year) + "-")):
+                    or vintage["recapture_return_due_date"][:5] not in (f"{recapture_tax_year}-",
+                                                                         f"{recapture_tax_year + 1}-")):
                 raise refuse("Form 8611", '11', "Form 8611 interest needs the recapture year's unextended return due date.", "Enter the recapture year's unextended return due date.")
             try:
                 prior_due = date.fromisoformat(vintage["prior_return_due_date"])
