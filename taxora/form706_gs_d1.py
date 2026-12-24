@@ -17,8 +17,9 @@ fraction for a single transfer to the trust; column (f) = column (e) x column (d
 cent. Part III answers list the attachments the form requires.
 
 The refigured fraction after additions or later allocations (line 5) is figured by ``redetermined_ratio``
-(Regs. 26.2642-4(a)(1)) from the trust's event history.
-Refused (DiagnosticError), not built: consolidations of trusts, charitable lead annuity trusts, estate tax inclusion periods, the
+(Regs. 26.2642-4(a)(1)) from the trust's event history; a charitable lead annuity trust's ratio by
+``clat_ratio`` (Regs. 26.2642-3).
+Refused (DiagnosticError), not built: consolidations of trusts, estate tax inclusion periods, the
 allocation fraction for additions to pre-September 25, 1985 trusts, and distributions outside 2025.
 """
 import datetime
@@ -105,6 +106,30 @@ def redetermined_ratio(*, initial, events):
     return ONE - fraction, steps
 
 
+def clat_ratio(*, exemption_allocated, rate, years, value_after_lead):
+    """Charitable lead annuity trust (Regs. 26.2642-3, eCFR): the numerator is the adjusted GST exemption,
+    the exemption allocated grown at the rate used for the charitable deduction, compounded annually, for
+    the actual lead period (whole years here); the denominator is the trust value right after the lead
+    annuity ends. A numerator above the denominator gives an inclusion ratio of zero (the regulation's
+    example)."""
+    allocated = _amount(exemption_allocated, "3(d)", "GST exemption allocated to the CLAT")
+    value = _amount(value_after_lead, "3(d)", "trust value after the lead annuity", positive=True)
+    try:
+        r = Decimal(str(rate))
+    except Exception:
+        r = Decimal("NaN")
+    if not r.is_finite() or not ZERO <= r < ONE:
+        raise refuse(FORM, "3(d)", "The charitable deduction rate must be a decimal such as 0.052.",
+                     "Enter the section 7520 rate used for the charitable deduction.")
+    if type(years) is not int or years < 1:
+        raise refuse(FORM, "3(d)", "The lead period must be a whole number of years here.",
+                     "Enter the actual lead period in whole years; a part year isn't built.")
+    with localcontext(arithmetic_context()):
+        adjusted = (allocated * (ONE + r) ** years).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        fraction = min(ONE, (adjusted / value).quantize(MILLI, rounding=ROUND_HALF_UP))
+    return ONE - fraction, adjusted
+
+
 def entered_ratio(text, form=FORM, line="3(d)"):
     try:
         value = Decimal(str(text))
@@ -143,10 +168,12 @@ def notification(*, items, reviewed, nonexplicit_trust=False, contributed_since_
         for number, item in enumerate(items, start=1):
             if not str(item.get("description") or "").strip():
                 raise refuse(FORM, "3(b)", "Description of property is blank.", "Describe the property.")
-            if sum(k in item for k in ("inclusion_ratio", "fraction", "redetermined")) != 1:
+            if sum(k in item for k in ("inclusion_ratio", "fraction", "redetermined", "clat")) != 1:
                 raise refuse(FORM, "3(d)", "Give exactly one of inclusion_ratio, fraction or redetermined.",
                              "Enter the ratio or the applicable fraction figures.")
-            if "redetermined" in item:
+            if "clat" in item:
+                ratio, _ = clat_ratio(**item["clat"])
+            elif "redetermined" in item:
                 if not contributed_since_last:
                     raise refuse(FORM, "5", "A refigured fraction goes with line 5 answered Yes.",
                                  "Answer line 5 Yes and attach the refigured schedule.")

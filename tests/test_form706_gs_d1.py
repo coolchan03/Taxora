@@ -76,3 +76,14 @@ class RedeterminedFractionTests(unittest.TestCase):
             events=[{"value_before": "1200000", "exemption_allocated": "100000", "value_after": "1500000",
                      "death_taxes_recovered": "0", "charitable_deduction": "0"}])
         self.assertEqual((steps[0]["nontax_portion"], ratio), (D("600000.00"), D("0.533")))
+
+
+class ClatTests(unittest.TestCase):
+    def test_adjusted_exemption(self):
+        from taxora.form706_gs_d1 import clat_ratio
+        # 400,000 at 5% for 10 years = 651,557.85; trust worth 1,000,000 after the lead: 0.652 -> ratio 0.348.
+        ratio, adjusted = clat_ratio(exemption_allocated="400000", rate="0.05", years=10, value_after_lead="1000000")
+        self.assertEqual((adjusted, ratio), (D("651557.85"), D("0.348")))
+        # The regulation's example: a numerator above the denominator gives an inclusion ratio of zero.
+        self.assertEqual(clat_ratio(exemption_allocated="400000", rate="0.05", years=10,
+                                    value_after_lead="500000")[0], D("0.000"))
