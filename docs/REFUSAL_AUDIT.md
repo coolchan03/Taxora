@@ -23,10 +23,10 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names a form only | 685 | 727 | +42 |
 | - names no location | 1,235 | 2,714 | +1479 |
 | - message not readable (dynamic) | 10 | 16 | +6 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,747 | +2608 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,748 | +2609 |
 | Other custom `*Error` classes | 2,247 | 1,093 | -1154 |
 | Plain messages with a fix hint | 465 | 505 | +40 |
-| All refusal sites | 4,850 | 8,046 | +3196 |
+| All refusal sites | 4,850 | 8,047 | +3197 |
 
 Modules scanned: **759**. Modules with at least one refusal: **724**. Modules with plain refusals and no structured diagnostic yet: **431**. Modules that import `diagnostics`: **122**.
 
@@ -45,7 +45,7 @@ Modules scanned: **759**. Modules with at least one refusal: **724**. Modules wi
 | `state_la_credits.py` | 59 | 0 | 0 | 0 | 0 | 0 | 59 | 2 |
 | `__main__.py` | 57 | 52 | 0 | 0 | 3 | 0 | 2 | 1 |
 | `practice.py` | 55 | 0 | 0 | 0 | 0 | 0 | 55 | 1 |
-| `form1120_chain.py` | 52 | 52 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `form1120_chain.py` | 53 | 53 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1120_return.py` | 52 | 1 | 0 | 0 | 0 | 0 | 51 | 2 |
 | `form1041_return.py` | 50 | 50 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `storage.py` | 46 | 0 | 0 | 0 | 23 | 1 | 22 | 3 |

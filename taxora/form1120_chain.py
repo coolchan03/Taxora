@@ -84,10 +84,10 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
         raise refuse('Form 1120', '29a', "Missing Form 1120 input: line 29a net operating loss deduction "
                          "(or give pre2018_nol_carryover and post2017_nol_carryover to figure it).", 'Enter line 29a, or give both pre2018_nol_carryover and post2017_nol_carryover.')
     nol = Decimal("0.00") if figure_nol else _req("line 29a net operating loss deduction", nol_deduction)
-    if figure_nol and (schedule_c_inputs is not None or form8993_inputs is not None):
-        # The NOL base leaves out the section 250 deduction, which Form 8993 figures after line 29a.
-        raise refuse('Form 1120', '29a', "Figuring line 29a with a Schedule C or Form 8993 workpaper isn't built; "
-                         "enter line 29a reviewed.", 'Enter line 29a as a reviewed amount.')
+    if figure_nol and type(schedule_c_inputs) is dict and "section247" in schedule_c_inputs:
+        # Section 247's limit is figured after the NOL deduction while the 80% base is after section 247.
+        raise refuse('Form 1120', '29a', "Figuring line 29a with a Schedule C line 21 (section 247) deduction "
+                     "isn't built.", 'Enter line 29a as a reviewed amount.')
 
     page = {"1a": gross, "1b": returns, "2": cogs, "29a": nol, "29b": special}
     # Older records omit the entire expansion. Never accept a partially entered set.
@@ -103,7 +103,14 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
     if figure_nol:
         # Line 28 comes before line 29a, so the first pass gives the NOL base; special deductions
         # are an input here (no Schedule C or Form 8993 workpaper, so no section 250 amount).
-        nol = _corporate_nol(l28, special, Decimal("0.00"), amounts)["deduction"]
+        # With a Form 8993 workpaper line 29b holds the section 250 deduction, which section 250(a)(2)
+        # limits after the NOL deduction; the 80% base leaves it out (section 172(a)(2)(B)(ii)(I)).
+        # The non-section-250 special deductions come from a first Schedule C pass with no section 250.
+        base_special = special
+        if schedule_c_inputs is not None and form8993_inputs is not None:
+            base_special = compute_schedule_c(workpaper=schedule_c_inputs, line28=f"{l28:.2f}",
+                                              line4_dividends=f"{page['4']:.2f}")["line24"]
+        nol = _corporate_nol(l28, special, special - base_special, amounts)["deduction"]
         page["29a"] = nol
         result = evaluate(package, {n: str(value) for n, value in page.items()})
         calculated = {n: Decimal(value) for n, value in result.lines.items()}
@@ -137,6 +144,12 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
             raise refuse('Form 1120', '24', "Form 8993 line 24 must reconcile to Form 1120 line 30 plus Schedule C line 22.", 'Correct the entries so line 24 reconciles to Form 1120 line 30 plus Schedule C line 22.')
     elif form8993_inputs is not None:
         raise refuse('Form 1120', 'n/a', "Form 8993 calculation requires the Form 1120 Schedule C workpaper.", 'Check the entry meets: the Form 1120 Schedule C workpaper.')
+    if figure_nol and schedule_c is not None and form8993 is not None \
+            and schedule_c["worksheet"] is not None and schedule_c["worksheet"][8] is None:
+        # The section 246(b) worksheet then splits its limit between the dividends-received deductions and
+        # section 250, so each depends on the other through the NOL; final regulations give no order.
+        raise refuse('Form 1120', '29a', "Figuring line 29a when the section 246(b) limit splits between "
+                     "dividends and section 250 isn't built.", 'Enter line 29a as a reviewed amount.')
     nol_detail = _corporate_nol(l28, special, schedule_c["line22"] if schedule_c else Decimal("0.00"),
                                 amounts, nol_given=nol)
     if nol != nol_detail["deduction"]:
