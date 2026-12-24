@@ -1773,3 +1773,8 @@ worksheet's line 4, and the parent's worksheet lines 3 and 4 are entered as line
 Qualified Dividends and Capital Gain Tax Worksheet and Schedule D Tax Worksheet steps for Form 2555 (line 9 steps 5 and 9,
 line 15 steps 10-13, line 17 footnote), and the Schedule J routes.
 
+P-8615-SJ-2026-12-24. **Form 8615 line 9 by Schedule J** (`kiddie_tax(worksheet_route=True, parent_schedule_j=...)`, 1 test):
+the i8615 2025 worksheet Schedule J (line 1 = Form 8615 line 8, the parent's lines 2a, 5-16 and 19-22, lines 3, 4, 17, 18
+and 23 figured). Not built: lines 2b/2c, the Schedule D Tax Worksheet with it, Schedule J for line 15 (the child's own
+farm income), and taking the parent's Schedule J from a figured parent return.
+

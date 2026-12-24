@@ -154,3 +154,20 @@ class ScheduleDTaxWorksheetRoute(unittest.TestCase):
         # amounts then add up to more than line 1, so it is refused rather than taxing 675 twice.
         with self.assertRaises(Exception):
             kiddie_tax(**self.BASE, sdtw={"child_1250": "5000", "child_sd15": "20000", "child_sd16": "20000"})
+
+
+class Line9BySchedule(unittest.TestCase):
+    def test_worksheet_schedule_j(self):
+        # Line 5 = 3,300 (6,000 - 2,700, limited by line 4); line 8 = 163,300. Parent's Schedule J: line 2a 30,000,
+        # lines 8/12/16 = 1,500/1,600/1,700, lines 19-21 = 1,000/1,100/1,200. Worksheet line 3 = 133,300; line 4 =
+        # MFJ tax on 133,300 = 19,154 (2025 Tax Computation Worksheet: 22% x 133,300 - 10,172); line 17 = 23,954;
+        # line 22 = 3,300; line 23 = 20,654 = Form 8615 line 9. The parent's own Schedule J tax (line 3 130,000, tax
+        # 18,428, line 23 19,928) is line 10, so line 11 = 726 (22% of 3,300).
+        pj = {"2a": "30000", "8": "1500", "12": "1600", "16": "1700", "19": "1000", "20": "1100", "21": "1200"}
+        r = run(worksheet_route=True, parent_schedule_j=pj, parent_tax_line10="19928")
+        self.assertEqual((str(r["line9_worksheet"]["4"]), str(r["line9"]), r["line9_box"], str(r["line11"])),
+                         ("19154.00", "20654.00", "Schedule J", "726.00"))
+        with self.assertRaises(ValueError):
+            run(worksheet_route=True, parent_schedule_j=dict(pj, **{"2b": "100"}))
+        with self.assertRaises(ValueError):
+            run(parent_schedule_j=pj)

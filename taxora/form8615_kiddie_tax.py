@@ -24,12 +24,15 @@ Schedule D Tax Worksheet route (sdtw, i8615 2025 "Using the Schedule D Tax Works
 Form 2555 (form_2555 "child", "parent" or "both", i8615 2025 Lines 4, 6, 10 and 18), with no qualified dividends or net
   capital gain: line 4 is the child's Foreign Earned Income Tax Worksheet line 3, line 6 and line 10 are the parent's
   worksheet lines 3 and 4 (entered), and line 18 goes on the child's worksheet line 4.
-Refused (ValueError): the Schedule J route (`worksheet_route`); Form 2555 with qualified dividends or net capital gain; a parent's or child's status outside single/mfj/mfs/hoh/qss; negative amounts; an
+Line 9 by Schedule J (worksheet_route=True, parent_schedule_j: the parent's Schedule J lines 2a-2c, 8, 12, 16 and
+  19-21): line 1 = line 8, line 3 = 1 - 2a, line 4 = tax on line 3 at the parent's status (with the line 8 qualified
+  dividends and net capital gain), line 17 = 4 + 8 + 12 + 16, line 22 = 19 + 20 + 21, line 23 = 18 - 22 -> line 9.
+Refused (ValueError): Schedule J with lines 2b/2c or with the Schedule D Tax Worksheet; Schedule J for line 15; Form 2555 with qualified dividends or net capital gain; a parent's or child's status outside single/mfj/mfs/hoh/qss; negative amounts; an
 unreviewed input.
 Entered, not computed: line 1 (unearned income), line 4, line 6, line 7, line 10 (parent's tax net of AMT and special taxes), the
 parent's and other children's qualified dividends and net capital gain.
 Line 1 is figured by form1040_from_data (AGI, the Child's Unearned Income Worksheet or the Alternate Worksheet).
-Not built: the Schedule J routes, Form 2555 with qualified dividends or net capital gain.
+Not built: Schedule J for line 15 (the child's own farm income) and line 9 Schedule J with 2b/2c or the Schedule D Tax Worksheet, Form 2555 with qualified dividends or net capital gain.
 """
 from decimal import Decimal
 
@@ -40,6 +43,7 @@ from taxora.money import CENT, money
 ZERO = Decimal("0.00")
 FRAC = Decimal("0.000001")
 STATUSES = ("single", "mfj", "mfs", "hoh", "qss")
+SJ_KEYS = ("2a", "2b", "2c", "8", "12", "16", "19", "20", "21")
 
 
 def _a(label, v):
@@ -144,12 +148,22 @@ def kiddie_tax(*, unearned_income, child_taxable_income, parent_taxable_income, 
                parent_qualified_dividends="0", parent_net_capital_gain="0", other_children_qualified_dividends="0",
                other_children_net_capital_gain="0", child_standard_deduction=None, child_agi=None,
                directly_connected_itemized="0", itemized_connected_qdcg="0", itemized_not_connected="0",
-               sdtw=None):
+               sdtw=None, parent_schedule_j=None):
     if reviewed is not True:
         raise ValueError("Form 8615 requires an explicitly reviewed input set.")
+    sj = None
     if worksheet_route:
-        raise ValueError("Form 8615 'check here' route through Schedule J is not built (the Schedule D Tax Worksheet "
-                         "route takes sdtw).")
+        # i8615 2025 "Using Schedule J (Form 1040) for line 9 tax": the parent's Schedule J lines 2a-2c, 5-16 and
+        # 19-22 go on a worksheet Schedule J whose line 1 is Form 8615 line 8.
+        if not isinstance(parent_schedule_j, dict) or set(parent_schedule_j) - set(SJ_KEYS):
+            raise ValueError("Form 8615 line 9 by Schedule J needs parent_schedule_j with lines "
+                             + ", ".join(SJ_KEYS) + " from the parent's Schedule J.")
+        sj = {k: _a(f"parent's Schedule J line {k}", parent_schedule_j.get(k, "0")) for k in SJ_KEYS}
+        if sj["2b"] or sj["2c"]:
+            raise ValueError("Form 8615 by Schedule J with capital gain in the elected farm income (lines 2b, 2c) "
+                             "isn't built; refused.")
+    elif parent_schedule_j is not None:
+        raise ValueError("parent_schedule_j is used only with worksheet_route=True.")
     sd = None
     if sdtw is not None:
         if not isinstance(sdtw, dict) or not set(sdtw) <= set(SDTW_KEYS):
@@ -205,6 +219,8 @@ def kiddie_tax(*, unearned_income, child_taxable_income, parent_taxable_income, 
     any_rate = sd is not None and any(sd[k] for k in ("child_28", "child_1250", "parent_28", "parent_1250",
                                                          "other_children_28", "other_children_1250", "form4952_4g"))
     w1 = w2 = None
+    if any_rate and sj is not None:
+        raise ValueError("Form 8615 line 9 by Schedule J with the Schedule D Tax Worksheet isn't built; refused.")
     if any_rate:
         # Line 9 by the Schedule D Tax Worksheet (i8615 2025, Using the Schedule D Tax Worksheet for line 9 tax).
         w5 = r.get("line5_worksheet")
@@ -222,6 +238,17 @@ def kiddie_tax(*, unearned_income, child_taxable_income, parent_taxable_income, 
             has_28_rate_gain=has28, status=parent_status)
         l9 = _dollars(t9)
         r.update(line9_worksheet=ws9, worksheet1_28=w1, worksheet2_1250=w2, line9_box="Schedule D Tax Worksheet")
+    elif sj is not None:
+        if sj["2a"] > l8:
+            raise ValueError("Form 8615 worksheet Schedule J: line 2a can't be more than line 1 (Form 8615 line 8).")
+        w = {"1": l8, "2a": sj["2a"], "3": l8 - sj["2a"]}
+        w["4"] = _tax(w["3"], parent_status, q8, g8)
+        w["17"] = w["4"] + sj["8"] + sj["12"] + sj["16"]
+        w["18"] = w["17"]
+        w["22"] = sj["19"] + sj["20"] + sj["21"]
+        w["23"] = w["18"] - w["22"]
+        l9 = w["23"]
+        r.update(line9_worksheet=w, line9_box="Schedule J")
     else:
         l9 = _tax(l8, parent_status, q8, g8)
     l10 = _a("line 10", parent_tax_line10)
