@@ -91,6 +91,90 @@
    "url": "https://www.irs.gov/pub/irs-prior/i1040sse--2016.pdf",
    "bytes": 243608,
    "sha256": "8f991dbad4952d7ff80b752e8c0a2f7894332c3593736711f039c35f49cd1c26"
+  },
+  {
+   "file": "f1040--2015.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f1040--2015.pdf",
+   "bytes": 192621,
+   "sha256": "12a70a920b1f6ff19a36d757538712aa72f765685840bec257e45994d9238542"
+  },
+  {
+   "file": "i1040gi--2015.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i1040gi--2015.pdf",
+   "bytes": 3045981,
+   "sha256": "d2f01d7c5f9c217723b068e362450b4c7697c70a245fd8bacc691edb08a72fca"
+  },
+  {
+   "file": "f1040sb--2015.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f1040sb--2015.pdf",
+   "bytes": 110078,
+   "sha256": "d1d07e786149cf2399737570be0ffe87871105892ba20ef721981d0f9c665a7f"
+  },
+  {
+   "file": "f1040sc--2015.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f1040sc--2015.pdf",
+   "bytes": 118528,
+   "sha256": "13eccb204a2a224ef2b0ffb17647211cebdc1fa652fad7b10c43d81aacf9007e"
+  },
+  {
+   "file": "f1040sse--2015.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f1040sse--2015.pdf",
+   "bytes": 156715,
+   "sha256": "18d156b748768daa20917a5c8916f704319084c32200c386d95febcbaeb655ce"
+  },
+  {
+   "file": "i1040sc--2015.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i1040sc--2015.pdf",
+   "bytes": 433881,
+   "sha256": "e6b004a96c8d6cbddc5cf16ce3b12e0ba1403c85b735340fa350c018fe604cf3"
+  },
+  {
+   "file": "i1040sse--2015.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i1040sse--2015.pdf",
+   "bytes": 240478,
+   "sha256": "0bb3c91636c2ca3640fcfc52281ead5e707f7e8993cbd26b677fb8af09d9c122"
+  },
+  {
+   "file": "f1040--2014.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f1040--2014.pdf",
+   "bytes": 192301,
+   "sha256": "710d03622891c6aae195fbf5fd21ee4caa818f002c0ecb64992b49938c359d35"
+  },
+  {
+   "file": "i1040gi--2014.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i1040gi--2014.pdf",
+   "bytes": 3021294,
+   "sha256": "ff89d2521367bda950299896dc6a62b189bf099b4b3b4ca2ecc68fc8f9334443"
+  },
+  {
+   "file": "f1040sb--2014.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f1040sb--2014.pdf",
+   "bytes": 100590,
+   "sha256": "b3f07af95962be4e00be6865fd96839f4d88596470a980bf01ab67e9b59e8b29"
+  },
+  {
+   "file": "f1040sc--2014.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f1040sc--2014.pdf",
+   "bytes": 126865,
+   "sha256": "a7690c3abace407cb44fae9e27d95cbda112d488b1f6432c6df9e45ec25f0498"
+  },
+  {
+   "file": "f1040sse--2014.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f1040sse--2014.pdf",
+   "bytes": 155524,
+   "sha256": "763f68df5cec68e44742ee693207fd241c335b571f57f87b3096dcc817204d85"
+  },
+  {
+   "file": "i1040sc--2014.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i1040sc--2014.pdf",
+   "bytes": 439526,
+   "sha256": "1877bdf83738a813064821ac8b13234290d5b3d51394728298b28d925abfd9ba"
+  },
+  {
+   "file": "i1040sse--2014.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i1040sse--2014.pdf",
+   "bytes": 241614,
+   "sha256": "13e1a248877ccc17bba780586b7fcda9546d4b25c33914c96651652b43b3d7a9"
   }
  ]
 }

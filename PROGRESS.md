@@ -2357,3 +2357,9 @@ Where to pick up:
   thresholds); all eight years 2016-2023 match. Form 8978 line 6 now also covers 2016. Hand-checked tests in
   tests/test_prior_years_2016.py. CHANGED TESTS: the unsupported year in tests/test_prior_years_2017.py,
   tests/test_prior_years_2023.py and tests/test_form8978_tax.py is now 2015.
+- Checklist 1.6, tax years 2014 and 2015 Form 1040 core (new taxora/prior_years/y2014.py, y2015.py and their
+  tables): the same layout as 2017; every value read from that year's own PDFs and confirmed by
+  scripts/verify_prior_years_pdftotext.py, and all 2,062 Tax Table rows of each year match its Tax Rate
+  Schedules. Form 8978 line 6 now covers 2014-2025. Hand-checked tests in tests/test_prior_years_2014_2015.py.
+  CHANGED TESTS: the unsupported year in tests/test_prior_years_2017.py, tests/test_prior_years_2023.py and
+  tests/test_form8978_tax.py is now 2013. 2010-2013 differ in layout and rules and are not built.

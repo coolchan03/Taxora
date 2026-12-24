@@ -1,11 +1,11 @@
-"""Second, independent check of the 2016-2023 year values against each year's own IRS PDFs.
+"""Second, independent check of the 2014-2023 year values against each year's own IRS PDFs.
 
 Usage: python scripts/verify_prior_years_pdftotext.py DIR [YEAR ...]
 DIR holds i1040gi--YEAR.pdf, f1040--YEAR.pdf and f1040sse--YEAR.pdf from https://www.irs.gov/pub/irs-prior/ (never
 committed); each must match its SHA-256 in data/irs-2018-2023-pdf-sha256.json or
 data/irs-2010-2017-pdf-sha256.json. The 2018-2023 Tax Tables in taxora/prior_years/table_YYYY.py were built
 with PyMuPDF (scripts/build_prior_tax_tables.py); this script reads the same PDFs with poppler's pdftotext, a
-different text extractor (the 2016-2017 tables were built with pdftotext and checked against the Tax Rate
+different text extractor (the 2014-2017 tables were built with pdftotext and checked against the Tax Rate
 Schedules by scripts/build_early_tax_tables.py), and compares:
 
 - every Tax Table row it can read (the two smallest rows, $5-$15 and $15-$25, are split across
@@ -13,7 +13,7 @@ Schedules by scripts/build_early_tax_tables.py), and compares:
 - the Tax Computation Worksheet sections A-D (income over, rate, subtraction);
 - the Qualified Dividends and Capital Gain Tax Worksheet lines 6 and 13 amounts;
 - the standard deductions printed in the Form 1040 margin;
-- for 2016 and 2017, the Deduction for Exemptions Worksheet amount and thresholds;
+- for 2014-2017, the Deduction for Exemptions Worksheet amount and thresholds;
 - the Schedule SE amounts (f1040sse--YEAR.pdf): the social security wage base (line 8a text), the
   optional methods maximum (line 15 text) and the farm and nonfarm optional method tests.
 
@@ -188,7 +188,7 @@ def check(directory, year):
 def main(argv):
     if not argv:
         raise SystemExit(__doc__)
-    years = [int(y) for y in argv[1:]] or [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023]
+    years = [int(y) for y in argv[1:]] or [2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023]
     ok = all([check(argv[0], y) for y in years])
     return 0 if ok else 1
 

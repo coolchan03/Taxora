@@ -110,7 +110,7 @@ class Return2023(unittest.TestCase):
             with self.subTest(kwargs=kwargs), self.assertRaises(e.PriorYearError):
                 e.form1040(Y, "single", **kwargs)
         with self.assertRaises(e.PriorYearError):
-            e.tax(2015, "single", "1")
+            e.tax(2013, "single", "1")
 
 
 if __name__ == "__main__":

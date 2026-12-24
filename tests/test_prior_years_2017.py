@@ -85,7 +85,7 @@ class Return2017(unittest.TestCase):
         with self.assertRaises(e.PriorYearError):
             e.form1040(2018, "single", exemptions=1)
         with self.assertRaises(e.PriorYearError):
-            e.tax(2015, "single", "1")
+            e.tax(2013, "single", "1")
 
 
 if __name__ == "__main__":
