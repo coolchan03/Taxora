@@ -59,6 +59,9 @@ def compute(data):
                       frozenset(ROOT_FIELDS | {"schedule_h_assets"}),
                       frozenset(ROOT_FIELDS | {"schedule_h_part_iii"}),
                       frozenset(ROOT_FIELDS | {"schedule_h_assets", "schedule_h_part_iii"})}
+    sj_input = data.get("schedule_j") if type(data) is dict else None
+    if type(data) is dict and "schedule_j" in data:
+        data = {k: v for k, v in data.items() if k != "schedule_j"}
     if (type(data) is not dict or frozenset(data) not in allowed_fields
             or data["tax_year"] != 2025 or data["reviewed"] is not True):
         raise ValueError("Review the complete 2025 Form 1118 Schedule A and Schedule B input set.")
@@ -102,6 +105,16 @@ def compute(data):
             "groups": source_groups,
         }
     us_tax = _amount("line 10 U.S. income tax", data["us_tax_liability"])
+    sched_j = None
+    if sj_input is not None:
+        # Schedule J (Form 1118) Part I line 11 is each category's numerator on Schedule B Part II line 7;
+        # its line 1 is the category's Schedule A total and column (vi) comes from line 8c.
+        from taxora.form1118_schedule_j import schedule_j
+        if type(sj_input) is not dict or "line1" in sj_input or "line8c" not in sj_input:
+            raise ValueError("Form 1118 schedule_j takes line8c and the Schedule J balances; line 1 comes from "
+                             "Schedule A.")
+        sched_j = schedule_j(line1={code: f"{v['line17']:.2f}" for code, v in schedule_a["categories"].items()},
+                             reviewed=True, **sj_input)
     boycott = _amount("Part III line 9 boycott reduction", data["boycott_reduction"])
     if data["boycott_reviewed"] is not True:
         raise ValueError("Review whether an international boycott reduction applies.")
@@ -122,10 +135,10 @@ def compute(data):
         _source_id(row["source_id"], f"{code} category workpaper")
         if type(row["schedule_j_required"]) is not bool:
             raise ValueError("Review whether Schedule J adjustments apply to this category.")
-        if row["schedule_j_required"]:
-            raise ValueError("Schedule J loss, recapture, or recharacterization adjustments are not computed here.")
+        if row["schedule_j_required"] and sched_j is None:
+            raise ValueError("Schedule J adjustments apply to this category; give schedule_j (taxora.form1118_schedule_j).")
 
-        foreign_income = _amount("Schedule A line 17", row["schedule_a_line17"])
+        foreign_income = _amount("Schedule A line 17", row["schedule_a_line17"], signed=sched_j is not None)
         source_total = schedule_a["categories"].get(code, {}).get("line17")
         if source_total != foreign_income:
             raise ValueError(f"Form 1118 {code} Schedule A line 17 must match the Schedule B input.")
@@ -141,6 +154,10 @@ def compute(data):
         worldwide_net = worldwide - adjustment
         if worldwide_net <= ZERO:
             raise ValueError("Form 1118 line 8c adjusted worldwide taxable income must be positive.")
+        if sched_j is not None:
+            if worldwide_net != _amount("Schedule J line 8c", sj_input["line8c"], signed=True):
+                raise ValueError(f"Form 1118 {code} line 8c must equal the line 8c given to Schedule J.")
+            foreign_income = sched_j["11"][code]  # Schedule B Part II line 7
         if foreign_income < ZERO:
             raise ValueError("A foreign loss requires Schedule J limitation and loss-account treatment.")
 
@@ -200,7 +217,7 @@ def compute(data):
         "tax_year": 2025, "categories": categories, "part_iii_line7": part3_7,
         "part_iii_line8": part3_8, "part_iii_line9": boycott,
         "part_iii_line10": part3_10, "source_ids": [row["source_id"] for row in categories],
-        "schedule_a": schedule_a,
+        "schedule_a": schedule_a, "schedule_j": sched_j,
         "schedule_h_assets": schedule_h_assets,
         "schedule_h_part_iii": schedule_h_part_iii,
         "schedule_h_schedule_a": schedule_h_schedule_a,

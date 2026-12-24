@@ -230,8 +230,17 @@ class Form1118Tests(unittest.TestCase):
         self.assertEqual(row["line9"], Decimal("0.272727"))
 
     def test_refuses_schedule_j_loss_or_recharacterization_adjustment(self):
-        with self.assertRaisesRegex(ValueError, "Schedule J loss"):
+        with self.assertRaisesRegex(ValueError, "give schedule_j"):
             compute(request([category(schedule_j_required=True)]))
+
+    def test_schedule_j_odl_recapture_sets_line_7(self):
+        # PAS 30,000 of 100,000; U.S. source 70,000; ODL 20,000 in PAS is recaptured (50% of 70,000 = 35,000
+        # is enough): line 7 = 50,000, fraction 0.5, line 11 = 10,500; line 14 = taxes 8,000.
+        q = request([category(schedule_j_required=True)])
+        q["schedule_j"] = {"line8c": "100000", "odl_balances": {"PAS": "20000"}}
+        row = compute(q)["categories"][0]
+        self.assertEqual((row["line7"], row["line11"], row["line14"]),
+                         (Decimal("50000.00"), Decimal("10500.00"), Decimal("8000.00")))
 
     def test_refuses_unsupported_category_instead_of_treating_it_as_general(self):
         with self.assertRaisesRegex(ValueError, "PAS, GEN, and FB"):
