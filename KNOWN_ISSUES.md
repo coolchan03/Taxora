@@ -628,7 +628,9 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     (`k2.part3_factors`, `part4`, `part5`, `part6`, `part7`), since the 2025 printed forms have the
     same lines and columns under other part numbers (compared 2026-12-24); Part III Section 2 line 2
     is reserved on the 1120-S form and must be zero; Part VI is Section 2 (amounts) only, as for
-    the 1065; Part I check boxes for the 1120-S aren't built.
+    the 1065. Part I check boxes for the 1120-S (`k2k3.part_i_1120s`, `k2.part1`): box 12 is reserved
+    on K-2 and is Form 8865 information on K-3; box 7 checked on K-2 must be checked on K-3 (the
+    instructions' own sentence); box 11 names no attachment, so only the review is required.
     Still open from S-1: (d) Schedule B-1 (Form 1120-S), an identification list; (f) header items A, B, C, E, G, H and J (UI-LATER).
 
 S-2. **Partnership niche items (checklist 5.4, 5.6, 5.7): stopped partway on 2026-12-17.** Alex

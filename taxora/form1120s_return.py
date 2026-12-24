@@ -668,7 +668,7 @@ def _form8825(q, k):
     return dict(out, receipts=receipts)
 
 
-K2_PARTS = ("part2", "part3_section3", "part3_factors", "part4", "part5", "part6", "part7")
+K2_PARTS = ("part1", "part2", "part3_section3", "part3_factors", "part4", "part5", "part6", "part7")
 
 
 def _k2_parts(raw, weights):
@@ -695,6 +695,15 @@ def _k2_parts(raw, weights):
                 raise ValueError("k2 part3_section3 needs taxes (and may give category_code).")
             out["part3_section3"] = k2_part3_taxes.schedules_k3(p3["taxes"], weights,
                                                                 category_code=p3.get("category_code"))
+        if "part1" in raw:
+            from taxora.k2k3 import part_i_1120s
+            p = raw["part1"]
+            if type(p) is not dict or set(p) - {"k2", "k3"}:
+                raise ValueError("k2 part1 takes k2 (Schedule K-2 boxes) and k3 (boxes for every Schedule K-3).")
+            out["part1"] = {"k2": part_i_1120s("K-2", p.get("k2", {})), "k3": part_i_1120s("K-3", p.get("k3", {}))}
+            if any(b["box"] == "7" for b in out["part1"]["k2"]) and not any(b["box"] == "7" for b in out["part1"]["k3"]):
+                raise ValueError("Box 7 is checked on Schedule K-2 Part I, so check it on Schedule K-3 too (\"should "
+                                 "check box 7 if the S corporation checked box 7 on the Schedule K-2\").")
         if "part3_factors" in raw:
             f = raw["part3_factors"]
             if type(f) is not dict or set(f) & {"section3", "section5"}:
