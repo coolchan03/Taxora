@@ -97,16 +97,62 @@ class ScheduleSETests(unittest.TestCase):
         self.assertEqual(r["lines"]["3"], "100000.00")
         self.assertEqual(r["lines"]["12"], "14129.55")
 
-    def test_line_1b_crp_is_refused(self):
-        with self.assertRaises(ScheduleSEError) as ctx:
-            run(line_2="100000.00", line_1b="500.00")
-        self.assertIn("line 1b", str(ctx.exception))
-        self.assertIn("Fix:", str(ctx.exception))
+    def test_line_1b_crp_is_subtracted(self):
+        # 2025 Schedule SE line 3 = 1a - 1b + 2 = 10,000 - 2,000 = 8,000; 4a = 7,388.00;
+        # 10 = 916.11, 11 = 214.25, 12 = 1,130.36, 13 = 565.18.
+        l = run(line_1a="10000.00", line_1b="2000.00")["lines"]
+        self.assertEqual((l["1b"], l["3"], l["4a"], l["10"], l["11"], l["12"], l["13"]),
+                         ("2000.00", "8000.00", "7388.00", "916.11", "214.25", "1130.36", "565.18"))
 
-    def test_optional_methods_part_ii_is_refused(self):
-        with self.assertRaises(ScheduleSEError) as ctx:
-            run(line_2="100000.00", optional_method=True)
-        self.assertIn("Part II", str(ctx.exception))
+    def test_crp_filing_note_under_400(self):
+        # 600 - 300 = 300; 4a 277.05 < $400, but 1a + 2 = 600 >= $434: file through 4c, no tax.
+        r = run(line_1a="600.00", line_1b="300.00")
+        self.assertTrue(r["stop"])
+        self.assertTrue(r["crp_filing_required"])
+        self.assertEqual(r["lines"]["12"], "0.00")
+        self.assertFalse(run(line_1a="400.00", line_1b="100.00")["crp_filing_required"])
+
+    def test_farm_optional_method_with_a_farm_loss(self):
+        # Gross farm income 9,000 <= 10,860: line 15 = min(2/3 x 9,000, 7,240) = 6,000.
+        # Lines 1a and 1b are skipped, so 4c = 6,000; 12 = 744 + 174 = 918; 13 = 459.
+        l = run(line_1a="-2000.00", optional_method="farm", gross_farm_income="9000.00")["lines"]
+        self.assertEqual((l["14"], l["15"], l["3"], l["4b"], l["4c"], l["12"], l["13"]),
+                         ("7240.00", "6000.00", "0.00", "6000.00", "6000.00", "918.00", "459.00"))
+
+    def test_nonfarm_optional_method(self):
+        # 3,000 < 7,840 and < 72.189% x 6,000 = 4,331.34. 16 = 7,240; 17 = min(4,000, 7,240);
+        # actual 3,000 x 92.35% = 2,770.50 <= 4,000. 12 = 496 + 116 = 612.
+        l = run(line_2="3000.00", optional_method="nonfarm", gross_nonfarm_income="6000.00",
+                nonfarm_prior_years_400=True)["lines"]
+        self.assertEqual((l["16"], l["17"], l["3"], l["4c"], l["12"], l["13"]),
+                         ("7240.00", "4000.00", "0.00", "4000.00", "612.00", "306.00"))
+
+    def test_both_optional_methods_share_7240(self):
+        # Farm: 2/3 x 6,000 = 4,000. Nonfarm: 16 = 3,240; 17 = min(4,000, 3,240) = 3,240.
+        l = run(line_1a="3000.00", line_2="3000.00", optional_method="both",
+                gross_farm_income="6000.00", gross_nonfarm_income="6000.00",
+                nonfarm_prior_years_400=True)["lines"]
+        self.assertEqual((l["15"], l["16"], l["17"], l["4b"]),
+                         ("4000.00", "3240.00", "3240.00", "7240.00"))
+
+    def test_optional_method_refusals(self):
+        cases = (
+            dict(line_2="100000.00", optional_method=True),
+            dict(line_2="8000.00", optional_method="nonfarm", gross_nonfarm_income="20000.00",
+                 nonfarm_prior_years_400=True),
+            dict(line_2="3000.00", optional_method="nonfarm", gross_nonfarm_income="6000.00"),
+            dict(line_2="3000.00", optional_method="nonfarm", gross_nonfarm_income="6000.00",
+                 nonfarm_prior_years_400=True, nonfarm_years_used_before=5),
+            dict(line_1a="9000.00", optional_method="farm", gross_farm_income="12000.00"),
+            # Farm 7,240 leaves line 16 = 0, below actual nonfarm earnings of 923.50.
+            dict(line_1a="3000.00", line_2="1000.00", optional_method="both",
+                 gross_farm_income="12000.00", gross_nonfarm_income="3000.00",
+                 nonfarm_prior_years_400=True),
+            dict(line_2="1000.00", line_1b="-1.00"),
+        )
+        for kw in cases:
+            with self.assertRaises(ScheduleSEError, msg=kw):
+                run(**kw)
 
     def test_non_decimal_input_is_refused(self):
         with self.assertRaises(ValueError):

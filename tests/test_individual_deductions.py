@@ -44,6 +44,13 @@ class StandardTests(unittest.TestCase):
     def test_spouse_itemizes_overrides_age(self):
         r=req("mfs",people=[person(birth="1955-01-01",blind=True)])
         r["standard"]["mfs_spouse_itemizes"]=True;self.assertEqual(standard(r),"0.00")
+    def test_dual_status_alien_line_12c(self):
+        # 2025 Form 1040 line 12c (i1040 Exception 3): the standard deduction is zero, even if 65 or blind.
+        r=req(people=[person(birth="1955-01-01",blind=True)]);r["standard"]["dual_status_alien"]=True
+        self.assertEqual(standard(r),"0.00")
+        for status in ("mfj","hoh"):  # Pub. 519 chapter 6: no joint return, no head of household
+            r=req(status);r["standard"]["dual_status_alien"]=True
+            with self.assertRaises(WorkpaperError):result(r)
     def test_mfs_additional_spouse_boxes(self):
         r=req("mfs"); r["standard"].update(mfs_spouse_additional_boxes=2,mfs_spouse_eligible_reviewed=True)
         self.assertEqual(standard(r),"18950.00")
@@ -121,7 +128,7 @@ class NewDeductionTests(unittest.TestCase):
 
 class ValidationTests(unittest.TestCase):
     def test_wrong_year(self):
-        r=req();r["tax_year"]=2024
+        r=req();r["tax_year"]=2027
         with self.assertRaises(WorkpaperError):result(r)
     def test_stale_digest(self):
         r=req();h=digest(r);r["agi"]="1"

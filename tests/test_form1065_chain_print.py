@@ -24,16 +24,56 @@ class Form1065ChainPrintTests(unittest.TestCase):
         self.assertIn("32a  Overpayment",text)
         self.assertIn("One or more lines are MISSING",text)
 
+    def test_printed_calculated_totals_reconcile_to_page_one_components(self):
+        from decimal import Decimal
+        model = build_page1_print(BASE)
+        lines = {row.line: row.amount for row in model.rows}
+        self.assertEqual(lines["1c"], lines["1a"] - lines["1b"])
+        self.assertEqual(lines["3"], lines["1c"] - lines["2"])
+        self.assertEqual(lines["8"], sum((lines[str(n)] for n in range(3, 8)), Decimal("0.00")))
+        self.assertEqual(lines["16c"], lines["16a"] - lines["16b"])
+        self.assertEqual(lines["22"], sum((lines[str(n)] for n in range(9, 16)), Decimal("0.00"))
+                         + lines["16c"] + sum((lines[str(n)] for n in range(17, 22)), Decimal("0.00")))
+        self.assertEqual(lines["23"], lines["8"] - lines["22"])
+
     def test_k1_bridge_is_explicitly_incomplete_for_unbuilt_codes(self):
-        model=build_k1_print({"1":"100.00","4a":"10.00","4b":"5.00","4c":"15.00"})
+        model=build_k1_print({"1":"100.00","4a":"10.00","4b":"5.00"})
         self.assertFalse(model.complete)
         text=render_text(model)
         self.assertIn("Schedule K-1 (Form 1065)",text)
         self.assertIn("MISSING",text)
+        self.assertIn("15.00",text)
 
-    def test_k1_bridge_refuses_coded_items_without_code_implementation(self):
-        with self.assertRaisesRegex(ValueError,"not built"):
+    def test_k1_bridge_refuses_bare_coded_box_without_code(self):
+        with self.assertRaisesRegex(ValueError,"reported by code"):
             build_k1_print({"13":"100.00"})
+
+    def test_k1_bridge_refuses_codes_whose_captions_are_not_built(self):
+        for key in ("13Q", "11G", "19E", "20BA", "15AN"):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "not built|not a supported"):
+                build_k1_print({key: "1.00"})
+
+    def test_k1_bridge_prints_box_15_17_and_20_codes_in_place(self):
+        rows = build_k1_print({"1": "100.00", "15J": "50.00", "17A": "-20.00", "20AA": "300.00"},
+                              statements=("20Z",)).rows
+        lines = [r.line for r in rows]
+        self.assertLess(lines.index("15J"), lines.index("16"))
+        self.assertLess(lines.index("17A"), lines.index("18"))
+        self.assertEqual(lines[lines.index("19") + 1:lines.index("21")], ["20Z", "20AA"])
+        self.assertEqual(rows[lines.index("20Z")].amount, "STMT")
+        self.assertNotIn("20", lines)
+        with self.assertRaisesRegex(ValueError, "reported by code"):
+            build_k1_print({"20": "1.00"})
+
+    def test_k1_bridge_20z_is_statement_only(self):
+        with self.assertRaisesRegex(ValueError, "statement-only"):
+            build_k1_print({"20Z": "100.00"})
+        with self.assertRaisesRegex(ValueError, "not a statement-only"):
+            build_k1_print({}, statements=("20A",))
+        with self.assertRaisesRegex(ValueError, "must not repeat"):
+            build_k1_print({}, statements=("20Z", "20Z"))
+        with self.assertRaisesRegex(ValueError, "has entries and cannot be marked none"):
+            build_k1_print({}, none_reported=("20",), statements=("20Z",))
 
     def test_k1_bridge_prints_reconciled_item_l_capital_rows(self):
         item_l = {

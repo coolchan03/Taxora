@@ -1,0 +1,23 @@
+{
+  "note": "MI 2025 sources.",
+  "files": [
+    {
+      "file": "gr-res.pdf",
+      "url": "https://www.grandrapidsmi.gov/media/wu1bna3f/2025-resident-printable.pdf",
+      "bytes": 814771,
+      "sha256": "6ad645d751b75978be771f039bfd521c2f6514e5fa62d1b1789634d29b257ae4"
+    },
+    {
+      "file": "gr-nr.pdf",
+      "url": "https://www.grandrapidsmi.gov/media/5jsaybz5/2025-non-resident-printable.pdf",
+      "bytes": 999559,
+      "sha256": "7145772802287116d4fc9bc1ed74d233fd3d32339f5a52c9f94e029ea35e2c96"
+    },
+    {
+      "file": "gr-py.pdf",
+      "url": "https://www.grandrapidsmi.gov/media/ifajriah/2025-part-year-printable.pdf",
+      "bytes": 828391,
+      "sha256": "d6a225f19fca27bda50804eb17480d40586e8e958fe8e9aed2ef05d2b15f9696"
+    }
+  ]
+}

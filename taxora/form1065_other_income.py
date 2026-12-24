@@ -9,17 +9,20 @@ f4a35a24c7abac486908d3610754397a66b2130f0eb425dda897d78a9d91b786.
 from decimal import Decimal
 
 from taxora.money import money
-from taxora.source_registry import require_verified
 
 ZERO = Decimal("0.00")
 FIELDS = {"description", "income_type", "source_reference", "amount",
           "trade_or_business", "included_lines_1_to_6"}
 
 
-def compute_line7(*, items):
-    """Compute line 7 from reviewed, source-linked income statement rows."""
-    require_verified("f1065", 2025)
-    require_verified("i1065", 2025)
+def compute_line7(*, items, tax_year=2025):
+    """Compute line 7 from reviewed, source-linked income statement rows.
+
+    The 2024 Instructions for Form 1065, line 7, read the same (compared 2026-12-24)."""
+    from taxora.form1120_year_sources import business_source, validate_business_year
+    validate_business_year(tax_year)
+    f_src = business_source("f1065", tax_year)
+    i_src = business_source("i1065", tax_year)
     if type(items) is not list:
         raise ValueError("Form 1065 line 7 statement items must be a list.")
     total = ZERO
@@ -55,7 +58,12 @@ def compute_line7(*, items):
         statement.append({"description": row["description"].strip(),
                           "income_type": row["income_type"].strip(),
                           "source_reference": reference, "amount": amount})
-    return {"form": "Form 1065", "tax_year": 2025, "line7": total,
+    return {"form": "Form 1065", "tax_year": tax_year, "line7": total,
             "statement": statement,
-            "source_hashes": {"form_1065_2025": "0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f",
-                              "instructions_1065_2025": "f4a35a24c7abac486908d3610754397a66b2130f0eb425dda897d78a9d91b786"}}
+            "source_hashes": {f"form_1065_{tax_year}": _sha(f_src),
+                              f"instructions_1065_{tax_year}": _sha(i_src)}}
+
+
+def _sha(src):
+    """business_source gives a registry Source for 2025 and a dict for 2024."""
+    return src["sha256"] if type(src) is dict else src.sha256

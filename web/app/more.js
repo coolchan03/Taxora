@@ -1,0 +1,173 @@
+// Other years, states and workpapers.
+import { rpc, send, h, field, select, action, warning, table, raw } from "./ui.js";
+import { saveFile, printFile } from "./files.js";
+import { sectionForm } from "./sections.js";
+import { setTheme } from "./app.js";
+import { loadForms, pdfResult } from "./print.js";
+
+const json = (input, name) => {
+  if (!input.value.trim()) return {};
+  try { return JSON.parse(input.value); }
+  catch { throw new Error(`${name}: the text is not valid JSON.`); }
+};
+const area = (name, placeholder) => h("textarea", { rows: "8", spellcheck: "false", name, placeholder });
+
+const NAMES = { single: "Single", mfj: "Married filing jointly", mfs: "Married filing separately", hoh: "Head of household",
+  qss: "Qualifying surviving spouse", yes: "Yes", no: "No" };
+
+async function year2026(root) {
+  const screens = await rpc("screens_2026_list");
+  const picker = select(screens.map((s) => [s.key, s.title]), "1040", { name: "screen2026" });
+  const body = h("div", null);
+  const load = async () => {
+    const meta = screens.find((s) => s.key === picker.value);
+    const fields = await rpc("screens_2026_fields", { key: meta.key });
+    const inputs = {};
+    const grid = h("div", { class: "grid" }, fields.map((f) => {
+      const input = f.kind === "choice" ? select(["", ...f.choices].map((c) => [c, NAMES[c] || c])) : h("input", { autocomplete: "off" });
+      input.name = f.name;
+      inputs[f.name] = input;
+      return field(f.label, input);
+    }));
+    const values = () => Object.fromEntries(Object.entries(inputs).map(([k, v]) => [k, v.value]));
+    const out = h("div", { "aria-live": "polite", id: "out2026" });
+    const run = action(h("button", { type: "button", class: "primary", id: "run2026" }, "Calculate"), out,
+      async () => h("pre", { tabindex: "0" }, (await rpc("screens_2026_run", { key: meta.key, values: values() })).text));
+    const print = meta.printable ? action(h("button", { type: "button", id: "pdf2026" }, "Make review PDF"), out, async () => {
+      await loadForms("2026", Object.values(window.taxora.build.forms["2026"] || {}));
+      const made = await rpc("screens_2026_pdf", { key: meta.key, values: values() });
+      return pdfResult(made.path, "taxora-2026-review.pdf", made.manifest);
+    }) : h("p", { class: "note" }, "No checked 2026 print map; copy the results onto the official form.");
+    body.replaceChildren(grid, h("div", { class: "actions" }, run, print), out);
+  };
+  picker.addEventListener("change", load);
+  root.append(warning("2026 results are a review copy, not for filing. Several 2026 forms and instructions are not published."),
+    field("2026 screen", picker), body);
+  await load();
+}
+
+async function priorYears(root) {
+  const info = await rpc("prior_years_list");
+  const year = select(info.years.map(String).reverse(), "2023", { name: "prior_year" });
+  const status = select(info.statuses, "single", { name: "prior_status" });
+  const body = h("div", null);
+  const load = async () => {
+    body.replaceChildren(h("p", { role: "status" }, "Loading..."));
+    const { sections } = await rpc("prior_year_screen", { year: Number(year.value) });
+    const form = sectionForm(sections, { open: 2 });
+    const out = h("div", { "aria-live": "polite", id: "prior-out" });
+    const run = action(h("button", { type: "button", class: "primary", id: "run-prior" }, "Calculate"), out, async () => {
+      const result = await rpc("prior_year_run", { year: Number(year.value), status: status.value, values: form.values() });
+      return result.tables.flatMap((t) => [h("h2", null, t.title),
+        table(["Line", "Printed caption", "Amount"], t.rows.map(([line, text, amount]) => [line, text, h("span", { class: "money", "data-line": line }, amount)]))]);
+    });
+    body.replaceChildren(form.node, h("div", { class: "actions save-bar" }, run), out);
+  };
+  year.addEventListener("change", load);
+  root.append(warning("Calculation only for Form 1040 and its Schedules 1 to 5, B, C and SE. No printing, nothing is saved, and never a complete return."),
+    h("div", { class: "grid" }, field("Tax year", year, "Changing the year starts a new, empty screen."), field("Filing status", status)), body);
+  await load();
+}
+
+async function states(root) {
+  const list = await rpc("state_list");
+  const on = h("input", { type: "checkbox", name: "states_on" });
+  const picker = select(list.map((s) => [s.key, s.key + (s.unverified ? " (unverified)" : "")]), list[0].key, { name: "state" });
+  const body = h("div", null);
+  const load = async () => {
+    body.replaceChildren();
+    if (!on.checked) return;
+    const meta = list.find((s) => s.key === picker.value);
+    const { fields, template } = await rpc("state_fields", { key: meta.key, enabled: true });
+    const inputs = {};
+    const grid = h("div", { class: "grid" }, fields.map((f) => {
+      if (f.kind === "bool") {
+        const box = h("input", { type: "checkbox", name: f.name });
+        box.checked = f.default === "1";
+        inputs[f.name] = () => (box.checked ? "1" : "");
+        return h("label", { class: "check" }, box, " " + f.caption);
+      }
+      const input = f.kind === "choice" ? select(["", ...f.choices]) : h("input", { autocomplete: "off", value: f.default });
+      input.name = f.name;
+      inputs[f.name] = () => input.value;
+      return field(f.caption + (f.required ? " (required)" : ""), input);
+    }));
+    const values = () => Object.fromEntries(Object.entries(inputs).map(([k, get]) => [k, get()]));
+    const out = h("div", { "aria-live": "polite", id: "state-out" });
+    const run = action(h("button", { type: "button", class: "primary", id: "run-state" }, "Calculate"), out, async () => {
+      const result = await rpc("state_compute", { key: meta.key, values: values(), enabled: true });
+      return [warning(result.label), table(["Line", "Value"], result.rows)];
+    });
+    let print = null;
+    if (template) {
+      const blank = h("input", { type: "file", accept: "application/pdf", name: "template" });
+      print = h("div", null, field(`Blank official PDF for printing (${template.file})`, blank, `From ${template.url}`),
+        h("div", { class: "actions" }, action(h("button", { type: "button" }, "Make review PDF"), out, async () => {
+          if (!blank.files[0]) throw new Error("Choose the blank official PDF first.");
+          await send("put", { path: "/tmp/inbox/state.pdf", bytes: await blank.files[0].arrayBuffer() });
+          const made = await rpc("state_pdf", { key: meta.key, values: values(), template: "/tmp/inbox/state.pdf", enabled: true });
+          const bytes = await send("get", { path: made.path });
+          return [h("p", null, `Printed ${made.printed.length} amounts. Names, check boxes and schedules are blank.`
+              + (made.missed.length ? ` Copy by hand: ${made.missed.join(", ")}.` : "")),
+            h("button", { type: "button", onclick: () => saveFile("state-review.pdf", bytes, "application/pdf") }, "Save PDF"),
+            window.TaxoraAndroid ? h("button", { type: "button", onclick: () => printFile("state-review.pdf", bytes) }, "Print") : null];
+        })));
+    }
+    body.replaceChildren(warning(meta.unverified ? list.find((s) => s.key === meta.key).label : meta.label),
+      grid, h("div", { class: "actions" }, run), print || "", out);
+  };
+  on.addEventListener("change", load);
+  picker.addEventListener("change", load);
+  root.append(warning("State returns are unsupported in this version, as on the desktop: partial, not reviewed by a second person."),
+    h("label", { class: "check" }, on, " Turn on state workpapers for this screen"), field("State form", picker), body);
+}
+
+async function workpapers(root) {
+  const routes = await rpc("routes");
+  const route = select(routes, routes[0], { name: "route" });
+  const text = area("workpaper", "{ }");
+  const file = h("input", { type: "file", accept: "application/json,.json" });
+  file.addEventListener("change", async () => { if (file.files[0]) text.value = await file.files[0].text(); });
+  const digest = h("input", { name: "digest", autocomplete: "off", spellcheck: "false" });
+  const out = h("div", { "aria-live": "polite", id: "route-out" });
+  const run = action(h("button", { type: "button", class: "primary", id: "run-route" }, "Calculate"), out, async () => {
+    const { output } = await rpc("run_route", { route: route.value, text: text.value, review_digest: digest.value });
+    return [h("button", { type: "button", onclick: () => saveFile(`taxora-${route.value}.txt`, new TextEncoder().encode(output), "text/plain") }, "Save output"),
+      h("pre", { tabindex: "0" }, output)];
+  });
+  root.append(h("p", null, "The desktop command-line calculations. Give the same JSON file the desktop takes. Nothing is saved."),
+    h("div", { class: "grid" }, field("Calculation", route), field("Load a JSON file", file),
+      field("Review digest (only where the desktop needs --review-digest)", digest)),
+    field("Workpaper JSON", text), h("div", { class: "actions" }, run), out);
+}
+
+async function about(root) {
+  const info = window.taxora.about;
+  const crypto = window.taxora.storage.ready ? "Client files: the desktop's AES-256-GCM container with scrypt." : window.taxora.storage.reason;
+  const theme = select([["", "Same as this device"], ["light", "Light"], ["dark", "Dark"]], localStorage.getItem("taxora-theme") || "", { name: "theme" });
+  theme.addEventListener("change", () => setTheme(theme.value));
+  root.append(field("Appearance", theme));
+  root.append(h("p", null, `Taxora ${info.version}. The desktop Python engine runs in this window. Nothing is sent anywhere.`),
+    h("p", null, crypto),
+    h("h2", null, "Not in the web and Android versions"),
+    h("ul", null, ["Reading documents (OCR) and the local AI assistant", "The HOA (1120-H) qualification window and workpaper viewer",
+      "Return revision binding, linked client database, approvals and MCP tools", "2024 official-form printing", "E-filing (not in the desktop either)"]
+      .map((t) => h("li", null, t))),
+    h("h2", null, "Forms printed from a 2026 revision for 2025 (unverified)"),
+    h("ul", null, Object.values(info.unverified_2025).map((t) => h("li", null, t))));
+}
+
+const SECTIONS = [["2026", "Tax year 2026", year2026], ["prior", "Tax years 2018-2023", priorYears], ["states", "State returns", states],
+  ["workpapers", "Workpapers (JSON)", workpapers], ["about", "About and limits", about]];
+
+export async function moreView(root) {
+  const [, id] = location.hash.slice(1).split("/");
+  const found = SECTIONS.find((s) => s[0] === id);
+  if (!found) {
+    root.append(h("h1", null, "More"), h("ul", { class: "list" }, SECTIONS.map(([key, title]) =>
+      h("li", null, h("a", { href: `#more/${key}`, class: "row" }, title)))));
+    return;
+  }
+  root.append(h("p", null, h("a", { href: "#more", class: "link" }, "Back to More")), h("h1", null, found[1]));
+  await found[2](root);
+}

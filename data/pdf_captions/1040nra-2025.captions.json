@@ -1,0 +1,20 @@
+{
+ "captions": {
+  "p1:1a": "State and local income taxes",
+  "p1:1b": "Enter the smaller of line 1a or $40,000 ($20,000 if married filing separately). If Form 1040-N R, line 11b is more ... if married filing separately), see instructions",
+  "p1:2": "Gifts by cash or check. If you made any gift of $250 or more, see instructions",
+  "p1:3": "Other than by cash or check. If you made any gift of $250 or more, see instructions. You must attach Form 8283 if over $500",
+  "p1:4": "Carryover from prior year",
+  "p1:5": "Add lines 2 through 4",
+  "p1:6": "Casualty and theft loss(es) from a federally declared disaster (other than net qualified disaster losses). Attach ... the amount from line 18 of that form. See instructions",
+  "p1:7": "and amount",
+  "p1:8": "Add the amounts in the far right column for lines 1b through 7. Also, enter this amount on Form 1040-N R, line 12",
+  "p1:w1": "Name shown on Form 1040-N R",
+  "p1:w2": "Your identifying number",
+  "p1:w3": "Other Itemized Deductions. 7. Other—from list in instructions. List type"
+ },
+ "form": "1040nra",
+ "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",
+ "sha256": "fe68349199209c1d1b440bae03e0f2f29e836a77c0612f046723284db1878462",
+ "year": 2025
+}

@@ -1,0 +1,23 @@
+{
+  "note": "New Mexico TRD 2025 PIT files from the file widget embedded on tax.newmexico.gov (forms and publications), fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "2025 PIT Packet_Final.pdf",
+      "url": "https://klvg4oyd4j.execute-api.us-west-2.amazonaws.com/prod/PublicFiles/34821a9573ca43e7b06dfad20f5183fd/0558a902-6362-47ca-8e3b-7cca3bc69b9d/2025%20PIT%20Packet_Final.pdf",
+      "bytes": 2695720,
+      "sha256": "4275460485476db10133817a9d25ac3fa8fc7a97e67068467607865d206be982"
+    },
+    {
+      "file": "2025pit-1-ins.pdf",
+      "url": "https://klvg4oyd4j.execute-api.us-west-2.amazonaws.com/prod/PublicFiles/34821a9573ca43e7b06dfad20f5183fd/2d774fd0-be97-4b57-8dae-68aed999da0f/2025pit-1-ins.pdf",
+      "bytes": 656680,
+      "sha256": "7d578286a047513ef579659b3683cca5818e21e64448e6b442ae217dce27067a"
+    },
+    {
+      "file": "cit-ins.pdf",
+      "url": "https://klvg4oyd4j.execute-api.us-west-2.amazonaws.com/prod/PublicFiles/34821a9573ca43e7b06dfad20f5183fd/ee3077c8-8b0b-457e-bd1a-b7c1e112d25c/2025cit-ins.pdf",
+      "bytes": 573322,
+      "sha256": "e658a374998bb3412ac980b30fb7eec6e7b4a4f363b417f432b46199f6bf9965"
+    }
+  ]
+}

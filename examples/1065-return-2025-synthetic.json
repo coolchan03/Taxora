@@ -1,0 +1,817 @@
+{
+  "header": {
+    "A": "Consulting",
+    "B": "Services",
+    "C": "541600",
+    "D": "00-0000001",
+    "E": "2020-01-15",
+    "F": "51000.00",
+    "G": [],
+    "H": "1",
+    "H_other": null,
+    "partners_during_year": [
+      "A",
+      "B"
+    ],
+    "J": false
+  },
+  "page1": {
+    "returns_allowances": "0.00",
+    "cost_of_goods_sold": "0.00",
+    "ordinary_income_other_partnerships": "0.00",
+    "net_farm_profit": "0.00",
+    "net_gain_4797": "0.00",
+    "other_income": "0.00",
+    "guaranteed_payments": "0.00",
+    "repairs": "0.00",
+    "bad_debts": "0.00",
+    "rent": "0.00",
+    "taxes_licenses": "0.00",
+    "interest": "0.00",
+    "depreciation_16a": "0.00",
+    "depreciation_1125a_16b": "0.00",
+    "depletion": "0.00",
+    "retirement": "0.00",
+    "employee_benefits": "0.00",
+    "energy_efficient_20": "0.00",
+    "gross_receipts": "150000.00",
+    "salaries": "40000.00",
+    "other_deductions": "30000.00"
+  },
+  "tax_payment": {
+    "24": "0",
+    "25": "0",
+    "26": "0",
+    "27": "0",
+    "29": "0",
+    "30": "0"
+  },
+  "schedule_b": {
+    "answers": {
+      "2a": false,
+      "2b": false,
+      "3a": false,
+      "3b": false,
+      "4": false,
+      "5": false,
+      "6": false,
+      "7": false,
+      "8": false,
+      "9": false,
+      "12": false,
+      "14": false,
+      "16a": false,
+      "19": false,
+      "20": false,
+      "21": false,
+      "22": false,
+      "23": false,
+      "24a": false,
+      "24b": false,
+      "24c": false,
+      "25": false,
+      "27": false,
+      "28": false,
+      "29a": false,
+      "29b": false,
+      "30": false,
+      "33": false,
+      "1": "c",
+      "1_other": null,
+      "16b": null,
+      "11": false,
+      "32": false,
+      "13a": 0,
+      "15": 0,
+      "17": 0,
+      "18": 0,
+      "26": 0,
+      "3a_rows": [],
+      "3b_rows": [],
+      "8_country": null,
+      "14_forms_8805": null,
+      "22_amount": null,
+      "25_amount": null,
+      "28_percent": null,
+      "33_schedule_b2_total": null
+    },
+    "question_10": {
+      "section_754_election": false,
+      "effective_date": null
+    },
+    "partnership_representative": {
+      "entity": false,
+      "designated_individual": null,
+      "representative": {
+        "first_name": "Pat",
+        "last_name": "Example",
+        "street": "100 Sample Road",
+        "city": "Springfield",
+        "state": "IL",
+        "zip": "62701",
+        "phone": "555-555-0100"
+      }
+    }
+  },
+  "allocation": {
+    "workpaper": {
+      "schema": "taxora/reviewed-partnership-allocation/1",
+      "tax_year": 2025,
+      "client_id": "simple-partnership",
+      "return_id": "1065-2025",
+      "revision_id": "rev1",
+      "scope": {
+        "calendar_year_domestic_reviewed": true,
+        "unchanged_roster_and_uniform_allocation_rights": true,
+        "no_special_allocations_704c_743b_or_ptp": true,
+        "complete_k1_inventory_reviewed": true,
+        "ordinary_tax_classifications_reviewed": true,
+        "cash_only_nonliquidating_transactions": true,
+        "guaranteed_payments_currently_paid_and_deductible_on_page1": true,
+        "section752_shares_independently_reviewed_no_direct_assumptions": true,
+        "no_bie_ebie_depletion_or_other_special_basis_adjustments": true,
+        "single_activity_or_reviewed_normalized_items": true,
+        "annual_basis_timing_appropriate": true
+      },
+      "ordinary": {
+        "gross_receipts": {
+          "amount": "150000",
+          "source_id": "ledger-gross_receipts",
+          "reviewed": true
+        },
+        "returns_allowances": {
+          "amount": "0",
+          "source_id": "ledger-returns_allowances",
+          "reviewed": true
+        },
+        "cogs": {
+          "amount": "0",
+          "source_id": "ledger-cogs",
+          "reviewed": true
+        },
+        "other_ordinary_income": {
+          "amount": "0",
+          "source_id": "ledger-other_ordinary_income",
+          "reviewed": true
+        },
+        "wages": {
+          "amount": "40000",
+          "source_id": "ledger-wages",
+          "reviewed": true
+        },
+        "officer_compensation": {
+          "amount": "0",
+          "source_id": "ledger-officer_compensation",
+          "reviewed": true
+        },
+        "guaranteed_payments": {
+          "amount": "0",
+          "source_id": "ledger-guaranteed_payments",
+          "reviewed": true
+        },
+        "other_deductible_expenses": {
+          "amount": "30000",
+          "source_id": "ledger-other_deductible_expenses",
+          "reviewed": true
+        },
+        "tax_depreciation": {
+          "amount": "0",
+          "source_id": "ledger-tax_depreciation",
+          "reviewed": true
+        }
+      },
+      "page1_line23": {
+        "amount": "80000",
+        "source_id": "page1",
+        "reviewed": true
+      },
+      "schedule_k": {
+        "1": {
+          "amount": "80000",
+          "source_id": "k-1",
+          "reviewed": true
+        },
+        "2": {
+          "amount": "0",
+          "source_id": "k-2",
+          "reviewed": true
+        },
+        "3": {
+          "amount": "0",
+          "source_id": "k-3",
+          "reviewed": true
+        },
+        "5": {
+          "amount": "1000",
+          "source_id": "k-5",
+          "reviewed": true
+        },
+        "6a": {
+          "amount": "0",
+          "source_id": "k-6a",
+          "reviewed": true
+        },
+        "6b": {
+          "amount": "0",
+          "source_id": "k-6b",
+          "reviewed": true
+        },
+        "6c": {
+          "amount": "0",
+          "source_id": "k-6c",
+          "reviewed": true
+        },
+        "7": {
+          "amount": "0",
+          "source_id": "k-7",
+          "reviewed": true
+        },
+        "8": {
+          "amount": "0",
+          "source_id": "k-8",
+          "reviewed": true
+        },
+        "9a": {
+          "amount": "0",
+          "source_id": "k-9a",
+          "reviewed": true
+        },
+        "10": {
+          "amount": "0",
+          "source_id": "k-10",
+          "reviewed": true
+        },
+        "12": {
+          "amount": "0",
+          "source_id": "k-12",
+          "reviewed": true
+        },
+        "13A": {
+          "amount": "0",
+          "source_id": "k-13A",
+          "reviewed": true
+        },
+        "13B": {
+          "amount": "0",
+          "source_id": "k-13B",
+          "reviewed": true
+        },
+        "13H": {
+          "amount": "0",
+          "source_id": "k-13H",
+          "reviewed": true
+        },
+        "18A": {
+          "amount": "0",
+          "source_id": "k-18A",
+          "reviewed": true
+        },
+        "18B": {
+          "amount": "0",
+          "source_id": "k-18B",
+          "reviewed": true
+        },
+        "18C": {
+          "amount": "0",
+          "source_id": "k-18C",
+          "reviewed": true
+        },
+        "4a": {
+          "amount": "0",
+          "source_id": "k-4a",
+          "reviewed": true
+        },
+        "4b": {
+          "amount": "0",
+          "source_id": "k-4b",
+          "reviewed": true
+        },
+        "4c": {
+          "amount": "0",
+          "source_id": "k-4c",
+          "reviewed": true
+        },
+        "19A": {
+          "amount": "50000",
+          "source_id": "k-19A",
+          "reviewed": true
+        },
+        "19D": {
+          "amount": "0",
+          "source_id": "k-19D",
+          "reviewed": true
+        }
+      },
+      "owners": [
+        {
+          "owner_id": "A",
+          "allocation_units": 50,
+          "agreement_source_id": "agreement-A",
+          "reviewed": true,
+          "liabilities": {
+            "opening": {
+              "nonrecourse": {
+                "amount": "0",
+                "source_id": "debt-opening-nonrecourse",
+                "reviewed": true
+              },
+              "qualified_nonrecourse": {
+                "amount": "0",
+                "source_id": "debt-opening-qualified_nonrecourse",
+                "reviewed": true
+              },
+              "recourse": {
+                "amount": "0",
+                "source_id": "debt-opening-recourse",
+                "reviewed": true
+              }
+            },
+            "closing": {
+              "nonrecourse": {
+                "amount": "0",
+                "source_id": "debt-closing-nonrecourse",
+                "reviewed": true
+              },
+              "qualified_nonrecourse": {
+                "amount": "0",
+                "source_id": "debt-closing-qualified_nonrecourse",
+                "reviewed": true
+              },
+              "recourse": {
+                "amount": "0",
+                "source_id": "debt-closing-recourse",
+                "reviewed": true
+              }
+            }
+          }
+        },
+        {
+          "owner_id": "B",
+          "allocation_units": 50,
+          "agreement_source_id": "agreement-B",
+          "reviewed": true,
+          "liabilities": {
+            "opening": {
+              "nonrecourse": {
+                "amount": "0",
+                "source_id": "debt-opening-nonrecourse",
+                "reviewed": true
+              },
+              "qualified_nonrecourse": {
+                "amount": "0",
+                "source_id": "debt-opening-qualified_nonrecourse",
+                "reviewed": true
+              },
+              "recourse": {
+                "amount": "0",
+                "source_id": "debt-opening-recourse",
+                "reviewed": true
+              }
+            },
+            "closing": {
+              "nonrecourse": {
+                "amount": "0",
+                "source_id": "debt-closing-nonrecourse",
+                "reviewed": true
+              },
+              "qualified_nonrecourse": {
+                "amount": "0",
+                "source_id": "debt-closing-qualified_nonrecourse",
+                "reviewed": true
+              },
+              "recourse": {
+                "amount": "0",
+                "source_id": "debt-closing-recourse",
+                "reviewed": true
+              }
+            }
+          }
+        }
+      ],
+      "payments": [
+        {
+          "allocation_id": "txn-A",
+          "source_id": "bank-A",
+          "date": "2025-12-31",
+          "owner_id": "A",
+          "line": "19A",
+          "amount": "25000",
+          "reviewed": true
+        },
+        {
+          "allocation_id": "txn-B",
+          "source_id": "bank-B",
+          "date": "2025-12-31",
+          "owner_id": "B",
+          "line": "19A",
+          "amount": "25000",
+          "reviewed": true
+        }
+      ],
+      "liability_controls": {
+        "opening": {
+          "nonrecourse": {
+            "amount": "0",
+            "source_id": "debt-opening-nonrecourse",
+            "reviewed": true
+          },
+          "qualified_nonrecourse": {
+            "amount": "0",
+            "source_id": "debt-opening-qualified_nonrecourse",
+            "reviewed": true
+          },
+          "recourse": {
+            "amount": "0",
+            "source_id": "debt-opening-recourse",
+            "reviewed": true
+          }
+        },
+        "closing": {
+          "nonrecourse": {
+            "amount": "0",
+            "source_id": "debt-closing-nonrecourse",
+            "reviewed": true
+          },
+          "qualified_nonrecourse": {
+            "amount": "0",
+            "source_id": "debt-closing-qualified_nonrecourse",
+            "reviewed": true
+          },
+          "recourse": {
+            "amount": "0",
+            "source_id": "debt-closing-recourse",
+            "reviewed": true
+          }
+        }
+      },
+      "contribution_control": {
+        "amount": "0",
+        "source_id": "contributions",
+        "reviewed": true
+      },
+      "unhandled_items": []
+    },
+    "digest": "8e41a6faa145b5726f8afffe7c4a5871982baaf76f2094dca6bb1584d7286f46"
+  },
+  "schedule_k_other_lines": {
+    "3a": "0",
+    "3b": "0",
+    "9b": "0",
+    "9c": "0",
+    "11": "0",
+    "13b": "0",
+    "13d": "0",
+    "13e": "0",
+    "14a": "0",
+    "14b": "0",
+    "14c": "0",
+    "15a": "0",
+    "15b": "0",
+    "15c": "0",
+    "15d": "0",
+    "15e": "0",
+    "15f": "0",
+    "17a": "0",
+    "17b": "0",
+    "17c": "0",
+    "17d": "0",
+    "17e": "0",
+    "17f": "0",
+    "19b": "0",
+    "20a": "0",
+    "20b": "0",
+    "20c": "0",
+    "21": "0"
+  },
+  "net_income_analysis": {
+    "general": {
+      "corporate": "0",
+      "individual_active": "0",
+      "individual_passive": "0",
+      "partnership": "0",
+      "exempt_organization": "0",
+      "nominee_other": "0"
+    },
+    "limited": {
+      "corporate": "0",
+      "individual_active": "0",
+      "individual_passive": "81000",
+      "partnership": "0",
+      "exempt_organization": "0",
+      "nominee_other": "0"
+    }
+  },
+  "schedule_l": {
+    "beginning": {
+      "assets": {
+        "1": "20000",
+        "2a": "0",
+        "2b": "0",
+        "3": "0",
+        "4": "0",
+        "5": "0",
+        "6": "0",
+        "7a": "0",
+        "7b": "0",
+        "8": "0",
+        "9a": "0",
+        "9b": "0",
+        "10a": "0",
+        "10b": "0",
+        "11": "0",
+        "12a": "0",
+        "12b": "0",
+        "13": "0"
+      },
+      "liabilities_capital": {
+        "15": "0",
+        "16": "0",
+        "17": "0",
+        "18": "0",
+        "19a": "0",
+        "19b": "0",
+        "20": "0",
+        "21": "20000"
+      }
+    },
+    "end": {
+      "assets": {
+        "1": "51000",
+        "2a": "0",
+        "2b": "0",
+        "3": "0",
+        "4": "0",
+        "5": "0",
+        "6": "0",
+        "7a": "0",
+        "7b": "0",
+        "8": "0",
+        "9a": "0",
+        "9b": "0",
+        "10a": "0",
+        "10b": "0",
+        "11": "0",
+        "12a": "0",
+        "12b": "0",
+        "13": "0"
+      },
+      "liabilities_capital": {
+        "15": "0",
+        "16": "0",
+        "17": "0",
+        "18": "0",
+        "19a": "0",
+        "19b": "0",
+        "20": "0",
+        "21": "51000"
+      }
+    }
+  },
+  "schedule_m1": {
+    "net_income_per_books": "81000",
+    "income_on_k_not_books": "0",
+    "guaranteed_payments": "0",
+    "expenses_on_books_not_on_k": "0",
+    "tax_exempt_interest": "0",
+    "deductions_on_k_not_books": "0"
+  },
+  "schedule_m2": {
+    "beginning": "20000",
+    "contrib_cash": "0",
+    "contrib_property": "0",
+    "net_income": "81000",
+    "other_increases": "0",
+    "distributions_cash": "50000",
+    "distributions_property": "0",
+    "other_decreases": "0"
+  },
+  "item_l": {
+    "A": {
+      "beginning": "10000",
+      "contributions": "0",
+      "current_year_income_loss": "40500",
+      "other_increase_decrease": "0",
+      "withdrawals_distributions": "25000",
+      "ending": "25500"
+    },
+    "B": {
+      "beginning": "10000",
+      "contributions": "0",
+      "current_year_income_loss": "40500",
+      "other_increase_decrease": "0",
+      "withdrawals_distributions": "25000",
+      "ending": "25500"
+    }
+  },
+  "section_199a": {
+    "workpaper": {
+      "tax_year": 2025,
+      "partners": [
+        "A",
+        "B"
+      ],
+      "lower_tier_items": [],
+      "qualified_reit_dividends": null,
+      "qualified_ptp_income": null,
+      "source_id": "ws-199a",
+      "reviewed": true,
+      "businesses": [
+        {
+          "business_id": "consulting",
+          "name": "Consulting",
+          "sstb": true,
+          "aggregation": null,
+          "qbi": "80000.00",
+          "qbi_allocation": {
+            "A": "1",
+            "B": "1"
+          },
+          "w2_wages": "40000.00",
+          "wage_expense_allocation": {
+            "A": "1",
+            "B": "1"
+          },
+          "ubia": "0.00",
+          "year_end_depreciation_allocation": {
+            "A": "1",
+            "B": "1"
+          },
+          "source_id": "tb-2025",
+          "reviewed": true
+        }
+      ]
+    },
+    "digest": "7c9387c40116bad33274c393db6f46f6298c5dd7347027df39f3ccc3345c99ea"
+  },
+  "k1_parts": {
+    "partnership": {
+      "ein": "00-0000001",
+      "name_address": "Example Partners LLC, 1 Main St",
+      "irs_center": "e-file",
+      "ptp": false
+    },
+    "partners": [
+      {
+        "partner_id": "A",
+        "tin": "000-00-0001",
+        "tin_kind": "SSN",
+        "name_address": "Partner A, 2 Main St",
+        "general_partner": false,
+        "foreign": false,
+        "disregarded_entity": null,
+        "entity_type": "Individual",
+        "retirement_plan": false,
+        "joined_during_year": false,
+        "left_during_year": false,
+        "percentages": {
+          "beginning": {
+            "profit": "50",
+            "loss": "50",
+            "capital": "50"
+          },
+          "ending": {
+            "profit": "50",
+            "loss": "50",
+            "capital": "50"
+          }
+        },
+        "decrease_due_to": null,
+        "liabilities": {
+          "beginning": {
+            "nonrecourse": "0",
+            "qualified_nonrecourse_financing": "0",
+            "recourse": "0"
+          },
+          "ending": {
+            "nonrecourse": "0",
+            "qualified_nonrecourse_financing": "0",
+            "recourse": "0"
+          }
+        },
+        "lower_tier_liabilities": false,
+        "guaranteed_liabilities": false,
+        "item_l_ending_capital": "25500"
+      },
+      {
+        "partner_id": "B",
+        "tin": "000-00-0002",
+        "tin_kind": "SSN",
+        "name_address": "Partner B, 2 Main St",
+        "general_partner": false,
+        "foreign": false,
+        "disregarded_entity": null,
+        "entity_type": "Individual",
+        "retirement_plan": false,
+        "joined_during_year": false,
+        "left_during_year": false,
+        "percentages": {
+          "beginning": {
+            "profit": "50",
+            "loss": "50",
+            "capital": "50"
+          },
+          "ending": {
+            "profit": "50",
+            "loss": "50",
+            "capital": "50"
+          }
+        },
+        "decrease_due_to": null,
+        "liabilities": {
+          "beginning": {
+            "nonrecourse": "0",
+            "qualified_nonrecourse_financing": "0",
+            "recourse": "0"
+          },
+          "ending": {
+            "nonrecourse": "0",
+            "qualified_nonrecourse_financing": "0",
+            "recourse": "0"
+          }
+        },
+        "lower_tier_liabilities": false,
+        "guaranteed_liabilities": false,
+        "item_l_ending_capital": "25500"
+      }
+    ],
+    "items_m_n": {
+      "A": {
+        "M": false,
+        "N": {
+          "beginning": "0",
+          "ending": "0"
+        }
+      },
+      "B": {
+        "M": false,
+        "N": {
+          "beginning": "0",
+          "ending": "0"
+        }
+      }
+    }
+  },
+  "k2k3_exception": {
+    "tax_year": 2025,
+    "domestic_partnership": true,
+    "qdd_partnership": false,
+    "foreign_activity": {
+      "none": true,
+      "passive_category_only": null,
+      "creditable_foreign_taxes": null,
+      "on_payee_statement": null
+    },
+    "partners": [
+      {
+        "partner_id": "A",
+        "kind": "us_citizen",
+        "facts": {},
+        "k1_furnished_date": "2026-03-10",
+        "notified_date": "2026-03-10",
+        "source_id": "notice-A",
+        "reviewed": true
+      },
+      {
+        "partner_id": "B",
+        "kind": "us_citizen",
+        "facts": {},
+        "k1_furnished_date": "2026-03-10",
+        "notified_date": "2026-03-10",
+        "source_id": "notice-B",
+        "reviewed": true
+      }
+    ],
+    "form1065_filing_date": "2026-03-14",
+    "k3_requests": [],
+    "source_id": "k2k3-review",
+    "reviewed": true
+  },
+  "other_deductions": [
+    {
+      "description": "Office supplies",
+      "source_reference": "ledger-6100",
+      "amount": "12000.00",
+      "allowable_trade_or_business": true,
+      "reported_elsewhere": false
+    },
+    {
+      "description": "Professional fees",
+      "source_reference": "ledger-6200",
+      "amount": "18000.00",
+      "allowable_trade_or_business": true,
+      "reported_elsewhere": false
+    }
+  ],
+  "preparer": {
+    "irs_may_discuss": true,
+    "paid_preparer": {
+      "name": "Sam Preparer",
+      "ptin": "P00000001",
+      "self_employed": false,
+      "firm_name": "Example Tax Firm",
+      "firm_ein": "00-0000003",
+      "firm_address": "5 Ledger Lane, Springfield, IL 62701",
+      "phone": "555-555-0101"
+    }
+  }
+}

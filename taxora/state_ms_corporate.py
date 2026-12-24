@@ -13,6 +13,7 @@ specify a $25 minimum; it applies even when taxable capital does not exceed $100
 Money is exact Decimal; results are rounded to cents with ROUND_HALF_UP.
 """
 from decimal import Decimal, ROUND_HALF_UP, ROUND_CEILING
+from taxora.release_scope import require_state_package
 
 CENT = Decimal("0.01")
 INCOME_BAND_1 = Decimal("5000")
@@ -37,6 +38,7 @@ def _non_negative_decimal(value, label):
 
 
 def corporate_income_tax_2025(taxable_income: Decimal) -> Decimal:
+    require_state_package("MS")
     income = _non_negative_decimal(taxable_income, "Mississippi taxable income")
     tax = Decimal("0")
     if income > INCOME_BAND_1:
@@ -47,6 +49,7 @@ def corporate_income_tax_2025(taxable_income: Decimal) -> Decimal:
 
 
 def franchise_tax_2025(capital: Decimal) -> Decimal:
+    require_state_package("MS")
     value = _non_negative_decimal(capital, "Mississippi apportioned capital")
     excess = value - CAPITAL_EXEMPT
     if excess <= 0:

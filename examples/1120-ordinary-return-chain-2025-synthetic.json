@@ -528,7 +528,7 @@
         "reviewed": true,
         "source_document_id": "refund-election"
       },
-      "ordinary_digest": "e5e8750e779a1509c750e76ecb6a5939ae8aa02b2fd5e0dfaeeffbb0498cc87f",
+      "ordinary_digest": "11574f462dda3e8293709516a64d7320bb472245bc5860ecac62acf29d7a523a",
       "penalty": {
         "amount": "0",
         "form2220_attached": false,
@@ -562,6 +562,6 @@
     "prior_nol": "f7d479db85e0f002f8b1d04220eca6f9d70c5707ef1505b6ec5f9670d510b3a9",
     "receipts": "4a5a31ef78f58f428985640ca1adab80c45bdd534bf38ca4b0e21dd6b345c665",
     "reconciliation": "b6210f926210322c39d2f818f51e4bcb8853708091f4bcc148665a45d209555c",
-    "settlement": "097ba3cbf5e7424ed49e76d32795fdb63bbb35f060153a9c739ace9bc4203687"
+    "settlement": "6d9c8de918cb3eb0b9e199bf65f0766d8791c276a11826b36e39adddc7775735"
   }
 }

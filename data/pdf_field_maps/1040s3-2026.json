@@ -1,0 +1,245 @@
+{
+ "form": "1040s3",
+ "year": 2026,
+ "sha256": "86c6d0c15c80a287c61cbc01fa9c15690aaa4bec6f4d5a918eef2c3b1703f92c",
+ "source": "https://www.irs.gov/pub/irs-pdf/f1040s3.pdf",
+ "method": "line numbers read from the rendered 2026 form (field name outlines); reserved lines unmapped; header text keyed w_*, check boxes cbN in widget order",
+ "inventory": [
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_01[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_02[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_03[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_04[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_05[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_06[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_07[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_08[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].Line6a_ReadOrder[0].f1_09[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_10[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_11[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_12[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_13[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_14[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_15[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_16[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_17[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_18[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_19[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_20[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_21[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].Line6z_ReadOrder[0].f2_22[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_23[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_24[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_25[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_26[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_27[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_28[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_29[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].Line13_ReadOrder[0].f1_30[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_31[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_32[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_33[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_34[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].Line13z_ReadOrder[0].f1_35[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_36[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_37[0]",
+   "type": "/Tx"
+  },
+  {
+   "page": 1,
+   "field": "topmostSubform[0].Page1[0].f1_38[0]",
+   "type": "/Tx"
+  }
+ ],
+ "mapped": {
+  "p1:w_name": "topmostSubform[0].Page1[0].f1_01[0]",
+  "p1:w_ssn": "topmostSubform[0].Page1[0].f1_02[0]",
+  "p1:1": "topmostSubform[0].Page1[0].f1_03[0]",
+  "p1:2": "topmostSubform[0].Page1[0].f1_04[0]",
+  "p1:3": "topmostSubform[0].Page1[0].f1_05[0]",
+  "p1:4": "topmostSubform[0].Page1[0].f1_06[0]",
+  "p1:5a": "topmostSubform[0].Page1[0].f1_07[0]",
+  "p1:6a": "topmostSubform[0].Page1[0].Line6a_ReadOrder[0].f1_09[0]",
+  "p1:6b": "topmostSubform[0].Page1[0].f1_10[0]",
+  "p1:6c": "topmostSubform[0].Page1[0].f1_11[0]",
+  "p1:6d": "topmostSubform[0].Page1[0].f1_12[0]",
+  "p1:6f": "topmostSubform[0].Page1[0].f1_14[0]",
+  "p1:6g": "topmostSubform[0].Page1[0].f1_15[0]",
+  "p1:6h": "topmostSubform[0].Page1[0].f1_16[0]",
+  "p1:6i": "topmostSubform[0].Page1[0].f1_17[0]",
+  "p1:6j": "topmostSubform[0].Page1[0].f1_18[0]",
+  "p1:6k": "topmostSubform[0].Page1[0].f1_19[0]",
+  "p1:6l": "topmostSubform[0].Page1[0].f1_20[0]",
+  "p1:6m": "topmostSubform[0].Page1[0].f1_21[0]",
+  "p1:w_6ztype": "topmostSubform[0].Page1[0].Line6z_ReadOrder[0].f2_22[0]",
+  "p1:6z": "topmostSubform[0].Page1[0].f1_23[0]",
+  "p1:7": "topmostSubform[0].Page1[0].f1_24[0]",
+  "p1:8": "topmostSubform[0].Page1[0].f1_25[0]",
+  "p1:9": "topmostSubform[0].Page1[0].f1_26[0]",
+  "p1:10": "topmostSubform[0].Page1[0].f1_27[0]",
+  "p1:11": "topmostSubform[0].Page1[0].f1_28[0]",
+  "p1:12": "topmostSubform[0].Page1[0].f1_29[0]",
+  "p1:13a": "topmostSubform[0].Page1[0].Line13_ReadOrder[0].f1_30[0]",
+  "p1:13b": "topmostSubform[0].Page1[0].f1_31[0]",
+  "p1:13c": "topmostSubform[0].Page1[0].f1_32[0]",
+  "p1:13d": "topmostSubform[0].Page1[0].f1_33[0]",
+  "p1:13e": "topmostSubform[0].Page1[0].f1_34[0]",
+  "p1:w_13ztype": "topmostSubform[0].Page1[0].Line13z_ReadOrder[0].f1_35[0]",
+  "p1:13z": "topmostSubform[0].Page1[0].f1_36[0]",
+  "p1:14": "topmostSubform[0].Page1[0].f1_37[0]",
+  "p1:15": "topmostSubform[0].Page1[0].f1_38[0]"
+ },
+ "refused": [],
+ "review": {
+  "status": "visually_checked",
+  "pages": [
+   1
+  ],
+  "note": "2026-12-22: every mapped entry filled with its own key (check boxes crossed) through pdf_fill, rendered at 170 dpi and looked at page by page; each landed in its printed box. Reserved lines are unmapped. Checks placement only, not tax content."
+ }
+}

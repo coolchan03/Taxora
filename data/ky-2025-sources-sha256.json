@@ -1,0 +1,17 @@
+{
+  "note": "ky 2025 sources. Each file was fetched twice on 2026-12-23 with the same hash.",
+  "files": [
+    {
+      "file": "ky-ol-d.pdf",
+      "url": "https://web.sos.ky.gov/Forms/OccupationalTax/OL-D%20Dual%20District.pdf",
+      "bytes": 846026,
+      "sha256": "f37de5aa0558ca34d236af4dd41167234ddd5be2603b69bc72181ae8cf7fbca6"
+    },
+    {
+      "file": "ky-ol-d-i.pdf",
+      "url": "https://web.sos.ky.gov/Forms/OccupationalTax/OL-D%20Instructions.pdf",
+      "bytes": 549407,
+      "sha256": "ec582eb461335a2b4e90665810cceea74b8c5d3e2f27259a69fb9603dce4284e"
+    }
+  ]
+}

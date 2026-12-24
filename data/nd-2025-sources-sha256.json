@@ -1,0 +1,101 @@
+{
+  "note": "North Dakota Office of State Tax Commissioner 2025 ND-1 sources fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "28702-form-nd-1-2025.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/individual/2025-iit/28702-form-nd-1-2025.pdf",
+      "bytes": 565408,
+      "sha256": "e7c35d515b7b1e101bef3ceb04cd8363d5df3e44da19654982b8f26bfeed83da"
+    },
+    {
+      "file": "2025-individual-income-tax-booklet.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/individual/2025-iit/2025-individual-income-tax-booklet.pdf",
+      "bytes": 8129465,
+      "sha256": "cea20eda0416339cdd2b049c67c772ca62665eafe2f0384795204c4197b4d75b"
+    },
+    {
+      "file": "nd1nr.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/individual/2025-iit/28724-schedule-nd-1nr-2025.pdf",
+      "sha256": "1c4d3d94dffba8ce845d64963ccb54efc685eda631ec24d1c2a9fb2e5d40432e",
+      "bytes": 337540
+    },
+    {
+      "file": "sa.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/individual/2025-iit/28710-schedule-nd-1sa-2025.pdf",
+      "sha256": "b89d6e92eb61fd5f7f01441fc55b919f2fadbf12f7abd7587ee0ad04463e3c71",
+      "bytes": 359268
+    },
+    {
+      "file": "cr.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/individual/2025-iit/28721-schedule-nd-cr-2025.pdf",
+      "sha256": "1ea8eb5f33038e41861204ece4eb7db09305d8d4aca7dd30437bb6157b7e0013",
+      "bytes": 400437
+    },
+    {
+      "file": "tc.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/individual/2025-iit/28742-schedule-nd-1tc-2025.pdf",
+      "sha256": "6dbc52477179331807b7e91ee4008f8faf7ecf21cd74bd9a267f96f1a4fca8ac",
+      "bytes": 432406
+    },
+    {
+      "file": "f40.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/business/corporate-income/2025-corp/28714-form-40-2025.pdf",
+      "sha256": "020489a6731be3456d39a25017b4a01385a260b92b44331fe99591a4f7b0f76b",
+      "bytes": 511517
+    },
+    {
+      "file": "f40bk.pdf",
+      "url": "https://www.tax.nd.gov/sites/default/files/documents/forms/business/corporate-income/2025-corp/28714-corp-income-tax-booklet-2025.pdf",
+      "sha256": "92877e4b2ec8aa9e0bc721413ea3b82b65dcdee4e814360d7014b862ae548ad9",
+      "bytes": 4299312
+    },
+    {
+      "file": "f58.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/business/s-corp-partner/2025-s-partner/28703-form-58-2025.pdf",
+      "sha256": "b8e558f9bd8ac37bd975f87fcd613d9429e02447f61c67443e6caa468b72c29d",
+      "bytes": 385245
+    },
+    {
+      "file": "f58bk.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/business/s-corp-partner/2025-s-partner/28703-2025-partnership-income-tax-booklet.pdf",
+      "sha256": "bcea3f40b09a3dd16a9e9465090b77a986c0ab816e2b0bd5226d2d3c3797809e",
+      "bytes": 928422
+    },
+    {
+      "file": "f60.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/business/s-corp-partner/2025-s-partner/28717-form-60-2025.pdf",
+      "sha256": "55481003bd8ccf8db8857fc919109a3523d857109c4356e291892520700d0367",
+      "bytes": 376481
+    },
+    {
+      "file": "f60bk.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/business/s-corp-partner/2025-s-partner/28717-s-corporation-income-tax-booklet-2025.pdf",
+      "sha256": "4c25004dd2549632e3783cd00e6ffe0c166d4fdbd99635d1b43591013f2a753b",
+      "bytes": 658323
+    },
+    {
+      "file": "28707-form-38-2025.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/business/fiduciary/2025-fiduciary/28707-form-38-2025.pdf",
+      "bytes": 1061059,
+      "sha256": "c2a84bc8af85d8145c6b1e9fefe6818641b5ce5e89e7bb9d4b0fe53e0ccad7c2"
+    },
+    {
+      "file": "2025-fiduciary-income-tax-instructions.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/software-developer/fiduciary-forms/2025-fiduciary-income-tax-instructions.pdf",
+      "bytes": 698859,
+      "sha256": "bd862204bdbafa3908df406a7cb1fed93d54b14b1197b23d0b08ce838e137ae9"
+    },
+    {
+      "file": "28704-schedule-nd-1ut-2025.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/individual/2025-iit/28704-schedule-nd-1ut-2025.pdf",
+      "bytes": 343222,
+      "sha256": "3d6950869900148794caa94e612b701320e7efd83923ca24e0ecf12deaac5529"
+    },
+    {
+      "file": "28727-schedule-nd-1fa-2025.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/individual/2025-iit/28727-schedule-nd-1fa-2025.pdf",
+      "bytes": 1280030,
+      "sha256": "1e9efa377fc138247e936a68137b1572122a1a6ac149cfe5facf5c694ac3a760"
+    }
+  ]
+}

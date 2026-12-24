@@ -111,6 +111,19 @@ class ScheduleAArithmetic(unittest.TestCase):
         r=run(fixture(expenses=[expense("medical","12000"),expense("state_income","15000"),expense("real_estate","12000"),expense("cash_charity60","8000"),expense("investment_interest_allowed","1000")],mortgages=[loan(balance="1000000",interest="40000")]))
         self.assertEqual(r["line_candidates"]["17"],"70500.00")
         self.assertFalse(r["can_file"])
+    def test_casualty_loss_line16_from_form4684_section_b(self):
+        from decimal import Decimal
+        from taxora.form4684_section_b import casualty, part2
+        loss=casualty([dict(basis="2000", totally_destroyed=True, held="short", kind="income_producing",
+                            reimbursement="0", fmv_before="0", fmv_after="0", reviewed=True)])
+        b=part2([loss])
+        a,p=fixture("100000",expenses=[expense("state_income","5000")])
+        r=calculate(a,p,pins(a,p),casualty_loss=b)
+        self.assertEqual((r["line_candidates"]["7"],r["line_candidates"]["16"],r["line_candidates"]["17"]),
+                         ("5000.00","2000.00","7000.00"))
+        self.assertEqual(r["casualty_loss_line16"],"2000.00")
+        for raw in ({"to_schedule_a_line_16":Decimal("-1")},{"to_schedule_a_line_16":Decimal("1.005")},{"x":"1"}):
+            with self.assertRaises(WorkpaperError):calculate(a,p,pins(a,p),casualty_loss=raw)
     def test_no_input_mutation(self):
         f=fixture();before=copy.deepcopy(f);run(f);self.assertEqual(f,before)
 
@@ -125,7 +138,15 @@ class Guards(unittest.TestCase):
     def test_wrong_prior_revision(self):f=fixture();f[1]["revision_id"]="other";self.reject(f)
     def test_changed_status(self):f=fixture();f[1]["filing_status"]="mfj";self.reject(f)
     def test_missing_review(self):f=fixture();f[0]["scope_reviewed"]=1;self.reject(f)
-    def test_foreign_magi(self):f=fixture();f[0]["magi"]="200000";self.reject(f)
+    def test_magi_below_agi(self):f=fixture();f[0]["magi"]="99999.99";self.reject(f)
+    def test_foreign_exclusions_raise_salt_worksheet_line4(self):
+        # i1040sca 2025 SALT worksheet: line 4 = AGI 450,000 + line 3e 100,000 = 550,000;
+        # 6 = 50,000; 7 = 15,000; 8 = 25,000 -> 5e 25,000 (AGI alone would give 40,000).
+        a,p=fixture("450000",expenses=[expense("state_income","60000")]);a["magi"]="550000"
+        r=run((a,p))
+        self.assertEqual(r["line_candidates"]["5e"],"25000.00")
+        self.assertEqual(r["line_candidates"]["3"],"33750.00")
+        self.assertEqual((r["salt"]["line3e_exclusions"],r["salt"]["line4"]),("100000.00","550000.00"))
     def test_negative_agi(self):self.reject(fixture("-100"))
     def test_wrong_election(self):self.reject(fixture(election="both"))
     def test_duplicate_expense(self):

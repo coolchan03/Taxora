@@ -6,11 +6,11 @@ from tkinter import ttk
 
 from ..return_entry_screen import build_entry_screen
 from ..form709_entry import Form709EntryError, build_donee_entry
-from ..ui_theme import palette
+from ..ui_theme import palette as default_palette
 
 
 class ReturnEntryScreen(ttk.Frame):
-    def __init__(self, master, *, tax_year, sections, values=None, **kwargs):
+    def __init__(self, master, *, tax_year, sections, values=None, palette=None, on_change=None, **kwargs):
         super().__init__(master, **kwargs)
         self.tax_year = tax_year
         self.sections = tuple(sections)
@@ -19,12 +19,16 @@ class ReturnEntryScreen(ttk.Frame):
         self._order = []
         self._guidance = ()
         self.model = None
-        self._palette = palette("Light")
-        self.summary = ttk.Label(self, text="")
+        self._palette = palette or default_palette("Light")
+        self._on_change = on_change
+        self.summary = ttk.Label(self, text="", style="Muted.TLabel")
         self.summary.grid(row=0, column=0, sticky="w", padx=8, pady=(8, 4))
         self._build_form(values or {})
         self._build_guidance()
         self.columnconfigure(0, weight=1)
+        self._apply_palette()
+        for var in self._vars.values():
+            var.trace_add("write", self._variable_changed)
         self.refresh()
 
     def _build_form(self, values):
@@ -32,35 +36,64 @@ class ReturnEntryScreen(ttk.Frame):
             frame = ttk.LabelFrame(self, text=section.title)
             frame.grid(row=row, column=0, sticky="ew", padx=8, pady=4)
             for index, field in enumerate(section.fields, start=1):
-                ttk.Label(frame, text=f"{field.caption} ({field.form} line {field.line})").grid(
+                caption = field.caption
+                if field.line == "-" or caption.strip().lower().startswith(f"line {field.line}".lower()):
+                    text = caption                          # the caption already names the line; do not repeat it
+                else:
+                    text = f"{caption} ({field.form} line {field.line})"
+                ttk.Label(frame, text=text, wraplength=415, justify="left").grid(
                     row=index, column=0, sticky="w", padx=4, pady=2)
                 var = tk.StringVar(value=str(values.get(field.name, "") or ""))
                 self._vars[field.name] = var
                 if field.kind == "choice":
                     entry = ttk.Combobox(frame, textvariable=var, values=field.choices,
                                          state="readonly", width=18)
+                elif field.kind == "money":
+                    entry = ttk.Entry(frame, textvariable=var, width=18, justify="right",
+                                      font=("Consolas", 10))
                 else:
-                    entry = ttk.Entry(frame, textvariable=var, width=20)
-                entry.grid(row=index, column=1, sticky="w", padx=4, pady=2)
+                    entry = ttk.Entry(frame, textvariable=var, width=20, font=("Segoe UI", 10))
+                entry.grid(row=index, column=1, sticky="e", padx=4, pady=2)
                 self._entries[field.name] = entry
                 self._order.append(field.name)
                 entry.bind("<Return>", lambda _event, name=field.name: self._advance(name))
                 entry.bind("<Control-r>", lambda _event: self.refresh())
-            frame.columnconfigure(1, weight=1)
+            frame.columnconfigure(0, weight=1)
 
     def _build_guidance(self):
         frame = ttk.LabelFrame(self, text="Errors and guidance (Enter or double-click to focus)")
         frame.grid(row=len(self.sections) + 1, column=0, sticky="nsew", padx=8, pady=(4, 8))
-        self.guidance_list = tk.Listbox(frame, height=7, exportselection=False, activestyle="dotbox")
+        self.guidance_list = tk.Listbox(frame, height=6, exportselection=False, activestyle="none",
+                                        font=("Consolas", 9), relief="flat", highlightthickness=1)
         self.guidance_list.grid(row=0, column=0, sticky="nsew", padx=4, pady=4)
+        bar = ttk.Scrollbar(frame, orient=tk.VERTICAL, command=self.guidance_list.yview)
+        bar.grid(row=0, column=1, sticky="ns", pady=4)
+        self.guidance_list.configure(yscrollcommand=bar.set)
         frame.columnconfigure(0, weight=1)
         self.guidance_list.bind("<Return>", lambda _event: self._go_to_selected())
         self.guidance_list.bind("<Double-Button-1>", lambda _event: self._go_to_selected())
 
+    def _apply_palette(self):
+        p = self._palette
+        self.guidance_list.configure(background=p.surface, foreground=p.text,
+                                     selectbackground=p.selection, selectforeground=p.selection_text,
+                                     highlightbackground=p.border, highlightcolor=p.focus)
+
+    def apply_palette(self, p):
+        """Switch the non-ttk widgets to a new light/dark palette."""
+        self._palette = p
+        self._apply_palette()
+        self.refresh(focus=False)
+
+    def _variable_changed(self, *_):
+        self.refresh(focus=False)
+        if self._on_change is not None:
+            self._on_change()
+
     def values(self):
         return {name: value.get() for name, value in self._vars.items()}
 
-    def refresh(self):
+    def refresh(self, *, focus=True):
         self.model = build_entry_screen(self.values(), tax_year=self.tax_year, sections=self.sections)
         self._guidance = self.model.diagnostics
         blockers = len(self._guidance)
@@ -69,8 +102,10 @@ class ReturnEntryScreen(ttk.Frame):
         self.guidance_list.delete(0, tk.END)
         for index, diagnostic in enumerate(self._guidance):
             self.guidance_list.insert(tk.END, f"[{diagnostic.severity}] {diagnostic.form} line {diagnostic.line}: {diagnostic.message} Fix: {diagnostic.fix}")
-            self.guidance_list.itemconfigure(index, foreground=self._palette.danger)
-        if self.model.focus:
+            colour = {"blocker": self._palette.danger, "warning": self._palette.warning}.get(
+                diagnostic.severity, self._palette.text)
+            self.guidance_list.itemconfigure(index, foreground=colour)
+        if focus and self.model.focus:
             self.focus_field(self.model.focus)
         return self.model
 
@@ -90,6 +125,8 @@ class ReturnEntryScreen(ttk.Frame):
         return "break"
 
     def _advance(self, name):
+        if not self._order:
+            return "break"
         index = self._order.index(name)
         self.focus_field(self._order[(index + 1) % len(self._order)])
         return "break"
@@ -165,9 +202,10 @@ class Form709DoneeScreen(ttk.Frame):
 
     def set_enabled(self, enabled):
         state = "!disabled" if enabled else "disabled"
-        for child in self._body.winfo_children():
-            if isinstance(child, (ttk.Entry, ttk.Button)):
-                child.state([state])
+        for container in (self._body, self._controls):
+            for child in container.winfo_children():
+                if isinstance(child, (ttk.Entry, ttk.Button)):
+                    child.state([state])
 
     def _focus_gift(self, index):
         if index < len(self._entry_pairs):
@@ -179,9 +217,6 @@ class Form709DoneeScreen(ttk.Frame):
             next_index = (index + 1) % len(self._entry_pairs)
             self._entry_pairs[next_index][0].focus_set()
         return "break"
-        for child in self._controls.winfo_children():
-            if isinstance(child, ttk.Button):
-                child.state([state])
 
     def _notify(self):
         callback = getattr(self, "_on_change", None)

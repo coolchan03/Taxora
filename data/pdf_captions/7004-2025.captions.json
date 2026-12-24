@@ -1,0 +1,30 @@
+{
+ "captions": {
+  "p1:6": "Tentative total tax",
+  "p1:7": "Total payments and credits. See instructions",
+  "p1:8": "Balance due. Subtract line 7 from line 6. See instructions",
+  "p1:cb1": "Part I I. All Filers Must Complete This Part. 2. If the organization is a foreign corporation that does not have an office or place of business in the United States, check here",
+  "p1:cb2": "3. If the organization is a corporation and is the common parent of a group that intends to file a consolidated ... (E I N) for each member covered by this application",
+  "p1:cb3": "4. If the organization is a corporation or partnership that qualifies under Regulations section 1.6081-5, check here",
+  "p1:cb4": "5b. Short tax year. If this tax year is less than 12 months, check the reason: Initial return",
+  "p1:cb5": "5b. Final return",
+  "p1:cb6": "5b. Change in accounting period",
+  "p1:cb7": "5b. Consolidated return to be filed",
+  "p1:cb8": "5b. Other (See instructions—attach explanation.)",
+  "p1:w1": "Print or Type. Name",
+  "p1:w10": "1. Digit 2 of 2",
+  "p1:w11": "5a. The application is for calendar year 20. 2 digit year",
+  "p1:w12": "5a. , or tax year beginning. Month and day",
+  "p1:w13": "5a. , 20. 2 digit year",
+  "p1:w14": "5a. , and ending. Month and day",
+  "p1:w15": "5a. , 20. 2 digit year",
+  "p1:w2": "Identifying number",
+  "p1:w3": "Number and street (If P.O. box, see instructions.)",
+  "p1:w4": "Room or suite no",
+  "p1:w5": "City or town",
+  "p1:w6": "State or province",
+  "p1:w7": "Country",
+  "p1:w8": "Z I P code or foreign postal code",
+  "p1:w9": "Note: File request for extension by the due date of the return. See instructions before completing this form. Part I. ... below that this application is for. Digit 1 of 2"
+ }
+}

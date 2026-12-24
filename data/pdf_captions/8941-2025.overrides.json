@@ -1,0 +1,13 @@
+{
+ "note": "Hand-written from renders of the pinned 2025 form.",
+ "captions": {
+  "p1:w1": "Name(s) shown on return",
+  "p1:w2": "Identifying number",
+  "p1:cb1": "Line A: Did you pay premiums through a SHOP Marketplace (or qualify for an exception)? - Yes",
+  "p1:w3": "Line A: Marketplace Identifier (if any)",
+  "p1:cb2": "Line A: Did you pay premiums through a SHOP Marketplace (or qualify for an exception)? - No (stop; do not file Form 8941 unless an exception applies)",
+  "p1:w4": "Line B: EIN used to report employment taxes (if different from the identifying number above)",
+  "p1:cb3": "Line C: Did a return for a tax year beginning after 2013 and before 2024 include Form 8941 with line A \"Yes\" and line 12 a positive amount? - Yes (stop)",
+  "p1:cb4": "Line C: ... - No (go to line 1)"
+ }
+}

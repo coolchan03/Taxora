@@ -1,0 +1,53 @@
+{
+  "note": "West Virginia State Tax Department 2025 IT-140 sources (https://tax.wv.gov/Documents/PIT/2025/)",
+  "files": [
+    {
+      "file": "it140.PersonalIncomeTaxFormsAndInstructions.2025.pdf",
+      "sha256": "6383bf9748fde18c0469b0eb1b836f4ff6999a2c541bf4e909502a8b3132e0b0"
+    },
+    {
+      "file": "it140.TaxRateSchedules.2025.pdf",
+      "sha256": "858b44ba5a17bb9805b45208df1029e1f3965c85dd89d30f88ba2b99f364825d"
+    },
+    {
+      "file": "it140.TaxTable.2025.pdf",
+      "sha256": "428d272dd7a2aaa8be937c23d2660072efaffd47ea3ae224327e97fa05454347"
+    },
+    {
+      "file": "cit120.2025.pdf",
+      "url": "https://tax.wv.gov/Documents/CIT/2025/cit120.2025.pdf",
+      "bytes": 484966,
+      "sha256": "30c5248723e3b1f8c23d90fa005c79407cd7d64e884e6c001253c64b68a52b82"
+    },
+    {
+      "file": "cit120.instructions.2025.pdf",
+      "url": "https://tax.wv.gov/Documents/CIT/2025/cit120.instructions.2025.pdf",
+      "bytes": 1229834,
+      "sha256": "dbd40b3f1cb19d2187ceb03946263645927a608e500b7e223dcbf8a32cbfd3ef"
+    },
+    {
+      "file": "pte100.2025.pdf",
+      "url": "https://tax.wv.gov/Documents/PTE/2025/pte100.2025.pdf",
+      "bytes": 407569,
+      "sha256": "41d6151116e970f1437abad3a3b5cd272f0934016c20d7def143347e85f11b83"
+    },
+    {
+      "file": "pte100.instructions.2025.pdf",
+      "url": "https://tax.wv.gov/Documents/PTE/2025/pte100.instructions.2025.pdf",
+      "bytes": 309326,
+      "sha256": "83107f7f97d878edf9fbabf4e8b8e4b6b85ef1cde3ceae24d80447291e9e555c"
+    },
+    {
+      "file": "it141.2025.pdf",
+      "url": "https://tax.wv.gov/Documents/PIT/2025/it141.2025.pdf",
+      "bytes": 482093,
+      "sha256": "2ef257aefffae1c84a4980057da2d8675c415e511c5dbb38bafc27c1bf25ed97"
+    },
+    {
+      "file": "it141.instructions.2025.pdf",
+      "url": "https://tax.wv.gov/Documents/PIT/2025/it141.instructions.2025.pdf",
+      "bytes": 254191,
+      "sha256": "504b3c94c1b34db72330f868ab06bbb4a3ec28c2fed08170a1f5ecd477f562d9"
+    }
+  ]
+}

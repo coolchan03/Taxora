@@ -65,6 +65,13 @@ class Form1120SIncomeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "line 4 does not reconcile"):
             compute(**inputs)
 
+    def test_section_1231_gain_stays_off_line_4(self):
+        # f4797 (2025) line 7: S corporations report line 7 on Schedule K line 9 and skip
+        # lines 8, 9, 11 and 12, so a Part I gain does not reach page 1 line 4.
+        inputs = dict(BASE, form4797_inputs={"part1": [{"proceeds": "5000", "cost": "1000"}],
+                                             "line10": "3000.00"})
+        self.assertEqual(compute(**inputs)["6"], Decimal("299500.00"))  # same as BASE
+
     def test_line_1c_is_gross_receipts_less_returns(self):
         self.assertEqual(compute(**BASE)["1c"], Decimal("495000.00"))
 

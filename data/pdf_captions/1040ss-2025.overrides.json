@@ -1,0 +1,12 @@
+{
+ "note": "Hand-written from the official 2025 form where the machine-read caption was only \"Amount\", \"No\" or a field number.",
+ "captions": {
+  "p1:cb5": "Digital assets: No",
+  "p1:w4": "Deceased: date of death, MM / DD / YYYY",
+  "p2:14a": "Amount of line 13 you want refunded to you",
+  "p2:cb5": "Third party designee: No",
+  "p3:5": "If line 3 is more than line 4, subtract line 4 from line 3 and round up to the next $1,000",
+  "p3:10": "If line 9 is more than line 6, subtract line 6 from line 9",
+  "p3:18": "If line 16 is more than line 17, subtract line 17 from line 16"
+ }
+}

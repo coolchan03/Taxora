@@ -23,7 +23,7 @@ def combined():
     return dict(sales=s,current=a,prior=p,deductions=d)
 class Routes(unittest.TestCase):
     def test_all_targets(self):
-        self.assertEqual(len(TARGETS),18)
+        self.assertEqual(len(TARGETS),19)
         d=combined()
         for name in ("schedule-a","itemized-and-standard","optional-sales-tax","sales-and-schedule-a","sales-itemized-and-standard"):
             with self.subTest(name=name):

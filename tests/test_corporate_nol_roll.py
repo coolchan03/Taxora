@@ -1,7 +1,7 @@
 """Corporate NOL carryover roll-forward (Form 1120 line 29a, 80% limit; review-only)."""
 import unittest
 from decimal import Decimal
-from taxora.corporate_nol_roll import roll_forward
+from taxora.corporate_nol_roll import eligible_vintages_2025, roll_forward
 
 
 class NolRollTests(unittest.TestCase):
@@ -28,6 +28,29 @@ class NolRollTests(unittest.TestCase):
     def test_negative_input_refused(self):
         with self.assertRaises(ValueError):
             roll_forward(prior_balance="-1.00", base="100.00", generated="0.00")
+
+    def test_pre_2018_expiration_boundary_and_indefinite_post_2017(self):
+        out = eligible_vintages_2025([
+            {"origin_year": 2004, "amount": "10"},
+            {"origin_year": 2005, "amount": "20"},
+            {"origin_year": 2018, "amount": "30"},
+            {"origin_year": 2024, "amount": "40"},
+        ])
+        self.assertEqual(out["expired"], [{"origin_year": 2004, "amount": Decimal("10.00")}])
+        self.assertEqual(out["eligible"], [
+            {"origin_year": 2005, "amount": Decimal("20.00")},
+            {"origin_year": 2018, "amount": Decimal("30.00")},
+            {"origin_year": 2024, "amount": Decimal("40.00")},
+        ])
+
+    def test_invalid_vintage_refused(self):
+        for rows in (
+            [{"origin_year": 2025, "amount": "1"}],
+            [{"origin_year": 2010, "amount": "1"}, {"origin_year": 2010, "amount": "2"}],
+            [{"origin_year": 2010, "amount": "0"}],
+        ):
+            with self.subTest(rows=rows), self.assertRaises(ValueError):
+                eligible_vintages_2025(rows)
 
 
 if __name__ == "__main__":

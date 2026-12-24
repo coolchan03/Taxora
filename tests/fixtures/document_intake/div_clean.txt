@@ -1,0 +1,5 @@
+Form 1099-DIV Dividends and Distributions (SYNTHETIC SAMPLE - NOT A REAL FORM)
+Tax Year: 2025
+Payer's TIN: 98-7654321
+Recipient's TIN: 900-00-0001
+Box 1a Total ordinary dividends 874.00 Box 1b Qualified dividends 500.00

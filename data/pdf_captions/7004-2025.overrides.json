@@ -1,0 +1,28 @@
+{
+ "note": "Hand-written from renders of the pinned form; table cells assigned by box position.",
+ "captions": {
+  "p1:w1": "Name",
+  "p1:w2": "Identifying number",
+  "p1:w3": "Number and street (if P.O. box, see instructions)",
+  "p1:w4": "Room or suite number",
+  "p1:w5": "City or town",
+  "p1:w6": "State or province",
+  "p1:w7": "Country",
+  "p1:w8": "ZIP or foreign postal code",
+  "p1:w9": "Part I line 1: Form code - first digit",
+  "p1:w10": "Part I line 1: Form code - second digit",
+  "p1:cb1": "Line 2: Foreign corporation with no office or place of business in the United States (check here)",
+  "p1:cb2": "Line 3: Corporation that is the common parent of a group intending to file a consolidated return (check here)",
+  "p1:cb3": "Line 4: Corporation or partnership that qualifies under Regulations section 1.6081-5 (check here)",
+  "p1:w11": "Line 5a: Calendar year 20__ (2-digit year)",
+  "p1:w12": "Line 5a: Tax year beginning (month and day)",
+  "p1:w13": "Line 5a: Tax year beginning - 20__ (2-digit year)",
+  "p1:w14": "Line 5a: Tax year ending (month and day)",
+  "p1:w15": "Line 5a: Tax year ending - 20__ (2-digit year)",
+  "p1:cb4": "Line 5b: Short tax year reason - Initial return",
+  "p1:cb5": "Line 5b: Short tax year reason - Final return",
+  "p1:cb6": "Line 5b: Short tax year reason - Change in accounting period",
+  "p1:cb7": "Line 5b: Short tax year reason - Consolidated return to be filed",
+  "p1:cb8": "Line 5b: Short tax year reason - Other (attach explanation)"
+ }
+}

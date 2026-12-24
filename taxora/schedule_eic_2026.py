@@ -1,0 +1,228 @@
+"""Schedule EIC qualifying-child tests and the EIC filer steps, 2026.
+
+Sources:
+- 2026 Schedule EIC (Form 1040), f1040sei--2026.pdf (sha256 c46a19f4...): line 3
+  tells filers to skip lines 4a and 4b if the child was born after 2007; line 4a
+  asks whether the child was under age 24 at the end of 2026, a student, and
+  younger than the filer (or spouse); line 6 counts months lived with you in
+  the United States during 2026; the child must live with you for more than
+  half of 2026 unless born or died in 2026.
+- 2026 EIC rules and table: taxora/eic_2026.py and taxora/eic_table_2026.py
+  (Rev. Proc. 2025-32; Publication 1040 (2026) pages 16-27).
+- The remaining Step 1, Step 3, Step 4, relationship, residency, joint-return,
+  married-child, student, disability, separated-spouse and tie-breaker rules
+  follow the 2025 Instructions for Form 1040 pages 40-44, i1040gi--2025.pdf
+  (sha256 482e9c48...); the 2026 Form 1040 instructions were not posted as of
+  December 2026. Dates shift by one year using the same day-before-birthday
+  convention as the 2025 module (see KNOWN_ISSUES.md P4).
+
+Facts (relationship, days lived together in the United States, student and
+disability status, SSN validity, whether another person could claim the child
+or the filer) are caller inputs: this module applies the printed tests to them
+and never infers them. Investment income (Step 2), Form 8862 and the Step 5
+earned income worksheet stay with taxora/eic_2026.py. Calculation only.
+"""
+from __future__ import annotations
+
+from datetime import date
+
+from taxora.diagnostics import make
+from taxora.eic_2026 import EICError, earned_income_credit
+
+FORM = "Schedule EIC"
+RELATIONSHIPS = ("son", "daughter", "stepchild", "foster child", "brother", "sister", "stepbrother",
+                 "stepsister", "half brother", "half sister", "descendant")
+UNDER_19_FROM, UNDER_24_FROM = date(2008, 1, 2), date(2003, 1, 2)
+AGE_25_BEFORE, UNDER_65_AFTER = date(2002, 1, 2), date(1961, 12, 31)
+HALF_YEAR_DAYS = 183  # more than half of 365 (2026 is not a leap year)
+
+
+def _refuse(line, message, fix):
+    return EICError(make("blocker", FORM, line, message, fix))
+
+
+def _date(name, value):
+    try:
+        d = date.fromisoformat(value)
+    except (TypeError, ValueError):
+        raise _refuse("Step 3", f"{name} must be an ISO date (YYYY-MM-DD).", f"Enter {name}.") from None
+    if d.year > 2026:
+        raise _refuse("Step 3", f"{name} is after 2026.", f"Check {name}.")
+    return d
+
+
+def _bool(d, key, default=None):
+    v = d.get(key, default)
+    if type(v) is not bool:
+        raise _refuse("Step 3", f"{key} must be true or false.", f"Answer {key}.")
+    return v
+
+
+def child_tests(child, *, filing_status, filer_birth_date, spouse_birth_date=None):
+    """Step 3 tests for one child. Returns {"qualifies": bool, "failed": [...], "age_test": ...}."""
+    if type(child) is not dict:
+        raise _refuse("Step 3", "Each child must be a dict.", "Pass the child's facts.")
+    failed = []
+    if child.get("relationship") not in RELATIONSHIPS:
+        failed.append("relationship")
+    born = _date("child birth_date", child.get("birth_date"))
+    older = [_date("filer_birth_date", filer_birth_date)]
+    if filing_status == "mfj":
+        older.append(_date("spouse_birth_date", spouse_birth_date))
+    disabled = _bool(child, "permanently_totally_disabled", False)
+    student = _bool(child, "full_time_student", False)
+    younger = any(born > d for d in older)
+    if disabled:
+        age_test = "disabled"
+    elif younger and born >= UNDER_19_FROM:
+        age_test = "under 19"
+    elif younger and student and born >= UNDER_24_FROM:
+        age_test = "under 24 full-time student"
+    else:
+        age_test = None
+        failed.append("age")
+    if _bool(child, "files_joint_return", False) and not _bool(child, "joint_return_only_for_refund", False):
+        failed.append("joint return")
+    days = child.get("days_lived_with_you_in_us")
+    if type(days) is not int or not 0 <= days <= 365:
+        raise _refuse("Step 3", "days_lived_with_you_in_us must be 0 to 365, counting temporary absences.",
+                      "Enter the days the child lived with you in the United States in 2026.")
+    exception = _bool(child, "born_died_or_placed_2026_home_more_than_half_the_time", False)
+    if days < HALF_YEAR_DAYS and not exception:
+        failed.append("residency")
+    if _bool(child, "married_end_of_2026", False) and not _bool(child, "you_can_claim_as_dependent", False):
+        failed.append("married child")
+    return {"qualifies": not failed, "failed": failed, "age_test": age_test,
+            "valid_ssn": _bool(child, "valid_ssn")}
+
+
+def treated_as_child_of(claimants):
+    """Qualifying child of more than one person: return the name the child is treated as belonging to.
+
+    claimants: dicts with name, parent (bool), agi (int dollars or cents, one unit for all),
+    days_lived (int), claims (bool). Parents filing a joint return together are passed as one
+    claimant. Returns None when no claimant gets the child under these rules.
+    """
+    for c in claimants:
+        if set(c) != {"name", "parent", "agi", "days_lived", "claims"}:
+            raise _refuse("Step 3", "Each claimant needs name, parent, agi, days_lived and claims.",
+                          "Pass every person who can claim the child.")
+    if len(claimants) == 1:
+        return claimants[0]["name"] if claimants[0]["claims"] else None
+    parents = [c for c in claimants if c["parent"]]
+    claiming = [c for c in parents if c["claims"]]
+    if claiming:
+        if len(claiming) == 1:
+            return claiming[0]["name"]
+        days = max(c["days_lived"] for c in claiming)
+        top = [c for c in claiming if c["days_lived"] == days]
+        if len(top) > 1:
+            agi = max(c["agi"] for c in top)
+            top = [c for c in top if c["agi"] == agi]
+        if len(top) > 1:
+            raise _refuse("Step 3", "Parents tie on time lived with the child and on AGI.",
+                          "The instructions give no further tie-breaker; see Pub. 596.")
+        return top[0]["name"]
+    others = [c for c in claimants if not c["parent"] and c["claims"]]
+    if not others:
+        return None
+    agi = max(c["agi"] for c in others)
+    top = [c for c in others if c["agi"] == agi]
+    if len(top) > 1:
+        raise _refuse("Step 3", "Two non-parents tie on AGI.", "See Pub. 596.")
+    if parents and agi <= max(c["agi"] for c in parents):
+        return None
+    return top[0]["name"]
+
+
+def eic_eligibility(*, filing_status, filer, spouse=None, children=(), married=False):
+    """Steps 1, 3 and 4. Returns the inputs eic_2026.earned_income_credit needs, or a stop reason.
+
+    filer/spouse: dicts with birth_date, valid_ssn_by_due_date, nonresident_alien_part_of_2026,
+    nra_spouse_treated_as_resident (filer only), files_form_2555, main_home_in_us_over_half_2026,
+    could_be_qualifying_child_of_another, can_be_claimed_as_dependent.
+    filer may also carry same_principal_residence_last_6_months and
+    legally_separated_lived_apart_end_2026 (Step 3 questions 4-5, for MFS or married HOH).
+    children: each a child_tests() fact dict, plus optional "treated_as_yours" (bool, default True)
+    from treated_as_child_of() when someone else could also claim the child.
+    married: True if the filer is married and files head of household (MFS is always married;
+    Step 3 question 3, Step 4 question 1).
+    """
+    mfj = filing_status == "mfj"
+    people = [filer] + ([spouse] if mfj else [])
+    if mfj and type(spouse) is not dict:
+        raise _refuse("Step 1", "A joint return needs the spouse's facts.", "Pass spouse.")
+    married = filing_status == "mfs" or (filing_status == "hoh" and married)
+
+    def halt(step, why):
+        return {"eligible": False, "stop": f"{step}: {why}", "children": results}
+
+    results = []
+    for p in people:
+        if _bool(p, "valid_ssn_by_due_date") is not True:
+            return halt("Step 1 question 2", "no valid SSN issued by the due date")
+        if _bool(p, "files_form_2555"):
+            return halt("Step 1 question 3", "filing Form 2555")
+    if any(_bool(p, "nonresident_alien_part_of_2026") for p in people):
+        if not _bool(filer, "nra_spouse_treated_as_resident", False):
+            return halt("Step 1 question 4", "nonresident alien for part of 2026")
+
+    for c in children:
+        r = child_tests(c, filing_status=filing_status, filer_birth_date=filer.get("birth_date"),
+                        spouse_birth_date=(spouse or {}).get("birth_date"))
+        mine = _bool(c, "treated_as_yours", True)
+        if r["qualifies"] and not mine:
+            r = dict(r, qualifies=False, failed=["qualifying child of more than one person"])
+        results.append(r)
+    qualifying = [r for r in results if r["qualifies"]]
+    with_ssn = sum(1 for r in qualifying if r["valid_ssn"])
+
+    if qualifying:
+        if not with_ssn:
+            raise _refuse("Step 3", "Every qualifying child lacks a valid SSN.",
+                          "See Schedule EIC and Pub. 596 for the rules that then apply.")
+        separated_rule = False
+        if married:
+            if _bool(filer, "same_principal_residence_last_6_months"):
+                if not _bool(filer, "legally_separated_lived_apart_end_2026"):
+                    return halt("Step 3 question 5", "married, lived together, not legally separated")
+            separated_rule = True
+        if not mfj and _bool(filer, "could_be_qualifying_child_of_another"):
+            return halt("Step 3 question 6", "could be a qualifying child of another person")
+        return {"eligible": True, "stop": None, "children": results, "qualifying_children": with_ssn,
+                "age_25_to_64": None, "mfs_separated_rule_met": separated_rule,
+                "not_qualifying_child_of_another": True}
+
+    if married:
+        return halt("Step 4 question 1", "married filing separately or head of household, no qualifying child")
+    ages = [_date("birth_date", p.get("birth_date")) for p in people]
+    if not any(UNDER_65_AFTER < d < AGE_25_BEFORE for d in ages):
+        return halt("Step 4 question 2", "not age 25 to 64 at the end of 2026")
+    if not all(_bool(p, "main_home_in_us_over_half_2026") for p in people):
+        return halt("Step 4 question 3", "main home not in the United States for more than half of 2026")
+    if not mfj:
+        if _bool(filer, "could_be_qualifying_child_of_another"):
+            return halt("Step 4 question 5", "could be a qualifying child of another person")
+        if _bool(filer, "can_be_claimed_as_dependent"):
+            return halt("Step 4 question 6", "can be claimed as a dependent")
+    return {"eligible": True, "stop": None, "children": results, "qualifying_children": 0,
+            "age_25_to_64": True, "mfs_separated_rule_met": False,
+            "not_qualifying_child_of_another": True}
+
+
+def eic_with_schedule(*, filing_status, filer, spouse=None, children=(), married=False, earned_income,
+                      agi, investment_income, no_disallowance_requiring_8862, worksheet="A"):
+    """Run the steps, then eic_2026.earned_income_credit with the derived answers."""
+    e = eic_eligibility(filing_status=filing_status, filer=filer, spouse=spouse, children=children,
+                        married=married)
+    if not e["eligible"]:
+        return {"credit": "0.00", "1040_line_candidates": {"27a": "0.00"}, "no_credit_reason": e["stop"],
+                "schedule_eic": e}
+    attest = {"filer_valid_ssns": True, "us_resident_all_year": True,
+              "not_qualifying_child_of_another": e["not_qualifying_child_of_another"], "no_form_2555": True,
+              "no_disallowance_requiring_8862": no_disallowance_requiring_8862}
+    r = earned_income_credit(filing_status=filing_status, qualifying_children=e["qualifying_children"],
+                             earned_income=earned_income, agi=agi, investment_income=investment_income,
+                             attestations=attest, worksheet=worksheet, age_25_to_64=e["age_25_to_64"],
+                             mfs_separated_rule_met=e["mfs_separated_rule_met"])
+    return dict(r, schedule_eic=e)

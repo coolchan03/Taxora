@@ -8,6 +8,7 @@ import unittest
 from decimal import Decimal
 
 from taxora.form1040nr_chain import compute_income
+from taxora.form1040nr_schedule_oi import schedule_oi
 
 
 WAGES = dict(
@@ -101,6 +102,31 @@ class Form1040NRIncomeTests(unittest.TestCase):
                                   eci_split=dict(BASE["eci_split"], taxable_interest="0.20",
                                                  ordinary_dividends="0.00")))
         self.assertEqual(r["9"], Decimal("0.30"))
+
+    def _oi(self, amount="40000.00"):
+        answers = {"A": "Italy", "B": "Italy", "E": "J-1", "C": False, "D1": False, "D2": False,
+                   "F": False, "I": False, "J": False, "K": False, "L2": False, "L3": False}
+        return schedule_oi(answers=answers, stays="canada", days_present={2023: 0, 2024: 0, 2025: 300},
+                           treaty_rows=[{"country": "Italy", "article": "20", "months": 4,
+                                         "amount": amount}], reviewed=True)
+
+    def test_schedule_oi_item_l_feeds_line_1k_only(self):
+        # i1040nr 2025 p. 20 and f1040nr line 1k: Schedule OI item L, line 1(e) goes on line 1k.
+        # Line 1z adds only 1a-1h and line 9 does not add line 1k.
+        oi = self._oi()
+        r = compute_income(**dict(BASE, treaty_exempt_1k=None, schedule_oi=oi))
+        self.assertEqual((r["1k"], r["1z"], r["9"], r["11a"]),
+                         (Decimal("40000.00"), Decimal("50000.00"), Decimal("53000.00"),
+                          Decimal("53000.00")))
+        # An entered line 1k that matches Schedule OI is accepted; a different amount is refused.
+        self.assertEqual(compute_income(**dict(BASE, treaty_exempt_1k="40000.00", schedule_oi=oi))["1k"],
+                         Decimal("40000.00"))
+        with self.assertRaisesRegex(ValueError, "line 1k must equal"):
+            compute_income(**dict(BASE, treaty_exempt_1k="39999.99", schedule_oi=oi))
+        with self.assertRaisesRegex(ValueError, "Schedule OI"):
+            compute_income(**dict(BASE, treaty_exempt_1k="1.00"))
+        with self.assertRaisesRegex(ValueError, "line_1k"):
+            compute_income(**dict(BASE, treaty_exempt_1k=None, schedule_oi={"L1_total": Decimal("1.00")}))
 
 
 if __name__ == "__main__":

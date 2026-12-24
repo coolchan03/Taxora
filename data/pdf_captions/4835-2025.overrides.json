@@ -1,0 +1,12 @@
+{
+ "note": "Hand-written from the official 2025 form where the machine-read caption was only \"Amount\", \"No\" or a field number.",
+ "captions": {
+  "p1:30a": "Other expenses (specify): line 30a",
+  "p1:30b": "Other expenses (specify): line 30b",
+  "p1:30c": "Other expenses (specify): line 30c",
+  "p1:30d": "Other expenses (specify): line 30d",
+  "p1:30e": "Other expenses (specify): line 30e",
+  "p1:30f": "Other expenses (specify): line 30f",
+  "p1:30g": "Other expenses (specify): line 30g"
+ }
+}

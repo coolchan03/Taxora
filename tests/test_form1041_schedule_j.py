@@ -1,4 +1,4 @@
-"""Form 1041 Schedule J rough draft tests (synthetic amounts)."""
+"""Form 1041 Schedule J and Form 4970 boundary tests (synthetic amounts)."""
 import unittest
 from decimal import Decimal
 
@@ -50,10 +50,13 @@ class ThrowbackTests(unittest.TestCase):
                                    taxable_income="20000.00", dni="0.00", distributions="0.00")])
         self.assertEqual(r["years"][0]["9"], Decimal("500.00"))
 
-    def test_more_than_five_years_refused(self):
-        with self.assertRaises(ValueError):
-            schedule_j(line1="10000.00", line2="8000.00", line3="3000.00",
-                       years=[year(str(2015 + i)) for i in range(6)])
+    def test_more_than_five_years_on_additional_schedules(self):
+        # f1041sj 2025 notes: more than 5 throwback years go on additional schedules. Line 5 = 5,000 against six
+        # years of 900 UNI (line 12) each, earliest first: 900 x 5 = 4,500, then 500 on the sixth year (page 2).
+        r = schedule_j(line1="10000.00", line2="8000.00", line3="3000.00",
+                       years=[year(str(2015 + i), dni="900.00", regular_tax="0.00") for i in range(6)])
+        self.assertEqual([y["13"] for y in r["years"]], [Decimal("900.00")] * 5 + [Decimal("500.00")])
+        self.assertEqual(r["pages"], [[str(2015 + i) for i in range(5)], ["2020"]])
 
     def test_accumulation_larger_than_all_years_refused(self):
         with self.assertRaises(ValueError):
@@ -89,9 +92,19 @@ class BeneficiaryTests(unittest.TestCase):
 
 
 class ScheduleGLink(unittest.TestCase):
-    def test_line8_amount_is_sum_of_part_iii_line25(self):
+    def test_line8_requires_form4970_not_trust_part3_tax(self):
         from taxora.form1041_schedule_j import schedule_g_line8_amount
-        r = schedule_j(line1="10000.00", line2="8000.00", line3="3000.00",
-                       years=[year("2018", regular_tax="1000.00"), year("2019", regular_tax="500.00")])
-        total = sum(y["9"] for y in r["years"])
-        self.assertEqual(schedule_g_line8_amount(r), total)
+        from taxora.form4970 import calculate
+        r = calculate(distribution="100", pre_age21_exclusion="0", trust_tax="0",
+                      tax_exempt_interest="0", throwback_distributions=["100"],
+                      taxable_income_by_year={str(y):str((y-2019)*1000) for y in range(2020,2025)},
+                      reviewed_tax_by_year={"2021":{"tax_with_distribution":"1000","tax_without_distribution":"0",
+                                                       "credit_adjustment":"0","amt_adjustment":"0","reviewed":True},
+                                            "2022":{"tax_with_distribution":"1000","tax_without_distribution":"0",
+                                                       "credit_adjustment":"0","amt_adjustment":"0","reviewed":True},
+                                            "2023":{"tax_with_distribution":"1000","tax_without_distribution":"0",
+                                                       "credit_adjustment":"0","amt_adjustment":"0","reviewed":True}},
+                      reviewed=True)
+        self.assertEqual(schedule_g_line8_amount(r), Decimal("1000.00"))
+        with self.assertRaises(ValueError):
+            schedule_g_line8_amount({"years":[{"9":Decimal("500.00")}]})

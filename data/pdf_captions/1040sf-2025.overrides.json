@@ -1,0 +1,33 @@
+{
+ "note": "Hand-written from the rendered 2025 form; see 1040-2025.overrides.json.",
+ "captions": {
+  "p1:w1": "Name of proprietor",
+  "p1:w2": "Social security number (SSN)",
+  "p1:w3": "Line A: principal crop or activity",
+  "p1:w4": "Line B: enter code from Part IV",
+  "p1:w5": "Line D: employer ID number (EIN), if any",
+  "p1:cb1": "Line C: accounting method - Cash",
+  "p1:cb2": "Line C: accounting method - Accrual",
+  "p1:cb3": "Line E: materially participate in 2025? - Yes",
+  "p1:cb4": "Line E: materially participate in 2025? - No",
+  "p1:cb5": "Line F: payments requiring Form(s) 1099 - Yes",
+  "p1:cb6": "Line F: payments requiring Form(s) 1099 - No",
+  "p1:cb7": "Line G: did you or will you file required Form(s) 1099? - Yes",
+  "p1:cb8": "Line G: did you or will you file required Form(s) 1099? - No",
+  "p1:cb9": "Line 6c: election to defer to 2026 is attached",
+  "p1:cb10": "Line 36a: all investment is at risk",
+  "p1:cb11": "Line 36b: some investment is not at risk",
+  "p1:w6": "Line 32a: other expenses, specify",
+  "p1:w7": "Line 32b: other expenses, specify",
+  "p1:w8": "Line 32c: other expenses, specify",
+  "p1:w9": "Line 32d: other expenses, specify",
+  "p1:w10": "Line 32e: other expenses, specify",
+  "p1:w11": "Line 32f: other expenses, specify",
+  "p1:32a": "Other expenses (specify): line 32a",
+  "p1:32b": "Other expenses (specify): line 32b",
+  "p1:32c": "Other expenses (specify): line 32c",
+  "p1:32d": "Other expenses (specify): line 32d",
+  "p1:32e": "Other expenses (specify): line 32e",
+  "p1:32f": "Other expenses (specify): line 32f"
+ }
+}

@@ -1,0 +1,41 @@
+{
+  "note": "Montana DOR 2025 Form 2 sources fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "2025_Montana_Individual_Income_Tax_Return_Form_2.pdf",
+      "url": "https://revenuefiles.mt.gov/files/Forms/Montana-Individual-Income-Tax-Return-Form-2/2025_Montana_Individual_Income_Tax_Return_Form_2.pdf",
+      "bytes": 425811,
+      "sha256": "4671aef667749732670c07fd51cbeed6bc824dc6466cfe19597787b3d6ba2b37"
+    },
+    {
+      "file": "2025_Montana_Individual_Income_Tax_Return_Form_2_Instructions.pdf",
+      "url": "https://revenuefiles.mt.gov/files/Forms/Montana-Individual-Income-Tax-Return-Form-2-Instructions/2025_Montana_Individual_Income_Tax_Return_Form_2_Instructions.pdf",
+      "bytes": 2517564,
+      "sha256": "bed29192ae2fb020272962d8629101f05133ca00ccda04bf508c8bf939d2ef98"
+    },
+    {
+      "file": "cit.pdf",
+      "url": "https://revenuefiles.mt.gov/files/Forms/Corporate-Income-Tax-Return-Form-CIT/2025_Corporate_Income_Tax_Return-Form_CIT.pdf",
+      "sha256": "a4bf3bd44af9712d796355d9757c75c51ffc70c4449b3b0e27d0fdf7834f31b5",
+      "bytes": 925047
+    },
+    {
+      "file": "citinst.pdf",
+      "url": "https://revenuefiles.mt.gov/files/Forms/Montana-Form-CIT-Instructions/2025_Montana_Form_CIT_Instructions.pdf",
+      "sha256": "20fa618f64aadcf54d4494f192a31cf5ac84e7774ea89494acc1a1ad50315437",
+      "bytes": 2239760
+    },
+    {
+      "file": "pte.pdf",
+      "url": "https://revenuefiles.mt.gov/files/Forms/Montana-Pass-Through-Entity-Tax-Return-Form-PTE/2025_Montana_Pass-Through_Entity_Tax_Return_Form_PTE.pdf",
+      "sha256": "03f5cb26854a7d915a66931d94bee7eba3c3aa9c7390532ead53d652e27b6567",
+      "bytes": 587721
+    },
+    {
+      "file": "pteinst.pdf",
+      "url": "https://revenuefiles.mt.gov/files/Forms/Montana-Form-PTE-Instructions-Booklet/2025_Montana_Form_PTE_Instructions_Booklet.pdf",
+      "sha256": "6a76074d1ede121ef57584a937eb91be8d9b37fc71d0a73f93ac235294d5c7c7",
+      "bytes": 2281974
+    }
+  ]
+}

@@ -6,24 +6,33 @@ Printed lines: 1 beginning balance; 2 net income per books; 3 other increases;
 Exact Decimal money. Blank input is refused; negative distributions or decreases are refused.
 A negative ending balance (deficit) is valid and reported as-is.
 """
+import re
 from decimal import Decimal
 
-from taxora.diagnostics import make
+from taxora.diagnostics import make, refuse
 from taxora.money import money
 
 FORM = "Schedule M-2"
 
 
+def _line(name):
+    match = re.search(r"\bline\s+([0-9]+[A-Za-z]?)", name)
+    return match.group(1) if match else "n/a"
+
+
 def _req(name, value) -> Decimal:
     if value is None:
-        raise ValueError(f"Missing M-2 input: {name}.")
+        form = "Schedule L" if name.startswith("Schedule L") else FORM
+        raise refuse(form, _line(name), f"Missing M-2 input: {name}.",
+                     f"Enter {name} from the books or Schedule L; enter 0 if none.")
     return money(value)
 
 
 def _non_negative(name, value) -> Decimal:
     amount = _req(name, value)
     if amount < 0:
-        raise ValueError(f"M-2 {name} cannot be negative; enter it as a positive amount.")
+        raise refuse(FORM, _line(name), f"M-2 {name} cannot be negative; enter it as a positive amount.",
+                     f"Enter M-2 {name} as zero or a positive amount.")
     return amount
 
 

@@ -1,0 +1,8 @@
+{
+ "note": "Hand-written from the official 2025 form where the machine-read caption was only \"Amount\", \"No\" or a field number.",
+ "captions": {
+  "p1:15": "Amount at risk at the effective date (box a) or from your prior year Form 6198, line 19b (box b)",
+  "p1:16": "Increases since the effective date or the end of your prior year",
+  "p1:18": "Decreases since the effective date or the end of your prior year"
+ }
+}

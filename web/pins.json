@@ -1,0 +1,56 @@
+{
+ "pyodide": {
+  "version": "0.29.5",
+  "base": "https://cdn.jsdelivr.net/pyodide/v0.29.5/full/",
+  "files": {
+   "pyodide.mjs": "510ca14305230018f50c40fb81be673afd68080e70ce7733fcce6600dd6a1714",
+   "pyodide.asm.js": "356c42f69e1695397e9d8670bd3c2e678248cde76e18bdae1731e848537b47d7",
+   "pyodide.asm.wasm": "54309a5a2cfd757b1f0fdbc9093c92503f7b341500110329d932487183912718",
+   "python_stdlib.zip": "831fd1e535084b972f87c6a35275de3d236efd5166f5e77ce89497710635e73c",
+   "pyodide-lock.json": "14d2c2dba101277999e17135e653d8f15389ad1437f53eae213bf0c3cdff723d"
+  }
+ },
+ "wheels": {
+  "cryptography-46.0.3-cp313-abi3-pyemscripten_2025_0_wasm32.whl": {
+   "url": "https://cdn.jsdelivr.net/pyodide/v0.29.5/full/cryptography-46.0.3-cp313-abi3-pyemscripten_2025_0_wasm32.whl",
+   "sha256": "e3f2a232a68ac112d978e3103ab8db5a2a0f755358da8807cfaae04142f11893"
+  },
+  "cffi-1.17.1-cp313-cp313-pyemscripten_2025_0_wasm32.whl": {
+   "url": "https://cdn.jsdelivr.net/pyodide/v0.29.5/full/cffi-1.17.1-cp313-cp313-pyemscripten_2025_0_wasm32.whl",
+   "sha256": "2c93a856325b97d30e1f9dfced3d1e490f256309b89edb65c505b2b5d737eaf5"
+  },
+  "pycparser-2.22-py3-none-any.whl": {
+   "url": "https://cdn.jsdelivr.net/pyodide/v0.29.5/full/pycparser-2.22-py3-none-any.whl",
+   "sha256": "ff2b4f94c28776ee98150f67d1c3938f87f5dbaf1387826786f4d79ffb0eee96"
+  },
+  "six-1.17.0-py2.py3-none-any.whl": {
+   "url": "https://cdn.jsdelivr.net/pyodide/v0.29.5/full/six-1.17.0-py2.py3-none-any.whl",
+   "sha256": "bc830cfdc71a224b6d0e4337183a87ea53f21b6623deca5771ee3bc866fd8da2"
+  },
+  "pillow-11.3.0-cp313-cp313-pyemscripten_2025_0_wasm32.whl": {
+   "url": "https://cdn.jsdelivr.net/pyodide/v0.29.5/full/pillow-11.3.0-cp313-cp313-pyemscripten_2025_0_wasm32.whl",
+   "sha256": "57d88e2ac283c21830b4ee920cb73fbbf5c46df62d967089fce5fec46548bd7b"
+  },
+  "sqlite3-1.0.0-cp313-cp313-pyemscripten_2025_0_wasm32.whl": {
+   "url": "https://cdn.jsdelivr.net/pyodide/v0.29.5/full/sqlite3-1.0.0-cp313-cp313-pyemscripten_2025_0_wasm32.whl",
+   "sha256": "3d64fee45743c2d9662110709086b342a226389253b0ea7f531a92845b008fea"
+  },
+  "pypdf-7.4.2-py3-none-any.whl": {
+   "url": "https://files.pythonhosted.org/packages/22/9e/d1dfa9f3fe72390050fff365c34137aab93f9d46771046fdd33ba0281ada/pypdf-7.4.2-py3-none-any.whl",
+   "sha256": "50c057d2928b337757944aff50d9da4f72666381f9f94f3684f490f1380bd3f7"
+  }
+ },
+ "pdfjs": {
+  "version": "5.4.394",
+  "license": "Apache-2.0",
+  "file": "pdfjs-dist-5.4.394.tgz",
+  "url": "https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-5.4.394.tgz",
+  "sha256": "7accc0cc8965d702360980e474ae1739838af3dafe55fc90b7838926efa28ff3",
+  "members": [
+   "legacy/build/pdf.min.mjs",
+   "legacy/build/pdf.worker.min.mjs",
+   "standard_fonts/",
+   "LICENSE"
+  ]
+ }
+}

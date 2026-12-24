@@ -1,0 +1,72 @@
+{
+  "note": "Oklahoma Tax Commission 2025 sources fetched 2026-12-22 from oklahoma.gov.",
+  "files": [
+    {
+      "file": "511-Pkt-2025.pdf",
+      "url": "https://oklahoma.gov/content/dam/ok/en/tax/documents/forms/individuals/past-year/2025/511-Pkt-2025.pdf",
+      "description": "2025 Oklahoma resident Form 511 packet: instructions, form and tax tables",
+      "bytes": 1299105,
+      "sha256": "c90cf30381cca6262ec94050acde8db1ee58885360f0af4ec21e045d1cc5a572"
+    },
+    {
+      "file": "511-NR-Pkt-2025.pdf",
+      "url": "https://oklahoma.gov/content/dam/ok/en/tax/documents/forms/individuals/past-year/2025/511-NR-Pkt-2025.pdf",
+      "bytes": 1179030,
+      "sha256": "b9681ba7c4172cf279f173f3ece218c95ae28a7c62bfbaae79938b88e475710d"
+    },
+    {
+      "file": "512-Pkt-2025.pdf",
+      "url": "https://oklahoma.gov/content/dam/ok/en/tax/documents/forms/businesses/corporate-income-tax/past-year/2025/512-Pkt-2025.pdf",
+      "bytes": 742266,
+      "sha256": "eda7504df4734534dc2a3595ac23a9110dfdb2a8898f8ee264b3afe84278a611"
+    },
+    {
+      "file": "512-S-Pkt-2025.pdf",
+      "url": "https://oklahoma.gov/content/dam/ok/en/tax/documents/forms/businesses/corporate-income-tax/past-year/2025/512-S-Pkt-2025.pdf",
+      "bytes": 792330,
+      "sha256": "0b0c45353b0eab3106d4b17e944a37bae42a0d7eff32752ad930ef1ae601a61a"
+    },
+    {
+      "file": "514-Pkt-2025.pdf",
+      "url": "https://oklahoma.gov/content/dam/ok/en/tax/documents/forms/businesses/corporate-income-tax/past-year/2025/514-Pkt-2025.pdf",
+      "bytes": 764988,
+      "sha256": "f0bb58a00836ae906e166e9d1f018c84883cd42f9c415dbf07215bb15318fc2c"
+    },
+    {
+      "file": "513-Pkt-2025.pdf",
+      "url": "https://oklahoma.gov/content/dam/ok/en/tax/documents/forms/businesses/corporate-income-tax/past-year/2025/513-Pkt-2025.pdf",
+      "bytes": 780769,
+      "sha256": "65b1fdb94e57201094b7d674e1ae86081efd2aaf65af3e2797333c1c73c9eb16"
+    },
+    {
+      "file": "538-H-2025.pdf",
+      "url": "https://oklahoma.gov/content/dam/ok/en/tax/documents/forms/individuals/past-year/2025/538-H-2025.pdf",
+      "bytes": 252530,
+      "sha256": "03d5bfc2ec5cbcbf5df22af49e37b902709aed85e21bb9e69af5b01da01b03d4"
+    },
+    {
+      "file": "511-EIC-2025.pdf",
+      "url": "https://oklahoma.gov/content/dam/ok/en/tax/documents/forms/individuals/past-year/2025/511-EIC-2025.pdf",
+      "bytes": 255930,
+      "sha256": "bed4b07232f6bcdcd76284fbb1f8a46545f6ec8a6a991b1a319e3c0760cc13f9"
+    },
+    {
+      "file": "513-NR-Pkt-2025.pdf",
+      "url": "https://oklahoma.gov/content/dam/ok/en/tax/documents/forms/businesses/corporate-income-tax/past-year/2025/513-NR-Pkt-2025.pdf",
+      "bytes": 755434,
+      "sha256": "bbd5d20b1431be48867a5d47ea8be99757bf03406d24a4f0a1bd181d33c86c4b"
+    },
+    {
+      "file": "OW-8-P-2025.pdf",
+      "url": "https://oklahoma.gov/content/dam/ok/en/tax/documents/forms/individuals/past-year/2025/OW-8-P-2025.pdf",
+      "bytes": 248463,
+      "sha256": "6fdb3856fdbae44839b4d69c7a7fafca2f3954074c0497882049568c815ec8d5"
+    },
+    {
+      "file": "511-TX-2025.pdf",
+      "url": "https://oklahoma.gov/content/dam/ok/en/tax/documents/forms/individuals/past-year/2025/511-TX-2025.pdf",
+      "bytes": 197808,
+      "sha256": "12efeae1e8e9cc2e79bcecc2f456147052967f8397aaa9be0304ae486a2861d1"
+    }
+  ]
+}

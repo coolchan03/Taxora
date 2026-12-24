@@ -118,7 +118,13 @@ class Preferential(unittest.TestCase):
         q=cap("schedule_d",st="1000",lt="1000",net="3000",seven="3000")
         with self.assertRaises(WorkpaperError):capital_amounts(q,"single")
     def test_special_rates(self):
+        # Lines 18/19 are accepted up to the net capital gain and routed to the
+        # Schedule D Tax Worksheet; more than the gain, or outside Schedule D, is refused.
         q=cap("schedule_d",lt="1000",net="1000",seven="1000");q["schedule_d_19"]="1"
+        self.assertEqual(capital_amounts(q,"single")[-1],100000)
+        q["schedule_d_19"]="1000.01"
+        with self.assertRaises(WorkpaperError):capital_amounts(q,"single")
+        q=cap("distributions_only",seven="7000");q["schedule_d_18"]="1"
         with self.assertRaises(WorkpaperError):capital_amounts(q,"single")
 
 class QBI(unittest.TestCase):
@@ -159,9 +165,17 @@ class Workpaper(unittest.TestCase):
         f=fixture(agi="100000",ded="15750",capital=c,items=[item("business","50000")],line13a="10000",line15="74250",line16=usd(pref("74250","2000","15000")[0]))
         r=calc(f);self.assertEqual(r["1040_line_candidates"]["13a"],"10000.00")
         self.assertEqual(r["1040_line_candidates"]["15"],"74250.00")
+    def test_unrecaptured_1250_uses_schedule_d_tax_worksheet(self):
+        # Taxable 90,000 single, qualified dividends 2,000, Schedule D 15/16 30,000, line 19 5,000.
+        # Schedule D Tax Worksheet: line 30 27,000 at 15% = 4,050.00; line 44 Tax Table on 63,000
+        # (single, 63,000-63,050) = 8,780; line 47 = 12,830.00 (i1040sd--2025.pdf pp. 15-16).
+        c=cap("schedule_d","2000",lt="30000",net="30000",seven="30000");c["schedule_d_19"]="5000"
+        r=calc(fixture(agi="105750",ded="15750",capital=c,line16="12830"))
+        self.assertEqual(r["1040_line_candidates"]["16"],"12830.00")
+        self.assertEqual(r["tax_worksheet"]["method"],"schedule_d_tax_worksheet")
     def test_no_tax_negative(self):self.assertEqual(calc(fixture(agi="-1000"))["1040_line_candidates"]["15"],"0.00")
     def test_bad_control(self):self.reject(fixture())
-    def test_wrong_year(self):f=fixture(agi="0");f[0]["tax_year"]=2026;self.reject(f)
+    def test_wrong_year(self):f=fixture(agi="0");f[0]["tax_year"]=2027;self.reject(f)
     def test_wrong_prior_client(self):f=fixture(agi="0");f[1]["client_id"]="other";self.reject(f)
     def test_wrong_prior_revision(self):f=fixture(agi="0");f[1]["revision_id"]="other";self.reject(f)
     def test_wrong_prior_status(self):f=fixture(agi="0");f[1]["filing_status"]="mfs";self.reject(f)

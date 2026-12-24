@@ -1,0 +1,26 @@
+{
+  "schema_version": "aera-taxora/1.0",
+  "export_id": "export-2025-1065-001",
+  "company_id": "synthetic-company-001",
+  "tax_year": 2025,
+  "tax_type": "1065",
+  "currency": "USD",
+  "accounting_basis": "accrual",
+  "source_revision": "book-revision-2025-1",
+  "trial_balance": [
+    {"account_id": "1000", "account_group": "balance_sheet_asset", "debit": "900.00", "credit": "0.00",
+     "source_split_ids": ["split-1000-1"], "tax_mapping": null},
+    {"account_id": "3900", "account_group": "owner_distributions", "debit": "100.00", "credit": "0.00",
+     "source_split_ids": ["split-3900-1"], "tax_mapping": null},
+    {"account_id": "4000", "account_group": "gross_receipts", "debit": "0.00", "credit": "1500.00",
+     "source_split_ids": ["split-4000-1"], "tax_mapping": null},
+    {"account_id": "6100", "account_group": "wages", "debit": "300.00", "credit": "0.00",
+     "source_split_ids": ["split-6100-1"], "tax_mapping": null},
+    {"account_id": "6200", "account_group": "rent", "debit": "200.00", "credit": "0.00",
+     "source_split_ids": ["split-6200-1"], "tax_mapping": null}
+  ],
+  "assets": [],
+  "vehicles": [],
+  "payroll": [],
+  "ownership": []
+}

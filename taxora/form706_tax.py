@@ -7,7 +7,8 @@ Sources (read-only, references/federal/irs/2025):
 Line 10 (adjustment to applicable credit) is capped at $6,000 by the form; a larger input is refused.
 Inputs needed from the caller (not inferred): gross estate less exclusion (line 1), deductions
 (line 2), state death tax deduction (3b), adjusted taxable gifts (4), total gift tax (7),
-exclusion amounts (9a-9c). Schedules, Part 5 and Part 6 (DSUE) are not built.
+exclusion amounts (9a-9c). The return assembly (form706_return) takes Part V, the schedules and
+Part VI Section D (line 9b) into these lines.
 """
 from decimal import Decimal
 

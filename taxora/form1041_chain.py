@@ -2,9 +2,11 @@
 distribution deduction, and Schedule G Part I line 1a/9 tax via the printed 2025 Tax Rate Schedule.
 
 Sources (pinned, official IRS 2025 text):
-  f1041--2025.pdf page 1 lines 1-23; line 24 = Schedule G Part I line 9 (page 2).
+  f1041--2025.pdf (SHA-256 95540fbdb580102735b89866554bb0b556d37f3e6c8781c677c8398db7908c10),
+  page 1 lines 1-23; line 24 = Schedule G Part I line 9 (page 2).
   f1041--2025.pdf page 2 Schedule B lines 1-15.
-  i1041--2025.pdf: 2025 Tax Rate Schedule (Schedule G line 1a); Line 21 exemptions;
+  i1041--2025.pdf (SHA-256 46b0412208e267bc26c3fd1542983a9a376c2685279286f5e285773b3196ffbb):
+  2025 Tax Rate Schedule (Schedule G line 1a); Line 21 exemptions;
   Line 23 minimum taxable income; Line 18 Schedule B requirement.
 
 Refused (raise ValueError), never estimated:
@@ -216,8 +218,8 @@ def schedule_g_tax(*, taxable_income, capital_gain="0.00", qualified_dividends_e
     Capital gain (line 4) uses schedule_d_tax_worksheet when schedule_d amounts are given; refused otherwise.
     """
     ti = _amt("taxable income (line 23)", taxable_income)
-    if _amt("other Schedule G taxes", other_schedule_g_taxes) != 0:
-        raise ValueError("Other Schedule G Part I taxes not implemented; refused.")
+    line8 = _amt("Schedule G line 8 other taxes (including Form 4970 when applicable)",
+                 other_schedule_g_taxes)
     qd = _amt("qualified dividends (line 2b(2))", qualified_dividends_estate)
     if _amt("capital gain (line 4)", capital_gain) != 0:
         if schedule_d is None:
@@ -230,11 +232,18 @@ def schedule_g_tax(*, taxable_income, capital_gain="0.00", qualified_dividends_e
     else:
         tax = rate_tax(ti)
     tax = tax.quantize(CENT, rounding=ROUND_HALF_UP)
-    return {"1a": tax, "9": tax}
+    return {"1a": tax, "8": line8, "9": tax + line8}
 
 
-def compute_page1(*, entity_type, no_distributions=False, schedule_b=None, **kw):
-    """Form 1041 page 1 lines 1-24. Every line input is required (zero must be stated)."""
+def compute_page1(*, entity_type, no_distributions=False, schedule_b=None, schedule_d=None,
+                  form4952_4e="0.00", form4952_4g="0.00", section_691c_qualified_dividends="0.00",
+                  section_691c_capital_gain="0.00", **kw):
+    """Form 1041 page 1 lines 1-24. Every line input is required (zero must be stated).
+
+    schedule_d: a taxora.form1041_schedule_d.schedule_d result; line 4 must equal its Part III
+    line 19 column (3) gain or Part IV line 20 loss, and line 1a then follows Part V or the
+    Schedule D Tax Worksheet (i1041 2025 Schedule G line 1a).
+    """
     if entity_type is None:
         raise ValueError("Missing Form 1041 input: entity_type.")
     exemption = exemption_for(entity_type)
@@ -242,6 +251,18 @@ def compute_page1(*, entity_type, no_distributions=False, schedule_b=None, **kw)
     x ={name: _amt(name, kw[name]) for name in LINE_1_TO_8}
     y = {name: _amt(name, kw[name]) for name in LINE_10_TO_15B}
 
+    # i1041sd 2025 Part V Line 26: the part of the line 19 section 691(c) deduction attributable
+    # to qualified dividends or capital gains received as income in respect of a decedent
+    # reduces line 2b(2) or Schedule D line 22 for the tax computation (entered split).
+    red_qd = _amt("section 691(c) part for qualified dividends", section_691c_qualified_dividends)
+    red_cg = _amt("section 691(c) part for capital gain", section_691c_capital_gain)
+    if red_qd < 0 or red_cg < 0 or red_qd + red_cg > v["estate_tax_deduction"]:
+        raise ValueError("The section 691(c) parts for qualified dividends and capital gain must "
+                         "be zero or more and add up to no more than line 19.")
+    if red_cg and schedule_d is None:
+        raise ValueError("A section 691(c) part for capital gain needs Schedule D; refused.")
+    if red_qd > v["qualified_dividends_estate"]:
+        raise ValueError("The section 691(c) part for qualified dividends is more than line 2b(2).")
     if v["qualified_dividends_beneficiaries"] + v["qualified_dividends_estate"] > x["ordinary_dividends"]:
         raise ValueError("Qualified dividends (line 2b) exceed ordinary dividends (line 2a).")
 
@@ -251,7 +272,8 @@ def compute_page1(*, entity_type, no_distributions=False, schedule_b=None, **kw)
     if no_distributions and schedule_b is not None:
         raise ValueError("Give either a Schedule B support set or no_distributions, not both.")
     if schedule_b is not None:
-        sb = schedule_b_for(schedule_b, line17)
+        sb = schedule_b_for(schedule_b, line17, line4=x["capital_gain"], entity_type=entity_type,
+                            ordinary_dividends=x["ordinary_dividends"])
         line18 = sb["15"]
         sb_lines = sb
     elif no_distributions:
@@ -267,18 +289,86 @@ def compute_page1(*, entity_type, no_distributions=False, schedule_b=None, **kw)
     floor = max(v["inversion_gain"], v["excess_inclusions"])
     loss = line23_raw < 0
     line23 = max(line23_raw, floor, ZERO)
-    tax = schedule_g_tax(taxable_income=line23,
-                         capital_gain=x["capital_gain"],
-                         qualified_dividends_estate=v["qualified_dividends_estate"],
-                         other_schedule_g_taxes=v["other_schedule_g_taxes"])
-    return {"9": line9, "16": line16, "17": line17, "18": line18, "19": line19,
+    sd_extra = {}
+    if schedule_d is not None:
+        from taxora.form1041_schedule_d import capital_loss_carryover, tax_line_1a
+        if x["capital_gain"] != schedule_d["page1_line4"]:
+            raise ValueError("Form 1041 line 4 must equal Schedule D line 19 column (3) gain "
+                             "or the line 20 loss; refused.")
+        line_1a = tax_line_1a(taxable_income=line23, schedule_d_result=schedule_d,
+                              qualified_dividends_estate=v["qualified_dividends_estate"],
+                              qualified_dividends_beneficiaries=v["qualified_dividends_beneficiaries"],
+                              form4952_4e=form4952_4e, form4952_4g=form4952_4g,
+                              section_691c_qualified_dividends=red_qd,
+                              section_691c_capital_gain=red_cg)
+        tax = {"1a": line_1a["1a"], "8": v["other_schedule_g_taxes"],
+               "9": line_1a["1a"] + v["other_schedule_g_taxes"]}
+        sd_extra = {"schedule_g_1a_method": line_1a["method"],
+                    "schedule_d_part_v": line_1a.get("part_v"),
+                    "capital_loss_carryover": capital_loss_carryover(
+                        schedule_d_result=schedule_d, line23_before_floor=line23_raw,
+                        exemption=exemption)}
+    else:
+        tax = schedule_g_tax(taxable_income=line23,
+                             capital_gain=x["capital_gain"],
+                             qualified_dividends_estate=v["qualified_dividends_estate"] - red_qd,
+                             other_schedule_g_taxes=v["other_schedule_g_taxes"])
+    return {**sd_extra, "9": line9, "16": line16, "17": line17, "18": line18, "19": line19,
             "20": line20, "21": exemption, "22": line22, "23": line23,
+            "23_before_floor": line23_raw,
+            # The form prints a loss on line 23 (i1041 2025 Line 23, NOL); the minimum taxable
+            # income rule still applies when there is inversion gain or excess inclusions.
+            "23_printed": line23_raw if (loss and floor == 0) else line23,
             "loss_see_instructions": loss, "24": tax["9"], "schedule_b": sb_lines}
 
 
-def schedule_b_for(sb_kwargs, line17):
-    """Schedule B with a cross-check: Schedule B line 1 must equal page 1 line 17."""
-    result = schedule_b(**sb_kwargs)
-    if _amt("Schedule B adjusted_total_income", sb_kwargs.get("adjusted_total_income")) != line17:
-        raise ValueError("Schedule B line 1 must equal page 1 line 17; refused.")
-    return result
+def schedule_b_line1(*, line17, line4, entity_type, ordinary_dividends="0.00",
+                     corpus_dividends="0.00"):
+    """Schedule B line 1, adjusted total income (i1041 2025, Schedule B Line 1).
+
+    Generally page 1 line 17. If line 4 and line 17 are both losses, the smaller of those
+    losses; if line 4 is zero or a gain and line 17 is a loss, zero. For a simple trust,
+    subtract extraordinary dividends or taxable stock dividends included on page 1 line 2
+    and allocable to corpus under the governing instrument and local law.
+    """
+    l17 = _amt("page 1 line 17", line17)
+    l4 = _amt("page 1 line 4", line4)
+    corpus = _amt("corpus dividends", corpus_dividends)
+    if corpus < 0:
+        raise ValueError("Dividends allocable to corpus can't be negative; refused.")
+    if corpus > 0 and entity_type != "simple_trust":
+        raise ValueError("The Schedule B line 1 subtraction for dividends allocable to corpus "
+                         "applies to a simple trust only; refused.")
+    if corpus > _amt("page 1 line 2a", ordinary_dividends):
+        raise ValueError("Dividends allocable to corpus can't be more than page 1 line 2a; "
+                         "refused.")
+    if l17 < 0:
+        line1 = max(l4, l17) if l4 < 0 else ZERO   # smaller loss = the one nearer zero
+    else:
+        line1 = l17
+    return line1 - corpus
+
+
+def schedule_b_for(sb_kwargs, line17, *, line4=None, entity_type=None,
+                   ordinary_dividends="0.00"):
+    """Schedule B with cross-checks against page 1.
+
+    Line 1 follows schedule_b_line1; an entered adjusted_total_income must agree with it.
+    corpus_dividends (simple trusts only) may be given in sb_kwargs. page1_line4_gain must
+    equal page 1 line 4.
+    """
+    kw = dict(sb_kwargs)
+    corpus = kw.pop("corpus_dividends", "0.00")
+    if line4 is None:
+        line4 = kw.get("page1_line4_gain", "0.00")
+    if kw.get("page1_line4_gain") is not None and _amt(
+            "Schedule B page1_line4_gain", kw["page1_line4_gain"]) != _amt("page 1 line 4", line4):
+        raise ValueError("Schedule B line 6 must use page 1 line 4; refused.")
+    line1 = schedule_b_line1(line17=line17, line4=line4, entity_type=entity_type,
+                             ordinary_dividends=ordinary_dividends, corpus_dividends=corpus)
+    entered = kw.get("adjusted_total_income")
+    if entered is not None and _amt("Schedule B adjusted_total_income", entered) != line1:
+        raise ValueError(f"Schedule B line 1 must be {line1} (i1041 Schedule B line 1 rules); "
+                         "refused.")
+    kw["adjusted_total_income"] = line1
+    return schedule_b(**kw)

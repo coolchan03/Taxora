@@ -206,6 +206,21 @@
       "amount": "0",
       "reviewed": true,
       "source_id": "k1-3k"
+    },
+    "3j": {
+      "reviewed": true,
+      "amount": "0",
+      "source_id": "k1-3j"
+    },
+    "3l": {
+      "reviewed": true,
+      "amount": "0",
+      "source_id": "k1-3l"
+    },
+    "3m": {
+      "reviewed": true,
+      "amount": "0",
+      "source_id": "k1-3m"
     }
   },
   "issuer_id": "synthetic-scorp",

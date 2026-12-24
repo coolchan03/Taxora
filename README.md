@@ -1,8 +1,8 @@
 # Taxora
 
-Taxora is a professional tax-preparation application under active development. The current foundation provides a deterministic calculation core, a multi-year client-container design, explicit coverage diagnostics, and a draft Aera import-review boundary.
+Taxora is a professional tax-preparation application under active development. Version 1.0.7 provides a deterministic calculation core for tax year 2025 federal forms 1040, 1065, 1120 and 1120-S (plus selected state and supporting forms), a multi-year client-container design, a Tk preparer workspace, official-form PDF printing, and explicit coverage diagnostics. Partial 2024 support and a first-pass 2026 individual path (Schedule EIC and Form 6251 AMT included) are included and fail closed on unbuilt items.
 
-**Current development data is synthetic only. No complete return is ready for filing.**
+**No complete return is ready for filing. Every figure must be reviewed by a preparer. Synthetic test data is used in this repository.**
 
 ## Project locations
 
@@ -15,9 +15,9 @@ Project source, references, workspaces and retained build artifacts are stored o
 
 ## Current calculation coverage
 
-The implemented package is **2024 / US / 1120-H / version 0.1.0**, with partial arithmetic coverage. It calculates nonexempt income and directly connected deduction totals, the specific deduction, income tax using the selected association type, entered credits and recapture, payments, amount owed, and overpayment.
+`taxora/coverage.py` reports exact registered support per year and form; unsupported forms and years never reuse another year's rules. The 2025 federal return chains, schedules, printing, storage, diagnostics and workspace are the main v1.0 scope. The original 2024 / US / 1120-H package remains available with partial arithmetic coverage.
 
-It does not establish section 528 eligibility, all deduction or credit limitations, supporting-form completion, state/local obligations, official government output, or filing authorization. Those gaps remain blocking diagnostics. Unsupported forms and years never reuse another year's rules.
+No calculation establishes all eligibility rules, limitations, supporting-form completion, state/local obligations, or filing authorization. Remaining gaps stay as blocking diagnostics and are listed in `REMAINING_WORK.md`, `KNOWN_ISSUES.md` and `COMPLETION_CHECKLIST.md`.
 
 `registry/coverage.json` records target coverage for 2010 onward. State/local family rows are development targets, not assertions that each tax exists or a complete inventory of all jurisdictional forms. Reference acquisition and tax-calculation coverage are separate.
 
@@ -51,7 +51,7 @@ The storage module uses one SQLite-backed `.taxora` file for one permanent clien
 
 An opt-in schema-v2 provider now adds independently versioned return instances within that same permanent client identity, explicit period/filing relationships, immutable histories and lossless v1 migration into a separate review candidate. The native application continues to use v1. See [storage-v2.md](docs/storage-v2.md) for the API, migration command and point-in-time source reconciliation; [verification evidence](docs/storage-v2-verification.md) records exact results and limits.
 
-The native client is integrated. Run `Launch_Taxora.cmd --demo` from the source directory to open a clearly synthetic preparation workspace. It includes client/year navigation, dense entry, live calculations, source details, diagnostics, coalesced autosave, revision history, identity transfer, and backups. The form display is a preparation worksheet, not an official government-form PDF.
+The native client is integrated. Run `Launch_Taxora.cmd` (or `python -B -m taxora`) from the source directory to open the preparer workspace; `Launch_Taxora.cmd --demo` opens a clearly synthetic development client. It includes client/year navigation, a searchable form list, dense entry screens, live calculations, source details, diagnostics, autosave with a close guard, revision restore, Light/Dark themes, keyboard shortcuts, identity transfer, backups, and printing. The workspace is a preparation tool, not a filing authorization.
 
 The integrated core/session checks passed 42 and 36 tests respectively. The final native-window verification passed 131 visual-only checks in light, dark and compact views. Both historical real-file storage runs failed the old concurrency harness; the current run's other 23 cases passed, and the corrected concurrency case passed separately. No clean post-promotion full storage-suite rerun is claimed. See `docs/client-preparation-foundation.md`, `docs/storage-verification.md` and their machine-readable records for the exact scope.
 
@@ -67,6 +67,12 @@ The reviewed decisions are saved in:
 - `design-system/taxora/pages/preparation.md`
 
 The accounting profile is adapted to a dense native desktop workflow: one client/year context, restrained colors, Segoe UI/Consolas, keyboard access, clear focus, light/dark themes, and no animation or decorative dashboards.
+
+## Android debug build
+
+A separate Jetpack Compose Android app lives in `android/`. It is a debug companion for tax year 2025: a federal estimate using the 2025 IRS tax table and rate schedule, a local client list, a form reference catalogue and light/dark themes. It is not for filing and does not fill official PDFs. See [docs/ANDROID_APP.md](docs/ANDROID_APP.md).
+
+The GitHub Actions workflow `.github/workflows/android-debug.yml` runs the calculator unit tests, builds the debug APK, verifies it with `aapt`, and publishes it to the prerelease `android-debug-v1.0.2`. The interface uses UI/UX Pro Max from `nicohodt/claude-code-ui-ux-skill`; the generated design system and mobile override are in `design-system/taxora-android/`.
 
 ## Architecture and release gates
 
@@ -92,3 +98,11 @@ The unchanged Cameron OpenTaxEngine sample run exposed exact sample failures and
 [Reference acquisition coverage](docs/reference-coverage.md) and the [artifact registry](registry/reference_sources.json) preserve the completed 2026-12-01T04:29:32.055573+00:00 snapshot: 22 Excel1040 files, 155 IRS documents and 114 selected Louisiana/Mississippi documents. Main workbooks cover 2010-2025; the 2026 forecast is separately labeled. All 22 workbooks were rehashed, within 56 retained-artifact checks. The complete PDF corpus was not independently rehashed.
 
 This is acquisition evidence, not implemented tax coverage or a nationwide completed collection. The full originals remain outside Git on P:. The [export verification record](registry/reference-export-verification.json) distinguishes the completed data review from the separate export-helper safety-test workflow.
+
+## Tax assistant (retrieval over official sources)
+
+`python -m taxora.tax_assistant "question"` answers from the pinned official files under `references/` only, citing source ID and page. With no matching passage it replies "not in the indexed official sources". A local Ollama model is optional: off by default, localhost only (`--ollama --model NAME`). Without it the assistant shows the cited passages. `--status` lists what is indexed and why each other manifest entry was skipped. `--serve PORT` starts a read-only GET API on 127.0.0.1. Limits: no model training, no real model verified in this environment, and no official `references/` files are in this checkout, so nothing is indexed yet.
+
+## License
+
+Taxora is free and open-source software under the GNU General Public License, version 3 or (at your option) any later version. See [LICENSE](LICENSE). Each upstream project keeps its own license; the license notes in `docs/upstream-evaluation.md` and `third_party/` still decide what may be reused.

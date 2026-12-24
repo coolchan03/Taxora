@@ -1,0 +1,107 @@
+{
+  "note": "Iowa Department of Revenue 2025 IA 1040 sources fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "ia_1040.pdf",
+      "url": "https://revenue.iowa.gov/media/4400/download",
+      "bytes": 343170,
+      "sha256": "b3708d094ec05f0e86482109da47cd1173aa0c85e6ea48c1d1ef34d8171a00cd"
+    },
+    {
+      "file": "ia_exp.pdf",
+      "url": "https://revenue.iowa.gov/media/4435/download",
+      "bytes": 3282692,
+      "sha256": "e7cf068dbcafb5319afa6efbebde5120d8850811d4ff4d66654e1ba5687af343"
+    },
+    {
+      "file": "ia_tr.pdf",
+      "url": "https://revenue.iowa.gov/media/4387/download",
+      "bytes": 130945,
+      "sha256": "491842f92c04692766703fee0a77538ad270c6852ca823abc6f6724f0be5db1a"
+    },
+    {
+      "file": "m4385.pdf",
+      "url": "https://revenue.iowa.gov/media/4385/download",
+      "bytes": 639267,
+      "sha256": "3334dd85e9879066246f5d4d964d0238c0ba26aa4b223434d5e70f76daf24fe1"
+    },
+    {
+      "file": "m4383.pdf",
+      "url": "https://revenue.iowa.gov/media/4383/download",
+      "bytes": 611083,
+      "sha256": "a7a56be424af541ddfb92ebe82e5e32c5d83d845a8be7515f6b03c111f32e999"
+    },
+    {
+      "file": "m4382.pdf",
+      "url": "https://revenue.iowa.gov/media/4382/download",
+      "bytes": 197503,
+      "sha256": "96690fc495eb1eda39c91381c34a92e0e834f2aa9eac2d4189fb138137d40ad7"
+    },
+    {
+      "file": "m4401.pdf",
+      "url": "https://revenue.iowa.gov/media/4401/download",
+      "bytes": 817251,
+      "sha256": "623a3d5afbcec87d74d3596c426ae3bab109304af23efe02dc165544a3cd2f6b"
+    },
+    {
+      "file": "m4366.pdf",
+      "url": "https://revenue.iowa.gov/media/4366/download",
+      "bytes": 2318735,
+      "sha256": "a347d2663672cde03c131a29ebe7f078fa7ba4489c72d1f837ed72e4767fe3e0"
+    },
+    {
+      "file": "m4367.pdf",
+      "url": "https://revenue.iowa.gov/media/4367/download",
+      "bytes": 341675,
+      "sha256": "6ac116712d50ee55cedff812744bb76bae7ce15b73328e165b0cf1c576985ecf"
+    },
+    {
+      "file": "m4369.pdf",
+      "url": "https://revenue.iowa.gov/media/4369/download",
+      "bytes": 1417620,
+      "sha256": "3baa2706b0204d950fc6c78d3f0bf677f5125bc71333d84205dbde54f68c1087"
+    },
+    {
+      "file": "m4370.pdf",
+      "url": "https://revenue.iowa.gov/media/4370/download",
+      "bytes": 3022123,
+      "sha256": "af77b8160c6d1419ce4af6fcbba3bf6912c815fc663c03195ef49cfc7fa0fd18"
+    },
+    {
+      "file": "m4372.pdf",
+      "url": "https://revenue.iowa.gov/media/4372/download",
+      "bytes": 287966,
+      "sha256": "413dfb0b4c672af75560610e8f6e96f859628481fe0db9ee41f34abb535bce19"
+    },
+    {
+      "file": "m4373.pdf",
+      "url": "https://revenue.iowa.gov/media/4373/download",
+      "bytes": 291979,
+      "sha256": "920a274b9be20d3324da566b787ff92f70e9e4b143bfb190fe61bae2d3e7f8fd"
+    },
+    {
+      "file": "ia1041-2025.pdf",
+      "url": "https://revenue.iowa.gov/media/4378/download?inline=",
+      "bytes": 858752,
+      "sha256": "10e4557d8d44c2f027895b3d60624d2ac605699aed837c54b71ab8740ebc88ee"
+    },
+    {
+      "file": "ia1041i-2025.pdf",
+      "url": "https://revenue.iowa.gov/media/4379/download?inline=",
+      "bytes": 275539,
+      "sha256": "38750308a63e448d1be6b8681b70d746e3a3afbd04f0cc5836815fb473ee932b"
+    },
+    {
+      "file": "m4399.pdf",
+      "url": "https://revenue.iowa.gov/media/4399/download",
+      "bytes": 276140,
+      "sha256": "592bfa331e5aabd6b7aab7c98bea03884ca926f2199a6cd1465c5548fcc15a7f"
+    },
+    {
+      "file": "m4398.pdf",
+      "url": "https://revenue.iowa.gov/media/4398/download",
+      "bytes": 273647,
+      "sha256": "6bd90b2898ec85d6ee3711ffc070196f4dbe2ba6e8291392e5976d33510d13f4"
+    }
+  ]
+}

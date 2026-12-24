@@ -1,0 +1,149 @@
+{
+  "note": "Illinois Department of Revenue 2025 individual income tax sources fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "il-1040.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040.pdf",
+      "bytes": 863769,
+      "sha256": "7af662f99b31f6aa0d00df5ae93c2a50c4c15e01a0c1dcf5f722fc0bde0799cd"
+    },
+    {
+      "file": "il-1040-instr.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-instr.pdf",
+      "bytes": 737594,
+      "sha256": "e888e819a62d34fba51dae317960c9bb5e12889d21d153ac78ab6bd67646d35a"
+    },
+    {
+      "file": "il-1040-schedule-nr.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-schedule-nr.pdf",
+      "bytes": 830767,
+      "sha256": "752364aeb604fcdc37464d4303cb24d1f5932330a9151d72c4ed090b4343f9f4"
+    },
+    {
+      "file": "il-1040-schedule-nr-instr.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-schedule-nr-instr.pdf",
+      "bytes": 326832,
+      "sha256": "60ec6ed946bf8feaec3c3d42e163ff6363b45ea4f5988cbec3e9adeed8c4441a"
+    },
+    {
+      "file": "il-1040-schedule-il-e-eic.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-schedule-il-e-eic.pdf",
+      "bytes": 942939,
+      "sha256": "1b3f6bf8d9e54cbb98001f75eb7031e908a2bbf837ac1bbe8c877c656ca41695"
+    },
+    {
+      "file": "il-1040-schedule-icr.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-schedule-icr.pdf",
+      "bytes": 912162,
+      "sha256": "30d34605e1ce9b46238fb8e900e7157f8065125787ac42e2f97989b5055a823e"
+    },
+    {
+      "file": "il-1040-schedule-icr-instr.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-schedule-icr-instr.pdf",
+      "bytes": 202456,
+      "sha256": "4176311e9e6ef5bac7b19653c269b97ea5147c200329b2c29449567f2a156dfc"
+    },
+    {
+      "file": "il-1120-instr.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/business/corporate/il-1120-instr.pdf",
+      "sha256": "508c41d991767bd1aa10679060895049a728f6cad4f44dbbff020f401533b1eb",
+      "bytes": 557254
+    },
+    {
+      "file": "il-1120.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/business/corporate/il-1120.pdf",
+      "sha256": "4a2d44f0baa954bfc21c2dbf56af9e8b851b26969c90602e73fd962d482a7a12",
+      "bytes": 376380
+    },
+    {
+      "file": "il-1120-st-instr.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/business/smallbusiness/il-1120-st-instr.pdf",
+      "sha256": "c15ba5a7c2ec9221634c78d04151f61c3ac6033aaaadf8ea8562b01d460ffa10",
+      "bytes": 657952
+    },
+    {
+      "file": "il-1065.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/business/partnership/il-1065.pdf",
+      "sha256": "aa658f2fb42c5b76c7c540323b6566cc5bbe82fce8e3800578ccd527aaab2a0d",
+      "bytes": 423809
+    },
+    {
+      "file": "il-1120-st.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/business/smallbusiness/il-1120-st.pdf",
+      "sha256": "dce8a5e2ef8afb8f423fed11dd4ea32b8df96e1212a9b0118ea0e9743196275b",
+      "bytes": 435364
+    },
+    {
+      "file": "il-1065-instr.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/business/partnership/il-1065-instr.pdf",
+      "sha256": "9dde83bf5762d79cfd6633cbbca074670c0dab517b360ed4e0329d1fbf369699",
+      "bytes": 671211
+    },
+    {
+      "file": "il-1040-schedule-cr.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-schedule-cr.pdf",
+      "sha256": "9068d913dac8151e2f2f487f7fe8347c7bfa37c74fd14e29f2a41d7ab3d37952",
+      "bytes": 856381
+    },
+    {
+      "file": "il-1040-schedule-m.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-schedule-m.pdf",
+      "sha256": "831d8b38496ecf9f7697b85cd6c9aa172d6bb5a10d679b998ec0a5088161abfb",
+      "bytes": 857633
+    },
+    {
+      "file": "il-1040-schedule-m-instr.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-schedule-m-instr.pdf",
+      "sha256": "e3ad7eb4649eb2ebcc0c1e7dde0bc8c8e924ca2111afc5b06a71d8c68d6bc375",
+      "bytes": 303048
+    },
+    {
+      "file": "il-1040-schedule-cr-instr.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-schedule-cr-instr.pdf",
+      "sha256": "7d98e00acb8ee9fdecb24580f9194cdcf881b9289edde32e6a58fdc5dd8a450e",
+      "bytes": 311607
+    },
+    {
+      "file": "il-1040-schedule-il-e-eic-instr.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-schedule-il-e-eic-instr.pdf",
+      "sha256": "c680ec2e0f158c3088d2ab1a20a5af6537299b3d642594859fc484e52a98c6e8",
+      "bytes": 278734
+    },
+    {
+      "file": "il-1041.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/business/fiduciary/il-1041.pdf",
+      "bytes": 354909,
+      "sha256": "1bbb73f9129e0f52842ab7802ffaa9b0941d39107abdd5e1e07a54a0639e212e"
+    },
+    {
+      "file": "il-1041-instr.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/business/fiduciary/il-1041-instr.pdf",
+      "bytes": 513057,
+      "sha256": "0584d46922fc0cc3fc560b75ec598af38b8d3b33119abc7af21df519d270a42a"
+    },
+    {
+      "file": "il-1041-schedule-nr.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/business/fiduciary/il-1041-schedule-nr.pdf",
+      "bytes": 268995,
+      "sha256": "64c39cb96f7c4006f1654218ede0fd9a07691b1cb118883c532c617801cfd34b"
+    },
+    {
+      "file": "il-1041-schedule-nr-instr.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/business/fiduciary/il-1041-schedule-nr-instr.pdf",
+      "bytes": 302772,
+      "sha256": "8e3ec43b9670916193d29eb4b4bdce89491250c9b0e42c72911d5a99faa9ebfa"
+    },
+    {
+      "file": "il-2210.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-2210.pdf",
+      "bytes": 2282999,
+      "sha256": "4bb1ba097544532e41657fb1c769654acadf77a7a1a8c57eb67d68510e678fe7"
+    },
+    {
+      "file": "il-2210-instr.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-2210-instr.pdf",
+      "bytes": 365231,
+      "sha256": "eb4efbf9588a5b278714005f5992780d15ce2d7adf1126f58f5bf568bc0284ca"
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+ "note": "Continuous-use revisions in force for tax year 2025 returns (checked 2026-12-24). The next revision of each is dated November or December 2026. Evidence: i5472 (Rev. December 2024) says 'Use with December 2023 revision of Form 5472'; i8858 (Rev. December 2024) says 'Use with the December 2024 revision of Form 8858'; i8867 (Rev. November 2025) covers 2025 returns and no November 2025 Form 8867 was issued, so the November 2024 form stayed current; Form 8938 and its instructions were last revised in November 2021 before the December 2026 revision. PDFs are not committed.",
+ "archive": "https://www.irs.gov/pub/irs-prior/",
+ "files": [
+  {
+   "file": "f8867--2024.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f8867--2024.pdf",
+   "revision": "(Rev. November 2024)",
+   "bytes": 134641,
+   "sha256": "626b6c8da0305aebf218f2ec3ea5b99072fab19dff8d361d73bcf84508321fa3"
+  },
+  {
+   "file": "i8867--2025.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i8867--2025.pdf",
+   "revision": "(Rev. November 2025)",
+   "bytes": 168951,
+   "sha256": "c37c22953050c106d7f5233f6e521fbca38949209f2c6657e4f133532e2ab623"
+  },
+  {
+   "file": "f5472--2023.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f5472--2023.pdf",
+   "revision": "(Rev. December 2023)",
+   "bytes": 150777,
+   "sha256": "7ac5b2c3ea1c1184cde04f52b6f2faa88d30124d8617beda350da1be5e0c2c1d"
+  },
+  {
+   "file": "i5472--2024.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i5472--2024.pdf",
+   "revision": "(Rev. December 2024)",
+   "bytes": 191268,
+   "sha256": "a2493d8dd967b9ec085984d1e6123dc408522d1f03fe19c9acfe546e755b7ac3"
+  },
+  {
+   "file": "f8858--2024.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f8858--2024.pdf",
+   "revision": "(Rev. December 2024)",
+   "bytes": 188238,
+   "sha256": "a15554afc0f5e7ec13976e35b19b91357689c86b5e35210683c95ac64b9217c9"
+  },
+  {
+   "file": "i8858--2024.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i8858--2024.pdf",
+   "revision": "(Rev. December 2024)",
+   "bytes": 223412,
+   "sha256": "9b2c161b142f222689eb96afd55731902122357e358672b2d513b1794c3c3b67"
+  },
+  {
+   "file": "f8938--2021.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f8938--2021.pdf",
+   "revision": "(Rev. November 2021)",
+   "bytes": 136008,
+   "sha256": "841fe09a3999c44080ef33f0e476aed45acc8c9e60f034ffdb7f27cf969601ef"
+  },
+  {
+   "file": "i8938--2021.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i8938--2021.pdf",
+   "revision": "(Rev. November 2021)",
+   "bytes": 263848,
+   "sha256": "6c6a5317c4a5f561b7b96ea48747a340b3cada7406538cbbca899d9eef83d430"
+  }
+ ]
+}

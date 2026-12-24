@@ -1,0 +1,131 @@
+{
+  "note": "Pennsylvania Department of Revenue 2025 PA-40 sources fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "2025_pa-40.pdf",
+      "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/2025/2025_pa-40.pdf",
+      "bytes": 590674,
+      "sha256": "fcd7648601f3ce5a7a258be49c54aa1c604e1c61c1fe9175351451ac6087d8b3"
+    },
+    {
+      "file": "2025_pa-40in.pdf",
+      "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/2025/2025_pa-40in.pdf",
+      "bytes": 883846,
+      "sha256": "e8996504a4302a65055e697ba6301a3e41a411a4802645a5fc5f653f7538c172"
+    },
+    {
+      "file": "2025_pa-40sp.pdf",
+      "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/2025/2025_pa-40sp.pdf",
+      "sha256": "cf8c6d0b819f90fa56993f0647895e7e4000e36e42607c36a6a89d9170d82a5b",
+      "bytes": 1305259
+    },
+    {
+      "file": "2025_pa-40o.pdf",
+      "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/2025/2025_pa-40o.pdf",
+      "sha256": "06ff7081ab1dd95ea5956969a61db7d58a97b5159471c7b505df102ec6eed9f5",
+      "bytes": 565189
+    },
+    {
+      "file": "a.pdf",
+      "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/2025/2025_pa-40a.pdf",
+      "bytes": 587476,
+      "sha256": "dd32da96a856d033725e772c9a7dc4339131b4abe776e4caa4e7de722c0cbfce"
+    },
+    {
+      "file": "b.pdf",
+      "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/2025/2025_pa-40b.pdf",
+      "bytes": 1233686,
+      "sha256": "c6d8f5cdd63045e1e40b6deeced2c80b23006b7700befe3b8f0c430f2b40a0d4"
+    },
+    {
+      "file": "d.pdf",
+      "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/2025/2025_pa-40d.pdf",
+      "bytes": 650583,
+      "sha256": "154a86698c3c7e81d2487ce518c767a8253781a7aa2b8fcd9974d8bb5ce4b30e"
+    },
+    {
+      "file": "e.pdf",
+      "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/2025/2025_pa-40e.pdf",
+      "bytes": 507245,
+      "sha256": "29d280d23a5b6d1d1799efcbe947efd509fa4606e39cfd19287124cb599ab30f"
+    },
+    {
+      "file": "j.pdf",
+      "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/2025/2025_pa-40j.pdf",
+      "bytes": 575873,
+      "sha256": "bfc56cad90c2eb3040ca42728805c4f81ae25049b9adfd463b20b516195681c7"
+    },
+    {
+      "file": "t.pdf",
+      "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/2025/2025_pa-40t.pdf",
+      "bytes": 348207,
+      "sha256": "305e077fa827ae8d7ecbc0295db4838b1f9bfeda8297d8284dee5e668c4ff8e1"
+    },
+    {
+      "file": "ue.pdf",
+      "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/2025/2025_pa-40ue.pdf",
+      "bytes": 684918,
+      "sha256": "4e953c03cea74e9134724fac863ccf94ae3d0be2884a01777dcbbbb7c9bda7a8"
+    },
+    {
+      "file": "clgs-32-1.pdf",
+      "url": "https://dced.pa.gov/download/gclgs-32-1-2016f-pdf/?ind=1713561798314&filename=gclgs-32-1-2024.pdf&wpdmdl=57777&refresh=6b2bd6251f1f01798034981",
+      "bytes": 454064,
+      "sha256": "92aaa92cf0b0df342b67d86c2fe5ed44e48d72f96c66851615e7be58b12f346f"
+    },
+    {
+      "file": "rct-101.pdf",
+      "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforbusinesses/corporationtax/documents/2025/2025_rct-101.pdf",
+      "bytes": 269445,
+      "sha256": "ead23ac70064522f3c98aaccb5334372a668db090bab8fa4f9d059a6d13c62c0"
+    },
+    {
+      "file": "rct-103.pdf",
+      "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforbusinesses/corporationtax/documents/2025/2025_rct-103.pdf",
+      "bytes": 260900,
+      "sha256": "03b9ce8ede291ce124979de15c009fe12c24db51bae189a372d131c38b207458"
+    },
+    {
+      "file": "rev-1200.pdf",
+      "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforbusinesses/corporationtax/documents/2025/2025_rev-1200.pdf",
+      "bytes": 257674,
+      "sha256": "6e6498be2f03928c1b97730a81ab9aa1c84c8c5ae21f92cffa6ed6a65b774dcc"
+    },
+    {
+      "file": "pa-20s-pa-65.pdf",
+      "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforbusinesses/partnerships-s-corps-llcs/documents/2025/2025_pa-20s-pa-65.pdf",
+      "bytes": 672361,
+      "sha256": "6b000cb6ce6c75b371818fb444da5039c18dfd3a02db1f615e7ad43ae51015d5"
+    },
+    {
+      "file": "pte-h.pdf",
+      "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforbusinesses/partnerships-s-corps-llcs/documents/2025/2025_pa-20s-pa-65h.pdf",
+      "bytes": 551113,
+      "sha256": "22ea5975c051534e01770cde6985030044d1c841ff2e12ee4a19e4e7b9ea9330"
+    },
+    {
+      "file": "pte-nw.pdf",
+      "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforbusinesses/partnerships-s-corps-llcs/documents/2025/2025_pa-20s-pa-65nw.pdf",
+      "bytes": 1322711,
+      "sha256": "c26998e92ebb3a27fd4ab21d000b5ee61fa029b751e27557abffea8b5cd381a7"
+    },
+    {
+      "file": "pte-rk-1.pdf",
+      "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforbusinesses/partnerships-s-corps-llcs/documents/2025/2025_pa-20s-pa-65rk-1.pdf",
+      "bytes": 974639,
+      "sha256": "37fdc01e4a62cca33edfa08a9c7357f672c48eca765e0dd36d566e6c4f2c1353"
+    },
+    {
+      "file": "pte-nrk-1.pdf",
+      "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforbusinesses/partnerships-s-corps-llcs/documents/2025/2025_pa-20s-pa-65nrk-1.pdf",
+      "bytes": 706861,
+      "sha256": "036bd28a2afe799dbb7f75944954e4dd0914037daafb6506f1271cc75d3f9572"
+    },
+    {
+      "file": "pa-41.pdf",
+      "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/2025/2025_pa-41.pdf",
+      "bytes": 1620107,
+      "sha256": "e6f60811d7bc1b74b675b48b9757f3f00cbe8a46e2dde1c5dfbe21a81697ccdf"
+    }
+  ]
+}

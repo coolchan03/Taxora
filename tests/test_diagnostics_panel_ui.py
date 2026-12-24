@@ -66,12 +66,12 @@ class DiagnosticsPanelTests(unittest.TestCase):
         # A withdrawn window does not receive key events, so check the binding and call its handler.
         self.assertTrue(self.panel.tree.bind("<Return>"))
         self.panel._on_activate_key(None)
-        self.assertEqual(self.calls, [("Form 1120-H", "24")])
+        self.assertEqual(self.calls, [("1120h", "1120h:p1:24")])
 
     def test_double_click_on_row_navigates_to_target(self):
         second = self.panel.tree.get_children()[1]
         self.panel.activate_row(second)
-        self.assertEqual(self.calls, [("Schedule E", "10")])
+        self.assertEqual(self.calls, [("1040se", "1040se:p1:10")])
 
     def test_activation_with_no_selection_does_nothing(self):
         self.panel.tree.selection_remove(self.panel.tree.selection())

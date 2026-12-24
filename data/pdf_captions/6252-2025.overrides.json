@@ -1,0 +1,24 @@
+{
+ "note": "Hand-written from renders of the pinned form; table cells assigned by box position.",
+ "captions": {
+  "p1:w1": "Name(s) shown on return",
+  "p1:w2": "Identifying number",
+  "p1:w3": "Line 1: Description of property",
+  "p1:w4": "Line 2a: Date acquired (mm/dd/yyyy)",
+  "p1:w5": "Line 2b: Date sold (mm/dd/yyyy)",
+  "p1:cb1": "Line 3: Was the property sold to a related party? - Yes",
+  "p1:cb2": "Line 3: Was the property sold to a related party? - No",
+  "p1:cb3": "Line 4: Can the total selling price be determined by the close of the tax year? - Yes",
+  "p1:cb4": "Line 4: Can the total selling price be determined by the close of the tax year? - No",
+  "p1:w6": "Part III line 27: Name of related party",
+  "p1:w7": "Part III line 27: Address and taxpayer identifying number of related party",
+  "p1:cb5": "Line 28: Did the related party resell or dispose of the property (second disposition) this tax year? - Yes",
+  "p1:cb6": "Line 28: ... - No",
+  "p1:cb7": "Line 29a: Second disposition was more than 2 years after the first disposition",
+  "p1:w8": "Line 29a: Date of disposition (mm/dd/yyyy)",
+  "p1:cb8": "Line 29b: First disposition was a sale or exchange of stock to the issuing corporation",
+  "p1:cb9": "Line 29c: Second disposition was an involuntary conversion; threat occurred after the first disposition",
+  "p1:cb10": "Line 29d: Second disposition occurred after the death of the original seller or buyer",
+  "p1:cb11": "Line 29e: Can be established to the IRS that tax avoidance was not a principal purpose of either disposition"
+ }
+}

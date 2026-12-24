@@ -4,17 +4,24 @@ Printed lines: 1-5 add to line 6; 7-8 add to line 9; line 10 = line 6 - line 9.
 Line 10 must equal page 1 line 28 (taxable income before NOL and special deductions).
 Exact Decimal money. Missing input is refused, never zeroed.
 """
+import re
 from decimal import Decimal
 
-from taxora.diagnostics import make
+from taxora.diagnostics import make, refuse
 from taxora.money import money
 
 FORM = "Schedule M-1"
 
 
+def _line(name):
+    match = re.search(r"\bline\s+([0-9]+[A-Za-z]?)", name)
+    return match.group(1) if match else "n/a"
+
+
 def _req(name, value):
     if value is None:
-        raise ValueError(f"Missing M-1 input: {name}.")
+        raise refuse(FORM, _line(name), f"Missing M-1 input: {name}.",
+                     f"Enter {name} on Schedule M-1; enter 0 if none.")
     return money(value)
 
 

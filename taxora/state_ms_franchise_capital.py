@@ -8,6 +8,7 @@ short-year proration, and round-up-to-$1,000 rule.
 from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 
 from taxora.money import money
+from taxora.release_scope import require_state_package
 
 ZERO = Decimal("0")
 DOLLAR = Decimal("1")
@@ -45,6 +46,7 @@ def compute_83_110(*, capital_stock, paid_in_capital, surplus_retained_earnings,
     Mississippi and everywhere columns. For 100%-Mississippi filers, those columns
     are not used and the apportionment ratio is omitted.
     """
+    require_state_package("MS")
     if type(is_100_percent_mississippi) is not bool or type(is_initial_return) is not bool:
         raise MississippiFranchiseCapitalError("Mississippi and initial-return indicators must be explicitly true or false.")
     capital = {

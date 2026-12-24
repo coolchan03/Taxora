@@ -213,11 +213,19 @@ def _attachments_block(attachments):
 
 
 def render_page1(lines, *, tax_year, entity_name, ein, fileable, attachments=None, captions=None):
-    """Return printable text for Form 1120-S page 1. lines maps printed line keys (for example "22", "26") to money."""
+    """Return printable text for Form 1120-S page 1. lines maps printed line keys (for example "22", "26") to money.
+
+    Printed 2024 and 2025 page 1 lines 1a-27 captions are identical
+    (f1120s--2024.pdf and f1120s--2025.pdf page 1 differ only in the tax year,
+    address wording and the 2024 single line 28 vs 2025 lines 28a-28e direct
+    deposit fields, which are not in this caption table).
+    """
+    if type(tax_year) is not int or tax_year not in (2024, 2025):
+        raise PrintError("Form 1120-S page 1 printing supports tax years 2024 and 2025.")
     caps = dict(PAGE1_LINES) if captions is None else captions
     _check_keys(lines, caps, "Form 1120-S page 1")
     banner = "" if fileable else "DRAFT - NOT FOR FILING. Schedules and attachments are not validated.\n"
-    out = [banner + f"Form 1120-S (2025 instructions applied) - tax year {tax_year}",
+    out = [banner + f"Form 1120-S ({tax_year} instructions applied) - tax year {tax_year}",
            f"Name: {entity_name}    EIN: {ein}",
            "-" * 78]
     for key in caps:
@@ -229,15 +237,17 @@ def render_page1(lines, *, tax_year, entity_name, ein, fileable, attachments=Non
     return "\n".join(out) + "\n"
 
 
-def render_chain_page1(inputs, *, entity_name, ein, attachments=None):
-    """Recompute and print the supported 2025 Form 1120-S page-1 chain as a draft."""
+def render_chain_page1(inputs, *, entity_name, ein, attachments=None, tax_year=2025):
+    """Recompute and print the supported 2024 or 2025 Form 1120-S page-1 chain as a draft."""
     from taxora.form1120s_chain import compute
-    from taxora.source_registry import require_verified
+    from taxora.form1120_year_sources import business_source, validate_business_year
 
     if type(inputs) is not dict:
         raise PrintError("Form 1120-S chain print inputs must be an object.")
-    require_verified("f1120s", 2025)
-    result = compute(**inputs)
+    validate_business_year(tax_year)
+    business_source("f1120s", tax_year)
+    business_source("i1120s", tax_year)
+    result = compute(tax_year=tax_year, **inputs)
     source_values = {
         "1a": "gross_receipts", "1b": "returns_allowances", "2": "cost_of_goods_sold",
         "4": "gain_form_4797", "5": "other_income", "7": "compensation_officers",
@@ -251,7 +261,7 @@ def render_chain_page1(inputs, *, entity_name, ein, attachments=None):
     lines = {line: inputs[field] for line, field in source_values.items()}
     lines.update({line: str(result[line]) for line in
                   ("1c", "3", "6", "21", "22", "23a", "23b", "23c", "24z", "26", "27")})
-    return render_page1(lines, tax_year=2025, entity_name=entity_name, ein=ein,
+    return render_page1(lines, tax_year=tax_year, entity_name=entity_name, ein=ein,
                         fileable=False, attachments=attachments)
 
 
@@ -274,18 +284,29 @@ def _checkbox_block(checkboxes):
 
 
 def render_k1(lines, *, shareholder, tax_year, entity_name, ein, captions=None, attachments=None,
-              checkboxes=None):
-    """Return printable text for one Schedule K-1 (Form 1120-S). Refused until a verified caption table exists."""
+              checkboxes=None, box13_credits=None):
+    """Return printable text for one Schedule K-1 (Form 1120-S), including optional box 13 details."""
     caps = dict(K1_LINES) if captions is None else captions
     if not caps:
         raise PrintError("Schedule K-1 captions are not verified; K-1 values cannot be printed.")
     _check_keys(lines, caps, "Schedule K-1")
+    if box13_credits is not None and "13" not in lines:
+        raise PrintError("Schedule K-1 box 13 credit details require the printed box 13 amount row.")
     out = [f"Schedule K-1 (Form 1120-S) - tax year {tax_year}",
            f"Corporation: {entity_name}    EIN: {ein}",
            f"Shareholder: {shareholder}",
            "-" * 78]
     for key in caps:
         out.append(f"{key:>4}  {caps[key]:<70} {_value(lines, key):>12}")
+    if box13_credits is not None:
+        from taxora.form1120s_box13_codes import box13_rows
+        try:
+            rows = box13_rows(box13_credits)
+        except ValueError as exc:
+            raise PrintError(str(exc)) from None
+        out.append("Box 13 credit detail (attached statement)")
+        for code, caption, amount in rows:
+            out.append(f"13{code:>2}  {caption:<70} {str(amount):>12}")
     out.extend(_checkbox_block(checkboxes))
     out.append("-" * 78)
     out.extend(_attachments_block(attachments))
@@ -350,7 +371,8 @@ def render_schedule_k_1120s(items, *, tax_year, entity_name, ein, attachments=No
     """Render the printed Schedule K amount lines; calculate 3c and 18 from reviewed inputs."""
     from taxora.form1120s_schedules import schedule_k_1120s
 
-    calculated = schedule_k_1120s(items)
+    # Lines 5b, 8b and 8c are printed parts of 5a and 8a; they aren't in the line 18 formula.
+    calculated = schedule_k_1120s({k: v for k, v in items.items() if k not in ("5b", "8b", "8c")})
     values = dict(items)
     values["3c"] = f"{calculated['3c']:.2f}"
     values["18"] = f"{calculated['18']:.2f}"

@@ -39,9 +39,6 @@ def reconcile(inputs, statements):
 
 
 def append_statements(writer, identity, checked):
-    font = DictionaryObject({NameObject(k): NameObject(v) for k, v in
-                             [("/Type", "/Font"), ("/Subtype", "/Type1"), ("/BaseFont", "/Courier"),
-                              ("/Encoding", "/WinAnsiEncoding")]})
     for line, (key, title) in LINES.items():
         if key not in checked:
             continue
@@ -55,21 +52,28 @@ def append_statements(writer, identity, checked):
         if len(f"{total:.2f}") > 21:
             raise ValueError("Statement total exceeds printable width.")
         body.append(f"{'Total':62} {total:>21.2f}")
-        header = wrap(f"{identity['name']}   EIN {identity['ein']}", 84)
-        capacity = 44 - len(header)
-        if capacity < 2:
-            raise ValueError("Association identity exceeds printable space.")
-        for start in range(0, len(body), capacity):
-            page = writer.add_blank_page(width=612, height=792)
-            page[NameObject("/Resources")] = DictionaryObject({
-                NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})})
-            rows = ["DRAFT - NOT FOR FILING    2025 Form 1120-H", *header,
-                    f"Line {line} - {title}    Statement page {start // capacity + 1}",
-                    f"{'Type':62} {'Amount':>21}", "-" * 84, *body[start:start + capacity]]
-            # Hex strings keep user descriptions separate from PDF operators.
-            commands = ["BT /F1 10 Tf 14 TL 50 742 Td"]
-            for text in rows:
-                commands.append(f"<{text.encode('cp1252').hex()}> Tj T*")
-            stream = DecodedStreamObject()
-            stream.set_data(("\n".join(commands) + "\nET").encode("ascii"))
-            page.replace_contents(stream)
+        append_table(writer, identity, f"Line {line} - {title}", f"{'Type':62} {'Amount':>21}", body)
+
+
+def append_table(writer, identity, title, columns, body):
+    font = DictionaryObject({NameObject(k): NameObject(v) for k, v in
+                             [("/Type", "/Font"), ("/Subtype", "/Type1"), ("/BaseFont", "/Courier"),
+                              ("/Encoding", "/WinAnsiEncoding")]})
+    header = wrap(f"{identity['name']}   EIN {identity['ein']}", 84)
+    capacity = 44 - len(header)
+    if capacity < 2:
+        raise ValueError("Association identity exceeds printable space.")
+    for start in range(0, len(body), capacity):
+        page = writer.add_blank_page(width=612, height=792)
+        page[NameObject("/Resources")] = DictionaryObject({
+            NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})})
+        rows = ["DRAFT - NOT FOR FILING    2025 Form 1120-H", *header,
+                f"{title}    Statement page {start // capacity + 1}",
+                columns, "-" * 84, *body[start:start + capacity]]
+        # Hex strings keep user descriptions separate from PDF operators.
+        commands = ["BT /F1 10 Tf 14 TL 50 742 Td"]
+        for text in rows:
+            commands.append(f"<{text.encode('cp1252').hex()}> Tj T*")
+        stream = DecodedStreamObject()
+        stream.set_data(("\n".join(commands) + "\nET").encode("ascii"))
+        page.replace_contents(stream)

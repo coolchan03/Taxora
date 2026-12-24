@@ -61,26 +61,74 @@ class Form8995ATests(unittest.TestCase):
         r = run(ti="300000.00", filing="mfj")
         self.assertEqual(r["components"][0]["13"], "20000.00")
 
-    def test_sstb_flag_refused(self):
-        with self.assertRaises(Form8995AError):
-            run(trades=[trade("100000.00", sstb=True)])
+    def test_sstb_in_phase_in_range(self):
+        # Schedule A: (222,300 - 197,300) / 50,000 = 0.5, applicable 50%: QBI 50,000, W-2 20,000.
+        # Line 3 = 10,000; line 5 = 10,000 = line 10, not below line 3, so line 13 = 10,000.
+        r = run(trades=[trade("100000.00", w2="40000.00", sstb=True)], ti="222300.00")
+        self.assertEqual((r["schedule_a"][0]["11"], r["schedule_a"][0]["12"]), ("50000.00", "20000.00"))
+        self.assertEqual((r["components"][0]["13"], r["lines"]["37"]), ("10000.00", "10000.00"))
 
-    def test_negative_qbi_refused(self):
-        with self.assertRaises(Form8995AError):
-            run(trades=[trade("-100.00")])
+    def test_sstb_above_range_gives_nothing(self):
+        r = run(trades=[trade("100000.00", w2="40000.00", sstb=True)], ti="300000.00")
+        self.assertEqual(r["lines"]["39"], "0.00")
+
+    def test_sstb_below_threshold_is_full(self):
+        r = run(trades=[trade("100000.00", sstb=True)])
+        self.assertEqual(r["lines"]["37"], "20000.00")
+
+    def test_loss_netting_with_carryforward(self):
+        # Schedule C: line 3 = -16,000 - 4,000 = -20,000; line 4 = 80,000; line 5 = 20,000 shared
+        # 60:20 -> 15,000 and 5,000; adjusted 45,000 and 15,000; components 9,000 + 3,000 = 12,000.
+        r = run(trades=[trade("60000.00"), trade("20000.00"), trade("-16000.00")],
+                qbi_loss_carryforward="4000.00")
+        c = r["schedule_c"]
+        self.assertEqual((c["3"], c["5"], c["column_b"], c["6"]),
+                         ("-20000.00", "20000.00", ["15000.00", "5000.00", "0.00"], "0.00"))
+        self.assertEqual((r["lines"]["16"], r["qbi_net_loss_carryforward"]), ("12000.00", "0.00"))
+
+    def test_net_loss_carries_forward(self):
+        # 10,000 - 25,000: line 5 = 10,000, line 6 = -15,000 carried to next year; deduction 0.
+        r = run(trades=[trade("10000.00", w2="5000.00"), trade("-25000.00")], ti="250000.00")
+        self.assertEqual((r["lines"]["39"], r["qbi_net_loss_carryforward"]), ("0.00", "15000.00"))
+        self.assertEqual(r["components"][0]["4"], "0.00")          # no W-2 wages once QBI is zero
+
+    def test_qss_uses_the_197300_threshold(self):
+        # 250,000 is over 247,300 with no W-2 wages or UBIA: line 13 = 0 (MFJ would get 20,000).
+        self.assertEqual(run(ti="250000.00", filing="qss")["lines"]["37"], "0.00")
+        self.assertEqual(run(ti="250000.00", filing="mfj")["lines"]["37"], "20000.00")
 
     def test_patron_reduction_refused(self):
         with self.assertRaises(Form8995AError):
             run(trades=[trade("100000.00", patron="500.00")])
 
-    def test_dpad_refused(self):
-        with self.assertRaises(Form8995AError):
-            run(dpad="100.00")
+    def test_patron_reduction_and_dpad(self):
+        # Schedule D: min(9% x 50,000 = 4,500, 50% x 6,000 = 3,000) = 3,000; line 15 = 17,000.
+        # Line 38 = 2,000 (cap 150,000 - 17,000); line 39 = 19,000.
+        r = run(trades=[trade("100000.00", patron_qbi="50000.00", patron_w2="6000.00")], dpad="2000.00")
+        self.assertEqual((r["components"][0]["14"], r["components"][0]["15"], r["lines"]["38"], r["lines"]["39"]),
+                         ("3000.00", "17000.00", "2000.00", "19000.00"))
+
+    def test_dpad_capped_at_taxable_income_less_line37(self):
+        r = run(trades=[trade("10000.00")], ti="10000.00", dpad="9000.00")
+        self.assertEqual((r["lines"]["37"], r["lines"]["38"], r["lines"]["39"]), ("2000.00", "8000.00", "10000.00"))
 
     def test_negative_carryforward_shown_on_line_40(self):
         # Line 28 + 29 = -4,000 combined; line 40 = -4,000.
         r = run(reit_ptp="1000.00", reit_ptp_carryforward="-5000.00")
         self.assertEqual(r["lines"]["40"], "-4000.00")
+
+    def test_2026_is_refused_because_form_not_pinned(self):
+        # Hand-check: the 2026 Form 8995-A and i8995a are not in data/irs-2026-pdf-sha256.json,
+        # so the engine must refuse rather than use the 2025 thresholds (197,300 / 394,600).
+        with self.assertRaisesRegex(Form8995AError, "2026 is not built"):
+            run(tax_year=2026)
+
+    def test_2023_is_refused(self):
+        with self.assertRaisesRegex(Form8995AError, "2023 is not built"):
+            run(tax_year=2023)
+
+    def test_2025_default_still_computes(self):
+        self.assertEqual(run()["lines"]["39"], "20000.00")
 
 
 if __name__ == "__main__":

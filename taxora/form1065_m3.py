@@ -113,3 +113,82 @@ def part1_line12_entity_totals(*, included_line4, removed_line5, removed_line6,
         liabilities = _amount(f"{line} total liabilities", group["liabilities"], nonnegative=True)
         result[line] = {"assets": assets, "liabilities": liabilities}
     return {"lines": result, "source_form": "Schedule M-3 (Form 1065)", "tax_year": 2025}
+
+
+# ---------- Part I questions 1a-4a (accounting standard) ----------
+# Printed text of Schedule M-3 (Form 1065) (Rev. December 2021), Part I, as read from the
+# IRS ATS 2025 Form 1065 packet https://www.irs.gov/pub/irs-wi/TY25-F1065-ats-scenario03.pdf
+# (2026-12-14):
+#   1a Yes: skip lines 1b and 1c, complete lines 2-11 for that SEC Form 10-K. No: go to 1b.
+#   1b Yes: skip line 1c, complete lines 2-11 for that income statement. No: go to 1c.
+#   1c Yes: complete lines 2-11 for that income statement. No: skip lines 2 through 3b and
+#      enter net income (loss) per books and records on line 4a.
+#   3a/3b Yes: attach a statement and the amount of each item restated.
+#   4a accounting standard: 1 GAAP, 2 IFRS, 3 Section 704(b), 4 Tax-basis, 5 Other (specify).
+M3_STANDARDS = ("GAAP", "IFRS", "Section 704(b)", "Tax-basis", "Other")
+_SOURCE_NAMES = {"1a": "SEC Form 10-K", "1b": "certified audited non-tax-basis income statement",
+                 "1c": "non-tax-basis income statement", None: "books and records"}
+
+
+def _yes_no(label, value):
+    if type(value) is not bool:
+        raise ValueError(f"Schedule M-3 (Form 1065) Part I {label} must be answered Yes (true) or No (false).")
+    return value
+
+
+def _skipped(label, value, reason):
+    if value is not None:
+        raise ValueError(f"Schedule M-3 (Form 1065) Part I {label} must be left blank: {reason}.")
+
+
+def part1_questions(*, line1a, line1b=None, line1c=None, line2=None, line3a=None, line3b=None,
+                    restatement_statements_attached=False, line4a_standard, line4a_other=None, tax_year=2025):
+    """Validate the Part I answers and their skip pattern; return the income statement source."""
+    from datetime import date
+    if _yes_no("line 1a", line1a):
+        _skipped("line 1b", line1b, "line 1a is Yes")
+        _skipped("line 1c", line1c, "line 1a is Yes")
+        source = "1a"
+    elif _yes_no("line 1b", line1b):
+        _skipped("line 1c", line1c, "line 1b is Yes")
+        source = "1b"
+    elif _yes_no("line 1c", line1c):
+        source = "1c"
+    else:
+        source = None
+    answers = {"1a": line1a, "1b": line1b, "1c": line1c}
+    if source is None:
+        for label, value in (("line 2", line2), ("line 3a", line3a), ("line 3b", line3b)):
+            _skipped(label, value, "line 1c is No, so lines 2 through 3b are skipped")
+    else:
+        if type(line2) is not dict or set(line2) != {"beginning", "ending"}:
+            raise ValueError("Schedule M-3 (Form 1065) Part I line 2 needs the income statement beginning and ending dates.")
+        try:
+            begin, end = (date.fromisoformat(line2[k]) for k in ("beginning", "ending"))
+        except (TypeError, ValueError):
+            raise ValueError("Schedule M-3 (Form 1065) Part I line 2 dates must be YYYY-MM-DD.") from None
+        if begin > end:
+            raise ValueError("Schedule M-3 (Form 1065) Part I line 2 begins after it ends.")
+        if end.year != tax_year:   # the same revision serves 2024 and 2025
+            raise ValueError(f"Schedule M-3 (Form 1065) Part I line 2 income statement period must end with or within the {tax_year} tax year.")
+        restated = [_yes_no("line 3a", line3a), _yes_no("line 3b", line3b)]
+        if any(restated) and restatement_statements_attached is not True:
+            raise ValueError("A Yes on Schedule M-3 (Form 1065) Part I line 3a or 3b needs an attached statement "
+                             "with the amount of each item restated.")
+        answers.update({"2": {"beginning": begin.isoformat(), "ending": end.isoformat()},
+                        "3a": line3a, "3b": line3b})
+    if line4a_standard not in M3_STANDARDS:
+        raise ValueError("Schedule M-3 (Form 1065) Part I line 4a accounting standard must be GAAP, IFRS, "
+                         "Section 704(b), Tax-basis or Other.")
+    if line4a_standard == "Other":
+        if type(line4a_other) is not str or not line4a_other.strip():
+            raise ValueError("Specify the Other accounting standard for Schedule M-3 (Form 1065) Part I line 4a.")
+        answers["4a_standard"] = f"Other: {line4a_other.strip()}"
+    else:
+        if line4a_other is not None:
+            raise ValueError("Only an Other accounting standard takes a description on line 4a.")
+        answers["4a_standard"] = line4a_standard
+    attachments = ("Restatement statement",) if answers.get("3a") or answers.get("3b") else ()
+    return {"answers": answers, "income_statement_source": _SOURCE_NAMES[source],
+            "line4a_is_books_and_records": source is None, "attachments": attachments,
+            "source_form": "Schedule M-3 (Form 1065)", "tax_year": tax_year}

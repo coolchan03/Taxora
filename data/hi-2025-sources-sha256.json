@@ -1,0 +1,125 @@
+{
+  "note": "Hawaii Department of Taxation 2025 sources (files.hawaii.gov/tax/forms/2025) fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "n11_i.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/2025/n11_i.pdf",
+      "bytes": 380587,
+      "sha256": "b8ea0d539a3f75d92f66aff6425b66b3277027dde47a367593aa71bf2e52f01a"
+    },
+    {
+      "file": "n11ins.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/2025/n11ins.pdf",
+      "bytes": 2128938,
+      "sha256": "7160595e466b376ba9c14da1540d21532be9e05d48d01d877f5d953c85e4e4d4"
+    },
+    {
+      "file": "n15_i.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/2025/n15_i.pdf",
+      "sha256": "54f2b92963188bbbf297784ba1e622d5e301a187497748bafeba51404c5a143d",
+      "bytes": 416841
+    },
+    {
+      "file": "n15ins.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/2025/n15ins.pdf",
+      "sha256": "b946db310df825bc52c8d8f7c7ba509368f7fa4135972af105f8f90cf15c5357",
+      "bytes": 1666979
+    },
+    {
+      "file": "n311_i.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/2025/n311_i.pdf",
+      "sha256": "fbe0bca213df2e97cb5a9f92ec155e3ab29959758c40cda72efe4f26754da2f7",
+      "bytes": 748706
+    },
+    {
+      "file": "schx_i.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/2025/schx_i.pdf",
+      "sha256": "43c82bbfe24a73cb5953aec1bfd43cb277fd18c64e8b59be682a22456f3cf39b",
+      "bytes": 1311418
+    },
+    {
+      "file": "schcr_i.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/2025/schcr_i.pdf",
+      "sha256": "e1e0eba2515400b7776316c8cd67007376c15f5f9ff417ec011429b4638645e9",
+      "bytes": 219757
+    },
+    {
+      "file": "schcrins.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/2025/schcrins.pdf",
+      "sha256": "d97d500dcbcf9e405c0a061e6a18cb2e95a105a6564e59e5680b0df005b74a1c",
+      "bytes": 554633
+    },
+    {
+      "file": "n30_i.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/2025/n30_i.pdf",
+      "sha256": "01965a8031b46db47f4c76ec809c5212b580bea097f93d07678073ca6d8af69a",
+      "bytes": 1322620
+    },
+    {
+      "file": "n30ins.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/2025/n30ins.pdf",
+      "sha256": "6e4d0372cacaf0cb6a8be18898cdb3ea4dc946f113ad109bd587af0e6131040e",
+      "bytes": 293007
+    },
+    {
+      "file": "n35_i.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/2025/n35_i.pdf",
+      "sha256": "30e741ce1de900c97bfb86a2f359d185ee8cc93dc454e6668b5cc01bca906f6d",
+      "bytes": 1451746
+    },
+    {
+      "file": "n35ins.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/2025/n35ins.pdf",
+      "sha256": "08424d40b8e4c27c12b480d943903ba26ef64ccdfec4c45a3376e85250c32ede",
+      "bytes": 654333
+    },
+    {
+      "file": "n20_i.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/2025/n20_i.pdf",
+      "sha256": "d6f7eda4bea9651e026324895f173e9826d809451e3dd8daa84c8f02c89adbd0",
+      "bytes": 1329192
+    },
+    {
+      "file": "n20ins.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/2025/n20ins.pdf",
+      "sha256": "6d5414e33ddea427b3efcf14dda33106bed118b6d2d638eec17acdf35e3ceebf",
+      "bytes": 643782
+    },
+    {
+      "file": "n30schd_i.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/current/n30schd_i.pdf",
+      "sha256": "7ec0b3870ae80d498c640baf0bade1e3e2f84491be3c76e456b84f38634ba306",
+      "bytes": 83525
+    },
+    {
+      "file": "n30scho_i.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/current/n30scho_i.pdf",
+      "sha256": "80aa2b2cbaff726c83ba5474bb58b882449fc8bebc573296299ade018d85a8d6",
+      "bytes": 193792
+    },
+    {
+      "file": "n30schp_i.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/current/n30schp_i.pdf",
+      "sha256": "9f62638508edc627c5c4fc09d31feacc1ff7a2000ab17aeec525b2d6d2036850",
+      "bytes": 70053
+    },
+    {
+      "file": "n30opins.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/current/n30opins.pdf",
+      "sha256": "32881264ed5a133b03a9281c17e2e0689415eea3e676db3d64d40c1fdd983f76",
+      "bytes": 176820
+    },
+    {
+      "file": "n20schop_i.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/current/n20schop_i.pdf",
+      "sha256": "c99e69732aa56befda428d321a02cfaa60960613d8b8330911e3a129cec5c3a0",
+      "bytes": 70825
+    },
+    {
+      "file": "schpte_i.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/current/schpte_i.pdf",
+      "sha256": "661ea30c7a166a97041b0be74dcaa20447321411a55a5dec0d6ff0a5d2e43c12",
+      "bytes": 1517828
+    }
+  ]
+}

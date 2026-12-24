@@ -1,0 +1,173 @@
+{
+  "note": "Minnesota Department of Revenue 2025 sources fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "m1-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2026-03/m1-25.pdf",
+      "bytes": 309522,
+      "sha256": "6207b7b0ecbcf5d87effd4ead8f3c6e326b6807997b9b0ffe79bb755d115f268"
+    },
+    {
+      "file": "m1-inst-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2026-10/m1-inst-25.pdf",
+      "bytes": 4731281,
+      "sha256": "e3bacdd198233bbacf26488a3d7b1a8f500f8bc524e79a77c67b72529790d1d2"
+    },
+    {
+      "file": "m1m-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2026-07/m1m-25.pdf",
+      "sha256": "3c2e87cdf9b5a4cec9e39ac2d114db8ff60d0e27ad26aba6bab2cbca72cfaf71",
+      "bytes": 826930
+    },
+    {
+      "file": "m1mb-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2026-07/m1mb-25.pdf",
+      "sha256": "375153cfe4b773b392199f4b0b644b7dbea5bd37947d3152e0f67e92f29cd6ba",
+      "bytes": 483657
+    },
+    {
+      "file": "m1sa-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2025-12/m1sa-25_0.pdf",
+      "sha256": "2f480a60b5257b9823b2fc9596ed12210c48bef8f2969e5c59c61ab3584cd5f3",
+      "bytes": 462049
+    },
+    {
+      "file": "m1nr-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2026-07/m1nr-25.pdf",
+      "sha256": "cfcb0621e03a91b480222e253433f251e9db9e3ea4e95d290ecd79e1e8937ca8",
+      "bytes": 390344
+    },
+    {
+      "file": "m1c-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2026-01/m1c-25.pdf",
+      "sha256": "3d15a4124893b44e4fbed8901ad113a9c1941683ad92318c7aa2af9231d045ab",
+      "bytes": 423736
+    },
+    {
+      "file": "m1ref-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2025-12/m1ref-25.pdf",
+      "sha256": "b412a025a97e3b5b7a5c6f7472ae90300e127df3c25eb00e4b933390a26f36ea",
+      "bytes": 360224
+    },
+    {
+      "file": "m1cwfc-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2026-07/m1cwfc-25.pdf",
+      "sha256": "77164dc389d6af6492df6948f29072ba6f2c68daf6b64a7ed9805ef7028c9fc0",
+      "bytes": 430313
+    },
+    {
+      "file": "m1rent-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2026-07/m1rent-25.pdf",
+      "sha256": "37def59067cb45d2914d7f777e5e8ccff3d519d689aaed613aa5aed0204ebbc9",
+      "bytes": 418417
+    },
+    {
+      "file": "m1ma-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2026-07/m1ma-25.pdf",
+      "sha256": "ede8410d6a591104bc0702bd46e91a2aa8ceefeeaaa382d0c6b2394e13b814e8",
+      "bytes": 339737
+    },
+    {
+      "file": "m1cr-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2026-07/m1cr-25.pdf",
+      "sha256": "ff8c6325f2fec77fac93d2c13fa2e5979b143a7b264d47f997052eeaf34bd9b1",
+      "bytes": 439244
+    },
+    {
+      "file": "m1lti-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2025-12/m1lti-25.pdf",
+      "sha256": "4e057caf55a1e78feeee098bf85111dff5f05c85d20c1a61476410e5e389fd90",
+      "bytes": 215035
+    },
+    {
+      "file": "m1w-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2026-03/m1w-25.pdf",
+      "sha256": "ce7822316f08d93bb2992f6827946fbc47f51e74cf60b71a69f09c95c3a050ce",
+      "bytes": 343753
+    },
+    {
+      "file": "m1dqc-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2026-01/m1dqc-25.pdf",
+      "sha256": "488cfa453c62546e4c8ccf4f9fcf290afa19f9b242b56477bc515ee8f2021269",
+      "bytes": 270291
+    },
+    {
+      "file": "m1cd-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2026-07/m1cd-25.pdf",
+      "sha256": "c7ff581bd44048622638bd87dc6c57db0e5ee3feea392dc2e5ed655aecbb59f3",
+      "bytes": 436795
+    },
+    {
+      "file": "m4-series-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2026-12/m4-series-25.pdf",
+      "sha256": "400bc0704c95ef6981d086733b593236441f3eeba61ada67cca343a0cd7d907b",
+      "bytes": 388440
+    },
+    {
+      "file": "m4-inst-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2026-12/m4-inst-25.pdf",
+      "sha256": "64ddafc41460dd2a9c2328baa15e6fe4662535e3b8df5bc93b02b617361f4db4",
+      "bytes": 674780
+    },
+    {
+      "file": "m8-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2025-12/m8-25.pdf",
+      "sha256": "6ee96cdae6b5efae6686d155731906c545c7a8f7b9e5109be55695a1b3c5c108",
+      "bytes": 494379
+    },
+    {
+      "file": "m8-inst-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2026-07/m8-inst-25.pdf",
+      "sha256": "b63753ffcaa4b2369a6950f2a4e296a19e540f3636ab6ae35faaeb053409b1db",
+      "bytes": 678978
+    },
+    {
+      "file": "m3-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2025-12/m3-25.pdf",
+      "sha256": "f8400e2841d89e0ba921dad64f78430bad5bc49b901c8b0b5575aac4d8d92a35",
+      "bytes": 590537
+    },
+    {
+      "file": "m3-inst-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2026-07/m3-inst-25.pdf",
+      "sha256": "23a66f941a878060e59da91c6ff405e795d216d923a17fa5ec902e3844e97f1a",
+      "bytes": 732568
+    },
+    {
+      "file": "div-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2025-12/div-25.pdf",
+      "sha256": "338faa3847aa7fcb9a8c9861735cfcce3ed841b02e12ac19f613e4641c4026b5",
+      "bytes": 385197
+    },
+    {
+      "file": "m2-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2026-07/m2-25.pdf",
+      "bytes": 325446,
+      "sha256": "d4e8460e736801e778a30c04cd4d40c2fbca5c05501ef6a697e150fc15a9f5cb"
+    },
+    {
+      "file": "m2-inst-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2026-07/m2-inst-25.pdf",
+      "bytes": 1019706,
+      "sha256": "dcf3c3fab1e292329c032adf44b5cf7b12c7d8639c2cd5dc391f22a82b968cf9"
+    },
+    {
+      "file": "m1mt-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2026-07/m1mt-25.pdf",
+      "bytes": 413194,
+      "sha256": "39c995f5566f97b3201dbe3a47a769af4d92b0da1c95778b08a03a3f61e13e91"
+    },
+    {
+      "file": "m1mtc-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2025-12/m1mtc-25.pdf",
+      "bytes": 366691,
+      "sha256": "4542d9225eaef3f61e985ecdbdc3996f509da34f4ced20c687ecbb4b9d7d5b38"
+    },
+    {
+      "file": "m15-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2025-12/m15-25.pdf",
+      "bytes": 460466,
+      "sha256": "c24184a9f70dfb42d7c7ac5b6bc02ff1e82b7cd93873f240633d3c0eb60b72f2"
+    }
+  ]
+}

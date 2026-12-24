@@ -1,81 +1,373 @@
-"""Mississippi individual (Form 80-105) and corporate income/franchise tax entry points.
+"""Bounded Mississippi 2025 resident individual income-tax preparation.
 
-Rule: no rate or line text is used unless a reviewed package pinned to the printed
-year-specific form and instructions exists for that tax year. PINNED_PACKAGES is empty:
-no 2025 Mississippi package has been verified yet. Until then every calculation is
-refused with diagnostics. Nothing falls back to another year or another form.
+Sources, locally inspected 2025 MDoR documents:
+* Form 80-105-25, Rev. 09/25, `80105258.pdf`, SHA-256
+  `57fa91016bf72d1ad734b83528985d8ea0a85501e4a0dbf1f44db83c6827d4fa`.
+* Form 80-100-25 resident/nonresident instructions, Rev. 12/25,
+  `80100251.pdf`, SHA-256
+  `f0d2eb70d26f0934db9a7d7dbceb21ee519d038061210f703c084cfcc85f85824`.
+
+This module calculates the resident exemption/deduction/tax/payment lines from
+reviewed upstream line 13 AGI, and the page 2 income lines 38-49 and adjustment
+lines 50-66 from reviewed per-taxpayer source amounts. Line 21 (consumer use tax) and line 22
+(catastrophe savings tax) are carried in only from the reviewed results of
+`state_ms_use_catastrophe`. It does not calculate source schedules (Form
+80-107/80-108), other credits (line 19), itemized deductions, or interest/penalties. Lines 18 and 26 (Form 80-160 and 80-161) are UNVERIFIED computations in
+`taxora.state_ms_individual_credits`, refused unless `allow_unverified_credits=True`. Nonresident/part-year returns, itemized deductions, other credits, and interest or penalties fail closed. It does not authorize filing.
 """
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, ROUND_HALF_UP, localcontext
+from taxora.release_scope import require_state_package
+from taxora.state_ms_use_catastrophe import validate_line_result
+from taxora.state_ms_individual_credits import (
+    MSCreditRefused, other_state_credit_2025, pass_through_credit_2025,
+)
 
-PINNED_PACKAGES: dict = {}
-
-INDIVIDUAL_FORM = "80-105"
-CORPORATE_FORM = "83-105"
+FORM_SHA256 = "57fa91016bf72d1ad734b83528985d8ea0a85501e4a0dbf1f44db83c6827d4fa"
+INSTRUCTIONS_SHA256 = "f0d2eb70d26f0934dba9d7dbceb21ee519d038061210f703c084cfcc85f85824"
+SOURCES = {
+    "form": "references/state-local/US-MS/2025/80105258.pdf",
+    "form_sha256": FORM_SHA256,
+    "instructions": "references/state-local/US-MS/2025/80100251.pdf",
+    "instructions_sha256": INSTRUCTIONS_SHA256,
+}
+FORM = "80-105"
+YEAR = 2025
+CENT = Decimal("0.01")
+ZERO = Decimal("0")
+ADDITIONAL_EXEMPTION = Decimal("1500")
+STATUS = {
+    "married_joint": {"exemption": Decimal("12000"), "standard_deduction": Decimal("4600")},
+    "married_combined": {"exemption": Decimal("12000"), "standard_deduction": Decimal("4600")},
+    "married_separate": {"exemption": Decimal("6000"), "standard_deduction": Decimal("2300")},
+    "head_of_family": {"exemption": Decimal("8000"), "standard_deduction": Decimal("3400")},
+    "single": {"exemption": Decimal("6000"), "standard_deduction": Decimal("2300")},
+    "spouse_died": {"exemption": Decimal("12000"), "standard_deduction": Decimal("4600")},
+}
 
 
 class MSRefused(ValueError):
-    pass
+    """Unsupported or invalid Mississippi return facts."""
 
 
-def _diagnostics(tax_year, form, kind):
-    diags = []
-    if tax_year not in PINNED_PACKAGES:
-        diags.append(f"No pinned {kind} package for tax year {tax_year}.")
-    diags.append(
-        f"Form {form} rate and line text must be pinned to the printed {tax_year} "
-        "Mississippi Department of Revenue form and instructions before use."
-    )
-    return diags
+def _money(value, label, *, signed=False):
+    if not isinstance(value, Decimal):
+        raise MSRefused(f"{label} must be an exact Decimal amount.")
+    if not value.is_finite() or (not signed and value < ZERO):
+        raise MSRefused(f"{label} has an invalid sign or value.")
+    try:
+        return value.quantize(CENT, rounding=ROUND_HALF_UP)
+    except Exception as exc:
+        raise MSRefused(f"{label} is outside supported exact-money bounds.") from exc
+
+
+def _whole(value):
+    return value.quantize(Decimal("1"), rounding=ROUND_HALF_UP)
 
 
 def individual_status(tax_year: int) -> dict:
-    diags = _diagnostics(tax_year, INDIVIDUAL_FORM, "individual")
-    computable = tax_year in PINNED_PACKAGES
+    require_state_package("MS")
     return {
-        "jurisdiction": "MS",
-        "kind": "individual",
-        "form": INDIVIDUAL_FORM,
-        "tax_year": tax_year,
-        "status": "supported" if computable else "unverified",
-        "computable": computable,
-        "diagnostics": diags,
+        "jurisdiction": "MS", "kind": "individual", "form": FORM,
+        "tax_year": tax_year, "status": "partial_workpaper" if tax_year == YEAR else "unverified",
+        "computable": False,
+        "diagnostics": ["A bounded resident line computation exists; income source schedules and full return composition are incomplete."],
+        "sources": dict(SOURCES), "return_complete": False,
     }
 
 
 def corporate_status(tax_year: int) -> dict:
-    diags = _diagnostics(tax_year, CORPORATE_FORM, "corporate")
-    computable = tax_year in PINNED_PACKAGES
+    require_state_package("MS")
     return {
-        "jurisdiction": "MS",
-        "kind": "corporate",
-        "form": CORPORATE_FORM,
-        "tax_year": tax_year,
-        "status": "supported" if computable else "unverified",
-        "computable": computable,
-        "diagnostics": diags,
+        "jurisdiction": "MS", "kind": "corporate", "form": "83-105",
+        "tax_year": tax_year, "status": "partial" if tax_year == YEAR else "unverified",
+        "computable": False,
+        "diagnostics": ["Mississippi corporate income/franchise return composition is incomplete."],
+        "return_complete": False,
     }
 
 
-def _require_pin(tax_year, form, kind, pins):
-    pkg = (pins if pins is not None else PINNED_PACKAGES).get(tax_year)
-    if pkg is None:
-        raise MSRefused("; ".join(_diagnostics(tax_year, form, kind)))
-    return pkg
-
-
 def individual_income_tax(tax_year: int, taxable_income, pins=None) -> dict:
-    pkg = _require_pin(tax_year, INDIVIDUAL_FORM, "individual", pins)
-    income = Decimal(str(taxable_income))
-    if income < 0:
-        raise MSRefused("Taxable income cannot be negative.")
-    exempt = Decimal(str(pkg["exempt_first"]))
-    rate = Decimal(pkg["rate"])
-    excess = max(income - exempt, Decimal("0"))
-    tax = (excess * rate).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
-    return {"form": pkg["form"], "tax_year": tax_year, "tax": int(tax)}
+    """Tax Schedule of Tax Computation: 0% through $10,000, then 4.4%.
+
+    Accepts either a single signed taxable amount or joint/combined taxpayer
+    and spouse amounts. Each column has its own $10,000 at 0%; a loss in one
+    column first offsets the other; other filing statuses support only a nonnegative taxpayer
+    column. Returns whole-dollar tax as printed.
+    """
+    require_state_package("MS")
+    if tax_year != YEAR:
+        raise MSRefused("Only the pinned 2025 Mississippi individual rate schedule is supported.")
+    package = pins
+    if package is not None:
+        if (type(package) is not dict or package.get("tax_year") != YEAR
+                or package.get("form_sha256") != FORM_SHA256
+                or package.get("instructions_sha256") != INSTRUCTIONS_SHA256):
+            raise MSRefused("Mississippi source package does not match pinned 2025 documents.")
+    if isinstance(taxable_income, dict):
+        if set(taxable_income) - {"filing_status", "taxpayer", "spouse"} or "filing_status" not in taxable_income or "taxpayer" not in taxable_income:
+            raise MSRefused("Taxable-income object requires filing_status and taxpayer, with optional spouse.")
+        filing_status = taxable_income["filing_status"]
+        if filing_status not in STATUS:
+            raise MSRefused("Unsupported Mississippi filing status.")
+        taxpayer = _money(taxable_income["taxpayer"], "Taxpayer taxable income", signed=True)
+        spouse = _money(taxable_income.get("spouse", ZERO), "Spouse taxable income", signed=True)
+        if filing_status not in {"married_joint", "married_combined", "spouse_died"} and spouse != ZERO:
+            raise MSRefused("A spouse taxable-income column is supported only for joint/combined filing.")
+        taxable = taxpayer + spouse if filing_status in {"married_joint", "married_combined", "spouse_died"} else taxpayer
+        taxable = max(taxable, ZERO)
+        untaxed = Decimal("20000") if min(taxpayer, spouse) >= 10000 else Decimal("10000") + min(max(ZERO, min(taxpayer, spouse)), Decimal("10000"))
+    else:
+        taxable = max(_money(taxable_income, "Mississippi taxable income", signed=True), ZERO)
+        filing_status, untaxed = None, Decimal("10000")
+    with localcontext() as ctx:
+        ctx.prec = 28
+        amount_above_threshold = max(taxable - untaxed, ZERO)
+        tax = _whole(amount_above_threshold * Decimal("0.044"))
+    return {"form": FORM, "tax_year": YEAR, "taxable_income": taxable,
+            "tax": int(tax), "filing_status": filing_status, "sources": dict(SOURCES),
+            "can_file": False}
+
+
+INCOME_LINES = tuple(str(n) for n in range(38, 49))
+ADJUSTMENT_LINES = tuple(str(n) for n in range(50, 65))
+SIGNED_INCOME = {"39", "40", "41", "42", "48"}
+MACS_JOINT_CAP = Decimal("20000")
+MACS_OTHER_CAP = Decimal("10000")
+GUARD_PAY_CAP = Decimal("15000")
+JOINT_STATUSES = {"married_joint", "married_combined", "spouse_died"}
+
+
+def _column(value, label, *, signed=False):
+    """Read one line as a single taxpayer column or a {taxpayer, spouse} pair."""
+    if isinstance(value, dict):
+        if set(value) != {"taxpayer", "spouse"}:
+            raise MSRefused(f"{label} must have exactly taxpayer and spouse columns.")
+        return (_money(value["taxpayer"], label + " taxpayer", signed=signed),
+                _money(value["spouse"], label + " spouse", signed=signed))
+    return _money(value, label, signed=signed), ZERO
+
+
+def resident_income_schedules_2025(*, filing_status, income=None, adjustments=None,
+                                   catastrophe_savings_limit=None, pins=None):
+    """Form 80-105 page 2 (2025): income lines 38-49, adjustments 50-65 and AGI 66.
+
+    Every income line 38-48 must be supplied (or zero); lines 39-42 and 48 accept
+    losses, all other income lines and all adjustments are non-negative. Column B
+    is allowed only for married-joint, married-combined or spouse-died filing.
+    Line 55 is limited to $15,000 per taxpayer column; line 57 to $20,000 on a
+    joint/combined return and $10,000 otherwise; line 60 requires and is capped by
+    the reviewed catastrophe-savings limit (Form 80-100 instructions, pp. 12-13).
+    Line 65 = lines 50-64; line 66 = line 49 - line 65 for each column, and the
+    combined line 66 is the total of columns A and B.
+    """
+    require_state_package("MS")
+    if pins is not None:
+        if (type(pins) is not dict or pins.get("tax_year") != YEAR
+                or pins.get("form_sha256") != FORM_SHA256
+                or pins.get("instructions_sha256") != INSTRUCTIONS_SHA256):
+            raise MSRefused("Mississippi source package does not match pinned 2025 documents.")
+    if filing_status not in STATUS:
+        raise MSRefused("Unsupported Mississippi filing status.")
+    income = {} if income is None else income
+    adjustments = {} if adjustments is None else adjustments
+    if type(income) is not dict or type(adjustments) is not dict:
+        raise MSRefused("Income and adjustment lines must be keyed by printed line number.")
+    if set(income) - set(INCOME_LINES):
+        raise MSRefused("Unknown Mississippi income line: " + ", ".join(sorted(set(income) - set(INCOME_LINES))))
+    if set(adjustments) - set(ADJUSTMENT_LINES):
+        raise MSRefused("Unknown Mississippi adjustment line: " + ", ".join(sorted(set(adjustments) - set(ADJUSTMENT_LINES))))
+    joint = filing_status in JOINT_STATUSES
+    inc_a, inc_b = {}, {}
+    for line in INCOME_LINES:
+        value = income.get(line, ZERO)
+        a, b = _column(value, f"line {line}", signed=line in SIGNED_INCOME)
+        if not joint and b != ZERO:
+            raise MSRefused("A spouse income column is allowed only on a joint, combined or spouse-died return.")
+        inc_a[line], inc_b[line] = a, b
+    line49_a = sum(inc_a.values(), ZERO)
+    line49_b = sum(inc_b.values(), ZERO)
+    adj_a, adj_b = {}, {}
+    for line in ADJUSTMENT_LINES:
+        value = adjustments.get(line, ZERO)
+        a, b = _column(value, f"line {line}")
+        if not joint and b != ZERO:
+            raise MSRefused("A spouse adjustment column is allowed only on a joint, combined or spouse-died return.")
+        adj_a[line], adj_b[line] = a, b
+    # Line 55 National Guard/Reserve pay: lesser of pay or $15,000 per taxpayer.
+    adj_a["55"], adj_b["55"] = min(adj_a["55"], GUARD_PAY_CAP), min(adj_b["55"], GUARD_PAY_CAP)
+    # Line 57 MACS: annual cap is per return ($20,000 joint/combined, $10,000 other).
+    cap57 = MACS_JOINT_CAP if joint else MACS_OTHER_CAP
+    total57 = adj_a["57"] + adj_b["57"]
+    if total57 > cap57:
+        if adj_a["57"] and adj_b["57"]:
+            raise MSRefused("Combined MACS contributions exceed the annual cap; split the deductible amount before entry.")
+        if adj_b["57"]:
+            adj_b["57"] = cap57
+        else:
+            adj_a["57"] = cap57
+    # Line 60 catastrophe savings: no limit is guessed; a reviewed limit is required.
+    if adj_a["60"] or adj_b["60"]:
+        if catastrophe_savings_limit is None:
+            raise MSRefused("Catastrophe savings deduction on line 60 requires the reviewed contribution limit.")
+        limit = _money(catastrophe_savings_limit, "Catastrophe savings limit")
+        total60 = adj_a["60"] + adj_b["60"]
+        if total60 > limit:
+            if adj_a["60"] and adj_b["60"]:
+                raise MSRefused("Combined catastrophe savings contributions exceed the reviewed limit; split the deductible amount before entry.")
+            if adj_b["60"]:
+                adj_b["60"] = limit
+            else:
+                adj_a["60"] = limit
+    line65_a = sum(adj_a.values(), ZERO)
+    line65_b = sum(adj_b.values(), ZERO)
+    line66_a = line49_a - line65_a
+    line66_b = line49_b - line65_b
+    lines = {}
+    for line in INCOME_LINES:
+        lines[line + "A"], lines[line + "B"] = f"{inc_a[line]:.2f}", f"{inc_b[line]:.2f}"
+    lines["49A"], lines["49B"] = f"{line49_a:.2f}", f"{line49_b:.2f}"
+    for line in ADJUSTMENT_LINES:
+        lines[line + "A"], lines[line + "B"] = f"{adj_a[line]:.2f}", f"{adj_b[line]:.2f}"
+    lines["65A"], lines["65B"] = f"{line65_a:.2f}", f"{line65_b:.2f}"
+    lines["66A"], lines["66B"] = f"{line66_a:.2f}", f"{line66_b:.2f}"
+    return {
+        "form": FORM, "tax_year": YEAR, "filing_status": filing_status, "lines": lines,
+        "line49_total": f"{line49_a + line49_b:.2f}", "line65_total": f"{line65_a + line65_b:.2f}",
+        "line66_total": f"{line66_a + line66_b:.2f}",
+        "sources": dict(SOURCES), "can_file": False,
+    }
+
+
+def prepare_resident_2025(*, filing_status, adjusted_gross_income=None, dependents,
+                          taxpayer_age65_or_blind=0, spouse_age65_or_blind=0,
+                          withholding=ZERO, estimated_payments=ZERO,
+                          extension_payment=ZERO, income_schedules=None, pins=None,
+                          consumer_use_tax=None, catastrophe_savings_tax=None,
+                          other_states=None, pass_through_entities=None,
+                          allow_unverified_credits=False):
+    """Compute supported 80-105 resident lines; require unsupported items absent/zero.
+
+    `adjusted_gross_income` is line 13. Pass either the reviewed amount or the
+    result of `resident_income_schedules_2025` (which computes page 2 lines
+    38-66); if both are given they must agree. The bounded composition computes
+    form lines 10-17, 19-29, 31-32, 34-35 and 37. Line 14 uses the
+    official standard deduction only. `consumer_use_tax` and `catastrophe_savings_tax`
+    are optional results of `consumer_use_tax_2025` and `catastrophe_savings_tax_2025`
+    and are added into line 23; any other value is refused.
+    """
+    require_state_package("MS")
+    if YEAR not in (pins or {YEAR: True}):
+        raise MSRefused("Unsupported Mississippi tax year.")
+    if filing_status not in STATUS:
+        raise MSRefused("Unsupported Mississippi filing status.")
+    if pins is not None and (type(pins) is not dict or pins.get("tax_year") != YEAR
+                             or pins.get("form_sha256") != FORM_SHA256
+                             or pins.get("instructions_sha256") != INSTRUCTIONS_SHA256):
+        raise MSRefused("Mississippi source package does not match pinned 2025 documents.")
+    if filing_status in {"married_combined", "married_separate"}:
+        raise MSRefused("Combined or separate spouse exemptions and deduction allocations need reviewed person-level inputs.")
+    schedule_lines = None
+    if income_schedules is not None:
+        if type(income_schedules) is not dict or income_schedules.get("filing_status") != filing_status:
+            raise MSRefused("Income schedules must match the return filing status.")
+        if type(income_schedules.get("lines")) is not dict or "line66_total" not in income_schedules:
+            raise MSRefused("Income schedules must be the result of resident_income_schedules_2025.")
+        try:
+            from_schedules = _money(Decimal(str(income_schedules["line66_total"])), "Form 80-105 line 66", signed=True)
+        except Exception as exc:
+            raise MSRefused("Income schedule line 66 is not a valid amount.") from exc
+        if adjusted_gross_income is not None:
+            stated = _money(adjusted_gross_income, "Form 80-105 line 13", signed=True)
+            if stated != from_schedules:
+                raise MSRefused("Form 80-105 line 13 must equal page 2 line 66 when income schedules are supplied.")
+        agi = from_schedules
+        schedule_lines = dict(income_schedules["lines"])
+    elif adjusted_gross_income is not None:
+        agi = _money(adjusted_gross_income, "Form 80-105 line 13", signed=True)
+    else:
+        raise MSRefused("Form 80-105 line 13 or income schedules are required.")
+    if type(dependents) is not int or not 0 <= dependents <= 100:
+        raise MSRefused("Dependent count must be an explicit whole number from 0 through 100.")
+    if filing_status == "head_of_family" and dependents < 1:
+        raise MSRefused("Head of family requires a qualifying dependent in the household.")
+    for value, label in ((taxpayer_age65_or_blind, "Taxpayer age/blindness count"),
+                         (spouse_age65_or_blind, "Spouse age/blindness count")):
+        if type(value) is not int or value not in (0, 1, 2):
+            raise MSRefused(f"{label} must count explicitly reviewed age/blindness boxes (0-2).")
+    if filing_status in {"single", "head_of_family"} and spouse_age65_or_blind:
+        raise MSRefused("Spouse age/blindness exemption is not valid for this filing status.")
+    use_tax = validate_line_result(consumer_use_tax, "21") if consumer_use_tax is not None else ZERO
+    catastrophe_tax = validate_line_result(catastrophe_savings_tax, "22") if catastrophe_savings_tax is not None else ZERO
+    withheld = _money(withholding, "Mississippi withholding")
+    estimates = _money(estimated_payments, "Estimated payments")
+    extension = _money(extension_payment, "Extension payment")
+    exemption = STATUS[filing_status]["exemption"]
+    standard = STATUS[filing_status]["standard_deduction"]
+    exemption_count = dependents + taxpayer_age65_or_blind + spouse_age65_or_blind
+    additional = Decimal(exemption_count) * ADDITIONAL_EXEMPTION
+    line12 = exemption + additional
+    taxable = max(agi - standard - line12, ZERO)
+    tax_result = individual_income_tax(YEAR, {"filing_status": filing_status, "taxpayer": taxable})
+    line17 = Decimal(tax_result["tax"])
+    # Lines 18 and 26 are UNVERIFIED computations (Form 80-160 / 80-161 2025 not pinned). Each is refused
+    # unless allow_unverified_credits=True; with no input supplied the lines stay at zero as before.
+    unverified_lines = []
+    credit18 = ZERO
+    credit26 = ZERO
+    if other_states is not None:
+        if type(other_states) is not dict or set(other_states) != {"reviewed", "states"}:
+            raise MSCreditRefused("other_states must be {'reviewed': True, 'states': [...]}.")
+        credit18 = _money(Decimal(other_state_credit_2025(
+            ms_tax_due=line17, states=other_states["states"], reviewed=other_states["reviewed"],
+            allow_unverified=allow_unverified_credits)["credit"]), "Form 80-105 line 18")
+        unverified_lines.append("18")
+    if pass_through_entities is not None:
+        if type(pass_through_entities) is not dict or set(pass_through_entities) != {"reviewed", "entities"}:
+            raise MSCreditRefused("pass_through_entities must be {'reviewed': True, 'entities': [...]}.")
+        credit26 = _money(Decimal(pass_through_credit_2025(
+            entities=pass_through_entities["entities"], reviewed=pass_through_entities["reviewed"],
+            allow_unverified=allow_unverified_credits)["credit"]), "Form 80-105 line 26")
+        unverified_lines.append("26")
+    line20 = line17 - credit18
+    payments = withheld + estimates + extension + credit26
+    use_tax_total = _money(use_tax, "Form 80-105 line 21")
+    catastrophe_total = _money(catastrophe_tax, "Form 80-105 line 22")
+    total_due = line20 + use_tax_total + catastrophe_total
+    overpayment = max(payments - total_due, ZERO)
+    balance = max(total_due - payments, ZERO)
+    lines = {
+        "9": exemption_count,
+        "10": additional, "11": exemption, "12": line12, "13": agi,
+        "14": standard, "15": line12, "16": taxable, "17": line17,
+        "18": credit18, "19": ZERO, "20": line20,
+        "21": use_tax_total, "22": catastrophe_total, "23": total_due,
+        "24": withheld, "25": estimates + extension, "26": credit26,
+        "27": ZERO, "28": payments, "29": overpayment,
+        "30": ZERO, "31": overpayment, "32": ZERO,
+        "33": ZERO, "34": overpayment, "35": balance, "36": ZERO,
+        "37": balance,
+    }
+    out_lines = {k: (v if k == "9" else f"{v:.2f}") for k, v in lines.items()}
+    if schedule_lines is not None:
+        out_lines.update({k: str(v) for k, v in schedule_lines.items()})
+        out_lines["13"] = f"{agi:.2f}"
+    return {
+        "form": FORM, "tax_year": YEAR, "filing_status": filing_status,
+        "lines": out_lines,
+        "income_schedules": income_schedules if schedule_lines is not None else None,
+        "reviewed_line13_adjusted_gross_income": f"{agi:.2f}",
+        "sources": dict(SOURCES), "unverified_lines": unverified_lines,
+        "verification_status": "unverified" if unverified_lines else "not_applicable",
+        "diagnostics": [
+            "Income lines 38-49 and adjustments 50-65 are computed when resident_income_schedules_2025 is supplied; source Form 80-107/80-108 detail remains independently reviewed.",
+            "Itemized deduction, credits other than lines 18 and 26 (Form 80-401 line 19), nonresident/part-year, interest and penalties, and filing are unsupported.",
+        ] + ([
+            "UNVERIFIED: lines " + " and ".join(unverified_lines) + " are computed from the unpinned 2025 Form 80-160/80-161 "
+            "line structure; they must be checked against the official 2025 form before reliance."
+        ] if unverified_lines else []), "can_finalize": False, "can_file": False, "can_efile": False,
+    }
 
 
 def corporate_income_franchise_tax(tax_year: int, base, pins=None) -> dict:
-    # No corporate package has a pinned calculation rule yet; always refused unless pinned.
-    _require_pin(tax_year, CORPORATE_FORM, "corporate", pins)
-    raise MSRefused("Corporate pinned calculation rules are not implemented.")
+    require_state_package("MS")
+    raise MSRefused("Mississippi corporate return computation is not integrated; use the separate 83-105 prototype only for review.")

@@ -368,10 +368,105 @@
               "reviewed": true,
               "source_id": "schedule-k-1"
             },
+            "10": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-10"
+            },
             "11": {
               "amount": "0.00",
               "reviewed": true,
               "source_id": "schedule-k-11"
+            },
+            "12a": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-12a"
+            },
+            "12b": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-12b"
+            },
+            "12c": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-12c"
+            },
+            "12d": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-12d"
+            },
+            "12e": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-12e"
+            },
+            "13a": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-13a"
+            },
+            "13b": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-13b"
+            },
+            "13c": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-13c"
+            },
+            "13d": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-13d"
+            },
+            "13e": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-13e"
+            },
+            "13f": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-13f"
+            },
+            "13g": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-13g"
+            },
+            "15a": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-15a"
+            },
+            "15b": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-15b"
+            },
+            "15c": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-15c"
+            },
+            "15d": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-15d"
+            },
+            "15e": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-15e"
+            },
+            "15f": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-15f"
             },
             "16a": {
               "amount": "0.00",
@@ -397,6 +492,21 @@
               "amount": "0.00",
               "reviewed": true,
               "source_id": "schedule-k-16e"
+            },
+            "16f": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-16f"
+            },
+            "17a": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-17a"
+            },
+            "17b": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-17b"
             },
             "2": {
               "amount": "0.00",
@@ -438,6 +548,16 @@
               "reviewed": true,
               "source_id": "schedule-k-8a"
             },
+            "8b": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-8b"
+            },
+            "8c": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-8c"
+            },
             "9": {
               "amount": "0.00",
               "reviewed": true,
@@ -458,7 +578,7 @@
           "tax_year": 2025,
           "unhandled_items": []
         },
-        "allocation_digest": "891b6f33606221cbbb37b2a7c308a2fc2f1792bf401af88c480f6c426d8add68",
+        "allocation_digest": "a05e09219a4f189afeaa4973c8b5c2f6fb2fff986520b3e30c6ed24643b1998d",
         "document_id": "doc-1120s-owner-b",
         "form": "1120S",
         "issuer_sequence": 1,
@@ -469,7 +589,7 @@
     ],
     "tax_year": 2025
   },
-  "linked_k1_digest": "4375dcd02cf9b81a6b3dc521408601d549074075980e1cf2adf39d037e0afede",
+  "linked_k1_digest": "92afd65663ce0eea263825d8bcc966f23d9fb15310d9466243a8c4b68134a4ed",
   "loss_nol_chain": {
     "client_id": "owner-b",
     "linked_loss": {
@@ -485,7 +605,7 @@
       ],
       "basis_reviews": [
         {
-          "digest": "6d9bfabf186e9cb7454f76c8b5faab92e7c049eeca1eea1231107a2110d12f0c",
+          "digest": "4e4a21cb3c826f4038f09d5c972f5d752ad33db4d18aa4517869fc9620ee6004",
           "request": {
             "basis": {
               "capital_contributions": {
@@ -691,10 +811,25 @@
                   "reviewed": true,
                   "source_id": "k1-3i"
                 },
+                "3j": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "k1-3j"
+                },
                 "3k": {
                   "amount": "0.00",
                   "reviewed": true,
                   "source_id": "k1-3k"
+                },
+                "3l": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "k1-3l"
+                },
+                "3m": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "k1-3m"
                 }
               },
               "issuer_id": "issuer-scorp",
@@ -745,7 +880,7 @@
               },
               "tax_year": 2025
             },
-            "basis_digest": "f67ac2c8feaf14adf522d40f2a1c148a191aac9ae7050603e002c1f0fe33834c",
+            "basis_digest": "ad005914cb55e818081ca750a6918ee9dc11dfa65f92cb0bd3d3e962c3fc86f6",
             "client_id": "owner-b",
             "issuer_id": "issuer-scorp",
             "linked_k1": {
@@ -836,10 +971,105 @@
                         "reviewed": true,
                         "source_id": "schedule-k-1"
                       },
+                      "10": {
+                        "amount": "0.00",
+                        "reviewed": true,
+                        "source_id": "schedule-k-10"
+                      },
                       "11": {
                         "amount": "0.00",
                         "reviewed": true,
                         "source_id": "schedule-k-11"
+                      },
+                      "12a": {
+                        "amount": "0.00",
+                        "reviewed": true,
+                        "source_id": "schedule-k-12a"
+                      },
+                      "12b": {
+                        "amount": "0.00",
+                        "reviewed": true,
+                        "source_id": "schedule-k-12b"
+                      },
+                      "12c": {
+                        "amount": "0.00",
+                        "reviewed": true,
+                        "source_id": "schedule-k-12c"
+                      },
+                      "12d": {
+                        "amount": "0.00",
+                        "reviewed": true,
+                        "source_id": "schedule-k-12d"
+                      },
+                      "12e": {
+                        "amount": "0.00",
+                        "reviewed": true,
+                        "source_id": "schedule-k-12e"
+                      },
+                      "13a": {
+                        "amount": "0.00",
+                        "reviewed": true,
+                        "source_id": "schedule-k-13a"
+                      },
+                      "13b": {
+                        "amount": "0.00",
+                        "reviewed": true,
+                        "source_id": "schedule-k-13b"
+                      },
+                      "13c": {
+                        "amount": "0.00",
+                        "reviewed": true,
+                        "source_id": "schedule-k-13c"
+                      },
+                      "13d": {
+                        "amount": "0.00",
+                        "reviewed": true,
+                        "source_id": "schedule-k-13d"
+                      },
+                      "13e": {
+                        "amount": "0.00",
+                        "reviewed": true,
+                        "source_id": "schedule-k-13e"
+                      },
+                      "13f": {
+                        "amount": "0.00",
+                        "reviewed": true,
+                        "source_id": "schedule-k-13f"
+                      },
+                      "13g": {
+                        "amount": "0.00",
+                        "reviewed": true,
+                        "source_id": "schedule-k-13g"
+                      },
+                      "15a": {
+                        "amount": "0.00",
+                        "reviewed": true,
+                        "source_id": "schedule-k-15a"
+                      },
+                      "15b": {
+                        "amount": "0.00",
+                        "reviewed": true,
+                        "source_id": "schedule-k-15b"
+                      },
+                      "15c": {
+                        "amount": "0.00",
+                        "reviewed": true,
+                        "source_id": "schedule-k-15c"
+                      },
+                      "15d": {
+                        "amount": "0.00",
+                        "reviewed": true,
+                        "source_id": "schedule-k-15d"
+                      },
+                      "15e": {
+                        "amount": "0.00",
+                        "reviewed": true,
+                        "source_id": "schedule-k-15e"
+                      },
+                      "15f": {
+                        "amount": "0.00",
+                        "reviewed": true,
+                        "source_id": "schedule-k-15f"
                       },
                       "16a": {
                         "amount": "0.00",
@@ -865,6 +1095,21 @@
                         "amount": "0.00",
                         "reviewed": true,
                         "source_id": "schedule-k-16e"
+                      },
+                      "16f": {
+                        "amount": "0.00",
+                        "reviewed": true,
+                        "source_id": "schedule-k-16f"
+                      },
+                      "17a": {
+                        "amount": "0.00",
+                        "reviewed": true,
+                        "source_id": "schedule-k-17a"
+                      },
+                      "17b": {
+                        "amount": "0.00",
+                        "reviewed": true,
+                        "source_id": "schedule-k-17b"
                       },
                       "2": {
                         "amount": "0.00",
@@ -906,6 +1151,16 @@
                         "reviewed": true,
                         "source_id": "schedule-k-8a"
                       },
+                      "8b": {
+                        "amount": "0.00",
+                        "reviewed": true,
+                        "source_id": "schedule-k-8b"
+                      },
+                      "8c": {
+                        "amount": "0.00",
+                        "reviewed": true,
+                        "source_id": "schedule-k-8c"
+                      },
                       "9": {
                         "amount": "0.00",
                         "reviewed": true,
@@ -926,7 +1181,7 @@
                     "tax_year": 2025,
                     "unhandled_items": []
                   },
-                  "allocation_digest": "891b6f33606221cbbb37b2a7c308a2fc2f1792bf401af88c480f6c426d8add68",
+                  "allocation_digest": "a05e09219a4f189afeaa4973c8b5c2f6fb2fff986520b3e30c6ed24643b1998d",
                   "document_id": "doc-1120s-owner-b",
                   "form": "1120S",
                   "issuer_sequence": 1,
@@ -937,7 +1192,7 @@
               ],
               "tax_year": 2025
             },
-            "linked_k1_digest": "4375dcd02cf9b81a6b3dc521408601d549074075980e1cf2adf39d037e0afede",
+            "linked_k1_digest": "92afd65663ce0eea263825d8bcc966f23d9fb15310d9466243a8c4b68134a4ed",
             "return_id": "recipient-return",
             "revision_id": "recipient-rev1",
             "schema": "taxora/reviewed-linked-k1-basis/1",
@@ -1040,10 +1295,105 @@
                   "reviewed": true,
                   "source_id": "schedule-k-1"
                 },
+                "10": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "schedule-k-10"
+                },
                 "11": {
                   "amount": "0.00",
                   "reviewed": true,
                   "source_id": "schedule-k-11"
+                },
+                "12a": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "schedule-k-12a"
+                },
+                "12b": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "schedule-k-12b"
+                },
+                "12c": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "schedule-k-12c"
+                },
+                "12d": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "schedule-k-12d"
+                },
+                "12e": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "schedule-k-12e"
+                },
+                "13a": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "schedule-k-13a"
+                },
+                "13b": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "schedule-k-13b"
+                },
+                "13c": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "schedule-k-13c"
+                },
+                "13d": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "schedule-k-13d"
+                },
+                "13e": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "schedule-k-13e"
+                },
+                "13f": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "schedule-k-13f"
+                },
+                "13g": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "schedule-k-13g"
+                },
+                "15a": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "schedule-k-15a"
+                },
+                "15b": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "schedule-k-15b"
+                },
+                "15c": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "schedule-k-15c"
+                },
+                "15d": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "schedule-k-15d"
+                },
+                "15e": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "schedule-k-15e"
+                },
+                "15f": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "schedule-k-15f"
                 },
                 "16a": {
                   "amount": "0.00",
@@ -1069,6 +1419,21 @@
                   "amount": "0.00",
                   "reviewed": true,
                   "source_id": "schedule-k-16e"
+                },
+                "16f": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "schedule-k-16f"
+                },
+                "17a": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "schedule-k-17a"
+                },
+                "17b": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "schedule-k-17b"
                 },
                 "2": {
                   "amount": "0.00",
@@ -1110,6 +1475,16 @@
                   "reviewed": true,
                   "source_id": "schedule-k-8a"
                 },
+                "8b": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "schedule-k-8b"
+                },
+                "8c": {
+                  "amount": "0.00",
+                  "reviewed": true,
+                  "source_id": "schedule-k-8c"
+                },
                 "9": {
                   "amount": "0.00",
                   "reviewed": true,
@@ -1130,7 +1505,7 @@
               "tax_year": 2025,
               "unhandled_items": []
             },
-            "allocation_digest": "891b6f33606221cbbb37b2a7c308a2fc2f1792bf401af88c480f6c426d8add68",
+            "allocation_digest": "a05e09219a4f189afeaa4973c8b5c2f6fb2fff986520b3e30c6ed24643b1998d",
             "document_id": "doc-1120s-owner-b",
             "form": "1120S",
             "issuer_sequence": 1,
@@ -1141,7 +1516,7 @@
         ],
         "tax_year": 2025
       },
-      "linked_k1_digest": "4375dcd02cf9b81a6b3dc521408601d549074075980e1cf2adf39d037e0afede",
+      "linked_k1_digest": "92afd65663ce0eea263825d8bcc966f23d9fb15310d9466243a8c4b68134a4ed",
       "loss_review": {
         "activities": [
           {
@@ -1269,7 +1644,7 @@
       },
       "tax_year": 2025
     },
-    "linked_loss_digest": "fcb3ab7389f35eda7c3502d82d374b17d029b9721e619ca8291e154792598ac2",
+    "linked_loss_digest": "3f389a5fd05957c2c5266fbc4d7417462f35a0fda0222dea9eada68d8fbfa4d4",
     "nol_review": {
       "capital": {
         "client_id": "owner-b",
@@ -1607,7 +1982,7 @@
     },
     "tax_year": 2025
   },
-  "loss_nol_chain_digest": "9fb94db389e2072608829c2deaed6ea1c261dfb0fed318929396d9b81f70b6ba",
+  "loss_nol_chain_digest": "95868ac92b145b698646e0fec7dfdda6b6214d94ed9ba946ebd3cfa3963e8c9c",
   "non_k1_portfolio": {
     "2a": {
       "amount": "0",

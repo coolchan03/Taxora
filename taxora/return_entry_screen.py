@@ -83,8 +83,8 @@ def _validate_specs(sections):
             if (not isinstance(field, EntryField) or not field.name or field.name in names
                     or not field.caption or not field.form or not field.line):
                 raise ValueError("Entry fields require unique names and verified captions.")
-            if field.kind not in ("money", "choice"):
-                raise ValueError("Entry field kind must be money or choice.")
+            if field.kind not in ("money", "choice", "text"):
+                raise ValueError("Entry field kind must be money, choice or text.")
             if field.kind == "choice" and (not field.choices or any(not isinstance(x, str) for x in field.choices)):
                 raise ValueError("Choice fields require non-empty string choices.")
             names.add(field.name)
@@ -112,8 +112,12 @@ def build_entry_screen(source: Mapping, *, tax_year: int, sections) -> EntryScre
         money_pattern = _SIGNED_MONEY if field.allow_negative else _MONEY
         if field.kind == "money" and not money_pattern.fullmatch(value):
             diagnostics.append(EntryDiagnostic("blocker", field.form, field.line,
-                f"{field.caption} must be a non-negative amount with up to two decimals.",
+                f"{field.caption} must be {'an' if field.allow_negative else 'a non-negative'} amount with up to two decimals.",
                 f"Re-enter {field.caption.lower()} as digits such as 1200.50.", field.name))
+        elif field.kind == "text" and (len(value) > 120 or any(ord(c) < 32 for c in value)):
+            diagnostics.append(EntryDiagnostic("blocker", field.form, field.line,
+                f"{field.caption} must be one line of at most 120 characters.",
+                f"Shorten {field.caption.lower()} and remove line breaks.", field.name))
         elif field.kind == "choice" and value not in field.choices:
             diagnostics.append(EntryDiagnostic("blocker", field.form, field.line,
                 f"{field.caption} must be one of: {', '.join(field.choices)}.",
@@ -229,8 +233,27 @@ def form1120s_sections():
     from .form1120s_chain import DEDUCTION_FIELDS, INCOME_FIELDS, PAYMENT_FIELDS, REFUSED_TAX_FIELDS
     rows = list(INCOME_FIELDS + DEDUCTION_FIELDS + PAYMENT_FIELDS + REFUSED_TAX_FIELDS)
     rows.append(("estimated_penalty", "line 25 estimated tax penalty"))
-    return line_entry_sections("Form 1120-S", tuple(rows),
-                               section_key="form1120s", section_title="Form 1120-S page 1")
+    page = line_entry_sections("Form 1120-S", tuple(rows),
+                               section_key="form1120s", section_title="Form 1120-S page 1")[0]
+    enpi_rows = (
+        ("enpi_gross_receipts", "line 1 gross receipts for excess net passive income tax"),
+        ("enpi_passive_investment_income", "line 2 passive investment income"),
+        ("enpi_directly_connected_deductions", "line 5 deductions directly connected with passive income"),
+        ("enpi_taxable_income", "line 9 taxable income for excess net passive income tax"),
+    )
+    enpi = line_entry_sections("Form 1120-S", enpi_rows, section_key="form1120s_enpi",
+                               section_title="Excess net passive income tax worksheet")[0]
+    gains_rows = (
+        ("built_in_gain_line16", "line 16 net recognized built-in gain"),
+        ("built_in_gain_line17", "line 17 taxable income for built-in gains tax"),
+        ("built_in_gain_schedule_b_line8", "line 8 Schedule B accumulated earnings and profits"),
+        ("built_in_gain_line19", "line 19 section 1374(b)(2) deduction"),
+        ("built_in_gain_line22", "line 22 credit carryforwards from C corporation years"),
+    )
+    gains = line_entry_sections("Schedule D (Form 1120-S)", gains_rows,
+                                section_key="form1120s_builtin_gains",
+                                section_title="Built-in gains tax worksheet")[0]
+    return (page, enpi, gains)
 
 
 def form1065_sections():
@@ -244,16 +267,14 @@ def form1065_sections():
 
 def form1120_sections():
     """Adapt the reviewed Form 1120 page-1 and Schedule J input rows."""
-    from .form1120_chain import DEDUCTION_FIELDS, INCOME_FIELDS
+    from .form1120_chain import PAGE_ROWS
     rows = [
         ("gross_receipts", "line 1a gross receipts"),
         ("returns_allowances", "line 1b returns and allowances"),
         ("cost_of_goods_sold", "line 2 cost of goods sold"),
     ]
     rows.extend((name, f"line {line} {name.replace('_', ' ')}")
-                for name, line in zip(INCOME_FIELDS, ("4", "5", "10")))
-    rows.extend((name, f"line {line} {name.replace('_', ' ')}")
-                for name, line in zip(DEDUCTION_FIELDS, ("13", "17", "20", "22", "26")))
+                for line, name in PAGE_ROWS.items())
     rows.extend((
         ("nol_deduction", "line 29a net operating loss deduction"),
         ("special_deductions", "line 29b special deductions"),

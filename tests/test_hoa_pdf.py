@@ -1,5 +1,6 @@
 """2025 references/federal/irs/2025/f1120h--2025.pdf, items A-E and lines 1-25."""
 from io import BytesIO
+from decimal import Decimal
 import unittest
 
 from pypdf import PdfReader
@@ -23,7 +24,362 @@ def equipment():
     return dict(ordinary_only=True, sales=[first, dict(first, description="Pump", price="250", reported=False)])
 
 
+def credit_sample():
+    data = sample()
+    data["inputs"].update(tax_credits="30", credit_recapture="15")
+    data["credit_rows"] = [dict(form="1118", amount="10", source_id="Foreign tax", reviewed=True),
+                           dict(form="3800", amount="20", source_id="GBC", reviewed=True)]
+    data["recapture_rows"] = [dict(kind=k, support_form=f, amount="5", source_id=k, reviewed=True)
+                              for k, f in (("LIHTC", "8611"), ("QEV", "4255"), ("NMTC", "8874-B"))]
+    return data
+
+
+def passive_activity():
+    from taxora.hoa_passive_8810 import WORKSHEET1_DEDUCTIONS, WORKSHEET1_INCOME
+    income = dict.fromkeys(WORKSHEET1_INCOME, "0")
+    income["gross_receipts"] = "400"
+    return dict(activity_id="rental-1", income=income,
+                deductions=dict.fromkeys(WORKSHEET1_DEDUCTIONS, "0"),
+                prior_unallowed_losses="0", reviewed=True)
+
+
 class ReviewTests(unittest.TestCase):
+    def test_form8810_current_passive_credit_reconciles_into_form3800(self):
+        data = sample()
+        data["inputs"]["tax_credits"] = "50"
+        data["credit_rows"] = [dict(form="3800", amount="50", source_id="Passive GBC", reviewed=True)]
+        data["form_8810"] = dict(
+            corporation_type="personal_service", net_active_income="0", activities=[passive_activity()],
+            nonpassive_credits="0", disposition_loss="0", reviewed=True,
+            credits=[dict(activity_id="rental-1", source_line="2", report_line="3",
+                          origin_year=2025, amount="50", part_iv_line="1e", reviewed=True)])
+        data["form_3800"] = [dict(line="1e", amount="0", applied="50", reviewed=True,
+                                  passive="50", passive_allowed="50", passive_report_line="3")]
+        data["overpayment"] = dict(credit="0", refund="10")
+        from taxora.hoa_pdf import prepare
+        prepared = prepare(**data)
+        self.assertEqual(prepared["passive_8810"]["line9"], 50)
+        self.assertEqual(prepared["business"][0][5], 50)
+        self.assertIn("Form 8810", prepared["attachments"])
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        self.assertEqual(len(reader.pages), 16)
+        self.assertTrue(any("Form 8810 Worksheet 1" in page.extract_text() for page in reader.pages))
+        self.assertTrue(any("Form 8810 Worksheet 2" in page.extract_text() for page in reader.pages))
+        self.assertIn("Form 8810 Worksheet 6", reader.pages[-1].extract_text())
+        fields = {key.split(".")[-1]: value.get("/V") for key, value in reader.get_fields().items()
+                  if key.startswith("Form8810.")}
+        for field, expected in (("f1_1[0]", "Synthetic HOA"), ("f1_2[0]", "00-0000000"),
+                                ("f1_3[0]", "400.00"), ("f1_6[0]", "400.00"),
+                                ("f1_8[0]", "400.00"), ("f1_10[0]", "50.00"),
+                                ("f1_15[0]", "50.00")):
+            self.assertEqual(fields[field], expected)
+
+    def test_form8810_rejects_mismatched_worksheet_and_tracks_prior_credit_vintage(self):
+        data = sample()
+        data["inputs"]["tax_credits"] = "50"
+        data["credit_rows"] = [dict(form="3800", amount="50", source_id="Passive GBC", reviewed=True)]
+        data["form_8810"] = dict(
+            corporation_type="personal_service", net_active_income="0", activities=[passive_activity()],
+            nonpassive_credits="0", disposition_loss="0", reviewed=True,
+            credits=[dict(activity_id="rental-1", source_line="2", report_line="3",
+                          origin_year=2025, amount="50", part_iv_line="1e", reviewed=True)])
+        data["form_3800"] = [dict(line="1e", amount="0", applied="50", reviewed=True,
+                                  passive="50", passive_allowed="49", passive_report_line="3")]
+        from taxora.hoa_pdf import prepare
+        with self.assertRaisesRegex(ValueError, "Worksheet 6"):
+            prepare(**data)
+        data["form_8810"]["credits"][0]["origin_year"] = 2024
+        data["form_3800"] = []
+        prepared = prepare(**data)
+        self.assertEqual(prepared["passive_8810"]["line5b"], 50)
+        vintage = prepared["passive_8810"]["allocation"]["vintages"][0]
+        self.assertEqual((vintage["origin_year"], vintage["credits"], vintage["allowed"],
+                          vintage["unallowed"]), (2024, 50, 50, 0))
+        self.assertTrue(any("origin 2024: allowed 50.00, unallowed carryforward 0.00" in row
+                            for row in prepared["credit_detail"]))
+        data["credit_rows"][0]["amount"] = "49"
+        data["inputs"]["tax_credits"] = "49"
+        with self.assertRaisesRegex(ValueError, "line 38"):
+            prepare(**data)
+
+    def test_prior_passive_credit_bundle_imports_and_remaining_balance_exports(self):
+        data = sample()
+        data["inputs"]["tax_credits"] = "120"
+        data["credit_rows"] = [dict(form="3800", amount="120", source_id="Passive GBC", reviewed=True)]
+        data["form_8810"] = dict(
+            corporation_type="personal_service", net_active_income="0", activities=[passive_activity()],
+            nonpassive_credits="0", disposition_loss="0", reviewed=True,
+            credits=[dict(activity_id="rental-1", source_line="2", report_line="3",
+                          origin_year=2025, amount="5000", part_iv_line="1e", reviewed=True)],
+            credit_carryforward_bundle=dict(
+                schema="taxora/hoa-form8810-credit-carryforward/1", source_year=2024,
+                target_year=2025, reviewed=True,
+                credits=[dict(activity_id="rental-1", source_line="2", report_line="3",
+                              origin_year=2024, amount="20", part_iv_line="1e",
+                              history="50 2024=30", history_changed=True, reviewed=True)]))
+        data["form_3800"] = [dict(line="1e", amount="0", applied="119.52", reviewed=True,
+                                  passive="5000", passive_allowed="119.52", passive_report_line="3")]
+        data["overpayment"] = dict(credit="0", refund="80")
+        from taxora.hoa_pdf import prepare
+        prepared = prepare(**data)
+        result = prepared["passive_8810"]
+        self.assertNotIn("Form 3800 history statement for imported passive-credit vintages",
+                         prepared["missing_forms"])
+        self.assertTrue(any("Form 3800 Part IV 1e" in title for title, _ in prepared["histories"]))
+        self.assertEqual((result["line5a"], result["line5b"], result["line6"]), (5000, 20, 5020))
+        self.assertEqual(result["line8"], Decimal("4900.00"))
+        self.assertEqual(result["allocation"]["vintages"][0]["origin_year"], 2024)
+        self.assertEqual({key: prepared["business"][4][key] for key in range(40, 46)}, {
+            40: Decimal("20.00"), 41: Decimal("0.48"), 42: Decimal("0.00"),
+            43: Decimal("0.48"), 44: Decimal("0.00"), 45: Decimal("0.00")})
+        self.assertEqual(prepared["business"][6][162], Decimal("0.00"))
+        carryforward = result["credit_carryforward_bundle"]
+        self.assertEqual((carryforward["source_year"], carryforward["target_year"]), (2025, 2026))
+        self.assertGreater(sum((Decimal(row["amount"]) for row in carryforward["credits"]), Decimal(0)), 0)
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        text = "\n".join(page.extract_text() or "" for page in reader.pages)
+        self.assertIn("Form 8810 reviewed credit carryforward to 2026", text)
+        self.assertIn("Original credit 50.00", text)
+        self.assertIn("Carryforward changed from original report: Yes", text)
+        from copy import deepcopy
+        incomplete = deepcopy(data)
+        del incomplete["form_8810"]["credit_carryforward_bundle"]["credits"][0]["history"]
+        missing_history = prepare(**incomplete)["missing_forms"]
+        self.assertTrue(any("history statement" in item for item in missing_history))
+
+    def test_reviewed_form8810_basis_election_flows_to_attached_pdf(self):
+        data = sample()
+        data["inputs"]["tax_credits"] = "120"
+        data["credit_rows"] = [dict(form="3800", amount="120", source_id="Passive GBC", reviewed=True)]
+        data["form_8810"] = dict(
+            corporation_type="personal_service", net_active_income="0", activities=[passive_activity()],
+            nonpassive_credits="0", disposition_loss="0", reviewed=True,
+            credits=[dict(activity_id="rental-1", source_line="2", report_line="3",
+                          origin_year=2025, amount="500", part_iv_line="1e", reviewed=True)],
+            basis_election=dict(activity_id="rental-1", source_line="2", report_line="3", origin_year=2025,
+                                property_description="Solar panels on clubhouse",
+                                basis_reduction="400", amount="300", entire_interest_disposed=True,
+                                fully_taxable_transaction=True, reviewed=True))
+        data["form_3800"] = [dict(line="1e", amount="0", applied="120", reviewed=True,
+                                  passive="500", passive_allowed="120", passive_report_line="3")]
+        data["overpayment"] = dict(credit="0", refund="80")
+        from taxora.hoa_pdf import prepare
+        prepared = prepare(**data)
+        self.assertEqual(prepared["passive_8810"]["line8"], 380)
+        self.assertEqual(prepared["passive_8810"]["basis_election"]["remaining_total_credit_carryforward"], 80)
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        fields = {key.rsplit(".", 1)[-1]: value.get("/V")
+                  for key, value in reader.get_fields().items()}
+        self.assertEqual(fields["f1_16[0]"], "rental-1")
+        self.assertEqual(fields["f1_19[0]"], "300.00")
+        self.assertEqual(fields["c1_1[0]"], "/1")
+        part_iii_statement = next(page.extract_text() or "" for page in reader.pages
+                                  if "Form 8810 Part III - Basis election carryforward adjustment"
+                                  in (page.extract_text() or ""))
+        self.assertIn("400.00", part_iii_statement)
+        self.assertIn("300.00", part_iii_statement)
+        self.assertIn("80.00", part_iii_statement)
+        basis_widget = next(widget.get_object() for page in reader.pages for widget in page.get("/Annots", [])
+                            if widget.get_object().get("/T") == "c1_1[0]"
+                            and widget.get_object().get("/AS") == "/1")
+        self.assertIn(b"1.2 4 m 3.2 1.7 l 6.8 6.5 l S", basis_widget["/AP"]["/N"]["/1"].get_object().get_data())
+
+    def test_form8810_worksheets3_and4_reconcile_and_print(self):
+        from taxora.hoa_passive_8810 import WORKSHEET1_DEDUCTIONS, WORKSHEET1_INCOME
+        data = sample()
+        income = dict.fromkeys(WORKSHEET1_INCOME, "0")
+        income.update(gross_receipts="100000", schedule_d_gains="1000", form_4797_gains="5000")
+        deductions = dict.fromkeys(WORKSHEET1_DEDUCTIONS, "0")
+        deductions.update(salaries_and_wages="120000", schedule_d_losses="2000",
+                          form_4797_losses="2000")
+        data["form_8810"] = dict(
+            corporation_type="personal_service", net_active_income="0", activities=[
+                dict(activity_id="Rental activity", income=income, deductions=deductions,
+                     prior_unallowed_losses="0", reviewed=True)],
+            nonpassive_credits="0", disposition_loss="0", reviewed=True,
+            credits=[dict(activity_id="Rental activity", source_line="2", report_line="3",
+                          origin_year=2025, amount="500", part_iv_line="1e", reviewed=True)])
+        data["form_3800"] = [dict(line="1e", amount="0", applied="0", reviewed=True,
+                                  passive="500", passive_allowed="0", passive_report_line="3")]
+        from taxora.hoa_pdf import prepare
+        prepared = prepare(**data)
+        loss_sheets = prepared["passive_8810"]["loss_worksheets"]
+        self.assertEqual(loss_sheets["worksheet3_unallowed_total"], 18000)
+        self.assertEqual(loss_sheets["worksheet4"][0]["form1120_unallowed"], Decimal("17142.86"))
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        text = "\n".join(page.extract_text() or "" for page in reader.pages)
+        self.assertIn("Form 8810 Worksheet 3 - Allocation of unallowed losses", text)
+        self.assertIn("Form 8810 Worksheet 4 - Allowed and unallowed losses", text)
+        self.assertIn("17142.86", text)
+        self.assertIn("857.14", text)
+        self.assertIn("Form 8810 reviewed loss carryforward to 2026", text)
+        from taxora.hoa_pdf import review_text
+        preview = review_text(**data)
+        self.assertEqual(preview["form_8810_loss_carryforward"]["target_year"], 2026)
+        self.assertEqual(
+            preview["form_8810_loss_carryforward"]["activities"][0]
+            ["prior_unallowed_loss_lines"]["salaries_and_wages"], "17142.86")
+
+    def test_form8810_prior_year_loss_bundle_is_applied_in_return_review(self):
+        from taxora.hoa_passive_8810 import (WORKSHEET1_DEDUCTIONS, WORKSHEET1_INCOME,
+                                             build_loss_carryforward_bundle)
+        from taxora.hoa_pdf import prepare
+        data = sample()
+        income = dict.fromkeys(WORKSHEET1_INCOME, "0")
+        income["gross_receipts"] = "100000"
+        deductions = dict.fromkeys(WORKSHEET1_DEDUCTIONS, "0")
+        deductions["salaries_and_wages"] = "120000"
+        data["form_8810"] = dict(
+            corporation_type="personal_service", net_active_income="0", activities=[
+                dict(activity_id="Rental activity", income=income, deductions=deductions,
+                     prior_unallowed_losses="0", reviewed=True)],
+            nonpassive_credits="0", disposition_loss="0", reviewed=True,
+            credits=[dict(activity_id="Rental activity", source_line="2", report_line="3",
+                          origin_year=2025, amount="500", part_iv_line="1e", reviewed=True)])
+        bundle = build_loss_carryforward_bundle(
+            {"worksheet4": [{"activity_id": "Rental activity",
+                             "form1120_deductions": [{"source": "salaries_and_wages",
+                                                      "unallowed": "1000"}],
+                             "schedule_d": {"unallowed": "0"},
+                             "form4797": {"unallowed": "0"},
+                             "unallowed_total": "1000"}]}, source_year=2024)
+        data["form_8810"]["loss_carryforward_bundle"] = bundle
+        data["form_3800"] = [dict(line="1e", amount="0", applied="0", reviewed=True,
+                                  passive="500", passive_allowed="0", passive_report_line="3")]
+        result = prepare(**data)
+        worksheet = result["passive_8810"]["worksheets"]
+        self.assertEqual(worksheet["totals"]["line1c"], Decimal("1000.00"))
+        self.assertEqual(worksheet["activities"][0]["prior_unallowed_loss_lines"]
+                         ["salaries_and_wages"], Decimal("1000.00"))
+        self.assertNotIn("prior_unallowed_loss_lines", data["form_8810"]["activities"][0])
+
+    def test_credit_review_rejects_overclaim_and_ambiguous_source(self):
+        data = credit_sample()
+        data["credit_rows"][0]["source_id"] = "Ref|2"
+        with self.assertRaisesRegex(ValueError, "printable"):
+            review_pdf(**data)
+        data = credit_sample()
+        data["credit_rows"][0]["amount"] = "221"
+        data["inputs"]["tax_credits"] = "241"
+        with self.assertRaisesRegex(ValueError, "exceed"):
+            review_pdf(**data)
+
+    def test_credit_review(self):
+        # references/federal/irs/2025/i1120h--2025.pdf p. 7. 240 - 30 + 15 - 200 = 25.
+        from taxora.hoa_pdf import review_text
+        data = credit_sample()
+        text = review_text(**data)
+        self.assertFalse(text["ready_for_review"])
+        trace = text["trace"]["line20"]
+        self.assertEqual(trace["operation"], "tax")
+        self.assertIn("irs-1120h-2025-form", trace["sources"])
+        source = text["sources"]["irs-1120h-2025-form"]
+        self.assertEqual(source["tax_year"], 2025)
+        self.assertEqual(len(source["sha256"]), 64)
+        self.assertEqual(text["lines"]["24"], "25.00")
+        self.assertIn("Attach Form 1118", str(text["open_items"]))
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        fields = reader.get_form_text_fields()
+        self.assertEqual(fields["f1_37[0]"], "30.00")
+        self.assertEqual(fields["f1_38[0]"], "225.00")
+        for kind in ("LIHTC", "NMTC", "QEV"):
+            self.assertIn(f"{kind} recapture 5.00", reader.pages[0].extract_text())
+        self.assertIn("Form 8874-B", reader.pages[-1].extract_text())
+
+    def test_computed_form1118_credit_ties_to_hoa_line21(self):
+        from tests.test_form1118 import empty_schedule_k
+        data = credit_sample()
+        data["credit_rows"] = [row for row in data["credit_rows"] if row["form"] != "1118"]
+        data["form_1118"] = {
+            "tax_year": 2025, "reviewed": True, "us_tax_liability": "240",
+            "categories": [{
+                "code": "PAS", "schedule_a_line17": "50", "taxes_paid_accrued": "10",
+                "taxes_suspended_909": "0", "taxes_deemed_paid": "0", "schedule_g_reductions": "0",
+                "high_tax_reclass": "0", "carrybacks_carryovers": "0", "worldwide_taxable_income": "500",
+                "line8b_adjustment": "0", "limitation_increase_960c": "0", "schedule_j_required": False,
+                "source_id": "hoa-pas-2025", "reviewed": True}],
+            "boycott_reduction": "0", "boycott_reviewed": True, "boycott_source_id": "hoa-boycott-review",
+        }
+        data["form_1118"]["categories"][0]["schedule_k"] = empty_schedule_k("PAS")
+        from taxora.form1118_schedule_a import DEDUCTION_COLUMNS, INCOME_COLUMNS
+        foreign_income = dict.fromkeys(INCOME_COLUMNS, "0")
+        foreign_income["sales"] = "61"
+        data["form_1118"]["schedule_a_rows"] = [{
+            "category": "PAS", "foreign_taxpayer_id": "Unrelated code", "country_code": "CA",
+            "currency_gain_code": None, "currency_loss_code": None, "income": foreign_income,
+            "deductions": dict.fromkeys(DEDUCTION_COLUMNS, "0"),
+            "apportioned_deductions": "11", "net_operating_loss_deduction": "0",
+            "source_id": "foreign-sales-ledger", "reviewed": True,
+        }]
+        from tests.test_form1118_schedule_h_assets import group as h_group
+        data["form_1118"]["schedule_h_assets"] = {
+            "tax_year": 2025, "reviewed": True, "asset_value_method": "tax_book",
+            "nonfinancial_asset_total": "1000", "nonfinancial_related_party_assets": "0",
+            "nonfinancial_specific_assets": "0", "nonfinancial_excluded_assets": "0",
+            "financial_asset_total": "0", "financial_related_party_assets": "0",
+            "financial_specific_assets": "0", "financial_excluded_assets": "0",
+            "interest_nonfinancial_total": "0", "interest_nonfinancial_related_party": "0",
+            "interest_nonfinancial_specific": "0", "interest_financial_total": "0",
+            "interest_financial_related_party": "0", "interest_financial_specific": "0",
+            "stewardship_deductions": "20", "industrial_investor_damages": "0",
+            "other_asset_based_deductions": "0",
+            "groups": [h_group("PAS", "100", "400"), h_group("US", "100", "400")],
+            "source_id": "hoa-schedule-h-assets-2025",
+        }
+        from tests.test_form1118_schedule_h_part_iii import request as h_part_iii_request
+        data["form_1118"]["schedule_h_part_iii"] = h_part_iii_request()
+        data["form_1118"]["schedule_h_part_iii"]["statutory_categories"] = ["PAS"]
+        data["form_1118"]["schedule_h_part_iii"]["claims"][0]["expense"] = "1"
+        data["form_1118"]["schedule_h_part_iii"]["claims"][0]["gross_income_by_group"] = {
+            "PAS": "1", "US": "0"}
+        data["form_1118"]["schedule_h_part_iii"]["claims"].append({
+            "claim_id": "officer-comp-hoa", "claim_type": "officers_compensation",
+            "income_class": "all gross income supported by officer services",
+            "expense": "2", "gross_income_by_group": {"PAS": "1", "US": "0"},
+            "section_245a_gross_income_by_group": {"PAS": "0", "US": "0"},
+            "reasonable_method_reviewed": True, "source_id": "hoa-payroll-ledger",
+            "gross_income_source_id": "hoa-gross-income-source", "reviewed": True,
+        })
+        from taxora.hoa_pdf import prepare, review_pdf, review_text
+        prepared = prepare(**data)
+        self.assertEqual(prepared["foreign_credit"]["part_iii_line10"], 10)
+        self.assertEqual(prepared["foreign_credit"]["schedule_a"]["categories"]["PAS"]["line17"], 50)
+        self.assertEqual(prepared["foreign_credit"]["schedule_h_assets"]
+                         ["foreign_deductions_by_category"]["PAS"], 8)
+        self.assertEqual(prepared["foreign_credit"]["schedule_h_part_iii"]
+                         ["foreign_deductions_by_category"]["PAS"], 3)
+        self.assertEqual(prepared["foreign_credit"]["categories"][0]["line8b"], -4)
+        self.assertIn("Foreign tax credit (Form 1118) 10.00", prepared["credit_detail"])
+        text = review_text(**data)
+        self.assertTrue(any("Attach Form 1118" in item for item in text["open_items"]))
+        self.assertTrue(any("Form 1118 Schedule A PAS Unrelated code CA: line 12 61.00" in line
+                            for line in text["text"].splitlines()))
+        self.assertEqual(text["form_1118_schedule_k_carryforward"]["PAS"]["target_year"], 2026)
+        pdf = PdfReader(BytesIO(review_pdf(**data)))
+        self.assertTrue(any("line 14 credit 10.00" in page.extract_text() for page in pdf.pages))
+        self.assertTrue(any("Form 1118 Schedule A - source and deduction detail" in page.extract_text()
+                            for page in pdf.pages))
+        self.assertTrue(any("Form 1118 Schedule K - Foreign tax carryover workpaper" in page.extract_text()
+                            for page in pdf.pages))
+        self.assertTrue(any("Form 1118 Schedule H Part II - asset apportionment" in page.extract_text()
+                            for page in pdf.pages))
+        self.assertTrue(any("DRAFT - NOT FOR FILING - SCHEDULE H PART II" in page.extract_text()
+                            for page in pdf.pages))
+        self.assertTrue(any("DRAFT - NOT FOR FILING - SCHEDULE H PART III" in page.extract_text()
+                            for page in pdf.pages))
+        self.assertTrue(any("officer compensation" in page.extract_text()
+                            and "officer-comp-hoa" in page.extract_text() for page in pdf.pages))
+        schedule_h_iii_page = next(page for page in pdf.pages
+                                   if "DRAFT - NOT FOR FILING - SCHEDULE H PART III" in page.extract_text())
+        page_fields = schedule_h_iii_page.extract_text()
+        self.assertIn("3.00", page_fields)
+        self.assertTrue(any("U.S. source residual non-245A allocation 8.00" in page.extract_text()
+                            for page in pdf.pages))
+
+        data["credit_rows"][0]["reviewed"] = False
+        with self.assertRaisesRegex(ValueError, "reviewed"):
+            review_pdf(**data)
+
     def test_long_held_equipment_cross_form_transfer(self):
         # references/federal/irs/2025/f4797--2025.pdf lines 19–25b, 30–32, 6–9, 12–13, 17
         # and f1120sd--2025.pdf lines 11, 15–18. 900 - (500 + 50 - 100) = 450.

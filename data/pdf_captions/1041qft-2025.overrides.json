@@ -1,0 +1,8 @@
+{
+ "note": "Hand-written from the official 2025 form where the machine-read caption was only \"Amount\", \"No\" or a field number.",
+ "captions": {
+  "p1:12": "Tax on the amount on line 11",
+  "p1:13": "Credits (see instructions). Specify the credits claimed",
+  "p1:cb10": "May the IRS discuss this return with the preparer: No"
+ }
+}

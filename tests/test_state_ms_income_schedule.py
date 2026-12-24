@@ -9,9 +9,10 @@ from taxora.state_ms_income_schedule import (
 )
 from taxora.state_ms_nonbusiness import LINES as NONBUSINESS_LINES
 from taxora.state_ms_loss_schedule import FORM_SHA256 as LOSS_FORM_SHA256
+from taxora.reference_files import reference_path
 
 
-ROOT = Path(r"D:\AI Projects\Taxora\references\state-local\US-MS\2025")
+ROOT = reference_path("state-local", "US-MS", "2025")
 FORM = "83122258.pdf"
 INSTRUCTIONS = "2025%20CIT%20INSTRUCTIONS%2083-100%20-%20Final%20%2001.14.2026.pdf"
 APPORTIONMENT = dict(property_begin_ms="0", property_end_ms="500", annual_rent_ms="0",

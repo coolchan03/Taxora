@@ -1,11 +1,14 @@
-"""Form 1041 Schedule J (2025): accumulation distribution for certain complex trusts. ROUGH DRAFT.
+"""Form 1041 Schedule J (2025): accumulation distribution workpapers for complex trusts.
 
 Line structure follows the printed 2025 Schedule J (references/federal/irs/2025/f1041sj--2025.pdf,
 read-only) and the Schedule J instructions in i1041--2025.pdf (Part II lines 6-17, Part III lines 18-25,
 Part IV). Part III lines 26-31 (alternative tax on capital gains, repealed after 1978) are refused.
 
-Not built: Form 4970 tax, throwback-year interest, Part II line 9 source selection beyond the
-regular-tax path, beneficiary Part IV amounts beyond the sum check. All inputs are required;
+Form 4970 arithmetic is in taxora.form4970 and requires reviewed historical tax,
+credit and AMT results. This module does not determine those historical amounts.
+More than 5 throwback years go on additional schedules of 5 columns ("pages", f1041sj 2025 notes).
+Not built: throwback-year interest, Part II line 9 source selection beyond the
+regular-tax path, beneficiary Part IV source amounts beyond the sum check. All inputs are required;
 blank is refused, never zeroed. Money is Decimal, rounded to cents only at line 14 and line 25.
 """
 from decimal import Decimal, ROUND_HALF_UP
@@ -75,8 +78,8 @@ def schedule_j(*, line1, line2, line3, years: list, tax_exempt_total_line13="0.0
     """
     if not years:
         raise ValueError("Schedule J needs at least one throwback year.")
-    if len(years) > MAX_THROWBACK_YEARS:
-        raise ValueError("More than 5 throwback years: attach additional Schedule J pages (not built).")
+    # f1041sj 2025 Parts II and III notes: with more than 5 throwback years, attach additional schedules. The columns
+    # continue on them in order (earliest first), so line 13 keeps allocating line 5 across every page.
     p1 = part1(line1=line1, line2=line2, line3=line3)
     line5 = p1["5"]
     tax_by_year = [_year_part3(y) for y in years]  # line 25 per year (line 9 of Part II)
@@ -99,7 +102,10 @@ def schedule_j(*, line1, line2, line3, years: list, tax_exempt_total_line13="0.0
     if remaining > 0:
         raise ValueError("Accumulation distribution (line 5) is larger than the undistributed "
                          "net income of all listed throwback years; add years or review inputs.")
-    return {"part1": p1, "years": out_years, "tax_exempt_total_line13": money(tax_exempt_total_line13)}
+    pages = [[y["label"] for y in out_years[i:i + MAX_THROWBACK_YEARS]]
+             for i in range(0, len(out_years), MAX_THROWBACK_YEARS)]
+    return {"part1": p1, "years": out_years, "tax_exempt_total_line13": money(tax_exempt_total_line13),
+            "pages": pages}
 
 
 def allocate_to_beneficiaries(*, totals_line13, totals_line14, totals_line16, beneficiaries: list) -> list:
@@ -127,11 +133,17 @@ def allocate_to_beneficiaries(*, totals_line13, totals_line14, totals_line16, be
 
 
 def schedule_g_line8_amount(schedule_j_result: dict) -> Decimal:
-    """Draft link: total Schedule J Part III line 25 tax (undistributed net income) per throwback year.
+    """Return the reviewed beneficiary Form 4970 amount for Schedule G line 8.
 
-    Target: Form 1041 Schedule G, Part I, line 8 ("Other taxes and amounts due"). The 2025 Schedule J
-    form says line 25 goes to "page 1, line 9" without naming the page; the instructions for
-    Schedule G line 8 do not list Schedule J by name. Mapping to line 8 is therefore UNVERIFIED
-    and is returned as a value for the caller to place, not written into Schedule G here.
+    Schedule J Part III line 25 is the trust's tax on undistributed net income;
+    it is not the beneficiary's Form 4970 tax. The 2025 Form 1041 instructions
+    direct a trust or estate beneficiary to put Form 4970 line 28 on Schedule G
+    line 8. Schedule J Part IV allocates the underlying amounts to the
+    beneficiary but does not itself compute that partial tax.
     """
-    return sum((y["9"] for y in schedule_j_result["years"]), Decimal("0.00"))
+    from taxora.form4970 import SCHEMA
+    if not isinstance(schedule_j_result, dict) or schedule_j_result.get("schema") != SCHEMA:
+        raise ValueError("Schedule G line 8 requires a reviewed-input Form 4970 result.")
+    if schedule_j_result.get("reviewed_for_filing") is not False:
+        raise ValueError("Form 4970 result must remain review-only until approved.")
+    return schedule_j_result["schedule_g_line8_candidate"]

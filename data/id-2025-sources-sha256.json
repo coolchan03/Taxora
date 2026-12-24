@@ -1,0 +1,77 @@
+{
+  "note": "Idaho State Tax Commission 2025 Form 40 sources fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "id_40.pdf",
+      "url": "https://tax.idaho.gov/document-mngr/forms_EFO00089",
+      "bytes": 863846,
+      "sha256": "3b6c5eebad4bdc1c0eef4df2dcc476cd756e019817bc7d13dc01b096b8895a9e"
+    },
+    {
+      "file": "forms_EIN00046.pdf",
+      "url": "https://tax.idaho.gov/document-mngr/forms_EIN00046",
+      "bytes": 2151121,
+      "sha256": "502b15effde4a654d13a4d76b98aaae8510de6f9c8f05fb8c2364c7e29b1ef87"
+    },
+    {
+      "file": "id_43.pdf",
+      "url": "https://tax.idaho.gov/document-mngr/forms_EFO00091",
+      "sha256": "3274f236dae23f35255c9419950ea79aa592adfafcf6f86d302d675322c5721d",
+      "bytes": 955398
+    },
+    {
+      "file": "EFO00087.pdf",
+      "url": "https://tax.idaho.gov/document-mngr/forms_EFO00087",
+      "sha256": "c59076fe5eaa2b14b163a02821eb0f4c7610c36d444cd99bd593064336396795",
+      "bytes": 603497
+    },
+    {
+      "file": "EFO00088.pdf",
+      "url": "https://tax.idaho.gov/document-mngr/forms_EFO00088",
+      "sha256": "3ff08c47cd32e65828b394b657dd6e32886008b78161caea41d3d4dcae91ecc1",
+      "bytes": 529580
+    },
+    {
+      "file": "EFO00006.pdf",
+      "url": "https://tax.idaho.gov/document-mngr/forms_EFO00006",
+      "sha256": "41e3a593d46f7e91662ec2d9af49642d320bf3a646899c08bf036bc2207036e3",
+      "bytes": 324274
+    },
+    {
+      "file": "EFO00093.pdf",
+      "url": "https://tax.idaho.gov/document-mngr/forms_EFO00093",
+      "sha256": "cbfa6e1ac2e27855958204e33cc4a9e0b2e12557761c70cc06566b9758265dc1",
+      "bytes": 292450
+    },
+    {
+      "file": "EFO00025.pdf",
+      "url": "https://tax.idaho.gov/document-mngr/forms_EFO00025",
+      "sha256": "204829b51f7d8fc5cc602e331ef74860802b18c5870366a445f93afd25899c9f",
+      "bytes": 786154
+    },
+    {
+      "file": "EFO00028.pdf",
+      "url": "https://tax.idaho.gov/document-mngr/forms_EFO00028",
+      "sha256": "9f7a1163bcacde7823c6d5469139f1711cefe34b466552a36afbf0872c747cdc",
+      "bytes": 721309
+    },
+    {
+      "file": "EFO00029.pdf",
+      "url": "https://tax.idaho.gov/document-mngr/forms_EFO00029",
+      "sha256": "1cbf21d81cc10d1a290680e845fee9968e67109572b81194e86194cf6511bde4",
+      "bytes": 299030
+    },
+    {
+      "file": "EFO00035.pdf",
+      "url": "https://tax.idaho.gov/document-mngr/forms_EFO00035",
+      "sha256": "077a2aa571810ad48142fe67a226589f7430005161ef7c8113c63dd3b4e3e09c",
+      "bytes": 687157
+    },
+    {
+      "file": "EFO00036_03-02-2026.pdf",
+      "url": "https://tax.idaho.gov/wp-content/uploads/forms/EFO00036/EFO00036_03-02-2026.pdf",
+      "bytes": 756884,
+      "sha256": "3a43479d12887b1750d9be3778dd2a7ca9ef6770eb903b17295c37092db5fc59"
+    }
+  ]
+}
