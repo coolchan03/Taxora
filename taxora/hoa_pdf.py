@@ -568,6 +568,8 @@ def review_pdf(*, template=FORM, **kwargs):
         schedule_k_rows = []
         for category in p["foreign_credit"]["categories"]:
             ledger = category["schedule_k"]
+            if ledger is None:  # the 951A category has no Schedule K (section 904(c))
+                continue
             schedule_k_rows.append(f"Category {category['code']} - Schedule K carryover reconciliation")
             for year in range(2015, 2026):
                 opening = ledger["line1"].get(year, money(0))
@@ -587,6 +589,8 @@ def review_pdf(*, template=FORM, **kwargs):
                      "Reviewed carryover vintages | USD", schedule_k_rows)
         for category in p["foreign_credit"]["categories"]:
             ledger = category["schedule_k"]
+            if ledger is None:  # the 951A category has no Schedule K (section 904(c))
+                continue
             if any((ledger["line1_total"], ledger["line2_total"], ledger["line4_total"],
                     ledger["line5_total"], ledger["line6_total"], ledger["line7_total"],
                     ledger["line8_total"])):
@@ -812,6 +816,8 @@ def review_text(**kwargs):
                            f"gross-income source {claim['gross_income_source_id']}.")
         for category in p["foreign_credit"]["categories"]:
             ledger = category["schedule_k"]
+            if ledger is None:  # the 951A category has no Schedule K (section 904(c))
+                continue
             out.append(f"Form 1118 Schedule K {category['code']}: line 4 used "
                        f"{ledger['line4_total']:.2f}, line 5 expired {ledger['line5_total']:.2f}, "
                        f"line 6 generated {ledger['line6_total']:.2f}, "

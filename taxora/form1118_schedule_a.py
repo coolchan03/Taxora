@@ -21,7 +21,7 @@ DEDUCTION_COLUMNS = (
 ROW_FIELDS = {"category", "foreign_taxpayer_id", "country_code", "currency_gain_code",
               "currency_loss_code", "income", "deductions", "apportioned_deductions",
               "net_operating_loss_deduction", "source_id", "reviewed"}
-CATEGORIES = {"PAS", "GEN", "FB"}
+CATEGORIES = {"PAS", "GEN", "FB", "951A"}
 FX_CODES = {"986c", "987", "988"}
 INCOME_FORM_COLUMNS = dict(zip(INCOME_COLUMNS, ("3(a)", "3(b)", "4", "5", "6", "7", "8", "9", "11")))
 DEDUCTION_FORM_COLUMNS = dict(zip(DEDUCTION_COLUMNS, ("13(a)", "13(b)", "13(c)", "13(d)", "13(e)",
@@ -50,7 +50,7 @@ def compute(rows):
             raise ValueError("Each Form 1118 Schedule A row needs all income, deduction and source fields reviewed.")
         category = row["category"]
         if type(category) is not str or category not in CATEGORIES:
-            raise ValueError("Schedule A category must be PAS, GEN, and FB.")
+            raise ValueError("Schedule A category must be PAS, GEN, FB or 951A.")
         categories.add(category)
         taxpayer = row["foreign_taxpayer_id"]
         if (type(taxpayer) is not str or not taxpayer or taxpayer != taxpayer.strip()

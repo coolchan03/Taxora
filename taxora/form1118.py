@@ -13,7 +13,7 @@ from . import (form1118_schedule_a, form1118_schedule_h_assets,
                form1118_schedule_h_part_iii, form1118_schedule_k)
 
 ZERO = Decimal("0.00")
-CATEGORIES = {"PAS", "GEN", "FB"}
+CATEGORIES = {"PAS", "GEN", "FB", "951A"}
 CATEGORY_FIELDS = {
     "code", "schedule_a_line17", "taxes_paid_accrued", "taxes_suspended_909",
     "taxes_deemed_paid", "schedule_g_reductions", "high_tax_reclass",
@@ -124,11 +124,11 @@ def compute(data):
 
     categories, seen = [], set()
     for row in data["categories"]:
-        if type(row) is not dict or set(row) - {"schedule_c", "schedule_e", "schedule_g"} != CATEGORY_FIELDS or row["reviewed"] is not True:
+        if type(row) is not dict or set(row) - {"schedule_c", "schedule_d", "schedule_e", "schedule_g"} != CATEGORY_FIELDS or row["reviewed"] is not True:
             raise ValueError("Each Form 1118 category must have all reviewed Schedule B amounts and source IDs.")
         code = row["code"]
         if type(code) is not str or code not in CATEGORIES:
-            raise ValueError("This HOA Form 1118 path supports PAS, GEN, and FB categories only.")
+            raise ValueError("This Form 1118 path supports PAS, GEN, FB and 951A categories only (PAS, GEN, and FB plus 951A).")
         if code in seen:
             raise ValueError("Combine income and tax workpapers for each Form 1118 category.")
         seen.add(code)
@@ -174,6 +174,13 @@ def compute(data):
             if want != deemed:
                 raise ValueError(f"Form 1118 {code} taxes deemed paid ({deemed}) must equal Schedule C column 10 plus "
                                  f"Schedule E column 11 ({want}).")
+        if "schedule_d" in row:
+            # f1118 Schedule D Part II column 4 goes on the "951A" line of Schedule B, Part I, column 3.
+            from taxora.form1118_deemed_paid import schedule_d
+            if code != "951A" or "schedule_c" in row or "schedule_e" in row:
+                raise ValueError("Form 1118 Schedule D goes with the 951A category alone.")
+            if schedule_d(**row["schedule_d"])["part2"]["4"] != deemed:
+                raise ValueError(f"Form 1118 951A taxes deemed paid must equal Schedule D Part II column 4.")
         if "schedule_g" in row:
             sched_g = schedule_g(row["schedule_g"], schedule_e_result=sched_e)
             if sched_g["total"] != _amount("line 3 Schedule G reductions", row["schedule_g_reductions"]):
@@ -189,9 +196,16 @@ def compute(data):
         current_taxes = paid + suspended + deemed - reductions + reclass
         if current_taxes < ZERO:
             raise ValueError("Form 1118 current-year foreign taxes cannot be negative.")
-        carry_schedule = form1118_schedule_k.compute(
-            row["schedule_k"], current_year_foreign_taxes=current_taxes, line11_limitation=line11)
-        if carry != carry_schedule["schedule_b_line5"]:
+        if code == "951A":
+            # Section 904(c): no carryback or carryover of taxes for the section 951A category, so no Schedule K.
+            if row["schedule_k"] is not None or carry:
+                raise ValueError("Form 1118 951A category: excess taxes aren't carried back or over (section 904(c)); "
+                                 "give schedule_k None and line 5 as 0.")
+            carry_schedule = None
+        else:
+            carry_schedule = form1118_schedule_k.compute(
+                row["schedule_k"], current_year_foreign_taxes=current_taxes, line11_limitation=line11)
+        if carry_schedule is not None and carry != carry_schedule["schedule_b_line5"]:
             raise ValueError("Form 1118 Schedule B line 5 must match Schedule K carryover use.")
         total_taxes = current_taxes + carry
         line13 = line11 + increase
@@ -223,6 +237,6 @@ def compute(data):
         "schedule_h_schedule_a": schedule_h_schedule_a,
         "sources": ["f1118--2025.pdf pp. 2-3", "i1118--2025.pdf pp. 13-15"],
         "limitations": ["Schedules C-I, H, J, and L remain separate reviewed workpapers.",
-                        "Only PAS, GEN, and FB categories are supported.",
+                        "PAS, GEN, FB and 951A categories are supported.",
                         "Schedule K carryovers are computed; carryback of current-year excess and section 905(c) carryover adjustments require reviewed inputs."],
     }
