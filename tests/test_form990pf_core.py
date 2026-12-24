@@ -214,6 +214,16 @@ class Part9to11Tests(unittest.TestCase):
         r = part9(line1a="1000.00", line1b="0", line1c="0", line2="0",
                   line4_cash_deemed="15.00", reviewed=True)
         self.assertEqual(r["4"], D("15.00"))
+        # A larger amount is allowed with the attached explanation (i990pf Line 4); a smaller one isn't.
+        r = part9(line1a="1000.00", line1b="0", line1c="0", line2="0", line4_cash_deemed="40.00",
+                  greater_cash_statement="Grants payable next quarter.", reviewed=True)
+        self.assertEqual((r["4"], r["5"], r["6"]), (D("40.00"), D("960.00"), D("48.00")))
+        with self.assertRaises(ValueError):
+            part9(line1a="1000.00", line1b="0", line1c="0", line2="0", line4_cash_deemed="14.00",
+                  greater_cash_statement="x", reviewed=True)
+        # Short period of 73 days: 5% x 73 / 365 = 1%; 985 x 1% = 9.85.
+        r = part9(line1a="1000.00", line1b="0", line1c="0", line2="0", short_period_days=73, reviewed=True)
+        self.assertEqual(r["6"], D("9.85"))
 
     def test_distributable_amount(self):
         # 270,875 - (1,390 + 0) = 269,485; + recoveries 1,000 = 270,485; less deduction 485 = 270,000.
