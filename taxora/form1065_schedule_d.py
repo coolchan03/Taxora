@@ -12,6 +12,10 @@ Sources (read 2026-12-14):
   2026 draft (irs.gov/pub/irs-dft/f1065sd--dft.pdf, created 4/27/26), which matches the 2025
   instructions' change; confirm them against the printed 2025 form.
 
+Tax year 2024 (added 2026-12-24): Schedule D (Form 1065) 2024 and its 2024 instructions
+(irs.gov/pub/irs-prior/i1065sd--2024.pdf, compared with 2025's): the same lines and arithmetic, with
+Form 8949 boxes A through F only (the digital asset boxes G through L and Form 1099-DA are new for 2025).
+
 Column (h) = (d) - (e) + (g). Line 7 combines lines 1a through 6 and goes to Schedule K line 8
 (or 11); line 15 combines lines 8a through 14 and goes to Schedule K line 9a (or 11). The
 condition for line 11 was not read here, so routing to line 11 takes a reviewed reason.
@@ -27,6 +31,8 @@ more than 1 year that is attributable to unrealized appreciation of collectibles
 (inside the long-term Form 8949 box totals) and the collectibles parts of lines 8a, 13 and 14;
 line 9b is their sum. Each part is checked against the line it comes from.
 """
+import re
+
 from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
 
 SOURCE = "Schedule D (Form 1065) 2024 form and 2025 instructions; 2026 draft captions for lines 1a-3 and 8a-10"
@@ -124,10 +130,10 @@ def calculate(q, expected_digest):
     shape(q, ROOT + (("collectibles",) if type(q) is dict and "collectibles" in q else ()))
     reviewed(q["reviewed"])
     ident(q["source_id"])
-    if q["tax_year"] != 2025:
+    if type(q["tax_year"]) is not int or q["tax_year"] not in (2024, 2025):
         raise guided("Schedule D (Form 1065)", "tax year",
-            "Schedule D (Form 1065) is supported for tax year 2025 only.",
-            "Set tax_year to 2025.")
+            "Schedule D (Form 1065) is supported for tax years 2024 and 2025.",
+            "Set tax_year to 2024 or 2025.")
     if type(q["qof_disposed"]) is not bool:
         raise guided("Schedule D (Form 1065)", "qualified opportunity fund question",
             "Answer the qualified opportunity fund question Yes or No.",
@@ -143,6 +149,10 @@ def calculate(q, expected_digest):
             raise guided("Schedule D (Form 1065)", "1b, 2, 3, 8b, 9 and 10",
                 "Form 8949 box is A through L.",
                 "Set each form_8949_boxes row's box to one letter from A through L.")
+        if q["tax_year"] == 2024 and b["box"] in "GHIJKL":
+            raise guided("Schedule D (Form 1065)", "1b, 2, 3, 8b, 9 and 10",
+                "The 2024 Form 8949 has boxes A through F; boxes G through L (digital assets) are new for 2025.",
+                "Use box A, B, C, D, E or F for a 2024 return.")
         if b["box"] in seen:
             raise guided("Schedule D (Form 1065)", "1b, 2, 3, 8b, 9 and 10",
                 "Enter each Form 8949 box's totals once.",
@@ -197,12 +207,16 @@ def calculate(q, expected_digest):
     return {"qof_disposed": q["qof_disposed"], "lines": lines,
             "schedule_k": {key: usd(v) for key, v in k.items()}, "form_8949_attached": bool(seen),
             "collectibles": collectibles,
-            "review": review, "source": SOURCE}
+            "review": review, "source": SOURCE, "tax_year": q["tax_year"]}
 
 
 def render_text(m):
     """Plain-text preview of Schedule D (Form 1065)."""
-    out = ["Schedule D (Form 1065) 2025  Capital Gains and Losses - preview, not a filing copy",
+    year = m.get("tax_year", 2025)
+    captions = CAPTIONS if year == 2025 else {
+        k: re.sub(r" or Box [G-L]", "", v.replace("Form 1099-B or Form 1099-DA", "Form 1099-B"))
+        for k, v in CAPTIONS.items()}
+    out = [f"Schedule D (Form 1065) {year}  Capital Gains and Losses - preview, not a filing copy",
            "Did the partnership dispose of any investment(s) in a qualified opportunity fund during the tax year?  "
            + ("Yes" if m["qof_disposed"] else "No"),
            "Part I  Short-Term Capital Gains and Losses - Generally Assets Held One Year or Less",
@@ -213,6 +227,6 @@ def render_text(m):
             continue
         v = m["lines"][k]
         shown = f"{v['d']} | {v['e']} | {v['g']} | {v['h']}" if isinstance(v, dict) else v
-        out.append(f"{k:>4}  {CAPTIONS[k]}  {shown}")
+        out.append(f"{k:>4}  {captions[k]}  {shown}")
     out.append("Schedule K: " + "; ".join(f"line {k} {v}" for k, v in m["schedule_k"].items()))
     return "\n".join(out)

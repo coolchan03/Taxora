@@ -136,7 +136,7 @@ def build(q, *, tax_year=2025):
         # These inputs follow 2025 forms, instructions or revisions and haven't been checked against 2024's.
         # Schedule M-3 (Form 1120-S) and Form 8916-A (Rev. December 2019 and Rev. November 2019) and
         # Form 8996 (Rev. December 2021) are the revisions for 2024 as well, so they aren't in this list.
-        blocked = sorted(set(q) & {"form_8990", "form8825", "schedule_d",
+        blocked = sorted(set(q) & {"form_8990", "form8825",
                                    "form3800_part3", "form_4136", "form_2220", "form_8697", "form_8866",
                                    "form_4255", "amt_depreciation_assets"})
         if blocked:
@@ -480,7 +480,7 @@ def build(q, *, tax_year=2025):
     coded = _coded_items(q.get("coded_items", {}), k)
     schedule_d = None
     if "schedule_d" in q:
-        schedule_d = form1120s_schedule_d.calculate(q["schedule_d"], line23b=page1["23b"])
+        schedule_d = form1120s_schedule_d.calculate(q["schedule_d"], line23b=page1["23b"], tax_year=tax_year)
         for line in ("7", "8a"):
             if schedule_d["schedule_k"][line] != k[line]:
                 raise guided("Schedule K (Form 1120-S)", line,

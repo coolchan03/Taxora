@@ -759,8 +759,9 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     corporation exception and gives a late requester Schedule K-3 by the later of the filing date and 1
     month). Schedule M-3 (Form 1065 Rev. December 2021 with Rev. November 2023 instructions; Form 1120-S Rev.
     December 2019), Form 8916-A (Rev. November 2019) and Form 8996 (Rev. December 2021) are the same revisions
-    for 2024, so they are open for 2024 too. Still refused for 2024 (annual forms or changed rules to compare
-    first): Forms 8990, 8825, 8804, 8697, 8866, 4255, 4136, 2220 and 3800 Part III, the AAR, Schedule D, the
+    for 2024, so they are open for 2024 too. Schedule D (Forms 1065 and 1120-S) is open for 2024: the 2024
+    forms and instructions have the same lines and arithmetic, with Form 8949 boxes A-F only. Still refused for 2024 (annual forms or changed rules to compare
+    first): Forms 8990, 8825, 8804, 8697, 8866, 4255, 4136, 2220 and 3800 Part III, the AAR, the
     AMT asset list, the self-employment worksheet, the 1065 depreciation and amortization inputs and the
     header print.
     (w) Form 2553 (`taxora/form2553.py`): the filing deadline (2 months and 15 days, as the
