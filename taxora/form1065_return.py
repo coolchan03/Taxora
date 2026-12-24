@@ -246,18 +246,36 @@ def _page1_support(q, values, tax_year=2025):
             pass  # reviewed: Form 4562 is not required this year (line 16a reads "if required")
         elif type(given) is dict and set(given) == {"form4562_required", "form4562"} \
                 and given["form4562_required"] is True:
-            fields, total = corporate_4562.compute(given["form4562"])
+            f4562 = dict(given["form4562"])
+            listed = f4562.pop("listed_property", None)
+            part_v = None
+            s179_listed = None
+            if listed is not None:
+                from .form4562_listed_property import part_v_for_return
+                part_v = part_v_for_return(listed)
+                if part_v["29"] != ZERO:
+                    s179_listed = {"cost": part_v["section179_cost"], "line29": part_v["29"]}
+            try:
+                fields, total, _ = corporate_4562.prepare(f4562, listed=s179_listed)
+            except ValueError as exc:
+                raise guided("Form 4562", "Part I", f"Form 4562: {exc}",
+                    "Correct the depreciation form4562 workpaper named in the message.") from None
+            if part_v is not None:
+                total = _dec(total) + part_v["21"]   # line 21 from Part V line 28
             # i4562 (2025), line 22: "A partnership or S corporation does not include any section 179
             # expense deduction (line 12) on this line"; it passes through on the K-1s instead.
             # Line 11 for partnerships is the smaller of line 5 or the partnership's active trade or
             # business section 702(a) items, entered as section179.active_income.
-            sec179 = _dec(fields.get(20, ZERO)) if "section179" in given["form4562"] else ZERO
+            sec179 = _dec(fields.get(20, ZERO)) if "section179" in f4562 else ZERO
             line22 = _dec(total) - sec179
             if line22 != values["16a"]:
                 raise guided("Form 1065", "16a",
                     "Form 1065 line 16a does not equal Form 4562 line 22.",
                     "Correct page1 depreciation_16a or the depreciation form4562 workpaper so line 16a equals "
                     "Form 4562 line 22 (section 179 excluded).")
+            if part_v is not None:
+                support["listed_property"] = part_v
+                texts.append(f"Form 4562 (2025) line 21, listed property from Part V line 28: {part_v['21']:.2f}")
             texts.append(f"Form 4562 (2025) line 22, total depreciation: {line22:.2f} (equals page 1 line 16a)")
             if "section179" in given["form4562"]:
                 texts.append(f"Form 4562 (2025) line 12, section 179 expense deduction: {sec179:.2f} "
