@@ -20,8 +20,10 @@ i990t--2025.pdf:
 - Part II line 1: 21% for corporations; line 2: the 2025 Tax Rate Schedule for Trusts.
 - Schedule A Part V line 6: average acquisition debt / average adjusted basis, at most 100%.
 - Schedule A line 4c (capital loss deduction for trusts) is refused on a corporation's return.
-Refused or entered (KNOWN_ISSUES): trust Schedule D tax, the proxy tax figure (entered on
-Part II line 3) and the Part VI-IX computations (their results are entered on Part I lines
+Part II line 3 (proxy tax) is figured from Schedule C (Form 990) Part III-B when
+``schedule_c_part3b`` is given (taxora.form990_schedule_c_part3b: 21% of Part III-B line 5).
+Refused or entered (KNOWN_ISSUES): trust Schedule D tax, a proxy tax entered directly on
+Part II line 3, and the Part VI-IX computations (their results are entered on Part I lines
 8-11).
 """
 from __future__ import annotations
@@ -180,7 +182,8 @@ def form990t(*, entity, schedules, contributions="0.00", pre2018_nol="0.00",
              trust_contributions_50="0.00", trust_contributions_other="0.00",
              local_unit_gross_income=None, section199a="0.00", part2=None, part3=None,
              payments=None, penalty="0.00", line5a="0.00", line5b="0.00",
-             credited_to_next_year="0.00", trust_schedule_d_tax=None, form_2220=None):
+             credited_to_next_year="0.00", trust_schedule_d_tax=None, form_2220=None,
+             schedule_c_part3b=None):
     """Form 990-T Parts I-III from Schedule A results.
 
     entity: "corporation" or "trust". part2: lines 3, 4a, 4b, 5, 6. part3: 1a-1d, 3a-3e.
@@ -251,6 +254,15 @@ def form990t(*, entity, schedules, contributions="0.00", pre2018_nol="0.00",
             tax["2_method"] = "Schedule D (Form 1041), reviewed entry"
     for k in TAX_OTHER:
         tax[k] = _get(p2, k, f"Part II line {k}")
+    if schedule_c_part3b is not None:
+        from taxora.form990_schedule_c_part3b import part3b
+        if tax["3"] != ZERO:
+            raise ValueError("Part II line 3 is figured from Schedule C (Form 990) Part III-B; don't enter it too.")
+        if type(schedule_c_part3b) is not dict or "reviewed" in schedule_c_part3b:
+            raise ValueError("schedule_c_part3b takes the Part III-B entries without their own reviewed flag.")
+        p3b = part3b(**schedule_c_part3b, reviewed=True)
+        tax["3"] = p3b["proxy_tax"]
+        out["schedule_c_part3b"] = p3b
     tax["7"] = tax["1"] + tax["2"] + sum((tax[k] for k in TAX_OTHER), ZERO)
     out["part2"] = tax
 
