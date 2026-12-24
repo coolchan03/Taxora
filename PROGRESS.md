@@ -2179,3 +2179,4 @@ Where to pick up:
 - Android device test: the crash-buffer check now fails only on a crash of com.taxora.web and prints the buffer otherwise (CI's device job failed on about half the runs after every app step passed, from a crash elsewhere on the emulator; changed test noted here).
 - Schedule B question 10d (Form 1065) shows the basis reduction as a positive number (2025 i1065); `tests/test_form1065_schedule_b10.py` expected -560000.00 and now expects 560000.00.
 - Self-employment worksheet: optional upper_tier_partnerships counts chosen partnership partners like individuals on lines 3c and 4c (KNOWN_ISSUES 29).
+- Form 7004 line 4 (Regulations section 1.6081-5): due and pay-by date the 15th day of the 6th month, extended 3 months (1065, 1120-S) or 4 (1120); form codes checked against the final Rev. December 2025 form.
