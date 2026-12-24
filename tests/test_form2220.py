@@ -221,5 +221,7 @@ class SCorporationTests(unittest.TestCase):
         for change in ({"line_1_total_tax": "9000"}, {"large_corporation": True}, {"camt": "1"}):
             with self.assertRaises(Form2220Error):
                 compute(base(**dict({"line_1_total_tax": "8000", "s_corporation": s}, **change)))
+
+
 if __name__ == "__main__":
     unittest.main()
