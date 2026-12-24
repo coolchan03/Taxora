@@ -18,15 +18,15 @@ but a message with no form or line cannot jump to the field that fixes it.
 
 | Measure | Before pass | Now | Change |
 |---|---:|---:|---:|
-| Plain `ValueError` refusals | 2,464 | 3,891 | +1427 |
-| - names a form and a line | 534 | 672 | +138 |
-| - names a form only | 685 | 651 | -34 |
+| Plain `ValueError` refusals | 2,464 | 3,896 | +1432 |
+| - names a form and a line | 534 | 673 | +139 |
+| - names a form only | 685 | 655 | -30 |
 | - names no location | 1,235 | 2,552 | +1317 |
 | - message not readable (dynamic) | 10 | 16 | +6 |
 | Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,654 | +2515 |
-| Other custom `*Error` classes | 2,247 | 1,083 | -1164 |
+| Other custom `*Error` classes | 2,247 | 1,084 | -1163 |
 | Plain messages with a fix hint | 465 | 482 | +17 |
-| All refusal sites | 4,850 | 7,628 | +2778 |
+| All refusal sites | 4,850 | 7,634 | +2784 |
 
 Modules scanned: **727**. Modules with at least one refusal: **692**. Modules with plain refusals and no structured diagnostic yet: **405**. Modules that import `diagnostics`: **120**.
 
@@ -51,9 +51,9 @@ Modules scanned: **727**. Modules with at least one refusal: **692**. Modules wi
 | `storage.py` | 46 | 0 | 0 | 0 | 23 | 1 | 22 | 3 |
 | `form3800_part3_carryforward.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_pdf.py` | 41 | 22 | 0 | 0 | 0 | 0 | 19 | 2 |
+| `form2220.py` | 38 | 0 | 0 | 0 | 0 | 0 | 38 | 1 |
 | `hoa_pdf.py` | 38 | 38 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `prior_year_rollover.py` | 38 | 0 | 0 | 0 | 0 | 0 | 38 | 0 |
-| `form2220.py` | 37 | 0 | 0 | 0 | 0 | 0 | 37 | 1 |
 | `form1065_chain.py` | 36 | 36 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form4562_listed_property.py` | 35 | 35 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_ga_form500.py` | 34 | 0 | 16 | 0 | 18 | 0 | 0 | 0 |
@@ -96,6 +96,7 @@ Top 25 by plain refusal count:
 | `state_sc_business.py` | 24 | 3 | 0 | 21 | 0 | no |
 | `storage.py` | 24 | 0 | 0 | 23 | 1 | no |
 | `ui_session.py` | 24 | 0 | 0 | 24 | 0 | no |
+| `form706_return.py` | 23 | 3 | 19 | 1 | 0 | no |
 | `state_ar_business.py` | 23 | 5 | 0 | 18 | 0 | no |
 | `form1065_other_pass_through.py` | 22 | 20 | 0 | 2 | 0 | no |
 | `form4136_vendor.py` | 22 | 8 | 1 | 13 | 0 | no |
@@ -105,7 +106,6 @@ Top 25 by plain refusal count:
 | `state_ca_schedules.py` | 22 | 2 | 0 | 20 | 0 | no |
 | `state_nd_business.py` | 22 | 6 | 0 | 16 | 0 | no |
 | `state_va_500_502.py` | 22 | 1 | 0 | 21 | 0 | no |
-| `business_interest_8990_carryforward.py` | 21 | 1 | 3 | 17 | 0 | no |
 
 <details><summary>All 405 modules with plain refusals and zero structured diagnostics</summary>
 
@@ -133,10 +133,10 @@ Top 25 by plain refusal count:
 
 ## What to do next
 
-- **Add the line where only the form is named:** 651 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
+- **Add the line where only the form is named:** 655 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
 - **Add the form and line where neither is named:** 2,552 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
-- **Add a fix hint where the message already names form and line:** 672 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
-- **Check the other custom `*Error` classes:** 1,083 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
+- **Add a fix hint where the message already names form and line:** 673 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
+- **Check the other custom `*Error` classes:** 1,084 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
 - **Keep the baseline honest:** update `BASELINE` in `scripts/audit_refusals.py` only when starting a new pass; the `Change` column then shows that pass's progress.
 
 The adapter tests are in `tests/test_diagnostic_adapter.py`; this audit is tested in `tests/test_refusal_audit.py`.

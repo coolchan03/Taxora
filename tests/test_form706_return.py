@@ -125,7 +125,7 @@ class Form706Part6Tests(unittest.TestCase):
         # 9d = 13,990,000 + 3,500,000 = 17,490,000; 9e = 345,800 + 40% x 16,490,000 = 6,941,800;
         # line 12 = 7,745,800 - 6,941,800 = 804,000; due 804,000 - 500,000 = 304,000.
         r = build(part6={"surviving_spouse": False, "opt_out": False, "lifetime_gifts": "0",
-                         "section_d": {"last": spouse("2020-05-01", "3000000", "1000000"),
+                         "decedent_date_of_death": "2025-03-01", "section_d": {"last": spouse("2020-05-01", "3000000", "1000000"),
                                        "others": [spouse("2015-01-01", "2000000", "500000")]}})
         d = r["part6"]["section_d"]
         self.assertEqual((d["1"]["G"], d["3"], d["4"]), (D("2000000.00"), D("500000.00"), D("3500000.00")))
@@ -150,7 +150,8 @@ class Form706Part6Tests(unittest.TestCase):
                          (D("14990000.00"), D("14990000.00"), D("10490000.00"), D("10490000.00"), False))
 
     def test_part6_refusals(self):
-        base6 = {"surviving_spouse": False, "opt_out": False, "lifetime_gifts": "0", "section_d": None}
+        base6 = {"surviving_spouse": False, "opt_out": False, "lifetime_gifts": "0", "section_d": None,
+                 "decedent_date_of_death": "2025-03-01"}
         for kw in ({"exclusions": {"dsue": "1"}},
                    {"part6": dict(base6, section_d={"last": spouse("2009-06-01", "1", "0"), "others": []})},
                    {"part6": dict(base6, section_d={"last": spouse("2020-06-01", "1", "2"), "others": []})},
@@ -158,10 +159,17 @@ class Form706Part6Tests(unittest.TestCase):
                                                     "others": []})},
                    {"part6": dict(base6, section_d={"last": spouse("2016-06-01", "1", "0"),
                                                     "others": [spouse("2020-06-01", "1", "0")]})},
+                   {"part6": dict(base6, section_d={"last": spouse("2025-06-01", "1", "0"), "others": []})},
+                   {"part6": dict(base6, section_d={"last": spouse("2017-06-01", "5490001", "0"),
+                                                    "others": []})},
+                   {"part6": dict(base6, decedent_date_of_death=None,
+                                  section_d={"last": spouse("2017-06-01", "1", "0"), "others": []})},
                    {"part6": dict(base6, opt_out=True)},
                    {"part6": dict(base6, lifetime_gifts="5")}):
             with self.subTest(kw=kw), self.assertRaises(ValueError):
                 build(**kw)
+        # A zero written another way is still no gifts.
+        self.assertIsNone(build(part6=dict(base6, lifetime_gifts="0.0"))["part6"]["section_c"])
 
 
 if __name__ == "__main__":

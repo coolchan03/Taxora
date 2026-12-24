@@ -66,6 +66,7 @@ class Form990PFReturnTests(unittest.TestCase):
                 build_form990pf(operating=operating, inputs=q, reviewed=True, **kw)
         bad(lambda q: q["part1"]["entries"].update({"7": {"b": "9000"}}))  # not Part IV line 2
         bad(lambda q: q["part1"]["entries"].update({"8": {"c": "100"}}))  # nonoperating line 8 (c)
+        bad(lambda q: q["part1"]["entries"]["7"].update({"a": "10000"}))  # line 7 is column (b) only
         bad(lambda q: q["part11"].update({"line1a": "1"}))
         bad(lambda q: q["part10"].update({"line1": "1"}))
         bad(lambda q: q["part5"].update({"kind": "exempt_foreign"}))
