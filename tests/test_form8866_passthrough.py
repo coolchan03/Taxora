@@ -43,3 +43,15 @@ class Form8866(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Form1120SLine23c(unittest.TestCase):
+    def test_look_back_interest_on_line_23c(self):
+        from test_form1120s_return import ats5, rebuild
+        q = ats5()
+        q["form_8866"] = {"years": [year()], "held_by_individuals": True, "recomputation_year_due_date": "2026-03-15"}
+        owed = passthrough(**q["form_8866"])["10"]
+        with self.assertRaises(WorkpaperError):    # line 23c other taxes is 0 in the ATS scenario
+            rebuild(q)
+        q["page1"]["other_line23c_taxes"] = f"{owed:.2f}"
+        self.assertEqual(rebuild(q)["page1"]["23c"], owed)

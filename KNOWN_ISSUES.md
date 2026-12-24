@@ -600,6 +600,11 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     round half up to two places (Example 6). Form 8996 is joined to the Form 1120-S return
     (Schedule B question 15) and the Form 1065 return (question 25); its sources (f8996 Rev.
     12-2021, i8996 Rev. 12-2024) also need adding to Alex's reference archive and manifest;
+    (p) Form 1120-S line 23c takes look-back interest from Forms 8697 and 8866 (`line23c_joined` in
+    the page 1 chain); it isn't a section 1366(f) tax, so Schedule M-2 still sees only lines 23a and
+    23b, and an open item asks for the interest in Schedule M-2 line 5 as a nondeductible expense
+    (a reading: i8697 says the interest is deductible only for corporations other than S
+    corporations). Form 2220 line 1 likewise leaves it out (i8697, Estimated Tax Penalty);
     (l) Schedule K-3 Part XIII lines 1-5 sum the asset-by-asset shares the preparer allocates
     (section 704(c) and the partnership agreement aren't applied here); Part IX Worksheet A is
     accepted only for a foreign corporation partner, the one foreign kind the Part IX module has.

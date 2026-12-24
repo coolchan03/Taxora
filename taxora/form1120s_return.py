@@ -54,7 +54,7 @@ ROOT = {"header", "page1", "allocation", "schedule_k_other_lines", "schedule_m2"
 # "If 'Yes,' the corporation isn't required to complete Schedules L and M-1"); total_assets_end
 # then gives item F.
 OPTIONAL = {"schedule_l", "schedule_m1", "total_assets_end", "whole_dollars", "coded_items", "sources", "schedule_b", "k2k3", "form_8990", "k2", "form8825",
-            "form4562_amortization", "form4797_part3", "schedule_d", "schedule_m3", "form_8996", "form3800_part3", "form_4136", "form_2220"}
+            "form4562_amortization", "form4797_part3", "schedule_d", "schedule_m3", "form_8996", "form3800_part3", "form_4136", "form_2220", "form_8697", "form_8866"}
 OTHER_LINES = ("3a", "3b", "17c")
 SIGNED_OTHER = {"3a"}
 # Allocation workpaper line -> Schedule K line, and -> K-1 box. Every other Schedule K line
@@ -232,8 +232,31 @@ def build(q, *, tax_year=2025):
             raise guided("Form 1120-S", "supporting forms",
                 f"Form 1120-S supporting forms: {exc}",
                 "Correct the sources entry named in the message.") from None
+    lookback = forecast = None
+    joined23c = None
+    if "form_8697" in q or "form_8866" in q:
+        # Look-back interest goes "to the left of the total on line 23c" with "From Form 8697" or "From Form
+        # 8866" (2025 i1120s, line 23c); an S corporation figures it at the entity level (Part II, SMIM).
+        from taxora.form8697_smim import part2 as form8697_part2
+        from taxora.form8866_passthrough import passthrough as form8866
+        if "form_8697" in q:
+            g = q["form_8697"]
+            if type(g) is not dict or set(g) != {"years", "held_by_individuals", "filing_year_due_date"}:
+                raise guided("Form 8697", "Part II", "form_8697 needs years, held_by_individuals and "
+                    "filing_year_due_date.", "Give the Form 8697 Part II inputs.")
+            lookback = form8697_part2(**g)
+        if "form_8866" in q:
+            g = q["form_8866"]
+            if type(g) is not dict or set(g) != {"years", "held_by_individuals", "recomputation_year_due_date"}:
+                raise guided("Form 8866", "2-10", "form_8866 needs years, held_by_individuals and "
+                    "recomputation_year_due_date.", "Give the Form 8866 inputs.")
+            forecast = form8866(**g)
+        joined23c = (lookback["11"] if lookback else ZERO) + (forecast["10"] if forecast else ZERO)
+
     def run_page(inputs):
         try:
+            if joined23c is not None:
+                inputs = dict(inputs, line23c_joined=f"{joined23c:.2f}")
             return compute_page1(tax_year=tax_year, **inputs)
         except (TypeError, ValueError) as exc:
             raise guided("Form 1120-S", "page 1",
@@ -374,7 +397,7 @@ def build(q, *, tax_year=2025):
             "Give schedule_m2 with exactly scope, beginning, tax_exempt_related_expenses and other_adjustments.")
     try:
         m2 = derive_m2(dict(m2_in, schedule_k={line: format(k[line], ".2f") for line in M2_K_LINES},
-                            page1_line23c=format(page1["23c"], ".2f")), tax_year=tax_year)
+                            page1_line23c=format(page1["23a"] + page1["23b"], ".2f")), tax_year=tax_year)
     except ValueError as exc:
         raise guided("Schedule M-2 (Form 1120-S)", "inputs",
             str(exc),
@@ -386,6 +409,12 @@ def build(q, *, tax_year=2025):
             "Make Schedule K line 17c equal the AE&P part of the distributions (2025 i1120s, Distributions).")
 
     open_items = []
+    if joined23c:
+        # Section 1366(f) reduces pass-through items only for the built-in gains and excess net passive income
+        # taxes; look-back interest isn't deductible for an S corporation (i8697, line 10), so it is a
+        # nondeductible expense for Schedule M-2.
+        open_items.append(f"Look-back interest of {joined23c:.2f} on line 23c isn't deductible: include it in "
+                          "Schedule M-2 line 5 (other reductions) with the other nondeductible expenses.")
     if page1_inputs.get("form4797_inputs") is not None:
         line7 = money(form4797(**page1_inputs["form4797_inputs"], pass_through=True)["lines"]["7"])
         if line7 != k["9"]:
@@ -507,8 +536,8 @@ def build(q, *, tax_year=2025):
     est = None
     if "form_2220" in q:
         # Line 25: "Estimated tax penalty ... Check if Form 2220 is attached" (2025 Form 1120-S). Form 2220
-        # line 1 is page 1 line 23c here: the excess net passive income tax (23a) and the built-in gains tax
-        # (23b); LIFO recapture and other line 23c taxes are refused by the page 1 chain.
+        # line 1 is the excess net passive income tax (23a) and the built-in gains tax (23b); look-back
+        # interest on line 23c isn't subject to the penalty (i8697, Estimated Tax Penalty).
         from taxora.form2220 import Form2220Error, compute as form2220
         given = q["form_2220"]
         filled = {"line_1_total_tax", "camt", "section_338_tax", "large_corporation", "s_corporation"}
@@ -517,7 +546,8 @@ def build(q, *, tax_year=2025):
                          "line 1 and the S corporation taxes come from page 1.",
                          "Remove " + ", ".join(sorted(filled)) + " from form_2220.")
         try:
-            est = form2220(dict(given, line_1_total_tax=f"{page1['23c']:.2f}", camt="0", section_338_tax="0",
+            est = form2220(dict(given, line_1_total_tax=f"{page1['23a'] + page1['23b']:.2f}", camt="0",
+                                section_338_tax="0",
                                 large_corporation=False,
                                 s_corporation={"built_in_gains_tax": f"{page1['23b']:.2f}",
                                                "excess_net_passive_income_tax": f"{page1['23a']:.2f}",
@@ -586,7 +616,7 @@ def build(q, *, tax_year=2025):
 
     if whole:
         k1 = _whole_dollar_k1s(k, page1, k1, owners, coded)
-    text = _print(name, ein, page1_inputs, k, m1_inputs, m2, sched_l, k1, holders, open_items, coded,
+    text = _print(name, ein, page1_inputs if joined23c is None else dict(page1_inputs, line23c_joined=f"{joined23c:.2f}"), k, m1_inputs, m2, sched_l, k1, holders, open_items, coded,
                   tax_year=tax_year)
     if extras is not None:
         notes_4562 = []
@@ -606,7 +636,7 @@ def build(q, *, tax_year=2025):
         "allocation_digest": digest(workpaper), "text": text, "sources": sources,
         "total_receipts": receipts,
         "form4562_amortization": extras, "form4797_part3": part3_4797, "form_8990": form8990,
-        "schedule_d": schedule_d, "schedule_m3": m3, "form_8996": form8996, "form3800_part3": part3_3800, "form_4136": fuel, "form_2220": est,
+        "schedule_d": schedule_d, "schedule_m3": m3, "form_8996": form8996, "form3800_part3": part3_3800, "form_4136": fuel, "form_2220": est, "form_8697": lookback, "form_8866": forecast,
         # 2025 i1120s line 17c: dividends from AE&P go on Form 1099-DIV, not on Schedule K-1.
         "form_1099_div_aep_dividends": k["17c"],
         "k1_box17_163j": _box17_163j(form8990, weights, owners),
