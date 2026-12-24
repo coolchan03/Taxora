@@ -10,7 +10,8 @@ Sources (pinned in data/ok-2025-sources-sha256.json): 511-Pkt-2025.pdf (form pag
   and the child credit only when military.
   Schedule A lines 5 and 6: at most $10,000 of government and other retirement income together for each person.
 Refused: unreviewed input, unknown status, both spouses' limits exceeded, itemized amounts without electing them, refund uses above the overpayment.
-Entered, not computed: Schedule A-C amounts, credits from other forms, the 511-EIC figure, delinquency penalty and interest, and estimated-tax
+Entered, not computed: Schedule A-C amounts, credits from other forms (Form 511-TX is figured when its states are given as
+other_states, state_ok_511tx), the 511-EIC figure, delinquency penalty and interest, and estimated-tax
 interest unless Form OW-8-P is given as ow8p (state_ok_ow8p).
 Donations (H) are entered as the line 36 total. Amended-return explanations (511-I / 511-NR-H) print blank.
 """
@@ -76,6 +77,17 @@ def _uet(p, l, ow8p, tax, credits, withholding, payments):
     l["40"] = l["ow8p"]["penalty"]
 
 
+def _other_states(p, l, other_states, line, agi, tax):
+    """The line for Form 511-TX, figured when its states are given."""
+    if not other_states:
+        return
+    from taxora.state_ok_511tx import compute_511tx
+    if l[line]:
+        raise ValueError(f"{p} line {line}: enter the credit or the Form 511-TX states, not both.")
+    l["511tx"] = compute_511tx(oklahoma_agi=agi, oklahoma_tax=tax, states=other_states)
+    l[line] = l["511tx"]["total"]
+
+
 def _finish(p, l, balance):
     """Lines 31 to 42, the same on both forms."""
     first = 21 if balance == "20" else 24
@@ -99,8 +111,9 @@ def _finish(p, l, balance):
        + _D + _F + "14b other taxes; 16 credit for tax paid to another state 511 tx; 17 other credits 511 cr; 19 use tax; 21 withholding; 22 estimated payments; "
        "23 extension payment; 24 low income property tax credit; 25 sales tax relief credit; 26 natural disaster credit; 27 form 578 credit; "
        "29 homeschool credit; 30 paid with original return; 32 earlier overpayment; 35 applied to 2026; 36 donations; 40 estimated tax interest; "
-       "41a delinquent penalty; 41b delinquent interest", signed="1 4", filing_status=REQUIRED, exemptions=1, itemize=False, ow8p=None)
-def compute_511(l, filing_status, exemptions, itemize, ow8p):
+       "41a delinquent penalty; 41b delinquent interest", signed="1 4", filing_status=REQUIRED, exemptions=1, itemize=False, ow8p=None,
+       other_states=None)
+def compute_511(l, filing_status, exemptions, itemize, ow8p, other_states):
     require_state_package("OK")
     p = "Oklahoma Form 511"
     if filing_status not in STATUSES:
@@ -125,6 +138,7 @@ def compute_511(l, filing_status, exemptions, itemize, ow8p):
     l["14a"] = tax_2025(filing_status, l["13"])
     l["14"] = l["14a"] + l["14b"]
     l["15"] = _child(l, l["1"], l["7"])
+    _other_states(p, l, other_states, "16", l["7"], l["14"])
     l["18"] = max(ZERO, l["14"] - l["15"] - l["16"] - l["17"])
     l["20"] = l["18"] + l["19"]
     l["28"] = _earned(l, l["1"], l["7"])
@@ -160,8 +174,8 @@ def _limits(p, l, people, joint, suffix):
        "19 credit for tax paid to another state 511 tx; 20 other credits 511 cr; 22 use tax; 24 withholding; 25 estimated payments; 26 extension payment; "
        "27 form 578 credit; 29 homeschool credit; 30 paid with original return; 32 earlier overpayment; 35 applied to 2026; 36 donations; "
        "40 estimated tax interest; 41a delinquent penalty; 41b delinquent interest", signed="1 2", filing_status=REQUIRED, residency="nonresident",
-       exemptions=1, itemize=False, nonresident_military=False, ow8p=None)
-def compute_511nr(l, filing_status, residency, exemptions, itemize, nonresident_military, ow8p):
+       exemptions=1, itemize=False, nonresident_military=False, ow8p=None, other_states=None)
+def compute_511nr(l, filing_status, residency, exemptions, itemize, nonresident_military, ow8p, other_states):
     require_state_package("OK")
     p = "Oklahoma Form 511-NR"
     if filing_status not in STATUSES:
@@ -188,6 +202,9 @@ def compute_511nr(l, filing_status, residency, exemptions, itemize, nonresident_
     l["16"] = max(ZERO, l["14"] - l["15"])
     l["17a"], l["17b"], l["17"] = l["6"], l["7"], _percent(l["6"], l["7"])
     l["18"] = whole(l["16"] * l["17"] / 100) + l["18r"]
+    if other_states and residency == "nonresident":
+        raise ValueError(f"{p} line 19: a nonresident does not qualify for the credit for tax paid to another state.")
+    _other_states(p, l, other_states, "19", l["6"], l["18"])
     l["21"] = max(ZERO, l["18"] - l["19"] - l["20"])
     l["23"] = l["21"] + l["22"]
     l["28"] = _earned(l, l["2"], l["6"])
@@ -245,4 +262,6 @@ ENTRY_TABLES = {**globals().get("ENTRY_TABLES", {}), "ow8p": _record(
     ("payments", "Estimated and later tax payments with their dates", _tuples(("date", "Date (YYYY-MM-DD)"), ("amount", "Amount"))),
     ("withheld", "Line 10a: tax withheld by each due date, if not equal", _COLS),
     ("annualized_installments", "Line 9: OW-8-P-SUP-I installments", _COLS),
-    ("return_filed_on", "Date the return was filed (YYYY-MM-DD), if before April 15, 2026"))}
+    ("return_filed_on", "Date the return was filed (YYYY-MM-DD), if before April 15, 2026")),
+    "other_states": _tuples(("state", "Other state"), ("personal_services", "Line 1: personal service income taxed by both"),
+                            ("other_state_income", "Other state's total income"), ("other_state_tax", "Other state's total tax (not withholding)"))}
