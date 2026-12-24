@@ -491,6 +491,20 @@
    "revision": "annual 2025",
    "bytes": 377700,
    "sha256": "b10fbb23ff4a053db197285497a00914c558e3ae0cdf5c956b7c0c7867376428"
+  },
+  {
+   "file": "i8804--2022.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i8804--2022.pdf",
+   "revision": "Rev. November 2022",
+   "bytes": 178174,
+   "sha256": "3ee8f92f4100e26ddfba6b29e17d5aa986969a656457199b50aa060c1825d0dd"
+  },
+  {
+   "file": "f8805--2019.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f8805--2019.pdf",
+   "revision": "Rev. November 2019",
+   "bytes": 96237,
+   "sha256": "14585483a539fc48dc021b086ef152cd769c6d5220f194a9c5af9c2278ccb318"
   }
  ]
 }

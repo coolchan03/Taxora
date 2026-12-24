@@ -259,8 +259,19 @@ from that text with tests.
       as given because the scenario doesn't show how it differs from box 1 (735,064); the K-1 box
       19A amounts in the scenario do not add up to Schedule K line 19a, so box 19A isn't checked;
       Schedules L and M-3 are not checked.
-    *Still open:* scenarios 1, 4, A and B (Schedule M-3, Forms 8825, 4562, 8882, K-2/K-3, 5471,
-    8865 and many K-1s). *Closes when:* each scenario has a test like scenario 2's.
+    - Scenario 1 (Sam Starling LLP, 27 K-1s): since 2026-12-24 `tests/test_form1065_ats_scenario1_m3.py`
+      checks its Schedule M-3 Part I and Parts II-III totals (lines 23, 24, 26 and Part III line 31)
+      through `form1065_m3_return.build`. The scenario leaves the line 21a reversal out (10,000 in line
+      21a column (a) and line 21g column (d), nothing in (b) or (c)); the instructions say to reverse
+      column (a) in column (b) or (c), so the test enters that reversal. Its Form 8825 (line 23 =
+      Schedule K line 2 = 203,125) is reproduced too; it left line 1(c) blank on an M-3 return, which
+      showed that `taxora/form8825.py` wrongly required a code (the instructions say "any applicable"
+      code), now a review note. Page 1 (line 23 = 80,681,403) and Form 4797 Part III are reproduced;
+      the scenario prints line 31 blank and line 32 10,000 for a 1245 gain that is all recapture,
+      though it carries 10,000 to line 13 as the arithmetic gives (line 31 10,000, line 32 0). Scenario 4 (110 pages) was
+      found at irs-pdf/irs-wi as ty25-f1065-ats-scenario04.pdf; A and B were not found.
+    *Still open:* the rest of scenario 1 (Forms 4562 and 8882, Schedule L, the K-1s) and scenario 4.
+    *Closes when:* each scenario has a test like scenario 2's.
 28. **Whole dollars: printed return done, e-file and one statement open.** Setting
     `"whole_dollars": true` on the return input prints every amount on the Form 1065 PDF and K-1s
     in whole dollars, rounded half up from the cents total as i1065 "Rounding Off to Whole
@@ -873,7 +884,7 @@ E-14. **Form 706-GS(D)** (`taxora/form706_gs_d.py`): lines 3-10a built. Line 4 p
 E-15. **Form 1041-QFT** (`taxora/form1041qft.py`): Part II built. Schedule D (Form 1041) tax and Form 8960 NIIT are reviewed entries; additional line 16 taxes and printing not built.
 E-16. **Form 1041-N** (`taxora/form1041n.py`): page 1, Schedule D, carryover worksheet and Schedule K tiers built. Not built: Schedule D transaction rows, the 1250 and 28% worksheets (their sum is entered), Part III, printing. The instructions give no rule for sharing a tier among several beneficiaries, so a reviewed split is required there; the ANC's earnings and profits and prior undistributed tier I are reviewed inputs.
 E-17. **Form 1041-T** (`taxora/form1041t.py`): allocation lines 1-4 built and fed into `form1041_return` (`q["form1041t"]`: Schedule G line 11, Schedule B line 10, K-1 other amounts and box 13A; a decedent's estate only in its final year). Not built: the 65-day filing deadline check in the return, printing.
-E-18. **Form 8804 2025 pins** (2026-12-22): f8804--2025.pdf and f8804sa--2025.pdf are now served at irs-prior and pinned; this closes the draft-caption caveat for Form 8804 Part III. Still missing: i8804--2025, f8813--2025, f8805--2025 (all 404 at irs-prior on 2026-12-22), so the 1446 rules taken from the 12/2026 instructions stay unconfirmed for 2025. Line 3c is not counted.
+E-18. **Form 8804 2025 pins** (2026-12-22): f8804--2025.pdf and f8804sa--2025.pdf are now served at irs-prior and pinned; this closes the draft-caption caveat for Form 8804 Part III. Still missing: i8804--2025, f8813--2025, f8805--2025 (all 404 at irs-prior on 2026-12-22), so the 1446 rules taken from the 12/2026 instructions stay unconfirmed for 2025. Update 2026-12-24: the Rev. November 2022 instructions (i8804--2022.pdf) and Form 8805 Rev. November 2019 (f8805--2019.pdf, the last revision before Rev. December 2026 in the irs-prior archive) were found and added to the niche manifest; the Form 8804 rules in `taxora/form8804.py` read the same in the 2022 and 2026 instructions, so only a 2025-only change could differ. Form 8805 printing (UI) still uses the 2026 revision. Line 3c is not counted.
 F990-17. **Schedule J (Form 990)** (`taxora/form990_schedule_j.py`): Parts I, II and III built from Rev. December 2024, confirmed 2026-12-22 as the revision governing tax year 2025 (its Part IV line 23 reference matches f990--2025.pdf; the Rev. December 2026 files cite line 24). Not built: who must be listed, the judgment behind each Part I answer, printing.
 F990-18. **Schedule L (Form 990)** (`taxora/form990_schedule_l.py`): Part I lines 2-3, Parts II, III and IV built from Rev. December 2024, confirmed 2026-12-22 as the revision governing tax year 2025. Not built: Part I line 1 rows, Part II columns (c), (g)-(i), who is an interested person, the exceptions that need judgment (charitable class, bank deposits, dues, publicly traded companies, Part VII compensation), section 4958 tax, Part V, printing.
 F990-21. **Schedule R (Form 990)** (`taxora/form990_schedule_r.py`): Parts I-VI built from Rev. December 2024 (f990sr--2025.pdf is only a placeholder). Who is a related organization or controlled entity is a reviewed input. Not built: Part VII, printing.

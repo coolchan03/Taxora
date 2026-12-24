@@ -13,7 +13,12 @@ Sources (read 2026-12-14):
   penalty; 9 = 5f + 8; 10 balance due; 11 overpayment; 12 the part of line 11 allocated to partners
   on Forms 8805; 13 = 11 - 12; 14a the part of line 13 to be refunded; 15 = 13 - 14a credited to
   next year. The 2025 instructions are not served (404), so the rules below come from the 12/2026
-  instructions and stay unconfirmed for 2025.
+  instructions; on 2026-12-24 they were also found word for word in the Rev. November 2022
+  instructions (irs-prior i8804--2022.pdf, SHA-256 3ee8f92f...d0dd, in the niche manifest): 21% and
+  37% with preferential rates only where the partner would get them, a PTP at 37%/21% without
+  preferential rates, no negative entries on lines 4a, 4e, 4i, 4m and 4q, the 1.1446-6(c)(1)(ii)
+  certificate leaving a partner's ECTI out of line 4, and Form 8805 line 10's reductions. Since the
+  revisions on either side of 2025 agree, the 2025 text very likely does too.
 - Instructions for Forms 8804, 8805 and 8813 (Revised 12/2026, irs.gov/instructions/i8804): 21% for
   corporate partners; 37% generally for non-corporate partners, with the preferential rates only for
   income the partner would get a preferential rate on (Regulations 1.1446-3(a)(2)); a publicly traded

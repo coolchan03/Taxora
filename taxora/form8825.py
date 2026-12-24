@@ -13,7 +13,8 @@ Sources (read 2026-12-14):
   against the final printed form.
 - Instructions for Form 8825 and Schedule A (Rev. December 2025), irs.gov/pub/irs-prior/
   i8825--2025.pdf: property type codes 1-8 (8 "Other" needs a description); column (c) codes A-I
-  with E reserved, required only for a filer with a Schedule M-3 filing requirement; such a filer
+  with E reserved, only for a filer with a Schedule M-3 filing requirement and only where a code
+  applies ("provide any applicable other information"; blank otherwise, with a review note); such a filer
   totals Schedule A (Form 8825) for each property on line 17; lines 1-19 per property, four
   properties to a page, lines 20a-23 once on page 1; line 8 interest may be limited (Form 8990);
   line 14 may need Form 4562; with more than one rental real estate activity for passive activity
@@ -130,9 +131,10 @@ def calculate(q, expected_digest):
                 "Form 8825 line 1(c) is code A through I.",
                 "Enter a code from A through I.")
         if m3 and code_c is None:
-            raise guided("Form 8825", "Line 1(c)",
-                "Form 8825 line 1(c) is required for a filer with a Schedule M-3 filing requirement.",
-                "Enter the line 1(c) code for this property.")
+            # i8825 (2025), column (c): "provide any applicable other information outlined by the following
+            # codes", so it stays blank when no code applies (IRS ATS 1065 scenario 1 leaves it blank).
+            review.append(f"Property {p['property_id']}: line 1(c) is blank; confirm that no other-information "
+                          "code A-I applies (Schedule M-3 filer).")
         fair, personal = _days(p["fair_rental_days"], "fair rental days"), _days(p["personal_use_days"],
                                                                                  "personal-use days")
         if fair + personal > 366:

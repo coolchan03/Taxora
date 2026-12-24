@@ -70,10 +70,9 @@ class Form8825(unittest.TestCase):
         bad["schedule_a"][1]["amount"] = "150.00"
         with self.assertRaises(WorkpaperError):
             run(q([bad], m3=True))
-        bad = copy.deepcopy(p)
-        bad["other_information_code"] = None
-        with self.assertRaises(WorkpaperError):
-            run(q([bad], m3=True))
+        blank = copy.deepcopy(p)
+        blank["other_information_code"] = None   # column (c) only where a code applies (i8825, column (c))
+        self.assertTrue(any("line 1(c) is blank" in r for r in run(q([blank], m3=True))["review"]))
         with self.assertRaises(WorkpaperError):  # Schedule A only with an M-3 requirement
             run(q([p], m3=False))
 
