@@ -16,14 +16,15 @@ Rules", lines 1a-1c and 11-28.
   pre-2018 NOLs) (insurance companies other than life: no 80% limit), and never more than line 13;
   15 = 13 - 14; 16 = 21% of line 15 (the corporate rate for the 2018-2024 years figured here);
   19 = 16 + 17 + 18; line 20 is the general business credit, up to the year's credit limit
-  (Form 3800: net income tax less the greater of the tentative minimum tax or 25% of net regular tax
-  liability over $25,000) from the credits the year already had plus any carried back to it; 22 = 20 +
+  (Form 3800 Part II for a corporation: net income tax less 25% of net income tax over $25,000;
+  the tentative minimum tax line is -0- for corporations) from the credits the year already had
+  plus any carried back to it; 22 = 20 +
   21; 23 = 19 - 22; 26 = 23 + 24 + 25; 27 = each "after" line 26; 28 = before line 26 less line 27.
   A credit the carryback releases (line 20 after below line 20 before) is reported, since it can be
   carried back 1 year (i1139 line 20, "Released general business credits").
 Entered: lines 17, 18, 21, 24 and 25 after carryback (their own forms refigure them), the year's
-capital gain net income, its pre-2018 / post-2017 NOL split, section 250 deduction, tentative minimum
-tax and the general business credit available before the carryback.
+capital gain net income, its pre-2018 / post-2017 NOL split, section 250 deduction, other line 16 tax
+and the general business credit available before the carryback.
 Line 11 here is the year's taxable income before the NOL deduction (line 14 holds that deduction).
 Refused: years beginning before 2018 (graduated or blended corporate rates), more years than the carryback period, a
 "before" column whose arithmetic doesn't hold, a general business credit carryback to any year but
@@ -39,7 +40,7 @@ RATE = Decimal("0.21")
 BEFORE = ("11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26")
 AFTER_ENTERED = ("17", "18", "21", "24", "25")
 YEAR_KEYS = {"year_ended", "begins_after_2020", "before", "after", "capital_gain_net_income",
-             "pre2018_nol_deduction", "section250_deduction", "tentative_minimum_tax", "gbc_available"}
+             "pre2018_nol_deduction", "section250_deduction", "line16_other", "gbc_available"}
 
 
 def _amt(label, value, *, signed=False):
@@ -63,10 +64,11 @@ def _check_before(b, label):
             raise ValueError(f"Form 1139 {label} before carryback: line {line} ({b[line]}) should be {expected}.")
 
 
-def _credit_limit(line16, line17, line21, tmt):
-    net_regular = max(line16 - line21, ZERO)
-    net_income_tax = net_regular + line17
-    floor = max(tmt, _c(max(net_regular - Decimal("25000"), ZERO) * Decimal("0.25")))
+def _credit_limit(line16, line17, line21):
+    # Form 3800 Part II: line 11 net income tax; line 13 is 25% of line 11 (for corporations) over
+    # $25,000; line 14 (tentative minimum tax) is -0- for corporations.
+    net_income_tax = max(line16 + line17 - line21, ZERO)
+    floor = _c(max(net_income_tax - Decimal("25000"), ZERO) * Decimal("0.25"))
     return max(net_income_tax - floor, ZERO)
 
 
@@ -76,7 +78,8 @@ def form1139(*, nol_carryback="0", nol_kind=None, capital_loss_carryback="0", gb
     carried back). years: the carryback years, earliest first (columns (a)-(b), (c)-(d), (e)-(f)), each
     {"year_ended", "begins_after_2020": bool, "before": {lines 11-26}, "after": {17, 18, 21, 24, 25},
     "capital_gain_net_income", "pre2018_nol_deduction" (the part of line 14 before carryback from
-    pre-2018 NOLs), "section250_deduction", "tentative_minimum_tax", "gbc_available" (general business
+    pre-2018 NOLs), "section250_deduction", "line16_other" (tax on line 16 besides the 21%, such as
+    section 1291 deferred tax), "gbc_available" (general business
     credit available for the year before this carryback, its Form 3800)}."""
     if reviewed is not True:
         raise ValueError("Form 1139 requires an explicitly reviewed input set.")
@@ -89,11 +92,12 @@ def form1139(*, nol_carryback="0", nol_kind=None, capital_loss_carryback="0", gb
     period = max([2 if nol else 0, 3 if cap else 0, 1 if gbc else 0])
     if not isinstance(years, list) or not years or len(years) > period:
         raise ValueError(f"Form 1139 needs 1 to {period} carryback years, earliest first.")
-    if nol and len(years) > 2 or gbc and not cap and not nol and len(years) != 1:
+    if nol and not cap and len(years) > 2 or gbc and not cap and not nol and len(years) != 1:
         raise ValueError("Form 1139: an NOL goes back 2 years and a general business credit 1 year.")
-    if gbc and (nol or cap) and len(years) != (2 if nol else 3):
-        raise ValueError("Form 1139: with a general business credit carried back too, give every year of the loss's "
-                         "carryback period, so the last column is the 1st preceding year.")
+    if sum(1 for x in (nol, cap, gbc) if x) > 1 and len(years) != period:
+        raise ValueError("Form 1139: with more than one kind of carryback, give every year of the longest carryback "
+                         "period, earliest first, so each kind lands in its own years.")
+    nol_start = len(years) - 2 if cap and nol else 0
     left_nol, left_cap = nol, cap
     cols = []
     for i, y in enumerate(years):
@@ -136,19 +140,25 @@ def form1139(*, nol_carryback="0", nol_kind=None, capital_loss_carryback="0", gb
             post_cap = a["13"] - pre_after
         post_cap = max(min(post_cap, a["13"] - pre_after), ZERO)
         post_existing = min(post_before, post_cap)
-        used_nol = min(left_nol, post_cap - post_existing)
+        used_nol = min(left_nol, post_cap - post_existing) if i >= nol_start else ZERO
         left_nol -= used_nol
         a["14"] = pre_after + post_existing + used_nol
         a["15"] = a["13"] - a["14"]
-        a["16"] = _c(max(a["15"], ZERO) * RATE)
+        # Line 16 other: tax the instructions put on line 16 besides the 21% (e.g. section 1291 deferred
+        # tax), unchanged by the carryback.
+        other16 = _amt(f"{label} line 16 other tax", y["line16_other"])
+        if b["16"] != _c(max(b["15"], ZERO) * RATE) + other16:
+            raise ValueError(f"Form 1139 {label}: line 16 before carryback should be 21% of line 15 plus "
+                             f"line16_other ({_c(max(b['15'], ZERO) * RATE) + other16}).")
+        a["16"] = _c(max(a["15"], ZERO) * RATE) + other16
         for k in AFTER_ENTERED:
             a[k] = _amt(f"{label} after carryback line {k}", a_in[k])
         a["19"] = a["16"] + a["17"] + a["18"]
-        limit = _credit_limit(a["16"], a["17"], a["21"], _amt(f"{label} tentative minimum tax",
-                                                               y["tentative_minimum_tax"]))
+        limit = _credit_limit(a["16"], a["17"], a["21"])
         available = _amt(f"{label} general business credit available", y["gbc_available"])
-        if b["20"] > available:
-            raise ValueError(f"Form 1139 {label}: line 20 before carryback can't be more than the credit available.")
+        if b["20"] != min(available, _credit_limit(b["16"], b["17"], b["21"])):
+            raise ValueError(f"Form 1139 {label}: line 20 before carryback should be the credit available within "
+                             f"the year's Form 3800 limit ({min(available, _credit_limit(b['16'], b['17'], b['21']))}).")
         to_year = ZERO
         if gbc and i == len(years) - 1:
             to_year = gbc

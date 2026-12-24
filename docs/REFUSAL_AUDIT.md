@@ -18,15 +18,15 @@ but a message with no form or line cannot jump to the field that fixes it.
 
 | Measure | Before pass | Now | Change |
 |---|---:|---:|---:|
-| Plain `ValueError` refusals | 2,464 | 4,034 | +1570 |
-| - names a form and a line | 534 | 711 | +177 |
+| Plain `ValueError` refusals | 2,464 | 4,035 | +1571 |
+| - names a form and a line | 534 | 712 | +178 |
 | - names a form only | 685 | 692 | +7 |
 | - names no location | 1,235 | 2,615 | +1380 |
 | - message not readable (dynamic) | 10 | 16 | +6 |
 | Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,693 | +2554 |
 | Other custom `*Error` classes | 2,247 | 1,089 | -1158 |
 | Plain messages with a fix hint | 465 | 499 | +34 |
-| All refusal sites | 4,850 | 7,816 | +2966 |
+| All refusal sites | 4,850 | 7,817 | +2967 |
 
 Modules scanned: **741**. Modules with at least one refusal: **706**. Modules with plain refusals and no structured diagnostic yet: **415**. Modules that import `diagnostics`: **120**.
 
@@ -135,7 +135,7 @@ Top 25 by plain refusal count:
 
 - **Add the line where only the form is named:** 692 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
 - **Add the form and line where neither is named:** 2,615 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
-- **Add a fix hint where the message already names form and line:** 711 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
+- **Add a fix hint where the message already names form and line:** 712 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
 - **Check the other custom `*Error` classes:** 1,089 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
 - **Keep the baseline honest:** update `BASELINE` in `scripts/audit_refusals.py` only when starting a new pass; the `Change` column then shows that pass's progress.
 
