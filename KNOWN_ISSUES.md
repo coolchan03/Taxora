@@ -746,41 +746,23 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     of $50 million or more and no Form 8916-A, an open item asks for it. IRS ATS 1120-S scenario 7's
     Parts II and III check; its Part I lines add to -1,859,214,992 but it prints -1,859,214,922 on line 8
     and -1,860,100,750 on Schedule M-3 line 15, so Part I isn't checked against it.
-    (v) Tax year 2024 for Forms 1065 and 1120-S: the inputs added for 2025 (Schedule M-3, Forms 8916-A,
-    8996, 8804, 8990, 8697, 8866, 4255, 2220, 4136, 3800 Part III, the AAR, Schedules K-2/K-3, Form
-    8825, Schedule D and the AMT asset list) are refused for 2024 until each is checked against its
-    2024 form. The 2024 Schedules K-2/K-3 (Form 1065) differ from 2025's only in Part IV line 3 (one
-    reserved line, 3a/3b in 2025), Part X lines 15, 16 and 19 (reserved in 2024) and line 20's caption,
-    and the new item D box, compared 2026-12-24. Done 2026-12-24 for Form 1065: the 2024 Schedules K-2/K-3
-    and the 2024 domestic filing exception are open (`_k2_2024_lines` refuses the reserved lines and
-    Part III Section 5 column (b), which takes no amounts in 2024; the exception uses the 2024 partner
-    kinds and K-3 due date). The 1120-S Schedules K-2/K-3 and their filing exception are open for 2024 too
-    (f1120sk2/sk3--2024 have the 2025 lines without the Amended box; i1120s23--2024 has no small S
-    corporation exception and gives a late requester Schedule K-3 by the later of the filing date and 1
-    month). Schedule M-3 (Form 1065 Rev. December 2021 with Rev. November 2023 instructions; Form 1120-S Rev.
-    December 2019), Form 8916-A (Rev. November 2019) and Form 8996 (Rev. December 2021) are the same revisions
-    for 2024, so they are open for 2024 too. Schedule D (Forms 1065 and 1120-S) is open for 2024: the 2024
-    forms and instructions have the same lines and arithmetic, with Form 8949 boxes A-F only. Form 8825 for
-    2024 uses the Rev. November 2018 form (`form8825._calculate_2018`: lines 2-17 per property, eight to a
-    form, 18a-21; line 15 "Other" must be listed), joined to both returns by its line 21. The partnership
-    self-employment worksheet is the same in the 2024 i1065, so it is open for 2024 too, and so are the Form
-    4562 "not required" answers (the Form 4562 workpaper is still 2025-only). Forms 8697 and 8866 are open
-    for 2024 with their Rev. November 2018 forms (same lines and arithmetic, no direct deposit lines), and
-    Form 4255 Part II with its Rev. December 2024 form (same Sections B-D; no lines 18-20, and the hydrogen
-    emissions tier is Worksheet 3, so `part_iii` stays 2025-only). Form 8804 (Rev. November 2022) is open for
-    2024: the same Part III lines and rates, with the refund on line 14; its Schedule A penalty is entered.
-    Form 8990 (Rev. December 2022) is open for 2024 on both returns: line 11 is reserved (no depreciation,
-    amortization or depletion add-back) and the small business test is $30 million. The AAR imputed
-    underpayment on Form 1065 line 26 is open for 2024 (the same line and instructions in 2024), and so is
-    the AMT asset list for the post-1986 depreciation adjustment (the 2024 line 17a / 15a text is the same).
-    The Form 1065 Form 4562 workpaper (`corporate_4562.prepare(tax_year=2024)`) uses the 2024 section 179
-    limits and 60% special allowance; Part V listed property is still 2025-only. Still refused for 2024 (annual
-    forms or changed rules to compare first): the 1065 header print (a print item).
-    Schedule A (Form 8804) Parts IV-VII figure 2024 too (8% over 366 days for 2024 quarters). Form 4562 Part V (listed property) is open for 2024 with the
-    Rev. Proc. 2024-13 limits, Form 2220 (1120-S line 25) with its 2024 dates and rates, and Form 4136 (1120-S
-    line 24c) by its own 2024 module (taxora/form4136_2024.py: no line 10d SAF mixtures, no printing). Form 3800 Part III (same
-    Part III lines in 2024; 2025 adds item B), the line 27 statement and Form 4562 Part VI amortization are
-    open for 2024.
+    (v) Tax year 2024 for Forms 1065 and 1120-S (status 2026-12-24): every return input built for 2025 was
+    compared with its 2024 form and instructions, and all are open for 2024 except the Form 1065 header
+    print (a print item). Where the 2024 text differs, the 2024 version follows it:
+    - Schedules K-2/K-3 (Form 1065): Part IV line 3, Part X lines 15, 16 and 19 and Part III Section 5
+      column (b) take no 2024 amounts (`_k2_2024_lines`); the 2024 domestic filing exception uses the 2024
+      partner kinds and K-3 due date. Form 1120-S: no small S corporation exception in 2024, and a late
+      requester gets Schedule K-3 by the later of the filing date and 1 month.
+    - Same revision or same lines in 2024: Schedule M-3 (both), Forms 8916-A and 8996, Schedule D (Form
+      8949 boxes A-F only), the self-employment worksheet, the AAR line 26, the AMT asset list, Form 3800
+      Part III (2025 adds item B), Form 1065 line 27 and Form 4562 Part VI amortization.
+    - Earlier revisions: Form 8825 Rev. November 2018 (`form8825._calculate_2018`), Forms 8697 and 8866
+      Rev. November 2018, Form 4255 Part II Rev. December 2024 (`part_iii` stays 2025-only), Form 8804 Rev.
+      November 2022 (refund on line 14), Form 8990 Rev. December 2022 (line 11 reserved; $30 million test).
+    - Annual forms with 2024 figures: Form 4562 (2024 section 179 limits, 60% allowance; Part V with the
+      Rev. Proc. 2024-13 limits), Form 2220 and Schedule A (Form 8804) (8% over 366 days for 2024
+      quarters, 7% from 2025), and Form 4136 by its own module (`taxora/form4136_2024.py`; line 10d SAF
+      mixtures and printing not built).
     (w) Form 2553 (`taxora/form2553.py`): the filing deadline (2 months and 15 days, as the
     instructions count it), the late-election window (3 years and 75 days), who must consent (item E),
     the natural business year 25-percent test and the ownership tax year (Rev. Proc. 2006-46, sections
