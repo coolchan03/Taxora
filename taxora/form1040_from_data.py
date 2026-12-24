@@ -64,8 +64,10 @@ The Schedule 8812 `business_profit` input stays entered by the preparer.
 `overrides` keeps hand entry where the chain always had it (lines 13a, 16, 19, 27a, 28, 29): the
 entered amount replaces the figured one from that step on, and both are reported. Not built here, so
 refused rather than guessed: Schedule 1 line 8a NOL deduction (enter the reviewed amount, or use
-chain's nol route), Form 4952 investment interest election, Form 8615 / 8814 child's tax, Schedule J,
-Form 4972, Form 2555, and the AMT foreign tax credit (Form 6251 line 8). Calculation only.
+chain's nol route), Schedule J (pass its line 23 as the line 16 override), Form 2555, and the AMT foreign tax credit (Form 6251 line 8). Forms 8814
+(child_income), 8615 (kiddie_tax, ordinary tax route only), 4972 (lump_sum) and the Form 4952 line
+4g election (form4952, through the Schedule D Tax Worksheet) are wired for 2025.
+Calculation only.
 """
 from taxora.individual_payroll import WorkpaperError, cents, usd
 from taxora import unsupported_forms
@@ -82,6 +84,11 @@ from taxora.schedule_d_tax_worksheet import schedule_d_tax
 from taxora.form8995a import form8995a
 from taxora.amt_6251 import amt_2025, amt_2024, amt_2026
 from taxora.form8863 import form8863
+from taxora.form4972 import figure as form4972_figure
+from taxora.form8615_kiddie_tax import kiddie_tax as form8615_kiddie_tax
+from taxora.form8814_child_income import election as form8814_election
+from taxora.schedule_h_2025 import schedule_h
+from taxora.schedule_r_2025 import schedule_r
 from taxora.eic_2024 import ATTESTATIONS as EIC_2024_ATTESTATIONS, earned_income_credit as eic_2024_credit
 from taxora.eic_2026 import earned_income_credit as eic_2026_credit
 from taxora.schedule_eic_2025 import eic_with_schedule
@@ -129,8 +136,29 @@ def _keys(name, given, allowed):
 def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None, schedule_a=None, schedule1=None,
                        schedule2=None, schedule3=None, capital=None, hsa=(), qbi=None, amt=None,
                        education=None, child_credits=None, eic=None, overrides=None, schedule_c=None,
-                       schedule_se=None, schedule3a=None, tax_year=2025):
+                       schedule_se=None, schedule3a=None, elderly_disabled=None, household=None,
+                       child_income=None, lump_sum=None, kiddie_tax=None, form4952=None,
+                       dual_status=False, tax_year=2025):
     _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
+    # Dual-status return (resident at the end of the year; Pub. 519 2025 chapter 6, Form 1040
+    # line 12c): no standard deduction, no joint return or head of household, and no EIC,
+    # education credits or credit for the elderly or disabled. The nonresident period's income that
+    # isn't effectively connected goes on the attached statement (Form 1040-NR); its 30% tax isn't
+    # placed on this return here.
+    _need(type(dual_status) is bool, "dual_status is True or False.")
+    if dual_status:
+        _need(filing_status not in ("mfj", "hoh"),
+              "A dual-status alien can't file a joint return or as head of household (Pub. 519 chapter 6).")
+        _need(itemized or _c(str((lines if type(lines) is dict else {}).get("12e", "0"))) == 0,
+              "A dual-status alien's standard deduction is zero (line 12c); itemize or enter 0 on line 12e.")
+        _need(eic is None and education is None and elderly_disabled is None,
+              "A dual-status alien can't claim the EIC, education credits or the credit for the elderly "
+              "or disabled (Pub. 519 chapter 6).")
+        _s3 = schedule3 or {}
+        _need(not _c(str((overrides or {}).get("27a", "0")), True) and not _c(str(_s3.get("3", "0")), True)
+              and not _c(str(_s3.get("6d", "0")), True),
+              "A dual-status alien can't claim the EIC, education credits or the credit for the elderly "
+              "or disabled (Pub. 519 chapter 6).")
     _need(type(itemized) is bool, "Say whether the return itemizes (itemized True or False).")
     _need(type(tax_year) is int and tax_year in (2024, 2025, 2026), "Tax year must be 2024, 2025 or 2026.")
     _need(schedule3a is None or tax_year == 2026, "Schedule 3-A is a 2026 schedule; leave schedule3a out.")
@@ -174,6 +202,23 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             return _c(ov[line])
         return figured
 
+    # Form 8814 (parents' election for a child's interest and dividends, i8814 2025): line 9 goes on
+    # lines 3a and 3b, line 10 on Schedule D line 13 (or line 7a without Schedule D), line 12 on
+    # Schedule 1 line 8z and line 15 on line 16 (box 1).
+    child_l10 = child_l12 = child_l15 = 0
+    if child_income is not None:
+        _need(tax_year == 2025, "Form 8814 is wired for 2025 only.")
+        _need(type(child_income) is dict, "child_income must be a mapping of Form 8814 entries.")
+        try:
+            f8814 = form8814_election(**child_income)
+        except (TypeError, ValueError) as exc:
+            raise FromDataError(f"Form 8814: {exc}") from None
+        child_l9 = _c(str(f8814.get("line9", "0")))
+        child_l10 = _c(str(f8814.get("line10", "0")))
+        child_l12, child_l15 = _c(str(f8814["line12"])), _c(str(f8814["line15"]))
+        entered["3a"] = usd(_c(entered["3a"]) + child_l9)
+        entered["3b"] = usd(_c(entered["3b"]) + child_l9)
+        trace["form8814"] = f8814
     qdiv = _c(entered["3a"])
     _need(qdiv <= _c(entered["3b"]), "Qualified dividends (line 3a) can't be more than line 3b.")
 
@@ -182,6 +227,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     part1 = dict(s1in.get("part1") or {})
     part2 = dict(s1in.get("part2") or {})
     s1_options = dict(s1in.get("options") or {})
+    if child_l12:
+        part1["8z"] = usd(_c(part1.get("8z", "0"), True) + child_l12)
     form_year = 2024 if tax_year == 2024 else 2025  # 2026 passes only leaf lines
     if tax_year == 2026:
         extra = set(s1_options) - {"se_line13"}
@@ -276,6 +323,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         sd_in = _keys("capital.schedule_d", cap["schedule_d"],
                       ("rows", "line1a", "line5", "line8a", "line12", "line13", "carryover", "prior_year",
                        "rate_28", "section_1250"))
+        if child_l10:
+            sd_in = dict(sd_in, line13=usd(_c(sd_in.get("line13", "0"), True) + child_l10))
         for name, results in (("form8824", cap.get("form8824") or ()),
                               ("form4684_b", [cap["form4684_b"]] if cap.get("form4684_b") is not None else [])):
             _need(all(type(r) is dict and r.get("tax_year", 2025) == tax_year for r in results),
@@ -327,7 +376,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         sd18, sd19 = _c(sd["lines"].get("18", "0")), _c(sd["lines"].get("19", "0"))
         netcg = max(0, min(sd15, sd16)) if sd15 > 0 and sd16 > 0 else 0
     else:
-        line7a = _c(entered.get("7a", "0"), True)
+        line7a = _c(entered.get("7a", "0"), True) + child_l10
         _need(line7a >= 0, "A capital loss on line 7a needs Schedule D; give capital.")
         sd15 = sd16 = sd18 = sd19 = 0
         netcg = line7a                      # capital gain distributions reported without Schedule D
@@ -399,9 +448,26 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     line14 = l12e + line13a + l13b
     line15 = max(0, agi - line14)
 
-    # 5. Regular tax, line 16.
+    # 5. Regular tax, line 16. A Form 4952 line 4g election sends line 16 to the Schedule D Tax
+    # Worksheet (its lines 3 and 4 take Form 4952 lines 4g and 4e; 2025 Form 1040 Line 16).
     sdtw = None
-    if sd18 or sd19:
+    f4952_4g = f4952_4e = 0
+    if form4952 is not None:
+        _need(tax_year == 2025, "The Form 4952 election is wired for 2025 only.")
+        _need(type(form4952) is dict and "4g" in form4952 and "4e" in form4952,
+              "form4952 must be a taxora.form4952.investment_interest result (lines 4e and 4g).")
+        f4952_4g, f4952_4e = _c(str(form4952["4g"])), _c(str(form4952["4e"]))
+        _need(not (f4952_4g and capital is None and line7a > 0),
+              "A Form 4952 election with capital gain distributions needs Schedule D; give capital.")
+        trace["form4952"] = form4952
+    if f4952_4g:
+        method = "schedule_d_tax_worksheet"
+        if line15 > 0:
+            tax16, sdtw = schedule_d_tax(line15, qdiv, sd15, sd16, sd18, sd19, filing_status,
+                                         f4952_4g=f4952_4g, f4952_4e=f4952_4e, tax_year=tax_year)
+        else:
+            tax16 = 0
+    elif sd18 or sd19:
         method = "schedule_d_tax_worksheet"
         if line15 > 0:
             tax16, sdtw = schedule_d_tax(line15, qdiv, sd15, sd16, sd18, sd19, filing_status, tax_year=tax_year)
@@ -416,8 +482,34 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         tax16, _ = ordinary_tax(line15, filing_status, tax_year)
     if sdtw is not None:
         trace["schedule_d_tax_worksheet"] = sdtw
+    if kiddie_tax is not None:
+        # Form 8615 line 18 is the child's line 16 tax (i8615 2025); its worksheet routes aren't built.
+        _need(tax_year == 2025, "Form 8615 is wired for 2025 only.")
+        _need(type(kiddie_tax) is dict, "kiddie_tax must be a mapping of Form 8615 entries.")
+        _need(method == "tax_table_or_tax_computation_worksheet",
+              "Form 8615 with qualified dividends or capital gain needs its worksheet routes, "
+              "which aren't built; refused.")
+        _need(not ({"child_taxable_income", "child_status"} & set(kiddie_tax)),
+              "Form 8615 line 4 and the child's status come from this return; don't enter them.")
+        try:
+            f8615 = form8615_kiddie_tax(child_taxable_income=usd(line15), child_status=filing_status,
+                                        **kiddie_tax)
+        except (TypeError, ValueError) as exc:
+            raise FromDataError(f"Form 8615: {exc}") from None
+        trace["form8615"] = f8615
+        if f8615.get("line18") is not None:
+            tax16 = _c(str(f8615["line18"]))
+            method = "form_8615"
+    lump = 0
+    if lump_sum is not None:
+        # Form 4972 line 30 is added to line 16 (box 3).
+        _need(tax_year == 2025, "Form 4972 is wired for 2025 only here.")
+        _need(type(lump_sum) is dict, "lump_sum must be a mapping of Form 4972 entries.")
+        f4972 = form4972_figure(tax_year=2025, **lump_sum)
+        lump = _c(str(f4972["lines"]["30"]))
+        trace["form4972"] = f4972
     trace["line16_method"] = method
-    line16 = override("16", tax16)
+    line16 = override("16", tax16 + child_l15 + lump)
 
     # 6. Form 6251.
     _need(schedule2 is None or type(schedule2) is dict, "schedule2 must be a mapping of line to amount.")
@@ -454,7 +546,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         part3 = a.get("part3_inputs") if a.get("part3_inputs") is not None else derive_part3()
         s2_1z = sum(_c(s2_in.get(k, "0")) for k in ("1a", "1b", "1c", "1d", "1e", "1f", "1y"))
         line10_6251 = max(0, line16 + s2_1z - _c(s3_in.get("1", "0")))
-        salt = sched_line7 if itemized else entered["12e"]
+        salt = usd(sched_line7) if itemized else entered["12e"]
         salt_text = salt if type(salt) is str else usd(salt)
         taxes_2a = a.get("taxes_line2a", salt_text)
         _need(_c(taxes_2a) == _c(salt_text), "Form 6251 line 2a must equal Schedule A line 7 when "
@@ -491,7 +583,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     if tax_year == 2025:
         s2_1z = sum(_c(s2_in.get(k, "0")) for k in ("1a", "1b", "1c", "1d", "1e", "1f", "1y"))
         line10_6251 = max(0, line16 + s2_1z - _c(s3_in.get("1", "0")))
-        salt = sched_line7 if itemized else entered["12e"]
+        salt = usd(sched_line7) if itemized else entered["12e"]
         refund = usd(_c(part1.get("1", "0")) + _c(a.get("refund_in_line_8z", "0")))
         figured_amt = amt_2025(filing_status=filing_status, agi=usd(agi), line14=usd(line14),
                                sch1a37=a.get("schedule1a_line37", "0"), salt_addback=salt, refund=refund,
@@ -512,7 +604,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         _need(0 <= line43 <= min(l13b, 1_200_000),
               "amt['schedule1a_line43'] can't exceed the Schedule 1-A total or $12,000.")
         line10_6251 = max(0, line16)  # Schedule 2 line 1z and Schedule 3 line 1 are refused for 2026.
-        salt = sched_line7 if itemized else entered["12e"]
+        salt = usd(sched_line7) if itemized else entered["12e"]
         salt_text = salt if type(salt) is str else usd(salt)
         refund = usd(_c(part1.get("1", "0")) + _c(a.get("refund_in_line_8z", "0")))
         figured_amt = amt_2026(filing_status=filing_status, agi=usd(agi), line14=usd(line14),
@@ -527,11 +619,34 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     for k in ("17c", "17d"):
         _need(not (hsa and k in s2_in), f"Schedule 2 line {k} comes from Form 8889; don't enter it too.")
     s2_leaves = dict(s2_in, **{"2": usd(amt_line11)})
+    if household is not None:
+        # Schedule H line 26 -> Schedule 2 line 9 (f1040sh 2025, line 27 Yes).
+        _need(tax_year == 2025, "Schedule H is built for 2025 only.")
+        _need("9" not in s2_in, "Schedule 2 line 9 comes from Schedule H; don't enter it too.")
+        _need(type(household) is dict, "household must be a mapping of schedule_h entries.")
+        sh = schedule_h(**household)
+        s2_leaves["9"] = str(sh["schedule2_line9"])
+        trace["schedule_h"] = sh
     if hsa:
         s2_leaves.update({k: usd(v) for k, v in s2_8889.items()})
     s2 = schedule2_total(s2_leaves, year=form_year)
     line17 = _c(s2["3"])
     line18 = line16 + line17
+
+    # 7b. Schedule R (credit for the elderly or the disabled) -> Schedule 3 line 6d. Its Credit
+    # Limit Worksheet uses line 18 less Schedule 3 lines 1, 2 and 6l (i1040sr 2025).
+    if elderly_disabled is not None:
+        _need(tax_year == 2025, "Schedule R is built for 2025 only.")
+        _need("6d" not in s3_in, "Schedule 3 line 6d comes from Schedule R; don't enter it too.")
+        er = _keys("elderly_disabled", elderly_disabled,
+                   ("box", "nontaxable_social_security", "other_nontaxable_pensions",
+                    "disability_statement", "taxable_disability_income",
+                    "spouse_taxable_disability_income", "resident_for_the_credit"))
+        limit2 = sum(_c(s3_in.get(k, "0")) for k in ("1", "2", "6l"))
+        sr = schedule_r(filing_status=filing_status, agi=usd(agi), form1040_line18=usd(line18),
+                        schedule3_lines_1_2_6l=usd(limit2), **er)
+        s3_in = dict(s3_in, **{"6d": str(sr["22"])})
+        trace["schedule_r"] = sr
 
     # 8. Form 8863.
     s3_leaves = dict(s3_in)

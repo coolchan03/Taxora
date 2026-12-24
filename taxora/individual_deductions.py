@@ -183,7 +183,13 @@ def calculate(request, expected_digest):
                        "blind":flag(person["blind_qualified"]),"dependent":flag(person["can_be_claimed"]),
                        "ssn":flag(person["valid_ssn"])}
     need("taxpayer" in roles,"taxpayer missing")
-    s=request["standard"]; obj(s,STD); review(s["reviewed"])
+    s=request["standard"]
+    # Optional line 12c: a dual-status alien's standard deduction is zero (2025 Form 1040 line 12c,
+    # i1040 Exception 3; Pub. 519 chapter 6 also bars a joint return and head of household).
+    need(type(s) is dict and STD<=set(s)<=STD|{"dual_status_alien"},"unexpected or missing workpaper fields")
+    review(s["reviewed"])
+    dual=flag(s.get("dual_status_alien",False))
+    need(not (dual and status in ("mfj","hoh")),"a dual-status alien can't file jointly or as head of household")
     method=s["method"]
     need(method in ("standard","itemized"),"explicit deduction method required")
     itemized=cash(s["itemized_allowed"])
@@ -202,7 +208,7 @@ def calculate(request, expected_digest):
     basic=min(regular,max(floor,earned+earned_add)) if dependent else regular
     count=sum(int(x["senior"])+int(x["blind"]) for x in owners.values())+spouse_boxes
     extra=count*int(rules["additional_age_blind"][status]*100)
-    std=0 if spouse_item else basic+extra
+    std=0 if (spouse_item or dual) else basic+extra
     selected=std if method=="standard" else itemized
 
     if year == 2026:

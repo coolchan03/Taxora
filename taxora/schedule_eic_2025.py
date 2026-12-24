@@ -194,10 +194,19 @@ def eic_eligibility(*, filing_status, filer, spouse=None, children=(), married=F
     qualifying = [r for r in results if r["qualifies"]]
     with_ssn = sum(1 for r in qualifying if r["valid_ssn"])
 
+    no_ssn_children = bool(qualifying) and not with_ssn
+    if no_ssn_children:
+        # Pub 596 (2025) Rule 2 and Rule 8 TIP: a qualifying child without a valid SSN issued by
+        # the due date gives no higher EIC, but the filer may claim a self-only EIC if otherwise
+        # eligible, so the no-child rules (Step 4) decide. For a married filer (MFS or married
+        # HOH), whether such a child can carry the separated-spouse rule isn't stated; refused.
+        if married:
+            raise _refuse("Step 3", "Every qualifying child lacks a valid SSN and the filer is "
+                          "married filing separately or married head of household.",
+                          "Pub. 596 doesn't say whether such a child meets the separated-spouse "
+                          "rule; figure it by hand.")
+        qualifying = []
     if qualifying:
-        if not with_ssn:
-            raise _refuse("Step 3", "Every qualifying child lacks a valid SSN.",
-                          "See Schedule EIC and Pub. 596 for the rules that then apply.")
         separated_rule = False
         if married:
             if _bool(filer, "same_principal_residence_last_6_months"):
@@ -226,7 +235,8 @@ def eic_eligibility(*, filing_status, filer, spouse=None, children=(), married=F
             return halt("Step 4 question 6", "can be claimed as a dependent")
     return {"eligible": True, "stop": None, "children": results, "qualifying_children": 0,
             "age_25_to_64": True, "mfs_separated_rule_met": False,
-            "not_qualifying_child_of_another": True}
+            "not_qualifying_child_of_another": True,
+            "self_only_children_without_ssn": no_ssn_children}
 
 
 def eic_with_schedule(*, filing_status, filer, spouse=None, children=(), married=False, earned_income,
