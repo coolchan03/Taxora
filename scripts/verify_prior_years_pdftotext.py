@@ -177,6 +177,47 @@ def schedule_a_d(sa_text, sd_instructions):
     return out
 
 
+def form6251(form_text, instructions_raw):
+    """Form 6251 lines 7/18/39 bracket and subtraction, Part III lines 19 and 25, and the
+    i6251 Exemption Worksheet lines 1 and 3 and line 4 married filing separately amounts."""
+    out = {}
+    br = set(re.findall(r"\$([\d,]+) or less \(\$([\d,]+) or less if married filing separately\), multiply line "
+                        r"(?:6|17|12) by 26% \(0\.26\)\. Otherwise, multiply line (?:6|17|12) by 28% \(0\.28\) and "
+                        r"subtract \$([\d,]+) \(\$([\d,]+) if married filing separately\)", re.sub(r"\s+", " ", form_text)))
+    if len(br) != 1:
+        raise SystemExit(f"Form 6251 brackets read {br}")
+    b = [_n(x) for x in br.pop()]
+    out["bracket"] = {"single": b[0], "hoh": b[0], "mfj": b[0], "qss": b[0], "mfs": b[1]}
+    out["subtract"] = {"single": b[2], "hoh": b[2], "mfj": b[2], "qss": b[2], "mfs": b[3]}
+    i = re.sub(r"\s+", " ", instructions_raw)
+    w = i[i.index("Exemption Worksheet—"):]
+
+    def three(start, end):
+        m = re.search(start + r"(.*?)" + end, w)
+        return [_n(x) for x in re.findall(r"\$([\d,]+)", m.group(1))]
+    e1, e3 = three(r"1\. Enter", r"2\. Enter"), three(r"3\. Enter", r"4\. Subtract")
+    out["exemption"] = {"single": e1[0], "hoh": e1[0], "mfj": e1[1], "qss": e1[1], "mfs": e1[2]}
+    out["phase_start"] = {"single": e3[0], "hoh": e3[0], "mfj": e3[1], "qss": e3[1], "mfs": e3[2]}
+    if not re.search(r"5\. Multiply line 4 by 25%", w):
+        raise SystemExit("Exemption Worksheet line 5 is not 25%")
+    m = re.search(r"separately and line 4 is more than \$([\d,]+), you must include an additional amount on line 4\. "
+                  r"If line 4 is \$[\d,]+ or more, include an additional \$([\d,]+)\. Otherwise, include 25% of", i)
+    out["mfs_extra_start"], out["mfs_extra_cap"] = _n(m.group(1)), _n(m.group(2))
+    t = form_text
+
+    def block(num, nxt):
+        m = re.search(r"\n\s*%d\s+Enter:?(.*?)\n\s*%d\s" % (num, nxt), t, re.S)
+        return {who.strip(): _n(amt) for amt, who in re.findall(r"\$([\d,]+) if ([a-z ()]+?)(?:,|;|\.| or\n|\n|$)",
+                                                                  m.group(1))}
+    p19, p25 = block(19, 20), block(25, 26)
+    joint = [k for k in p19 if k.startswith("married filing jointly")][0]
+    out["zero_top"] = {"single": p19["single or married filing separately"], "mfs": p19["single or married filing separately"],
+                       "mfj": p19[joint], "qss": p19[joint], "hoh": p19["head of household"]}
+    out["fifteen_top"] = {"single": p25["single"], "mfs": p25["married filing separately"], "mfj": p25[joint],
+                          "qss": p25[joint], "hoh": p25["head of household"]}
+    return out
+
+
 def check(directory, year):
     pins = _pins()
     texts = {}
@@ -252,8 +293,20 @@ def check(directory, year):
             for status, v in found[key].items():
                 if where[key][status] != v:
                     problems.append(f"Schedule D worksheet {key} {status}: {where[key][status]} vs {v}")
+    if data.get("amt"):
+        for name in (f"f6251--{year}.pdf", f"i6251--{year}.pdf"):
+            pdf = Path(directory) / name
+            if hashlib.sha256(pdf.read_bytes()).hexdigest() != pins[name]:
+                raise SystemExit(f"{name} does not match its pinned SHA-256")
+        found = form6251(_text(Path(directory) / f"f6251--{year}.pdf"),
+                         subprocess.run(["pdftotext", str(Path(directory) / f"i6251--{year}.pdf"), "-"],
+                                        capture_output=True, text=True, check=True).stdout)
+        for key, v in found.items():
+            mine = data[key] if key in ("zero_top", "fifteen_top") else data["amt"][key]
+            if mine != v:
+                problems.append(f"Form 6251 {key}: {mine} vs {v}")
     print(f"{year}: {len(rows)} of {len(table)} table rows read and equal; computation, QDCGT, standard "
-          f"deduction, Schedule SE{', Schedules A and D' if data.get('schedule_a') else ''} {'match' if not problems else 'DIFFER'}" + "".join(f"\n  {p}" for p in problems))
+          f"deduction, Schedule SE{', Schedules A and D, Form 6251' if data.get('schedule_a') else ''} {'match' if not problems else 'DIFFER'}" + "".join(f"\n  {p}" for p in problems))
     return not problems
 
 

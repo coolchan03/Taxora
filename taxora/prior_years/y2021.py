@@ -80,6 +80,15 @@ DATA = {
     # Schedule D 2021 (f1040sd--2021 line 21) and its Schedule D Tax Worksheet (i1040sd--2021) line 19.
     "schedule_d": {"loss_limit": D(3000), "loss_limit_mfs": D(1500),
                    "worksheet_bracket": _by_status(164925, 329850, 164925, 164900, 329850)},
+    # Form 6251 2021 (f6251--2021 lines 7, 18, 39, Part III lines 19 and 25 = zero_top and fifteen_top;
+    # i6251--2021 Exemption Worksheet lines 1 and 3 at 25%, and the line 4 married filing separately amount).
+    "amt": {"exemption": _by_status(73600, 114600, 57300, 73600, 114600),
+            "phase_start": _by_status(523600, 1047200, 523600, 523600, 1047200),
+            "bracket": _by_status(199900, 199900, 99950, 199900, 199900),
+            "subtract": _by_status(3998, 3998, 1999, 3998, 3998),
+            "mfs_extra_start": D(752800), "mfs_extra_cap": D(57300),
+            "line11_to": (2, "1"), "line10_add": (2, "2"), "line10_subtract": (3, "1"),
+            "line10_floor": True, "child_rule": False},
     "roles": {"interest": "2b", "dividends": "3b", "qualified_dividends": "3a", "deduction": "12a",
               "charity": "12b", "taxable": "15", "tax": "16", "capital_gain": (None, "7"),
               "business_income": (1, "3"), "se_tax": (2, "4"), "se_half": (1, "15")},

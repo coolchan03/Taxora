@@ -387,7 +387,7 @@ class Form6251_2024(unittest.TestCase):
         with self.assertRaises(AmtError):
             amt_2024(**{**base, "part3_inputs": {"line13": "0", "line14": "0", "line20": "0", "line27": "0"}})
         with self.assertRaises(AmtError):
-            part3("single", line12="1", line13="0", line14="0", line20="0", line27="0", year=2023)
+            part3("single", line12="1", line13="0", line14="0", line20="0", line27="0", year=2017)
 
 
 class EIC2024(unittest.TestCase):

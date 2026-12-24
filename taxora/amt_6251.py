@@ -57,9 +57,17 @@ def _q(x):
     return x.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
+PRIOR_YEARS = (2018, 2019, 2020, 2021, 2022, 2023)
+
+
 def _amt_rules(year):
+    if type(year) is int and year in PRIOR_YEARS:
+        # 2018-2023: values transcribed from each year's own f6251 and i6251 in taxora/prior_years/yYYYY.py.
+        from taxora.prior_years import engine
+        data = engine.data_for(year)
+        return {**data["amt"], "zero_rate_top": data["zero_top"], "fifteen_rate_top": data["fifteen_top"]}
     if type(year) is not int or year not in (2024, 2025, 2026):
-        raise AmtError("Only 2024, 2025 and 2026 Form 6251 are built.")
+        raise AmtError("Only 2018-2026 Form 6251 are built.")
     return year_rules.rules_for(year)["amt"]
 
 
@@ -295,7 +303,17 @@ ADJ_NONNEG_2024 = ("2f", "2s", "2g", "2h", "2t")
 
 def amt_2024(*, filing_status, line1, taxes_line2a, other_adjustments, regular_tax,
              net_capital_gain, qualified_dividends, part3_inputs=None, form2555=False) -> dict:
-    """Form 6251 (2024) Part I lines 1-4 and Part II lines 5-11.
+    """Form 6251 (2024); see `amt_tcja`."""
+    return amt_tcja(2024, filing_status=filing_status, line1=line1, taxes_line2a=taxes_line2a,
+                    other_adjustments=other_adjustments, regular_tax=regular_tax,
+                    net_capital_gain=net_capital_gain, qualified_dividends=qualified_dividends,
+                    part3_inputs=part3_inputs, form2555=form2555)
+
+
+def amt_tcja(year, *, filing_status, line1, taxes_line2a, other_adjustments, regular_tax,
+             net_capital_gain, qualified_dividends, part3_inputs=None, form2555=False) -> dict:
+    """Form 6251 Part I lines 1-4 and Part II lines 5-11 for 2018-2024, which share these lines
+    (each year's own amounts; 2018-2023 from taxora/prior_years). The 2024 wording follows.
 
     ``line1`` is 2024 Form 6251 line 1: Form 1040 line 15 if more than zero, otherwise
     Form 1040 line 11 minus line 14 (may be negative). ``taxes_line2a`` is line 2a:
@@ -305,7 +323,9 @@ def amt_2024(*, filing_status, line1, taxes_line2a, other_adjustments, regular_t
     (without line12). Form 2555 is refused; line 8 (AMT foreign tax credit) is zero.
     Returns the printed line amounts and Schedule 2 line 2.
     """
-    p = _amt_rules(2024)
+    if type(year) is not int or year not in PRIOR_YEARS + (2024,):
+        raise AmtError("amt_tcja covers 2018-2024.")
+    p = _amt_rules(year)
     if filing_status not in p["exemption"]:
         raise AmtError("Unsupported filing status for Form 6251 in this package.")
     if form2555:
@@ -327,7 +347,7 @@ def amt_2024(*, filing_status, line1, taxes_line2a, other_adjustments, regular_t
         raise AmtError("Qualified dividends or capital gain need Form 6251 Part III; give part3_inputs.")
     line4 = line_1 + line_2a + other
     if filing_status == "mfs" and line4 > p["mfs_extra_start"]:
-        # Instructions for Form 6251 (2024), line 4: 25% of the excess over $875,950, at most $66,650.
+        # Instructions for Form 6251, line 4: 25% of the excess over the year's amount, at most its exemption.
         line4 += min(p["mfs_extra_cap"], _q((line4 - p["mfs_extra_start"]) * Decimal("0.25")))
     line5 = max(Decimal("0"), p["exemption"][filing_status]
                 - _q(max(Decimal("0"), line4 - p["phase_start"][filing_status]) * Decimal("0.25")))
@@ -338,10 +358,10 @@ def amt_2024(*, filing_status, line1, taxes_line2a, other_adjustments, regular_t
     elif part3_inputs is not None:
         if not needs_part3:
             raise AmtError("Part III is used only with qualified dividends or capital gain.")
-        p3 = part3(filing_status, line12=line6, year=2024, **part3_inputs)
+        p3 = part3(filing_status, line12=line6, year=year, **part3_inputs)
         tmt = money(p3["line7"])
     else:
-        tmt = _tmt(line6, filing_status, 2024)
+        tmt = _tmt(line6, filing_status, year)
     line10 = money(regular_tax)
     if line10 < 0:
         raise AmtError("Form 6251 line 10 regular tax cannot be negative.")

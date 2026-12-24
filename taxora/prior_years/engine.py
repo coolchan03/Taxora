@@ -457,7 +457,102 @@ def schedule_se(year, *, line_1a="0", line_1b="0", line_2="0", line_5a="0", line
     return line
 
 
-def form1040(year, status, *, lines=None, schedules=None, schedule_b_result=None, schedule_c_results=(),
+FORM6251_KEYS = ("adjustments", "taxes_line2a", "part3_inputs", "child_under_24_rule")
+
+
+def form1040(year, status, *, form6251=None, **kwargs):
+    """Form 1040 (see `_form1040`). With `form6251` (2018-2023), Form 6251 is figured from the
+    finished return and its line 11 goes to Schedule 2 (line 1; 2018: line 45).
+
+    `form6251` = {"adjustments": {line: positive amount} for lines 2b-2t and 3 (2b, 2f and 2s are
+    subtracted by the form), "taxes_line2a": only when the itemized deduction was entered without
+    Schedule A, "part3_inputs": the Part III lines 13, 14, 20, 27 and Schedule D Tax Worksheet
+    line 10 when they are refigured for the AMT (otherwise taken from the regular-tax worksheet),
+    "child_under_24_rule": True for a 2018-2019 child whose exemption is limited (not built)}.
+    """
+    first = _form1040(year, status, **kwargs)
+    if form6251 is None:
+        return first
+    from taxora import amt_6251
+    data = data_for(year)
+    rules = data.get("amt")
+    if rules is None:
+        raise PriorYearError(f"Form 6251 for {year} is not built; enter the AMT on its line instead.")
+    form6251 = dict(form6251)
+    if set(form6251) - set(FORM6251_KEYS):
+        raise PriorYearError(f"form6251 takes {', '.join(FORM6251_KEYS)}.")
+    if form6251.get("child_under_24_rule"):
+        if rules["child_rule"]:
+            raise PriorYearError(f"The {year} Form 6251 child exemption limit (line 5 instructions) is not built.")
+        raise PriorYearError(f"{year} Form 6251 has no child exemption limit.")
+    lines, results, roles = first["lines"], first["schedules"], data["roles"]
+    spec = data["form1040"]
+    status = first["filing_status"]
+    amt_number, amt_line = rules["line11_to"]
+    if (kwargs.get("schedules") or {}).get(amt_number, {}).get(amt_line) is not None:
+        raise PriorYearError(f"Schedule {amt_number} line {amt_line} is figured by Form 6251; do not also enter it.")
+    taxable_name, taxable_terms, _ = spec["before_tax"][-1]
+    if lines[roles["taxable"]] > 0:
+        line1 = lines[roles["taxable"]]
+    else:
+        line1 = sum(((-1 if t.startswith("-") else 1) * lines.get(t.lstrip("-"), ZERO)
+                     for t in taxable_terms.split()), ZERO)
+    sa = kwargs.get("schedule_a_result")
+    if "taxes_line2a" in form6251:
+        if sa is not None or kwargs.get("itemized_deductions") is None:
+            raise PriorYearError("Line 2a comes from Schedule A line 7 or the standard deduction; enter it only "
+                                 "with an itemized deduction entered without Schedule A.")
+        line2a = money(form6251["taxes_line2a"], what="Form 6251 line 2a")
+    elif sa is not None:
+        line2a = sa["7"]
+    elif kwargs.get("itemized_deductions") is not None:
+        raise PriorYearError("An itemized deduction entered without Schedule A needs form6251 taxes_line2a.")
+    else:
+        line2a = lines[roles["deduction"]]
+    add_number, add_line = rules["line10_add"]
+    sub_number, sub_line = rules["line10_subtract"]
+    line10 = lines[roles["tax"]] + results[add_number].get(add_line, ZERO) - results[sub_number].get(sub_line, ZERO)
+    if line10 < 0:
+        if not rules["line10_floor"]:
+            raise PriorYearError("Form 6251 line 10 is below zero.")
+        line10 = ZERO
+    worksheet = first.get("schedule_d_tax_worksheet")
+    qdcgt = first.get("qdcgt")
+    gain = qdcgt["3"] if qdcgt else (worksheet["7"] if worksheet else ZERO)
+    qualified = lines.get(roles["qualified_dividends"], ZERO)
+    part3_inputs = form6251.get("part3_inputs")
+    if part3_inputs is None and (qualified or gain or worksheet):
+        if worksheet is not None:
+            sd = kwargs.get("schedule_d_result")
+            part3_inputs = {"line13": worksheet["13"], "line14": sd["19"] if sd else ZERO, "line20": worksheet["14"],
+                            "line27": worksheet["21"], "sdtw_line10": worksheet["10"]}
+        else:
+            part3_inputs = {"line13": qdcgt["4"], "line14": ZERO, "line20": qdcgt["5"], "line27": qdcgt["5"]}
+    def text(value):     # amt_6251 takes exact amounts as text
+        return f"{cents(D(value)):.2f}" if isinstance(value, (D, int)) else value
+    adjustments = {k: text(v) for k, v in (form6251.get("adjustments") or {}).items()}
+    try:
+        amt = amt_6251.amt_tcja(year, filing_status=status, line1=text(line1), taxes_line2a=text(line2a),
+                                other_adjustments=adjustments, regular_tax=text(line10),
+                                net_capital_gain=text(gain if part3_inputs else ZERO),
+                                qualified_dividends=text(qualified if part3_inputs else ZERO),
+                                part3_inputs=part3_inputs and {k: text(v) for k, v in part3_inputs.items()})
+    except ValueError as error:
+        if isinstance(error, PriorYearError):
+            raise
+        raise PriorYearError(f"Form 6251: {error}") from None
+    line11 = D(amt["line11"])
+    if line11:
+        schedules = {n: dict(v) for n, v in (kwargs.get("schedules") or {}).items()}
+        schedules.setdefault(amt_number, {})[amt_line] = line11
+        result = _form1040(year, status, **{**kwargs, "schedules": schedules})
+    else:
+        result = first
+    result["form6251"] = amt
+    return result
+
+
+def _form1040(year, status, *, lines=None, schedules=None, schedule_b_result=None, schedule_c_results=(),
              schedule_se_results=(), boxes=0, dependent=False, earned_income="0",
              spouse_itemizes_or_dual_status=False, itemized_deductions=None, schedule_d=None,
              form8615_not_required=None, unemployment_exclusion_reviewed=False, exemptions=None,
@@ -610,11 +705,15 @@ def form1040(year, status, *, lines=None, schedules=None, schedule_b_result=None
             raise PriorYearError("28% rate or unrecaptured section 1250 gain needs the Schedule D Tax "
                                  "Worksheet, not built for this year.")
         gain = money(schedule_d.get("net_capital_gain"), what="Schedule D net capital gain")
+    qdcgt = None
     if qualified or gain:
         lines[roles["tax"]] = qualified_dividends_tax(year, status, max(ZERO, taxable), qualified, gain)
+        preferred = qualified + gain
+        qdcgt = {"1": max(ZERO, taxable), "2": qualified, "3": gain, "4": preferred,
+                 "5": max(ZERO, max(ZERO, taxable) - preferred)}
     else:
         lines[roles["tax"]] = tax(year, status, taxable)
     total(spec["after_tax"])
     return {"tax_year": year, "filing_status": status, "lines": lines, "schedules": results,
-            "return_complete": False,
+            **({"qdcgt": qdcgt} if qdcgt else {}), "return_complete": False,
             "scope": "Form 1040 core only; other forms' amounts are caller-reviewed entries."}

@@ -77,6 +77,15 @@ DATA = {
     # Schedule D 2022 (f1040sd--2022 line 21) and its Schedule D Tax Worksheet (i1040sd--2022) line 19.
     "schedule_d": {"loss_limit": D(3000), "loss_limit_mfs": D(1500),
                    "worksheet_bracket": _by_status(170050, 340100, 170050, 170050, 340100)},
+    # Form 6251 2022 (f6251--2022 lines 7, 18, 39, Part III lines 19 and 25 = zero_top and fifteen_top;
+    # i6251--2022 Exemption Worksheet lines 1 and 3 at 25%, and the line 4 married filing separately amount).
+    "amt": {"exemption": _by_status(75900, 118100, 59050, 75900, 118100),
+            "phase_start": _by_status(539900, 1079800, 539900, 539900, 1079800),
+            "bracket": _by_status(206100, 206100, 103050, 206100, 206100),
+            "subtract": _by_status(4122, 4122, 2061, 4122, 4122),
+            "mfs_extra_start": D(776100), "mfs_extra_cap": D(59050),
+            "line11_to": (2, "1"), "line10_add": (2, "2"), "line10_subtract": (3, "1"),
+            "line10_floor": True, "child_rule": False},
     "roles": {"interest": "2b", "dividends": "3b", "qualified_dividends": "3a", "deduction": "12",
               "taxable": "15", "tax": "16", "capital_gain": (None, "7"), "business_income": (1, "3"),
               "se_tax": (2, "4"), "se_half": (1, "15")},

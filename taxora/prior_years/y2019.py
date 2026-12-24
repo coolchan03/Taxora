@@ -69,6 +69,15 @@ DATA = {
     # Schedule D 2019 (f1040sd--2019 line 21) and its Schedule D Tax Worksheet (i1040sd--2019) line 19.
     "schedule_d": {"loss_limit": D(3000), "loss_limit_mfs": D(1500),
                    "worksheet_bracket": _by_status(160725, 321450, 160725, 160700, 321450)},
+    # Form 6251 2019 (f6251--2019 lines 7, 18, 39, Part III lines 19 and 25 = zero_top and fifteen_top;
+    # i6251--2019 Exemption Worksheet lines 1 and 3 at 25%, and the line 4 married filing separately amount).
+    "amt": {"exemption": _by_status(71700, 111700, 55850, 71700, 111700),
+            "phase_start": _by_status(510300, 1020600, 510300, 510300, 1020600),
+            "bracket": _by_status(194800, 194800, 97400, 194800, 194800),
+            "subtract": _by_status(3896, 3896, 1948, 3896, 3896),
+            "mfs_extra_start": D(733700), "mfs_extra_cap": D(55850),
+            "line11_to": (2, "1"), "line10_add": (2, "2"), "line10_subtract": (3, "1"),
+            "line10_floor": False, "child_rule": True},
     "roles": {"interest": "2b", "dividends": "3b", "qualified_dividends": "3a", "deduction": "9",
               "taxable": "11b", "tax": "12a", "capital_gain": (None, "6"), "business_income": (1, "3"),
               "se_tax": (2, "4"), "se_half": (1, "14")},
