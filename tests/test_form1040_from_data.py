@@ -722,3 +722,38 @@ class KiddieTaxLine1(unittest.TestCase):
         with self.assertRaisesRegex(FromDataError, "not both"):
             self.run_return({"1z": "3000", "2b": "10000", "12e": "3450", "25d": "0"},
                             unearned_income="10000", earned_income="3000")
+
+
+class Form6781IntoScheduleD(unittest.TestCase):
+    def test_section_1256_split(self):
+        # Form 6781 Part I: gain 10,000, loss 2,500 -> line 7 7,500; line 8 = 40% = 3,000 to Schedule D line 4,
+        # line 9 = 4,500 to line 11. A long-term straddle gain of 1,000 (13b) is added to line 11; a short-term
+        # straddle loss of 200 (11a: cost 1,200 over price 1,000) comes off line 4.
+        # Schedule D: line 7 = 2,800, line 15 = 5,500, line 16 = 8,300.
+        r = form1040_from_data(
+            filing_status="single", itemized=False, lines=dict(ZERO, **{"1z": "50000", "12e": "15750", "25d": "0"}),
+            capital={"schedule_d": {}, "form6781": {
+                "contracts": [{"gain": "10000", "loss": "2500"}],
+                "loss_rows": [{"gross": "1000", "cost": "1200", "term": "short"}],
+                "gain_rows": [{"gross": "3000", "cost": "2000", "term": "long"}]}})
+        f = r["trace"]["form6781"]
+        self.assertEqual((str(f["line8"]), str(f["line9"]), str(f["line11a"]), str(f["line13b"])),
+                         ("3000.00", "4500.00", "200.00", "1000.00"))
+        sd = r["trace"]["schedule_d"]["lines"]
+        self.assertEqual((sd["7"], sd["15"], sd["16"]), ("2800.00", "5500.00", "8300.00"))
+        self.assertEqual(r["form1040"]["7a"], "8300.00")
+
+
+class Form2439Notice(unittest.TestCase):
+    def test_boxes(self):
+        # Form 2439: box 1a 4,000 to Schedule D line 11 (line 15 = 4,000), box 1b 1,000 to the Unrecaptured
+        # Section 1250 Gain Worksheet line 11 (Schedule D line 19 = 1,000), box 2 840 to Schedule 3 line 13a.
+        r = form1040_from_data(
+            filing_status="single", itemized=False, lines=dict(ZERO, **{"1z": "50000", "12e": "15750", "25d": "0"}),
+            capital={"schedule_d": {}, "form2439": [{"box_1a": "4000", "box_1b": "1000", "box_2": "840"}]})
+        sd = r["trace"]["schedule_d"]["lines"]
+        self.assertEqual((sd["11"], sd["15"], sd["19"]), ("4000.00", "4000.00", "1000.00"))
+        self.assertEqual(r["form1040"]["31"], "840.00")         # Schedule 3 line 15 (only line 13a here)
+        with self.assertRaises(FromDataError):
+            form1040_from_data(filing_status="single", itemized=False, lines=dict(ZERO, **{"1z": "50000", "12e": "15750"}),
+                               capital={"schedule_d": {}, "form2439": [{"box_1a": "4000", "box_1c": "100"}]})

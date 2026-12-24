@@ -821,8 +821,12 @@ P2. **Capital gain leaf forms: Forms 6252 and 4797 now feed Schedule D.** `taxor
     (Parts I-III from the 2025 form and its own instructions, line 19 to four places) and
     `taxora/capital_leaves_1040.py` route Form 6252 line 26/37 to Form 4797 line 4 or 10 or to
     Schedule D line 4 or 11, line 25 to Form 4797 line 15, Form 4797 line 9 to Schedule D line 11
-    and line 18b to Schedule 1 line 4 (6 tests). Form 4797 gained its line 4 input. Still entered:
-    Forms 2439, 4684, 6781 and 8824, Schedule K-1 and Form 1099-DIV amounts; the unrecaptured
+    and line 18b to Schedule 1 line 4 (6 tests). Form 4797 gained its line 4 input. Forms 8824 and
+    4684 Section B are routed through `capital_leaves` (built by another track), and from 2026-12-24
+    Form 6781 (`capital.form6781`: lines 8, 11a, 13a to Schedule D line 4; 9, 11b, 13b to line 11)
+    and Form 2439 (`capital.form2439`: box 1a to line 11, 1b and 1d to the 1250 and 28% worksheets,
+    box 2 to Schedule 3 line 13a; box 1c refused) are added in `form1040_from_data` (2 tests).
+    Still entered: a capital Form 8824 gain, Schedule K-1 and Form 1099-DIV amounts; the unrecaptured
     section 1250 part of a Form 6252 gain (worksheet line 4); recapture on Form 6252 lines 12, 25
     and 36 (from Form 4797 Part III). Form 8949 column (f) codes are checked only for the column (g)
     rule, not against the full 2025 code list. *How to fix:* build Forms 4684, 6781 and 8824 and the

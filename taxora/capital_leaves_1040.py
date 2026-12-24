@@ -12,7 +12,8 @@ Sources:
 Form 8824 Part III results (`form8824`, taxora/form8824_part3.py) and Form 4684 Section B Part II results (`form4684_b`,
 taxora/form4684_section_b.py) now route themselves: 8824 line 21 to Form 4797 line 16 and a section 1231 line 22 gain to line 5;
 4684 line 31 plus 38a to line 14 and line 39 to line 3 (the Schedule A line 16 amount is returned as `schedule_a_line16`).
-A capital (not section 1231) line 22 gain, Forms 2439 and 6781 stay reviewed inputs (`line4_other`, `line11_other`). Int cents.
+A capital (not section 1231) line 22 gain stays a reviewed input (`line4_other`, `line11_other`); Forms 2439 and 6781 are
+added to Schedule D in form1040_from_data (capital.form2439, capital.form6781). Int cents.
 """
 from taxora.form4797 import form4797
 from taxora.form6252 import route

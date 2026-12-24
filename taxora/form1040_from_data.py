@@ -299,6 +299,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     sd = None
     leaves = None
     schedule_a_line16 = 0
+    form2439_box2 = 0
     if capital is not None and tax_year == 2026:
         # 2026 Schedule D: lines 1a-16, 20 and 21 from taxora.schedule_d_2026 (reviewed Form 8949 totals). Net capital
         # gain (smaller of lines 15 and 16) goes to the 2026 Qualified Dividends and Capital Gain Tax Worksheet.
@@ -334,7 +335,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         trace["schedule_d"] = sd
     elif capital is not None:
         cap = _keys("capital", capital, ("form4797_part1", "form6252", "form4797_inputs", "form8824",
-                                         "form4684_b", "line4_other", "line11_other", "schedule_d"))
+                                         "form4684_b", "line4_other", "line11_other", "schedule_d", "form6781",
+                                         "form2439"))
         _need("7a" not in entered, "Line 7a comes from Schedule D; don't enter it too.")
         _need("schedule_d" in cap, "capital needs schedule_d (the Schedule D entries).")
         _need(cap.get("form8824") is None or type(cap.get("form8824")) in (list, tuple),
@@ -372,6 +374,46 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             trace["schedule_a_line16"] = usd(schedule_a_line16)
         else:
             line4, line11 = cap.get("line4_other", "0"), cap.get("line11_other", "0")
+        if cap.get("form6781") is not None:
+            # Form 6781 (2025): lines 8, 11a and 13a to Schedule D line 4; lines 9, 11b and 13b to line 11
+            # (the form's own line instructions; 11a and 11b are losses).
+            from taxora.form6781_section1256 import form6781
+            given = cap["form6781"]
+            _need(type(given) is dict and not {"reviewed", "tax_year"} & set(given),
+                  "capital.form6781 takes the Form 6781 entries (not reviewed or tax_year).")
+            f6781 = form6781(**given, reviewed=True, tax_year=tax_year)
+            short = _c(f6781["line8"], True) - _c(f6781["line11a"]) + _c(f6781["line13a"])
+            long_ = _c(f6781["line9"], True) - _c(f6781["line11b"]) + _c(f6781["line13b"])
+            line4, line11 = usd(_c(line4, True) + short), usd(_c(line11, True) + long_)
+            trace["form6781"] = f6781
+        if cap.get("form2439"):
+            # Form 2439 (i1040sd 2025, Undistributed Capital Gains): box 1a to Schedule D line 11, box 1b to the
+            # Unrecaptured Section 1250 Gain Worksheet line 11, box 1d to the 28% Rate Gain Worksheet line 4, box 2
+            # to Schedule 3 line 13a. Box 1c (section 1202 gain) is refused: its Form 8949 code Q route isn't built.
+            notices = cap["form2439"]
+            _need(type(notices) in (list, tuple) and all(type(n) is dict for n in notices),
+                  "capital.form2439 is a list of Form 2439 notices (box_1a, box_1b, box_1c, box_1d, box_2).")
+            for n in notices:
+                _need(not set(n) - {"box_1a", "box_1b", "box_1c", "box_1d", "box_2"},
+                      "A Form 2439 notice takes box_1a, box_1b, box_1c, box_1d and box_2.")
+                _need(not _c(n.get("box_1c", "0")), "Form 2439 box 1c (section 1202 gain) isn't built; report it on "
+                      "Form 8949 with code Q and enter the result as capital.line11_other.")
+                _need(_c(n.get("box_1b", "0")) + _c(n.get("box_1d", "0")) <= _c(n.get("box_1a", "0"))
+                      and _c(n.get("box_2", "0")) <= _c(n.get("box_1a", "0")),
+                      "Form 2439 boxes 1b, 1d and 2 are parts of box 1a.")
+            add = lambda box: sum(_c(n.get(box, "0")) for n in notices)
+            line11 = usd(_c(line11, True) + add("box_1a"))
+            form2439_box2 = add("box_2")
+            if add("box_1b"):
+                s1250 = dict(sd_in.get("section_1250") or {})
+                s1250["reported_other"] = usd(_c(s1250.get("reported_other", "0")) + add("box_1b"))
+                sd_in["section_1250"] = s1250
+            if add("box_1d"):
+                r28 = dict(sd_in.get("rate_28") or {})
+                r28["reported_collectibles"] = usd(_c(r28.get("reported_collectibles", "0")) + add("box_1d"))
+                sd_in["rate_28"] = r28
+            trace["form2439"] = {"box_1a": usd(add("box_1a")), "box_1b": usd(add("box_1b")),
+                                 "box_1d": usd(add("box_1d")), "box_2": usd(form2439_box2)}
         if sched_total is not None and cap.get("form4684_b") is not None:
             shown = schedule_a.get("casualty_loss_line16", "0")
             _need(_c(shown) == schedule_a_line16,
@@ -650,6 +692,9 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     _need(schedule3 is None or type(schedule3) is dict, "schedule3 must be a mapping of line to amount.")
     s2_in = dict(schedule2 or {})
     s3_in = dict(schedule3 or {})
+    if form2439_box2:
+        _need("13a" not in s3_in, "Schedule 3 line 13a comes from Form 2439 box 2; don't enter it too.")
+        s3_in["13a"] = usd(form2439_box2)
     _need("2" not in s2_in, "Schedule 2 line 2 is the AMT figured here; don't enter it.")
     if tax_year == 2026:
         _need(not s2_in, "Schedule 2 entries for 2026 are not built; leave schedule2 empty for a 2026 return "
