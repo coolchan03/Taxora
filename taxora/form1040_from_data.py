@@ -104,6 +104,7 @@ from taxora.schedule_j_2025 import schedule_j
 from taxora.form2555_2025 import foreign_earned_income_tax
 from taxora.individual_nol_2025 import deduction as nol_deduction
 from taxora.form2210_underpayment import underpayment as form2210
+from taxora.form2210f_2025 import form2210f
 from taxora.form8814_child_income import election as form8814_election
 from taxora.schedule_h_2025 import schedule_h
 from taxora.schedule_r_2025 import schedule_r
@@ -919,7 +920,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         ep = _keys("estimated_penalty", estimated_penalty,
                    ("prior_year_amount_line8", "payments", "reviewed", "box_a", "box_b", "box_c", "box_d", "box_e",
                     "waiver_amount", "schedule_ai_columns", "withholding_payments", "line8_distribution_tax",
-                    "household_exception", "other_refundable_credits"))
+                    "household_exception", "other_refundable_credits", "farmer_or_fisher", "paid_on"))
         line2_keys = ("4", "11", "12", "14", "15", "16", "17a", "17c", "17d", "17e", "17f", "17g", "17h", "17i",
                       "17j", "17l", "17z", "19")
         line2 = sum(_c(str(s2.get(k, "0")), True) for k in line2_keys) + _c(ep.get("line8_distribution_tax", "0"))
@@ -929,16 +930,27 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                  + _c(str(s3.get("12", "0"))) + _c(ep.get("other_refundable_credits", "0")))
         line6 = _c(form["25d"]) + _c(str(s3.get("11", "0")))
         try:
-            f2210 = form2210(tax_after_credits=form["22"], other_taxes=usd(line2), other_payments=usd(line3),
-                             withholding=usd(line6), prior_year_amount_line8=ep["prior_year_amount_line8"],
-                             payments=ep.get("payments") or [], box_a=ep.get("box_a", False),
-                             box_b=ep.get("box_b", False), box_c=ep.get("box_c", False), box_d=ep.get("box_d", False),
-                             box_e=ep.get("box_e", False), waiver_amount=ep.get("waiver_amount"),
-                             schedule_ai_columns=ep.get("schedule_ai_columns"), filing_status=filing_status,
-                             withholding_payments=ep.get("withholding_payments"), reviewed=ep.get("reviewed"))
+            if ep.get("farmer_or_fisher") is True:
+                _need(not any(ep.get(k) for k in ("box_b", "box_c", "box_d", "schedule_ai_columns",
+                                                  "withholding_payments")),
+                      "Form 2210-F has no annualized method or withholding-date boxes; only a waiver (box_a "
+                      "with waiver_amount).")
+                f2210 = form2210f(tax_after_credits=form["22"], other_taxes=usd(line2), refundable_credits=usd(line3),
+                                  withholding=usd(line6), prior_year_tax=ep["prior_year_amount_line8"],
+                                  payments=ep.get("payments") or [], paid_on=ep.get("paid_on"),
+                                  waiver_amount=ep.get("waiver_amount"), qualifies_as_farmer_or_fisher=True,
+                                  reviewed=ep.get("reviewed"))
+            else:
+                f2210 = form2210(tax_after_credits=form["22"], other_taxes=usd(line2), other_payments=usd(line3),
+                                 withholding=usd(line6), prior_year_amount_line8=ep["prior_year_amount_line8"],
+                                 payments=ep.get("payments") or [], box_a=ep.get("box_a", False),
+                                 box_b=ep.get("box_b", False), box_c=ep.get("box_c", False), box_d=ep.get("box_d", False),
+                                 box_e=ep.get("box_e", False), waiver_amount=ep.get("waiver_amount"),
+                                 schedule_ai_columns=ep.get("schedule_ai_columns"), filing_status=filing_status,
+                                 withholding_payments=ep.get("withholding_payments"), reviewed=ep.get("reviewed"))
         except (KeyError, ValueError) as exc:
             raise FromDataError(f"Form 2210: {exc}") from None
-        trace["form2210"] = f2210
+        trace["form2210f" if ep.get("farmer_or_fisher") is True else "form2210"] = f2210
         pen = _c(str(f2210["penalty"]))
         if pen:
             form["38"] = usd(pen)

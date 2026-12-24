@@ -672,3 +672,15 @@ class EstimatedTaxPenalty(unittest.TestCase):
         f = r["form1040"]
         self.assertEqual((f["34"], f["38"], f["37"]), ("545.00", "351.53", "0.00"))
         self.assertEqual(r["trace"]["line35a_plus_36"], "193.47")
+
+    def test_farmer_or_fisher(self):
+        # Form 2210-F: 13,455 x 0.667 = 8,974.49 (under the 12,000 prior-year tax); 5,000 paid
+        # January 15; 3,974.49 unpaid to April 15: 90 days x 7% = 68.60. Line 37 8,455 + 68.60.
+        from datetime import date
+        r = form1040_from_data(
+            filing_status="single", itemized=False,
+            lines=dict(ZERO, **{"1z": "100000", "12e": "15750", "25d": "0", "26": "5000"}),
+            estimated_penalty={"prior_year_amount_line8": "12000", "reviewed": True, "farmer_or_fisher": True,
+                               "payments": [(date(2026, 1, 15), "5000")]})
+        self.assertEqual(r["trace"]["form2210f"]["13"], Decimal("3974.49"))
+        self.assertEqual((r["form1040"]["38"], r["form1040"]["37"]), ("68.60", "8523.60"))
