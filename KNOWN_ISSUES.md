@@ -554,7 +554,9 @@ elections.
     (c) the grouped K-1 codes in item 7 above;
     (d) 704(c) with varying interests together with special allocations, extraordinary items or
     interim closing, and 743(b) recovery for property the transferee has no interest in;
-    (e) coded_lines can't be shared out under the interim closing method;
+    (e) CLOSED 2026-12-24: under the interim closing method coded_lines is given by segment
+    (`by_segment`), and each segment's amounts are shared by that segment's units (Regulations
+    1.706-4); the allocation result now lists each segment's holdings;
     (f) the 734(b) effect of a 732(d) election;
     (g) partner-level limits (basis for lower-tier losses, at-risk, passive) are reviewed entries;
     (h) coded_lines shares every coded amount by the partners' overall allocation fractions, so an
