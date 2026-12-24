@@ -1793,3 +1793,10 @@ health insurance deduction, Worksheet Y and then Worksheet Z when Worksheet X wa
 time with the figured deductions kept in AGI. Not built: passive rental losses (Form 8582), Form 8815, and an interim
 Form 8962 line 5 of 400 or more (the "400" entry).
 
+P-8815-2026-12-24. **Form 8815, savings bond interest exclusion** (`taxora/form8815_2025.py`, wired as
+`form1040_from_data(savings_bond_exclusion=...)`, 4 tests; f8815--2025.pdf pinned in data/irs-v1-sources-sha256.json):
+lines 2-14, the Line 6 Worksheet and the Line 9 Worksheet (the return figured once with all interest on line 2b, then
+again with line 2b less line 14). Form 4563 line 15, the employer adoption benefit exclusion and the Puerto Rico
+exclusion are entered as magi_additions. Not built: the royalty interest "dummy" Form 4952 (Line 9 step 6), and Form 8815
+with the Pub. 974 self-employed health insurance method (refused).
+
