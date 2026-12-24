@@ -223,5 +223,89 @@ class SCorporationTests(unittest.TestCase):
                 compute(base(**dict({"line_1_total_tax": "8000", "s_corporation": s}, **change)))
 
 
+
+class ShortYearTests(unittest.TestCase):
+    """Regs. 1.6655-5 (eCFR, 26 CFR 1.6655-5 as of 2025-12-31), its examples moved to 2025 dates."""
+
+    def short(self, kind, begins, ends, payments=(), **kw):
+        return compute(base(short_year=kind, tax_year_begins=begins, tax_year_ends=ends,
+                            payments=[{"date": d, "amount": a} for d, a in payments], **kw))
+
+    def test_under_four_full_months_needs_no_estimated_tax(self):
+        # Example 1: January 1 through April 16 is 3 full calendar months.
+        r = self.short("termination", "2025-01-01", "2025-04-16")
+        self.assertEqual((r["required"], r["penalty"], r["full_months"]), (False, D("0.00"), 3))
+
+    def test_initial_year_due_dates(self):
+        # Examples 2-6. Partial first months count, and dates before the 15th of the 4th month drop.
+        for begins, ends, dues in (
+                ("2025-01-09", "2025-12-31", ["2025-04-15", "2025-06-15", "2025-09-15", "2025-12-15"]),
+                ("2025-02-12", "2025-12-31", ["2025-06-15", "2025-09-15", "2025-12-15"]),
+                ("2025-04-10", "2025-12-31", ["2025-09-15", "2025-12-15"]),
+                ("2025-02-12", "2025-10-31", ["2025-07-15", "2025-10-15"]),
+                ("2025-05-11", "2025-10-31", ["2025-10-15"])):
+            with self.subTest(begins=begins, ends=ends):
+                r = self.short("initial", begins, ends)
+                self.assertEqual(r["9"], dues)
+                self.assertEqual(len(r["10"]), len(dues))
+                self.assertEqual(sum(r["10"], D("0")), D("40000.00"))
+
+    def test_initial_year_underpayment_example_13(self):
+        # Example 13: tax 240,000, three installments of 80,000; 60,000 paid on each due date gives
+        # underpayments of 20,000, 40,000 and 60,000. June 15, 2025 is a Sunday (paid June 16).
+        r = self.short("initial", "2025-02-17", "2025-12-31",
+                       [("2025-06-16", "60000"), ("2025-09-15", "60000"), ("2025-12-15", "60000")],
+                       line_1_total_tax="240000")
+        self.assertEqual(r["10"], [D("80000.00")] * 3)
+        self.assertEqual(r["17"], [D("20000.00"), D("40000.00"), D("60000.00")])
+        self.assertGreater(r["penalty"], D("0"))
+
+    def test_termination_year_due_dates(self):
+        # Examples 7, 9, 10 and 12; Dec 15 is within 30 days of Dec 3, so Feb 15 of the next year.
+        for ends, dues in (("2025-07-31", ["2025-04-15", "2025-06-15", "2025-09-15"]),
+                           ("2025-08-31", ["2025-04-15", "2025-06-15", "2025-10-15"]),
+                           ("2025-12-03", ["2025-04-15", "2025-06-15", "2025-09-15", "2026-02-15"]),
+                           ("2025-10-01", ["2025-04-15", "2025-06-15", "2025-09-15", "2025-12-15"])):
+            with self.subTest(ends=ends):
+                self.assertEqual(self.short("termination", "2025-01-01", ends)["9"], dues)
+
+    def test_termination_year_example_7_paid_in_full(self):
+        # Example 7: short-year tax 350,000; 150,000 paid with each of the first two installments
+        # and 50,000 with the third leaves no underpayment.
+        r = self.short("termination", "2025-01-01", "2025-07-31",
+                       [("2025-04-15", "150000"), ("2025-06-16", "150000"), ("2025-09-15", "50000")],
+                       line_1_total_tax="350000")
+        self.assertEqual(r["17"], [D("0.00")] * 3)
+        self.assertEqual(r["penalty"], D("0.00"))
+
+    def test_prior_year_tax_prorated_examples_11_and_12(self):
+        # 75,000 x 7/12 = 43,750 over three installments (14,583.33 each, the middle one taking the
+        # cent), and 75,000 x 9/12 = 56,250 over four (14,062.50 each).
+        prior = {"tax": "75000", "full_12_months": True}
+        r = self.short("termination", "2025-01-01", "2025-07-31", line_1_total_tax="90000",
+                       prior_year=prior)
+        self.assertEqual((r["full_months"], r["4"], r["5"]), (7, D("43750.00"), D("43750.00")))
+        self.assertEqual(r["10"], [D("14583.33"), D("14583.34"), D("14583.33")])
+        r = self.short("termination", "2025-01-01", "2025-10-01", line_1_total_tax="90000",
+                       prior_year=prior)
+        self.assertEqual((r["full_months"], r["5"], r["10"]), (9, D("56250.00"), [D("14062.50")] * 4))
+
+    def test_period_ends_from_the_short_year(self):
+        # Part IV runs to the 15th day of the 4th month after a July 31 year end: November 15, 2025.
+        r = self.short("termination", "2025-01-01", "2025-07-31", line_1_total_tax="30000")
+        self.assertEqual(r["part4"][2]["computations"][0]["line_19"], "2025-11-15")
+
+    def test_refusals(self):
+        for kw in ({"short_year": "other"},
+                   {"short_year": "initial", "tax_year_begins": "2025-01-01"},
+                   {"short_year": "initial", "tax_year_begins": "2025-03-05", "tax_year_ends": "2025-11-20"},
+                   {"short_year": "termination", "tax_year_begins": "2025-02-10", "tax_year_ends": "2025-09-30"},
+                   {"short_year": "termination", "annualized": {}, "tax_year_ends": "2025-09-30"},
+                   {"short_year": "termination", "tax_year_ends": "2025-09-30", "large_corporation": True,
+                    "prior_year": {"tax": "1000", "full_12_months": True}}):
+            with self.subTest(kw=kw), self.assertRaises(Form2220Error):
+                compute(base(**kw))
+
+
 if __name__ == "__main__":
     unittest.main()
