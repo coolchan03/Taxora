@@ -111,7 +111,7 @@ def compute_ct1040(*, filing_status, federal_agi, additions="0", subtractions="0
                    use_tax="0", withholding="0", estimated_payments="0", extension_payment="0", federal_eic="0",
                    eitc_qualifying_child=False, joint_federal_agi=None, claim_of_right_credit="0", pass_through_credit="0",
                    historic_home_credit="0", apply_to_estimates="0", chet="0", charity="0", months_late=0,
-                   underpayment_interest="0", part_year_or_nonresident=False, reviewed=False):
+                   underpayment_interest="0", part_year_or_nonresident=False, amt_schedule=None, reviewed=False):
     require_state_package("CT")
     gate_inputs(_P, reviewed, part_year_or_nonresident)
     status(_P, filing_status, STATUSES)
@@ -129,6 +129,16 @@ def compute_ct1040(*, filing_status, federal_agi, additions="0", subtractions="0
     credit = lambda tax: property_tax_credit(filing_status=filing_status, ct_agi=str(l["5"]), property_tax_paid=str(l["63"]),
                                              tax_before_credit=str(tax))
     l["7"], l["9"] = n("7", other_jurisdiction_credit), n("9", amt)
+    if amt_schedule is not None:
+        from taxora.state_ct_6251 import compute_ct6251
+        if l["9"]:
+            raise ValueError(f"{_P} line 9 is computed from Form CT-6251; clear the typed amount.")
+        given = dict(amt_schedule)
+        if "20" in dict(given.get("lines") or {}) or {"filing_status", "residency", "reviewed"} & set(given):
+            raise ValueError(f"{_P}: Form CT-6251 takes line 20 and the filing status from Form CT-1040.")
+        given["lines"] = dict(given.get("lines") or {}, **{"20": str(l["6"])})
+        l["ct_6251"] = compute_ct6251(filing_status=filing_status, reviewed=True, **given)
+        l["9"] = l["ct_6251"]["23"]
     if other_jurisdictions:
         if l["7"]:
             raise ValueError(f"{_P} line 7: enter the jurisdictions (Schedule 2) or the amount, not both.")

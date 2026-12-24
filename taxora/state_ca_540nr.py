@@ -14,8 +14,8 @@ claim on other than MFS, line 53 with AGI above $98,652, renter's credit for mar
 dependent with blind/senior/dependent exemptions.
 Entered, not computed: 13, 14, 16, itemized deductions, California AGI (Schedule CA (540NR) Part II column E), 41, 50,
 58-60, 71, 73, 81-87, 91, 102, 120, 122, 123. Eligibility for credits 51-53 and the renter's credit is the preparer's.
-Schedule CA (540NR), FTB 3506 and FTB 3514 are computed when filled in (state_ca_schedules). Not built: Schedule P (540NR),
-FTB 3514 Worksheet 4 (part-year resident with no taxable income), the residency questions of Schedule CA Part I.
+Schedule CA (540NR), FTB 3506 and FTB 3514 are computed when filled in (state_ca_schedules). Schedule P (540NR) Parts I-II
+fill line 71 when given as amt_schedule (state_ca_540nr_p). Not built: FTB 3514 Worksheet 4 (part-year resident with no taxable income), the residency questions of Schedule CA Part I.
 """
 from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 
@@ -45,7 +45,7 @@ def compute_540nr(*, filing_status, federal_agi, ca_agi=None, subtractions="0", 
                   amt="0", other_taxes="0", withholding="0", estimated_payments="0", other_withholding="0",
                   film_credit="0", eitc="0", young_child_credit="0", foster_youth_credit="0", isr_penalty="0",
                   apply_to_estimates="0", contributions="0", penalties="0", underpayment_penalty="0", income_schedule=None,
-                  itemized_schedule=None, care_inputs=None, eitc_inputs=None, reviewed=False):
+                  itemized_schedule=None, care_inputs=None, eitc_inputs=None, amt_schedule=None, reviewed=False):
     require_state_package("CA")
     gate_inputs(_P, reviewed, False)
     status(_P, filing_status, STATUSES)
@@ -141,6 +141,21 @@ def compute_540nr(*, filing_status, federal_agi, ca_agi=None, subtractions="0", 
     l["62"] = l["50"] + l["55"] + l["58-60"] + l["61"]
     l["63"] = max(ZERO, l["42"] - l["62"])
     l["71"], l["73"] = n("71", amt), n("73", other_taxes)
+    if amt_schedule is not None:
+        if l["71"]:
+            raise ValueError(f"{_P} line 71 is computed from Schedule P (540NR); clear the typed amount.")
+        from taxora.state_ca_540nr_p import compute_540nr_p
+        given = dict(amt_schedule)
+        p1, p2 = dict(given.pop("part1", None) or {}), dict(given.pop("part2", None) or {})
+        if {"1", "15"} & set(p1) or {"25", "44"} & set(p2) or {"filing_status", "itemized", "reviewed"} & set(given):
+            raise ValueError(f"{_P}: Schedule P (540NR) takes lines 1, 15, 25 and 44 and the filing status from Form 540NR.")
+        itemized_used = l["18"] > standard
+        if not itemized_used:
+            p1["1"] = str(l["18"])
+        p1["15"], p2["25"], p2["44"] = str(l["19"]), str(l["32"]), str(l["37"])
+        l["schedule_p_540nr"] = compute_540nr_p(filing_status=filing_status, itemized=itemized_used, part1=p1, part2=p2,
+                                                reviewed=True, **given)
+        l["71"] = l["schedule_p_540nr"]["45"]
     l["72"] = whole(max(ZERO, l["35"] - 1000000) * Decimal("0.01"))
     l["74"] = l["63"] + l["71"] + l["72"] + l["73"]
     for line, value in (("81", withholding), ("82", estimated_payments), ("83", other_withholding),

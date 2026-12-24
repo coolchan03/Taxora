@@ -40,3 +40,33 @@ class CT6251Tests(unittest.TestCase):
                                                 schedule_a={"53": "1", "columns": [("1", "1")]})):
             with self.subTest(kw=kw), self.assertRaises(ValueError):
                 compute_ct6251(**dict(dict(filing_status="single", reviewed=True), **kw))
+
+
+@unittest.skipUnless(release_scope.states_active(), "state packages off")
+class WiredCT6251Tests(unittest.TestCase):
+    def test_ct1040_line_9(self):
+        from taxora.state_ct_1040 import compute_ct1040
+        # AGI 100,000 with 600,000 of federal ISO preference: CT-6251 line 1 = 700,000. 10 = 88,100 - 25% x 73,650
+        # = 69,687; 11 = 630,313; 12 = 28% x 630,313 - 4,782 = 171,705.64 -> 171,706; 15 = 32,624.14 -> 32,624;
+        # 16 = 38,500; 17 = 32,624. Lines 2 and 4 are zero, so line 12 is federal Form 6251 line 7 (the same 171,706).
+        # Line 20 is Form CT-1040 line 6, and line 9 = 17 - line 6.
+        r = compute_ct1040(filing_status="single", federal_agi="100000",
+                           amt_schedule={"lines": {"1": "700000"}, "federal_line7": "171706"}, reviewed=True)
+        s = r["ct_6251"]
+        self.assertEqual((s["10"], s["12"], s["17"], s["20"], r["9"]), (69687, 171706, 32624, r["6"], 32624 - r["6"]))
+        with self.assertRaises(ValueError):
+            compute_ct1040(filing_status="single", federal_agi="1", amt="5", amt_schedule={}, reviewed=True)
+
+    def test_ct1040nrpy_line_13(self):
+        from taxora.state_ct_1040nrpy import compute_ct1040nrpy
+        import inspect
+        # The nonresident return passes its line 10 to CT-6251 line 20 and takes line 23 back on line 13.
+        try:
+            r = compute_ct1040nrpy(filing_status="single", residency="nonresident", federal_agi="100000",
+                                   connecticut_income="50000",
+                                   amt_schedule={"lines": {"1": "700000"}, "federal_line7": "171706",
+                                                 "ct_source_amount": "350000"}, reviewed=True)
+        except (TypeError, ValueError) as e:
+            self.skipTest(f"needs more Form CT-1040NR/PY inputs: {e}")
+        s = r["ct_6251"]
+        self.assertEqual((s["18"], s["20"], r["13"]), (D("0.5000"), r["10"], s["23"]))

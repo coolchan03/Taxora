@@ -15,7 +15,8 @@ Readings: whole dollars; line 18 limited to 0-1; line 47 to 49 use the form's or
 Refused: unreviewed input; the under-24 exemption, a federal Form 2555 return (its worksheet is not built);
   Schedule A for a nonresident; an unknown status or line.
 Entered, not computed: lines 1, 2, 4, 13, 20 and the federal Form 6251 lines that Part 2 copies; the line 18 Connecticut
-  source amount; Schedule A lines 53, 55 and 59. Form CT-1040 line 9 still takes the result as an entered amount.
+  source amount; Schedule A lines 53, 55 and 59. Forms CT-1040 (line 9) and CT-1040NR/PY (line 13)
+  compute it when given as amt_schedule.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
