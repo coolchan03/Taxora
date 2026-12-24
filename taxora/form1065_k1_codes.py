@@ -4,9 +4,9 @@ Code captions are taken from the code headings of the Partner's Instructions
 for Schedule K-1 (Form 1065) (2025), https://www.irs.gov/instructions/i1065sk1
 (read 2026-12-14). Only codes whose heading text was read are listed. Codes
 that the instructions group under a shared heading without their own caption
-(box 11 codes G, H and T-X; box 13 codes Q, T, U and AF-AJ; box 15 codes C, D,
-P, AN and BD-BG; box 19 codes E-G; box 20 codes F, G and
-BA-BD), are refused rather than guessed.
+(box 11 codes G, H and T-X; box 13 codes Q, T, U and AF-AJ; box 15 codes AN and BD-BG; box 19 code E;
+box 20 codes BA-BD), are refused rather than guessed. Box 11 L and N, box 15 C, D and P, box 19 F and G
+and box 20 F and G were added 2026-12-24 from the instructions' list of codes (FROM_CODE_LIST).
 
 Keys use Taxora's normalized form: box number followed by the code letter, for
 example "13A" or "19D" (the same keys the partnership allocation workpaper uses).
@@ -198,6 +198,24 @@ CODE_CAPTIONS = {
         "ZZ": "Other",
     },
 }
+
+# Codes captioned only in the instructions' "List of Codes for Schedule K-1 (Form 1065)" (2025 i1065sk1, read
+# 2026-12-24); codes the list marks "Reserved for future use" stay refused.
+FROM_CODE_LIST = {
+    "11": {"L": "Any income, gain, or loss to the partnership from a distribution under section 751(b)",
+           "N": "Gain eligible for section 1045 rollover (replacement stock not purchased by the partnership)"},
+    "15": {"C": "Low-income housing credit (section 42(j)(5)) from post-2007 buildings",
+           "D": "Low-income housing credit (other) from post-2007 buildings",
+           "P": "Unused investment credit from the qualifying advanced coal project credit or qualifying "
+                "gasification project credit"},
+    "19": {"F": "Distributions of cash or marketable securities for performing services",
+           "G": "Distributions of property other than cash or marketable securities for performing services"},
+    "20": {"F": "Recapture of low-income housing credit for section 42(j)(5) partnerships",
+           "G": "Recapture of low-income housing credit for other partnerships"},
+}
+for _box, _added in FROM_CODE_LIST.items():
+    _merged = dict(CODE_CAPTIONS[_box], **_added)
+    CODE_CAPTIONS[_box] = {c: _merged[c] for c in sorted(_merged, key=lambda c: (c == "ZZ", len(c), c))}
 
 # Codes whose amounts are never negative on the K-1.
 NONNEGATIVE = {"13", "18", "19"} | {"14B", "14C"}
