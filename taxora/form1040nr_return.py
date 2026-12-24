@@ -17,6 +17,7 @@ from __future__ import annotations
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.individual_regular_tax import ordinary_tax, preferential_tax
+from taxora.schedule_d_tax_worksheet import schedule_d_tax
 from taxora.money import money
 
 ZERO = Decimal("0.00")
@@ -114,7 +115,7 @@ def schedule_nec(*, rows=None, column_d_rate=None, social_security_benefits="0.0
 
 def tax_lines(*, income, filing_status, lines, nec=None, eci_qualified_dividends="0.00",
               eci_net_capital_gain="0.00", line35a="0.00", line36="0.00", schedule_a=None,
-              india_student=False, dual_status=False):
+              india_student=False, dual_status=False, schedule_d_lines=None):
     """Lines 11b-37 for an individual.
 
     income: a taxora.form1040nr_chain.compute_income result (line 11a).
@@ -124,6 +125,8 @@ def tax_lines(*, income, filing_status, lines, nec=None, eci_qualified_dividends
     india_student: True for an eligible student or business apprentice under Article 21(2) of the
         U.S.-India treaty; line 12 is the 2025 Form 1040 standard deduction for the filing status
         (i1040nr 2025, Line 12). Cannot be combined with Schedule A or an entered line 12.
+    schedule_d_lines: the Schedule D lines 15, 16, 18 and 19 (Schedule P's own Schedule D is used when given);
+        with an amount on line 18 or 19 and gains on lines 15 and 16, line 16 uses the Schedule D Tax Worksheet.
     dual_status: True for a dual-status return (nonresident at the end of the year; Pub. 519 2025
         chapter 6). The standard deduction isn't allowed, so india_student is refused; the
         resident period's income is entered with the rest. Not for an estate or trust.
@@ -187,7 +190,19 @@ def tax_lines(*, income, filing_status, lines, nec=None, eci_qualified_dividends
     sp = income.get("schedule_p_lines") or {}
     if "net_capital_gain" in sp and cg != int(sp["net_capital_gain"] * 100):
         raise ValueError(f"ECI net capital gain must equal {sp['net_capital_gain']} from Schedule D (Schedule P).")
-    if qd or cg:
+    sdl = sp.get("schedule_d") or schedule_d_lines
+    sd18 = int(_amt("Schedule D line 18", (sdl or {}).get("18", "0")) * 100) if sdl else 0
+    sd19 = int(_amt("Schedule D line 19", (sdl or {}).get("19", "0")) * 100) if sdl else 0
+    sd15 = int(Decimal(str((sdl or {}).get("15", "0"))) * 100) if sdl else 0
+    sd16 = int(Decimal(str((sdl or {}).get("16", "0"))) * 100) if sdl else 0
+    if (sd18 or sd19) and sd15 > 0 and sd16 > 0 and taxable > 0:
+        # i1040nr 2025 Line 16: the Schedule D Tax Worksheet when Schedule D lines 18 or 19 have amounts and lines 15
+        # and 16 are gains.
+        if cg != max(0, min(sd15, sd16)):
+            raise ValueError("ECI net capital gain must be the smaller of Schedule D lines 15 and 16.")
+        due, trace = schedule_d_tax(taxable, qd, sd15, sd16, sd18, sd19, filing_status)
+        out["schedule_d_tax_worksheet"] = trace
+    elif qd or cg:
         due, trace = preferential_tax(taxable, qd, cg, filing_status)
     else:
         due, trace = ordinary_tax(taxable, filing_status)

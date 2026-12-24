@@ -65,13 +65,13 @@ Modules scanned: **810**. Modules with at least one refusal: **775**. Modules wi
 | `state_al_business.py` | 32 | 0 | 14 | 0 | 18 | 0 | 0 | 4 |
 | `state_ny_corporation.py` | 32 | 0 | 1 | 0 | 31 | 0 | 0 | 1 |
 | `encrypted_storage.py` | 31 | 0 | 0 | 0 | 1 | 0 | 30 | 1 |
-| `form1040nr_schedule_p.py` | 31 | 0 | 4 | 26 | 1 | 0 | 0 | 4 |
 | `individual_payroll.py` | 31 | 31 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `practice_store.py` | 31 | 0 | 0 | 0 | 1 | 0 | 30 | 1 |
+| `form1040nr_return.py` | 30 | 0 | 7 | 6 | 17 | 0 | 0 | 0 |
+| `form1040nr_schedule_p.py` | 30 | 0 | 3 | 26 | 1 | 0 | 0 | 4 |
 | `form1118.py` | 30 | 0 | 9 | 13 | 8 | 0 | 0 | 4 |
 | `hoa_3800.py` | 30 | 30 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `amt_6251.py` | 29 | 0 | 0 | 0 | 0 | 0 | 29 | 0 |
-| `form1040nr_return.py` | 29 | 0 | 6 | 6 | 17 | 0 | 0 | 0 |
 | `form1120_schedule_k.py` | 29 | 0 | 0 | 0 | 0 | 0 | 29 | 0 |
 | `form706_return.py` | 29 | 0 | 5 | 23 | 1 | 0 | 0 | 1 |
 
@@ -87,9 +87,9 @@ Top 25 by plain refusal count:
 | `form8962_ptc.py` | 35 | 6 | 29 | 0 | 0 | no |
 | `state_al_business.py` | 32 | 14 | 0 | 18 | 0 | no |
 | `state_ny_corporation.py` | 32 | 1 | 0 | 31 | 0 | no |
-| `form1040nr_schedule_p.py` | 31 | 4 | 26 | 1 | 0 | no |
+| `form1040nr_return.py` | 30 | 7 | 6 | 17 | 0 | no |
+| `form1040nr_schedule_p.py` | 30 | 3 | 26 | 1 | 0 | no |
 | `form1118.py` | 30 | 9 | 13 | 8 | 0 | no |
-| `form1040nr_return.py` | 29 | 6 | 6 | 17 | 0 | no |
 | `form706_return.py` | 29 | 5 | 23 | 1 | 0 | no |
 | `state_il_il1040.py` | 29 | 4 | 0 | 25 | 0 | no |
 | `state_oh_local.py` | 28 | 0 | 0 | 28 | 0 | no |
@@ -121,9 +121,9 @@ Top 25 by plain refusal count:
 4. `form8962_ptc.py` — 35 plain sites (6 form + line, 29 form only, 0 no location, 0 dynamic)
 5. `state_al_business.py` — 32 plain sites (14 form + line, 0 form only, 18 no location, 0 dynamic)
 6. `state_ny_corporation.py` — 32 plain sites (1 form + line, 0 form only, 31 no location, 0 dynamic)
-7. `form1040nr_schedule_p.py` — 31 plain sites (4 form + line, 26 form only, 1 no location, 0 dynamic)
-8. `form1118.py` — 30 plain sites (9 form + line, 13 form only, 8 no location, 0 dynamic)
-9. `form1040nr_return.py` — 29 plain sites (6 form + line, 6 form only, 17 no location, 0 dynamic)
+7. `form1040nr_return.py` — 30 plain sites (7 form + line, 6 form only, 17 no location, 0 dynamic)
+8. `form1040nr_schedule_p.py` — 30 plain sites (3 form + line, 26 form only, 1 no location, 0 dynamic)
+9. `form1118.py` — 30 plain sites (9 form + line, 13 form only, 8 no location, 0 dynamic)
 10. `form706_return.py` — 29 plain sites (5 form + line, 23 form only, 1 no location, 0 dynamic)
 11. `state_il_il1040.py` — 29 plain sites (4 form + line, 0 form only, 25 no location, 0 dynamic)
 12. `state_oh_local.py` — 28 plain sites (0 form + line, 0 form only, 28 no location, 0 dynamic)

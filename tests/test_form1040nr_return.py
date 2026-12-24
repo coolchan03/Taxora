@@ -263,3 +263,26 @@ class EstateAndTrustTests(unittest.TestCase):
             args.update(kw)
             with self.assertRaisesRegex(ValueError, msg):
                 tax_lines(**args)
+
+
+class ScheduleDTaxWorksheetLine16(unittest.TestCase):
+    def test_unrecaptured_1250_gain_uses_the_worksheet(self):
+        # i1040nr 2025 Line 16: Schedule D line 19 (5,000 of unrecaptured section 1250 gain) sends line 16 to the
+        # Schedule D Tax Worksheet. Wages 300,000 + 20,000 gain, line 12 0: line 15 = 320,000.
+        from taxora.form1040nr_return import tax_lines, INPUTS
+        from taxora.schedule_d_tax_worksheet import schedule_d_tax
+        from taxora.individual_regular_tax import preferential_tax
+        inc = compute_income(w2_wages="300000", household_wages="0", unreported_tips="0", medicaid_waiver="0",
+                             dependent_care="0", adoption_benefits="0", form_8919_wages="0", other_earned="0",
+                             treaty_exempt_1k="0", reserved_line_6="0", taxable_interest="0", ordinary_dividends="0",
+                             ira_taxable="0", pensions_taxable="0", capital_gain="20000", schedule1_line8="0",
+                             adjustments_line10="0",
+                             eci_split={"taxable_interest": "0", "ordinary_dividends": "0", "ira_taxable": "0",
+                                        "pensions_taxable": "0", "capital_gain": "20000", "schedule1_line8": "0"})
+        lines = {k: "0" for k in INPUTS}
+        r = tax_lines(income=inc, filing_status="single", lines=lines, eci_net_capital_gain="20000",
+                      schedule_d_lines={"15": "20000", "16": "20000", "18": "0", "19": "5000"})
+        want = schedule_d_tax(32000000, 0, 2000000, 2000000, 0, 500000, "single")[0]
+        self.assertEqual(r["16_method"], "schedule_d_tax_worksheet")
+        self.assertEqual(r["16"], D(want) / 100)
+        self.assertNotEqual(want, preferential_tax(32000000, 0, 2000000, "single")[0])

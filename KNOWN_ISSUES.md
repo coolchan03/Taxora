@@ -1746,3 +1746,8 @@ the Estimated Tax Worksheet line 7 from the expected lines 2-4 (`capital_gains`)
 *Check:* line 14 of the printed worksheet reads "Enter the amount from line 7" (not line 9); it is followed as printed,
 which gives the 0% amount as the $3,250 band less the ordinary income.
 
+P-1040NR-SDTW-2026-12-24. **Form 1040-NR line 16 through the Schedule D Tax Worksheet** (`form1040nr_return.tax_lines`,
+`schedule_d_lines`, 1 test): with Schedule D line 18 or 19 amounts (from Schedule P's Schedule D or entered) line 16 uses
+the 2025 Schedule D Tax Worksheet, as i1040nr Line 16 says; Schedule P no longer refuses those lines. Estates and trusts
+filing Form 1040-NR still use their own path.
+

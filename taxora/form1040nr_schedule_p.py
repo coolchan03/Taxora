@@ -307,10 +307,9 @@ def return_lines(result, inputs=None):
     line4 = money(f4797["lines"]["18b"])
     all_rows = list(sd.pop("rows", ())) + rows_8949
     d = schedule_d(filing_status=status, rows=all_rows, **sd)
-    if money(d["lines"].get("18", "0")) or money(d["lines"].get("19", "0")):
-        raise ValueError("Schedule P: Schedule D lines 18 or 19 need the Schedule D Tax Worksheet, not built "
-                         "for Form 1040-NR.")
     l15, l16 = money(d["lines"]["15"]), money(d["lines"]["16"])
+    # Schedule D lines 18 and 19 send line 16 to the Schedule D Tax Worksheet (form1040nr_return.tax_lines reads
+    # schedule_d from these lines).
     return {"7a": money(d["1040_line_candidates"]["7a"]), "8": other8 + line4,
             "schedule1_line4": line4, "other_schedule1_line10": other8,
             "form4797_line10": rows_4797, "form4797": f4797["lines"], "form8949_rows": rows_8949,
