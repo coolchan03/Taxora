@@ -12,12 +12,14 @@ Sources (pinned): f8839--2025.pdf (Created 9/2/25) and i8839--2025.pdf, data/irs
   Part III per child: 19 = $17,280; 21 = 19 - 20; 24 = smaller of 21 or 22 (the line 21 amount for a special-needs child final in 2025 when the
     employer has a qualified adoption assistance program); 26-28 phase-out as above; 29 = 24 - 28; 30 = sum of 29; 31 = taxable benefits
     (30 below 23 gives 23 - 30; otherwise the negative 30 - 23).
-Refused (ValueError): more than three children; a foreign child whose adoption was not final by the end of 2025 (no credit yet) or a foreign
-child finalised in 2025 with employer benefits (the Exclusion of Prior Year Benefits Worksheet is not built); MAGI at or above $299,190 is allowed
+More than three children: the totals are figured over all of them and forms_8839 says how many forms to attach.
+A foreign child finalised in 2025 with employer benefits uses the Exclusion of Prior Year Benefits Worksheet (lines 1-3 per child,
+4-9 combined; benefits_before_year is entered).
+Refused (ValueError): a foreign child whose adoption was not final by the end of 2025 (no credit yet); MAGI at or above $299,190 is allowed
 and gives zero credit; negative amounts; a prior-year amount above the maximum; carryforward buckets without all five years entered; an unreviewed input.
 Entered, not computed: MAGI for lines 7 and 25 (and its worksheet), line 3 and 20 prior-year amounts, qualified expenses (5), Form 1040 line 18 and
 the Credit Limit Worksheet line 3 total, the 2020-2024 carryforward buckets.
-Not built: the Exclusion of Prior Year Benefits Worksheet, the more-than-three-children addendum, the MAGI worksheets.
+Not built: the MAGI worksheets.
 
 tax_year=2026: f8839--2026.pdf (sha256 6e32ea8ea412...), i8839--2026.pdf (sha256 0e933be6f55a...): $17,670 per child, phase-out from $265,080
 over the same $40,000, refundable part up to $5,120, carryforward buckets 2021-2025 (2021 expires); lines 18a and 18b are the 2025
@@ -67,8 +69,13 @@ def _check_child(c, tax_year):
         raise ValueError(f"Form 8839 for {tax_year} takes final_{tax_year}, not {wrong[0]}.")
     if c.get("foreign") and c.get("status") != f"final_{tax_year}_or_earlier":
         raise ValueError("Form 8839 foreign child adoption is not final; no credit until the year of finality.")
-    if c.get("foreign") and c.get(f"final_{tax_year}") and _a("line 22", c.get("employer_benefits", "0")) > 0:
-        raise ValueError(f"Form 8839 foreign child finalised in {tax_year} with employer benefits needs the Exclusion of Prior Year Benefits Worksheet; not supported.")
+
+
+def _forms(n):
+    """More than three children: one Form 8839 for each three (i8839 'More Than Three Eligible Children')."""
+    if not isinstance(n, int) or n < 1:
+        raise ValueError("Form 8839 needs at least one child.")
+    return -(-n // 3)
 
 
 def adoption_credit(children, *, magi, prior_carryforward="0", carryforward_buckets=None, line18_1040="0",
@@ -76,8 +83,7 @@ def adoption_credit(children, *, magi, prior_carryforward="0", carryforward_buck
     maximum, refundable_cap, start = _rules(tax_year)
     if not reviewed:
         raise ValueError("Form 8839 input must be reviewed.")
-    if not 1 <= len(children) <= 3:
-        raise ValueError("Form 8839 supports one to three children; more need the addendum.")
+    forms = _forms(len(children))
     m = _a("MAGI", magi)
     ratio = _ratio(m, start)
     rows, l12, l13 = [], ZERO, ZERO
@@ -110,7 +116,7 @@ def adoption_credit(children, *, magi, prior_carryforward="0", carryforward_buck
     return {"line8": max(m - start, ZERO), "line9": ratio, "children": rows, "line11c": l13, "line12": l12,
             "line13": l13, "line14": l14, "line15": l15, "line16": l16, "line17": l17, "line18": l18,
             "credit_limit_line4": cw4, f"carryforward_to_{tax_year + 1}": carry,
-            "tax_year": tax_year}
+            "forms_8839": forms, "tax_year": tax_year}
 
 
 def _carryforward(l14, l18, buckets, tax_year):
@@ -139,18 +145,42 @@ def employer_benefits(children, *, magi, employer_plan=True, reviewed=False, tax
     maximum, _, start = _rules(tax_year)
     if not reviewed:
         raise ValueError("Form 8839 input must be reviewed.")
-    if not 1 <= len(children) <= 3:
-        raise ValueError("Form 8839 supports one to three children; more need the addendum.")
+    forms = _forms(len(children))
     m = _a("MAGI", magi)
     ratio = _ratio(m, start)
     l23 = l30 = ZERO
     rows = []
+    ws_before, ws_this_year, ws_used = ZERO, ZERO, False
     for c in children:
         _check_child(c, tax_year)
-        l19 = _a("line 19", c.get("maximum", str(maximum)))
-        l20 = _a("line 20", c.get("prior", "0"))
-        l21 = max(l19 - l20, ZERO)
         l22 = _a("line 22", c.get("employer_benefits", "0"))
+        prior_ws = c.get("foreign") and c.get(f"final_{tax_year}") and l22 > 0
+        if prior_ws:
+            if tax_year != 2025:
+                raise ValueError("Form 8839: the Exclusion of Prior Year Benefits Worksheet is built for 2025 only.")
+            # Exclusion of Prior Year Benefits Worksheet lines 1-3 (foreign child final this year): line 22 is the
+            # benefits of this and all prior years; 19 = smaller of that or the limit (or your share), 20 = 0.
+            if "benefits_before_year" not in c:
+                raise ValueError(f"Form 8839: a foreign child finalised in {tax_year} with employer benefits needs "
+                                 "benefits_before_year (the part of line 22 received before the year).")
+            before = _a("benefits received before the year", c["benefits_before_year"])
+            if before > l22 or _a("line 20", c.get("prior", "0")):
+                raise ValueError("Form 8839: benefits_before_year can't be more than line 22, and line 20 is -0- "
+                                 "with the Exclusion of Prior Year Benefits Worksheet.")
+            limit = _a("worksheet line 2", c.get("maximum", str(maximum)))
+            if limit > maximum:
+                raise ValueError(f"Form 8839 line 19 cannot exceed ${maximum:,}.")
+            l19, l20 = min(l22, limit), ZERO
+            ws_used = True
+            ws_before += before
+            ws_this_year += l22 - before
+        else:
+            if "benefits_before_year" in c:
+                raise ValueError("Form 8839: benefits_before_year applies only to a foreign child finalised this year.")
+            l19 = _a("line 19", c.get("maximum", str(maximum)))
+            l20 = _a("line 20", c.get("prior", "0"))
+            ws_this_year += l22
+        l21 = max(l19 - l20, ZERO)
         l24 = l21 if (c.get("special_needs") and c.get(f"final_{tax_year}") and employer_plan) else min(l21, l22)
         l28 = _r(l24 * ratio)
         l29 = l24 - l28
@@ -158,5 +188,16 @@ def employer_benefits(children, *, magi, employer_plan=True, reviewed=False, tax
         l23 += l22
         l30 += l29
     l31 = l23 - l30 if l30 <= l23 else -(l30 - l23)
+    worksheet = None
+    if ws_used:
+        # Exclusion of Prior Year Benefits Worksheet lines 4-9 (combined totals for all children).
+        worksheet = {"5": ws_before}
+        if l30 < l23:
+            worksheet["4"] = l23 - l30
+            worksheet["6"] = max(worksheet["4"] - ws_before, ZERO)
+            l31 = worksheet["6"]
+        worksheet["7"], worksheet["8"] = l30, ws_this_year
+        worksheet["9"] = max(l30 - ws_this_year, ZERO)
     return {"line26": max(m - start, ZERO), "line27": ratio, "children": rows, "line23": l23, "line30": l30,
-            "line31": l31, "taxable_to_1040_line_1f": l31, "tax_year": tax_year}
+            "line31": l31, "taxable_to_1040_line_1f": max(l31, ZERO), "forms_8839": forms,
+            "exclusion_of_prior_year_benefits": worksheet, "tax_year": tax_year}

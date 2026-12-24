@@ -64,7 +64,7 @@ class Form8839Tests(unittest.TestCase):
 
     def test_refusals(self):
         for call in (lambda: credit([dict(expenses="1", foreign=True, status="not_final")]),
-                     lambda: credit([dict(expenses="1")] * 4),
+                     lambda: adoption_credit([], magi="1", reviewed=True),
                      lambda: credit(reviewed=False),
                      lambda: credit(carryforward_buckets={"2020": "0"}),
                      lambda: credit([dict(maximum="20000", expenses="1")]),
@@ -72,6 +72,29 @@ class Form8839Tests(unittest.TestCase):
                                                magi="1", reviewed=True)):
             with self.assertRaises(ValueError):
                 call()
+
+
+
+class MoreChildrenAndPriorYearBenefits(unittest.TestCase):
+    def test_four_children_two_forms(self):
+        r = credit([dict(expenses="1000")] * 4)
+        self.assertEqual((r["line12"], r["line13"], r["forms_8839"]), (D("4000.00"), D("4000.00"), 2))
+
+    def test_exclusion_of_prior_year_benefits_worksheet(self):
+        # Foreign child final in 2025, benefits 10,000 (6,000 before 2025). MAGI 279,190: 0.500 phase-out.
+        # 19 = 10,000, 24 = 10,000, 28 = 5,000, 29 = 30 = 5,000, 23 = 10,000. Worksheet: 4 = 5,000, 5 = 6,000,
+        # 6 = 0 (line 31), 7 = 5,000, 8 = 4,000, 9 = 1,000 of prior-year benefits excluded.
+        kid = dict(employer_benefits="10000", benefits_before_year="6000", foreign=True, final_2025=True,
+                   status="final_2025_or_earlier")
+        r = employer_benefits([kid], magi="279190", reviewed=True)
+        w = r["exclusion_of_prior_year_benefits"]
+        self.assertEqual((r["line23"], r["line30"], r["line31"]), (D("10000.00"), D("5000.00"), D("0.00")))
+        self.assertEqual((w["4"], w["6"], w["7"], w["8"], w["9"]),
+                         (D("5000.00"), D("0.00"), D("5000.00"), D("4000.00"), D("1000.00")))
+        # No phase-out: line 30 = line 23, lines 4-6 skipped, 9 = 6,000.
+        r = employer_benefits([kid], magi="100000", reviewed=True)
+        self.assertEqual((r["line31"], r["exclusion_of_prior_year_benefits"]["9"]), (D("0.00"), D("6000.00")))
+        self.assertNotIn("4", r["exclusion_of_prior_year_benefits"])
 
 
 if __name__ == "__main__":
