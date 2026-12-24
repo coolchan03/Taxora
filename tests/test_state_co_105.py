@@ -3,6 +3,7 @@
 Source (data/co-2025-sources-sha256.json): DR0105_2025.pdf, DR 0105 (09/03/25): lines 1-49 and Schedules B, E and F.
 """
 import unittest
+from decimal import Decimal as D
 
 from taxora import release_scope
 from taxora.state_co_105 import compute_co105
@@ -40,3 +41,16 @@ class CO105Tests(unittest.TestCase):
                    dict(payments={"48": "1"})):
             with self.subTest(kw=kw), self.assertRaises(ValueError):
                 compute_co105(**dict(BASE, **kw))
+
+
+@unittest.skipUnless(release_scope.states_active(), "state packages off")
+class SchedulesCDTests(unittest.TestCase):
+    def test_nonresident_withholding_and_resident_share(self):
+        from taxora.state_co_105 import schedules_c_d
+        # Schedule C: 10,000 interest (none Colorado), 30,000 rents (20,000 Colorado); expenses 4,000 and 2,000.
+        # DNI 36,000 and 18,000: 50.00%. A nonresident with 9,000 of DNI: 4,500 Colorado income, 4.4% = 198.
+        # A resident with 25% of a 2,000 net adjustment takes 500.
+        r = schedules_c_d(schedule_c={"2": ("10000", "0"), "4": ("30000", "20000"), "8": ("4000", "2000")},
+                          net_adjustment="2000", residents=[("12000", "25")], nonresidents=["9000"])
+        self.assertEqual((r["C9_1"], r["C9_2"], r["C_percent"], r["D4_1"], r["D8_1"], r["D9_1"]),
+                         (36000, 18000, D("50.00"), 500, 4500, 198))
