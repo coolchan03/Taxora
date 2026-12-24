@@ -17,8 +17,9 @@ Specified credits (Part III lines 4a-4z) are taken the same way through ``specif
 column (e) (nonpassive), line 34 the carryforward of business credit to 2025, and line 37 (the
 smaller of lines 29 and 36) the limit they are used under, carryforwards first.
 
-Bounded (refused, not guessed): passive credits (Part I lines 2-3 and Part II lines 32-33, closely
-held and personal service corporations), Part III line 3 (eligible small business credits stay a
+Passive credits of closely held and personal service corporations come from Form 8810
+(taxora.form1120_8810): its Worksheet 6 allowed credits go on Form 3800 lines 3, 24 and 33 and are used
+with the 2025 credit. Bounded (refused, not guessed): Part III line 3 (eligible small business credits stay a
 reviewed entry on Form 3800 line 25, unless given as ``empowerment_zone`` credits: Part III
 line 3, the section 38(c)(2) empowerment zone employment credit, gives Part II lines 22 and 25 and
 is used under line 26, carryforwards first), transfer elections and elective payments,
@@ -116,13 +117,14 @@ def empowerment_zone_part(credits) -> dict:
     return {"part_iii": dict(lines), "22": l22, "24": ZERO, "25": l22}
 
 
-def credit_use(credits, line17, *, allowed=CURRENT_LINES, label="line 17") -> dict:
+def credit_use(credits, line17, *, allowed=CURRENT_LINES, label="line 17", passive_allowed=ZERO) -> dict:
     """Apply the Part II line 17 (or line 37) limit: carryforwards earliest first, then the 2025
-    credit."""
+    credit. passive_allowed: the Form 8810 allowed passive credit on the matching Form 3800 line (3, 24
+    or 33), used with the 2025 credit (it is this year's allowed credit)."""
     lines, vintages = _rows(credits, allowed)
     limit = money(f"{line17:.2f}") if isinstance(line17, Decimal) else money(line17)
     roll = carryforward_roll(
-        [{"tax_year": TAX_YEAR, "current": f"{sum(lines.values(), ZERO):.2f}", "limit": f"{limit:.2f}"}],
+        [{"tax_year": TAX_YEAR, "current": f"{sum(lines.values(), ZERO) + passive_allowed:.2f}", "limit": f"{limit:.2f}"}],
         opening_vintages=[{"origin_year": y, "amount": f"{a:.2f}"} for y, a in sorted(vintages.items())])[0]
     if roll["allowed"] != limit:
         raise GeneralBusinessCreditError(f"Form 3800 {label} is more than the credits available.")
