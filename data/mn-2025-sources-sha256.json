@@ -162,6 +162,12 @@
       "url": "https://www.revenue.state.mn.us/sites/default/files/2025-12/m1mtc-25.pdf",
       "bytes": 366691,
       "sha256": "4542d9225eaef3f61e985ecdbdc3996f509da34f4ced20c687ecbb4b9d7d5b38"
+    },
+    {
+      "file": "m15-25.pdf",
+      "url": "https://www.revenue.state.mn.us/sites/default/files/2025-12/m15-25.pdf",
+      "bytes": 460466,
+      "sha256": "c24184a9f70dfb42d7c7ac5b6bc02ff1e82b7cd93873f240633d3c0eb60b72f2"
     }
   ]
 }
