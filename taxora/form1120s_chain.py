@@ -171,12 +171,12 @@ def compute(*, estimated_penalty, excess_net_passive_inputs,
                          "Correct the Form 4797 inputs and recalculate.") from None
     joined_other = ZERO
     if line23c_joined is not None:
-        # Look-back interest from Forms 8697 and 8866, entered "to the left of the total on line 23c"
-        # (2025 i1120s, line 23c), when the return joins those forms.
+        # Look-back interest from Forms 8697 and 8866 and investment credit recapture from Form 4255, entered "to
+        # the left of the total on line 23c" (2025 i1120s, line 23c), when the return joins those forms.
         joined_other = Decimal(str(line23c_joined))
         if _req("line 23c other taxes and look-back interest", amounts.get("other_line23c_taxes")) != joined_other:
             raise refuse("Form 1120-S", "23c", f"Line 23c other taxes and look-back interest must be "
-                         f"{joined_other:.2f}, from Forms 8697 and 8866.", "Enter the joined look-back interest.")
+                         f"{joined_other:.2f}, from Forms 8697, 8866 and 4255.", "Enter the joined amounts.")
     for name, label in REFUSED_TAX_FIELDS:
         raw = _req(label, amounts.get(name))
         if name == "other_line23c_taxes" and line23c_joined is not None:

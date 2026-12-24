@@ -707,7 +707,7 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     return, line 4 takes the 2024 excess net passive income tax as zero (the instructions name only
     the short-year case); Schedule A (adjusted seasonal and annualized) stays refused for S
     corporations. In the Form 1120-S return, line 25 must equal the Form 2220 penalty and line 1 is
-    page 1 lines 23a and 23b (look-back interest on line 23c is left out, item p); the investment credit recapture tax isn't on page 1 yet, so it is zero there.
+    page 1 lines 23a and 23b plus the Form 4255 recapture on line 23c (look-back interest on line 23c is left out, item p); the recapture also counts in line 4, as i2220 says.
     Lines 24c (Form 4136) and 24d (Form 3800 Part III column (h)) are tied the same way;
     (s) Schedule K-2/K-3 (Form 1065) Part I boxes (`k2k3.part_i`) and Parts XI and XII
     (`k3_parts_11_12_13`) are now joined to the Form 1065 return as `k2.part1`, `part11` and
@@ -728,7 +728,7 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     (t) Form 4255 (Rev. December 2025), `taxora/form4255.py`: Part II Sections B-D per property and
     lines 18-20, and Part III, checked against i4255 Examples 1-4. Not built: Worksheets 1 and 2
     (lines 8 and 13 are entered), Worksheet 3, Part I other than column (h), excessive payments and
-    PWA penalties, and the joins to Form 1065 line 27 and Form 1120-S line 23c. The basis increase is
+    PWA penalties (so nothing reaches Form 1065 line 27 yet). Part II line 20 joins Form 1120-S line 23c (`form_4255`, only for credits allowed before the S election, i1120s line 23c) and Form 2220. The basis increase is
     left out because the instructions disagree: "Basis Adjustment on Recapture" says energy property
     basis goes up by 50% of the recapture and carryforward reduction, but Example 1 (an energy credit)
     raises basis by the full $60,000 ($21,600 + $38,400). A reviewer should say which governs.

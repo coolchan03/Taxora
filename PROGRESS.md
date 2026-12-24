@@ -2175,3 +2175,4 @@ Where to pick up:
 - Form 1065 line 16a: "Form 4562 not required" can be backed by the 2025 i4562 Who Must File answers (`depreciation.who_must_file`); any yes refuses.
 - Form 1065 line 21: items may carry a kind from the 2025 i1065 line 21 list; barred kinds are refused with the instruction's direction (`tests/test_form1065_other_deductions.py`).
 - Form 4255 (Rev. December 2025) Part II recapture (Sections B-D, lines 18-20) and Part III emissions tier recapture (`taxora/form4255.py`, i4255 Examples 1-4 in `tests/test_form4255.py`); sources in the niche manifest.
+- Form 1120-S line 23c takes Form 4255 Part II recapture of credits from years before the S election (`form_4255`); Form 2220 lines 1 and 4 include it.
