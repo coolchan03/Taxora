@@ -58,6 +58,7 @@ def _ratio(top, bottom):
 
 def ltcg_exclusion(*, residency, d18a, d19, nd_short="0", nd_long="0", in_other_subtractions="0"):
     """The line 4b worksheet."""
+    require_state_package("ND")
     out = {"1": _amt("worksheet line 1", d18a, True), "2": _amt("worksheet line 2", d19, True)}
     if out["1"] <= 0 or out["2"] <= 0:
         return dict(out, **{"8": ZERO})
