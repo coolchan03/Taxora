@@ -631,6 +631,20 @@
    "revision": "2024",
    "bytes": 169165,
    "sha256": "1b44dcd06bc39e720e8838962d113f5cbfb9ba4436a140f4ecc5d268fb3bee51"
+  },
+  {
+   "file": "f4136--2024.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f4136--2024.pdf",
+   "revision": "2024",
+   "bytes": 218520,
+   "sha256": "41d774032205bc26bc5cb990781c8c4afd15fd2011f58b6d9017cc6fe0a005c8"
+  },
+  {
+   "file": "i4136--2024.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i4136--2024.pdf",
+   "revision": "2024",
+   "bytes": 221114,
+   "sha256": "ed8e866c5a826bdb9dd50d56f68b149927e153a23351e1c0f9ab82353567e1d6"
   }
  ]
 }

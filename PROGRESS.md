@@ -2268,3 +2268,10 @@ Where to pick up:
   4/1/2025-3/15/2026 (the 2025 form's printed lines 22-28). Each period now carries its day divisor. Joined to the
   2024 Form 1120-S line 25. Pinned f2220--2024 and i2220--2024. Hand-checked tests in tests/test_form2220.py
   (TaxYear2024Tests: 218.71 total) and a 2024 line 25 case in tests/test_joined_tax_and_payment_lines.py.
+- Form 4136 (2024) for the 2024 Form 1120-S line 24c: new taxora/form4136_2024.py, because the 2024 form has no Part
+  I, Schedule A or actual-cost column and lines 10 and 12 are still live. Every row's rate and CRN from
+  f4136--2024.pdf; allowable types of use, bus claim rates (lines 11 and 14a), line 13c taxed at $.244, the
+  registration and certificate items and the Form 720 first-claim rule for lines 10 and 12 from i4136--2024.pdf.
+  Not built: line 10d (SAF rate depends on the certified reduction) and printing. Hand-checked tests in
+  tests/test_form4136_2024.py. CHANGED TEST: tests/test_form1120s_return.py's 2024 refusal of form_4136 became a
+  2024 line 24c case (243.00); no 2024 Form 1120-S input is refused for its year any more.
