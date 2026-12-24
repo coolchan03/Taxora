@@ -2315,3 +2315,9 @@ Where to pick up:
   addition, late payment 1/2% a month up to 25%, and the K-1 furnishing amounts ($340/$680; $330/$660). Not
   applied: payments after the due date, the section 6722 yearly maximum and interest. Hand-checked tests in
   tests/test_form1120s_penalties.py.
+- Form 8978 lines 6 and 7 can be figured from line 5 (new taxora/form8978_tax.py): a column's
+  `income_tax` may be a record (individual 2024 or 2025: the year's Tax Table, Tax Computation Worksheet or
+  Qualified Dividends and Capital Gain Tax Worksheet from `individual_regular_tax`; corporation: 21% under
+  section 11(b)), and `alternative_minimum_tax` a Form 6251 (2024 or 2025) record whose line 11 becomes line 7.
+  Each computed line carries its statement, as the Form 8978 instructions ask. Amounts still work as before.
+  Hand-checked tests in tests/test_form8978_tax.py; no existing test changed.

@@ -29,13 +29,16 @@ and column (g) is the adjustment net of modifications; Example 4 in the instruct
 audit adjustment plus a $30 inconsistency giving $80 on line 2) only works with column (g),
 so Taxora uses column (g) and says so in its review notes.
 
-The tax figures on lines 6 and 7, the interest computation and the penalties are reviewed
-inputs tied to statements; Taxora does the line arithmetic, the Schedule A totals, the
+The tax figures on lines 6 and 7 are reviewed inputs tied to statements, or are figured by
+`form8978_tax` from line 5 where Taxora has that year's rules (an individual's 2024 or 2025
+calendar year, or a corporation's 21% rate); the interest computation and the penalties are
+reviewed inputs. Taxora does the line arithmetic, the Schedule A totals, the
 reporting year test and the no-interest-on-a-decrease rule.
 """
 import datetime
 
 from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
+from . import form8978_tax
 
 SOURCE = "Form 8978 (Rev. January 2023); Instructions for Form 8978 (Rev. December 2024)"
 ROOT = ("source", "partner_id", "tracking_number", "reporting_year_begins", "reporting_year_end",
@@ -177,8 +180,6 @@ def prepare(q, expected_digest):
     for i, c in enumerate(cols_in):
         l1a = cents(c["total_income"], signed=True)
         l3a = cents(c["total_deductions"], signed=True)
-        l6 = cents(c["income_tax"])
-        l7 = cents(c["alternative_minimum_tax"])
         l9a = cents(c["total_credits"])
         l12 = cents(c["tax_shown"])
         l2 = l1a + totals["1b"][i]
@@ -195,6 +196,21 @@ def prepare(q, expected_digest):
                          f"not line 2 minus line 4 ({usd(l5)}), because of changed tax attributes.")
             l5 = stated5[0]
         ident(c["tax_statement_id"])
+        computed = {}
+        if type(c["income_tax"]) is dict:
+            l6, computed["line6_statement"] = form8978_tax.income_tax(c["income_tax"], l5, years[i], chr(97 + i))
+        else:
+            l6 = cents(c["income_tax"])
+        if type(c["alternative_minimum_tax"]) is dict:
+            l7, computed["line7_statement"] = form8978_tax.alternative_minimum_tax(
+                c["alternative_minimum_tax"], years[i], chr(97 + i))
+            regular = computed["line7_statement"]["line10"]
+            if regular != usd(l6):
+                notes.append(f"Column {chr(97 + i)} Form 6251 line 10 regular tax ({regular}) differs from "
+                             f"line 6 ({usd(l6)}); check that the difference is Schedule 2 line 1z or Schedule 3 "
+                             "line 1 as the Form 6251 instructions say.")
+        else:
+            l7 = cents(c["alternative_minimum_tax"])
         l8 = l6 + l7
         l10 = l9a + totals["9b"][i]
         if l10 < 0:
@@ -232,7 +248,7 @@ def prepare(q, expected_digest):
                         "6": usd(l6), "7": usd(l7), "8": usd(l8),
                         "9a": usd(l9a), "9b": usd(totals["9b"][i]), "10": usd(l10),
                         "11": usd(l11), "12": usd(l12), "13": usd(l13),
-                        "15": usd(l15), "17": usd(l17)})
+                        "15": usd(l15), "17": usd(l17), **computed})
 
     notes.append("Schedule A amounts are the adjustments net of approved modifications, Form 8986 Part V "
                  "column (g) on the December 2024 Form 8986; the Form 8978 instructions call it column (h).")

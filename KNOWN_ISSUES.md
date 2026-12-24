@@ -678,6 +678,13 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     totals all batches isn't stated in the instructions;
     (g) Form 8978 line 17 interest runs to the payment date the caller gives; a section 6603
     deposit isn't figured;
+    (g2) Form 8978 lines 6 and 7 (added 2026-12-24, `taxora/form8978_tax.py`): line 6 is figured
+    from line 5 only for an individual's 2024 or 2025 calendar year (Tax Table, Tax Computation
+    Worksheet or QDCGT worksheet) and a corporation's 21% rate for years ending on or after
+    December 31, 2018; line 7 only from Form 6251 (2024 or 2025). Earlier years, fiscal-year
+    individuals, the Schedule D Tax Worksheet, Forms 8615, 8814 and 4972, trusts and Form 4626 stay
+    reviewed amounts with their statement. *How to fix:* add those years' tax tables and rules
+    to `year_rules` and `individual_regular_tax`;
     (h) Schedule K-2/K-3 Parts VII-XI (added later on 2026-12-24): Part VII Section 2 only (the
     Section 1 identification and election entries are carried as given); Part VIII K-3 shares split
     column (ii) only and carry columns (iii) and (iv) by unit; Part IX Worksheet A isn't built, so
