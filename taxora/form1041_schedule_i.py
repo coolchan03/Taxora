@@ -165,7 +165,7 @@ def part_iv(*, line55, line56, line57, line63, line70, sdtw_line10=None):
 
 def schedule_i(*, part_i_result, part_ii_result=None, estate_tax_deduction="0.00",
                schedule_g_1a, schedule_g_2a="0.00", amt_foreign_tax_credit="0.00",
-               capital_gain_rates=None, esbt=False):
+               capital_gain_rates=None, esbt=False, amt_form1116=None):
     """Lines 24-27 and Part III lines 43-54.
 
     capital_gain_rates: Part IV inputs (line56, line57, line63, line70, sdtw_line10) when the
@@ -210,7 +210,42 @@ def schedule_i(*, part_i_result, part_ii_result=None, estate_tax_deduction="0.00
         out["50"] = _round(out["part_iv"]["83"])
     else:
         out["50"] = _round(tentative_minimum_rate(out["49"]))
-    out["51"] = _amt("line 51 (AMT foreign tax credit)", amt_foreign_tax_credit)
+    if amt_form1116 is not None:
+        # i1041si 2025 Line 51, Steps 1-8: an AMT Form 1116 per category with line 18 from Step 6 and line 20 = line 50;
+        # line 35 of the first AMT Form 1116 goes on line 51.
+        from taxora.form1116_foreign_tax_credit import (category_credit, summary, trust_amt_line18_worksheet)
+        if _amt("line 51 (AMT foreign tax credit)", amt_foreign_tax_credit) != 0:
+            raise ValueError("Give line 51 or amt_form1116, not both.")
+        if esbt:
+            raise ValueError("The ESBT S-portion AMT Form 1116 isn't built; refused.")
+        if not isinstance(amt_form1116, dict) or set(amt_form1116) - {
+                "categories", "foreign_qd_and_net_capital_gain", "elect_adjustment_exception",
+                "boycott_reduction_line34", "reviewed"}:
+            raise ValueError("amt_form1116 takes categories, foreign_qd_and_net_capital_gain, "
+                             "elect_adjustment_exception, boycott_reduction_line34 and reviewed.")
+        l18, ws18 = trust_amt_line18_worksheet(
+            schedule_i_line27=out["27"], part_iv=out.get("part_iv"),
+            foreign_qd_and_net_capital_gain=amt_form1116.get("foreign_qd_and_net_capital_gain", "0"),
+            elect_adjustment_exception=amt_form1116.get("elect_adjustment_exception", False) is True)
+        reviewed = amt_form1116.get("reviewed") is True
+        cats = amt_form1116.get("categories")
+        if not isinstance(cats, list) or not cats:
+            raise ValueError("amt_form1116 needs a list of categories.")
+        rows = []
+        for c in cats:
+            if not isinstance(c, dict) or {"taxable_income_line18", "regular_tax_line20", "reviewed"} & set(c):
+                raise ValueError("AMT Form 1116 lines 18 and 20 come from Schedule I; don't enter them.")
+            if c.get("category") == "lump_sum":
+                raise ValueError("An AMT Form 1116 for lump-sum distributions isn't built; refused.")
+            rows.append(category_credit(**c, taxable_income_line18=str(l18), regular_tax_line20=str(out["50"]),
+                                        reviewed=reviewed))
+        summ = summary(rows, boycott_reduction_line34=amt_form1116.get("boycott_reduction_line34", "0"),
+                       reviewed=reviewed)
+        out["amt_form1116"] = {"line18": l18, "line18_worksheet": ws18, "line20": out["50"], "categories": rows,
+                               "summary": summ}
+        out["51"] = summ["line35"]
+    else:
+        out["51"] = _amt("line 51 (AMT foreign tax credit)", amt_foreign_tax_credit)
     out["52"] = out["50"] - out["51"]
     out["53"] = (_amt("Schedule G line 1a", schedule_g_1a)
                  - _amt("Schedule G line 2a", schedule_g_2a))
