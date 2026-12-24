@@ -46,9 +46,15 @@ distribution year (or the first year the basis matters) with a schedule showing 
 computation and its section 755 allocation; (d)(4) the three conditions that make it
 mandatory. The adjustment amounts come from a reviewed section 743(b) computation for the
 distributed property. Form 7217 column (b) and line 3 include the adjustment and column
-(c)(i) is checked (instructions for Form 7217, read 2026-12-14). The section 734(b)
-inputs are withheld when section 732(d) applies, because how the special adjustment
-enters 734(b)(1)(B) is not built.
+(c)(i) is checked (instructions for Form 7217, read 2026-12-14). In the section 734(b)
+inputs the partnership's basis of each distributed asset includes its section 732(d)
+adjustment: Treas. Reg. 1.734-1(b)(1)(ii) and (b)(2)(ii) compare the distributee's basis
+with "the adjusted basis to the partnership immediately before the distribution ...
+(including adjustments under section 743(b) or section 732(d) when applied)", and 1.734-2(a)
+says those adjustments "shall be taken into account in applying the rules under section
+734(b)" (eCFR, current as of 2025-12-01, read 2026-12-24). The 1.734-2(b) rule for an unused
+special adjustment on property kept by the partnership is left to review, since the
+adjustments here name only distributed assets.
 """
 from datetime import date
 from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
@@ -293,16 +299,18 @@ def calculate(q, expected_digest):
                 "Form 7217 line 10 does not equal the Part II column (e) total.",
                 "Review the distributed asset amounts so line 10 equals the Part II column (e) total.")
     inputs_734b = {"gain_recognized_731a1": usd(gain), "loss_recognized_731a2": usd(loss),
-                   "distributed_property": [{k: a[k] for k in ("asset_id", "property_class",
-                                                                "partnership_basis", "distributee_basis")}
-                                            for a in assets]}
+                   "distributed_property": [{"asset_id": a["asset_id"], "property_class": a["property_class"],
+                                             "partnership_basis": usd(i["basis"]),
+                                             "distributee_basis": a["distributee_basis"]}
+                                            for i, a in zip(hot + other, assets)]}
     out = {"tax_year": 2025, "partner": partner, "liquidating": q["liquidating"],
             "gain_recognized_731a1": usd(gain), "loss_recognized_731a2": usd(loss),
             "basis_in_interest_after": usd(after), "distributed_property": assets, "form_7217": form7217,
             "section_734b_inputs": inputs_734b, "source": SOURCE}
     if "section_732d" in q:
-        out["section_734b_inputs"] = None
         out["section_732d"] = {"basis": q["section_732d"]["basis"],
-                               "review": notes + ["Section 734(b) inputs are withheld: how a section 732(d) basis "
-                                                  "enters the partnership's 734(b) adjustment is not built."]}
+                               "review": notes + ["The section 734(b) inputs include each distributed asset's section "
+                                                  "732(d) adjustment in the partnership's basis (Regs. 1.734-1(b) and "
+                                                  "1.734-2(a)); if the transferee had a special adjustment on property "
+                                                  "the partnership keeps, apply 1.734-2(b) to it by hand."]}
     return out

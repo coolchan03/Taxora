@@ -565,7 +565,9 @@ elections.
     (e) CLOSED 2026-12-24: under the interim closing method coded_lines is given by segment
     (`by_segment`), and each segment's amounts are shared by that segment's units (Regulations
     1.706-4); the allocation result now lists each segment's holdings;
-    (f) the 734(b) effect of a 732(d) election;
+    (f) CLOSED 2026-12-24: the 734(b) effect of a 732(d) election (the partnership's basis in the
+    734(b) inputs includes the 732(d) adjustment, Regulations 1.734-1(b) and 1.734-2(a); the
+    1.734-2(b) unused-adjustment rule for retained property is a review note);
     (g) partner-level limits (basis for lower-tier losses, at-risk, passive) are reviewed entries;
     (h) CLOSED 2026-12-24: a coded_lines amount can be given as a special allocation ({amount,
     units, agreement_source_id, reviewed}), shared by the agreement's units among partners holding
