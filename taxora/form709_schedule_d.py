@@ -24,7 +24,9 @@ made, each indirect skip to a GST trust (or a trust treated as one under electio
 out (elections 1 and 2) gets the unused exemption left after lines 4 and 6, up to its value ("to the extent
 necessary to make the inclusion ratio zero"). A direct skip to a trust has a nontaxable portion only when
 the section 2642(c)(2) trust rules are met (``to_trust`` with ``section_2642c2_met``).
-Not built: the ETIP rules and the election-out statement.
+ETIP (i709 2025 "Transfers Subject to an ETIP"): an item with etip_open is refused (no GST until the ETIP
+closes); an item with etip_close takes its column (c) value at the close (timely return) or at filing (late
+return), with no nontaxable portion. Not built: the election-out statement.
 """
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -66,6 +68,26 @@ def schedule_d(*, line1, line2, line5, line6, items, reviewed, indirect_skips=No
     for it in items:
         if not it.get("donee"):
             raise ValueError("Form 709 Schedule D each item must name its donee.")
+        if it.get("etip_open"):
+            raise ValueError("Form 709 Schedule D: a transfer whose ETIP is still open isn't a GST yet; report the gift "
+                             "on Schedule A and the GST on the Form 709 for the year the ETIP closes (i709 2025).")
+        etip = it.get("etip_close")
+        if etip is not None:
+            # i709 2025 "How to report GSTs after the close of an ETIP": column (c) is the value at the close of
+            # the ETIP on a timely return, or at the date filed on a late one; column (b) names the year and
+            # Schedule A item that reported the gift portion.
+            keys = {"closed_on", "value_at_close", "late_filed_value", "gift_year", "schedule_a_item"}
+            if type(etip) is not dict or set(etip) != keys or "value" in it:
+                raise ValueError("Form 709 Schedule D ETIP item needs etip_close with " + ", ".join(sorted(keys))
+                                 + " (late_filed_value None on a timely return), and no separate value.")
+            if not etip["closed_on"] or not etip["gift_year"] or not etip["schedule_a_item"]:
+                raise ValueError("Form 709 Schedule D ETIP item: give the close date and the year and Schedule A item "
+                                 "of the gift.")
+            raw_value = etip["late_filed_value"] if etip["late_filed_value"] is not None else etip["value_at_close"]
+            if it.get("nontaxable") not in (None, "0", 0, "0.00"):
+                raise ValueError("Form 709 Schedule D ETIP item: no annual exclusion here; it went with the gift "
+                                 "portion when the gift was reported.")
+            it = dict(it, value=raw_value, nontaxable="0")
         value = _amt(f"item {it.get('item')} value", it.get("value"))
         nontax = _amt(f"item {it.get('item')} nontaxable portion", it.get("nontaxable"))
         if nontax > value:
