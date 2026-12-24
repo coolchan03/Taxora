@@ -20,8 +20,9 @@ entered as 0); an exempt operating foundation with excise tax entered; a foreign
 line 12 column (b); a cash-deemed-held amount above 1.5%; unreviewed; Part X line 7 below zero.
 Part XII (undistributed income) is figured by ``part12`` and Part XIII (private operating
 foundation tests) by ``part13`` (see their docstrings).
-Part I totals and line 27 are figured by ``part1``.
-Not built: the Part I column (b)/(c) classification tests, Part IV capital gains, Part
+Part I totals and line 27 are figured by ``part1``, Part II balance sheets by ``part2``, Part III
+changes in net assets by ``part3`` and Part IV capital gains by ``part4``.
+Not built: the Part I column (b)/(c) classification tests, Part
 VI-A and VI-B questions, Part VII-VIII, the section 4940(e) reduced 1% rate, and the Form 4720 taxes.
 """
 from decimal import ROUND_HALF_UP, Decimal
@@ -312,7 +313,7 @@ def part1(*, entries, reviewed, line5b=None):
     or loss) goes "on the entry line to the left of column (a)" (i990pf 2025 Part I lines 5a and 5b),
     so it is passed as line5b and isn't in the totals. Revenue has no column (d) (disbursements). Line 12 = lines 1-11;
     24 = lines 13-23; 26 = 24 + 25; 27a = 12(a) - 26(a); 27b = 12(b) - 26(b) and 27c = 12(c) -
-    26(c), each 0 when negative, as printed. Lines 5b, 6a, 10c and 11 may be losses. Which amounts
+    26(c), each 0 when negative, as printed. Lines 6a, 10c and 11 may be losses. Which amounts
     belong in columns (b) and (c) (net investment income and adjusted net income) follows the i990pf
     2025 column instructions and is the caller's reviewed classification; it isn't tested here.
     Line 27b feeds Part V line 1b and line 26 column (d) feeds Part XI line 1a.
@@ -347,3 +348,153 @@ def part1(*, entries, reviewed, line5b=None):
     l5b = None if line5b is None else money(line5b if isinstance(line5b, (str, int)) else str(line5b))
     return {**lines, "5b": l5b, "12": l12, "24": l24, "26": l26, "27a": l12["a"] - l26["a"],
             "27b": max(l12["b"] - l26["b"], ZERO), "27c": max(l12["c"] - l26["c"], ZERO)}
+
+
+PART2_ASSETS = ("1", "2", "3", "4", "5", "6", "7", "8", "9", "10a", "10b", "10c", "11", "12", "13", "14",
+                "15")
+PART2_NETTED = ("3", "4", "7", "11", "14")
+PART2_LIABILITIES = ("17", "18", "19", "20", "21", "22")
+PART2_NET_ASSETS = {"asc958": ("24", "25"), "other": ("26", "27", "28")}
+
+
+def _signed(label, value):
+    if value is None:
+        raise ValueError(f"Missing Form 990-PF entry: {label}; enter 0 if none.")
+    return money(value if isinstance(value, (str, int)) else str(value))
+
+
+def part2(*, entries, method, under_5000, reviewed, gross=None):
+    """Form 990-PF Part II Balance Sheets (f990pf--2025.pdf page 2; i990pf 2025 Part II).
+
+    entries: {line: {"a", "b"[, "c"]}}: assets 1-15 take beginning (a) and end (b) book value and
+    end fair market value (c); liabilities 17-22 and net assets take (a) and (b). method "asc958"
+    (FASB ASC 958: lines 24 and 25) or "other" (lines 26-28); the other set is refused. gross:
+    {line: {"gross", "less"}} for the end-of-year description column of lines 3, 4, 7, 11 and 14
+    (receivable less allowance, basis less depreciation); each must give column (b).
+    under_5000: True when total assets per books were under $5,000 at all times during the year;
+    then only line 16 of column (c) is entered ("need not complete lines 1 through 15 of column
+    (c)") and it is passed as line16c.
+    Line 16 = lines 1-15 (i990pf line 16); 23 = 17-22; 29 = 24 + 25 or 26-28; 30 = 23 + 29 and must
+    equal line 16 in columns (a) and (b) (i990pf line 30). Net assets may be negative. Line 16
+    column (c) is also Item I on page 1.
+    """
+    if reviewed is not True:
+        raise ValueError("Form 990-PF Part II requires an explicitly reviewed input set.")
+    if method not in PART2_NET_ASSETS:
+        raise ValueError("Form 990-PF Part II method is asc958 (lines 24-25) or other (lines 26-28).")
+    if type(under_5000) is not bool:
+        raise ValueError("Form 990-PF Part II under_5000 must be true or false.")
+    net_lines = PART2_NET_ASSETS[method]
+    allowed = set(PART2_ASSETS + PART2_LIABILITIES + net_lines) | ({"16"} if under_5000 else set())
+    if not isinstance(entries, dict) or set(entries) - allowed:
+        other = PART2_NET_ASSETS["other" if method == "asc958" else "asc958"]
+        raise ValueError(f"Form 990-PF Part II entries are lines 1-15, 17-22 and {', '.join(net_lines)}; "
+                         f"lines {', '.join(other)} belong to the other net asset method"
+                         + ("" if under_5000 else ", and line 16 is figured") + ".")
+    out = {}
+    for line in PART2_ASSETS + PART2_LIABILITIES + net_lines:
+        row = entries.get(line) or {}
+        cols = ("a", "b", "c") if line in PART2_ASSETS and not under_5000 else ("a", "b")
+        if not isinstance(row, dict) or set(row) - set(cols):
+            raise ValueError(f"Form 990-PF Part II line {line} takes columns {', '.join(cols)}"
+                             + (" (column (c) is only line 16 when assets were under $5,000)"
+                                if line in PART2_ASSETS and under_5000 else "") + ".")
+        out[line] = {c: (_signed if line in net_lines else _amt)(f"Part II line {line} column ({c})",
+                                                                  row.get(c, "0")) for c in cols}
+    for line, d in (gross or {}).items():
+        if line not in PART2_NETTED or not isinstance(d, dict) or set(d) != {"gross", "less"}:
+            raise ValueError("Form 990-PF Part II gross is {line: {gross, less}} for lines 3, 4, 7, 11 and 14.")
+        g, less = _amt(f"Part II line {line} gross", d["gross"]), _amt(f"Part II line {line} less", d["less"])
+        if g - less != out[line]["b"]:
+            raise ValueError(f"Form 990-PF Part II line {line}: {g} less {less} must equal column (b) "
+                             f"{out[line]['b']}.")
+        out[line]["gross"], out[line]["less"] = g, less
+    l16 = {c: sum((out[k][c] for k in PART2_ASSETS), ZERO) for c in ("a", "b")}
+    if under_5000:
+        row = entries.get("16") or {}
+        if not isinstance(row, dict) or set(row) != {"c"}:
+            raise ValueError("Form 990-PF Part II: with assets under $5,000, enter line 16 column (c) only.")
+        l16["c"] = _amt("Part II line 16 column (c)", row["c"])
+        if max(l16["a"], l16["b"]) >= Decimal("5000"):
+            raise ValueError("Form 990-PF Part II: under_5000 is for total assets per books under $5,000 at "
+                             "all times; line 16 shows $5,000 or more.")
+    else:
+        l16["c"] = sum((out[k]["c"] for k in PART2_ASSETS), ZERO)
+    l23 = {c: sum((out[k][c] for k in PART2_LIABILITIES), ZERO) for c in ("a", "b")}
+    l29 = {c: sum((out[k][c] for k in net_lines), ZERO) for c in ("a", "b")}
+    l30 = {c: l23[c] + l29[c] for c in ("a", "b")}
+    for c, when in (("a", "beginning"), ("b", "end")):
+        if l30[c] != l16[c]:
+            raise ValueError(f"Form 990-PF Part II line 30 ({when} of year, {l30[c]}) must equal total assets "
+                             f"on line 16 ({l16[c]}) (i990pf 2025, line 30).")
+    return {**out, "method": method, "16": l16, "23": l23, "29": l29, "30": l30, "item_i": l16["c"]}
+
+
+def part3(*, part2_result, part1_result, line3, line5, reviewed):
+    """Form 990-PF Part III Analysis of Changes in Net Assets or Fund Balances (f990pf--2025.pdf).
+
+    1 = Part II line 29 column (a); 2 = Part I line 27a (column (a), i990pf Part III); 3 other
+    increases and 5 decreases not included on line 2 (itemized, entered); 4 = 1 + 2 + 3;
+    6 = 4 - 5 and must equal Part II line 29 column (b).
+    """
+    if reviewed is not True:
+        raise ValueError("Form 990-PF Part III requires an explicitly reviewed input set.")
+    l1 = part2_result["29"]["a"]
+    l2 = part1_result["27a"]
+    l3 = _amt("Part III line 3", line3)
+    l4 = l1 + l2 + l3
+    l5 = _amt("Part III line 5", line5)
+    l6 = l4 - l5
+    if l6 != part2_result["29"]["b"]:
+        raise ValueError(f"Form 990-PF Part III line 6 ({l6}) must equal Part II line 29 column (b) "
+                         f"({part2_result['29']['b']}).")
+    return {"1": l1, "2": l2, "3": l3, "4": l4, "5": l5, "6": l6}
+
+
+def part4(*, rows, line3, reviewed):
+    """Form 990-PF Part IV Capital Gains and Losses for Tax on Investment Income (f990pf--2025.pdf
+    page 3; i990pf 2025 Part IV).
+
+    rows: [{"description", "e", "f", "g"[, "how_acquired", "acquired", "sold", "dec_31_1969"]}]:
+    (h) = (e) + (f) - (g). For an asset showing a gain and owned on December 31, 1969,
+    dec_31_1969 = {"i", "j"} (fair market value and adjusted basis that day): (k) = (i) - (j) when
+    more, and (l) = (h) - (k), not below 0; otherwise (l) is (h), gain or loss. Publicly traded
+    securities may be one lump-sum row with no how_acquired or dates (i990pf).
+    Line 2 = the total of column (l): a gain also goes on Part I line 7, a loss gives 0 there
+    (losses offset gains only within the year). line3: net short-term capital gain or (loss)
+    (sections 1222(5) and (6)), entered; a gain also goes on Part I line 8 column (c), a loss gives 0.
+    """
+    if reviewed is not True:
+        raise ValueError("Form 990-PF Part IV requires an explicitly reviewed input set.")
+    if not isinstance(rows, list):
+        raise ValueError("Form 990-PF Part IV rows must be a list.")
+    out_rows = []
+    keys = {"description", "e", "f", "g"}
+    for i, r in enumerate(rows, 1):
+        if not isinstance(r, dict) or not keys <= set(r) or set(r) - keys - {"how_acquired", "acquired", "sold",
+                                                                              "dec_31_1969"}:
+            raise ValueError(f"Form 990-PF Part IV row {i} needs description, e, f and g (and may give "
+                             "how_acquired, acquired, sold and dec_31_1969).")
+        if not isinstance(r["description"], str) or not r["description"].strip():
+            raise ValueError(f"Form 990-PF Part IV row {i} needs a description (column (a)).")
+        if r.get("how_acquired") not in (None, "P", "D"):
+            raise ValueError(f"Form 990-PF Part IV row {i} column (b) is P (purchase) or D (donation).")
+        e, f, g = (_amt(f"Part IV row {i} column ({c})", r[c]) for c in "efg")
+        h = e + f - g
+        row = {"description": r["description"], "e": e, "f": f, "g": g, "h": h}
+        old = r.get("dec_31_1969")
+        if old is not None:
+            if h <= 0:
+                raise ValueError(f"Form 990-PF Part IV row {i}: columns (i)-(k) are only for assets showing a "
+                                 "gain in column (h).")
+            if not isinstance(old, dict) or set(old) != {"i", "j"}:
+                raise ValueError(f"Form 990-PF Part IV row {i} dec_31_1969 needs i and j.")
+            iv, jv = _amt(f"Part IV row {i} column (i)", old["i"]), _amt(f"Part IV row {i} column (j)", old["j"])
+            k = max(iv - jv, ZERO)
+            row.update(i=iv, j=jv, k=k, l=max(h - k, ZERO))
+        else:
+            row["l"] = h
+        out_rows.append(row)
+    l2 = sum((r["l"] for r in out_rows), ZERO)
+    l3 = _signed("Part IV line 3", line3)
+    return {"rows": out_rows, "2": l2, "3": l3, "part1_line7": max(l2, ZERO), "part1_line8c": max(l3, ZERO)}

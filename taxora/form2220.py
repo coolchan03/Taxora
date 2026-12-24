@@ -59,9 +59,20 @@ and investment credit recapture taxes (2025 i1120s, Estimated Tax Payments); lin
 investment credit recapture and built-in gains taxes plus the 2024 excess net passive income tax
 (i2220 line 4); no large corporation box; Part IV runs to the 15th day of the 3rd month after the
 year ends; Schedule A is refused for them.
+Short years (optional short_year, Regs. 1.6655-5): "initial" for a first year that ends on the last
+day of its annual period, "termination" for a year that begins on the first of a month and ends
+early. Under 4 full calendar months needs no estimated tax; the due dates follow 1.6655-5(c) (an
+initial year keeps the dates of its 12-month year on or after the 15th day of its 4th month; a
+termination year keeps the dates within it and adds the next one, or the 15th day of the 2nd month
+after the year ends when that date is within 30 days of the last day); line 10 is line 5 divided by
+the number of installments; line 4 is the 2024 tax times the full months over 12. Part IV ends on
+the 15th day of the 4th month after the short year ends (a June year end counts as June 30, i2220).
+A short year has as many Part III and IV columns as installments.
 
-Refused: other filers (Form 1120-L and the like), a 2025
-tax year that isn't 12 whole months, payment periods past March 15, 2027 (the form's last line;
+Refused: other filers (Form 1120-L and the like), an S corporation with a 990 filer type, a 2025
+tax year that isn't 12 whole months unless it is a short year above (52-53 week years, short years
+with Schedule A, an S corporation's short year, an initial year that also ends early, and a large
+corporation's short year that uses the 2024 tax for its first installment), payment periods past March 15, 2027 (the form's last line;
 the instructions call for an attached computation), and corporate AMT on Schedule A lines 15
 and 25 (repealed for corporations; CAMT is excluded for 2025). Form 1120-H filers don't make
 estimated tax payments (i1120h 2025, "Estimated Tax and Alternative Minimum Tax").
@@ -105,7 +116,8 @@ APPLICABLE_PERCENT = (Decimal("0.25"), Decimal("0.50"), Decimal("0.75"), Decimal
 
 ROOT = {"tax_year_begins", "tax_year_ends", "line_1_total_tax", "camt", "section_338_tax",
         "line_2a", "line_2b", "line_2c", "prior_year", "large_corporation", "payments"}
-OPTIONAL = {"adjusted_seasonal", "annualized", "filer", "s_corporation"}
+OPTIONAL = {"adjusted_seasonal", "annualized", "filer", "s_corporation", "short_year"}
+SHORT_YEARS = ("initial", "termination")
 FILERS = ("1120", "990-T", "990-PF")
 S_CORP = {"built_in_gains_tax", "excess_net_passive_income_tax", "investment_credit_recapture_tax"}
 
@@ -232,8 +244,48 @@ def _annualized(raw):
             "25": l25, "26": l26, "27": l27, "28": l28, "29": l29, "30": list(APPLICABLE_PERCENT), "31": l31}
 
 
-def _regular_installments(line3, line4, line5, box8):
-    """Line 10 without Schedule A, or Schedule A line 35 (i2220 2025 line 10, items 1-3)."""
+def _full_months(begins, ends):
+    """Full calendar months inside a short year (Regs. 1.6655-5(b)(1) and (d)(2)(ii))."""
+    first = begins if begins.day == 1 else datetime.date(*_add_months(begins, 1), 1)
+    count = 0
+    while True:
+        y, m = first.year, first.month
+        last = datetime.date(y, m, calendar.monthrange(y, m)[1])
+        if last > ends:
+            return count
+        count += 1
+        first = last + datetime.timedelta(days=1)
+
+
+def _short_year_dues(kind, begins, ends, filer):
+    """Required installment due dates for a short year (Regs. 1.6655-5(c)).
+
+    initial: the due dates of the 12-month year ending with the short year (1.6655-1(f)(2)), less any
+    before the 15th day of the short year's 4th month, a partial month counting as a month
+    (1.6655-5(c)(1)(ii)(A), 1.6655-1(f)(2)(iv)). termination: the dues of the 12-month year beginning
+    with the short year that fall within it, then the next one as the final installment, or the 15th
+    day of the 2nd month after the month the year ends when that next date is within 30 days of the
+    year's last day (1.6655-5(c)(2)).
+    """
+    if kind == "initial":
+        frame = datetime.date(*_add_months(ends, -11), 1)
+        floor = datetime.date(*_add_months(begins, 3), 15)
+        return tuple(d for d in _due_dates(frame, filer) if d >= floor)
+    regular = _due_dates(begins, filer) + (datetime.date(*_add_months(begins, 14), 15),)
+    within = tuple(d for d in regular if d <= ends)
+    nxt = next(d for d in regular if d > ends)
+    if (nxt - ends).days <= 30:
+        nxt = datetime.date(*_add_months(ends, 2), 15)
+    return within + (nxt,)
+
+
+def _regular_installments(line3, line4, line5, box8, n=4):
+    """Line 10 without Schedule A, or Schedule A line 35 (i2220 2025 line 10, items 1-3).
+
+    With n installments in a short year, each is 100% of line 5 divided by n (Regs. 1.6655-5(d)(1)),
+    figured from the cumulative amounts so the installments add up to line 5."""
+    if n != 4:
+        return [_cents(line5 * (i + 1) / n) - _cents(line5 * i / n) for i in range(n)]
     if box8 and line4 is not None and line4 < line3:
         b = _cents((line3 + (line3 - line4)) * Decimal("0.25"))
         return [_cents(line4 * Decimal("0.25")), b, _cents(line3 * Decimal("0.25")),
@@ -290,21 +342,44 @@ def compute(q):
     begins = _date("tax_year_begins", q["tax_year_begins"])
     ends = _date("tax_year_ends", q["tax_year_ends"])
     y, m = _add_months(begins, 11)
-    if begins.year != 2025 or begins.day != 1 or ends != datetime.date(y, m, calendar.monthrange(y, m)[1]):
-        raise Form2220Error("Form 2220 (2025) is figured here for a 12-month tax year beginning on the first day "
-                            "of a month in 2025; short and 52-53 week years aren't built.")
+    short = q.get("short_year")
+    months = 12
+    if short is None:
+        if begins.year != 2025 or begins.day != 1 or ends != datetime.date(y, m, calendar.monthrange(y, m)[1]):
+            raise Form2220Error("Form 2220 (2025) is figured here for a 12-month tax year beginning on the first "
+                                "day of a month in 2025, or a short year marked short_year initial or "
+                                "termination; 52-53 week years aren't built.")
+    else:
+        if short not in SHORT_YEARS:
+            raise Form2220Error("short_year must be initial (the corporation's first tax year, ending on its "
+                                "annual period's last day) or termination (a year that ends early).")
+        if begins.year != 2025 or ends < begins:
+            raise Form2220Error("Form 2220 (2025) is for a tax year beginning in 2025.")
+        month_end = ends == datetime.date(ends.year, ends.month, calendar.monthrange(ends.year, ends.month)[1])
+        if short == "initial" and (not month_end or begins <= datetime.date(*_add_months(ends, -11), 1)):
+            raise Form2220Error("An initial short year ends on the last day of a month and is shorter than 12 "
+                                "months; one that also ends early (Regs. 1.6655-5(c)) isn't built.")
+        if short == "termination" and (begins.day != 1 or ends >= datetime.date(*_add_months(begins, 12), 1)
+                                       - datetime.timedelta(days=1)):
+            raise Form2220Error("A termination short year here begins on the first day of a month and ends before "
+                                "its 12 months are up; an initial year that also ends early isn't built.")
+        if q.get("adjusted_seasonal") is not None or q.get("annualized") is not None:
+            raise Form2220Error("Schedule A for a short year (Regs. 1.6655-5(g)) isn't built.")
+        if q.get("s_corporation") is not None:
+            raise Form2220Error("A short year for an S corporation isn't built.")
+        months = _full_months(begins, ends)
 
     total = _amount("line 1 total tax (Form 1120 line 31 or the filer's total tax line)",
                     q["line_1_total_tax"])
     camt = _amount("CAMT (Schedule J line 3)", q["camt"])
     sec338 = _amount("section 338 tax", q["section_338_tax"])
     scorp = q.get("s_corporation")
+    if scorp is not None and filer != "1120":
+        raise Form2220Error("An S corporation files Form 1120-S; leave filer at 1120 (the corporate default).")
     if scorp is not None:
         # 2025 i1120s, Estimated Tax Payments: the built-in gains tax, the excess net passive income tax
         # and the investment credit recapture tax; i2220 line 4 for S corporations: the investment credit
         # recapture tax and built-in gains tax for 2025 plus the 2024 excess net passive income tax.
-        if filer != "1120":
-            raise Form2220Error("s_corporation goes with the default filer, not Form 990-T or 990-PF.")
         if type(scorp) is not dict or set(scorp) != S_CORP:
             raise Form2220Error("s_corporation needs " + ", ".join(sorted(S_CORP)) + ".")
         taxes = {k: _amount(k, scorp[k]) for k in S_CORP}
@@ -325,6 +400,12 @@ def compute(q):
     line3 = line1 - line2d
     out = {"source": SOURCE, "1": line1, "camt_excluded": camt, "section_338_excluded": sec338,
            **line2, "2d": line2d, "3": line3}
+    if short is not None:
+        out.update(short_year=short, full_months=months)
+        if months < 4:
+            return dict(out, required=False, penalty=ZERO, attach=False,
+                        note="A short year of less than 4 full calendar months needs no estimated tax "
+                             "(Regs. 1.6655-5(b)(1)); no penalty is owed.")
     if line3 < MINIMUM_TAX:
         return dict(out, required=False, penalty=ZERO, attach=False,
                     note="Line 3 is less than $500: don't complete or file Form 2220; no penalty is owed.")
@@ -348,7 +429,8 @@ def compute(q):
                                 "or null when no 2024 return was filed.")
         tax = _amount("line 4 2024 tax", prior["tax"])
         if tax > 0 and prior["full_12_months"]:
-            line4 = tax
+            # A short year takes the 2024 tax times its full months over 12 (Regs. 1.6655-5(d)(2)).
+            line4 = tax if months == 12 else _cents(tax * months / 12)
     line5 = line3 if line4 is None else min(line3, line4)
     if type(q["large_corporation"]) is not bool:
         raise Form2220Error("large_corporation must be true or false (i2220 2025, line 8).")
@@ -359,7 +441,15 @@ def compute(q):
     part2 = _annualized(annual) if annual is not None else None
     out.update({"4": line4, "5": line5, "6": part1 is not None, "7": part2 is not None, "8": box8})
 
-    regular = _regular_installments(line3, line4, line5, box8)
+    if short is not None:
+        dues = _short_year_dues(short, begins, ends, filer)
+        if box8 and line4 is not None and line4 < line3:
+            raise Form2220Error("A large corporation in a short year using the prior-year tax for its first "
+                                "installment isn't built.")
+    else:
+        dues = _due_dates(begins, filer)
+    n = len(dues)
+    regular = _regular_installments(line3, line4, line5, box8, n)
     schedule_a = None
     if part1 is not None or part2 is not None:
         schedule_a = {"part1": part1, "part2": part2, "part3": _schedule_a_part3(part1, part2, regular)}
@@ -367,15 +457,14 @@ def compute(q):
     else:
         line10 = regular
 
-    dues = _due_dates(begins, filer)
     timely = [next_business_day(d) for d in dues]
     # i2220 line 11 instructions: the period ends on the 15th day of the 4th month after the year
-    # ends; the 3rd month for C corporations with a June 30 year end; the 5th month for Form
-    # 990-PF and 990-T filers.
+    # ends; the 3rd month for C corporations with a June 30 year end and for S corporations ("C
+    # corporations with tax years ending June 30 and S corporations use the third month", i2220
+    # Part IV); the 5th month for Form 990-PF and 990-T filers.
     if filer != "1120":
         ey, em = _add_months(ends, 5)
     else:
-        # "C corporations with tax years ending June 30 and S corporations use the third month".
         ey, em = _add_months(ends, 4 if ends.month != 6 and scorp is None else 3)
     end_date = datetime.date(ey, em, 15)
     if end_date > LAST_DAY:
@@ -396,11 +485,11 @@ def compute(q):
 
     # Part III lines 11-18.
     line11 = []
-    for i in range(4):
+    for i in range(n):
         lo = timely[i - 1] if i else None
         line11.append(sum((a for d, a in payments if d <= timely[i] and (lo is None or d > lo)), ZERO))
     part3 = {k: [] for k in ("12", "13", "14", "15", "16", "17", "18")}
-    for i in range(4):
+    for i in range(n):
         l12 = part3["18"][i - 1] if i else ZERO
         l13 = line11[i] + l12
         l14 = part3["16"][i - 1] + part3["17"][i - 1] if i else ZERO
@@ -413,9 +502,9 @@ def compute(q):
 
     # Part IV: payments go to the earliest unpaid installment.
     remaining = list(line10)
-    pieces = [[] for _ in range(4)]
+    pieces = [[] for _ in range(n)]
     for d, a in payments:
-        for i in range(4):
+        for i in range(n):
             if a <= 0:
                 break
             if remaining[i] <= 0:
@@ -425,11 +514,11 @@ def compute(q):
             a -= used
             if d > timely[i]:
                 pieces[i].append((used, min(d, end_date)))
-    for i in range(4):
+    for i in range(n):
         if remaining[i] > 0:
             pieces[i].append((remaining[i], end_date))
     columns = []
-    for i in range(4):
+    for i in range(n):
         late = sum((amt for amt, _ in pieces[i]), ZERO)
         if late != part3["17"][i]:
             raise Form2220Error(f"Form 2220 column ({COLUMNS[i]}): Part IV underpayment {late} does not agree with "
