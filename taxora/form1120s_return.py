@@ -36,13 +36,13 @@ from taxora import form4562_amortization, form4797_part3
 from taxora.form1125e import THRESHOLD as RECEIPTS_1125E, total_receipts_1120s
 from taxora.individual_payroll import WorkpaperError, digest, usd, guided
 from taxora.money import money
-from taxora import form1120s_interest
+from taxora import form1120s_interest, k2_part2, k2_part3_taxes
 from taxora.scorp_allocation import ALL_LINES as ALLOCATED, _allocate, _weights, calculate
 
 ZERO = Decimal("0.00")
 ROOT = {"header", "page1", "allocation", "schedule_k_other_lines", "schedule_l", "schedule_m1",
         "schedule_m2", "shareholders"}
-OPTIONAL = {"whole_dollars", "coded_items", "sources", "schedule_b", "k2k3", "form_8990",
+OPTIONAL = {"whole_dollars", "coded_items", "sources", "schedule_b", "k2k3", "form_8990", "k2",
             "form4562_amortization", "form4797_part3"}
 OTHER_LINES = ("3a", "3b", "17c")
 SIGNED_OTHER = {"3a"}
@@ -422,12 +422,13 @@ def build(q, *, tax_year=2025):
             q["k2k3"], shareholders=owners,
             question_11=sched_b["11"] if sched_b else (receipts < form1120s_schedule_b.LIMIT_11
                                                        and header_items["F"] < form1120s_schedule_b.LIMIT_11))
-        if k2k3["file_k2_k3"]:
+        if k2k3["file_k2_k3"] and "k2" not in q:
             open_items.append("Schedules K-2 and K-3 must be filed (" + " ".join(k2k3["failures"])
-                              + "); they aren't built in this return path.")
+                              + "); their parts aren't given (k2).")
     else:
         k2k3 = None
         open_items.append("Schedules K-2 and K-3: the filing exceptions aren't checked (k2k3).")
+    k2_parts = _k2_parts(q["k2"], weights) if "k2" in q else None
     k1 = {pid: {} for pid in owners}
     for pid in owners:
         boxes = result["owners"][pid]["box_candidates"]
@@ -464,7 +465,7 @@ def build(q, *, tax_year=2025):
         "page1": page1, "schedule_k": dict(k, **{"18": k18}), "schedule_m1": m1, "schedule_m2": m2,
         "schedule_l": sched_l, "k1s": k1, "open_items": open_items,
         "header_f_total_assets": sched_l["ending"]["15"], "header_items": header_items,
-        "k1_parts": k1_parts, "schedule_b": sched_b, "k2k3": k2k3,
+        "k1_parts": k1_parts, "schedule_b": sched_b, "k2k3": k2k3, "k2_k3": k2_parts,
         "allocation_digest": digest(workpaper), "text": text, "sources": sources,
         "total_receipts": receipts,
         "form4562_amortization": extras, "form4797_part3": part3_4797, "form_8990": form8990,
@@ -473,6 +474,33 @@ def build(q, *, tax_year=2025):
         "k1_box17_163j": _box17_163j(form8990, weights, owners),
         "whole_dollars": whole, "can_file": False,
     }
+
+
+def _k2_parts(raw, weights):
+    """Schedule K-2 (Form 1120-S) Part II and Part III Section 3 with each shareholder's Schedule K-3
+    share by the allocation's daily weights (`taxora/k2_part2.py`, `taxora/k2_part3_taxes.py`)."""
+    if type(raw) is not dict or not raw or set(raw) - {"part2", "part3_section3"}:
+        raise guided("Schedule K-2 (Form 1120-S)", "Parts II and III",
+            "k2 takes part2 and/or part3_section3.",
+            "Give k2 with part2 (items, category_code) and/or part3_section3 (taxes, category_code).")
+    out = {}
+    try:
+        if "part2" in raw:
+            p2 = raw["part2"]
+            if type(p2) is not dict or "items" not in p2 or set(p2) - {"items", "category_code"}:
+                raise ValueError("k2 part2 needs items (and may give category_code).")
+            out["part2"] = k2_part2.schedules_k3(p2["items"], weights, category_code=p2.get("category_code"),
+                                                 form="1120s")
+        if "part3_section3" in raw:
+            p3 = raw["part3_section3"]
+            if type(p3) is not dict or "taxes" not in p3 or set(p3) - {"taxes", "category_code"}:
+                raise ValueError("k2 part3_section3 needs taxes (and may give category_code).")
+            out["part3_section3"] = k2_part3_taxes.schedules_k3(p3["taxes"], weights,
+                                                                category_code=p3.get("category_code"))
+    except (TypeError, ValueError) as exc:
+        raise guided("Schedule K-2 (Form 1120-S)", "Parts II and III", f"Schedule K-2: {exc}",
+            "Correct the k2 input named in the message.") from None
+    return out
 
 
 def _box17_163j(form8990, weights, owners):

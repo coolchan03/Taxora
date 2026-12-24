@@ -123,3 +123,25 @@ class K3(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Form1120S(unittest.TestCase):
+    """Schedule K-2 (Form 1120-S) 2025 Part II: line 5 reserved, line 19 by country, line 21 total only."""
+
+    def test_line_rules(self):
+        with self.assertRaisesRegex(WorkpaperError, "reserved"):
+            build([it("5", "a", "1.00")], form="1120s")
+        r = build([it("19", "c", "300.00", "DE"), it("21", "c", "200.00")], form="1120s")
+        self.assertEqual(r["lines"]["19"]["rows"][0]["country"], "DE")
+        self.assertEqual(r["lines"]["24"]["total"]["g"], D("500.00"))
+        self.assertEqual(sum(x["g"] for x in r["lines"]["24"]["rows"]), D("300.00"))
+        with self.assertRaisesRegex(WorkpaperError, "no country"):
+            build([it("21", "c", "1.00", "DE")], form="1120s")
+        with self.assertRaisesRegex(WorkpaperError, "reserved"):
+            build([it("19", "c", "1.00", "DE")])    # reserved on the 2025 Form 1065 Schedule K-2
+
+    def test_shareholder_weights(self):
+        from fractions import Fraction
+        r = schedules_k3(EXAMPLE_9, {"S1": Fraction(2, 3), "S2": Fraction(1, 3)}, form="1120s")
+        self.assertEqual([r["k3"][p]["lines"]["2"]["total"]["d"] for p in ("S1", "S2")],
+                         [D("16666.67"), D("8333.33")])

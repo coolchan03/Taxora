@@ -15,6 +15,9 @@ Sources (2025):
   negative number and not by country; line 3 is the change from a redetermination, negative when
   the tax went down, with no line 3 entry when an AAR is filed for it; Example 12.
 - Schedule K-3 Part III Section 4 carries each partner's distributive share.
+- Form 1120-S: Schedule K-2 (Form 1120-S) 2025 Part III Section 3 (f1120sk2--2025.pdf, pages 7-8)
+  has the same lines and columns with "Shareholder" in place of "Partner"; the *_partner cells
+  hold what the shareholder sources. Each shareholder's share is the pro rata share.
 """
 from decimal import Decimal
 import re

@@ -416,3 +416,17 @@ class AccumulatedEarningsInTheReturn(unittest.TestCase):
     def test_line_17c_must_match(self):
         with self.assertRaisesRegex(WorkpaperError, "17c"):
             build(self.q("0"))
+
+
+class K2InTheReturn(unittest.TestCase):
+    def test_parts_ii_and_iii_by_daily_weights(self):
+        q = ats5()
+        q["k2"] = {"part2": {"items": [{"line": "1", "column": "d", "amount": "1001.00", "country": "CA"}]},
+                   "part3_section3": {"taxes": {"method": "accrued", "line1": [
+                       {"country": "CA", "type": "OTHS", "amounts": {"d_foreign": "150.01"}}]}}}
+        r = build(q)
+        parts = r["k2_k3"]
+        self.assertEqual([parts["part2"]["k3"][p]["lines"]["1"]["total"]["d"] for p in ("SH1", "SH5")],
+                         [Decimal("500.50"), Decimal("500.50")])
+        self.assertEqual([parts["part3_section3"]["k3"][p]["line1"]["total"]["g"] for p in ("SH1", "SH5")],
+                         [Decimal("75.01"), Decimal("75.00")])
