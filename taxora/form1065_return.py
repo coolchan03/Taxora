@@ -1253,10 +1253,9 @@ def build(q, *, tax_year=2025):
     if tax_year == 2024:
         # The inputs below follow 2025 forms, instructions or revisions (added 2026-12-24 and before) and
         # haven't been checked against the 2024 ones, so a 2024 return refuses them rather than apply 2025 rules.
-        blocked = sorted(set(q) & {"form4562_amortization",
-                                   "header_print",
-                                   "form3800_part3",
-                                   "other_taxes_statement"})
+        # Compared with the 2024 forms on 2026-12-24 and opened: Form 3800 Part III (same lines; 2025 adds item B),
+        # line 27's statement and Form 4562 Part VI amortization (taxora.form4562_amortization supports 2024).
+        blocked = sorted(set(q) & {"header_print"})
         if blocked:
             raise guided("Form 1065", "tax year",
                 "Tax year 2024 does not support these 2025-pinned inputs: " + ", ".join(blocked)

@@ -136,7 +136,7 @@ def build(q, *, tax_year=2025):
         # These inputs follow 2025 forms, instructions or revisions and haven't been checked against 2024's.
         # Schedule M-3 (Form 1120-S) and Form 8916-A (Rev. December 2019 and Rev. November 2019) and
         # Form 8996 (Rev. December 2021) are the revisions for 2024 as well, so they aren't in this list.
-        blocked = sorted(set(q) & {"form3800_part3", "form_4136", "form_2220"})
+        blocked = sorted(set(q) & {"form_4136", "form_2220"})
         if blocked:
             raise guided("Form 1120-S", "tax year",
                 "Tax year 2024 does not support these 2025-pinned inputs: " + ", ".join(blocked)

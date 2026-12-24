@@ -2253,3 +2253,7 @@ Where to pick up:
   so the C corporation and HOA callers are unchanged), using taxora.section179 2024 limits ($1,220,000 /
   $3,050,000) and taxora.bonus_depreciation 2024 (60%) with the 2024 recovery year for prior assets. Part V listed
   property is refused for 2024. Hand-checked 2024 case in test_depreciation_and_form_4562 (600 + 80 + 32 = 712).
+- Form 3800 Part III (Form 1065 line 29, Form 1120-S line 24d), the Form 1065 line 27 statement and Form 4562 Part VI
+  amortization for 2024: the 2024 Form 3800 Part III lines and columns match 2025 (2025 adds item B; Part IV line 2gg
+  differs), the 2024 i1065 lines 27 and 29 read the same, and form4562_amortization already supports 2024. 2024
+  cases in tests/test_joined_tax_and_payment_lines.py; both 2024 refusal tests now use header_print.
