@@ -57,6 +57,15 @@ class FiduciaryUnderpayment(unittest.TestCase):
             compute_it205(federal_agi="300000", income={"43": "300000"}, payments={"34": "1000", "42": "5"},
                           it2105_9={}, reviewed=True)
 
+    def test_ga501_line_18(self):
+        from taxora.state_ga_form501 import compute_ga501
+        base = dict(adjusted_total_income="300000", payments={"11b": "1000"}, reviewed=True)
+        plain = compute_ga501(**base)
+        r = compute_ga501(**base, form500uet={})
+        self.assertEqual((r["500uet"]["1"], r["18"]), (plain["8"], r["500uet"]["penalty"]))
+        self.assertEqual(r["19"], plain["19"] + r["18"])
+        self.assertEqual(compute_ga501(**base, form500uet={"estate_exception": True})["18"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

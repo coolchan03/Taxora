@@ -6,7 +6,8 @@ Sources (pinned in data/ga-2025-sources-sha256.json): 501b-2025.pdf (form), 501i
   Loss carryover: from years before 2018 first, then later years up to 80% of line 7a.
 Reading: the ratio is kept to 0.01%.
 Refused: unreviewed input, more than three beneficiaries, Schedule 4 amounts on a full-year return, credits above the tax, line 14 above line 13.
-Entered, not computed: other-state credit, Schedules 5 and 5B (these can be claimed only on an electronic return), interest and penalties.
+Entered, not computed: other-state credit, Schedules 5 and 5B (these can be claimed only on an electronic return), interest and penalties;
+line 18 comes from Form 500 UET when given as form500uet (state_ga_500uet: line 1 = line 8, 2 = lines 9c and 11c).
   Not built: Schedule 6, Schedule 7 (loss carryback), qualified funeral trusts and bankruptcy estates.
 """
 from decimal import Decimal, ROUND_HALF_UP
@@ -33,7 +34,7 @@ ENTRY_CAPTIONS = {"adjusted_total_income": "Line 1 adjusted total income", "adju
 
 
 def compute_ga501(*, entity="trust", residency="full-year", adjusted_total_income="0", adjustments=None, beneficiaries=(), all_sources=None, losses=None,
-                  credits=None, payments=None, reviewed=False):
+                  credits=None, payments=None, form500uet=None, reviewed=False):
     require_state_package("GA")
     p = "Georgia Form 501"
     if not reviewed:
@@ -84,6 +85,14 @@ def compute_ga501(*, entity="trust", residency="full-year", adjusted_total_incom
         raise ValueError(f"{p} line 9c cannot be more than line 8.")
     s.total("10", "8 -9c")
     s.typed(payments, "11a 11b 11c 14 15 16 17 18", label="payment line")
+    uet = None
+    if form500uet is not None:
+        from taxora.state_ga_500uet import compute_500uet
+        given = dict(form500uet)
+        if s("18") or {"line1", "line2", "withholding"} & set(given):
+            raise ValueError(f"{p}: Form 500 UET takes lines 1 and 2 and the withholding from Form 501 and fills line 18.")
+        uet = compute_500uet(line1=s("8"), line2=s("9c") + s("11c"), withholding=s("11b"), **given)
+        s["18"] = uet["penalty"]
     s.total("11d", "11a 11b 11c")
     s.total("12", "10 -11d", least=0)
     s.total("13", "11d -10", least=0)
@@ -91,4 +100,9 @@ def compute_ga501(*, entity="trust", residency="full-year", adjusted_total_incom
         raise ValueError(f"{p} line 14 cannot be more than line 13.")
     s.total("20", "13 -14 -15 -16 -17 -18", least=0)
     s.total("19", "12 14 15 16 17 18 -13", least=0)
-    return {**s, **a, **b, **c}
+    return {**s, **a, **b, **c, **({"500uet": uet} if uet else {})}
+
+
+from taxora.state_ga_form500_return import ENTRY_TABLES as _GA500_TABLES  # noqa: E402
+
+ENTRY_TABLES = {**ENTRY_TABLES, "form500uet": _GA500_TABLES["form500uet"]}
