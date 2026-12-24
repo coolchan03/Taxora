@@ -41,9 +41,11 @@ from taxora import form8825 as form8825_module
 from taxora.scorp_allocation import ALL_LINES as ALLOCATED, _allocate, _weights, calculate
 
 ZERO = Decimal("0.00")
-ROOT = {"header", "page1", "allocation", "schedule_k_other_lines", "schedule_l", "schedule_m1",
-        "schedule_m2", "shareholders"}
-OPTIONAL = {"whole_dollars", "coded_items", "sources", "schedule_b", "k2k3", "form_8990", "k2", "form8825",
+ROOT = {"header", "page1", "allocation", "schedule_k_other_lines", "schedule_m2", "shareholders"}
+# Schedules L and M-1 may be left out when Schedule B question 11 is Yes (2025 i1120s, question 11:
+# "If 'Yes,' the corporation isn't required to complete Schedules L and M-1"); total_assets_end
+# then gives item F.
+OPTIONAL = {"schedule_l", "schedule_m1", "total_assets_end", "whole_dollars", "coded_items", "sources", "schedule_b", "k2k3", "form_8990", "k2", "form8825",
             "form4562_amortization", "form4797_part3"}
 OTHER_LINES = ("3a", "3b", "17c")
 SIGNED_OTHER = {"3a"}
@@ -318,29 +320,38 @@ def build(q, *, tax_year=2025):
                 f"Schedule K line 1 (the allocation's line 1) does not equal page 1 line 22 ({page1['22']}) "
                 f"after the Form 8990 limit (line 13 interest {form8990['line13']:.2f}).",
                 "Make the allocation workpaper's line 1 equal page 1 line 22 with the limited interest.")
-    m1_inputs = _part(q, "schedule_m1")
-    try:
-        m1 = m1_reconcile(**m1_inputs)
-    except (TypeError, ValueError) as exc:
-        raise guided("Schedule M-1 (Form 1120-S)", "1-8",
-            f"Schedule M-1: {exc}",
-            "Correct the schedule_m1 input named in the message.") from None
-    if m1["result"] != k18:
+    m1_inputs = _part(q, "schedule_m1") if "schedule_m1" in q else None
+    m1 = None
+    if m1_inputs is not None:
+        try:
+            m1 = m1_reconcile(**m1_inputs)
+        except (TypeError, ValueError) as exc:
+            raise guided("Schedule M-1 (Form 1120-S)", "1-8",
+                f"Schedule M-1: {exc}",
+                "Correct the schedule_m1 input named in the message.") from None
+    if m1 is not None and m1["result"] != k18:
         raise guided("Schedule M-1 (Form 1120-S)", "8",
             f"Schedule M-1 line 8 ({m1['result']}) does not equal Schedule K line 18 ({k18}).",
             "Correct the schedule_m1 inputs or the Schedule K amounts so line 8 equals Schedule K line 18.")
-    l_in = _part(q, "schedule_l")
-    if set(l_in) != {"beginning", "ending"}:
+    if ("schedule_l" in q) == ("total_assets_end" in q):
+        raise guided("Schedule L (Form 1120-S)", "item F",
+            "Give schedule_l, or total_assets_end (item F) when Schedule L is left out under Schedule B question 11.",
+            "Give exactly one of schedule_l and total_assets_end.")
+    l_in = _part(q, "schedule_l") if "schedule_l" in q else None
+    if l_in is None:
+        sched_l = None
+    elif set(l_in) != {"beginning", "ending"}:
         raise guided("Schedule L (Form 1120-S)", "beginning and ending balances",
             "schedule_l needs beginning and ending balances.",
             "Give schedule_l with exactly beginning and ending.")
-    try:
-        sched_l = schedule_l_1120s(l_in["beginning"], l_in["ending"])
-    except ValueError as exc:
-        raise guided("Schedule L (Form 1120-S)", "balance sheet",
-            str(exc),
-            "Correct the Schedule L balance named in the message.") from None
-    for period in ("beginning", "ending"):
+    else:
+        try:
+            sched_l = schedule_l_1120s(l_in["beginning"], l_in["ending"])
+        except ValueError as exc:
+            raise guided("Schedule L (Form 1120-S)", "balance sheet",
+                str(exc),
+                "Correct the Schedule L balance named in the message.") from None
+    for period in ("beginning", "ending") if sched_l is not None else ():
         if not sched_l[period]["balanced"]:
             raise guided("Schedule L (Form 1120-S)", "15 and 27",
                 f"Schedule L {period} of year: line 15 does not equal line 27 "
@@ -404,6 +415,7 @@ def build(q, *, tax_year=2025):
     _, weights, first, last, evidence = _weights(workpaper, tax_year)
     header_items, k1_parts, parts_open = form1120s_k1_parts.build(
         owners=owners, weights=weights, holders=holders, schedule_l=sched_l,
+        total_assets=None if sched_l is not None else _money("total_assets_end", q["total_assets_end"], False),
         periods=[{"outstanding_shares": evidence[0]["outstanding_shares"], "holdings": first},
                  {"outstanding_shares": evidence[-1]["outstanding_shares"], "holdings": last}])
     open_items.extend(parts_open)
@@ -421,6 +433,11 @@ def build(q, *, tax_year=2025):
     else:
         sched_b = None
         open_items.append("Schedule B (Other Information) answers aren't given (schedule_b).")
+    if (sched_l is None or m1 is None) and not (sched_b is not None and sched_b["11"]):
+        raise guided("Schedule B (Form 1120-S)", "11",
+            "Schedules L and M-1 can be left out only when Schedule B question 11 is Yes (receipts and total "
+            "assets both under $250,000).",
+            "Give schedule_l and schedule_m1, or give schedule_b with receipts and assets that answer question 11 Yes.")
     if "k2k3" in q:
         k2k3 = form1120s_k2k3_exception.compute(
             q["k2k3"], shareholders=owners,
@@ -468,7 +485,7 @@ def build(q, *, tax_year=2025):
     return {
         "page1": page1, "schedule_k": dict(k, **{"18": k18}), "schedule_m1": m1, "schedule_m2": m2,
         "schedule_l": sched_l, "k1s": k1, "open_items": open_items,
-        "header_f_total_assets": sched_l["ending"]["15"], "header_items": header_items,
+        "header_f_total_assets": header_items["F"], "header_items": header_items,
         "k1_parts": k1_parts, "schedule_b": sched_b, "k2k3": k2k3, "k2_k3": k2_parts, "form8825": rental,
         "allocation_digest": digest(workpaper), "text": text, "sources": sources,
         "total_receipts": receipts,
@@ -627,11 +644,14 @@ def _print(name, ein, page1_inputs, k, m1_inputs, m2, sched_l, k1, holders, open
     later = ["Schedule K (Form 1120-S) lines 13-17"]
     later += [f"{line:>4}  {caption:<70} {k[line]:>12}" for line, caption in K_LATER]
     parts.append("\n".join(later) + "\n")
-    lines = ["Schedule L (Form 1120-S) totals          Beginning of year     End of year"]
-    for line, caption in (("15", "Total assets"), ("27", "Total liabilities and shareholders' equity")):
-        lines.append(f"{line:>4}  {caption:<42} {sched_l['beginning'][line]:>14} {sched_l['ending'][line]:>14}")
-    parts.append("\n".join(lines) + "\n")
-    if "depreciation_books_not_k" in m1_inputs:
+    if sched_l is not None:
+        lines = ["Schedule L (Form 1120-S) totals          Beginning of year     End of year"]
+        for line, caption in (("15", "Total assets"), ("27", "Total liabilities and shareholders' equity")):
+            lines.append(f"{line:>4}  {caption:<42} {sched_l['beginning'][line]:>14} {sched_l['ending'][line]:>14}")
+        parts.append("\n".join(lines) + "\n")
+    else:
+        parts.append("Schedules L and M-1 aren't required: Schedule B question 11 is Yes.\n")
+    if m1_inputs is not None and "depreciation_books_not_k" in m1_inputs:
         parts.append(render_schedule_m1_1120s(m1_inputs, tax_year=tax_year, entity_name=name, ein=ein))
     accounts = {col: {line: format(m2["lines"][col][line], ".2f") for line in ("1", "2", "3", "4", "5", "7")}
                 for col in "abcd"}

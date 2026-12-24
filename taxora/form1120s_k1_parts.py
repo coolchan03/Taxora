@@ -58,7 +58,7 @@ def _loan(pid, when, value):
     return amount
 
 
-def build(*, owners, weights, periods, holders, schedule_l):
+def build(*, owners, weights, periods, holders, schedule_l, total_assets=None):
     """Return (header item I, per-shareholder K-1 Parts I-II items, open items).
 
     owners: sorted shareholder ids; weights: {id: Fraction} from the allocation; periods: the
@@ -111,6 +111,9 @@ def build(*, owners, weights, periods, holders, schedule_l):
             "H": {"beginning": first["holdings"].get(pid, 0), "ending": last["holdings"].get(pid, 0)},
             "I": item_i,
         }
+    if schedule_l is None:
+        # Schedule L left out (Schedule B question 11 Yes): item F is the total assets given.
+        return {"I": len(owners), "F": total_assets}, parts, open_items
     for when in ("beginning", "ending"):
         line19 = schedule_l[when]["19"]
         if loans[when] != line19:
