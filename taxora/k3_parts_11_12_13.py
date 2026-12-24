@@ -4,7 +4,9 @@ Sources (pinned): f1065sk3--2025.pdf (Parts XI-XIII) and i1065sk3--2025.pdf (Par
 (Form 1065) (2025), pp. 20-21).
   Part XI line 3(e) total = (c) dividends + (d) dividend equivalents, per allocation period, to four decimal places.
   Part XII column (c) amount of tax liability = (a) gross amount x (b) withholding tax rate, for each summary line
-    1 to 5 (5a-5d are income-type lines); the form prints no total of the lines, so none is computed.
+    1 to 5 (5a-5g are income-type lines under line 5); line 6, "Total of line 5 amounts", adds column (c) of
+    5a-5g (`part12_line6`, added 2026-12-24 from the printed 2025 Schedules K-2 and K-3 Part XII; the earlier
+    note that the form prints no total missed line 6). Lines 1-4 are not added to anything.
   Part XIII (section 864(c)(8)): "The foreign transferor only includes in income the lower of the outside amount and
     the deemed sale effectively connected amount. This determination is made separately with respect to capital gain
     or loss and ordinary gain or loss", comparing outside ordinary to line 2 and outside capital to line 3. Lines 4
@@ -50,6 +52,26 @@ def part11_line3(*, periods, reviewed):
     return tuple(out)
 
 
+def part11_schedules(*, covered, units_outstanding, units_held, periods, reviewed):
+    """Schedule K-2 Part XI (units issued and outstanding, line 2) and each partner's Schedule K-3 Part XI
+    (units held by the partner, line 2). Line 3 is stated for the number of units on line 2 (printed 2025
+    Schedules K-2 and K-3 Part XI), so the per-period amounts are the same on both; line 1 applies only to
+    a publicly traded partnership that is, or holds, a covered partnership."""
+    _need_reviewed(reviewed)
+    if covered is not True:
+        raise ValueError("Part XI is completed only by a covered publicly traded partnership (line 1 checked).")
+    if type(units_outstanding) is not int or units_outstanding <= 0:
+        raise ValueError("Part XI line 2: units issued and outstanding must be a whole number above zero.")
+    if type(units_held) is not dict or not units_held or any(type(u) is not int or u < 0 for u in units_held.values()):
+        raise ValueError("Part XI: each partner's units held must be a whole number of zero or more.")
+    if sum(units_held.values()) > units_outstanding:
+        raise ValueError("Part XI: the partners hold more units than are outstanding.")
+    totals = part11_line3(periods=periods, reviewed=reviewed)
+    line3 = [dict(p, total=t) for p, t in zip(periods, totals)]
+    return {"k2": {"1": True, "2": units_outstanding, "3": line3},
+            "k3": {pid: {"1": True, "2": u, "3": line3} for pid, u in units_held.items()}}
+
+
 def part12(*, lines, reviewed):
     """lines: {"1": {"gross": amount, "rate": str}, ...}; returns {line: gross x rate rounded half-up to cents}."""
     _need_reviewed(reviewed)
@@ -64,6 +86,14 @@ def part12(*, lines, reviewed):
             raise ValueError("K-3 Part XII gross amount must be zero or more and the rate between 0 and 1.")
         out[key] = (gross * rate_d).quantize(CENT, rounding=ROUND_HALF_UP)
     return out
+
+
+def part12_line6(results):
+    """results: part12's output. Line 6 = the column (c) amounts of lines 5a through 5g."""
+    keys = [k for k in results if k.startswith("5")]
+    if any(k not in ("5a", "5b", "5c", "5d", "5e", "5f", "5g") for k in keys):
+        raise ValueError("K-3 Part XII line 5 rows are 5a through 5g.")
+    return sum((results[k] for k in keys), ZERO)
 
 
 def _lower(label, outside, deemed):
