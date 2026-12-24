@@ -3,7 +3,7 @@ Source: f990pf--2025.pdf."""
 import unittest
 from decimal import Decimal as D
 
-from taxora.form990pf_core import part5, part9, part10, part11, part12
+from taxora.form990pf_core import part5, part9, part10, part11, part12, part13
 
 C0 = {"6a": "0", "6b": "0", "6c": "0", "6d": "0"}
 
@@ -55,6 +55,48 @@ class Part12Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             part12(line1="20000", line2a="0", line2b="0", carryovers={}, line4_qualifying="100",
                    election_4c="101", reviewed=True)
+
+
+def _yr(ani, mir, q, nd, **extra):
+    return {"adjusted_net_income": ani, "minimum_investment_return": mir, "qualifying": q,
+            "not_direct": nd, **extra}
+
+
+class Part13Tests(unittest.TestCase):
+    """f990pf--2025 Part XIII; i990pf 2025 Part XIII (income test 85%, assets 65%, endowment 2/3,
+    support 85% / 25% / one-half; 3 of 4 years or the 4-year aggregate, one method for both)."""
+    YEARS = {"2025": _yr("100000", "80000", "70000", "0"), "2024": _yr("90000", "80000", "60000", "0"),
+             "2023": _yr("80000", "80000", "70000", "0"), "2022": _yr("80000", "80000", "69000", "1000")}
+
+    def test_income_and_endowment(self):
+        # 2a 80,000 and 2b 68,000 each year; 2e 70,000, 60,000, 70,000, 68,000: the income test
+        # fails only in 2024, so 3 of 4 years pass. 3b = 2/3 x 80,000 = 53,333.33 each year.
+        # Aggregate: 2e 268,000 is below 2b 272,000, so that method fails.
+        r = part13(years=self.YEARS, alternative="endowment", method="three_of_four", reviewed=True)
+        self.assertEqual([r["years"][y]["income_test"] for y in ("2025", "2024", "2023", "2022")],
+                         [True, False, True, True])
+        self.assertEqual(r["years"]["2025"]["3b"], D("53333.33"))
+        self.assertTrue(r["operating_foundation_tests_met"])
+        r = part13(years=self.YEARS, alternative="endowment", method="aggregate", reviewed=True)
+        self.assertEqual((r["e"]["2b"], r["e"]["2e"]), (D("272000.00"), D("268000.00")))
+        self.assertFalse(r["operating_foundation_tests_met"])
+
+    def test_assets_and_support(self):
+        assets = {y: {**v, "assets_total": "1000000", "assets_qualifying": "640000"}
+                  for y, v in self.YEARS.items()}
+        r = part13(years=assets, alternative="assets", method="three_of_four", reviewed=True)
+        self.assertFalse(r["operating_foundation_tests_met"])  # 64% is below 65%
+        support = {y: {**v, "support_other": "100000", "support_public": "90000",
+                       "support_largest_exempt": "20000", "gross_investment_income": "50000"}
+                   for y, v in self.YEARS.items()}
+        r = part13(years=support, alternative="support", method="three_of_four", reviewed=True)
+        self.assertTrue(r["years"]["2025"]["alternative_test"])
+        support["2025"] = {**support["2025"], "support_largest_exempt": "30000"}  # over 25%
+        r = part13(years=support, alternative="support", method="three_of_four", reviewed=True)
+        self.assertFalse(r["years"]["2025"]["alternative_test"])
+        with self.assertRaises(ValueError):
+            part13(years={"2025": self.YEARS["2025"]}, alternative="assets", method="aggregate",
+                   reviewed=True)
 
 
 class Part5Tests(unittest.TestCase):

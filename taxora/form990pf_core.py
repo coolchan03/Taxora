@@ -18,7 +18,8 @@ Amounts are rounded half-up to whole cents.
 Refused (ValueError): negative entries; a net investment income entry below zero (a loss gives 0 only when
 entered as 0); an exempt operating foundation with excise tax entered; a foreign organization without Part I
 line 12 column (b); a cash-deemed-held amount above 1.5%; unreviewed; Part X line 7 below zero.
-Part XII (undistributed income) is figured by ``part12`` (see its docstring).
+Part XII (undistributed income) is figured by ``part12`` and Part XIII (private operating
+foundation tests) by ``part13`` (see their docstrings).
 Not built: Part I (the revenue and expense analysis and line 27b adjustments), Part IV capital gains, Part
 VI-A and VI-B questions, Part VII-VIII, Part XIII (private operating
 foundations), the section 4940(e) reduced 1% rate, and the Form 4720 taxes.
@@ -218,3 +219,80 @@ def part12(*, line1, line2a, line2b, carryovers, line4_qualifying, election_4b="
             "4": q, "4a": l4a, "4b": l4b, "4c": l4c, "4d": l4d, "4e": l4e, "5": l5, "6a": l6a,
             "6b": l6b, "6c": l6c, "6d": l6b - l6c, "6e": l2a - l4a,
             "6f": max(l1 - l4d - l5, ZERO), "7": l7, "8": l8, "9": l9, "10": l10}
+
+
+PART13_YEARS = ("2025", "2024", "2023", "2022")
+TWO_THIRDS = Decimal(2) / Decimal(3)
+
+
+def part13(*, years, alternative, method, reviewed):
+    """Form 990-PF Part XIII private operating foundation tests (f990pf--2025.pdf Part XIII;
+    i990pf 2025 Part XIII and section 4942(j)(3)).
+
+    years: {"2025", "2024", "2023", "2022"} -> {"adjusted_net_income", "minimum_investment_return",
+    "qualifying", "not_direct"} plus, for the alternative test relied on, "assets_total" and
+    "assets_qualifying" (assets), or "support_other", "support_public", "support_largest_exempt" and
+    "gross_investment_income" (support). The endowment test uses the minimum investment return.
+    alternative: "assets", "endowment" or "support"; method: "three_of_four" (any 3 of the 4 years)
+    or "aggregate" (column (e) totals); one method is used for both tests, as the instructions say.
+
+    Per year: 2a = the smaller of adjusted net income and minimum investment return; 2b = 85% of
+    2a; 2e = 2c - 2d. Income test: 2e at least 2b. Assets: qualifying assets at least 65% of all
+    assets. Endowment: 2e at least 3b = 2/3 of the minimum investment return. Support: support from
+    the public and 5 or more exempt organizations at least 85% of support other than gross
+    investment income, no more than 25% of it from one exempt organization, and gross investment
+    income no more than half of all support.
+    """
+    if reviewed is not True:
+        raise ValueError("Form 990-PF Part XIII requires an explicitly reviewed input set.")
+    if alternative not in ("assets", "endowment", "support"):
+        raise ValueError("Form 990-PF Part XIII alternative test must be assets, endowment or support.")
+    if method not in ("three_of_four", "aggregate"):
+        raise ValueError("Form 990-PF Part XIII method must be three_of_four or aggregate.")
+    if not isinstance(years, dict) or set(years) != set(PART13_YEARS):
+        raise ValueError("Form 990-PF Part XIII needs entries for 2025, 2024, 2023 and 2022.")
+    extra = {"assets": ("assets_total", "assets_qualifying"), "endowment": (),
+             "support": ("support_other", "support_public", "support_largest_exempt",
+                         "gross_investment_income")}[alternative]
+    keys = ("adjusted_net_income", "minimum_investment_return", "qualifying", "not_direct") + extra
+    cols = {}
+    for y in PART13_YEARS:
+        row = years[y]
+        if not isinstance(row, dict):
+            raise ValueError(f"Form 990-PF Part XIII {y} entries must be a dict.")
+        v = {k: _amt(f"Part XIII {y} {k}", row.get(k)) for k in keys}
+        if v["not_direct"] > v["qualifying"]:
+            raise ValueError(f"Form 990-PF Part XIII {y}: line 2d can't be more than line 2c.")
+        cols[y] = v
+    total = {k: sum((cols[y][k] for y in PART13_YEARS), ZERO) for k in keys}
+
+    def figure(v, a2=None):
+        out = {"2a": min(v["adjusted_net_income"], v["minimum_investment_return"]) if a2 is None else a2}
+        out["2b"] = _c(out["2a"] * Decimal("0.85"))
+        out["2c"], out["2d"] = v["qualifying"], v["not_direct"]
+        out["2e"] = v["qualifying"] - v["not_direct"]
+        out["income_test"] = out["2e"] >= out["2b"]
+        if alternative == "assets":
+            out["3a1"], out["3a2"] = v["assets_total"], v["assets_qualifying"]
+            out["alternative_test"] = v["assets_qualifying"] >= v["assets_total"] * Decimal("0.65")
+        elif alternative == "endowment":
+            out["3b"] = _c(v["minimum_investment_return"] * TWO_THIRDS)
+            out["alternative_test"] = out["2e"] >= out["3b"]
+        else:
+            s1, s2 = v["support_other"], v["support_public"]
+            s3, s4 = v["support_largest_exempt"], v["gross_investment_income"]
+            out.update({"3c1": s1, "3c2": s2, "3c3": s3, "3c4": s4})
+            out["alternative_test"] = (s2 >= s1 * Decimal("0.85") and s3 <= s1 * Decimal("0.25")
+                                       and s4 <= (s1 + s4) / 2)
+        return out
+
+    per_year = {y: figure(cols[y]) for y in PART13_YEARS}
+    # Column (e) adds each line across the years (line 2a is the total of the yearly 2a amounts).
+    col_e = figure(total, a2=sum((per_year[y]["2a"] for y in PART13_YEARS), ZERO))
+    if method == "aggregate":
+        meets = col_e["income_test"] and col_e["alternative_test"]
+    else:
+        meets = (sum(per_year[y]["income_test"] for y in PART13_YEARS) >= 3
+                 and sum(per_year[y]["alternative_test"] for y in PART13_YEARS) >= 3)
+    return {"years": per_year, "e": col_e, "method": method, "alternative": alternative,
+            "operating_foundation_tests_met": meets}
