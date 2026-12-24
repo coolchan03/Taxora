@@ -266,9 +266,11 @@ from that text with tests.
       column (a) in column (b) or (c), so the test enters that reversal. Its Form 8825 (line 23 =
       Schedule K line 2 = 203,125) is reproduced too; it left line 1(c) blank on an M-3 return, which
       showed that `taxora/form8825.py` wrongly required a code (the instructions say "any applicable"
-      code), now a review note. Scenario 4 (110 pages) was
+      code), now a review note. Page 1 (line 23 = 80,681,403) and Form 4797 Part III are reproduced;
+      the scenario prints line 31 blank and line 32 10,000 for a 1245 gain that is all recapture,
+      though it carries 10,000 to line 13 as the arithmetic gives (line 31 10,000, line 32 0). Scenario 4 (110 pages) was
       found at irs-pdf/irs-wi as ty25-f1065-ats-scenario04.pdf; A and B were not found.
-    *Still open:* the rest of scenario 1 (page 1, Forms 8825, 4562, 8882, the K-1s) and scenario 4.
+    *Still open:* the rest of scenario 1 (Forms 4562 and 8882, Schedule L, the K-1s) and scenario 4.
     *Closes when:* each scenario has a test like scenario 2's.
 28. **Whole dollars: printed return done, e-file and one statement open.** Setting
     `"whole_dollars": true` on the return input prints every amount on the Form 1065 PDF and K-1s

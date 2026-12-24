@@ -74,5 +74,33 @@ class AtsScenario1Form8825(unittest.TestCase):
         self.assertEqual(m["schedule_k_line_2"], "203125.00")
 
 
+
+class AtsScenario1Page1(unittest.TestCase):
+    """Form 4797 Part III and page 1. The scenario's section 1245 property (sale price 10,000, basis 10,000,
+    depreciation 10,000) has a 10,000 gain that is all depreciation recapture, so line 31 is 10,000 and line
+    32 is 0; the scenario prints those two the other way round but carries 10,000 to line 13 and line 17 and
+    page 1 line 6, as the arithmetic gives. Dates aren't shown, so the test uses a sale held over a year."""
+    def test_form_4797_and_line_23(self):
+        from taxora.form1065_chain import compute
+        from taxora.form4797_part3 import calculate as part3
+        from taxora.individual_payroll import digest
+        x = {"tax_year": 2025, "filer": "partnership", "part_iv": [], "source_id": "ats-1-4797", "reviewed": True,
+             "properties": [{"property_id": "A", "description": "Equipment", "date_acquired": "2020-01-01",
+                             "date_sold": "2025-06-30", "section": "1245", "casualty_or_theft": False,
+                             "line_20": "10000", "line_21": "10000", "line_22": "10000", "detail": {}}]}
+        m = part3(x, digest(x))
+        self.assertEqual(m["summary"], {"30": "10000.00", "31": "10000.00", "32": "0.00"})
+        page1 = compute(gross_receipts="323455613", returns_allowances="0", cost_of_goods_sold="0",
+                        ordinary_income_other_partnerships="0", net_farm_profit="0", net_gain_4797="10000",
+                        other_income="0", salaries="110535025", guaranteed_payments="22675031",
+                        repairs="2042164", bad_debts="0", rent="25922173", taxes_licenses="12226452",
+                        interest="14622", depreciation_16a="7274616", depreciation_1125a_16b="0", depletion="0",
+                        retirement="4255918", employee_benefits="7100361", energy_efficient_20="0",
+                        other_deductions="50737848",
+                        form4797_inputs={"part1": [], "line6": m["form_4797_line_6"], "line13": m["summary"]["31"]})
+        self.assertEqual((page1["6"], page1["8"], page1["22"], page1["23"]),
+                         (D("10000"), D("323465613"), D("242784210"), D("80681403")))
+
+
 if __name__ == "__main__":
     unittest.main()
