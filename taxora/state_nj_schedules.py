@@ -3,6 +3,7 @@
 Sources (pinned in data/nj-2025-sources-sha256.json): resbus1, resbus2, nonresbus1, nonresbus2, schedulenjcoj, schedulenjdop-wcc (each -2025.pdf).
   NJ-BUS-1: the net result of each business category; NJ-BUS-2: 9 = regular income 7 - alternative income 8 (losses and the carryforward netted,
   not below 0), 11 = 50%, 12 = the loss carried to 2026. NJ-DOP: 4 = 1 + 2 + 3. NJ-WWC: 3 = $675 or line 1, 5 = line 3 x the share of the care.
+NJ-DOP line 4 is floored at zero, as the form says.
 Refused: unknown lines, negative amounts where the form takes none, a share above 100%.
 """
 from decimal import Decimal
@@ -31,7 +32,7 @@ def dispositions(prefix, amounts):
     """Schedule NJ-DOP: 1 = net of the sales listed, 2 = capital gain distributions, 3 = other net gains."""
     require_state_package("NJ")
     s = Sheet(prefix + " Schedule NJ-DOP").typed(amounts, "2", "1 3", label="line")
-    s.total("4", "1 2 3")
+    s.total("4", "1 2 3", least=0)  # Schedule NJ-DOP line 4: if a loss, enter zero
     return dict(s)
 
 
