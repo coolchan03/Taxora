@@ -194,9 +194,9 @@ class SpecifiedCreditsTests(unittest.TestCase):
             "empowerment_zone": {"current": [{"line": "3", "amount": "30000"}],
                                  "carryforwards": [{"origin_year": 2022, "amount": "10000"}]}})
         f = r["form_3800"]
-        self.assertEqual((f["21"], f["25"], f["26"], f["28"], f["38"]),
-                         (D("113750.00"), D("40000.00"), D("40000.00"), D("90000.00"),
-                          D("90000.00")))
+        self.assertEqual((f["21"], f["22"], f["25"], f["26"], f["28"], f["38"]),
+                         (D("113750.00"), D("40000.00"), D("40000.00"), D("40000.00"),
+                          D("90000.00"), D("90000.00")))
         self.assertEqual(f["empowerment_zone_credit_use"]["carryforward_used"], D("10000.00"))
         with self.assertRaises(ValueError):
             schedule_j(taxable_income="1000000.00", form_3800={

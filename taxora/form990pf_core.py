@@ -297,18 +297,20 @@ def part13(*, years, alternative, method, reviewed):
             "operating_foundation_tests_met": meets}
 
 
-PART1_REVENUE = ("1", "3", "4", "5b", "6a", "7", "8", "9", "10c", "11")
+PART1_REVENUE = ("1", "3", "4", "5a", "6a", "7", "8", "9", "10c", "11")
 PART1_EXPENSES = ("13", "14", "15", "16a", "16b", "16c", "17", "18", "19", "20", "21", "22", "23",
                   "25")
-PART1_SIGNED = ("5b", "6a", "10c", "11")
+PART1_SIGNED = ("6a", "10c", "11")
 PART1_COLUMNS = ("a", "b", "c", "d")
 
 
-def part1(*, entries, reviewed):
+def part1(*, entries, reviewed, line5b=None):
     """Form 990-PF Part I Analysis of Revenue and Expenses (f990pf--2025.pdf), totals only.
 
-    entries: {line: {"a", "b", "c", "d"}} for revenue lines 1, 3, 4, 5b, 6a, 7, 8, 9, 10c, 11 and
-    expense lines 13-23 and 25. Revenue has no column (d) (disbursements). Line 12 = lines 1-11;
+    entries: {line: {"a", "b", "c", "d"}} for revenue lines 1, 3, 4, 5a, 6a, 7, 8, 9, 10c, 11 and
+    expense lines 13-23 and 25. Line 5a is gross rents in the columns; line 5b (net rental income
+    or loss) goes "on the entry line to the left of column (a)" (i990pf 2025 Part I lines 5a and 5b),
+    so it is passed as line5b and isn't in the totals. Revenue has no column (d) (disbursements). Line 12 = lines 1-11;
     24 = lines 13-23; 26 = 24 + 25; 27a = 12(a) - 26(a); 27b = 12(b) - 26(b) and 27c = 12(c) -
     26(c), each 0 when negative, as printed. Lines 5b, 6a, 10c and 11 may be losses. Which amounts
     belong in columns (b) and (c) (net investment income and adjusted net income) follows the i990pf
@@ -318,22 +320,23 @@ def part1(*, entries, reviewed):
     if reviewed is not True:
         raise ValueError("Form 990-PF Part I requires an explicitly reviewed input set.")
     if not isinstance(entries, dict) or set(entries) - set(PART1_REVENUE + PART1_EXPENSES):
-        raise ValueError("Form 990-PF Part I entries are by line: revenue 1, 3, 4, 5b, 6a, 7, 8, 9, "
+        raise ValueError("Form 990-PF Part I entries are by line: revenue 1, 3, 4, 5a, 6a, 7, 8, 9, "
                          "10c, 11 and expenses 13-23 and 25.")
     lines = {}
     for line in PART1_REVENUE + PART1_EXPENSES:
         row = entries.get(line) or {}
         if not isinstance(row, dict) or set(row) - set(PART1_COLUMNS):
             raise ValueError(f"Form 990-PF Part I line {line} takes columns a, b, c and d.")
-        if line in PART1_REVENUE and row.get("d") not in (None, "0", "0.00", 0):
-            raise ValueError(f"Form 990-PF Part I line {line}: revenue has no column (d).")
         vals = {}
         for col in PART1_COLUMNS:
-            raw = row.get(col, "0")
+            raw = row.get(col)
+            raw = "0" if raw is None else raw
             amount = money(raw if isinstance(raw, (str, int)) else str(raw))
             if amount < ZERO and line not in PART1_SIGNED:
                 raise ValueError(f"Form 990-PF Part I line {line} column ({col}) can't be negative.")
             vals[col] = amount
+        if line in PART1_REVENUE and vals["d"] != ZERO:
+            raise ValueError(f"Form 990-PF Part I line {line}: revenue has no column (d).")
         lines[line] = vals
 
     def total(keys):
@@ -341,5 +344,6 @@ def part1(*, entries, reviewed):
     l12 = total(PART1_REVENUE)
     l24 = total(PART1_EXPENSES[:-1])
     l26 = {c: l24[c] + lines["25"][c] for c in PART1_COLUMNS}
-    return {**lines, "12": l12, "24": l24, "26": l26, "27a": l12["a"] - l26["a"],
+    l5b = None if line5b is None else money(line5b if isinstance(line5b, (str, int)) else str(line5b))
+    return {**lines, "5b": l5b, "12": l12, "24": l24, "26": l26, "27a": l12["a"] - l26["a"],
             "27b": max(l12["b"] - l26["b"], ZERO), "27c": max(l12["c"] - l26["c"], ZERO)}

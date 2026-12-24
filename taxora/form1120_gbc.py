@@ -71,8 +71,8 @@ def _rows(credits, allowed=CURRENT_LINES):
                     f"Part III line {row['line']!s} isn't a specified credit line 4a-4z.")
             raise GeneralBusinessCreditError(
                 f"Part III line {row['line']!s} isn't a general credit line 1a-1zz; enter specified "
-                "credits (lines 4a-4z) as specified_credits, and eligible small business credits on "
-                "Form 3800 line 25.")
+                "credits (lines 4a-4z) as specified_credits and the empowerment zone credit (line 3) "
+                "as empowerment_zone.")
         if row["line"] in lines:
             raise GeneralBusinessCreditError("Combine the credits for each Part III line.")
         lines[row["line"]] = _positive(row["amount"], f"Part III line {row['line']} credit")

@@ -114,6 +114,7 @@ def form3800_corporate(j, raw, *, unit=Decimal("0.01")) -> dict:
         except GeneralBusinessCreditError as exc:
             raise CorporateCreditError(str(exc)) from None
         more["line25"] = zone["25"]
+        zone_lines = {"22": zone["22"], "24": zone["24"]}
     specified = None
     if "specified_credits" in raw:
         if {"line30", "line33", "line34", "line35"} & set(raw):
@@ -158,6 +159,7 @@ def form3800_corporate(j, raw, *, unit=Decimal("0.01")) -> dict:
         lines["part_i"] = figured
         lines["credit_use"] = credit_use(raw["credits"], line17)
     if zone is not None:
+        lines.update(zone_lines)
         lines["empowerment_zone"] = zone
         try:
             lines["empowerment_zone_credit_use"] = credit_use(

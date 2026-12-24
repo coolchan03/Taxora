@@ -30,10 +30,24 @@ class Part1Tests(unittest.TestCase):
                           D("10500.00"), D("12000.00")))
         # Line 27b feeds Part V line 1b: 1.39% x 10,500 = 145.95.
         self.assertEqual(p5(line27b=str(r["27b"]))["1"], D("145.95"))
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, "no column"):
             part1(entries={"4": {"d": "1"}}, reviewed=True)
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, "negative"):
             part1(entries={"13": {"a": "-1"}}, reviewed=True)
+        self.assertEqual(part1(entries={"4": {"a": "1", "d": None}}, reviewed=True)["12"]["a"],
+                         D("1.00"))
+
+    def test_rents(self):
+        # Gross rents 20,000 on line 5a (a, b, c); rental expenses 8,000 on line 23 (a, b, c); the
+        # net 12,000 goes on the 5b entry line only. 27a = 27b = 27c = 12,000.
+        r = part1(entries={"5a": {"a": "20000", "b": "20000", "c": "20000"},
+                           "23": {"a": "8000", "b": "8000", "c": "8000"}},
+                  line5b="12000", reviewed=True)
+        self.assertEqual((r["5b"], r["12"]["a"], r["27a"], r["27b"], r["27c"]),
+                         (D("12000.00"), D("20000.00"), D("12000.00"), D("12000.00"),
+                          D("12000.00")))
+        with self.assertRaises(ValueError):
+            part1(entries={"5b": {"a": "1"}}, reviewed=True)
 
 
 class Part12Tests(unittest.TestCase):
