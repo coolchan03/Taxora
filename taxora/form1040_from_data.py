@@ -67,9 +67,11 @@ refused rather than guessed: Schedule 1 line 8a NOL deduction (enter the reviewe
 chain's nol route) and the AMT foreign tax credit (Form 6251 line 8). Form 2555 (`foreign_earned`,
 a list of taxora.form2555_2025.form2555 results, one per spouse) gives Schedule 1 lines 8d and 24j and
 puts line 16 through the Foreign Earned Income Tax Worksheet (`foreign_earned_line2b`: its line 2b,
-the itemized deductions or exclusions disallowed as related to the excluded income); Form 6251, Schedule 8812, the EIC,
-education credits and the IRA and student loan worksheets are refused with it (their Form 2555
-modifications aren't built). Forms 8814
+the itemized deductions or exclusions disallowed as related to the excluded income). With it, Schedule
+8812 adds lines 45 and 50 on line 2b and gives no additional child tax credit, and the EIC is zero
+(i1040 2025), and Form 6251 line 7 uses the i6251 Foreign Earned Income Tax Worksheet (Part III on its
+line 3, with an AMT capital gain excess refused); education credits and the IRA and student loan worksheets are
+refused with it. Forms 8814
 (child_income), 8615 (kiddie_tax, ordinary tax route only), 4972 (lump_sum), the Form 4952 line
 4g election (form4952, through the Schedule D Tax Worksheet) and Schedule J (farm_averaging: the
 elected farm income and the 2022-2024 base years; its line 23 replaces the line 16 tax, i1040sj 2025)
@@ -423,8 +425,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
               "foreign_earned must be taxora.form2555_2025.form2555 results.")
         _need("8d" not in part1 and "24j" not in part2,
               "Schedule 1 lines 8d and 24j come from Form 2555; don't enter them too.")
-        _need(not (amt or child_credits or eic or education),
-              "Form 6251, Schedule 8812, the EIC and education credits aren't built with Form 2555; refused.")
+        _need(not education, "Education credits aren't built with Form 2555; refused.")
         _need(not ({"ira", "student_loan"} & set(s1_options)),
               "The IRA and student loan worksheets with Form 2555 use Pub. 590-A and Pub. 970; refused.")
         part1["8d"] = usd(sum(_c(str(r["45"])) for r in f2555))
@@ -609,6 +610,14 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             l13 = l10 - min(l7, sd18 + sd19)
             return {"line13": usd(l13), "line14": usd(sd19), "sdtw_line10": usd(l10),
                     "line20": "0.00", "line27": "0.00"}
+        if f2555:
+            # i6251 2025 lines 20 and 27 with Form 2555: the regular-tax worksheet figured on the
+            # Foreign Earned Income Tax Worksheet line 3 (or that line 3 when no worksheet was used).
+            fw = trace["foreign_earned_income_tax_worksheet"]
+            qw = fw.get("qualified_worksheet")
+            l5 = (qw.get("line_candidates") or {}).get("5") if qw else None
+            l5 = l5 if l5 is not None else f"{fw['3']:.2f}"
+            return {"line13": usd(qdiv + netcg), "line14": "0.00", "line20": l5, "line27": l5}
         l5 = (trace["qdcgt"].get("line_candidates") or {}).get("5", usd(line15))
         return {"line13": usd(qdiv + netcg), "line14": "0.00", "line20": l5, "line27": l5}
 
@@ -661,7 +670,9 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                                sch1a37=a.get("schedule1a_line37", "0"), salt_addback=salt, refund=refund,
                                nol=s1["lines"].get("8a", "0.00"), regular_tax=usd(line10_6251),
                                other_adjustments=a.get("other_adjustments") or {}, net_capital_gain=usd(netcg),
-                               qualified_dividends=usd(qdiv), part3_inputs=part3)
+                               qualified_dividends=usd(qdiv), part3_inputs=part3,
+                               form2555_line2c=(f'{trace["foreign_earned_income_tax_worksheet"]["2c"]:.2f}'
+                                                if f2555 else None))
         amt_line11 = _c(figured_amt["line11"])
         _need(not (amt_line11 and _c(s3_in.get("1", "0"))),
               "This return owes AMT and claims a foreign tax credit; the AMT foreign tax credit (Form 6251 "
@@ -737,7 +748,10 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
 
     # 9. EIC.
     eic_result, line27a = None, 0
-    if eic is not None:
+    if eic is not None and f2555:
+        # i1040 2025 EIC step 2 question 3: filing Form 2555, "You can't take the credit."
+        trace["eic"] = {"credit": "0.00", "not_allowed": "Form 2555 is filed (i1040 2025, EIC step 2)."}
+    elif eic is not None:
         if tax_year == 2024 and type(eic) is dict and set(eic) & {"filer", "spouse", "children", "married"}:
             ei = _keys("eic", eic, ("filer", "spouse", "children", "married", "earned_income", "investment_income",
                                     "no_disallowance_requiring_8862", "worksheet"))
@@ -786,12 +800,13 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             farm_profit=cc.get("farm_profit", "0"), farm_optional_line15=cc.get("farm_optional_line15"),
             medicaid_waiver_not_included=cc.get("medicaid_waiver_not_included", "0"),
             schedule1_line15=s1["lines"]["15"])
+        excl_2555 = usd(sum(_c(str(r["45"])) + _c(str(r["50"])) for r in f2555)) if f2555 else None
         pre = lines_1_to_11(filing_status=filing_status, form1040_line11=usd(agi), ctc_children=ctc,
-                            other_dependents=odc, tax_year=tax_year)
+                            other_dependents=odc, tax_year=tax_year, form2555_lines_45_50=excl_2555 or "0")
         line12 = max(0, pre["8"] - pre["11"])
         b_lines = {k: s3_leaves[k] for k in LIMIT_B_LINES if _c(s3_leaves.get(k, "0"))}
         wb15, wb = 0, None
-        if b_lines and ctc > 0 and line12:
+        if b_lines and ctc > 0 and line12 and not f2555:   # Worksheet B isn't used with Form 2555
             wb15, wb = credit_limit_worksheet_b(
                 line12_8812=usd(line12), ctc_children=ctc, earned_income=earned,
                 ss_medicare_withheld=cc.get("ss_medicare_withheld", "0"), schedule1_line15=s1["lines"]["15"],
@@ -809,7 +824,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                              schedule2_6=s2.get("6", "0.00"), schedule2_13=s2.get("13", "0.00"),
                              form1040_27a=usd(line27a), schedule3_11=s3_leaves.get("11", "0"),
                              additional_medicare_or_rrta=cc.get("additional_medicare_or_rrta", False),
-                             tax_year=tax_year)
+                             tax_year=tax_year, form2555_lines_45_50=excl_2555)
         line19 = _c(s8812["1040_line_candidates"]["19"])
         line28 = _c(s8812["1040_line_candidates"]["28"])
         trace["schedule8812"] = dict(s8812, dependents=dep_trace, earned_income_worksheet=eiw,

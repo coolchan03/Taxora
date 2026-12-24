@@ -23,8 +23,9 @@ Entered, not computed: qualification (tax home, bona fide residence or physical 
   substantial_presence_test for the residency rules), the qualifying days, the Notice 2025-16 daily
   or full-year limit for a listed location, the employer-provided amount (line 34), line 44 (the
   deductions definitely related to the excluded income, Pub. 54), the 2024 carryover figures.
-Refused: the capital gain excess route of the tax worksheet (it needs a second Qualified Dividends
-  and Capital Gain Tax Worksheet or Schedule D Tax Worksheet with modifications).
+The capital gain excess (QDCGT line 4 over Form 1040 line 15) reduces worksheet line 3, then line 2,
+  on the second Qualified Dividends and Capital Gain Tax Worksheet (i1040 footnote modifications 1-2).
+Refused (in form1040_from_data): the Schedule D Tax Worksheet route (modifications 3 and 4).
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -162,22 +163,29 @@ def foreign_earned_income_tax(*, line15, form2555_results, filing_status, relate
     """Foreign Earned Income Tax Worksheet, Form 1040 line 16. Amounts in dollars; the tax
     figures come from taxora.individual_regular_tax (cents)."""
     l1 = _amt("worksheet line 1", line15)
-    if l1 == 0:
-        return {"1": ZERO, "6": ZERO, "skipped": True}
     l2a = sum((r["45"] + r["50"] for r in form2555_results), ZERO)
     l2b = _amt("worksheet line 2b", related_disallowed)
     l2c = max(l2a - l2b, ZERO)
+    if l1 == 0:
+        # "If Form 1040 line 15 is zero, don't complete this worksheet"; 2c is still kept for the
+        # Form 6251 worksheet.
+        return {"1": ZERO, "2a": l2a, "2b": l2b, "2c": l2c, "3": l2c, "6": ZERO, "skipped": True,
+                "qualified_worksheet": None}
     l3 = l1 + l2c
     c = lambda d: int((d * 100).to_integral_value(ROUND_HALF_UP))
     qd, cg = c(_amt("qualified dividends", qualified_dividends)), c(_amt("net capital gain", net_capital_gain))
     # Qualified Dividends and Capital Gain Tax Worksheet line 4 is line 2 (qualified dividends) +
-    # line 3 (net capital gain); more than Form 1040 line 15 is a capital gain excess.
-    if qd + cg > c(l1):
-        raise ValueError("Foreign Earned Income Tax Worksheet: a capital gain excess needs a second "
-                         "worksheet with the i1040 modifications, which isn't built; refused.")
+    # line 3 (net capital gain); more than Form 1040 line 15 is a capital gain excess. The second
+    # worksheet reduces line 3 by the excess (not below zero), then line 2 by what is left
+    # (i1040 2025 footnote, modifications 1 and 2; 3 and 4 are for the Schedule D Tax Worksheet).
+    excess = max(qd + cg - c(l1), 0)
+    if excess:
+        cut = min(cg, excess)
+        cg, qd = cg - cut, max(qd - (excess - cut), 0)
     due, sheet = _tax(c(l3), filing_status, qd, cg)
     l5, _ = ordinary_tax(c(l2c), filing_status)
     l6 = max(due - l5, 0)
     cents_ = lambda n: (Decimal(n) / 100).quantize(CENT)
     return {"1": l1, "2a": l2a, "2b": l2b, "2c": l2c, "3": l3, "4": cents_(due), "5": cents_(l5),
-            "6": cents_(l6), "qualified_worksheet": sheet if (qd or cg) else None}
+            "6": cents_(l6), "capital_gain_excess": cents_(excess),
+            "qualified_worksheet": sheet if (qd or cg) else None}

@@ -155,15 +155,20 @@ def dependent_counts(*, filer_tins, dependents):
     return ctc, odc, trace
 
 
-def lines_1_to_11(*, filing_status, form1040_line11, ctc_children, other_dependents, tax_year=2025):
-    """Schedule 8812 lines 1-11 (int cents) for 2024, 2025 or 2026. Line 12 is line 8 minus line 11 when line 8 is more."""
+def lines_1_to_11(*, filing_status, form1040_line11, ctc_children, other_dependents, tax_year=2025,
+                  form2555_lines_45_50="0"):
+    """Schedule 8812 lines 1-11 (int cents) for 2024, 2025 or 2026. Line 12 is line 8 minus line 11 when line 8 is more.
+    form2555_lines_45_50: line 2b (Form 2555 lines 45 and 50, f1040s8 2025); lines 2a and 2c stay refused."""
     _need(type(tax_year) is int and tax_year in CTC_PER_CHILD_BY_YEAR,
           "Schedule 8812 rules are built for 2024, 2025 and 2026 only.")
     _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
     for n in (ctc_children, other_dependents):
         _need(type(n) is int and n >= 0, "Dependent counts must be whole numbers.")
     l = {"1": cents(form1040_line11, True)}
-    l["3"] = l["1"]
+    l["2b"] = cents(form2555_lines_45_50)
+    if l["2b"]:
+        l["2d"] = l["2b"]
+    l["3"] = l["1"] + l["2b"]
     l["5"] = ctc_children * CTC_PER_CHILD_BY_YEAR[tax_year]
     l["7"] = other_dependents * ODC_PER_DEPENDENT
     l["8"] = l["5"] + l["7"]
@@ -177,22 +182,29 @@ def lines_1_to_11(*, filing_status, form1040_line11, ctc_children, other_depende
 def schedule8812(*, filing_status, form1040_line11, ctc_children, other_dependents, line13,
                  earned_income, nontaxable_combat_pay="0", ss_medicare_withheld="0", schedule1_line15="0",
                  schedule2_5="0", schedule2_6="0", schedule2_13="0", form1040_27a="0", schedule3_11="0",
-                 additional_medicare_or_rrta=False, puerto_rico_resident=False, form2555=False, tax_year=2025):
-    """Schedule 8812 (2024, 2025 or 2026) lines 1-27. Lines 2a-2d (excluded Puerto Rico, Form 2555 and Form 4563
-    income) are refused, so line 3 is line 1. `line13` is Credit Limit Worksheet A line 5 and
+                 additional_medicare_or_rrta=False, puerto_rico_resident=False, form2555=False, tax_year=2025,
+                 form2555_lines_45_50=None):
+    """Schedule 8812 (2024, 2025 or 2026) lines 1-27. Lines 2a and 2c (excluded Puerto Rico and Form 4563 income) are
+    refused. With Form 2555 (form2555_lines_45_50, 2025 only), line 2b is its lines 45 and 50 and there is no
+    additional child tax credit (f1040s8 2025 Part II-A caution); Credit Limit Worksheet B isn't used. `line13` is Credit Limit Worksheet A line 5 and
     `earned_income` the Earned Income Worksheet line 7 (int cents). Returns the lines and the Form 1040
     line 19 and 28 amounts. Line 10 rounds up to the next $1,000; the 15% product rounds half up."""
     _need(type(tax_year) is int and tax_year in CTC_PER_CHILD_BY_YEAR,
           "Schedule 8812 rules are built for 2024, 2025 and 2026 only.")
     _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
-    _need(not puerto_rico_resident and not form2555,
-          "Excluded Puerto Rico income and Form 2555 (lines 2a-2d, Part II-B for Puerto Rico) are not built.")
+    _need(not puerto_rico_resident,
+          "Excluded Puerto Rico income (line 2a, Part II-B for Puerto Rico) is not built.")
+    _need(not form2555 or form2555_lines_45_50 is not None,
+          "With Form 2555, give its lines 45 and 50 as form2555_lines_45_50 (Schedule 8812 line 2b).")
+    with_2555 = form2555_lines_45_50 is not None
+    _need(not with_2555 or tax_year == 2025, "Schedule 8812 with Form 2555 is built for 2025 only.")
     for n in (ctc_children, other_dependents):
         _need(type(n) is int and n >= 0, "Dependent counts must be whole numbers.")
     _need(type(line13) is int and line13 >= 0, "Line 13 must be Credit Limit Worksheet A line 5 in cents.")
     _need(type(earned_income) is int and earned_income >= 0, "Earned income must be int cents.")
     l = lines_1_to_11(filing_status=filing_status, form1040_line11=form1040_line11,
-                      ctc_children=ctc_children, other_dependents=other_dependents, tax_year=tax_year)
+                      ctc_children=ctc_children, other_dependents=other_dependents, tax_year=tax_year,
+                      form2555_lines_45_50=form2555_lines_45_50 if with_2555 else "0")
     skipped = []
     if l["8"] <= l["11"]:
         l["12"] = l["13"] = l["14"] = 0
@@ -202,6 +214,11 @@ def schedule8812(*, filing_status, form1040_line11, ctc_children, other_dependen
     l["12"] = l["8"] - l["11"]
     l["13"] = line13
     l["14"] = min(l["12"], l["13"])
+    if with_2555:
+        # "If you file Form 2555, you cannot claim the additional child tax credit."
+        skipped = ["16a", "16b", "17", "18a", "18b", "19", "20"] + [str(k) for k in range(21, 27)]
+        l["27"] = 0
+        return _out8812(l, ctc_children, other_dependents, skipped, False)
     l["16a"] = l["12"] - l["14"]
     l["16b"] = ctc_children * ACTC_PER_CHILD
     if not l["16a"] or not l["16b"]:

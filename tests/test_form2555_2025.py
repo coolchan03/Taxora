@@ -71,11 +71,16 @@ class ForeignEarnedIncomeTaxWorksheet(unittest.TestCase):
         self.assertEqual((w["3"], w["4"], w["5"], w["6"]),
                          (D("188200.00"), D("38015.00"), D("28415.00"), D("9600.00")))
 
-    def test_capital_gain_excess_refused(self):
+    def test_capital_gain_excess(self):
+        # Line 15 1,000 with 2,000 of qualified dividends: excess 1,000 cuts line 2 to 1,000.
+        # Line 3 51,000: ordinary 50,000 by the Tax Table (row 50,000-50,050, midpoint 50,025:
+        # 5,919.50 -> 5,920) plus 1,000 at 15% (above the 48,350 zero-rate top) = 150: 6,070.
+        # Line 5 on 50,000: 5,920. Line 6 150.
         r = form2555(income={"19": "50000"}, qualifying_days=365, reviewed=True)
-        with self.assertRaisesRegex(ValueError, "capital gain excess"):
-            foreign_earned_income_tax(line15="1000", form2555_results=[r], filing_status="single",
+        w = foreign_earned_income_tax(line15="1000", form2555_results=[r], filing_status="single",
                                       qualified_dividends="2000")
+        self.assertEqual((w["capital_gain_excess"], w["3"], w["4"], w["5"], w["6"]),
+                         (D("1000.00"), D("51000.00"), D("6070.00"), D("5920.00"), D("150.00")))
 
 
 if __name__ == "__main__":
