@@ -79,6 +79,11 @@ def build_form990pf(*, operating, inputs, debt_financed_short_term_gain="0", rev
     p4 = part4(rows=p4_in["rows"], line3="0" if no_line3 else p4_in["line3"], reviewed=True)
     if no_line3:
         p4["3"] = None
+    for line, col in (("7", "b"), ("8", "c")):
+        stray = [c for c in ("a", "b", "c", "d") if c != col and p1[line][c] != ZERO]
+        if stray:
+            raise ValueError(f"Form 990-PF Part I line {line} is entered in column ({col}) only (f990pf--2025.pdf); "
+                             f"column ({stray[0]}) has an amount.")
     if p1["7"]["b"] != p4["part1_line7"]:
         raise ValueError(f"Form 990-PF Part I line 7 column (b) ({p1['7']['b']}) must be Part IV line 2 when a "
                          f"gain, else 0 ({p4['part1_line7']}).")
@@ -87,6 +92,8 @@ def build_form990pf(*, operating, inputs, debt_financed_short_term_gain="0", rev
     if debt < ZERO:
         raise ValueError("Short-term gain from debt-financed property can't be negative.")
     if operating:
+        # "add it to the amount reported in Part IV, line 3" (i990pf 2025, line 8): the debt-financed
+        # gain joins the net short-term figure, so a short-term loss offsets it (a reading).
         line8c = max(p4["3"] + debt, ZERO)
     else:
         if debt:

@@ -273,6 +273,9 @@ def _short_year_dues(kind, begins, ends, filer):
         return tuple(d for d in _due_dates(frame, filer) if d >= floor)
     regular = _due_dates(begins, filer) + (datetime.date(*_add_months(begins, 14), 15),)
     within = tuple(d for d in regular if d <= ends)
+    if len(within) == 4:
+        # All four installments fell due inside the year; there is no next one (1.6655-1(f)(1)).
+        return within
     nxt = next(d for d in regular if d > ends)
     if (nxt - ends).days <= 30:
         nxt = datetime.date(*_add_months(ends, 2), 15)
@@ -427,6 +430,9 @@ def compute(q):
                 or type(prior["full_12_months"]) is not bool:
             raise Form2220Error("prior_year needs tax (the 2024 tax figured like line 3) and full_12_months, "
                                 "or null when no 2024 return was filed.")
+        if short == "initial":
+            raise Form2220Error("An initial short year has no preceding tax year, so line 4 doesn't apply; "
+                                "leave prior_year null.")
         tax = _amount("line 4 2024 tax", prior["tax"])
         if tax > 0 and prior["full_12_months"]:
             # A short year takes the 2024 tax times its full months over 12 (Regs. 1.6655-5(d)(2)).
