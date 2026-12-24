@@ -752,6 +752,12 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     2024 form. The 2024 Schedules K-2/K-3 (Form 1065) differ from 2025's only in Part IV line 3 (one
     reserved line, 3a/3b in 2025), Part X lines 15, 16 and 19 (reserved in 2024) and line 20's caption,
     and the new item D box, compared 2026-12-24, so they are the next ones to open for 2024.
+    (w) Form 2553 (`taxora/form2553.py`): the filing deadline (2 months and 15 days, as the
+    instructions count it), the late-election window (3 years and 75 days), who must consent (item E),
+    the natural business year 25-percent test and the ownership tax year (Rev. Proc. 2006-46, sections
+    5.07 and 5.08). Not built: moving a deadline that falls on a weekend or holiday (section 7503), the
+    QSST election deadline (Regulations 1.1361-1(j)(6)), the annual business cycle and seasonal tests,
+    and Form 8716 / Form 8752 for a section 444 election.
 
 S-2. **Partnership niche items (checklist 5.4, 5.6, 5.7): stopped partway on 2026-12-17.** Alex
     asked to merge the personal work and do the niche items, then asked to save everything and stop.
