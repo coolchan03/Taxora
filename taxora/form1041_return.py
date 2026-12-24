@@ -23,7 +23,7 @@ from taxora.form1041_chain import compute_page1
 from taxora.form1041_k1 import beneficiary_shares
 from taxora.form1041_k1_coded_boxes import coded_boxes
 from taxora.form1041_k1_direct_boxes import direct_boxes
-from taxora.form1041_nol import nol_deduction_limit_80
+from taxora.form1041_nol import form172_part1_estate_trust, nol_deduction_limit_80
 from taxora.form1041t import allocation as allocation_1041t
 from taxora.form1041_schedule_a import schedule_a, schedule_b_line2, schedule_b_line4, schedule_b_line5
 from taxora.form1041_schedule_d import schedule_d
@@ -33,7 +33,7 @@ from taxora.money import money
 
 ZERO = Decimal("0.00")
 KNOWN = {"page1", "schedule_d", "schedule_i", "schedule_g", "form8960", "form8960_esbt", "k1",
-         "page1_24_30", "schedule_a", "schedule_b_from_schedule_a", "form172", "form1041t"}
+         "page1_24_30", "schedule_a", "schedule_b_from_schedule_a", "form172", "form1041t", "form172_part1"}
 FORM172_KEYS = {"pre_2018_nol", "post_2017_nol"}
 TAX_YEAR_FORM172 = 2025  # only the pinned 2025 Form 172 and Form 1041 instructions are used
 
@@ -280,12 +280,16 @@ def build(q):
         given, page 1 line 15b is computed (i172 2025 80% limit; the base is line 17 before 15b less
         lines 18, 19 and 21) and page1 must not carry nol_deduction (refused). Farming and insurance
         carrybacks are refused. The result is returned as "form172" with the carryovers.
+    q["form172_part1"]: optional business and nonbusiness amounts for Form 172 Part I lines 2, 3,
+        6, 7, 11, 12 and 17 (see _current_year_nol). The result's "current_year_nol" holds
+        Part I lines 1-24 and "nol", this year's loss to carry to 2026; when page 1 line 23 is a
+        loss and these amounts aren't given, "current_year_nol_needs_form172_part1" is True.
     """
     extra = set(q) - KNOWN
     if extra:
         raise refuse("Form 1041", "inputs", f"Unknown Form 1041 return inputs: {sorted(extra)}.",
                      "Use only page1, schedule_a, schedule_b_from_schedule_a, schedule_d, schedule_i, "
-                     "schedule_g, form8960, form8960_esbt, k1, page1_24_30, form172 and form1041t.")
+                     "schedule_g, form8960, form8960_esbt, k1, page1_24_30, form172, form172_part1 and form1041t.")
     t1041 = None
     if q.get("form1041t") is not None:
         q, t1041 = _apply_1041t(q)
@@ -495,6 +499,49 @@ def build(q):
                     k["9"], k["10"], k["11"] = d["9"], d["10"], d["11"]
                     if "coded" in d:
                         k["coded"] = d["coded"]
+    current_nol = _current_year_nol(q.get("form172_part1"), page1, p, sd)
     return {"page1": {**p, **lines}, "schedule_a": sa, "schedule_d": sd, "schedule_i": si,
             "schedule_g": g, "k1": k1, "schedule_b_from_schedule_a": sb_support,
-            "form172": nol172, "form1041t": t1041}
+            "form172": nol172, "form1041t": t1041, **current_nol}
+
+
+FORM172_PART1_KEYS = {"nonbusiness_capital_losses", "nonbusiness_capital_gains",
+                      "nonbusiness_deductions", "nonbusiness_income", "business_capital_losses",
+                      "business_capital_gains", "section_1202_exclusion"}
+
+
+def _current_year_nol(entries, page1, p, sd):
+    """Form 172 Part I for this return's own loss (i1041 2025 Line 23, NOL; f172 Part I).
+
+    Line 1 is page 1 line 23 before the minimum taxable income floor plus lines 13, 18 and 21;
+    line 16 is the Schedule D (Form 1041) line 19 column (3) net loss; line 23 is this year's
+    line 15b. The business and nonbusiness split (lines 2, 3, 6, 7, 11, 12) and the section 1202
+    exclusion (line 17) are entered in q["form172_part1"], because only the preparer knows
+    which items are connected with a trade or business. When line 23 is a loss and the split
+    isn't given, the result says so instead of guessing.
+    """
+    loss = p["23_before_floor"] < 0
+    if entries is None:
+        return {"current_year_nol": None, "current_year_nol_needs_form172_part1": loss}
+    extra = set(entries) - FORM172_PART1_KEYS
+    if extra:
+        raise refuse("Form 172", "inputs", f"Unknown Form 172 Part I inputs: {sorted(extra)}.",
+                     "Give only the business and nonbusiness amounts and the section 1202 "
+                     "exclusion; the other lines come from the return.")
+    if sd is not None:
+        net = sd["part3"]["19"]["3"]
+        sd_loss = -net if net < 0 else ZERO
+    else:
+        if _amt("line 4", page1.get("capital_gain", "0")) < 0:
+            raise refuse("Form 172", "16",
+                         "Page 1 line 4 is a loss but Schedule D isn't given, so Form 172 line 16 "
+                         "can't be figured; refused.",
+                         "Give q['schedule_d'] so the net capital loss comes from Schedule D.")
+        sd_loss = ZERO
+    part1 = form172_part1_estate_trust(
+        taxable_income=p["23_before_floor"],
+        charitable_deduction=_amt("page 1 line 13", page1.get("charitable", "0")),
+        income_distribution_deduction=p["18"], exemption=p["21"],
+        schedule_d_net_loss=sd_loss, nol_from_other_years=p.get("15b", _amt("page 1 line 15b", page1.get("nol_deduction", "0"))),
+        **{k: entries[k] for k in FORM172_PART1_KEYS if k in entries})
+    return {"current_year_nol": part1, "current_year_nol_needs_form172_part1": False}

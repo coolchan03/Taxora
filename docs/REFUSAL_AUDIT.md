@@ -23,10 +23,10 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names a form only | 685 | 594 | -91 |
 | - names no location | 1,235 | 2,432 | +1197 |
 | - message not readable (dynamic) | 10 | 16 | +6 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,578 | +2439 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,580 | +2441 |
 | Other custom `*Error` classes | 2,247 | 1,055 | -1192 |
 | Plain messages with a fix hint | 465 | 458 | -7 |
-| All refusal sites | 4,850 | 7,284 | +2434 |
+| All refusal sites | 4,850 | 7,286 | +2436 |
 
 Modules scanned: **703**. Modules with at least one refusal: **668**. Modules with plain refusals and no structured diagnostic yet: **393**. Modules that import `diagnostics`: **120**.
 
@@ -44,7 +44,7 @@ Modules scanned: **703**. Modules with at least one refusal: **668**. Modules wi
 | `__main__.py` | 57 | 52 | 0 | 0 | 3 | 0 | 2 | 1 |
 | `practice.py` | 55 | 0 | 0 | 0 | 0 | 0 | 55 | 1 |
 | `form1120_return.py` | 53 | 1 | 0 | 0 | 0 | 0 | 52 | 2 |
-| `form1041_return.py` | 48 | 48 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `form1041_return.py` | 50 | 50 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `storage.py` | 46 | 0 | 0 | 0 | 23 | 1 | 22 | 3 |
 | `form1120s_return.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form3800_part3_carryforward.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |

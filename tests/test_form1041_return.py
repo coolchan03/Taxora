@@ -443,3 +443,58 @@ class Form1041TFeed(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CurrentYearNol(unittest.TestCase):
+    """Page 1 line 23 loss and Form 172 Part I for this year's NOL (i1041 2025 Line 23; f172
+    Part I lines 1-24). Hand check: other trust with interest 2,000, a 20,000 trade loss,
+    fiduciary fees 3,000, a 5,000 long-term capital loss (page 1 line 4 limited to 3,000), no
+    distributions. Line 9 -21,000, line 16 3,000, line 17 -24,000, exemption 100, line 23
+    -24,100. Form 172: line 1 -24,000; nonbusiness capital loss 5,000 (line 4 5,000); fees
+    3,000 against interest 2,000 (line 9 1,000); line 16 5,000, line 19 3,000, line 20 2,000,
+    line 22 3,000; line 24 = -24,000 + 1,000 + 3,000 = -20,000, an NOL of 20,000."""
+
+    def q(self):
+        page1 = dict(ZEROS, entity_type="other_trust", interest="2000",
+                     ordinary_dividends="0", business_income="-20000", capital_gain="-3000",
+                     taxes="0", fiduciary_fees="3000", qualified_dividends_beneficiaries="0",
+                     qualified_dividends_estate="0", no_distributions=True)
+        return {"page1": page1,
+                "schedule_d": {"long_rows": {"9": {"d": "5000", "e": "10000", "g": "0"}}},
+                "schedule_g": {"part1": {"1b": "0", "5": "0", "1d": "0", "2a": "0", "2b": "0", "2c": "0",
+                                         "2d": "0", "6a": "0", "6b": "0", "6c": "0", "7": "0",
+                                         "8": "0"},
+                               "part2": dict(PART2, **{"10": "0"})}}
+
+    def test_loss_and_nol(self):
+        q = self.q()
+        q["form172_part1"] = {"nonbusiness_capital_losses": "5000",
+                              "nonbusiness_deductions": "3000", "nonbusiness_income": "2000"}
+        r = build(q)
+        p = r["page1"]
+        self.assertEqual((p["17"], p["23_before_floor"], p["23_printed"], p["23"], p["24"]),
+                         (D("-24000.00"), D("-24100.00"), D("-24100.00"), D("0.00"), D("0.00")))
+        n = r["current_year_nol"]
+        self.assertEqual((n["1"], n["9"], n["18"], n["19"], n["20"], n["22"], n["24"], n["nol"]),
+                         (D("-24000.00"), D("1000.00"), D("5000.00"), D("3000"), D("2000.00"),
+                          D("3000.00"), D("-20000.00"), D("20000.00")))
+        self.assertFalse(r["current_year_nol_needs_form172_part1"])
+
+    def test_loss_without_split_is_flagged(self):
+        r = build(self.q())
+        self.assertIsNone(r["current_year_nol"])
+        self.assertTrue(r["current_year_nol_needs_form172_part1"])
+
+    def test_unknown_input_refused(self):
+        q = self.q()
+        q["form172_part1"] = {"taxable_income": "1"}
+        with self.assertRaisesRegex(ValueError, "Unknown Form 172"):
+            build(q)
+
+    def test_gain_year_has_no_nol(self):
+        q = complex_trust()
+        q["form172_part1"] = {}
+        r = build(q)
+        self.assertEqual(r["page1"]["23_printed"], r["page1"]["23"])
+        self.assertEqual(r["current_year_nol"]["nol"], D("0"))
+        self.assertFalse(r["current_year_nol_needs_form172_part1"])
