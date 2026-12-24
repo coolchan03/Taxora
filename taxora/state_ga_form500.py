@@ -31,7 +31,7 @@ deduction; credits above line 16; line 31 above line 30; negative amounts; an un
 Entered, not computed: federal AGI (8), Schedule 1 net adjustment (9: enter it directly, or give the reviewed Schedule 1 inputs as `schedule1_inputs` and line 9 is computed from Schedule 1 line 14), itemized deductions and the line 12b adjustment, NOL carryforwards, the other-state
 credit (18: enter it directly, or give the reviewed page 34 worksheet inputs as `other_state_credit_inputs` and line 18 is computed here), IND-CR credits (20),
 Schedule 2 credits (21), withholding (24-25), estimates (26), refundable credits (27).
-Not built: Form 500 UET penalty calculation (line 42 is a reviewed entry).
+Line 42 is computed from Form 500 UET when given as form500uet (state_ga_500uet), and otherwise a reviewed entry.
 Rounding: line 16 is rounded as printed, and Schedule 3 line 13 is rounded to the whole dollar as the page 27 example shows.  The pinned text does
 not state rounding for the other lines, so amounts are kept to the cent.
 """
@@ -96,7 +96,7 @@ def form500(*, status, federal_agi, schedule1_net_adjustment="0", schedule1_inpu
             estimated_payments="0", refundable_credits="0", credited_to_next_year="0", donations=("0",) * 10,
             estimated_tax_penalty="0", late_penalty="0", interest="0", part_year_or_nonresident=False,
             schedule3_inputs=None, resident_at_year_end=None, georgia_resident_183_days_or_last_day=None,
-            reviewed=False):
+            form500uet=None, reviewed=False):
     require_state_package("GA")
     if not reviewed:
         raise ValueError("Georgia Form 500 input must be reviewed.")
@@ -236,6 +236,15 @@ def form500(*, status, federal_agi, schedule1_net_adjustment="0", schedule1_inpu
         raise ValueError("Georgia Form 500 lines 32 through 41 need ten donation amounts.")
     don = tuple(_donation(f"line {32 + i}", v) for i, v in enumerate(donations))
     l42, l43, l44 = _a("line 42", estimated_tax_penalty), _a("line 43", late_penalty), _a("line 44", interest)
+    if form500uet is not None:
+        from taxora.state_ga_500uet import compute_500uet
+        given = {**form500uet}
+        if set(given) & {"line1", "line2", "withholding"}:
+            raise ValueError("Georgia Form 500 UET takes its tax, credits and withholding from this Form 500.")
+        if l42:
+            raise ValueError("Georgia Form 500 line 42 cannot be both entered and computed from Form 500 UET.")
+        out["500uet"] = compute_500uet(line1=l16, line2=l22 + l27, withholding=l24 + l25, **given)
+        l42 = out["500uet"]["penalty"]
     extras = sum(don, ZERO) + l42 + l43 + l44
     if l30 > 0:
         if l31 + extras > l30:

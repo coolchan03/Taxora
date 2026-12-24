@@ -18,6 +18,7 @@ Schedule ADJ, the low-income or earned income credit and Schedule OSC come from 
 Entered, not computed: the ADJ amounts by code, itemized deductions from Schedule A, Schedule CR and VAC totals.
   Lines 19-36 (payments, credits, refund or amount owed): line 26 = lines 19a through 25;
   line 27 = 18 - 26 when 26 < 18, else 0; line 28 = 26 - 18 when 18 < 26, else 0;
+  line 32 adds the Form 760C addition to tax when given as form760c (line32_penalty_interest is then the other penalty and interest);
   line 34 = lines 29 through 33; line 35 amount owed and line 36 refund follow the printed
   if/or wording: when line 27 is positive, 35 = 27 + 34; otherwise when 28 > 34, 36 = 28 - 34,
   else 35 = 34 - 28. Line 29, 30 and 31 are paid out of line 28, so together they cannot exceed 28.
@@ -92,7 +93,7 @@ def compute_760(*, filing_status, federal_agi, additions="0", age_deduction="0",
                 line32_penalty_interest="0", line33_consumer_use_tax="0",
                 birth_date=None, spouse_birth_date=None, combined_federal_agi=None, spouse_vagi=None,
                 spouse_age_blind_boxes=0, earned_income=None, family_vagi=None, family_size=0, federal_eic="0",
-                other_states=None, part_year_or_nonresident=False, reviewed=False):
+                other_states=None, part_year_or_nonresident=False, form760c=None, reviewed=False):
     require_state_package("VA")
     if not reviewed:
         raise ValueError("Virginia Form 760 input must be reviewed.")
@@ -178,6 +179,15 @@ def compute_760(*, filing_status, federal_agi, additions="0", age_deduction="0",
     if l29 + l30 + l31 > l28:
         raise ValueError("Virginia Form 760 lines 29-31 paid out of the overpayment cannot exceed line 28.")
     l32 = _a("line 32 penalty and interest", line32_penalty_interest)
+    c760 = None
+    if form760c is not None:
+        from taxora.state_va_760c import compute_760c
+        given = {**form760c}
+        if set(given) & {"line1", "withholding", "prior_overpayment_credit"}:
+            raise ValueError("Virginia Form 760C takes its tax, withholding and 2024 overpayment credit from this Form 760.")
+        c760 = compute_760c(line1=max(ZERO, l18 - l23 - l24 - l25), withholding=l19a + l19b,
+                            prior_overpayment_credit=l21, **given)
+        l32 += c760["penalty"]
     l33 = _a("line 33 consumer's use tax", line33_consumer_use_tax)
     l34 = l29 + l30 + l31 + l32 + l33
     l35 = ZERO
@@ -194,6 +204,8 @@ def compute_760(*, filing_status, federal_agi, additions="0", age_deduction="0",
         extra["line17-vagi"] = f(money(spouse_vagi))
     if l32:
         adj["21"] = f(l32)
+    if c760 is not None:
+        extra["form760c"] = c760
     return {**extra, "schedule_adj": adj, "schedule_osc": osc, "line1": f(l1), "line2": f(l2), "line4": f(l4), "line5": f(l5),
             "line6": f(l6), "line7": f(l7), "line10": f(l10), "line13": f(l13), "line17": f(l17), "line3": f(l3), "line8": f(l8), "line9": f(l9), "line11": f(l11), "line12": f(l12), "line14": f(l14),
             "line15": f(l15), "line16": f(l16), "line18": f(l18), "line19a": f(l19a), "line19b": f(l19b),
@@ -280,3 +292,24 @@ def spouse_tax_adjustment_worksheet(*, filing_status, your_vagi, spouse_vagi, ta
     l10 = tax_rate_schedule(min(l5, l7)) + tax_rate_schedule(max(l6, l7))
     l12 = tax_rate_schedule(l4) - l10
     return min(Decimal(259), max(Decimal(0), l12)).quantize(Decimal("0.00"))
+
+
+from taxora.entry_state_tables import record as _record, tuples as _tuples  # noqa: E402
+
+_COLS4 = _record(("A", "May 1"), ("B", "June 15"), ("C", "September 15"), ("D", "January 15"))
+_COLS3 = _record(("A", "Through April 30"), ("B", "Through May 31"), ("C", "Through August 31"))
+_PERIOD = _record(("vagi", "Line a: VAGI for the period", _COLS3), ("itemized_deductions", "Line b: itemized deductions", _COLS3),
+                  ("standard_deduction", "Line b: the full standard deduction, if not itemizing"),
+                  ("other_deductions", "Line c: child and dependent care and other deductions", _COLS3),
+                  ("exemptions", "Line d: exemptions claimed on the return"))
+ENTRY_TABLES = {**ENTRY_TABLES, "form760c": _record(
+    ("prior_year_tax", "760C line 3: 2024 tax after the spouse tax adjustment and credits"),
+    ("installments", "Line 5: installments required (1-4)", "count"),
+    ("withheld", "Line 8: exact withholding for each period", _COLS4),
+    ("payments", "Estimated tax payments with their dates", _tuples(("date", "Date (YYYY-MM-DD)"), ("amount", "Amount"),
+                                                                    ("installment", "Made late for installment A-D (blank otherwise)"))),
+    ("exception2", "Exception 2 worksheet", _record(("vagi", "2024 VAGI"), ("deductions", "2024 deductions"),
+                                                    ("exemptions", "2025 personal exemptions"),
+                                                    ("sta_and_credits", "2024 spouse tax adjustment and credits"))),
+    ("exception3", "Exception 3: annualized income", _PERIOD),
+    ("exception4", "Exception 4: actual income for each period", _PERIOD))}

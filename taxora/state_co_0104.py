@@ -13,7 +13,7 @@ Sources (pinned in data/co-2025-sources-sha256.json): DR0104_2025.pdf (DR 0104, 
 Refused: unreviewed input, a part-year or nonresident return without DR 0104PN line 34, filing statuses other than single/mfj/mfs/hoh,
 negative amounts other than lines 1 and 34, credits above line 16, line 41 above line 40, penalty or interest
 with an overpayment.
-Entered, not computed: line 2, 5-7, 9, 11 (DR 0104AD), 14, 15, 17-20, 22, 24-32, 35, 36, 44-46, and whether the
+Entered, not computed: line 2, 5-7, 9, 11 (DR 0104AD), 14, 15, 17-20, 22, 24-32, 35, 36, 44, 45, 46 (unless the DR 0204 is given as dr0204), and whether the
 taxpayer meets the line 38 TABOR eligibility conditions (booklet "Line 38"). DR 0104AD, PN, CR and AMT are in state_co_schedules.py.
 """
 from decimal import Decimal
@@ -61,7 +61,7 @@ def compute_dr0104(*, filing_status, federal_taxable_income, federal_agi, deduct
                    other_prepayments="0", conservation_credit="0", vehicle_credit="0", refundable_credits="0",
                    dr0619_credit="0", nontaxable_social_security="0", tax_exempt_interest="0", tabor_eligible=False,
                    apply_to_estimates="0", penalty="0", interest="0", estimated_tax_penalty="0",
-                   part_year_or_nonresident=False, dr0104pn_percentage_line_34=None, reviewed=False):
+                   part_year_or_nonresident=False, dr0104pn_percentage_line_34=None, dr0204=None, reviewed=False):
     require_state_package("CO")
     share = Decimal(100)
     if part_year_or_nonresident:
@@ -120,8 +120,35 @@ def compute_dr0104(*, filing_status, federal_taxable_income, federal_agi, deduct
         raise ValueError(f"{_P} line 41 cannot exceed the line 40 overpayment.")
     l["42"] = l["40"] - l["41"]
     l["44"], l["45"], l["46"] = n("44", penalty), n("45", interest), n("46", estimated_tax_penalty)
+    if dr0204 is not None:
+        from taxora.state_co_dr0204 import compute_dr0204
+        given = {**dr0204}
+        if set(given) & {"line1", "withholding", "sales_tax_refund"}:
+            raise ValueError(f"{_P}: DR 0204 takes its tax, withholding and sales tax refund from this return.")
+        if l["46"]:
+            raise ValueError(f"{_P} line 46 cannot be both entered and computed from the DR 0204.")
+        form = l["dr0204"] = compute_dr0204(
+            line1=max(ZERO, l["23"] - l["29"] - l["30"] - l["31"] - l["32"]), withholding=l["24"] + l["28"],
+            sales_tax_refund=l["38"], **given)
+        l["46"] = form["penalty"]
     extra = l["44"] + l["45"] + l["46"]
     if l["40"] and extra:
         raise ValueError(f"{_P} lines 44-46 with an overpayment are not supported.")
     l["47"] = l["43"] + extra
     return l
+
+
+from taxora.entry_state_tables import record as _record, tuples as _tuples  # noqa: E402
+
+_COLS4 = _record(("a", "April 15"), ("b", "June 15"), ("c", "September 15"), ("d", "January 15"))
+ENTRY_TABLES = {**globals().get("ENTRY_TABLES", {}), "dr0204": _record(
+    ("prior_year_tax", "DR 0204 line 5(a): 2024 net Colorado tax (blank with no 12-month 2024 return)"),
+    ("prior_agi_over_limit", "2024 federal AGI over $150,000 ($75,000 separate)", "bool"),
+    ("farmer", "Exception 1 box: farmer or fisherman not filed and paid by March 1", "bool"),
+    ("farmer_filed_by_march_1", "Farmer or fisherman who filed and paid in full by March 1", "bool"),
+    ("no_2024_liability", "Full-year 2024 resident with no 2024 net Colorado tax", "bool"),
+    ("paid_by_january_31", "Return filed and tax paid by January 31, 2026", "bool"),
+    ("estimated_payments", "Line 8: estimated tax paid for each due date", _COLS4),
+    ("withheld", "Line 9: withholding actually withheld for each due date", _COLS4),
+    ("later_payments", "Payments after a due date", _tuples(("date", "Date (YYYY-MM-DD)"), ("amount", "Amount"))),
+    ("annualized_line21", "Part 4 line 21: Colorado taxable income through each period", _COLS4))}

@@ -9,7 +9,7 @@ state_ga_schedule3; this module only names their lines ("8", "s1-14", "s3-5c") s
   Credits without a carryover (202, 204, 212, 213) are used first; the total cannot exceed the tax left.
 Refused: unreviewed input, negative or unknown lines, features over $500, more than 3 or 7 rotations, a full-year return
 with Schedule 3 columns, IND-CR 205 (reserved), 207 and 209 (rural physician, 2009 residence: enter by hand on line 20).
-Entered, not computed: who qualifies for each credit; Schedule 2 and 2B credits; Form 500 UET penalty (line 42).
+Entered, not computed: who qualifies for each credit; Schedule 2 and 2B credits; line 42 (unless Form 500 UET is given as form500uet).
 """
 from decimal import Decimal
 
@@ -44,6 +44,22 @@ ENTRY_TABLES = {
         "1 Wages; 2 Interest and dividends; 3 Business income (loss); 4 Other income (loss); 6 Form "
         "1040 adjustments; 7 Form 500 Schedule 1 adjustments"),
 }
+from taxora.entry_state_tables import record as _record, tuples as _tuples  # noqa: E402
+
+_COLS4 = _record(("a", "April 15"), ("b", "June 16"), ("c", "September 15"), ("d", "January 15"))
+_COLS3 = _record(("a", "Through March 31"), ("b", "Through May 31"), ("c", "Through August 31"))
+ENTRY_TABLES["form500uet"] = _record(
+    ("prior_year_tax", "500 UET line 4: 2024 tax (blank with no 12-month 2024 return)"),
+    ("installments", "Installments required (1-4)", "count"),
+    ("estimated_payments", "Line 9: estimated tax paid for each period", _COLS4),
+    ("later_payments", "Payments after a due date", _tuples(("date", "Date (YYYY-MM-DD)"), ("amount", "Amount"))),
+    ("balance_paid_by_january_31", "Return filed and balance paid by January 31, 2026", "bool"),
+    ("farmer", "Farmer or fisherman (two-thirds of gross income)", "bool"),
+    ("farmer_paid_by_march_1", "Farmer or fisherman who filed and paid by March 1, 2026", "bool"),
+    ("estate_exception", "Exception 4: estate of a decedent or testamentary trust", "bool"),
+    ("exception1_tax", "Exception 1: tax on 2024 income at 2025 rates"),
+    ("exception2_tax", "Exception 2: tax on annualized income", _COLS3),
+    ("exception3_tax", "Exception 3: tax on actual income for each period", _COLS3))
 ENTRY_CAPTIONS = {
     "schedule_1_additions": "Schedule 1 additions",
     "schedule_1_subtractions": "Schedule 1 subtractions",
@@ -61,7 +77,7 @@ def compute_ga500(*, filing_status, federal_agi, qualified_dependents="0", unbor
                   estimated_payments="0", refundable_credits="0", credited_to_next_year="0", gifts=None,
                   estimated_tax_penalty="0", late_penalty="0", interest="0", part_year_or_nonresident=False,
                   schedule_3_total=None, schedule_3_georgia=None, georgia_resident_at_year_end=False,
-                  georgia_resident_183_days_or_last_day=False, reviewed=False):
+                  georgia_resident_183_days_or_last_day=False, form500uet=None, reviewed=False):
     require_state_package("GA")
     n = lambda label, v: count(_P, label, v)
     subset = lambda label, given, allowed: detail(_P, label, given, allowed, {}, negative=allowed)
@@ -115,7 +131,7 @@ def compute_ga500(*, filing_status, federal_agi, qualified_dependents="0", unbor
         withholding_g2=w(other_withholding), estimated_payments=w(estimated_payments), refundable_credits=w(refundable_credits),
         credited_to_next_year=w(credited_to_next_year), donations=tuple(gifts.get(k, "0") for k in _GIFTS),
         estimated_tax_penalty=w(estimated_tax_penalty), late_penalty=w(late_penalty), interest=w(interest),
-        part_year_or_nonresident=bool(part_year_or_nonresident), reviewed=reviewed, **kwargs)
+        part_year_or_nonresident=bool(part_year_or_nonresident), form500uet=form500uet, reviewed=reviewed, **kwargs)
     s3 = result.pop("schedule3", None)
     out = {"8": signed(federal_agi)}
     out.update({k.removeprefix("line"): v for k, v in result.items()})
