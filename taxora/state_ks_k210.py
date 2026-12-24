@@ -62,10 +62,11 @@ def _day(label, v):
 
 def compute_k210(*, line1, withholding="0", k120s_credit="0", prior_year_tax="0", farmer=False,
                  farmer_paid_by_march_1=False, paid_by_january_31=False, estimated_payments=None, withheld=None,
-                 later_payments=None, annualized_tax=None):
+                 later_payments=None, annualized_tax=None, balance_paid_on=None):
     """estimated_payments: four amounts paid on time for each installment; withheld: four amounts withheld in each period
     (optional); later_payments: [[date, amount], ...] made after the due date they were for; annualized_tax: four
-    amounts (the tax on annualized income; a farmer or fisher gives only the last)."""
+    amounts (the tax on annualized income; a farmer or fisher gives only the last); balance_paid_on: the date the whole
+    remaining balance was paid (the standalone sheet's days from January 15)."""
     require_state_package("KS")
     l = {"1": _n("line 1", line1), "4": _n("line 4", withholding), "3": _n("line 3", prior_year_tax)}
     l["2"] = whole(l["1"] * (Decimal(2) / 3 if farmer else Decimal("0.90")))
@@ -122,6 +123,8 @@ def compute_k210(*, line1, withholding="0", k120s_credit="0", prior_year_tax="0"
             due = required[[k for k in range(4) if DUE[k] < day][-1]]
             paid = sum(increments[k] for k in range(4) if DUE[k] < day) + sum((a for w, a in later if w < day), ZERO)
             short = due - paid
+            if balance_paid_on is not None and day > _day("balance paid on", balance_paid_on):
+                short = ZERO
             if short > 0:
                 if day <= YEAR_END:
                     days13 += 1

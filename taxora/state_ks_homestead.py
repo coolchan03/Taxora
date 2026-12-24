@@ -100,13 +100,15 @@ def compute_k40svr(l, qualification, base_year, full_year_kansas_homeowner, othe
        + "; ".join(f"t{i} tax on annualized income column {i}" for i in range(1, 5)),
        farmer_or_fisher=False, uses_annualized_income=False, paid_an_installment_late=False, days_from_january_15="90")
 def compute_k210(l, farmer_or_fisher, uses_annualized_income, paid_an_installment_late, days_from_january_15):
-    """Columns a to d are the four installments. Days on lines 13 and 14 are the ones printed on the schedule for timely payers."""
+    """Columns a to d are the four installments. The lines are figured by state_ks_k210, the same schedule the K-40
+    uses (given there as k210), so the two always agree."""
     require_state_package("KS")
+    from datetime import date, timedelta
+    from taxora.state_ks_k210 import compute_k210 as schedule
     form = "Schedule K-210"
     if paid_an_installment_late:
-        raise ValueError(f"{form}: an installment paid late needs its own day count, which is not supported. Complete the schedule by hand.")
-    if farmer_or_fisher and uses_annualized_income:
-        raise ValueError(f"{form} line 10b: the annualized exception of farmers and fishers is not supported.")
+        raise ValueError(f"{form}: for an installment paid late, enter the payment and its date in the K-40's Schedule K-210 "
+                         "table, or complete the schedule by hand.")
     if not str(days_from_january_15).isdigit() or int(days_from_january_15) > 90:
         raise ValueError(f"{form} line 14: enter the days from January 15 to the payment date, at most 90 (April 15).")
     if not l["6a"] <= l["6b"] <= l["6c"] <= l["6d"]:
@@ -114,27 +116,16 @@ def compute_k210(l, farmer_or_fisher, uses_annualized_income, paid_an_installmen
     annual = [l.pop(f"t{i}") for i in range(1, 5)]
     if any(annual) and not uses_annualized_income:
         raise ValueError(f"{form} line 10a: turn on uses annualized income, or clear the annualized tax.")
-    credit = l.pop("7")
-    l["2"] = whole(l["1"] * (Decimal(2) / 3 if farmer_or_fisher else Decimal("0.9")))
-    base = min(l["2"], l["3"])
-    small = l["1"] - l["4"] - credit < 500
-    l["18"] = ZERO
-    for i, (c, days) in enumerate(zip("abcd", (61, 92, 107, 0), strict=True), 1):
-        part = Decimal(i) / 4
-        l["5" + c], l["7" + c] = whole(l["4"] * part), whole(credit * part)
-        l["8" + c] = l["5" + c] + l["6" + c] + l["7" + c]
-        l["9" + c] = whole(base * part)
-        short = l["9" + c] - l["8" + c]
-        if uses_annualized_income:
-            l["10" + c] = whole(annual[i - 1] * part * Decimal("0.9"))
-            short = min(short, l["10" + c] - l["8" + c])
-        if small or short <= 0:
-            continue
-        l["11" + c] = short
-        after = Decimal(15 if i == 3 else int(days_from_january_15) if i == 4 else 0)
-        l["15" + c] = whole(short * days * Decimal("0.09") / 365)
-        l["16" + c] = whole(short * after * Decimal("0.08") / 365)
-        l["17" + c] = l["15" + c] + l["16" + c]
-        l["18"] += l["17" + c]
-        if i == 4:
-            l["14d"] = after
+    running = [l["6" + c] for c in "abcd"]
+    days = int(days_from_january_15)
+    out = schedule(line1=l["1"], withholding=l["4"], k120s_credit=l.pop("7"), prior_year_tax=l["3"],
+                   farmer=farmer_or_fisher, estimated_payments=[running[0]] + [running[k] - running[k - 1] for k in (1, 2, 3)],
+                   annualized_tax=annual if uses_annualized_income else None,
+                   balance_paid_on=date(2026, 1, 15) + timedelta(days=days) if days < 90 else None)
+    for c in "abcd":
+        if "10a" + c in out:
+            out["10" + c] = out.pop("10a" + c)
+        if "10b" + c in out:
+            out["10" + c] = out.pop("10b" + c)
+    l.update(out)
+    return l

@@ -44,7 +44,7 @@ class KansasClaimTests(unittest.TestCase):
             (s.compute_k40h, {**good, "line_4a": 43390}, "43,389"), (s.compute_k40pt, {**OWNER}, "qualify by age"),
             (s.compute_k40pt, {**OWNER, "age_65_all_year": True, "line_9": 25381}, "25,380"), (s.compute_k40svr, {**good}, "base year is"),
             (s.compute_k40svr, {**good, "base_year": "2022", "line_8b": 350001}, "350,000"), (s.compute_k40svr, {**good, "base_year": "2022", "line_4": 58042}, "58,041"),
-            (s.compute_k210, {"paid_an_installment_late": True}, "by hand"), (s.compute_k210, {"farmer_or_fisher": True, "uses_annualized_income": True}, "10b"),
+            (s.compute_k210, {"paid_an_installment_late": True}, "by hand"),
             (s.compute_k210, {"days_from_january_15": "91"}, "at most 90"), (s.compute_k210, {"line_t1": 5}, "turn on"), (s.compute_k210, {"line_6a": 5}, "running total"),
         ):
             with self.subTest(words=words), self.assertRaisesRegex(ValueError, words):
