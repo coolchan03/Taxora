@@ -1,5 +1,5 @@
 """Form 8801 (2025), Credit for Prior Year Minimum Tax, individuals/estates/trusts: Part I (lines 1-15, "All others" rate
-path on line 11), Part II (lines 16-26). Part III (lines 27-55) is refused.
+path on line 11), Part II (lines 16-26) and Part III (lines 27-55, from the entered prior-year worksheet amounts).
 
 Sources (pinned): f8801--2025 (printed 2025 form, Created 11/12/25) and i8801, data/irs-v1-sources-sha256.json.
   line 4 = 1 + 2 - 3 (zero or less: line 15 = 0, go to Part II); line 5 = 133,300 (MFJ/QSS), 85,700 (single/HOH),
@@ -9,12 +9,12 @@ Sources (pinned): f8801--2025 (printed 2025 form, Created 11/12/25) and i8801, d
   line 13 = 11 - 12; line 15 = 13 - 14 (not below zero); line 18 = 16 - 17 (negative allowed); line 21 = 18 + 19 + 20
   (zero or less: stop, no credit, no carryforward change is figured here); line 24 = 22 - 23 (not below zero);
   line 25 = smaller of 21 and 24; line 26 = 21 - 25.
-Refused (ValueError): Part III required (capital gain distributions or qualified dividends reported directly, Schedule D gains
-on lines 15 and 16, or Form 2555 for 2024); MFS with line 4 above 875,950; Form 1040-NR line 10 special rule; unknown 2024
+Refused (ValueError): Part III required without its entered amounts; Form 2555 for the prior year (Foreign Earned Income
+Tax Worksheet); MFS with line 4 above 875,950; Form 1040-NR line 10 special rule; unknown 2024
 filing status; line 21 of zero or less (see the instructions); an unreviewed input.
 Entered, not computed: lines 1, 2, 3, 12, 14, 16, 19, 20, 22 and 23 (from the 2024 Form 6251/Schedule I, 2024 Form 8801 and
 2025 tax computation).
-Not built: Part III maximum capital gains rate computation, Form 1041 line 1 special rules, the 2024 foreign earned income path.
+Not built: Form 1041 line 1 special rules, the prior-year foreign earned income path.
 
 tax_year=2026: f8801--2026.pdf (sha256 782d879f1d6e...), i8801--2026.pdf (sha256 c696800b2b19...). The prior year is 2025, so status_2024 holds
 the 2025 filing status and the entered amounts come from the 2025 Form 6251 and 2025 Form 8801. Line 5 = 137,000 / 88,100 /
@@ -54,8 +54,86 @@ def _c(x):
     return x.quantize(CENT, rounding="ROUND_HALF_UP")
 
 
+PART3 = {
+    # Form 8801 lines 34 and 40 for the prior year's filing status, and the line 33/54 26% bracket (cap, subtraction).
+    2025: {"34": {"mfj": 94050, "qss": 94050, "single": 47025, "mfs": 47025, "hoh": 63000, "estate_trust": 3150},
+           "40": {"single": 518900, "mfs": 291850, "mfj": 583750, "qss": 583750, "hoh": 551350, "estate_trust": 15450},
+           "bracket": (232600, 4652)},
+    2026: {"34": {"mfj": 96700, "qss": 96700, "single": 48350, "mfs": 48350, "hoh": 64750, "estate_trust": 3250},
+           "40": {"single": 533400, "mfs": 300000, "mfj": 600050, "qss": 600050, "hoh": 566700, "estate_trust": 15900},
+           "bracket": (239100, 4782)},
+}
+
+
+def _amt_rate(x, mfs, year):
+    cap, sub = (Decimal(v) for v in PART3[year]["bracket"])
+    if mfs:
+        cap, sub = cap / 2, sub / 2
+    return _c(x * Decimal("0.26")) if x <= cap else _c(x * Decimal("0.28")) - sub
+
+
+def part_iii(*, line27, status, part3, tax_year=2025):
+    """Form 8801 Part III, lines 27-55 (f8801 2025 and 2026, page 3-4). `part3` holds the prior-year amounts the form
+    asks for: line28 (Qualified Dividends and Capital Gain Tax Worksheet line 4, Schedule D Tax Worksheet line 13 or
+    Schedule D (Form 1041) line 26, as refigured for the AMT), used_qdcgt_worksheet (True skips line 29 and puts line 28
+    on line 30), line29 (Schedule D line 19) and sdtw_line10 (Schedule D Tax Worksheet line 10) otherwise, line35 and
+    line42 (as the form and the i8801 Line 35 and Line 42 instructions say)."""
+    if not isinstance(part3, dict) or not set(part3) <= {"line28", "used_qdcgt_worksheet", "line29", "sdtw_line10",
+                                                          "line35", "line42"}:
+        raise refuse(FORM, "Part III", "Form 8801 Part III takes line28, used_qdcgt_worksheet, line29, sdtw_line10, "
+                     "line35 and line42.", "Enter the prior-year worksheet amounts the Part III lines name.")
+    q = part3.get("used_qdcgt_worksheet")
+    if type(q) is not bool:
+        raise refuse(FORM, "28", "Form 8801 Part III: say whether the prior-year tax used the Qualified Dividends and "
+                     "Capital Gain Tax Worksheet (used_qdcgt_worksheet).", "Set used_qdcgt_worksheet to True or False.")
+    mfs = status == "mfs"
+    year = PART3[tax_year]
+    l = {"27": line27, "28": _m("line 28", part3.get("line28", "0"))}
+    if q:
+        if part3.get("line29") is not None or part3.get("sdtw_line10") is not None:
+            raise refuse(FORM, "29", "Form 8801 line 29 is skipped with the Qualified Dividends and Capital Gain Tax "
+                         "Worksheet.", "Leave line29 and sdtw_line10 out.")
+        l["29"] = None
+        l["30"] = l["28"]
+    else:
+        if part3.get("sdtw_line10") is None:
+            raise refuse(FORM, "30", "Form 8801 line 30 needs the prior-year Schedule D Tax Worksheet line 10.",
+                         "Enter sdtw_line10.")
+        l["29"] = _m("line 29", part3.get("line29", "0"))
+        l["30"] = min(l["28"] + l["29"], _m("Schedule D Tax Worksheet line 10", part3["sdtw_line10"]))
+    l["31"] = min(l["27"], l["30"])
+    l["32"] = l["27"] - l["31"]
+    l["33"] = _amt_rate(l["32"], mfs, tax_year)
+    l["34"] = Decimal(year["34"][status])
+    l["35"] = max(ZERO, _m("line 35", part3.get("line35", "0"), True))
+    l["36"] = max(ZERO, l["34"] - l["35"])
+    l["37"] = min(l["27"], l["28"])
+    l["38"] = min(l["36"], l["37"])
+    l["39"] = l["37"] - l["38"]
+    l["40"] = Decimal(year["40"][status])
+    l["41"] = l["36"]
+    l["42"] = max(ZERO, _m("line 42", part3.get("line42", "0"), True))
+    l["43"] = l["41"] + l["42"]
+    l["44"] = max(ZERO, l["40"] - l["43"])
+    l["45"] = min(l["39"], l["44"])
+    l["46"] = _c(l["45"] * Decimal("0.15"))
+    l["47"] = l["38"] + l["45"]
+    l["49"] = l["52"] = ZERO
+    if l["47"] != l["27"]:
+        l["48"] = l["37"] - l["47"]
+        l["49"] = _c(l["48"] * Decimal("0.20"))
+        if l["29"]:
+            l["50"] = l["32"] + l["47"] + l["48"]
+            l["51"] = l["27"] - l["50"]
+            l["52"] = _c(l["51"] * Decimal("0.25"))
+    l["53"] = l["33"] + l["46"] + l["49"] + l["52"]
+    l["54"] = _amt_rate(l["27"], mfs, tax_year)
+    l["55"] = min(l["53"], l["54"])
+    return l
+
+
 def credit(*, status_2024, line1, line2, line3, line12, line14, line16, line19, line20, line22, line23,
-           part3_required=False, form_1040nr=False, reviewed, tax_year=2025):
+           part3_required=False, form_1040nr=False, reviewed, tax_year=2025, part3=None, form2555_prior=False):
     """line1 may be negative; lines 3 (the NOL deduction) is entered as a positive amount and subtracted."""
     if type(tax_year) is not int or tax_year not in (2025, 2026):
         raise refuse(FORM, "n/a", "Form 8801 is built for 2025 and 2026.", "Use tax year 2025 or 2026.")
@@ -66,9 +144,13 @@ def credit(*, status_2024, line1, line2, line3, line12, line14, line16, line19, 
     if status_2024 not in LINE5:
         raise refuse(FORM, "n/a", f"Form 8801 {prior} filing status must be one of " + ", ".join(sorted(LINE5)) + ".",
                      f"Enter the {prior} filing status as mfj, qss, single, hoh, mfs or estate_trust.")
-    if part3_required:
-        raise refuse(FORM, "Part III", "Form 8801 Part III (maximum capital gains rates) is required and is not built.",
-                     "Remove the Part III trigger (directly reported capital gain distributions or qualified dividends, or prior-year Schedule D gains) and review the prior-year figures.")
+    if part3_required and part3 is None:
+        raise refuse(FORM, "Part III", "Form 8801 Part III (maximum capital gains rates) is required: give part3 with the "
+                     "prior-year worksheet amounts.",
+                     "Enter part3 (lines 28, 29 or the Qualified Dividends and Capital Gain Tax Worksheet answer, 30, 35 and 42).")
+    if form2555_prior:
+        raise refuse(FORM, "11", "Form 8801 with a prior-year Form 2555 needs the instructions' Foreign Earned Income Tax "
+                     "Worksheet, which isn't built.", "Figure line 11 by hand with that worksheet.")
     if form_1040nr:
         raise refuse(FORM, "10", "Form 8801 line 10 special rule for Form 1040-NR filers is not built.",
                      "Review the Form 1040-NR line 10 special rule by hand; this path is not built.")
@@ -91,10 +173,12 @@ def credit(*, status_2024, line1, line2, line3, line12, line14, line16, line19, 
         l10 = l4 - l9
         r.update(line5=l5, line6=l6, line7=l7, line8=l8, line9=l9, line10=l10)
         if l10 > 0:
-            cap, sub = (Decimal(239100), Decimal(4782)) if tax_year == 2026 else (Decimal(232600), Decimal(4652))
-            if mfs:
-                cap, sub = cap / 2, sub / 2
-            l11 = _c(l10 * Decimal("0.26")) if l10 <= cap else _c(l10 * Decimal("0.28")) - sub
+            if part3 is not None:
+                p3 = part_iii(line27=l10, status=status_2024, part3=part3, tax_year=tax_year)
+                r["part3"] = p3
+                l11 = p3["55"]
+            else:
+                l11 = _amt_rate(l10, mfs, tax_year)
             l13 = l11 - _m("line 12", line12)
             l15 = max(ZERO, l13 - _m("line 14", line14))
             r.update(line11=l11, line13=l13)

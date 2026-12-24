@@ -1042,7 +1042,10 @@ V1-8814. **Form 8814 (2025) built** (`taxora/form8814_child_income.py`) for one 
 or more, line C (multiple forms), 2b above 2a. Not built: nominee adjustments, the Form 1040 line 16 box handling.
 
 V1-8801. **Form 8801 (2025) Parts I-II built** (`taxora/form8801_prior_year_minimum_tax.py`). Part III (lines 27-55, the maximum
-capital gains computation), 1040-NR line 10 special rule and the MFS-above-$875,950 rule are refused. Lines 1, 2, 3, 12, 14, 16,
+capital gains computation) is built too for 2025 and 2026 (2026-12-24, 2 tests): lines 28, 29, 30's Schedule D Tax Worksheet
+line 10, 35 and 42 are entered from the prior-year worksheets (the i8801 rules for an estate or trust without the Schedule
+D Tax Worksheet are applied by what is entered). Still refused: a prior-year Form 2555 (Foreign Earned Income Tax
+Worksheet), the 1040-NR line 10 special rule and the MFS-above-$875,950 rule. Lines 1, 2, 3, 12, 14, 16,
 19, 20, 22, 23 are entered from the 2024 Form 6251/8801 and the 2025 computation.
 
 V1-5695. **Form 5695 (2025) built** (`taxora/form5695_residential_energy.py`): Part I lines 1-16 and Part II lines 17-32. The two
