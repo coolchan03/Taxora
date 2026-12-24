@@ -83,9 +83,10 @@ def schedule_r(*, filing_status, box, agi, nontaxable_social_security, other_non
             out["11"] = mine
         out["12"] = min(out["10"], out["11"])
     else:
-        if taxable_disability_income not in (None, 0, "0", "0.00"):
-            raise ValueError(f"Line 11 isn't completed for box {box}; don't enter disability "
-                             "income.")
+        for given in (taxable_disability_income, spouse_taxable_disability_income):
+            if given is not None and money(str(given)) != 0:
+                raise ValueError(f"Line 11 isn't completed for box {box}; don't enter "
+                                 "disability income.")
         out["12"] = out["10"]
     out["13a"] = _amt("line 13a", nontaxable_social_security)
     out["13b"] = _amt("line 13b", other_nontaxable_pensions)
