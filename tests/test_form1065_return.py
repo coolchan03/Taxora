@@ -970,6 +970,28 @@ class CodedLines(unittest.TestCase):
         with self.assertRaises(WorkpaperError):
             build(q)
 
+    def test_schedule_k_line_15_credits(self):
+        # 2025 i1065 lines 15a-15f: 15a is box 15 code C, 15f takes code M (research credit).
+        q = return_input()
+        q["coded_lines"] = {"15a": {"C": "1000"}, "15f": {"M": "400.01"}}
+        r = build(q)
+        k = r["forms"]["schedule_k"]["values"]
+        self.assertEqual((k["15a"], k["15f"]), (Decimal("1000.00"), Decimal("400.01")))
+        rows = {x.line: x.amount for x in r["forms"]["k1s"]["A"].rows}
+        self.assertEqual((rows["15C"], rows["15M"]), (Decimal("500.00"), Decimal("200.01")))
+        self.assertEqual(r["page1_line23"], "80000.00")
+        self.assertRegex(r["text"], r"15f  Other credits[^\n]*Credit for increasing research activities")
+        q["coded_lines"] = {"15d": {"F": [{"type": "Low-income housing credit (state)", "amount": "300"},
+                                          {"type": "Energy credit", "amount": "100"}]}}
+        r = build(q)
+        self.assertEqual(r["forms"]["schedule_k"]["values"]["15d"], Decimal("400.00"))
+        self.assertRegex(r["text"], r"15d  Other rental real estate credits[^\n]*See statement")
+        for bad in ({"15a": {"D": "1"}}, {"15f": {"C": "1"}}, {"15c": {"E": "-1"}}, {"15d": {"F": "400"}},
+                    {"15a": {"C": [{"type": "x", "amount": "1"}]}}, {"15d": {"F": [{"type": " ", "amount": "1"}]}}):
+            q["coded_lines"] = bad
+            with self.subTest(bad=bad), self.assertRaises(WorkpaperError):
+                build(q)
+
     def test_special_allocation_of_a_coded_amount(self):
         # The agreement gives all of the line 13e code L deduction to partner A; line 11 still 50/50.
         q = self.coded()
