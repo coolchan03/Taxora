@@ -88,7 +88,7 @@ def _req(label, value):
 def compute(*, estimated_penalty, excess_net_passive_inputs,
             schedule_d_builtin_gains_inputs=None, form4797_inputs=None,
             other_income_inputs=None, other_deductions_inputs=None,
-            tax_year=2025, **amounts) -> dict:
+            tax_year=2025, line23c_joined=None, **amounts) -> dict:
     """Return page 1 lines computed from the printed Form 1120-S chain (2024 or 2025).
 
     Keyword amounts are the field names above; `estimated_penalty` is line 25.
@@ -169,8 +169,18 @@ def compute(*, estimated_penalty, excess_net_passive_inputs,
                 raise
             raise refuse("Form 1120-S", "4", f"Invalid Form 4797 inputs for Form 1120-S line 4: {exc}",
                          "Correct the Form 4797 inputs and recalculate.") from None
+    joined_other = ZERO
+    if line23c_joined is not None:
+        # Look-back interest from Forms 8697 and 8866, entered "to the left of the total on line 23c"
+        # (2025 i1120s, line 23c), when the return joins those forms.
+        joined_other = Decimal(str(line23c_joined))
+        if _req("line 23c other taxes and look-back interest", amounts.get("other_line23c_taxes")) != joined_other:
+            raise refuse("Form 1120-S", "23c", f"Line 23c other taxes and look-back interest must be "
+                         f"{joined_other:.2f}, from Forms 8697 and 8866.", "Enter the joined look-back interest.")
     for name, label in REFUSED_TAX_FIELDS:
         raw = _req(label, amounts.get(name))
+        if name == "other_line23c_taxes" and line23c_joined is not None:
+            continue
         if raw != ZERO:
             raise refuse("Form 1120-S", _line(label), f"Form 1120-S {label} is not built; refused.",
                          "Leave this amount at zero; the form or workpaper is not built.")
@@ -218,7 +228,7 @@ def compute(*, estimated_penalty, excess_net_passive_inputs,
     l21 = sum((values[n] for n in deduction_names), ZERO)
     l22 = l6 - l21
 
-    l23c = line23a + line23b  # line 23c combines lines 23a and 23b.
+    l23c = line23a + line23b + joined_other  # line 23c: lines 23a and 23b, plus joined look-back interest.
     l24z = sum((values[n] for n, _ in PAYMENT_FIELDS), ZERO)
     due = l23c + penalty
     l26 = max(due - l24z, ZERO)

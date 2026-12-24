@@ -383,8 +383,6 @@ def compute(q):
         # 2025 i1120s, Estimated Tax Payments: the built-in gains tax, the excess net passive income tax
         # and the investment credit recapture tax; i2220 line 4 for S corporations: the investment credit
         # recapture tax and built-in gains tax for 2025 plus the 2024 excess net passive income tax.
-        if filer != "1120":
-            raise Form2220Error("s_corporation goes with the default filer, not Form 990-T or 990-PF.")
         if type(scorp) is not dict or set(scorp) != S_CORP:
             raise Form2220Error("s_corporation needs " + ", ".join(sorted(S_CORP)) + ".")
         taxes = {k: _amount(k, scorp[k]) for k in S_CORP}

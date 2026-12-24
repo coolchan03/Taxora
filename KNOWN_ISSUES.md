@@ -159,7 +159,10 @@ from that text with tests.
     Line 26 is joined 2026-12-24: with `aar_imputed_underpayment` (the reviewed section 6225
     workpaper plus entered estimated interest and penalties) it must equal their total.
     Line 29 is joined the same day: with `form3800_part3` it must equal Form 3800 Part III line 6
-    column (h). Lines 24, 25 and 27 (Forms 8697 and 8866, other taxes) stay refused.
+    column (h). Line 24 is joined from Form 8697 Part II (SMIM, `taxora/form8697_smim.py`) for tax
+    years beginning in 2018 or later, with each accrual period's Table 1 rate entered; line 25 from
+    Form 8866 for a pass-through entity (`taxora/form8866_passthrough.py`) the same way; line 27
+    from `other_taxes_statement` (each payment's purpose and amount). Item 18 is closed.
 19. **Schedule K lines not built in the return path** must be zero there (everything except
     the lines the allocation carries, 3a/3b, 9b/9c from `capital_gain_detail`, 14a-14c from
     `self_employment`, 17a from `amt_depreciation`, 17b-17f from `amt_items`, and 20a/20b from lines 5, 6a and 7 or the entered `investment_income`); line 20c is also refused when a
@@ -597,6 +600,11 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     round half up to two places (Example 6). Form 8996 is joined to the Form 1120-S return
     (Schedule B question 15) and the Form 1065 return (question 25); its sources (f8996 Rev.
     12-2021, i8996 Rev. 12-2024) also need adding to Alex's reference archive and manifest;
+    (p) Form 1120-S line 23c takes look-back interest from Forms 8697 and 8866 (`line23c_joined` in
+    the page 1 chain); it isn't a section 1366(f) tax, so Schedule M-2 still sees only lines 23a and
+    23b, and an open item asks for the interest in Schedule M-2 line 5 as a nondeductible expense
+    (a reading: i8697 says the interest is deductible only for corporations other than S
+    corporations). Form 2220 line 1 likewise leaves it out (i8697, Estimated Tax Penalty);
     (l) Schedule K-3 Part XIII lines 1-5 sum the asset-by-asset shares the preparer allocates
     (section 704(c) and the partnership agreement aren't applied here); Part IX Worksheet A is
     accepted only for a foreign corporation partner, the one foreign kind the Part IX module has.
@@ -1405,3 +1413,4 @@ G-13. **Form 990-PF Parts II-IV and the whole-return ties (built 2026-12-24).** 
 G-14. **Form 706 Part VI portability (built 2026-12-24)** in `form706_return.build_form706(part6=...)`: Section D (DSUE received from predeceased spouses) gives Part II line 9b, so line 9b can no longer be entered directly; Section C (DSUE portable to the surviving spouse) is figured from Part II lines 5, 9a, 9d and 10 and the entered lifetime gifts on which gift tax was paid or payable (the i706 Line 7 Worksheet Part B line 6, not built), and is marked preliminary when Schedule M holds a QDOT. Section D needs the decedent's date of death (spouses must have died before it) and caps each column D at the basic exclusion amount for the year that spouse died (i706 table); it doesn't check the predeceased spouse's own Form 706 figure. Section A and B questions and the section 2010(c)(5)(A) election statement are answers, not figures. The Restored Exclusion Amount on line 9c stays entered.
 G-15. **Form 706 Part II lines 4 and 7 from lifetime gifts (built 2026-12-24)** in `taxora/form706_prior_gifts.py` (Worksheet TG, the Line 4 Worksheet and the Line 7 Worksheet Parts A and B, i706 Rev. 9-2025) and `build_form706(prior_gifts=...)`, which also takes Part VI Section C line 2 from Part B line 6. The worksheet's Row (h) (DSUE and Restored Exclusion Amount applied through each period, from each year's Form 709 Schedule C) is entered, and Row (m) is kept at zero or more (a reading). The rows are per period as the caller gives them; gathering them from the decedent's earlier Forms 709 isn't built.
 
+STATE-R8-MERGE. **Dec 23 state branches merged (2026-12-24).** `work/r8-states-a` (Montana CIT and PTE, North Dakota 40, 58 and 60, the 1.000 ratio print fix) and `work/r8-states-b` (Iowa IA 1041, New Jersey NJ-1041, Connecticut CT-1041, plus two commits marked unfinished and untested) are merged into `claude/project-thread-g5b3yi` (PR #19); the state branches are kept. With `TAXORA_STATES=1` their 54 tests pass (MT, ND, CT, IA and NJ test files). **Still unfinished:** `taxora/state_nj_1065.py` (NJ-1065 with Schedules A, B, L, O, NJ-NR-A and NJK-1, NJ-CBT-1065 with Schedule T) and `taxora/state_nj_schedules.py` (NJ-BUS-1, NJ-BUS-2, NJ-DOP, NJ-WWC) have no tests, and their sources (1065part-2025, 1065i-2025, cbt1065-2025, cbt1065i-2025, schedl-2025, resbus1/2, nonresbus1/2, schedulenjcoj, schedulenjdop-wcc) are not pinned in `data/nj-2025-sources-sha256.json` and are not in the repository. www.nj.gov is refused by this environment's network settings (2026-12-24), so the rules could not be checked against the forms. *How to fix:* allow www.nj.gov in Network access (or supply the 2025 PDFs), pin them, check each line rule against the text and add hand-checked tests; until then `state_nj_1065.py` is untested work in progress that nothing calls, and `state_nj_schedules.py` is reached by NJ-1040, NJ-1040NR and NJ-1041 when business, disposition or caregiver amounts are given; only its NJ-BUS-1/NJ-BUS-2 path is exercised, by one NJ-1041 test.

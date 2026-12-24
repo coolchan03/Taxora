@@ -13,8 +13,9 @@ Part-year residents: months_nj_resident prorates lines 28a and 28b (income up to
   eligibility uses income and taxable income for the whole year. Amounts entered must be for the resident months.
 Refused: unreviewed input, nonresident income (NJ-1040NR), unknown status, negative amounts, property taxes together
 with a typed line 44 (enter the jurisdictions instead), child credits on MFS, line 69-77 above line 68.
-Entered, not computed: income lines 15-26, the special exclusion, 32-37c, 40a, property-tax eligibility (booklet page
-25), 46-48, 51, 52, 53c, 55, 57, 59-63. Not built: Schedules NJ-BUS, NJ-DOP, NJ-HCC (only 2026 editions are posted).
+Schedules NJ-BUS-1 and NJ-BUS-2 (lines 18, 21, 22, 23, 35), NJ-DOP (line 19) and NJ-WWC (line 62): see state_nj_schedules.
+Entered, not computed: income lines 15-26 when no schedule is filled, the special exclusion, 32-37c, 40a, property-tax eligibility (booklet page
+25), 46-48, 51, 52, 53c, 55, 57, 59-63. Not built: Schedule NJ-HCC (names and months only).
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -22,6 +23,7 @@ from taxora._state_lines import ZERO, count, detail, form_lines, gate_inputs, no
 from taxora.entry_state_tables import Box, rows, values
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from taxora.state_nj_schedules import business_schedules, caregiver_credit, dispositions
 
 _P = "New Jersey NJ-1040"
 STATUSES = ("single", "mfj", "mfs", "hoh", "widowed")
@@ -84,6 +86,10 @@ def excess_contributions(*, ui_wf_swf=(), disability=(), family_leave=(), review
 
 _GIVEN = tuple(str(i) for i in range(70, 78))
 ENTRY_TABLES = {
+    "business_schedule": form_lines("1 Net profits from business; 2 Partnership income; 3 S corporation income; 4 Rents, royalties, patents;"
+                                    " 5 Loss carryforward from 2024"),
+    "property_sales": form_lines("1 Sales of property, net; 2 Capital gain distributions; 3 Other net gains"),
+    "caregiver": form_lines("1 Federal disability compensation; 4 Your share of the care, percent"),
     "other_deductions": form_lines("33 Conservation contribution; 34 Health enterprise zone; 35 Alternative business "
                                    "calculation; 36 Organ or bone marrow donation; 37a NJBEST; 37b NJCLASS; 37c Tuition"),
     "other_nonrefundable": form_lines("46 Sheltered workshop; 47 Gold Star counseling; 48 Employer of organ donor"),
@@ -97,6 +103,8 @@ ENTRY_TABLES = {
                                 Box("tax_paid", "Line 9a: tax paid to it", "text", True)),
 }
 ENTRY_CAPTIONS = {
+    "business_schedule": "Schedule NJ-BUS-1 (losses allowed): lines 18, 21, 22, 23 and 35", "property_sales": "Schedule NJ-DOP: line 19",
+    "caregiver": "Schedule NJ-WWC: line 62",
     "wages": "Line 15: wages (W-2 box 16)", "interest": "Line 16a: taxable interest", "tax_exempt_interest": "Line 16b: tax-exempt interest",
     "dividends": "Line 17: dividends", "business": "Line 18: business profits", "property_gains": "Line 19: gains on property",
     "pensions": "Line 20a: taxable pensions and IRAs", "excludable_pensions": "Line 20b: excludable pensions",
@@ -110,7 +118,23 @@ ENTRY_CAPTIONS = {
 }
 
 
-def _other_jurisdictions(l, rows_, tax_a, tax_b):
+def _replaced(lines, typed, computed):
+    if any(nonneg(_P, "line " + lines, v) for v in typed):
+        raise ValueError(f"{_P} enter the schedule or the amounts of lines {lines}, not both.")
+    return [str(v) for v in computed]
+
+
+def _with_line(table, line, amount):
+    """A table of typed lines with one line taken from a schedule."""
+    if not isinstance(table, dict) and money(table):
+        raise ValueError(f"{_P} enter the lines one by one when a schedule gives line {line}.")
+    table = dict(table) if isinstance(table, dict) else {}
+    if table.get(line) and money(table[line]):
+        raise ValueError(f"{_P} line {line} comes from its schedule; do not enter it.")
+    return {**table, line: str(amount)}
+
+
+def _other_jurisdictions(l, rows_, tax_a, tax_b, deducted):
     """Schedule NJ-COJ lines 1-9 for each jurisdiction; returns the column A and column B credits."""
     a = b = ZERO
     for i, row in enumerate(rows_, 1):
@@ -124,6 +148,14 @@ def _other_jurisdictions(l, rows_, tax_a, tax_b):
         for col, tax in (("A", tax_a), ("B", tax_b)):
             l[f"coj{i}-8{col}"] = whole(tax * share)
             l[f"coj{i}-9{col}"] = min(l[f"coj{i}-8{col}"], paid)
+        columns = {"A": tax_a, "B": tax_b}
+        l["schedule_coj" + ("" if i == 1 else f"_{i}")] = part = {"1": income, "2": l["29"], "3": share * 100, "9a": paid}
+        for col, deduction in (("A", deducted), ("B", ZERO)):
+            if deducted or col == "B":
+                part.update({"4" + col: l["39"], "6" + col: max(ZERO, l["39"] - deduction), "7" + col: columns[col],
+                             "8" + col: l[f"coj{i}-8{col}"], "9" + col: l[f"coj{i}-9{col}"]})
+        if deducted:
+            part["5a"], part["5A"] = l["40a"], deducted
         a, b = a + l[f"coj{i}-9A"], b + l[f"coj{i}-9B"]
     return a, b
 
@@ -139,7 +171,8 @@ def compute_nj1040(*, filing_status, wages="0", interest="0", dividends="0", bus
                    eic_age_exception=False, other_refundable="0", federal_care_credit="0", children_5_or_under=0,
                    apply_to_estimates="0", donations="0", tax_exempt_interest="0", excludable_pensions="0",
                    use_unclaimed_exclusion=False, other_jurisdictions=None, months_nj_resident=12, whole_year_income=None,
-                   whole_year_taxable_income=None, whole_year_earned_income=None, part_year_or_nonresident=False,
+                   whole_year_taxable_income=None, whole_year_earned_income=None, business_schedule=None, property_sales=None,
+                   caregiver=None, part_year_or_nonresident=False,
                    reviewed=False):
     require_state_package("NJ")
     gate_inputs(_P, reviewed, part_year_or_nonresident)
@@ -161,6 +194,18 @@ def compute_nj1040(*, filing_status, wages="0", interest="0", dividends="0", bus
                        + 6000 * count(_P, "line 9", veteran_count, people)
                        + 1500 * (kids + others)
                        + 1000 * count(_P, "line 12", college_dependents, kids + others))}
+    parts = {}
+    if business_schedule:
+        x = parts["schedule_bus"] = business_schedules(_P, business_schedule)
+        business, partnership, s_corp, rents = _replaced("18, 21, 22 and 23", (business, partnership, s_corp, rents),
+                                                         [max(ZERO, x.get(f"x{i}", ZERO)) for i in range(1, 5)])
+        other_deductions = _with_line(other_deductions, "35", x.get("w11", ZERO))
+    if property_sales:
+        parts["schedule_dop"] = d = dispositions(_P, property_sales)
+        property_gains, = _replaced("19", (property_gains,), [max(ZERO, d["4"])])
+    if caregiver:
+        parts["schedule_wwc"] = d = caregiver_credit(_P, caregiver)
+        other_refundable = _with_line(other_refundable, "62", d["5"])
     for line, value in (("15", wages), ("16a", interest), ("17", dividends), ("18", business),
                         ("19", property_gains), ("20a", pensions), ("21", partnership), ("22", s_corp),
                         ("23", rents), ("24", gambling), ("25", alimony_received), ("26", other_income)):
@@ -201,7 +246,7 @@ def compute_nj1040(*, filing_status, wages="0", interest="0", dividends="0", bus
     deduction = min(l["40a"], Decimal(7500 if mfs else 15000)) if property_tax_eligible else ZERO
     credit = prorate(Decimal(25 if mfs else 50))
     with_deduction, without = tax(max(ZERO, l["39"] - deduction)), tax(l["39"])
-    credit_a, l["44"] = _other_jurisdictions(l, other_jurisdictions, with_deduction, without) \
+    credit_a, l["44"] = _other_jurisdictions(l, other_jurisdictions, with_deduction, without, deduction) \
         if other_jurisdictions else (ZERO, min(typed_credit, without))
     if property_tax_eligible and l["40a"] and not under:     # Worksheet H, or Worksheet I with other jurisdictions
         if max(ZERO, without - l["44"]) - max(ZERO, with_deduction - credit_a) >= credit:
@@ -245,4 +290,5 @@ def compute_nj1040(*, filing_status, wages="0", interest="0", dividends="0", bus
         raise ValueError(f"{_P} line 69 needs an overpayment.")
     l["79"] = l["67"] + l["78"] if l["67"] else ZERO
     l["80"] = l["68"] - l["78"] if l["68"] else ZERO
+    l.update(parts)
     return l

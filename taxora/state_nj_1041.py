@@ -15,6 +15,7 @@ from taxora._state_lines import Sheet, ZERO, count, form_lines, nonneg, whole
 from taxora.entry_state_tables import rows
 from taxora.release_scope import require_state_package
 from taxora.state_nj_nj1040 import tax_on_taxable_income
+from taxora.state_nj_schedules import business_schedules
 
 ENTRY_CHOICES = {"residency": ("resident", "nonresident")}
 ENTRY_TABLES = {
@@ -56,10 +57,10 @@ def compute_nj1041(*, residency="resident", months=12, income=None, gains=None, 
     s = Sheet(p).typed(income, "6 7 13", label="income line")
     s.typed(gains, "44", "43 45", label="Schedule A line")
     s.total("46", "43 44 45", least=0)
-    x = Sheet(p + " Schedule NJ-BUS-1", "x").typed(business, "5", "1 2 3 4", label="line")
+    x = business_schedules(p, business)
     s["9"] = s["46"]
     for line, part in (("8", "1"), ("10", "2"), ("11", "3"), ("12", "4")):
-        s[line] = max(x(part), ZERO)
+        s[line] = max(x.get("x" + part, ZERO), ZERO)
     s.total("14", "6:13")
     people = [r for r in beneficiaries if any(r.values())]
     if len(people) > 4:
@@ -70,22 +71,14 @@ def compute_nj1041(*, residency="resident", months=12, income=None, gains=None, 
         s["48" + k] = sum((s(f"47{k}{n}") for n in range(1, 5)), ZERO)
     s["15"] = s["48a"]
     s.total("16", "14 -15")
-    s["33"], w, e = ZERO, Sheet(p + " Schedule NJ-BUS-2", "w"), Sheet(p + " Schedule E", "e")
+    s["33"], e = ZERO, Sheet(p + " Schedule E", "e")
     s.typed(payments, "30 32 34 35a 36a 37 41", label="payment line")
     if s["14"] > Decimal(10000) * months / 12:
         s.typed(deductions, "17 19 21", label="deduction line")
         if s("21") and (s("21") > 10000 or s["14"] > 200000):
             raise ValueError(f"{p} line 21: at most $10,000, with gross income of $200,000 or less.")
         s["18"] = whole(Decimal(1000) * months / 12)
-        if any(x(n) < 0 for n in "1234") or x("5"):
-            for n, line in zip("1234", ("8", "10", "11", "12")):
-                w[f"w{n}a"], w[f"w{n}b"] = s[line], x(n)
-            w["w5b"] = x("5")
-            w["w7"] = w.total("6a", "1a 2a 3a 4a")
-            w["w8"] = max(w.total("6b", "1b 2b 3b 4b -5b"), ZERO)
-            w.total("9", "7 -8", least=0)
-            s["20"] = w["w11"] = whole(w["w9"] / 2)
-            w["w12"] = max(-w["w6b"], ZERO)
+        s["20"] = x.get("w11", ZERO)
         s.total("22", "17:21")
         s["24"] = s.total("23", "16 -22", least=0)
         tax = fiduciary_tax(str(s["24"]))
@@ -123,4 +116,4 @@ def compute_nj1041(*, residency="resident", months=12, income=None, gains=None, 
     if s("41") > s["40"]:
         raise ValueError(f"{p} line 41 cannot be more than the overpayment.")
     s.total("42", "40 -41")
-    return {**s, **x, **w, **e}
+    return {**s, **x, **e}

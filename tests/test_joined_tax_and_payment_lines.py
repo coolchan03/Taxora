@@ -102,3 +102,15 @@ class Form1120SLine25(unittest.TestCase):
         q["form_2220"]["camt"] = "0"
         with self.assertRaises(WorkpaperError):
             rebuild(q)
+
+
+class Form1065Line27(unittest.TestCase):
+    def test_other_taxes_statement(self):
+        q = return_input()
+        q["other_taxes_statement"] = [{"purpose": "Prevailing wage and apprenticeship penalty (Form 4255)",
+                                       "amount": "250.00"}]
+        q["tax_payment"]["27"] = "250.00"
+        self.assertEqual(str(build(q)["forms"]["other_taxes_statement"]["total"]), "250.00")
+        q["other_taxes_statement"][0]["purpose"] = " "
+        with self.assertRaises(WorkpaperError):
+            build(q)
