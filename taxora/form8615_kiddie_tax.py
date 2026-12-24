@@ -15,17 +15,23 @@ Qualified dividends and net capital gain (i8615 2025, read 2026-12-24, sha256 90
   less its last two lines, and line 15 and line 17 use the worksheet at the child's status.
 A child who itemized: line 2 is the larger of 1,350 plus the directly connected Schedule A line 17 amount and 2,700, and
   Line 5 Worksheet #2 (line 2 over 2,700) or #3 takes the itemized deductions connected and not connected with the income.
-Refused (ValueError): the Schedule D Tax Worksheet and Schedule J
-routes (`worksheet_route`); Form 2555 filers; a parent's or child's status outside single/mfj/mfs/hoh/qss; negative amounts; an
+Schedule D Tax Worksheet route (sdtw, i8615 2025 "Using the Schedule D Tax Worksheet for line 9 tax" and "for line 15
+  tax"): when the child, the parent or another child has 28% rate gain or unrecaptured section 1250 gain (or a Form 4952
+  line 4g amount), line 9 uses the worksheet on line 8 with lines 3 and 4 from all Forms 4952, line 11 from Worksheets 1
+  and 2 (the child's gain times the Line 5 Worksheet's last line over its line 2, plus the other children's and the
+  parent's), and line 35 against all the Schedule D line 19 amounts; line 15 uses it on line 14 when the child has such
+  gain (line 11 = each worksheet's line 1 less line 5), and line 17 is the child's own Schedule D Tax Worksheet.
+Refused (ValueError): the Schedule J route (`worksheet_route`); Form 2555 filers; a parent's or child's status outside single/mfj/mfs/hoh/qss; negative amounts; an
 unreviewed input.
 Entered, not computed: line 1 (unearned income), line 4, line 6, line 7, line 10 (parent's tax net of AMT and special taxes), the
 parent's and other children's qualified dividends and net capital gain.
 Line 1 is figured by form1040_from_data (AGI, the Child's Unearned Income Worksheet or the Alternate Worksheet).
-Not built: the Schedule D Tax Worksheet/Schedule J routes, Form 2555 rules.
+Not built: the Schedule J routes, Form 2555 rules.
 """
 from decimal import Decimal
 
 from taxora.individual_regular_tax import ordinary_tax, preferential_tax
+from taxora.schedule_d_tax_worksheet import schedule_d_tax, schedule_d_tax_lines
 from taxora.money import CENT, money
 
 ZERO = Decimal("0.00")
@@ -107,16 +113,45 @@ def line5_worksheet(*, l1, l2, l3, l5, qd, cg, child_standard_deduction=None, ch
     return w, w["18"], w["19"]
 
 
+SDTW_KEYS = ("child_28", "child_1250", "parent_28", "parent_1250", "other_children_28_included",
+             "other_children_1250_included", "other_children_28", "other_children_1250", "form4952_4g", "form4952_4e",
+             "child_sd15", "child_sd16")
+
+
+def _cents(x):
+    return int((x * 100).to_integral_value())
+
+
+def _dollars(c):
+    return (Decimal(c) / 100).quantize(CENT)
+
+
+def _gain_share(amount, w5):
+    """i8615 2025 Worksheets 1 and 2 for line 11 of the Schedule D Tax Worksheet, lines 1-5: the child's 28% rate gain or
+    unrecaptured section 1250 gain times (last line of the Line 5 Worksheet / its line 2)."""
+    if not amount or not w5 or not w5.get("2"):
+        return ZERO
+    last = w5[max((k for k in w5 if k.isdigit()), key=int)]
+    return (amount * last / w5["2"]).quantize(CENT, rounding="ROUND_HALF_UP")
+
+
 def kiddie_tax(*, unearned_income, child_taxable_income, parent_taxable_income, other_children_line5="0",
                parent_tax_line10, parent_status, child_status, child_itemized=False, worksheet_route=False,
                form_2555=False, reviewed, child_qualified_dividends="0", child_net_capital_gain="0",
                parent_qualified_dividends="0", parent_net_capital_gain="0", other_children_qualified_dividends="0",
                other_children_net_capital_gain="0", child_standard_deduction=None, child_agi=None,
-               directly_connected_itemized="0", itemized_connected_qdcg="0", itemized_not_connected="0"):
+               directly_connected_itemized="0", itemized_connected_qdcg="0", itemized_not_connected="0",
+               sdtw=None):
     if reviewed is not True:
         raise ValueError("Form 8615 requires an explicitly reviewed input set.")
     if worksheet_route:
-        raise ValueError("Form 8615 'check here' routes through the Schedule D Tax Worksheet or Schedule J are not built.")
+        raise ValueError("Form 8615 'check here' route through Schedule J is not built (the Schedule D Tax Worksheet "
+                         "route takes sdtw).")
+    sd = None
+    if sdtw is not None:
+        if not isinstance(sdtw, dict) or not set(sdtw) <= set(SDTW_KEYS):
+            raise ValueError("Form 8615 sdtw takes " + ", ".join(SDTW_KEYS) + ".")
+        sd = {k: _a(f"Schedule D Tax Worksheet {k}", sdtw.get(k, "0")) for k in SDTW_KEYS}
     if form_2555:
         raise ValueError("Form 8615 Form 2555 rules are not built.")
     for s in (parent_status, child_status):
@@ -159,7 +194,29 @@ def kiddie_tax(*, unearned_income, child_taxable_income, parent_taxable_income, 
     q8, g8 = q5 + pqd + oqd, g5 + pcg + ocg
     if q8 or g8:
         r.update(line8_qualified_dividends=q8, line8_net_capital_gain=g8)
-    l9, l10 = _tax(l8, parent_status, q8, g8), _a("line 10", parent_tax_line10)
+    any_rate = sd is not None and any(sd[k] for k in ("child_28", "child_1250", "parent_28", "parent_1250",
+                                                         "other_children_28", "other_children_1250", "form4952_4g"))
+    w1 = w2 = None
+    if any_rate:
+        # Line 9 by the Schedule D Tax Worksheet (i8615 2025, Using the Schedule D Tax Worksheet for line 9 tax).
+        w5 = r.get("line5_worksheet")
+        w1 = {"1": sd["child_28"], "5": _gain_share(sd["child_28"], w5), "6": sd["other_children_28_included"],
+              "7": sd["parent_28"]}
+        w1["8"] = w1["5"] + w1["6"] + w1["7"]
+        w2 = {"1": sd["child_1250"], "5": _gain_share(sd["child_1250"], w5), "6": sd["other_children_1250_included"],
+              "7": sd["parent_1250"]}
+        w2["8"] = w2["5"] + w2["6"] + w2["7"]
+        has28 = bool(sd["child_28"] or sd["parent_28"] or sd["other_children_28"])
+        t9, ws9 = schedule_d_tax_lines(
+            line1=_cents(l8), line2=_cents(q8), line3=_cents(sd["form4952_4g"]), line4=_cents(sd["form4952_4e"]),
+            line7=_cents(g8), line11=_cents(w1["8"] + w2["8"]),
+            line35_schedule_d_19=_cents(sd["child_1250"] + sd["parent_1250"] + sd["other_children_1250"]),
+            has_28_rate_gain=has28, status=parent_status)
+        l9 = _dollars(t9)
+        r.update(line9_worksheet=ws9, worksheet1_28=w1, worksheet2_1250=w2, line9_box="Schedule D Tax Worksheet")
+    else:
+        l9 = _tax(l8, parent_status, q8, g8)
+    l10 = _a("line 10", parent_tax_line10)
     l11 = l9 - l10
     if l7 == 0:
         l13 = l11
@@ -171,9 +228,30 @@ def kiddie_tax(*, unearned_income, child_taxable_income, parent_taxable_income, 
         r.update(line12a=l12a, line12b=l12b)
     l14 = l4 - l5
     q14, g14 = cqd - q5, ccg - g5      # worksheet lines 1 and 2 less its last two lines
-    l15 = ZERO if l4 == l5 else _tax(l14, child_status, q14, g14)
+    child_rate = sd is not None and bool(sd["child_28"] or sd["child_1250"])
+    if l4 == l5:
+        l15 = ZERO
+    elif child_rate and (q14 or g14):
+        # Line 15 by the Schedule D Tax Worksheet (i8615 2025, Using the Schedule D Tax Worksheet for line 15 tax):
+        # line 11 is each worksheet's line 1 less its line 5.
+        t15, ws15 = schedule_d_tax_lines(
+            line1=_cents(l14), line2=_cents(q14), line7=_cents(g14),
+            line11=_cents((w1["1"] - w1["5"]) + (w2["1"] - w2["5"])),
+            line35_schedule_d_19=_cents(sd["child_1250"]), has_28_rate_gain=bool(sd["child_28"]),
+            status=child_status)
+        l15 = _dollars(t15)
+        r["line15_worksheet"] = ws15
+    else:
+        l15 = _tax(l14, child_status, q14, g14)
     l16 = l13 + l15
-    l17 = _tax(l4, child_status, cqd, ccg)
+    if child_rate:
+        # Line 17: the child's actual Schedule D Tax Worksheet on line 4.
+        t17, ws17 = schedule_d_tax(_cents(l4), _cents(cqd), _cents(sd["child_sd15"]), _cents(sd["child_sd16"]),
+                                   _cents(sd["child_28"]), _cents(sd["child_1250"]), child_status)
+        l17 = _dollars(t17)
+        r["line17_worksheet"] = ws17
+    else:
+        l17 = _tax(l4, child_status, cqd, ccg)
     r.update(line7=l7, line8=l8, line9=l9, line10=l10, line11=l11, line13=l13, line14=l14, line15=l15, line16=l16,
              line17=l17, line18=max(l16, l17))
     return r

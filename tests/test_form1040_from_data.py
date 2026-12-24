@@ -386,6 +386,19 @@ class ChildAndLumpSumForms(unittest.TestCase):
         self.assertEqual(r["form1040"]["16"], "1742.00")
         self.assertEqual(r["trace"]["line16_method"], "form_8615")
 
+    def test_form_8615_schedule_d_tax_worksheet_route(self):
+        # Child: 20,000 of capital gain distributions (line 7a), 12e 1,350: line 15 18,650. Parents (joint): 150,000
+        # taxable, 10,000 net capital gain with 3,000 unrecaptured section 1250 gain, tax 22,828. Line 9 by the
+        # Schedule D Tax Worksheet = 24,933 (tests/test_form8615_kiddie_tax.py), line 18 = 2,105.
+        r = form1040_from_data(filing_status="single", itemized=False,
+                               lines=dict(ZERO, **{"1z": "0", "7a": "20000", "12e": "1350", "25d": "0"}),
+                               kiddie_tax={"unearned_income": "20000", "parent_taxable_income": "150000",
+                                           "parent_tax_line10": "22828", "parent_status": "mfj",
+                                           "parent_net_capital_gain": "10000", "sdtw": {"parent_1250": "3000"},
+                                           "reviewed": True})
+        self.assertEqual((r["form1040"]["16"], r["trace"]["form8615"]["line9_box"]),
+                         ("2105.00", "Schedule D Tax Worksheet"))
+
     def test_form_4972_adds_to_line_16(self):
         plain = self.parent()
         r = self.parent(lump_sum={"entire_balance": True, "rolled_over": False,

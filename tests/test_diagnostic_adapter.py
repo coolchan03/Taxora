@@ -36,7 +36,7 @@ class AdapterTests(unittest.TestCase):
     def test_real_module_refusals_become_diagnostics(self):
         _, found = collect([
             lambda: home_office(area_business="2001", area_total="2000", line8="0", reviewed=True),
-            lambda: adoption_credit([dict(expenses="1")] * 4, magi="1", reviewed=True),
+            lambda: adoption_credit([dict(expenses="1", foreign=True, status="not_final")], magi="1", reviewed=True),
             lambda: 7,
         ])
         self.assertEqual([d.form for d in found], ["Form 8829", "Form 8839"])

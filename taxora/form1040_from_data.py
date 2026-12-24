@@ -76,7 +76,7 @@ the itemized deductions or exclusions disallowed as related to the excluded inco
 line 3, with an AMT capital gain excess refused); Form 8863 MAGI (Pub. 970 Worksheets 2-1 and
 3-1) and the IRA (Pub. 590-A Worksheet 1-1) and student loan (Pub. 970 Worksheet 4-1) worksheets add
 Form 2555 lines 45 and 50. Forms 8814
-(child_income), 8615 (kiddie_tax, ordinary and qualified dividend routes), 4972 (lump_sum), the Form 4952 line
+(child_income), 8615 (kiddie_tax, ordinary, qualified dividend and Schedule D Tax Worksheet routes), 4972 (lump_sum), the Form 4952 line
 4g election (form4952, through the Schedule D Tax Worksheet) and Schedule J (farm_averaging: the
 elected farm income and the 2022-2024 base years; its line 23 replaces the line 16 tax, i1040sj 2025)
 are wired for 2025, and so is the NOL deduction (nol: the pre-2018 and post-2017 carryovers and
@@ -591,13 +591,13 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     if sdtw is not None:
         trace["schedule_d_tax_worksheet"] = sdtw
     if kiddie_tax is not None:
-        # Form 8615 line 18 is the child's line 16 tax (i8615 2025); its worksheet routes aren't built.
+        # Form 8615 line 18 is the child's line 16 tax (i8615 2025); the Schedule J routes aren't built.
         _need(tax_year == 2025, "Form 8615 is wired for 2025 only.")
         _need(type(kiddie_tax) is dict, "kiddie_tax must be a mapping of Form 8615 entries.")
         _need(method in ("tax_table_or_tax_computation_worksheet",
-                         "qualified_dividends_capital_gain_tax_worksheet"),
-              "Form 8615 with the Schedule D Tax Worksheet or a Form 4952 election needs its worksheet routes, "
-              "which aren't built; refused.")
+                         "qualified_dividends_capital_gain_tax_worksheet", "schedule_d_tax_worksheet")
+              and not f4952_4g,
+              "Form 8615 with a Form 4952 election on the child's return isn't wired; refused.")
         _need(not ({"child_taxable_income", "child_status", "child_qualified_dividends", "child_net_capital_gain",
                     "child_agi", "child_standard_deduction", "child_itemized"} & set(kiddie_tax)),
               "Form 8615 line 4, the child's status, AGI, standard deduction, qualified dividends and net "
@@ -629,6 +629,15 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             _need("earned_income" not in kt, "Give unearned_income or earned_income, not both.")
         child_qd = usd(qdiv) if method != "tax_table_or_tax_computation_worksheet" else "0"
         child_cg = usd(netcg) if method != "tax_table_or_tax_computation_worksheet" else "0"
+        given_sdtw = kt.pop("sdtw", None)
+        if method == "schedule_d_tax_worksheet" or given_sdtw is not None:
+            # i8615 2025 Schedule D Tax Worksheet routes: the child's Schedule D lines 15, 16, 18 and 19 come from this
+            # return; the parent's and other children's amounts (and all Forms 4952) are entered in kiddie_tax['sdtw'].
+            _need(given_sdtw is None or (type(given_sdtw) is dict and not (
+                {"child_28", "child_1250", "child_sd15", "child_sd16"} & set(given_sdtw))),
+                  "kiddie_tax['sdtw'] holds the parent's and other children's amounts; the child's come from this return.")
+            kt["sdtw"] = dict(given_sdtw or {}, child_28=usd(sd18), child_1250=usd(sd19),
+                              child_sd15=usd(max(0, sd15)), child_sd16=usd(max(0, sd16)))
         try:
             f8615 = form8615_kiddie_tax(child_taxable_income=usd(line15), child_status=filing_status,
                                         child_qualified_dividends=child_qd, child_net_capital_gain=child_cg,

@@ -112,3 +112,37 @@ class ItemizingChild(unittest.TestCase):
         self.assertEqual((r["line2"], r["line5"]), (Dec("3350.00"), Dec("16650.00")))
         self.assertEqual((w["form"], w["6"], w["9"], w["13"], w["15"]),
                          ("#2", Dec("2000.00"), Dec("18000.00"), Dec("1350.00"), Dec("16650.00")))
+
+
+class ScheduleDTaxWorksheetRoute(unittest.TestCase):
+    """i8615 2025, Using the Schedule D Tax Worksheet for line 9 and line 15 tax. Child (single): 20,000 net capital
+    gain, taxable income 18,650; line 5 = 17,300 (Worksheet #1 line 9). Parents (MFJ): 150,000 taxable, tax 22,828."""
+
+    BASE = dict(unearned_income="20000", child_taxable_income="18650", parent_taxable_income="150000",
+                parent_tax_line10="22828", parent_status="mfj", child_status="single", reviewed=True,
+                child_net_capital_gain="20000")
+
+    def test_parent_unrecaptured_1250_gain(self):
+        # Line 8 = 167,300 with 27,300 net capital gain; line 11 = 3,000 (parent's Schedule D line 19); 13 = 24,300;
+        # 21 = 143,000; 30 = 24,300 at 15% = 3,645; 35 = 3,000, 38 = 3,000, 39 = 0; 44 = 21,288; 47 = 24,933.
+        from decimal import Decimal as D
+        r = kiddie_tax(**self.BASE, parent_net_capital_gain="10000", sdtw={"parent_1250": "3000"})
+        w = r["line9_worksheet"]["line_candidates"]
+        self.assertEqual((w["13"], w["21"], w["30"], w["39"], w["47"]),
+                         ("24300.00", "143000.00", "24300.00", "0.00", "24933.00"))
+        self.assertEqual((r["line9"], r["line11"], r["line18"]), (D("24933.00"), D("2105.00"), D("2105.00")))
+
+    def test_child_28_rate_gain(self):
+        # Worksheet 1: 4,000 x 17,300 / 20,000 = 3,460 on line 11; line 9 = 25,665.20. Line 15 (line 14 = 1,350):
+        # worksheet line 11 = 4,000 - 3,460 = 540, all at 0%. Line 17 = the child's own worksheet, 266.
+        from decimal import Decimal as D
+        r = kiddie_tax(**self.BASE, sdtw={"child_28": "4000", "child_sd15": "20000", "child_sd16": "20000"})
+        self.assertEqual(r["worksheet1_28"]["5"], D("3460.00"))
+        self.assertEqual((r["line9"], r["line15"], r["line17"], r["line18"]),
+                         (D("25665.20"), D("0.00"), D("266.00"), D("2837.20")))
+
+    def test_child_unrecaptured_1250_gain_is_refused(self):
+        # Line 35 takes all Schedule D line 19 amounts (5,000) but only 4,325 is on line 8: the worksheet's rate
+        # amounts then add up to more than line 1, so it is refused rather than taxing 675 twice.
+        with self.assertRaises(Exception):
+            kiddie_tax(**self.BASE, sdtw={"child_1250": "5000", "child_sd15": "20000", "child_sd16": "20000"})

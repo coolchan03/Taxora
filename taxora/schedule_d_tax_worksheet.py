@@ -82,8 +82,15 @@ def schedule_d_tax(taxable, qualified_dividends, sd15, sd16, sd18, sd19, status,
             l[9] -= cut
             l[6] = max(0, l[6] - (excess - cut))
             sd18 = max(0, sd18 - excess)
-    l[10] = l[6] + l[9]
     l[11] = sd18 + sd19
+    return _from_line10(l, sd18, sd19, status, tax_year, excess, line15_top, line19_top, line26_top)
+
+
+def _from_line10(l, has28, line35_sd19, status, tax_year, excess, line15_top, line19_top, line26_top):
+    """Lines 10-47 from lines 1, 6, 9 and 11 already in `l`. Lines 35-40 run when line35_sd19 (the Schedule D line 19
+    amount line 35 compares with line 9) is more than zero, lines 41-43 when has28 is."""
+    sd18, sd19 = has28, line35_sd19
+    l[10] = l[6] + l[9]
     l[12] = min(l[9], l[11])
     l[13] = l[10] - l[12]
     l[14] = max(0, l[1] - l[13])
@@ -144,3 +151,34 @@ def schedule_d_tax(taxable, qualified_dividends, sd15, sd16, sd18, sd19, status,
                    "line44_trace": trace44, "line46_trace": trace46, "ordinary_tax_ceiling_used": l[46] < l[45],
                    "capital_gain_excess": usd(excess),
                    "source": f"https://www.irs.gov/pub/irs-prior/i1040sd--{tax_year}.pdf"}
+
+
+def schedule_d_tax_lines(*, line1, line2, line3=0, line4=0, line7, line11, line35_schedule_d_19, has_28_rate_gain,
+                         status, tax_year=2025):
+    """The Schedule D Tax Worksheet filled from given line 1, 2, 3, 4, 7 and 11 amounts, as Form 8615's instructions do
+    for its line 9 and line 15 tax (i8615 2025, Using the Schedule D Tax Worksheet for line 9 tax / line 15 tax):
+    line 35 is the smaller of line 9 and `line35_schedule_d_19` (the Schedule D line 19 amounts the instructions name),
+    and lines 41-43 apply when `has_28_rate_gain`. Integer cents. Returns (line 47, trace)."""
+    status_check(status)
+    need(tax_year in THRESHOLDS, "The Schedule D Tax Worksheet is built for 2024 and 2025.")
+    for v in (line1, line2, line3, line4, line7, line11, line35_schedule_d_19):
+        need(type(v) is int and v >= 0, "Exact integer cents, zero or more, required.")
+    need(type(has_28_rate_gain) is bool, "has_28_rate_gain must be True or False.")
+    need(line1 > 0, "Line 1 is zero or less; no Schedule D Tax Worksheet.")
+    line15_top, line19_top, line26_top = THRESHOLDS[tax_year]
+    l = {1: line1, 2: line2, 3: line3, 4: line4}
+    l[5] = max(0, l[3] - l[4])
+    l[6] = max(0, l[2] - l[5])
+    l[7] = line7
+    l[8] = min(l[3], l[4])
+    l[9] = max(0, l[7] - l[8])
+    l[11] = line11
+    out = _from_line10(l, 1 if has_28_rate_gain else 0, line35_schedule_d_19, status, tax_year, 0,
+                       line15_top, line19_top, line26_top)
+    c = {k: int(round(float(v) * 100)) for k, v in out[1]["line_candidates"].items()}
+    taxed = sum(c.get(k, 0) for k in ("21", "22", "30", "33", "39", "42"))
+    need(taxed <= line1, "The Schedule D Tax Worksheet's rate amounts (lines 21, 22, 30, 33, 39 and 42) add up to more "
+         "than line 1: the line 35 amount the instructions name (all Schedule D line 19 amounts) is more than the "
+         "unrecaptured section 1250 gain included on line 1. Figure this tax by hand.")
+    return out
+

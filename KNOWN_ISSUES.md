@@ -1057,8 +1057,14 @@ Worksheet 1-1 and the $500 qualified disaster rule. Sections B and C (business p
 the later-year reimbursement rules and the Form 6251 interplay are not built.
 
 V1-8615. **Form 8615 (2025) built** (`taxora/form8615_kiddie_tax.py`), lines 1-18, taxes taken from the reviewed 2025 tax table via
-`individual_regular_tax.ordinary_tax`. The QDCGT / Schedule D Tax Worksheet / Schedule J routes, itemizing children, Form 2555 and
-the line 1 unearned income worksheet are refused or entered.
+`individual_regular_tax.ordinary_tax`. The QDCGT route, itemizing children and the line 1 worksheets were built later (see P1).
+The Schedule D Tax Worksheet route is built too (2026-12-24, 4 tests: `sdtw`; i8615 2025 "Using the Schedule D Tax Worksheet
+for line 9 tax" and "for line 15 tax", Worksheets 1 and 2 for line 11, the child's own worksheet on line 17; wired through
+`kiddie_tax['sdtw']` with the child's Schedule D amounts from the return). One case is refused: a child's unrecaptured
+section 1250 gain, because the printed line 35 instruction (the smaller of line 9 or all Schedule D line 19 amounts) then
+counts the part of the child's gain that isn't on line 8 at 25% as well (the worksheet's rate amounts add up to more than
+line 1); *how to fix:* confirm the intended line 35 amount with the IRS or a preparer. Still refused: the Schedule J
+routes, a Form 4952 election on the child's return, and Form 2555.
 
 V1-2210. **Form 2210 (2025) built** (`taxora/form2210_underpayment.py`): Part I lines 1-9, Part III Section A lines 10-18 and the Section B
 penalty worksheet at 7% (all four 2025 rate periods), reproducing the instructions' Example 3 underpayments. Added 2026-12-24 (4 tests): box B (the requested waiver

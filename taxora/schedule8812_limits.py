@@ -103,7 +103,7 @@ def _line21(ss_medicare_withheld, additional_medicare_or_rrta, amt_rrta_workshee
               "With the Additional Medicare Tax and RRTA Tax Worksheet, enter the withholding there, not as ss_medicare_withheld.")
         return additional_medicare_rrta_worksheet(amt_rrta_worksheet)
     _need(amt_rrta_worksheet is None, "amt_rrta_worksheet applies only with additional_medicare_or_rrta.")
-    return cents(ss_medicare_withheld), None
+    return None, None       # read (as before) only when Part II-B / line 7 is reached
 
 
 def credit_limit_worksheet_b(*, line12_8812, ctc_children, earned_income, ss_medicare_withheld,
@@ -126,7 +126,7 @@ def credit_limit_worksheet_b(*, line12_8812, ctc_children, earned_income, ss_med
     # Line 6: Yes ($5,100 or more) goes to line 7 when line 5 is less than line 1; No goes to line 7 only for a
     # bona fide resident of Puerto Rico whose line 5 is less than line 1.
     if (l["2"] >= THREE_CHILD_ACTC or puerto_rico_resident) and l["5"] < l["1"]:
-        l["7"] = line7
+        l["7"] = line7 if line7 is not None else cents(ss_medicare_withheld)
         l["8"] = sum(cents(x) for x in (schedule1_line15, schedule2_5, schedule2_6, schedule2_13))
         l["9"] = l["7"] + l["8"]
         l["10"] = cents(form1040_27a) + cents(schedule3_11)
@@ -292,7 +292,7 @@ def schedule8812(*, filing_status, form1040_line11, ctc_children, other_dependen
     else:
         part_b = puerto_rico_resident
     if part_b:
-        l["21"] = line21
+        l["21"] = line21 if line21 is not None else cents(ss_medicare_withheld)
         l["22"] = sum(cents(x) for x in (schedule1_line15, schedule2_5, schedule2_6, schedule2_13))
         l["23"] = l["21"] + l["22"]
         l["24"] = cents(form1040_27a) + cents(schedule3_11)
