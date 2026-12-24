@@ -1,5 +1,5 @@
 {
-  "note": "Kansas DOR 2025 Form K-40 sources fetched 2026-12-22.",
+  "note": "Kansas DOR 2025 Form K-40 sources fetched 2026-12-22. K-41 2025 form and instructions fetched 2026-12-24.",
   "files": [
     {
       "file": "k-4025.pdf",
@@ -78,6 +78,18 @@
       "url": "https://www.ksrevenue.gov/pdf/k-40hbook25.pdf",
       "bytes": 1935873,
       "sha256": "c7eb88fe93939b48e75ac06aa251197d1a413bf8cede0a3d1849fd3976813fd8"
+    },
+    {
+      "file": "k-4125.pdf",
+      "url": "https://www.ksrevenue.gov/pdf/k-4125.pdf",
+      "bytes": 321508,
+      "sha256": "c2bb78a8c5ba42ef97015e18a04a63e28296543e54be421170b2d2420ec6f77f"
+    },
+    {
+      "file": "k-41inst25.pdf",
+      "url": "https://www.ksrevenue.gov/pdf/k-41inst25.pdf",
+      "bytes": 1435073,
+      "sha256": "97e89e2580e077c2a1487ea07b0f68d2f6cab7b510cb895c26c6c0c309575484"
     }
   ]
 }
