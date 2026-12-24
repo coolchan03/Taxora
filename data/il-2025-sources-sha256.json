@@ -108,6 +108,18 @@
       "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-schedule-il-e-eic-instr.pdf",
       "sha256": "c680ec2e0f158c3088d2ab1a20a5af6537299b3d642594859fc484e52a98c6e8",
       "bytes": 278734
+    },
+    {
+      "file": "il-1041.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/business/fiduciary/il-1041.pdf",
+      "bytes": 354909,
+      "sha256": "1bbb73f9129e0f52842ab7802ffaa9b0941d39107abdd5e1e07a54a0639e212e"
+    },
+    {
+      "file": "il-1041-instr.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/business/fiduciary/il-1041-instr.pdf",
+      "bytes": 513057,
+      "sha256": "0584d46922fc0cc3fc560b75ec598af38b8d3b33119abc7af21df519d270a42a"
     }
   ]
 }

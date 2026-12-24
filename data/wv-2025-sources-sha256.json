@@ -36,6 +36,18 @@
       "url": "https://tax.wv.gov/Documents/PTE/2025/pte100.instructions.2025.pdf",
       "bytes": 309326,
       "sha256": "83107f7f97d878edf9fbabf4e8b8e4b6b85ef1cde3ceae24d80447291e9e555c"
+    },
+    {
+      "file": "it141.2025.pdf",
+      "url": "https://tax.wv.gov/Documents/PIT/2025/it141.2025.pdf",
+      "bytes": 482093,
+      "sha256": "2ef257aefffae1c84a4980057da2d8675c415e511c5dbb38bafc27c1bf25ed97"
+    },
+    {
+      "file": "it141.instructions.2025.pdf",
+      "url": "https://tax.wv.gov/Documents/PIT/2025/it141.instructions.2025.pdf",
+      "bytes": 254191,
+      "sha256": "504b3c94c1b34db72330f868ab06bbb4a3ec28c2fed08170a1f5ecd477f562d9"
     }
   ]
 }
