@@ -1,4 +1,8 @@
-"""Form 1040 core for tax years 2018-2023: Form 1040, Schedules 1-3, B, C, SE and the tax.
+"""Form 1040 core for tax years 2017-2023: Form 1040, Schedules 1-3, B, C, SE and the tax.
+
+2017 has no numbered schedules (its lines are all on Form 1040) and still has the personal exemption:
+`form1040(2017, ..., exemptions=N)` figures line 42 with the Deduction for Exemptions Worksheet. A 2017
+itemized deduction is Schedule A line 29 after the overall limitation, entered by the caller.
 
 All year values and line layouts live in taxora/prior_years/yYYYY.py, each transcribed from
 that year's own IRS PDFs (pinned in data/irs-2018-2023-pdf-sha256.json). Nothing here
@@ -11,13 +15,14 @@ line amounts. The result is never a complete return.
 from __future__ import annotations
 
 import importlib
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_HALF_UP
 
-from . import y2023, y2022, y2021, y2020, y2019, y2018
+from . import y2023, y2022, y2021, y2020, y2019, y2018, y2017
 
 D = Decimal
 ZERO = D("0.00")
-YEAR_DATA = {2023: y2023.DATA, 2022: y2022.DATA, 2021: y2021.DATA, 2020: y2020.DATA, 2019: y2019.DATA, 2018: y2018.DATA}
+YEAR_DATA = {2023: y2023.DATA, 2022: y2022.DATA, 2021: y2021.DATA, 2020: y2020.DATA, 2019: y2019.DATA, 2018: y2018.DATA,
+             2017: y2017.DATA}
 YEARS = tuple(sorted(YEAR_DATA))
 STATUSES = ("single", "mfj", "mfs", "hoh", "qss")
 
@@ -114,6 +119,24 @@ def tax(year, status, taxable_income):
         if income > over or (income == 100000 and over == 100000):
             return cents(income * D(rate) / 100 - D(subtract))
     raise PriorYearError("Taxable income is outside the worksheet.")
+
+
+def exemption_deduction(year, status, line38, count):
+    """Deduction for Exemptions Worksheet (2017 i1040gi, line 42)."""
+    ex = data_for(year).get("exemptions")
+    if ex is None:
+        raise PriorYearError(f"{year} has no personal exemption.")
+    status = _status(status)
+    line2 = ex["amount"] * count
+    line3 = money(line38, signed=True, what="Form 1040 line 38")
+    if line3 <= ex["threshold"][status]:
+        return cents(line2)
+    line5 = line3 - ex["threshold"][status]
+    if line5 > ex["range"][status]:
+        return ZERO
+    line6 = (line5 / ex["step"][status]).to_integral_value(rounding=ROUND_CEILING)
+    line8 = cents(line2 * line6 * D("0.02"))
+    return cents(line2 - line8)
 
 
 def qualified_dividends_tax(year, status, taxable_income, qualified_dividends, net_capital_gain):
@@ -254,7 +277,7 @@ def schedule_se(year, *, line_1a="0", line_1b="0", line_2="0", line_5a="0", line
 def form1040(year, status, *, lines=None, schedules=None, schedule_b_result=None, schedule_c_results=(),
              schedule_se_results=(), boxes=0, dependent=False, earned_income="0",
              spouse_itemizes_or_dual_status=False, itemized_deductions=None, schedule_d=None,
-             form8615_not_required=None, unemployment_exclusion_reviewed=False):
+             form8615_not_required=None, unemployment_exclusion_reviewed=False, exemptions=None):
     """Assemble Form 1040 and its schedules.
 
     `lines` holds entered Form 1040 lines and `schedules` {number: {line: amount}}, both with that
@@ -281,9 +304,18 @@ def form1040(year, status, *, lines=None, schedules=None, schedule_b_result=None
     if schedule_b_result:
         for role, key in (("interest", "4"), ("dividends", "6")):
             feed(lines, roles[role], schedule_b_result[key], "Schedule B")
+    def target_of(number):
+        return lines if number is None else schedules.setdefault(number, {})
+
+    ex = data.get("exemptions")
+    if (ex is None) != (exemptions is None):
+        raise PriorYearError(f"{year}: give the number of exemptions (Form 1040 line 6d) for a year with a "
+                             "personal exemption, and only then.")
+    if ex is not None and (type(exemptions) is not int or not 0 <= exemptions <= 99):
+        raise PriorYearError("The number of exemptions is a whole number from 0 to 99.")
     if schedule_c_results:
         number, key = roles["business_income"]
-        feed(schedules.setdefault(number, {}), key,
+        feed(target_of(number), key,
              sum((c["31"] for c in schedule_c_results), ZERO), "Schedule C")
         farm_free = sum((c["31"] for c in schedule_c_results), ZERO)
         if cents(farm_free * D("0.9235")) >= 400 and not schedule_se_results:
@@ -291,7 +323,7 @@ def form1040(year, status, *, lines=None, schedules=None, schedule_b_result=None
     if schedule_se_results:
         for role, key, source in (("se_tax", "12", "Schedule SE line 12"), ("se_half", "13", "Schedule SE line 13")):
             number, target = roles[role]
-            feed(schedules.setdefault(number, {}), target,
+            feed(target_of(number), target,
                  sum((s[key] for s in schedule_se_results), ZERO), source)
     if data.get("unemployment_exclusion") and not unemployment_exclusion_reviewed:
         if money(schedules.get(1, {}).get("7", 0), what="unemployment") > 0:
@@ -311,6 +343,8 @@ def form1040(year, status, *, lines=None, schedules=None, schedule_b_result=None
     spec = data["form1040"]
     computed = {name for name, *_ in spec["before_deduction"] + spec["before_tax"] + spec["after_tax"]}
     computed |= {roles["deduction"], roles["tax"]}
+    if ex is not None:
+        computed.add(ex["line"])
     carried = {target for _, _, target in data["carry"]}
     for key in list(lines):
         if key not in carried and (key in computed or key not in spec["entry"]):
@@ -335,6 +369,8 @@ def form1040(year, status, *, lines=None, schedules=None, schedule_b_result=None
                                   spouse_itemizes_or_dual_status=spouse_itemizes_or_dual_status)
     lines[roles["deduction"]] = (standard if itemized_deductions is None
                                  else money(itemized_deductions, what="itemized deductions"))
+    if ex is not None:
+        lines[ex["line"]] = exemption_deduction(year, status, lines[spec["before_deduction"][-1][0]], exemptions)
     total(spec["before_tax"])
     if dependent and form8615_not_required is not True:
         lines_note = "A dependent may need Form 8615 (not built for this year); confirm form8615_not_required."

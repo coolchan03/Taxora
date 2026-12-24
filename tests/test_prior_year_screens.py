@@ -1,4 +1,4 @@
-"""Entry screens for 2018-2023: every engine line has a printed caption, and typed text gives the engine's own figures."""
+"""Entry screens for 2017-2023: every engine line has a printed caption, and typed text gives the engine's own figures."""
 import pytest
 
 from taxora.prior_years import engine, screens
@@ -19,15 +19,17 @@ def test_every_line_is_captioned_and_offered_once(year):
 
 @pytest.mark.parametrize("year", engine.YEARS)
 def test_typed_text_matches_the_engine(year):
-    wages = "1a" if "1a" in screens.entry_lines(year)["1040"] else "1"
+    lines = screens.entry_lines(year)["1040"]
+    wages = "1a" if "1a" in lines else ("7" if year == 2017 else "1")
+    ex = {"exemptions": 1} if engine.data_for(year).get("exemptions") else {}
     got = screens.run(year, "single", {
-        "facts": {"boxes": "1"}, "1040": {wages: " 50,000 ", "2a": ""},
+        "facts": {"boxes": "1", **({"exemptions": "1"} if ex else {})}, "1040": {wages: " 50,000 ", "2a": ""},
         "interest": [{"payer": "Sample Bank", "amount": "100"}, {}],
         "sc": [{"1": "10000", "8": "500", "other_expenses": "500"}], "se": [{"line_2": "9000"}]})
     want = engine.form1040(year, "single", lines={wages: "50000"}, boxes=1,
                            schedule_b_result=engine.schedule_b(year, [("Sample Bank", "100")], []),
                            schedule_c_results=[engine.schedule_c(year, {"1": "10000", "8": "500"}, other_expenses=[("x", "500")])],
-                           schedule_se_results=[engine.schedule_se(year, line_2="9000")])
+                           schedule_se_results=[engine.schedule_se(year, line_2="9000")], **ex)
     assert got["lines"] == want["lines"] and got["schedules"] == want["schedules"]
 
 

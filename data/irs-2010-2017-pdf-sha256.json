@@ -1,0 +1,54 @@
+{
+ "note": "SHA-256 of official IRS PDFs downloaded from irs.gov/pub/irs-prior on 2026-12-24 (Form 1040 core set, tax years 2010-2017). PDFs are not committed.",
+ "archive": "https://www.irs.gov/pub/irs-prior/",
+ "files": [
+  {
+   "file": "f1040--2017.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f1040--2017.pdf",
+   "bytes": 186643,
+   "sha256": "99c2016fee2fbd76ff2ae10d0bcb09c6116ae6012166202ddf83cd230ba6e3d8"
+  },
+  {
+   "file": "i1040gi--2017.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i1040gi--2017.pdf",
+   "bytes": 3144468,
+   "sha256": "cf71d932957ad0495c601a8fc2a60a745ed8169a42a2280a72e5f05ea997d092"
+  },
+  {
+   "file": "f1040sb--2017.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f1040sb--2017.pdf",
+   "bytes": 75864,
+   "sha256": "9fc49291b0653b54c12e5f2611346c7d2baaf4b0402fc152c8f5a4f376c0bfc0"
+  },
+  {
+   "file": "f1040sc--2017.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f1040sc--2017.pdf",
+   "bytes": 118455,
+   "sha256": "26dfebf2850cb8ffb4d436c4e951ddba5b81c9a71fd056bd84bfb876d50140e4"
+  },
+  {
+   "file": "f1040sse--2017.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f1040sse--2017.pdf",
+   "bytes": 158667,
+   "sha256": "aefe3565f69e47ccea2beaca0822a0c3cbd3b83bc9c48f326c4c54369fe24180"
+  },
+  {
+   "file": "i1040sb--2017.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i1040sb--2017.pdf",
+   "bytes": 206347,
+   "sha256": "f81f8c29f1216a0e2260658ce95271cf56b472b5ee3b59c075f61fbce978a75a"
+  },
+  {
+   "file": "i1040sc--2017.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i1040sc--2017.pdf",
+   "bytes": 444831,
+   "sha256": "08b225c5957916eaaf98905baf3b1352a1f5a237f6770993312c44a616b05061"
+  },
+  {
+   "file": "i1040sse--2017.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i1040sse--2017.pdf",
+   "bytes": 245692,
+   "sha256": "743c50d98b44468a9cb408d950e045aea441cc6cbb5e8ce521ab8f68f7e68011"
+  }
+ ]
+}

@@ -2341,3 +2341,13 @@ Where to pick up:
   for 2025 (nothing inside these forms is computed). CHANGED TESTS: tests/test_unsupported_forms_2025.py now
   checks the revisions and the absence of the warning; tests/test_unverified_print_warning.py runs the
   warning machinery with sample entries.
+- Checklist 1.6, tax year 2017 Form 1040 core (new taxora/prior_years/y2017.py and table_2017.py, pins in
+  data/irs-2010-2017-pdf-sha256.json): every 2017 line is on Form 1040 (no numbered schedules), with Schedules
+  B, C and SE through the shared engine and the line 42 Deduction for Exemptions Worksheet (new
+  `engine.exemption_deduction`, `form1040(..., exemptions=N)`). The Tax Table is built by the new
+  scripts/build_early_tax_tables.py with pdftotext and every row is checked against the same PDF's Tax Rate
+  Schedules at the row midpoint (all 2,062 rows match). Captions for the 2017 entry screen were read by
+  scripts/build_prior_captions.py (now takes years), with 2017 Schedule C and four Form 1040 captions typed
+  from the PDF. Form 8978 line 6 now also covers 2017. Hand-checked tests in tests/test_prior_years_2017.py.
+  CHANGED TESTS: tests/test_prior_years_2023.py and tests/test_form8978_tax.py used 2017 as the unsupported
+  year; they now use 2016. tests/test_prior_year_screens.py passes the exemption count for 2017.

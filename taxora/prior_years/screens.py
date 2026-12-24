@@ -1,4 +1,4 @@
-"""Entry screens for the 2018-2023 Form 1040 core, shared by any user interface.
+"""Entry screens for the 2017-2023 Form 1040 core, shared by any user interface.
 
 Only lines the engine takes are offered, with that year's own printed line numbers and captions
 (data/prior_year_captions.json, read from the pinned IRS PDFs). `run` turns the typed text into the engine's arguments;
@@ -54,7 +54,8 @@ def total_lines(year):
 
 def name_taxable_amounts(captions):
     """Form 1040 prints "Taxable amount" on several lines; say which income each belongs to."""
-    before = {b: a for a, b in (("4a", "4b"), ("5a", "5b"), ("6a", "6b"), ("4c", "4d"))}
+    before = {b: a for a, b in (("4a", "4b"), ("5a", "5b"), ("6a", "6b"), ("4c", "4d"),
+                                ("15a", "15b"), ("16a", "16b"), ("20a", "20b"))}
     return {k: f"{captions[before[k]]}: taxable amount" if v == "Taxable amount" and before.get(k) in captions else v
             for k, v in captions.items()}
 
@@ -88,6 +89,8 @@ def sections(year):
              _field("itemized_deductions", "Schedule A total itemized deductions", help="Leave blank for the standard deduction."),
              _field("net_capital_gain", "Schedule D: the smaller of lines 15 and 16, not below zero", help="Leave blank when no Schedule D is filed."),
              _field("no_line_18_19", "Schedule D lines 18 and 19 are both zero", "check")]
+    if data.get("exemptions"):
+        facts.insert(0, _field("exemptions", "Number of exemptions claimed (Form 1040 line 6d)", "text"))
     if data.get("unemployment_exclusion"):
         facts.append(_field("unemployment_exclusion", "Unemployment compensation: the exclusion was reviewed and figured", "check"))
     out = [{"key": "facts", "title": "Deductions and filing facts", "fields": facts, "item": None}]
@@ -141,6 +144,11 @@ def run(year, status, values):
         else:
             single[key] = rows[0]
     facts, extra = single.get("facts", {}), {}
+    if engine.data_for(year).get("exemptions"):
+        count = facts.get("exemptions", "")
+        if not count.isdigit():
+            raise engine.PriorYearError(f"{year}: enter the number of exemptions (Form 1040 line 6d) as a whole number.")
+        extra["exemptions"] = int(count)
     if "itemized_deductions" in facts:
         extra["itemized_deductions"] = facts["itemized_deductions"]
     if "net_capital_gain" in facts:
