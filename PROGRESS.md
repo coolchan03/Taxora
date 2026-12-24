@@ -2279,3 +2279,7 @@ Where to pick up:
   lines 47-51 are 8% over 366 days, line 53 7% over 365, lines 55-63 the reviewed later-quarter rates. Pinned
   f8804sa--2024 and i8804sa--2024. Hand-checked 2024 tests in tests/test_form8804_schedule_a.py (124.59 and
   176.89). CHANGED TEST: tests/test_form8804_schedule_a_part4.py refused tax_year 2024; it now refuses 2023.
+- Fix: a 2024 Form 1120-S with sources.form_4562 was figured with the 2025 Form 4562 rules (section 179 limits,
+  special allowance, listed property limits). form1120s_sources.apply now takes tax_year and passes it to
+  corporate_4562.prepare and part_v_for_return. 2024 test in tests/test_form1120s_sources.py (4,143.50, and
+  13,743.50 with a 2023 sedan in Part V).

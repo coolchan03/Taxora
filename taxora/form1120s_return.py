@@ -232,7 +232,7 @@ def build(q, *, tax_year=2025):
     sources = {}
     if "sources" in q:
         try:
-            page1_inputs, sources = form1120s_sources.apply(page1_inputs, q["sources"])
+            page1_inputs, sources = form1120s_sources.apply(page1_inputs, q["sources"], tax_year=tax_year)
         except (TypeError, ValueError) as exc:
             raise guided("Form 1120-S", "supporting forms",
                 f"Form 1120-S supporting forms: {exc}",

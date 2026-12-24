@@ -6,6 +6,7 @@ import unittest
 from decimal import Decimal as D
 
 from taxora import form1120s_sources
+from taxora.diagnostics import DiagnosticError
 from taxora.form1125e import compute as form1125e, total_receipts_1120s
 from taxora.individual_payroll import WorkpaperError
 from tests.test_form1120s_return import ats5, rebuild
@@ -59,6 +60,21 @@ class Sources(unittest.TestCase):
         page, detail = form1120s_sources.apply({}, {"form_4562": FORM_4562})
         self.assertEqual(page["depreciation"], "4143.50")
         self.assertEqual((detail["form_4562"]["12"], detail["form_4562"]["22"]), (D("5000.00"), D("9143.50")))
+
+    def test_4562_for_2024(self):
+        # The same assets placed in service in 2024: first-year 20% and 14.29% again, so page 1 line 14 is
+        # 4,143.50 for 2024 (2024 section 179 limits). A 2023 sedan in its second 2024 year adds Part V
+        # line 28 of 9,600 (32% x 30,000, under the 2024 $19,500 limit): line 14 = 13,743.50.
+        from tests.test_year_2024_depreciation import later
+        given = {**FORM_4562, "assets": [dict(a, placed=a["placed"].replace("2025", "2024")) for a in FORM_4562["assets"]]}
+        page, _ = form1120s_sources.apply({}, {"form_4562": given}, tax_year=2024)
+        self.assertEqual(page["depreciation"], "4143.50")
+        page, detail = form1120s_sources.apply({}, {"form_4562": dict(given, listed_property={"placed_earlier": [later()]})},
+                                               tax_year=2024)
+        self.assertEqual((detail["form_4562"]["21"], page["depreciation"]), (D("9600.00"), "13743.50"))
+        # Figured as 2025 instead, the 2024 assets would be prior-year assets, which need their convention.
+        with self.assertRaisesRegex(DiagnosticError, "convention"):
+            form1120s_sources.apply({}, {"form_4562": given})
 
     def test_4562_listed_property_line21(self):
         # Part V: a van placed in service in 2025, 100,000 cost at 60% business use, line 28 7,320.00
