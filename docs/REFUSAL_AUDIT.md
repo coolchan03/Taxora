@@ -23,10 +23,10 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names a form only | 685 | 768 | +83 |
 | - names no location | 1,235 | 2,869 | +1634 |
 | - message not readable (dynamic) | 10 | 17 | +7 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,806 | +2667 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,807 | +2668 |
 | Other custom `*Error` classes | 2,247 | 1,114 | -1133 |
 | Plain messages with a fix hint | 465 | 534 | +69 |
-| All refusal sites | 4,850 | 8,364 | +3514 |
+| All refusal sites | 4,850 | 8,365 | +3515 |
 
 Modules scanned: **778**. Modules with at least one refusal: **743**. Modules with plain refusals and no structured diagnostic yet: **449**. Modules that import `diagnostics`: **122**.
 
@@ -34,7 +34,7 @@ Modules scanned: **778**. Modules with at least one refusal: **743**. Modules wi
 
 | Module | Total | Structured | Form + line | Form only | No location | Dynamic | Custom `*Error` | Fix hint |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `form1065_return.py` | 136 | 135 | 0 | 0 | 1 | 0 | 0 | 0 |
+| `form1065_return.py` | 137 | 136 | 0 | 0 | 1 | 0 | 0 | 0 |
 | `partnership_workpapers.py` | 104 | 104 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1120s_return.py` | 89 | 78 | 0 | 0 | 11 | 0 | 0 | 2 |
 | `hoa_passive_8810.py` | 88 | 88 | 0 | 0 | 0 | 0 | 0 | 0 |

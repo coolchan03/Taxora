@@ -263,6 +263,9 @@ class SimplePartnershipReturn(unittest.TestCase):
         q["other_deductions"][1]["amount"] = "18000.00"
         self.assertIn("Schedule K line 12 (section 179 deduction) needs the Form 4562 that elects it.",
                       build(q)["open_items"])
+        q["depreciation"] = {"form4562_required": False}
+        with self.assertRaisesRegex(WorkpaperError, "Form 4562 is required"):
+            build(q)
 
     def test_other_deductions_statement(self):
         q = return_input()

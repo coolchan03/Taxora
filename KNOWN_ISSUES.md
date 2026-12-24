@@ -157,8 +157,8 @@ from that text with tests.
 15. **"Form 4562 not required" for line 16a** is the preparer's reviewed answer. Since
     2026-12-24 it can be backed by the 2025 i4562 Who Must File items (`depreciation.who_must_file`,
     five yes/no answers; any yes refuses "not required"). The plain `{"form4562_required": false}`
-    is still taken as a reviewed answer, so nothing yet checks it against the return's own
-    figures (for example a Schedule K line 12 section 179 amount).
+    is still taken as a reviewed answer; the one figure the return checks it against is Schedule K
+    line 12 (a section 179 deduction makes the form required).
 
 ## Refused instead of computed
 

@@ -1490,6 +1490,10 @@ def build(q, *, tax_year=2025):
                 "Correct the section179 entries in the depreciation form4562 workpaper or the line 12 source so "
                 "both amounts are equal.")
     elif k_values["12"] != ZERO:
+        if (q.get("depreciation") or {}).get("form4562_required") is False:
+            raise guided("Form 4562", "Who Must File",
+                "Schedule K line 12 has a section 179 deduction, so Form 4562 is required (i4562 Who Must File).",
+                "Give depreciation as form4562_required true with the form4562 workpaper that elects section 179.")
         open_items.append("Schedule K line 12 (section 179 deduction) needs the Form 4562 that elects it.")
     # Form 4797 (2025) line 7: "Partnerships and S corporations. Report the gain or (loss) following
     # the instructions for Form 1065, Schedule K, line 10".
