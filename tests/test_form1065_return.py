@@ -433,6 +433,50 @@ def k1_parts():
             "items_m_n": {p: {"M": False, "N": {"beginning": "0", "ending": "0"}} for p in ("A", "B")}}
 
 
+class ItemMAndBox20X(unittest.TestCase):
+    # 2025 i1065 Item M (built-in gain or loss statement) and box 20 code X (payment obligations, item K3).
+    def test_item_m_statement(self):
+        q = return_input()
+        q["k1_parts"] = k1_parts()
+        q["k1_parts"]["items_m_n"]["A"]["M"] = True
+        self.assertTrue(any(i.startswith("Item M is Yes for A") for i in build(q)["open_items"]))
+        q["k1_parts"]["item_m_statements"] = {"A": [
+            {"date_contributed": "2025-03-01", "description": "Warehouse", "fair_market_value": "90000",
+             "adjusted_tax_basis": "60000"},
+            {"date_contributed": "2025-05-01", "count": 12, "total_built_in_gain": "4000",
+             "total_built_in_loss": "1500"}]}
+        out = build(q)
+        self.assertFalse(any(i.startswith("Item M") for i in out["open_items"]))
+        rows = out["forms"]["k1_parts"]["item_m_statements"]["A"]
+        self.assertEqual(rows[0]["built_in_gain_loss"], "30000.00")
+        self.assertEqual((rows[1]["total_built_in_gain"], rows[1]["total_built_in_loss"]), ("4000.00", "1500.00"))
+        for bad in ({"B": [rows[0]]},                                       # B answered item M No
+                    {"A": [{"date_contributed": "2024-12-31", "description": "Land", "fair_market_value": "1",
+                            "adjusted_tax_basis": "0"}]},
+                    {"A": [{"date_contributed": "2025-05-01", "count": 10, "total_built_in_gain": "1",
+                            "total_built_in_loss": "0"}]}):
+            q["k1_parts"]["item_m_statements"] = bad
+            with self.subTest(bad=bad), self.assertRaises(WorkpaperError):
+                build(q)
+
+    def test_box_20_code_x(self):
+        q = return_input()
+        q["k1_parts"] = k1_parts()
+        q["k1_parts"]["partners"][0]["guaranteed_liabilities"] = True
+        self.assertTrue(any(i.startswith("Item K3 is checked for A") for i in build(q)["open_items"]))
+        # The instructions' Example 1: a $500 guarantee and a related person's $1,000 guarantee: 1,500.
+        q["k1_parts"]["box_20x_statements"] = {"A": [
+            {"obligation": "Guarantee of PS Liability 1", "obligor": "partner", "ending_balance": "500"},
+            {"obligation": "Guarantee of PS Liability 2", "obligor": "related_person", "ending_balance": "1000"}]}
+        out = build(q)
+        self.assertFalse(any(i.startswith("Item K3") for i in out["open_items"]))
+        x = out["forms"]["k1_parts"]["box_20x_statements"]["A"]
+        self.assertEqual((x["code"], x["amount"], x["aggregate_ending_balance"]), ("X*", "STMT", "1500.00"))
+        q["k1_parts"]["box_20x_statements"] = {"B": x["obligations"]}       # B's item K3 isn't checked
+        with self.assertRaises(WorkpaperError):
+            build(q)
+
+
 class PartnershipRepresentative(unittest.TestCase):
     def test_missing_designation_is_open(self):
         q = return_input()

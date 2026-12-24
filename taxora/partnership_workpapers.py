@@ -116,6 +116,11 @@ SPECIAL_704C_SCOPE=tuple(x for x in SCOPE if x!="no_special_allocations_704c_743
 VARYING_704C_SCOPE=tuple(x for x in VARYING_SCOPE if x!="no_special_allocations_704c_743b_or_ptp")+(
        "section_704c_traditional_method_per_agreement_reviewed","section_704c_properties_complete",
        "no_special_allocations_743b_or_ptp_items","section_704c_book_items_prorated_by_day_like_other_items")
+INTERIM_704C_SCOPE=tuple(x for x in INTERIM_SCOPE if x!="no_special_allocations_704c_743b_or_ptp")+(
+       "section_704c_traditional_method_per_agreement_reviewed","section_704c_properties_complete",
+       "no_special_allocations_743b_or_ptp_items",
+       "section_704c_book_and_tax_depreciation_split_by_segment_from_closed_books")
+SECTION_704C_SEGMENT=("start","book_depreciation","tax_depreciation")
 VARYING_SPECIAL_704C_SCOPE=tuple(x for x in VARYING_SPECIAL_SCOPE if x!="no_704c_743b_or_ptp_items")+(
        "section_704c_traditional_method_per_agreement_reviewed","section_704c_properties_complete",
        "no_743b_or_ptp_items","section_704c_book_items_prorated_by_day_like_other_items",
@@ -706,6 +711,67 @@ def _section_704c(q,owners,units,page1_tax_depreciation,box1=0,special_units=Non
             "Correct the property tax depreciation or page 1 tax depreciation so it does not exceed page 1.")
     return pool,shares,evidence
 
+def _interim_704c(q,owners,k,page1_tax_depreciation,allocations):
+    """Section 704(c) traditional, curative or remedial method under the interim closing method.
+
+    Each segment's items come from its own closed books (Treas. Reg. 1.706-4(c)), so the
+    property's book and tax depreciation are split by segment (reviewed, from those books). A
+    noncontributing partner's book share is its share of each segment's book depreciation by
+    that segment's units; the segment items already carry the property's tax depreciation in
+    box 1 by units, so that is taken back out by the same units and the 704(c) shares put in.
+    A sale is refused here: its gain belongs to one segment and isn't built."""
+    from math import lcm
+    segs=q["segments"];props=[];splits=[]
+    for it in rows(q["section_704c_properties"],100):
+        if type(it) is not dict or "segment_depreciation" not in it:
+            raise guided("Form 1065", "Section 704(c) property",
+                "Under interim closing each section 704(c) property needs its depreciation split by segment.",
+                "Add segment_depreciation: one {start, book_depreciation, tax_depreciation} per segment, in order.")
+        if it.get("sale") is not None:
+            raise guided("Form 1065", "Section 704(c) property",
+                "A sale of a section 704(c) property under interim closing is not built.",
+                "Figure the sale outside the package.")
+        split=it["segment_depreciation"]
+        if type(split) is not list or len(split)!=len(segs):
+            raise guided("Form 1065", "Section 704(c) property",
+                "Give the property's depreciation for each segment, in order.",
+                "Supply segment_depreciation with one entry per segment, in segment order.")
+        book=[];tax=[]
+        for row,seg in zip(split,segs):
+            shape(row,SECTION_704C_SEGMENT)
+            if row["start"]!=seg["start"]:
+                raise guided("Form 1065", "Section 704(c) property",
+                    "Give the property's depreciation for each segment, in order.",
+                    "Match each entry's start to its segment's start, in order.")
+            if it.get("contributor") not in seg["holdings"]:
+                raise guided("Form 1065", "Section 704(c) property",
+                    "A section 704(c) contributor must hold an interest in every segment here; "
+                    "a transfer of the contributor's interest is not built.",
+                    "Figure a transfer of the contributor's interest outside the package.")
+            book.append(cents(row["book_depreciation"]));tax.append(cents(row["tax_depreciation"]))
+        if sum(book)!=cents(it.get("book_depreciation")) or sum(tax)!=cents(it.get("tax_depreciation")):
+            raise guided("Form 1065", "Section 704(c) property",
+                "The segments' depreciation must add up to the property's book and tax depreciation.",
+                "Correct segment_depreciation so each column adds up to the property's totals.")
+        props.append({k2:v for k2,v in it.items() if k2!="segment_depreciation"});splits.append((book,tax))
+    seg_weights=[{o:Fraction(u,s["total_units"]) for o,u in s["holdings"].items()} for s in segs]
+    total_book=sum(sum(b) for b,_ in splits)
+    if total_book:
+        share={o:sum((Fraction(b[i])*w.get(o,0) for b,_ in splits for i,w in enumerate(seg_weights)),Fraction(0))
+               /total_book for o in owners}
+    else:
+        share={o:sum((w.get(o,0) for w in seg_weights),Fraction(0))/len(seg_weights) for o in owners}
+    d=lcm(*(x.denominator for x in share.values()))
+    c_units={o:int(x*d) for o,x in share.items()}
+    view=dict(q);view["section_704c_properties"]=props
+    _,c_shares,c_evidence=_section_704c(view,owners,c_units,page1_tax_depreciation,k["1"],{})
+    for _,tax in splits:
+        for amount,w in zip(tax,seg_weights):
+            for o,v in _allocate(amount,w).items():allocations["1"][o]=allocations["1"].get(o,0)+v
+    for n,per in c_shares.items():
+        for o,v in per.items():allocations[n][o]=allocations[n].get(o,0)+v
+    return c_evidence
+
 def _with_property(scope,prop):
     return tuple(PROPERTY_SCOPE_KEY if prop and x=="cash_only_nonliquidating_transactions" else x for x in scope)
 
@@ -770,14 +836,19 @@ def allocate(q,h):
     elif interim:
         extraordinary="extraordinary_items" in q
         special="special_allocations" in q
+        sec704c="section_704c_properties" in q
+        if sec704c and (special or extraordinary):
+            raise guided("Form 1065", "Section 704(c) property",
+                "Section 704(c) property under interim closing is built without special allocations or extraordinary items.",
+                "Remove the special allocations and extraordinary items, or figure this case outside the package.")
         if special and extraordinary:
             raise guided("Form 1065", "Special allocations",
                 "Special allocations together with extraordinary items are not built.",
                 "Remove the special allocations or the extraordinary items, or figure the combination outside the package.")
         _validate(q,INTERIM_SCHEMA,INTERIM_ROOT+(("extraordinary_items",) if extraordinary else ())
-                  +(("special_allocations",) if special else ())+pkey,h)
-        _scope(q["scope"],_with_property(INTERIM_EI_SCOPE if extraordinary else INTERIM_SPECIAL_SCOPE if special
-               else INTERIM_SCOPE,prop))
+                  +(("special_allocations",) if special else ())+(("section_704c_properties",) if sec704c else ())+pkey,h)
+        _scope(q["scope"],_with_property(INTERIM_704C_SCOPE if sec704c else INTERIM_EI_SCOPE if extraordinary
+               else INTERIM_SPECIAL_SCOPE if special else INTERIM_SCOPE,prop))
     else:
         special="special_allocations" in q if type(q) is dict else False
         sec704c="section_704c_properties" in q if type(q) is dict else False
@@ -815,6 +886,8 @@ def allocate(q,h):
     property_rows=_property_distributions(q,owners) if prop else {o:[] for o in owners}
     if interim:
         allocations,weights,period_evidence,convention,agreement,ei_evidence,special_evidence=_interim_segments(q,owners,k)
+        if sec704c:
+            c_evidence=_interim_704c(q,owners,k,values["tax_depreciation"],allocations)
     else:
         if varying:
             weights,period_evidence,agreement=_varying_weights(q,owners)

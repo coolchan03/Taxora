@@ -124,5 +124,53 @@ class InterimClosingTests(unittest.TestCase):
         self.assertTrue(r["component_reconciled"])
 
 
+
+class Interim704cTests(unittest.TestCase):
+    """Section 704(c) traditional method under the interim closing method (Regs. 1.704-3(b), 1.706-4(c))."""
+    def fixture(self, split=None):
+        from taxora.partnership_workpapers import INTERIM_704C_SCOPE
+        from tests.test_partnership_section704c import prop
+        q = interim_fixture()
+        q["scope"] = dict.fromkeys(INTERIM_704C_SCOPE, True)
+        p = prop(contributor="B")
+        p["segment_depreciation"] = split or [
+            {"start": "2025-01-01", "book_depreciation": "500", "tax_depreciation": "200"},
+            {"start": "2025-07-01", "book_depreciation": "500", "tax_depreciation": "200"}]
+        q["section_704c_properties"] = [p]
+        return q
+
+    def test_book_shares_follow_each_segments_units(self):
+        # Book shares: A 500 x 60% + 500 x 40% = 500, C 500 x 20% = 100 (B contributed). 600 is more than the
+        # 400 of tax depreciation, so the ceiling rule gives A 400 x 5/6 = 333.33 and C 66.67.
+        r = run(self.fixture())
+        self.assertTrue(r["component_reconciled"], r["diagnostics"])
+        self.assertEqual(r["section_704c"][0]["tax_depreciation"], {"A": "333.33", "B": "0.00", "C": "66.67"})
+        # Box 1: segment books (A 18,000, B 16,000, C 6,000), the property's tax depreciation put back by
+        # each segment's units (A 200, B 160, C 40), then the 704(c) shares taken out.
+        self.assertEqual([r["owners"][p]["box_candidates"]["1"] for p in "ABC"], ["17866.67", "16160.00", "5973.33"])
+
+    def test_refusals(self):
+        bad = (self.fixture([{"start": "2025-01-01", "book_depreciation": "500", "tax_depreciation": "200"}]),
+               self.fixture([{"start": "2025-01-01", "book_depreciation": "400", "tax_depreciation": "200"},
+                             {"start": "2025-07-01", "book_depreciation": "500", "tax_depreciation": "200"}]),
+               self.fixture([{"start": "2025-07-01", "book_depreciation": "500", "tax_depreciation": "200"},
+                             {"start": "2025-01-01", "book_depreciation": "500", "tax_depreciation": "200"}]))
+        for q in bad:
+            with self.assertRaises(WorkpaperError):
+                run(q)
+        q = self.fixture()
+        del q["section_704c_properties"][0]["segment_depreciation"]
+        with self.assertRaisesRegex(WorkpaperError, "split by segment"):
+            run(q)
+        q = self.fixture()
+        q["section_704c_properties"][0]["contributor"] = "C"   # C held no interest in the first segment
+        with self.assertRaisesRegex(WorkpaperError, "every segment"):
+            run(q)
+        q = self.fixture()
+        q["section_704c_properties"][0].update(sale={"amount_realized": "12000"}, gain_box="9a")
+        with self.assertRaisesRegex(WorkpaperError, "sale"):
+            run(q)
+
+
 if __name__ == "__main__":
     unittest.main()
