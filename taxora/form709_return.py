@@ -20,9 +20,12 @@ On a split-gift return, gifts to the spouse and gifts that are not split are ent
 Schedule A Part 4 form (with ``kind``) next to the split gifts (with ``by``); a charitable gift
 to a third party is split like any other (``by`` and ``kind`` "charitable").
 
-Refused (ValueError): a tax year other than 2025; an unreviewed input set; split gifts combined
-with GST (not supported here); any refusal from the part modules;
-a split-gift Schedule D list (Schedule D items for split gifts are not modeled here).
+Refused (ValueError): a tax year other than 2025; an unreviewed input set; on a split-gift return
+with GST, Schedule D items that don't match the split direct skips; any refusal from the part modules;
+Schedule D on a split-gift return: each split gift that is a direct skip carries
+``direct_skip: True``; the Schedule D items for a donee (both spouses' gifts, as the instructions
+list "Gifts made by spouse" in the same Part) must add up to that donee's one-half shares, and their
+nontaxable portions can't exceed the annual exclusion Schedule A gave that donee.
 """
 from decimal import Decimal
 
@@ -65,9 +68,13 @@ def build_form709(*, gifts, reviewed, split_eligibility=None, prior_periods=(),
         raise ValueError("Form 709 return assembly requires an explicitly reviewed input set.")
     gst_result = None
     if split_eligibility is not None:
-        if gst is not None:
-            raise ValueError("Form 709 split gifts with GST are not built; refused.")
         schedule_a = _split_return_schedule_a(gifts, split_eligibility)
+        if gst is not None:
+            gst_result = schedule_d(**gst, reviewed=True)
+            _check_split_direct_skips(gifts, gst, schedule_a)
+            schedule_a = dict(schedule_a)
+            schedule_a["10"] = gst_result["schedule_a_part4_line_10"]
+            schedule_a["11"] = schedule_a["9"] + schedule_a["10"]
     else:
         schedule_a = schedule_a_part4_deductions(gifts=gifts, gst_tax_payable="0", reviewed=True)
         if gst is not None:
@@ -135,3 +142,26 @@ def _split_return_schedule_a(gifts, eligibility):
     result = dict(result)
     result["column_g_total"] = check["column_g_total"]
     return result
+
+
+def _check_split_direct_skips(gifts, gst, schedule_a):
+    """Tie Schedule D Part 1 to the split direct skips (column (c) is Schedule A Part 2 column (i))."""
+    halves = {}
+    for g in gifts:
+        if "by" in g and g.get("direct_skip") is True:
+            amt = money(g["amount"] if isinstance(g["amount"], str) else str(g["amount"]))
+            halves[g["donee"]] = halves.get(g["donee"], ZERO) + (amt / 2).quantize(CENT)
+    entered, nontaxable = {}, {}
+    for it in gst.get("items") or []:
+        donee = it.get("donee")
+        entered[donee] = entered.get(donee, ZERO) + _amount("Schedule D value", it.get("value"))
+        nontaxable[donee] = nontaxable.get(donee, ZERO) + _amount("Schedule D nontaxable portion",
+                                                                  it.get("nontaxable"))
+    if entered != halves:
+        raise ValueError("Form 709 Schedule D on a split-gift return: the items for each donee must "
+                         "add up to the one-half shares of the split gifts marked direct_skip.")
+    by_donee = schedule_a.get("by_donee") or {}
+    for donee, amount in nontaxable.items():
+        if amount > by_donee.get(donee, {}).get("excluded", ZERO):
+            raise ValueError(f"Form 709 Schedule D: the nontaxable portion for {donee} can't be more "
+                             "than the annual exclusion Schedule A gave that donee.")

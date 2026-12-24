@@ -114,17 +114,35 @@ class Form709ReturnTests(unittest.TestCase):
             build_form709(gifts=gifts + [gift(donee="Niece", amount="5000.00")],
                           split_eligibility=elig, reviewed=True)
 
+    def test_split_gifts_with_gst(self):
+        # Grandchild: the donor's 1,000,000 and the spouse's 200,000 are split: one-half shares
+        # 500,000 + 100,000 = 600,000; Schedule A exclusion 19,000, line 9 581,000. Schedule D lists
+        # both halves; 19,000 nontaxable on the first, no exemption allocated: (b) 481,000 and
+        # 100,000, tax 40% = 192,400 + 40,000 = 232,400 on line 10; line 11 = 813,400.
+        elig = {fact: True for fact in FACTS}
+        gifts = [{"by": "self", "donee": "Grandchild", "amount": "1000000.00",
+                  "interest": "present", "direct_skip": True},
+                 {"by": "spouse", "donee": "Grandchild", "amount": "200000.00",
+                  "interest": "present", "direct_skip": True}]
+        gst = {"line1": "13990000.00", "line2": "0", "line5": "0", "line6": "0",
+               "items": [{"item": 1, "donee": "Grandchild", "value": "500000.00",
+                          "nontaxable": "19000.00", "exemption": "0"},
+                         {"item": 2, "donee": "Grandchild", "value": "100000.00",
+                          "nontaxable": "0", "exemption": "0"}]}
+        r = build_form709(gifts=gifts, split_eligibility=elig, gst=gst, reviewed=True)
+        a = r["schedule_a_part4"]
+        self.assertEqual((a["9"], a["10"], a["11"], r["part2"]["16"]),
+                         (D("581000.00"), D("232400.00"), D("813400.00"), D("232400.00")))
+        bad = {**gst, "items": gst["items"][:1]}
+        with self.assertRaisesRegex(ValueError, "one-half"):
+            build_form709(gifts=gifts, split_eligibility=elig, gst=bad, reviewed=True)
+
     def test_refusals(self):
         elig = {fact: True for fact in FACTS}
         with self.assertRaisesRegex(ValueError, "2025"):
             build_form709(gifts=[gift()], reviewed=True, tax_year=2024)
         with self.assertRaises(ValueError):
             build_form709(gifts=[gift()], reviewed=False)
-        with self.assertRaisesRegex(ValueError, "split gifts with GST"):
-            build_form709(gifts=[{"by": "self", "donee": "Child", "amount": "100.00",
-                                  "interest": "present"}],
-                          split_eligibility=elig, reviewed=True,
-                          gst={"line1": "100", "line2": "0", "line5": "0", "line6": "0", "items": []})
         with self.assertRaises(ValueError):
             build_form709(gifts=[gift()], reviewed=True, prepaid="-1")
         with self.assertRaises(ValueError):
