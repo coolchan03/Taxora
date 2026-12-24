@@ -14,8 +14,8 @@ Source (pinned in data/dc-2025-sources-sha256.json): the 2025 D-40 booklet (2025
   earned income credits; the other amounts are entered for the DC period.
 Refused: nonresidents (Form D-40B is a refund request), unreviewed input, unknown status, box counts above the people entered, Schedule H for a
 part-year resident, contributions or an applied amount above the overpayment, separate columns that do not add up to the return.
-Entered, not computed: HSR payment, Schedules N and ELC, D-2210 interest, Form D-2441 line 5 of a part-year resident.
-Not built: Schedule HSR, N, ELC, amended-return lines 34-35. Losses print with a minus sign; the loss ovals are not marked.
+Entered, not computed: HSR payment, Schedule N, Schedule ELC (unless given as schedule_elc, state_dc_elc), D-2210 interest, Form D-2441 line 5 of a part-year resident.
+Not built: Schedule HSR, N, amended-return lines 34-35. Losses print with a minus sign; the loss ovals are not marked.
 """
 from decimal import Decimal
 
@@ -85,7 +85,7 @@ def compute_d40(*, filing_status, federal_agi, residency="resident", residency_d
                 other_nonrefundable="0", health_payment="0", eic_children=0, earned_income="0", federal_eic_with_child="0", childless_eic=False,
                 eic_without_child="0", rent_paid="0", property_tax_bill="0", age_70=False, property_tax_credit="0", noncustodial_eic="0",
                 child_care_affordable="0", other_refundable="0", withholding="0", estimated_payments="0", extension_payment="0",
-                apply_to_estimates="0", underpayment_interest="0", contributions=None, d2210=None, reviewed=False):
+                apply_to_estimates="0", underpayment_interest="0", contributions=None, d2210=None, schedule_elc=None, reviewed=False):
     require_state_package("DC")
     if not reviewed:
         raise ValueError(f"{_P} input must be reviewed.")
@@ -144,6 +144,14 @@ def compute_d40(*, filing_status, federal_agi, residency="resident", residency_d
     l["21"] = whole(l["21-federal"] * Decimal("0.32")) + a("D-2441", part_year_child_care)
     l["22"], l["29"] = a("line 22", other_nonrefundable), a("line 29", other_refundable)
     l["41"] = ZERO
+    if schedule_elc is not None:
+        # Schedule ELC line 12 of each child to Schedule U Part 1b line 2; the income test is on line 19.
+        from taxora.state_dc_elc import compute_elc
+        if a("Schedule U Part 1b line 2", child_care_affordable):
+            raise ValueError(f"{_P}: Schedule U Part 1b line 2 comes from Schedule ELC; don't enter it too.")
+        nested["schedule_elc"] = elc = compute_elc(filing_status=filing_status, dc_taxable_income=str(l["19"]),
+                                                   children=schedule_elc, reviewed=True)
+        child_care_affordable = str(elc["total"])
     if other_states or alternative_fuel or contributions or any(a("Schedule U", v) for v in (
             housing_credit, rental_provider_credit, noncustodial_eic, child_care_affordable)):
         if l["22"] or l["29"]:
@@ -202,7 +210,15 @@ def compute_d40(*, filing_status, federal_agi, residency="resident", residency_d
 from taxora.entry_state_tables import record as _record  # noqa: E402
 
 _PERIODS = _record(("a", "1st period (04/15/25)"), ("b", "2nd period (06/15/25)"), ("c", "3rd period (09/15/25)"), ("d", "4th period (01/15/26)"))
-ENTRY_TABLES = {**ENTRY_TABLES, "d2210": _record(
+from taxora.entry_state_tables import rows as _rows  # noqa: E402
+
+ENTRY_TABLES = {**ENTRY_TABLES, "schedule_elc": _rows(
+    ("amount_paid", "Line 10: paid in 2025 to the licensed facility"),
+    ("claimed_as_your_dependent", "Claimed as your dependent", "bool"),
+    ("under_4_on_sept_30", "Line 1b: under age 4 on 09/30/2025", "bool"),
+    ("licensed_facility", "DC-licensed facility (or federal)", "bool"),
+    ("subsidized_care", "Line 1a: in DC subsidized child care", "bool"),
+    ("other_claimant", "Someone else claims the child or this credit", "bool"), limit=0), "d2210": _record(
     ("prior_year_tax", "Line 3: 2024 D-40 line 24 minus line 30 (blank with no 2024 DC return)"),
     ("resident_all_of_2024", "DC resident all of 2024", "bool"),
     ("estimated_payments", "Line 8: estimated tax paid in each period", _PERIODS),

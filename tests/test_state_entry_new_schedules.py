@@ -36,6 +36,9 @@ class NewScheduleBoxes(unittest.TestCase):
         r = c("NY IT-201", {**BASE, "it272.students.1.expenses": "12000", "it272.students.1.undergraduate": "1",
                             "it272.students.1.dependent_on_this_return": "1"})
         self.assertEqual(r["68"], 400)
+        r = c("DC D-40", {**BASE, "schedule_elc.1.amount_paid": "18000", "schedule_elc.1.claimed_as_your_dependent": "1",
+                          "schedule_elc.1.under_4_on_sept_30": "1", "schedule_elc.1.licensed_facility": "1"})
+        self.assertEqual(r["schedule_u"]["r2"], 1200)
         r = c("NY IT-201", {"filing_status": "single", "federal_agi": "5000", "reviewed": "1", "it209.earned_income": "5000",
                             **{f"it209.eligibility.{k}": "1" for k in ("full_year_resident", "age_18", "noncustodial_child_under_18",
                                                                        "support_order_through_scu", "support_paid_in_full", "valid_ssn")}})
