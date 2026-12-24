@@ -59,6 +59,9 @@ and investment credit recapture taxes (2025 i1120s, Estimated Tax Payments); lin
 investment credit recapture and built-in gains taxes plus the 2024 excess net passive income tax
 (i2220 line 4); no large corporation box; Part IV runs to the 15th day of the 3rd month after the
 year ends; Schedule A is refused for them.
+52-53 week years (optional week_52_53 True, Regs. 1.441-2(c)(1)): due dates and the Part IV end
+come from the year deemed to begin on the first day of the month nearest its first day and to end
+on the last day of the month nearest its last day; the year must begin (so deemed) in 2025.
 Short years (optional short_year, Regs. 1.6655-5): "initial" for a first year that ends on the last
 day of its annual period, "termination" for a year that begins on the first of a month and ends
 early. Under 4 full calendar months needs no estimated tax; the due dates follow 1.6655-5(c) (an
@@ -116,7 +119,7 @@ APPLICABLE_PERCENT = (Decimal("0.25"), Decimal("0.50"), Decimal("0.75"), Decimal
 
 ROOT = {"tax_year_begins", "tax_year_ends", "line_1_total_tax", "camt", "section_338_tax",
         "line_2a", "line_2b", "line_2c", "prior_year", "large_corporation", "payments"}
-OPTIONAL = {"adjusted_seasonal", "annualized", "filer", "s_corporation", "short_year"}
+OPTIONAL = {"adjusted_seasonal", "annualized", "filer", "s_corporation", "short_year", "week_52_53"}
 SHORT_YEARS = ("initial", "termination")
 FILERS = ("1120", "990-T", "990-PF")
 S_CORP = {"built_in_gains_tax", "excess_net_passive_income_tax", "investment_credit_recapture_tax"}
@@ -347,11 +350,30 @@ def compute(q):
     y, m = _add_months(begins, 11)
     short = q.get("short_year")
     months = 12
+    week = q.get("week_52_53", False)
+    if type(week) is not bool:
+        raise Form2220Error("week_52_53 must be true or false.")
+    if week:
+        # Regs. 1.441-2(c)(1) (eCFR): for due dates a 52-53 week year "is deemed to begin on the first
+        # day of the calendar month nearest to the first day" of the year and "to end or close on the
+        # last day of the calendar month nearest to the last day". The penalty days still run on the
+        # actual payment and due dates.
+        if short is not None:
+            raise Form2220Error("A short 52-53 week year isn't built.")
+        if (ends - begins).days + 1 not in (364, 371):
+            raise Form2220Error("A 52-53 week year runs 364 or 371 days.")
+        later = datetime.date(*_add_months(begins, 1), 1)
+        start = begins.replace(day=1)
+        begins = later if (later - begins) < (begins - start) else start
+        last = ends.replace(day=calendar.monthrange(ends.year, ends.month)[1])
+        prior = ends.replace(day=1) - datetime.timedelta(days=1)
+        ends = prior if (ends - prior) < (last - ends) else last
+        y, m = _add_months(begins, 11)
     if short is None:
         if begins.year != 2025 or begins.day != 1 or ends != datetime.date(y, m, calendar.monthrange(y, m)[1]):
             raise Form2220Error("Form 2220 (2025) is figured here for a 12-month tax year beginning on the first "
                                 "day of a month in 2025, or a short year marked short_year initial or "
-                                "termination; 52-53 week years aren't built.")
+                                "termination, or a 52-53 week year marked week_52_53.")
     else:
         if short not in SHORT_YEARS:
             raise Form2220Error("short_year must be initial (the corporation's first tax year, ending on its "
