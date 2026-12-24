@@ -259,8 +259,14 @@ from that text with tests.
       as given because the scenario doesn't show how it differs from box 1 (735,064); the K-1 box
       19A amounts in the scenario do not add up to Schedule K line 19a, so box 19A isn't checked;
       Schedules L and M-3 are not checked.
-    *Still open:* scenarios 1, 4, A and B (Schedule M-3, Forms 8825, 4562, 8882, K-2/K-3, 5471,
-    8865 and many K-1s). *Closes when:* each scenario has a test like scenario 2's.
+    - Scenario 1 (Sam Starling LLP, 27 K-1s): since 2026-12-24 `tests/test_form1065_ats_scenario1_m3.py`
+      checks its Schedule M-3 Part I and Parts II-III totals (lines 23, 24, 26 and Part III line 31)
+      through `form1065_m3_return.build`. The scenario leaves the line 21a reversal out (10,000 in line
+      21a column (a) and line 21g column (d), nothing in (b) or (c)); the instructions say to reverse
+      column (a) in column (b) or (c), so the test enters that reversal. Scenario 4 (110 pages) was
+      found at irs-pdf/irs-wi as ty25-f1065-ats-scenario04.pdf; A and B were not found.
+    *Still open:* the rest of scenario 1 (page 1, Forms 8825, 4562, 8882, the K-1s) and scenario 4.
+    *Closes when:* each scenario has a test like scenario 2's.
 28. **Whole dollars: printed return done, e-file and one statement open.** Setting
     `"whole_dollars": true` on the return input prints every amount on the Form 1065 PDF and K-1s
     in whole dollars, rounded half up from the cents total as i1065 "Rounding Off to Whole
