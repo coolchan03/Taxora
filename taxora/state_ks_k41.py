@@ -34,6 +34,7 @@ WITHHOLDING_RATE = Decimal("0.025")
 
 def tax(amount):
     """K-41 2025 tax computation schedule."""
+    require_state_package("KS")
     a = max(Decimal(amount), ZERO)
     if a <= 23000:
         return whole(a * Decimal("0.052"))
