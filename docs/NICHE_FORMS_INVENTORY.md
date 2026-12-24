@@ -87,7 +87,7 @@ Note 2026-12-23: some forms (1041-A, 1041-V, 5227, 1120-C, F, FSC, IC-DISC, L) h
 | 8804 and Schedule A | calc only | 8804: pinned `f8804--2025.pdf`; 8804sa: pinned `f8804sa--2025.pdf` |  |
 | 8805 | printable | 8805: NOT pinned | form8805_print; only Rev. Dec 2026 served, not pinned for 2025 |
 | 8813 | none | 8813: NOT pinned | only Rev. Dec 2026 served; no 2025-era revision found |
-| 1065-X | calc only | 1065x: pinned `f1065x--2025.pdf` | form1065x (columns a-c) |
+| 1065-X | calc only | 1065x: pinned `f1065x--2025.pdf` | form1065x (columns a-c; Part II from two Form 1065 returns' Schedule K values, `from_schedules_k`) |
 | 8082 | calc only | 8082: pinned `f8082--2025.pdf` |  |
 | 8978 | calc only | 8978: pinned `f8978.pdf` |  |
 | 8979 | record only | 8979: pinned `f8979.pdf` | disclosure_forms; Rev. September 2025, pinned in irs-niche2 |
