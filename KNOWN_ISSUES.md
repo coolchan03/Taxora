@@ -342,6 +342,13 @@ from that text with tests.
     2026-12-24 code ZZ on lines 10, 12e and 13g takes a list of {type, amount}: the K-1 shows ZZ*
     with the amount (one type) or STMT (several), and each shareholder's statement splits its ZZ
     amount by type; a plain ZZ amount leaves an open item asking for the type.
+    Checked 2026-12-24 (`tests/test_form1120s_ats_scenarios_7_8.py`): scenario 7's Schedule M-3 Parts
+    I-III reproduce, with line 26 column (d) equal to its Schedule K line 18 (-13,331,497); the scenario
+    prints column (d) blank on Part II lines 6, 11 and 15, so those carry column (a). Scenario 8's Form
+    8825 reproduces (line 23 3,535,000). Scenario 8 isn't usable as a whole-return check: its Schedule K
+    line 18 is 378,384,000, but lines 1, 2 and 11 give 484,849,000 + 3,535,000 - 110,000 = 488,274,000,
+    and its Schedule M-1 and balance sheet are in the thousands against page 1 income in the hundreds of
+    millions.
     *Closes when:* each piece is built and checked against the IRS 1120-S ATS scenarios 5-8.
 
 38. **IRS ATS 1120-S scenario 6 doesn't follow the 2025 K-1 code list, so it isn't used as a check.**

@@ -2170,3 +2170,4 @@ Where to pick up:
 - IRS ATS 1065 scenario 1 Form 8825 reproduced (line 23 = 203,125). Bug fix found by it: Form 8825 line 1(c) is no longer required for a Schedule M-3 filer when no code applies (2025 i8825, column (c), "any applicable"); a blank gives a review note. Test changed: `tests/test_form8825.py` expected a refusal for a blank 1(c) on an M-3 filer; it now expects the review note.
 - IRS ATS 1065 scenario 1 page 1 (line 23 = 80,681,403) and Form 4797 Part III reproduced (`tests/test_form1065_ats_scenario1_m3.py`).
 - Form 1065 K-1 statements for codes given by type (box 15 codes F and G, code ZZ): code* with the amount or STMT, each partner's share split by type (`typed_code_statements`).
+- IRS ATS Form 1120-S scenario 7 Schedule M-3 Parts I-III and scenario 8 Form 8825 reproduced (`tests/test_form1120s_ats_scenarios_7_8.py`); scenario 8's Schedule K line 18 doesn't add up, noted in KNOWN_ISSUES 37.
