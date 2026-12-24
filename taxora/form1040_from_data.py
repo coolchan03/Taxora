@@ -77,7 +77,9 @@ the itemized deductions or exclusions disallowed as related to the excluded inco
 line 3, with an AMT capital gain excess refused); Form 8863 MAGI (Pub. 970 Worksheets 2-1 and
 3-1) and the IRA (Pub. 590-A Worksheet 1-1) and student loan (Pub. 970 Worksheet 4-1) worksheets add
 Form 2555 lines 45 and 50. Forms 8814
-(child_income), 8615 (kiddie_tax, ordinary, qualified dividend and Schedule D Tax Worksheet routes), 4972 (lump_sum), the Form 4952 line
+(child_income), 8615 (kiddie_tax, ordinary, qualified dividend and Schedule D Tax Worksheet routes), 4972 (lump_sum),
+8978 line 14 (form8978: positive to line 16 box 3; negative through the Schedule 3 line 6l and Schedule 2 line 17z
+Negative Form 8978 Adjustment Worksheets, and off Form 6251 line 10 and Form 1116 line 20), the Form 4952 line
 4g election (form4952, through the Schedule D Tax Worksheet) and Schedule J (farm_averaging: the
 elected farm income and the 2022-2024 base years; its line 23 replaces the line 16 tax, i1040sj 2025)
 are wired for 2025, and so is the NOL deduction (nol: the pre-2018 and post-2017 carryovers and
@@ -168,7 +170,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                        child_income=None, lump_sum=None, kiddie_tax=None, form4952=None,
                        farm_averaging=None, foreign_earned=None, foreign_earned_line2b="0", nol=None, estimated_penalty=None,
                        dual_status=False, premium_tax_credit=None, foreign_tax_credit=None,
-                       tax_year=2025):
+                       form8978=None, tax_year=2025):
     _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
     # Dual-status return (resident at the end of the year; Pub. 519 2025 chapter 6, Form 1040
     # line 12c): no standard deduction, no joint return or head of household, and no EIC,
@@ -720,8 +722,21 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         f4972 = form4972_figure(tax_year=2025, **lump_sum)
         lump = _c(str(f4972["lines"]["30"]))
         trace["form4972"] = f4972
+    # Form 8978 line 14 (partner's additional reporting year tax, i1040 2025): a positive amount is
+    # added to line 16 (box 3, "Form 8978"); a negative one goes through the Negative Form 8978
+    # Adjustment Worksheets to Schedule 3 line 6l and Schedule 2 line 17z (below, after line 18).
+    f8978_14, f8978_ch1 = 0, 0
+    if form8978 is not None:
+        _need(tax_year == 2025, "Form 8978 line 14 is wired for 2025 only.")
+        f = _keys("form8978", form8978, ("line14", "chapter1_on_line17z"))
+        _need("line14" in f, "form8978 needs line14 (Form 8978 line 14).")
+        f8978_14 = _c(f["line14"], True)
+        f8978_ch1 = _c(f.get("chapter1_on_line17z", "0"))
+        trace["form8978"] = {"line14": usd(f8978_14)}
+        if f8978_14 > 0:
+            trace["form8978"]["line16_box3"] = usd(f8978_14)
     trace["line16_method"] = method
-    line16 = override("16", tax16 + child_l15 + lump)
+    line16 = override("16", tax16 + child_l15 + lump + max(0, f8978_14))
 
     # 6. Form 6251.
     _need(schedule2 is None or type(schedule2) is dict, "schedule2 must be a mapping of line to amount.")
@@ -784,7 +799,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                 foreign_qd_and_net_capital_gain=ft.get("foreign_qd_and_net_capital_gain", "0"),
                 elect_adjustment_exception=ft.get("elect_adjustment_exception", False) is True)
             s2_1z_now = sum(_c(s2_in.get(k, "0")) for k in ("1a", "1b", "1c", "1d", "1e", "1f", "1y"))
-            l20_1116 = max(0, line16 + s2_1z_now - lump)
+            # i1116 2025: a negative Form 8978 line 14 also lowers line 20 (a positive one is already in line 16).
+            l20_1116 = max(0, line16 + s2_1z_now - lump - max(0, -f8978_14))
             cats = ft.get("categories")
             _need(type(cats) is list and cats, "foreign_tax_credit needs a list of categories.")
             rows = []
@@ -891,8 +907,10 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     if a is not None:
         part3 = a.get("part3_inputs") if a.get("part3_inputs") is not None else derive_part3()
     if tax_year == 2025:
+        # Form 6251 (2025) line 10: line 16 less any Form 4972 tax, plus Schedule 2 line 1z, less Schedule 3
+        # line 1 and any negative Form 8978 line 14 (as a positive number).
         s2_1z = sum(_c(s2_in.get(k, "0")) for k in ("1a", "1b", "1c", "1d", "1e", "1f", "1y"))
-        line10_6251 = max(0, line16 + s2_1z - _c(s3_in.get("1", "0")))
+        line10_6251 = max(0, line16 - lump + s2_1z - _c(s3_in.get("1", "0")) - max(0, -f8978_14))
         salt = usd(sched_line7) if itemized else entered["12e"]
         refund = usd(_c(part1.get("1", "0")) + _c(a.get("refund_in_line_8z", "0")))
         figured_amt = amt_2025(filing_status=filing_status, agi=usd(agi), line14=usd(line14),
@@ -1009,6 +1027,27 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     s2 = schedule2_total(s2_leaves, year=form_year)
     line17 = _c(s2["3"])
     line18 = line16 + line17
+    if f8978_14 < 0:
+        # Negative Form 8978 Adjustment Worksheet, Schedule 3 line 6l (i1040 2025): line 6l is the smaller of
+        # line 18 and the negative amount; what's left (its line 3) goes to the Schedule 2 line 17z worksheet,
+        # limited to the chapter 1 taxes in Schedule 2 Part II (not lines 4, 7, 9, 11-13, 17k-17m or 17z, plus
+        # any chapter 1 tax on line 17z the preparer names). Anything beyond that is not used on this return.
+        _need("6l" not in s3_in, "Schedule 3 line 6l comes from Form 8978 line 14; don't enter it too.")
+        neg = -f8978_14
+        l6l = min(line18, neg)
+        s3_in["6l"] = usd(l6l)
+        ws = {"schedule3_line6l": {"1": usd(line18), "2": usd(neg), "6l": usd(l6l), "3": usd(-(neg - l6l))}}
+        rest = neg - l6l
+        if rest:
+            not_ch1 = {"1a", "1b", "1c", "1d", "1e", "1f", "1y", "1z", "2", "3", "4", "5", "6", "7", "9", "11",
+                       "12", "13", "17k", "17l", "17m", "17z"}
+            ch1 = sum(_c(str(v)) for k, v in s2_leaves.items() if k not in not_ch1) + f8978_ch1
+            adj = min(rest, ch1)
+            ws["schedule2_line17z"] = {"1": usd(ch1), "2": usd(rest), "form8978_adj": usd(-adj),
+                                       "not_used": usd(rest - adj)}
+            if adj:
+                s2 = schedule2_total(s2_leaves, year=form_year, form8978_adjustment=usd(adj))
+        trace["form8978"]["negative_adjustment_worksheets"] = ws
 
     # 7b. Schedule R (credit for the elderly or the disabled) -> Schedule 3 line 6d. Its Credit
     # Limit Worksheet uses line 18 less Schedule 3 lines 1, 2 and 6l (i1040sr 2025).

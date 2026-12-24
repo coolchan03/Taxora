@@ -999,3 +999,44 @@ class KiddieTaxWithForm2555(unittest.TestCase):
     def test_with_qualified_dividends_refused(self):
         with self.assertRaises(FromDataError):
             self.go(**{"3a": "1000", "3b": "1000"})
+
+
+class Form8978LineFourteen(unittest.TestCase):
+    """Form 8978 line 14 on the 2025 return (i1040 2025: line 16 box 3; Schedule 3 line 6l and Schedule 2
+    line 17z Negative Form 8978 Adjustment Worksheets; i6251 and i1116 line 10/line 20 adjustments)."""
+
+    def test_positive_goes_on_line_16(self):
+        # Return A with a $500 Form 8978 tax: line 16 11,054.22 + 500; credits unchanged; line 24 7,067.18;
+        # overpaid 12,000 - 7,067.18 = 4,932.82.
+        r = return_a(form8978={"line14": "500"})
+        f = r["form1040"]
+        self.assertEqual((f["16"], f["18"], f["22"], f["24"], f["34"]),
+                         ("11554.22", "11554.22", "5654.22", "7067.18", "4932.82"))
+        self.assertEqual(r["trace"]["form8978"]["line16_box3"], "500.00")
+
+    def test_negative_limited_to_line_18_then_part_ii_chapter_1_taxes(self):
+        # -12,000: line 6l = line 18 11,054.22; the 945.78 left meets no chapter 1 tax in Part II (line 4
+        # self-employment tax isn't one), so it is unused. The Credit Limit Worksheets then leave no room for
+        # the education and child credits: Schedule 3 line 3 and line 19 are zero, the child credit becomes
+        # 3,400 additional child tax credit, and line 24 is the 1,412.96 self-employment tax.
+        r = return_a(form8978={"line14": "-12000"})
+        f = r["form1040"]
+        self.assertEqual((r["schedule3"]["6l"], r["schedule3"]["3"], f["19"], f["22"], f["24"], f["34"]),
+                         ("11054.22", "0.00", "0.00", "0.00", "1412.96", "13987.04"))
+        ws = r["trace"]["form8978"]["negative_adjustment_worksheets"]
+        self.assertEqual(ws["schedule3_line6l"]["3"], "-945.78")
+        self.assertEqual(ws["schedule2_line17z"]["not_used"], "945.78")
+        self.assertNotIn("17z", r["schedule2"])
+        # -11,500 with a $300 additional tax on a retirement plan (line 8, a chapter 1 tax): 445.78 is left
+        # after line 6l, of which 300 is listed as (300.00) "Form 8978 ADJ" on line 17z.
+        r = return_a(form8978={"line14": "-11500"}, schedule2={"4": "1412.96", "8": "300"})
+        self.assertEqual((r["schedule2"]["17z"], r["schedule2"]["21"], r["form1040"]["23"]),
+                         ("-300.00", "1412.96", "1412.96"))
+        self.assertEqual(r["trace"]["form8978"]["negative_adjustment_worksheets"]["schedule2_line17z"]["not_used"],
+                         "145.78")
+
+    def test_refusals(self):
+        with self.assertRaises(FromDataError):
+            return_a(form8978={"line14": "-100"}, schedule3={"6l": "100"})
+        with self.assertRaises(FromDataError):
+            return_a(form8978={"line14": "100", "extra": "1"})

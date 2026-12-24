@@ -59,9 +59,13 @@ def _result(values, computed):
     return out
 
 
-def schedule2(lines, form5329=None, *, year=2025):
+def schedule2(lines, form5329=None, *, year=2025, form8978_adjustment=None):
     """Schedule 2 totals. When `form5329` (the merged Form 5329 part outputs) is given,
-    line 8 is computed from it and must not also be entered as a leaf."""
+    line 8 is computed from it and must not also be entered as a leaf.
+
+    `form8978_adjustment` is the positive amount the Negative Form 8978 Adjustment Worksheet
+    (i1040 2025, Schedule 2 line 17z) lists as "Form 8978 ADJ" in parentheses on line 17z; it is
+    combined with any other line 17z amount, so line 17z can then be negative."""
     _year(year)
     if form5329 is not None:
         if year != 2025:
@@ -73,6 +77,11 @@ def schedule2(lines, form5329=None, *, year=2025):
         raise ScheduleError("Schedule 2 line 10 is reserved for future use on the 2025 form.")
     v = _values(lines, S2_LEAVES)
     s17 = ["17" + c for c in "abcdefghijklmnopqz"]
+    if form8978_adjustment is not None:
+        adj = money(form8978_adjustment)
+        if adj < 0:
+            raise ScheduleError("The Form 8978 adjustment is entered as a positive amount.")
+        v["17z"] = v.get("17z", Decimal("0")) - adj
     line1z = _sum(v, ["1a", "1b", "1c", "1d", "1e", "1f", "1y"])
     line3 = line1z + v.get("2", Decimal("0"))
     line7 = _sum(v, ["5", "6"])

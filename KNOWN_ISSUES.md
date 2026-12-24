@@ -685,6 +685,12 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     individuals, Form 6251 for 2018-2023, the Schedule D Tax Worksheet, Forms 8615, 8814 and 4972, trusts and Form 4626 stay
     reviewed amounts with their statement. *How to fix:* add those years' tax tables and rules
     to `year_rules` and `individual_regular_tax`;
+    (g3) Form 8978 line 14 on the 2025 Form 1040 (`form1040_from_data(form8978=...)`): the Schedule 2
+    line 17z worksheet counts every Part II line except 4, 7, 9, 11-13, 17k-17m and 17z as a chapter 1
+    tax, as the worksheet's footnote lists them; line 8 can hold chapter 43 excise taxes (Form 5329
+    Parts III-IX), which the preparer must take out by hand. A chapter 1 tax on line 17z is entered as
+    `chapter1_on_line17z`. Penalties and interest (Form 8978 lines 16 and 18) are paid with the return,
+    not entered on it. 2025 only;
     (h) Schedule K-2/K-3 Parts VII-XI (added later on 2026-12-24): Part VII Section 2 only (the
     Section 1 identification and election entries are carried as given); Part VIII K-3 shares split
     column (ii) only and carry columns (iii) and (iv) by unit; Part IX Worksheet A isn't built, so

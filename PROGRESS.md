@@ -2321,3 +2321,9 @@ Where to pick up:
   section 11(b)), and `alternative_minimum_tax` a Form 6251 (2024 or 2025) record whose line 11 becomes line 7.
   Each computed line carries its statement, as the Form 8978 instructions ask. Amounts still work as before.
   Hand-checked tests in tests/test_form8978_tax.py; no existing test changed.
+- Form 8978 line 14 reaches the 2025 Form 1040 (`form1040_from_data(form8978={"line14": ...})`): a positive
+  amount is added to line 16 (box 3); a negative one goes through the Negative Form 8978 Adjustment
+  Worksheets (Schedule 3 line 6l up to line 18, then Schedule 2 line 17z up to the chapter 1 taxes in Part II)
+  and lowers Form 6251 line 10 and Form 1116 line 20 as the 2025 i6251 and i1116 say. Form 6251 (2025) line 10
+  now also takes out the Form 4972 tax, as its caption says (no test changed by this). Schedule 2 takes a
+  `form8978_adjustment`. Hand-checked tests in tests/test_form1040_from_data.py (Form8978LineFourteen).
