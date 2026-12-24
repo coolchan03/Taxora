@@ -162,6 +162,18 @@
       "url": "https://www.ftb.ca.gov/forms/2025/2025-541-booklet.html",
       "bytes": 202274,
       "sha256": "7a28f51b2959da0b2f9945f600300b46ea1b828542838245617901cc8a65562e"
+    },
+    {
+      "file": "2025-541-d.pdf",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-541-d.pdf",
+      "bytes": 112712,
+      "sha256": "41be5d9d30d3f3c4dd30903bb97f31b2c9d20ca4b01c5f6fdf4264502f2a3044"
+    },
+    {
+      "file": "2025-541-d-instructions.html",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-541-d-instructions.html",
+      "bytes": 39185,
+      "sha256": "932eed56a273e929085ff5d76ab94f3247a689c33dbf083a4e7094575c758250"
     }
   ]
 }

@@ -120,6 +120,18 @@
       "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/business/fiduciary/il-1041-instr.pdf",
       "bytes": 513057,
       "sha256": "0584d46922fc0cc3fc560b75ec598af38b8d3b33119abc7af21df519d270a42a"
+    },
+    {
+      "file": "il-1041-schedule-nr.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/business/fiduciary/il-1041-schedule-nr.pdf",
+      "bytes": 268995,
+      "sha256": "64c39cb96f7c4006f1654218ede0fd9a07691b1cb118883c532c617801cfd34b"
+    },
+    {
+      "file": "il-1041-schedule-nr-instr.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/business/fiduciary/il-1041-schedule-nr-instr.pdf",
+      "bytes": 302772,
+      "sha256": "8e3ec43b9670916193d29eb4b4bdce89491250c9b0e42c72911d5a99faa9ebfa"
     }
   ]
 }
