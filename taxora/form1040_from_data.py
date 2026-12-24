@@ -108,7 +108,7 @@ from taxora.form2555_2025 import foreign_earned_income_tax
 from taxora.individual_nol_2025 import deduction as nol_deduction
 from taxora.form2210_underpayment import underpayment as form2210
 from taxora.form2210f_2025 import form2210f
-from taxora.form8814_child_income import election as form8814_election
+from taxora.form8814_child_income import election as form8814_election, elections as form8814_elections
 from taxora.schedule_h_2025 import schedule_h
 from taxora.schedule_r_2025 import schedule_r
 from taxora.eic_2024 import ATTESTATIONS as EIC_2024_ATTESTATIONS, earned_income_credit as eic_2024_credit
@@ -234,14 +234,20 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     child_l10 = child_l12 = child_l15 = 0
     if child_income is not None:
         _need(tax_year == 2025, "Form 8814 is wired for 2025 only.")
-        _need(type(child_income) is dict, "child_income must be a mapping of Form 8814 entries.")
+        _need(type(child_income) in (dict, list), "child_income must be a mapping of Form 8814 entries, or a list of "
+              "them (one Form 8814 for each child).")
         try:
-            f8814 = form8814_election(**child_income)
+            if type(child_income) is dict:
+                f8814 = form8814_election(**child_income)
+                tot = {k: f8814.get(k, "0") for k in ("line9", "line10", "line12", "line15")}
+            else:
+                f8814 = form8814_elections(child_income)
+                tot = f8814["totals"]
         except (TypeError, ValueError) as exc:
             raise FromDataError(f"Form 8814: {exc}") from None
-        child_l9 = _c(str(f8814.get("line9", "0")))
-        child_l10 = _c(str(f8814.get("line10", "0")))
-        child_l12, child_l15 = _c(str(f8814["line12"])), _c(str(f8814["line15"]))
+        child_l9 = _c(str(tot["line9"]))
+        child_l10 = _c(str(tot["line10"]))
+        child_l12, child_l15 = _c(str(tot["line12"])), _c(str(tot["line15"]))
         entered["3a"] = usd(_c(entered["3a"]) + child_l9)
         entered["3b"] = usd(_c(entered["3b"]) + child_l9)
         trace["form8814"] = f8814

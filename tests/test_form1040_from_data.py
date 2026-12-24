@@ -360,6 +360,18 @@ class ChildAndLumpSumForms(unittest.TestCase):
         self.assertEqual((f["3a"], f["3b"], f["7a"], f["11a"]), (h["3a"], h["3b"], h["7a"], h["11a"]))
         self.assertEqual(float(f["16"]) - float(h["16"]), 135.0)
 
+    def test_form_8814_for_two_children(self):
+        # Line C: Fred plus a child with 3,000 of interest (line 12 300, line 15 135): line 16 adds 270,
+        # Schedule 1 line 8z holds 300, lines 3a/3b and 7a as for Fred alone.
+        fred = {"taxable_interest": "0", "ordinary_dividends": "2190", "qualified_dividends": "2190",
+                "capital_gain_distributions": "610", "reviewed": True}
+        r = self.parent(child_income=[fred, {"taxable_interest": "3000", "reviewed": True}])
+        by_hand = self.parent(lines={"3a": "78.21", "3b": "78.21", "7a": "21.79"},
+                              schedule1={"part1": {"8z": "300"}})
+        f, h = r["form1040"], by_hand["form1040"]
+        self.assertEqual((f["3a"], f["7a"], f["8"], f["11a"]), (h["3a"], h["7a"], h["8"], h["11a"]))
+        self.assertEqual(float(f["16"]) - float(h["16"]), 270.0)
+
     def test_form_8615_sets_the_childs_tax(self):
         # Child, single, 10,000 of interest, 12e 1,350: line 15 8,650. Form 8615: line 5 7,300;
         # parents (joint) 100,000 taxable with 11,828 tax; tax on 107,300 = 13,434; line 13

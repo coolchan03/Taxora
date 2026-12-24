@@ -42,7 +42,7 @@ class Form8814Tests(unittest.TestCase):
         self.assertEqual(r["line12"], D("920.00"))
 
     def test_refusals(self):
-        for kw in (dict(reviewed=False), dict(taxable_interest="13500"), dict(more_than_one_form=True),
+        for kw in (dict(reviewed=False), dict(taxable_interest="13500"), dict(more_than_one_form="yes"),
                    dict(ordinary_dividends="100", qualified_dividends="200"), dict(taxable_interest="-1")):
             with self.assertRaises(ValueError):
                 run(**kw)
@@ -50,3 +50,21 @@ class Form8814Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MoreThanOneChild(unittest.TestCase):
+    def test_line_c_totals(self):
+        # Child 1: interest 3,000: line 6 = 300 = line 12; line 14 = 1,650, line 15 = 135.
+        # Child 2 (i8814 Fred example): 2,190 qualified dividends and 610 capital gain distributions: line 6 = 100,
+        # line 9 = 78.21, line 10 = 21.79, line 12 = 0, line 15 = 135. Totals: 12 = 300, 15 = 270.
+        from taxora.form8814_child_income import elections
+        r = elections([dict(taxable_interest="3000", reviewed=True),
+                       dict(taxable_interest="0", ordinary_dividends="2190", qualified_dividends="2190",
+                            capital_gain_distributions="610", reviewed=True)])
+        self.assertTrue(r["line_c"])
+        t = r["totals"]
+        self.assertEqual((t["line9"], t["line10"], t["line12"], t["line15"]),
+                         (D("78.21"), D("21.79"), D("300.00"), D("270.00")))
+        with self.assertRaises(ValueError):
+            elections([dict(taxable_interest="3000", reviewed=True, more_than_one_form=False),
+                       dict(taxable_interest="3000", reviewed=True)])

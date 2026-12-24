@@ -1038,8 +1038,9 @@ V1-8941. **Form 8941 (2025) built** (`taxora/form8941_small_employer_health.py`)
 instructions print $33,000 (form line 9 test) and $33,300 (Worksheet 6 lines 4-5); both are used as printed, to be confirmed
 by the owner. Worksheet 4 average-premium lookup, line 17/18 allocations and the Form 3800 transfer are not built.
 
-V1-8814. **Form 8814 (2025) built** (`taxora/form8814_child_income.py`) for one child, lines 1a-15. Refused: line 4 of $13,500
-or more, line C (multiple forms), 2b above 2a. Not built: nominee adjustments, the Form 1040 line 16 box handling.
+V1-8814. **Form 8814 (2025) built** (`taxora/form8814_child_income.py`), lines 1a-15. Line C (one form per child, lines 12
+and 15 added across them, i8814 2025) is built too (2026-12-24, 2 tests; `child_income` takes a list). Refused: line 4 of
+$13,500 or more, 2b above 2a. Not built: nominee adjustments, the Form 1040 line 16 box handling.
 
 V1-8801. **Form 8801 (2025) Parts I-II built** (`taxora/form8801_prior_year_minimum_tax.py`). Part III (lines 27-55, the maximum
 capital gains computation) is built too for 2025 and 2026 (2026-12-24, 2 tests): lines 28, 29, 30's Schedule D Tax Worksheet
