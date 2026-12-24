@@ -16,9 +16,14 @@ Ties made here, on top of each part's own checks (taxora.form990pf_core):
   A foundation claiming operating status leaves Parts X and XII out and completes Part XIII; an
     exempt operating foundation (section 4940(d)(2)) claims operating status.
 
-Refused: foreign foundations (Part IV and Part I line 7 don't apply to them, and section 4948(b)
-foundations leave Parts IX-XII out: not built here); a part given that the table leaves out; a tie
-that doesn't hold.
+Exempt foreign foundations (``foreign``, f990pf Heading items D1 and D2; i990pf "Which Parts To
+Complete" and Item D2): part5 kind "exempt_foreign" (4% of Part I line 12 column (b)); no Part IV and
+nothing on Part I line 7. "d1" completes Parts IX-XII like a domestic foundation; "d2" (the 85% test
+of Regulations 53.4948-1(b) met, section 4948(b)) leaves Parts X and XII out, and Parts IX and XI
+too unless it claims operating status. A taxable foreign foundation (Form 1040-NR or 1120-F filer)
+doesn't complete Part V and isn't built.
+
+Refused: a part given that the table leaves out; a tie that doesn't hold.
 """
 from decimal import Decimal
 
@@ -30,7 +35,7 @@ ZERO = Decimal("0.00")
 INPUTS = {"part1", "part2", "part3", "part4", "part5", "part9", "part10", "part11", "part12", "part13"}
 
 
-def build_form990pf(*, operating, inputs, debt_financed_short_term_gain="0", reviewed):
+def build_form990pf(*, operating, inputs, debt_financed_short_term_gain="0", foreign=None, reviewed):
     """operating: True when the foundation claims private operating foundation status.
 
     inputs: {"part1": part1 kwargs, "part2": part2 kwargs, "part3": {"line3", "line5"},
@@ -46,22 +51,27 @@ def build_form990pf(*, operating, inputs, debt_financed_short_term_gain="0", rev
                          "status, section 4942(j)(3)).")
     if not isinstance(inputs, dict) or set(inputs) - INPUTS:
         raise ValueError(f"Form 990-PF inputs are by part: {', '.join(sorted(INPUTS))}.")
-    needed = {"part1", "part2", "part3", "part4", "part5", "part9", "part11"}
-    needed |= {"part13"} if operating else {"part10", "part12"}
+    if foreign not in (None, "d1", "d2"):
+        raise ValueError("Form 990-PF foreign is None (domestic), d1 (exempt foreign organization) or d2 (one "
+                         "that meets the 85% test of Regulations 53.4948-1(b)).")
+    needed = {"part1", "part2", "part3", "part5"} | (set() if foreign else {"part4"})
+    if foreign != "d2" or operating:
+        needed |= {"part9", "part11"}
+    needed |= {"part13"} if operating else ({"part10", "part12"} if foreign != "d2" else set())
     missing, extra = needed - set(inputs), set(inputs) - needed
     if missing:
         raise ValueError(f"Form 990-PF needs {', '.join(sorted(missing))}.")
     if extra:
-        raise ValueError(f"Form 990-PF: {', '.join(sorted(extra))} "
-                         + ("isn't completed by a foundation claiming operating status (Parts X and XII)."
-                            if operating else "is only for foundations claiming operating status (Part XIII)."))
+        raise ValueError(f"Form 990-PF: {', '.join(sorted(extra))} isn't completed by this foundation (i990pf "
+                         "2025, Which Parts To Complete: Parts X and XII not by operating or 85%-test foreign "
+                         "foundations, Part XIII only by operating ones, Part IV not by foreign ones).")
     for k, v in inputs.items():
         if not isinstance(v, dict) or "reviewed" in v:
             raise ValueError(f"Form 990-PF {k} inputs must be a dict without its own reviewed flag.")
     kind = inputs["part5"].get("kind")
-    if kind == "exempt_foreign":
-        raise ValueError("Form 990-PF for a foreign foundation isn't built (Part IV and Part I line 7 don't "
-                         "apply, and section 4948(b) foundations leave Parts IX-XII out).")
+    if (kind == "exempt_foreign") != bool(foreign):
+        raise ValueError("Form 990-PF Part V kind exempt_foreign goes with a foreign foundation (foreign d1 or d2), "
+                         "and only with one.")
     if kind == "exempt_operating" and not operating:
         raise ValueError("An exempt operating foundation (section 4940(d)(2)) is a private operating "
                          "foundation; set operating.")
@@ -69,16 +79,22 @@ def build_form990pf(*, operating, inputs, debt_financed_short_term_gain="0", rev
     p1 = part1(**inputs["part1"], reviewed=True)
     p2 = part2(**inputs["part2"], reviewed=True)
     p3 = part3(part2_result=p2, part1_result=p1, **inputs["part3"], reviewed=True)
-    p4_in = dict(inputs["part4"])
-    if set(p4_in) != {"rows", "line3"}:
-        raise ValueError("Form 990-PF part4 inputs are rows and line3.")
-    no_line3 = p4_in["line3"] is None
-    if no_line3 and operating:
-        raise ValueError("Form 990-PF Part IV line 3 is required of a foundation claiming operating status "
-                         "(it completes Part I column (c)).")
-    p4 = part4(rows=p4_in["rows"], line3="0" if no_line3 else p4_in["line3"], reviewed=True)
-    if no_line3:
-        p4["3"] = None
+    if foreign:
+        if any(p1["7"][c] != ZERO for c in ("a", "b", "c", "d")):
+            raise ValueError("Form 990-PF: a foreign foundation doesn't complete Part I line 7 (i990pf 2025, Item D2 "
+                             "note).")
+        p4 = {"rows": [], "2": None, "3": ZERO, "part1_line7": ZERO, "part1_line8c": ZERO}
+    else:
+        p4_in = dict(inputs["part4"])
+        if set(p4_in) != {"rows", "line3"}:
+            raise ValueError("Form 990-PF part4 inputs are rows and line3.")
+        no_line3 = p4_in["line3"] is None
+        if no_line3 and operating:
+            raise ValueError("Form 990-PF Part IV line 3 is required of a foundation claiming operating status "
+                             "(it completes Part I column (c)).")
+        p4 = part4(rows=p4_in["rows"], line3="0" if no_line3 else p4_in["line3"], reviewed=True)
+        if no_line3:
+            p4["3"] = None
     for line, col in (("7", "b"), ("8", "c")):
         stray = [c for c in ("a", "b", "c", "d") if c != col and p1[line][c] != ZERO]
         if stray:
@@ -105,13 +121,16 @@ def build_form990pf(*, operating, inputs, debt_financed_short_term_gain="0", rev
                          "plus short-term gain from debt-financed property for an operating foundation, "
                          "else 0 (i990pf 2025, line 8).")
     p5 = part5(**inputs["part5"], line27b=p1["27b"], part1_line12b=p1["12"]["b"], reviewed=True)
+    out = {"part1": p1, "part2": p2, "part3": p3, "part4": None if foreign else p4, "part5": p5,
+           "item_i": p2["item_i"], "operating": operating, "foreign": foreign}
+    if foreign == "d2" and not operating:
+        return out
     p9 = part9(**inputs["part9"], reviewed=True)
     p11_in = dict(inputs["part11"])
     if "line1a" in p11_in:
         raise ValueError("Form 990-PF Part XI line 1a is Part I line 26 column (d); don't enter it.")
     p11 = part11(line1a=p1["26"]["d"], **p11_in, reviewed=True)
-    out = {"part1": p1, "part2": p2, "part3": p3, "part4": p4, "part5": p5, "part9": p9, "part11": p11,
-           "item_i": p2["item_i"], "operating": operating}
+    out.update(part9=p9, part11=p11)
     if operating:
         out["part13"] = part13(**inputs["part13"], reviewed=True)
         return out

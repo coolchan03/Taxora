@@ -77,5 +77,32 @@ class Form990PFReturnTests(unittest.TestCase):
         bad(lambda q: None, debt_financed_short_term_gain="5")
 
 
+    def test_foreign_foundations(self):
+        # Part I: 12(a) 150,000 (100,000 gifts, 50,000 interest), 12(b) 50,000; 26(a) 60,000; 27a 90,000.
+        # Part V: 4% of 50,000 = 2,000. Part III: 1,000,000 + 90,000 = 1,090,000.
+        q = inputs()
+        q["part1"] = {"entries": {"1": {"a": "100000"}, "4": {"a": "50000", "b": "50000"},
+                                  "25": {"a": "60000", "d": "60000"}}}
+        q["part2"] = {"entries": {"1": {"a": "1000000", "b": "1090000", "c": "1090000"},
+                                  "28": {"a": "1000000", "b": "1090000"}}, "method": "other", "under_5000": False}
+        q["part5"]["kind"] = "exempt_foreign"
+        q["part5"]["credits"]["6a"] = "0"
+        d2 = {k: q[k] for k in ("part1", "part2", "part3", "part5")}
+        r = build_form990pf(operating=False, inputs=d2, foreign="d2", reviewed=True)
+        self.assertEqual((r["part5"]["1"], r["part3"]["6"], r["part4"]), (D("2000.00"), D("1090000.00"), None))
+        self.assertNotIn("part9", r)
+        del q["part4"]
+        r = build_form990pf(operating=False, inputs=q, foreign="d1", reviewed=True)
+        self.assertIn("part12", r)
+        for bad in ({**d2, "part4": inputs()["part4"]}, {**d2, "part12": inputs()["part12"]}):
+            with self.assertRaises(ValueError):
+                build_form990pf(operating=False, inputs=bad, foreign="d2", reviewed=True)
+        with self.assertRaisesRegex(ValueError, "line 7"):  # a foreign foundation leaves line 7 empty
+            q2 = dict(d2, part1={"entries": {**d2["part1"]["entries"], "7": {"b": "1"}}})
+            build_form990pf(operating=False, inputs=q2, foreign="d2", reviewed=True)
+        with self.assertRaises(ValueError):  # exempt_foreign tax needs a foreign foundation
+            build_form990pf(operating=False, inputs=d2, reviewed=True)
+
+
 if __name__ == "__main__":
     unittest.main()
