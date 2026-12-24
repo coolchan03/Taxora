@@ -45,3 +45,27 @@ class Form1120XTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Form1120XReturnTests(unittest.TestCase):
+    def test_column_c_from_corrected_form1120(self):
+        from tests.test_form1120_chain import BASE as F1120
+        from taxora.form1120_chain import compute
+        ret = compute(**F1120)  # line 11 598,000; line 27 200,000; line 30 398,000; tax 21% = 83,580
+        corrected = {k: v for k, v in BASE.items() if k not in ("1", "2", "4")}
+        r = amend(original=dict(BASE), corrected=corrected, corrected_return=ret, reviewed=True,
+                  explanations={"1": "Sales omitted", "2": "Salaries understated", "3": "Follows", "4": "Refigured"})
+        self.assertEqual((r["columns"]["1"]["c"], r["columns"]["2"]["c"], r["columns"]["4"]["c"]),
+                         (D("598000.00"), D("200000.00"), ret["31"]))
+        self.assertEqual(r["changed_lines"], ["1", "2", "3", "4"])
+        with self.assertRaises(ValueError):
+            amend(original=dict(BASE), corrected=dict(corrected, **{"1": "1"}), corrected_return=ret, reviewed=True)
+
+    def test_part2_and_carryback(self):
+        r = run(c={"4": "30000"}, refunded="10000", carryback=True, election_a="Late section 179 election",
+                explanations={"4": "NOL carryback from 2025"})
+        self.assertEqual(len(r["attachments"]), 3)
+        with self.assertRaises(ValueError):
+            run(c={"4": "30000"}, refunded="10000", explanations={})
+        with self.assertRaises(ValueError):
+            run(election_b="  ")
