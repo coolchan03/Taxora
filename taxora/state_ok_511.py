@@ -10,7 +10,8 @@ Sources (pinned in data/ok-2025-sources-sha256.json): 511-Pkt-2025.pdf (form pag
   and the child credit only when military.
   Schedule A lines 5 and 6: at most $10,000 of government and other retirement income together for each person.
 Refused: unreviewed input, unknown status, both spouses' limits exceeded, itemized amounts without electing them, refund uses above the overpayment.
-Entered, not computed: Schedule A-C amounts, credits from other forms, the 511-EIC figure, estimated-tax interest, delinquency penalty and interest.
+Entered, not computed: Schedule A-C amounts, credits from other forms, the 511-EIC figure, delinquency penalty and interest, and estimated-tax
+interest unless Form OW-8-P is given as ow8p (state_ok_ow8p; Form 511 only).
 Donations (H) are entered as the line 36 total. Amended-return explanations (511-I / 511-NR-H) print blank.
 """
 from decimal import Decimal
@@ -69,21 +70,23 @@ def _finish(p, l, balance):
         raise ValueError(f"{p} line 32 cannot be more than the line 31 payments.")
     l["33"] = l["31"] - l["32"]
     l["34"] = max(ZERO, l["33"] - l[balance])
+    # Line 40 instructions: with an overpayment, line 40 comes off line 34 before lines 35 and 36; any excess goes to 42.
+    left, excess = max(ZERO, l["34"] - l["40"]), max(ZERO, l["40"] - l["34"])
     l["h3"] = l["36"]
     l["37"] = l["35"] + l["36"]
-    if l["37"] > l["34"]:
-        raise ValueError(f"{p} lines 35 and 36 cannot be more than the line 34 overpayment.")
-    l["38"] = l["34"] - l["37"]
+    if l["37"] > left:
+        raise ValueError(f"{p} lines 35 and 36 cannot be more than the line 34 overpayment less line 40.")
+    l["38"] = left - l["37"]
     l["39"] = max(ZERO, l[balance] - l["33"])
-    l["42"] = total(l, "39", "40", "41a", "41b")
+    l["42"] = l["39"] + excess + l["41a"] + l["41b"]
 
 
 @sheet("OK", "Oklahoma Form 511", "1 federal agi; 2 subtractions schedule a; 4 out of state income except wages; 6 additions schedule b; 8 adjustments schedule c; "
        + _D + _F + "14b other taxes; 16 credit for tax paid to another state 511 tx; 17 other credits 511 cr; 19 use tax; 21 withholding; 22 estimated payments; "
        "23 extension payment; 24 low income property tax credit; 25 sales tax relief credit; 26 natural disaster credit; 27 form 578 credit; "
        "29 homeschool credit; 30 paid with original return; 32 earlier overpayment; 35 applied to 2026; 36 donations; 40 estimated tax interest; "
-       "41a delinquent penalty; 41b delinquent interest", signed="1 4", filing_status=REQUIRED, exemptions=1, itemize=False)
-def compute_511(l, filing_status, exemptions, itemize):
+       "41a delinquent penalty; 41b delinquent interest", signed="1 4", filing_status=REQUIRED, exemptions=1, itemize=False, ow8p=None)
+def compute_511(l, filing_status, exemptions, itemize, ow8p):
     require_state_package("OK")
     p = "Oklahoma Form 511"
     if filing_status not in STATUSES:
@@ -111,6 +114,16 @@ def compute_511(l, filing_status, exemptions, itemize):
     l["18"] = max(ZERO, l["14"] - l["15"] - l["16"] - l["17"])
     l["20"] = l["18"] + l["19"]
     l["28"] = _earned(l, l["1"], l["7"])
+    if ow8p is not None:
+        from taxora.state_ok_ow8p import compute_ow8p
+        given = {**ow8p}
+        if set(given) & {"line1", "line2", "line5", "payments_total"}:
+            raise ValueError("Oklahoma OW-8-P takes its tax, credits, withholding and payments from this Form 511.")
+        if l["40"]:
+            raise ValueError(f"{p} line 40: enter the interest or the OW-8-P, not both.")
+        credits = l["15"] + l["16"] + l["17"] + total(l, *(str(n) for n in range(24, 30)))
+        l["ow8p"] = compute_ow8p(line1=l["14"], line2=credits, line5=l["21"], payments_total=l["22"] + l["23"], **given)
+        l["40"] = l["ow8p"]["penalty"]
     _finish(p, l, "20")
 
 
@@ -215,3 +228,15 @@ def compute_511nr_schedules(l, people_with_retirement_income_count, joint_return
         l["9a" + c] = total(l, *(f"{n}a{c}" for n in range(1, 9)))
         l["19s" + c] = total(l, *(k for k in (f"{n}s{c}" for n in range(1, 19)) if k in l))
     l["c7"] = total(l, *(f"c{n}" for n in range(1, 7)))
+
+
+from taxora.entry_state_tables import record as _record, tuples as _tuples  # noqa: E402
+
+_COLS = _record(("a", "April 15"), ("b", "June 15"), ("c", "September 15"), ("d", "January 15"))
+ENTRY_TABLES = {**globals().get("ENTRY_TABLES", {}), "ow8p": _record(
+    ("prior_year_tax", "Line 7: 2024 tax liability"),
+    ("prior_year_return_required", "A 2024 Oklahoma return was required", "bool"),
+    ("payments", "Estimated and later tax payments with their dates", _tuples(("date", "Date (YYYY-MM-DD)"), ("amount", "Amount"))),
+    ("withheld", "Line 10a: tax withheld by each due date, if not equal", _COLS),
+    ("annualized_installments", "Line 9: OW-8-P-SUP-I installments", _COLS),
+    ("return_filed_on", "Date the return was filed (YYYY-MM-DD), if before April 15, 2026"))}
