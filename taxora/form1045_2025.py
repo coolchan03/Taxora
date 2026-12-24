@@ -89,11 +89,16 @@ def tax_on_ordinary_rates(year, status, taxable):
     return rate_schedule_tax(year, status, mid).quantize(Decimal(1), rounding=ROUND_HALF_UP) + ZERO
 
 
-def form1045(*, carryback, columns, reviewed, claim_of_right="0"):
+def form1045(*, carryback, columns, reviewed, claim_of_right="0", form172_part2=None):
     """carryback: {"1a", "1b", "1c"} amounts (Form 172 figures the NOL; 1a is its loss).
     columns: {"3rd_preceding"|"2nd_preceding"|"1st_preceding": {"year", "filing_status",
     "ordinary_rates_only" (bool), "before": {line: amount}, "after": {line: amount},
     "after_16_method" (text, when line 16 "after" is entered)}}.
+    form172_part2: optionally, a taxora.form1041_nol.form172_part2_estate_trust result for an
+    estate or trust; its first column is the second preceding year and its second the first
+    preceding year (Form 172 Part II). Its line 1 must equal line 1a, and each year's added NOL
+    deduction (line 10 after less before) must equal the NOL that column absorbs (line 1 less
+    line 10).
     Returns {column: {"before": {...}, "after": {...}, "31", "32"}, "33", "sources"}.
     """
     _need(reviewed is True, "Form 1045: confirm the carryback-year entries were reviewed.")
@@ -169,6 +174,18 @@ def form1045(*, carryback, columns, reviewed, claim_of_right="0"):
     if loss:
         _need(used_nol <= c1["1a"] + c1["1c"],
               "The NOL deductions added in the carryback years are more than the loss on lines 1a and 1c.")
+    if form172_part2 is not None:
+        _need(type(form172_part2) is dict and type(form172_part2.get("columns")) is list
+              and 1 <= len(form172_part2["columns"]) <= 2, "form172_part2 is a Form 172 Part II result.")
+        p2 = form172_part2["columns"]
+        _need(money(str(p2[0]["1"])) == c1["1a"], "Form 172 Part II line 1 must equal Form 1045 line 1a.")
+        for key, pc in zip(("2nd_preceding", "1st_preceding"), p2):
+            _need(key in out, f"Form 172 Part II has a column for the {key.replace('_', ' ')} year; "
+                  "give that Form 1045 column too.")
+            absorbed = money(str(pc["1"])) - money(str(pc["10"]))
+            added = out[key]["after"]["10"] - out[key]["before"]["10"]
+            _need(added == absorbed, f"Column {key}: the added NOL deduction ({added}) isn't the NOL "
+                  f"Form 172 Part II absorbs there ({absorbed}).")
     order = [years[k] for k in COLUMNS if k in years]
     _need(order == sorted(set(order)), "Carryback years must run from the earliest column to the latest.")
     out["33"] = _amt("line", "33", claim_of_right)

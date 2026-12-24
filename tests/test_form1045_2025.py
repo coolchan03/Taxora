@@ -61,3 +61,23 @@ class Form1045Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Form172Link(unittest.TestCase):
+    def test_estate_carryback_ties_to_form_172_part_ii(self):
+        # An estate's 35,000 farming NOL: Form 172 Part II absorbs 20,000 in the second preceding
+        # year (line 9 20,000) and the remaining 15,000 in the first preceding year.
+        from taxora.form1041_nol import form172_part2_estate_trust
+        p2 = form172_part2_estate_trust(nol="35000", columns=[{"taxable_income": "20000"},
+                                                             {"taxable_income": "40000"}])
+        col = lambda year, ti, used: {"year": year, "before": {"11": ti, "12": "0", "16": "1"},
+                                      "after": {"10": used, "11": str(int(ti) - int(used)), "12": "0",
+                                                "16": "0"}, "after_16_method": "Schedule G"}
+        out = form1045(carryback={"1a": "35000"}, reviewed=True, form172_part2=p2,
+                       columns={"2nd_preceding": col(2023, "20000", "20000"),
+                                "1st_preceding": col(2024, "40000", "15000")})
+        self.assertEqual(out["1st_preceding"]["after"]["13"], D("25000.00"))
+        with self.assertRaises(Form1045Error):
+            form1045(carryback={"1a": "35000"}, reviewed=True, form172_part2=p2,
+                     columns={"2nd_preceding": col(2023, "20000", "15000"),
+                              "1st_preceding": col(2024, "40000", "20000")})

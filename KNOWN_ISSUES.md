@@ -409,7 +409,8 @@ from that text with tests.
     limited to line 11b, and Tax Rate Schedule W, with qualified dividends through the 2025
     Form 1041 Qualified Dividends Tax Worksheet thresholds; still refused or entered: net capital
     gain, the subchapter J distribution deduction and K-1s, which the instructions say to take
-    from Form 1041; my reading: the line 13b limit uses line 11b), dual-status returns, Form 1040-C
+    from Form 1041; my reading: the line 13b limit uses line 11b), dual-status returns (started
+    2026-12-24, see P5: the India student standard deduction is refused), Form 1040-C
     credits (line 29 is entered), and the Schedule NEC line 14 rounding (each column is
     rounded to cents; the form gives no rule). Lines 16-18 day count now comes from Schedule OI
     item H (2025) when a Schedule OI result is passed (2026-12-22). *How to fix:* queued work from i1040nr 2025;
@@ -744,7 +745,8 @@ P5. **Schedules H, J and R (Form 1040), started 2026-12-24.** Schedule R (credit
     2026-12-24 (`taxora/form1045_2025.py`, 4 tests): carryback years 2022-2024; line 16 "after"
     figured on ordinary rates (Tax Table rebuilt from each year's rate schedule, which matches every
     2024 table row) or entered with its method; line 10 and the other refigured lines are entered
-    from Form 172 and each year's worksheets. Not built: the Form 172 carryback allocation itself.
+    from Form 172 and each year's worksheets. For an estate or trust, `form172_part2` ties each
+    year's added line 10 to what Form 172 Part II absorbs there (1 more test).
     Dual-status returns (Pub. 519 2025 chapter 6), 2026-12-24: the deductions workpaper takes
     `dual_status_alien` (Form 1040 line 12c: standard deduction zero; joint and head of household
     refused); `form1040_from_data(dual_status=True)` refuses the standard deduction, a joint or
