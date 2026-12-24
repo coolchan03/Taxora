@@ -263,7 +263,10 @@ from that text with tests.
       checks its Schedule M-3 Part I and Parts II-III totals (lines 23, 24, 26 and Part III line 31)
       through `form1065_m3_return.build`. The scenario leaves the line 21a reversal out (10,000 in line
       21a column (a) and line 21g column (d), nothing in (b) or (c)); the instructions say to reverse
-      column (a) in column (b) or (c), so the test enters that reversal. Scenario 4 (110 pages) was
+      column (a) in column (b) or (c), so the test enters that reversal. Its Form 8825 (line 23 =
+      Schedule K line 2 = 203,125) is reproduced too; it left line 1(c) blank on an M-3 return, which
+      showed that `taxora/form8825.py` wrongly required a code (the instructions say "any applicable"
+      code), now a review note. Scenario 4 (110 pages) was
       found at irs-pdf/irs-wi as ty25-f1065-ats-scenario04.pdf; A and B were not found.
     *Still open:* the rest of scenario 1 (page 1, Forms 8825, 4562, 8882, the K-1s) and scenario 4.
     *Closes when:* each scenario has a test like scenario 2's.

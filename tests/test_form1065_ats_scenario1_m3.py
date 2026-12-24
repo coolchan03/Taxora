@@ -1,4 +1,4 @@
-"""IRS 2025 Form 1065 MeF ATS scenario 1 (Sam Starling LLP): Schedule M-3 Parts I-III.
+"""IRS 2025 Form 1065 MeF ATS scenario 1 (Sam Starling LLP): Schedule M-3 Parts I-III and Form 8825.
 
 Figures from TY25 Form 1065 ATS scenario 1 (irs.gov/pub/irs-wi/ty25-f1065-ats-scenario01.pdf, read
 2026-12-24); IRS test data, not client data. The scenario leaves Part II line 21a columns (b) and (c)
@@ -50,6 +50,28 @@ class AtsScenario1M3(unittest.TestCase):
     def test_analysis_line_1_must_match(self):
         with self.assertRaises(ValueError):
             build(raw(), analysis_line1="103652210", schedule_m1_line1=None, total_assets_end="108367919")
+
+
+
+class AtsScenario1Form8825(unittest.TestCase):
+    """Form 8825: one property (125 Modernized Street, type 8, 365 fair rental days), gross rents 1,234,900,
+    utilities 1,013,500, depreciation 18,275; line 23 = Schedule K line 2 = 203,125. The scenario gives type
+    code 8 (Other) with no description; the form asks for one, so the test enters a placeholder."""
+    def test_line_23(self):
+        from taxora.form8825 import calculate
+        from taxora.individual_payroll import digest
+        amounts = {k: "0" for k in ("2b", "3", "4", "5", "6", "7", "8", "9", "10", "11", "13", "15", "16", "17")}
+        amounts.update({"2a": "1234900", "12": "1013500", "14": "18275"})
+        x = {"tax_year": 2025, "filer": "partnership", "schedule_m3_required": True, "properties": [
+                {"property_id": "A", "activity_id": "ACT1", "address": "125 Modernized Street, Newton NV 89510",
+                 "type_code": 8, "type_description": "Other rental real estate", "other_information_code": None,
+                 "fair_rental_days": 365, "personal_use_days": 0, "amounts": amounts, "schedule_a": []}],
+             "form_4797_gains": [], "pass_through_items": [], "source_id": "ats-1", "reviewed": True}
+        m = calculate(x, digest(x))
+        self.assertEqual(m["properties"][0]["lines"]["18"], "1031775.00")
+        self.assertEqual(m["summary"]["20a"], "1234900.00")
+        self.assertEqual(m["summary"]["20b"], "1031775.00")
+        self.assertEqual(m["schedule_k_line_2"], "203125.00")
 
 
 if __name__ == "__main__":
