@@ -186,6 +186,18 @@
       "url": "https://www.tax.ny.gov/pdf/2025/inc/it205i_2025.pdf",
       "bytes": 462090,
       "sha256": "8ca2e86d229840b1d41d8e95f974f2796de92c48b4d7984458faaaecfc7ee504"
+    },
+    {
+      "file": "it209_2025_fill_in.pdf",
+      "url": "https://www.tax.ny.gov/pdf/2025/inc/it209_2025_fill_in.pdf",
+      "bytes": 506696,
+      "sha256": "add54805a9a720ab43a082c4e7dce08c78330ba021c6fe78d7965b10413d7c59"
+    },
+    {
+      "file": "it209i.pdf",
+      "url": "https://www.tax.ny.gov/pdf/current_forms/it/it209i.pdf",
+      "bytes": 370536,
+      "sha256": "25ab7ba71ba910c78b2996cd03fcbf28c2f2a41dae04712b5df914d52513d5ec"
     }
   ]
 }
