@@ -107,8 +107,10 @@ from that text with tests.
 6. **Schedule B question 10 netting.** The 743(b)/734(b) netting follows the printed words only;
    the instructions' netting text was not readable, so netting is flagged for review.
 7. **K-1 codes without a read heading are refused, not guessed:** box 11 G, H, T-X; box 13 Q, T,
-   U, AF-AJ; box 19 E-G; and codes that share a heading without their own caption (box 15 C, D, P,
-   AN, BD-BG; box 20 F, G, BA-BD). Box 17 D and E were added 2026-12-24 from the code list.
+   U, AF-AJ; box 19 E; box 15 AN, BD-BG; box 20 BA-BD. On 2026-12-24 the instructions' "List of
+   Codes for Schedule K-1 (Form 1065)" supplied captions for box 11 L and N, box 15 C, D and P, box
+   17 D and E, box 19 F and G and box 20 F and G, which are now built; the list marks box 11 G and
+   H, box 13 Q, box 15 AN and box 19 E "Reserved for future use", so those stay refused.
 
 8. **Schedule K line 20a and 20b (investment income and expenses).** CLOSED 2026-12-14 for the
     return path, updated 2026-12-17: 2025 i1065 p. 51 says line 20a is the investment income
@@ -147,10 +149,11 @@ from that text with tests.
 
 ## Refused instead of computed
 
-16. **Partnership Form 4562 covers GDS equipment only.** Section 179 now stays off line 22 and
-    must equal Schedule K line 12 (2025 i4562, line 22). Listed property (Part V), ADS,
-    amortization (Part VI) and more than two section 179 elections are not built. *Closes when:*
-    those parts of Form 4562 are built with tests.
+16. **Partnership Form 4562 covers GDS equipment, listed property and amortization.** Section 179
+    stays off line 22 and must equal Schedule K line 12 (2025 i4562, line 22). Listed property
+    (Part V, through `form4562_listed_property.part_v_for_return`) and amortization (Part VI) were
+    joined by 2026-12-24. Still not built: ADS for property other than listed property and more than
+    two section 179 elections. *Closes when:* those are built with tests.
 17. **Two or more curative section 704(c) properties in one workpaper.** Refused: each would
     draw on the full box 1 income, so a partner could give up more income than it has. *Closes
     when:* curative income is shared across properties under Treas. Reg. 1.704-3(c), with tests.
@@ -181,8 +184,10 @@ from that text with tests.
 21. **K-1 item M Yes, item N not zero, and item K3 checked** leave the return open: the
     built-in gain statement, section 704(c) reporting in the return path and box 20 code X are
     not wired in.
-22. **Schedules K-2 and K-3** are not built; when the domestic filing exception is not met, or
-    not given, the return stays open.
+22. **CLOSED 2026-12-24: Schedules K-2 and K-3 (Form 1065) Parts I-XIII are built and join the
+    return as `k2`** (see S-2, S-10 to S-12); printing them is UI work. Earlier note: Schedules K-2
+    and K-3 were not built; when the domestic filing exception is not met, or not given, the return
+    stays open.
 23. **HOA attachments in the text copy are summaries.** The line 7 and line 15 statements print
     in full, but Schedule D, Form 4562 and Form 4797 print one line each (the amount that carries
     to Form 1120-H). Only the PDF fills those forms line by line, and it needs the IRS PDFs on
