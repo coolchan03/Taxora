@@ -782,3 +782,26 @@ class EicStep5FromTheReturn(unittest.TestCase):
         self.assertEqual(r["trace"]["eic"]["figured_inputs"]["3"], "20000.00")
         with self.assertRaises(FromDataError):       # Pub. 596 Worksheet 1 not confirmed away
             self.run_(earned_income="25000")
+
+
+class EicWorksheetBFromScheduleSE(unittest.TestCase):
+    def test_worksheet_b(self):
+        # Wages 15,000 and a Schedule C profit of 10,000 (Schedule SE line 3 = 10,000, line 13 = 706.48).
+        # Worksheet B: 1c 10,000 - 1d 706.48 = 1e 9,293.52; 4a 15,000; 4b 24,293.52 = earned income.
+        from taxora.schedule_c import schedule_c
+        from taxora.schedule_se import schedule_se
+        sc = schedule_c(gross_receipts="10700.00", returns="0.00", other_income="0.00", cogs="0.00",
+                        expenses={"8": "500.00", "18": "200.00"}, line27a="0.00", other_expenses=[], home_office="0.00")
+        se = schedule_se(line_1a="0", line_1b="0", line_2=sc["line31"], line_5a="0", line_8a="0", line_8b="0",
+                         line_8c="0", optional_method=False)
+        kid = {"relationship": "son", "birth_date": "2015-05-01", "days_lived_with_you_in_us": 365, "valid_ssn": True}
+        args = dict(filing_status="hoh", itemized=False, lines=dict(ZERO, **{"1z": "15000", "12e": "23625", "25d": "0"}),
+                    schedule_c=sc, schedule_se=se)
+        r = form1040_from_data(**args, eic={"filer": FILER, "children": [kid], "worksheet": "B",
+                                            "investment_income": "0", "no_disallowance_requiring_8862": True})
+        wb = r["trace"]["eic"]["figured_inputs"]["worksheet_b"]
+        self.assertEqual((str(wb["1e"]), str(wb["4a"]), str(wb["4b"])), ("9293.52", "15000.00", "24293.52"))
+        typed = form1040_from_data(**args, eic={"filer": FILER, "children": [kid], "worksheet": "B",
+                                                "earned_income": "24293.52", "investment_income": "0",
+                                                "no_disallowance_requiring_8862": True})
+        self.assertEqual(r["form1040"]["27a"], typed["form1040"]["27a"])

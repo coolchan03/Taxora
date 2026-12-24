@@ -109,6 +109,7 @@ from taxora.form8814_child_income import election as form8814_election
 from taxora.schedule_h_2025 import schedule_h
 from taxora.schedule_r_2025 import schedule_r
 from taxora.eic_2024 import ATTESTATIONS as EIC_2024_ATTESTATIONS, earned_income_credit as eic_2024_credit
+from taxora.eic_2025 import earned_income_worksheet_b
 from taxora.eic_2026 import earned_income_credit as eic_2026_credit
 from taxora.schedule_eic_2025 import eic_with_schedule
 from taxora.schedule_eic_2026 import eic_with_schedule as eic_with_schedule_2026
@@ -898,8 +899,32 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         else:
             ei = _keys("eic", eic, ("filer", "spouse", "children", "married", "earned_income", "investment_income",
                                     "no_disallowance_requiring_8862", "worksheet", "medicaid_waiver_excluded",
-                                    "combat_pay_elected", "tax_exempt_interest", "no_pub596_worksheet"))
+                                    "combat_pay_elected", "tax_exempt_interest", "no_pub596_worksheet",
+                                    "farm_profit_no_se", "business_profit_no_se", "statutory_employee_income"))
             step = {}
+            no_se = {k: ei.pop(k) for k in ("farm_profit_no_se", "business_profit_no_se", "statutory_employee_income")
+                     if k in ei}
+            if "earned_income" not in ei and ei.get("worksheet", "A") == "B":
+                # i1040 2025 EIC Worksheet B, Parts 1-4: Schedule SE Part I lines 3, 4b + 5a and 13 from the Schedule SE
+                # result, the Step 5 earned income on line 4a (figured as below). Clergy and church employees adjust
+                # line 1 of the Step 5 worksheet first, so they enter earned income.
+                _need(se_tax is not None, "EIC Worksheet B needs the Schedule SE result (schedule_se).")
+                _need(_c(se_lines.get("5a", "0")) == 0,
+                      "Church employee income (Schedule SE line 5a) changes the Step 5 worksheet; enter eic earned_income.")
+                step["1"] = _c(entered["1z"])
+                step["2"] = _c(str(ei.pop("medicaid_waiver_excluded", "0")))
+                step["3"] = step["1"] - step["2"]
+                step["4"] = _c(str(ei.pop("combat_pay_elected", "0")))
+                step["5"] = step["3"] + step["4"]
+                wb = earned_income_worksheet_b(
+                    step5_earned_income=usd(step["5"]), schedule_se_line3=se_lines["3"],
+                    schedule_se_4b_and_5a=usd(_c(se_lines.get("4b", "0"), True) + _c(se_lines.get("5a", "0"), True)),
+                    schedule_se_line13=se_lines["13"], **no_se)
+                step["worksheet_b"] = wb
+                ei["earned_income"] = usd(_c(str(wb["4b"]), True))
+            elif no_se:
+                raise FromDataError("farm_profit_no_se, business_profit_no_se and statutory_employee_income are "
+                                    "EIC Worksheet B lines; give them with worksheet 'B'.")
             if "earned_income" not in ei:
                 # i1040 2025 EIC Step 5 worksheet: 1 = line 1z; 2 = Medicaid waiver payments excluded on Schedule 1
                 # line 8s (unless chosen to include); 3 = 1 - 2; 4 = nontaxable combat pay elected (line 1i);
