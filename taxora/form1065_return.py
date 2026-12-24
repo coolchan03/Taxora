@@ -847,6 +847,46 @@ def _coded_lines(q, result, partners):
 TYPED_CODES = {"11": ("ZZ",), "13e": ("ZZ",), "15d": ("F",), "15e": ("G",), "15f": ("ZZ",)}
 
 
+def _typed_statements(q, coded_k1, partners):
+    """K-1 statements for coded amounts given by type (2025 i1065 lines 15d and 15e, codes F and G, and
+    code ZZ): one type gives code* with the amount, several give code* with STMT, and each partner's share
+    is split among the types by their shares of the total, to the cent by largest remainder."""
+    from fractions import Fraction
+    given = q.get("coded_lines") or {}
+    pieces = [e.get("lines", {}) for e in given["by_segment"]] if type(given.get("by_segment")) is list else [given]
+    types = {}
+    for lines in pieces:
+        for line, codes in lines.items():
+            for code, value in codes.items():
+                v = value.get("amount") if type(value) is dict else value
+                if type(v) is list:
+                    row = types.setdefault((line, code), {})
+                    for t in v:
+                        row[t["type"].strip()] = row.get(t["type"].strip(), ZERO) + money(str(t["amount"]))
+    out = {p: [] for p in partners}
+    for (line, code), row in sorted(types.items()):
+        total = sum(row.values(), ZERO)
+        key = SPREAD_BOX[line] + code
+        for p in sorted(partners):
+            mine = coded_k1[p].get(key, ZERO)
+            names = list(row)
+            if total == ZERO:
+                parts = [ZERO] * len(names)
+            else:
+                c = int(mine * 100)
+                exact = [Fraction(c) * Fraction(int(row[n] * 100), int(total * 100)) for n in names]
+                floor = [int(x) if x >= 0 else -int(-x) for x in exact]
+                left = c - sum(floor)
+                step = 1 if left > 0 else -1
+                for i in sorted(range(len(names)), key=lambda i: -abs(exact[i] - floor[i]))[:abs(left)]:
+                    floor[i] += step
+                parts = [Decimal(v) / 100 for v in floor]
+            out[p].append({"box": SPREAD_BOX[line], "code": code + "*",
+                           "entry": f"{mine:.2f}" if len(names) == 1 else "STMT",
+                           "types": [{"type": n, "amount": f"{v:.2f}"} for n, v in zip(names, parts)]})
+    return {p: v for p, v in out.items() if v}
+
+
 def _typed_amount(value, line, code):
     """A coded amount given as types: [{type, amount}] (lines 15d and 15e, and code ZZ), summed."""
     if code not in TYPED_CODES.get(line, ()) or not value:
@@ -1581,6 +1621,7 @@ def build(q, *, tax_year=2025):
             "forms": {"header": head, "header_print": header_print, "page1": page1, "schedule_b": sched_b, "schedule_k": k_model,
                       "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1, "schedule_m3": sched_m3, "form_8996": form8996, "form_8804": form8804, "form_8990": form8990, "aar_line26": aar, "form3800_part3": part3_3800, "form_8697": lookback, "form_8866": forecast, "other_taxes_statement": other_taxes, "form4797_part3": part3_4797,
                       "schedule_m2": sched_m2, "k1s": k1s, "k1_parts": parts,
+                      "typed_code_statements": _typed_statements(q, coded_k1, partners),
                       "k2_k3": k2k3_parts,
                       "line21_statement": page1_support.get("line21_statement"), "preparer": prep, "whole_dollars": whole, "amt_other_type": amt_type, "amt_oil_gas_geothermal": amt_statements or None,
                       "qbi_statements": None if qbi is None else {
