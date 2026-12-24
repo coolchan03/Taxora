@@ -94,3 +94,35 @@ class PartIXRefusalTests(unittest.TestCase):
         with self.assertRaises(Form8582Error):
             allocate_8582(filing_status="single",magi="100000.00",
                           activities=[dict(name="Cap",kind="other",current="-5000.00",prior="0.00",form="Sch D",split_forms=True)])
+
+
+class PriorYearCrd(unittest.TestCase):
+    """i8582 (2025) Line 9 Worksheet and Parts VI-VIII with prior-year unallowed CRD (hand-checked)."""
+
+    def test_one_rental_with_crd(self):
+        # MAGI 100,000: line 8 = 25,000. Rental A loss 10,000 and prior CRD 20,000: line 3 = -30,000, line 4 = 10,000.
+        # Worksheet: A = 15,000, C = 20,000, D = 15,000; line 9 = 25,000. Second Part VI: CRD 20,000, (c) 15,000,
+        # (d) 5,000. Part VII: unallowed 30,000 - 25,000 = 5,000, all on the CRD line.
+        r = allocate_8582(filing_status="single", magi="100000.00",
+                          activities=[dict(act("Rental A", "rental", "-10000.00"), prior_crd="20000.00")])
+        self.assertEqual((r["line3"], r["line9"]), ("-30000.00", "25000.00"))
+        self.assertEqual(r["part6_crd"][0]["col_c"], "15000.00")
+        by = {x["name"]: x for x in r["part8"]}
+        self.assertEqual((by["Rental A"]["col_c"], by["Rental A CRD"]["col_b"], by["Rental A CRD"]["col_c"]),
+                         ("10000.00", "5000.00", "15000.00"))
+        self.assertEqual((r["line11"], r["unallowed"]), ("25000.00", "5000.00"))
+
+    def test_two_rentals_and_crd(self):
+        # MAGI 120,000: line 8 = 15,000. A loss 10,000 (CRD 20,000), B loss 6,000: line 3 = -36,000, line 4 = 16,000.
+        # Worksheet: A = 10,000, C = 21,000, D = 10,000; line 9 = 25,000. First Part VI: 15,000 x .625 = 9,375 and
+        # 5,625; second: CRD (c) 10,000, (d) 10,000. Part VII: 625 + 375 + 10,000 = 11,000 = 36,000 - 25,000.
+        r = allocate_8582(filing_status="single", magi="120000.00",
+                          activities=[dict(act("A", "rental", "-10000.00"), prior_crd="20000.00"),
+                                      act("B", "rental", "-6000.00")])
+        by = {x["name"]: x for x in r["part8"]}
+        self.assertEqual((by["A"]["col_c"], by["B"]["col_c"], by["A CRD"]["col_c"], by["A CRD"]["col_b"]),
+                         ("9375.00", "5625.00", "10000.00", "10000.00"))
+        self.assertEqual(r["line11"], "25000.00")
+        with self.assertRaises(Form8582Error):
+            allocate_8582(filing_status="single", magi="120000.00",
+                          activities=[dict(act("C", "other", "-1000.00"), prior_crd="500.00")])

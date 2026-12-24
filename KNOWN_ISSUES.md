@@ -848,8 +848,10 @@ P3. **Schedule 1, Schedule SE and Form 8582: what the core run left out.**
     (`form7206_2025`, the 2025 long-term care limits, 1 test) through `se_health['form7206']`, and the
     Form 2555 add-backs in the IRA (Pub. 590-A Worksheet 1-1) and student loan (Pub. 970 Worksheet
     4-1) worksheets.
-    (c) Form 8582 prior-year CRD is applied in Parts I-III but not allocated across activities in
-    Parts VI-VIII; the allocation module refuses a nonzero CRD.
+    (c) Form 8582 prior-year CRD from rental real estate is now allocated in Parts VI-VIII
+    (`allocate_8582`, an activity's `prior_crd`: the Line 9 Worksheet, a second Part VI for the CRD,
+    separate "CRD" lines in Parts VII and VIII; 2 tests, 2026-12-24). Still refused: CRD of a Part V
+    activity and CRD on an activity with Part IX forms.
     (d) Form 8582 Part IX puts the last-cent remainder on the last form with a loss. The 2025
     instructions give no rounding rule; this is my reading.
     (e) Done 2026-12-17: `taxora/form1040_from_data.py` builds Form 1040 from entered data
