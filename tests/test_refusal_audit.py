@@ -162,7 +162,7 @@ class RepositoryAuditTests(unittest.TestCase):
     def test_converted_modules_are_structured(self):
         expected = {
             "schedule_m1.py": 1, "schedule_m2.py": 2, "schedule_m3.py": 1,
-            "form1040x_amended.py": 7, "form1120x_amended.py": 7,
+            "form1040x_amended.py": 7, "form1120x_amended.py": 13,
             "form8801_prior_year_minimum_tax.py": 8, "form8941_small_employer_health.py": 8,
             "form2441_dependent_care.py": 9, "form706_schedule_r.py": 16,
         }
