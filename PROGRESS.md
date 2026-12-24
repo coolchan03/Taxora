@@ -2202,3 +2202,8 @@ Where to pick up:
   exception, late K-3 due the later of filing and 1 month after the request, a review line for the 2025 follow-up);
   form1120s_return allows k2k3 and k2 for 2024 with an open item to review entries against the 2024 instructions.
   The old 2024 refusal of k2k3 is removed. New tests: TaxYear2024 (2 tests) and test_2024_schedules_k2_k3.
+- Opened for 2024 because the 2024 return uses the same revision: Schedule M-3 (Form 1065) (Rev. 12-2021; instructions
+  Rev. 11-2023), Schedule M-3 (Form 1120-S) (Rev. 12-2019), Form 8916-A (Rev. 11-2019) and Form 8996 (Rev. 12-2021;
+  instructions Rev. 12-2024). form1065_m3_return.build takes tax_year and labels the parts with it. Tests: 2024 cases
+  in test_form1065_m3_return, test_form1120s_m3, test_form8916a and test_form8996; the 1120-S 2024 refusal test
+  now uses form_4255 (form_8916a is no longer refused). New test helper ats5_2024 (scenario 5 moved to 2024).

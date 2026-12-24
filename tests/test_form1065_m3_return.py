@@ -40,6 +40,16 @@ class InTheReturn(unittest.TestCase):
         self.assertEqual(str(r["forms"]["schedule_m3"]["part2"]["26"]["d"]), "81000.00")
         self.assertNotIn("Schedule M-1", " ".join(r["open_parts"]))
 
+    def test_tax_year_2024(self):
+        # Schedule M-3 (Form 1065) Rev. December 2021 and its Rev. November 2023 instructions serve 2024 too.
+        q = return_input()
+        del q["schedule_m1"]
+        p2, p3 = parts23()
+        q["schedule_m3"] = {"part1": part1(), "part2": p2, "part3": p3}
+        m3 = build(q, tax_year=2024)["forms"]["schedule_m3"]
+        self.assertEqual(str(m3["part2"]["26"]["d"]), "81000.00")
+        self.assertEqual(m3["tax_year"], 2024)
+
     def test_column_d_must_tie_to_the_analysis(self):
         q = return_input()
         del q["schedule_m1"]

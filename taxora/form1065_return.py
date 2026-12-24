@@ -1233,7 +1233,7 @@ def build(q, *, tax_year=2025):
         # haven't been checked against the 2024 ones, so a 2024 return refuses them rather than apply 2025 rules.
         blocked = sorted(set(q) & {"self_employment_worksheet",
                                    "form8825", "schedule_d", "depreciation", "form4562_amortization",
-                                   "header_print", "schedule_m3", "form_8916a", "form_8996", "form_8804",
+                                   "header_print", "form_8804",
                                    "form_8990", "aar_imputed_underpayment", "form3800_part3", "form_8697",
                                    "form_8866", "other_taxes_statement", "amt_depreciation_assets"})
         if blocked:
@@ -1650,7 +1650,7 @@ def build(q, *, tax_year=2025):
     if "schedule_m3" in q:
         sched_m3 = form1065_m3_return.build(
             q["schedule_m3"], analysis_line1=net_income["line1"], total_assets_end=head["items"]["F"],
-            schedule_m1_line1=sched_m1["lines"]["1"] if sched_m1 is not None else None)
+            schedule_m1_line1=sched_m1["lines"]["1"] if sched_m1 is not None else None, tax_year=tax_year)
     from .form8916a import join as join_8916a
     supplement = join_8916a(q, "1065", sched_m3, head["items"]["F"], open_items)
     if sched_l is not None and sched_m2 is not None:

@@ -615,24 +615,30 @@ class Form4255OnLine23c(unittest.TestCase):
             build(q)
 
 
+def ats5_2024():
+    """ATS scenario 5 moved to a synthetic 2024 year: the allocation dates and the K-2/K-3 filing date move a
+    year back, and the Form 4797 amount (2025-only inputs) becomes other income, so line 21 stays the same."""
+    q = ats5()
+    q["k2k3"]["filing_date"] = "2025-08-31"
+    q["page1"].pop("form4797_inputs")
+    q["page1"].update(gain_form_4797="0", other_income="10039")
+    q["page1"]["other_income_inputs"]["items"].append(
+        {"description": "Synthetic 2024 other income", "income_type": "other", "source_reference": "test-2024",
+         "amount": "5179", "trade_or_business": True, "included_lines_1_to_4": False})
+    w = q["allocation"]["workpaper"]
+    w.update(tax_year=2024, return_id="1120s-2024")
+    w["ownership_periods"][0].update(start="2024-01-01", end="2024-12-31")
+    for pay in w["actual_payments"]:
+        pay["date"] = "2024-12-31"
+    q["allocation"]["digest"] = digest(w)
+    return q
+
+
 class Year2024Refuses2025Inputs(unittest.TestCase):
     def test_2024_schedules_k2_k3(self):
         # f1120sk2--2024 has the 2025 lines (no Amended box); i1120s23--2024 has no small S corporation exception.
-        q = ats5()
+        q = ats5_2024()
         q["k2"] = {"part2": {"items": [{"line": "1", "column": "d", "amount": "1001.00", "country": "CA"}]}}
-        q["k2k3"]["filing_date"] = "2025-08-31"
-        # Form 4797 inputs are 2025-only, so the synthetic 2024 case moves that amount to other income (same line 21).
-        q["page1"].pop("form4797_inputs")
-        q["page1"].update(gain_form_4797="0", other_income="10039")
-        q["page1"]["other_income_inputs"]["items"].append(
-            {"description": "Synthetic 2024 other income", "income_type": "other", "source_reference": "test-2024",
-             "amount": "5179", "trade_or_business": True, "included_lines_1_to_4": False})
-        w = q["allocation"]["workpaper"]
-        w.update(tax_year=2024, return_id="1120s-2024")
-        w["ownership_periods"][0].update(start="2024-01-01", end="2024-12-31")
-        for pay in w["actual_payments"]:
-            pay["date"] = "2024-12-31"
-        q["allocation"]["digest"] = digest(w)
         r = build(q, tax_year=2024)
         self.assertEqual(r["k2_k3"]["part2"]["k3"]["SH1"]["lines"]["1"]["total"]["d"], Decimal("500.50"))
         self.assertTrue(any("2024 Schedules K-2 and K-3 (Form 1120-S)" in i for i in r["open_items"]))
@@ -641,6 +647,6 @@ class Year2024Refuses2025Inputs(unittest.TestCase):
     def test_2025_pinned_inputs_are_refused_for_2024(self):
         q = ats5()
         q.pop("k2k3", None)
-        q["form_8916a"] = {}
-        with self.assertRaisesRegex(Exception, "2025-pinned inputs: form_8916a"):
+        q["form_4255"] = {}
+        with self.assertRaisesRegex(Exception, "2025-pinned inputs: form_4255"):
             build(q, tax_year=2024)

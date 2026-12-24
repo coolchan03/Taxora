@@ -757,7 +757,12 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     kinds and K-3 due date). The 1120-S Schedules K-2/K-3 and their filing exception are open for 2024 too
     (f1120sk2/sk3--2024 have the 2025 lines without the Amended box; i1120s23--2024 has no small S
     corporation exception and gives a late requester Schedule K-3 by the later of the filing date and 1
-    month). Still refused for 2024: the other inputs listed above.
+    month). Schedule M-3 (Form 1065 Rev. December 2021 with Rev. November 2023 instructions; Form 1120-S Rev.
+    December 2019), Form 8916-A (Rev. November 2019) and Form 8996 (Rev. December 2021) are the same revisions
+    for 2024, so they are open for 2024 too. Still refused for 2024 (annual forms or changed rules to compare
+    first): Forms 8990, 8825, 8804, 8697, 8866, 4255, 4136, 2220 and 3800 Part III, the AAR, Schedule D, the
+    AMT asset list, the self-employment worksheet, the 1065 depreciation and amortization inputs and the
+    header print.
     (w) Form 2553 (`taxora/form2553.py`): the filing deadline (2 months and 15 days, as the
     instructions count it), the late-election window (3 years and 75 days), who must consent (item E),
     the natural business year 25-percent test and the ownership tax year (Rev. Proc. 2006-46, sections

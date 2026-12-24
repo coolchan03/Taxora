@@ -70,5 +70,17 @@ class InTheReturn(unittest.TestCase):
             rebuild(q)
 
 
+    def test_tax_year_2024(self):
+        # Schedule M-3 (Form 1120-S) Rev. December 2019 and its instructions serve 2024 too.
+        from test_form1120s_return import ats5_2024
+        from taxora.form1120s_return import build
+        q = ats5_2024()
+        del q["schedule_m1"]
+        p2, p3 = parts23()
+        q["schedule_m3"] = {"part1": part1(), "part2": p2, "part3": p3}
+        r = build(q, tax_year=2024)
+        self.assertEqual(r["schedule_m3"]["part2"]["26"]["d"], r["schedule_k"]["18"])
+
+
 if __name__ == "__main__":
     unittest.main()
