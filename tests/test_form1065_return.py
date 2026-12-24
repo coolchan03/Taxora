@@ -972,3 +972,17 @@ class K2PartsIXIXII(unittest.TestCase):
         q["k2"]["part11"]["units_held"] = {"A": 60, "C": 40}
         with self.assertRaises(WorkpaperError):
             build(q)
+
+
+class K2PlainErrors(unittest.TestCase):
+    def test_a_plain_part_error_gets_a_fix(self):
+        half = {"numerator": 1, "denominator": 2}
+        q = return_input()
+        part4 = part4_inputs()
+        part4.pop("shares")
+        part4["partner_kinds"] = {"A": "domestic_corporation", "B": "individual"}
+        part4["partner_qbai_specific"] = {"A": "0.00"}
+        part4["section1"] = dict(part4["section1"], **{"8": "1000.005"})   # the Part IV module raises a plain error
+        q["k2"] = {"shares": {"A": half, "B": half}, "part4": part4}
+        with self.assertRaisesRegex(WorkpaperError, "Schedule K-2/K-3"):
+            build(q)

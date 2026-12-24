@@ -66,3 +66,33 @@ class ScheduleRTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScheduleR1AndInclusionRatioTests(unittest.TestCase):
+    """f706sr1--2025.pdf Part II lines 2-9; i706--2025 Worksheet (Inclusion Ratio)."""
+
+    def test_schedule_r1_and_part_i_line_6(self):
+        from taxora.form706_schedule_r import schedule_r1
+        # 4 = 2,500,000; 6 = 2,400,000; 8 = 1,400,000; 9 = 1,400,000 / 3.5 = 400,000 (40% if it won't bear it:
+        # 560,000).
+        t = {"items": ["2000000.00", "500000.00"], "line5": "100000.00", "line7": "1000000.00"}
+        self.assertEqual([schedule_r1(**t)[k] for k in ("4", "6", "8", "9")],
+                         [D("2500000.00"), D("2400000.00"), D("1400000.00"), D("400000.00")])
+        self.assertEqual(schedule_r1(**t, bears_tax=False)["9"], D("560000.00"))
+        # Part I line 6 = the R-1 line 7 total; the fiduciary's tax stays out of Part II line 11.
+        r = run(line6=None, schedule_r1_list=[t, {"items": ["300000.00"], "line5": "0", "line7": "300000.00"}])
+        self.assertEqual((r["part1"]["6"], r["part1"]["7"], r["part2"]["11"]),
+                         (D("1300000.00"), D("1300000.00"), D("0.00")))
+        with self.assertRaises(Exception):
+            run(schedule_r1_list=[t])  # line 6 entered too
+        with self.assertRaises(Exception):
+            schedule_r1(items=["100.00"], line5="0", line7="101.00")
+
+    def test_inclusion_ratio_worksheet(self):
+        from taxora.form706_schedule_r import inclusion_ratio
+        # 5 = 200,000 + 300,000; 6 = 2,500,000; 8 = 1,000,000 / 2,500,000 = 0.400; 9 = 0.600.
+        r = inclusion_ratio(line1="3000000", line2="200000", line3="0", line4="300000", line7="1000000")
+        self.assertEqual((r["6"], r["8"], r["9"]), (D("2500000.00"), D("0.400"), D("0.600")))
+        # 1,000,000 / 3,000,000 rounds to 0.333 (nearest one-thousandth); 9 = 0.667.
+        self.assertEqual(inclusion_ratio(line1="3000000", line2="0", line3="0", line4="0", line7="1000000")["9"],
+                         D("0.667"))

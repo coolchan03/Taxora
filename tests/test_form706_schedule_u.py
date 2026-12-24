@@ -57,3 +57,19 @@ class ScheduleUTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ContributionDateWorksheetTests(unittest.TestCase):
+    def test_worksheet_line_14_with_estate_tax_values(self):
+        # Estate tax values alone: 10 = 100,000 against 8 = 1,000,000 gives line 11 = 0.100, no exclusion.
+        # At contribution the land was 800,000 and the easement 240,000 (= 30%), so worksheet line 14 = 0.40;
+        # Schedule U lines 18-20 then use the estate tax value: 1,000,000 x 0.40 = 400,000.
+        base = dict(line2_family_owned_3_years=True, line4="1000000", line5="0", line7="0", line10="100000",
+                    line15="0", line16="0", reviewed=True)
+        self.assertEqual(schedule_u(**base)["20"], D("0.00"))
+        r = schedule_u(**base, contribution_date_values={"line4": "800000", "line5": "0", "line7": "0",
+                                                         "line10": "240000"})
+        self.assertEqual((r["worksheet"]["9"], r["14"], r["18"], r["20"], r["worksheet_attached"]),
+                         (D("240000.00"), D("0.40"), D("1000000.00"), D("400000.00"), True))
+        with self.assertRaises(ValueError):
+            schedule_u(**base, contribution_date_values={"line4": "800000"})

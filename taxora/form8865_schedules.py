@@ -123,4 +123,11 @@ def k2_parts(raw, shares):
     except (KeyError, TypeError) as exc:
         raise refuse("Schedule K-2 (Form 8865)", "Parts II-VIII", f"Schedule K-2 input is missing {exc}.",
                      "Give each part the same keys as the Form 1065 return's k2 input.") from None
+    except ValueError as exc:
+        from .individual_payroll import WorkpaperError
+        from .diagnostics import DiagnosticError
+        if isinstance(exc, (WorkpaperError, DiagnosticError)):
+            raise
+        raise refuse("Schedule K-2 (Form 8865)", "Parts II-VIII", f"Schedule K-2: {exc}",
+                     "Correct the k2 input the message names.") from None
     return out

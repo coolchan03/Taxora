@@ -67,3 +67,19 @@ class Form8810Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Worksheet6RoundingTests(unittest.TestCase):
+    def test_no_negative_allowed_credit_and_rows_kept_apart(self):
+        # Line 7 = 21% x 10 = 2.10; line 6 = 3.10; line 8 = 1.00 split 0.32 / 0.32 / 0.35 = 0.99, and the
+        # 0.01 remainder goes to the largest credit (1.10), not the 0 row.
+        r = form8810(corporation_type="personal_service", schedule_j_line2="2.10", taxable_income="10",
+                     line1d="10", reviewed=True,
+                     credits=[row("A", "2", current="1.00"), row("B", "2", current="1.00"),
+                              row("A", "2", current="1.10"), row("C", "32")])
+        self.assertEqual([w["c"] for w in r["worksheet6"]], [D("0.32"), D("0.32"), D("0.36"), D("0.00")])
+        self.assertTrue(all(w["d"] >= 0 for w in r["worksheet6"]))
+        self.assertEqual((r["form3800"]["3"], r["form3800"]["33"]), (r["9"], D("0.00")))
+        # Two rows of activity A stay separate in the carryforward list.
+        self.assertEqual([(u["activity"], u["unallowed"]) for u in r["unallowed_to_2026"]],
+                         [("A", D("0.32")), ("B", D("0.32")), ("A", D("0.36"))])

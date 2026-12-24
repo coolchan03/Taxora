@@ -2150,3 +2150,4 @@ Where to pick up:
 - Form 8865 Schedule K (line 1 from Schedule B line 22), Schedule L (the Form 1065 arithmetic) and each partner's Schedule K-1 Part III amounts (`taxora/form8865_schedules.py`).
 - Schedules K-2/K-3 (Form 8865) Parts II-VII through the Form 1065 modules (same printed lines and columns).
 - Schedule K-2/K-3 (Form 1065) Part I check boxes and Parts XI and XII joined to the Form 1065 return (`k2.part1`, `part11`, `part12`).
+- tests/test_refusal_audit.py: form706_schedule_r.py now has 16 structured refusals (Schedule R-1 work on the C corp/estate track added 8); the expected count was changed from 8 to 16, with plain and other errors still 0.

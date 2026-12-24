@@ -83,6 +83,16 @@ class Form990T(unittest.TestCase):
                           r["part3"]["11_refunded"]),
                          (D("20000.00"), D("5386.50"), D("613.50"), D("513.50")))
 
+    def test_trust_schedule_d_rates(self):
+        # UBTI 20,000 with 10,000 net long-term gain included: Schedule D (Form 1041) Part V: 0% to 3,250 is
+        # used up by the 10,000 ordinary; 15% on 5,900 (up to 15,900) = 885; 20% on 4,100 = 820; trust rates on
+        # 10,000 = 315 + 24% x 6,850 = 1,959; line 45 = 3,664 (less than 5,386.50 on the whole 20,000).
+        r = form990t(entity="trust", schedules=[schedule_a(part1={"12": "21000"})],
+                     trust_schedule_d_tax={"sd_18a_col2": "10000", "sd_19_col2": "10000",
+                                           "qualified_dividends": "0"})
+        self.assertEqual((r["part2"]["2"], r["part2"]["2_method"]), (D("3664.00"), "Schedule D (Form 1041)"))
+        self.assertEqual(r["part2"]["schedule_d_part_v"]["44"], D("5386.50"))
+
     def test_specific_deduction_units_and_floor(self):
         self.assertEqual(specific_deduction(["400", "2500"]), D("1400.00"))
         r = form990t(entity="corporation", schedules=[schedule_a(part1={"12": "600"})])

@@ -45,6 +45,7 @@ def _tmt(amount, separate):
 
 def part2(*, filing_status, line24, f13, f14, f15, f20, f27):
     """Lines 24-52; f13 ... f27 are the federal Form 6251 lines with the Connecticut bond gain modification."""
+    require_state_package("CT")
     l = {"24": line24, "25": f13, "26": f14, "27": f15, "32": f20, "39": f27}
     sep = filing_status == "mfs"
     l["28"] = min(l["24"], l["27"])
