@@ -754,8 +754,10 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     and the new item D box, compared 2026-12-24. Done 2026-12-24 for Form 1065: the 2024 Schedules K-2/K-3
     and the 2024 domestic filing exception are open (`_k2_2024_lines` refuses the reserved lines and
     Part III Section 5 column (b), which takes no amounts in 2024; the exception uses the 2024 partner
-    kinds and K-3 due date). Still refused for 2024: the 1120-S Schedules K-2/K-3 (their own instructions,
-    not yet compared), and the other inputs listed above.
+    kinds and K-3 due date). The 1120-S Schedules K-2/K-3 and their filing exception are open for 2024 too
+    (f1120sk2/sk3--2024 have the 2025 lines without the Amended box; i1120s23--2024 has no small S
+    corporation exception and gives a late requester Schedule K-3 by the later of the filing date and 1
+    month). Still refused for 2024: the other inputs listed above.
     (w) Form 2553 (`taxora/form2553.py`): the filing deadline (2 months and 15 days, as the
     instructions count it), the late-election window (3 years and 75 days), who must consent (item E),
     the natural business year 25-percent test and the ownership tax year (Rev. Proc. 2006-46, sections

@@ -103,5 +103,29 @@ class InTheReturn(unittest.TestCase):
         self.assertIn("Schedules K-2 and K-3: the filing exceptions aren't checked (k2k3).", build(x)["open_items"])
 
 
+class TaxYear2024(unittest.TestCase):
+    # i1120s23--2024.pdf: same criteria; no small S corporation exception; a late request gets
+    # Schedule K-3 by the later of the filing date and 1 month after the request (Example 3).
+    def run24(self, *args, question_11=False, **kw):
+        return compute(q(*args, **kw), shareholders=["A", "H", "W"], question_11=question_11, tax_year=2024)
+
+    def test_example_3(self):
+        r = self.run24([("A", "2025-08-20")], filing="2025-09-15")
+        self.assertTrue(r["domestic_exception"])
+        self.assertEqual(r["k3_due_after_request"][0]["due"], "2025-09-20")
+        self.assertTrue(any("2025 Schedules K-2 and K-3" in n for n in r["review"]))
+        r = self.run24([("A", "2025-10-20")], filing="2025-10-15")   # asked after filing: 1 month after asking
+        self.assertEqual(r["k3_due_after_request"][0]["due"], "2025-11-20")
+
+    def test_no_small_corporation_exception(self):
+        big_tax = dict(RIC, creditable_foreign_taxes="900")
+        self.assertTrue(run(foreign=big_tax, question_11=True)["small_corporation_exception"])
+        r = self.run24(foreign=big_tax, question_11=True, filing="2025-03-17")
+        self.assertFalse(r["small_corporation_exception"])
+        self.assertTrue(r["file_k2_k3"])
+        with self.assertRaises(WorkpaperError):
+            compute(q(), shareholders=["A", "H", "W"], question_11=False, tax_year=2023)
+
+
 if __name__ == "__main__":
     unittest.main()
