@@ -37,12 +37,13 @@ from taxora.form1125e import THRESHOLD as RECEIPTS_1125E, total_receipts_1120s
 from taxora.individual_payroll import WorkpaperError, digest, usd, guided
 from taxora.money import money
 from taxora import form1120s_interest, k2_part2, k2_part3_taxes
+from taxora import form8825 as form8825_module
 from taxora.scorp_allocation import ALL_LINES as ALLOCATED, _allocate, _weights, calculate
 
 ZERO = Decimal("0.00")
 ROOT = {"header", "page1", "allocation", "schedule_k_other_lines", "schedule_l", "schedule_m1",
         "schedule_m2", "shareholders"}
-OPTIONAL = {"whole_dollars", "coded_items", "sources", "schedule_b", "k2k3", "form_8990", "k2",
+OPTIONAL = {"whole_dollars", "coded_items", "sources", "schedule_b", "k2k3", "form_8990", "k2", "form8825",
             "form4562_amortization", "form4797_part3"}
 OTHER_LINES = ("3a", "3b", "17c")
 SIGNED_OTHER = {"3a"}
@@ -379,13 +380,16 @@ def build(q, *, tax_year=2025):
             f"Schedule K line 11 ({k['11']}) does not equal the Form 4562 line 12 section 179 "
             f"deduction ({sources['form_4562']['12']}).",
             "Correct the Form 4562 source or the allocation's line 11 so the two amounts are equal.")
+    rental = _form8825(q, k) if "form8825" in q else None
     receipts = total_receipts_1120s(page1_1a=page1_inputs["gross_receipts"], page1_4=page1_inputs["gain_form_4797"],
                                     page1_5=page1_inputs["other_income"],
-                                    schedule_k={line: k[line] for line in ("3a", "4", "5a", "6", "7", "8a", "9", "10")})
+                                    schedule_k={line: k[line] for line in ("3a", "4", "5a", "6", "7", "8a", "9", "10")},
+                                    form8825=rental["receipts"] if rental else ZERO)
     if receipts >= RECEIPTS_1125E and money(page1_inputs["compensation_officers"]) != ZERO \
             and "form_1125e" not in sources:
         open_items.append(f"Total receipts are {receipts:,.2f}, so page 1 line 7 needs Form 1125-E (sources form_1125e).")
-    elif k["2"] != ZERO and money(page1_inputs["compensation_officers"]) != ZERO and "form_1125e" not in sources:
+    elif k["2"] != ZERO and rental is None and money(page1_inputs["compensation_officers"]) != ZERO \
+            and "form_1125e" not in sources:
         open_items.append("Schedule K line 2 is nonzero: check whether the Form 8825 lines 2, 21 and 22a income "
                           "brings total receipts to $500,000, which calls for Form 1125-E; Form 8825 isn't joined "
                           "to this return yet.")
@@ -411,7 +415,7 @@ def build(q, *, tax_year=2025):
         if form8990 is not None:
             b_open = [item for item in b_open if "Form 8990" not in item]
         open_items.extend(b_open)
-        if sched_b["11"] and k["2"] != ZERO:
+        if sched_b["11"] and k["2"] != ZERO and rental is None:
             open_items.append("Schedule B question 11 is Yes without the Form 8825 lines 2, 21 and 22a income, "
                               "which counts in total receipts; Form 8825 isn't joined to this return yet.")
     else:
@@ -465,7 +469,7 @@ def build(q, *, tax_year=2025):
         "page1": page1, "schedule_k": dict(k, **{"18": k18}), "schedule_m1": m1, "schedule_m2": m2,
         "schedule_l": sched_l, "k1s": k1, "open_items": open_items,
         "header_f_total_assets": sched_l["ending"]["15"], "header_items": header_items,
-        "k1_parts": k1_parts, "schedule_b": sched_b, "k2k3": k2k3, "k2_k3": k2_parts,
+        "k1_parts": k1_parts, "schedule_b": sched_b, "k2k3": k2k3, "k2_k3": k2_parts, "form8825": rental,
         "allocation_digest": digest(workpaper), "text": text, "sources": sources,
         "total_receipts": receipts,
         "form4562_amortization": extras, "form4797_part3": part3_4797, "form_8990": form8990,
@@ -474,6 +478,27 @@ def build(q, *, tax_year=2025):
         "k1_box17_163j": _box17_163j(form8990, weights, owners),
         "whole_dollars": whole, "can_file": False,
     }
+
+
+def _form8825(q, k):
+    """Form 8825 (Rev. December 2025) for the S corporation: line 23 must equal Schedule K line 2,
+    and its lines 2, 21 and 22a income or net gain count in total receipts (2025 i1120s line 7 and
+    Schedule B question 11)."""
+    given = q["form8825"]
+    if type(given) is not dict or set(given) != {"workpaper", "digest"}:
+        raise guided("Form 8825", "workpaper", "form8825 needs the reviewed workpaper and its digest.",
+            "Give form8825 with exactly workpaper and digest.")
+    if type(given["workpaper"]) is not dict or given["workpaper"].get("filer") != "s_corporation":
+        raise guided("Form 8825", "filer", "Form 8825 in the Form 1120-S return must have filer s_corporation.",
+            "Set the Form 8825 workpaper's filer to \"s_corporation\", review it and recompute its digest.")
+    out = form8825_module.calculate(given["workpaper"], given["digest"])
+    summary = {key: money(str(out["summary"][key])) for key in ("20a", "21", "22a", "23")}
+    if summary["23"] != k["2"]:
+        raise guided("Schedule K (Form 1120-S)", "2",
+            f"Schedule K line 2 ({k['2']}) does not equal Form 8825 line 23 ({summary['23']}).",
+            "Correct the allocation's line 2 or the Form 8825 workpaper so they agree.")
+    receipts = summary["20a"] + max(summary["21"], ZERO) + max(summary["22a"], ZERO)
+    return dict(out, receipts=receipts)
 
 
 def _k2_parts(raw, weights):

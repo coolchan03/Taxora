@@ -430,3 +430,30 @@ class K2InTheReturn(unittest.TestCase):
                          [Decimal("500.50"), Decimal("500.50")])
         self.assertEqual([parts["part3_section3"]["k3"][p]["line1"]["total"]["g"] for p in ("SH1", "SH5")],
                          [Decimal("75.01"), Decimal("75.00")])
+
+
+class Form8825InTheReturn(unittest.TestCase):
+    def form8825(self, rent):
+        amounts = {"2a": rent, "2b": "0", **{k: "0" for k in ("3", "4", "5", "6", "7", "8", "9", "10", "11",
+                                                              "12", "13", "14", "15", "16", "17")}}
+        w = {"tax_year": 2025, "filer": "s_corporation", "schedule_m3_required": False,
+             "properties": [{"property_id": "P1", "activity_id": "ACT1", "address": "1 Example St, Anytown 00000",
+                             "type_code": 2, "type_description": None, "other_information_code": None,
+                             "fair_rental_days": 365, "personal_use_days": 0, "amounts": amounts,
+                             "schedule_a": None}],
+             "form_4797_gains": [], "pass_through_items": [], "source_id": "src-8825", "reviewed": True}
+        return {"workpaper": w, "digest": digest(w)}
+
+    def test_line_23_ties_and_counts_in_receipts(self):
+        base = build(ats5())["total_receipts"]
+        q = ats5()
+        q["form8825"] = self.form8825("3575.00")      # Schedule K line 2 of scenario 5
+        r = build(q)
+        self.assertEqual(r["form8825"]["receipts"], Decimal("3575.00"))
+        self.assertEqual(r["total_receipts"], base + Decimal("3575.00"))
+
+    def test_line_23_must_equal_schedule_k_line_2(self):
+        q = ats5()
+        q["form8825"] = self.form8825("3000.00")
+        with self.assertRaisesRegex(WorkpaperError, "Form 8825 line 23"):
+            build(q)
