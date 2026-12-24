@@ -16,7 +16,7 @@ Sources: Instructions for Form 4562:
 Election-out statement text: election_out_statement, from the printed 2025 Form 4562 instructions
 (https://www.irs.gov/pub/irs-prior/i4562--2025.pdf, sha256 5c1c95b7...). Acquisition-date edge cases
 beyond the before/after January 19/20, 2025 split are not implemented.
-Only 2025 is pinned. Any other year raises.
+rate() covers 2024 and 2025; placed_in_service_rate() (end of file) covers placements in 2018-2024 from each year's instructions.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -150,3 +150,47 @@ def special_allowance_rate(*, kind: str, acquired: str, recovery_period: int = 0
 
 
 ZERO_RATE = Decimal("0.00")
+
+
+# ---- Earlier placed-in-service years, 2018-2024 (each year's Instructions for Form 4562, "Special Depreciation
+# Allowance", read 2026-12-24 from irs.gov/pub/irs-prior) ----
+HISTORICAL_SOURCES = {
+    2018: ("i4562--2018.pdf", "cff9936c80df473de7ddd398040218087422104c2d1512c7be415cbebce47ebf"),
+    2019: ("i4562--2019.pdf", "ecfabf0a4df9c72212e66212738872ebc7fcaa8e49c5a2b508a3fdd332ef1499"),
+    2020: ("i4562--2020.pdf", "3bf460e2602221beb8ed46d3d25cdbea3edae46adf6c18eccd405fd9a87c350d"),
+    2021: ("i4562--2021.pdf", "0b999eb3d9b3863b8ce514146dbad0654a6b7f4958fc56c886596c3231321a08"),
+    2022: ("i4562--2022.pdf", "cf7c3fc1fe4b5c0213c9a31ff3c0e0ee610ee2820eb1ecf9fe97cd5838da58c7"),
+    2023: ("i4562--2023.pdf", "07f9791a0f3bde763ad2665cb4edcf2cae8b22bf819d3d011f8eac876ee4d1c0"),
+    2024: ("i4562--2024.pdf", "481c54f34347261dc50346c53cb0a6638344743f1c89bfd2d9212b30e9045529"),
+}
+# Property acquired after September 27, 2017: "placed in service before January 1, 2023 (or before January 1, 2024,
+# for certain property with a long production period and certain aircraft), is eligible for a special depreciation
+# allowance of 100%" (2018-2022); 2023: 80% (long production and aircraft 100%); 2024: 60% (80%).
+AFTER_SEPT27_2017 = {2018: (RATE_100, RATE_100), 2019: (RATE_100, RATE_100), 2020: (RATE_100, RATE_100),
+                     2021: (RATE_100, RATE_100), 2022: (RATE_100, RATE_100), 2023: (RATE_80, RATE_100),
+                     2024: (RATE_60, RATE_80)}
+# Property acquired before September 28, 2017: 2018 "40% ... long production period and certain aircraft ... 50%";
+# 2019 30% (40%); 2020 only long production period property and certain aircraft, 30%.
+RATE_30 = Decimal("0.30")
+BEFORE_SEPT28_2017 = {2018: (RATE_40, RATE_50), 2019: (RATE_30, RATE_40), 2020: (None, RATE_30)}
+
+
+def placed_in_service_rate(year: int, *, acquired_after_sept27_2017: bool, long_production_or_aircraft: bool) -> Decimal:
+    """Special allowance rate for qualified property placed in service in calendar year 2018-2024.
+
+    For 2025 placements use rate() or special_allowance_rate(), which follow the January 19, 2025 split. Specified plants,
+    qualified reuse and recycling property and elections (out, or the 2017 50% election) aren't covered here.
+    """
+    if type(year) is not int or year not in HISTORICAL_SOURCES:
+        raise ValueError(f"Placed-in-service rates here cover 2018-2024; not {year}.")
+    if type(acquired_after_sept27_2017) is not bool or type(long_production_or_aircraft) is not bool:
+        raise ValueError("Acquisition date and property class flags must be booleans.")
+    if acquired_after_sept27_2017:
+        return AFTER_SEPT27_2017[year][1 if long_production_or_aircraft else 0]
+    pair = BEFORE_SEPT28_2017.get(year)
+    r = None if pair is None else pair[1 if long_production_or_aircraft else 0]
+    if r is None:
+        raise ValueError(f"Property acquired before September 28, 2017 and placed in service in {year} is not "
+                         "qualified property for the special allowance (the instructions end the phase-down in "
+                         "2019, or 2020 for long production period property and certain aircraft).")
+    return r

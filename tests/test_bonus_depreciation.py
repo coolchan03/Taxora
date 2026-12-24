@@ -96,3 +96,23 @@ class ElectionOutStatementTests(unittest.TestCase):
         from taxora.bonus_depreciation import election_out_statement
         with self.assertRaises(ValueError):
             election_out_statement(2025, "  ")
+
+
+class PlacedInServiceYears(unittest.TestCase):
+    """2018-2024 Instructions for Form 4562, Special Depreciation Allowance."""
+
+    def test_rates(self):
+        from decimal import Decimal as D
+        from taxora.bonus_depreciation import placed_in_service_rate as r
+        self.assertEqual([r(y, acquired_after_sept27_2017=True, long_production_or_aircraft=False)
+                          for y in range(2018, 2025)], [D("1.00")] * 5 + [D("0.80"), D("0.60")])
+        self.assertEqual([r(y, acquired_after_sept27_2017=True, long_production_or_aircraft=True)
+                          for y in (2023, 2024)], [D("1.00"), D("0.80")])
+        self.assertEqual([r(y, acquired_after_sept27_2017=False, long_production_or_aircraft=False)
+                          for y in (2018, 2019)], [D("0.40"), D("0.30")])
+        self.assertEqual(r(2020, acquired_after_sept27_2017=False, long_production_or_aircraft=True), D("0.30"))
+        for y, lpp in ((2020, False), (2021, True)):
+            with self.assertRaises(ValueError):
+                r(y, acquired_after_sept27_2017=False, long_production_or_aircraft=lpp)
+        with self.assertRaises(ValueError):
+            r(2017, acquired_after_sept27_2017=True, long_production_or_aircraft=False)

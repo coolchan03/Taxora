@@ -2146,3 +2146,4 @@ Where to pick up:
 - Form 8813 vouchers from the Rev. December 2008 form (the revision in use for 2025, found in irs-prior), one per installment payment.
 - data/irs-niche-2025-pdf-sha256.json now lists the 25 pinned PDFs the code reads that neither manifest had (Schedule M-3s, Forms 8996, 8697, 8866, 8813, Schedule B-1 and others), with bytes, SHA-256 and printed revision.
 - Form 1065-X Part II from two Form 1065 returns' Schedule K values (`form1065x.from_schedules_k`; line 3 is K 3c, line 4 is K 4c).
+- Special depreciation allowance rates for property placed in service in 2018-2024 (`bonus_depreciation.placed_in_service_rate`, each year's i4562).
