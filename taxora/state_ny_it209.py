@@ -18,9 +18,10 @@ with the 2025 EIC table).
 Readings: whole dollars; line 42 not below zero.
 Refused: unreviewed input; an unknown status.
 Entered, not computed: total earned income (line 16, from Worksheets A and B), lines 35, 38a-38c and 40.
-  Not built: Schedule C (New York City EIC, Worksheet C). Form IT-201 fills lines 65/66 from it when given as it209.
+  Schedule C (New York City EIC, Worksheet C and its rate worksheet) is `compute_schedule_c`; Form IT-201 fills lines
+  65/66 from IT-209 when given as it209, and line 70 from Schedule C for a New York City resident with a federal EIC.
 """
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from taxora._state_lines import ZERO, nonneg, signed, whole
 from taxora.eic_2025 import table_credit
@@ -93,3 +94,49 @@ def compute_it209(*, filing_status, earned_income, federal_agi, investment_incom
     else:
         l["claim"], l["IT-201 line 66"] = "noncustodial", l["43"]
     return l
+
+
+# NYC EIC rate worksheet bands (IT-209-I 2025 page 4): (at least, under, line 2, rate); line 2 None = skip lines 2-5.
+NYC_RATE = ((0, 5000, None, "0.30"), (5000, 7500, 4999, "0.30"), (7500, 15000, None, "0.25"),
+            (15000, 17500, 14999, "0.25"), (17500, 20000, None, "0.20"), (20000, 22500, 19999, "0.20"),
+            (22500, 40000, None, "0.15"), (40000, 42500, 39999, "0.15"), (42500, None, None, "0.10"))
+
+
+def nyc_eic_rate(ny_agi):
+    """The NYC EIC rate worksheet: line 6 for New York AGI (IT-201 line 33)."""
+    require_state_package("NY")
+    agi = Decimal(str(ny_agi))
+    for low, high, line2, rate in NYC_RATE:
+        if agi >= low and (high is None or agi < high):
+            if line2 is None:
+                return Decimal(rate)
+            return Decimal(rate) - ((agi - line2) * Decimal("0.00002")).quantize(Decimal("0.0001"), ROUND_HALF_UP)
+    return Decimal(NYC_RATE[0][3])        # a negative NYAGI is under $5,000
+
+
+def compute_schedule_c(*, federal_eic, ny_agi, mfs_amount=None, part_year_city_agi=None, part_year_federal_agi=None,
+                       reviewed=False):
+    """IT-209 Schedule C and Worksheet C (IT-209-I 2025): 1 = line 35 (federal EIC); 2 = the rate worksheet line 6;
+    3 = 1 x 2; 4 = the amount a separate filer claims (not more than 3); part-year: 8 = IT-360.1 line 20 column B /
+    column A (four decimals, at most 1.0000), 9 = 5 x 8. The result goes to IT-209 line 45 and IT-201 line 70."""
+    require_state_package("NY")
+    if reviewed is not True:
+        raise ValueError(f"{_P} Schedule C requires a reviewed input set.")
+    w = {"1": nonneg(_P, "Worksheet C line 1", str(federal_eic)), "2": nyc_eic_rate(ny_agi)}
+    w["3"] = whole(w["1"] * w["2"])
+    w["5"] = w["3"]
+    if mfs_amount not in (None, ""):
+        w["4"] = nonneg(_P, "Worksheet C line 4", str(mfs_amount))
+        if w["4"] > w["3"]:
+            raise ValueError(f"{_P} Worksheet C line 4 cannot be more than line 3.")
+        w["5"] = w["4"]
+    w["45"] = w["5"]
+    if part_year_city_agi not in (None, "") or part_year_federal_agi not in (None, ""):
+        w["6"] = signed(str(part_year_city_agi))
+        w["7"] = signed(str(part_year_federal_agi))
+        if w["7"] <= 0:
+            raise ValueError(f"{_P} Worksheet C line 7 must be more than zero.")
+        w["8"] = min(Decimal(1), (w["6"] / w["7"]).quantize(Decimal("0.0001"), ROUND_HALF_UP))
+        w["9"] = w["45"] = whole(w["5"] * w["8"])
+        w["46"], w["47"] = w["7"], w["6"]
+    return w

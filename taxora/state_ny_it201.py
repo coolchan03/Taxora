@@ -275,6 +275,7 @@ def compute_it201(*, filing_status, federal_agi=None, federal_income=None, addit
             raise ValueError(f"{_P}: Form IT-209 takes the filing status, federal AGI and lines 38a and 40 from Form IT-201.")
         if any(k in l for k in ("65", "66")) or (l["63-68"] and not isinstance(refundable_credits, dict)):
             raise ValueError(f"{_P} lines 65 and 66 come from Form IT-209; give the other refundable credits line by line.")
+        nyc_mfs_amount = given.pop("nyc_mfs_amount", None)
         given["line38"] = dict(given.get("line38") or {}, **{"38a": str(l["39"])})
         l["it209"] = compute_it209(filing_status=filing_status, federal_agi=str(l["19"]), household_credit=str(l["40"]),
                                    reviewed=True, **given)
@@ -315,6 +316,15 @@ def compute_it201(*, filing_status, federal_agi=None, federal_income=None, addit
             l["69a"] = whole(l["47"] * Decimal("0.00171")) if l["47"] <= limit else whole(
                 base + (l["47"] - limit) * Decimal("0.00228"))
     l["70-71"] = d("70-71", nyc_credits_refundable, "70 70a 71")
+    if it209 is not None and nyc_resident and dict(it209).get("federal_eic") not in (None, ""):
+        # IT-209 Schedule C (NYC EIC, Worksheet C): line 45 goes to line 70 (IT-209-I 2025).
+        from taxora.state_ny_it209 import compute_schedule_c
+        if "70" in l or (nyc_credits_refundable not in (None, "", "0", 0) and not isinstance(nyc_credits_refundable, dict)):
+            raise ValueError(f"{_P} line 70 comes from Form IT-209 Schedule C; give lines 70a and 71 line by line.")
+        l["it209"]["schedule_c"] = sc = compute_schedule_c(federal_eic=str(dict(it209)["federal_eic"]), ny_agi=str(l["33"]),
+                                                           mfs_amount=nyc_mfs_amount, reviewed=True)
+        l["70"] = sc["45"]
+        l["70-71"] += l["70"]
     l["72"], l["73"] = n("72", state_withholding), n("73", nyc_withholding)
     l["74"], l["75"] = n("74", yonkers_withholding), n("75", estimated_payments)
     l["76"] = sum((l[k] for k in ("63-68", "69", "69a", "70-71", "72", "73", "74", "75")), ZERO)
@@ -366,7 +376,7 @@ ENTRY_TABLES = {**globals().get("ENTRY_TABLES", {}), "it112r": _IT112R,
     "it209": _record(("earned_income", "IT-209 line 16: earned income"), ("investment_income", "Investment income"),
                      ("eligibility", "IT-209 Part 1 (each must be yes)", _record(*((k, k.replace("_", " ").capitalize(), "bool") for k in _ELIGIBLE))),
                      ("form_2555", "Filing federal Form 2555", "bool"), ("mfs_separated", "Married filing separately: lived apart", "bool"),
-                     ("federal_eic", "Federal EIC (Schedule B)"), ("line38", "IT-209 lines 38b and 38c", _record(("38b", "Line 38b"), ("38c", "Line 38c")))),
+                     ("federal_eic", "Federal EIC (Schedule B)"), ("nyc_mfs_amount", "Worksheet C line 4: NYC EIC you claim (separate return)"), ("line38", "IT-209 lines 38b and 38c", _record(("38b", "Line 38b"), ("38c", "Line 38c")))),
     "it2105_9": _record(("star_credit", "IT-2105.9 line 7a: STAR credit received"),
                         ("prior_year_tax", "Line 16: 2024 tax less credits (blank with no full-year 2024 return)"),
                         ("prior_agi_over_limit", "2024 New York AGI over $150,000 ($75,000 separate)", "bool"),

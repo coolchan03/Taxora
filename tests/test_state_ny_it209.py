@@ -62,3 +62,34 @@ class WiredIT201Tests(unittest.TestCase):
         r = compute_it201(filing_status="single", federal_agi="5000", refundable_credits={"64": "100"},
                           it209={"earned_income": "5000", "eligibility": YES, "federal_eic": "600"}, reviewed=True)
         self.assertEqual((r["it209"]["37"], r["it209"]["claim"], r["66"], r["63-68"]), (180, "noncustodial", 960, 1060))
+
+
+@unittest.skipUnless(release_scope.states_active(), "state packages off")
+class ScheduleC(unittest.TestCase):
+    def test_rate_worksheet(self):
+        from taxora.state_ny_it209 import nyc_eic_rate
+        # IT-209-I NYC EIC rate worksheet: 6,000 -> .30 - (6,000 - 4,999) x .00002 = .30 - .0200 = .2800.
+        self.assertEqual([str(nyc_eic_rate(a)) for a in (4000, 6000, 7500, 16000, 30000, 41000, 50000)],
+                         ["0.30", "0.2800", "0.25", "0.2300", "0.15", "0.1300", "0.10"])
+
+    def test_worksheet_c(self):
+        from decimal import Decimal as D
+        from taxora.state_ny_it209 import compute_schedule_c
+        # Federal EIC 600, NYAGI 6,000: 600 x .2800 = 168. Part-year: 168 x (3,000 / 6,000 = .5000) = 84.
+        w = compute_schedule_c(federal_eic="600", ny_agi="6000", reviewed=True)
+        self.assertEqual((w["2"], w["3"], w["45"]), (D("0.2800"), D("168"), D("168")))
+        w = compute_schedule_c(federal_eic="600", ny_agi="6000", part_year_city_agi="3000",
+                               part_year_federal_agi="6000", reviewed=True)
+        self.assertEqual((w["8"], w["45"]), (D("0.5000"), D("84")))
+        with self.assertRaisesRegex(ValueError, "line 4"):
+            compute_schedule_c(federal_eic="600", ny_agi="6000", mfs_amount="200", reviewed=True)
+
+    def test_it201_line_70(self):
+        from taxora.state_ny_it201 import compute_it201
+        # NYC resident, federal AGI 5,000 (NYAGI 5,000): rate .30 - .00002 rounds to .3000: 600 x .30 = 180.
+        r = compute_it201(filing_status="single", federal_agi="5000", nyc_resident=True,
+                          it209={"earned_income": "5000", "eligibility": YES, "federal_eic": "600"}, reviewed=True)
+        self.assertEqual((r["70"], r["it209"]["schedule_c"]["3"]), (180, 180))
+        plain = compute_it201(filing_status="single", federal_agi="5000",
+                              it209={"earned_income": "5000", "eligibility": YES, "federal_eic": "600"}, reviewed=True)
+        self.assertNotIn("70", plain)
