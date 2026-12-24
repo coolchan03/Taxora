@@ -223,6 +223,17 @@ class SimplePartnershipReturn(unittest.TestCase):
         self.assertIn("Form 4562 (2025) line 22, total depreciation: 552.00", out["text"])
         q["depreciation"] = {"form4562_required": False}
         self.assertFalse(any(i.startswith("Page 1 line 16a") for i in build(q)["open_items"]))
+        # i4562 (2025) Who Must File: with every item answered no, the form isn't required; any yes refuses.
+        who = {k: False for k in ("placed_in_service_2025", "section179", "listed_property",
+                                  "vehicle_other_than_schedule_c", "amortization_begins_2025")}
+        q["depreciation"] = {"form4562_required": False, "who_must_file": who}
+        self.assertIn("Form 4562 (2025) not required", build(q)["text"])
+        q["depreciation"] = {"form4562_required": False, "who_must_file": dict(who, listed_property=True)}
+        with self.assertRaisesRegex(WorkpaperError, "listed property"):
+            build(q)
+        q["depreciation"] = {"form4562_required": False, "who_must_file": {"section179": False}}
+        with self.assertRaisesRegex(WorkpaperError, "who_must_file needs"):
+            build(q)
         q["depreciation"] = {"form4562_required": True, "form4562": dict(inventory(), assets=inventory()["assets"][:1])}
         with self.assertRaisesRegex(WorkpaperError, "16a"):
             build(q)

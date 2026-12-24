@@ -154,8 +154,11 @@ from that text with tests.
 14. **Form 1065 line 21 (other deductions) statement.** Items are the preparer's reviewed
     list (`taxora/form1065_other_deductions.py`); the 2025 instruction list for line 21 was not
     read here, so nothing checks that each item belongs on line 21 beyond the reviewed answers.
-15. **"Form 4562 not required" for line 16a** is the preparer's reviewed answer; the 2025
-    Form 4562 "who must file" test is not checked by the return path.
+15. **"Form 4562 not required" for line 16a** is the preparer's reviewed answer. Since
+    2026-12-24 it can be backed by the 2025 i4562 Who Must File items (`depreciation.who_must_file`,
+    five yes/no answers; any yes refuses "not required"). The plain `{"form4562_required": false}`
+    is still taken as a reviewed answer, so nothing yet checks it against the return's own
+    figures (for example a Schedule K line 12 section 179 amount).
 
 ## Refused instead of computed
 

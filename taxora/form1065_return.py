@@ -358,6 +358,10 @@ def _page1_support(q, values, tax_year=2025):
         given = q["depreciation"]
         if given == {"form4562_required": False}:
             pass  # reviewed: Form 4562 is not required this year (line 16a reads "if required")
+        elif type(given) is dict and set(given) == {"form4562_required", "who_must_file"} \
+                and given["form4562_required"] is False:
+            _who_must_file(given["who_must_file"])
+            texts.append("Form 4562 (2025) not required: none of the Who Must File items applies (i4562).")
         elif type(given) is dict and set(given) == {"form4562_required", "form4562"} \
                 and given["form4562_required"] is True:
             f4562 = dict(given["form4562"])
@@ -845,6 +849,31 @@ def _coded_lines(q, result, partners):
 
 
 TYPED_CODES = {"11": ("ZZ",), "13e": ("ZZ",), "15d": ("F",), "15e": ("G",), "15f": ("ZZ",)}
+
+
+# i4562 (2025), Who Must File: "complete and file Form 4562 if you are claiming any of the following", less the
+# corporate-return item, which doesn't reach a partnership.
+WHO_MUST_FILE = {
+    "placed_in_service_2025": "depreciation for property placed in service during the 2025 tax year",
+    "section179": "a section 179 expense deduction (which may include a carryover from a previous year)",
+    "listed_property": "depreciation on any vehicle or other listed property (regardless of when it was placed "
+                       "in service)",
+    "vehicle_other_than_schedule_c": "a deduction for any vehicle reported on a form other than Schedule C",
+    "amortization_begins_2025": "amortization of costs that begins during the 2025 tax year",
+}
+
+
+def _who_must_file(answers):
+    """The reviewed Who Must File answers behind "Form 4562 not required": every item must be answered, and
+    any one that applies makes the form required."""
+    if type(answers) is not dict or set(answers) != set(WHO_MUST_FILE) \
+            or any(type(v) is not bool for v in answers.values()):
+        raise guided("Form 4562", "Who Must File", "who_must_file needs a true or false answer for each of "
+                     + ", ".join(WHO_MUST_FILE) + ".", "Answer each Who Must File item from the 2025 i4562.")
+    for key, text in WHO_MUST_FILE.items():
+        if answers[key]:
+            raise guided("Form 4562", "Who Must File", f"Form 4562 is required: the partnership is claiming {text}.",
+                         "Give depreciation as form4562_required true with the form4562 workpaper.")
 
 
 def _typed_statements(q, coded_k1, partners):
