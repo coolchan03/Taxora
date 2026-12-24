@@ -1074,7 +1074,8 @@ def build(q, *, tax_year=2025):
             "form4562_amortization": extras,
             "allocation_diagnostics": result["diagnostics"],
             "review_notes": (k2k3["review"] if k2k3 else []) + [
-                n for part in (k2k3_parts or {}).values() for n in part["k2"]["review"]] + (
+                n for name, part in (k2k3_parts or {}).items() if name != "part13"
+                for n in part["k2"]["review"]] + (
                 ["Self-employment amounts (Schedule K lines 14a-14c, K-1 box 14) were entered by the "
                  "preparer, not figured from the line 14a worksheet."] if se_given and se_sheet is None else []) + (
                 ["Schedule K line 14a comes from the 2025 Form 1065 self-employment worksheet; codes B and C "
