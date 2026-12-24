@@ -185,8 +185,10 @@ class Form1120S2024ReturnTests(unittest.TestCase):
             schedule_b_1120s(ans, shareholder_kinds=["individual"], total_receipts=1,
                              total_assets=1, end_shares=1, tax_year=2023)
         q = scorp_input()
+        # The 2024 domestic filing exception is built now (i1120s23--2024, added 2026-12-24); a malformed
+        # k2k3 is refused for its shape rather than for its year.
         q["k2k3"] = {"tax_year": 2024}
-        with self.assertRaisesRegex(WorkpaperError, "filing exception rules are not verified"):
+        with self.assertRaisesRegex(WorkpaperError, "k2k3 needs exactly"):
             build_1120s(q, tax_year=2024)
 
     def test_bad_dates_and_year_refused(self):

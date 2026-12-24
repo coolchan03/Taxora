@@ -2212,3 +2212,5 @@ Where to pick up:
   A-F only (2024 captions in the preview); form1065_return checks the workpaper year against the return's.
   form1120s_schedule_d.calculate takes tax_year. New tests in test_form1065_schedule_d, test_form1120s_schedule_d and
   test_form1065_return (test_capital_gains_need_schedule_d extended).
+- Changed test: tests/test_year_2024_pass_through_return.py test_schedule_b_2024_and_k2k3_refusal expected the old
+  "filing exception rules are not verified" refusal for a 2024 k2k3; it now expects the k2k3 shape refusal.
