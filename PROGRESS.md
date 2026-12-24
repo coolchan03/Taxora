@@ -2223,3 +2223,6 @@ Where to pick up:
 - Partnership self-employment worksheet for 2024: i1065--2024 has the same worksheet and Worksheet Instructions
   (compared 2026-12-24), so form1065_return takes self_employment_worksheet for 2024 and the preview names the year.
   A 2024 case was added to test_worksheet_closes_box_14; test_2024_refusals keeps only depreciation.
+- Form 1065 depreciation for 2024: the "Form 4562 not required" answers are taken for 2024 (i4562--2024 Who Must File
+  has the same items; the 2024 keys say 2024); the Form 4562 workpaper stays 2025-only and is refused for 2024 with a
+  fix. test_depreciation_and_form_4562 has 2024 cases; test_2024_refusals now checks form_8990.

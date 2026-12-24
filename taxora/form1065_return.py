@@ -370,10 +370,16 @@ def _page1_support(q, values, tax_year=2025):
             pass  # reviewed: Form 4562 is not required this year (line 16a reads "if required")
         elif type(given) is dict and set(given) == {"form4562_required", "who_must_file"} \
                 and given["form4562_required"] is False:
-            _who_must_file(given["who_must_file"])
-            texts.append("Form 4562 (2025) not required: none of the Who Must File items applies (i4562).")
+            _who_must_file(given["who_must_file"], tax_year)
+            # i4562 (2024) "Who Must File" lists the same items with 2024 in place of 2025 (compared 2026-12-24).
+            texts.append(f"Form 4562 ({tax_year}) not required: none of the Who Must File items applies (i4562).")
         elif type(given) is dict and set(given) == {"form4562_required", "form4562"} \
                 and given["form4562_required"] is True:
+            if tax_year != 2025:
+                raise guided("Form 4562", "Part I",
+                    "The Form 4562 workpaper uses the 2025 section 179 and bonus rules; it isn't built for 2024.",
+                    "For 2024, enter page 1 line 16a and attach a 2024 Form 4562 prepared outside Taxora, or "
+                    "say Form 4562 isn't required.")
             f4562 = dict(given["form4562"])
             listed = f4562.pop("listed_property", None)
             part_v = None
@@ -922,14 +928,16 @@ WHO_MUST_FILE = {
 }
 
 
-def _who_must_file(answers):
+def _who_must_file(answers, tax_year=2025):
     """The reviewed Who Must File answers behind "Form 4562 not required": every item must be answered, and
-    any one that applies makes the form required."""
-    if type(answers) is not dict or set(answers) != set(WHO_MUST_FILE) \
+    any one that applies makes the form required. The 2024 i4562 lists the same items for its own year."""
+    items = WHO_MUST_FILE if tax_year == 2025 else {
+        k.replace("2025", str(tax_year)): v.replace("2025", str(tax_year)) for k, v in WHO_MUST_FILE.items()}
+    if type(answers) is not dict or set(answers) != set(items) \
             or any(type(v) is not bool for v in answers.values()):
         raise guided("Form 4562", "Who Must File", "who_must_file needs a true or false answer for each of "
-                     + ", ".join(WHO_MUST_FILE) + ".", "Answer each Who Must File item from the 2025 i4562.")
-    for key, text in WHO_MUST_FILE.items():
+                     + ", ".join(items) + ".", f"Answer each Who Must File item from the {tax_year} i4562.")
+    for key, text in items.items():
         if answers[key]:
             raise guided("Form 4562", "Who Must File", f"Form 4562 is required: the partnership is claiming {text}.",
                          "Give depreciation as form4562_required true with the form4562 workpaper.")
@@ -1239,7 +1247,7 @@ def build(q, *, tax_year=2025):
     if tax_year == 2024:
         # The inputs below follow 2025 forms, instructions or revisions (added 2026-12-24 and before) and
         # haven't been checked against the 2024 ones, so a 2024 return refuses them rather than apply 2025 rules.
-        blocked = sorted(set(q) & {"depreciation", "form4562_amortization",
+        blocked = sorted(set(q) & {"form4562_amortization",
                                    "header_print", "form_8804",
                                    "form_8990", "aar_imputed_underpayment", "form3800_part3", "form_8697",
                                    "form_8866", "other_taxes_statement", "amt_depreciation_assets"})
