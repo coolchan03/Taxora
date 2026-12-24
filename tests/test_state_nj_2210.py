@@ -91,3 +91,16 @@ class NJ2210NR(unittest.TestCase):
         self.assertEqual((r["48"], r["49"]), (r["nj2210nr"]["19"], plain["49"] + r["nj2210nr"]["19"]))
         with self.assertRaisesRegex(ValueError, "not both"):
             compute_1040nr(**base, estimate_interest="5", nj2210nr={})
+
+
+@unittest.skipUnless(release_scope.states_active(), "state packages off")
+class NJ2210OnNJ1041(unittest.TestCase):
+    def test_fiduciary_return(self):
+        from taxora.state_nj_1041 import compute_nj1041
+        base = dict(income={"6": "300000"}, payments={"37": "1000"}, reviewed=True)
+        plain = compute_nj1041(**base)
+        r = compute_nj1041(**base, nj2210={})
+        self.assertEqual((r["nj2210"]["1"], r["nj2210"]["2"]), (plain["31"], 1000))
+        self.assertEqual((r["32"], r["33"], r["39"]), (r["nj2210"]["19"], plain["33"] + r["nj2210"]["19"], plain["39"] + r["nj2210"]["19"]))
+        with self.assertRaisesRegex(ValueError, "not both"):
+            compute_nj1041(income={"6": "300000"}, payments={"37": "1000", "32": "5"}, nj2210={}, reviewed=True)

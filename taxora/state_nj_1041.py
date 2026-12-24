@@ -7,7 +7,8 @@ Sources (pinned in data/nj-2025-sources-sha256.json): 1041-2025.pdf, 1041i-2025.
 Readings: income below $110,000 uses the middle of its $50 table row, which gives every row of the table; line 26 is kept to 0.01%.
 Refused: unreviewed input, more than four beneficiaries, Schedule E on a resident return, Schedule C on a nonresident return, line 49 above line 50,
   a credit above the tax, NJBEST above $10,000 or with gross income above $200,000, distributed amounts above the amounts received.
-Entered, not computed: the sales behind line 43, GIT-317, NJ-2210, GIT-DEP. Not built: NJ-NR-A (Schedule D), a second jurisdiction, grantor trusts.
+Entered, not computed: the sales behind line 43, GIT-317, GIT-DEP, and NJ-2210 unless given as nj2210 (state_nj_2210:
+line 1 = line 31, line 2 = lines 35c, 36c and 37, estimates on line 34). Not built: NJ-NR-A (Schedule D), a second jurisdiction, grantor trusts.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -42,7 +43,7 @@ def fiduciary_tax(taxable_income):
 
 
 def compute_nj1041(*, residency="resident", months=12, income=None, gains=None, business=None, beneficiaries=(), nj_income=None, deductions=None,
-                   other_jurisdiction=None, payments=None, reviewed=False):
+                   other_jurisdiction=None, payments=None, nj2210=None, reviewed=False):
     require_state_package("NJ")
     p = "New Jersey NJ-1041"
     if not reviewed:
@@ -110,10 +111,26 @@ def compute_nj1041(*, residency="resident", months=12, income=None, gains=None, 
     s.total("36c", "36a -36b")
     if s["35c"] < 0 or s["36c"] < 0:
         raise ValueError(f"{p}: more tax or credit is distributed than was received.")
+    form2210 = None
+    if nj2210 is not None:
+        from taxora.state_nj_2210 import compute_nj2210
+        given = {**nj2210}
+        if set(given) & {"line1", "line2"}:
+            raise ValueError("New Jersey NJ-2210 takes its tax and payments from this NJ-1041.")
+        if s("32"):
+            raise ValueError(f"{p} line 32: enter the interest or the NJ-2210, not both.")
+        form2210 = compute_nj2210(line1=s("31"), line2=s("35c") + s("36c") + s("37"), **given)
+        s["32"] = form2210["penalty"]
+        s.total("33", "31 32")
     s.total("38", "34 35c 36c 37")
     s.total("39", "33 -38", least=0)
     s.total("40", "38 -33", least=0)
     if s("41") > s["40"]:
         raise ValueError(f"{p} line 41 cannot be more than the overpayment.")
     s.total("42", "40 -41")
-    return {**s, **x, **e}
+    return {**s, **x, **e, **({"nj2210": form2210} if form2210 else {})}
+
+
+from taxora.state_nj_nj1040 import ENTRY_TABLES as _NJ1040_TABLES  # noqa: E402
+
+ENTRY_TABLES = {**ENTRY_TABLES, "nj2210": _NJ1040_TABLES["nj2210"]}
