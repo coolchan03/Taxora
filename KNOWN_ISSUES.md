@@ -1736,3 +1736,9 @@ premiums (Worksheet P / Form 7206), an S corporation, Form 2555, Form 8962 Parts
 the special instructions (passive rental losses, an IRA deduction while covered by a plan, Form 8815, student loan
 interest), which need Worksheets Y and Z. *Source:* irs.gov/pub/irs-pdf/p974.pdf (2025), pinned in data/irs-v1-sources-sha256.json (sha256 e17265a7...).
 
+P-1041ES-2026-12-24. **Form 1041-ES capital gain worksheet built** (`taxora/form1041es.capital_gain_worksheet`, 3 tests):
+the 2025 Tax Computation Worksheet Using Maximum Capital Gains Rates, lines 1-40, as printed on f1041es--2025.pdf, feeds
+the Estimated Tax Worksheet line 7 from the expected lines 2-4 (`capital_gains`); entering its line 40 still works.
+*Check:* line 14 of the printed worksheet reads "Enter the amount from line 7" (not line 9); it is followed as printed,
+which gives the 0% amount as the $3,250 band less the ordinary income.
+
