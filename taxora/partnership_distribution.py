@@ -105,7 +105,7 @@ def _two_years(d):
         return date(d.year + 2, 3, 1)
 
 
-def _section_732d(v):
+def _section_732d(v, tax_year=2025):
     """Validate the section 732(d) block; return {asset_id: adjustment cents} and its review notes."""
     shape(v, D732)
     reviewed(v["reviewed"])
@@ -123,10 +123,10 @@ def _section_732d(v):
         raise guided("Form 7217", "Section 732(d) dates",
             "The distribution cannot come before the transfer.",
             "Enter a distribution date on or after the interest acquisition date.")
-    if dist.year != 2025:
+    if dist.year != tax_year:
         raise guided("Form 7217", "Section 732(d) dates",
-            "The distribution date must fall in tax year 2025.",
-            "Use a distribution dated in 2025.")
+            f"The distribution date must fall in tax year {tax_year}.",
+            f"Use a distribution dated in {tax_year}.")
     if v["no_section_754_election_at_transfer"] is not True:
         raise guided("Form 7217", "Section 732(d)",
             "With a section 754 election in effect, section 743(b) and Treas. Reg. 1.732-2 apply "
@@ -196,14 +196,14 @@ def calculate(q, expected_digest):
         shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
-    if q["tax_year"] != 2025:
+    if type(q["tax_year"]) is not int or q["tax_year"] not in (2024, 2025):
         raise guided("Form 7217", "Tax year",
-            "Distribution workpaper supports tax year 2025 only.",
-            "Use tax_year 2025.")
+            "Distribution workpaper supports tax years 2024 and 2025 only.",
+            "Use tax_year 2024 or 2025.")
     special, notes = {}, []
     if "section_732d" in q:
         shape(q, ROOT + ("section_732d",))
-        special, notes = _section_732d(q["section_732d"])
+        special, notes = _section_732d(q["section_732d"], q["tax_year"])
         shape(q["scope"], SCOPE_732D)
     else:
         shape(q["scope"], SCOPE)
@@ -303,7 +303,7 @@ def calculate(q, expected_digest):
                                              "partnership_basis": usd(i["basis"]),
                                              "distributee_basis": a["distributee_basis"]}
                                             for i, a in zip(hot + other, assets)]}
-    out = {"tax_year": 2025, "partner": partner, "liquidating": q["liquidating"],
+    out = {"tax_year": q["tax_year"], "partner": partner, "liquidating": q["liquidating"],
             "gain_recognized_731a1": usd(gain), "loss_recognized_731a2": usd(loss),
             "basis_in_interest_after": usd(after), "distributed_property": assets, "form_7217": form7217,
             "section_734b_inputs": inputs_734b, "source": SOURCE}

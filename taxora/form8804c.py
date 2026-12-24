@@ -104,10 +104,10 @@ def consider(q, expected_digest):
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
-    if q["tax_year"] != 2025:
+    if type(q["tax_year"]) is not int or q["tax_year"] not in (2024, 2025):
         raise guided("Form 8804-C", "Tax year",
-            "Form 8804-C is supported for tax year 2025 only.",
-            "Use tax_year 2025.")
+            "Form 8804-C is supported for tax years 2024 and 2025 only.",
+            "Use tax_year 2024 or 2025.")
     if q["filing"] not in FILINGS:
         raise guided("Form 8804-C", "Installment",
             "Say which installment, or Form 8804, this is for.",

@@ -45,10 +45,10 @@ def calculate(q, expected_digest):
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
-    if q["tax_year"] != 2025:
+    if type(q["tax_year"]) is not int or q["tax_year"] not in (2024, 2025):
         raise guided("Form 8804", "Tax year",
-            "ECTI supports tax year 2025 only.",
-            "Use tax_year 2025.")
+            "ECTI supports tax years 2024 and 2025 only.",
+            "Use tax_year 2024 or 2025.")
     shape(q["scope"], SCOPE)
     if any(q["scope"][k] is not True for k in SCOPE):
         raise guided("Form 8804", "Scope",
@@ -118,7 +118,7 @@ def calculate(q, expected_digest):
         row["total_ecti"] = usd(sum(ecti.values()))
         row["corporate"] = p["corporate"]
         out.append(row)
-    return {"tax_year": 2025, "partners": out,
+    return {"tax_year": q["tax_year"], "partners": out,
             "partnership_ecti": usd(sum(cents(r["total_ecti"]) for r in out)),
             "review": ["Deductions left out of ECTI may still be claimed on the partner's own return "
                        "(1.1446-2(a)).", "Credits are disregarded in figuring the 1446 tax (1.1446-2(b)(4))."],

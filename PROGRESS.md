@@ -2300,3 +2300,8 @@ Where to pick up:
   4,021.86) in tests/test_partnership_varying_allocation.py, and tests/test_partnership_2024_allocations.py (interim
   closing, special allocations, 704(c), extraordinary items, property distributions). CHANGED TEST:
   tests/test_year_2024_pass_through_return.py no longer expects the 2024 special-allocation refusal.
+- 2024 for the standalone partnership workpapers: section743b, section743b_recovery (2024 bonus 60%), section743b_k1,
+  section734b, section737, partnership_distribution (with section 732(d) dates), form8804_ecti and form8804c accept
+  tax_year 2024 and check their dates against it. New tests/test_partnership_workpapers_2024.py (each 2025 case a year
+  back gives the same amounts; 743(b) recovery with bonus 6,000 + 800 = 6,800). CHANGED TEST:
+  tests/test_section743b_k1.py refused tax_year 2024; it now refuses 2023.
