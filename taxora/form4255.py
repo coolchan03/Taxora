@@ -31,6 +31,8 @@ FORM = "Form 4255"
 SOURCES = {
     "f4255--rev12-2025.pdf": "90c2e3f99a980b088fafdacbdbf68cc2902883517b1667680fac9ee473422549",
     "i4255--rev12-2025.pdf": "16ae22860c6d604652d7b038b024bd162affa8b66ebccf80b77e390179bfde19",
+    "f4255--rev12-2024.pdf": "d0652e0e0ba14762ea09d42fab7b988bb8630ce9d478244cba3cd88d6d4e283d",
+    "i4255--rev12-2024.pdf": "b7ab913c399ce8abd7702abcd090796b7e9abae3f4854bc138fffb34e52182c6",
 }
 ZERO = Decimal("0.00")
 CENT = Decimal("0.01")
@@ -146,9 +148,16 @@ def _property(p, tax_year):
 
 
 def part_ii(properties, *, tax_year=2025):
-    """Part II Sections B-D for each property and lines 18-20."""
-    if tax_year != 2025:
-        _fail("Part II", "Form 4255 (Rev. December 2025) is built for 2025 only.", "Use tax year 2025.")
+    """Part II Sections B-D for each property and lines 18-20.
+
+    Tax year 2024 files Form 4255 (Rev. December 2024; f4255--rev12-2024.pdf and i4255--rev12-2024.pdf in the
+    niche manifest, compared 2026-12-24): Sections B-D have the same lines, the same full-year count and the
+    same 100/80/60/40/20 recapture table, but there are no total lines 18-20 (each property's lines 9 and 16
+    go to Part I) and the emissions tier recapture is Worksheet 3, not a Part III. The 2024 result keeps the
+    same totals under "18", "19" and "20" for the return and marks them as not printed."""
+    if tax_year not in (2024, 2025) or type(tax_year) is not int:
+        _fail("Part II", "Form 4255 is built for 2024 (Rev. December 2024) and 2025 (Rev. December 2025).",
+              "Use tax year 2024 or 2025.")
     if type(properties) is not list or not properties:
         _fail("Part II", "Part II needs a list of properties.", "Give one entry per property.")
     rows = [_property(p, tax_year) for p in properties]
@@ -156,7 +165,10 @@ def part_ii(properties, *, tax_year=2025):
         _fail("Section A", "Each property needs its own id.", "Give each property a different id.")
     line18 = sum((r["9"] for r in rows), ZERO)
     line19 = sum((r.get("16", ZERO) for r in rows), ZERO)
-    return {"properties": rows, "18": line18, "19": line19, "20": line18 + line19, "form": FORM}
+    out = {"properties": rows, "18": line18, "19": line19, "20": line18 + line19, "form": FORM}
+    if tax_year == 2024:
+        out.update(form="Form 4255 (Rev. December 2024)", totals_printed=False)
+    return out
 
 
 def part_iii(*, line1_emissions, line2_basis, line3_energy_percentage, line5_emissions, line6_energy_percentage):

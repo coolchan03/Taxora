@@ -56,6 +56,10 @@ class InTheForm1065Return(unittest.TestCase):
         r = part2(**q["form_8697"])
         q["tax_payment"]["24"] = f"{r['11']:.2f}"
         self.assertEqual(build(q)["forms"]["form_8697"]["11"], r["11"])
+        # 2024: Form 8697 (Rev. November 2018) has the same Part II arithmetic; the interest periods are entered.
+        out24 = build(q, tax_year=2024)["forms"]["form_8697"]
+        self.assertEqual(out24["11"], r["11"])
+        self.assertIn("Rev. November 2018", out24["source"])
         q["tax_payment"]["24"] = "0.00"
         with self.assertRaises((ValueError, WorkpaperError)):
             build(q)

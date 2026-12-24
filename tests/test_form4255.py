@@ -43,6 +43,22 @@ class Examples(unittest.TestCase):
         self.assertEqual((a["12"], a["15"], a["16"]), (1, 80, D("20000.00")))
 
 
+class Examples2024(unittest.TestCase):
+    # i4255 (Rev. 12-2024) Examples 1-3: the same figures one year earlier (January 2022 to June 2024).
+    def test_examples_1_to_3_for_2024(self):
+        r = part_ii([prop("36000", "0", "2022-01-15", "2024-06-15", carryforward="64000")], tax_year=2024)
+        a = r["properties"][0]
+        self.assertEqual((a["12"], a["15"], a["16"]), (2, 60, D("21600.00")))
+        self.assertEqual(a["carryforward"]["remaining"], D("25600.00"))
+        self.assertFalse(r["totals_printed"])
+        self.assertEqual(part_ii([prop("36000", "12000", "2022-01-15", "2024-06-15")], tax_year=2024)
+                         ["properties"][0]["16"], D("14400.00"))
+        self.assertEqual(part_ii([prop("100000", "75000", "2022-01-15", "2024-06-15")], tax_year=2024)["19"],
+                         D("15000.00"))
+        with self.assertRaises(DiagnosticError):      # ceased in 2025 on a 2024 form
+            part_ii([prop("36000", "0", "2022-01-15", "2025-06-15")], tax_year=2024)
+
+
 class Rules(unittest.TestCase):
     def test_full_years(self):
         self.assertEqual(full_years(date(2020, 2, 29), date(2025, 2, 28)), 5)

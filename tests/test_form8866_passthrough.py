@@ -39,6 +39,7 @@ class Form8866(unittest.TestCase):
         q["form_8866"] = {"years": [year()], "held_by_individuals": True, "recomputation_year_due_date": "2026-03-15"}
         q["tax_payment"]["25"] = f"{passthrough(**q['form_8866'])['10']:.2f}"
         self.assertEqual(build(q)["forms"]["form_8866"]["10"], passthrough(**q["form_8866"])["10"])
+        self.assertIn("Rev. November 2018", build(q, tax_year=2024)["forms"]["form_8866"]["source"])
 
 
 if __name__ == "__main__":
@@ -55,3 +56,14 @@ class Form1120SLine23c(unittest.TestCase):
             rebuild(q)
         q["page1"]["other_line23c_taxes"] = f"{owed:.2f}"
         self.assertEqual(rebuild(q)["page1"]["23c"], owed)
+
+    def test_look_back_interest_on_line_23c_2024(self):
+        # i1120s (2024), line 23c, has the same "From Form 8866" entry; Form 8866 (Rev. November 2018).
+        from test_form1120s_return import ats5_2024
+        from taxora.form1120s_return import build
+        q = ats5_2024()
+        q["form_8866"] = {"years": [year(accrual_periods=P[:2])], "held_by_individuals": True,
+                          "recomputation_year_due_date": "2025-03-15"}
+        owed = passthrough(**q["form_8866"])["10"]
+        q["page1"]["other_line23c_taxes"] = f"{owed:.2f}"
+        self.assertEqual(build(q, tax_year=2024)["page1"]["23c"], owed)

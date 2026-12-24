@@ -370,10 +370,16 @@ def _page1_support(q, values, tax_year=2025):
             pass  # reviewed: Form 4562 is not required this year (line 16a reads "if required")
         elif type(given) is dict and set(given) == {"form4562_required", "who_must_file"} \
                 and given["form4562_required"] is False:
-            _who_must_file(given["who_must_file"])
-            texts.append("Form 4562 (2025) not required: none of the Who Must File items applies (i4562).")
+            _who_must_file(given["who_must_file"], tax_year)
+            # i4562 (2024) "Who Must File" lists the same items with 2024 in place of 2025 (compared 2026-12-24).
+            texts.append(f"Form 4562 ({tax_year}) not required: none of the Who Must File items applies (i4562).")
         elif type(given) is dict and set(given) == {"form4562_required", "form4562"} \
                 and given["form4562_required"] is True:
+            if tax_year != 2025:
+                raise guided("Form 4562", "Part I",
+                    "The Form 4562 workpaper uses the 2025 section 179 and bonus rules; it isn't built for 2024.",
+                    "For 2024, enter page 1 line 16a and attach a 2024 Form 4562 prepared outside Taxora, or "
+                    "say Form 4562 isn't required.")
             f4562 = dict(given["form4562"])
             listed = f4562.pop("listed_property", None)
             part_v = None
@@ -569,6 +575,12 @@ def _k2_2024_lines(k2):
                 raise guided("Schedules K-2 and K-3 (Form 1065)", "Part X",
                     f"2024 Schedule K-2 Part X Section 1 line {it['line']} is reserved for future use.",
                     "Report other gain or other income for 2024 on Part X Section 1 line 20.")
+
+
+# For tax year 2024 the return files Form 8697 and Form 8866 (Rev. November 2018; f8697--2018.pdf,
+# f8866--2018.pdf, i8697--2018.pdf, i8866--2018.pdf, compared with Rev. December 2025 on 2026-12-24): the
+# same lines and arithmetic, without the 2025 direct deposit lines (the refund line is 9 or 10, not 9a or 10a).
+LOOKBACK_2018 = "Forms 8697 and 8866 (Rev. November 2018) and their instructions, for tax year 2024"
 
 
 def _k2k3_parts(q, partners, result=None):
@@ -922,14 +934,16 @@ WHO_MUST_FILE = {
 }
 
 
-def _who_must_file(answers):
+def _who_must_file(answers, tax_year=2025):
     """The reviewed Who Must File answers behind "Form 4562 not required": every item must be answered, and
-    any one that applies makes the form required."""
-    if type(answers) is not dict or set(answers) != set(WHO_MUST_FILE) \
+    any one that applies makes the form required. The 2024 i4562 lists the same items for its own year."""
+    items = WHO_MUST_FILE if tax_year == 2025 else {
+        k.replace("2025", str(tax_year)): v.replace("2025", str(tax_year)) for k, v in WHO_MUST_FILE.items()}
+    if type(answers) is not dict or set(answers) != set(items) \
             or any(type(v) is not bool for v in answers.values()):
         raise guided("Form 4562", "Who Must File", "who_must_file needs a true or false answer for each of "
-                     + ", ".join(WHO_MUST_FILE) + ".", "Answer each Who Must File item from the 2025 i4562.")
-    for key, text in WHO_MUST_FILE.items():
+                     + ", ".join(items) + ".", f"Answer each Who Must File item from the {tax_year} i4562.")
+    for key, text in items.items():
         if answers[key]:
             raise guided("Form 4562", "Who Must File", f"Form 4562 is required: the partnership is claiming {text}.",
                          "Give depreciation as form4562_required true with the form4562 workpaper.")
@@ -1239,10 +1253,10 @@ def build(q, *, tax_year=2025):
     if tax_year == 2024:
         # The inputs below follow 2025 forms, instructions or revisions (added 2026-12-24 and before) and
         # haven't been checked against the 2024 ones, so a 2024 return refuses them rather than apply 2025 rules.
-        blocked = sorted(set(q) & {"depreciation", "form4562_amortization",
-                                   "header_print", "form_8804",
-                                   "form_8990", "aar_imputed_underpayment", "form3800_part3", "form_8697",
-                                   "form_8866", "other_taxes_statement", "amt_depreciation_assets"})
+        blocked = sorted(set(q) & {"form4562_amortization",
+                                   "header_print",
+                                   "form_8990", "aar_imputed_underpayment", "form3800_part3",
+                                   "other_taxes_statement", "amt_depreciation_assets"})
         if blocked:
             raise guided("Form 1065", "tax year",
                 "Tax year 2024 does not support these 2025-pinned inputs: " + ", ".join(blocked)
@@ -1314,6 +1328,8 @@ def build(q, *, tax_year=2025):
             raise guided("Form 8697", "Part II", "form_8697 needs years, held_by_individuals and filing_year_due_date.",
                 "Give the Form 8697 Part II inputs.")
         lookback = form8697_part2(**given)
+        if tax_year == 2024:
+            lookback = dict(lookback, source=LOOKBACK_2018)
         joined["24"] = lookback["11"]
     forecast = None
     if "form_8866" in q:
@@ -1325,6 +1341,8 @@ def build(q, *, tax_year=2025):
             raise guided("Form 8866", "2-10", "form_8866 needs years, held_by_individuals and "
                 "recomputation_year_due_date.", "Give the Form 8866 inputs.")
         forecast = form8866(**given)
+        if tax_year == 2024:
+            forecast = dict(forecast, source=LOOKBACK_2018)
         joined["25"] = forecast["10"]
     other_taxes = None
     if "other_taxes_statement" in q:
@@ -1419,6 +1437,9 @@ def build(q, *, tax_year=2025):
             raise guided("Form 8804", "Part III", "form_8804 needs the reviewed workpaper and its digest.",
                 "Give form_8804 with exactly workpaper and digest.")
         form8804 = form8804_module.calculate(given["workpaper"], given["digest"])
+        if form8804["tax_year"] != tax_year:
+            raise guided("Form 8804", "tax year", "The Form 8804 workpaper's tax year must be the return's.",
+                f"Set the Form 8804 workpaper tax_year to {tax_year}.")
         unknown = sorted({f["partner_id"] for f in form8804["forms_8805"]} - set(partners))
         if unknown:
             raise guided("Form 8804", "Forms 8805",

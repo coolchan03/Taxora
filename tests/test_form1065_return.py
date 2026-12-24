@@ -243,6 +243,16 @@ class SimplePartnershipReturn(unittest.TestCase):
         q["depreciation"] = {"form4562_required": False, "who_must_file": {"section179": False}}
         with self.assertRaisesRegex(WorkpaperError, "who_must_file needs"):
             build(q)
+        # 2024: the i4562 (2024) Who Must File items with 2024 in place of 2025; the Form 4562 workpaper is 2025-only.
+        who24 = {k.replace("2025", "2024"): v for k, v in who.items()}
+        q["depreciation"] = {"form4562_required": False, "who_must_file": who24}
+        self.assertIn("Form 4562 (2024) not required", build(q, tax_year=2024)["text"])
+        q["depreciation"] = {"form4562_required": False, "who_must_file": who}
+        with self.assertRaisesRegex(WorkpaperError, "who_must_file needs"):
+            build(q, tax_year=2024)
+        q["depreciation"] = {"form4562_required": True, "form4562": inventory()}
+        with self.assertRaisesRegex(WorkpaperError, "isn't built for 2024"):
+            build(q, tax_year=2024)
         q["depreciation"] = {"form4562_required": True, "form4562": dict(inventory(), assets=inventory()["assets"][:1])}
         with self.assertRaisesRegex(WorkpaperError, "16a"):
             build(q)
@@ -1235,6 +1245,6 @@ class Year2024Refuses2025Inputs(unittest.TestCase):
 
     def test_2025_pinned_inputs_are_refused_for_2024(self):
         q = return_input()
-        q["form_8697"] = {}
-        with self.assertRaisesRegex(WorkpaperError, "2025-pinned inputs: form_8697"):
+        q["form_8990"] = {}
+        with self.assertRaisesRegex(WorkpaperError, "2025-pinned inputs: form_8990"):
             build(q, tax_year=2024)

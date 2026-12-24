@@ -25,6 +25,11 @@ Sources (read 2026-12-14):
   partnership uses 37% and 21% with no preferential rates; amounts on lines 4a, 4e, 4i, 4m and 4q are
   not negative; Form 8805 line 10 applies the same reductions and rates to each partner's ECTI.
 
+Tax year 2024 (added 2026-12-24) files Form 8804 (Rev. November 2022), irs-prior f8804--2022.pdf, pinned in
+the niche manifest as f8804--rev11-2022.pdf: the same Part III lines 4a-5f and rates, lines 6a-13 and 15, with
+the refund on line 14 (14a in Rev. December 2025); its instructions (Rev. November 2022, i8804--2022.pdf) are
+the ones quoted above. The Schedule A penalty on line 8 is entered.
+
 A partner for whom the partnership relied on a certificate under 1.1446-6(c)(1)(ii) (optional
 ``de_minimis_certificate`` true; see taxora/form8804c.py) is left out of the line 4 ECTI and gets -0-
 on Form 8805 line 10, though a Form 8805 is still completed with the certificate and a computation
@@ -76,10 +81,10 @@ def calculate(q, expected_digest):
     shape(q, ROOT + ("refund",) if type(q) is dict and "refund" in q else ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
-    if q["tax_year"] != 2025:
+    if type(q["tax_year"]) is not int or q["tax_year"] not in (2024, 2025):
         raise guided("Form 8804", "Tax year",
-            "Form 8804 is supported for tax year 2025 only.",
-            "Use tax_year 2025.")
+            "Form 8804 is supported for tax years 2024 (Rev. November 2022) and 2025 (Rev. December 2025).",
+            "Use tax_year 2024 or 2025.")
     ptp = q["publicly_traded_partnership"]
     if type(ptp) is not bool:
         raise guided("Form 8804", "Publicly traded",
@@ -186,4 +191,7 @@ def calculate(q, expected_digest):
         review.append("Attach the Forms 8804-C relied on, with the calculation statement, to Forms 8805.")
     return {"lines": {k: usd(v) for k, v in lines.items()}, "forms_8805": out, "number_of_forms_8805": len(out),
             "part3_line3": {"3a": len(out), "3b": len(out)},
-            "review": review, "source": SOURCE}
+            "review": review, "tax_year": q["tax_year"],
+            "refund_line": "14a" if q["tax_year"] == 2025 else "14",
+            "source": SOURCE if q["tax_year"] == 2025 else
+                      "Form 8804 (Rev. 11-2022) Part III; Instructions for Forms 8804, 8805 and 8813 (Rev. 11-2022)"}

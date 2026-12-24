@@ -16,6 +16,14 @@ class Form8804InTheForm1065Return(unittest.TestCase):
             build(q)
         q["schedule_b"]["answers"].update({"14": True, "14_forms_8805": 1})
         self.assertEqual(build(q)["forms"]["form_8804"]["lines"]["5b"], "3700.00")
+        # 2024: Form 8804 (Rev. November 2022) has the same Part III lines and rates; refund on line 14.
+        with self.assertRaisesRegex(WorkpaperError, "tax year must be the return's"):
+            build(q, tax_year=2024)
+        w24 = dict(w, tax_year=2024)
+        q["form_8804"] = {"workpaper": w24, "digest": digest(w24)}
+        f = build(q, tax_year=2024)["forms"]["form_8804"]
+        self.assertEqual((f["lines"]["5b"], f["refund_line"]), ("3700.00", "14"))
+        self.assertIn("Rev. 11-2022", f["source"])
 
 
 if __name__ == "__main__":
