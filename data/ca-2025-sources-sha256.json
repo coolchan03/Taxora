@@ -180,6 +180,18 @@
       "url": "https://www.ftb.ca.gov/forms/2025/2025-540nr-p-instructions.html",
       "bytes": 110475,
       "sha256": "2eb1ffb8d7c8f67440f562f99b4f7fcbea1c0b41b7af301c79825dce9ed00a12"
+    },
+    {
+      "file": "2025-5805.pdf",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-5805.pdf",
+      "bytes": 116749,
+      "sha256": "cf9a00556393ef16056d2f84dd2d579f845a8f8978580c75c5df4451fd675467"
+    },
+    {
+      "file": "2025-5805-instructions.html",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-5805-instructions.html",
+      "bytes": 73776,
+      "sha256": "ee94b0a747f5a29eb41690a054759732d7bedf1217bdebd30faa18f36df90d3b"
     }
   ]
 }

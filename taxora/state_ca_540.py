@@ -8,7 +8,8 @@ Sources (pinned in data/ca-2025-sources-sha256.json): 2025 Form 540 and the 2025
   $107,988); 62 = 1% of taxable income over $1,000,000; 47-115 as printed. Whole dollars, 50 cents up.
 Refused: unreviewed input, part-year/nonresident (540NR), unknown status, negative amounts, line 98 above line 97,
 a claimed dependent with blind/senior/dependent exemptions.
-Entered, not computed: 13, 14, 16, itemized deductions, 34, 40-45, 61, 63, 71-77, 91, 92, 110, 112, 113. Lines 14,
+Entered, not computed: 13, 14, 16, itemized deductions, 34, 40-45, 61, 63, 71-77, 91, 92, 110, 112, 113 (unless form FTB 5805 is
+given as ftb5805, state_ca_5805; section 453A interest on line 63 is then left out of its line 1). Lines 14,
 16, 18, 40, 61 and 75-77 are computed when their schedules (state_ca_schedules) are filled in. Not built: Schedule S,
 Schedule P Part III beyond the care credit, FTB 3800, 3803.
 """
@@ -51,7 +52,7 @@ def compute_540(*, filing_status, federal_agi, subtractions="0", additions="0", 
                 care_credit="0", other_credits="0", paid_rent_qualifies=False, amt="0", other_taxes="0",
                 withholding="0", estimated_payments="0", other_withholding="0", film_credit="0", eitc="0",
                 young_child_credit="0", foster_youth_credit="0", use_tax="0", isr_penalty="0",
-                apply_to_estimates="0", contributions="0", penalties="0", underpayment_penalty="0", income_schedule=None,
+                apply_to_estimates="0", contributions="0", penalties="0", underpayment_penalty="0", ftb5805=None, income_schedule=None,
                 itemized_schedule=None, care_inputs=None, eitc_inputs=None, amt_inputs=None,
                 part_year_or_nonresident=False, reviewed=False):
     require_state_package("CA")
@@ -134,6 +135,16 @@ def compute_540(*, filing_status, federal_agi, subtractions="0", additions="0", 
                         ("91", use_tax), ("92", isr_penalty), ("110", contributions), ("112", penalties),
                         ("113", underpayment_penalty)):
         l[line] = n(line, value)
+    if ftb5805 is not None:
+        from taxora.state_ca_5805 import compute_5805
+        given = dict(ftb5805)
+        if l["113"] or {"line1", "line3", "agi_over_million", "separate"} & set(given):
+            raise ValueError(f"{_P}: form FTB 5805 takes lines 1 and 3, the AGI test and the filing status from Form 540 and "
+                             "fills line 113; clear the typed penalty.")
+        l["ftb_5805"] = compute_5805(line1=str(l["48"] + l["61"] + l["62"]), line3=str(l["71"] + l["73"]),
+                                     agi_over_million=l["17"] >= (500000 if filing_status == "mfs" else 1000000),
+                                     separate=filing_status == "mfs", **given)
+        l["113"] = l["ftb_5805"]["penalty"]
     l["78"] = sum((l[k] for k in ("71", "72", "73", "74", "75", "76", "77")), ZERO)
     l["93"], l["94"] = max(ZERO, l["78"] - l["91"]), max(ZERO, l["91"] - l["78"])
     l["95"], l["96"] = max(ZERO, l["93"] - l["92"]), max(ZERO, l["92"] - l["93"])
