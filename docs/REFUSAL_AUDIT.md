@@ -18,15 +18,15 @@ but a message with no form or line cannot jump to the field that fixes it.
 
 | Measure | Before pass | Now | Change |
 |---|---:|---:|---:|
-| Plain `ValueError` refusals | 2,464 | 4,310 | +1846 |
+| Plain `ValueError` refusals | 2,464 | 4,313 | +1849 |
 | - names a form and a line | 534 | 781 | +247 |
-| - names a form only | 685 | 752 | +67 |
+| - names a form only | 685 | 755 | +70 |
 | - names no location | 1,235 | 2,761 | +1526 |
 | - message not readable (dynamic) | 10 | 16 | +6 |
 | Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,772 | +2633 |
 | Other custom `*Error` classes | 2,247 | 1,114 | -1133 |
 | Plain messages with a fix hint | 465 | 516 | +51 |
-| All refusal sites | 4,850 | 8,196 | +3346 |
+| All refusal sites | 4,850 | 8,199 | +3349 |
 
 Modules scanned: **768**. Modules with at least one refusal: **733**. Modules with plain refusals and no structured diagnostic yet: **439**. Modules that import `diagnostics`: **122**.
 
@@ -94,6 +94,7 @@ Top 25 by plain refusal count:
 | `state_il_il1040.py` | 27 | 4 | 0 | 23 | 0 | no |
 | `form990t.py` | 26 | 4 | 8 | 14 | 0 | no |
 | `workspace.py` | 26 | 1 | 0 | 25 | 0 | yes |
+| `form990_return.py` | 25 | 16 | 9 | 0 | 0 | no |
 | `k1_print.py` | 25 | 0 | 9 | 16 | 0 | no |
 | `state_mt_business.py` | 25 | 4 | 0 | 21 | 0 | no |
 | `state_va_form760.py` | 25 | 15 | 0 | 10 | 0 | no |
@@ -105,7 +106,6 @@ Top 25 by plain refusal count:
 | `form1065_other_pass_through.py` | 22 | 20 | 0 | 2 | 0 | no |
 | `form4136_vendor.py` | 22 | 8 | 1 | 13 | 0 | no |
 | `form6765_section_g.py` | 22 | 4 | 18 | 0 | 0 | no |
-| `form990_return.py` | 22 | 16 | 6 | 0 | 0 | no |
 
 <details><summary>All 439 modules with plain refusals and zero structured diagnostics</summary>
 
@@ -128,12 +128,12 @@ Top 25 by plain refusal count:
 11. `state_il_il1040.py` — 27 plain sites (4 form + line, 0 form only, 23 no location, 0 dynamic)
 12. `form990t.py` — 26 plain sites (4 form + line, 8 form only, 14 no location, 0 dynamic)
 13. `workspace.py` — 26 plain sites (1 form + line, 0 form only, 25 no location, 0 dynamic)
-14. `k1_print.py` — 25 plain sites (0 form + line, 9 form only, 16 no location, 0 dynamic)
-15. `state_mt_business.py` — 25 plain sites (4 form + line, 0 form only, 21 no location, 0 dynamic)
+14. `form990_return.py` — 25 plain sites (16 form + line, 9 form only, 0 no location, 0 dynamic)
+15. `k1_print.py` — 25 plain sites (0 form + line, 9 form only, 16 no location, 0 dynamic)
 
 ## What to do next
 
-- **Add the line where only the form is named:** 752 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
+- **Add the line where only the form is named:** 755 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
 - **Add the form and line where neither is named:** 2,761 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
 - **Add a fix hint where the message already names form and line:** 781 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
 - **Check the other custom `*Error` classes:** 1,114 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.

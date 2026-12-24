@@ -163,3 +163,15 @@ class Form990ScheduleFTests(unittest.TestCase):
         self.assertEqual(ok["schedules"]["F_part2"]["2"], 0)
         with self.assertRaises(ValueError):
             build(schedules={"F_part2": {"organizations": [org("6000")], "part5": PART5}})
+
+
+class Form990ScheduleJTests(unittest.TestCase):
+    def test_schedule_j_takes_part7_amounts(self):
+        from tests.test_form990_schedule_j import row
+        # Part VII lists A with column (D) 50,000 and column (E) 0.
+        out = build(schedules={"J_part2": {"persons": [{"name": "A", "i": row("45000", "5000"), "ii": row()}]}})
+        self.assertEqual(out["schedules"]["J_part2"]["totals"]["B"], D("50000.00"))
+        for bad in ({"name": "A", "i": row("40000"), "ii": row()}, {"name": "B", "i": row("50000"), "ii": row()},
+                    {"name": "A", "i": row("50000"), "ii": row(), "part7_d": "50000"}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                build(schedules={"J_part2": {"persons": [bad]}})

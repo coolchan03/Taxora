@@ -49,6 +49,7 @@ from taxora import form990_schedule_r as sched_r
 from taxora.form990_schedule_n import schedule_n as sched_n
 from taxora import form990_schedule_f as sched_f
 from taxora import form990_schedule_h_parts1_3 as sched_h
+from taxora import form990_schedule_j as sched_j
 from taxora.form990_schedule_o import schedule_o
 from taxora.money import money
 
@@ -164,7 +165,7 @@ def build_form990(*, core, part3_inputs, part4_answers, part9_line3_foreign_orgs
     o = schedule_o(form="990", entries=schedule_o_entries, required=required, name=name, ein=ein,
                    reviewed=True)
     figured = _schedules(schedules, part1=part1, p8=p8, p9=p9, p10=p10, p4=p4,
-                         foreign=(foreign_orgs, foreign_ind))
+                         foreign=(foreign_orgs, foreign_ind), part7_persons=part7_section_a["persons"])
     required_not_figured = [s for s in p4["schedules"]
                             if s["line"] in LINE_KEYS and not LINE_KEYS[s["line"]] <= set(figured)]
     figured_elsewhere = [s for s in p4["schedules"] if s["line"] not in LINE_KEYS and s["schedule"] != "O"]
@@ -180,13 +181,13 @@ LINE_KEYS = {"10": {"D_part5"}, "11a": {"D_part6"}, "12a": {"D_part11", "D_part1
              "21": {"I_part2"}, "22": {"I_part3"}, "29": {"M"}, "30": {"M"},
              "25a": {"L"}, "25b": {"L"}, "26": {"L"}, "27": {"L_part3"}, "28a": {"L_part4"}, "28b": {"L_part4"},
              "28c": {"L_part4"}, "31": {"N"}, "32": {"N"}, "37": {"R_part6"},
-             "14b": {"F_part1", "F_part4"}, "15": {"F_part2", "F_part4"}, "16": {"F_part3", "F_part4"}}
+             "23": {"J_part1_and_3", "J_part2"}, "14b": {"F_part1", "F_part4"}, "15": {"F_part2", "F_part4"}, "16": {"F_part3", "F_part4"}}
 SCHEDULE_KEYS = ("D_part5", "D_part6", "D_part11", "D_part12", "G_part2", "G_part3", "I_part2", "I_part3", "M",
                  "L", "L_part3", "L_part4", "N", "R_part6", "F_part1", "F_part2", "F_part3", "F_part4",
-                 "H_part1", "H_part2")
+                 "H_part1", "H_part2", "J_part1_and_3", "J_part2")
 
 
-def _schedules(schedules, *, part1, p8, p9, p10, p4, foreign):
+def _schedules(schedules, *, part1, p8, p9, p10, p4, foreign, part7_persons):
     if schedules is None:
         return {}
     if type(schedules) is not dict or not set(schedules) <= set(SCHEDULE_KEYS):
@@ -263,6 +264,26 @@ def _schedules(schedules, *, part1, p8, p9, p10, p4, foreign):
             if bad_debt > p9["25"]["A"]:
                 raise ValueError(f"Form 990 {key}: bad debt expense can't be more than Part IX line 25.")
             out[key] = fn(**args, total_expense=str(p9["25"]["A"] - bad_debt + joint), reviewed=True)
+    if "J_part1_and_3" in s:
+        out["J_part1_and_3"] = sched_j.part1_and_3(**s["J_part1_and_3"], reviewed=True)
+    if "J_part2" in s:
+        # Columns (B) tie to the person's own Part VII Section A columns (D) and (E), taken from the return.
+        by_name = {}
+        for person in part7_persons:
+            by_name.setdefault(str(person.get("name") or "").strip(), []).append(person)
+        persons = []
+        for p in s["J_part2"].get("persons") or []:
+            if type(p) is not dict or "part7_d" in p or "part7_e" in p:
+                raise ValueError("Form 990 J_part2: give each person's rows without part7_d or part7_e; they come "
+                                 "from Part VII.")
+            match = by_name.get(str(p.get("name") or "").strip(), [])
+            if len(match) != 1:
+                raise ValueError(f"Form 990 Schedule J person {p.get('name')!r} must match exactly one Part VII "
+                                 "Section A name.")
+            persons.append({**p, "part7_d": match[0].get("d"), "part7_e": match[0].get("e")})
+        if set(s["J_part2"]) - {"persons"}:
+            raise ValueError("Form 990 J_part2 takes only persons.")
+        out["J_part2"] = sched_j.part2(persons, reviewed=True)
     if "R_part6" in s:
         out["R_part6"] = sched_r.part6(**s["R_part6"], total_assets=str(b["16"]), total_revenue=str(p8["12"]["A"]),
                                        reviewed=True)
