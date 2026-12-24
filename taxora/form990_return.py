@@ -100,6 +100,9 @@ def build_form990(*, core, part3_inputs, part4_answers, part9_line3_foreign_orgs
         raise ValueError("Form 990 return assembly requires an explicitly reviewed input set.")
     c = form990(**core)
     p8, p9, p10 = c["part8"], c["part9"], c["part10"]
+    if not isinstance(part3_inputs, dict) or "all_columns" in part3_inputs:
+        raise ValueError("Form 990 Part III inputs are a dict without all_columns (it comes from the "
+                         "Part IX core).")
     p3 = part3(**part3_inputs, all_columns=bool(core.get("all_columns")))
     if p3["all_columns"]:
         if p3["4e"] != p9["25"]["B"]:

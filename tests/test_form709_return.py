@@ -133,6 +133,10 @@ class Form709ReturnTests(unittest.TestCase):
         a = r["schedule_a_part4"]
         self.assertEqual((a["9"], a["10"], a["11"], r["part2"]["16"]),
                          (D("581000.00"), D("232400.00"), D("813400.00"), D("232400.00")))
+        mixed = gifts + [{"by": "self", "donee": "Grandchild", "amount": "2000.00",
+                          "interest": "present"}]
+        with self.assertRaisesRegex(ValueError, "both direct skips"):
+            build_form709(gifts=mixed, split_eligibility=elig, gst=gst, reviewed=True)
         bad = {**gst, "items": gst["items"][:1]}
         with self.assertRaisesRegex(ValueError, "one-half"):
             build_form709(gifts=gifts, split_eligibility=elig, gst=bad, reviewed=True)

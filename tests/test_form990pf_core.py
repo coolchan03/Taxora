@@ -98,6 +98,15 @@ class Part13Tests(unittest.TestCase):
             part13(years={"2025": self.YEARS["2025"]}, alternative="assets", method="aggregate",
                    reviewed=True)
 
+    def test_both_tests_in_the_same_three_years(self):
+        # Income test fails in 2024 (above); the assets test fails in 2025: only 2023 and 2022 pass
+        # both, so 3 of 4 years isn't met.
+        assets = {y: {**v, "assets_total": "100", "assets_qualifying": "65"}
+                  for y, v in self.YEARS.items()}
+        assets["2025"] = {**assets["2025"], "assets_qualifying": "64"}
+        r = part13(years=assets, alternative="assets", method="three_of_four", reviewed=True)
+        self.assertFalse(r["operating_foundation_tests_met"])
+
 
 class Part5Tests(unittest.TestCase):
     def test_form2220_penalty_feeds_line_8(self):

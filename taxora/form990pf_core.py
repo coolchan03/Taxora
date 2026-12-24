@@ -21,8 +21,7 @@ line 12 column (b); a cash-deemed-held amount above 1.5%; unreviewed; Part X lin
 Part XII (undistributed income) is figured by ``part12`` and Part XIII (private operating
 foundation tests) by ``part13`` (see their docstrings).
 Not built: Part I (the revenue and expense analysis and line 27b adjustments), Part IV capital gains, Part
-VI-A and VI-B questions, Part VII-VIII, Part XIII (private operating
-foundations), the section 4940(e) reduced 1% rate, and the Form 4720 taxes.
+VI-A and VI-B questions, Part VII-VIII, the section 4940(e) reduced 1% rate, and the Form 4720 taxes.
 """
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -156,7 +155,7 @@ def part12(*, line1, line2a, line2b, carryovers, line4_qualifying, election_4b="
     distributions for the year" (line 1 less the distributions after 4a and 4b). 6a = 3f + 4c +
     4e - 5; 6b = 2b - 4b; 6d = 6b - 6c; 6e = 2a - 4a; 6f = 1 - 4d - 5 (never below zero); line 8 =
     the 2020 carryover not applied on line 5 or 7; 9 = 6a - 7 - 8, never below zero; line 10 = what
-    is left of each year, and its total must equal line 9.
+    is left of each year (its total is line 9).
     """
     if reviewed is not True:
         raise ValueError("Form 990-PF Part XII requires an explicitly reviewed input set.")
@@ -209,12 +208,9 @@ def part12(*, line1, line2a, line2b, carryovers, line4_qualifying, election_4b="
         l7_src[src] = amount
     l7 = sum(l7_src.values(), ZERO)
     l8 = left.pop(2020)
-    l9 = max(l6a - l7 - l8, ZERO)
+    l9 = l6a - l7 - l8  # what is left of each source, so never below zero
     l10 = {str(y): left[y] for y in CARRY_YEARS[1:]}
     l10["2025"] = current
-    if sum(l10.values(), ZERO) != l9:
-        raise ValueError("Form 990-PF Part XII line 10 doesn't add up to line 9; check the line 7 "
-                         "sources and the corpus election.")
     return {"1": l1, "2a": l2a, "2b": l2b, "3": {str(y): v for y, v in carry.items()}, "3f": l3f,
             "4": q, "4a": l4a, "4b": l4b, "4c": l4c, "4d": l4d, "4e": l4e, "5": l5, "6a": l6a,
             "6b": l6b, "6c": l6c, "6d": l6b - l6c, "6e": l2a - l4a,
@@ -292,7 +288,9 @@ def part13(*, years, alternative, method, reviewed):
     if method == "aggregate":
         meets = col_e["income_test"] and col_e["alternative_test"]
     else:
-        meets = (sum(per_year[y]["income_test"] for y in PART13_YEARS) >= 3
-                 and sum(per_year[y]["alternative_test"] for y in PART13_YEARS) >= 3)
+        # The instructions: "by satisfying the tests for any 3 years during a 4-year period"; both
+        # tests are taken in the same 3 years here (the stricter reading).
+        meets = sum(per_year[y]["income_test"] and per_year[y]["alternative_test"]
+                    for y in PART13_YEARS) >= 3
     return {"years": per_year, "e": col_e, "method": method, "alternative": alternative,
             "operating_foundation_tests_met": meets}

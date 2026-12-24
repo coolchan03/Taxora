@@ -20,12 +20,15 @@ On a split-gift return, gifts to the spouse and gifts that are not split are ent
 Schedule A Part 4 form (with ``kind``) next to the split gifts (with ``by``); a charitable gift
 to a third party is split like any other (``by`` and ``kind`` "charitable").
 
-Refused (ValueError): a tax year other than 2025; an unreviewed input set; on a split-gift return
-with GST, Schedule D items that don't match the split direct skips; any refusal from the part modules;
 Schedule D on a split-gift return: each split gift that is a direct skip carries
-``direct_skip: True``; the Schedule D items for a donee (both spouses' gifts, as the instructions
+``direct_skip: True``. The Schedule D items for a donee (both spouses' gifts, as the instructions
 list "Gifts made by spouse" in the same Part) must add up to that donee's one-half shares, and their
 nontaxable portions can't exceed the annual exclusion Schedule A gave that donee.
+
+Refused (ValueError): a tax year other than 2025; an unreviewed input set; on a split-gift return
+with GST, Schedule D items that don't add up to the split direct skips, nontaxable portions above
+the donee's exclusion, or a donee with both direct-skip and other split gifts (the exclusion would
+have to be divided between them); any refusal from the part modules.
 """
 from decimal import Decimal
 
@@ -147,6 +150,14 @@ def _split_return_schedule_a(gifts, eligibility):
 def _check_split_direct_skips(gifts, gst, schedule_a):
     """Tie Schedule D Part 1 to the split direct skips (column (c) is Schedule A Part 2 column (i))."""
     halves = {}
+    kinds = {}
+    for g in gifts:
+        if "by" in g:
+            kinds.setdefault(g["donee"], set()).add(g.get("direct_skip") is True)
+    for donee, flags in kinds.items():
+        if len(flags) > 1:
+            raise ValueError(f"Form 709 split-gift return with GST: {donee} has both direct skips and "
+                             "other gifts; the annual exclusion would have to be divided between them.")
     for g in gifts:
         if "by" in g and g.get("direct_skip") is True:
             amt = money(g["amount"] if isinstance(g["amount"], str) else str(g["amount"]))
@@ -157,6 +168,8 @@ def _check_split_direct_skips(gifts, gst, schedule_a):
         entered[donee] = entered.get(donee, ZERO) + _amount("Schedule D value", it.get("value"))
         nontaxable[donee] = nontaxable.get(donee, ZERO) + _amount("Schedule D nontaxable portion",
                                                                   it.get("nontaxable"))
+    halves = {k: v for k, v in halves.items() if v}
+    entered = {k: v for k, v in entered.items() if v}
     if entered != halves:
         raise ValueError("Form 709 Schedule D on a split-gift return: the items for each donee must "
                          "add up to the one-half shares of the split gifts marked direct_skip.")
