@@ -55,7 +55,9 @@ class PriorGiftTests(unittest.TestCase):
                          (D("30000"), D("120667"), D("600000")))
         self.assertEqual(gift_amount(D("345800")), D("1000000.00"))
         for periods in ([period("2020", "1"), period("2015", "1")], [period("1990-2", "1")],
-                        [period("1976", "1")], [period("2015", "10", c="6", d="5")]):
+                        [period("1976", "1")], [period("2015", "10", c="6", d="5")],
+                        [period("1980", "1")],  # 1977-1981 gifts go by quarter
+                        [period("2015", "1000", d="1000", e="10")]):  # column e over Part B line 1 (0)
             with self.subTest(periods=periods), self.assertRaises(ValueError):
                 prior_gifts(pre_1977="0", periods=periods, reviewed=True)
 
