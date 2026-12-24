@@ -126,6 +126,12 @@
       "url": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/schedulenjdop-wcc.pdf",
       "bytes": 162712,
       "sha256": "3e4dc9b1adcf8d61e65fba58eee073dbdf069a8ed21e019793521648548c73bd"
+    },
+    {
+      "file": "nj-2210-2025.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/2210.pdf",
+      "bytes": 219588,
+      "sha256": "376d6913ab27304556a95d242f34c972c386ad16758ce35a0eee68fa172bbb14"
     }
   ]
 }
