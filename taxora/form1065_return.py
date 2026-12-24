@@ -60,6 +60,7 @@ from .form1065_schedule_b2 import schedule_b2 as build_schedule_b2
 from . import form1065_other_deductions
 from . import corporate_4562
 from . import form4562_amortization
+from . import amt_depreciation as amt_depreciation_module
 from .form4797 import form4797
 from . import partnership_self_employment
 
@@ -70,7 +71,7 @@ OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachm
             "schedule_b1", "schedule_b2", "other_deductions", "depreciation", "capital_gain_detail",
             "investment_income", "amt_depreciation", "self_employment_worksheet", "preparer",
             "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2", "schedule_m3", "form_8996", "form_8804", "form_8990", "aar_imputed_underpayment", "form3800_part3", "form_8697", "form_8866", "other_taxes_statement", "form4797_part3",
-            "form4562_amortization", "header_print"}
+            "form4562_amortization", "header_print", "amt_depreciation_assets"}
 GAIN_DETAIL = ("9b", "9c")
 INVESTMENT = {"20A": "20a", "20B": "20b"}
 # Schedule K lines whose amounts are portfolio income that line 20a investment income reports.
@@ -324,6 +325,27 @@ def _attachments(q, sched_b):
                 "Give schedule_b2 with exactly partners, s_corporation_shareholders and return_filed_on.")
         out["schedule_b2"] = build_schedule_b2(schedule_b=sched_b, **given)
     return out
+
+
+def amt_depreciation_assets(q, form, line):
+    """Optional reviewed asset list for the post-1986 depreciation adjustment (Form 1065 line 17a,
+    Form 1120-S line 15a), figured by taxora.amt_depreciation."""
+    if "amt_depreciation_assets" not in q:
+        return None
+    given = q["amt_depreciation_assets"]
+    if type(given) is not dict or set(given) != {"assets", "short_year", "disposals", "reviewed"}:
+        raise guided(form, line,
+            "amt_depreciation_assets needs assets, short_year, disposals and reviewed.",
+            "Give amt_depreciation_assets with exactly assets, short_year, disposals and reviewed.")
+    if given["reviewed"] is not True:
+        raise guided(form, line,
+            "The asset list for the post-1986 depreciation adjustment must be reviewed.",
+            "Review the asset list and set reviewed to true.")
+    try:
+        return amt_depreciation_module.post1986_adjustment(given["assets"], short_year=given["short_year"],
+                                                           disposals=given["disposals"])
+    except ValueError as e:
+        raise guided(form, line, str(e), "Correct the asset this message names, or leave the asset list out.") from None
 
 
 def _entered(q, key, partners, lines, signed=False):
@@ -1115,6 +1137,13 @@ def build(q, *, tax_year=2025):
     amt_given = _entered(q, "amt_depreciation", partners, ("17A",), signed=True)
     if amt_given:
         se_totals["17a"] = sum((amt_given[p]["17A"] for p in amt_given), ZERO)
+    amt_assets = amt_depreciation_assets(q, "Schedule K (Form 1065)", "17a")
+    amt_entered = sum((amt_given[p]["17A"] for p in amt_given), ZERO) if amt_given is not None else None
+    if amt_assets is not None and amt_given is not None and amt_entered != amt_assets["adjustment"]:
+        raise guided("Schedule K (Form 1065)", "17a",
+            f"Line 17a entered as {amt_entered} doesn't match {amt_assets['adjustment']} figured from the "
+            "asset list (regular tax minus AMT depreciation).",
+            "Correct the partners' amt_depreciation amounts or the asset list so they agree.")
     amt_items, amt_type, amt_statements = _amt_items(q, partners)
     if amt_items:
         se_totals.update({line: sum((amt_items[p][code] for p in amt_items), ZERO)
@@ -1206,9 +1235,13 @@ def build(q, *, tax_year=2025):
                 "Schedule K line 20c is not built in the return path yet.",
                 "Remove section_199a or the source of the line 20c amount; this path cannot prepare both.")
     qbi_open = qbi is None and k_values["1"] != ZERO
-    if amt_given is None and money(page1_inputs["depreciation_16a"]) != ZERO:
+    if amt_given is None and amt_assets is not None:
+        open_items.append(f"Schedule K line 17a (post-1986 depreciation adjustment) is {amt_assets['adjustment']} "
+                          "from the asset list; enter each partner's share (K-1 box 17 code A) as amt_depreciation.")
+    elif amt_given is None and money(page1_inputs["depreciation_16a"]) != ZERO:
         open_items.append("Schedule K line 17a (post-1986 depreciation adjustment, K-1 box 17 code A) is not "
-                          "computed yet; enter the reviewed amounts, zero if none, as amt_depreciation.")
+                          "computed yet; enter the reviewed amounts, zero if none, as amt_depreciation, or give "
+                          "the asset list as amt_depreciation_assets.")
     if qbi_open:
         open_items.append("Section 199A information for the K-1s (box 20, code Z statement) is not wired "
                           "into the return path yet.")
@@ -1333,7 +1366,9 @@ def build(q, *, tax_year=2025):
                  "line 20b is the investment expenses entered on coded_lines (zero without it). A partner's "
                  "own section 163(d)(4)(B) elections are made on the partner's Form 4952."]
                 if any(row["20A"] != ZERO for row in invest_given.values()) else []) + (
-                ["The post-1986 depreciation adjustment (Schedule K line 17a) was entered by the preparer; "
-                 "Taxora does not compute AMT depreciation yet."] if amt_given else []) + (
+                (["The post-1986 depreciation adjustment (Schedule K line 17a) was entered by the preparer; "
+                  "Taxora does not compute AMT depreciation yet."] if amt_assets is None else
+                 ["The post-1986 depreciation adjustment (Schedule K line 17a) matches the asset list; each "
+                  "partner's share was entered by the preparer."] + amt_assets["review"]) if amt_given else []) + (
                 ["AMT items on Schedule K lines 17b-17f were entered by the preparer; Taxora does not compute "
                  "them yet."] if amt_items else [])}
