@@ -560,9 +560,11 @@ elections.
     (b) Schedule K line 15 credits, line 16 and the K-2/K-3 international items beyond the
     domestic filing exception, line 20c statement codes other than Z, and the 704(c) statement;
     (c) the grouped K-1 codes in item 7 above;
-    (d) 704(c) with varying interests together with extraordinary items or interim closing
-    (with special allocations under proration it is built since 2026-12-24: book shares follow box
-    1's day-weighted special ratio, `VARYING_SPECIAL_704C_SCOPE`), and 743(b) recovery for property the transferee has no interest in;
+    (d) 704(c) with varying interests together with extraordinary items, a sale under interim
+    closing, or interim closing with special allocations or extraordinary items (built since
+    2026-12-24: with special allocations under proration, book shares follow box 1's day-weighted
+    special ratio, `VARYING_SPECIAL_704C_SCOPE`; under interim closing, with the property's book
+    and tax depreciation split by segment from the closed books, `INTERIM_704C_SCOPE`), and 743(b) recovery for property the transferee has no interest in;
     (e) CLOSED 2026-12-24: under the interim closing method coded_lines is given by segment
     (`by_segment`), and each segment's amounts are shared by that segment's units (Regulations
     1.706-4); the allocation result now lists each segment's holdings;
