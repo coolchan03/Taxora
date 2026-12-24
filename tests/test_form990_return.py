@@ -25,7 +25,7 @@ PART3 = {"mission": "Teaching music to children.", "line2": False, "line3": Fals
 
 def build(**kw):
     args = dict(
-        core=CORE, part3_inputs=PART3, part4_answers={**{k: False for k in ANSWER_LINES}, "1": True},
+        core=CORE, part3_inputs=PART3, part4_answers={**{k: False for k in ANSWER_LINES}, "1": True, "21": True},
         part9_line3_foreign_orgs="0", part9_line3_foreign_individuals="0",
         part5_inputs={"answers": {**{k: False for k in PART5_ALWAYS}, "2b": True}, "line1a": 0, "line1b": 0,
                       "line2a": 2, "unrelated_gross_income": "0"},
@@ -80,7 +80,7 @@ class Form990ReturnTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "line 3"):
             build(part9_line3_foreign_orgs="1.00")
         with self.assertRaisesRegex(ValueError, "line 23"):
-            build(part4_answers={**{k: False for k in ANSWER_LINES}, "1": True, "23": True})
+            build(part4_answers={**{k: False for k in ANSWER_LINES}, "1": True, "21": True, "23": True})
         with self.assertRaises(ValueError):  # Part VI line 19 explanation left out
             build(schedule_o_entries=SCHEDULE_O[:3])
         with self.assertRaises(ValueError):
@@ -108,6 +108,8 @@ class Form990ScheduleWiringTests(unittest.TestCase):
         self.assertEqual(r["schedules"]["I_part2"]["line2"], 1)
         self.assertEqual(r["required_not_figured"], [])
         self.assertEqual(len(build()["required_not_figured"]), 2)
+        partial = build(schedules={"D_part11": {"line1": "80700", "lines2": {}, "lines4": {}}})
+        self.assertEqual([x["line"] for x in partial["required_not_figured"]], ["11a", "21"])
 
     def test_ties_are_checked(self):
         bad = {"rows": dict(self.D6["rows"], **{"1e": {"a": "1", "b": "0", "c": "0"}})}
@@ -121,3 +123,55 @@ class Form990ScheduleWiringTests(unittest.TestCase):
                                                           for k in "12456789"} for c in "abc"}}})
         with self.assertRaises(ValueError):
             build(schedules={"X": {}})
+
+
+class Form990MoreScheduleTests(unittest.TestCase):
+    def test_schedule_l_uses_part_x(self):
+        # Part X column (B) lines 5, 6 and 22 are 0 in the core case, so a loan balance can't be reported.
+        ok = build(schedules={"L": {"loans": []}})
+        self.assertFalse(ok["part4"]["answers"]["26"])
+        self.assertEqual(ok["schedules"]["L"]["II_total_balance"], D("0.00"))
+        with self.assertRaises(ValueError):
+            build(schedules={"L": {"loans": [{"name": "Officer", "original": "5000", "balance": "4000",
+                                              "owed_to_organization": True}]}})
+
+    def test_schedule_h_total_expense_leaves_out_bad_debt(self):
+        # Part IX line 25 (A) less 1,000 bad debt plus 500 joint venture share; one row's (e) over that total.
+        rows = {str(i): {"c": "7420" if i == 1 else "0", "d": "0"} for i in range(1, 10)}
+        out = build(schedules={"H_part2": {"rows": rows, "bad_debt_expense": "1000", "joint_venture_expense": "500"}})
+        # 74,700 - 1,000 + 500 = 74,200; 7,420 is 10.00% of it.
+        self.assertEqual(out["schedules"]["H_part2"][0]["1"]["f"], D("10.00"))
+        with self.assertRaises(ValueError):
+            build(schedules={"H_part2": {"rows": rows}})
+
+    def test_schedule_r_part6_uses_assets_and_revenue(self):
+        from tests.test_form990_schedule_r import ID
+        # Total assets 71,500 are less than revenue 80,700, so the 5% test uses revenue: a 9,000 share is listed.
+        y = dict(ID, capital_account="5000", share_revenue="9000", investment_revenue="0",
+                 held_for_investment=False, predominant_income="unrelated", all_partners_501c3=False,
+                 share_income="9000", disproportionate=False, code_v="5", general_partner=False,
+                 profits_percent="10", capital_percent="10")
+        out = build(schedules={"R_part6": {"partnerships": [y]}})
+        self.assertEqual(len(out["schedules"]["R_part6"]["rows"]), 1)
+
+
+class Form990ScheduleFTests(unittest.TestCase):
+    def test_schedule_f_totals_tie_to_part9_line3(self):
+        from tests.test_form990_schedule_f import PART5, org
+        # Part IX line 3 is 0 in the core case, so no foreign grant can be listed.
+        ok = build(schedules={"F_part2": {"organizations": [], "part5": PART5}})
+        self.assertEqual(ok["schedules"]["F_part2"]["2"], 0)
+        with self.assertRaises(ValueError):
+            build(schedules={"F_part2": {"organizations": [org("6000")], "part5": PART5}})
+
+
+class Form990ScheduleJTests(unittest.TestCase):
+    def test_schedule_j_takes_part7_amounts(self):
+        from tests.test_form990_schedule_j import row
+        # Part VII lists A with column (D) 50,000 and column (E) 0.
+        out = build(schedules={"J_part2": {"persons": [{"name": "A", "i": row("45000", "5000"), "ii": row()}]}})
+        self.assertEqual(out["schedules"]["J_part2"]["totals"]["B"], D("50000.00"))
+        for bad in ({"name": "A", "i": row("40000"), "ii": row()}, {"name": "B", "i": row("50000"), "ii": row()},
+                    {"name": "A", "i": row("50000"), "ii": row(), "part7_d": "50000"}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                build(schedules={"J_part2": {"persons": [bad]}})

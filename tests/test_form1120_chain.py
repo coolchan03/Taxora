@@ -282,6 +282,24 @@ class ScheduleJCreditsAndOtherTaxesTests(unittest.TestCase):
         self.assertEqual(result["31"], Decimal("83659.82"))
         self.assertEqual(result["form_8611"][0]["lines"][14], Decimal("79.82"))
 
+    def test_form8611_line11_interest_flows_to_schedule_j(self):
+        # The C corporation path uses the same daily-compounded line 11 interest as the HOA path.
+        from tests.test_hoa_form8611 import workpaper
+        rates = [{"quarter_start": f"{y}-{m:02d}-01", "annual_percent": "8", "ruling": "Rev. Rul. test"}
+                 for y in (2024, 2025, 2026) for m in (1, 4, 7, 10)
+                 if "2024-04-01" <= f"{y}-{m:02d}-01" <= "2026-04-01"]
+        vintage = {"prior_year": 2023, "prior_return_due_date_year": 2024, "recapture_amount": "1000.00",
+                   "prior_return_due_date": "2024-04-15", "recapture_return_due_date": "2026-04-15",
+                   "filed_and_paid_date": "2026-04-15", "rates": rates, "source_id": "interest-2023",
+                   "reviewed": True}
+        wp = workpaper(unused_credits="0", unused_basis_addition_credits="0", interest="0",
+                       interest_vintages=[vintage])
+        result = compute(**{**BASE, "schedule_j_inputs": {"form_8611": [wp]}})
+        f = result["form_8611"][0]["lines"]
+        self.assertGreater(f[11], Decimal("160"))  # about 2 years at 8% on 1,000
+        self.assertEqual(result["schedule_j"]["9b"], f[14])
+        self.assertEqual(f[14], Decimal("79.82") + f[11])
+
     def test_computed_form8611_cannot_be_duplicated_on_schedule_j_line9b(self):
         from tests.test_hoa_form8611 import workpaper
         with self.assertRaisesRegex(ValueError, "Do not duplicate"):

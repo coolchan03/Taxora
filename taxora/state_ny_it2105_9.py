@@ -61,6 +61,7 @@ def _day(label, v):
 
 def factor(days):
     """days / 365 to four decimals, times 9.5% to five decimals, neither rounded."""
+    require_state_package("NY")
     part = (Decimal(days) / 365).quantize(Decimal("0.0001"), rounding=ROUND_DOWN)
     return (part * RATE).quantize(Decimal("0.00001"), rounding=ROUND_DOWN)
 

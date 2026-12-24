@@ -7,7 +7,8 @@ Source (pinned, verified against data/irs-2025-pdf-sha256.json): f990pf--2025.pd
     4940(d)(2); 3 = 1 + 2; 5 = max(3 - 4, 0); 7 = 6a + 6b + 6c + 6d; 9 = 5 + 8 - 7 when positive;
     10 = 7 - (5 + 8) when positive.
   Part IX: 1d = 1a + 1b + 1c; 3 = 1d - 2 (line 1e reduction as entered, already inside 1a and 1c); 4 = 1.5%
-    of line 3 ("for greater amount, see instructions": any other amount is refused); 5 = 3 - 4;
+    of line 3, or a larger amount with the attached explanation (i990pf Line 4); 5 = 3 - 4; for a short tax
+    period line 6 uses 5% x days / 365 (366 in a leap year) (i990pf Line 6);
     6 = 5% of line 5.
   Part X: 2c = 2a + 2b; 3 = 1 - 2c; 5 = 3 + 4; 7 = 5 - 6 (not below zero).
   Part XI: 4 = 1a + 1b + 2 + 3a + 3b.
@@ -100,7 +101,8 @@ def part5(*, kind, line27b, part1_line12b, line2, line4, credits, line8, reviewe
     return out
 
 
-def part9(*, line1a, line1b, line1c, line2, line4_cash_deemed=None, reviewed):
+def part9(*, line1a, line1b, line1c, line2, line4_cash_deemed=None, greater_cash_statement=None,
+          short_period_days=None, leap_year=False, reviewed):
     if reviewed is not True:
         raise ValueError("Form 990-PF Part IX requires an explicitly reviewed input set.")
     l1d = _amt("1a", line1a) + _amt("1b", line1b) + _amt("1c", line1c)
@@ -110,10 +112,27 @@ def part9(*, line1a, line1b, line1c, line2, line4_cash_deemed=None, reviewed):
     l3 = l1d - l2
     l4 = _c(l3 * CASH_RATE)
     if line4_cash_deemed is not None and _amt("line 4", line4_cash_deemed) != l4:
-        raise ValueError("Form 990-PF Part IX line 4 is 1.5% of line 3; a different amount (the form's "
-                         "'for greater amount, see instructions') isn't built.")
+        # Form line 4: "1.5% of line 3 (for greater amount, see instructions)". A larger cash amount
+        # (Regulations section 53.4942(a)-2(c)(3)(iv)) needs the foundation's attached explanation; a smaller
+        # one isn't allowed.
+        entered = _amt("line 4", line4_cash_deemed)
+        if entered < l4 or not str(greater_cash_statement or "").strip():
+            raise ValueError("Form 990-PF Part IX line 4 is 1.5% of line 3, or a greater amount with the attached "
+                             "explanation (greater_cash_statement); it can't be less.")
+        if entered > l3:
+            raise ValueError("Form 990-PF Part IX line 4 can't be more than line 3.")
+        l4 = entered
     l5 = l3 - l4
-    return {"1d": l1d, "3": l3, "4": l4, "5": l5, "6": _c(l5 * MIR_RATE)}
+    # i990pf Line 6: for a tax period of less than 12 months the 5% is multiplied by the days in the short
+    # period over 365 (366 in a leap year).
+    rate = MIR_RATE
+    if short_period_days is not None:
+        year = 366 if leap_year is True else 365
+        if type(short_period_days) is not int or not 1 <= short_period_days < year:
+            raise ValueError("Form 990-PF Part IX short_period_days must be a whole number of days under a full year.")
+        rate = MIR_RATE * Decimal(short_period_days) / Decimal(year)
+    return {"1d": l1d, "3": l3, "4": l4, "5": l5, "6": _c(l5 * rate),
+            "greater_cash_statement": greater_cash_statement if l4 != _c(l3 * CASH_RATE) else None}
 
 
 def part10(*, line1, line2a, line2b, line4, line6, reviewed):

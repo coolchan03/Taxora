@@ -40,7 +40,7 @@ def _amount(value, line):
 
 
 def schedule_l(*, reviewed, section_4958_tax="0", tax_reimbursed="0", loans=(), form_990ez=False,
-               part_x_lines=None):
+               part_x_lines=None, part2_required=True):
     """loans: {"name", "original", "balance", "owed_to_organization": bool}.
     part_x_lines: {"5", "6", "22"} column (B), required for Form 990 filers."""
     if reviewed is not True:
@@ -60,7 +60,12 @@ def schedule_l(*, reviewed, section_4958_tax="0", tax_reimbursed="0", loans=(), 
             owed_to += balance
         else:
             owed_by += balance
-    if not form_990ez:
+    if not part2_required:
+        # Form 990 Part IV line 26 No (nothing on Part X line 5 or 22): Part I only, no Part II loans.
+        if loans:
+            raise refuse(FORM, "II", "Part II isn't required (Part IV line 26 is No), so no loans go on it.",
+                         "Leave the loans out, or correct Part X lines 5 and 22.")
+    elif not form_990ez:
         if part_x_lines is None or set(part_x_lines) != {"5", "6", "22"}:
             raise refuse(FORM, "II column f", "Part X column (B) lines 5, 6 and 22 are needed.",
                          "Enter them from the balance sheet.")

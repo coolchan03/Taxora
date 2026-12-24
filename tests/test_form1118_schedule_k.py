@@ -106,7 +106,7 @@ class Form1118ScheduleKTests(unittest.TestCase):
         schedule_k = empty_schedule_k("PAS")
         schedule_k["opening_vintages"][9]["amount"] = "250"
         form = request([category("PAS", schedule_a_line17="50", taxes_paid_accrued="10",
-                                 carrybacks_carryovers="200", worldwide_taxable_income="500",
+                                 carrybacks_carryovers="250", worldwide_taxable_income="500",
                                  schedule_k=schedule_k)], tax="2100")
         form["schedule_a_rows"][0]["income"] = income
         form["schedule_a_rows"][0]["source_id"] = "foreign-sales-ledger"

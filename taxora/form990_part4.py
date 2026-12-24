@@ -10,8 +10,9 @@ asked when their parent is Yes.
 
 Derived thresholds, as printed:
   11a: amount in Part X line 10; 11b/11c/11d: Part X line 12/13/15 is 5% or more of line 16;
-  11e: amount in Part X line 25; 15 and 16: more than $5,000; 17 and 18 and 19: more than
-  $15,000; 21 and 22: more than $5,000; 26: any amount on Part X line 5 or 22.
+  11e: amount in Part X line 25; 15: more than $5,000 to any one foreign organization (answered when the total is over $5,000); 16: more than $5,000; 17 and 18 and 19: more than
+  $15,000; 21: more than $5,000 to any one domestic organization or government (answered when the total is over
+  $5,000); 22: more than $5,000; 26: any amount on Part X line 5 or 22.
 
 Returns {"answers": {line: bool}, "schedules": [(schedule, parts)], "optional": [...]}.
 Schedule O is always listed (line 38: all Form 990 filers complete it). Not built: the Part IV
@@ -92,12 +93,22 @@ def part4(*, answers, amounts, reviewed):
     out["11c"] = assets > 0 and a["13"] >= five and a["13"] > 0
     out["11d"] = assets > 0 and a["15"] >= five and a["15"] > 0
     out["11e"] = a["25"] > 0
-    out["15"] = a["3_foreign_orgs"] > Decimal("5000")
+    # Lines 15 and 21 test each recipient ("more than $5,000 ... to any foreign organization"; i990 line 21: two
+    # $4,000 grants are No), so a total over $5,000 needs the reviewer's answer and a total of $5,000 or less is No.
+    for line, key in (("15", "3_foreign_orgs"), ("21", "1")):
+        if a[key] > Decimal("5000"):
+            if not isinstance(answers.get(line), bool):
+                raise ValueError(f"Form 990 Part IV line {line}: grants total more than $5,000, so answer whether any "
+                                 "one recipient got more than $5,000.")
+            out[line] = answers[line]
+        elif answers.get(line) is True:
+            raise ValueError(f"Form 990 Part IV line {line} can't be Yes: the grants total $5,000 or less.")
+        else:
+            out[line] = False
     out["16"] = a["3_foreign_individuals"] > Decimal("5000")
     out["17"] = a["6"] + a["11e"] > Decimal("15000")
     out["18"] = a["1c"] + a["8a"] > Decimal("15000")
     out["19"] = a["9a"] > Decimal("15000")
-    out["21"] = a["1"] > Decimal("5000")
     out["22"] = a["2"] > Decimal("5000")
     out["26"] = a["5"] > 0 or a["22"] > 0
 

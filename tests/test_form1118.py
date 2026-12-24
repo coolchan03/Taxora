@@ -202,7 +202,7 @@ class Form1118Tests(unittest.TestCase):
         self.assertEqual(result["categories"][0]["schedule_k"]["line4_total"], Decimal("-100.00"))
         self.assertEqual(result["categories"][0]["schedule_k"]["line8_total"], Decimal("0.00"))
         data["categories"][0]["carrybacks_carryovers"] = "99"
-        with self.assertRaisesRegex(ValueError, "line 5 must match Schedule K"):
+        with self.assertRaisesRegex(ValueError, "line 5 must equal Schedule K"):
             compute(data)
 
     def test_credit_is_limited_by_foreign_tax_paid(self):
