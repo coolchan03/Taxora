@@ -170,6 +170,18 @@
       "url": "https://www.dfa.arkansas.gov/wp-content/uploads/TaxTables_FI_2025.pdf",
       "bytes": 376524,
       "sha256": "44ce1fb7df30567341b87c5cad18c4312ae7eaa5a92c8f6cc10fb8788c723db8"
+    },
+    {
+      "file": "2025_AR2210_Penalty_for_Underpayment_of_EstimatedTax_1.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/2025_AR2210_Penalty_for_Underpayment_of_EstimatedTax_1.pdf",
+      "bytes": 1222613,
+      "sha256": "0e1a6e610221e056461ad93845cac28799f9a9a99e2f862fd7aa438cee875938"
+    },
+    {
+      "file": "2025_AR2210_Instructions.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/2025_AR2210_Instructions.pdf",
+      "bytes": 160225,
+      "sha256": "aff181df2c3258d774f3ab6ba492c0b4e1feea0f30a44c555f2166b51907875d"
     }
   ]
 }

@@ -71,7 +71,7 @@ def compute_ct1040nrpy(*, filing_status, residency, federal_agi, additions="0", 
                        other_jurisdictions=(), modified_agi=None, amt="0", other_credits="0", use_tax="0", withholding="0",
                        estimated_payments="0", extension_payment="0", claim_of_right_credit="0", pass_through_credit="0",
                        historic_home_credit="0", apply_to_estimates="0", chet="0", charity="0", months_late=0,
-                       underpayment_interest="0", amt_schedule=None, reviewed=False):
+                       underpayment_interest="0", amt_schedule=None, ct2210=None, reviewed=False):
     require_state_package("CT")
     if not reviewed:
         raise ValueError(f"{_P} input must be reviewed.")
@@ -136,6 +136,13 @@ def compute_ct1040nrpy(*, filing_status, residency, federal_agi, additions="0", 
     l["22a"], l["22b"], l["22c"] = n("22a", claim_of_right_credit), n("22b", pass_through_credit), n("22c", historic_home_credit)
     l["23"] = sum((l[k] for k in ("20", "21", "22", "22a", "22b", "22c")), ZERO)
     gifts = l["63"] = sch.charities(_P, charity, 63, l)
+    if ct2210 is not None:
+        from taxora.state_ct_2210 import compute_ct2210
+        given = dict(ct2210)
+        if n("underpayment interest", underpayment_interest) or {"line1", "withholding", "pe_credit"} & set(given):
+            raise ValueError(f"{_P}: Form CT-2210 takes lines 1, 3 and 3a from this return and fills the interest line.")
+        l["ct_2210"] = compute_ct2210(line1=str(l["16"]), withholding=str(l["20"]), pe_credit=str(l["22b"]), **given)
+        underpayment_interest = str(l["ct_2210"]["17"])
     sch.finish(_P, l, 2, apply_to_estimates=apply_to_estimates, chet=chet, charity=gifts, months_late=months_late,
                underpayment_interest=underpayment_interest)
     l["schedule_si"] = si

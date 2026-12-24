@@ -138,6 +138,12 @@
       "url": "https://portal.ct.gov/-/media/drs/forms/2025/estate/schedule-ct-1041fa_1225.pdf",
       "bytes": 511229,
       "sha256": "b88baaf7a3177b55f7ae889aab2b50811070d7cfd8667e76f5af548272019186"
+    },
+    {
+      "file": "ct-2210_1225.pdf",
+      "url": "https://portal.ct.gov/-/media/drs/forms/2025/income/ct-2210_1225.pdf?rev=47977be83b474adc9cd217ef7eb59c93",
+      "bytes": 415826,
+      "sha256": "9559ebc66de7385d50f7597909e505b13786944623c5b4d950d67b5ca9fe56b8"
     }
   ]
 }
