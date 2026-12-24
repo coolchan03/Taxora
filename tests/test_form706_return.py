@@ -172,5 +172,26 @@ class Form706Part6Tests(unittest.TestCase):
         self.assertIsNone(build(part6=dict(base6, lifetime_gifts="0.0"))["part6"]["section_c"])
 
 
+    def test_prior_gifts_give_lines_4_and_7(self):
+        # Gifts of 6,000,000 in 2015 and 7,000,000 in 2020 (tests/test_form706_prior_gifts.py): line 4
+        # 13,000,000, line 7 568,000. Line 5 = 19,500,000 + 13,000,000; line 6 = 345,800 + 40% x
+        # 31,500,000 = 12,945,800; line 8 = 12,377,800; line 12 = 12,377,800 - 5,541,800 = 6,836,000;
+        # due 6,336,000. Section C line 2 = 1,420,000 (line 3 = 15,410,000).
+        def period(p, b):
+            return {"period": p, "b": b, "c": "0", "d": "0", "e": "0", "f": "0", "h": "0"}
+        part2 = {"state_death_tax_deduction": "0", "adjusted_taxable_gifts": None, "gift_tax_payable": None,
+                 "adjustment_to_credit": "0", "line13_foreign_credit": "0", "line15": "0", "line16": "0",
+                 "line21": "500000.00"}
+        r = build(part2=part2, prior_gifts={"pre_1977": "0", "periods": [period("2015", "6000000"),
+                                                                        period("2020", "7000000")]},
+                  part6={"surviving_spouse": True, "opt_out": False, "lifetime_gifts": None, "section_d": None})
+        self.assertEqual((r["part2"]["4"], r["part2"]["7"], r["part2"]["6"], r["part2"]["12"], r["part2"]["22"]),
+                         (D("13000000.00"), D("568000.00"), D("12945800.00"), D("6836000.00"),
+                          D("6336000.00")))
+        self.assertEqual(r["part6"]["section_c"]["3"], D("15410000.00"))
+        with self.assertRaises(ValueError):
+            build(prior_gifts={"pre_1977": "0", "periods": []})  # part2 lines 4 and 7 entered too
+
+
 if __name__ == "__main__":
     unittest.main()

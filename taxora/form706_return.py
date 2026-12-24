@@ -42,6 +42,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from taxora.form706_gross_estate import schedules
 from taxora.form706_part2_credits import part2_credits
 from taxora.form706_part5_part6 import dsue_portable, part5
+from taxora.form706_prior_gifts import prior_gifts as prior_gifts_calc
 from taxora.form706_schedule_m import schedule_m as schedule_m_calc
 from taxora.form706_schedule_q import schedule_q as schedule_q_calc
 from taxora.form706_schedule_r import schedule_r as schedule_r_calc
@@ -83,13 +84,16 @@ def _need(mapping, keys, label):
 
 def build_form706(*, gross_estate, deductions, part5_items, part2, reviewed,
                   exclusions=None, schedule_m=None, schedule_u=None, schedule_r=None,
-                  schedule_q=None, part6=None, tax_year=2025):
+                  schedule_q=None, part6=None, prior_gifts=None, tax_year=2025):
     """Assemble one reviewed 2025 Form 706 from its reviewed parts.
 
     ``part2``: required entries state_death_tax_deduction, adjusted_taxable_gifts,
     gift_tax_payable, adjustment_to_credit, line13_foreign_credit, line15, line16 and line21.
     ``exclusions``: optional basic_exclusion, dsue and restored (default 13,990,000 and zeros).
     ``part5_items``: required item10, item18 and item23 entries.
+    ``prior_gifts``: optional ``form706_prior_gifts.prior_gifts`` inputs (Worksheet TG and the Line
+    4 and Line 7 Worksheets); Part II lines 4 and 7 and Part VI Section C line 2 then come from it,
+    and part2 adjusted_taxable_gifts and gift_tax_payable (and part6 lifetime_gifts) are left None.
     ``part6``: optional {"surviving_spouse": bool, "opt_out": bool, "lifetime_gifts": amount
     (Section C line 2), "section_d": None or {"last": spouse or None, "others": [spouse, ...]}},
     a spouse being {"date_of_death", "portability": bool, "received" (column D),
@@ -114,6 +118,19 @@ def build_form706(*, gross_estate, deductions, part5_items, part2, reviewed,
         raise ValueError("Form 706 Part II line 9b is Part VI Section D line 4; give the predeceased spouses "
                          "in part6 section_d instead of entering it.")
     section_d = _section_d(part6)
+    gifts = None
+    if prior_gifts is not None:
+        if type(prior_gifts) is not dict or "reviewed" in prior_gifts:
+            raise ValueError("Form 706 prior_gifts takes the worksheet inputs without its own reviewed flag.")
+        gifts = prior_gifts_calc(**prior_gifts, reviewed=True)
+        if part2["adjusted_taxable_gifts"] is not None or part2["gift_tax_payable"] is not None:
+            raise ValueError("Form 706 Part II lines 4 and 7 come from the prior gift worksheets; leave "
+                             "adjusted_taxable_gifts and gift_tax_payable None.")
+        if part6 is not None and part6["lifetime_gifts"] is not None:
+            raise ValueError("Form 706 Part VI Section C line 2 comes from the Line 7 Worksheet Part B line 6; "
+                             "leave lifetime_gifts None.")
+        part2 = dict(part2, adjusted_taxable_gifts=str(gifts["part2_line4"]),
+                     gift_tax_payable=str(gifts["part2_line7"]))
 
     gross = schedules(reviewed=True, **gross_estate)
     j = schedule_j(**deductions["j"])
@@ -185,8 +202,9 @@ def build_form706(*, gross_estate, deductions, part5_items, part2, reviewed,
     }
     section_c = None
     if part6 is not None and part6["surviving_spouse"] and not part6["opt_out"]:
-        c = dsue_portable({"1": str(tax["9d"]), "2": str(_amount("Part VI Section C line 2",
-                                                                part6["lifetime_gifts"])),
+        line2 = gifts["section_c_line2"] if gifts is not None else _amount("Part VI Section C line 2",
+                                                                            part6["lifetime_gifts"])
+        c = dsue_portable({"1": str(tax["9d"]), "2": str(line2),
                            "4": str(lines["10"]), "7": str(tax["5"]), "9": str(l9a)})
         section_c = {k: v.quantize(CENT, rounding=ROUND_HALF_UP) for k, v in c.items()}
         section_c["preliminary"] = bool(m is not None and m.get("qdot_total", ZERO) > 0)
@@ -195,6 +213,7 @@ def build_form706(*, gross_estate, deductions, part5_items, part2, reviewed,
         raise ValueError("Form 706 Part VI Section C line 2 is only for an estate electing portability.")
     part6_out = None if part6 is None else {"section_c": section_c, "section_d": section_d}
     return {"schema": SCHEMA, "form": FORM, "tax_year": 2025, "gross_estate": gross, "part6": part6_out,
+            "prior_gifts": gifts,
             "schedules": {"j": j, "k": k, "l": l, "o": o, "m": m, "u": u, "r": r, "q": q},
             "part5": p5, "part2": lines, "tax_due": lines["22"], "overpayment": lines["23a"]}
 
