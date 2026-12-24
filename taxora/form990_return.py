@@ -18,9 +18,11 @@ one part's figures into the next and checks the ties the form prints:
     (Part IX in all columns) line 4e must equal Part IX line 25 column (B), and total grants on
     4a-4d can't exceed Part IX lines 1-3 column (B) (i990 2025, Part III lines 4a-4e). A Yes on
     line 2 or 3 and any line 4d amount need Schedule O.
-Schedules D (Parts V, VI, XI, XII), G (Parts II, III), I (Parts II, III) and M are figured when given in
+Schedules D (Parts V, VI, XI, XII), G (Parts II, III), I (Parts II, III), L (Parts I-IV), M, N and R
+Part VI are figured when given in
 ``schedules``, each fed the return's own figures: Part X lines 10a-10c, Part I lines 12 and 18, Part IX
-lines 1 and 2 column (A), Part VIII line 1g, and for Schedule G Part VIII lines 9a, 9b and 9c, which
+lines 1 and 2 column (A), Part VIII lines 1g and 12, Part X lines 5, 6, 16, 22 and 26, the Part IV
+answers on lines 31 and 32, and for Schedule G Part VIII lines 9a, 9b and 9c, which
 Part III line 1 column (d), line 7 and line 8 must equal (i990sg Rev. 12-2024, Part III TIP). Schedule G
 Part II lists only events over $5,000, so its line 3 column (d) can't be more than Part VIII line 8a and
 its line 2 can't be more than line 1c. A required part that this assembly figures but wasn't
@@ -41,6 +43,9 @@ from taxora import form990_schedule_d as sched_d
 from taxora import form990_schedule_g as sched_g
 from taxora import form990_schedule_i as sched_i
 from taxora.form990_schedule_m import schedule_m as sched_m
+from taxora import form990_schedule_l as sched_l
+from taxora import form990_schedule_r as sched_r
+from taxora.form990_schedule_n import schedule_n as sched_n
 from taxora.form990_schedule_o import schedule_o
 from taxora.money import money
 
@@ -155,7 +160,7 @@ def build_form990(*, core, part3_inputs, part4_answers, part9_line3_foreign_orgs
         p12["schedule_o_explanations"])
     o = schedule_o(form="990", entries=schedule_o_entries, required=required, name=name, ein=ein,
                    reviewed=True)
-    figured = _schedules(schedules, part1=part1, p8=p8, p9=p9, p10=p10)
+    figured = _schedules(schedules, part1=part1, p8=p8, p9=p9, p10=p10, p4=p4)
     required_not_figured = [s for s in p4["schedules"]
                             if s["line"] in LINE_KEYS and not LINE_KEYS[s["line"]] <= set(figured)]
     figured_elsewhere = [s for s in p4["schedules"] if s["line"] not in LINE_KEYS and s["schedule"] != "O"]
@@ -168,11 +173,14 @@ def build_form990(*, core, part3_inputs, part4_answers, part9_line3_foreign_orgs
 
 # Part IV line -> the schedule keys that complete it here (Part IV lists the schedule part per line).
 LINE_KEYS = {"10": {"D_part5"}, "11a": {"D_part6"}, "12a": {"D_part11", "D_part12"}, "18": {"G_part2"}, "19": {"G_part3"},
-             "21": {"I_part2"}, "22": {"I_part3"}, "29": {"M"}, "30": {"M"}}
-SCHEDULE_KEYS = ("D_part5", "D_part6", "D_part11", "D_part12", "G_part2", "G_part3", "I_part2", "I_part3", "M")
+             "21": {"I_part2"}, "22": {"I_part3"}, "29": {"M"}, "30": {"M"},
+             "25a": {"L"}, "25b": {"L"}, "26": {"L"}, "27": {"L_part3"}, "28a": {"L_part4"}, "28b": {"L_part4"},
+             "28c": {"L_part4"}, "31": {"N"}, "32": {"N"}, "37": {"R_part6"}}
+SCHEDULE_KEYS = ("D_part5", "D_part6", "D_part11", "D_part12", "G_part2", "G_part3", "I_part2", "I_part3", "M",
+                 "L", "L_part3", "L_part4", "N", "R_part6")
 
 
-def _schedules(schedules, *, part1, p8, p9, p10):
+def _schedules(schedules, *, part1, p8, p9, p10, p4):
     if schedules is None:
         return {}
     if type(schedules) is not dict or not set(schedules) <= set(SCHEDULE_KEYS):
@@ -208,4 +216,19 @@ def _schedules(schedules, *, part1, p8, p9, p10):
         out["I_part3"] = sched_i.part3(**s["I_part3"], form990_part9_line2_a=str(p9["2"]["A"]), reviewed=True)
     if "M" in s:
         out["M"] = sched_m(**s["M"], part8_line_1g=str(p8["1g"]), reviewed=True)
+    if "L" in s:
+        out["L"] = sched_l.schedule_l(**s["L"], part_x_lines={k: str(b[k]) for k in ("5", "6", "22")},
+                                      reviewed=True)
+    if "L_part3" in s:
+        out["L_part3"] = sched_l.part3(**s["L_part3"], reviewed=True)
+    if "L_part4" in s:
+        out["L_part4"] = sched_l.part4(**s["L_part4"], total_revenue=str(p8["12"]["A"]), reviewed=True)
+    if "N" in s:
+        a = p4["answers"]
+        out["N"] = sched_n(**s["N"], part4_line31=a["31"], part4_line32=a["32"],
+                           part10_eoy_total_assets=str(b["16"]), part10_eoy_total_liabilities=str(b["26"]),
+                           reviewed=True)
+    if "R_part6" in s:
+        out["R_part6"] = sched_r.part6(**s["R_part6"], total_assets=str(b["16"]), total_revenue=str(p8["12"]["A"]),
+                                       reviewed=True)
     return out

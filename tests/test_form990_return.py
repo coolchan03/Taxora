@@ -123,3 +123,23 @@ class Form990ScheduleWiringTests(unittest.TestCase):
                                                           for k in "12456789"} for c in "abc"}}})
         with self.assertRaises(ValueError):
             build(schedules={"X": {}})
+
+
+class Form990MoreScheduleTests(unittest.TestCase):
+    def test_schedule_l_uses_part_x(self):
+        # Part X column (B) lines 5, 6 and 22 are 0 in the core case, so a loan balance can't be reported.
+        ok = build(schedules={"L": {"loans": []}})
+        self.assertEqual(ok["schedules"]["L"]["II_total_balance"], D("0.00"))
+        with self.assertRaises(ValueError):
+            build(schedules={"L": {"loans": [{"name": "Officer", "original": "5000", "balance": "4000",
+                                              "owed_to_organization": True}]}})
+
+    def test_schedule_r_part6_uses_assets_and_revenue(self):
+        from tests.test_form990_schedule_r import ID
+        # Total assets 71,500 are less than revenue 80,700, so the 5% test uses revenue: a 9,000 share is listed.
+        y = dict(ID, capital_account="5000", share_revenue="9000", investment_revenue="0",
+                 held_for_investment=False, predominant_income="unrelated", all_partners_501c3=False,
+                 share_income="9000", disproportionate=False, code_v="5", general_partner=False,
+                 profits_percent="10", capital_percent="10")
+        out = build(schedules={"R_part6": {"partnerships": [y]}})
+        self.assertEqual(len(out["schedules"]["R_part6"]["rows"]), 1)
