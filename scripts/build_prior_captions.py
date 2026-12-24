@@ -37,7 +37,7 @@ _PART_II = {"9": "Car and truck expenses (see instructions)", "10": "Commissions
 TYPED = {
     **{(year, "sc"): {**_PART_II, "24a": "Travel, meals, and entertainment: Travel",
                       "24b": "Travel, meals, and entertainment: Deductible meals and entertainment (see instructions)"}
-       for year in (2011, 2012, 2013, 2014, 2015, 2016)},
+       for year in (2010, 2011, 2012, 2013, 2014, 2015, 2016)},
     **{(year, "1040"): {"9b": "Qualified dividends", "15a": "IRA distributions", "15b": "IRA distributions: taxable amount",
                         "24": "Certain business expenses of reservists, performing artists, and fee-basis government "
                               "officials. Attach Form 2106 or 2106-EZ"} for year in (2013, 2014, 2015)},
@@ -45,6 +45,11 @@ TYPED = {
                         "18": "Farm income or (loss). Attach Schedule F", "19": "Unemployment compensation",
                         "24": "Certain business expenses of reservists, performing artists, and fee-basis government "
                               "officials. Attach Form 2106 or 2106-EZ"} for year in (2011, 2012)},
+    (2010, "1040"): {"9b": "Qualified dividends", "15a": "IRA distributions", "15b": "IRA distributions: taxable amount",
+                     "18": "Farm income or (loss). Attach Schedule F", "19": "Unemployment compensation",
+                     "24": "Certain business expenses of reservists, performing artists, and fee-basis government "
+                           "officials. Attach Form 2106 or 2106-EZ",
+                     "59": "Form(s) W-2, box 9; Schedule H; Form 5405, line 16"},
     (2016, "1040"): {"9b": "Qualified dividends", "15a": "IRA distributions", "15b": "IRA distributions: taxable amount",
                      "24": "Certain business expenses of reservists, performing artists, and fee-basis government "
                            "officials. Attach Form 2106 or 2106-EZ"},

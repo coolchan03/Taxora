@@ -2380,3 +2380,11 @@ Where to pick up:
   2013-2025 as two entries above say. CHANGED TESTS: the unsupported year is now 2010 in
   tests/test_prior_years_2017.py and tests/test_prior_years_2023.py and 2015 in tests/test_form8978_tax.py;
   tests/test_prior_year_screens.py enters 2011 receipts on line 1b.
+- Checklist 1.6, tax year 2010 Form 1040 core (new taxora/prior_years/y2010.py and table_2010.py): its own lines
+  46-76, the 2012 rules except the 12.4% self-employment rate, Schedule C line 27 for other expenses (new
+  `schedule_c_other_line`), and the standard deduction from the i1040gi worksheet (the 2010 Form 1040 margin
+  prints no amounts; the second reader falls back to that worksheet too). Both table readers now skip a block
+  heading anywhere in a row's text line (2010 has "2,000" between two rows); the 2011-2017 tables rebuilt
+  unchanged. All 2,062 rows match the 2010 Tax Rate Schedules, and the second reader confirms 2010-2023.
+  The Form 1040 core now exists for every year 2010-2025. Hand-checked tests in tests/test_prior_years_2010.py.
+  CHANGED TESTS: the unsupported year in tests/test_prior_years_2017.py and tests/test_prior_years_2023.py is 2009.

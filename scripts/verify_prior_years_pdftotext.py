@@ -1,11 +1,11 @@
-"""Second, independent check of the 2011-2023 year values against each year's own IRS PDFs.
+"""Second, independent check of the 2010-2023 year values against each year's own IRS PDFs.
 
 Usage: python scripts/verify_prior_years_pdftotext.py DIR [YEAR ...]
 DIR holds i1040gi--YEAR.pdf, f1040--YEAR.pdf and f1040sse--YEAR.pdf from https://www.irs.gov/pub/irs-prior/ (never
 committed); each must match its SHA-256 in data/irs-2018-2023-pdf-sha256.json or
 data/irs-2010-2017-pdf-sha256.json. The 2018-2023 Tax Tables in taxora/prior_years/table_YYYY.py were built
 with PyMuPDF (scripts/build_prior_tax_tables.py); this script reads the same PDFs with poppler's pdftotext, a
-different text extractor (the 2011-2017 tables were built with pdftotext and checked against the Tax Rate
+different text extractor (the 2010-2017 tables were built with pdftotext and checked against the Tax Rate
 Schedules by scripts/build_early_tax_tables.py), and compares:
 
 - every Tax Table row it can read (the two smallest rows, $5-$15 and $15-$25, are split across
@@ -13,7 +13,7 @@ Schedules by scripts/build_early_tax_tables.py), and compares:
 - the Tax Computation Worksheet sections A-D (income over, rate, subtraction);
 - the Qualified Dividends and Capital Gain Tax Worksheet lines 6 and 13 amounts;
 - the standard deductions printed in the Form 1040 margin;
-- the exemption amount (2011-2017; with the Deduction for Exemptions Worksheet thresholds for 2013-2017)
+- the exemption amount (2010-2017; with the Deduction for Exemptions Worksheet thresholds for 2013-2017)
   and the Schedule SE line 10 social security rate;
 - the Schedule SE amounts (f1040sse--YEAR.pdf): the social security wage base (line 8a text), the
   optional methods maximum (line 15 text) and the farm and nonfarm optional method tests.
@@ -65,16 +65,16 @@ def table_rows(text, year):
                 if not NUM.match(tok):
                     break
                 nums.append(int(tok.replace(",", "")))
-            # A block heading (such as "1,000" in 2011) can lead a row's text line: skip it when the rest
-            # splits into whole rows.
-            for start in range(len(nums) % 6 + 1 if len(nums) % 6 else 1):
-                chunk = nums[start:]
-                chunk = chunk[:len(chunk) - len(chunk) % 6]
-                found = [tuple(chunk[i:i + 6]) for i in range(0, len(chunk), 6)]
-                if found and all(r[0] < r[1] and r[1] - r[0] in (5, 10, 25, 50) for r in found):
-                    break
-            else:
-                found = []
+            # A block heading (such as "1,000" or "2,000") can sit inside a row's text line: walk the numbers and
+            # skip any one that does not start a whole row.
+            found, k = [], 0
+            while k + 6 <= len(nums):
+                r = tuple(nums[k:k + 6])
+                if r[0] < r[1] <= 100000 and r[1] - r[0] in (5, 10, 25, 50) and max(r[2:]) <= r[1]:
+                    found.append(r)
+                    k += 6
+                else:
+                    k += 1
             for r in found:
                 rows[r[0]] = r
     return rows
@@ -199,7 +199,14 @@ def check(directory, year):
         for status, v in found["threshold"].items():
             if ex["threshold"][status] != v:
                 problems.append(f"exemption threshold {status}: {ex['threshold'][status]} vs {v}")
-    for status, v in standard_deduction(texts["f1040"]).items():
+    try:
+        printed = standard_deduction(texts["f1040"])
+    except SystemExit:      # 2010 prints no amounts in the Form 1040 margin: use the i1040gi worksheet line 1
+        m = re.search(r"separately—\$([\d,]+)\s.*?widow\(er\)—\$([\d,]+)\s.*?Head of household—\$([\d,]+)",
+                      texts["i1040gi"][texts["i1040gi"].rfind("Standard Deduction Worksheet"):], re.S)
+        printed = {"single": _n(m.group(1)), "mfs": _n(m.group(1)), "mfj": _n(m.group(2)), "qss": _n(m.group(2)),
+                   "hoh": _n(m.group(3))}
+    for status, v in printed.items():
         if data["deduction"]["basic"][status] != v:
             problems.append(f"standard deduction {status}: {data['deduction']['basic'][status]} vs {v}")
     print(f"{year}: {len(rows)} of {len(table)} table rows read and equal; computation, QDCGT, standard "
@@ -210,7 +217,7 @@ def check(directory, year):
 def main(argv):
     if not argv:
         raise SystemExit(__doc__)
-    years = [int(y) for y in argv[1:]] or [2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023]
+    years = [int(y) for y in argv[1:]] or [2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023]
     ok = all([check(argv[0], y) for y in years])
     return 0 if ok else 1
 
