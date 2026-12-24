@@ -23,12 +23,12 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names a form only | 685 | 606 | -79 |
 | - names no location | 1,235 | 2,445 | +1210 |
 | - message not readable (dynamic) | 10 | 16 | +6 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,616 | +2477 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,619 | +2480 |
 | Other custom `*Error` classes | 2,247 | 1,060 | -1187 |
 | Plain messages with a fix hint | 465 | 464 | -1 |
-| All refusal sites | 4,850 | 7,360 | +2510 |
+| All refusal sites | 4,850 | 7,363 | +2513 |
 
-Modules scanned: **710**. Modules with at least one refusal: **675**. Modules with plain refusals and no structured diagnostic yet: **395**. Modules that import `diagnostics`: **120**.
+Modules scanned: **711**. Modules with at least one refusal: **676**. Modules with plain refusals and no structured diagnostic yet: **395**. Modules that import `diagnostics`: **120**.
 
 ## Top modules by refusal sites (top 40)
 
@@ -39,9 +39,9 @@ Modules scanned: **710**. Modules with at least one refusal: **675**. Modules wi
 | `form4136.py` | 87 | 87 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_return.py` | 74 | 74 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `data_import.py` | 63 | 0 | 0 | 0 | 0 | 0 | 63 | 1 |
+| `form1120s_return.py` | 60 | 58 | 0 | 0 | 2 | 0 | 0 | 0 |
 | `return_store.py` | 60 | 0 | 0 | 0 | 19 | 0 | 41 | 2 |
 | `state_la_credits.py` | 59 | 0 | 0 | 0 | 0 | 0 | 59 | 2 |
-| `form1120s_return.py` | 58 | 56 | 0 | 0 | 2 | 0 | 0 | 0 |
 | `__main__.py` | 57 | 52 | 0 | 0 | 3 | 0 | 2 | 1 |
 | `practice.py` | 55 | 0 | 0 | 0 | 0 | 0 | 55 | 1 |
 | `form1120_return.py` | 53 | 1 | 0 | 0 | 0 | 0 | 52 | 2 |
