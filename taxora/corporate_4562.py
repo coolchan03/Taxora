@@ -14,8 +14,11 @@ PERIODS = (3, 5, 7, 10, 15, 20)
 KEYS = ("id", "placed", "years", "basis", "treatment")
 
 
-def _part_one(review, costs):
-    """i4562--2025.pdf pp. 4–5. Include eligible costs even when not elected."""
+def _part_one(review, costs, listed=None):
+    """i4562--2025.pdf pp. 4–5. Include eligible costs even when not elected.
+
+    listed: {"cost": line 2 cost of section 179 listed property, "line29": Part V line 29} — line 7 is
+    "Listed property. Enter the amount from line 29" and line 8 adds column (c) of lines 6 and 7."""
     if (not isinstance(review, dict) or set(review) != {"eligible", "active_income", "carryover", "confirmed"}
             or review["confirmed"] is not True or not isinstance(review["eligible"], dict)):
         raise ValueError("Confirm the complete section 179 inventory and business income.")
@@ -35,19 +38,29 @@ def _part_one(review, costs):
                 raise ValueError("Use an equipment description of up to 36 ASCII characters for line 6.")
             reductions[key] = value
             elected += value
+    line7 = zero
+    if listed is not None:
+        line7 = money(str(listed["line29"]))
+        listed_cost = money(str(listed["cost"]))
+        if line7 < zero or listed_cost < line7:
+            raise ValueError("Listed property section 179 (line 29) must be between zero and its cost.")
+        cost += listed_cost
     carry = money(review["carryover"])
-    if carry < zero or not (carry or elected):
+    if carry < zero or not (carry or elected or line7):
         raise ValueError("Enter a nonnegative carryover and either an election or a prior carryover.")
     limit = section179.limit(2025, str(cost))
-    if elected > limit:
+    line8 = elected + line7
+    if line8 > limit:
         raise ValueError(f"Section 179 elections exceed the line 5 limit of {limit}.")
     income = min(limit, max(zero, money(review["active_income"])))
-    allowed = min(income, elected + carry)
+    allowed = min(income, line8 + carry)
     fields.update({4: section179.MAXIMUM, 5: cost, 6: section179.PHASE_OUT_THRESHOLD,
                    7: max(zero, cost - section179.PHASE_OUT_THRESHOLD), 8: limit,
-                   20: allowed, 21: elected + carry - allowed})
+                   20: allowed, 21: line8 + carry - allowed})
+    if line7:
+        fields[15] = line7
     if limit:
-        fields.update({16: elected, 17: elected, 18: carry, 19: income})
+        fields.update({16: line8, 17: line8, 18: carry, 19: income})
     rows = [(key, costs[key], value) for key, value in reductions.items()]
     if len(rows) > 2:
         fields.update({9: "See attached statement", 10: sum(row[1] for row in rows), 11: elected})
@@ -62,8 +75,10 @@ def compute(data):
     return fields, total
 
 
-def prepare(data):
-    """Prior basis is original MACRS basis after prior bonus and expensing."""
+def prepare(data, listed=None):
+    """Prior basis is original MACRS basis after prior bonus and expensing.
+
+    listed: Part V section 179 figures ({"cost", "line29"}) for line 7; needs the section179 review."""
     if (not isinstance(data, dict) or set(data) not in ({"reviewed", "assets"},
                                                         {"reviewed", "assets", "section179"})
             or data["reviewed"] is not True or not isinstance(data["assets"], list)
@@ -105,8 +120,10 @@ def prepare(data):
         current.append((key, placed, years, basis, treatment, quarter, mq))
 
     fields, reductions, rows = {}, {}, []
+    if listed is not None and "section179" not in data:
+        raise ValueError("Section 179 on listed property needs the section 179 review (business income, carryover).")
     if "section179" in data:
-        fields, reductions, rows = _part_one(data["section179"], {row[0]: row[3] for row in current})
+        fields, reductions, rows = _part_one(data["section179"], {row[0]: row[3] for row in current}, listed)
     regular = []
     for key, placed, years, basis, treatment, quarter, mq in current:
         # Reduce by the full election, including any income-limited carryforward.

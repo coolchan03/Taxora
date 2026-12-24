@@ -51,6 +51,8 @@ from . import form8825 as form8825_module
 from . import form1065_schedule_d as schedule_d_module
 from . import form1065_m3_return
 from . import form8996 as form8996_module
+from . import form8804 as form8804_module
+from . import form1065_interest
 from .form1065_schedule_b1 import schedule_b1 as build_schedule_b1
 from .form1065_schedule_b2 import schedule_b2 as build_schedule_b2
 from . import form1065_other_deductions
@@ -65,7 +67,7 @@ OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachm
             "k1_parts", "k2k3_exception", "self_employment", "form8825", "schedule_d",
             "schedule_b1", "schedule_b2", "other_deductions", "depreciation", "capital_gain_detail",
             "investment_income", "amt_depreciation", "self_employment_worksheet", "preparer",
-            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2", "schedule_m3", "form_8996",
+            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2", "schedule_m3", "form_8996", "form_8804", "form_8990", "aar_imputed_underpayment", "form3800_part3",
             "form4562_amortization", "header_print"}
 GAIN_DETAIL = ("9b", "9c")
 INVESTMENT = {"20A": "20a", "20B": "20b"}
@@ -244,18 +246,36 @@ def _page1_support(q, values, tax_year=2025):
             pass  # reviewed: Form 4562 is not required this year (line 16a reads "if required")
         elif type(given) is dict and set(given) == {"form4562_required", "form4562"} \
                 and given["form4562_required"] is True:
-            fields, total = corporate_4562.compute(given["form4562"])
+            f4562 = dict(given["form4562"])
+            listed = f4562.pop("listed_property", None)
+            part_v = None
+            s179_listed = None
+            if listed is not None:
+                from .form4562_listed_property import part_v_for_return
+                part_v = part_v_for_return(listed)
+                if part_v["29"] != ZERO:
+                    s179_listed = {"cost": part_v["section179_cost"], "line29": part_v["29"]}
+            try:
+                fields, total, _ = corporate_4562.prepare(f4562, listed=s179_listed)
+            except ValueError as exc:
+                raise guided("Form 4562", "Part I", f"Form 4562: {exc}",
+                    "Correct the depreciation form4562 workpaper named in the message.") from None
+            if part_v is not None:
+                total = _dec(total) + part_v["21"]   # line 21 from Part V line 28
             # i4562 (2025), line 22: "A partnership or S corporation does not include any section 179
             # expense deduction (line 12) on this line"; it passes through on the K-1s instead.
             # Line 11 for partnerships is the smaller of line 5 or the partnership's active trade or
             # business section 702(a) items, entered as section179.active_income.
-            sec179 = _dec(fields.get(20, ZERO)) if "section179" in given["form4562"] else ZERO
+            sec179 = _dec(fields.get(20, ZERO)) if "section179" in f4562 else ZERO
             line22 = _dec(total) - sec179
             if line22 != values["16a"]:
                 raise guided("Form 1065", "16a",
                     "Form 1065 line 16a does not equal Form 4562 line 22.",
                     "Correct page1 depreciation_16a or the depreciation form4562 workpaper so line 16a equals "
                     "Form 4562 line 22 (section 179 excluded).")
+            if part_v is not None:
+                support["listed_property"] = part_v
+                texts.append(f"Form 4562 (2025) line 21, listed property from Part V line 28: {part_v['21']:.2f}")
             texts.append(f"Form 4562 (2025) line 22, total depreciation: {line22:.2f} (equals page 1 line 16a)")
             if "section179" in given["form4562"]:
                 texts.append(f"Form 4562 (2025) line 12, section 179 expense deduction: {sec179:.2f} "
@@ -340,7 +360,7 @@ SPREAD_CODES = {
     "11": ("A", "B", "C", "D", "E", "F", "I", "J", "K", "M", "O", "P", "Q", "R", "S", "ZZ"),
     "13b": ("C", "D", "E", "F", "G"),
     "13d": ("J",),
-    "13e": ("I", "L", "M", "N", "O", "P", "R", "S", "W", "X", "Y", "Z", "AA", "AB", "AC", "AD", "AE", "ZZ"),
+    "13e": ("I", "K", "L", "M", "N", "O", "P", "R", "S", "W", "X", "Y", "Z", "AA", "AB", "AC", "AD", "AE", "ZZ"),
     "20b": ("B",),
     "21": ("",),
 }
@@ -508,6 +528,26 @@ def _property_distributions(q, result, partners):
             "732(d), 734(b) and 743(b) adjustments, then give property_distributions_codes exactly as shown in "
             "the message.")
     return {p: sum((money(row["partnership_basis"]) for row in (rows[p] or [])), ZERO) for p in partners}
+
+
+def _aar_line26(q):
+    """Page 1 line 26, BBA AAR imputed underpayment: "Included on line 26 are any payments for the IU,
+    estimated interest and estimated penalties" (2025 i1065, line 26). The IU comes from the reviewed
+    section 6225 workpaper (`taxora/imputed_underpayment.py`); interest and penalties are entered, as the
+    Instructions for Form 8082 have them figured (section 6233)."""
+    given = q["aar_imputed_underpayment"]
+    if type(given) is not dict or set(given) != {"workpaper", "digest", "estimated_interest", "estimated_penalties"}:
+        raise guided("Form 1065", "26",
+            "aar_imputed_underpayment needs workpaper, digest, estimated_interest and estimated_penalties.",
+            "Give the reviewed imputed underpayment workpaper with its digest, and the interest and penalties.")
+    from .imputed_underpayment import calculate as imputed
+    iu = imputed(given["workpaper"], given["digest"])
+    interest, penalties = money(given["estimated_interest"]), money(given["estimated_penalties"])
+    if interest < ZERO or penalties < ZERO:
+        raise guided("Form 1065", "26", "Estimated interest and penalties can't be negative.", "Enter zero or more.")
+    amount = money(iu["imputed_underpayment"])
+    return {"imputed_underpayment": iu, "estimated_interest": interest, "estimated_penalties": penalties,
+            "line26": amount + interest + penalties}
 
 
 def _line_types(coded):
@@ -784,7 +824,21 @@ def build(q, *, tax_year=2025):
                           "reported_elsewhere": False})
             support_q = dict(q, other_deductions=items)
     page1_values = compute_page1(tax_year=tax_year, **page1_inputs)
+    aar = _aar_line26(q) if "aar_imputed_underpayment" in q else None
+    joined = {"26": aar["line26"]} if aar else {}
+    part3_3800 = None
+    if "form3800_part3" in q:
+        # Line 29: "Report the gross elective payment election amount from column (h) of Form 3800,
+        # Part III, line 6" (2025 i1065, line 29).
+        from .form3800_part3_carryforward import part_iii_detail
+        given = q["form3800_part3"]
+        if type(given) is not dict or set(given) != {"items"}:
+            raise guided("Form 3800", "Part III", "form3800_part3 needs items (the Part III detail).",
+                "Give form3800_part3 as {\"items\": [...]}.")
+        part3_3800 = part_iii_detail(given["items"])
+        joined["29"] = part3_3800["totals"]["6"]["h"]
     page1 = build_page1_print(page1_inputs, q.get("page1_attachments"), _need(q, "tax_payment", dict),
+                              joined=joined or None,
                               tax_year=tax_year)
 
     page1_text, page1_open, page1_support = _page1_support(support_q, dict(page1_values, **{"16a": money(page1_inputs["depreciation_16a"])}),
@@ -839,6 +893,25 @@ def build(q, *, tax_year=2025):
             "other key allowed.")
     sched_b = build_schedule_b(b["answers"], question_10(**b["question_10"]), tax_year=tax_year)
     sched_b["partnership_representative"] = partnership_representative(b.get("partnership_representative"), sched_b)
+    form8804 = None
+    if "form_8804" in q:
+        # Schedule B question 14: "Does the partnership have any foreign partners? If 'Yes,' enter the
+        # number of Forms 8805 ... filed for this partnership" (2025 Form 1065); one Form 8805 for each
+        # foreign partner in the Form 8804 workpaper.
+        given = q["form_8804"]
+        if type(given) is not dict or set(given) != {"workpaper", "digest"}:
+            raise guided("Form 8804", "Part III", "form_8804 needs the reviewed workpaper and its digest.",
+                "Give form_8804 with exactly workpaper and digest.")
+        form8804 = form8804_module.calculate(given["workpaper"], given["digest"])
+        unknown = sorted({f["partner_id"] for f in form8804["forms_8805"]} - set(partners))
+        if unknown:
+            raise guided("Form 8804", "Forms 8805",
+                f"Form 8805 partner {unknown[0]} isn't a partner in this return.",
+                "Use the allocation's partner ids in the Form 8804 workpaper.")
+        if not sched_b["answers"]["14"] or sched_b["answers"]["14_forms_8805"] != form8804["number_of_forms_8805"]:
+            raise guided("Schedule B (Form 1065)", "14",
+                f"Form 8804 is given with {form8804['number_of_forms_8805']} Forms 8805, so Schedule B question 14 "
+                "is Yes with that number.", "Answer question 14 Yes and enter the number of Forms 8805.")
     form8996 = None
     if "form_8996" in q:
         # Schedule B question 25 gives the Form 8996 line 15 amount (2025 Form 1065, Schedule B question 25).
@@ -920,6 +993,12 @@ def build(q, *, tax_year=2025):
     notes = notes + k2k3_notes
     k_values = k_model["values"]
     net_income = analysis(k_model, _need(q, "net_income_analysis", dict))
+    form8990 = None
+    if "form_8990" in q:
+        form8990 = form1065_interest.figure(
+            q["form_8990"], analysis_line1=net_income["line1"], k4c=k_values["4c"] or ZERO,
+            page1_line15=page1_values["15"], k13e_code_k=money(str(q.get("coded_lines", {}).get("13e", {}).get("K", "0"))),
+            partners=partners, line11_default=page1_values["16c"] + page1_values["17"])
 
     open_items = list(notes) + page1_open + _line4_routing(q, page1_inputs)
     prep = check_preparer(q["preparer"]) if "preparer" in q else None
@@ -1083,7 +1162,7 @@ def build(q, *, tax_year=2025):
             "ready_for_review": package["complete"] and not open_items,
             "can_file": False, "page1_line23": f"{page1_values['23']:.2f}",
             "forms": {"header": head, "header_print": header_print, "page1": page1, "schedule_b": sched_b, "schedule_k": k_model,
-                      "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1, "schedule_m3": sched_m3, "form_8996": form8996,
+                      "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1, "schedule_m3": sched_m3, "form_8996": form8996, "form_8804": form8804, "form_8990": form8990, "aar_line26": aar, "form3800_part3": part3_3800,
                       "schedule_m2": sched_m2, "k1s": k1s, "k1_parts": parts,
                       "k2_k3": k2k3_parts,
                       "line21_statement": page1_support.get("line21_statement"), "preparer": prep, "whole_dollars": whole, "amt_other_type": amt_type,

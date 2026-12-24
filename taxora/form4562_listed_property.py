@@ -344,3 +344,28 @@ def section_a_later(assets, *, tax_year=2025) -> dict:
     return {"line25": "0.00", "line26": rows26, "line27": rows27, "line28": f"{line28:.2f}", "line29": "0.00",
             "source": (f"Instructions for Form 4562 ({tax_year}) Part V column (h) and Tables 1-4"
                        + (" (pages 15-16)" if tax_year == 2025 else " (page 14)"))}
+
+
+def part_v_for_return(listed):
+    """Form 4562 Part V Section A for a return: line 28 goes to line 21 (2025
+    Form 4562, line 21: "Listed property. Enter amount from line 28") and line 29 to line 7 (Part I). Line 2
+    includes "the cost of ... Any listed property from Part V" (i4562 (2025), line 2), read here as the
+    business-use cost (column (d) x column (c)) of the 2025 listed property used more than 50% in a
+    qualified business use, the only listed property that can take section 179."""
+    if type(listed) is not dict or not listed or set(listed) - {"placed_2025", "placed_earlier"}:
+        raise refuse("Form 4562", "Part V", "listed_property takes placed_2025 and/or placed_earlier rows.",
+                     "Give the Section A rows under placed_2025 (first year) and placed_earlier.")
+    out = {"21": Decimal("0.00"), "29": Decimal("0.00"), "section179_cost": Decimal("0.00")}
+    if "placed_2025" in listed:
+        first = section_a(listed["placed_2025"], tax_year=2025)
+        out["placed_2025"] = first
+        out["21"] += Decimal(first["line28"])
+        out["29"] = Decimal(first["line29"])
+        out["section179_cost"] = sum(
+            ((Decimal(str(a["cost"])) * Decimal(str(a["business_investment_pct"])) / 100).quantize(Decimal("0.01"))
+             for a in listed["placed_2025"] if Decimal(str(a["qualified_business_pct"])) > 50), Decimal("0.00"))
+    if "placed_earlier" in listed:
+        later = section_a_later(listed["placed_earlier"], tax_year=2025)
+        out["placed_earlier"] = later
+        out["21"] += Decimal(later["line28"])
+    return out

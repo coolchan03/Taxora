@@ -2121,4 +2121,10 @@ Where to pick up:
 - Also 2026-12-24: Schedule K-3 Part XIII and Part IX Worksheet A; Form 8996 (Qualified Opportunity
   Fund test and penalty, `taxora/form8996.py`, 6 tests) joined to the Form 1120-S and Form 1065
   returns. One existing test extended (test_form1065_return k2 test adds a Part XIII check).
+- Also 2026-12-24: Form 8990 checked against the Form 1065 return (`taxora/form1065_interest.py`, 2 tests):
+  line 6 from Analysis line 1 less Schedule K line 4c, page 1 line 15 = allowed plus excepted interest,
+  Schedule K line 13e code K = Part II line 32, box 20 codes AE/AF shares adding to lines 36/37. Code K
+  was added to the line 13e codes, so the existing CodedLines refusal test now uses code Q as its
+  invalid line 13e code. Form 8804 joined through Schedule B question 14; Form 4562 line 7 takes Part V
+  line 29 in the Form 1120-S sources.
 

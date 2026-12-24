@@ -156,6 +156,10 @@ from that text with tests.
     when:* curative income is shared across properties under Treas. Reg. 1.704-3(c), with tests.
 18. **Form 1065 page 1 lines 24-27 and 29** (look-back interest, BBA imputed underpayment, other
     taxes, elective payment) must be zero in the return path until their forms are joined.
+    Line 26 is joined 2026-12-24: with `aar_imputed_underpayment` (the reviewed section 6225
+    workpaper plus entered estimated interest and penalties) it must equal their total.
+    Line 29 is joined the same day: with `form3800_part3` it must equal Form 3800 Part III line 6
+    column (h). Lines 24, 25 and 27 (Forms 8697 and 8866, other taxes) stay refused.
 19. **Schedule K lines not built in the return path** must be zero there (everything except
     the lines the allocation carries, 3a/3b, 9b/9c from `capital_gain_detail`, 14a-14c from
     `self_employment`, 17a from `amt_depreciation`, 17b-17f from `amt_items`, and 20a/20b from lines 5, 6a and 7 or the entered `investment_income`); line 20c is also refused when a
@@ -596,18 +600,22 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     (l) Schedule K-3 Part XIII lines 1-5 sum the asset-by-asset shares the preparer allocates
     (section 704(c) and the partnership agreement aren't applied here); Part IX Worksheet A is
     accepted only for a foreign corporation partner, the one foreign kind the Part IX module has.
-    (m) Form 4562 Part V listed property now reaches the Form 1120-S sources (line 28 to line 21 and
-    page 1 line 14, `form1120s_sources._listed_property`); section 179 on listed property (Part V
-    line 29 to line 7, inside the line 12 limit) is refused there, because the line 7 and line 8
-    fields of `taxora/corporate_4562.py` would have to be reworked. Fix: carry line 29 into the
-    Part I line 7/8 computation in corporate_4562._part_one, then lift the refusal;
+    (m) Form 4562 Part V listed property reaches the Form 1120-S sources (line 28 to line 21, line 29
+    to line 7 inside the line 8 and line 12 limits, `form1120s_sources._listed_property` and
+    `corporate_4562._part_one(listed=...)`); line 2 counts the business-use cost (column (d) x
+    column (c)) of 2025 listed property used more than 50% in a qualified business use;
     (n) checklist 5.7's other modifications (Regulations 301.6225-2(d)(4)-(10): closing agreements,
     specified passive activity losses, qualified investment entities, treaties and others) need
     the regulation text; www.ecfr.gov is refused by this session's network settings. Fix: allow
     www.ecfr.gov (or pin the regulation text another way), then build each modification with the
     regulation's examples as tests.
-    Still open from S-1: (c) section 179 on listed property (item (m)); (d) Schedule B-1 (Form
-    1120-S), an identification list; (f) header items A, B, C, E, G, H and J (UI-LATER).
+    (o) Form 2220 for an S corporation (`taxora/form2220.py`, optional s_corporation): with no 2024
+    return, line 4 takes the 2024 excess net passive income tax as zero (the instructions name only
+    the short-year case); Schedule A (adjusted seasonal and annualized) stays refused for S
+    corporations. In the Form 1120-S return, line 25 must equal the Form 2220 penalty and line 1 is
+    page 1 line 23c; the investment credit recapture tax isn't on page 1 yet, so it is zero there.
+    Lines 24c (Form 4136) and 24d (Form 3800 Part III column (h)) are tied the same way;
+    Still open from S-1: (d) Schedule B-1 (Form 1120-S), an identification list; (f) header items A, B, C, E, G, H and J (UI-LATER).
 
 S-2. **Partnership niche items (checklist 5.4, 5.6, 5.7): stopped partway on 2026-12-17.** Alex
     asked to merge the personal work and do the niche items, then asked to save everything and stop.
