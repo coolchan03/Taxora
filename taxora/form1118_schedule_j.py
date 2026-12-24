@@ -23,7 +23,9 @@ e1bb5b02...6219), irs.gov/pub/irs-pdf. Columns (i)-(v) are the categories 951A, 
   categories is moved to them, up to the Part II balances from it (offsetting balances netted first),
   pro rata to those balances (Example 3: 1,500 x 1,600 / 2,000 = 1,200 and x 400 / 2,000 = 300).
   Line 10: ODL recapture: the smaller of the Part IV line 1 balances or 50% of column (vi) line 6, spread
-  by balance when it falls short.
+  by balance when it falls short. OFL and ODL recapture never take an account below zero after this year's
+  other reductions (Part III line 3, Part IV line 3); line 2 spreads the smaller side, so the side that is
+  fully absorbed ends exactly at zero.
   Line 11 = lines 8 + 9 + 10, each category's numerator on Schedule B Part II line 7.
 Each line across sums to zero as the instructions note (lines 2, 4, 5, 7, 9, 10).
 Not built (refused): the annual election to recapture more of an OFL, the section 904(g)(5) election to
@@ -99,16 +101,22 @@ def schedule_j(*, line1, line8c, ofl_balances=None, ofl_other_reductions=None, o
     income = {c: v for c, v in l1.items() if v > 0}
     losses = {c: -v for c, v in l1.items() if v < 0}
     total_income, total_loss = sum(income.values(), ZERO), sum(losses.values(), ZERO)
-    allocated_total = min(total_income, total_loss)
-    loss_part = _spread(allocated_total, losses) if losses else {}
-    line2 = {}
-    for lc, amt in loss_part.items():
-        row = {c: ZERO for c in CATS}
-        row[lc] = amt
-        for ic, share in _spread(amt, income).items():
-            row[ic] = -share
-            grid[lc][ic] += share
-        line2[lc] = row
+    line2 = {lc: {c: ZERO for c in CATS} for lc in losses} if income else {}
+    if income and losses:
+        if total_loss <= total_income:
+            # Every loss is absorbed: each spread over the income categories by their income.
+            for lc, amt in losses.items():
+                for ic, share in _spread(amt, income).items():
+                    line2[lc][ic] -= share
+                    line2[lc][lc] += share
+                    grid[lc][ic] += share
+        else:
+            # Every income category is absorbed: each one's income takes from the losses pro rata.
+            for ic, amt in income.items():
+                for lc, share in _spread(amt, losses).items():
+                    line2[lc][ic] -= share
+                    line2[lc][lc] += share
+                    grid[lc][ic] += share
     l3 = {c: l1[c] + sum((r[c] for r in line2.values()), ZERO) for c in CATS}
 
     # Line 4: OFL created where a category loss still on line 3 reduced U.S. source income.
@@ -131,7 +139,14 @@ def schedule_j(*, line1, line8c, ofl_balances=None, ofl_other_reductions=None, o
     us6 = us1 + l4_vi + l5_vi
 
     # Line 7: OFL recapture.
-    maxima = {c: min(max(l6[c], ZERO), ofl[c]) for c in CATS if ofl[c] > 0 and l6[c] > 0}
+    # Cap each category's maximum at what its account holds after this year's additions and other
+    # reductions (Part III lines 1 + 2 - 3), so the ending balance can't go below zero.
+    ofl_avail = {c: ofl[c] + l4[c] - ofl_red[c] for c in CATS}
+    for c, v in ofl_avail.items():
+        if v < 0:
+            raise ValueError(f"Schedule J Part III {c}: the reductions are more than the OFL balance.")
+    maxima = {c: min(max(l6[c], ZERO), ofl[c], ofl_avail[c]) for c in CATS if ofl[c] > 0 and l6[c] > 0}
+    maxima = {c: v for c, v in maxima.items() if v > 0}
     recapture = min(sum(maxima.values(), ZERO),
                     (sum((max(v, ZERO) for v in l6.values()), ZERO) * HALF).quantize(CENT, rounding=ROUND_HALF_UP))
     l7 = {c: ZERO for c in CATS}
@@ -162,9 +177,16 @@ def schedule_j(*, line1, line8c, ofl_balances=None, ofl_other_reductions=None, o
         line9[f] = row
 
     # Line 10: ODL recapture.
-    odl_limit = (max(us8, ZERO) * HALF).quantize(CENT, rounding=ROUND_HALF_UP)
-    odl_recapture = min(sum(odl.values(), ZERO), odl_limit)
-    l10 = _spread(odl_recapture, {c: v for c, v in odl.items() if v > 0})
+    # The 50% limit is on Part I line 6 column (vi) (i1118sj line 10), and each account gives no more than its
+    # Part IV line 4 subtotal (line 1 + 2 - 3).
+    odl_limit = (max(us6, ZERO) * HALF).quantize(CENT, rounding=ROUND_HALF_UP)
+    odl_avail = {c: odl[c] - l5[c] - odl_red[c] for c in CATS}
+    for c, v in odl_avail.items():
+        if v < 0:
+            raise ValueError(f"Schedule J Part IV {c}: the reductions are more than the ODL balance.")
+    odl_weights = {c: min(odl[c], odl_avail[c]) for c in CATS if min(odl[c], odl_avail[c]) > 0}
+    odl_recapture = min(sum(odl_weights.values(), ZERO), odl_limit)
+    l10 = _spread(odl_recapture, odl_weights)
     l10 = {c: l10.get(c, ZERO) for c in CATS}
     l10_vi = -odl_recapture
     l11 = {c: l8[c] + sum((r[c] for r in line9.values()), ZERO) + l10[c] for c in CATS}

@@ -88,10 +88,16 @@ class Form990T(unittest.TestCase):
         # used up by the 10,000 ordinary; 15% on 5,900 (up to 15,900) = 885; 20% on 4,100 = 820; trust rates on
         # 10,000 = 315 + 24% x 6,850 = 1,959; line 45 = 3,664 (less than 5,386.50 on the whole 20,000).
         r = form990t(entity="trust", schedules=[schedule_a(part1={"12": "21000"})],
-                     trust_schedule_d_tax={"sd_18a_col2": "10000", "sd_19_col2": "10000",
-                                           "qualified_dividends": "0"})
+                     trust_schedule_d_tax={"sd_18a_col2": "10000", "sd_18b_col2": "0", "sd_18c_col2": "0",
+                                           "sd_19_col2": "10000", "qualified_dividends": "0"})
         self.assertEqual((r["part2"]["2"], r["part2"]["2_method"]), (D("3664.00"), "Schedule D (Form 1041)"))
         self.assertEqual(r["part2"]["schedule_d_part_v"]["44"], D("5386.50"))
+        # Unrecaptured section 1250 gain on line 18b sends the trust to the Schedule D Tax Worksheet.
+        r = form990t(entity="trust", schedules=[schedule_a(part1={"12": "21000"})],
+                     trust_schedule_d_tax={"sd_18a_col2": "10000", "sd_18b_col2": "4000", "sd_18c_col2": "0",
+                                           "sd_19_col2": "10000", "qualified_dividends": "0"})
+        self.assertEqual(r["part2"]["2_method"], "Schedule D Tax Worksheet")
+        self.assertGreater(r["part2"]["2"], D("3664.00"))
 
     def test_specific_deduction_units_and_floor(self):
         self.assertEqual(specific_deduction(["400", "2500"]), D("1400.00"))

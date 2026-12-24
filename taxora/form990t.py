@@ -257,15 +257,39 @@ def form990t(*, entity, schedules, contributions="0.00", pre2018_nol="0.00",
             # i990t 2025 Part II line 2: a trust eligible for the capital gain and qualified dividend rates
             # completes Schedule D (Form 1041) and enters its tax; Part V line 21 is the UBTI on Part I
             # line 11, and line 22 holds only the net gain included in Part I (the instructions' Caution).
-            from taxora.form1041_schedule_d import part_v
-            keys = {"sd_18a_col2", "sd_19_col2", "qualified_dividends", "form4952_4g"}
-            if set(trust_schedule_d_tax) - keys or not keys - {"form4952_4g"} <= set(trust_schedule_d_tax):
-                raise ValueError("Schedule D (Form 1041) for Form 990-T needs sd_18a_col2, sd_19_col2 and "
-                                 "qualified_dividends (and may give form4952_4g).")
-            sd = part_v(taxable_income=f"{out['11']:.2f}", **trust_schedule_d_tax)
-            tax["2"] = sd["45"]
-            tax["2_method"] = "Schedule D (Form 1041)"
-            tax["schedule_d_part_v"] = sd
+            from taxora.form1041_schedule_d import part_v, schedule_d_tax_worksheet
+            keys = {"sd_18a_col2", "sd_18b_col2", "sd_18c_col2", "sd_19_col2", "qualified_dividends",
+                    "form4952_4e", "form4952_4g"}
+            need = keys - {"form4952_4e", "form4952_4g"}
+            sdt = trust_schedule_d_tax
+            if set(sdt) - keys or not need <= set(sdt):
+                raise ValueError("Schedule D (Form 1041) for Form 990-T needs sd_18a_col2, sd_18b_col2, sd_18c_col2, "
+                                 "sd_19_col2 and qualified_dividends (and may give form4952_4e and form4952_4g).")
+            v = {k: _amt(k, sdt.get(k, "0"), signed=k in ("sd_18a_col2", "sd_19_col2")) for k in keys}
+            ti = out["11"]
+            # Same routing as Form 1041 Schedule G line 1a (taxora.form1041_schedule_d.tax_line_1a): the
+            # Schedule D Tax Worksheet when line 18b or 18c column (2) is above zero or Form 4952 lines 4e and
+            # 4g both are; Part V otherwise; the rate schedule with no net gain and no qualified dividends.
+            net_gain = v["sd_18a_col2"] > 0 and v["sd_19_col2"] > 0
+            if ti <= 0 or not (net_gain or v["qualified_dividends"] > 0):
+                tax["2"] = _round(rate_tax(ti))
+                tax["2_method"] = "tax rate schedule"
+            elif v["sd_18b_col2"] > 0 or v["sd_18c_col2"] > 0 or (v["form4952_4e"] > 0 and v["form4952_4g"] > 0):
+                if not net_gain:
+                    raise ValueError("Schedule D Tax Worksheet conditions are met but line 18a or 19 column (2) is "
+                                     "zero or less; refused, as for Form 1041.")
+                tax["2"] = _round(schedule_d_tax_worksheet(
+                    taxable_income=ti, qualified_dividends=v["qualified_dividends"], sd_18a_col2=v["sd_18a_col2"],
+                    sd_18b_col2=v["sd_18b_col2"], sd_18c_col2=v["sd_18c_col2"], sd_19_col2=v["sd_19_col2"],
+                    form4952_4e=v["form4952_4e"], form4952_4g=v["form4952_4g"]))
+                tax["2_method"] = "Schedule D Tax Worksheet"
+            else:
+                sd = part_v(taxable_income=f"{ti:.2f}", sd_18a_col2=f"{v['sd_18a_col2']:.2f}",
+                            sd_19_col2=f"{v['sd_19_col2']:.2f}", qualified_dividends=f"{v['qualified_dividends']:.2f}",
+                            form4952_4g=f"{v['form4952_4g']:.2f}")
+                tax["2"] = sd["45"]
+                tax["2_method"] = "Schedule D (Form 1041)"
+                tax["schedule_d_part_v"] = sd
         else:
             tax["2"] = _amt("tax from Schedule D (Form 1041)", trust_schedule_d_tax)
             tax["2_method"] = "Schedule D (Form 1041), reviewed entry"

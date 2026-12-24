@@ -50,6 +50,25 @@ class ScheduleJTests(unittest.TestCase):
         self.assertEqual((r["10"]["PAS"], r["10"]["vi"], r["11"]["PAS"], r["part4"]["PAS"]["6"]),
                          (D("2000.00"), D("-2000.00"), D("3000.00"), D("3000.00")))
 
+    def test_audit_cases(self):
+        # Losses above income with two of each: every income category ends at exactly zero.
+        r = schedule_j(line1={"PAS": "982.59", "GEN": "4216.24", "FB": "-981.27", "951A": "-2852.29",
+                              "OTHER": "-2021.55"}, line8c="100000", reviewed=True)
+        self.assertEqual((r["3"]["PAS"], r["3"]["GEN"], r["4"]["PAS"], r["4"]["GEN"]),
+                         (D("0.00"), D("0.00"), D("0.00"), D("0.00")))
+        self.assertEqual(sum(r["3"].values()), D("982.59") + D("4216.24") - D("981.27") - D("2852.29") - D("2021.55"))
+        # ODL limit is 50% of line 6 column (vi) (8,000 -> 4,000), before this year's OFL recapture.
+        r = schedule_j(line1={"PAS": "1000", "GEN": "1000"}, line8c="10000", ofl_balances={"GEN": "10000"},
+                       odl_balances={"PAS": "100000"}, reviewed=True)
+        self.assertEqual(r["10"]["vi"], D("-4000.00"))
+        # Recapture can't take an account below zero after other reductions.
+        r = schedule_j(line1={"PAS": "10000"}, line8c="29000", odl_balances={"PAS": "5000"},
+                       odl_other_reductions={"PAS": "4000"}, reviewed=True)
+        self.assertEqual((r["10"]["PAS"], r["part4"]["PAS"]["6"]), (D("1000.00"), D("0.00")))
+        r = schedule_j(line1={"PAS": "10000"}, line8c="10000", ofl_balances={"PAS": "5000"},
+                       ofl_other_reductions={"PAS": "4000"}, reviewed=True)
+        self.assertEqual((r["7"]["PAS"], r["part3"]["PAS"]["5"]), (D("-1000.00"), D("0.00")))
+
     def test_refusals(self):
         with self.assertRaises(ValueError):
             schedule_j(line1={"XYZ": "1"}, line8c="1", reviewed=True)
