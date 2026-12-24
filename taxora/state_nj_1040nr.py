@@ -13,13 +13,16 @@ Refused: unreviewed input, unknown status, negative amounts, a column B entry fo
 1-12, line 62 above the line 59 overpayment.
 Entered, not computed: income lines by column, 28b, lines 31-37c other than medical, 43-45, 48, 50-56, 60-61F. Deductions
 and credits for part-year nonresidents must be entered already prorated, except line 30.
-Not built: Part III business allocation, Schedules NJ-BUS, NJ-NR-A, Form NJ-2210NR.
+Schedules NJ-BUS-1 and NJ-BUS-2 give column A of lines 18, 20, 23, 24 and line 35 (state_nj_schedules).
+Not built: Part III business allocation, NJ-NR-A, Form NJ-2210NR.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora._state_lines import ZERO, count, detail, form_lines, gate_inputs, nonneg, status, whole
+from taxora.money import money
 from taxora.release_scope import require_state_package
 from taxora.state_nj_nj1040 import STATUSES, pension_exclusion, tax_on_taxable_income
+from taxora.state_nj_schedules import business_schedules
 
 _P = "New Jersey NJ-1040NR"
 INCOME_LINES = ("15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26")
@@ -27,6 +30,8 @@ _NO_COLUMN_B = ("22", "25")
 _INCOME = ("15 Wages; 16 Interest; 17 Dividends; 18 Business profits; 19 Gains on property; 20 Rents and royalties; 21 Gambling "
            "winnings; {}23 Partnership income; 24 S corporation income; {}26 Other")
 ENTRY_TABLES = {
+    "business_schedule": form_lines("1 Net profits from business; 2 Rents, royalties, patents; 3 Partnership income; 4 S corporation income;"
+                                    " 5 Loss carryforward from 2024"),
     "income_everywhere": form_lines(_INCOME.format("22 Taxable pensions and IRAs; ", "25 Alimony received; ")),
     "income_new_jersey": form_lines(_INCOME.format("", "")),
     "other_deductions": form_lines("33 Conservation contribution; 34 Health enterprise zone; 35 Alternative business "
@@ -38,6 +43,7 @@ ENTRY_TABLES = {
                             "61d Breast Cancer Research; 61e U.S.S. New Jersey; 61f Designated fund"),
 }
 ENTRY_CAPTIONS = {
+    "business_schedule": "Schedule NJ-BUS-1 (losses allowed): column A of lines 18, 20, 23, 24 and line 35",
     "income_everywhere": "Column A: income from everywhere", "income_new_jersey": "Column B: income from New Jersey sources",
     "withholding": "Line 50: New Jersey tax withheld", "estimated_payments": "Line 51: estimated payments",
     "months_nonresident": "Months as a nonresident", "other_deductions": "Lines 33-37c", "credits": "Lines 43-45",
@@ -65,9 +71,21 @@ def compute_1040nr(*, filing_status, income_everywhere, income_new_jersey, month
                    age_65_count=0, blind_disabled_count=0, veteran_count=0, dependents=0, college_dependents=0,
                    medical_expenses="0", msa="0", se_health="0", alimony_paid="0", other_deductions="0",
                    credits="0", estimate_interest="0", withholding="0", estimated_payments="0",
-                   other_payments="0", apply_to_next_year="0", donations="0", whole_year_income=None, reviewed=False):
+                   other_payments="0", apply_to_next_year="0", donations="0", whole_year_income=None, business_schedule=None,
+                   reviewed=False):
     require_state_package("NJ")
     gate_inputs(_P, reviewed, False)
+    schedule = business_schedules(_P, business_schedule) if business_schedule else {}
+    if schedule:
+        if any(nonneg(_P, "line " + k, income_everywhere.get(k, "0")) for k in ("18", "20", "23", "24")):
+            raise ValueError(f"{_P} enter Schedule NJ-BUS-1 or column A of lines 18, 20, 23 and 24, not both.")
+        if not isinstance(other_deductions, dict) and money(other_deductions):
+            raise ValueError(f"{_P} enter lines 33-37c one by one with Schedule NJ-BUS-1.")
+        given = dict(other_deductions) if isinstance(other_deductions, dict) else {}
+        if money(given.get("35") or "0"):
+            raise ValueError(f"{_P} line 35 comes from Schedule NJ-BUS-2; do not enter it.")
+        other_deductions = {**given, "35": str(schedule.get("w11", ZERO))}
+        income_everywhere = {**income_everywhere, **{k: str(max(ZERO, schedule.get("x" + n, ZERO))) for n, k in zip("1234", ("18", "20", "23", "24"))}}
     status(_P, filing_status, STATUSES)
     n = lambda label, v: nonneg(_P, "line " + label, v)
     for column in (income_everywhere, income_new_jersey):
@@ -127,4 +145,6 @@ def compute_1040nr(*, filing_status, income_everywhere, income_new_jersey, month
         raise ValueError(f"{_P} line 62 cannot exceed the line 59 overpayment.")
     l["63"] = l["58"] + l["62"] if l["58"] else ZERO
     l["64"] = ZERO if l["58"] else l["59"] - l["62"]
+    if schedule:
+        l["schedule_bus"] = schedule
     return l
