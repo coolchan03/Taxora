@@ -276,7 +276,11 @@ try {
   await print(page);
   await exportImport(page);
   assert.deepEqual(problems, []);
-  assert.ok(!/FATAL EXCEPTION/.test(adb("logcat", "-d", "-b", "crash").toString()), "a crash was logged");
+  // The crash buffer holds every process on the emulator; only a crash of this app fails the run, and any
+  // other crash is printed so the log shows which process it was.
+  const crashes = adb("logcat", "-d", "-b", "crash").toString();
+  if (/FATAL EXCEPTION/.test(crashes)) console.log("crash buffer:\n" + crashes);
+  assert.ok(!/FATAL EXCEPTION[^\n]*\n[^\n]*Process: com\.taxora\.web\b/.test(crashes), "a crash of com.taxora.web was logged");
   assert.ok(!shell("logcat -d").includes(`ANR in ${PKG}`), "the app stopped responding");
   nothingReadableAtRest();
   console.log("ok no page errors and no crash");
