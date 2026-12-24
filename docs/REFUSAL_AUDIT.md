@@ -18,15 +18,15 @@ but a message with no form or line cannot jump to the field that fixes it.
 
 | Measure | Before pass | Now | Change |
 |---|---:|---:|---:|
-| Plain `ValueError` refusals | 2,464 | 4,605 | +2141 |
+| Plain `ValueError` refusals | 2,464 | 4,608 | +2144 |
 | - names a form and a line | 534 | 804 | +270 |
 | - names a form only | 685 | 775 | +90 |
-| - names no location | 1,235 | 3,009 | +1774 |
+| - names no location | 1,235 | 3,012 | +1777 |
 | - message not readable (dynamic) | 10 | 17 | +7 |
 | Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,850 | +2711 |
 | Other custom `*Error` classes | 2,247 | 1,122 | -1125 |
-| Plain messages with a fix hint | 465 | 557 | +92 |
-| All refusal sites | 4,850 | 8,577 | +3727 |
+| Plain messages with a fix hint | 465 | 558 | +93 |
+| All refusal sites | 4,850 | 8,580 | +3730 |
 
 Modules scanned: **798**. Modules with at least one refusal: **763**. Modules with plain refusals and no structured diagnostic yet: **464**. Modules that import `diagnostics`: **127**.
 
@@ -134,7 +134,7 @@ Top 25 by plain refusal count:
 ## What to do next
 
 - **Add the line where only the form is named:** 775 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
-- **Add the form and line where neither is named:** 3,009 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
+- **Add the form and line where neither is named:** 3,012 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
 - **Add a fix hint where the message already names form and line:** 804 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
 - **Check the other custom `*Error` classes:** 1,122 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
 - **Keep the baseline honest:** update `BASELINE` in `scripts/audit_refusals.py` only when starting a new pass; the `Change` column then shows that pass's progress.

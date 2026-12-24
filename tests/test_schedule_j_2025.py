@@ -72,3 +72,23 @@ class ScheduleJ(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TaxableIncomeWorksheet(unittest.TestCase):
+    def test_instructions_example(self):
+        # i1040sj 2025 line 5 example: 2022 line 1 8,150 (850 less the 9,000 NOL carried back),
+        # line 2 3,000, line 3 5,150, line 4 8,150, line 5 0; elected farm income 18,000: line 6
+        # 6,000 and line 7 6,000.
+        from taxora.schedule_j_2025 import schedule_j
+        base = {2022: {"filing_status": "single", "tax": "0",
+                       "taxable_income_worksheet": {"1": "8150", "2": "3000", "3": "5150"}},
+                2023: {"filing_status": "single", "base": "20000", "tax": "2000"},
+                2024: {"filing_status": "single", "base": "20000", "tax": "2000"}}
+        r = schedule_j(filing_status="single", taxable_income="60000", elected_farm_income="18000",
+                       base_years=base)
+        self.assertEqual((r["5"], r["6"], r["7"]), (Decimal("0.00"), Decimal("6000.00"), Decimal("6000.00")))
+        self.assertEqual(r["2022_taxable_income_worksheet"]["4"], Decimal("8150.00"))
+        base[2022]["taxable_income_worksheet"] = {"1": "1000", "2": "3000"}
+        with self.assertRaisesRegex(ValueError, "line 4 is more than line 1"):
+            schedule_j(filing_status="single", taxable_income="60000", elected_farm_income="18000",
+                       base_years=base)

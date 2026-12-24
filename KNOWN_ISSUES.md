@@ -861,7 +861,7 @@ P4. **Personal core finished on 2026-12-17: what it still leaves to review.**
     `individual_credits.calculate` (reviewed route) still takes Worksheet A line 2 as one total and
     refuses Worksheet B; it can be retired with that route.
     (c) Form 8863: adjusted qualified education expenses (lines 27 and 31) and the Part III
-    eligibility answers are entered; MAGI other than Form 1040 line 11b (Pub 970) is refused; MFS
+    eligibility answers are entered; MAGI other than Form 1040 line 11b is refused except Form 2555 lines 45 and 50 (Pub. 970 Worksheets 2-1 and 3-1, wired 2026-12-24); MFS
     is refused as the instructions require.
     (d) Form 8995-A: PTP SSTB income (Schedule A Part II) and aggregation (Schedule B) are refused;
     Schedule C puts the last-cent remainder of a netted loss on the last positive trade (my
@@ -896,8 +896,8 @@ P5. **Schedules H, J and R (Form 1040), started 2026-12-24.** Schedule R (credit
     `taxora/schedule_j_2025.py` (4 tests): lines 1-23 with the 2022-2024 Tax Rate Schedules and
     each base year's Qualified Dividends and Capital Gain Tax Worksheet printed in i1040sj 2025.
     Refused: capital gain in the elected farm income (lines 2b and 2c and their allocation),
-    base-year amounts that are zero or less (the Taxable Income Worksheets for NOL years), Form
-    2555 and base years that needed the Schedule D Tax Worksheet. Line 6 is rounded to cents (no
+    Form
+    2555 (base years with taxable income of zero or less now take the 2022-2024 Taxable Income Worksheets, 2026-12-24, 1 test from the i1040sj example; a worksheet line 4 above line 1 is refused because the instructions don't say how to enter it), and base years that needed the Schedule D Tax Worksheet. Line 6 is rounded to cents (no
     rule given). Not wired into `form1040_from_data`: Form 6251 has its own rules for Schedule J
     filers that aren't built, so pass Schedule J line 23 as the line 16 override for now.
     The 2026 Estimated Tax Worksheet (Form 1040-ES lines 1-15) is built in

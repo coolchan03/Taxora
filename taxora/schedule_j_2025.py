@@ -14,11 +14,11 @@ Sources (official IRS 2025 text, fetched from irs.gov/pub/irs-prior):
 
 Refused, because the instructions route them through worksheets not built here: capital gain or
 unrecaptured section 1250 gain in the elected farm income (lines 2b, 2c and the capital gain
-allocation); a base-year amount on line 5, 9 or 13 that is zero or less (the Taxable Income
-Worksheets for years with an NOL); Form 2555 in any year (Foreign Earned Income Tax
+allocation); Form 2555 in any year (Foreign Earned Income Tax
 Worksheets); and a base year that needed the Schedule D Tax Worksheet (28% or section 1250
 gain). Which farm income may be elected, and the base-year figures (prior Schedule J lines or
-the prior returns' line 15 and line 16), are entered. Line 6 is rounded half up to cents (the
+the prior returns' line 15 and line 16), are entered. A base year whose taxable income was zero or less takes that year's Taxable Income
+Worksheet (lines 1-3 entered; line 4 more than line 1 is refused). Line 6 is rounded half up to cents (the
 form divides by 3.0 and gives no rounding rule); each tax is rounded half up to cents.
 """
 from __future__ import annotations
@@ -185,17 +185,35 @@ def schedule_j(*, filing_status, taxable_income, elected_farm_income, base_years
     for year in (2022, 2023, 2024):
         b = base_years[year]
         extra = set(b) - {"filing_status", "base", "tax", "qualified_dividends", "capital_gain",
-                          "form4952_4g", "schedule_d_tax_worksheet", "form2555"}
+                          "form4952_4g", "schedule_d_tax_worksheet", "form2555", "taxable_income_worksheet"}
         if extra:
             raise ValueError(f"Unknown {year} base-year entries: {sorted(extra)}.")
         if b.get("form2555") or b.get("schedule_d_tax_worksheet"):
             raise ValueError(f"{year} needs the Foreign Earned Income Tax Worksheet or the Schedule D "
                              "Tax Worksheet; refused.")
         base_l, third_l, sum_l, tax_l, prior_l = BASE_LINES[year]
-        base = _amt(f"line {base_l} ({year} base amount)", b.get("base"), signed=True)
-        if base <= 0:
-            raise ValueError(f"Line {base_l} is zero or less: the {year} Taxable Income Worksheet "
-                             "isn't built; refused.")
+        tiw = b.get("taxable_income_worksheet")
+        if tiw is not None:
+            # i1040sj 2025 "{year} Taxable Income Worksheet": line 1 the year's taxable income (zero or
+            # less) as a positive amount, without NOL carryovers or carrybacks to that year; line 2 the
+            # capital loss deduction that didn't reduce the carryover; line 3 the year's NOL (or the
+            # unused carryovers); line 5 = line 1 - (line 2 + line 3), entered as a negative amount.
+            if b.get("base") not in (None, ""):
+                raise ValueError(f"{year}: give the base amount or the Taxable Income Worksheet, not both.")
+            if type(tiw) is not dict or set(tiw) - {"1", "2", "3"}:
+                raise ValueError(f"{year} Taxable Income Worksheet takes lines 1, 2 and 3.")
+            w1, w2, w3 = (_amt(f"{year} Taxable Income Worksheet line {k}", tiw.get(k, "0")) for k in "123")
+            w4 = w2 + w3
+            if w4 > w1:
+                raise ValueError(f"{year} Taxable Income Worksheet line 4 is more than line 1; the "
+                                 "instructions don't say how to enter that result; refused.")
+            base = -(w1 - w4)
+            out[f"{year}_taxable_income_worksheet"] = {"1": w1, "2": w2, "3": w3, "4": w4, "5": base}
+        else:
+            base = _amt(f"line {base_l} ({year} base amount)", b.get("base"), signed=True)
+            if base <= 0:
+                raise ValueError(f"Line {base_l} is zero or less: give the {year} Taxable Income "
+                                 "Worksheet (taxable_income_worksheet) instead.")
         out[base_l] = base
         out[third_l] = third
         combined = base + third
