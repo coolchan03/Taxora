@@ -2177,3 +2177,4 @@ Where to pick up:
 - Form 4255 (Rev. December 2025) Part II recapture (Sections B-D, lines 18-20) and Part III emissions tier recapture (`taxora/form4255.py`, i4255 Examples 1-4 in `tests/test_form4255.py`); sources in the niche manifest.
 - Form 1120-S line 23c takes Form 4255 Part II recapture of credits from years before the S election (`form_4255`); Form 2220 lines 1 and 4 include it.
 - Android device test: the crash-buffer check now fails only on a crash of com.taxora.web and prints the buffer otherwise (CI's device job failed on about half the runs after every app step passed, from a crash elsewhere on the emulator; changed test noted here).
+- Schedule B question 10d (Form 1065) shows the basis reduction as a positive number (2025 i1065); `tests/test_form1065_schedule_b10.py` expected -560000.00 and now expects 560000.00.

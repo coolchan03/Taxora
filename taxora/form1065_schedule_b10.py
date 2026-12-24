@@ -19,8 +19,13 @@ Amounts come from taxora.section743b and taxora.section734b results. With the el
 in effect an adjustment is reported as optional (10b, 10c); without it, only a mandatory
 one is possible and goes on 10d. The 743(b) amounts are netted per partner and the 734(b)
 amounts per property before the positive and negative totals are taken, following the
-printed words "for all partners" and "for all partnership property"; the instructions'
-text on netting could not be read here, so this is flagged for review.
+printed words "for all partners" and "for all partnership property". The 2025 i1065 (read
+2026-12-24) defines the aggregate positive 743(b) amount as "the increase in the partners'
+shares of basis in partnership property from all section 743(b) adjustments allocated to all the
+partners" and the 734(b) one as "the increase in the basis of partnership property"; that fits
+netting by partner and by property but doesn't say so outright, so it stays a review note.
+Question 10d: "Enter the total aggregate amount ... in the space provided as a positive number",
+so the basis reduction is shown without its sign.
 """
 from datetime import date
 
@@ -89,11 +94,11 @@ def question_10(*, section_754_election, effective_date, section_743b_results=()
                     "statement_required": bool(optional_743)},
             "10c": {"answer": bool(optional_734), **(totals(optional_734) if optional_734 else {}),
                     "statement_required": bool(optional_734)},
-            "10d": {"answer": mandatory_any, **({"total": usd(mandatory)} if mandatory_any else {}),
+            "10d": {"answer": mandatory_any, **({"total": usd(abs(mandatory))} if mandatory_any else {}),
                     "statement_required": mandatory_any},
             "10e": "Reserved for future use",
-            "review": ["Netting per partner (10b) and per property (10c) follows the printed words; confirm "
-                       "against the instructions.",
+            "review": ["Netting per partner (10b) and per property (10c) follows the printed words and fits the "
+                       "instructions' definitions of the aggregate amounts; confirm.",
                        "Attach the statement of each adjustment's computation and allocation "
                        "(the section 743(b) and 734(b) workpapers)."],
             "source": SOURCE}
