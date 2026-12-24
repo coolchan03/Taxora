@@ -250,9 +250,21 @@ class SimplePartnershipReturn(unittest.TestCase):
         q["depreciation"] = {"form4562_required": False, "who_must_file": who}
         with self.assertRaisesRegex(WorkpaperError, "who_must_file needs"):
             build(q, tax_year=2024)
-        q["depreciation"] = {"form4562_required": True, "form4562": inventory()}
-        with self.assertRaisesRegex(WorkpaperError, "isn't built for 2024"):
+        # 2024 Form 4562 workpaper: a 5-year pump placed 2024-03-01 (acquired 2024-01-10), basis 1,000: 60% special
+        # allowance 600.00 (i4562 2024), then 20.00% of 400 = 80.00; a 2023 desk, basis 100, year 2: 32.00% = 32.00.
+        # Line 22 = 712.00.
+        inv24 = dict(reviewed=True, assets=[
+            dict(id="Pump", placed="2024-03-01", years=5, basis="1000", treatment="2024-01-10"),
+            dict(id="Desk", placed="2023-01-01", years=5, basis="100", treatment="HY")])
+        q["depreciation"] = {"form4562_required": True, "form4562": inv24}
+        q["page1"].update(depreciation_16a="712.00", other_deductions="29288.00")
+        q["other_deductions"][1]["amount"] = "17288.00"
+        self.assertIn("Form 4562 (2024) line 22, total depreciation: 712.00", build(q, tax_year=2024)["text"])
+        q["depreciation"]["form4562"] = dict(inv24, listed_property={})
+        with self.assertRaisesRegex(WorkpaperError, "2025 limits only"):
             build(q, tax_year=2024)
+        q["page1"].update(depreciation_16a="552.00", other_deductions="29448.00")
+        q["other_deductions"][1]["amount"] = "17448.00"
         q["depreciation"] = {"form4562_required": True, "form4562": dict(inventory(), assets=inventory()["assets"][:1])}
         with self.assertRaisesRegex(WorkpaperError, "16a"):
             build(q)
@@ -1257,6 +1269,6 @@ class Year2024Refuses2025Inputs(unittest.TestCase):
 
     def test_2025_pinned_inputs_are_refused_for_2024(self):
         q = return_input()
-        q["form3800_part3"] = {}
-        with self.assertRaisesRegex(WorkpaperError, "2025-pinned inputs: form3800_part3"):
+        q["header_print"] = {}
+        with self.assertRaisesRegex(WorkpaperError, "2025-pinned inputs: header_print"):
             build(q, tax_year=2024)

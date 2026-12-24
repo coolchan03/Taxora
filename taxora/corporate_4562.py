@@ -1,4 +1,9 @@
-"""2025 Form 4562 Parts I–IV for reviewed GDS equipment."""
+"""2025 Form 4562 Parts I–IV for reviewed GDS equipment.
+
+``tax_year=2024`` (added 2026-12-24) figures the same lines with the 2024 limits: section 179
+$1,220,000 reduced over $3,050,000 (taxora.section179, i4562--2024) and a 60% special allowance for
+2024 placements (taxora.bonus_depreciation, i4562--2024); prior-year assets use their 2024 recovery
+year. append_pdf still prints only the pinned 2025 form."""
 from datetime import date
 from hashlib import sha256
 from io import BytesIO
@@ -14,7 +19,7 @@ PERIODS = (3, 5, 7, 10, 15, 20)
 KEYS = ("id", "placed", "years", "basis", "treatment")
 
 
-def _part_one(review, costs, listed=None):
+def _part_one(review, costs, listed=None, tax_year=2025):
     """i4562--2025.pdf pp. 4–5. Include eligible costs even when not elected.
 
     listed: {"cost": line 2 cost of section 179 listed property, "line29": Part V line 29} — line 7 is
@@ -28,7 +33,7 @@ def _part_one(review, costs, listed=None):
     reductions = {}
     for key, raw in review["eligible"].items():
         if key not in costs:
-            raise ValueError("Section 179 requires a matching 2025 asset ID.")
+            raise ValueError(f"Section 179 requires a matching {tax_year} asset ID.")
         value = money(raw)
         if not zero <= value <= costs[key]:
             raise ValueError("Section 179 election must be between zero and eligible equipment cost.")
@@ -48,14 +53,15 @@ def _part_one(review, costs, listed=None):
     carry = money(review["carryover"])
     if carry < zero or not (carry or elected or line7):
         raise ValueError("Enter a nonnegative carryover and either an election or a prior carryover.")
-    limit = section179.limit(2025, str(cost))
+    limit = section179.limit(tax_year, str(cost))
+    maximum, threshold, _suv, _source = section179.LIMITS[tax_year]
     line8 = elected + line7
     if line8 > limit:
         raise ValueError(f"Section 179 elections exceed the line 5 limit of {limit}.")
     income = min(limit, max(zero, money(review["active_income"])))
     allowed = min(income, line8 + carry)
-    fields.update({4: section179.MAXIMUM, 5: cost, 6: section179.PHASE_OUT_THRESHOLD,
-                   7: max(zero, cost - section179.PHASE_OUT_THRESHOLD), 8: limit,
+    fields.update({4: maximum, 5: cost, 6: threshold,
+                   7: max(zero, cost - threshold), 8: limit,
                    20: allowed, 21: line8 + carry - allowed})
     if line7:
         fields[15] = line7
@@ -75,7 +81,7 @@ def compute(data):
     return fields, total
 
 
-def prepare(data, listed=None):
+def prepare(data, listed=None, tax_year=2025):
     """Prior basis is original MACRS basis after prior bonus and expensing.
 
     listed: Part V section 179 figures ({"cost", "line29"}) for line 7; needs the section179 review."""
@@ -84,6 +90,8 @@ def prepare(data, listed=None):
             or data["reviewed"] is not True or not isinstance(data["assets"], list)
             or (not data["assets"] and "section179" not in data)):
         raise ValueError("Form 4562 needs a complete reviewed equipment inventory.")
+    if type(tax_year) is not int or tax_year not in (2024, 2025):
+        raise ValueError("Form 4562 is figured for tax years 2024 and 2025.")
     zero = money(0)
     total = fourth = prior = bonus = zero
     current = []
@@ -100,17 +108,17 @@ def prepare(data, listed=None):
             placed = date.fromisoformat(placed)
         except (ValueError, TypeError):
             raise ValueError("Enter the service date as YYYY-MM-DD.") from None
-        if type(years) is not int or years not in PERIODS or placed.year > 2025:
+        if type(years) is not int or years not in PERIODS or placed.year > tax_year:
             raise ValueError("Check the GDS recovery period and service date.")
         basis = money(basis)
         if basis <= zero:
             raise ValueError("Enter positive depreciable basis for each asset.")
         quarter = (placed.month - 1) // 3 + 1
         mq = f"mid_quarter_q{quarter}"
-        if placed.year < 2025:
+        if placed.year < tax_year:
             if treatment not in ("HY", "MQ"):
                 raise ValueError("Prior assets require their original HY or MQ convention.")
-            age = 2025 - placed.year
+            age = tax_year - placed.year
             if age <= years:
                 amount = macrs.schedule(basis, years, mq if treatment == "MQ" else "half_year")[age]["amount"]
                 if amount < zero:
@@ -123,7 +131,8 @@ def prepare(data, listed=None):
     if listed is not None and "section179" not in data:
         raise ValueError("Section 179 on listed property needs the section 179 review (business income, carryover).")
     if "section179" in data:
-        fields, reductions, rows = _part_one(data["section179"], {row[0]: row[3] for row in current}, listed)
+        fields, reductions, rows = _part_one(data["section179"], {row[0]: row[3] for row in current}, listed,
+                                             tax_year)
     regular = []
     for key, placed, years, basis, treatment, quarter, mq in current:
         # Reduce by the full election, including any income-limited carryforward.
@@ -139,7 +148,7 @@ def prepare(data, listed=None):
             if not date(2017, 9, 27) < acquired <= placed:
                 raise ValueError("Check qualified acquisition date against the service date.")
             allowance = bonus_depreciation.allowance(
-                2025, str(basis), acquired_after_jan19_2025=acquired > date(2025, 1, 19),
+                tax_year, str(basis), acquired_after_jan19_2025=tax_year == 2025 and acquired > date(2025, 1, 19),
                 long_production_or_aircraft=False)
             bonus += allowance
             basis -= allowance
