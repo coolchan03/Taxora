@@ -80,3 +80,45 @@ def schedules_k1(k, shares):
         for pid in fractions:
             out[pid][line] = parts[pid]
     return out
+
+
+K2_PARTS = ("part2", "part3_section4", "part3_factors", "part4", "part5", "part6", "part7")
+
+
+def k2_parts(raw, shares):
+    """Schedules K-2 and K-3 (Form 8865) Parts II-VII through the Form 1065 modules.
+
+    The 2025 Schedule K-2 (Form 8865) Parts II through VII have the Form 1065 Parts II through VII lines and
+    columns (the printed forms compared line by line on 2026-12-24; Part VII Section 2 differs only in line
+    wrapping); Part VIII (BEAT) and the Part I boxes aren't built here. Keys and inputs are those of the Form 1065
+    return's `k2` input for the same parts; Part VII is Section 2 (amounts) only.
+    """
+    from . import k2_part2, k2_part3_factors, k2_part3_taxes, k2_part4, k2_part5, k2_part6, k2_part7
+    if type(raw) is not dict or not raw or set(raw) - set(K2_PARTS):
+        raise refuse("Schedule K-2 (Form 8865)", "Parts II-VII", "k2 takes " + ", ".join(K2_PARTS) + ".",
+                     "Give only those parts.")
+    out = {}
+    try:
+        if "part2" in raw:
+            p = raw["part2"]
+            out["part2"] = k2_part2.schedules_k3(p["items"], shares, category_code=p.get("category_code"),
+                                                 special=p.get("special"))
+        if "part3_section4" in raw:
+            p = raw["part3_section4"]
+            out["part3_section4"] = k2_part3_taxes.schedules_k3(p["taxes"], shares, category_code=p.get("category_code"))
+        if "part3_factors" in raw:
+            out["part3_factors"] = k2_part3_factors.schedules_k3(raw["part3_factors"], shares)
+        if "part4" in raw:
+            out["part4"] = k2_part4.schedules_k3(shares=shares, **raw["part4"])
+        if "part5" in raw:
+            p = raw["part5"]
+            out["part5"] = k2_part5.schedules_k3(p["rows"], shares, reviewed=p["reviewed"],
+                                                 pfic_as_to_partner=p["pfic_as_to_partner"])
+        if "part6" in raw:
+            out["part6"] = k2_part6.schedules_k3(shares=shares, **raw["part6"])
+        if "part7" in raw:
+            out["part7"] = k2_part7.schedules_k3(raw["part7"]["rows"], shares, raw["part7"].get("basis_adjustments"))
+    except (KeyError, TypeError) as exc:
+        raise refuse("Schedule K-2 (Form 8865)", "Parts II-VII", f"Schedule K-2 input is missing {exc}.",
+                     "Give each part the same keys as the Form 1065 return's k2 input.") from None
+    return out

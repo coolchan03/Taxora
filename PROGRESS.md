@@ -2148,3 +2148,4 @@ Where to pick up:
 - Form 1065-X Part II from two Form 1065 returns' Schedule K values (`form1065x.from_schedules_k`; line 3 is K 3c, line 4 is K 4c).
 - Special depreciation allowance rates for property placed in service in 2018-2024 (`bonus_depreciation.placed_in_service_rate`, each year's i4562).
 - Form 8865 Schedule K (line 1 from Schedule B line 22), Schedule L (the Form 1065 arithmetic) and each partner's Schedule K-1 Part III amounts (`taxora/form8865_schedules.py`).
+- Schedules K-2/K-3 (Form 8865) Parts II-VII through the Form 1065 modules (same printed lines and columns).
