@@ -118,3 +118,20 @@ class UnrecapturedSection1250(unittest.TestCase):
         check_line_8c(Decimal("2500"), m)
         with self.assertRaisesRegex(WorkpaperError, "line 8c"):
             check_line_8c(Decimal("1999.99"), m)
+
+
+class Form1065Line9c(unittest.TestCase):
+    def test_check_and_workpaper_filer(self):
+        from decimal import Decimal
+        from taxora.form1065_return import build, check_line_9c
+        m = run(q([prop("BLDG", "1250", B1250)]))
+        check_line_9c(Decimal("2000.00"), m)
+        with self.assertRaisesRegex(WorkpaperError, "9c"):
+            check_line_9c(Decimal("0"), m)
+
+        from test_form1065_return import return_input
+        r = return_input()
+        w = q([prop("BLDG", "1250", B1250)], filer="s_corporation")
+        r["form4797_part3"] = {"workpaper": w, "digest": digest(w)}
+        with self.assertRaisesRegex(WorkpaperError, "filer partnership"):
+            build(r)

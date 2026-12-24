@@ -170,8 +170,14 @@ from that text with tests.
 20. **Schedule K lines 9b and 9c (collectibles (28%) gain, unrecaptured section 1250 gain).**
     Not computed: neither the partner allocation nor Schedule D (Form 1065) carries them. The
     preparer can enter reviewed per-partner amounts (`capital_gain_detail`), and the return notes
-    that they were entered by hand; nothing checks them against line 9a or Schedule D. *Closes
-    when:* the rules for both are read and built into Schedule D and the allocation, with tests.
+    that they were entered by hand; nothing checks them against line 9a or Schedule D. Since
+    2026-12-24 the return takes an optional reviewed Form 4797 Part III workpaper
+    (`form4797_part3`, filer partnership): its lines 31 and 32 feed Form 4797 lines 13 and 6, and
+    line 9c must be at least the unrecaptured section 1250 gain Part III figures for business
+    assets (smaller of line 22 or 24 less line 26g, per property with a Part I entry). Still open:
+    line 9b (collectibles, which Schedule D's box totals don't identify) and the 9c amounts from
+    installment sales, other partnerships, estates, trusts, REITs and RICs (entered). *Closes
+    when:* collectibles are carried by transaction, with tests.
 21. **K-1 item M Yes, item N not zero, and item K3 checked** leave the return open: the
     built-in gain statement, section 704(c) reporting in the return path and box 20 code X are
     not wired in.
@@ -267,7 +273,9 @@ from that text with tests.
     and a software developer role (ETIN), then the schemas can be downloaded and the XML output
     built and tested against the ATS scenarios already in `tests/test_form1065_ats.py` and
     `tests/test_form1120h_ats.py`.
-34. **IRS manifest leaves out five PDFs the code reads.** `data/irs-2025-pdf-sha256.json` lists
+34. **Resolved 2026-12-24: every file named below is now in `data/irs-2025-pdf-sha256.json` or
+    `data/irs-niche-2025-pdf-sha256.json` (checked by file name), along with the other pinned
+    PDFs the code reads.** Earlier note: **IRS manifest leaves out five PDFs the code reads.** `data/irs-2025-pdf-sha256.json` lists
     272 files, but the Form 8810, 8993 and Publication 510 code reads `f8810--2025.pdf`,
     `i8810--2025.pdf`, `f8993--2025.pdf`, `i8993--2025.pdf` and `p510--2025.pdf` from the same
     folder, so `tests/test_irs_manifest.py` reports them as unmanifested once they are present

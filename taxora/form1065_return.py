@@ -69,7 +69,7 @@ OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachm
             "k1_parts", "k2k3_exception", "self_employment", "form8825", "schedule_d",
             "schedule_b1", "schedule_b2", "other_deductions", "depreciation", "capital_gain_detail",
             "investment_income", "amt_depreciation", "self_employment_worksheet", "preparer",
-            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2", "schedule_m3", "form_8996", "form_8804", "form_8990", "aar_imputed_underpayment", "form3800_part3", "form_8697", "form_8866", "other_taxes_statement",
+            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2", "schedule_m3", "form_8996", "form_8804", "form_8990", "aar_imputed_underpayment", "form3800_part3", "form_8697", "form_8866", "other_taxes_statement", "form4797_part3",
             "form4562_amortization", "header_print"}
 GAIN_DETAIL = ("9b", "9c")
 INVESTMENT = {"20A": "20a", "20B": "20b"}
@@ -516,6 +516,17 @@ def _k2k3_parts(q, partners, result=None):
     return out
 
 
+def check_line_9c(line_9c, part3):
+    """Schedule K line 9c includes the unrecaptured section 1250 gain from the partnership's business assets,
+    figured from Form 4797 Part III (2025 i1065, line 9c); gain from other entities can only add to it."""
+    business = money(part3["unrecaptured_1250_business_assets"])
+    if line_9c < business:
+        raise guided("Schedule K (Form 1065)", "9c",
+            f"Schedule K line 9c ({line_9c:.2f}) is less than the {business:.2f} unrecaptured section 1250 gain "
+            "Form 4797 Part III shows for the partnership's business assets.",
+            "Enter each partner's share in capital_gain_detail line 9c so the total is at least that amount.")
+
+
 def _share(total, fractions):
     """Split total (cents, signed) by the partners' allocation fractions, exact to the cent: each
     share is rounded toward zero and the leftover cents go to the largest remainders."""
@@ -829,6 +840,36 @@ def build(q, *, tax_year=2025):
                 + ". Leave them out of a 2024 return.",
                 f"Remove {', '.join(blocked)} from the 2024 return input.")
     page1_inputs = _need(q, "page1", dict)
+    part3_4797 = None
+    if "form4797_part3" in q:
+        # Form 4797 Part III for the partnership: lines 31 and 32 go to Form 4797 lines 13 and 6, and the
+        # unrecaptured section 1250 gain from business assets is part of Schedule K line 9c (2025 i1065, line 9c).
+        from . import form4797_part3
+        given = q["form4797_part3"]
+        if type(given) is not dict or set(given) != {"workpaper", "digest"} or type(given["workpaper"]) is not dict \
+                or given["workpaper"].get("filer") != "partnership":
+            raise guided("Form 4797", "Part III",
+                "form4797_part3 needs the reviewed workpaper (filer partnership) and its digest.",
+                "Give form4797_part3 with exactly workpaper and digest, and set the workpaper's filer to partnership.")
+        part3_4797 = form4797_part3.calculate(given["workpaper"], given["digest"])
+        if part3_4797["tax_year"] != tax_year:
+            raise guided("Form 4797", "Part III", "Form 4797 Part III tax year must match the return.",
+                f"Use a Part III workpaper for tax year {tax_year}.")
+        if money(part3_4797["form_4684_line_33"]) != ZERO:
+            raise guided("Form 4797", "Part III",
+                "Form 4797 Part III casualty gains go to Form 4684 line 33, which this return path doesn't join.",
+                "Remove the casualty gain property from form4797_part3.")
+        raw_4797 = page1_inputs.get("form4797_inputs")
+        if type(raw_4797) is not dict:
+            raise guided("Form 4797", "Parts I and II", "Form 4797 Part III needs form4797_inputs for Parts I and II.",
+                "Add page1 form4797_inputs alongside form4797_part3.")
+        merged = dict(raw_4797)
+        for key, source in (("line6", part3_4797["form_4797_line_6"]), ("line13", part3_4797["form_4797_line_13"])):
+            if merged.get(key) is not None and money(str(merged[key])) not in (ZERO, money(source)):
+                raise guided("Form 4797", key, f"Form 4797 {key} comes from the Part III workpaper; don't enter it too.",
+                    f"Remove {key} from form4797_inputs, or make it equal the Part III amount.")
+            merged[key] = source
+        page1_inputs = dict(page1_inputs, form4797_inputs=merged)
     extras = None
     support_q = q
     if "form4562_amortization" in q:
@@ -1035,6 +1076,8 @@ def build(q, *, tax_year=2025):
     se_totals = {line: sum((se_given[p][code] for p in se_given), ZERO)
                  for code, line in SE_CODES.items()} if se_given else {}
     gain_given = _entered(q, "capital_gain_detail", partners, GAIN_DETAIL)
+    if part3_4797 is not None:
+        check_line_9c(sum((gain_given[p]["9c"] for p in gain_given), ZERO) if gain_given else ZERO, part3_4797)
     if gain_given:
         se_totals.update({line: sum((gain_given[p][line] for p in gain_given), ZERO) for line in GAIN_DETAIL})
     coded_totals, coded_k1 = _coded_lines(q, result, partners)
@@ -1235,7 +1278,7 @@ def build(q, *, tax_year=2025):
             "ready_for_review": package["complete"] and not open_items,
             "can_file": False, "page1_line23": f"{page1_values['23']:.2f}",
             "forms": {"header": head, "header_print": header_print, "page1": page1, "schedule_b": sched_b, "schedule_k": k_model,
-                      "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1, "schedule_m3": sched_m3, "form_8996": form8996, "form_8804": form8804, "form_8990": form8990, "aar_line26": aar, "form3800_part3": part3_3800, "form_8697": lookback, "form_8866": forecast, "other_taxes_statement": other_taxes,
+                      "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1, "schedule_m3": sched_m3, "form_8996": form8996, "form_8804": form8804, "form_8990": form8990, "aar_line26": aar, "form3800_part3": part3_3800, "form_8697": lookback, "form_8866": forecast, "other_taxes_statement": other_taxes, "form4797_part3": part3_4797,
                       "schedule_m2": sched_m2, "k1s": k1s, "k1_parts": parts,
                       "k2_k3": k2k3_parts,
                       "line21_statement": page1_support.get("line21_statement"), "preparer": prep, "whole_dollars": whole, "amt_other_type": amt_type,
