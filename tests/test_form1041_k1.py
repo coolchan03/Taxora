@@ -120,3 +120,23 @@ class TwoTiers(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TierOneWithCharity(unittest.TestCase):
+    def test_regulation_example(self):
+        # 26 CFR 1.662(b)-2 Example 1: 40,000 taxable interest, 10,000 tax-exempt, 30,000 required to A, 50,000 to
+        # charity, 10,000 to B. Charity counts for A's character only to 50,000 - 30,000 = 20,000 (16,000 interest,
+        # 4,000 tax-exempt), so A has 24,000 of interest and 6,000 of tax-exempt income; B has nothing (DNI is 0).
+        from decimal import Decimal as D
+        from taxora.form1041_k1 import tier1_with_charity
+        r = tier1_with_charity(classes_before_charity={"interest": "40000", "tax_exempt": "10000"},
+                               charitable_deduction="50000", trust_income="50000", dni_line7="0",
+                               beneficiaries=[{"name": "A", "required_current": "30000", "other_amounts": "0"},
+                                              {"name": "B", "required_current": "0", "other_amounts": "10000"}])
+        a, b = r["k1"]
+        self.assertEqual((a["1"], a["14A"], b["1"], b["14A"]), (D("24000.00"), D("6000.00"), D("0.00"), D("0.00")))
+        self.assertEqual((r["charity_for_tier1_character"], r["taxable_total"]), (D("20000.00"), D("24000.00")))
+        with self.assertRaises(ValueError):
+            tier1_with_charity(classes_before_charity={"interest": "40000", "tax_exempt": "10000"},
+                               charitable_deduction="5000", trust_income="50000", dni_line7="45000",
+                               beneficiaries=[{"name": "A", "required_current": "30000", "other_amounts": "5000"}])

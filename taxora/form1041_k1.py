@@ -17,9 +17,8 @@ The preparer allocates deductions to classes (the instructions leave indirect de
 reasonable choice), so classes are entered net of deductions; they must add up to DNI.
 Refused (ValueError): a negative class; classes that don't add up to Schedule B line 7;
 distributions that don't add up to Schedule B line 11; a charitable deduction when income
-required currently is more than DNI (the tier 1 limit is then DNI figured without the charitable
-deduction, section 662(a)(1), which isn't built; when tier 1 is within DNI that limit can't bind,
-and tier 2 is limited to DNI less tier 1 as usual); qualified dividends,
+required currently is more than DNI (use tier1_with_charity: section 662(a)(1) and 26 CFR 1.662(b)-2;
+when tier 1 is within DNI that limit can't bind, and tier 2 is limited to DNI less tier 1 as usual); qualified dividends,
 28% gain or section 1250 gain above their parent class; beneficiary box 13A amounts that don't
 add up to Schedule G line 11; a K-1 total that doesn't match Schedule B line 15.
 Exact Decimal shares; each box rounds half up to cents and the last beneficiary takes the
@@ -96,8 +95,8 @@ def beneficiary_shares(*, schedule_b_result, classes, beneficiaries,
         # Tier 1 is limited by DNI figured without the charitable deduction (section
         # 662(a)(1)), which then differs from the DNI the classes add up to; not built.
         raise ValueError("Income required currently is more than DNI and the trust has a "
-                         "charitable deduction: the tier 1 limit (DNI figured without the "
-                         "charitable deduction) isn't built; refused.")
+                         "charitable deduction: use tier1_with_charity (DNI figured without the "
+                         "charitable deduction, 26 CFR 1.662(a)-2(b) and 1.662(b)-2).")
     inc1 = t1 if total1 <= dni else [dni * a / total1 for a in t1]
     left = dni - sum(inc1, ZERO)
     inc2 = t2 if total2 <= left else [left * a / total2 for a in t2]
@@ -141,3 +140,55 @@ def beneficiary_shares(*, schedule_b_result, classes, beneficiaries,
             k1["13A"] = a
     return {"dni": dni, "included": _round(included), "taxable_total": _round(taxable_exact),
             "k1": out}
+
+
+def tier1_with_charity(*, classes_before_charity, charitable_deduction, trust_income, beneficiaries, dni_line7):
+    """Tier 1 when income required currently is more than DNI and the trust has a charitable deduction
+    (26 CFR 1.662(a)-2(b) and 1.662(b)-2, eCFR as of 2025-12-01, Example 1 of 1.662(b)-2).
+    Tier 1 is limited by DNI figured without the charitable deduction; for the character of the tier 1 amounts the
+    charitable deduction counts only up to the trust's income for the year less the income required currently, and
+    it is allocated among the classes in proportion (1.643(a)-5(b); no other allocation is entered here). Tier 2 is
+    figured with the whole charitable deduction (Schedule B line 7, `dni_line7`); only a tier 2 of zero is built.
+    classes_before_charity: DNI classes before the charitable deduction (CLASSES names; subsets may be given).
+    beneficiaries: [{"name", "required_current", "other_amounts"}]. Returns each beneficiary's boxes."""
+    known = {n for _, n in CLASSES} | {n for _, n, _ in SUBSETS}
+    if set(classes_before_charity) - known:
+        raise ValueError(f"Unknown DNI classes: {sorted(set(classes_before_charity) - known)}.")
+    cls = {n: _amt(f"DNI class {n} before the charitable deduction", classes_before_charity.get(n, "0")) for n in known}
+    for box, sub, parent in SUBSETS:
+        if cls[sub] > cls[parent]:
+            raise ValueError(f"Box {box} ({sub}) can't be more than {parent}.")
+    base = sum((cls[n] for _, n in CLASSES), ZERO)
+    charity = _amt("charitable deduction", charitable_deduction)
+    income = _amt("trust income for the year (section 643(b))", trust_income)
+    dni = _amt("Schedule B line 7", dni_line7)
+    if not beneficiaries or base <= 0:
+        raise ValueError("Tier 1 with a charitable deduction needs beneficiaries and positive DNI before it.")
+    t1 = [_amt(f"{b.get('name')} income required currently", b.get("required_current")) for b in beneficiaries]
+    t2 = [_amt(f"{b.get('name')} other amounts", b.get("other_amounts", "0")) for b in beneficiaries]
+    total1 = sum(t1, ZERO)
+    inc1 = t1 if total1 <= base else [base * a / total1 for a in t1]
+    included1 = sum(inc1, ZERO)
+    if sum(t2, ZERO) and dni - included1 > 0:
+        raise ValueError("Tier 2 amounts with DNI left after tier 1 and a charitable deduction aren't built; refused.")
+    charity_t1 = min(charity, max(ZERO, income - total1))
+    t1_dni = base - charity_t1
+    if t1_dni <= 0 or included1 > t1_dni:
+        raise ValueError("Tier 1 is more than the DNI used for its character (1.662(b)-2); refused.")
+    char = {n: cls[n] - (charity_t1 * cls[n] / base) for n in known}
+    out = [{"name": b.get("name"), "tier1": _round(i), "tier2": ZERO} for b, i in zip(beneficiaries, inc1)]
+    boxes = [(box, name) for box, name in CLASSES] + [(box, sub) for box, sub, _ in SUBSETS]
+    for box, name in boxes:
+        total = _round(char[name] * included1 / t1_dni)
+        given = ZERO
+        for i, k1 in enumerate(out):
+            if i < len(out) - 1:
+                share = _round(char[name] * inc1[i] / t1_dni)
+                given += share
+            else:
+                share = total - given
+            k1[box] = share
+    return {"dni_without_charity": base, "charity_for_tier1_character": charity_t1, "tier1_dni": t1_dni,
+            "included": _round(included1), "k1": out,
+            "taxable_total": _round(sum((k[b] for k in out for b, n in CLASSES if n != "tax_exempt"), ZERO))}
+

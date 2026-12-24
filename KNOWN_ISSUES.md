@@ -474,7 +474,11 @@ from that text with tests.
     Schedule B lines 2, 4, 5 are still entered there). Its line 2 reads "gross income" as all
     income items including tax-exempt income (Regulations section 1.642(c)-3(b)); confirm.
     `taxora/form1041_k1.py` now allows a charitable deduction when income required currently is
-    within DNI, and still refuses it when tier 1 is more than DNI. Also queued: Form 172 Part I
+    within DNI. When tier 1 is more than DNI, `tier1_with_charity` (2026-12-24, 1 test, the 26 CFR
+    1.662(b)-2 Example 1) figures tier 1 by section 662(a)(1) and 1.662(b)-2, with the charitable deduction
+    allocated among the classes in proportion and tier 2 only when it is zero; it isn't wired into
+    `form1041_return.build`, which still refuses that case, because the return takes classes after the
+    charitable deduction. Also queued: Form 172 Part I
     for estates and trusts (line 1 = line 23 before the floor plus lines 13, 18 and 21). *How to
     fix:* add hand-checked tests, wire Schedule A into the return set, then build Form 172 Part I.
 
