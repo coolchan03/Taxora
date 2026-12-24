@@ -92,10 +92,10 @@ def calculate(q, expected_digest):
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
-    if q["tax_year"] != 2025:
+    if type(q["tax_year"]) is not int or q["tax_year"] not in (2024, 2025):
         raise guided("Section 734(b) adjustment", "Tax year",
-            "Section 734(b) workpaper supports tax year 2025 only.",
-            "Use tax_year 2025.")
+            "Section 734(b) workpaper supports tax years 2024 and 2025 only.",
+            "Use tax_year 2024 or 2025.")
     if type(q["section_754_election"]) is not bool:
         raise guided("Section 734(b) adjustment", "Section 754 election",
             "Say whether a section 754 election is in effect.",
@@ -107,10 +107,10 @@ def calculate(q, expected_digest):
         when = date.fromisoformat(d["date"]) if type(d["date"]) is str else None
     except ValueError:
         when = None
-    if when is None or when.isoformat() != d["date"] or when.year != 2025:
+    if when is None or when.isoformat() != d["date"] or when.year != q["tax_year"]:
         raise guided("Section 734(b) adjustment", "Distribution date",
-            "Section 734(b) distribution date must be a 2025 YYYY-MM-DD date.",
-            "Enter a 2025 date as YYYY-MM-DD.")
+            f"Section 734(b) distribution date must be a {q['tax_year']} YYYY-MM-DD date.",
+            f"Enter a {q['tax_year']} date as YYYY-MM-DD.")
     if type(d["liquidating"]) is not bool:
         raise guided("Section 734(b) adjustment", "Liquidating",
             "Say whether the distribution liquidates the partner's interest.",
@@ -181,7 +181,7 @@ def calculate(q, expected_digest):
             for i in items:
                 allocation.append({"asset_id": i["asset_id"], "class": klass, "adjustment": usd(adj[i["asset_id"]]),
                                    "basis_after": usd(i["basis"] + adj[i["asset_id"]])})
-    return {"tax_year": 2025, "distributee": distributee, "distribution_date": d["date"],
+    return {"tax_year": q["tax_year"], "distributee": distributee, "distribution_date": d["date"],
             "adjustment_required": applies, "substantial_basis_reduction": substantial,
             "class_adjustment": {k: usd(v) for k, v in by_class.items()},
             "asset_allocation": allocation, "carryover": carryover,

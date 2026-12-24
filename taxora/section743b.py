@@ -114,10 +114,10 @@ def calculate(q, expected_digest):
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
-    if q["tax_year"] != 2025:
+    if type(q["tax_year"]) is not int or q["tax_year"] not in (2024, 2025):
         raise guided("Section 743(b) adjustment", "Tax year",
-            "Section 743(b) workpaper supports tax year 2025 only.",
-            "Use tax_year 2025.")
+            "Section 743(b) workpaper supports tax years 2024 and 2025 only.",
+            "Use tax_year 2024 or 2025.")
     if q["trigger"] not in TRIGGERS:
         raise guided("Section 743(b) adjustment", "Section 754 election",
             "Section 743(b) needs a section 754 election or a substantial built-in loss.",
@@ -130,10 +130,10 @@ def calculate(q, expected_digest):
             "Section 743(b) transfer must be a sale or exchange or a transfer at death.",
             "Set the transfer to a sale or exchange or a transfer at death.")
     transferred = _date(t["transfer_date"], "transfer date")
-    if transferred.year != 2025:
+    if transferred.year != q["tax_year"]:
         raise guided("Section 743(b) adjustment", "Transfer date",
-            "Section 743(b) transfer must fall in tax year 2025.",
-            "Enter a 2025 transfer date.")
+            f"Section 743(b) transfer must fall in tax year {q['tax_year']}.",
+            f"Enter a {q['tax_year']} transfer date.")
     notice = None if t["notice_date"] is None else _date(t["notice_date"], "notice date")
     if notice is not None and notice < transferred:
         raise guided("Section 743(b) adjustment", "Notice date",
@@ -213,7 +213,7 @@ def calculate(q, expected_digest):
             "Check the asset values and gain or loss so the allocation equals the adjustment.")
     due = _notice_due(t["kind"], transferred)
     return {
-        "tax_year": 2025, "transferee": transferee, "transferor": transferor, "trigger": q["trigger"],
+        "tax_year": q["tax_year"], "transferee": transferee, "transferor": transferor, "trigger": q["trigger"],
         "computation": {"transferee_basis_in_interest": usd(outside),
                         "liquidation_cash_to_transferee": usd(cash),
                         "hypothetical_net_gain_to_transferee": usd(net_gain),

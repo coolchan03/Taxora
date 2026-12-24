@@ -778,6 +778,10 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
       special allocations, section 704(c) properties and property distributions (sections 704 and 706,
       Treas. Regs. 1.704-1, 1.704-3, 1.706-4; the date checks follow the workpaper's tax_year), and the
       Section 199A statement (the 2024 i1065 code Z text is the same).
+    - Standalone partnership workpapers: section 743(b) (with its recovery and K-1 reporting), 734(b), 737,
+      the distribution workpaper with Form 7217 (December 2024, its first revision) and section 732(d), and
+      the section 1446 ECTI and Form 8804-C workpapers (Treas. Regs. 1.1446-2, -3, -6). The 2024 Partner's
+      Instructions for Schedule K-1 use the same box 11 F, 13 V and 20 U codes; 2024 recovery bonus is 60%.
     (w) Form 2553 (`taxora/form2553.py`): the filing deadline (2 months and 15 days, as the
     instructions count it), the late-election window (3 years and 75 days), who must consent (item E),
     the natural business year 25-percent test and the ownership tax year (Rev. Proc. 2006-46, sections

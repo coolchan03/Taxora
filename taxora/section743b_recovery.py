@@ -88,19 +88,19 @@ def calculate(q, expected_digest):
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
-    if q["tax_year"] != 2025:
+    if type(q["tax_year"]) is not int or q["tax_year"] not in (2024, 2025):
         raise guided("Section 743(b) recovery", "Tax year",
-            "Section 743(b) recovery supports tax year 2025 only.",
-            "Use tax_year 2025.")
+            "Section 743(b) recovery supports tax years 2024 and 2025 only.",
+            "Use tax_year 2024 or 2025.")
     transferee = ident(q["transferee"])
     try:
         when = date.fromisoformat(q["transfer_date"]) if type(q["transfer_date"]) is str else None
     except ValueError:
         when = None
-    if when is None or when.isoformat() != q["transfer_date"] or when.year != 2025:
+    if when is None or when.isoformat() != q["transfer_date"] or when.year != q["tax_year"]:
         raise guided("Section 743(b) recovery", "Transfer date",
-            "The adjustment is placed in service at a 2025 transfer (YYYY-MM-DD).",
-            "Enter a 2025 transfer date as YYYY-MM-DD.")
+            f"The adjustment is placed in service at a {q['tax_year']} transfer (YYYY-MM-DD).",
+            f"Enter a {q['tax_year']} transfer date as YYYY-MM-DD.")
     out, seen, total, decreases = [], set(), 0, []
     for p in rows(q["properties"], 500):
         shape(p, PROPERTY)
@@ -131,7 +131,7 @@ def calculate(q, expected_digest):
             row["transferee_gain_loss_on_sale"] = usd(share - remaining)
             row["adjustment_remaining"] = usd(0)
         out.append(row)
-    result = {"tax_year": 2025, "transferee": transferee, "properties": out,
+    result = {"tax_year": q["tax_year"], "transferee": transferee, "properties": out,
               "additional_depreciation_to_transferee": usd(total),
               "review": ["Report the recovery as an adjustment to the transferee's distributive share on Schedules K "
                          "and K-1; it does not change the transferee's capital account (1.743-1(j)(2))."],
@@ -238,7 +238,7 @@ def _bonus(b, adj, when, row):
                              "condition of 1.168(k)-2(b)(3)(iv)(D) is met; otherwise use macrs_gds.",
             "Use macrs_gds unless every used-property condition is met.")
     try:
-        pct = bonus_rate(2025, acquired_after_jan19_2025=when > date(2025, 1, 19),
+        pct = bonus_rate(when.year, acquired_after_jan19_2025=when > date(2025, 1, 19),
                          long_production_or_aircraft=b["long_production_or_aircraft"],
                          elect_transitional=b["elect_transitional_40_60"])
     except ValueError as e:

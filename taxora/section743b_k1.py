@@ -39,10 +39,10 @@ def calculate(q, expected_digest):
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
-    if q["tax_year"] != 2025:
+    if type(q["tax_year"]) is not int or q["tax_year"] not in (2024, 2025):
         raise guided("Schedule K-1 (Form 1065)", "Tax year",
-            "Section 743(b) K-1 reporting supports tax year 2025 only.",
-            "Use tax_year 2025.")
+            "Section 743(b) K-1 reporting supports tax years 2024 and 2025 only.",
+            "Use tax_year 2024 or 2025.")
     out, partners = [], set()
     for p in rows(q["partners"], 2000):
         shape(p, PARTNER)
@@ -83,7 +83,7 @@ def calculate(q, expected_digest):
                "statement": {"income_adjustment_by_partnership_item": {k: usd(v) for k, v in sorted(by_item.items())},
                              "unrecovered_by_asset_grouping": {k: usd(v) for k, v in sorted(groups.items())}}}
         out.append(row)
-    return {"tax_year": 2025, "partners": out,
+    return {"tax_year": q["tax_year"], "partners": out,
             "review": ["Box 11 code F and box 13 code V carry the net of all of a partner's section 743(b) income "
                        "adjustments; the statement shows each partnership item adjusted, which the partner reports "
                        "separately.",

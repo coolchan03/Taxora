@@ -77,7 +77,7 @@ class K1Tests(unittest.TestCase):
                request([{"partner_id": "A", "items": [item("a", "g", "1.00", "0.00"), item("a", "g", "1.00", "0.00")]}]),
                request([{"partner_id": "A", "items": [item("a", "g", "1.00", "0.00")]},
                         {"partner_id": "A", "items": [item("b", "g", "1.00", "0.00")]}]),
-               dict(request([]), tax_year=2024)]
+               dict(request([]), tax_year=2023)]
         for q in bad:
             with self.assertRaises(WorkpaperError):
                 run(q)

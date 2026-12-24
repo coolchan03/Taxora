@@ -95,10 +95,10 @@ def calculate(q, expected_digest):
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
-    if q["tax_year"] != 2025:
+    if type(q["tax_year"]) is not int or q["tax_year"] not in (2024, 2025):
         raise guided("Sections 704(c)(1)(B) and 737", "Tax year",
-            "Precontribution gain supports tax year 2025 only.",
-            "Use tax_year 2025.")
+            "Precontribution gain supports tax years 2024 and 2025 only.",
+            "Use tax_year 2024 or 2025.")
     shape(q["scope"], SCOPE)
     if any(q["scope"][k] is not True for k in SCOPE):
         raise guided("Sections 704(c)(1)(B) and 737", "Scope",
@@ -106,10 +106,10 @@ def calculate(q, expected_digest):
             "Review and confirm each scope item.")
     partner = ident(q["partner"])
     when = _day(q["distribution_date"], "Distribution date")
-    if when.year != 2025:
+    if when.year != q["tax_year"]:
         raise guided("Sections 704(c)(1)(B) and 737", "Distribution date",
-            "The distribution must be in 2025.",
-            "Enter a 2025 distribution date.")
+            f"The distribution must be in {q['tax_year']}.",
+            f"Enter a {q['tax_year']} distribution date.")
     basis = cents(q["basis_in_interest_before"])
     money = cents(q["money_received"])
 
@@ -236,7 +236,7 @@ def calculate(q, expected_digest):
     positive = {k: v for k, v in by_char.items() if v > 0}
     total = sum(positive.values())
     split = _allocate(gain, {k: Fraction(v, total) for k, v in positive.items()}) if gain else {}
-    return {"tax_year": 2025, "partner": partner,
+    return {"tax_year": q["tax_year"], "partner": partner,
             "section_704c_1b": {"properties": out_1b, "net_gain_or_loss": usd(recognized_1b)},
             "basis_after_section_704c_1b": usd(basis_after_1b),
             "excess_distribution": usd(excess),
