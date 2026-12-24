@@ -172,3 +172,34 @@ class Form990T(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScheduleAPartsVIToIXTests(unittest.TestCase):
+    def test_parts_fill_lines_8_to_13(self):
+        from taxora.form990t import schedule_a
+        from decimal import Decimal as D
+        out = schedule_a(
+            controlled={"exempt": [{"name": "Sub A", "3": "1000", "4": "5000", "5": "4000", "6": "500"}],
+                        "nonexempt": [{"name": "Sub B", "7": "9000", "8": "2000", "9": "3000", "10": "1000",
+                                       "11": "200"}]},
+            investment=[{"description": "Dividends", "2": "8000", "3": "500", "4": "1500"}],
+            # Exploited: 6,000 - 2,000 = 4,000 gain; exempt expenses 3,000 over 1,000 income = 2,000 allowed.
+            exploited={"description": "Journal", "2": "6000", "3": "2000", "5": "1000", "6": "3000"},
+            # Ads: 10,000 - 4,000 = 6,000 gain; readership 9,000 less circulation 2,000 = 7,000, limited to 6,000.
+            advertising=[{"name": "Magazine", "2": "10000", "3": "4000", "5": "9000", "6": "2000"}])
+        p1 = out["part1"]
+        self.assertEqual((p1["8"]["A"], p1["8"]["B"], p1["9"]["A"], p1["9"]["B"]),
+                         (D("5000.00"), D("700.00"), D("8000.00"), D("2000.00")))
+        self.assertEqual((p1["10"]["C"], p1["11"]["C"]), (D("4000.00"), D("6000.00")))
+        self.assertEqual((out["part2"]["12"], out["part2"]["13"]), (D("2000.00"), D("6000.00")))
+        # Line 13 (C) = 4,300 + 6,000 + 4,000 + 6,000 = 20,300; line 16 = 20,300 - 8,000 = 12,300.
+        self.assertEqual(out["16"], D("12300.00"))
+
+    def test_refusals(self):
+        from taxora.form990t import schedule_a
+        with self.assertRaises(ValueError):  # a loss on Part VIII line 4 leaves lines 5-7 blank
+            schedule_a(exploited={"2": "1000", "3": "2000", "5": "0", "6": "500"})
+        with self.assertRaises(ValueError):
+            schedule_a(part1={"8": {"A": "1"}}, controlled={"exempt": [], "nonexempt": []})
+        with self.assertRaises(ValueError):
+            schedule_a(controlled={"exempt": [{"name": "X", "4": "100", "5": "200"}]})
