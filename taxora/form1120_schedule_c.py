@@ -104,7 +104,7 @@ INCLUSION_LINES = {  # column (a) only (f1120--2025 Schedule C; i1120--2025 line
     "18": "section78_gross_up", "19": "icdisc_no_drd", "20": "other_dividend"}
 
 
-def _section247(raw, ti_without):
+def _section247(raw, ti_without, nol_year):
     """i1120 line 21 column (c): section 247 allows public utilities 40% of the smaller of the dividends
     paid on their preferred stock or taxable income figured without this deduction; in an NOL year,
     without the taxable-income limit (section 247(a)(1)(B))."""
@@ -112,7 +112,7 @@ def _section247(raw, ti_without):
             or raw["public_utility"] is not True or raw["reviewed"] is not True:
         raise refuse('Form 1120 Schedule C', '21', "Schedule C line 21 needs a reviewed public utility's dividends paid on its section 247 preferred stock.", 'Give section247 with preferred_dividends_paid, public_utility True and reviewed True.')
     paid = _amount(raw["preferred_dividends_paid"], "line 21 preferred dividends paid")
-    base = paid if ti_without <= ZERO else min(paid, ti_without)
+    base = paid if nol_year else min(paid, max(ti_without, ZERO))
     return _cent(base * Decimal("0.40"))
 
 
@@ -236,13 +236,15 @@ def compute(*, workpaper, line28, line4_dividends, nol_deduction="0.00",
     unrestricted_special = (unrestricted_drd + col_c["10"] + col_c["11"] + col_c["12"] + col_c["13"] + col_c["16a"]
                             + section250)
 
+    nol_year = taxable_base - unrestricted_special < ZERO  # this year's own loss (section 172(d)(1))
+
     def extra(special_before_21):
-        line21 = (_section247(section247, line28_value - reported_nol - special_before_21)
+        line21 = (_section247(section247, line28_value - reported_nol - special_before_21, nol_year)
                   if section247 is not None else ZERO)
         out = {f"line{k}a": line_a[k] for k in ("16a", *INCLUSION_LINES)}
         out.update(line16ac=col_c["16a"], line21=line21)
         return out, line21
-    if taxable_base - unrestricted_special < ZERO:
+    if nol_year:
         more, line21 = extra(unrestricted_special)
         return {**more, "form": "1120 Schedule C", "line1a": line_a["1"], "line1c": col_c["1"],
                 "line2a": line_a["2"], "line2c": col_c["2"],
@@ -262,7 +264,9 @@ def compute(*, workpaper, line28, line4_dividends, nol_deduction="0.00",
                 "section246b_limitation_applies": False,
                 "source": {"form": FORM_SOURCE, "instructions": INSTRUCTIONS_SOURCE}}
     # Worksheet lines 1-8. Line 2 includes the 100% deductions entered on lines 10-13.
-    w1, w2 = taxable_base, col_c["10"] + col_c["11"] + col_c["12"] + col_c["13"]
+    # Worksheet line 2 takes lines 10-13; line 16a's section 245A deduction is subtracted the same way as
+    # line 13's, since section 246(b)(1) leaves only 243(a)(1), 245(a)/(b) and 250 out of its base.
+    w1, w2 = taxable_base, col_c["10"] + col_c["11"] + col_c["12"] + col_c["13"] + col_c["16a"]
     w3, w4 = w1 - w2, _cent((w1 - w2) * Decimal("0.65"))
     w5, w6 = col_c["2"] + line3_20 + col_c["5"] + col_c["7"] + col_c["8"], section250
     w7, w8 = w5 + w6, w4 - w5 - w6

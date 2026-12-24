@@ -335,6 +335,17 @@ class Lines16To21Tests(unittest.TestCase):
         self.assertEqual(compute(workpaper=data, line28="-10000.00", line4_dividends="5000.00")["line21"],
                          D("20000.00"))  # the workpaper may carry it, as form1120_chain passes only the workpaper
 
+    def test_section_247_keeps_the_limit_when_an_nol_carryover_offsets_income(self):
+        # Line 28 = 100,000 fully offset by a 100,000 NOL carryover: not a year in which an NOL occurs, so
+        # the taxable-income limit holds and line 21 = 40% x 0 = 0. Line 28 = 0 likewise gives 0.
+        data = workpaper()
+        data["dividends"] = [inclusion("20", "other_dividend", "5000.00")]
+        s247 = {"preferred_dividends_paid": "10000", "public_utility": True, "reviewed": True}
+        self.assertEqual(compute(workpaper=data, line28="100000.00", line4_dividends="5000.00",
+                                 nol_deduction="100000.00", section247=s247)["line21"], D("0.00"))
+        self.assertEqual(compute(workpaper=data, line28="0.00", line4_dividends="5000.00",
+                                 section247=s247)["line21"], D("0.00"))
+
     def test_refusals(self):
         for row in (inclusion("17", "other_dividend", "1.00"), inclusion("16a", None, "1.00", holding=True),
                     inclusion("16a", "section964e4_subpart_f_245a", "1.00", holding=False),

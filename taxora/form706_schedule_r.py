@@ -131,6 +131,10 @@ def schedule_r(*, line1, line2, line3, line6=None, part2, part3, trust_allocatio
                          "Leave line 6 out when you give the Schedules R-1.")
         if type(schedule_r1_list) is not list:
             raise refuse(FORM, "6", "schedule_r1_list must be a list of Schedule R-1 entries.", "Give one entry per trust.")
+        keys = {"items", "line3", "line5", "line7", "bears_tax"}
+        if any(type(t) is not dict or set(t) - keys or not {"items", "line5", "line7"} <= set(t) for t in schedule_r1_list):
+            raise refuse(FORM, "6", "Each Schedule R-1 entry needs items, line5 and line7 (and may give line3 and bears_tax).",
+                         "Give each trust's Schedule R-1 Part II entries.")
         r1 = [schedule_r1(**t) for t in schedule_r1_list]
         line6_total = sum((t["7"] for t in r1), ZERO)
     else:

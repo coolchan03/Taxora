@@ -24,8 +24,8 @@ from Worksheet 6, column (d)"; Worksheet 5 takes credits from Form 3800 lines 2,
   carried to 2026); column (d) = column (a) - column (c) (allowed).
 Assumption: line P is not taken below zero (the line says only "Subtract line O from line N"; a
 negative P would let nonpassive credits cut the tax allowed for passive income, and the line 7 limit
-can't be negative). Rounded to the cent; the last activity's column (c) takes the rounding remainder
-so the column totals line 8.
+can't be negative). Rounded to the cent; the largest credit's column (c) takes the rounding remainder
+so the column totals line 8 (no row's column (c) goes past its column (a)).
 Not built: credits from PTPs (figured per PTP outside Form 8810), Part III basis election (see the
 Form 1120-H module hoa_passive_8810), Part I loss worksheets 1-4 (line 1d and line 2 are entered).
 """
@@ -119,11 +119,18 @@ def form8810(*, corporation_type, schedule_j_line2, taxable_income, line1d, net_
     l8 = max(l6 - l7, ZERO)
     l9 = l6 - l8
     # Worksheet 6.
-    left = l8
-    for i, r in enumerate(rows):
+    for r in rows:
         r["b"] = (r["a"] / l6) if l6 else Decimal(0)
-        r["c"] = left if i == len(rows) - 1 else min((l8 * r["b"]).quantize(CENT, rounding=ROUND_HALF_UP), left)
-        left -= r["c"]
+        r["c"] = min((l8 * r["b"]).quantize(CENT, rounding=ROUND_HALF_UP), r["a"])
+    # Rounding remainder (so column (c) totals line 8) goes to the largest credit, never past a row's (a).
+    left = l8 - sum((r["c"] for r in rows), ZERO)
+    for r in sorted(rows, key=lambda r: -r["a"]):
+        step = max(min(left, r["a"] - r["c"]), -r["c"])
+        r["c"] += step
+        left -= step
+        if not left:
+            break
+    for r in rows:
         r["d"] = r["a"] - r["c"]
     form3800 = {line: ZERO for line in ("2", "3", "23", "24", "32", "33")}
     for r in rows:
@@ -131,4 +138,5 @@ def form8810(*, corporation_type, schedule_j_line2, taxable_income, line1d, net_
         form3800[FORM_3800_LINES[r["form3800_line"]]] += r["d"]
     return {"1d": l1d, "2": l2, "3": l3, "5a": l5a, "5b": l5b, "6": l6, "7": l7, "8": l8, "9": l9,
             "computation": comp, "worksheet6": rows, "form3800": form3800,
-            "unallowed_to_2026": {r["activity"]: r["c"] for r in rows if r["c"]}}
+            "unallowed_to_2026": [{"activity": r["activity"], "form3800_line": r["form3800_line"], "unallowed": r["c"]}
+                                  for r in rows if r["c"]]}
