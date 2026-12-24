@@ -193,3 +193,37 @@ class PartFour(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AmtForm1116(unittest.TestCase):
+    """Line 51 from AMT Forms 1116 (i1041si 2025, Line 51, Steps 1-8)."""
+
+    def test_no_part_iv_line18_is_line27(self):
+        # Line 27 = 360,000, line 50 = 96,018 (above). AMT Form 1116 passive: line 15 = 36,000, line 18 = 360,000,
+        # line 19 = 0.1000, line 21 = 9,601.80, line 24 = the 5,000 of tax paid -> line 51 = 5,000, line 54 = 96,018 -
+        # 5,000 - 53,449.50 = 37,568.50.
+        p1 = part_i(line1="150000", adjustments={"3": "10000", "9": "200000"})
+        r = schedule_i(part_i_result=p1, part_ii_result=no_distribution_part_ii(p1), schedule_g_1a="53449.50",
+                       amt_form1116={"categories": [{"category": "passive", "taxes_paid_line9": "5000",
+                                                     "foreign_income_line15": "36000"}], "reviewed": True})
+        self.assertEqual((r["amt_form1116"]["line18"], r["51"], r["54"]),
+                         (D("360000.00"), D("5000.00"), D("37568.50")))
+        with self.assertRaises(ValueError):
+            schedule_i(part_i_result=p1, part_ii_result=no_distribution_part_ii(p1), schedule_g_1a="53449.50",
+                       amt_foreign_tax_credit="1", amt_form1116={"categories": [], "reviewed": True})
+
+    def test_amt_worksheet_for_line_18(self):
+        # Line 27 = 210,000; Part IV: line 60 = 156,175 > 0, line 81 (50,605.50) < line 82 (53,605.50): worksheet line
+        # 1 = 210,000, line 6 = line 76 (50,000) x 0.2857 = 14,285, line 12 = 195,715. Line 19 = 20,000 / 195,715 =
+        # 0.1022; line 21 = 50,605.50 x 0.1022 = 5,171.88 (6,000 paid) -> line 51. With the adjustment exception
+        # elected (line 60 under 239,100, foreign amounts under 20,000), line 18 = 210,000: 0.0952 -> 4,817.64.
+        p1 = part_i(line1="200000", adjustments={"3": "10000"})
+        args = dict(part_i_result=p1, part_ii_result=part_ii(part_i_result=p1, page1_line4="0"), schedule_g_1a="40000",
+                    capital_gain_rates={"line56": "50000", "line57": "0", "line63": "50000", "line70": "50000"})
+        amt = {"categories": [{"category": "passive", "taxes_paid_line9": "6000", "foreign_income_line15": "20000"}],
+               "foreign_qd_and_net_capital_gain": "15000", "reviewed": True}
+        r = schedule_i(**args, amt_form1116=amt)
+        self.assertEqual((r["amt_form1116"]["line18"], r["51"]), (D("195715.00"), D("5171.88")))
+        r2 = schedule_i(**args, amt_form1116=dict(amt, elect_adjustment_exception=True))
+        self.assertEqual(r2["51"], D("4817.64"))
+

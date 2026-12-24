@@ -203,3 +203,36 @@ def amt_line18_worksheet(*, form6251_line4, part3_lines=None, filing_status, for
     ws["12"] = max(ZERO, ws["1"] - ws["11"])
     return ws["12"], {"needed": True, "adjustment_exception": False, "exception_available": exception, "lines": ws}
 
+
+TRUST_AMT_EXCEPTION_LIMIT = Decimal(239100)
+
+
+def trust_amt_line18_worksheet(*, schedule_i_line27, part_iv=None, foreign_qd_and_net_capital_gain="0",
+                               elect_adjustment_exception=False):
+    """Estate or trust AMT Form 1116 line 18 (i1041si 2025, Line 51, Step 6). Line 18 is Schedule I line 27 unless Part IV
+    was completed with line 60 more than zero and line 81 smaller than line 82; then the AMT Worksheet for Line 18: line 1
+    = Schedule I line 27, lines 2-3 skipped, line 4 = line 79 (x 0.1071), line 6 = line 76 (x 0.2857), line 8 = line 73
+    (x 0.4643), line 10 = line 66. No worksheet is needed when the adjustment exception is elected and line 60 is at most
+    $239,100. part_iv: the Schedule I Part IV lines (form1041_schedule_i.part_iv), None when it wasn't completed."""
+    l27 = _a("Schedule I line 27", schedule_i_line27, True)
+    plain = max(ZERO, l27)
+    if not part_iv:
+        return plain, {"needed": False}
+    p = {k: _a(f"Schedule I line {k}", Decimal(str(v)).quantize(CENT, rounding="ROUND_HALF_UP"))
+         for k, v in part_iv.items()}
+    g = lambda k: p.get(k, ZERO)
+    if not (g("60") > 0 and g("81") < g("82")):
+        return plain, {"needed": False}
+    exception = (g("60") <= TRUST_AMT_EXCEPTION_LIMIT
+                 and _a("foreign qualified dividends and net capital gain", foreign_qd_and_net_capital_gain) < 20000)
+    if elect_adjustment_exception:
+        if not exception:
+            raise ValueError("Trust AMT Form 1116: the adjustment exception doesn't apply (i1041si 2025 Step 6).")
+        return plain, {"needed": True, "adjustment_exception": True}
+    q = lambda v, r: (v * Decimal(r)).quantize(CENT, rounding="ROUND_HALF_UP")
+    ws = {"1": l27, "4": g("79"), "6": g("76"), "8": g("73"), "10": g("66")}
+    ws["5"], ws["7"], ws["9"] = q(ws["4"], "0.1071"), q(ws["6"], "0.2857"), q(ws["8"], "0.4643")
+    ws["11"] = ws["5"] + ws["7"] + ws["9"] + ws["10"]
+    ws["12"] = max(ZERO, ws["1"] - ws["11"])
+    return ws["12"], {"needed": True, "adjustment_exception": False, "exception_available": exception, "lines": ws}
+

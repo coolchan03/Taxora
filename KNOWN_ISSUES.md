@@ -441,8 +441,9 @@ from that text with tests.
 
 44. **Schedule I (Form 1041) gaps.** `taxora/form1041_schedule_i.py` takes the Part I
     adjustments (lines 2-21) as entered differences; it doesn't refigure them (AMT Form 4952,
-    depreciation, depletion, ISO). Not built: ESBT S-portion Schedule I; the AMT foreign tax
-    credit (line 51 is entered); ATNOLs from disaster losses that escape the 90% limit; AMT
+    depreciation, depletion, ISO). Line 51 can come from AMT Forms 1116 (`amt_form1116`, 2026-12-24,
+    i1041si 2025 Line 51 Steps 1-8 with the trust AMT Worksheet for Line 18; 2 tests) or be entered.
+    Not built: ESBT S-portion Schedule I (and its AMT Form 1116); ATNOLs from disaster losses that escape the 90% limit; AMT
     refigured Schedule D amounts for Part IV (regular-tax Part V amounts are used). Line 28's
     "smaller of those losses" is read as the loss nearer zero. *How to fix:* confirm the line 28
     reading with Alex or an IRS example; the rest is queued work from i1041si 2025.
