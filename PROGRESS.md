@@ -2321,3 +2321,70 @@ Where to pick up:
   section 11(b)), and `alternative_minimum_tax` a Form 6251 (2024 or 2025) record whose line 11 becomes line 7.
   Each computed line carries its statement, as the Form 8978 instructions ask. Amounts still work as before.
   Hand-checked tests in tests/test_form8978_tax.py; no existing test changed.
+- Form 8978 line 14 reaches the 2025 Form 1040 (`form1040_from_data(form8978={"line14": ...})`): a positive
+  amount is added to line 16 (box 3); a negative one goes through the Negative Form 8978 Adjustment
+  Worksheets (Schedule 3 line 6l up to line 18, then Schedule 2 line 17z up to the chapter 1 taxes in Part II)
+  and lowers Form 6251 line 10 and Form 1116 line 20 as the 2025 i6251 and i1116 say. Form 6251 (2025) line 10
+  now also takes out the Form 4972 tax, as its caption says (no test changed by this). Schedule 2 takes a
+  `form8978_adjustment`. Hand-checked tests in tests/test_form1040_from_data.py (Form8978LineFourteen).
+- Checklist 1.6, a second check of the 2018-2023 year values (new scripts/verify_prior_years_pdftotext.py):
+  it reads each year's pinned i1040gi and f1040 with pdftotext (the tables were built with PyMuPDF) and
+  compares 2,060 of 2,062 Tax Table rows per year, the Tax Computation Worksheets, the QDCGT worksheet
+  thresholds, the standard deductions and the Schedule SE amounts. All six years match. The 2018 worksheet prints "Over $500.000"
+  in Section A; Taxora's 500,000 is right. Parsing tests in tests/test_verify_prior_years_pdftotext.py; the
+  PDF check runs when TAXORA_PRIOR_PDF_DIR is set.
+- Forms 8867, 5472, 8858 and 8938 for 2025: the IRS used earlier continuous-use revisions for 2025 returns
+  (8867 Rev. November 2024 with instructions Rev. November 2025; 5472 Rev. December 2023, whose December
+  2024 instructions say "Use with December 2023 revision"; 8858 Rev. December 2024; 8938 Rev. November 2021).
+  Pinned in data/irs-continuous-use-2025-pdf-sha256.json; `unsupported_forms.REVISIONS_2025` names them and
+  the coverage registry notes them. The "2026 revision used for 2025 - unverified" warning no longer shows
+  for 2025 (nothing inside these forms is computed). CHANGED TESTS: tests/test_unsupported_forms_2025.py now
+  checks the revisions and the absence of the warning; tests/test_unverified_print_warning.py runs the
+  warning machinery with sample entries.
+- Checklist 1.6, tax year 2017 Form 1040 core (new taxora/prior_years/y2017.py and table_2017.py, pins in
+  data/irs-2010-2017-pdf-sha256.json): every 2017 line is on Form 1040 (no numbered schedules), with Schedules
+  B, C and SE through the shared engine and the line 42 Deduction for Exemptions Worksheet (new
+  `engine.exemption_deduction`, `form1040(..., exemptions=N)`). The Tax Table is built by the new
+  scripts/build_early_tax_tables.py with pdftotext and every row is checked against the same PDF's Tax Rate
+  Schedules at the row midpoint (all 2,062 rows match). Captions for the 2017 entry screen were read by
+  scripts/build_prior_captions.py (now takes years), with 2017 Schedule C and four Form 1040 captions typed
+  from the PDF. Form 8978 line 6 now also covers 2017. Hand-checked tests in tests/test_prior_years_2017.py.
+  CHANGED TESTS: tests/test_prior_years_2023.py and tests/test_form8978_tax.py used 2017 as the unsupported
+  year; they now use 2016. tests/test_prior_year_screens.py passes the exemption count for 2017.
+- Checklist 1.6, tax year 2016 Form 1040 core (new taxora/prior_years/y2016.py and table_2016.py), the same
+  layout as 2017, every value from the 2016 PDFs; all 2,062 Tax Table rows match the 2016 Tax Rate Schedules.
+  scripts/verify_prior_years_pdftotext.py now also checks 2016 and 2017 (with the exemption amount and
+  thresholds); all eight years 2016-2023 match. Form 8978 line 6 now also covers 2016. Hand-checked tests in
+  tests/test_prior_years_2016.py. CHANGED TESTS: the unsupported year in tests/test_prior_years_2017.py,
+  tests/test_prior_years_2023.py and tests/test_form8978_tax.py is now 2015.
+- Checklist 1.6, tax years 2014 and 2015 Form 1040 core (new taxora/prior_years/y2014.py, y2015.py and their
+  tables): the same layout as 2017; every value read from that year's own PDFs and confirmed by
+  scripts/verify_prior_years_pdftotext.py, and all 2,062 Tax Table rows of each year match its Tax Rate
+  Schedules. Form 8978 line 6 now covers 2014-2025. Hand-checked tests in tests/test_prior_years_2014_2015.py.
+  CHANGED TESTS: the unsupported year in tests/test_prior_years_2017.py, tests/test_prior_years_2023.py and
+  tests/test_form8978_tax.py is now 2013. 2010-2013 differ in layout and rules and are not built.
+- Checklist 1.6, tax year 2013 Form 1040 core (new taxora/prior_years/y2013.py and table_2013.py): lines 7-45
+  as in 2014-2017 and its own lines 46-76 (no premium tax credit lines; line 67 reserved); every value from the
+  2013 PDFs, confirmed by the second reader (which now reads worksheet rows that wrap onto two lines), and all
+  2,062 Tax Table rows match the 2013 Tax Rate Schedules. Form 8978 line 6 covers 2013-2025. Hand-checked tests
+  in tests/test_prior_years_2013.py. CHANGED TESTS: the unsupported year in tests/test_prior_years_2017.py,
+  tests/test_prior_years_2023.py and tests/test_form8978_tax.py is now 2012.
+- Checklist 1.6, tax years 2011 and 2012 Form 1040 core (new taxora/prior_years/y2011.py, y2012.py and their
+  tables): the 2013 line layout (2011 line 67 is the first-time homebuyer credit) with the rules those years
+  had: no exemption phase-out, no 20% capital gain rate (`fifteen_top` None), the 10.4% self-employment social
+  security rate with the 59.6% Schedule SE line 13 deduction (`se["ss_rate"]`, `se["employer_equivalent"]`),
+  and 2011 Schedule C lines 1a-1d (`schedule_c_receipts`). Both table readers now skip a block heading that
+  leads a row's text line (2011). All 2,062 rows of each year match its Tax Rate Schedules, and the second
+  reader confirms 2011-2023. Hand-checked tests in tests/test_prior_years_2011_2012.py. Correction: Form 8978
+  line 6 is limited to 2016-2025, the years the centralized audit regime reaches (26 CFR 301.9100-22), not
+  2013-2025 as two entries above say. CHANGED TESTS: the unsupported year is now 2010 in
+  tests/test_prior_years_2017.py and tests/test_prior_years_2023.py and 2015 in tests/test_form8978_tax.py;
+  tests/test_prior_year_screens.py enters 2011 receipts on line 1b.
+- Checklist 1.6, tax year 2010 Form 1040 core (new taxora/prior_years/y2010.py and table_2010.py): its own lines
+  46-76, the 2012 rules except the 12.4% self-employment rate, Schedule C line 27 for other expenses (new
+  `schedule_c_other_line`), and the standard deduction from the i1040gi worksheet (the 2010 Form 1040 margin
+  prints no amounts; the second reader falls back to that worksheet too). Both table readers now skip a block
+  heading anywhere in a row's text line (2010 has "2,000" between two rows); the 2011-2017 tables rebuilt
+  unchanged. All 2,062 rows match the 2010 Tax Rate Schedules, and the second reader confirms 2010-2023.
+  The Form 1040 core now exists for every year 2010-2025. Hand-checked tests in tests/test_prior_years_2010.py.
+  CHANGED TESTS: the unsupported year in tests/test_prior_years_2017.py and tests/test_prior_years_2023.py is 2009.

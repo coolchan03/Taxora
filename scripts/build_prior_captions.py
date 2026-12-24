@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Read the printed captions of the 2018-2024 entry lines into data/prior_year_captions.json.
 
-Usage: python3 scripts/build_prior_captions.py <folder with the pinned IRS PDFs>
+Usage: python3 scripts/build_prior_captions.py <folder with the pinned IRS PDFs> [YEAR ...]
+With years, only those years are read and the other years in the file are kept.
 
 Needs poppler's pdftotext. Every PDF must match data/irs-2018-2023-pdf-sha256.json or data/irs-2024-pdf-sha256.json. A line whose caption cannot be read
 stops the run: it is then typed from the PDF into TYPED below, never guessed.
@@ -34,6 +35,29 @@ _PART_II = {"9": "Car and truck expenses (see instructions)", "10": "Commissions
             "24b": "Deductible meals (see instructions)", "25": "Utilities", "26": "Wages (less employment credits)",
             "30": "Expenses for business use of your home. Do not report these expenses elsewhere"}
 TYPED = {
+    **{(year, "sc"): {**_PART_II, "24a": "Travel, meals, and entertainment: Travel",
+                      "24b": "Travel, meals, and entertainment: Deductible meals and entertainment (see instructions)"}
+       for year in (2010, 2011, 2012, 2013, 2014, 2015, 2016)},
+    **{(year, "1040"): {"9b": "Qualified dividends", "15a": "IRA distributions", "15b": "IRA distributions: taxable amount",
+                        "24": "Certain business expenses of reservists, performing artists, and fee-basis government "
+                              "officials. Attach Form 2106 or 2106-EZ"} for year in (2013, 2014, 2015)},
+    **{(year, "1040"): {"9b": "Qualified dividends", "15a": "IRA distributions", "15b": "IRA distributions: taxable amount",
+                        "18": "Farm income or (loss). Attach Schedule F", "19": "Unemployment compensation",
+                        "24": "Certain business expenses of reservists, performing artists, and fee-basis government "
+                              "officials. Attach Form 2106 or 2106-EZ"} for year in (2011, 2012)},
+    (2010, "1040"): {"9b": "Qualified dividends", "15a": "IRA distributions", "15b": "IRA distributions: taxable amount",
+                     "18": "Farm income or (loss). Attach Schedule F", "19": "Unemployment compensation",
+                     "24": "Certain business expenses of reservists, performing artists, and fee-basis government "
+                           "officials. Attach Form 2106 or 2106-EZ",
+                     "59": "Form(s) W-2, box 9; Schedule H; Form 5405, line 16"},
+    (2016, "1040"): {"9b": "Qualified dividends", "15a": "IRA distributions", "15b": "IRA distributions: taxable amount",
+                     "24": "Certain business expenses of reservists, performing artists, and fee-basis government "
+                           "officials. Attach Form 2106 or 2106-EZ"},
+    (2017, "sc"): {**_PART_II, "24a": "Travel, meals, and entertainment: Travel",
+                   "24b": "Travel, meals, and entertainment: Deductible meals and entertainment (see instructions)"},
+    (2017, "1040"): {"9b": "Qualified dividends", "15a": "IRA distributions", "15b": "IRA distributions: taxable amount",
+                     "24": "Certain business expenses of reservists, performing artists, and fee-basis government "
+                           "officials. Attach Form 2106 or 2106-EZ"},
     **{(year, "sc"): _PART_II for year in range(2018, 2023)},
     (2023, "sc"): {**_PART_II, "27b": "Energy efficient commercial bldgs deduction (attach Form 7205)"},
     (2018, "s3"): {"54": "Other credits from Form: a 3800 b 8801 c"},
@@ -95,11 +119,11 @@ def captions(text):
     return {k: re.sub(r"\s+", " ", v).strip().removesuffix(" " + k) for k, v in out.items()}
 
 
-def main(folder):
-    pins = {f["file"]: f["sha256"] for span in ("2018-2023", "2024")
+def main(folder, *years):
+    pins = {f["file"]: f["sha256"] for span in ("2010-2017", "2018-2023", "2024")
             for f in json.loads((ROOT / f"data/irs-{span}-pdf-sha256.json").read_text())["files"]}
-    result, missing = {}, []
-    for year in (*engine.YEARS, 2024):
+    result, missing = (json.loads(OUT.read_text(encoding="utf-8")) if years else {}), []
+    for year in (tuple(int(y) for y in years) or (*engine.YEARS, 2024)):
         result[str(year)] = {}
         for form, lines in screens.entry_lines(year).items():
             name = f"f{form if form.startswith('1040') else '1040' + form}--{year}.pdf"
@@ -120,4 +144,4 @@ def main(folder):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], *sys.argv[2:])

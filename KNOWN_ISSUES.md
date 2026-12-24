@@ -680,12 +680,18 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     (g) Form 8978 line 17 interest runs to the payment date the caller gives; a section 6603
     deposit isn't figured;
     (g2) Form 8978 lines 6 and 7 (added 2026-12-24, `taxora/form8978_tax.py`): line 6 is figured
-    from line 5 only for an individual's 2018-2025 calendar year (Tax Table, Tax Computation
-    Worksheet or QDCGT worksheet; 2018-2023 from `prior_years.engine`) and a corporation's 21% rate for years ending on or after
+    from line 5 only for an individual's 2016-2025 calendar year (the centralized audit regime reaches no earlier year) (Tax Table, Tax Computation
+    Worksheet or QDCGT worksheet; 2016-2023 from `prior_years.engine`) and a corporation's 21% rate for years ending on or after
     December 31, 2018; line 7 only from Form 6251 (2024 or 2025). Fiscal-year
-    individuals, Form 6251 for 2018-2023, the Schedule D Tax Worksheet, Forms 8615, 8814 and 4972, trusts and Form 4626 stay
+    individuals, Form 6251 for 2016-2023, the Schedule D Tax Worksheet, Forms 8615, 8814 and 4972, trusts and Form 4626 stay
     reviewed amounts with their statement. *How to fix:* add those years' tax tables and rules
     to `year_rules` and `individual_regular_tax`;
+    (g3) Form 8978 line 14 on the 2025 Form 1040 (`form1040_from_data(form8978=...)`): the Schedule 2
+    line 17z worksheet counts every Part II line except 4, 7, 9, 11-13, 17k-17m and 17z as a chapter 1
+    tax, as the worksheet's footnote lists them; line 8 can hold chapter 43 excise taxes (Form 5329
+    Parts III-IX), which the preparer must take out by hand. A chapter 1 tax on line 17z is entered as
+    `chapter1_on_line17z`. Penalties and interest (Form 8978 lines 16 and 18) are paid with the return,
+    not entered on it. 2025 only;
     (h) Schedule K-2/K-3 Parts VII-XI (added later on 2026-12-24): Part VII Section 2 only (the
     Section 1 identification and election entries are carried as given); Part VIII K-3 shares split
     column (ii) only and carry columns (iii) and (iv) by unit; Part IX Worksheet A isn't built, so
@@ -1347,16 +1353,27 @@ V1-GASCH3. **Georgia Schedule 3 (Form 500) part-year/nonresident built** (`taxor
 V1-PRINT3. **Print gaps closed in pass 3:** Form 1120-S page 3 Schedule K lines 14a/14b boxes print from the computed K-2/K-3 exception result; Form 1065 page 1 header takes an optional print-only `header_print` keyword (2025: tax-year dates, split address, item K initial/final boxes, direct deposit). Still open: the Form 1065 return input dict `q` and the CLI do not carry `header_print`, so the reviewed return path cannot set those fields yet; general partner/preparer signatures and dates stay blank; the other item K boxes have no mapped key; Schedule B-1/B-2 templates; Schedule B 4a/4b rows past four have no statement page; print set duplex ordering and page numbers (D5); Form 1040 official page layout (D6).
 V1-REFUSE3. **Refusal pass 3** converted 247 plain `ValueError` sites in `__main__.py`, `hoa_pdf.py`, `form1041_return.py`, `form1065_chain.py`, `form1065_schedules.py`, `hoa_3800.py` and `form1120s_chain.py` to `diagnostics.refuse`. Audit: 4,930 sites, 721 structured, 1,918 plain ValueError, 2,291 other custom errors; 221 modules with plain refusals only. Next top plain modules: `state_ga_form500.py` 34, `hoa_form8611.py` 25, `k1_print.py` 25, `storage.py` 24, `ui_session.py` 24, `form1065_other_pass_through.py` 22, `form4136_vendor.py` 22, `state_al_form40.py` 22. The 2,291 custom `*Error` raises are a separate list, not yet converted.
 
-## 2026 form revisions used for tax year 2025 (UNVERIFIED FOR 2025)
+## Forms 8867, 5472, 8858, 8938 for tax year 2025 (resolved 2026-12-24)
 
-Owner decision: no 2025 revision of these forms is published by the IRS. For tax year 2025 they use the 2026 revision copies in `references/federal/irs/2026-reference` (sha256 matches the pins in `data/irs-v1-sources-sha256.json`, `usable_for_2025` false). Every output that uses one shows the header "2026 form revision used for tax year 2025 - unverified" and the coverage registry records it as partial. Do not file a 2025 return that uses these forms until each is checked against the 2025 revision (or the owner confirms the 2026 layout is the same for 2025).
+Earlier owner decision: while no 2025 revision was known, tax year 2025 used the 2026 revision copies
+with a "2026 form revision used for tax year 2025 - unverified" warning. Checked 2026-12-24 against
+irs.gov/pub/irs-prior: each form has an earlier continuous-use revision that the IRS used for 2025 returns
+(the next revision of each is dated November or December 2026), pinned in
+`data/irs-continuous-use-2025-pdf-sha256.json`:
 
-- **Form 8867** (paid preparer due diligence, earned income credit). Used by the 2025 Form 1040 EIC path when the credit is nonzero (`trace["unverified_forms"]`). No 8867 PDF is printed yet.
-- **Form 5472** (25% foreign-owned corporation). Used by Form 1120 Schedule K question 7 when the count is above zero (`schedule_k["unverified_forms"]`). No 5472 PDF is printed yet.
-- **Form 8858** (foreign disregarded entities and branches). Used by Form 1065 Schedule B line 13a when the count is above zero (model `unverified_forms`, preview header). No PDF is printed yet.
-- **Form 8938** (specified foreign financial assets). Used by Form 1065 Schedule B line 20 when Yes (model `unverified_forms`, preview header). No PDF is printed yet. The Form 1040 path has no foreign-asset input, so it does not use 8938 today.
+- **Form 8867** (Rev. November 2024) with its instructions (Rev. November 2025), which cover 2025 returns;
+  no November 2025 form was issued.
+- **Form 5472** (Rev. December 2023) with its instructions (Rev. December 2024): "Use with December 2023
+  revision of Form 5472".
+- **Form 8858** (Rev. December 2024) with its instructions (Rev. December 2024): "Use with the December
+  2024 revision of Form 8858".
+- **Form 8938** (Rev. November 2021) with its instructions (Rev. November 2021).
 
-Open for each: compare the 2026 layout and line numbers with the 2025 instructions and fix any differences; add the printed PDF with a field map only after that check.
+Taxora computes nothing inside these forms; the 2025 returns only count or flag them (Form 1040 EIC, Form
+1120 Schedule K question 7, Form 1065 Schedule B lines 13a and 20), so the warning is no longer shown and
+the coverage registry names the 2025 revision. Still open: no PDF of any of the four is printed and no
+field map exists (a print item); the Form 1040 path has no foreign-asset input for Form 8938. *How to fix
+if the owner prefers the old behavior:* put the forms back in `unsupported_forms.UNVERIFIED_2025`.
 
 ## 2026-12-22 Schedule 1 line 15 single-source guard
 - **Income chain Schedule SE join (new guard).** `taxora/individual_income.py` takes a reviewed Schedule SE result (`schedule_se`, `se_owner`) and makes its line 13 the only source of Schedule 1 line 15. Refused: a hand-entered line 15 (any route) and self-employment activity rows for the same person (double entry). Still open: the `individual_workpapers.py` dispatcher and `form1040_from_data` do not pass the SE result to the income chain, so a return built through them still uses payroll-derived line 15 until the caller joins it. Close by passing `schedule_se` and `se_owner` through those paths with a dispatcher digest pin and tests.
@@ -1542,7 +1559,10 @@ Y26-PINS. **Four files were wrongly pinned as 2026 and are now removed from the 
 
 Y26-CALC. **Built from pinned 2026 forms and instructions:** Forms 2441, 461, 4835, 4970, 5329 (with the Trump account Parts X and XI), 8582, 8801, 8829, 8839, 8941, and Schedules B, C, E (Part I) and F. Schedule C also feeds the 2026 return. Forms 4835, 4970 and 5329 have no separate 2026 instructions pinned; the form face was used. *Open:* no screens or print maps, no 2026 Schedule 2 or 3 entries, no second review. *Next:* write a 2026 Schedule 2 and 3 total (new Schedule 2 line numbers: 5 and 18 for Form 5329, 6 for Form 8960, 11 and 17b for Form 8959, 16a and 16b for Forms 4137 and 8919, 17a for Schedule H, 17c for uncollected tax on tips; Schedule 3 line 5b is reserved and 13e is new), then replace the two refusals in `form1040_from_data.py` step 6 and give Schedule 8812 line 22 its 2026 sources (Schedule 1 line 15, Schedule 2 lines 16c and 17c).
 
-## Tax years 2018-2023: Form 1040 core only (2026-12-22)
+## Tax years 2010-2023: Form 1040 core only (2026-12-22; 2010-2017 added 2026-12-24)
+
+2010-2017 (added 2026-12-24, `y2010.py` to `taxora/prior_years/y2017.py`, `table_2010.py` to `table_2017.py`, pins in `data/irs-2010-2017-pdf-sha256.json`): these years have no numbered schedules, so every line is on Form 1040; line 42 exemptions use the Deduction for Exemptions Worksheet (`form1040(2017, ..., exemptions=N)`); a 2017 itemized deduction is Schedule A line 29 after the overall limitation, entered by the caller (the limitation worksheet is not built). Each Tax Table was read with pdftotext and every row checked against the same PDF's Tax Rate Schedules at the row midpoint (`scripts/build_early_tax_tables.py`). 2011-2013 have their own lines 46-76 (no premium tax credit lines); 2011 and 2012 have no exemption phase-out, no 20% capital gain rate and the 10.4% self-employment social security rate (Schedule SE line 13 = 59.6% of line 10 plus half of line 11), and 2011 Schedule C has lines 1a-1d. 2010 has the same rules as 2012 except the 12.4% self-employment rate, its own lines 46-76 (making work pay credit, first-time homebuyer credit, line 59 additional taxes) and Schedule C line 27; its standard deduction amounts come from the i1040gi worksheet (the 2010 Form 1040 margin prints none), and a return that must use Schedule L (net disaster loss) is not covered. Not built for 2010-2017 either: everything listed below for 2018-2023, and Forms 1040A/1040EZ. Years before 2010 are out of scope (checklist 1.6 runs from 2010).
+
 
 `taxora/prior_years/` calculates Form 1040, Schedules 1-3 (1-5 for 2018), B, C, SE, the standard deduction and the tax (Tax Table, computation worksheet, qualified dividend worksheet) from each year's own IRS PDFs (`data/irs-2018-2023-pdf-sha256.json`). Not built for these years: coverage-registry rows (lookup still says unsupported), print maps, screens, `form1040_from_data`, Schedule D Tax Worksheet, Forms 8615, 6251, 8960, 8995, EIC, child and other credits, Schedule 8812, Schedule 1 worksheets (IRA, student loan, self-employment retirement and health), Schedule SE Part III (2020 deferral), farm and business forms beyond Schedule C, amended returns, and all business, niche and state returns. Those amounts are caller-reviewed entries. Law changes made after a year's instructions were printed are not applied: the 2020 unemployment exclusion (the engine stops until it is confirmed) and any retroactive change needs review. The figures have not been checked by a second person. *Closes when:* the missing forms are built and a person has compared worked returns.
 ## Niche corporate and entity forms (2025, 2026-12-22)

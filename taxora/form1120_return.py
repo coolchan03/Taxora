@@ -179,7 +179,7 @@ def _schedule_k(q, out, tax_year=2025):
     """Schedule K questions 1-12 and 14-31 tied to the return (taxora/form1120_schedule_k.py)."""
     result = _schedule_k_compute(q, out)
     seven = result["answers"].get("7") if type(result) is dict else None
-    if tax_year == 2025 and seven and seven.get("forms_5472"):
+    if unsupported_forms.is_unverified_2025(tax_year, "5472") and seven and seven.get("forms_5472"):
         result["unverified_forms"] = [unsupported_forms.warning("5472", "Schedule K question 7")]
     return result
 

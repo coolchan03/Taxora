@@ -50,7 +50,8 @@ Every state package is switched off and no line rules have had a second review.
 - Print maps for 1065-X, 1045, 1139, 4136, 8810, 1118.
 - Spreadsheet entry: use W-2 box 12, state and local boxes; calculate K-1 and rental loss limits; real property,
   disposals and section 179 in depreciation.
-- Forms 8867, 5472, 8858, 8938 use 2026 copies, by your direction, until 2025 revisions exist.
+- Forms 8867, 5472, 8858, 8938: done 2026-12-24, the continuous-use revisions in force for 2025 were found and pinned
+  (KNOWN_ISSUES); no PDF of them is printed yet.
 - Historical rule years still need checking against each year's official forms.
 
 ## 4. Federal 2026

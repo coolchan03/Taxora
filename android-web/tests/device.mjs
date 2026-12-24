@@ -127,8 +127,13 @@ async function createClient(page) {
   // waiting longer each time for the keyboard to come up.
   // From the second try the field is also tapped through adb at its place on the screen, since a page click can
   // leave the WebView itself without Android's input focus, and then the typed text goes nowhere.
+  // A system dialog (such as "System UI isn't responding" on a slow emulator) can hold Android's focus, so the
+  // typed keys never reach the app: close such dialogs before each later try, and say where focus was if all fail.
   let typed = "";
-  for (let attempt = 0; attempt < 4 && typed !== "C-100"; attempt++) {
+  for (let attempt = 0; attempt < 5 && typed !== "C-100"; attempt++) {
+    if (attempt) {
+      try { shell("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS"); } catch { /* not allowed here */ }
+    }
     await page.click("[name=number]");
     if (attempt) await tapField(page, "[name=number]");
     await sleep(1500 + 1500 * attempt);
@@ -137,6 +142,13 @@ async function createClient(page) {
     for (let i = 0; i < 10 && (typed = await page.inputValue("[name=number]")) !== "C-100"; i++) await sleep(500);
   }
   shot("keyboard-open");
+  if (typed !== "C-100") {
+    const grep = (out, re) => out.split("\n").filter((l) => re.test(l)).map((l) => l.trim()).join(" | ");
+    console.log("keyboard typing did not reach the field; window focus:",
+      grep(shell("dumpsys window windows"), /mCurrentFocus|mFocusedApp/),
+      "; input method:", grep(shell("dumpsys input_method"), /mServedView|mInputShown|mCurId/),
+      "; page focus:", await page.evaluate(() => document.activeElement && document.activeElement.name));
+  }
   assert.equal(typed, "C-100");
   shell("input keyevent 111");
   await page.fill("[name=code]", "PRAC");
