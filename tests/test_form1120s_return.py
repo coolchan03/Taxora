@@ -647,6 +647,6 @@ class Year2024Refuses2025Inputs(unittest.TestCase):
     def test_2025_pinned_inputs_are_refused_for_2024(self):
         q = ats5()
         q.pop("k2k3", None)
-        q["form_4255"] = {}
-        with self.assertRaisesRegex(Exception, "2025-pinned inputs: form_4255"):
+        q["form_4136"] = {}
+        with self.assertRaisesRegex(Exception, "2025-pinned inputs: form_4136"):
             build(q, tax_year=2024)

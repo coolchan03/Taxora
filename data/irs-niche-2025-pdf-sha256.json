@@ -582,6 +582,20 @@
    "revision": "Rev. November 2018",
    "bytes": 80511,
    "sha256": "63c8fa382e540342c476830d30860d4f17cc7396e574654611d990e51fd86458"
+  },
+  {
+   "file": "f4255--rev12-2024.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f4255--2024.pdf",
+   "revision": "Rev. December 2024",
+   "bytes": 182984,
+   "sha256": "d0652e0e0ba14762ea09d42fab7b988bb8630ce9d478244cba3cd88d6d4e283d"
+  },
+  {
+   "file": "i4255--rev12-2024.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i4255--2024.pdf",
+   "revision": "Rev. December 2024",
+   "bytes": 209923,
+   "sha256": "b7ab913c399ce8abd7702abcd090796b7e9abae3f4854bc138fffb34e52182c6"
   }
  ]
 }

@@ -2230,3 +2230,6 @@ Where to pick up:
   f8866--rev11-2018.pdf); same Part II / pass-through arithmetic as Rev. December 2025, so both returns take them for
   2024 and label the source. Tests: 2024 cases in test_form8697_smim and test_form8866_passthrough (one on the 1120-S
   line 23c with ats5_2024). Changed test: test_2025_pinned_inputs_are_refused_for_2024 (1065) now uses form_8990.
+- Form 4255 for 2024: Rev. December 2024 (pinned as f4255--rev12-2024.pdf and i4255--rev12-2024.pdf); part_ii takes
+  tax_year 2024 (no printed totals lines 18-20) and the 1120-S return passes its year. i4255 (2024) Examples 1-3
+  reproduced (Examples2024). The 1120-S 2024 refusal test now uses form_4136.

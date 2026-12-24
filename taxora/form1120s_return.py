@@ -138,7 +138,7 @@ def build(q, *, tax_year=2025):
         # Form 8996 (Rev. December 2021) are the revisions for 2024 as well, so they aren't in this list.
         blocked = sorted(set(q) & {"form_8990",
                                    "form3800_part3", "form_4136", "form_2220",
-                                   "form_4255", "amt_depreciation_assets"})
+                                   "amt_depreciation_assets"})
         if blocked:
             raise guided("Form 1120-S", "tax year",
                 "Tax year 2024 does not support these 2025-pinned inputs: " + ", ".join(blocked)
@@ -278,7 +278,7 @@ def build(q, *, tax_year=2025):
                 "credits_from_years_before_s_corporation true: only recapture of credits allowed before the S "
                 "election is the corporation's tax (i1120s, line 23c).", "Give the Form 4255 Part II properties for "
                 "credits from C corporation years; report other recapture information to the shareholders.")
-        recapture = form4255_part2(g["properties"])
+        recapture = form4255_part2(g["properties"], tax_year=tax_year)
         joined23c = (joined23c or ZERO) + recapture["20"]
 
     def run_page(inputs):
