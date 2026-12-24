@@ -1,5 +1,5 @@
 {
-  "note": "Arizona DOR 2025 Form 140 sources fetched 2026-12-22.",
+  "note": "Arizona DOR 2025 Form 140 sources fetched 2026-12-22. Form 141AZ 2025 form and instructions fetched 2026-12-24.",
   "files": [
     {
       "file": "FORMS_INDIVIDUAL_2025_140_f.pdf",
@@ -102,6 +102,18 @@
       "url": "https://azdor.gov/sites/default/files/document/FORMS_PARTNERSHIP_2025_165_i.pdf",
       "bytes": 1553205,
       "sha256": "80c39ec7b63acb5de9d14b4a36b3725f397018995d7c853288f41145e3f2d263"
+    },
+    {
+      "file": "FORMS_FIDUCIARY_2025_141AZ_f.pdf",
+      "url": "https://azdor.gov/sites/default/files/document/FORMS_FIDUCIARY_2025_141AZ_f.pdf",
+      "bytes": 1003529,
+      "sha256": "15499ded1fae32591463c8171d30100b6497c9885d34029d398dfc10b267efe1"
+    },
+    {
+      "file": "FORMS_FIDUCIARY_2025_141AZ_i.pdf",
+      "url": "https://azdor.gov/sites/default/files/document/FORMS_FIDUCIARY_2025_141AZ_i.pdf",
+      "bytes": 1425004,
+      "sha256": "1a3007ee2a0686a695a6bde3582e9512cb987538dd64491cf04f5218becddeda"
     }
   ]
 }
