@@ -2,7 +2,7 @@
 
 Official form with instructions, hash-pinned in data/mo-2025-sources-sha256.json. The tax chart is the one of Form MO-1040.
 Entered: Form MO-CR credit, Form MO-TC credits, other taxes, interest and additions to tax. A nonresident estate or trust enters the
-Missouri taxable income of its Form MO-NRF, which is not calculated here.
+Missouri taxable income of its Form MO-NRF, or gives the form's amounts as monrf (state_mo_monrf) to have it figured.
 """
 from decimal import Decimal
 
@@ -19,8 +19,8 @@ FORM = "Form MO-1041"
        "16 credits form motc; 17 payments; 21 interest; 22 additions to tax; a1 state and local income taxes; a2 kansas city and st louis taxes; "
        "a4 other states bond interest; a5 expenses of that interest; a7 other additions; a8 food pantry contributions; a9 nonresident property tax; "
        "a11 exempt federal interest; a12 expenses of that federal interest; a14 state refund included; a15 other subtractions; a16 depreciation adjustment; "
-       "a17 agriculture disaster relief; p5 distributable net income", nonresident=False, beneficiary_percents="", charitable_percent="0")
-def compute(l, nonresident, beneficiary_percents, charitable_percent):
+       "a17 agriculture disaster relief; p5 distributable net income", nonresident=False, beneficiary_percents="", charitable_percent="0", monrf=None)
+def compute(l, nonresident, beneficiary_percents, charitable_percent, monrf):
     """beneficiary_percents lists up to four shares of distributable net income, such as 40, 25; the rest belongs to the estate or trust."""
     require_state_package("MO")
     try:
@@ -30,7 +30,16 @@ def compute(l, nonresident, beneficiary_percents, charitable_percent):
         raise ValueError(f"{FORM}: enter percents as numbers, such as 40, 25.") from None
     if len(shares) > 4 or any(not s.is_finite() or s < 0 for s in [*shares, charity]) or sum(shares, charity) > 100:
         raise ValueError(f"{FORM}: enter up to four beneficiary percents that total 100 or less with the charitable share.")
+    nrf = monrf
     monrf = l.pop("m10")
+    if nrf is not None:
+        from taxora.state_mo_monrf import compute_monrf
+        given = dict(nrf)
+        if not nonresident or monrf or {"percents", "charitable_percent"} & set(given):
+            raise ValueError(f"{FORM}: Form MO-NRF is figured for a nonresident estate or trust, with the beneficiary percents of "
+                             "this form and no typed line 10.")
+        l["monrf"] = compute_monrf(percents=shares, charitable_percent=str(charity), **given)
+        monrf = l["monrf"]["P5_9"]
     if nonresident:
         if any(l[n] for n in ("1", "t7", "3", "4", "9", "12")):
             raise ValueError(f"{FORM}: a nonresident estate or trust leaves lines 1 to 9 and 12 blank and uses Form MO-NRF.")
