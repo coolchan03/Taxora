@@ -120,6 +120,7 @@ from taxora.eic_2026 import earned_income_credit as eic_2026_credit
 from taxora.schedule_eic_2025 import eic_with_schedule
 from taxora.schedule_eic_2026 import eic_with_schedule as eic_with_schedule_2026
 from taxora.form8962_ptc import ptc as form8962_ptc
+from taxora.form8815_2025 import form8815, line6_worksheet as form8815_line6
 from taxora.form1116_foreign_tax_credit import (category_credit as form1116_category, line18_worksheet as form1116_line18,
                                                 lump_sum_credit as form1116_lump_sum, summary as form1116_summary,
                                                 amt_line18_worksheet as form1116_amt_line18)
@@ -163,7 +164,54 @@ def _keys(name, given, allowed):
     return dict(given or {})
 
 
-def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None, schedule_a=None, schedule1=None,
+def form1040_from_data(*, savings_bond_exclusion=None, **kw):
+    """Form 1040 from entered data (see _form1040_from_data). savings_bond_exclusion: Form 8815 (2025) entries
+    (qualified_expenses_line2, nontaxable_benefits_line3, proceeds_line5, and interest_line6 or line6_worksheet, plus
+    magi_additions for Form 4563 line 15, the employer adoption benefit exclusion and the Puerto Rico exclusion, and
+    reviewed). Line 2b is then entered as Schedule B line 2 (all taxable interest, the bond interest included); the return
+    is figured once to get modified AGI by the Line 9 Worksheet (its AGI plus Schedule 1 line 21 plus Form 2555 lines 45
+    and 50 plus magi_additions), and again with line 2b less Form 8815 line 14 (Schedule B line 3)."""
+    if savings_bond_exclusion is None:
+        return _form1040_from_data(**kw)
+    sb = savings_bond_exclusion
+    _need(kw.get("tax_year", 2025) == 2025, "Form 8815 is built for 2025 only.")
+    _need(type(sb) is dict and set(sb) <= {"qualified_expenses_line2", "nontaxable_benefits_line3", "proceeds_line5",
+                                          "interest_line6", "line6_worksheet", "magi_additions", "reviewed"}
+          and ("interest_line6" in sb) != ("line6_worksheet" in sb),
+          "savings_bond_exclusion takes qualified_expenses_line2, nontaxable_benefits_line3, proceeds_line5, "
+          "interest_line6 or line6_worksheet (not both), magi_additions and reviewed.")
+    _need(not (kw.get("premium_tax_credit") or {}).get("pub974_line17"),
+          "Form 8815 with the Pub. 974 self-employed health insurance method isn't built; refused.")
+    first = _form1040_from_data(**kw)
+    s1l = first["trace"]["schedule1"]["lines"]
+    f2555 = kw.get("foreign_earned") or ()
+    magi = (_c(first["form1040"]["11a"], True) + _c(s1l.get("21", "0"))
+            + sum(_c(str(r["45"])) + _c(str(r["50"])) for r in f2555) + _c(sb.get("magi_additions", "0")))
+    try:
+        line6 = sb.get("interest_line6")
+        ws6 = None
+        if line6 is None:
+            _need(type(sb["line6_worksheet"]) is dict, "line6_worksheet must be a mapping.")
+            ws6 = form8815_line6(proceeds_line5=sb["proceeds_line5"], **sb["line6_worksheet"])
+            line6 = str(ws6["8"])
+        f8815 = form8815(filing_status=kw["filing_status"], qualified_expenses_line2=sb["qualified_expenses_line2"],
+                         nontaxable_benefits_line3=sb.get("nontaxable_benefits_line3", "0"),
+                         proceeds_line5=sb["proceeds_line5"], interest_line6=line6, modified_agi_line9=usd(magi),
+                         reviewed=sb.get("reviewed") is True)
+    except (KeyError, ValueError) as exc:
+        raise FromDataError(f"Form 8815: {exc}") from None
+    excl = _c(str(f8815["14"]))
+    lines = dict(kw["lines"])
+    line2 = _c(str(lines.get("2b", "0")))
+    _need(excl <= line2, "Form 8815 line 14 is more than line 2b (Schedule B line 2); enter all taxable interest on 2b.")
+    lines["2b"] = usd(line2 - excl)
+    out = _form1040_from_data(**dict(kw, lines=lines))
+    out["trace"]["form8815"] = dict(f8815, line6_worksheet=ws6, schedule_b={"2": usd(line2), "3": usd(excl),
+                                                                         "4": usd(line2 - excl)})
+    return out
+
+
+def _form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None, schedule_a=None, schedule1=None,
                        schedule2=None, schedule3=None, capital=None, hsa=(), qbi=None, amt=None,
                        education=None, child_credits=None, eic=None, overrides=None, schedule_c=None,
                        schedule_se=None, schedule3a=None, elderly_disabled=None, household=None,

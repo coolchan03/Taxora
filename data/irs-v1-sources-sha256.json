@@ -648,6 +648,15 @@
    "bytes": 1861233,
    "sha256": "e17265a7ff82e0b2541dbf7bd90797bdaa1eb5678c3d23d059f42939274f0845",
    "usable_for_2025": true
+  },
+  {
+   "file": "f8815--2025.pdf",
+   "name": "f8815",
+   "source": "irs-prior",
+   "revision": "2025",
+   "bytes": 101021,
+   "sha256": "940b6af53a031f8456911774cd562c603420bae9030d73d226bbf56e40105844",
+   "usable_for_2025": true
   }
  ]
 }
