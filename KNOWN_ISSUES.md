@@ -184,10 +184,15 @@ from that text with tests.
     2026-12-24 the return takes an optional reviewed Form 4797 Part III workpaper
     (`form4797_part3`, filer partnership): its lines 31 and 32 feed Form 4797 lines 13 and 6, and
     line 9c must be at least the unrecaptured section 1250 gain Part III figures for business
-    assets (smaller of line 22 or 24 less line 26g, per property with a Part I entry). Still open:
-    line 9b (collectibles, which Schedule D's box totals don't identify) and the 9c amounts from
-    installment sales, other partnerships, estates, trusts, REITs and RICs (entered). *Closes
-    when:* collectibles are carried by transaction, with tests.
+    assets (smaller of line 22 or 24 less line 26g, per property with a Part I entry). Since
+    2026-12-24 Schedule D (Form 1065) and Schedule D (Form 1120-S) take an optional reviewed
+    `collectibles` list (the collectible transactions inside the long-term Form 8949 totals, the
+    collectibles parts of lines 8a, 13 and 14, and Regulations 1.1(h)-1 look-through gain), which
+    figures line 9b (1065) or 8b (1120-S); the 1065 partners' entered 9b shares must add up to it
+    and the 1120-S allocation's line 8b must equal it. Still open: the 9c amounts from installment
+    sales, other partnerships, estates, trusts, REITs and RICs (entered), and collectibles from Forms
+    4684, 6252, 6781 and 8824 (enter them in the line they reach). *Closes when:* those are carried
+    from their own forms, with tests.
 21. **K-1 item M Yes, item N not zero, and item K3 checked** leave the return open: the
     built-in gain statement, section 704(c) reporting in the return path and box 20 code X are
     not wired in.

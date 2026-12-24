@@ -462,6 +462,11 @@ def build(q, *, tax_year=2025):
                     f"Schedule K line {line} ({k[line]}) does not equal the portfolio part of Schedule D "
                     f"line {'7' if line == '7' else '15'} ({schedule_d['schedule_k'][line]}).",
                     f"Make the allocation's line {line} equal Schedule D, or correct the non-portfolio part.")
+        if schedule_d["collectibles"] is not None and schedule_d["collectibles"]["line_8b"] != k["8b"]:
+            raise guided("Schedule K (Form 1120-S)", "8b",
+                f"Schedule K line 8b ({k['8b']}) does not equal the collectibles (28%) gain (loss) figured from "
+                f"Schedule D ({schedule_d['collectibles']['line_8b']}).",
+                "Make the allocation's line 8b equal the Schedule D collectibles, or correct the collectibles list.")
         code_s = schedule_d["schedule_k"]["10_code_S"]
         if code_s != ZERO and coded.get("10", {}).get("S", ZERO) != code_s:
             raise guided("Schedule K (Form 1120-S)", "10",

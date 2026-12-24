@@ -1318,6 +1318,18 @@ def build(q, *, tax_year=2025):
                               "capital in K-1 Parts I and II are not checked against it.")
 
     attachments = _attachments(q, sched_b)
+    collectibles = (attachments.get("schedule_d") or {}).get("collectibles")
+    if collectibles is not None:
+        figured_9b = Decimal(collectibles["line_9b"])
+        entered_9b = sum((gain_given[p]["9b"] for p in gain_given), ZERO) if gain_given is not None else None
+        if entered_9b is not None and entered_9b != figured_9b:
+            raise guided("Schedule K (Form 1065)", "9b",
+                f"Line 9b entered as {entered_9b} doesn't match {figured_9b}, the collectibles gain (loss) "
+                "figured from Schedule D (Form 1065).",
+                "Correct the partners' capital_gain_detail 9b amounts or the Schedule D collectibles so they agree.")
+        if entered_9b is None and figured_9b != ZERO:
+            open_items.append(f"Schedule K line 9b (collectibles (28%) gain) is {figured_9b} from Schedule D; "
+                              "enter each partner's share (K-1 box 9b) in capital_gain_detail.")
     package = assemble(header=head, page1=page1, schedule_b=sched_b, k1s=k1s, schedule_k=k_model,
                        net_income_analysis=net_income, schedule_l=sched_l, schedule_m1=sched_m1,
                        schedule_m2=sched_m2, schedule_m3=sched_m3, tax_year=tax_year, **attachments)
