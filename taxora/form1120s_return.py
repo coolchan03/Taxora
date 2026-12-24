@@ -136,11 +136,9 @@ def build(q, *, tax_year=2025):
         # These inputs follow 2025 forms, instructions or revisions and haven't been checked against 2024's.
         # Schedule M-3 (Form 1120-S) and Form 8916-A (Rev. December 2019 and Rev. November 2019) and
         # Form 8996 (Rev. December 2021) are the revisions for 2024 as well, so they aren't in this list.
-        blocked = sorted(set(q) & {"form_4136", "form_2220"})
-        if blocked:
-            raise guided("Form 1120-S", "tax year",
-                "Tax year 2024 does not support these 2025-pinned inputs: " + ", ".join(blocked)
-                + ". Leave them out of a 2024 return.", f"Remove {', '.join(blocked)} from the 2024 return input.")
+        # Form 2220 (2024) has the 2025 lines with 2024 dates and rates (taxora.form2220, compared 2026-12-24);
+        # Form 4136 (2024) is figured by taxora.form4136_2024. No 2024 input is refused here now.
+        pass
     if type(q) is not dict or not ROOT <= set(q) or set(q) - ROOT - OPTIONAL:
         raise guided("Form 1120-S", "return input",
             f"The Form 1120-S return input needs exactly: {', '.join(sorted(ROOT))} "
@@ -571,7 +569,13 @@ def build(q, *, tax_year=2025):
         # Line 24c: "Credit for federal tax paid on fuels (attach Form 4136)" (2025 Form 1120-S).
         from taxora.form4136 import compute as form4136
         try:
-            fuel, _ = form4136(q["form_4136"])
+            if tax_year == 2024:
+                # Line 24c on the 2024 Form 1120-S too (Form 4136 (2024) line 17); the 2024 Form 4136 has
+                # its own layout, figured by taxora.form4136_2024.
+                from taxora.form4136_2024 import compute as form4136_2024
+                fuel = form4136_2024(q["form_4136"])
+            else:
+                fuel, _ = form4136(q["form_4136"])
         except ValueError as exc:
             raise guided("Form 4136", "17", f"Form 4136: {exc}", "Correct the form_4136 input named in the message.") from None
         if money(page1_inputs["fuel_credit"]) != fuel["total"]:
@@ -600,7 +604,8 @@ def build(q, *, tax_year=2025):
                                 large_corporation=False,
                                 s_corporation={"built_in_gains_tax": f"{page1['23b']:.2f}",
                                                "excess_net_passive_income_tax": f"{page1['23a']:.2f}",
-                                               "investment_credit_recapture_tax": f"{ic_recapture:.2f}"}))
+                                               "investment_credit_recapture_tax": f"{ic_recapture:.2f}"}),
+                           tax_year=tax_year)
         except Form2220Error as exc:
             raise guided("Form 2220", "Parts I-IV", f"Form 2220: {exc}", "Correct the form_2220 input named in the message.") from None
         if page1["25"] != est["penalty"]:

@@ -644,9 +644,14 @@ class Year2024Refuses2025Inputs(unittest.TestCase):
         self.assertTrue(any("2024 Schedules K-2 and K-3 (Form 1120-S)" in i for i in r["open_items"]))
         self.assertFalse(r["k2k3"]["small_corporation_exception"])
 
-    def test_2025_pinned_inputs_are_refused_for_2024(self):
-        q = ats5()
-        q.pop("k2k3", None)
-        q["form_4136"] = {}
-        with self.assertRaisesRegex(Exception, "2025-pinned inputs: form_4136"):
+    def test_2024_form_4136_line_24c(self):
+        # Form 4136 (2024) line 3a: 1,000 gallons of undyed diesel, off-highway business use (type 2),
+        # x $.243 = 243.00, which goes on 2024 Form 1120-S line 24c.
+        q = ats5_2024()
+        q["form_4136"] = {"reviewed": True, "rows": [{"row": "3a", "gallons": "1000", "use_type": "2"}]}
+        q["page1"]["fuel_credit"] = "243.00"
+        r = build(q, tax_year=2024)
+        self.assertEqual(r["form_4136"]["17"], Decimal("243.00"))
+        q["page1"]["fuel_credit"] = "0"
+        with self.assertRaisesRegex(Exception, "24c"):
             build(q, tax_year=2024)
