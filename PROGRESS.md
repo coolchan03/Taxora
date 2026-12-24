@@ -2174,3 +2174,4 @@ Where to pick up:
 - Schedules K-2/K-3 (Form 8865) Part I check boxes 1-12 (`k2k3.part_i_8865`, joined to `form8865_schedules.k2_parts` as part1); box 7 reserved, box 12 other international items.
 - Form 1065 line 16a: "Form 4562 not required" can be backed by the 2025 i4562 Who Must File answers (`depreciation.who_must_file`); any yes refuses.
 - Form 1065 line 21: items may carry a kind from the 2025 i1065 line 21 list; barred kinds are refused with the instruction's direction (`tests/test_form1065_other_deductions.py`).
+- Form 4255 (Rev. December 2025) Part II recapture (Sections B-D, lines 18-20) and Part III emissions tier recapture (`taxora/form4255.py`, i4255 Examples 1-4 in `tests/test_form4255.py`); sources in the niche manifest.

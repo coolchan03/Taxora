@@ -725,6 +725,13 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     grantor trust or QSST with an EIN-shaped column (d) number is refused (the instructions call for
     the individual's SSN). f1120ssb.pdf is in the niche manifest.
     Still open from S-1: (f) header items A, B, C, E, G, H and J (UI-LATER).
+    (t) Form 4255 (Rev. December 2025), `taxora/form4255.py`: Part II Sections B-D per property and
+    lines 18-20, and Part III, checked against i4255 Examples 1-4. Not built: Worksheets 1 and 2
+    (lines 8 and 13 are entered), Worksheet 3, Part I other than column (h), excessive payments and
+    PWA penalties, and the joins to Form 1065 line 27 and Form 1120-S line 23c. The basis increase is
+    left out because the instructions disagree: "Basis Adjustment on Recapture" says energy property
+    basis goes up by 50% of the recapture and carryforward reduction, but Example 1 (an energy credit)
+    raises basis by the full $60,000 ($21,600 + $38,400). A reviewer should say which governs.
 
 S-2. **Partnership niche items (checklist 5.4, 5.6, 5.7): stopped partway on 2026-12-17.** Alex
     asked to merge the personal work and do the niche items, then asked to save everything and stop.
