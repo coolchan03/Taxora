@@ -18,8 +18,9 @@ Amounts are rounded half-up to whole cents.
 Refused (ValueError): negative entries; a net investment income entry below zero (a loss gives 0 only when
 entered as 0); an exempt operating foundation with excise tax entered; a foreign organization without Part I
 line 12 column (b); a cash-deemed-held amount above 1.5%; unreviewed; Part X line 7 below zero.
+Part XII (undistributed income) is figured by ``part12`` (see its docstring).
 Not built: Part I (the revenue and expense analysis and line 27b adjustments), Part IV capital gains, Part
-VI-A and VI-B questions, Part VII-VIII, Part XII (undistributed income), Part XIII (private operating
+VI-A and VI-B questions, Part VII-VIII, Part XIII (private operating
 foundations), the section 4940(e) reduced 1% rate, and the Form 4720 taxes.
 """
 from decimal import ROUND_HALF_UP, Decimal
@@ -132,3 +133,88 @@ def part11(*, line1a, line1b, line2, line3a, line3b, reviewed):
         raise ValueError("Form 990-PF Part XI requires an explicitly reviewed input set.")
     return {"4": _amt("1a", line1a) + _amt("1b", line1b) + _amt("line 2", line2)
             + _amt("3a", line3a) + _amt("3b", line3b)}
+
+
+CARRY_YEARS = (2020, 2021, 2022, 2023, 2024)
+
+
+def part12(*, line1, line2a, line2b, carryovers, line4_qualifying, election_4b="0",
+           election_4c="0", line6c="0", line7_by_source=None, reviewed):
+    """Form 990-PF Part XII Undistributed Income (f990pf--2025.pdf; i990pf 2025 Part XII).
+
+    line1: Part X line 7; line4_qualifying: Part XI line 4. carryovers: {year: amount} for the
+    excess distributions carried to 2025 from 2020-2024 (lines 3a-3e). election_4b / election_4c:
+    the amounts the foundation elected (Regulations 53.4942(a)-3(d)(2)) to apply to years before
+    2024 or to treat as out of corpus. line7_by_source: {year or 2025: amount} of line 7
+    distributions out of corpus, by the carryover year they come from (2025 = this year's corpus
+    amounts on lines 4c and 4e).
+
+    4a = qualifying distributions up to line 2a; 4b and 4c as elected from what remains; 4d =
+    enough of the rest to reduce line 1 to zero; 4e = the rest. Line 5 applies the carryovers,
+    oldest first, "only to the extent that the undistributed income exceeds its qualifying
+    distributions for the year" (line 1 less the distributions after 4a and 4b). 6a = 3f + 4c +
+    4e - 5; 6b = 2b - 4b; 6d = 6b - 6c; 6e = 2a - 4a; 6f = 1 - 4d - 5 (never below zero); line 8 =
+    the 2020 carryover not applied on line 5 or 7; 9 = 6a - 7 - 8, never below zero; line 10 = what
+    is left of each year, and its total must equal line 9.
+    """
+    if reviewed is not True:
+        raise ValueError("Form 990-PF Part XII requires an explicitly reviewed input set.")
+    l1 = _amt("Part XII line 1", line1)
+    l2a = _amt("Part XII line 2a", line2a)
+    l2b = _amt("Part XII line 2b", line2b)
+    if not isinstance(carryovers, dict) or set(carryovers) - set(CARRY_YEARS):
+        raise ValueError("Form 990-PF Part XII line 3 carryovers are by year, 2020 through 2024.")
+    carry = {y: _amt(f"Part XII line 3 ({y})", carryovers.get(y, "0")) for y in CARRY_YEARS}
+    l3f = sum(carry.values(), ZERO)
+    q = _amt("Part XII line 4 (Part XI line 4)", line4_qualifying)
+    l4a = min(q, l2a)
+    rest = q - l4a
+    l4b = _amt("Part XII line 4b election", election_4b)
+    if l4b > rest or l4b > l2b:
+        raise ValueError("Form 990-PF Part XII line 4b can't be more than the qualifying "
+                         "distributions left after line 4a or the undistributed income on line 2b.")
+    rest -= l4b
+    l4c = _amt("Part XII line 4c election", election_4c)
+    if l4c > rest:
+        raise ValueError("Form 990-PF Part XII line 4c can't be more than the qualifying "
+                         "distributions left after lines 4a and 4b.")
+    l4d = min(rest - l4c, l1)
+    l4e = rest - l4c - l4d
+    l5 = min(l3f, max(l1 - rest, ZERO))
+    left = dict(carry)
+    to_apply = l5
+    for y in CARRY_YEARS:
+        used = min(left[y], to_apply)
+        left[y] -= used
+        to_apply -= used
+    l6a = l3f + l4c + l4e - l5
+    l6b = l2b - l4b
+    l6c = _amt("Part XII line 6c", line6c)
+    if l6c > l6b:
+        raise ValueError("Form 990-PF Part XII line 6c can't be more than line 6b.")
+    l7_src = dict(line7_by_source or {})
+    if set(l7_src) - set(CARRY_YEARS + (2025,)):
+        raise ValueError("Form 990-PF Part XII line 7 sources are carryover years 2020-2024 or 2025.")
+    current = l4c + l4e
+    for src, amount in list(l7_src.items()):
+        amount = _amt(f"Part XII line 7 from {src}", amount)
+        available = current if src == 2025 else left[src]
+        if amount > available:
+            raise ValueError(f"Form 990-PF Part XII line 7: more taken from {src} than is left.")
+        if src == 2025:
+            current -= amount
+        else:
+            left[src] -= amount
+        l7_src[src] = amount
+    l7 = sum(l7_src.values(), ZERO)
+    l8 = left.pop(2020)
+    l9 = max(l6a - l7 - l8, ZERO)
+    l10 = {str(y): left[y] for y in CARRY_YEARS[1:]}
+    l10["2025"] = current
+    if sum(l10.values(), ZERO) != l9:
+        raise ValueError("Form 990-PF Part XII line 10 doesn't add up to line 9; check the line 7 "
+                         "sources and the corpus election.")
+    return {"1": l1, "2a": l2a, "2b": l2b, "3": {str(y): v for y, v in carry.items()}, "3f": l3f,
+            "4": q, "4a": l4a, "4b": l4b, "4c": l4c, "4d": l4d, "4e": l4e, "5": l5, "6a": l6a,
+            "6b": l6b, "6c": l6c, "6d": l6b - l6c, "6e": l2a - l4a,
+            "6f": max(l1 - l4d - l5, ZERO), "7": l7, "8": l8, "9": l9, "10": l10}

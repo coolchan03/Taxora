@@ -3,7 +3,7 @@ Source: f990pf--2025.pdf."""
 import unittest
 from decimal import Decimal as D
 
-from taxora.form990pf_core import part5, part9, part10, part11
+from taxora.form990pf_core import part5, part9, part10, part11, part12
 
 C0 = {"6a": "0", "6b": "0", "6c": "0", "6d": "0"}
 
@@ -13,6 +13,48 @@ def p5(**kw):
              credits=C0, line8="0", reviewed=True)
     a.update(kw)
     return part5(**a)
+
+
+class Part12Tests(unittest.TestCase):
+    """f990pf--2025 Part XII; i990pf 2025 Part XII (lines 4a-10 and their two examples)."""
+
+    def test_instructions_examples(self):
+        # Distributable 110,000, qualifying 90,000, a 100,000 carryover from 5 years ago: 20,000
+        # applies, 80,000 expires (line 8).
+        r = part12(line1="110000", line2a="0", line2b="0", carryovers={2020: "100000"},
+                   line4_qualifying="90000", reviewed=True)
+        self.assertEqual((r["4d"], r["5"], r["6f"], r["8"], r["9"]),
+                         (D("90000.00"), D("20000.00"), D("0.00"), D("80000.00"), D("0.00")))
+        # Distributable 1,000, 800 elected out of corpus, carryovers 700: only 200 applies.
+        r = part12(line1="1000", line2a="0", line2b="0", carryovers={2022: "700"},
+                   line4_qualifying="800", election_4c="800", reviewed=True)
+        self.assertEqual((r["5"], r["6a"], r["6f"], r["9"], r["10"]["2022"], r["10"]["2025"]),
+                         (D("200.00"), D("1300.00"), D("800.00"), D("1300.00"), D("500.00"),
+                          D("800.00")))
+
+    def test_2024_undistributed_and_oldest_first(self):
+        # 4a = 10,000 (the 2024 undistributed income); 4d = 35,000; line 5 = min(7,000, 50,000 -
+        # 35,000) = 7,000, the 2021 carryover first; 6f = 50,000 - 35,000 - 7,000 = 8,000.
+        r = part12(line1="50000", line2a="10000", line2b="0",
+                   carryovers={2021: "3000", 2023: "4000"}, line4_qualifying="45000", reviewed=True)
+        self.assertEqual((r["4a"], r["4d"], r["5"], r["6e"], r["6f"], r["9"]),
+                         (D("10000.00"), D("35000.00"), D("7000.00"), D("0.00"), D("8000.00"),
+                          D("0.00")))
+
+    def test_excess_carried_to_2026(self):
+        # Qualifying 30,000 over distributable 20,000: 4e 10,000; the 2020 carryover 5,000 isn't
+        # needed and expires (line 8); line 9 = 15,000 - 5,000 = 10,000, all from 2025.
+        r = part12(line1="20000", line2a="0", line2b="0", carryovers={2020: "5000"},
+                   line4_qualifying="30000", reviewed=True)
+        self.assertEqual((r["4e"], r["5"], r["6a"], r["8"], r["9"], r["10"]["2025"]),
+                         (D("10000.00"), D("0.00"), D("15000.00"), D("5000.00"), D("10000.00"),
+                          D("10000.00")))
+        with self.assertRaises(ValueError):
+            part12(line1="20000", line2a="0", line2b="0", carryovers={2019: "1"},
+                   line4_qualifying="0", reviewed=True)
+        with self.assertRaises(ValueError):
+            part12(line1="20000", line2a="0", line2b="0", carryovers={}, line4_qualifying="100",
+                   election_4c="101", reviewed=True)
 
 
 class Part5Tests(unittest.TestCase):
