@@ -23,8 +23,18 @@ printed arithmetic. Because the net negative adjustment comes after distribution
 line 7 distribution amount for column (a) is limited to the AAA figured without that
 adjustment, never below zero.
 
+Columns (b) and (c), with `accumulated_earnings` (2025 i1120s page 51, Distributions, General
+rule and Elections relating to source of distributions; section 1368(c)): cash distributions go
+first to the AAA figured without the net negative adjustment (not below zero), then to PTEP
+(column (b), skipped under the election to forego PTEP), then to AE&P (column (c), a dividend
+reported on Schedule K line 17c), then to the OAA (column (d)); what is left isn't on Schedule
+M-2. Under the election to distribute AE&P first, AE&P comes before the AAA. The deemed
+dividend election, AE&P adjustments other than dividends, and PTEP or AE&P without this input
+are refused. Without `accumulated_earnings` the scope below is unchanged.
+
 Scope (each must be attested): no PTEP or accumulated earnings and profits (columns (b)
-and (c) are zero), cash distributions only with no distribution elections, no oil and gas
+and (c) are zero; attest false when accumulated_earnings is given), cash distributions only
+with no distribution elections other than those in accumulated_earnings, no oil and gas
 property depletion, no taxes attributable to a C corporation year, no contributed
 property valued at FMV in deductions, and no redemptions, reorganizations or corporate
 separations. Taxes on page 1 line 23c are refused, because sections 1366(f)(2)-(3) reduce
@@ -75,6 +85,7 @@ SCOPE = (
 ROOT = {"scope", "schedule_k", "page1_line23c", "beginning", "tax_exempt_related_expenses",
         "other_adjustments"}
 ADJUSTMENT = {"column", "line", "description", "amount", "reviewed"}
+EP_KEYS = {"aep_first", "forego_ptep", "deemed_dividend"}
 
 
 def _amt(label, value):
@@ -105,12 +116,24 @@ def derive(q, *, tax_year=2025):
         require_verified("f1120s", 2025)
     else:
         raise refuse(FORM, 'n/a', "Form 1120-S Schedule M-2 derivation supports tax years 2024 and 2025.", 'Set the tax year to 2024 or 2025.')
-    if type(q) is not dict or set(q) != ROOT:
+    if type(q) is not dict or not ROOT <= set(q) or set(q) - ROOT - {"accumulated_earnings"}:
         raise refuse(FORM, 'Schedule M-2', f"{FORM} derivation needs exactly: {', '.join(sorted(ROOT))}.", 'Provide exactly the listed Schedule M-2 inputs.')
     scope = q["scope"]
-    if type(scope) is not dict or set(scope) != set(SCOPE) or any(scope[k] is not True for k in SCOPE):
+    ep = q.get("accumulated_earnings")
+    expected = {k: (k != SCOPE[0] or ep is None) for k in SCOPE}
+    if type(scope) is not dict or set(scope) != set(SCOPE) or any(scope[k] is not expected[k] for k in SCOPE):
         raise refuse(FORM, "Schedule M-2", f"{FORM} derivation is built only when each scope item is attested true: "
-                     f"{', '.join(SCOPE)}.", "Attest each scope item true, or figure the derivation by review.")
+                     f"{', '.join(SCOPE)} (the first is attested false when accumulated_earnings is given).",
+                     "Attest each scope item true, or figure the derivation by review.")
+    if ep is not None:
+        if type(ep) is not dict or set(ep) != EP_KEYS or any(type(ep[k]) is not bool for k in EP_KEYS):
+            raise refuse(FORM, "Schedule M-2 columns (b) and (c)",
+                         f"{FORM} accumulated_earnings needs aep_first, forego_ptep and deemed_dividend as true or false.",
+                         "Give each election as true or false.")
+        if ep["deemed_dividend"]:
+            raise refuse(FORM, "Schedule M-2 column (c)",
+                         f"{FORM}: the election to make a deemed dividend (Regulations section 1.1368-1(f)(3)) "
+                         "isn't built.", "Figure the deemed dividend by review, or leave the election out.")
     if _amt("page 1 line 23c", q["page1_line23c"]) != ZERO:
         raise refuse(FORM, "23c", f"{FORM}: page 1 line 23c tax reduces the items passed through "
                      "(section 1366(f)); that reduction is not built, so the derivation is refused.",
@@ -126,7 +149,10 @@ def derive(q, *, tax_year=2025):
     if type(begin) is not dict or set(begin) != {"a", "b", "c", "d"}:
         raise refuse(FORM, 'Schedule M-2 line 1', f"{FORM} beginning balances need columns a, b, c and d.", 'Enter beginning balances for columns a, b, c and d.')
     opening = {col: _amt(f"column ({col}) line 1", begin[col]) for col in "abcd"}
-    if opening["b"] != ZERO or opening["c"] != ZERO:
+    if ep is not None and (opening["b"] < ZERO or opening["c"] < ZERO):
+        raise refuse(FORM, "Schedule M-2 line 1", f"{FORM}: beginning PTEP and AE&P can't be negative here.",
+                     "Enter beginning columns (b) and (c) as zero or more; an AE&P deficit isn't built.")
+    if ep is None and (opening["b"] != ZERO or opening["c"] != ZERO):
         raise refuse(FORM, "Schedule M-2 line 1", f"{FORM}: columns (b) and (c) must be zero in this scope; PTEP and "
                      "accumulated earnings and profits change the distribution order.",
                      "Enter zero in beginning columns (b) and (c).")
@@ -179,16 +205,26 @@ def derive(q, *, tax_year=2025):
     # AAA at year end before distributions, figured without the net negative adjustment.
     aaa_before = opening["a"] + increases - min(decreases, increases)
     distributions = line["16d"]
-    aaa_dist = min(distributions, max(aaa_before, ZERO))
     oaa_before = opening["d"] + sum((a for _, a in additions["d"]), ZERO) - sum((a for _, a in reductions["d"]), ZERO)
-    oaa_dist = min(distributions - aaa_dist, max(oaa_before, ZERO))
+    order = ["a", "b", "c", "d"]
+    if ep is not None and ep["aep_first"]:
+        order = ["c", "a", "b", "d"]
+    if ep is not None and ep["forego_ptep"]:
+        order.remove("b")
+    room = {"a": max(aaa_before, ZERO), "b": opening["b"], "c": opening["c"], "d": max(oaa_before, ZERO)}
+    paid = dict.fromkeys("abcd", ZERO)
+    left = distributions
+    for col in order:
+        paid[col] = min(left, room[col])
+        left -= paid[col]
+    aaa_dist, oaa_dist = paid["a"], paid["d"]
 
     columns = {
         "a": {"1": opening["a"], "2": max(ordinary, ZERO),
               "3": sum((a for _, a in additions["a"]), ZERO), "4": max(-ordinary, ZERO),
               "5": sum((a for _, a in reductions["a"]), ZERO), "7": aaa_dist},
-        "b": {"1": ZERO, "2": ZERO, "3": ZERO, "4": ZERO, "5": ZERO, "7": ZERO},
-        "c": {"1": ZERO, "2": ZERO, "3": ZERO, "4": ZERO, "5": ZERO, "7": ZERO},
+        "b": {"1": opening["b"], "2": ZERO, "3": ZERO, "4": ZERO, "5": ZERO, "7": paid["b"]},
+        "c": {"1": opening["c"], "2": ZERO, "3": ZERO, "4": ZERO, "5": ZERO, "7": paid["c"]},
         "d": {"1": opening["d"], "2": ZERO, "3": sum((a for _, a in additions["d"]), ZERO),
               "4": ZERO, "5": sum((a for _, a in reductions["d"]), ZERO), "7": oaa_dist},
     }
@@ -203,7 +239,8 @@ def derive(q, *, tax_year=2025):
         },
         "net_negative_adjustment": net_negative,
         "aaa_before_distributions": aaa_before,
-        "distributions_not_on_m2": distributions - aaa_dist - oaa_dist,
+        "distributions_not_on_m2": left,
+        "dividends_from_aep": paid["c"], "distribution_order": order,
         "sources": ["i1120s--2025.pdf pp. 50-51, Schedule M-2 column (a) items 1-4, column (d), "
                     "Distributions (general rule) and the Schedule M-2 Worksheet example",
                     "f1120s--2025.pdf page 5, Schedule M-2 lines 1-8"],

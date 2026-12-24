@@ -5,19 +5,22 @@ One builder ties the existing pieces together and checks them against each other
   - each shareholder's pro rata share by the per-share, per-day method of IRC 1377(a)(1)
     from the reviewed allocation workpaper (`taxora/scorp_allocation.py`), which now covers
     Schedule K lines 8b, 8c, 10, 12a-12e, 13a-13g, 15a-15f, 16f, 17a and 17b as well as the
-    lines it already carried; only lines 3a, 3b and 17c stay manual (17c is refused when nonzero);
+    lines it already carried; only lines 3a, 3b and 17c stay manual (17c only with AE&P, below);
   - Schedule K line 1 must equal page 1 line 22, and line 3c must equal 3a less 3b;
   - Schedule K line 18 (lines 1-10 less 11-12e and 16f) must equal Schedule M-1 line 8;
   - Schedule L lines 15 and 27 must agree at both dates;
-  - Schedule M-2 columns (a) and (d) are derived from Schedule K (`taxora/form1120s_m2_derive.py`);
+  - Schedule M-2 columns (a)-(d) are derived from Schedule K (`taxora/form1120s_m2_derive.py`);
+    with `schedule_m2.accumulated_earnings`, distributions follow the 2025 i1120s ordering through
+    PTEP and AE&P, and Schedule K line 17c must equal the AE&P part (reported on Form 1099-DIV,
+    not on Schedule K-1);
+  - with `form_8990`, page 1 line 13 is limited by Form 8990 (`taxora/form1120s_interest.py`);
   - when Form 4797 inputs are given, Schedule K line 9 must equal Form 4797 line 7 (2025 Form 4797
     line 7: "Partnerships and S corporations. Report the gain or (loss) following the instructions
     for ... Form 1120-S, Schedule K, line 9").
 Lines whose K-1 boxes need codes (10, 12a-12e, 13a-13g) print by code when `coded_items` gives
 each line's codes and amounts (they must add up to the line; see `taxora/form1120s_k1_codes.py`),
 spread by the same daily weights. A nonzero line without codes is listed as an open item. The
-statements some codes need (type of income or credit, ZZ*, property details) aren't built. Line 17c (dividends from accumulated earnings and profits) is refused, because AE&P is
-outside the Schedule M-2 derivation's scope. The result is a review draft, never a filed return.
+statements some codes need (type of income or credit, ZZ*, property details) aren't built. The result is a review draft, never a filed return.
 """
 from decimal import ROUND_FLOOR, Decimal
 
@@ -281,7 +284,8 @@ def build(q, *, tax_year=2025):
             f"Give schedule_k_other_lines exactly lines {', '.join(OTHER_LINES)}.")
     other = {line: _money(f"Schedule K line {line}", other_raw[line], line in SIGNED_OTHER)
              for line in OTHER_LINES}
-    if other["17c"] != ZERO:
+    has_ep = type(q.get("schedule_m2")) is dict and "accumulated_earnings" in q["schedule_m2"]
+    if other["17c"] != ZERO and not has_ep:
         raise guided("Schedule K (Form 1120-S)", "17c",
             "Schedule K line 17c (dividends from accumulated earnings and profits) is outside "
             "this return path, which has no AE&P.",
@@ -343,7 +347,8 @@ def build(q, *, tax_year=2025):
                 f"Correct the {period}-of-year balances so total assets equal total liabilities and equity.")
 
     m2_in = _part(q, "schedule_m2")
-    if set(m2_in) != {"scope", "beginning", "tax_exempt_related_expenses", "other_adjustments"}:
+    if set(m2_in) - {"accumulated_earnings"} != {"scope", "beginning", "tax_exempt_related_expenses",
+                                                  "other_adjustments"}:
         raise guided("Schedule M-2 (Form 1120-S)", "inputs",
             "schedule_m2 needs scope, beginning, tax_exempt_related_expenses and other_adjustments.",
             "Give schedule_m2 with exactly scope, beginning, tax_exempt_related_expenses and other_adjustments.")
@@ -354,6 +359,11 @@ def build(q, *, tax_year=2025):
         raise guided("Schedule M-2 (Form 1120-S)", "inputs",
             str(exc),
             "Correct the schedule_m2 input named in the message.") from None
+    if k["17c"] != m2["dividends_from_aep"]:
+        raise guided("Schedule K (Form 1120-S)", "17c",
+            f"Schedule K line 17c ({k['17c']}) does not equal the distributions from accumulated earnings and "
+            f"profits on Schedule M-2 column (c) line 7 ({m2['dividends_from_aep']}).",
+            "Make Schedule K line 17c equal the AE&P part of the distributions (2025 i1120s, Distributions).")
 
     open_items = []
     if page1_inputs.get("form4797_inputs") is not None:
@@ -458,6 +468,8 @@ def build(q, *, tax_year=2025):
         "allocation_digest": digest(workpaper), "text": text, "sources": sources,
         "total_receipts": receipts,
         "form4562_amortization": extras, "form4797_part3": part3_4797, "form_8990": form8990,
+        # 2025 i1120s line 17c: dividends from AE&P go on Form 1099-DIV, not on Schedule K-1.
+        "form_1099_div_aep_dividends": k["17c"],
         "k1_box17_163j": _box17_163j(form8990, weights, owners),
         "whole_dollars": whole, "can_file": False,
     }

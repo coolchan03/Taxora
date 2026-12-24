@@ -154,3 +154,52 @@ class Refusals(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def with_ep(beginning, aep_first=False, forego_ptep=False, deemed=False, **k):
+    q = base(**k)
+    q["scope"][SCOPE[0]] = False
+    q["beginning"] = beginning
+    q["accumulated_earnings"] = {"aep_first": aep_first, "forego_ptep": forego_ptep, "deemed_dividend": deemed}
+    return q
+
+
+class AccumulatedEarnings(unittest.TestCase):
+    """2025 i1120s p. 51, Distributions: AAA, then PTEP, then AE&P, then OAA; the elections."""
+
+    B = {"a": "10000", "b": "0", "c": "30000", "d": "0"}
+
+    def test_general_rule_aaa_then_aep(self):
+        r = derive(with_ep(self.B, **{"1": "50000", "16d": "70000"}))
+        # AAA before distributions 60,000 takes 60,000; the other 10,000 is an AE&P dividend.
+        self.assertEqual((r["lines"]["a"]["7"], r["lines"]["c"]["7"], r["lines"]["c"]["8"]),
+                         (D("60000"), D("10000"), D("20000")))
+        self.assertEqual(r["dividends_from_aep"], D("10000"))
+        self.assertEqual(r["distributions_not_on_m2"], D("0"))
+
+    def test_election_to_distribute_aep_first(self):
+        r = derive(with_ep(self.B, aep_first=True, **{"1": "50000", "16d": "70000"}))
+        self.assertEqual((r["lines"]["c"]["7"], r["lines"]["a"]["7"], r["lines"]["a"]["8"]),
+                         (D("30000"), D("40000"), D("20000")))
+
+    def test_ptep_and_the_election_to_forego_it(self):
+        b = dict(self.B, b="5000")
+        r = derive(with_ep(b, **{"1": "50000", "16d": "65000"}))
+        self.assertEqual((r["lines"]["b"]["7"], r["lines"]["c"]["7"]), (D("5000"), D("0")))
+        r = derive(with_ep(b, forego_ptep=True, **{"1": "50000", "16d": "65000"}))
+        self.assertEqual((r["lines"]["b"]["7"], r["lines"]["c"]["7"]), (D("0"), D("5000")))
+
+    def test_then_oaa_then_off_the_schedule(self):
+        r = derive(with_ep(self.B, **{"1": "50000", "16a": "2000", "16d": "100000"}))
+        self.assertEqual([r["lines"][c]["7"] for c in "acd"], [D("60000"), D("30000"), D("2000")])
+        self.assertEqual(r["distributions_not_on_m2"], D("8000"))
+
+    def test_refusals(self):
+        q = with_ep(self.B, **{"16d": "1"})
+        q["scope"][SCOPE[0]] = True
+        with self.assertRaises(ValueError):
+            derive(q)
+        with self.assertRaises(ValueError):
+            derive(with_ep(self.B, deemed=True, **{"16d": "1"}))
+        with self.assertRaises(ValueError):
+            derive(with_ep(dict(self.B, c="-1"), **{"16d": "1"}))

@@ -394,3 +394,25 @@ class CodedBoxes(unittest.TestCase):
         del self.q["coded_items"]["13g"]
         r = rebuild(self.q)
         self.assertTrue(any("line 13g" in item for item in r["open_items"]))
+
+
+class AccumulatedEarningsInTheReturn(unittest.TestCase):
+    def q(self, line17c):
+        q = ats5()
+        q["schedule_m2"]["scope"] = dict(q["schedule_m2"]["scope"], **{M2_SCOPE[0]: False})
+        q["schedule_m2"]["beginning"] = dict(q["schedule_m2"]["beginning"], c="10000")
+        q["schedule_m2"]["accumulated_earnings"] = {"aep_first": True, "forego_ptep": False,
+                                                    "deemed_dividend": False}
+        q["schedule_k_other_lines"]["17c"] = line17c
+        return q
+
+    def test_aep_first_dividend_on_line_17c(self):
+        # Election to distribute AE&P first: 10,000 of the 35,987 distributions are AE&P dividends.
+        r = build(self.q("10000"))
+        self.assertEqual(r["schedule_m2"]["lines"]["c"]["7"], Decimal("10000"))
+        self.assertEqual(r["schedule_m2"]["lines"]["a"]["7"], Decimal("25987"))
+        self.assertEqual(r["form_1099_div_aep_dividends"], Decimal("10000"))
+
+    def test_line_17c_must_match(self):
+        with self.assertRaisesRegex(WorkpaperError, "17c"):
+            build(self.q("0"))
