@@ -5,7 +5,11 @@ Sources (pinned in data/wi-2025-sources-sha256.json): 2025-Form2f.pdf, 2025-Form
   5 = 3 - 4; 6c = 6a + 6b; 10 = 6c - 9; 11d = 11a + 11b + 11c; 19 = 17 - 18; 20 or 23 = the balance with 11d; underpayment interest reduces an
   overpayment. Bankruptcy estates enter the Form 1 tax; a composite of qualified funeral trusts of $14,680 or less is taxed at 3.5%.
 Refused: unreviewed input, Schedule A or B amounts together with Schedule NR amounts, a 2026 credit above the overpayment.
-Entered, not computed: Schedules NR, ESBT, CR, OS, FC, U, 2M and 2WD. Not built: Schedule C basis differences, Schedule 2K-1.
+Schedule NR (I-052, pinned 2025-ScheduleNR.pdf): Part I columns a-c with 9 = 1-8, 17 = 10-16, 18 = 9 - 17, 23 = 19-22, 24 = 18 - 23 (lines 11
+  and 21 not deductible for Wisconsin); Part II 3 = 2 - 1 and 4 = 1 - 2 when positive, the signed differences giving the
+  instructions' results for negative amounts; computed when given as schedule_nr_lines, otherwise lines 2 and 4 are typed.
+Entered, not computed: Schedule NR Part I amounts, Schedules ESBT, CR, OS, FC, U, 2M and 2WD. Not built: Schedule C basis
+  differences, Schedule 2K-1.
 """
 from decimal import Decimal
 
@@ -31,8 +35,43 @@ ENTRY_CAPTIONS = {"schedule_b": "Schedule B adjustment (may be negative)", "sche
                   "form_1_tax": "Bankruptcy estate: tax from Form 1 line 27"}
 
 
+NR_INCOME, NR_DEDUCTIONS, NR_OTHER = tuple(str(n) for n in range(1, 9)), tuple(str(n) for n in range(10, 17)), ("19", "20", "21", "22")
+NR_LOSSES = ("3", "4", "5", "6", "7", "8")
+
+
+def figure_schedule_nr(lines, federal_income):
+    """Schedule NR (I-052) Part I lines 1-8, 10-16 and 19-22 in columns a (federal), b (Wisconsin) and c (non-Wisconsin),
+    each {"a", "b", "c"}; Part II from Form 2 line 1 (federal_income) and Part I line 24 column b."""
+    require_state_package("WI")
+    p = "Wisconsin Schedule NR"
+    given = dict(lines or {})
+    extra = set(given) - set(NR_INCOME + NR_DEDUCTIONS + NR_OTHER)
+    if extra:
+        raise ValueError(f"{p} has no entry line {sorted(extra)[0]}; enter lines 1-8, 10-16 and 19-22.")
+    l = {}
+    for k in NR_INCOME + NR_DEDUCTIONS + NR_OTHER:
+        row = given.get(k) or {}
+        if not isinstance(row, dict) or set(row) - set("abc"):
+            raise ValueError(f"{p} line {k}: give columns a (federal), b (Wisconsin) and c (non-Wisconsin).")
+        for c in "abc":
+            v = row.get(c)
+            v = "0" if v in (None, "") else str(v)
+            l[k + c] = signed(v) if k in NR_LOSSES else nonneg(p, f"line {k} column {c}", v)
+        if k in ("11", "21") and l[k + "b"]:
+            raise ValueError(f"{p} line {k} is not deductible for Wisconsin; leave column b empty.")
+    for c in "abc":
+        l["9" + c] = sum((l[k + c] for k in NR_INCOME), ZERO)
+        l["17" + c] = sum((l[k + c] for k in NR_DEDUCTIONS), ZERO)
+        l["18" + c] = l["9" + c] - l["17" + c]
+        l["23" + c] = sum((l[k + c] for k in NR_OTHER), ZERO)
+        l["24" + c] = l["18" + c] - l["23" + c]
+    l["II1"], l["II2"] = signed(str(federal_income)), l["24b"]
+    l["II3"], l["II4"] = max(l["II2"] - l["II1"], ZERO), max(l["II1"] - l["II2"], ZERO)
+    return l
+
+
 def compute_wi_form2(*, kind="estate or trust", federal_taxable_income="0", schedule_a=None, schedule_b=None, schedule_nr=None, form_1_tax=0, taxes=None,
-                     payments=None, reviewed=False):
+                     payments=None, schedule_nr_lines=None, reviewed=False):
     require_state_package("WI")
     p = "Wisconsin Form 2"
     if not reviewed:
@@ -41,7 +80,13 @@ def compute_wi_form2(*, kind="estate or trust", federal_taxable_income="0", sche
         raise ValueError(f"{p}: the kind must be one of " + ", ".join(KINDS) + ".")
     s, a = Sheet(p), Sheet(p + " Schedule A", "a").columns(schedule_a, {n: "b" if n in "49" else "ab" for n in ("2", "3", "4", "5", "8", "9", "10", "11")})
     b = Sheet(p + " Schedule B", "b").typed(schedule_b, "", "a b", label="column")
-    if schedule_nr:
+    nr = None
+    if schedule_nr_lines is not None:
+        if schedule_nr or a or b or kind == KINDS[1]:
+            raise ValueError(f"{p}: Schedule NR lines replace the typed Schedule NR amounts and Schedules A and B.")
+        nr = figure_schedule_nr(schedule_nr_lines, federal_taxable_income)
+        s["2"], s["4"] = nr["II3"], nr["II4"]
+    elif schedule_nr:
         if a or b:
             raise ValueError(f"{p}: part-year and nonresident returns use Schedule NR instead of Schedules A and B.")
         s.typed(schedule_nr, "2 4", label="Schedule NR line")
@@ -77,4 +122,7 @@ def compute_wi_form2(*, kind="estate or trust", federal_taxable_income="0", sche
     if s("22") > s["20"]:
         raise ValueError(f"{p} line 22 cannot be more than the overpayment.")
     s.total("21", "20 -22")
-    return {**s, **a, **b}
+    out = {**s, **a, **b}
+    if nr is not None:
+        out["schedule_nr"] = nr
+    return out
