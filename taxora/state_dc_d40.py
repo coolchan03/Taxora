@@ -14,8 +14,9 @@ Source (pinned in data/dc-2025-sources-sha256.json): the 2025 D-40 booklet (2025
   earned income credits; the other amounts are entered for the DC period.
 Refused: nonresidents (Form D-40B is a refund request), unreviewed input, unknown status, box counts above the people entered, Schedule H for a
 part-year resident, contributions or an applied amount above the overpayment, separate columns that do not add up to the return.
-Entered, not computed: HSR payment, Schedule N, Schedule ELC (unless given as schedule_elc, state_dc_elc), D-2210 interest, Form D-2441 line 5 of a part-year resident.
-Not built: Schedule HSR, N, amended-return lines 34-35. Losses print with a minus sign; the loss ovals are not marked.
+Entered, not computed: HSR payment, Schedules N and ELC (unless given as schedule_n, state_dc_schedule_n, or
+schedule_elc, state_dc_elc), D-2210 interest, Form D-2441 line 5 of a part-year resident.
+Not built: Schedule HSR, amended-return lines 34-35. Losses print with a minus sign; the loss ovals are not marked.
 """
 from decimal import Decimal
 
@@ -85,7 +86,7 @@ def compute_d40(*, filing_status, federal_agi, residency="resident", residency_d
                 other_nonrefundable="0", health_payment="0", eic_children=0, earned_income="0", federal_eic_with_child="0", childless_eic=False,
                 eic_without_child="0", rent_paid="0", property_tax_bill="0", age_70=False, property_tax_credit="0", noncustodial_eic="0",
                 child_care_affordable="0", other_refundable="0", withholding="0", estimated_payments="0", extension_payment="0",
-                apply_to_estimates="0", underpayment_interest="0", contributions=None, d2210=None, schedule_elc=None, reviewed=False):
+                apply_to_estimates="0", underpayment_interest="0", contributions=None, d2210=None, schedule_elc=None, schedule_n=None, reviewed=False):
     require_state_package("DC")
     if not reviewed:
         raise ValueError(f"{_P} input must be reviewed.")
@@ -152,6 +153,18 @@ def compute_d40(*, filing_status, federal_agi, residency="resident", residency_d
         nested["schedule_elc"] = elc = compute_elc(filing_status=filing_status, dc_taxable_income=str(l["19"]),
                                                    children=schedule_elc, reviewed=True)
         child_care_affordable = str(elc["total"])
+    if schedule_n is not None:
+        # Schedule N line 14 (federal EIC Table amount for line 4, prorated for a part-year resident) to Schedule U
+        # Part 1b line 1.
+        from taxora.state_dc_schedule_n import compute_schedule_n
+        given = dict(schedule_n)
+        if {"federal_agi", "mfj", "share", "reviewed"} & set(given):
+            raise ValueError(f"{_P}: Schedule N takes federal AGI, the joint status and the days ratio from Form D-40.")
+        if a("Schedule U Part 1b line 1", noncustodial_eic):
+            raise ValueError(f"{_P}: Schedule U Part 1b line 1 comes from Schedule N; don't enter it too.")
+        nested["schedule_n"] = sn = compute_schedule_n(federal_agi=str(l["4"]), mfj=filing_status == "mfj",
+                                                       share=str(share), reviewed=True, **given)
+        noncustodial_eic = str(sn["14"])
     if other_states or alternative_fuel or contributions or any(a("Schedule U", v) for v in (
             housing_credit, rental_provider_credit, noncustodial_eic, child_care_affordable)):
         if l["22"] or l["29"]:
@@ -212,7 +225,14 @@ from taxora.entry_state_tables import record as _record  # noqa: E402
 _PERIODS = _record(("a", "1st period (04/15/25)"), ("b", "2nd period (06/15/25)"), ("c", "3rd period (09/15/25)"), ("d", "4th period (01/15/26)"))
 from taxora.entry_state_tables import rows as _rows  # noqa: E402
 
-ENTRY_TABLES = {**ENTRY_TABLES, "schedule_elc": _rows(
+ENTRY_TABLES = {**ENTRY_TABLES, "schedule_n": _record(
+    ("children", "Line 1: qualifying children (three or more counts as three)", "count"),
+    ("dc_resident", "2: DC resident during the year", "bool"), ("age_18_to_30", "3: age 18 to 30 on 12/31/2025", "bool"),
+    ("parent_of_minor_living_elsewhere", "4: parent of a minor child living elsewhere", "bool"),
+    ("court_ordered_support", "5: under a court order for child support", "bool"),
+    ("order_in_effect_183_days", "6: order in effect 183 days or more", "bool"),
+    ("paid_through_government_unit", "7: paid through a government collection unit", "bool"),
+    ("paid_all_support_due", "8: paid all support due for 2025", "bool")), "schedule_elc": _rows(
     ("amount_paid", "Line 10: paid in 2025 to the licensed facility"),
     ("claimed_as_your_dependent", "Claimed as your dependent", "bool"),
     ("under_4_on_sept_30", "Line 1b: under age 4 on 09/30/2025", "bool"),
