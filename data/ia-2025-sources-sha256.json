@@ -90,6 +90,12 @@
       "url": "https://revenue.iowa.gov/media/4379/download?inline=",
       "bytes": 275539,
       "sha256": "38750308a63e448d1be6b8681b70d746e3a3afbd04f0cc5836815fb473ee932b"
+    },
+    {
+      "file": "m4399.pdf",
+      "url": "https://revenue.iowa.gov/media/4399/download",
+      "bytes": 276140,
+      "sha256": "592bfa331e5aabd6b7aab7c98bea03884ca926f2199a6cd1465c5548fcc15a7f"
     }
   ]
 }

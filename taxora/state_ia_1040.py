@@ -16,7 +16,7 @@ Sources (pinned in data/ia-2025-sources-sha256.json): IA 1040 (41-001, media/440
   Volunteer credit: $250 x months / 12.
 Refused: unreviewed input, unknown status, surtax or an IA 130 for a nonresident, IA 126 entries for a resident, negative amounts other than lines 1a,
 1c, 2 and 3, a surtax rate outside 0-20%, line 33 above line 31a, penalties with an overpayment.
-Entered, not computed: 6 (25% of the federal Form 4972 tax), 17, 21, 23, 24, 26, 27, 29, 35, 36, lump sum, and the amounts of the schedules
+Entered, not computed: 6 (25% of the federal Form 4972 tax), 17, 21, 23, 24, 26, 27, 29, 35 (unless the IA 2210 is given as ia2210, state_ia_2210), 36, lump sum, and the amounts of the schedules
 (see taxora/state_ia_schedules.py). A typed line 3 and a typed surtax percent stay possible.
 """
 from decimal import Decimal, ROUND_HALF_UP
@@ -75,7 +75,7 @@ def compute_ia1040(*, filing_status, residency="resident", federal_total_income=
                    other_credits="0", county="", school_district="", surtax_percent="0", contributions="0", fuel_credit="0", child_care_credit="0",
                    federal_eitc="0", other_refundable="0", composite_credit="0", withholding="0",
                    estimated_payments="0", apply_to_estimates="0", estimate_penalty="0", penalty="0",
-                   penalty_interest="0", reviewed=False):
+                   penalty_interest="0", ia2210=None, reviewed=False):
     require_state_package("IA")
     if not reviewed:
         raise ValueError(f"{_P} input must be reviewed.")
@@ -192,8 +192,38 @@ def compute_ia1040(*, filing_status, residency="resident", federal_total_income=
         raise ValueError(f"{_P} line 33 cannot exceed the line 31a overpayment.")
     l["32"] = l["31a"] - l["33"]
     l["35"], l["36a"], l["36b"] = n("35", estimate_penalty), n("36a", penalty), n("36b", penalty_interest)
+    if ia2210 is not None:
+        from taxora.state_ia_2210 import compute_ia2210
+        given = {**ia2210}
+        if set(given) & {"line1", "line2", "line5", "line29"}:
+            raise ValueError("Iowa IA 2210 takes its tax, credits, withholding and estimates from this IA 1040.")
+        if l["35"]:
+            raise ValueError(f"{_P} line 35: enter the penalty or the IA 2210, not both.")
+        nested["ia2210"] = form = compute_ia2210(line1=l["18"], line2=sum((l[str(i)] for i in range(23, 28)), ZERO),
+                                                 line5=l["28"], line29=l["29"], **given)
+        l["35"] = form["penalty"]
     l["36"] = l["36a"] + l["36b"]
     if l["31a"] and (l["35"] or l["36"]):
         raise ValueError(f"{_P} lines 35 and 36 with an overpayment are not supported.")
     l["37"] = l["34"] + l["35"] + l["36"]
     return {**l, **nested}
+
+
+from taxora.entry_state_tables import record as _record, tuples as _tuples  # noqa: E402
+
+_COLS = _record(("a", "April 30, 2025"), ("b", "June 30, 2025"), ("c", "September 30, 2025"), ("d", "January 31, 2026"))
+ENTRY_TABLES = {**ENTRY_TABLES, "ia2210": _record(
+    ("prior_year_tax", "Line 7: 2024 tax less its credits (blank with no 2024 return)"),
+    ("prior_year_agi", "2024 federal AGI plus Iowa net modifications"),
+    ("married_filing_separately", "Married filing separately", "bool"),
+    ("farmer", "Farmer or fisher (two-thirds of gross income)", "bool"),
+    ("farmer_exempt", "Farmer or fisher who filed and paid by March 1 or paid the estimate by January 15", "bool"),
+    ("installments", "Installments required (1-4)", "count"),
+    ("short_method", "Optional short method", _record(("equal_payments", "Same estimate on each due date", "bool"),
+                                                        ("full_payment", "Full payment amount"),
+                                                        ("full_payment_date", "Full payment date (YYYY-MM-DD)"))),
+    ("regular_method", "Regular method", _record(
+        ("estimated_payments", "Estimates paid on each due date", _COLS),
+        ("withheld", "Line 20: withholding by date, if not equal", _COLS),
+        ("annualized_installments", "Line 18: annualized installments", _COLS),
+        ("later_payments", "Payments after a due date", _tuples(("date", "Date (YYYY-MM-DD)"), ("amount", "Amount"))))))}
