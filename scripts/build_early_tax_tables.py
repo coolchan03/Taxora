@@ -74,12 +74,19 @@ def parse(text, year):
                 if not NUM.match(tok):
                     break
                 nums.append(int(tok.replace(",", "")))
-            nums = nums[:len(nums) - len(nums) % 6]
-            for i in range(0, len(nums), 6):
-                r = tuple(nums[i:i + 6])
-                if r[0] < r[1] < 100001 and r[1] - r[0] in (5, 10, 25, 50):
-                    if rows.setdefault(r[0], r) != r:
-                        raise SystemExit(f"{year}: conflicting rows {rows[r[0]]} vs {r}")
+            # A block heading (such as "1,000") can sit at the start of a row's text line; skip such leading
+            # numbers when the rest splits into whole rows.
+            for start in range(len(nums) % 6 + 1 if len(nums) % 6 else 1):
+                chunk = nums[start:]
+                chunk = chunk[:len(chunk) - len(chunk) % 6]
+                found = [tuple(chunk[i:i + 6]) for i in range(0, len(chunk), 6)]
+                if found and all(r[0] < r[1] < 100001 and r[1] - r[0] in (5, 10, 25, 50) for r in found):
+                    break
+            else:
+                found = []
+            for r in found:
+                if rows.setdefault(r[0], r) != r:
+                    raise SystemExit(f"{year}: conflicting rows {rows[r[0]]} vs {r}")
     return rows
 
 

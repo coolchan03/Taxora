@@ -1,8 +1,8 @@
-"""The independent 2013-2023 year-value check (scripts/verify_prior_years_pdftotext.py).
+"""The independent 2011-2023 year-value check (scripts/verify_prior_years_pdftotext.py).
 
 The parsing is tested on small synthetic text shaped like pdftotext's layout output. The full check
 against the pinned IRS PDFs runs when TAXORA_PRIOR_PDF_DIR names a folder holding i1040gi--YEAR.pdf,
-f1040--YEAR.pdf and f1040sse--YEAR.pdf (they are never committed); on 2026-12-24 it passed for all eleven years.
+f1040--YEAR.pdf and f1040sse--YEAR.pdf (they are never committed); on 2026-12-24 it passed for all thirteen years.
 """
 import importlib.util
 import os
@@ -60,7 +60,7 @@ class Parsing(unittest.TestCase):
 @unittest.skipUnless(os.environ.get("TAXORA_PRIOR_PDF_DIR"), "pinned 2018-2023 IRS PDFs not present")
 class AgainstThePdfs(unittest.TestCase):
     def test_all_years(self):
-        for year in range(2013, 2024):
+        for year in range(2011, 2024):
             with self.subTest(year=year):
                 self.assertTrue(v.check(os.environ["TAXORA_PRIOR_PDF_DIR"], year))
 

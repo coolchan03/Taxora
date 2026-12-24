@@ -1,11 +1,11 @@
-"""Second, independent check of the 2013-2023 year values against each year's own IRS PDFs.
+"""Second, independent check of the 2011-2023 year values against each year's own IRS PDFs.
 
 Usage: python scripts/verify_prior_years_pdftotext.py DIR [YEAR ...]
 DIR holds i1040gi--YEAR.pdf, f1040--YEAR.pdf and f1040sse--YEAR.pdf from https://www.irs.gov/pub/irs-prior/ (never
 committed); each must match its SHA-256 in data/irs-2018-2023-pdf-sha256.json or
 data/irs-2010-2017-pdf-sha256.json. The 2018-2023 Tax Tables in taxora/prior_years/table_YYYY.py were built
 with PyMuPDF (scripts/build_prior_tax_tables.py); this script reads the same PDFs with poppler's pdftotext, a
-different text extractor (the 2013-2017 tables were built with pdftotext and checked against the Tax Rate
+different text extractor (the 2011-2017 tables were built with pdftotext and checked against the Tax Rate
 Schedules by scripts/build_early_tax_tables.py), and compares:
 
 - every Tax Table row it can read (the two smallest rows, $5-$15 and $15-$25, are split across
@@ -13,7 +13,8 @@ Schedules by scripts/build_early_tax_tables.py), and compares:
 - the Tax Computation Worksheet sections A-D (income over, rate, subtraction);
 - the Qualified Dividends and Capital Gain Tax Worksheet lines 6 and 13 amounts;
 - the standard deductions printed in the Form 1040 margin;
-- for 2013-2017, the Deduction for Exemptions Worksheet amount and thresholds;
+- the exemption amount (2011-2017; with the Deduction for Exemptions Worksheet thresholds for 2013-2017)
+  and the Schedule SE line 10 social security rate;
 - the Schedule SE amounts (f1040sse--YEAR.pdf): the social security wage base (line 8a text), the
   optional methods maximum (line 15 text) and the farm and nonfarm optional method tests.
 
@@ -64,11 +65,18 @@ def table_rows(text, year):
                 if not NUM.match(tok):
                     break
                 nums.append(int(tok.replace(",", "")))
-            nums = nums[:len(nums) - len(nums) % 6]
-            for i in range(0, len(nums), 6):
-                r = tuple(nums[i:i + 6])
-                if r[0] < r[1]:
-                    rows[r[0]] = r
+            # A block heading (such as "1,000" in 2011) can lead a row's text line: skip it when the rest
+            # splits into whole rows.
+            for start in range(len(nums) % 6 + 1 if len(nums) % 6 else 1):
+                chunk = nums[start:]
+                chunk = chunk[:len(chunk) - len(chunk) % 6]
+                found = [tuple(chunk[i:i + 6]) for i in range(0, len(chunk), 6)]
+                if found and all(r[0] < r[1] and r[1] - r[0] in (5, 10, 25, 50) for r in found):
+                    break
+            else:
+                found = []
+            for r in found:
+                rows[r[0]] = r
     return rows
 
 
@@ -95,12 +103,14 @@ def qdcgt(text):
                      r"jointly or qualifying[^,]*,[^\$]*\$([\d,]+) if head of household", text, re.S)
     fifteen = re.search(r"\$([\d,]+) if single,\s*\$([\d,]+) if married filing separately,[^\$]*\$([\d,]+) if "
                         r"married filing jointly or qualifying[^,]*,[^\$]*\$([\d,]+) if head of household", text, re.S)
-    if not zero or not fifteen:
+    if not zero:
         raise SystemExit("QDCGT worksheet amounts not found")
     z = [_n(x) for x in zero.groups()]
-    f = [_n(x) for x in fifteen.groups()]
-    return {"zero_top": {"single": z[0], "mfs": z[0], "mfj": z[1], "qss": z[1], "hoh": z[2]},
-            "fifteen_top": {"single": f[0], "mfs": f[1], "mfj": f[2], "qss": f[2], "hoh": f[3]}}
+    out = {"zero_top": {"single": z[0], "mfs": z[0], "mfj": z[1], "qss": z[1], "hoh": z[2]}, "fifteen_top": None}
+    if fifteen:                                 # 2013 on; 2010-2012 have no 20% amount
+        f = [_n(x) for x in fifteen.groups()]
+        out["fifteen_top"] = {"single": f[0], "mfs": f[1], "mfj": f[2], "qss": f[2], "hoh": f[3]}
+    return out
 
 
 def standard_deduction(form_text):
@@ -164,13 +174,24 @@ def check(directory, year):
         if rows_ != mine:
             problems.append(f"computation {status}: {mine} vs {rows_}")
     for key, by in qdcgt(texts["i1040gi"]).items():
+        if by is None or data[key] is None:
+            if by != data[key]:
+                problems.append(f"{key}: {data[key]} vs {by}")
+            continue
         for status, v in by.items():
             if data[key][status] != v:
                 problems.append(f"{key} {status}: {data[key][status]} vs {v}")
+    rate = Decimal(data["se"].get("ss_rate", "0.124")) * 100
+    if not re.search(r"Multiply the smaller of line 6 or line 9 by " + re.escape(f"{rate.normalize()}%"), texts["f1040sse"]):
+        problems.append(f"Schedule SE line 10 rate {rate}% not found")
     for key, v in schedule_se(texts["f1040sse"]).items():
         if data["se"][key] != v:
             problems.append(f"Schedule SE {key}: {data['se'][key]} vs {v}")
-    if data.get("exemptions"):
+    if data.get("exemptions") and data["exemptions"]["threshold"] is None:
+        m = re.search(r"Exemptions\. Multiply \$([\d,]+) by the number on line 6d", texts["f1040"])
+        if not m or _n(m.group(1)) != data["exemptions"]["amount"]:
+            problems.append(f"exemption amount {data['exemptions']['amount']} vs {m and m.group(1)}")
+    elif data.get("exemptions"):
         ex = data["exemptions"]
         found = exemptions(texts["i1040gi"])
         if found["amount"] != ex["amount"]:
@@ -189,7 +210,7 @@ def check(directory, year):
 def main(argv):
     if not argv:
         raise SystemExit(__doc__)
-    years = [int(y) for y in argv[1:]] or [2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023]
+    years = [int(y) for y in argv[1:]] or [2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023]
     ok = all([check(argv[0], y) for y in years])
     return 0 if ok else 1
 

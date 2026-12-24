@@ -36,7 +36,9 @@ def entry_lines(year):
     out = {"1040": sorted(set(data["form1040"]["entry"]) - carried, key=_order)}
     for number, spec in data["schedules"].items():
         out[f"s{number}"] = sorted(spec["entry"], key=_order)
-    out["sc"] = sorted({*SCHEDULE_C, *data["schedule_c_extra"]}, key=_order)
+    receipts = data.get("schedule_c_receipts")
+    first = set(receipts[:-1]) if receipts else {"1"}
+    out["sc"] = sorted({*(set(SCHEDULE_C) - {"1"}), *first, *data["schedule_c_extra"]}, key=_order)
     return out
 
 

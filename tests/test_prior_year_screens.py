@@ -22,13 +22,14 @@ def test_typed_text_matches_the_engine(year):
     lines = screens.entry_lines(year)["1040"]
     wages = "1a" if "1a" in lines else ("7" if year <= 2017 else "1")
     ex = {"exemptions": 1} if engine.data_for(year).get("exemptions") else {}
+    receipts = "1b" if engine.data_for(year).get("schedule_c_receipts") else "1"
     got = screens.run(year, "single", {
         "facts": {"boxes": "1", **({"exemptions": "1"} if ex else {})}, "1040": {wages: " 50,000 ", "2a": ""},
         "interest": [{"payer": "Sample Bank", "amount": "100"}, {}],
-        "sc": [{"1": "10000", "8": "500", "other_expenses": "500"}], "se": [{"line_2": "9000"}]})
+        "sc": [{receipts: "10000", "8": "500", "other_expenses": "500"}], "se": [{"line_2": "9000"}]})
     want = engine.form1040(year, "single", lines={wages: "50000"}, boxes=1,
                            schedule_b_result=engine.schedule_b(year, [("Sample Bank", "100")], []),
-                           schedule_c_results=[engine.schedule_c(year, {"1": "10000", "8": "500"}, other_expenses=[("x", "500")])],
+                           schedule_c_results=[engine.schedule_c(year, {receipts: "10000", "8": "500"}, other_expenses=[("x", "500")])],
                            schedule_se_results=[engine.schedule_se(year, line_2="9000")], **ex)
     assert got["lines"] == want["lines"] and got["schedules"] == want["schedules"]
 

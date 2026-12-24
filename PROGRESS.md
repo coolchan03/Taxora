@@ -2369,3 +2369,14 @@ Where to pick up:
   2,062 Tax Table rows match the 2013 Tax Rate Schedules. Form 8978 line 6 covers 2013-2025. Hand-checked tests
   in tests/test_prior_years_2013.py. CHANGED TESTS: the unsupported year in tests/test_prior_years_2017.py,
   tests/test_prior_years_2023.py and tests/test_form8978_tax.py is now 2012.
+- Checklist 1.6, tax years 2011 and 2012 Form 1040 core (new taxora/prior_years/y2011.py, y2012.py and their
+  tables): the 2013 line layout (2011 line 67 is the first-time homebuyer credit) with the rules those years
+  had: no exemption phase-out, no 20% capital gain rate (`fifteen_top` None), the 10.4% self-employment social
+  security rate with the 59.6% Schedule SE line 13 deduction (`se["ss_rate"]`, `se["employer_equivalent"]`),
+  and 2011 Schedule C lines 1a-1d (`schedule_c_receipts`). Both table readers now skip a block heading that
+  leads a row's text line (2011). All 2,062 rows of each year match its Tax Rate Schedules, and the second
+  reader confirms 2011-2023. Hand-checked tests in tests/test_prior_years_2011_2012.py. Correction: Form 8978
+  line 6 is limited to 2016-2025, the years the centralized audit regime reaches (26 CFR 301.9100-22), not
+  2013-2025 as two entries above say. CHANGED TESTS: the unsupported year is now 2010 in
+  tests/test_prior_years_2017.py and tests/test_prior_years_2023.py and 2015 in tests/test_form8978_tax.py;
+  tests/test_prior_year_screens.py enters 2011 receipts on line 1b.

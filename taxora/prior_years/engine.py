@@ -1,7 +1,7 @@
-"""Form 1040 core for tax years 2013-2023: Form 1040, Schedules 1-3, B, C, SE and the tax.
+"""Form 1040 core for tax years 2011-2023: Form 1040, Schedules 1-3, B, C, SE and the tax.
 
-2013-2017 have no numbered schedules (their lines are all on Form 1040) and still have the personal
-exemption: `form1040(2017, ..., exemptions=N)` figures line 42 with the Deduction for Exemptions Worksheet. A 2013-2017
+2011-2017 have no numbered schedules (their lines are all on Form 1040) and still have the personal
+exemption: `form1040(2017, ..., exemptions=N)` figures line 42 with the Deduction for Exemptions Worksheet. A 2011-2017
 itemized deduction is Schedule A line 29 after the overall limitation, entered by the caller.
 
 All year values and line layouts live in taxora/prior_years/yYYYY.py, each transcribed from
@@ -17,13 +17,13 @@ from __future__ import annotations
 import importlib
 from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_HALF_UP
 
-from . import y2023, y2022, y2021, y2020, y2019, y2018, y2017, y2016, y2015, y2014, y2013
+from . import y2023, y2022, y2021, y2020, y2019, y2018, y2017, y2016, y2015, y2014, y2013, y2012, y2011
 
 D = Decimal
 ZERO = D("0.00")
 YEAR_DATA = {2023: y2023.DATA, 2022: y2022.DATA, 2021: y2021.DATA, 2020: y2020.DATA, 2019: y2019.DATA, 2018: y2018.DATA,
              2017: y2017.DATA, 2016: y2016.DATA, 2015: y2015.DATA, 2014: y2014.DATA,
-             2013: y2013.DATA}
+             2013: y2013.DATA, 2012: y2012.DATA, 2011: y2011.DATA}
 YEARS = tuple(sorted(YEAR_DATA))
 STATUSES = ("single", "mfj", "mfs", "hoh", "qss")
 
@@ -123,14 +123,14 @@ def tax(year, status, taxable_income):
 
 
 def exemption_deduction(year, status, line38, count):
-    """Deduction for Exemptions Worksheet (2017 i1040gi, line 42)."""
+    """Deduction for Exemptions Worksheet (2013-2017 i1040gi, line 42); 2010-2012 have no phase-out."""
     ex = data_for(year).get("exemptions")
     if ex is None:
         raise PriorYearError(f"{year} has no personal exemption.")
     status = _status(status)
     line2 = ex["amount"] * count
     line3 = money(line38, signed=True, what="Form 1040 line 38")
-    if line3 <= ex["threshold"][status]:
+    if ex["threshold"] is None or line3 <= ex["threshold"][status]:      # 2010-2012: no phase-out
         return cents(line2)
     line5 = line3 - ex["threshold"][status]
     if line5 > ex["range"][status]:
@@ -150,7 +150,10 @@ def qualified_dividends_tax(year, status, taxable_income, qualified_dividends, n
     zero = max(ZERO, min(income, data["zero_top"][status]) - min(ordinary, data["zero_top"][status]))
     preferential = min(income, preferred)
     rest = preferential - zero
-    fifteen = min(rest, max(ZERO, min(income, data["fifteen_top"][status]) - ordinary - zero))
+    if data["fifteen_top"] is None:      # 2010-2012: no 20% rate, so everything above the 0% amount is at 15%
+        fifteen = rest
+    else:
+        fifteen = min(rest, max(ZERO, min(income, data["fifteen_top"][status]) - ordinary - zero))
     twenty = preferential - zero - fifteen
     figured = cents(fifteen * D("0.15")) + cents(twenty * D("0.20")) + tax(year, status, ordinary)
     return min(figured, tax(year, status, income))
@@ -191,7 +194,9 @@ _C_EXPENSES = ("8", "9", "10", "11", "12", "13", "14", "15", "16a", "16b", "17",
 def schedule_c(year, amounts, *, other_expenses=(), materially_participated=True, all_at_risk=None):
     """Schedule C. `amounts` uses the form's line numbers; line 24b is the deductible meals amount."""
     data = data_for(year)
-    entry = {"1", "2", "6", "30", "35", "36", "37", "38", "39", "41", *_C_EXPENSES, *data["schedule_c_extra"]}
+    receipts = data.get("schedule_c_receipts")      # 2011: lines 1a-1c add up to line 1d in place of line 1
+    first = set(receipts[:-1]) if receipts else {"1"}
+    entry = {*first, "2", "6", "30", "35", "36", "37", "38", "39", "41", *_C_EXPENSES, *data["schedule_c_extra"]}
     unknown = set(amounts) - entry
     if unknown:
         raise PriorYearError(f"{year} Schedule C lines not enterable: {', '.join(sorted(unknown))}.")
@@ -202,7 +207,9 @@ def schedule_c(year, amounts, *, other_expenses=(), materially_participated=True
     line["42"] = line["40"] - line["41"]
     if line["42"] < 0:
         raise PriorYearError("Schedule C line 41 is larger than line 40.")
-    line["3"] = line["1"] - line["2"]
+    if receipts:
+        line[receipts[-1]] = sum(line[k] for k in receipts[:-1])
+    line["3"] = line[receipts[-1] if receipts else "1"] - line["2"]
     line["4"] = line["42"]
     line["5"] = line["3"] - line["4"]
     line["7"] = line["5"] + line["6"]
@@ -267,10 +274,14 @@ def schedule_se(year, *, line_1a="0", line_1b="0", line_2="0", line_5a="0", line
         line[key] = money(value, what=f"SE line {key}")
     line["8d"] = line["8a"] + line["8b"] + line["8c"]
     line["9"] = max(ZERO, line["7"] - line["8d"])
-    line["10"] = cents(min(line["6"], line["9"]) * D("0.124"))
+    # 2011 and 2012: the social security part is 10.4%, and line 13 is 59.6% of line 10 plus half of line 11.
+    line["10"] = cents(min(line["6"], line["9"]) * D(se.get("ss_rate", "0.124")))
     line["11"] = cents(line["6"] * D("0.029"))
     line["12"] = line["10"] + line["11"]
-    line["13"] = cents(line["12"] * D("0.5"))
+    if se.get("employer_equivalent"):
+        line["13"] = cents(line["10"] * D("0.596") + line["11"] * D("0.5"))
+    else:
+        line["13"] = cents(line["12"] * D("0.5"))
     line["tax_year"] = year
     return line
 
