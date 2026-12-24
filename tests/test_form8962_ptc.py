@@ -93,3 +93,38 @@ class Form8962Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PartIVAllocations(unittest.TestCase):
+    """Form 8962 Part IV, lines 30-34 (i8962 2025): allocated 1095-A columns feed lines 12-23."""
+
+    def test_situation_4_all_three_columns(self):
+        # 1095-A: 1,100 / 1,000 / 529 a month, 80% allocated to you all year: (a) 880, (b) 800, (f) 423.20.
+        # Household income 77,672, family of 2: 380%, 0.0800, 8a = 6,214, 8b = 518; (e) = 282 a month = 3,384.
+        # APTC 5,078.40; excess 1,694.40, limited to 1,625 (300-399%, single).
+        pol = {"a": ["1100"] * 12, "b": ["1000"] * 12, "c": ["529"] * 12,
+               "allocations": [{"start": 1, "stop": 12, "e": "0.80", "f": "0.80", "g": "0.80"}]}
+        r = ptc(filing_status="single", mfs_exception=False, family_size=2, region="48", modified_agi="77672",
+                dependents_modified_agi="0", calculation="monthly", part_iv_policies=[pol], reviewed=True)
+        self.assertEqual((r["line5"], r["line8b"], r["line24"], r["line25"], r["line29"]),
+                         (380, D(518), D("3384.00"), D("5078.40"), D(1625)))
+        self.assertTrue(r["part_iv"]["line34_yes"])
+
+    def test_blank_column_f_and_other_policies(self):
+        # January-April shared policy, 50% of premiums and APTC, column (f) blank: (b) is the correct SLCSP of 400.
+        # May-December another policy, not allocated. 200%: 8b = 50. (e): 350 x 4 + 400 x 8 = 4,600; APTC 3,600.
+        pol = {"a": ["800"] * 4 + ["0"] * 8, "b": ["700"] * 4 + ["0"] * 8, "c": ["600"] * 4 + ["0"] * 8,
+               "b_correct": ["400"] * 4 + ["0"] * 8,
+               "allocations": [{"start": 1, "stop": 4, "e": "0.50", "f": None, "g": "0.50"}]}
+        other = [{"a": "0", "b": "0", "f": "0"}] * 4 + [{"a": "400", "b": "450", "f": "300"}] * 8
+        r = run(part_iv_policies=[pol], months=other)
+        self.assertEqual((r["rows"][0]["e"], r["rows"][0]["f"], r["rows"][4]["e"]), (D("350.00"), D("300.00"), D("400.00")))
+        self.assertEqual((r["line24"], r["line25"], r["line26"]), (D("4600.00"), D("3600.00"), D("1000.00")))
+        for bad in ({**pol, "b_correct": None},
+                    {**pol, "allocations": [{"start": 1, "stop": 4, "e": "0.505", "g": "0.5", "f": "0.5"}]},
+                    {**pol, "allocations": [{"start": 1, "stop": 4, "e": "0.5", "f": "0.5"},
+                                            {"start": 4, "stop": 6, "e": "0.5", "f": "0.5"}]}):
+            with self.assertRaises(ValueError):
+                run(part_iv_policies=[bad], months=other)
+        with self.assertRaises(ValueError):
+            run(part_iv_policies=[pol], calculation="annual", annual_allowed=True, annual={"a": "1", "b": "1", "f": "0"})

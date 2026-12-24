@@ -15,11 +15,15 @@ and line 5 rule, Table 2 (taxora/ptc_table_2025.py, generated from the instructi
 Household income below 100% of the poverty line: the PTC needs the instructions' conditions (entered flag). If they aren't
 met and advance payments were made, lines 7-8 are skipped, the PTC is zero and the advance payments are repaid subject to
 Table 5.
+Part IV (lines 30-34, i8962 2025): each Form 1095-A's columns A-C times the allocation percentages in columns (e)-(g)
+for the allocated months, added to the other policies on lines 12-23; a blank column (f) takes the correct applicable
+SLCSP premium for the coverage family (entered). Allocated amounts are rounded to the cent (my reading; the form also
+takes whole dollars).
 Refused (ValueError): married filing separately without the exception flag; negative household income; family size below 1;
-policy allocation (Part IV) or the alternative marriage calculation (Part V); an individual not lawfully present or the
+the alternative marriage calculation (Part V, Pub. 974 worksheets); an individual not lawfully present or the
 self-employed health insurance deduction on the repayment limit (Pub. 974 computations); annual calculation chosen without
 the flag that allows it; an amount that isn't zero or more; an unreviewed input set.
-Not built: Part IV, Part V, Pub. 974 repayment special cases, Worksheets 1-1 and 1-2 (modified AGI is entered on lines 2a, 2b).
+Not built: Part V, Pub. 974 repayment special cases, Worksheets 1-1 and 1-2 (modified AGI is entered on lines 2a, 2b).
 """
 from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 
@@ -78,16 +82,107 @@ def _rnd(x):
     return x.quantize(ONE, rounding=ROUND_HALF_UP)
 
 
+CENT = Decimal("0.01")
+
+
+def _pct(label, v):
+    if v is None:
+        return None
+    d = Decimal(str(v))
+    if d != d.quantize(CENT) or not ZERO <= d <= ONE:
+        raise ValueError(f"Form 8962 Part IV {label}: enter the allocation percentage as a decimal rounded to two "
+                         "places, from 0.00 to 1.00 (for 40%, 0.40).")
+    return d
+
+
+def part_iv(policies):
+    """Form 8962 Part IV (i8962 2025, lines 30-34) applied to lines 12-23. Each policy is one Form 1095-A:
+    {"a", "b", "c"} (12 monthly amounts each, Part III columns A-C) and "allocations", a list of
+    {"start", "stop" (months 1-12), "e", "f", "g" (allocation percentages for columns A, B and C, as two-place
+    decimals; None leaves the column blank)}. In an allocated month, column A, B or C times its percentage goes to
+    lines 12-23 columns (a), (b) and (f); a blank (e) or (g) leaves that 1095-A column unallocated. A blank (f)
+    (Allocation Situations 2 and 3) needs "b_correct", the correct applicable SLCSP premium for your coverage
+    family for that month (12 amounts, used in the allocated months). Months outside an allocation use the
+    1095-A amounts as they are. Returns (12 rows of {"a", "b", "f"}, the lines 30-33 rows, line 34)."""
+    if not isinstance(policies, (list, tuple)) or not policies:
+        raise ValueError("Form 8962 Part IV needs a list of Forms 1095-A (policies).")
+    rows = [{"a": ZERO, "b": ZERO, "f": ZERO} for _ in range(12)]
+    lines = []
+    for n, pol in enumerate(policies, 1):
+        if not isinstance(pol, dict) or not set(pol) <= {"a", "b", "c", "allocations", "b_correct", "policy"}:
+            raise ValueError(f"Form 8962 Part IV policy {n}: give a, b, c, allocations and, when needed, b_correct.")
+        cols = {}
+        for k in ("a", "b", "c"):
+            vals = pol.get(k)
+            if not isinstance(vals, (list, tuple)) or len(vals) != 12:
+                raise ValueError(f"Form 8962 Part IV policy {n}: column {k.upper()} needs 12 monthly amounts.")
+            cols[k] = [_a(f"Form 1095-A column {k.upper()}", v) for v in vals]
+        b_correct = pol.get("b_correct")
+        if b_correct is not None:
+            if not isinstance(b_correct, (list, tuple)) or len(b_correct) != 12:
+                raise ValueError(f"Form 8962 Part IV policy {n}: b_correct needs 12 monthly amounts.")
+            b_correct = [_a("correct SLCSP premium", v) for v in b_correct]
+        share = [None] * 12
+        allocations = pol.get("allocations")
+        if not isinstance(allocations, (list, tuple)) or not allocations:
+            raise ValueError(f"Form 8962 Part IV policy {n}: list at least one allocation.")
+        for al in allocations:
+            if not isinstance(al, dict) or not set(al) <= {"start", "stop", "e", "f", "g"}:
+                raise ValueError(f"Form 8962 Part IV policy {n}: an allocation has start, stop, e, f and g.")
+            start, stop = al.get("start"), al.get("stop")
+            if not all(isinstance(m, int) and not isinstance(m, bool) and 1 <= m <= 12 for m in (start, stop)) \
+                    or start > stop:
+                raise ValueError(f"Form 8962 Part IV policy {n}: start and stop are months 1-12, start first.")
+            e, f, g = _pct("column (e)", al.get("e")), _pct("column (f)", al.get("f")), _pct("column (g)", al.get("g"))
+            if e is None and f is None and g is None:
+                raise ValueError(f"Form 8962 Part IV policy {n}: an allocation needs at least one of (e), (f), (g).")
+            if f is None and b_correct is None:
+                raise ValueError(f"Form 8962 Part IV policy {n}: column (f) is blank, so give b_correct, the correct "
+                                 "applicable SLCSP premium for your coverage family (i8962, column (f)).")
+            for m in range(start - 1, stop):
+                if share[m] is not None:
+                    raise ValueError(f"Form 8962 Part IV policy {n}: two allocations cover month {m + 1}.")
+                share[m] = (e, f, g)
+            lines.append({"policy": pol.get("policy", str(n)), "c": f"{start:02d}", "d": f"{stop:02d}",
+                          "e": e, "f": f, "g": g})
+        for m in range(12):
+            a, b, c = cols["a"][m], cols["b"][m], cols["c"][m]
+            if share[m] is not None:
+                e, f, g = share[m]
+                a = a if e is None else (a * e).quantize(CENT, rounding=ROUND_HALF_UP)
+                b = b_correct[m] if f is None else (b * f).quantize(CENT, rounding=ROUND_HALF_UP)
+                c = c if g is None else (c * g).quantize(CENT, rounding=ROUND_HALF_UP)
+            rows[m]["a"] += a
+            rows[m]["b"] += b
+            rows[m]["f"] += c
+    return rows, lines, len(lines) <= 4
+
+
 def ptc(*, filing_status, mfs_exception, family_size, region, modified_agi, dependents_modified_agi, calculation,
         annual=None, months=None, annual_allowed=None, below_100_conditions_met=None,
         part_iv_allocation=False, alternative_marriage=False, not_lawfully_present_aptc=False,
-        self_employed_health_deduction=False, reviewed):
+        self_employed_health_deduction=False, part_iv_policies=None, reviewed):
     """calculation: 'annual' with annual={"a","b","f"} (needs annual_allowed=True) or 'monthly' with months = 12 dicts
-    {"a","b","f"} (premiums, SLCSP premium, advance payments)."""
+    {"a","b","f"} (premiums, SLCSP premium, advance payments). With part_iv_policies (see part_iv), the
+    calculation is monthly (line 10 "No") and `months`, if given, holds only the policies not allocated."""
     if reviewed is not True:
         raise ValueError("Form 8962 requires an explicitly reviewed input set.")
-    if part_iv_allocation or alternative_marriage:
-        raise ValueError("Form 8962 Part IV allocations and the Part V alternative marriage calculation are not built.")
+    if alternative_marriage:
+        raise ValueError("Form 8962 Part V (alternative calculation for year of marriage) needs Pub. 974's worksheets, "
+                         "which aren't built.")
+    if part_iv_allocation and part_iv_policies is None:
+        raise ValueError("Form 8962 Part IV: give part_iv_policies (each Form 1095-A with its allocations).")
+    part4 = None
+    if part_iv_policies is not None:
+        if calculation != "monthly":
+            raise ValueError("Form 8962: with Part IV, check No on line 10 and use lines 12-23 (calculation='monthly').")
+        alloc_rows, part4_lines, line34 = part_iv(part_iv_policies)
+        others = months if months is not None else [{"a": "0", "b": "0", "f": "0"}] * 12
+        if len(others) != 12:
+            raise ValueError("Form 8962 monthly calculation needs 12 months (lines 12-23).")
+        months = [{k: alloc_rows[m][k] + _a("unallocated policy amount", others[m][k]) for k in ("a", "b", "f")}
+                  for m in range(12)]
+        part4 = {"lines_30_33": part4_lines, "line34_yes": line34}
     if not_lawfully_present_aptc or self_employed_health_deduction:
         raise ValueError("Form 8962 line 28 for an individual not lawfully present or with the self-employed health "
                          "insurance deduction needs the Pub. 974 computation, which isn't built.")
@@ -110,6 +205,8 @@ def ptc(*, filing_status, mfs_exception, family_size, region, modified_agi, depe
         raise ValueError("Form 8962 calculation must be 'annual' or 'monthly'.")
     aptc_total = sum((_a("advance payment of PTC", r["f"]) for r in rows), ZERO)
     result = {"line3": line3, "line4": fpl, "line5": line5}
+    if part4 is not None:
+        result["part_iv"] = part4
     single = filing_status == "single"
     if line5 < 100:
         if below_100_conditions_met is not True:
@@ -129,6 +226,8 @@ def ptc(*, filing_status, mfs_exception, family_size, region, modified_agi, depe
         out_rows.append({"c": c, "d": d, "e": e, "f": f})
         total_ptc += e
     result.update(line7=line7, line8a=line8a, line8b=line8b, rows=out_rows, line24=total_ptc, line25=aptc_total)
+    if part4 is not None:
+        result["part_iv"] = part4
     return _repay(result, total_ptc, aptc_total, line5, single)
 
 

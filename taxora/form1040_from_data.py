@@ -35,6 +35,8 @@ Order (each step feeds the next, as the 2025 forms and instructions route them):
     lines 1, 2, 3, 4, 5b, 6d, 6f, 6l and 6m, less Worksheet B when it applies) for line 13, the Earned
     Income Worksheet for line 18a -> lines 19 and 28. Lines 2a/2c, Part II-B for a bona fide resident
     of Puerto Rico and the Additional Medicare Tax and RRTA Tax Worksheet come from child_credits.
+    Form 8962 (`premium_tax_credit`, 2025): line 2a by Worksheet 1-1, net PTC to Schedule 3 line 9 and
+    excess APTC to Schedule 2 line 1a.
 11. Schedule 3 -> lines 20 and 31; form1040_chain.chain -> lines 9-37, checked against steps 3-7.
 
 Form 8824 Part III (`capital.form8824`, a list of part3() results) and Form 4684 Section B
@@ -114,6 +116,7 @@ from taxora.eic_2025 import earned_income_worksheet_b
 from taxora.eic_2026 import earned_income_credit as eic_2026_credit
 from taxora.schedule_eic_2025 import eic_with_schedule
 from taxora.schedule_eic_2026 import eic_with_schedule as eic_with_schedule_2026
+from taxora.form8962_ptc import ptc as form8962_ptc
 from taxora.schedule8812_limits import (credit_limit_worksheet_a, credit_limit_worksheet_b,
                                         dependent_counts, earned_income_worksheet, lines_1_to_11,
                                         schedule8812, LIMIT_A_LINES, LIMIT_B_LINES)
@@ -160,7 +163,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                        schedule_se=None, schedule3a=None, elderly_disabled=None, household=None,
                        child_income=None, lump_sum=None, kiddie_tax=None, form4952=None,
                        farm_averaging=None, foreign_earned=None, foreign_earned_line2b="0", nol=None, estimated_penalty=None,
-                       dual_status=False,
+                       dual_status=False, premium_tax_credit=None,
                        tax_year=2025):
     _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
     # Dual-status return (resident at the end of the year; Pub. 519 2025 chapter 6, Form 1040
@@ -697,6 +700,33 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     if form2439_box2:
         _need("13a" not in s3_in, "Schedule 3 line 13a comes from Form 2439 box 2; don't enter it too.")
         s3_in["13a"] = usd(form2439_box2)
+    if premium_tax_credit is not None:
+        # Form 8962 (2025): line 2a by Worksheet 1-1 (AGI, tax-exempt interest, Form 2555 lines 45 and 50, and line 6a
+        # over 6b); line 26 -> Schedule 3 line 9, line 29 -> Schedule 2 line 1a.
+        _need(tax_year == 2025, "Form 8962 is built for 2025 only.")
+        _need(type(premium_tax_credit) is dict, "premium_tax_credit must be a mapping of Form 8962 entries.")
+        p = dict(premium_tax_credit)
+        _need("modified_agi" not in p, "Form 8962 line 2a is figured here (Worksheet 1-1); don't enter modified_agi.")
+        _need("filing_status" not in p, "Form 8962 uses the return's filing status.")
+        _need("9" not in s3_in and "1a" not in s2_in,
+              "Schedule 3 line 9 and Schedule 2 line 1a come from Form 8962; don't enter them too.")
+        _need(not _c(s1["lines"].get("17", "0")),
+              "Form 8962 with the self-employed health insurance deduction needs the Pub. 974 computation, "
+              "which isn't built; refused.")
+        ws = {"1": agi, "2": _c(str(p.pop("tax_exempt_interest", "0"))),
+              "3": sum(_c(str(r["45"])) + _c(str(r["50"])) for r in f2555)}
+        line6a = _c(str(p.pop("social_security_6a", "0")))
+        ws["4"] = max(0, line6a - _c(entered["6b"]))
+        ws["5"] = ws["1"] + ws["2"] + ws["3"] + ws["4"]
+        try:
+            f8962 = form8962_ptc(filing_status=filing_status, modified_agi=usd(ws["5"]), **p)
+        except (TypeError, ValueError) as exc:
+            raise FromDataError(f"Form 8962: {exc}") from None
+        trace["form8962"] = dict(f8962, worksheet_1_1={k: usd(v) for k, v in ws.items()})
+        if f8962["line26"]:
+            s3_in["9"] = f"{f8962['line26']:.2f}"
+        if f8962.get("line29"):
+            s2_in["1a"] = f"{f8962['line29']:.2f}"
     _need("2" not in s2_in, "Schedule 2 line 2 is the AMT figured here; don't enter it.")
     if tax_year == 2026:
         _need(not s2_in, "Schedule 2 entries for 2026 are not built; leave schedule2 empty for a 2026 return "

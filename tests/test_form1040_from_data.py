@@ -822,3 +822,28 @@ class PuertoRicoChildCredit(unittest.TestCase):
         self.assertEqual((s["3"], s["20"], s["21"], s["27"]), ("13000.00", "75.00", "229.50", "229.50"))
         self.assertEqual(r["form1040"]["28"], "229.50")
         self.assertEqual(run()["form1040"]["28"], "75.00")
+
+
+class PremiumTaxCreditOnTheReturn(unittest.TestCase):
+    def run_ptc(self, aptc, **extra):
+        return form1040_from_data(
+            filing_status="single", itemized=False,
+            lines=dict(ZERO, **{"1z": "30000", "12e": "15750", "25d": "0"}),
+            premium_tax_credit=dict({"mfs_exception": False, "family_size": 1, "region": "48",
+                                     "dependents_modified_agi": "0", "calculation": "monthly",
+                                     "months": [{"a": "500", "b": "600", "f": aptc}] * 12, "reviewed": True,
+                                     "tax_exempt_interest": "120"}, **extra))
+
+    def test_net_ptc_to_schedule_3(self):
+        # Worksheet 1-1: AGI 30,000 + 120 tax-exempt interest = 30,120 (200%): 8b = 50, (e) = 500 x 12 = 6,000;
+        # APTC 4,800: net PTC 1,200 -> Schedule 3 line 9 -> Form 1040 line 31.
+        r = self.run_ptc("400")
+        self.assertEqual(r["trace"]["form8962"]["worksheet_1_1"]["5"], "30120.00")
+        self.assertEqual(r["form1040"]["31"], "1200.00")
+
+    def test_excess_aptc_to_schedule_2(self):
+        # APTC 7,200: excess 1,200, limited to 975 (200-299%, single) -> Schedule 2 line 1a -> Form 1040 line 17.
+        r = self.run_ptc("600")
+        self.assertEqual((r["form1040"]["17"], r["form1040"]["31"]), ("975.00", "0.00"))
+        with self.assertRaises(FromDataError):
+            self.run_ptc("600", modified_agi="1")
