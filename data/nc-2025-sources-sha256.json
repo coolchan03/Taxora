@@ -64,6 +64,18 @@
       "url": "https://www.ncdor.gov/tax-forms/2025-cd-401s-s-corporation-tax-return-instructions/open",
       "sha256": "16df9f2c95ab2887ee5ccaa52374cc500f079c4174c33aeb0e269d27c0380a74",
       "bytes": 457527
+    },
+    {
+      "file": "d407-2025-web.pdf",
+      "url": "https://www.ncdor.gov/tax-forms/2025-d-407-web-fill-version/open",
+      "bytes": 1859890,
+      "sha256": "b344e9988a33e79fa6690ff44e75bc3c05f072ade3a8fa3e3e8255f3acacdfa0"
+    },
+    {
+      "file": "d407a-2025-instructions.pdf",
+      "url": "https://www.ncdor.gov/tax-forms/2025-d-407a-instructions-estates-and-trusts-income-tax-return/open",
+      "bytes": 281745,
+      "sha256": "d5d2675b794076209c7abbfa8d8cd0244cf5f5631459764de040bbfb7bcb2c85"
     }
   ]
 }
