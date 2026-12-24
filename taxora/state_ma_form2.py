@@ -11,10 +11,17 @@ Sources (pinned in data/ma-2025-sources-sha256.json): 2025 Form 2 (the return), 
   Part C: 33 = 31 + 32; 35 = 33 - 34 and 37 = 35 - 36, not below zero; 38 = 5% of 37.
   41a = 22 + 30 + 38 + 39 + 40; 41b = Schedule 4% Surtax (4% of lines 21 + 29 + 37 over $1,083,150); 41 = 41a + 41b;
   44 = 42 + 43; 46 = 44 - 45; 47 = 41 - 46; 49 = 47 + 48; 57 = 50 to 56; 58 = 57 - 49; 60 = 58 - 59; 61 = 49 - 57.
+  Schedule B (2025 Form 2 Schedule B): 4 = 1 to 3; 8 = 5 + 6 + 7a + 7b; 9 = 4 - 8; 11 = 9 - 10; 15a = 12 to 14;
+  15c = 15a - 15b, not below zero; 17 = 15c - 16; 21a = 17 - 18 - 19 - 20; 21c = 21a - 21b; with a loss on 21c:
+  22 = the smaller of line 11, the loss and $2,000, 23 = 21c + 22, 25 = 23 + 24 (line 41 when a loss), 30 = 0;
+  otherwise 26 = 21c, 28 = 26 - 27, 30 = 28 - 29; 31 = 11; 32 = 22; 33 = 31 - 32; 35 = 33 - 34 (at most $2,000);
+  36 = 30 + 35, not below zero; 37c = 37a + 37b; 38 = 36 - 37c, not below zero; 39 = the smaller of 38 and 11
+  (Form 2 line 14); 40 = 38 - 39 (Form 2 line 23).
 Readings: whole dollars; line 47 not below zero (credits remaining with the fiduciary cannot make the tax negative).
 Refused: unreviewed input; the optional 5.85% rate; a line 30 worksheet 12% amount above line 29; credits passed
   through (45) above total credits (44); line 59 above line 58; unknown lines.
-Entered, not computed: Schedules B, D, D-IS, E, IDD (the income distribution deductions), the nonresident/charitable
+Entered, not computed: Schedule B lines 24, 27, 29 and 34 (from Schedule D and the worksheets), Schedule H,
+  Schedules D, D-IS, E, IDD (the income distribution deductions), the nonresident/charitable
   deductions, decedents' deductions, Schedules CRS, OJC, CMS, payments. Not built: Schedule 2K-1, printing and a screen.
 """
 from decimal import Decimal
@@ -30,7 +37,67 @@ ENTERED = ("1", "2", "3", "4", "5", "6", "8", "10", "12", "14", "15", "17", "19"
            "31", "32", "34", "36", "39", "40", "42", "43", "45", "48", "50", "51", "52", "53", "54", "55", "56", "59")
 
 
-def compute_form2(*, lines=None, part_a_12_percent_net="0", optional_rate=False, reviewed=False):
+SB_ENTERED = ("1", "2", "3", "5", "6", "7a", "7b", "10", "12", "13", "14", "15b", "16", "18", "19", "20", "21b",
+              "24", "27", "29", "34", "37a", "37b")
+SB_LOSSES = ("18", "19", "20")
+
+
+def schedule_b(*, lines):
+    """Form 2 Schedule B. Enter losses (18-20, 24, 27, 34) as positive amounts; 24, 27, 29 and 34 come from Schedule D
+    and the worksheets in the instructions."""
+    require_state_package("MA")
+    given = dict(lines)
+    extra = set(given) - set(SB_ENTERED)
+    if extra:
+        raise ValueError(f"{_P} Schedule B: unknown lines {sorted(extra)}.")
+    b = {}
+    for k in SB_ENTERED:
+        v = given.get(k)
+        b[k] = nonneg(_P, f"Schedule B line {k}", "0" if v in (None, "") else str(v))
+    b["4"] = b["1"] + b["2"] + b["3"]
+    b["8"] = b["5"] + b["6"] + b["7a"] + b["7b"]
+    b["9"] = b["4"] - b["8"]
+    b["11"] = b["9"] - b["10"]
+    b["15a"] = b["12"] + b["13"] + b["14"]
+    b["15c"] = max(b["15a"] - b["15b"], ZERO)
+    b["17"] = b["15c"] - b["16"]
+    b["21a"] = b["17"] - b["18"] - b["19"] - b["20"]
+    b["21c"] = b["21a"] - b["21b"]
+    if b["21c"] < 0:
+        b["22"] = min(max(b["11"], ZERO), -b["21c"], Decimal(2000))
+        b["23"] = b["21c"] + b["22"]
+        b["25"] = b["23"] + b["24"]
+        if b["25"] > 0:
+            raise ValueError(f"{_P} Schedule B: line 24 can't be more than the short-term loss left on line 23.")
+        b["26"] = b["28"] = b["30"] = ZERO
+        for k in ("27", "29"):
+            if b[k]:
+                raise ValueError(f"{_P} Schedule B line {k} is omitted when line 21c is a loss.")
+    else:
+        b["22"] = b["23"] = b["25"] = ZERO
+        if b["24"]:
+            raise ValueError(f"{_P} Schedule B line 24 is only for a short-term loss on line 21c.")
+        b["26"] = b["21c"]
+        b["28"] = b["26"] - b["27"]
+        if b["29"] and not (b["13"] > 0 and b["28"] > 0):
+            raise ValueError(f"{_P} Schedule B line 29 needs amounts on lines 13 and 28.")
+        b["30"] = max(b["28"] - b["29"], ZERO)
+    b["31"] = b["11"]
+    b["32"] = b["22"]
+    b["33"] = b["31"] - b["32"]
+    if b["34"] > Decimal(2000):
+        raise ValueError(f"{_P} Schedule B line 34 is not more than $2,000.")
+    b["35"] = b["33"] - b["34"]
+    b["36"] = max(b["30"] + b["35"], ZERO)
+    b["37c"] = b["37a"] + b["37b"]
+    b["38"] = max(b["36"] - b["37c"], ZERO)
+    b["39"] = b["11"] if b["38"] >= b["11"] else b["38"]
+    b["40"] = max(b["38"] - b["39"], ZERO)
+    b["41"] = -b["25"] if b["25"] < 0 else ZERO
+    return b
+
+
+def compute_form2(*, lines=None, schedule_b_lines=None, part_a_12_percent_net="0", optional_rate=False, reviewed=False):
     """lines: the entered lines above. part_a_12_percent_net: line 30 worksheet line 7 (net Part A 12% gain taxable to
     the fiduciary), only with collectibles."""
     require_state_package("MA")
@@ -39,10 +106,15 @@ def compute_form2(*, lines=None, part_a_12_percent_net="0", optional_rate=False,
     if optional_rate:
         raise ValueError(f"{_P}: the optional 5.85% rate is not built.")
     given = dict(lines or {})
+    if schedule_b_lines is not None:
+        if "14" in given or "23" in given:
+            raise ValueError(f"{_P}: lines 14 and 23 come from Schedule B when it is given.")
+        sb = schedule_b(lines=schedule_b_lines)
+        given["14"], given["23"] = str(sb["39"]), str(sb["40"])
     extra = set(given) - set(ENTERED)
     if extra:
         raise ValueError(f"{_P}: unknown lines {sorted(extra)}.")
-    out = {}
+    out = {f"B{k}": v for k, v in sb.items()} if schedule_b_lines is not None else {}
     for k in ENTERED:
         v = given.get(k)
         v = "0" if v in (None, "") else str(v)
