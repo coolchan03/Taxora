@@ -161,8 +161,8 @@ from that text with tests.
     Line 29 is joined the same day: with `form3800_part3` it must equal Form 3800 Part III line 6
     column (h). Line 24 is joined from Form 8697 Part II (SMIM, `taxora/form8697_smim.py`) for tax
     years beginning in 2018 or later, with each accrual period's Table 1 rate entered; line 25 from
-    Form 8866 for a pass-through entity (`taxora/form8866_passthrough.py`) the same way. Line 27
-    (other taxes) stays refused.
+    Form 8866 for a pass-through entity (`taxora/form8866_passthrough.py`) the same way; line 27
+    from `other_taxes_statement` (each payment's purpose and amount). Item 18 is closed.
 19. **Schedule K lines not built in the return path** must be zero there (everything except
     the lines the allocation carries, 3a/3b, 9b/9c from `capital_gain_detail`, 14a-14c from
     `self_employment`, 17a from `amt_depreciation`, 17b-17f from `amt_items`, and 20a/20b from lines 5, 6a and 7 or the entered `investment_income`); line 20c is also refused when a

@@ -67,7 +67,7 @@ OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachm
             "k1_parts", "k2k3_exception", "self_employment", "form8825", "schedule_d",
             "schedule_b1", "schedule_b2", "other_deductions", "depreciation", "capital_gain_detail",
             "investment_income", "amt_depreciation", "self_employment_worksheet", "preparer",
-            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2", "schedule_m3", "form_8996", "form_8804", "form_8990", "aar_imputed_underpayment", "form3800_part3", "form_8697", "form_8866",
+            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2", "schedule_m3", "form_8996", "form_8804", "form_8990", "aar_imputed_underpayment", "form3800_part3", "form_8697", "form_8866", "other_taxes_statement",
             "form4562_amortization", "header_print"}
 GAIN_DETAIL = ("9b", "9c")
 INVESTMENT = {"20A": "20a", "20B": "20b"}
@@ -848,6 +848,22 @@ def build(q, *, tax_year=2025):
                 "recomputation_year_due_date.", "Give the Form 8866 inputs.")
         forecast = form8866(**given)
         joined["25"] = forecast["10"]
+    other_taxes = None
+    if "other_taxes_statement" in q:
+        # Line 27: "Enter the amount on this line and attach a statement identifying the purpose of the
+        # payment" (2025 i1065, line 27), for example a PWA penalty from Form 4255.
+        items = q["other_taxes_statement"]
+        if type(items) is not list or not items or any(
+                type(i) is not dict or set(i) != {"purpose", "amount"} or type(i["purpose"]) is not str
+                or not i["purpose"].strip() for i in items):
+            raise guided("Form 1065", "27", "other_taxes_statement lists each payment's purpose and amount.",
+                "Give a list of {purpose, amount}.")
+        amounts = [money(str(i["amount"])) for i in items]
+        if any(a <= ZERO for a in amounts):
+            raise guided("Form 1065", "27", "Each other-taxes payment is more than zero.", "Enter positive amounts.")
+        other_taxes = {"items": [{"purpose": i["purpose"], "amount": a} for i, a in zip(items, amounts)],
+                       "total": sum(amounts, ZERO)}
+        joined["27"] = other_taxes["total"]
     part3_3800 = None
     if "form3800_part3" in q:
         # Line 29: "Report the gross elective payment election amount from column (h) of Form 3800,
@@ -1184,7 +1200,7 @@ def build(q, *, tax_year=2025):
             "ready_for_review": package["complete"] and not open_items,
             "can_file": False, "page1_line23": f"{page1_values['23']:.2f}",
             "forms": {"header": head, "header_print": header_print, "page1": page1, "schedule_b": sched_b, "schedule_k": k_model,
-                      "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1, "schedule_m3": sched_m3, "form_8996": form8996, "form_8804": form8804, "form_8990": form8990, "aar_line26": aar, "form3800_part3": part3_3800, "form_8697": lookback, "form_8866": forecast,
+                      "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1, "schedule_m3": sched_m3, "form_8996": form8996, "form_8804": form8804, "form_8990": form8990, "aar_line26": aar, "form3800_part3": part3_3800, "form_8697": lookback, "form_8866": forecast, "other_taxes_statement": other_taxes,
                       "schedule_m2": sched_m2, "k1s": k1s, "k1_parts": parts,
                       "k2_k3": k2k3_parts,
                       "line21_statement": page1_support.get("line21_statement"), "preparer": prep, "whole_dollars": whole, "amt_other_type": amt_type,
