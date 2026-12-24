@@ -81,9 +81,9 @@ Note 2026-12-23: some forms (1041-A, 1041-V, 5227, 1120-C, F, FSC, IC-DISC, L) h
 
 | Form | Status | Source pin | Note |
 |---|---|---|---|
-| Schedules K-2/K-3 (1065) | calc only | 1065sk2: pinned `f1065sk2--2025.pdf`; 1065sk3: pinned `f1065sk3--2025.pdf` | several parts built; no printed K-2/K-3 except Part IV helpers |
+| Schedules K-2/K-3 (1065) | assembled | 1065sk2: pinned `f1065sk2--2025.pdf`; 1065sk3: pinned `f1065sk3--2025.pdf` | Parts I-XIII in form1065_return (`k2`); no printed K-2/K-3 except Part IV |
 | Schedules K-2/K-3 (1120-S) | assembled | 1120sk2: pinned `f1120sk2--2025.pdf`; 1120sk3: pinned `f1120sk3--2025.pdf` | Parts I-VII in form1120s_return (`k2`), filing exception; no printing |
-| 8865 and schedules | calc only | 8865: pinned `f8865--2025.pdf` | form8865 (categories, Schedules B, M-1, M-2, N); form8865_schedules (Schedules K, L, K-1 Part III, K-2/K-3 Parts II-VII) |
+| 8865 and schedules | calc only | 8865: pinned `f8865--2025.pdf` | form8865 (categories, Schedules B, M-1, M-2, N); form8865_schedules (Schedules K, L, K-1 Part III, K-2/K-3 Parts II-VIII) |
 | 8804 and Schedule A | calc only | 8804: pinned `f8804--2025.pdf`; 8804sa: pinned `f8804sa--2025.pdf` |  |
 | 8805 | printable | 8805: NOT pinned | form8805_print; only Rev. Dec 2026 served, not pinned for 2025 |
 | 8813 | calc only | 8813: pinned `f8813--2008.pdf` (Rev. December 2008, in use for 2025) | form8813 vouchers from the installment schedule |
