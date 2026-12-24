@@ -14,8 +14,8 @@ Sources (pinned in data/wv-2025-sources-sha256.json): the 2025 Personal Income T
   Part-year and nonresident: line 8 is the Schedule A Part I line 4 tax (taxora/state_wv_schedules.py).
 Refused (ValueError): part-year/nonresident without that tax, taxable income from $1 to $24 (the table starts at $25), filing status outside 1-5,
 negative inputs, credits above tax, lines 11 or 22 on an original return, refundable credits/donations that exceed the overpayment, an unreviewed input.
-Entered, not computed: Schedule M additions (line 2) and subtractions (line 3), the low-income earned income exclusion (line 5), credits (Tax Credit Recap, SCTC-A, NFA-1, HEPTC-1, PVA-2, property tax credits), the IT-210 penalty and Schedule UT use tax.
-Schedules M, A, E, HEPTC-1, UT and the recap are in taxora/state_wv_schedules.py. Not built: Schedule SCTC-A, the IT-210 calculation, direct deposit fields.
+Entered, not computed: Schedule M additions (line 2) and subtractions (line 3), the low-income earned income exclusion (line 5), credits (Tax Credit Recap, SCTC-A, NFA-1, HEPTC-1, PVA-2, property tax credits), the IT-210 penalty (unless the IT-210 is given as it210, state_wv_it210) and Schedule UT use tax.
+Schedules M, A, E, HEPTC-1, UT and the recap are in taxora/state_wv_schedules.py. Not built: Schedule SCTC-A, the IT-210 Part II annualized worksheet (its line 19 is entered), direct deposit fields.
 """
 import json
 from decimal import Decimal, ROUND_HALF_UP
@@ -80,7 +80,7 @@ def compute_it140(*, filing_status, federal_agi, additions="0", subtractions="0"
                   withholding="0", estimated_payments="0", adoption_credit="0", senior_credit="0",
                   homestead_credit="0", build_wv_credit="0", property_tax_credits="0", paid_original="0",
                   donations="0", credit_next_year="0", amended_return=False, part_year_or_nonresident=False,
-                  schedule_a_tax=None, reviewed=False):
+                  schedule_a_tax=None, it210=None, reviewed=False):
     require_state_package("WV")
     if not reviewed:
         raise ValueError("West Virginia IT-140 input must be reviewed.")
@@ -119,6 +119,16 @@ def compute_it140(*, filing_status, federal_agi, additions="0", subtractions="0"
     l22 = _a("line 22", paid_original)
     if (l11 or l22) and not amended_return:
         raise ValueError("West Virginia IT-140 lines 11 and 22 (amended return entries) are only allowed on an amended return.")
+    form210 = None
+    if it210 is not None:
+        from taxora.state_wv_it210 import compute_it210
+        given = {**it210}
+        if set(given) & {"line1", "line2", "line4", "estimated_payments_total"}:
+            raise ValueError("West Virginia IT-210 takes its tax, credits, withholding and estimates from this IT-140.")
+        if l12:
+            raise ValueError("West Virginia IT-140 line 12: enter the penalty or the IT-210, not both.")
+        form210 = compute_it210(line1=l8, line2=cr + l17 + l18 + l19 + l20 + l21, line4=l15, estimated_payments_total=l16, **given)
+        l12 = form210["penalty"]
     l14 = l10 + l11 + l12 + l13
     l23 = l15 + l16 + l17 + l18 + l19 + l20 + l21 + l22
     l24 = max(Decimal(0), l14 - l23)
@@ -133,4 +143,20 @@ def compute_it140(*, filing_status, federal_agi, additions="0", subtractions="0"
             "line11": f(l11), "line12": f(l12), "line13": f(l13), "line14": f(l14), "line15": f(l15),
             "line16": f(l16), "line17": f(l17), "line18": f(l18), "line19": f(l19), "line20": f(l20),
             "line21": f(l21), "line22": f(l22), "line23": f(l23), "line24": f(l24), "line25": f(l25),
-            "line26": f(l26), "line27": f(l27), "line28": f(l28)}
+            "line26": f(l26), "line27": f(l27), "line28": f(l28), **({"it210": form210} if form210 else {})}
+
+
+from taxora.entry_state_tables import record as _record, tuples as _tuples  # noqa: E402
+
+_COLS = _record(("a", "April 15"), ("b", "June 15"), ("c", "September 15"), ("d", "January 15"))
+ENTRY_TABLES = {**globals().get("ENTRY_TABLES", {}), "it210": _record(
+    ("prior_year_tax", "Part I line 7: prior year tax after credits"),
+    ("farmer", "Qualified farmer (two-thirds of gross income from farming)", "bool"),
+    ("return_paid_on", "Date the return was filed with its balance (YYYY-MM-DD)"),
+    ("short_method", "Part III, short method", _record(("equal_payments", "Four equal estimates on the due dates", "bool"),
+                                                       ("days_paid_early", "Days the line 5 amount was paid before April 15", "count"))),
+    ("regular_method", "Part IV, regular method", _record(
+        ("estimated_payments", "Line 2: estimates paid in each period", _COLS),
+        ("withheld", "Box 11: tax withheld in each period", _COLS),
+        ("annualized_installments", "Part II line 19", _COLS),
+        ("later_payments", "Payments after a due date", _tuples(("date", "Date (YYYY-MM-DD)"), ("amount", "Amount"))))))}

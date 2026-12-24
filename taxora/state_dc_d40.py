@@ -8,7 +8,8 @@ Source (pinned in data/dc-2025-sources-sha256.json): the 2025 D-40 booklet (2025
   of the midpoint excess; the table is followed (all 1,999 matched rows, checked 2026-12-22).
   21 = 32% of the federal child and dependent care credit; 23 = 21 + 22; 24 = 20 - 23 (not below zero);
   26 = 24 + 25; 27d earned income credit with a qualifying child = 100% of the federal credit; 30 = 27 + 28 + 29;
-  36 = 30 + 31 + 32 + 33; 37 = 26 - 36; 38 = 36 - 26; 42 = 37 + 40 + 41; 43 = 38 - 39 - 40 - 41.
+  36 = 30 + 31 + 32 + 33; 37 = 26 - 36; 38 = 36 - 26; 42 = 37 + 40 + 41; 43 = 38 - 39 - 40 - 41;
+  40 from the D-2210 when given as d2210 (state_dc_d2210).
   Part-year residents: days in DC / 365 to four decimals (booklet page 19 example) applied to the standard deduction and the
   earned income credits; the other amounts are entered for the DC period.
 Refused: nonresidents (Form D-40B is a refund request), unreviewed input, unknown status, box counts above the people entered, Schedule H for a
@@ -84,7 +85,7 @@ def compute_d40(*, filing_status, federal_agi, residency="resident", residency_d
                 other_nonrefundable="0", health_payment="0", eic_children=0, earned_income="0", federal_eic_with_child="0", childless_eic=False,
                 eic_without_child="0", rent_paid="0", property_tax_bill="0", age_70=False, property_tax_credit="0", noncustodial_eic="0",
                 child_care_affordable="0", other_refundable="0", withholding="0", estimated_payments="0", extension_payment="0",
-                apply_to_estimates="0", underpayment_interest="0", contributions=None, reviewed=False):
+                apply_to_estimates="0", underpayment_interest="0", contributions=None, d2210=None, reviewed=False):
     require_state_package("DC")
     if not reviewed:
         raise ValueError(f"{_P} input must be reviewed.")
@@ -182,8 +183,28 @@ def compute_d40(*, filing_status, federal_agi, residency="resident", residency_d
     l["37"] = max(ZERO, l["26"] - l["36"])
     l["38"] = max(ZERO, l["36"] - l["26"])
     l["39"], l["40"] = a("line 39", apply_to_estimates), a("line 40", underpayment_interest)
+    if d2210 is not None:
+        from taxora.state_dc_d2210 import compute_d2210
+        given = {**d2210}
+        if set(given) & {"line1", "withholding", "estimated_payments_total"}:
+            raise ValueError("District of Columbia D-2210 takes its tax, withholding and estimates from this D-40.")
+        if l["40"]:
+            raise ValueError(f"{_P} line 40: enter the interest or the D-2210, not both.")
+        nested["d2210"] = form = compute_d2210(line1=l["24"] - l["30"], withholding=l["31"], estimated_payments_total=l["32"], **given)
+        l["40"] = form["penalty"]
     if l["39"] > l["38"] or l["38"] and l["39"] + l["41"] > l["38"]:
         raise ValueError(f"{_P} lines 39 and 41 cannot be more than the line 38 overpayment.")
     net = l["38"] - l["39"] - l["40"] - l["41"] - l["37"]
     l["42"], l["43"] = max(ZERO, -net), max(ZERO, net)
     return {**l, **nested}
+
+
+from taxora.entry_state_tables import record as _record  # noqa: E402
+
+_PERIODS = _record(("a", "1st period (04/15/25)"), ("b", "2nd period (06/15/25)"), ("c", "3rd period (09/15/25)"), ("d", "4th period (01/15/26)"))
+ENTRY_TABLES = {**ENTRY_TABLES, "d2210": _record(
+    ("prior_year_tax", "Line 3: 2024 D-40 line 24 minus line 30 (blank with no 2024 DC return)"),
+    ("resident_all_of_2024", "DC resident all of 2024", "bool"),
+    ("estimated_payments", "Line 8: estimated tax paid in each period", _PERIODS),
+    ("withheld", "Line 8: DC tax withheld in each period, if not equal", _PERIODS),
+    ("annualized_amounts", "Line 7: annualized income method, running totals", _PERIODS))}
