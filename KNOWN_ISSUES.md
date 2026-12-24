@@ -834,9 +834,12 @@ P3. **Schedule 1, Schedule SE and Form 8582: what the core run left out.**
     13 tests; its line 13, 16, 17b, 20 and 21 amounts are returned for Schedule 1 lines 13 and 8f and
     Schedule 2 lines 17c and 17d) and Form 4797 line 18b comes from `capital_leaves_1040`; both are
     wired into Schedules 1 and 2 by `taxora/form1040_from_data.py` (2026-12-17).
-    (b) Refused, with the reason given: self-employed health insurance needing Form 7206; IRA cases
-    that send you to Pub 590-A (including joint earned income below the spousal minimums); student
-    loan interest for MFS, a dependent, or foreign/territory exclusions (Pub 970).
+    (b) Refused, with the reason given: IRA cases that send you to Pub 590-A for Forms 8815 or 8839
+    (including joint earned income below the spousal minimums); student loan interest for MFS, a
+    dependent, or Puerto Rico and American Samoa exclusions. Built 2026-12-24: Form 7206 for 2025
+    (`form7206_2025`, the 2025 long-term care limits, 1 test) through `se_health['form7206']`, and the
+    Form 2555 add-backs in the IRA (Pub. 590-A Worksheet 1-1) and student loan (Pub. 970 Worksheet
+    4-1) worksheets.
     (c) Form 8582 prior-year CRD is applied in Parts I-III but not allocated across activities in
     Parts VI-VIII; the allocation module refuses a nonzero CRD.
     (d) Form 8582 Part IX puts the last-cent remainder on the last form with a loss. The 2025
@@ -855,8 +858,7 @@ P3. **Schedule 1, Schedule SE and Form 8582: what the core run left out.**
     the Schedule D Tax Worksheet; refused with capital gain distributions but no Schedule D);
     4 tests. Schedule J is wired too (`farm_averaging`, 2026-12-24, 2 tests: its line 23 replaces the line 16 tax; refused with the Schedule D Tax Worksheet, a Form 4952 election or Form 8615, whose Schedule J routes aren't built). Form 2555 is built and wired too (`taxora/form2555_2025.py`, 8 tests, and `foreign_earned`, 1 test, 2026-12-24): Parts IV and VI-IX with the line 29b and line 49 worksheets, Schedule 1 lines 8d and 24j, and the Foreign Earned Income Tax Worksheet on line 16. Entered: qualification facts, qualifying days, the Notice 2025-16 limit for a listed place, line 34 and line 44. Settled by the 2025 instructions and built with it: Schedule 8812 line 2b with no additional child tax credit and no Credit Limit Worksheet B; no EIC; Form 6251 line 7 by the i6251 Foreign Earned Income Tax Worksheet (Part III on its line 3, lines 20 and 27 from the regular worksheet); the capital gain excess modifications on the Qualified Dividends and Capital Gain Tax Worksheet (1-2) and the Schedule D Tax Worksheet (1-3, with Form 4952 elections); and the Form 2555 lines 45 and 50 add-backs in the Form 8863 MAGI (Pub. 970 Worksheet 2-1), the IRA deduction (Pub. 590-A Worksheet 1-1) and the student loan interest deduction (Pub. 970 Worksheet 4-1), 7 more tests. Still refused with it, because the instructions route them through worksheets not built here: a capital gain excess with unrecaptured section 1250 gain (modification 4 goes through that worksheet's lines 14-17, whose inputs Taxora takes as one figure), an AMT capital gain excess (its Part III modifications), Form 8615 and Schedule J. The IRA worksheet's compensation (line 8) is entered and leaves out excluded foreign earned income (Pub. 590-A). The NOL deduction is wired too (`nol`, 2026-12-24, 2 tests: Schedule 1 line 8a by `individual_nol_2025` on AGI before the NOL; refused with itemized deductions, the QBI deduction and the IRA and student loan worksheets). Not wired, refused: the AMT Form 1116 foreign tax credit, Schedule SE (enter
     Schedule 1 line 15 and Schedule 2 line 4), and QBI trade amounts (entered as Form 8995 line 1c).
-    *How to fix:* build Form 7206 from its 2025 instructions; add the Pub 590-A and
-    Pub 970 worksheets; give the allocation module a CRD input and spread it by the Part VII ratios;
+    *How to fix:* give the allocation module a CRD input and spread it by the Part VII ratios;
     point `form1040_return.build` at `form1040_from_data` once the settlement route is retired.
 
 P4. **Personal core finished on 2026-12-17: what it still leaves to review.**

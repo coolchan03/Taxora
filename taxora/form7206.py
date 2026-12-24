@@ -1,6 +1,9 @@
-"""Form 7206, Self-Employed Health Insurance Deduction, tax year 2024, lines 1-14.
+"""Form 7206, Self-Employed Health Insurance Deduction, tax years 2024 and 2025, lines 1-14.
 
-Sources (pinned in data/irs-2024-pdf-sha256.json): f7206--2024.pdf and i7206--2024.pdf.
+Sources (pinned in data/irs-2024-pdf-sha256.json): f7206--2024.pdf and i7206--2024.pdf; for 2025
+(data/irs-2025-pdf-sha256.json, read 2026-12-24) f7206--2025.pdf (sha256 822203c9...5f182968) and
+i7206--2025.pdf (sha256 9cbf92b3...ff937f1a): the same lines, with the 2025 long-term care limits
+$480, $900, $1,800, $4,810 and $6,020.
 One form for each business under which a plan is established; the line 14 results are added for
 Schedule 1 line 17. Long-term care premiums are limited for each person to $470 (age 40 or
 younger), $880 (41-50), $1,760 (51-60), $4,710 (61-70) or $5,880 (71 or older), across all forms.
@@ -15,6 +18,7 @@ using an SE optional method enters the Schedule SE line 4b amount on line 4. Int
 from taxora.individual_payroll import cents, rate, usd, guided
 
 LTC_LIMITS = ((40, 47_000), (50, 88_000), (60, 176_000), (70, 471_000), (None, 588_000))
+LTC_LIMITS_2025 = ((40, 48_000), (50, 90_000), (60, 180_000), (70, 481_000), (None, 602_000))
 FORM_KEYS = {"line1", "long_term_care", "line4", "line5", "line9", "line11", "line12", "s_corporation"}
 
 
@@ -24,7 +28,13 @@ def _need(ok, message):
                      "Correct the Form 7206 entry this message names, then recompute.")
 
 
-def form7206_2024(forms, *, schedule1_line15, schedule1_line16, marketplace_premium_tax_credit):
+def form7206_2025(forms, *, schedule1_line15, schedule1_line16, marketplace_premium_tax_credit):
+    """Form 7206 (2025): as form7206_2024, with the 2025 long-term care limits."""
+    return form7206_2024(forms, schedule1_line15=schedule1_line15, schedule1_line16=schedule1_line16,
+                         marketplace_premium_tax_credit=marketplace_premium_tax_credit, _limits=LTC_LIMITS_2025)
+
+
+def form7206_2024(forms, *, schedule1_line15, schedule1_line16, marketplace_premium_tax_credit, _limits=LTC_LIMITS):
     """forms: one mapping per business: line1, long_term_care [{person_id, age, paid}], then either
     line4, line5, line9 (self-employed) or s_corporation=True with line11; line12 (Form 2555) optional.
     schedule1_line15/16 are int cents. Returns (Schedule 1 line 17 cents, list of line mappings)."""
@@ -41,7 +51,7 @@ def form7206_2024(forms, *, schedule1_line15, schedule1_line16, marketplace_prem
         for p in f.get("long_term_care", ()):
             _need(type(p) is dict and set(p) == {"person_id", "age", "paid"} and type(p["age"]) is int
                   and 0 <= p["age"] <= 130, "Each long-term care person needs person_id, age and paid.")
-            limit = next(amount for top, amount in LTC_LIMITS if top is None or p["age"] <= top)
+            limit = next(amount for top, amount in _limits if top is None or p["age"] <= top)
             age, already = used_ltc.get(p["person_id"], (p["age"], 0))
             _need(age == p["age"], "The same person has two different ages.")
             part = min(cents(p["paid"]), limit - already)

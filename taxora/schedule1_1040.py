@@ -28,7 +28,7 @@ marketplace_premium_tax_credit=False) figures line 17 on Form 7206 (taxora/form7
 rounded half up to the cent wherever a product is taken.
 """
 from taxora.individual_payroll import WorkpaperError, cents, rate, usd, guided
-from taxora.form7206 import form7206_2024
+from taxora.form7206 import form7206_2024, form7206_2025
 
 STATUSES = ("single", "mfj", "mfs", "hoh", "qss")
 PART1 = ("1", "2a", "3", "4", "5", "6", "7", "8a", "8b", "8c", "8d", "8e", "8f", "8g", "8h",
@@ -256,10 +256,10 @@ def schedule1(filing_status, part1, part2, *, form1040_other_income="0", se_line
     if se_health is not None:
         _need(type(se_health) is dict, "se_health must be a mapping.")
     if se_health is not None and "form7206" in se_health:
-        _need(year == 2024, "Form 7206 is built for 2024 only.")
+        _need(year in (2024, 2025), "Form 7206 is built for 2024 and 2025.")
         _need(set(se_health) == {"form7206", "marketplace_premium_tax_credit"},
               "With form7206 give only form7206 and marketplace_premium_tax_credit.")
-        l["17"], worksheets["form7206"] = form7206_2024(
+        l["17"], worksheets["form7206"] = (form7206_2024 if year == 2024 else form7206_2025)(
             se_health["form7206"], schedule1_line15=l["15"], schedule1_line16=l["16"],
             marketplace_premium_tax_credit=se_health["marketplace_premium_tax_credit"])
     elif se_health is not None:

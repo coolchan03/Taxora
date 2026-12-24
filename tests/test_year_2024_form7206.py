@@ -35,8 +35,25 @@ class Form7206(unittest.TestCase):
 
     def test_refusals(self):
         form = [{"line1": "1", "line4": "10", "line5": "10"}]
-        for kwargs in (dict(year=2025), dict(ptc=True)):
+        for kwargs in (dict(year=2026), dict(ptc=True)):
             with self.assertRaises(WorkpaperError):
                 run(form, **kwargs)
         with self.assertRaises(WorkpaperError):
             run([{"line1": "1", "line4": "10", "line5": "10", "line9": "1"}])
+
+
+class Form7206Year2025(unittest.TestCase):
+    """2025: the same lines (f7206--2025), long-term care limits $480 / $900 / $1,800 / $4,810 /
+    $6,020 (i7206--2025)."""
+
+    def test_limits(self):
+        r = run([{"line1": "6000", "long_term_care": [{"person_id": "p", "age": 55, "paid": "3000"}],
+                  "line4": "30000", "line5": "40000", "line9": "2000"},
+                 {"line1": "9000", "line4": "10000", "line5": "40000"}], "9000", "2000", year=2025)
+        a, b = r["worksheets"]["form7206"]
+        # Age 55: 1,800; line 3 7,800 under line 10 21,250. Business B as in 2024: 7,750.
+        self.assertEqual((a["2"], a["3"], a["14"], b["14"]), ("1800.00", "7800.00", "7800.00", "7750.00"))
+        self.assertEqual(r["lines"]["17"], "15550.00")
+        ltc = [{"person_id": "p", "age": 71, "paid": "7000"}]
+        r = run([{"line1": "0", "long_term_care": ltc, "s_corporation": True, "line11": "50000"}], year=2025)
+        self.assertEqual(r["lines"]["17"], "6020.00")
