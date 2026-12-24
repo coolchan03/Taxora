@@ -549,6 +549,31 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                     "child_agi", "child_standard_deduction", "child_itemized"} & set(kiddie_tax)),
               "Form 8615 line 4, the child's status, AGI, standard deduction, qualified dividends and net "
               "capital gain come from this return; don't enter them.")
+        kt = dict(kiddie_tax)
+        if "unearned_income" not in kt:
+            # i8615 2025 Line 1: AGI when the child had no earned income; otherwise the Child's Unearned
+            # Income Worksheet (line 9 less earned income and Schedule 1 line 18), or the Alternate
+            # Worksheet with Form 2555, a net loss from self-employment or an NOL deduction (line 9 plus
+            # those amounts as positive numbers, less earned income and line 18). Earned income here is
+            # line 1z plus Schedule 1 lines 3 and 6 (a loss counts as zero); a business where capital is
+            # a material factor needs the 30% allowance, so enter kiddie_tax['earned_income'] for it.
+            s1l = s1["lines"]
+            l3s1, l6s1 = _c(s1l.get("3", "0"), True), _c(s1l.get("6", "0"), True)
+            earned = (_c(kt.pop("earned_income")) if "earned_income" in kt
+                      else _c(entered["1z"]) + max(0, l3s1) + max(0, l6s1))
+            line9 = other + _c(s1l["10"], True)
+            penalty18 = _c(s1l.get("18", "0"))
+            if not earned:
+                kt["unearned_income"] = usd(agi)
+                trace["form8615_line1"] = {"worksheet": "none (no earned income): AGI", "1": usd(agi)}
+            else:
+                extra = max(0, -l3s1) + max(0, -l6s1) + _c(s1l.get("8a", "0")) + _c(s1l.get("8d", "0"))
+                name = "Alternate Worksheet" if extra else "Child's Unearned Income Worksheet"
+                kt["unearned_income"] = usd(max(0, line9 + extra - earned - penalty18))
+                trace["form8615_line1"] = {"worksheet": name, "line9": usd(line9), "B": usd(extra),
+                                           "earned_plus_line18": usd(earned + penalty18), "1": kt["unearned_income"]}
+        else:
+            _need("earned_income" not in kt, "Give unearned_income or earned_income, not both.")
         child_qd = usd(qdiv) if method != "tax_table_or_tax_computation_worksheet" else "0"
         child_cg = usd(netcg) if method != "tax_table_or_tax_computation_worksheet" else "0"
         try:
@@ -556,7 +581,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                                         child_qualified_dividends=child_qd, child_net_capital_gain=child_cg,
                                         child_agi=usd(agi), child_itemized=bool(itemized),
                                         child_standard_deduction=None if itemized else entered["12e"],
-                                        **kiddie_tax)
+                                        **kt)
         except (TypeError, ValueError) as exc:
             raise FromDataError(f"Form 8615: {exc}") from None
         trace["form8615"] = f8615

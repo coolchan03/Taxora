@@ -20,7 +20,8 @@ routes (`worksheet_route`); Form 2555 filers; a parent's or child's status outsi
 unreviewed input.
 Entered, not computed: line 1 (unearned income), line 4, line 6, line 7, line 10 (parent's tax net of AMT and special taxes), the
 parent's and other children's qualified dividends and net capital gain.
-Not built: the line 1 unearned income worksheet, the Schedule D Tax Worksheet/Schedule J routes, Form 2555 rules.
+Line 1 is figured by form1040_from_data (AGI, the Child's Unearned Income Worksheet or the Alternate Worksheet).
+Not built: the Schedule D Tax Worksheet/Schedule J routes, Form 2555 rules.
 """
 from decimal import Decimal
 

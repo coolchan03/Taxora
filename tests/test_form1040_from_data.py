@@ -697,3 +697,28 @@ class KiddieTaxQualifiedDividends(unittest.TestCase):
                                            "parent_tax_line10": "11828", "parent_status": "mfj", "reviewed": True})
         self.assertEqual(r["form1040"]["16"], "1095.00")
         self.assertEqual(r["trace"]["form8615"]["line5_worksheet"]["form"], "#1")
+
+
+class KiddieTaxLine1(unittest.TestCase):
+    """i8615 2025 line 1 figured from the return."""
+
+    def run_return(self, lines, **kt):
+        return form1040_from_data(filing_status="single", itemized=False, lines=dict(ZERO, **lines),
+                                  kiddie_tax=dict({"parent_taxable_income": "100000", "parent_tax_line10": "11828",
+                                                   "parent_status": "mfj", "reviewed": True}, **kt))
+
+    def test_no_earned_income_uses_agi(self):
+        r = self.run_return({"1z": "0", "2b": "10000", "12e": "1350", "25d": "0"})
+        self.assertEqual(r["trace"]["form8615_line1"]["1"], "10000.00")
+        self.assertEqual(r["form1040"]["16"], "1742.00")          # as in test_form_8615_sets_the_childs_tax
+
+    def test_childs_unearned_income_worksheet(self):
+        # Wages 3,000 and interest 10,000: line 9 13,000 less 3,000 earned = 10,000. Line 15 9,550
+        # (standard deduction 3,450); line 5 7,300; 107,300 MFJ tax 13,434 less 11,828 = 1,606; line
+        # 14 2,250 at the child's rate 226 (Tax Table row 2,250-2,275); line 16 1,832 over line 17.
+        r = self.run_return({"1z": "3000", "2b": "10000", "12e": "3450", "25d": "0"})
+        self.assertEqual(r["trace"]["form8615_line1"]["worksheet"], "Child's Unearned Income Worksheet")
+        self.assertEqual((r["trace"]["form8615"]["line1"], r["form1040"]["16"]), (Decimal("10000.00"), "1832.00"))
+        with self.assertRaisesRegex(FromDataError, "not both"):
+            self.run_return({"1z": "3000", "2b": "10000", "12e": "3450", "25d": "0"},
+                            unearned_income="10000", earned_income="3000")
