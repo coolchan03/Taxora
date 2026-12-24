@@ -37,10 +37,10 @@ _PART_II = {"9": "Car and truck expenses (see instructions)", "10": "Commissions
 TYPED = {
     **{(year, "sc"): {**_PART_II, "24a": "Travel, meals, and entertainment: Travel",
                       "24b": "Travel, meals, and entertainment: Deductible meals and entertainment (see instructions)"}
-       for year in (2014, 2015, 2016)},
+       for year in (2013, 2014, 2015, 2016)},
     **{(year, "1040"): {"9b": "Qualified dividends", "15a": "IRA distributions", "15b": "IRA distributions: taxable amount",
                         "24": "Certain business expenses of reservists, performing artists, and fee-basis government "
-                              "officials. Attach Form 2106 or 2106-EZ"} for year in (2014, 2015)},
+                              "officials. Attach Form 2106 or 2106-EZ"} for year in (2013, 2014, 2015)},
     (2016, "1040"): {"9b": "Qualified dividends", "15a": "IRA distributions", "15b": "IRA distributions: taxable amount",
                      "24": "Certain business expenses of reservists, performing artists, and fee-basis government "
                            "officials. Attach Form 2106 or 2106-EZ"},

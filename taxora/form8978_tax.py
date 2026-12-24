@@ -4,10 +4,10 @@ Sources: Instructions for Form 8978 (Rev. December 2024), lines 6 and 7: line 6 
 with a statement showing how it was figured, under the instructions for the partner's return for that year;
 line 7 is the corrected alternative minimum tax, including the Schedule A adjustments, with a statement.
 
-Individual partner, affected year 2014 through 2025 (a calendar year ending December 31): line 6 is the
+Individual partner, affected year 2013 through 2025 (a calendar year ending December 31): line 6 is the
 tax on line 5 from that year's Tax Table, Tax Computation Worksheet or Qualified Dividends and Capital Gain
 Tax Worksheet (`individual_regular_tax.preferential_tax` for 2024 and 2025, from those years' Instructions
-for Form 1040; `prior_years.engine.qualified_dividends_tax` for 2014-2023, each from its own year's
+for Form 1040; `prior_years.engine.qualified_dividends_tax` for 2013-2023, each from its own year's
 i1040gi and Tax Table; Form 1040 line 16, line 11a for 2018). The corrected qualified dividends and the worksheet's line 3 net capital gain are
 reviewed inputs. Taxora refuses a year that needs the Schedule D Tax Worksheet (28% rate gain or
 unrecaptured section 1250 gain), Form 8615, Form 8814 or Form 4972, because those parts of line 16 are not
@@ -56,7 +56,7 @@ def income_tax(spec, line5, year_end, column):
                      "source": "26 U.S.C. 11(b); Form 1120 Schedule J line 1a"}
     shape(spec, INDIVIDUAL)
     if year_end.year not in YEARS + PRIOR_YEARS or (year_end.month, year_end.day) != (12, 31):
-        _refuse(what, "Taxora figures an individual's line 6 only for calendar years 2014 through 2025.",
+        _refuse(what, "Taxora figures an individual's line 6 only for calendar years 2013 through 2025.",
                 "Enter line 6 as a reviewed amount with its statement for this year.")
     if spec["schedule_d_tax_worksheet_needed"] is not False or spec["other_line16_taxes"] is not False:
         _refuse(what, "This year's tax needs the Schedule D Tax Worksheet or another Form 1040 line 16 tax "

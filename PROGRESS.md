@@ -2363,3 +2363,9 @@ Where to pick up:
   Schedules. Form 8978 line 6 now covers 2014-2025. Hand-checked tests in tests/test_prior_years_2014_2015.py.
   CHANGED TESTS: the unsupported year in tests/test_prior_years_2017.py, tests/test_prior_years_2023.py and
   tests/test_form8978_tax.py is now 2013. 2010-2013 differ in layout and rules and are not built.
+- Checklist 1.6, tax year 2013 Form 1040 core (new taxora/prior_years/y2013.py and table_2013.py): lines 7-45
+  as in 2014-2017 and its own lines 46-76 (no premium tax credit lines; line 67 reserved); every value from the
+  2013 PDFs, confirmed by the second reader (which now reads worksheet rows that wrap onto two lines), and all
+  2,062 Tax Table rows match the 2013 Tax Rate Schedules. Form 8978 line 6 covers 2013-2025. Hand-checked tests
+  in tests/test_prior_years_2013.py. CHANGED TESTS: the unsupported year in tests/test_prior_years_2017.py,
+  tests/test_prior_years_2023.py and tests/test_form8978_tax.py is now 2012.

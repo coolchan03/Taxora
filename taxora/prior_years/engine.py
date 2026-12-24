@@ -1,7 +1,7 @@
-"""Form 1040 core for tax years 2014-2023: Form 1040, Schedules 1-3, B, C, SE and the tax.
+"""Form 1040 core for tax years 2013-2023: Form 1040, Schedules 1-3, B, C, SE and the tax.
 
-2014-2017 have no numbered schedules (their lines are all on Form 1040) and still have the personal
-exemption: `form1040(2017, ..., exemptions=N)` figures line 42 with the Deduction for Exemptions Worksheet. A 2014-2017
+2013-2017 have no numbered schedules (their lines are all on Form 1040) and still have the personal
+exemption: `form1040(2017, ..., exemptions=N)` figures line 42 with the Deduction for Exemptions Worksheet. A 2013-2017
 itemized deduction is Schedule A line 29 after the overall limitation, entered by the caller.
 
 All year values and line layouts live in taxora/prior_years/yYYYY.py, each transcribed from
@@ -17,12 +17,13 @@ from __future__ import annotations
 import importlib
 from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_HALF_UP
 
-from . import y2023, y2022, y2021, y2020, y2019, y2018, y2017, y2016, y2015, y2014
+from . import y2023, y2022, y2021, y2020, y2019, y2018, y2017, y2016, y2015, y2014, y2013
 
 D = Decimal
 ZERO = D("0.00")
 YEAR_DATA = {2023: y2023.DATA, 2022: y2022.DATA, 2021: y2021.DATA, 2020: y2020.DATA, 2019: y2019.DATA, 2018: y2018.DATA,
-             2017: y2017.DATA, 2016: y2016.DATA, 2015: y2015.DATA, 2014: y2014.DATA}
+             2017: y2017.DATA, 2016: y2016.DATA, 2015: y2015.DATA, 2014: y2014.DATA,
+             2013: y2013.DATA}
 YEARS = tuple(sorted(YEAR_DATA))
 STATUSES = ("single", "mfj", "mfs", "hoh", "qss")
 
