@@ -60,3 +60,18 @@ class ScheduleK210(unittest.TestCase):
         r = entry_states.compute("KS K-40", {"filing_status": "single", "federal_agi": "150000", "reviewed": "1",
                                              "k210.prior_year_tax": "20000", "k210.estimated_payments.a": "1000"})
         self.assertEqual((r["k210"]["6a"], r["31"]), (1000, r["k210"]["18"]))
+
+
+@unittest.skipUnless(release_scope.states_active(), "state packages off")
+class StandaloneSheetUsesTheSameSchedule(unittest.TestCase):
+    def test_days_from_january_15_and_farmer_line_10b(self):
+        from taxora.state_ks_homestead import compute_k210 as sheet
+        # The balance paid 30 days after January 15: 2,000 x 30 x 8%/365 = 13.15 -> 13; the September column keeps its 15 days.
+        r = sheet(line_1_tax_form_k40_line_18="4000", line_3_tax_of_2024_form_k40_line_19="3000",
+                  line_4_kansas_tax_withheld="1000", days_from_january_15="30", reviewed=True)
+        self.assertEqual((r["16c"], r["16d"], r["18"]), (5, 13, 89))
+        # A farmer or fisher with annualized income: 10b = 66.66% of the last column's tax, now figured.
+        r = sheet(line_1_tax_form_k40_line_18="9000", line_3_tax_of_2024_form_k40_line_19="9000",
+                  line_4_kansas_tax_withheld="1000", farmer_or_fisher=True, uses_annualized_income=True,
+                  line_t4_tax_on_annualized_income_column_4="3000", reviewed=True)
+        self.assertEqual(r["10d"], 2000)

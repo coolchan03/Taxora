@@ -14,7 +14,8 @@ Refused: a part-year or nonresident return without a MO-NRI percentage, both a p
 dependent, a negative line 6, a spouse column unless filing combined, box counts above the people entered.
 Entered, not computed: MO-A (lines 2, 4, 8, itemized deductions), federal tax on line 11, other deductions 16-24,
 line 28, MO-CR credit (line 31), other taxes, credits 39-44, MO-2210 penalty, donations.
-MO-A, MO-NRI, MO-CR, MO-PTS and MO-WFTC are in state_mo_schedules.py. Not built: MO-2210, MO-TC.
+MO-A, MO-NRI, MO-CR, MO-PTS and MO-WFTC are in state_mo_schedules.py; line 55 is computed from MO-2210 when given as mo2210
+(state_mo_2210). Not built: MO-TC.
 """
 from decimal import Decimal
 
@@ -53,7 +54,7 @@ def compute_mo1040(*, filing_status, federal_agi, spouse_federal_agi=None, addit
                    age_or_blind_boxes=0, other_deductions="0", modification=("0", "0"), resident_credit=("0", "0"),
                    other_taxes=("0", "0"), withholding="0", estimated_payments="0", other_payments="0", penalty="0",
                    claimed_as_dependent=False, part_year_or_nonresident=False, mo_nri_percent_you=None, mo_nri_percent_spouse=None,
-                   reviewed=False):
+                   mo2210=None, reviewed=False):
     require_state_package("MO")
     mo_nri_percent = (mo_nri_percent_you, mo_nri_percent_spouse)
     if part_year_or_nonresident and all(p in (None, "") for p in mo_nri_percent):
@@ -110,5 +111,40 @@ def compute_mo1040(*, filing_status, federal_agi, spouse_federal_agi=None, addit
     l["49"] = max(ZERO, l["45"] - l["36"])
     l["54"] = max(ZERO, l["36"] - l["45"])
     l["55"] = a("line 55", penalty)
+    if mo2210 is not None:
+        from taxora.state_mo_2210 import compute_mo2210
+        given = {**mo2210}
+        if set(given) & {"line1", "line3"}:
+            raise ValueError("Missouri MO-2210 takes its tax and withholding from this MO-1040.")
+        if l["55"]:
+            raise ValueError("Missouri MO-1040 line 55 cannot be both entered and computed from Form MO-2210.")
+        credits = a("MO-2210 credits on lines 42-44", given.pop("credits_42_44", "0"))
+        if credits > l["45"] - l["37"] - l["38"]:
+            raise ValueError("Missouri MO-1040: the credits on lines 42-44 are part of lines 39-44 and cannot exceed them.")
+        l["mo2210"] = compute_mo2210(line1=max(ZERO, l["36"] - credits), line3=l["37"], **given)
+        l["55"] = l["mo2210"]["penalty"]
     l["56"] = l["54"] + l["55"] if l["54"] else ZERO
     return l
+
+
+from taxora.entry_state_tables import record as _record, tuples as _tuples  # noqa: E402
+
+_COLS4 = _record(("a", "April 15"), ("b", "June 15"), ("c", "September 15"), ("d", "January 15"))
+_COLS3 = _record(("a", "Through March 31"), ("b", "Through May 31"), ("c", "Through August 31"))
+ENTRY_TABLES = {**globals().get("ENTRY_TABLES", {}), "mo2210": _record(
+    ("credits_42_44", "MO-2210 line 1: the credits on MO-1040 lines 42, 43 and 44"),
+    ("prior_year_tax", "Line 5: 2024 tax (blank with no 2024 Missouri return)"),
+    ("farmer", "Qualified farmer (two-thirds)", "bool"),
+    ("farmer_paid_by_march_1", "Farmer who filed and paid by March 1, 2026", "bool"),
+    ("balance_paid_by_january_31", "Return filed and balance paid by January 31, 2026", "bool"),
+    ("installments", "Installments required (1-4)", "count"),
+    ("short_method", "Part II, short method", _record(("estimated_payments", "Line 8: estimated tax paid"),
+                                                     ("equal_payments", "Paid equally throughout the year", "bool"),
+                                                     ("days_paid_early", "Days the line 10 amount was paid before 04/15/26", "count"))),
+    ("regular_method", "Part III, regular method", _record(
+        ("estimated_payments", "Line 16: estimated tax paid for each period", _COLS4),
+        ("withheld", "Line 16: withholding actually withheld each period", _COLS4),
+        ("later_payments", "Payments after a due date", _tuples(("date", "Date (YYYY-MM-DD)"), ("amount", "Amount"))))),
+    ("exception2_tax", "Exception 2: tax on 2024 income at 2025 rates"),
+    ("exception3_tax", "Exception 3: tax on annualized income", _COLS3),
+    ("exception4_tax", "Exception 4: tax on actual income", _COLS3))}
