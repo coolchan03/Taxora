@@ -358,7 +358,8 @@ class CodedBoxes(unittest.TestCase):
         self.q["allocation"]["workpaper"]["schedule_k"]["12a"]["amount"] = "1000"
         self.q["allocation"]["workpaper"]["schedule_k"]["13g"]["amount"] = "365"
         self.q["schedule_m1"]["deductions_k_not_books"] = "13850"
-        self.q["coded_items"] = {"12a": {"A": "700", "B": "300"}, "13g": {"ZZ": "365"}}
+        self.q["coded_items"] = {"12a": {"A": "700", "B": "300"},
+                                 "13g": {"ZZ": [{"type": "Retained section 48 credit", "amount": "365"}]}}
 
     def test_codes_spread_by_daily_weights(self):
         r = rebuild(self.q)
@@ -368,6 +369,25 @@ class CodedBoxes(unittest.TestCase):
         self.assertFalse(any("12a" in item or "13g" in item for item in r["open_items"]))
         self.assertIn("Other deductions: Cash contributions (60%)", r["text"])
         self.assertIn("Credits: Other credits", r["text"])
+        # One code ZZ type: ZZ* with the amount and a statement naming the type (2025 i1120s line 13g).
+        self.assertEqual(r["zz_statements"]["A"], [{"box": "13", "code": "ZZ*", "entry": "108.60",
+                                                    "types": [{"type": "Retained section 48 credit",
+                                                               "amount": "108.60"}]}])
+
+    def test_code_zz_with_several_types(self):
+        self.q["coded_items"]["13g"] = {"ZZ": [{"type": "Credit one", "amount": "65"},
+                                               {"type": "Credit two", "amount": "300"}]}
+        r = rebuild(self.q)
+        a = r["zz_statements"]["A"][0]
+        self.assertEqual(a["entry"], "STMT")
+        # A's 108.60 split 65/365 and 300/365: 19.34 and 89.26 (adds back to 108.60).
+        self.assertEqual([t["amount"] for t in a["types"]], ["19.34", "89.26"])
+        self.q["coded_items"]["13g"] = {"ZZ": "365"}
+        self.assertTrue(any("code ZZ needs a statement" in i for i in rebuild(self.q)["open_items"]))
+        for bad in ([{"type": " ", "amount": "365"}], [{"type": "x"}], []):
+            self.q["coded_items"]["13g"] = {"ZZ": bad}
+            with self.subTest(bad=bad), self.assertRaises(WorkpaperError):
+                rebuild(self.q)
 
     def test_whole_dollars(self):
         self.q["whole_dollars"] = True

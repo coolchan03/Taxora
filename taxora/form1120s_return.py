@@ -636,6 +636,11 @@ def build(q, *, tax_year=2025):
 
     if whole:
         k1 = _whole_dollar_k1s(k, page1, k1, owners, coded)
+    zz_statements = _zz_statements(q.get("coded_items"), k1, owners)
+    for line, amounts in (q.get("coded_items") or {}).items():
+        if type(amounts) is dict and "ZZ" in amounts and type(amounts["ZZ"]) is not list:
+            open_items.append(f"Box {codes.box_of(line)} code ZZ needs a statement of its type of item; give "
+                              f"coded_items {line} ZZ as a list of {{type, amount}}.")
     text = _print(name, ein, page1_inputs if joined23c is None else dict(page1_inputs, line23c_joined=f"{joined23c:.2f}"), k, m1_inputs, m2, sched_l, k1, holders, open_items, coded,
                   tax_year=tax_year)
     if extras is not None:
@@ -656,7 +661,7 @@ def build(q, *, tax_year=2025):
         "allocation_digest": digest(workpaper), "text": text, "sources": sources,
         "total_receipts": receipts,
         "form4562_amortization": extras, "form4797_part3": part3_4797, "form_8990": form8990,
-        "schedule_d": schedule_d, "schedule_m3": m3, "form_8996": form8996, "form3800_part3": part3_3800, "form_4136": fuel, "form_2220": est, "form_8697": lookback, "form_8866": forecast, "amt_depreciation": amt_assets, "schedule_b1": schedule_b1,
+        "schedule_d": schedule_d, "schedule_m3": m3, "form_8996": form8996, "form3800_part3": part3_3800, "form_4136": fuel, "form_2220": est, "form_8697": lookback, "form_8866": forecast, "amt_depreciation": amt_assets, "schedule_b1": schedule_b1, "zz_statements": zz_statements,
         # 2025 i1120s line 17c: dividends from AE&P go on Form 1099-DIV, not on Schedule K-1.
         "form_1099_div_aep_dividends": k["17c"],
         "k1_box17_163j": _box17_163j(form8990, weights, owners),
@@ -774,6 +779,48 @@ def _box17_163j(form8990, weights, owners):
     return out
 
 
+def _zz_type(line, t):
+    if type(t) is not dict or set(t) != {"type", "amount"} or type(t["type"]) is not str or not t["type"].strip():
+        raise guided("Schedule K (Form 1120-S)", line,
+            f"Each code ZZ type on line {line} needs type (a description) and amount.",
+            "Give each code ZZ entry as {type, amount}.")
+    return t["type"].strip(), _money(f"Schedule K line {line} code ZZ ({t['type']})", t["amount"], line == "10")
+
+
+def _zz_statements(raw, k1, owners):
+    """Code ZZ statements (2025 i1120s lines 10, 12e and 13g): with one type the K-1 shows ZZ* and the
+    amount with a statement naming the type; with several, ZZ* and STMT with each type's amount.
+    Each shareholder's ZZ amount is split by the types' shares of the total, to the cent by largest
+    remainder."""
+    from fractions import Fraction
+    out = {pid: [] for pid in owners}
+    for line, amounts in (raw or {}).items():
+        types = amounts.get("ZZ") if type(amounts) is dict else None
+        if type(types) is not list:
+            continue
+        rows_ = [_zz_type(line, t) for t in types]
+        total = sum((a for _, a in rows_), ZERO)
+        key = codes.box_of(line) + "ZZ"
+        for pid in owners:
+            mine = k1[pid].get(key, ZERO)
+            if total == ZERO:
+                parts = [ZERO for _ in rows_]
+            else:
+                c = int(mine * 100)
+                exact = [Fraction(c) * Fraction(int(a * 100), int(total * 100)) for _, a in rows_]
+                floor = [int(x) if x >= 0 else -int(-x) for x in exact]
+                left = c - sum(floor)
+                order = sorted(range(len(rows_)), key=lambda i: -(abs(exact[i] - floor[i])))
+                step = 1 if left > 0 else -1
+                for i in order[:abs(left)]:
+                    floor[i] += step
+                parts = [Decimal(v) / 100 for v in floor]
+            out[pid].append({"box": codes.box_of(line), "code": "ZZ*",
+                             "entry": f"{mine:.2f}" if len(rows_) == 1 else "STMT",
+                             "types": [{"type": t, "amount": f"{v:.2f}"} for (t, _), v in zip(rows_, parts)]})
+    return {pid: v for pid, v in out.items() if v}
+
+
 def _coded_items(raw, k):
     """Codes for Schedule K lines 10, 12a-12e and 13a-13g: each line's codes must add up to the line."""
     if type(raw) is not dict:
@@ -799,6 +846,12 @@ def _coded_items(raw, k):
                 raise guided("Schedule K (Form 1120-S)", line,
                     str(exc),
                     f"Use a code that is valid for Schedule K line {line}.") from None
+            if type(value) is list:
+                if code != "ZZ":
+                    raise guided("Schedule K (Form 1120-S)", line,
+                        f"Only code ZZ takes a list of types (line {line} code {code}).",
+                        f"Enter line {line} code {code} as one amount.")
+                value = format(sum((_zz_type(line, t)[1] for t in value), ZERO), ".2f") if value else "x"
             parsed[code] = _money(f"Schedule K line {line} code {code}", value, line == "10")
         if sum(parsed.values(), ZERO) != k[line]:
             raise guided("Schedule K (Form 1120-S)", line,
