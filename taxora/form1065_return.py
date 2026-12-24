@@ -47,6 +47,7 @@ from . import partnership_199a_statement as qbi_statement
 from . import k1_parts_1_2
 from .k2k3_filing_exception import domestic_filing_exception
 from . import k2_part2, k2_part3_factors, k2_part3_taxes, k2_part4, k2_part5, k2_part6, k2_part7, k2_part8, k2_part9, k2_part10, k3_part13
+from . import k3_parts_11_12_13
 from . import form8825 as form8825_module
 from . import form1065_schedule_d as schedule_d_module
 from . import form1065_m3_return
@@ -383,7 +384,8 @@ def _k2k3_parts(q, partners, result=None):
                                     "denominator": o["allocation_fraction"]["denominator"]}
                               for pid, o in result["owners"].items()})
     if type(k2) is not dict or "shares" not in k2 or not set(k2) - {"shares"} \
-            or set(k2) - {"shares", "part2", "part3_section4", "part3_factors", "part4", "part5", "part6", "part7", "part8", "part9", "part10", "part13"}:
+            or set(k2) - {"shares", "part1", "part2", "part3_section4", "part3_factors", "part4", "part5", "part6", "part7",
+                          "part8", "part9", "part10", "part11", "part12", "part13"}:
         raise guided("Schedules K-2 and K-3 (Form 1065)", "Parts II-XIII",
             "k2 needs shares and at least one of part2, part3_section4, part3_factors and part4-part10, "
             "or part13 (K-3 only).",
@@ -486,6 +488,30 @@ def _k2k3_parts(q, partners, result=None):
                 "k2 part10 needs items and recipients (the foreign and pass-through partners).",
                 "Give k2 part10 with exactly items and recipients.")
         out["part10"] = k2_part10.schedules_k3(p10["items"], k2["shares"], p10["recipients"])
+    if "part1" in k2:
+        # Part I check boxes with their attachments (2025 i1065s23, Part I; `k2k3.part_i`): k2 for Schedule K-2,
+        # k3 for the boxes checked on each partner's Schedule K-3.
+        from .k2k3 import part_i
+        p1 = k2["part1"]
+        if type(p1) is not dict or set(p1) - {"k2", "k3"} or type(p1.get("k3", {})) is not dict \
+                or set(p1.get("k3", {})) - set(partners):
+            raise guided("Schedules K-2 and K-3 (Form 1065)", "Part I",
+                "k2 part1 takes k2 (Schedule K-2 boxes) and k3 ({partner: boxes}).",
+                "Give k2 part1 with k2 and k3 keyed by partner.")
+        out["part1"] = {"k2": part_i("K-2", p1.get("k2", {})),
+                        "k3": {pid: part_i("K-3", boxes) for pid, boxes in p1.get("k3", {}).items()}}
+    try:
+        if "part11" in k2:
+            out["part11"] = k3_parts_11_12_13.part11_schedules(**k2["part11"])
+            if set(out["part11"]["k3"]) - set(partners):
+                raise ValueError("Part XI units are held by partners outside the allocation.")
+        if "part12" in k2:
+            lines12 = k3_parts_11_12_13.part12(**k2["part12"])
+            out["part12"] = {"lines": lines12, "6": k3_parts_11_12_13.part12_line6(lines12)}
+    except (TypeError, ValueError) as exc:
+        raise guided("Schedules K-2 and K-3 (Form 1065)", "Parts XI-XII", f"Schedule K-2: {exc}",
+            "Give part11 covered, units_outstanding, units_held, periods and reviewed, and part12 lines and "
+            "reviewed.") from None
     return out
 
 
@@ -1210,7 +1236,7 @@ def build(q, *, tax_year=2025):
             "form4562_amortization": extras,
             "allocation_diagnostics": result["diagnostics"],
             "review_notes": (k2k3["review"] if k2k3 else []) + [
-                n for name, part in (k2k3_parts or {}).items() if name != "part13"
+                n for name, part in (k2k3_parts or {}).items() if name not in ("part1", "part11", "part12", "part13")
                 for n in part["k2"]["review"]] + (
                 ["Self-employment amounts (Schedule K lines 14a-14c, K-1 box 14) were entered by the "
                  "preparer, not figured from the line 14a worksheet."] if se_given and se_sheet is None else []) + (
