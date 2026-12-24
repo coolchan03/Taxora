@@ -560,8 +560,7 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     (h) Schedule K-2/K-3 Parts VII-XI (added later on 2026-12-24): Part VII Section 2 only (the
     Section 1 identification and election entries are carried as given); Part VIII K-3 shares split
     column (ii) only and carry columns (iii) and (iv) by unit; Part IX Worksheet A isn't built, so
-    line 18 must be entered; Part XIII isn't built (the partnership's section 864(c)(8) deemed-sale
-    figures);
+    line 18 must be entered (Part IX Worksheet A and Part XIII were added later the same day);
     (i) Schedule D (Form 1120-S): Form 8949 detail is entered as box totals; the non-portfolio part
     of lines 7 and 15 is the preparer's entry and must be Schedule K line 10 code S (the 2025 i1120s
     line 7 caution says code ZZ, its code list says code S; code S is used);
@@ -573,8 +572,16 @@ S-12. **Partnership and S corporation work of 2026-12-24 (KNOWN_ISSUES S-1 and S
     reference archive manifest (data/irs-2025-pdf-sha256.json) doesn't list them yet, so Alex's
     archive needs f1120ss3.pdf, i1120ss3.pdf and i1065s23--2025.pdf added and the manifest
     regenerated.
-    Still open from S-1: (c) Form 4562 listed property; (d) Schedule B-1 and Form 8996; (f) header
-    items A, B, C, E, G, H and J (UI-LATER).
+    (k) Form 8996 Part IV line 7 reads "Round up to two decimal places" on the printed form, taken as
+    rounding up to the cent; the underpayment rate for each month is entered; lines 9, 12 and 14
+    round half up to two places (Example 6). Form 8996 is joined to the Form 1120-S return
+    (Schedule B question 15) and the Form 1065 return (question 25); its sources (f8996 Rev.
+    12-2021, i8996 Rev. 12-2024) also need adding to Alex's reference archive and manifest;
+    (l) Schedule K-3 Part XIII lines 1-5 sum the asset-by-asset shares the preparer allocates
+    (section 704(c) and the partnership agreement aren't applied here); Part IX Worksheet A is
+    accepted only for a foreign corporation partner, the one foreign kind the Part IX module has.
+    Still open from S-1: (c) Form 4562 listed property; (d) Schedule B-1 (Form 1120-S), an
+    identification list; (f) header items A, B, C, E, G, H and J (UI-LATER).
 
 S-2. **Partnership niche items (checklist 5.4, 5.6, 5.7): stopped partway on 2026-12-17.** Alex
     asked to merge the personal work and do the niche items, then asked to save everything and stop.
