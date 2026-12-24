@@ -3,7 +3,7 @@ Source: f990pf--2025.pdf."""
 import unittest
 from decimal import Decimal as D
 
-from taxora.form990pf_core import part1, part5, part9, part10, part11, part12, part13
+from taxora.form990pf_core import part1, part2, part3, part4, part5, part9, part10, part11, part12, part13
 
 C0 = {"6a": "0", "6b": "0", "6c": "0", "6d": "0"}
 
@@ -234,6 +234,77 @@ class Part9to11Tests(unittest.TestCase):
         self.assertEqual(r["4"], D("285000.00"))
         with self.assertRaises(ValueError):
             part11(line1a="-1.00", line1b="0", line2="0", line3a="0", line3b="0", reviewed=True)
+
+
+
+def _sheet(**kw):
+    # Beginning: cash 10,000, stock 90,000; grants payable 5,000; net assets 95,000.
+    # End: cash 12,000, stock 100,000 (FMV 130,000), equipment 20,000 less 4,000 depreciation; grants
+    # payable 6,000; net assets 122,000 (without donor restrictions 100,000, with 22,000).
+    q = dict(entries={"1": {"a": "10000", "b": "12000", "c": "12000"},
+                      "10b": {"a": "90000", "b": "100000", "c": "130000"},
+                      "14": {"a": "0", "b": "16000", "c": "16000"},
+                      "18": {"a": "5000", "b": "6000"},
+                      "24": {"a": "80000", "b": "100000"}, "25": {"a": "15000", "b": "22000"}},
+             method="asc958", under_5000=False, gross={"14": {"gross": "20000", "less": "4000"}},
+             reviewed=True)
+    q.update(kw)
+    return part2(**q)
+
+
+class Part2to4Tests(unittest.TestCase):
+    def test_balance_sheet_totals(self):
+        r = _sheet()
+        self.assertEqual((r["16"], r["23"], r["29"], r["30"]),
+                         ({"a": D("100000.00"), "b": D("128000.00"), "c": D("158000.00")},
+                          {"a": D("5000.00"), "b": D("6000.00")},
+                          {"a": D("95000.00"), "b": D("122000.00")},
+                          {"a": D("100000.00"), "b": D("128000.00")}))
+        self.assertEqual(r["item_i"], D("158000.00"))
+
+    def test_balance_sheet_refusals(self):
+        bad = ({"entries": {"1": {"a": "1", "b": "0", "c": "0"}}},  # line 30 doesn't equal line 16
+               {"method": "other"},  # lines 24 and 25 belong to ASC 958
+               {"gross": {"14": {"gross": "20000", "less": "5000"}}},
+               {"under_5000": True})  # column (c) on lines 1-15
+        for kw in bad:
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                _sheet(**kw)
+
+    def test_under_5000_enters_only_line_16_column_c(self):
+        r = part2(entries={"1": {"a": "3000", "b": "4000"}, "16": {"c": "4000"},
+                           "28": {"a": "3000", "b": "4000"}},
+                  method="other", under_5000=True, reviewed=True)
+        self.assertEqual((r["16"]["c"], r["29"]["b"]), (D("4000.00"), D("4000.00")))
+
+    def test_part3_ties_to_part2(self):
+        # 95,000 + 20,000 (Part I line 27a) + 9,000 unrealized gain (other increase) - 2,000 = 122,000.
+        sheet = _sheet()
+        r = part3(part2_result=sheet, part1_result={"27a": D("20000.00")}, line3="9000", line5="2000",
+                  reviewed=True)
+        self.assertEqual((r["1"], r["4"], r["6"]), (D("95000.00"), D("124000.00"), D("122000.00")))
+        with self.assertRaisesRegex(ValueError, "line 29 column"):
+            part3(part2_result=sheet, part1_result={"27a": D("20000.00")}, line3="0", line5="0", reviewed=True)
+
+    def test_part4_capital_gains(self):
+        # Publicly traded securities: 50,000 sold, 42,000 basis plus expense: gain 8,000. Land owned on
+        # 12/31/69: sold 30,000, basis 5,000, FMV that day 12,000 against adjusted basis 5,000, so (k)
+        # 7,000 and (l) 18,000. A building lost 4,000. Line 2 = 22,000.
+        r = part4(rows=[{"description": "publicly traded securities", "e": "50000", "f": "0", "g": "42000"},
+                        {"description": "land", "how_acquired": "D", "acquired": "1965-03-01",
+                         "sold": "2025-06-30", "e": "30000", "f": "0", "g": "5000",
+                         "dec_31_1969": {"i": "12000", "j": "5000"}},
+                        {"description": "building", "how_acquired": "P", "e": "60000", "f": "10000",
+                         "g": "74000"}],
+                  line3="-1500", reviewed=True)
+        self.assertEqual([x["l"] for x in r["rows"]], [D("8000.00"), D("18000.00"), D("-4000.00")])
+        self.assertEqual((r["2"], r["part1_line7"], r["part1_line8c"]), (D("22000.00"), D("22000.00"), D("0.00")))
+        loss = part4(rows=[{"description": "stock", "e": "1000", "f": "0", "g": "3000"}], line3="0",
+                     reviewed=True)
+        self.assertEqual((loss["2"], loss["part1_line7"]), (D("-2000.00"), D("0.00")))
+        with self.assertRaises(ValueError):
+            part4(rows=[{"description": "stock", "e": "1000", "f": "0", "g": "3000",
+                         "dec_31_1969": {"i": "1", "j": "0"}}], line3="0", reviewed=True)
 
 
 if __name__ == "__main__":
