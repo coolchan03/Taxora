@@ -875,3 +875,119 @@ def form2441(entries, answers):
         out.update({key[4:]: _cents(value) for key, value in benefit_result.items()
                     if key.startswith("line") and isinstance(value, Decimal)})
     return {"lines": out}
+
+
+def form1040ss(entries, answers):
+    from taxora.form1040ss import prepare
+    return prepare(filing_status=answers.get("filing_status") or "single", entries=entries, reviewed=True,
+                   qualifying_children=answers.get("qualifying_children", 0),
+                   other_dependents=answers.get("other_dependents", 0),
+                   modified_agi=answers.get("modified_agi", "0"), part2_entries=None,
+                   puerto_rico_resident=answers.get("puerto_rico_resident") == "yes")
+
+
+def form1041es(entries, answers):
+    from taxora.form1041es import estimated_tax
+    return estimated_tax(entity=answers.get("entity", "trust"), entries=entries,
+                         capital_gain_tax=answers.get("capital_gain_tax"),
+                         has_capital_gain=answers.get("has_capital_gain") == "yes",
+                         prior_year_tax=answers.get("prior_year_tax"),
+                         prior_year_agi=answers.get("prior_year_agi", "0"),
+                         farmer_or_fisherman=answers.get("farmer_or_fisherman") == "yes", reviewed=True)
+
+
+def form1041n(entries, answers):
+    from taxora.form1041n import anst_return
+    return anst_return(entries=entries, distributes_all_income=answers.get("distributes_all_income") == "yes",
+                       reviewed=True, capital=answers.get("capital"),
+                       form4952_4g=answers.get("form4952_4g", "0.00"),
+                       form4952_4e=answers.get("form4952_4e", "0.00"),
+                       worksheet_1250_and_28=answers.get("worksheet_1250_and_28", "0.00"),
+                       credits=answers.get("credits", "0.00"), tax_965=answers.get("tax_965", "0.00"),
+                       payments=answers.get("payments", "0.00"),
+                       elective_payment=answers.get("elective_payment", "0.00"),
+                       credited_to_next_year=answers.get("credited_to_next_year", "0.00"))
+
+
+def form1042(entries, answers):
+    from taxora.form1042 import annual_return, ENTRY
+    filtered = {k: v for k, v in entries.items() if k in ENTRY}
+    return annual_return(chapter3_months=answers.get("chapter3_months", []),
+                         chapter4_months=answers.get("chapter4_months", []),
+                         entries=filtered, reviewed=True,
+                         procurement_payments=answers.get("procurement_payments", "0"),
+                         variance_explanation=answers.get("variance_explanation", ""))
+
+
+def form8960(entries, answers):
+    from taxora.niit_8960 import form8960
+    allowed = {"1", "2", "3", "4a", "4b", "4c", "5a", "5b", "5c", "5d", "6", "7", "8",
+               "9a", "9b", "9c", "9d", "10", "11", "12", "13", "14", "15", "16", "17",
+               "18a", "18b", "18c", "19a", "19b", "19c", "20", "21"}
+    filtered = {k: v for k, v in entries.items() if k in allowed}
+    return form8960(status=answers.get("status", "single"), year=int(answers.get("year", 2025)), **filtered)
+
+
+def form1041sd(entries, answers):
+    from taxora.form1041n import schedule_d
+    return {"lines": schedule_d(entries)}
+
+
+def form8814(entries, answers):
+    from taxora.form8814_child_income import election
+    return election(taxable_interest=entries.get("1a", "0"), tax_exempt_interest=entries.get("1b", "0"),
+                    ordinary_dividends=entries.get("2a", "0"), qualified_dividends=entries.get("2b", "0"),
+                    capital_gain_distributions=entries.get("3", "0"),
+                    more_than_one_form=(answers.get("more_than_one_form") == "yes" or entries.get("cb1") == "X"),
+                    reviewed=True)
+
+
+def form8936(entries, answers):
+    from taxora.form8936_clean_vehicle import clean_vehicle
+    return clean_vehicle(magi_2025=[entries.get(f"1{c}", "0") for c in "abcde"],
+                         magi_2024=[entries.get(f"3{c}", "0") for c in "abcde"],
+                         filing_status_2024={"single": "S", "mfj": "MFJ", "mfs": "MFS", "hoh": "HOH",
+                           "qss": "QSS", "estate": "ESTATE"}.get((answers.get("filing_status_2024") or "single").lower(),
+                                                                  (answers.get("filing_status_2024") or "S").upper()),
+                         part2_credit=entries.get("4", "0"), part2_from_pass_through=entries.get("5", "0"),
+                         part3_credit=entries.get("6", "0"), line10=entries.get("10", "0"),
+                         line11=entries.get("11", "0"), part4_credit=entries.get("12", "0"),
+                         line15=entries.get("15", "0"), line16=entries.get("16", "0"),
+                         part5_credit=entries.get("17", "0"), part5_from_pass_through=entries.get("18", "0"),
+                         reviewed=True)
+
+
+def form8801(entries, answers):
+    from taxora.form8801_prior_year_minimum_tax import credit
+    return credit(status_2024=answers.get("status_2024", "single"), line1=entries.get("1", "0"),
+                  line2=entries.get("2", "0"), line3=entries.get("3", "0"), line12=entries.get("12", "0"),
+                  line14=entries.get("14", "0"), line16=entries.get("16", "0"), line19=entries.get("19", "0"),
+                  line20=entries.get("20", "0"), line22=entries.get("22", "0"), line23=entries.get("23", "0"),
+                  part3_required=answers.get("part3_required") == "yes",
+                  form_1040nr=answers.get("form_1040nr") == "yes", reviewed=True, tax_year=2025)
+
+
+def form8829(entries, answers):
+    from taxora.form8829_home_office import home_office
+    return home_office(area_business=entries.get("1", "0"), area_total=entries.get("2", "0"),
+                       line8=entries.get("8", "0"), reviewed=True)
+
+
+def form8606(entries, answers):
+    from taxora.form8606_part3_roth import roth_distributions
+    return roth_distributions(line19=entries.get("19", "0"),
+                              homebuyer_expenses=entries.get("20", "0"),
+                              prior_homebuyer_distributions=entries.get("21", "0"),
+                              roth_contribution_basis=entries.get("22", "0"),
+                              conversion_basis=entries.get("24", "0"),
+                              qualified_disaster_25b=entries.get("25b", "0"),
+                              repayments_treated_as_rollovers=entries.get("25c", "0"),
+                              reviewed=True, tax_year=int(answers.get("tax_year", 2025)))
+
+
+def form8824(entries, answers):
+    from taxora.form8824_part3 import part3
+    return part3(basis_like_kind_given=entries.get("12", "0"),
+                 fmv_like_kind_received=entries.get("13", "0"),
+                 line22_character=answers.get("line22_character", "capital"),
+                 reviewed=True)

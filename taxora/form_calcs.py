@@ -207,6 +207,64 @@ def _form2441(e, a):
     from taxora.support_calcs import form2441
     return form2441(e, a)
 
+def _form1040ss(e, a):
+    from taxora.support_calcs import form1040ss
+    return form1040ss(e, a)
+
+
+def _form1041es(e, a):
+    from taxora.support_calcs import form1041es
+    return form1041es(e, a)
+
+
+def _form1041n(e, a):
+    from taxora.support_calcs import form1041n
+    return form1041n(e, a)
+
+
+def _form1042(e, a):
+    from taxora.support_calcs import form1042
+    return form1042(e, a)
+
+
+def _form8960(e, a):
+    from taxora.support_calcs import form8960
+    return form8960(e, a)
+
+
+def _form1041sd(e, a):
+    from taxora.support_calcs import form1041sd
+    return form1041sd(e, a)
+
+
+def _form8814(e, a):
+    from taxora.support_calcs import form8814
+    return form8814(e, a)
+
+
+def _form8936(e, a):
+    from taxora.support_calcs import form8936
+    return form8936(e, a)
+
+
+def _form8801(e, a):
+    from taxora.support_calcs import form8801
+    return form8801(e, a)
+
+
+def _form8829(e, a):
+    from taxora.support_calcs import form8829
+    return form8829(e, a)
+
+def _form8606(e, a):
+    from taxora.support_calcs import form8606
+    return form8606(e, a)
+
+
+def _form8824(e, a):
+    from taxora.support_calcs import form8824
+    return form8824(e, a)
+
 
 _RETURN_TYPES = ("990", "990-EZ", "990-PF", "990-T-401a", "990-T-trust", "990-T-corporation", "990-T-government",
                  "4720", "4720-individual", "1041-A", "5227", "6069", "8870")
@@ -246,6 +304,21 @@ _4868_INPUT_LINES = ("4", "5", "7", "cb1", "cb2")
 _2441_INPUT_LINES = ("4", "5", "7", "9b", "10", "w15", "w16", "w17", "w18", "w19", "w20", "w21", "w22", "w23",
                      "w24", "w25", "w26", "12", "13", "14", "16", "17", "18", "19", "20", "21", "22",
                      "30", "31")
+
+_1040SS_INPUT_LINES = ("3", "4", "5", "6a", "6b", "6c", "6d", "8", "9", "11a", "11b")
+_1041ES_INPUT_LINES = ("1", "2", "3", "8", "10", "12", "15")
+_1041N_INPUT_LINES = ("1a", "1b", "2a", "2b", "4", "6", "7", "8", "9")
+_1042_INPUT_LINES = ("62a", "63a", "64a", "65a", "65b", "66", "67a", "67b", "70b")
+_8960_INPUT_LINES = ("1", "2", "3", "4a", "4b", "4c", "5a", "5b", "5c", "5d", "6", "7", "8", "9a", "9b", "9c", "9d",
+                     "10", "11", "12", "13", "14", "15", "16", "17", "18a", "18b", "18c", "19a", "19b", "19c", "20", "21")
+_1041SD_INPUT_LINES = ("1", "2", "3", "5", "6", "7", "8", "9")
+_8814_INPUT_LINES = ("1a", "1b", "2a", "2b", "3", "cb1")
+_8936_INPUT_LINES = ("1a", "1b", "1c", "1d", "1e", "3a", "3b", "3c", "3d", "3e", "4", "5", "6", "10", "11", "12", "15", "16", "17", "18")
+_8801_INPUT_LINES = ("1", "2", "12", "14", "16", "19", "20", "22", "23")
+_8829_INPUT_LINES = ("1", "2", "8")
+
+_8606_INPUT_LINES = ("19", "20", "21", "22", "24", "25b", "25c")
+_8824_INPUT_LINES = ("12", "13", "22")
 
 CALCS = {
     "4952": Calc(("1", "2", "4a", "4b", "4d", "4g", "5"), _form4952,
@@ -409,6 +482,50 @@ CALCS = {
                   Question("married_filing_separately", "Are you filing separately? (the lines 19-21 rules are not built)", "yesno"),
                   Question("sole_prop_partnership", "Part III line 22: is any amount on line 12 or 13 from a sole proprietorship or partnership?", "yesno")),
                  page=None, scope="Figures Part II lines 3, 6, 8 and 9a-11 from the line 2 person rows and lines 4, 5, 7, 9b and 10, and Part III lines 15, 17 and 20-31 when benefits are entered. Line 30 is the line 30 entry, or the sum of the line 2 expenses when blank. Provider and person names, SSNs and check boxes stay as typed."),
+    "1040ss": Calc(_1040SS_INPUT_LINES, _form1040ss,
+                   (Question("filing_status", "Filing status", "choice", ("single", "mfj", "mfs", "hoh", "qss")),
+                    Question("qualifying_children", "Qualifying children for the additional child tax credit (count)"),
+                    Question("other_dependents", "Other dependents (count)"),
+                    Question("modified_agi", "Modified AGI (line II-3)"),
+                    Question("puerto_rico_resident", "Puerto Rico resident?", "yesno")),
+                   scope="Figures Form 1040-SS lines from the Part I and Part II entries."),
+    "1041es": Calc(_1041ES_INPUT_LINES, _form1041es,
+                   (Question("entity", "Entity type", "choice", ("estate", "simple-trust", "trust")),
+                    Question("capital_gain_tax", "Capital gain tax (line 5)"),
+                    Question("has_capital_gain", "Has a capital gain?", "yesno"),
+                    Question("prior_year_tax", "Prior-year tax"),
+                    Question("prior_year_agi", "Prior-year AGI"),
+                    Question("farmer_or_fisherman", "Farmer or fisherman?", "yesno")),
+                   scope="Figures the Form 1041-ES estimated tax and required annual payment."),
+    "1041n": Calc(_1041N_INPUT_LINES, _form1041n,
+                   (Question("distributes_all_income", "Distributes all income?", "yesno"),
+                    Question("capital", "Schedule D lines 1-9 (JSON)"),
+                    Question("credits", "Credits"),
+                    Question("payments", "Payments")),
+                   scope="Figures Form 1041-N annualized tax and Schedule K."),
+    "8960": Calc(_8960_INPUT_LINES, _form8960,
+                 (Question("status", "Filing status", "choice", ("single", "mfj", "mfs", "hoh", "qss")),
+                  Question("year", "Tax year")),
+                 scope="Figures Form 8960 net investment income tax."),
+    "8814": Calc(_8814_INPUT_LINES, _form8814,
+                 (Question("more_than_one_form", "More than one Form 8814 attached?", "yesno"),),
+                 scope="Figures Form 8814 child income election lines 1a-15."),
+    "8936": Calc(_8936_INPUT_LINES, _form8936,
+                 (Question("filing_status_2024", "2024 filing status", "choice", ("single", "mfj", "mfs", "hoh", "qss")),),
+                 scope="Figures Form 8936 clean vehicle credit."),
+    "8801": Calc(_8801_INPUT_LINES, _form8801,
+                 (Question("status_2024", "2024 filing status", "choice", ("single", "mfj", "mfs", "hoh", "qss")),
+                  Question("part3_required", "Part III required?", "yesno"),
+                  Question("form_1040nr", "Form 1040-NR?", "yesno")),
+                 scope="Figures Form 8801 prior-year minimum tax credit."),
+    "8829": Calc(_8829_INPUT_LINES, _form8829,
+                 scope="Figures Form 8829 home office deduction."),
+    "8606": Calc(_8606_INPUT_LINES, _form8606,
+                 (Question("tax_year", "Tax year"),),
+                 scope="Figures Form 8606 Part III lines 19-25c."),
+    "8824": Calc(_8824_INPUT_LINES, _form8824,
+                 (Question("line22_character", "Line 22 character", "choice", ("1231", "capital")),),
+                 scope="Figures Form 8824 Part III like-kind exchange."),
 }
 
 
