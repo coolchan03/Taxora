@@ -8,6 +8,7 @@ from io import BytesIO
 from pypdf import PdfReader, PdfWriter
 
 from .money import money
+from .diagnostics import refuse
 
 
 PIN = "e8ab787f2caab6a5f22894e4d13585afafaefcbc59428b70e590a84ea8cf9b54"
@@ -29,34 +30,34 @@ def compute(data):
             or not {"sales", "ordinary_only"} <= set(data)
             or data["ordinary_only"] is not True or not isinstance(data["sales"], list)
             or not 1 <= len(data["sales"]) <= 4):
-        raise ValueError("Form 4797 requires one to four confirmed direct equipment sales.")
+        raise refuse('Corporate 4797', 'n/a', "Form 4797 requires one to four confirmed direct equipment sales.", "Form 4797 requires one to four confirmed direct equipment sales.")
     fields = {}
     second = {}
     zero = money(0)
     prior = money(data.get("prior_1231_losses", 0))
     if prior < 0:
-        raise ValueError("Enter nonrecaptured section 1231 losses as a positive amount or zero.")
+        raise refuse('Corporate 4797', 'n/a', "Enter nonrecaptured section 1231 losses as a positive amount or zero.", "Enter nonrecaptured section 1231 losses as a positive amount or zero.")
     proceeds = short = losses = long_losses = total_gain = recapture = zero
     short_rows = loss_rows = gain_rows = 0
     for sale in data["sales"]:
         if (not isinstance(sale, dict) or set(sale) != {*FIELDS, "reported"}
                 or type(sale["reported"]) is not bool):
-            raise ValueError("Complete all Form 4797 sale fields.")
+            raise refuse('Corporate 4797', 'n/a', "Complete all Form 4797 sale fields.", "Complete all Form 4797 sale fields.")
         name = sale["description"]
         if not isinstance(name, str) or not name.strip() or not name.isascii() or not name.isprintable() or len(name) > 24:
-            raise ValueError("Use a printable Form 4797 description of up to 24 ASCII characters.")
+            raise refuse('Corporate 4797', 'n/a', "Use a printable Form 4797 description of up to 24 ASCII characters.", "Use a printable Form 4797 description of up to 24 ASCII characters.")
         try:
             acquired, sold = (date.fromisoformat(sale[key]) for key in ("acquired", "sold"))
         except (ValueError, TypeError):
-            raise ValueError("Use YYYY-MM-DD dates on Form 4797.") from None
+            raise refuse('Corporate 4797', 'n/a', "Use YYYY-MM-DD dates on Form 4797.", "Use YYYY-MM-DD dates on Form 4797.") from None
         if sold.year != 2025 or acquired > sold:
-            raise ValueError("Enter a 2025 sale date on or after acquisition.")
+            raise refuse('Corporate 4797', 'n/a', "Enter a 2025 sale date on or after acquisition.", "Enter a 2025 sale date on or after acquisition.")
         long_term = acquired < sold.replace(year=2024)
         if long_term and "prior_1231_losses" not in data:
-            raise ValueError("Confirm prior nonrecaptured section 1231 losses for long-held equipment.")
+            raise refuse('Corporate 4797', 'n/a', "Confirm prior nonrecaptured section 1231 losses for long-held equipment.", "Confirm prior nonrecaptured section 1231 losses for long-held equipment.")
         price, depreciation, cost, expense = (money(sale[key]) for key in FIELDS[3:])
         if min(price, depreciation, cost, expense) < 0 or depreciation > cost:
-            raise ValueError("Check Form 4797 cost, depreciation, price and selling expenses.")
+            raise refuse('Corporate 4797', 'n/a', "Check Form 4797 cost, depreciation, price and selling expenses.", "Check Form 4797 cost, depreciation, price and selling expenses.")
         gain = price + depreciation - cost - expense
         if sale["reported"]:
             proceeds += price
@@ -107,7 +108,7 @@ def compute(data):
 def append_pdf(writer, root, identity, result):
     source = (root / "f4797--2025.pdf").read_bytes()
     if sha256(source).hexdigest() != PIN:
-        raise ValueError("Unexpected 2025 Form 4797 template.")
+        raise refuse('Corporate 4797', 'n/a', "Unexpected 2025 Form 4797 template.", "Unexpected 2025 Form 4797 template.")
     document = PdfWriter(clone_from=PdfReader(BytesIO(source)))
     first = {1: identity["name"], 2: identity["ein"], **result.first}
     for page, values in enumerate((first, result.second), 1):

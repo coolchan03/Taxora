@@ -19,6 +19,7 @@ from datetime import date
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 COLUMNS = ("d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n")
@@ -26,36 +27,36 @@ COLUMNS = ("d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n")
 
 def _amt(label, value):
     if value is None:
-        raise ValueError(f"Missing K-3 Part VI entry: {label}; enter 0.00 if none.")
+        raise refuse('K3 Part6', 'n/a', f"Missing K-3 Part VI entry: {label}; enter 0.00 if none.", f"Missing K-3 Part VI entry: {label}; enter 0.00 if none.")
     amount = money(value if isinstance(value, str) else str(value))
     if amount < ZERO:
-        raise ValueError(f"K-3 Part VI {label} can't be negative; losses are entered as magnitudes.")
+        raise refuse('K3 Part6', 'n/a', f"K-3 Part VI {label} can't be negative; losses are entered as magnitudes.", f"K-3 Part VI {label} can't be negative; losses are entered as magnitudes.")
     return amount
 
 
 def part6(*, separate_category, cfcs, reviewed):
     if reviewed is not True:
-        raise ValueError("K-3 Part VI requires an explicitly reviewed input set.")
+        raise refuse('K3 Part6', 'n/a', "K-3 Part VI requires an explicitly reviewed input set.", "K-3 Part VI requires an explicitly reviewed input set.")
     if not separate_category:
-        raise ValueError("K-3 Part VI line a: enter the separate category code.")
+        raise refuse('K3 Part6', 'n/a', "K-3 Part VI line a: enter the separate category code.", "K-3 Part VI line a: enter the separate category code.")
     if len(cfcs) > 11:
-        raise ValueError("K-3 Part VI has rows A through K (at most 11 CFCs); attach a statement.")
+        raise refuse('K3 Part6', 'n/a', "K-3 Part VI has rows A through K (at most 11 CFCs); attach a statement.", "K-3 Part VI has rows A through K (at most 11 CFCs); attach a statement.")
     seen = set()
     totals = {c: ZERO for c in COLUMNS}
     rows = []
     for row in cfcs:
         name = row.get("name")
         if not name:
-            raise ValueError("K-3 Part VI each CFC needs a name.")
+            raise refuse('K3 Part6', 'n/a', "K-3 Part VI each CFC needs a name.", "K-3 Part VI each CFC needs a name.")
         key = (name, row.get("ein"))
         if key in seen:
-            raise ValueError(f"K-3 Part VI CFC {name} is listed twice.")
+            raise refuse('K3 Part6', 'n/a', f"K-3 Part VI CFC {name} is listed twice.", f"K-3 Part VI CFC {name} is listed twice.")
         seen.add(key)
         if not isinstance(row.get("tax_year_end"), date):
-            raise ValueError(f"K-3 Part VI CFC {name}: tax_year_end must be a date.")
+            raise refuse('K3 Part6', 'n/a', f"K-3 Part VI CFC {name}: tax_year_end must be a date.", f"K-3 Part VI CFC {name}: tax_year_end must be a date.")
         cells = row.get("columns") or {}
         if set(cells) != set(COLUMNS):
-            raise ValueError(f"K-3 Part VI CFC {name}: enter columns (d) through (n).")
+            raise refuse('K3 Part6', 'n/a', f"K-3 Part VI CFC {name}: enter columns (d) through (n).", f"K-3 Part VI CFC {name}: enter columns (d) through (n).")
         vals = {c: _amt(f"CFC {name} ({c})", cells[c]) for c in COLUMNS}
         for c in COLUMNS:
             totals[c] += vals[c]

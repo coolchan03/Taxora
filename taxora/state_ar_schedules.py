@@ -14,6 +14,7 @@ from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 from taxora.entry_state_tables import grid, record, rows
 from taxora._state_lines import ZERO, count, nonneg, signed, whole
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 AR3 = {"1": "medical and dental", "5": "real estate tax", "6": "personal property and other taxes", "8": "home mortgage interest to a bank",
        "9": "home mortgage interest to an individual", "10": "points", "11": "investment interest", "13": "cash contributions",
@@ -52,13 +53,13 @@ def read_columns(name, table, allowed, cols, read=signed):
     require_state_package("AR")
     unknown = sorted(set(table or {}) - set(allowed))
     if unknown:
-        raise ValueError(f"Arkansas {name} has no entry line {unknown[0]}.")
+        raise refuse('State AR Schedules', 'see message', f"Arkansas {name} has no entry line {unknown[0]}.", f"Arkansas {name} has no entry line {unknown[0]}.")
     out = {}
     for k in allowed:
         row = (table or {}).get(k, {})
         for c, text in row.items():
             if c not in cols and signed(text or "0"):
-                raise ValueError(f"Arkansas {name} line {k}: column {c.upper()} is not used on this return.")
+                raise refuse('State AR Schedules', 'see message', f"Arkansas {name} line {k}: column {c.upper()} is not used on this return.", f"Arkansas {name} line {k}: column {c.upper()} is not used on this return.")
         for c in cols:
             out[k, c] = read(row.get(c) or "0")
     return out
@@ -95,7 +96,7 @@ def form_d(table, cols, status):
     limit = Decimal(1500 if status in (4, 5) else 3000)
     for c in cols:
         if v["4", c] < 0 or v["9", c] < 0 or v["4", c] and v["9", c]:
-            raise ValueError("Arkansas AR1000D: enter either a short-term loss (line 4) or a short-term gain (line 9), as a positive amount.")
+            raise refuse('State AR Schedules', '4', "Arkansas AR1000D: enter either a short-term loss (line 4) or a short-term gain (line 9), as a positive amount.", "Arkansas AR1000D: enter either a short-term loss (line 4) or a short-term gain (line 9), as a positive amount.")
         l["3" + c], l["6" + c], l["11" + c] = v["1", c] + v["2", c], v["4", c] + v["5", c], v["9", c] + v["10", c]
         l["7a" + c] = l["3" + c] - l["6" + c]
         l["7b" + c] = min(l["7a" + c], Decimal(10000000))
@@ -112,7 +113,7 @@ def form_3(table, *, status, agi_a, agi_b):
     v = {k: x for (k, _c), x in read_columns("AR3", table, AR3, ("amount",), _nonneg("AR3")).items()}
     l, agi = dict(v), max(ZERO, agi_a + agi_b)
     if v["26"] > (2000 if status in (2, 4) else 1000):
-        raise ValueError("Arkansas AR3 line 26 cannot exceed $1,000 per volunteer firefighter.")
+        raise refuse('State AR Schedules', '26', "Arkansas AR3 line 26 cannot exceed $1,000 per volunteer firefighter.", "Arkansas AR3 line 26 cannot exceed $1,000 per volunteer firefighter.")
     l["2"], l["3"] = agi, whole(agi / 10)
     l["4"] = max(ZERO, l["1"] - l["3"])
     l["7"] = l["5"] + l["6"]
@@ -137,7 +138,7 @@ def form_2441(entered, status):
     n = lambda k: nonneg(name, k.replace("_", " "), (entered or {}).get(k) or "0")
     persons = count(name, "qualifying persons", (entered or {}).get("persons", 0) or 0, 10)
     if status == 5:
-        raise ValueError(f"{name}: married filing separately on different returns needs the exception in its instructions; not built.")
+        raise refuse('State AR Schedules', 'n/a', f"{name}: married filing separately on different returns needs the exception in its instructions; not built.", f"{name}: married filing separately on different returns needs the exception in its instructions; not built.")
     l = {"3": min(n("expenses"), Decimal(0 if not persons else 3000 if persons == 1 else 6000)), "4": n("earned"), "7": n("federal_agi")}
     l["5"] = n("spouse_earned") if status in (2, 4) else l["4"]
     l["6"] = min(l["3"], l["4"], l["5"])
@@ -165,7 +166,7 @@ def form_tc(entered, *, status, total_tax, incomes, nonresident):
     name, e = "Arkansas AR1000TC", entered or {}
     n = lambda k: nonneg(name, k.replace("_", " "), e.get(k) or "0")
     if nonresident and n("other_state_tax"):
-        raise ValueError(f"{name} line 2 is for residents only.")
+        raise refuse('State AR Schedules', '2', f"{name} line 2 is for residents only.", f"{name} line 2 is for residents only.")
     l = {"1": min(n("political"), Decimal(100 if status in (2, 4) else 50)),
          "2": min(n("other_state_tax"), max(ZERO, total_tax - n("tax_without_other_state"))),
          "3": whole(n("federal_adoption") / 5), "4": n("pku"),
@@ -178,7 +179,7 @@ def form_tc(entered, *, status, total_tax, incomes, nonresident):
         code, amount = str(row.get("code", "")).strip().zfill(4), nonneg(name, "line 8 amount", row.get("amount") or "0")
         free = slots[bool(row.get("spouse"))]
         if not code.isdigit() or len(code) != 4 or not free or row.get("spouse") and status not in (2, 4):
-            raise ValueError(f"{name} line 8 takes a four-digit code, three certificates per person.")
+            raise refuse('State AR Schedules', '8', f"{name} line 8 takes a four-digit code, three certificates per person.", f"{name} line 8 takes a four-digit code, three certificates per person.")
         slot = free.pop(0)
         l[slot], l[slot + "code"] = amount, "code:" + code
         total += amount

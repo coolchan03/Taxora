@@ -1,6 +1,8 @@
 """Exclusive v1 migration; no automatic file switching or financial transfer."""
 from __future__ import annotations
 
+from taxora.diagnostics import refuse
+
 import sqlite3
 
 from . import storage as v1
@@ -70,7 +72,7 @@ def assert_source_unchanged(store, source):
         "SELECT fingerprint_scheme,source_fingerprint FROM migration_records WHERE singleton=1"
     ).fetchone()
     if row is None:
-        raise ValueError("This return file has no v1 migration snapshot.")
+        raise refuse('Client file', 'Migration', "This return file has no v1 migration snapshot.", 'Correct the value named in the message, then try again.')
     if row["fingerprint_scheme"] != FINGERPRINT_SCHEME:
         raise v1.InvalidStoreError("Unsupported source fingerprint definition.")
     actual = _fingerprint(_capture_v1(source))

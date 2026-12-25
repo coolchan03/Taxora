@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 
 from taxora import entry_states, print_states, screens_2026
+from taxora.diagnostics import refuse
 from taxora.prior_years import engine, screens
 from taxora.release_scope import STATES_ENV_VAR
 from taxora_web import method
@@ -73,6 +74,13 @@ def state_list():
 
 
 @method
+def state_coverage():
+    """One honest coverage row per state and DC: off/unreviewed, partial, printing counts. Never filing-ready."""
+    from taxora.state_coverage import coverage
+    return coverage(2025)
+
+
+@method
 def state_fields(key, enabled):
     with _states(enabled):
         data = print_states.printable(key)
@@ -107,7 +115,8 @@ def routes():
 def run_route(route, text, review_digest):
     from taxora.__main__ import main
     if route not in ROUTES:
-        raise ValueError("Unknown workpaper route.")
+        raise refuse("Workpapers", "Route", "Unknown workpaper route.",
+                     "Choose one of the workpaper routes in the list.")
     source = Path("/tmp/workpaper.json")
     source.write_text(text, encoding="utf-8")
     argv = [f"--{route}", str(source), "--workspace", "/tmp/cli"]
@@ -122,5 +131,7 @@ def run_route(route, text, review_digest):
     finally:
         source.unlink(missing_ok=True)
     if code:
-        raise ValueError(err.getvalue().strip() or out.getvalue().strip() or "The engine refused the workpaper.")
+        raise refuse("Workpapers", str(route),
+                     err.getvalue().strip() or out.getvalue().strip() or "The engine refused the workpaper.",
+                     "Check the workpaper input, then run it again.")
     return {"output": out.getvalue()}

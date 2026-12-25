@@ -18,6 +18,7 @@ Not built: PDF filling (no field map for Schedule O), continuation-page paginati
 derivation of the required reference list from every Form 990 part.
 """
 import re
+from .diagnostics import refuse
 
 FORM_990 = "990"
 FORM_990EZ = "990-EZ"
@@ -105,9 +106,9 @@ _KNOWN = {f: {_canonical(r): r for r in refs} for f, refs in REFERENCES.items()}
 def normalize_reference(form, reference):
     """Return the canonical printed-style reference for a form, or raise ValueError."""
     if form not in REFERENCES:
-        raise ValueError("Schedule O supports Form 990 and Form 990-EZ only.")
+        raise refuse('Form 990', 'n/a', "Schedule O supports Form 990 and Form 990-EZ only.", "Schedule O supports Form 990 and Form 990-EZ only.")
     if not isinstance(reference, str) or not reference.strip():
-        raise ValueError("Schedule O needs a reference to the form part and line.")
+        raise refuse('Form 990', 'n/a', "Schedule O needs a reference to the form part and line.", "Schedule O needs a reference to the form part and line.")
     cleaned = " ".join(reference.strip().replace(",", " ").split())
     low = cleaned.lower()
     if low in ALIASES:
@@ -116,7 +117,7 @@ def normalize_reference(form, reference):
     m = re.match(r"^(?:Form\s+)?(990-EZ|990)\s*,?\s*(.*)$", cleaned, re.IGNORECASE)
     if m:
         if m.group(1).upper() != form.upper():
-            raise ValueError(f"Schedule O reference {reference!r} names Form {m.group(1)}, not Form {form}.")
+            raise refuse('Form 990', 'n/a', f"Schedule O reference {reference!r} names Form {m.group(1)}, not Form {form}.", f"Schedule O reference {reference!r} names Form {m.group(1)}, not Form {form}.")
         cleaned = m.group(2).strip()
     low = _canonical(cleaned)
     candidates = _CANON.get(low, [])
@@ -131,11 +132,12 @@ def normalize_reference(form, reference):
         return AMENDED_REFERENCE
     m = REFERENCE_RE.match(cleaned)
     if not m:
-        raise ValueError(f"Schedule O reference {reference!r} must name a part and line, for example "
+        raise refuse('Form 990', '2', f"Schedule O reference {reference!r} must name a part and line, for example "
+                         "'Part VI line 2'.", f"Schedule O reference {reference!r} must name a part and line, for example "
                          "'Part VI line 2'.")
     part, line = m.group(1).upper(), m.group(2)
     if part not in ROMAN or not (1 <= ROMAN[part] <= (12 if form == FORM_990 else 5)):
-        raise ValueError(f"Schedule O reference {reference!r} names a part that Form {form} does not have.")
+        raise refuse('Form 990', 'n/a', f"Schedule O reference {reference!r} names a part that Form {form} does not have.", f"Schedule O reference {reference!r} names a part that Form {form} does not have.")
     # Other narrative is allowed for a specific part and line; keep a clean canonical label.
     suffix = (m.group(3) or "").strip().lower()
     ref = f"Part {part} line {line}" + (f" {suffix}" if suffix else "")
@@ -144,14 +146,15 @@ def normalize_reference(form, reference):
 
 def _validate_text(reference, text):
     if not isinstance(text, str):
-        raise ValueError(f"Schedule O explanation for {reference} must be text.")
+        raise refuse('Form 990', 'n/a', f"Schedule O explanation for {reference} must be text.", f"Schedule O explanation for {reference} must be text.")
     value = " ".join(text.replace("\r\n", "\n").replace("\r", "\n").split())
     if not value:
-        raise ValueError(f"Schedule O explanation for {reference} is blank.")
+        raise refuse('Form 990', 'n/a', f"Schedule O explanation for {reference} is blank.", f"Schedule O explanation for {reference} is blank.")
     if SSN_RE.search(value):
-        raise ValueError("Schedule O is open to public inspection; remove the Social Security number.")
+        raise refuse('Form 990', 'n/a', "Schedule O is open to public inspection; remove the Social Security number.", "Schedule O is open to public inspection; remove the Social Security number.")
     if reference in ("Part IX line 11g", "Part IX line 24e") and not DOLLAR_RE.search(value):
-        raise ValueError(f"Schedule O explanation for {reference} must give the type and dollar amount "
+        raise refuse('Form 990', 'n/a', f"Schedule O explanation for {reference} must give the type and dollar amount "
+                         "of each expense included on the line.", f"Schedule O explanation for {reference} must give the type and dollar amount "
                          "of each expense included on the line.")
     return value
 
@@ -173,40 +176,40 @@ def schedule_o(*, form, entries, required=(), name=None, ein=None, amended_retur
     name/ein: organization identity for the official PDF fields (optional here, validated when given).
     """
     if reviewed is not True:
-        raise ValueError("Schedule O requires an explicitly reviewed input set.")
+        raise refuse('Form 990', 'n/a', "Schedule O requires an explicitly reviewed input set.", "Schedule O requires an explicitly reviewed input set.")
     if form not in REFERENCES:
-        raise ValueError("Schedule O supports Form 990 and Form 990-EZ only.")
+        raise refuse('Form 990', 'n/a', "Schedule O supports Form 990 and Form 990-EZ only.", "Schedule O supports Form 990 and Form 990-EZ only.")
     if isinstance(entries, dict):
         items = list(entries.items())
     elif isinstance(entries, (list, tuple)):
         items = []
         for row in entries:
             if not isinstance(row, (list, tuple)) or len(row) != 2:
-                raise ValueError("Schedule O entries must be reference and text pairs.")
+                raise refuse('Form 990', 'n/a', "Schedule O entries must be reference and text pairs.", "Schedule O entries must be reference and text pairs.")
             items.append((row[0], row[1]))
     else:
-        raise ValueError("Schedule O entries must be a mapping or a list of reference and text pairs.")
+        raise refuse('Form 990', 'n/a', "Schedule O entries must be a mapping or a list of reference and text pairs.", "Schedule O entries must be a mapping or a list of reference and text pairs.")
     built = {}
     for reference, text in items:
         ref = normalize_reference(form, reference)
         if ref in built:
-            raise ValueError(f"Schedule O has more than one entry for {ref}; combine them into one entry.")
+            raise refuse('Form 990', 'n/a', f"Schedule O has more than one entry for {ref}; combine them into one entry.", f"Schedule O has more than one entry for {ref}; combine them into one entry.")
         built[ref] = _validate_text(ref, text)
     if isinstance(required, str) or any(not isinstance(r, str) for r in required):
-        raise ValueError("Schedule O required references must be a list of reference strings.")
+        raise refuse('Form 990', 'n/a', "Schedule O required references must be a list of reference strings.", "Schedule O required references must be a list of reference strings.")
     for reference in required:
         ref = normalize_reference(form, reference)
         if ref not in built:
-            raise ValueError(f"Schedule O is missing the required explanation for {ref}.")
+            raise refuse('Form 990', 'n/a', f"Schedule O is missing the required explanation for {ref}.", f"Schedule O is missing the required explanation for {ref}.")
     if amended_return is True and AMENDED_REFERENCE not in built:
-        raise ValueError("The amended-return box is checked: Schedule O must list each amended part or schedule and line.")
+        raise refuse('Form 990', 'n/a', "The amended-return box is checked: Schedule O must list each amended part or schedule and line.", "The amended-return box is checked: Schedule O must list each amended part or schedule and line.")
     if name is not None:
         if not isinstance(name, str) or not name.strip() or len(name.strip()) > 100:
-            raise ValueError("Schedule O organization name must be nonblank text of at most 100 characters.")
+            raise refuse('Form 990', 'n/a', "Schedule O organization name must be nonblank text of at most 100 characters.", "Schedule O organization name must be nonblank text of at most 100 characters.")
         name = " ".join(name.split())
     if ein is not None:
         if not isinstance(ein, str) or not EIN_RE.match(ein.strip()):
-            raise ValueError("Schedule O employer identification number must have the form NN-NNNNNNN.")
+            raise refuse('Form 990', 'n/a', "Schedule O employer identification number must have the form NN-NNNNNNN.", "Schedule O employer identification number must have the form NN-NNNNNNN.")
         ein = ein.strip()
     rows = [{"reference": ref, "text": built[ref]}
             for ref in sorted(built, key=lambda r: _sort_key(form, r))]
@@ -226,5 +229,5 @@ def pdf_fields(*, form, entries, name, ein, required=(), amended_return=False, r
     result = schedule_o(form=form, entries=entries, required=required, name=name, ein=ein,
                         amended_return=amended_return, reviewed=reviewed)
     if not result["pdf_fields"]["f1_1"] or not result["pdf_fields"]["f1_2"]:
-        raise ValueError("Schedule O PDF fields need both the organization name and the EIN.")
+        raise refuse('Form 990', 'n/a', "Schedule O PDF fields need both the organization name and the EIN.", "Schedule O PDF fields need both the organization name and the EIN.")
     return result["pdf_fields"]

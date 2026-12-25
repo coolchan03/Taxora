@@ -18,6 +18,7 @@ from decimal import Decimal
 
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 
@@ -25,7 +26,7 @@ ZERO = Decimal("0.00")
 def _a(label, v, signed=False):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0 and not signed:
-        raise ValueError(f"Alabama Form 20S {label} cannot be negative.")
+        raise refuse('State AL Form20S', 'n/a', f"Alabama Form 20S {label} cannot be negative.", f"Alabama Form 20S {label} cannot be negative.")
     return m
 
 
@@ -33,7 +34,7 @@ def schedule_a(*, additions, deductions):
     """additions: five amounts (lines 1-5); deductions: five amounts (lines 7-11)."""
     require_state_package("AL")
     if len(additions) != 5 or len(deductions) != 5:
-        raise ValueError("Alabama Form 20S Schedule A needs five addition lines and five deduction lines.")
+        raise refuse('State AL Form20S', 'n/a', "Alabama Form 20S Schedule A needs five addition lines and five deduction lines.", "Alabama Form 20S Schedule A needs five addition lines and five deduction lines.")
     l6 = sum((_a("addition", x) for x in additions), ZERO)
     l12 = sum((_a("deduction", x) for x in deductions), ZERO)
     return {"line6": l6, "line12": l12, "line13": l6 - l12}
@@ -45,24 +46,24 @@ def form20s(*, gross_receipts, returns_allowances, cost_of_goods_sold, form4797_
             refundable_credits, credit_to_next_year, penalty_interest, reviewed):
     require_state_package("AL")
     if reviewed is not True:
-        raise ValueError("Alabama Form 20S requires an explicitly reviewed input set.")
+        raise refuse('State AL Form20S', 'n/a', "Alabama Form 20S requires an explicitly reviewed input set.", "Alabama Form 20S requires an explicitly reviewed input set.")
     l1c = _a("line 1a", gross_receipts) - _a("line 1b", returns_allowances)
     l3 = l1c - _a("line 2", cost_of_goods_sold)
     l6 = l3 + _a("line 4", form4797_gain, True) + _a("line 5", other_income, True)
     l21 = sum((_a("deduction", x) for x in deductions_7_20), ZERO)
     if len(deductions_7_20) != 14:
-        raise ValueError("Alabama Form 20S needs the 14 deduction lines 7 through 20.")
+        raise refuse('State AL Form20S', '7', "Alabama Form 20S needs the 14 deduction lines 7 through 20.", "Alabama Form 20S needs the 14 deduction lines 7 through 20.")
     l22 = l6 - l21
     l24 = l22 + _a("line 23", schedule_a_line13, True)
     l26 = l24 + _a("line 25", nonbusiness_everywhere, True)
     f = Decimal(str(apportionment_factor))
     if not (Decimal(0) <= f <= Decimal(1)):
-        raise ValueError("Alabama Form 20S apportionment factor must be between 0 and 1.")
+        raise refuse('State AL Form20S', 'n/a', "Alabama Form 20S apportionment factor must be between 0 and 1.", "Alabama Form 20S apportionment factor must be between 0 and 1.")
     l28 = (l26 * f).quantize(Decimal("0.01"), rounding="ROUND_HALF_UP")
     l31 = l28 + _a("line 29", nonbusiness_alabama, True) + _a("line 30", health_insurance_deduction, True)
     l32, l33 = _a("line 32", special_tax_line32), _a("line 33", nonrefundable_credits)
     if l33 > l32:
-        raise ValueError("Alabama Form 20S nonrefundable credits can't exceed the tax on line 32.")
+        raise refuse('State AL Form20S', '32', "Alabama Form 20S nonrefundable credits can't exceed the tax on line 32.", "Alabama Form 20S nonrefundable credits can't exceed the tax on line 32.")
     l34 = l32 - l33
     l35e = sum((_a(n, v) for n, v in (("35a", estimated_payments), ("35b", extension_payments), ("35c", prior_payments),
                                        ("35d", refundable_credits))), ZERO)

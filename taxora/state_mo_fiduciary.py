@@ -10,6 +10,7 @@ from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import at_most, sheet, total
 from taxora.release_scope import require_state_package
 from taxora.state_mo_1040 import tax
+from .diagnostics import refuse
 
 FORM = "Form MO-1041"
 
@@ -27,15 +28,15 @@ def compute(l, nonresident, beneficiary_percents, charitable_percent):
         shares = [Decimal(t.strip()) for t in str(beneficiary_percents).split(",") if t.strip()]
         charity = Decimal(str(charitable_percent) or "0")
     except ArithmeticError:
-        raise ValueError(f"{FORM}: enter percents as numbers, such as 40, 25.") from None
+        raise refuse(FORM, 'n/a', f"{FORM}: enter percents as numbers, such as 40, 25.", f"{FORM}: enter percents as numbers, such as 40, 25.") from None
     if len(shares) > 4 or any(not s.is_finite() or s < 0 for s in [*shares, charity]) or sum(shares, charity) > 100:
-        raise ValueError(f"{FORM}: enter up to four beneficiary percents that total 100 or less with the charitable share.")
+        raise refuse(FORM, 'n/a', f"{FORM}: enter up to four beneficiary percents that total 100 or less with the charitable share.", f"{FORM}: enter up to four beneficiary percents that total 100 or less with the charitable share.")
     monrf = l.pop("m10")
     if nonresident:
         if any(l[n] for n in ("1", "t7", "3", "4", "9", "12")):
-            raise ValueError(f"{FORM}: a nonresident estate or trust leaves lines 1 to 9 and 12 blank and uses Form MO-NRF.")
+            raise refuse(FORM, '1', f"{FORM}: a nonresident estate or trust leaves lines 1 to 9 and 12 blank and uses Form MO-NRF.", f"{FORM}: a nonresident estate or trust leaves lines 1 to 9 and 12 blank and uses Form MO-NRF.")
     elif monrf:
-        raise ValueError(f"{FORM}: Form MO-NRF income is for a nonresident estate or trust.")
+        raise refuse(FORM, 'n/a', f"{FORM}: Form MO-NRF income is for a nonresident estate or trust.", f"{FORM}: Form MO-NRF income is for a nonresident estate or trust.")
     for expense in ("a5", "a12"):
         if l[expense] < 500:
             l[expense] = ZERO
@@ -69,7 +70,7 @@ def compute(l, nonresident, beneficiary_percents, charitable_percent):
         l["6"] = total(l, "2", "3", "4", "5")
         l["8"] = l["1"] - l["6"] + l["7"]
         if l["9"] and (l["1"] or l["8"] <= 0 or l["9"] > l["8"]):
-            raise ValueError(f"{FORM} line 9: the exemption is only for a zero line 1 with a positive line 8, up to that amount.")
+            raise refuse(FORM, '9', f"{FORM} line 9: the exemption is only for a zero line 1 with a positive line 8, up to that amount.", f"{FORM} line 9: the exemption is only for a zero line 1 with a positive line 8, up to that amount.")
         l["10"] = max(ZERO, l["8"] - l["9"])
     l["11"] = tax(str(l["10"]))
     at_most(FORM, l, "12", l["11"], "the tax on line 11")

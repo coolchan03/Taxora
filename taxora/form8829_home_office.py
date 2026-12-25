@@ -28,6 +28,7 @@ qualified production property (section 168(n)) is not built.
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 CENT = Decimal("0.01")
@@ -42,14 +43,14 @@ def _a(label, v, signed=False):
     """A dollar amount, rounded half up to the whole dollar (owner decision)."""
     m = money(v if isinstance(v, str) else str(v)).quantize(DOLLAR, rounding=ROUND_HALF_UP)
     if m < 0 and not signed:
-        raise ValueError(f"Form 8829 {label} cannot be negative.")
+        raise refuse('Form 8829', 'n/a', f"Form 8829 {label} cannot be negative.", f"Form 8829 {label} cannot be negative.")
     return m
 
 
 def _area(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Form 8829 {label} cannot be negative.")
+        raise refuse('Form 8829', 'n/a', f"Form 8829 {label} cannot be negative.", f"Form 8829 {label} cannot be negative.")
     return m
 
 
@@ -63,7 +64,7 @@ def depreciation_percentage(first_used, tax_year=2025):
         return BEFORE_2025_PCT
     if isinstance(first_used, int) and first_used in MONTH_PCT:
         return Decimal(MONTH_PCT[first_used])
-    raise ValueError("Form 8829 line 41 needs Pub. 946 or Pub. 534 percentages for this first-use date; not supported.")
+    raise refuse('Form 8829', '41', "Form 8829 line 41 needs Pub. 946 or Pub. 534 percentages for this first-use date; not supported.", "Form 8829 line 41 needs Pub. 946 or Pub. 534 percentages for this first-use date; not supported.")
 
 
 def home_office(*, area_business, area_total, line8, direct=None, indirect=None, carryover_operating="0",
@@ -71,26 +72,26 @@ def home_office(*, area_business, area_total, line8, direct=None, indirect=None,
                 first_used=None, daycare_hours=None, daycare_hours_available=None, more_than_one="False",
                 reviewed=False, tax_year=2025):
     if type(tax_year) is not int or tax_year not in (2025, 2026):
-        raise ValueError("Form 8829 is built for 2025 and 2026.")
+        raise refuse('Form 8829', 'n/a', "Form 8829 is built for 2025 and 2026.", "Form 8829 is built for 2025 and 2026.")
     first_used = f"before_{tax_year}" if first_used is None else first_used
     if not reviewed:
-        raise ValueError("Form 8829 input must be reviewed.")
+        raise refuse('Form 8829', 'n/a', "Form 8829 input must be reviewed.", "Form 8829 input must be reviewed.")
     if more_than_one in (True, "True"):
-        raise ValueError("Form 8829 for more than one home or business needs the allocation statement; not supported.")
+        raise refuse('Form 8829', 'n/a', "Form 8829 for more than one home or business needs the allocation statement; not supported.", "Form 8829 for more than one home or business needs the allocation statement; not supported.")
     l1, l2 = _area("line 1", area_business), _area("line 2", area_total)
     if l2 == 0:
-        raise ValueError("Form 8829 line 2 total area cannot be zero.")
+        raise refuse('Form 8829', '2', "Form 8829 line 2 total area cannot be zero.", "Form 8829 line 2 total area cannot be zero.")
     if l1 > l2:
-        raise ValueError("Form 8829 line 1 cannot exceed line 2.")
+        raise refuse('Form 8829', '1', "Form 8829 line 1 cannot exceed line 2.", "Form 8829 line 1 cannot exceed line 2.")
     l3 = (l1 / l2 * 100).quantize(CENT, rounding=ROUND_HALF_UP)
     out = {"line1": l1, "line2": l2, "line3": l3}
     if daycare_hours is not None:
         l4 = Decimal(str(daycare_hours))
         l5 = YEAR_HOURS if daycare_hours_available is None else Decimal(str(daycare_hours_available))
         if l4 < 0 or l5 <= 0:
-            raise ValueError("Form 8829 daycare hours must be positive.")
+            raise refuse('Form 8829', 'n/a', "Form 8829 daycare hours must be positive.", "Form 8829 daycare hours must be positive.")
         if l4 > l5:
-            raise ValueError("Form 8829 line 4 cannot exceed line 5.")
+            raise refuse('Form 8829', '4', "Form 8829 line 4 cannot exceed line 5.", "Form 8829 line 4 cannot exceed line 5.")
         l6 = (l4 / l5).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
         l7 = (l6 * l3).quantize(CENT, rounding=ROUND_HALF_UP)
         out.update(line4=l4, line5=l5, line6=l6)
@@ -102,7 +103,7 @@ def home_office(*, area_business, area_total, line8, direct=None, indirect=None,
     d, i = dict(direct or {}), dict(indirect or {})
     for key in list(d) + list(i):
         if key not in ("9", "10", "11", "16", "17", "18", "19", "20", "21", "22"):
-            raise ValueError(f"Form 8829 line {key} is not an expense line.")
+            raise refuse('Form 8829', 'see message', f"Form 8829 line {key} is not an expense line.", f"Form 8829 line {key} is not an expense line.")
     A = {k: _a(f"line {k} column (a)", d.get(k, "0")) for k in ("9", "10", "11", "16", "17", "18", "19", "20", "21", "22")}
     B = {k: _a(f"line {k} column (b)", i.get(k, "0")) for k in A}
     l12a, l12b = A["9"] + A["10"] + A["11"], B["9"] + B["10"] + B["11"]
@@ -120,7 +121,7 @@ def home_office(*, area_business, area_total, line8, direct=None, indirect=None,
     l31 = _a("line 31", carryover_casualty_depr)
     l37, l38 = _a("line 37", home_basis), _a("line 38", land_value)
     if l38 > l37:
-        raise ValueError("Form 8829 line 38 cannot exceed line 37.")
+        raise refuse('Form 8829', '38', "Form 8829 line 38 cannot exceed line 37.", "Form 8829 line 38 cannot exceed line 37.")
     l39 = l37 - l38
     l40 = _r(l39 * pct)
     l41 = depreciation_percentage(first_used, tax_year)
@@ -131,7 +132,7 @@ def home_office(*, area_business, area_total, line8, direct=None, indirect=None,
     l34 = l14 + l27 + l33
     l35 = _a("line 35", casualty_portion)
     if l35 > l14 + l33:
-        raise ValueError("Form 8829 line 35 cannot exceed lines 14 plus 33.")
+        raise refuse('Form 8829', '35', "Form 8829 line 35 cannot exceed lines 14 plus 33.", "Form 8829 line 35 cannot exceed lines 14 plus 33.")
     l36 = l34 - l35
     out.update(line8=l8, line12a=l12a, line12b=l12b, line13=l13, line14=l14, line15=l15, line23a=l23a, line23b=l23b,
                line24=l24, line25=l25, line26=l26, line27=l27, line28=l28, line29=l29, line30=l30, line31=l31, line32=l32,

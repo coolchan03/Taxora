@@ -4,6 +4,12 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Defaults are the 1.0.10 debug build. The in-place upgrade check overrides both with -P properties.
+val taxoraVersionCode = (project.findProperty("taxoraVersionCode") as String?)?.toIntOrNull() ?: 10010
+val taxoraVersionName = (project.findProperty("taxoraVersionName") as String?)?.takeIf { it.isNotBlank() } ?: "1.0.10-debug"
+// The owner's keystore path from the environment (never committed). Same variables as the web wrapper workflow.
+val keystore: String? = System.getenv("TAXORA_KEYSTORE")?.takeIf { it.isNotEmpty() }
+
 android {
     namespace = "com.taxora.mobile"
     compileSdk = 35
@@ -12,13 +18,28 @@ android {
         applicationId = "com.taxora.mobile"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10002
-        versionName = "1.0.2-debug"
+        versionCode = taxoraVersionCode
+        versionName = taxoraVersionName
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        if (keystore != null) {
+            create("owner") {
+                storeFile = file(keystore)
+                storePassword = System.getenv("TAXORA_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("TAXORA_KEY_ALIAS")
+                keyPassword = System.getenv("TAXORA_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            // With the owner's key the release APK updates in place. Without it the runner's debug key signs a
+            // release build for local testing only; that key changes on every runner, so it cannot update in place.
+            signingConfig = signingConfigs.getByName(if (keystore != null) "owner" else "debug")
         }
     }
 
@@ -73,4 +94,6 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.50.0")
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.50.0")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
 }

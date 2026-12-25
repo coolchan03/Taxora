@@ -25,6 +25,7 @@ from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 
 from taxora.money import money
 from taxora.ptc_table_2025 import APPLICABLE_FIGURE
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 ONE = Decimal("1")
@@ -38,15 +39,15 @@ REPAY = ((200, Decimal(375), Decimal(750)), (300, Decimal(975), Decimal(1950)), 
 def _a(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Form 8962 {label} cannot be negative.")
+        raise refuse('Form 8962', 'n/a', f"Form 8962 {label} cannot be negative.", f"Form 8962 {label} cannot be negative.")
     return m
 
 
 def poverty_line(family_size, region):
     if region not in FPL:
-        raise ValueError("Form 8962 region must be '48' (48 states and DC), 'AK' or 'HI'.")
+        raise refuse('Form 8962', 'n/a', "Form 8962 region must be '48' (48 states and DC), 'AK' or 'HI'.", "Form 8962 region must be '48' (48 states and DC), 'AK' or 'HI'.")
     if isinstance(family_size, bool) or not isinstance(family_size, int) or family_size < 1:
-        raise ValueError("Form 8962 family size must be a whole number of at least 1.")
+        raise refuse('Form 8962', 'n/a', "Form 8962 family size must be a whole number of at least 1.", "Form 8962 family size must be a whole number of at least 1.")
     base, extra = FPL[region]
     return base + extra * (family_size - 1)
 
@@ -85,29 +86,32 @@ def ptc(*, filing_status, mfs_exception, family_size, region, modified_agi, depe
     """calculation: 'annual' with annual={"a","b","f"} (needs annual_allowed=True) or 'monthly' with months = 12 dicts
     {"a","b","f"} (premiums, SLCSP premium, advance payments)."""
     if reviewed is not True:
-        raise ValueError("Form 8962 requires an explicitly reviewed input set.")
+        raise refuse('Form 8962', 'n/a', "Form 8962 requires an explicitly reviewed input set.", "Form 8962 requires an explicitly reviewed input set.")
     if part_iv_allocation or alternative_marriage:
-        raise ValueError("Form 8962 Part IV allocations and the Part V alternative marriage calculation are not built.")
+        raise refuse('Form 8962', 'n/a', "Form 8962 Part IV allocations and the Part V alternative marriage calculation are not built.", "Form 8962 Part IV allocations and the Part V alternative marriage calculation are not built.")
     if not_lawfully_present_aptc or self_employed_health_deduction:
-        raise ValueError("Form 8962 line 28 for an individual not lawfully present or with the self-employed health "
+        raise refuse('Form 8962', '28', "Form 8962 line 28 for an individual not lawfully present or with the self-employed health "
+                         "insurance deduction needs the Pub. 974 computation, which isn't built.", "Form 8962 line 28 for an individual not lawfully present or with the self-employed health "
                          "insurance deduction needs the Pub. 974 computation, which isn't built.")
     if filing_status == "mfs" and mfs_exception is not True:
-        raise ValueError("Form 8962: married filing separately can't take the PTC unless an exception applies "
+        raise refuse('Form 8962', 'n/a', "Form 8962: married filing separately can't take the PTC unless an exception applies "
+                         "(box A).", "Form 8962: married filing separately can't take the PTC unless an exception applies "
                          "(box A).")
     line3 = _a("line 2a", modified_agi) + _a("line 2b", dependents_modified_agi)
     fpl = poverty_line(family_size, region)
     line5 = line5_percent(line3, fpl)
     if calculation == "annual":
         if annual_allowed is not True:
-            raise ValueError("Form 8962 line 10: the annual calculation is allowed only when the instructions' "
+            raise refuse('Form 8962', '10', "Form 8962 line 10: the annual calculation is allowed only when the instructions' "
+                             "conditions are met (annual_allowed=True).", "Form 8962 line 10: the annual calculation is allowed only when the instructions' "
                              "conditions are met (annual_allowed=True).")
         rows = [annual]
     elif calculation == "monthly":
         if not months or len(months) != 12:
-            raise ValueError("Form 8962 monthly calculation needs 12 months (lines 12-23).")
+            raise refuse('Form 8962', '12', "Form 8962 monthly calculation needs 12 months (lines 12-23).", "Form 8962 monthly calculation needs 12 months (lines 12-23).")
         rows = months
     else:
-        raise ValueError("Form 8962 calculation must be 'annual' or 'monthly'.")
+        raise refuse('Form 8962', 'n/a', "Form 8962 calculation must be 'annual' or 'monthly'.", "Form 8962 calculation must be 'annual' or 'monthly'.")
     aptc_total = sum((_a("advance payment of PTC", r["f"]) for r in rows), ZERO)
     result = {"line3": line3, "line4": fpl, "line5": line5}
     single = filing_status == "single"

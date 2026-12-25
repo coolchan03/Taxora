@@ -1,6 +1,8 @@
 """Synthetic schema-v2 client files with independent, immutable return versions."""
 from __future__ import annotations
 
+from taxora.diagnostics import refuse
+
 from contextlib import contextmanager
 import json
 import os
@@ -124,7 +126,7 @@ def _validate_client(client):
             "singleton", "client_id", "client_number", "client_code", "display_name",
             "entity_type", "preparer", "reviewer", "synthetic", "created_at", "updated_at"}
             or client["singleton"] != 1 or client["synthetic"] != 1):
-        raise ValueError("Invalid synthetic permanent client.")
+        raise refuse('Client file', 'Return file', "Invalid synthetic permanent client.", 'Use a valid synthetic client file; schema v2 accepts synthetic development data only.')
     canonical_uuid(client["client_id"], "client_id")
     for field in ("client_number", "client_code", "display_name", "entity_type"):
         v1._text(client[field], field)
@@ -136,11 +138,11 @@ def _validate_client(client):
 
 def _insert(db, table, record):
     if table not in _TABLE_NAMES:
-        raise ValueError("Unexpected Taxora table.")
+        raise refuse('Client file', 'Return file', "Unexpected Taxora table.", 'Correct the value named in the message, then try again.')
     columns = tuple(record)
     allowed = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
     if not set(columns) <= allowed:
-        raise ValueError("Unexpected Taxora columns.")
+        raise refuse('Client file', 'Return file', "Unexpected Taxora columns.", 'Correct the value named in the message, then try again.')
     names = ",".join(columns)
     parameters = ",".join("?" for _ in columns)
     db.execute(f"INSERT INTO {table} ({names}) VALUES ({parameters})",
@@ -158,16 +160,16 @@ def _new_instance(client_id, year, provenance, correction_of=None):
     canonical_uuid(client_id, "client_id")
     v1._year(year)
     if type(provenance) is not dict or not provenance:
-        raise ValueError("Creation requires explicit provenance.")
+        raise refuse('Client file', 'Return identity', "Creation requires explicit provenance.", 'Correct the return identity or relationship field named in the message.')
     encoded, _ = v1._canonical(provenance)
     correction = {"return_id": None, "revision": None, "reason": None}
     if correction_of is not None:
         if type(correction_of) is not dict or set(correction_of) != set(correction):
-            raise ValueError("Correction requires return_id, revision and reason.")
+            raise refuse('Client file', 'Revision', "Correction requires return_id, revision and reason.", 'Use a positive revision number from the revision list.')
         canonical_uuid(correction_of["return_id"])
         v1._revision(correction_of["revision"])
         if correction_of["revision"] == 0:
-            raise ValueError("Correction revision must be positive.")
+            raise refuse('Client file', 'Revision', "Correction revision must be positive.", 'Use a positive revision number from the revision list.')
         v1._text(correction_of["reason"], "correction reason")
         correction = dict(correction_of)
     record = {
@@ -217,7 +219,7 @@ def _initialize(db, client, *, legacy_snapshot=None):
         _insert(db, "client", client)
         if legacy_snapshot is not None:
             if legacy_snapshot["client"] != [client]:
-                raise ValueError("Migration client metadata differs from its source snapshot.")
+                raise refuse('Client file', 'Return file', "Migration client metadata differs from its source snapshot.", 'Check the client file or client details named in the message.')
             migration_id = str(uuid4())
             _insert(db, "migration_records", {
                 "singleton": 1, "migration_id": migration_id, "created_at": v1._now(),
@@ -265,13 +267,13 @@ def _initialize(db, client, *, legacy_snapshot=None):
 
 def _validate_transition(previous, identity, tax_year):
     if identity["tax_year"] != tax_year:
-        raise ValueError("Changing tax year requires a separate correction instance.")
+        raise refuse('Client file', 'Tax year', "Changing tax year requires a separate correction instance.", 'Use a supported tax year.')
     if previous is not None:
         if previous["confirmed"] and identity != previous:
-            raise ValueError("Confirmed identity requires a separate correction instance.")
+            raise refuse('Client file', 'Return identity', "Confirmed identity requires a separate correction instance.", 'Correct the return identity or relationship field named in the message.')
         if (previous["filing_kind"] != "unknown"
                 and identity["filing_kind"] != previous["filing_kind"]):
-            raise ValueError("A different filing kind requires a separate return instance.")
+            raise refuse('Client file', 'Return identity', "A different filing kind requires a separate return instance.", 'Correct the return identity or relationship field named in the message.')
 
 
 def _assert_acyclic(edges):
@@ -292,7 +294,7 @@ def _assert_acyclic(edges):
             if incoming[target] == 0:
                 ready.append(target)
     if visited != len(nodes):
-        raise ValueError("Return relationships cannot contain cycles.")
+        raise refuse('Client file', 'Return identity', "Return relationships cannot contain cycles.", 'Use only JSON object keys, lists, text, integers, booleans, null and decimal strings.')
 
 class ReturnStore:
     """An opt-in synthetic client provider. The v1 native UI does not open it."""
@@ -319,7 +321,7 @@ class ReturnStore:
     def create(cls, path, *, client_number, client_code, display_name,
                entity_type, synthetic=True):
         if synthetic is not True:
-            raise ValueError("Schema v2 is restricted to synthetic development data.")
+            raise refuse('Client file', 'Return file', "Schema v2 is restricted to synthetic development data.", 'Use a valid synthetic client file; schema v2 accepts synthetic development data only.')
         stamp = v1._now()
         client = {
             "singleton": 1, "client_id": str(uuid4()), "client_number": client_number,
@@ -400,23 +402,23 @@ class ReturnStore:
         if target_id is None:
             return issues
         if target_id == return_id:
-            raise ValueError("A return cannot relate to itself.")
+            raise refuse('Client file', 'Return', "A return cannot relate to itself.", 'Correct the value named in the message, then try again.')
         db = self._ensure_open()
         if db.execute("SELECT 1 FROM return_instances WHERE return_id=?", (target_id,)).fetchone() is None:
-            raise ValueError("Related return is absent from this client file.")
+            raise refuse('Client file', 'Return identity', "Related return is absent from this client file.", 'Correct the return identity or relationship field named in the message.')
         if revision is not None:
             target = db.execute(
                 "SELECT identity_json FROM return_versions WHERE return_id=? AND revision=?",
                 (target_id, revision)).fetchone()
             if target is None:
-                raise ValueError("Related revision does not exist.")
+                raise refuse('Client file', 'Revision', "Related revision does not exist.", 'Use a positive revision number from the revision list.')
             target_identity = normalize_identity(json.loads(target["identity_json"]))
             conflicts = relationship_mismatches(identity, target_identity)
             issues.extend("related_scope_conflict:" + field for field in conflicts)
             if identity_issues(target_identity):
                 issues.append("related_identity_unresolved")
         if identity["confirmed"] and issues:
-            raise ValueError("Related identity requires review before confirmation.")
+            raise refuse('Client file', 'Return identity', "Related identity requires review before confirmation.", 'Correct the return identity or relationship field named in the message.')
         return issues
 
     def _edges(self):
@@ -517,7 +519,7 @@ class ReturnStore:
         if revision is not None:
             v1._revision(revision)
             if revision == 0:
-                raise ValueError("Stored return revisions start at one.")
+                raise refuse('Client file', 'Revision', "Stored return revisions start at one.", 'Use a positive revision number from the revision list.')
         with self._transaction(write=False):
             return self._get(return_id, revision)
 
@@ -545,7 +547,7 @@ class ReturnStore:
     def _write_version(self, instance, revision, identity, data):
         v1._revision(revision)
         if revision == 0:
-            raise ValueError("Stored return revisions start at one.")
+            raise refuse('Client file', 'Revision', "Stored return revisions start at one.", 'Use a positive revision number from the revision list.')
         identity_json = v1._canonical(identity)[0]
         data_json = v1._canonical(data)[0]
         saved_at = v1._now()
@@ -565,7 +567,7 @@ class ReturnStore:
             if correction_of is not None:
                 target = self._get(correction_of["return_id"], correction_of["revision"])
                 if target is None:
-                    raise ValueError("Correction target revision is absent from this client file.")
+                    raise refuse('Client file', 'Revision', "Correction target revision is absent from this client file.", 'Use a positive revision number from the revision list.')
             self._check_new_links(instance["return_id"], identity, instance["correction_return_id"])
             _insert(db, "return_instances", instance)
             self._write_version(instance, 1, identity, data)

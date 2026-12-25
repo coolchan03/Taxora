@@ -27,6 +27,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from taxora.form1446_installments import KINDS, NONCORPORATE
 from taxora.money import CENT, money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 SEVENTY = Decimal("0.70")
@@ -34,10 +35,10 @@ SEVENTY = Decimal("0.70")
 
 def _pct(label, v):
     if not isinstance(v, str):
-        raise ValueError(f"1446 seasonal {label} must be an exact decimal string.")
+        raise refuse('Form 1446', 'n/a', f"1446 seasonal {label} must be an exact decimal string.", f"1446 seasonal {label} must be an exact decimal string.")
     d = Decimal(v)
     if d <= 0 or d > 1:
-        raise ValueError(f"1446 seasonal {label} must be above 0 and at most 1.")
+        raise refuse('Form 1446', 'n/a', f"1446 seasonal {label} must be above 0 and at most 1.", f"1446 seasonal {label} must be above 0 and at most 1.")
     return d
 
 
@@ -46,29 +47,31 @@ def adjusted_seasonal_amount(*, corporate_partner, ecti_before_filing_month, bas
     """ecti_before_filing_month: {kind: amount} for the months preceding the filing month. Returns the amount under
     6655(e)(3)(C) and the adjusted seasonal installment."""
     if reviewed is not True:
-        raise ValueError("1446 adjusted seasonal amount requires an explicitly reviewed input set.")
+        raise refuse('Form 1446', 'n/a', "1446 adjusted seasonal amount requires an explicitly reviewed input set.", "1446 adjusted seasonal amount requires an explicitly reviewed input set.")
     if not isinstance(corporate_partner, bool):
-        raise ValueError("1446 seasonal needs an explicit corporate_partner Yes/No.")
+        raise refuse('Form 1446', 'n/a', "1446 seasonal needs an explicit corporate_partner Yes/No.", "1446 seasonal needs an explicit corporate_partner Yes/No.")
     before, through = _pct("base period percentage before the filing month", base_pct_before), \
         _pct("base period percentage through the filing month", base_pct_through)
     if through < before:
-        raise ValueError("1446 seasonal: the percentage through the filing month cannot be below the percentage for "
+        raise refuse('Form 1446', 'n/a', "1446 seasonal: the percentage through the filing month cannot be below the percentage for "
+                         "the months before it.", "1446 seasonal: the percentage through the filing month cannot be below the percentage for "
                          "the months before it.")
     if _pct("six-month base period percentage", max_six_month_base_pct) < SEVENTY:
-        raise ValueError("1446 seasonal: the adjusted seasonal method applies only if the base period percentage for "
+        raise refuse('Form 1446', 'n/a', "1446 seasonal: the adjusted seasonal method applies only if the base period percentage for "
+                         "some 6 consecutive months is at least 70%.", "1446 seasonal: the adjusted seasonal method applies only if the base period percentage for "
                          "some 6 consecutive months is at least 70%.")
     prior = money(prior_installments_paid if isinstance(prior_installments_paid, str)
                   else str(prior_installments_paid))
     if prior < 0:
-        raise ValueError("1446 seasonal prior installments cannot be negative.")
+        raise refuse('Form 1446', 'n/a', "1446 seasonal prior installments cannot be negative.", "1446 seasonal prior installments cannot be negative.")
     if set(ecti_before_filing_month) - set(KINDS):
-        raise ValueError("1446 seasonal: unknown ECTI kind.")
+        raise refuse('Form 1446', 'n/a', "1446 seasonal: unknown ECTI kind.", "1446 seasonal: unknown ECTI kind.")
     tax = Decimal(0)
     for kind in KINDS:
         v = ecti_before_filing_month.get(kind, "0")
         amt = money(v if isinstance(v, str) else str(v))
         if amt < 0:
-            raise ValueError("1446 seasonal ECTI amounts cannot be negative.")
+            raise refuse('Form 1446', 'n/a', "1446 seasonal ECTI amounts cannot be negative.", "1446 seasonal ECTI amounts cannot be negative.")
         rate = Decimal(21 if corporate_partner else NONCORPORATE[kind]) / 100
         tax += amt / before * rate
     amount = (tax * through).quantize(CENT, rounding=ROUND_HALF_UP)

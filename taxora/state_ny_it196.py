@@ -15,6 +15,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from taxora._state_lines import form_lines, ZERO, detail, gate_inputs, nonneg, signed, status, whole
 from taxora.release_scope import require_state_package
 from taxora.state_ny_it201 import STATUSES
+from .diagnostics import refuse
 
 _P = "New York IT-196"
 _LIMIT = {"single": 340700, "mfj": 408850, "widowed": 408850, "mfs": 204400, "hoh": 374800}
@@ -69,7 +70,7 @@ def compute_it196(*, filing_status, federal_agi, ny_agi, medical="0", income_or_
     l["19"] = d("16-18", gifts, "16 17 18")
     l["16a"] = n("16a", qualified_gifts)
     if l["16a"] > l["19"]:
-        raise ValueError(f"{_P} line 16a cannot exceed the gifts to charity.")
+        raise refuse('State NY It196', '16a', f"{_P} line 16a cannot exceed the gifts to charity.", f"{_P} line 16a cannot exceed the gifts to charity.")
     l["20"] = n("20", casualty)
     l["25"] = d("21-24", job_expenses, "21 22 23 24")
     l["26"], l["27"] = agi, whole(max(ZERO, agi) * Decimal("0.02"))
@@ -83,17 +84,17 @@ def compute_it196(*, filing_status, federal_agi, ny_agi, medical="0", income_or_
     l["40"] = total - cut
     foreign = n("41 foreign income tax", foreign_income_tax)
     if foreign > l["9"] - l["5"]:
-        raise ValueError(f"{_P} foreign income tax must be included in line 8.")
+        raise refuse('State NY It196', '8', f"{_P} foreign income tax must be included in line 8.", f"{_P} foreign income tax must be included in line 8.")
     limited = l["5"] + foreign + n("41 items B, C, E", subtractions_b_c_e)
     if over > 0 and exposed:
         limited -= whole(limited * _four(cut / exposed))
     premiums = n("41 item F premiums", long_term_care)
     if premiums > l["1"]:
-        raise ValueError(f"{_P} long-term care premiums must be included in line 1.")
+        raise refuse('State NY It196', '1', f"{_P} long-term care premiums must be included in line 1.", f"{_P} long-term care premiums must be included in line 1.")
     care = whole(l["4"] * _four(premiums / l["1"])) if premiums else ZERO
     l["41"] = limited + n("41 items D, E", subtractions_d_e) + care
     if l["41"] > l["40"]:
-        raise ValueError(f"{_P} line 41 cannot exceed line 40.")
+        raise refuse('State NY It196', '41', f"{_P} line 41 cannot exceed line 40.", f"{_P} line 41 cannot exceed line 40.")
     l["42"] = l["40"] - l["41"]
     tuition = n("tuition", tuition_deduction)
     l["43"], l["44"] = tuition if nonresident_form else ZERO, n("44", additions)

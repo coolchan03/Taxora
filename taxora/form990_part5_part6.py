@@ -22,6 +22,7 @@ Not built: the organization-type-specific Part V lines 8-13 and 17, and the expl
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 THOUSAND = Decimal("1000")
 
@@ -35,13 +36,13 @@ PART6_CONDITIONAL = {"10b": "10a", "12b": "12a", "12c": "12a", "16b": "16a"}
 
 def _bool(label, value):
     if not isinstance(value, bool):
-        raise ValueError(f"Form 990 {label} needs an explicit Yes or No answer.")
+        raise refuse('Form 990', 'n/a', f"Form 990 {label} needs an explicit Yes or No answer.", f"Form 990 {label} needs an explicit Yes or No answer.")
     return value
 
 
 def _count(label, value):
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-        raise ValueError(f"Form 990 {label} needs a whole number of zero or more.")
+        raise refuse('Form 990', 'n/a', f"Form 990 {label} needs a whole number of zero or more.", f"Form 990 {label} needs a whole number of zero or more.")
     return value
 
 
@@ -49,18 +50,19 @@ def part5(*, answers, line1a, line1b, line2a, unrelated_gross_income, country_4b
           line7d=None, reviewed):
     """Part V. answers: {line: bool}; counts are separate arguments."""
     if reviewed is not True:
-        raise ValueError("Form 990 Part V requires an explicitly reviewed input set.")
+        raise refuse('Form 990', 'n/a', "Form 990 Part V requires an explicitly reviewed input set.", "Form 990 Part V requires an explicitly reviewed input set.")
     a1, b1 = _count("Part V line 1a", line1a), _count("Part V line 1b", line1b)
     if b1 > a1:
-        raise ValueError("Form 990 Part V line 1b can't be more than line 1a.")
+        raise refuse('Form 990', '1b', "Form 990 Part V line 1b can't be more than line 1a.", "Form 990 Part V line 1b can't be more than line 1a.")
     n2a = _count("Part V line 2a", line2a)
     out = {line: _bool(f"Part V line {line}", answers.get(line)) for line in PART5_ALWAYS}
     gross = money(unrelated_gross_income if isinstance(unrelated_gross_income, str)
                   else str(unrelated_gross_income))
     if gross < 0:
-        raise ValueError("Form 990 Part V unrelated business gross income can't be negative.")
+        raise refuse('Form 990', 'n/a', "Form 990 Part V unrelated business gross income can't be negative.", "Form 990 Part V unrelated business gross income can't be negative.")
     if gross >= THOUSAND and not out["3a"]:
-        raise ValueError("Form 990 Part V line 3a must be Yes: unrelated business gross income "
+        raise refuse('Form 990', '3a', "Form 990 Part V line 3a must be Yes: unrelated business gross income "
+                         "is $1,000 or more.", "Form 990 Part V line 3a must be Yes: unrelated business gross income "
                          "is $1,000 or more.")
     needs = {"2b": n2a >= 1, "5c": answers.get("5a") is True or answers.get("5b") is True}
     for sub, parent in PART5_CONDITIONAL.items():
@@ -69,13 +71,13 @@ def part5(*, answers, line1a, line1b, line2a, unrelated_gross_income, country_4b
         if applies:
             out[sub] = _bool(f"Part V line {sub}", given)
         elif given is not None:
-            raise ValueError(f"Form 990 Part V line {sub} is skipped here; remove the answer.")
+            raise refuse('Form 990', 'see message', f"Form 990 Part V line {sub} is skipped here; remove the answer.", f"Form 990 Part V line {sub} is skipped here; remove the answer.")
     if out["4a"] and not (country_4b or "").strip():
-        raise ValueError("Form 990 Part V line 4b needs the name of the foreign country.")
+        raise refuse('Form 990', '4b', "Form 990 Part V line 4b needs the name of the foreign country.", "Form 990 Part V line 4b needs the name of the foreign country.")
     if out["7c"]:
         out["7d"] = _count("Part V line 7d", line7d)
     elif line7d is not None:
-        raise ValueError("Form 990 Part V line 7d is skipped when line 7c is No.")
+        raise refuse('Form 990', '7d', "Form 990 Part V line 7d is skipped when line 7c is No.", "Form 990 Part V line 7d is skipped when line 7c is No.")
     o = []
     if out.get("3b") is False:
         o.append("Part V line 3b: explain why no Form 990-T was filed")
@@ -88,26 +90,26 @@ def part5(*, answers, line1a, line1b, line2a, unrelated_gross_income, country_4b
 def part6(*, answers, line1a, line1b, line17_states, line18_methods, line20_contact, reviewed):
     """Part VI Sections A-C."""
     if reviewed is not True:
-        raise ValueError("Form 990 Part VI requires an explicitly reviewed input set.")
+        raise refuse('Form 990', 'n/a', "Form 990 Part VI requires an explicitly reviewed input set.", "Form 990 Part VI requires an explicitly reviewed input set.")
     a1, b1 = _count("Part VI line 1a", line1a), _count("Part VI line 1b", line1b)
     if b1 > a1:
-        raise ValueError("Form 990 Part VI line 1b can't be more than line 1a.")
+        raise refuse('Form 990', '1b', "Form 990 Part VI line 1b can't be more than line 1a.", "Form 990 Part VI line 1b can't be more than line 1a.")
     out = {line: _bool(f"Part VI line {line}", answers.get(line)) for line in PART6_ALWAYS}
     for sub, parent in PART6_CONDITIONAL.items():
         given = answers.get(sub)
         if out[parent]:
             out[sub] = _bool(f"Part VI line {sub}", given)
         elif given is not None:
-            raise ValueError(f"Form 990 Part VI line {sub} is skipped when line {parent} is No.")
+            raise refuse('Form 990', 'see message', f"Form 990 Part VI line {sub} is skipped when line {parent} is No.", f"Form 990 Part VI line {sub} is skipped when line {parent} is No.")
     if not isinstance(line17_states, (list, tuple)):
-        raise ValueError("Form 990 Part VI line 17 needs the list of states (empty if none).")
+        raise refuse('Form 990', '17', "Form 990 Part VI line 17 needs the list of states (empty if none).", "Form 990 Part VI line 17 needs the list of states (empty if none).")
     methods = {"own_website", "another_website", "upon_request", "other"}
     if not line18_methods or set(line18_methods) - methods:
-        raise ValueError(f"Form 990 Part VI line 18 needs one or more of {sorted(methods)}.")
+        raise refuse('Form 990', '18', f"Form 990 Part VI line 18 needs one or more of {sorted(methods)}.", f"Form 990 Part VI line 18 needs one or more of {sorted(methods)}.")
     contact = line20_contact or {}
     for k in ("name", "address", "telephone"):
         if not str(contact.get(k, "")).strip():
-            raise ValueError(f"Form 990 Part VI line 20 needs the {k}.")
+            raise refuse('Form 990', '20', f"Form 990 Part VI line 20 needs the {k}.", f"Form 990 Part VI line 20 needs the {k}.")
     o = []
     for line in ("2", "3", "4", "5", "6", "7a", "7b"):
         if out[line]:

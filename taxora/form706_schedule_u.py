@@ -21,6 +21,7 @@ qualified-organization and perpetuity tests, and the recapture under section 203
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 
 from taxora.money import CENT, money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 LIMIT = Decimal("500000.00")
@@ -32,18 +33,19 @@ HUNDREDTH = Decimal("0.01")
 
 def _amt(label, value):
     if value is None:
-        raise ValueError(f"Missing Form 706 Schedule U line {label}; enter 0 if none.")
+        raise refuse('Form 706', 'see message', f"Missing Form 706 Schedule U line {label}; enter 0 if none.", f"Missing Form 706 Schedule U line {label}; enter 0 if none.")
     amount = money(value if isinstance(value, str) else str(value))
     if amount < 0:
-        raise ValueError(f"Form 706 Schedule U line {label} can't be negative.")
+        raise refuse('Form 706', 'see message', f"Form 706 Schedule U line {label} can't be negative.", f"Form 706 Schedule U line {label} can't be negative.")
     return amount
 
 
 def schedule_u(*, line2_family_owned_3_years, line4, line5, line7, line10, line15, line16, reviewed):
     if reviewed is not True:
-        raise ValueError("Form 706 Schedule U requires an explicitly reviewed input set.")
+        raise refuse('Form 706', 'n/a', "Form 706 Schedule U requires an explicitly reviewed input set.", "Form 706 Schedule U requires an explicitly reviewed input set.")
     if line2_family_owned_3_years is not True:
-        raise ValueError("Form 706 Schedule U line 2 must be Yes (family ownership for the 3-year "
+        raise refuse('Form 706', '2', "Form 706 Schedule U line 2 must be Yes (family ownership for the 3-year "
+                         "period); otherwise the land doesn't qualify.", "Form 706 Schedule U line 2 must be Yes (family ownership for the 3-year "
                          "period); otherwise the land doesn't qualify.")
     l4, l5, l7, l10, l15, l16 = (_amt(k, v) for k, v in (
         ("4", line4), ("5", line5), ("7", line7), ("10", line10), ("15", line15),
@@ -51,7 +53,7 @@ def schedule_u(*, line2_family_owned_3_years, line4, line5, line7, line10, line1
     l6 = l4 + l5
     l8 = l6 - l7
     if l8 <= 0:
-        raise ValueError("Form 706 Schedule U line 8 must be above zero.")
+        raise refuse('Form 706', '8', "Form 706 Schedule U line 8 must be above zero.", "Form 706 Schedule U line 8 must be above zero.")
     l9 = (l8 * THIRTY).quantize(CENT, rounding=ROUND_HALF_UP)
     out = {"6": l6, "8": l8, "9": l9}
     if l10 >= l9:
@@ -69,7 +71,7 @@ def schedule_u(*, line2_family_owned_3_years, line4, line5, line7, line10, line1
     l17 = l7 + l15 + l16
     l18 = l4 - l17
     if l18 < 0:
-        raise ValueError("Form 706 Schedule U line 18 is below zero; the reductions exceed the land.")
+        raise refuse('Form 706', '18', "Form 706 Schedule U line 18 is below zero; the reductions exceed the land.", "Form 706 Schedule U line 18 is below zero; the reductions exceed the land.")
     l19 = (l18 * l14).quantize(CENT, rounding=ROUND_HALF_UP)
     out.update({"14": l14, "17": l17, "18": l18, "19": l19, "20": min(l19, LIMIT),
                 "part5_item_12": min(l19, LIMIT)})

@@ -13,6 +13,7 @@ from taxora._state_business import over, read, reviewed_only, share, times, tota
 from taxora.entry_state_tables import Box, grid, record, rows
 from taxora.release_scope import require_state_package
 from taxora.whole_dollars import ZERO, amount, signed
+from .diagnostics import refuse
 
 _ST = "Hawaii"
 S = lambda a, z: [str(i) for i in range(a, z + 1)]
@@ -83,7 +84,7 @@ def corporation_tax(income):
 def _table(label, entered, boxes, columns, *, negative=()):
     entered = entered or {}
     if set(entered) - {k for k, *_ in boxes} or any(set(v) - {c for c, _ in columns} for v in entered.values()):
-        raise ValueError(f"Hawaii {label}: unknown line or column.")
+        raise refuse('State HI Business', 'n/a', f"Hawaii {label}: unknown line or column.", f"Hawaii {label}: unknown line or column.")
     take = lambda k, v: signed(v) if k in negative else amount(_ST, f"{label} line {k}", v)
     return {f"{k}_{c}": take(k, str(entered.get(k, {}).get(c) or "0")) for k, *_ in boxes for c, _ in columns}
 
@@ -94,7 +95,7 @@ def _property(entered, boxes):
     out = []
     for place in ("hawaii", "total"):
         if any(a.pop(f"{k}_begin_{place}", ZERO) for k in _RENT):
-            raise ValueError("Hawaii Schedule P: enter rent times 8 in the end-of-year column.")
+            raise refuse('State HI Business', 'n/a', "Hawaii Schedule P: enter rent times 8 in the end-of-year column.", "Hawaii Schedule P: enter rent times 8 in the end-of-year column.")
         ends = {p: total(a, [f"{k}_{p}_{place}" for k, _ in boxes if k not in _RENT]) for p in ("begin", "end")}
         out.append(times(ends["begin"] + ends["end"], "0.5") + total(a, [f"{k}_end_{place}" for k in _RENT]))
         rent = total(a, [f"{k}_end_{place}" for k in _RENT])
@@ -107,7 +108,7 @@ def _average(pairs):
     found = [share(_ST, f"{label} factor", here, everywhere, 7) * 100 if here or everywhere else None for label, here, everywhere in pairs]
     used = [v for v in found if v is not None]
     if not used:
-        raise ValueError("Hawaii Schedule P: enter at least one factor.")
+        raise refuse('State HI Business', 'n/a', "Hawaii Schedule P: enter at least one factor.", "Hawaii Schedule P: enter at least one factor.")
     return found, sum(used), (sum(used) / len(used)).quantize(Decimal("0.00001"))
 
 
@@ -125,7 +126,7 @@ def _schedule_d(entered, short, long):
         return {}
     for line, sales, limit in (("1", short, 11), ("8", long, 10)):
         if len(sales or ()) > limit:
-            raise ValueError(f"Hawaii Schedule D line {line} has {limit} rows; enter a total for the rest.")
+            raise refuse('State HI Business', 'see message', f"Hawaii Schedule D line {line} has {limit} rows; enter a total for the rest.", f"Hawaii Schedule D line {line} has {limit} rows; enter a total for the rest.")
         d[line] = ZERO
         for i, row in enumerate(sales or (), 1):
             price, cost = (amount(_ST, f"Schedule D line {line}", str(row.get(k) or "0")) for k in ("price", "cost"))
@@ -161,7 +162,7 @@ def _pay(out, owed, paid, names):
     due, extra, credited, refund = names
     out[due], out[extra] = over(owed, paid), over(paid, owed)
     if out[credited] > out[extra]:
-        raise ValueError(f"Hawaii line {credited} cannot be more than the overpayment.")
+        raise refuse('State HI Business', 'see message', f"Hawaii line {credited} cannot be more than the overpayment.", f"Hawaii line {credited} cannot be more than the overpayment.")
     out[refund] = out[extra] - out[credited]
 
 
@@ -172,11 +173,11 @@ def compute_n30(*, lines_n30=None, schedule_j=None, dividends=(), mutual_fund_di
     out, j = read(_ST, lines_n30, N30, ("6b", "7")), read(_ST, schedule_j, J, ("2d", "10"))
     c = {"10": amount(_ST, "mutual fund dividends", str(mutual_fund_dividends or "0")), "6": ZERO, "7": ZERO}
     if len(dividends or ()) > 2:
-        raise ValueError("Hawaii Schedule C has two rows; enter a total for the rest.")
+        raise refuse('State HI Business', 'n/a', "Hawaii Schedule C has two rows; enter a total for the rest.", "Hawaii Schedule C has two rows; enter a total for the rest.")
     for i, row in enumerate(dividends or (), 1):
         v = {k: amount(_ST, "Schedule C", str(row.get(k) or "0")) for k in ("bank", "affiliate", "sbic", "all")}
         if v["bank"] + v["affiliate"] + v["sbic"] > v["all"]:
-            raise ValueError("Hawaii Schedule C: column 5 includes the amounts in columns 2 to 4.")
+            raise refuse('State HI Business', 'n/a', "Hawaii Schedule C: column 5 includes the amounts in columns 2 to 4.", "Hawaii Schedule C: column 5 includes the amounts in columns 2 to 4.")
         c.update({f"{i}_{k}": x for k, x in v.items()})
         c["6"], c["7"] = c["6"] + v["all"], c["7"] + v["bank"] + v["affiliate"] + v["sbic"]
     c["8"] = c["6"] - c["7"]
@@ -192,7 +193,7 @@ def compute_n30(*, lines_n30=None, schedule_j=None, dividends=(), mutual_fund_di
     out["10"] = j["1"] = out["8"] - out["9"]
     if property_30 or payroll_30 or sales_30:
         if any(j[k] for k in ("2b", "2c", "2d", "6", "7", "8", "10")):
-            raise ValueError("Hawaii: with Schedules O and P, enter the adjustments on Schedule O; Schedule J lines 2 to 11 are skipped (line 5, the federal dividends, is used on Schedule O).")
+            raise refuse('State HI Business', '2', "Hawaii: with Schedules O and P, enter the adjustments on Schedule O; Schedule J lines 2 to 11 are skipped (line 5, the federal dividends, is used on Schedule O).", "Hawaii: with Schedules O and P, enter the adjustments on Schedule O; Schedule J lines 2 to 11 are skipped (line 5, the federal dividends, is used on Schedule O).")
         p = out["schedule_p"] = _schedule_p30(property_30, payroll_30, sales_30)
         o = read(_ST, schedule_o, O, ("5", "9", "17", "26", "28", "30", "31c", "32c"))
         o["1"], o["2"], o["7"] = j["1"], c["11"], j.pop("5")
@@ -216,7 +217,7 @@ def compute_n30(*, lines_n30=None, schedule_j=None, dividends=(), mutual_fund_di
         out["schedule_o"] = o
     else:
         if any(str(v or "0") != "0" for v in (schedule_o or {}).values()):
-            raise ValueError("Hawaii Schedule O needs the factors of Schedule P.")
+            raise refuse('State HI Business', 'n/a', "Hawaii Schedule O needs the factors of Schedule P.", "Hawaii Schedule O needs the factors of Schedule P.")
         j["2a"] = c["11"]
         j["3"] = total(j, ("2a", "2b", "2c", "2d"))
         j["4"] = j["1"] + j["3"]
@@ -235,7 +236,7 @@ def compute_n30(*, lines_n30=None, schedule_j=None, dividends=(), mutual_fund_di
     out["schedule_j"] = j
     out["13"] = out["11"] - out["12"]
     if out["14"] > max(out["13"], ZERO):
-        raise ValueError("Hawaii line 14: nonrefundable credits cannot be more than line 13; carry the rest forward.")
+        raise refuse('State HI Business', '14', "Hawaii line 14: nonrefundable credits cannot be more than line 13; carry the rest forward.", "Hawaii line 14: nonrefundable credits cannot be more than line 13; carry the rest forward.")
     out["15"] = out["13"] - out["14"]
     out["16d"] = total(out, ("16a", "16b", "16c"))
     _pay(out, out["15"] + out["17"], out["16d"], ("18", "19", "20a", "20b"))
@@ -266,7 +267,7 @@ def compute_n35(*, lines_n35=None, goods=None, electing_members_income="0", sche
     out, a = read(_ST, lines_n35, N35, ("4", "5")), read(_ST, goods, GOODS)
     a["6"] = total(a, S(1, 5))
     if a["7"] > a["6"]:
-        raise ValueError("Hawaii Schedule A: the ending inventory cannot be more than line 6.")
+        raise refuse('State HI Business', '6', "Hawaii Schedule A: the ending inventory cannot be more than line 6.", "Hawaii Schedule A: the ending inventory cannot be more than line 6.")
     a["8"] = out["2"] = a["6"] - a["7"]
     out["schedule_a"] = a
     out["1c"] = out["1a"] - out["1b"]
@@ -279,7 +280,7 @@ def compute_n35(*, lines_n35=None, goods=None, electing_members_income="0", sche
     _pay(out, out["22g"] + out["24"], out["23d"], ("27", "25", "26a", "26b"))
     k = _table("Schedule K", schedule_k35, K35, (("hawaii", ""), ("elsewhere", "")), negative=("2", "4", "5", "6", "7", "8", "9", "10", "15b1", "21", "24"))
     if any(k.pop(f"{n}_elsewhere", ZERO) for n in _ONE_35) or k.pop("25_hawaii") or k.pop("16p_hawaii"):
-        raise ValueError("Hawaii Schedule K: lines 16a to 16o and 24 have a Hawaii column only, lines 16p and 25 an elsewhere column only.")
+        raise refuse('State HI Business', '16a', "Hawaii Schedule K: lines 16a to 16o and 24 have a Hawaii column only, lines 16p and 25 an elsewhere column only.", "Hawaii Schedule K: lines 16a to 16o and 24 have a Hawaii column only, lines 16p and 25 an elsewhere column only.")
     k["1_hawaii"] = _apportion(out, out["21"], property_values, (payroll_hawaii, payroll_everywhere), (sales_hawaii, sales_everywhere))
     k["1_elsewhere"] = out["21"] - k["1_hawaii"]
     for c in ("hawaii", "elsewhere"):
@@ -307,7 +308,7 @@ def compute_n20(*, lines_n20=None, electing_members_income="0", schedule_k20=Non
     _pay(out, out["19"] + out["21"], out["20c"], ("24", "22", "23a", "23b"))
     k = _table("Schedule K", schedule_k20, K20, (("hawaii", ""), ("everywhere", "")), negative=("2", "3a", "5", "6", "7", "8", "9", "10", "11", "31b1"))
     if any(k.pop(f"{n}_everywhere", ZERO) for n in _ONE_20):
-        raise ValueError("Hawaii Schedule K: lines 16 to 30 have a Hawaii column only.")
+        raise refuse('State HI Business', '16', "Hawaii Schedule K: lines 16 to 30 have a Hawaii column only.", "Hawaii Schedule K: lines 16 to 30 have a Hawaii column only.")
     k["1_everywhere"] = out["16"]
     k["1_hawaii"] = _apportion(out, out["16"], property_values, (payroll_hawaii, payroll_everywhere), (sales_hawaii, sales_everywhere))
     for c in ("hawaii", "everywhere"):

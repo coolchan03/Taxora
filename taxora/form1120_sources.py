@@ -24,6 +24,7 @@ from taxora import corporate_4562, corporate_4797, corporate_schedule_d, form112
 from taxora.corporate_charitable import charitable_limit
 from taxora.form1125a import cost_of_goods_sold
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 KEYS = {"form_1125a", "form_1125e", "schedule_d", "form_4797", "form_4562", "charitable"}
@@ -48,24 +49,25 @@ def _money(page, key):
 def apply(page1, sources):
     """Fill page 1 lines from reviewed supporting-form inputs; returns (page1, detail)."""
     if type(sources) is not dict or not sources or set(sources) - KEYS:
-        raise ValueError(f"sources may give: {', '.join(sorted(KEYS))}.")
+        raise refuse('Form 1120', 'n/a', f"sources may give: {', '.join(sorted(KEYS))}.", f"sources may give: {', '.join(sorted(KEYS))}.")
     page = dict(page1)
     for key in sources:
         if FIELD[key] in page:
-            raise ValueError(f"Page 1 {FIELD[key]} is figured from {key}; don't enter it too.")
+            raise refuse('Form 1120', 'n/a', f"Page 1 {FIELD[key]} is figured from {key}; don't enter it too.", f"Page 1 {FIELD[key]} is figured from {key}; don't enter it too.")
     newer = {"capital_gain_net_income", "gain_4797", "charitable_contributions"}
     older_layout = not any(k in page for k in ("gross_rents", "gross_royalties", "officer_compensation",
                                                "repairs", "bad_debts", "rents", "interest_expense",
                                                "depletion", "pension_plans", "employee_benefits",
                                                "energy_efficient_buildings"))
     if older_layout and newer & {FIELD[key] for key in sources}:
-        raise ValueError("schedule_d, form_4797 and charitable fill page 1 lines 8, 9 and 19, which need "
+        raise refuse('Form 1120', '8', "schedule_d, form_4797 and charitable fill page 1 lines 8, 9 and 19, which need "
+                         "the full 2025 page 1 entry (every line 4-26 field, zeros included).", "schedule_d, form_4797 and charitable fill page 1 lines 8, 9 and 19, which need "
                          "the full 2025 page 1 entry (every line 4-26 field, zeros included).")
     detail = {}
     if "form_1125a" in sources:
         raw = sources["form_1125a"]
         if type(raw) is not dict or set(raw) != {"line1", "line2", "line3", "line4", "line5", "line7"}:
-            raise ValueError("form_1125a needs lines 1-5 and 7.")
+            raise refuse('Form 1120', '1', "form_1125a needs lines 1-5 and 7.", "form_1125a needs lines 1-5 and 7.")
         cogs = cost_of_goods_sold(**raw)
         detail["form_1125a"] = cogs
         page["cost_of_goods_sold"] = _text(cogs["8"])
@@ -77,7 +79,8 @@ def apply(page1, sources):
         transfer = sales.capital
     if "schedule_d" in sources or transfer:
         if transfer and "schedule_d" not in sources:
-            raise ValueError("Form 4797 sends section 1231 gain to Schedule D line 11; give schedule_d "
+            raise refuse('Form 1120', '11', "Form 4797 sends section 1231 gain to Schedule D line 11; give schedule_d "
+                             "(null when there are no other capital transactions).", "Form 4797 sends section 1231 gain to Schedule D line 11; give schedule_d "
                              "(null when there are no other capital transactions).")
         capital = corporate_schedule_d.compute(sources["schedule_d"], equipment_gain=transfer)
         detail["schedule_d"] = capital
@@ -95,15 +98,16 @@ def apply(page1, sources):
     if "charitable" in sources:
         raw = sources["charitable"]
         if type(raw) is not dict or set(raw) != {"contributions", "carryforward_in", "section_249_deduction"}:
-            raise ValueError("charitable needs contributions, carryforward_in and section_249_deduction.")
+            raise refuse('Form 1120', 'n/a', "charitable needs contributions, carryforward_in and section_249_deduction.", "charitable needs contributions, carryforward_in and section_249_deduction.")
         figured_nol = page.get("nol_deduction") is None and "post2017_nol_carryover" in page and \
             money(page["post2017_nol_carryover"]) + money(page.get("pre2018_nol_carryover", "0")) != 0
         if figured_nol or money(page.get("nol_deduction") or "0") != 0:
-            raise ValueError("With a line 29a NOL deduction, enter line 19 reviewed: the 80% NOL limit and "
+            raise refuse('Form 1120', '29a', "With a line 29a NOL deduction, enter line 19 reviewed: the 80% NOL limit and "
+                             "the 10% charitable limit depend on each other.", "With a line 29a NOL deduction, enter line 19 reviewed: the 80% NOL limit and "
                              "the 10% charitable limit depend on each other.")
         section_249 = money(raw["section_249_deduction"])
         if section_249 < 0:
-            raise ValueError("The section 249 deduction cannot be negative.")
+            raise refuse('Form 1120', 'n/a', "The section 249 deduction cannot be negative.", "The section 249 deduction cannot be negative.")
         line1c = _money(page, "gross_receipts") - _money(page, "returns_allowances")
         line11 = line1c - _money(page, "cost_of_goods_sold") + sum((_money(page, k) for k in INCOME), ZERO)
         before = line11 - sum((_money(page, k) for k in DEDUCTIONS), ZERO) + section_249
@@ -118,4 +122,4 @@ def apply(page1, sources):
 def check(result, detail):
     """After the chain: line 28 plus line 19 must equal the base the 10% limit used."""
     if "charitable" in detail and result["28"] + result["19"] != detail["charitable"]["line28_before"]:
-        raise ValueError("Line 19 limit base doesn't match page 1 line 28 before contributions.")
+        raise refuse('Form 1120', '28', "Line 19 limit base doesn't match page 1 line 28 before contributions.", "Line 19 limit base doesn't match page 1 line 28 before contributions.")

@@ -7,6 +7,7 @@ Nothing here posts, persists, or calculates tax; the result only reports blocker
 """
 import re
 from .diagnostics import make
+from .diagnostics import refuse
 
 _IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,199}\Z")
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
@@ -37,11 +38,11 @@ def validate_import_proposal(result, *, expected_company_id, expected_taxpayer_i
     """
     blockers = []
     if not isinstance(result, dict):
-        raise ValueError("An import proposal must be a dict produced by prepare_import.")
+        raise refuse('Import Validation', 'n/a', "An import proposal must be a dict produced by prepare_import.", "An import proposal must be a dict produced by prepare_import.")
     prior = set() if prior_accepted is None else set(prior_accepted)
     evidence = {} if evidence is None else evidence
     if not isinstance(evidence, dict):
-        raise ValueError("Evidence must map source split IDs to evidence records.")
+        raise refuse('Import Validation', 'n/a', "Evidence must map source split IDs to evidence records.", "Evidence must map source split IDs to evidence records.")
 
     if result.get("status") == "duplicate":
         blockers.append(_blocker("IMPORT", "status",

@@ -9,6 +9,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import at_most, brackets, ratio, sheet, total
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 RATES = ((0, "0", "0.066"), (1000000, "66000", "0.076"))
 SMALL_MINIMUM = Decimal(150)
@@ -27,9 +28,9 @@ def _tax(income):
 def _percent(value, apportioned, form):
     share = Decimal(str(value or "0")).quantize(Decimal("0.0001"), rounding="ROUND_HALF_UP")
     if not 0 <= share <= 100:
-        raise ValueError(f"{form}: the apportionment percentage is between 0 and 100.")
+        raise refuse('State OR Business', 'n/a', f"{form}: the apportionment percentage is between 0 and 100.", f"{form}: the apportionment percentage is between 0 and 100.")
     if not apportioned and share not in (0, 100):
-        raise ValueError(f"{form}: enter the Schedule OR-AP percentage only when income is apportioned.")
+        raise refuse('State OR Business', 'n/a', f"{form}: enter the Schedule OR-AP percentage only when income is apportioned.", f"{form}: enter the Schedule OR-AP percentage only when income is apportioned.")
     return share if apportioned else Decimal(100)
 
 
@@ -72,7 +73,7 @@ def compute_or_ap(l, utility_or_telecommunications_election):
         l["9" + c] = total(l, *(f"{i}{c}" for i in (1, 2, 3, 4, 6, 7, 8))) - l["5" + c]
         l["12" + c] = l["10" + c] + l["11" + c]
         if l["9" + c] < 0:
-            raise ValueError("Schedule OR-AP line 5 cannot be more than the property on lines 1 to 8.")
+            raise refuse('State OR Business', '5', "Schedule OR-AP line 5 cannot be more than the property on lines 1 to 8.", "Schedule OR-AP line 5 cannot be more than the property on lines 1 to 8.")
     l["22a"] = _add(l, "", 13, 21)
     for line in ("9", "12", "22"):
         at_most("Schedule OR-AP", l, line + "a", l[line + "b"], f"line {line}b")
@@ -81,10 +82,10 @@ def compute_or_ap(l, utility_or_telecommunications_election):
         parts = [ratio(l[f + "a"] * 100, l[f + "b"], 4, cap=False) for f in ("9", "12")] + [sales, sales]
         used = sum(1 for f in ("9", "12", "22", "22") if l[f + "b"])
         if not used:
-            raise ValueError("Schedule OR-AP needs property, payroll or sales everywhere.")
+            raise refuse('State OR Business', 'n/a', "Schedule OR-AP needs property, payroll or sales everywhere.", "Schedule OR-AP needs property, payroll or sales everywhere.")
         l["23"] = (sum(parts) / used).quantize(Decimal("0.0001"), rounding="ROUND_HALF_UP")
     elif not l["22b"]:
-        raise ValueError("Schedule OR-AP needs total sales everywhere on line 22b.")
+        raise refuse('State OR Business', '22b', "Schedule OR-AP needs total sales everywhere on line 22b.", "Schedule OR-AP needs total sales everywhere on line 22b.")
     else:
         l["23"] = sales
     l["t4"] = l["t1"] - l["t2"] - l["t3"]
@@ -108,9 +109,9 @@ def compute_or_20(l, apportioned, oregon_percent, exempt_from_minimum_tax):
     l["8"] = _percent(oregon_percent, apportioned, "Form OR-20")
     if apportioned:
         if l["6"] or l["7"]:
-            raise ValueError("Form OR-20 lines 6 and 7 go on Schedule OR-AP lines 10a and 10b when income is apportioned.")
+            raise refuse('State OR Business', '6', "Form OR-20 lines 6 and 7 go on Schedule OR-AP lines 10a and 10b when income is apportioned.", "Form OR-20 lines 6 and 7 go on Schedule OR-AP lines 10a and 10b when income is apportioned.")
     elif l["9"]:
-        raise ValueError("Form OR-20 line 9 is entered only from Schedule OR-AP.")
+        raise refuse('State OR Business', '9', "Form OR-20 line 9 is entered only from Schedule OR-AP.", "Form OR-20 line 9 is entered only from Schedule OR-AP.")
     else:
         l["9"] = l["5"] - l["6"] - l["7"]
     l["10"] = _tax(l["9"])
@@ -138,7 +139,7 @@ def compute_or_20_inc(l, apportioned, oregon_percent):
     l["6"] = _percent(oregon_percent, apportioned, "Form OR-20-INC")
     if not apportioned:
         if l["7"]:
-            raise ValueError("Form OR-20-INC line 7 is entered only from Schedule OR-AP.")
+            raise refuse('State OR Business', '7', "Form OR-20-INC line 7 is entered only from Schedule OR-AP.", "Form OR-20-INC line 7 is entered only from Schedule OR-AP.")
         l["7"] = l["5"]
     l["8"] = _tax(l["7"])
     l["10"] = l["8"] + l["9"]
@@ -164,9 +165,9 @@ def compute_or_20_s(l, apportioned, oregon_percent, income_tax_filer):
     at_most("Form OR-20-S", l, "5", l["1a"], "line 1a, the built-in gains")
     if apportioned:
         if l["5"]:
-            raise ValueError("Form OR-20-S line 5 goes on Schedule OR-AP line 10a when income is apportioned.")
+            raise refuse('State OR Business', '5', "Form OR-20-S line 5 goes on Schedule OR-AP line 10a when income is apportioned.", "Form OR-20-S line 5 goes on Schedule OR-AP line 10a when income is apportioned.")
     elif l["7"]:
-        raise ValueError("Form OR-20-S line 7 is entered only from Schedule OR-AP.")
+        raise refuse('State OR Business', '7', "Form OR-20-S line 7 is entered only from Schedule OR-AP.", "Form OR-20-S line 7 is entered only from Schedule OR-AP.")
     else:
         l["7"] = max(ZERO, l["4"] - l["5"])
     l["8"] = _tax(l["7"]) if l["1c"] else ZERO
@@ -198,9 +199,9 @@ def compute_or_65(l, did_business_in_oregon, oregon_income_or_resident_partners)
 def _codes(l, pairs, form):
     for code, amounts in pairs:
         if any(l[a] for a in amounts) != bool(l[code]):
-            raise ValueError(f"{form} line {code}: a code and an amount go together.")
+            raise refuse('State OR Business', 'see message', f"{form} line {code}: a code and an amount go together.", f"{form} line {code}: a code and an amount go together.")
         if l[code] and not 100 <= l[code] <= 999:
-            raise ValueError(f"{form} line {code}: Oregon codes have three digits.")
+            raise refuse('State OR Business', 'see message', f"{form} line {code}: Oregon codes have three digits.", f"{form} line {code}: Oregon codes have three digits.")
 
 
 @sheet("OR", "Schedule OR-ASC-CORP", "; ".join(f"{p}{i} {w} code; {p}{i + 1} {w} amount" for p, last, w in
@@ -231,10 +232,10 @@ def compute_or_21(l, apportioned, oregon_percent):
     l["19"] = _percent(oregon_percent, apportioned, "Form OR-21")
     l["20"] = whole(l["18"] * l["19"] / 100)
     if not apportioned and l["21"] != l["17"]:
-        raise ValueError("Form OR-21 line 21 equals line 17 when all business is done in Oregon.")
+        raise refuse('State OR Business', '21', "Form OR-21 line 21 equals line 17 when all business is done in Oregon.", "Form OR-21 line 21 equals line 17 when all business is done in Oregon.")
     l["22"] = l["20"] + l["21"]
     if l["22"] <= 0:
-        raise ValueError("Form OR-21 is not filed when line 22 is zero or a loss. Request a refund of the payments on Revenue Online.")
+        raise refuse('State OR Business', '22', "Form OR-21 is not filed when line 22 is zero or a loss. Request a refund of the payments on Revenue Online.", "Form OR-21 is not filed when line 22 is zero or a loss. Request a refund of the payments on Revenue Online.")
     l["23"] = whole(brackets(l["22"], ((0, "0", "0.09"), (250000, "22500", "0.099"))))
     l["25"], l["26"] = max(ZERO, l["23"] - l["24"]), max(ZERO, l["24"] - l["23"])
     l["29"] = l["27"] + l["28"]

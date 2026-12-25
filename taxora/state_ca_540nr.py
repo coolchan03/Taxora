@@ -23,6 +23,7 @@ from taxora import state_ca_schedules as sched
 from taxora._state_lines import ZERO, count, gate_inputs, nonneg, signed, status, whole
 from taxora.release_scope import require_state_package
 from taxora.state_ca_540 import STATUSES, tax_on_taxable_income
+from .diagnostics import refuse
 
 _P = "California Form 540NR"
 _FOUR = Decimal("0.0001")
@@ -58,7 +59,7 @@ def compute_540nr(*, filing_status, federal_agi, ca_agi=None, subtractions="0", 
     personal = 2 if joint else 1
     if claimed_dependent:
         if blind or senior or deps:
-            raise ValueError(f"{_P} a claimed dependent cannot take blind, senior or dependent exemptions.")
+            raise refuse('State CA 540Nr', 'n/a', f"{_P} a claimed dependent cannot take blind, senior or dependent exemptions.", f"{_P} a claimed dependent cannot take blind, senior or dependent exemptions.")
         personal = 1 if filing_status == "mfj" and not spouse_claimed_too else 0
     l = {"7": Decimal(153 * personal), "8": Decimal(153 * blind), "9": Decimal(153 * senior),
          "10": Decimal(475 * deps)}
@@ -77,10 +78,10 @@ def compute_540nr(*, filing_status, federal_agi, ca_agi=None, subtractions="0", 
     l["31"] = tax_on_taxable_income(filing_status=filing_status, taxable_income=str(l["19"]))
     if income_schedule is not None:
         if ca_agi is not None and signed(ca_agi) != l["schedule_ca"]["27_E"]:
-            raise ValueError(f"{_P} line 32 must equal Schedule CA line 27 column E.")
+            raise refuse('State CA 540Nr', '32', f"{_P} line 32 must equal Schedule CA line 27 column E.", f"{_P} line 32 must equal Schedule CA line 27 column E.")
         ca_agi = str(l["schedule_ca"]["27_E"])
     if ca_agi is None:
-        raise ValueError(f"{_P} line 32 California AGI is needed (or Schedule CA column E).")
+        raise refuse('State CA 540Nr', '32', f"{_P} line 32 California AGI is needed (or Schedule CA column E).", f"{_P} line 32 California AGI is needed (or Schedule CA column E).")
     l["32"] = signed(ca_agi)
     l["CA-IV-3"] = min(Decimal(1), _ratio(l["32"], l["17"]))
     l["CA-IV-4"] = whole(l["18"] * l["CA-IV-3"])
@@ -106,7 +107,7 @@ def compute_540nr(*, filing_status, federal_agi, ca_agi=None, subtractions="0", 
         for line, typed in (("85", eitc), ("86", young_child_credit), ("87", foster_youth_credit)):
             sched.not_both(_P, line, typed, eitc_inputs)
         if l["19"] <= 0:
-            raise ValueError(f"{_P} FTB 3514 Worksheet 4 (line 19 is zero) is not supported; enter lines 85-87.")
+            raise refuse('State CA 540Nr', '19', f"{_P} FTB 3514 Worksheet 4 (line 19 is zero) is not supported; enter lines 85-87.", f"{_P} FTB 3514 Worksheet 4 (line 19 is zero) is not supported; enter lines 85-87.")
         block = l["ftb_3514"] = sched.eitc_3514(filing_status=filing_status, federal_agi=federal_agi,
                                                 percent_line_38=l["38"], **eitc_inputs)
         eitc, young_child_credit, foster_youth_credit = str(block["22"]), str(block["30"]), str(block["41"])
@@ -115,13 +116,13 @@ def compute_540nr(*, filing_status, federal_agi, ca_agi=None, subtractions="0", 
     l["42"] = l["40"] + l["41"]
     l["50"] = n("50", care_credit)
     if joint_custody_credit and dependent_parent_credit:
-        raise ValueError(f"{_P} lines 51 and 52 cannot both be claimed.")
+        raise refuse('State CA 540Nr', '51', f"{_P} lines 51 and 52 cannot both be claimed.", f"{_P} lines 51 and 52 cannot both be claimed.")
     if joint_custody_credit and filing_status not in ("single", "mfs"):
-        raise ValueError(f"{_P} line 51 is not allowed for this filing status.")
+        raise refuse('State CA 540Nr', '51', f"{_P} line 51 is not allowed for this filing status.", f"{_P} line 51 is not allowed for this filing status.")
     if dependent_parent_credit and filing_status != "mfs":
-        raise ValueError(f"{_P} line 52 is allowed only for married filing separately.")
+        raise refuse('State CA 540Nr', '52', f"{_P} line 52 is allowed only for married filing separately.", f"{_P} line 52 is allowed only for married filing separately.")
     if senior_hoh_credit and l["13"] > 98652:
-        raise ValueError(f"{_P} line 53 is not allowed with AGI above $98,652.")
+        raise refuse('State CA 540Nr', '53', f"{_P} line 53 is not allowed with AGI above $98,652.", f"{_P} line 53 is not allowed with AGI above $98,652.")
     shared = whole(max(ZERO, l["31"] - exemption + l["41"]) * Decimal("0.30"))
     l["51"] = min(Decimal(610), shared) if joint_custody_credit else ZERO
     l["52"] = min(Decimal(610), shared) if dependent_parent_credit else ZERO
@@ -134,10 +135,10 @@ def compute_540nr(*, filing_status, federal_agi, ca_agi=None, subtractions="0", 
     limit = 53994 if filing_status in ("single", "mfs") else 107988
     if months >= 6 and l["17"] <= limit and not claimed_dependent:
         if filing_status == "mfs":
-            raise ValueError(f"{_P} the renter's credit for married filing separately depends on both spouses.")
+            raise refuse('State CA 540Nr', 'n/a', f"{_P} the renter's credit for married filing separately depends on both spouses.", f"{_P} the renter's credit for married filing separately depends on both spouses.")
         l["61"] = Decimal((months * 5) * (1 if filing_status == "single" else 2))
     elif months >= 6 and claimed_dependent:
-        raise ValueError(f"{_P} the renter's credit for a claimed dependent depends on where they lived; not built.")
+        raise refuse('State CA 540Nr', 'n/a', f"{_P} the renter's credit for a claimed dependent depends on where they lived; not built.", f"{_P} the renter's credit for a claimed dependent depends on where they lived; not built.")
     l["62"] = l["50"] + l["55"] + l["58-60"] + l["61"]
     l["63"] = max(ZERO, l["42"] - l["62"])
     l["71"], l["73"] = n("71", amt), n("73", other_taxes)
@@ -152,7 +153,7 @@ def compute_540nr(*, filing_status, federal_agi, ca_agi=None, subtractions="0", 
     l["101"], l["104"] = max(ZERO, l["92"] - l["74"]), max(ZERO, l["74"] - l["92"])
     l["102"] = n("102", apply_to_estimates)
     if l["102"] > l["101"]:
-        raise ValueError(f"{_P} line 102 cannot exceed line 101.")
+        raise refuse('State CA 540Nr', '102', f"{_P} line 102 cannot exceed line 101.", f"{_P} line 102 cannot exceed line 101.")
     l["103"] = l["101"] - l["102"]
     net = l["103"] - l["120"] - l["93"] - l["104"] - l["122"] - l["123"]
     l["125"], l["124"] = max(ZERO, net), max(ZERO, -net)

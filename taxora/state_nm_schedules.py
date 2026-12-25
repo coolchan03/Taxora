@@ -16,6 +16,7 @@ from taxora._state_lines import ZERO, count, whole
 from taxora._state_sheet import REQUIRED, at_most, ratio, sheet, total
 from taxora.release_scope import require_state_package
 from taxora.state_nm_pit1 import STATUSES, tax
+from .diagnostics import refuse
 
 ENTRY_CHOICES = {"county": ("", "Los Alamos", "Santa Fe", "Dona Ana", "Bernalillo")}
 # Table 1: income over, then the rebate for 1, 2, 3, 4, 5 and 6 or more exemptions.
@@ -36,7 +37,7 @@ def _row(table, amount):
 
 def _status(p, filing_status):
     if filing_status not in STATUSES:
-        raise ValueError(f"{p} filing status must be one of {', '.join(STATUSES)}.")
+        raise refuse('State NM Schedules', 'n/a', f"{p} filing status must be one of {', '.join(STATUSES)}.", f"{p} filing status must be one of {', '.join(STATUSES)}.")
     return 2 if filing_status == "3" else 1
 
 
@@ -54,7 +55,7 @@ def compute_pit_adj(l, filing_status, federal_agi, people_65_or_blind_count, med
     agi = Decimal(str(federal_agi).replace(",", ""))
     people = count(p, "people 65 or older or blind", people_65_or_blind_count, 2 if filing_status == "2" else 1)
     if people and l["12"]:
-        raise ValueError(f"{p} lines 12 and 13 cannot both be claimed.")
+        raise refuse('State NM Schedules', '12', f"{p} lines 12 and 13 cannot both be claimed.", f"{p} lines 12 and 13 cannot both be claimed.")
     l["6"] = total(l, "1", "2", "3", "4", "5")
     start, step = {"1": (18000, 1500), "3": (15000, 1500)}.get(filing_status, (30000, 3000))
     steps = 0 if agi <= start else int(((agi - start) / step).to_integral_value(rounding="ROUND_CEILING"))
@@ -65,7 +66,7 @@ def compute_pit_adj(l, filing_status, federal_agi, people_65_or_blind_count, med
     at_most(p, l, "24", 30000 * count(p, "armed forces retirees", armed_forces_retirees_count, 2), "$30,000 for each retiree")
     at_most(p, l, "27", 1000 * count(p, "teachers", teachers_count, 2), "$1,000 for each teacher")
     if l["25"] and agi > {"1": 100000, "3": 75000}.get(filing_status, 150000):
-        raise ValueError(f"{p} line 25 is not available: federal adjusted gross income is above the Table 2 limit.")
+        raise refuse('State NM Schedules', '25', f"{p} line 25 is not available: federal adjusted gross income is above the Table 2 limit.", f"{p} line 25 is not available: federal adjusted gross income is above the Table 2 limit.")
     l["28"] = total(l, *(str(n) for n in range(7, 28)))
 
 
@@ -83,11 +84,11 @@ def compute_pit_rc(l, filing_status, federal_agi, exemptions, household_members_
     half = _status(p, filing_status)
     joint = filing_status == "2"
     if county not in ENTRY_CHOICES["county"]:
-        raise ValueError(f"{p} section 4 is only for Los Alamos, Santa Fe, Dona Ana or Bernalillo county.")
+        raise refuse('State NM Schedules', 'n/a', f"{p} section 4 is only for Los Alamos, Santa Fe, Dona Ana or Bernalillo county.", f"{p} section 4 is only for Los Alamos, Santa Fe, Dona Ana or Bernalillo county.")
     if spouse_is_65 and not joint:
-        raise ValueError(f"{p} line 2f is only for a joint return.")
+        raise refuse('State NM Schedules', '2f', f"{p} line 2f is only for a joint return.", f"{p} line 2f is only for a joint return.")
     if l["2h"] and half == 1:
-        raise ValueError(f"{p} line 2h is only for married filing separately.")
+        raise refuse('State NM Schedules', '2h', f"{p} line 2h is only for married filing separately.", f"{p} line 2h is only for married filing separately.")
     l["1"] = Decimal(count(p, "exemptions", exemptions))
     l["2a"] = Decimal(count(p, "household members who do not qualify", household_members_not_qualifying_count, int(l["1"])))
     l["2b"] = l["1"] - l["2a"]
@@ -98,27 +99,27 @@ def compute_pit_rc(l, filing_status, federal_agi, exemptions, household_members_
     l["3"] = l["13a"] = max(ZERO, l["2g"] - l["2h"])
     l["12"] = l["13"] = income = total(l, "4", "5", "6", "7", "8", "9", "10", "11")
     if income < Decimal(str(federal_agi).replace(",", "")):
-        raise ValueError(f"{p} line 12 must be at least the federal adjusted gross income on PIT-1 line 9. Enter all income, without losses.")
+        raise refuse('State NM Schedules', '12', f"{p} line 12 must be at least the federal adjusted gross income on PIT-1 line 9. Enter all income, without losses.", f"{p} line 12 must be at least the federal adjusted gross income on PIT-1 line 9. Enter all income, without losses.")
 
     def section(used, limit, name):
         if used and not statements_a_to_d_true:
-            raise ValueError(f"{p} {name} needs statements A to D to be true.")
+            raise refuse('State NM Schedules', 'n/a', f"{p} {name} needs statements A to D to be true.", f"{p} {name} needs statements A to D to be true.")
         if used and income > limit:
-            raise ValueError(f"{p} {name} is not available: modified gross income is over ${limit:,}.")
+            raise refuse('State NM Schedules', 'n/a', f"{p} {name} is not available: modified gross income is over ${limit:,}.", f"{p} {name} is not available: modified gross income is over ${limit:,}.")
         return used
     l["14"] = ZERO
     if statements_a_to_d_true and income <= 36000 and l["13a"]:
         l["14"] = whole(Decimal(_row(REBATE, income)[min(6, int(l["13a"]))]) / half)
     if section(l["15"] or l["16a"], 16000, "the property tax rebate"):
         if not (you_are_65 or spouse_is_65):
-            raise ValueError(f"{p} the property tax rebate is only for a person 65 or older.")
+            raise refuse('State NM Schedules', 'n/a', f"{p} the property tax rebate is only for a person 65 or older.", f"{p} the property tax rebate is only for a person 65 or older.")
         l["16c"] = whole(l["16a"] * Decimal("0.06"))
         l["17a"] = l["15"] + l["16c"]
         l["17b"] = Decimal(PROPERTY[max(0, int((income - 1) // 1000))])
         l["17c"] = min(Decimal(250 // half), whole(max(ZERO, l["17a"] - l["17b"]) / half))
     if section(l["18a"], 24000, "the county property tax rebate"):
         if not county:
-            raise ValueError(f"{p} choose the county for section 4.")
+            raise refuse('State NM Schedules', 'n/a', f"{p} choose the county for section 4.", f"{p} choose the county for section 4.")
         l["18b"] = Decimal(_row(COUNTY, income)[1])
         l["18c"] = min(Decimal(350 // half), whole(l["18a"] * l["18b"] / 100 / half))
     if section(l["g"], 30160, "the child day care credit"):
@@ -158,7 +159,7 @@ def compute_pit_b(l, filing_status):
     factors = []
     for n in "123":
         if l[f"w{n}b"] > l[f"w{n}a"]:
-            raise ValueError("New Mexico PIT-B page 2: the New Mexico amount cannot be more than the amount everywhere.")
+            raise refuse('State NM Schedules', 'n/a', "New Mexico PIT-B page 2: the New Mexico amount cannot be more than the amount everywhere.", "New Mexico PIT-B page 2: the New Mexico amount cannot be more than the amount everywhere.")
         if l[f"w{n}a"]:
             l[f"w{n}c"] = ratio(l[f"w{n}b"], l[f"w{n}a"], 6) * 100
             factors.append(l[f"w{n}c"])
@@ -183,7 +184,7 @@ def compute_pit_cr(l):
     require_state_package("NM")
     l["a"], l["b"] = (total(l, *(f"{n}{c}" for n in range(1, 6))) for c in "cd")
     if l["a"] + l["o"] > l["t"]:
-        raise ValueError("New Mexico PIT-CR credits with the other-state credit cannot be more than the PIT-1 line 18 and 19 tax.")
+        raise refuse('State NM Schedules', '18', "New Mexico PIT-CR credits with the other-state credit cannot be more than the PIT-1 line 18 and 19 tax.", "New Mexico PIT-CR credits with the other-state credit cannot be more than the PIT-1 line 18 and 19 tax.")
 
 
 @sheet("NM", "New Mexico other-state credit worksheet", "1a new mexico tax; 1b other state tax; 2a new mexico taxable income; 2b other state taxable income; "

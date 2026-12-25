@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from taxora import entry_state_rows_a, entry_state_rows_b, entry_state_rows_c, entry_state_tables
+from taxora.diagnostics import refuse
 from taxora.entry_state_tables import caption
 from taxora.release_scope import require_state_package
 
@@ -89,7 +90,8 @@ FORMS = {f"{code} {name}": StateForm(f"{code} {name}", code, name, "taxora.state
 
 def _form(key):
     if key not in FORMS:
-        raise ValueError(f"No state entry screen {key!r}.")
+        raise refuse("State returns", "Form", f"No state entry screen {key!r}.",
+                     "Choose one of the state forms listed on the State returns page.")
     return FORMS[key]
 
 
@@ -136,7 +138,8 @@ def _check_names(key, names, specs):
         head = specs.get(name.split(".", 1)[0])
         if name not in specs and not (head is not None and head.kind == "table"
                                       and entry_state_tables.owns(head.table, head.name, name)):
-            raise ValueError(f"{key} has no field {name!r}.")
+            raise refuse(str(key), str(name), f"{key} has no field {name!r}.",
+                         "Use a box name shown on this state form.")
 
 
 def entered(key, values):
@@ -164,7 +167,8 @@ def _pairs(text):
             continue
         name, sep, value = part.partition("=")
         if not sep or not name.strip() or not value.strip():
-            raise ValueError(f"{part.strip()!r} is not a name=value pair.")
+            raise refuse("State entry", "Value", f"{part.strip()!r} is not a name=value pair.",
+                         "Type each value as name=value, for example line1=100.00.")
         out[name.strip()] = value.strip()
     return out
 
@@ -174,14 +178,16 @@ def _convert(name, text, parameter, code):
         try:
             return json.loads(text, parse_float=Decimal)
         except ValueError:
-            raise ValueError(f"{caption(name)}: the list or table is not valid JSON.") from None
+            raise refuse("State entry", caption(name), f"{caption(name)}: the list or table is not valid JSON.",
+                         "Type the list or table as valid JSON, or clear the box.") from None
     if "=" in text:
         return _pairs(text)
     default = parameter.default
     counted = not isinstance(default, str) and _COUNT.search(name) and text.isdigit()
     if counted or (isinstance(default, int) and not isinstance(default, bool)):
         if not re.fullmatch(r"\d+", text):
-            raise ValueError(f"{caption(name)}: enter a whole number.")
+            raise refuse("State entry", caption(name), f"{caption(name)}: enter a whole number.",
+                         "Type a whole number such as 1.")
         return int(text)
     if code in DECIMAL_STATES and re.fullmatch(r"-?\d+(\.\d+)?", text):
         return Decimal(text)
@@ -206,24 +212,30 @@ def compute(key, values):
             if table is not None:
                 kwargs[name] = table
             elif spec.required:
-                raise ValueError(f"{spec.caption} is required.")
+                raise refuse(str(key), spec.caption, f"{spec.caption} is required.",
+                             "Type a value in this box.")
         elif spec.kind == "bool":
             kwargs[name] = text == "1"
         elif not text:
             if spec.required:
-                raise ValueError(f"{spec.caption} is required.")
+                raise refuse(str(key), spec.caption, f"{spec.caption} is required.",
+                             "Type a value in this box.")
         elif spec.kind == "choice":
             allowed = _statuses(form, module) if name in ("filing_status", "status") else ()
             match = [s for s in allowed or spec.choices if str(s) == text]
             if not match:
-                raise ValueError(f"{spec.caption}: choose one of {', '.join(spec.choices)}.")
+                raise refuse(str(key), spec.caption,
+                             f"{spec.caption}: choose one of {', '.join(spec.choices)}.",
+                             "Choose one of the listed values.")
             kwargs[name] = match[0]
         else:
             kwargs[name] = _convert(name, text, parameters[name], form.code)
     try:
         return function(**kwargs)
     except (TypeError, KeyError, AttributeError, ArithmeticError) as exc:
-        raise ValueError(f"{key} could not read those entries ({type(exc).__name__}: {exc}).") from None
+        raise refuse(str(key), "Entries",
+                     f"{key} could not read those entries ({type(exc).__name__}: {exc}).",
+                     "Check each value on this form and try again.") from None
 
 
 def result_rows(result, prefix=""):

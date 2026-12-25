@@ -13,6 +13,7 @@ from taxora.entry_state_tables import grid, record
 from taxora.release_scope import require_state_package
 from taxora.state_id_schedules import CAPTIONS, ENTRY_COMMON, form_44 as _form_44
 from taxora.whole_dollars import ZERO, amount, count
+from .diagnostics import refuse
 
 _ST = "Idaho"
 S = lambda a, z: [str(i) for i in range(a, z + 1)]
@@ -66,7 +67,7 @@ _ONLY = {"10": "total", "11": "idaho", "12": "idaho"}
 def _factor(entered, three):
     entered = entered or {}
     if set(entered) - {k for k, _ in FACTOR_42} or any(set(v) - {"total", "idaho"} for v in entered.values()):
-        raise ValueError("Idaho Form 42: unknown line or column.")
+        raise refuse('State ID Business', 'n/a', "Idaho Form 42: unknown line or column.", "Idaho Form 42: unknown line or column.")
     a = {}
     for k, _ in FACTOR_42:
         for c in ("total", "idaho"):
@@ -74,7 +75,7 @@ def _factor(entered, three):
             if _ONLY.get(k, c) == c:
                 a[f"{k}_{c}"] = v
             elif v:
-                raise ValueError(f"Idaho Form 42 line {k} has no {c} column.")
+                raise refuse('State ID Business', 'see message', f"Idaho Form 42 line {k} has no {c} column.", f"Idaho Form 42 line {k} has no {c} column.")
     for c in ("total", "idaho"):
         a[f"5_{c}"] = total(a, [f"{n}_{c}" for n in S(1, 4)])
         a[f"6_{c}"] = times(a[f"5_{c}"], "0.5")
@@ -86,7 +87,7 @@ def _factor(entered, three):
             a[line] = share(_ST, f"Form 42 line {line}", a[f"{base}_idaho"], a[f"{base}_total"], 6) * 100
             used.append(a[line])
     if not three and "16" not in a:
-        raise ValueError("Idaho Form 42: enter the sales; the sales factor is the default method.")
+        raise refuse('State ID Business', 'n/a', "Idaho Form 42: enter the sales; the sales factor is the default method.", "Idaho Form 42: enter the sales; the sales factor is the default method.")
     a["20"] = sum(used, ZERO) if three else a["16"]
     a["21"] = (a["20"] / len(used)).quantize(Decimal("0.0001")) if three else a["20"]
     return a
@@ -97,11 +98,11 @@ def _combined(entered, method, spreadsheets):
     if not any(str(v or "0") != "0" for v in (entered or {}).values()):
         return {}
     if not method:
-        raise ValueError("Idaho Form 42 Part II: choose water's edge or worldwide.")
+        raise refuse('State ID Business', 'n/a', "Idaho Form 42 Part II: choose water's edge or worldwide.", "Idaho Form 42 Part II: choose water's edge or worldwide.")
     c = read(_ST, entered, COMBINED_42, ("1", "2", "3", "4", "5", "7", "10", "11"))
     for line in ("1",) if method == "waters_edge" else ("3", "8a"):
         if c.pop(line):
-            raise ValueError(f"Idaho Form 42 Part II line {line} does not apply to this filing method.")
+            raise refuse('State ID Business', 'see message', f"Idaho Form 42 Part II line {line} does not apply to this filing method.", f"Idaho Form 42 Part II line {line} does not apply to this filing method.")
     if method == "waters_edge":
         c["8b"] = Decimal(85 if spreadsheets else 80)
         c["8c"] = times(c["8a"], c["8b"] / 100)
@@ -119,7 +120,7 @@ def _business(out, credits, recapture, prior):
 
 def _use(out, line, value, label):
     if out.get(line) and value:
-        raise ValueError(f"Idaho line {line}: enter {label} or the amount, not both.")
+        raise refuse('State ID Business', 'see message', f"Idaho line {line}: enter {label} or the amount, not both.", f"Idaho line {line}: enter {label} or the amount, not both.")
     out[line] = out.get(line, ZERO) + value
 
 
@@ -127,7 +128,7 @@ def _factor_line(out, line, factors, three):
     if factors:
         out["form_42"] = {**out.get("form_42", {}), **_factor(factors, three)}
     elif three:
-        raise ValueError("Idaho: three-factor apportionment needs Form 42.")
+        raise refuse('State ID Business', 'n/a', "Idaho: three-factor apportionment needs Form 42.", "Idaho: three-factor apportionment needs Form 42.")
     out[line] = out["form_42"]["21"] if factors else Decimal(100)
 
 
@@ -139,7 +140,7 @@ def _settle(out, n):
     out[n(3)] = over(out[n(0)] + out[n(1)], out[n(2)])
     out[n(4)] = over(paid, owed)
     if out[n(5) + "b"] > out[n(4)]:
-        raise ValueError(f"Idaho line {n(5)}: the amount applied to 2026 cannot be more than the overpayment.")
+        raise refuse('State ID Business', 'see message', f"Idaho line {n(5)}: the amount applied to 2026 cannot be more than the overpayment.", f"Idaho line {n(5)}: the amount applied to 2026 cannot be more than the overpayment.")
     out[n(5) + "a"] = out[n(4)] - out[n(5) + "b"]
     if out[n(7)] or out[n(8)]:
         out[n(6)] = out[n(3)] or -out[n(4)]
@@ -165,14 +166,14 @@ def compute_id41(*, lines_41=None, factors_42=None, three_factor=False, combined
     sales = amount(_ST, "Idaho gross sales", str(idaho_gross_sales or "0"))
     if sales:
         if sales > 100000 or factors_42 or out["35"] or out["36"]:
-            raise ValueError("Idaho 1% election: Idaho gross sales cannot exceed $100,000, and no apportionment factor, allocated income or loss is entered with it.")
+            raise refuse('State ID Business', 'n/a', "Idaho 1% election: Idaho gross sales cannot exceed $100,000, and no apportionment factor, allocated income or loss is entered with it.", "Idaho 1% election: Idaho gross sales cannot exceed $100,000, and no apportionment factor, allocated income or loss is entered with it.")
         out["38"] = max(times(sales, "0.01"), Decimal(least))
     else:
         _factor_line(out, "33", factors_42, three_factor)
         out["34"] = times(out["32"], out["33"] / 100)
         out["37"] = out["34"] + out["35"] - out["36"]
         if out["36"] and out["36"] > max(out["34"] + out["35"], ZERO):
-            raise ValueError("Idaho line 36: enter only the loss used this year; it cannot be more than the Idaho income.")
+            raise refuse('State ID Business', '36', "Idaho line 36: enter only the loss used this year; it cannot be more than the Idaho income.", "Idaho line 36: enter only the loss used this year; it cannot be more than the Idaho income.")
         out["38"] = max(times(max(out["37"], ZERO), "0.053"), Decimal(least))
     business = _business(out, form_44, recapture_44, prior_credit_44)
     money = lambda label, v: amount(_ST, label, str(v or "0"))
@@ -206,28 +207,28 @@ def _entity(label, x, kind, factors, three, members, exempt, tables, federal=ZER
     _factor_line(out, "37", factors, three)
     out["38"] = times(out["36"], out["37"] / 100)
     if kind != "abe" and (out["40"] or gone_income or gone_credit or gone_recapture):
-        raise ValueError(f"Idaho {label}: a loss carryover and exempt members' shares belong to an ABE return only.")
+        raise refuse('State ID Business', 'n/a', f"Idaho {label}: a loss carryover and exempt members' shares belong to an ABE return only.", f"Idaho {label}: a loss carryover and exempt members' shares belong to an ABE return only.")
     if kind != "composite" and out["42"]:
-        raise ValueError(f"Idaho {label}: Form PTE-12 income belongs to a composite return only.")
+        raise refuse('State ID Business', 'n/a', f"Idaho {label}: Form PTE-12 income belongs to a composite return only.", f"Idaho {label}: Form PTE-12 income belongs to a composite return only.")
     if kind == "regular" and members:
-        raise ValueError(f"Idaho {label}: nonresident owners are counted on a composite or ABE return only.")
+        raise refuse('State ID Business', 'n/a', f"Idaho {label}: nonresident owners are counted on a composite or ABE return only.", f"Idaho {label}: nonresident owners are counted on a composite or ABE return only.")
     if kind == "composite" and not members:
-        raise ValueError(f"Idaho {label}: a composite return needs its nonresident owners.")
+        raise refuse('State ID Business', 'n/a', f"Idaho {label}: a composite return needs its nonresident owners.", f"Idaho {label}: a composite return needs its nonresident owners.")
     if kind == "abe":
         if out["40"] > max(out["38"] + out["39"], ZERO):
-            raise ValueError(f"Idaho {label}: enter only the loss used this year; it cannot be more than the Idaho income.")
+            raise refuse('State ID Business', 'n/a', f"Idaho {label}: enter only the loss used this year; it cannot be more than the Idaho income.", f"Idaho {label}: enter only the loss used this year; it cannot be more than the Idaho income.")
         out["43"] = out["38"] + out["39"] - out["40"] - gone_income
     out["44"] = times(max(out["43"] if kind == "abe" else out["42"], ZERO), "0.053")
     business = _business(out, *tables)
     if business:
         if kind == "composite" and (business["10"] or business["r6"]):
-            raise ValueError(f"Idaho {label}: on a composite return type the owners' shares of Form 44, not the form itself.")
+            raise refuse('State ID Business', 'n/a', f"Idaho {label}: on a composite return type the owners' shares of Form 44, not the form itself.", f"Idaho {label}: on a composite return type the owners' shares of Form 44, not the form itself.")
         for line, key in (("47", "10"), ("52", "r6"), ("67", "p5")):
             _use(out, line, business[key], "Form 44")
     if kind == "regular" and any(out[k] for k in ("45", "46", "47", "52")):
-        raise ValueError(f"Idaho {label}: on a regular return the credits pass through to the owners.")
+        raise refuse('State ID Business', 'n/a', f"Idaho {label}: on a regular return the credits pass through to the owners.", f"Idaho {label}: on a regular return the credits pass through to the owners.")
     if gone_credit > total(out, ("45", "46", "47")) or gone_recapture > out["52"]:
-        raise ValueError(f"Idaho {label}: exempt members' shares cannot be more than the credits or the recapture.")
+        raise refuse('State ID Business', 'n/a', f"Idaho {label}: exempt members' shares cannot be more than the credits or the recapture.", f"Idaho {label}: exempt members' shares cannot be more than the credits or the recapture.")
     out["48"] = total(out, ("45", "46", "47")) - gone_credit
     out["49"] = over(out["44"], out["48"])
     out["50"] = federal if federal > 0 else Decimal(20 if owes_least else 0)
@@ -247,7 +248,7 @@ def compute_id41s(*, return_type="regular", lines_41s=None, factors_42=None, thr
     passive, income, gain, credit = (amount(_ST, n, str(v or "0")) for n, v in (("passive income", passive_income), ("taxable income", taxable_income), ("built-in gain", built_in_gain), ("C corporation credits", c_corporation_credits)))
     tax = times(min(passive, income), "0.053") + times(gain, "0.053")
     if credit > (max(tax, Decimal(20)) if tax else ZERO):
-        raise ValueError("Idaho Form 41S line 50: C corporation credits cannot be more than the tax on passive income and built-in gains.")
+        raise refuse('State ID Business', '50', "Idaho Form 41S line 50: C corporation credits cannot be more than the tax on passive income and built-in gains.", "Idaho Form 41S line 50: C corporation credits cannot be more than the tax on passive income and built-in gains.")
     x = read(_ST, lines_41s, LINES_41S, _NEG_41S)
     out = _entity("Form 41S", x, return_type, factors_42, three_factor, nonresident_members, (exempt_income, exempt_credits, exempt_recapture), (form_44, recapture_44, prior_credit_44),
                   max(tax, Decimal(20)) if tax else ZERO, owes_minimum_tax, inactive)

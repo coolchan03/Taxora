@@ -16,6 +16,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from taxora._state_lines import ZERO, nonneg, signed, whole
 from taxora.entry_state_tables import Box, grid, record, rows
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ADDITIONS = {"1": "interest from other states' obligations", "2": "deferred gains, opportunity fund", "3": "bonus depreciation (85%)",
              "4": "section 179 expense (85%)", "5": "S corporation built-in gains tax", "6": "federal basis over State basis",
@@ -62,7 +63,7 @@ def schedule_s(*, amounts):
     name = "North Carolina Schedule S"
     for k in amounts:
         if k not in ADDITIONS and k not in DEDUCTIONS:
-            raise ValueError(f"{name} has no entry line {k}.")
+            raise refuse('State NC Schedules', 'see message', f"{name} has no entry line {k}.", f"{name} has no entry line {k}.")
     l = {k: nonneg(name, "line " + k, (amounts.get(k) or {}).get("amount", "0")) for k in (*ADDITIONS, *DEDUCTIONS)}
     l["16"] = sum((l[k] for k in ADDITIONS), ZERO)
     l["23f"], l["24f"] = (sum((l[n + c] for c in "abcde"), ZERO) for n in ("23", "24"))
@@ -78,7 +79,7 @@ def schedule_pn(*, columns, schedule_s_lines=None):
     income = [str(n) for n in range(1, 16)]
     for k in columns:
         if k not in income and k.removeprefix("S") not in _ADJUST:
-            raise ValueError(f"{name} has no entry line {k}.")
+            raise refuse('State NC Schedules', 'see message', f"{name} has no entry line {k}.", f"{name} has no entry line {k}.")
     l, m = {}, {}
     for k in income:
         for c in "AB":
@@ -89,12 +90,12 @@ def schedule_pn(*, columns, schedule_s_lines=None):
             cell = columns.get("S" + source) or {}
             out[line + "_A"] = Decimal(s.get(source, ZERO))
             if "A" in cell and signed(cell["A"]) != out[line + "_A"]:
-                raise ValueError(f"{name} column A of Schedule S line {source} comes from Schedule S.")
+                raise refuse('State NC Schedules', 'see message', f"{name} column A of Schedule S line {source} comes from Schedule S.", f"{name} column A of Schedule S line {source} comes from Schedule S.")
             out[line + "_B"] = nonneg(name, f"line {line} column B", cell.get("B", "0"))
     for out, keys in ((l, [k for k in (*income, *_PN) if k not in _LOSS]), (m, _PN1)):
         for k in keys:
             if out[k + "_B"] > out[k + "_A"]:
-                raise ValueError(f"{name} line {k}: the North Carolina part cannot exceed column A.")
+                raise refuse('State NC Schedules', 'see message', f"{name} line {k}: the North Carolina part cannot exceed column A.", f"{name} line {k}: the North Carolina part cannot exceed column A.")
     for c in "AB":
         add = lambda out, keys: sum((out[f"{k}_{c}"] for k in keys), ZERO)
         m["12_" + c] = l["17e_" + c] = add(m, [str(n) for n in range(1, 11)])
@@ -105,7 +106,7 @@ def schedule_pn(*, columns, schedule_s_lines=None):
         l["21_" + c] = l["16_" + c] + l["18_" + c] - l["20_" + c]
     l["22"], l["23"] = l["21_B"], l["21_A"]
     if l["23"] <= 0:
-        raise ValueError(f"{name} line 23 must be more than zero.")
+        raise refuse('State NC Schedules', '23', f"{name} line 23 must be more than zero.", f"{name} line 23 must be more than zero.")
     l["24"] = max(Decimal("0.0000"), (l["22"] / l["23"]).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP))
     return l, m
 
@@ -116,17 +117,17 @@ def d400tc(*, tax_line_15, states=(), nonresident=False, **amounts):
     name = "North Carolina Form D-400TC"
     unknown = sorted(set(amounts) - {"line_" + k for k in CREDITS})
     if unknown:
-        raise ValueError(f"{name} has no entry {unknown[0]}.")
+        raise refuse('State NC Schedules', 'n/a', f"{name} has no entry {unknown[0]}.", f"{name} has no entry {unknown[0]}.")
     l = {k: nonneg(name, "line " + k, amounts.get("line_" + k, "0")) for k in CREDITS}
     tax = signed(str(tax_line_15))
     l["7a"], l["7b"] = ZERO, Decimal(len(states))
     if states and nonresident:
-        raise ValueError(f"{name} the credit for tax paid to another state is for North Carolina residents only.")
+        raise refuse('State NC Schedules', 'n/a', f"{name} the credit for tax paid to another state is for North Carolina residents only.", f"{name} the credit for tax paid to another state is for North Carolina residents only.")
     for state in states:
         total, other = signed(state.get("total_income", "0")), nonneg(name, "line 2", state.get("taxed_income", "0"))
         paid = nonneg(name, "line 6", state.get("net_tax_paid", "0"))
         if total <= 0 or other > total:
-            raise ValueError(f"{name} line 1 must be above zero and at least line 2.")
+            raise refuse('State NC Schedules', '1', f"{name} line 1 must be above zero and at least line 2.", f"{name} line 1 must be above zero and at least line 2.")
         ratio = (other / total).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
         credit = whole(tax * ratio)
         if len(states) == 1:                               # with several states the form leaves lines 1-6 blank
@@ -137,5 +138,5 @@ def d400tc(*, tax_line_15, states=(), nonresident=False, **amounts):
     l["18"] = min(l["16"], l["17"])
     l["20"] = l["18"] + l["19"]
     if l["20"] > tax:
-        raise ValueError(f"{name} line 20 cannot exceed the tax on D-400 line 15.")
+        raise refuse('State NC Schedules', '20', f"{name} line 20 cannot exceed the tax on D-400 line 15.", f"{name} line 20 cannot exceed the tax on D-400 line 15.")
     return l

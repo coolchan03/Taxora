@@ -21,6 +21,7 @@ from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import REQUIRED, at_most, sheet, span, total
 from taxora.release_scope import require_state_package
 from taxora.state_in_it40 import COUNTY_RATES, STATE_RATE, STATUSES, county_tax, exemptions
+from .diagnostics import refuse
 
 DEDUCTIONS = ("1 rent paid; 2 homeowner property tax paid; 3 state tax refund; 4 us government interest; 5 taxable social security; "
               "6 taxable railroad retirement; 7 active military service; 8 private school homeschool; 9 indiana nol; 10 nontaxable unemployment; "
@@ -33,7 +34,7 @@ OFFSETS = ("1 local taxes paid outside indiana; 2 community revitalization; 3a-3
 
 def _status(filing_status):
     if filing_status not in STATUSES:
-        raise ValueError("Indiana filing status must be one of " + ", ".join(STATUSES) + ".")
+        raise refuse('State IN Schedules', 'n/a', "Indiana filing status must be one of " + ", ".join(STATUSES) + ".", "Indiana filing status must be one of " + ", ".join(STATUSES) + ".")
 
 
 def _deductions(name, l, filing_status):
@@ -42,16 +43,16 @@ def _deductions(name, l, filing_status):
     l["rent"], l["property tax"] = l["1"], l["2"]
     l["1"], l["2"] = min(l["1"], Decimal(3000 // half)), min(l["2"], Decimal(2500 // half))
     if l["8"] % 1000:
-        raise ValueError(f"{name} line 8 is $1,000 for each qualifying child.")
+        raise refuse('State IN Schedules', '8', f"{name} line 8 is $1,000 for each qualifying child.", f"{name} line 8 is $1,000 for each qualifying child.")
     l["12"] = span(l, "1", "11c")
 
 
 def _offsets(name, l, county, state):
     l["8"] = span(l, "1", "7")
     if span(l, "1", "3b") > whole(Decimal(county)):
-        raise ValueError(f"{name} lines 1 through 3 cannot be more than the county tax. Reduce the last credit entered.")
+        raise refuse('State IN Schedules', '1', f"{name} lines 1 through 3 cannot be more than the county tax. Reduce the last credit entered.", f"{name} lines 1 through 3 cannot be more than the county tax. Reduce the last credit entered.")
     if span(l, "4", "7") > whole(Decimal(state)):
-        raise ValueError(f"{name} lines 4 through 7 cannot be more than the state income tax. Reduce the last credit entered.")
+        raise refuse('State IN Schedules', '4', f"{name} lines 4 through 7 cannot be more than the state income tax. Reduce the last credit entered.", f"{name} lines 4 through 7 cannot be more than the state income tax. Reduce the last credit entered.")
 
 
 @sheet("IN", "Indiana Schedule 1", "1 tax addback; 2 federal nol carryforward; 3 out of state municipal interest; 4 bonus depreciation; "
@@ -118,16 +119,16 @@ def _county_lines(name, l, income, rate, tax, county, spouse_county):
             l[tax + c] = county_tax(code, str(l[income + c]))
             l[rate + c] = Decimal(COUNTY_RATES[code])
         elif l[income + c]:
-            raise ValueError(f"{name} column {c.upper()} needs the 2-digit county code.")
+            raise refuse('State IN Schedules', 'n/a', f"{name} column {c.upper()} needs the 2-digit county code.", f"{name} column {c.upper()} needs the 2-digit county code.")
 
 
 @sheet("IN", "Indiana Schedule IN-EIC", "1 federal earned income credit; 2 earned income; 3 indiana agi", signed="3")
 def compute_in_eic(l):
     require_state_package("IN")
     if l["1"] and l["3"] >= 68675:
-        raise ValueError("Indiana Schedule IN-EIC is only for income under $68,675.")
+        raise refuse('State IN Schedules', 'n/a', "Indiana Schedule IN-EIC is only for income under $68,675.", "Indiana Schedule IN-EIC is only for income under $68,675.")
     if l["1"] and l["3"] >= 68650:
-        raise ValueError("Indiana Schedule IN-EIC: the schedule says under $68,675 and the booklet says under $68,650. Ask the Department.")
+        raise refuse('State IN Schedules', 'n/a', "Indiana Schedule IN-EIC: the schedule says under $68,675 and the booklet says under $68,650. Ask the Department.", "Indiana Schedule IN-EIC: the schedule says under $68,675 and the booklet says under $68,650. Ask the Department.")
     return {"a-1": l["1"], "a-2": l["2"], "a-3": whole(l["1"] * Decimal("0.10"))}
 
 
@@ -160,7 +161,7 @@ def compute_sc40(l, both_65_and_joint):
     out["e"] = sum(out.values(), ZERO)
     out["f"] = elderly_credit(out["e"], both_65_and_joint)
     if not out["f"]:
-        raise ValueError("Indiana Form SC-40 is only for total income under $10,000.")
+        raise refuse('State IN Schedules', 'n/a', "Indiana Form SC-40 is only for total income under $10,000.", "Indiana Form SC-40 is only for total income under $10,000.")
     return out
 
 
@@ -170,7 +171,7 @@ def compute_lake_county_credit(l, filing_status, homeowner_deduction_claimed):
     require_state_package("IN")
     _status(filing_status)
     if homeowner_deduction_claimed:
-        raise ValueError("Indiana: the Lake County credit cannot be claimed with the homeowner's property tax deduction.")
+        raise refuse('State IN Schedules', 'n/a', "Indiana: the Lake County credit cannot be claimed with the homeowner's property tax deduction.", "Indiana: the Lake County credit cannot be claimed with the homeowner's property tax deduction.")
     half = 2 if filing_status == "mfs" else 1
     if l["1"] < 18000 // half:
         l["credit"] = min(l["2"], Decimal(300 // half))
@@ -205,7 +206,7 @@ def compute_schedule_a(l, nonresident_military_income):
     base = l["21a"]
     military = whole(Decimal(nonresident_military_income or 0))
     if not 0 <= military <= l["1a"] + l["2a"]:
-        raise ValueError("Indiana Schedule A: the nonresident military income must be part of the wages on lines 1A and 2A.")
+        raise refuse('State IN Schedules', '1A', "Indiana Schedule A: the nonresident military income must be part of the wages on lines 1A and 2A.", "Indiana Schedule A: the nonresident military income must be part of the wages on lines 1A and 2A.")
     if military:
         base = l["21c"] = l["21a"] - military
     if l["21b"] <= 0:
@@ -242,7 +243,7 @@ def compute_schedule_d(l, filing_status, schedule_a_line_36a, schedule_a_line_21
 def _proration(value):
     value = Decimal(str(value))
     if not 0 <= value <= 1:
-        raise ValueError("Indiana proration (Schedule A line 21D) must be from 0 to 1.")
+        raise refuse('State IN Schedules', '21D', "Indiana proration (Schedule A line 21D) must be from 0 to 1.", "Indiana proration (Schedule A line 21D) must be from 0 to 1.")
     return value
 
 
@@ -276,7 +277,7 @@ def compute_ct40pnr(l, county_you_lived, county_spouse_lived, county_you_worked,
     require_state_package("IN")
     for c, lived, worked in (("a", county_you_lived, county_you_worked), ("b", county_spouse_lived, county_spouse_worked)):
         if lived and (worked or l["21" + c]):
-            raise ValueError("Indiana CT-40PNR: a person who lived in an Indiana county on January 1 uses Section 1 only.")
+            raise refuse('State IN Schedules', 'n/a', "Indiana CT-40PNR: a person who lived in an Indiana county on January 1 uses Section 1 only.", "Indiana CT-40PNR: a person who lived in an Indiana county on January 1 uses Section 1 only.")
         l["23" + c] = l["21" + c] - l["22" + c]
         l["25" + c] = max(ZERO, l["23" + c] - l["24" + c])
     _county_lines("Indiana CT-40PNR Section 1", l, "1", "2", "3", county_you_lived, county_spouse_lived)
@@ -302,7 +303,7 @@ def compute_it40pnr(l):
     l["18"] = l["16"] - l["17"]
     l["19d"] = total(l, "19a", "19b", "19c")
     if l["19d"] > l["18"]:
-        raise ValueError("Indiana IT-40PNR line 19d cannot be more than line 18.")
+        raise refuse('State IN Schedules', '19d', "Indiana IT-40PNR line 19d cannot be more than line 18.", "Indiana IT-40PNR line 19d cannot be more than line 18.")
     left = l["18"] - l["19d"] - l["20"]
     l["21"] = max(ZERO, left)
     l["23"] = max(ZERO, l["15"] - l["14"]) + max(ZERO, -left)

@@ -14,6 +14,7 @@ Exact Decimal money. Blank required inputs are refused, never zeroed.
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 FORM = "Form 7203"
 ZERO = Decimal("0.00")
@@ -23,7 +24,7 @@ NONDEDUCTIBLE_LINES = ("8a", "8b", "8c")
 
 def _req(key, inputs):
     if key not in inputs or inputs[key] is None:
-        raise ValueError(f"Missing {FORM} input: line {key}; enter 0 if none.")
+        raise refuse(FORM, 'see message', f"Missing {FORM} input: line {key}; enter 0 if none.", f"Missing {FORM} input: line {key}; enter 0 if none.")
     return money(str(inputs[key]))
 
 
@@ -36,7 +37,7 @@ def stock_basis(inputs: dict) -> dict:
     l5 = beginning + contributions + l4
     l6 = _req("6", inputs)
     if l6 < ZERO:
-        raise ValueError("Form 7203 line 6 distributions must not be negative.")
+        raise refuse(FORM, '6', "Form 7203 line 6 distributions must not be negative.", "Form 7203 line 6 distributions must not be negative.")
     l7_raw = l5 - l6
     gain_on_distribution = max(ZERO, l6 - l5)
     if l7_raw <= ZERO:

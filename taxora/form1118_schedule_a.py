@@ -8,6 +8,7 @@ import re
 
 from .money import money
 from .source_registry import require_verified
+from .diagnostics import refuse
 
 INCOME_COLUMNS = (
     "section_951_inclusions", "section_78_gross_up", "dividends", "interest",
@@ -32,9 +33,9 @@ def _amount(value, label, *, signed=False):
     try:
         result = money(str(value))
     except (TypeError, ValueError):
-        raise ValueError(f"Form 1118 Schedule A {label} must be a dollar amount.") from None
+        raise refuse('Form 1118', 'n/a', f"Form 1118 Schedule A {label} must be a dollar amount.", f"Form 1118 Schedule A {label} must be a dollar amount.") from None
     if not signed and result < 0:
-        raise ValueError(f"Form 1118 Schedule A {label} cannot be negative.")
+        raise refuse('Form 1118', 'n/a', f"Form 1118 Schedule A {label} cannot be negative.", f"Form 1118 Schedule A {label} cannot be negative.")
     return result
 
 
@@ -43,36 +44,36 @@ def compute(rows):
     require_verified("f1118", 2025)
     require_verified("i1118", 2025)
     if type(rows) is not list or not rows:
-        raise ValueError("Form 1118 Schedule A needs at least one reviewed country/source row.")
+        raise refuse('Form 1118', 'n/a', "Form 1118 Schedule A needs at least one reviewed country/source row.", "Form 1118 Schedule A needs at least one reviewed country/source row.")
     result, seen, categories = [], set(), set()
     for row in rows:
         if type(row) is not dict or set(row) != ROW_FIELDS or row["reviewed"] is not True:
-            raise ValueError("Each Form 1118 Schedule A row needs all income, deduction and source fields reviewed.")
+            raise refuse('Form 1118', 'n/a', "Each Form 1118 Schedule A row needs all income, deduction and source fields reviewed.", "Each Form 1118 Schedule A row needs all income, deduction and source fields reviewed.")
         category = row["category"]
         if type(category) is not str or category not in CATEGORIES:
-            raise ValueError("Schedule A category must be PAS, GEN, and FB.")
+            raise refuse('Form 1118', 'n/a', "Schedule A category must be PAS, GEN, and FB.", "Schedule A category must be PAS, GEN, and FB.")
         categories.add(category)
         taxpayer = row["foreign_taxpayer_id"]
         if (type(taxpayer) is not str or not taxpayer or taxpayer != taxpayer.strip()
                 or len(taxpayer) > 50 or not taxpayer.isprintable()
                 or (taxpayer != "Unrelated code"
                     and not re.fullmatch(r"(?:[0-9]{2}-[0-9]{7}|[A-Za-z0-9]+)", taxpayer))):
-            raise ValueError("Schedule A column 1(a) needs an EIN/reference ID or 'Unrelated code'.")
+            raise refuse('Form 1118', 'n/a', "Schedule A column 1(a) needs an EIN/reference ID or 'Unrelated code'.", "Schedule A column 1(a) needs an EIN/reference ID or 'Unrelated code'.")
         country = row["country_code"]
         if type(country) is not str or not re.fullmatch(r"[A-Z]{2}", country):
-            raise ValueError("Schedule A column 2 needs a reviewed two-letter country or territory code.")
+            raise refuse('Form 1118', 'n/a', "Schedule A column 2 needs a reviewed two-letter country or territory code.", "Schedule A column 2 needs a reviewed two-letter country or territory code.")
         identity = (category, taxpayer, country)
         if identity in seen:
-            raise ValueError("Combine duplicate Schedule A rows for the same category, taxpayer and country.")
+            raise refuse('Form 1118', 'n/a', "Combine duplicate Schedule A rows for the same category, taxpayer and country.", "Combine duplicate Schedule A rows for the same category, taxpayer and country.")
         seen.add(identity)
         if (type(row["source_id"]) is not str or not row["source_id"].strip()
                 or len(row["source_id"]) > 160 or not row["source_id"].isascii()
                 or not row["source_id"].isprintable()):
-            raise ValueError("Schedule A needs a stable source reference for the foreign income workpaper.")
+            raise refuse('Form 1118', 'n/a', "Schedule A needs a stable source reference for the foreign income workpaper.", "Schedule A needs a stable source reference for the foreign income workpaper.")
         if type(row["income"]) is not dict or set(row["income"]) != set(INCOME_COLUMNS):
-            raise ValueError("Schedule A must provide every gross income column 3 through 11.")
+            raise refuse('Form 1118', 'n/a', "Schedule A must provide every gross income column 3 through 11.", "Schedule A must provide every gross income column 3 through 11.")
         if type(row["deductions"]) is not dict or set(row["deductions"]) != set(DEDUCTION_COLUMNS):
-            raise ValueError("Schedule A must provide every allocable deduction column 13(a)-(j).")
+            raise refuse('Form 1118', 'n/a', "Schedule A must provide every allocable deduction column 13(a)-(j).", "Schedule A must provide every allocable deduction column 13(a)-(j).")
         income = {key: _amount(value, f"income {key}", signed=True)
                   for key, value in row["income"].items()}
         deductions = {key: _amount(value, f"deduction {key}") for key, value in row["deductions"].items()}
@@ -81,7 +82,7 @@ def compute(rows):
             code, amount = row[code_key], income[amount_key] if field == "currency_gain" else deductions[amount_key]
             if ((amount and (type(code) is not str or code not in FX_CODES))
                     or (not amount and code not in (None, ""))):
-                raise ValueError(f"Schedule A {field} needs its reviewed 986c, 987, or 988 code.")
+                raise refuse('Form 1118', 'n/a', f"Schedule A {field} needs its reviewed 986c, 987, or 988 code.", f"Schedule A {field} needs its reviewed 986c, 987, or 988 code.")
         apportioned = _amount(row["apportioned_deductions"], "column 14")
         nol = _amount(row["net_operating_loss_deduction"], "column 15")
         total_income = sum(income.values(), money(0))

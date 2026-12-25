@@ -17,6 +17,7 @@ from pathlib import Path
 
 from taxora import print_2026
 from taxora.return_entry_screen import EntryField, EntrySection
+from .diagnostics import refuse
 
 YEAR = 2026
 STATUSES = ("single", "mfj", "mfs", "hoh", "qss")
@@ -51,7 +52,7 @@ def _clean(screen, values):
     """Blank money becomes "0"; amounts are checked here so a typo is named by its field."""
     unknown = set(values) - {f[0] for f in screen.fields}
     if unknown:
-        raise ValueError(f"{screen.title}: unknown field(s) {sorted(unknown)}.")
+        raise refuse('Screens 2026', 'n/a', f"{screen.title}: unknown field(s) {sorted(unknown)}.", f"{screen.title}: unknown field(s) {sorted(unknown)}.")
     out = {}
     for name, caption, kind, choices in screen.fields:
         text = str(values.get(name) or "").strip()
@@ -59,13 +60,13 @@ def _clean(screen, values):
             try:
                 number = Decimal(text or "0")
             except InvalidOperation:
-                raise ValueError(f"{caption}: {text!r} is not an amount.") from None
+                raise refuse('Screens 2026', 'n/a', f"{caption}: {text!r} is not an amount.", f"{caption}: {text!r} is not an amount.") from None
             if not number.is_finite() or number.as_tuple().exponent < -2:
-                raise ValueError(f"{caption}: {text!r} is not an amount with at most two decimals.")
+                raise refuse('Screens 2026', 'n/a', f"{caption}: {text!r} is not an amount with at most two decimals.", f"{caption}: {text!r} is not an amount with at most two decimals.")
             out[name] = text or "0"
         elif kind == "choice":
             if text not in choices:
-                raise ValueError(f"{caption}: choose one of {', '.join(choices)}.")
+                raise refuse('Screens 2026', 'n/a', f"{caption}: choose one of {', '.join(choices)}.", f"{caption}: choose one of {', '.join(choices)}.")
             out[name] = text
         else:
             out[name] = text
@@ -339,7 +340,7 @@ def review_pdf(key, result, folder=print_2026.REFERENCE_DIR):
     """(pdf bytes, manifest) for a screen's result; refuses a screen with no checked 2026 map."""
     screen = SCREENS[key]
     if not screen.print_form:
-        raise ValueError(f"{screen.title} has no checked 2026 print map; copy the results onto the official form.")
+        raise refuse('Screens 2026', 'n/a', f"{screen.title} has no checked 2026 print map; copy the results onto the official form.", f"{screen.title} has no checked 2026 print map; copy the results onto the official form.")
     if key == "1040":
         from taxora.form1040_print_2026 import build
         return build(result, folder)

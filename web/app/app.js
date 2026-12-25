@@ -63,6 +63,10 @@ async function start() {
     const about = await rpc("about");
     document.getElementById("scope").textContent = `Web ${about.version} - data stays on this device`;
     window.taxora = { build, storage, about, send, rpc, home: `#${FIRST[0]}` };
+    if (storage.ready) {
+      const saved = localStorage.getItem("taxora-preparer");
+      if (saved) { try { await rpc("set_preparer", { name: saved }); } catch { /* a bad saved name must not stop the app */ } }
+    }
     nav.replaceChildren(...VIEWS.map(([id, title]) => h("a", { href: `#${id}`, "data-view": id }, icon(id), title)));
     addEventListener("hashchange", () => { show(); main.focus(); });
     await show();

@@ -22,6 +22,7 @@ from datetime import date
 from decimal import Decimal
 
 from taxora.money import CENT, money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 RATE = Decimal("0.07")
@@ -34,7 +35,7 @@ PERIODS = ((date(2025, 4, 15), date(2025, 6, 30)), (date(2025, 6, 30), date(2025
 def _a(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Form 2210 {label} cannot be negative.")
+        raise refuse('Form 2210', 'n/a', f"Form 2210 {label} cannot be negative.", f"Form 2210 {label} cannot be negative.")
     return m
 
 
@@ -52,11 +53,11 @@ def underpayment(*, tax_after_credits, other_taxes, other_payments, withholding,
                  reviewed):
     """payments: list of (date, amount) estimated payments (withholding excluded)."""
     if reviewed is not True:
-        raise ValueError("Form 2210 requires an explicitly reviewed input set.")
+        raise refuse('Form 2210', 'n/a', "Form 2210 requires an explicitly reviewed input set.", "Form 2210 requires an explicitly reviewed input set.")
     if box_b or box_c or box_d:
-        raise ValueError("Form 2210 boxes B, C and D (partial waiver, Schedule AI, actual-date withholding) are not built.")
+        raise refuse('Form 2210', 'n/a', "Form 2210 boxes B, C and D (partial waiver, Schedule AI, actual-date withholding) are not built.", "Form 2210 boxes B, C and D (partial waiver, Schedule AI, actual-date withholding) are not built.")
     if fiscal_year or form_1041:
-        raise ValueError("Form 2210 fiscal-year and Form 1041 filers are not built.")
+        raise refuse('Form 2210', 'n/a', "Form 2210 fiscal-year and Form 1041 filers are not built.", "Form 2210 fiscal-year and Form 1041 filers are not built.")
     l4 = _a("line 1", tax_after_credits) + _a("line 2", other_taxes) - _a("line 3", other_payments)
     r = {"line4": l4, "box_a": box_a, "box_e": box_e}
     thousand = Decimal(1000)
@@ -76,7 +77,7 @@ def underpayment(*, tax_after_credits, other_taxes, other_payments, withholding,
     pays = []
     for d, amt in payments:
         if not isinstance(d, date) or d < date(2025, 4, 1) or d > END:
-            raise ValueError("Form 2210 payments must be dated between 04/01/2025 and 04/15/2026.")
+            raise refuse('Form 2210', 'n/a', "Form 2210 payments must be dated between 04/01/2025 and 04/15/2026.", "Form 2210 payments must be dated between 04/01/2025 and 04/15/2026.")
         pays.append((d, _a("payment", amt)))
     pays.sort(key=lambda p: p[0])
     inst = _c(l9 * Decimal("0.25"))

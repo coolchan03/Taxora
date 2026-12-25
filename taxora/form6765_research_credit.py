@@ -19,6 +19,7 @@ ASC 730 Appendices. The Dec 2025 instructions (i6765) were not used for rule cha
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 CENT = Decimal("0.01")
@@ -28,7 +29,7 @@ PAYROLL_LIMIT = Decimal("500000")
 def _a(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Form 6765 {label} cannot be negative.")
+        raise refuse('Form 6765', 'n/a', f"Form 6765 {label} cannot be negative.", f"Form 6765 {label} cannot be negative.")
     return m
 
 
@@ -49,13 +50,13 @@ def research_credit(*, method, qres, energy_consortia="0", basic_research_paymen
                     eligible_small_business=False, payroll_election=False, payroll_amount="0", gbc_carryforward="0",
                     allocated_to_beneficiaries="0", controlled_group=False, reviewed=False):
     if not reviewed:
-        raise ValueError("Form 6765 input must be reviewed.")
+        raise refuse('Form 6765', 'n/a', "Form 6765 input must be reviewed.", "Form 6765 input must be reviewed.")
     if controlled_group:
-        raise ValueError("Form 6765 controlled groups need the instructions' allocation statement; not supported.")
+        raise refuse('Form 6765', 'n/a', "Form 6765 controlled groups need the instructions' allocation statement; not supported.", "Form 6765 controlled groups need the instructions' allocation statement; not supported.")
     if method not in ("regular", "asc"):
-        raise ValueError("Form 6765 method must be regular or asc.")
+        raise refuse('Form 6765', 'n/a', "Form 6765 method must be regular or asc.", "Form 6765 method must be regular or asc.")
     if entity not in ("other", "partnership_or_s_corporation", "estate_or_trust"):
-        raise ValueError("Form 6765 entity is not recognized.")
+        raise refuse('Form 6765', 'n/a', "Form 6765 entity is not recognized.", "Form 6765 entity is not recognized.")
     l_qre = _a("QREs (line 48)", qres)
     l1_14 = _a("energy consortia", energy_consortia)
     basic = _a("basic research payments", basic_research_payments)
@@ -65,7 +66,7 @@ def research_credit(*, method, qres, energy_consortia="0", basic_research_paymen
     if method == "regular":
         pct = Decimal(str(fixed_base_percentage))
         if pct < 0 or pct > Decimal("0.16"):
-            raise ValueError("Form 6765 line 6 fixed-base percentage cannot exceed 16% (0.16).")
+            raise refuse('Form 6765', '6', "Form 6765 line 6 fixed-base percentage cannot exceed 16% (0.16).", "Form 6765 line 6 fixed-base percentage cannot exceed 16% (0.16).")
         l7 = _a("line 7", average_gross_receipts)
         l8 = _r(l7 * pct)
         l9 = max(ZERO, l_qre - l8)
@@ -97,21 +98,21 @@ def research_credit(*, method, qres, energy_consortia="0", basic_research_paymen
     if entity == "estate_or_trust":
         l31 = _a("line 31", allocated_to_beneficiaries)
         if l31 > l30:
-            raise ValueError("Form 6765 line 31 cannot exceed line 30.")
+            raise refuse('Form 6765', '31', "Form 6765 line 31 cannot exceed line 30.", "Form 6765 line 31 cannot exceed line 30.")
         out.update({"line31": l31, "line32": l30 - l31})
         final = l30 - l31
     else:
         if _a("line 31", allocated_to_beneficiaries) != 0:
-            raise ValueError("Form 6765 line 31 applies only to estates and trusts.")
+            raise refuse('Form 6765', '31', "Form 6765 line 31 applies only to estates and trusts.", "Form 6765 line 31 applies only to estates and trusts.")
         final = l30
     if payroll_election:
         if not eligible_small_business:
-            raise ValueError("Form 6765 payroll tax election requires a qualified small business.")
+            raise refuse('Form 6765', 'n/a', "Form 6765 payroll tax election requires a qualified small business.", "Form 6765 payroll tax election requires a qualified small business.")
         l34 = _a("line 34", payroll_amount)
         if l34 > PAYROLL_LIMIT:
-            raise ValueError("Form 6765 line 34 cannot exceed $500,000.")
+            raise refuse('Form 6765', '34', "Form 6765 line 34 cannot exceed $500,000.", "Form 6765 line 34 cannot exceed $500,000.")
         if l34 == 0:
-            raise ValueError("Form 6765 payroll election needs a line 34 amount.")
+            raise refuse('Form 6765', '34', "Form 6765 payroll election needs a line 34 amount.", "Form 6765 payroll election needs a line 34 amount.")
         l35 = _a("line 35", gbc_carryforward)
         l36 = min(l28, l34) if entity == "partnership_or_s_corporation" else min(l28, l34, l35)
         out.update({"line34": l34, "line35": l35, "line36": l36, "form8974_part1_col_e": l36})

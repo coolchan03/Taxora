@@ -28,6 +28,7 @@ from decimal import Decimal, ROUND_HALF_UP, localcontext
 
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 YEAR = 2025
 USE_TAX_RATE = Decimal("0.07")
@@ -39,29 +40,29 @@ RESULT_MARK = "state_ms_use_catastrophe"
 
 def _amount(value, label):
     if isinstance(value, bool) or isinstance(value, float):
-        raise ValueError(f"Mississippi {label} must be an exact decimal amount, not a float or boolean.")
+        raise refuse('State MS Use Catastrophe', 'n/a', f"Mississippi {label} must be an exact decimal amount, not a float or boolean.", f"Mississippi {label} must be an exact decimal amount, not a float or boolean.")
     if isinstance(value, Decimal):
         if not value.is_finite():
-            raise ValueError(f"Mississippi {label} must be finite.")
+            raise refuse('State MS Use Catastrophe', 'n/a', f"Mississippi {label} must be finite.", f"Mississippi {label} must be finite.")
         value = str(value)
     try:
         result = money(value)
     except (ValueError, TypeError) as exc:
-        raise ValueError(f"Mississippi {label} must be a finite amount with at most two cents digits.") from exc
+        raise refuse('State MS Use Catastrophe', 'n/a', f"Mississippi {label} must be a finite amount with at most two cents digits.", f"Mississippi {label} must be a finite amount with at most two cents digits.") from exc
     if result < ZERO:
-        raise ValueError(f"Mississippi {label} cannot be negative.")
+        raise refuse('State MS Use Catastrophe', 'n/a', f"Mississippi {label} cannot be negative.", f"Mississippi {label} cannot be negative.")
     return result
 
 
 def _flag(value, label):
     if type(value) is not bool:
-        raise ValueError(f"Mississippi {label} must be an explicit True or False.")
+        raise refuse('State MS Use Catastrophe', 'n/a', f"Mississippi {label} must be an explicit True or False.", f"Mississippi {label} must be an explicit True or False.")
     return value
 
 
 def _reviewed(reviewed, line):
     if reviewed is not True:
-        raise ValueError(f"Mississippi Form 80-105 line {line} inputs must be reviewed (reviewed=True).")
+        raise refuse('State MS Use Catastrophe', 'see message', f"Mississippi Form 80-105 line {line} inputs must be reviewed (reviewed=True).", f"Mississippi Form 80-105 line {line} inputs must be reviewed (reviewed=True).")
 
 
 def consumer_use_tax_2025(*, untaxed_out_of_state_purchases, reviewed=False):
@@ -106,5 +107,5 @@ def validate_line_result(result, line):
     require_state_package("MS")
     if (type(result) is not dict or result.get(RESULT_MARK) is not True or result.get("line") != line
             or result.get("tax_year") != YEAR or type(result.get("tax")) is not str):
-        raise ValueError(f"Mississippi Form 80-105 line {line} must come from the reviewed line {line} calculation.")
+        raise refuse('State MS Use Catastrophe', 'see message', f"Mississippi Form 80-105 line {line} must come from the reviewed line {line} calculation.", f"Mississippi Form 80-105 line {line} must come from the reviewed line {line} calculation.")
     return money(result["tax"])

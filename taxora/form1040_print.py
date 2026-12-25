@@ -21,6 +21,7 @@ from decimal import Decimal
 
 from taxora.money import money, amount
 from taxora.diagnostics import DiagnosticError, make
+from .diagnostics import refuse
 
 TAX_YEAR = 2025
 
@@ -166,18 +167,18 @@ class PrintLine(tuple):
 def validate_attachment_catalog(titles=ATTACHMENT_TITLES, sources=ATTACHMENT_SOURCES):
     """Validate the reviewed 2025 attachment title/source catalog."""
     if not isinstance(titles, dict) or not isinstance(sources, dict) or set(titles) != set(sources):
-        raise ValueError("Form 1040 attachment titles and sources must cover the same catalog.")
+        raise refuse('Form 1040', 'n/a', "Form 1040 attachment titles and sources must cover the same catalog.", "Form 1040 attachment titles and sources must cover the same catalog.")
     sequences = set()
     for name, entry in titles.items():
         if (not isinstance(name, str) or not name.strip() or not isinstance(entry, tuple)
                 or len(entry) != 2 or not isinstance(entry[0], str) or not entry[0].strip()
                 or not isinstance(entry[1], str) or not entry[1].strip()):
-            raise ValueError("Form 1040 attachment catalog contains an invalid title entry.")
+            raise refuse('Form 1040', 'n/a', "Form 1040 attachment catalog contains an invalid title entry.", "Form 1040 attachment catalog contains an invalid title entry.")
         if entry[0] in sequences:
-            raise ValueError("Form 1040 attachment catalog contains duplicate sequence numbers.")
+            raise refuse('Form 1040', 'n/a', "Form 1040 attachment catalog contains duplicate sequence numbers.", "Form 1040 attachment catalog contains duplicate sequence numbers.")
         sequences.add(entry[0])
         if not isinstance(sources[name], str) or not sources[name].strip():
-            raise ValueError("Form 1040 attachment catalog contains an invalid source entry.")
+            raise refuse('Form 1040', 'n/a', "Form 1040 attachment catalog contains an invalid source entry.", "Form 1040 attachment catalog contains an invalid source entry.")
     return True
 
 

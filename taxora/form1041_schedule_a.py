@@ -32,6 +32,7 @@ from __future__ import annotations
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from .diagnostics import refuse
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
@@ -40,10 +41,10 @@ REFUSED_ENTITIES = ("simple_trust", "pooled_income_fund", "section_4947a1_trust"
 
 def _amt(label, value):
     if value is None:
-        raise ValueError(f"Missing Schedule A (Form 1041) entry: {label}.")
+        raise refuse('Form 1041', 'n/a', f"Missing Schedule A (Form 1041) entry: {label}.", f"Missing Schedule A (Form 1041) entry: {label}.")
     amount = money(str(value))
     if amount < 0:
-        raise ValueError(f"Schedule A (Form 1041) {label} can't be negative.")
+        raise refuse('Form 1041', 'n/a', f"Schedule A (Form 1041) {label} can't be negative.", f"Schedule A (Form 1041) {label} can't be negative.")
     return amount
 
 
@@ -54,10 +55,10 @@ def _round(value):
 def _allocate(base, numerator, denominator, label):
     if denominator == 0:
         if numerator != 0:
-            raise ValueError(f"{label}: the denominator is zero but the numerator isn't.")
+            raise refuse('Form 1041', 'n/a', f"{label}: the denominator is zero but the numerator isn't.", f"{label}: the denominator is zero but the numerator isn't.")
         return ZERO
     if numerator > denominator:
-        raise ValueError(f"{label}: the numerator can't be more than the denominator.")
+        raise refuse('Form 1041', 'n/a', f"{label}: the numerator can't be more than the denominator.", f"{label}: the numerator can't be more than the denominator.")
     return _round(base * numerator / denominator)
 
 
@@ -73,19 +74,20 @@ def schedule_a(*, entity_type, paid_or_set_aside, corpus_gains_to_charity="0.00"
     source of the payment; the fraction is then not used.
     """
     if entity_type in REFUSED_ENTITIES:
-        raise ValueError(f"Schedule A (Form 1041) isn't completed for a {entity_type}; refused.")
+        raise refuse('Form 1041', 'n/a', f"Schedule A (Form 1041) isn't completed for a {entity_type}; refused.", f"Schedule A (Form 1041) isn't completed for a {entity_type}; refused.")
     l1 = _amt("line 1", paid_or_set_aside)
     l4 = _amt("line 4", corpus_gains_to_charity)
     l6 = _amt("line 6", section_1202_exclusion)
     if instrument_tax_exempt_amount is not None:
         l2 = _amt("line 2 (governing instrument)", instrument_tax_exempt_amount)
         if l2 > l1:
-            raise ValueError("Schedule A line 2 can't be more than line 1.")
+            raise refuse('Form 1041', '2', "Schedule A line 2 can't be more than line 1.", "Schedule A line 2 can't be more than line 1.")
         method = "governing instrument"
     else:
         te = _amt("tax-exempt income", tax_exempt_income)
         if l1 and gross_income is None:
-            raise ValueError("Schedule A line 2 needs gross income (all income items, "
+            raise refuse('Form 1041', '2', "Schedule A line 2 needs gross income (all income items, "
+                             "tax-exempt included) unless the instrument names the source.", "Schedule A line 2 needs gross income (all income items, "
                              "tax-exempt included) unless the instrument names the source.")
         gross = _amt("gross income", gross_income if gross_income is not None else "0")
         l2 = _allocate(l1, te, gross, "Schedule A line 2") if l1 else ZERO
@@ -93,7 +95,7 @@ def schedule_a(*, entity_type, paid_or_set_aside, corpus_gains_to_charity="0.00"
     l3 = l1 - l2
     l5 = l3 + l4
     if l6 > l5:
-        raise ValueError("Schedule A line 6 can't be more than line 5.")
+        raise refuse('Form 1041', '6', "Schedule A line 6 can't be more than line 5.", "Schedule A line 6 can't be more than line 5.")
     l7 = l5 - l6
     return {"1": l1, "2": l2, "3": l3, "4": l4, "5": l5, "6": l6, "7": l7,
             "line2_method": method, "page1_line13": l7}
@@ -107,7 +109,9 @@ def schedule_b_line2(*, tax_exempt_interest_received, schedule_a_line2="0.00",
              + _amt("section 212 expenses allocable to tax-exempt interest", section_212_allocable)
              + _amt("interest expense allocable to tax-exempt interest", interest_expense_allocable))
     if step1 > received:
-        raise ValueError("Schedule B line 2: the Step 1 total is more than the tax-exempt "
+        raise refuse('Form 1041', '2', "Schedule B line 2: the Step 1 total is more than the tax-exempt "
+                         "interest received; the instructions give no rule for that, so it's "
+                         "refused.", "Schedule B line 2: the Step 1 total is more than the tax-exempt "
                          "interest received; the instructions give no rule for that, so it's "
                          "refused.")
     return {"step1": step1, "2": received - step1}
@@ -117,7 +121,8 @@ def schedule_b_line4(*, schedule_a_line4, section_1202_allocable="0.00"):
     l4 = _amt("Schedule A line 4", schedule_a_line4)
     ex = _amt("section 1202 exclusion allocable to Schedule A line 4", section_1202_allocable)
     if ex > l4:
-        raise ValueError("Schedule B line 4: the section 1202 exclusion is more than Schedule A "
+        raise refuse('Form 1041', '4', "Schedule B line 4: the section 1202 exclusion is more than Schedule A "
+                         "line 4.", "Schedule B line 4: the section 1202 exclusion is more than Schedule A "
                          "line 4.")
     return l4 - ex
 
@@ -136,15 +141,15 @@ def schedule_b_line5(*, schedule_a_line1, charity_gain_in_accounting_income="0.0
     if instrument_amount is not None:
         gain = _amt("Schedule B line 5 (governing instrument)", instrument_amount)
         if gain > l1:
-            raise ValueError("Schedule B line 5 can't be more than Schedule A line 1.")
+            raise refuse('Form 1041', '5', "Schedule B line 5 can't be more than Schedule A line 1.", "Schedule B line 5 can't be more than Schedule A line 1.")
     else:
         num = _amt("net capital gain in accounting income given to charity",
                    charity_gain_in_accounting_income)
         if num and dni_income_items is None:
-            raise ValueError("Schedule B line 5 needs the total of income items included in DNI.")
+            raise refuse('Form 1041', '5', "Schedule B line 5 needs the total of income items included in DNI.", "Schedule B line 5 needs the total of income items included in DNI.")
         den = _amt("income items included in DNI",
                    dni_income_items if dni_income_items is not None else "0")
         gain = _allocate(l1, num, den, "Schedule B line 5") if num else ZERO
     if ex > gain:
-        raise ValueError("Schedule B line 5: the section 1202 exclusion is more than the gain.")
+        raise refuse('Form 1041', '5', "Schedule B line 5: the section 1202 exclusion is more than the gain.", "Schedule B line 5: the section 1202 exclusion is more than the gain.")
     return gain - ex

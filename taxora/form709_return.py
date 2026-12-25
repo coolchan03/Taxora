@@ -25,6 +25,7 @@ from taxora.form709_schedules_b_c import BASIC_EXCLUSION_2025, schedule_b, sched
 from taxora.form709_split_gifts import split_schedule_a_part4
 from taxora.form709_tax import gift_tax
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 FORM = "Form 709"
@@ -33,10 +34,10 @@ SCHEMA = "taxora/form709-return/2025/1"
 
 def _amount(label, value):
     if value is None:
-        raise ValueError(f"Missing Form 709 {label}; enter 0 if none.")
+        raise refuse(FORM, 'n/a', f"Missing Form 709 {label}; enter 0 if none.", f"Missing Form 709 {label}; enter 0 if none.")
     amount = money(value if isinstance(value, str) else str(value))
     if amount < 0:
-        raise ValueError(f"Form 709 {label} can't be negative.")
+        raise refuse(FORM, 'n/a', f"Form 709 {label} can't be negative.", f"Form 709 {label} can't be negative.")
     return amount
 
 
@@ -52,13 +53,13 @@ def build_form709(*, gifts, reviewed, split_eligibility=None, prior_periods=(),
     ``form709_schedule_d.schedule_d`` without ``reviewed``.
     """
     if type(tax_year) is not int or tax_year != 2025:
-        raise ValueError("Form 709 return assembly is built for tax year 2025 only.")
+        raise refuse(FORM, 'n/a', "Form 709 return assembly is built for tax year 2025 only.", "Form 709 return assembly is built for tax year 2025 only.")
     if reviewed is not True:
-        raise ValueError("Form 709 return assembly requires an explicitly reviewed input set.")
+        raise refuse(FORM, 'n/a', "Form 709 return assembly requires an explicitly reviewed input set.", "Form 709 return assembly requires an explicitly reviewed input set.")
     gst_result = None
     if split_eligibility is not None:
         if gst is not None:
-            raise ValueError("Form 709 split gifts with GST are not built; refused.")
+            raise refuse(FORM, 'n/a', "Form 709 split gifts with GST are not built; refused.", "Form 709 split gifts with GST are not built; refused.")
         schedule_a = split_schedule_a_part4(gifts=gifts, eligibility=split_eligibility, reviewed=True)
         schedule_a = {**{str(n): ZERO for n in range(1, 12)}, **schedule_a}
         schedule_a["10"] = ZERO

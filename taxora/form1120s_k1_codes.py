@@ -19,6 +19,7 @@ Which Schedule K line feeds each code is from the 2025 Instructions for Form 112
 Reserved codes are refused.
 """
 from taxora.form1120s_box13_codes import BOX13_CODE_CAPTIONS, box13_caption
+from .diagnostics import refuse
 
 BOX10 = {
     "A": "Other portfolio income (loss)",
@@ -81,12 +82,14 @@ def box_of(line: str) -> str:
 def caption(line: str, code: str) -> str:
     """Printed caption for a code entered against a Schedule K line; refuses codes that don't belong."""
     if line not in LINE_CODES:
-        raise ValueError(f"Schedule K line {line} has no K-1 codes.")
+        raise refuse('Form 1120S', 'see message', f"Schedule K line {line} has no K-1 codes.", f"Schedule K line {line} has no K-1 codes.")
     if line == "12b" and code == "G":
-        raise ValueError("Box 12 code G (100% conservation contributions) is reported on a statement and is "
+        raise refuse('Form 1120S', 'n/a', "Box 12 code G (100% conservation contributions) is reported on a statement and is "
+                         "not part of the box 12 amounts; it isn't built in this return path.", "Box 12 code G (100% conservation contributions) is reported on a statement and is "
                          "not part of the box 12 amounts; it isn't built in this return path.")
     if code not in LINE_CODES[line]:
-        raise ValueError(f"Code {code!r} doesn't belong to Schedule K line {line} "
+        raise refuse('Form 1120S', 'see message', f"Code {code!r} doesn't belong to Schedule K line {line} "
+                         f"(allowed: {', '.join(LINE_CODES[line])}).", f"Code {code!r} doesn't belong to Schedule K line {line} "
                          f"(allowed: {', '.join(LINE_CODES[line])}).")
     box = box_of(line)
     if box == "10":

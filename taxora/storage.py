@@ -7,6 +7,8 @@ Schema version 2 adds a persisted, hash-chained audit log; version 1 files are m
 """
 from __future__ import annotations
 
+from taxora.diagnostics import refuse
+
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
@@ -117,61 +119,61 @@ def _now() -> str:
 def _path(value) -> Path:
     path = Path(value).expanduser().resolve()
     if path.suffix.lower() != ".taxora":
-        raise ValueError("Client files must use the .taxora extension.")
+        raise refuse('Client file', 'File name', "Client files must use the .taxora extension.", 'Choose a file name that ends in .taxora.')
     return path
 
 
 def _year(value) -> int:
     if type(value) is not int or value < 2010 or value > 2**63 - 1:
-        raise ValueError("Tax year must be an integer from 2010 onward.")
+        raise refuse('Client file', 'Tax year', "Tax year must be an integer from 2010 onward.", 'Use a supported tax year.')
     return value
 
 
 def _revision(value) -> int:
     if type(value) is not int or value < 0 or value >= 2**63 - 1:
-        raise ValueError("Expected revision must be a nonnegative integer.")
+        raise refuse('Client file', 'Revision', "Expected revision must be a nonnegative integer.", 'Use a positive revision number from the revision list.')
     return value
 
 
 def _text(value, field: str, *, required=True) -> str:
     if type(value) is not str or "\0" in value or (required and not value.strip()):
-        raise ValueError(f"{field} must be {'nonempty ' if required else ''}text.")
+        raise refuse('Client file', 'Draft data', f"{field} must be {'nonempty ' if required else ''}text.", 'Correct the value named in the message, then try again.')
     value.encode("utf-8")
     return value
 
 
 def _timestamp(value) -> None:
     if type(value) is not str or not value.endswith("Z"):
-        raise ValueError("Invalid UTC timestamp.")
+        raise refuse('Client file', 'Time', "Invalid UTC timestamp.", 'Use a UTC timestamp that ends in Z.')
     if datetime.fromisoformat(value).utcoffset().total_seconds() != 0:
-        raise ValueError("Invalid UTC timestamp.")
+        raise refuse('Client file', 'Time', "Invalid UTC timestamp.", 'Use a UTC timestamp that ends in Z.')
 
 
 def _canonical(data: dict) -> tuple[str, str]:
     if type(data) is not dict:
-        raise ValueError("Draft data must be a JSON object.")
+        raise refuse('Client file', 'Draft data', "Draft data must be a JSON object.", 'Use only JSON object keys, lists, text, integers, booleans, null and decimal strings.')
     active = set()
 
     def check(value, depth=0):
         if depth > 100:
-            raise ValueError("Draft data is nested too deeply.")
+            raise refuse('Client file', 'Draft data', "Draft data is nested too deeply.", 'Use only JSON object keys, lists, text, integers, booleans, null and decimal strings.')
         kind = type(value)
         if kind in (str, int, bool, type(None)):
             return
         if kind not in (dict, list):
-            raise ValueError("Use JSON values and decimal strings; floats are not accepted.")
+            raise refuse('Client file', 'Draft data', "Use JSON values and decimal strings; floats are not accepted.", 'Use only JSON object keys, lists, text, integers, booleans, null and decimal strings.')
         marker = id(value)
         if marker in active:
-            raise ValueError("Draft data cannot contain cycles.")
+            raise refuse('Client file', 'Return identity', "Draft data cannot contain cycles.", 'Use only JSON object keys, lists, text, integers, booleans, null and decimal strings.')
         active.add(marker)
         try:
             if kind is dict:
                 for key, item in value.items():
                     if type(key) is not str:
-                        raise ValueError("JSON object keys must be strings.")
+                        raise refuse('Client file', 'Draft data', "JSON object keys must be strings.", 'Use only JSON object keys, lists, text, integers, booleans, null and decimal strings.')
                     normalized = key.casefold().replace("_", "").replace("-", "").replace(" ", "")
                     if normalized in _CREDENTIAL_KEYS:
-                        raise ValueError("Credentials must not be stored in client drafts.")
+                        raise refuse('Client file', 'Client details', "Credentials must not be stored in client drafts.", 'Remove the credential from the draft data.')
                     check(item, depth + 1)
             else:
                 for item in value:
@@ -185,7 +187,7 @@ def _canonical(data: dict) -> tuple[str, str]:
                              ensure_ascii=False, allow_nan=False)
         digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
     except (TypeError, ValueError, UnicodeError, RecursionError) as exc:
-        raise ValueError("Draft data cannot be serialized as canonical JSON.") from exc
+        raise refuse('Client file', 'Draft data', "Draft data cannot be serialized as canonical JSON.", 'Use only JSON object keys, lists, text, integers, booleans, null and decimal strings.') from exc
     return encoded, digest
 
 
@@ -194,12 +196,12 @@ def _snapshot(row) -> dict:
         year = _year(row["tax_year"])
         revision = _revision(row["revision"])
         if revision == 0:
-            raise ValueError("Stored revisions start at one.")
+            raise refuse('Client file', 'Revision', "Stored revisions start at one.", 'Use a positive revision number from the revision list.')
         _timestamp(row["saved_at"])
         data = json.loads(row["data_json"])
         encoded, digest = _canonical(data)
         if encoded != row["data_json"] or digest != row["digest"]:
-            raise ValueError("Snapshot digest or canonical encoding does not match.")
+            raise refuse('Client file', 'Draft data', "Snapshot digest or canonical encoding does not match.", 'Correct the value named in the message, then try again.')
         return {"tax_year": year, "revision": revision, "data": data,
                 "digest": digest, "saved_at": row["saved_at"]}
     except (ValueError, TypeError, KeyError, RecursionError) as exc:
@@ -387,12 +389,10 @@ class ClientStore:
                display_name: str, entity_type: str, synthetic: bool = True,
                acknowledge_unencrypted: bool = False):
         if type(synthetic) is not bool:
-            raise ValueError("synthetic must be true or false.")
+            raise refuse('Client file', 'Client details', "synthetic must be true or false.", 'Use a valid synthetic client file; schema v2 accepts synthetic development data only.')
         if synthetic is False and acknowledge_unencrypted is not True:
-            raise ValueError(
-                "A client with real taxpayer data is stored unencrypted in version 1; "
-                "pass acknowledge_unencrypted=True to accept that."
-            )
+            raise refuse('Client file', 'Client details', "A client with real taxpayer data is stored unencrypted in version 1; "
+                "pass acknowledge_unencrypted=True to accept that.", 'Pass acknowledge_unencrypted=True to accept an unencrypted real-data file, or use an encrypted client.')
         values = [_text(value, key) for key, value in (
             ("client_number", client_number), ("client_code", client_code),
             ("display_name", display_name), ("entity_type", entity_type))]
@@ -510,7 +510,7 @@ class ClientStore:
     def update_client(self, **changes) -> dict:
         actor = changes.pop("_actor", None)
         if not set(changes) <= _EDITABLE:
-            raise ValueError("Only client_code, display_name, preparer, and reviewer may be updated.")
+            raise refuse('Client file', 'Client details', "Only client_code, display_name, preparer, and reviewer may be updated.", 'Check the client file or client details named in the message.')
         for field, value in changes.items():
             _text(value, field, required=field in {"client_code", "display_name"})
         if not changes:
@@ -548,7 +548,7 @@ class ClientStore:
             with self._transaction():
                 entry = _append_audit(self._db, actor, action, detail)
         except AuditError as exc:
-            raise ValueError(str(exc)) from None
+            raise refuse('Client file', 'Draft data', str(exc), 'Correct the value named in the message, then try again.') from None
         return {"sequence": entry.sequence, "entry_hash": entry.entry_hash}
 
     def history(self, tax_year: int) -> list[dict]:
@@ -610,12 +610,12 @@ class ClientStore:
         """Return the recorded snapshot for one historical revision."""
         year, number = _year(tax_year), _revision(revision)
         if number < 1:
-            raise ValueError("Revision numbers start at one.")
+            raise refuse('Client file', 'Revision', "Revision numbers start at one.", 'Use a positive revision number from the revision list.')
         row = self._ensure_open().execute(
             "SELECT * FROM draft_history WHERE tax_year=? AND revision=?", (year, number)
         ).fetchone()
         if row is None:
-            raise ValueError(f"Tax year {year} has no revision {number}.")
+            raise refuse('Client file', 'Tax year', f"Tax year {year} has no revision {number}.", 'Use a positive revision number from the revision list.')
         return _snapshot(row)
 
     def restore_revision(self, tax_year: int, revision: int, *, expected_revision: int, actor=None) -> dict:
@@ -658,17 +658,17 @@ class ClientStore:
         source_year, target_year = _year(source_year), _year(target_year)
         revision = _revision(expected_revision)
         if source_year == target_year:
-            raise ValueError("Identity transfer requires two different tax years.")
+            raise refuse('Client file', 'Tax year', "Identity transfer requires two different tax years.", 'Use a supported tax year.')
         with self._transaction():
             source = self._get(source_year)
             if source is None:
-                raise ValueError("The source tax year has no saved draft.")
+                raise refuse('Client file', 'Tax year', "The source tax year has no saved draft.", 'Use a supported tax year.')
             target = self._get(target_year)
             data = target["data"] if target is not None else {}
             identity = data.setdefault("identity", {})
             transfers = data.setdefault("_transfer_history", [])
             if type(identity) is not dict or type(transfers) is not list:
-                raise ValueError("Target identity and transfer history must retain their expected shape.")
+                raise refuse('Client file', 'Return identity', "Target identity and transfer history must retain their expected shape.", 'Correct the return identity or relationship field named in the message.')
             copied, conflicts = [], []
             proposed = _safe_identity(source["data"].get("identity"), _IDENTITY_FIELDS)
             _fill_missing(identity, proposed, "identity", copied, conflicts)

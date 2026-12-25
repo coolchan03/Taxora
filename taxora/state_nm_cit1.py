@@ -9,6 +9,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import at_most, sheet, total
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 FOUR = Decimal("0.0001")
 FRANCHISE_TAX = 50
@@ -32,9 +33,9 @@ def compute(l, apportionment, special_industry):
     require_state_package("NM")
     form = "Form CIT-1"
     if special_industry:
-        raise ValueError(f"{form}: a special industry has its own apportionment rules, which are not supported.")
+        raise refuse('State NM Cit1', 'n/a', f"{form}: a special industry has its own apportionment rules, which are not supported.", f"{form}: a special industry has its own apportionment rules, which are not supported.")
     if apportionment not in ENTRY_CHOICES["apportionment"]:
-        raise ValueError(f"{form}: apportionment is none, three_factor or sales_only.")
+        raise refuse('State NM Cit1', 'n/a', f"{form}: apportionment is none, three_factor or sales_only.", f"{form}: apportionment is none, three_factor or sales_only.")
     at_most(form, l, "18", 50000, "50,000")
     l["4"] = total(l, "1", "1a", "1b", "2", "3")
     l["8"] = total(l, "c1", "c2", "c3", "c4")
@@ -44,7 +45,7 @@ def compute(l, apportionment, special_industry):
         net = l[f"b{n}c"] = l[f"b{n}a"] - l[f"b{n}b"]
         here = l[f"b{n}d"]
         if not min(ZERO, net) <= here <= max(ZERO, net):
-            raise ValueError(f"{form} Schedule CIT-B line {n}: the New Mexico part has to be between zero and the net amount.")
+            raise refuse('State NM Cit1', 'see message', f"{form} Schedule CIT-B line {n}: the New Mexico part has to be between zero and the net amount.", f"{form} Schedule CIT-B line {n}: the New Mexico part has to be between zero and the net amount.")
         l["11"] += net
         l["15"] += here
     l["12"] = l["10"] - l["11"]
@@ -52,7 +53,7 @@ def compute(l, apportionment, special_industry):
     percent = Decimal(100)
     if apportionment == "none":
         if any(l[n] for n in factors):
-            raise ValueError(f"{form}: choose three_factor or sales_only to use the Schedule CIT-A amounts, or clear them.")
+            raise refuse('State NM Cit1', 'n/a', f"{form}: choose three_factor or sales_only to use the Schedule CIT-A amounts, or clear them.", f"{form}: choose three_factor or sales_only to use the Schedule CIT-A amounts, or clear them.")
     else:
         for c in "ab":
             l["a4" + c] *= 8
@@ -61,13 +62,13 @@ def compute(l, apportionment, special_industry):
         for row, words in (("a5", "property"), ("a6", "payroll"), ("a7", "sales")):
             everywhere, here = l[row + "a"], l[row + "b"]
             if here > everywhere:
-                raise ValueError(f"{form} Schedule CIT-A: New Mexico {words} cannot be more than {words} everywhere.")
+                raise refuse('State NM Cit1', 'n/a', f"{form} Schedule CIT-A: New Mexico {words} cannot be more than {words} everywhere.", f"{form} Schedule CIT-A: New Mexico {words} cannot be more than {words} everywhere.")
             if everywhere:
                 l[row + "p"] = (here / everywhere * 100).quantize(FOUR)
                 if apportionment == "three_factor" or row == "a7":
                     used.append(l[row + "p"])
         if not used:
-            raise ValueError(f"{form} Schedule CIT-A: enter the amounts everywhere; without them the State taxes all of the income.")
+            raise refuse('State NM Cit1', 'n/a', f"{form} Schedule CIT-A: enter the amounts everywhere; without them the State taxes all of the income.", f"{form} Schedule CIT-A: enter the amounts everywhere; without them the State taxes all of the income.")
         l["a8"], l["a9"] = sum(used), Decimal(len(used))
         percent = l["a10"] = (l["a8"] / len(used)).quantize(FOUR)
     l["13"] = percent

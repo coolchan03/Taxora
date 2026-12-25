@@ -5,6 +5,7 @@ from decimal import Decimal, ROUND_HALF_UP
 import re
 
 from .money import money
+from .diagnostics import refuse
 
 
 RULES = {
@@ -31,68 +32,68 @@ ROW_FIELDS = {
 def compute(rows, activity_count, reviewed=False):
     """Validate documented vendor sales and return schedule-ready per-activity claims."""
     if type(rows) is not list:
-        raise ValueError("Form 4136 ultimate-vendor sales must be a list of reviewed sale records.")
+        raise refuse('Form 4136', 'n/a', "Form 4136 ultimate-vendor sales must be a list of reviewed sale records.", "Form 4136 ultimate-vendor sales must be a list of reviewed sale records.")
     if rows and reviewed is not True:
-        raise ValueError("Review registered ultimate-vendor sales, registrations, buyer certificates or waivers, and duplicate-claim controls.")
+        raise refuse('Form 4136', 'n/a', "Review registered ultimate-vendor sales, registrations, buyer certificates or waivers, and duplicate-claim controls.", "Review registered ultimate-vendor sales, registrations, buyer certificates or waivers, and duplicate-claim controls.")
     activity_claims = [dict() for _ in range(activity_count)]
     statements = []
     validated = []
     sale_records = defaultdict(list)
     for row in rows:
         if type(row) is not dict or set(row) != ROW_FIELDS:
-            raise ValueError("Complete each registered ultimate-vendor sale record with the documented fields.")
+            raise refuse('Form 4136', 'n/a', "Complete each registered ultimate-vendor sale record with the documented fields.", "Complete each registered ultimate-vendor sale record with the documented fields.")
         line = row["line"]
         if line not in RULES:
-            raise ValueError("Registered ultimate-vendor claims support only Form 4136 lines 6a-8f.")
+            raise refuse('Form 4136', '6a', "Registered ultimate-vendor claims support only Form 4136 lines 6a-8f.", "Registered ultimate-vendor claims support only Form 4136 lines 6a-8f.")
         rate, crn, required_prefix, allowed_types, document_kind = RULES[line]
         try:
             activity_index = int(row["activity_index"])
         except (TypeError, ValueError):
-            raise ValueError("Select the Form 4136 business activity for each ultimate-vendor sale.") from None
+            raise refuse('Form 4136', 'n/a', "Select the Form 4136 business activity for each ultimate-vendor sale.", "Select the Form 4136 business activity for each ultimate-vendor sale.") from None
         if type(row["activity_index"]) is bool or not 1 <= activity_index <= activity_count:
-            raise ValueError("Ultimate-vendor sale activity number must reference a listed Form 4136 activity.")
+            raise refuse('Form 4136', 'n/a', "Ultimate-vendor sale activity number must reference a listed Form 4136 activity.", "Ultimate-vendor sale activity number must reference a listed Form 4136 activity.")
         sale_id = row["sale_id"]
         if type(sale_id) is not str or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,39}", sale_id):
-            raise ValueError("Enter a unique sale or invoice reference for each ultimate-vendor claim.")
+            raise refuse('Form 4136', 'n/a', "Enter a unique sale or invoice reference for each ultimate-vendor claim.", "Enter a unique sale or invoice reference for each ultimate-vendor claim.")
         if type(row["registration"]) is not str:
-            raise ValueError("Enter the IRS Form 637 registration number, including its activity prefix.")
+            raise refuse('Form 4136', 'n/a', "Enter the IRS Form 637 registration number, including its activity prefix.", "Enter the IRS Form 637 registration number, including its activity prefix.")
         registration = row["registration"].strip().upper()
         prefixes = ("UV", "UP") if line == "7b" else (("UA", "UV") if line in ("8d", "8e") and row["use_type"] == "14" else (required_prefix,))
         if not any(re.fullmatch(prefix + r"[0-9]{1,12}", registration) for prefix in prefixes):
-            raise ValueError(f"Form 4136 line {line} requires a valid IRS Form 637 {' or '.join(prefixes)} registration number.")
+            raise refuse('Form 4136', 'see message', f"Form 4136 line {line} requires a valid IRS Form 637 {' or '.join(prefixes)} registration number.", f"Form 4136 line {line} requires a valid IRS Form 637 {' or '.join(prefixes)} registration number.")
         raw_gallons = str(row["gallons"])
         if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw_gallons):
-            raise ValueError("Enter positive ultimate-vendor qualified gallons with up to three decimals.")
+            raise refuse('Form 4136', 'n/a', "Enter positive ultimate-vendor qualified gallons with up to three decimals.", "Enter positive ultimate-vendor qualified gallons with up to three decimals.")
         gallons = Decimal(raw_gallons)
         cost = money(row["cost"])
         if gallons <= 0 or cost <= 0:
-            raise ValueError("Match positive actual sale cost to positive ultimate-vendor qualified gallons.")
+            raise refuse('Form 4136', 'n/a', "Match positive actual sale cost to positive ultimate-vendor qualified gallons.", "Match positive actual sale cost to positive ultimate-vendor qualified gallons.")
         use_type = row["use_type"]
         if allowed_types is None:
             if use_type not in ("", None):
-                raise ValueError(f"Form 4136 line {line} does not take a type-of-use number.")
+                raise refuse('Form 4136', 'see message', f"Form 4136 line {line} does not take a type-of-use number.", f"Form 4136 line {line} does not take a type-of-use number.")
             use_type = None
         elif use_type not in allowed_types:
-            raise ValueError(f"Form 4136 line {line} requires an allowed type-of-use number.")
+            raise refuse('Form 4136', 'see message', f"Form 4136 line {line} requires an allowed type-of-use number.", f"Form 4136 line {line} requires an allowed type-of-use number.")
         if line == "8f" and use_type != "9":
-            raise ValueError("Form 4136 line 8f is limited to type 9 foreign-trade aviation use.")
+            raise refuse('Form 4136', '8f', "Form 4136 line 8f is limited to type 9 foreign-trade aviation use.", "Form 4136 line 8f is limited to type 9 foreign-trade aviation use.")
         name, address, tin, sale_date = (row[k] for k in ("buyer_name", "buyer_address", "buyer_tin", "sale_date"))
         for label, value, limit in (("buyer name", name, 100), ("buyer address", address, 160)):
             if type(value) is not str or not value.strip() or len(value) > limit or not value.isprintable() or "|" in value:
-                raise ValueError(f"Enter a printable buyer {label} for each ultimate-vendor claim.")
+                raise refuse('Form 4136', 'n/a', f"Enter a printable buyer {label} for each ultimate-vendor claim.", f"Enter a printable buyer {label} for each ultimate-vendor claim.")
         if line in ("6a", "7a") and (type(tin) is not str or not re.fullmatch(r"[0-9]{9}", tin)):
-            raise ValueError(f"Form 4136 line {line} requires the government buyer's nine-digit TIN for its attached statement.")
+            raise refuse('Form 4136', 'see message', f"Form 4136 line {line} requires the government buyer's nine-digit TIN for its attached statement.", f"Form 4136 line {line} requires the government buyer's nine-digit TIN for its attached statement.")
         if line not in ("6a", "7a") and tin not in ("", None) and (
                 type(tin) is not str or not re.fullmatch(r"[0-9]{9}", tin)):
-            raise ValueError("Enter a nine-digit buyer TIN or leave it blank.")
+            raise refuse('Form 4136', 'n/a', "Enter a nine-digit buyer TIN or leave it blank.", "Enter a nine-digit buyer TIN or leave it blank.")
         try:
             parsed_date = date.fromisoformat(sale_date)
         except (TypeError, ValueError):
-            raise ValueError("Enter each ultimate-vendor sale date in YYYY-MM-DD format.") from None
+            raise refuse('Form 4136', 'n/a', "Enter each ultimate-vendor sale date in YYYY-MM-DD format.", "Enter each ultimate-vendor sale date in YYYY-MM-DD format.") from None
         if parsed_date.year != 2025:
-            raise ValueError("Form 4136 lines 6-8 include only sales made during 2025.")
+            raise refuse('Form 4136', '6', "Form 4136 lines 6-8 include only sales made during 2025.", "Form 4136 lines 6-8 include only sales made during 2025.")
         if row["supporting_document_reviewed"] is not True:
-            raise ValueError(f"Review the required buyer {document_kind} and sale eligibility for Form 4136 line {line}.")
+            raise refuse('Form 4136', 'see message', f"Review the required buyer {document_kind} and sale eligibility for Form 4136 line {line}.", f"Review the required buyer {document_kind} and sale eligibility for Form 4136 line {line}.")
         if line in ("6a", "7a"):
             statements.append(f"Activity {activity_index}; line {line}; buyer {name}; TIN {tin}; gallons {gallons}")
         elif line == "7b":
@@ -110,7 +111,7 @@ def compute(rows, activity_count, reviewed=False):
         if len(sale) == 1:
             continue
         if len(sale) != 2 or {item["line"] for item in sale} - {"8d", "8e", "8f"}:
-            raise ValueError("A sale reference can appear on multiple claim lines only for the additional line 8f LUST claim.")
+            raise refuse('Form 4136', '8f', "A sale reference can appear on multiple claim lines only for the additional line 8f LUST claim.", "A sale reference can appear on multiple claim lines only for the additional line 8f LUST claim.")
         lust = next((item for item in sale if item["line"] == "8f"), None)
         base = next((item for item in sale if item["line"] in ("8d", "8e")), None)
         if (lust is None or base is None or base["use_type"] != "9"
@@ -121,7 +122,7 @@ def compute(rows, activity_count, reviewed=False):
                 or lust["buyer_address"] != base["buyer_address"]
                 or lust["sale_date"] != base["sale_date"]
                 or lust["cost"] != base["cost"]):
-            raise ValueError("Line 8f gallons must match a same-sale, same-buyer type 9 line 8d or 8e claim.")
+            raise refuse('Form 4136', '8d', "Line 8f gallons must match a same-sale, same-buyer type 9 line 8d or 8e claim.", "Line 8f gallons must match a same-sale, same-buyer type 9 line 8d or 8e claim.")
 
     for record in validated:
         target = activity_claims[record["activity_index"] - 1]

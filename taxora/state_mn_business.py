@@ -11,6 +11,7 @@ from taxora._state_business import over, read, reviewed_only, share, times, tota
 from taxora.entry_state_tables import grid, record
 from taxora.release_scope import require_state_package
 from taxora.whole_dollars import ZERO, amount, signed
+from .diagnostics import refuse
 
 S = lambda a, z: [str(i) for i in range(a, z + 1)]
 _b = lambda text: tuple((k.strip(), f"Line {k.strip()}: {v.strip()}") for k, v in (x.split("=") for x in text.split(";")))
@@ -50,7 +51,7 @@ def minimum_fee(value):
 def _columns(label, entered, boxes, free):
     entered = entered or {}
     if set(entered) - {k for k, _ in boxes} or any(set(v) - set(COLUMNS) for v in entered.values()):
-        raise ValueError(f"Minnesota {label}: unknown line or column.")
+        raise refuse('State MN Business', 'n/a', f"Minnesota {label}: unknown line or column.", f"Minnesota {label}: unknown line or column.")
     get = lambda k, c: str(entered.get(k, {}).get(c) or "0")
     return {f"{k}_{c}": signed(get(k, c)) if k in free else amount("Minnesota", f"{label} line {k}", get(k, c)) for k, _ in boxes for c in COLUMNS}
 
@@ -62,7 +63,7 @@ def _balance(out, owed, paid, extras, first):
     net = out[owed] + total(out, extras) - out[paid]
     out[amount_due], out[overpaid] = max(net, ZERO), max(-net, ZERO)
     if out[credited] > out[overpaid]:
-        raise ValueError(f"Minnesota line {credited} cannot be more than the overpayment.")
+        raise refuse('State MN Business', 'see message', f"Minnesota line {credited} cannot be more than the overpayment.", f"Minnesota line {credited} cannot be more than the overpayment.")
     out[refund] = out[overpaid] - out[credited]
 
 
@@ -83,19 +84,19 @@ def compute_m4(*, income=None, factors=None, sales_everywhere="0", tax=None, div
     x = read("Minnesota", dividends, DIVIDENDS)
     x["4"], x["12"] = x["1"], total(x, S(5, 11))
     if x["12"] > x["4"]:
-        raise ValueError("Minnesota Schedule DIV: lines 5 to 11 cannot be more than the total dividends.")
+        raise refuse('State MN Business', '5', "Minnesota Schedule DIV: lines 5 to 11 cannot be more than the total dividends.", "Minnesota Schedule DIV: lines 5 to 11 cannot be more than the total dividends.")
     x["13"], x["16"] = x["4"] - x["12"], x["5"]
     x["15"], x["18"] = times(x["13"], "0.50"), times(x["16"], "0.40")
     x["19"] = x["15"] + x["18"]
     out = read("Minnesota", payments, PAYMENTS)
     if sum((a[f"6_{c}"] + a[f"7_{c}"] for c in used), ZERO) > a["8_a"]:
-        raise ValueError("Minnesota Form M4A line 8: the Minnesota sales of all corporations cannot be more than the total sales.")
+        raise refuse('State MN Business', '8', "Minnesota Form M4A line 8: the Minnesota sales of all corporations cannot be more than the total sales.", "Minnesota Form M4A line 8: the Minnesota sales of all corporations cannot be more than the total sales.")
     for c in used:
         k = lambda n: f"{n}_{c}"
         a[k("4")] = total(a, [k(n) for n in S(1, 3)])
         a[k("8")] = a[k("6")] + a[k("7")]
         if not a["8_a"] and i["9"]:
-            raise ValueError("Minnesota Form M4A line 8, column A: total sales are needed to apportion income.")
+            raise refuse('State MN Business', '8', "Minnesota Form M4A line 8, column A: total sales are needed to apportion income.", "Minnesota Form M4A line 8, column A: total sales are needed to apportion income.")
         a[k("9")] = t[k("2")] = share("Minnesota", "apportionment factor", a[k("8")], a["8_a"], 6) if a["8_a"] else ZERO
         a[k("11")] = total(a, [k(n) for n in ("4", "5", "8", "10")])
         a[k("12")] = t[k("16")] = minimum_fee(a[k("11")])
@@ -103,19 +104,19 @@ def compute_m4(*, income=None, factors=None, sales_everywhere="0", tax=None, div
         t[k("3")] = times(i["9"], t[k("2")])
         t[k("5")] = total(t, [k(n) for n in ("3", "4a", "4b")])
         if t[k("6")] > times(max(t[k("5")], ZERO), "0.70"):
-            raise ValueError("Minnesota Form M4T line 6: the net operating loss deduction is limited to 70% of line 5.")
+            raise refuse('State MN Business', '6', "Minnesota Form M4T line 6: the net operating loss deduction is limited to 70% of line 5.", "Minnesota Form M4T line 6: the net operating loss deduction is limited to 70% of line 5.")
         t[k("7")] = t[k("5")] - t[k("6")]
         t[k("8")] = times(x["19"], t[k("2")])
         t[k("9")] = t[k("7")] - t[k("8")]
         t[k("10")] = times(max(t[k("9")], ZERO), "0.098")
         t[k("12")] = t[k("10")] + t[k("11")]
         if t[k("14")] > t[k("10")] or t[k("13")] + t[k("14")] > t[k("12")]:
-            raise ValueError("Minnesota Form M4T: the research credit is limited to the regular tax, and lines 13 and 14 to line 12.")
+            raise refuse('State MN Business', '13', "Minnesota Form M4T: the research credit is limited to the regular tax, and lines 13 and 14 to line 12.", "Minnesota Form M4T: the research credit is limited to the regular tax, and lines 13 and 14 to line 12.")
         t[k("15")] = t[k("12")] - t[k("13")] - t[k("14")]
         t[k("17")] = t[k("15")] + t[k("16")]
         t[k("26")] = total(t, [k(n) for n in S(18, 25)])
         if t[k("26")] > t[k("17")]:
-            raise ValueError("Minnesota Form M4T line 26: credits cannot be more than the tax liability.")
+            raise refuse('State MN Business', '26', "Minnesota Form M4T line 26: credits cannot be more than the tax liability.", "Minnesota Form M4T line 26: credits cannot be more than the tax liability.")
         t[k("27")] = t[k("17")] - t[k("26")]
     t["28"] = out["1"] = total(t, ["27_" + c for c in used])
     out.update({"m4i": i, "m4a": a, "m4t": t})

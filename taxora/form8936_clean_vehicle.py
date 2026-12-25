@@ -16,6 +16,7 @@ Law note: this module reads the 2025 form as printed; it doesn't apply the post-
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 LIMITS = {"S": (150000, 75000), "MFS": (150000, 75000), "HOH": (225000, 112500), "MFJ": (300000, 150000),
@@ -25,7 +26,7 @@ LIMITS = {"S": (150000, 75000), "MFS": (150000, 75000), "HOH": (225000, 112500),
 def _a(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Form 8936 {label} cannot be negative.")
+        raise refuse('Form 8936', 'n/a', f"Form 8936 {label} cannot be negative.", f"Form 8936 {label} cannot be negative.")
     return m
 
 
@@ -34,11 +35,11 @@ def clean_vehicle(*, magi_2025, magi_2024, filing_status_2024, part2_credit="0",
                   part5_from_pass_through="0", reviewed):
     """magi_2025 and magi_2024: lists of five amounts (a through e) for lines 1 and 3."""
     if reviewed is not True:
-        raise ValueError("Form 8936 requires an explicitly reviewed input set.")
+        raise refuse('Form 8936', 'n/a', "Form 8936 requires an explicitly reviewed input set.", "Form 8936 requires an explicitly reviewed input set.")
     if filing_status_2024 not in LIMITS:
-        raise ValueError("Form 8936 2024 filing status must be one of " + ", ".join(sorted(LIMITS)) + ".")
+        raise refuse('Form 8936', 'n/a', "Form 8936 2024 filing status must be one of " + ", ".join(sorted(LIMITS)) + ".", "Form 8936 2024 filing status must be one of " + ", ".join(sorted(LIMITS)) + ".")
     if len(magi_2025) != 5 or len(magi_2024) != 5:
-        raise ValueError("Form 8936 lines 1a-1e and 3a-3e need five amounts each.")
+        raise refuse('Form 8936', '1a', "Form 8936 lines 1a-1e and 3a-3e need five amounts each.", "Form 8936 lines 1a-1e and 3a-3e need five amounts each.")
     l2 = sum((_a("line 1", x) for x in magi_2025), ZERO)
     l4 = sum((_a("line 3", x) for x in magi_2024), ZERO)
     test = min(l2, l4)

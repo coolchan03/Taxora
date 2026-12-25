@@ -1,9 +1,34 @@
 """Spreadsheet entry and the live preview for the web app: the desktop's taxora.entry_grids and taxora.preview, unchanged."""
 import base64
+import secrets
 
 from taxora import entry_grids, form_library, form_screens, preview
+from taxora.diagnostics import refuse
 from taxora_web import method
 from web_clients import _current, ws
+
+# One open grid per (client file, grid key): a fresh open_id starts a new revision line, and a write from an older
+# revision of the same open grid is refused, so out-of-order replies cannot overwrite newer rows.
+_OPEN = {}
+
+
+def _accept_rev(key, open_id, rev):
+    """Record revision `rev` of the open grid; refuse a write older than one already accepted, or from a closed open."""
+    if rev is None:
+        return
+    if not isinstance(rev, int) or isinstance(rev, bool) or rev < 0:
+        raise refuse("Spreadsheet entry", "Revision", "A grid revision must be a whole number of zero or more.",
+                     "Reload the form, then save it again.")
+    scope = (str(ws().store.path), key)
+    current = _OPEN.get(scope)
+    if open_id is not None and current is not None and current[0] != open_id:
+        raise refuse("Spreadsheet entry", "Revision", "This grid was reopened. Reload the form before saving it again.",
+                     "Reload the form before saving it again.")
+    if current is not None and rev < current[1]:
+        raise refuse("Spreadsheet entry", "Revision",
+                     "This grid was changed by a newer edit. Reopen the form before saving it again.",
+                     "Reopen the form before saving it again.")
+    _OPEN[scope] = (open_id if open_id is not None else (current[0] if current else None), rev)
 
 
 def _part(p):
@@ -34,14 +59,18 @@ def grid_open(key):
     _current()
     grid = entry_grids.GRIDS[key]
     result = ws().set_grid(key, ws().grid_rows(key))
+    open_id = secrets.token_hex(12)
+    _OPEN[(str(ws().store.path), key)] = (open_id, 0)
     return {"key": key, "title": grid.title, "item": grid.item, "items": grid.plural(2), "max": entry_grids.MAX_ROWS,
+            "open_id": open_id,
             "sections": [{"title": t, "parts": [_part(p) for p in parts]} for t, parts in grid.sections], **_state(key, result)}
 
 
 @method
-def grid_put(key, rows, save=False):
+def grid_put(key, rows, save=False, rev=None, open_id=None):
     """Take the rows into the open client and figure the return's lines; save=True also writes the encrypted file."""
     _current()
+    _accept_rev(key, open_id, rev)
     result = ws().set_grid(key, rows)
     if save:
         ws().save()

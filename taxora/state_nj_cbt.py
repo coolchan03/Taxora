@@ -20,6 +20,7 @@ from decimal import Decimal
 
 from taxora._state_lines import Sheet, ZERO, count, form_lines, nonneg, ratio, whole
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 RECEIPTS = ("1 Tangible personal property shipped to New Jersey; 2 Services received in New Jersey; 3 Rentals of property in New Jersey;"
             " 4 Royalties for use in New Jersey; 5 Other New Jersey receipts; 7 Total receipts everywhere")
@@ -76,7 +77,7 @@ def _factor(p, s, receipts):
     j.typed(receipts, _names(RECEIPTS), label="Schedule J line")
     j.total("6", "1:5")
     if j("7") <= 0 or j("6") > j("7"):
-        raise ValueError(f"{p} Schedule J needs total receipts, not below the New Jersey receipts.")
+        raise refuse('State NJ Cbt', 'n/a', f"{p} Schedule J needs total receipts, not below the New Jersey receipts.", f"{p} Schedule J needs total receipts, not below the New Jersey receipts.")
     j["j_8"] = ratio(j("6"), j("7"), 6)
     s.update(j)
     return j("8")
@@ -90,7 +91,7 @@ def _goods(p, s, goods, typed):
         g.total("8", "6 -7")
         s.update(g)
         if typed and typed != g("8"):
-            raise ValueError(f"{p} Schedule A line 2 must equal Schedule A-2 line 8.")
+            raise refuse('State NJ Cbt', '2', f"{p} Schedule A line 2 must equal Schedule A-2 line 8.", f"{p} Schedule A line 2 must equal Schedule A-2 line 8.")
         return g("8")
     return typed
 
@@ -110,16 +111,16 @@ def _minimum(table, receipts, large_group):
 
 def _start(p, months, reviewed):
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State NJ Cbt', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     m = count(p, "months in the tax period", months, 12)
     if not m:
-        raise ValueError(f"{p}: the tax period must have at least one month.")
+        raise refuse('State NJ Cbt', 'n/a', f"{p}: the tax period must have at least one month.", f"{p}: the tax period must have at least one month.")
     return m
 
 
 def _credits(p, s, line, tax, minimum, below):
     if s[line] > max(tax, minimum) or (max(tax, minimum) - s[line] < minimum and not below):
-        raise ValueError(f"{p}: tax credits cannot reduce the tax below the minimum tax unless a credit form allows it.")
+        raise refuse('State NJ Cbt', 'n/a', f"{p}: tax credits cannot reduce the tax below the minimum tax unless a credit form allows it.", f"{p}: tax credits cannot reduce the tax below the minimum tax unless a credit form allows it.")
     return max(tax, minimum) - s[line]
 
 
@@ -127,14 +128,15 @@ def _balance(p, s, own, other, paid, next_year, group):
     """Lines 13 to 17 from the corporation's own tax, the other amounts due and the net payments."""
     n = lambda label, v: nonneg(p, label, v)
     if own < paid < own + other:
-        raise ValueError(f"{p}: the payments are more than the corporation's tax but do not cover the other amounts due; the form does not say"
+        raise refuse('State NJ Cbt', 'n/a', f"{p}: the payments are more than the corporation's tax but do not cover the other amounts due; the form does not say"
+                         " how the excess is used.", f"{p}: the payments are more than the corporation's tax but do not cover the other amounts due; the form does not say"
                          " how the excess is used.")
     s["13"] = max(own - paid, ZERO) + (other if paid <= own else ZERO)
     s["14"] = max(paid - own - other, ZERO)
     s["16"], s["17"] = n("line 16", next_year), n("line 17", group)
     s["15"] = s["14"] - s["16"] - s["17"]
     if s["15"] < 0:
-        raise ValueError(f"{p}: lines 16 and 17 cannot be more than line 14.")
+        raise refuse('State NJ Cbt', '16', f"{p}: lines 16 and 17 cannot be more than line 14.", f"{p}: lines 16 and 17 cannot be more than line 14.")
 
 
 def compute_cbt100(*, kind="other", months=12, income=None, goods=None, changes=None, dividends=None, receipts=None, losses=None,
@@ -145,7 +147,7 @@ def compute_cbt100(*, kind="other", months=12, income=None, goods=None, changes=
     p = "New Jersey CBT-100"
     m = _start(p, months, reviewed)
     if kind not in KINDS:
-        raise ValueError(f"{p}: the type of corporation must be one of " + ", ".join(KINDS) + ".")
+        raise refuse('State NJ Cbt', 'n/a', f"{p}: the type of corporation must be one of " + ", ".join(KINDS) + ".", f"{p}: the type of corporation must be one of " + ", ".join(KINDS) + ".")
     n = lambda label, v: nonneg(p, label, v)
     s = {}
     a = Sheet(p, "a_")
@@ -161,7 +163,7 @@ def compute_cbt100(*, kind="other", months=12, income=None, goods=None, changes=
         r.typed(dividends, "1 2 4 5", label="Schedule R line")
         r.total("3", "1 -2")
         if r("4") + r("5") > r("3"):
-            raise ValueError(f"{p} Schedule R lines 4 and 5 cannot be more than line 3.")
+            raise refuse('State NJ Cbt', '4', f"{p} Schedule R lines 4 and 5 cannot be more than line 3.", f"{p} Schedule R lines 4 and 5 cannot be more than line 3.")
         r["r_6"] = whole(r("5") / 2)
         r.total("7", "4 6")
         r["r_8"] = whole(r("3") * Decimal("0.05"))
@@ -177,13 +179,13 @@ def compute_cbt100(*, kind="other", months=12, income=None, goods=None, changes=
     f = Sheet(p, "l_")
     if losses:
         if b("19") <= 0:
-            raise ValueError(f"{p}: Form 500 is completed only when Schedule A Part II line 19 is positive.")
+            raise refuse('State NJ Cbt', '19', f"{p}: Form 500 is completed only when Schedule A Part II line 19 is positive.", f"{p}: Form 500 is completed only when Schedule A Part II line 19 is positive.")
         f.typed(losses, _names(LOSSES), label="Form 500 line")
         f.total("a5", "a1 -a2 -a3 -a4", 0)
         f["l_a7"] = min(f("a5"), b("19"))
         f.total("b6", "b2 -b3 -b4 -b5", 0)
         if f("b11") > f("b6"):
-            raise ValueError(f"{p} Form 500 line B11 cannot be more than line B6.")
+            raise refuse('State NJ Cbt', 'n/a', f"{p} Form 500 line B11 cannot be more than line B6.", f"{p} Form 500 line B11 cannot be more than line B6.")
         f["l_b9"] = b("19") - f("a7")
         f.total("b10", "b6 -b11")
         f.total("b12", "b9 -b10", 0)
@@ -209,7 +211,7 @@ def compute_cbt100(*, kind="other", months=12, income=None, goods=None, changes=
     s["5"] = whole(net * Decimal("0.025")) if net > 10000000 and not public_utility else ZERO
     s["6"] = s["4"] + s["5"]
     if half_payment and s["6"] > 1500:
-        raise ValueError(f"{p} line 7 applies only if line 6 is $1,500 or less.")
+        raise refuse('State NJ Cbt', '7', f"{p} line 7 applies only if line 6 is $1,500 or less.", f"{p} line 7 applies only if line 6 is $1,500 or less.")
     s["7"] = whole(s["6"] / 2) if half_payment else ZERO
     s["8"] = n("line 8", professional_fees)
     s["9"] = s["6"] + s["7"] + s["8"]
@@ -245,7 +247,7 @@ def compute_cbt100s(*, months=12, s_income=None, goods=None, s_changes=None, rec
     a.total("22c", "22a -22b")
     a.total("29", "21 22c 23a 23b 23c 23d 23e 24 25 -26 -27 -28")
     if a("30") > whole(max(a("29"), ZERO) * Decimal("0.1")):
-        raise ValueError(f"{p} Schedule A line 30 is limited to 10% of line 29.")
+        raise refuse('State NJ Cbt', '30', f"{p} Schedule A line 30 is limited to 10% of line 29.", f"{p} Schedule A line 30 is limited to 10% of line 29.")
     a.total("31", "29 -30")
     a["a_32"] = a("31")
     a.typed(s_changes, _names(S_CHANGES).replace("38b", ""), "38b", label="Schedule A line")
@@ -253,7 +255,7 @@ def compute_cbt100s(*, months=12, s_income=None, goods=None, s_changes=None, rec
     a["a_40"] = factor = _factor(p, s, receipts)
     a["a_41"] = whole(a("39") * factor)
     if a("42") > max(a("41"), ZERO):
-        raise ValueError(f"{p} Schedule A line 42 cannot be more than line 41.")
+        raise refuse('State NJ Cbt', '42', f"{p} Schedule A line 42 cannot be more than line 41.", f"{p} Schedule A line 42 cannot be more than line 41.")
     a["a_43"] = max(a("41") - a("42"), ZERO)
     s.update(a)
     b = Sheet(p, "b_")
@@ -261,7 +263,7 @@ def compute_cbt100s(*, months=12, s_income=None, goods=None, s_changes=None, rec
     b["b_2"], b["b_3"] = factor, whole(b("1") * factor)
     b["b_4"] = n("Schedule A Part II line 4", loss_deduction)
     if b("4") > max(b("3"), ZERO):
-        raise ValueError(f"{p} Schedule A Part II line 4 cannot be more than line 3.")
+        raise refuse('State NJ Cbt', '4', f"{p} Schedule A Part II line 4 cannot be more than line 3.", f"{p} Schedule A Part II line 4 cannot be more than line 3.")
     b.total("5", "3 -4")
     s.update(b)
     extra = n("Schedule O Part III line 31", nonoperational_income)
@@ -270,14 +272,14 @@ def compute_cbt100s(*, months=12, s_income=None, goods=None, s_changes=None, rec
     s["2b"] = _minimum((375, 562, 750, 1125, 1500), s["j_6"], large_group)
     groups = count(p, "entities in the return", entities)
     if not groups or (groups == 1) != (n("QSSS minimum tax", qsss_minimum_tax) == 0):
-        raise ValueError(f"{p}: a return with qualified subchapter S subsidiaries needs their number and the minimum tax from Schedule Q line 1.")
+        raise refuse('State NJ Cbt', '1', f"{p}: a return with qualified subchapter S subsidiaries needs their number and the minimum tax from Schedule Q line 1.", f"{p}: a return with qualified subchapter S subsidiaries needs their number and the minimum tax from Schedule Q line 1.")
     if groups > 1:
         s["2b"] = n("QSSS minimum tax", qsss_minimum_tax)
     s["3"] = n("line 3", credits)
     s["4"] = _credits(p, s, "3", s["2a"], s["2b"], credits_below_minimum)
     s["5a"] = Decimal(1500 * groups)
     if half_payment and s["4"] > s["5a"]:
-        raise ValueError(f"{p} line 5b applies only if line 4 is not more than line 5a.")
+        raise refuse('State NJ Cbt', '5b', f"{p} line 5b applies only if line 4 is not more than line 5a.", f"{p} line 5b applies only if line 4 is not more than line 5a.")
     s["5b"] = whole(s["4"] / 2) if half_payment else ZERO
     s["6"] = n("line 6", professional_fees)
     s["7"] = s["4"] + s["5b"] + s["6"]
@@ -290,7 +292,7 @@ def compute_cbt100s(*, months=12, s_income=None, goods=None, s_changes=None, rec
     s["11a"] = whole(s["10"] * Decimal("0.1075"))
     s["11b"] = n("line 11b", entity_tax_credit)
     if s["11b"] > s["11a"]:
-        raise ValueError(f"{p} line 11b cannot be more than line 11a.")
+        raise refuse('State NJ Cbt', '11b', f"{p} line 11b cannot be more than line 11a.", f"{p} line 11b cannot be more than line 11a.")
     s["11c"] = s["11a"] - s["11b"]
     s["12"] = n("line 12", penalty_interest)
     _balance(p, s, s["7"], s["11c"] + s["12"], s["8f"], credit_to_2026, credit_to_group)

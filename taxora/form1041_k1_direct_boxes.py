@@ -22,6 +22,7 @@ from decimal import Decimal
 
 from taxora.form1041_k1_coded_boxes import coded_boxes
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 BOX11_CODES = ("A", "B", "C", "D", "E", "F")
@@ -29,19 +30,20 @@ BOX11_CODES = ("A", "B", "C", "D", "E", "F")
 
 def _amt(label, value):
     if value is None:
-        raise ValueError(f"Missing Schedule K-1 (Form 1041) entry: {label}.")
+        raise refuse('Form 1041', 'n/a', f"Missing Schedule K-1 (Form 1041) entry: {label}.", f"Missing Schedule K-1 (Form 1041) entry: {label}.")
     amount = money(value if isinstance(value, str) else str(value))
     if amount < ZERO:
-        raise ValueError(f"Schedule K-1 (Form 1041) {label} can't be negative.")
+        raise refuse('Form 1041', 'n/a', f"Schedule K-1 (Form 1041) {label} can't be negative.", f"Schedule K-1 (Form 1041) {label} can't be negative.")
     return amount
 
 
 def _tie(label, by_beneficiary, total):
     if not by_beneficiary:
-        raise ValueError(f"Schedule K-1 {label} needs beneficiary amounts; enter 0.00 for each.")
+        raise refuse('Form 1041', 'n/a', f"Schedule K-1 {label} needs beneficiary amounts; enter 0.00 for each.", f"Schedule K-1 {label} needs beneficiary amounts; enter 0.00 for each.")
     amounts = {b: _amt(f"{label} for {b}", a) for b, a in by_beneficiary.items()}
     if sum(amounts.values(), ZERO) != _amt(f"{label} total", total):
-        raise ValueError(f"Schedule K-1 {label}: beneficiary amounts must add up to the trust's "
+        raise refuse('Form 1041', 'n/a', f"Schedule K-1 {label}: beneficiary amounts must add up to the trust's "
+                         "total for the box.", f"Schedule K-1 {label}: beneficiary amounts must add up to the trust's "
                          "total for the box.")
     return amounts
 
@@ -61,50 +63,50 @@ def direct_boxes(*, box9_total=None, box9_by_beneficiary=None, box10_total, box1
     box 9 codes; if both are given they must agree.
     """
     if reviewed is not True:
-        raise ValueError("Schedule K-1 (Form 1041) boxes 9-11 require an explicitly reviewed input set.")
+        raise refuse('Form 1041', 'n/a', "Schedule K-1 (Form 1041) boxes 9-11 require an explicitly reviewed input set.", "Schedule K-1 (Form 1041) boxes 9-11 require an explicitly reviewed input set.")
     coded = None
     if coded_totals is not None or coded_by_beneficiary is not None:
         if coded_totals is None or coded_by_beneficiary is None:
-            raise ValueError("Coded boxes need both totals and beneficiary amounts.")
+            raise refuse('Form 1041', 'n/a', "Coded boxes need both totals and beneficiary amounts.", "Coded boxes need both totals and beneficiary amounts.")
         coded = coded_boxes(totals=coded_totals, by_beneficiary=coded_by_beneficiary,
                             reviewed=reviewed, box9_activity_statement=box9_activity_statement)
     elif box9_activity_statement is not None:
-        raise ValueError("Box 9 activity statement rows need coded box 9 detail.")
+        raise refuse('Form 1041', 'n/a', "Box 9 activity statement rows need coded box 9 detail.", "Box 9 activity statement rows need coded box 9 detail.")
     box9_from_codes = None
     if coded is not None:
         if any("9" in boxes for boxes in coded.values()):
             box9_from_codes = {b: sum(boxes.get("9", {}).values(), ZERO) for b, boxes in coded.items()}
     if box9_total is None and box9_by_beneficiary is None:
         if box9_from_codes is None:
-            raise ValueError("Schedule K-1 box 9 needs a total and beneficiary amounts.")
+            raise refuse('Form 1041', 'n/a', "Schedule K-1 box 9 needs a total and beneficiary amounts.", "Schedule K-1 box 9 needs a total and beneficiary amounts.")
         box9_total = sum(box9_from_codes.values(), ZERO)
         box9_by_beneficiary = box9_from_codes
     elif box9_total is None or box9_by_beneficiary is None:
-        raise ValueError("Schedule K-1 box 9 needs both its total and beneficiary amounts.")
+        raise refuse('Form 1041', 'n/a', "Schedule K-1 box 9 needs both its total and beneficiary amounts.", "Schedule K-1 box 9 needs both its total and beneficiary amounts.")
     b9 = _tie("box 9", box9_by_beneficiary, box9_total)
     if coded is not None and set(coded) != set(b9):
-        raise ValueError("Coded boxes must list the same beneficiaries as boxes 9 and 10.")
+        raise refuse('Form 1041', 'n/a', "Coded boxes must list the same beneficiaries as boxes 9 and 10.", "Coded boxes must list the same beneficiaries as boxes 9 and 10.")
     if box9_from_codes is not None:
         if set(box9_from_codes) != set(b9) or any(box9_from_codes[b] != b9[b] for b in b9):
-            raise ValueError("Box 9 single amounts must equal the sum of box 9 code detail for each beneficiary.")
+            raise refuse('Form 1041', 'n/a', "Box 9 single amounts must equal the sum of box 9 code detail for each beneficiary.", "Box 9 single amounts must equal the sum of box 9 code detail for each beneficiary.")
     b10 = _tie("box 10", box10_by_beneficiary, box10_total)
     if set(b9) != set(b10):
-        raise ValueError("Boxes 9 and 10 must list the same beneficiaries.")
+        raise refuse('Form 1041', 'n/a', "Boxes 9 and 10 must list the same beneficiaries.", "Boxes 9 and 10 must list the same beneficiaries.")
     out = {b: {"9": b9[b], "10": b10[b], "11": {}} for b in b9}
 
     box11_totals = box11_totals or {}
     box11_by_beneficiary = box11_by_beneficiary or {}
     if box11_totals or box11_by_beneficiary:
         if final_year is not True:
-            raise ValueError("Box 11 final-year amounts need item E (final Form 1041) checked.")
+            raise refuse('Form 1041', 'n/a', "Box 11 final-year amounts need item E (final Form 1041) checked.", "Box 11 final-year amounts need item E (final Form 1041) checked.")
     for code in set(box11_totals) | set(box11_by_beneficiary):
         if code not in BOX11_CODES:
-            raise ValueError(f"Schedule K-1 box 11 code {code} isn't built here; refused.")
+            raise refuse('Form 1041', 'n/a', f"Schedule K-1 box 11 code {code} isn't built here; refused.", f"Schedule K-1 box 11 code {code} isn't built here; refused.")
         if code not in box11_totals or code not in box11_by_beneficiary:
-            raise ValueError(f"Box 11 code {code} needs both its total and beneficiary amounts.")
+            raise refuse('Form 1041', 'n/a', f"Box 11 code {code} needs both its total and beneficiary amounts.", f"Box 11 code {code} needs both its total and beneficiary amounts.")
         per = _tie(f"box 11 code {code}", box11_by_beneficiary[code], box11_totals[code])
         if set(per) != set(out):
-            raise ValueError(f"Box 11 code {code} must list every beneficiary in boxes 9 and 10.")
+            raise refuse('Form 1041', 'n/a', f"Box 11 code {code} must list every beneficiary in boxes 9 and 10.", f"Box 11 code {code} must list every beneficiary in boxes 9 and 10.")
         for b, amount in per.items():
             out[b]["11"][code] = amount
     if coded is not None:

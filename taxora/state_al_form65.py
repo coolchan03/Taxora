@@ -16,6 +16,7 @@ from decimal import Decimal
 
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 
@@ -23,7 +24,7 @@ ZERO = Decimal("0.00")
 def _a(label, v, signed=False):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0 and not signed:
-        raise ValueError(f"Alabama Form 65 {label} cannot be negative.")
+        raise refuse('State AL Form65', 'n/a', f"Alabama Form 65 {label} cannot be negative.", f"Alabama Form 65 {label} cannot be negative.")
     return m
 
 
@@ -33,23 +34,23 @@ def form65(*, gross_receipts, returns_allowances, cost_of_goods_sold, other_part
     """deductions_9_15: seven amounts (lines 9-15); deductions_17_21: five amounts (lines 17-21)."""
     require_state_package("AL")
     if reviewed is not True:
-        raise ValueError("Alabama Form 65 requires an explicitly reviewed input set.")
+        raise refuse('State AL Form65', 'n/a', "Alabama Form 65 requires an explicitly reviewed input set.", "Alabama Form 65 requires an explicitly reviewed input set.")
     if len(deductions_9_15) != 7 or len(deductions_17_21) != 5:
-        raise ValueError("Alabama Form 65 needs seven amounts for lines 9-15 and five for lines 17-21.")
+        raise refuse('State AL Form65', '9', "Alabama Form 65 needs seven amounts for lines 9-15 and five for lines 17-21.", "Alabama Form 65 needs seven amounts for lines 9-15 and five for lines 17-21.")
     l1c = _a("line 1a", gross_receipts) - _a("line 1b", returns_allowances)
     l3 = l1c - _a("line 2", cost_of_goods_sold)
     l8 = l3 + sum((_a(n, v, True) for n, v in (("line 4", other_partnerships_income), ("line 5", farm_profit),
                                                 ("line 6", form4797_gain), ("line 7", other_income))), ZERO)
     l16 = _a("line 16a", depreciation_16a) - _a("line 16b", depreciation_16b)
     if l16 < 0:
-        raise ValueError("Alabama Form 65 line 16b can't exceed line 16a.")
+        raise refuse('State AL Form65', '16b', "Alabama Form 65 line 16b can't exceed line 16a.", "Alabama Form 65 line 16b can't exceed line 16a.")
     l22 = sum((_a("deduction", x) for x in deductions_9_15), ZERO) + l16 + sum((_a("deduction", x) for x in deductions_17_21), ZERO)
     l23 = l8 - l22
     l25 = l23 + _a("line 24", schedule_a_line11, True)
     l27 = l25 + _a("line 26", nonbusiness_everywhere, True)
     f = Decimal(str(apportionment_factor))
     if not (Decimal(0) <= f <= Decimal(1)):
-        raise ValueError("Alabama Form 65 apportionment factor must be between 0 and 1.")
+        raise refuse('State AL Form65', 'n/a', "Alabama Form 65 apportionment factor must be between 0 and 1.", "Alabama Form 65 apportionment factor must be between 0 and 1.")
     l29 = (l27 * f).quantize(Decimal("0.01"), rounding="ROUND_HALF_UP")
     l32 = l29 + _a("line 30", nonbusiness_alabama, True) + _a("line 31", health_insurance_deduction, True)
     return {"line1c": l1c, "line3": l3, "line8": l8, "line16": l16, "line22": l22, "line23": l23, "line25": l25, "line27": l27,

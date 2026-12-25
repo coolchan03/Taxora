@@ -8,6 +8,7 @@ from decimal import Decimal
 
 from taxora.diagnostics import Target, make
 from taxora.money import money
+from .diagnostics import refuse
 
 
 @dataclass(frozen=True)
@@ -22,11 +23,11 @@ class BalanceResult:
 
 def _amounts(accounts: dict) -> dict:
     if not isinstance(accounts, dict):
-        raise ValueError("Accounts must be a mapping of account name to amount.")
+        raise refuse('Balance Check', 'n/a', "Accounts must be a mapping of account name to amount.", "Accounts must be a mapping of account name to amount.")
     out = {}
     for name, value in accounts.items():
         if value is None:
-            raise ValueError(f"Missing amount for {name!r}.")
+            raise refuse('Balance Check', 'n/a', f"Missing amount for {name!r}.", f"Missing amount for {name!r}.")
         out[name] = money(value)
     return out
 

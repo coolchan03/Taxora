@@ -45,14 +45,17 @@ Every state package is switched off and no line rules have had a second review.
   8611, 8859, 8889, 8993, 8995-A Schedules A and D, 8825 Schedule A, 1120 Schedule N, 1120-S Schedule D, 1120-X).
 - Calculations for Schedules H, J, R, the 1040-ES worksheet, Forms 1045 and 1139.
 - Print maps for 1065-X, 1045, 1139, 4136, 8810, 1118.
-- Spreadsheet entry: use W-2 box 12, state and local boxes; calculate K-1 and rental loss limits; real property,
-  disposals and section 179 in depreciation.
+- Spreadsheet entry: W-2 box 12 codes A/B/M/N/K, excess Social Security, prior depreciation and reviewed disposals are wired.
+  Open: state and local boxes, rental and K-1 passive loss limits, ADS, mid-month real property, listed-property
+  limits and the section 179 Part I limit.
 - Forms 8867, 5472, 8858, 8938 use 2026 copies, by your direction, until 2025 revisions exist.
 - Historical rule years still need checking against each year's official forms.
 
 ## 4. Federal 2026
 
-- Schedule 2 and 3 entries are refused, so those taxes and credits do not reach Form 1040.
+- Final 2026 Schedule 2/3 form faces are wired for the supported lines (`YEAR_2026_STATUS.md` Batch 5); other Schedule 2/3
+  lines refuse. Final 2026 Form 1040 instructions and the 2026 business forms (`1120`, `4562`, `4797`, `8949`, `8995-A`,
+  Schedule A) are still 2025 on irs.gov, so those chains stay blocked.
 - New calculators do not flow into the return.
 - Screens and print maps for most 2026 forms; saving 2026 screen entries; 2026 screens in the main window.
 - Forms 8993, 8962, 3468, 3800; business returns beyond page 1; niche and state returns.
@@ -69,7 +72,9 @@ Every state package is switched off and no line rules have had a second review.
 ## 6. Web and Android
 
 - Not full parity with Windows (`docs/WEB_AND_ANDROID.md`).
-- Android is debug-signed: each update means uninstalling, which deletes on-phone clients.
+- Android release signing uses the owner's keystore when the repository secrets exist; without them the APK is
+  debug-signed and cannot update in place. A CI in-place 10009 to 10010 upgrade test exists but was not run here.
+  Owner secrets and a real-device check are still open.
 
 ## AI intake
 

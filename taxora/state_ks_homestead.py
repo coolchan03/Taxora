@@ -8,6 +8,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import sheet, total
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ENTRY_CHOICES = {"qualification": ("none", "age", "disabled_or_blind", "child_under_18", "surviving_spouse")}
 # Percent by household income: up to 6,000 dollars 100 percent, then one step for each 1,000 dollars, and 5 percent up to 43,389.
@@ -29,18 +30,18 @@ def refund_percent(income):
 
 def _check(form, qualification, allowed, full_year_kansas_homeowner, other_refund_claimed, died_in_2025):
     if other_refund_claimed:
-        raise ValueError(f"{form}: only one of K-40H, K-40PT and K-40SVR may be claimed for 2025.")
+        raise refuse('State KS Homestead', 'n/a', f"{form}: only one of K-40H, K-40PT and K-40SVR may be claimed for 2025.", f"{form}: only one of K-40H, K-40PT and K-40SVR may be claimed for 2025.")
     if died_in_2025:
-        raise ValueError(f"{form}: a claim for a person who died in 2025 is prorated by the booklet's decedent worksheet, which is not supported.")
+        raise refuse('State KS Homestead', 'n/a', f"{form}: a claim for a person who died in 2025 is prorated by the booklet's decedent worksheet, which is not supported.", f"{form}: a claim for a person who died in 2025 is prorated by the booklet's decedent worksheet, which is not supported.")
     if qualification not in allowed or not full_year_kansas_homeowner:
-        raise ValueError(f"{form}: the claimant must own the home, live in Kansas all year and qualify by {', '.join(allowed)}.")
+        raise refuse('State KS Homestead', 'n/a', f"{form}: the claimant must own the home, live in Kansas all year and qualify by {', '.join(allowed)}.", f"{form}: the claimant must own the home, live in Kansas all year and qualify by {', '.join(allowed)}.")
 
 
 def _income(l, form, limit):
     l["4"] = l["4a"] + l["4b"]
     l["10"] = total(l, "4", "5", "6", "7", "8", "9")
     if l["10"] > limit:
-        raise ValueError(f"{form} line 10: household income over {limit:,} does not qualify for this refund.")
+        raise refuse('State KS Homestead', '10', f"{form} line 10: household income over {limit:,} does not qualify for this refund.", f"{form} line 10: household income over {limit:,} does not qualify for this refund.")
 
 
 @sheet("KS", "K-40H", _INCOME + "12 general property tax" + _EXCLUDED, qualification="none", full_year_kansas_homeowner=False, other_refund_claimed=False,
@@ -54,7 +55,7 @@ def compute_k40h(l, qualification, full_year_kansas_homeowner, other_refund_clai
     except ArithmeticError:
         business = Decimal(-1)
     if not business.is_finite() or not 0 <= business <= 100:
-        raise ValueError(f"{form} line 11: enter the rental or business percent as a number from 0 to 100.")
+        raise refuse('State KS Homestead', '11', f"{form} line 11: enter the rental or business percent as a number from 0 to 100.", f"{form} line 11: enter the rental or business percent as a number from 0 to 100.")
     l["6"] = whole(l["6a"] / 2)
     _income(l, form, 43389)
     l["11"] = business
@@ -85,12 +86,12 @@ def compute_k40svr(l, qualification, base_year, full_year_kansas_homeowner, othe
     form = "K-40SVR"
     _check(form, qualification, ("age", "disabled_or_blind", "surviving_spouse"), full_year_kansas_homeowner, other_refund_claimed, died_in_2025)
     if str(base_year) not in ("2021", "2022", "2023", "2024"):
-        raise ValueError(f"{form} line 8a: the base year is from 2021 to 2024.")
+        raise refuse('State KS Homestead', '8a', f"{form} line 8a: the base year is from 2021 to 2024.", f"{form} line 8a: the base year is from 2021 to 2024.")
     if l["8b"] > 350000:
-        raise ValueError(f"{form} line 8b: a home valued over 350,000 in the base year does not qualify.")
+        raise refuse('State KS Homestead', '8b', f"{form} line 8b: a home valued over 350,000 in the base year does not qualify.", f"{form} line 8b: a home valued over 350,000 in the base year does not qualify.")
     l["6"] = max(ZERO, l["4"] + l["5"])
     if l["6"] > 58041:
-        raise ValueError(f"{form} line 6: household income over 58,041 does not qualify for this refund.")
+        raise refuse('State KS Homestead', '6', f"{form} line 6: household income over 58,041 does not qualify for this refund.", f"{form} line 6: household income over 58,041 does not qualify for this refund.")
     l["8a"] = Decimal(base_year)
     l["9"] = max(ZERO, l["7"] - l["8c"])
 
@@ -104,16 +105,16 @@ def compute_k210(l, farmer_or_fisher, uses_annualized_income, paid_an_installmen
     require_state_package("KS")
     form = "Schedule K-210"
     if paid_an_installment_late:
-        raise ValueError(f"{form}: an installment paid late needs its own day count, which is not supported. Complete the schedule by hand.")
+        raise refuse('State KS Homestead', 'n/a', f"{form}: an installment paid late needs its own day count, which is not supported. Complete the schedule by hand.", f"{form}: an installment paid late needs its own day count, which is not supported. Complete the schedule by hand.")
     if farmer_or_fisher and uses_annualized_income:
-        raise ValueError(f"{form} line 10b: the annualized exception of farmers and fishers is not supported.")
+        raise refuse('State KS Homestead', '10b', f"{form} line 10b: the annualized exception of farmers and fishers is not supported.", f"{form} line 10b: the annualized exception of farmers and fishers is not supported.")
     if not str(days_from_january_15).isdigit() or int(days_from_january_15) > 90:
-        raise ValueError(f"{form} line 14: enter the days from January 15 to the payment date, at most 90 (April 15).")
+        raise refuse('State KS Homestead', '14', f"{form} line 14: enter the days from January 15 to the payment date, at most 90 (April 15).", f"{form} line 14: enter the days from January 15 to the payment date, at most 90 (April 15).")
     if not l["6a"] <= l["6b"] <= l["6c"] <= l["6d"]:
-        raise ValueError(f"{form} line 6: enter the running total, so each column is at least the one before.")
+        raise refuse('State KS Homestead', '6', f"{form} line 6: enter the running total, so each column is at least the one before.", f"{form} line 6: enter the running total, so each column is at least the one before.")
     annual = [l.pop(f"t{i}") for i in range(1, 5)]
     if any(annual) and not uses_annualized_income:
-        raise ValueError(f"{form} line 10a: turn on uses annualized income, or clear the annualized tax.")
+        raise refuse('State KS Homestead', '10a', f"{form} line 10a: turn on uses annualized income, or clear the annualized tax.", f"{form} line 10a: turn on uses annualized income, or clear the annualized tax.")
     credit = l.pop("7")
     l["2"] = whole(l["1"] * (Decimal(2) / 3 if farmer_or_fisher else Decimal("0.9")))
     base = min(l["2"], l["3"])

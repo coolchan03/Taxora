@@ -23,6 +23,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ZERO = Decimal(0)
 RATE = Decimal("0.0307")
@@ -41,7 +42,7 @@ def _m(v):
 def _a(label, v):
     m = _m(v)
     if m < 0:
-        raise ValueError(f"Pennsylvania PA-40 {label} cannot be negative.")
+        raise refuse('State PA Pa40', 'n/a', f"Pennsylvania PA-40 {label} cannot be negative.", f"Pennsylvania PA-40 {label} cannot be negative.")
     return m
 
 
@@ -52,15 +53,16 @@ def schedule_sp(*, eligibility_income, tax_line_12, resident_credit_line_22="0",
                 claimed_as_dependent=False, reviewed=False):
     require_state_package("PA")
     if not reviewed:
-        raise ValueError("Pennsylvania Schedule SP input must be reviewed.")
+        raise refuse('State PA Pa40', 'n/a', "Pennsylvania Schedule SP input must be reviewed.", "Pennsylvania Schedule SP input must be reviewed.")
     if claimed_as_dependent:
-        raise ValueError("Pennsylvania Schedule SP is not allowed to a dependent on another person's federal return "
+        raise refuse('State PA Pa40', 'n/a', "Pennsylvania Schedule SP is not allowed to a dependent on another person's federal return "
+                         "(the dependent-child exception is not built).", "Pennsylvania Schedule SP is not allowed to a dependent on another person's federal return "
                          "(the dependent-child exception is not built).")
     if type(dependent_children) is not int or not 0 <= dependent_children <= 9:
-        raise ValueError("Pennsylvania Schedule SP supports 0 to 9 dependent children.")
+        raise refuse('State PA Pa40', 'n/a', "Pennsylvania Schedule SP supports 0 to 9 dependent children.", "Pennsylvania Schedule SP supports 0 to 9 dependent children.")
     unknown = sorted(set(eligibility_income) - {str(n) for n in range(1, 11)})
     if unknown:
-        raise ValueError(f"Pennsylvania Schedule SP has no eligibility income line {', '.join(unknown)}.")
+        raise refuse('State PA Pa40', 'see message', f"Pennsylvania Schedule SP has no eligibility income line {', '.join(unknown)}.", f"Pennsylvania Schedule SP has no eligibility income line {', '.join(unknown)}.")
     l = {k: _a(f"Schedule SP line {k}", v) for k, v in eligibility_income.items()}
     l["11"] = sum(l.values(), ZERO)
     l["12"] = _a("Schedule SP line 12", tax_line_12)
@@ -82,29 +84,31 @@ def compute_pa40(*, taxpayer, spouse=None, joint=False, deductions="0", withhold
     """`taxpayer`/`spouse` map class lines '1a'-'8' to each person's PA amounts. `allocation` maps lines '30'-'36'."""
     require_state_package("PA")
     if not reviewed:
-        raise ValueError("Pennsylvania PA-40 input must be reviewed.")
+        raise refuse('State PA Pa40', 'n/a', "Pennsylvania PA-40 input must be reviewed.", "Pennsylvania PA-40 input must be reviewed.")
     if part_year_or_nonresident:
-        raise ValueError("Pennsylvania PA-40 part-year and nonresident returns need residency='part_year' or "
+        raise refuse('State PA Pa40', 'n/a', "Pennsylvania PA-40 part-year and nonresident returns need residency='part_year' or "
+                         "'nonresident' and PA-taxable class amounts.", "Pennsylvania PA-40 part-year and nonresident returns need residency='part_year' or "
                          "'nonresident' and PA-taxable class amounts.")
     if residency not in RESIDENCY:
-        raise ValueError("Pennsylvania PA-40 residency must be one of " + ", ".join(RESIDENCY) + ".")
+        raise refuse('State PA Pa40', 'n/a', "Pennsylvania PA-40 residency must be one of " + ", ".join(RESIDENCY) + ".", "Pennsylvania PA-40 residency must be one of " + ", ".join(RESIDENCY) + ".")
     if residency != "resident" and not pa_source_amounts_confirmed:
-        raise ValueError("Pennsylvania PA-40 part-year and nonresident class amounts must be confirmed as only "
+        raise refuse('State PA Pa40', 'n/a', "Pennsylvania PA-40 part-year and nonresident class amounts must be confirmed as only "
+                         "PA-taxable amounts.", "Pennsylvania PA-40 part-year and nonresident class amounts must be confirmed as only "
                          "PA-taxable amounts.")
     if spouse is not None and not joint:
-        raise ValueError("Pennsylvania PA-40 spouse income belongs on a joint return only.")
+        raise refuse('State PA Pa40', 'n/a', "Pennsylvania PA-40 spouse income belongs on a joint return only.", "Pennsylvania PA-40 spouse income belongs on a joint return only.")
     if use_tax is None:
-        raise ValueError("Pennsylvania PA-40 line 25 use tax must be entered (enter 0 when none is owed).")
+        raise refuse('State PA Pa40', '25', "Pennsylvania PA-40 line 25 use tax must be entered (enter 0 when none is owed).", "Pennsylvania PA-40 line 25 use tax must be entered (enter 0 when none is owed).")
     people = []
     for data in (taxpayer, spouse):
         if data is None:
             continue
         unknown = sorted(set(data) - set(CLASSES))
         if unknown:
-            raise ValueError(f"Pennsylvania PA-40 has no enterable income line {', '.join(unknown)}.")
+            raise refuse('State PA Pa40', 'see message', f"Pennsylvania PA-40 has no enterable income line {', '.join(unknown)}.", f"Pennsylvania PA-40 has no enterable income line {', '.join(unknown)}.")
         p = {k: (_m(data.get(k, "0")) if k in SIGNED else _a(f"line {k}", data.get(k, "0"))) for k in CLASSES}
         if p["1b"] > p["1a"]:
-            raise ValueError("Pennsylvania PA-40 line 1b expenses cannot exceed the same person's line 1a compensation.")
+            raise refuse('State PA Pa40', '1b', "Pennsylvania PA-40 line 1b expenses cannot exceed the same person's line 1a compensation.", "Pennsylvania PA-40 line 1b expenses cannot exceed the same person's line 1a compensation.")
         people.append(p)
     l = {}
     for k in CLASSES:
@@ -115,7 +119,7 @@ def compute_pa40(*, taxpayer, spouse=None, joint=False, deductions="0", withhold
     l["9"] = sum((max(ZERO, l[k]) for k in ("1c", "2", "3", "4", "5", "6", "7", "8")), ZERO)
     l["10"] = _a("line 10", deductions)
     if l["10"] > l["9"]:
-        raise ValueError("Pennsylvania PA-40 line 10 deductions cannot exceed line 9.")
+        raise refuse('State PA Pa40', '10', "Pennsylvania PA-40 line 10 deductions cannot exceed line 9.", "Pennsylvania PA-40 line 10 deductions cannot exceed line 9.")
     l["11"] = l["9"] - l["10"]
     l["12"] = _w(l["11"] * RATE)
     for line, value in (("13", withholding), ("14", prior_credit), ("15", estimated_payments), ("16", extension_payment),
@@ -124,15 +128,15 @@ def compute_pa40(*, taxpayer, spouse=None, joint=False, deductions="0", withhold
         l[line] = _a(f"line {line}", value)
     l["17"] = _a("line 17", nonresident_withholding)
     if l["17"] and residency != "nonresident":
-        raise ValueError("Pennsylvania PA-40 line 17 is for nonresidents only.")
+        raise refuse('State PA Pa40', '17', "Pennsylvania PA-40 line 17 is for nonresidents only.", "Pennsylvania PA-40 line 17 is for nonresidents only.")
     if l["22"] and residency == "nonresident":
-        raise ValueError("Pennsylvania PA-40 a nonresident cannot take the line 22 resident credit.")
+        raise refuse('State PA Pa40', '22', "Pennsylvania PA-40 a nonresident cannot take the line 22 resident credit.", "Pennsylvania PA-40 a nonresident cannot take the line 22 resident credit.")
     if sp is not None:
         if l["21"]:
-            raise ValueError("Pennsylvania PA-40 line 21 cannot be both entered and computed from Schedule SP.")
+            raise refuse('State PA Pa40', '21', "Pennsylvania PA-40 line 21 cannot be both entered and computed from Schedule SP.", "Pennsylvania PA-40 line 21 cannot be both entered and computed from Schedule SP.")
         result = schedule_sp(tax_line_12=str(l["12"]), resident_credit_line_22=str(l["22"]), reviewed=True, **sp)
         if result["11"] < l["9"]:
-            raise ValueError("Pennsylvania Schedule SP eligibility income cannot be less than PA-40 line 9.")
+            raise refuse('State PA Pa40', '9', "Pennsylvania Schedule SP eligibility income cannot be less than PA-40 line 9.", "Pennsylvania Schedule SP eligibility income cannot be less than PA-40 line 9.")
         l["21"] = result["16"]
     l["18"] = l["14"] + l["15"] + l["16"] + l["17"]
     l["24"] = l["13"] + l["18"] + l["21"] + l["22"] + l["23"]
@@ -142,10 +146,10 @@ def compute_pa40(*, taxpayer, spouse=None, joint=False, deductions="0", withhold
     l["29"] = max(ZERO, -(due + l["27"]))
     split = dict(allocation or {})
     if set(split) - {str(n) for n in range(30, 37)}:
-        raise ValueError("Pennsylvania PA-40 line 29 can be split only across lines 30-36.")
+        raise refuse('State PA Pa40', '29', "Pennsylvania PA-40 line 29 can be split only across lines 30-36.", "Pennsylvania PA-40 line 29 can be split only across lines 30-36.")
     split = {k: _a(f"line {k}", v) for k, v in split.items()} or ({"30": l["29"]} if l["29"] else {})
     if sum(split.values(), ZERO) != l["29"]:
-        raise ValueError("Pennsylvania PA-40 lines 30 through 36 must equal line 29.")
+        raise refuse('State PA Pa40', '30', "Pennsylvania PA-40 lines 30 through 36 must equal line 29.", "Pennsylvania PA-40 lines 30 through 36 must equal line 29.")
     for n in range(30, 37):
         l[str(n)] = split.get(str(n), ZERO)
     return l

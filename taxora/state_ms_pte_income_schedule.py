@@ -18,6 +18,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ZERO = Decimal("0")
 DOLLAR = Decimal("1")
@@ -32,7 +33,7 @@ def _signed(label, v):
 def _pos(label, v):
     m = _signed(label, v)
     if m < 0:
-        raise ValueError(f"Form 84-122 {label} cannot be negative.")
+        raise refuse('State MS Pte Income Schedule', 'n/a', f"Form 84-122 {label} cannot be negative.", f"Form 84-122 {label} cannot be negative.")
     return m
 
 
@@ -44,17 +45,17 @@ def compute_84_122(*, ordinary_income, schedule_k_income="0", schedule_k_deducti
                    electing_nol="0", direct_accounting=False, reviewed=False):
     require_state_package("MS")
     if not reviewed:
-        raise ValueError("Form 84-122 input must be reviewed.")
+        raise refuse('State MS Pte Income Schedule', 'n/a', "Form 84-122 input must be reviewed.", "Form 84-122 input must be reviewed.")
     if direct_accounting:
-        raise ValueError("Form 84-122 multistate direct accounting needs Form 84-124; not supported.")
+        raise refuse('State MS Pte Income Schedule', 'n/a', "Form 84-122 multistate direct accounting needs Form 84-124; not supported.", "Form 84-122 multistate direct accounting needs Form 84-124; not supported.")
     if filing not in ("none", "composite", "electing"):
-        raise ValueError("Form 84-122 filing must be none, composite or electing.")
+        raise refuse('State MS Pte Income Schedule', 'n/a', "Form 84-122 filing must be none, composite or electing.", "Form 84-122 filing must be none, composite or electing.")
     add = {k: _pos(f"line {k}", (additions or {}).get(k, "0")) for k in ADDITIONS}
     ded = {k: _pos(f"line {k}", (deductions or {}).get(k, "0")) for k in DEDUCTIONS}
     extra = set(additions or {}) - set(ADDITIONS)
     extra |= set(deductions or {}) - set(DEDUCTIONS)
     if extra:
-        raise ValueError(f"Form 84-122 unknown lines: {sorted(extra)}")
+        raise refuse('State MS Pte Income Schedule', 'n/a', f"Form 84-122 unknown lines: {sorted(extra)}", f"Form 84-122 unknown lines: {sorted(extra)}")
     l1 = _signed("line 1", ordinary_income)
     l2, l3 = _pos("line 2", schedule_k_income), _pos("line 3", schedule_k_deductions)
     l4 = l1 + l2 - l3
@@ -65,14 +66,14 @@ def compute_84_122(*, ordinary_income, schedule_k_income="0", schedule_k_deducti
     out = {"line4": l4, "line10": l10, "line17": l17, "line18": l18}
     if is_100_percent_mississippi:
         if apportionment_ratio is not None or _signed("line 19", nonbusiness_adjustment) != 0:
-            raise ValueError("Form 84-122: a 100% Mississippi entity skips lines 19 through 21.")
+            raise refuse('State MS Pte Income Schedule', '19', "Form 84-122: a 100% Mississippi entity skips lines 19 through 21.", "Form 84-122: a 100% Mississippi entity skips lines 19 through 21.")
         l22 = l18
     else:
         if apportionment_ratio is None:
-            raise ValueError("Form 84-122 line 21 needs the Form 84-125 apportionment ratio.")
+            raise refuse('State MS Pte Income Schedule', '21', "Form 84-122 line 21 needs the Form 84-125 apportionment ratio.", "Form 84-122 line 21 needs the Form 84-125 apportionment ratio.")
         ratio = Decimal(str(apportionment_ratio))
         if ratio < 0 or ratio > 1:
-            raise ValueError("Form 84-122 line 21 ratio must be between 0 and 1.")
+            raise refuse('State MS Pte Income Schedule', '21', "Form 84-122 line 21 ratio must be between 0 and 1.", "Form 84-122 line 21 ratio must be between 0 and 1.")
         l19 = _signed("line 19", nonbusiness_adjustment)
         l20 = l18 - l19
         l22 = (l20 * ratio).quantize(DOLLAR, rounding=ROUND_HALF_UP)
@@ -87,13 +88,13 @@ def compute_84_122(*, ordinary_income, schedule_k_income="0", schedule_k_deducti
     if filing == "composite":
         l29, l30, l31 = _signed("line 29", composite_net_income), _signed("line 30", composite_filing_adjustment), _pos("line 31", composite_nol)
         if l31 > max(ZERO, l29 - l30):
-            raise ValueError("Form 84-122 line 31 cannot exceed the composite income it offsets.")
+            raise refuse('State MS Pte Income Schedule', '31', "Form 84-122 line 31 cannot exceed the composite income it offsets.", "Form 84-122 line 31 cannot exceed the composite income it offsets.")
         l32 = max(ZERO, l29 - l30 - l31)
         out.update({"line29": l29, "line30": l30, "line31": l31, "line32": l32, "form_84_105_line_5": l32})
     elif filing == "electing":
         l34 = _pos("line 34", electing_nol)
         if l34 > max(ZERO, l28):
-            raise ValueError("Form 84-122 line 34 cannot exceed line 33.")
+            raise refuse('State MS Pte Income Schedule', '34', "Form 84-122 line 34 cannot exceed line 33.", "Form 84-122 line 34 cannot exceed line 33.")
         l35 = max(ZERO, l28 - l34)
         out.update({"line33": l28, "line34": l34, "line35": l35, "form_84_105_line_5": l35})
     return out

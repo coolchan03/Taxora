@@ -123,6 +123,16 @@ class WiringTests(unittest.TestCase):
         self.app.refresh_print()
         self.app.apply_settings()
 
+    def test_grid_pane_ratio_is_saved_and_loaded(self):
+        import json
+        self.app._grid_ratio_changed(0.42)
+        data = json.loads(self.app.settings_path.read_text(encoding="utf-8"))
+        self.assertEqual(data["grid_pane"], 0.42)
+        self.assertEqual(self.app.grid_pane_ratio, 0.42)
+        self.app.grid_pane_ratio = None
+        self.app._load_settings()
+        self.assertEqual(self.app.grid_pane_ratio, 0.42)
+
     def test_autosave_records_an_autosave_draft_and_clears_dirty(self):
         self.ws.open_client(self.path)
         self.app.refresh_forms()
@@ -134,6 +144,17 @@ class WiringTests(unittest.TestCase):
         self.assertFalse(self.ws.dirty)
         self.assertEqual(self.ws.values("1040"), {"1040:p1:1a": "50000"})
         self.assertEqual(self.ws.store.audit_entries()[-1]["action"], "autosave_draft")
+
+    def test_version2_copy_button_makes_a_copy_and_keeps_the_client_open(self):
+        self.ws.open_client(self.path)
+        self.ws.set_value("1040", "1040:p1:1a", "50000")
+        self.ws.save()
+        dest = str((__import__("pathlib").Path(self.tmp.name) / "copy.taxora").resolve())
+        self.view.filedialog.asksaveasfilename.return_value = dest
+        self.app.migrate_v2()
+        self.assertTrue(__import__("pathlib").Path(dest).is_file())
+        self.assertFalse(self.ws.v2)
+        self.view.messagebox.showinfo.assert_called()
 
     def test_hoa_diagnostic_target_jumps_to_the_1120h_screen(self):
         self.ws.open_client(self.path)

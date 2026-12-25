@@ -10,6 +10,7 @@ carryover that is still available. Exact cents.
 """
 from decimal import Decimal, ROUND_HALF_UP
 from taxora.money import money
+from .diagnostics import refuse
 
 TEN_PERCENT = Decimal("0.10")
 
@@ -20,7 +21,7 @@ def charitable_limit(*, taxable_before_contributions, nol_carryover, contributio
     c = money(contributions)
     cf = money(carryforward_in)
     if c < 0 or cf < 0 or nol < 0:
-        raise ValueError("Contributions, carryover and NOL amounts cannot be negative.")
+        raise refuse('Corporate Charitable', 'n/a', "Contributions, carryover and NOL amounts cannot be negative.", "Contributions, carryover and NOL amounts cannot be negative.")
     base = max(Decimal("0.00"), base_raw - nol)
     limit = (base * TEN_PERCENT).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     available = c + cf

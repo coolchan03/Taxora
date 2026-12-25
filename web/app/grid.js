@@ -11,7 +11,12 @@ export function gridView(data, { onChange, onPlace, onJump, state }) {
   const columns = parts.filter((p) => p.col);
   const isMoney = (p) => p.kind === "money" || p.kind === "computed";
   let rows = data.rows.length ? data.rows : [{}];
-  let info = data, row = 0, col = 0, timer = 0, saver = 0, removed = null, editing = null, ticket = 0;
+  let info = data, row = 0, col = 0, timer = 0, saver = 0, editing = null;
+  // Draft revision of the rows on screen. A reply is applied only while it is still the latest revision,
+  // and every write goes through one ordered chain, so slow replies never overwrite newer typing.
+  let rev = 0, savedRev = -1, chain = Promise.resolve(), undoStack = [], redoStack = [];
+  const openId = data.open_id, MAX = Number(data.max) || 0;
+  const limitText = () => `This grid holds at most ${MAX} rows.`;
 
   const template = "56px " + columns.map((c, i) => (i ? `${c.col}px` : `minmax(${c.col}px,1fr)`)).join(" ");
   const width = 56 + columns.reduce((a, c) => a + c.col, 0);
@@ -34,19 +39,14 @@ export function gridView(data, { onChange, onPlace, onJump, state }) {
   const status = h("span", { class: "note", role: "status" });
   const problem = h("div", null);
   const button = (text, run, attrs) => h("button", { type: "button", onclick: run, ...attrs }, text);
-  const undo = button("Undo delete", () => {
-    rows.splice(Math.min(removed.at, rows.length), 0, removed.row);
-    const at = removed.at;
-    removed = null;
-    undo.disabled = true;
-    rebuilt(at);
-  }, { disabled: true });
+  const undo = button("Undo", () => step(-1), { disabled: true, id: "grid-undo", title: "Undo (Ctrl+Z)" });
+  const redo = button("Redo", () => step(1), { disabled: true, id: "grid-redo", title: "Redo (Ctrl+Y)" });
   const csv = h("input", { type: "file", accept: ".csv,.txt,text/csv,text/plain", hidden: true, "aria-label": "CSV file" });
   csv.addEventListener("change", async () => { if (csv.files[0]) await paste(await csv.files[0].text(), columns[0].id); csv.value = ""; });
   const bar = h("div", { class: "actions gbar" }, count, button("Add row", add, { id: "grid-add" }), button("Duplicate", duplicate),
     button("Import CSV", () => csv.click()), csv,
     data.key === "8949" ? button("Mark all reviewed", () => { for (const r of rows) if (!blank(r)) r.reviewed = "X"; rebuilt(row); }) : null,
-    h("span", { class: "grow" }), undo, button("Delete row", remove, { class: "danger" }));
+    h("span", { class: "grow" }), undo, redo, button("Delete row", remove, { class: "danger" }));
 
   const lineHeight = () => parseFloat(getComputedStyle(box).getPropertyValue("--row")) || 40;
   const show = (r, c) => {
@@ -88,6 +88,39 @@ export function gridView(data, { onChange, onPlace, onJump, state }) {
       cell.textContent = show(r, c);
       if (r === row && i === col && !editing) cell.tabIndex = 0; else cell.removeAttribute("tabindex");
     });
+  }
+
+  // ---- row operations: one guard and one undo/redo history for add, duplicate, paste and delete ----
+  function snapshot() {
+    undoStack.push({ rows: structuredClone(rows), row, col });
+    if (undoStack.length > 50) undoStack.shift();
+    redoStack = [];
+    historyState();
+  }
+  function historyState() {
+    undo.disabled = !undoStack.length;
+    redo.disabled = !redoStack.length;
+  }
+  function step(direction) {
+    commit();
+    const from = direction < 0 ? undoStack : redoStack, to = direction < 0 ? redoStack : undoStack;
+    if (!from.length) return;
+    const target = from.pop();
+    to.push({ rows: structuredClone(rows), row, col });
+    if (to.length > 50) to.shift();
+    rows = structuredClone(target.rows);
+    editing = null;
+    historyState();
+    rebuilt(Math.min(target.row, rows.length - 1), target.col);
+  }
+  // Every insertion goes through here: the limit is checked before rows change, and nothing is lost on refusal.
+  function insertRows(at, items, replaceBlank = false) {
+    const next = rows.length + items.length - (replaceBlank ? 1 : 0);
+    if (MAX && next > MAX) { toast(limitText()); return false; }
+    snapshot();
+    const spot = Math.min(Math.max(0, at), rows.length);
+    if (replaceBlank) rows.splice(spot, 1, ...items); else rows.splice(spot, 0, ...items);
+    return true;
   }
 
   // ---- the active cell ----
@@ -152,6 +185,28 @@ export function gridView(data, { onChange, onPlace, onJump, state }) {
     changed();
   }
 
+  // ---- keyboard exit points: Tab leaves the grid explicitly, F2 goes to the lower detail editor ----
+  function detailTargets() {
+    return [...detail.querySelectorAll("input, select, textarea, button")]
+      .filter((n) => !n.disabled && !n.readOnly && !n.hidden && n.offsetParent !== null);
+  }
+  function focusDetail() {
+    const target = detailTargets()[0] || detail.querySelector("h3");
+    if (target) {
+      target.focus();
+      target.scrollIntoView({ block: "nearest" });
+    }
+    return target;
+  }
+  function leaveGrid(direction) {
+    const all = [...document.querySelectorAll('a[href], button, input, select, textarea, [tabindex]')]
+      .filter((n) => !n.disabled && n.tabIndex >= 0 && !node.contains(n) && n.offsetParent !== null);
+    const after = all.filter((n) => node.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const before = all.filter((n) => node.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_PRECEDING);
+    const target = direction > 0 ? after[0] : before[before.length - 1];
+    if (target) target.focus();
+    return target;
+  }
   function keys(event) {
     const input = event.currentTarget, stop = () => event.preventDefault();
     const go = (r, c) => { stop(); place(r, c); };
@@ -161,17 +216,26 @@ export function gridView(data, { onChange, onPlace, onJump, state }) {
       if (event.key === "End") return go(rows.length - 1, 0);
       if (event.key === "d") { stop(); return duplicate(); }
       if (event.key === "Delete") { stop(); return remove(); }
+      // Undo and redo of row changes; inside typed text the browser's own text undo stays available.
+      const typing = input.value !== input.dataset.was;
+      if (event.key.toLowerCase() === "z" && !typing) { stop(); return event.shiftKey ? step(1) : step(-1); }
+      if (event.key.toLowerCase() === "y" && !typing) { stop(); return step(1); }
       return;
     }
     if (event.altKey) return;
     switch (event.key) {
       case "Tab": {
         const next = col + (event.shiftKey ? -1 : 1);
-        if (next >= columns.length) { if (row < rows.length - 1) go(row + 1, 0); }          // after the last cell Tab goes on to the detail
-        else if (next < 0) { if (row > 0) go(row - 1, columns.length - 1); }
-        else go(row, next);
+        if (next >= columns.length) {                     // after the last cell Tab goes straight to the detail editor
+          stop();
+          if (row < rows.length - 1) place(row + 1, 0); else focusDetail();
+        } else if (next < 0) {                            // before the first cell Shift+Tab goes back to the page controls
+          stop();
+          if (row > 0) place(row - 1, columns.length - 1); else leaveGrid(-1);
+        } else go(row, next);
         return;
       }
+      case "F2": stop(); commit(); focusDetail(); return;
       case "Enter": stop(); commit(); return row === rows.length - 1 ? (blank(rows[row]) ? null : add()) : place(row + 1, col);
       case "ArrowUp": return go(row - 1, col);
       case "ArrowDown": return go(row + 1, col);
@@ -198,49 +262,58 @@ export function gridView(data, { onChange, onPlace, onJump, state }) {
   function add() {
     commit();
     if (!blank(rows[rows.length - 1])) {
-      if (rows.length >= data.max) return toast(`This grid holds at most ${data.max} rows.`);
+      if (MAX && rows.length >= MAX) return toast(limitText());
+      snapshot();
       rows.push({});
     }
     place(rows.length - 1, 0);
   }
   function duplicate() {
     commit();
+    if (MAX && rows.length >= MAX) return toast(limitText());
+    const from = row + 1;
     const copy = structuredClone(rows[row]);
     delete copy.reviewed;
+    snapshot();
     rows.splice(row + 1, 0, copy);
     rebuilt(row + 1);
+    toast(`Copied row ${from} to row ${from + 1}. The copy is not reviewed: check its amounts before you continue.`);
   }
   function remove() {
+    if (!rows.length) return;
+    commit();
+    snapshot();
     editing = null;
-    removed = { at: row, row: rows.splice(row, 1)[0] };
-    undo.disabled = false;
+    rows.splice(row, 1);
     if (!rows.length) rows.push({});
     rebuilt(Math.min(row, rows.length - 1));
-    toast("Row deleted. Undo delete brings it back.");
+    toast("Row deleted. Undo (Ctrl+Z) brings it back.");
   }
   async function paste(text, start) {
     try {
       const made = await rpc("grid_paste", { key: data.key, text, start });
       if (!made.length) return toast("There are no rows to paste.");
-      if (rows.length + made.length > data.max) throw new Error(`This grid holds at most ${data.max} rows. Nothing was pasted.`);
+      const replace = blank(rows[row]);
+      const at = replace ? row : row + 1;
+      if (!insertRows(at, made, replace)) return;
       editing = null;
-      const at = blank(rows[row]) ? row : row + 1;
-      rows.splice(at, blank(rows[row]) ? 1 : 0, ...made);
+      problem.replaceChildren();
       rebuilt(at);
       toast(`Added ${made.length} ${made.length === 1 ? data.item : data.items}. Check them against the documents.`);
     } catch (error) { problem.replaceChildren(refusal(error)); }
   }
-  function rebuilt(at) {
+  function rebuilt(at, atCol = col) {
     editing = null;
     space.replaceChildren();
     info.computed = [];
     changed();
-    place(at, col);
+    place(at, atCol);
   }
 
   // ---- figures ----
   const kept = () => { const out = rows.slice(); while (out.length && blank(out[out.length - 1])) out.pop(); return out; };
   function changed() {
+    rev += 1;
     state.dirty = true;
     status.textContent = "Not saved yet";
     clearTimeout(timer);
@@ -248,26 +321,50 @@ export function gridView(data, { onChange, onPlace, onJump, state }) {
     timer = setTimeout(() => figure(false), SETTLE);
     saver = setTimeout(() => figure(true), AUTOSAVE);
   }
-  async function figure(save) {
+  // One write at a time, in order. The reply is shown only if the screen still holds the same revision.
+  function figure(save, mustSave = false) {
     clearTimeout(timer);
     if (save) clearTimeout(saver);
     commit();
-    const mine = ++ticket;
+    const mine = rev;
+    const rowsToSend = structuredClone(kept());
     if (save) status.textContent = "Saving...";
-    try {
-      const made = await rpc("grid_put", { key: data.key, rows: kept(), save });
+    const task = chain.then(async () => {
+      if (!save && mine !== rev) return;                         // a newer edit is already waiting
+      if (save && !state.dirty && mine === savedRev) return;     // nothing new to write
+      let made;
+      try {
+        made = await rpc("grid_put", { key: data.key, rows: rowsToSend, save, rev: mine, open_id: openId });
+      } catch (error) {
+        if (mine === rev) {
+          state.dirty = true;
+          status.textContent = "Not saved";
+          problem.replaceChildren(refusal(error));
+        }
+        if (mustSave) throw error;
+        return;
+      }
+      if (mine !== rev) {                                        // newer typing exists: keep it on screen
+        if (save) state.dirty = true;
+        return;
+      }
       problem.replaceChildren();
-      if (mine !== ticket) return;
       info = made;
-      // Amounts come back in their stored form (1,234.5 becomes 1234.50).
-      made.rows.forEach((r, i) => { if (rows[i]) rows[i] = r; });
-      if (save) { state.dirty = false; status.textContent = window.taxora.inSession ? "Kept in this page, not yet in a saved file" : "Saved, encrypted, on this device"; }
+      // Amounts come back in their stored form (1,234.5 becomes 1234.50). The row being edited is left alone.
+      made.rows.forEach((r, i) => { if (rows[i] && !(editing && Number(editing.dataset.at) === i)) rows[i] = r; });
+      if (save) {
+        savedRev = mine;
+        state.dirty = false;
+        status.textContent = window.taxora.inSession ? "Kept in this page, not yet in a saved file" : "Saved, encrypted, on this device";
+      }
       draw();
       showInfo();
       onChange?.();
-    } catch (error) { status.textContent = "Not saved"; problem.replaceChildren(refusal(error)); }
+    });
+    chain = task.catch(() => {});
+    return task;
   }
-  state.flush = () => (state.dirty ? figure(true) : null);
+  state.flush = () => (state.dirty ? figure(true, true) : Promise.resolve());
 
   function showInfo() {
     const n = rows.filter((r) => !blank(r)).length;
@@ -303,7 +400,7 @@ export function gridView(data, { onChange, onPlace, onJump, state }) {
     lists = {};
     const at = row;
     whole = h("div", null);
-    detail.replaceChildren(h("h3", null, `${data.item[0].toUpperCase()}${data.item.slice(1)} ${row + 1} of ${rows.length}`), whole, ...data.sections.map((s) =>
+    detail.replaceChildren(h("h3", { tabindex: "-1" }, `${data.item[0].toUpperCase()}${data.item.slice(1)} ${row + 1} of ${rows.length}`), whole, ...data.sections.map((s) =>
       h("fieldset", null, h("legend", null, s.title), h("div", { class: "grid" }, s.parts.map((p) => {
         if (p.kind === "list") return list(p, at);
         const input = p.kind === "choice" ? choice(p, rows[at][p.id]) : h("input", p.kind === "check" ? { type: "checkbox" }
@@ -356,9 +453,59 @@ export function gridView(data, { onChange, onPlace, onJump, state }) {
     whole?.replaceChildren(...info.notes.filter((n) => n[0] < 0).map((n) => h("p", { class: n[3] === "error" ? "bad" : "warn" }, n[2])));
   }
 
+  // ---- grid / detail split: drag the handle or use the arrow keys; the ratio is remembered in this browser ----
+  const SPLIT_KEY = "taxora-grid-split";
+  const split = h("div", { class: "gsplit", role: "separator", tabindex: "0", "aria-orientation": "horizontal",
+    "aria-label": "Grid and detail split", "aria-valuemin": "15", "aria-valuemax": "70" });
+  let ratio = Number(localStorage.getItem(SPLIT_KEY));
+  if (!Number.isFinite(ratio) || ratio < 0.15 || ratio > 0.7) ratio = null;
+  const applyRatio = () => {
+    if (ratio === null) { box.style.height = ""; split.removeAttribute("aria-valuenow"); return; }
+    const height = Math.min(Math.min(window.innerHeight * 0.7, 640), Math.max(140, window.innerHeight * ratio));
+    box.style.height = `${Math.round(height)}px`;
+    split.setAttribute("aria-valuenow", String(Math.round(ratio * 100)));
+  };
+  split.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    split.setPointerCapture(event.pointerId);
+    const startY = event.clientY, startHeight = box.getBoundingClientRect().height;
+    const move = (e) => {
+      const height = Math.max(140, Math.min(window.innerHeight * 0.7, startHeight + e.clientY - startY));
+      ratio = Math.max(0.15, Math.min(0.7, Math.round((height / Math.max(1, window.innerHeight)) * 100) / 100));
+      applyRatio();
+      draw();
+    };
+    const up = () => {
+      split.removeEventListener("pointermove", move);
+      split.removeEventListener("pointerup", up);
+      split.removeEventListener("pointercancel", up);
+      if (ratio !== null) localStorage.setItem(SPLIT_KEY, ratio.toFixed(3));
+      split.focus();
+    };
+    split.addEventListener("pointermove", move);
+    split.addEventListener("pointerup", up);
+    split.addEventListener("pointercancel", up);
+  });
+  split.addEventListener("keydown", (event) => {
+    const base = ratio ?? (box.getBoundingClientRect().height / Math.max(1, window.innerHeight));
+    let next;
+    if (event.key === "ArrowUp") next = base - 0.03;
+    else if (event.key === "ArrowDown") next = base + 0.03;
+    else if (event.key === "Home") next = 0.25;
+    else if (event.key === "End") next = 0.55;
+    else return;
+    event.preventDefault();
+    ratio = Math.max(0.15, Math.min(0.7, Math.round(next * 100) / 100));
+    localStorage.setItem(SPLIT_KEY, ratio.toFixed(3));
+    applyRatio();
+    draw();
+  });
+  applyRatio();
+
   const save = h("button", { type: "button", class: "primary", id: "save-grid" }, "Save");
   save.addEventListener("click", () => figure(true));
-  const node = h("div", { class: "gridview" }, h("h2", null, data.title), bar, box,
+  const node = h("div", { class: "gridview" }, h("h2", null, data.title), bar, box, split,
     h("p", { class: "note keys" }, "Tab and arrows move by cell, Enter by row. Paste rows copied in Excel into any cell."), problem, flow, detail,
     h("div", { class: "actions save-bar" }, save, status));
   node.ready = () => { showInfo(); place(0, 0, matchMedia("(pointer:fine)").matches); };

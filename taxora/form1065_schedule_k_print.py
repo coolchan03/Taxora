@@ -16,6 +16,7 @@ from decimal import Decimal
 
 from .form1065_print import build_page_print
 from .money import money
+from .diagnostics import refuse
 
 SOURCE = "Form 1065 (2025) Schedule K and Analysis of Net Income (Loss), IRS ATS copy"
 CAPTIONS = {
@@ -92,7 +93,7 @@ def _amt(label, v):
     try:
         return money(v)
     except Exception:
-        raise ValueError(f"Schedule K line {label} needs a dollar amount.") from None
+        raise refuse('Form 1065', 'see message', f"Schedule K line {label} needs a dollar amount.", f"Schedule K line {label} needs a dollar amount.") from None
 
 
 def schedule_k(amounts, *, types=None, checkboxes=None, tax_year=2025):
@@ -103,9 +104,9 @@ def schedule_k(amounts, *, types=None, checkboxes=None, tax_year=2025):
     ("Attach Schedule K-2... check this box...") with no 16b exception box.
     """
     if type(tax_year) is not int or tax_year not in (2024, 2025):
-        raise ValueError("Form 1065 Schedule K supports tax years 2024 and 2025.")
+        raise refuse('Form 1065', 'n/a', "Form 1065 Schedule K supports tax years 2024 and 2025.", "Form 1065 Schedule K supports tax years 2024 and 2025.")
     if type(amounts) is not dict or set(amounts) - set(CAPTIONS):
-        raise ValueError("Schedule K amounts use the printed line numbers only.")
+        raise refuse('Form 1065', 'n/a', "Schedule K amounts use the printed line numbers only.", "Schedule K amounts use the printed line numbers only.")
     values = {k: _amt(k, amounts.get(k)) for k in CAPTIONS}
     for total, parts in (("3c", ("3a", "3b")), ("4c", ("4a", "4b"))):
         a, b = (values[p] for p in parts)
@@ -114,20 +115,20 @@ def schedule_k(amounts, *, types=None, checkboxes=None, tax_year=2025):
             if values[total] is None:
                 values[total] = expect
             elif values[total] != expect:
-                raise ValueError(f"Schedule K line {total} does not equal its printed computation.")
+                raise refuse('Form 1065', 'see message', f"Schedule K line {total} does not equal its printed computation.", f"Schedule K line {total} does not equal its printed computation.")
     types = types or {}
     if set(types) - set(TYPED):
-        raise ValueError("Only lines 11, 13e, 15d, 15e and 15f take a type.")
+        raise refuse('Form 1065', '11', "Only lines 11, 13e, 15d, 15e and 15f take a type.", "Only lines 11, 13e, 15d, 15e and 15f take a type.")
     for k in TYPED:
         if values[k] not in (None, Decimal("0.00")) and not (type(types.get(k)) is str and types[k].strip()):
-            raise ValueError(f"Schedule K line {k} needs its type.")
+            raise refuse('Form 1065', 'see message', f"Schedule K line {k} needs its type.", f"Schedule K line {k} needs its type.")
     checkboxes = checkboxes or {}
     if set(checkboxes) - set(CHECKBOXES) or any(type(v) is not bool for v in checkboxes.values()):
-        raise ValueError("Schedule K checkboxes are 16a and 16b.")
+        raise refuse('Form 1065', 'n/a', "Schedule K checkboxes are 16a and 16b.", "Schedule K checkboxes are 16a and 16b.")
     if checkboxes.get("16a") and checkboxes.get("16b"):
-        raise ValueError("Schedule K lines 16a and 16b are not both checked.")
+        raise refuse('Form 1065', '16a', "Schedule K lines 16a and 16b are not both checked.", "Schedule K lines 16a and 16b are not both checked.")
     if tax_year == 2024 and checkboxes.get("16b"):
-        raise ValueError("2024 Form 1065 Schedule K has no line 16b exception checkbox.")
+        raise refuse('Form 1065', '16b', "2024 Form 1065 Schedule K has no line 16b exception checkbox.", "2024 Form 1065 Schedule K has no line 16b exception checkbox.")
     captions = {k: c + (f" Type: {types[k]}" if k in types else "") for k, c in CAPTIONS.items()}
     model = build_page_print(f"Form 1065 ({tax_year}) Schedule K", tuple(CAPTIONS),
                              {k: None if v is None else f"{v:.2f}" for k, v in values.items()}, captions)
@@ -143,21 +144,21 @@ def analysis(schedule_k_model, by_partner_type):
     needed = ANALYSIS_ADD + ANALYSIS_SUBTRACT + ("6c",)
     missing = [k for k in needed if v[k] is None]
     if missing:
-        raise ValueError(f"Analysis line 1 needs Schedule K line {missing[0]}.")
+        raise refuse('Form 1065', '1', f"Analysis line 1 needs Schedule K line {missing[0]}.", f"Analysis line 1 needs Schedule K line {missing[0]}.")
     if v["6c"] != 0:
-        raise ValueError("Analysis line 1 with dividend equivalents on line 6c is not built.")
+        raise refuse('Form 1065', '1', "Analysis line 1 with dividend equivalents on line 6c is not built.", "Analysis line 1 with dividend equivalents on line 6c is not built.")
     line1 = sum((v[k] for k in ANALYSIS_ADD), Decimal("0.00")) - sum((v[k] for k in ANALYSIS_SUBTRACT),
                                                                     Decimal("0.00"))
     if type(by_partner_type) is not dict or set(by_partner_type) != set(ROW_LABELS):
-        raise ValueError("Analysis line 2 needs rows a (general) and b (limited partners).")
+        raise refuse('Form 1065', '2', "Analysis line 2 needs rows a (general) and b (limited partners).", "Analysis line 2 needs rows a (general) and b (limited partners).")
     rows, total = {}, Decimal("0.00")
     for row, cols in by_partner_type.items():
         if type(cols) is not dict or set(cols) != set(PARTNER_TYPES):
-            raise ValueError("Analysis line 2 needs all six partner-type columns.")
+            raise refuse('Form 1065', '2', "Analysis line 2 needs all six partner-type columns.", "Analysis line 2 needs all six partner-type columns.")
         rows[row] = {c: money(cols[c]) for c in PARTNER_TYPES}
         total += sum(rows[row].values(), Decimal("0.00"))
     if total != line1:
-        raise ValueError(f"Analysis line 2 adds up to {total}, not line 1 {line1}.")
+        raise refuse('Form 1065', '2', f"Analysis line 2 adds up to {total}, not line 1 {line1}.", f"Analysis line 2 adds up to {total}, not line 1 {line1}.")
     return {"line1": line1, "line2": rows, "source": SOURCE}
 
 

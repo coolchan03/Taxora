@@ -29,6 +29,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from fractions import Fraction
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 CENT = Decimal("0.01")
@@ -51,13 +52,13 @@ def _m(value, what):
     try:
         return money(str(value))
     except Exception:
-        raise ValueError(f"Form 7203: {what} is not an amount: {value!r}.") from None
+        raise refuse('Form 7203', 'n/a', f"Form 7203: {what} is not an amount: {value!r}.", f"Form 7203: {what} is not an amount: {value!r}.") from None
 
 
 def _nonneg(value, what):
     amount = _m(value, what)
     if amount < ZERO:
-        raise ValueError(f"Form 7203: {what} can't be negative.")
+        raise refuse('Form 7203', 'n/a', f"Form 7203: {what} can't be negative.", f"Form 7203: {what} can't be negative.")
     return amount
 
 
@@ -93,7 +94,7 @@ def _pro_rata(total, weights):
 def k1_lines(k1):
     """Form 7203 line 3a-3i and 3k amounts and Part III column (a) amounts from K-1 boxes."""
     if type(k1) is not dict or set(k1) - K1_KEYS:
-        raise ValueError("Form 7203: unknown Schedule K-1 box: " + ", ".join(sorted(set(k1) - K1_KEYS)) + ".")
+        raise refuse('Form 7203', 'n/a', "Form 7203: unknown Schedule K-1 box: " + ", ".join(sorted(set(k1) - K1_KEYS)) + ".", "Form 7203: unknown Schedule K-1 box: " + ", ".join(sorted(set(k1) - K1_KEYS)) + ".")
     inc = {line: ZERO for line in INCREASE_LINES}
     loss = {line: ZERO for line in LOSS_LINES}
     for box, (up, down) in SIGNED_BOXES.items():
@@ -125,10 +126,10 @@ def k1_lines(k1):
 def _codes(k1, box, allowed):
     given = k1.get(box, {})
     if type(given) is not dict:
-        raise ValueError(f"Form 7203: K-1 box {box} is given by code.")
+        raise refuse('Form 7203', 'n/a', f"Form 7203: K-1 box {box} is given by code.", f"Form 7203: K-1 box {box} is given by code.")
     bad = set(given) - set(allowed)
     if bad:
-        raise ValueError(f"Form 7203: K-1 box {box} code {sorted(bad)[0]} is not a 2025 code.")
+        raise refuse('Form 7203', 'n/a', f"Form 7203: K-1 box {box} code {sorted(bad)[0]} is not a 2025 code.", f"Form 7203: K-1 box {box} code {sorted(bad)[0]} is not a 2025 code.")
     return given
 
 
@@ -140,7 +141,8 @@ def form7203(*, k1, beginning_stock_basis, contributions="0", line3j="0", line3l
     or "open"), and lines 16, 17, 19 and 21 for that loan.
     """
     if election_1367_1g is not False:
-        raise ValueError("Form 7203: the Regulations 1.1367-1(g) election (lines 8a-8c on line 13 and "
+        raise refuse('Form 7203', '8a', "Form 7203: the Regulations 1.1367-1(g) election (lines 8a-8c on line 13 and "
+                         "nondeductible carryovers) is not built.", "Form 7203: the Regulations 1.1367-1(g) election (lines 8a-8c on line 13 and "
                          "nondeductible carryovers) is not built.")
     inc, loss_a, box16 = k1_lines(k1)
     inc["3j"] = _nonneg(line3j, "line 3j")
@@ -148,7 +150,7 @@ def form7203(*, k1, beginning_stock_basis, contributions="0", line3j="0", line3l
     inc["3m"] = _nonneg(line3m, "line 3m")
     carry = carryover or {}
     if type(carry) is not dict or set(carry) - set(LOSS_LINES):
-        raise ValueError("Form 7203: carryover is keyed by Part III line 35-46.")
+        raise refuse('Form 7203', '35', "Form 7203: carryover is keyed by Part III line 35-46.", "Form 7203: carryover is keyed by Part III line 35-46.")
     loss_b = {line: _nonneg(carry.get(line, "0"), f"line {line} column (b)") for line in LOSS_LINES}
 
     p1 = {"1": _nonneg(beginning_stock_basis, "line 1"), "2": _nonneg(contributions, "line 2"), **inc}
@@ -180,7 +182,7 @@ def form7203(*, k1, beginning_stock_basis, contributions="0", line3j="0", line3l
     # Part II, one column per loan.
     rows = _loans(loans)
     if "E" in box16 and box16["E"] != sum((r["19"] for r in rows), ZERO):
-        raise ValueError("Form 7203: K-1 box 16 code E does not equal the total of line 19.")
+        raise refuse('Form 7203', '19', "Form 7203: K-1 box 16 code E does not equal the total of line 19.", "Form 7203: K-1 box 16 code E does not equal the total of line 19.")
     net_increase = (p1["4"] - p1["6"] - nd_total - line13 - sum(loss_a.values(), ZERO)
                     - sum(loss_b.values(), ZERO))
     _restore(rows, max(ZERO, net_increase))
@@ -248,21 +250,22 @@ def _loans(loans):
     rows, seen = [], set()
     for loan in loans:
         if type(loan) is not dict or set(loan) != LOAN_KEYS:
-            raise ValueError("Form 7203: each loan needs loan_id, kind and lines 16, 17, 19 and 21.")
+            raise refuse('Form 7203', '16', "Form 7203: each loan needs loan_id, kind and lines 16, 17, 19 and 21.", "Form 7203: each loan needs loan_id, kind and lines 16, 17, 19 and 21.")
         if loan["loan_id"] in seen or not isinstance(loan["loan_id"], str) or not loan["loan_id"]:
-            raise ValueError("Form 7203: each loan needs its own loan_id.")
+            raise refuse('Form 7203', 'n/a', "Form 7203: each loan needs its own loan_id.", "Form 7203: each loan needs its own loan_id.")
         seen.add(loan["loan_id"])
         if loan["kind"] not in ("formal", "open"):
-            raise ValueError("Form 7203: a loan's kind is formal (a written note) or open (open account).")
+            raise refuse('Form 7203', 'n/a', "Form 7203: a loan's kind is formal (a written note) or open (open account).", "Form 7203: a loan's kind is formal (a written note) or open (open account).")
         r = {"loan_id": loan["loan_id"], "kind": loan["kind"]}
         for line in ("16", "17", "19", "21"):
             r[line] = _nonneg(loan[line], f"loan {loan['loan_id']} line {line}")
         if r["21"] > r["16"]:
-            raise ValueError(f"Form 7203: loan {r['loan_id']} debt basis (line 21) is above its balance (line 16).")
+            raise refuse('Form 7203', '21', f"Form 7203: loan {r['loan_id']} debt basis (line 21) is above its balance (line 16).", f"Form 7203: loan {r['loan_id']} debt basis (line 21) is above its balance (line 16).")
         if r["19"] > r["16"] + r["17"]:
-            raise ValueError(f"Form 7203: loan {r['loan_id']} repayment (line 19) is above the balance (line 18).")
+            raise refuse('Form 7203', '19', f"Form 7203: loan {r['loan_id']} repayment (line 19) is above the balance (line 18).", f"Form 7203: loan {r['loan_id']} repayment (line 19) is above the balance (line 18).")
         if r["kind"] == "open" and r["17"] and r["19"]:
-            raise ValueError(f"Form 7203: open account {r['loan_id']} takes the year's net advance (line 17) "
+            raise refuse('Form 7203', '17', f"Form 7203: open account {r['loan_id']} takes the year's net advance (line 17) "
+                             "or net repayment (line 19), not both.", f"Form 7203: open account {r['loan_id']} takes the year's net advance (line 17) "
                              "or net repayment (line 19), not both.")
         rows.append(r)
     return rows

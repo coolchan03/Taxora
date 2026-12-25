@@ -121,11 +121,16 @@ CALCS = {
 
 def run(form, screen_values, answers, *, reviewed):
     """Figure a form from its screen values {field name: text}. Returns (result, page for apply_calculation)."""
+    from taxora.diagnostics import refuse
+    from taxora.form_screens import TITLES
+    title = TITLES.get(form, str(form))
     calc = CALCS.get(form)
     if calc is None:
-        raise ValueError(f"{form} has no connected calculation.")
+        raise refuse(title, "Calculate", f"{title} has no connected calculation.",
+                     "Open a screen that shows a Calculate button, or enter the result by hand.")
     if reviewed is not True:
-        raise ValueError("Review the entries and confirm before calculating.")
+        raise refuse(title, "Review", "Review the entries and confirm before calculating.",
+                     "Tick the box that confirms you checked the entries, then calculate again.")
     entries = {}
     for name, text in screen_values.items():
         _, page, line = name.split(":", 2)

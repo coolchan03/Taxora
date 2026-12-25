@@ -5,6 +5,7 @@ Rounding: under 50 cents drops, 50 cents and over rounds up (the rule printed on
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal(0)
 
@@ -22,21 +23,21 @@ def amount(state: str, label: str, value) -> Decimal:
     """A non-negative whole-dollar amount."""
     out = whole(money(value))
     if out < 0:
-        raise ValueError(f"{state} {label} cannot be negative.")
+        raise refuse('Whole Dollars', 'n/a', f"{state} {label} cannot be negative.", f"{state} {label} cannot be negative.")
     return out
 
 
 def count(state: str, label: str, value, maximum: int = 99) -> int:
     if type(value) is not int or not 0 <= value <= maximum:
-        raise ValueError(f"{state} {label} must be a whole number from 0 to {maximum}.")
+        raise refuse('Whole Dollars', 'n/a', f"{state} {label} must be a whole number from 0 to {maximum}.", f"{state} {label} must be a whole number from 0 to {maximum}.")
     return value
 
 
 def check_common(state: str, *, reviewed, part_year_or_nonresident, filing_status, statuses):
     """Refuse unreviewed input, part-year or nonresident returns, and an unknown filing status."""
     if not reviewed:
-        raise ValueError(f"{state} input must be reviewed.")
+        raise refuse('Whole Dollars', 'n/a', f"{state} input must be reviewed.", f"{state} input must be reviewed.")
     if part_year_or_nonresident:
-        raise ValueError(f"{state} part-year and nonresident returns are not supported.")
+        raise refuse('Whole Dollars', 'n/a', f"{state} part-year and nonresident returns are not supported.", f"{state} part-year and nonresident returns are not supported.")
     if filing_status not in statuses:
-        raise ValueError(f"{state} filing status must be one of " + ", ".join(statuses) + ".")
+        raise refuse('Whole Dollars', 'n/a', f"{state} filing status must be one of " + ", ".join(statuses) + ".", f"{state} filing status must be one of " + ", ".join(statuses) + ".")

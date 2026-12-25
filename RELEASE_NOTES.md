@@ -1,3 +1,7 @@
+# Taxora v1.0.10
+
+Reliability fixes from the 2026-12-24 audit for the web, Windows and Android apps: row-limit guard and undo/redo in the web grid, revision-aware saving and previews, dynamic year header, draft and not-for-filing status, desktop header and grid limit fixes, and Android 1.0.10. See `docs/release-notes.md`.
+
 # Taxora v1.0.9
 
 See `docs/release-notes.md`.

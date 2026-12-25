@@ -17,6 +17,7 @@ from decimal import Decimal, ROUND_CEILING
 from taxora import state_ct_schedules as sch
 from taxora._state_lines import ZERO, gate_inputs, nonneg, signed, status, whole
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 _P = "Connecticut CT-1040"
 STATUSES = ("single", "mfj", "mfs", "hoh", "widowed")
@@ -123,7 +124,7 @@ def compute_ct1040(*, filing_status, federal_agi, additions="0", subtractions="0
     l["6"] = tax_calculation(filing_status=filing_status, ct_agi=str(l["5"]))["10"]
     second = n("62", second_vehicle_tax)
     if second and filing_status not in ("mfj", "widowed"):
-        raise ValueError(f"{_P} a second vehicle is only for a joint or surviving spouse return.")
+        raise refuse('State CT 1040', 'n/a', f"{_P} a second vehicle is only for a joint or surviving spouse return.", f"{_P} a second vehicle is only for a joint or surviving spouse return.")
     l["60"], l["61"], l["62"] = n("60", residence_property_tax), n("61", vehicle_tax), second
     l["63"] = l["60"] + l["61"] + second
     credit = lambda tax: property_tax_credit(filing_status=filing_status, ct_agi=str(l["5"]), property_tax_paid=str(l["63"]),
@@ -131,7 +132,7 @@ def compute_ct1040(*, filing_status, federal_agi, additions="0", subtractions="0
     l["7"], l["9"] = n("7", other_jurisdiction_credit), n("9", amt)
     if other_jurisdictions:
         if l["7"]:
-            raise ValueError(f"{_P} line 7: enter the jurisdictions (Schedule 2) or the amount, not both.")
+            raise refuse('State CT 1040', '7', f"{_P} line 7: enter the jurisdictions (Schedule 2) or the amount, not both.", f"{_P} line 7: enter the jurisdictions (Schedule 2) or the amount, not both.")
         base = l["5"] if modified_agi is None else n("51", modified_agi)
         # line 55 is line 6 less line 11, and line 11 is limited by line 10; the full property credit is used here
         l["7"] = sch.jurisdiction_credit(_P, 0, other_jurisdictions, base, l["6"] - credit(l["6"]), l)
@@ -152,9 +153,9 @@ def compute_ct1040(*, filing_status, federal_agi, additions="0", subtractions="0
     l["18"], l["19"], l["20"] = n("18", withholding), n("19", estimated_payments), n("20", extension_payment)
     eic = sch.earned_income_credit(_P, federal_eic, eitc_qualifying_child, str(l["1"]), joint_federal_agi)
     if eic and filing_status == "mfs" and joint_federal_agi is None:
-        raise ValueError(f"{_P} the earned income credit on a separate return needs the joint federal adjusted gross income.")
+        raise refuse('State CT 1040', 'n/a', f"{_P} the earned income credit on a separate return needs the joint federal adjusted gross income.", f"{_P} the earned income credit on a separate return needs the joint federal adjusted gross income.")
     if eic and filing_status != "mfs" and joint_federal_agi is not None:
-        raise ValueError(f"{_P} Schedule CT-EITC lines 12-15 are only for a married separate return.")
+        raise refuse('State CT 1040', '12', f"{_P} Schedule CT-EITC lines 12-15 are only for a married separate return.", f"{_P} Schedule CT-EITC lines 12-15 are only for a married separate return.")
     l["20a"] = eic.get("16", ZERO)
     l["20b"], l["20c"], l["20d"] = n("20b", claim_of_right_credit), n("20c", pass_through_credit), n("20d", historic_home_credit)
     l["21"] = sum((l[k] for k in ("18", "19", "20", "20a", "20b", "20c", "20d")), ZERO)

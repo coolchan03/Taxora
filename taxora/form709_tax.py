@@ -11,6 +11,7 @@ explicit caller input; not inferred. Line numbers checked against f709--2025.pdf
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 FORM = "Form 709"
 ZERO = Decimal("0.00")
@@ -57,7 +58,7 @@ def gift_tax(*, sched_a_line11_current_taxable, sched_b_line3_prior_taxable="0.0
     l1 = money(str(sched_a_line11_current_taxable))
     l2 = money(str(sched_b_line3_prior_taxable))
     if l1 < ZERO or l2 < ZERO:
-        raise ValueError("Taxable gift amounts must not be negative.")
+        raise refuse(FORM, 'n/a', "Taxable gift amounts must not be negative.", "Taxable gift amounts must not be negative.")
     l3 = l1 + l2
     l4 = tentative_tax(l3)
     l5 = tentative_tax(l2)

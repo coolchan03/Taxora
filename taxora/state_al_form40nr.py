@@ -16,6 +16,7 @@ from taxora.entry_state_tables import call, grid
 from taxora._state_lines import ZERO, count, nonneg, signed, whole
 from taxora.release_scope import require_state_package
 from taxora.state_al_form40 import PERSONAL, STATUSES, dependent_amount, federal_tax_deduction, standard_deduction, tax_on
+from .diagnostics import refuse
 
 _P = "Alabama Form 40NR"
 INCOME = {"1": "interest and dividends", "2": "alimony received (column B only)", "3": "pensions and annuities (column B only)",
@@ -49,7 +50,7 @@ ENTRY_CAPTIONS = {
 def _grid(table, names, columns, may_be_negative):
     unknown = sorted(set(table or {}) - set(names))
     if unknown:
-        raise ValueError(f"{_P} has no entry line {unknown[0]}.")
+        raise refuse('State AL Form40Nr', 'see message', f"{_P} has no entry line {unknown[0]}.", f"{_P} has no entry line {unknown[0]}.")
     read = signed if may_be_negative else lambda v: nonneg(_P, "adjustment", v)
     return {(k, c): read((table or {}).get(k, {}).get(c, "0") or "0") for k in names for c in columns}
 
@@ -59,7 +60,7 @@ def itemized(amounts, *, agi_b, agi_c, ratio, joint=False, casualty_box_a=False)
     name = "Alabama Form 40NR Schedule A"
     unknown = sorted(set(amounts or {}) - set(SCHEDULE_A))
     if unknown:
-        raise ValueError(f"{name} has no entry line {unknown[0]}.")
+        raise refuse('State AL Form40Nr', 'see message', f"{name} has no entry line {unknown[0]}.", f"{name} has no entry line {unknown[0]}.")
     l = {k: nonneg(name, "line " + k, (amounts or {}).get(k, {}).get("amount", "0") or "0") for k in SCHEDULE_A}
     l["2"] = max(ZERO, agi_b)
     l["3"] = whole(l["2"] * Decimal("0.04"))
@@ -89,20 +90,20 @@ def compute_40nr(*, status, wages_b="0", wages_c="0", withholding="0", income=No
                  lived_apart_all_year=False, reviewed=False):
     require_state_package("AL")
     if not reviewed:
-        raise ValueError(f"{_P} input must be reviewed.")
+        raise refuse('State AL Form40Nr', 'n/a', f"{_P} input must be reviewed.", f"{_P} input must be reviewed.")
     if status not in STATUSES:
-        raise ValueError(f"{_P} filing status must be single, mfj, mfs or hof.")
+        raise refuse('State AL Form40Nr', 'n/a', f"{_P} filing status must be single, mfj, mfs or hof.", f"{_P} filing status must be single, mfj, mfs or hof.")
     if part_year or net_operating_loss:
-        raise ValueError(f"{_P}: part-year residents (Form 40) and net operating losses (Form NOL-85A) are not built.")
+        raise refuse('State AL Form40Nr', 'n/a', f"{_P}: part-year residents (Form 40) and net operating losses (Form NOL-85A) are not built.", f"{_P}: part-year residents (Form 40) and net operating losses (Form NOL-85A) are not built.")
     if status == "mfs" and spouse_other_deduction_type and not lived_apart_all_year:
-        raise ValueError(f"{_P}: separate spouses must claim the same deduction type unless apart all year.")
+        raise refuse('State AL Form40Nr', 'n/a', f"{_P}: separate spouses must claim the same deduction type unless apart all year.", f"{_P}: separate spouses must claim the same deduction type unless apart all year.")
     n = lambda label, v: nonneg(_P, "line " + label, v)
     l = {"5_A": n("5A", withholding), "5_B": n("5B", wages_b), "5_C": n("5C", wages_c)}
     one, two = _grid(income, INCOME, "bc", True), _grid(adjustments, ADJUSTMENTS, "bc", False)
     if one["2", "c"] or one["3", "c"] or two["2", "c"]:
-        raise ValueError(f"{_P}: alimony received, pensions and the early withdrawal penalty have no Alabama column.")
+        raise refuse('State AL Form40Nr', 'n/a', f"{_P}: alimony received, pensions and the early withdrawal penalty have no Alabama column.", f"{_P}: alimony received, pensions and the early withdrawal penalty have no Alabama column.")
     if one["2", "b"] < 0 or one["3", "b"] < 0:
-        raise ValueError(f"{_P} Part I lines 2 and 3 cannot be negative.")
+        raise refuse('State AL Form40Nr', '2', f"{_P} Part I lines 2 and 3 cannot be negative.", f"{_P} Part I lines 2 and 3 cannot be negative.")
     for (k, c), v in one.items():
         if not (c == "c" and k in "23"):
             l[f"I{k}_{c.upper()}"] = v
@@ -137,7 +138,7 @@ def compute_40nr(*, status, wages_b="0", wages_c="0", withholding="0", income=No
     joint, own = n("IV1", joint_federal_agi), signed(own_federal_agi)
     if joint:
         if status != "mfs" or not 0 <= own <= joint:
-            raise ValueError(f"{_P} Part IV lines 1-3 are for a separate return after a joint federal return.")
+            raise refuse('State AL Form40Nr', '1', f"{_P} Part IV lines 1-3 are for a separate return after a joint federal return.", f"{_P} Part IV lines 1-3 are for a separate return after a joint federal return.")
         share = (own / joint).quantize(Decimal("0.0001"), ROUND_HALF_UP)
         l["IV1"], l["IV2"], l["IV3"] = joint, own, share * 100
         l["IV5"] = base = whole(tax * share)
@@ -158,15 +159,15 @@ def compute_40nr(*, status, wages_b="0", wages_c="0", withholding="0", income=No
                         ("30", penalty), ("32", apply_to_2026)):
         l[line] = n(line, value)
     if (l["24"] or l["27"]) and not amended:
-        raise ValueError(f"{_P} lines 24 and 27 are for amended returns only.")
+        raise refuse('State AL Form40Nr', '24', f"{_P} lines 24 and 27 are for amended returns only.", f"{_P} lines 24 and 27 are for amended returns only.")
     l["26"] = l["21"] + l["22"] + l["23"] + l["24"] + l["25"]
     l["28"] = l["26"] - l["27"]
     if l["28"] < 0:
-        raise ValueError(f"{_P} line 27 cannot exceed line 26.")
+        raise refuse('State AL Form40Nr', '27', f"{_P} line 27 cannot exceed line 26.", f"{_P} line 27 cannot exceed line 26.")
     l["29"] = l["20"] - l["28"] + l["30"] if l["20"] > l["28"] else ZERO
     l["31"] = max(ZERO, l["28"] - l["20"])
     if l["31"] and l["30"] + l["32"] > l["31"] or l["32"] and not l["31"]:
-        raise ValueError(f"{_P} lines 30 and 32 cannot exceed the line 31 overpayment.")
+        raise refuse('State AL Form40Nr', '30', f"{_P} lines 30 and 32 cannot exceed the line 31 overpayment.", f"{_P} lines 30 and 32 cannot exceed the line 31 overpayment.")
     l["33"] = l["31"] - l["30"] - l["32"] if l["31"] else ZERO
     if a:
         l["schedule_a"] = a

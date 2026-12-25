@@ -3,10 +3,11 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 import hashlib
 import json
+from .diagnostics import refuse
 
 def validate_year(year):
     if type(year) is not int or not 2010 <= year <= 9999:
-        raise ValueError("Tax year must be an integer from 2010 onward.")
+        raise refuse('Model', 'n/a', "Tax year must be an integer from 2010 onward.", "Tax year must be an integer from 2010 onward.")
     return year
 
 def canonical_json(value):

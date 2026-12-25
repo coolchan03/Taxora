@@ -14,6 +14,7 @@ from decimal import Decimal
 
 from taxora._state_lines import Sheet, ZERO, nonneg, signed, whole
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 STANDARD_DEDUCTION, GIFT_FLOOR, GIFT_LIMIT = Decimal(278000), Decimal(278000), Decimal(111000)
 LOW_RATE, HIGH_RATE, TIER = Decimal("0.07"), Decimal("0.099"), Decimal(1000000)
@@ -32,16 +33,16 @@ def compute_wa_capital_gains(*, filing_status, federal_net_long_term_gain="0", g
     require_state_package("WA")
     p = "Washington capital gains tax"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State WA Capital Gains', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     if filing_status not in ENTRY_CHOICES["filing_status"]:
-        raise ValueError(f"{p}: unknown filing status.")
+        raise refuse('State WA Capital Gains', 'n/a', f"{p}: unknown filing status.", f"{p}: unknown filing status.")
     separate = filing_status == "separate"
     used = nonneg(p, "standard deduction used by spouse", standard_deduction_used_by_spouse)
     gifts = nonneg(p, "charitable gifts", charitable_gifts)
     if used and (not separate or used > STANDARD_DEDUCTION):
-        raise ValueError(f"{p}: a spouse's deduction applies only to separate returns and cannot be more than $278,000.")
+        raise refuse('State WA Capital Gains', 'n/a', f"{p}: a spouse's deduction applies only to separate returns and cannot be more than $278,000.", f"{p}: a spouse's deduction applies only to separate returns and cannot be more than $278,000.")
     if separate and gifts > GIFT_FLOOR:
-        raise ValueError(f"{p}: the charitable deduction for spouses filing separately is not built.")
+        raise refuse('State WA Capital Gains', 'n/a', f"{p}: the charitable deduction for spouses filing separately is not built.", f"{p}: the charitable deduction for spouses filing separately is not built.")
     s = Sheet(p)
     s["washington_gains"] = (signed(federal_net_long_term_gain) - nonneg(p, "gains not allocated", gains_not_allocated)
                              - nonneg(p, "exempt gains", exempt_gains) + nonneg(p, "losses added back", losses_added_back))
@@ -54,7 +55,7 @@ def compute_wa_capital_gains(*, filing_status, federal_net_long_term_gain="0", g
     s["tax"] = whole(min(s["taxable_gains"], TIER) * LOW_RATE + max(s["taxable_gains"] - TIER, ZERO) * HIGH_RATE)
     s["credits"] = nonneg(p, "B&O credit", business_tax_credit) + nonneg(p, "other jurisdiction credit", other_jurisdiction_credit)
     if s["credits"] > s["tax"]:
-        raise ValueError(f"{p}: credits cannot be more than the tax.")
+        raise refuse('State WA Capital Gains', 'n/a', f"{p}: credits cannot be more than the tax.", f"{p}: credits cannot be more than the tax.")
     s["tax_after_credits"], s["payments"] = s["tax"] - s["credits"], nonneg(p, "payments", payments)
     s["amount_due"], s["overpayment"] = max(s["tax_after_credits"] - s["payments"], ZERO), max(s["payments"] - s["tax_after_credits"], ZERO)
     return dict(s)

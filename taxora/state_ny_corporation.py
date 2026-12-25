@@ -23,6 +23,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, count, form_lines, nonneg, ratio, signed, whole
 from taxora.entry_state_tables import grid, record, rows
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 RECEIPTS = tuple(tuple(x.strip().split(" ", 1)) for x in (
     "1 Sales of tangible personal property;2 Sales of electricity;3 Net gains, sales of real property;4 Rentals of real and tangible property;"
@@ -95,17 +96,17 @@ def _apportion(p, receipts):
     for line, row in (receipts or dict()).items():
         line = str(line)
         if line not in names or set(row) - {"a", "b"}:
-            raise ValueError(f"{p}: there is no apportionment line {line} with those columns.")
+            raise refuse('State NY Corporation', 'see message', f"{p}: there is no apportionment line {line} with those columns.", f"{p}: there is no apportionment line {line} with those columns.")
         for c, v in row.items():
             s[line + c] = signed(v) if line == "56" else nonneg(p, f"apportionment line {line}", v)
             total[c] += s[line + c]
         if line != "56" and s.get(line + "a", ZERO) > s.get(line + "b", ZERO):
-            raise ValueError(f"{p}: apportionment line {line} New York amount cannot be more than the everywhere amount.")
+            raise refuse('State NY Corporation', 'see message', f"{p}: apportionment line {line} New York amount cannot be more than the everywhere amount.", f"{p}: apportionment line {line} New York amount cannot be more than the everywhere amount.")
     if s.get("44a"):
-        raise ValueError(f"{p}: apportionment line 44 is 0 in the New York column.")
+        raise refuse('State NY Corporation', '44', f"{p}: apportionment line 44 is 0 in the New York column.", f"{p}: apportionment line 44 is 0 in the New York column.")
     s["57a"], s["57b"] = total["a"], total["b"]
     if total["b"] <= 0 or not 0 <= total["a"] <= total["b"]:
-        raise ValueError(f"{p} needs everywhere receipts, and New York receipts not above them. A return with no receipts at all is not supported.")
+        raise refuse('State NY Corporation', 'n/a', f"{p} needs everywhere receipts, and New York receipts not above them. A return with no receipts at all is not supported.", f"{p} needs everywhere receipts, and New York receipts not above them. A return with no receipts at all is not supported.")
     s["58"] = ratio(total["a"], total["b"], 6)
     return s
 
@@ -119,7 +120,7 @@ def _minimum(table, receipts, months):
 def _months(p, months):
     m = count(p, "months in the tax period", months, 12)
     if not m:
-        raise ValueError(f"{p}: the tax period must have at least one month.")
+        raise refuse('State NY Corporation', 'n/a', f"{p}: the tax period must have at least one month.", f"{p}: the tax period must have at least one month.")
     return m
 
 
@@ -134,9 +135,9 @@ def compute_ct3(*, kind="general", months=12, federal_taxable_income="0", part3=
     require_state_package("NY")
     p = "New York CT-3"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State NY Corporation', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     if kind not in KINDS:
-        raise ValueError(f"{p}: the type of corporation must be one of " + ", ".join(KINDS) + ".")
+        raise refuse('State NY Corporation', 'n/a', f"{p}: the type of corporation must be one of " + ", ".join(KINDS) + ".", f"{p}: the type of corporation must be one of " + ", ".join(KINDS) + ".")
     m = _months(p, months)
     n = lambda label, v: nonneg(p, label, v)
     s = {"p6_" + k: v for k, v in _apportion(p, receipts).items()}
@@ -146,43 +147,43 @@ def compute_ct3(*, kind="general", months=12, federal_taxable_income="0", part3=
     t = {k: ZERO for k in ("2", "4", "6", "8", "10", "12", "16", "18")}
     for k, v in (part3 or dict()).items():
         if str(k) not in t:
-            raise ValueError(f"{p} Part 3 has no typed line {k}.")
+            raise refuse('State NY Corporation', 'see message', f"{p} Part 3 has no typed line {k}.", f"{p} Part 3 has no typed line {k}.")
         t[str(k)] = n(f"Part 3 line {k}", v)
     t["1"] = signed(federal_taxable_income)
     t["3"] = t["1"] + t["2"]
     t["5"] = t["3"] - t["4"]
     t["7"] = t["5"] - t["6"]
     if t["8"] > max(t["7"], ZERO):
-        raise ValueError(f"{p} Part 3 line 8 cannot be more than entire net income.")
+        raise refuse('State NY Corporation', '8', f"{p} Part 3 line 8 cannot be more than entire net income.", f"{p} Part 3 line 8 cannot be more than entire net income.")
     t["9"] = t["7"] - t["8"]
     t["11"] = t["9"] + t["10"]
     t["13"] = t["11"] + t["12"]
     t["14"] = factor
     t["15"] = whole(t["13"] * factor)
     if t["16"] > max(t["15"], ZERO) or t["18"] > max(t["15"] - t["16"], ZERO):
-        raise ValueError(f"{p} Part 3: line 16 cannot be more than line 15, nor line 18 more than line 17.")
+        raise refuse('State NY Corporation', '16', f"{p} Part 3: line 16 cannot be more than line 15, nor line 18 more than line 17.", f"{p} Part 3: line 16 cannot be more than line 15, nor line 18 more than line 17.")
     t["17"] = t["15"] - t["16"]
     t["19"] = t["17"] - t["18"]
     rate = {"manufacturer": Decimal(0), "emerging technology": Decimal("0.04875")}.get(kind, Decimal("0.0725") if t["19"] > 5000000 else Decimal("0.065"))
     t["20"] = whole(max(t["19"], ZERO) * rate)
     if kind == "small business":
         if t["7"] * 12 / m > 390000:
-            raise ValueError(f"{p}: a small business taxpayer cannot have entire net income over $390,000.")
+            raise refuse('State NY Corporation', 'n/a', f"{p}: a small business taxpayer cannot have entire net income over $390,000.", f"{p}: a small business taxpayer cannot have entire net income over $390,000.")
         s["1a_6a"] = n("Part 1 line 6a", capital_contributions)
         if s["1a_6a"] > 1000000:
-            raise ValueError(f"{p}: a small business taxpayer cannot have capital contributions over $1,000,000.")
+            raise refuse('State NY Corporation', 'n/a', f"{p}: a small business taxpayer cannot have capital contributions over $1,000,000.", f"{p}: a small business taxpayer cannot have capital contributions over $1,000,000.")
 
     # Part 5, then Part 4: capital base
     v5, c4 = {}, {}
     for line, row in (investment_capital or dict()).items():
         if str(line) not in ("16", "17", "18", "20"):
-            raise ValueError(f"{p} Part 5 has no typed line {line}.")
+            raise refuse('State NY Corporation', 'see message', f"{p} Part 5 has no typed line {line}.", f"{p} Part 5 has no typed line {line}.")
         a, b = n(f"Part 5 line {line}", row.get("a") or "0"), n(f"Part 5 line {line}", row.get("b") or "0")
         v5.update({f"{line}a": a, f"{line}b": b, f"{line}c": a - b})
     v5["19"] = max(sum((v5.get(k + "c", ZERO) for k in ("16", "17", "18")), ZERO), ZERO)
     for line, row in (assets or dict()).items():
         if str(line) not in ("1", "2", "4", "6"):
-            raise ValueError(f"{p} Part 4 has no typed line {line}.")
+            raise refuse('State NY Corporation', 'see message', f"{p} Part 4 has no typed line {line}.", f"{p} Part 4 has no typed line {line}.")
         for c in "ab":
             c4[f"{line}{c}"] = n(f"Part 4 line {line}", row.get(c) or "0")
     g = lambda k: c4.get(k, ZERO)
@@ -200,7 +201,7 @@ def compute_ct3(*, kind="general", months=12, federal_taxable_income="0", part3=
     taxed = kind in ("general", "homeowners association", "innovation hot spot")
     c4["15"] = whole(max(c4["13"], ZERO) * Decimal("0.001875")) if taxed else ZERO
     if c4["15"] > 5000000:
-        raise ValueError(f"{p}: a capital base tax over $5,000,000 is not supported (the law caps it and the form has no line for the cap).")
+        raise refuse('State NY Corporation', 'n/a', f"{p}: a capital base tax over $5,000,000 is not supported (the law caps it and the form has no line for the cap).", f"{p}: a capital base tax over $5,000,000 is not supported (the law caps it and the form has no line for the cap).")
 
     # Part 2: tax and balance
     s["1a"], s["1b"] = t["20"], c4["15"]
@@ -210,16 +211,16 @@ def compute_ct3(*, kind="general", months=12, federal_taxable_income="0", part3=
     s["2"] = s["1c"] if kind == "innovation hot spot" else max(s["1a"], s["1b"], s["1c"])
     s["3"] = sum((n("tax credit", r.get("amount") or "0") for r in credits), ZERO)
     if any(not str(r.get("form") or "").strip() for r in credits):
-        raise ValueError(f"{p}: each tax credit needs its form number.")
+        raise refuse('State NY Corporation', 'n/a', f"{p}: each tax credit needs its form number.", f"{p}: each tax credit needs its form number.")
     if s["3"] > s["2"] or (s["2"] - s["3"] < s["1c"] and not credits_below_minimum):
-        raise ValueError(f"{p}: credits cannot be more than line 2, or reduce the tax below line 1c unless one of the listed credits allows it.")
+        raise refuse('State NY Corporation', '2', f"{p}: credits cannot be more than line 2, or reduce the tax below line 1c unless one of the listed credits allows it.", f"{p}: credits cannot be more than line 2, or reduce the tax below line 1c unless one of the listed credits allows it.")
     s["p7_2"] = s["3"]
     s["4"] = s["2"] - s["3"]
     for table, names in ((penalties, ("5", "6", "7")), (payments, ("11", "12", "13", "14", "15", "16", "17"))):
         s.update({k: ZERO for k in names})
         for k, v in (table or dict()).items():
             if str(k) not in names:
-                raise ValueError(f"{p} Part 2 has no typed line {k} there.")
+                raise refuse('State NY Corporation', 'see message', f"{p} Part 2 has no typed line {k} there.", f"{p} Part 2 has no typed line {k} there.")
             s[str(k)] = n(f"line {k}", v)
     s["8"] = s["5"] + s["6"] + s["7"]
     s["9"] = n("line 9", gifts)
@@ -240,7 +241,7 @@ def compute_ct3(*, kind="general", months=12, federal_taxable_income="0", part3=
     s["22"] = s["20c"] - s["21"]
     s["24"] = s["22"] - s["23"]
     if s["24"] < 0:
-        raise ValueError(f"{p}: lines 21 and 23 together cannot be more than the overpayment.")
+        raise refuse('State NY Corporation', '21', f"{p}: lines 21 and 23 together cannot be more than the overpayment.", f"{p}: lines 21 and 23 together cannot be more than the overpayment.")
     s["25"], s["26"] = n("line 25", unused_credits_refunded), n("line 26", refundable_credits_applied)
     for pre, part in (("p3_", t), ("p4_", c4), ("p5_", v5)):
         s.update({pre + k: v for k, v in part.items()})
@@ -253,19 +254,19 @@ def compute_ct3s(*, s_kind="general", months=12, federal=None, balance_sheet=Non
     require_state_package("NY")
     p = "New York CT-3-S"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State NY Corporation', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     if s_kind not in ENTRY_CHOICES["s_kind"]:
-        raise ValueError(f"{p}: the type of corporation must be general, or manufacturer or emerging technology.")
+        raise refuse('State NY Corporation', 'n/a', f"{p}: the type of corporation must be general, or manufacturer or emerging technology.", f"{p}: the type of corporation must be general, or manufacturer or emerging technology.")
     m = _months(p, months)
     n = lambda label, v: nonneg(p, label, v)
     s = {}
     for k, v in (federal or dict()).items():
         if str(k) not in tuple(str(i) for i in range(1, 11)):
-            raise ValueError(f"{p} Part 1 has no line {k}.")
+            raise refuse('State NY Corporation', 'see message', f"{p} Part 1 has no line {k}.", f"{p} Part 1 has no line {k}.")
         s[str(k)] = signed(v)
     for line, row in (balance_sheet or dict()).items():
         if str(line) not in ("11", "12", "13"):
-            raise ValueError(f"{p} Part 1 has no line {line} there.")
+            raise refuse('State NY Corporation', 'see message', f"{p} Part 1 has no line {line} there.", f"{p} Part 1 has no line {line} there.")
         for c, v in row.items():
             s[f"b{line}{c}"] = n(f"line {line}", v)
     m2 = {}
@@ -273,7 +274,7 @@ def compute_ct3s(*, s_kind="general", months=12, federal=None, balance_sheet=Non
         for c, v in row.items():
             allowed = {"14": "abcd", "15": "a", "16": "ad", "17": "a", "18": "ad", "20": "abcd"}.get(str(line), "")
             if c not in allowed:
-                raise ValueError(f"{p} Schedule M-2 line {line} has no column {str(c).upper()}.")
+                raise refuse('State NY Corporation', 'see message', f"{p} Schedule M-2 line {line} has no column {str(c).upper()}.", f"{p} Schedule M-2 line {line} has no column {str(c).upper()}.")
             m2[f"{line}{c}"] = signed(v) if str(line) == "14" else n(f"line {line}", v)
     for c in sorted({k[-1] for k in m2}):
         g = lambda line: m2.get(line + c, ZERO)
@@ -287,17 +288,17 @@ def compute_ct3s(*, s_kind="general", months=12, federal=None, balance_sheet=Non
     s["25"] = s["23"] + s["24"]
     s["26"] = n("line 26", mortgage_recording_credit)
     if s["26"] > s["24"]:
-        raise ValueError(f"{p}: the mortgage recording tax credit cannot reduce the tax below the fixed dollar minimum.")
+        raise refuse('State NY Corporation', 'n/a', f"{p}: the mortgage recording tax credit cannot reduce the tax below the fixed dollar minimum.", f"{p}: the mortgage recording tax credit cannot reduce the tax below the fixed dollar minimum.")
     s["27"] = s["28"] = s["25"] - s["26"]
     s["29"], s["30"] = n("line 29", extension_installment), n("line 30", optional_installment)
     if s["29"] and s["30"]:
-        raise ValueError(f"{p}: enter line 29 or line 30, not both.")
+        raise refuse('State NY Corporation', '29', f"{p}: enter line 29 or line 30, not both.", f"{p}: enter line 29 or line 30, not both.")
     s["31"] = s["28"] + s["29"] + s["30"]
     for table, names in ((s_payments, ("32", "33", "34", "35", "36", "37")), (s_penalties, ("40", "41", "42"))):
         s.update({k: ZERO for k in names})
         for k, v in (table or dict()).items():
             if str(k) not in names:
-                raise ValueError(f"{p} Part 2 has no typed line {k} there.")
+                raise refuse('State NY Corporation', 'see message', f"{p} Part 2 has no typed line {k} there.", f"{p} Part 2 has no typed line {k} there.")
             s[str(k)] = n(f"line {k}", v)
     s["38"] = sum((s[str(k)] for k in range(32, 38)), ZERO)
     s["39"] = max(s["31"] - s["38"], ZERO)
@@ -308,7 +309,7 @@ def compute_ct3s(*, s_kind="general", months=12, federal=None, balance_sheet=Non
     s["46"], s["47"] = max(s["45"] - s["38"], ZERO), max(s["38"] - s["45"], ZERO)
     s["48"] = n("line 48", credit_to_next_period)
     if s["48"] > s["47"]:
-        raise ValueError(f"{p}: line 48 cannot be more than the overpayment.")
+        raise refuse('State NY Corporation', '48', f"{p}: line 48 cannot be more than the overpayment.", f"{p}: line 48 cannot be more than the overpayment.")
     s["49"] = s["47"] - s["48"]
     s["50"], s["51"] = n("line 50", mortgage_credit_refunded), n("line 51", mortgage_credit_applied)
     return s
@@ -319,18 +320,18 @@ def filing_fee(*, owner="LLC or LLP", income=None, reviewed=False):
     require_state_package("NY")
     p = "New York IT-204-LL"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State NY Corporation', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     if owner not in OWNERS:
-        raise ValueError(f"{p}: the type of filer must be one of " + ", ".join(OWNERS) + ".")
+        raise refuse('State NY Corporation', 'n/a', f"{p}: the type of filer must be one of " + ", ".join(OWNERS) + ".", f"{p}: the type of filer must be one of " + ", ".join(OWNERS) + ".")
     s = {}
     for k, v in (income or dict()).items():
         if str(k) not in tuple(f"w{i}" for i in range(1, 15)):
-            raise ValueError(f"{p}: the worksheet has no line {k}.")
+            raise refuse('State NY Corporation', 'see message', f"{p}: the worksheet has no line {k}.", f"{p}: the worksheet has no line {k}.")
         s[str(k)] = nonneg(p, f"worksheet line {k}", v)
     s["w15"] = s["4"] = sum(s.values(), ZERO)
     if owner == "disregarded LLC":
         if s["4"]:
-            raise ValueError(f"{p}: a disregarded LLC pays the flat $25 fee and enters no income.")
+            raise refuse('State NY Corporation', 'n/a', f"{p}: a disregarded LLC pays the flat $25 fee and enters no income.", f"{p}: a disregarded LLC pays the flat $25 fee and enters no income.")
         return {"7": Decimal(25), "8": Decimal(25)}
     if owner == "regular partnership" and s["4"] < 1000000:
         s["5"] = ZERO       # no fee and no form

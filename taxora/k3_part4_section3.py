@@ -40,6 +40,7 @@ import re
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 COLUMNS = ("a", "b", "c")
@@ -61,10 +62,10 @@ EXPECTED = {
 
 def _amt(label, value, *, signed=False):
     if value is None:
-        raise ValueError(f"Missing K-3 Part IV Section 3 entry: {label}; enter 0.00 if none.")
+        raise refuse('K3 Part4 Section3', 'n/a', f"Missing K-3 Part IV Section 3 entry: {label}; enter 0.00 if none.", f"Missing K-3 Part IV Section 3 entry: {label}; enter 0.00 if none.")
     amount = money(value if isinstance(value, str) else str(value))
     if amount < ZERO and not signed:
-        raise ValueError(f"K-3 Part IV Section 3 {label} can't be negative.")
+        raise refuse('K3 Part4 Section3', 'n/a', f"K-3 Part IV Section 3 {label} can't be negative.", f"K-3 Part IV Section 3 {label} can't be negative.")
     return amount
 
 
@@ -72,11 +73,11 @@ def _sic(label, row, amounts_present):
     code = row.get("sic")
     if code is None or code == "":
         if amounts_present:
-            raise ValueError(f"K-3 Part IV Section 3 {label} has an amount and needs a three-digit SIC code.")
+            raise refuse('K3 Part4 Section3', 'n/a', f"K-3 Part IV Section 3 {label} has an amount and needs a three-digit SIC code.", f"K-3 Part IV Section 3 {label} has an amount and needs a three-digit SIC code.")
         return ""
     code = str(code).strip()
     if not SIC_PATTERN.fullmatch(code):
-        raise ValueError(f"K-3 Part IV Section 3 {label}: SIC code must be three digits.")
+        raise refuse('K3 Part4 Section3', 'n/a', f"K-3 Part IV Section 3 {label}: SIC code must be three digits.", f"K-3 Part IV Section 3 {label}: SIC code must be three digits.")
     return code
 
 
@@ -90,13 +91,13 @@ def part4_section3(*, lines, reviewed):
     Returns the same keys with computed 14F per column {"a","b","c"}.
     """
     if reviewed is not True:
-        raise ValueError("K-3 Part IV Section 3 requires an explicitly reviewed input set.")
+        raise refuse('K3 Part4 Section3', 'n/a', "K-3 Part IV Section 3 requires an explicitly reviewed input set.", "K-3 Part IV Section 3 requires an explicitly reviewed input set.")
     unknown = sorted(set(lines) - set(EXPECTED))
     if unknown:
-        raise ValueError(f"K-3 Part IV Section 3 has no line {', '.join(unknown)}; use lines 13-16.")
+        raise refuse('K3 Part4 Section3', '13', f"K-3 Part IV Section 3 has no line {', '.join(unknown)}; use lines 13-16.", f"K-3 Part IV Section 3 has no line {', '.join(unknown)}; use lines 13-16.")
     missing = [k for k in EXPECTED if k not in lines]
     if missing:
-        raise ValueError(f"K-3 Part IV Section 3 is missing lines {', '.join(missing)}. Enter 0.00 if none.")
+        raise refuse('K3 Part4 Section3', 'see message', f"K-3 Part IV Section 3 is missing lines {', '.join(missing)}. Enter 0.00 if none.", f"K-3 Part IV Section 3 is missing lines {', '.join(missing)}. Enter 0.00 if none.")
 
     out = {}
 
@@ -119,7 +120,7 @@ def part4_section3(*, lines, reviewed):
     for c in COLUMNS:
         f = (out["14A"][c] + out["14B"][c]) - (out["14C"][c] + out["14D"][c] + out["14E"][c])
         if f < ZERO:
-            raise ValueError(f"K-3 Part IV line 14F ({c}) is below zero; check lines 14A-14E.")
+            raise refuse('K3 Part4 Section3', '14F', f"K-3 Part IV line 14F ({c}) is below zero; check lines 14A-14E.", f"K-3 Part IV line 14F ({c}) is below zero; check lines 14A-14E.")
     out["14F"] = {
         c: (out["14A"][c] + out["14B"][c]) - (out["14C"][c] + out["14D"][c] + out["14E"][c])
         for c in COLUMNS
@@ -128,7 +129,7 @@ def part4_section3(*, lines, reviewed):
     for row in ROWS_15:
         cells = lines[row]
         if not isinstance(cells, dict) or set(cells) != {"sic", *COLUMNS}:
-            raise ValueError(f"K-3 Part IV Section 3 line {row}: enter SIC code and columns (a), (b) and (c).")
+            raise refuse('K3 Part4 Section3', 'see message', f"K-3 Part IV Section 3 line {row}: enter SIC code and columns (a), (b) and (c).", f"K-3 Part IV Section 3 line {row}: enter SIC code and columns (a), (b) and (c).")
         amounts = {c: _amt(f"line {row} ({c})", cells[c]) for c in COLUMNS}
         present = any(v != ZERO for v in amounts.values())
         out[row] = {"sic": _sic(f"line {row}", cells, present), **amounts}
@@ -136,7 +137,7 @@ def part4_section3(*, lines, reviewed):
     for row in ROWS_16:
         cells = lines[row]
         if not isinstance(cells, dict) or set(cells) != {"sic", "amount"}:
-            raise ValueError(f"K-3 Part IV Section 3 line {row}: enter SIC code and amount.")
+            raise refuse('K3 Part4 Section3', 'see message', f"K-3 Part IV Section 3 line {row}: enter SIC code and amount.", f"K-3 Part IV Section 3 line {row}: enter SIC code and amount.")
         amount = _amt(f"line {row}", cells["amount"])
         out[row] = {"sic": _sic(f"line {row}", cells, amount != ZERO), "amount": amount}
 
@@ -146,4 +147,4 @@ def part4_section3(*, lines, reviewed):
 def _check_columns(row, cells, columns):
     if not isinstance(cells, dict) or set(cells) != set(columns):
         wanted = ", ".join(f"({c})" for c in columns)
-        raise ValueError(f"K-3 Part IV Section 3 line {row}: enter columns {wanted}.")
+        raise refuse('K3 Part4 Section3', 'see message', f"K-3 Part IV Section 3 line {row}: enter columns {wanted}.", f"K-3 Part IV Section 3 line {row}: enter columns {wanted}.")

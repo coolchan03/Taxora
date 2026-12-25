@@ -26,6 +26,7 @@ lines 18 and the carryforward. The child keys are final_2026 and "final_2026_or_
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 MAX_PER_CHILD = Decimal("17280")
@@ -40,14 +41,14 @@ BY_YEAR = {2025: (MAX_PER_CHILD, REFUNDABLE_CAP, PHASE_START),
 
 def _rules(tax_year):
     if type(tax_year) is not int or tax_year not in BY_YEAR:
-        raise ValueError("Form 8839 is built for 2025 and 2026.")
+        raise refuse('Form 8839', 'n/a', "Form 8839 is built for 2025 and 2026.", "Form 8839 is built for 2025 and 2026.")
     return BY_YEAR[tax_year]
 
 
 def _a(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Form 8839 {label} cannot be negative.")
+        raise refuse('Form 8839', 'n/a', f"Form 8839 {label} cannot be negative.", f"Form 8839 {label} cannot be negative.")
     return m
 
 
@@ -64,20 +65,20 @@ def _ratio(magi, start):
 def _check_child(c, tax_year):
     wrong = [k for k in c if k.startswith("final_") and k != f"final_{tax_year}"]
     if wrong:
-        raise ValueError(f"Form 8839 for {tax_year} takes final_{tax_year}, not {wrong[0]}.")
+        raise refuse('Form 8839', 'n/a', f"Form 8839 for {tax_year} takes final_{tax_year}, not {wrong[0]}.", f"Form 8839 for {tax_year} takes final_{tax_year}, not {wrong[0]}.")
     if c.get("foreign") and c.get("status") != f"final_{tax_year}_or_earlier":
-        raise ValueError("Form 8839 foreign child adoption is not final; no credit until the year of finality.")
+        raise refuse('Form 8839', 'n/a', "Form 8839 foreign child adoption is not final; no credit until the year of finality.", "Form 8839 foreign child adoption is not final; no credit until the year of finality.")
     if c.get("foreign") and c.get(f"final_{tax_year}") and _a("line 22", c.get("employer_benefits", "0")) > 0:
-        raise ValueError(f"Form 8839 foreign child finalised in {tax_year} with employer benefits needs the Exclusion of Prior Year Benefits Worksheet; not supported.")
+        raise refuse('Form 8839', 'n/a', f"Form 8839 foreign child finalised in {tax_year} with employer benefits needs the Exclusion of Prior Year Benefits Worksheet; not supported.", f"Form 8839 foreign child finalised in {tax_year} with employer benefits needs the Exclusion of Prior Year Benefits Worksheet; not supported.")
 
 
 def adoption_credit(children, *, magi, prior_carryforward="0", carryforward_buckets=None, line18_1040="0",
                     credit_limit_deductions="0", reviewed=False, tax_year=2025):
     maximum, refundable_cap, start = _rules(tax_year)
     if not reviewed:
-        raise ValueError("Form 8839 input must be reviewed.")
+        raise refuse('Form 8839', 'n/a', "Form 8839 input must be reviewed.", "Form 8839 input must be reviewed.")
     if not 1 <= len(children) <= 3:
-        raise ValueError("Form 8839 supports one to three children; more need the addendum.")
+        raise refuse('Form 8839', 'n/a', "Form 8839 supports one to three children; more need the addendum.", "Form 8839 supports one to three children; more need the addendum.")
     m = _a("MAGI", magi)
     ratio = _ratio(m, start)
     rows, l12, l13 = [], ZERO, ZERO
@@ -85,7 +86,7 @@ def adoption_credit(children, *, magi, prior_carryforward="0", carryforward_buck
         _check_child(c, tax_year)
         l2 = _a("line 2", c.get("maximum", str(maximum)))
         if l2 > maximum:
-            raise ValueError(f"Form 8839 line 2 cannot exceed ${maximum:,}.")
+            raise refuse('Form 8839', '2', f"Form 8839 line 2 cannot exceed ${maximum:,}.", f"Form 8839 line 2 cannot exceed ${maximum:,}.")
         l3 = _a("line 3", c.get("prior", "0"))
         l4 = max(l2 - l3, ZERO)
         if c.get("special_needs") and c.get(f"final_{tax_year}"):
@@ -118,7 +119,7 @@ def _carryforward(l14, l18, buckets, tax_year):
         return max(l14 - l18, ZERO)
     need = tuple(str(y) for y in range(tax_year - 5, tax_year))
     if set(buckets) != set(need):
-        raise ValueError("Form 8839 carryforward buckets need all five years " f"{need[0]}-{need[-1]}.")
+        raise refuse('Form 8839', 'n/a', "Form 8839 carryforward buckets need all five years " f"{need[0]}-{need[-1]}.", "Form 8839 carryforward buckets need all five years " f"{need[0]}-{need[-1]}.")
     c = {y: _a(f"{y} carryforward", buckets[y]) for y in need}
     l7 = l14 + sum(c.values(), ZERO)
     l9 = l7 - l18
@@ -138,9 +139,9 @@ def _carryforward(l14, l18, buckets, tax_year):
 def employer_benefits(children, *, magi, employer_plan=True, reviewed=False, tax_year=2025):
     maximum, _, start = _rules(tax_year)
     if not reviewed:
-        raise ValueError("Form 8839 input must be reviewed.")
+        raise refuse('Form 8839', 'n/a', "Form 8839 input must be reviewed.", "Form 8839 input must be reviewed.")
     if not 1 <= len(children) <= 3:
-        raise ValueError("Form 8839 supports one to three children; more need the addendum.")
+        raise refuse('Form 8839', 'n/a', "Form 8839 supports one to three children; more need the addendum.", "Form 8839 supports one to three children; more need the addendum.")
     m = _a("MAGI", magi)
     ratio = _ratio(m, start)
     l23 = l30 = ZERO

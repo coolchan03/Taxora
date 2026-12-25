@@ -11,6 +11,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, whole
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 _NAME = re.compile(r"line_(\d+[a-z]*\d?|[a-z]\d+[a-z]?|[a-z])(?:_|$)")
 
@@ -18,7 +19,7 @@ _NAME = re.compile(r"line_(\d+[a-z]*\d?|[a-z]\d+[a-z]?|[a-z])(?:_|$)")
 def entered(prefix, values, signed=(), cents=False):
     """`values` is the calling function's locals(). Names that are not line boxes are ignored, `reviewed` must be true."""
     if not values.get("reviewed"):
-        raise ValueError(f"{prefix} input must be reviewed.")
+        raise refuse(' State Sheet', 'n/a', f"{prefix} input must be reviewed.", f"{prefix} input must be reviewed.")
     lines = {}
     for name, value in values.items():
         match = _NAME.match(name)
@@ -28,7 +29,7 @@ def entered(prefix, values, signed=(), cents=False):
         amount = money(value if value not in (None, "") else "0")
         amount = amount if cents else whole(amount)
         if amount < 0 and line not in signed:
-            raise ValueError(f"{prefix} line {line} cannot be negative.")
+            raise refuse(' State Sheet', 'see message', f"{prefix} line {line} cannot be negative.", f"{prefix} line {line} cannot be negative.")
         lines[line] = amount
     return lines
 
@@ -117,4 +118,4 @@ def span(lines, first, last):
 
 def at_most(prefix, lines, line, limit, why):
     if lines[line] > limit:
-        raise ValueError(f"{prefix} line {line} cannot be more than {limit:,} ({why}).")
+        raise refuse(' State Sheet', 'see message', f"{prefix} line {line} cannot be more than {limit:,} ({why}).", f"{prefix} line {line} cannot be more than {limit:,} ({why}).")

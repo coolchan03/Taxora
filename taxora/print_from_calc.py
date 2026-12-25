@@ -14,6 +14,7 @@ import re
 from decimal import Decimal, InvalidOperation
 
 from taxora import form_screens
+from .diagnostics import refuse
 
 _LINE_KEY = re.compile(r"^(?:line_?|l_?)?(\d{1,2}[a-z]{0,2})$")   # "line6a", "l6a", "6a"
 
@@ -45,7 +46,7 @@ def _page_of(form, line, page):
     if page is not None:
         return page if page in found else None
     if len(found) > 1:
-        raise ValueError(f"Line {line} of {form_screens.TITLES.get(form, form)} is mapped on pages {found}; say which page.")
+        raise refuse('Print From Calc', 'n/a', f"Line {line} of {form_screens.TITLES.get(form, form)} is mapped on pages {found}; say which page.", f"Line {line} of {form_screens.TITLES.get(form, form)} is mapped on pages {found}; say which page.")
     return found[0] if found else None
 
 
@@ -53,13 +54,13 @@ def _money(name, value, ratio):
     try:
         number = value if isinstance(value, Decimal) else Decimal(str(value))
     except InvalidOperation:
-        raise ValueError(f"{name}: {value!r} is not a number.") from None
+        raise refuse('Print From Calc', 'n/a', f"{name}: {value!r} is not a number.", f"{name}: {value!r} is not a number.") from None
     if not number.is_finite():
-        raise ValueError(f"{name}: {value!r} is not a number.")
+        raise refuse('Print From Calc', 'n/a', f"{name}: {value!r} is not a number.", f"{name}: {value!r} is not a number.")
     if ratio:
         return format(number.normalize() if number == number.to_integral() else number, "f")
     if number.as_tuple().exponent < -2:
-        raise ValueError(f"{name}: {value!r} has more than two decimals; register the line as a ratio or enter it by hand.")
+        raise refuse('Print From Calc', 'n/a', f"{name}: {value!r} has more than two decimals; register the line as a ratio or enter it by hand.", f"{name}: {value!r} has more than two decimals; register the line as a ratio or enter it by hand.")
     return f"{number:.2f}"
 
 
@@ -70,7 +71,7 @@ def entry_values(form, result, *, page=None, nested=None):
     inside the return); such keys are not reported as unmapped.
     """
     if form not in form_screens.available_forms():
-        raise ValueError(f"{form} has no visually checked field map.")
+        raise refuse('Print From Calc', 'n/a', f"{form} has no visually checked field map.", f"{form} has no visually checked field map.")
     nested = nested or {}
     lines, unmapped = _lines_of({k: v for k, v in result.items() if k not in nested})
     out = {}

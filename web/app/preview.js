@@ -53,6 +53,10 @@ export function previewPanel(onClose) {
     back.disabled = next.disabled = true;
     message.replaceChildren(h("p", { class: "warning" }, text));
   }
+  // A non-blocking status, such as a failed preview update: the field edits stay where they are.
+  function notice(text) {
+    message.replaceChildren(h("p", { class: "warning", role: "status" }, text));
+  }
   async function load() {
     if (busy) { again = true; return; }
     busy = true;
@@ -131,5 +135,5 @@ export function previewPanel(onClose) {
       if (at) show(at.form, at);
     } catch { /* the drawing itself reports a missing blank */ }
   }
-  return { node, refresh, show, follow, close: () => { ticket++; clearTimeout(timer); doc?.destroy(); } };
+  return { node, refresh, show, follow, notice, close: () => { ticket++; clearTimeout(timer); doc?.destroy(); } };
 }

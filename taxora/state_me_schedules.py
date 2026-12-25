@@ -21,6 +21,7 @@ from decimal import Decimal, ROUND_CEILING
 from taxora._state_lines import ZERO, count, form_lines, nonneg, ratio, signed, whole
 from taxora.entry_state_tables import record, rows
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 F = "Maine 1040ME"
 ADDITIONS = form_lines(
@@ -50,12 +51,12 @@ def schedules_1(additions, subtractions, pensions=()):
         allowed = [b.name for b in table.boxes]
         for line, v in values.items():
             if line not in allowed:
-                raise ValueError(f"{F} Schedule 1{letter} has no typed line {line}.")
+                raise refuse('State ME Schedules', 'see message', f"{F} Schedule 1{letter} has no typed line {line}.", f"{F} Schedule 1{letter} has no typed line {line}.")
             s[letter + line] = nonneg(F, f"Schedule 1{letter} line {line}", v)
     if s.get("S16", ZERO) > 1465:
-        raise ValueError(f"{F} Schedule 1S line 16 is limited to $1,465.")
+        raise refuse('State ME Schedules', '16', f"{F} Schedule 1S line 16 is limited to $1,465.", f"{F} Schedule 1S line 16 is limited to $1,465.")
     if len(pensions) > 2:
-        raise ValueError(f"{F} pension deduction worksheet has two columns, you and your spouse.")
+        raise refuse('State ME Schedules', 'n/a', f"{F} pension deduction worksheet has two columns, you and your spouse.", f"{F} pension deduction worksheet has two columns, you and your spouse.")
     total = ZERO
     for row in pensions:
         n = lambda k: nonneg(F, "pension " + k.replace("_", " "), row.get(k) or "0")
@@ -72,7 +73,7 @@ def schedule_nr(values, *, maine_agi, tax):
     require_state_package("ME")
     v = {k.name: signed(values.get(k.name) or "0") for k in NR.boxes}
     if min(v["additions"], v["subtractions"]) < 0:
-        raise ValueError(f"{F} Schedule NR line 5 amounts cannot be negative.")
+        raise refuse('State ME Schedules', '5', f"{F} Schedule NR line 5 amounts cannot be negative.", f"{F} Schedule NR line 5 amounts cannot be negative.")
     s = {"1b": v["maine"], "1c": v["non_maine"]}
     s["1a"] = s["1b"] + s["1c"]
     s["2"] = ratio(s["1c"], s["1a"], cap=True)
@@ -98,7 +99,7 @@ def adult_dependent_care(expenses, people, *, federal_agi):
     require_state_package("ME")
     number = count(F, "adults cared for", people)
     if not number:
-        raise ValueError(f"{F} adult dependent care credit needs at least one qualifying adult.")
+        raise refuse('State ME Schedules', 'n/a', f"{F} adult dependent care credit needs at least one qualifying adult.", f"{F} adult dependent care credit needs at least one qualifying adult.")
     spent = min(nonneg(F, "adult dependent care expenses", expenses), Decimal(3000 if number == 1 else 6000))
     percent = max(Decimal(20), 35 - max(ZERO, ((federal_agi - 15000) / 2000).to_integral_value(ROUND_CEILING)))
     credit = whole(whole(spent * percent / 100) * Decimal("0.25"))
@@ -109,7 +110,7 @@ def sales_tax_fairness_credit(filing_status, amounts):
     """Schedule PTFC/STFC lines 2a-3 and 17 for a full-year resident."""
     require_state_package("ME")
     if filing_status == "mfs":
-        raise ValueError(f"{F} sales tax fairness credit is not allowed to married persons filing separately.")
+        raise refuse('State ME Schedules', 'n/a', f"{F} sales tax fairness credit is not allowed to married persons filing separately.", f"{F} sales tax fairness credit is not allowed to married persons filing separately.")
     n = lambda k: nonneg(F, "sales tax fairness " + k.replace("_", " "), amounts.get(k) or "0")
     income, dependents = n("total_income") + n("benefits") + n("exempt_interest") + n("losses"), count(F, "line 13a", amounts.get("dependents") or 0)
     if filing_status == "single":
@@ -126,6 +127,6 @@ def dependent_exemption_credit(filing_status, dependents, under_six=0, *, maine_
     require_state_package("ME")
     all_, young = count(F, "line 13a dependents", dependents), count(F, "dependents under age 6", under_six)
     if young > all_:
-        raise ValueError(f"{F}: dependents under age 6 cannot be more than line 13a.")
+        raise refuse('State ME Schedules', '13a', f"{F}: dependents under age 6 cannot be more than line 13a.", f"{F}: dependents under age 6 cannot be more than line 13a.")
     start = {"single": 100000, "hoh": 125000, "mfs": 75000}.get(filing_status, 150000)
     return max(ZERO, Decimal(305 * (all_ + young)) - 20 * max(ZERO, ((maine_agi - start) / 500).to_integral_value(ROUND_CEILING)))

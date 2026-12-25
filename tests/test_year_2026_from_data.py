@@ -177,11 +177,39 @@ class Refusals2026(unittest.TestCase):
             one(filing_status="mfs", lines=dict(ZERO, **{"1z": "700000", "12e": "16100", "25d": "0"}),
                 amt={})
 
-    def test_schedules_2_3_refused(self):
-        with self.assertRaisesRegex(FromDataError, "Schedule 2 entries for 2026 are not built"):
-            one(schedule2={"5": "100"})
-        with self.assertRaisesRegex(FromDataError, "Schedule 3 entries for 2026 are not built"):
-            one(schedule3={"1": "100"})
+    def test_schedule_2_and_3_supported_lines_wired(self):
+        # 2026 Schedule 2 (final 2026 form face): line 14 = 13a-13z = 20 (13c);
+        # line 15 = 4-11 + 14 = 1,000 + 100 + 50 + 30 + 20 = 1,200; line 16c = 12 + 8 = 20;
+        # line 17d = 10 + 5 = 15; line 20 = 16c + 17d + 18 + 19c = 20 + 15 + 15 = 50;
+        # line 21 = 15 + 20 = 1,250 -> Form 1040 line 23.
+        r = one(schedule2={"4": "1000", "5": "100", "6": "50", "11": "30", "13c": "20",
+                           "16a": "12", "16b": "8", "17b": "10", "17c": "5", "18": "15"},
+                schedule3={"2": "100", "4": "50", "5a": "25", "6b": "10", "6c": "15", "6g": "5",
+                           "6h": "7", "10": "300"})
+        s2, f = r["schedule2"], r["form1040"]
+        self.assertEqual((s2["1z"], s2["3"], s2["14"], s2["15"]),
+                         ("0.00", "0.00", "20.00", "1200.00"))
+        self.assertEqual((s2["16c"], s2["17d"], s2["19c"], s2["20"], s2["21"]),
+                         ("20.00", "15.00", "0.00", "50.00", "1250.00"))
+        self.assertEqual((f["17"], f["23"]), ("0.00", "1250.00"))
+        s3 = r["schedule3"]
+        self.assertEqual((s3["7"], s3["8"]), ("37.00", "212.00"))
+        self.assertEqual((s3["14"], s3["15"]), ("0.00", "300.00"))
+        self.assertEqual((f["20"], f["31"]), ("212.00", "300.00"))
+
+    def test_schedule_2_and_3_unsupported_lines_refused(self):
+        for key in ("1a", "7", "9", "10", "12", "13z", "17a", "19b"):
+            with self.assertRaisesRegex(FromDataError, f"Schedule 2 line {key} for 2026 is not built"):
+                one(schedule2={key: "100"})
+        for key in ("1", "5b", "6a", "6e", "6z", "9", "11", "12", "13z"):
+            with self.assertRaisesRegex(FromDataError, f"Schedule 3 line {key} for 2026 is not built"):
+                one(schedule3={key: "100"})
+        with self.assertRaisesRegex(FromDataError, "Unknown Schedule 2 line"):
+            one(schedule2={"99": "1"})
+        with self.assertRaisesRegex(FromDataError, "Schedule 2 line 3 is a total figured here"):
+            one(schedule2={"3": "1"})
+        with self.assertRaisesRegex(FromDataError, "Schedule 3 line 8 is a total figured here"):
+            one(schedule3={"8": "1"})
 
 
 if __name__ == "__main__":

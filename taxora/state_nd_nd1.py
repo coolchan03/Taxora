@@ -19,6 +19,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, gate_inputs, nonneg, signed, status, whole
 from taxora.release_scope import require_state_package
 from taxora.state_nd_schedules import ENTRY_TABLES, nd1cr, nd1nr, nd1sa, nd1tc
+from .diagnostics import refuse
 
 _P = "North Dakota Form ND-1"
 ENTRY_CAPTIONS = {"schedule_nr": "Schedule ND-1NR", "scra_adjustment": "Line 10: nonresident servicemember pay (SCRA)",
@@ -79,7 +80,7 @@ def compute_nd1(*, filing_status, federal_agi, federal_taxable_income, planned_g
     require_state_package("ND")
     gate_inputs(_P, reviewed, (part_year_or_nonresident or full_year_nonresident) and not schedule_nr)
     if schedule_nr and not (part_year_or_nonresident or full_year_nonresident):
-        raise ValueError(f"{_P}: mark part-year resident or nonresident to use Schedule ND-1NR.")
+        raise refuse('State ND Nd1', 'n/a', f"{_P}: mark part-year resident or nonresident to use Schedule ND-1NR.", f"{_P}: mark part-year resident or nonresident to use Schedule ND-1NR.")
     out = {}
 
     def one(line, typed, schedule):
@@ -87,7 +88,7 @@ def compute_nd1(*, filing_status, federal_agi, federal_taxable_income, planned_g
         if schedule is None:
             return n(line, typed)
         if n(line, typed):
-            raise ValueError(f"{_P} line {line} comes from its schedule; leave the box blank.")
+            raise refuse('State ND Nd1', 'see message', f"{_P} line {line} comes from its schedule; leave the box blank.", f"{_P} line {line} comes from its schedule; leave the box blank.")
         return schedule
 
     status(_P, filing_status, STATUSES)
@@ -115,11 +116,11 @@ def compute_nd1(*, filing_status, federal_agi, federal_taxable_income, planned_g
     if schedule_nr:
         nr = out["schedule_nr"] = nd1nr(schedule_nr, exempt_interest=l["5"] + l["10"], taxable_income=l["19"], tax=l["20"])
         if nr["16"] != l["1a"]:
-            raise ValueError(f"{_P}: Schedule ND-1NR line 16 must agree with line 1a, federal adjusted gross income.")
+            raise refuse('State ND Nd1', '16', f"{_P}: Schedule ND-1NR line 16 must agree with line 1a, federal adjusted gross income.", f"{_P}: Schedule ND-1NR line 16 must agree with line 1a, federal adjusted gross income.")
         l["20"], ratio, base = nr["23"], nr["20"], nr["18"]
     crs = [row for row in schedule_cr or [] if row]
     if crs and full_year_nonresident or len(crs) > 3:
-        raise ValueError(f"{_P}: Schedule ND-1CR is for residents and part-year residents, three states at most here.")
+        raise refuse('State ND Nd1', 'n/a', f"{_P}: Schedule ND-1CR is for residents and part-year residents, three states at most here.", f"{_P}: Schedule ND-1CR is for residents and part-year residents, three states at most here.")
     for i, row in enumerate(crs, 1):
         out[f"schedule_cr_{i}"] = nd1cr(row, federal_agi=l["1a"], resident_base=base, tax=l["20"], part_year=bool(schedule_nr))
     credit = sum((c.get("7", ZERO) + c.get("11", ZERO) for k, c in out.items() if k.startswith("schedule_cr")), ZERO)
@@ -139,13 +140,13 @@ def compute_nd1(*, filing_status, federal_agi, federal_taxable_income, planned_g
     l["29"] = over if over >= 5 else ZERO
     l["30"], l["31"] = n("30", apply_to_estimates), n("31", refund_contributions)
     if l["30"] + l["31"] > l["29"]:
-        raise ValueError(f"{_P} lines 30 and 31 cannot exceed the line 29 overpayment.")
+        raise refuse('State ND Nd1', '30', f"{_P} lines 30 and 31 cannot exceed the line 29 overpayment.", f"{_P} lines 30 and 31 cannot exceed the line 29 overpayment.")
     refund = l["29"] - l["30"] - l["31"]
     l["32"] = refund if refund >= 5 else ZERO
     l["33"] = due if due >= 5 else ZERO
     l["34"], l["35"], l["37"] = n("34", penalty_interest), n("35", due_contributions), n("37", estimate_interest)
     extra = l["34"] + l["35"] + l["37"]
     if l["29"] and extra:
-        raise ValueError(f"{_P} lines 34, 35 and 37 with an overpayment are not supported.")
+        raise refuse('State ND Nd1', '34', f"{_P} lines 34, 35 and 37 with an overpayment are not supported.", f"{_P} lines 34, 35 and 37 with an overpayment are not supported.")
     l["36"] = l["33"] + extra
     return {**l, **{k: v for k, v in out.items() if v}}

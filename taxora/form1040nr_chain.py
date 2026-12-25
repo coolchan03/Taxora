@@ -18,6 +18,7 @@ Exact Decimal money via taxora.money.
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 WAGE_FIELDS = ("w2_wages", "household_wages", "unreported_tips", "medicaid_waiver",
@@ -28,7 +29,7 @@ ECI_FIELDS = ("taxable_interest", "ordinary_dividends", "ira_taxable", "pensions
 
 def _req(name, value):
     if value is None:
-        raise ValueError(f"Missing Form 1040-NR input: {name}.")
+        raise refuse('Form 1040NR', 'n/a', f"Missing Form 1040-NR input: {name}.", f"Missing Form 1040-NR input: {name}.")
     return money(value)
 
 
@@ -46,7 +47,7 @@ def compute_income(*, w2_wages, household_wages, unreported_tips, medicaid_waive
         from taxora.form1040nr_schedule_p import return_lines
         p_lines = return_lines(schedule_p, schedule_p_inputs)
     elif schedule_p_inputs is not None:
-        raise ValueError("schedule_p_inputs given without a Schedule P result.")
+        raise refuse('Form 1040NR', 'n/a', "schedule_p_inputs given without a Schedule P result.", "schedule_p_inputs given without a Schedule P result.")
     wages = {
         "1a": _req("line 1a W-2 wages", w2_wages),
         "1b": _req("line 1b household employee wages", household_wages),
@@ -61,23 +62,23 @@ def compute_income(*, w2_wages, household_wages, unreported_tips, medicaid_waive
         # The printed Form 1040-NR line 1k is the total from Schedule OI, item L, line 1(e).
         # Treaty articles are still the reviewer's job; this only keeps the two forms tied.
         if not isinstance(schedule_oi, dict) or "line_1k" not in schedule_oi:
-            raise ValueError("schedule_oi must be a Schedule OI result with line_1k.")
+            raise refuse('Form 1040NR', 'n/a', "schedule_oi must be a Schedule OI result with line_1k.", "schedule_oi must be a Schedule OI result with line_1k.")
         oi_total = money(str(schedule_oi["line_1k"]))
         if "L1_total" in schedule_oi and money(str(schedule_oi["L1_total"])) != oi_total:
-            raise ValueError("Schedule OI item L total does not match its line 1(e) amount.")
+            raise refuse('Form 1040NR', '1(e)', "Schedule OI item L total does not match its line 1(e) amount.", "Schedule OI item L total does not match its line 1(e) amount.")
         if oi_total != ZERO:
             if schedule_oi.get("L3") is True:
-                raise ValueError("Schedule OI item L3 Yes needs the Competent Authority letter; not supported.")
+                raise refuse('Form 1040NR', 'n/a', "Schedule OI item L3 Yes needs the Competent Authority letter; not supported.", "Schedule OI item L3 Yes needs the Competent Authority letter; not supported.")
         if treaty_exempt_1k is not None and _req("line 1k treaty-exempt income", treaty_exempt_1k) != oi_total:
-            raise ValueError("Form 1040-NR line 1k must equal Schedule OI item L, line 1(e).")
+            raise refuse('Form 1040NR', '1k', "Form 1040-NR line 1k must equal Schedule OI item L, line 1(e).", "Form 1040-NR line 1k must equal Schedule OI item L, line 1(e).")
         treaty = oi_total
     else:
         treaty = _req("line 1k treaty-exempt income", treaty_exempt_1k)
         if treaty != ZERO:
-            raise ValueError("Line 1k treaty-exempt income is refused without Schedule OI: treaty claims are not supported.")
+            raise refuse('Form 1040NR', 'n/a', "Line 1k treaty-exempt income is refused without Schedule OI: treaty claims are not supported.", "Line 1k treaty-exempt income is refused without Schedule OI: treaty claims are not supported.")
     reserved = _req("line 6 (reserved)", reserved_line_6)
     if reserved != ZERO:
-        raise ValueError("Line 6 is reserved on Form 1040-NR (2025); a nonzero amount is refused.")
+        raise refuse('Form 1040NR', 'n/a', "Line 6 is reserved on Form 1040-NR (2025); a nonzero amount is refused.", "Line 6 is reserved on Form 1040-NR (2025); a nonzero amount is refused.")
     if qualified_dividends_3a is not None:
         _req("line 3a qualified dividends", qualified_dividends_3a)  # accepted, not summed
 
@@ -94,29 +95,31 @@ def compute_income(*, w2_wages, household_wages, unreported_tips, medicaid_waive
     eci_by_field = {"2b": "taxable_interest", "3b": "ordinary_dividends", "4b": "ira_taxable",
                     "5b": "pensions_taxable", "7a": "capital_gain", "8": "schedule1_line8"}
     if not isinstance(eci_split, dict):
-        raise ValueError("eci_split must be a mapping of effectively connected portions.")
+        raise refuse('Form 1040NR', 'n/a', "eci_split must be a mapping of effectively connected portions.", "eci_split must be a mapping of effectively connected portions.")
     eci = {}
     for line, field in eci_by_field.items():
         if eci_split.get(field) is None:
-            raise ValueError(f"Missing effectively connected portion for {field}.")
+            raise refuse('Form 1040NR', 'n/a', f"Missing effectively connected portion for {field}.", f"Missing effectively connected portion for {field}.")
         portion = _req(f"effectively connected portion of {field}", eci_split[field])
         total = totals[line]
         low, high = min(ZERO, total), max(ZERO, total)
         if not (low <= portion <= high):
-            raise ValueError(f"Effectively connected portion of {field} is outside the item amount.")
+            raise refuse('Form 1040NR', 'n/a', f"Effectively connected portion of {field} is outside the item amount.", f"Effectively connected portion of {field} is outside the item amount.")
         eci[line] = portion
 
     if schedule_p_inputs is not None:
         if totals["7a"] != p_lines["7a"] or eci["7a"] != p_lines["7a"]:
-            raise ValueError(f"Form 1040-NR line 7a and its effectively connected portion must equal "
+            raise refuse('Form 1040NR', '7a', f"Form 1040-NR line 7a and its effectively connected portion must equal "
+                             f"{p_lines['7a']} from Schedule P and Schedule D.", f"Form 1040-NR line 7a and its effectively connected portion must equal "
                              f"{p_lines['7a']} from Schedule P and Schedule D.")
         if totals["8"] != p_lines["8"]:
-            raise ValueError(f"Form 1040-NR line 8 must equal {p_lines['8']} (other Schedule 1 line 10 amount "
+            raise refuse('Form 1040NR', '8', f"Form 1040-NR line 8 must equal {p_lines['8']} (other Schedule 1 line 10 amount "
+                             "plus Schedule 1 line 4 from Schedule P).", f"Form 1040-NR line 8 must equal {p_lines['8']} (other Schedule 1 line 10 amount "
                              "plus Schedule 1 line 4 from Schedule P).")
         rest = eci["8"] - p_lines["schedule1_line4"]
         other = p_lines["other_schedule1_line10"]
         if not (min(ZERO, other) <= rest <= max(ZERO, other)):
-            raise ValueError("Line 8 effectively connected portion must include the Schedule P ordinary amount.")
+            raise refuse('Form 1040NR', 'n/a', "Line 8 effectively connected portion must include the Schedule P ordinary amount.", "Line 8 effectively connected portion must include the Schedule P ordinary amount.")
 
     non_eci = sum((totals[k] - eci[k] for k in totals), ZERO)
     l9 = l1z + sum(eci.values(), ZERO)

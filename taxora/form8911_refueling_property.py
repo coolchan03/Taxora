@@ -12,6 +12,7 @@ Not built: Schedule A (Form 8911) credit figuring (30%/6% of cost, per-item caps
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 
@@ -19,7 +20,7 @@ ZERO = Decimal("0.00")
 def _a(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Form 8911 {label} cannot be negative.")
+        raise refuse('Form 8911', 'n/a', f"Form 8911 {label} cannot be negative.", f"Form 8911 {label} cannot be negative.")
     return m
 
 
@@ -27,7 +28,7 @@ def refueling_credit(*, schedule_a_part2_credit="0", flow_through_credit="0", sc
                      regular_tax_before_credits="0", foreign_tax_credit="0", other_allowable_credits="0",
                      tentative_minimum_tax="0", reviewed=False):
     if not reviewed:
-        raise ValueError("Form 8911 input must be reviewed.")
+        raise refuse('Form 8911', 'n/a', "Form 8911 input must be reviewed.", "Form 8911 input must be reviewed.")
     l1, l2 = _a("line 1", schedule_a_part2_credit), _a("line 2", flow_through_credit)
     l3 = l1 + l2
     l4 = _a("line 4", schedule_a_part3_credit)
@@ -37,7 +38,7 @@ def refueling_credit(*, schedule_a_part2_credit="0", flow_through_credit="0", sc
     l8 = _a("line 8", tentative_minimum_tax)
     l9 = max(ZERO, l7 - l8)
     if l4 > 0 and l9 < l4:
-        raise ValueError("Form 8911 line 10: line 9 is smaller than line 4; the instructions' treatment is not pinned.")
+        raise refuse('Form 8911', '10', "Form 8911 line 10: line 9 is smaller than line 4; the instructions' treatment is not pinned.", "Form 8911 line 10: line 9 is smaller than line 4; the instructions' treatment is not pinned.")
     l10 = min(l4, l9)
     return {"line3": l3, "line4": l4, "line5": l5, "line6c": l6c, "line7": l7, "line9": l9, "line10": l10,
             "schedule3_line6j": l10, "form3800_line1s": l3}

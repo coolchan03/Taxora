@@ -11,6 +11,7 @@ from decimal import Decimal
 
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 
@@ -18,24 +19,24 @@ ZERO = Decimal("0.00")
 def _entity(e):
     name, fein = str(e.get("name", "")).strip(), str(e.get("fein", "")).strip()
     if not name or not fein:
-        raise ValueError("Mississippi 84-161 every entity needs a name and an FEIN.")
+        raise refuse('State MS Pte Credit', 'n/a', "Mississippi 84-161 every entity needs a name and an FEIN.", "Mississippi 84-161 every entity needs a name and an FEIN.")
     income, tax = money(e.get("taxable_income", "0")), money(e.get("tax_paid", "0"))
     if income < 0 or tax < 0:
-        raise ValueError("Mississippi 84-161 amounts cannot be negative.")
+        raise refuse('State MS Pte Credit', 'n/a', "Mississippi 84-161 amounts cannot be negative.", "Mississippi 84-161 amounts cannot be negative.")
     return income, tax
 
 
 def compute_84_161(entities, *, additional_entities=(), net_income_tax_due, reviewed=False):
     require_state_package("MS")
     if not reviewed:
-        raise ValueError("Mississippi 84-161 input must be reviewed.")
+        raise refuse('State MS Pte Credit', 'n/a', "Mississippi 84-161 input must be reviewed.", "Mississippi 84-161 input must be reviewed.")
     if len(entities) > 10:
-        raise ValueError("Mississippi 84-161 page 1 holds ten entities; put the rest in additional_entities.")
+        raise refuse('State MS Pte Credit', 'n/a', "Mississippi 84-161 page 1 holds ten entities; put the rest in additional_entities.", "Mississippi 84-161 page 1 holds ten entities; put the rest in additional_entities.")
     p1 = [_entity(e) for e in entities]
     p2 = [_entity(e) for e in additional_entities]
     l4 = money(net_income_tax_due)
     if l4 < 0:
-        raise ValueError("Mississippi 84-161 net income tax due cannot be negative.")
+        raise refuse('State MS Pte Credit', 'n/a', "Mississippi 84-161 net income tax due cannot be negative.", "Mississippi 84-161 net income tax due cannot be negative.")
     l1c, l1d = sum((x[0] for x in p1), ZERO), sum((x[1] for x in p1), ZERO)
     l2c, l2d = sum((x[0] for x in p2), ZERO), sum((x[1] for x in p2), ZERO)
     l3d = l1d + l2d

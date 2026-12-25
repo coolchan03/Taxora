@@ -18,6 +18,7 @@ from decimal import Decimal, ROUND_CEILING
 from taxora._state_lines import ZERO, count, nonneg, signed, whole
 from taxora.entry_state_tables import grid, record, rows
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 EXCLUSION, RANGER, TWO_INCOME = 41200, 15000, 1200
 GUIDELINES = (15650, 21150, 26650, 32150, 37650, 43150, 48650, 54150)
@@ -73,7 +74,7 @@ WORKSHEETS = record(
 def _known(name, given, allowed):
     extra = sorted(set(given) - set(allowed))
     if extra:
-        raise ValueError(f"{name} has no entry {extra[0]}.")
+        raise refuse('State MD Schedules', 'n/a', f"{name} has no entry {extra[0]}.", f"{name} has no entry {extra[0]}.")
 
 
 def _names(table):
@@ -95,7 +96,7 @@ def form_502cg(*, federal_agi, **entered):
     name = "Maryland 502CG"
     _known(name, entered, _names(FORM_502CG))
     if signed(federal_agi) <= 350000:
-        raise ValueError(f"{name} is only for federal AGI above $350,000.")
+        raise refuse('State MD Schedules', 'n/a', f"{name} is only for federal AGI above $350,000.", f"{name} is only for federal AGI above $350,000.")
     get = lambda k: entered.get("line_" + k, "0")
     l = {"1": max(ZERO, signed(get("1")))}
     for k in ("1a", "2", "3", "4", "5", "6", "7"):
@@ -120,7 +121,7 @@ def two_income(filing_status, incomes):
     """Line 14 of Form 502 (worksheet 13D)."""
     require_state_package("MD")
     if filing_status != "mfj" or len(incomes) != 2:
-        raise ValueError("Maryland 13D the two-income subtraction needs a joint return and both spouses.")
+        raise refuse('State MD Schedules', 'n/a', "Maryland 13D the two-income subtraction needs a joint return and both spouses.", "Maryland 13D the two-income subtraction needs a joint return and both spouses.")
     own = [signed(r.get("agi", "0")) + nonneg("Maryland 13D", "additions", r.get("additions", "0"))
            - nonneg("Maryland 13D", "subtractions", r.get("subtractions", "0")) for r in incomes]
     return max(ZERO, min(Decimal(TWO_INCOME), *own))
@@ -130,7 +131,7 @@ def household_limit(persons):
     require_state_package("MD")
     persons = count("Maryland poverty level credit", "persons", persons)
     if persons > len(GUIDELINES):
-        raise ValueError("Maryland poverty level credit a household above 8 persons is not in the booklet chart.")
+        raise refuse('State MD Schedules', 'n/a', "Maryland poverty level credit a household above 8 persons is not in the booklet chart.", "Maryland poverty level credit a household above 8 persons is not in the booklet chart.")
     return Decimal(GUIDELINES[persons - 1]) if persons else ZERO
 
 
@@ -181,7 +182,7 @@ def form_502cr(*, filing_status, federal_agi, taxable, gain, tax, surtax, recapt
     states, seniors = entered.get("states", ()), count(name, "taxpayers 65 or older", entered.get("seniors", 0), 2)
     l = {k: nonneg(name, v, entered.get(k, "0")) for k, v in _AMOUNTS.items()}
     if not resident and (states or seniors or l["b2"] or child_credit):
-        raise ValueError(f"{name} Parts A, B and M and the child tax credit are for Maryland residents only.")
+        raise refuse('State MD Schedules', 'n/a', f"{name} Parts A, B and M and the child tax credit are for Maryland residents only.", f"{name} Parts A, B and M and the child tax credit are for Maryland residents only.")
     whole_tax = tax + surtax + l["dd1"]
     # Part A: one form per state, so the lines of the form are filled in only for a single state.
     l["a17"] = l["a18"] = ZERO

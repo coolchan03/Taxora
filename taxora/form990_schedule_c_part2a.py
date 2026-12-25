@@ -21,6 +21,7 @@ election or a first-year organization), Parts I, III and IV, and Part II-B.
 from decimal import ROUND_HALF_UP, Decimal
 
 from taxora.money import CENT, money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 YEARS = (2022, 2023, 2024, 2025)
@@ -29,7 +30,7 @@ YEARS = (2022, 2023, 2024, 2025)
 def _a(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Schedule C Part II-A {label} cannot be negative.")
+        raise refuse('Form 990', 'n/a', f"Schedule C Part II-A {label} cannot be negative.", f"Schedule C Part II-A {label} cannot be negative.")
     return m
 
 
@@ -52,7 +53,7 @@ def nontaxable_amount(line1e):
 
 def part2a_limits(*, line1a, line1b, line1d, form4720_filed_4911, reviewed):
     if reviewed is not True:
-        raise ValueError("Schedule C Part II-A requires an explicitly reviewed input set.")
+        raise refuse('Form 990', 'n/a', "Schedule C Part II-A requires an explicitly reviewed input set.", "Schedule C Part II-A requires an explicitly reviewed input set.")
     a, b, d = _a("line 1a", line1a), _a("line 1b", line1b), _a("line 1d", line1d)
     c = a + b
     e = c + d
@@ -60,10 +61,11 @@ def part2a_limits(*, line1a, line1b, line1d, form4720_filed_4911, reviewed):
     g = _r(f * Decimal("0.25"))
     h, i = max(ZERO, a - g), max(ZERO, c - f)
     if (h > 0 or i > 0) != (form4720_filed_4911 is not None):
-        raise ValueError("Schedule C line 1j (Form 4720 for section 4911 tax) is answered only when line 1h or 1i "
+        raise refuse('Form 990', '1j', "Schedule C line 1j (Form 4720 for section 4911 tax) is answered only when line 1h or 1i "
+                         "is above zero.", "Schedule C line 1j (Form 4720 for section 4911 tax) is answered only when line 1h or 1i "
                          "is above zero.")
     if form4720_filed_4911 is not None and not isinstance(form4720_filed_4911, bool):
-        raise ValueError("Schedule C line 1j needs a Yes/No answer.")
+        raise refuse('Form 990', '1j', "Schedule C line 1j needs a Yes/No answer.", "Schedule C line 1j needs a Yes/No answer.")
     return {"1c": c, "1e": e, "1f": f, "1g": g, "1h": h, "1i": i, "excess_lobbying": i > 0,
             "excess_grassroots": h > 0}
 
@@ -71,14 +73,14 @@ def part2a_limits(*, line1a, line1b, line1d, form4720_filed_4911, reviewed):
 def part2a_averaging(*, years, reviewed):
     """years: {2022: {"2a": amount, "2c": ..., "2d": ..., "2f": ...}, ...} for each of 2022-2025."""
     if reviewed is not True:
-        raise ValueError("Schedule C Part II-A requires an explicitly reviewed input set.")
+        raise refuse('Form 990', 'n/a', "Schedule C Part II-A requires an explicitly reviewed input set.", "Schedule C Part II-A requires an explicitly reviewed input set.")
     if tuple(sorted(years)) != YEARS:
-        raise ValueError("Schedule C lines 2a-2f need the four years 2022, 2023, 2024 and 2025.")
+        raise refuse('Form 990', '2a', "Schedule C lines 2a-2f need the four years 2022, 2023, 2024 and 2025.", "Schedule C lines 2a-2f need the four years 2022, 2023, 2024 and 2025.")
     tot = {k: ZERO for k in ("2a", "2c", "2d", "2f")}
     for y in YEARS:
         for k in tot:
             if k not in years[y]:
-                raise ValueError(f"Schedule C line {k} is missing for {y}; enter 0 if none.")
+                raise refuse('Form 990', 'see message', f"Schedule C line {k} is missing for {y}; enter 0 if none.", f"Schedule C line {k} is missing for {y}; enter 0 if none.")
             tot[k] += _a(f"line {k} {y}", years[y][k])
     b, e = _r(tot["2a"] * Decimal("1.5")), _r(tot["2d"] * Decimal("1.5"))
     return {"column_e": tot, "2b": b, "2e": e, "lobbying_test_met": tot["2c"] <= b,

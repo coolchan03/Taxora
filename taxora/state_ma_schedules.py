@@ -20,6 +20,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from taxora._state_lines import ZERO, count, nonneg, signed, whole
 from taxora.entry_state_tables import grid, record, rows
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 SURTAX_THRESHOLD = Decimal(1083150)
 B_LINES = {"1": "interest income", "2": "ordinary dividends", "3": "other interest and dividends", "5": "Massachusetts bank interest",
@@ -61,7 +62,7 @@ _TOPS = ((22590, 8070, "0"), (30120, 10760, "25"), (37650, 13450, "49"), (45180,
 def _lines(name, given, known, loss=()):
     unknown = sorted(set(given) - set(known))
     if unknown:
-        raise ValueError(f"{name} has no entry line {unknown[0]}.")
+        raise refuse('State MA Schedules', 'see message', f"{name} has no entry line {unknown[0]}.", f"{name} has no entry line {unknown[0]}.")
     return {k: signed(v) if k in loss else nonneg(name, "line " + k, v)
             for k, v in ((k, (given.get(k) or {}).get("amount", "0")) for k in known)}
 
@@ -72,7 +73,7 @@ def schedules_b_d(*, b=None, d=None, excess_exemptions="0", rate=Decimal("0.05")
     s = _lines("Massachusetts Schedule B", b or {}, B_LINES)
     g = _lines("Massachusetts Schedule D", d or {}, D_LINES, ("1", "2", "3", "4", "5", "6", "7", "10a", "10b"))
     if resident and (s["6b"] or s["13b"] or s["19b"] or g["10b"]):
-        raise ValueError("Massachusetts Schedules B and D: part-year and nonresident lines are only for Form 1-NR/PY.")
+        raise refuse('State MA Schedules', 'n/a', "Massachusetts Schedules B and D: part-year and nonresident lines are only for Form 1-NR/PY.", "Massachusetts Schedules B and D: part-year and nonresident lines are only for Form 1-NR/PY.")
     excess = nonneg("Massachusetts Schedule B", "excess exemptions", excess_exemptions)
     g["8"] = -g["8"]
     g["9"] = sum((g[str(n)] for n in range(1, 9)), ZERO)
@@ -143,7 +144,7 @@ def schedule_y(*, amounts, ratio=None):
 def finish_schedule_y(l, ma_agi, resident=True):
     require_state_package("MA")
     if not resident and (l["11"] or l["16"]):
-        raise ValueError("Massachusetts Schedule Y lines 11 and 16 are for full-year residents only.")
+        raise refuse('State MA Schedules', '11', "Massachusetts Schedule Y lines 11 and 16 are for full-year residents only.", "Massachusetts Schedule Y lines 11 and 16 are for full-year residents only.")
     l["11"] = max(ZERO, l["11"] - whole(max(ZERO, ma_agi) * Decimal("0.25")))
     l["19"] = sum((l[k] for k in Y_LINES), ZERO)
     return l
@@ -171,7 +172,7 @@ def other_state_credit(*, states, five=(0, 0), short=(0, 0), long=(0, 0), limite
             part = nonneg("Massachusetts Schedule OJC", "income", s.get("income_" + kind, "0"))
             paid = nonneg("Massachusetts Schedule OJC", "tax", s.get("tax_" + kind, "0"))
             if paid and not part:
-                raise ValueError("Massachusetts Schedule OJC: enter the income the other jurisdiction taxed.")
+                raise refuse('State MA Schedules', 'n/a', "Massachusetts Schedule OJC: enter the income the other jurisdiction taxed.", "Massachusetts Schedule OJC: enter the income the other jurisdiction taxed.")
             if part:
                 share = min(Decimal(1), (part / income).quantize(Decimal("0.0001"), ROUND_HALF_UP)) if income > 0 else ZERO
                 out["total"] += min(paid, whole(max(ZERO, tax - limited_credit) * share))
@@ -188,11 +189,11 @@ def schedule_cb(*, filing_status, five_percent_income, agi_adjustments, b, d, li
     name = "Massachusetts Schedule CB"
     limits = {"single": 75000, "hoh": 94000, "mfj": 112000}
     if filing_status not in limits:
-        raise ValueError(f"{name} is not for married filing separately.")
+        raise refuse('State MA Schedules', 'n/a', f"{name} is not for married filing separately.", f"{name} is not for married filing separately.")
     n = lambda label, v: nonneg(name, label, v)
     l = {"2": n("line 2", home_value)}
     if not renter and l["2"] > 1298000:
-        raise ValueError(f"{name} a home assessed above $1,298,000 does not qualify.")
+        raise refuse('State MA Schedules', 'n/a', f"{name} a home assessed above $1,298,000 does not qualify.", f"{name} a home assessed above $1,298,000 does not qualify.")
     gains = sum((max(ZERO, d[str(k)]) for k in range(1, 7)), ZERO) if d else ZERO
     l["3"] = (max(ZERO, max(ZERO, five_percent_income) - agi_adjustments) + n("line 3", unreported_income) + gains
               + (b["9"] + b["6a"] + b["6b"] + b["15"] if b else line_20))
@@ -201,7 +202,7 @@ def schedule_cb(*, filing_status, five_percent_income, agi_adjustments, b, d, li
     l["8"] = exemptions
     l["9"] = max(ZERO, l["7"] - l["8"])
     if l["9"] > limits[filing_status]:
-        raise ValueError(f"{name} qualifying income on line 9 is above the limit.")
+        raise refuse('State MA Schedules', '9', f"{name} qualifying income on line 9 is above the limit.", f"{name} qualifying income on line 9 is above the limit.")
     threshold = whole(l["9"] * Decimal("0.10"))
     if renter:
         l["18a"] = n("line 18", rent)
@@ -224,13 +225,13 @@ def health_penalty(*, federal_agi="0", family_size=1, people=()):
     name = "Massachusetts Schedule HC"
     agi, size = signed(federal_agi), count(name, "family size", family_size, 30)
     if not size:
-        raise ValueError(f"{name} family size must be at least 1.")
+        raise refuse('State MA Schedules', 'n/a', f"{name} family size must be at least 1.", f"{name} family size must be at least 1.")
     monthly = next((Decimal(m) for top, step, m in _TOPS if agi <= top + step * (size - 1)), Decimal(187))
     out = []
     for p in people:
         gaps, months = count(name, "gaps", p.get("gaps", 0), 3), count(name, "months", p.get("months", 0), 12)
         if months < 4 * max(1, gaps):
-            raise ValueError(f"{name} each gap has four or more uninsured months.")
+            raise refuse('State MA Schedules', 'n/a', f"{name} each gap has four or more uninsured months.", f"{name} each gap has four or more uninsured months.")
         out.append(monthly * (months - 3 * gaps))
     return (*out, ZERO, ZERO)[:2]
 

@@ -20,6 +20,7 @@ from decimal import Decimal
 from taxora import state_ne_schedules as sch
 from taxora._state_lines import ZERO, count, detail, form_lines, nonneg, signed, status, whole
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 _P = "Nebraska Form 1040N"
 STATUSES = ("single", "mfj", "mfs", "hoh", "widowed")
@@ -97,7 +98,7 @@ def compute_1040n(*, filing_status, federal_agi, exemptions, residency="resident
                   penalty="0", use_tax_purchases="0", use_tax="0", apply_to_estimates="0", wildlife_donation="0", reviewed=False):
     require_state_package("NE")
     if not reviewed:
-        raise ValueError(f"{_P} input must be reviewed.")
+        raise refuse('State NE 1040N', 'n/a', f"{_P} input must be reviewed.", f"{_P} input must be reviewed.")
     status(_P, filing_status, STATUSES)
     status(f"{_P} residency:", residency, RESIDENCY)
     n = lambda label, v: nonneg(_P, "line " + label, v)
@@ -114,7 +115,7 @@ def compute_1040n(*, filing_status, federal_agi, exemptions, residency="resident
     if isinstance(increases, dict) or isinstance(decreases, dict):
         up, down = (v if isinstance(v, dict) else {} for v in (increases, decreases))
         if not isinstance(increases, dict) and n("12", increases) or not isinstance(decreases, dict) and n("13", decreases):
-            raise ValueError(f"{_P} lines 12 and 13: enter both by Schedule I line or both as totals.")
+            raise refuse('State NE 1040N', '12', f"{_P} lines 12 and 13: enter both by Schedule I line or both as totals.", f"{_P} lines 12 and 13: enter both by Schedule I line or both as totals.")
         if credit_lines.get("24") and "4" not in up:            # the NFC credit is added back on Schedule I line 4
             up = {**up, "4": str(credit_lines["24"])}
         nested["schedule_1"] = one = sch.schedule_1(_P, up, down, separate=filing_status == "mfs")
@@ -128,25 +129,25 @@ def compute_1040n(*, filing_status, federal_agi, exemptions, residency="resident
     l["16c"] = l["16a"] + l["16b"]
     if n("16c", lump_sum_and_early_tax):
         if l["16c"]:
-            raise ValueError(f"{_P} line 16: enter lines 16a and 16b or the total, not both.")
+            raise refuse('State NE 1040N', '16', f"{_P} line 16: enter lines 16a and 16b or the total, not both.", f"{_P} line 16: enter lines 16a and 16b or the total, not both.")
         l["16c"] = n("16c", lump_sum_and_early_tax)
     l["20"] = n("20", elderly_credit)
     l["23"] = whole(n("23 federal credit", federal_child_care_credit) * Decimal("0.25")) + n("23", child_care_nonrefundable)
     if l["23"] and l["5"] <= 29000:
-        raise ValueError(f"{_P} line 23 is only for federal AGI above $29,000.")
+        raise refuse('State NE 1040N', '23', f"{_P} line 23 is only for federal AGI above $29,000.", f"{_P} line 23 is only for federal AGI above $29,000.")
     if residency == "nonresident" and (l["20"] or l["23"] or child_care or n("42", child_care_refundable) or n("44 federal EIC", federal_eic)):
-        raise ValueError(f"{_P}: a nonresident cannot claim the elderly, child care or earned income credits.")
+        raise refuse('State NE 1040N', 'n/a', f"{_P}: a nonresident cannot claim the elderly, child care or earned income credits.", f"{_P}: a nonresident cannot claim the elderly, child care or earned income credits.")
     if not resident and (other_states or n("19", other_state_credit)):
-        raise ValueError(f"{_P} line 19: Schedule II is for full-year residents only.")
+        raise refuse('State NE 1040N', '19', f"{_P} line 19: Schedule II is for full-year residents only.", f"{_P} line 19: Schedule II is for full-year residents only.")
     exemption = Decimal(171) * l["4"]
     share = None
     if resident:
         if nebraska_income:
-            raise ValueError(f"{_P}: Schedule III is for part-year residents and nonresidents only.")
+            raise refuse('State NE 1040N', 'n/a', f"{_P}: Schedule III is for part-year residents and nonresidents only.", f"{_P}: Schedule III is for part-year residents and nonresidents only.")
         l["15"], l["16"], l["18"] = tax, whole(l["16c"] * Decimal("0.296")), exemption
     else:
         if not nebraska_income:
-            raise ValueError(f"{_P}: enter the Schedule III Nebraska income.")
+            raise refuse('State NE 1040N', 'n/a', f"{_P}: enter the Schedule III Nebraska income.", f"{_P}: enter the Schedule III Nebraska income.")
         nested["schedule_3"] = three = sch.schedule_3(
             _P, nebraska_income, total_income=total_income, taxable_income=l["14"], tax=tax, exemption_credit=exemption, elderly=str(l["20"]),
             child_care=str(l["23"]), lump_sum_tax=str(l["16c"] - l["16b"]), early_tax=str(l["16b"]), federal_eic=federal_eic, children=eic_children)
@@ -159,7 +160,7 @@ def compute_1040n(*, filing_status, federal_agi, exemptions, residency="resident
         for c, v in columns.items():
             by_state.setdefault(c, {})[line] = v
     if by_state and l["19"]:
-        raise ValueError(f"{_P} line 19: enter Schedule II or the credit, not both.")
+        raise refuse('State NE 1040N', '19', f"{_P} line 19: enter Schedule II or the credit, not both.", f"{_P} line 19: enter Schedule II or the credit, not both.")
     for i, c in enumerate(sorted(by_state), 1):
         nested["schedule_2" + ("" if i == 1 else f"_{i}")] = two = sch.schedule_2(_P, by_state[c], tax=l["17"], total_income=total_income)
         l["19"] = min(l["17"], l["19"] + two["6"])
@@ -171,7 +172,7 @@ def compute_1040n(*, filing_status, federal_agi, exemptions, residency="resident
     l["federal_tax_limit_used"] = False
     if l["35"] and l["12"] - l["13"] < 5000:
         if federal_tax_before_credits in (None, ""):
-            raise ValueError(f"{_P} line 35 needs the federal tax before credits.")
+            raise refuse('State NE 1040N', '35', f"{_P} line 35 needs the federal tax before credits.", f"{_P} line 35 needs the federal tax before credits.")
         limit = n("35 federal tax", federal_tax_before_credits)
         if limit < l["35"]:
             l["35"], l["federal_tax_limit_used"] = limit, True
@@ -181,12 +182,12 @@ def compute_1040n(*, filing_status, federal_agi, exemptions, residency="resident
         l[line] = n(line, value)
     if child_care:
         if l["42"]:
-            raise ValueError(f"{_P} line 42: enter Form 2441N or the credit, not both.")
+            raise refuse('State NE 1040N', '42', f"{_P} line 42: enter Form 2441N or the credit, not both.", f"{_P} line 42: enter Form 2441N or the credit, not both.")
         nested["form_2441n"] = care = sch.form_2441n(_P, child_care, federal_agi=l["5"], persons=count(_P, "qualifying persons", qualifying_persons, 20),
                                                      joint=filing_status == "mfj", separate=filing_status == "mfs", share=share)
         l["42"] = care["11"] if resident else care["12"]
     if l["42"] and l["5"] > 29000:
-        raise ValueError(f"{_P} line 42 is only for federal AGI of $29,000 or less.")
+        raise refuse('State NE 1040N', '42', f"{_P} line 42 is only for federal AGI of $29,000 or less.", f"{_P} line 42 is only for federal AGI of $29,000 or less.")
     l["98"] = n("44 federal EIC", federal_eic)
     l["97"] = Decimal(count(_P, "line 44 qualifying children", eic_children, 20))
     l["44"] = whole(l["98"] * Decimal("0.10")) if resident else nested["schedule_3"]["12"]
@@ -202,6 +203,6 @@ def compute_1040n(*, filing_status, federal_agi, exemptions, residency="resident
     l["59"], l["60"] = max(ZERO, owed - l["55"]), max(ZERO, l["55"] - owed)
     l["61"], l["62"] = n("61", apply_to_estimates), n("62", wildlife_donation)
     if l["61"] + l["62"] > l["60"]:
-        raise ValueError(f"{_P} lines 61 and 62 cannot exceed the line 60 overpayment.")
+        raise refuse('State NE 1040N', '61', f"{_P} lines 61 and 62 cannot exceed the line 60 overpayment.", f"{_P} lines 61 and 62 cannot exceed the line 60 overpayment.")
     l["63"] = l["60"] - l["61"] - l["62"]
     return {**{k: v for k, v in l.items() if v or k not in ("16a", "16b", "16c", "91", "92", "97", "98")}, **nested}

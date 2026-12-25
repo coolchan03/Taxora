@@ -8,6 +8,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import at_most, sheet, total
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 
 @sheet("PA", "PA-41", "1 interest and gambling; 2 dividends and capital gain distributions; 3 business income; 4 sale of property; 5 rents and royalties; "
@@ -17,7 +18,7 @@ from taxora.release_scope import require_state_package
 def compute(l, income_reported_by_grantor):
     require_state_package("PA")
     if income_reported_by_grantor:
-        raise ValueError("PA-41: this grantor trust's income belongs on the grantor's PA-40, not on this return.")
+        raise refuse('State PA Fiduciary', 'n/a', "PA-41: this grantor trust's income belongs on the grantor's PA-40, not on this return.", "PA-41: this grantor trust's income belongs on the grantor's PA-40, not on this return.")
     l["7"] = sum((max(ZERO, l[str(n)]) for n in range(1, 7)), ZERO)
     at_most("PA-41", l, "8", l["7"], "the income on line 7")
     l["9"] = l["7"] - l["8"]

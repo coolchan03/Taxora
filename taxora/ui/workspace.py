@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import tkinter as tk
 from pathlib import Path
@@ -89,6 +90,9 @@ class WorkspaceApp:
         self.entry: ReturnEntryScreen | None = None
         self.hoa = None
         self.preview = None                    # the live preview panel while it is switched on
+        self.preview_pref = False              # remembered: preview on at the last close
+        self._window_geometry = ""
+        self.grid_pane_ratio = None            # remembered split between grid and detail on grid screens
         self.grid = None                       # the open spreadsheet entry screen (taxora.ui.grid_screen)
         self.entry_form: str | None = None
         self.entry_baseline: dict = {}
@@ -104,6 +108,11 @@ class WorkspaceApp:
         self._load_settings()
         root.title("Taxora")
         fit_window(root, 1240, 800, 1000, 640)
+        if self._window_geometry:
+            try:
+                root.geometry(self._window_geometry)
+            except tk.TclError:
+                pass
         self.palette = ui_theme.apply_theme(root, self.mode, self.accent)
         if self.palette is None:
             maker = getattr(ui_theme, "palette", None)
@@ -162,6 +171,7 @@ class WorkspaceApp:
     # ---- settings, theme and shell ----
     def _load_settings(self):
         self.mode, self.accent = "Light", "Green"
+        self.preview_pref, self._window_geometry = False, ""
         try:
             data = json.loads(self.settings_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -172,6 +182,14 @@ class WorkspaceApp:
             self.mode = data["theme"]
         if data.get("accent") in ACCENTS:
             self.accent = data["accent"]
+        if data.get("preview") is True:
+            self.preview_pref = True
+        pane = data.get("grid_pane")
+        if isinstance(pane, (int, float)) and not isinstance(pane, bool) and 0.15 <= pane <= 0.8:
+            self.grid_pane_ratio = float(pane)
+        geometry = data.get("window_geometry")
+        if isinstance(geometry, str) and re.fullmatch(r"\d{3,5}x\d{3,5}[+-]\d+[+-]\d+", geometry):
+            self._window_geometry = geometry
         if not self.ws.preparer and isinstance(data.get("preparer"), str):
             self.ws.preparer = data["preparer"].strip()
         template_dir = data.get("template_dir")
@@ -194,11 +212,20 @@ class WorkspaceApp:
         template = self.ws.template_dir
         data = {"theme": self.mode, "accent": self.accent, "preparer": preparer,
                 "template_dir": str(template) if isinstance(template, (str, Path)) and str(template) else "",
-                "backup_key_path": str(self.backup_key_path) if self.backup_key_path else ""}
+                "backup_key_path": str(self.backup_key_path) if self.backup_key_path else "",
+                "preview": bool(getattr(self, "preview_pref", False)), "window_geometry": self._current_geometry(),
+                "grid_pane": getattr(self, "grid_pane_ratio", None)}
         try:
             self.settings_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
         except OSError as exc:
             self.say(f"Settings could not be saved: {exc}", error=True)
+
+    def _current_geometry(self):
+        try:
+            value = self.root.geometry()
+        except (tk.TclError, AttributeError):
+            return ""
+        return value if isinstance(value, str) and re.fullmatch(r"\d{3,5}x\d{3,5}[+-]\d+[+-]\d+", value) else ""
 
     def _style_widgets(self):
         p = self.palette
@@ -246,6 +273,32 @@ class WorkspaceApp:
                 ui_icons.draw_icon(canvas, state, size=size, color=color, background=background)
             except (tk.TclError, AttributeError, TypeError):
                 pass
+        self._update_header()
+
+    def _header_text(self):
+        """Always show client, year, return type, save state, preparer and filing eligibility in the header."""
+        client = self.ws.store.client if self.ws.store is not None else None
+        if not client:
+            return "No client open"
+        if self.ws.encrypted:
+            kind = "encrypted"
+        elif self.ws.v2:
+            kind = "synthetic, schema version 2"
+        else:
+            kind = "real data, file not encrypted" if not client["synthetic"] else "synthetic"
+        saved = {"saved": "Saved", "autosaved": "Autosaved", "unsaved": "Unsaved changes"}.get(self.save_icon_state(), "Not saved")
+        preparer = self.ws.preparer if isinstance(self.ws.preparer, str) else ""
+        by = f"  -  Preparer: {preparer.strip()}" if preparer.strip() else ""
+        return (f"{client['client_number']}  {client['display_name']}  -  {client['entity_type']}  -  {self.ws.year}"
+                f"  ({kind})  -  {saved}  -  Draft, not for filing{by}")
+
+    def _update_header(self):
+        if getattr(self, "header", None) is None:
+            return
+        try:
+            self.header.configure(text=self._header_text())
+        except tk.TclError:
+            pass
 
     def _update_title(self):
         client = self.ws.store.client if self.ws.store is not None else None
@@ -427,18 +480,16 @@ class WorkspaceApp:
 
     def _client_opened(self, client):
         self._clear_entry()
-        if self.ws.encrypted:
-            kind = "encrypted"
-        else:
-            kind = "real data, file not encrypted" if not client["synthetic"] else "synthetic"
-        self.header.configure(text=f"{client['client_number']}  {client['display_name']}  -  {client['entity_type']}  -  {self.ws.year}  ({kind})")
         self.say(f"Opened {client['display_name']}.")
         self._last_save, self._save_pending = None, False
         self._refresh_save_icon()
+        self._update_header()
         self.show("Forms")
         primary = self.ws.primary_form()
         if primary in self.form_keys:
             self.pick_form(primary)
+        if self.preview_pref and self.preview is None:
+            self.toggle_preview(remember=False)
         self._update_title()
 
     def open_selected(self):
@@ -647,8 +698,8 @@ class WorkspaceApp:
         self.root.bind("<F8>", lambda _e: self.toggle_preview())
         self.root.bind("<Alt-g>", lambda _e: self.open_section_g())
 
-    def toggle_preview(self):
-        """Switch the live preview on or off (F8)."""
+    def toggle_preview(self, *, remember=True):
+        """Switch the live preview on or off (F8). The last choice is remembered in workspace-settings.json."""
         if self.preview is not None:
             self.preview.destroy()
             self.preview = None
@@ -657,6 +708,9 @@ class WorkspaceApp:
             self.frames["Forms"].columnconfigure(2, weight=0, uniform="")
             self.frames["Forms"].columnconfigure(1, weight=1, uniform="")
             self.preview_button.configure(text="Live preview  (F8)")
+            if remember:
+                self.preview_pref = False
+                self._save_settings()
         elif self.ws.store is None:
             return self.say("Open a client first.", error=True)
         else:
@@ -672,6 +726,9 @@ class WorkspaceApp:
                 self.form_side.grid_remove()               # the entry screen and the page need the room; Forms list brings it back
                 self.list_button.pack(side=tk.RIGHT)
             self.preview_button.configure(text="Hide preview  (F8)")
+            if remember:
+                self.preview_pref = True
+                self._save_settings()
             self._preview_form(self.entry_form)
 
     def toggle_form_list(self):
@@ -813,7 +870,8 @@ class WorkspaceApp:
         self.entry_baseline = {}
         self.entry_form = "grid:" + key
         self.grid = GridScreen(self.form_host, self.ws, key, palette=self.palette, on_change=self._grid_changed,
-                               on_jump=self._jump_line, say=self.say, scroller=_Scrolled, on_place=self._follow_grid)
+                               on_jump=self._jump_line, say=self.say, scroller=_Scrolled, on_place=self._follow_grid,
+                               pane_ratio=getattr(self, "grid_pane_ratio", None), on_ratio=self._grid_ratio_changed)
         self.grid.pack(fill=tk.BOTH, expand=True)
         self.calc_button.configure(state="disabled")
         self.section_g_button.pack_forget()
@@ -839,6 +897,11 @@ class WorkspaceApp:
         self._last_save = None
         self._schedule_autosave()
         self._update_title()
+
+    def _grid_ratio_changed(self, ratio):
+        """Keep the dragged grid/detail split in workspace-settings.json."""
+        self.grid_pane_ratio = ratio
+        self._save_settings()
 
     def _jump_line(self, form, line):
         if self.preview is not None:                       # with the preview open, the line is shown there and the grid stays
@@ -1041,6 +1104,7 @@ class WorkspaceApp:
             if self.ws.store is not None and self.ws.dirty:
                 self._schedule_autosave()
             return
+        self._save_settings()
         try:
             self.ws.close()
         except Exception as exc:     # an encrypted client that cannot be written stays open so close can be retried
@@ -1200,9 +1264,35 @@ class WorkspaceApp:
                   wraplength=900, style="Muted.TLabel").pack(anchor="w", pady=8)
 
     def do_backup(self):
-        dest = filedialog.asksaveasfilename(defaultextension=".bak", filetypes=[("Taxora backup", "*.bak")])
+        if getattr(self.ws, "v2", False):
+            dest = filedialog.asksaveasfilename(title="Save a validated version 2 copy",
+                                                defaultextension=".taxora",
+                                                filetypes=[("Taxora version 2 client", "*.taxora")])
+        else:
+            dest = filedialog.asksaveasfilename(defaultextension=".bak", filetypes=[("Taxora backup", "*.bak")])
         if dest and self._guard(lambda: self.ws.backup(dest)):
             self.say(f"Backup written to {dest}.")
+
+    def migrate_v2(self):
+        if self.ws.store is None:
+            return self.say("Open a client first.", error=True)
+        dest = filedialog.asksaveasfilename(title="Save a separate version 2 copy (synthetic clients only)",
+                                            defaultextension=".taxora",
+                                            filetypes=[("Taxora version 2 candidate", "*.taxora")])
+        if not dest:
+            return
+        self._flush_entry()
+        if self.ws.dirty and not self._save_now(announce=False):
+            return
+        done = self._guard(lambda: self.ws.migrate_to_v2(dest))
+        if done:
+            self.refresh_audit()
+            messagebox.showinfo(
+                "Version 2 copy",
+                f"Version 2 copy written to {done['destination']} with {len(done['returns'])} return(s). "
+                "The original client file is unchanged. Open the copy from Clients to use it; "
+                "no automatic switch was made.")
+            self.say("Version 2 copy written. The original client file is unchanged.")
 
     def do_restore(self):
         src = filedialog.askopenfilename(filetypes=[("Taxora backup", "*.bak")])
@@ -1240,6 +1330,19 @@ class WorkspaceApp:
 
     # ---- Audit ----
     def _build_audit(self, f):
+        controls = ttk.Frame(f)
+        controls.pack(fill=tk.X, pady=(0, 6))
+        ttk.Label(controls, text="Saved revisions").pack(side=tk.LEFT)
+        self.revision_var = tk.StringVar()
+        self.revision_box = ttk.Combobox(controls, textvariable=self.revision_var, state="readonly", width=34)
+        self.revision_box.pack(side=tk.LEFT, padx=6)
+        ttk.Button(controls, text="Refresh", command=self.refresh_audit).pack(side=tk.LEFT)
+        ttk.Button(controls, text="Restore this revision", command=self.restore_revision).pack(side=tk.LEFT, padx=6)
+        ttk.Button(controls, text="Prior-year opening package...", command=self.load_prior_year).pack(side=tk.LEFT, padx=6)
+        ttk.Button(controls, text="Save version 2 copy...", command=self.migrate_v2).pack(side=tk.LEFT, padx=6)
+        self.opening_label = ttk.Label(controls, text="", style="Muted.TLabel")
+        self.opening_label.pack(side=tk.LEFT, padx=6)
+        self._revisions = []
         cols = ("sequence", "at", "actor", "action", "detail")
         holder = ttk.Frame(f)
         holder.pack(fill=tk.BOTH, expand=True)
@@ -1253,9 +1356,81 @@ class WorkspaceApp:
         bar.pack(side=tk.RIGHT, fill=tk.Y)
 
     def refresh_audit(self):
+        if self.ws.store is None:
+            return
         self.audit_tree.delete(*self.audit_tree.get_children())
         for entry in reversed(self.ws.audit()):
             self.audit_tree.insert("", "end", values=(entry["sequence"], entry["at"], entry["actor"], entry["action"], entry["detail"]))
+        self.refresh_revisions()
+
+    def refresh_revisions(self):
+        if self.ws.store is None:
+            return
+        rows = self.ws.revisions()
+        self._revisions = rows
+        self.revision_box["values"] = [f"Revision {r['revision']} - {r['action']} - {r['saved_at']}" for r in rows]
+        if rows:
+            self.revision_box.current(len(rows) - 1)
+        else:
+            self.revision_box.set("")
+        opening = self.ws.prior_year_opening()
+        text = (f"Prior-year opening kept: {opening['prior_tax_year']} to {opening['tax_year']} (not posted)" if opening
+                else "No prior-year opening kept.")
+        self.opening_label.configure(text=text)
+
+    def restore_revision(self):
+        rows = getattr(self, "_revisions", [])
+        index = self.revision_box.current()
+        if index < 0 or index >= len(rows):
+            return self.say("Choose a saved revision first.", error=True)
+        chosen = rows[index]
+        if not messagebox.askyesno("Restore revision",
+                                   f"Restore revision {chosen['revision']} as a new revision? Earlier revisions stay in the history."):
+            return
+        self._flush_entry()
+        if self.ws.dirty and not self._save_now(announce=False):
+            return
+        done = self._guard(lambda: self.ws.restore_revision(chosen["revision"]))
+        if not done:
+            return
+        current = self.entry_form
+        if current and self.entry is not None and not current.startswith(("grid:", "hoa_")):
+            self.entry = None
+            self.entry_form = None
+            self.entry_baseline = {}
+            self._guard(lambda: self.pick_form(current))
+        self.refresh_audit()
+        self._refresh_save_icon()
+        self._update_title()
+        self.say(f"Restored revision {done['restored_from']} as revision {done['revision']}. Earlier revisions are kept.")
+
+    def load_prior_year(self):
+        if self.ws.store is None:
+            return self.say("Open a client first.", error=True)
+        path = filedialog.askopenfilename(title="Prior-year return package (JSON)",
+                                          filetypes=[("JSON files", "*.json"), ("All files", "*.*")])
+        if not path:
+            return
+        try:
+            prior = json.loads(Path(path).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            self._show_error(exc)
+            return
+        self._flush_entry()
+        if self.ws.dirty and not self._save_now(announce=False):
+            return
+        existing = self.ws.prior_year_opening()
+        replace = False
+        if existing:
+            if not messagebox.askyesno("Prior-year opening", "An opening record already exists for this client. Replace it?"):
+                return
+            replace = True
+        made = self._guard(lambda: self.ws.import_prior_year(prior, replace=replace))
+        if made:
+            self.refresh_audit()
+            self._update_title()
+            self.say(f"Prior-year opening kept: {made['prior_tax_year']} to {made['tax_year']}. "
+                     "It is not posted to current-year amounts.")
 
     # ---- Settings ----
     def _build_settings(self, f):

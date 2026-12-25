@@ -14,6 +14,7 @@ from datetime import date
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 
@@ -21,16 +22,16 @@ ZERO = Decimal("0.00")
 def _a(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Form 4868 {label} cannot be negative.")
+        raise refuse('Form 4868', 'n/a', f"Form 4868 {label} cannot be negative.", f"Form 4868 {label} cannot be negative.")
     return m
 
 
 def extension(*, estimated_total_tax, total_payments, amount_paying="0", out_of_country=False, form_1040nr_no_wages=False,
               fiscal_year=False, reviewed):
     if reviewed is not True:
-        raise ValueError("Form 4868 requires an explicitly reviewed input set.")
+        raise refuse('Form 4868', 'n/a', "Form 4868 requires an explicitly reviewed input set.", "Form 4868 requires an explicitly reviewed input set.")
     if fiscal_year:
-        raise ValueError("Form 4868 fiscal-year filers are not built.")
+        raise refuse('Form 4868', 'n/a', "Form 4868 fiscal-year filers are not built.", "Form 4868 fiscal-year filers are not built.")
     l4, l5, l7 = _a("line 4", estimated_total_tax), _a("line 5", total_payments), _a("line 7", amount_paying)
     original = date(2026, 6, 15) if form_1040nr_no_wages else date(2026, 4, 15)
     return {"line4": l4, "line5": l5, "line6": max(ZERO, l4 - l5), "line7": l7, "original_due_date": original,

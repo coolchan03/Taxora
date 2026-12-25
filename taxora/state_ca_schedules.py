@@ -22,6 +22,7 @@ from taxora._state_lines import ZERO, count, nonneg, signed, status, whole
 from taxora.entry_state_tables import Box, call, grid, record
 from taxora.release_scope import require_state_package
 from taxora.state_ca_tables_2025 import EITC_ROWS
+from .diagnostics import refuse
 
 STATUSES = ("single", "mfj", "mfs", "hoh", "widowed")
 _OTHER = "abcdefghijklmnopqrstuv"
@@ -74,7 +75,7 @@ ITEMIZED = record(
 def _column_cells(entered, allowed, columns, prefix):
     unknown = sorted(set(entered or {}) - set(allowed))
     if unknown:
-        raise ValueError(f"{prefix} has no line {unknown[0]}.")
+        raise refuse('State CA Schedules', 'see message', f"{prefix} has no line {unknown[0]}.", f"{prefix} has no line {unknown[0]}.")
     return {k: {c: (entered or {}).get(k, {}).get(c, "0") for c in columns} for k in allowed}
 
 
@@ -91,7 +92,7 @@ def schedule_ca_income(*, income, nonresident=False):
             label = f"line {k.lstrip('AB')} column {c}"
             read = signed(cells[k][c]) if k in _SIGNED and c in "AE" else nonneg(name, label, cells[k][c])
             if k in LOSSES and c in ("A", "C") and read:
-                raise ValueError(f"{name} {label} is not on the form; a loss deduction goes in column B.")
+                raise refuse('State CA Schedules', 'n/a', f"{name} {label} is not on the form; a loss deduction goes in column B.", f"{name} {label} is not on the form; a loss deduction goes in column B.")
             value[k, c] = -read if k in _MINUS and c in "AE" else read
         if nonresident:
             value[k, "D"] = value[k, "A"] - value[k, "B"] + value[k, "C"]
@@ -134,9 +135,9 @@ def schedule_ca_itemized(*, filing_status, federal_agi, lines=None, medical="0",
     l["5e_A"] = min(l["5d_A"], Decimal(20000 if filing_status == "mfs" else 40000))
     l["5e_B"], l["5e_C"] = l["5a_B"], l["5d_A"] - l["5e_A"]
     if l["5b_B"] or l["5b_C"] or l["5c_B"] or l["5c_C"] or l["5a_C"]:
-        raise ValueError(f"{name} lines 5a-5c take a column B amount on line 5a only.")
+        raise refuse('State CA Schedules', '5a', f"{name} lines 5a-5c take a column B amount on line 5a only.", f"{name} lines 5a-5c take a column B amount on line 5a only.")
     if l["5a_B"] > l["5a_A"]:
-        raise ValueError(f"{name} line 5a column B cannot exceed column A.")
+        raise refuse('State CA Schedules', '5a', f"{name} line 5a column B cannot exceed column A.", f"{name} line 5a column B cannot exceed column A.")
     for c in "ABC":
         l["7_" + c] = l["5e_" + c] + l["6_" + c]
         l["8e_" + c] = l["8a_" + c] + l["8b_" + c] + l["8c_" + c]
@@ -168,21 +169,21 @@ def care_credit_3506(*, filing_status, federal_agi, qualifying_persons, expenses
     name = "California FTB 3506"
     status(name, filing_status, STATUSES)
     if filing_status == "mfs":
-        raise ValueError(f"{name} married filing separately needs the separated-spouse tests; not supported.")
+        raise refuse('State CA Schedules', 'n/a', f"{name} married filing separately needs the separated-spouse tests; not supported.", f"{name} married filing separately needs the separated-spouse tests; not supported.")
     n = lambda label, v: nonneg(name, "line " + label, v)
     people = count(name, "number of qualifying persons", qualifying_persons)
     if not people:
-        raise ValueError(f"{name} needs at least one qualifying person.")
+        raise refuse('State CA Schedules', 'n/a', f"{name} needs at least one qualifying person.", f"{name} needs at least one qualifying person.")
     joint = filing_status == "mfj"
     if joint and spouse_earned_income is None:
-        raise ValueError(f"{name} line 5 needs the spouse's earned income on a joint return.")
+        raise refuse('State CA Schedules', '5', f"{name} line 5 needs the spouse's earned income on a joint return.", f"{name} line 5 needs the spouse's earned income on a joint return.")
     agi, cap = max(ZERO, signed(federal_agi)), Decimal(3000 if people == 1 else 6000)
     l = {"4": n("4", earned_income), "31": n("31", expenses)}
     l["5"] = n("5", spouse_earned_income) if joint else l["4"]
     l["13"], l["14"], l["15"] = n("13", benefits), n("14", benefits_carried_in), n("15", benefits_forfeited)
     if l["13"] or l["14"]:
         if form_2441_line_31 is None or expenses_incurred is None:
-            raise ValueError(f"{name} Part IV needs the expenses incurred (line 17) and federal Form 2441 line 31.")
+            raise refuse('State CA Schedules', '17', f"{name} Part IV needs the expenses incurred (line 17) and federal Form 2441 line 31.", f"{name} Part IV needs the expenses incurred (line 17) and federal Form 2441 line 31.")
         l["16"] = max(ZERO, l["13"] + l["14"] - l["15"])
         l["17"] = n("17", expenses_incurred)
         l["18"], l["19"], l["20"] = min(l["16"], l["17"]), l["4"], l["5"]
@@ -205,7 +206,7 @@ def care_credit_3506(*, filing_status, federal_agi, qualifying_persons, expenses
     l["9"] = Decimal("0.50") if agi <= 40000 else Decimal("0.43") if agi <= 70000 else Decimal("0.34") if agi <= 100000 else ZERO
     l["10"], l["11"] = whole(l["8"] * l["9"]), n("11", prior_year_credit)
     if l["9"] == 0 and l["11"]:
-        raise ValueError(f"{name} no credit is allowed with federal AGI over $100,000.")
+        raise refuse('State CA Schedules', 'n/a', f"{name} no credit is allowed with federal AGI over $100,000.", f"{name} no credit is allowed with federal AGI over $100,000.")
     l["12"] = l["10"] + l["11"]
     return l
 
@@ -235,23 +236,23 @@ def eitc_3514(*, filing_status, federal_agi, investment_income="0", wages="0", i
     name = "California FTB 3514"
     status(name, filing_status, STATUSES)
     if not identification_valid or not meets_age_and_residency:
-        raise ValueError(f"{name} confirm the SSN or ITIN rules and the age and residency rules (instructions, Steps 1 to 4).")
+        raise refuse('State CA Schedules', 'n/a', f"{name} confirm the SSN or ITIN rules and the age and residency rules (instructions, Steps 1 to 4).", f"{name} confirm the SSN or ITIN rules and the age and residency rules (instructions, Steps 1 to 4).")
     if filing_status == "mfs" and not separated_spouse_rule:
-        raise ValueError(f"{name} a separate return gets the credit only under the separated-spouse rule; confirm it.")
+        raise refuse('State CA Schedules', 'n/a', f"{name} a separate return gets the credit only under the separated-spouse rule; confirm it.", f"{name} a separate return gets the credit only under the separated-spouse rule; confirm it.")
     n = lambda label, v: nonneg(name, "line " + label, v)
     kids = count(name, "number of qualifying children", qualifying_children)
     youths = count(name, "line 31", foster_youth, 2 if filing_status == "mfj" else 1)
     if child_under_6 and not kids:
-        raise ValueError(f"{name} the young child credit needs a qualifying child.")
+        raise refuse('State CA Schedules', 'n/a', f"{name} the young child credit needs a qualifying child.", f"{name} the young child credit needs a qualifying child.")
     agi = signed(federal_agi)
     l = {"4": n("4", investment_income), "13": n("13", wages), "14": n("14", ihss_payments), "15": n("15", other_excluded_pay),
          "17": n("17", combat_pay), "18": signed(business_income)}
     l["16"] = l["13"] - l["14"] - l["15"]
     if l["16"] < 0:
-        raise ValueError(f"{name} lines 14 and 15 cannot exceed line 13.")
+        raise refuse('State CA Schedules', '14', f"{name} lines 14 and 15 cannot exceed line 13.", f"{name} lines 14 and 15 cannot exceed line 13.")
     l["19"] = l["16"] + l["17"] + l["18"]
     if l["4"] > 4814:
-        raise ValueError(f"{name} no credit is allowed with investment income over $4,814.")
+        raise refuse('State CA Schedules', 'n/a', f"{name} no credit is allowed with investment income over $4,814.", f"{name} no credit is allowed with investment income over $4,814.")
     allowed = agi < 32901 and l["19"] < 32901
     l["20"] = ZERO
     if allowed and l["19"] > 0:
@@ -263,7 +264,7 @@ def eitc_3514(*, filing_status, federal_agi, investment_income="0", wages="0", i
         fits = True
         if l["19"] <= 0:
             if total_wages is None:
-                raise ValueError(f"{name} line 23a total wages are needed when earned income is zero or less.")
+                raise refuse('State CA Schedules', '23a', f"{name} line 23a total wages are needed when earned income is zero or less.", f"{name} line 23a total wages are needed when earned income is zero or less.")
             l["23a"] = n("23a", total_wages)
             fits = l["23a"] <= 35640 and not net_loss_over_limit
         if fits:
@@ -297,23 +298,23 @@ def schedule_p(*, filing_status, itemized_used, deduction_line_18, taxable_befor
     name = "California Schedule P (540)"
     status(name, filing_status, STATUSES)
     if child_under_24:
-        raise ValueError(f"{name} the exemption limit for certain children under age 24 is not supported.")
+        raise refuse('State CA Schedules', 'n/a', f"{name} the exemption limit for certain children under age 24 is not supported.", f"{name} the exemption limit for certain children under age 24 is not supported.")
     unknown = sorted(set(boxes) - {"line" + k for k in AMT_BOXES})
     if unknown:
-        raise ValueError(f"{name} has no entry {unknown[0]}.")
+        raise refuse('State CA Schedules', 'n/a', f"{name} has no entry {unknown[0]}.", f"{name} has no entry {unknown[0]}.")
     l = {k: signed(boxes.get("line" + k, "0")) for k in AMT_BOXES}
     for k in ("2", "3", "5", "6", "16", "17", "20"):
         if l[k] < 0:
-            raise ValueError(f"{name} line {k} is entered as a positive amount.")
+            raise refuse('State CA Schedules', 'see message', f"{name} line {k} is entered as a positive amount.", f"{name} line {k} is entered as a positive amount.")
     if not itemized_used and (l["2"] or l["3"] or l["4"] or l["5"]):
-        raise ValueError(f"{name} lines 2-5 are for a return that itemizes.")
+        raise refuse('State CA Schedules', '2', f"{name} lines 2-5 are for a return that itemizes.", f"{name} lines 2-5 are for a return that itemizes.")
     l["1"] = ZERO if itemized_used else signed(str(deduction_line_18))
     l["14"] = sum((l[k] for k in ("1", "2", "3", "4", "5", "7", "8", "9", "10", "11", "12", "13")), ZERO) - l["6"]
     l["15"] = signed(str(taxable_before_floor))
     l["18"] = signed(str(itemized_limit)) if itemized_used else ZERO
     l["19"] = l["14"] + l["15"] + l["16"] - l["17"] - l["18"]
     if l["20"] > max(ZERO, whole(l["19"] * Decimal("0.90"))):
-        raise ValueError(f"{name} line 20 cannot exceed 90% of line 19.")
+        raise refuse('State CA Schedules', '20', f"{name} line 20 cannot exceed 90% of line 19.", f"{name} line 20 cannot exceed 90% of line 19.")
     l["21"] = l["19"] - l["20"]
     if filing_status == "mfs" and l["21"] > 479188:
         l["21"] += min(whole((l["21"] - 479188) * Decimal("0.25")), Decimal(61830))
@@ -347,7 +348,7 @@ CAPTIONS = {"income_schedule": "Schedule CA: income and adjustments (computes li
 def not_both(form, line, typed, computed):
     require_state_package("CA")
     if computed is not None and signed(str(typed)):
-        raise ValueError(f"{form} line {line} is computed from its schedule; clear the typed amount.")
+        raise refuse('State CA Schedules', 'see message', f"{form} line {line} is computed from its schedule; clear the typed amount.", f"{form} line {line} is computed from its schedule; clear the typed amount.")
 
 
 def attach(form, l, *, filing_status, federal_agi, income_schedule, itemized_schedule, typed, nonresident=False):
@@ -360,7 +361,7 @@ def attach(form, l, *, filing_status, federal_agi, income_schedule, itemized_sch
         not_both(form, "16", additions, income_schedule)
         page = schedule_ca_income(income=income_schedule, nonresident=nonresident)
         if page["27_A"] != signed(federal_agi):
-            raise ValueError(f"{form} Schedule CA line 27 column A is {page['27_A']}, not the federal AGI {signed(federal_agi)}.")
+            raise refuse('State CA Schedules', '27', f"{form} Schedule CA line 27 column A is {page['27_A']}, not the federal AGI {signed(federal_agi)}.", f"{form} Schedule CA line 27 column A is {page['27_A']}, not the federal AGI {signed(federal_agi)}.")
         subtractions, additions = (str(v) for v in adjustments_from(page))
     if itemized_schedule is not None:
         not_both(form, "18", itemized, itemized_schedule)

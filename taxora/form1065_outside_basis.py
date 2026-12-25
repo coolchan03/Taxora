@@ -13,6 +13,7 @@ from decimal import Decimal
 
 from taxora.diagnostics import make
 from taxora.money import money
+from .diagnostics import refuse
 
 FORM = "Form 1065 outside basis"
 ZERO = Decimal("0.00")
@@ -27,7 +28,7 @@ REQUIRED = (
 
 def _amt(key: str, inputs: dict) -> Decimal:
     if key not in inputs or inputs[key] is None:
-        raise ValueError(f"Missing outside basis input: {key}; enter 0 if none.")
+        raise refuse(FORM, 'n/a', f"Missing outside basis input: {key}; enter 0 if none.", f"Missing outside basis input: {key}; enter 0 if none.")
     return money(str(inputs[key]))
 
 
@@ -37,7 +38,7 @@ def outside_basis_rollforward(inputs: dict) -> dict:
     for k in ("cash_contributed", "property_contributed_basis", "cash_distributions",
               "property_distributions_basis", "liabilities_increase", "liabilities_decrease"):
         if v[k] < ZERO:
-            raise ValueError(f"Outside basis input {k} must not be negative; enter as positive.")
+            raise refuse(FORM, 'n/a', f"Outside basis input {k} must not be negative; enter as positive.", f"Outside basis input {k} must not be negative; enter as positive.")
     increases = (v["cash_contributed"] + v["property_contributed_basis"]
                  + v["share_ordinary_income"] + v["share_separately_stated_income"]
                  + v["liabilities_increase"])

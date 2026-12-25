@@ -10,6 +10,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import at_most, ratio, sheet, span, total
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 CORPORATE_RATE, PERSONAL_RATE, LOSS_LIMIT = Decimal("0.0799"), Decimal("0.0307"), Decimal("0.40")
 _YEARS = range(1, 21)
@@ -43,15 +44,15 @@ def compute_rct101(l, all_business_in_pennsylvania):
     require_state_package("PA")
     l["s1c"], l["s2c"] = ratio(l["s1a"], l["s1b"], 6), ratio(l["s2a"], l["s2b"], 6)
     if l["s1b"] and l["s2b"]:
-        raise ValueError("RCT-101 Schedule C-1 takes the sales factor or special apportionment, not both.")
+        raise refuse('State PA Business', 'n/a', "RCT-101 Schedule C-1 takes the sales factor or special apportionment, not both.", "RCT-101 Schedule C-1 takes the sales factor or special apportionment, not both.")
     if not all_business_in_pennsylvania and not (l["s1b"] or l["s2b"]):
-        raise ValueError("RCT-101 needs total sales in Schedule C-1, or choose all business in Pennsylvania.")
+        raise refuse('State PA Business', 'n/a', "RCT-101 needs total sales in Schedule C-1, or choose all business in Pennsylvania.", "RCT-101 needs total sales in Schedule C-1, or choose all business in Pennsylvania.")
     l["2"] = total(l, *("2" + c for c in "abcdefg"))
     l["3"] = total(l, *("3" + c for c in "abcdef"))
     l["4"] = l["1"] - l["2"] + l["3"]
     if all_business_in_pennsylvania:
         if any(l[k] for k in ("5", "9", "s1b", "s2b")):
-            raise ValueError("RCT-101 lines 5 to 9 stay blank when all business is in Pennsylvania.")
+            raise refuse('State PA Business', '5', "RCT-101 lines 5 to 9 stay blank when all business is in Pennsylvania.", "RCT-101 lines 5 to 9 stay blank when all business is in Pennsylvania.")
         l["10"] = l["4"]
     else:
         l["6"] = l["4"] - l["5"]
@@ -89,16 +90,16 @@ def compute_schedule_h(l):
     for line, letter, rows in (("1", "p", _PROPERTY), ("2", "w", _PAYROLL), ("3", "s", _SALES)):
         everywhere, inside = (total(l, *(f"{letter}{i}{c}" for i in range(1, len(rows) + 1))) for c in "ab")
         if inside > everywhere:
-            raise ValueError(f"PA Schedule H table {line}: the Pennsylvania amount cannot be more than the total.")
+            raise refuse('State PA Business', 'n/a', f"PA Schedule H table {line}: the Pennsylvania amount cannot be more than the total.", f"PA Schedule H table {line}: the Pennsylvania amount cannot be more than the total.")
         l[line + "a"], l[line + "b"], l[line + "c"] = everywhere, inside, ratio(inside, everywhere, 6)
         l[line] = l[line + "c"]
         if everywhere:
             factors.append(l[line])
     l["8c"] = ratio(l["8a"], l["8b"], 6)
     if l["8b"] and factors:
-        raise ValueError("PA Schedule H takes the three factors or special apportionment, not both.")
+        raise refuse('State PA Business', 'n/a', "PA Schedule H takes the three factors or special apportionment, not both.", "PA Schedule H takes the three factors or special apportionment, not both.")
     if not l["8b"] and not factors:
-        raise ValueError("PA Schedule H needs at least one everywhere total.")
+        raise refuse('State PA Business', 'n/a', "PA Schedule H needs at least one everywhere total.", "PA Schedule H needs at least one everywhere total.")
     l["4"] = sum(factors, ZERO)
     l["5"] = l["8c"] if l["8b"] else (l["4"] / len(factors)).quantize(Decimal("0.000001"), rounding="ROUND_HALF_UP")
     l["7"] = whole(l["6"] * l["5"])
@@ -118,16 +119,16 @@ def compute_pa20s_pa65(l, s_corporation, only_nonresident_owners):
     require_state_package("PA")
     if s_corporation:
         if any(l[k] for k in ("15", "16", "17", "18")):
-            raise ValueError("PA-20S lines 15 to 18 are for partnerships only.")
+            raise refuse('State PA Business', '15', "PA-20S lines 15 to 18 are for partnerships only.", "PA-20S lines 15 to 18 are for partnerships only.")
     elif any(l[k] for k in ("1d", "2g", "19", "20", "a1", "a3", "a5", "a7", "e1", "e3", "e5", "e7")):
-        raise ValueError("PA-65: lines 1d, 2g, 19, 20 and the AAA section are for S corporations only. Choose S corporation or clear them.")
+        raise refuse('State PA Business', '1d', "PA-65: lines 1d, 2g, 19, 20 and the AAA section are for S corporations only. Choose S corporation or clear them.", "PA-65: lines 1d, 2g, 19, 20 and the AAA section are for S corporations only. Choose S corporation or clear them.")
     if only_nonresident_owners and any(l[k] for k in ("3", "4", "5a", "6a", "7a", "8a")):
-        raise ValueError("PA-20S/PA-65 lines 3, 4 and the outside column must be zero when every owner is a full-year nonresident.")
+        raise refuse('State PA Business', '3', "PA-20S/PA-65 lines 3, 4 and the outside column must be zero when every owner is a full-year nonresident.", "PA-20S/PA-65 lines 3, 4 and the outside column must be zero when every owner is a full-year nonresident.")
     l["1c"] = l["1a"] + l["1b"]
     l["1e"] = l["1c"] - l["1d"]
     l["2a"], l["2b"], l["2c"] = l["1a"] - l["2e"], l["1b"] - l["2f"], l["1d"] - l["2g"]
     if l["2c"] < 0:
-        raise ValueError("PA-20S line 2g cannot be more than line 1d.")
+        raise refuse('State PA Business', '2g', "PA-20S line 2g cannot be more than line 1d.", "PA-20S line 2g cannot be more than line 1d.")
     l["2d"] = l["2a"] + l["2b"] - l["2c"]
     l["2h"] = l["2e"] + l["2f"] - l["2g"]
     l["9"] = total(l, "3", "4", "5a", "5b", "6a", "6b", "7a", "7b", "8a", "8b")
@@ -141,13 +142,13 @@ def compute_pa20s_pa65(l, s_corporation, only_nonresident_owners):
         l["e6"] = l["e1"] + l["e3"] - l["e5"]
         l["e8"] = l["e6"] - l["e7"]
         if l["e8"] < 0:
-            raise ValueError("PA-20S accumulated earnings and profits cannot be negative. Check lines 5 and 7 of that column.")
+            raise refuse('State PA Business', '5', "PA-20S accumulated earnings and profits cannot be negative. Check lines 5 and 7 of that column.", "PA-20S accumulated earnings and profits cannot be negative. Check lines 5 and 7 of that column.")
 
 
 def _owner_percent(value, what):
     share = Decimal(str(value))
     if not 0 <= share <= 100:
-        raise ValueError(f"PA {what} must be between 0 and 100 percent.")
+        raise refuse('State PA Business', 'n/a', f"PA {what} must be between 0 and 100 percent.", f"PA {what} must be between 0 and 100 percent.")
     return share / 100
 
 

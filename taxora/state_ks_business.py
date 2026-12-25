@@ -9,6 +9,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import at_most, ratio, sheet, total
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 FOUR = Decimal("0.0001")
 
@@ -20,7 +21,7 @@ def _add(l, prefix, first, last):
 def _percent(value, form):
     share = Decimal(str(value)).quantize(FOUR, rounding="ROUND_HALF_UP")
     if not 0 <= share <= 100:
-        raise ValueError(f"{form}: a percentage is between 0 and 100.")
+        raise refuse('State KS Business', 'n/a', f"{form}: a percentage is between 0 and 100.", f"{form}: a percentage is between 0 and 100.")
     return share
 
 
@@ -57,9 +58,9 @@ def compute_k_120(l, kansas_percent, combined_tax_from_k_121):
     l["25"] = l["21"] + l["22"] + l["23"] - l["24"]
     combined = Decimal(str(combined_tax_from_k_121 or "0"))
     if combined < 0 or (combined and not l["27"]):
-        raise ValueError("Form K-120: the Schedule K-121 tax goes with the combined income on line 27.")
+        raise refuse('State KS Business', '27', "Form K-120: the Schedule K-121 tax goes with the combined income on line 27.", "Form K-120: the Schedule K-121 tax goes with the combined income on line 27.")
     if l["27"] and l["26"]:
-        raise ValueError("Form K-120 line 26: a combined filer takes the Kansas net operating loss on Schedule K-121.")
+        raise refuse('State KS Business', '26', "Form K-120 line 26: a combined filer takes the Kansas net operating loss on Schedule K-121.", "Form K-120 line 26: a combined filer takes the Kansas net operating loss on Schedule K-121.")
     at_most(form, l, "26", max(ZERO, l["25"]), "line 25")
     l["28"] = max(ZERO, l["27"] or l["25"] - l["26"])
     if combined:
@@ -83,7 +84,7 @@ def _balance(l, form, tax, paid, first, forward_limit):
     due, interest, penalty, estimated, owed, over, refund, forward = (str(first + i) for i in range(8))
     l[due] = max(ZERO, l[tax] - l[paid])
     if not l[due] and (l[interest] or l[penalty]):
-        raise ValueError(f"{form} lines {interest} and {penalty} apply only when line {due} shows a balance due.")
+        raise refuse('State KS Business', 'see message', f"{form} lines {interest} and {penalty} apply only when line {due} shows a balance due.", f"{form} lines {interest} and {penalty} apply only when line {due} shows a balance due.")
     l[over] = max(ZERO, l[paid] - l[tax] - l[estimated])
     l[owed] = ZERO if l[over] else max(ZERO, l[tax] - l[paid] + l[interest] + l[penalty] + l[estimated])
     at_most(form, l, forward, min(l[over], forward_limit), "the overpayment and the prepayments on the return")
@@ -112,12 +113,12 @@ def compute_k_120s(l, kansas_percent, elects_entity_tax, tax_residents_on_all_in
     l["26"] = l["22"] + l["23"] + l["24"] - l["25"]
     residents = _percent(kansas_resident_percent, form)
     if tax_residents_on_all_income != bool(residents) or (tax_residents_on_all_income and not elects_entity_tax):
-        raise ValueError("Form K-120S line 30: check box O with the entity election and enter the Kansas residents' percentage together.")
+        raise refuse('State KS Business', '30', "Form K-120S line 30: check box O with the entity election and enter the Kansas residents' percentage together.", "Form K-120S line 30: check box O with the entity election and enter the Kansas residents' percentage together.")
     if elects_entity_tax:
         l["28"] = l["26"] - l["27"]
     else:
         if l["27"]:
-            raise ValueError("Form K-120S line 27 is the whole of line 26 without the election; leave it blank.")
+            raise refuse('State KS Business', '27', "Form K-120S line 27 is the whole of line 26 without the election; leave it blank.", "Form K-120S line 27 is the whole of line 26 without the election; leave it blank.")
         l["27"] = l["26"]
         l["28"] = ZERO
     l["29"] = l["28"]
@@ -142,7 +143,7 @@ def _apportion(l, two_factor, form):
     for c in "abcd":
         l["p6" + c] = _add_columns(l, "p", 1, 4, c) - l["p5" + c]
         if l["p6" + c] < 0:
-            raise ValueError(f"{form} line A: construction in progress cannot be more than the property listed.")
+            raise refuse('State KS Business', 'n/a', f"{form} line A: construction in progress cannot be more than the property listed.", f"{form} line A: construction in progress cannot be more than the property listed.")
     for half, (start, end) in (("a", "ab"), ("b", "cd")):
         l["p7" + half] = whole((l["p6" + start] + l["p6" + end]) / 2)
         l["p8" + half] = l.pop("r1" + half) * 8
@@ -153,7 +154,7 @@ def _apportion(l, two_factor, form):
     factors = [("p9", "p10"), ("s12", "s13")] if two_factor else [("p9", "p10"), ("w6", "w7"), ("s12", "s13")]
     used = [(amount, percent) for amount, percent in factors if l[amount + "b"]]
     if not used:
-        raise ValueError(f"{form} needs total company property, payroll or sales.")
+        raise refuse('State KS Business', 'n/a', f"{form} needs total company property, payroll or sales.", f"{form} needs total company property, payroll or sales.")
     for amount, percent in (("p9", "p10"), ("w6", "w7"), ("s12", "s13")):
         at_most(form, l, amount + "a", l[amount + "b"], "the total company column")
         l[percent] = ratio(l[amount + "a"] * 100, l[amount + "b"], 4, cap=False) if l[amount + "b"] else ZERO

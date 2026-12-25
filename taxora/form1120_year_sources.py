@@ -22,6 +22,7 @@ from pathlib import Path
 
 from taxora.model import validate_year as _validate_year
 from taxora.source_registry import SourceRegistryError, require_verified
+from .diagnostics import refuse
 
 SUPPORTED_YEARS = (2024, 2025)
 _ROOT = Path(__file__).resolve().parent.parent
@@ -97,7 +98,8 @@ def validate_business_year(tax_year):
     """Accept only the years the business builders have sources for (2024, 2025)."""
     _validate_year(tax_year)
     if tax_year not in SUPPORTED_YEARS:
-        raise ValueError(f"Business return builders support tax years {SUPPORTED_YEARS[0]} and "
+        raise refuse('Form 1120', 'n/a', f"Business return builders support tax years {SUPPORTED_YEARS[0]} and "
+                         f"{SUPPORTED_YEARS[1]}, not {tax_year}.", f"Business return builders support tax years {SUPPORTED_YEARS[0]} and "
                          f"{SUPPORTED_YEARS[1]}, not {tax_year}.")
     return tax_year
 

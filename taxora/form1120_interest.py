@@ -24,6 +24,7 @@ from decimal import Decimal
 
 from taxora.business_interest_8990 import form8990
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 KEYS = {"current_business_interest", "floor_plan_interest", "carryforward_from_2024",
@@ -37,14 +38,14 @@ REFUSED = {"12", "14", "15", "19"}
 def _amount(raw, key):
     value = money(raw[key])
     if value < 0:
-        raise ValueError(f"form_8990 {key} cannot be negative.")
+        raise refuse('Form 1120', 'n/a', f"form_8990 {key} cannot be negative.", f"form_8990 {key} cannot be negative.")
     return value
 
 
 def limit(raw, run_page):
     """run_page(line18_text) -> page 1 result. Returns (final result, Form 8990 detail)."""
     if type(raw) is not dict or set(raw) != KEYS:
-        raise ValueError(f"form_8990 needs exactly: {', '.join(sorted(KEYS))}.")
+        raise refuse('Form 1120', 'n/a', f"form_8990 needs exactly: {', '.join(sorted(KEYS))}.", f"form_8990 needs exactly: {', '.join(sorted(KEYS))}.")
     bie = _amount(raw, "current_business_interest")
     fp = _amount(raw, "floor_plan_interest")
     cf = _amount(raw, "carryforward_from_2024")
@@ -52,16 +53,16 @@ def limit(raw, run_page):
     excepted = _amount(raw, "excepted_interest_expense")
     adjustments = raw["adjustments"]
     if type(adjustments) is not dict:
-        raise ValueError("form_8990 adjustments must be an object keyed by Form 8990 line.")
+        raise refuse('Form 1120', 'n/a', "form_8990 adjustments must be an object keyed by Form 8990 line.", "form_8990 adjustments must be an object keyed by Form 8990 line.")
     for line in adjustments:
         if line in AUTO:
-            raise ValueError(f"Form 8990 line {line} ({AUTO[line]}) is figured from page 1; don't enter it.")
+            raise refuse('Form 1120', 'see message', f"Form 8990 line {line} ({AUTO[line]}) is figured from page 1; don't enter it.", f"Form 8990 line {line} ({AUTO[line]}) is figured from page 1; don't enter it.")
         if line in REFUSED:
-            raise ValueError(f"Form 8990 line {line} (pass-through or S corporation items) isn't built for Form 1120.")
+            raise refuse('Form 1120', 'see message', f"Form 8990 line {line} (pass-through or S corporation items) isn't built for Form 1120.", f"Form 8990 line {line} (pass-through or S corporation items) isn't built for Form 1120.")
     try:
         first = run_page(f"{bie + fp + excepted:.2f}")
     except ValueError as exc:
-        raise ValueError(f"Form 8990 line 6 (page 1 with all business interest): {exc}") from None
+        raise refuse('Form 1120', '6', f"Form 8990 line 6 (page 1 with all business interest): {exc}", f"Form 8990 line 6 (page 1 with all business interest): {exc}") from None
     adj = dict(adjustments)
     adj["8"] = f"{bie + fp:.2f}"
     adj["9"] = f"{first['29a']:.2f}"
@@ -76,7 +77,9 @@ def limit(raw, run_page):
     final = run_page(f"{allowed + excepted:.2f}")
     if allowed != bie + fp + cf and (final.get("form_8993") is not None
                                      or final.get("schedule_c") is not None):
-        raise ValueError("A binding Form 8990 limit with Schedule C or Form 8993 special deductions "
+        raise refuse('Form 1120', '6', "A binding Form 8990 limit with Schedule C or Form 8993 special deductions "
+                         "isn't built (their taxable income limits change with line 6); enter line 18 "
+                         "reviewed.", "A binding Form 8990 limit with Schedule C or Form 8993 special deductions "
                          "isn't built (their taxable income limits change with line 6); enter line 18 "
                          "reviewed.")
     detail = {"lines": figured["lines"], "small_business": figured["small_business"],

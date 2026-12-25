@@ -16,6 +16,7 @@ Not built: Part I/II source allocation, Schedule B carryover tracking, the QDCGT
 from decimal import Decimal
 
 from taxora.money import CENT, money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 CATEGORIES = {"951a": "25", "foreign_branch": "26", "passive": "27", "general": "28", "901j": "29",
@@ -26,7 +27,7 @@ FOUR = Decimal("0.0001")
 def _a(label, v, signed=False):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0 and not signed:
-        raise ValueError(f"Form 1116 {label} cannot be negative.")
+        raise refuse('Form 1116', 'n/a', f"Form 1116 {label} cannot be negative.", f"Form 1116 {label} cannot be negative.")
     return m
 
 
@@ -34,13 +35,13 @@ def category_credit(*, category, taxes_paid_line9, carryover_line10="0", reducti
                     foreign_income_line15, adjustments_line16="0", taxable_income_line18, regular_tax_line20,
                     increase_line22="0", sanctioned_country_taxes=False, qdcg_adjustment_needed=False, reviewed):
     if reviewed is not True:
-        raise ValueError("Form 1116 requires an explicitly reviewed input set.")
+        raise refuse('Form 1116', 'n/a', "Form 1116 requires an explicitly reviewed input set.", "Form 1116 requires an explicitly reviewed input set.")
     if category not in CATEGORIES:
-        raise ValueError("Form 1116 unknown category: " + str(category))
+        raise refuse('Form 1116', 'n/a', "Form 1116 unknown category: " + str(category), "Form 1116 unknown category: " + str(category))
     if sanctioned_country_taxes:
-        raise ValueError("Form 1116 taxes paid to sanctioned countries are excluded and not built.")
+        raise refuse('Form 1116', 'n/a', "Form 1116 taxes paid to sanctioned countries are excluded and not built.", "Form 1116 taxes paid to sanctioned countries are excluded and not built.")
     if qdcg_adjustment_needed or category == "lump_sum":
-        raise ValueError("Form 1116 line 18/20 adjustments for qualified dividends, capital gains and lump-sum distributions are not built.")
+        raise refuse('Form 1116', '18', "Form 1116 line 18/20 adjustments for qualified dividends, capital gains and lump-sum distributions are not built.", "Form 1116 line 18/20 adjustments for qualified dividends, capital gains and lump-sum distributions are not built.")
     l9 = _a("line 9", taxes_paid_line9)
     l10 = ZERO if category == "951a" else _a("line 10", carryover_line10)
     l14 = l9 + l10 - _a("line 12", reduction_line12) + _a("line 13", reclassified_line13)
@@ -61,18 +62,18 @@ def category_credit(*, category, taxes_paid_line9, carryover_line10="0", reducti
 
 def summary(categories, *, boycott_reduction_line34="0", reviewed):
     if reviewed is not True:
-        raise ValueError("Form 1116 requires an explicitly reviewed input set.")
+        raise refuse('Form 1116', 'n/a', "Form 1116 requires an explicitly reviewed input set.", "Form 1116 requires an explicitly reviewed input set.")
     if not categories:
-        raise ValueError("Form 1116 needs at least one category.")
+        raise refuse('Form 1116', 'n/a', "Form 1116 needs at least one category.", "Form 1116 needs at least one category.")
     if len({c["line20"] for c in categories}) > 1:
-        raise ValueError("Form 1116 line 20 must be the same on every category.")
+        raise refuse('Form 1116', '20', "Form 1116 line 20 must be the same on every category.", "Form 1116 line 20 must be the same on every category.")
     seen = [c["category"] for c in categories]
     if len(set(seen)) != len(seen):
-        raise ValueError("Form 1116 a category can be used only once.")
+        raise refuse('Form 1116', 'n/a', "Form 1116 a category can be used only once.", "Form 1116 a category can be used only once.")
     rows = {CATEGORIES[c["category"]]: c["line24"] for c in categories}
     l32 = sum(rows.values(), ZERO)
     l33 = min(categories[0]["line20"], l32)
     l35 = l33 - _a("line 34", boycott_reduction_line34)
     if l35 < 0:
-        raise ValueError("Form 1116 line 34 can't exceed line 33.")
+        raise refuse('Form 1116', '34', "Form 1116 line 34 can't exceed line 33.", "Form 1116 line 34 can't exceed line 33.")
     return {"lines25_31": rows, "line32": l32, "line33": l33, "line35": l35}

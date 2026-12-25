@@ -22,6 +22,7 @@ from decimal import Decimal
 
 from taxora.form709_schedule_a_part4 import schedule_a_part4
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 HALF = Decimal("0.5")
@@ -33,24 +34,24 @@ def split_schedule_a_part4(*, gifts, eligibility, reviewed):
     """gifts: [{"by": "self"|"spouse", "donee": str, "amount": str, "interest": "present"|"future"}] covering every
     gift to third parties either spouse made during the year. eligibility: dict of the FACTS booleans."""
     if reviewed is not True:
-        raise ValueError("Form 709 split gifts require an explicitly reviewed input set.")
+        raise refuse('Form 709', 'n/a', "Form 709 split gifts require an explicitly reviewed input set.", "Form 709 split gifts require an explicitly reviewed input set.")
     for fact in FACTS:
         if eligibility.get(fact) is not True:
-            raise ValueError(f"Form 709 gift splitting is not available: {fact} must be True.")
+            raise refuse('Form 709', 'n/a', f"Form 709 gift splitting is not available: {fact} must be True.", f"Form 709 gift splitting is not available: {fact} must be True.")
     if not gifts:
-        raise ValueError("Form 709 split gifts need at least one gift.")
+        raise refuse('Form 709', 'n/a', "Form 709 split gifts need at least one gift.", "Form 709 split gifts need at least one gift.")
     halves, column_g = [], ZERO
     for g in gifts:
         if g.get("by") not in ("self", "spouse"):
-            raise ValueError("Form 709 split gifts: 'by' must be self or spouse.")
+            raise refuse('Form 709', 'n/a', "Form 709 split gifts: 'by' must be self or spouse.", "Form 709 split gifts: 'by' must be self or spouse.")
         if g.get("spouse"):
-            raise ValueError("Form 709 split gifts: gifts to the spouse aren't split here; refused.")
+            raise refuse('Form 709', 'n/a', "Form 709 split gifts: gifts to the spouse aren't split here; refused.", "Form 709 split gifts: gifts to the spouse aren't split here; refused.")
         amt = money(g["amount"] if isinstance(g["amount"], str) else str(g["amount"]))
         if amt < 0:
-            raise ValueError("Form 709 gift amounts must not be negative.")
+            raise refuse('Form 709', 'n/a', "Form 709 gift amounts must not be negative.", "Form 709 gift amounts must not be negative.")
         half = amt * HALF
         if half != half.quantize(Decimal("0.01")):
-            raise ValueError("Form 709 split gifts: the one-half share must be a whole cent; enter the agreed split.")
+            raise refuse('Form 709', 'n/a', "Form 709 split gifts: the one-half share must be a whole cent; enter the agreed split.", "Form 709 split gifts: the one-half share must be a whole cent; enter the agreed split.")
         column_g += amt
         halves.append({"donee": g["donee"], "amount": str(half.quantize(Decimal("0.01"))),
                        "interest": g.get("interest")})

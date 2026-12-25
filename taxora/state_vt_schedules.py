@@ -17,6 +17,7 @@ from decimal import Decimal, ROUND_CEILING
 from taxora._state_lines import ZERO, count, form_lines, nonneg, ratio, signed, whole
 from taxora.entry_state_tables import grid, record
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 F = "Vermont"
 ADDITIONS = form_lines("1 All tax-exempt state and local interest; 2 Vermont interest in line 1; 4 Bonus depreciation")
@@ -53,17 +54,17 @@ def modifications(*, agi, joint, additions, subtractions, worksheets, standard_a
         allowed = [b.name for b in table.boxes]
         for line in values:
             if line not in allowed:
-                raise ValueError(f"{form} Part I has no typed line {line}.")
+                raise refuse('State VT Schedules', 'see message', f"{form} Part I has no typed line {line}.", f"{form} Part I has no typed line {line}.")
         s.update({line: nonneg(form, "line " + line, values.get(line) or "0") for line in allowed})
     s["3"] = s["1"] - s["2"]
     if s["3"] < 0:
-        raise ValueError(f"{form} line 2 cannot be more than line 1.")
+        raise refuse('State VT Schedules', '2', f"{form} line 2 cannot be more than line 1.", f"{form} line 2 cannot be more than line 1.")
     s["6"] = s["3"] + s["4"]
     n = lambda k: nonneg(form, k.replace("_", " "), worksheets.get(k) or "0")
     s["11"] = max(ZERO, n("medical") - n("medical_not_allowed") - standard_and_exemptions)
     security, other = n("social_security"), n("other_retirement")
     if security and other:
-        raise ValueError(f"{form} line 12: elect social security or the other retirement income, not both.")
+        raise refuse('State VT Schedules', '12', f"{form} line 12: elect social security or the other retirement income, not both.", f"{form} line 12: elect social security or the other retirement income, not both.")
     top = 80000 if joint else 65000
     share = Decimal(1) if agi < top - 10000 else _cents(top - agi, 10000)
     s["12"] = whole((security or min(other, Decimal(10000))) * share)
@@ -100,7 +101,7 @@ def income_adjustment(*, agi, columns=None, military=None):
     if columns:
         names = [k for k, _ in INCOME]
         if set(columns) - set(names):
-            raise ValueError(f"{form} has no entry line {sorted(set(columns) - set(names))[0]}.")
+            raise refuse('State VT Schedules', 'see message', f"{form} has no entry line {sorted(set(columns) - set(names))[0]}.", f"{form} has no entry line {sorted(set(columns) - set(names))[0]}.")
         for letter, key in (("A", "federal"), ("B", "vermont")):
             for line in names:
                 v = (columns.get(line) or {}).get(key) or "0"
@@ -109,12 +110,12 @@ def income_adjustment(*, agi, columns=None, military=None):
             s["26" + letter] = sum((s[k + letter] for k in names if int(k) > 14), ZERO)
         s["27"], s["28"] = s["14A"] - s["26A"], s["14B"] - s["26B"]
         if s["27"] != agi:
-            raise ValueError(f"{form} line 27 must equal IN-111 line 1: {s['27']} is not {agi}.")
+            raise refuse('State VT Schedules', '27', f"{form} line 27 must equal IN-111 line 1: {s['27']} is not {agi}.", f"{form} line 27 must equal IN-111 line 1: {s['27']} is not {agi}.")
         s["29"] = s["31"] = s["27"] - s["28"]
     s["30"], s["31"] = agi, s.get("31", ZERO)
     pay = {k: nonneg(form, "line 32 " + k, (military or {}).get(k) or "0") for k in ("active_duty", "training", "loan_repayment")}
     if pay["training"] and (pay["training"] > 2000 or agi >= 50000):
-        raise ValueError(f"{form} line 32: training pay is limited to $2,000 and to an AGI under $50,000.")
+        raise refuse('State VT Schedules', '32', f"{form} line 32: training pay is limited to $2,000 and to an AGI under $50,000.", f"{form} line 32: training pay is limited to $2,000 and to an AGI under $50,000.")
     s["32"] = sum(pay.values(), ZERO)
     s["33"] = s["31"] + s["32"]
     s["34"] = s["30"] - s["33"]
@@ -127,7 +128,7 @@ def child_care_contribution(self_employment, outside="0"):
     require_state_package("VT")
     a, b = nonneg(F, "Schedule SE line 6", self_employment), nonneg(F, "self-employment outside Vermont", outside)
     if b > a:
-        raise ValueError("Vermont IN-111 line 21: income earned outside Vermont cannot be more than Schedule SE line 6.")
+        raise refuse('State VT Schedules', '21', "Vermont IN-111 line 21: income earned outside Vermont cannot be more than Schedule SE line 6.", "Vermont IN-111 line 21: income earned outside Vermont cannot be more than Schedule SE line 6.")
     return whole((a - b) * Decimal("0.0011"))
 
 
@@ -137,7 +138,7 @@ def use_tax(agi, purchases):
     n = lambda k: nonneg(F, "use tax " + k, purchases.get(k) or "0")
     if purchases.get("estimate"):
         if n("under_1000"):
-            raise ValueError("Vermont IN-111 line 22: use the estimate table or the purchase records, not both.")
+            raise refuse('State VT Schedules', '22', "Vermont IN-111 line 22: use the estimate table or the purchase records, not both.", "Vermont IN-111 line 22: use the estimate table or the purchase records, not both.")
         if agi > 100000:
             small = min(Decimal(150), whole(agi * Decimal("0.0005")))
         else:                                            # $10 at $20,001 and $5 more for each $10,000

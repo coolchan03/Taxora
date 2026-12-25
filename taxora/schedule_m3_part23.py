@@ -22,6 +22,7 @@ from decimal import Decimal
 
 from taxora.diagnostics import make
 from taxora.money import money
+from .diagnostics import refuse
 
 FORM = "Schedule M-3 (Form 1120)"
 ZERO = Decimal("0.00")
@@ -34,7 +35,7 @@ PART3_ROWS = [str(i) for i in range(1, 39)]
 
 def _amt(label, value) -> Decimal:
     if value is None:
-        raise ValueError(f"Missing Schedule M-3 input: {label}.")
+        raise refuse(FORM, 'n/a', f"Missing Schedule M-3 input: {label}.", f"Missing Schedule M-3 input: {label}.")
     if isinstance(value, Decimal):
         value = str(value)
     return money(value)
@@ -47,7 +48,7 @@ def _row(rows: dict, key: str, part: str) -> dict:
     out = {}
     for c in COLUMNS:
         if c not in vals:
-            raise ValueError(f"Missing {part} line {key} column ({c}).")
+            raise refuse(FORM, 'see message', f"Missing {part} line {key} column ({c}).", f"Missing {part} line {key} column ({c}).")
         out[c] = _amt(f"{part} line {key} column ({c})", vals[c])
     return out
 
@@ -74,7 +75,7 @@ def part2_totals(rows: dict, part3_rows: dict, *, line28_rows=None, mixed_group=
     line28_rows: Part II line 28 "other items with no differences" (column (a) and (d) normally equal).
     """
     if mixed_group:
-        raise ValueError("Mixed groups (Part II lines 29b, 29c) are not drafted.")
+        raise refuse(FORM, '29b', "Mixed groups (Part II lines 29b, 29c) are not drafted.", "Mixed groups (Part II lines 29b, 29c) are not drafted.")
     l26 = _sum_rows(rows, PART2_ORDER_SUM, "Part II")
     p3 = part3_totals(part3_rows)
     l27 = {c: -p3[c] for c in COLUMNS}  # sign reversed per the form

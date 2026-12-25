@@ -21,6 +21,7 @@ from taxora.release_scope import require_state_package
 from taxora.state_md_502 import (GRADUATED, LOCAL_RATES, STATUSES, WIDE, exemption_amount, income_factor, local_rate, local_tax,
                                  state_tax)
 from taxora.whole_dollars import ZERO, amount, check_common, signed, whole
+from .diagnostics import refuse
 
 INCOME = ("wages", "taxable interest", "dividends", "state tax refunds", "alimony received", "business income or loss",
           "capital gain or loss", "other gains or losses", "pensions, IRA distributions, annuities",
@@ -52,7 +53,7 @@ def _income(form, columns):
     name, l = f"Maryland {form}", {}
     unknown = sorted(set(columns) - {k for k, _c in _ROWS})
     if unknown:
-        raise ValueError(f"{name} has no entry line {unknown[0]}.")
+        raise refuse('State MD 505', 'see message', f"{name} has no entry line {unknown[0]}.", f"{name} has no entry line {unknown[0]}.")
     for k, _caption in _ROWS:
         cell = columns.get(k) or {}
         for c in "AB":
@@ -60,7 +61,7 @@ def _income(form, columns):
             l[f"{k}_{c}"] = signed(v) if k in _LOSS else amount(name, f"line {k}", v)
         if k in _NO_MARYLAND[form]:
             if l[k + "_B"]:
-                raise ValueError(f"{name} line {k} has no Maryland column.")
+                raise refuse('State MD 505', 'see message', f"{name} line {k} has no Maryland column.", f"{name} line {k} has no Maryland column.")
             del l[k + "_B"]
         l[k + "_C"] = l[k + "_A"] - l.get(k + "_B", ZERO)
     for c in "ABC":
@@ -100,7 +101,7 @@ def _base(form, *, filing_status, columns, exemptions, age_or_blind_boxes, other
     already = a("subtractions in column 3", subtracted_in_column_3)
     outside = sum((v for v in column_c if v > 0), ZERO)
     if already > min(outside, l["24"]):
-        raise ValueError(f"{name} the part already in column 3 cannot exceed column 3 income or lines 22 and 23.")
+        raise refuse('State MD 505', '22', f"{name} the part already in column 3 cannot exceed column 3 income or lines 22 and 23.", f"{name} the part already in column 3 cannot exceed column 3 income or lines 22 and 23.")
     n["6b"] = outside - already
     n["7"] = n["5"] + n["6a"] + n["6b"]
     n["8"] = n["4"] - n["7"]
@@ -174,7 +175,7 @@ def compute_505(*, filing_status, income, exemptions, age_or_blind_boxes=0, othe
     l["50"], l["51"] = max(ZERO, l["43"] - l["49"]), max(ZERO, l["49"] - l["43"])
     l["52"], l["54"] = a("line 52", applied), a("line 54", interest)
     if l["52"] > l["51"]:
-        raise ValueError(f"{name} line 52 cannot exceed the overpayment.")
+        raise refuse('State MD 505', '52', f"{name} line 52 cannot exceed the overpayment.", f"{name} line 52 cannot exceed the overpayment.")
     l["53"], l["55"] = l["51"] - l["52"], l["50"] + l["54"]
     l.update(extra)
     return l
@@ -223,7 +224,7 @@ def compute_515(*, filing_status, income, exemptions, county, age_or_blind_boxes
     l["54"], l["55"] = max(ZERO, l["48"] - l["53"]), max(ZERO, l["53"] - l["48"])
     l["56"], l["58"] = a("line 56", applied), a("line 58", interest)
     if l["56"] > l["55"]:
-        raise ValueError(f"{name} line 56 cannot exceed the overpayment.")
+        raise refuse('State MD 505', '56', f"{name} line 56 cannot exceed the overpayment.", f"{name} line 56 cannot exceed the overpayment.")
     l["57"], l["59"] = l["55"] - l["56"], l["54"] + l["58"]
     l.update(extra)
     return l

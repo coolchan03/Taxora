@@ -21,6 +21,7 @@ from taxora._state_sheet import entered, ratio, total
 from taxora.entry_state_tables import record, rows
 from taxora.release_scope import require_state_package
 from taxora.state_oh_it1040 import STATUSES, business_income_deduction, residency_ratio
+from .diagnostics import refuse
 
 IT_RC_STATES = ("AL AR AZ CA CO CT DC DE GA HI IA ID IL IN KS KY LA MA MD ME MI MN MO MS MT NC ND NE NJ NM NY OK OR PA RI SC UT VA VT WI WV").split()
 BUSINESS = ("federal_income", "depreciation_adjustment", "apportioned_income")
@@ -47,12 +48,12 @@ def compute_adjustments(*, taxpayers=1, beneficiaries_529=1, beneficiaries_able=
     require_state_package("OH")
     l = entered("Ohio Schedule of Adjustments", locals())
     if taxpayers not in (1, 2):
-        raise ValueError("Ohio Schedule of Adjustments: taxpayers must be 1, or 2 on a joint return.")
+        raise refuse('State OH Schedules', 'n/a', "Ohio Schedule of Adjustments: taxpayers must be 1, or 2 on a joint return.", "Ohio Schedule of Adjustments: taxpayers must be 1, or 2 on a joint return.")
     for line, limit, what in (("20", 4000 * beneficiaries_able, "$4,000 per STABLE beneficiary"), ("37", 4000 * beneficiaries_529, "$4,000 per 529 beneficiary"),
                               ("25", 750 * taxpayers, "$750 per taxpayer"), ("39", 300 * taxpayers, "$300 per educator"),
                               ("45", 6003 * taxpayers, "$6,003 per taxpayer"), ("46", 10000 * taxpayers, "$10,000 per taxpayer")):
         if l[line] > limit:
-            raise ValueError(f"Ohio Schedule of Adjustments line {line} is limited to {what}.")
+            raise refuse('State OH Schedules', 'see message', f"Ohio Schedule of Adjustments line {line} is limited to {what}.", f"Ohio Schedule of Adjustments line {line} is limited to {what}.")
     l["12"] = total(l, *[str(n) for n in range(1, 12)])
     l["47"] = total(l, *[str(n) for n in range(13, 47)])
     return l
@@ -64,7 +65,7 @@ def compute_business_income(*, filing_status, line_1_interest_dividends="0", lin
     require_state_package("OH")
     l = entered("Ohio Schedule of Business Income", locals(), signed=("2", "3", "4", "6", "9"))
     if filing_status not in STATUSES:
-        raise ValueError("Ohio Schedule of Business Income filing status must be one of " + ", ".join(STATUSES) + ".")
+        raise refuse('State OH Schedules', 'n/a', "Ohio Schedule of Business Income filing status must be one of " + ", ".join(STATUSES) + ".", "Ohio Schedule of Business Income filing status must be one of " + ", ".join(STATUSES) + ".")
     base = entered("Ohio Schedule of Business Income", {"line_1_x": it1040_line_1, "line_2_x": it1040_line_5, "reviewed": True}, signed=("1",))
     l["10"] = total(l, *[str(n) for n in range(1, 10)])
     l["11"], l["12"], l["13"] = business_income_deduction(filing_status, str(l["10"]), str(base["1"]))
@@ -87,7 +88,7 @@ def compute_itnrc(*, part_year_resident=False, line_1a_wages_federal="0", line_1
     l = entered("Ohio IT NRC", locals(), signed=("2a", "2b", "3a", "3b", "13a", "13b", "16"))
     more = entered("Ohio IT NRC Section II", {"line_4_x": business_income_deduction_line_13, "line_5_x": credits_line_37, "reviewed": True})
     if len(businesses) > 20:
-        raise ValueError("Ohio IT NRC Section II has 20 rows. Combine the smallest businesses in the last row.")
+        raise refuse('State OH Schedules', 'n/a', "Ohio IT NRC Section II has 20 rows. Combine the smallest businesses in the last row.", "Ohio IT NRC Section II has 20 rows. Combine the smallest businesses in the last row.")
     columns = {c: ZERO for c in "abc"}
     for n, row in enumerate(businesses, 1):
         found = entered(f"Ohio IT NRC Section II row {n}", {**{f"line_{c}": row.get(k, "0") for c, k in zip("abc", BUSINESS)}, "reviewed": True},
@@ -96,7 +97,7 @@ def compute_itnrc(*, part_year_resident=False, line_1a_wages_federal="0", line_1
             l[f"r{n}{c}"] = found[c]
             columns[c] += found[c]
     if not part_year_resident and any(l[f"{n}b"] for n in range(10, 15)):
-        raise ValueError("Ohio IT NRC Part B is only for part-year residents of Ohio.")
+        raise refuse('State OH Schedules', 'n/a', "Ohio IT NRC Part B is only for part-year residents of Ohio.", "Ohio IT NRC Part B is only for part-year residents of Ohio.")
     l["22a"], l["22b"], l["22c"] = (columns[c] for c in "abc")
     l["6b"] = l["22b"]
     if l["22c"] <= 0:
@@ -128,7 +129,7 @@ def compute_itnrc_business(*, line_1a_owned_ohio="0", line_1a2_owned_everywhere=
     l["4"] = ZERO
     for n, top, bottom, weight in factors:
         if top > bottom:
-            raise ValueError("Ohio IT NRC Section III an Ohio amount cannot be more than the everywhere amount.")
+            raise refuse('State OH Schedules', 'n/a', "Ohio IT NRC Section III an Ohio amount cannot be more than the everywhere amount.", "Ohio IT NRC Section III an Ohio amount cannot be more than the everywhere amount.")
         l[n + "ratio"] = ratio(top, bottom, 6)
         l[n + "weighted"] = (l[n + "ratio"] * weight / used).quantize(Decimal("0.000001")) if bottom else ZERO
         l["4"] += l[n + "weighted"]
@@ -150,11 +151,11 @@ def compute_itrc(*, income_taxed=None, tax_paid=None, line_3_ohio_agi="0", credi
         for code, value in (data or {}).items():
             code = str(code).upper()
             if code not in IT_RC_STATES:
-                raise ValueError(f"Ohio IT RC has no box for {code!r}. It lists only DC and the states that tax individual income.")
+                raise refuse('State OH Schedules', 'n/a', f"Ohio IT RC has no box for {code!r}. It lists only DC and the states that tax individual income.", f"Ohio IT RC has no box for {code!r}. It lists only DC and the states that tax individual income.")
             found[code] = entered(f"Ohio IT RC {name} {code}", {"line_1_x": value, "reviewed": True})["1"]
         columns.append({k: v for k, v in found.items() if v})
     if set(columns[0]) != set(columns[1]):
-        raise ValueError("Ohio IT RC needs both the income taxed and the tax paid for each state listed.")
+        raise refuse('State OH Schedules', 'n/a', "Ohio IT RC needs both the income taxed and the tax paid for each state listed.", "Ohio IT RC needs both the income taxed and the tax paid for each state listed.")
     for code in columns[0]:
         l[code + " A"], l[code + " B"] = columns[0][code], columns[1][code]
     l["1"], l["2"] = (sum(c.values(), ZERO) for c in columns)

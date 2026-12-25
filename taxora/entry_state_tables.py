@@ -21,6 +21,7 @@ import importlib
 import inspect
 import re
 from dataclasses import dataclass
+from .diagnostics import refuse
 
 
 @dataclass(frozen=True)
@@ -148,7 +149,7 @@ def _leaf(box, text, where, convert):
         return text == "1"
     if box.kind == "count":
         if not re.fullmatch(r"\d+", text):
-            raise ValueError(f"{where}{box.caption}: enter a whole number.")
+            raise refuse('Entry State Tables', 'n/a', f"{where}{box.caption}: enter a whole number.", f"{where}{box.caption}: enter a whole number.")
         return int(text)
     return convert(text)
 
@@ -173,7 +174,7 @@ def _group(boxes, prefix, entered, where, convert):
 def _require(boxes, out, where):
     for box in boxes:
         if box.required and box.name not in out:
-            raise ValueError(f"{where}{box.caption} is required.")
+            raise refuse('Entry State Tables', 'n/a', f"{where}{box.caption} is required.", f"{where}{box.caption} is required.")
 
 
 def build(table, path, entered, where="", convert=str):
@@ -206,13 +207,13 @@ def build(table, path, entered, where="", convert=str):
             found.append(out["value"])
         else:
             if len(out) < 2:
-                raise ValueError(f"{place}enter both the name and the amount.")
+                raise refuse('Entry State Tables', 'n/a', f"{place}enter both the name and the amount.", f"{place}enter both the name and the amount.")
             found.append((out["name"], convert(out["value"])))
     if table.limit and len(found) > table.limit:
-        raise ValueError(f"{where}the form takes at most {table.limit} rows.")
+        raise refuse('Entry State Tables', 'n/a', f"{where}the form takes at most {table.limit} rows.", f"{where}the form takes at most {table.limit} rows.")
     if table.shape == "named":
         if len(dict(found)) != len(found):
-            raise ValueError(f"{where}each name can be used once.")
+            raise refuse('Entry State Tables', 'n/a', f"{where}each name can be used once.", f"{where}each name can be used once.")
         return dict(found) or None
     return found or None
 

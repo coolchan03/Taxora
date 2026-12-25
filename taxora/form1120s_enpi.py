@@ -15,6 +15,7 @@ no tax (the instructions say the tax applies only if the corporation has taxable
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 
 from taxora.money import arithmetic_context, money
+from .diagnostics import refuse
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
@@ -22,7 +23,7 @@ ZERO = Decimal("0.00")
 
 def _amt(label, value) -> Decimal:
     if value is None:
-        raise ValueError(f"Missing Excess Net Passive Income worksheet input: {label}.")
+        raise refuse('Form 1120S', 'n/a', f"Missing Excess Net Passive Income worksheet input: {label}.", f"Missing Excess Net Passive Income worksheet input: {label}.")
     if isinstance(value, Decimal):
         value = str(value)
     return money(value)
@@ -45,7 +46,7 @@ def _enpi_tax(*, gross_receipts, passive_investment_income, directly_connected_d
     l5 = _amt("line 5 deductions connected with line 2 income", directly_connected_deductions)
     l9 = _amt("line 9 taxable income", taxable_income)
     if l1 < 0 or l2 < 0 or l5 < 0 or l9 < 0:
-        raise ValueError("Gross receipts, passive income, deductions and taxable income must be zero or positive.")
+        raise refuse('Form 1120S', 'n/a', "Gross receipts, passive income, deductions and taxable income must be zero or positive.", "Gross receipts, passive income, deductions and taxable income must be zero or positive.")
     l3 = l1 * Decimal("0.25")
     if l2 <= l3:
         return {"3": l3, "4": ZERO, "6": ZERO, "7": ZERO, "8": ZERO, "9": l9, "10": ZERO, "11": ZERO}

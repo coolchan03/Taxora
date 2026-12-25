@@ -18,6 +18,7 @@ from decimal import Decimal, ROUND_HALF_UP, localcontext
 
 from taxora.money import arithmetic_context, money
 from taxora.source_registry import require_verified
+from .diagnostics import refuse
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
@@ -25,7 +26,7 @@ ZERO = Decimal("0.00")
 
 def _amt(label, value) -> Decimal:
     if value is None:
-        raise ValueError(f"Missing built-in gains input: {label}.")
+        raise refuse('Form 1120S', 'n/a', f"Missing built-in gains input: {label}.", f"Missing built-in gains input: {label}.")
     if isinstance(value, Decimal):
         value = str(value)
     return money(value)
@@ -47,7 +48,7 @@ def _built_in_gains_tax(*, line16, line17, schedule_b_line8, line19, line22) -> 
     l19 = _amt("line 19 section 1374(b)(2) deduction", line19)
     l22 = _amt("line 22 credit carryforwards", line22)
     if min(l16, l17, sb8, l19, l22) < ZERO:
-        raise ValueError("Built-in gains inputs must be zero or positive.")
+        raise refuse('Form 1120S', 'n/a', "Built-in gains inputs must be zero or positive.", "Built-in gains inputs must be zero or positive.")
     l18 = min(l16, l17, sb8)
     l20 = max(l18 - l19, ZERO)
     l21 = (l20 * Decimal("0.21")).quantize(CENT, rounding=ROUND_HALF_UP)

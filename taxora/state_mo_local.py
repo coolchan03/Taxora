@@ -14,6 +14,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import sheet, total
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 _WAGES = "1a wages of w2 a; 1b wages of w2 b; 1c wages of w2 c; 1d wages of w2 d; 6 earnings tax withheld box 19; " \
          "d1 total work days; d2 whole days outside the city"
@@ -28,7 +29,7 @@ def _st_louis_wages(l, p):
     l["2"] = l["d4"] = total(l, "1a", "1b", "1c", "1d")
     l["d1"] = l["d1"] or Decimal(260)
     if l["d2"] > l["d1"]:
-        raise ValueError(f"{p}: the days outside the city cannot be more than the {l['d1']} work days.")
+        raise refuse('State MO Local', 'n/a', f"{p}: the days outside the city cannot be more than the {l['d1']} work days.", f"{p}: the days outside the city cannot be more than the {l['d1']} work days.")
     l["d3"] = _c(l["d2"] * 100 / l["d1"])
     l["3"] = l["d5"] = _c(l["2"] * l["d2"] / l["d1"])
     l["4"] = l["2"] - l["3"]
@@ -42,7 +43,7 @@ def compute_st_louis_e1(l):
     p = "St. Louis E-1"
     _st_louis_wages(l, p)
     if l["7"] > l["5"]:
-        raise ValueError(f"{p} line 7: the credit for income tax paid to other states cannot be more than the earnings tax on line 5.")
+        raise refuse('State MO Local', '7', f"{p} line 7: the credit for income tax paid to other states cannot be more than the earnings tax on line 5.", f"{p} line 7: the credit for income tax paid to other states cannot be more than the earnings tax on line 5.")
     difference = l["5"] - l["6"] - l["7"]
     l["8"] = l["9"] = max(ZERO, difference)
     l["12"] = l["9"] + l["10"] + l["11"]
@@ -56,7 +57,7 @@ def compute_st_louis_e1r(l):
     p = "St. Louis E-1R"
     _st_louis_wages(l, p)
     if l["6"] < l["5"]:
-        raise ValueError(f"{p}: tax is owed (line 5 is more than line 6). Use Form E-1.")
+        raise refuse('State MO Local', '5', f"{p}: tax is owed (line 5 is more than line 6). Use Form E-1.", f"{p}: tax is owed (line 5 is more than line 6). Use Form E-1.")
     refund = l["6"] - l["5"]
     l["7"] = refund if refund >= 1 else ZERO
 
@@ -78,17 +79,17 @@ def compute_st_louis_e234(l, st_louis_resident_business, allocates_income):
     profit = l["7"]
     if allocates_income:
         if st_louis_resident_business:
-            raise ValueError(f"{p}: a St. Louis resident business cannot allocate its profit.")
+            raise refuse('State MO Local', 'n/a', f"{p}: a St. Louis resident business cannot allocate its profit.", f"{p}: a St. Louis resident business cannot allocate its profit.")
         shares = []
         for n, name in ((1, "property"), (2, "receipts"), (3, "wages")):
             everywhere, within = l[f"b{n}a"], l[f"b{n}b"]
             if within > everywhere:
-                raise ValueError(f"{p}: {name} in St. Louis cannot be more than {name} everywhere.")
+                raise refuse('State MO Local', 'n/a', f"{p}: {name} in St. Louis cannot be more than {name} everywhere.", f"{p}: {name} in St. Louis cannot be more than {name} everywhere.")
             if everywhere:
                 shares.append(within / everywhere)
                 l[f"b{n}c"] = _c(shares[-1] * 100)
         if not shares:
-            raise ValueError(f"{p}: enter property, receipts or wages everywhere to find the allocation percent.")
+            raise refuse('State MO Local', 'n/a', f"{p}: enter property, receipts or wages everywhere to find the allocation percent.", f"{p}: enter property, receipts or wages everywhere to find the allocation percent.")
         l["8a"] = _c(sum(shares) * 100 / len(shares))
         l["8b"] = profit = whole(l["7"] * l["8a"] / 100)
     l["9"] = max(ZERO, l["b4"] or profit)
@@ -109,7 +110,7 @@ def compute_kansas_city_rd109(l):
     require_state_package("MO")
     p = "Kansas City RD-109"
     if l["3"] > l["2"]:
-        raise ValueError(f"{p} line 3 cannot be more than the wages on line 2.")
+        raise refuse('State MO Local', '3', f"{p} line 3 cannot be more than the wages on line 2.", f"{p} line 3 cannot be more than the wages on line 2.")
     l["4"] = l["2"] - l["3"]
     l["5"] = _c(l["4"] * Decimal("0.01"))
     difference = l["5"] - l["6"] - l["7"] + l["e"]

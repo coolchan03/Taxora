@@ -7,6 +7,7 @@ from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, Na
 
 from .reference_files import reference_path
 from .source_registry import require_verified
+from .diagnostics import refuse
 
 FORM_NAME = "f1118sk--2018.pdf"
 PIN = "e31a8a3e4655ca9e4dba37d442fab4445ea934d0ca0ddb00faf5886a38d9dba3"
@@ -44,20 +45,20 @@ def append_pdf(writer, identity, ledger):
     """Append the pinned Schedule K and a vintage-detail continuation if needed."""
     source = require_verified("f1118sk", 2025)
     if source.sha256 != PIN:
-        raise ValueError("Unexpected IRS Schedule K source registry pin.")
+        raise refuse(FORM_NAME, 'n/a', "Unexpected IRS Schedule K source registry pin.", "Unexpected IRS Schedule K source registry pin.")
     template = reference_path("federal", "irs", "2025", FORM_NAME)
     raw = template.read_bytes()
     if sha256(raw).hexdigest() != PIN:
-        raise ValueError("The IRS Schedule K PDF does not match its pinned SHA-256.")
+        raise refuse(FORM_NAME, 'n/a', "The IRS Schedule K PDF does not match its pinned SHA-256.", "The IRS Schedule K PDF does not match its pinned SHA-256.")
     if (type(identity) is not dict or type(identity.get("name")) is not str
             or type(identity.get("ein")) is not str):
-        raise ValueError("Schedule K needs the reviewed organization name and EIN.")
+        raise refuse(FORM_NAME, 'n/a', "Schedule K needs the reviewed organization name and EIN.", "Schedule K needs the reviewed organization name and EIN.")
     required = {"category", "line1", "line2", "line3", "line4", "line5_total",
                 "line6_generated", "line6_total", "line7_carryback", "line7_total",
                 "line8", "line2_total"}
     if (type(ledger) is not dict or not required <= set(ledger)
             or ledger.get("category") not in {"PAS", "GEN", "FB"}):
-        raise ValueError("Schedule K needs a computed reviewed category ledger.")
+        raise refuse(FORM_NAME, 'n/a', "Schedule K needs a computed reviewed category ledger.", "Schedule K needs a computed reviewed category ledger.")
 
     source_reader = PdfReader(BytesIO(raw))
     fields_by_page = [_field_map(page) for page in source_reader.pages]
@@ -107,7 +108,7 @@ def append_pdf(writer, identity, ledger):
                      if row["kind"] in {"reorganization", "audit", "other"}]
     descriptions = sorted({row["description"] for row in other_entries})
     if len(descriptions) > 5:
-        raise ValueError("Schedule K supports at most five separately described other adjustments.")
+        raise refuse(FORM_NAME, 'n/a', "Schedule K supports at most five separately described other adjustments.", "Schedule K supports at most five separately described other adjustments.")
     for index, description in enumerate(descriptions):
         mapping = {year: sum((row["amount"] for row in other_entries
                               if row["description"] == description and row["origin_year"] == year), 0)

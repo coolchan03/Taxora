@@ -36,6 +36,7 @@ on a line that is not signed, a non-numeric or more-than-two-decimal entry.
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 LINES = ("1", "2a", "2b", "2c", "3a", "3b", "4", "5", "6", "7", "8")
@@ -49,24 +50,23 @@ def part4_section1(*, lines, reviewed):
     Returns {line: Decimal} for every line 1-8, two decimal places.
     """
     if reviewed is not True:
-        raise ValueError("K-3 Part IV Section 1 requires an explicitly reviewed input set.")
+        raise refuse('K3 Part4 Section1', 'n/a', "K-3 Part IV Section 1 requires an explicitly reviewed input set.", "K-3 Part IV Section 1 requires an explicitly reviewed input set.")
     unknown = sorted(set(lines) - set(LINES))
     if unknown:
-        raise ValueError(f"K-3 Part IV Section 1 has no line {', '.join(unknown)}; use lines 1-8.")
+        raise refuse('K3 Part4 Section1', '1', f"K-3 Part IV Section 1 has no line {', '.join(unknown)}; use lines 1-8.", f"K-3 Part IV Section 1 has no line {', '.join(unknown)}; use lines 1-8.")
     missing = [line for line in LINES if line not in lines]
     if missing:
-        raise ValueError(
-            "K-3 Part IV Section 1 needs lines " + ", ".join(LINES) + "; missing "
-            + ", ".join(missing) + ". Enter 0.00 if none."
-        )
+        raise refuse('K3 Part4 Section1', 'see message', "K-3 Part IV Section 1 needs lines " + ", ".join(LINES) + "; missing "
+            + ", ".join(missing) + ". Enter 0.00 if none.", "K-3 Part IV Section 1 needs lines " + ", ".join(LINES) + "; missing "
+            + ", ".join(missing) + ". Enter 0.00 if none.")
     out = {}
     for line in LINES:
         value = lines[line]
         label = f"Part IV Section 1 line {line}"
         if value is None:
-            raise ValueError(f"Missing K-3 {label}; enter 0.00 if none.")
+            raise refuse('K3 Part4 Section1', 'n/a', f"Missing K-3 {label}; enter 0.00 if none.", f"Missing K-3 {label}; enter 0.00 if none.")
         amount = money(value if isinstance(value, str) else str(value))
         if line in NONNEGATIVE and amount < ZERO:
-            raise ValueError(f"K-3 {label} can't be negative.")
+            raise refuse('K3 Part4 Section1', 'n/a', f"K-3 {label} can't be negative.", f"K-3 {label} can't be negative.")
         out[line] = amount
     return out

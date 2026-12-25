@@ -12,6 +12,7 @@ from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import sheet, total
 from taxora.release_scope import require_state_package
 from taxora.state_oh_local import CCA, _c, _cca_rate, _over_ten, _refund, _rita_row
+from .diagnostics import refuse
 
 FOUR = Decimal("0.0001")
 FIVE_PERCENT = Decimal("0.05")
@@ -23,17 +24,17 @@ def _average(form, city, inside, everywhere):
     percents = []
     for part, whole_amount in zip(inside, everywhere):
         if part > whole_amount:
-            raise ValueError(f"{form}: a {city} property, wage or receipts amount is more than the amount everywhere.")
+            raise refuse('State OH Local Business', 'n/a', f"{form}: a {city} property, wage or receipts amount is more than the amount everywhere.", f"{form}: a {city} property, wage or receipts amount is more than the amount everywhere.")
         percents.append((part / whole_amount * 100).quantize(FOUR) if whole_amount else None)
     used = [p for p in percents if p is not None]
     if not used:
-        raise ValueError(f"{form}: enter property, wages or receipts everywhere to apportion income.")
+        raise refuse('State OH Local Business', 'n/a', f"{form}: enter property, wages or receipts everywhere to apportion income.", f"{form}: enter property, wages or receipts everywhere to apportion income.")
     return percents, (sum(used) / len(used)).quantize(FOUR)
 
 
 def _loss(form, line, loss, income):
     if loss > max(ZERO, income):
-        raise ValueError(f"{form} line {line}: the loss used cannot be more than the income before it.")
+        raise refuse('State OH Local Business', 'see message', f"{form} line {line}: the loss used cannot be more than the income before it.", f"{form} line {line}: the loss used cannot be more than the income before it.")
 
 
 @sheet("OH", "Columbus BR-25", "x1 income per federal return; x4a capital losses; x4c income taxes; x4d guaranteed payments not in income; "
@@ -59,7 +60,7 @@ def compute_columbus_br25(l, apportion):
         l[row + "c"] = l[row + "a"] - l[row + "b"]
         l[row + "e"] = l[row + "c"] - l[row + "d"]
         if l[row + "c"] < 0 or l[row + "e"] < 0:
-            raise ValueError(f"{form} loss worksheet {2019 + n}: more loss is used than was incurred.")
+            raise refuse('State OH Local Business', 'n/a', f"{form} loss worksheet {2019 + n}: more loss is used than was incurred.", f"{form} loss worksheet {2019 + n}: more loss is used than was incurred.")
     l["n6"] = l["x2h"] = total(l, *(f"n{n}d" for n in range(1, 6)))
     before = total(l, "x1", "x2c", "x2d", "x2g") - l["x2e"] - l["x2f"]
     _loss(form, "2H", l["x2h"], before)
@@ -79,11 +80,11 @@ def compute_columbus_br25(l, apportion):
         income = l["y7a"] = _c(max(ZERO, l["x3"]) * average / 100)
         l["y7c"] = max(ZERO, l["x3"]) - income
     elif any(inside) or any(l[n] for n in ("y1", "y2", "y4", "y5")):
-        raise ValueError(f"{form}: Schedule Y is used only when income is apportioned. Turn on apportion or clear it.")
+        raise refuse('State OH Local Business', 'n/a', f"{form}: Schedule Y is used only when income is apportioned. Turn on apportion or clear it.", f"{form}: Schedule Y is used only when income is apportioned. Turn on apportion or clear it.")
     l["1"] = max(ZERO, income)
     l["2"] = _c(l["1"] * Decimal("0.025"))
     if l["3"] > l["2"]:
-        raise ValueError(f"{form} line 3: the jobs credit cannot be more than the tax on line 2.")
+        raise refuse('State OH Local Business', '3', f"{form} line 3: the jobs credit cannot be more than the tax on line 2.", f"{form} line 3: the jobs credit cannot be more than the tax on line 2.")
     l["4"] = l["2"] - l["3"]
     l["6"] = l["4"] - l["5"]
     l["7"] = max(ZERO, -l["6"])
@@ -109,20 +110,20 @@ def compute_rita27(l, federal_form, municipality_1, municipality_2, municipality
     require_state_package("OH")
     form = "RITA Form 27"
     if remote_work_election or different_losses_by_city:
-        raise ValueError(f"{form}: the ORC 718.021 election and different losses by city need RITA's own worksheets, which are not supported.")
+        raise refuse('State OH Local Business', 'n/a', f"{form}: the ORC 718.021 election and different losses by city need RITA's own worksheets, which are not supported.", f"{form}: the ORC 718.021 election and different losses by city need RITA's own worksheets, which are not supported.")
     names = [str(n).strip() for n in (municipality_1, municipality_2, municipality_3)]
     cities = [(c, name, _rita_row(name)[0]) for c, name in zip(_ROWS, names) if name]
     if not cities or len({name.lower() for _, name, _ in cities}) != len(cities):
-        raise ValueError(f"{form}: name each RITA municipality once.")
+        raise refuse('State OH Local Business', 'n/a', f"{form}: name each RITA municipality once.", f"{form}: name each RITA municipality once.")
     if len(cities) > 1 and not apportion:
-        raise ValueError(f"{form}: income in more than one municipality has to be apportioned. Turn on apportion and fill Schedule Y.")
+        raise refuse('State OH Local Business', 'n/a', f"{form}: income in more than one municipality has to be apportioned. Turn on apportion and fill Schedule Y.", f"{form}: income in more than one municipality has to be apportioned. Turn on apportion and fill Schedule Y.")
     column = {"1120S": "s", "1065": "p", "1041": "f"}.get(federal_form)
     if column:
         for row, name in enumerate(("1", "w1", "w2", "w3"), 1):
             l[f"w{row}{column}"] = l[name]
         l["1"] = l[f"w5{column}"] = total(l, "1", "w1", "w2", "w3")
     elif l["w1"] or l["w2"] or l["w3"]:
-        raise ValueError(f"{form}: the AFTI worksheet is for Forms 1120S, 1065 and 1041.")
+        raise refuse('State OH Local Business', 'n/a', f"{form}: the AFTI worksheet is for Forms 1120S, 1065 and 1041.", f"{form}: the AFTI worksheet is for Forms 1120S, 1065 and 1041.")
     for name in ("w1", "w2", "w3"):
         l.pop(name)
     l["c"] = whole(l["o"] * FIVE_PERCENT)
@@ -139,7 +140,7 @@ def compute_rita27(l, federal_form, municipality_1, municipality_2, municipality
             l["s3" + c] = l["s1" + c] + l["s2" + c]
         unnamed = [c for c, name in zip(_ROWS, names) if not name]
         if any(l[f"s{n}{c}"] for n in (3, 4, 5) for c in unnamed):
-            raise ValueError(f"{form} Schedule Y: name the municipality for each column with amounts.")
+            raise refuse('State OH Local Business', 'n/a', f"{form} Schedule Y: name the municipality for each column with amounts.", f"{form} Schedule Y: name the municipality for each column with amounts.")
         l["3c"] = ZERO
         for c, name, _ in cities:
             for n in range(1, 6):
@@ -151,10 +152,10 @@ def compute_rita27(l, federal_form, municipality_1, municipality_2, municipality
             l["z4" + c] = sum(p for p in percents if p is not None)
             l["3c"] += l["z5" + c]
         if l["3c"] > 100:
-            raise ValueError(f"{form} Schedule Y: the municipalities add up to more than 100 percent.")
+            raise refuse('State OH Local Business', 'n/a', f"{form} Schedule Y: the municipalities add up to more than 100 percent.", f"{form} Schedule Y: the municipalities add up to more than 100 percent.")
         l["z6"] = l["3c"]
     elif any(l[n] for n in schedule_y):
-        raise ValueError(f"{form}: Schedule Y is used only when income is apportioned. Turn on apportion or clear it.")
+        raise refuse('State OH Local Business', 'n/a', f"{form}: Schedule Y is used only when income is apportioned. Turn on apportion or clear it.", f"{form}: Schedule Y is used only when income is apportioned. Turn on apportion or clear it.")
     else:
         l["3c"] = Decimal(100)
     l["4"] = whole(l["3biii"] * l["3c"] / 100)
@@ -185,16 +186,16 @@ def compute_cca_business(l, city_1, city_2, city_3, city_4, apportion, credit_ov
     require_state_package("OH")
     form = "CCA business return"
     if different_losses_by_city:
-        raise ValueError(f"{form}: different losses by city are not supported. Fill Schedule Y Part B with CCA.")
+        raise refuse('State OH Local Business', 'n/a', f"{form}: different losses by city are not supported. Fill Schedule Y Part B with CCA.", f"{form}: different losses by city are not supported. Fill Schedule Y Part B with CCA.")
     names = [str(n).strip() for n in (city_1, city_2, city_3, city_4)]
     cities = [(n, name, _cca_rate(name)[0]) for n, name in enumerate(names, 1) if name]
     if not cities or len({name for _, name, _ in cities}) != len(cities):
-        raise ValueError(f"{form}: name each CCA city once.")
+        raise refuse('State OH Local Business', 'n/a', f"{form}: name each CCA city once.", f"{form}: name each CCA city once.")
     if len(cities) > 1 and not apportion:
-        raise ValueError(f"{form}: income in more than one city has to be apportioned. Turn on apportion and fill Schedule Y.")
+        raise refuse('State OH Local Business', 'n/a', f"{form}: income in more than one city has to be apportioned. Turn on apportion and fill Schedule Y.", f"{form}: income in more than one city has to be apportioned. Turn on apportion and fill Schedule Y.")
     given = {n: {c: l.pop(f"i{n}{c}") for c in "abcdef"} for n in range(1, 5)}
     if any(any(row.values()) for n, row in given.items() if not names[n - 1]):
-        raise ValueError(f"{form}: name the city for each row with amounts.")
+        raise refuse('State OH Local Business', 'n/a', f"{form}: name the city for each row with amounts.", f"{form}: name the city for each row with amounts.")
     l["b"] = _c(total(l, *"opqr") * FIVE_PERCENT)
     l["m"] = l["2a"] = total(l, *"abcde")
     l["z"] = l["2b"] = total(l, *"nopqr")
@@ -210,7 +211,7 @@ def compute_cca_business(l, city_1, city_2, city_3, city_4, apportion, credit_ov
         everywhere = (l["y3"], l["y4"], l["y5"])
         l["y6"] = adjusted
     elif any(row[c] for row in given.values() for c in "abcd") or any(l[n] for n in ("y1", "y2", "y4", "y5")):
-        raise ValueError(f"{form}: Schedule Y is used only when income is apportioned. Turn on apportion or clear it.")
+        raise refuse('State OH Local Business', 'n/a', f"{form}: Schedule Y is used only when income is apportioned. Turn on apportion or clear it.", f"{form}: Schedule Y is used only when income is apportioned. Turn on apportion or clear it.")
     percent_total = ZERO
     taxable = ZERO
     for n, name, rate in cities:
@@ -239,7 +240,7 @@ def compute_cca_business(l, city_1, city_2, city_3, city_4, apportion, credit_ov
         l["f8" + c] = _over_ten(-due) if credit_overpayments else ZERO
         l["f9" + c] = ZERO if credit_overpayments else _over_ten(-due)
     if percent_total > 100:
-        raise ValueError(f"{form} Schedule Y: the cities add up to more than 100 percent.")
+        raise refuse('State OH Local Business', 'n/a', f"{form} Schedule Y: the cities add up to more than 100 percent.", f"{form} Schedule Y: the cities add up to more than 100 percent.")
     if apportion:
         l["y7"] = l["3b0"] = percent_total
         l["y8"] = taxable

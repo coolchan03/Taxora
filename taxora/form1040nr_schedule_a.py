@@ -26,6 +26,7 @@ Line 8 is the total the form prints on Form 1040-NR line 12 when itemizing.
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from .diagnostics import refuse
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
@@ -40,10 +41,10 @@ REQUIRED = ("1a", "2", "3", "4", "6")
 
 def _amt(label, value):
     if value is None:
-        raise ValueError(f"Missing Schedule A (Form 1040-NR) entry: {label}.")
+        raise refuse('Form 1040NR', 'n/a', f"Missing Schedule A (Form 1040-NR) entry: {label}.", f"Missing Schedule A (Form 1040-NR) entry: {label}.")
     amount = money(value if isinstance(value, str) else str(value))
     if amount < 0:
-        raise ValueError(f"Schedule A (Form 1040-NR) {label} can't be negative.")
+        raise refuse('Form 1040NR', 'n/a', f"Schedule A (Form 1040-NR) {label} can't be negative.", f"Schedule A (Form 1040-NR) {label} can't be negative.")
     return amount
 
 
@@ -58,15 +59,15 @@ def schedule_a(*, filing_status, line11b, entries, other_items=(), reviewed):
     reviewed: must be True.
     """
     if reviewed is not True:
-        raise ValueError("Schedule A (Form 1040-NR) requires an explicitly reviewed input set.")
+        raise refuse('Form 1040NR', 'n/a', "Schedule A (Form 1040-NR) requires an explicitly reviewed input set.", "Schedule A (Form 1040-NR) requires an explicitly reviewed input set.")
     if filing_status not in CAP:
-        raise ValueError("Schedule A (Form 1040-NR) here covers single, qss and mfs; refused.")
+        raise refuse('Form 1040NR', 'n/a', "Schedule A (Form 1040-NR) here covers single, qss and mfs; refused.", "Schedule A (Form 1040-NR) here covers single, qss and mfs; refused.")
     missing = [k for k in REQUIRED if entries.get(k) is None]
     if missing:
-        raise ValueError(f"Missing Schedule A (Form 1040-NR) entries: {missing}.")
+        raise refuse('Form 1040NR', 'n/a', f"Missing Schedule A (Form 1040-NR) entries: {missing}.", f"Missing Schedule A (Form 1040-NR) entries: {missing}.")
     extra = set(entries) - set(REQUIRED)
     if extra:
-        raise ValueError(f"Unknown Schedule A (Form 1040-NR) lines: {sorted(extra)}.")
+        raise refuse('Form 1040NR', 'n/a', f"Unknown Schedule A (Form 1040-NR) lines: {sorted(extra)}.", f"Unknown Schedule A (Form 1040-NR) lines: {sorted(extra)}.")
 
     l11b = _amt("line 11b", line11b)
     v = {k: _amt(f"line {k}", entries[k]) for k in REQUIRED}
@@ -84,7 +85,7 @@ def schedule_a(*, filing_status, line11b, entries, other_items=(), reviewed):
     items = []
     for label, amount in other_items:
         if not str(label).strip():
-            raise ValueError("Schedule A (Form 1040-NR) line 7 item needs a label.")
+            raise refuse('Form 1040NR', '7', "Schedule A (Form 1040-NR) line 7 item needs a label.", "Schedule A (Form 1040-NR) line 7 item needs a label.")
         a = _amt(f"line 7 item {label}", amount)
         items.append({"label": str(label).strip(), "amount": a})
         l7_total += a

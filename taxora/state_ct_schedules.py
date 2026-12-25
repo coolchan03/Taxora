@@ -16,6 +16,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, count, detail, form_lines, nonneg, whole
 from taxora.entry_state_tables import Box, record, rows
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 _ADD = ("Other states' bond interest", "Other states' exempt-interest dividends", "Lump-sum distributions", "Fiduciary adjustment, positive",
         "Loss on Connecticut bonds", "Bonus depreciation", "80% of Section 179 deduction", "Other")
@@ -63,7 +64,7 @@ def social_security(prefix, filing_status, agi, *, taxable, benefits="0", line_9
     if agi < (100000 if filing_status in _HIGH else 75000):
         return amount
     if amount and not n("line A", benefits):
-        raise ValueError(f"{prefix} Social Security worksheet needs lines 1 and 9 of the federal worksheet at this income.")
+        raise refuse('State CT Schedules', '1', f"{prefix} Social Security worksheet needs lines 1 and 9 of the federal worksheet at this income.", f"{prefix} Social Security worksheet needs lines 1 and 9 of the federal worksheet at this income.")
     return max(ZERO, amount - whole(min(n("line A", benefits), n("line B", line_9)) / 4))
 
 
@@ -72,7 +73,7 @@ def pension_subtraction(prefix, filing_status, agi, *, ira="0", pensions="0", ex
     n = lambda label, v: nonneg(prefix, "pension worksheet " + label, v)
     eligible = whole(n("IRA", ira) * Decimal("0.75")) + max(ZERO, n("pensions", pensions) - n("exempt part", exempt_part))
     if filing_status == "widowed" and agi >= 75000:
-        raise ValueError(f"{prefix} the pension phase-out table does not name a column for a surviving spouse; enter the subtraction.")
+        raise refuse('State CT Schedules', 'n/a', f"{prefix} the pension phase-out table does not name a column for a surviving spouse; enter the subtraction.", f"{prefix} the pension phase-out table does not name a column for a surviving spouse; enter the subtraction.")
     start, step = (100000, 5000) if filing_status == "mfj" else (75000, 2500)
     if agi < start:
         return eligible
@@ -88,7 +89,7 @@ def modifications(prefix, shift, out, filing_status, agi, additions, subtraction
     for line, value, fn in ((str(41 + shift), social, social_security), (f"{48 + shift}b", pensions, pension_subtraction)):
         if value:
             if line in out:
-                raise ValueError(f"{prefix} line {line}: enter the worksheet or the amount, not both.")
+                raise refuse('State CT Schedules', 'see message', f"{prefix} line {line}: enter the worksheet or the amount, not both.", f"{prefix} line {line}: enter the worksheet or the amount, not both.")
             out[line] = fn(prefix, filing_status, agi, **value)
             minus += out[line]
     out[str(38 + shift)], out[str(50 + shift)] = plus, minus
@@ -99,12 +100,12 @@ def jurisdiction_credit(prefix, shift, claims, base_income, tax, out):
     """Schedule 2 into `out` (keys end in a or b); returns the total credit."""
     require_state_package("CT")
     if len(claims) > 2:
-        raise ValueError(f"{prefix} Schedule 2 takes two jurisdictions; more need another schedule.")
+        raise refuse('State CT Schedules', 'n/a', f"{prefix} Schedule 2 takes two jurisdictions; more need another schedule.", f"{prefix} Schedule 2 takes two jurisdictions; more need another schedule.")
     k = lambda line, c="": f"{line + shift}{c}"
     out[k(51)], total = base_income, ZERO
     for c, claim in zip("ab", claims):
         if str(claim.get("name", "")).strip().upper() in ("", "CT"):
-            raise ValueError(f"{prefix} Schedule 2 needs the code of a jurisdiction outside Connecticut.")
+            raise refuse('State CT Schedules', 'n/a', f"{prefix} Schedule 2 needs the code of a jurisdiction outside Connecticut.", f"{prefix} Schedule 2 needs the code of a jurisdiction outside Connecticut.")
         out[k(53, c)] = nonneg(prefix, "line " + k(53), claim.get("income", "0"))
         out[k(54, c)] = min(ONE, out[k(53, c)] / base_income).quantize(ONE) if base_income > 0 else ZERO
         out[k(55, c)] = tax
@@ -127,7 +128,7 @@ def earned_income_credit(prefix, federal_eic, qualifying_child, separate_agi=Non
     if joint_agi is not None:
         s["12"], s["13"] = nonneg(prefix, "Schedule CT-EITC line 12", separate_agi), nonneg(prefix, "Schedule CT-EITC line 13", joint_agi)
         if not s["13"]:
-            raise ValueError(f"{prefix} Schedule CT-EITC line 13 needs the joint federal adjusted gross income.")
+            raise refuse('State CT Schedules', '13', f"{prefix} Schedule CT-EITC line 13 needs the joint federal adjusted gross income.", f"{prefix} Schedule CT-EITC line 13 needs the joint federal adjusted gross income.")
         s["14"] = min(ONE, s["12"] / s["13"]).quantize(ONE)
         s["15"] = base = whole(s["10"] * s["14"])
     if qualifying_child:
@@ -142,7 +143,7 @@ def income_tax_credits(prefix, applied, tax):
     s = {"1": tax}
     s["10"] = detail(prefix, "Schedule CT-IT Credit", applied, tuple(b.name for b in IT_CREDITS.boxes), s)
     if s["10"] > tax:
-        raise ValueError(f"{prefix} Schedule CT-IT Credit line 10 cannot be more than the tax on line 1.")
+        raise refuse('State CT Schedules', '10', f"{prefix} Schedule CT-IT Credit line 10 cannot be more than the tax on line 1.", f"{prefix} Schedule CT-IT Credit line 10 cannot be more than the tax on line 1.")
     return s
 
 
@@ -174,7 +175,7 @@ def finish(prefix, l, shift, *, apply_to_estimates, chet, charity, months_late, 
     l[k(23)], l[k(24)], l[k(24, "a")] = n(k(23), apply_to_estimates), n(k(24), chet), charity
     used = l[k(23)] + l[k(24)] + l[k(24, "a")]
     if used > l[k(22)]:
-        raise ValueError(f"{prefix} lines {k(23)} to {k(24, 'a')} cannot exceed the line {k(22)} overpayment.")
+        raise refuse('State CT Schedules', 'see message', f"{prefix} lines {k(23)} to {k(24, 'a')} cannot exceed the line {k(22)} overpayment.", f"{prefix} lines {k(23)} to {k(24, 'a')} cannot exceed the line {k(22)} overpayment.")
     l[k(25)] = l[k(22)] - used
     late = count(prefix, "months late", months_late)
     l[k(27)] = whole(l[k(26)] / 10) if late else ZERO

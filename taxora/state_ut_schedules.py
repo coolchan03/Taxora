@@ -13,6 +13,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from taxora.entry_state_tables import Box, grid, record, rows
 from taxora.release_scope import require_state_package
 from taxora.whole_dollars import ZERO, amount, count, signed, whole
+from .diagnostics import refuse
 
 ADDITIONS = {"51": "lump sum distribution", "53": "medical savings account addback", "54": "my529 addback", "56": "child's income excluded from the return", "57": "municipal bond interest",
              "60": "untaxed income of a resident trust", "61": "untaxed income of a nonresident trust", "67": "tax paid by a pass-through entity", "68": "forgiven PPP loan", "69": "equitable adjustments"}
@@ -47,7 +48,7 @@ def picked(table, allowed, form):
     require_state_package("UT")
     unknown = sorted(set(table or {}) - set(allowed))
     if unknown:
-        raise ValueError(f"Utah {form} has no code {unknown[0]}.")
+        raise refuse('State UT Schedules', 'n/a', f"Utah {form} has no code {unknown[0]}.", f"Utah {form} has no code {unknown[0]}.")
     out = {k: amount("Utah", "code " + k, v.get("amount") or "0") for k, v in (table or {}).items()}
     return {k: v for k, v in out.items() if v}
 
@@ -65,9 +66,9 @@ def figured_credits(facts, *, filing_status, federal_agi, total_income, utah_inc
     base, rate = total_income - municipal + n("exempt_interest"), Decimal("0.045")
     old = c("retirement_people", 2 if filing_status == "mfj" else 1)
     if old and (n("social_security") or n("military_retirement")):
-        raise ValueError("Utah code 18 cannot be claimed with code AH or AJ.")
+        raise refuse('State UT Schedules', 'n/a', "Utah code 18 cannot be claimed with code AH or AJ.", "Utah code 18 cannot be claimed with code AH or AJ.")
     if c("infants", 9) and federal_agi > 50000:
-        raise ValueError("Utah at-home parent credit needs federal adjusted gross income of $50,000 or less.")
+        raise refuse('State UT Schedules', 'n/a', "Utah at-home parent credit needs federal adjusted gross income of $50,000 or less.", "Utah at-home parent credit needs federal adjusted gross income of $50,000 or less.")
     part3 = {"04": whole(n("capital_gain") * rate), "18": max(ZERO, 450 * old - _over(base, pick(25000, 32000, 16000, 32000), "0.025")) if old else ZERO,
              "23": min(whole(n("health_premiums") * rate), Decimal(900 if dependents else 600 if filing_status == "mfj" else 300)), "26": whole(n("coin_gain") * rate),
              "AH": max(ZERO, whole(n("social_security") * rate) - _over(utah_income - municipal + n("exempt_interest"), pick(54000, 90000, 45000, 90000), "0.025")),
@@ -82,7 +83,7 @@ def tc40s(states, *, federal_agi, tax):
     """TC-40S: one column a state; line 7 is the smaller of the limit and the tax paid."""
     require_state_package("UT")
     if len(states) > 3 or federal_agi <= 0:
-        raise ValueError("Utah TC-40S holds three states and needs positive federal income.")
+        raise refuse('State UT Schedules', 'n/a', "Utah TC-40S holds three states and needs positive federal income.", "Utah TC-40S holds three states and needs positive federal income.")
     l, total = {}, ZERO
     for i, row in enumerate(states, 1):
         income, paid = amount("Utah", "TC-40S line 1", row["income"]), amount("Utah", "TC-40S line 6", row["tax"])
@@ -99,7 +100,7 @@ def tc40b(entered, *, utah_income, tax_after_credits):
     allowed = {str(k) for k in (*SHARE_INCOME, *SHARE_LESS)}
     unknown = sorted(set(entered or {}) - allowed)
     if unknown:
-        raise ValueError(f"Utah TC-40B has no entry line {unknown[0]}.")
+        raise refuse('State UT Schedules', 'see message', f"Utah TC-40B has no entry line {unknown[0]}.", f"Utah TC-40B has no entry line {unknown[0]}.")
     l = {}
     for c, name in (("a", "utah"), ("b", "total")):
         for k in (*SHARE_INCOME, *SHARE_LESS):
@@ -108,7 +109,7 @@ def tc40b(entered, *, utah_income, tax_after_credits):
         l["18" + c], l["37" + c] = sum((l[f"{k}{c}"] for k in SHARE_INCOME), ZERO), sum((l[f"{k}{c}"] for k in SHARE_LESS), ZERO)
         l["38" + c] = l["18" + c] - l["37" + c]
     if l["38b"] != utah_income:
-        raise ValueError(f"Utah TC-40B line 38 column B ({l['38b']}) must equal TC-40 line 9 ({utah_income}).")
+        raise refuse('State UT Schedules', '38', f"Utah TC-40B line 38 column B ({l['38b']}) must equal TC-40 line 9 ({utah_income}).", f"Utah TC-40B line 38 column B ({l['38b']}) must equal TC-40 line 9 ({utah_income}).")
     l["39"] = ZERO if l["38a"] <= 0 or l["38b"] <= 0 else min(Decimal(1), (l["38a"] / l["38b"]).quantize(Decimal("0.0001"), ROUND_HALF_UP))
     l["40"] = tax_after_credits
     l["41"] = whole(l["40"] * l["39"])

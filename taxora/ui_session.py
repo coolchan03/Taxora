@@ -9,6 +9,7 @@ import re
 from typing import Any
 
 from .storage import VersionConflict
+from .diagnostics import refuse
 
 
 class PendingEditsError(RuntimeError):
@@ -70,9 +71,9 @@ def client_changes(original, submitted):
     """Return only edited metadata fields; this is not same-field metadata CAS."""
     allowed = frozenset({"client_code", "display_name", "preparer", "reviewer"})
     if type(original) is not dict or type(submitted) is not dict:
-        raise ValueError("Client metadata changes must be objects.")
+        raise refuse('Ui Session', 'n/a', "Client metadata changes must be objects.", "Client metadata changes must be objects.")
     if not set(submitted) <= allowed or any(type(value) is not str for value in submitted.values()):
-        raise ValueError("Only text code, name, preparer, and reviewer changes are accepted.")
+        raise refuse('Ui Session', 'n/a', "Only text code, name, preparer, and reviewer changes are accepted.", "Only text code, name, preparer, and reviewer changes are accepted.")
     return {key: value for key, value in submitted.items() if value != original.get(key, "")}
 
 
@@ -92,12 +93,12 @@ def _same_json(left, right):
 
 def _draft_copy(data):
     if type(data) is not dict:
-        raise ValueError("A return draft must be an object.")
+        raise refuse('Ui Session', 'n/a', "A return draft must be an object.", "A return draft must be an object.")
     for key in ("inputs", "input_sources"):
         if key in data and type(data[key]) is not dict:
-            raise ValueError(f"The saved {key} container needs review; it was not replaced.")
+            raise refuse('Ui Session', 'n/a', f"The saved {key} container needs review; it was not replaced.", f"The saved {key} container needs review; it was not replaced.")
     if "_source_overrides" in data and type(data["_source_overrides"]) is not list:
-        raise ValueError("The source override history needs review; it was not replaced.")
+        raise refuse('Ui Session', 'n/a', "The source override history needs review; it was not replaced.", "The source override history needs review; it was not replaced.")
     return deepcopy(data)
 
 
@@ -167,9 +168,9 @@ class ReturnSession:
     def load(self, client_path, tax_year, form, snapshot=None, *, discard=False):
         self._guard_replacement(discard)
         if type(tax_year) is not int or tax_year < 2010:
-            raise ValueError("Choose an integer tax year from 2010 onward.")
+            raise refuse('Ui Session', 'n/a', "Choose an integer tax year from 2010 onward.", "Choose an integer tax year from 2010 onward.")
         if type(form) is not str or not form.strip():
-            raise ValueError("A return type is required.")
+            raise refuse('Ui Session', 'n/a', "A return type is required.", "A return type is required.")
         context = ReturnContext(Path(client_path), tax_year, form)
         if snapshot is None:
             revision, data = 0, {}
@@ -177,11 +178,11 @@ class ReturnSession:
             if (type(snapshot) is not dict or type(snapshot.get("tax_year")) is not int
                     or snapshot.get("tax_year") != tax_year
                     or type(snapshot.get("revision")) is not int or snapshot["revision"] < 1):
-                raise ValueError("The saved draft does not match this return context.")
+                raise refuse('Ui Session', 'n/a', "The saved draft does not match this return context.", "The saved draft does not match this return context.")
             revision = snapshot["revision"]
             data = _draft_copy(snapshot["data"])
             if data.get("form", "1120-H") != form:
-                raise ValueError("The saved return type does not match this return context.")
+                raise refuse('Ui Session', 'n/a', "The saved return type does not match this return context.", "The saved return type does not match this return context.")
         self.context, self.revision, self._data = context, revision, data
         self._base_data = deepcopy(data)
         self._epoch += 1
@@ -191,11 +192,11 @@ class ReturnSession:
 
     def edit_input(self, field, value):
         if self.context is None:
-            raise ValueError("Open a return year before entering inputs.")
+            raise refuse('Ui Session', 'n/a', "Open a return year before entering inputs.", "Open a return year before entering inputs.")
         if type(field) is not str or not field:
-            raise ValueError("An input field name is required.")
+            raise refuse('Ui Session', 'n/a', "An input field name is required.", "An input field name is required.")
         if type(value) not in (str, bool, int, type(None)):
-            raise ValueError("Enter text, an exact amount string, or an explicit Yes/No choice.")
+            raise refuse('Ui Session', 'n/a', "Enter text, an exact amount string, or an explicit Yes/No choice.", "Enter text, an exact amount string, or an explicit Yes/No choice.")
         inputs = self._data.get("inputs", {})
         sources = self._data.get("input_sources", {})
         remove = value is None or (type(value) is str and value == "")
@@ -232,10 +233,10 @@ class ReturnSession:
 
     def _check_hoa(self):
         if not self.context or self.context.tax_year != 2025 or self.context.form != "1120-H":
-            raise ValueError("Open a 2025 Form 1120-H return.")
+            raise refuse('Ui Session', 'n/a', "Open a 2025 Form 1120-H return.", "Open a 2025 Form 1120-H return.")
         if any(entry.get("requires_confirmation") is True for entry in
                self._data.get("_transfer_history", []) if isinstance(entry, dict)):
-            raise ValueError("Review transferred identity before preparing a PDF.")
+            raise refuse('Ui Session', 'n/a', "Review transferred identity before preparing a PDF.", "Review transferred identity before preparing a PDF.")
 
     def set_hoa_review(self, payload):
         from .hoa_pdf import review_pdf
@@ -246,12 +247,12 @@ class ReturnSession:
                 "eligibility", "form_4797", "form_4562", "credit_rows", "recapture_rows", "form_3800",
                 "carryovers_3800", "form_8810", "form_8826", "form_4136", "form_2439", "form_8611",
                 "form_1118"}:
-            raise ValueError("Invalid HOA review fields.")
+            raise refuse('Ui Session', 'n/a', "Invalid HOA review fields.", "Invalid HOA review fields.")
         review = deepcopy(payload)
         if not _same_json(review.pop("inputs", self.inputs), self.inputs):
-            raise ValueError("Review inputs differ from the open return.")
+            raise refuse('Ui Session', 'n/a', "Review inputs differ from the open return.", "Review inputs differ from the open return.")
         if isinstance(review.get("overpayment"), dict) and "deposit" in review["overpayment"]:
-            raise ValueError("Use the standalone export for bank details. They are excluded from saved reviews.")
+            raise refuse('Ui Session', 'n/a', "Use the standalone export for bank details. They are excluded from saved reviews.", "Use the standalone export for bank details. They are excluded from saved reviews.")
         review_pdf(inputs=self.inputs, **review)
         if _same_json(self._data.get("hoa_review"), review):
             return
@@ -262,10 +263,10 @@ class ReturnSession:
         from .hoa_pdf import review_pdf
         self._check_hoa()
         if self.dirty or self.pending or self.save_error or not self.revision:
-            raise ValueError("Save the current revision before exporting.")
+            raise refuse('Ui Session', 'n/a', "Save the current revision before exporting.", "Save the current revision before exporting.")
         review = self._data.get("hoa_review")
         if not isinstance(review, dict) or "template" in review:
-            raise ValueError("Load HOA review details before exporting.")
+            raise refuse('Ui Session', 'n/a', "Load HOA review details before exporting.", "Load HOA review details before exporting.")
         return review_pdf(inputs=self.inputs, **review)
 
     def begin_save(self):
@@ -295,12 +296,12 @@ class ReturnSession:
                     or type(snapshot.get("revision")) is not int
                     or snapshot["tax_year"] != ticket.context.tax_year
                     or snapshot["revision"] != ticket.expected_revision + 1):
-                raise ValueError("The saved revision does not match this edit batch.")
+                raise refuse('Ui Session', 'n/a', "The saved revision does not match this edit batch.", "The saved revision does not match this edit batch.")
             data = _draft_copy(snapshot["data"])
             submitted = {key: value for key, value in ticket.data.items() if key != "_calculation"}
             returned = {key: value for key, value in data.items() if key != "_calculation"}
             if not _same_json(submitted, returned):
-                raise ValueError("The saved payload does not match this edit batch.")
+                raise refuse('Ui Session', 'n/a', "The saved payload does not match this edit batch.", "The saved payload does not match this edit batch.")
         except (ValueError, TypeError, KeyError) as exc:
             error = InvalidSaveAcknowledgement(str(exc))
             self.reject(ticket, error)
@@ -333,16 +334,16 @@ class ReturnSession:
         if self._pending is not None:
             raise PendingEditsError("Wait for the pending save before reviewing a conflict.")
         if not isinstance(self._save_error, VersionConflict):
-            raise ValueError("There is no version conflict to resolve.")
+            raise refuse('Ui Session', 'n/a', "There is no version conflict to resolve.", "There is no version conflict to resolve.")
         if (type(snapshot) is not dict or type(snapshot.get("tax_year")) is not int
                 or snapshot["tax_year"] != self.context.tax_year
                 or type(snapshot.get("revision")) is not int
                 or snapshot["revision"] <= self.revision):
-            raise ValueError("Load a newer saved revision before resolving this conflict.")
+            raise refuse('Ui Session', 'n/a', "Load a newer saved revision before resolving this conflict.", "Load a newer saved revision before resolving this conflict.")
         latest = _draft_copy(snapshot["data"])
         if (("form" in self._base_data and "form" not in latest)
                 or latest.get("form", "1120-H") != self.context.form):
-            raise ValueError("The saved return type changed; edits cannot be applied across return types.")
+            raise refuse('Ui Session', 'n/a', "The saved return type changed; edits cannot be applied across return types.", "The saved return type changed; edits cannot be applied across return types.")
         base_inputs = self._base_data.get("inputs", {})
         base_sources = self._base_data.get("input_sources", {})
         local_inputs = self._data.get("inputs", {})

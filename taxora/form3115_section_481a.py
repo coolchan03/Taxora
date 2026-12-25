@@ -16,6 +16,7 @@ Not built: the rest of Form 3115 (Parts I-III, Schedules A-F), user fees, eligib
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 
@@ -23,15 +24,15 @@ ZERO = Decimal("0.00")
 def section_481a(*, components, year_of_change, under_examination=False, exam_special_category=False,
                  functional_currency_change=False, reviewed=False):
     if not reviewed:
-        raise ValueError("Form 3115 input must be reviewed.")
+        raise refuse('Form 3115', 'n/a', "Form 3115 input must be reviewed.", "Form 3115 input must be reviewed.")
     if functional_currency_change:
-        raise ValueError("Form 3115: a section 985 functional currency change has no section 481(a) spread; not supported.")
+        raise refuse('Form 3115', 'n/a', "Form 3115: a section 985 functional currency change has no section 481(a) spread; not supported.", "Form 3115: a section 985 functional currency change has no section 481(a) spread; not supported.")
     if under_examination and exam_special_category:
-        raise ValueError("Form 3115: the examination special categories (line 7b) need their own period rules; not supported.")
+        raise refuse('Form 3115', '7b', "Form 3115: the examination special categories (line 7b) need their own period rules; not supported.", "Form 3115: the examination special categories (line 7b) need their own period rules; not supported.")
     if not components:
-        raise ValueError("Form 3115 needs at least one section 481(a) component.")
+        raise refuse('Form 3115', 'n/a', "Form 3115 needs at least one section 481(a) component.", "Form 3115 needs at least one section 481(a) component.")
     if not isinstance(year_of_change, int) or year_of_change < 2018:
-        raise ValueError("Form 3115 year of change must be a tax year from 2018.")
+        raise refuse('Form 3115', 'n/a', "Form 3115 year of change must be a tax year from 2018.", "Form 3115 year of change must be a tax year from 2018.")
     amounts = [money(c if isinstance(c, str) else str(c)) for c in components]
     net = sum(amounts, ZERO)
     if net < 0:

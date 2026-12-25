@@ -10,6 +10,7 @@ The result is a review copy, not for filing.
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 UNVERIFIED = ("2026 page 1 only, from the form face. The 2026 instructions are not posted and supporting amounts "
@@ -18,18 +19,18 @@ UNVERIFIED = ("2026 page 1 only, from the form face. The 2026 instructions are n
 
 def _inputs(form, given, keys, signed, reviewed):
     if reviewed is not True:
-        raise ValueError(f"{form} requires an explicitly reviewed input set.")
+        raise refuse('Business 2026', 'n/a', f"{form} requires an explicitly reviewed input set.", f"{form} requires an explicitly reviewed input set.")
     unknown = sorted(set(given) - set(keys))
     if unknown:
-        raise ValueError(f"{form} 2026: unknown line(s) {unknown}.")
+        raise refuse('Business 2026', 'n/a', f"{form} 2026: unknown line(s) {unknown}.", f"{form} 2026: unknown line(s) {unknown}.")
     missing = [k for k in keys if k not in given]
     if missing:
-        raise ValueError(f"{form} 2026: line {missing[0]} is missing; enter 0 if none.")
+        raise refuse('Business 2026', 'see message', f"{form} 2026: line {missing[0]} is missing; enter 0 if none.", f"{form} 2026: line {missing[0]} is missing; enter 0 if none.")
     out = {}
     for k in keys:
         value = money(str(given[k]))
         if value < 0 and k not in signed:
-            raise ValueError(f"{form} 2026: line {k} cannot be negative.")
+            raise refuse('Business 2026', 'see message', f"{form} 2026: line {k} cannot be negative.", f"{form} 2026: line {k} cannot be negative.")
         out[k] = value
     return out
 
@@ -46,7 +47,7 @@ def form1065_page1(lines, *, reviewed):
     """2026 Form 1065 lines 1a-32a. Line 6 is Form 4797 Part II line 19 (2026 numbering)."""
     v = _inputs("Form 1065", lines, F1065, ("4", "5", "6", "7"), reviewed)
     if v["1b"] > v["1a"] or v["16b"] > v["16a"]:
-        raise ValueError("Form 1065 2026: line 1b can't exceed 1a, nor 16b exceed 16a.")
+        raise refuse('Business 2026', '1b', "Form 1065 2026: line 1b can't exceed 1a, nor 16b exceed 16a.", "Form 1065 2026: line 1b can't exceed 1a, nor 16b exceed 16a.")
     v["1c"] = v["1a"] - v["1b"]
     v["3"] = v["1c"] - v["2"]
     v["8"] = sum((v[k] for k in ("3", "4", "5", "6", "7")), ZERO)
@@ -67,7 +68,7 @@ def form1120s_page1(lines, *, reviewed):
     """2026 Form 1120-S lines 1a-27. Line 4 is Form 4797 Part II line 19; lines 23a and 23b are reviewed entries."""
     v = _inputs("Form 1120-S", lines, F1120S, ("4", "5"), reviewed)
     if v["1b"] > v["1a"]:
-        raise ValueError("Form 1120-S 2026: line 1b can't exceed line 1a.")
+        raise refuse('Business 2026', '1b', "Form 1120-S 2026: line 1b can't exceed line 1a.", "Form 1120-S 2026: line 1b can't exceed line 1a.")
     v["1c"] = v["1a"] - v["1b"]
     v["3"] = v["1c"] - v["2"]
     v["6"] = v["3"] + v["4"] + v["5"]
@@ -88,7 +89,8 @@ def form1120h(lines, *, timeshare, qualifies, reviewed):
     """2026 Form 1120-H lines 1-25. ``qualifies`` is the reviewer's statement that the 60% and 90% tests and the
     election requirements are met (the 2026 instructions that define them are not posted)."""
     if qualifies is not True:
-        raise ValueError("Form 1120-H 2026: confirm the association meets the 60% and 90% tests; they are not "
+        raise refuse('Business 2026', 'n/a', "Form 1120-H 2026: confirm the association meets the 60% and 90% tests; they are not "
+                         "tested here.", "Form 1120-H 2026: confirm the association meets the 60% and 90% tests; they are not "
                          "tested here.")
     v = _inputs("Form 1120-H", lines, F1120H, ("6", "7"), reviewed)
     v["8"] = sum((v[str(n)] for n in range(1, 8)), ZERO)
@@ -98,7 +100,7 @@ def form1120h(lines, *, timeshare, qualifies, reviewed):
     rate = Decimal("0.32") if timeshare else Decimal("0.30")
     v["20"] = (v["19"] * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     if v["21"] > v["20"]:
-        raise ValueError("Form 1120-H 2026: line 21 credits can't exceed line 20.")
+        raise refuse('Business 2026', '21', "Form 1120-H 2026: line 21 credits can't exceed line 20.", "Form 1120-H 2026: line 21 credits can't exceed line 20.")
     v["22"] = v["20"] - v["21"]
     v["23g"] = sum((v[k] for k in ("23a", "23b", "23c", "23d", "23e", "23f")), ZERO)
     v["24"], v["25"] = max(v["22"] - v["23g"], ZERO), max(v["23g"] - v["22"], ZERO)

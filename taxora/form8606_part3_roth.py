@@ -15,6 +15,7 @@ tax_year=2026: f8606--2026.pdf (sha256 eeb2c5a1..., data/irs-2026-pdf-sha256.jso
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 HOMEBUYER_LIFETIME = Decimal("10000.00")
@@ -23,19 +24,19 @@ HOMEBUYER_LIFETIME = Decimal("10000.00")
 def _a(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Form 8606 {label} cannot be negative.")
+        raise refuse('Form 8606', 'n/a', f"Form 8606 {label} cannot be negative.", f"Form 8606 {label} cannot be negative.")
     return m
 
 
 def roth_distributions(*, line19, homebuyer_expenses, prior_homebuyer_distributions, roth_contribution_basis,
                        conversion_basis, qualified_disaster_25b="0", repayments_treated_as_rollovers="0", reviewed, tax_year=2025):
     if tax_year not in (2025, 2026):
-        raise ValueError("Form 8606 is built for 2025 and 2026.")
+        raise refuse('Form 8606', 'n/a', "Form 8606 is built for 2025 and 2026.", "Form 8606 is built for 2025 and 2026.")
     if reviewed is not True:
-        raise ValueError("Form 8606 requires an explicitly reviewed input set.")
+        raise refuse('Form 8606', 'n/a', "Form 8606 requires an explicitly reviewed input set.", "Form 8606 requires an explicitly reviewed input set.")
     l19, l20 = _a("line 19", line19), _a("line 20", homebuyer_expenses)
     if l20 > HOMEBUYER_LIFETIME - _a("prior homebuyer distributions", prior_homebuyer_distributions):
-        raise ValueError("Form 8606 line 20 can't exceed $10,000 less prior first-time homebuyer distributions.")
+        raise refuse('Form 8606', '20', "Form 8606 line 20 can't exceed $10,000 less prior first-time homebuyer distributions.", "Form 8606 line 20 can't exceed $10,000 less prior first-time homebuyer distributions.")
     l21 = max(ZERO, l19 - l20)
     r = {"line19": l19, "line20": l20, "line21": l21}
     if l21 == 0:
@@ -51,10 +52,10 @@ def roth_distributions(*, line19, homebuyer_expenses, prior_homebuyer_distributi
     l25a = max(ZERO, l23 - l24)
     l25b = _a("line 25b", qualified_disaster_25b)
     if l25b > l25a:
-        raise ValueError("Form 8606 line 25b can't exceed line 25a.")
+        raise refuse('Form 8606', '25b', "Form 8606 line 25b can't exceed line 25a.", "Form 8606 line 25b can't exceed line 25a.")
     rep = _a("repayments", repayments_treated_as_rollovers)
     if rep > l25a - l25b:
-        raise ValueError("Form 8606 the repayment reduction can't exceed line 25a less line 25b.")
+        raise refuse('Form 8606', '25a', "Form 8606 the repayment reduction can't exceed line 25a less line 25b.", "Form 8606 the repayment reduction can't exceed line 25a less line 25b.")
     r.update(line24=l24, line25a=l25a, line25b=l25b, line25c=l25a - l25b - rep, additional_tax_may_apply=l23 > 0)
     return r
 
@@ -67,13 +68,13 @@ def traditional_ira(*, nondeductible_contributions="0", prior_basis="0", late_co
     The line 10 ratio is rounded half up to 5 places ("at least 3 places"), capped at 1.000.
     """
     if tax_year != 2026:
-        raise ValueError("This Form 8606 Parts I and II path is 2026 only; 2025 uses the retirement workpaper.")
+        raise refuse('Form 8606', 'n/a', "This Form 8606 Parts I and II path is 2026 only; 2025 uses the retirement workpaper.", "This Form 8606 Parts I and II path is 2026 only; 2025 uses the retirement workpaper.")
     if reviewed is not True:
-        raise ValueError("Form 8606 requires an explicitly reviewed input set.")
+        raise refuse('Form 8606', 'n/a', "Form 8606 requires an explicitly reviewed input set.", "Form 8606 requires an explicitly reviewed input set.")
     l1, l2, l4 = _a("line 1", nondeductible_contributions), _a("line 2", prior_basis), _a("line 4", late_contributions)
     l7, l8 = _a("line 7", distributions), _a("line 8", converted)
     if l4 > l1:
-        raise ValueError("Form 8606 line 4 can't be more than line 1.")
+        raise refuse('Form 8606', '4', "Form 8606 line 4 can't be more than line 1.", "Form 8606 line 4 can't be more than line 1.")
     l3 = l1 + l2
     r = {"line1": l1, "line2": l2, "line3": l3}
     if l7 == 0 and l8 == 0:
@@ -92,7 +93,7 @@ def traditional_ira(*, nondeductible_contributions="0", prior_basis="0", late_co
     l15b = _a("line 15b", qualified_disaster_15b)
     rep = _a("repayments", repayments_treated_as_rollovers)
     if l15b > l15a or rep > l15a - l15b:
-        raise ValueError("Form 8606 line 15b and repayments can't exceed line 15a.")
+        raise refuse('Form 8606', '15b', "Form 8606 line 15b and repayments can't exceed line 15a.", "Form 8606 line 15b and repayments can't exceed line 15a.")
     r.update(line4=l4, line5=l5, line6=l6, line7=l7, line8=l8, line9=l9, line10=l10, line11=l11, line12=l12,
              line13=l13, line14=l3 - l13, line15a=l15a, line15b=l15b, line15c=l15a - l15b - rep)
     if l8 > 0:
@@ -104,10 +105,10 @@ def traditional_ira(*, nondeductible_contributions="0", prior_basis="0", late_co
 def conversion_only(*, converted, basis_in_converted="0", reviewed, tax_year=2026):
     """2026 Form 8606 Part II lines 16-18 for a filer who did not complete Part I (line 17 is entered)."""
     if tax_year != 2026:
-        raise ValueError("This Form 8606 Part II path is 2026 only.")
+        raise refuse('Form 8606', 'n/a', "This Form 8606 Part II path is 2026 only.", "This Form 8606 Part II path is 2026 only.")
     if reviewed is not True:
-        raise ValueError("Form 8606 requires an explicitly reviewed input set.")
+        raise refuse('Form 8606', 'n/a', "Form 8606 requires an explicitly reviewed input set.", "Form 8606 requires an explicitly reviewed input set.")
     l16, l17 = _a("line 16", converted), _a("line 17", basis_in_converted)
     if l17 > l16:
-        raise ValueError("Form 8606 line 17 can't be more than line 16.")
+        raise refuse('Form 8606', '17', "Form 8606 line 17 can't be more than line 16.", "Form 8606 line 17 can't be more than line 16.")
     return {"line16": l16, "line17": l17, "line18": l16 - l17, "form_1040_line_4b": l16 - l17}

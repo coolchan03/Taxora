@@ -14,6 +14,7 @@ from taxora._state_business import exclusive, one_of, over, read, reviewed_only,
 from taxora.entry_state_tables import Box, grid, record, rows
 from taxora.release_scope import require_state_package
 from taxora.whole_dollars import ZERO, amount, count
+from .diagnostics import refuse
 
 S = lambda a, z: [str(i) for i in range(a, z + 1)]
 _b = lambda *pairs: tuple((k, f"Line {k}: {v}") for k, v in pairs)
@@ -149,9 +150,9 @@ def _net(out, before, net_line, state_line, contribution_line, paid, dividends, 
 
 def _losses(out, income, names, nol):
     if any(out[k] for k in names) and total(out, names) > max(income, ZERO):
-        raise ValueError("California loss deductions cannot be more than the income.")
+        raise refuse('State CA Business', 'n/a', "California loss deductions cannot be more than the income.", "California loss deductions cannot be more than the income.")
     if out[nol] and income >= 1000000:
-        raise ValueError("California: the net operating loss deduction is suspended for 2025 when income is $1,000,000 or more.")
+        raise refuse('State CA Business', 'n/a', "California: the net operating loss deduction is suspended for 2025 when income is $1,000,000 or more.", "California: the net operating loss deduction is suspended for 2025 when income is $1,000,000 or more.")
 
 
 def _settle(out, tax, payments, first):
@@ -164,9 +165,9 @@ def _settle(out, tax, payments, first):
 def _credits(out, names, tax, floor):
     used = total(out, names)
     if used > max(tax - floor, ZERO):
-        raise ValueError("California credits cannot reduce the tax below the minimum franchise tax.")
+        raise refuse('State CA Business', 'n/a', "California credits cannot reduce the tax below the minimum franchise tax.", "California credits cannot reduce the tax below the minimum franchise tax.")
     if used > 5000000:
-        raise ValueError("California credits are limited to $5,000,000 for 2025.")
+        raise refuse('State CA Business', 'n/a', "California credits are limited to $5,000,000 for 2025.", "California credits are limited to $5,000,000 for 2025.")
     return used
 
 
@@ -183,7 +184,7 @@ def _schedule_j(out, entered, due_line, over_line):
 
 def _finish(out, credited_line):
     if out[credited_line] > out["41"]:
-        raise ValueError("California: the amount credited to 2026 cannot be more than the overpayment.")
+        raise refuse('State CA Business', 'n/a', "California: the amount credited to 2026 cannot be more than the overpayment.", "California: the amount credited to 2026 cannot be more than the overpayment.")
     out["43"] = out["41"] - out["42"]
     out["45"] = max(out["39"] + out["40"] + out["42"] + out["44a"] - out["41"], ZERO)
 
@@ -210,12 +211,12 @@ def compute_form_100(*, kind="general", franchise_tax="applies", schedule_f=None
         f["30"] = f["11"] - f["29"]
         out["schedule_f"], out["1"], base = f, f["30"], f["19"]
     elif schedule_v:
-        raise ValueError("California: Schedule V feeds Schedule F; fill in Schedule F too.")
+        raise refuse('State CA Business', 'n/a', "California: Schedule V feeds Schedule F; fill in Schedule F too.", "California: Schedule V feeds Schedule F; fill in Schedule F too.")
     else:
         out.update(read("California", {"1": net_income}, (("1", ""),), True))
     out.update(read("California", adjustments, ADJUST_100, ("5", "7")))
     if out["8"] < base and contributions not in ("0", "", None):
-        raise ValueError("California line 8 must include the contributions deducted on Schedule F line 19.")
+        raise refuse('State CA Business', '8', "California line 8 must include the contributions deducted on Schedule F line 19.", "California line 8 must include the contributions deducted on Schedule F line 19.")
     out["9"] = total(out, S(1, 8))
     before = out["9"] - total(out, ("10", "11", "12", "13", "15"))
     _net(out, before, "17", "18", "14", amount("California", "contributions", str(contributions or "0")), out["11"], out["11"], schedule_r, sales)
@@ -258,7 +259,7 @@ def compute_form_100s(*, kind="general", franchise_tax="applies", qsubs=0, sched
         f["22"] = f["6"] - f["21"]
         out["schedule_f"], out["1"] = f, f["22"]
     elif schedule_v_100s:
-        raise ValueError("California: Schedule V feeds Schedule F; fill in Schedule F too.")
+        raise refuse('State CA Business', 'n/a', "California: Schedule V feeds Schedule F; fill in Schedule F too.", "California: Schedule V feeds Schedule F; fill in Schedule F too.")
     else:
         out.update(read("California", {"1": net_income}, (("1", ""),), True))
     out.update(read("California", adjustments_100s, ADJUST_100S, ("4", "5", "6")))
@@ -279,7 +280,7 @@ def compute_form_100s(*, kind="general", franchise_tax="applies", qsubs=0, sched
     out["30"] = total(out, S(26, 29))
     out["36"] = total(out, S(31, 35))
     if out["33"] > out["30"]:
-        raise ValueError("California Form 100S line 33: withholding claimed cannot be more than the tax; allocate the rest to the shareholders.")
+        raise refuse('State CA Business', '33', "California Form 100S line 33: withholding claimed cannot be more than the tax; allocate the rest to the shareholders.", "California Form 100S line 33: withholding claimed cannot be more than the tax; allocate the rest to the shareholders.")
     _settle(out, out["30"], out["36"], 38)
     _schedule_j(out, schedule_j, "40", "41")
     _finish(out, "42")
@@ -293,7 +294,7 @@ def _schedule_k(entered, boxes, ordinary, middle, last):
     """Columns (b) federal, (c) adjustment, (d) total; line 1 column (d) must be the ordinary income of the return."""
     unknown = set(entered) - set(boxes)
     if unknown:
-        raise ValueError("California Schedule K: no such line: " + ", ".join(sorted(unknown)) + ".")
+        raise refuse('State CA Business', 'n/a', "California Schedule K: no such line: " + ", ".join(sorted(unknown)) + ".", "California Schedule K: no such line: " + ", ".join(sorted(unknown)) + ".")
     table = {}
     for tail, column in (("b", "federal"), ("c", "adjustment")):
         c = read("California Schedule K", {k: entered.get(k, {}).get(column) for k in boxes}, [(k, "") for k in boxes], True)
@@ -303,7 +304,7 @@ def _schedule_k(entered, boxes, ordinary, middle, last):
     names = {k[:-2] for k in table}
     table.update({k + "_d": table[k + "_b"] + table[k + "_c"] for k in names})
     if table["1_d"] != ordinary:
-        raise ValueError("California Schedule K line 1 column (d) must equal the ordinary income of the return.")
+        raise refuse('State CA Business', '1', "California Schedule K line 1 column (d) must equal the ordinary income of the return.", "California Schedule K line 1 column (d) must equal the ordinary income of the return.")
     return table
 
 
@@ -337,7 +338,7 @@ def compute_form_565(*, annual_tax=True, income=None, cost_of_goods=None, electi
     out["27"] = total(out, ("24", "25", "26"))
     out["31"] = total(out, ("28", "29", "30"))
     if out["28"] > out["27"]:
-        raise ValueError("California Form 565 line 28: withholding claimed cannot be more than the tax; allocate the rest to the partners.")
+        raise refuse('State CA Business', '28', "California Form 565 line 28: withholding claimed cannot be more than the tax; allocate the rest to the partners.", "California Form 565 line 28: withholding claimed cannot be more than the tax; allocate the rest to the partners.")
     _settle(out, out["27"], out["31"], 33)
     out["38"] = total(out, ("34", "35", "37"))
     _k_and_r(out, out["23"], schedule_k, schedule_r, sales)
@@ -349,7 +350,7 @@ def _k_and_r(out, ordinary, schedule_k, schedule_r, sales):
         out["schedule_k"] = _schedule_k(schedule_k, K_565, ordinary, _K_MIDDLE, _K_LAST("21a"))
     if schedule_r or sales:
         if not schedule_k:
-            raise ValueError("California Schedule R line 1a comes from Schedule K; fill in Schedule K too.")
+            raise refuse('State CA Business', '1a', "California Schedule R line 1a comes from Schedule K; fill in Schedule K too.", "California Schedule R line 1a comes from Schedule K; fill in Schedule K too.")
         out["schedule_r"] = _apportion(out["schedule_k"]["21a_d"], schedule_r, sales, ZERO, ZERO, ZERO)
 
 
@@ -374,7 +375,7 @@ def compute_form_568(*, deployed_military=False, income=None, cost_of_goods=None
         w["17"] = max(total(w, ("7", "8c", "9c", *S(10, 16))), ZERO)
         out["worksheet_iw"] = w
     elif income:
-        raise ValueError("California Form 568: every LLC completes Schedule IW.")
+        raise refuse('State CA Business', 'n/a', "California Form 568: every LLC completes Schedule IW.", "California Form 568: every LLC completes Schedule IW.")
     out["1"] = w.get("17", ZERO)
     out["2"], out["3"] = (ZERO, ZERO) if deployed_military else (llc_fee(out["1"]), Decimal(800))
     out["4"] = times(amount("California", "elective tax income", str(elective_income or "0")), "0.093")
@@ -393,10 +394,10 @@ def compute_form_568(*, deployed_military=False, income=None, cost_of_goods=None
     out["7"] = total(out, S(2, 6))
     out["12"] = total(out, S(8, 11))
     if out["11"] > out["7"]:
-        raise ValueError("California Form 568 line 11: withholding claimed cannot be more than the tax and fee; allocate the rest to the members.")
+        raise refuse('State CA Business', '11', "California Form 568 line 11: withholding claimed cannot be more than the tax and fee; allocate the rest to the members.", "California Form 568 line 11: withholding claimed cannot be more than the tax and fee; allocate the rest to the members.")
     _settle(out, out["7"], out["12"], 14)
     if out["18"] > out["17"]:
-        raise ValueError("California: the amount credited to 2026 cannot be more than the overpayment.")
+        raise refuse('State CA Business', 'n/a', "California: the amount credited to 2026 cannot be more than the overpayment.", "California: the amount credited to 2026 cannot be more than the overpayment.")
     out["19"] = out["17"] - out["18"]
     out["21"] = max(total(out, ("15", "16", "18", "20")) - out["17"], ZERO)
     _k_and_r(out, b["23"], schedule_k, schedule_r, sales)

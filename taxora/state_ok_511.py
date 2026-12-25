@@ -19,6 +19,7 @@ from taxora._state_lines import ZERO, count, whole
 from taxora._state_sheet import REQUIRED, ratio, sheet, total
 from taxora.release_scope import require_state_package
 from taxora.state_ok_form511 import STANDARD, tax_2025
+from .diagnostics import refuse
 
 STATUSES = tuple(STANDARD)
 ENTRY_CHOICES = {"residency": ("nonresident", "part_year")}
@@ -33,7 +34,7 @@ def _percent(top, bottom):
 def _itemized(p, l, itemize):
     if not itemize:
         if l["d1"] or l["d2"] or l["d4"] or l["d5"]:
-            raise ValueError(f"{p} itemized amounts are entered but the return uses the standard deduction. Mark itemize, or clear them.")
+            raise refuse('State OK 511', 'n/a', f"{p} itemized amounts are entered but the return uses the standard deduction. Mark itemize, or clear them.", f"{p} itemized amounts are entered but the return uses the standard deduction. Mark itemize, or clear them.")
         return None
     l["d3"] = max(ZERO, l["d1"] - l["d2"])
     l["d6"] = max(ZERO, l["d3"] - l["d4"] - l["d5"])
@@ -66,13 +67,13 @@ def _finish(p, l, balance):
     first = 21 if balance == "20" else 24
     l["31"] = total(l, *(str(n) for n in range(first, 31)))
     if l["32"] > l["31"]:
-        raise ValueError(f"{p} line 32 cannot be more than the line 31 payments.")
+        raise refuse('State OK 511', '32', f"{p} line 32 cannot be more than the line 31 payments.", f"{p} line 32 cannot be more than the line 31 payments.")
     l["33"] = l["31"] - l["32"]
     l["34"] = max(ZERO, l["33"] - l[balance])
     l["h3"] = l["36"]
     l["37"] = l["35"] + l["36"]
     if l["37"] > l["34"]:
-        raise ValueError(f"{p} lines 35 and 36 cannot be more than the line 34 overpayment.")
+        raise refuse('State OK 511', '35', f"{p} lines 35 and 36 cannot be more than the line 34 overpayment.", f"{p} lines 35 and 36 cannot be more than the line 34 overpayment.")
     l["38"] = l["34"] - l["37"]
     l["39"] = max(ZERO, l[balance] - l["33"])
     l["42"] = total(l, "39", "40", "41a", "41b")
@@ -87,7 +88,7 @@ def compute_511(l, filing_status, exemptions, itemize):
     require_state_package("OK")
     p = "Oklahoma Form 511"
     if filing_status not in STATUSES:
-        raise ValueError(f"{p} filing status must be one of {', '.join(STATUSES)}.")
+        raise refuse('State OK 511', 'n/a', f"{p} filing status must be one of {', '.join(STATUSES)}.", f"{p} filing status must be one of {', '.join(STATUSES)}.")
     n = count(p, "exemptions", exemptions)
     l["3"] = l["1"] - l["2"]
     l["5"] = l["3"] - l["4"]
@@ -132,9 +133,9 @@ def compute_511_schedules(l, people_with_retirement_income_count, joint_return):
 def _limits(p, l, people, joint, suffix):
     people = count(p, "people with retirement income", people, 2)
     if l["a5" + suffix] + l["a6" + suffix] > 10000 * people:
-        raise ValueError(f"{p} retirement lines 5 and 6 together cannot be more than $10,000 for each person with retirement income.")
+        raise refuse('State OK 511', '5', f"{p} retirement lines 5 and 6 together cannot be more than $10,000 for each person with retirement income.", f"{p} retirement lines 5 and 6 together cannot be more than $10,000 for each person with retirement income.")
     if l["c3"] > (20000 if joint else 10000):
-        raise ValueError(f"{p} 529 contributions cannot be more than $10,000 ($20,000 on a joint return).")
+        raise refuse('State OK 511', 'n/a', f"{p} 529 contributions cannot be more than $10,000 ($20,000 on a joint return).", f"{p} 529 contributions cannot be more than $10,000 ($20,000 on a joint return).")
 
 
 @sheet("OK", "Oklahoma Form 511-NR", "1 oklahoma source income; 2 federal agi; 3a additions federal column; 3b additions oklahoma column; 5a subtractions federal column; "
@@ -147,14 +148,14 @@ def compute_511nr(l, filing_status, residency, exemptions, itemize, nonresident_
     require_state_package("OK")
     p = "Oklahoma Form 511-NR"
     if filing_status not in STATUSES:
-        raise ValueError(f"{p} filing status must be one of {', '.join(STATUSES)}.")
+        raise refuse('State OK 511', 'n/a', f"{p} filing status must be one of {', '.join(STATUSES)}.", f"{p} filing status must be one of {', '.join(STATUSES)}.")
     if residency not in ENTRY_CHOICES["residency"]:
-        raise ValueError(f"{p} residency must be nonresident or part_year. A full-year resident uses Form 511.")
+        raise refuse('State OK 511', 'n/a', f"{p} residency must be nonresident or part_year. A full-year resident uses Form 511.", f"{p} residency must be nonresident or part_year. A full-year resident uses Form 511.")
     if residency == "nonresident":
         if l["19"] or l["g1"]:
-            raise ValueError(f"{p} a nonresident cannot claim line 19 or the earned income credit.")
+            raise refuse('State OK 511', '19', f"{p} a nonresident cannot claim line 19 or the earned income credit.", f"{p} a nonresident cannot claim line 19 or the earned income credit.")
         if (l["f1"] or l["f3"]) and not nonresident_military:
-            raise ValueError(f"{p} a nonresident can claim the child credit only when in the military.")
+            raise refuse('State OK 511', 'n/a', f"{p} a nonresident can claim the child credit only when in the military.", f"{p} a nonresident can claim the child credit only when in the military.")
     n = count(p, "exemptions", exemptions)
     l["4a"], l["4b"] = l["2"] + l["3a"], l["1"] + l["3b"]
     l["6"], l["7"] = l["4b"] - l["5b"], l["4a"] - l["5a"]

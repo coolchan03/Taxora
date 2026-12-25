@@ -13,6 +13,7 @@ from decimal import Decimal
 
 from taxora.form709_tax import tentative_tax
 from taxora.money import money
+from .diagnostics import refuse
 
 FORM = "Form 706"
 ZERO = Decimal("0.00")
@@ -22,7 +23,7 @@ BASIC_EXCLUSION_2025 = Decimal("13990000.00")
 
 def _amt(key, inputs):
     if key not in inputs or inputs[key] is None:
-        raise ValueError(f"Missing Form 706 line {key}; enter 0 if none.")
+        raise refuse(FORM, 'see message', f"Missing Form 706 line {key}; enter 0 if none.", f"Missing Form 706 line {key}; enter 0 if none.")
     return money(str(inputs[key]))
 
 
@@ -44,7 +45,7 @@ def estate_tax(inputs: dict) -> dict:
     l9e = tentative_tax(l9d)
     l10 = _amt("10", inputs)
     if l10 < ZERO or l10 > LINE10_CAP:
-        raise ValueError("Form 706 line 10 must be between 0 and $6,000.")
+        raise refuse(FORM, '10', "Form 706 line 10 must be between 0 and $6,000.", "Form 706 line 10 must be between 0 and $6,000.")
     l11 = l9e - l10
     l12 = max(l8 - l11, ZERO)
     return {"3c": l3c, "5": l5, "6": l6, "8": l8, "9d": l9d, "9e": l9e,

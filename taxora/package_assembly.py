@@ -158,9 +158,10 @@ def assemble_2025_1040_draft_package(result, *, current_input_digest=None,
         try:
             posted = Decimal(str(line_values.get("8", "0")))
             reviewed = Decimal(str(schedule1["line8"]))
-            if not posted.is_finite() or not reviewed.is_finite() or posted != reviewed:
-                raise ValueError
+            ok = posted.is_finite() and reviewed.is_finite() and posted == reviewed
         except (KeyError, InvalidOperation, TypeError, ValueError):
+            ok = False
+        if not ok:
             _refused("Form 1040 line 8", "Form 1040 line 8 does not reconcile to reviewed Schedule 1 income.",
                      "Reconcile Schedule 1 line 10 to Form 1040 line 8 before assembly.")
     for schedule_key, schedule_line, return_line, title in (
@@ -172,9 +173,10 @@ def assemble_2025_1040_draft_package(result, *, current_input_digest=None,
         schedule = schedules.get(schedule_key)
         if schedule is not None:
             try:
-                if Decimal(str(schedule[schedule_line])) != Decimal(str(line_values[return_line])):
-                    raise ValueError
+                ok = Decimal(str(schedule[schedule_line])) == Decimal(str(line_values[return_line]))
             except (KeyError, InvalidOperation, TypeError, ValueError):
+                ok = False
+            if not ok:
                 _refused(title, f"{title} does not reconcile to its reviewed schedule.",
                          "Reconcile the Form 1040 line to its reviewed schedule total before assembly.")
     schedule_b = schedules.get("schedule_b")
@@ -184,9 +186,10 @@ def assemble_2025_1040_draft_package(result, *, current_input_digest=None,
             ("line6", "3b", "Form 1040 line 3b"),
         ):
             try:
-                if Decimal(str(schedule_b[schedule_line])) != Decimal(str(line_values[return_line])):
-                    raise ValueError
+                ok = Decimal(str(schedule_b[schedule_line])) == Decimal(str(line_values[return_line]))
             except (KeyError, InvalidOperation, TypeError, ValueError):
+                ok = False
+            if not ok:
                 _refused(title, f"{title} does not reconcile to reviewed Schedule B.",
                          "Reconcile the Form 1040 line to reviewed Schedule B before assembly.")
 

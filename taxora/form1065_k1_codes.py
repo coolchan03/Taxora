@@ -12,6 +12,7 @@ Keys use Taxora's normalized form: box number followed by the code letter, for
 example "13A" or "19D" (the same keys the partnership allocation workpaper uses).
 """
 import re
+from .diagnostics import refuse
 
 SOURCE = "Partner's Instructions for Schedule K-1 (Form 1065) (2025), https://www.irs.gov/instructions/i1065sk1"
 
@@ -205,13 +206,13 @@ _KEY = re.compile(r"^(11|13|14|15|17|18|19|20)([A-Z]{1,2})$")
 def split_key(key: str):
     """Return (box, code) for a normalized coded key, or raise ValueError."""
     if type(key) is not str:
-        raise ValueError("Schedule K-1 coded key must be text such as '13A'.")
+        raise refuse('Form 1065', 'n/a', "Schedule K-1 coded key must be text such as '13A'.", "Schedule K-1 coded key must be text such as '13A'.")
     m = _KEY.match(key)
     if not m:
-        raise ValueError(f"Schedule K-1 entry {key!r} is not a supported coded box.")
+        raise refuse('Form 1065', 'n/a', f"Schedule K-1 entry {key!r} is not a supported coded box.", f"Schedule K-1 entry {key!r} is not a supported coded box.")
     box, code = m.groups()
     if code not in CODE_CAPTIONS[box]:
-        raise ValueError(f"Schedule K-1 box {box} code {code} is not built; refuse rather than print it.")
+        raise refuse('Form 1065', 'n/a', f"Schedule K-1 box {box} code {code} is not built; refuse rather than print it.", f"Schedule K-1 box {box} code {code} is not built; refuse rather than print it.")
     return box, code
 
 

@@ -42,6 +42,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.form1041_schedule_i import part_i, schedule_i
 from taxora.money import money
+from .diagnostics import refuse
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
@@ -55,10 +56,10 @@ REQUIRED = ("1", "2a", "2b", "3", "4", "6", "7", "8", "9", "10", "11", "14b",
 
 def _amt(label, value, *, signed=False):
     if value is None:
-        raise ValueError(f"Missing ESBT Tax Worksheet entry: {label}.")
+        raise refuse('Form 1041', 'n/a', f"Missing ESBT Tax Worksheet entry: {label}.", f"Missing ESBT Tax Worksheet entry: {label}.")
     amount = money(value if isinstance(value, str) else str(value))
     if not signed and amount < 0:
-        raise ValueError(f"ESBT Tax Worksheet {label} can't be negative.")
+        raise refuse('Form 1041', 'n/a', f"ESBT Tax Worksheet {label} can't be negative.", f"ESBT Tax Worksheet {label} can't be negative.")
     return amount
 
 
@@ -105,25 +106,26 @@ REQUIRED_WITH_SCHEDULE_I = tuple(k for k in REQUIRED if k != "14b")
 
 def _parse(entries, *, reviewed, required):
     if reviewed is not True:
-        raise ValueError("The ESBT Tax Worksheet requires an explicitly reviewed input set.")
+        raise refuse('Form 1041', 'n/a', "The ESBT Tax Worksheet requires an explicitly reviewed input set.", "The ESBT Tax Worksheet requires an explicitly reviewed input set.")
     extra = set(entries) - set(REQUIRED)
     if extra:
-        raise ValueError(f"Unknown ESBT Tax Worksheet lines: {sorted(extra)}.")
+        raise refuse('Form 1041', 'n/a', f"Unknown ESBT Tax Worksheet lines: {sorted(extra)}.", f"Unknown ESBT Tax Worksheet lines: {sorted(extra)}.")
     missing = [k for k in required if entries.get(k) is None]
     if missing:
-        raise ValueError(f"Missing ESBT Tax Worksheet entries: {missing}.")
+        raise refuse('Form 1041', 'n/a', f"Missing ESBT Tax Worksheet entries: {missing}.", f"Missing ESBT Tax Worksheet entries: {missing}.")
 
     v = {}
     for k in required:
         v[k] = _amt(f"line {k}", entries[k], signed=k in SIGNED)
     for k in NON_NEGATIVE:
         if k in v and v[k] < 0:
-            raise ValueError(f"ESBT Tax Worksheet line {k} can't be negative.")
+            raise refuse('Form 1041', 'see message', f"ESBT Tax Worksheet line {k} can't be negative.", f"ESBT Tax Worksheet line {k} can't be negative.")
 
     if v["2b"] > v["2a"]:
-        raise ValueError("ESBT Tax Worksheet line 2b (qualified dividends) can't exceed line 2a.")
+        raise refuse('Form 1041', '2b', "ESBT Tax Worksheet line 2b (qualified dividends) can't exceed line 2a.", "ESBT Tax Worksheet line 2b (qualified dividends) can't exceed line 2a.")
     if v["3"] != 0:
-        raise ValueError("ESBT S-portion capital gain (line 3) needs the maximum-tax "
+        raise refuse('Form 1041', '3', "ESBT S-portion capital gain (line 3) needs the maximum-tax "
+                         "computation and Schedule D; not built, refused.", "ESBT S-portion capital gain (line 3) needs the maximum-tax "
                          "computation and Schedule D; not built, refused.")
     return v
 
@@ -144,7 +146,8 @@ def _finish(v, *, l5, l12, l13, l14a, l14b):
     l14c = l14a + l14b
     l15e = v["15a"] + v["15b"] + v["15c"] + v["15d"]
     if l15e > l14c:
-        raise ValueError("ESBT S-portion credits (line 15e) are larger than line 14c; the credit "
+        raise refuse('Form 1041', '15e', "ESBT S-portion credits (line 15e) are larger than line 14c; the credit "
+                         "limit belongs to Form 1116 / Form 3800 and is refused here.", "ESBT S-portion credits (line 15e) are larger than line 14c; the credit "
                          "limit belongs to Form 1116 / Form 3800 and is refused here.")
     l17 = l14c - l15e + v["16"]
     return {"5": l5, "12": l12, "13": l13, "14a": l14a, "14b": l14b, "14c": l14c,
@@ -162,15 +165,15 @@ def s_portion_schedule_i(*, line13, line14a, line15a="0.00", line2b="0.00", line
     line 6, line 22, FTC (line 51) or estate tax deduction input.
     """
     if reviewed is not True:
-        raise ValueError("The S-portion Schedule I requires an explicitly reviewed input set.")
+        raise refuse('Form 1041', 'n/a', "The S-portion Schedule I requires an explicitly reviewed input set.", "The S-portion Schedule I requires an explicitly reviewed input set.")
     if _amt("line 2b (qualified dividends)", line2b) != 0:
-        raise ValueError("S-portion Schedule I with qualified dividends needs Part IV; refused.")
+        raise refuse('Form 1041', 'n/a', "S-portion Schedule I with qualified dividends needs Part IV; refused.", "S-portion Schedule I with qualified dividends needs Part IV; refused.")
     if _amt("line 3 (capital gain)", line3) != 0:
-        raise ValueError("S-portion Schedule I with capital gain needs Part IV; refused.")
+        raise refuse('Form 1041', 'n/a', "S-portion Schedule I with capital gain needs Part IV; refused.", "S-portion Schedule I with capital gain needs Part IV; refused.")
     adj = dict(adjustments or {})
     bad = set(adj) - set(S_PORTION_SCHEDULE_I_LINES)
     if bad:
-        raise ValueError(f"Unknown or refused S-portion Schedule I lines: {sorted(bad)}.")
+        raise refuse('Form 1041', 'n/a', f"Unknown or refused S-portion Schedule I lines: {sorted(bad)}.", f"Unknown or refused S-portion Schedule I lines: {sorted(bad)}.")
     p1 = part_i(line1=_amt("line 13 (ESBT Tax Worksheet)", line13, signed=True),
                 adjustments={k: v for k, v in adj.items()})
     # i1041si 2025 line 53: ESBT line 14a minus the line 15a credit; the helper's
@@ -200,7 +203,7 @@ def s_portion_tax_with_schedule_i(*, entries, schedule_i, reviewed):
     s_portion_schedule_i (line2b/line3 are taken from entries when not given there).
     """
     if "14b" in entries:
-        raise ValueError("ESBT line 14b comes from the S-portion Schedule I; do not enter it.")
+        raise refuse('Form 1041', '14b', "ESBT line 14b comes from the S-portion Schedule I; do not enter it.", "ESBT line 14b comes from the S-portion Schedule I; do not enter it.")
     v = _parse(entries, reviewed=reviewed, required=REQUIRED_WITH_SCHEDULE_I)
     l5, l12, l13, l14a = _ordinary_tax(v)
     sched = dict(schedule_i)

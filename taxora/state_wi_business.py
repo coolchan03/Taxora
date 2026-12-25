@@ -18,6 +18,7 @@ from decimal import Decimal
 from taxora._state_lines import Sheet, ZERO, form_lines, nonneg, ratio, signed, whole
 from taxora.entry_state_tables import grid
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 RATE, SURCHARGE_RATE, S_SURCHARGE_RATE = Decimal("0.079"), Decimal("0.03"), Decimal("0.002")
 SURCHARGE_MINIMUM, SURCHARGE_MAXIMUM, SURCHARGE_RECEIPTS = Decimal(25), Decimal(9800), Decimal(4000000)
@@ -98,7 +99,7 @@ ENTRY_CAPTIONS = {"additions": "Schedule 4V additions", "subtractions": "Schedul
 def _share(p, wisconsin, total):
     wi, all_ = nonneg(p, "apportionment", wisconsin), nonneg(p, "apportionment", total)
     if wi > all_:
-        raise ValueError(f"{p}: the Wisconsin amount cannot be more than the total.")
+        raise refuse('State WI Business', 'n/a', f"{p}: the Wisconsin amount cannot be more than the total.", f"{p}: the Wisconsin amount cannot be more than the total.")
     return wi, all_, ratio(wi, all_, 6) if all_ else Decimal(1)
 
 
@@ -106,7 +107,7 @@ def _balance(p, s, tax, paid, due, over, credit, credit_to_2026):
     s[due], s[over] = max(tax - paid, ZERO), max(paid - tax, ZERO)
     s[credit] = nonneg(p, "credit to 2026", credit_to_2026)
     if s[credit] > s[over]:
-        raise ValueError(f"{p}: the credit to 2026 cannot be more than the overpayment.")
+        raise refuse('State WI Business', 'n/a', f"{p}: the credit to 2026 cannot be more than the overpayment.", f"{p}: the credit to 2026 cannot be more than the overpayment.")
     s[str(int(credit) + 1)] = s[over] - s[credit]
 
 
@@ -120,7 +121,7 @@ def _entity(p, table, lines, elected, credit):
     """Schedules 5S-ET and 3-ET; `lines` are their typed lines. The last income group is x a-c, then deductions."""
     if not elected:
         if table or nonneg(p, "credit", credit):
-            raise ValueError(f"{p}: entity-level items need the election.")
+            raise refuse('State WI Business', 'n/a', f"{p}: entity-level items need the election.", f"{p}: entity-level items need the election.")
         return None
     s, names = Sheet(p), [n for n, _ in lines]
     first = int(next(n for n, t in lines if t.startswith("Section 179")))      # 12 on 5S-ET, 13 on 3-ET
@@ -180,7 +181,7 @@ def compute_wi4(*, federal_income="0", additions=None, subtractions=None, nonapp
     require_state_package("WI")
     p = "Wisconsin Form 4"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State WI Business', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     letters = "a b c d e f g h".split()
     v = Sheet(p + " Schedule 4V").typed(additions, "1 2 3 4 5 7 8a 8b 8e 8f 8g 8h 8j 8k 9 " + " ".join("10" + c for c in letters), "6", label="addition line")
     v.total("8l", "8a 8b 8e 8f 8g 8h 8j 8k")
@@ -200,15 +201,15 @@ def compute_wi4(*, federal_income="0", additions=None, subtractions=None, nonapp
     s.total("11", "9 10")
     s["12"] = nonneg(p, "line 12", insurance_loss_adjustment)
     if s["12"] and s["11"] >= 0:
-        raise ValueError(f"{p} line 12 applies only to a loss on line 11.")
+        raise refuse('State WI Business', '12', f"{p} line 12 applies only to a loss on line 11.", f"{p} line 12 applies only to a loss on line 11.")
     s.total("13", "11 12")
     s["14"] = nonneg(p, "line 14", loss_carryforward)
     if s["14"] > max(s["13"], ZERO):
-        raise ValueError(f"{p} line 14 cannot be more than the income on line 13.")
+        raise refuse('State WI Business', '14', f"{p} line 14 cannot be more than the income on line 13.", f"{p} line 14 cannot be more than the income on line 13.")
     s.total("15", "13 -14")
     s["16"], s["17"] = whole(max(s["15"], ZERO) * RATE), nonneg(p, "line 17", insurance_tax_adjustment)
     if s["17"] > s["16"]:
-        raise ValueError(f"{p} line 17 cannot be more than the tax.")
+        raise refuse('State WI Business', '17', f"{p} line 17 cannot be more than the tax.", f"{p} line 17 cannot be more than the tax.")
     s.total("18", "16 -17")
     s["19"] = nonneg(p, "line 19", credits)
     s.total("20", "18 -19", least=0)
@@ -232,7 +233,7 @@ def compute_wi5s(*, government_interest=0, receipts_wisconsin=0, receipts_everyw
     require_state_package("WI")
     p = "Wisconsin Form 5S"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State WI Business', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     k = _shares(p + " Schedule 5K", schedule_5k, schedule_5k_other, _S_LINES,
                 "13a 13b 13c 13d 13e 13f 13g 13h 13i-1 13i-2 13i-3 13j 15d 15e 18a 18b 20", "11", "19")
     s = Sheet(p)
@@ -279,7 +280,7 @@ def compute_wi3(*, entity_level_election=False, p_entity_items=None, other_state
     require_state_package("WI")
     p = "Wisconsin Form 3"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State WI Business', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     k = _shares(p + " Schedule 3K", schedule_3k, schedule_3k_other, _P_LINES,
                 "15a 15b 15c 15d 15e 15f 15g 15h 15i-1 15i-2 15i-3 15j 17d 17e 22a 22b 24", "12", "23", extra=("4c", ("4a", "4b")))
     s = Sheet(p)

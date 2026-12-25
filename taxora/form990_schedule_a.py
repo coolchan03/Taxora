@@ -22,6 +22,7 @@ from __future__ import annotations
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from .diagnostics import refuse
 
 FORM = "Schedule A (Form 990)"
 ZERO = Decimal("0.00")
@@ -37,23 +38,23 @@ CENT = Decimal("0.01")
 
 def _amt(label, value):
     if value is None:
-        raise ValueError(f"Missing {FORM} {label}; enter 0 if none.")
+        raise refuse(FORM, 'n/a', f"Missing {FORM} {label}; enter 0 if none.", f"Missing {FORM} {label}; enter 0 if none.")
     v = money(str(value))
     if v < 0:
-        raise ValueError(f"{FORM} {label} can't be negative.")
+        raise refuse(FORM, 'n/a', f"{FORM} {label} can't be negative.", f"{FORM} {label} can't be negative.")
     return v
 
 
 def _signed(label, value):
     if value is None:
-        raise ValueError(f"Missing {FORM} {label}; enter 0 if none.")
+        raise refuse(FORM, 'n/a', f"Missing {FORM} {label}; enter 0 if none.", f"Missing {FORM} {label}; enter 0 if none.")
     return money(str(value))
 
 
 def _row(entries, line, part, *, signed=False):
     vals = list((entries or {}).get(line, ["0"] * 5))
     if len(vals) != 5:
-        raise ValueError(f"{FORM} {part} line {line} needs five years, 2021 through 2025.")
+        raise refuse(FORM, 'see message', f"{FORM} {part} line {line} needs five years, 2021 through 2025.", f"{FORM} {part} line {line} needs five years, 2021 through 2025.")
     conv = _signed if signed else _amt
     row = {c: conv(f"{part} line {line} ({c})", v) for c, v in zip(COLS, vals)}
     row["f"] = sum((row[c] for c in COLS), ZERO)
@@ -68,7 +69,7 @@ def _add(*rows):
 
 def _pct(numerator, denominator, places):
     if denominator <= 0:
-        raise ValueError(f"{FORM}: total support must be more than zero.")
+        raise refuse(FORM, 'n/a', f"{FORM}: total support must be more than zero.", f"{FORM}: total support must be more than zero.")
     ratio = numerator / denominator
     return ratio, (ratio * 100).quantize(places, rounding=ROUND_HALF_UP)
 
@@ -78,7 +79,7 @@ def _prior_pct(label, value):
         return None
     v = Decimal(str(value))
     if v < 0 or v > 100:
-        raise ValueError(f"{FORM} {label} must be a percentage from 0 to 100.")
+        raise refuse(FORM, 'n/a', f"{FORM} {label} must be a percentage from 0 to 100.", f"{FORM} {label} must be a percentage from 0 to 100.")
     return v
 
 
@@ -90,7 +91,7 @@ def part2(entries, *, donors=(), first_five_years=False, prior_year_pct=None,
     e = dict(entries or {})
     extra = set(e) - {"1", "2", "3", "8", "9", "10", "12"}
     if extra:
-        raise ValueError(f"Unknown {FORM} Part II lines: {sorted(extra)}.")
+        raise refuse(FORM, 'n/a', f"Unknown {FORM} Part II lines: {sorted(extra)}.", f"Unknown {FORM} Part II lines: {sorted(extra)}.")
     out = {k: _row(e, k, "Part II") for k in ("1", "2", "3", "8", "10")}
     out["9"] = _row(e, "9", "Part II", signed=True)
     out["4"] = _add(out["1"], out["2"], out["3"])
@@ -103,13 +104,14 @@ def part2(entries, *, donors=(), first_five_years=False, prior_year_pct=None,
     for i, d in enumerate(donors):
         amounts = list(d.get("amounts") or [])
         if len(amounts) != 5:
-            raise ValueError(f"{FORM} donor {i + 1} needs five years of contributions.")
+            raise refuse(FORM, 'n/a', f"{FORM} donor {i + 1} needs five years of contributions.", f"{FORM} donor {i + 1} needs five years of contributions.")
         total = sum((_amt(f"donor {i + 1} contribution", a) for a in amounts), ZERO)
         donor_total += total
         excess = ZERO if d.get("excluded") else max(total - limit, ZERO)
         excess_rows.append({"name": d.get("name"), "total": total, "excess": excess})
     if donor_total > out["1"]["f"]:
-        raise ValueError(f"{FORM} Part II: donor contributions {donor_total} are more than "
+        raise refuse(FORM, '1', f"{FORM} Part II: donor contributions {donor_total} are more than "
+                         f"line 1, column (f) {out['1']['f']}.", f"{FORM} Part II: donor contributions {donor_total} are more than "
                          f"line 1, column (f) {out['1']['f']}.")
     out["donors"] = excess_rows
     out["5"] = sum((r["excess"] for r in excess_rows), ZERO)
@@ -143,7 +145,7 @@ def part3(entries, *, payers=(), first_five_years=False, prior_year_pct=None,
     lines = ("1", "2", "3", "4", "5", "7a", "10a", "10b", "11", "12")
     extra = set(e) - set(lines)
     if extra:
-        raise ValueError(f"Unknown {FORM} Part III lines: {sorted(extra)}.")
+        raise refuse(FORM, 'n/a', f"Unknown {FORM} Part III lines: {sorted(extra)}.", f"Unknown {FORM} Part III lines: {sorted(extra)}.")
     out = {k: _row(e, k, "Part III") for k in lines if k not in ("10b", "11")}
     out["10b"] = _row(e, "10b", "Part III", signed=True)
     out["11"] = _row(e, "11", "Part III", signed=True)
@@ -161,7 +163,7 @@ def part3(entries, *, payers=(), first_five_years=False, prior_year_pct=None,
     for i, p in enumerate(payers):
         amounts = list(p.get("amounts") or [])
         if len(amounts) != 5:
-            raise ValueError(f"{FORM} payer {i + 1} needs five years of receipts.")
+            raise refuse(FORM, 'n/a', f"{FORM} payer {i + 1} needs five years of receipts.", f"{FORM} payer {i + 1} needs five years of receipts.")
         vals = {c: _amt(f"payer {i + 1} receipts ({c})", a) for c, a in zip(COLS, amounts)}
         row = {c: max(vals[c] - floor[c], ZERO) for c in COLS}
         for c in COLS:
@@ -169,7 +171,7 @@ def part3(entries, *, payers=(), first_five_years=False, prior_year_pct=None,
             receipts[c] -= vals[c]
         rows.append({"name": p.get("name"), "excess": row})
     if any(receipts[c] < 0 for c in COLS):
-        raise ValueError(f"{FORM} Part III: payer receipts are more than lines 2 and 3.")
+        raise refuse(FORM, '2', f"{FORM} Part III: payer receipts are more than lines 2 and 3.", f"{FORM} Part III: payer receipts are more than lines 2 and 3.")
     out["payers"] = rows
     excess["f"] = sum((excess[c] for c in COLS), ZERO)
     out["7b"] = excess

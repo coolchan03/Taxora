@@ -19,6 +19,7 @@ from taxora._state_lines import ZERO, count, gate_inputs, nonneg, signed, status
 from taxora.release_scope import require_state_package
 from taxora.state_mt_schedules import (ENTRY_CAPTIONS, ENTRY_TABLES, schedule_2ec, schedule_i, schedule_ii, schedule_iii,  # noqa: F401
                                        schedule_iv)
+from .diagnostics import refuse
 
 _P = "Montana Form 2"
 STATUSES = ("single", "mfj", "mfs", "hoh", "widowed")
@@ -63,7 +64,7 @@ def compute_mt2(*, filing_status, federal_agi, deductions_12e_13b, additions="0"
                 sch_i=None, sch_ii=None, sch_iii=None, other_states=None, sch_iv=None, sch_2ec=None, reviewed=False):
     require_state_package("MT")
     if sch_ii and not part_year_or_nonresident:
-        raise ValueError(f"{_P} Schedule II is for part-year, mixed residency and nonresident returns.")
+        raise refuse('State MT Form2', 'n/a', f"{_P} Schedule II is for part-year, mixed residency and nonresident returns.", f"{_P} Schedule II is for part-year, mixed residency and nonresident returns.")
     gate_inputs(_P, reviewed, part_year_or_nonresident and not sch_ii)
     status(_P, filing_status, STATUSES)
     n = lambda label, v: nonneg(_P, "line " + label, v)
@@ -72,7 +73,7 @@ def compute_mt2(*, filing_status, federal_agi, deductions_12e_13b, additions="0"
     def from_schedule(name, result, typed):
         for value in typed:
             if n(name, value):
-                raise ValueError(f"{_P}: {name} is filled in, so leave the lines it computes blank.")
+                raise refuse('State MT Form2', 'n/a', f"{_P}: {name} is filled in, so leave the lines it computes blank.", f"{_P}: {name} is filled in, so leave the lines it computes blank.")
         nested[name] = result
         return result
 
@@ -93,7 +94,7 @@ def compute_mt2(*, filing_status, federal_agi, deductions_12e_13b, additions="0"
         del w["13"]                                       # residents only
     if sch_iii or other_states:
         if other_states and nonresident:
-            raise ValueError(f"{_P}: a nonresident cannot claim the credit for tax paid to another state.")
+            raise refuse('State MT Form2', 'n/a', f"{_P}: a nonresident cannot claim the credit for tax paid to another state.", f"{_P}: a nonresident cannot claim the credit for tax paid to another state.")
         three, copies = schedule_iii(sch_iii, other_states, worksheet=w, two=two)
         from_schedule("schedule_iii", three, (nonrefundable_credits, refundable_credits))
         nonrefundable_credits, refundable_credits = str(three["14"]), str(three["17"])
@@ -116,6 +117,6 @@ def compute_mt2(*, filing_status, federal_agi, deductions_12e_13b, additions="0"
     l["22"], l["23"] = max(ZERO, l["10"] - l["21"]), max(ZERO, l["21"] - l["10"])
     l["24"], l["25"] = n("24", apply_to_estimates), n("25", deposit_529)
     if l["24"] + l["25"] > l["23"]:
-        raise ValueError(f"{_P} lines 24 and 25 cannot exceed the line 23 overpayment.")
+        raise refuse('State MT Form2', '24', f"{_P} lines 24 and 25 cannot exceed the line 23 overpayment.", f"{_P} lines 24 and 25 cannot exceed the line 23 overpayment.")
     l["26"] = l["23"] - l["24"] - l["25"]
     return {**l, **nested}

@@ -23,6 +23,7 @@ from taxora._state_lines import count
 from taxora.entry_state_tables import record
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ZERO = Decimal(0)
 # status: (standard deduction, maximum age/blind boxes)
@@ -52,7 +53,7 @@ def _w(v):
 def _a(label, v):
     m = _w(money(v))
     if m < 0:
-        raise ValueError(f"Vermont IN-111 {label} cannot be negative.")
+        raise refuse('State VT In111', 'n/a', f"Vermont IN-111 {label} cannot be negative.", f"Vermont IN-111 {label} cannot be negative.")
     return m
 
 
@@ -60,7 +61,7 @@ def tax_on_income(filing_status, taxable_income, *, use_schedule=False):
     """Line 8 tax from the table (under $75,000) or the rate schedule."""
     require_state_package("VT")
     if filing_status not in STATUSES:
-        raise ValueError("Vermont IN-111 filing status must be one of " + ", ".join(STATUSES) + ".")
+        raise refuse('State VT In111', 'n/a', "Vermont IN-111 filing status must be one of " + ", ".join(STATUSES) + ".", "Vermont IN-111 filing status must be one of " + ", ".join(STATUSES) + ".")
     x = _a("taxable income", taxable_income)
     if x < 75000 and not use_schedule:
         if x < 100:
@@ -99,24 +100,24 @@ def compute_in111(*, filing_status, federal_agi, residency="resident", in112_add
                   credit_to_estimated="0", credit_to_property_tax="0", estimated_tax_charge="0", amended=False, reviewed=False):
     require_state_package("VT")
     if not reviewed:
-        raise ValueError("Vermont IN-111 input must be reviewed.")
+        raise refuse('State VT In111', 'n/a', "Vermont IN-111 input must be reviewed.", "Vermont IN-111 input must be reviewed.")
     if residency not in RESIDENCY:
-        raise ValueError("Vermont IN-111 residency must be one of " + ", ".join(RESIDENCY) + ".")
+        raise refuse('State VT In111', 'n/a', "Vermont IN-111 residency must be one of " + ", ".join(RESIDENCY) + ".", "Vermont IN-111 residency must be one of " + ", ".join(RESIDENCY) + ".")
     if (residency == "resident") == bool(in113):
-        raise ValueError("Vermont IN-111: part-year residents and nonresidents, and only they, complete Schedule IN-113 Part I.")
+        raise refuse('State VT In111', 'n/a', "Vermont IN-111: part-year residents and nonresidents, and only they, complete Schedule IN-113 Part I.", "Vermont IN-111: part-year residents and nonresidents, and only they, complete Schedule IN-113 Part I.")
     if amended:
-        raise ValueError("Vermont IN-111 amended returns are not supported.")
+        raise refuse('State VT In111', 'n/a', "Vermont IN-111 amended returns are not supported.", "Vermont IN-111 amended returns are not supported.")
     if filing_status not in STATUSES:
-        raise ValueError("Vermont IN-111 filing status must be one of " + ", ".join(STATUSES) + ".")
+        raise refuse('State VT In111', 'n/a', "Vermont IN-111 filing status must be one of " + ", ".join(STATUSES) + ".", "Vermont IN-111 filing status must be one of " + ", ".join(STATUSES) + ".")
     if use_tax is None and not purchases:
-        raise ValueError("Vermont IN-111 line 22 use tax must be entered (enter 0 when none is owed).")
+        raise refuse('State VT In111', '22', "Vermont IN-111 line 22 use tax must be entered (enter 0 when none is owed).", "Vermont IN-111 line 22 use tax must be entered (enter 0 when none is owed).")
     standard, max_boxes = STATUSES[filing_status]
     age_blind_boxes, dependents = count("Vermont IN-111", "age and blind boxes", age_blind_boxes, max_boxes), count("Vermont IN-111", "line 5c", dependents)
     if spouse_exemption and filing_status != "mfj":
-        raise ValueError("Vermont IN-111 line 5b is allowed only on a joint return.")
+        raise refuse('State VT In111', '5b', "Vermont IN-111 line 5b is allowed only on a joint return.", "Vermont IN-111 line 5b is allowed only on a joint return.")
     def once(line, typed, given):
         if given and money(typed or "0"):
-            raise ValueError(f"Vermont IN-111 line {line}: enter the schedule or the amount, not both.")
+            raise refuse('State VT In111', 'see message', f"Vermont IN-111 line {line}: enter the schedule or the amount, not both.", f"Vermont IN-111 line {line}: enter the schedule or the amount, not both.")
 
     l, nested = {"1": _w(money(federal_agi)), "2": _w(money(modifications))}, {}
     l["4"] = Decimal(standard + 1250 * age_blind_boxes)
@@ -162,7 +163,7 @@ def compute_in111(*, filing_status, federal_agi, residency="resident", in112_add
     if in112_credits:
         once("26c", refundable_credits, True)
         if residency == "nonresident":
-            raise ValueError("Vermont IN-112 Part II refundable credits are for residents and part-year residents.")
+            raise refuse('State VT In111', 'n/a', "Vermont IN-112 Part II refundable credits are for residents and part-year residents.", "Vermont IN-112 Part II refundable credits are for residents and part-year residents.")
         part = {} if residency == "resident" else {"vermont_income": nested["in113"]["14B"], "total_income": nested["in113"]["14A"]}
         nested["in112_credits"] = sch.refundable_credits(in112_credits, agi=l["1"], **part)
         l["26c"] = nested["in112_credits"]["17"]
@@ -170,12 +171,12 @@ def compute_in111(*, filing_status, federal_agi, residency="resident", in112_add
     l["27"] = max(ZERO, l["26f"] - l["25"])
     l["28a"], l["28b"] = _a("line 28a", credit_to_estimated), _a("line 28b", credit_to_property_tax)
     if l["28a"] + l["28b"] > l["27"]:
-        raise ValueError("Vermont IN-111 lines 28a and 28b cannot exceed the line 27 overpayment.")
+        raise refuse('State VT In111', '28a', "Vermont IN-111 lines 28a and 28b cannot exceed the line 27 overpayment.", "Vermont IN-111 lines 28a and 28b cannot exceed the line 27 overpayment.")
     l["29"] = l["27"] - l["28a"] - l["28b"]
     l["30"] = max(ZERO, l["25"] - l["26f"])
     l["31"] = _a("line 31", estimated_tax_charge)
     if l["31"] and l["27"]:
-        raise ValueError("Vermont IN-111 line 31 with an overpayment is not supported.")
+        raise refuse('State VT In111', '31', "Vermont IN-111 line 31 with an overpayment is not supported.", "Vermont IN-111 line 31 with an overpayment is not supported.")
     l["32"] = l["30"] + l["31"]
     l["verification"], l["sources"] = UNVERIFIED, SOURCES
     return {**l, **nested}

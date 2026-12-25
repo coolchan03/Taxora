@@ -19,6 +19,7 @@ from pathlib import Path
 from taxora._state_lines import ZERO, detail, form_lines, nonneg, whole
 from taxora.entry_state_tables import grid
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 HUNDRED = Decimal(100)
 _INCOME = ("1 Wages; 2 Taxable interest; 3 Ordinary dividends; 4 Alimony received; 5 Business income (loss); 6 Capital gain (loss); "
@@ -62,11 +63,11 @@ def surtax_rate(prefix, county, district):
     table, county, district = _table(), str(county).strip().lower(), str(district).strip().lower()
     c = next((k for k, name in table["counties"].items() if county in (k, k.lstrip("0"), name.lower())), None)
     if c is None:
-        raise ValueError(f"{prefix} line 19: {county or 'blank'} is not an Iowa county name or number.")
+        raise refuse('State IA Schedules', '19', f"{prefix} line 19: {county or 'blank'} is not an Iowa county name or number.", f"{prefix} line 19: {county or 'blank'} is not an Iowa county name or number.")
     d = next((k for k in table["rates"][c] if district in (k, k.lstrip("0"), table["districts"][k].lower())), None)
     if d is None:
         choices = ", ".join(f"{k} {table['districts'][k]}" for k in table["rates"][c])
-        raise ValueError(f"{prefix} line 19: the surtax table for {table['counties'][c]} County lists {choices}.")
+        raise refuse('State IA Schedules', '19', f"{prefix} line 19: the surtax table for {table['counties'][c]} County lists {choices}.", f"{prefix} line 19: the surtax table for {table['counties'][c]} County lists {choices}.")
     return Decimal(table["rates"][c][d])
 
 
@@ -83,7 +84,7 @@ def schedule_1(prefix, additions, subtractions, deductions):
 
 def _income(prefix, form, amounts, s):
     if not isinstance(amounts, dict):
-        raise ValueError(f"{prefix}: enter the {form} income by line.")
+        raise refuse('State IA Schedules', 'n/a', f"{prefix}: enter the {form} income by line.", f"{prefix}: enter the {form} income by line.")
     return detail(prefix, form, amounts, _INCOME_LINES, s, "", _LOSS)
 
 

@@ -15,6 +15,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from taxora._state_lines import Sheet, ZERO, count, form_lines, nonneg, ratio, signed, split, whole
 from taxora.entry_state_tables import grid, rows
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 RATE = Decimal("0.0699")
 _DETAILS = (("1", "Interest"), ("2", "Dividends"), ("3", "Business income or loss"), ("4", "Capital gain or loss"),
@@ -47,9 +48,9 @@ def compute_ct1041(*, residency="resident", federal_taxable_income="0", adjustme
     require_state_package("CT")
     p = "Connecticut CT-1041"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State CT 1041', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     if residency not in ENTRY_CHOICES["residency"]:
-        raise ValueError(f"{p}: residency must be one of " + ", ".join(ENTRY_CHOICES["residency"]) + ".")
+        raise refuse('State CT 1041', 'n/a', f"{p}: residency must be one of " + ", ".join(ENTRY_CHOICES["residency"]) + ".", f"{p}: residency must be one of " + ", ".join(ENTRY_CHOICES["residency"]) + ".")
     resident, partyear = residency == "resident", residency == "part-year trust"
     s, a = Sheet(p), Sheet(p + " Schedule A", "a").typed(adjustments, "1 2 3 4 5 7 8 9 10 10a 11", label="line")
     a.total("6", "1 2 3 4 5")
@@ -59,13 +60,13 @@ def compute_ct1041(*, residency="resident", federal_taxable_income="0", adjustme
     # CT-1041B
     people = [r for r in beneficiaries if r.get("income") or r.get("pe_credit")]
     if len(people) > 4:
-        raise ValueError(f"{p}: room for four beneficiaries.")
+        raise refuse('State CT 1041', 'n/a', f"{p}: room for four beneficiaries.", f"{p}: room for four beneficiaries.")
     weights = [nonneg(p, "beneficiary's share", r.get("income") or 0) for r in people] + [nonneg(p, "trust's share", fiduciary_income)]
     cents = lambda v: v.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     letters = [*"abcd"[:len(people)], "e"]
     shares = split(a["a13"], weights, cents)
     if people and not shares:
-        raise ValueError(f"{p}: enter the shares of distributable net income.")
+        raise refuse('State CT 1041', 'n/a', f"{p}: enter the shares of distributable net income.", f"{p}: enter the shares of distributable net income.")
     for k, w, (percent, amount) in zip(letters, weights, shares):
         b["b3" + k], b["b4" + k], b["b5" + k] = w, percent, amount
     own = b("4e") if shares else Decimal(100)
@@ -75,16 +76,16 @@ def compute_ct1041(*, residency="resident", federal_taxable_income="0", adjustme
     if noncontingent:
         n = {str(k): count(p, "noncontingent beneficiaries", v) for k, v in noncontingent.items() if v not in (None, "")}
         if set(n) - {"1", "2"}:
-            raise ValueError(f"{p}: CT-1041B Part 2 takes lines 1 and 2.")
+            raise refuse('State CT 1041', '1', f"{p}: CT-1041B Part 2 takes lines 1 and 2.", f"{p}: CT-1041B Part 2 takes lines 1 and 2.")
         if n.get("2"):
             if residency == "nonresident":
-                raise ValueError(f"{p}: CT-1041B Part 2 is for resident inter vivos trusts.")
+                raise refuse('State CT 1041', 'n/a', f"{p}: CT-1041B Part 2 is for resident inter vivos trusts.", f"{p}: CT-1041B Part 2 is for resident inter vivos trusts.")
             b["n1"], b["n2"] = Decimal(n.get("1", 0)), Decimal(n["2"])
             b["n3"] = b["n1"] + b["n2"]
             fraction = b["n4"] = ratio(b["n1"], b["n3"])
     # CT-1041FA Parts 3 and 2
     if not connecticut_sources and (not resident or fraction is not None):
-        raise ValueError(f"{p}: Schedule CT-1041FA Part 3 is needed for this return.")
+        raise refuse('State CT 1041', 'n/a', f"{p}: Schedule CT-1041FA Part 3 is needed for this return.", f"{p}: Schedule CT-1041FA Part 3 is needed for this return.")
     if connecticut_sources:
         f.columns(connecticut_sources, {n: "ab" for n, _ in _DETAILS}, tuple("345678"))
         for k in "ab":
@@ -130,7 +131,7 @@ def compute_ct1041(*, residency="resident", federal_taxable_income="0", adjustme
             f["f9"] = f["f8"] = f["f4"] + f["f7"]
         else:
             if residency_portion:
-                raise ValueError(f"{p}: lines 4d and 4g are for part-year trusts with nonresident noncontingent beneficiaries.")
+                raise refuse('State CT 1041', '4d', f"{p}: lines 4d and 4g are for part-year trusts with nonresident noncontingent beneficiaries.", f"{p}: lines 4d and 4g are for part-year trusts with nonresident noncontingent beneficiaries.")
             f["f9"] = max(f["f3"], f["f4"])
         f["f10"] = whole(max(f["f9"], ZERO) * RATE)
         if special:
@@ -143,7 +144,7 @@ def compute_ct1041(*, residency="resident", federal_taxable_income="0", adjustme
     places = [r for r in jurisdictions if r.get("income") or r.get("tax")]
     if places:
         if residency == "nonresident" or len(places) > 2:
-            raise ValueError(f"{p} Schedule B is for resident estates and trusts, with room for two jurisdictions.")
+            raise refuse('State CT 1041', 'n/a', f"{p} Schedule B is for resident estates and trusts, with room for two jurisdictions.", f"{p} Schedule B is for resident estates and trusts, with room for two jurisdictions.")
         d["d1"] = base + nonneg(p, "jurisdiction loss", jurisdiction_loss)
         factor = Decimal(1) if fraction is None else fraction
         for k, r in zip("ab", places):
@@ -158,13 +159,13 @@ def compute_ct1041(*, residency="resident", federal_taxable_income="0", adjustme
     s.total("7", "5 6")
     s.total("9", "7 -8")
     if s["9"] < 0:
-        raise ValueError(f"{p} line 8: credits cannot be more than line 7.")
+        raise refuse('State CT 1041', '8', f"{p} line 8: credits cannot be more than line 7.", f"{p} line 8: credits cannot be more than line 7.")
     s.typed(payments, "10 11 12 15 20 21 22", label="payment line")
     s["12a"] = credits[-1]
     s.total("13", "10 11 12 12a")
     s.total("14", "13 -9", least=0)
     if s("15") > s["14"]:
-        raise ValueError(f"{p} line 15 cannot be more than the overpayment.")
+        raise refuse('State CT 1041', '15', f"{p} line 15 cannot be more than the overpayment.", f"{p} line 15 cannot be more than the overpayment.")
     s["18"] = s.total("16", "14 -15")
     s.total("19", "9 -13", least=0)
     s.total("23", "19 20 21 22")

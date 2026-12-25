@@ -1,4 +1,4 @@
-import { rpc, send, h, field, passwordField, select, action, refusal, toast } from "./ui.js";
+import { rpc, send, h, field, passwordField, select, action, refusal, toast, auditLog, revisionHistory } from "./ui.js";
 import { saveFile } from "./files.js";
 import { clearDrafts } from "./entry.js";
 
@@ -108,5 +108,6 @@ function openCard(client) {
         await rpc("change_password", { current: current.value, new: next.value });
         current.value = next.value = "";
         return h("p", null, "Password changed. Earlier exported copies still open with the old one.");
-      }), out));
+      }), out),
+    auditLog(), revisionHistory());
 }

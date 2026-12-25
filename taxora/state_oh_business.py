@@ -9,6 +9,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import at_most, sheet, total
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 SIX = Decimal("0.000001")
 RATE = Decimal("0.03")
@@ -26,14 +27,14 @@ def _apportion(l, form, prop, payroll, sales, result):
     for line, (name, weight) in zip(lines, WEIGHTS):
         inside, everywhere = l[line + "w"], l[line + "e"]
         if inside > everywhere:
-            raise ValueError(f"{form}: {name} within Ohio cannot be more than {name} everywhere.")
+            raise refuse('State OH Business', 'n/a', f"{form}: {name} within Ohio cannot be more than {name} everywhere.", f"{form}: {name} within Ohio cannot be more than {name} everywhere.")
         if everywhere:
             l[line + "r"] = (inside / everywhere).quantize(SIX)
             l[line + "g"] = (weight / used).quantize(SIX).normalize()
             l[line + "x"] = (l[line + "r"] * weight / used).quantize(SIX)
             l[result] += l[line + "x"]
     if not used:
-        raise ValueError(f"{form}: enter property, payroll or sales everywhere so the Ohio ratio can be figured.")
+        raise refuse('State OH Business', 'n/a', f"{form}: enter property, payroll or sales everywhere so the Ohio ratio can be figured.", f"{form}: enter property, payroll or sales everywhere so the Ohio ratio can be figured.")
 
 
 def _factors(prop, payroll, sales):
@@ -52,10 +53,11 @@ def compute_it4738(l, participating_investors, financial_institution):
     require_state_package("OH")
     form = "Form IT 4738"
     if financial_institution:
-        raise ValueError(f"{form}: financial institutions use a different apportionment worksheet, which is not supported.")
+        raise refuse('State OH Business', 'n/a', f"{form}: financial institutions use a different apportionment worksheet, which is not supported.", f"{form}: financial institutions use a different apportionment worksheet, which is not supported.")
     investors = int(str(participating_investors or "0"))
     if l["30"] + l["31"] < -3000 * investors:
-        raise ValueError(f"{form} lines 30 and 31: an overall capital loss is limited to $3,000 for each participating investor. "
+        raise refuse('State OH Business', '30', f"{form} lines 30 and 31: an overall capital loss is limited to $3,000 for each participating investor. "
+                         "Enter the number of investors and reduce line 31.", f"{form} lines 30 and 31: an overall capital loss is limited to $3,000 for each participating investor. "
                          "Enter the number of investors and reduce line 31.")
     l["36"] = l["1"] = total(l, *(str(n) for n in range(22, 33)), "33a", "33b", "33c", "34", "35")
     l["42"] = l["2"] = total(l, *(str(n) for n in range(37, 42)))
@@ -92,12 +94,12 @@ def compute_it1140(l, trust, financial_institution):
     require_state_package("OH")
     form = "Form IT 1140"
     if financial_institution:
-        raise ValueError(f"{form}: financial institutions use a different apportionment worksheet, which is not supported.")
+        raise refuse('State OH Business', 'n/a', f"{form}: financial institutions use a different apportionment worksheet, which is not supported.", f"{form}: financial institutions use a different apportionment worksheet, which is not supported.")
     schedule_1 = [f"{n}{c}" for n in ("14", "15a", "15b", "15c", "16", "17", "18", "20", "21", "22") for c in "ab"]
     schedule_2 = [f"{n}{c}" for n in ("28a", "28b", "29", "30") for c in "we"]
     schedule_3 = ("32", "33a", "33b", "33c", "34", "35", "36")
     if any(l[n] for n in (schedule_1 + schedule_2 if trust else schedule_3)):
-        raise ValueError(f"{form}: a trust uses Schedule III; a pass-through entity uses Schedules I and II. Clear the other lines.")
+        raise refuse('State OH Business', 'n/a', f"{form}: a trust uses Schedule III; a pass-through entity uses Schedules I and II. Clear the other lines.", f"{form}: a trust uses Schedule III; a pass-through entity uses Schedules I and II. Clear the other lines.")
     if trust:
         l["37"] = max(ZERO, total(l, *schedule_3[:5]) - l["35"] - l["36"])
         l["39"] = whole(l["37"] * RATE) if l["37"] > 1000 else ZERO

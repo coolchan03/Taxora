@@ -18,6 +18,7 @@ Entered amounts that are not computed here: line 2 (the adjusted gross estate fi
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 CEILING_2025 = Decimal("1420000.00")
@@ -28,10 +29,10 @@ def _row(kind, row, labels):
     for lab in labels:
         v = row[lab]
         if not isinstance(v, str) and not isinstance(v, int):
-            raise ValueError(f"Schedule T {kind} {lab} must be a string or integer amount.")
+            raise refuse('Form 706', 'n/a', f"Schedule T {kind} {lab} must be a string or integer amount.", f"Schedule T {kind} {lab} must be a string or integer amount.")
         m = money(v if isinstance(v, str) else str(v))
         if m < 0:
-            raise ValueError(f"Schedule T {kind} {lab} cannot be negative.")
+            raise refuse('Form 706', 'n/a', f"Schedule T {kind} {lab} cannot be negative.", f"Schedule T {kind} {lab} cannot be negative.")
         out.append(m)
     return out
 
@@ -42,18 +43,18 @@ def schedule_t(*, line2_adjusted_gross_estate, line6_rows, line8_additional, lin
     line14_rows: [{"d": adjusted value}]; additional totals: {"d","e","f"} (lines 6/10) or {"d"} (line 14).
     Returns the Part II totals and the ceiling and percentage results."""
     if reviewed is not True:
-        raise ValueError("Schedule T requires an explicitly reviewed input set.")
+        raise refuse('Form 706', 'n/a', "Schedule T requires an explicitly reviewed input set.", "Schedule T requires an explicitly reviewed input set.")
     ge = money(line2_adjusted_gross_estate if isinstance(line2_adjusted_gross_estate, str)
                else str(line2_adjusted_gross_estate))
     if ge <= 0:
-        raise ValueError("Schedule T line 2 adjusted gross estate must be above zero.")
+        raise refuse('Form 706', '2', "Schedule T line 2 adjusted gross estate must be above zero.", "Schedule T line 2 adjusted gross estate must be above zero.")
 
     def totals(rows, extra, labels, kind):
         tot = [ZERO] * len(labels)
         for r in rows:
             vals = _row(kind, r, labels)
             if len(labels) == 3 and (vals[1] > vals[0] or vals[2] > vals[0]):
-                raise ValueError(f"Schedule T {kind}: adjusted and qualified-use values cannot exceed full value.")
+                raise refuse('Form 706', 'n/a', f"Schedule T {kind}: adjusted and qualified-use values cannot exceed full value.", f"Schedule T {kind}: adjusted and qualified-use values cannot exceed full value.")
             tot = [a + b for a, b in zip(tot, vals)]
         ex = _row(kind + " additional", extra, labels)
         return tot, ex

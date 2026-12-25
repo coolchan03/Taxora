@@ -41,6 +41,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 HUNDRED = Decimal("100")
@@ -59,22 +60,23 @@ def _a(label, v):
     try:
         return money(v if isinstance(v, str) else str(v))
     except ValueError as exc:
-        raise ValueError(f"Georgia Schedule 3 {label}: {exc}") from None
+        raise refuse('State GA Schedule3', 'n/a', f"Georgia Schedule 3 {label}: {exc}", f"Georgia Schedule 3 {label}: {exc}") from None
 
 
 def _columns(line, raw):
     """Resolve columns a, b and c for one line from any two of them (or column a alone when zero)."""
     if type(raw) is not dict:
-        raise ValueError(f"Georgia Schedule 3 line {line} must be a mapping of columns a, b and c.")
+        raise refuse('State GA Schedule3', 'see message', f"Georgia Schedule 3 line {line} must be a mapping of columns a, b and c.", f"Georgia Schedule 3 line {line} must be a mapping of columns a, b and c.")
     unknown = sorted(set(raw) - {"a", "b", "c"})
     if unknown:
-        raise ValueError(f"Georgia Schedule 3 line {line} has unknown column(s): {', '.join(unknown)}.")
+        raise refuse('State GA Schedule3', 'see message', f"Georgia Schedule 3 line {line} has unknown column(s): {', '.join(unknown)}.", f"Georgia Schedule 3 line {line} has unknown column(s): {', '.join(unknown)}.")
     if not raw:
-        raise ValueError(f"Georgia Schedule 3 line {line} has no columns; give zero explicitly.")
+        raise refuse('State GA Schedule3', 'see message', f"Georgia Schedule 3 line {line} has no columns; give zero explicitly.", f"Georgia Schedule 3 line {line} has no columns; give zero explicitly.")
     vals = {col: _a(f"line {line} column ({col.upper()})", value) for col, value in raw.items()}
     if len(vals) == 3:
         if vals["a"] != vals["b"] + vals["c"]:
-            raise ValueError(f"Georgia Schedule 3 line {line}: column A must equal column B plus column C "
+            raise refuse('State GA Schedule3', 'see message', f"Georgia Schedule 3 line {line}: column A must equal column B plus column C "
+                             f"({vals['a']} is not {vals['b']} + {vals['c']}).", f"Georgia Schedule 3 line {line}: column A must equal column B plus column C "
                              f"({vals['a']} is not {vals['b']} + {vals['c']}).")
         return vals
     if len(vals) == 2:
@@ -87,7 +89,8 @@ def _columns(line, raw):
         return vals
     if "a" in vals and vals["a"] == 0:
         return {"a": ZERO, "b": ZERO, "c": ZERO}
-    raise ValueError(f"Georgia Schedule 3 line {line}: give at least two of columns A, B and C, or column A alone "
+    raise refuse('State GA Schedule3', 'see message', f"Georgia Schedule 3 line {line}: give at least two of columns A, B and C, or column A alone "
+                     "when it is zero.", f"Georgia Schedule 3 line {line}: give at least two of columns A, B and C, or column A alone "
                      "when it is zero.")
 
 
@@ -113,43 +116,47 @@ def compute_schedule3(*, status, lines, itemizing=False, itemized_deductions=Non
     """
     require_state_package("GA")
     if reviewed is not True:
-        raise ValueError("Georgia Schedule 3 input must be reviewed.")
+        raise refuse('State GA Schedule3', 'n/a', "Georgia Schedule 3 input must be reviewed.", "Georgia Schedule 3 input must be reviewed.")
     if type(status) is not str or status not in STANDARD:
-        raise ValueError("Georgia Schedule 3 status must be single, mfj, mfs, hoh or qss.")
+        raise refuse('State GA Schedule3', 'n/a', "Georgia Schedule 3 status must be single, mfj, mfs, hoh or qss.", "Georgia Schedule 3 status must be single, mfj, mfs, hoh or qss.")
     if type(itemizing) is not bool:
-        raise ValueError("Georgia Schedule 3 itemizing must be true or false.")
+        raise refuse('State GA Schedule3', 'n/a', "Georgia Schedule 3 itemizing must be true or false.", "Georgia Schedule 3 itemizing must be true or false.")
     if type(lines) is not dict:
-        raise ValueError("Georgia Schedule 3 lines must be a mapping of lines 1, 2, 3, 4, 6 and 7.")
+        raise refuse('State GA Schedule3', '1', "Georgia Schedule 3 lines must be a mapping of lines 1, 2, 3, 4, 6 and 7.", "Georgia Schedule 3 lines must be a mapping of lines 1, 2, 3, 4, 6 and 7.")
     missing = [k for k in INPUT_LINES if k not in lines]
     extra = sorted(set(lines) - set(INPUT_LINES))
     if missing:
-        raise ValueError(f"Georgia Schedule 3 line(s) {', '.join(missing)} are missing; enter zero explicitly.")
+        raise refuse('State GA Schedule3', 'n/a', f"Georgia Schedule 3 line(s) {', '.join(missing)} are missing; enter zero explicitly.", f"Georgia Schedule 3 line(s) {', '.join(missing)} are missing; enter zero explicitly.")
     if extra:
-        raise ValueError(f"Georgia Schedule 3 line(s) {', '.join(extra)} are not entered; lines 5 and 8-14 are "
+        raise refuse('State GA Schedule3', '5', f"Georgia Schedule 3 line(s) {', '.join(extra)} are not entered; lines 5 and 8-14 are "
+                         "computed here.", f"Georgia Schedule 3 line(s) {', '.join(extra)} are not entered; lines 5 and 8-14 are "
                          "computed here.")
     rows = {k: _columns(k, lines[k]) for k in INPUT_LINES}
     line5 = {col: sum((rows[k][col] for k in INCOME_LINES), ZERO) for col in ("a", "b", "c")}
     line8 = {col: line5[col] - rows["6"][col] + rows["7"][col] for col in ("a", "b", "c")}
     if line5["a"] != line5["b"] + line5["c"] or line8["a"] != line8["b"] + line8["c"]:
-        raise ValueError("Georgia Schedule 3: column A must equal column B plus column C on every line.")
+        raise refuse('State GA Schedule3', 'n/a', "Georgia Schedule 3: column A must equal column B plus column C on every line.", "Georgia Schedule 3: column A must equal column B plus column C on every line.")
     if isinstance(dependents, bool) or type(dependents) is not int or dependents < 0:
-        raise ValueError("Georgia Schedule 3 dependents (Form 500 line 7c) must be a non-negative whole number.")
+        raise refuse('State GA Schedule3', '7c', "Georgia Schedule 3 dependents (Form 500 line 7c) must be a non-negative whole number.", "Georgia Schedule 3 dependents (Form 500 line 7c) must be a non-negative whole number.")
     reduction = _a("line 10 reduction", itemized_reduction)
     if itemizing:
         if itemized_deductions is None:
-            raise ValueError("Georgia Schedule 3 line 10: enter the itemized deduction amount, or choose the standard "
+            raise refuse('State GA Schedule3', '10', "Georgia Schedule 3 line 10: enter the itemized deduction amount, or choose the standard "
+                             "deduction.", "Georgia Schedule 3 line 10: enter the itemized deduction amount, or choose the standard "
                              "deduction.")
         federal_schedule_a = _a("line 10 itemized deductions", itemized_deductions)
         if reduction < 0:
-            raise ValueError("Georgia Schedule 3 line 10: the reduction cannot be negative.")
+            raise refuse('State GA Schedule3', '10', "Georgia Schedule 3 line 10: the reduction cannot be negative.", "Georgia Schedule 3 line 10: the reduction cannot be negative.")
         if reduction > federal_schedule_a:
-            raise ValueError("Georgia Schedule 3 line 10: the reduction for income taxes paid to other states and "
+            raise refuse('State GA Schedule3', '10', "Georgia Schedule 3 line 10: the reduction for income taxes paid to other states and "
+                             "expenses for the production of non-Georgia income cannot exceed the Federal Schedule A "
+                             "amount.", "Georgia Schedule 3 line 10: the reduction for income taxes paid to other states and "
                              "expenses for the production of non-Georgia income cannot exceed the Federal Schedule A "
                              "amount.")
         line10 = federal_schedule_a - reduction
     else:
         if itemized_deductions is not None or reduction != 0:
-            raise ValueError("Georgia Schedule 3 line 10: give itemized deductions only when itemizing is true.")
+            raise refuse('State GA Schedule3', '10', "Georgia Schedule 3 line 10: give itemized deductions only when itemizing is true.", "Georgia Schedule 3 line 10: give itemized deductions only when itemizing is true.")
         line10 = STANDARD[status]
     line11 = DEPENDENT_EXEMPTION * dependents
     line12 = line10 + line11
