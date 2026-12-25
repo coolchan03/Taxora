@@ -359,5 +359,71 @@ class ListedProperty(unittest.TestCase):
                                                        "qualified_business_pct": "80", "extra": 1}))
 
 
+class ListedPropertyRecapture(unittest.TestCase):
+    def truck(self, **changes):
+        row = asset(description="Pickup truck", placed_in_service="2021-06-01", cost="18000.00",
+                    business_use_percent=100, recovery_years=5, convention="HY",
+                    prior_depreciation="16618.00", listed_property={
+                        "passenger_automobile": False, "truck_or_van": True,
+                        "qualified_business_pct": "50", "method": "MACRS", "ads_recovery_years": 5})
+        row.update(changes)
+        return row
+
+    def test_pub_946_ellen_rye_truck_recapture(self):
+        # Publication 946 (2025) chapter 5 example: cost 18,000, placed June 2021, 5-year HY;
+        # prior allowed 16,618 (10,000 section 179 + 6,618 MACRS); ADS prior 2021-2024 =
+        # 1,800 + 3,600 + 3,600 + 3,600 = 12,600; excess 4,018; current ADS 3,600.
+        made = calculate_asset(self.truck())
+        self.assertEqual((made["method"], made["current_macrs"], made["accumulated_depreciation"],
+                          made["adjusted_basis"]),
+                         ("ADS", "3600.00", "20218.00", "1800.00"))
+        self.assertEqual(made["listed_property_recapture"], {
+            "column": "section_280f_b_2", "prior_allowed": "16618.00", "recomputed_ads": "12600.00",
+            "excess_depreciation": "4018.00", "line_33": "16618.00", "line_34": "12600.00",
+            "line_35": "4018.00"})
+        self.assertEqual(made["listed_property"]["recapture"], made["listed_property_recapture"])
+
+    def test_ledger_adds_form_4797_part_iv_row_and_total(self):
+        made = build_ledger([self.truck()])
+        self.assertEqual(made["form_4797_part_iv"], [{
+            "property_id": "ASSET-1", "column": "section_280f_b_2",
+            "33": "16618.00", "34": "12600.00", "35": "4018.00"}])
+        self.assertEqual(made["totals"]["listed_property_recapture"], "4018.00")
+        self.assertEqual(made["form_4797"], {"line_6": "0.00", "line_13": "0.00"})
+        self.assertEqual(made["form_4562_part_v"]["line28"], "3600.00")
+        self.assertNotIn("section 280F recapture", made["not_built"])
+
+    def test_recapture_needs_ads_period_and_prior_depreciation(self):
+        row = self.truck()
+        row["listed_property"].pop("ads_recovery_years")
+        with self.assertRaisesRegex(ValueError, "ads_recovery_years"):
+            calculate_asset(row)
+        row = self.truck()
+        row.pop("prior_depreciation")
+        with self.assertRaisesRegex(ValueError, "prior years"):
+            calculate_asset(row)
+        row = self.truck()
+        row["listed_property"]["ads_recovery_years"] = 14.25
+        with self.assertRaisesRegex(ValueError, "ADS recovery period"):
+            calculate_asset(row)
+
+    def test_use_above_50_percent_does_not_recapture(self):
+        row = self.truck(prior_depreciation="10000.00")
+        row["listed_property"]["qualified_business_pct"] = "60"
+        made = calculate_asset(row)
+        self.assertEqual(made["method"], "GDS")
+        self.assertEqual(made["current_macrs"], "2073.60")
+        self.assertNotIn("listed_property_recapture", made)
+        self.assertNotIn("recapture", made["listed_property"])
+
+    def test_zero_excess_reports_no_recapture_row(self):
+        row = self.truck(prior_depreciation="12000.00")
+        made = calculate_asset(row)
+        self.assertEqual((made["method"], made["current_macrs"], made["adjusted_basis"]),
+                         ("ADS", "3600.00", "2400.00"))
+        self.assertNotIn("listed_property_recapture", made)
+        self.assertEqual(build_ledger([row])["form_4797_part_iv"], [])
+
+
 if __name__ == "__main__":
     unittest.main()

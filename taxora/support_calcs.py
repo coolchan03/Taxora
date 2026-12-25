@@ -511,3 +511,180 @@ def form1120sn(entries, answers):
         forms_8873=entries.get("w9", "0"), line_7c=entries.get("7c", "0"), reviewed=True,
     )
     return {"7c": result["line_7c"]}
+
+
+_1040S_INPUT_LINES = ("1z", "2b", "3b", "4b", "5b", "6b", "7a", "8", "10", "12e", "13a", "13b",
+                      "16", "17", "19", "20", "23", "25d", "26", "27a", "28", "29", "30", "31")
+
+
+def form1040s(entries, answers):
+    """Form 1040-SR, 2025: lines 9-37 from the lines typed across pages 1-3."""
+    from taxora.form1040_chain import chain
+    return chain({line: entries.get(line, "0") for line in _1040S_INPUT_LINES})
+
+
+def form8889(entries, answers):
+    """Form 8889, 2025: Parts I-III from the screen lines and reviewed coverage facts."""
+    from taxora.form8889 import form8889 as calculate
+    a = answers or {}
+    raw_months = _answer_text(a, "months") or ""
+    months = [part.strip().lower() for part in raw_months.split(",")]
+    if months == [""]:
+        months = []
+    yes = lambda key: (_answer_text(a, key) or "").strip().lower() in ("yes", "true", "1", "y", "x")
+    line6_share = _answer_text(a, "line6_share")
+    result = calculate(
+        months=months, age_55_or_older=yes("age_55_or_older"), married=yes("married"),
+        dependent=yes("dependent"), line2=entries.get("2", "0"),
+        line4_archer_msa=entries.get("4", "0"), line9_employer=entries.get("9", "0"),
+        line10_qhsa_funding=entries.get("10", "0"),
+        spouse_separate_hsa_family=yes("spouse_separate_hsa_family"), line6_share=line6_share,
+        line14a=entries.get("14a", "0"), line14b=entries.get("14b", "0"),
+        line15=entries.get("15", "0"), excepted_distributions=_answer_text(a, "excepted_distributions") or "0",
+        line18_last_month_rule=entries.get("18", "0"), line19_qhsa_funding=entries.get("19", "0"),
+    )
+    return {"lines": {key: value for key, value in result["lines"].items()
+                       if key != "1" and not isinstance(value, bool)}}
+
+
+_8993_INPUT_LINES = ("1", "2a", "2b", "2c", "2d", "2e", "2f", "2g", "2h", "5",
+                     "9a.A", "9a.B", "9a.C", "9b.A", "9b.B", "9b.C",
+                     "10a.A", "10a.B", "10a.C", "10b.A", "10b.B", "10b.C",
+                     "12.A", "12.B", "12.C", "13.A", "13.B", "13.C",
+                     "14", "15", "16", "17", "22", "24")
+_8993_CATEGORIES = (("A", "general"), ("B", "intangible"), ("C", "services"))
+
+
+def form8993(entries, answers):
+    """Form 8993, 2025: FDII and GILTI deduction lines 1-29 from the columns on the screen."""
+    from taxora.form8993 import compute
+    a = answers or {}
+    category = lambda prefix: {name: entries.get(f"{prefix}.{column}", "0")
+                               for column, name in _8993_CATEGORIES}
+    workpaper = {
+        "exclusions": {line: entries.get(line, "0") for line in ("2a", "2b", "2c", "2d", "2e", "2f", "2g", "2h")},
+        "dei_allocable_deductions": entries.get("5", "0"),
+        "qbai": _answer_text(a, "qbai") or "0",
+        "partnership_qbai": _answer_text(a, "partnership_qbai") or "0",
+        "foreign_receipts": category("9a"), "partnership_foreign_receipts": category("9b"),
+        "foreign_cogs": category("10a"), "partnership_foreign_cogs": category("10b"),
+        "foreign_allocable_deductions": category("12"),
+        "partnership_foreign_allocable_deductions": category("13"),
+        "interest_deductions": entries.get("14", "0"), "research_deductions": entries.get("15", "0"),
+        "other_apportioned_deductions": entries.get("16", "0"),
+        "partnership_other_apportioned_deductions": entries.get("17", "0"),
+        "gilti_inclusion": entries.get("22", "0"),
+        "section78_gilti_grossup": _answer_text(a, "section78_gilti_grossup") or "0", "reviewed": True,
+    }
+    result = compute(workpaper=workpaper, form1120_line11=entries.get("1", "0"),
+                     taxable_income_without_section250=entries.get("24", "0"))
+    out = {}
+    for key, value in result["lines"].items():
+        if isinstance(key, str) and key.endswith("_columns"):
+            prefix = key[:-len("_columns")]
+            for column, name in _8993_CATEGORIES:
+                out[f"{prefix}.{column}"] = _cents(Decimal(value[name]))
+        elif str(key) == "20":
+            out["20"] = f"{Decimal(value):.6f}"
+        else:
+            out[str(key)] = _cents(Decimal(value))
+    return {"lines": out}
+
+
+def _json_object(value, title, line, label):
+    text = "" if value is None else str(value).strip()
+    if not text:
+        return None
+    import json
+    try:
+        parsed = json.loads(text)
+    except (TypeError, ValueError):
+        raise refuse(title, line, f"{label} must be JSON text.",
+                     f"Enter the {label} as a JSON object, or leave it blank.") from None
+    if not isinstance(parsed, dict):
+        raise refuse(title, line, f"{label} must be a JSON object.",
+                     f"Enter the {label} as a JSON object, for example {{\"1\":\"1000\"}}.")
+    return parsed
+
+
+_7203_PART2_LINES = tuple(str(n) for n in range(16, 35) if n != 25)
+_7203_PART3_LINES = tuple(str(n) for n in range(35, 48))
+
+
+def form7203(entries, answers):
+    """Form 7203, 2025: Parts I-III from the screen lines, K-1 boxes and loan rows."""
+    from taxora.form7203 import form7203 as calculate
+    a = answers or {}
+    k1 = _json_object(a.get("k1"), "Form 7203", "Line 3", "Schedule K-1 boxes")
+    if k1 is None:
+        raise refuse("Form 7203", "Line 3", "The reviewed Schedule K-1 boxes are needed to figure lines 3a-3k and Part III.",
+                     "Enter the Schedule K-1 boxes as a JSON object, using {} when there are none.")
+    loans = _json_answer(a.get("loans"), "Form 7203", "Line 16", "loan rows") or []
+    if len(loans) > 3:
+        raise refuse("Form 7203", "Part II", "Form 7203 has three debt columns; give no more than three loans.",
+                     "Combine loans or complete the extra columns by hand.")
+    carryover = _json_object(a.get("carryover"), "Form 7203", "Line 35", "carryover amounts") or {}
+    result = calculate(
+        k1=k1, beginning_stock_basis=entries.get("1", "0"), contributions=entries.get("2", "0"),
+        line3j=entries.get("3j", "0"), line3l=entries.get("3l", "0"), line3m=entries.get("3m", "0"),
+        line8b=entries.get("8b", "0"), line8c=entries.get("8c", "0"), line13=entries.get("13", "0"),
+        carryover=carryover, loans=loans,
+    )
+    def text(value):
+        return _cents(value) if isinstance(value, Decimal) else str(value)
+    out = {str(key): text(value) for key, value in result["part1"].items()}
+    for index, loan in enumerate(result["part2"]["loans"]):
+        column = "abc"[index]
+        for line in _7203_PART2_LINES:
+            out[f"{line}.{column}"] = text(loan[line])
+    for line in _7203_PART2_LINES:
+        out[f"{line}.d"] = text(result["part2"]["total"][line])
+    for line in _7203_PART3_LINES:
+        for column in "abcde":
+            out[f"{line}.{column}"] = text(result["part3"][line][column])
+    return {"lines": out}
+
+
+def form8611(entries, answers):
+    """Form 8611, 2025: lines 1-15 from the screen building facts and reviewed workpaper answers."""
+    from taxora.hoa_form8611 import compute
+    a = answers or {}
+    def flag(key, label):
+        raw = (_answer_text(a, key) or "").strip().lower()
+        if raw not in ("yes", "no"):
+            raise refuse("Form 8611", "Building history", f"Answer yes or no for {label}.",
+                         f"Enter yes or no for {label}.")
+        return raw == "yes"
+    def integer(key, label):
+        raw = _answer_text(a, key)
+        if raw is None:
+            raise refuse("Form 8611", "Building history", f"{label} is required.", f"Enter {label}.")
+        try:
+            return int(raw)
+        except ValueError:
+            raise refuse("Form 8611", "Building history", f"{label} must be a whole number.",
+                         f"Enter {label} as a whole number.") from None
+    vintages = _json_answer(a.get("interest_vintages"), "Form 8611", "Line 11", "interest-vintage rows") or []
+    data = {
+        "building_id": _answer_text(a, "building_id") or "",
+        "address": entries.get("w3", ""), "bin": entries.get("w4", ""),
+        "placed_in_service": entries.get("w5", ""),
+        "prior_credits": entries.get("1", "0"), "credits_from_basis_additions": entries.get("2", "0"),
+        "recapture_year": integer("recapture_year", "Recapture year (2 through 15)"),
+        "prior_qualified_basis": _answer_text(a, "prior_qualified_basis") or "0",
+        "current_qualified_basis": _answer_text(a, "current_qualified_basis") or "0",
+        "post_first_year_additions": _answer_text(a, "post_first_year_additions") or "0",
+        "taxable_disposition": flag("taxable_disposition", "whether the building was disposed of in a taxable transaction"),
+        "set_aside_breached": flag("set_aside_breached", "whether the minimum set-aside was breached"),
+        "tax_exempt_bond": flag("tax_exempt_bond", "whether the building is financed with tax-exempt bonds"),
+        "bond_issuer": entries.get("w6", ""), "bond_issue_date": entries.get("w7", ""),
+        "bond_name": entries.get("w8", ""), "bond_cusip": entries.get("w9", ""),
+        "prior_recapture": _answer_text(a, "prior_recapture") or "0",
+        "unused_credits": _answer_text(a, "unused_credits") or "0",
+        "unused_basis_addition_credits": _answer_text(a, "unused_basis_addition_credits") or "0",
+        "interest": entries.get("11", "0"), "interest_vintages": vintages,
+        "recapture_tax_year": integer("recapture_tax_year", "Recapture tax year"), "reviewed": True,
+    }
+    result = compute(data)
+    return {"lines": {str(key): (_cents(value) if isinstance(value, Decimal) else str(value))
+                       for key, value in result["lines"].items() if key not in (4, 6, 8, 16, 17)}}

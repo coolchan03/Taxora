@@ -35,7 +35,14 @@ recovery years) is computed with `taxora.form4562_listed_property.section_a` and
 `section_a_later`.  The asset gets an optional reviewed `listed_property` mapping with the
 facts those modules need.  Listed-property annual limits are built for 2025 only; the 2026
 provisional path refuses listed-property facts because the module's limits are keyed to the
-placed-in-service year.  Listed-property disposals are refused here.
+placed-in-service year.  Listed-property disposals are refused here.  A later-year listed
+property whose reviewed prior method is MACRS and whose qualified business use fell to 50%
+or less triggers section 280F(b)(2) recapture (Publication 946 chapter 5; 2025 Instructions
+for Form 4797 Part IV column (b)): the reviewed `ads_recovery_years` gives the ADS
+straight-line depreciation that would have been allowable before this year, the excess is
+reported in `listed_property_recapture` and `form_4797_part_iv` (lines 33-35), and the
+current-year deduction is recomputed under ADS.  The recapture is other income, not Form
+4797 line 6 or line 13.
 
 ADS: give a personal-property asset `method: "ADS"` and a reviewed `ads_recovery_years`
 from Publication 946 Tables A-8 to A-12 (for example 5 or 12).  The ledger uses the
@@ -54,7 +61,7 @@ is mid-month (half a month in the month placed in service or disposed of).  The 
 period is taken from the property kind and method; a supplied `recovery_years` must agree
 with it.  Section 179 and the special allowance are refused for real property here.
 
-Not built and refused or left to the reviewer: other tax years, section 280F recapture,
+Not built and refused or left to the reviewer: other tax years, section 179 recapture,
 dispositions with less than 100% business use, and state schedules.
 """
 from __future__ import annotations
@@ -78,9 +85,10 @@ TAX_YEARS = (2025, 2026)  # 2026 uses the 2025 Form 4562/4797 rules as a PROVISI
 CLASSES = (3, 5, 7, 10, 15, 20)
 CENT = Decimal("0.01")
 SOURCE = ("2025 Form 4562 instructions (Part I lines 1-13; Part III column (g) Step 3; Part V listed property); "
-          "2025 Form 4797 instructions; taxora.section179; taxora.form4562_listed_property; "
-          "taxora.macrs (Pub. 946 Tables A-1 to A-5); Publication 946 (2025) straight-line ADS method "
-          "(Tables A-8 to A-12) and mid-month real property (Tables A-6, A-7a, A-13 and A-13a)")
+          "2025 Form 4797 instructions (Part IV section 280F(b)(2) recapture); taxora.section179; "
+          "taxora.form4562_listed_property; taxora.macrs (Pub. 946 Tables A-1 to A-5); Publication 946 (2025) "
+          "chapter 5 recapture of excess depreciation, straight-line ADS method (Tables A-8 to A-12) and "
+          "mid-month real property (Tables A-6, A-7a, A-13 and A-13a)")
 PROPERTY_KINDS = ("personal", "residential_rental", "nonresidential_real")
 _REAL_KIND_ALIASES = {"personal": "personal", "residential": "residential_rental",
                       "residential_rental": "residential_rental", "nonresidential": "nonresidential_real",
@@ -137,10 +145,10 @@ _KEYS = {
 }
 _LISTED_FIRST_KEYS = {"passenger_automobile", "qualified_business_pct", "special_allowance_facts"}
 _LISTED_LATER_KEYS = {"passenger_automobile", "qualified_business_pct", "truck_or_van",
-                      "original_business_pct", "method", "depreciable_basis"}
+                      "original_business_pct", "method", "depreciable_basis", "ads_recovery_years"}
 _SECTION_179_INPUT_KEYS = {"total_cost", "business_income", "carryover_in"}
 _NOT_BUILT = (
-    "section 280F recapture", "dispositions with less than 100% business use", "state schedules",
+    "section 179 recapture", "dispositions with less than 100% business use", "state schedules",
 )
 _ASSET_ID = re.compile(r"[A-Za-z0-9_.:-]{1,160}")
 
@@ -289,6 +297,12 @@ def _listed_facts(value, *, first_year):
         if facts.get("method") is not None and facts["method"] not in ("MACRS", "ADS"):
             raise refuse("Form 4562", "Part V column (g)", "Listed-property method must be MACRS or ADS.",
                          "Use the method from the year the property was placed in service.")
+        if facts.get("ads_recovery_years") is not None:
+            raw_ads = facts["ads_recovery_years"]
+            if type(raw_ads) is not int or Decimal(raw_ads) not in ADS_PERIODS:
+                raise refuse("Form 4562", "Part V column (f)",
+                             "ads_recovery_years must be a whole ADS recovery period from Publication 946 Tables A-8 to A-12.",
+                             "Set ads_recovery_years to a whole ADS recovery period such as 5 or 12.")
     return facts
 
 
@@ -586,6 +600,8 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
     full = Decimal("0.00")
     method_label = "GDS"
     listed_info = None
+    listed_recapture = None
+    listed_recapture_amount = Decimal("0.00")
     if raw.get("listed_property") is not None:
         if disposed is not None:
             raise refuse("Form 4797", "Part III",
@@ -639,19 +655,50 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
                 raise refuse("Form 4562", "Part V qualified business use",
                              "Qualified business use percent must be a number.",
                              "Enter it as reviewed text such as 80.") from None
-            later_method = facts.get("method") or ("MACRS" if q_pct > 50 else "ADS")
+            prior_method = facts.get("method")
+            prior_for_row = prior
+            recapture_basis = None
+            listed_years = years
+            if prior_method == "MACRS" and q_pct <= 50:
+                if not prior_given:
+                    raise refuse("Form 4797", "Part IV line 33",
+                                 "Enter the depreciation allowed in prior years to figure the section 280F(b)(2) recapture.",
+                                 "Enter prior_depreciation for the years before this tax year.")
+                if facts.get("ads_recovery_years") is None:
+                    raise refuse("Form 4562", "Part V column (f)",
+                                 "Listed property whose qualified business use fell to 50% or less needs the reviewed ADS recovery period to figure the recapture and current ADS deduction.",
+                                 "Set ads_recovery_years to the ADS period from Publication 946 Tables A-8 to A-12.")
+                listed_years = facts["ads_recovery_years"]
+                ads_schedule = _ads_personal_schedule(business_cost, Decimal(listed_years), convention)
+                recovery_index = tax_year - placed_year + 1
+                ads_prior = sum(ads_schedule[:max(0, recovery_index - 1)], Decimal("0.00"))
+                excess = max(prior - ads_prior, Decimal("0.00"))
+                if excess > 0:
+                    listed_recapture_amount = excess
+                    listed_recapture = {
+                        "column": "section_280f_b_2", "prior_allowed": _fmt(prior),
+                        "recomputed_ads": _fmt(ads_prior), "excess_depreciation": _fmt(excess),
+                        "line_33": _fmt(prior), "line_34": _fmt(ads_prior), "line_35": _fmt(excess),
+                    }
+                    prior_for_row = ads_prior
+                later_method = "ADS"
+                recapture_basis = business_cost
+            else:
+                later_method = prior_method or ("MACRS" if q_pct > 50 else "ADS")
             dep_basis = basis
             if facts.get("depreciable_basis") not in (None, ""):
                 dep_basis = _amount(facts["depreciable_basis"], "Part V column (e)", "Depreciable basis")
+            if recapture_basis is not None:
+                dep_basis = recapture_basis
             row = {
                 "description": description, "placed_in_service": placed.isoformat(),
                 "business_investment_pct": str(percent),
                 "original_business_pct": facts.get("original_business_pct", str(percent)),
                 "qualified_business_pct": facts["qualified_business_pct"],
                 "cost": _fmt(cost), "depreciable_basis": _fmt(dep_basis),
-                "prior_allowed": _fmt(prior), "passenger_automobile": facts["passenger_automobile"],
+                "prior_allowed": _fmt(prior_for_row), "passenger_automobile": facts["passenger_automobile"],
                 "truck_or_van": bool(facts.get("truck_or_van", False)),
-                "recovery_years": years, "convention": convention, "method": later_method,
+                "recovery_years": listed_years, "convention": convention, "method": later_method,
             }
             res = listed_section_a_later([row], tax_year=tax_year)
             mod_row = (res["line26"] or res["line27"])[0]
@@ -660,6 +707,8 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
             method_label = "ADS" if str(mod_row["g"]).startswith("S/L") else "GDS"
             listed_info = {"status": "later_year", "row": mod_row, "line25": res["line25"],
                            "line28": res["line28"], "line29": res["line29"], "source": res["source"]}
+            if listed_recapture is not None:
+                listed_info["recapture"] = listed_recapture
     elif placed_year <= tax_year:
         recovery_year = tax_year - placed_year + 1
         method_label = method
@@ -691,10 +740,10 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
     else:
         accumulated = prior + current
         total_allowed = prior + current
-    adjusted_basis = business_cost - accumulated
+    adjusted_basis = business_cost - accumulated + listed_recapture_amount
     if adjusted_basis < 0:
         raise refuse(_FORM, "Accumulated depreciation",
-                     "Accumulated depreciation is more than the business cost.",
+                     "Accumulated depreciation is more than the business cost plus the listed-property recapture.",
                      "Check the prior depreciation, section 179 and special allowance.")
 
     disposition = None
@@ -773,6 +822,8 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
         out["ads_recovery_years"] = _period_text(ads_years)
     if listed_info is not None:
         out["listed_property"] = listed_info
+    if listed_recapture is not None:
+        out["listed_property_recapture"] = listed_recapture
     if tax_year == 2026:
         out = provisional_2026.mark(out, "f4562", "f4797")
         out["rules_tax_year"] = 2025
@@ -807,6 +858,8 @@ def build_ledger(assets, *, tax_year=2025, section_179_inputs=None):
     proceeds = gain = ordinary = section1231 = Decimal("0.00")
     book = Decimal("0.00")
     book_seen = False
+    part_iv_rows = []
+    listed_recapture_total = Decimal("0.00")
     for e in entries:
         for k in totals:
             totals[k] += Decimal(e[k])
@@ -822,6 +875,11 @@ def build_ledger(assets, *, tax_year=2025, section_179_inputs=None):
             if d["routed"]:
                 line13 += Decimal(d["form_4797_line_13"])
                 line6 += Decimal(d["form_4797_line_6"])
+        if e.get("listed_property_recapture"):
+            r = e["listed_property_recapture"]
+            part_iv_rows.append({"property_id": e["asset_id"], "column": r["column"],
+                                 "line_33": r["line_33"], "line_34": r["line_34"]})
+            listed_recapture_total += Decimal(r["line_35"])
     line14 = sum((Decimal(e["form_4562_candidates"]["line_14"]) for e in entries), Decimal("0.00"))
     line17 = sum((Decimal(e["form_4562_candidates"]["line_17"]) for e in entries), Decimal("0.00"))
 
@@ -875,6 +933,16 @@ def build_ledger(assets, *, tax_year=2025, section_179_inputs=None):
                                 listed_property_line29=_fmt(listed_line29),
                                 total_cost=total_cost, business_income=business_income,
                                 carryover_in=carry_in, tax_year=tax_year)
+    part_iv = []
+    if part_iv_rows:
+        q = {"tax_year": tax_year, "filer": "individual", "properties": [], "part_iv": part_iv_rows,
+             "source_id": "fixed-asset-ledger", "reviewed": True}
+        try:
+            made = part3_calculate(q, digest(q))
+        except ValueError as exc:
+            raise refuse("Form 4797", "Part IV", str(exc),
+                         "Correct the listed-property recapture inputs and try again.") from None
+        part_iv = made["part_iv"]
     out_totals = {k: _fmt(v) for k, v in totals.items()}
     out_totals.update({
         "proceeds": _fmt(proceeds), "gain_or_loss": _fmt(gain), "ordinary_recapture": _fmt(ordinary),
@@ -882,12 +950,14 @@ def build_ledger(assets, *, tax_year=2025, section_179_inputs=None):
         "book_depreciation": _fmt(book) if book_seen else None,
         "section_179_allowed": part_i["lines"]["12"],
         "section_179_carryover": part_i["lines"]["13"],
+        "listed_property_recapture": _fmt(listed_recapture_total),
     })
     out = {
         "schema": RESULT_SCHEMA, "tax_year": tax_year, "assets": entries,
         "form_4562": {"line_14": _fmt(line14), "line_17": _fmt(line17)},
         "form_4562_part_v": part_v, "section_179_part_i": part_i,
         "form_4797": {"line_6": _fmt(line6), "line_13": _fmt(line13)},
+        "form_4797_part_iv": part_iv,
         "totals": out_totals, "not_built": list(_NOT_BUILT), "source": SOURCE,
     }
     if tax_year == 2026:

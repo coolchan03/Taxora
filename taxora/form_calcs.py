@@ -12,7 +12,7 @@ from dataclasses import dataclass
 class Question:
     key: str
     label: str
-    kind: str = "money"          # "money", "choice" or "yesno"
+    kind: str = "money"          # "money", "choice", "yesno" or "text"
     choices: tuple = ()
 
 
@@ -158,6 +158,31 @@ def _form1120sn(e, a):
     return form1120sn(e, a)
 
 
+def _form1040s(e, a):
+    from taxora.support_calcs import form1040s
+    return form1040s(e, a)
+
+
+def _form8889(e, a):
+    from taxora.support_calcs import form8889
+    return form8889(e, a)
+
+
+def _form8993(e, a):
+    from taxora.support_calcs import form8993
+    return form8993(e, a)
+
+
+def _form7203(e, a):
+    from taxora.support_calcs import form7203
+    return form7203(e, a)
+
+
+def _form8611(e, a):
+    from taxora.support_calcs import form8611
+    return form8611(e, a)
+
+
 _RETURN_TYPES = ("990", "990-EZ", "990-PF", "990-T-401a", "990-T-trust", "990-T-corporation", "990-T-government",
                  "4720", "4720-individual", "1041-A", "5227", "6069", "8870")
 _1040X_INPUT_LINES = ("1", "2", "4a", "4b", "6", "7", "10", "12", "13", "14", "15")
@@ -179,6 +204,16 @@ _S1A_INPUT_LINES = ("1", "2a", "2b", "2c", "2d", "4a", "4b", "4c", "5", "14a", "
 _SH_INPUT_LINES = ("1", "3", "5", "7", "14", "15", "20")
 _SJ_INPUT_LINES = ("1", "2a", "2b", "2c", "5", "9", "13", "19", "20", "21")
 _SN_INPUT_LINES = ("7c", "w3", "w4", "w5", "w6", "w7", "w8", "w9")
+_1040S_INPUT_LINES = ("1z", "2b", "3b", "4b", "5b", "6b", "7a", "8", "10", "12e", "13a", "13b",
+                      "16", "17", "19", "20", "23", "25d", "26", "27a", "28", "29", "30", "31")
+_8889_INPUT_LINES = ("2", "4", "9", "10", "14a", "14b", "15", "18", "19")
+_8993_INPUT_LINES = ("1", "2a", "2b", "2c", "2d", "2e", "2f", "2g", "2h", "5",
+                     "9a.A", "9a.B", "9a.C", "9b.A", "9b.B", "9b.C",
+                     "10a.A", "10a.B", "10a.C", "10b.A", "10b.B", "10b.C",
+                     "12.A", "12.B", "12.C", "13.A", "13.B", "13.C",
+                     "14", "15", "16", "17", "22", "24")
+_7203_INPUT_LINES = ("1", "2", "3j", "3l", "3m", "8b", "8c", "13")
+_8611_INPUT_LINES = ("1", "2", "11", "w3", "w4", "w5", "w6", "w7", "w8", "w9")
 
 CALCS = {
     "4952": Calc(("1", "2", "4a", "4b", "4d", "4g", "5"), _form4952,
@@ -288,6 +323,42 @@ CALCS = {
                     Question("line_7a", "Line 7a: claiming the extraterritorial income exclusion?", "yesno"),
                     Question("line_8", "Line 8: specified domestic entity required to file Form 8938?", "yesno")),
                    page=None, scope="Checks Schedule N page 1 answers, counts and line 7c, and lists the forms or statements the answers call for. Counts and the country use the page 1 text boxes. The schedule is required when any answer is Yes or any count or line 7c is more than zero."),
+    "1040s": Calc(_1040S_INPUT_LINES, _form1040s, page=None,
+                   scope="Figures Form 1040-SR lines 9, 11a, 14, 15, 18, 21, 22, 24, 32, 33, 34 and 37 from the lines typed on pages 1-3. All 24 inputs are read; blank screen lines count as zero. Tax lines and payments stay as typed."),
+    "8889": Calc(_8889_INPUT_LINES, _form8889,
+                 (Question("months", "Coverage on the first day of each month, January to December, as 12 comma-separated words (self, family, none, medicare)", "text"),
+                  Question("age_55_or_older", "Were you age 55 or older at the end of 2025?", "yesno"),
+                  Question("married", "Were you married at the end of 2025?", "yesno"),
+                  Question("dependent", "Can you be claimed as a dependent on someone else's return?", "yesno"),
+                  Question("spouse_separate_hsa_family", "Do you and your spouse each have separate HSAs with family coverage?", "yesno"),
+                  Question("line6_share", "Line 6 spouse share (only when the separate-HSA split is typed instead of the equal split)"),
+                  Question("excepted_distributions", "Line 16 distributions that meet an exception to the 20% additional tax (line 17a)")),
+                 scope="Figures Form 8889 Parts I-III from lines 2, 4, 9, 10, 14a, 14b, 15, 18 and 19 and the twelve reviewed monthly coverage entries. The line 1 check box and line 17a stay on the screen as typed."),
+    "8993": Calc(_8993_INPUT_LINES, _form8993,
+                 (Question("qbai", "Line 7a: reviewed qualified business asset investment (QBAI)"),
+                  Question("partnership_qbai", "Line 7b: reviewed partnership QBAI"),
+                  Question("section78_gilti_grossup", "Line 29: reviewed section 78 GILTI gross-up")),
+                 scope="Figures Form 8993 lines 1-29 from the columns typed on the screen and the reviewed QBAI and section 78 gross-up answers. The source allocations remain reviewed workpaper inputs."),
+    "7203": Calc(_7203_INPUT_LINES, _form7203,
+                 (Question("k1", "Schedule K-1 (Form 1120-S) boxes as JSON (boxes 1-12 and 16; boxes 10, 12 and 16 keyed by code)", "text"),
+                  Question("loans", "Shareholder loans as a JSON list of rows (loan_id, kind, 16, 17, 19, 21); at most three loans", "text"),
+                  Question("carryover", "Part III line 35-46 carryover amounts as a JSON object", "text")),
+                 page=None, scope="Figures Form 7203 Part I lines 1-15, Part II lines 16-34 for up to three loans (columns a-c and total d), and Part III lines 35-47 from the screen lines, K-1 boxes, loan rows and carryover. Line 25 ratios stay manual."),
+    "8611": Calc(_8611_INPUT_LINES, _form8611,
+                 (Question("building_id", "Building identifier from the workpaper (not printed on Form 8611)", "text"),
+                  Question("recapture_year", "Recapture year of the compliance period (2 through 15)", "choice", tuple(str(n) for n in range(2, 16))),
+                  Question("recapture_tax_year", "Calendar tax year of the recapture return"),
+                  Question("prior_qualified_basis", "Reviewed prior-year qualified basis"),
+                  Question("current_qualified_basis", "Reviewed current-year qualified basis"),
+                  Question("post_first_year_additions", "Reviewed post-first-year additions to qualified basis"),
+                  Question("taxable_disposition", "Was the building disposed of in a taxable transaction?", "yesno"),
+                  Question("set_aside_breached", "Was the minimum set-aside breached?", "yesno"),
+                  Question("tax_exempt_bond", "Is the building financed in whole or part with tax-exempt bonds?", "yesno"),
+                  Question("prior_recapture", "Reviewed prior recapture on the building"),
+                  Question("unused_credits", "Reviewed unused credits"),
+                  Question("unused_basis_addition_credits", "Reviewed unused basis-addition credits"),
+                  Question("interest_vintages", "Interest-vintage workpaper rows as a JSON list (blank for manual line 11 interest)", "text")),
+                 scope="Figures Form 8611 lines 1-3 and 5, 7, 9-15 from lines 1, 2 and 11 and the reviewed building workpaper answers. Lines 4 and 6 are split across two boxes and stay manual; line 8 flow-through recapture and lines 16-17 (section 42(j)(5) partnerships) stay manual."),
 }
 
 

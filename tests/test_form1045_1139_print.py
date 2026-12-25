@@ -112,5 +112,26 @@ class Form1139PrintTests(unittest.TestCase):
             self.assertIn(amount, text)
 
 
+class DirectDepositPrintTests(unittest.TestCase):
+    def test_direct_deposit_fields_fill_the_official_pdfs(self):
+        pdfs = [PDFS / "f1045--2025.pdf", PDFS / "f1139--2025.pdf"]
+        if not all(p.is_file() for p in pdfs):
+            self.skipTest("the pinned PDFs are not in this checkout")
+        cases = (("1045", form1045, "w86", "w87", "cb2", "savings"),
+                 ("1139", form1139, "w116", "w117", "cb1", "checking"))
+        for form, module, routing_line, account_line, box, kind in cases:
+            with self.subTest(form=form):
+                fields = module.direct_deposit(routing_number="011000015", account_number="123456789",
+                                               account_type=kind)
+                values = form_screens.print_values(form, fields)
+                self.assertEqual(values[(2, routing_line)], "011000015")
+                self.assertEqual(values[(2, account_line)], "123456789")
+                self.assertEqual(values[(2, box)], "X")
+                out = fill_form(form, 2025, PDFS / f"f{form}--2025.pdf", values)
+                text = "".join(p.extract_text() for p in PdfReader(BytesIO(out)).pages).replace(" ", "")
+                self.assertIn("011000015", text)
+                self.assertIn("123456789", text)
+
+
 if __name__ == "__main__":
     unittest.main()

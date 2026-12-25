@@ -149,5 +149,96 @@ class Form1139Tests(unittest.TestCase):
             form1139.validate_years([{"before": {}}])
 
 
+class EligibilityAndDepositTests(unittest.TestCase):
+    def facts(self, **changes):
+        row = {"entity_type": "corporation", "loss_year_end": "2025-12-31",
+               "filing_date": "2026-09-30", "original_return_filing_date": "2026-04-15",
+               "claim": {"1a": "20000"}, "nol_kind": "farming", "section_965_year": False,
+               "column_count": 2, "reviewed": True}
+        row.update(changes)
+        return row
+
+    def test_farming_nol_claim_is_eligible(self):
+        r = form1139.eligibility(**self.facts())
+        self.assertEqual((r["filing_deadline"], r["nol_kind"], r["nol_carryback_years"],
+                          r["capital_loss_carryback_years"], r["unused_credit_carryback_years"]),
+                         ("2026-12-31", "farming", 2, 0, 0))
+        self.assertEqual(r["sources"]["f1139--2025.pdf"], form1139.SOURCES["f1139--2025.pdf"])
+
+    def test_net_capital_loss_allows_three_years(self):
+        r = form1139.eligibility(**self.facts(claim={"1b": "5000"}, nol_kind=None, column_count=3))
+        self.assertEqual((r["capital_loss_carryback_years"], r["column_count"]), (3, 3))
+
+    def test_unused_credit_allows_one_year(self):
+        r = form1139.eligibility(**self.facts(claim={"1c": "3000"}, nol_kind=None, column_count=1))
+        self.assertEqual(r["unused_credit_carryback_years"], 1)
+        with self.assertRaises(DiagnosticError):
+            form1139.eligibility(**self.facts(claim={"1c": "3000"}, nol_kind=None, column_count=2))
+
+    def test_section_965_year_allows_nol_but_not_other_carrybacks(self):
+        r = form1139.eligibility(**self.facts(section_965_year=True))
+        self.assertEqual(r["nol_carryback_years"], 2)
+        for claim in ({"1b": "5000"}, {"1c": "3000"}):
+            with self.subTest(claim=claim):
+                with self.assertRaises(DiagnosticError):
+                    form1139.eligibility(**self.facts(claim=claim, nol_kind=None,
+                                                      section_965_year=True, column_count=1))
+
+    def test_eligibility_refusals(self):
+        bad = [
+            dict(entity_type="s_corporation"),
+            dict(reviewed=False),
+            dict(filing_date="2027-01-01"),
+            dict(filing_date="2026-04-01"),
+            dict(original_return_filing_date="2026-10-01"),
+            dict(nol_kind="none"),
+            dict(nol_kind=None),
+            dict(column_count=3),
+            dict(column_count=0),
+            dict(claim={}),
+            dict(claim={"1a": "-1"}),
+            dict(claim={"9": "1"}),
+            dict(claim_of_right_overpayment="-1"),
+            dict(loss_year_end="2025-02-30"),
+            dict(section_965_year="no"),
+        ]
+        for change in bad:
+            with self.subTest(change=change):
+                with self.assertRaises(DiagnosticError):
+                    form1139.eligibility(**self.facts(**change))
+
+    def test_direct_deposit_screen_values(self):
+        self.assertEqual(
+            form1139.direct_deposit(routing_number="021000021", account_number="A-123", account_type="checking"),
+            {"1139:p2:w116": "021000021", "1139:p2:w117": "A-123", "1139:p2:cb1": "X"})
+        self.assertEqual(
+            form1139.direct_deposit(routing_number="011000015", account_number="123456789", account_type="savings"),
+            {"1139:p2:w116": "011000015", "1139:p2:w117": "123456789", "1139:p2:cb2": "X"})
+
+    def test_direct_deposit_refusals(self):
+        good = {"routing_number": "021000021", "account_number": "123456789", "account_type": "checking"}
+        for change in ({"routing_number": "991234567"}, {"routing_number": "12345678"},
+                       {"account_number": ""}, {"account_number": "123456789012345678"},
+                       {"account_number": "----"}, {"account_number": "12 34"},
+                       {"account_type": "ira"}):
+            with self.subTest(change=change):
+                with self.assertRaises(DiagnosticError):
+                    form1139.direct_deposit(**dict(good, **change))
+
+    def test_calculate_adds_direct_deposit_only_when_there_is_a_refund(self):
+        columns = [year("2024", {"11": "20000", "12": "0", "14": "0", "16": "3000"},
+                        {"11": "10000", "12": "0", "14": "5000", "16": "1200"})]
+        deposit = {"routing_number": "021000021", "account_number": "123456789", "account_type": "savings"}
+        r = form1139.calculate(columns=columns, claim={"1a": "5000"}, reviewed=True, deposit=deposit)
+        self.assertEqual(r["refund_total"], "1800.00")
+        self.assertEqual(r["direct_deposit"]["1139:p2:cb2"], "X")
+        with self.assertRaises(DiagnosticError):
+            form1139.calculate(columns=[year("2024", {"16": "1000"}, {"16": "1000"})],
+                               claim={"1c": "100"}, reviewed=True, deposit=deposit)
+        with self.assertRaises(DiagnosticError):
+            form1139.calculate(columns=columns, claim={"1a": "5000"}, reviewed=True,
+                               deposit=dict(deposit, extra="1"))
+
+
 if __name__ == "__main__":
     unittest.main()

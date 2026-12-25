@@ -23,10 +23,10 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names a form only | 685 | 0 | -685 |
 | - names no location | 1,235 | 7 | -1228 |
 | - message not readable (dynamic) | 10 | 1 | -9 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 6,539 | +6400 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 6,597 | +6458 |
 | Other custom `*Error` classes | 2,247 | 1,066 | -1181 |
 | Plain messages with a fix hint | 465 | 55 | -410 |
-| All refusal sites | 4,850 | 7,613 | +2763 |
+| All refusal sites | 4,850 | 7,671 | +2821 |
 
 Modules scanned: **724**. Modules with at least one refusal: **687**. Modules with plain refusals and no structured diagnostic yet: **1**. Modules that import `diagnostics`: **520**.
 
@@ -35,9 +35,9 @@ Modules scanned: **724**. Modules with at least one refusal: **687**. Modules wi
 | Module | Total | Structured | Form + line | Form only | No location | Dynamic | Custom `*Error` | Fix hint |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | `partnership_workpapers.py` | 97 | 97 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `fixed_asset_ledger.py` | 90 | 90 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `hoa_passive_8810.py` | 88 | 88 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form4136.py` | 87 | 87 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `fixed_asset_ledger.py` | 86 | 86 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_return.py` | 70 | 70 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `data_import.py` | 63 | 0 | 0 | 0 | 0 | 0 | 63 | 1 |
 | `return_store.py` | 60 | 19 | 0 | 0 | 0 | 0 | 41 | 1 |
@@ -51,6 +51,8 @@ Modules scanned: **724**. Modules with at least one refusal: **687**. Modules wi
 | `form3800_part3_carryforward.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1120_chain.py` | 43 | 43 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `filing_state.py` | 42 | 42 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `form1045.py` | 42 | 42 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `form1139.py` | 42 | 42 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_pdf.py` | 41 | 22 | 0 | 0 | 0 | 0 | 19 | 2 |
 | `workspace.py` | 41 | 41 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `hoa_pdf.py` | 38 | 38 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -72,8 +74,6 @@ Modules scanned: **724**. Modules with at least one refusal: **687**. Modules wi
 | `ui_session.py` | 29 | 24 | 0 | 0 | 0 | 0 | 5 | 0 |
 | `state_oh_local.py` | 28 | 28 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `amt_6251.py` | 27 | 0 | 0 | 0 | 0 | 0 | 27 | 0 |
-| `form1065_schedule_b.py` | 27 | 27 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `form4562_amortization.py` | 27 | 27 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 ## Modules with plain refusals and no structured diagnostic yet
 

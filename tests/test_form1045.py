@@ -142,5 +142,86 @@ class Form1045Tests(unittest.TestCase):
             form1045.validate_years([{"before": {}}])
 
 
+class EligibilityAndDepositTests(unittest.TestCase):
+    def facts(self, **changes):
+        row = {"claimant": "individual", "loss_year_end": "2025-12-31",
+               "filing_date": "2026-06-30", "original_return_filing_date": "2026-04-15",
+               "claim": {"1a": "20000"}, "nol_kind": "farming", "section_965_year": False,
+               "column_count": 2, "reviewed": True}
+        row.update(changes)
+        return row
+
+    def test_farming_nol_claim_is_eligible(self):
+        r = form1045.eligibility(**self.facts())
+        self.assertEqual((r["filing_deadline"], r["nol_kind"], r["nol_carryback_years"]),
+                         ("2026-12-31", "farming", 2))
+        self.assertEqual(r["sources"]["f1045--2025.pdf"], form1045.SOURCES["f1045--2025.pdf"])
+
+    def test_credit_or_1256_claim_allows_three_years_and_section_965_year(self):
+        r = form1045.eligibility(**self.facts(claim={"1b": "1200"}, nol_kind=None,
+                                              section_965_year=True, column_count=3))
+        self.assertEqual((r["nol_kind"], r["nol_carryback_years"], r["column_count"]), (None, 0, 3))
+
+    def test_claim_of_right_only_is_eligible(self):
+        r = form1045.eligibility(**self.facts(claim={}, claim_of_right_overpayment="500"))
+        self.assertEqual(r["nol_kind"], None)
+
+    def test_eligibility_refusals(self):
+        bad = [
+            dict(claimant="corporation"),
+            dict(reviewed=False),
+            dict(filing_date="2027-01-01"),
+            dict(filing_date="2026-04-01"),
+            dict(original_return_filing_date="2026-07-01"),
+            dict(nol_kind="none"),
+            dict(nol_kind=None),
+            dict(section_965_year=True),
+            dict(column_count=3),
+            dict(column_count=0),
+            dict(claim={}),
+            dict(claim={"1a": "-1"}),
+            dict(claim={"9": "1"}),
+            dict(claim_of_right_overpayment="-1"),
+            dict(loss_year_end="2025-02-30"),
+            dict(section_965_year="no"),
+        ]
+        for change in bad:
+            with self.subTest(change=change):
+                with self.assertRaises(DiagnosticError):
+                    form1045.eligibility(**self.facts(**change))
+
+    def test_direct_deposit_screen_values(self):
+        self.assertEqual(
+            form1045.direct_deposit(routing_number="021000021", account_number="A-123", account_type="checking"),
+            {"1045:p2:w86": "021000021", "1045:p2:w87": "A-123", "1045:p2:cb1": "X"})
+        self.assertEqual(
+            form1045.direct_deposit(routing_number="011000015", account_number="123456789", account_type="savings"),
+            {"1045:p2:w86": "011000015", "1045:p2:w87": "123456789", "1045:p2:cb2": "X"})
+
+    def test_direct_deposit_refusals(self):
+        good = {"routing_number": "021000021", "account_number": "123456789", "account_type": "checking"}
+        for change in ({"routing_number": "991234567"}, {"routing_number": "12345678"},
+                       {"account_number": ""}, {"account_number": "123456789012345678"},
+                       {"account_number": "----"}, {"account_number": "12 34"},
+                       {"account_type": "ira"}):
+            with self.subTest(change=change):
+                with self.assertRaises(DiagnosticError):
+                    form1045.direct_deposit(**dict(good, **change))
+
+    def test_calculate_adds_direct_deposit_only_when_there_is_a_refund(self):
+        columns = [year("2024", {"11": "10000", "12": "1000", "14": "0", "16": "900"},
+                        {"11": "9000", "12": "1000", "14": "0", "16": "800"})]
+        deposit = {"routing_number": "021000021", "account_number": "123456789", "account_type": "checking"}
+        r = form1045.calculate(columns=columns, claim={"1a": "1000"}, reviewed=True, deposit=deposit)
+        self.assertEqual(r["refund_total"], "100.00")
+        self.assertEqual(r["direct_deposit"]["1045:p2:cb1"], "X")
+        with self.assertRaises(DiagnosticError):
+            form1045.calculate(columns=[year("2024", {"16": "1000"}, {"16": "1000"})],
+                               claim={"1b": "100"}, reviewed=True, deposit=deposit)
+        with self.assertRaises(DiagnosticError):
+            form1045.calculate(columns=columns, claim={"1a": "1000"}, reviewed=True,
+                               deposit=dict(deposit, extra="1"))
+
+
 if __name__ == "__main__":
     unittest.main()
