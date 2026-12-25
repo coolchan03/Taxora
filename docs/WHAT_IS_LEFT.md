@@ -41,8 +41,8 @@ Every state package is switched off and no line rules have had a second review.
 ## 3. Federal 2025
 
 - Completion checklist: 46 done, 63 partial, 2 to do, 4 screen/print items left for later.
-- Calculate for 21 printable forms: 11 are wired now (Schedule R, 1040-X, 1120-X, 5329, 6781, 8859, 8995-A Schedules A and D,
-  8825 Schedule A, 1120-S Schedule D; Form 1040-ES also has a Calculate button) and 10 remain: 1040-SR, Schedules 1-A, EIC, H, J,
+- Calculate for 21 printable forms: 10 are wired now (Schedule R, 1040-X, 1120-X, 5329, 6781, 8859, 8995-A Schedules A and D,
+  8825 Schedule A, 1120-S Schedule D; Form 1040-ES also has a Calculate button) and 11 remain: 1040-SR, Schedules 1-A, EIC, H, J,
   1040-V, 7203, 8611, 8889, 8993 and 1120 Schedule N.
 - Schedule R (Form 1040) and the 1040-ES worksheet calculations are built. Forms 1045 and 1139 calculations, and Schedules H and J,
   remain open.
