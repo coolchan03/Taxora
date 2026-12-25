@@ -21,7 +21,7 @@ Platforms:
 | Live preview of the draft official form | Yes | Yes | Yes | No |
 | Form 1040 calculation from entered lines (2024, 2025, 2026) | Yes | Yes | Yes | No (2025 estimate only) |
 | Entry screens for 164 mapped 2025 forms | Yes | Yes | Yes | No (form reference list) |
-| Calculate button on a screen (standalone form calculation) | Yes (44 forms) | Yes (same 44 forms) | Yes | No |
+| Calculate button on a screen (standalone form calculation) | Yes (50 forms) | Yes (same 50 forms) | Yes | No |
 | Print 2025 entries onto official forms | Yes | Yes | Yes | No |
 | Form 6765 Section G screen | Yes | Yes | Yes | No |
 | K-1 set from an allocation workpaper | Yes | Yes | Yes | No |

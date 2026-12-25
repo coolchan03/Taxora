@@ -256,6 +256,35 @@ def _form8829(e, a):
     from taxora.support_calcs import form8829
     return form8829(e, a)
 
+def _form1042(e, a):
+    from taxora.support_calcs import form1042
+    return form1042(e, a)
+
+
+def _form1041(e, a):
+    from taxora.support_calcs import form1041_rate_and_info
+    return form1041_rate_and_info(e, a)
+
+
+def _form8582(e, a):
+    from taxora.support_calcs import form8582
+    return form8582(e, a)
+
+
+def _form8582cr(e, a):
+    from taxora.support_calcs import form8582cr
+    return form8582cr(e, a)
+
+
+def _form8911(e, a):
+    from taxora.support_calcs import form8911
+    return form8911(e, a)
+
+
+def _form8864(e, a):
+    from taxora.support_calcs import form8864
+    return form8864(e, a)
+
 def _form8606(e, a):
     from taxora.support_calcs import form8606
     return form8606(e, a)
@@ -316,6 +345,13 @@ _8814_INPUT_LINES = ("1a", "1b", "2a", "2b", "3", "cb1")
 _8936_INPUT_LINES = ("1a", "1b", "1c", "1d", "1e", "3a", "3b", "3c", "3d", "3e", "4", "5", "6", "10", "11", "12", "15", "16", "17", "18")
 _8801_INPUT_LINES = ("1", "2", "12", "14", "16", "19", "20", "22", "23")
 _8829_INPUT_LINES = ("1", "2", "8")
+
+_1042_INPUT_LINES = ("62a", "63a", "64a", "65a", "65b", "66", "67a", "67b", "70b")
+_1041_INPUT_LINES = ("1", "3", "4", "5", "6", "7", "8", "10", "11", "12", "14", "15", "16")
+_8582_INPUT_LINES = ("1a", "1b", "1d", "2a", "2b", "2d", "3", "9", "10", "11")
+_8582CR_INPUT_LINES = ("1a", "1b", "2a", "2b", "3a", "3b", "4a", "4b", "5", "6", "9", "10")
+_8911_INPUT_LINES = ("1", "2", "3", "4", "5", "6a", "7")
+_8864_INPUT_LINES = ("1", "2", "3", "4")
 
 _8606_INPUT_LINES = ("19", "20", "21", "22", "24", "25b", "25c")
 _8824_INPUT_LINES = ("12", "13", "22")
@@ -526,6 +562,29 @@ CALCS = {
     "8824": Calc(_8824_INPUT_LINES, _form8824,
                  (Question("line22_character", "Line 22 character", "choice", ("1231", "capital")),),
                  scope="Figures Form 8824 Part III like-kind exchange."),
+    "1042": Calc(_1042_INPUT_LINES, _form1042,
+                 (Question("chapter3_months", "Chapter 3 months (JSON list)"),
+                  Question("chapter4_months", "Chapter 4 months (JSON list)"),
+                  Question("procurement_payments", "Procurement payments"),
+                  Question("variance_explanation", "Variance explanation", "text")),
+                 scope="Figures Form 1042 totals and balance due or overpayment."),
+    "1041": Calc(_1041_INPUT_LINES, _form1041,
+                 (Question("filing_status", "Filing status", "choice", ("single", "mfj", "mfs", "hoh", "qss")),),
+                 scope="Figures Form 1041 information return, balance sheet and Schedule D worksheets."),
+    "8582": Calc(_8582_INPUT_LINES, _form8582,
+                 (Question("filing_status", "Filing status", "choice", ("single", "mfj", "mfs", "hoh", "qss")),
+                  Question("lived_with_spouse", "Lived with spouse all year?", "yesno"),
+                  Question("tax_year", "Tax year")),
+                 scope="Figures Form 8582 passive activity loss limitation."),
+    "8582cr": Calc(_8582CR_INPUT_LINES, _form8582cr,
+                   (Question("filing_status", "Filing status", "choice", ("single", "mfj", "mfs", "hoh", "qss")),
+                    Question("lived_with_spouse", "Lived with spouse all year?", "yesno")),
+                   scope="Figures Form 8582-CR passive activity credit limitation."),
+    "8911": Calc(_8911_INPUT_LINES, _form8911,
+                 scope="Figures Form 8911 alternative fuel vehicle refueling property credit."),
+    "8864": Calc(_8864_INPUT_LINES, _form8864,
+                 (Question("cooperative_estate_or_trust", "Cooperative, estate or trust?", "yesno"),),
+                 scope="Figures Form 8864 biodiesel and renewable diesel fuels credit."),
 }
 
 

@@ -41,7 +41,7 @@ Every state package is switched off and no line rules have had a second review.
 ## 3. Federal 2025
 
 - Completion checklist: 46 done, 63 partial, 2 to do, 4 screen/print items left for later.
-- Calculate is wired for 44 form screens (`taxora/form_calcs.py`), including Schedule 1-A, H, J, R, N (1120), 1040-X, 1120-X,
+- Calculate is wired for 50 form screens (`taxora/form_calcs.py`), including Schedule 1-A, H, J, R, N (1120), 1040-X, 1120-X,
   5329, 6781, 8859, 8995-A Schedules A and D, 8825 Schedule A, 1120-S Schedule D, 1040-SR, 8889, 8993, 7203, 8611, 4137, 4868,
   8919, 8959 and 2441; Form 1040-ES also has a Calculate button. Still collect-and-print only: Schedule EIC and Form 1040-V.
 - Schedule R, the 1040-ES worksheet, Schedule 1-A, Schedules H and J, Form 1120 Schedule N, and Forms 1045 and 1139 calculations

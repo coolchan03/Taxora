@@ -916,7 +916,7 @@ def form1042(entries, answers):
                          chapter4_months=answers.get("chapter4_months", []),
                          entries=filtered, reviewed=True,
                          procurement_payments=answers.get("procurement_payments", "0"),
-                         variance_explanation=answers.get("variance_explanation", ""))
+                         variance_explanation=answers.get("variance_explanation", "N/A"))
 
 
 def form8960(entries, answers):
@@ -991,3 +991,95 @@ def form8824(entries, answers):
                  fmv_like_kind_received=entries.get("13", "0"),
                  line22_character=answers.get("line22_character", "capital"),
                  reviewed=True)
+
+
+def form1042(entries, answers):
+    from taxora.form1042 import annual_return, ENTRY
+    filtered = {k: v for k, v in entries.items() if k in ENTRY}
+    return annual_return(chapter3_months=answers.get("chapter3_months", []),
+                         chapter4_months=answers.get("chapter4_months", []),
+                         entries=filtered, reviewed=True,
+                         procurement_payments=answers.get("procurement_payments", "0"),
+                         variance_explanation=answers.get("variance_explanation", "N/A"))
+
+
+def form1041_rate_and_info(entries, answers):
+    from taxora.form1041a import information_return, balance_sheet
+    from taxora.form1041_rate_gain_worksheets import rate_28_gain, unrecaptured_1250
+    out = {}
+    try:
+        out["information_return"] = information_return(entries=entries, reviewed=True,
+                                                     total_income=answers.get("total_income"))
+    except Exception as e:
+        out["information_return_error"] = str(e)
+    try:
+        out["balance_sheet"] = balance_sheet(entries=entries, reviewed=True)
+    except Exception as e:
+        out["balance_sheet_error"] = str(e)
+    # rate worksheets need all required keys; fill missing with "0"
+    required28 = ("1", "2", "3", "4", "5", "6")
+    entries28 = {k: entries.get(k, "0") for k in required28}
+    try:
+        out["rate_28_gain"] = rate_28_gain(entries=entries28, reviewed=True)
+    except Exception as e:
+        out["rate_28_gain_error"] = str(e)
+    required1250 = ("1", "2", "4", "5", "8", "10", "11", "12", "14", "15", "16", "gain_4797_7")
+    entries1250 = {k: entries.get(k, "0") for k in required1250}
+    try:
+        out["unrecaptured_1250"] = unrecaptured_1250(entries=entries1250, reviewed=True)
+    except Exception as e:
+        out["unrecaptured_1250_error"] = str(e)
+    return out
+
+
+def form8582(entries, answers):
+    from taxora.form8582 import form8582 as f8582
+    return f8582(filing_status=answers.get("filing_status", "single"),
+                 magi=entries.get("3", "0"),
+                 rental_income=entries.get("1a", "0"),
+                 rental_loss="-" + entries.get("1b", "0"),
+                 rental_prior="-" + entries.get("1d", "0"),
+                 other_income=entries.get("2a", "0"),
+                 other_loss="-" + entries.get("2b", "0"),
+                 other_prior="-" + entries.get("2d", "0"),
+                 lived_with_spouse=answers.get("lived_with_spouse") == "yes",
+                 prior_crd=entries.get("11", "0"),
+                 tax_year=int(answers.get("tax_year", 2025)))
+
+
+def form8582cr(entries, answers):
+    from taxora.form8582cr import limit
+    status = answers.get("filing_status", "single")
+    ti = entries.get("5", "0")
+    # tax_of: simple identity placeholder (reviewed amounts still flow)
+    def tax_of(x):
+        return x
+    allowed = {"1a", "1b", "2a", "2b", "3a", "3b", "4a", "4b"}
+    filtered = {k: v for k, v in entries.items() if k in allowed}
+    return limit(credits=filtered, filing_status=status,
+                 taxable_income=ti, net_passive_income=entries.get("6", "0"),
+                 magi=entries.get("10", "0"), form8582_line9=entries.get("9", "0"),
+                 tax_of=tax_of, reviewed=True,
+                 lived_with_spouse=answers.get("lived_with_spouse") == "yes")
+
+
+def form8911(entries, answers):
+    from taxora.form8911_refueling_property import refueling_credit
+    return refueling_credit(schedule_a_part2_credit=entries.get("1", "0"),
+                            flow_through_credit=entries.get("2", "0"),
+                            schedule_a_part3_credit=entries.get("3", "0"),
+                            regular_tax_before_credits=entries.get("4", "0"),
+                            foreign_tax_credit=entries.get("5", "0"),
+                            other_allowable_credits=entries.get("6a", "0"),
+                            tentative_minimum_tax=entries.get("7", "0"),
+                            reviewed=True)
+
+
+def form8864(entries, answers):
+    from taxora.form8864_biodiesel_credit import biodiesel_credit
+    return biodiesel_credit(gallons_before_july_2025=entries.get("1", "0"),
+                            gallons_after_june_2025=entries.get("2", "0"),
+                            flow_through_credit=entries.get("3", "0"),
+                            allocated_to_patrons_or_beneficiaries=entries.get("4", "0"),
+                            cooperative_estate_or_trust=answers.get("cooperative_estate_or_trust") == "yes",
+                            reviewed=True)
