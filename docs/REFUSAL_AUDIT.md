@@ -23,12 +23,12 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names a form only | 685 | 0 | -685 |
 | - names no location | 1,235 | 7 | -1228 |
 | - message not readable (dynamic) | 10 | 0 | -10 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 6,404 | +6265 |
-| Other custom `*Error` classes | 2,247 | 1,062 | -1185 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 6,451 | +6312 |
+| Other custom `*Error` classes | 2,247 | 1,066 | -1181 |
 | Plain messages with a fix hint | 465 | 55 | -410 |
-| All refusal sites | 4,850 | 7,473 | +2623 |
+| All refusal sites | 4,850 | 7,524 | +2674 |
 
-Modules scanned: **715**. Modules with at least one refusal: **678**. Modules with plain refusals and no structured diagnostic yet: **1**. Modules that import `diagnostics`: **511**.
+Modules scanned: **718**. Modules with at least one refusal: **681**. Modules with plain refusals and no structured diagnostic yet: **1**. Modules that import `diagnostics`: **514**.
 
 ## Top modules by refusal sites (top 40)
 
@@ -38,11 +38,12 @@ Modules scanned: **715**. Modules with at least one refusal: **678**. Modules wi
 | `hoa_passive_8810.py` | 88 | 88 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form4136.py` | 87 | 87 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_return.py` | 70 | 70 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `fixed_asset_ledger.py` | 67 | 67 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `data_import.py` | 63 | 0 | 0 | 0 | 0 | 0 | 63 | 1 |
 | `return_store.py` | 60 | 19 | 0 | 0 | 0 | 0 | 41 | 1 |
+| `practice.py` | 59 | 0 | 0 | 0 | 0 | 0 | 59 | 1 |
 | `state_la_credits.py` | 59 | 0 | 0 | 0 | 0 | 0 | 59 | 2 |
 | `__main__.py` | 57 | 55 | 0 | 0 | 0 | 0 | 2 | 0 |
-| `practice.py` | 55 | 0 | 0 | 0 | 0 | 0 | 55 | 1 |
 | `form1120_return.py` | 53 | 1 | 0 | 0 | 0 | 0 | 52 | 2 |
 | `form1041_return.py` | 48 | 48 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `storage.py` | 46 | 24 | 0 | 0 | 0 | 0 | 22 | 1 |
@@ -50,7 +51,6 @@ Modules scanned: **715**. Modules with at least one refusal: **678**. Modules wi
 | `form3800_part3_carryforward.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1120_chain.py` | 43 | 43 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `filing_state.py` | 42 | 42 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `fixed_asset_ledger.py` | 42 | 42 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_pdf.py` | 41 | 22 | 0 | 0 | 0 | 0 | 19 | 2 |
 | `workspace.py` | 41 | 41 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `hoa_pdf.py` | 38 | 38 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -99,7 +99,7 @@ Top 25 by plain refusal count:
 - **Add the line where only the form is named:** 0 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
 - **Add the form and line where neither is named:** 7 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
 - **Add a fix hint where the message already names form and line:** 0 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
-- **Check the other custom `*Error` classes:** 1,062 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
+- **Check the other custom `*Error` classes:** 1,066 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
 - **Keep the baseline honest:** update `BASELINE` in `scripts/audit_refusals.py` only when starting a new pass; the `Change` column then shows that pass's progress.
 
 The adapter tests are in `tests/test_diagnostic_adapter.py`; this audit is tested in `tests/test_refusal_audit.py`.

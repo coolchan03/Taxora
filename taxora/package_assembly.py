@@ -2,6 +2,7 @@
 
 from .copies import _PAGE_KIND_COPIES, build_copies
 from .diagnostics import DiagnosticError, make
+from .filing_readiness import ReviewGateInputError, evaluate_case
 
 
 class PackageAssemblyError(DiagnosticError):
@@ -94,14 +95,25 @@ def _canonical_digest(value):
     return hashlib.sha256(raw).hexdigest()
 
 
+def _gate_identity(value, fallback):
+    return value.strip() if isinstance(value, str) and value.strip() else fallback
+
+
 def assemble_2025_1040_draft_package(result, *, current_input_digest=None,
-                                     reviewed_source_digests=None):
+                                     reviewed_source_digests=None, review=None,
+                                     fileable=False):
     """Build a deterministic, always non-fileable 2025 Form 1040 draft package.
 
     Every attached schedule must be present in the calculation's reviewed
     schedule map, bound to the current return input digest, and have its
     canonical result digest supplied. This is integrity binding,
     not reviewer authentication or proof of filing eligibility.
+
+    The returned manifest includes the unified filing-readiness report for the
+    underlying return result, its required schedules and the optional reviewer
+    sign-off ``review``. The package itself stays a draft: partial coverage is
+    always reported separately and this builder never marks it fileable. Asking
+    for ``fileable=True`` is refused with a readiness or coverage diagnostic.
     """
     import re
     from decimal import Decimal, InvalidOperation
@@ -113,6 +125,9 @@ def assemble_2025_1040_draft_package(result, *, current_input_digest=None,
             or type(result.get("lines")) is not dict):
         _refused("return identity", "A reviewed 2025 federal Form 1040 result is required.",
                  "Recalculate the current 2025 Form 1040 before building its package.")
+    if type(fileable) is not bool:
+        _refused("filing state", "Return package fileable state must be true or false.",
+                 "Set fileable to false for a draft package.")
     if result.get("can_file") is True or result.get("stale") is True or result.get("unreviewed_sources"):
         _refused("review status", "The Form 1040 result is fileable, stale, or contains unreviewed sources.",
                  "Recalculate and review every source; the Agent 4 package path accepts draft results only.")
@@ -237,7 +252,36 @@ def assemble_2025_1040_draft_package(result, *, current_input_digest=None,
                            "message": "This reviewed-schedule package is a draft only. Full return coverage, official forms, reviewer authorization, and filing eligibility are not established."}})
     model = {"pages": pages, "attachments": attachments}
     copies = build_copies(model)
+    # The readiness gate is computed on the return result and its attachments,
+    # not on the package-level partial-coverage blocker. A clean gate means the
+    # return evidence is ready for filing review; the package envelope below is
+    # still a draft and remains non-fileable.
+    try:
+        readiness = evaluate_case(
+            client_id=_gate_identity(result.get("client_id"), "draft-client"),
+            return_id=_gate_identity(result.get("return_id"), "draft-return"),
+            tax_year=2025,
+            form="1040",
+            result=result,
+            required_attachments=sorted(required_names),
+            attachments=attachments,
+            review=review,
+            unsupported_forms=(),
+        )
+    except (ReviewGateInputError, ValueError) as exc:
+        _refused("filing readiness", f"The filing-readiness gate could not evaluate this package: {exc}",
+                 "Correct the return result, schedule evidence and reviewer sign-off, then run the check again.")
+    if fileable:
+        if not readiness["fileable"] or readiness["blocker_count"]:
+            _refused("filing state",
+                     f"The filing-readiness gate blocks fileable status: {readiness['blocker_count']} blocker(s) remain.",
+                     "Clear every readiness blocker, then use a complete return assembly for a fileable package.")
+        _refused("filing state",
+                 "This reviewed-schedule draft package cannot be marked fileable because full return coverage is not established.",
+                 "Use a complete return assembly and filing workflow for a fileable package.")
     return {"schema": "taxora/return-package/2", "form": "1040", "tax_year": 2025,
             "fileable": False, "return_complete": False, "coverage": "partial",
             "copies": copies, "pages": pages, "attachments": attachments,
-            "diagnostics": [p["body"] for p in pages if p["kind"] == "diagnostic"]}
+            "diagnostics": [p["body"] for p in pages if p["kind"] == "diagnostic"],
+            "filing_readiness": readiness,
+            "filing_readiness_digest": readiness["report_digest"]}

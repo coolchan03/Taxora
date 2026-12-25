@@ -20,6 +20,8 @@ from typing import Iterable
 
 from taxora.form4868_extension import extension as form4868_extension
 from taxora.money import amount, money
+from taxora.return_due_dates import FOURTH_MONTH as _FOURTH_MONTH
+from taxora.return_due_dates import THIRD_MONTH as _THIRD_MONTH
 from taxora.return_due_dates import due_dates as business_due_dates
 
 __all__ = [
@@ -53,7 +55,8 @@ _TRANSITIONS = {
 }
 _AR_BUCKETS = ("current", "1-30", "31-60", "61-90", "over_90")
 _FORMS_1040 = {"1040"}
-_FORMS_BUSINESS = {"1065", "1120-S", "8804", "1120", "1120-H", "1041"}
+# Kept in step with taxora.return_due_dates; a form it does not cover is refused, not guessed.
+_FORMS_BUSINESS = frozenset(_THIRD_MONTH + _FOURTH_MONTH)
 
 
 class PracticeError(ValueError):
@@ -382,7 +385,13 @@ class DocumentCenter:
 
 
 class BillingLedger:
-    """Invoice-like charge entries, payments, balances and AR aging in exact cents."""
+    """Invoice-like charge entries, payments, balances and AR aging in exact cents.
+
+    Tax, discount and write-off amounts adjust the invoice's one stored amount (the
+    existing ``amount`` field), so they survive the version-1 practice store without a
+    schema change. Each adjustment is exact cents and is refused if it would push the
+    invoice into a credit or exceed the unpaid balance.
+    """
 
     def __init__(self) -> None:
         self._charges: dict[str, dict] = {}
@@ -410,6 +419,36 @@ class BillingLedger:
             return self._charges[invoice_id]
         except KeyError:
             raise PracticeError("No invoice exists with that id.") from None
+
+    def add_tax(self, invoice_id: str, tax_value) -> dict:
+        """Add a taxing authority's charge to the invoice total (exact cents)."""
+        entry = self.get(invoice_id)
+        tax = _money_value(tax_value, "Tax amount")
+        entry["amount"] += tax
+        return {"invoice_id": entry["invoice_id"], "tax": amount(tax),
+                "amount": amount(entry["amount"]), "balance": amount(self.balance(entry["invoice_id"]))}
+
+    def apply_discount(self, invoice_id: str, discount_value) -> dict:
+        """Reduce the invoice total by a discount without creating a credit."""
+        entry = self.get(invoice_id)
+        discount = _money_value(discount_value, "Discount amount")
+        balance = self.balance(invoice_id)
+        if discount > balance:
+            raise PracticeError("Discount is more than the unpaid balance.")
+        entry["amount"] -= discount
+        return {"invoice_id": entry["invoice_id"], "discount": amount(discount),
+                "amount": amount(entry["amount"]), "balance": amount(self.balance(entry["invoice_id"]))}
+
+    def write_off(self, invoice_id: str, amount_value) -> dict:
+        """Remove an uncollectible amount from the invoice total without creating a credit."""
+        entry = self.get(invoice_id)
+        write_off = _money_value(amount_value, "Write-off amount")
+        balance = self.balance(invoice_id)
+        if write_off > balance:
+            raise PracticeError("Write-off is more than the unpaid balance.")
+        entry["amount"] -= write_off
+        return {"invoice_id": entry["invoice_id"], "write_off": amount(write_off),
+                "amount": amount(entry["amount"]), "balance": amount(self.balance(entry["invoice_id"]))}
 
     def record_payment(self, invoice_id: str, amount_value, paid_on: date | str,
                        *, allow_credit: bool = False) -> dict:
@@ -524,6 +563,13 @@ class SignatureLog:
     def all(self) -> list[SignatureEvidence]:
         return [self._records[k] for k in sorted(self._records)]
 
+    def for_client_year(self, client_id: str, tax_year: int) -> list[SignatureEvidence]:
+        """Return only the client's own signature evidence for one tax year, sorted by document."""
+        client = _text(client_id, "Client id")
+        year = _year(tax_year)
+        return [self._records[k] for k in sorted(self._records)
+                if self._records[k].client_id == client and self._records[k].tax_year == year]
+
 
 class PracticeManager:
     """One desk containing cases, deadlines, document requests, billing and signatures."""
@@ -577,6 +623,32 @@ class PracticeManager:
         case = self.get_case(client_id, tax_year, form)
         case.assign(preparer=preparer, reviewer=reviewer, actor=actor)
         return case
+
+    def signature_report(self, client_id: str, tax_year: int, form: str, required_documents) -> dict:
+        """Compare required signature document ids with client-only evidence for one return.
+
+        ``required_documents`` is the reviewer's list of document ids that need the client's
+        signature for this client-year return. Evidence counts only when its client id and
+        tax year match the case; a Taxora or other-role signature can never be recorded.
+        """
+        case = self.get_case(client_id, tax_year, form)
+        if isinstance(required_documents, (str, bytes)) or not isinstance(required_documents, Iterable):
+            raise PracticeError("Required signature documents must be a list of document ids.")
+        required: list[str] = []
+        for document_id in required_documents:
+            value = _text(document_id, "Required signature document", max_len=200)
+            if value in required:
+                raise PracticeError("A required signature document is listed more than once.")
+            required.append(value)
+        records = {item.document_id: item for item in self.signatures.for_client_year(case.client_id, case.tax_year)}
+        present = [{"document_id": doc, "signer_name": records[doc].signer_name,
+                    "signed_on": records[doc].signed_on.isoformat(), "method": records[doc].method,
+                    "evidence_sha256": records[doc].evidence_sha256}
+                   for doc in required if doc in records]
+        missing = [doc for doc in required if doc not in records]
+        return {"schema": "taxora/practice-signatures/1", "client_id": case.client_id,
+                "tax_year": case.tax_year, "form": case.form, "required": list(required),
+                "present": present, "missing": missing, "complete": not missing}
 
     def overdue(self, as_of: date | str) -> list[dict]:
         when = _date(as_of, "As-of date")

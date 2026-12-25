@@ -41,13 +41,16 @@ Every state package is switched off and no line rules have had a second review.
 ## 3. Federal 2025
 
 - Completion checklist: 46 done, 63 partial, 2 to do, 4 screen/print items left for later.
-- Calculate for 21 printable forms (1040-SR, Schedules 1-A, EIC, H, J, R, 1040-V, 1040-X, 5329, 6781, 7203,
-  8611, 8859, 8889, 8993, 8995-A Schedules A and D, 8825 Schedule A, 1120 Schedule N, 1120-S Schedule D, 1120-X).
-- Calculations for Schedules H, J, R, the 1040-ES worksheet, Forms 1045 and 1139.
+- Calculate for 21 printable forms: 11 are wired now (Schedule R, 1040-X, 1120-X, 5329, 6781, 8859, 8995-A Schedules A and D,
+  8825 Schedule A, 1120-S Schedule D; Form 1040-ES also has a Calculate button) and 10 remain: 1040-SR, Schedules 1-A, EIC, H, J,
+  1040-V, 7203, 8611, 8889, 8993 and 1120 Schedule N.
+- Schedule R (Form 1040) and the 1040-ES worksheet calculations are built. Forms 1045 and 1139 calculations, and Schedules H and J,
+  remain open.
 - Print maps for 1065-X, 1045, 1139, 4136, 8810, 1118.
 - Spreadsheet entry: W-2 box 12 codes A/B/M/N/K, excess Social Security, prior depreciation and reviewed disposals are wired.
-  Open: state and local boxes, rental and K-1 passive loss limits, ADS, mid-month real property, listed-property
-  limits and the section 179 Part I limit.
+  The fixed-asset ledger now covers listed-property annual limits and the section 179 Part I/business-income limit as reviewed
+  inputs. Open: state and local boxes, rental and K-1 passive loss limits, ADS, mid-month real property, section 280F recapture,
+  partial-use disposals and state schedules.
 - Forms 8867, 5472, 8858, 8938 use 2026 copies, by your direction, until 2025 revisions exist.
 - Historical rule years still need checking against each year's official forms.
 

@@ -1,6 +1,6 @@
 """Turn a calculation module's result into entry-screen values for the matching official form (2025).
 
-entry_values(form, result) reads the result's line keys ("line6a", "6a", "l6a", or the entries of a nested "lines" dictionary), finds the printed
+entry_values(form, result) reads the result's line keys ("line6a", "6a", "l6a", a column line such as "1.A" or "1a.d", or the entries of a nested "lines" dictionary), finds the printed
 line on a visually checked page of the form's field map, and returns ({screen field name: text}, unmapped) where unmapped lists every
 result key that did not become a printed value (flags, memo amounts, lines with no mapped box) so nothing disappears silently. The caller
 applies the values to a screen (Workspace.apply_calculation), where the preparer can review or change them before printing.
@@ -16,7 +16,8 @@ from decimal import Decimal, InvalidOperation
 from taxora import form_screens
 from .diagnostics import refuse
 
-_LINE_KEY = re.compile(r"^(?:line_?|l_?)?(\d{1,2}[a-z]{0,2})$")   # "line6a", "l6a", "6a"
+_LINE_KEY = re.compile(r"^(?:line_?|l_?)?(\d{1,2}[a-z]{0,2}(?:\.[A-Za-z0-9]+)?)$")   # "line6a", "l6a", "6a", "1.A", "1a.d"
+_LINE_ID = re.compile(r"^(\d{1,2}[a-z]{0,2}(?:\.[A-Za-z0-9]+)?)$")
 
 
 def _lines_of(result):
@@ -25,7 +26,7 @@ def _lines_of(result):
     for key, value in result.items():
         if key == "lines" and isinstance(value, dict):
             for k, v in value.items():
-                m = _LINE_KEY.match(str(k)) or re.fullmatch(r"(\d{1,2}[a-z]{0,2})", str(k))
+                m = _LINE_KEY.match(str(k)) or _LINE_ID.fullmatch(str(k))
                 if m:
                     lines[m.group(1)] = v
                 else:

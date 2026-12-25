@@ -20,9 +20,25 @@ Rules used:
   `taxora.form4797_part3`. Disposal losses and property held one year or less are computed
   for review but not routed to lines 6 or 13.
 
-Not built and refused or left to the reviewer: other tax years, ADS, mid-month real property,
-listed-property annual limits, section 179 Part I limitation and business-income limit, section
-280F recapture, dispositions with less than 100% business use, and state schedules.
+Section 179 Part I lines 1-13 are figured in `build_ledger` when section 179 is elected or a
+prior-year carryover is entered.  The reviewer gives the reviewed total cost of section 179
+property placed in service (`total_cost`) and the reviewed business income limitation
+(`business_income`) in `section_179_inputs`; the 2025 limits come from `taxora.section179`.
+The elected section 179 cost still reduces each asset's basis; the Part I result reports the
+deduction allowed for the year and the carryover (line 12 and line 13).  The 2026 provisional
+path uses the 2025 figures.
+
+Listed property placed in service in 2025 (first recovery year) and in 2004-2024 (later
+recovery years) is computed with `taxora.form4562_listed_property.section_a` and
+`section_a_later`.  The asset gets an optional reviewed `listed_property` mapping with the
+facts those modules need.  Listed-property annual limits are built for 2025 only; the 2026
+provisional path refuses listed-property facts because the module's limits are keyed to the
+placed-in-service year.  Listed-property disposals are refused here.
+
+Not built and refused or left to the reviewer: other tax years, ADS as a general ledger method
+(listed-property Section A ADS is used through the listed-property module), mid-month real
+property, section 280F recapture, dispositions with less than 100% business use, and state
+schedules.
 """
 from __future__ import annotations
 
@@ -30,8 +46,10 @@ import datetime
 import re
 from decimal import Decimal, ROUND_HALF_UP
 
-from taxora import macrs, provisional_2026
+from taxora import macrs, provisional_2026, section179
 from taxora.diagnostics import refuse
+from taxora.form4562_listed_property import section_a as listed_section_a
+from taxora.form4562_listed_property import section_a_later as listed_section_a_later
 from taxora.form4797_part3 import DETAIL as PART3_DETAIL
 from taxora.form4797_part3 import calculate as part3_calculate
 from taxora.individual_payroll import digest
@@ -42,7 +60,9 @@ RESULT_SCHEMA = "taxora/fixed-asset-ledger-result/1"
 TAX_YEARS = (2025, 2026)  # 2026 uses the 2025 Form 4562/4797 rules as a PROVISIONAL placeholder
 CLASSES = (3, 5, 7, 10, 15, 20)
 CENT = Decimal("0.01")
-SOURCE = "2025 Form 4562 instructions (Part III column (g) Step 3); 2025 Form 4797 instructions; taxora.macrs (Pub. 946 Tables A-1 to A-5)"
+SOURCE = ("2025 Form 4562 instructions (Part I lines 1-13; Part III column (g) Step 3; Part V listed property); "
+          "2025 Form 4797 instructions; taxora.section179; taxora.form4562_listed_property; "
+          "taxora.macrs (Pub. 946 Tables A-1 to A-5)")
 _FORM = "Fixed-asset ledger"
 
 _CONVENTIONS = {
@@ -62,11 +82,15 @@ _KEYS = {
     "asset_id", "description", "activity", "placed_in_service", "cost", "business_use_percent",
     "recovery_years", "convention", "method", "section_179", "special_allowance",
     "prior_depreciation", "book_depreciation", "disposed", "proceeds", "expense_of_sale",
-    "recapture_section", "detail", "reviewed",
+    "recapture_section", "detail", "reviewed", "listed_property",
 }
+_LISTED_FIRST_KEYS = {"passenger_automobile", "qualified_business_pct", "special_allowance_facts"}
+_LISTED_LATER_KEYS = {"passenger_automobile", "qualified_business_pct", "truck_or_van",
+                      "original_business_pct", "method", "depreciable_basis"}
+_SECTION_179_INPUT_KEYS = {"total_cost", "business_income", "carryover_in"}
 _NOT_BUILT = (
-    "ADS", "mid-month real property", "listed-property annual limits", "section 179 Part I limitation",
-    "section 280F recapture", "dispositions with less than 100% business use", "state schedules",
+    "ADS", "mid-month real property", "section 280F recapture",
+    "dispositions with less than 100% business use", "state schedules",
 )
 _ASSET_ID = re.compile(r"[A-Za-z0-9_.:-]{1,160}")
 
@@ -103,6 +127,94 @@ def _amount(value, line, label, *, required=False):
     if amount < 0:
         raise refuse(_FORM, line, f"{label} cannot be negative.", f"Enter {label.lower()} as zero or a positive amount.")
     return amount
+
+
+def _num_text(value, line, label):
+    if type(value) is bool or type(value) not in (str, int, Decimal):
+        raise refuse("Form 4562", line, f"{label} must be a number or numeric string.",
+                     f"Enter {label.lower()} as reviewed text such as 80.")
+    return str(value)
+
+
+def _listed_facts(value, *, first_year):
+    if type(value) is not dict:
+        raise refuse("Form 4562", "Part V", "Listed-property facts must be a mapping.",
+                     "Give passenger_automobile and qualified_business_pct.")
+    allowed = _LISTED_FIRST_KEYS if first_year else _LISTED_LATER_KEYS
+    unknown = sorted(set(value) - allowed)
+    if unknown:
+        raise refuse("Form 4562", "Part V", f"Unknown listed-property field {unknown[0]!r}.",
+                     "Use only the reviewed listed-property fields for this asset.")
+    for key in ("passenger_automobile", "qualified_business_pct"):
+        if key not in value:
+            raise refuse("Form 4562", "Part V", f"Listed-property field {key} is required.",
+                         f"Enter the reviewed {key.replace('_', ' ')}.")
+    if type(value["passenger_automobile"]) is not bool:
+        raise refuse("Form 4562", "Part V column (a)", "passenger_automobile must be true or false.",
+                     "Answer true or false.")
+    facts = dict(value)
+    facts["qualified_business_pct"] = _num_text(value["qualified_business_pct"], "Part V qualified business use",
+                                                "Qualified business use percent")
+    if first_year:
+        if facts.get("special_allowance_facts") is not None and type(facts["special_allowance_facts"]) is not dict:
+            raise refuse("Form 4562", "Part V line 25", "special_allowance_facts must be a mapping.",
+                         "Give the acquisition date, property class and transitional election flags.")
+    else:
+        if facts.get("truck_or_van") is not None and type(facts["truck_or_van"]) is not bool:
+            raise refuse("Form 4562", "Part V column (a)", "truck_or_van must be true or false.",
+                         "Answer true or false.")
+        if facts.get("original_business_pct") is not None:
+            facts["original_business_pct"] = _num_text(facts["original_business_pct"],
+                                                       "Part V original business use",
+                                                       "Original business/investment use percent")
+        if facts.get("method") is not None and facts["method"] not in ("MACRS", "ADS"):
+            raise refuse("Form 4562", "Part V column (g)", "Listed-property method must be MACRS or ADS.",
+                         "Use the method from the year the property was placed in service.")
+    return facts
+
+
+def section_179_part_i(*, line6_elected, listed_property_line29="0.00", total_cost, business_income,
+                       carryover_in="0.00", tax_year=2025):
+    """Form 4562 Part I lines 1-13 for a reviewed section 179 election.
+
+    ``total_cost`` is the reviewed total cost of section 179 property placed in service this
+    year.  ``business_income`` is the reviewed business income limitation (not less than zero);
+    it is not figured here.  The 2026 provisional path uses the 2025 limits.
+    """
+    if type(tax_year) is not int or tax_year not in TAX_YEARS:
+        raise refuse(_FORM, "Tax year", "Section 179 Part I is built for 2025; 2026 is provisional with the 2025 rules.",
+                     "Use tax_year 2025 or 2026.")
+    rule_year = 2025 if tax_year == 2026 else tax_year
+    line6 = _amount(line6_elected, "Part I line 6", "Elected cost of other section 179 property")
+    listed = _amount(listed_property_line29, "Part I line 7", "Listed property from line 29")
+    total = _amount(total_cost, "Part I line 2", "Total cost of section 179 property placed in service", required=True)
+    business = _amount(business_income, "Part I line 11", "Business income limitation", required=True)
+    carry = _amount(carryover_in, "Part I line 10", "Prior-year section 179 carryover")
+    line8 = line6 + listed
+    if total < line8:
+        raise refuse("Form 4562", "Part I line 2",
+                     "Total cost of section 179 property cannot be less than the elected cost on lines 6 and 7.",
+                     "Enter the total cost of all section 179 property placed in service, including elected property.")
+    maximum, threshold = section179.LIMITS[rule_year][0], section179.LIMITS[rule_year][1]
+    line1 = maximum
+    line3 = threshold
+    line4 = max(Decimal("0.00"), total - line3)
+    line5 = max(Decimal("0.00"), line1 - line4)
+    line9 = min(line5, line8)
+    line10 = carry
+    line11 = min(business, line5)
+    line12 = min(line9 + line10, line11)
+    line13 = line9 + line10 - line12
+    return {
+        "lines": {str(n): _fmt(v) for n, v in (
+            (1, line1), (2, total), (3, line3), (4, line4), (5, line5), (7, listed), (8, line8),
+            (9, line9), (10, line10), (11, line11), (12, line12), (13, line13))},
+        "line6_elected": _fmt(line6), "listed_property_line29": _fmt(listed),
+        "business_income": _fmt(business), "carryover_in": _fmt(carry),
+        "rule_tax_year": rule_year,
+        "source": ("2025 Form 4562 Part I lines 1-13; 2025 Instructions for Form 4562 section 179 limits; "
+                   "taxora.section179"),
+    }
 
 
 def calculate_asset(raw, *, tax_year=2025, index=1):
@@ -198,6 +310,11 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
             raise refuse(_FORM, "Prior depreciation", "Prior-year depreciation does not apply to an asset placed in service this year.",
                          "Clear the prior depreciation, or correct the placed-in-service date.")
 
+    if section_179 and placed.year != tax_year:
+        raise refuse("Form 4562", "Part I line 6",
+                     "Section 179 applies only to property placed in service in the tax year.",
+                     "Move the section 179 election to the year the property was placed in service, or remove it.")
+
     business_cost = (cost * Decimal(percent) / Decimal(100)).quantize(CENT, rounding=ROUND_HALF_UP)
     if section_179 + special > business_cost:
         raise refuse("Form 4562", "Line 19 column (c)",
@@ -258,7 +375,83 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
     placed_year = placed.year
     current = Decimal("0.00")
     full = Decimal("0.00")
-    if placed_year <= tax_year:
+    method_label = "GDS"
+    listed_info = None
+    if raw.get("listed_property") is not None:
+        if disposed is not None:
+            raise refuse("Form 4797", "Part III",
+                         "A listed-property disposal is not figured in this ledger.",
+                         "Complete the listed-property disposal on Form 4797 and Form 4562 Part V by hand.")
+        if tax_year == 2026:
+            raise refuse("Form 4562", "Part V",
+                         "Listed-property annual limits are not wired into the provisional 2026 path.",
+                         "Use tax_year 2025, or compute listed property when the final 2026 Form 4562 posts.")
+        if placed_year > tax_year:
+            raise refuse("Form 4562", "Part V",
+                         "Listed-property facts are only for property placed in service by the tax year.",
+                         "Remove the listed-property facts or correct the placed-in-service date.")
+        first_year = placed_year == tax_year
+        facts = _listed_facts(raw["listed_property"], first_year=first_year)
+        if first_year:
+            row = {
+                "description": description, "placed_in_service": placed.isoformat(),
+                "business_investment_pct": str(percent),
+                "qualified_business_pct": facts["qualified_business_pct"],
+                "cost": _fmt(cost), "passenger_automobile": facts["passenger_automobile"],
+                "recovery_years": years, "convention": convention,
+                "section_179": _fmt(section_179),
+                "special_allowance": facts.get("special_allowance_facts"),
+            }
+            res = listed_section_a([row], tax_year=tax_year)
+            mod_row = (res["line26"] or res["line27"])[0]
+            if Decimal(res["line25"]) != special:
+                raise refuse("Form 4562", "Part V line 25",
+                             "The special allowance does not match the reviewed Section A facts.",
+                             "Match special_allowance to the allowance figured from special_allowance_facts.")
+            if Decimal(mod_row.get("i", "0.00")) != section_179:
+                raise refuse("Form 4562", "Part V line 29",
+                             "The listed section 179 cost does not match the Section A row.",
+                             "Use a listed-property section 179 amount that line 26 allows.")
+            basis = Decimal(mod_row["e"])
+            current = Decimal(mod_row["h"])
+            special = Decimal(res["line25"])
+            section_179 = Decimal(mod_row.get("i", "0.00"))
+            method_label = "ADS" if str(mod_row["g"]).startswith("S/L") else "GDS"
+            listed_info = {"status": "first_year", "row": mod_row, "line25": res["line25"],
+                           "line28": res["line28"], "line29": res["line29"], "source": res["source"]}
+        else:
+            if section_179 or special:
+                raise refuse("Form 4562", "Part V Section A",
+                             "Section 179 and the special allowance are entered for the year placed in service.",
+                             "Remove them for a later year, or enter the reviewed column (e) basis through listed_property.")
+            try:
+                q_pct = Decimal(facts["qualified_business_pct"])
+            except Exception:
+                raise refuse("Form 4562", "Part V qualified business use",
+                             "Qualified business use percent must be a number.",
+                             "Enter it as reviewed text such as 80.") from None
+            later_method = facts.get("method") or ("MACRS" if q_pct > 50 else "ADS")
+            dep_basis = basis
+            if facts.get("depreciable_basis") not in (None, ""):
+                dep_basis = _amount(facts["depreciable_basis"], "Part V column (e)", "Depreciable basis")
+            row = {
+                "description": description, "placed_in_service": placed.isoformat(),
+                "business_investment_pct": str(percent),
+                "original_business_pct": facts.get("original_business_pct", str(percent)),
+                "qualified_business_pct": facts["qualified_business_pct"],
+                "cost": _fmt(cost), "depreciable_basis": _fmt(dep_basis),
+                "prior_allowed": _fmt(prior), "passenger_automobile": facts["passenger_automobile"],
+                "truck_or_van": bool(facts.get("truck_or_van", False)),
+                "recovery_years": years, "convention": convention, "method": later_method,
+            }
+            res = listed_section_a_later([row], tax_year=tax_year)
+            mod_row = (res["line26"] or res["line27"])[0]
+            basis = Decimal(mod_row["e"])
+            current = Decimal(mod_row["h"])
+            method_label = "ADS" if str(mod_row["g"]).startswith("S/L") else "GDS"
+            listed_info = {"status": "later_year", "row": mod_row, "line25": res["line25"],
+                           "line28": res["line28"], "line29": res["line29"], "source": res["source"]}
+    elif placed_year <= tax_year:
         recovery_year = tax_year - placed_year + 1
         rows = macrs.schedule(basis, years, convention)
         if 1 <= recovery_year <= len(rows):
@@ -343,32 +536,46 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
     out = {
         "schema": SCHEMA, "tax_year": tax_year, "asset_id": asset_id, "description": description,
         "activity": activity, "placed_in_service": placed.isoformat(), "recovery_years": years,
-        "convention": convention, "method": "GDS", "business_use_percent": percent,
+        "convention": convention, "method": method_label, "business_use_percent": percent,
         "cost": _fmt(cost), "business_cost": _fmt(business_cost), "section_179": _fmt(section_179),
         "special_allowance": _fmt(special), "macrs_basis": _fmt(basis), "prior_depreciation": _fmt(prior),
         "current_macrs": _fmt(current), "accumulated_depreciation": _fmt(accumulated),
         "adjusted_basis": _fmt(adjusted_basis), "book_depreciation": None if book is None else _fmt(book),
         "status": status, "disposition": disposition,
         "form_4562_candidates": {
-            "line_14": _fmt(special) if placed_year == tax_year else "0.00",
-            "line_17": _fmt(current) if placed_year < tax_year else "0.00",
+            "line_14": _fmt(special) if placed_year == tax_year and listed_info is None else "0.00",
+            "line_17": _fmt(current) if placed_year < tax_year and listed_info is None else "0.00",
         },
         "source": SOURCE,
     }
+    if listed_info is not None:
+        out["listed_property"] = listed_info
     if tax_year == 2026:
         out = provisional_2026.mark(out, "f4562", "f4797")
         out["rules_tax_year"] = 2025
     return out
 
 
-def build_ledger(assets, *, tax_year=2025):
-    """Build the ledger for an asset list and sum the Form 4562 line 14/17 and Form 4797 line 6/13 candidates."""
+def build_ledger(assets, *, tax_year=2025, section_179_inputs=None):
+    """Build the ledger, Form 4562 Part I section 179 lines, Part V listed-property lines and Form 4797 routes.
+
+    section_179_inputs (required when section 179 is elected or a carryover is entered) is a
+    mapping with ``total_cost`` and ``business_income`` and optional ``carryover_in``.
+    """
     if type(tax_year) is not int or tax_year not in TAX_YEARS:
         raise refuse(_FORM, "Tax year", "The fixed-asset ledger is built for 2025; 2026 is provisional with the 2025 rules.",
                      "Use tax_year 2025 or 2026.")
     if type(assets) not in (list, tuple) or not assets:
         raise refuse(_FORM, "Assets", "Add at least one asset to the ledger.",
                      "Enter at least one reviewed asset.")
+    if section_179_inputs is not None:
+        if type(section_179_inputs) is not dict:
+            raise refuse("Form 4562", "Part I", "section_179_inputs must be a mapping.",
+                         "Give total_cost and business_income, with optional carryover_in.")
+        unknown_inputs = sorted(set(section_179_inputs) - _SECTION_179_INPUT_KEYS)
+        if unknown_inputs:
+            raise refuse("Form 4562", "Part I", f"Unknown section 179 input {unknown_inputs[0]!r}.",
+                         "Use only total_cost, business_income and carryover_in.")
     entries = [calculate_asset(a, tax_year=tax_year, index=i + 1) for i, a in enumerate(assets)]
     line6 = line13 = Decimal("0.00")
     totals = {k: Decimal("0.00") for k in (
@@ -394,15 +601,69 @@ def build_ledger(assets, *, tax_year=2025):
                 line6 += Decimal(d["form_4797_line_6"])
     line14 = sum((Decimal(e["form_4562_candidates"]["line_14"]) for e in entries), Decimal("0.00"))
     line17 = sum((Decimal(e["form_4562_candidates"]["line_17"]) for e in entries), Decimal("0.00"))
+
+    part_v_items = []
+    listed_line25 = listed_line28 = listed_line29 = Decimal("0.00")
+    for e in entries:
+        lp = e.get("listed_property")
+        if lp is not None:
+            listed_line25 += Decimal(lp["line25"])
+            listed_line28 += Decimal(lp["line28"])
+            listed_line29 += Decimal(lp["line29"])
+            part_v_items.append({"asset_id": e["asset_id"], "status": lp["status"], "row": lp["row"],
+                                 "line25": lp["line25"], "line28": lp["line28"], "line29": lp["line29"],
+                                 "source": lp["source"]})
+    part_v = {"line25": _fmt(listed_line25), "line28": _fmt(listed_line28),
+              "line29": _fmt(listed_line29), "items": part_v_items}
+
+    elected_total = sum((Decimal(e["section_179"]) for e in entries), Decimal("0.00"))
+    if section_179_inputs is None and elected_total == 0:
+        total_cost = business_income = carry_in = "0.00"
+    else:
+        if section_179_inputs is None:
+            raise refuse("Form 4562", "Part I",
+                         "Section 179 elected cost needs reviewed Part I inputs.",
+                         "Give section_179_inputs with total_cost and business_income.")
+        if section_179_inputs.get("total_cost") in (None, ""):
+            raise refuse("Form 4562", "Part I line 2", "Enter the total cost of section 179 property placed in service.",
+                         "Give total_cost inside section_179_inputs.")
+        if section_179_inputs.get("business_income") in (None, ""):
+            raise refuse("Form 4562", "Part I line 11", "Enter the reviewed business income limitation.",
+                         "Give business_income inside section_179_inputs.")
+        total_cost = section_179_inputs["total_cost"]
+        business_income = section_179_inputs["business_income"]
+        carry_in = section_179_inputs.get("carryover_in", "0.00")
+        if carry_in is None:
+            carry_in = "0.00"
+    elected_property_cost = sum((Decimal(e["cost"]) for e in entries
+                                 if e["placed_in_service"].startswith(f"{tax_year}-")
+                                 and Decimal(e["section_179"]) > 0), Decimal("0.00"))
+    checked_total = _amount(total_cost, "Part I line 2", "Total cost of section 179 property placed in service",
+                            required=True)
+    if checked_total < elected_property_cost:
+        raise refuse("Form 4562", "Part I line 2",
+                     "Total cost of section 179 property cannot be less than the cost of the elected property.",
+                     "Include the full cost of every asset with a section 179 election, plus any other section 179 property placed in service.")
+    if listed_line29 > elected_total:
+        raise refuse("Form 4562", "Part I line 7",
+                     "Listed-property section 179 from line 29 is more than the total elected section 179 cost.",
+                     "Check the listed-property section_179 amounts.")
+    part_i = section_179_part_i(line6_elected=_fmt(elected_total - listed_line29),
+                                listed_property_line29=_fmt(listed_line29),
+                                total_cost=total_cost, business_income=business_income,
+                                carryover_in=carry_in, tax_year=tax_year)
     out_totals = {k: _fmt(v) for k, v in totals.items()}
     out_totals.update({
         "proceeds": _fmt(proceeds), "gain_or_loss": _fmt(gain), "ordinary_recapture": _fmt(ordinary),
         "section_1231_gain": _fmt(section1231),
         "book_depreciation": _fmt(book) if book_seen else None,
+        "section_179_allowed": part_i["lines"]["12"],
+        "section_179_carryover": part_i["lines"]["13"],
     })
     out = {
         "schema": RESULT_SCHEMA, "tax_year": tax_year, "assets": entries,
         "form_4562": {"line_14": _fmt(line14), "line_17": _fmt(line17)},
+        "form_4562_part_v": part_v, "section_179_part_i": part_i,
         "form_4797": {"line_6": _fmt(line6), "line_13": _fmt(line13)},
         "totals": out_totals, "not_built": list(_NOT_BUILT), "source": SOURCE,
     }
@@ -412,4 +673,5 @@ def build_ledger(assets, *, tax_year=2025):
     return out
 
 
-__all__ = ["SCHEMA", "RESULT_SCHEMA", "TAX_YEARS", "CLASSES", "SOURCE", "build_ledger", "calculate_asset"]
+__all__ = ["SCHEMA", "RESULT_SCHEMA", "TAX_YEARS", "CLASSES", "SOURCE", "section_179_part_i",
+           "build_ledger", "calculate_asset"]

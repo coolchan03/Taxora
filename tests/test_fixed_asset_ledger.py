@@ -205,5 +205,158 @@ class Ledger(unittest.TestCase):
             calculate_asset(asset(recapture_section="1245"))
 
 
+class Section179PartI(unittest.TestCase):
+    def test_phase_out_and_business_income_limit_set_allowed_and_carryover(self):
+        # 2025 Form 4562 Part I lines 1-13. Cost 10,000; elected 8,000; total section 179
+        # property 4,500,000 phases the $2,500,000 maximum down by $500,000 to $2,000,000;
+        # business income of $5,000 limits the deduction to $5,000 and carries $3,000 forward.
+        made = build_ledger(
+            [asset(cost="10000.00", section_179="8000.00")],
+            section_179_inputs={"total_cost": "4500000.00", "business_income": "5000.00"},
+        )
+        lines = made["section_179_part_i"]["lines"]
+        self.assertEqual(lines, {
+            "1": "2500000.00", "2": "4500000.00", "3": "4000000.00", "4": "500000.00",
+            "5": "2000000.00", "7": "0.00", "8": "8000.00", "9": "8000.00",
+            "10": "0.00", "11": "5000.00", "12": "5000.00", "13": "3000.00",
+        })
+        self.assertEqual(made["assets"][0]["macrs_basis"], "2000.00")
+        self.assertEqual(made["assets"][0]["current_macrs"], "400.00")
+        self.assertEqual(made["totals"]["section_179"], "8000.00")
+        self.assertEqual(made["totals"]["section_179_allowed"], "5000.00")
+        self.assertEqual(made["totals"]["section_179_carryover"], "3000.00")
+        self.assertEqual(made["section_179_part_i"]["rule_tax_year"], 2025)
+        self.assertNotIn("section 179 Part I limitation", made["not_built"])
+
+    def test_prior_year_carryover_is_added_before_the_business_income_limit(self):
+        made = build_ledger(
+            [asset(cost="10000.00", section_179="8000.00")],
+            section_179_inputs={"total_cost": "10000.00", "business_income": "9000.00",
+                                 "carryover_in": "2000.00"},
+        )
+        lines = made["section_179_part_i"]["lines"]
+        self.assertEqual((lines["5"], lines["8"], lines["9"], lines["10"], lines["11"], lines["12"], lines["13"]),
+                         ("2500000.00", "8000.00", "8000.00", "2000.00", "9000.00", "9000.00", "1000.00"))
+
+    def test_section_179_inputs_are_required_and_total_cost_must_cover_elected_property(self):
+        with self.assertRaisesRegex(ValueError, "needs reviewed Part I inputs"):
+            build_ledger([asset(section_179="8000.00")])
+        with self.assertRaisesRegex(ValueError, "cannot be less than the cost of the elected property"):
+            build_ledger([asset(cost="10000.00", section_179="8000.00")],
+                         section_179_inputs={"total_cost": "5000.00", "business_income": "9000.00"})
+        with self.assertRaisesRegex(ValueError, "Enter the reviewed business income limitation"):
+            build_ledger([asset(section_179="100.00")],
+                         section_179_inputs={"total_cost": "10000.00"})
+        with self.assertRaisesRegex(ValueError, "Section 179 applies only to property placed in service in the tax year"):
+            calculate_asset(asset(placed_in_service="2023-02-15", section_179="100.00"))
+
+    def test_2026_provisional_uses_2025_limits_and_stays_marked(self):
+        made = build_ledger(
+            [asset(placed_in_service="2026-03-01", cost="10000.00", section_179="8000.00")],
+            tax_year=2026,
+            section_179_inputs={"total_cost": "4500000.00", "business_income": "5000.00"},
+        )
+        self.assertTrue(made["provisional_2026"])
+        self.assertFalse(made["can_file"])
+        self.assertEqual(made["section_179_part_i"]["rule_tax_year"], 2025)
+        self.assertEqual(made["section_179_part_i"]["lines"]["1"], "2500000.00")
+        self.assertEqual(made["section_179_part_i"]["lines"]["12"], "5000.00")
+        self.assertTrue(made["assets"][0]["provisional_2026"])
+        self.assertFalse(made["assets"][0]["can_file"])
+
+
+class ListedProperty(unittest.TestCase):
+    def car(self, **changes):
+        row = asset(description="Sedan", placed_in_service="2025-03-01", cost="40000.00",
+                    business_use_percent=80, listed_property={"passenger_automobile": True,
+                                                                   "qualified_business_pct": "80"})
+        row.update(changes)
+        return row
+
+    def test_first_year_listed_property_uses_part_v_section_a(self):
+        made = calculate_asset(self.car())
+        self.assertEqual(made["macrs_basis"], "32000.00")
+        self.assertEqual(made["current_macrs"], "6400.00")          # 20% x 32,000; below the cap
+        self.assertEqual(made["form_4562_candidates"], {"line_14": "0.00", "line_17": "0.00"})
+        lp = made["listed_property"]
+        self.assertEqual((lp["status"], lp["line25"], lp["line28"], lp["line29"]),
+                         ("first_year", "0.00", "6400.00", "0.00"))
+        self.assertEqual(lp["row"]["h"], "6400.00")
+        self.assertNotIn("listed-property annual limits", build_ledger([self.car()])["not_built"])
+
+    def test_first_year_cap_cuts_regular_depreciation_after_section_179(self):
+        # 100% business, $30,000, section 179 $10,000: regular is 20% x 20,000 = 4,000 but
+        # the $12,200 no-allowance cap leaves 2,200 for column (h); line 29 is $10,000.
+        made = build_ledger(
+            [self.car(cost="30000.00", business_use_percent=100, section_179="10000.00",
+                      listed_property={"passenger_automobile": True, "qualified_business_pct": "100"})],
+            section_179_inputs={"total_cost": "30000.00", "business_income": "20000.00"},
+        )
+        a = made["assets"][0]
+        self.assertEqual((a["macrs_basis"], a["current_macrs"], a["accumulated_depreciation"]),
+                         ("20000.00", "2200.00", "12200.00"))
+        self.assertEqual(a["listed_property"]["line29"], "10000.00")
+        self.assertEqual(made["form_4562_part_v"]["line28"], "2200.00")
+        self.assertEqual(made["form_4562_part_v"]["line29"], "10000.00")
+        lines = made["section_179_part_i"]["lines"]
+        self.assertEqual((lines["7"], lines["8"], lines["9"], lines["12"], lines["13"]),
+                         ("10000.00", "10000.00", "10000.00", "10000.00", "0.00"))
+        self.assertEqual(made["totals"]["section_179_allowed"], "10000.00")
+
+    def test_first_year_special_allowance_must_match_reviewed_facts(self):
+        facts = {"acquired_after_jan19_2025": False, "long_production_or_aircraft": False,
+                 "elect_transitional": False}
+        car = self.car(cost="30000.00", business_use_percent=100, special_allowance="12000.00",
+                       listed_property={"passenger_automobile": True, "qualified_business_pct": "100",
+                                        "special_allowance_facts": facts})
+        made = calculate_asset(car)
+        self.assertEqual((made["special_allowance"], made["macrs_basis"], made["current_macrs"]),
+                         ("12000.00", "18000.00", "3600.00"))
+        self.assertEqual(made["listed_property"]["line25"], "12000.00")
+        self.assertEqual(made["form_4562_candidates"], {"line_14": "0.00", "line_17": "0.00"})
+        wrong = dict(car, special_allowance="100.00")
+        with self.assertRaisesRegex(ValueError, "does not match the reviewed Section A facts"):
+            calculate_asset(wrong)
+
+    def test_later_year_passenger_auto_uses_the_annual_limit(self):
+        # 2023-placed 5-year HY auto in 2025: 19.20% x 80,000 = 15,360, cut to the $11,700 limit.
+        made = calculate_asset(asset(description="Sedan", placed_in_service="2023-02-15", cost="80000.00",
+                                     prior_depreciation="10000.00", listed_property={
+                                         "passenger_automobile": True, "qualified_business_pct": "100"}))
+        self.assertEqual(made["current_macrs"], "11700.00")
+        self.assertEqual(made["accumulated_depreciation"], "21700.00")
+        self.assertEqual(made["adjusted_basis"], "58300.00")
+        self.assertEqual(made["form_4562_candidates"], {"line_14": "0.00", "line_17": "0.00"})
+        self.assertEqual(made["listed_property"]["status"], "later_year")
+        self.assertEqual(made["listed_property"]["line28"], "11700.00")
+        ledger = build_ledger([asset(description="Sedan", placed_in_service="2023-02-15", cost="80000.00",
+                                     prior_depreciation="10000.00", listed_property={
+                                         "passenger_automobile": True, "qualified_business_pct": "100"})])
+        self.assertEqual(ledger["form_4562_part_v"]["line28"], "11700.00")
+        self.assertEqual(ledger["form_4562_part_v"]["line29"], "0.00")
+
+    def test_adjusted_later_year_basis_and_ads_method_go_through_the_listed_module(self):
+        made = calculate_asset(asset(description="Used car", placed_in_service="2023-02-15", cost="80000.00",
+                                     business_use_percent=40, prior_depreciation="10000.00",
+                                     listed_property={"passenger_automobile": True, "qualified_business_pct": "40"}))
+        # 40% business use: business basis 32,000, ADS 5-year straight line in year 3 = 6,400;
+        # the 2025 limit for a 2023-placed auto is 11,700 x 40% = 4,680, so column (h) is 4,680.
+        self.assertEqual(made["method"], "ADS")
+        self.assertEqual(made["current_macrs"], "4680.00")
+        self.assertEqual(made["listed_property"]["row"]["g"], "S/L-HY")
+
+    def test_listed_property_2026_provisional_and_disposals_are_refused(self):
+        with self.assertRaisesRegex(ValueError, "not wired into the provisional 2026 path"):
+            calculate_asset(self.car(placed_in_service="2026-03-01"), tax_year=2026)
+        with self.assertRaisesRegex(ValueError, "listed-property disposal"):
+            calculate_asset(truck(listed_property={"passenger_automobile": True,
+                                                    "qualified_business_pct": "100"}))
+
+    def test_unknown_listed_property_field_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "Unknown listed-property field"):
+            calculate_asset(self.car(listed_property={"passenger_automobile": True,
+                                                       "qualified_business_pct": "80", "extra": 1}))
+
+
 if __name__ == "__main__":
     unittest.main()
