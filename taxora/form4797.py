@@ -1,5 +1,9 @@
 """2025 Form 4797 Parts I and II, individual line 18 split (review-only).
 
+2026 is accepted with the 2025 Form 4797 as a PROVISIONAL placeholder (owner direction
+2026-12-25). A 2026 result is marked provisional_2026, names the 2025 source and must change
+when the final 2026 form posts.
+
 Transcribed from the printed 2025 Form 4797, https://www.irs.gov/pub/irs-prior/f4797--2025.pdf
 (sha256 e8ab787f2caab6a5f22894e4d13585afafaefcbc59428b70e590a84ea8cf9b54), extracted with pdftotext.
 Exact cents; no rounding.
@@ -11,6 +15,7 @@ line 32 in taxora/form4797_part3.py) and lines 10, 13-16 (signed) are carried in
 from Part III line 31.
 """
 from taxora.individual_payroll import WorkpaperError, cents, usd, guided
+from taxora import provisional_2026
 
 
 def _nonneg(v):
@@ -27,7 +32,7 @@ def _signed(v):
 
 
 def form4797(*, part1, line3="0.00", line4="0.00", line5="0.00", line6="0.00", line8="0.00", line10="0.00", line13="0.00", line14="0.00",
-             line15="0.00", line16="0.00", line18a="0.00", pass_through=False) -> dict:
+             line15="0.00", line16="0.00", line18a="0.00", pass_through=False, tax_year=2025) -> dict:
     """Return Form 4797 line values and routing amounts.
 
     part1: list of dicts with proceeds, cost, depreciation (line 2 columns d, f, e).
@@ -38,6 +43,11 @@ def form4797(*, part1, line3="0.00", line4="0.00", line5="0.00", line6="0.00", l
     Form 1065, Schedule K, line 10, or Form 1120-S, Schedule K, line 9. Skip lines 8, 9, 11, and
     12 below." Line 7 then stays out of line 17 (page 1), and line 8 must be zero.
     """
+    if tax_year not in (2025, 2026):
+        raise guided("Form 4797", "Tax year",
+            "Form 4797 is built for 2025; 2026 is provisional with the 2025 form.",
+            "Use tax_year 2025 or 2026.")
+
     g_total = 0
     for r in part1:
         proceeds = _nonneg(r["proceeds"])
@@ -79,7 +89,7 @@ def form4797(*, part1, line3="0.00", line4="0.00", line5="0.00", line6="0.00", l
     l18a = _nonneg(line18a)
     l18b = l17 + l18a                               # redetermine excluding the 4684 loss
 
-    return {
+    out = {
         "lines": {
             "2g": usd(g_total) if part1 else usd(0),
             "3": usd(l3), "4": usd(l4), "5": usd(l5), "6": usd(l6), "7": usd(l7), "8": usd(l8), "9": usd(l9), "11": usd(l11), "12": usd(l12),
@@ -89,3 +99,7 @@ def form4797(*, part1, line3="0.00", line4="0.00", line5="0.00", line6="0.00", l
         "schedule_d_long_term_gain": usd(l9),
         "schedule_a_line16_loss": usd(l18a),
     }
+    if tax_year == 2026:
+        out = provisional_2026.mark(out, "f4797")
+        out["rules_tax_year"] = 2025
+    return out

@@ -30,7 +30,7 @@ import datetime
 import re
 from decimal import Decimal, ROUND_HALF_UP
 
-from taxora import macrs
+from taxora import macrs, provisional_2026
 from taxora.diagnostics import refuse
 from taxora.form4797_part3 import DETAIL as PART3_DETAIL
 from taxora.form4797_part3 import calculate as part3_calculate
@@ -39,7 +39,7 @@ from taxora.money import money
 
 SCHEMA = "taxora/fixed-asset-ledger/1"
 RESULT_SCHEMA = "taxora/fixed-asset-ledger-result/1"
-TAX_YEARS = (2025,)
+TAX_YEARS = (2025, 2026)  # 2026 uses the 2025 Form 4562/4797 rules as a PROVISIONAL placeholder
 CLASSES = (3, 5, 7, 10, 15, 20)
 CENT = Decimal("0.01")
 SOURCE = "2025 Form 4562 instructions (Part III column (g) Step 3); 2025 Form 4797 instructions; taxora.macrs (Pub. 946 Tables A-1 to A-5)"
@@ -108,8 +108,8 @@ def _amount(value, line, label, *, required=False):
 def calculate_asset(raw, *, tax_year=2025, index=1):
     """One fixed-asset ledger row: tax depreciation, basis records and any Form 4797 route."""
     if type(tax_year) is not int or tax_year not in TAX_YEARS:
-        raise refuse(_FORM, "Tax year", "The fixed-asset ledger is built for 2025 only.",
-                     "Use tax_year 2025.")
+        raise refuse(_FORM, "Tax year", "The fixed-asset ledger is built for 2025; 2026 is provisional with the 2025 rules.",
+                     "Use tax_year 2025 or 2026.")
     if type(raw) is not dict:
         raise refuse(_FORM, "Row", "Each ledger asset must be a mapping of fields.",
                      "Pass each asset as a dictionary with the ledger field names.")
@@ -340,7 +340,7 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
         }
 
     status = "disposed" if disposed is not None else ("not_placed" if placed_year > tax_year else "active")
-    return {
+    out = {
         "schema": SCHEMA, "tax_year": tax_year, "asset_id": asset_id, "description": description,
         "activity": activity, "placed_in_service": placed.isoformat(), "recovery_years": years,
         "convention": convention, "method": "GDS", "business_use_percent": percent,
@@ -355,13 +355,17 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
         },
         "source": SOURCE,
     }
+    if tax_year == 2026:
+        out = provisional_2026.mark(out, "f4562", "f4797")
+        out["rules_tax_year"] = 2025
+    return out
 
 
 def build_ledger(assets, *, tax_year=2025):
     """Build the ledger for an asset list and sum the Form 4562 line 14/17 and Form 4797 line 6/13 candidates."""
     if type(tax_year) is not int or tax_year not in TAX_YEARS:
-        raise refuse(_FORM, "Tax year", "The fixed-asset ledger is built for 2025 only.",
-                     "Use tax_year 2025.")
+        raise refuse(_FORM, "Tax year", "The fixed-asset ledger is built for 2025; 2026 is provisional with the 2025 rules.",
+                     "Use tax_year 2025 or 2026.")
     if type(assets) not in (list, tuple) or not assets:
         raise refuse(_FORM, "Assets", "Add at least one asset to the ledger.",
                      "Enter at least one reviewed asset.")
@@ -396,12 +400,16 @@ def build_ledger(assets, *, tax_year=2025):
         "section_1231_gain": _fmt(section1231),
         "book_depreciation": _fmt(book) if book_seen else None,
     })
-    return {
+    out = {
         "schema": RESULT_SCHEMA, "tax_year": tax_year, "assets": entries,
         "form_4562": {"line_14": _fmt(line14), "line_17": _fmt(line17)},
         "form_4797": {"line_6": _fmt(line6), "line_13": _fmt(line13)},
         "totals": out_totals, "not_built": list(_NOT_BUILT), "source": SOURCE,
     }
+    if tax_year == 2026:
+        out = provisional_2026.mark(out, "f4562", "f4797")
+        out["rules_tax_year"] = 2025
+    return out
 
 
 __all__ = ["SCHEMA", "RESULT_SCHEMA", "TAX_YEARS", "CLASSES", "SOURCE", "build_ledger", "calculate_asset"]

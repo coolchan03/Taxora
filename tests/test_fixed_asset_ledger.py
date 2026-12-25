@@ -175,9 +175,20 @@ class Ledger(unittest.TestCase):
         self.assertIn("ADS", made["not_built"])
         self.assertEqual(len(made["assets"]), 2)
 
+    def test_build_accepts_provisional_2026_with_2025_rules_and_warns(self):
+        made = build_ledger([asset()], tax_year=2026)
+        self.assertTrue(made["provisional_2026"])
+        self.assertEqual(made["provisional_sources"], ["f4562", "f4797"])
+        self.assertEqual(made["rules_tax_year"], 2025)
+        self.assertIn("PROVISIONAL 2026", made["unverified"])
+        self.assertIn("CHANGE WHEN FINAL 2026 SOURCES POST", made["unverified"])
+        self.assertEqual(made["assets"][0]["tax_year"], 2026)
+        self.assertTrue(made["assets"][0]["provisional_2026"])
+        self.assertFalse(made["assets"][0]["can_file"])
+
     def test_build_refuses_unknown_year_and_unknown_field(self):
         with self.assertRaises(ValueError):
-            build_ledger([asset()], tax_year=2026)
+            build_ledger([asset()], tax_year=2027)
         with self.assertRaises(ValueError) as caught:
             calculate_asset(asset(extra_field="x"))
         self.assertIn("Unknown field", str(caught.exception))

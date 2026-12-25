@@ -25,6 +25,7 @@ taxora/individual_regular_tax.py.
 """
 from decimal import Decimal, ROUND_HALF_UP
 from taxora.money import money
+from taxora import provisional_2026
 
 ZERO = Decimal("0")
 TWENTY = Decimal("0.20")
@@ -91,16 +92,17 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
     patron patron_qbi / patron_w2 (Schedule D lines 2 and 4). `qbi_loss_carryforward` is the prior-year
     qualified business net loss carryforward entered as a positive amount (Schedule C line 2).
     `dpad` is the cooperative's section 199A(g) amount for line 38.
-    Any other tax year is refused: the 2026 Form 8995-A and Instructions for Form 8995-A are not pinned
-    (data/irs-2026-pdf-sha256.json lists them as 2025 revisions), so 2025 thresholds must not be reused."""
-    if tax_year not in THRESHOLDS:
+    Tax year 2026 uses the 2025 thresholds and rules as a PROVISIONAL placeholder (owner direction
+    2026-12-25). The result is marked ``provisional_2026`` and must be changed when the final 2026
+    Form 8995-A and instructions are posted. Any other tax year is refused."""
+    if tax_year not in THRESHOLDS and tax_year != 2026:
         raise Form8995AError(
             f"Form 8995-A for {tax_year} is not built: the {tax_year} Form 8995-A and its instructions are not "
             "pinned in data/. Use the simplified Form 8995 only if taxable income is at or under the year's "
             "threshold and there are no cooperative amounts; otherwise enter the QBI deduction as reviewed input.")
     if not trades:
         raise Form8995AError("At least one trade or business is required.")
-    threshold, phase_range = _thresholds(filing_status, tax_year)
+    threshold, phase_range = _thresholds(filing_status, 2025 if tax_year == 2026 else tax_year)
     ti = money(taxable_income)                                   # line 33
     dpad_in = money(dpad)
     if dpad_in < 0:
@@ -183,7 +185,7 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
     line40 = min(ZERO, reit + reit_cf)                           # line 40 carryforward (negative)
 
     f = lambda d: f"{d:.2f}"
-    return {
+    result = {
         "components": [{k: f(v) for k, v in c.items()} for c in components],
         "lines": {"16": f(line16), "27": f(line27), "30": f(line30), "31": f(line31),
                   "32": f(line32), "33": f(ti), "35": f(line35), "36": f(line36),
@@ -193,3 +195,8 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
             k: ([f(x) for x in v] if isinstance(v, list) else f(v)) for k, v in sched_c.items()},
         "qbi_net_loss_carryforward": f(-sched_c["6"]) if sched_c else "0.00",
     }
+    result["tax_year"] = tax_year
+    if tax_year == 2026:
+        result = provisional_2026.mark(result, "f8995a")
+        result["rules_tax_year"] = 2025
+    return result

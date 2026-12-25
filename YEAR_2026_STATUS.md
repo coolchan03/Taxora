@@ -1,7 +1,42 @@
-# Tax year 2026 status (2026-12-19)
+# Tax year 2026 status (2026-12-25)
 
 This page lists the 2026 sources found on irs.gov and the first 2026 build.
 Existing 2024 and 2025 work is unchanged. No e-filing.
+
+## Batch 7 (2026-12-25): provisional 2026 placeholders (owner direction: use 2025, change later)
+
+This section supersedes older Batch 5/6 bullets that say 2026 is completely blocked. The final
+2026 sources are still missing, and **no 2026 rule, threshold or SHA-256 pin was added from a
+draft**. On owner direction, the 2025 versions are used as clearly marked placeholders:
+
+- **`taxora/provisional_2026.py`**: shared registry (`CHANGE_LATER`), `warning()` and `mark()`.
+  Every marked result has `provisional_2026: True`, `provisional_sources`, `change_later`,
+  `unverified` (starts `PROVISIONAL 2026 - USES 2025 SOURCES; CHANGE WHEN FINAL 2026 SOURCES POST`),
+  `rules_tax_year: 2025` and `can_file: False` / `can_efile: False`.
+- **Schedule A (`f1040sa`)**: `individual_schedule_a.calculate` accepts a 2026 record with a
+  2025 prior-year opening and computes with 2025 Schedule A rules; `form1040_from_data.py`
+  accepts the provisional 2026 Schedule A workpaper and marks the return. `SCHEDULE_A_2026_REFUSAL`
+  is now the provisional warning, not a refusal.
+- **Form 8995-A (`f8995a`)**: `form8995a.py` accepts `tax_year=2026` using the 2025 thresholds
+  and rules (197,300 / 394,600, $400 minimum, phase-in ranges) and marks its result and trace;
+  the `form1040_from_data.py` QBI path accepts it for 2026.
+- **Form 1040 instructions (`i1040gi`)**: 2026 Schedule 2 lines 1y, 7, 8, 13a, 13b, 13g-13o, 13z
+  and Schedule 3 lines 6z, 13b, 13z are accepted as reviewed inputs using 2025 instructions;
+  the return is marked with `i1040gi`. Other unsupported lines still refuse.
+- **Form 1120 chain (`f1120`)**: `form1120_chain.compute` and `schedule_j` accept `tax_year=2026`
+  via `_rule_year` (2026 maps to the 2025 Form 1120 page 1, Schedule J and NOL rules) and mark
+  the result. PDF, return and print sets still refuse 2026. Form 1120-S and 1065 are unchanged.
+- **Form 4562 / 4797 (`f4562`, `f4797`)**: `fixed_asset_ledger.build_ledger` and
+  `calculate_asset` accept 2026 with the 2025 rules and mark both keys; `form4797.form4797` takes
+  `tax_year=2026` with the 2025 form and marks the result.
+- **Form 8949 (`f8949`)**: `box_totals` uses the 2025 boxes for 2026; `schedule_d_totals` marks
+  its 2026 result (`rules_tax_year: 2025`).
+- **Print**: `form1040_print_2026.py` shows a provisional line on the cover when the result is marked.
+- **Still not done**: final 2026 forms/instructions are not posted; 2026 business PDF/return/print
+  sets, 2026 Form 1120-S/1065, other unsupported Schedule 2/3 lines, 2026 states and e-filing
+  remain refused or absent. Details and the change-later checklist: `docs/PROVISIONAL_2026.md`.
+- **Tests**: `tests/test_provisional_2026.py`, updated `test_schedule_a_2026_refusal.py`,
+  `test_form8995a.py`, `test_year_2026_from_data.py` and `test_fixed_asset_ledger.py`.
 
 ## Batch 6 (2026-12-25 re-check): final 2026 source status
 

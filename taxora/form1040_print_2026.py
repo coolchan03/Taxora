@@ -327,6 +327,9 @@ def build(result, template_dir, *, copy="client", detail=None, header=None, form
     missing = not_printed(result, data, {form for form, _ in parts})
     cover = ["2026 REVIEW COPY - NOT FOR FILING",
              "The 2026 Form 1040 instructions are not posted. Check every line before use."]
+    if result.get("provisional_2026"):
+        cover.append("PROVISIONAL 2026 - 2025 rules used for: " + ", ".join(result.get("provisional_sources", []))
+                     + ". CHANGE WHEN FINAL 2026 SOURCES POST.")
     if missing:
         cover.append("Required but NOT printed here; prepare and attach separately:")
         cover += ["  " + name for name in missing]
