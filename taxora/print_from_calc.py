@@ -95,3 +95,31 @@ def entry_values(form, result, *, page=None, nested=None):
         else:
             out[name] = _money(name, value, form_screens.is_ratio_line(form, line))
     return out, unmapped
+
+
+def form1045_lines(result):
+    """Flatten a Form 1045 result to print keys: claim lines, year-column lines and line 33."""
+    out = {line: value for line, value in result["claim"].items()}
+    for index, column in enumerate(result["columns"], start=1):
+        for line, value in column["before"].items():
+            if line == "32" or line.isdigit() and 10 <= int(line) <= 30 and line != "28":
+                out[f"{line}.y{index}b"] = value
+        for line, value in column["after"].items():
+            if line == "31" or line.isdigit() and 10 <= int(line) <= 30 and line != "28":
+                out[f"{line}.y{index}a"] = value
+    out["33"] = result["line33"]
+    return out
+
+
+def form1139_lines(result):
+    """Flatten a Form 1139 result to print keys: claim lines, year-column lines and line 29."""
+    out = {line: value for line, value in result["claim"].items()}
+    for index, column in enumerate(result["columns"], start=1):
+        for line, value in column["before"].items():
+            if line == "28" or line.isdigit() and 11 <= int(line) <= 26:
+                out[f"{line}.y{index}b"] = value
+        for line, value in column["after"].items():
+            if line == "27" or line.isdigit() and 11 <= int(line) <= 26:
+                out[f"{line}.y{index}a"] = value
+    out["29"] = result["line29"]
+    return out

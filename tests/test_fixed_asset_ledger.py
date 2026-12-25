@@ -172,7 +172,8 @@ class Ledger(unittest.TestCase):
         self.assertEqual(made["totals"]["current_macrs"], "2760.00")     # 1,800 new (20% of 9,000) + 960 truck
         self.assertEqual(made["totals"]["ordinary_recapture"], "3160.00")
         self.assertEqual(made["totals"]["gain_or_loss"], "3160.00")
-        self.assertIn("ADS", made["not_built"])
+        self.assertNotIn("ADS", made["not_built"])
+        self.assertNotIn("mid-month real property", made["not_built"])
         self.assertEqual(len(made["assets"]), 2)
 
     def test_build_accepts_provisional_2026_with_2025_rules_and_warns(self):
@@ -193,10 +194,10 @@ class Ledger(unittest.TestCase):
             calculate_asset(asset(extra_field="x"))
         self.assertIn("Unknown field", str(caught.exception))
 
-    def test_ads_method_refused(self):
+    def test_ads_method_needs_reviewed_ads_period(self):
         with self.assertRaises(ValueError) as caught:
             calculate_asset(asset(method="ADS"))
-        self.assertIn("ADS is not built", str(caught.exception))
+        self.assertIn("ads_recovery_years", str(caught.exception))
 
     def test_disposal_fields_without_a_disposal_are_refused(self):
         with self.assertRaises(ValueError):

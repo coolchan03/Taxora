@@ -395,3 +395,119 @@ def form1040es(entries, answers):
         other_line16_taxes=_answer_text(a, "other_line16_taxes") or "0",
         reviewed=True,
     )
+
+
+_S1A_INPUT_LINES = ("1", "2a", "2b", "2c", "2d", "4a", "4b", "4c", "5", "14a", "14b",
+                    "22a.ii", "22a.iii", "22b.ii", "22b.iii")
+
+
+def form1040s1a(entries, answers):
+    """Schedule 1-A (Form 1040), 2025: lines 1-38 from the screen and reviewed senior facts."""
+    from taxora.schedule_1a_1040 import schedule_1a
+    a = answers or {}
+    status = (_answer_text(a, "filing_status") or "").strip().lower()
+    if not status:
+        raise refuse("Schedule 1-A (Form 1040)", "Filing status", "Choose the filing status for Schedule 1-A.",
+                     "Choose single, married filing jointly, married filing separately, head of household or qualifying surviving spouse.")
+    yes = lambda key: (_answer_text(a, key) or "").strip().lower() in ("yes", "true", "1", "y", "x")
+    return schedule_1a(
+        filing_status=status, line1=entries.get("1"), line2a=entries.get("2a", "0"),
+        line2b=entries.get("2b", "0"), line2c=entries.get("2c", "0"), line2d=entries.get("2d", "0"),
+        line4a=entries.get("4a", "0"), line4b=entries.get("4b", "0"), line4c=entries.get("4c"),
+        line5=entries.get("5", "0"), line14a=entries.get("14a", "0"), line14b=entries.get("14b", "0"),
+        line22a_ii=entries.get("22a.ii", "0"), line22a_iii=entries.get("22a.iii", "0"),
+        line22b_ii=entries.get("22b.ii", "0"), line22b_iii=entries.get("22b.iii", "0"),
+        line36a_eligible=yes("senior_self_eligible"), line36b_eligible=yes("senior_spouse_eligible"),
+        reviewed=True,
+    )
+
+
+_SH_INPUT_LINES = ("1", "3", "5", "7", "14", "15", "20")
+
+
+def _json_answer(value, title, line, label):
+    text = "" if value is None else str(value).strip()
+    if not text:
+        return None
+    import json
+    try:
+        parsed = json.loads(text)
+    except (TypeError, ValueError):
+        raise refuse(title, line, f"{label} must be JSON text.",
+                     f"Enter the {label} as a JSON list of rows, or leave it blank.") from None
+    if not isinstance(parsed, list):
+        raise refuse(title, line, f"{label} must be a JSON list of rows.",
+                     f"Enter the {label} as a JSON list, for example [{{\"state\":\"CA\",...}}].")
+    return parsed
+
+
+def form1040sh(entries, answers):
+    """Schedule H (Form 1040), 2025: screening, Parts I-III from the screen and reviewed answers."""
+    from taxora.schedule_h_1040 import schedule_h
+    a = answers or {}
+    yesno = lambda key: (_answer_text(a, key) or "").strip().lower()
+    line_a = yesno("line_a") or None
+    line_b = line_c = line9_value = None
+    if line_a == "yes":
+        line9_value = yesno("line9") or None
+    elif line_a == "no":
+        line_b = yesno("line_b") or None
+        if line_b == "yes":
+            line9_value = yesno("line9") or None
+        elif line_b == "no":
+            line_c = yesno("line_c") or None
+            line9_value = None if line_c == "yes" else (yesno("line9") or None)
+    line27 = yesno("line27_required_1040") or None
+    result = schedule_h(
+        line_a=line_a, line_b=line_b, line_c=line_c,
+        line1=entries.get("1", "0"), line3=entries.get("3", "0"), line5=entries.get("5", "0"),
+        line7=entries.get("7", "0"), line9=line9_value,
+        line10=yesno("line10") or None, line11=yesno("line11") or None, line12=yesno("line12") or None,
+        line13=_answer_text(a, "section_a_state"), line14=entries.get("14", "0"),
+        line15=entries.get("15", "0"),
+        state_rows=_json_answer(a.get("state_rows"), "Schedule H (Form 1040)", "Line 17", "Section B state rows"),
+        line20=entries.get("20", "0"),
+        late_contributions=_answer_text(a, "late_contributions") or "0",
+        credit_reduction_rows=_json_answer(a.get("credit_reduction_rows"), "Schedule H (Form 1040)",
+                                            "Line 23", "credit-reduction rows"),
+        line27_required_1040=line27, reviewed=True,
+    )
+    lines = {}
+    for key, value in result["lines"].items():
+        if isinstance(value, (str, int)) and key not in ("13", "17"):
+            lines[key] = value
+    return {"lines": lines, "schedule2_line9": result["schedule2_line9"],
+            "part_iv_required": result["part_iv_required"], "stop": result["stop"],
+            "section": result["section"]}
+
+
+def form1040sj(entries, answers):
+    """Schedule J (Form 1040), 2025: income averaging lines 1-23 from the screen and prior-year figures."""
+    from taxora.schedule_j_1040 import schedule_j
+    a = answers or {}
+    return schedule_j(
+        filing_status=(_answer_text(a, "filing_status") or ""), line1=entries.get("1"),
+        line2a=entries.get("2a", "0"), line2b=entries.get("2b", "0"), line2c=entries.get("2c", "0"),
+        line5=entries.get("5", "0"), line9=entries.get("9", "0"), line13=entries.get("13", "0"),
+        line19=entries.get("19", "0"), line20=entries.get("20", "0"), line21=entries.get("21", "0"),
+        reviewed=True,
+    )
+
+
+_SN_INPUT_LINES = ("7c", "w3", "w4", "w5", "w6", "w7", "w8", "w9")
+
+
+def form1120sn(entries, answers):
+    """Schedule N (Form 1120), 2025: answers, counts and attachment checks from the screen and questions."""
+    from taxora.form1120_schedule_n import schedule_n
+    a = answers or {}
+    flag = lambda key: (_answer_text(a, key) or "").strip().lower() or None
+    result = schedule_n(
+        line_1a=flag("line_1a"), line_3=flag("line_3"), line_5=flag("line_5"),
+        line_6a=flag("line_6a"), line_7a=flag("line_7a"), line_8=flag("line_8"),
+        forms_8858=entries.get("w3", "0"), forms_8964_tra_us=entries.get("w4", "0"),
+        forms_8964_tra_cfc=entries.get("w5", "0"), forms_8865=entries.get("w6", "0"),
+        forms_5471=entries.get("w7", "0"), foreign_country=entries.get("w8"),
+        forms_8873=entries.get("w9", "0"), line_7c=entries.get("7c", "0"), reviewed=True,
+    )
+    return {"7c": result["line_7c"]}

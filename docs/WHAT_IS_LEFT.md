@@ -41,16 +41,18 @@ Every state package is switched off and no line rules have had a second review.
 ## 3. Federal 2025
 
 - Completion checklist: 46 done, 63 partial, 2 to do, 4 screen/print items left for later.
-- Calculate for 21 printable forms: 10 are wired now (Schedule R, 1040-X, 1120-X, 5329, 6781, 8859, 8995-A Schedules A and D,
-  8825 Schedule A, 1120-S Schedule D; Form 1040-ES also has a Calculate button) and 11 remain: 1040-SR, Schedules 1-A, EIC, H, J,
-  1040-V, 7203, 8611, 8889, 8993 and 1120 Schedule N.
-- Schedule R (Form 1040) and the 1040-ES worksheet calculations are built. Forms 1045 and 1139 calculations, and Schedules H and J,
-  remain open.
-- Print maps for 1065-X, 1045, 1139, 4136, 8810, 1118.
+- Calculate for 21 printable forms: 14 are wired now (Schedule 1-A, Schedule H, Schedule J, Schedule R, Schedule N (1120), 1040-X,
+  1120-X, 5329, 6781, 8859, 8995-A Schedules A and D, 8825 Schedule A, 1120-S Schedule D; Form 1040-ES also has a Calculate button)
+  and 7 remain: 1040-SR, Schedule EIC, 1040-V, 7203, 8611, 8889 and 8993.
+- Schedule R, the 1040-ES worksheet, Schedule 1-A, Schedules H and J, Form 1120 Schedule N, and Forms 1045 and 1139 calculations
+  are built. Forms 1045 and 1139 cover the claim lines and computation columns (lines 10-34 / 11-29); the Schedule J Schedule D Tax
+  Worksheet path, 1045/1139 eligibility facts and direct deposit detail remain open.
+- Print maps for 1065-X, 4136, 8810, 1118. Forms 1045 and 1139 maps were added 2026-12-25 (claim lines and year columns; header and
+  other boxes by position; pages looked at on the rendered PDFs).
 - Spreadsheet entry: W-2 box 12 codes A/B/M/N/K, excess Social Security, prior depreciation and reviewed disposals are wired.
-  The fixed-asset ledger now covers listed-property annual limits and the section 179 Part I/business-income limit as reviewed
-  inputs. Open: state and local boxes, rental and K-1 passive loss limits, ADS, mid-month real property, section 280F recapture,
-  partial-use disposals and state schedules.
+  The fixed-asset ledger now covers listed-property annual limits, the section 179 Part I/business-income limit, ADS straight-line
+  recovery and mid-month real property (27.5/39/30/40 years). Open: state and local boxes, rental and K-1 passive loss limits,
+  section 280F recapture, partial-use disposals and state schedules.
 - Forms 8867, 5472, 8858, 8938 use 2026 copies, by your direction, until 2025 revisions exist.
 - Historical rule years still need checking against each year's official forms.
 

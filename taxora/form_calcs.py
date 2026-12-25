@@ -138,6 +138,26 @@ def _form1040es(e, a):
     return form1040es(e, a)
 
 
+def _form1040s1a(e, a):
+    from taxora.support_calcs import form1040s1a
+    return form1040s1a(e, a)
+
+
+def _form1040sh(e, a):
+    from taxora.support_calcs import form1040sh
+    return form1040sh(e, a)
+
+
+def _form1040sj(e, a):
+    from taxora.support_calcs import form1040sj
+    return form1040sj(e, a)
+
+
+def _form1120sn(e, a):
+    from taxora.support_calcs import form1120sn
+    return form1120sn(e, a)
+
+
 _RETURN_TYPES = ("990", "990-EZ", "990-PF", "990-T-401a", "990-T-trust", "990-T-corporation", "990-T-government",
                  "4720", "4720-individual", "1041-A", "5227", "6069", "8870")
 _1040X_INPUT_LINES = ("1", "2", "4a", "4b", "6", "7", "10", "12", "13", "14", "15")
@@ -154,6 +174,11 @@ _1120SSD_INPUT_LINES = tuple(
     for col in (_1120SSD_COLUMNS[line] if line in _1120SSD_COLUMNS else ("",)) if col != "" or line not in _1120SSD_COLUMNS)
 
 _ES_INPUT_LINES = ("1", "2a", "2b", "5", "7", "9", "10", "11b", "13")
+_S1A_INPUT_LINES = ("1", "2a", "2b", "2c", "2d", "4a", "4b", "4c", "5", "14a", "14b",
+                    "22a.ii", "22a.iii", "22b.ii", "22b.iii")
+_SH_INPUT_LINES = ("1", "3", "5", "7", "14", "15", "20")
+_SJ_INPUT_LINES = ("1", "2a", "2b", "2c", "5", "9", "13", "19", "20", "21")
+_SN_INPUT_LINES = ("7c", "w3", "w4", "w5", "w6", "w7", "w8", "w9")
 
 CALCS = {
     "4952": Calc(("1", "2", "4a", "4b", "4d", "4g", "5"), _form4952,
@@ -233,6 +258,36 @@ CALCS = {
                     Question("prior_year_overpayment_applied", "2024 overpayment applied to the first 2025 installment (line 15)"),
                     Question("other_line16_taxes", "Other taxes you expect to include on Form 1040 line 16 (part of line 6)")),
                    page=8, scope="Figures lines 1-15 of the 2025 Estimated Tax Worksheet. Pub. 505 Worksheets 2-5/2-6 need a reviewed line 4 tax answer; the annualized income method and more than the first overpayment installment stay manual."),
+    "1040s1a": Calc(_S1A_INPUT_LINES, _form1040s1a,
+                    (Question("filing_status", "Filing status for the Schedule 1-A thresholds", "choice", ("single", "mfj", "mfs", "hoh", "qss")),
+                     Question("senior_self_eligible", "Line 36a: valid SSN and born before January 2, 1961?", "yesno"),
+                     Question("senior_spouse_eligible", "Line 36b: spouse has a valid SSN and was born before January 2, 1961?", "yesno")),
+                    page=None, scope="Figures lines 1-38 of Schedule 1-A from the screen entries and the reviewed eligibility facts. Line 4c uses the larger of 4a and 4b unless 4c is typed on the screen."),
+    "1040sh": Calc(_SH_INPUT_LINES, _form1040sh,
+                   (Question("line_a", "Line A: paid any one household employee cash wages of $2,800 or more?", "yesno"),
+                    Question("line_b", "Line B: withheld federal income tax for a household employee?", "yesno"),
+                    Question("line_c", "Line C: paid total cash wages of $1,000 or more in any quarter?", "yesno"),
+                    Question("line9", "Line 9: paid total cash wages of $1,000 or more in any quarter?", "yesno"),
+                    Question("line10", "Line 10: paid unemployment contributions to only one state?", "yesno"),
+                    Question("line11", "Line 11: paid all state unemployment contributions by April 15, 2026?", "yesno"),
+                    Question("line12", "Line 12: were all FUTA-taxable wages also taxable for state unemployment tax?", "yesno"),
+                    Question("line27_required_1040", "Line 27: are you required to file Form 1040?", "yesno"),
+                    Question("section_a_state", "Section A line 13: two-letter state code", "text"),
+                    Question("state_rows", "Section B line 17 rows as JSON list (state, wages, rate, contributions)", "text"),
+                    Question("late_contributions", "Worksheet 1: state contributions paid after the Form 1040 due date", "money"),
+                    Question("credit_reduction_rows", "Worksheet 2 rows as JSON list (state, futa_wages)", "text")),
+                   page=None, scope="Figures Schedule H lines 1-27. Section A uses line 13-15; Section B needs the line 17 state rows as JSON. Worksheet 2 covers credit-reduction states. Line 17 rows and the worksheets are review workpapers only."),
+    "1040sj": Calc(_SJ_INPUT_LINES, _form1040sj,
+                   (Question("filing_status", "Filing status for the 2022-2025 tax rate schedules", "choice", ("single", "mfj", "mfs", "hoh", "qss")),),
+                   page=None, scope="Figures Schedule J lines 1-23 using the printed 2022-2025 rate schedules. Prior-year lines 5, 9, 13, 19, 20 and 21 are reviewed entries. If line 2b or 2c is more than zero, the result carries a review note: the Schedule D Tax Worksheet path is not built."),
+    "1120sn": Calc(_SN_INPUT_LINES, _form1120sn,
+                   (Question("line_1a", "Line 1a: any foreign disregarded entity or foreign branch?", "yesno"),
+                    Question("line_3", "Line 3: at least a 10% interest in another foreign partnership?", "yesno"),
+                    Question("line_5", "Line 5: distribution from, grantor of, or transferor to a foreign trust?", "yesno"),
+                    Question("line_6a", "Line 6a: foreign financial account interest or signature authority?", "yesno"),
+                    Question("line_7a", "Line 7a: claiming the extraterritorial income exclusion?", "yesno"),
+                    Question("line_8", "Line 8: specified domestic entity required to file Form 8938?", "yesno")),
+                   page=None, scope="Checks Schedule N page 1 answers, counts and line 7c, and lists the forms or statements the answers call for. Counts and the country use the page 1 text boxes. The schedule is required when any answer is Yes or any count or line 7c is more than zero."),
 }
 
 

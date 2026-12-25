@@ -26,15 +26,59 @@ ADJ_GAP = 24.0  # points: the box label must end within this distance left of th
 
 
 def words(pdf, page):
-    with tempfile.NamedTemporaryFile(suffix=".html") as t:
-        subprocess.run(["pdftotext", "-bbox-layout", "-f", str(page), "-l", str(page), pdf, t.name], check=True)
-        text = open(t.name, encoding="utf-8").read()
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".html") as t:
+            subprocess.run(["pdftotext", "-bbox-layout", "-f", str(page), "-l", str(page), pdf, t.name], check=True)
+            text = open(t.name, encoding="utf-8").read()
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        return _words_pdfium(pdf, page)
     text = re.sub(r"<!DOCTYPE[^>]*>", "", text)
     text = text.replace('xmlns="http://www.w3.org/1999/xhtml"', "")
     root = ET.fromstring(text)
     out = []
     for w in root.iter("word"):
         out.append((w.text or "", float(w.get("xMin")), float(w.get("yMin")), float(w.get("xMax")), float(w.get("yMax"))))
+    return out
+
+
+def _words_pdfium(pdf, page):
+    """Word boxes from pypdfium2 character boxes when poppler's pdftotext is not installed."""
+    import pypdfium2 as pdfium
+    doc = pdfium.PdfDocument(pdf)
+    pg = doc[page - 1]
+    width, height = pg.get_size()
+    tp = pg.get_textpage()
+    out = []
+    text, x0, y0, x1, y1, prev_x1, mid_y, h = "", None, None, None, None, None, None, 0.0
+    def finish():
+        nonlocal text, x0, y0, x1, y1, prev_x1
+        if text:
+            out.append((text, x0, height - y1, x1, height - y0))
+        text = ""
+        x0 = y0 = x1 = y1 = prev_x1 = None
+    for i in range(tp.count_chars()):
+        ch = tp.get_text_range(i, 1)
+        if not ch or ch.isspace():
+            finish()
+            continue
+        left, bottom, right, top = tp.get_charbox(i)
+        if right - left <= 0 or top - bottom <= 0:
+            finish()
+            continue
+        cy = (bottom + top) / 2
+        if text:
+            same_row = abs(cy - mid_y) <= max(1.5, 0.35 * h)
+            gap = left - prev_x1
+            if not same_row or gap > 1.25 or gap < -1.0:
+                finish()
+        if not text:
+            text, x0, y0, x1, y1, prev_x1, mid_y, h = ch, left, bottom, right, top, right, cy, top - bottom
+        else:
+            x0, x1 = min(x0, left), max(x1, right)
+            y0, y1 = min(y0, bottom), max(y1, top)
+            prev_x1 = right
+            text += ch
+    finish()
     return out
 
 

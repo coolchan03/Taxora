@@ -3,7 +3,9 @@
 Scope: one reviewed asset inventory with dates, cost, business use, recovery period, convention,
 section 179 and special allowance basis reductions, prior depreciation, book depreciation
 entered by the reviewer, and dispositions. Tax depreciation uses the existing MACRS engine
-(`taxora.macrs`, Publication 946 Tables A-1 to A-5). Disposition recapture uses the existing
+(`taxora.macrs`, Publication 946 Tables A-1 to A-5), the Publication 946 ADS straight-line
+method (Tables A-8 to A-12 for personal property), or the Publication 946 mid-month tables
+for real property (Tables A-6, A-7a, A-13 and A-13a). Disposition recapture uses the existing
 Form 4797 Part III engine (`taxora.form4797_part3`).
 
 Rules used:
@@ -35,10 +37,25 @@ facts those modules need.  Listed-property annual limits are built for 2025 only
 provisional path refuses listed-property facts because the module's limits are keyed to the
 placed-in-service year.  Listed-property disposals are refused here.
 
-Not built and refused or left to the reviewer: other tax years, ADS as a general ledger method
-(listed-property Section A ADS is used through the listed-property module), mid-month real
-property, section 280F recapture, dispositions with less than 100% business use, and state
-schedules.
+ADS: give a personal-property asset `method: "ADS"` and a reviewed `ads_recovery_years`
+from Publication 946 Tables A-8 to A-12 (for example 5 or 12).  The ledger uses the
+Publication 946 straight-line method (annual rate 1 / recovery period, prorated by the
+half-year or mid-quarter convention, final year takes the remaining basis) so cent amounts
+can differ slightly from the rounded percentages printed in those tables.  The GDS
+`recovery_years` field stays the GDS property class when both are given.  A special
+depreciation allowance is refused with ADS.
+
+Mid-month real property: give `property_kind: "residential_rental"` or
+`"nonresidential_real"`.  GDS uses 27.5 years (residential rental) or 39 years
+(nonresidential real) and ADS uses 30 years or 40 years.  The ledger uses the published
+Publication 946 mid-month first-year percentages (Tables A-6, A-7a, A-13 and A-13a) and the
+middle-year rate, with the final recovery year taking the remaining basis.  The convention
+is mid-month (half a month in the month placed in service or disposed of).  The recovery
+period is taken from the property kind and method; a supplied `recovery_years` must agree
+with it.  Section 179 and the special allowance are refused for real property here.
+
+Not built and refused or left to the reviewer: other tax years, section 280F recapture,
+dispositions with less than 100% business use, and state schedules.
 """
 from __future__ import annotations
 
@@ -62,7 +79,40 @@ CLASSES = (3, 5, 7, 10, 15, 20)
 CENT = Decimal("0.01")
 SOURCE = ("2025 Form 4562 instructions (Part I lines 1-13; Part III column (g) Step 3; Part V listed property); "
           "2025 Form 4797 instructions; taxora.section179; taxora.form4562_listed_property; "
-          "taxora.macrs (Pub. 946 Tables A-1 to A-5)")
+          "taxora.macrs (Pub. 946 Tables A-1 to A-5); Publication 946 (2025) straight-line ADS method "
+          "(Tables A-8 to A-12) and mid-month real property (Tables A-6, A-7a, A-13 and A-13a)")
+PROPERTY_KINDS = ("personal", "residential_rental", "nonresidential_real")
+_REAL_KIND_ALIASES = {"personal": "personal", "residential": "residential_rental",
+                      "residential_rental": "residential_rental", "nonresidential": "nonresidential_real",
+                      "nonresidential_real": "nonresidential_real"}
+_REAL_PERIODS = {
+    "residential_rental": {"GDS": Decimal("27.5"), "ADS": Decimal("30")},
+    "nonresidential_real": {"GDS": Decimal("39"), "ADS": Decimal("40")},
+}
+# Publication 946 Tables A-8 to A-12 ADS recovery periods.  These are the periods
+# printed in the half-year and mid-quarter straight-line tables.
+ADS_PERIODS = tuple(Decimal(s) for s in (
+    "2.5", "3", "3.5", "4", "5", "6", "6.5", "7", "7.5", "8", "8.5", "9", "9.5", "10", "10.5",
+    "11", "11.5", "12", "12.5", "13", "13.5", "14", "15", "16", "16.5", "17", "18", "19", "20",
+    "22", "24", "25", "26.5", "28", "30", "35", "40", "45", "50",
+))
+# Mid-month real-property rules.  First-year percentages are the printed Publication 946
+# rates for months 1-12; the middle rate is the printed annual rate.  The last recovery
+# year takes the remaining basis so the schedule sums to the depreciable basis exactly.
+_MID_MONTH_RULES = {
+    ("residential_rental", "GDS"): (Decimal("27.5"), Decimal("0.03636"), (
+        "0.03485", "0.03182", "0.02879", "0.02576", "0.02273", "0.01970",
+        "0.01667", "0.01364", "0.01061", "0.00758", "0.00455", "0.00152")),
+    ("nonresidential_real", "GDS"): (Decimal("39"), Decimal("0.02564"), (
+        "0.02461", "0.02247", "0.02033", "0.01819", "0.01605", "0.01391",
+        "0.01177", "0.00963", "0.00749", "0.00535", "0.00321", "0.00107")),
+    ("residential_rental", "ADS"): (Decimal("30"), Decimal("0.03333"), (
+        "0.03204", "0.02926", "0.02649", "0.02371", "0.02093", "0.01815",
+        "0.01528", "0.01250", "0.00972", "0.00694", "0.00417", "0.00139")),
+    ("nonresidential_real", "ADS"): (Decimal("40"), Decimal("0.02500"), (
+        "0.02396", "0.02188", "0.01979", "0.01771", "0.01563", "0.01354",
+        "0.01146", "0.00938", "0.00729", "0.00521", "0.00313", "0.00104")),
+}
 _FORM = "Fixed-asset ledger"
 
 _CONVENTIONS = {
@@ -70,6 +120,7 @@ _CONVENTIONS = {
     "Q1": "mid_quarter_q1", "Q2": "mid_quarter_q2", "Q3": "mid_quarter_q3", "Q4": "mid_quarter_q4",
     "mid_quarter_q1": "mid_quarter_q1", "mid_quarter_q2": "mid_quarter_q2",
     "mid_quarter_q3": "mid_quarter_q3", "mid_quarter_q4": "mid_quarter_q4",
+    "MM": "mid_month", "mid_month": "mid_month", "mid-month": "mid_month",
 }
 _DISPOSAL_FRACTION = {
     "half_year": Decimal("0.5"),
@@ -82,15 +133,14 @@ _KEYS = {
     "asset_id", "description", "activity", "placed_in_service", "cost", "business_use_percent",
     "recovery_years", "convention", "method", "section_179", "special_allowance",
     "prior_depreciation", "book_depreciation", "disposed", "proceeds", "expense_of_sale",
-    "recapture_section", "detail", "reviewed", "listed_property",
+    "recapture_section", "detail", "reviewed", "listed_property", "property_kind", "ads_recovery_years",
 }
 _LISTED_FIRST_KEYS = {"passenger_automobile", "qualified_business_pct", "special_allowance_facts"}
 _LISTED_LATER_KEYS = {"passenger_automobile", "qualified_business_pct", "truck_or_van",
                       "original_business_pct", "method", "depreciable_basis"}
 _SECTION_179_INPUT_KEYS = {"total_cost", "business_income", "carryover_in"}
 _NOT_BUILT = (
-    "ADS", "mid-month real property", "section 280F recapture",
-    "dispositions with less than 100% business use", "state schedules",
+    "section 280F recapture", "dispositions with less than 100% business use", "state schedules",
 )
 _ASSET_ID = re.compile(r"[A-Za-z0-9_.:-]{1,160}")
 
@@ -127,6 +177,75 @@ def _amount(value, line, label, *, required=False):
     if amount < 0:
         raise refuse(_FORM, line, f"{label} cannot be negative.", f"Enter {label.lower()} as zero or a positive amount.")
     return amount
+
+
+def _period_number(value, line, label):
+    """Read a positive decimal recovery period (for example 27.5 or 12)."""
+    if isinstance(value, bool) or type(value) not in (int, float, Decimal, str):
+        raise refuse(_FORM, line, f"{label} must be a number such as 5 or 12.",
+                     f"Enter {label.lower()} as a number.")
+    text = str(value).strip()
+    try:
+        period = Decimal(text)
+    except Exception:
+        raise refuse(_FORM, line, f"{label} must be a number such as 5 or 12.",
+                     f"Enter {label.lower()} as a number.") from None
+    if not period.is_finite() or period <= 0:
+        raise refuse(_FORM, line, f"{label} must be more than zero.",
+                     f"Enter a positive {label.lower()}.")
+    return period
+
+
+def _period_text(period):
+    if period == period.to_integral_value():
+        return int(period)
+    return float(period)
+
+
+def _ads_period(value):
+    period = _period_number(value, "ADS recovery period", "ADS recovery period")
+    if period not in ADS_PERIODS:
+        supported = ", ".join(str(p) for p in ADS_PERIODS)
+        raise refuse("Form 4562", "Part III Section C line 20",
+                     f"ADS recovery period {period} is not in Publication 946 Tables A-8 to A-12.",
+                     f"Use a supported ADS recovery period such as 5, 7, 12 or 20 ({supported}).")
+    return period
+
+
+def _ads_personal_schedule(basis, period, convention):
+    """Straight-line ADS schedule for personal property using the half-year or mid-quarter convention.
+
+    Publication 946 (2025), Straight line method: annual rate 1 / recovery period.  The
+    convention prorates the first and last years; the last row takes the rounding remainder.
+    """
+    if convention == "half_year":
+        first_fraction = Decimal("0.5")
+    else:
+        quarter = int(convention.rsplit("q", 1)[1])
+        first_fraction = {1: Decimal("0.875"), 2: Decimal("0.625"),
+                          3: Decimal("0.375"), 4: Decimal("0.125")}[quarter]
+    annual = basis / period
+    rows = [(annual * first_fraction).quantize(CENT, rounding=ROUND_HALF_UP)]
+    remaining = period - first_fraction
+    while remaining > 0:
+        used = Decimal("1") if remaining >= 1 else remaining
+        rows.append((annual * used).quantize(CENT, rounding=ROUND_HALF_UP))
+        remaining -= used
+    rows[-1] += basis - sum(rows)
+    return rows
+
+
+def _mid_month_schedule(basis, kind, method, month):
+    """Publication 946 mid-month schedule for residential rental or nonresidential real property."""
+    period, middle_rate, first_rates = _MID_MONTH_RULES[(kind, method)]
+    first_months = Decimal("12.5") - Decimal(month)
+    first = (basis * Decimal(first_rates[month - 1])).quantize(CENT, rounding=ROUND_HALF_UP)
+    remaining_months = period * 12 - first_months
+    full_years = int(remaining_months // 12)
+    annual = (basis * middle_rate).quantize(CENT, rounding=ROUND_HALF_UP)
+    rows = [first] + [annual] * full_years
+    rows.append(basis - sum(rows))
+    return rows
 
 
 def _num_text(value, line, label):
@@ -259,24 +378,111 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
     if type(percent) is not int or not 1 <= percent <= 100:
         raise refuse(_FORM, "Business use", "Business-use percent must be a whole number from 1 to 100.",
                      "Enter the business-use percentage from 1 to 100.")
-    years = raw.get("recovery_years")
-    if type(years) is not int or years not in CLASSES:
-        raise refuse(_FORM, "Recovery period", "Use a recovery period of 3, 5, 7, 10, 15 or 20 years.",
-                     "Choose one of the supported MACRS recovery periods.")
-    convention = raw.get("convention")
-    if convention not in _CONVENTIONS:
-        raise refuse(_FORM, "Convention", "Use HY (half-year) or Q1, Q2, Q3 or Q4 (mid-quarter).",
-                     "Choose the convention that applies to the property.")
-    convention = _CONVENTIONS[convention]
+    raw_years = raw.get("recovery_years")
     method = raw.get("method") or "GDS"
-    if method == "ADS":
-        raise refuse("Form 4562", "Line 20", "ADS is not built in this ledger.",
-                     "Use the GDS MACRS tables, or complete Form 4562 line 20 on its screen.")
-    if method != "GDS":
-        raise refuse(_FORM, "Method", "Use GDS (MACRS) for this ledger.", "Set method to GDS or leave it blank.")
+    if method not in ("GDS", "ADS"):
+        raise refuse(_FORM, "Method", "Use GDS (MACRS) or ADS for this ledger.", "Set method to GDS or ADS.")
+    raw_kind = raw.get("property_kind")
+    if raw_kind in (None, ""):
+        text_years = "" if raw_years is None else str(raw_years).strip()
+        if method == "GDS" and text_years in ("27.5", "39"):
+            kind = "residential_rental" if text_years == "27.5" else "nonresidential_real"
+        elif method == "ADS" and text_years in ("30", "40") and raw.get("convention") in (
+                None, "", "MM", "mid_month", "mid-month"):
+            kind = "residential_rental" if text_years == "30" else "nonresidential_real"
+        else:
+            kind = "personal"
+    else:
+        if not isinstance(raw_kind, str) or raw_kind.strip().lower() not in _REAL_KIND_ALIASES:
+            raise refuse(_FORM, "Property kind", "Use personal, residential_rental or nonresidential_real.",
+                         "Set property_kind to personal, residential_rental or nonresidential_real.")
+        kind = _REAL_KIND_ALIASES[raw_kind.strip().lower()]
+    real_property = kind != "personal"
+    ads_years = None
+    if real_property:
+        expected = _REAL_PERIODS[kind][method]
+        if raw_years not in (None, ""):
+            given = _period_number(raw_years, "Recovery period", "Recovery period")
+            if given != expected:
+                raise refuse(_FORM, "Recovery period",
+                             f"{kind.replace('_', ' ')} property uses {expected} years under {method}.",
+                             f"Set recovery_years to {expected}, or leave it blank to use the {method} period for this property kind.")
+        if raw.get("ads_recovery_years") not in (None, ""):
+            if method != "ADS":
+                raise refuse("Form 4562", "Part III Section C",
+                             "ads_recovery_years applies only with method ADS.",
+                             "Set method to ADS or remove ads_recovery_years.")
+            given_ads = _period_number(raw.get("ads_recovery_years"), "ADS recovery period",
+                                       "ADS recovery period")
+            if given_ads != expected:
+                raise refuse("Form 4562", "Part III Section C",
+                             f"{kind.replace('_', ' ')} property uses {expected} ADS years.",
+                             f"Set ads_recovery_years to {expected}, or remove it.")
+        if method == "ADS":
+            ads_years = expected
+        raw_conv = raw.get("convention")
+        if raw_conv in (None, ""):
+            convention = "mid_month"
+        else:
+            if raw_conv not in _CONVENTIONS:
+                raise refuse(_FORM, "Convention", "Use MM (mid-month) for real property.",
+                             "Set convention to MM or leave it blank for real property.")
+            convention = _CONVENTIONS[raw_conv]
+            if convention != "mid_month":
+                raise refuse(_FORM, "Convention", "Real property uses the mid-month convention.",
+                             "Set convention to MM or leave it blank for real property.")
+        years = expected
+    else:
+        if raw_years in (None, ""):
+            if method == "ADS":
+                years = None
+            else:
+                raise refuse(_FORM, "Recovery period", "Use a recovery period of 3, 5, 7, 10, 15 or 20 years.",
+                             "Choose one of the supported MACRS recovery periods.")
+        else:
+            if type(raw_years) is not int or raw_years not in CLASSES:
+                raise refuse(_FORM, "Recovery period", "Use a recovery period of 3, 5, 7, 10, 15 or 20 years.",
+                             "Choose one of the supported MACRS recovery periods.")
+            years = raw_years
+        if method == "ADS":
+            if raw.get("ads_recovery_years") in (None, ""):
+                raise refuse("Form 4562", "Part III Section C line 20",
+                             "ADS needs a reviewed ADS recovery period.",
+                             "Set ads_recovery_years to a period from Publication 946 Tables A-8 to A-12, such as 5 or 12.")
+            ads_years = _ads_period(raw.get("ads_recovery_years"))
+            if years is None:
+                years = _period_text(ads_years)
+        elif raw.get("ads_recovery_years") not in (None, ""):
+            raise refuse("Form 4562", "Part III Section C",
+                         "ads_recovery_years applies only with method ADS.",
+                         "Set method to ADS or remove ads_recovery_years.")
+        raw_conv = raw.get("convention")
+        if raw_conv not in _CONVENTIONS:
+            raise refuse(_FORM, "Convention", "Use HY (half-year) or Q1, Q2, Q3 or Q4 (mid-quarter).",
+                         "Choose the convention that applies to the property.")
+        convention = _CONVENTIONS[raw_conv]
+        if convention == "mid_month":
+            raise refuse(_FORM, "Convention", "The mid-month convention applies only to real property.",
+                         "Use HY or Q1-Q4 for personal property, or set property_kind for real property.")
+    if real_property and raw.get("listed_property") is not None:
+        raise refuse("Form 4562", "Part V", "Listed property applies only to personal property.",
+                     "Remove listed_property or use property_kind personal.")
+    if method == "ADS" and raw.get("listed_property") is not None:
+        raise refuse("Form 4562", "Part V",
+                     "Set ADS for listed property through its listed_property facts.",
+                     "Remove method ADS or remove listed_property.")
 
     section_179 = _amount(raw.get("section_179"), "Section 179", "Section 179 elected cost")
     special = _amount(raw.get("special_allowance"), "Special allowance", "Special depreciation allowance")
+    if real_property and section_179:
+        raise refuse("Form 4562", "Part I line 6", "Real property is not section 179 property in this ledger.",
+                     "Remove section_179 for real property.")
+    if real_property and special:
+        raise refuse("Form 4562", "Line 14", "A special depreciation allowance is not figured for real property in this ledger.",
+                     "Remove special_allowance for real property.")
+    if method == "ADS" and special:
+        raise refuse("Form 4562", "Line 14", "A special depreciation allowance is not allowed with ADS in this ledger.",
+                     "Remove special_allowance, or use GDS for property that qualifies for the allowance.")
     prior_given = raw.get("prior_depreciation") not in (None, "")
     prior = _amount(raw.get("prior_depreciation"), "Prior depreciation", "Prior depreciation")
     book = None
@@ -349,6 +555,9 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
         if recapture_section not in ("1245", "1250"):
             raise refuse("Form 4797", "Part III", "Choose recapture section 1245 or 1250 for a disposed asset.",
                          "Set recapture_section to 1245 or 1250.")
+        if real_property and recapture_section != "1250":
+            raise refuse("Form 4797", "Part III", "Real property is section 1250 property in this ledger.",
+                         "Set recapture_section to 1250, or use property_kind personal for section 1245 property.")
         detail = raw.get("detail") or {}
         if type(detail) is not dict:
             raise refuse("Form 4797", "Part III", "Section detail must be a mapping.",
@@ -453,14 +662,24 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
                            "line28": res["line28"], "line29": res["line29"], "source": res["source"]}
     elif placed_year <= tax_year:
         recovery_year = tax_year - placed_year + 1
-        rows = macrs.schedule(basis, years, convention)
-        if 1 <= recovery_year <= len(rows):
-            full = rows[recovery_year - 1]["amount"]
+        method_label = method
+        if real_property:
+            schedule_rows = _mid_month_schedule(basis, kind, method, placed.month)
+        elif method == "ADS":
+            schedule_rows = _ads_personal_schedule(basis, ads_years, convention)
+        else:
+            schedule_rows = [row["amount"] for row in macrs.schedule(basis, years, convention)]
+        if 1 <= recovery_year <= len(schedule_rows):
+            full = schedule_rows[recovery_year - 1]
         if disposed is None:
             current = full
         else:
-            fraction = _DISPOSAL_FRACTION[convention] if convention == "half_year" else \
-                _DISPOSAL_FRACTION[f"mid_quarter_q{(disposed.month - 1) // 3 + 1}"]
+            if real_property:
+                fraction = (Decimal(disposed.month - 1) + Decimal("0.5")) / Decimal("12")
+            elif convention == "half_year":
+                fraction = _DISPOSAL_FRACTION["half_year"]
+            else:
+                fraction = _DISPOSAL_FRACTION[f"mid_quarter_q{(disposed.month - 1) // 3 + 1}"]
             current = (full * fraction).quantize(CENT, rounding=ROUND_HALF_UP)
 
     if disposed is not None:
@@ -535,8 +754,10 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
     status = "disposed" if disposed is not None else ("not_placed" if placed_year > tax_year else "active")
     out = {
         "schema": SCHEMA, "tax_year": tax_year, "asset_id": asset_id, "description": description,
-        "activity": activity, "placed_in_service": placed.isoformat(), "recovery_years": years,
-        "convention": convention, "method": method_label, "business_use_percent": percent,
+        "activity": activity, "placed_in_service": placed.isoformat(),
+        "recovery_years": _period_text(years) if isinstance(years, Decimal) else years,
+        "property_kind": kind, "convention": convention, "method": method_label,
+        "business_use_percent": percent,
         "cost": _fmt(cost), "business_cost": _fmt(business_cost), "section_179": _fmt(section_179),
         "special_allowance": _fmt(special), "macrs_basis": _fmt(basis), "prior_depreciation": _fmt(prior),
         "current_macrs": _fmt(current), "accumulated_depreciation": _fmt(accumulated),
@@ -548,6 +769,8 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
         },
         "source": SOURCE,
     }
+    if ads_years is not None:
+        out["ads_recovery_years"] = _period_text(ads_years)
     if listed_info is not None:
         out["listed_property"] = listed_info
     if tax_year == 2026:

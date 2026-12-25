@@ -76,6 +76,7 @@ TITLES.update({
     "8611": "Form 8611", "8859": "Form 8859", "8889": "Form 8889", "8993": "Form 8993",
     "8995aa": "Schedule A (Form 8995-A)", "8995ad": "Schedule D (Form 8995-A)", "8825sa": "Schedule A (Form 8825)",
     "1120sn": "Schedule N (Form 1120)", "1120ssd": "Schedule D (Form 1120-S)", "1120x": "Form 1120-X",
+    "1045": "Form 1045", "1139": "Form 1139",
 })
 # Niche federal 2025 forms (docs/NICHE_FORMS_INVENTORY.md). A title alone gives no screen: the map must be visually checked.
 NICHE_TITLES = {

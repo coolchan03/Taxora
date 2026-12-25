@@ -18,17 +18,17 @@ but a message with no form or line cannot jump to the field that fixes it.
 
 | Measure | Before pass | Now | Change |
 |---|---:|---:|---:|
-| Plain `ValueError` refusals | 2,464 | 7 | -2457 |
+| Plain `ValueError` refusals | 2,464 | 8 | -2456 |
 | - names a form and a line | 534 | 0 | -534 |
 | - names a form only | 685 | 0 | -685 |
 | - names no location | 1,235 | 7 | -1228 |
-| - message not readable (dynamic) | 10 | 0 | -10 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 6,451 | +6312 |
+| - message not readable (dynamic) | 10 | 1 | -9 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 6,539 | +6400 |
 | Other custom `*Error` classes | 2,247 | 1,066 | -1181 |
 | Plain messages with a fix hint | 465 | 55 | -410 |
-| All refusal sites | 4,850 | 7,524 | +2674 |
+| All refusal sites | 4,850 | 7,613 | +2763 |
 
-Modules scanned: **718**. Modules with at least one refusal: **681**. Modules with plain refusals and no structured diagnostic yet: **1**. Modules that import `diagnostics`: **514**.
+Modules scanned: **724**. Modules with at least one refusal: **687**. Modules with plain refusals and no structured diagnostic yet: **1**. Modules that import `diagnostics`: **520**.
 
 ## Top modules by refusal sites (top 40)
 
@@ -37,8 +37,8 @@ Modules scanned: **718**. Modules with at least one refusal: **681**. Modules wi
 | `partnership_workpapers.py` | 97 | 97 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `hoa_passive_8810.py` | 88 | 88 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form4136.py` | 87 | 87 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `fixed_asset_ledger.py` | 86 | 86 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_return.py` | 70 | 70 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `fixed_asset_ledger.py` | 67 | 67 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `data_import.py` | 63 | 0 | 0 | 0 | 0 | 0 | 63 | 1 |
 | `return_store.py` | 60 | 19 | 0 | 0 | 0 | 0 | 41 | 1 |
 | `practice.py` | 59 | 0 | 0 | 0 | 0 | 0 | 59 | 1 |
@@ -93,6 +93,7 @@ Top 25 by plain refusal count:
 
 1. `diagnostics.py` — 4 plain sites (0 form + line, 0 form only, 4 no location, 0 dynamic)
 2. `entry_grids.py` — 3 plain sites (0 form + line, 0 form only, 3 no location, 0 dynamic)
+3. `schedule_h_1040.py` — 1 plain sites (0 form + line, 0 form only, 0 no location, 1 dynamic)
 
 ## What to do next
 

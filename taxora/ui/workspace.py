@@ -963,7 +963,7 @@ class WorkspaceApp:
         for q in calc.questions:
             ttk.Label(body, text=q.label, wraplength=460).pack(anchor="w")
             var = tk.StringVar(value="no" if q.kind == "yesno" else "")
-            if q.kind == "money":
+            if q.kind in ("money", "text"):
                 widget = ttk.Entry(body, textvariable=var, width=30)
             else:
                 widget = ttk.Combobox(body, textvariable=var, state="readonly", width=28,
