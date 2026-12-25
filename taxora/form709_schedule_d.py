@@ -24,6 +24,7 @@ Not built: the ETIP rules, the Schedule A Part 3 automatic allocation computatio
 from decimal import ROUND_HALF_UP, Decimal
 
 from taxora.money import CENT, money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 MAX_EXEMPTION_2025 = Decimal("13990000.00")
@@ -35,10 +36,10 @@ THOUSANDTH = Decimal("0.001")
 
 def _amt(label, value):
     if value is None:
-        raise ValueError(f"Missing Form 709 Schedule D {label}; enter 0 if none.")
+        raise refuse('Form 709', 'n/a', f"Missing Form 709 Schedule D {label}; enter 0 if none.", f"Missing Form 709 Schedule D {label}; enter 0 if none.")
     amount = money(value if isinstance(value, str) else str(value))
     if amount < 0:
-        raise ValueError(f"Form 709 Schedule D {label} can't be negative.")
+        raise refuse('Form 709', 'n/a', f"Form 709 Schedule D {label} can't be negative.", f"Form 709 Schedule D {label} can't be negative.")
     return amount
 
 
@@ -46,31 +47,34 @@ def schedule_d(*, line1, line2, line5, line6, items, reviewed):
     """items: list of {"item", "donee", "value" (Part 1 c), "nontaxable" (Part 1 d),
     "exemption" (Part 3 c)}; spouse (gift splitting) items belong in the same list."""
     if reviewed is not True:
-        raise ValueError("Form 709 Schedule D requires an explicitly reviewed input set.")
+        raise refuse('Form 709', 'n/a', "Form 709 Schedule D requires an explicitly reviewed input set.", "Form 709 Schedule D requires an explicitly reviewed input set.")
     l1 = _amt("Part 2 line 1", line1)
     if l1 > MAX_EXEMPTION_2025:
-        raise ValueError("Form 709 Schedule D Part 2 line 1 can't be more than the maximum GST "
+        raise refuse('Form 709', '1', "Form 709 Schedule D Part 2 line 1 can't be more than the maximum GST "
+                         "exemption of $13,990,000.", "Form 709 Schedule D Part 2 line 1 can't be more than the maximum GST "
                          "exemption of $13,990,000.")
     l3 = l1 - _amt("Part 2 line 2", line2)
     if l3 < 0:
-        raise ValueError("Form 709 Schedule D Part 2 line 2 can't be more than line 1.")
+        raise refuse('Form 709', '2', "Form 709 Schedule D Part 2 line 2 can't be more than line 1.", "Form 709 Schedule D Part 2 line 2 can't be more than line 1.")
     rows = []
     by_donee = {}
     for it in items:
         if not it.get("donee"):
-            raise ValueError("Form 709 Schedule D each item must name its donee.")
+            raise refuse('Form 709', 'n/a', "Form 709 Schedule D each item must name its donee.", "Form 709 Schedule D each item must name its donee.")
         value = _amt(f"item {it.get('item')} value", it.get("value"))
         nontax = _amt(f"item {it.get('item')} nontaxable portion", it.get("nontaxable"))
         if nontax > value:
-            raise ValueError("Form 709 Schedule D nontaxable portion can't be more than the value.")
+            raise refuse('Form 709', 'n/a', "Form 709 Schedule D nontaxable portion can't be more than the value.", "Form 709 Schedule D nontaxable portion can't be more than the value.")
         by_donee[it["donee"]] = by_donee.get(it["donee"], ZERO) + nontax
         if by_donee[it["donee"]] > ANNUAL_EXCLUSION:
-            raise ValueError("Form 709 Schedule D nontaxable portions for a donee can't exceed "
+            raise refuse('Form 709', 'n/a', "Form 709 Schedule D nontaxable portions for a donee can't exceed "
+                             "$19,000 in total.", "Form 709 Schedule D nontaxable portions for a donee can't exceed "
                              "$19,000 in total.")
         b = value - nontax
         c = _amt(f"item {it.get('item')} exemption", it.get("exemption"))
         if c > b:
-            raise ValueError("Form 709 Schedule D exemption allocated (column c) can't be more "
+            raise refuse('Form 709', 'n/a', "Form 709 Schedule D exemption allocated (column c) can't be more "
+                             "than the net transfer (column b).", "Form 709 Schedule D exemption allocated (column c) can't be more "
                              "than the net transfer (column b).")
         d = (c / b).quantize(THOUSANDTH, rounding=ROUND_HALF_UP) if b > 0 else ZERO
         e = ONE - d
@@ -80,7 +84,7 @@ def schedule_d(*, line1, line2, line5, line6, items, reviewed):
     l4 = sum((r["c"] for r in rows), ZERO)
     l7 = l4 + _amt("Part 2 line 5", line5) + _amt("Part 2 line 6", line6)
     if l7 > l3:
-        raise ValueError("Form 709 Schedule D Part 2 line 7 can't be more than line 3.")
+        raise refuse('Form 709', '7', "Form 709 Schedule D Part 2 line 7 can't be more than line 3.", "Form 709 Schedule D Part 2 line 7 can't be more than line 3.")
     total_g = sum((r["g"] for r in rows), ZERO)
     return {"part2": {"3": l3, "4": l4, "7": l7, "8": l3 - l7}, "rows": rows,
             "total_exemption_claimed": l4, "total_gst_tax": total_g,

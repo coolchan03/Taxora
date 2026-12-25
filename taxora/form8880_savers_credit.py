@@ -23,6 +23,7 @@ tax_year=2026: f8880--2026.pdf (sha256 a85be44f..., data/irs-2026-pdf-sha256.jso
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 CAP = Decimal("2000.00")
@@ -40,7 +41,7 @@ TABLE = (
 def _a(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Form 8880 {label} cannot be negative.")
+        raise refuse('Form 8880', 'n/a', f"Form 8880 {label} cannot be negative.", f"Form 8880 {label} cannot be negative.")
     return m
 
 
@@ -51,10 +52,10 @@ TABLE_2026 = tuple(
 
 def applicable_decimal(line8, status, tax_year=2025):
     if status not in STATUSES:
-        raise ValueError("Form 8880 filing status must be mfj, hoh, single, mfs or qss.")
+        raise refuse('Form 8880', 'n/a', "Form 8880 filing status must be mfj, hoh, single, mfs or qss.", "Form 8880 filing status must be mfj, hoh, single, mfs or qss.")
     col = STATUSES[status]
     if tax_year not in (2025, 2026):
-        raise ValueError("Form 8880 is built for 2025 and 2026.")
+        raise refuse('Form 8880', 'n/a', "Form 8880 is built for 2025 and 2026.", "Form 8880 is built for 2025 and 2026.")
     for upper, vals in (TABLE_2026 if tax_year == 2026 else TABLE):
         if line8 <= upper:
             return Decimal(vals[col])
@@ -64,20 +65,21 @@ def applicable_decimal(line8, status, tax_year=2025):
 def savers_credit(*, filing_status, persons, line4, line8_agi, form1040_line18, schedule3_credits, reviewed, tax_year=2025):
     """persons: {"a": {...}, "b": {...}} with iras, deferrals (line 1, line 2) and eligible (bool); line4 likewise."""
     if reviewed is not True:
-        raise ValueError("Form 8880 requires an explicitly reviewed input set.")
+        raise refuse('Form 8880', 'n/a', "Form 8880 requires an explicitly reviewed input set.", "Form 8880 requires an explicitly reviewed input set.")
     if filing_status not in STATUSES:
-        raise ValueError("Form 8880 filing status must be mfj, hoh, single, mfs or qss.")
+        raise refuse('Form 8880', 'n/a', "Form 8880 filing status must be mfj, hoh, single, mfs or qss.", "Form 8880 filing status must be mfj, hoh, single, mfs or qss.")
     if "b" in persons and filing_status != "mfj":
-        raise ValueError("Form 8880 column (b) is for a joint return only.")
+        raise refuse('Form 8880', 'n/a', "Form 8880 column (b) is for a joint return only.", "Form 8880 column (b) is for a joint return only.")
     if tax_year not in (2025, 2026):
-        raise ValueError("Form 8880 is built for 2025 and 2026.")
+        raise refuse('Form 8880', 'n/a', "Form 8880 is built for 2025 and 2026.", "Form 8880 is built for 2025 and 2026.")
     line6 = {}
     for col, p in persons.items():
         contributions = _a("line 1", p["iras"]) + _a("line 2", p["deferrals"])
         if not isinstance(p.get("eligible"), bool):
-            raise ValueError("Form 8880 needs eligible Yes/No for each person.")
+            raise refuse('Form 8880', 'n/a', "Form 8880 needs eligible Yes/No for each person.", "Form 8880 needs eligible Yes/No for each person.")
         if not p["eligible"] and contributions != 0:
-            raise ValueError("Form 8880: a person born after the cutoff date (1/1/2008 for 2025, 1/1/2009 for 2026), claimed as a dependent or a student can't take "
+            raise refuse('Form 8880', 'n/a', "Form 8880: a person born after the cutoff date (1/1/2008 for 2025, 1/1/2009 for 2026), claimed as a dependent or a student can't take "
+                             "the credit; enter 0 contributions for that person.", "Form 8880: a person born after the cutoff date (1/1/2008 for 2025, 1/1/2009 for 2026), claimed as a dependent or a student can't take "
                              "the credit; enter 0 contributions for that person.")
         l5 = max(ZERO, contributions - _a("line 4", line4[col]))
         line6[col] = min(l5, CAP)

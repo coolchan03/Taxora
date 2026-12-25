@@ -23,6 +23,7 @@ from taxora._state_lines import count
 from taxora.entry_state_tables import record
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ZERO = Decimal(0)
 STANDARD = {"single": 10900, "mfj": 21800, "qw": 21800, "mfs": 10900, "hoh": 16350}
@@ -40,7 +41,7 @@ def _w(v):
 def _a(label, v):
     m = _w(money(v))
     if m < 0:
-        raise ValueError(f"Rhode Island RI-1040 {label} cannot be negative.")
+        raise refuse('State RI 1040', 'n/a', f"Rhode Island RI-1040 {label} cannot be negative.", f"Rhode Island RI-1040 {label} cannot be negative.")
     return m
 
 
@@ -91,19 +92,20 @@ def compute_ri1040(*, filing_status, federal_agi, exemptions, modifications="0",
     require_state_package("RI")
     from taxora import state_ri_schedules as sch
     if not reviewed:
-        raise ValueError("Rhode Island RI-1040 input must be reviewed.")
+        raise refuse('State RI 1040', 'n/a', "Rhode Island RI-1040 input must be reviewed.", "Rhode Island RI-1040 input must be reviewed.")
     if part_year_or_nonresident:
-        raise ValueError("Rhode Island part-year and nonresident returns go on Form RI-1040NR, not RI-1040.")
+        raise refuse('State RI 1040', 'n/a', "Rhode Island part-year and nonresident returns go on Form RI-1040NR, not RI-1040.", "Rhode Island part-year and nonresident returns go on Form RI-1040NR, not RI-1040.")
     if amended:
-        raise ValueError("Rhode Island RI-1040 amended returns are not supported.")
+        raise refuse('State RI 1040', 'n/a', "Rhode Island RI-1040 amended returns are not supported.", "Rhode Island RI-1040 amended returns are not supported.")
     if filing_status not in STANDARD:
-        raise ValueError("Rhode Island RI-1040 filing status must be one of " + ", ".join(STANDARD) + ".")
+        raise refuse('State RI 1040', 'n/a', "Rhode Island RI-1040 filing status must be one of " + ", ".join(STANDARD) + ".", "Rhode Island RI-1040 filing status must be one of " + ", ".join(STANDARD) + ".")
     if use_tax is None or mandate_penalty is None:
-        raise ValueError("Rhode Island RI-1040 lines 12a use tax and 12b mandate penalty must be entered "
+        raise refuse('State RI 1040', '12a', "Rhode Island RI-1040 lines 12a use tax and 12b mandate penalty must be entered "
+                         "(enter 0 when none is owed).", "Rhode Island RI-1040 lines 12a use tax and 12b mandate penalty must be entered "
                          "(enter 0 when none is owed).")
     exemptions = count("Rhode Island RI-1040", "line 6 exemptions", exemptions)
     if claimed_as_dependent and exemptions:
-        raise ValueError("Rhode Island RI-1040 exemptions must be 0 when the filer can be claimed by another.")
+        raise refuse('State RI 1040', 'n/a', "Rhode Island RI-1040 exemptions must be 0 when the filer can be claimed by another.", "Rhode Island RI-1040 exemptions must be 0 when the filer can be claimed by another.")
     l = {"1": _w(money(federal_agi)), "2": _w(money(modifications))}
     l["3"] = l["1"] + l["2"]
     l["4"] = _phase(Decimal(STANDARD[filing_status]), l["3"])
@@ -115,7 +117,7 @@ def compute_ri1040(*, filing_status, federal_agi, exemptions, modifications="0",
     l["9b"], l["9c"] = _a("line 9b", other_state_credit), _a("line 9c", other_credits)
     if other_state:
         if l["9b"]:
-            raise ValueError("Rhode Island RI-1040 line 9b: enter Schedule II or the credit, not both.")
+            raise refuse('State RI 1040', '9b', "Rhode Island RI-1040 line 9b: enter Schedule II or the credit, not both.", "Rhode Island RI-1040 line 9b: enter Schedule II or the credit, not both.")
         l["9b"] = sch.other_state_credit("Rhode Island RI-1040", other_state, tax=l["8"] - l["9a"], modified_agi=l["3"])
     l["9d"] = l["9a"] + l["9b"] + l["9c"]
     l["10a"] = max(ZERO, l["8"] - l["9d"])
@@ -127,7 +129,7 @@ def compute_ri1040(*, filing_status, federal_agi, exemptions, modifications="0",
         l[line] = _a(f"line {line}", value)
     if money(federal_eitc):
         if l["14d"]:
-            raise ValueError("Rhode Island RI-1040 line 14d: enter the federal credit or the Rhode Island credit, not both.")
+            raise refuse('State RI 1040', '14d', "Rhode Island RI-1040 line 14d: enter the federal credit or the Rhode Island credit, not both.", "Rhode Island RI-1040 line 14d: enter the federal credit or the Rhode Island credit, not both.")
         l["14d"] = sch.earned_income_credit("Rhode Island RI-1040", federal_eitc)
     l["14g"] = sum((l[k] for k in ("14a", "14b", "14c", "14d", "14e", "14f")), ZERO)
     l["14i"] = l["14g"]
@@ -138,7 +140,7 @@ def compute_ri1040(*, filing_status, federal_agi, exemptions, modifications="0",
     l["15c"] = max(ZERO, l["13a"] - l["14i"] + l["15b"])
     l["18"] = _a("line 18", credit_to_estimated)
     if l["18"] > l["16"]:
-        raise ValueError("Rhode Island RI-1040 line 18 cannot exceed the line 16 overpayment.")
+        raise refuse('State RI 1040', '18', "Rhode Island RI-1040 line 18 cannot exceed the line 16 overpayment.", "Rhode Island RI-1040 line 18 cannot exceed the line 16 overpayment.")
     l["17"] = l["16"] - l["18"]
     l["verification"], l["sources"] = UNVERIFIED, SOURCES
     return l

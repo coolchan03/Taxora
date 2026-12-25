@@ -30,6 +30,7 @@ from taxora.entry_state_tables import call
 from taxora.money import money
 from taxora.release_scope import require_state_package
 from taxora.state_nc_d400_schedule_a import schedule_a
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 RATE = Decimal("0.0425")
@@ -64,7 +65,7 @@ def taxable_percentage(*, total_income_a, total_income_b, additions_a="0", addit
     a = _whole(money(total_income_a)) + _whole(money(additions_a)) - _whole(money(deductions_a))
     b = _whole(money(total_income_b)) + _whole(money(additions_b)) - _whole(money(deductions_b))
     if a <= 0:
-        raise ValueError("North Carolina Schedule PN line 23 must be more than zero.")
+        raise refuse('State NC D400', '23', "North Carolina Schedule PN line 23 must be more than zero.", "North Carolina Schedule PN line 23 must be more than zero.")
     return max(Decimal("0.0000"), (b / a).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP))
 
 
@@ -73,7 +74,8 @@ def other_state_credit(*, total_income, other_state_income, nc_tax_line_15, net_
     values = [money(v) for v in (total_income, other_state_income, nc_tax_line_15, net_tax_paid)]
     total, other, tax, paid = values
     if total <= 0 or min(values) < 0 or other > total:
-        raise ValueError("North Carolina other-state credit needs 0 <= line 2 <= line 1, line 1 above zero and no "
+        raise refuse('State NC D400', '2', "North Carolina other-state credit needs 0 <= line 2 <= line 1, line 1 above zero and no "
+                         "negative amounts.", "North Carolina other-state credit needs 0 <= line 2 <= line 1, line 1 above zero and no "
                          "negative amounts.")
     ratio = (other / total).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
     return min(_whole(tax * ratio), _whole(paid))
@@ -90,34 +92,34 @@ def compute_d400(*, filing_status, federal_agi, additions="0", deductions="0", q
                  pn_columns=None, credit_inputs=None, nonresident_all_year=False):
     require_state_package("NC")
     if not reviewed:
-        raise ValueError("North Carolina D-400 input must be reviewed.")
+        raise refuse('State NC D400', 'n/a', "North Carolina D-400 input must be reviewed.", "North Carolina D-400 input must be reviewed.")
     nested, typed_twice = {}, "North Carolina D-400 {} cannot be both entered and computed from its schedule."
     if schedule_s is not None:
         if money(additions) or money(deductions):
-            raise ValueError(typed_twice.format("lines 7 and 9"))
+            raise refuse('State NC D400', 'n/a', typed_twice.format("lines 7 and 9"), typed_twice.format("lines 7 and 9"))
         nested["schedule_s"] = sched.schedule_s(amounts=schedule_s)
         additions, deductions = str(nested["schedule_s"]["16"]), str(nested["schedule_s"]["41"])
     if schedule_a_inputs is not None:
         if itemized_deductions is not None:
-            raise ValueError(typed_twice.format("line 11"))
+            raise refuse('State NC D400', 'n/a', typed_twice.format("line 11"), typed_twice.format("line 11"))
         nested["schedule_a"] = schedule_a(filing_status=filing_status, federal_agi=federal_agi, reviewed=True, **schedule_a_inputs)
         itemized_deductions = str(nested["schedule_a"]["line10"])
     if pn_columns is not None:
         if schedule_pn is not None:
-            raise ValueError(typed_twice.format("line 13"))
+            raise refuse('State NC D400', 'n/a', typed_twice.format("line 13"), typed_twice.format("line 13"))
         if schedule_s is None and (money(additions) or money(deductions)):
-            raise ValueError("North Carolina Schedule PN by column needs Schedule S when lines 7 or 9 have an amount.")
+            raise refuse('State NC D400', '7', "North Carolina Schedule PN by column needs Schedule S when lines 7 or 9 have an amount.", "North Carolina Schedule PN by column needs Schedule S when lines 7 or 9 have an amount.")
         nested["schedule_pn"], nested["schedule_pn1"] = sched.schedule_pn(columns=pn_columns, schedule_s_lines=nested.get("schedule_s"))
     if part_year_or_nonresident and schedule_pn is None and pn_columns is None:
-        raise ValueError("North Carolina D-400 part-year and nonresident returns need Schedule PN inputs (schedule_pn=).")
+        raise refuse('State NC D400', 'n/a', "North Carolina D-400 part-year and nonresident returns need Schedule PN inputs (schedule_pn=).", "North Carolina D-400 part-year and nonresident returns need Schedule PN inputs (schedule_pn=).")
     if filing_status not in STANDARD:
-        raise ValueError("North Carolina D-400 filing status must be one of single, mfj, qss, hoh, mfs.")
+        raise refuse('State NC D400', 'n/a', "North Carolina D-400 filing status must be one of single, mfj, qss, hoh, mfs.", "North Carolina D-400 filing status must be one of single, mfj, qss, hoh, mfs.")
     if isinstance(qualifying_children, bool) or not isinstance(qualifying_children, int) or qualifying_children < 0:
-        raise ValueError("North Carolina D-400 qualifying children must be a non-negative whole number.")
+        raise refuse('State NC D400', 'n/a', "North Carolina D-400 qualifying children must be a non-negative whole number.", "North Carolina D-400 qualifying children must be a non-negative whole number.")
     agi = money(federal_agi)
     adds, ded, cr, use = money(additions), money(deductions), money(credits), money(consumer_use_tax)
     if min(adds, ded, cr, use) < 0:
-        raise ValueError("North Carolina D-400 additions, deductions, credits and use tax cannot be negative.")
+        raise refuse('State NC D400', 'n/a', "North Carolina D-400 additions, deductions, credits and use tax cannot be negative.", "North Carolina D-400 additions, deductions, credits and use tax cannot be negative.")
     l8 = agi + adds
     l10b = Decimal(qualifying_children) * child_deduction_per_child(filing_status, agi)
     if itemized_deductions is None:
@@ -129,7 +131,7 @@ def compute_d400(*, filing_status, federal_agi, additions="0", deductions="0", q
     else:
         l11 = money(itemized_deductions)
         if l11 < 0:
-            raise ValueError("North Carolina D-400 itemized deductions cannot be negative.")
+            raise refuse('State NC D400', 'n/a', "North Carolina D-400 itemized deductions cannot be negative.", "North Carolina D-400 itemized deductions cannot be negative.")
         method = "itemized"
     l12a = ded + l10b + l11
     l12b = l8 - l12a
@@ -140,11 +142,11 @@ def compute_d400(*, filing_status, federal_agi, additions="0", deductions="0", q
     l15 = _whole(max(ZERO, l14) * RATE)
     if credit_inputs is not None:
         if cr:
-            raise ValueError(typed_twice.format("line 16"))
+            raise refuse('State NC D400', 'n/a', typed_twice.format("line 16"), typed_twice.format("line 16"))
         nested["d400tc"] = sched.d400tc(tax_line_15=l15, nonresident=nonresident_all_year, **credit_inputs)
         cr = nested["d400tc"]["20"]
     if cr > l15:
-        raise ValueError("North Carolina D-400 credits cannot exceed line 15 tax.")
+        raise refuse('State NC D400', '15', "North Carolina D-400 credits cannot exceed line 15 tax.", "North Carolina D-400 credits cannot exceed line 15 tax.")
     l17 = l15 - cr
     l19 = l17 + _whole(use)
     names = ("nc_withholding", "spouse_withholding", "estimated_tax", "paid_with_extension", "partnership_payment",
@@ -155,13 +157,13 @@ def compute_d400(*, filing_status, federal_agi, additions="0", deductions="0", q
             interest, underpayment_interest, apply_to_2026, nongame_contribution, education_contribution,
             breast_cancer_contribution))}
     if min(vals.values()) < 0:
-        raise ValueError("North Carolina D-400 payments, penalties, interest and contributions cannot be negative.")
+        raise refuse('State NC D400', 'n/a', "North Carolina D-400 payments, penalties, interest and contributions cannot be negative.", "North Carolina D-400 payments, penalties, interest and contributions cannot be negative.")
     if type(amended) is not bool:
-        raise ValueError("North Carolina D-400 amended flag must be true or false.")
+        raise refuse('State NC D400', 'n/a', "North Carolina D-400 amended flag must be true or false.", "North Carolina D-400 amended flag must be true or false.")
     if vals["spouse_withholding"] and filing_status != "mfj":
-        raise ValueError("North Carolina D-400 spouse withholding (line 20b) is allowed only on a joint return.")
+        raise refuse('State NC D400', '20b', "North Carolina D-400 spouse withholding (line 20b) is allowed only on a joint return.", "North Carolina D-400 spouse withholding (line 20b) is allowed only on a joint return.")
     if not amended and (vals["additional_payments"] or vals["previous_refunds"]):
-        raise ValueError("North Carolina D-400 lines 22 and 24 are for amended returns only.")
+        raise refuse('State NC D400', '22', "North Carolina D-400 lines 22 and 24 are for amended returns only.", "North Carolina D-400 lines 22 and 24 are for amended returns only.")
     l20a = vals["nc_withholding"]
     l20b = vals["spouse_withholding"]
     l21a, l21b = vals["estimated_tax"], vals["paid_with_extension"]
@@ -177,12 +179,12 @@ def compute_d400(*, filing_status, federal_agi, additions="0", deductions="0", q
     l27 = l26a + l26d + l26e
     l28 = l25 - l19 - l26e if l25 > l19 else ZERO
     if l28 < 0:
-        raise ValueError("North Carolina D-400 underpayment interest on line 26e exceeds the overpayment; review lines 26e and 28.")
+        raise refuse('State NC D400', '26e', "North Carolina D-400 underpayment interest on line 26e exceeds the overpayment; review lines 26e and 28.", "North Carolina D-400 underpayment interest on line 26e exceeds the overpayment; review lines 26e and 28.")
     l29, l30 = vals["apply_to_2026"], vals["nongame_contribution"]
     l31, l32 = vals["education_contribution"], vals["breast_cancer_contribution"]
     l33 = l29 + l30 + l31 + l32
     if l33 > l28:
-        raise ValueError("North Carolina D-400 lines 29 through 32 cannot exceed the line 28 overpayment.")
+        raise refuse('State NC D400', '29', "North Carolina D-400 lines 29 through 32 cannot exceed the line 28 overpayment.", "North Carolina D-400 lines 29 through 32 cannot exceed the line 28 overpayment.")
     l34 = l28 - l33
     return {**nested, "line6": _whole(agi), "line7": _whole(adds), "line8": _whole(l8), "line9": _whole(ded), "line10b": _whole(l10b), "line11": _whole(l11), "line11_method": method,
             "line12a": _whole(l12a), "line12b": _whole(l12b), "line13": l13, "line14": _whole(l14), "line15": l15,

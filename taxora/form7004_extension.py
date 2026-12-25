@@ -19,6 +19,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 MONTHS_TO_DUE = {"1065": 3, "1120-S": 3, "1120": 4, "1041": 4}
@@ -37,11 +38,11 @@ def _weekday_roll(d):
 
 def due_dates(form, year_end):
     if form not in MONTHS_TO_DUE:
-        raise ValueError("Form 7004 supports forms 1065, 1120-S, 1120 and 1041 here.")
+        raise refuse('Form 7004', 'n/a', "Form 7004 supports forms 1065, 1120-S, 1120 and 1041 here.", "Form 7004 supports forms 1065, 1120-S, 1120 and 1041 here.")
     if year_end != date(year_end.year, year_end.month, monthrange(year_end.year, year_end.month)[1]):
-        raise ValueError("Form 7004 the tax year must end on the last day of a month.")
+        raise refuse('Form 7004', 'n/a', "Form 7004 the tax year must end on the last day of a month.", "Form 7004 the tax year must end on the last day of a month.")
     if form == "1120" and year_end.month == 6:
-        raise ValueError("Form 7004 the June 30 year end rule for Form 1120 is not built.")
+        raise refuse('Form 7004', 'n/a', "Form 7004 the June 30 year end rule for Form 1120 is not built.", "Form 7004 the June 30 year end rule for Form 1120 is not built.")
     first = date(year_end.year, year_end.month, 1)
     due = _weekday_roll(date(*_add_months(first, MONTHS_TO_DUE[form]).timetuple()[:2], 15))
     months = 5.5 if form == "1041" else 6
@@ -55,12 +56,12 @@ def due_dates(form, year_end):
 
 def request(*, form, year_end, tax_estimate="0", payments="0", foreign_or_books_outside_us=False, reviewed):
     if reviewed is not True:
-        raise ValueError("Form 7004 requires an explicitly reviewed input set.")
+        raise refuse('Form 7004', 'n/a', "Form 7004 requires an explicitly reviewed input set.", "Form 7004 requires an explicitly reviewed input set.")
     if foreign_or_books_outside_us:
-        raise ValueError("Form 7004 foreign corporation and books-outside-the-U.S. exceptions are not built.")
+        raise refuse('Form 7004', 'n/a', "Form 7004 foreign corporation and books-outside-the-U.S. exceptions are not built.", "Form 7004 foreign corporation and books-outside-the-U.S. exceptions are not built.")
     est, pay = money(str(tax_estimate)), money(str(payments))
     if est < 0 or pay < 0:
-        raise ValueError("Form 7004 amounts can't be negative.")
+        raise refuse('Form 7004', 'n/a', "Form 7004 amounts can't be negative.", "Form 7004 amounts can't be negative.")
     due, ext = due_dates(form, year_end)
     return {"form": form, "regular_due_date": due, "extended_due_date": ext, "line6": est, "line7": pay,
             "line8": max(ZERO, est - pay)}

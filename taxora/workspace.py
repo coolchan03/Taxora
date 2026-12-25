@@ -16,10 +16,11 @@ from pathlib import Path
 
 from taxora import backup as backup_mod
 from taxora import entry_grids, entry_states, form6765_section_g, form_library, form_screens, print_from_calc
-from taxora.diagnostics import Target, make
+from taxora.diagnostics import Target, make, refuse
 from taxora import encrypted_storage as enc
 from taxora.print_set import build_print_set
 from taxora.return_entry_screen import build_entry_screen
+from taxora.return_store_client import ReturnStoreClient, is_v2_file, open_v2_client, v2_summary
 from taxora.storage import ClientStore, InvalidStoreError
 
 SUPPORTED_YEAR = 2025
@@ -70,6 +71,14 @@ class Workspace:
                     rows.append({"path": str(path), "number": "", "code": "", "name": path.name, "entity": "",
                                  "years": [], "real_data": None, "encrypted": True})
                     continue
+                if is_v2_file(path):
+                    client, returns = v2_summary(path)
+                    years = sorted({item["tax_year"] for item in returns})
+                    rows.append({"path": str(path), "number": client["client_number"], "code": client["client_code"],
+                                 "name": client["display_name"], "entity": client["entity_type"], "years": years,
+                                 "real_data": not client["synthetic"], "encrypted": False, "storage": "v2",
+                                 "returns": returns})
+                    continue
                 with ClientStore(path) as s:
                     c = s.client
                     rows.append({"path": str(path), "number": c["client_number"], "code": c["client_code"], "name": c["display_name"],
@@ -81,10 +90,12 @@ class Workspace:
 
     def create_client(self, *, number, code, name, entity, real_data=False):
         if entity not in ENTITY_TYPES:
-            raise ValueError(f"Entity must be one of {ENTITY_TYPES}.")
+            raise refuse("Client file", "Return type", f"Entity must be one of {ENTITY_TYPES}.",
+                         "Choose a return type from the list.")
         path = self.folder / _filename(number)
         if path.exists():
-            raise ValueError(f"Client number {number!r} is already in use.")
+            raise refuse("Client file", "Client number", f"Client number {number!r} is already in use.",
+                         "Open the existing client or enter a different client number.")
         ClientStore.create(path, client_number=number, client_code=code, display_name=name, entity_type=entity,
                            synthetic=not real_data, acknowledge_unencrypted=bool(real_data)).close()
         if self.preparer:
@@ -92,21 +103,29 @@ class Workspace:
                 s.update_client(preparer=self.preparer)
         return str(path)
 
-    def open_client(self, path, password=None):
+    def open_client(self, path, password=None, *, return_id=None):
         """Open a client file; an encrypted one needs its password. Nothing is closed if the open fails.
 
-        The password is not kept by the workspace; the open encrypted store holds it in memory until it is closed.
+        A schema-v2 file opens one synthetic return for the workspace tax year; when the file has
+        more than one return for that year, pass return_id. The password is not kept by the
+        workspace; the open encrypted store holds it in memory until it is closed.
         """
         if enc.is_password_encrypted(path):
             if not password:
-                raise ValueError("This client file is encrypted; enter its password to open it.")
+                raise refuse("Client file", "Password", "This client file is encrypted; enter its password to open it.",
+                             "Type the client file password and open it again.")
             store = enc.EncryptedClientStore.open_with_password(path, password)
+        elif is_v2_file(path):
+            if password:
+                raise refuse("Client file", "Password", "Version 2 files are not encrypted; do not enter a password.",
+                             "Open the version 2 file without a password.")
+            store = open_v2_client(path, year=self.year, return_id=return_id)
         else:
             store = ClientStore(path)
         try:
             self.close()
         except BaseException:
-            if isinstance(store, ClientStore):
+            if store is not None and hasattr(store, "close"):
                 store.close()
             raise
         self.store = store
@@ -116,6 +135,80 @@ class Workspace:
     @property
     def encrypted(self):
         return isinstance(self.store, enc.EncryptedClientStore)
+
+    @property
+    def v2(self):
+        """True when the open client is one return instance in a schema-v2 file."""
+        return isinstance(self.store, ReturnStoreClient)
+
+    # ---- schema v2 (synthetic development data only) ----
+    def migrate_to_v2(self, destination):
+        """Make a separate verified schema-v2 copy of the open synthetic v1 client; the source stays unchanged.
+
+        Refused for encrypted clients, real-data clients, a client already in schema v2, unsaved
+        changes and an existing destination. No automatic cutover: open the candidate from Clients.
+        """
+        store = self._need_store()
+        if isinstance(store, ReturnStoreClient):
+            raise refuse("Client file", "Version 2", "This client is already a version 2 file.",
+                         "Make a version 2 copy from an open version 1 client.")
+        if self.encrypted:
+            raise refuse("Client file", "Version 2",
+                         "Schema version 2 is for synthetic development data only and is not encrypted; "
+                         "close this encrypted client and use an unencrypted synthetic client.",
+                         "Open an unencrypted synthetic client, then make the version 2 copy.")
+        if not store.client.get("synthetic"):
+            raise refuse("Client file", "Version 2",
+                         "Schema version 2 is for synthetic development data only; this client holds real data.",
+                         "Use a synthetic client for version 2; keep real clients in version 1.")
+        if self.dirty:
+            raise refuse("Client file", "Version 2",
+                         "Save or discard the unsaved changes before making a version 2 copy.",
+                         "Save the client, then make the version 2 copy again.")
+        if not store.list_years():
+            raise refuse("Client file", "Version 2",
+                         "This client has no saved draft yet; a version 2 copy would have no return to open.",
+                         "Save the client once, then make the version 2 copy.")
+        source = Path(store.path).resolve()
+        target = Path(destination).expanduser().resolve()
+        if target.suffix.lower() != ".taxora":
+            raise refuse("Client file", "Version 2", "Client files must use the .taxora extension.",
+                         "Choose a destination that ends in .taxora.")
+        if target == source:
+            raise refuse("Client file", "Version 2", "The version 2 copy must be a new file, not the open client.",
+                         "Choose a different file name.")
+        if target.exists():
+            raise refuse("Client file", "Version 2", f"{target.name} already exists; existing files are never replaced.",
+                         "Choose a new file name for the version 2 copy.")
+        from taxora.return_migration import assert_source_unchanged, migrate_v1
+        candidate = None
+        try:
+            candidate = migrate_v1(source, target)
+            check = assert_source_unchanged(candidate, source)
+            returns = candidate.list_returns()
+            summary = {
+                "destination": str(target),
+                "source": str(source),
+                "returns": [{"return_id": item["return_id"],
+                             "tax_year": item["identity"]["tax_year"],
+                             "revision": item["revision"]} for item in returns],
+                "source_unchanged": check["unchanged"],
+                "source_fingerprint": check["source_fingerprint"],
+                "checked_at": check["checked_at"],
+                "cutover": False,
+            }
+        except BaseException as exc:
+            if candidate is not None:
+                candidate.close()
+            target.unlink(missing_ok=True)
+            if isinstance(exc, ValueError):
+                raise refuse("Client file", "Version 2", f"Could not make the version 2 copy: {exc}",
+                             "Check that the client is a valid synthetic version 1 file and try again.") from None
+            raise
+        finally:
+            if candidate is not None:
+                candidate.close()
+        return summary
 
     def persist(self):
         """Write an open encrypted client to disk now (a plain client is already on disk)."""
@@ -129,10 +222,12 @@ class Workspace:
         """
         path = Path(path).resolve()
         if self.store is not None and Path(self.store.path) == path:
-            raise ValueError("Close this client before encrypting it.")
+            raise refuse("Client file", "Encryption", "Close this client before encrypting it.",
+                         "Open another client or close this one, then encrypt the file.")
         staged = path.with_name(path.stem + "-encrypted.taxora")
         if staged.exists():
-            raise ValueError(f"{staged.name} already exists; open or remove it first.")
+            raise refuse("Client file", "Encryption", f"{staged.name} already exists; open or remove it first.",
+                         "Open or remove the staged encrypted file, then encrypt the client again.")
         try:
             enc.migrate_to_encrypted(path, staged, password, remove_original=True)
         except BaseException:
@@ -145,7 +240,8 @@ class Workspace:
     def _closed_path(self, path):
         path = Path(path).resolve()
         if self.store is not None and Path(self.store.path) == path:
-            raise ValueError("Close this client before changing its password.")
+            raise refuse("Client file", "Password", "Close this client before changing its password.",
+                         "Open another client or close this one, then change the password.")
         return path
 
     def change_password(self, path, current_password, new_password):
@@ -163,13 +259,15 @@ class Workspace:
 
     def _need_store(self):
         if self.store is None:
-            raise ValueError("Open a client first.")
+            raise refuse("Clients", "Open client", "Open a client first.",
+                         "Open or create a client under Clients.")
         return self.store
 
     # ---- year and draft ----
     def set_year(self, year):
         if year != SUPPORTED_YEAR:
-            raise ValueError(f"Version 1.0 covers tax year {SUPPORTED_YEAR} only.")
+            raise refuse("Return", "Tax year", f"Version 1.0 covers tax year {SUPPORTED_YEAR} only.",
+                         f"Use tax year {SUPPORTED_YEAR}.")
         self.year = year
         if self.store is not None:
             self._load_year(year)
@@ -190,9 +288,11 @@ class Workspace:
     def set_value(self, form, name, text):
         self._need_store()
         if form not in form_screens.available_forms():
-            raise ValueError(f"{form} has no entry screen.")
+            raise refuse(str(form), "Form", f"{form} has no entry screen.",
+                         "Choose a form listed on the Forms screen.")
         if not name.startswith(f"{form}:p"):
-            raise ValueError(f"{name!r} is not a field of {form}.")
+            raise refuse(str(form), str(name), f"{name!r} is not a field of {form}.",
+                         "Use a field name of this form, such as 1040:p1:1a.")
         screens = self._draft["screens"].setdefault(form, {})
         text = (text or "").strip()
         if text:
@@ -255,11 +355,15 @@ class Workspace:
         import io
         from .form8949_print import sheets
         if reviewed is not True:
-            raise ValueError("Confirm that every Form 8949 row has been reviewed before importing.")
+            raise refuse("Form 8949", "Review",
+                         "Confirm that every Form 8949 row has been reviewed before importing.",
+                         "Review every row, then import with review confirmed.")
         reader = csv.DictReader(io.StringIO(text))
         need = ["box", "description", "acquired", "sold", "proceeds", "cost", "adjustment", "code"]
         if reader.fieldnames is None or [c.strip() for c in reader.fieldnames] != need:
-            raise ValueError("The CSV header must be exactly: " + ", ".join(need))
+            raise refuse("Form 8949", "CSV header",
+                         "The CSV header must be exactly: " + ", ".join(need),
+                         "Use the CSV columns box, description, acquired, sold, proceeds, cost, adjustment, code.")
         rows = [{**{k.strip(): (v or "").strip() for k, v in r.items()}, "reviewed": True} for r in reader]
         for r in rows:
             r["adjustment"] = r["adjustment"] or "0.00"
@@ -274,7 +378,8 @@ class Workspace:
         """
         self._need_store()
         if form not in form_screens.TITLES:
-            raise ValueError(f"Unknown form {form!r}.")
+            raise refuse(str(form), "Form", f"Unknown form {form!r}.",
+                         "Choose one of the forms that have a field map.")
         stored = [{f"{page}:{line}": text for (page, line), text in inst.items()} for inst in instances]
         bucket = self._draft.setdefault("instances", {})
         if stored:
@@ -289,7 +394,9 @@ class Workspace:
         Refused unless reviewed=True (the preparer has checked each partner's boxes). See taxora.k1_print for the boxes built and the refusals.
         """
         if reviewed is not True:
-            raise ValueError("Review every partner's K-1 amounts before loading them for printing.")
+            raise refuse("Schedule K-1 (Form 1065)", "Review",
+                         "Review every partner's K-1 amounts before loading them for printing.",
+                         "Review every partner's amounts, then load them with review confirmed.")
         from taxora.k1_print import k1_instances
         instances = k1_instances(result, partners, headers, item_l)
         self.set_print_instances("1065sk1", instances)
@@ -301,7 +408,9 @@ class Workspace:
         Refused unless reviewed=True. See taxora.k1_print.scorp_k1_instances for the boxes built and the refusals.
         """
         if reviewed is not True:
-            raise ValueError("Review every shareholder's K-1 amounts before loading them for printing.")
+            raise refuse("Schedule K-1 (Form 1120-S)", "Review",
+                         "Review every shareholder's K-1 amounts before loading them for printing.",
+                         "Review every shareholder's amounts, then load them with review confirmed.")
         from taxora.k1_print import scorp_k1_instances
         instances = scorp_k1_instances(result, shareholders, headers)
         self.set_print_instances("1120ssk", instances)
@@ -349,7 +458,8 @@ class Workspace:
         """Store one grid and put every grid's totals on the return again. Returns entry_grids.Result."""
         self._need_store()
         if not self.grids_available():
-            raise ValueError("These entry grids are for a 2025 Form 1040 client.")
+            raise refuse("Spreadsheet entry", "Return type", "These entry grids are for a 2025 Form 1040 client.",
+                         "Open a 2025 Form 1040 client to use the entry grids.")
         rows = entry_grids.clean_rows(key, rows)
         grids = dict(self._draft.get("grids", {}))
         if grids.get(key, []) != rows:
@@ -448,8 +558,9 @@ class Workspace:
         for (page, line), text in computed.items():
             typed = values.get((page, line))
             if typed is not None and typed != text:
-                raise ValueError(f"Form 6765 line {line} is typed as {typed} but Section G computes {text}. "
-                                 "Clear the typed line or correct the components.")
+                raise refuse("Form 6765", str(line),
+                             f"Form 6765 line {line} is typed as {typed} but Section G computes {text}.",
+                             "Clear the typed line or correct the components.")
         return {**values, **computed}
 
     def screen(self, form):
@@ -506,19 +617,26 @@ class Workspace:
             if sheets:
                 chosen[form] = sheets
         if not chosen:
-            raise ValueError("Nothing to print: no values are entered on the chosen forms.")
+            raise refuse("Print", "Forms", "Nothing to print: no values are entered on the chosen forms.",
+                         "Enter values on at least one form, then print again.")
         if primary not in chosen and all(f in form_screens.NICHE_TITLES for f in chosen):
             # A niche return (1041, 706, 990, 8840 ...) is filed on its own; its schedules print behind it.
             primary = next((f for f in chosen if f in STANDALONE_RETURNS), primary)
         if primary not in chosen:
-            raise ValueError(f"Enter values on the primary return ({form_screens.TITLES[primary]}) before printing.")
+            raise refuse("Print", "Primary return",
+                         f"Enter values on the primary return ({form_screens.TITLES[primary]}) before printing.",
+                         "Enter values on the primary return, then print again.")
         absent = [f for f in chosen if form_library.status(self.library_dir, self.year).get(f) not in (None, "ok")]
         if absent:
-            raise ValueError("The blank official PDF is missing or is a different revision for: " + ", ".join(sorted(absent)) +
-                             ". Open Settings and import or download the form library.")
+            raise refuse("Print", "Form library",
+                         "The blank official PDF is missing or is a different revision for: " + ", ".join(sorted(absent)) +
+                         ". Open Settings and import or download the form library.",
+                         "Open Settings and import or download the form library.")
         problems = self.diagnostics()
         if problems:
-            raise ValueError(f"Fix {len(problems)} entry problem(s) first; the first is {problems[0].text()}")
+            raise refuse("Print", "Entry problems",
+                         f"Fix {len(problems)} entry problem(s) first; the first is {problems[0].text()}",
+                         "Fix the listed entry problems, then print again.")
         pdf, manifest = build_print_set(primary, chosen, self.library_dir, copy=copy, year=self.year)
         if output is not None:
             Path(output).write_bytes(pdf)
@@ -531,22 +649,35 @@ class Workspace:
     def backup(self, destination):
         """Encrypted client: password backup under the client's password. Plain client: backup under the key file."""
         store = self._need_store()
+        if isinstance(store, ReturnStoreClient):
+            path = store.backup(destination)
+            manifest = {"format": "taxora-return-store-v2", "path": str(path), "bytes": Path(path).stat().st_size}
+            store.record_audit(store.client["preparer"] or self.preparer or "unknown", "backup", Path(destination).name)
+            return manifest
         if self.encrypted:
             manifest = store.backup_encrypted_with_password(destination)
         else:
             if self.backup_key is None:
-                raise ValueError("Set a backup key before making a backup.")
+                raise refuse("Backup", "Backup key", "Set a backup key before making a backup.",
+                             "Set a backup key in Settings, then make the backup.")
             manifest = backup_mod.backup_store(store, destination, self.backup_key)
         store.record_audit(store.client["preparer"] or self.preparer or "unknown", "backup", Path(destination).name)
         self.persist()
         return manifest
 
     def restore(self, archive, *, overwrite=False, password=None):
+        if is_v2_file(archive):
+            raise refuse("Backup", "Restore",
+                         "This is a version 2 client file, not a backup archive. Open a copy of it directly instead.",
+                         "Open the version 2 file from Clients, or import it into the workspace folder.")
         protected = enc.is_password_backup(archive)
         if protected and not password:
-            raise ValueError("This backup is encrypted with a password; enter it to restore.")
+            raise refuse("Backup", "Restore",
+                         "This backup is encrypted with a password; enter it to restore.",
+                         "Type the backup password, then restore again.")
         if not protected and self.backup_key is None:
-            raise ValueError("Set the backup key before restoring.")
+            raise refuse("Backup", "Backup key", "Set the backup key before restoring.",
+                         "Set the backup key that matches the backup, then restore again.")
         actor = self.preparer or "unknown"
         # restore into a new client file named from the archived client number
         staged = self.folder / ("restore-" + hashlib.sha256(Path(archive).read_bytes()).hexdigest()[:12] + ".taxora")
@@ -561,12 +692,75 @@ class Workspace:
         final = self.folder / _filename(number)
         if final.exists() and not overwrite:
             staged.unlink()
-            raise ValueError(f"Client {number!r} already exists; restore again with overwrite to replace it.")
+            raise refuse("Backup", "Restore",
+                         f"Client {number!r} already exists; restore again with overwrite to replace it.",
+                         "Restore again with overwrite, or remove the existing client file first.")
         if self.store is not None and Path(self.store.path) == final.resolve():
             staged.unlink()
-            raise ValueError(f"Client {number!r} is open; open another client or restart before replacing it.")
+            raise refuse("Backup", "Restore",
+                         f"Client {number!r} is open; open another client or restart before replacing it.",
+                         "Open another client, or restart Taxora, then restore again.")
         staged.replace(final)
         return str(final)
 
     def audit(self):
         return self._need_store().audit_entries()
+
+    # ---- saved revisions ----
+    def revisions(self):
+        """Saved draft revisions of the open client for this year, oldest first."""
+        self._need_store()
+        return [dict(row) for row in self.store.revision_history(self.year)]
+
+    def restore_revision(self, revision):
+        """Restore an older saved revision as a new revision. Earlier revisions stay in the file."""
+        self._need_store()
+        if self.dirty:
+            raise refuse("History", "Restore", "Save or discard the unsaved changes before restoring an older revision.",
+                         "Save the changes, then restore the revision again.")
+        try:
+            chosen = int(revision)
+            snap = self.store.restore_revision(self.year, chosen, expected_revision=self._revision)
+        except ValueError as exc:
+            raise refuse("History", str(revision), str(exc),
+                         "Choose a revision number from the saved revision list.") from None
+        self._revision = snap["revision"]
+        self._draft = dict(snap["data"])
+        self._draft.setdefault("screens", {})
+        self.dirty = False
+        self.persist()
+        return {"revision": snap["revision"], "restored_from": chosen}
+
+    # ---- prior-year opening record ----
+    def prior_year_opening(self):
+        """The kept prior-year opening record, or None. It is never posted to the return."""
+        self._need_store()
+        opening = self._draft.get("prior_year_opening")
+        return dict(opening) if isinstance(opening, dict) and opening else None
+
+    def import_prior_year(self, prior, *, replace=False):
+        """Validate a prior-year return package for the year before this one and keep it as an unposted opening record.
+
+        Only prior-year facts and explicit carryforward origins are kept; nothing is written to current-year amounts.
+        """
+        store = self._need_store()
+        from taxora.prior_year_rollover import roll_forward
+        if self._draft.get("prior_year_opening") and replace is not True:
+            raise refuse("Prior-year rollover", "Opening record",
+                         "A prior-year opening record is already kept for this client.",
+                         "Confirm replace to replace the existing opening record.")
+        try:
+            opening = roll_forward(prior, expected_client_id=store.client["client_number"],
+                                   expected_prior_year=self.year - 1)
+        except ValueError as exc:
+            raise refuse("Prior-year rollover", str(self.year - 1), str(exc),
+                         "Check that the prior-year return package belongs to this client and to the prior year, "
+                         "then import it again.") from None
+        self._draft["prior_year_opening"] = opening
+        self.dirty = True
+        self.save()
+        store.record_audit(store.client["preparer"] or self.preparer or "unknown", "prior_year_rollover",
+                           f"{opening['prior_tax_year']} to {opening['tax_year']} input digest "
+                           f"{opening['source']['input_digest'][:12]}")
+        self.persist()
+        return opening

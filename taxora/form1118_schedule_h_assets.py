@@ -8,6 +8,7 @@ from decimal import Decimal, ROUND_HALF_UP, localcontext
 
 from .money import money
 from .source_registry import require_verified
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 CATEGORIES = {"PAS", "GEN", "FB"}
@@ -34,22 +35,22 @@ def _amount(value, label):
     try:
         result = money(str(value))
     except (TypeError, ValueError):
-        raise ValueError(f"Schedule H {label} must be a dollar amount.") from None
+        raise refuse('Form 1118', 'n/a', f"Schedule H {label} must be a dollar amount.", f"Schedule H {label} must be a dollar amount.") from None
     if result < ZERO:
-        raise ValueError(f"Schedule H {label} cannot be negative.")
+        raise refuse('Form 1118', 'n/a', f"Schedule H {label} cannot be negative.", f"Schedule H {label} cannot be negative.")
     return result
 
 
 def _source(value, label):
     if (type(value) is not str or not value.strip() or value != value.strip()
             or len(value) > 160 or not value.isascii() or not value.isprintable()):
-        raise ValueError(f"Schedule H {label} needs a stable reviewed source ID.")
+        raise refuse('Form 1118', 'n/a', f"Schedule H {label} needs a stable reviewed source ID.", f"Schedule H {label} needs a stable reviewed source ID.")
 
 
 def _allocate(total, rows, basis, output):
     denominator = sum((row[basis] for row in rows), ZERO)
     if total and denominator <= ZERO:
-        raise ValueError(f"Schedule H cannot apportion {output} without positive assets.")
+        raise refuse('Form 1118', 'n/a', f"Schedule H cannot apportion {output} without positive assets.", f"Schedule H cannot apportion {output} without positive assets.")
     if not total:
         for row in rows:
             row[output] = ZERO
@@ -74,13 +75,13 @@ def compute(data):
     require_verified("i1118", 2025)
     if (type(data) is not dict or set(data) != ROOT_FIELDS
             or data["tax_year"] != 2025 or data["reviewed"] is not True):
-        raise ValueError("Review the complete 2025 Form 1118 Schedule H Part II input set.")
+        raise refuse('Form 1118', 'n/a', "Review the complete 2025 Form 1118 Schedule H Part II input set.", "Review the complete 2025 Form 1118 Schedule H Part II input set.")
     if (type(data["asset_value_method"]) is not str
             or data["asset_value_method"] not in {"tax_book", "alternative_tax_book"}):
-        raise ValueError("Schedule H must identify the tax book or alternative tax book asset method.")
+        raise refuse('Form 1118', 'n/a', "Schedule H must identify the tax book or alternative tax book asset method.", "Schedule H must identify the tax book or alternative tax book asset method.")
     _source(data["source_id"], "workpaper")
     if type(data["groups"]) is not list or not data["groups"]:
-        raise ValueError("Schedule H requires reviewed assets for each statutory and residual grouping.")
+        raise refuse('Form 1118', 'n/a', "Schedule H requires reviewed assets for each statutory and residual grouping.", "Schedule H requires reviewed assets for each statutory and residual grouping.")
 
     fields = ("nonfinancial_asset_total", "nonfinancial_related_party_assets",
               "nonfinancial_specific_assets", "nonfinancial_excluded_assets",
@@ -96,10 +97,10 @@ def compute(data):
     for item in data["groups"]:
         if (type(item) is not dict or set(item) != GROUP_FIELDS
                 or item["reviewed"] is not True):
-            raise ValueError("Every Schedule H grouping needs reviewed asset detail.")
+            raise refuse('Form 1118', 'n/a', "Every Schedule H grouping needs reviewed asset detail.", "Every Schedule H grouping needs reviewed asset detail.")
         code = item["code"]
         if type(code) is not str or code not in CATEGORIES | {"US"} or code in seen:
-            raise ValueError("Schedule H grouping code must be unique PAS, GEN, FB, or US residual.")
+            raise refuse('Form 1118', 'n/a', "Schedule H grouping code must be unique PAS, GEN, FB, or US residual.", "Schedule H grouping code must be unique PAS, GEN, FB, or US residual.")
         seen.add(code)
         _source(item["source_id"], f"{code} grouping")
         group = {"code": code, "source_id": item["source_id"]}
@@ -120,10 +121,10 @@ def compute(data):
                 group[f"assets_{kind}_{purpose}_245a"]
                 for kind in ("nonfinancial", "financial")
                 for purpose in ("related_party", "specific"))):
-            raise ValueError("Foreign branch grouping cannot include section 245A dividend assets.")
+            raise refuse('Form 1118', 'n/a', "Foreign branch grouping cannot include section 245A dividend assets.", "Foreign branch grouping cannot include section 245A dividend assets.")
         groups.append(group)
     if "US" not in seen:
-        raise ValueError("Schedule H must include the U.S. source residual grouping.")
+        raise refuse('Form 1118', 'n/a', "Schedule H must include the U.S. source residual grouping.", "Schedule H must include the U.S. source residual grouping.")
 
     for kind in ("nonfinancial", "financial"):
         denominator = (totals[f"{kind}_asset_total"]
@@ -131,22 +132,22 @@ def compute(data):
                        - totals[f"{kind}_specific_assets"]
                        - totals[f"{kind}_excluded_assets"])
         if denominator < ZERO:
-            raise ValueError(f"Schedule H {kind} assets excluded from apportionment exceed total assets.")
+            raise refuse('Form 1118', 'n/a', f"Schedule H {kind} assets excluded from apportionment exceed total assets.", f"Schedule H {kind} assets excluded from apportionment exceed total assets.")
         grouped = sum((group[f"assets_{kind}"] for group in groups), ZERO)
         if grouped != denominator:
-            raise ValueError(f"Schedule H {kind} grouping assets must reconcile to line 2 assets.")
+            raise refuse('Form 1118', '2', f"Schedule H {kind} grouping assets must reconcile to line 2 assets.", f"Schedule H {kind} grouping assets must reconcile to line 2 assets.")
 
         for purpose in ("related_party", "specific"):
             asset_total = totals[f"{kind}_{purpose}_assets"]
             group_asset_total = sum((group[f"assets_{kind}_{purpose}_{asset_type}"]
                                      for group in groups for asset_type in ("245a", "other")), ZERO)
             if group_asset_total != asset_total:
-                raise ValueError(f"Schedule H {kind} {purpose.replace('_', ' ')} assets must reconcile to line 1.")
+                raise refuse('Form 1118', '1', f"Schedule H {kind} {purpose.replace('_', ' ')} assets must reconcile to line 1.", f"Schedule H {kind} {purpose.replace('_', ' ')} assets must reconcile to line 1.")
             expense = totals[f"interest_{kind}_{purpose}"]
             if purpose == "specific" and expense:
-                raise ValueError("Schedule H line 1c interest needs its direct-income allocation workpaper.")
+                raise refuse('Form 1118', '1c', "Schedule H line 1c interest needs its direct-income allocation workpaper.", "Schedule H line 1c interest needs its direct-income allocation workpaper.")
             if expense and asset_total <= ZERO:
-                raise ValueError(f"Schedule H cannot allocate {kind} {purpose.replace('_', ' ')} interest without assets.")
+                raise refuse('Form 1118', 'n/a', f"Schedule H cannot allocate {kind} {purpose.replace('_', ' ')} interest without assets.", f"Schedule H cannot allocate {kind} {purpose.replace('_', ' ')} interest without assets.")
             if purpose == "related_party":
                 cells = [{"group": group, "asset_type": asset_type,
                           "basis": group[f"assets_{kind}_{purpose}_{asset_type}"]}
@@ -159,9 +160,9 @@ def compute(data):
                              - totals[f"interest_{kind}_related_party"]
                              - totals[f"interest_{kind}_specific"])
         if fungible_interest < ZERO:
-            raise ValueError(f"Schedule H {kind} line 1b and 1c interest cannot exceed line 1a interest.")
+            raise refuse('Form 1118', '1b', f"Schedule H {kind} line 1b and 1c interest cannot exceed line 1a interest.", f"Schedule H {kind} line 1b and 1c interest cannot exceed line 1a interest.")
         if fungible_interest and denominator <= ZERO:
-            raise ValueError(f"Schedule H cannot apportion {kind} interest without positive assets.")
+            raise refuse('Form 1118', 'n/a', f"Schedule H cannot apportion {kind} interest without positive assets.", f"Schedule H cannot apportion {kind} interest without positive assets.")
 
         cells = []
         for group in groups:

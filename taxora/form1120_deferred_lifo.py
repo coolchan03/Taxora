@@ -14,6 +14,7 @@ references/ (missing: f8621 / i8621 2025).
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from .diagnostics import refuse
 
 CENT = Decimal("0.01")
 RATE = Decimal("0.21")
@@ -30,12 +31,12 @@ def deferred_lifo_recapture(*, taxable_income_with_recapture, taxable_income_wit
                     ("taxable income without LIFO recapture", taxable_income_without_recapture),
                     ("LIFO recapture amount", lifo_recapture_amount)):
         if v is None:
-            raise ValueError(f"Missing Form 1120 line 11c input: {name}.")
+            raise refuse('Form 1120', '11c', f"Missing Form 1120 line 11c input: {name}.", f"Missing Form 1120 line 11c input: {name}.")
     with_ti = money(str(taxable_income_with_recapture) if isinstance(taxable_income_with_recapture, Decimal) else taxable_income_with_recapture)
     without_ti = money(str(taxable_income_without_recapture) if isinstance(taxable_income_without_recapture, Decimal) else taxable_income_without_recapture)
     recapture = money(str(lifo_recapture_amount) if isinstance(lifo_recapture_amount, Decimal) else lifo_recapture_amount)
     if recapture < 0:
-        raise ValueError("LIFO recapture amount cannot be negative.")
+        raise refuse('Form 1120', 'n/a', "LIFO recapture amount cannot be negative.", "LIFO recapture amount cannot be negative.")
     step1 = _tax(with_ti)
     step2 = _tax(without_ti)
     step3 = step1 - step2

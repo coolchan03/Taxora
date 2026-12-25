@@ -19,6 +19,7 @@ from taxora.state_la import STANDARD_DEDUCTION
 from taxora.state_la_credits import (louisiana_credit_for_taxes_paid_to_other_states, nonrefundable_childcare_school_readiness,
                                      refundable_childcare_school_readiness)
 from taxora.state_la_it540_lines23_40 import it540_lines_23_to_47, use_tax_worksheet
+from .diagnostics import refuse
 
 FEDERAL_STANDARD = {1: 15750, 3: 15750, 2: 31500, 5: 31500, 4: 23625}
 EXEMPT_B = {f"{n:02d}E" for n in (1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 27, 28, 29, 32, 49)}
@@ -76,7 +77,7 @@ def _coded_rows(form, first, entered, allowed, unique=False):
         code = str(row.get("code", "")).strip().upper()
         code = code.zfill(3) if code.endswith("E") else code
         if code not in allowed or unique and code in seen:
-            raise ValueError(f"{form} line {i}: code {code or '(blank)'} is not printed on the schedule or is entered twice.")
+            raise refuse('State LA It540', 'see message', f"{form} line {i}: code {code or '(blank)'} is not printed on the schedule or is entered twice.", f"{form} line {i}: code {code or '(blank)'} is not printed on the schedule or is entered twice.")
         seen.add(code)
         out[str(i)] = (code, _n(form, f"line {i}", row.get("amount")))
     return out
@@ -107,7 +108,7 @@ def _return(form, l, first, status, agi, *, child_care, schedule_c, schedule_f, 
     expenses = [care[k] for k in ("expense1", "expense2", "expense3") if care.get(k)]
     if expenses:
         if agi > 25000:
-            raise ValueError(f"{form}: the refundable child care credit needs federal AGI of $25,000 or less.")
+            raise refuse('State LA It540', 'n/a', f"{form}: the refundable child care credit needs federal AGI of $25,000 or less.", f"{form}: the refundable child care credit needs federal AGI of $25,000 or less.")
         w = refundable_childcare_school_readiness(
             federal_agi=int(max(ZERO, agi)), joint_return=status == 2, taxpayer_earned_income=care.get("earned", "0") or "0",
             spouse_earned_income=care.get("spouse_earned", "0") or "0", expenses_by_dependent=expenses, qualified_star_counts=_stars(care),
@@ -131,7 +132,7 @@ def _return(form, l, first, status, agi, *, child_care, schedule_c, schedule_f, 
     j, nonref = {}, [care.get(k) for k in ("federal_credit", "prior_child", "prior_school")]
     if any(nonref) and not expenses:
         if agi <= 25000:
-            raise ValueError(f"{form}: the nonrefundable child care credit needs federal AGI above $25,000.")
+            raise refuse('State LA It540', 'n/a', f"{form}: the nonrefundable child care credit needs federal AGI above $25,000.", f"{form}: the nonrefundable child care credit needs federal AGI above $25,000.")
         credit, prior_child, prior_school = (_n(form, "child care credit", v) for v in nonref)
         claimed = left > 0 and (credit > 0 or prior_child > 0) or credit > 0
         w = nonrefundable_childcare_school_readiness(
@@ -151,14 +152,14 @@ def _return(form, l, first, status, agi, *, child_care, schedule_c, schedule_f, 
     i["6"] = i_total = _put(_coded_rows(form + " Schedule I", 1, schedule_i, CODES_I), i)
     unknown = sorted(set(donations or {}) - set(FUNDS))
     if unknown:
-        raise ValueError(f"{form} donation schedule has no line {unknown[0]}.")
+        raise refuse('State LA It540', 'see message', f"{form} donation schedule has no line {unknown[0]}.", f"{form} donation schedule has no line {unknown[0]}.")
     d = {k: _n(form, "donation line " + k, (donations or {}).get(k, {}).get("amount")) for k in FUNDS}
     d["14"] = sum(d.values(), ZERO)
     pay = {k: _n(form, k, (payments or {}).get(k)) for k in ("withholding", "carried_from_2024", "composite", "estimated", "extension")}
     due = {k: _n(form, k, (amounts_due or {}).get(k)) for k in
            ("underpayment_penalty", "credit_to_2026", "military", "coastal", "food_bank", "interest", "late_filing", "late_payment")}
     if pay["composite"] and not b:
-        raise ValueError(f"{form} has no composite partnership payment line.")
+        raise refuse('State LA It540', 'n/a', f"{form} has no composite partnership payment line.", f"{form} has no composite partnership payment line.")
     use, fee = whole(use_tax_worksheet(taxable_purchases=_n(form, "use tax purchases", use_tax_purchases), reviewed=True)), _n(form, "road usage fee", road_usage_fee)
     paid = l[str(m + 3)] + i_total + sum(pay.values(), ZERO)
     over = paid > l[str(m + 5)] + use + fee
@@ -183,7 +184,7 @@ def _return(form, l, first, status, agi, *, child_care, schedule_c, schedule_f, 
 def _itemized(form, l, line, status, federal_itemized, federal_medical):
     l[line + "a"], l[line + "b"] = _n(form, "federal itemized deductions", federal_itemized), _n(form, "medical deduction", federal_medical)
     if l[line + "b"] > l[line + "a"]:
-        raise ValueError(f"{form}: the medical deduction is part of the federal itemized deductions, so it cannot be larger.")
+        raise refuse('State LA It540', 'n/a', f"{form}: the medical deduction is part of the federal itemized deductions, so it cannot be larger.", f"{form}: the medical deduction is part of the federal itemized deductions, so it cannot be larger.")
     l[line + "c"] = Decimal(FEDERAL_STANDARD[status]) if l[line + "a"] else ZERO
     l[line + "d"] = max(ZERO, l[line + "b"] - l[line + "c"])
     return l[line + "d"]
@@ -192,9 +193,9 @@ def _itemized(form, l, line, status, federal_itemized, federal_medical):
 def _check(form, filing_status, reviewed):
     require_state_package("LA")
     if not reviewed:
-        raise ValueError(f"{form} input must be reviewed.")
+        raise refuse('State LA It540', 'n/a', f"{form} input must be reviewed.", f"{form} input must be reviewed.")
     if filing_status not in STANDARD_DEDUCTION:
-        raise ValueError(f"{form} filing status must be 1 through 5.")
+        raise refuse('State LA It540', 'n/a', f"{form} filing status must be 1 through 5.", f"{form} filing status must be 1 through 5.")
 
 
 def compute_it540(*, filing_status, federal_agi="0", addbacks=None, exempt_income=None, federal_itemized="0", federal_medical="0", other_states=None,
@@ -207,13 +208,13 @@ def compute_it540(*, filing_status, federal_agi="0", addbacks=None, exempt_incom
     agi = signed(federal_agi)
     unknown = sorted(set(addbacks or {}) - set(ADDBACKS))
     if unknown:
-        raise ValueError(f"{form} Schedule E has no add-back line {unknown[0]}.")
+        raise refuse('State LA It540', 'see message', f"{form} Schedule E has no add-back line {unknown[0]}.", f"{form} Schedule E has no add-back line {unknown[0]}.")
     e = {"1": abs(agi), **{k: _n(form, "Schedule E line " + k, (addbacks or {}).get(k, {}).get("amount")) for k in ADDBACKS}}
     e["3"] = agi + sum((e[k] for k in ADDBACKS), ZERO)
     exempt = _coded_rows(form + " Schedule E", 1, exempt_income, EXEMPT, unique=True)
     e["4h"] = _put({"4" + "abcdefg"[int(k) - 1]: v for k, v in exempt.items()}, e)
     if e["4h"] > max(ZERO, agi):
-        raise ValueError(f"{form} Schedule E: exempt income must be included in federal AGI.")
+        raise refuse('State LA It540', 'n/a', f"{form} Schedule E: exempt income must be included in federal AGI.", f"{form} Schedule E: exempt income must be included in federal AGI.")
     e["5"] = max(ZERO, e["3"] - e["4h"])
     l = {"7": e["5"], "8": Decimal(STANDARD_DEDUCTION[filing_status])}
     l["10"] = max(ZERO, l["7"] - l["8"] - _itemized(form, l, "9", filing_status, federal_itemized, federal_medical))
@@ -240,13 +241,13 @@ def compute_it540b(*, filing_status, npr=None, addbacks=None, exempt_income=None
     _check(form, filing_status, reviewed)
     unknown = sorted(set(npr or {}) - set(NPR)) + sorted(set(addbacks or {}) - set(ADDBACKS))
     if unknown:
-        raise ValueError(f"{form} NPR worksheet has no entry line {unknown[0]}.")
+        raise refuse('State LA It540', 'see message', f"{form} NPR worksheet has no entry line {unknown[0]}.", f"{form} NPR worksheet has no entry line {unknown[0]}.")
     w = {}
     for side in ("federal", "louisiana"):
         for k in NPR:
             w[f"{k}_{side}"] = signed((npr or {}).get(k, {}).get(side) or "0")
     if w["8_louisiana"]:
-        raise ValueError(f"{form}: Louisiana does not tax social security, so NPR line 8 has no Louisiana amount.")
+        raise refuse('State LA It540', '8', f"{form}: Louisiana does not tax social security, so NPR line 8 has no Louisiana amount.", f"{form}: Louisiana does not tax social security, so NPR line 8 has no Louisiana amount.")
     del w["8_louisiana"]
     for side in ("federal", "louisiana"):
         w["10_" + side] = sum((w.get(f"{k}_{side}", ZERO) for k in NPR if k != "11"), ZERO)
@@ -256,10 +257,10 @@ def compute_it540b(*, filing_status, npr=None, addbacks=None, exempt_income=None
     w["18"] = w["12_louisiana"] + sum((w[k] for k in ("13", "14", "15", "16", "17")), ZERO)
     exempt = _coded_rows(form + " NPR line 19", 1, exempt_income, EXEMPT_B, unique=True)
     if len(exempt) > 6:
-        raise ValueError(f"{form}: the NPR worksheet has six exempt income lines.")
+        raise refuse('State LA It540', 'n/a', f"{form}: the NPR worksheet has six exempt income lines.", f"{form}: the NPR worksheet has six exempt income lines.")
     w["20"] = _put({"19" + "abcdef"[int(k) - 1]: v for k, v in exempt.items()}, w)
     if w["20"] > max(ZERO, w["12_louisiana"]):
-        raise ValueError(f"{form}: exempt income must be included in the Louisiana column of NPR line 12.")
+        raise refuse('State LA It540', '12', f"{form}: exempt income must be included in the Louisiana column of NPR line 12.", f"{form}: exempt income must be included in the Louisiana column of NPR line 12.")
     w["21"] = max(ZERO, w["18"] - w["20"])
     l = {"7": max(ZERO, w["12_federal"]), "8": w["21"], "10": Decimal(STANDARD_DEDUCTION[filing_status])}
     ratio = Decimal(1) if l["8"] >= l["7"] else (l["8"] / l["7"]).quantize(Decimal("0.0001"), ROUND_DOWN)

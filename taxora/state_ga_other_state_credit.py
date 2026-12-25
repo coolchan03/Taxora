@@ -24,6 +24,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 RATE = Decimal("0.0519")
@@ -32,7 +33,7 @@ RATE = Decimal("0.0519")
 def _a(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Georgia other state tax credit {label} cannot be negative.")
+        raise refuse('State GA Other State Credit', 'n/a', f"Georgia other state tax credit {label} cannot be negative.", f"Georgia other state tax credit {label} cannot be negative.")
     return m
 
 
@@ -44,9 +45,9 @@ def _tax(taxable):
 
 def _ratio(other_income, georgia_agi):
     if georgia_agi <= 0:
-        raise ValueError("Georgia other state tax credit line 2 Georgia AGI must be more than zero.")
+        raise refuse('State GA Other State Credit', '2', "Georgia other state tax credit line 2 Georgia AGI must be more than zero.", "Georgia other state tax credit line 2 Georgia AGI must be more than zero.")
     if other_income > georgia_agi:
-        raise ValueError("Georgia other state tax credit line 1 other-state income cannot exceed the Georgia AGI on line 2.")
+        raise refuse('State GA Other State Credit', '1', "Georgia other state tax credit line 1 other-state income cannot exceed the Georgia AGI on line 2.", "Georgia other state tax credit line 1 other-state income cannot exceed the Georgia AGI on line 2.")
     return other_income / georgia_agi
 
 
@@ -54,7 +55,7 @@ def full_year_credit(*, other_state_income, georgia_agi, georgia_deductions, geo
                      other_state_tax, reviewed=False):
     require_state_package("GA")
     if reviewed is not True:
-        raise ValueError("Georgia other state tax credit requires an explicitly reviewed input set.")
+        raise refuse('State GA Other State Credit', 'n/a', "Georgia other state tax credit requires an explicitly reviewed input set.", "Georgia other state tax credit requires an explicitly reviewed input set.")
     l1 = _a("line 1 other-state AGI", other_state_income)
     l2 = _a("line 2 Georgia AGI", georgia_agi)
     ratio = _ratio(l1, l2)
@@ -63,7 +64,7 @@ def full_year_credit(*, other_state_income, georgia_agi, georgia_deductions, geo
     l6 = l4 + l5
     l7 = l6 * ratio
     if l7 > l1:
-        raise ValueError("Georgia other state tax credit line 7 cannot exceed line 1 other-state AGI.")
+        raise refuse('State GA Other State Credit', '7', "Georgia other state tax credit line 7 cannot exceed line 1 other-state AGI.", "Georgia other state tax credit line 7 cannot exceed line 1 other-state AGI.")
     l8 = l1 - l7
     l9 = _tax(l8)
     l10 = _a("line 10 other-state tax", other_state_tax)
@@ -76,14 +77,14 @@ def part_year_credit(*, other_state_income_resident, georgia_agi, schedule3_rati
                      other_state_tax, reviewed=False):
     require_state_package("GA")
     if reviewed is not True:
-        raise ValueError("Georgia other state tax credit requires an explicitly reviewed input set.")
+        raise refuse('State GA Other State Credit', 'n/a', "Georgia other state tax credit requires an explicitly reviewed input set.", "Georgia other state tax credit requires an explicitly reviewed input set.")
     l1 = _a("line 1 income earned in other states while a resident", other_state_income_resident)
     l2 = _a("line 2 Georgia AGI", georgia_agi)
     ratio = _ratio(l1, l2)
     l4 = _a("line 4 prorated Georgia deductions and dependent exemption", schedule3_ratio_deduction)
     l5 = l4 * ratio
     if l5 > l1:
-        raise ValueError("Georgia other state tax credit line 5 cannot exceed line 1 income.")
+        raise refuse('State GA Other State Credit', '5', "Georgia other state tax credit line 5 cannot exceed line 1 income.", "Georgia other state tax credit line 5 cannot exceed line 1 income.")
     l6 = l1 - l5
     l7 = _tax(l6)
     l8 = _a("line 8 other-state tax on income taxed by Georgia", other_state_tax)

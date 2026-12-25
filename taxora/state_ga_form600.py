@@ -23,6 +23,7 @@ from taxora._state_lines import form_lines
 from taxora.entry_state_tables import record
 from taxora.release_scope import require_state_package
 from taxora.state_ga_net_worth_tax import tax_per_scale
+from .diagnostics import refuse
 
 RATE = Decimal("0.0519")
 ZERO = Decimal(0)
@@ -40,14 +41,14 @@ ENTRY_TABLES = {
 
 def _whole(label, value):
     if isinstance(value, bool) or not isinstance(value, (int, str)) or not _WHOLE.fullmatch(str(value)):
-        raise ValueError(f"Georgia Form 600 {label} must be a whole-dollar amount (an integer or digit string).")
+        raise refuse('State GA Form600', 'n/a', f"Georgia Form 600 {label} must be a whole-dollar amount (an integer or digit string).", f"Georgia Form 600 {label} must be a whole-dollar amount (an integer or digit string).")
     return Decimal(str(value))
 
 
 def _pos(label, value):
     v = _whole(label, value)
     if v < 0:
-        raise ValueError(f"Georgia Form 600 {label} cannot be negative.")
+        raise refuse('State GA Form600', 'n/a', f"Georgia Form 600 {label} cannot be negative.", f"Georgia Form 600 {label} cannot be negative.")
     return v
 
 
@@ -58,14 +59,14 @@ def _r(v):
 def _lines(label, entered, allowed):
     unknown = sorted(set(entered or {}) - set(allowed))
     if unknown:
-        raise ValueError(f"Georgia Form 600 {label} has no enterable line {', '.join(unknown)}.")
+        raise refuse('State GA Form600', 'see message', f"Georgia Form 600 {label} has no enterable line {', '.join(unknown)}.", f"Georgia Form 600 {label} has no enterable line {', '.join(unknown)}.")
     return {k: _whole(f"{label} line {k}", (entered or {}).get(k, 0)) for k in allowed}
 
 
 def _ratio(label, within, everywhere):
     a, b = _pos(f"{label} within Georgia", within), _pos(f"{label} everywhere", everywhere)
     if b == 0 or a > b:
-        raise ValueError(f"Georgia Form 600 {label} needs a nonzero everywhere total not below the Georgia amount.")
+        raise refuse('State GA Form600', 'n/a', f"Georgia Form 600 {label} needs a nonzero everywhere total not below the Georgia amount.", f"Georgia Form 600 {label} needs a nonzero everywhere total not below the Georgia amount.")
     return (a / b).quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)
 
 
@@ -76,14 +77,14 @@ def _net_worth(capital_stock, paid_in_surplus, retained_earnings, foreign, prope
     if foreign:
         keys = {"property_georgia", "property_everywhere", "receipts_georgia", "receipts_everywhere"}
         if set(property_receipts or {}) != keys:
-            raise ValueError("Georgia Form 600 Schedule 8 needs property and gross receipts, Georgia and everywhere.")
+            raise refuse('State GA Form600', 'n/a', "Georgia Form 600 Schedule 8 needs property and gross receipts, Georgia and everywhere.", "Georgia Form 600 Schedule 8 needs property and gross receipts, Georgia and everywhere.")
         e = {k: _pos(f"Schedule 8 {k}", v) for k, v in property_receipts.items()}
         r = {"1a": e["property_georgia"], "1b": e["property_everywhere"], "2a": e["receipts_georgia"], "2b": e["receipts_everywhere"]}
         r["3a"], r["3b"] = r["1a"] + r["2a"], r["1b"] + r["2b"]
         s["5"] = r["4"] = _ratio("Schedule 8", int(r["3a"]), int(r["3b"]))
     else:
         if property_receipts:
-            raise ValueError("Georgia Form 600 Schedule 8 is for foreign corporations only.")
+            raise refuse('State GA Form600', 'n/a', "Georgia Form 600 Schedule 8 is for foreign corporations only.", "Georgia Form 600 Schedule 8 is for foreign corporations only.")
         s["5"] = Decimal(1)
     s["6"] = _r(s["4"] * s["5"])
     s["7"] = tax_per_scale(int(s["6"]))
@@ -97,13 +98,14 @@ def _tax_due(income_tax, net_worth_tax, paid_a, paid_b, credits, withheld_a, wit
     b = {"1": net_worth_tax, "2": _pos("line 2, net worth tax", paid_b), "3": ZERO, "4": _pos("line 4, net worth tax", withheld_b),
          "5": _pos("line 5, net worth tax", refundable_b)}
     if a["3"] > a["1"]:
-        raise ValueError("Georgia Form 600 Schedule 3 line 3 credits cannot exceed the line 1A income tax.")
+        raise refuse('State GA Form600', '3', "Georgia Form 600 Schedule 3 line 3 credits cannot exceed the line 1A income tax.", "Georgia Form 600 Schedule 3 line 3 credits cannot exceed the line 1A income tax.")
     for col in (a, b):
         net = col["1"] - col["2"] - col["3"] - col["4"] - col["5"]
         col["6"], col["7"] = max(ZERO, net), max(ZERO, -net)
     c = {k: a[k] + b[k] for k in a}
     if c["6"] and c["7"]:
-        raise ValueError("Georgia Form 600 Schedule 3 has a balance due in one column and an overpayment in the other; "
+        raise refuse('State GA Form600', 'n/a', "Georgia Form 600 Schedule 3 has a balance due in one column and an overpayment in the other; "
+                         "move the payment to the other column.", "Georgia Form 600 Schedule 3 has a balance due in one column and an overpayment in the other; "
                          "move the payment to the other column.")
     out = {f"{k}{name}": v for name, col in (("a", a), ("b", b), ("c", c)) for k, v in col.items()}
     out.update({"8c": _pos("line 8", interest), "9c": _pos("line 9", estimated), "10c": _pos("line 10", other)})
@@ -111,16 +113,16 @@ def _tax_due(income_tax, net_worth_tax, paid_a, paid_b, credits, withheld_a, wit
     out["11"], out["12credit"] = max(ZERO, net), _pos("line 12 credit", credited)
     out["12"] = max(ZERO, -net) - out["12credit"]
     if out["12"] < 0:
-        raise ValueError("Georgia Form 600 line 12: the amount credited to 2026 cannot be more than the overpayment.")
+        raise refuse('State GA Form600', '12', "Georgia Form 600 line 12: the amount credited to 2026 cannot be more than the overpayment.", "Georgia Form 600 line 12: the amount credited to 2026 cannot be more than the overpayment.")
     return out
 
 
 def nol_schedule9(*, current_income, pre_2018_available=0, post_2017_available=0, farm_or_insurance_loss=False, reviewed=False):
     require_state_package("GA")
     if not reviewed:
-        raise ValueError("Georgia Form 600 Schedule 9 input must be reviewed.")
+        raise refuse('State GA Form600', 'n/a', "Georgia Form 600 Schedule 9 input must be reviewed.", "Georgia Form 600 Schedule 9 input must be reviewed.")
     if farm_or_insurance_loss:
-        raise ValueError("Georgia Form 600 Schedule 9 farm and insurance company losses are not supported.")
+        raise refuse('State GA Form600', 'n/a', "Georgia Form 600 Schedule 9 farm and insurance company losses are not supported.", "Georgia Form 600 Schedule 9 farm and insurance company losses are not supported.")
     income = _whole("Schedule 9 line 2", current_income)
     pre = _pos("Schedule 9 pre-2018 loss", pre_2018_available)
     post = _pos("Schedule 9 post-2017 loss", post_2017_available)
@@ -140,9 +142,9 @@ def compute_600(*, federal_taxable_income, schedule4=None, schedule5=None, pre_2
                 interest_due=0, estimated_penalty=0, other_penalty=0, credit_to_2026=0, consolidated=False, reviewed=False):
     require_state_package("GA")
     if not reviewed:
-        raise ValueError("Georgia Form 600 input must be reviewed.")
+        raise refuse('State GA Form600', 'n/a', "Georgia Form 600 input must be reviewed.", "Georgia Form 600 input must be reviewed.")
     if consolidated:
-        raise ValueError("Georgia Form 600 consolidated returns (Schedule 12) are not supported.")
+        raise refuse('State GA Form600', 'n/a', "Georgia Form 600 consolidated returns (Schedule 12) are not supported.", "Georgia Form 600 consolidated returns (Schedule 12) are not supported.")
     s4 = _lines("Schedule 4", schedule4, SCHEDULE4)
     s4["9"] = sum(s4.values(), ZERO)
     s5 = _lines("Schedule 5", schedule5, SCHEDULE5)
@@ -154,7 +156,7 @@ def compute_600(*, federal_taxable_income, schedule4=None, schedule5=None, pre_2
     s7 = None
     if apportioned:
         if gross_receipts_georgia is None or gross_receipts_everywhere is None:
-            raise ValueError("Georgia Form 600 Schedule 6 needs both the Georgia and everywhere gross receipts.")
+            raise refuse('State GA Form600', 'n/a', "Georgia Form 600 Schedule 6 needs both the Georgia and everywhere gross receipts.", "Georgia Form 600 Schedule 6 needs both the Georgia and everywhere gross receipts.")
         ratio = _ratio("Schedule 6", gross_receipts_georgia, gross_receipts_everywhere)
         s7 = {"1": s1["5"], "2": _whole("Schedule 7 line 2", allocated_everywhere), "4": ratio,
               "6": _whole("Schedule 7 line 6", allocated_to_georgia)}
@@ -164,7 +166,7 @@ def compute_600(*, federal_taxable_income, schedule4=None, schedule5=None, pre_2
         nol_base = s7["7"]
     else:
         if _whole("Schedule 7 line 2", allocated_everywhere) or _whole("Schedule 7 line 6", allocated_to_georgia):
-            raise ValueError("Georgia Form 600 Schedule 7 allocations need the Schedule 6 gross receipts.")
+            raise refuse('State GA Form600', 'n/a', "Georgia Form 600 Schedule 7 allocations need the Schedule 6 gross receipts.", "Georgia Form 600 Schedule 7 allocations need the Schedule 6 gross receipts.")
         nol_base = s1["5"]
     s9 = nol_schedule9(current_income=int(nol_base), pre_2018_available=pre_2018_nol, post_2017_available=post_2017_nol,
                        farm_or_insurance_loss=farm_or_insurance_loss, reviewed=True)
@@ -178,7 +180,7 @@ def compute_600(*, federal_taxable_income, schedule4=None, schedule5=None, pre_2
         s1["7"] = s7["9"]
     s1["8"] = _pos("Schedule 1 line 8", passive_capital_loss_deduction)
     if s1["8"] > max(ZERO, s1["7"]):
-        raise ValueError("Georgia Form 600 Schedule 1 line 8 cannot exceed a positive line 7.")
+        raise refuse('State GA Form600', '8', "Georgia Form 600 Schedule 1 line 8 cannot exceed a positive line 7.", "Georgia Form 600 Schedule 1 line 8 cannot exceed a positive line 7.")
     s1["9"] = s1["7"] - s1["8"]
     s1["10"] = _r(max(ZERO, s1["9"]) * RATE)
 

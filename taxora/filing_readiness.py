@@ -16,7 +16,8 @@ from copy import deepcopy
 from hashlib import sha256
 import json
 
-from taxora.diagnostics import Diagnostic, DiagnosticError, Target, make
+from taxora.diagnostics import Diagnostic, DiagnosticError, Target, make, refuse
+from taxora.filing_state import filing_state_for_report
 
 SCHEMA = "taxora/filing-readiness/1"
 SEVERITIES = ("blocker", "warning", "info")
@@ -41,7 +42,8 @@ def _nonempty_text(value):
 
 def _text(value, field):
     if not _nonempty_text(value):
-        raise ValueError(f"{field} must be a non-empty string.")
+        raise refuse("Filing readiness", field, f"{field} must be a non-empty string.",
+                     f"Enter a non-empty {field.replace('_', ' ')} and run the readiness check again.")
     return value.strip()
 
 
@@ -78,9 +80,13 @@ def _coerce_diagnostic(item, *, default_form="Return", default_line="review"):
         message = item.get("message")
         fix = item.get("fix")
         if not _nonempty_text(message):
-            raise ValueError("A diagnostic object needs a non-empty message.")
+            raise refuse("Filing readiness", "diagnostic",
+                         "A diagnostic object needs a non-empty message.",
+                         "Add a message that names the issue.")
         if not _nonempty_text(fix):
-            raise ValueError("A diagnostic object needs a non-empty fix.")
+            raise refuse("Filing readiness", "diagnostic",
+                         "A diagnostic object needs a non-empty fix.",
+                         "Add a fix that says how to clear the issue.")
         return make(severity, form, line, message, fix,
                     _normalize_target(item.get("target")))
     if isinstance(item, BaseException):
@@ -91,7 +97,9 @@ def _coerce_diagnostic(item, *, default_form="Return", default_line="review"):
         text = " ".join(str(item).split())
         return make("blocker", default_form, default_line, text,
                     "Resolve this open item, then recalculate.")
-    raise ValueError("A diagnostic item must name an issue and a fix.")
+    raise refuse("Filing readiness", "diagnostic",
+                 "A diagnostic item must name an issue and a fix.",
+                 "Use a Diagnostic, a mapping with message and fix, or non-empty text.")
 
 
 def _as_diagnostics(values, *, default_form):
@@ -101,7 +109,9 @@ def _as_diagnostics(values, *, default_form):
         return [_coerce_diagnostic(values, default_form=default_form)]
     if isinstance(values, (list, tuple)):
         return [_coerce_diagnostic(item, default_form=default_form) for item in values]
-    raise ValueError("Diagnostics must be a list of Diagnostic objects or plain text items.")
+    raise refuse("Filing readiness", "diagnostics",
+                 "Diagnostics must be a list of Diagnostic objects or plain text items.",
+                 "Pass the diagnostics as a list.")
 
 
 def _attachment_name(item):
@@ -118,13 +128,15 @@ def _attachment_names(values, *, field):
     if values is None:
         return []
     if not isinstance(values, (list, tuple)):
-        raise ValueError(f"{field} must be a list or tuple.")
+        raise refuse("Filing readiness", field, f"{field} must be a list or tuple.",
+                     f"Pass {field} as a list.")
     names = []
     seen = set()
     for item in values:
         name = _attachment_name(item)
         if name is None or not name:
-            raise ValueError(f"Every item in {field} needs a name.")
+            raise refuse("Filing readiness", field, f"Every item in {field} needs a name.",
+                         f"Give every {field.replace('_', ' ')} item a name.")
         key = name.casefold()
         if key not in seen:
             seen.add(key)
@@ -182,7 +194,9 @@ def _review_blockers(review, result, form):
 def _result_blockers(result, *, form, tax_year, client_id, return_id, form_label):
     blockers = []
     if not isinstance(result, dict):
-        raise ValueError("A return result must be a dict for the filing gate.")
+        raise refuse("Filing readiness", "result",
+                     "A return result must be a dict for the filing gate.",
+                     "Calculate the return and pass its result mapping.")
     if "tax_year" in result and result.get("tax_year") != tax_year:
         blockers.append(make(
             "blocker", form_label, "tax year",
@@ -362,7 +376,9 @@ def evaluate_case(*, client_id, return_id, tax_year, form, result=None,
     return_id = _text(return_id, "return_id")
     form = _text(form, "form")
     if type(tax_year) is not int or not 2010 <= tax_year <= 2100:
-        raise ValueError("tax_year must be a whole year from 2010 through 2100.")
+        raise refuse("Filing readiness", "tax year",
+                     "tax_year must be a whole year from 2010 through 2100.",
+                     "Use the four-digit tax year of the return.")
     form_label = f"Form {form}" if not form.lower().startswith(("form ", "schedule ")) else form
 
     try:
@@ -448,6 +464,10 @@ def evaluate_case(*, client_id, return_id, tax_year, form, result=None,
         unsupported_ok=unsupported_ok, attachments_ok=attachments_ok,
         review_ok=review_ok, blockers_ok=blockers_ok,
         attachments_detail=attachments_detail, review_detail=review_detail)
+    other_blockers_ok = not any(item.severity == "blocker" and item.form != "Review"
+                                for item in collected)
+    report["filing_state"] = filing_state_for_report(report["checklist"], has_calculation=result_ok,
+                                                      blockers_ok=other_blockers_ok)
     return _finalize(report, collected)
 
 
@@ -470,6 +490,7 @@ def _error_report(raw, exc):
         identity_ok=False, calculation_ok=False, unsupported_ok=False,
         attachments_ok=False, review_ok=False, blockers_ok=False,
         attachments_detail="Case not evaluated.", review_detail="Case not evaluated.")
+    report["filing_state"] = filing_state_for_report(report["checklist"], has_calculation=False)
     return _finalize(report, [item])
 
 

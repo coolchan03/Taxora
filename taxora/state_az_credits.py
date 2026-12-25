@@ -8,6 +8,7 @@ Form 309 is one state at a time. Page 2 (residents of two states) is a schedule 
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import ratio, sheet, total
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 _CREDITS = ("research activities 308i", "taxes paid another state 309", "solar devices 310", "water conservation 312", "pollution control 315",
             "charitable organizations 321", "public schools 322", "private school tuition 323", "agricultural pollution 325", "school site 331",
@@ -30,7 +31,7 @@ def compute_301(l):
     l["31"] = l["26"] + l["30"]
     l["33"] = max(ZERO, l["31"] - l["32"])
     if l["59"] > l["33"]:
-        raise ValueError("AZ Form 301 line 59 cannot be more than line 33. Lower the credits used on Form 301-SBI.")
+        raise refuse('State AZ Credits', '59', "AZ Form 301 line 59 cannot be more than line 33. Lower the credits used on Form 301-SBI.", "AZ Form 301 line 59 cannot be more than line 33. Lower the credits used on Form 301-SBI.")
     room = l["33"] - l["59"]
     for i in sorted(range(1, 24), key=lambda i: (i not in _NO_CARRY, i)):
         l[str(i + 33)] = used = min(l[f"{i}c"], room)
@@ -51,7 +52,7 @@ def compute_309(l):
         l["5" + c] = min(l["3" + c], l["4" + c])
     l["6"] = max(ZERO, total(l, "5a", "5b", "5c", "6x"))
     if l["6"] and (l["9"] <= 0 or l["14"] <= 0):
-        raise ValueError("AZ Form 309 needs the entire income taxed by Arizona (line 9) and by the other state (line 14).")
+        raise refuse('State AZ Credits', '9', "AZ Form 309 needs the entire income taxed by Arizona (line 9) and by the other state (line 14).", "AZ Form 309 needs the entire income taxed by Arizona (line 9) and by the other state (line 14).")
     l["8"] = l["13"] = l["6"]
     l["10"], l["15"] = ratio(l["8"], l["9"], 4), ratio(l["13"], l["14"], 4)
     l["11"], l["16"] = whole(l["7"] * l["10"]), whole(l["12"] * l["15"])

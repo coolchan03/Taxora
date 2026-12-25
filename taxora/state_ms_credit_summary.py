@@ -15,6 +15,7 @@ from decimal import Decimal
 
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 CODES = frozenset({2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
                    34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 50, 60})
@@ -26,35 +27,35 @@ ZERO = Decimal("0.00")
 def _row(row):
     code = row["code"]
     if isinstance(code, bool) or not isinstance(code, int) or code not in CODES:
-        raise ValueError(f"Mississippi 84-401 credit code {code!r} is not on the form's list.")
+        raise refuse('State MS Credit Summary', 'n/a', f"Mississippi 84-401 credit code {code!r} is not on the form's list.", f"Mississippi 84-401 credit code {code!r} is not on the form's list.")
     amounts = {k: money(row.get(k, "0")) for k in ("earned", "received", "carryover", "used", "expired")}
     if min(amounts.values()) < 0:
-        raise ValueError(f"Mississippi 84-401 code {code} amounts cannot be negative.")
+        raise refuse('State MS Credit Summary', 'n/a', f"Mississippi 84-401 code {code} amounts cannot be negative.", f"Mississippi 84-401 code {code} amounts cannot be negative.")
     available = amounts["earned"] + amounts["received"] + amounts["carryover"]
     if code in NO_CARRYOVER and amounts["carryover"] > 0:
-        raise ValueError(f"Mississippi 84-401 code {code}: carryover is not available.")
+        raise refuse('State MS Credit Summary', 'n/a', f"Mississippi 84-401 code {code}: carryover is not available.", f"Mississippi 84-401 code {code}: carryover is not available.")
     if amounts["used"] > available:
-        raise ValueError(f"Mississippi 84-401 code {code}: credit used exceeds credit available.")
+        raise refuse('State MS Credit Summary', 'n/a', f"Mississippi 84-401 code {code}: credit used exceeds credit available.", f"Mississippi 84-401 code {code}: credit used exceeds credit available.")
     g = available - amounts["used"] - amounts["expired"]
     if g < 0:
-        raise ValueError(f"Mississippi 84-401 code {code}: used plus expired exceeds credit available.")
+        raise refuse('State MS Credit Summary', 'n/a', f"Mississippi 84-401 code {code}: used plus expired exceeds credit available.", f"Mississippi 84-401 code {code}: used plus expired exceeds credit available.")
     if code in NO_CARRYOVER and g > 0:
-        raise ValueError(f"Mississippi 84-401 code {code}: carryover is not available; show the unused amount as expired (column F).")
+        raise refuse('State MS Credit Summary', 'n/a', f"Mississippi 84-401 code {code}: carryover is not available; show the unused amount as expired (column F).", f"Mississippi 84-401 code {code}: carryover is not available; show the unused amount as expired (column F).")
     return {"code": code, "used": amounts["used"], "carryover_available": g}
 
 
 def compute_84_401(rows, *, reviewed=False):
     require_state_package("MS")
     if not reviewed:
-        raise ValueError("Mississippi 84-401 input must be reviewed.")
+        raise refuse('State MS Credit Summary', 'n/a', "Mississippi 84-401 input must be reviewed.", "Mississippi 84-401 input must be reviewed.")
     codes = [r["code"] for r in rows]
     if len(set(codes)) != len(codes):
-        raise ValueError("Mississippi 84-401 repeats a credit code.")
+        raise refuse('State MS Credit Summary', 'n/a', "Mississippi 84-401 repeats a credit code.", "Mississippi 84-401 repeats a credit code.")
     done = [_row(r) for r in rows]
     part1 = [r for r in done if r["code"] in FRANCHISE_CODES]
     part2 = [r for r in done if r["code"] not in FRANCHISE_CODES]
     if len(part2) > 3:
-        raise ValueError("Mississippi 84-401 Part II has room for three credits; more need the instructions' attachment.")
+        raise refuse('State MS Credit Summary', 'n/a', "Mississippi 84-401 Part II has room for three credits; more need the instructions' attachment.", "Mississippi 84-401 Part II has room for three credits; more need the instructions' attachment.")
     return {"rows": done,
             "line1": sum((r["used"] for r in part1), ZERO), "line2": sum((r["carryover_available"] for r in part1), ZERO),
             "line3": sum((r["used"] for r in part2), ZERO), "line4": sum((r["carryover_available"] for r in part2), ZERO)}

@@ -35,6 +35,7 @@ from decimal import Decimal, ROUND_DOWN
 from taxora.entry_state_tables import record
 from taxora.release_scope import require_state_package
 from taxora.whole_dollars import ZERO, amount, check_common, count, signed, whole
+from .diagnostics import refuse
 
 STATUSES = ("single", "hoh", "widowed", "mfj", "mfs")
 RETIREMENT_TABLE = ((500, 0), (1500, 25), (3000, 50), (5000, 80), (8000, 130))
@@ -69,7 +70,7 @@ def schedule_of_credits_lines(*, filing_status, magi, child_care=None, displaced
     """Schedule of Credits lines 6-8 and 13-16 from their source amounts (eligibility is the preparer's)."""
     require_state_package("OH")
     if filing_status not in STATUSES:
-        raise ValueError("Ohio IT 1040 filing status must be one of " + ", ".join(STATUSES) + ".")
+        raise refuse('State OH It1040', 'n/a', "Ohio IT 1040 filing status must be one of " + ", ".join(STATUSES) + ".", "Ohio IT 1040 filing status must be one of " + ", ".join(STATUSES) + ".")
     people = 2 if filing_status == "mfj" else 1
     m = signed(magi)
     l = {"C6": ZERO}
@@ -80,7 +81,7 @@ def schedule_of_credits_lines(*, filing_status, magi, child_care=None, displaced
         elif m < 40000:
             l["C6"] = whole(line11 * Decimal("0.25"))
     if len(displaced_worker) > people or len(scholarship) > people:
-        raise ValueError("Ohio Schedule of Credits lines 7 and 15 take one entry per taxpayer.")
+        raise refuse('State OH It1040', '7', "Ohio Schedule of Credits lines 7 and 15 take one entry per taxpayer.", "Ohio Schedule of Credits lines 7 and 15 take one entry per taxpayer.")
     l["C7"] = sum((max(ZERO, min(Decimal(500), whole(_a("line 7 paid", paid) * Decimal("0.5"))) - _a("line 7 prior", prior))
                    for paid, prior in displaced_worker), ZERO)
     l["C8"] = min(Decimal(50 * people), _a("line 8", campaign))
@@ -152,17 +153,17 @@ def compute_it1040(*, filing_status, federal_agi, additions="0", deductions="0",
     require_state_package("OH")
     check_common("Ohio IT 1040", reviewed=reviewed, part_year_or_nonresident=False, filing_status=filing_status, statuses=STATUSES)
     if part_year_or_nonresident and nrc_line_17_ohio_income in (None, ""):
-        raise ValueError("Ohio IT 1040 part-year and nonresident returns need the Ohio income from line 17 of the IT NRC.")
+        raise refuse('State OH It1040', '17', "Ohio IT 1040 part-year and nonresident returns need the Ohio income from line 17 of the IT NRC.", "Ohio IT 1040 part-year and nonresident returns need the Ohio income from line 17 of the IT NRC.")
     if not part_year_or_nonresident and nrc_line_17_ohio_income not in (None, ""):
-        raise ValueError("Ohio IT 1040 the IT NRC amount belongs on a part-year or nonresident return.")
+        raise refuse('State OH It1040', 'n/a', "Ohio IT 1040 the IT NRC amount belongs on a part-year or nonresident return.", "Ohio IT 1040 the IT NRC amount belongs on a part-year or nonresident return.")
     if use_tax is None:
-        raise ValueError("Ohio IT 1040 line 12 use tax must be entered (enter 0 when none is owed).")
+        raise refuse('State OH It1040', '12', "Ohio IT 1040 line 12 use tax must be entered (enter 0 when none is owed).", "Ohio IT 1040 line 12 use tax must be entered (enter 0 when none is owed).")
     people = 2 if filing_status == "mfj" else 1
     if exemptions is None:
-        raise ValueError("Ohio IT 1040 number of exemptions must be entered.")
+        raise refuse('State OH It1040', 'n/a', "Ohio IT 1040 number of exemptions must be entered.", "Ohio IT 1040 number of exemptions must be entered.")
     n = count("Ohio IT 1040", "exemptions", exemptions)
     if claimed_as_dependent and n > people - 1:
-        raise ValueError("Ohio IT 1040 a person claimed as a dependent gets no exemption.")
+        raise refuse('State OH It1040', 'n/a', "Ohio IT 1040 a person claimed as a dependent gets no exemption.", "Ohio IT 1040 a person claimed as a dependent gets no exemption.")
     l = {"1": signed(federal_agi), "2a": amount("Ohio IT 1040", "line 2a", additions),
          "2b": amount("Ohio IT 1040", "line 2b", deductions)}
     business, _limit, deduction = business_income_deduction(filing_status, business_income, str(l["1"]))
@@ -200,10 +201,10 @@ def compute_it1040(*, filing_status, federal_agi, additions="0", deductions="0",
     for table, allowed in ((certificate_credits, range(17, 36)), (refundable_credit_lines, range(41, 47))):
         for line, value in (table or {}).items():
             if str(line) not in [str(n) for n in allowed]:
-                raise ValueError(f"Ohio IT 1040 Schedule of Credits has no line {line} there.")
+                raise refuse('State OH It1040', 'see message', f"Ohio IT 1040 Schedule of Credits has no line {line} there.", f"Ohio IT 1040 Schedule of Credits has no line {line} there.")
             listed[int(line)] = l[f"C{line}"] = amount("Ohio IT 1040", f"Schedule of Credits line {line}", value)
     if (other and any(k < 36 for k in listed)) or (refundable and any(k > 40 for k in listed)):
-        raise ValueError("Ohio IT 1040: enter the credits either one line at a time or as one total, not both.")
+        raise refuse('State OH It1040', 'n/a', "Ohio IT 1040: enter the credits either one line at a time or as one total, not both.", "Ohio IT 1040: enter the credits either one line at a time or as one total, not both.")
     other += sum((v for k, v in listed.items() if k < 36), ZERO)
     refundable += sum((v for k, v in listed.items() if k > 40), ZERO)
     l["C10"] = before
@@ -215,7 +216,7 @@ def compute_it1040(*, filing_status, federal_agi, additions="0", deductions="0",
         l["C38"] = whole(l["C37"] * residency_ratio(max(ZERO, l["3"] - ohio), l["3"]))
     taxed, paid = (amount("Ohio IT 1040", "IT RC " + n, v) for n, v in (("line 1", income_taxed_elsewhere), ("line 2", tax_paid_elsewhere)))
     if bool(taxed) != bool(paid):
-        raise ValueError("Ohio IT 1040 the resident credit needs both the income taxed elsewhere and the tax paid on it.")
+        raise refuse('State OH It1040', 'n/a', "Ohio IT 1040 the resident credit needs both the income taxed elsewhere and the tax paid on it.", "Ohio IT 1040 the resident credit needs both the income taxed elsewhere and the tax paid on it.")
     if taxed:
         l["C39"] = min(paid, whole(residency_ratio(taxed, l["3"]) * max(ZERO, l["C37"] - l["C38"])))
     l["C40"] = l["C10"] + l["C36"] + l["C38"] + l["C39"]

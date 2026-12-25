@@ -17,6 +17,7 @@ from decimal import Decimal
 
 from taxora.money import money
 from taxora.source_registry import require_verified
+from .diagnostics import refuse
 
 FORM_SHA256 = "c6f7f19e1a4f5729515b2ac4604a06e0c2215043fdf94ad0f914f76396d7ec09"
 INSTRUCTIONS_SHA256 = "857bfefc9895a944b2f0094f229a59ab49e8a7395b9fad18ce85387a2e65ece2"
@@ -38,7 +39,7 @@ TAXABLE_PAIRS = (("3a", "3b"), ("4a", "4b"), ("5b", "5c"), ("6a", "6b"))
 
 def _year(tax_year):
     if type(tax_year) is not int or tax_year not in HASHES:
-        raise ValueError(f"Schedule F is not built for tax year {tax_year!r}; use 2024, 2025 or 2026.")
+        raise refuse('Schedule F', 'n/a', f"Schedule F is not built for tax year {tax_year!r}; use 2024, 2025 or 2026.", f"Schedule F is not built for tax year {tax_year!r}; use 2024, 2025 or 2026.")
     if tax_year == 2025:
         require_verified("f1040sf", 2025)
         require_verified("i1040sf", 2025)
@@ -52,21 +53,21 @@ def _hashes(tax_year):
 
 def _values(rows, allowed, label, *, signed=()):
     if type(rows) is not dict:
-        raise ValueError(f"Schedule F {label} inputs must be an object.")
+        raise refuse('Schedule F', 'n/a', f"Schedule F {label} inputs must be an object.", f"Schedule F {label} inputs must be an object.")
     unknown = set(rows) - set(allowed)
     if unknown:
-        raise ValueError(f"Unknown Schedule F {label} line(s): {', '.join(sorted(unknown))}.")
+        raise refuse('Schedule F', 'n/a', f"Unknown Schedule F {label} line(s): {', '.join(sorted(unknown))}.", f"Unknown Schedule F {label} line(s): {', '.join(sorted(unknown))}.")
     missing = set(allowed) - set(rows)
     if missing:
-        raise ValueError(f"Missing Schedule F {label} line {sorted(missing)[0]}.")
+        raise refuse('Schedule F', 'see message', f"Missing Schedule F {label} line {sorted(missing)[0]}.", f"Missing Schedule F {label} line {sorted(missing)[0]}.")
     values = {}
     for line in allowed:
         try:
             value = money(rows[line])
         except ValueError as exc:
-            raise ValueError(f"Invalid Schedule F line {line}: {exc}") from None
+            raise refuse('Schedule F', 'see message', f"Invalid Schedule F line {line}: {exc}", f"Invalid Schedule F line {line}: {exc}") from None
         if line not in signed and value < ZERO:
-            raise ValueError(f"Schedule F line {line} cannot be negative.")
+            raise refuse('Schedule F', 'see message', f"Schedule F line {line} cannot be negative.", f"Schedule F line {line} cannot be negative.")
         values[line] = value
     return values
 
@@ -83,7 +84,7 @@ def compute_cash_method(*, income, expenses, tax_year=2025):
     exp = _values(expenses, expense_lines, "expense", signed={"32f"})
     for gross, taxable in TAXABLE_PAIRS:
         if inc[taxable] > inc[gross]:
-            raise ValueError(f"Schedule F taxable line {taxable} cannot exceed gross line {gross}.")
+            raise refuse('Schedule F', 'see message', f"Schedule F taxable line {taxable} cannot exceed gross line {gross}.", f"Schedule F taxable line {taxable} cannot exceed gross line {gross}.")
     line1c = inc["1a"] - inc["1b"]
     line9 = sum((line1c, inc["2"], inc["3b"], inc["4b"], inc["5a"], inc["5c"],
                  inc["6b"], inc["6d"], inc["7"], inc["8"]), ZERO)
@@ -104,15 +105,15 @@ def compute_accrual_method(*, income, expenses, inventory_method, tax_year=2025)
     exp = _values(expenses, expense_lines, "expense", signed={"32f"})
     if type(inventory_method) is not str or inventory_method not in {
             "general", "unit_livestock_price", "farm_price"}:
-        raise ValueError("Schedule F accrual inventory method must be reviewed as general, unit_livestock_price, or farm_price.")
+        raise refuse('Schedule F', 'n/a', "Schedule F accrual inventory method must be reviewed as general, unit_livestock_price, or farm_price.", "Schedule F accrual inventory method must be reviewed as general, unit_livestock_price, or farm_price.")
     for gross, taxable in (("38a", "38b"), ("39a", "39b"), ("40b", "40c")):
         if inc[taxable] > inc[gross]:
-            raise ValueError(f"Schedule F taxable line {taxable} cannot exceed gross line {gross}.")
+            raise refuse('Schedule F', 'see message', f"Schedule F taxable line {taxable} cannot exceed gross line {gross}.", f"Schedule F taxable line {taxable} cannot exceed gross line {gross}.")
     line44 = sum((inc[line] for line in ("37", "38b", "39b", "40a", "40c", "41", "42", "43")), ZERO)
     line47 = inc["45"] + inc["46"]
     line49 = line47 - inc["48"]
     if line49 < ZERO and inventory_method == "general":
-        raise ValueError("Schedule F ending inventory exceeds beginning inventory and purchases; review special inventory valuation method.")
+        raise refuse('Schedule F', 'n/a', "Schedule F ending inventory exceeds beginning inventory and purchases; review special inventory valuation method.", "Schedule F ending inventory exceeds beginning inventory and purchases; review special inventory valuation method.")
     if line49 < ZERO:
         line49 = -line49
         line50 = line44 + line49

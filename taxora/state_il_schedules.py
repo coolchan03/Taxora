@@ -16,6 +16,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from taxora._state_lines import ZERO, nonneg, signed, whole
 from taxora.entry_state_tables import grid
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 RATE = Decimal("0.0495")
 _INCOME = ("wages (1040 line 1z)", "taxable interest", "ordinary dividends", "state tax refunds", "alimony received",
@@ -64,7 +65,7 @@ M_TABLE = grid(tuple((k, f"Line {k}: {v}") for k, v in {**M_ADDITIONS, **M_SUBTR
 def _known(name, entered, allowed):
     for k in entered or {}:
         if k not in allowed:
-            raise ValueError(f"{name} has no entry line {k}.")
+            raise refuse('State IL Schedules', 'see message', f"{name} has no entry line {k}.", f"{name} has no entry line {k}.")
 
 
 def schedule_m(*, filing_status, amounts):
@@ -106,7 +107,7 @@ def schedule_cr(*, columns, tax_paid, il_tax_line_12, part_year=False, base_inco
     l = _columns(name, columns, CR_INCOME, CR_ADJUST, ("34", "35", "37", "39"))
     for k in ("4", "9", "10", "14"):
         if l[k + "_B"]:
-            raise ValueError(f"{name} line {k} column B takes no entry (instructions).")
+            raise refuse('State IL Schedules', 'see message', f"{name} line {k} column B takes no entry (instructions).", f"{name} line {k} column B takes no entry (instructions).")
     for c in "AB":
         s = lambda keys: sum((l[f"{k}_{c}"] for k in keys), ZERO)
         l["16_" + c] = l["17_" + c] = s(CR_INCOME)
@@ -140,7 +141,7 @@ def schedule_nr_lines(*, columns, federal_agi, base_income_line_9, exemption_lin
     l["36"], l["37"] = s(NR_ADJUST, "B"), signed(federal_agi)
     column_a = s(NR_INCOME, "A") - s(NR_ADJUST, "A")
     if column_a != l["37"]:
-        raise ValueError(f"{name} column A adds up to {column_a}, not to IL-1040 line 1 ({l['37']}).")
+        raise refuse('State IL Schedules', '1', f"{name} column A adds up to {column_a}, not to IL-1040 line 1 ({l['37']}).", f"{name} column A adds up to {column_a}, not to IL-1040 line 1 ({l['37']}).")
     l["38"] = l["21"] - l["36"]
     l["41"] = l["38"] + l["39_B"] + l["40_B"]
     l["45"] = l["42_B"] + l["43_B"] + l["44_B"]
@@ -169,5 +170,5 @@ def use_tax_worksheet(*, filing_status, federal_agi="0", general_merchandise="0"
                                                         (75000, 31), (100000, 44)) if agi <= top), whole(agi * Decimal("0.0005")))
     l["total"] = l["5"] + l["table"]
     if l["total"] > (1200 if filing_status == "mfj" else 600):
-        raise ValueError(f"{name} the use tax is over the Form IL-1040 limit; file Form ST-44.")
+        raise refuse('State IL Schedules', 'n/a', f"{name} the use tax is over the Form IL-1040 limit; file Form ST-44.", f"{name} the use tax is over the Form IL-1040 limit; file Form ST-44.")
     return l

@@ -21,6 +21,7 @@ from decimal import Decimal, ROUND_CEILING
 from taxora._state_lines import ZERO, form_lines, nonneg, signed, whole
 from taxora.entry_state_tables import record, rows
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ADDITIONS = form_lines(
     "1 Other states' bond interest; 2 Self-employment and income taxes deducted; 3 Gains from the Michigan column, MI-1040D and MI-4797; "
@@ -48,9 +49,9 @@ def standard_deduction(prefix, *, joint, exemptions, line_11="0", birth_year=0, 
     require_state_package("MI")
     year, checked = int(birth_year), int(boxes)
     if not 1946 <= year <= 1958:
-        raise ValueError(f"{prefix} Schedule 1 lines 25 and 26 are for an older spouse born 1946 through 1958.")
+        raise refuse('State MI Schedules', '25', f"{prefix} Schedule 1 lines 25 and 26 are for an older spouse born 1946 through 1958.", f"{prefix} Schedule 1 lines 25 and 26 are for an older spouse born 1946 through 1958.")
     if not 0 <= checked <= (2 if joint else 1):
-        raise ValueError(f"{prefix} Schedule 1 line 24: too many boxes.")
+        raise refuse('State MI Schedules', '24', f"{prefix} Schedule 1 line 24: too many boxes.", f"{prefix} Schedule 1 line 24: too many boxes.")
     n = lambda label, v: nonneg(prefix, label, v or "0")
     left = max(ZERO, Decimal((40000 if joint else 20000) + 15000 * checked) - n("military pay", military_pay) - n("line 11", line_11))
     if year <= 1952:
@@ -65,13 +66,13 @@ def schedule_1(prefix, additions, subtractions, *, joint=False, exemptions=ZERO,
         allowed = [b.name for b in table.boxes]
         for line, v in value.items():
             if line not in allowed:
-                raise ValueError(f"{prefix} Schedule 1 has no typed line {line}; use {', '.join(allowed)}.")
+                raise refuse('State MI Schedules', 'see message', f"{prefix} Schedule 1 has no typed line {line}; use {', '.join(allowed)}.", f"{prefix} Schedule 1 has no typed line {line}; use {', '.join(allowed)}.")
             s[line] = nonneg(prefix, "Schedule 1 line " + line, v)
     if s.get("17", ZERO) > (20000 if joint else 10000):
-        raise ValueError(f"{prefix} Schedule 1 line 17 is limited to $10,000, or $20,000 on a joint return.")
+        raise refuse('State MI Schedules', '17', f"{prefix} Schedule 1 line 17 is limited to $10,000, or $20,000 on a joint return.", f"{prefix} Schedule 1 line 17 is limited to $10,000, or $20,000 on a joint return.")
     if standard:
         if s.get("27"):
-            raise ValueError(f"{prefix} Schedule 1: claim the standard deduction or line 27 retirement benefits, not both.")
+            raise refuse('State MI Schedules', '27', f"{prefix} Schedule 1: claim the standard deduction or line 27 retirement benefits, not both.", f"{prefix} Schedule 1: claim the standard deduction or line 27 retirement benefits, not both.")
         line, amount = standard_deduction(prefix, joint=joint, exemptions=exemptions, line_11=str(s.get("11", ZERO)), **standard)
         s[line] = amount
     if investment:
@@ -97,11 +98,11 @@ def property_tax_credit(prefix, amounts, *, senior=False, disabled=False, farmla
     allowed = [b.name for b in PROPERTY_TAX.boxes]
     for line in amounts:
         if line not in allowed:
-            raise ValueError(f"{prefix} has no typed line {line}.")
+            raise refuse('State MI Schedules', 'see message', f"{prefix} has no typed line {line}.", f"{prefix} has no typed line {line}.")
     n = lambda line: nonneg(prefix, "line " + line, amounts.get(line) or "0")
     s = {"9": n("9"), "10": n("10"), "11": n("rent")}
     if s["9"] > 165400 and not farmland:
-        raise ValueError(f"{prefix} line 9: a taxable value over $165,400 is not eligible.")
+        raise refuse('State MI Schedules', '9', f"{prefix} line 9: a taxable value over $165,400 is not eligible.", f"{prefix} line 9: a taxable value over $165,400 is not eligible.")
     s["12"] = whole(s["11"] * Decimal("0.23"))
     s["13"] = s["10"] + s["12"]
     for i in (*range(14, 28), 30, 31):
@@ -110,7 +111,7 @@ def property_tax_credit(prefix, amounts, *, senior=False, disabled=False, farmla
     s["32"] = s["30"] + s["31"]
     s["33"] = r = s["29"] - s["32"]
     if r > 71500:
-        raise ValueError(f"{prefix} line 33: total household resources over $71,500 are not eligible.")
+        raise refuse('State MI Schedules', '33', f"{prefix} line 33: total household resources over $71,500 are not eligible.", f"{prefix} line 33: total household resources over $71,500 are not eligible.")
     rate = Decimal("3.2")
     if (senior or disabled) and r <= 6000:
         rate = max(ZERO, ((r - 3000) / 1000).to_integral_value(ROUND_CEILING))

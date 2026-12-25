@@ -12,6 +12,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from taxora.entry_state_tables import grid, rows
 from taxora._state_lines import ZERO, nonneg, signed, whole
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 _P = "Montana Schedule"
 I = {"1": "interest on other states' bonds", "2": "other recoveries", "3": "first-time homebuyer account distribution", "4": "state income tax deducted federally",
@@ -54,7 +55,7 @@ def _read(name, table, allowed, losses=()):
     require_state_package("MT")
     unknown = sorted(set(table or {}) - set(allowed))
     if unknown:
-        raise ValueError(f"{_P} {name} has no entry line {unknown[0]}.")
+        raise refuse('State MT Schedules', 'see message', f"{_P} {name} has no entry line {unknown[0]}.", f"{_P} {name} has no entry line {unknown[0]}.")
     out = {}
     for k in allowed:
         text = (table or {}).get(k, {}).get("amount") or "0"
@@ -73,11 +74,11 @@ def schedule_i(table, taxpayers=1):
     v = _read("I", table, tuple(I) + tuple("msa" + k for k in MSA))
     m = {k: v.pop("msa" + k) for k in MSA}
     if m["2"] > 4600 * taxpayers:
-        raise ValueError(f"{_P} I part II line 2 is limited to $4,600 per taxpayer.")
+        raise refuse('State MT Schedules', '2', f"{_P} I part II line 2 is limited to $4,600 per taxpayer.", f"{_P} I part II line 2 is limited to $4,600 per taxpayer.")
     m["4"], m["8"] = m["2"] + m["3"], m["6"] - m["7"]
     m["10"] = m["8"] - m["9"]
     if m["8"] < 0 or m["10"] < 0:
-        raise ValueError(f"{_P} I part II: lines 7 and 9 cannot exceed the withdrawals.")
+        raise refuse('State MT Schedules', '7', f"{_P} I part II: lines 7 and 9 cannot exceed the withdrawals.", f"{_P} I part II: lines 7 and 9 cannot exceed the withdrawals.")
     l = dict(v)
     l["3"], l["14"] = l["3"] + m["8"], m["4"]
     l["7"] = sum((l[str(k)] for k in range(1, 7)), ZERO)
@@ -97,7 +98,7 @@ def schedule_ii(table, *, worksheet):
     l["17"], l["18"] = _ratio(l["15"], l["16"]), worksheet["12"]
     l["19"] = whole(l["18"] * l["17"])
     if l["21"] and not l["20"]:
-        raise ValueError(f"{_P} II line 21 needs a net long-term gain on page 2 line 2.")
+        raise refuse('State MT Schedules', '21', f"{_P} II line 21 needs a net long-term gain on page 2 line 2.", f"{_P} II line 21 needs a net long-term gain on page 2 line 2.")
     l["22"], l["23"] = _ratio(l["21"], l["20"]), worksheet["11"]
     l["24"] = whole(l["23"] * l["22"])
     l["25"] = l["19"] + l["24"]
@@ -108,11 +109,11 @@ def other_state(row, *, worksheet, two=None):
     require_state_package("MT")
     n = lambda k: nonneg(f"{_P} III part II", k.replace("_", " "), row.get(k) or "0")
     if not str(row.get("state") or "").strip():
-        raise ValueError(f"{_P} III part II needs the other state's name.")
+        raise refuse('State MT Schedules', 'n/a', f"{_P} III part II needs the other state's name.", f"{_P} III part II needs the other state's name.")
     l = {"1": n("income"), "2": n("state_income"), "4": n("tax"), "11": n("gain"), "12": n("state_gain_income"), "14": n("gain_tax")}
     if two:
         if n("montana_income") or n("expenses"):
-            raise ValueError(f"{_P} III part II line 3 comes from Schedule II line 16.")
+            raise refuse('State MT Schedules', '3', f"{_P} III part II line 3 comes from Schedule II line 16.", f"{_P} III part II line 3 comes from Schedule II line 16.")
         l["3"], l["5"], l["13"], l["15"] = two["16"], two["19"], two["21"], two["24"]
     else:
         l["3a"], l["3b"] = n("montana_income"), n("expenses")
@@ -131,7 +132,7 @@ def schedule_iii(table, other_states, *, worksheet, two=None):
     require_state_package("MT")
     l = _read("III", table, III)
     if len(other_states or []) > 3:
-        raise ValueError(f"{_P} III takes at most three other states here.")
+        raise refuse('State MT Schedules', 'n/a', f"{_P} III takes at most three other states here.", f"{_P} III takes at most three other states here.")
     copies = [other_state(row, worksheet=worksheet, two=two) for row in other_states or []]
     l["1"] = sum((c["21"] for c in copies), ZERO)
     l["14"] = sum((l[str(k)] for k in range(1, 14)), ZERO)
@@ -157,7 +158,7 @@ def schedule_2ec(table):
     l = _read("2EC", table, EC)
     l["18"] = sum((l[str(k)] for k in range(1, 18)), ZERO)
     if l["18"] >= 45000:
-        raise ValueError(f"{_P} 2EC: gross household income must be less than $45,000.")
+        raise refuse('State MT Schedules', 'n/a', f"{_P} 2EC: gross household income must be less than $45,000.", f"{_P} 2EC: gross household income must be less than $45,000.")
     l["20"] = max(ZERO, l["18"] - 12600)
     l["21"] = Decimal(next((r for top, r in _REDUCTION if l["20"] < top), "0.05"))
     l["22"] = whole(l["20"] * l["21"])

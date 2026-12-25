@@ -23,6 +23,7 @@ from pathlib import Path
 
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 _TABLE = Path(__file__).resolve().parent.parent / "data" / "wv-2025-tax-table.json"
 _ROWS = None
@@ -65,13 +66,13 @@ def tax_table_tax(taxable_income):
     for low, high, tax in _ROWS:
         if low <= x < high:
             return Decimal(tax)
-    raise ValueError("West Virginia IT-140 taxable income from $1 to $24 is not covered by the tax table.")
+    raise refuse('State WV It140', 'n/a', "West Virginia IT-140 taxable income from $1 to $24 is not covered by the tax table.", "West Virginia IT-140 taxable income from $1 to $24 is not covered by the tax table.")
 
 
 def _a(label, v):
     m = money(v)
     if m < 0:
-        raise ValueError(f"West Virginia IT-140 {label} cannot be negative.")
+        raise refuse('State WV It140', 'n/a', f"West Virginia IT-140 {label} cannot be negative.", f"West Virginia IT-140 {label} cannot be negative.")
     return m
 
 
@@ -83,15 +84,15 @@ def compute_it140(*, filing_status, federal_agi, additions="0", subtractions="0"
                   schedule_a_tax=None, reviewed=False):
     require_state_package("WV")
     if not reviewed:
-        raise ValueError("West Virginia IT-140 input must be reviewed.")
+        raise refuse('State WV It140', 'n/a', "West Virginia IT-140 input must be reviewed.", "West Virginia IT-140 input must be reviewed.")
     if part_year_or_nonresident and schedule_a_tax in (None, ""):
-        raise ValueError("West Virginia IT-140 part-year and nonresident returns need the Schedule A Part I line 4 tax. Fill Schedule A first.")
+        raise refuse('State WV It140', '4', "West Virginia IT-140 part-year and nonresident returns need the Schedule A Part I line 4 tax. Fill Schedule A first.", "West Virginia IT-140 part-year and nonresident returns need the Schedule A Part I line 4 tax. Fill Schedule A first.")
     if schedule_a_tax not in (None, "") and not part_year_or_nonresident:
-        raise ValueError("West Virginia IT-140 Schedule A tax is only for a part-year or nonresident return.")
+        raise refuse('State WV It140', 'n/a', "West Virginia IT-140 Schedule A tax is only for a part-year or nonresident return.", "West Virginia IT-140 Schedule A tax is only for a part-year or nonresident return.")
     if filing_status not in (1, 2, 3, 4, 5):
-        raise ValueError("West Virginia IT-140 filing status must be 1 (single), 2 (head of household), 3 (joint), 4 (separate) or 5 (widow[er]).")
+        raise refuse('State WV It140', 'n/a', "West Virginia IT-140 filing status must be 1 (single), 2 (head of household), 3 (joint), 4 (separate) or 5 (widow[er]).", "West Virginia IT-140 filing status must be 1 (single), 2 (head of household), 3 (joint), 4 (separate) or 5 (widow[er]).")
     if isinstance(total_exemptions, bool) or not isinstance(total_exemptions, int) or total_exemptions < 0:
-        raise ValueError("West Virginia IT-140 total exemptions must be a non-negative whole number.")
+        raise refuse('State WV It140', 'n/a', "West Virginia IT-140 total exemptions must be a non-negative whole number.", "West Virginia IT-140 total exemptions must be a non-negative whole number.")
     l1 = money(federal_agi)
     l2, l3, l5, cr = _a("line 2", additions), _a("line 3", subtractions), _a("line 5", low_income_exclusion), _a("credits", credits)
     l4 = l1 + l2 - l3
@@ -104,7 +105,7 @@ def compute_it140(*, filing_status, federal_agi, additions="0", subtractions="0"
     else:
         l8 = tax_table_tax(l7)
     if cr > l8:
-        raise ValueError("West Virginia IT-140 credits (line 9) cannot exceed line 8.")
+        raise refuse('State WV It140', '9', "West Virginia IT-140 credits (line 9) cannot exceed line 8.", "West Virginia IT-140 credits (line 9) cannot exceed line 8.")
     l10 = l8 - cr
     l11 = _a("line 11", prior_overpayment)
     l12 = _a("line 12", penalty_it210)
@@ -118,7 +119,7 @@ def compute_it140(*, filing_status, federal_agi, additions="0", subtractions="0"
     l21 = _a("line 21", property_tax_credits)
     l22 = _a("line 22", paid_original)
     if (l11 or l22) and not amended_return:
-        raise ValueError("West Virginia IT-140 lines 11 and 22 (amended return entries) are only allowed on an amended return.")
+        raise refuse('State WV It140', '11', "West Virginia IT-140 lines 11 and 22 (amended return entries) are only allowed on an amended return.", "West Virginia IT-140 lines 11 and 22 (amended return entries) are only allowed on an amended return.")
     l14 = l10 + l11 + l12 + l13
     l23 = l15 + l16 + l17 + l18 + l19 + l20 + l21 + l22
     l24 = max(Decimal(0), l14 - l23)
@@ -126,7 +127,7 @@ def compute_it140(*, filing_status, federal_agi, additions="0", subtractions="0"
     l26 = _a("line 26", donations)
     l27 = _a("line 27", credit_next_year)
     if l26 + l27 > l25:
-        raise ValueError("West Virginia IT-140 donations (line 26) and credit to 2026 (line 27) cannot exceed the line 25 overpayment.")
+        raise refuse('State WV It140', '26', "West Virginia IT-140 donations (line 26) and credit to 2026 (line 27) cannot exceed the line 25 overpayment.", "West Virginia IT-140 donations (line 26) and credit to 2026 (line 27) cannot exceed the line 25 overpayment.")
     l28 = l25 - l26 - l27
     f = lambda d: Decimal(d).quantize(Decimal("0.00"))
     return {"e": Decimal(total_exemptions), "line1": f(l1), "line2": f(l2), "line3": f(l3), "line5": f(l5), "line4": f(l4), "line6": f(l6), "line7": f(l7), "line8": f(l8), "line9": f(cr), "line10": f(l10),

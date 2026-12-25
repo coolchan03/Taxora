@@ -98,6 +98,26 @@ class FormScreenTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 print_values("1040sc", bad)
 
+    def test_4868_money_lines_and_2441_ratio_line(self):
+        from taxora.form_screens import is_ratio_line, is_text_line, print_values
+        self.assertFalse(is_text_line("4868", "4"))
+        self.assertFalse(is_text_line("4868", "7"))
+        self.assertEqual(print_values("4868", {"4868:p1:4": "12000", "4868:p1:7": "3000"}),
+                         {(1, "4"): "12000.00", (1, "7"): "3000.00"})
+        self.assertTrue(is_ratio_line("2441", "8"))
+        self.assertEqual(print_values("2441", {"2441:p1:8": "0.20"}), {(1, "8"): "0.20"})
+
+    def test_8810_and_1065x_screens(self):
+        self.assertEqual([x.title for x in sections_for("8810")], ["Form 8810 page 1"])
+        self.assertEqual([x.title for x in sections_for("1065x")],
+                         ["Form 1065-X page 1", "Form 1065-X page 2", "Form 1065-X page 3", "Form 1065-X page 4"])
+        self.assertEqual(len([f for sec in sections_for("8810") for f in sec.fields]), 20)
+        self.assertEqual(len([f for sec in sections_for("1065x") for f in sec.fields]), 221)
+        fields = {f.name: f for sec in sections_for("1065x") for f in sec.fields}
+        self.assertIn("Part I", fields["1065x:p1:cb1"].caption)
+        self.assertIn("Line 1", fields["1065x:p2:1.a"].caption)
+        self.assertIn("Part III", fields["1065x:p3:1.a"].caption)
+
     def test_titles_cover_every_map_file(self):
         import glob, os
         files = {os.path.basename(f)[:-10] for f in glob.glob("data/pdf_field_maps/*-2025.json")
@@ -310,7 +330,7 @@ class CaptionsSecondBatch(unittest.TestCase):
         self.assertIn("column C", cap("8995a", "8995a:p1:w10"))
         self.assertIn("shaded", cap("8995a", "8995a:p1:w37"))
         self.assertIn("Part II line 2 person 3: (d)", cap("2441", "2441:p1:w26"))
-        self.assertIn("Line 8: Decimal", cap("2441", "2441:p1:w27"))
+        self.assertIn("Line 8: Decimal", cap("2441", "2441:p1:8"))
         self.assertIn("Line 26d", cap("1120h", "1120h:p1:cb9"))
         self.assertIn("shaded", cap("1120sd", "1120sd:p1:w3"))
         self.assertIn("Line 10", cap("1065sd", "1065sd:p1:w34"))
@@ -351,7 +371,7 @@ class CaptionsFourthBatch(unittest.TestCase):
         self.assertIn("column (b)", cap("8829", "8829:p1:w15"))
         self.assertIn("Line 3c", cap("8888", "8888:p1:cb6"))
         self.assertIn("Line 1 row v", cap("8995", "8995:p1:w17"))
-        self.assertIn("line 7", cap("4868", "4868:p1:w9"))
+        self.assertIn("line 7", cap("4868", "4868:p1:7"))
         self.assertIn("Line 10: Decimal", cap("8606", "8606:p1:w10"))
         for form in ("1040", "8995", "4868", "8606", "8829", "8888"):
             bad = [f.name for s in sections_for(form) for f in s.fields

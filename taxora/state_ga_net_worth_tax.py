@@ -22,6 +22,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 TABLE = (
@@ -58,23 +59,23 @@ def net_worth_tax(*, net_worth, corporation_type, georgia_net_worth=None, months
                   reviewed=False):
     require_state_package("GA")
     if not reviewed:
-        raise ValueError("Georgia net worth tax input must be reviewed.")
+        raise refuse('State GA Net Worth Tax', 'n/a', "Georgia net worth tax input must be reviewed.", "Georgia net worth tax input must be reviewed.")
     if corporation_type not in ("domestic", "foreign"):
-        raise ValueError("Georgia net worth tax corporation_type must be domestic or foreign.")
+        raise refuse('State GA Net Worth Tax', 'n/a', "Georgia net worth tax corporation_type must be domestic or foreign.", "Georgia net worth tax corporation_type must be domestic or foreign.")
     if isinstance(months, bool) or not isinstance(months, int) or not 1 <= months <= 12:
-        raise ValueError("Georgia net worth tax months must be a whole number from 1 through 12.")
+        raise refuse('State GA Net Worth Tax', 'n/a', "Georgia net worth tax months must be a whole number from 1 through 12.", "Georgia net worth tax months must be a whole number from 1 through 12.")
     if initial_return and short_period:
-        raise ValueError("Georgia net worth tax: an initial return is not a prorated short period; use initial_return only.")
+        raise refuse('State GA Net Worth Tax', 'n/a', "Georgia net worth tax: an initial return is not a prorated short period; use initial_return only.", "Georgia net worth tax: an initial return is not a prorated short period; use initial_return only.")
     nw = money(net_worth if isinstance(net_worth, str) else str(net_worth))
     if corporation_type == "foreign":
         if georgia_net_worth is None:
-            raise ValueError("Georgia net worth tax for a foreign corporation needs the net worth employed in Georgia.")
+            raise refuse('State GA Net Worth Tax', 'n/a', "Georgia net worth tax for a foreign corporation needs the net worth employed in Georgia.", "Georgia net worth tax for a foreign corporation needs the net worth employed in Georgia.")
         base = money(georgia_net_worth if isinstance(georgia_net_worth, str) else str(georgia_net_worth))
         if base > nw and nw > 0:
-            raise ValueError("Georgia-employed net worth cannot exceed total net worth.")
+            raise refuse('State GA Net Worth Tax', 'n/a', "Georgia-employed net worth cannot exceed total net worth.", "Georgia-employed net worth cannot exceed total net worth.")
     else:
         if georgia_net_worth is not None:
-            raise ValueError("Domestic corporations use 100% of net worth; do not enter a Georgia-employed amount.")
+            raise refuse('State GA Net Worth Tax', 'n/a', "Domestic corporations use 100% of net worth; do not enter a Georgia-employed amount.", "Domestic corporations use 100% of net worth; do not enter a Georgia-employed amount.")
         base = nw
     scale = tax_per_scale(base)
     if short_period:

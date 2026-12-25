@@ -8,6 +8,7 @@ from pypdf.generic import (ArrayObject, DecodedStreamObject, DictionaryObject,
 
 from .reference_files import reference_path
 from .source_registry import require_verified
+from .diagnostics import refuse
 
 FORM_NAME = "f1118--2025.pdf"
 PIN = "3d013b2727273854fb2888092a4c4f694f7ed9596eb861539be0474510804e00"
@@ -28,17 +29,17 @@ def append_pdf(writer, identity, calculation):
     """Append the pinned Schedule H page with computed interest and asset deductions."""
     source = require_verified("f1118", 2025)
     if source.sha256 != PIN:
-        raise ValueError("Unexpected IRS Form 1118 source registry pin.")
+        raise refuse(FORM_NAME, 'n/a', "Unexpected IRS Form 1118 source registry pin.", "Unexpected IRS Form 1118 source registry pin.")
     raw = reference_path("federal", "irs", "2025", FORM_NAME).read_bytes()
     if sha256(raw).hexdigest() != PIN:
-        raise ValueError("The IRS Form 1118 PDF does not match its pinned SHA-256.")
+        raise refuse(FORM_NAME, 'n/a', "The IRS Form 1118 PDF does not match its pinned SHA-256.", "The IRS Form 1118 PDF does not match its pinned SHA-256.")
     if (type(identity) is not dict or type(identity.get("name")) is not str
             or not identity["name"].strip() or type(identity.get("ein")) is not str):
-        raise ValueError("Schedule H needs the reviewed organization name and EIN.")
+        raise refuse(FORM_NAME, 'n/a', "Schedule H needs the reviewed organization name and EIN.", "Schedule H needs the reviewed organization name and EIN.")
     if (type(calculation) is not dict or calculation.get("tax_year") != 2025
             or type(calculation.get("groups")) is not list
             or type(calculation.get("form_lines")) is not dict):
-        raise ValueError("Schedule H needs a computed reviewed 2025 Part II workpaper.")
+        raise refuse(FORM_NAME, 'n/a', "Schedule H needs a computed reviewed 2025 Part II workpaper.", "Schedule H needs a computed reviewed 2025 Part II workpaper.")
 
     temp = PdfWriter(clone_from=PdfReader(BytesIO(raw)))
     page = temp.pages[10]
@@ -52,10 +53,10 @@ def append_pdf(writer, identity, calculation):
 
     statutory = [row for row in calculation["groups"] if row["code"] != "US"]
     if len(statutory) > 5:
-        raise ValueError("Schedule H supports up to five statutory grouping rows plus U.S. source residual.")
+        raise refuse(FORM_NAME, 'n/a', "Schedule H supports up to five statutory grouping rows plus U.S. source residual.", "Schedule H supports up to five statutory grouping rows plus U.S. source residual.")
     residual = [row for row in calculation["groups"] if row["code"] == "US"]
     if len(residual) != 1:
-        raise ValueError("Schedule H needs exactly one U.S. source residual row.")
+        raise refuse(FORM_NAME, 'n/a', "Schedule H needs exactly one U.S. source residual row.", "Schedule H needs exactly one U.S. source residual row.")
 
     def add_group(row, index, *, residual_group=False):
         code_field = 41 + 25 * index
@@ -108,7 +109,7 @@ def append_pdf(writer, identity, calculation):
             elif isinstance(item, StreamObject):
                 normalized.append(temp._add_object(item))
             else:
-                raise ValueError("Unexpected IRS Schedule H PDF content object.")
+                raise refuse(FORM_NAME, 'n/a', "Unexpected IRS Schedule H PDF content object.", "Unexpected IRS Schedule H PDF content object.")
         page[NameObject("/Contents")] = ArrayObject(normalized)
     page[NameObject("/Annots")] = ArrayObject(
         annotation for annotation in page.get("/Annots", [])

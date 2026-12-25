@@ -21,6 +21,7 @@ tax_year=2026: f4684--2026.pdf (sha256 3959d42d..., data/irs-2026-pdf-sha256.jso
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 
@@ -28,16 +29,16 @@ ZERO = Decimal("0.00")
 def _a(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Form 4684 {label} cannot be negative.")
+        raise refuse('Form 4684', 'n/a', f"Form 4684 {label} cannot be negative.", f"Form 4684 {label} cannot be negative.")
     return m
 
 
 def event(*, properties, federally_declared, qualified_disaster=False):
     """properties: list of up to four dicts {"basis","reimbursement","fmv_before","fmv_after"} (strings)."""
     if not 1 <= len(properties) <= 4:
-        raise ValueError("Form 4684 Section A allows one to four properties per event.")
+        raise refuse('Form 4684', 'n/a', "Form 4684 Section A allows one to four properties per event.", "Form 4684 Section A allows one to four properties per event.")
     if qualified_disaster and not federally_declared:
-        raise ValueError("Form 4684 a qualified disaster loss must also be attributable to a federally declared disaster.")
+        raise refuse('Form 4684', 'n/a', "Form 4684 a qualified disaster loss must also be attributable to a federally declared disaster.", "Form 4684 a qualified disaster loss must also be attributable to a federally declared disaster.")
     gain = loss = ZERO
     cols = []
     for p in properties:
@@ -61,16 +62,17 @@ def event(*, properties, federally_declared, qualified_disaster=False):
 
 def summary(events, *, agi, estate_or_trust=False, reviewed, tax_year=2025):
     if reviewed is not True:
-        raise ValueError("Form 4684 requires an explicitly reviewed input set.")
+        raise refuse('Form 4684', 'n/a', "Form 4684 requires an explicitly reviewed input set.", "Form 4684 requires an explicitly reviewed input set.")
     if estate_or_trust:
-        raise ValueError("Form 4684 line 17 for estates and trusts follows its own instructions and isn't built.")
+        raise refuse('Form 4684', '17', "Form 4684 line 17 for estates and trusts follows its own instructions and isn't built.", "Form 4684 line 17 for estates and trusts follows its own instructions and isn't built.")
     if tax_year not in (2025, 2026):
-        raise ValueError("Form 4684 is built for 2025 and 2026.")
+        raise refuse('Form 4684', 'n/a', "Form 4684 is built for 2025 and 2026.", "Form 4684 is built for 2025 and 2026.")
     l13 = sum((e["line4"] for e in events), ZERO)
     fdd = sum((e["line12"] for e in events if e["federally_declared"]), ZERO)
     non_fdd = sum((e["line12"] for e in events if not e["federally_declared"]), ZERO)
     if tax_year == 2026 and non_fdd > 0 and l13 > 0:
-        raise ValueError("Form 4684 2026: offsetting gains with losses from no declared disaster needs the 2026 "
+        raise refuse('Form 4684', 'n/a', "Form 4684 2026: offsetting gains with losses from no declared disaster needs the 2026 "
+                         "instructions' worksheet, which is not pinned.", "Form 4684 2026: offsetting gains with losses from no declared disaster needs the 2026 "
                          "instructions' worksheet, which is not pinned.")
     l14 = fdd + min(non_fdd, l13) if non_fdd > 0 else fdd
     r = {"line13": l13, "line14": l14}

@@ -34,6 +34,7 @@ import datetime
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 
 from taxora.money import arithmetic_context, money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 HUNDRED = Decimal("100")
@@ -60,9 +61,9 @@ def _money_value(text, label):
     try:
         value = money(str(text))
     except ValueError:
-        raise ValueError(f"Form 706-GS(T) {label} must be a dollar amount with at most two cents.")
+        raise refuse('Form 706', 'n/a', f"Form 706-GS(T) {label} must be a dollar amount with at most two cents.", f"Form 706-GS(T) {label} must be a dollar amount with at most two cents.")
     if value < ZERO:
-        raise ValueError(f"Form 706-GS(T) {label} cannot be negative.")
+        raise refuse('Form 706', 'n/a', f"Form 706-GS(T) {label} cannot be negative.", f"Form 706-GS(T) {label} cannot be negative.")
     return value
 
 
@@ -70,9 +71,10 @@ def _percent(text):
     try:
         value = Decimal(str(text))
     except Exception:
-        raise ValueError("Form 706-GS(T) Part II line 15 must be a percentage from 0 through 100.")
+        raise refuse('Form 706', '15', "Form 706-GS(T) Part II line 15 must be a percentage from 0 through 100.", "Form 706-GS(T) Part II line 15 must be a percentage from 0 through 100.")
     if not value.is_finite() or value < ZERO or value > HUNDRED or value.as_tuple().exponent < -4:
-        raise ValueError("Form 706-GS(T) Part II line 15 must be a percentage from 0 through 100 "
+        raise refuse('Form 706', '15', "Form 706-GS(T) Part II line 15 must be a percentage from 0 through 100 "
+                         "with at most four decimals.", "Form 706-GS(T) Part II line 15 must be a percentage from 0 through 100 "
                          "with at most four decimals.")
     return value
 
@@ -81,10 +83,11 @@ def _inclusion_ratio(text):
     try:
         value = Decimal(str(text))
     except Exception:
-        raise ValueError("Form 706-GS(T) line 25 inclusion ratio must be entered as a decimal.")
+        raise refuse('Form 706', '25', "Form 706-GS(T) line 25 inclusion ratio must be entered as a decimal.", "Form 706-GS(T) line 25 inclusion ratio must be entered as a decimal.")
     if not value.is_finite() or value < ZERO or value > Decimal("1") \
             or value.as_tuple().exponent != -3:
-        raise ValueError("Form 706-GS(T) line 25 inclusion ratio must be from 0 through 1 with "
+        raise refuse('Form 706', '25', "Form 706-GS(T) line 25 inclusion ratio must be from 0 through 1 with "
+                         "exactly three decimals (instructions: round to at least 0.001).", "Form 706-GS(T) line 25 inclusion ratio must be from 0 through 1 with "
                          "exactly three decimals (instructions: round to at least 0.001).")
     return value
 
@@ -93,9 +96,10 @@ def _termination_date(text):
     try:
         d = datetime.date.fromisoformat(str(text))
     except ValueError:
-        raise ValueError("Form 706-GS(T) termination date must be YYYY-MM-DD.")
+        raise refuse('Form 706', 'n/a', "Form 706-GS(T) termination date must be YYYY-MM-DD.", "Form 706-GS(T) termination date must be YYYY-MM-DD.")
     if d.year < FIRST_RATE_YEAR:
-        raise ValueError("Form 706-GS(T) terminations before 2013 need the older maximum-rate table; "
+        raise refuse('Form 706', 'n/a', "Form 706-GS(T) terminations before 2013 need the older maximum-rate table; "
+                         "not built, refused.", "Form 706-GS(T) terminations before 2013 need the older maximum-rate table; "
                          "not built, refused.")
     return d
 
@@ -120,18 +124,19 @@ def schedule_a(*, termination_date, value_items, general_expenses=(), specific_e
     payments: Part III line 8 (Form 7004 payment).
     """
     if reviewed is not True:
-        raise ValueError("Form 706-GS(T) requires an explicitly reviewed input set.")
+        raise refuse('Form 706', 'n/a', "Form 706-GS(T) requires an explicitly reviewed input set.", "Form 706-GS(T) requires an explicitly reviewed input set.")
     for flag in REFUSED_FLAGS:
         if flags.pop(flag, False):
-            raise ValueError(f"Form 706-GS(T) '{flag}' answer is not built; refused.")
+            raise refuse('Form 706', 'n/a', f"Form 706-GS(T) '{flag}' answer is not built; refused.", f"Form 706-GS(T) '{flag}' answer is not built; refused.")
     if flags:
-        raise ValueError(f"Form 706-GS(T) unknown input: {', '.join(sorted(flags))}.")
+        raise refuse('Form 706', 'n/a', f"Form 706-GS(T) unknown input: {', '.join(sorted(flags))}.", f"Form 706-GS(T) unknown input: {', '.join(sorted(flags))}.")
     if additional_schedules:
-        raise ValueError("Form 706-GS(T) additional Schedules A (Part I line 9, Part II line 13, "
+        raise refuse('Form 706', '9', "Form 706-GS(T) additional Schedules A (Part I line 9, Part II line 13, "
+                         "Part III line 19, Part III line 6b) are not built; refused.", "Form 706-GS(T) additional Schedules A (Part I line 9, Part II line 13, "
                          "Part III line 19, Part III line 6b) are not built; refused.")
     _termination_date(termination_date)
     if not value_items:
-        raise ValueError("Form 706-GS(T) Schedule A needs at least one property item in Part I line 7.")
+        raise refuse('Form 706', '7', "Form 706-GS(T) Schedule A needs at least one property item in Part I line 7.", "Form 706-GS(T) Schedule A needs at least one property item in Part I line 7.")
 
     with localcontext(arithmetic_context()):
         line8 = _sum_items(value_items, "value", "Part I line 7 value")
@@ -147,7 +152,7 @@ def schedule_a(*, termination_date, value_items, general_expenses=(), specific_e
         line23 = line21
         line24 = line22 - line23
         if line24 < ZERO:
-            raise ValueError("Form 706-GS(T) line 24 taxable amount is negative; refused.")
+            raise refuse('Form 706', '24', "Form 706-GS(T) line 24 taxable amount is negative; refused.", "Form 706-GS(T) line 24 taxable amount is negative; refused.")
         line25 = _inclusion_ratio(inclusion_ratio)
         line26 = MAX_RATE_AFTER_2012
         line27 = line25 * line26

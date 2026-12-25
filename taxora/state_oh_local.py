@@ -18,6 +18,7 @@ from pathlib import Path
 from taxora._state_lines import ZERO
 from taxora._state_sheet import sheet, total
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 _DATA = Path(__file__).resolve().parent.parent / "data" / "local-oh-rita-2025-rates.json"
 # CCA instruction booklet page 9 and Schedule R: rate %, credit factor, cap on the work city rate that earns credit.
@@ -49,13 +50,13 @@ def _over_ten(amount):
 def _refund(l, prefix, overpaid, credit, refund):
     """`credit` is entered (applied to 2026); the rest of the overpayment is refunded."""
     if l[credit] > l[overpaid]:
-        raise ValueError(f"{prefix} line {credit} cannot be more than the overpayment on line {overpaid}.")
+        raise refuse('State OH Local', 'see message', f"{prefix} line {credit} cannot be more than the overpayment on line {overpaid}.", f"{prefix} line {credit} cannot be more than the overpayment on line {overpaid}.")
     l[refund] = _over_ten(l[overpaid] - l[credit])
 
 
 def _loss_floor(l, prefix, loss, against):
     if l[loss] > max(ZERO, l[against]):
-        raise ValueError(f"{prefix} line {loss} loss carryforward cannot be more than the income on line {against}.")
+        raise refuse('State OH Local', 'see message', f"{prefix} line {loss} loss carryforward cannot be more than the income on line {against}.", f"{prefix} line {loss} loss carryforward cannot be more than the income on line {against}.")
 
 
 @sheet("OH", "Columbus IR-25 page 2", "b2 w2 box 1; b3 w2 box 5; b4 w2 box 18; b6 columbus tax withheld; o tax withheld or paid to other cities; "
@@ -66,13 +67,13 @@ def compute_columbus_page_2(l, columbus_resident, intrastate_transportation_empl
     require_state_package("OH")
     p = "Columbus IR-25 page 2"
     if columbus_resident and (l["c5a"] or intrastate_transportation_employee or l["c9"]):
-        raise ValueError(f"{p}: Part C lines 5a to 11 are only for nonresidents.")
+        raise refuse('State OH Local', '5a', f"{p}: Part C lines 5a to 11 are only for nonresidents.", f"{p}: Part C lines 5a to 11 are only for nonresidents.")
     l["b5"] = max(l["b2"], l["b3"], l["b4"])
     l["b7"] = _credit(l["b5"], l["o"], Decimal("0.025")) if columbus_resident else ZERO
     l["c5b"] = _c(l["b5"] * Decimal("0.90")) if intrastate_transportation_employee else ZERO
     l["c7"] = max(ZERO, 260 - l["c6"])
     if l["c9"] > l["c7"]:
-        raise ValueError(f"{p} line 9 days outside Columbus cannot be more than the {l['c7']} workdays on line 7.")
+        raise refuse('State OH Local', '9', f"{p} line 9 days outside Columbus cannot be more than the {l['c7']} workdays on line 7.", f"{p} line 9 days outside Columbus cannot be more than the {l['c7']} workdays on line 7.")
     l["c8"] = _c(l["b5"] / l["c7"]) if l["c7"] else ZERO
     l["c10"] = l["c7"] - l["c9"]
     l["c11"] = _c(l["b5"] * l["c9"] / l["c7"]) if l["c7"] else ZERO
@@ -87,7 +88,7 @@ def compute_columbus_ir25(l, columbus_resident, joint_return):
     require_state_package("OH")
     p = "Columbus IR-25"
     if not columbus_resident and any(l[n] for n in ("6", "d3", "d8", "d9", "d10", "d11")):
-        raise ValueError(f"{p}: line 6 and Part D lines 3 and 8 to 11 are only for Columbus residents.")
+        raise refuse('State OH Local', '6', f"{p}: line 6 and Part D lines 3 and 8 to 11 are only for Columbus residents.", f"{p}: line 6 and Part D lines 3 and 8 to 11 are only for Columbus residents.")
     l["d5"] = total(l, "d1", "d2", "d3", "d4")
     _loss_floor(l, p, "d6", "d5")
     l["d7"] = l["d5"] - l["d6"]
@@ -99,7 +100,7 @@ def compute_columbus_ir25(l, columbus_resident, joint_return):
     l["3"] = l["1"] + l["2"]
     l["4"] = _c(l["3"] * Decimal("0.025"))
     if l["6"] > _c(l["1"] * Decimal("0.025")):
-        raise ValueError(f"{p} line 6 cannot be more than 2.5 percent of the wages. Use the page 2 line 7 credit of each employer.")
+        raise refuse('State OH Local', '6', f"{p} line 6 cannot be more than 2.5 percent of the wages. Use the page 2 line 7 credit of each employer.", f"{p} line 6 cannot be more than 2.5 percent of the wages. Use the page 2 line 7 credit of each employer.")
     l["d13"] = l["7"] = min(l["d13"], max(ZERO, l["4"] - l["5"] - l["6"]))
     l["8"] = l["4"] - l["5"] - l["6"] - l["7"]
     balance = l["8"] - l["9"]
@@ -126,19 +127,19 @@ def compute_cincinnati(l, cincinnati_resident):
     require_state_package("OH")
     p, rate = "Cincinnati return", Decimal("0.018")
     if not cincinnati_resident and (l["b3a"] or l["p"]):
-        raise ValueError(f"{p}: partnership income and other-city credits are only for Cincinnati residents.")
+        raise refuse('State OH Local', 'n/a', f"{p}: partnership income and other-city credits are only for Cincinnati residents.", f"{p}: partnership income and other-city credits are only for Cincinnati residents.")
     if l["b1p"] > 100 or (not cincinnati_resident and l["b1a"] and not l["b1p"]):
-        raise ValueError(f"{p}: nonresidents enter the Schedule Y percent of Schedule C income, from 0 to 100.")
+        raise refuse('State OH Local', 'n/a', f"{p}: nonresidents enter the Schedule Y percent of Schedule C income, from 0 to 100.", f"{p}: nonresidents enter the Schedule Y percent of Schedule C income, from 0 to 100.")
     l["1"], l["9a"], other = _jobs(l, rate, cincinnati_resident)
     if l["4"] > l["1"]:
-        raise ValueError(f"{p} line 4 cannot be more than the wages on line 1.")
+        raise refuse('State OH Local', '4', f"{p} line 4 cannot be more than the wages on line 1.", f"{p} line 4 cannot be more than the wages on line 1.")
     l["b1p"] = l["b1p"] or Decimal(100)
     l["b1c"] = _c(l["b1a"] * l["b1p"] / 100)
     for n in "234":
         l[f"b{n}c"] = l[f"b{n}a"]
     before = total(l, "b1c", "b2c", "b3c", "b4c")
     if l["b5"] > max(ZERO, before):
-        raise ValueError(f"{p} Worksheet B line 5 loss carryforward cannot be more than the income.")
+        raise refuse('State OH Local', '5', f"{p} Worksheet B line 5 loss carryforward cannot be more than the income.", f"{p} Worksheet B line 5 loss carryforward cannot be more than the income.")
     l["b6"] = l["6"] = before - l["b5"]
     l["5"] = l["1"] - l["4"]
     l["7"] = l["5"] + max(ZERO, l["6"])
@@ -188,15 +189,15 @@ def compute_toledo_nonresident(l, part_year_resident):
     require_state_package("OH")
     p = "Toledo nonresident return"
     if l["8"] and not part_year_resident:
-        raise ValueError(f"{p} line 8 is only for a part-year Toledo resident.")
+        raise refuse('State OH Local', '8', f"{p} line 8 is only for a part-year Toledo resident.", f"{p} line 8 is only for a part-year Toledo resident.")
     if l["b1p"] > 100:
-        raise ValueError(f"{p}: the Toledo percent of Schedule C income is from 0 to 100.")
+        raise refuse('State OH Local', 'n/a', f"{p}: the Toledo percent of Schedule C income is from 0 to 100.", f"{p}: the Toledo percent of Schedule C income is from 0 to 100.")
     if l["v6"]:
         l["v4"] = l["v1"] + l["v2"] + l["v3"]
         l["v5"] = max(ZERO, 260 - l["v4"])
         l["v9"] = l["v5"] - l["v8"]
         if l["v9"] < 0 or not l["v5"]:
-            raise ValueError(f"{p}: the days outside Toledo cannot be more than the {l['v5']} workdays.")
+            raise refuse('State OH Local', 'n/a', f"{p}: the days outside Toledo cannot be more than the {l['v5']} workdays.", f"{p}: the days outside Toledo cannot be more than the {l['v5']} workdays.")
         l["v7"] = _c(l["v6"] / l["v5"])
         l["v10"] = _c(l["v6"] * l["v9"] / l["v5"])
         l["1"] += l["v10"]
@@ -219,7 +220,7 @@ def compute_dayton(l, dayton_resident):
     require_state_package("OH")
     p, rate = "Dayton R-I", Decimal("0.025")
     if l["p"] and not dayton_resident:
-        raise ValueError(f"{p}: other-city credits are only for Dayton residents.")
+        raise refuse('State OH Local', 'n/a', f"{p}: other-city credits are only for Dayton residents.", f"{p}: other-city credits are only for Dayton residents.")
     l["1"], l["5a"], l["5b"] = _jobs(l, rate, dayton_resident)
     l["e8"] = total(l, "e1", "e2", "e3", "e4", "e5", "e6")
     _loss_floor(l, p, "e7", "e8")
@@ -247,7 +248,7 @@ def compute_akron(l, akron_resident):
     require_state_package("OH")
     p, rate = "Akron IR", Decimal("0.025")
     if not akron_resident and any(l[f"r{n}{c}"] for n in (3, 4, 5, 6) for c in _AKRON):
-        raise ValueError(f"{p}: nonresidents report only Akron income in column A of page 2.")
+        raise refuse('State OH Local', 'n/a', f"{p}: nonresidents report only Akron income in column A of page 2.", f"{p}: nonresidents report only Akron income in column A of page 2.")
     l["1"], l["6a"], jobs = _jobs(l, rate, akron_resident)
     l["r2a"] = Decimal("2.5")
     for c in "abcdef":
@@ -268,7 +269,7 @@ def compute_akron(l, akron_resident):
     l["r15g"] = l["2"] = total(l, *("r15" + c for c in "abcdef"))
     l["r19g"] = total(l, *("r19" + c for c in _AKRON))
     if l["3"] > l["1"]:
-        raise ValueError(f"{p} line 3 cannot be more than the wages on line 1.")
+        raise refuse('State OH Local', '3', f"{p} line 3 cannot be more than the wages on line 1.", f"{p} line 3 cannot be more than the wages on line 1.")
     l["4"] = l["1"] + l["2"] - l["3"]
     l["5"] = _c(l["4"] * rate)
     l["6b"] = jobs + l["r19g"]
@@ -287,10 +288,10 @@ def _rita_row(city):
     """(rate, credit factor, credit limit) as fractions for a RITA member."""
     found = _rita().get(" ".join(str(city).split()).lower())
     if not found:
-        raise ValueError(f"RITA Form 37: {city!r} is not a RITA municipality in the 2025 table. Check the spelling at ritaohio.com/TaxRatesTable.")
+        raise refuse('State OH Local', 'n/a', f"RITA Form 37: {city!r} is not a RITA municipality in the 2025 table. Check the spelling at ritaohio.com/TaxRatesTable.", f"RITA Form 37: {city!r} is not a RITA municipality in the 2025 table. Check the spelling at ritaohio.com/TaxRatesTable.")
     name, row = found
     if len(row) > 3:
-        raise ValueError(f"RITA Form 37: {name} started its tax on {row[3]}, so a part-year rate is needed. File through RITA.")
+        raise refuse('State OH Local', 'n/a', f"RITA Form 37: {name} started its tax on {row[3]}, so a part-year rate is needed. File through RITA.", f"RITA Form 37: {name} started its tax on {row[3]}, so a part-year rate is needed. File through RITA.")
     return tuple(Decimal(x) / 100 for x in row)
 
 
@@ -310,11 +311,11 @@ def compute_rita37(l, residence_municipality, work_city_1, work_city_2, work_cit
     require_state_package("OH")
     p = "RITA Form 37"
     if pass_through_income_taxed_by_another_city:
-        raise ValueError(f"{p}: Schedule P and Worksheet R (partnership income taxed by another city) are not supported.")
+        raise refuse('State OH Local', 'n/a', f"{p}: Schedule P and Worksheet R (partnership income taxed by another city) are not supported.", f"{p}: Schedule P and Worksheet R (partnership income taxed by another city) are not supported.")
     resident = bool(str(residence_municipality).strip())
     rate, factor, limit = _rita_row(residence_municipality) if resident else (ZERO, ZERO, ZERO)
     if not resident and any(l[n] for n in ("j23a", "j23b", "j24a", "j24b", "j25a", "j25b", "j26a", "j26b", "j28", "7b")):
-        raise ValueError(f"{p}: enter the RITA municipality of residence for home-city income.")
+        raise refuse('State OH Local', 'n/a', f"{p}: enter the RITA municipality of residence for home-city income.", f"{p}: enter the RITA municipality of residence for home-city income.")
     places = dict(zip("cdef", (location_3, location_4, location_5, location_6)))
     home = str(residence_municipality).strip().lower()
     l["a5"], l["b5"], l["c5"] = (total(l, *(c + str(n) for n in range(1, 5))) for c in "abc")
@@ -327,9 +328,9 @@ def compute_rita37(l, residence_municipality, work_city_1, work_city_2, work_cit
         if not l["j27" + c]:
             continue
         if not str(place).strip() or str(place).strip().lower() == home:
-            raise ValueError(f"{p} Schedule J: name each work location in columns 3 to 6, not the home city.")
+            raise refuse('State OH Local', 'n/a', f"{p} Schedule J: name each work location in columns 3 to 6, not the home city.", f"{p} Schedule J: name each work location in columns 3 to 6, not the home city.")
         if l["j30" + c] > max(ZERO, l["j27" + c]):
-            raise ValueError(f"{p} line 30 carryforward cannot be more than the location's income.")
+            raise refuse('State OH Local', '30', f"{p} line 30 carryforward cannot be more than the location's income.", f"{p} line 30 carryforward cannot be more than the location's income.")
         member = " ".join(str(place).split()).lower() in _rita()
         rates[c] = _rita_row(place)[0] if member else l["j32" + c] / 100
         l["j31" + c] = max(ZERO, l["j27" + c] - l["j30" + c])
@@ -365,7 +366,7 @@ def compute_rita37(l, residence_municipality, work_city_1, work_city_2, work_cit
     cities = (work_city_1, work_city_2, work_city_3, work_city_4)
     for n, city in enumerate(cities, 1):
         if l[f"b{n}"] and not str(city).strip():
-            raise ValueError(f"{p}: name the work city of W-2 {n}, because it withheld work city tax.")
+            raise refuse('State OH Local', 'n/a', f"{p}: name the work city of W-2 {n}, because it withheld work city tax.", f"{p}: name the work city of W-2 {n}, because it withheld work city tax.")
     l["5b"] = (sum((_credit(l[f"a{n}"], l[f"b{n}"], limit) for n in range(1, 5)), ZERO) + _credit(l["k1"], l["k34"], limit)
                + _credit(l["k3"], l["k35"], limit) + potential)
     l["5c"] = min(l["5a"], l["5b"])
@@ -385,7 +386,7 @@ def compute_rita37(l, residence_municipality, work_city_1, work_city_2, work_cit
 
 def _cca_rate(city):
     if city not in CCA:
-        raise ValueError(f"CCA return: {city!r} is not a CCA municipality. Members are {', '.join(CCA)}.")
+        raise refuse('State OH Local', 'n/a', f"CCA return: {city!r} is not a CCA municipality. Members are {', '.join(CCA)}.", f"CCA return: {city!r} is not a CCA municipality. Members are {', '.join(CCA)}.")
     return CCA[city]
 
 
@@ -405,21 +406,21 @@ def compute_cca(l, residence_city, work_city_1, work_city_2, work_city_3, work_c
     require_state_package("OH")
     p = "CCA return"
     if business_losses_in_several_cities:
-        raise ValueError(f"{p}: use the CCA Resident Business/Rental Income Worksheet, which is not supported.")
+        raise refuse('State OH Local', 'n/a', f"{p}: use the CCA Resident Business/Rental Income Worksheet, which is not supported.", f"{p}: use the CCA Resident Business/Rental Income Worksheet, which is not supported.")
     names = [str(n).strip() for n in (work_city_1, work_city_2, work_city_3, work_city_4)]
     if len({n for n in names if n}) != len([n for n in names if n]):
-        raise ValueError(f"{p}: list each work city only once.")
+        raise refuse('State OH Local', 'n/a', f"{p}: list each work city only once.", f"{p}: list each work city only once.")
     if residence_city:
         _cca_rate(residence_city)
     elif any(l[n] for n in ("14a", "14c", "14d", "14e")):
-        raise ValueError(f"{p}: choose the CCA city of residence for line 14.")
+        raise refuse('State OH Local', '14', f"{p}: choose the CCA city of residence for line 14.", f"{p}: choose the CCA city of residence for line 14.")
     credit = l["10h"] = l["15b"] = ZERO
     l["15a"] = l["14a"] if residence_city else ZERO
     residence_tax = _c(l["14a"] * _adjusted(residence_city, ZERO) / 100) if residence_city else ZERO
     for n, city in enumerate(names, 1):
         income = l[f"{n}a"]
         if income and not city:
-            raise ValueError(f"{p}: name work city {n}.")
+            raise refuse('State OH Local', 'n/a', f"{p}: name work city {n}.", f"{p}: name work city {n}.")
         member = city in CCA
         percent = CCA[city][0] if member else l[f"{n}b"]
         l[f"{n}b"] = percent if income else ZERO

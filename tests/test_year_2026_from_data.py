@@ -77,9 +77,15 @@ class WageEarner2026(unittest.TestCase):
 
     def test_2026_qss_uses_the_single_qbi_threshold(self):
         # Rev. Proc. 2025-32 .26: $403,500 MFJ, $201,750 QSS. Before QBI = 250,000 - 32,200.
-        with self.assertRaisesRegex(FromDataError, "Form 8995-A for 2026 is not built"):
-            one(filing_status="qss", lines=dict(ZERO, **{"1z": "250000", "12e": "32200", "25d": "0"}),
+        # Above the simplified limit, the provisional 2025 Form 8995-A rules now run and are marked.
+        r = one(filing_status="qss", lines=dict(ZERO, **{"1z": "250000", "12e": "32200", "25d": "0"}),
                 qbi={"trades": [{"qbi": "50000", "w2": "0", "ubia": "0", "sstb": False}]})
+        # 2025 Form 8995-A placeholder: threshold 197,300, phase-in range 50,000. The 59% phase-in
+        # gives line 12 = 5,900 and that is the provisional QBI deduction.
+        self.assertEqual(r["form1040"]["13a"], "5900.00")
+        self.assertTrue(r["provisional_2026"])
+        self.assertIn("f8995a", r["provisional_sources"])
+        self.assertIn("PROVISIONAL 2026", r["unverified"])
 
 
 class Credits2026(unittest.TestCase):
@@ -118,8 +124,8 @@ class Refusals2026(unittest.TestCase):
             with self.assertRaises(FromDataError):
                 one(tax_year=year)
 
-    def test_schedule_a_workpaper_refused(self):
-        with self.assertRaisesRegex(FromDataError, "2026 Schedule A workpaper is not built"):
+    def test_schedule_a_workpaper_needs_a_2026_result(self):
+        with self.assertRaisesRegex(FromDataError, "schedule_a must be a 2026 Schedule A result"):
             one(itemized=True, schedule_a={"itemize": True})
 
     def test_capital_schedule_d_2026_accepted_and_hsa_wired(self):
@@ -142,10 +148,16 @@ class Refusals2026(unittest.TestCase):
         r = one(schedule1={"part1": {}, "options": {"se_line13": "100"}})
         self.assertEqual(r["form1040"]["10"], "100.00")
 
-    def test_form8995a_refused(self):
-        with self.assertRaisesRegex(FromDataError, "Form 8995-A for 2026 is not built"):
-            one(lines=dict(ZERO, **{"1z": "250000", "12e": "16100", "25d": "0"}),
+    def test_form8995a_uses_2025_rules_as_provisional_placeholder(self):
+        r = one(lines=dict(ZERO, **{"1z": "250000", "12e": "16100", "25d": "0"}),
                 qbi={"trades": [{"qbi": "10000", "w2": "0", "ubia": "0", "sstb": False}]})
+        self.assertEqual(r["trace"]["qbi"]["form"], "8995-A")
+        self.assertTrue(r["trace"]["qbi"]["provisional_2026"])
+        # 2025 Form 8995-A placeholder: before = 233,900, phase-in (233,900 - 197,300) / 50,000.
+        self.assertEqual(r["form1040"]["13a"], "536.00")
+        self.assertTrue(r["provisional_2026"])
+        self.assertEqual(r["provisional_sources"], ["f8995a"])
+        self.assertIn("PROVISIONAL 2026", r["unverified"])
 
     def test_eic_schedule_inputs_2026(self):
         r = one(lines=dict(ZERO, **{"1z": "25000", "12e": "24150", "25d": "1000"}),
@@ -177,11 +189,52 @@ class Refusals2026(unittest.TestCase):
             one(filing_status="mfs", lines=dict(ZERO, **{"1z": "700000", "12e": "16100", "25d": "0"}),
                 amt={})
 
-    def test_schedules_2_3_refused(self):
-        with self.assertRaisesRegex(FromDataError, "Schedule 2 entries for 2026 are not built"):
-            one(schedule2={"5": "100"})
-        with self.assertRaisesRegex(FromDataError, "Schedule 3 entries for 2026 are not built"):
-            one(schedule3={"1": "100"})
+    def test_schedule_2_and_3_supported_lines_wired(self):
+        # 2026 Schedule 2 (final 2026 form face): line 14 = 13a-13z = 20 (13c);
+        # line 15 = 4-11 + 14 = 1,000 + 100 + 50 + 30 + 20 = 1,200; line 16c = 12 + 8 = 20;
+        # line 17d = 10 + 5 = 15; line 20 = 16c + 17d + 18 + 19c = 20 + 15 + 15 = 50;
+        # line 21 = 15 + 20 = 1,250 -> Form 1040 line 23.
+        r = one(schedule2={"4": "1000", "5": "100", "6": "50", "11": "30", "13c": "20",
+                           "16a": "12", "16b": "8", "17b": "10", "17c": "5", "18": "15"},
+                schedule3={"2": "100", "4": "50", "5a": "25", "6b": "10", "6c": "15", "6g": "5",
+                           "6h": "7", "10": "300"})
+        s2, f = r["schedule2"], r["form1040"]
+        self.assertEqual((s2["1z"], s2["3"], s2["14"], s2["15"]),
+                         ("0.00", "0.00", "20.00", "1200.00"))
+        self.assertEqual((s2["16c"], s2["17d"], s2["19c"], s2["20"], s2["21"]),
+                         ("20.00", "15.00", "0.00", "50.00", "1250.00"))
+        self.assertEqual((f["17"], f["23"]), ("0.00", "1250.00"))
+        s3 = r["schedule3"]
+        self.assertEqual((s3["7"], s3["8"]), ("37.00", "212.00"))
+        self.assertEqual((s3["14"], s3["15"]), ("0.00", "300.00"))
+        self.assertEqual((f["20"], f["31"]), ("212.00", "300.00"))
+
+    def test_schedule_2_and_3_unsupported_lines_refused(self):
+        for key in ("1a", "1b", "9", "10", "12", "13e", "17a", "19b"):
+            with self.assertRaisesRegex(FromDataError, f"Schedule 2 line {key} for 2026 is not built"):
+                one(schedule2={key: "100"})
+        for key in ("1", "5b", "6a", "6e", "9", "11", "12", "13c"):
+            with self.assertRaisesRegex(FromDataError, f"Schedule 3 line {key} for 2026 is not built"):
+                one(schedule3={key: "100"})
+
+    def test_instruction_dependent_schedule_lines_use_2025_instructions_provisionally(self):
+        r = one(schedule2={"7": "100", "13a": "20"}, schedule3={"13b": "30"})
+        self.assertTrue(r["provisional_2026"])
+        self.assertEqual(r["provisional_sources"], ["i1040gi"])
+        self.assertIn("PROVISIONAL 2026", r["unverified"])
+        self.assertIn("2026 Form 1040 instructions", r["unverified"])
+        self.assertIn("CHANGE WHEN FINAL 2026 SOURCES POST", r["unverified"])
+        self.assertEqual(r["schedule2"]["15"], "120.00")
+        self.assertEqual(r["schedule2"]["21"], "120.00")
+        self.assertEqual(r["form1040"]["23"], "120.00")
+        self.assertEqual(r["schedule3"]["14"], "30.00")
+        self.assertEqual(r["form1040"]["31"], "30.00")
+        with self.assertRaisesRegex(FromDataError, "Unknown Schedule 2 line"):
+            one(schedule2={"99": "1"})
+        with self.assertRaisesRegex(FromDataError, "Schedule 2 line 3 is a total figured here"):
+            one(schedule2={"3": "1"})
+        with self.assertRaisesRegex(FromDataError, "Schedule 3 line 8 is a total figured here"):
+            one(schedule3={"8": "1"})
 
 
 if __name__ == "__main__":

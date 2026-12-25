@@ -172,31 +172,8 @@ def statements(q, expected_digest):
             "partners": out, "review": review, "source": SOURCE}
 
 
-def form8985(result, *, corrected=False):
-    """Return Form 8985 Part I items C and E, Part II items D-G and Part IV totals from a statements() result.
-
-    Instructions for Form 8985 and 8985-V (https://irs.gov/instructions/i8985, read 2026-12-14):
-    Part I item C is the number of Forms 8986; item E is "1 of 1" (batches over 500 partners
-    are not built); Part II items D-G match the Forms 8986; Part IV totals each adjusted K-1
-    line and code across the Forms 8986, columns (d), (f), (g) and (h) = (d) + (g), with
-    "NA" in column (c) when no code applies and totals of (f), (g) and (h) at the bottom.
-    An AAR partnership files it with the AAR; an audited partnership submits it electronically
-    within 60 days after the adjustments are finally determined. A corrected Form 8985 must
-    include all the Forms 8986 originally submitted.
-    """
-    if type(result) is not dict or not {"push_out", "part_ii", "partners"} <= set(result):
-        raise guided("Form 8986", "Form 8985",
-            "Give the result of form8986.statements().",
-            "Pass the result of form8986.statements().")
-    if type(corrected) is not bool:
-        raise guided("Form 8986", "Form 8985",
-            "Say whether this is a corrected Form 8985.",
-            "Set the corrected flag to true or false.")
+def _form8985_one(result, *, corrected, batch, total_batches):
     n = len(result["partners"])
-    if not 1 <= n <= 500:
-        raise guided("Form 8986", "Form 8985",
-            "Submissions of more than 500 Forms 8986 are batched; batching is not built.",
-            "Prepare the batched submissions outside the package.")
     order, sums = [], {}
     for p in result["partners"]:
         for r in p["part_v"]:
@@ -214,6 +191,45 @@ def form8985(result, *, corrected=False):
     review = ["A corrected Form 8985 must include all the Forms 8986 originally submitted."] if corrected else []
     review.append("File with the AAR in the same manner as the AAR." if result["push_out"] == "aar" else
                   "Submit electronically within 60 days after the adjustments are finally determined.")
-    return {"corrected": corrected, "part_i": {"C_number_of_forms_8986": n, "E_batch": "1 of 1"},
+    return {"corrected": corrected, "part_i": {"C_number_of_forms_8986": n, "E_batch": f"{batch} of {total_batches}"},
             "part_ii": dict(result["part_ii"]), "part_iv": part_iv, "part_iv_totals": total,
             "review": review, "source": "Instructions for Form 8985 and Form 8985-V (read 2026-12-14)"}
+
+
+def form8985(result, *, corrected=False):
+    """Return Form 8985 Part I items C and E, Part II items D-G and Part IV totals from a statements() result.
+
+    Instructions for Form 8985 and 8985-V (https://irs.gov/instructions/i8985, read 2026-12-14):
+    Part I item C is the number of Forms 8986; item E is the batch number, "i of b", with at most
+    500 Forms 8986 per batch; Part II items D-G match the Forms 8986; Part IV totals each adjusted K-1
+    line and code across the Forms 8986, columns (d), (f), (g) and (h) = (d) + (g), with
+    "NA" in column (c) when no code applies and totals of (f), (g) and (h) at the bottom.
+    An AAR partnership files it with the AAR; an audited partnership submits it electronically
+    within 60 days after the adjustments are finally determined. A corrected Form 8985 must
+    include all the Forms 8986 originally submitted. Batching is supported: more than 500 partners
+    yields one Form 8985 per batch of up to 500 partners.
+    """
+    if type(result) is not dict or not {"push_out", "part_ii", "partners"} <= set(result):
+        raise guided("Form 8986", "Form 8985",
+            "Give the result of form8986.statements().",
+            "Pass the result of form8986.statements().")
+    if type(corrected) is not bool:
+        raise guided("Form 8986", "Form 8985",
+            "Say whether this is a corrected Form 8985.",
+            "Set the corrected flag to true or false.")
+    n = len(result["partners"])
+    if n < 1:
+        raise guided("Form 8986", "Form 8985",
+            "Give a statement for each reviewed-year partner.",
+            "Add a statement for each reviewed-year partner.")
+    size = 500
+    chunks = [result["partners"][i:i + size] for i in range(0, n, size)]
+    total_batches = len(chunks)
+    forms = []
+    for i, chunk in enumerate(chunks, 1):
+        subset = dict(result)
+        subset["partners"] = chunk
+        forms.append(_form8985_one(subset, corrected=corrected, batch=i, total_batches=total_batches))
+    if total_batches == 1:
+        return forms[0]
+    return forms

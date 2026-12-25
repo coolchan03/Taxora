@@ -1,3 +1,4 @@
+from taxora.diagnostics import refuse
 """Section 179 expense limits and phase-out, tax years 2024, 2025 and 2026.
 
 Sources:
@@ -38,7 +39,7 @@ LIMITS = {
 
 def _year(tax_year: int) -> tuple:
     if type(tax_year) is not int or tax_year not in LIMITS:
-        raise ValueError(f"Section 179 limits are pinned for 2024, 2025 and 2026 only; not {tax_year}.")
+        raise refuse('Form 4562', 'Section 179', f"Section 179 limits are pinned for 2024, 2025 and 2026 only; not {tax_year}.", 'Correct the value named in the message, then try again.')
     return LIMITS[tax_year]
 
 
@@ -47,7 +48,7 @@ def limit(tax_year: int, placed_in_service_cost) -> Decimal:
     maximum, threshold, _suv, _source = _year(tax_year)
     cost = money(placed_in_service_cost)
     if cost < 0:
-        raise ValueError("Cost placed in service cannot be negative.")
+        raise refuse('Form 4562', 'Section 179', "Cost placed in service cannot be negative.", 'Correct the value named in the message, then try again.')
     excess = max(Decimal("0.00"), cost - threshold)
     return max(Decimal("0.00"), maximum - excess)
 
@@ -57,5 +58,5 @@ def suv_cap(tax_year: int, elected) -> Decimal:
     _maximum, _threshold, suv, _source = _year(tax_year)
     amount = money(elected)
     if amount < 0:
-        raise ValueError("Elected amount cannot be negative.")
+        raise refuse('Form 4562', 'Section 179', "Elected amount cannot be negative.", 'Correct the value named in the message, then try again.')
     return min(amount, suv)

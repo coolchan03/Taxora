@@ -21,6 +21,7 @@ completion of the schedules themselves.
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 FIVE_PERCENT = Decimal("0.05")
@@ -51,10 +52,10 @@ SCHEDULE_FOR = {
 
 def _amt(label, value):
     if value is None:
-        raise ValueError(f"Missing Form 990 Part IV amount: {label}; enter 0.00 if none.")
+        raise refuse('Form 990', 'n/a', f"Missing Form 990 Part IV amount: {label}; enter 0.00 if none.", f"Missing Form 990 Part IV amount: {label}; enter 0.00 if none.")
     amount = money(value if isinstance(value, str) else str(value))
     if amount < ZERO:
-        raise ValueError(f"Form 990 Part IV {label} can't be negative.")
+        raise refuse('Form 990', 'n/a', f"Form 990 Part IV {label} can't be negative.", f"Form 990 Part IV {label} can't be negative.")
     return amount
 
 
@@ -66,20 +67,20 @@ def part4(*, answers, amounts, reviewed):
     "3_foreign_individuals", "6", "11e".
     """
     if reviewed is not True:
-        raise ValueError("Form 990 Part IV requires an explicitly reviewed input set.")
+        raise refuse('Form 990', 'n/a', "Form 990 Part IV requires an explicitly reviewed input set.", "Form 990 Part IV requires an explicitly reviewed input set.")
     for line in ANSWER_LINES:
         if not isinstance(answers.get(line), bool):
-            raise ValueError(f"Form 990 Part IV line {line} needs an explicit Yes or No answer.")
+            raise refuse('Form 990', 'see message', f"Form 990 Part IV line {line} needs an explicit Yes or No answer.", f"Form 990 Part IV line {line} needs an explicit Yes or No answer.")
     out = {line: answers[line] for line in ANSWER_LINES}
     custodian = out.pop("9_custodian_or_credit_counseling")
     for sub, parent in SUB_QUESTIONS.items():
         given = answers.get(sub)
         if out[parent]:
             if not isinstance(given, bool):
-                raise ValueError(f"Form 990 Part IV line {sub} needs an answer: line {parent} is Yes.")
+                raise refuse('Form 990', 'see message', f"Form 990 Part IV line {sub} needs an answer: line {parent} is Yes.", f"Form 990 Part IV line {sub} needs an answer: line {parent} is Yes.")
             out[sub] = given
         elif given is not None:
-            raise ValueError(f"Form 990 Part IV line {sub} is skipped when line {parent} is No.")
+            raise refuse('Form 990', 'see message', f"Form 990 Part IV line {sub} is skipped when line {parent} is No.", f"Form 990 Part IV line {sub} is skipped when line {parent} is No.")
 
     a = {k: _amt(k, amounts.get(k)) for k in
          ("5", "10", "12", "13", "15", "16", "21", "22", "25", "1c", "8a", "9a", "1", "2",

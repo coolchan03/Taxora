@@ -1,6 +1,6 @@
 # Taxora integration overview (item 16.3)
 
-Updated 2026-12-21 for version 1.0.2. This document describes how the shipped modules fit together. `ARCHITECTURE.md` holds the long-form design; `PROGRESS.md` and `COMPLETION_CHECKLIST.md` hold the evidence.
+Updated 2026-12-25 for version 1.0.10. This document describes how the shipped modules fit together. `ARCHITECTURE.md` holds the long-form design; `PROGRESS.md` and `COMPLETION_CHECKLIST.md` hold the evidence.
 
 ## 1. Engine
 
@@ -31,7 +31,7 @@ Updated 2026-12-21 for version 1.0.2. This document describes how the shipped mo
 
 - `taxora/storage.py` stores one `.taxora` SQLite file per client or entity. It provides clients, drafts, autosave, revision history, restore, read-only open and an append-only SHA-256 audit chain (`taxora/audit_history.py`).
 - `taxora/backup.py` creates and restores AES-GCM encrypted backups (`taxora/encrypted_storage.py` is the encryption adapter). Encryption at rest is available but not default-on; the owner moved default-on to v1.1.
-- Storage v2 modules (`return_identity.py`, `return_store.py`, `return_migration.py`) are an opt-in schema. The v1 runtime remains the active application path.
+- Storage v2 modules (`return_identity.py`, `return_store.py`, `return_migration.py`, `return_store_client.py`) are an opt-in synthetic-only schema. The desktop workspace can open one v2 return or save a separate v2 copy from the Audit screen (`Workspace.migrate_to_v2`); v1 remains the default and there is no automatic cutover or encryption (see `docs/storage-v2.md`).
 - `taxora/firm_directory.py`, `firm_access.py`, `practice.py` and `practice_store.py` add firm/practice models; they are not encrypted and do not have full Tk screens.
 
 ## 5. How the parts connect
@@ -39,8 +39,12 @@ Updated 2026-12-21 for version 1.0.2. This document describes how the shipped mo
 - Input screens edit values and write through `storage.py`; `autosave_draft` saves and creates revisions.
 - Calculation modules compute exact line results. Results flow into entry screens, diagnostics and print-set builders.
 - Diagnostics name the missing or invalid input and can resolve the screen and field to jump to.
-- Import (`taxora/data_import.py`, `prior_year_rollover.py`) and Aera boundary modules (`tb_mapping.py`, `tax_adjustments.py`) produce review proposals only. They never post to Taxora or Aera automatically.
-- `taxora/filing_readiness.py` and `return_review.py` provide review gates; they are not wired into every print set or screen.
+- Import (`taxora/data_import.py`, `prior_year_rollover.py`) and Aera boundary modules (`tb_mapping.py`, `tax_adjustments.py`, `aera_line_mapping.py`) produce review proposals only. They never post to Taxora or Aera automatically.
+- `taxora/book_to_tax_workpaper.py` ties one validated line-mapping proposal through tax-only adjustments to tax lines and prints a plain-text workpaper. It refuses mismatches, unknown or non-tax accounts and negative tax lines; it never posts.
+- `taxora/fixed_asset_ledger.py` is the 2025 fixed-asset workpaper (Form 4562 lines 14/17, Form 4797 lines 6/13) for MACRS GDS 3-20 year property; unsupported cases are refused.
+- `taxora/document_intake/` reads synthetic or text-layer documents into review proposals only; real OCR is not tested. Limits and backends are in `docs/DOCUMENT_INTAKE.md`.
+- `taxora/filing_state.py` records append-only filing evidence (draft to filed, plus e-file statuses). `submit_efile` always refuses; e-filing is not available (`docs/EFILING.md`).
+- `taxora/filing_readiness.py` and `return_review.py` provide review gates and include a `filing_state` section; they are not wired into every print set or screen.
 
 ## 6. Limits and release gates
 

@@ -11,6 +11,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import at_most, sheet, total
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 FOUR = Decimal("0.0001")
 RATE = Decimal("0.04")
@@ -40,7 +41,7 @@ def _apportion(l, form, unitary):
     lines = [n for n in l if n[0] == "f"]
     if not unitary:
         if any(l[n] for n in lines):
-            raise ValueError(f"{form}: the apportionment formula is for a unitary business. Turn on unitary business or clear it.")
+            raise refuse('State OK Business', 'n/a', f"{form}: the apportionment formula is for a unitary business. Turn on unitary business or clear it.", f"{form}: the apportionment formula is for a unitary business. Turn on unitary business or clear it.")
         return ZERO
     for c in "ab":
         l["f5" + c] *= 8
@@ -51,12 +52,12 @@ def _apportion(l, form, unitary):
     percents = []
     for row, words in (("f6", "property"), ("f9", "payroll"), ("f14", "sales")):
         if l[row + "a"] > l[row + "b"] or l[row + "a"] < 0:
-            raise ValueError(f"{form}: Oklahoma {words} has to be between zero and {words} everywhere.")
+            raise refuse('State OK Business', 'n/a', f"{form}: Oklahoma {words} has to be between zero and {words} everywhere.", f"{form}: Oklahoma {words} has to be between zero and {words} everywhere.")
         if l[row + "b"]:
             l[row + "c"] = (l[row + "a"] / l[row + "b"] * 100).quantize(FOUR)
             percents.append(l[row + "c"])
     if not percents:
-        raise ValueError(f"{form}: a unitary business needs property, payroll or sales everywhere.")
+        raise refuse('State OK Business', 'n/a', f"{form}: a unitary business needs property, payroll or sales everywhere.", f"{form}: a unitary business needs property, payroll or sales everywhere.")
     l["f15"] = sum(percents)
     l["f16"] = (l["f15"] / len(percents)).quantize(FOUR)
     return l["f16"]
@@ -81,7 +82,7 @@ def _settle(l, form, partnership=False):
         return
     l["15"] = l["13"] + l["14"]
     if l["15"] > l["12"]:
-        raise ValueError(f"{form} lines 13 and 14: the credit and donations cannot be more than the overpayment on line 12.")
+        raise refuse('State OK Business', '13', f"{form} lines 13 and 14: the credit and donations cannot be more than the overpayment on line 12.", f"{form} lines 13 and 14: the credit and donations cannot be more than the overpayment on line 12.")
     l["16"], l["17"] = l["12"] - l["15"], due
     l["20"] = due + l["18"] + l["19a"] + l["19b"]
 
@@ -104,13 +105,13 @@ def compute_512(l, unitary_business, consolidated):
     require_state_package("OK")
     form = "Form 512"
     if consolidated:
-        raise ValueError(f"{form}: a consolidated return needs Form 512-TI, which is not supported.")
+        raise refuse('State OK Business', 'n/a', f"{form}: a consolidated return needs Form 512-TI, which is not supported.", f"{form}: a consolidated return needs Form 512-TI, which is not supported.")
     percent = _apportion(l, form, unitary_business)
     part_2 = [n for n in l if n[0] == "c"]
     if not unitary_business and any(l[n] for n in part_2):
-        raise ValueError(f"{form}: Part 2 is for a unitary business. Turn on unitary business or clear it.")
+        raise refuse('State OK Business', 'n/a', f"{form}: Part 2 is for a unitary business. Turn on unitary business or clear it.", f"{form}: Part 2 is for a unitary business. Turn on unitary business or clear it.")
     if unitary_business and any(v for n, v in l.items() if n[0] in "ab" and n[-1] == "b"):
-        raise ValueError(f"{form}: a unitary business leaves Part 1 column B blank and uses Part 2.")
+        raise refuse('State OK Business', 'n/a', f"{form}: a unitary business leaves Part 1 column B blank and uses Part 2.", f"{form}: a unitary business leaves Part 1 column B blank and uses Part 2.")
     for c in ("a",) if unitary_business else ("a", "b"):
         get = lambda *names: sum((l.get(n + c, ZERO) for n in names), ZERO)
         l["a3" + c] = get("a1") - get("a2")
@@ -118,7 +119,7 @@ def compute_512(l, unitary_business, consolidated):
         l["a29" + c] = get(*(f"a{n}" for n in range(13, 29)))
         l["a30" + c] = get("a12") - get("a29")
         if l["a31" + c] > max(ZERO, l["a30" + c]):
-            raise ValueError(f"{form} Part 1 line 31(a): the loss deduction cannot be more than the income on line 30.")
+            raise refuse('State OK Business', '31(a)', f"{form} Part 1 line 31(a): the loss deduction cannot be more than the income on line 30.", f"{form} Part 1 line 31(a): the loss deduction cannot be more than the income on line 30.")
         l["a32" + c] = get("a30") - get("a31", "b31")
     if unitary_business:
         l["c1"] = l["a32a"]
@@ -128,7 +129,7 @@ def compute_512(l, unitary_business, consolidated):
         l["c6p"], l["c6"] = percent, whole(l["c5"] * percent / 100)
         before = l["c6"] + total(l, "c7a", "c7b", "c7c") - l["c7d"]
         if l["c7e"] > max(ZERO, before):
-            raise ValueError(f"{form} Part 2 line 7(e): the loss deduction cannot be more than the income before it.")
+            raise refuse('State OK Business', '7(e)', f"{form} Part 2 line 7(e): the loss deduction cannot be more than the income before it.", f"{form} Part 2 line 7(e): the loss deduction cannot be more than the income before it.")
         l["c8"] = before - l["c7e"]
         # The accrued tax: income less the income covered by credits, divided by 26.
         l["c9"] = max(ZERO, whole((l["c8"] - l["3"] / RATE) / 26))
@@ -146,9 +147,9 @@ def _entity(l, form, unitary, rows, owner):
     first_deduction, total_income, owner_deduction, net = owner
     percent = _apportion(l, form, unitary)
     if not unitary and any(v for n, v in l.items() if n[0] == "c"):
-        raise ValueError(f"{form}: Part 4 is for a unitary business. Turn on unitary business or clear it.")
+        raise refuse('State OK Business', 'n/a', f"{form}: Part 4 is for a unitary business. Turn on unitary business or clear it.", f"{form}: Part 4 is for a unitary business. Turn on unitary business or clear it.")
     if unitary and any(v for n, v in l.items() if n[0] in "abi" and n[-1] == "b"):
-        raise ValueError(f"{form}: a unitary business leaves column B blank and uses Part 4.")
+        raise refuse('State OK Business', 'n/a', f"{form}: a unitary business leaves column B blank and uses Part 4.", f"{form}: a unitary business leaves column B blank and uses Part 4.")
     for c in ("a",) if unitary else ("a", "b"):
         get = lambda *names: sum((l.get(n + c, ZERO) for n in names), ZERO)
         l["a3" + c] = get("a1") - get("a2")
@@ -198,7 +199,7 @@ def compute_512s(l, unitary_business, electing_entity):
     _entity(l, form, unitary_business, (7, 22, 23), (12, 11, 17, 18))
     nonresident, elected = any(l[n] for n in ("1a", "1b", "1c")), any(l[n] for n in ("e1", "2b", "2c"))
     if (nonresident and electing_entity) or (elected and not electing_entity):
-        raise ValueError(f"{form} Part 1: an electing entity uses Form 587-PTE amounts; others use lines 1a to 1c for nonresidents without Form 512-SA.")
+        raise refuse('State OK Business', '1a', f"{form} Part 1: an electing entity uses Form 587-PTE amounts; others use lines 1a to 1c for nonresidents without Form 512-SA.", f"{form} Part 1: an electing entity uses Form 587-PTE amounts; others use lines 1a to 1c for nonresidents without Form 512-SA.")
     income = l.pop("e1")
     l["1"] = income if electing_entity else l["1a"] - l["1b"] - l["1c"]
     if not electing_entity:
@@ -227,7 +228,7 @@ def compute_514(l, unitary_business):
     form = "Form 514"
     _entity(l, form, unitary_business, (9, 23, 24), (8, 7, 14, 15))
     if l["2a"] and (l["2b"] or l["2c"]):
-        raise ValueError(f"{form} Part 1: enter line 2a for a composite return, or lines 2b and 2c for an electing entity, not both.")
+        raise refuse('State OK Business', '2a', f"{form} Part 1: enter line 2a for a composite return, or lines 2b and 2c for an electing entity, not both.", f"{form} Part 1: enter line 2a for a composite return, or lines 2b and 2c for an electing entity, not both.")
     l["2"] = l["2a"] + l["2b"] + l["2c"] + l.pop("r")
     _settle(l, form, partnership=True)
 
@@ -240,14 +241,14 @@ def compute_514pt(l, entity_partners):
     form = "Form 514-PT"
     listed = [t.strip() for t in str(entity_partners).split(",") if t.strip()]
     if any(not t.isdigit() or not 1 <= int(t) <= 15 for t in listed):
-        raise ValueError(f"{form}: list the entity partners by row number, such as 2, 5.")
+        raise refuse('State OK Business', 'n/a', f"{form}: list the entity partners by row number, such as 2, 5.", f"{form}: list the entity partners by row number, such as 2, 5.")
     entities = {int(t) for t in listed}
     l["j"] = l["k"] = ZERO
     for n in range(1, 16):
         b, c, f = (l[f"{x}{n}"] for x in "bcf")
         if n in entities:
             if b or c:
-                raise ValueError(f"{form} row {n}: a corporation or partnership uses only column F.")
+                raise refuse('State OK Business', 'n/a', f"{form} row {n}: a corporation or partnership uses only column F.", f"{form} row {n}: a corporation or partnership uses only column F.")
             tax = whole(max(ZERO, f) * RATE)
         elif not (b or c or f):
             continue

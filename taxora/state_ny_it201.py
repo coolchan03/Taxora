@@ -21,6 +21,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora._state_lines import form_lines, ZERO, count, detail, gate_inputs, nonneg, signed, status, whole
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 _P = "New York IT-201"
 STATUSES = ("single", "mfj", "mfs", "hoh", "widowed")
@@ -173,14 +174,14 @@ def _federal(l, income, agi):
     """Line 19: the typed federal AGI, or the total of lines 1-11 and 13-16 less line 18."""
     if income is None:
         if agi is None:
-            raise ValueError(f"{_P} needs federal AGI (line 19) or the federal income lines.")
+            raise refuse('State NY It201', '19', f"{_P} needs federal AGI (line 19) or the federal income lines.", f"{_P} needs federal AGI (line 19) or the federal income lines.")
         return signed(agi)
     lines = [str(i) for i in range(1, 17)] + ["18"]
     detail(_P, "federal income", income, lines, l, negative=lines[:-1])
     l["17"] = sum((l.get(k, ZERO) for k in lines if k not in ("12", "18")), ZERO)
     out = l["17"] - l.get("18", ZERO)
     if agi is not None and signed(agi) != out:
-        raise ValueError(f"{_P} line 19 is {out} from the income lines but {signed(agi)} was entered.")
+        raise refuse('State NY It201', '19', f"{_P} line 19 is {out} from the income lines but {signed(agi)} was entered.", f"{_P} line 19 is {out} from the income lines but {signed(agi)} was entered.")
     return out
 
 
@@ -195,9 +196,9 @@ def compute_it201(*, filing_status, federal_agi=None, federal_income=None, addit
     gate_inputs(_P, reviewed, part_year_or_nonresident)
     status(_P, filing_status, STATUSES)
     if claimed_dependent and filing_status in ("mfj", "widowed"):
-        raise ValueError(f"{_P} a claimed filer on a joint return is not supported.")
+        raise refuse('State NY It201', 'n/a', f"{_P} a claimed filer on a joint return is not supported.", f"{_P} a claimed filer on a joint return is not supported.")
     if nyc_one_spouse_only:
-        raise ValueError(f"{_P} only one spouse living in New York City (line 51) is not supported.")
+        raise refuse('State NY It201', '51', f"{_P} only one spouse living in New York City (line 51) is not supported.", f"{_P} only one spouse living in New York City (line 51) is not supported.")
     n = lambda label, v: nonneg(_P, "line " + label, v)
     deps = count(_P, "dependents", dependents)
     l = {}
@@ -208,7 +209,7 @@ def compute_it201(*, filing_status, federal_agi=None, federal_income=None, addit
     l["25-31"] = l["32"] = d("25-31", subtractions, "25 26 27 28 29 30 31")
     l["33"] = l["19"] + l["20-23"] - l["25-31"]
     if l["33"] < 0:
-        raise ValueError(f"{_P} negative New York adjusted gross income is not supported.")
+        raise refuse('State NY It201', 'n/a', f"{_P} negative New York adjusted gross income is not supported.", f"{_P} negative New York adjusted gross income is not supported.")
     standard = Decimal(3100 if claimed_dependent else _STANDARD[filing_status])
     l["34"] = max(n("34 itemized", itemized), standard)
     l["35"] = max(ZERO, l["33"] - l["34"])
@@ -224,7 +225,7 @@ def compute_it201(*, filing_status, federal_agi=None, federal_income=None, addit
     l["46"] = l["44"] + l["45"]
     gifts = n("47 worksheet line 2", gifts_trust)
     if gifts and l["34"] == standard:
-        raise ValueError(f"{_P} the line 47 gifts worksheet applies only when the gift was itemized.")
+        raise refuse('State NY It201', '47', f"{_P} the line 47 gifts worksheet applies only when the gift was itemized.", f"{_P} the line 47 gifts worksheet applies only when the gift was itemized.")
     l["47"] = max(ZERO, l["33"] + gifts - l["34"] - l["36"]) if nyc_resident else ZERO
     l["47a"] = city_tax(filing_status=filing_status, taxable_income=str(l["47"]))
     l["48"] = ZERO
@@ -259,6 +260,6 @@ def compute_it201(*, filing_status, federal_agi=None, federal_income=None, addit
     l["77"], l["80"] = max(ZERO, net), max(ZERO, -net)
     l["79"] = n("79", apply_to_estimates)
     if l["79"] > l["77"]:
-        raise ValueError(f"{_P} line 79 cannot exceed the line 77 overpayment.")
+        raise refuse('State NY It201', '79', f"{_P} line 79 cannot exceed the line 77 overpayment.", f"{_P} line 79 cannot exceed the line 77 overpayment.")
     l["78"] = l["77"] - l["79"]
     return l

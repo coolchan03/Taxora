@@ -19,6 +19,7 @@ from taxora import state_mi_schedules as sch
 from taxora._state_lines import count
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ZERO = Decimal(0)
 RATE = Decimal("0.0425")
@@ -36,7 +37,7 @@ def _w(v):
 def _a(label, v):
     m = _w(money(v))
     if m < 0:
-        raise ValueError(f"Michigan MI-1040 {label} cannot be negative.")
+        raise refuse('State MI 1040', 'n/a', f"Michigan MI-1040 {label} cannot be negative.", f"Michigan MI-1040 {label} cannot be negative.")
     return m
 
 
@@ -67,19 +68,19 @@ def compute_mi1040(*, federal_agi, exemptions, joint=False, claimed_as_dependent
                    credit_forward="0", part_year_or_nonresident=False, amended=False, reviewed=False):
     require_state_package("MI")
     if not reviewed:
-        raise ValueError("Michigan MI-1040 input must be reviewed.")
+        raise refuse('State MI 1040', 'n/a', "Michigan MI-1040 input must be reviewed.", "Michigan MI-1040 input must be reviewed.")
     if part_year_or_nonresident:
-        raise ValueError("Michigan MI-1040 part-year and nonresident returns (Schedule NR) are not supported.")
+        raise refuse('State MI 1040', 'n/a', "Michigan MI-1040 part-year and nonresident returns (Schedule NR) are not supported.", "Michigan MI-1040 part-year and nonresident returns (Schedule NR) are not supported.")
     if amended:
-        raise ValueError("Michigan MI-1040 amended returns are not supported.")
+        raise refuse('State MI 1040', 'n/a', "Michigan MI-1040 amended returns are not supported.", "Michigan MI-1040 amended returns are not supported.")
     if use_tax is None:
-        raise ValueError("Michigan MI-1040 line 24 use tax must be entered (enter 0 when none is owed).")
+        raise refuse('State MI 1040', '24', "Michigan MI-1040 line 24 use tax must be entered (enter 0 when none is owed).", "Michigan MI-1040 line 24 use tax must be entered (enter 0 when none is owed).")
     for n, label in ((exemptions, "line 9a"), (special_exemptions, "line 9b"), (disabled_veterans, "line 9c"),
                      (stillbirths, "line 9d")):
         count("Michigan MI-1040", label + " count", n)
     exemptions, special_exemptions, disabled_veterans, stillbirths = (int(v) for v in (exemptions, special_exemptions, disabled_veterans, stillbirths))
     if claimed_as_dependent and exemptions:
-        raise ValueError("Michigan MI-1040 line 9a must be 0 when the filer can be claimed as a dependent.")
+        raise refuse('State MI 1040', '9a', "Michigan MI-1040 line 9a must be 0 when the filer can be claimed as a dependent.", "Michigan MI-1040 line 9a must be 0 when the filer can be claimed as a dependent.")
     l = {"9a": Decimal(5800) * exemptions, "9b": Decimal(3400) * special_exemptions,
          "9c": Decimal(500) * disabled_veterans, "9d": Decimal(5800) * stillbirths,
          "9e": Decimal(1500) if claimed_as_dependent else ZERO}
@@ -90,7 +91,7 @@ def compute_mi1040(*, federal_agi, exemptions, joint=False, claimed_as_dependent
     nested = {}
     if schedule_1_additions or schedule_1_subtractions or standard_deduction or senior_investment:
         if l["11"] or l["13"]:
-            raise ValueError("Michigan MI-1040 lines 11 and 13: enter Schedule 1 or the totals, not both.")
+            raise refuse('State MI 1040', '11', "Michigan MI-1040 lines 11 and 13: enter Schedule 1 or the totals, not both.", "Michigan MI-1040 lines 11 and 13: enter Schedule 1 or the totals, not both.")
         nested["schedule_1"] = one = sch.schedule_1("Michigan MI-1040", schedule_1_additions or dict(), schedule_1_subtractions or dict(), joint=joint,
                                                     exemptions=l["9a"] + l["9d"], standard=standard_deduction, investment=senior_investment)
         l["11"], l["13"] = one["9"], one["31"]
@@ -103,7 +104,7 @@ def compute_mi1040(*, federal_agi, exemptions, joint=False, claimed_as_dependent
     l["19b"] = _a("line 19b", historic_credit)
     if other_states:
         if l["18b"]:
-            raise ValueError("Michigan MI-1040 line 18: enter the other states or the credit, not both.")
+            raise refuse('State MI 1040', '18', "Michigan MI-1040 line 18: enter the other states or the credit, not both.", "Michigan MI-1040 line 18: enter the other states or the credit, not both.")
         found = [sch.other_state_credit("Michigan MI-1040", row, income=l["14"], tax=l["17"]) for row in other_states]
         l["18a"], l["18b"] = (sum((f[i] for f in found), ZERO) for i in (0, 1))
     l["20a"] = _a("line 20a", organ_donation_credit)
@@ -116,7 +117,7 @@ def compute_mi1040(*, federal_agi, exemptions, joint=False, claimed_as_dependent
     l["26"], l["27"] = _a("line 26", property_tax_credit), _a("line 27", farmland_credit)
     if property_tax_claim:
         if l["26"]:
-            raise ValueError("Michigan MI-1040 line 26: enter MI-1040CR or the credit, not both.")
+            raise refuse('State MI 1040', '26', "Michigan MI-1040 line 26: enter MI-1040CR or the credit, not both.", "Michigan MI-1040 line 26: enter MI-1040CR or the credit, not both.")
         nested["mi1040cr"] = sch.property_tax_credit("Michigan", property_tax_claim, senior=senior, disabled=disabled, farmland=farmland)
         l["26"] = nested["mi1040cr"]["44"]
     l["28a"] = _a("line 28a", federal_eitc)
@@ -128,7 +129,7 @@ def compute_mi1040(*, federal_agi, exemptions, joint=False, claimed_as_dependent
     l["37"] = max(ZERO, l["34"] - l["25"])
     l["38"] = _a("line 38", credit_forward)
     if l["38"] > l["37"]:
-        raise ValueError("Michigan MI-1040 line 38 credit forward cannot exceed the line 37 overpayment.")
+        raise refuse('State MI 1040', '38', "Michigan MI-1040 line 38 credit forward cannot exceed the line 37 overpayment.", "Michigan MI-1040 line 38 credit forward cannot exceed the line 37 overpayment.")
     l["39"] = l["37"] - l["38"]
     l["verification"], l["sources"] = UNVERIFIED, SOURCES
     return {**l, **nested}

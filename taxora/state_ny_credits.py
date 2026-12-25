@@ -17,6 +17,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from taxora._state_lines import ZERO, count, gate_inputs, nonneg, ratio, signed, status, whole
 from taxora.release_scope import require_state_package
 from taxora.state_ny_it201 import STATUSES
+from .diagnostics import refuse
 
 _P = "New York"
 _THRESHOLD = {"mfj": 110000, "single": 75000, "hoh": 75000, "widowed": 75000, "mfs": 55000}
@@ -45,10 +46,10 @@ def it215_state(*, federal_eic, investment_income, state_tax_amount, household_c
     gate_inputs(_P + " IT-215", reviewed, False)
     n = lambda label, v: nonneg(_P + " IT-215", label, v)
     if n("line 2 investment income", investment_income) > 11950:
-        raise ValueError(f"{_P} IT-215 is not allowed with investment income over $11,950.")
+        raise refuse('State NY Credits', 'n/a', f"{_P} IT-215 is not allowed with investment income over $11,950.", f"{_P} IT-215 is not allowed with investment income over $11,950.")
     l = {"10": n("line 10", federal_eic)}
     if l["10"] == 0:
-        raise ValueError(f"{_P} IT-215 requires a federal earned income credit.")
+        raise refuse('State NY Credits', 'n/a', f"{_P} IT-215 requires a federal earned income credit.", f"{_P} IT-215 requires a federal earned income credit.")
     l["12"] = whole(l["10"] * Decimal("0.30"))
     l["13"] = max(ZERO, n("Worksheet B tax", state_tax_amount) - n("Worksheet B credits", resident_and_accumulation_credits))
     l["14"] = n("line 14", household_credit_amount)
@@ -57,7 +58,7 @@ def it215_state(*, federal_eic, investment_income, state_tax_amount, household_c
     if not part_year:
         return l
     if it203_line_42 is None or resident_period_agi is None or federal_agi is None:
-        raise ValueError(f"{_P} IT-215 part-year needs IT-203 line 42, the resident-period AGI and federal AGI.")
+        raise refuse('State NY Credits', '42', f"{_P} IT-215 part-year needs IT-203 line 42, the resident-period AGI and federal AGI.", f"{_P} IT-215 part-year needs IT-203 line 42, the resident-period AGI and federal AGI.")
     l["19"] = n("line 19", it203_line_42)
     l["20"] = max(ZERO, l["16"] - l["19"])
     l["21"] = n("line 21", it203_att_line_31)

@@ -43,6 +43,38 @@ class Form1040XTests(unittest.TestCase):
         self.assertEqual(r["columns"]["5"]["C"], D("0.00"))
         self.assertEqual(r["columns"]["5"]["A"], D("-10000.00"))
 
+    def test_optional_boxes_dependents_counts_and_explanation(self):
+        r = run(filing_status="mfj", presidential_fund_self=True, presidential_fund_spouse=True,
+                nol_carryback=True, general_business_credit_carryback=True, explanation="Corrected wages and withholding",
+                dependents=[{"first_name": "Kid", "last_name": "One", "ssn": "123-45-6789", "relationship": "daughter",
+                             "lived_more_than_half": True, "child_tax_credit": True}],
+                more_than_four_dependents=True, dependent_children_original=1, dependent_children_correct=2,
+                other_dependents_original=0, other_dependents_correct=1, refunded_line22="300")
+        self.assertEqual(r["filing_status"], "mfj")
+        self.assertEqual(r["presidential_fund"], {"self": True, "spouse": True})
+        self.assertEqual(r["carryback"], {"nol": True, "general_business_credit": True})
+        self.assertTrue(r["write_carryback_claim"])
+        self.assertEqual(r["explanation"], "Corrected wages and withholding")
+        self.assertEqual(r["dependents"][0]["last_name"], "One")
+        self.assertTrue(r["dependents"][0]["lived_more_than_half"])
+        self.assertTrue(r["more_than_four_dependents"])
+        self.assertEqual(r["dependent_counts"]["children"], {"A": 1, "B": 1, "C": 2})
+        self.assertEqual(r["dependent_counts"]["other"], {"A": 0, "B": 1, "C": 1})
+        base = run(refunded_line22="300")
+        self.assertIsNone(base["filing_status"])
+        self.assertEqual(base["dependent_counts"], {"children": None, "other": None})
+
+    def test_optional_field_refusals(self):
+        for kw in (dict(filing_status="widow"), dict(presidential_fund_spouse=True),
+                   dict(filing_status="single", presidential_fund_spouse=True),
+                   dict(dependents=[{"first_name": "A", "last_name": "B", "ssn": "1", "relationship": "C"}] * 5),
+                   dict(dependents=[{"first_name": "A", "last_name": "", "ssn": "1", "relationship": "C"}]),
+                   dict(dependents=[{"first_name": "A", "last_name": "B", "ssn": "1", "relationship": "C", "bad": 1}]),
+                   dict(dependent_children_original=1), dict(dependent_children_original=-1, dependent_children_correct=1),
+                   dict(explanation="x" * 121), dict(nol_carryback="yes")):
+            with self.assertRaises(ValueError):
+                run(refunded_line22="300", **kw)
+
     def test_refusals(self):
         with self.assertRaises(ValueError):
             run(reviewed=False)

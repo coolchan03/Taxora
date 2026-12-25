@@ -48,7 +48,7 @@ fun SettingsScreen(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "Taxora Android 1.0.2-debug",
+                text = "Taxora Android 1.0.10-debug",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -84,11 +84,11 @@ fun SettingsScreen(
             InfoRow("Tax year", "2025")
             InfoRow("Scope", "Federal individual estimate")
             InfoRow("Tax method", "IRS tax table and rate schedule")
-            InfoRow("Storage", "On this device only")
+            InfoRow("Storage", "On this device only, not encrypted")
             InfoRow("Clients saved", clientCount.toString())
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "The estimate follows the desktop Taxora engine for the 2025 ordinary tax and qualified dividend/capital gain worksheet. The desktop app remains the full calculation source of truth.",
+                text = "The estimate follows the desktop Taxora engine for the 2025 ordinary tax and qualified dividend/capital gain worksheet. The desktop app remains the full calculation source of truth. Clients are kept only on this phone and are not encrypted: do not enter Social Security numbers or bank details, and note that uninstalling the app or an update that cannot be installed in place deletes them.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -97,7 +97,7 @@ fun SettingsScreen(
         AppCard(padding = 18.dp) {
             Text(text = "About", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(6.dp))
-            InfoRow("Version", "1.0.2-debug")
+            InfoRow("Version", "1.0.10-debug")
             InfoRow("Build type", "Debug APK")
             Spacer(Modifier.height(6.dp))
             Text(

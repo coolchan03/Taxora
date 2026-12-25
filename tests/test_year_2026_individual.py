@@ -336,7 +336,7 @@ class NIIT2026(unittest.TestCase):
                     "5a": "30000", "5b": "-5000", "9a": "1000", "9b": "1500", "agi": "205000",
                     "form2555_42": "20000", "form2555_44": "3000"})
         self.assertEqual((r["lines"]["14"], r["lines"]["17"]), ("200000.00", "836.00"))
-        self.assertEqual(r["line_candidates"], {"schedule2.12": "836.00"})
+        self.assertEqual(r["line_candidates"], {"schedule2.6": "836.00"})
 
 
 class EIC2026(unittest.TestCase):

@@ -17,6 +17,7 @@ Not built: per-asset allocation within a class, the section 1.338-6 priority rul
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 CLASSES = ("I", "II", "III", "IV", "V", "VI")
@@ -25,21 +26,21 @@ CLASSES = ("I", "II", "III", "IV", "V", "VI")
 def _a(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Form 8594 {label} cannot be negative.")
+        raise refuse('Form 8594', 'n/a', f"Form 8594 {label} cannot be negative.", f"Form 8594 {label} cannot be negative.")
     return m
 
 
 def _fmv(class_fmv):
     unknown = set(class_fmv) - set(CLASSES)
     if unknown:
-        raise ValueError(f"Form 8594 unknown asset classes: {sorted(unknown)}")
+        raise refuse('Form 8594', 'n/a', f"Form 8594 unknown asset classes: {sorted(unknown)}", f"Form 8594 unknown asset classes: {sorted(unknown)}")
     return {c: _a(f"Class {c} FMV", class_fmv.get(c, "0")) for c in CLASSES}
 
 
 def residual_allocation(total_consideration, fmv):
     total = _a("line 3 total sales price", total_consideration)
     if total < fmv["I"]:
-        raise ValueError("Form 8594: consideration is below the Class I amount.")
+        raise refuse('Form 8594', 'n/a', "Form 8594: consideration is below the Class I amount.", "Form 8594: consideration is below the Class I amount.")
     alloc = {"I": fmv["I"]}
     remaining = total - fmv["I"]
     for c in ("II", "III", "IV", "V", "VI"):
@@ -52,7 +53,7 @@ def residual_allocation(total_consideration, fmv):
 
 def original_statement(*, total_consideration, class_fmv, class_vii_fmv="0", reviewed=False):
     if not reviewed:
-        raise ValueError("Form 8594 input must be reviewed.")
+        raise refuse('Form 8594', 'n/a', "Form 8594 input must be reviewed.", "Form 8594 input must be reviewed.")
     fmv = _fmv(class_fmv)
     alloc = residual_allocation(total_consideration, fmv)
     vii_fmv = _a("Class VII FMV", class_vii_fmv)
@@ -67,10 +68,10 @@ def original_statement(*, total_consideration, class_fmv, class_vii_fmv="0", rev
 def supplemental_statement(*, previous_allocation, new_total_consideration, class_fmv, reviewed=False):
     """previous_allocation: dict of row -> amount for I, II, III, IV, V, VI_VII as previously reported."""
     if not reviewed:
-        raise ValueError("Form 8594 input must be reviewed.")
+        raise refuse('Form 8594', 'n/a', "Form 8594 input must be reviewed.", "Form 8594 input must be reviewed.")
     keys = ("I", "II", "III", "IV", "V", "VI_VII")
     if set(previous_allocation) != set(keys):
-        raise ValueError("Form 8594 line 8 needs previous allocations for I, II, III, IV, V and VI_VII.")
+        raise refuse('Form 8594', '8', "Form 8594 line 8 needs previous allocations for I, II, III, IV, V and VI_VII.", "Form 8594 line 8 needs previous allocations for I, II, III, IV, V and VI_VII.")
     prev = {k: _a(f"previous {k}", previous_allocation[k]) for k in keys}
     fmv = _fmv(class_fmv)
     alloc = residual_allocation(new_total_consideration, fmv)

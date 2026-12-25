@@ -232,7 +232,7 @@ fun HomeScreen(
 
         Spacer(Modifier.height(20.dp))
         Text(
-            text = "Taxora Android 1.0.2-debug · Not for filing",
+            text = "Taxora Android 1.0.10-debug · Not for filing",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth()

@@ -24,6 +24,7 @@ from decimal import Decimal
 
 from taxora.money import CENT, money
 from decimal import ROUND_HALF_UP
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 HALF = Decimal("0.50")
@@ -31,10 +32,10 @@ HALF = Decimal("0.50")
 
 def _amt(label, value):
     if value is None:
-        raise ValueError(f"Missing Form 706 amount: {label}; enter 0 if none.")
+        raise refuse('Form 706', 'n/a', f"Missing Form 706 amount: {label}; enter 0 if none.", f"Missing Form 706 amount: {label}; enter 0 if none.")
     amount = money(value if isinstance(value, str) else str(value))
     if amount < 0:
-        raise ValueError(f"Form 706 {label} can't be negative.")
+        raise refuse('Form 706', 'n/a', f"Form 706 {label} can't be negative.", f"Form 706 {label} can't be negative.")
     return amount
 
 
@@ -45,13 +46,13 @@ def _total(label, values):
 def _both(label, dod, alt, elected, w_dod, w_alt, extra_dod="0", extra_alt="0"):
     """Total a schedule on date-of-death values and, if elected, alternate values."""
     if elected is not True and elected is not False:
-        raise ValueError("Form 706 alternate valuation election must be explicitly True or False.")
+        raise refuse('Form 706', 'n/a', "Form 706 alternate valuation election must be explicitly True or False.", "Form 706 alternate valuation election must be explicitly True or False.")
     if elected and alt is None:
-        raise ValueError(f"Form 706 {label}: alternate valuation elected; enter alternate values.")
+        raise refuse('Form 706', 'n/a', f"Form 706 {label}: alternate valuation elected; enter alternate values.", f"Form 706 {label}: alternate valuation elected; enter alternate values.")
     if not elected and alt is not None:
-        raise ValueError(f"Form 706 {label}: alternate values given but the election isn't made.")
+        raise refuse('Form 706', 'n/a', f"Form 706 {label}: alternate values given but the election isn't made.", f"Form 706 {label}: alternate values given but the election isn't made.")
     if alt is not None and len(alt) != len(dod):
-        raise ValueError(f"Form 706 {label}: alternate and date-of-death lists must match.")
+        raise refuse('Form 706', 'n/a', f"Form 706 {label}: alternate and date-of-death lists must match.", f"Form 706 {label}: alternate and date-of-death lists must match.")
     out = {"date_of_death": _total(label, dod) + _amt(f"{label} Schedule W", w_dod)
            + _amt(f"{label} extra", extra_dod)}
     if elected:
@@ -66,16 +67,18 @@ def schedules(*, elected, reviewed, items, schedule_w=None, gift_tax_3yr="0", gi
     the Schedule E Part II list under "E". joint_spouse: Schedule E Part I (spouse) date-of-death
     values, joint_spouse_alt their alternate values."""
     if reviewed is not True:
-        raise ValueError("Form 706 gross estate schedules require an explicitly reviewed input set.")
+        raise refuse('Form 706', 'n/a', "Form 706 gross estate schedules require an explicitly reviewed input set.", "Form 706 gross estate schedules require an explicitly reviewed input set.")
     schedule_w = schedule_w or {}
     w = lambda s, alt=False: schedule_w.get(s, {}).get("alt" if alt else "dod", None)
     needed = ("A", "B", "C", "D", "E", "F", "G", "H", "I")
     missing = [s for s in needed if s not in items]
     if missing:
-        raise ValueError(f"Form 706 gross estate is missing Schedule(s) {', '.join(missing)}; "
+        raise refuse('Form 706', 'n/a', f"Form 706 gross estate is missing Schedule(s) {', '.join(missing)}; "
+                         "enter empty lists for none.", f"Form 706 gross estate is missing Schedule(s) {', '.join(missing)}; "
                          "enter empty lists for none.")
     if joint_spouse is None:
-        raise ValueError("Form 706 Schedule E Part I (spouse joint interests) must be entered; "
+        raise refuse('Form 706', 'n/a', "Form 706 Schedule E Part I (spouse joint interests) must be entered; "
+                         "use an empty list for none.", "Form 706 Schedule E Part I (spouse joint interests) must be entered; "
                          "use an empty list for none.")
     out = {}
     for s in needed:
@@ -103,4 +106,4 @@ def schedules(*, elected, reviewed, items, schedule_w=None, gift_tax_3yr="0", gi
 
 
 def _need(s):
-    raise ValueError(f"Form 706 Schedule {s}: Schedule W total must be entered; use 0 if none.")
+    raise refuse('Form 706', 'n/a', f"Form 706 Schedule {s}: Schedule W total must be entered; use 0 if none.", f"Form 706 Schedule {s}: Schedule W total must be entered; use 0 if none.")

@@ -17,6 +17,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.individual_regular_tax import ordinary_tax, preferential_tax
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 CENT = Decimal("0.01")
@@ -31,10 +32,10 @@ DAYS_REQUIRED = 183
 
 def _amt(label, value, *, signed=False):
     if value is None:
-        raise ValueError(f"Missing Form 1040-NR input: {label}.")
+        raise refuse('Form 1040NR', 'n/a', f"Missing Form 1040-NR input: {label}.", f"Missing Form 1040-NR input: {label}.")
     v = money(str(value))
     if v < 0 and not signed:
-        raise ValueError(f"Form 1040-NR {label} can't be negative.")
+        raise refuse('Form 1040NR', 'n/a', f"Form 1040-NR {label} can't be negative.", f"Form 1040-NR {label} can't be negative.")
     return v
 
 
@@ -57,18 +58,18 @@ def schedule_nec(*, rows=None, column_d_rate=None, social_security_benefits="0.0
     if schedule_oi is not None:
         if not isinstance(schedule_oi, dict) or not isinstance(schedule_oi.get("H"), dict) \
                 or 2025 not in schedule_oi["H"]:
-            raise ValueError("schedule_oi must be a Schedule OI result with item H days for 2025.")
+            raise refuse('Form 1040NR', 'n/a', "schedule_oi must be a Schedule OI result with item H days for 2025.", "schedule_oi must be a Schedule OI result with item H days for 2025.")
         oi_days = schedule_oi["H"][2025]
         if days_in_us is not None and days_in_us != oi_days:
-            raise ValueError("Days in the United States in 2025 must equal Schedule OI item H (2025).")
+            raise refuse('Form 1040NR', 'n/a', "Days in the United States in 2025 must equal Schedule OI item H (2025).", "Days in the United States in 2025 must equal Schedule OI item H (2025).")
         days_in_us = oi_days
     cols = {c: {} for c in ("a", "b", "c", "d")}
     for line, entry in (rows or {}).items():
         if line not in NEC_LINES:
-            raise ValueError(f"Schedule NEC line {line!r} isn't an entry line here.")
+            raise refuse('Form 1040NR', 'see message', f"Schedule NEC line {line!r} isn't an entry line here.", f"Schedule NEC line {line!r} isn't an entry line here.")
         for col, value in entry.items():
             if col not in cols:
-                raise ValueError(f"Schedule NEC column {col!r} doesn't exist.")
+                raise refuse('Form 1040NR', 'n/a', f"Schedule NEC column {col!r} doesn't exist.", f"Schedule NEC column {col!r} doesn't exist.")
             cols[col][line] = _amt(f"Schedule NEC line {line} column ({col})", value)
     ss = _amt("social security benefits", social_security_benefits)
     cols["c"]["8"] = _round(ss * SS_INCLUDED)
@@ -76,7 +77,7 @@ def schedule_nec(*, rows=None, column_d_rate=None, social_security_benefits="0.0
     l17_loss = l17_gain = ZERO
     if capital_rows:
         if days_in_us is None or type(days_in_us) is not int or days_in_us < 0:
-            raise ValueError("Days in the United States in 2025 are required for lines 16-18.")
+            raise refuse('Form 1040NR', '16', "Days in the United States in 2025 are required for lines 16-18.", "Days in the United States in 2025 are required for lines 16-18.")
         for i, r in enumerate(capital_rows):
             d = _amt(f"line 16 row {i + 1} sales price", r.get("d"))
             e = _amt(f"line 16 row {i + 1} cost", r.get("e"))
@@ -97,10 +98,10 @@ def schedule_nec(*, rows=None, column_d_rate=None, social_security_benefits="0.0
     rates = dict(COLUMNS)
     if cols["d"]:
         if column_d_rate is None:
-            raise ValueError("Schedule NEC column (d) needs its rate; refused.")
+            raise refuse('Form 1040NR', 'n/a', "Schedule NEC column (d) needs its rate; refused.", "Schedule NEC column (d) needs its rate; refused.")
         rate = Decimal(str(column_d_rate))
         if not (ZERO <= rate <= 1):
-            raise ValueError("Schedule NEC column (d) rate must be between 0 and 1.")
+            raise refuse('Form 1040NR', 'n/a', "Schedule NEC column (d) rate must be between 0 and 1.", "Schedule NEC column (d) rate must be between 0 and 1.")
         rates["d"] = rate
     l13 = {c: sum(cols[c].values(), ZERO) for c in cols}
     l14 = {c: _round(l13[c] * rates[c]) if c in rates else ZERO for c in cols}
@@ -122,42 +123,45 @@ def tax_lines(*, income, filing_status, lines, nec=None, eci_qualified_dividends
         (i1040nr 2025, Line 12). Cannot be combined with Schedule A or an entered line 12.
     """
     if filing_status not in STATUSES:
-        raise ValueError("Form 1040-NR individuals file as single, mfs or qss here; estates and "
+        raise refuse('Form 1040NR', 'n/a', "Form 1040-NR individuals file as single, mfs or qss here; estates and "
+                         "trusts (Schedule W) are refused.", "Form 1040-NR individuals file as single, mfs or qss here; estates and "
                          "trusts (Schedule W) are refused.")
     if "13b" in lines and _amt("line 13b", lines["13b"]) != 0:
-        raise ValueError("Line 13b exemptions are for estates and trusts only; refused.")
+        raise refuse('Form 1040NR', 'n/a', "Line 13b exemptions are for estates and trusts only; refused.", "Line 13b exemptions are for estates and trusts only; refused.")
     extra = set(lines) - set(INPUTS) - {"13b"}
     if extra:
-        raise ValueError(f"Unknown Form 1040-NR lines: {sorted(extra)}.")
+        raise refuse('Form 1040NR', 'n/a', f"Unknown Form 1040-NR lines: {sorted(extra)}.", f"Unknown Form 1040-NR lines: {sorted(extra)}.")
     if type(india_student) is not bool:
-        raise ValueError("india_student must be True or False.")
+        raise refuse('Form 1040NR', 'n/a', "india_student must be True or False.", "india_student must be True or False.")
     if india_student:
         if schedule_a is not None or "12" in lines:
-            raise ValueError("Give India student standard deduction, Schedule A (Form 1040-NR) or line "
+            raise refuse('Form 1040NR', '12', "Give India student standard deduction, Schedule A (Form 1040-NR) or line "
+                             "12, not more than one.", "Give India student standard deduction, Schedule A (Form 1040-NR) or line "
                              "12, not more than one.")
         from taxora.individual_deductions import BASE as STANDARD_BASE
         lines = {**lines, "12": f"{Decimal(STANDARD_BASE[filing_status]) / 100:.2f}"}
     if schedule_a is not None:
         if "12" in lines:
-            raise ValueError("Give either Schedule A (Form 1040-NR) or line 12, not both.")
+            raise refuse('Form 1040NR', '12', "Give either Schedule A (Form 1040-NR) or line 12, not both.", "Give either Schedule A (Form 1040-NR) or line 12, not both.")
         if not isinstance(schedule_a, dict):
-            raise ValueError("schedule_a must be a Schedule A (Form 1040-NR) result.")
+            raise refuse('Form 1040NR', 'n/a', "schedule_a must be a Schedule A (Form 1040-NR) result.", "schedule_a must be a Schedule A (Form 1040-NR) result.")
         needed = ("1b", "5", "6", "7", "8", "filing_status", "line11b")
         if any(key not in schedule_a for key in needed):
-            raise ValueError("schedule_a is an incomplete Schedule A (Form 1040-NR) result; "
+            raise refuse('Form 1040NR', 'n/a', "schedule_a is an incomplete Schedule A (Form 1040-NR) result; "
+                             "re-run taxora.form1040nr_schedule_a.schedule_a.", "schedule_a is an incomplete Schedule A (Form 1040-NR) result; "
                              "re-run taxora.form1040nr_schedule_a.schedule_a.")
         if schedule_a["filing_status"] != filing_status:
-            raise ValueError("Schedule A (Form 1040-NR) filing status does not match this return.")
+            raise refuse('Form 1040NR', 'n/a', "Schedule A (Form 1040-NR) filing status does not match this return.", "Schedule A (Form 1040-NR) filing status does not match this return.")
         line_11b = _amt("Schedule A line 11b", schedule_a["line11b"])
         if line_11b != _amt("Form 1040-NR line 11b", income["11a"]):
-            raise ValueError("Schedule A (Form 1040-NR) line 11b must equal Form 1040-NR line 11b.")
+            raise refuse('Form 1040NR', '11b', "Schedule A (Form 1040-NR) line 11b must equal Form 1040-NR line 11b.", "Schedule A (Form 1040-NR) line 11b must equal Form 1040-NR line 11b.")
         rebuilt = (_amt("Schedule A line 1b", schedule_a["1b"])
                    + _amt("Schedule A line 5", schedule_a["5"])
                    + _amt("Schedule A line 6", schedule_a["6"])
                    + _amt("Schedule A line 7", schedule_a["7"]))
         line_8 = _amt("Schedule A line 8", schedule_a["8"])
         if line_8 != rebuilt:
-            raise ValueError("Schedule A (Form 1040-NR) line 8 does not equal lines 1b + 5 + 6 + 7.")
+            raise refuse('Form 1040NR', '8', "Schedule A (Form 1040-NR) line 8 does not equal lines 1b + 5 + 6 + 7.", "Schedule A (Form 1040-NR) line 8 does not equal lines 1b + 5 + 6 + 7.")
         lines = {**lines, "12": line_8}
     v = {k: _amt(f"line {k}", lines.get(k)) for k in INPUTS}
     out = {"11b": income["11a"]}
@@ -168,7 +172,7 @@ def tax_lines(*, income, filing_status, lines, nec=None, eci_qualified_dividends
     cg = int(_amt("ECI net capital gain", eci_net_capital_gain) * 100)
     sp = income.get("schedule_p_lines") or {}
     if "net_capital_gain" in sp and cg != int(sp["net_capital_gain"] * 100):
-        raise ValueError(f"ECI net capital gain must equal {sp['net_capital_gain']} from Schedule D (Schedule P).")
+        raise refuse('Form 1040NR', 'n/a', f"ECI net capital gain must equal {sp['net_capital_gain']} from Schedule D (Schedule P).", f"ECI net capital gain must equal {sp['net_capital_gain']} from Schedule D (Schedule P).")
     if qd or cg:
         due, trace = preferential_tax(taxable, qd, cg, filing_status)
     else:
@@ -188,7 +192,7 @@ def tax_lines(*, income, filing_status, lines, nec=None, eci_qualified_dividends
     out["37"] = max(out["24"] - out["33"], ZERO)
     a35, a36 = _amt("line 35a", line35a), _amt("line 36", line36)
     if a35 + a36 > out["34"]:
-        raise ValueError("Lines 35a and 36 together can't be more than line 34.")
+        raise refuse('Form 1040NR', '34', "Lines 35a and 36 together can't be more than line 34.", "Lines 35a and 36 together can't be more than line 34.")
     out["35a"], out["36"] = a35, a36
     out.update({k: v[k] for k in INPUTS})
     return out

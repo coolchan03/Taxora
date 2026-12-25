@@ -19,6 +19,7 @@ sections 512-514): those columns are entered and totaled, not decided.
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 COLS = ("A", "B", "C", "D")
@@ -31,10 +32,10 @@ MISC = ("11a", "11b", "11c", "11d")
 
 def _amt(label, value, *, signed=False):
     if value is None:
-        raise ValueError(f"Missing Form 990 Part VIII entry: {label}; enter 0.00 if none.")
+        raise refuse('Form 990', 'n/a', f"Missing Form 990 Part VIII entry: {label}; enter 0.00 if none.", f"Missing Form 990 Part VIII entry: {label}; enter 0.00 if none.")
     amount = money(value if isinstance(value, str) else str(value))
     if amount < 0 and not signed:
-        raise ValueError(f"Form 990 Part VIII {label} can't be negative.")
+        raise refuse('Form 990', 'n/a', f"Form 990 Part VIII {label} can't be negative.", f"Form 990 Part VIII {label} can't be negative.")
     return amount
 
 
@@ -77,19 +78,19 @@ def part8(*, columns, line1g, reviewed):
     """columns: {"A": {line: amount}, "B": ..., "C": ..., "D": ...} using the keys above.
     line1g: noncash contributions memo (column A)."""
     if reviewed is not True:
-        raise ValueError("Form 990 Part VIII requires an explicitly reviewed input set.")
+        raise refuse('Form 990', 'n/a', "Form 990 Part VIII requires an explicitly reviewed input set.", "Form 990 Part VIII requires an explicitly reviewed input set.")
     if set(columns) != set(COLS):
-        raise ValueError("Form 990 Part VIII needs columns (A) through (D); enter 0.00 lines.")
+        raise refuse('Form 990', 'n/a', "Form 990 Part VIII needs columns (A) through (D); enter 0.00 lines.", "Form 990 Part VIII needs columns (A) through (D); enter 0.00 lines.")
     out = {c: column_total(c, columns[c], c) for c in COLS}
     a = out["A"]
     g = _amt("line 1g", line1g)
     if g > a["1h"]:
-        raise ValueError("Form 990 Part VIII line 1g (noncash) can't be more than line 1h.")
+        raise refuse('Form 990', '1g', "Form 990 Part VIII line 1g (noncash) can't be more than line 1h.", "Form 990 Part VIII line 1g (noncash) can't be more than line 1h.")
     v = a["lines"]
     part1 = {"8": a["1h"], "9": a["2g"], "10": v["3"] + v["4"] + v["7d"],
              "11": v["5"] + v["6d"] + v["8c"] + v["9c"] + v["10c"] + a["11e"]}
     if _sum(part1.values()) != a["12"]:
-        raise ValueError("Form 990 Part I lines 8-11 don't add up to Part VIII line 12.")
+        raise refuse('Form 990', '8', "Form 990 Part I lines 8-11 don't add up to Part VIII line 12.", "Form 990 Part I lines 8-11 don't add up to Part VIII line 12.")
     return {"columns": {c: {k: out[c][k] for k in ("1h", "2g", "11e", "12")} for c in COLS},
             "part1_lines_8_to_11": part1, "part1_line_12": a["12"],
             "part1_line_7a": out["C"]["12"], "line_1g": g}

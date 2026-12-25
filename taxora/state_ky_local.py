@@ -14,6 +14,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import REQUIRED, sheet, total
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ENTITIES = ("Individual resident", "Individual non-resident", "Corporation", "Partnership", "S corporation", "Other")
 ENTRY_CHOICES = {"entity": ENTITIES}
@@ -27,7 +28,7 @@ _G = ("g1 other compensation from 1099; g2 schedule c receipts; g3 capital gain 
 
 def _percent(top, bottom, name):
     if top > bottom:
-        raise ValueError(f"Form OL-D: {name} in the district cannot be more than {name} everywhere.")
+        raise refuse('State KY Local', 'n/a', f"Form OL-D: {name} in the district cannot be more than {name} everywhere.", f"Form OL-D: {name} in the district cannot be more than {name} everywhere.")
     return (top * 100 / bottom).quantize(Decimal("0.00001"), rounding=ROUND_HALF_UP) if bottom else ZERO
 
 
@@ -42,19 +43,19 @@ def compute_ol_d(l, entity, fee_rate_percent, rate_source, all_business_in_distr
     require_state_package("KY")
     p = "Form OL-D"
     if entity not in ENTITIES:
-        raise ValueError(f"{p}: choose the entity: {', '.join(ENTITIES)}.")
+        raise refuse('State KY Local', 'n/a', f"{p}: choose the entity: {', '.join(ENTITIES)}.", f"{p}: choose the entity: {', '.join(ENTITIES)}.")
     try:
         rate = Decimal(str(fee_rate_percent).strip())
     except ArithmeticError:
-        raise ValueError(f"{p}: type the district rate as a percent, for example 2.0.") from None
+        raise refuse('State KY Local', 'n/a', f"{p}: type the district rate as a percent, for example 2.0.", f"{p}: type the district rate as a percent, for example 2.0.") from None
     if not 0 < rate <= 5 or not str(rate_source).strip():
-        raise ValueError(f"{p}: enter the district rate (above 0, at most 5 percent) and name its source.")
+        raise refuse('State KY Local', 'n/a', f"{p}: enter the district rate (above 0, at most 5 percent) and name its source.", f"{p}: enter the district rate (above 0, at most 5 percent) and name its source.")
     net = any(l[f"n{n}"] for n in range(1, 16) if f"n{n}" in l)
     gross = any(l[f"g{n}"] for n in range(1, 14) if f"g{n}" in l)
     if net and gross:
-        raise ValueError(f"{p}: complete Schedule N or Schedule G, not both.")
+        raise refuse('State KY Local', 'n/a', f"{p}: complete Schedule N or Schedule G, not both.", f"{p}: complete Schedule N or Schedule G, not both.")
     if entity in ENTITIES[2:] and l["w1"]:
-        raise ValueError(f"{p}: Schedule W is only for individuals.")
+        raise refuse('State KY Local', 'n/a', f"{p}: Schedule W is only for individuals.", f"{p}: Schedule W is only for individuals.")
     l["n12"] = total(l, *(f"n{n}" for n in range(1, 12)))
     l["a3"] = _percent(l["a1"], l["a2"], "alcoholic beverage sales")
     l["a4"] = l["n12"] - l["n13"] - l["n15"]
@@ -71,7 +72,7 @@ def compute_ol_d(l, entity, fee_rate_percent, rate_source, all_business_in_distr
         l["s1c"], l["s2c"] = _percent(l["s1a"], l["s1b"], "receipts"), _percent(l["s2a"], l["s2b"], "payroll")
         factors = [l[c] for c, everywhere in (("s1c", "s1b"), ("s2c", "s2b")) if l[everywhere]]
         if not factors:
-            raise ValueError(f"{p}: enter receipts or payroll everywhere to find the apportionment percentage.")
+            raise refuse('State KY Local', 'n/a', f"{p}: enter receipts or payroll everywhere to find the apportionment percentage.", f"{p}: enter receipts or payroll everywhere to find the apportionment percentage.")
         l["s3"] = sum(factors)
         l["s4"] = l["2"] = (l["s3"] / len(factors)).quantize(Decimal("0.00001"), rounding=ROUND_HALF_UP)
     l["3"] = max(ZERO, whole(l["1"] * l["2"] / 100))
@@ -79,7 +80,7 @@ def compute_ol_d(l, entity, fee_rate_percent, rate_source, all_business_in_distr
     l["7"] = max(l["4"], l["5"])
     if l["6"]:
         if l["6"] < l["5"]:
-            raise ValueError(f"{p}: the maximum fee cannot be less than the minimum fee.")
+            raise refuse('State KY Local', 'n/a', f"{p}: the maximum fee cannot be less than the minimum fee.", f"{p}: the maximum fee cannot be less than the minimum fee.")
         l["7"] = min(l["7"], l["6"])
     l["9"] = max(ZERO, l["7"] - l["8"])
     if l["w1"]:
@@ -93,5 +94,5 @@ def compute_ol_d(l, entity, fee_rate_percent, rate_source, all_business_in_distr
     l["17"] = total(l, "13", "14", "15", "16")
     over = max(ZERO, -l["17"])
     if l["18a"] > over:
-        raise ValueError(f"{p}: the credit to next year cannot be more than the overpayment of {over}.")
+        raise refuse('State KY Local', 'n/a', f"{p}: the credit to next year cannot be more than the overpayment of {over}.", f"{p}: the credit to next year cannot be more than the overpayment of {over}.")
     l["18b"] = over - l["18a"]

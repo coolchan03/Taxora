@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 
 from .storage import ClientStore
+from .diagnostics import refuse
 
 SORTABLE_COLUMNS = ("client_number", "display_name")
 _DIGITS = re.compile(r"(\d+)")
@@ -35,7 +36,7 @@ def natural_key(text: str) -> tuple:
 def sort_clients(records, column: str, *, descending: bool = False) -> list:
     """Return a new list sorted by ``column``; ties keep input order."""
     if column not in SORTABLE_COLUMNS:
-        raise ValueError(f"Cannot sort clients by {column!r}.")
+        raise refuse('Client List', 'n/a', f"Cannot sort clients by {column!r}.", f"Cannot sort clients by {column!r}.")
     return sorted(records, key=lambda r: natural_key(r[column]), reverse=descending)
 
 
@@ -70,7 +71,7 @@ class ClientListModel:
     def set_sort(self, column: str) -> None:
         """Choose a column; choosing the active column again reverses direction."""
         if column not in SORTABLE_COLUMNS:
-            raise ValueError(f"Cannot sort clients by {column!r}.")
+            raise refuse('Client List', 'n/a', f"Cannot sort clients by {column!r}.", f"Cannot sort clients by {column!r}.")
         if column == self.sort_column:
             self.descending = not self.descending
         else:

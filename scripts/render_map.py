@@ -30,10 +30,16 @@ for number in pages:
 with tempfile.TemporaryDirectory() as tmp:
     writer.write(f"{tmp}/f.pdf")
     images = []
-    for number in pages:
-        subprocess.run(["pdftoppm", "-r", dpi, "-f", str(number), "-l", str(number), "-png", "-singlefile",
-                        f"{tmp}/f.pdf", f"{tmp}/p{number}"], check=True)
-        images.append((number, Image.open(f"{tmp}/p{number}.png").convert("RGB")))
+    try:
+        for number in pages:
+            subprocess.run(["pdftoppm", "-r", dpi, "-f", str(number), "-l", str(number), "-png", "-singlefile",
+                            f"{tmp}/f.pdf", f"{tmp}/p{number}"], check=True)
+            images.append((number, Image.open(f"{tmp}/p{number}.png").convert("RGB")))
+    except FileNotFoundError:
+        import pypdfium2 as pdfium
+        doc = pdfium.PdfDocument(f"{tmp}/f.pdf")
+        for number in pages:
+            images.append((number, doc[number - 1].render(scale=int(dpi) / 72).to_pil().convert("RGB")))
     for i in range(0, len(images), 2):
         pair = images[i:i + 2]
         sheet = Image.new("RGB", (sum(im.width for _, im in pair), max(im.height for _, im in pair)), "white")

@@ -21,6 +21,7 @@ from decimal import Decimal
 
 from taxora.money import money, amount
 from taxora.diagnostics import DiagnosticError, make
+from .diagnostics import refuse
 
 TAX_YEAR = 2025
 
@@ -166,18 +167,18 @@ class PrintLine(tuple):
 def validate_attachment_catalog(titles=ATTACHMENT_TITLES, sources=ATTACHMENT_SOURCES):
     """Validate the reviewed 2025 attachment title/source catalog."""
     if not isinstance(titles, dict) or not isinstance(sources, dict) or set(titles) != set(sources):
-        raise ValueError("Form 1040 attachment titles and sources must cover the same catalog.")
+        raise refuse('Form 1040', 'n/a', "Form 1040 attachment titles and sources must cover the same catalog.", "Form 1040 attachment titles and sources must cover the same catalog.")
     sequences = set()
     for name, entry in titles.items():
         if (not isinstance(name, str) or not name.strip() or not isinstance(entry, tuple)
                 or len(entry) != 2 or not isinstance(entry[0], str) or not entry[0].strip()
                 or not isinstance(entry[1], str) or not entry[1].strip()):
-            raise ValueError("Form 1040 attachment catalog contains an invalid title entry.")
+            raise refuse('Form 1040', 'n/a', "Form 1040 attachment catalog contains an invalid title entry.", "Form 1040 attachment catalog contains an invalid title entry.")
         if entry[0] in sequences:
-            raise ValueError("Form 1040 attachment catalog contains duplicate sequence numbers.")
+            raise refuse('Form 1040', 'n/a', "Form 1040 attachment catalog contains duplicate sequence numbers.", "Form 1040 attachment catalog contains duplicate sequence numbers.")
         sequences.add(entry[0])
         if not isinstance(sources[name], str) or not sources[name].strip():
-            raise ValueError("Form 1040 attachment catalog contains an invalid source entry.")
+            raise refuse('Form 1040', 'n/a', "Form 1040 attachment catalog contains an invalid source entry.", "Form 1040 attachment catalog contains an invalid source entry.")
     return True
 
 
@@ -313,7 +314,7 @@ def required_attachments(values, extra=(), titles=ATTACHMENT_TITLES):
     return sorted(names, key=_sequence_key)
 
 
-def render(values, extra=(), fileable=False):
+def render(values, extra=(), fileable=False, readiness=None):
     """Return printable text. Marks DRAFT unless fileable; this does not decide filing."""
     out = []
     if not fileable:
@@ -327,4 +328,12 @@ def render(values, extra=(), fileable=False):
     for name in required_attachments(values, extra):
         seq, title = ATTACHMENT_TITLES[name]
         out.append(f"  {name} (Sequence No. {seq}) - {title}")
+    if readiness is not None:
+        if not isinstance(readiness, dict) or readiness.get("schema") != "taxora/filing-readiness/1":
+            _refused(MissingAmountError, "readiness", "A Taxora filing-readiness report is required.",
+                     "Run the filing-readiness gate and pass its report to render.")
+        out.append("-" * 78)
+        out.append("Filing readiness")
+        out.append(f"Status: {readiness.get('status', 'blocked').upper()} - {readiness.get('summary', '')}")
+        out.append(f"Blockers: {readiness.get('blocker_count', 0)}  Warnings: {readiness.get('warning_count', 0)}")
     return "\n".join(out) + "\n"

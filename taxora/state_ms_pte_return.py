@@ -20,6 +20,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from taxora.money import money
 from taxora.state_ms_corporate import corporate_income_tax_2025, franchise_tax_2025
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ZERO = Decimal("0")
 DOLLAR = Decimal("1")
@@ -28,7 +29,7 @@ DOLLAR = Decimal("1")
 def _d(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Form 84-105 {label} cannot be negative.")
+        raise refuse('State MS Pte Return', 'n/a', f"Form 84-105 {label} cannot be negative.", f"Form 84-105 {label} cannot be negative.")
     return m.quantize(DOLLAR, rounding=ROUND_HALF_UP)
 
 
@@ -38,16 +39,16 @@ def compute_84_105(*, entity, taxable_capital="0", franchise_credit="0", net_tax
                    fee_in_lieu=False, fiscal_year_rate_change=False, reviewed=False):
     require_state_package("MS")
     if not reviewed:
-        raise ValueError("Form 84-105 input must be reviewed.")
+        raise refuse('State MS Pte Return', 'n/a', "Form 84-105 input must be reviewed.", "Form 84-105 input must be reviewed.")
     if entity not in ("s_corporation", "partnership"):
-        raise ValueError("Form 84-105 entity must be s_corporation or partnership.")
+        raise refuse('State MS Pte Return', 'n/a', "Form 84-105 entity must be s_corporation or partnership.", "Form 84-105 entity must be s_corporation or partnership.")
     if fee_in_lieu:
-        raise ValueError("Form 84-105 fee-in-lieu is not supported.")
+        raise refuse('State MS Pte Return', 'n/a', "Form 84-105 fee-in-lieu is not supported.", "Form 84-105 fee-in-lieu is not supported.")
     if fiscal_year_rate_change:
-        raise ValueError("Form 84-105 fiscal years spanning two rate years need the instructions' split computation; not supported.")
+        raise refuse('State MS Pte Return', 'n/a', "Form 84-105 fiscal years spanning two rate years need the instructions' split computation; not supported.", "Form 84-105 fiscal years spanning two rate years need the instructions' split computation; not supported.")
     l1 = _d("line 1", taxable_capital)
     if entity == "partnership" and l1 != 0:
-        raise ValueError("Form 84-105 franchise tax applies to S corporations only.")
+        raise refuse('State MS Pte Return', 'n/a', "Form 84-105 franchise tax applies to S corporations only.", "Form 84-105 franchise tax applies to S corporations only.")
     out = {}
     if entity == "s_corporation":
         l2 = franchise_tax_2025(Decimal(l1)).quantize(DOLLAR, rounding=ROUND_HALF_UP)
@@ -56,7 +57,7 @@ def compute_84_105(*, entity, taxable_capital="0", franchise_credit="0", net_tax
         out.update({"line1": l1, "line2": l2, "line3": l3, "line4": l4})
     else:
         if _d("line 3", franchise_credit) != 0:
-            raise ValueError("Form 84-105 franchise credit applies to S corporations only.")
+            raise refuse('State MS Pte Return', 'n/a', "Form 84-105 franchise credit applies to S corporations only.", "Form 84-105 franchise credit applies to S corporations only.")
         l4 = ZERO
     l5 = _d("line 5", net_taxable_income)
     l6 = corporate_income_tax_2025(Decimal(l5)).quantize(DOLLAR, rounding=ROUND_HALF_UP)
@@ -74,13 +75,13 @@ def compute_84_105(*, entity, taxable_capital="0", franchise_credit="0", net_tax
         out["line19"] = l14 + l15 + l16 + l17 + l18
         out.update({"line20": ZERO, "line21": ZERO, "line22": ZERO})
         if _d("line 21", overpayment_credited) != 0:
-            raise ValueError("Form 84-105 line 21 needs an overpayment on line 20.")
+            raise refuse('State MS Pte Return', '21', "Form 84-105 line 21 needs an overpayment on line 20.", "Form 84-105 line 21 needs an overpayment on line 20.")
     else:
         l20 = max(ZERO, l13 - l9 - l15)
         if l16 + l17 + l18 != 0:
-            raise ValueError("Form 84-105 late charges on lines 16-18 alongside an overpayment are not supported.")
+            raise refuse('State MS Pte Return', '16', "Form 84-105 late charges on lines 16-18 alongside an overpayment are not supported.", "Form 84-105 late charges on lines 16-18 alongside an overpayment are not supported.")
         l21 = _d("line 21", overpayment_credited)
         if l21 > l20:
-            raise ValueError("Form 84-105 line 21 cannot exceed line 20.")
+            raise refuse('State MS Pte Return', '21', "Form 84-105 line 21 cannot exceed line 20.", "Form 84-105 line 21 cannot exceed line 20.")
         out.update({"line19": ZERO, "line20": l20, "line21": l21, "line22": l20 - l21})
     return out

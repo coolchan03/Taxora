@@ -27,6 +27,7 @@ from taxora.practice import (
     PracticeError, PracticeManager, SignatureEvidence, SignatureLog, WORKFLOW_STATUSES,
 )
 from taxora.storage import InvalidStoreError, StorageError
+from .diagnostics import refuse
 
 APPLICATION_ID = 0x54585052  # "TXPR"
 SCHEMA_VERSION = 1
@@ -117,7 +118,7 @@ def _now() -> str:
 def _path(value) -> Path:
     path = Path(value).expanduser().resolve()
     if path.suffix.lower() != _SUFFIX:
-        raise ValueError(f"Practice files must use the {_SUFFIX} extension.")
+        raise refuse('Practice Store', 'n/a', f"Practice files must use the {_SUFFIX} extension.", f"Practice files must use the {_SUFFIX} extension.")
     return path
 
 

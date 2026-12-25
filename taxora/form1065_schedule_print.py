@@ -11,6 +11,7 @@ refused rather than printed as zero. These are text previews, not fileable forms
 import inspect
 
 from taxora.form1065_schedules import m1_1065, m2_1065, schedule_l_1065
+from .diagnostics import refuse
 
 SOURCE = "Form 1065 (2025), IRS ATS scenario copy https://www.irs.gov/pub/irs-wi/ty25-f1065-ats-scenario-a.pdf"
 
@@ -123,7 +124,7 @@ def schedule_l_print(*, beginning: dict, end: dict, tax_year: int = 2025) -> dic
     periods = {}
     for name, data in (("beginning", beginning), ("end", end)):
         if type(data) is not dict or set(data) != {"assets", "liabilities_capital"}:
-            raise ValueError(f"Schedule L {name} of year needs assets and liabilities_capital.")
+            raise refuse('Form 1065', 'n/a', f"Schedule L {name} of year needs assets and liabilities_capital.", f"Schedule L {name} of year needs assets and liabilities_capital.")
         periods[name] = schedule_l_1065(assets=data["assets"], liabilities_capital=data["liabilities_capital"],
                                         tax_year=tax_year)
     b = _schedule_l_columns(periods["beginning"]["lines"])
@@ -140,7 +141,7 @@ def schedule_l_print(*, beginning: dict, end: dict, tax_year: int = 2025) -> dic
 
 def render_schedule_l(model: dict, tax_year: int = 2025) -> str:
     if type(tax_year) is not int or tax_year not in (2024, 2025):
-        raise ValueError("Form 1065 Schedule L printing supports tax years 2024 and 2025.")
+        raise refuse('Form 1065', 'n/a', "Form 1065 Schedule L printing supports tax years 2024 and 2025.", "Form 1065 Schedule L printing supports tax years 2024 and 2025.")
     out = [f"Form 1065 ({tax_year}) Schedule L  Balance Sheets per Books",
            f"{'':>4}  {'':<44} {'Beginning of tax year':^27} {'End of tax year':^27}",
            f"{'':>4}  {'Assets':<44} {'(a)':>13} {'(b)':>13} {'(c)':>13} {'(d)':>13}",
@@ -179,14 +180,14 @@ def _call(fn, label, inputs):
     names = set(inspect.signature(fn).parameters)
     unknown = sorted(set(inputs) - names)
     if unknown:
-        raise ValueError(f"{label} input has unknown field {unknown[0]!r}.")
+        raise refuse('Form 1065', 'n/a', f"{label} input has unknown field {unknown[0]!r}.", f"{label} input has unknown field {unknown[0]!r}.")
     return fn(**inputs)
 
 
 def schedule_m1_print(*, tax_year: int = 2025, **inputs) -> dict:
     """Run m1_1065 with its own keyword names and keep every printed line."""
     if type(tax_year) is not int or tax_year not in (2024, 2025):
-        raise ValueError("Form 1065 Schedule M-1 printing supports tax years 2024 and 2025.")
+        raise refuse('Form 1065', 'n/a', "Form 1065 Schedule M-1 printing supports tax years 2024 and 2025.", "Form 1065 Schedule M-1 printing supports tax years 2024 and 2025.")
     lines = _call(m1_1065, "Schedule M-1", inputs)
     source = (SOURCE if tax_year == 2025 else
               "Form 1065 (2024) Schedule M-1, printed f1065--2024.pdf page 6")
@@ -195,17 +196,17 @@ def schedule_m1_print(*, tax_year: int = 2025, **inputs) -> dict:
 
 def render_schedule_m1(model: dict, tax_year: int = 2025) -> str:
     if type(tax_year) is not int or tax_year not in (2024, 2025):
-        raise ValueError("Form 1065 Schedule M-1 printing supports tax years 2024 and 2025.")
+        raise refuse('Form 1065', 'n/a', "Form 1065 Schedule M-1 printing supports tax years 2024 and 2025.", "Form 1065 Schedule M-1 printing supports tax years 2024 and 2025.")
     return _render_lines(f"Form 1065 ({tax_year}) Schedule M-1  Reconciliation of Income (Loss) per Books "
                          "With Analysis of Net Income (Loss) per Return", SCHEDULE_M1_CAPTIONS, model["lines"])
 
 
 def schedule_m2_print(*, tax_year: int = 2025, **inputs) -> dict:
     if type(tax_year) is not int or tax_year not in (2024, 2025):
-        raise ValueError("Form 1065 Schedule M-2 printing supports tax years 2024 and 2025.")
+        raise refuse('Form 1065', 'n/a', "Form 1065 Schedule M-2 printing supports tax years 2024 and 2025.", "Form 1065 Schedule M-2 printing supports tax years 2024 and 2025.")
     names = set(inspect.signature(m2_1065).parameters)
     if set(inputs) != names:
-        raise ValueError("Schedule M-2 input needs every printed line: " + ", ".join(sorted(names)) + ".")
+        raise refuse('Form 1065', 'n/a', "Schedule M-2 input needs every printed line: " + ", ".join(sorted(names)) + ".", "Schedule M-2 input needs every printed line: " + ", ".join(sorted(names)) + ".")
     lines = m2_1065(**inputs)
     source = (SOURCE if tax_year == 2025 else
               "Form 1065 (2024) Schedule M-2, printed f1065--2024.pdf page 6")
@@ -214,6 +215,6 @@ def schedule_m2_print(*, tax_year: int = 2025, **inputs) -> dict:
 
 def render_schedule_m2(model: dict, tax_year: int = 2025) -> str:
     if type(tax_year) is not int or tax_year not in (2024, 2025):
-        raise ValueError("Form 1065 Schedule M-2 printing supports tax years 2024 and 2025.")
+        raise refuse('Form 1065', 'n/a', "Form 1065 Schedule M-2 printing supports tax years 2024 and 2025.", "Form 1065 Schedule M-2 printing supports tax years 2024 and 2025.")
     return _render_lines(f"Form 1065 ({tax_year}) Schedule M-2  Analysis of Partners' Capital Accounts",
                          SCHEDULE_M2_CAPTIONS, model["lines"])

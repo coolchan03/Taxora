@@ -27,6 +27,7 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal, localcontext
 
 from taxora.money import CENT, money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 POINTS = {"audit": Decimal("0.05"), "aar": Decimal("0.03")}
@@ -34,10 +35,10 @@ POINTS = {"audit": Decimal("0.05"), "aar": Decimal("0.03")}
 
 def _rate(label, value):
     if not isinstance(value, str):
-        raise ValueError(f"Form 8985 {label} must be an exact decimal string.")
+        raise refuse('Bba Pass Through Payment', 'n/a', f"Form 8985 {label} must be an exact decimal string.", f"Form 8985 {label} must be an exact decimal string.")
     r = Decimal(value)
     if r < 0 or r > 1:
-        raise ValueError(f"Form 8985 {label} must be between 0 and 1.")
+        raise refuse('Bba Pass Through Payment', 'n/a', f"Form 8985 {label} must be between 0 and 1.", f"Form 8985 {label} must be between 0 and 1.")
     return r
 
 
@@ -45,27 +46,27 @@ def pass_through_payment(*, kind, total_netted_adjustments, highest_rate, penalt
                          short_term_periods, reviewed):
     """short_term_periods: [(first_day, last_day, annual_short_term_rate_string)] covering start..paid-1."""
     if reviewed is not True:
-        raise ValueError("Form 8985 payment requires an explicitly reviewed input set.")
+        raise refuse('Bba Pass Through Payment', 'n/a', "Form 8985 payment requires an explicitly reviewed input set.", "Form 8985 payment requires an explicitly reviewed input set.")
     if kind not in POINTS:
-        raise ValueError("Form 8985 payment kind must be 'audit' or 'aar'.")
+        raise refuse('Bba Pass Through Payment', 'n/a', "Form 8985 payment kind must be 'audit' or 'aar'.", "Form 8985 payment kind must be 'audit' or 'aar'.")
     adj = money(total_netted_adjustments if isinstance(total_netted_adjustments, str)
                 else str(total_netted_adjustments))
     if adj <= 0:
-        raise ValueError("Form 8985: adjustments of zero or less produce no imputed underpayment to pay.")
+        raise refuse('Bba Pass Through Payment', 'n/a', "Form 8985: adjustments of zero or less produce no imputed underpayment to pay.", "Form 8985: adjustments of zero or less produce no imputed underpayment to pay.")
     iu = (adj * _rate("highest rate", highest_rate)).quantize(CENT, rounding=ROUND_HALF_UP)
     penalty = (iu * _rate("penalty rate", penalty_rate)).quantize(CENT, rounding=ROUND_HALF_UP)
     base = iu + penalty
     if not (isinstance(start, date) and isinstance(paid, date)) or paid <= start:
-        raise ValueError("Form 8985: the payment date must be after the interest start date.")
+        raise refuse('Bba Pass Through Payment', 'n/a', "Form 8985: the payment date must be after the interest start date.", "Form 8985: the payment date must be after the interest start date.")
     covered = {}
     for first, last, rate in short_term_periods:
         if not (isinstance(first, date) and isinstance(last, date)) or last < first:
-            raise ValueError("Form 8985: each rate period needs a first and last day in order.")
+            raise refuse('Bba Pass Through Payment', 'n/a', "Form 8985: each rate period needs a first and last day in order.", "Form 8985: each rate period needs a first and last day in order.")
         annual = _rate("short-term rate", rate) + POINTS[kind]
         d = first
         while d <= last:
             if d in covered:
-                raise ValueError("Form 8985: rate periods overlap.")
+                raise refuse('Bba Pass Through Payment', 'n/a', "Form 8985: rate periods overlap.", "Form 8985: rate periods overlap.")
             covered[d] = annual
             d += timedelta(days=1)
     with localcontext() as ctx:
@@ -74,7 +75,7 @@ def pass_through_payment(*, kind, total_netted_adjustments, highest_rate, penalt
         d = start
         while d < paid:
             if d not in covered:
-                raise ValueError("Form 8985: rate periods leave a gap between the start and payment dates.")
+                raise refuse('Bba Pass Through Payment', 'n/a', "Form 8985: rate periods leave a gap between the start and payment dates.", "Form 8985: rate periods leave a gap between the start and payment dates.")
             balance *= 1 + covered[d] / 365
             d += timedelta(days=1)
         interest = (balance - base).quantize(CENT, rounding=ROUND_HALF_UP)

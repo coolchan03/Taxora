@@ -15,6 +15,7 @@ from decimal import Decimal, ROUND_HALF_UP, localcontext
 
 from taxora.money import arithmetic_context, money
 from taxora.source_registry import require_verified
+from .diagnostics import refuse
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0")
@@ -24,7 +25,7 @@ MAX_PARTIAL_2025 = Decimal("1.16")  # Maximum partial amount allowed, 2025 (box 
 
 def _amt(label, value) -> Decimal:
     if value is None:
-        raise ValueError(f"Missing Form 7205 input: {label}.")
+        raise refuse('Form 7205', 'n/a', f"Missing Form 7205 input: {label}.", f"Missing Form 7205 input: {label}.")
     if isinstance(value, Decimal):
         value = str(value)
     return money(value)
@@ -40,10 +41,10 @@ def potential_per_sqft(*, energy_savings_pct, box_1d_checked) -> dict:
     require_verified("i7205", 2025)
     with localcontext(arithmetic_context()):
         if type(box_1d_checked) is not bool:
-            raise ValueError("Form 7205 box 1(d) must be an explicit boolean selection.")
+            raise refuse('Form 7205', 'n/a', "Form 7205 box 1(d) must be an explicit boolean selection.", "Form 7205 box 1(d) must be an explicit boolean selection.")
         pct = _amt("Part I line 1(c) energy savings percentage", energy_savings_pct) / 100
         if pct < Decimal("0.25") or pct > Decimal("1"):
-            raise ValueError("Energy savings percentage must be from 25 through 100 percent.")
+            raise refuse('Form 7205', 'n/a', "Energy savings percentage must be from 25 through 100 percent.", "Energy savings percentage must be from 25 through 100 percent.")
         l2a = pct.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         l2b = l2a - Decimal("0.25")
         l2c = l2b * 2
@@ -72,17 +73,17 @@ def building_deduction(*, energy_savings_pct, box_1d_checked, building_sqft, pri
     """
     with localcontext(arithmetic_context()):
         if type(designer) is not bool:
-            raise ValueError("Form 7205 designer status must be an explicit boolean selection.")
+            raise refuse('Form 7205', 'n/a', "Form 7205 designer status must be an explicit boolean selection.", "Form 7205 designer status must be an explicit boolean selection.")
         sqft = _amt("Part I column 1(g) building square footage", building_sqft)
         if sqft <= 0 or sqft != sqft.to_integral_value():
-            raise ValueError("Building square footage must be a positive whole number.")
+            raise refuse('Form 7205', 'n/a', "Building square footage must be a positive whole number.", "Building square footage must be a positive whole number.")
         prior = _amt("Part II column 2(a) prior claimed total", prior_claimed_total)
         cost = _amt("Part II column 2(g) cost of EEP placed in service", eep_cost)
         share_pct = _amt("owner share percentage", owner_share_pct)
         if prior < 0 or cost < 0:
-            raise ValueError("Prior claimed total and placed-in-service cost cannot be negative.")
+            raise refuse('Form 7205', 'n/a', "Prior claimed total and placed-in-service cost cannot be negative.", "Prior claimed total and placed-in-service cost cannot be negative.")
         if not designer and not Decimal("0") <= share_pct <= Decimal("100"):
-            raise ValueError("Owner share percentage must be from zero through 100.")
+            raise refuse('Form 7205', 'n/a', "Owner share percentage must be from zero through 100.", "Owner share percentage must be from zero through 100.")
         share = share_pct / 100
         ws = potential_per_sqft(energy_savings_pct=energy_savings_pct, box_1d_checked=box_1d_checked)
         col1f = ws["5"]
@@ -106,11 +107,11 @@ def building_deduction(*, energy_savings_pct, box_1d_checked, building_sqft, pri
             col2i = min(col2g, col2h).quantize(CENT, rounding=ROUND_HALF_UP)
             col2j = _amt("Part II column 2(j) designer allocated amount", designer_allocated_amount)
             if col2j < 0:
-                raise ValueError("Designer allocated amount cannot be negative.")
+                raise refuse('Form 7205', 'n/a', "Designer allocated amount cannot be negative.", "Designer allocated amount cannot be negative.")
             col2k = min(col2i, col2j)
         else:
             if designer_allocated_amount is not None:
-                raise ValueError("Designer allocation must be omitted when designer status is false.")
+                raise refuse('Form 7205', 'n/a', "Designer allocation must be omitted when designer status is false.", "Designer allocation must be omitted when designer status is false.")
             col2i = (min(col2g, col2h) * share).quantize(CENT, rounding=ROUND_HALF_UP)
             col2j = None
             col2k = col2i

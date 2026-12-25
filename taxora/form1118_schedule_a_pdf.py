@@ -10,6 +10,7 @@ from .form1118_schedule_a import DEDUCTION_COLUMNS
 from .hoa_statements import append_table
 from .reference_files import reference_path
 from .source_registry import require_verified
+from .diagnostics import refuse
 
 FORM_NAME = "f1118--2025.pdf"
 PIN = "3d013b2727273854fb2888092a4c4f694f7ed9596eb861539be0474510804e00"
@@ -27,20 +28,20 @@ def append_pdf(writer, identity, calculation, schedule_h_assets=None):
     """Append Schedule A pages per category and a source/deduction detail ledger."""
     source = require_verified("f1118", 2025)
     if source.sha256 != PIN:
-        raise ValueError("Unexpected IRS Form 1118 source registry pin.")
+        raise refuse(FORM_NAME, 'n/a', "Unexpected IRS Form 1118 source registry pin.", "Unexpected IRS Form 1118 source registry pin.")
     raw = reference_path("federal", "irs", "2025", FORM_NAME).read_bytes()
     if sha256(raw).hexdigest() != PIN:
-        raise ValueError("The IRS Form 1118 PDF does not match its pinned SHA-256.")
+        raise refuse(FORM_NAME, 'n/a', "The IRS Form 1118 PDF does not match its pinned SHA-256.", "The IRS Form 1118 PDF does not match its pinned SHA-256.")
     if (type(identity) is not dict or type(identity.get("name")) is not str
             or type(identity.get("ein")) is not str):
-        raise ValueError("Form 1118 Schedule A needs the reviewed organization name and EIN.")
+        raise refuse(FORM_NAME, 'n/a', "Form 1118 Schedule A needs the reviewed organization name and EIN.", "Form 1118 Schedule A needs the reviewed organization name and EIN.")
     if type(calculation) is not dict or type(calculation.get("rows")) is not list or not calculation["rows"]:
-        raise ValueError("Form 1118 Schedule A needs computed reviewed rows.")
+        raise refuse(FORM_NAME, 'n/a', "Form 1118 Schedule A needs computed reviewed rows.", "Form 1118 Schedule A needs computed reviewed rows.")
 
     groups = {}
     for row in calculation["rows"]:
         if type(row) is not dict or row.get("category") not in {"PAS", "GEN", "FB"}:
-            raise ValueError("Form 1118 Schedule A contains an invalid computed category row.")
+            raise refuse(FORM_NAME, 'n/a', "Form 1118 Schedule A contains an invalid computed category row.", "Form 1118 Schedule A contains an invalid computed category row.")
         groups.setdefault(row["category"], []).append(row)
     h_source_by_category = {}
     direct_interest = {}
@@ -50,12 +51,12 @@ def append_pdf(writer, identity, calculation, schedule_h_assets=None):
         direct_interest = schedule_h_assets.get("foreign_direct_interest_by_category")
         if (type(by_category) is not dict or set(by_category) != set(groups)
                 or type(direct_interest) is not dict or set(direct_interest) != set(groups)):
-            raise ValueError("Schedule H categories must match the computed Schedule A categories.")
+            raise refuse(FORM_NAME, 'n/a', "Schedule H categories must match the computed Schedule A categories.", "Schedule H categories must match the computed Schedule A categories.")
         h_source_by_category = {row["code"]: row["source_id"]
                                 for row in schedule_h_assets.get("groups", [])
                                 if row.get("code") in groups}
         if set(h_source_by_category) != set(groups):
-            raise ValueError("Schedule H grouping source IDs must match the computed Schedule A categories.")
+            raise refuse(FORM_NAME, 'n/a', "Schedule H grouping source IDs must match the computed Schedule A categories.", "Schedule H grouping source IDs must match the computed Schedule A categories.")
 
     template = PdfReader(BytesIO(raw))
     continuation = []
@@ -65,7 +66,7 @@ def append_pdf(writer, identity, calculation, schedule_h_assets=None):
         if schedule_h_assets is not None:
             h_amount = by_category[category]
             if sum((row["line14"] for row in rows), 0) != h_amount:
-                raise ValueError("Schedule A column 14 rows must reconcile to Schedule H Part II.")
+                raise refuse(FORM_NAME, 'n/a', "Schedule A column 14 rows must reconcile to Schedule H Part II.", "Schedule A column 14 rows must reconcile to Schedule H Part II.")
         for chunk_start in range(0, len(rows), 3):
             chunk = rows[chunk_start:chunk_start + 3]
             h_on_this_page = h_amount if chunk_start == 0 else 0

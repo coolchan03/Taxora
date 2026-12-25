@@ -27,6 +27,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from taxora.form709_tax import tentative_tax
 from taxora.money import CENT, money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 PERCENT_TABLE = ((2, 100), (4, 80), (6, 60), (8, 40), (10, 20))
@@ -34,10 +35,10 @@ PERCENT_TABLE = ((2, 100), (4, 80), (6, 60), (8, 40), (10, 20))
 
 def _amt(label, value):
     if value is None:
-        raise ValueError(f"Missing Form 706 Schedule Q entry: {label}; enter 0 if none.")
+        raise refuse('Form 706', 'n/a', f"Missing Form 706 Schedule Q entry: {label}; enter 0 if none.", f"Missing Form 706 Schedule Q entry: {label}; enter 0 if none.")
     amount = money(value if isinstance(value, str) else str(value))
     if amount < 0:
-        raise ValueError(f"Form 706 Schedule Q {label} can't be negative.")
+        raise refuse('Form 706', 'n/a', f"Form 706 Schedule Q {label} can't be negative.", f"Form 706 Schedule Q {label} can't be negative.")
     return amount
 
 
@@ -55,7 +56,7 @@ def _add_years(d, years):
 def percent_allowed(transferor_death, transferee_death):
     """100/80/60/40/20 or 0, from the two dates of death."""
     if not isinstance(transferor_death, date) or not isinstance(transferee_death, date):
-        raise ValueError("Form 706 Schedule Q needs both dates of death.")
+        raise refuse('Form 706', 'n/a', "Form 706 Schedule Q needs both dates of death.", "Form 706 Schedule Q needs both dates of death.")
     if transferee_death < transferor_death:  # transferee predeceased
         return 100 if transferee_death >= _add_years(transferor_death, -2) else 0
     for years, pct in PERCENT_TABLE:
@@ -71,11 +72,11 @@ def schedule_q(*, transferors, transferee, section_2013f_adjustments, reviewed):
     credit_prior (18), death_date.  transferee: dict with death_date, line21, line22, line25, line26,
     line27, line31b, line33a, line33b, line33c, line33d."""
     if reviewed is not True:
-        raise ValueError("Form 706 Schedule Q requires an explicitly reviewed input set.")
+        raise refuse('Form 706', 'n/a', "Form 706 Schedule Q requires an explicitly reviewed input set.", "Form 706 Schedule Q requires an explicitly reviewed input set.")
     if section_2013f_adjustments is not False:
-        raise ValueError("Form 706 Schedule Q: the section 2013(f) farm adjustment isn't built.")
+        raise refuse('Form 706', 'n/a', "Form 706 Schedule Q: the section 2013(f) farm adjustment isn't built.", "Form 706 Schedule Q: the section 2013(f) farm adjustment isn't built.")
     if not 1 <= len(transferors) <= 3:
-        raise ValueError("Form 706 Schedule Q handles one to three transferors per worksheet.")
+        raise refuse('Form 706', 'n/a', "Form 706 Schedule Q handles one to three transferors per worksheet.", "Form 706 Schedule Q handles one to three transferors per worksheet.")
     cols = []
     for i, t in enumerate(transferors):
         g = lambda k, i=i, t=t: _amt(f"transferor {'ABC'[i]} {k}", t.get(k))
@@ -83,11 +84,11 @@ def schedule_q(*, transferors, transferee, section_2013f_adjustments, reviewed):
         l6 = g("death_taxes") + g("encumbrances") + g("obligations") + g("marital")
         l7 = l1 - l6
         if l7 < 0:
-            raise ValueError(f"Form 706 Schedule Q transferor {'ABC'[i]}: line 7 can't be negative.")
+            raise refuse('Form 706', '7', f"Form 706 Schedule Q transferor {'ABC'[i]}: line 7 can't be negative.", f"Form 706 Schedule Q transferor {'ABC'[i]}: line 7 can't be negative.")
         l14 = g("federal_tax") + g("state_tax") + g("foreign_tax") + g("other_tax")
         l15 = g("tentative_taxable_estate") - l14
         if l15 <= 0:
-            raise ValueError(f"Form 706 Schedule Q transferor {'ABC'[i]}: line 15 must be above zero.")
+            raise refuse('Form 706', '15', f"Form 706 Schedule Q transferor {'ABC'[i]}: line 15 must be above zero.", f"Form 706 Schedule Q transferor {'ABC'[i]}: line 15 must be above zero.")
         l19 = g("net_federal_tax") + g("credit_2012") + g("credit_prior")
         cols.append({"7": l7, "15": l15, "19": l19, "20": _cents(l7 / l15 * l19),
                      "death_date": t.get("death_date")})
@@ -96,25 +97,27 @@ def schedule_q(*, transferors, transferee, section_2013f_adjustments, reviewed):
     gx = lambda k: _amt(f"transferee {k}", x.get(k))
     l21, l22, l25, l26, l27 = gx("line21"), gx("line22"), gx("line25"), gx("line26"), gx("line27")
     if l22 - l25 <= 0:
-        raise ValueError("Form 706 Schedule Q line 22 minus line 25 must be above zero.")
+        raise refuse('Form 706', '22', "Form 706 Schedule Q line 22 minus line 25 must be above zero.", "Form 706 Schedule Q line 22 minus line 25 must be above zero.")
     l24 = l22 - l8
     l28 = _cents(l8 / (l22 - l25) * l27)
     l29 = l27 - l28
     l30 = l25 + l26 + l29
     l31a = l24 - l30
     if l31a < 0:
-        raise ValueError("Form 706 Schedule Q line 31(a) is below zero; the instructions don't say "
+        raise refuse('Form 706', '31(a)', "Form 706 Schedule Q line 31(a) is below zero; the instructions don't say "
+                         "how to treat it.", "Form 706 Schedule Q line 31(a) is below zero; the instructions don't say "
                          "how to treat it.")
     l31c = l31a + gx("line31b")
     l32 = _cents(tentative_tax(l31c))
     l33e = gx("line33a") + gx("line33b") + gx("line33c") + gx("line33d")
     l34 = l32 - l33e
     if l34 < 0:
-        raise ValueError("Form 706 Schedule Q line 34 is below zero; the instructions don't say "
+        raise refuse('Form 706', '34', "Form 706 Schedule Q line 34 is below zero; the instructions don't say "
+                         "how to treat it.", "Form 706 Schedule Q line 34 is below zero; the instructions don't say "
                          "how to treat it.")
     l35 = l21 - l34
     if l35 < 0:
-        raise ValueError("Form 706 Schedule Q line 35 can't be negative.")
+        raise refuse('Form 706', '35', "Form 706 Schedule Q line 35 can't be negative.", "Form 706 Schedule Q line 35 can't be negative.")
     out = []
     total = ZERO
     for c in cols:

@@ -15,6 +15,7 @@ from decimal import Decimal
 from taxora._state_lines import Sheet, ZERO, form_lines, nonneg, ratio, signed, whole
 from taxora.entry_state_tables import grid, rows
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 LOW_RATE, HIGH_RATE, BRACKET, HIGH_SUBTRACTION = Decimal("0.055"), Decimal("0.071"), Decimal(100000), Decimal(1600)
 PTET_RATE, PTET_CREDIT = Decimal("0.038"), Decimal("0.962")
@@ -75,7 +76,7 @@ def _bar(p, receipts):
         e["e12" + c] = sum((v for k, v in e.items() if k.endswith(c)), ZERO)
     top, bottom = e["e12a"], e["e12b"]
     if not 0 <= top <= bottom:
-        raise ValueError(f"{p} Schedule E: Iowa receipts must be between zero and receipts everywhere.")
+        raise refuse('State IA Business', 'n/a', f"{p} Schedule E: Iowa receipts must be between zero and receipts everywhere.", f"{p} Schedule E: Iowa receipts must be between zero and receipts everywhere.")
     share = ratio(top, bottom, 6) if bottom else Decimal(1)
     e["e13"] = share * 100
     return e, share
@@ -91,7 +92,7 @@ def _payments(p, table):
 def _refunds(p, amended, refunds):
     refunds = nonneg(p, "refunds and carryforwards", refunds)
     if refunds and not amended:
-        raise ValueError(f"{p}: refunds and carryforwards belong only on an amended return.")
+        raise refuse('State IA Business', 'n/a', f"{p}: refunds and carryforwards belong only on an amended return.", f"{p}: refunds and carryforwards belong only on an amended return.")
     return refunds
 
 
@@ -102,11 +103,11 @@ def compute_ia1120(*, federal_income="0", corporation_modifications=None, foreig
     require_state_package("IA")
     p = "Iowa IA 1120"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State IA Business', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     both = dict.fromkeys(("3", "4", "6", "8", "15", "16", "19"), "ar")
     a = Sheet(p + " Schedule A", "a").columns(corporation_modifications, {**both, "5": "r", "7": "r", "14": "r", "9": "a", "17": "a", "18": "a"})
     if a("5r") and not amended:
-        raise ValueError(f"{p}: the capital loss carryback belongs only on an amended return.")
+        raise refuse('State IA Business', 'n/a', f"{p}: the capital loss carryback belongs only on an amended return.", f"{p}: the capital loss carryback belongs only on an amended return.")
     b = Sheet(p + " Schedule B", "b").typed(foreign_dividends, "1 2 3 4", label="dividend line")
     for n, share in FOREIGN_DIVIDENDS.items():
         if "b" + n in b:
@@ -127,11 +128,11 @@ def compute_ia1120(*, federal_income="0", corporation_modifications=None, foreig
     s.total("11", "9 10")
     s["12"] = nonneg(p, "line 12", loss_carryforward)
     if s["12"] > max(s["11"], ZERO):
-        raise ValueError(f"{p} line 12 cannot be more than the income on line 11.")
+        raise refuse('State IA Business', '12', f"{p} line 12 cannot be more than the income on line 11.", f"{p} line 12 cannot be more than the income on line 11.")
     s.total("13", "11 -12", least=0)
     s["14"] = ZERO if pl_86_272 else _corporate_tax(s["13"])
     if c1("2") > s["14"]:
-        raise ValueError(f"{p}: nonrefundable credits cannot be more than the tax.")
+        raise refuse('State IA Business', 'n/a', f"{p}: nonrefundable credits cannot be more than the tax.", f"{p}: nonrefundable credits cannot be more than the tax.")
     s["15"], s["16"] = c1["d5"], c2["c4"]
     s.total("17", "15 16")
     s["17a"] = _refunds(p, amended, refunds_and_carryforwards)
@@ -146,9 +147,9 @@ def compute_ia1120(*, federal_income="0", corporation_modifications=None, foreig
     if s["18"] < 0:
         s["24"], s["23"] = -s["18"] - s["20"], s["21"] + s["22"]
         if s["24"] < 0:
-            raise ValueError(f"{p}: the line 20 penalty is more than the overpayment; the form does not say how to show this.")
+            raise refuse('State IA Business', '20', f"{p}: the line 20 penalty is more than the overpayment; the form does not say how to show this.", f"{p}: the line 20 penalty is more than the overpayment; the form does not say how to show this.")
     if s["25"] > s["24"]:
-        raise ValueError(f"{p} line 25 cannot be more than the overpayment.")
+        raise refuse('State IA Business', '25', f"{p} line 25 cannot be more than the overpayment.", f"{p} line 25 cannot be more than the overpayment.")
     s.total("26", "24 -25")
     return {**s, **a, **b, **c1, **c2, **e}
 
@@ -176,7 +177,7 @@ def _pass_through(p, names, items, line_1, line_2, modifications, receipts, iowa
     if signed(line_1) or signed(line_2):
         s["1"], s["2"] = signed(line_1), signed(line_2)
         if s["1"] - s["2"] != k("1a"):
-            raise ValueError(f"{p}: federal line 1 less line 2 must equal ordinary business income on Schedule K.")
+            raise refuse('State IA Business', '1', f"{p}: federal line 1 less line 2 must equal ordinary business income on Schedule K.", f"{p}: federal line 1 less line 2 must equal ordinary business income on Schedule K.")
     lines = [["1"], ["2"], ["3"]] + ([["4", "5"]] if deduction == 13 else [])
     lines += [[str(n)] for n in range(len(sum(lines, [])) + 1, deduction)]
     n = 3
@@ -203,7 +204,7 @@ def _pass_through(p, names, items, line_1, line_2, modifications, receipts, iowa
 def _entity_tax(p, elected, source, franchise_credit):
     franchise_credit = nonneg(p, "franchise tax credit", franchise_credit)
     if franchise_credit and not elected:
-        raise ValueError(f"{p}: the franchise tax credit needs the pass-through entity tax election.")
+        raise refuse('State IA Business', 'n/a', f"{p}: the franchise tax credit needs the pass-through entity tax election.", f"{p}: the franchise tax credit needs the pass-through entity tax election.")
     gross = whole(max(source, ZERO) * PTET_RATE) if elected else ZERO
     return gross, franchise_credit, max(gross - franchise_credit, ZERO)
 
@@ -213,7 +214,7 @@ def _reported_credits(p, earned, others):
     for first, table in ((1, earned), (5, others)):
         table = table or []
         if len(table) > 4:
-            raise ValueError(f"{p} Schedule B has four lines in each part.")
+            raise refuse('State IA Business', 'n/a', f"{p} Schedule B has four lines in each part.", f"{p} Schedule B has four lines in each part.")
         for n, row in enumerate(table, first):
             for name in ("code", "certificate"):
                 if row.get(name):
@@ -238,7 +239,7 @@ def _settle(p, s, first, tax, credits, payments, amended, refunds, amounts, cred
     s[str(first + 8)], s[str(first + 9)] = total, max(-total, ZERO)
     s[str(first + 10)] = nonneg(p, "credit to next period", credit_to_next)
     if s[str(first + 10)] > s[str(first + 9)]:
-        raise ValueError(f"{p}: the credit to next period cannot be more than the overpayment.")
+        raise refuse('State IA Business', 'n/a', f"{p}: the credit to next period cannot be more than the overpayment.", f"{p}: the credit to next period cannot be more than the overpayment.")
     s[str(first + 11)] = s[str(first + 9)] - s[str(first + 10)]
 
 
@@ -250,7 +251,7 @@ def compute_ia1120s(*, federal_line_1="0", federal_line_2="0", s_items=None, pas
     require_state_package("IA")
     p = "Iowa IA 1120S"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State IA Business', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     s, k, a, e, share, source = _pass_through(p, _KS, s_items, federal_line_1, federal_line_2, pass_through_modifications, receipts,
                                               iowa_nonbusiness_income, 11)
     for line, amount in (("28", built_in_gains), ("29", excess_passive_income), ("33", loss_carryforward), ("36", credit_carryforward), ("41", audit_tax)):
@@ -275,7 +276,7 @@ def compute_ia1065(*, federal_line_1="0", federal_line_2="0", partnership_items=
     require_state_package("IA")
     p = "Iowa IA 1065"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State IA Business', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     s, k, a, e, share, source = _pass_through(p, _KP, partnership_items, federal_line_1, federal_line_2, pass_through_modifications, receipts,
                                               iowa_nonbusiness_income, 13)
     s["29"], s["30"], s["31"] = _entity_tax(p, ptet_election, source, franchise_tax_credit)

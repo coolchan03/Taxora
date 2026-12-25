@@ -17,31 +17,33 @@ Not built: terminable-interest and survivorship tests, the QDOT election and tax
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 
 
 def _amt(label, value):
     if value is None:
-        raise ValueError(f"Missing Form 706 Schedule M amount: {label}; enter 0 if none.")
+        raise refuse('Form 706', 'n/a', f"Missing Form 706 Schedule M amount: {label}; enter 0 if none.", f"Missing Form 706 Schedule M amount: {label}; enter 0 if none.")
     amount = money(value if isinstance(value, str) else str(value))
     if amount < 0:
-        raise ValueError(f"Form 706 Schedule M {label} can't be negative.")
+        raise refuse('Form 706', 'n/a', f"Form 706 Schedule M {label} can't be negative.", f"Form 706 Schedule M {label} can't be negative.")
     return amount
 
 
 def _bool(label, value):
     if value is not True and value is not False:
-        raise ValueError(f"Form 706 Schedule M {label} needs an explicit Yes or No.")
+        raise refuse('Form 706', 'n/a', f"Form 706 Schedule M {label} needs an explicit Yes or No.", f"Form 706 Schedule M {label} needs an explicit Yes or No.")
     return value
 
 
 def schedule_m(*, spouse_us_citizen, line1_disclaimer, line3_election_out_of_annuity_qtip,
                qtip_items, w_qtip, other_items, w_other, tax_13a, tax_13b, tax_13c, reviewed):
     if reviewed is not True:
-        raise ValueError("Form 706 Schedule M requires an explicitly reviewed input set.")
+        raise refuse('Form 706', 'n/a', "Form 706 Schedule M requires an explicitly reviewed input set.", "Form 706 Schedule M requires an explicitly reviewed input set.")
     if not _bool("line 2a (spouse is a U.S. citizen)", spouse_us_citizen):
-        raise ValueError("Form 706 Schedule M: a spouse who isn't a U.S. citizen needs a QDOT "
+        raise refuse('Form 706', 'n/a', "Form 706 Schedule M: a spouse who isn't a U.S. citizen needs a QDOT "
+                         "(section 2056A); that isn't built, so no marital deduction is computed.", "Form 706 Schedule M: a spouse who isn't a U.S. citizen needs a QDOT "
                          "(section 2056A); that isn't built, so no marital deduction is computed.")
     _bool("line 1 (qualified disclaimer)", line1_disclaimer)
     _bool("line 3 (election out of QTIP for annuities)", line3_election_out_of_annuity_qtip)
@@ -52,6 +54,6 @@ def schedule_m(*, spouse_us_citizen, line1_disclaimer, line3_election_out_of_ann
     l12 = l7 + l11
     l13d = _amt("line 13a", tax_13a) + _amt("line 13b", tax_13b) + _amt("line 13c", tax_13c)
     if l13d > l12:
-        raise ValueError("Form 706 Schedule M line 13d can't be more than line 12.")
+        raise refuse('Form 706', '13d', "Form 706 Schedule M line 13d can't be more than line 12.", "Form 706 Schedule M line 13d can't be more than line 12.")
     return {"7": l7, "11": l11, "12": l12, "13d": l13d, "14": l12 - l13d,
             "part5_item_21": l12 - l13d}

@@ -14,6 +14,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from taxora._state_lines import Sheet, ZERO, form_lines, nonneg, signed, whole
 from taxora.entry_state_tables import grid, values
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 RATE = Decimal("0.0519")
 EXEMPTION = {"trust": Decimal(1350), "estate": Decimal(2700)}
@@ -37,20 +38,20 @@ def compute_ga501(*, entity="trust", residency="full-year", adjusted_total_incom
     require_state_package("GA")
     p = "Georgia Form 501"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State GA Form501', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     for value, key in ((entity, "entity"), (residency, "residency")):
         if value not in ENTRY_CHOICES[key]:
-            raise ValueError(f"{p}: {key} must be one of " + ", ".join(ENTRY_CHOICES[key]) + ".")
+            raise refuse('State GA Form501', 'n/a', f"{p}: {key} must be one of " + ", ".join(ENTRY_CHOICES[key]) + ".", f"{p}: {key} must be one of " + ", ".join(ENTRY_CHOICES[key]) + ".")
     full = residency == "full-year"
     if full == bool(all_sources):
-        raise ValueError(f"{p}: Schedule 4 is needed for a part-year or nonresident return, and only then.")
+        raise refuse('State GA Form501', 'n/a', f"{p}: Schedule 4 is needed for a part-year or nonresident return, and only then.", f"{p}: Schedule 4 is needed for a part-year or nonresident return, and only then.")
     s, a = Sheet(p), Sheet(p + " Schedule 2", "a").typed(adjustments, "1 2 3 4 5 7 8 10", label="line")
     a.total("6", "1 2 3 4 5")
     a.total("11", "7 8 10")
     a.total("12", "6 -11")
     people = [nonneg(p, "beneficiary's share", v) for v in beneficiaries]
     if len(people) > 3:
-        raise ValueError(f"{p} Schedule 3 has room for three beneficiaries.")
+        raise refuse('State GA Form501', 'n/a', f"{p} Schedule 3 has room for three beneficiaries.", f"{p} Schedule 3 has room for three beneficiaries.")
     b = {"b" + k: v for k, v in zip("abc", people)}
     b["bd"] = sum(people, ZERO)
     c = Sheet(p + " Schedule 4", "c")
@@ -61,7 +62,7 @@ def compute_ga501(*, entity="trust", residency="full-year", adjusted_total_incom
         s.total("7a", "5 -6")
     else:
         if signed(adjusted_total_income):
-            raise ValueError(f"{p}: lines 1 to 6 stay blank when Schedule 4 is used.")
+            raise refuse('State GA Form501', '1', f"{p}: lines 1 to 6 stay blank when Schedule 4 is used.", f"{p}: lines 1 to 6 stay blank when Schedule 4 is used.")
         c.columns(all_sources, {**{n: "ab" for n in "12346"}, "7": "b"}, ("3", "4", "7"))
         c["c7a"] = a["a12"]
         for k in "ab":
@@ -81,14 +82,14 @@ def compute_ga501(*, entity="trust", residency="full-year", adjusted_total_incom
     s.typed(credits, "9a 9b", label="credit line")
     s.total("9c", "9a 9b")
     if s["9c"] > s["8"]:
-        raise ValueError(f"{p} line 9c cannot be more than line 8.")
+        raise refuse('State GA Form501', '9c', f"{p} line 9c cannot be more than line 8.", f"{p} line 9c cannot be more than line 8.")
     s.total("10", "8 -9c")
     s.typed(payments, "11a 11b 11c 14 15 16 17 18", label="payment line")
     s.total("11d", "11a 11b 11c")
     s.total("12", "10 -11d", least=0)
     s.total("13", "11d -10", least=0)
     if s("14") > s["13"]:
-        raise ValueError(f"{p} line 14 cannot be more than line 13.")
+        raise refuse('State GA Form501', '14', f"{p} line 14 cannot be more than line 13.", f"{p} line 14 cannot be more than line 13.")
     s.total("20", "13 -14 -15 -16 -17 -18", least=0)
     s.total("19", "12 14 15 16 17 18 -13", least=0)
     return {**s, **a, **b, **c}

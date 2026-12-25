@@ -42,6 +42,7 @@ from decimal import Decimal
 from taxora.money import money
 from taxora.state_al_tables_2025 import STANDARD_DEDUCTION, TAX_TABLE
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 STATUSES = ("single", "mfj", "mfs", "hof")
@@ -52,7 +53,7 @@ _ROWS = {lo: (hi, s, j) for lo, hi, s, j in TAX_TABLE}
 def _a(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Alabama Form 40 {label} cannot be negative.")
+        raise refuse('State AL Form40', 'n/a', f"Alabama Form 40 {label} cannot be negative.", f"Alabama Form 40 {label} cannot be negative.")
     return m
 
 
@@ -62,7 +63,7 @@ def standard_deduction(status, agi):
     for lo, hi, amt in STANDARD_DEDUCTION[status]:
         if a >= lo and (hi is None or a <= hi):
             return Decimal(amt)
-    raise ValueError("Alabama Form 40 standard deduction chart has no band for this amount.")
+    raise refuse('State AL Form40', 'n/a', "Alabama Form 40 standard deduction chart has no band for this amount.", "Alabama Form 40 standard deduction chart has no band for this amount.")
 
 
 def tax_on(taxable, status):
@@ -119,18 +120,18 @@ def income_lines(*, wages="0", withholding_line5a="0", interest_and_dividends="0
     detail = {key: ZERO for key, _line, _signed in OTHER_INCOME_LINES}
     if other_income is not None:
         if not isinstance(other_income, dict):
-            raise ValueError("Alabama Form 40 other income must be a mapping by printed line key.")
+            raise refuse('State AL Form40', 'n/a', "Alabama Form 40 other income must be a mapping by printed line key.", "Alabama Form 40 other income must be a mapping by printed line key.")
         known = {key: (line, signed) for key, line, signed in OTHER_INCOME_LINES}
         for key, value in other_income.items():
             if key not in known:
-                raise ValueError(f"Alabama Form 40 other income line '{key}' is not a printed Part I line.")
+                raise refuse('State AL Form40', 'n/a', f"Alabama Form 40 other income line '{key}' is not a printed Part I line.", f"Alabama Form 40 other income line '{key}' is not a printed Part I line.")
             line, signed = known[key]
             detail[key] = _s(f"Part I line {line}", value) if signed else _a(f"Part I line {line}", value)
     l7_from_detail = sum(detail.values(), ZERO)
     if line7_total is not None:
         total = _s("line 7 other income", line7_total)
         if other_income is not None and total != l7_from_detail:
-            raise ValueError("Alabama Form 40 line 7 must equal page 2 Part I line 8 (the sum of lines 1 through 7).")
+            raise refuse('State AL Form40', '7', "Alabama Form 40 line 7 must equal page 2 Part I line 8 (the sum of lines 1 through 7).", "Alabama Form 40 line 7 must equal page 2 Part I line 8 (the sum of lines 1 through 7).")
         l7 = total
         if other_income is None:
             detail = None
@@ -143,17 +144,17 @@ def income_lines(*, wages="0", withholding_line5a="0", interest_and_dividends="0
     adj_sum = ZERO
     if adjustments is not None:
         if not isinstance(adjustments, dict):
-            raise ValueError("Alabama Form 40 adjustments must be a mapping by printed line key.")
+            raise refuse('State AL Form40', 'n/a', "Alabama Form 40 adjustments must be a mapping by printed line key.", "Alabama Form 40 adjustments must be a mapping by printed line key.")
         known_adj = {key: line for key, line in ADJUSTMENT_LINES}
         for key, value in adjustments.items():
             if key not in known_adj:
-                raise ValueError(f"Alabama Form 40 adjustment '{key}' is not a printed Part II line.")
+                raise refuse('State AL Form40', 'n/a', f"Alabama Form 40 adjustment '{key}' is not a printed Part II line.", f"Alabama Form 40 adjustment '{key}' is not a printed Part II line.")
             adj[key] = _a(f"Part II line {known_adj[key]}", value)
         adj_sum = sum(adj.values(), ZERO)
     if line9_total is not None:
         total = _a("line 9 adjustments", line9_total)
         if adjustments is not None and total != adj_sum:
-            raise ValueError("Alabama Form 40 line 9 must equal page 2 Part II line 16 (the sum of lines 1 through 15).")
+            raise refuse('State AL Form40', '9', "Alabama Form 40 line 9 must equal page 2 Part II line 16 (the sum of lines 1 through 15).", "Alabama Form 40 line 9 must equal page 2 Part II line 16 (the sum of lines 1 through 15).")
         l9 = total
         if adjustments is None:
             adj = None
@@ -163,7 +164,7 @@ def income_lines(*, wages="0", withholding_line5a="0", interest_and_dividends="0
             adj = None
     l10 = l8 - l9
     if l10 < 0:
-        raise ValueError("Alabama Form 40 line 10 adjusted gross income cannot be negative.")
+        raise refuse('State AL Form40', '10', "Alabama Form 40 line 10 adjusted gross income cannot be negative.", "Alabama Form 40 line 10 adjusted gross income cannot be negative.")
     out = {"line5a": l5a, "line5b": l5b, "line6": l6, "line7": l7, "line8": l8, "line9": l9, "line10": l10}
     if detail is not None:
         out["other_income_detail"] = detail
@@ -181,17 +182,17 @@ def form40(*, status, agi=None, itemized_deductions=None, federal_tax_deduction_
            adjustments=None, line7_total=None, line9_total=None, reviewed):
     require_state_package("AL")
     if reviewed is not True:
-        raise ValueError("Alabama Form 40 requires an explicitly reviewed input set.")
+        raise refuse('State AL Form40', 'n/a', "Alabama Form 40 requires an explicitly reviewed input set.", "Alabama Form 40 requires an explicitly reviewed input set.")
     if status not in STATUSES:
-        raise ValueError("Alabama Form 40 filing status must be single, mfj, mfs or hof.")
+        raise refuse('State AL Form40', 'n/a', "Alabama Form 40 filing status must be single, mfj, mfs or hof.", "Alabama Form 40 filing status must be single, mfj, mfs or hof.")
     if part_year:
-        raise ValueError("Alabama Form 40 part-year residents (itemized deductions for the resident period) are not built.")
+        raise refuse('State AL Form40', 'n/a', "Alabama Form 40 part-year residents (itemized deductions for the resident period) are not built.", "Alabama Form 40 part-year residents (itemized deductions for the resident period) are not built.")
     if nol_carryback_or_carryforward:
-        raise ValueError("Alabama Form 40 net operating loss computations (Form NOL-85A) are not built.")
+        raise refuse('State AL Form40', 'n/a', "Alabama Form 40 net operating loss computations (Form NOL-85A) are not built.", "Alabama Form 40 net operating loss computations (Form NOL-85A) are not built.")
     if status == "mfs" and mfs_different_deductions and not lived_apart_all_year:
-        raise ValueError("Alabama Form 40 married filing separately spouses must claim the same deduction type unless they lived apart all year.")
+        raise refuse('State AL Form40', 'n/a', "Alabama Form 40 married filing separately spouses must claim the same deduction type unless they lived apart all year.", "Alabama Form 40 married filing separately spouses must claim the same deduction type unless they lived apart all year.")
     if isinstance(dependents, bool) or not isinstance(dependents, int) or dependents < 0:
-        raise ValueError("Alabama Form 40 dependents must be a whole number of zero or more.")
+        raise refuse('State AL Form40', 'n/a', "Alabama Form 40 dependents must be a whole number of zero or more.", "Alabama Form 40 dependents must be a whole number of zero or more.")
     has_income = any(x is not None for x in (wages, withholding_line5a, interest_and_dividends, other_income,
                                              adjustments, line7_total, line9_total))
     inc = None
@@ -201,12 +202,12 @@ def form40(*, status, agi=None, itemized_deductions=None, federal_tax_deduction_
                            interest_and_dividends=_s("line 6 interest and dividends", interest_and_dividends) if interest_and_dividends is not None else "0",
                            other_income=other_income, line7_total=line7_total, adjustments=adjustments, line9_total=line9_total)
         if agi is not None and _a("line 10", agi) != inc["line10"]:
-            raise ValueError("Alabama Form 40 line 10 AGI differs from the computed lines 5b-9 total.")
+            raise refuse('State AL Form40', '10', "Alabama Form 40 line 10 AGI differs from the computed lines 5b-9 total.", "Alabama Form 40 line 10 AGI differs from the computed lines 5b-9 total.")
         l10 = inc["line10"]
     elif agi is not None:
         l10 = _a("line 10", agi)
     else:
-        raise ValueError("Alabama Form 40 needs either AGI (line 10) or the income lines 5b-9.")
+        raise refuse('State AL Form40', '10', "Alabama Form 40 needs either AGI (line 10) or the income lines 5b-9.", "Alabama Form 40 needs either AGI (line 10) or the income lines 5b-9.")
     if itemized_deductions is None:
         l11 = standard_deduction(status, l10)
         method = "standard"
@@ -225,11 +226,11 @@ def form40(*, status, agi=None, itemized_deductions=None, federal_tax_deduction_
     l20a = _a("line 20a campaign contribution", campaign_democratic)
     l20b = _a("line 20b campaign contribution", campaign_republican)
     if l20a > campaign_cap or l20b > campaign_cap:
-        raise ValueError("Alabama Form 40 campaign contributions are at most $2 on a joint return and $1 on other returns.")
+        raise refuse('State AL Form40', 'n/a', "Alabama Form 40 campaign contributions are at most $2 on a joint return and $1 on other returns.", "Alabama Form 40 campaign contributions are at most $2 on a joint return and $1 on other returns.")
     l21 = l18 + l19 + l20a + l20b
     l22 = _a("line 22 Alabama withholding", alabama_withholding)
     if inc is not None and inc["line5a"] and l22 and inc["line5a"] != l22:
-        raise ValueError("Alabama Form 40 line 22 must equal line 5a Alabama income tax withheld.")
+        raise refuse('State AL Form40', '22', "Alabama Form 40 line 22 must equal line 5a Alabama income tax withheld.", "Alabama Form 40 line 22 must equal line 5a Alabama income tax withheld.")
     if inc is not None and l22 == 0:
         l22 = inc["line5a"]
     l23 = _a("line 23 estimated/extension payments", estimated_payments)
@@ -238,10 +239,10 @@ def form40(*, status, agi=None, itemized_deductions=None, federal_tax_deduction_
     l26 = _a("line 26 Schedule CP payments", schedule_cp_payments)
     l28 = _a("line 28 previous refund", prior_refund)
     if (l24 or l28) and amended is not True:
-        raise ValueError("Alabama Form 40 lines 24 and 28 are for amended returns only; mark the return amended.")
+        raise refuse('State AL Form40', '24', "Alabama Form 40 lines 24 and 28 are for amended returns only; mark the return amended.", "Alabama Form 40 lines 24 and 28 are for amended returns only; mark the return amended.")
     l27 = l22 + l23 + l24 + l25 + l26
     if l28 > l27:
-        raise ValueError("Alabama Form 40 line 28 previous refund cannot exceed line 27 total payments.")
+        raise refuse('State AL Form40', '28', "Alabama Form 40 line 28 previous refund cannot exceed line 27 total payments.", "Alabama Form 40 line 28 previous refund cannot exceed line 27 total payments.")
     l29 = l27 - l28
     l31 = _a("line 31 penalties", penalties)
     l30 = l21 - l29 + l31 if l21 > l29 else ZERO
@@ -249,7 +250,7 @@ def form40(*, status, agi=None, itemized_deductions=None, federal_tax_deduction_
     l33 = _a("line 33 applied to 2026 estimated tax", apply_to_2026)
     l34 = _a("line 34 donations", donations)
     if l32 and l31 + l33 + l34 > l32:
-        raise ValueError("Alabama Form 40 lines 31, 33 and 34 cannot exceed the line 32 overpayment.")
+        raise refuse('State AL Form40', '31', "Alabama Form 40 lines 31, 33 and 34 cannot exceed the line 32 overpayment.", "Alabama Form 40 lines 31, 33 and 34 cannot exceed the line 32 overpayment.")
     l35 = max(ZERO, l32 - l31 - l33 - l34) if l32 > 0 else ZERO
     out = {"line10": l10, "line11": l11, "deduction_method": method, "line12": l12, "line13": l13, "line14": l14, "line15": l15,
             "line16": l16, "line17": l17, "line18": l18, "line19": l19, "line20a": l20a, "line20b": l20b, "line21": l21,

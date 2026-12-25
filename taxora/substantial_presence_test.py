@@ -22,25 +22,28 @@ Not built: the dual-status first and last year residency starting and ending dat
 Form 8833 contents, the exempt individual categories.
 """
 
+from .diagnostics import refuse
+
+
 THRESHOLD_TIMES_6 = 183 * 6
 
 
 def _days(label, v, cap=366):
     if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= cap:
-        raise ValueError(f"Residency {label} must be a whole number of days from 0 to {cap}.")
+        raise refuse('Substantial Presence Test', 'n/a', f"Residency {label} must be a whole number of days from 0 to {cap}.", f"Residency {label} must be a whole number of days from 0 to {cap}.")
     return v
 
 
 def _flag(label, v):
     if not isinstance(v, bool):
-        raise ValueError(f"Residency {label} needs an explicit Yes/No answer.")
+        raise refuse('Substantial Presence Test', 'n/a', f"Residency {label} needs an explicit Yes/No answer.", f"Residency {label} needs an explicit Yes/No answer.")
     return v
 
 
 def residency_status(*, lawful_permanent_resident, first_year_election, days_current, days_prior_1, days_prior_2,
                      tax_home_and_closer_connection_foreign, adjustment_of_status_steps, reviewed):
     if reviewed is not True:
-        raise ValueError("Residency status requires an explicitly reviewed input set.")
+        raise refuse('Substantial Presence Test', 'n/a', "Residency status requires an explicitly reviewed input set.", "Residency status requires an explicitly reviewed input set.")
     lpr = _flag("lawful_permanent_resident", lawful_permanent_resident)
     elect = _flag("first_year_election", first_year_election)
     closer = _flag("tax_home_and_closer_connection_foreign", tax_home_and_closer_connection_foreign)
@@ -50,7 +53,8 @@ def residency_status(*, lawful_permanent_resident, first_year_election, days_cur
     weighted_times_6 = 6 * c + 2 * p1 + p2
     sp_met = c >= 31 and weighted_times_6 >= THRESHOLD_TIMES_6
     if closer and c >= 183:
-        raise ValueError("Residency: the closer-connection exception applies only when present fewer than 183 days "
+        raise refuse('Substantial Presence Test', 'n/a', "Residency: the closer-connection exception applies only when present fewer than 183 days "
+                         "in the current year.", "Residency: the closer-connection exception applies only when present fewer than 183 days "
                          "in the current year.")
     exception = sp_met and closer and c < 183 and not adjust
     meets_substantial_presence = sp_met and not exception

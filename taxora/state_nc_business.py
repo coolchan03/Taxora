@@ -12,6 +12,7 @@ from taxora._state_business import exclusive, over, read, reviewed_only, share, 
 from taxora.entry_state_tables import Box, grid, record, rows
 from taxora.release_scope import require_state_package
 from taxora.whole_dollars import ZERO, amount, signed
+from .diagnostics import refuse
 
 S = lambda a, z: [str(i) for i in range(a, z + 1)]
 _b = lambda text: tuple((k.strip(), f"Line {k.strip()}: {v.strip()}") for k, v in (x.split("=") for x in text.split(";")))
@@ -51,14 +52,14 @@ def _factor(out, receipts, special_percent):
     special = Decimal(str(special_percent or "0"))
     if special:
         if receipts or not 0 < special <= 100 or special != round(special, 4):
-            raise ValueError("North Carolina special apportionment percent: up to 100 with four decimals, and not together with Schedule O Part 2.")
+            raise refuse('State NC Business', 'n/a', "North Carolina special apportionment percent: up to 100 with four decimals, and not together with Schedule O Part 2.", "North Carolina special apportionment percent: up to 100 with four decimals, and not together with Schedule O Part 2.")
         out["schedule_o"] = {"part3": f"code:{special:.4f}"}
         return special / 100
     if not receipts:
         return Decimal(1)
     unknown = set(receipts) - {k for k, _ in RECEIPTS}
     if unknown:
-        raise ValueError("North Carolina Schedule O: unknown line.")
+        raise refuse('State NC Business', 'n/a', "North Carolina Schedule O: unknown line.", "North Carolina Schedule O: unknown line.")
     o = {f"{k}_{c}": amount("North Carolina", "receipts", str(receipts.get(k, {}).get(c) or "0")) for k, _ in RECEIPTS for c in ("nc", "everywhere")}
     for c in ("nc", "everywhere"):
         o["8_" + c] = sum((v for k, v in o.items() if k.endswith("_" + c)), ZERO)
@@ -80,7 +81,7 @@ def _franchise(out, net_worth, factor, tax, holding_company):
     if holding_company:
         out["2"] = min(out["2"], Decimal(150000))
     if out["4"] > out["2"]:
-        raise ValueError("North Carolina franchise tax credits cannot be more than the tax.")
+        raise refuse('State NC Business', 'n/a', "North Carolina franchise tax credits cannot be more than the tax.", "North Carolina franchise tax credits cannot be more than the tax.")
     paid = out["3"] + out["4"]
     out["5"], out["6"] = over(out["2"], paid), over(paid, out["2"])
 
@@ -108,7 +109,7 @@ def _balance(out, franchise, income, charge, interest, penalty, first, uses):
     due = out[n(2)] + out[charge] + out[n(4) + "c"]
     out[n(5)], out[n(6)] = max(due, ZERO), max(-due, ZERO)
     if total(out, uses) > out[n(6)]:
-        raise ValueError("North Carolina: the amounts applied or contributed cannot be more than the overpayment.")
+        raise refuse('State NC Business', 'n/a', "North Carolina: the amounts applied or contributed cannot be more than the overpayment.", "North Carolina: the amounts applied or contributed cannot be more than the overpayment.")
     out[n(10)] = out[n(6)] - total(out, uses)
 
 
@@ -152,7 +153,7 @@ def compute_cd405(*, net_worth=None, holding_company=False, federal_income="0", 
     out["9"] = out["7"] + out["8"]
     i = read("North Carolina", contributions, CONTRIBUTIONS)
     if total(i, ("1a", "2a", "2d")) and schedule_g and schedule_g.get("19") and not h["1b"]:
-        raise ValueError("North Carolina: add back the federal contributions on Schedule H line 1b.")
+        raise refuse('State NC Business', '1b', "North Carolina: add back the federal contributions on Schedule H line 1b.", "North Carolina: add back the federal contributions on Schedule H line 1b.")
     i["1b"] = times(max(out["9"], ZERO), "0.05")
     i["1c"] = out["10"] = min(i["1a"], i["1b"])
     out["11"] = out["9"] - out["10"]
@@ -162,7 +163,7 @@ def compute_cd405(*, net_worth=None, holding_company=False, federal_income="0", 
     out["15"] = times(out["13"], factor)
     out["17"] = out["15"] + out["16"]
     if out["19"] and out["19"] > max(out["17"] - out["18"], ZERO):
-        raise ValueError("North Carolina State net loss cannot be more than the income it reduces.")
+        raise refuse('State NC Business', 'n/a', "North Carolina State net loss cannot be more than the income it reduces.", "North Carolina State net loss cannot be more than the income it reduces.")
     out["20"] = out["17"] - out["18"] - out["19"]
     i["2b"] = times(max(out["20"], ZERO), "0.05")
     i["2c"] = min(i["2a"], i["2b"])
@@ -172,7 +173,7 @@ def compute_cd405(*, net_worth=None, holding_company=False, federal_income="0", 
     out["22"] = out["20"] - out["21"]
     out["23"] = times(max(out["22"], ZERO), "0.0225")
     if out["24e"] > out["23"]:
-        raise ValueError("North Carolina tax credits cannot be more than the income tax.")
+        raise refuse('State NC Business', 'n/a', "North Carolina tax credits cannot be more than the income tax.", "North Carolina tax credits cannot be more than the income tax.")
     out["25"] = total(out, ("24a", "24b", "24c", "24d", "24e"))
     out["26"], out["27"] = over(out["23"], out["25"]), over(out["25"], out["23"])
     _balance(out, out["5"] - out["6"], out["26"] - out["27"], "31", "32a", "32b", 28, ("35", "36", "37"))
@@ -184,7 +185,7 @@ def compute_cd401s(*, net_worth=None, holding_company=False, ordinary_income="0"
     require_state_package("NC")
     reviewed_only("North Carolina", "Form CD-401S", reviewed)
     if income_tax not in ENTRY_CHOICES["income_tax"]:
-        raise ValueError("North Carolina income tax paid by the corporation must be none, composite or taxed_s_corporation.")
+        raise refuse('State NC Business', 'n/a', "North Carolina income tax paid by the corporation must be none, composite or taxed_s_corporation.", "North Carolina income tax paid by the corporation must be none, composite or taxed_s_corporation.")
     exclusive("North Carolina", "Schedule H line 1", ordinary_income, schedule_g_s)
     out = read("North Carolina", tax_lines_s, TAX_S, ("18",))
     factor = _factor(out, receipts, special_percent)
@@ -211,13 +212,13 @@ def compute_cd401s(*, net_worth=None, holding_company=False, ordinary_income="0"
     out["15"] = out["13"] + out["14"]
     share_ = signed(str(nonresident_income or "0"))
     if (share_ and income_tax != "composite") or (income_tax == "none" and out["18"]):
-        raise ValueError("North Carolina lines 16 to 18 are for a composite or taxed S corporation return.")
+        raise refuse('State NC Business', '16', "North Carolina lines 16 to 18 are for a composite or taxed S corporation return.", "North Carolina lines 16 to 18 are for a composite or taxed S corporation return.")
     out["16"], out["17"] = share_, out["15"] if income_tax == "taxed_s_corporation" else ZERO
     if income_tax == "composite" and out["15"] >= 0 and share_ > out["15"]:
-        raise ValueError("North Carolina line 16 cannot be more than line 15.")
+        raise refuse('State NC Business', '16', "North Carolina line 16 cannot be more than line 15.", "North Carolina line 16 cannot be more than line 15.")
     out["19"] = times(max(total(out, ("16", "17", "18")), ZERO), "0.0425")
     if out["20e"] > out["19"]:
-        raise ValueError("North Carolina tax credits cannot be more than the income tax.")
+        raise refuse('State NC Business', 'n/a', "North Carolina tax credits cannot be more than the income tax.", "North Carolina tax credits cannot be more than the income tax.")
     out["21"] = total(out, ("20a", "20b", "20c", "20d", "20e"))
     out["22"], out["23"] = over(out["19"], out["21"]), over(out["21"], out["19"])
     _balance(out, out["5"] - out["6"], out["22"] - out["23"], "27", "28a", "28b", 24, ("31", "32", "33"))

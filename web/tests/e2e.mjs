@@ -475,7 +475,190 @@ async function sectionGAndK1s(browser) {
   console.log("ok Section G entry and K-1s from an allocation workpaper");
 }
 
-const suites = [calcMatchesDesktop, onePerson, clientsAndEntry, gridsAndPreview, sectionGAndK1s, printing, offline, otherReturns, androidShell];
+// Audit Phase A (1.0.10): header year and draft label, grid row limit, duplicate warning, undo/redo, F2, Section G guard.
+async function auditFixes(browser) {
+  const { context, page } = await open(browser, "desktop");
+  await go(page, "clients");
+  await fillClient(page);
+  const head = await page.textContent("main > div > p:first-of-type");
+  assert.match(head, /tax year 2025/);
+  assert.match(head, /Draft, not for filing/);
+  await page.selectOption("[name=form]", "grid:w2");
+  await page.waitForSelector(".gridview");
+  await page.click('[aria-rowindex="2"] [data-col="0"]');
+  await page.waitForSelector("[name=cell]");
+  await page.keyboard.type("Sample Employer");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("1200");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("text=1040 line 1a: 1,200.00");
+  await page.keyboard.press("ArrowUp");
+  await page.click("button:text-is('Duplicate')");
+  await page.waitForSelector("text=The copy is not reviewed");
+  await page.waitForSelector("text=1040 line 1a: 2,400.00");
+  await page.click("#grid-undo");
+  await page.waitForSelector("text=1040 line 1a: 1,200.00");
+  await page.click("#grid-redo");
+  await page.waitForSelector("text=1040 line 1a: 2,400.00");
+  await page.click("[name=cell]");
+  await page.keyboard.press("F2");
+  assert.equal(await page.evaluate(() => Boolean(document.activeElement.closest(".detail"))), true);
+  // 2000 sales is the limit: Add row and Duplicate both refuse and change nothing.
+  await page.selectOption("[name=form]", "grid:8949");
+  await page.waitForSelector("text=Mark all reviewed");
+  const csv = "box,description,acquired,sold,proceeds,cost,adjustment,code\n"
+    + Array.from({ length: 2000 }, (_, i) => `A,${i + 1} sh. Sample Co.,01/02/2025,02/03/2025,100,90,,`).join("\n");
+  await page.setInputFiles("[aria-label='CSV file']", { name: "sales.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await page.waitForFunction(() => document.querySelector(".gbar strong")?.textContent.startsWith("2000 "), null, { timeout: 120000 });
+  await page.click("#grid-add");
+  await page.waitForSelector("text=This grid holds at most 2000 rows.");
+  await page.click("button:text-is('Duplicate')");
+  await page.waitForTimeout(800);
+  assert.match(await page.textContent(".gbar strong"), /^2000 /);
+  await page.waitForFunction(async () => (await window.taxora.rpc("grid_list")).find((g) => g.key === "8949")?.rows === 2000, null, { timeout: 30000 });
+  // Section G edits that are not saved block Save and keep their entries.
+  await page.selectOption("[name=form]", "6765");
+  await page.click("#section-g > summary");
+  await page.click("[data-add=components]");
+  await page.fill("[name=components_0_name]", "Unsaved widget");
+  await page.fill("[name=form]", "1040");
+  await page.waitForSelector('[name="1040:p1:1z"]');
+  await go(page, "start");
+  await page.click("#save-return");
+  await page.click("#download-file");
+  await page.waitForSelector("#save-out .refusal");
+  assert.match(await page.textContent("#save-out .refusal"), /Section G has changes that are not saved/);
+  await context.close();
+  console.log("ok audit fixes: header year and draft label, row limit, duplicate warning, undo/redo, F2, Section G guard");
+}
+
+// Audit BUG-015 (1.0.10): optional encrypted recovery copy in this browser for the one-person return.
+async function recoveryCopy(browser) {
+  const { context, page } = await open(browser, "desktop");
+  await go(page, "start");
+  await page.waitForSelector("#start-return");
+  await page.click("#start-return");
+  await page.waitForSelector('[name="1040:p1:1z"]', { timeout: 60000 });
+  await page.fill('[name="1040:p1:1z"]', "24680");
+  await page.click("#save-screen");
+  await page.waitForSelector("text=Saved, encrypted", { timeout: 60000 });
+  await go(page, "start");
+  await page.waitForSelector("#recovery-panel");
+  assert.equal(await page.textContent("#recovery-status"), "Recovery copy: off.");
+  await page.fill("[name=recovery-password-new]", "recovery pass 1");
+  await page.click("#recovery-on");
+  await page.waitForFunction(() => document.querySelector("#recovery-status")?.textContent.startsWith("Recovery copy: on."), null, { timeout: 60000 });
+  assert.equal(await page.inputValue("[name=recovery-password-new]"), "");
+  const stored = await page.evaluate(() => new Promise((resolve) => {
+    const request = indexedDB.open("taxora");
+    request.onsuccess = () => {
+      const all = request.result.transaction("recovery").objectStore("recovery").getAll();
+      all.onsuccess = () => resolve(all.result);
+    };
+  }));
+  assert.equal(stored.length, 1);
+  const text = JSON.stringify(stored[0]);
+  for (const secret of ["24680", "recovery pass 1"]) assert.ok(!text.includes(secret), secret);
+  // Reload: the return is gone from memory, and the recovery card asks for the recovery password.
+  await page.reload();
+  await page.waitForSelector("body[data-ready='1']", { timeout: 180000 });
+  await go(page, "start");
+  await page.waitForSelector("#recovery-card", { timeout: 60000 });
+  await page.fill("[name=recovery-password]", "wrong recovery password");
+  await page.click("#recovery-restore");
+  await page.waitForSelector("#recovery-out .refusal", { timeout: 60000 });
+  assert.match(await page.textContent("#recovery-out .refusal"), /wrong password/);
+  await page.fill("[name=recovery-password]", "recovery pass 1");
+  await page.click("#recovery-restore");
+  await page.waitForSelector('[name="1040:p1:1z"]', { timeout: 60000 });
+  assert.equal(await page.inputValue('[name="1040:p1:1z"]'), "24680");
+  // Turning it off deletes the browser copy.
+  await go(page, "start");
+  await page.waitForSelector("#recovery-off:not([hidden])");
+  await page.click("#recovery-off");
+  await page.waitForFunction(() => document.querySelector("#recovery-status")?.textContent.startsWith("Recovery copy: off."), null, { timeout: 60000 });
+  await context.close();
+  console.log("ok recovery copy: off by default, encrypted in the browser, restored only with its password");
+}
+
+// Audit BUG-016 (1.0.10): preparer name and the read-only audit log viewer on the web.
+async function historyAndPreparer(browser) {
+  const { context, page } = await open(browser, "desktop");
+  await go(page, "more/preparer");
+  await page.waitForSelector("#preparer-name, [name=preparer-name]", { timeout: 30000 });
+  await page.fill("[name=preparer-name]", "Pat Preparer");
+  await page.click("#save-preparer");
+  await page.waitForSelector("#preparer-out p", { timeout: 30000 });
+  assert.match(await page.textContent("#preparer-out p"), /Pat Preparer/);
+  await go(page, "start");
+  await page.waitForSelector("#start-return");
+  await page.click("#start-return");
+  await page.waitForSelector('[name="1040:p1:1z"]', { timeout: 60000 });
+  await page.fill('[name="1040:p1:1z"]', "1357");
+  await page.click("#save-screen");
+  await page.waitForSelector("text=Saved, encrypted", { timeout: 60000 });
+  await go(page, "start");
+  await page.waitForSelector("#audit-log");
+  await page.click("#audit-log summary");
+  await page.click("#show-audit");
+  await page.waitForSelector("#audit-out table", { timeout: 30000 });
+  const text = await page.textContent("#audit-out table");
+  assert.match(text, /Pat Preparer/);
+  assert.match(text, /save_draft/);
+  await page.reload();
+  await page.waitForSelector("body[data-ready='1']", { timeout: 180000 });
+  await go(page, "more/preparer");
+  await page.waitForSelector("[name=preparer-name]");
+  assert.equal(await page.inputValue("[name=preparer-name]"), "Pat Preparer");
+  await context.close();
+  console.log("ok preparer name is kept and recorded, and the audit log shows history");
+}
+
+async function revisionsAndOpening(browser) {
+  const { context, page } = await open(browser, "desktop");
+  await go(page, "start");
+  await page.waitForSelector("#start-return");
+  await page.click("#start-return");
+  await page.waitForSelector('[name="1040:p1:1z"]', { timeout: 60000 });
+  await page.fill('[name="1040:p1:1z"]', "1357");
+  await page.click("#save-screen");
+  await page.waitForSelector("text=Saved, encrypted", { timeout: 60000 });
+  await go(page, "entry");
+  await page.waitForSelector('[name="1040:p1:1z"]', { timeout: 60000 });
+  await page.fill('[name="1040:p1:1z"]', "2468");
+  await page.click("#save-screen");
+  await page.waitForSelector("text=Saved, encrypted", { timeout: 60000 });
+  await go(page, "start");
+  await page.waitForSelector("#revision-log");
+  await page.click("#revision-log summary");
+  await page.click("#show-revisions");
+  await page.waitForSelector("#revision-out table", { timeout: 30000 });
+  await page.selectOption("[name=revision]", "1");
+  await page.click("#restore-revision");
+  await page.waitForFunction(() => /Restored revision 1 as revision 3/.test(document.querySelector("#revision-out")?.textContent || ""),
+    null, { timeout: 30000 });
+  await go(page, "entry");
+  await page.waitForSelector('[name="1040:p1:1z"]', { timeout: 60000 });
+  assert.equal(await page.inputValue('[name="1040:p1:1z"]'), "1357");
+  await go(page, "more/opening");
+  await page.waitForSelector("[name=prior-opening]");
+  await page.fill("[name=prior-opening]", JSON.stringify({
+    schema: "taxora/prior-year-return/1", client_id: "1", tax_year: 2024,
+    source: { return_id: "return-0001", revision_id: "rev-0001", source_kind: "taxora-draft", prepared_by: "synthetic" },
+    carryforwards: [{ kind: "capital_loss", jurisdiction: "US", origin_year: 2023, key: "", amount: "1500.00" }],
+    dependents: [], owners: [], prior_year_amounts: { "1040": { "11": "50000.00" } },
+  }));
+  await page.click("#save-opening");
+  await page.waitForFunction(() => /Opening record kept/.test(document.querySelector("#opening-out")?.textContent || ""),
+    null, { timeout: 30000 });
+  const text = await page.textContent("#opening-out");
+  assert.match(text, /Opening record kept: prior year 2024 to 2025/);
+  assert.match(text, /Not posted/);
+  await context.close();
+  console.log("ok saved revisions restore and the prior-year opening record is kept unposted");
+}
+
+const suites = [calcMatchesDesktop, onePerson, clientsAndEntry, gridsAndPreview, sectionGAndK1s, auditFixes, recoveryCopy, historyAndPreparer, revisionsAndOpening, printing, offline, otherReturns, androidShell];
 
 let failed = null;
 const browser = await playwright.chromium.launch();

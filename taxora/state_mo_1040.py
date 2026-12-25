@@ -20,6 +20,7 @@ from decimal import Decimal
 
 from taxora.release_scope import require_state_package
 from taxora.whole_dollars import ZERO, amount, check_common, count, signed, whole
+from .diagnostics import refuse
 
 STATUSES = ("single", "mfj", "mfs", "hoh", "widowed")
 STANDARD = {"single": 15750, "mfs": 15750, "hoh": 23625, "mfj": 31500, "widowed": 31500}
@@ -41,7 +42,7 @@ def tax(taxable_income):
 def federal_tax_deduction(filing_status, missouri_agi, federal_tax):
     require_state_package("MO")
     if filing_status not in STATUSES:
-        raise ValueError("Missouri MO-1040 filing status must be one of " + ", ".join(STATUSES) + ".")
+        raise refuse('State MO 1040', 'n/a', "Missouri MO-1040 filing status must be one of " + ", ".join(STATUSES) + ".", "Missouri MO-1040 filing status must be one of " + ", ".join(STATUSES) + ".")
     agi = signed(missouri_agi)
     pct = 35 if agi <= 25000 else 25 if agi <= 50000 else 15 if agi <= 100000 else 5 if agi <= 125000 else 0
     cap = Decimal(10000 if filing_status == "mfj" else 5000)
@@ -57,14 +58,14 @@ def compute_mo1040(*, filing_status, federal_agi, spouse_federal_agi=None, addit
     require_state_package("MO")
     mo_nri_percent = (mo_nri_percent_you, mo_nri_percent_spouse)
     if part_year_or_nonresident and all(p in (None, "") for p in mo_nri_percent):
-        raise ValueError("Missouri MO-1040 a part-year or nonresident return needs the MO-NRI Part C percentage.")
+        raise refuse('State MO 1040', 'n/a', "Missouri MO-1040 a part-year or nonresident return needs the MO-NRI Part C percentage.", "Missouri MO-1040 a part-year or nonresident return needs the MO-NRI Part C percentage.")
     check_common("Missouri MO-1040", reviewed=reviewed, part_year_or_nonresident=False,
                  filing_status=filing_status, statuses=STATUSES)
     if claimed_as_dependent:
-        raise ValueError("Missouri MO-1040 returns of a person claimed as a dependent are not supported.")
+        raise refuse('State MO 1040', 'n/a', "Missouri MO-1040 returns of a person claimed as a dependent are not supported.", "Missouri MO-1040 returns of a person claimed as a dependent are not supported.")
     joint = filing_status == "mfj"
     if spouse_federal_agi is not None and not joint:
-        raise ValueError("Missouri MO-1040 spouse column is only for married filing combined.")
+        raise refuse('State MO 1040', 'n/a', "Missouri MO-1040 spouse column is only for married filing combined.", "Missouri MO-1040 spouse column is only for married filing combined.")
     people = 2 if joint else 1
     boxes = count("Missouri MO-1040", "65 or older or blind boxes", age_or_blind_boxes, people * 2)
     a = lambda label, v: amount("Missouri MO-1040", label, v)
@@ -74,7 +75,7 @@ def compute_mo1040(*, filing_status, federal_agi, spouse_federal_agi=None, addit
         l["5" + column] = l["1" + column] + a("line 2", additions[i]) - a("line 4", subtractions[i])
     l["6"] = l["5Y"] + l["5S"]
     if l["6"] < 0:
-        raise ValueError("Missouri MO-1040 a negative line 6 is not supported.")
+        raise refuse('State MO 1040', '6', "Missouri MO-1040 a negative line 6 is not supported.", "Missouri MO-1040 a negative line 6 is not supported.")
     l["7Y"] = min(Decimal(100), max(ZERO, whole(l["5Y"] * 100 / l["6"]))) if l["6"] else Decimal(100)
     l["7S"] = Decimal(100) - l["7Y"]
     l["8"] = a("line 8", pension_exemption)
@@ -98,9 +99,9 @@ def compute_mo1040(*, filing_status, federal_agi, spouse_federal_agi=None, addit
         else:
             percent = Decimal(str(mo_nri_percent[i]))
             if not 0 <= percent <= 100:
-                raise ValueError("Missouri MO-1040 line 32 must be from 0 to 100 percent.")
+                raise refuse('State MO 1040', '32', "Missouri MO-1040 line 32 must be from 0 to 100 percent.", "Missouri MO-1040 line 32 must be from 0 to 100 percent.")
             if l["31" + column]:
-                raise ValueError("Missouri MO-1040: use the resident credit or the income percentage for one person, not both.")
+                raise refuse('State MO 1040', 'n/a', "Missouri MO-1040: use the resident credit or the income percentage for one person, not both.", "Missouri MO-1040: use the resident credit or the income percentage for one person, not both.")
             l["32" + column] = percent
             l["33" + column] = whole(l["30" + column] * percent / 100)
         l["35" + column] = l["33" + column] + a("line 34", other_taxes[i])

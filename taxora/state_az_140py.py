@@ -21,6 +21,7 @@ from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import REQUIRED, at_most, sheet, span, total
 from taxora.release_scope import require_state_package
 from taxora.state_az_140 import STANDARD, STATUSES, excise_credit, family_credit
+from .diagnostics import refuse
 
 _INCOME = ("wages", "interest", "dividends", "state tax refunds", "schedule c", "schedule d", "schedule e", "other income")
 _COLUMNS = "; ".join(f"{n}a {w} federal; {n}b {w} arizona" for n, w in zip(range(15, 23), _INCOME)) + \
@@ -57,11 +58,11 @@ def prorated_dependent_credit(*, filing_status, federal_agi, ratio, under_17=0, 
 
 def _start(name, l, filing_status, boxes):
     if filing_status not in STATUSES:
-        raise ValueError(f"{name} filing status must be one of " + ", ".join(STATUSES) + ".")
+        raise refuse('State AZ 140Py', 'n/a', f"{name} filing status must be one of " + ", ".join(STATUSES) + ".", f"{name} filing status must be one of " + ", ".join(STATUSES) + ".")
     people = 2 if filing_status == "mfj" else 1
     for label, value in boxes.items():
         if type(value) is not int or value < 0 or (label in ("8", "9") and value > people):
-            raise ValueError(f"{name} box {label} must be a whole number" + (f" from 0 to {people}." if label in ("8", "9") else "."))
+            raise refuse('State AZ 140Py', 'n/a', f"{name} box {label} must be a whole number" + (f" from 0 to {people}." if label in ("8", "9") else "."), f"{name} box {label} must be a whole number" + (f" from 0 to {people}." if label in ("8", "9") else "."))
         l["box " + label] = Decimal(value)
     for c in "ab":
         l["23" + c] = sum((l[f"{n}{c}"] for n in range(15, 23)), ZERO)
@@ -75,7 +76,7 @@ def _gifts(name, l, itemized, prorate):
     l["6c"] = max(ZERO, l["4c"] - l["5c"])
     l["7c"] = whole(l["6c"] * Decimal("0.34"))
     if itemized not in (None, "") and l["4c"]:
-        raise ValueError(f"{name}: the charitable increase on line 54 is only for the standard deduction.")
+        raise refuse('State AZ 140Py', '54', f"{name}: the charitable increase on line 54 is only for the standard deduction.", f"{name}: the charitable increase on line 54 is only for the standard deduction.")
     if prorate:
         l["8c"], l["9c"] = l["27"], whole(l["7c"] * l["27"])
     return l["9c"] if prorate else l["7c"]
@@ -86,7 +87,7 @@ def _deduction(name, l, filing_status, itemized, ratio):
         return whole(STANDARD[filing_status] * ratio)
     value = whole(Decimal(str(itemized)))
     if value < 0:
-        raise ValueError(f"{name} line 53 cannot be negative.")
+        raise refuse('State AZ 140Py', '53', f"{name} line 53 cannot be negative.", f"{name} line 53 cannot be negative.")
     return value
 
 
@@ -106,7 +107,7 @@ def compute_140py(l, filing_status, age_65_boxes, blind_boxes, under_17_dependen
     l["32"] = total(l, "29", "30", "31")
     l["33"] = l["20b"]
     if l["34"] + l["35"] != l["33"]:
-        raise ValueError(f"{name}: lines 34 and 35 must add up to line 33 (line 20, Arizona column).")
+        raise refuse('State AZ 140Py', '34', f"{name}: lines 34 and 35 must add up to line 33 (line 20, Arizona column).", f"{name}: lines 34 and 35 must add up to line 33 (line 20, Arizona column).")
     at_most(name, l, "36", max(ZERO, l["35"]), "line 35")
     l["37"] = whole(l["36"] * Decimal("0.25"))
     l["39"] = l["32"] - l["37"] - l["38"]
@@ -129,7 +130,7 @@ def compute_140py(l, filing_status, age_65_boxes, blind_boxes, under_17_dependen
     l["62"] = max(ZERO, l["58"] - l["59"] - l["60"] - l["61"])
     l["64c"] = l["64a"] + l["64b"]
     if excise_dependents > dependents + parents_and_grandparents_count:
-        raise ValueError(f"{name}: the excise credit dependents cannot be more than the dependents claimed.")
+        raise refuse('State AZ 140Py', 'n/a', f"{name}: the excise credit dependents cannot be more than the dependents claimed.", f"{name}: the excise credit dependents cannot be more than the dependents claimed.")
     l["66"] = excise_credit(filing_status=filing_status, federal_agi=str(l["25"]), dependents=excise_dependents, eligible=excise_credit_eligible)
     l["68"] = total(l, "63", "64c", "65", "66", "67")
     return _finish(name, l, tax="62", paid="68", due="69", over="70", forward="71", balance="72", gifts=("73", "83"), penalty="85", other="87",
@@ -160,7 +161,7 @@ def compute_140nr(l, filing_status, age_65_boxes, blind_boxes, under_17_dependen
     l["33"] = total(l, "29", "30", "31", "32")
     l["34"] = l["20b"]
     if l["35"] + l["36"] != l["34"]:
-        raise ValueError(f"{name}: lines 35 and 36 must add up to line 34 (line 20, Arizona column).")
+        raise refuse('State AZ 140Py', '35', f"{name}: lines 35 and 36 must add up to line 34 (line 20, Arizona column).", f"{name}: lines 35 and 36 must add up to line 34 (line 20, Arizona column).")
     at_most(name, l, "37", max(ZERO, l["36"]), "line 36")
     l["38"] = whole(l["37"] * Decimal("0.25"))
     l["42"] = l["33"] - total(l, "38", "39", "40", "41")
@@ -192,12 +193,12 @@ def compute_schedule_a(l, married_filing_separately):
     work = {n: l.pop("2" + n) for n in ("1a", "2a", "6a")}
     l.update(work)
     if l["2a"] > l["1a"]:
-        raise ValueError("Arizona Schedule A worksheet line 2A cannot be more than line 1A.")
+        raise refuse('State AZ 140Py', '2A', "Arizona Schedule A worksheet line 2A cannot be more than line 1A.", "Arizona Schedule A worksheet line 2A cannot be more than line 1A.")
     l["3a"] = l["1a"] - l["2a"]
     l["4a"] = Decimal(20000 if married_filing_separately else 40000)
     l["5a"] = min(l["3a"], l["4a"])
     if l["6a"] > l["1a"]:
-        raise ValueError("Arizona Schedule A worksheet line 6A cannot be more than line 1A.")
+        raise refuse('State AZ 140Py', '6A', "Arizona Schedule A worksheet line 6A cannot be more than line 1A.", "Arizona Schedule A worksheet line 6A cannot be more than line 1A.")
     l["7"] = l["7a"] = max(ZERO, l["6a"] - l["5a"])
     l["3"], l["4"] = max(ZERO, l["1"] - l["2"]), max(ZERO, l["2"] - l["1"])
     l["9"] = l["12"] = l["3"] + l["5"]

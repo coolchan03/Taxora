@@ -8,6 +8,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import at_most, ratio, sheet, total
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 RATE = Decimal("0.044")
 LOSS_SHARE = Decimal("0.80")
@@ -25,12 +26,12 @@ def compute_receipts_factor(l, treat_all_as_apportionable):
     """DR 0112RF and DR 0106 Part V. d1-d5 are lines 10(a)-(e), c1-c5 lines 13(a)-(e). Line 9 prints as a decimal on the RF and a percent on Part V."""
     require_state_package("CO")
     if treat_all_as_apportionable and any(l[f"{c}{n}"] for c in "dc" for n in range(1, 6)):
-        raise ValueError("With the election to treat all income as apportionable, lines 10 and 13 are zero. Clear them.")
+        raise refuse('State CO Business', '10', "With the election to treat all income as apportionable, lines 10 and 13 are zero. Clear them.", "With the election to treat all income as apportionable, lines 10 and 13 are zero. Clear them.")
     for n in range(2, 8):
         at_most("The Colorado receipts factor", l, f"{n}a", l[f"{n}b"], f"line {n} everywhere")
     l["8a"], l["8b"] = total(l, *(f"{n}a" for n in range(2, 8))), total(l, *(f"{n}b" for n in range(2, 8)))
     if not l["8b"]:
-        raise ValueError("The Colorado receipts factor needs receipts everywhere.")
+        raise refuse('State CO Business', 'n/a', "The Colorado receipts factor needs receipts everywhere.", "The Colorado receipts factor needs receipts everywhere.")
     l["9"] = ratio(l["8a"], l["8b"], 6)
     l["9p"] = l["9"] * 100
     l["10"] = total(l, *(f"d{n}" for n in range(1, 6)))
@@ -60,7 +61,7 @@ def compute_dr0112(l, apportioning_income, exempt_under_pl_86_272):
     l["14"] = l["8"] - l["13"]
     if not apportioning_income:
         if l["15"]:
-            raise ValueError("DR 0112 line 15 is entered only when income is apportioned on Schedule RF.")
+            raise refuse('State CO Business', '15', "DR 0112 line 15 is entered only when income is apportioned on Schedule RF.", "DR 0112 line 15 is entered only when income is apportioned on Schedule RF.")
         l["15"] = l["14"]
     base = max(ZERO, l["15"])
     if base:
@@ -73,13 +74,13 @@ def compute_dr0112(l, apportioning_income, exempt_under_pl_86_272):
     l["19"] = ZERO if exempt_under_pl_86_272 else max(ZERO, whole(l["18"] * RATE))
     used = total(l, "20", "21", "22", "23")
     if used > l["19"]:
-        raise ValueError("DR 0112 lines 20 to 23 together cannot be more than the tax on line 19.")
+        raise refuse('State CO Business', '20', "DR 0112 lines 20 to 23 together cannot be more than the tax on line 19.", "DR 0112 lines 20 to 23 together cannot be more than the tax on line 19.")
     l["24"] = l["19"] - used
     l["27"] = total(l, "24", "25", "26")
     at_most("DR 0112", l, "36", TRANSPORT_LIMIT, "the yearly limit")
     at_most("DR 0112", l, "45", AIRCRAFT_LIMIT, "one aircraft; more than one must be filed electronically")
     if l["v2"] and not l["v1"]:
-        raise ValueError("DR 0112 line 32 needs the actual value of the business personal property.")
+        raise refuse('State CO Business', '32', "DR 0112 line 32 needs the actual value of the business personal property.", "DR 0112 line 32 needs the actual value of the business personal property.")
     l["32"] = whole(l["v2"] * min(PROPERTY_LIMIT, l["v1"]) / l["v1"]) if l["v1"] else ZERO
     l["47"] = total(l, *(str(n) for n in range(28, 47)))
     l["48"], l["53"] = max(ZERO, l["27"] - l["47"]), max(ZERO, l["47"] - l["27"])
@@ -97,27 +98,27 @@ def compute_dr0106(l, composite_return, salt_parity_election):
     """Leave owners with a negative net income out of lines 12, 17 and 18, and guaranteed payments out of line 12."""
     require_state_package("CO")
     if composite_return and salt_parity_election:
-        raise ValueError("DR 0106: a composite return and the SALT Parity Act election cannot both be made.")
+        raise refuse('State CO Business', 'n/a', "DR 0106: a composite return and the SALT Parity Act election cannot both be made.", "DR 0106: a composite return and the SALT Parity Act election cannot both be made.")
     l["5"], l["9"] = total(l, "1", "2", "3", "4"), total(l, "6", "7", "8")
     l["10"] = l["5"] - l["9"]
     l["21"] = ZERO
     if composite_return:
         l["13"] = whole(l["12"] * RATE)
         if l["14"] + l["15"] > l["13"]:
-            raise ValueError("DR 0106 lines 14 and 15 together cannot be more than line 13.")
+            raise refuse('State CO Business', '14', "DR 0106 lines 14 and 15 together cannot be more than line 13.", "DR 0106 lines 14 and 15 together cannot be more than line 13.")
         l["16"] = l["21"] = l["13"] - l["14"] - l["15"]
     elif l["12"] or l["14"] or l["15"]:
-        raise ValueError("DR 0106 lines 12 to 16 are only for a composite return.")
+        raise refuse('State CO Business', '12', "DR 0106 lines 12 to 16 are only for a composite return.", "DR 0106 lines 12 to 16 are only for a composite return.")
     if salt_parity_election:
         l["19"] = l["17"] + l["18"]
         l["20"] = l["21"] = whole(l["19"] * RATE)
     elif l["17"] or l["18"]:
-        raise ValueError("DR 0106 lines 17 to 20 are only for the SALT Parity Act election.")
+        raise refuse('State CO Business', '17', "DR 0106 lines 17 to 20 are only for the SALT Parity Act election.", "DR 0106 lines 17 to 20 are only for the SALT Parity Act election.")
     l["24"] = total(l, "21", "22", "23")
     l["28"] = total(l, "25", "26", "27")
     penalties = total(l, "29", "30", "31")
     if l["28"] > l["24"] and penalties:
-        raise ValueError("DR 0106 has no line that takes a penalty out of an overpayment. Clear lines 29 to 31; the Department bills them.")
+        raise refuse('State CO Business', '29', "DR 0106 has no line that takes a penalty out of an overpayment. Clear lines 29 to 31; the Department bills them.", "DR 0106 has no line that takes a penalty out of an overpayment. Clear lines 29 to 31; the Department bills them.")
     l["32"] = l["24"] - l["28"] + penalties if l["24"] >= l["28"] else ZERO
     l["33"] = max(ZERO, l["28"] - l["24"])
     at_most("DR 0106", l, "34", l["33"], "line 33")
@@ -140,7 +141,7 @@ def compute_dr0106cr(l):
     require_state_package("CO")
     for n in (4, *_CREDITS):
         if l[f"{n}b"] + l[f"{n}c"] > l[f"{n}a"]:
-            raise ValueError(f"DR 0106CR line {n}: columns B and C together cannot be more than column A.")
+            raise refuse('State CO Business', 'see message', f"DR 0106CR line {n}: columns B and C together cannot be more than column A.", f"DR 0106CR line {n}: columns B and C together cannot be more than column A.")
     at_most("DR 0106CR", l, "29a", TRANSPORT_LIMIT, "the yearly limit")
     at_most("DR 0106CR", l, "36a", AIRCRAFT_LIMIT, "one aircraft; more than one must be filed electronically")
     for c in "abc":

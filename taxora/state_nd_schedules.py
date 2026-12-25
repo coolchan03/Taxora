@@ -14,6 +14,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from taxora.entry_state_tables import grid, rows
 from taxora._state_lines import ZERO, nonneg, signed, whole
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 NR = {"1": "wages", "2": "taxable interest and dividends", "3": "business income or loss", "4": "gains and losses", "5": "IRAs, pensions, annuities",
       "6": "rents, partnerships, S corporations, trusts", "7": "farm income or loss", "8": "other income", "10": "student loan interest",
@@ -41,7 +42,7 @@ def _known(name, table, allowed):
     require_state_package("ND")
     unknown = sorted(set(table or {}) - set(allowed))
     if unknown:
-        raise ValueError(f"{name} has no entry line {unknown[0]}.")
+        raise refuse('State ND Schedules', 'see message', f"{name} has no entry line {unknown[0]}.", f"{name} has no entry line {unknown[0]}.")
 
 
 def _ratio(top, bottom):
@@ -89,7 +90,7 @@ def nd1cr(row, *, federal_agi, resident_base, tax, part_year):
     l = {"1a": federal_agi, "1b": n("other_state_income", "line 1b"), "1c": n("while_resident", "line 1c"), "2": resident_base, "4": tax,
          "6": n("tax_paid", "line 6")}
     if l["1c"] > l["1b"]:
-        raise ValueError(f"{name} line 1c cannot exceed line 1b.")
+        raise refuse('State ND Schedules', '1c', f"{name} line 1c cannot exceed line 1b.", f"{name} line 1c cannot exceed line 1b.")
     l["3"] = _ratio(l["1c"], l["2"]) if l["1c"] else ZERO
     l["5"] = whole(l["4"] * l["3"])
     if part_year:

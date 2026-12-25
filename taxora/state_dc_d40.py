@@ -22,6 +22,7 @@ from taxora import state_dc_schedules as sch
 from taxora._state_lines import count, detail, form_lines, ratio, status
 from taxora.release_scope import require_state_package
 from taxora.whole_dollars import ZERO, amount, signed, whole
+from .diagnostics import refuse
 
 _P = "DC D-40"
 STATUSES = ("single", "mfj", "mfs", "widowed", "hoh", "dependent", "mfs-same")
@@ -87,7 +88,7 @@ def compute_d40(*, filing_status, federal_agi, residency="resident", residency_d
                 apply_to_estimates="0", underpayment_interest="0", contributions=None, reviewed=False):
     require_state_package("DC")
     if not reviewed:
-        raise ValueError(f"{_P} input must be reviewed.")
+        raise refuse('State DC D40', 'n/a', f"{_P} input must be reviewed.", f"{_P} input must be reviewed.")
     status(_P, filing_status, STATUSES)
     status(f"{_P} residency:", residency, RESIDENCY)
     two = filing_status in ("mfj", "mfs-same")
@@ -103,17 +104,17 @@ def compute_d40(*, filing_status, federal_agi, residency="resident", residency_d
     l["15"] = detail(_P, "lines 8-13", subtractions, [b.name for b in SUBTRACTIONS.boxes], parts)
     l.update(parts)
     if l.get("8") and residency == "resident":
-        raise ValueError(f"{_P} line 8 is for part-year residents.")
+        raise refuse('State DC D40', '8', f"{_P} line 8 is for part-year residents.", f"{_P} line 8 is for part-year residents.")
     if schedule_i_additions or schedule_i_subtractions:
         if l["6"]:
-            raise ValueError(f"{_P} line 6: enter Schedule I or the total, not both.")
+            raise refuse('State DC D40', '6', f"{_P} line 6: enter Schedule I or the total, not both.", f"{_P} line 6: enter Schedule I or the total, not both.")
         nested["schedule_i"] = one = sch.schedule_i(_P, schedule_i_additions or dict(), schedule_i_subtractions or dict(), joint=two)
         l["6"], l["14"] = one["a9"], one["b16"]
         l["15"] += l["14"]
     l["7"] = l["4"] + l["5"] + l["6"]
     l["16"] = l["7"] - l["15"]
     if itemized and itemized_deductions not in (None, ""):
-        raise ValueError(f"{_P} line 18: enter Calculation F or its result, not both.")
+        raise refuse('State DC D40', '18', f"{_P} line 18: enter Calculation F or its result, not both.", f"{_P} line 18: enter Calculation F or its result, not both.")
     if itemized:
         l["18"] = sch.itemized(_P, dc_agi=l["16"], separate=filing_status == "mfs", **itemized)
     elif itemized_deductions not in (None, ""):
@@ -126,10 +127,10 @@ def compute_d40(*, filing_status, federal_agi, residency="resident", residency_d
         nested["calculation_j"] = j = sch.calculation_j(_P, separate_amounts or {}, tax)
         for row, line, total in (("a", "4", l["4"]), ("b", "5 + 6", l["5"] + l["6"]), ("d", "15", l["15"]), ("f", "18", l["18"])):
             if j[row + "1"] + j[row + "2"] != total:
-                raise ValueError(f"{_P} Calculation J line {row}: the two columns must add up to line {line} ({total}).")
+                raise refuse('State DC D40', 'see message', f"{_P} Calculation J line {row}: the two columns must add up to line {line} ({total}).", f"{_P} Calculation J line {row}: the two columns must add up to line {line} ({total}).")
         l["20"] = j["i"]
     elif separate_amounts:
-        raise ValueError(f"{_P} Calculation J is for filing separately on the same return (status mfs-same).")
+        raise refuse('State DC D40', 'n/a', f"{_P} Calculation J is for filing separately on the same return (status mfs-same).", f"{_P} Calculation J is for filing separately on the same return (status mfs-same).")
     else:
         l["20"] = tax(str(l["19"]))
     kids = count(_P, "Schedule S dependents", dependents, 30)
@@ -137,16 +138,16 @@ def compute_d40(*, filing_status, federal_agi, residency="resident", residency_d
         nested.setdefault("schedule_s", {})["i"] = Decimal(kids)
     l["21-federal"] = a("federal child care credit", federal_child_care_credit)
     if residency == "part-year" and l["21-federal"]:
-        raise ValueError(f"{_P} line 21: a part-year resident enters Form D-2441 line 5.")
+        raise refuse('State DC D40', '21', f"{_P} line 21: a part-year resident enters Form D-2441 line 5.", f"{_P} line 21: a part-year resident enters Form D-2441 line 5.")
     if residency == "resident" and a("D-2441", part_year_child_care):
-        raise ValueError(f"{_P} line 21: Form D-2441 is for part-year residents.")
+        raise refuse('State DC D40', '21', f"{_P} line 21: Form D-2441 is for part-year residents.", f"{_P} line 21: Form D-2441 is for part-year residents.")
     l["21"] = whole(l["21-federal"] * Decimal("0.32")) + a("D-2441", part_year_child_care)
     l["22"], l["29"] = a("line 22", other_nonrefundable), a("line 29", other_refundable)
     l["41"] = ZERO
     if other_states or alternative_fuel or contributions or any(a("Schedule U", v) for v in (
             housing_credit, rental_provider_credit, noncustodial_eic, child_care_affordable)):
         if l["22"] or l["29"]:
-            raise ValueError(f"{_P} lines 22 and 29: enter Schedule U or the totals, not both.")
+            raise refuse('State DC D40', '22', f"{_P} lines 22 and 29: enter Schedule U or the totals, not both.", f"{_P} lines 22 and 29: enter Schedule U or the totals, not both.")
         nested["schedule_u"] = u = sch.schedule_u(
             _P, dc_agi=l["16"], tax=l["20"], other_states=other_states, fuel=alternative_fuel, housing=housing_credit, rental=rental_provider_credit,
             noncustodial=noncustodial_eic, child_care=child_care_affordable, contributions=contributions)
@@ -161,18 +162,18 @@ def compute_d40(*, filing_status, federal_agi, residency="resident", residency_d
     l["27e"] = a("line 27e", eic_without_child)
     if childless_eic:
         if l["27e"]:
-            raise ValueError(f"{_P} line 27e: enter the worksheet or its result, not both.")
+            raise refuse('State DC D40', '27e', f"{_P} line 27e: enter the worksheet or its result, not both.", f"{_P} line 27e: enter the worksheet or its result, not both.")
         l["27e"] = whole(sch.childless_credit(_P, earned_income=earned_income, federal_agi=federal_agi) * share)
     if l["27d"] and l["27e"]:
-        raise ValueError(f"{_P} enter line 27d or line 27e, not both.")
+        raise refuse('State DC D40', '27d', f"{_P} enter line 27d or line 27e, not both.", f"{_P} enter line 27d or line 27e, not both.")
     if (l["27d"] or l["27e"]) and filing_status == "dependent":
-        raise ValueError(f"{_P}: a dependent claimed by someone else cannot claim the earned income credit.")
+        raise refuse('State DC D40', 'n/a', f"{_P}: a dependent claimed by someone else cannot claim the earned income credit.", f"{_P}: a dependent claimed by someone else cannot claim the earned income credit.")
     l["28"] = a("line 28", property_tax_credit)
     if a("rent", rent_paid) or a("property tax", property_tax_bill):
         if l["28"]:
-            raise ValueError(f"{_P} line 28: enter Schedule H or the credit, not both.")
+            raise refuse('State DC D40', '28', f"{_P} line 28: enter Schedule H or the credit, not both.", f"{_P} line 28: enter Schedule H or the credit, not both.")
         if residency == "part-year":
-            raise ValueError(f"{_P} Schedule H needs DC residence for all of 2025.")
+            raise refuse('State DC D40', 'n/a', f"{_P} Schedule H needs DC residence for all of 2025.", f"{_P} Schedule H needs DC residence for all of 2025.")
         nested["schedule_h"] = h = sch.schedule_h(_P, federal_agi=federal_agi, rent=rent_paid, property_tax=property_tax_bill, age_70=age_70)
         l["28"] = h.get("3", h.get("7"))
     l["30"] = l["27d"] + l["27e"] + l["28"] + l["29"]
@@ -183,7 +184,7 @@ def compute_d40(*, filing_status, federal_agi, residency="resident", residency_d
     l["38"] = max(ZERO, l["36"] - l["26"])
     l["39"], l["40"] = a("line 39", apply_to_estimates), a("line 40", underpayment_interest)
     if l["39"] > l["38"] or l["38"] and l["39"] + l["41"] > l["38"]:
-        raise ValueError(f"{_P} lines 39 and 41 cannot be more than the line 38 overpayment.")
+        raise refuse('State DC D40', '39', f"{_P} lines 39 and 41 cannot be more than the line 38 overpayment.", f"{_P} lines 39 and 41 cannot be more than the line 38 overpayment.")
     net = l["38"] - l["39"] - l["40"] - l["41"] - l["37"]
     l["42"], l["43"] = max(ZERO, -net), max(ZERO, net)
     return {**l, **nested}

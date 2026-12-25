@@ -24,6 +24,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.form1041_chain import rate_tax, schedule_d_tax_worksheet
 from taxora.money import money
+from .diagnostics import refuse
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
@@ -40,12 +41,12 @@ NON_NEGATIVE_LONG = ("13", "14")
 
 def _amt(label, value, *, signed=False):
     if value is None:
-        raise ValueError(f"Missing Schedule D (Form 1041) entry: {label}.")
+        raise refuse('Form 1041', 'n/a', f"Missing Schedule D (Form 1041) entry: {label}.", f"Missing Schedule D (Form 1041) entry: {label}.")
     if isinstance(value, Decimal):
         value = str(value)
     amount = money(value)
     if not signed and amount < 0:
-        raise ValueError(f"Schedule D (Form 1041) {label} can't be negative.")
+        raise refuse('Form 1041', 'n/a', f"Schedule D (Form 1041) {label} can't be negative.", f"Schedule D (Form 1041) {label} can't be negative.")
     return amount
 
 
@@ -55,9 +56,10 @@ def _row(line, row):
         return None
     extra = set(row) - {"d", "e", "g"}
     if extra:
-        raise ValueError(f"Schedule D line {line} takes columns d, e and g only.")
+        raise refuse('Form 1041', 'see message', f"Schedule D line {line} takes columns d, e and g only.", f"Schedule D line {line} takes columns d, e and g only.")
     if line in ("1a", "8a") and money(str(row.get("g", "0"))) != 0:
-        raise ValueError(f"Schedule D line {line} has no column (g) adjustments; use line "
+        raise refuse('Form 1041', 'see message', f"Schedule D line {line} has no column (g) adjustments; use line "
+                         f"{'1b' if line == '1a' else '8b'} with Form 8949.", f"Schedule D line {line} has no column (g) adjustments; use line "
                          f"{'1b' if line == '1a' else '8b'} with Form 8949.")
     d = _amt(f"line {line} column (d)", row.get("d"))
     e = _amt(f"line {line} column (e)", row.get("e"))
@@ -68,12 +70,13 @@ def _row(line, row):
 def _beneficiaries(label, share, total):
     share = _amt(f"{label} column (1)", share, signed=True)
     if share < 0:
-        raise ValueError(f"Schedule D {label} column (1) can't be a loss: a net loss is "
+        raise refuse('Form 1041', 'n/a', f"Schedule D {label} column (1) can't be a loss: a net loss is "
+                         "allocated to the estate or trust.", f"Schedule D {label} column (1) can't be a loss: a net loss is "
                          "allocated to the estate or trust.")
     if total <= 0 and share != 0:
-        raise ValueError(f"Schedule D {label} is a net loss, so column (1) must be zero.")
+        raise refuse('Form 1041', 'n/a', f"Schedule D {label} is a net loss, so column (1) must be zero.", f"Schedule D {label} is a net loss, so column (1) must be zero.")
     if total > 0 and share > total:
-        raise ValueError(f"Schedule D {label} column (1) can't be more than the total.")
+        raise refuse('Form 1041', 'n/a', f"Schedule D {label} column (1) can't be more than the total.", f"Schedule D {label} column (1) can't be more than the total.")
     return share
 
 
@@ -97,7 +100,7 @@ def schedule_d(*, short_rows=None, long_rows=None, short_amounts=None, long_amou
                                  (long_amounts, LONG_AMOUNTS, "Part II lines")):
         extra = set(given) - set(allowed)
         if extra:
-            raise ValueError(f"Unknown Schedule D {what}: {sorted(extra)}.")
+            raise refuse('Form 1041', 'n/a', f"Unknown Schedule D {what}: {sorted(extra)}.", f"Unknown Schedule D {what}: {sorted(extra)}.")
     out = {}
     for line in SHORT_ROWS + LONG_ROWS:
         out[line] = _row(line, (short_rows if line in SHORT_ROWS else long_rows).get(line))
@@ -123,7 +126,7 @@ def schedule_d(*, short_rows=None, long_rows=None, short_amounts=None, long_amou
     for line, given in (("18b", unrecaptured_1250), ("18c", rate_28_gain)):
         given = dict(given or {})
         if set(given) - {"1", "2"}:
-            raise ValueError(f"Schedule D line {line} takes columns 1 and 2 only.")
+            raise refuse('Form 1041', 'see message', f"Schedule D line {line} takes columns 1 and 2 only.", f"Schedule D line {line} takes columns 1 and 2 only.")
         c1 = _amt(f"line {line} column (1)", given.get("1", "0"))
         c2 = _amt(f"line {line} column (2)", given.get("2", "0"))
         part3[line] = {"1": c1, "2": c2, "3": c1 + c2}
@@ -218,7 +221,9 @@ def tax_line_1a(*, taxable_income, schedule_d_result, qualified_dividends_estate
                  or (e4 > 0 and g4 > 0))
     if worksheet:
         if not net_gain:
-            raise ValueError("Schedule D Tax Worksheet conditions are met but line 18a or 19 "
+            raise refuse('Form 1041', '18a', "Schedule D Tax Worksheet conditions are met but line 18a or 19 "
+                             "in column (2) is zero or less; the worksheet's exception sends "
+                             "this case to the line 1a instructions; refused.", "Schedule D Tax Worksheet conditions are met but line 18a or 19 "
                              "in column (2) is zero or less; the worksheet's exception sends "
                              "this case to the line 1a instructions; refused.")
         tax = schedule_d_tax_worksheet(

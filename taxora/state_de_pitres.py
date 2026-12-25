@@ -20,6 +20,7 @@ from decimal import Decimal
 
 from taxora.release_scope import require_state_package
 from taxora.whole_dollars import ZERO, amount, check_common, count, signed, whole
+from .diagnostics import refuse
 
 STATUSES = ("1", "2", "3", "5")
 RATES = ((2000, 5000, "0.022"), (5000, 10000, "0.039"), (10000, 20000, "0.048"), (20000, 25000, "0.052"),
@@ -52,7 +53,7 @@ def compute_pitres(*, filing_status, federal_agi, additions="0", subtractions="0
     sixty = count("Delaware PIT-RES", "60 or older boxes", age_60_boxes, people)
     n = count("Delaware PIT-RES", "exemptions", exemptions)
     if claimed_as_dependent and (n or sixty):
-        raise ValueError("Delaware PIT-RES a person claimed as a dependent gets no personal credit.")
+        raise refuse('State DE Pitres', 'n/a', "Delaware PIT-RES a person claimed as a dependent gets no personal credit.", "Delaware PIT-RES a person claimed as a dependent gets no personal credit.")
     a = lambda label, v: amount("Delaware PIT-RES", label, v)
     l = {"1": signed(federal_agi), "2": a("lines 2-3", additions)}
     l["4"] = l["1"] + l["2"]
@@ -65,7 +66,7 @@ def compute_pitres(*, filing_status, federal_agi, additions="0", subtractions="0
         l["21"] = Decimal(2500 * old)
     else:
         if old:
-            raise ValueError("Delaware PIT-RES line 21 is not allowed with itemized deductions.")
+            raise refuse('State DE Pitres', '21', "Delaware PIT-RES line 21 is not allowed with itemized deductions.", "Delaware PIT-RES line 21 is not allowed with itemized deductions.")
         l["20"], l["21"] = a("line 20", itemized_deductions), ZERO
     l["22"] = l["20"] + l["21"]
     l["23"] = max(ZERO, l["12"] - l["22"])

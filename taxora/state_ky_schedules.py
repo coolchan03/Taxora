@@ -17,6 +17,7 @@ from taxora._state_lines import ZERO, count, whole
 from taxora._state_sheet import REQUIRED, ratio, sheet, total
 from taxora.release_scope import require_state_package
 from taxora.state_ky_740 import RATE, SOURCES, STANDARD, UNVERIFIED, family_size_decimal, modified_gross_income
+from .diagnostics import refuse
 
 EXCLUSION = Decimal(31110)
 STATUSES = ("single", "mfj", "mfs")
@@ -48,9 +49,9 @@ def compute_pension_exclusion(l, government_or_railroad_retirement_income, sched
         l["4" + c] = l["1" + c] + l["2" + c] + l["3" + c]
         other = whole(Decimal(str(other or 0).replace(",", "")))
         if other and not (government_or_railroad_retirement_income and EXCLUSION <= other <= l["4" + c]):
-            raise ValueError("Kentucky Schedule P exclusion is only for government or railroad pensions, from $31,110 up to the person's pension income.")
+            raise refuse('State KY Schedules', 'n/a', "Kentucky Schedule P exclusion is only for government or railroad pensions, from $31,110 up to the person's pension income.", "Kentucky Schedule P exclusion is only for government or railroad pensions, from $31,110 up to the person's pension income.")
         if l["4" + c] > EXCLUSION and government_or_railroad_retirement_income and not other:
-            raise ValueError("Kentucky pension income over $31,110 with government or railroad pensions needs the Schedule P exclusion amount.")
+            raise refuse('State KY Schedules', 'n/a', "Kentucky pension income over $31,110 with government or railroad pensions needs the Schedule P exclusion amount.", "Kentucky pension income over $31,110 with government or railroad pensions needs the Schedule P exclusion amount.")
         l["5" + c] = other or min(EXCLUSION, l["4" + c])
     l["9"] = l["5a"] + l["5b"]
     _label(l)
@@ -63,9 +64,9 @@ def compute_schedule_a(l):
     """15 goes to line 10 of Form 740 (line 11 of 740-NP). Lines y and s divide it by income when spouses file separate columns or returns."""
     require_state_package("KY")
     if l["12"] > l["g"]:
-        raise ValueError("Kentucky Schedule A line 12 gambling losses cannot be more than the gambling winnings.")
+        raise refuse('State KY Schedules', '12', "Kentucky Schedule A line 12 gambling losses cannot be more than the gambling winnings.", "Kentucky Schedule A line 12 gambling losses cannot be more than the gambling winnings.")
     if l["7"] + l["8"] > whole(l["k"] * Decimal("0.60")):
-        raise ValueError("Kentucky Schedule A contributions are over 60 percent of Kentucky adjusted gross income. Carry the rest forward.")
+        raise refuse('State KY Schedules', 'n/a', "Kentucky Schedule A contributions are over 60 percent of Kentucky adjusted gross income. Carry the rest forward.", "Kentucky Schedule A contributions are over 60 percent of Kentucky adjusted gross income. Carry the rest forward.")
     l["6"] = total(l, "1", "2", "3", "5")
     l["11"] = total(l, "7", "8", "9", "10")
     l["15"] = l["6"] + l["11"] + l["12"] + l["13"]
@@ -102,9 +103,9 @@ def compute_8863k(l, american_opportunity_students_count):
     p = "Kentucky Form 8863-K"
     students = count(p, "American Opportunity students", american_opportunity_students_count)
     if l["7"] > 2500 * students:
-        raise ValueError(f"{p}: the federal American Opportunity credit is at most $2,500 for each student.")
+        raise refuse('State KY Schedules', 'n/a', f"{p}: the federal American Opportunity credit is at most $2,500 for each student.", f"{p}: the federal American Opportunity credit is at most $2,500 for each student.")
     if l["9"] > 2000:
-        raise ValueError(f"{p}: the federal Lifetime Learning credit is at most $2,000.")
+        raise refuse('State KY Schedules', 'n/a', f"{p}: the federal Lifetime Learning credit is at most $2,000.", f"{p}: the federal Lifetime Learning credit is at most $2,000.")
     l["11"] = l["7"] + l["9"]
     l["12"] = whole(l["11"] * Decimal("0.25"))
     l["15"] = max(ZERO, l["13"] - l["14"])
@@ -121,7 +122,7 @@ _PAGE3 = "34a estimated tax penalty; 34b interest; 34c late payment penalty; 34d
 
 def _page_2(l, p, use_tax_reviewed, decimal, paid):
     if not use_tax_reviewed:
-        raise ValueError(f"{p}: confirm the line 27 use tax (0 when none is owed).")
+        raise refuse('State KY Schedules', '27', f"{p}: confirm the line 27 use tax (0 when none is owed).", f"{p}: confirm the line 27 use tax (0 when none is owed).")
     l["20"] = decimal
     l["21"] = whole(l["19"] * decimal)
     l["22"] = l["19"] - l["21"]
@@ -135,14 +136,14 @@ def _page_2(l, p, use_tax_reviewed, decimal, paid):
     l["37"] = max(ZERO, l["32"] - l["30"] - l["35"])
     l["39"] = total(l, *("38" + c for c in "abcdefghijk"))
     if l["39"] + l["40"] > l["37"]:
-        raise ValueError(f"{p} lines 39 and 40 cannot be more than the line 37 overpayment.")
+        raise refuse('State KY Schedules', '39', f"{p} lines 39 and 40 cannot be more than the line 37 overpayment.", f"{p} lines 39 and 40 cannot be more than the line 37 overpayment.")
     l["41"] = l["37"] - l["39"] - l["40"]
     _label(l)
 
 
 def _family(p, value):
     if not 1 <= value <= 4:
-        raise ValueError(f"{p} family size must be 1 to 4.")
+        raise refuse('State KY Schedules', 'n/a', f"{p} family size must be 1 to 4.", f"{p} family size must be 1 to 4.")
     return value
 
 
@@ -158,7 +159,7 @@ def compute_740_combined(l, itemized, family_size_count, use_tax_reviewed):
     require_state_package("KY")
     p = "Kentucky Form 740 combined return"
     if (l["10a"] or l["10b"]) and not itemized:
-        raise ValueError(f"{p} line 10: mark that both spouses itemize, or leave the deductions blank for the standard deduction.")
+        raise refuse('State KY Schedules', '10', f"{p} line 10: mark that both spouses itemize, or leave the deductions blank for the standard deduction.", f"{p} line 10: mark that both spouses itemize, or leave the deductions blank for the standard deduction.")
     for c in "ab":
         l["7" + c] = l["5" + c] + l["6" + c]
         l["9" + c] = l["7" + c] - l["8" + c]
@@ -193,14 +194,14 @@ def compute_740np(l, filing_status, full_year_nonresident, reciprocal_state_wage
     require_state_package("KY")
     p = "Kentucky Form 740-NP"
     if filing_status not in STATUSES:
-        raise ValueError(f"{p} filing status must be one of {', '.join(STATUSES)}.")
+        raise refuse('State KY Schedules', 'n/a', f"{p} filing status must be one of {', '.join(STATUSES)}.", f"{p} filing status must be one of {', '.join(STATUSES)}.")
     if reciprocal_state_wages_only:
-        raise ValueError(f"{p}: a resident of a reciprocal state with only Kentucky wages files Form 740-NP-R instead.")
+        raise refuse('State KY Schedules', 'n/a', f"{p}: a resident of a reciprocal state with only Kentucky wages files Form 740-NP-R instead.", f"{p}: a resident of a reciprocal state with only Kentucky wages files Form 740-NP-R instead.")
     limit = EXCLUSION * (2 if filing_status == "mfj" else 1)
     if l["x10"] > l["b10b"]:
-        raise ValueError(f"{p} line 10b pension exclusion cannot be more than the Kentucky pension income on line 10a.")
+        raise refuse('State KY Schedules', '10b', f"{p} line 10b pension exclusion cannot be more than the Kentucky pension income on line 10a.", f"{p} line 10b pension exclusion cannot be more than the Kentucky pension income on line 10a.")
     if l["x10"] > limit:
-        raise ValueError(f"{p} line 10b pension exclusion is over ${limit:,}. Schedule P is needed and is not built.")
+        raise refuse('State KY Schedules', '10b', f"{p} line 10b pension exclusion is over ${limit:,}. Schedule P is needed and is not built.", f"{p} line 10b pension exclusion is over ${limit:,}. Schedule P is needed and is not built.")
     for c in "ab":
         value = lambda n: l.get(f"b{n}{c}", ZERO)
         l["b17" + c] = sum((value(n) for n in range(1, 17)), ZERO) - (l["x10"] if c == "b" else ZERO)
@@ -211,7 +212,7 @@ def compute_740np(l, filing_status, full_year_nonresident, reciprocal_state_wage
         l["b34"] = l["7"] = Decimal(100)
     l["8"], l["9"] = l["b33a"], l["b33b"]
     if l["11"] and not itemized:
-        raise ValueError(f"{p} line 11: mark that you itemize, or leave the deductions blank for the standard deduction.")
+        raise refuse('State KY Schedules', '11', f"{p} line 11: mark that you itemize, or leave the deductions blank for the standard deduction.", f"{p} line 11: mark that you itemize, or leave the deductions blank for the standard deduction.")
     if itemized:
         l["12"] = whole(l["11"] * l["7"] / 100)
     else:
@@ -222,9 +223,9 @@ def compute_740np(l, filing_status, full_year_nonresident, reciprocal_state_wage
     l["18"] = whole(l["17"] * l["7"] / 100)
     l["19"] = max(ZERO, l["16"] - l["18"])
     if l["f"] and full_year_nonresident:
-        raise ValueError(f"{p} line 24 child care credit is not allowed to a full-year nonresident.")
+        raise refuse('State KY Schedules', '24', f"{p} line 24 child care credit is not allowed to a full-year nonresident.", f"{p} line 24 child care credit is not allowed to a full-year nonresident.")
     if l["r"] > l["e"]:
-        raise ValueError(f"{p} line 24: expenses paid while a resident cannot be more than all the expenses.")
+        raise refuse('State KY Schedules', '24', f"{p} line 24: expenses paid while a resident cannot be more than all the expenses.", f"{p} line 24: expenses paid while a resident cannot be more than all the expenses.")
     l["24"] = whole(l["f"] * ratio(l["r"], l["e"], 2) * Decimal("0.20"))
     modified = modified_gross_income(l["8"], l["9"], exempt_interest=l["m"], lump_sum=l["w"])
     _page_2(l, p, use_tax_reviewed, family_size_decimal(modified, _family(p, family_size_count)), ["31" + c for c in "abcdefghi"])

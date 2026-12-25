@@ -20,6 +20,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, form_lines, nonneg, signed, whole
 from taxora.entry_state_tables import grid, record, rows
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ADDITIONS = form_lines(
     "1 Part-year: adjustments while outside DC; 2 Income averaging distributions, Form 4972; 3 Bonus depreciation and extra section 179; "
@@ -54,7 +55,7 @@ def itemized(prefix, *, dc_agi, separate, total="0", state_local="0", real_estat
     require_state_package("DC")
     a, b, d, e, g = (nonneg(prefix, "itemized deduction amount", v or "0") for v in (total, state_local, real_estate, other_taxes, not_limited))
     if b > a or g > a:
-        raise ValueError(f"{prefix} itemized deductions: a part cannot be more than the Schedule A total.")
+        raise refuse('State DC Schedules', 'n/a', f"{prefix} itemized deductions: a part cannot be more than the Schedule A total.", f"{prefix} itemized deductions: a part cannot be more than the Schedule A total.")
     f = a - b + d + e
     limit = Decimal(100000 if separate else 200000)
     if dc_agi <= limit:
@@ -82,7 +83,7 @@ def _table(prefix, table, value, start, s):
     allowed = [b.name for b in table.boxes]
     for line, v in value.items():
         if line not in allowed:
-            raise ValueError(f"{prefix} has no typed line {line}; use {', '.join(allowed)}.")
+            raise refuse('State DC Schedules', 'see message', f"{prefix} has no typed line {line}; use {', '.join(allowed)}.", f"{prefix} has no typed line {line}; use {', '.join(allowed)}.")
         s[start + line] = nonneg(prefix, "line " + line, v)
 
 
@@ -95,9 +96,9 @@ def schedule_i(prefix, additions, subtractions, *, joint=False):
     people = 2 if joint else 1
     for line, limit in (("6", 4000), ("7a", 10000), ("8", 500), ("9", 1500)):
         if s.get("b" + line, ZERO) > limit * people:
-            raise ValueError(f"{prefix} Calculation B line {line} is limited to ${limit:,} a person.")
+            raise refuse('State DC Schedules', 'see message', f"{prefix} Calculation B line {line} is limited to ${limit:,} a person.", f"{prefix} Calculation B line {line} is limited to ${limit:,} a person.")
     if s.get("b7a") and not ("b7b" in s and s["b7b"] < 100000):
-        raise ValueError(f"{prefix} line 7a needs a household adjusted gross income (line 7b) of less than $100,000.")
+        raise refuse('State DC Schedules', '7a', f"{prefix} line 7a needs a household adjusted gross income (line 7b) of less than $100,000.", f"{prefix} line 7a needs a household adjusted gross income (line 7b) of less than $100,000.")
     s["a9"] = sum((s.get(f"a{i}", ZERO) for i in range(1, 9)), ZERO)
     s["b16"] = s.get("b7a", ZERO) + sum((s.get(f"b{i}", ZERO) for i in range(1, 16)), ZERO)
     return s
@@ -117,7 +118,7 @@ def schedule_u(prefix, *, dc_agi, tax, other_states=(), fuel=None, housing="0", 
     n = lambda label, v: nonneg(prefix, "line " + label, v or "0")
     s = {}
     if len(other_states or ()) > 4:
-        raise ValueError(f"{prefix} holds four states.")
+        raise refuse('State DC Schedules', 'n/a', f"{prefix} holds four states.", f"{prefix} holds four states.")
     for letter, row in zip("abcd", other_states or ()):
         s["1" + letter] = out_of_state_credit(prefix, row, dc_agi=dc_agi, tax=tax)
     s["2"] = sum(s.values(), ZERO)
@@ -140,9 +141,9 @@ def schedule_h(prefix, *, federal_agi, rent="0", property_tax="0", age_70=False)
     agi = max(ZERO, signed(federal_agi))
     paid, bill = nonneg(prefix, "line 2 rent", rent), nonneg(prefix, "line 6 property tax", property_tax)
     if paid and bill:
-        raise ValueError(f"{prefix}: complete Section A (rent) or Section B (property tax), not both.")
+        raise refuse('State DC Schedules', 'n/a', f"{prefix}: complete Section A (rent) or Section B (property tax), not both.", f"{prefix}: complete Section A (rent) or Section B (property tax), not both.")
     if agi > (90000 if age_70 else 66000):
-        raise ValueError(f"{prefix}: federal AGI is over $66,000 ($90,000 at age 70 or older).")
+        raise refuse('State DC Schedules', 'n/a', f"{prefix}: federal AGI is over $66,000 ($90,000 at age 70 or older).", f"{prefix}: federal AGI is over $66,000 ($90,000 at age 70 or older).")
     rate = Decimal("0.03") if age_70 or agi < 25000 else Decimal("0.04") if agi < 52000 else Decimal("0.05")
     base = whole(paid * Decimal("0.20")) if paid else bill
     credit = min(Decimal(1425), max(ZERO, whole(base - agi * rate)))
@@ -155,6 +156,6 @@ def childless_credit(prefix, *, earned_income, federal_agi):
     earned, agi = nonneg(prefix, "earned income", earned_income), signed(federal_agi)
     top = max(earned, agi)
     if top > 30941:
-        raise ValueError(f"{prefix}: the earned income credit without a qualifying child needs income of $30,941 or less.")
+        raise refuse('State DC Schedules', 'n/a', f"{prefix}: the earned income credit without a qualifying child needs income of $30,941 or less.", f"{prefix}: the earned income credit without a qualifying child needs income of $30,941 or less.")
     credit = whole(earned * Decimal("0.0765")) if earned < 8484 else Decimal(649)
     return credit if top < 23288 else max(ZERO, whole(credit - (top - 23288) * Decimal("0.0848")))

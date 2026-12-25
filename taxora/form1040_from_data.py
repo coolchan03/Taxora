@@ -3,15 +3,19 @@ that used to be hand-entered, then form1040_chain.chain adds up lines 9-37.
 
 2026 is a limited start: standard deduction (Schedule 1-A total entered as 13b), simplified Form 8995 QBI,
 Tax Table / Tax Computation Worksheet, QDCGT worksheet, Form 8863, EIC (direct inputs or the
-Schedule EIC filer/child tests), Schedule 8812 direct inputs and Form 6251 AMT. Refused for
-2026: Schedule A workpaper, capital leaf forms, Form 8889, Form 8995-A, other
-Schedule 1 worksheets, MFS Form 6251 line 4 above $640,200 (the 2026
-instructions are not posted) and user-entered Schedule 2/3 lines.
+Schedule EIC filer/child tests), Schedule 8812 direct inputs, Form 6251 AMT, Form 8889 and the
+final 2026 Schedule 2 and Schedule 3 line layout (line 3 to Form 1040 line 17, line 21 to line 23;
+Schedule 3 line 8 to line 20, line 15 to line 31). For 2026 only the Schedule 2/3 leaf lines from
+built 2026 calculators or the printed form face are accepted (S2_INPUT_2026 and S3_INPUT_2026);
+lines that need unbuilt 2026 forms or the final 2026 instructions are refused. Refused for 2026:
+Schedule A workpaper, capital leaf forms, Form 8995-A, other Schedule 1 worksheets and MFS Form
+6251 line 4 above $640,200 (the 2026 instructions are not posted).
 
 Order (each step feeds the next, as the 2025 forms and instructions route them):
 1. Forms 6252 and 4797 (capital_leaves_1040) -> Schedule D lines 4 and 11, Schedule 1 line 4;
    Schedule D (schedule_d_1040) -> Form 1040 line 7a and lines 15, 16, 18, 19.
-2. Form 8889 for each HSA -> Schedule 1 lines 8f and 13, Schedule 2 lines 17c and 17d.
+2. Form 8889 for each HSA -> Schedule 1 lines 8f and 13, Schedule 2 lines 17c and 17d (13c and 13d
+   on the 2026 form).
 3. Schedule 1 -> Form 1040 lines 8 and 10; line 11a = lines 1z to 8 less line 10.
 4. QBI deduction, line 13a: Form 8995 (individual_regular_tax.qbi_workpaper) when taxable income
    before the deduction (line 11a less lines 12e and 13b, Form 8995 instructions line 11) is at or
@@ -69,6 +73,7 @@ Form 4972, Form 2555, and the AMT foreign tax credit (Form 6251 line 8). Calcula
 """
 from taxora.individual_payroll import WorkpaperError, cents, usd
 from taxora import unsupported_forms
+from taxora import provisional_2026 as provisional
 from taxora.capital_leaves_1040 import capital_leaves
 from taxora.form6252 import form6252
 from taxora.schedule_d_1040 import schedule_d
@@ -76,7 +81,10 @@ from taxora.schedule_3a_2026 import schedule_3a_2026
 from taxora.schedule_d_2026 import SCHEDULE_D_2026_REFUSAL, schedule_d_2026
 from taxora.form8889 import form8889, form8889_2026
 from taxora.schedule1_1040 import schedule1 as schedule1_figure
-from taxora.individual_schedules_2_3 import schedule2 as schedule2_total, schedule3 as schedule3_total
+from taxora.individual_schedules_2_3 import (
+    schedule2 as schedule2_total, schedule3 as schedule3_total,
+    S2_COMPUTED_2026, S3_COMPUTED_2026,
+)
 from taxora.individual_regular_tax import ordinary_tax, preferential_tax, qbi_workpaper
 from taxora.schedule_d_tax_worksheet import schedule_d_tax
 from taxora.form8995a import form8995a
@@ -101,6 +109,71 @@ OPTIONAL = ("7a",)
 FIGURED = ("8", "9", "10", "11a", "13a", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24",
            "27a", "28", "29", "31", "32", "33", "34", "37")
 OVERRIDABLE = ("13a", "16", "19", "27a", "28", "29")
+# 2026 Schedule 2 and 3 inputs the data path takes as reviewed leaf amounts from built 2026
+# calculators or directly from the printed 2026 form faces. Everything else printed on the
+# final 2026 forms is refused below with its reason. Computed lines (totals, AMT, Schedule SE,
+# Form 8889, Form 8863) are never accepted as inputs.
+# Owner direction 2026-12-25: lines that only need the missing final 2026 Form 1040 instructions use
+# the 2025 instructions as a provisional placeholder and are marked provisional_2026.
+S2_PROVISIONAL_INPUT_2026 = ("1y", "7", "8", "13a", "13b", "13g", "13h", "13i", "13j", "13k", "13l",
+                             "13m", "13n", "13o", "13z")
+S3_PROVISIONAL_INPUT_2026 = ("6z", "13b", "13z")
+S2_INPUT_2026 = ("4", "5", "6", "11", "13c", "13d", "16a", "16b", "17b", "17c", "18") + S2_PROVISIONAL_INPUT_2026
+S3_INPUT_2026 = ("2", "3", "4", "5a", "6b", "6c", "6g", "6h", "10") + S3_PROVISIONAL_INPUT_2026
+S2_WHY_2026 = {
+    "1a": "Form 8962 (premium tax credit) for 2026 is not built; the 2026 premium tax credit table is not pinned.",
+    "1b": "Form 8936 and Schedule A (Form 8936) for 2026 are not built.",
+    "1c": "Form 8936 and Schedule A (Form 8936) for 2026 are not built.",
+    "1d": "Form 4255 for 2026 is not built.",
+    "1e": "Form 4255 for 2026 is not built.",
+    "1f": "Form 4255 for 2026 is not built.",
+    "1y": "line 1y needs the final 2026 Form 1040 instructions, which are not posted.",
+    "7": "line 7 needs the final 2026 Form 1040 instructions.",
+    "8": "line 8 needs the final 2026 Form 1040 instructions.",
+    "9": "Form 8611 for 2026 is not built.",
+    "10": "Form 4255 for 2026 is not built.",
+    "12": "Form 965-A for 2026 is not built.",
+    "13a": "line 13a (recapture of other credits) needs the final 2026 Form 1040 instructions.",
+    "13b": "line 13b needs the final 2026 Form 1040 instructions.",
+    "13e": "Form 8853 for 2026 is not built.",
+    "13f": "Form 8853 for 2026 is not built.",
+    "13g": "line 13g needs the final 2026 Form 1040 instructions.",
+    "13h": "line 13h needs the final 2026 Form 1040 instructions.",
+    "13i": "line 13i needs the final 2026 Form 1040 instructions.",
+    "13j": "line 13j needs the final 2026 Form 1040 instructions.",
+    "13k": "line 13k needs the final 2026 Form 1040 instructions.",
+    "13l": "line 13l needs the final 2026 Form 1040 instructions.",
+    "13m": "line 13m needs the final 2026 Form 1040 instructions.",
+    "13n": "line 13n needs the final 2026 Form 1040 instructions.",
+    "13o": "line 13o needs the final 2026 Form 1040 instructions.",
+    "13z": "line 13z needs the final 2026 Form 1040 instructions.",
+    "17a": "Schedule H (Form 1040) for 2026 is not built.",
+    "19a": "Form 8621 for 2026 is not built.",
+    "19b": "Form 8621 for 2026 is not built.",
+}
+S3_WHY_2026 = {
+    "1": "Form 1116 for 2026 is not built.",
+    "5b": "reserved for future use on the 2026 form.",
+    "6a": "Form 3800 for 2026 is not built.",
+    "6d": "Schedule R (Form 1040) for 2026 is not built.",
+    "6e": "reserved for future use on the 2026 form.",
+    "6f": "Form 8936 for 2026 is not built.",
+    "6i": "Form 8834 is not built in this package.",
+    "6j": "Form 8911 for 2026 is not built.",
+    "6k": "Form 8912 is not built in this package.",
+    "6l": "Form 8978 for 2026 is not built.",
+    "6m": "Form 8936 for 2026 is not built.",
+    "6z": "line 6z needs the final 2026 Form 1040 instructions.",
+    "9": "Form 8962 (premium tax credit) for 2026 is not built; the 2026 premium tax credit table is not pinned.",
+    "11": "the 2026 excess social security and tier 1 RRTA tax calculation is not built.",
+    "12": "Form 4136 for 2026 is not built.",
+    "13a": "Form 2439 is not built in this package.",
+    "13b": "line 13b needs the final 2026 Form 1040 instructions.",
+    "13c": "Form 3800 Part III for 2026 is not built.",
+    "13d": "Form 965-A for 2026 is not built.",
+    "13e": "Form 1062 for 2026 is not built.",
+    "13z": "line 13z needs the final 2026 Form 1040 instructions.",
+}
 CARRYOVER_2026_NOTE = (
     "The 2026 loss above the Schedule D line 21 limit carries to 2027. The carryover worksheet that figures it is "
     "not built; it does not change this 2026 return."
@@ -126,19 +199,32 @@ def _keys(name, given, allowed):
     return dict(given or {})
 
 
+def _check_2026_schedule_input(schedule, given, allowed, totals, why):
+    for key in sorted(given):
+        if key in allowed:
+            continue
+        if key in totals:
+            raise FromDataError(f"Schedule {schedule} line {key} is a total figured here; leave it out.")
+        if key in why:
+            raise FromDataError(f"Schedule {schedule} line {key} for 2026 is not built: {why[key]}")
+        raise FromDataError(f"Unknown Schedule {schedule} line {key!r} for 2026.")
+
+
 def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None, schedule_a=None, schedule1=None,
                        schedule2=None, schedule3=None, capital=None, hsa=(), qbi=None, amt=None,
                        education=None, child_credits=None, eic=None, overrides=None, schedule_c=None,
                        schedule_se=None, schedule3a=None, tax_year=2025):
     _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
+    provisional_used = set()
     _need(type(itemized) is bool, "Say whether the return itemizes (itemized True or False).")
     _need(type(tax_year) is int and tax_year in (2024, 2025, 2026), "Tax year must be 2024, 2025 or 2026.")
     _need(schedule3a is None or tax_year == 2026, "Schedule 3-A is a 2026 schedule; leave schedule3a out.")
     sched_total, sched_line7 = None, None
     if schedule_a is not None:
-        _need(tax_year in (2024, 2025), f"The {tax_year} Schedule A workpaper is not built; for {tax_year} pass reviewed "
-              "line 7 and line 12e amounts (itemized=True with schedule_a_line7). The 2026 Schedule A form and "
-              "instructions are not pinned yet (see YEAR_2026_STATUS.md).")
+        _need(tax_year in (2024, 2025, 2026), f"The {tax_year} Schedule A workpaper is not built; for {tax_year} pass reviewed "
+              "line 7 and line 12e amounts (itemized=True with schedule_a_line7).")
+        if tax_year == 2026:
+            provisional_used.add("f1040sa")
         _need(type(schedule_a) is dict, "schedule_a must be a Schedule A workpaper result.")
         _need(itemized, "schedule_a can only be used when the return itemizes.")
         _need(schedule_a_line7 is None, "Give the Schedule A line 7 amount inside schedule_a; don't pass schedule_a_line7 too.")
@@ -334,7 +420,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
 
     # 2. Form 8889 for each HSA beneficiary.
     hsa = list(hsa or ())
-    s2_8889 = {"17c": 0, "17d": 0}
+    hsa_keys = ("13c", "13d") if tax_year == 2026 else ("17c", "17d")
+    s2_8889 = {hsa_keys[0]: 0, hsa_keys[1]: 0}
     if hsa:
         for k in ("8f", "13"):
             _need(k not in (part1 if k == "8f" else part2), f"Schedule 1 line {k} comes from Form 8889; "
@@ -343,13 +430,11 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         _need(all(type(h) is dict and "tax_year" not in h for h in hsa), "Each hsa entry is a mapping; the "
               "return supplies the tax year.")
         figured = [form8889_2026(**h) if tax_year == 2026 else form8889(**h, tax_year=tax_year) for h in hsa]
-        hsa_keys = ("13c", "13d") if tax_year == 2026 else ("17c", "17d")
         for f in figured:
             s1_8f += _c(f["schedule1"]["8f"])
             s1_13 += _c(f["schedule1"]["13"])
-            # s2_8889 is keyed the 2025 way; the 2026 result is renumbered to 13c and 13d below.
-            s2_8889["17c"] += _c(f["schedule2"][hsa_keys[0]])
-            s2_8889["17d"] += _c(f["schedule2"][hsa_keys[1]])
+            s2_8889[hsa_keys[0]] += _c(f["schedule2"][hsa_keys[0]])
+            s2_8889[hsa_keys[1]] += _c(f["schedule2"][hsa_keys[1]])
         part1["8f"], part2["13"] = usd(s1_8f), usd(s1_13)
         trace["form8889"] = figured
 
@@ -384,8 +469,10 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             line13a = _c(w["deduction"])
             trace["qbi"] = dict(w, form="8995")
         else:
-            _need(tax_year in (2024, 2025), f"Form 8995-A for {tax_year} is not built; only the simplified Form 8995 path "
+            _need(tax_year in (2024, 2025, 2026), f"Form 8995-A for {tax_year} is not built; only the simplified Form 8995 path "
                   "(taxable income at or under the year's Form 8995 threshold and no cooperative amounts) is supported.")
+            if tax_year == 2026:
+                provisional_used.add("f8995a")
             _need(trades, "Form 8995-A needs at least one trade or business.")
             w = form8995a(trades=trades, taxable_income=usd(before), filing_status=filing_status,
                           reit_ptp=q.get("reit_ptp", "0"),
@@ -424,11 +511,14 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     _need(schedule3 is None or type(schedule3) is dict, "schedule3 must be a mapping of line to amount.")
     s2_in = dict(schedule2 or {})
     s3_in = dict(schedule3 or {})
+    _need(all(type(k) is str for k in s2_in), "schedule2 line names must be text.")
+    _need(all(type(k) is str for k in s3_in), "schedule3 line names must be text.")
     _need("2" not in s2_in, "Schedule 2 line 2 is the AMT figured here; don't enter it.")
     if tax_year == 2026:
-        _need(not s2_in, "Schedule 2 entries for 2026 are not built; leave schedule2 empty for a 2026 return "
-              "(the AMT on line 2 is figured here).")
-        _need(not s3_in, "Schedule 3 entries for 2026 are not built; leave schedule3 empty for a 2026 return.")
+        _check_2026_schedule_input("2", s2_in, S2_INPUT_2026, S2_COMPUTED_2026, S2_WHY_2026)
+        _check_2026_schedule_input("3", s3_in, S3_INPUT_2026, S3_COMPUTED_2026, S3_WHY_2026)
+        if any(k in s2_in for k in S2_PROVISIONAL_INPUT_2026) or any(k in s3_in for k in S3_PROVISIONAL_INPUT_2026):
+            provisional_used.add("i1040gi")
     if se_tax is not None:
         _need("4" not in s2_in, "Schedule 2 line 4 comes from Schedule SE; don't enter it too.")
         s2_in["4"] = usd(se_tax)
@@ -523,13 +613,15 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         amt_line11 = _c(figured_amt["line11"])
         trace["form6251"] = figured_amt
 
-    # 7. Schedule 2.
-    for k in ("17c", "17d"):
+    # 7. Schedule 2. 2026 uses the final 2026 Schedule 2 layout (line 3 to Form 1040 line 17;
+    # line 21 to Form 1040 line 23). Forms 8889 and 8863 are figured here; other 2026 leaves
+    # accepted by S2_INPUT_2026 come from built 2026 calculators or the printed form face.
+    for k in hsa_keys:
         _need(not (hsa and k in s2_in), f"Schedule 2 line {k} comes from Form 8889; don't enter it too.")
     s2_leaves = dict(s2_in, **{"2": usd(amt_line11)})
     if hsa:
         s2_leaves.update({k: usd(v) for k, v in s2_8889.items()})
-    s2 = schedule2_total(s2_leaves, year=form_year)
+    s2 = schedule2_total(s2_leaves, year=2026 if tax_year == 2026 else form_year)
     line17 = _c(s2["3"])
     line18 = line16 + line17
 
@@ -585,7 +677,14 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     line27a = override("27a", line27a)
 
     # 10. Schedule 8812.
-    s3_check = schedule3_total(s3_leaves, year=form_year)
+    s3_check = schedule3_total(s3_leaves, year=2026 if tax_year == 2026 else form_year)
+    if tax_year == 2026:
+        # The 2026 Schedule 8812 Part II-B line 22 and Credit Limit Worksheet B line 8 add
+        # Schedule 2 line 16c and line 17c (f1040s8--2026.pdf page 2); the shared helper
+        # names those inputs by their 2025 Schedule 2 lines 5, 6 and 13.
+        s2_8812 = {"5": s2.get("16c", "0.00"), "6": "0.00", "13": s2.get("17c", "0.00")}
+    else:
+        s2_8812 = {"5": s2.get("5", "0.00"), "6": s2.get("6", "0.00"), "13": s2.get("13", "0.00")}
     line19 = line28 = 0
     if child_credits is not None:
         cc = _keys("child_credits", child_credits,
@@ -608,7 +707,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             wb15, wb = credit_limit_worksheet_b(
                 line12_8812=usd(line12), ctc_children=ctc, earned_income=earned,
                 ss_medicare_withheld=cc.get("ss_medicare_withheld", "0"), schedule1_line15=s1["lines"]["15"],
-                schedule2_5=s2.get("5", "0.00"), schedule2_6=s2.get("6", "0.00"), schedule2_13=s2.get("13", "0.00"),
+                schedule2_5=s2_8812["5"], schedule2_6=s2_8812["6"], schedule2_13=s2_8812["13"],
                 form1040_27a=usd(line27a), schedule3_11=s3_leaves.get("11", "0"), schedule3=b_lines,
                 additional_medicare_or_rrta=cc.get("additional_medicare_or_rrta", False))
         a_lines = {k: s3_leaves[k] for k in LIMIT_A_LINES if k in s3_leaves}
@@ -618,8 +717,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                              other_dependents=odc, line13=line13, earned_income=earned,
                              nontaxable_combat_pay=cc.get("nontaxable_combat_pay", "0"),
                              ss_medicare_withheld=cc.get("ss_medicare_withheld", "0"),
-                             schedule1_line15=s1["lines"]["15"], schedule2_5=s2.get("5", "0.00"),
-                             schedule2_6=s2.get("6", "0.00"), schedule2_13=s2.get("13", "0.00"),
+                             schedule1_line15=s1["lines"]["15"], schedule2_5=s2_8812["5"],
+                             schedule2_6=s2_8812["6"], schedule2_13=s2_8812["13"],
                              form1040_27a=usd(line27a), schedule3_11=s3_leaves.get("11", "0"),
                              additional_medicare_or_rrta=cc.get("additional_medicare_or_rrta", False),
                              tax_year=tax_year)
@@ -655,7 +754,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                            "a line 32b amount."}
         elif refundable:
             fpb = dict(schedule_3a_2026(line32a=form["32"], line31=form["31"], line24a=form["24"],
-                                        schedule2_line20="0", answers=schedule3a), required=True, figured=True)
+                                        schedule2_line20=s2.get("20", "0"), answers=schedule3a),
+                       required=True, figured=True)
             line32b = _c(fpb["form1040_line32b"])
             total = _c(form["33"]) - line32b
             form["32b"] = usd(line32b)
@@ -666,18 +766,15 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         else:
             _need(schedule3a is None, "schedule3a is only used with an amount on line 27a, 28, 29 or 30.")
     extra = {} if fpb is None else {"schedule3a": fpb}
-    if tax_year == 2026 and hsa:
-        s2 = dict(s2)
-        s2["13c"], s2["13d"] = usd(s2_8889["17c"]), usd(s2_8889["17d"])
-        s2["14"] = usd(s2_8889["17c"] + s2_8889["17d"])
-        for k in ("17c", "17d", "17z", "18"):
-            s2.pop(k, None)
-    return {**extra, "tax_year": tax_year,
+    out = {**extra, "tax_year": tax_year,
             "form1040": dict(sorted(form.items(), key=lambda kv: _order(kv[0]))),
             "schedule1": s1["lines"], "schedule2": s2, "schedule3": s3,
             "schedule_a_line16": usd(schedule_a_line16),
             "overrides": used_overrides, "trace": trace,
             "can_file": False}
+    if tax_year == 2026 and provisional_used:
+        out = provisional.mark(out, *sorted(provisional_used))
+    return out
 
 
 def _order(line):

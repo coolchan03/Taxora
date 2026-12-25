@@ -12,6 +12,7 @@ from decimal import Decimal
 from taxora._state_corporation_law import CAPTIONS, brackets, factor, finish, label, less_loss, start
 from taxora._state_lines import nonneg, whole
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 RATES = ((0, 0, "0"), (25000, 0, "0.02"), (49000, 480, "0.03"), (74000, 1230, "0.04"), (99000, 2230, "0.05"), (124000, 3480, "0.06"),
          (148000, 4920, "0.07"), (173000, 6670, "0.08"), (198000, 8670, "0.09"), (222000, 10830, "0.094"))
@@ -27,7 +28,7 @@ def compute_ak_corporate(*, federal_taxable_income="0", additions=0, subtraction
              ("sales", sales_in_state, sales_everywhere))
     entered = [nonneg(p, f"{name} everywhere", b) > 0 for name, _, b in pairs]
     if any(entered) and not all(entered):
-        raise ValueError(f"{p}: enter property, payroll and sales everywhere; a missing factor is not built.")
+        raise refuse('State AK Corporate', 'n/a', f"{p}: enter property, payroll and sales everywhere; a missing factor is not built.", f"{p}: enter property, payroll and sales everywhere; a missing factor is not built.")
     for name, a, b in pairs:
         s[name + "_factor"] = factor(p, a, b, name)
     s["apportionment_factor"] = (sum(s[name + "_factor"] for name, _, _ in pairs) / 3).quantize(Decimal("0.000001"))

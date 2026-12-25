@@ -16,6 +16,7 @@ tax_year=2026: f8396--2026.pdf (sha256 03a71f00...). Same lines 1-17; the line 4
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 CENT = Decimal("0.01")
@@ -24,27 +25,27 @@ CENT = Decimal("0.01")
 def _a(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Form 8396 {label} cannot be negative.")
+        raise refuse('Form 8396', 'n/a', f"Form 8396 {label} cannot be negative.", f"Form 8396 {label} cannot be negative.")
     return m
 
 
 def mortgage_interest_credit(*, interest_paid, credit_rate_percent, credit_limit_line8, carry_2022="0", carry_2023="0",
                              carry_2024="0", carry_2025="0", reissued_certificate=False, reviewed=False, tax_year=2025):
     if tax_year not in (2025, 2026):
-        raise ValueError("Form 8396 is built for 2025 and 2026.")
+        raise refuse('Form 8396', 'n/a', "Form 8396 is built for 2025 and 2026.", "Form 8396 is built for 2025 and 2026.")
     if (tax_year == 2025 and _a("carryforward", carry_2025)) or (tax_year == 2026 and _a("carryforward", carry_2022)):
-        raise ValueError("Form 8396 lines 4-6 take the three prior years' carryforwards only.")
+        raise refuse('Form 8396', '4', "Form 8396 lines 4-6 take the three prior years' carryforwards only.", "Form 8396 lines 4-6 take the three prior years' carryforwards only.")
     if tax_year == 2026:
         carry_2022, carry_2023, carry_2024 = carry_2023, carry_2024, carry_2025
     if not reviewed:
-        raise ValueError("Form 8396 input must be reviewed.")
+        raise refuse('Form 8396', 'n/a', "Form 8396 input must be reviewed.", "Form 8396 input must be reviewed.")
     if reissued_certificate:
-        raise ValueError("Form 8396 line 3 for a reissued certificate needs the instructions; not supported.")
+        raise refuse('Form 8396', '3', "Form 8396 line 3 for a reissued certificate needs the instructions; not supported.", "Form 8396 line 3 for a reissued certificate needs the instructions; not supported.")
     rate = Decimal(str(credit_rate_percent))
     if rate < 0 or rate > 100:
-        raise ValueError("Form 8396 line 2 rate must be between 0 and 100.")
+        raise refuse('Form 8396', '2', "Form 8396 line 2 rate must be between 0 and 100.", "Form 8396 line 2 rate must be between 0 and 100.")
     if rate > 20:
-        raise ValueError("Form 8396 line 3 for a rate above 20% needs the instructions; not supported.")
+        raise refuse('Form 8396', '3', "Form 8396 line 3 for a rate above 20% needs the instructions; not supported.", "Form 8396 line 3 for a rate above 20% needs the instructions; not supported.")
     l1 = _a("line 1", interest_paid)
     l3 = (l1 * rate / Decimal(100)).quantize(CENT, rounding=ROUND_HALF_UP)
     l4, l5, l6 = _a("line 4", carry_2022), _a("line 5", carry_2023), _a("line 6", carry_2024)

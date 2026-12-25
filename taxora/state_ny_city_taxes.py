@@ -17,6 +17,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from taxora._state_lines import form_lines, ZERO, count, gate_inputs, nonneg, ratio, signed, status, whole
 from taxora.release_scope import require_state_package
 from taxora.state_ny_it201 import STATUSES, _CITY, _STANDARD, _exact, _group, city_household_credit
+from .diagnostics import refuse
 
 _INCOME = tuple(str(i) for i in range(1, 16))
 _ENTRY = _INCOME + ("17", "19")
@@ -26,7 +27,7 @@ def _column(prefix, title, amounts, suffix):
     amounts = dict(amounts or {})
     unknown = set(map(str, amounts)) - set(_ENTRY)
     if unknown:
-        raise ValueError(f"{prefix} {title} has no line {sorted(unknown)[0]}; enter lines 1-15, 17 and 19.")
+        raise refuse('State NY City Taxes', '1', f"{prefix} {title} has no line {sorted(unknown)[0]}; enter lines 1-15, 17 and 19.", f"{prefix} {title} has no line {sorted(unknown)[0]}; enter lines 1-15, 17 and 19.")
     out = {k + suffix: signed(amounts.get(k, "0")) for k in _ENTRY}
     out["16" + suffix] = sum((out[k + suffix] for k in _INCOME), ZERO)
     out["18" + suffix] = out["16" + suffix] - out["17" + suffix]
@@ -61,16 +62,16 @@ def compute_it3601(*, filing_status, all_sources, nyc_resident_period=None, yonk
     gate_inputs(p, reviewed, False)
     status(p, filing_status, STATUSES)
     if claimed_dependent and filing_status in ("mfj", "widowed"):
-        raise ValueError(f"{p} a claimed filer on a joint return is not supported.")
+        raise refuse('State NY City Taxes', 'n/a', f"{p} a claimed filer on a joint return is not supported.", f"{p} a claimed filer on a joint return is not supported.")
     if not nyc_resident_period and not yonkers_resident_period:
-        raise ValueError(f"{p} needs a New York City or a Yonkers resident-period column.")
+        raise refuse('State NY City Taxes', 'n/a', f"{p} needs a New York City or a Yonkers resident-period column.", f"{p} needs a New York City or a Yonkers resident-period column.")
     n = lambda label, v: nonneg(p, "line " + label, v)
     deps = count(p, "line 41", dependents)
     l = _column(p, "column A", all_sources, "")
     if nyc_resident_period:
         months = count(p, "line 39", nyc_months, 12)
         if not months:
-            raise ValueError(f"{p} line 39 must be 1 to 12 full months.")
+            raise refuse('State NY City Taxes', '39', f"{p} line 39 must be 1 to 12 full months.", f"{p} line 39 must be 1 to 12 full months.")
         l.update(_column(p, "column B", nyc_resident_period, "b"))
         l["39"] = Decimal(months)
         l["40"] = whole(Decimal(1000 * months) / 12)
@@ -123,7 +124,8 @@ def work_days(prefix, *, total_days, nonworking_days, days_worked_outside, days_
     outside, home = count(prefix, "days outside", days_worked_outside, 366), count(prefix, "days at home", days_at_home, 366)
     worked = total - off
     if worked <= 0 or outside > worked or home > outside:
-        raise ValueError(f"{prefix} the day counts do not agree: nonworking days must leave days worked, days outside "
+        raise refuse('State NY City Taxes', 'n/a', f"{prefix} the day counts do not agree: nonworking days must leave days worked, days outside "
+                         "cannot exceed days worked, and days at home cannot exceed days outside.", f"{prefix} the day counts do not agree: nonworking days must leave days worked, days outside "
                          "cannot exceed days worked, and days at home cannot exceed days outside.")
     inside = worked - (outside - home)
     share = (Decimal(inside) / worked).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
@@ -142,7 +144,7 @@ def compute_y203(*, wages="0", net_earnings="0", start_up_ny_wages="0", nonresid
     n = lambda label, v: nonneg(p, "line " + label, v)
     months = count(p, "months of nonresidence", nonresident_months, 12)
     if not months:
-        raise ValueError(f"{p} needs 1 to 12 months of Yonkers nonresidence.")
+        raise refuse('State NY City Taxes', 'n/a', f"{p} needs 1 to 12 months of Yonkers nonresidence.", f"{p} needs 1 to 12 months of Yonkers nonresidence.")
     l = {"1": n("1", wages)}
     if total_days is not None:
         d = work_days(p + " Schedule A", total_days=total_days, nonworking_days=nonworking_days,
@@ -159,12 +161,12 @@ def compute_y203(*, wages="0", net_earnings="0", start_up_ny_wages="0", nonresid
                                                  ("28", "gross income", gross_income_total, gross_income_yonkers)):
             total, part = n(line + " " + name, whole_amount), n(line + " " + name, inside)
             if part > total:
-                raise ValueError(f"{p} line {line}: the Yonkers amount cannot exceed the total.")
+                raise refuse('State NY City Taxes', 'see message', f"{p} line {line}: the Yonkers amount cannot exceed the total.", f"{p} line {line}: the Yonkers amount cannot exceed the total.")
             if total:
                 l[line] = ratio(part, total) * 100
                 percents.append(l[line])
         if not percents:
-            raise ValueError(f"{p} Schedule C needs at least one factor.")
+            raise refuse('State NY City Taxes', 'n/a', f"{p} Schedule C needs at least one factor.", f"{p} Schedule C needs at least one factor.")
         l["29"] = sum(percents, ZERO)
         l["30"] = (l["29"] / len(percents)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         l["31"] = max(ZERO, signed(net_earnings_to_allocate))
@@ -173,7 +175,7 @@ def compute_y203(*, wages="0", net_earnings="0", start_up_ny_wages="0", nonresid
     l["3"] = l["1"] + l["2"]
     l["3a"] = n("3a", start_up_ny_wages)
     if l["3a"] > l["3"]:
-        raise ValueError(f"{p} line 3a cannot exceed line 3.")
+        raise refuse('State NY City Taxes', '3a', f"{p} line 3a cannot exceed line 3.", f"{p} line 3a cannot exceed line 3.")
     l["3b"] = l["3"] - l["3a"]
     year = next((e for top, e in ((10000, 3000), (20000, 2000), (30000, 1000)) if l["3b"] <= top), 0)
     l["4"] = whole(Decimal(year * months) / 12)

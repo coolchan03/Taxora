@@ -28,6 +28,7 @@ cent left over so each box adds up to the class total distributed.
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from .diagnostics import refuse
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
@@ -42,12 +43,12 @@ SUBSETS = (("2b", "qualified_dividends", "ordinary_dividends"),
 
 def _amt(label, value):
     if value is None:
-        raise ValueError(f"Missing Schedule K-1 (Form 1041) entry: {label}.")
+        raise refuse('Form 1041', 'n/a', f"Missing Schedule K-1 (Form 1041) entry: {label}.", f"Missing Schedule K-1 (Form 1041) entry: {label}.")
     if isinstance(value, Decimal):
         value = str(value)
     amount = money(value)
     if amount < 0:
-        raise ValueError(f"Schedule K-1 (Form 1041) {label} can't be negative.")
+        raise refuse('Form 1041', 'n/a', f"Schedule K-1 (Form 1041) {label} can't be negative.", f"Schedule K-1 (Form 1041) {label} can't be negative.")
     return amount
 
 
@@ -75,27 +76,29 @@ def beneficiary_shares(*, schedule_b_result, classes, beneficiaries,
     known = {n for _, n in CLASSES} | {n for _, n, _ in SUBSETS}
     extra = set(classes) - known
     if extra:
-        raise ValueError(f"Unknown DNI classes: {sorted(extra)}.")
+        raise refuse('Form 1041', 'n/a', f"Unknown DNI classes: {sorted(extra)}.", f"Unknown DNI classes: {sorted(extra)}.")
     amounts = {name: _amt(f"DNI class {name}", classes.get(name, "0")) for name in known}
     for box, sub, parent in SUBSETS:
         if amounts[sub] > amounts[parent]:
-            raise ValueError(f"Box {box} ({sub}) can't be more than {parent}.")
+            raise refuse('Form 1041', 'n/a', f"Box {box} ({sub}) can't be more than {parent}.", f"Box {box} ({sub}) can't be more than {parent}.")
     dni = schedule_b_result["7"]
     if sum((amounts[n] for _, n in CLASSES), ZERO) != dni:
-        raise ValueError("DNI classes must add up to Schedule B line 7.")
+        raise refuse('Form 1041', '7', "DNI classes must add up to Schedule B line 7.", "DNI classes must add up to Schedule B line 7.")
     if not beneficiaries:
-        raise ValueError("At least one beneficiary is needed for Schedule K-1.")
+        raise refuse('Form 1041', 'n/a', "At least one beneficiary is needed for Schedule K-1.", "At least one beneficiary is needed for Schedule K-1.")
     t1 = [_amt(f"{b.get('name')} income required currently", b.get("required_current"))
           for b in beneficiaries]
     t2 = [_amt(f"{b.get('name')} other amounts", b.get("other_amounts")) for b in beneficiaries]
     if sum(t1, ZERO) + sum(t2, ZERO) != schedule_b_result["11"]:
-        raise ValueError("Beneficiary distributions must add up to Schedule B line 11.")
+        raise refuse('Form 1041', '11', "Beneficiary distributions must add up to Schedule B line 11.", "Beneficiary distributions must add up to Schedule B line 11.")
 
     total1, total2 = sum(t1, ZERO), sum(t2, ZERO)
     if charity and total1 > dni:
         # Tier 1 is limited by DNI figured without the charitable deduction (section
         # 662(a)(1)), which then differs from the DNI the classes add up to; not built.
-        raise ValueError("Income required currently is more than DNI and the trust has a "
+        raise refuse('Form 1041', 'n/a', "Income required currently is more than DNI and the trust has a "
+                         "charitable deduction: the tier 1 limit (DNI figured without the "
+                         "charitable deduction) isn't built; refused.", "Income required currently is more than DNI and the trust has a "
                          "charitable deduction: the tier 1 limit (DNI figured without the "
                          "charitable deduction) isn't built; refused.")
     inc1 = t1 if total1 <= dni else [dni * a / total1 for a in t1]
@@ -106,7 +109,8 @@ def beneficiary_shares(*, schedule_b_result, classes, beneficiaries,
 
     taxable_exact = (dni - amounts["tax_exempt"]) * included / dni if dni else ZERO
     if abs(taxable_exact - schedule_b_result["15"]) > CENT:
-        raise ValueError(f"K-1 taxable total {_round(taxable_exact)} doesn't match Schedule B "
+        raise refuse('Form 1041', '15', f"K-1 taxable total {_round(taxable_exact)} doesn't match Schedule B "
+                         f"line 15 {schedule_b_result['15']}; check Schedule B line 12.", f"K-1 taxable total {_round(taxable_exact)} doesn't match Schedule B "
                          f"line 15 {schedule_b_result['15']}; check Schedule B line 12.")
 
     out = [{"name": b.get("name"), "tier1": _round(i1), "tier2": _round(i2)}
@@ -135,7 +139,8 @@ def beneficiary_shares(*, schedule_b_result, classes, beneficiaries,
         line11 = _amt("Schedule G line 11", schedule_g_line11 if schedule_g_line11 is not None
                       else "0")
         if sum(amounts13, ZERO) != line11:
-            raise ValueError("Box 13 code A amounts must add up to Schedule G line 11 "
+            raise refuse('Form 1041', '11', "Box 13 code A amounts must add up to Schedule G line 11 "
+                             "(Form 1041-T).", "Box 13 code A amounts must add up to Schedule G line 11 "
                              "(Form 1041-T).")
         for k1, a in zip(out, amounts13):
             k1["13A"] = a

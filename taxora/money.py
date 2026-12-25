@@ -2,6 +2,7 @@
 from decimal import (Decimal, Context, ROUND_HALF_UP, localcontext,
                      InvalidOperation, DivisionByZero, Overflow)
 import re
+from .diagnostics import refuse
 
 _PATTERN = re.compile(r"-?(?:0|[1-9][0-9]{0,14})(?:\.[0-9]{1,2})?\Z")
 CENT = Decimal("0.01")
@@ -16,7 +17,7 @@ def money(value):
     if type(value) is int:
         value = str(value)
     if not isinstance(value, str) or not _PATTERN.fullmatch(value):
-        raise ValueError("Use a finite decimal string with at most two cents digits.")
+        raise refuse('Money', 'n/a', "Use a finite decimal string with at most two cents digits.", "Use a finite decimal string with at most two cents digits.")
     with localcontext(arithmetic_context()):
         result = Decimal(value).quantize(CENT, rounding=ROUND_HALF_UP)
         return abs(result) if result == 0 else result
@@ -35,5 +36,5 @@ def rate(value):
     explicit income-tax operation contract require a separately specified rule.
     """
     if not isinstance(value, str) or not _RATE_PATTERN.fullmatch(value):
-        raise ValueError("Rate must be an exact decimal string from 0 to 1 with at most 12 fractional digits.")
+        raise refuse('Money', 'n/a', "Rate must be an exact decimal string from 0 to 1 with at most 12 fractional digits.", "Rate must be an exact decimal string from 0 to 1 with at most 12 fractional digits.")
     return Decimal(value)

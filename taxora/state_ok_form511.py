@@ -21,6 +21,7 @@ from pathlib import Path
 
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 STANDARD = {"single": 6350, "mfs": 6350, "hoh": 9350, "mfj": 12700, "qss": 12700}
 _SINGLE = ("single", "mfs")
@@ -30,7 +31,7 @@ _TABLE = Path(__file__).resolve().parent.parent / "data" / "ok-2025-tax-table.js
 def _whole(label, value):
     amount = value if isinstance(value, Decimal) else money(value)
     if amount != amount.to_integral_value():
-        raise ValueError(f"Oklahoma Form 511 {label} must be in whole dollars (the form rounds to the nearest dollar).")
+        raise refuse('State OK Form511', 'n/a', f"Oklahoma Form 511 {label} must be in whole dollars (the form rounds to the nearest dollar).", f"Oklahoma Form 511 {label} must be in whole dollars (the form rounds to the nearest dollar).")
     return amount
 
 
@@ -38,7 +39,7 @@ def tax_2025(filing_status, taxable_income):
     """Form 511 line 14a tax on line 13 taxable income."""
     require_state_package("OK")
     if filing_status not in STANDARD:
-        raise ValueError("Oklahoma Form 511 filing status must be single, mfs, mfj, hoh or qss.")
+        raise refuse('State OK Form511', 'n/a', "Oklahoma Form 511 filing status must be single, mfs, mfj, hoh or qss.", "Oklahoma Form 511 filing status must be single, mfs, mfj, hoh or qss.")
     ti = _whole("line 13", taxable_income)
     if ti <= 0:
         return Decimal(0)
@@ -56,17 +57,17 @@ def compute_511_tax(*, filing_status, line9_income, exemptions, line4_out_of_sta
     """Form 511 lines 9-14a for a resident using the standard deduction."""
     require_state_package("OK")
     if not reviewed:
-        raise ValueError("Oklahoma Form 511 input must be reviewed.")
+        raise refuse('State OK Form511', 'n/a', "Oklahoma Form 511 input must be reviewed.", "Oklahoma Form 511 input must be reviewed.")
     if filing_status not in STANDARD:
-        raise ValueError("Oklahoma Form 511 filing status must be single, mfs, mfj, hoh or qss.")
+        raise refuse('State OK Form511', 'n/a', "Oklahoma Form 511 filing status must be single, mfs, mfj, hoh or qss.", "Oklahoma Form 511 filing status must be single, mfs, mfj, hoh or qss.")
     if itemized:
-        raise ValueError("Oklahoma Form 511 line 10 itemized deductions (Schedule 511-D) are not built.")
+        raise refuse('State OK Form511', '10', "Oklahoma Form 511 line 10 itemized deductions (Schedule 511-D) are not built.", "Oklahoma Form 511 line 10 itemized deductions (Schedule 511-D) are not built.")
     if money(line4_out_of_state_income) != 0:
-        raise ValueError("Oklahoma Form 511 line 4 out-of-state income requires Schedule 511-E, which is not built.")
+        raise refuse('State OK Form511', '4', "Oklahoma Form 511 line 4 out-of-state income requires Schedule 511-E, which is not built.", "Oklahoma Form 511 line 4 out-of-state income requires Schedule 511-E, which is not built.")
     if farm_income_averaging:
-        raise ValueError("Oklahoma Form 511 line 14a farm income averaging (Form 573) is not built.")
+        raise refuse('State OK Form511', '14a', "Oklahoma Form 511 line 14a farm income averaging (Form 573) is not built.", "Oklahoma Form 511 line 14a farm income averaging (Form 573) is not built.")
     if not isinstance(exemptions, int) or isinstance(exemptions, bool) or exemptions < 0:
-        raise ValueError("Oklahoma Form 511 line 11 exemptions must be a whole number, zero or more.")
+        raise refuse('State OK Form511', '11', "Oklahoma Form 511 line 11 exemptions must be a whole number, zero or more.", "Oklahoma Form 511 line 11 exemptions must be a whole number, zero or more.")
     line9 = _whole("line 9", line9_income)
     line10 = Decimal(STANDARD[filing_status])
     line11 = Decimal(exemptions * 1000)

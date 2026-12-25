@@ -23,6 +23,7 @@ from decimal import Decimal, localcontext
 
 from taxora.money import money, arithmetic_context
 from taxora.source_registry import require_verified
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 
@@ -36,7 +37,7 @@ def _schedule_a(rows) -> dict:
         if type(r) is not dict or not {"c", "d", "f", "g"}.issubset(r) or set(r) - {
             "c", "d", "f", "g", "h_additional", "basis_reduction", "name", "ein"
         }:
-            raise ValueError("Schedule A row requires only c, d, f, g and optional reviewed exception adjustments.")
+            raise refuse('Business Interest 8990 Schedules', 'n/a', "Schedule A row requires only c, d, f, g and optional reviewed exception adjustments.", "Schedule A row requires only c, d, f, g and optional reviewed exception adjustments.")
         c = money(str(r["c"]))
         d = money(str(r["d"]))
         f = money(str(r["f"]))
@@ -44,13 +45,13 @@ def _schedule_a(rows) -> dict:
         h_additional = money(str(r.get("h_additional", "0.00")))
         basis_reduction = money(str(r.get("basis_reduction", "0.00")))
         if min(c, d, f, g, h_additional, basis_reduction) < ZERO:
-            raise ValueError("Schedule A amounts cannot be negative.")
+            raise refuse('Business Interest 8990 Schedules', 'n/a', "Schedule A amounts cannot be negative.", "Schedule A amounts cannot be negative.")
         if any(k in r for k in identity_fields):
             if any(not isinstance(r.get(k), str) or not r[k].strip() for k in identity_fields):
-                raise ValueError("Schedule A partnership name and EIN must both be provided when identifying a row.")
+                raise refuse('Business Interest 8990 Schedules', 'n/a', "Schedule A partnership name and EIN must both be provided when identifying a row.", "Schedule A partnership name and EIN must both be provided when identifying a row.")
             identity = (r["name"].strip().casefold(), r["ein"].strip())
             if identity in seen:
-                raise ValueError("Schedule A partnership rows must have unique name and EIN pairs.")
+                raise refuse('Business Interest 8990 Schedules', 'n/a', "Schedule A partnership rows must have unique name and EIN pairs.", "Schedule A partnership rows must have unique name and EIN pairs.")
             seen.add(identity)
         e = c + d
         # Instructions p. 12: h is lesser of total e or current f+g, plus specified exceptions.
@@ -70,7 +71,7 @@ def schedule_a(rows) -> dict:
     require_verified("f8990", 2025)
     require_verified("i8990", 2025)
     if type(rows) is not list:
-        raise ValueError("Schedule A rows must be a list.")
+        raise refuse('Business Interest 8990 Schedules', 'n/a', "Schedule A rows must be a list.", "Schedule A rows must be a list.")
     with localcontext(arithmetic_context()):
         return _schedule_a(rows)
 
@@ -80,11 +81,11 @@ def _schedule_b(rows) -> dict:
     total_c = total_d = ZERO
     for r in rows:
         if type(r) is not dict or set(r) != {"c", "d"}:
-            raise ValueError("Schedule B row requires only columns c and d.")
+            raise refuse('Business Interest 8990 Schedules', 'n/a', "Schedule B row requires only columns c and d.", "Schedule B row requires only columns c and d.")
         c = money(str(r["c"]))
         d = money(str(r["d"]))
         if min(c, d) < ZERO:
-            raise ValueError("Schedule B amounts cannot be negative.")
+            raise refuse('Business Interest 8990 Schedules', 'n/a', "Schedule B amounts cannot be negative.", "Schedule B amounts cannot be negative.")
         out_rows.append({"c": c, "d": d})
         total_c += c
         total_d += d
@@ -95,7 +96,7 @@ def schedule_b(rows) -> dict:
     require_verified("f8990", 2025)
     require_verified("i8990", 2025)
     if type(rows) is not list:
-        raise ValueError("Schedule B rows must be a list.")
+        raise refuse('Business Interest 8990 Schedules', 'n/a', "Schedule B rows must be a list.", "Schedule B rows must be a list.")
     with localcontext(arithmetic_context()):
         return _schedule_b(rows)
 
@@ -106,7 +107,7 @@ def part3_s_corp(*, line1, line2, line3, line4, line5, line22, line25, line26) -
     with localcontext(arithmetic_context()):
         l1, l2, l3, l4, l5, l22, l25, l26 = (money(str(v)) for v in (line1, line2, line3, line4, line5, line22, line25, line26))
         if min(l1, l2, l3, l4, l5, l22, l25, l26) < ZERO:
-            raise ValueError("Form 8990 pass-through and limitation lines cannot be negative.")
+            raise refuse('Business Interest 8990 Schedules', 'n/a', "Form 8990 pass-through and limitation lines cannot be negative.", "Form 8990 pass-through and limitation lines cannot be negative.")
         l38 = max(l5 - (l4 + l25), ZERO)
         l39 = max(l26 - l38, ZERO)
         # Printed Form 8990 calls for a decimal ratio and gives no 4-place

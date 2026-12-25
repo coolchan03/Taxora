@@ -19,6 +19,7 @@ from decimal import Decimal
 
 from taxora.form990ez_part1 import part1, part2_balance
 from taxora.money import money
+from .diagnostics import refuse
 
 FORM = "Form 990-EZ"
 ZERO = Decimal("0.00")
@@ -29,10 +30,10 @@ PROGRAM_LINES = ("28a", "29a", "30a", "31a")
 
 def _amt(label, value):
     if value is None:
-        raise ValueError(f"Missing {FORM} {label}; enter 0 if none.")
+        raise refuse(FORM, 'n/a', f"Missing {FORM} {label}; enter 0 if none.", f"Missing {FORM} {label}; enter 0 if none.")
     v = money(str(value))
     if v < 0:
-        raise ValueError(f"{FORM} {label} can't be negative.")
+        raise refuse(FORM, 'n/a', f"{FORM} {label} can't be negative.", f"{FORM} {label} can't be negative.")
     return v
 
 
@@ -42,27 +43,30 @@ def form990ez(*, part1_inputs, beginning, end, program_expenses=None):
     program_expenses: Part III lines 28a, 29a, 30a, 31a."""
     p1_in = dict(part1_inputs or {})
     if "19" in p1_in:
-        raise ValueError("Part I line 19 comes from Part II line 27, column (A); don't enter it.")
+        raise refuse(FORM, '19', "Part I line 19 comes from Part II line 27, column (A); don't enter it.", "Part I line 19 comes from Part II line 27, column (A); don't enter it.")
     col_a = part2_balance(beginning)
     col_b = part2_balance(end)
     p1_in["19"] = col_a["27"]
     p1 = part1(p1_in)
     if col_b["27"] != p1["21"]:
-        raise ValueError(f"{FORM} Part II line 27, column (B) {col_b['27']} must agree with "
+        raise refuse(FORM, '27', f"{FORM} Part II line 27, column (B) {col_b['27']} must agree with "
+                         f"Part I line 21 {p1['21']}.", f"{FORM} Part II line 27, column (B) {col_b['27']} must agree with "
                          f"Part I line 21 {p1['21']}.")
     receipts = (p1["9"] + _amt("line 5b", p1_in.get("5b")) + _amt("line 6c", p1_in.get("6c"))
                 + _amt("line 7b", p1_in.get("7b")))
     if receipts >= RECEIPTS_LIMIT or col_b["25"] >= ASSETS_LIMIT:
-        raise ValueError(f"Gross receipts {receipts} or total assets {col_b['25']} are at or "
+        raise refuse(FORM, 'n/a', f"Gross receipts {receipts} or total assets {col_b['25']} are at or "
+                         "over the Form 990-EZ limits ($200,000 / $500,000); file Form 990.", f"Gross receipts {receipts} or total assets {col_b['25']} are at or "
                          "over the Form 990-EZ limits ($200,000 / $500,000); file Form 990.")
     prog = dict(program_expenses or {})
     extra = set(prog) - set(PROGRAM_LINES)
     if extra:
-        raise ValueError(f"Unknown {FORM} Part III lines: {sorted(extra)}.")
+        raise refuse(FORM, 'n/a', f"Unknown {FORM} Part III lines: {sorted(extra)}.", f"Unknown {FORM} Part III lines: {sorted(extra)}.")
     p3 = {k: _amt(f"Part III line {k}", prog.get(k, "0")) for k in PROGRAM_LINES}
     p3["32"] = sum((p3[k] for k in PROGRAM_LINES), ZERO)
     if p3["32"] > p1["17"]:
-        raise ValueError(f"{FORM} Part III line 32 {p3['32']} can't be more than Part I line 17 "
+        raise refuse(FORM, '32', f"{FORM} Part III line 32 {p3['32']} can't be more than Part I line 17 "
+                         f"total expenses {p1['17']}.", f"{FORM} Part III line 32 {p3['32']} can't be more than Part I line 17 "
                          f"total expenses {p1['17']}.")
     return {"L": receipts, "part1": dict(p1, **{"19": col_a["27"]}),
             "part2": {"A": dict(col_a), "B": dict(col_b)}, "part3": p3}

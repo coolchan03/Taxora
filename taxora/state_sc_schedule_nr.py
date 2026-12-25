@@ -19,6 +19,7 @@ from taxora._state_lines import ZERO, form_lines, nonneg, ratio, signed, status,
 from taxora.entry_state_tables import record
 from taxora.release_scope import require_state_package
 from taxora.state_sc_sc1040_worksheets import dependent_deductions, retirement_and_age_deductions
+from .diagnostics import refuse
 
 _P = "South Carolina Schedule NR"
 RESIDENCY = ("nonresident", "part-year")
@@ -51,17 +52,17 @@ ENTRY_CAPTIONS = {
 def _column(value, c, allowed, s):
     for line, v in value.items():
         if line not in allowed:
-            raise ValueError(f"{_P} column {c.upper()} has no typed line {line}.")
+            raise refuse('State SC Schedule Nr', 'see message', f"{_P} column {c.upper()} has no typed line {line}.", f"{_P} column {c.upper()} has no typed line {line}.")
         s[line + c] = signed(v) if line in _LOSS else nonneg(_P, f"line {line}{c}", v)
     s["16" + c] = sum((s.get(f"{i}{c}", ZERO) for i in range(1, 16)), ZERO)
 
 
 def _share(which, amounts):
     if not amounts:
-        raise ValueError(f"{_P}: enter the South Carolina and total amounts for {which}.")
+        raise refuse('State SC Schedule Nr', 'n/a', f"{_P}: enter the South Carolina and total amounts for {which}.", f"{_P}: enter the South Carolina and total amounts for {which}.")
     ours, all_ = (nonneg(_P, which, amounts.get(k) or "0") for k in ("south_carolina", "federal"))
     if ours > all_:
-        raise ValueError(f"{_P}: South Carolina {which} cannot be more than the total.")
+        raise refuse('State SC Schedule Nr', 'n/a', f"{_P}: South Carolina {which} cannot be more than the total.", f"{_P}: South Carolina {which} cannot be more than the total.")
     return ours / all_ if all_ else ZERO
 
 
@@ -70,15 +71,15 @@ def compute_sc1040_nr(*, filing_status, residency, federal, south_carolina, dedu
                       active_trade=None, consumer_protection="0", other_subtractions="0", state_tax=None, other_expenses="0", reviewed=False, **rest):
     require_state_package("SC")
     if not reviewed:
-        raise ValueError(f"{_P} input must be reviewed.")
+        raise refuse('State SC Schedule Nr', 'n/a', f"{_P} input must be reviewed.", f"{_P} input must be reviewed.")
     status(_P, filing_status, sc.STATUSES)
     status(f"{_P} residency:", residency, RESIDENCY)
     n = lambda label, v: nonneg(_P, "line " + label, v)
     if residency == "nonresident":
         if retirement or surviving_spouse or str(dependents_under_6 or "0") != "0":
-            raise ValueError(f"{_P} lines 35-37 need South Carolina residence for part of the year.")
+            raise refuse('State SC Schedule Nr', '35', f"{_P} lines 35-37 need South Carolina residence for part of the year.", f"{_P} lines 35-37 need South Carolina residence for part of the year.")
         if rest.get("other_states"):
-            raise ValueError(f"{_P}: a nonresident cannot claim the credit for tax paid to another state.")
+            raise refuse('State SC Schedule Nr', 'n/a', f"{_P}: a nonresident cannot claim the credit for tax paid to another state.", f"{_P}: a nonresident cannot claim the credit for tax paid to another state.")
     s = {}
     _column(federal, "a", [b.name for b in ENTRY_TABLES["federal"].boxes], s)
     _column(south_carolina, "b", [b.name for b in ENTRY_TABLES["south_carolina"].boxes], s)
@@ -90,7 +91,7 @@ def compute_sc1040_nr(*, filing_status, residency, federal, south_carolina, dedu
                 s[line + "b"] = whole(s[line + "a"] * share())
     for i in range(17, 29):
         if s.get(f"{i}b", ZERO) > s.get(f"{i}a", ZERO):
-            raise ValueError(f"{_P} line {i}: the South Carolina adjustment cannot be more than the federal one.")
+            raise refuse('State SC Schedule Nr', 'see message', f"{_P} line {i}: the South Carolina adjustment cannot be more than the federal one.", f"{_P} line {i}: the South Carolina adjustment cannot be more than the federal one.")
     for c in "ab":
         s["30" + c] = sum((s.get(f"{i}{c}", ZERO) for i in range(17, 29)), ZERO)
         s["31" + c] = s["16" + c] - s["30" + c]
@@ -106,7 +107,7 @@ def compute_sc1040_nr(*, filing_status, residency, federal, south_carolina, dedu
     s["38"], s["39"] = n("38", future_scholar), max(ZERO, trade.get("5", ZERO)) if trade else ZERO
     s["40"], s["41"] = n("40", consumer_protection), n("41", other_subtractions)
     if s["40"] > (1000 if filing_status == "mfj" or s["33"] else 300):
-        raise ValueError(f"{_P} line 40 is limited to $300, or $1,000 for a joint return or one with dependents.")
+        raise refuse('State SC Schedule Nr', '40', f"{_P} line 40 is limited to $300, or $1,000 for a joint return or one with dependents.", f"{_P} line 40 is limited to $300, or $1,000 for a joint return or one with dependents.")
     s["42"] = sum((v for k, v in s.items() if k[:2] in ("33", "34", "35", "36", "37", "38", "39", "40", "41")), ZERO)
     s["43"] = s["32"] - s["42"]
     s["44"] = s["31b"] + s["43"]

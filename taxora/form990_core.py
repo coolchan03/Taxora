@@ -17,6 +17,7 @@ unreviewed input set, and a balance sheet that doesn't balance.
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 ASSET_LINES = ("1", "2", "3", "4", "5", "6", "7", "8", "9", "10a", "10b", "11", "12", "13", "14", "15")
@@ -28,10 +29,10 @@ SIGNED_XI = ("5", "6", "7", "8", "9")
 
 def _amt(label, value, *, signed=False):
     if value is None:
-        raise ValueError(f"Missing Form 990 entry: {label}.")
+        raise refuse('Form 990', 'n/a', f"Missing Form 990 entry: {label}.", f"Missing Form 990 entry: {label}.")
     amount = money(value if isinstance(value, str) else str(value))
     if not signed and amount < 0:
-        raise ValueError(f"Form 990 {label} can't be negative.")
+        raise refuse('Form 990', 'n/a', f"Form 990 {label} can't be negative.", f"Form 990 {label} can't be negative.")
     return amount
 
 
@@ -48,16 +49,16 @@ def part1_summary(*, part8_line12, part9_line25, part8_lines, part9_lines_13_17,
     """
     lines = {k: _amt(f"Part I line {k}", v) for k, v in part8_lines.items()}
     if set(lines) != {"8", "9", "10", "11"}:
-        raise ValueError("Part I lines 8-11 are required.")
+        raise refuse('Form 990', '8', "Part I lines 8-11 are required.", "Part I lines 8-11 are required.")
     l12 = _sum(lines.values())
     if _amt("Part VIII line 12", part8_line12) != l12:
-        raise ValueError("Part I line 12 must equal Part VIII, column (A), line 12.")
+        raise refuse('Form 990', '12', "Part I line 12 must equal Part VIII, column (A), line 12.", "Part I line 12 must equal Part VIII, column (A), line 12.")
     exp = {k: _amt(f"Part I line {k}", v) for k, v in part9_lines_13_17.items()}
     if set(exp) != {"13", "14", "15", "16a", "17"}:
-        raise ValueError("Part I lines 13, 14, 15, 16a and 17 are required.")
+        raise refuse('Form 990', '13', "Part I lines 13, 14, 15, 16a and 17 are required.", "Part I lines 13, 14, 15, 16a and 17 are required.")
     l18 = _sum(exp.values())
     if _amt("Part IX line 25", part9_line25) != l18:
-        raise ValueError("Part I line 18 must equal Part IX, column (A), line 25.")
+        raise refuse('Form 990', '18', "Part I line 18 must equal Part IX, column (A), line 25.", "Part I line 18 must equal Part IX, column (A), line 25.")
     l19 = l12 - l18
     l20 = _amt("Part X line 16", part10_16)
     l21 = _amt("Part X line 26", part10_26)
@@ -73,25 +74,25 @@ def balance_sheet(*, column, asc958):
     net_keys = NET_ASSET_958 if asc958 else NET_ASSET_OTHER
     other_keys = NET_ASSET_OTHER if asc958 else NET_ASSET_958
     if any(k in column for k in other_keys):
-        raise ValueError(f"Part X lines {list(other_keys)} don't apply to this net asset path.")
+        raise refuse('Form 990', 'see message', f"Part X lines {list(other_keys)} don't apply to this net asset path.", f"Part X lines {list(other_keys)} don't apply to this net asset path.")
     required = [k for k in ASSET_LINES + LIABILITY_LINES + net_keys if k not in ("10c",)]
     missing = [k for k in required if column.get(k) is None]
     if missing:
-        raise ValueError(f"Missing Part X lines {missing}; enter 0 if none.")
+        raise refuse('Form 990', 'see message', f"Missing Part X lines {missing}; enter 0 if none.", f"Missing Part X lines {missing}; enter 0 if none.")
     v = {}
     for k in ASSET_LINES + LIABILITY_LINES:
         v[k] = _amt(f"Part X line {k}", column[k])
     for k in net_keys:
         v[k] = _amt(f"Part X line {k}", column[k], signed=(k in NET_ASSET_OTHER))
     if v["10b"] > v["10a"]:
-        raise ValueError("Part X line 10b (accumulated depreciation) can't exceed line 10a.")
+        raise refuse('Form 990', '10b', "Part X line 10b (accumulated depreciation) can't exceed line 10a.", "Part X line 10b (accumulated depreciation) can't exceed line 10a.")
     l10c = v["10a"] - v["10b"]
     l16 = _sum(v[k] for k in ASSET_LINES if k not in ("10a", "10b")) + l10c
     l26 = _sum(v[k] for k in LIABILITY_LINES)
     l32 = _sum(v[k] for k in net_keys)
     l33 = l26 + l32
     if l16 != l33:
-        raise ValueError(f"Part X line 16 ({l16}) must equal line 33 ({l33}).")
+        raise refuse('Form 990', '16', f"Part X line 16 ({l16}) must equal line 33 ({l33}).", f"Part X line 16 ({l16}) must equal line 33 ({l33}).")
     return {"10c": l10c, "16": l16, "26": l26, "32": l32, "33": l33}
 
 
@@ -106,5 +107,5 @@ def reconciliation(*, revenue_part1_12, expenses_part1_18, beginning_net_assets_
     adj = {k: _amt(f"Part XI line {k}", lines_5_9.get(k), signed=True) for k in SIGNED_XI}
     l10 = l3 + l4 + _sum(adj.values())
     if l10 != _amt("Part X line 32 column (B)", end_balance_B, signed=True):
-        raise ValueError("Part XI line 10 must equal Part X line 32, column (B).")
+        raise refuse('Form 990', '10', "Part XI line 10 must equal Part X line 32, column (B).", "Part XI line 10 must equal Part X line 32, column (B).")
     return {"1": l1, "2": l2, "3": l3, "4": l4, **adj, "10": l10}

@@ -16,6 +16,7 @@ from taxora.state_ms import ADJUSTMENT_LINES, INCOME_LINES, JOINT_STATUSES, SIGN
 from taxora.state_ms_individual_credits import other_state_credit_2025, pass_through_credit_2025
 from taxora.state_ms_use_catastrophe import catastrophe_savings_tax_2025, consumer_use_tax_2025
 from taxora.whole_dollars import ZERO, amount, count, signed, whole
+from .diagnostics import refuse
 
 STATUSES = tuple(STATUS)
 INCOME = dict(zip(INCOME_LINES, ("wages", "business income", "capital gain", "rents, partnerships, S corporations, trusts", "farm income", "interest", "dividends", "alimony received",
@@ -53,9 +54,9 @@ def itemized_deductions(entered, separate):
     require_state_package("MS")
     n = lambda k: amount("Mississippi Schedule A", k.replace("_", " "), str(entered.get(k) or "0"))
     if n("state_income_tax") > n("taxes") or n("gaming") > n("other"):
-        raise ValueError("Mississippi Schedule A lines 3b and 7b cannot exceed lines 3a and 7a.")
+        raise refuse('State MS Form80 105', '3b', "Mississippi Schedule A lines 3b and 7b cannot exceed lines 3a and 7a.", "Mississippi Schedule A lines 3b and 7b cannot exceed lines 3a and 7a.")
     if n("taxes") > (20000 if separate else 40000):
-        raise ValueError("Mississippi Schedule A line 3a is limited to $40,000 ($20,000 separate).")
+        raise refuse('State MS Form80 105', '3a', "Mississippi Schedule A line 3a is limited to $40,000 ($20,000 separate).", "Mississippi Schedule A line 3a is limited to $40,000 ($20,000 separate).")
     l = {"1": signed(str(entered.get("federal_agi") or "0")), "2a": n("medical"), "3a": n("taxes"), "3b": n("state_income_tax"), "4": n("interest"), "5": n("gifts"), "6": n("casualty"),
          "7a": n("other"), "7b": n("gaming")}
     l["2b"] = whole(max(ZERO, l["1"]) * Decimal("0.075"))
@@ -70,7 +71,7 @@ def exemptions(filing_status, dependents, taxpayer_boxes, spouse_boxes):
     n = count("Mississippi", "dependents", dependents)
     boxes = count("Mississippi", "taxpayer boxes", taxpayer_boxes, 2) + count("Mississippi", "spouse boxes", spouse_boxes, 0 if filing_status in ("single", "head_of_family") else 2)
     if filing_status == "head_of_family" and not n:
-        raise ValueError("Mississippi head of family needs a dependent in the home.")
+        raise refuse('State MS Form80 105', 'n/a', "Mississippi head of family needs a dependent in the home.", "Mississippi head of family needs a dependent in the home.")
     l = {"9": Decimal(n + boxes), "10": Decimal(1500 * (n + boxes)), "11": Decimal(12000) if filing_status == "married_separate" else STATUS[filing_status]["exemption"]}
     l["12"] = l["10"] + l["11"]
     return l
@@ -86,7 +87,7 @@ def tax_by_column(income, deduction, exemption, joint, spouse_deduction=None, sp
     else:
         part = [min(spare, deduction), max(ZERO, spare - deduction)]
     if part[0] > deduction or part[1] > exemption or any(part) and not joint:
-        raise ValueError("Mississippi column B cannot take more than the whole deduction or exemption, and only on a joint or combined return.")
+        raise refuse('State MS Form80 105', 'n/a', "Mississippi column B cannot take more than the whole deduction or exemption, and only on a joint or combined return.", "Mississippi column B cannot take more than the whole deduction or exemption, and only on a joint or combined return.")
     d, e = (deduction - part[0], part[0]), (exemption - part[1], part[1])
     t = tuple(income[i] - d[i] - e[i] for i in (0, 1))
     taxed = [max(ZERO, sum(t))] if min(t) < 0 else t
@@ -108,9 +109,9 @@ def settle(l, numbers, *, total_tax, withholding, estimated, pass_through, refun
     if gifts:
         l[gifts] = given
     if l[adjusted] < 0 or l[refund] < 0:
-        raise ValueError(f"Mississippi lines {interest} to {refund}: interest, carryforward and contributions cannot exceed the overpayment.")
+        raise refuse('State MS Form80 105', 'see message', f"Mississippi lines {interest} to {refund}: interest, carryforward and contributions cannot exceed the overpayment.", f"Mississippi lines {interest} to {refund}: interest, carryforward and contributions cannot exceed the overpayment.")
     if l[late] and l[over]:
-        raise ValueError(f"Mississippi line {late} needs a balance due.")
+        raise refuse('State MS Form80 105', 'see message', f"Mississippi line {late} needs a balance due.", f"Mississippi line {late} needs a balance due.")
     l[owed] = l[due] + l[late]
 
 
@@ -134,9 +135,9 @@ def compute_80_105(*, filing_status, dependents=0, taxpayer_age65_or_blind=0, sp
                    accept_unverified_credits=False, reviewed=False):
     require_state_package("MS")
     if reviewed is not True:
-        raise ValueError("Mississippi Form 80-105 input must be reviewed.")
+        raise refuse('State MS Form80 105', 'n/a', "Mississippi Form 80-105 input must be reviewed.", "Mississippi Form 80-105 input must be reviewed.")
     if filing_status not in STATUS:
-        raise ValueError("Mississippi filing status must be one of " + ", ".join(STATUSES) + ".")
+        raise refuse('State MS Form80 105', 'n/a', "Mississippi filing status must be one of " + ", ".join(STATUSES) + ".", "Mississippi filing status must be one of " + ", ".join(STATUSES) + ".")
     dollars = lambda table, ok: {k: {c: (signed if k in ok else lambda v, k=k: amount("Mississippi", "line " + k, v))(str(v.get(c) or "0")) for c in ("taxpayer", "spouse")}
                                  for k, v in (table or {}).items()}
     page_2 = resident_income_schedules_2025(filing_status=filing_status, income=dollars(income, SIGNED_INCOME), adjustments=dollars(adjustments, ()),
@@ -159,7 +160,7 @@ def compute_80_105(*, filing_status, dependents=0, taxpayer_age65_or_blind=0, sp
                                                     allow_unverified=accept_unverified_credits)["credit"])) if other_states else ZERO
     l["19"] = amount("Mississippi", "line 19", str(other_credits))
     if l["19"] > l["17"] - l["18"]:
-        raise ValueError("Mississippi line 19 credits cannot exceed the tax left after line 18.")
+        raise refuse('State MS Form80 105', '19', "Mississippi line 19 credits cannot exceed the tax left after line 18.", "Mississippi line 19 credits cannot exceed the tax left after line 18.")
     l["20"] = l["17"] - l["18"] - l["19"]
     l["21"], l["22"] = other_taxes(untaxed_purchases, catastrophe_distribution, homestead_residence_owned, distribution_on_or_after_age_70)
     l["23"] = l["20"] + l["21"] + l["22"]

@@ -18,6 +18,7 @@ from decimal import Decimal
 from taxora._state_lines import Sheet, ZERO, form_lines, nonneg, ratio, signed, whole
 from taxora.entry_state_tables import grid, rows
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 RATE, ACTIVE_RATE = Decimal("0.05"), Decimal("0.03")
 FEE_RATE, FEE_BASE, FEE_MINIMUM = Decimal("0.001"), Decimal(15), Decimal(25)
@@ -54,10 +55,10 @@ def _apportion(p, s, net, capital, method, sc, everywhere, principal_place_in_sc
     """Schedules E to H from the Schedule F columns; returns (line 4 income, license fee base). `columns` is {row: (gross, expenses, sc)}."""
     sc, everywhere = nonneg(p, "ratio amount", sc), nonneg(p, "ratio amount", everywhere)
     if method not in METHODS:
-        raise ValueError(f"{p} ratio must be one of " + ", ".join(METHODS) + ".")
+        raise refuse('State SC Business', 'n/a', f"{p} ratio must be one of " + ", ".join(METHODS) + ".", f"{p} ratio must be one of " + ", ".join(METHODS) + ".")
     if method == METHODS[0]:
         if sc or everywhere or columns:
-            raise ValueError(f"{p}: choose a multi-state ratio to allocate or apportion income.")
+            raise refuse('State SC Business', 'n/a', f"{p}: choose a multi-state ratio to allocate or apportion income.", f"{p}: choose a multi-state ratio to allocate or apportion income.")
         return net, capital
     allocated = to_sc = ZERO
     for row, (gross, expenses, own) in columns.items():
@@ -74,7 +75,7 @@ def _apportion(p, s, net, capital, method, sc, everywhere, principal_place_in_sc
         s[h + "1"], s[h + "2"] = sc, everywhere
         top, bottom, line = sc, everywhere, h + "3"
     if top > bottom or top < 0:
-        raise ValueError(f"{p}: the South Carolina amount cannot be more than the amount everywhere.")
+        raise refuse('State SC Business', 'n/a', f"{p}: the South Carolina amount cannot be more than the amount everywhere.", f"{p}: the South Carolina amount cannot be more than the amount everywhere.")
     share = ratio(top, bottom, 6) if bottom else Decimal(bool(principal_place_in_sc))
     s[line] = share * 100
     s["g1"], s["g2"], s["g3"], s["g5"] = net, allocated, net - allocated, to_sc
@@ -89,7 +90,7 @@ def _license(p, s, first, base, credit, extension, from_income, interest, penalt
     n = lambda k: str(first + k)
     s[n(0)], s[n(1)], s[n(2)] = base, max(whole(base * FEE_RATE + FEE_BASE), FEE_MINIMUM), nonneg(p, "license fee credit", credit)
     if s[n(2)] > s[n(1)]:
-        raise ValueError(f"{p}: the license fee credit cannot be more than the fee.")
+        raise refuse('State SC Business', 'n/a', f"{p}: the license fee credit cannot be more than the fee.", f"{p}: the license fee credit cannot be more than the fee.")
     s[n(3)] = s[n(1)] - s[n(2)]
     s[n(4) + "a"], s[n(4) + "b"] = nonneg(p, "license fee payment", extension), from_income
     s[n(5)] = s[n(4) + "a"] + from_income
@@ -105,13 +106,13 @@ def _applied(p, s, line, overpaid, to_estimated, to_other):
     s[line + "a"], s[line + "b"] = nonneg(p, "overpayment applied", to_estimated), to_other
     s[line + "c"] = s[line] - s[line + "a"] - to_other
     if s[line + "c"] < 0:
-        raise ValueError(f"{p}: more of the overpayment on line {line} is applied than there is.")
+        raise refuse('State SC Business', 'see message', f"{p}: more of the overpayment on line {line} is applied than there is.", f"{p}: more of the overpayment on line {line} is applied than there is.")
 
 
 def _moved(p, to_license, to_income):
     a, b = nonneg(p, "overpayment applied", to_license), nonneg(p, "overpayment applied", to_income)
     if a and b:
-        raise ValueError(f"{p}: move an overpayment between income tax and license fee in one direction only.")
+        raise refuse('State SC Business', 'n/a', f"{p}: move an overpayment between income tax and license fee in one direction only.", f"{p}: move an overpayment between income tax and license fee in one direction only.")
     return a, b
 
 
@@ -124,7 +125,7 @@ def compute_sc1120(*, federal_taxable_income="0", c_adjustments=None, net_operat
     require_state_package("SC")
     p = "South Carolina SC1120"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State SC Business', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     a = Sheet(p + " Schedule A and B", "a").typed(c_adjustments, "1 2 3 4 5 7 8 9 10")
     a.total("6", "1:5")
     a.total("11", "7:10")
@@ -135,17 +136,17 @@ def compute_sc1120(*, federal_taxable_income="0", c_adjustments=None, net_operat
     columns = {}
     for line, row in (c_allocated or dict()).items():
         if str(line) not in "123456" or set(row) - {"gross", "expenses", "sc"}:
-            raise ValueError(f"{p} Schedule F has lines 1 to 6 with gross amount, expenses and South Carolina amount.")
+            raise refuse('State SC Business', '1', f"{p} Schedule F has lines 1 to 6 with gross amount, expenses and South Carolina amount.", f"{p} Schedule F has lines 1 to 6 with gross amount, expenses and South Carolina amount.")
         columns[str(line)] = [row.get(k, 0) for k in ("gross", "expenses", "sc")]
     s["4"], base = _apportion(p, s, s["3"], nonneg(p, "capital", capital_and_surplus), apportionment_method, ratio_sc, ratio_everywhere,
                               principal_place_in_sc, columns)
     s["5"] = nonneg(p, "line 5", net_operating_loss)
     if s["5"] > max(s["4"], ZERO):
-        raise ValueError(f"{p} line 5 cannot be more than the income on line 4.")
+        raise refuse('State SC Business', '5', f"{p} line 5 cannot be more than the income on line 4.", f"{p} line 5 cannot be more than the income on line 4.")
     s.total("6", "4 -5")
     s["7"], s["8"] = whole(max(s["6"], ZERO) * RATE), nonneg(p, "line 8", foreign_trade_deferred_tax)
     if s["8"] > s["7"]:
-        raise ValueError(f"{p} line 8 cannot be more than the tax.")
+        raise refuse('State SC Business', '8', f"{p} line 8 cannot be more than the tax.", f"{p} line 8 cannot be more than the tax.")
     s.total("9", "7 -8")
     c = Sheet(p + " Schedule C", "c")
     c["c1"], c["c2"], c["c4"], c["c6"] = nonneg(p, "credits", credit_carryover), nonneg(p, "credits", credits_earned), s["9"], nonneg(p, "credits", credits_lost)
@@ -153,7 +154,7 @@ def compute_sc1120(*, federal_taxable_income="0", c_adjustments=None, net_operat
     c["c5"] = s["10"] = min(c["c3"], c["c4"])
     c.total("7", "3 -5 -6")
     if c["c7"] < 0:
-        raise ValueError(f"{p}: more credits are lost than remain.")
+        raise refuse('State SC Business', 'n/a', f"{p}: more credits are lost than remain.", f"{p}: more credits are lost than remain.")
     s.total("11", "9 -10")
     s["12a"], s["12b"] = nonneg(p, "line 12", disc_interest), nonneg(p, "line 12", foreign_trade_interest)
     s.total("12", "12a 12b")
@@ -180,13 +181,13 @@ def compute_sc1120s(*, s_schedule_k=None, s_adjustments=None, active_trade_incom
     require_state_package("SC")
     p = "South Carolina SC1120S"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State SC Business', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     income = [k for k, _ in _KS[:10]]
     k = Sheet(p + " Schedule SC-K", "k")
     for line, row in (s_schedule_k or dict()).items():
         line = str(line)
         if line not in dict(_KS) or set(row) - {"b", "c", "f"}:
-            raise ValueError(f"{p} Schedule SC-K has no typed line {line} or column.")
+            raise refuse('State SC Business', 'see message', f"{p} Schedule SC-K has no typed line {line} or column.", f"{p} Schedule SC-K has no typed line {line} or column.")
         k[f"k{line}b"] = signed(row.get("b", 0)) if line in income else nonneg(p, "Schedule K deduction", row.get("b", 0))
         k[f"k{line}c"], k[f"k{line}f"] = signed(row.get("c", 0)), signed(row.get("f", 0))
         k[f"k{line}d"] = k[f"k{line}b"] + k[f"k{line}c"]
@@ -200,23 +201,23 @@ def compute_sc1120s(*, s_schedule_k=None, s_adjustments=None, active_trade_incom
     s["2"] = a["a15"]
     s.total("3", "1 2")
     if len(s_allocated or ()) > 6:
-        raise ValueError(f"{p} Schedule F has 6 lines.")
+        raise refuse('State SC Business', 'n/a', f"{p} Schedule F has 6 lines.", f"{p} Schedule F has 6 lines.")
     columns = {str(n): [row.get(q, 0) for q in ("gross", "expenses", "sc")] for n, row in enumerate(s_allocated or (), 1)}
     s["4"], base = _apportion(p, s, s["3"], nonneg(p, "capital", capital_and_surplus), apportionment_method, ratio_sc, ratio_everywhere,
                               principal_place_in_sc, columns)
     s["5"] = nonneg(p, "line 5", active_trade_income)
     if s["5"] > max(s["4"], ZERO):
-        raise ValueError(f"{p} line 5 cannot be more than the income on line 4.")
+        raise refuse('State SC Business', '5', f"{p} line 5 cannot be more than the income on line 4.", f"{p} line 5 cannot be more than the income on line 4.")
     s["6"] = whole(s["5"] * ACTIVE_RATE)
     s["7"] = s["4"] - s["5"] if income_taxed_to_shareholders in (None, "") else signed(income_taxed_to_shareholders)
     s.total("8", "4 -5 -7")
     if s["8"] < 0:
-        raise ValueError(f"{p} line 7 cannot be more than the income left after line 5.")
+        raise refuse('State SC Business', '7', f"{p} line 7 cannot be more than the income left after line 5.", f"{p} line 7 cannot be more than the income left after line 5.")
     s["9"] = whole(s["8"] * RATE)
     s.total("10", "6 9")
     s["11"] = nonneg(p, "line 11", credits)
     if s["11"] > s["10"]:
-        raise ValueError(f"{p} line 11 cannot be more than the tax.")
+        raise refuse('State SC Business', '11', f"{p} line 11 cannot be more than the tax.", f"{p} line 11 cannot be more than the tax.")
     s.total("12", "10 -11")
     to_license, to_income = _moved(p, income_overpayment_to_license, license_overpayment_to_income)
     for line, v in (("13a", withholding), ("13b", estimated_payments), ("13c", extension_payment), ("13d", to_income), ("13e", ammonia_credit),
@@ -237,13 +238,13 @@ def compute_sc1065(*, p_schedule_k=None, receipts_everywhere=0, receipts_sc=0, a
     require_state_package("SC")
     p = "South Carolina SC1065"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State SC Business', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     k = Sheet(p + " Schedule SC-K", "k")
     names = [line for line, _ in _KP]
     for line, row in (p_schedule_k or dict()).items():
         line = str(line)
         if line not in names or set(row) - set("abde"):
-            raise ValueError(f"{p} Schedule SC-K has no typed line {line} or column.")
+            raise refuse('State SC Business', 'see message', f"{p} Schedule SC-K has no typed line {line} or column.", f"{p} Schedule SC-K has no typed line {line} or column.")
         deduction = names.index(line) >= 11
         for c in "abde":
             k[f"k{line}{c}"] = -nonneg(p, "Schedule K deduction", row.get(c, 0)) if deduction and c != "b" else signed(row.get(c, 0))
@@ -254,7 +255,7 @@ def compute_sc1065(*, p_schedule_k=None, receipts_everywhere=0, receipts_sc=0, a
     k["k15"], k["k16"], k["k17"] = k["k14a"], k["k14d"], k["k14f"]
     total, own = nonneg(p, "receipts", receipts_everywhere), nonneg(p, "receipts", receipts_sc)
     if own > total:
-        raise ValueError(f"{p}: South Carolina receipts cannot be more than total receipts.")
+        raise refuse('State SC Business', 'n/a', f"{p}: South Carolina receipts cannot be more than total receipts.", f"{p}: South Carolina receipts cannot be more than total receipts.")
     share = ratio(own, total, 6) if total else Decimal(1)
     if total:
         k["k18a"], k["k18b"] = total, own
@@ -263,16 +264,16 @@ def compute_sc1065(*, p_schedule_k=None, receipts_everywhere=0, receipts_sc=0, a
     s = Sheet(p)
     s["1"], s["2"], s["4"] = k["k21"], nonneg(p, "line 2", active_trade_income), nonneg(p, "line 4", credits)
     if s["2"] > max(s["1"], ZERO):
-        raise ValueError(f"{p} line 2 cannot be more than the income on line 1.")
+        raise refuse('State SC Business', '2', f"{p} line 2 cannot be more than the income on line 1.", f"{p} line 2 cannot be more than the income on line 1.")
     s["3"] = whole(s["2"] * ACTIVE_RATE)
     if s["4"] > s["3"]:
-        raise ValueError(f"{p} line 4 cannot be more than the active trade or business tax.")
+        raise refuse('State SC Business', '4', f"{p} line 4 cannot be more than the active trade or business tax.", f"{p} line 4 cannot be more than the active trade or business tax.")
     s.total("5", "3 -4")
     s.total("6", "1 -2")
     s["7"] = signed(income_exempt_from_withholding)
     s.total("8", "6 -7")
     if s["7"] and s["8"] < 0 <= s["6"]:
-        raise ValueError(f"{p} line 7 cannot be more than line 6.")
+        raise refuse('State SC Business', '7', f"{p} line 7 cannot be more than line 6.", f"{p} line 7 cannot be more than line 6.")
     s["9"] = whole(max(s["8"], ZERO) * RATE)
     s.total("10", "5 9")
     s["11"], s["12"], s["13"] = (nonneg(p, "payment", v) for v in (withholding, extension_payment, estimated_payments))
@@ -280,7 +281,7 @@ def compute_sc1065(*, p_schedule_k=None, receipts_everywhere=0, receipts_sc=0, a
     s.total("16", "15 -10", least=0)
     s["17"] = nonneg(p, "line 17", credit_to_2026)
     if s["17"] > s["16"]:
-        raise ValueError(f"{p} line 17 cannot be more than the overpayment.")
+        raise refuse('State SC Business', '17', f"{p} line 17 cannot be more than the overpayment.", f"{p} line 17 cannot be more than the overpayment.")
     s.total("18", "16 -17")
     s.total("19", "10 -15", least=0)
     s["20"] = nonneg(p, "penalties", penalties) + nonneg(p, "interest", interest)

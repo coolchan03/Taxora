@@ -4,6 +4,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.entry_state_tables import record
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal(0)
 
@@ -20,7 +21,7 @@ def signed(v):
 def nonneg(prefix, label, v):
     m = whole(money(v))
     if m < 0:
-        raise ValueError(f"{prefix} {label} cannot be negative.")
+        raise refuse(' State Lines', 'n/a', f"{prefix} {label} cannot be negative.", f"{prefix} {label} cannot be negative.")
     return m
 
 
@@ -28,20 +29,20 @@ def count(prefix, label, v, maximum=99):
     if isinstance(v, str) and v.strip().isdigit():        # typed on a screen
         v = int(v)
     if type(v) is not int or not 0 <= v <= maximum:
-        raise ValueError(f"{prefix} {label} must be a whole number from 0 to {maximum}.")
+        raise refuse(' State Lines', 'n/a', f"{prefix} {label} must be a whole number from 0 to {maximum}.", f"{prefix} {label} must be a whole number from 0 to {maximum}.")
     return v
 
 
 def status(prefix, value, allowed):
     if value not in allowed:
-        raise ValueError(f"{prefix} filing status must be one of " + ", ".join(allowed) + ".")
+        raise refuse(' State Lines', 'n/a', f"{prefix} filing status must be one of " + ", ".join(allowed) + ".", f"{prefix} filing status must be one of " + ", ".join(allowed) + ".")
 
 
 def gate_inputs(prefix, reviewed, part_year_or_nonresident):
     if not reviewed:
-        raise ValueError(f"{prefix} input must be reviewed.")
+        raise refuse(' State Lines', 'n/a', f"{prefix} input must be reviewed.", f"{prefix} input must be reviewed.")
     if part_year_or_nonresident:
-        raise ValueError(f"{prefix} part-year and nonresident returns are not supported.")
+        raise refuse(' State Lines', 'n/a', f"{prefix} part-year and nonresident returns are not supported.", f"{prefix} part-year and nonresident returns are not supported.")
 
 
 def detail(prefix, label, value, allowed, out, suffix="", negative=()):
@@ -54,7 +55,7 @@ def detail(prefix, label, value, allowed, out, suffix="", negative=()):
     for line, amount in value.items():
         line = str(line).lower().removeprefix("line").strip(" _")
         if line not in allowed:
-            raise ValueError(f"{prefix} {label} has no line {line}; use {', '.join(allowed)}.")
+            raise refuse(' State Lines', 'see message', f"{prefix} {label} has no line {line}; use {', '.join(allowed)}.", f"{prefix} {label} has no line {line}; use {', '.join(allowed)}.")
         out[line + suffix] = signed(amount) if line in negative else nonneg(prefix, "line " + line, amount)
         total += out[line + suffix]
     return total
@@ -101,7 +102,7 @@ class Sheet(dict):
         for line, amount in (table or dict()).items():
             line = str(line)
             if line not in signs:
-                raise ValueError(f"{self.prefix} has no typed {label} {line} there.")
+                raise refuse(' State Lines', 'n/a', f"{self.prefix} has no typed {label} {line} there.", f"{self.prefix} has no typed {label} {line} there.")
             self[self.pre + line] = signed(amount) if signs[line] else nonneg(self.prefix, f"{label} {line}", amount)
         return self
 
@@ -110,7 +111,7 @@ class Sheet(dict):
         for line, row in (table or dict()).items():
             for column, amount in row.items():
                 if column not in allowed.get(str(line), ""):
-                    raise ValueError(f"{self.prefix} line {line} has no typed column {str(column).upper()}.")
+                    raise refuse(' State Lines', 'see message', f"{self.prefix} line {line} has no typed column {str(column).upper()}.", f"{self.prefix} line {line} has no typed column {str(column).upper()}.")
                 self[f"{self.pre}{line}{column}"] = signed(amount) if str(line) in losses else nonneg(self.prefix, f"line {line}", amount)
         return self
 

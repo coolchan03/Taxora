@@ -17,6 +17,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import sheet, span, total
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 
 @sheet("OR", "Oregon Schedule OR-A", "1 medical and dental; 2 federal agi; 5 state and local income taxes not oregon; 6 real estate taxes; "
@@ -26,7 +27,7 @@ from taxora.release_scope import require_state_package
 def compute_or_a(l, married_filing_separately, sales_tax_deducted_on_federal_return):
     require_state_package("OR")
     if sales_tax_deducted_on_federal_return and l["5"]:
-        raise ValueError("Oregon Schedule OR-A line 5 must be zero when sales tax was deducted on the federal Schedule A.")
+        raise refuse('State OR Schedules', '5', "Oregon Schedule OR-A line 5 must be zero when sales tax was deducted on the federal Schedule A.", "Oregon Schedule OR-A line 5 must be zero when sales tax was deducted on the federal Schedule A.")
     l["3"] = whole(max(ZERO, l["2"]) * Decimal("0.075"))
     l["4"] = max(ZERO, l["1"] - l["3"])
     l["9"] = min(l["5"] + l["6"] + l["7"], Decimal(20000 if married_filing_separately else 40000))
@@ -40,15 +41,15 @@ def _codes(prefix, l, pairs, low, high):
     for code, amounts in pairs:
         used = any(l[a] for a in amounts)
         if used and not l[code]:
-            raise ValueError(f"{prefix} line {code.upper()} needs the code for the amount entered beside it.")
+            raise refuse('State OR Schedules', 'see message', f"{prefix} line {code.upper()} needs the code for the amount entered beside it.", f"{prefix} line {code.upper()} needs the code for the amount entered beside it.")
         if l[code] and not low <= l[code] <= high:
-            raise ValueError(f"{prefix} line {code.upper()} must be a code from {low:03d} to {high}.")
+            raise refuse('State OR Schedules', 'see message', f"{prefix} line {code.upper()} must be a code from {low:03d} to {high}.", f"{prefix} line {code.upper()} must be a code from {low:03d} to {high}.")
 
 
 def _carryforward(prefix, l, s):
     for n in (2, 6):
         if l[f"{s}{n + 2}"] > l[f"{s}{n}"] + l[f"{s}{n + 1}"]:
-            raise ValueError(f"{prefix} line {s.upper()}{n + 2}: the credit used cannot be more than the prior-year amount plus this year's award.")
+            raise refuse('State OR Schedules', 'see message', f"{prefix} line {s.upper()}{n + 2}: the credit used cannot be more than the prior-year amount plus this year's award.", f"{prefix} line {s.upper()}{n + 2}: the credit used cannot be more than the prior-year amount plus this year's award.")
     l[f"{s}9"] = l[f"{s}4"] + l[f"{s}8"]
 
 
@@ -104,7 +105,7 @@ def compute_kids_addback(l, form_or40n_or_or40p):
     """Losses as positive amounts. `addback` goes to the Kids Credit add-back box of Form OR-40, OR-40-N or OR-40-P."""
     require_state_package("OR")
     if form_or40n_or_or40p and l["2"]:
-        raise ValueError("Oregon Kids Credit worksheet line 2 (codes 390 to 392) is only on the Form OR-40 worksheet.")
+        raise refuse('State OR Schedules', '2', "Oregon Kids Credit worksheet line 2 (codes 390 to 392) is only on the Form OR-40 worksheet.", "Oregon Kids Credit worksheet line 2 (codes 390 to 392) is only on the Form OR-40 worksheet.")
     l["11h"] = span(l, "11a", "11g")
     l["11"] = max(ZERO, l["11h"] - 20000)
     l["13"] = l["11"] + l["12"]

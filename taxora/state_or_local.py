@@ -13,6 +13,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import sheet, total
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 _STATUSES = ("Single", "Married filing jointly", "Married filing separately", "Head of household", "Qualifying surviving spouse")
 ENTRY_CHOICES = {"filing_status": _STATUSES}
@@ -22,7 +23,7 @@ _CREDIT = "a income taxed by both places; b modified adjusted gross income; t ta
 
 def _threshold(filing_status):
     if filing_status not in _STATUSES:
-        raise ValueError(f"Portland area return: choose a filing status: {', '.join(_STATUSES)}.")
+        raise refuse('State OR Local', 'n/a', f"Portland area return: choose a filing status: {', '.join(_STATUSES)}.", f"Portland area return: choose a filing status: {', '.join(_STATUSES)}.")
     return Decimal(125000 if filing_status in ("Single", "Married filing separately") else 200000)
 
 
@@ -30,9 +31,9 @@ def _credit(l, p, tax, oregon_credit_claimed):
     if not l["t"]:
         return ZERO
     if not oregon_credit_claimed:
-        raise ValueError(f"{p}: the credit for tax paid to another state needs the same credit on the Oregon return (or a composite return).")
+        raise refuse('State OR Local', 'n/a', f"{p}: the credit for tax paid to another state needs the same credit on the Oregon return (or a composite return).", f"{p}: the credit for tax paid to another state needs the same credit on the Oregon return (or a composite return).")
     if not l["b"] or l["a"] > l["b"]:
-        raise ValueError(f"{p}: enter modified adjusted gross income, which cannot be less than the income taxed by both places.")
+        raise refuse('State OR Local', 'n/a', f"{p}: enter modified adjusted gross income, which cannot be less than the income taxed by both places.", f"{p}: enter modified adjusted gross income, which cannot be less than the income taxed by both places.")
     return min(tax, l["t"], whole(tax * l["a"] / l["b"]))
 
 
@@ -44,7 +45,7 @@ def _finish(l, p, tax, credit, first):
     l[n[5]] = tax + total(l, *n[:5])
     l[n[6]] = max(ZERO, -l[n[5]])
     if l[n[6] + "b"] > l[n[6]]:
-        raise ValueError(f"{p} line {n[6]}b cannot be more than the overpayment on line {n[6]}.")
+        raise refuse('State OR Local', 'see message', f"{p} line {n[6]}b cannot be more than the overpayment on line {n[6]}.", f"{p} line {n[6]}b cannot be more than the overpayment on line {n[6]}.")
     l[n[6] + "a"] = l[n[6]] - l[n[6] + "b"]
     l[n[7]] = max(ZERO, l[n[5]])
 
@@ -68,7 +69,7 @@ def _multnomah(l, p, filing_status, credit_ok):
 
 def _np_credit(l, p, part_year_resident, oregon_credit_claimed):
     if l["t"] and not part_year_resident:
-        raise ValueError(f"{p}: a nonresident cannot claim the credit for tax paid to another state.")
+        raise refuse('State OR Local', 'n/a', f"{p}: a nonresident cannot claim the credit for tax paid to another state.", f"{p}: a nonresident cannot claim the credit for tax paid to another state.")
     l["3"] = -l["3"]
     return oregon_credit_claimed
 

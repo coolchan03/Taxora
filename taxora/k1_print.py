@@ -31,6 +31,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from taxora import form_screens
 from taxora import form1065_k1_codes as codes
 from taxora.form1065_schedules import build_k1_print as validate_k1
+from .diagnostics import refuse
 
 SLOTS = {"11": 2, "13": 3, "14": 2, "15": 2, "17": 3, "18": 3, "19": 2, "20": 4}
 # Schedule K-1 codes reported only on an attached statement (2025 i1065sk1, Box 20, Code Z).
@@ -48,9 +49,9 @@ def _percent(value, line):
     try:
         d = Decimal(str(value).rstrip("%").strip())
     except Exception:
-        raise ValueError(f"Item J {line!r} must be a percentage from 0 to 100.") from None
+        raise refuse('K1 Print', 'n/a', f"Item J {line!r} must be a percentage from 0 to 100.", f"Item J {line!r} must be a percentage from 0 to 100.") from None
     if not d.is_finite() or d < 0 or d > 100:
-        raise ValueError(f"Item J {line!r} must be a percentage from 0 to 100.")
+        raise refuse('K1 Print', 'n/a', f"Item J {line!r} must be a percentage from 0 to 100.", f"Item J {line!r} must be a percentage from 0 to 100.")
     return format(d.quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP), "f")
 
 
@@ -66,19 +67,19 @@ def _header_lines(headers, form="1065sk1", amount_lines=()):
     for line, value in (headers or {}).items():
         if line not in mapped or line.endswith((".amount", ".code")) or line.startswith("L.") or (
                 line.startswith(("N.", "K1.")) and line not in amount_lines):
-            raise ValueError(f"Header line {line!r} is not a text or check box on {label}.")
+            raise refuse('K1 Print', 'see message', f"Header line {line!r} is not a text or check box on {label}.", f"Header line {line!r} is not a text or check box on {label}.")
         if line.startswith("J.") and line.rsplit(".", 1)[-1] in ("begin", "end"):
             out[(1, line)] = _percent(value, line)
         elif line in amount_lines:
             out[(1, line)] = _text(value)
         elif form_screens.is_check_line(form, line):
             if value not in (True, "X"):
-                raise ValueError(f"Header check box {line!r} takes True or 'X'.")
+                raise refuse('K1 Print', 'n/a', f"Header check box {line!r} takes True or 'X'.", f"Header check box {line!r} takes True or 'X'.")
             out[(1, line)] = "X"
         elif form_screens.is_text_line(form, line):
             out[(1, line)] = str(value)
         else:
-            raise ValueError(f"Header line {line!r} is not a text or check box on {label}.")
+            raise refuse('K1 Print', 'see message', f"Header line {line!r} is not a text or check box on {label}.", f"Header line {line!r} is not a text or check box on {label}.")
     return out
 
 
@@ -87,16 +88,16 @@ def _statement_keys(statements):
     if statements is None:
         return ()
     if isinstance(statements, str):
-        raise ValueError("Schedule K-1 statements must be a collection of codes such as ('20Z',), not text.")
+        raise refuse('K1 Print', 'n/a', "Schedule K-1 statements must be a collection of codes such as ('20Z',), not text.", "Schedule K-1 statements must be a collection of codes such as ('20Z',), not text.")
     try:
         keys = tuple(statements)
     except TypeError:
-        raise ValueError("Schedule K-1 statements must be a collection of codes such as ('20Z',).") from None
+        raise refuse('K1 Print', 'n/a', "Schedule K-1 statements must be a collection of codes such as ('20Z',).", "Schedule K-1 statements must be a collection of codes such as ('20Z',).") from None
     if len(set(keys)) != len(keys):
-        raise ValueError("Schedule K-1 statement codes must not repeat.")
+        raise refuse('K1 Print', 'n/a', "Schedule K-1 statement codes must not repeat.", "Schedule K-1 statement codes must not repeat.")
     for key in keys:
         if key not in STATEMENT_CODES:
-            raise ValueError(f"Schedule K-1 {key} is not a supported statement-only code.")
+            raise refuse('K1 Print', 'n/a', f"Schedule K-1 {key} is not a supported statement-only code.", f"Schedule K-1 {key} is not a supported statement-only code.")
     return keys
 
 
@@ -106,13 +107,13 @@ def k1_instance(amounts, *, header=None, item_l=None, statements=()):
     if "20Z" in head:
         flag = head.pop("20Z")
         if flag not in (True, "X"):
-            raise ValueError("K-1 statement flag 20Z takes True or 'X'.")
+            raise refuse('K1 Print', 'n/a', "K-1 statement flag 20Z takes True or 'X'.", "K-1 statement flag 20Z takes True or 'X'.")
         if "20Z" not in keys:
             keys.append("20Z")
     if isinstance(amounts, dict):
         for key in STATEMENT_CODES:
             if key in amounts:
-                raise ValueError(f"Schedule K-1 {key} is statement-only; list it in statements and attach the statement.")
+                raise refuse('K1 Print', 'n/a', f"Schedule K-1 {key} is statement-only; list it in statements and attach the statement.", f"Schedule K-1 {key} is statement-only; list it in statements and attach the statement.")
     rows = validate_k1(dict(amounts), item_l=item_l).rows
     out = _header_lines(head, amount_lines=PARTNER_AMOUNT_LINES)
     coded = []
@@ -129,7 +130,7 @@ def k1_instance(amounts, *, header=None, item_l=None, statements=()):
         box, code = codes.split_key(key)
         used[box] = used.get(box, 0) + 1
         if used[box] > SLOTS[box]:
-            raise ValueError(f"Schedule K-1 box {box} holds {SLOTS[box]} code rows; attach a statement for the rest.")
+            raise refuse('K1 Print', 'n/a', f"Schedule K-1 box {box} holds {SLOTS[box]} code rows; attach a statement for the rest.", f"Schedule K-1 box {box} holds {SLOTS[box]} code rows; attach a statement for the rest.")
         out[(1, f"{box}.{used[box]}.code")] = code
         out[(1, f"{box}.{used[box]}.amount")] = amount_text
     return out
@@ -137,25 +138,26 @@ def k1_instance(amounts, *, header=None, item_l=None, statements=()):
 
 def k1_instances(result, partners=None, headers=None, item_l=None, statements=None):
     if not isinstance(result, dict) or not str(result.get("schema", "")).startswith("taxora/partnership-allocation"):
-        raise ValueError("K-1 printing needs a partnership allocation workpaper result.")
+        raise refuse('K1 Print', 'n/a', "K-1 printing needs a partnership allocation workpaper result.", "K-1 printing needs a partnership allocation workpaper result.")
     owners = result.get("owners")
     if not isinstance(owners, dict) or not owners:
-        raise ValueError("The allocation workpaper has no partners.")
+        raise refuse('K1 Print', 'n/a', "The allocation workpaper has no partners.", "The allocation workpaper has no partners.")
     chosen = list(partners) if partners is not None else sorted(owners)
     unknown = [p for p in chosen if p not in owners]
     if unknown:
-        raise ValueError("Partner not in this allocation workpaper: " + ", ".join(map(str, unknown)))
+        raise refuse('K1 Print', 'n/a', "Partner not in this allocation workpaper: " + ", ".join(map(str, unknown)), "Partner not in this allocation workpaper: " + ", ".join(map(str, unknown)))
     headers, item_l = headers or {}, item_l or {}
     statement_map = statements or {}
     if not isinstance(statement_map, dict):
-        raise ValueError("Schedule K-1 statements must map a partner id to statement codes such as ('20Z',).")
+        raise refuse('K1 Print', 'n/a', "Schedule K-1 statements must map a partner id to statement codes such as ('20Z',).", "Schedule K-1 statements must map a partner id to statement codes such as ('20Z',).")
     unknown_statements = [p for p in statement_map if p not in owners]
     if unknown_statements:
-        raise ValueError("Statement entries given for a partner not in this allocation workpaper: "
+        raise refuse('K1 Print', 'n/a', "Statement entries given for a partner not in this allocation workpaper: "
+                         + ", ".join(map(str, unknown_statements)), "Statement entries given for a partner not in this allocation workpaper: "
                          + ", ".join(map(str, unknown_statements)))
     unselected = [p for p in statement_map if p not in chosen]
     if unselected:
-        raise ValueError("Statement entries given for a partner not selected: " + ", ".join(map(str, unselected)))
+        raise refuse('K1 Print', 'n/a', "Statement entries given for a partner not selected: " + ", ".join(map(str, unselected)), "Statement entries given for a partner not selected: " + ", ".join(map(str, unselected)))
     return [k1_instance(owners[p]["box_candidates"], header=headers.get(p), item_l=item_l.get(p),
                         statements=statement_map.get(p, ())) for p in chosen]
 
@@ -168,7 +170,7 @@ SCORP_LOAN_LINES = ("I.begin", "I.end")
 def scorp_k1_instance(amounts, *, header=None):
     unknown = sorted(set(amounts) - set(SCORP_PLAIN) - {line for line, _ in SCORP_BOX16})
     if unknown:
-        raise ValueError("Schedule K-1 (Form 1120-S) does not build these lines: " + ", ".join(unknown))
+        raise refuse('K1 Print', 'n/a', "Schedule K-1 (Form 1120-S) does not build these lines: " + ", ".join(unknown), "Schedule K-1 (Form 1120-S) does not build these lines: " + ", ".join(unknown))
     out = _header_lines(header, "1120ssk", SCORP_LOAN_LINES)
     for line in SCORP_PLAIN:
         value = Decimal(str(amounts.get(line, "0")))
@@ -180,7 +182,7 @@ def scorp_k1_instance(amounts, *, header=None):
         if value:
             row += 1
             if row > 5:
-                raise ValueError("Schedule K-1 box 16 holds 5 code rows.")
+                raise refuse('K1 Print', 'n/a', "Schedule K-1 box 16 holds 5 code rows.", "Schedule K-1 box 16 holds 5 code rows.")
             out[(1, f"16.{row}.code")] = code
             out[(1, f"16.{row}.amount")] = _text(value)
     return out
@@ -188,17 +190,17 @@ def scorp_k1_instance(amounts, *, header=None):
 
 def scorp_k1_instances(result, shareholders=None, headers=None):
     if not isinstance(result, dict) or not str(result.get("schema", "")).startswith("taxora/scorp-allocation"):
-        raise ValueError("1120-S K-1 printing needs an S-corporation allocation workpaper result.")
+        raise refuse('K1 Print', 'n/a', "1120-S K-1 printing needs an S-corporation allocation workpaper result.", "1120-S K-1 printing needs an S-corporation allocation workpaper result.")
     if result.get("component_reconciled") is not True:
-        raise ValueError("The S-corporation allocation controls did not reconcile; resolve the differences before printing K-1s.")
+        raise refuse('K1 Print', 'n/a', "The S-corporation allocation controls did not reconcile; resolve the differences before printing K-1s.", "The S-corporation allocation controls did not reconcile; resolve the differences before printing K-1s.")
     if result.get("unhandled_items"):
-        raise ValueError("The allocation workpaper lists Schedule K items that are not allocated; a K-1 built without them would mislead.")
+        raise refuse('K1 Print', 'n/a', "The allocation workpaper lists Schedule K items that are not allocated; a K-1 built without them would mislead.", "The allocation workpaper lists Schedule K items that are not allocated; a K-1 built without them would mislead.")
     owners = result.get("owners")
     if not isinstance(owners, dict) or not owners:
-        raise ValueError("The allocation workpaper has no shareholders.")
+        raise refuse('K1 Print', 'n/a', "The allocation workpaper has no shareholders.", "The allocation workpaper has no shareholders.")
     chosen = list(shareholders) if shareholders is not None else sorted(owners)
     unknown = [o for o in chosen if o not in owners]
     if unknown:
-        raise ValueError("Shareholder not in this allocation workpaper: " + ", ".join(map(str, unknown)))
+        raise refuse('K1 Print', 'n/a', "Shareholder not in this allocation workpaper: " + ", ".join(map(str, unknown)), "Shareholder not in this allocation workpaper: " + ", ".join(map(str, unknown)))
     headers = headers or {}
     return [scorp_k1_instance(owners[o]["box_candidates"], header=headers.get(o)) for o in chosen]

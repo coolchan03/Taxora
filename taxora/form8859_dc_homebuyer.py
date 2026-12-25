@@ -13,6 +13,7 @@ tax_year=2026: f8859--2026.pdf (sha256 b8029c51...). Same lines 1-4; line 1 is t
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 
@@ -20,20 +21,20 @@ ZERO = Decimal("0.00")
 def _a(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Form 8859 {label} cannot be negative.")
+        raise refuse('Form 8859', 'n/a', f"Form 8859 {label} cannot be negative.", f"Form 8859 {label} cannot be negative.")
     return m
 
 
 def dc_homebuyer_credit(*, tax_before_credits, carryforward_from_2024=None, carryforward_from_2025=None,
                         other_credits_total="0", reviewed=False, tax_year=2025):
     if tax_year not in (2025, 2026):
-        raise ValueError("Form 8859 is built for 2025 and 2026.")
+        raise refuse('Form 8859', 'n/a', "Form 8859 is built for 2025 and 2026.", "Form 8859 is built for 2025 and 2026.")
     prior = carryforward_from_2024 if tax_year == 2025 else carryforward_from_2025
     other = carryforward_from_2025 if tax_year == 2025 else carryforward_from_2024
     if prior is None or other is not None:
-        raise ValueError("Form 8859 line 1 is the prior year's line 4: give only that year's carryforward.")
+        raise refuse('Form 8859', '1', "Form 8859 line 1 is the prior year's line 4: give only that year's carryforward.", "Form 8859 line 1 is the prior year's line 4: give only that year's carryforward.")
     if not reviewed:
-        raise ValueError("Form 8859 input must be reviewed.")
+        raise refuse('Form 8859', 'n/a', "Form 8859 input must be reviewed.", "Form 8859 input must be reviewed.")
     l1 = _a("line 1", prior)
     w1 = _a("worksheet line 1", tax_before_credits)
     w2 = _a("worksheet line 2", other_credits_total)

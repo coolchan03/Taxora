@@ -7,6 +7,7 @@ from pypdf import PdfReader, PdfWriter
 
 from . import bonus_depreciation, macrs, section179
 from .money import money
+from .diagnostics import refuse
 
 
 PIN = "c05f9d1f5e26b1b21e18b0a13adbbcd3d568bb9f3ca53bd7bba7c795c7799b4a"
@@ -18,29 +19,29 @@ def _part_one(review, costs):
     """i4562--2025.pdf pp. 4–5. Include eligible costs even when not elected."""
     if (not isinstance(review, dict) or set(review) != {"eligible", "active_income", "carryover", "confirmed"}
             or review["confirmed"] is not True or not isinstance(review["eligible"], dict)):
-        raise ValueError("Confirm the complete section 179 inventory and business income.")
+        raise refuse('Corporate 4562', 'n/a', "Confirm the complete section 179 inventory and business income.", "Confirm the complete section 179 inventory and business income.")
     zero = money(0)
     cost = elected = zero
     fields = {}
     reductions = {}
     for key, raw in review["eligible"].items():
         if key not in costs:
-            raise ValueError("Section 179 requires a matching 2025 asset ID.")
+            raise refuse('Corporate 4562', 'n/a', "Section 179 requires a matching 2025 asset ID.", "Section 179 requires a matching 2025 asset ID.")
         value = money(raw)
         if not zero <= value <= costs[key]:
-            raise ValueError("Section 179 election must be between zero and eligible equipment cost.")
+            raise refuse('Corporate 4562', 'n/a', "Section 179 election must be between zero and eligible equipment cost.", "Section 179 election must be between zero and eligible equipment cost.")
         cost += costs[key]
         if value:
             if not key.isascii() or len(key) > 36:
-                raise ValueError("Use an equipment description of up to 36 ASCII characters for line 6.")
+                raise refuse('Corporate 4562', '6', "Use an equipment description of up to 36 ASCII characters for line 6.", "Use an equipment description of up to 36 ASCII characters for line 6.")
             reductions[key] = value
             elected += value
     carry = money(review["carryover"])
     if carry < zero or not (carry or elected):
-        raise ValueError("Enter a nonnegative carryover and either an election or a prior carryover.")
+        raise refuse('Corporate 4562', 'n/a', "Enter a nonnegative carryover and either an election or a prior carryover.", "Enter a nonnegative carryover and either an election or a prior carryover.")
     limit = section179.limit(2025, str(cost))
     if elected > limit:
-        raise ValueError(f"Section 179 elections exceed the line 5 limit of {limit}.")
+        raise refuse('Corporate 4562', '5', f"Section 179 elections exceed the line 5 limit of {limit}.", f"Section 179 elections exceed the line 5 limit of {limit}.")
     income = min(limit, max(zero, money(review["active_income"])))
     allowed = min(income, elected + carry)
     fields.update({4: section179.MAXIMUM, 5: cost, 6: section179.PHASE_OUT_THRESHOLD,
@@ -68,38 +69,38 @@ def prepare(data):
                                                         {"reviewed", "assets", "section179"})
             or data["reviewed"] is not True or not isinstance(data["assets"], list)
             or (not data["assets"] and "section179" not in data)):
-        raise ValueError("Form 4562 needs a complete reviewed equipment inventory.")
+        raise refuse('Corporate 4562', 'n/a', "Form 4562 needs a complete reviewed equipment inventory.", "Form 4562 needs a complete reviewed equipment inventory.")
     zero = money(0)
     total = fourth = prior = bonus = zero
     current = []
     seen = set()
     for asset in data["assets"]:
         if not isinstance(asset, dict) or set(asset) != set(KEYS):
-            raise ValueError("Complete each Form 4562 asset.")
+            raise refuse('Corporate 4562', 'n/a', "Complete each Form 4562 asset.", "Complete each Form 4562 asset.")
         key, placed, years, basis, treatment = (asset[k] for k in KEYS)
         if (not isinstance(key, str) or not key.isprintable() or key.strip() != key
                 or len(key.split()) != 1 or key.casefold() in seen):
-            raise ValueError("Enter a unique single-word asset ID.")
+            raise refuse('Corporate 4562', 'n/a', "Enter a unique single-word asset ID.", "Enter a unique single-word asset ID.")
         seen.add(key.casefold())
         try:
             placed = date.fromisoformat(placed)
         except (ValueError, TypeError):
-            raise ValueError("Enter the service date as YYYY-MM-DD.") from None
+            raise refuse('Corporate 4562', 'n/a', "Enter the service date as YYYY-MM-DD.", "Enter the service date as YYYY-MM-DD.") from None
         if type(years) is not int or years not in PERIODS or placed.year > 2025:
-            raise ValueError("Check the GDS recovery period and service date.")
+            raise refuse('Corporate 4562', 'n/a', "Check the GDS recovery period and service date.", "Check the GDS recovery period and service date.")
         basis = money(basis)
         if basis <= zero:
-            raise ValueError("Enter positive depreciable basis for each asset.")
+            raise refuse('Corporate 4562', 'n/a', "Enter positive depreciable basis for each asset.", "Enter positive depreciable basis for each asset.")
         quarter = (placed.month - 1) // 3 + 1
         mq = f"mid_quarter_q{quarter}"
         if placed.year < 2025:
             if treatment not in ("HY", "MQ"):
-                raise ValueError("Prior assets require their original HY or MQ convention.")
+                raise refuse('Corporate 4562', 'n/a', "Prior assets require their original HY or MQ convention.", "Prior assets require their original HY or MQ convention.")
             age = 2025 - placed.year
             if age <= years:
                 amount = macrs.schedule(basis, years, mq if treatment == "MQ" else "half_year")[age]["amount"]
                 if amount < zero:
-                    raise ValueError("Review prior depreciation rounding against the asset's remaining basis.")
+                    raise refuse('Corporate 4562', 'n/a', "Review prior depreciation rounding against the asset's remaining basis.", "Review prior depreciation rounding against the asset's remaining basis.")
                 prior += amount
             continue
         current.append((key, placed, years, basis, treatment, quarter, mq))
@@ -118,9 +119,9 @@ def prepare(data):
             try:
                 acquired = date.fromisoformat(treatment)
             except (TypeError, ValueError):
-                raise ValueError("Enter the qualified acquisition date or ineligible.") from None
+                raise refuse('Corporate 4562', 'n/a', "Enter the qualified acquisition date or ineligible.", "Enter the qualified acquisition date or ineligible.") from None
             if not date(2017, 9, 27) < acquired <= placed:
-                raise ValueError("Check qualified acquisition date against the service date.")
+                raise refuse('Corporate 4562', 'n/a', "Check qualified acquisition date against the service date.", "Check qualified acquisition date against the service date.")
             allowance = bonus_depreciation.allowance(
                 2025, str(basis), acquired_after_jan19_2025=acquired > date(2025, 1, 19),
                 long_production_or_aircraft=False)
@@ -150,7 +151,7 @@ def prepare(data):
 def append_pdf(writer, root, identity, result):
     source = (root / "f4562--2025.pdf").read_bytes()
     if sha256(source).hexdigest() != PIN:
-        raise ValueError("Unexpected 2025 Form 4562 template.")
+        raise refuse('Corporate 4562', 'n/a', "Unexpected 2025 Form 4562 template.", "Unexpected 2025 Form 4562 template.")
     fields, total, _ = result
     first = {1: identity["name"], 2: "Form 1120-H nonexempt activity", 3: identity["ein"], **fields}
     document = PdfWriter(clone_from=PdfReader(BytesIO(source)))

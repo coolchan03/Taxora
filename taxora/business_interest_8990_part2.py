@@ -13,6 +13,7 @@ from decimal import Decimal, localcontext
 
 from taxora.money import money, arithmetic_context
 from taxora.source_registry import require_verified
+from .diagnostics import refuse
 
 FORM = "Form 8990 Part II"
 ZERO = Decimal("0.00")
@@ -25,7 +26,8 @@ def part2_partnership(*, line1, line2, line3, line4, line5, line22, line25, line
         l1, l2, l3 = (money(str(v)) for v in (line1, line2, line3))
         l4, l5, l22, l25, l26, l31 = (money(str(v)) for v in (line4, line5, line22, line25, line26, line31))
         if min(l1, l2, l3, l4, l5, l22, l25, l26, l31) < ZERO:
-            raise ValueError("Form 8990 Part II input amounts must be nonnegative; "
+            raise refuse(FORM, 'n/a', "Form 8990 Part II input amounts must be nonnegative; "
+                             "pass-through and limitation lines cannot be negative.", "Form 8990 Part II input amounts must be nonnegative; "
                              "pass-through and limitation lines cannot be negative.")
         l32 = l31
         l33 = max(l5 - (l4 + l25), ZERO)

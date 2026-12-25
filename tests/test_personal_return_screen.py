@@ -10,6 +10,7 @@ from taxora.personal_return_screen import (
     SECTIONS,
     build_screen,
     gather_values,
+    render_text,
 )
 
 
@@ -322,3 +323,16 @@ class BuildScreenInputTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RenderTextTests(unittest.TestCase):
+    def test_render_text_contains_sections_fields_and_status(self):
+        text = render_text(build_screen(complete_values()))
+        self.assertIn("Income", text)
+        self.assertIn("Wages, salaries, tips", text)
+        self.assertIn("ready for review", text)
+
+    def test_render_text_lists_guidance_for_incomplete_return(self):
+        text = render_text(build_screen({}))
+        self.assertIn("Guidance", text)
+        self.assertIn("blocker", text)

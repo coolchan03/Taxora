@@ -10,6 +10,7 @@ print model exists.
 """
 from dataclasses import dataclass
 from typing import Mapping, Optional, Sequence, Tuple
+from .diagnostics import refuse
 
 FIELD_TYPES = frozenset(("amount", "text", "checkbox"))
 
@@ -46,20 +47,20 @@ def build_form_fields(
 ) -> Tuple[EntryField, ...]:
     """Return the ordered field list for one form. Refuses the form if any field lacks a caption."""
     if form not in SUPPORTED_FORMS and specs is None:
-        raise ValueError(f"unknown form {form!r}")
+        raise refuse('Return Entry Model', 'n/a', f"unknown form {form!r}", f"unknown form {form!r}")
     source = FORM_SPECS if specs is None else specs
     if form not in source:
         if form not in SUPPORTED_FORMS:
-            raise ValueError(f"unknown form {form!r}")
-        raise ValueError(f"{form}: no sourced line list")
+            raise refuse('Return Entry Model', 'n/a', f"unknown form {form!r}", f"unknown form {form!r}")
+        raise refuse('Return Entry Model', 'n/a', f"{form}: no sourced line list", f"{form}: no sourced line list")
 
     fields = []
     for line, field_type in source[form]:
         if field_type not in FIELD_TYPES:
-            raise ValueError(f"{form}: line {line} has unknown type {field_type!r}")
+            raise refuse('Return Entry Model', 'see message', f"{form}: line {line} has unknown type {field_type!r}", f"{form}: line {line} has unknown type {field_type!r}")
         caption = registry.get((form, line))
         if not isinstance(caption, str) or not caption.strip():
-            raise ValueError(f"{form}: missing printed caption for line {line}")
+            raise refuse('Return Entry Model', 'see message', f"{form}: missing printed caption for line {line}", f"{form}: missing printed caption for line {line}")
         fields.append(EntryField(form=form, line=line, caption=caption.strip(), type=field_type))
     return tuple(fields)
 

@@ -17,6 +17,7 @@ from taxora._state_lines import form_lines, ZERO, count, detail, nonneg, signed,
 from taxora.release_scope import require_state_package
 from taxora.state_ga_form500 import form500
 from taxora.state_ga_schedule1 import compute_schedule1
+from .diagnostics import refuse
 
 STATUSES = ("single", "mfj", "mfs", "hoh", "qss")
 _P = "Georgia Form 500"
@@ -75,7 +76,7 @@ def compute_ga500(*, filing_status, federal_agi, qualified_dependents="0", unbor
     s1 = None
     if part_year_or_nonresident:
         if schedule_1_additions or schedule_1_subtractions:
-            raise ValueError(f"{_P} part-year residents and nonresidents enter Schedule 1 results in Schedule 3 line 7.")
+            raise refuse('State GA Form500 Return', '7', f"{_P} part-year residents and nonresidents enter Schedule 1 results in Schedule 3 line 7.", f"{_P} part-year residents and nonresidents enter Schedule 1 results in Schedule 3 line 7.")
         subset("Schedule 3 column A", schedule_3_total, _S3)
         subset("Schedule 3 column C", schedule_3_georgia, _S3)
         lines = {k: {"a": schedule_3_total.get(k, "0"), "c": schedule_3_georgia.get(k, "0")}
@@ -87,7 +88,7 @@ def compute_ga500(*, filing_status, federal_agi, qualified_dependents="0", unbor
                       georgia_resident_183_days_or_last_day=bool(georgia_resident_183_days_or_last_day))
     else:
         if schedule_3_total or schedule_3_georgia:
-            raise ValueError(f"{_P} Schedule 3 is only for part-year residents and nonresidents.")
+            raise refuse('State GA Form500 Return', 'n/a', f"{_P} Schedule 3 is only for part-year residents and nonresidents.", f"{_P} Schedule 3 is only for part-year residents and nonresidents.")
         kwargs = {"itemized_deductions_12a": itemized_deductions, "itemized_adjustment_12b": itemized_adjustment,
                   "spouse_itemizes": spouse_itemizes}
         if schedule_1_additions or schedule_1_subtractions:
@@ -144,7 +145,7 @@ def compute_ind_cr(*, tax_after_other_credits, home_features="0", home_carryover
     require_state_package("GA")
     p = "Georgia IND-CR"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State GA Form500 Return', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     n = lambda label, v: nonneg(p, label, v)
     k = lambda label, v, top=20: count(p, label, v, top)
     l = {}
@@ -166,14 +167,14 @@ def compute_ind_cr(*, tax_after_other_credits, home_features="0", home_carryover
         l["212-" + name + "3"] = l["212-" + name + "1"] + l["212-" + name + "2"]
     if physician_rotations not in ("0", 0) and nurse_or_pa_rotations not in ("0", 0) and \
             k("rotations", physician_rotations) + k("rotations", nurse_or_pa_rotations) > 10:
-        raise ValueError(f"{p} 212 allows at most ten rotations in a year.")
+        raise refuse('State GA Form500 Return', 'n/a', f"{p} 212 allows at most ten rotations in a year.", f"{p} 212 allows at most ten rotations in a year.")
     l["213-1"] = Decimal(6000 * k("213 line 1", foster_children_first_five_years))
     l["213-3"] = l["213-1"]                                  # line 2 (after five years) cannot apply before 2026
     l["202-4"], l["204-6"] = use(l["202-3"]), use(l["204-5"])
     l["212-c1"], l["213-4"] = use(l["212-a3"] + l["212-b3"]), use(l["213-3"])
     l["201-1"], l["201-2"] = n("201 line 1", home_carryover), n("201 line 2", home_features)
     if l["201-2"] > 500:
-        raise ValueError(f"{p} 201 line 2 cannot exceed $500 a residence.")
+        raise refuse('State GA Form500 Return', '2', f"{p} 201 line 2 cannot exceed $500 a residence.", f"{p} 201 line 2 cannot exceed $500 a residence.")
     l["201-3"] = use(l["201-1"] + l["201-2"])
     l["201-4"] = l["201-1"] + l["201-2"] - l["201-3"]
     l["203-1"], l["203-2"] = n("203 line 1", guard_carryover), n("203 line 2", guard_insurance_premiums)

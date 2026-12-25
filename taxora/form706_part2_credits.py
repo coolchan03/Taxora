@@ -17,22 +17,23 @@ line 12 less line 15); an unreviewed input set.
 from decimal import ROUND_HALF_UP, Decimal
 
 from taxora.money import CENT, money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 
 
 def _amt(label, value):
     if value is None:
-        raise ValueError(f"Missing Form 706 Part II line {label}; enter 0 if none.")
+        raise refuse('Form 706', 'see message', f"Missing Form 706 Part II line {label}; enter 0 if none.", f"Missing Form 706 Part II line {label}; enter 0 if none.")
     amount = money(value if isinstance(value, str) else str(value))
     if amount < 0:
-        raise ValueError(f"Form 706 Part II line {label} can't be negative.")
+        raise refuse('Form 706', 'see message', f"Form 706 Part II line {label} can't be negative.", f"Form 706 Part II line {label} can't be negative.")
     return amount
 
 
 def part2_credits(*, line12, line13, line14, line15, line16, line19, line21, reviewed):
     if reviewed is not True:
-        raise ValueError("Form 706 Part II credits require an explicitly reviewed input set.")
+        raise refuse('Form 706', 'n/a', "Form 706 Part II credits require an explicitly reviewed input set.", "Form 706 Part II credits require an explicitly reviewed input set.")
     # estate_tax() returns line 12 from the Table A rate math with extra decimal places; round it
     # half-up to whole cents here (taxora.money's explicit cent rule). Strings go through money().
     if isinstance(line12, Decimal):
@@ -42,7 +43,7 @@ def part2_credits(*, line12, line13, line14, line15, line16, line19, line21, rev
                           (("13", line13), ("14", line14), ("15", line15), ("16", line16)))
     l17 = l13 + l14 + l15 + l16
     if l17 > l12:
-        raise ValueError("Form 706 Part II line 17 (total credits) can't be more than line 12.")
+        raise refuse('Form 706', '17', "Form 706 Part II line 17 (total credits) can't be more than line 12.", "Form 706 Part II line 17 (total credits) can't be more than line 12.")
     l18 = l12 - l17
     l19 = _amt("19", line19)
     l20 = l18 + l19

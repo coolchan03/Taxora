@@ -21,6 +21,7 @@ tax_year=2026: f6781--2026.pdf (sha256 40cf032e...). Same Parts I-III arithmetic
 from decimal import Decimal
 
 from taxora.money import CENT, money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 
@@ -28,13 +29,13 @@ ZERO = Decimal("0.00")
 def _a(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Form 6781 {label} cannot be negative.")
+        raise refuse('Form 6781', 'n/a', f"Form 6781 {label} cannot be negative.", f"Form 6781 {label} cannot be negative.")
     return m
 
 
 def _term(row):
     if row.get("term") not in ("short", "long"):
-        raise ValueError("Form 6781 each straddle row needs a term of 'short' or 'long'.")
+        raise refuse('Form 6781', 'n/a', "Form 6781 each straddle row needs a term of 'short' or 'long'.", "Form 6781 each straddle row needs a term of 'short' or 'long'.")
     return row["term"]
 
 
@@ -42,11 +43,11 @@ def form6781(*, contracts=(), form_1099b_adjustment="0", box_d=False, carryback=
              unrecognized_rows=(), mixed_straddle_box=False, reviewed, tax_year=2025):
     """contracts: dicts {"loss","gain"} (account lines, positive magnitudes). Adjustment may be negative."""
     if tax_year not in (2025, 2026):
-        raise ValueError("Form 6781 is built for 2025 and 2026.")
+        raise refuse('Form 6781', 'n/a', "Form 6781 is built for 2025 and 2026.", "Form 6781 is built for 2025 and 2026.")
     if reviewed is not True:
-        raise ValueError("Form 6781 requires an explicitly reviewed input set.")
+        raise refuse('Form 6781', 'n/a', "Form 6781 requires an explicitly reviewed input set.", "Form 6781 requires an explicitly reviewed input set.")
     if mixed_straddle_box and (loss_rows or gain_rows):
-        raise ValueError("Form 6781 mixed straddle elections (boxes A-C) with Part II rows are not built.")
+        raise refuse('Form 6781', 'n/a', "Form 6781 mixed straddle elections (boxes A-C) with Part II rows are not built.", "Form 6781 mixed straddle elections (boxes A-C) with Part II rows are not built.")
     loss = sum((_a("loss", c.get("loss", "0")) for c in contracts), ZERO)
     gain = sum((_a("gain", c.get("gain", "0")) for c in contracts), ZERO)
     l3 = gain - loss
@@ -54,7 +55,7 @@ def form6781(*, contracts=(), form_1099b_adjustment="0", box_d=False, carryback=
     l5 = l3 + l4
     l6 = _a("line 6", carryback)
     if l6 > 0 and not (box_d and l5 < 0 and l6 <= -l5):
-        raise ValueError("Form 6781 line 6 needs box D, a net loss on line 5, and an amount not above that loss.")
+        raise refuse('Form 6781', '6', "Form 6781 line 6 needs box D, a net loss on line 5, and an amount not above that loss.", "Form 6781 line 6 needs box D, a net loss on line 5, and an amount not above that loss.")
     l7 = l5 + l6
     l8 = (l7 * Decimal("0.40")).quantize(CENT, rounding="ROUND_HALF_UP")
     r = {"line2_loss": loss, "line2_gain": gain, "line3": l3, "line5": l5, "line6": l6, "line7": l7, "line8": l8,

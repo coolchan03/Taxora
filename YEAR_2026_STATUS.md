@@ -1,7 +1,117 @@
-# Tax year 2026 status (2026-12-19)
+# Tax year 2026 status (2026-12-25)
 
 This page lists the 2026 sources found on irs.gov and the first 2026 build.
 Existing 2024 and 2025 work is unchanged. No e-filing.
+
+## Batch 7 (2026-12-25): provisional 2026 placeholders (owner direction: use 2025, change later)
+
+This section supersedes older Batch 5/6 bullets that say 2026 is completely blocked. The final
+2026 sources are still missing, and **no 2026 rule, threshold or SHA-256 pin was added from a
+draft**. On owner direction, the 2025 versions are used as clearly marked placeholders:
+
+- **`taxora/provisional_2026.py`**: shared registry (`CHANGE_LATER`), `warning()` and `mark()`.
+  Every marked result has `provisional_2026: True`, `provisional_sources`, `change_later`,
+  `unverified` (starts `PROVISIONAL 2026 - USES 2025 SOURCES; CHANGE WHEN FINAL 2026 SOURCES POST`),
+  `rules_tax_year: 2025` and `can_file: False` / `can_efile: False`.
+- **Schedule A (`f1040sa`)**: `individual_schedule_a.calculate` accepts a 2026 record with a
+  2025 prior-year opening and computes with 2025 Schedule A rules; `form1040_from_data.py`
+  accepts the provisional 2026 Schedule A workpaper and marks the return. `SCHEDULE_A_2026_REFUSAL`
+  is now the provisional warning, not a refusal.
+- **Form 8995-A (`f8995a`)**: `form8995a.py` accepts `tax_year=2026` using the 2025 thresholds
+  and rules (197,300 / 394,600, $400 minimum, phase-in ranges) and marks its result and trace;
+  the `form1040_from_data.py` QBI path accepts it for 2026.
+- **Form 1040 instructions (`i1040gi`)**: 2026 Schedule 2 lines 1y, 7, 8, 13a, 13b, 13g-13o, 13z
+  and Schedule 3 lines 6z, 13b, 13z are accepted as reviewed inputs using 2025 instructions;
+  the return is marked with `i1040gi`. Other unsupported lines still refuse.
+- **Form 1120 chain (`f1120`)**: `form1120_chain.compute` and `schedule_j` accept `tax_year=2026`
+  via `_rule_year` (2026 maps to the 2025 Form 1120 page 1, Schedule J and NOL rules) and mark
+  the result. PDF, return and print sets still refuse 2026. Form 1120-S and 1065 are unchanged.
+- **Form 4562 / 4797 (`f4562`, `f4797`)**: `fixed_asset_ledger.build_ledger` and
+  `calculate_asset` accept 2026 with the 2025 rules and mark both keys; `form4797.form4797` takes
+  `tax_year=2026` with the 2025 form and marks the result.
+- **Form 8949 (`f8949`)**: `box_totals` uses the 2025 boxes for 2026; `schedule_d_totals` marks
+  its 2026 result (`rules_tax_year: 2025`).
+- **Print**: `form1040_print_2026.py` shows a provisional line on the cover when the result is marked.
+- **Still not done**: final 2026 forms/instructions are not posted; 2026 business PDF/return/print
+  sets, 2026 Form 1120-S/1065, other unsupported Schedule 2/3 lines, 2026 states and e-filing
+  remain refused or absent. Details and the change-later checklist: `docs/PROVISIONAL_2026.md`.
+- **Tests**: `tests/test_provisional_2026.py`, updated `test_schedule_a_2026_refusal.py`,
+  `test_form8995a.py`, `test_year_2026_from_data.py` and `test_fixed_asset_ledger.py`.
+
+## Batch 6 (2026-12-25 re-check): final 2026 source status
+
+Checked on irs.gov again on 2026-12-25. No new rules, values or pins were added from drafts.
+
+- **Still final 2025 (blocked):** Form 1040 instructions `i1040gi.pdf` (page prints 2025, Feb 25, 2026);
+  Forms `f1120.pdf` (2025, posted 01/08/2026), `f4562.pdf` (2025), `f4797.pdf`, `f8949.pdf`,
+  `f8995a.pdf` and `f1040sa.pdf` (2025). The IRS forms list checked for Form 1120 shows revision
+  2025 for Form 1120 and its instructions.
+- **Drafts only (not for filing, not used):** `irs-dft/i1040gi--dft.pdf` (2026, posted 2026-11-24),
+  `irs-dft/f4562--dft.pdf` (2026, posted 12/15/2026), `irs-dft/i4797--dft.pdf` (2026, posted
+  12/11/2026) and `irs-dft/i8995a--dft.pdf` (2026, posted 2026-11-24). Drafts are not pinned and
+  no code or test uses them.
+- **New final source:** Instructions for Schedule C (Form 1040), `i1040sc.pdf`, now prints 2026
+  (Dec 1, 2026). This instruction update alone does not unblock a 2026 business return chain:
+  Forms 4562, 4797, 8995-A, Schedule A and the Form 1040 instructions remain 2025 final.
+- **What this means:** 2026 business return chains, 2026 Schedule A/8995-A and 2026 Schedule 2/3
+  lines that depend on the final Form 1040 instructions stay blocked. The 2026 Schedule 2/3 lines
+  already wired from the final 2026 form faces (Batch 5) are unchanged.
+
+## Batch 5 (2026-12-25): final 2026 Schedule 2/3 form faces and wiring
+
+This section supersedes older bullets below that say 2026 Schedule 2/3 entries are refused.
+
+- **Sources re-checked on irs.gov 2026-12-25.** `f1040s2.pdf` and `f1040s3.pdf` were
+downloaded and print **2026** (final forms; IRS forms listing showed them posted 12/01/2026).
+Their SHA-256 values match the pins already in `data/irs-2026-pdf-sha256.json` and the
+visually checked 2026 maps:
+  - `f1040s2--2026.pdf` sha256 `f77ecdf5d4cd5096e544e4f93c3263bbb0bd444f4dc20b08c627b6d01190ae88`
+  - `f1040s3--2026.pdf` sha256 `86c6d0c15c80a287c61cbc01fa9c15690aaa4bec6f4d5a918eef2c3b1703f92c`
+- **Still blocked for 2026 rules:** `i1040gi.pdf` (Form 1040 instructions, which contain
+the Schedule 2/3 instructions) is still the 2025 revision (downloaded on 2026-12-25; printed
+2025). Only an early-release 2026 draft (`irs-dft/i1040gi--dft.pdf`, dated 2026-11-24) was
+found; it is not pinned and nothing here uses it. Final 2026 Form 1040 instructions are still
+needed for lines that depend on eligibility, exceptions or worksheets.
+- **Still 2025 for business returns (checked on irs.gov 2026-12-25):** `f1120.pdf` ("For
+calendar year 2025"), `f4562.pdf` (2025), `f4797.pdf` (no 2026 revision), `f8949.pdf` (2025)
+and `f8995a.pdf` (2025). `f1040sa.pdf` and `i1040sca.pdf` are also still 2025. The 2026
+business page-1 figures in `taxora.business_2026` remain calculation-only; full 2026 business
+chains, return sets, print maps and PDF fills stay blocked until those forms are final.
+- **What is wired (schedule arithmetic + data path):**
+  - `taxora.individual_schedules_2_3` now takes `year=2026` and computes the final 2026
+    Schedule 2 lines (1z, 3, 14, 15, 16c, 17d, 19c, 20, 21) and Schedule 3 lines (7, 8, 14, 15)
+    from the printed 2026 form faces. 2026 Schedule 3 lines 5b and 6e are reserved and refused.
+  - `form1040_from_data(tax_year=2026)` accepts only 2026 Schedule 2/3 leaf lines from built
+    2026 calculators or the printed form face: Schedule 2 lines 4 (Schedule SE; or a reviewed
+    leaf when `schedule_se` is not given), 5 and 18 (Form 5329 via
+    `schedule2_lines_2026`), 6 (Form 8960 line 17), 11 and 17b (Form 8959), 16a (Form 4137),
+    16b (Form 8919), 13c/13d (computed from `hsa` by `form8889_2026`, or a reviewed leaf), and
+    17c (W-2 box 12). Line 2 is computed from Form 6251 AMT and line 4 from `schedule_se`.
+    Schedule 3 accepts line 2 (Form 2441 line 11), line 3 (computed from `education` by Form
+    8863 or a reviewed leaf), line 4 (Form 8880), line 5a (Form 5695 carryforward 2026), line
+    6b (Form 8801), line 6c (Form 8839 line 18), line 6g (Form 8396), line 6h (Form 8859) and
+    line 10 (extension payment). The 2026 totals flow to Form 1040 lines 17, 20, 23 and 31
+    (`line 3` -> 17, `line 21` -> 23, `line 8` -> 20, `line 15` -> 31).
+  - 2026 Schedule 8812 Part II-B line 22 and Credit Limit Worksheet B line 8 now use
+    Schedule 2 line 16c and line 17c through the shared helper (final 2026 Schedule 8812
+    page 2 checked). Schedule 3-A line 4 now receives Schedule 2 line 20 (draft Schedule 3-A,
+    still UNVERIFIED).
+  - Form 8960's 2026 line candidate is now `schedule2.6` (2025 stays `schedule2.12`).
+  - 2026 Schedule 2/3 printing fills every nonzero supported line in its 2026 box, refuses any
+    other nonzero line, and lists the supporting forms that are not printed (Forms 5329, 8960,
+    8959, 4137, 8919, 2441, 8880, 5695, 8801, 8839, 8396 and 8859 when used).
+- **Still refused for 2026 (clear message, not silently accepted):** Schedule 2 lines 1a-1f,
+  1y, 7-10, 12, 13a, 13b, 13e-13z, 17a, 19a and 19b (Forms 8962, 8936 Schedule A, 4255, 8611,
+  965-A, 8853, 8621, Schedule H or final 2026 instructions needed); Schedule 3 lines 1, 6a, 6d,
+  6f, 6i-6l, 6m, 6z, 9, 11, 12, 13a-13e and 13z (Forms 1116, 3800, Schedule R, 8936, 8834,
+  8911, 8912, 8978, 8962, 4136, 2439, 1062 or the 2026 payroll/extension rules needed). Form 1040
+  Schedule A, Form 8995-A, other Schedule 1 worksheets and 2026 Schedule D leaves remain
+  open as listed below.
+- Tests: `tests/test_year_2026_schedule23.py` (new: pins, arithmetic, calculator wiring,
+  Schedule 8812 mapping, Schedule 3-A mapping, printing), updated
+  `tests/test_year_2026_from_data.py`, and updated one stale 2026 line-candidate expectation
+  in `tests/test_year_2026_individual.py`. Focused run: 134 passed, 6 skipped (PDF fill tests
+  skip without references/).
 
 ## Batch 4 (2026-12-22): calculators, printing, screens, business page 1
 

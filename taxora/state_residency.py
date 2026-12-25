@@ -30,6 +30,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 
 from taxora.money import CENT, arithmetic_context, money
+from .diagnostics import refuse
 
 RESIDENT = "resident"
 PART_YEAR_RESIDENT = "part_year_resident"
@@ -52,7 +53,7 @@ class ResidencyPeriod:
         start = _as_date(self.start, "Period start")
         end = _as_date(self.end, "Period end")
         if end < start:
-            raise ValueError(f"Residency period ends before it starts ({start.isoformat()} to {end.isoformat()}).")
+            raise refuse('State Residency', 'n/a', f"Residency period ends before it starts ({start.isoformat()} to {end.isoformat()}).", f"Residency period ends before it starts ({start.isoformat()} to {end.isoformat()}).")
         object.__setattr__(self, "start", start)
         object.__setattr__(self, "end", end)
 
@@ -71,20 +72,20 @@ class ResidencyPeriod:
 
 def _as_date(value, label: str) -> date:
     if isinstance(value, datetime):
-        raise ValueError(f"{label} must be a calendar date, not a date and time.")
+        raise refuse('State Residency', 'n/a', f"{label} must be a calendar date, not a date and time.", f"{label} must be a calendar date, not a date and time.")
     if isinstance(value, date):
         return value
     if isinstance(value, str) and _ISO_DATE.fullmatch(value):
         try:
             return date.fromisoformat(value)
         except ValueError:
-            raise ValueError(f"{label} is not a real calendar date: {value!r}.") from None
-    raise ValueError(f"{label} must be a date or an ISO YYYY-MM-DD string.")
+            raise refuse('State Residency', 'n/a', f"{label} is not a real calendar date: {value!r}.", f"{label} is not a real calendar date: {value!r}.")
+    raise refuse('State Residency', 'n/a', f"{label} must be a date or an ISO YYYY-MM-DD string.", f"{label} must be a date or an ISO YYYY-MM-DD string.")
 
 
 def _year(year) -> int:
     if type(year) is not int or not 1 <= year <= 9999:
-        raise ValueError("Tax year must be a four-digit whole year.")
+        raise refuse('State Residency', 'n/a', "Tax year must be a four-digit whole year.", "Tax year must be a four-digit whole year.")
     return year
 
 
@@ -108,24 +109,22 @@ def validate_periods(periods, year: int, *, allow_empty: bool = False) -> tuple:
     if not items:
         if allow_empty:
             return ()
-        raise ValueError("At least one residency period is required.")
+        raise refuse('State Residency', 'n/a', "At least one residency period is required.", "At least one residency period is required.")
     checked = []
     for item in items:
         if not isinstance(item, ResidencyPeriod):
-            raise ValueError("Each residency period must be a ResidencyPeriod.")
+            raise refuse('State Residency', 'n/a', "Each residency period must be a ResidencyPeriod.", "Each residency period must be a ResidencyPeriod.")
         if item.start < first or item.end > last:
-            raise ValueError(
-                f"Residency period {item.start.isoformat()} to {item.end.isoformat()} is outside tax year {year}."
-            )
+            raise refuse('State Residency', 'n/a', f"Residency period {item.start.isoformat()} to {item.end.isoformat()} is outside tax year {year}.", f"Residency period {item.start.isoformat()} to {item.end.isoformat()} is outside tax year {year}.")
         checked.append(item)
     checked.sort(key=lambda p: (p.start, p.end))
     for previous, current in zip(checked, checked[1:]):
         if current.start <= previous.end:
-            raise ValueError(
-                "Residency periods overlap: "
+            raise refuse('State Residency', 'n/a', "Residency periods overlap: "
                 f"{previous.start.isoformat()} to {previous.end.isoformat()} and "
-                f"{current.start.isoformat()} to {current.end.isoformat()}."
-            )
+                f"{current.start.isoformat()} to {current.end.isoformat()}.", "Residency periods overlap: "
+                f"{previous.start.isoformat()} to {previous.end.isoformat()} and "
+                f"{current.start.isoformat()} to {current.end.isoformat()}.")
     return tuple(checked)
 
 
@@ -164,7 +163,7 @@ def proration_factor(resident_days_count: int, year: int) -> Decimal:
     year = _year(year)
     total = days_in_year(year)
     if type(resident_days_count) is not int or not 0 <= resident_days_count <= total:
-        raise ValueError(f"Resident days must be a whole number from 0 through {total} for tax year {year}.")
+        raise refuse('State Residency', 'n/a', f"Resident days must be a whole number from 0 through {total} for tax year {year}.", f"Resident days must be a whole number from 0 through {total} for tax year {year}.")
     if resident_days_count == 0:
         return Decimal("0")
     if resident_days_count == total:
@@ -176,25 +175,25 @@ def proration_factor(resident_days_count: int, year: int) -> Decimal:
 
 def _amount(value, label: str) -> Decimal:
     if isinstance(value, bool) or isinstance(value, float):
-        raise ValueError(f"{label} must be an exact amount in dollars (int, string or Decimal), not a float or bool.")
+        raise refuse('State Residency', 'n/a', f"{label} must be an exact amount in dollars (int, string or Decimal), not a float or bool.", f"{label} must be an exact amount in dollars (int, string or Decimal), not a float or bool.")
     if isinstance(value, Decimal):
         if not value.is_finite():
-            raise ValueError(f"{label} must be a finite amount.")
+            raise refuse('State Residency', 'n/a', f"{label} must be a finite amount.", f"{label} must be a finite amount.")
         value = str(value)
     elif isinstance(value, int):
         value = str(value)
     if not isinstance(value, str):
-        raise ValueError(f"{label} must be an exact amount in dollars (int, string or Decimal).")
+        raise refuse('State Residency', 'n/a', f"{label} must be an exact amount in dollars (int, string or Decimal).", f"{label} must be an exact amount in dollars (int, string or Decimal).")
     try:
         return money(value.strip())
     except ValueError:
-        raise ValueError(f"{label} must be a finite dollar amount with at most two decimals: {value!r}.") from None
+        raise refuse('State Residency', 'n/a', f"{label} must be a finite dollar amount with at most two decimals: {value!r}.", f"{label} must be a finite dollar amount with at most two decimals: {value!r}.") from None
 
 
 def _check_count(resident_days_count, year: int) -> int:
     total = days_in_year(year)
     if type(resident_days_count) is not int or not 0 <= resident_days_count <= total:
-        raise ValueError(f"Resident days must be a whole number from 0 through {total} for tax year {year}.")
+        raise refuse('State Residency', 'n/a', f"Resident days must be a whole number from 0 through {total} for tax year {year}.", f"Resident days must be a whole number from 0 through {total} for tax year {year}.")
     return resident_days_count
 
 
@@ -234,11 +233,11 @@ def part_year_income(total, resident_days_count: int, year: int, directly_alloca
     value = _amount(total, "Total income")
     direct = Decimal("0.00") if directly_allocated is None else _amount(directly_allocated, "Directly allocated income")
     if direct < 0:
-        raise ValueError("Directly allocated state-source income cannot be negative.")
+        raise refuse('State Residency', 'n/a', "Directly allocated state-source income cannot be negative.", "Directly allocated state-source income cannot be negative.")
     if direct > 0 and value < 0:
-        raise ValueError("A positive directly allocated amount is not supported when total income is negative; allocate the loss by proration only.")
+        raise refuse('State Residency', 'n/a', "A positive directly allocated amount is not supported when total income is negative; allocate the loss by proration only.", "A positive directly allocated amount is not supported when total income is negative; allocate the loss by proration only.")
     if value >= 0 and direct > value:
-        raise ValueError(f"Directly allocated income ({direct}) cannot be more than total income ({value}).")
+        raise refuse('State Residency', 'n/a', f"Directly allocated income ({direct}) cannot be more than total income ({value}).", f"Directly allocated income ({direct}) cannot be more than total income ({value}).")
     pool = value - direct
     pooled = allocate_by_days(pool, resident_days_count, year)
     state_share = pooled["resident"] + direct
@@ -260,9 +259,9 @@ def nonresident_taxable_income(total, source_state_amount) -> Decimal:
     value = _amount(total, "Total income")
     source = _amount(source_state_amount, "State-source income")
     if source < 0:
-        raise ValueError("State-source income cannot be negative; state loss rules are applied by the state package.")
+        raise refuse('State Residency', 'n/a', "State-source income cannot be negative; state loss rules are applied by the state package.", "State-source income cannot be negative; state loss rules are applied by the state package.")
     if source > 0 and value < 0:
-        raise ValueError("State-source income cannot be positive when total income is negative.")
+        raise refuse('State Residency', 'n/a', "State-source income cannot be positive when total income is negative.", "State-source income cannot be positive when total income is negative.")
     if value >= 0 and source > value:
-        raise ValueError(f"State-source income ({source}) cannot be more than total income ({value}).")
+        raise refuse('State Residency', 'n/a', f"State-source income ({source}) cannot be more than total income ({value}).", f"State-source income ({source}) cannot be more than total income ({value}).")
     return source

@@ -14,6 +14,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import entered
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 _RATES = (
     ("E", ".0025", """1704 8706"""),
@@ -40,9 +41,9 @@ def district(number, base):
     require_state_package("OH")
     found = DISTRICTS.get(str(number))
     if found is None:
-        raise ValueError(f"Ohio SD 100: district {number} has no 2025 school district income tax on the State's list.")
+        raise refuse('State OH Sd100', 'n/a', f"Ohio SD 100: district {number} has no 2025 school district income tax on the State's list.", f"Ohio SD 100: district {number} has no 2025 school district income tax on the State's list.")
     if found[0] != base:
-        raise ValueError(f"Ohio SD 100: district {number} uses the {'earned income' if found[0] == 'E' else 'traditional'} tax base.")
+        raise refuse('State OH Sd100', 'n/a', f"Ohio SD 100: district {number} uses the {'earned income' if found[0] == 'E' else 'traditional'} tax base.", f"Ohio SD 100: district {number} uses the {'earned income' if found[0] == 'E' else 'traditional'} tax base.")
     return found[1]
 
 
@@ -63,7 +64,7 @@ def compute_sd100(*, line_1_ohio_agi, line_2_business_income_deduction="0", line
     for c, number in (("a", traditional_district_a), ("b", traditional_district_b)):
         if not number:
             if l["22" + c]:
-                raise ValueError("Ohio SD 100 line 22 needs the school district number.")
+                raise refuse('State OH Sd100', '22', "Ohio SD 100 line 22 needs the school district number.", "Ohio SD 100 line 22 needs the school district number.")
             continue
         l["24" + c] = district(number, "T")
         l["23" + c] = min(l["5"], l["22" + c])
@@ -74,7 +75,7 @@ def compute_sd100(*, line_1_ohio_agi, line_2_business_income_deduction="0", line
     for c, number in (("a", earned_district_a), ("b", earned_district_b)):
         if not number:
             if l["29" + c] or l["30" + c]:
-                raise ValueError("Ohio SD 100 lines 29 and 30 need the school district number.")
+                raise refuse('State OH Sd100', '29', "Ohio SD 100 lines 29 and 30 need the school district number.", "Ohio SD 100 lines 29 and 30 need the school district number.")
             continue
         l["34" + c] = district(number, "E")
         l["31" + c] = max(ZERO, l["29" + c] + l["30" + c])
@@ -92,6 +93,6 @@ def compute_sd100(*, line_1_ohio_agi, line_2_business_income_deduction="0", line
     l["18"] = l["16"] + l["17"]
     l["19"] = max(ZERO, l["15"] - l["10"])
     if l["20"] > l["19"]:
-        raise ValueError("Ohio SD 100 line 20 cannot be more than the line 19 overpayment.")
+        raise refuse('State OH Sd100', '20', "Ohio SD 100 line 20 cannot be more than the line 19 overpayment.", "Ohio SD 100 line 20 cannot be more than the line 19 overpayment.")
     l["21"] = l["19"] - l["20"]
     return l

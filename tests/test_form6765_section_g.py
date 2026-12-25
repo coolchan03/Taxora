@@ -43,7 +43,8 @@ class Form6765SectionGMapTests(unittest.TestCase):
     def test_section_g_input_gets_guided_refusal(self):
         with self.assertRaises(ValueError) as ctx:
             print_values("6765", {"6765:p3:49a.r1": "12-3456789"})
-        self.assertEqual(str(ctx.exception), SECTION_G_REFUSAL)
+        self.assertIn(SECTION_G_REFUSAL, str(ctx.exception))
+        self.assertIn("Fix:", str(ctx.exception))
         with self.assertRaises(ValueError):
             print_values("6765", {"6765:p4:53.total": "100"})
         self.assertEqual(print_values("6765", {"6765:p1:6": "0.1234"}), {(1, "6"): "0.1234"})

@@ -71,8 +71,18 @@ individual_deductions.py, schedule_se.py, niit_8960.py).
 - 2026 Schedule 8812 (f1040s8--2026.pdf, sha256
   05b96bd809b37cfd0c223ac0909d2d82645eb8bfd6244701189f40ab8a4ab45c): CTC $2,200,
   ACTC $1,700; 2026 Schedule 8812 instructions were not posted as of December 2026.
+- 2026 Schedules 2 and 3 (final forms, checked on irs.gov 2026-12-25):
+  f1040s2--2026.pdf sha256
+  f77ecdf5d4cd5096e544e4f93c3263bbb0bd444f4dc20b08c627b6d01190ae88 and
+  f1040s3--2026.pdf sha256
+  86c6d0c15c80a287c61cbc01fa9c15690aaa4bec6f4d5a918eef2c3b1703f92c. Their line layout
+  is used by taxora.individual_schedules_2_3 (year=2026). The 2026 Form 1040 instructions
+  (i1040gi.pdf) are still the 2025 revision plus an early-release draft; no 2026
+  instruction rule is taken from the draft.
 """
 from __future__ import annotations
+
+from taxora.diagnostics import refuse
 
 from datetime import date
 from decimal import Decimal
@@ -125,6 +135,8 @@ SOURCES = {
         "form_1040": "https://www.irs.gov/pub/irs-pdf/f1040.pdf",
         "form_1040_s1": "https://www.irs.gov/pub/irs-pdf/f1040s1.pdf",
         "form_1040_s1a": "https://www.irs.gov/pub/irs-pdf/f1040s1a.pdf",
+        "form_1040_s2": "https://www.irs.gov/pub/irs-pdf/f1040s2.pdf",
+        "form_1040_s3": "https://www.irs.gov/pub/irs-pdf/f1040s3.pdf",
         "form_1040_s8": "https://www.irs.gov/pub/irs-pdf/f1040s8.pdf",
         "form_6251": "https://www.irs.gov/pub/irs-pdf/f6251.pdf",
         "form_8863": "https://www.irs.gov/pub/irs-pdf/f8863.pdf",
@@ -140,6 +152,8 @@ SOURCES = {
             "f1040--2026.pdf": "b9c7d6f6027374fdd5dc4688bd9c8b1098084fabe719910aa2607c8e897ee2ef",
             "f1040s1--2026.pdf": "975a0829bf951d2fd8e9120a7e24b795eed4d7651b0fd5969cca2c7188cb62c7",
             "f1040s1a--2026.pdf": "d9fa8bcd087b92d10cad7be644b7369e18ecd719d9524f5b0849d2a9a2840b54",
+            "f1040s2--2026.pdf": "f77ecdf5d4cd5096e544e4f93c3263bbb0bd444f4dc20b08c627b6d01190ae88",
+            "f1040s3--2026.pdf": "86c6d0c15c80a287c61cbc01fa9c15690aaa4bec6f4d5a918eef2c3b1703f92c",
             "f1040s8--2026.pdf": "05b96bd809b37cfd0c223ac0909d2d82645eb8bfd6244701189f40ab8a4ab45c",
             "f6251--2026.pdf": "e5fda128e9345ae30e3ac45d21abb093303018882e378b39b80303280d60d38c",
             "f8863--2026.pdf": "290771de5dbbbede2de9e7cb2ba8a7d51a08aa10e89b4ed74cfdbdb631af167f",
@@ -384,7 +398,7 @@ RULES = {
 def rules_for(year):
     """Return the reviewed rule table for a supported tax year."""
     if type(year) is not int or year not in RULES:
-        raise ValueError(f"Unsupported tax year {year!r}; supported years are 2024, 2025 and 2026.")
+        raise refuse('Tax year', 'Tax year', f"Unsupported tax year {year!r}; supported years are 2024, 2025 and 2026.", 'Use a supported tax year.')
     return RULES[year]
 
 

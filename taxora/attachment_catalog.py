@@ -6,6 +6,7 @@ assembly order.
 """
 
 from .form1040_print import ATTACHMENT_SOURCES, ATTACHMENT_TITLES, validate_attachment_catalog
+from .diagnostics import refuse
 
 
 def reviewed_attachment_catalog(form, tax_year):
@@ -22,7 +23,7 @@ def reviewed_attachment_catalog(form, tax_year):
                       "title": title, "source": ATTACHMENT_SOURCES[name]}
                      for order, (name, (sequence, title))
                      in enumerate(ATTACHMENT_TITLES.items(), start=1))
-    raise ValueError(f"No reviewed attachment catalog is installed for {tax_year} Form {form}.")
+    raise refuse('Attachment Catalog', 'n/a', f"No reviewed attachment catalog is installed for {tax_year} Form {form}.", f"No reviewed attachment catalog is installed for {tax_year} Form {form}.")
 
 
 def attachment_metadata(form, tax_year, name):
@@ -30,4 +31,4 @@ def attachment_metadata(form, tax_year, name):
     for row in reviewed_attachment_catalog(form, tax_year):
         if row["name"] == name:
             return row
-    raise ValueError(f"Attachment {name!r} is not in the reviewed {tax_year} Form {form} catalog.")
+    raise refuse('Attachment Catalog', 'n/a', f"Attachment {name!r} is not in the reviewed {tax_year} Form {form} catalog.", f"Attachment {name!r} is not in the reviewed {tax_year} Form {form} catalog.")

@@ -19,6 +19,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora._state_lines import ZERO, count, gate_inputs, nonneg, signed, status, whole
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 _P = "Oregon Form OR-40"
 STATUSES = ("single", "mfj", "mfs", "hoh", "widowed")
@@ -82,7 +83,7 @@ def standard_deduction(*, filing_status, age_blind_boxes=0, claimed_dependent=Fa
     basic = Decimal({"single": 2835, "mfs": 2835, "mfj": 5670, "widowed": 5670, "hoh": 4560}[filing_status])
     if claimed_dependent:
         if filing_status != "single":
-            raise ValueError(f"{_P} standard deduction for a married or other dependent is not supported.")
+            raise refuse('State OR Form40', 'n/a', f"{_P} standard deduction for a married or other dependent is not supported.", f"{_P} standard deduction for a married or other dependent is not supported.")
         basic = min(basic, max(nonneg(_P, "earned income", earned_income) + 450, Decimal(1350)))
     return ZERO if filing_status == "mfs" and spouse_itemizes else basic + add
 
@@ -98,7 +99,7 @@ def exemption_credit(*, filing_status, federal_agi, claimed_dependent=False, reg
     deps = count(_P, "line 6c", dependents)
     disabled = count(_P, "line 6d", disabled_children, deps)
     if claimed_dependent and regular:
-        raise ValueError(f"{_P} a claimed dependent has no regular exemption.")
+        raise refuse('State OR Form40', 'n/a', f"{_P} a claimed dependent has no regular exemption.", f"{_P} a claimed dependent has no regular exemption.")
     agi = signed(federal_agi)
     credited = (regular + deps if agi <= (100000 if filing_status in ("single", "mfs") else 200000) else 0) + (
         severe + disabled if agi <= 100000 else 0)
@@ -147,7 +148,7 @@ def compute_or40(*, filing_status, federal_agi, additions="0", federal_tax_liabi
     l["29"] = max(ZERO, l["24"] - l["28"])
     l["30"] = n("30", carryforward_credits)
     if l["30"] > l["29"]:
-        raise ValueError(f"{_P} line 30 cannot exceed line 29.")
+        raise refuse('State OR Form40', '30', f"{_P} line 30 cannot exceed line 29.", f"{_P} line 30 cannot exceed line 29.")
     l["31"] = l["29"] - l["30"]
     for line, value in (("32", kicker), ("33", withholding), ("34", prior_refund), ("35", estimated_payments),
                         ("36", pte_payments), ("39", other_refundable)):
@@ -155,7 +156,7 @@ def compute_or40(*, filing_status, federal_agi, additions="0", federal_tax_liabi
     l["37"] = whole(n("37 federal EITC", federal_eitc) * Decimal("0.12" if child_under_3 else "0.09"))
     young = count(_P, "children under 6", children_under_6, deps)
     if young and filing_status == "mfs":
-        raise ValueError(f"{_P} the Kids Credit is not allowed for married filing separately.")
+        raise refuse('State OR Form40', 'n/a', f"{_P} the Kids Credit is not allowed for married filing separately.", f"{_P} the Kids Credit is not allowed for married filing separately.")
     l["38"] = kids_credit(qualifying_income=str(l["15"] + n("38 add-back", kids_addback)),
                           children_under_6=young)
     l["40"] = sum((l[k] for k in ("32", "33", "34", "35", "36", "37", "38", "39")), ZERO)
@@ -167,6 +168,6 @@ def compute_or40(*, filing_status, federal_agi, additions="0", federal_tax_liabi
     credit, gifts = n("48", apply_to_estimates), n("49-51", donations)
     l["52"] = credit + gifts
     if l["52"] > l["47"]:
-        raise ValueError(f"{_P} line 52 cannot exceed the line 47 refund.")
+        raise refuse('State OR Form40', '52', f"{_P} line 52 cannot exceed the line 47 refund.", f"{_P} line 52 cannot exceed the line 47 refund.")
     l["53"] = l["47"] - l["52"]
     return l

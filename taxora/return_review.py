@@ -6,6 +6,7 @@ navigation, visible severity words (not color alone), and diagnostic fixes
 next to the affected form and line. No Tk dependency is required.
 """
 from __future__ import annotations
+from .diagnostics import refuse
 
 SEVERITY_LABELS = {"blocker": "BLOCKER", "warning": "WARNING", "info": "INFO"}
 COLUMNS = ("Severity", "Form", "Line", "Issue", "Fix")
@@ -14,7 +15,7 @@ COLUMNS = ("Severity", "Form", "Line", "Issue", "Fix")
 def checklist_text(report):
     """Return a concise text reviewer checklist for one readiness report."""
     if not isinstance(report, dict) or report.get("schema") != "taxora/filing-readiness/1":
-        raise ValueError("A Taxora filing-readiness report is required.")
+        raise refuse('Return Review', 'n/a', "A Taxora filing-readiness report is required.", "A Taxora filing-readiness report is required.")
     lines = [
         f"Review checklist: {report['form']} tax year {report['tax_year']} "
         f"(client {report['client_id']}, return {report['return_id']})",
@@ -59,14 +60,14 @@ def review_workspace_model(report, *, selected=0):
     included so a Tk view can implement them without guessing.
     """
     if not isinstance(report, dict) or report.get("schema") != "taxora/filing-readiness/1":
-        raise ValueError("A Taxora filing-readiness report is required.")
+        raise refuse('Return Review', 'n/a', "A Taxora filing-readiness report is required.", "A Taxora filing-readiness report is required.")
     rows = _rows(report)
     if selected is not None and type(selected) is not int:
-        raise ValueError("selected must be a valid diagnostic row index or None.")
+        raise refuse('Return Review', 'n/a', "selected must be a valid diagnostic row index or None.", "selected must be a valid diagnostic row index or None.")
     if not rows:
         selected_index = None
     elif selected is None or not 0 <= selected < len(rows):
-        raise ValueError("selected must be a valid diagnostic row index or None.")
+        raise refuse('Return Review', 'n/a', "selected must be a valid diagnostic row index or None.", "selected must be a valid diagnostic row index or None.")
     else:
         selected_index = selected
     first_blocker = next((i for i, row in enumerate(rows) if row["severity"] == "blocker"), None)

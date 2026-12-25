@@ -23,6 +23,7 @@ from decimal import Decimal
 
 from taxora.release_scope import require_state_package
 from taxora.whole_dollars import ZERO, amount, check_common, count, signed, whole
+from .diagnostics import refuse
 
 STATUSES = ("1", "2", "3", "4", "5")
 RATES = ("0.015", "0.032", "0.043", "0.047", "0.049", "0.059")
@@ -41,7 +42,7 @@ def tax(filing_status, taxable_income):
     """Line 18 (tax rate table)."""
     require_state_package("NM")
     if filing_status not in STATUSES:
-        raise ValueError("New Mexico PIT-1 filing status must be one of " + ", ".join(STATUSES) + ".")
+        raise refuse('State NM Pit1', 'n/a', "New Mexico PIT-1 filing status must be one of " + ", ".join(STATUSES) + ".", "New Mexico PIT-1 filing status must be one of " + ", ".join(STATUSES) + ".")
     t = amount("New Mexico PIT-1", "line 17", taxable_income)
     if t > 100000:
         base, floor, top = HIGH[filing_status]
@@ -73,11 +74,11 @@ def compute_pit1(*, filing_status, federal_agi, federal_deduction, exemptions, q
     require_state_package("NM")
     apportioned = pit_b_tax not in (None, "")
     if part_year_or_nonresident and not apportioned:
-        raise ValueError("New Mexico PIT-1 part-year, first-year and nonresident returns need the PIT-B line 14 tax. Fill PIT-B first.")
+        raise refuse('State NM Pit1', '14', "New Mexico PIT-1 part-year, first-year and nonresident returns need the PIT-B line 14 tax. Fill PIT-B first.", "New Mexico PIT-1 part-year, first-year and nonresident returns need the PIT-B line 14 tax. Fill PIT-B first.")
     check_common("New Mexico PIT-1", reviewed=reviewed, part_year_or_nonresident=False,
                  filing_status=filing_status, statuses=STATUSES)
     if claimed_as_dependent:
-        raise ValueError("New Mexico PIT-1 returns of a person claimed as a dependent are not supported.")
+        raise refuse('State NM Pit1', 'n/a', "New Mexico PIT-1 returns of a person claimed as a dependent are not supported.", "New Mexico PIT-1 returns of a person claimed as a dependent are not supported.")
     n = count("New Mexico PIT-1", "exemptions", exemptions)
     d = count("New Mexico PIT-1", "qualified_dependents", qualified_dependents)
     a = lambda label, v: amount("New Mexico PIT-1", label, v)
@@ -93,12 +94,12 @@ def compute_pit1(*, filing_status, federal_agi, federal_deduction, exemptions, q
     l["19"], l["20"], l["21"] = (a("line 19", lump_sum_tax), a("line 20", other_state_credit),
                                  a("line 21", business_credits))
     if lump_sum_tax_in_pit_b and not apportioned:
-        raise ValueError("New Mexico PIT-1 line 19 can be left out of line 22 only when line 18 comes from PIT-B.")
+        raise refuse('State NM Pit1', '19', "New Mexico PIT-1 line 19 can be left out of line 22 only when line 18 comes from PIT-B.", "New Mexico PIT-1 line 19 can be left out of line 22 only when line 18 comes from PIT-B.")
     l["22"] = l["23"] = max(ZERO, l["18"] + (ZERO if lump_sum_tax_in_pit_b else l["19"]) - l["20"] - l["21"])
     l["25a"] = a("line 25a", federal_earned_income_credit)
     if l["25a"]:
         if a("line 25", working_families_credit):
-            raise ValueError("New Mexico PIT-1 line 25: enter the federal earned income credit or the working families credit, not both.")
+            raise refuse('State NM Pit1', '25', "New Mexico PIT-1 line 25: enter the federal earned income credit or the working families credit, not both.", "New Mexico PIT-1 line 25: enter the federal earned income credit or the working families credit, not both.")
         working_families_credit = str(whole(l["25a"] * Decimal("0.25")))
     payments = {"24": rebates, "25": working_families_credit, "26": refundable_business_credits, "27": withholding,
                 "28": oil_gas_withholding, "29": entity_withholding, "30": estimated_payments, "31": other_payments}
@@ -111,6 +112,6 @@ def compute_pit1(*, filing_status, federal_agi, federal_deduction, exemptions, q
     l["39"] = max(ZERO, l["32"] - l["22"])
     l["40"], l["41"] = a("line 40", contributions), a("line 41", carry_to_estimated)
     if l["40"] + l["41"] > l["39"]:
-        raise ValueError("New Mexico PIT-1 lines 40 and 41 cannot exceed the line 39 overpayment.")
+        raise refuse('State NM Pit1', '40', "New Mexico PIT-1 lines 40 and 41 cannot exceed the line 39 overpayment.", "New Mexico PIT-1 lines 40 and 41 cannot exceed the line 39 overpayment.")
     l["42"] = l["39"] - l["40"] - l["41"]
     return l

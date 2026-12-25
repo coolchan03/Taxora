@@ -84,14 +84,14 @@ def tax_and_payment(entries):
     forms behind them are not joined to page 1 yet; line 30 is the payment made.
     """
     if type(entries) is not dict or set(entries) != set(TAX_PAYMENT_INPUTS):
-        raise ValueError("Form 1065 lines 24-32a need lines " + ", ".join(TAX_PAYMENT_INPUTS) + ".")
+        raise refuse('Form 1065', '24', "Form 1065 lines 24-32a need lines " + ", ".join(TAX_PAYMENT_INPUTS) + ".", "Form 1065 lines 24-32a need lines " + ", ".join(TAX_PAYMENT_INPUTS) + ".")
     v = {k: money(entries[k]) for k in TAX_PAYMENT_INPUTS}
     zero = Decimal("0.00")
     for line, form in TAX_PAYMENT_NOT_BUILT.items():
         if v[line] != zero:
-            raise ValueError(f"Form 1065 line {line} needs {form}, which is not joined to page 1 yet.")
+            raise refuse('Form 1065', 'see message', f"Form 1065 line {line} needs {form}, which is not joined to page 1 yet.", f"Form 1065 line {line} needs {form}, which is not joined to page 1 yet.")
     if v["30"] < zero:
-        raise ValueError("Form 1065 line 30 payment cannot be negative.")
+        raise refuse('Form 1065', '30', "Form 1065 line 30 payment cannot be negative.", "Form 1065 line 30 payment cannot be negative.")
     v["28"] = v["24"] + v["25"] + v["26"] + v["27"]
     paid = v["29"] + v["30"]
     v["31"] = v["28"] - paid if paid < v["28"] else zero
@@ -106,9 +106,9 @@ def build_page1_print(inputs, attachments=None, tax_payment=None, tax_year=2025)
     tax_and_payment) is given.
     """
     if type(tax_year) is not int or tax_year not in (2024, 2025):
-        raise ValueError("Form 1065 page 1 printing supports tax years 2024 and 2025.")
+        raise refuse('Form 1065', 'n/a', "Form 1065 page 1 printing supports tax years 2024 and 2025.", "Form 1065 page 1 printing supports tax years 2024 and 2025.")
     if type(inputs) is not dict:
-        raise ValueError("Form 1065 page-1 inputs must be an object.")
+        raise refuse('Form 1065', 'n/a', "Form 1065 page-1 inputs must be an object.", "Form 1065 page-1 inputs must be an object.")
     result = compute(tax_year=tax_year, **inputs)
     values = {
         "1a": inputs["gross_receipts"], "1b": inputs["returns_allowances"],
@@ -136,6 +136,7 @@ def build_page1_print(inputs, attachments=None, tax_payment=None, tax_year=2025)
 
 
 from taxora.k1_print import STATEMENT_CODES
+from .diagnostics import refuse
 
 
 def build_k1_print(amounts, attachments=None, *, item_l=None, none_reported=(), statements=()):
@@ -149,22 +150,22 @@ def build_k1_print(amounts, attachments=None, *, item_l=None, none_reported=(), 
     from taxora import form1065_k1_codes as codes
     for key in STATEMENT_CODES:
         if key in amounts:
-            raise ValueError(f"Schedule K-1 {key} is statement-only; use statements=({key!r},) and attach the statement.")
+            raise refuse('Form 1065', 'n/a', f"Schedule K-1 {key} is statement-only; use statements=({key!r},) and attach the statement.", f"Schedule K-1 {key} is statement-only; use statements=({key!r},) and attach the statement.")
     statements = tuple(statements)
     if len(set(statements)) != len(statements):
-        raise ValueError("Schedule K-1 statement codes must not repeat.")
+        raise refuse('Form 1065', 'n/a', "Schedule K-1 statement codes must not repeat.", "Schedule K-1 statement codes must not repeat.")
     for key in statements:
         if key not in STATEMENT_CODES:
-            raise ValueError(f"Schedule K-1 {key} is not a statement-only entry here.")
+            raise refuse('Form 1065', 'n/a', f"Schedule K-1 {key} is not a statement-only entry here.", f"Schedule K-1 {key} is not a statement-only entry here.")
     validated = validate_k1(amounts, item_l=item_l)
     values = {row.box: str(row.amount) for row in validated.rows}
     none_reported = tuple(none_reported)
     for box in none_reported:
         if box not in K1_BOX_CAPTIONS:
-            raise ValueError(f"Schedule K-1 box {box} is not on the printed 2025 form.")
+            raise refuse('Form 1065', 'n/a', f"Schedule K-1 box {box} is not on the printed 2025 form.", f"Schedule K-1 box {box} is not on the printed 2025 form.")
         if any(key == box or (key.startswith(box) and key[len(box):].isalpha())
                for key in [row.box for row in validated.rows] + list(statements)):
-            raise ValueError(f"Schedule K-1 box {box} has entries and cannot be marked none.")
+            raise refuse('Form 1065', 'n/a', f"Schedule K-1 box {box} has entries and cannot be marked none.", f"Schedule K-1 box {box} has entries and cannot be marked none.")
         values[box] = NONE
     coded = {row.box: row.caption for row in validated.rows if row.box not in K1_BOX_CAPTIONS
              and not row.box.startswith("L.")}
@@ -191,10 +192,10 @@ def build_k1_print_from_allocation(result, partner, attachments=None, *, item_l=
     13A, 18C, 19A and 19D) are printed as-is; nothing is inferred or added.
     """
     if not isinstance(result, dict) or not str(result.get("schema", "")).startswith("taxora/partnership-allocation"):
-        raise ValueError("K-1 preview needs a partnership allocation workpaper result.")
+        raise refuse('Form 1065', 'n/a', "K-1 preview needs a partnership allocation workpaper result.", "K-1 preview needs a partnership allocation workpaper result.")
     owners = result.get("owners")
     if not isinstance(owners, dict) or partner not in owners:
-        raise ValueError("Partner is not in this allocation workpaper.")
+        raise refuse('Form 1065', 'n/a', "Partner is not in this allocation workpaper.", "Partner is not in this allocation workpaper.")
     return build_k1_print(dict(owners[partner]["box_candidates"]), attachments, item_l=item_l, statements=statements)
 
 

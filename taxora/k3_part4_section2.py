@@ -23,6 +23,7 @@ negative entry, a non-numeric entry, an (a)-(c) split entered on line 12.
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 LINES = ("9", "10", "11", "12")
@@ -32,10 +33,10 @@ TOTAL_ONLY_LINES = ("12",)
 
 def _amt(label, value):
     if value is None:
-        raise ValueError(f"Missing K-3 Part IV Section 2 entry: {label}; enter 0.00 if none.")
+        raise refuse('K3 Part4 Section2', 'n/a', f"Missing K-3 Part IV Section 2 entry: {label}; enter 0.00 if none.", f"Missing K-3 Part IV Section 2 entry: {label}; enter 0.00 if none.")
     amount = money(value if isinstance(value, str) else str(value))
     if amount < ZERO:
-        raise ValueError(f"K-3 Part IV Section 2 {label} can't be negative.")
+        raise refuse('K3 Part4 Section2', 'n/a', f"K-3 Part IV Section 2 {label} can't be negative.", f"K-3 Part IV Section 2 {label} can't be negative.")
     return amount
 
 
@@ -45,19 +46,19 @@ def part4_section2(*, lines, reviewed):
     Returns {line: {"a", "b", "c", "d"}} for lines 9-11 with d = a + b + c, and {"d": x} for line 12.
     """
     if reviewed is not True:
-        raise ValueError("K-3 Part IV Section 2 requires an explicitly reviewed input set.")
+        raise refuse('K3 Part4 Section2', 'n/a', "K-3 Part IV Section 2 requires an explicitly reviewed input set.", "K-3 Part IV Section 2 requires an explicitly reviewed input set.")
     if set(lines) != set(LINES):
-        raise ValueError("K-3 Part IV Section 2 needs lines 9, 10, 11 and 12 (not 1-8 or 13-16).")
+        raise refuse('K3 Part4 Section2', '9', "K-3 Part IV Section 2 needs lines 9, 10, 11 and 12 (not 1-8 or 13-16).", "K-3 Part IV Section 2 needs lines 9, 10, 11 and 12 (not 1-8 or 13-16).")
     out = {}
     for line in LINES:
         row = lines[line]
         if line in TOTAL_ONLY_LINES:
             if not isinstance(row, dict) or set(row) != {"d"}:
-                raise ValueError(f"K-3 Part IV Section 2 line {line}: enter column (d) only.")
+                raise refuse('K3 Part4 Section2', 'see message', f"K-3 Part IV Section 2 line {line}: enter column (d) only.", f"K-3 Part IV Section 2 line {line}: enter column (d) only.")
             out[line] = {"d": _amt(f"line {line} (d)", row["d"])}
             continue
         if not isinstance(row, dict) or set(row) != set(COLUMNS):
-            raise ValueError(f"K-3 Part IV Section 2 line {line}: enter columns (a), (b) and (c).")
+            raise refuse('K3 Part4 Section2', 'see message', f"K-3 Part IV Section 2 line {line}: enter columns (a), (b) and (c).", f"K-3 Part IV Section 2 line {line}: enter columns (a), (b) and (c).")
         cells = {c: _amt(f"line {line} ({c})", row[c]) for c in COLUMNS}
         out[line] = {**cells, "d": cells["a"] + cells["b"] + cells["c"]}
     return out

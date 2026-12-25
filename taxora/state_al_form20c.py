@@ -20,6 +20,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 RATE = Decimal("0.065")
@@ -41,7 +42,7 @@ def _nonneg(label, value):
     except ValueError:
         amount = None
     if amount is None or amount < 0:
-        raise ValueError(f"Alabama Form 20C {label} must be a non-negative amount with at most two decimals.")
+        raise refuse('State AL Form20C', 'n/a', f"Alabama Form 20C {label} must be a non-negative amount with at most two decimals.", f"Alabama Form 20C {label} must be a non-negative amount with at most two decimals.")
     return amount
 
 
@@ -56,14 +57,14 @@ def compute_20c(*, line1_federal_taxable_income, apportionment_percent, schedule
     """Return page 1 lines 1-19 keyed by line, with Schedule A under 'A'."""
     require_state_package("AL")
     if not reviewed:
-        raise ValueError("Alabama Form 20C input must be reviewed.")
+        raise refuse('State AL Form20C', 'n/a', "Alabama Form 20C input must be reviewed.", "Alabama Form 20C input must be reviewed.")
     entered = dict(schedule_a or {})
     unknown = sorted(set(entered) - set(ADDITIONS) - set(DEDUCTIONS))
     if unknown:
-        raise ValueError(f"Alabama Form 20C Schedule A has no enterable line {', '.join(unknown)}.")
+        raise refuse('State AL Form20C', 'see message', f"Alabama Form 20C Schedule A has no enterable line {', '.join(unknown)}.", f"Alabama Form 20C Schedule A has no enterable line {', '.join(unknown)}.")
     a = {k: _nonneg(f"Schedule A line {k}", entered.get(k, "0")) for k in ADDITIONS + DEDUCTIONS}
     if a["6b"] > a["6a"]:
-        raise ValueError("Alabama Form 20C Schedule A line 6b exempt amount cannot exceed line 6a.")
+        raise refuse('State AL Form20C', '6b', "Alabama Form 20C Schedule A line 6b exempt amount cannot exceed line 6a.", "Alabama Form 20C Schedule A line 6b exempt amount cannot exceed line 6a.")
     a["6c"] = a["6a"] - a["6b"]
     a["11"] = sum((a[k] for k in ADDITIONS if k not in ("6a", "6b")), ZERO) + a["6c"]
     a["25"] = sum((a[k] for k in DEDUCTIONS), ZERO)
@@ -74,7 +75,7 @@ def compute_20c(*, line1_federal_taxable_income, apportionment_percent, schedule
     except ArithmeticError:
         percent = None
     if percent is None or not percent.is_finite() or not 0 <= percent <= 100:
-        raise ValueError("Alabama Form 20C line 7 apportionment factor must be a percentage from 0 to 100.")
+        raise refuse('State AL Form20C', '7', "Alabama Form 20C line 7 apportionment factor must be a percentage from 0 to 100.", "Alabama Form 20C line 7 apportionment factor must be a percentage from 0 to 100.")
 
     out = {"A": a, "1": _signed("line 1", line1_federal_taxable_income), "2": _nonneg("line 2", line2_federal_nol),
            "3": a["26"], "5": _signed("line 5", line5_nonbusiness_everywhere), "7": percent,
@@ -87,13 +88,13 @@ def compute_20c(*, line1_federal_taxable_income, apportionment_percent, schedule
     out["10"] = out["8"] + out["9"]
     out["12"] = out["10"] - out["11a"] - out["11b"]
     if out["13"] > max(out["12"], ZERO):
-        raise ValueError("Alabama Form 20C line 13 NOL deduction cannot exceed line 12.")
+        raise refuse('State AL Form20C', '13', "Alabama Form 20C line 13 NOL deduction cannot exceed line 12.", "Alabama Form 20C line 13 NOL deduction cannot exceed line 12.")
     out["14"] = out["12"] - out["13"]
     out["15"] = _cents(max(out["14"], ZERO) * RATE)
     if out["16"] > out["15"]:
-        raise ValueError("Alabama Form 20C line 16 LIFO deferral cannot exceed line 15.")
+        raise refuse('State AL Form20C', '16', "Alabama Form 20C line 16 LIFO deferral cannot exceed line 15.", "Alabama Form 20C line 16 LIFO deferral cannot exceed line 15.")
     out["17"] = out["15"] - out["16"]
     if out["18"] > out["17"]:
-        raise ValueError("Alabama Form 20C line 18 nonrefundable credits cannot exceed line 17.")
+        raise refuse('State AL Form20C', '18', "Alabama Form 20C line 18 nonrefundable credits cannot exceed line 17.", "Alabama Form 20C line 18 nonrefundable credits cannot exceed line 17.")
     out["19"] = out["17"] - out["18"]
     return out

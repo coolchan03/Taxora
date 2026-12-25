@@ -19,6 +19,7 @@ from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 CENT = Decimal("0.01")
@@ -32,7 +33,7 @@ HUNDRED = Decimal("100")
 def _a(label, v, signed=False):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0 and not signed:
-        raise ValueError(f"Tennessee FAE 170 {label} cannot be negative.")
+        raise refuse('State TN Fae170', 'n/a', f"Tennessee FAE 170 {label} cannot be negative.", f"Tennessee FAE 170 {label} cannot be negative.")
     return m
 
 
@@ -53,7 +54,7 @@ def delinquent_penalty(delinquent_amount, days_late):
     require_state_package("TN")
     amount = _a("delinquent amount", delinquent_amount)
     if isinstance(days_late, bool) or not isinstance(days_late, int) or days_late < 0:
-        raise ValueError("Tennessee FAE 170 days late must be a non-negative whole number.")
+        raise refuse('State TN Fae170', 'n/a', "Tennessee FAE 170 days late must be a non-negative whole number.", "Tennessee FAE 170 days late must be a non-negative whole number.")
     if days_late == 0 or amount == 0:
         return ZERO
     periods = min(5, -(-days_late // 30))
@@ -66,14 +67,14 @@ def compute_fae170(*, net_worth, inadequate_capitalization_addback="0", apportio
                    estimated_interest="0", short_period=False, consolidated_net_worth=False, reviewed=False):
     require_state_package("TN")
     if not reviewed:
-        raise ValueError("Tennessee FAE 170 input must be reviewed.")
+        raise refuse('State TN Fae170', 'n/a', "Tennessee FAE 170 input must be reviewed.", "Tennessee FAE 170 input must be reviewed.")
     if short_period:
-        raise ValueError("Tennessee FAE 170 short-period franchise proration is not supported.")
+        raise refuse('State TN Fae170', 'n/a', "Tennessee FAE 170 short-period franchise proration is not supported.", "Tennessee FAE 170 short-period franchise proration is not supported.")
     if consolidated_net_worth:
-        raise ValueError("Tennessee FAE 170 Schedule F2 (consolidated net worth) is not supported.")
+        raise refuse('State TN Fae170', 'n/a', "Tennessee FAE 170 Schedule F2 (consolidated net worth) is not supported.", "Tennessee FAE 170 Schedule F2 (consolidated net worth) is not supported.")
     ratio = Decimal(str(apportionment_ratio))
     if ratio < 0 or ratio > 1:
-        raise ValueError("Tennessee FAE 170 apportionment ratio must be between 0 and 1.")
+        raise refuse('State TN Fae170', 'n/a', "Tennessee FAE 170 apportionment ratio must be between 0 and 1.", "Tennessee FAE 170 apportionment ratio must be between 0 and 1.")
     f1l1 = _a("net worth", net_worth, signed=True)
     f1l2 = _a("inadequate capitalization addback", inadequate_capitalization_addback)
     f1l3 = f1l1 + f1l2
@@ -89,7 +90,7 @@ def compute_fae170(*, net_worth, inadequate_capitalization_addback="0", apportio
     l8 = a_l3 + b_l7
     l9 = _a("line 9", credits)
     if l9 > l8:
-        raise ValueError("Tennessee FAE 170 credits (line 9) cannot exceed line 8.")
+        raise refuse('State TN Fae170', '9', "Tennessee FAE 170 credits (line 9) cannot exceed line 8.", "Tennessee FAE 170 credits (line 9) cannot exceed line 8.")
     l10 = l8 - l9
     l11 = _a("line 11", payments)
     l12, l13, l14, l15 = (_a("line 12", delinquent_penalty_amount), _a("line 13", interest_late),

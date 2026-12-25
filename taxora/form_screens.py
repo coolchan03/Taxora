@@ -76,6 +76,7 @@ TITLES.update({
     "8611": "Form 8611", "8859": "Form 8859", "8889": "Form 8889", "8993": "Form 8993",
     "8995aa": "Schedule A (Form 8995-A)", "8995ad": "Schedule D (Form 8995-A)", "8825sa": "Schedule A (Form 8825)",
     "1120sn": "Schedule N (Form 1120)", "1120ssd": "Schedule D (Form 1120-S)", "1120x": "Form 1120-X",
+    "1045": "Form 1045", "1139": "Form 1139", "8810": "Form 8810", "1065x": "Form 1065-X",
 })
 # Niche federal 2025 forms (docs/NICHE_FORMS_INVENTORY.md). A title alone gives no screen: the map must be visually checked.
 NICHE_TITLES = {
@@ -110,7 +111,7 @@ _TEXT_EXACT = {
 
 
 # Printed boxes that hold a percentage or decimal ratio (more than two decimals), so they are text on screens and print as given.
-RATIO_LINES = {"8829": {"3", "7", "41"}, "6765": {"6"}}
+RATIO_LINES = {"8829": {"3", "7", "41"}, "6765": {"6"}, "2441": {"8"}}
 
 
 def is_ratio_line(form, line):
@@ -147,7 +148,8 @@ def is_text_line(form, line):
 def _map(form):
     path = _DIR / f"{form}-{YEAR}.json"
     if not path.is_file():
-        raise ValueError(f"No field map for form {form}.")
+        raise refuse(TITLES.get(form, str(form)), "Field map", f"No field map for form {form}.",
+                     "Choose a form that has a checked field map from the form list.")
     return json.loads(path.read_text(encoding="utf-8"))
 
 
@@ -291,11 +293,13 @@ def field_name(form, page, line):
 @lru_cache(maxsize=None)
 def sections_for(form):
     if form not in TITLES:
-        raise ValueError(f"Unknown form {form!r}.")
+        raise refuse(str(form), "Entry screen", f"Unknown form {form!r}.",
+                     "Choose one of the available forms in the form list.")
     data = _map(form)
     review = data.get("review") or {}
     if review.get("status") != "visually_checked":
-        raise ValueError(f"The field map for {TITLES[form]} is not visually checked; no entry screen.")
+        raise refuse(TITLES[form], "Entry screen", f"The field map for {TITLES[form]} is not visually checked; no entry screen.",
+                     "Copy the amounts onto the official form by hand.")
     caps = _captions(form)
     sections = []
     for page in review["pages"]:
@@ -309,7 +313,8 @@ def sections_for(form):
         if fields:
             sections.append(EntrySection(f"{form}-p{page}", f"{TITLES[form]} page {page}", fields))
     if not sections:
-        raise ValueError(f"No mapped lines on the checked pages of {TITLES[form]}.")
+        raise refuse(TITLES[form], "Entry screen", f"No mapped lines on the checked pages of {TITLES[form]}.",
+                     "Copy the amounts onto the official form by hand.")
     return tuple(sections)
 
 
@@ -382,30 +387,42 @@ def print_values(form, values):
     """{field_name: text} from a screen -> {(page, line): '1234.50'} for the print set; blanks are skipped."""
     out = {}
     prefix = f"{form}:p"
+    title = TITLES.get(form, str(form))
     for name, raw in values.items():
-        if not name.startswith(prefix):
-            raise ValueError(f"{name!r} does not belong to {TITLES.get(form, form)}.")
+        if not isinstance(name, str) or not name.startswith(prefix):
+            raise refuse(title, str(name) or "Field", f"{name!r} does not belong to {title}.",
+                         "Use field names from this form's entry screen.")
         text = ("" if raw is None else str(raw)).strip()
+        parts = name.split(":", 2)
+        line = parts[2] if len(parts) == 3 else str(name)
         if not text:
             continue
-        _, page, line = name.split(":", 2)
+        if len(parts) != 3:
+            raise refuse(title, line, f"{name!r} is not a field name on {title}.",
+                         "Use field names from this form's entry screen.")
+        _, page, line = parts
         if form == "6765" and page in ("p3", "p4"):
-            raise ValueError(SECTION_G_REFUSAL)
+            raise refuse(TITLES["6765"], line, SECTION_G_REFUSAL,
+                         "Open Form 6765, enter Section G components, then print pages 3-4 from those entries.")
         if is_check_line(form, line):
             if text != "X":
-                raise ValueError(f"{name}: a check box takes X or nothing.")
+                raise refuse(title, line, f"a check box takes X or nothing (got {text!r}).",
+                             "Type X to check the box, or leave the box blank.")
             out[(int(page[1:]), line)] = "X"
             continue
         if is_text_line(form, line):
             if len(text) > 120 or any(ord(c) < 32 for c in text):
-                raise ValueError(f"{name}: text must be one line of at most 120 characters.")
+                raise refuse(title, line, "text must be one line of at most 120 characters.",
+                             "Use one line of 120 characters or fewer.")
             out[(int(page[1:]), line)] = text
             continue
         try:
             amount = Decimal(text)
         except InvalidOperation:
-            raise ValueError(f"{name}: {text!r} is not an amount.") from None
+            raise refuse(title, line, f"{text!r} is not an amount.",
+                         "Type a number with digits only and at most two decimals, such as 1234.50.") from None
         if amount.as_tuple().exponent < -2:
-            raise ValueError(f"{name}: {text!r} has more than two decimals.")
+            raise refuse(title, line, f"{text!r} has more than two decimals.",
+                         "Round to cents; use at most two decimals.")
         out[(int(page[1:]), line)] = f"{amount:.2f}"
     return out

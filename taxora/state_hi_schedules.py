@@ -14,6 +14,7 @@ from decimal import Decimal
 from taxora.entry_state_tables import grid, record
 from taxora.release_scope import require_state_package
 from taxora.whole_dollars import ZERO, amount, count, whole
+from .diagnostics import refuse
 
 MEDICAL_ETC = (("medical", "Medical and dental expenses"), ("income_or_sales_tax", "State and local income or sales tax (income limits apply)"), ("real_estate_tax", "Real estate taxes"),
                ("property_tax", "Personal property taxes"), ("other_taxes", "Other taxes"), ("mortgage_1098", "Home mortgage interest on Form 1098"),
@@ -83,7 +84,7 @@ def itemized_n11(entered, agi, separate):
     require_state_package("HI")
     n, over = _reader("itemized deductions", entered), lambda x, rate: max(ZERO, x - max(ZERO, whole(agi * Decimal(rate))))
     if n("gambling") > n("other_full"):
-        raise ValueError("Hawaii itemized deductions: the gambling and casualty part cannot exceed the unlimited deductions.")
+        raise refuse('State HI Schedules', 'n/a', "Hawaii itemized deductions: the gambling and casualty part cannot exceed the unlimited deductions.", "Hawaii itemized deductions: the gambling and casualty part cannot exceed the unlimited deductions.")
     l = {"21a": over(n("medical"), "0.075"), "21b": n("income_or_sales_tax") + n("real_estate_tax") + n("property_tax") + n("other_taxes"),
          "21c": n("mortgage_1098") + n("mortgage_other") + n("points") + n("investment"), "21d": n("cash_gifts") + n("other_gifts") + n("gift_carryover"),
          "21e": over(n("casualty"), "0.1"), "21f": over(n("employee") + n("preparation") + n("other_2_percent"), "0.02") + n("other_full")}
@@ -120,13 +121,13 @@ def form_n311(entered, *, filing_status, federal_agi):
     require_state_package("HI")
     e, l = entered or {}, {"4": max(ZERO, federal_agi), "5": _reader("N-311", entered)("spouse_agi")}
     if l["5"] and filing_status != "3":
-        raise ValueError("Hawaii N-311 line 5 is for married taxpayers filing separately.")
+        raise refuse('State HI Schedules', '5', "Hawaii N-311 line 5 is for married taxpayers filing separately.", "Hawaii N-311 line 5 is for married taxpayers filing separately.")
     l["2"], l["3"] = Decimal(count("Hawaii N-311", "qualified persons", e.get("persons") or 0)), Decimal(count("Hawaii N-311", "children", e.get("agency_children") or 0))
     l["6"] = l["4"] + l["5"]
     steps = ((15000, 220), (20000, 200), (25000, 170), (30000, 140), (40000, 110)) + (() if filing_status == "1" else ((50000, 90), (60000, 70)))
     l["7"] = Decimal(next((c for top, c in steps if l["6"] < top), 0))
     if not l["7"]:
-        raise ValueError("Hawaii N-311: income is too high for the food/excise credit.")
+        raise refuse('State HI Schedules', 'n/a', "Hawaii N-311: income is too high for the food/excise credit.", "Hawaii N-311: income is too high for the food/excise credit.")
     l["8"] = l["2"] + l["3"]
     l["9"] = l["8"] * l["7"]
     return l
@@ -139,7 +140,7 @@ def renters_credit(entered, *, agi, filing_status):
     l = {"5": n("rent"), "6": n("exclusions"), "8": Decimal(count("Hawaii Schedule X", "qualified persons", e.get("persons") or 0))}
     l["7"] = l["5"] - l["6"]
     if agi >= 30000 or l["7"] <= 1000 or not l["8"]:
-        raise ValueError("Hawaii renters credit needs adjusted gross income under $30,000, net rent over $1,000 and a qualified person.")
+        raise refuse('State HI Schedules', 'n/a', "Hawaii renters credit needs adjusted gross income under $30,000, net rent over $1,000 and a qualified person.", "Hawaii renters credit needs adjusted gross income under $30,000, net rent over $1,000 and a qualified person.")
     old = count("Hawaii Schedule X", "people 65 or over", e.get("age_65") or 0, 2 if filing_status in ("2", "3") else 1)
     l["9"], l["10"] = Decimal(min(1, old)), Decimal(max(0, old - 1))
     l["11"] = l["8"] + l["9"] + l["10"]
@@ -152,7 +153,7 @@ def child_care_credit(entered, *, agi, filing_status):
     require_state_package("HI")
     e, n = entered or {}, _reader("Schedule X Part II", entered)
     if filing_status == "3":
-        raise ValueError("Hawaii child care credit for a separate return needs the exception in its instructions; not built.")
+        raise refuse('State HI Schedules', 'n/a', "Hawaii child care credit for a separate return needs the exception in its instructions; not built.", "Hawaii child care credit for a separate return needs the exception in its instructions; not built.")
     people = count("Hawaii Schedule X", "qualifying persons", e.get("persons") or 0, 10)
     cap, spent, l = Decimal(0 if not people else 10000 if people == 1 else 20000), n("expenses"), {}
     earned, spouse = n("earned"), n("spouse_earned") if filing_status == "2" else n("earned")
@@ -161,7 +162,7 @@ def child_care_credit(entered, *, agi, filing_status):
         l.update({"2": n("benefits"), "3": n("carried_in"), "4": n("forfeited"), "6": spent, "8": earned, "9": spouse, "11": Decimal(5000), "12": n("self_employed"), "17": cap})
         l["5"] = l["2"] + l["3"] - l["4"]
         if l["5"] < 0 or l["12"] > l["5"]:
-            raise ValueError("Hawaii Schedule X lines 4 and 12 cannot exceed the benefits.")
+            raise refuse('State HI Schedules', '4', "Hawaii Schedule X lines 4 and 12 cannot exceed the benefits.", "Hawaii Schedule X lines 4 and 12 cannot exceed the benefits.")
         l["7"] = min(l["5"], l["6"])
         l["10"] = min(l["7"], l["8"], l["9"])
         l["13"], l["14"] = l["5"] - l["12"], min(l["10"], l["11"], l["12"])
@@ -182,12 +183,12 @@ def schedule_cr(entered, line_12):
     require_state_package("HI")
     single, unknown = {**REFUNDABLE, "12": "", "13": ""}, set(entered or {}) - set(REFUNDABLE) - set(CARRYOVERS) - {"12", "13"}
     if unknown:
-        raise ValueError(f"Hawaii Schedule CR has no entry line {sorted(unknown)[0]}.")
+        raise refuse('State HI Schedules', 'see message', f"Hawaii Schedule CR has no entry line {sorted(unknown)[0]}.", f"Hawaii Schedule CR has no entry line {sorted(unknown)[0]}.")
     l = {}
     for k, row in {k: (entered or {}).get(k, {}) for k in (*single, *CARRYOVERS)}.items():
         v = {c: amount("Hawaii Schedule CR", f"line {k}", row.get(c) or "0") for c in ("amount", "a", "b", "c")}
         if k in single and (v["a"] or v["b"] or v["c"]) or k in CARRYOVERS and (v["amount"] or v["b"] and int(k) < 25) or v["c"] > v["a"] + v["b"]:
-            raise ValueError(f"Hawaii Schedule CR line {k}: that column is not used, or the credit applied is above the credit available.")
+            raise refuse('State HI Schedules', 'see message', f"Hawaii Schedule CR line {k}: that column is not used, or the credit applied is above the credit available.", f"Hawaii Schedule CR line {k}: that column is not used, or the credit applied is above the credit available.")
         if k in single:
             l[k] = v["amount"]
         else:
@@ -197,7 +198,7 @@ def schedule_cr(entered, line_12):
             if k != "24":
                 l[k + "d"] = v["a"] + v["b"] - v["c"]
     if line_12 and l["12"]:
-        raise ValueError("Hawaii Schedule CR line 12 is figured from the worksheet; leave the box blank.")
+        raise refuse('State HI Schedules', '12', "Hawaii Schedule CR line 12 is figured from the worksheet; leave the box blank.", "Hawaii Schedule CR line 12 is figured from the worksheet; leave the box blank.")
     l["12"] = line_12 or l["12"]
     l["10c"] = l["10a"] + l["10b"]
     l["11"] = sum((l[str(k)] for k in range(1, 10)), l["10c"])
@@ -227,13 +228,13 @@ def credits(*, form, n311, renters, child_care, cr, other_state, typed, filing_s
     refundable[4] = refunded
     total = sum(refundable, ZERO)
     if total and typed[0]:
-        raise ValueError(f"{form}: refundable credits come from their schedules; leave the total blank.")
+        raise refuse('State HI Schedules', 'n/a', f"{form}: refundable credits come from their schedules; leave the total blank.", f"{form}: refundable credits come from their schedules; leave the total blank.")
     total = total or typed[0]
     adjusted = tax - total
     paid = other_state_credit(other_state, taxable=taxable, special_gain=special_gain, tax=tax, liability=adjusted, regular=regular) if other_state else ZERO
     schedule = schedule_cr(cr, paid)
     if schedule["33"] and typed[1]:
-        raise ValueError(f"{form}: nonrefundable credits come from Schedule CR; leave the total blank.")
+        raise refuse('State HI Schedules', 'n/a', f"{form}: nonrefundable credits come from Schedule CR; leave the total blank.", f"{form}: nonrefundable credits come from Schedule CR; leave the total blank.")
     if any(schedule.values()):
         out["schedule_cr"] = schedule
     credit = schedule["33"] or typed[1]

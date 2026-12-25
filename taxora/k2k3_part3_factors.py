@@ -19,6 +19,7 @@ Refused (ValueError): an unreviewed input set, a missing column, a missing cell,
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 S2_INPUTS = ("1", "2", "3", "4", "5", "6b", "6c", "6d", "7", "8")
@@ -31,16 +32,16 @@ S3_TOTAL_COLUMN = "f"
 
 def _amt(label, value):
     if value is None:
-        raise ValueError(f"Missing K-3 Part III entry: {label}; enter 0.00 if none.")
+        raise refuse('K2K3 Part3 Factors', 'n/a', f"Missing K-3 Part III entry: {label}; enter 0.00 if none.", f"Missing K-3 Part III entry: {label}; enter 0.00 if none.")
     amount = money(value if isinstance(value, str) else str(value))
     if amount < ZERO:
-        raise ValueError(f"K-3 Part III {label} can't be negative.")
+        raise refuse('K2K3 Part3 Factors', 'n/a', f"K-3 Part III {label} can't be negative.", f"K-3 Part III {label} can't be negative.")
     return amount
 
 
 def _columns(values, expected, label):
     if not isinstance(values, dict) or set(values) != set(expected):
-        raise ValueError(f"K-3 Part III {label} needs columns ({', '.join(expected)}).")
+        raise refuse('K2K3 Part3 Factors', 'n/a', f"K-3 Part III {label} needs columns ({', '.join(expected)}).", f"K-3 Part III {label} needs columns ({', '.join(expected)}).")
     return values
 
 
@@ -48,20 +49,20 @@ def section2(*, columns, reviewed):
     """columns: {"a": {line: amount}, ...} through (f). Returns per-column line 6a and the
     per-line total column (g), which is the sum of columns (a) through (f)."""
     if reviewed is not True:
-        raise ValueError("K-3 Part III Section 2 requires an explicitly reviewed input set.")
+        raise refuse('K2K3 Part3 Factors', 'n/a', "K-3 Part III Section 2 requires an explicitly reviewed input set.", "K-3 Part III Section 2 requires an explicitly reviewed input set.")
     cols = _columns(columns, S2_INPUT_COLUMNS, "Section 2")
     out = {}
     for col in S2_INPUT_COLUMNS:
         vals = cols[col]
         if not isinstance(vals, dict) or set(vals) != set(S2_INPUTS):
-            raise ValueError(f"K-3 Part III Section 2 ({col}): enter lines 1-5, 6b-6d, 7 and 8.")
+            raise refuse('K2K3 Part3 Factors', '1', f"K-3 Part III Section 2 ({col}): enter lines 1-5, 6b-6d, 7 and 8.", f"K-3 Part III Section 2 ({col}): enter lines 1-5, 6b-6d, 7 and 8.")
         a = {k: _amt(f"Section 2 ({col}) line {k}", vals[k]) for k in S2_INPUTS}
         l6a = a["1"] + a["2"] - (a["3"] + a["4"] + a["5"])
         if l6a < ZERO:
-            raise ValueError(f"K-3 Part III Section 2 ({col}) line 6a is negative.")
+            raise refuse('K2K3 Part3 Factors', '6a', f"K-3 Part III Section 2 ({col}) line 6a is negative.", f"K-3 Part III Section 2 ({col}) line 6a is negative.")
         for k in ("6b", "6c", "6d"):
             if a[k] > l6a:
-                raise ValueError(f"K-3 Part III Section 2 ({col}) line {k} is more than line 6a.")
+                raise refuse('K2K3 Part3 Factors', '6a', f"K-3 Part III Section 2 ({col}) line {k} is more than line 6a.", f"K-3 Part III Section 2 ({col}) line {k} is more than line 6a.")
         a["6a"] = l6a
         out[col] = a
     out[S2_TOTAL_COLUMN] = {
@@ -69,7 +70,7 @@ def section2(*, columns, reviewed):
     }
     for k in ("6b", "6c", "6d"):
         if out[S2_TOTAL_COLUMN][k] > out[S2_TOTAL_COLUMN]["6a"]:
-            raise ValueError(f"K-3 Part III Section 2 total column line {k} is more than line 6a.")
+            raise refuse('K2K3 Part3 Factors', '6a', f"K-3 Part III Section 2 total column line {k} is more than line 6a.", f"K-3 Part III Section 2 total column line {k} is more than line 6a.")
     return {"columns": out, "total": dict(out[S2_TOTAL_COLUMN])}
 
 
@@ -77,13 +78,13 @@ def section3(*, columns, reviewed):
     """Section 3 FDII factors lines 1-4 for columns (a)-(e); column (f) total is the sum for
     each line."""
     if reviewed is not True:
-        raise ValueError("K-3 Part III Section 3 requires an explicitly reviewed input set.")
+        raise refuse('K2K3 Part3 Factors', 'n/a', "K-3 Part III Section 3 requires an explicitly reviewed input set.", "K-3 Part III Section 3 requires an explicitly reviewed input set.")
     cols = _columns(columns, S3_INPUT_COLUMNS, "Section 3")
     out = {}
     for col in S3_INPUT_COLUMNS:
         vals = cols[col]
         if not isinstance(vals, dict) or set(vals) != set(S3_INPUTS):
-            raise ValueError(f"K-3 Part III Section 3 ({col}): enter lines 1 through 4.")
+            raise refuse('K2K3 Part3 Factors', '1', f"K-3 Part III Section 3 ({col}): enter lines 1 through 4.", f"K-3 Part III Section 3 ({col}): enter lines 1 through 4.")
         out[col] = {k: _amt(f"Section 3 ({col}) line {k}", vals[k]) for k in S3_INPUTS}
     out[S3_TOTAL_COLUMN] = {
         k: sum((out[c][k] for c in S3_INPUT_COLUMNS), ZERO) for k in S3_INPUTS
