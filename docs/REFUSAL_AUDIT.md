@@ -23,10 +23,10 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names a form only | 685 | 0 | -685 |
 | - names no location | 1,235 | 7 | -1228 |
 | - message not readable (dynamic) | 10 | 1 | -9 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 6,597 | +6458 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 6,632 | +6493 |
 | Other custom `*Error` classes | 2,247 | 1,066 | -1181 |
 | Plain messages with a fix hint | 465 | 55 | -410 |
-| All refusal sites | 4,850 | 7,671 | +2821 |
+| All refusal sites | 4,850 | 7,706 | +2856 |
 
 Modules scanned: **724**. Modules with at least one refusal: **687**. Modules with plain refusals and no structured diagnostic yet: **1**. Modules that import `diagnostics`: **520**.
 
@@ -58,6 +58,7 @@ Modules scanned: **724**. Modules with at least one refusal: **687**. Modules wi
 | `hoa_pdf.py` | 38 | 38 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `prior_year_rollover.py` | 38 | 0 | 0 | 0 | 0 | 0 | 38 | 0 |
 | `form1065_chain.py` | 36 | 36 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `support_calcs.py` | 36 | 36 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form4562_listed_property.py` | 34 | 34 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_ga_form500.py` | 34 | 34 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `encrypted_storage.py` | 33 | 1 | 0 | 0 | 0 | 0 | 32 | 0 |
@@ -73,7 +74,6 @@ Modules scanned: **724**. Modules with at least one refusal: **687**. Modules wi
 | `minimum_gain.py` | 29 | 29 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `ui_session.py` | 29 | 24 | 0 | 0 | 0 | 0 | 5 | 0 |
 | `state_oh_local.py` | 28 | 28 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `amt_6251.py` | 27 | 0 | 0 | 0 | 0 | 0 | 27 | 0 |
 
 ## Modules with plain refusals and no structured diagnostic yet
 

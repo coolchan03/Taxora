@@ -40,15 +40,18 @@ Every state package is switched off and no line rules have had a second review.
 
 ## 3. Federal 2025
 
-- Completion checklist: 47 done, 62 partial, 2 to do, 4 screen/print items left for later.
-- Calculate for 21 printable forms: 19 are wired now (Schedule 1-A, Schedule H, Schedule J, Schedule R, Schedule N (1120), 1040-X,
-  1120-X, 5329, 6781, 8859, 8995-A Schedules A and D, 8825 Schedule A, 1120-S Schedule D, 1040-SR, 8889, 8993, 7203, 8611;
-  Form 1040-ES also has a Calculate button) and 2 remain: Schedule EIC and 1040-V.
+- Completion checklist: 46 done, 63 partial, 2 to do, 4 screen/print items left for later.
+- Calculate is wired for 34 form screens (`taxora/form_calcs.py`), including Schedule 1-A, H, J, R, N (1120), 1040-X, 1120-X,
+  5329, 6781, 8859, 8995-A Schedules A and D, 8825 Schedule A, 1120-S Schedule D, 1040-SR, 8889, 8993, 7203, 8611, 4137, 4868,
+  8919, 8959 and 2441; Form 1040-ES also has a Calculate button. Still collect-and-print only: Schedule EIC and Form 1040-V.
 - Schedule R, the 1040-ES worksheet, Schedule 1-A, Schedules H and J, Form 1120 Schedule N, and Forms 1045 and 1139 calculations
   are built. Forms 1045 and 1139 cover the claim lines and computation columns (lines 10-34 / 11-29), the eligibility gate and
   direct deposit screen fields; the Schedule J Schedule D Tax Worksheet path and 1045/1139 letter detail remain open.
-- Print maps for 1065-X, 4136, 8810, 1118. Forms 1045 and 1139 maps were added 2026-12-25 (claim lines and year columns; header and
-  other boxes by position; pages looked at on the rendered PDFs).
+- Form 4868 now covers fiscal-year dates, the page 4 paper mailing address table and the electronic payment confirmation number.
+  Form 1040-X covers filing status, the presidential fund boxes, carryback boxes, Part I dependents and counts, and the explanation;
+  Form 1120-X covers Questions A/B, the explanation and the carryback claim, and routes quick refunds of estimated tax to Form 4466.
+- Print maps for 4136 and 1118. Forms 1045, 1139, 8810 and 1065-X maps were added 2026-12-25 (claim lines and year columns; Form
+  8810 has 20 fields and Form 1065-X has 221 fields; header and other boxes by position; pages looked at on the rendered PDFs).
 - Spreadsheet entry: W-2 box 12 codes A/B/M/N/K, excess Social Security, prior depreciation and reviewed disposals are wired.
   The fixed-asset ledger now covers listed-property annual limits, the section 179 Part I/business-income limit, ADS straight-line
   recovery, mid-month real property (27.5/39/30/40 years) and section 280F(b)(2) listed-property recapture with a Form 4797

@@ -20,8 +20,8 @@ Platforms:
 | Spreadsheet entry grids (W-2, 1099s, 8949, K-1, rentals, assets) | Yes | Yes | Yes | No |
 | Live preview of the draft official form | Yes | Yes | Yes | No |
 | Form 1040 calculation from entered lines (2024, 2025, 2026) | Yes | Yes | Yes | No (2025 estimate only) |
-| Entry screens for 162 mapped 2025 forms | Yes | Yes | Yes | No (form reference list) |
-| Calculate button on a screen (standalone form calculation) | Yes (29 forms) | Yes (same 29 forms) | Yes | No |
+| Entry screens for 164 mapped 2025 forms | Yes | Yes | Yes | No (form reference list) |
+| Calculate button on a screen (standalone form calculation) | Yes (34 forms) | Yes (same 34 forms) | Yes | No |
 | Print 2025 entries onto official forms | Yes | Yes | Yes | No |
 | Form 6765 Section G screen | Yes | Yes | Yes | No |
 | K-1 set from an allocation workpaper | Yes | Yes | Yes | No |

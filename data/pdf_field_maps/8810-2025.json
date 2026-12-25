@@ -1,0 +1,144 @@
+{
+ "form": "8810",
+ "inventory": [
+  {
+   "field": "topmostSubform[0].Page1[0].f1_1[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_2[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_3[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_4[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_5[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_6[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_7[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_8[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_9[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_10[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_11[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_12[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_13[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_14[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_15[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_1[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_16[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_17[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_18[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_19[0]",
+   "page": 1,
+   "type": "/Tx"
+  }
+ ],
+ "mapped": {
+  "p1:11": "topmostSubform[0].Page1[0].f1_16[0]",
+  "p1:12": "topmostSubform[0].Page1[0].f1_17[0]",
+  "p1:12.cont": "topmostSubform[0].Page1[0].f1_18[0]",
+  "p1:13": "topmostSubform[0].Page1[0].f1_19[0]",
+  "p1:1a": "topmostSubform[0].Page1[0].f1_3[0]",
+  "p1:1b": "topmostSubform[0].Page1[0].f1_4[0]",
+  "p1:1c": "topmostSubform[0].Page1[0].f1_5[0]",
+  "p1:1d": "topmostSubform[0].Page1[0].f1_6[0]",
+  "p1:2": "topmostSubform[0].Page1[0].f1_7[0]",
+  "p1:3": "topmostSubform[0].Page1[0].f1_8[0]",
+  "p1:4": "topmostSubform[0].Page1[0].f1_9[0]",
+  "p1:5a": "topmostSubform[0].Page1[0].f1_10[0]",
+  "p1:5b": "topmostSubform[0].Page1[0].f1_11[0]",
+  "p1:6": "topmostSubform[0].Page1[0].f1_12[0]",
+  "p1:7": "topmostSubform[0].Page1[0].f1_13[0]",
+  "p1:8": "topmostSubform[0].Page1[0].f1_14[0]",
+  "p1:9": "topmostSubform[0].Page1[0].f1_15[0]",
+  "p1:cb1": "topmostSubform[0].Page1[0].c1_1[0]",
+  "p1:w1": "topmostSubform[0].Page1[0].f1_1[0]",
+  "p1:w2": "topmostSubform[0].Page1[0].f1_2[0]"
+ },
+ "method": "semantic printed line/column keys from the 2025 PDF widget names and positions (scripts/build_8810_1065x_maps.py)",
+ "refused": [],
+ "review": {
+  "note": "rendered page looked at 2026-12-25; all fields checked against the printed form",
+  "pages": [
+   1
+  ],
+  "status": "visually_checked"
+ },
+ "sha256": "54c7216971125a9108298f5ac6d6cc5ee438593471c33a3e01ac25a5d1bc0c98",
+ "source": "https://www.irs.gov/pub/irs-prior/f8810--2025.pdf",
+ "text_lines": [
+  "p1:11",
+  "p1:12",
+  "p1:12.cont"
+ ],
+ "year": 2025
+}

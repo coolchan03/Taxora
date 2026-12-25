@@ -77,7 +77,7 @@ def decimal_for_agi(agi, tax_year=2025, married_filing_jointly=False):
 
 def benefits(*, received, carryover_used, forfeited_or_carried, qualified_expenses, earned_income, spouse_earned_income,
              plan_maximum, sole_prop_partnership_amount, qualifying_persons, married_filing_jointly, married_filing_separately=False,
-             reviewed, tax_year=2025):
+             line30=None, reviewed, tax_year=2025):
     maximum = Decimal("7500.00") if _year(tax_year) == 2026 else Decimal("5000.00")
     if reviewed is not True:
         raise refuse(FORM, "n/a", "Form 2441 requires an explicitly reviewed input set.",
@@ -108,8 +108,13 @@ def benefits(*, received, carryover_used, forfeited_or_carried, qualified_expens
     l27 = Decimal(6000) if qualifying_persons >= 2 else Decimal(3000)
     l28 = l24 + l25
     l29 = l27 - l28
-    return {"line15": l15, "line17": l17, "line20": l20, "line21": l21, "line23": l23, "line24": l24, "line25": l25,
-            "line26": l26, "line27": l27, "line28": l28, "line29": l29, "no_credit": l29 <= 0, "tax_year": tax_year}
+    out = {"line15": l15, "line17": l17, "line20": l20, "line21": l21, "line23": l23, "line24": l24, "line25": l25,
+           "line26": l26, "line27": l27, "line28": l28, "line29": l29, "no_credit": l29 <= 0, "tax_year": tax_year}
+    if line30 is not None:
+        l30 = _a("line 30", line30)
+        out["line30"] = l30
+        out["line31"] = min(l29, l30) if l29 > 0 else ZERO
+    return out
 
 
 def credit(*, expenses_by_person, earned_income, spouse_earned_income, married_filing_jointly, agi, qualifying_persons,

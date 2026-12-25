@@ -32,6 +32,30 @@ class Form1120XTests(unittest.TestCase):
         r = run(c={"4": "30000"}, prior_overpayment_line8="2000", refunded="8000")
         self.assertEqual(r["line9"], D("38000.00"))
 
+    def test_questions_explanation_and_carryback(self):
+        r = run(question_a="yes", election_a="Election under section 168(k)(7)", question_b="no",
+                explanation="Amended Schedule K", carryback_claim=True)
+        self.assertEqual(r["question_a"], {"answer": True, "election": "Election under section 168(k)(7)"})
+        self.assertEqual(r["question_b"], {"answer": False, "election": None})
+        self.assertEqual(r["explanation"], "Amended Schedule K")
+        self.assertTrue(r["carryback_claim"])
+        base = run()
+        self.assertEqual(base["question_a"], {"answer": None, "election": None})
+        self.assertIsNone(base["explanation"])
+        self.assertFalse(base["carryback_claim"])
+
+    def test_question_refusals_and_form_4466_route(self):
+        for kw in (dict(quick_refund_of_estimated_tax=True), dict(question_a="yes"),
+                   dict(question_a="no", election_a="X"), dict(question_b="maybe"),
+                   dict(explanation="x" * 121), dict(carryback_claim="yes"),
+                   dict(quick_refund_of_estimated_tax="yes")):
+            with self.assertRaises(ValueError):
+                run(**kw)
+        try:
+            run(quick_refund_of_estimated_tax=True)
+        except ValueError as exc:
+            self.assertIn("Form 4466", str(exc))
+
     def test_refusals(self):
         with self.assertRaises(ValueError):
             run(reviewed=False)

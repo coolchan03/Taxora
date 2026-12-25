@@ -276,5 +276,132 @@ class Form8611AdapterTests(unittest.TestCase):
             form_calcs.run("8611", self.screen(), answers, reviewed=True)
 
 
+class Form4137AdapterTests(unittest.TestCase):
+    def test_employer_rows_reach_lines(self):
+        screen = {"4137:p1:w3": "Cafe", "4137:p1:w4": "12-3456789", "4137:p1:w5": "12000", "4137:p1:w6": "9000",
+                  "4137:p1:w7": "Diner", "4137:p1:w8": "98-7654321", "4137:p1:w9": "5000", "4137:p1:w10": "5000",
+                  "4137:p1:5": "200", "4137:p1:8": "30000"}
+        result, page = form_calcs.run("4137", screen, {}, reviewed=True)
+        self.assertEqual(page, 1)
+        lines = result["lines"]
+        self.assertEqual((lines["2"], lines["3"], lines["4"], lines["6"], lines["10"], lines["13"]),
+                         ("17000.00", "14000.00", "3000.00", "2800.00", "2800.00", "214.20"))
+        values, _ = entry_values("4137", result)
+        self.assertEqual(values["4137:p1:13"], "214.20")
+        self.assertNotIn("7", lines)
+        result, _ = form_calcs.run("4137", {k: v for k, v in screen.items() if not k.endswith(("w7", "w8", "w9", "w10"))},
+                                   {"government_tips_145_only": "1800"}, reviewed=True)
+        self.assertEqual(result["lines"]["10"], "1000.00")
+
+    def test_missing_reported_tips_is_refused(self):
+        with self.assertRaises(DiagnosticError):
+            form_calcs.run("4137", {"4137:p1:w3": "Cafe", "4137:p1:w5": "12000"}, {}, reviewed=True)
+
+
+class Form8919AdapterTests(unittest.TestCase):
+    def test_firm_row_and_wages_reach_lines(self):
+        screen = {"8919:p1:w3": "Firm", "8919:p1:w4": "12-3456789", "8919:p1:w5": "G", "8919:p1:w6": "",
+                  "8919:p1:w7": "40000", "8919:p1:cb1": "X", "8919:p1:8": "150000"}
+        result, page = form_calcs.run("8919", screen, {}, reviewed=True)
+        self.assertEqual(page, 1)
+        self.assertEqual((result["lines"]["9"], result["lines"]["11"], result["lines"]["13"]),
+                         ("26100.00", "1618.20", "2198.20"))
+        values, _ = entry_values("8919", result)
+        self.assertEqual(values["8919:p1:13"], "2198.20")
+        self.assertNotIn("7", result["lines"])
+        result, _ = form_calcs.run("8919", screen, {"form4137_line10": "2800"}, reviewed=True)
+        self.assertEqual(result["lines"]["8"], "152800.00")
+
+    def test_missing_reason_code_is_refused(self):
+        with self.assertRaises(DiagnosticError):
+            form_calcs.run("8919", {"8919:p1:w3": "Firm", "8919:p1:w7": "40000"}, {}, reviewed=True)
+
+
+class Form8959AdapterTests(unittest.TestCase):
+    def test_mfj_source_lines_reach_screen(self):
+        screen = {"8959:p1:1": "240000", "8959:p1:2": "5000", "8959:p1:3": "10000", "8959:p1:8": "30000",
+                  "8959:p1:19": "3525"}
+        result, page = form_calcs.run("8959", screen, {"filing_status": "mfj"}, reviewed=True)
+        self.assertEqual(page, 1)
+        lines = result["lines"]
+        self.assertEqual((lines["4"], lines["6"], lines["7"], lines["13"], lines["18"], lines["24"]),
+                         ("255000.00", "5000.00", "45.00", "270.00", "315.00", "45.00"))
+        self.assertTrue(result["required"])
+        values, _ = entry_values("8959", result)
+        self.assertEqual(values["8959:p1:18"], "315.00")
+
+    def test_missing_filing_status_is_refused(self):
+        with self.assertRaises(DiagnosticError):
+            form_calcs.run("8959", {"8959:p1:1": "240000"}, {}, reviewed=True)
+
+
+class Form4868AdapterTests(unittest.TestCase):
+    def test_balance_due_reaches_line_6(self):
+        screen = {"4868:p1:4": "12000", "4868:p1:5": "9000", "4868:p1:7": "3000"}
+        result, page = form_calcs.run("4868", screen, {"payment_confirmation": "EFT-12345"}, reviewed=True)
+        self.assertEqual(page, 1)
+        self.assertEqual(result["lines"], {"6": "3000.00"})
+        self.assertEqual(result["extended_due_date"], "2026-10-15")
+        self.assertEqual(result["payment_confirmation"], "EFT-12345")
+        values, _ = entry_values("4868", result)
+        self.assertEqual(values["4868:p1:6"], "3000.00")
+        fiscal, _ = form_calcs.run("4868", screen, {"tax_year_end": "2025-06-30"}, reviewed=True)
+        self.assertEqual((fiscal["original_due_date"], fiscal["extended_due_date"]), ("2025-10-15", "2026-04-15"))
+        boxed, _ = form_calcs.run("4868", dict(screen, **{"4868:p1:cb1": "X"}), {}, reviewed=True)
+        self.assertEqual(boxed["automatic_out_of_country_date"], "2026-06-15")
+
+    def test_missing_estimate_is_refused(self):
+        with self.assertRaises(DiagnosticError):
+            form_calcs.run("4868", {"4868:p1:5": "9000"}, {}, reviewed=True)
+
+
+class Form2441AdapterTests(unittest.TestCase):
+    def screen(self):
+        return {"2441:p1:w15": "Kid", "2441:p1:w16": "One", "2441:p1:w17": "123-45-6789", "2441:p1:w18": "4000",
+                "2441:p1:w19": "Kid", "2441:p1:w20": "Two", "2441:p1:w21": "987-65-4321", "2441:p1:w22": "3000",
+                "2441:p1:4": "50000", "2441:p1:5": "30000", "2441:p1:7": "80000", "2441:p1:10": "9000"}
+
+    def test_two_children_credit_and_ratio_line(self):
+        result, page = form_calcs.run("2441", self.screen(),
+                                      {"married_filing_jointly": "yes", "married_filing_separately": "no"}, reviewed=True)
+        self.assertIsNone(page)
+        lines = result["lines"]
+        self.assertEqual((lines["3"], lines["6"], lines["8"], lines["9a"], lines["11"]),
+                         ("6000.00", "6000.00", "0.20", "1200.00", "1200.00"))
+        values, _ = entry_values("2441", result)
+        self.assertEqual(values["2441:p1:8"], "0.20")
+        self.assertEqual(values["2441:p1:11"], "1200.00")
+
+    def test_benefits_feed_line_31_and_line_30_defaults_to_expense_sum(self):
+        screen = dict(self.screen(), **{"2441:p1:4": "60000", "2441:p1:7": "60000", "2441:p1:10": "9999",
+                                        "2441:p2:12": "5000", "2441:p2:16": "8000", "2441:p2:18": "60000",
+                                        "2441:p2:21": "5000"})
+        screen.pop("2441:p1:5")
+        result, _ = form_calcs.run("2441", screen,
+                                   {"married_filing_jointly": "no", "married_filing_separately": "no",
+                                    "sole_prop_partnership": "no"}, reviewed=True)
+        lines = result["lines"]
+        self.assertEqual((lines["15"], lines["17"], lines["25"], lines["29"], lines["30"], lines["31"]),
+                         ("5000.00", "5000.00", "5000.00", "1000.00", "7000.00", "1000.00"))
+        self.assertEqual((lines["3"], lines["6"], lines["9a"], lines["11"]),
+                         ("1000.00", "1000.00", "200.00", "200.00"))
+        self.assertEqual((lines["26"], lines["28"]), ("0.00", "5000.00"))
+        values, _ = entry_values("2441", result)
+        self.assertEqual(values["2441:p2:31"], "1000.00")
+        self.assertEqual(values["2441:p1:11"], "200.00")
+
+    def test_refusals(self):
+        with self.assertRaises(DiagnosticError):
+            form_calcs.run("2441", self.screen(), {"married_filing_jointly": "yes", "married_filing_separately": "yes"},
+                           reviewed=True)
+        screen = dict(self.screen(), **{"2441:p2:12": "5000", "2441:p2:16": "8000"})
+        with self.assertRaises(DiagnosticError):
+            form_calcs.run("2441", screen, {"married_filing_jointly": "yes", "married_filing_separately": "no"}, reviewed=True)
+        screen = dict(self.screen(), **{"2441:p2:12": "5000", "2441:p2:16": "8000", "2441:p2:21": "5000"})
+        with self.assertRaises(DiagnosticError):
+            form_calcs.run("2441", screen, {"married_filing_jointly": "yes", "married_filing_separately": "no",
+                                             "sole_prop_partnership": "yes"}, reviewed=True)
+
+
 if __name__ == "__main__":
     unittest.main()

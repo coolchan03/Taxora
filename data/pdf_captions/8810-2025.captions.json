@@ -1,0 +1,25 @@
+{
+ "captions": {
+  "p1:11": "Line 11 - Name of passive activity disposed of",
+  "p1:12": "Line 12 - Description of the credit property for which the election is being made",
+  "p1:12.cont": "Line 12 - Description of the credit property (continued)",
+  "p1:13": "Line 13 - Amount of unallowed credit that reduced the property's basis",
+  "p1:1a": "Line 1a - Current year income (from Worksheet 2, column (a))",
+  "p1:1b": "Line 1b - Current year deductions and losses (from Worksheet 2, column (b))",
+  "p1:1c": "Line 1c - Prior year unallowed losses (from Worksheet 2, column (c))",
+  "p1:1d": "Line 1d - Combine lines 1a, 1b, and 1c",
+  "p1:2": "Line 2 - Closely held corporations enter net active income; personal service corporations enter -0-",
+  "p1:3": "Line 3 - Unallowed passive activity deductions and losses",
+  "p1:4": "Line 4 - Total deductions and losses allowed",
+  "p1:5a": "Line 5a - Current year credits (from Worksheet 5, column (a))",
+  "p1:5b": "Line 5b - Prior year unallowed credits (from Worksheet 5, column (b))",
+  "p1:6": "Line 6 - Add lines 5a and 5b",
+  "p1:7": "Line 7 - Tax attributable to net passive income and net active income",
+  "p1:8": "Line 8 - Unallowed passive activity credit; subtract line 7 from line 6",
+  "p1:9": "Line 9 - Allowed passive activity credit; subtract line 8 from line 6",
+  "p1:cb1": "Line 10 - Election to increase basis of credit property",
+  "p1:w1": "Name",
+  "p1:w2": "Employer identification number"
+ },
+ "method": "semantic printed line/column keys from the 2025 PDF widget names and positions (scripts/build_8810_1065x_maps.py)"
+}

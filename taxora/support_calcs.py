@@ -688,3 +688,190 @@ def form8611(entries, answers):
     result = compute(data)
     return {"lines": {str(key): (_cents(value) if isinstance(value, Decimal) else str(value))
                        for key, value in result["lines"].items() if key not in (4, 6, 8, 16, 17)}}
+
+
+def _flag(value):
+    return str(value or "").strip().lower() in ("yes", "true", "1", "y", "x")
+
+
+def _need_entry(entries, line, form, label):
+    value = entries.get(line)
+    if value is None or str(value).strip() == "":
+        raise refuse(form, line, f"{form} line {line} is required to calculate ({label}).",
+                     f"Enter {form} line {line} ({label}).")
+    return str(value).strip()
+
+
+_4137_ROWS = (("A", "w3", "w4", "w5", "w6"), ("B", "w7", "w8", "w9", "w10"),
+              ("C", "w11", "w12", "w13", "w14"), ("D", "w15", "w16", "w17", "w18"),
+              ("E", "w19", "w20", "w21", "w22"))
+
+
+def form4137(entries, answers):
+    """Form 4137, 2025: lines 2-13 from the line 1 employer rows and lines 5 and 8."""
+    from taxora.form4137_unreported_tips import unreported_tips
+    employers = []
+    for label, name_key, ein_key, received_key, reported_key in _4137_ROWS:
+        row = [entries.get(key, "") for key in (name_key, ein_key, received_key, reported_key)]
+        if not any(str(value).strip() for value in row):
+            continue
+        if not str(row[2]).strip() or not str(row[3]).strip():
+            raise refuse("Form 4137", "1", f"Form 4137 line 1 row {label} needs both tips received and tips reported.",
+                         f"Enter columns (c) and (d) for row {label}, or clear the row.")
+        employers.append({"name": str(row[0]).strip(), "ein": str(row[1]).strip(),
+                          "received": str(row[2]).strip(), "reported": str(row[3]).strip()})
+    if not employers:
+        raise refuse("Form 4137", "1", "Form 4137 needs at least one employer row on line 1.",
+                     "Enter the employer name and tips in row A (or another row) of line 1.")
+    result = unreported_tips(
+        employers, tips_under_20=entries.get("5", "0") or "0",
+        social_security_wages=entries.get("8", "0") or "0",
+        government_tips_145_only=_answer_text(answers, "government_tips_145_only") or "0", reviewed=True,
+    )
+    keys = ("line2", "line3", "line4", "line5", "line6", "line8", "line9", "line10", "line11", "line12", "line13")
+    return {"lines": {key[4:]: _cents(result[key]) for key in keys}}
+
+
+_8919_ROWS = ((1, "w3", "w4", "w5", "w6", "w7", "cb1"), (2, "w8", "w9", "w10", "w11", "w12", "cb2"),
+              (3, "w13", "w14", "w15", "w16", "w17", "cb3"), (4, "w18", "w19", "w20", "w21", "w22", "cb4"),
+              (5, "w23", "w24", "w25", "w26", "w27", "cb5"))
+
+
+def form8919(entries, answers):
+    """Form 8919, 2025: lines 6-13 from the line 1 firm rows and reviewed wages."""
+    from taxora.form8919_uncollected import uncollected_tax
+    firms = []
+    for number, name_key, ein_key, code_key, date_key, wages_key, box_key in _8919_ROWS:
+        row = [entries.get(key, "") for key in (name_key, ein_key, code_key, date_key, wages_key)]
+        checked = bool(entries.get(box_key))
+        if not any(str(value).strip() for value in row) and not checked:
+            continue
+        if not str(row[2]).strip() or not str(row[4]).strip():
+            raise refuse("Form 8919", str(number), f"Form 8919 line 1 row {number} needs a reason code and wages.",
+                         f"Enter columns (c) and (f) for row {number}, or clear the row.")
+        firms.append({"name": str(row[0]).strip(), "ein": str(row[1]).strip(), "reason_code": str(row[2]).strip().upper(),
+                      "determination_date": str(row[3]).strip(), "form_1099_received": checked,
+                      "wages": str(row[4]).strip()})
+    if not firms:
+        raise refuse("Form 8919", "1", "Form 8919 needs at least one firm row on line 1.",
+                     "Enter the firm name, reason code and wages in row 1 (or another row) of line 1.")
+    result = uncollected_tax(firms, other_ss_wages=entries.get("8", "0") or "0",
+                             form4137_line10=_answer_text(answers, "form4137_line10") or "0", reviewed=True)
+    keys = ("line6", "line8", "line9", "line10", "line11", "line12", "line13")
+    return {"lines": {key[4:]: _cents(result[key]) for key in keys}}
+
+
+_8959_INPUT_LINES = ("1", "2", "3", "8", "14", "19", "23")
+
+
+def form8959(entries, answers):
+    """Form 8959, 2025: lines 1-24 from the reviewed filing status and source lines."""
+    from taxora.form8959 import form8959 as calculate
+    status = (_answer_text(answers, "filing_status") or "").strip().lower()
+    if not status:
+        raise refuse("Form 8959", "Filing status", "Choose the filing status for Form 8959.",
+                     "Use single, mfj, mfs, hoh or qss.")
+    result = calculate(status, medicare_wages=entries.get("1", "0") or "0", unreported_tips=entries.get("2", "0") or "0",
+                       form8919_wages=entries.get("3", "0") or "0", se_income=entries.get("8", "0") or "0",
+                       rrta_compensation=entries.get("14", "0") or "0", medicare_withheld=entries.get("19", "0") or "0",
+                       rrta_additional_withheld=entries.get("23", "0") or "0")
+    return {"lines": dict(result["lines"]), "required": result["required"]}
+
+
+def form4868(entries, answers):
+    """Form 4868, 2025: line 6 from screen lines 4, 5, 7, the boxes and reviewed extension facts."""
+    from taxora.form4868_extension import extension
+    a = answers or {}
+    try:
+        result = extension(
+            estimated_total_tax=_need_entry(entries, "4", "Form 4868", "estimate of total tax liability"),
+            total_payments=_need_entry(entries, "5", "Form 4868", "total payments"),
+            amount_paying=entries.get("7", "0") or "0",
+            out_of_country=bool(entries.get("cb1")) or _flag(_answer_text(a, "out_of_country")),
+            form_1040nr_no_wages=bool(entries.get("cb2")) or _flag(_answer_text(a, "form_1040nr_no_wages")),
+            tax_year_end=_answer_text(a, "tax_year_end"), payment_confirmation=_answer_text(a, "payment_confirmation"),
+            reviewed=True,
+        )
+    except ValueError:
+        raise
+    lines = {"6": _cents(result["line6"])}
+    return {"lines": lines, "original_due_date": result["original_due_date"].isoformat(),
+            "automatic_out_of_country_date": (result["automatic_out_of_country_date"].isoformat()
+                                               if result["automatic_out_of_country_date"] else None),
+            "extended_due_date": result["extended_due_date"].isoformat(),
+            "payment_confirmation": result.get("payment_confirmation")}
+
+
+_2441_INPUT_LINES = ("4", "5", "7", "9b", "10", "w15", "w16", "w17", "w18", "w19", "w20", "w21", "w22", "w23",
+                     "w24", "w25", "w26", "12", "13", "14", "16", "17", "18", "19", "20", "21", "22",
+                     "30", "31")
+
+
+def form2441(entries, answers):
+    """Form 2441, 2025: Parts II and III from the screen and reviewed care facts."""
+    from taxora.form2441_dependent_care import benefits, credit
+    a = answers or {}
+    if _flag(_answer_text(a, "married_filing_separately")):
+        raise refuse("Form 2441", "19-21", "Form 2441 married filing separately rules for lines 19-21 are not built.",
+                     "Review lines 19-21 by hand for married filing separately, or do not use this path.")
+    married = _flag(_answer_text(a, "married_filing_jointly"))
+    persons = []
+    for number, keys in enumerate((("w15", "w16", "w17", "w18"), ("w19", "w20", "w21", "w22"),
+                                   ("w23", "w24", "w25", "w26")), 1):
+        row = [str(entries.get(key, "") or "").strip() for key in keys]
+        if not any(row):
+            continue
+        if not row[3]:
+            raise refuse("Form 2441", "2", f"Form 2441 line 2 person {number} needs the qualified expenses in column (d).",
+                         f"Enter the column (d) expenses for person {number}, or clear the person's row.")
+        persons.append(row[3])
+    if not persons:
+        raise refuse("Form 2441", "2", "Form 2441 line 2 needs at least one qualifying person with expenses.",
+                     "Enter a qualifying person and the qualified expenses on line 2.")
+    benefits_active = any(str(entries.get(key, "") or "").strip() for key in
+                          ("12", "13", "14", "16", "17", "18", "19", "20", "21", "22", "30", "31"))
+    benefit_result = None
+    line31 = None
+    if benefits_active:
+        answer = (_answer_text(a, "sole_prop_partnership") or "").strip().lower()
+        if answer not in ("yes", "no"):
+            raise refuse("Form 2441", "22", "Answer whether any amount on line 12 or 13 is from a sole proprietorship or partnership.",
+                         "Answer yes or no for line 22.")
+        if answer == "yes":
+            sole = _need_entry(entries, "22", "Form 2441", "amount from a sole proprietorship or partnership")
+        else:
+            sole = "0"
+        plan_max = entries.get("21")
+        if plan_max is None or str(plan_max).strip() == "":
+            raise refuse("Form 2441", "21", "Form 2441 line 21 is required when Part III benefits are entered.",
+                         "Enter the line 21 amount ($5,000, or $2,500 if married filing separately and required).")
+        earned18 = entries.get("18") or entries.get("4") or "0"
+        income19 = entries.get("19") or ((entries.get("5") or "0") if married else earned18)
+        line30 = entries.get("30")
+        if line30 is None or str(line30).strip() == "":
+            total = Decimal("0.00")
+            for value in persons:
+                total += _dec(value, "Form 2441", "2")
+            line30 = _cents(total)
+        benefit_result = benefits(
+            received=entries.get("12", "0") or "0", carryover_used=entries.get("13", "0") or "0",
+            forfeited_or_carried=entries.get("14", "0") or "0", qualified_expenses=entries.get("16", "0") or "0",
+            earned_income=earned18, spouse_earned_income=income19,
+            plan_maximum=str(plan_max).strip(), sole_prop_partnership_amount=sole, qualifying_persons=len(persons),
+            married_filing_jointly=married, line30=line30, reviewed=True,
+        )
+        line31 = _cents(benefit_result["line31"])
+    spouse_income = (_need_entry(entries, "5", "Form 2441", "spouse's earned income") if married
+                     else (entries.get("5") or entries.get("4") or "0"))
+    credit_result = credit(
+        expenses_by_person=persons, earned_income=_need_entry(entries, "4", "Form 2441", "earned income"),
+        spouse_earned_income=spouse_income, married_filing_jointly=married,
+        agi=_need_entry(entries, "7", "Form 2441", "AGI"), qualifying_persons=len(persons),
+        tax_liability_limit=_need_entry(entries, "10", "Form 2441", "tax liability limit"),
+        worksheet_a_9b=entries.get("9b", "0") or "0", line31=line31, reviewed=True,
+    )
+    out = {key[4:]: _cents(value) for key, value in credit_result.items() if key.startswith("line")}
+    if benefit_result is not None:
+        out.update({key[4:]: _cents(value) for key, value in benefit_result.items()
+                    if key.startswith("line") and isinstance(value, Decimal)})
+    return {"lines": out}

@@ -183,6 +183,31 @@ def _form8611(e, a):
     return form8611(e, a)
 
 
+def _form4137(e, a):
+    from taxora.support_calcs import form4137
+    return form4137(e, a)
+
+
+def _form8919(e, a):
+    from taxora.support_calcs import form8919
+    return form8919(e, a)
+
+
+def _form8959(e, a):
+    from taxora.support_calcs import form8959
+    return form8959(e, a)
+
+
+def _form4868(e, a):
+    from taxora.support_calcs import form4868
+    return form4868(e, a)
+
+
+def _form2441(e, a):
+    from taxora.support_calcs import form2441
+    return form2441(e, a)
+
+
 _RETURN_TYPES = ("990", "990-EZ", "990-PF", "990-T-401a", "990-T-trust", "990-T-corporation", "990-T-government",
                  "4720", "4720-individual", "1041-A", "5227", "6069", "8870")
 _1040X_INPUT_LINES = ("1", "2", "4a", "4b", "6", "7", "10", "12", "13", "14", "15")
@@ -214,6 +239,13 @@ _8993_INPUT_LINES = ("1", "2a", "2b", "2c", "2d", "2e", "2f", "2g", "2h", "5",
                      "14", "15", "16", "17", "22", "24")
 _7203_INPUT_LINES = ("1", "2", "3j", "3l", "3m", "8b", "8c", "13")
 _8611_INPUT_LINES = ("1", "2", "11", "w3", "w4", "w5", "w6", "w7", "w8", "w9")
+_4137_INPUT_LINES = tuple(f"w{n}" for n in range(3, 23)) + ("5", "8")
+_8919_INPUT_LINES = tuple(f"w{n}" for n in range(3, 28)) + ("cb1", "cb2", "cb3", "cb4", "cb5", "8")
+_8959_INPUT_LINES = ("1", "2", "3", "8", "14", "19", "23")
+_4868_INPUT_LINES = ("4", "5", "7", "cb1", "cb2")
+_2441_INPUT_LINES = ("4", "5", "7", "9b", "10", "w15", "w16", "w17", "w18", "w19", "w20", "w21", "w22", "w23",
+                     "w24", "w25", "w26", "12", "13", "14", "16", "17", "18", "19", "20", "21", "22",
+                     "30", "31")
 
 CALCS = {
     "4952": Calc(("1", "2", "4a", "4b", "4d", "4g", "5"), _form4952,
@@ -359,6 +391,24 @@ CALCS = {
                   Question("unused_basis_addition_credits", "Reviewed unused basis-addition credits"),
                   Question("interest_vintages", "Interest-vintage workpaper rows as a JSON list (blank for manual line 11 interest)", "text")),
                  scope="Figures Form 8611 lines 1-3 and 5, 7, 9-15 from lines 1, 2 and 11 and the reviewed building workpaper answers. Lines 4 and 6 are split across two boxes and stay manual; line 8 flow-through recapture and lines 16-17 (section 42(j)(5) partnerships) stay manual."),
+    "4137": Calc(_4137_INPUT_LINES, _form4137,
+                 (Question("government_tips_145_only", "Tips received as a federal employee in 2025 on which only the 1.45% Medicare tax was withheld (subtracted from line 6 for the line 10 comparison only)"),),
+                 scope="Figures lines 2-13 from the line 1 employer rows (columns (c) and (d)) and lines 5 and 8. Row text stays on the screen."),
+    "8919": Calc(_8919_INPUT_LINES, _form8919,
+                 (Question("form4137_line10", "Form 4137 line 10, if Form 4137 is also filed (line 8 subtraction)"),),
+                 scope="Figures lines 6 and 8-13 from the line 1 firm rows and line 8. Reason codes A, C, G and H and the 1099 check box are checked by the Form 8919 module."),
+    "8959": Calc(_8959_INPUT_LINES, _form8959,
+                 (Question("filing_status", "Filing status for the line 5, 9 and 15 thresholds", "choice", ("single", "mfj", "mfs", "hoh", "qss")),),
+                 scope="Figures Form 8959 lines 1-24 from source lines 1, 2, 3, 8, 14, 19 and 23 and the reviewed filing status."),
+    "4868": Calc(_4868_INPUT_LINES, _form4868,
+                 (Question("tax_year_end", "Fiscal year ending date as YYYY-MM-DD (blank for calendar year 2025)", "text"),
+                  Question("payment_confirmation", "Electronic payment confirmation number, if paid electronically", "text")),
+                 scope="Figures line 6 from lines 4, 5 and 7. Line 7 stays as typed. The line 8 and 9 boxes come from the screen; the due dates and confirmation number are returned for review."),
+    "2441": Calc(_2441_INPUT_LINES, _form2441,
+                 (Question("married_filing_jointly", "Are you filing jointly?", "yesno"),
+                  Question("married_filing_separately", "Are you filing separately? (the lines 19-21 rules are not built)", "yesno"),
+                  Question("sole_prop_partnership", "Part III line 22: is any amount on line 12 or 13 from a sole proprietorship or partnership?", "yesno")),
+                 page=None, scope="Figures Part II lines 3, 6, 8 and 9a-11 from the line 2 person rows and lines 4, 5, 7, 9b and 10, and Part III lines 15, 17 and 20-31 when benefits are entered. Line 30 is the line 30 entry, or the sum of the line 2 expenses when blank. Provider and person names, SSNs and check boxes stay as typed."),
 }
 
 
