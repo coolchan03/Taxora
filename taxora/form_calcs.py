@@ -353,8 +353,56 @@ _8582CR_INPUT_LINES = ("1a", "1b", "2a", "2b", "3a", "3b", "4a", "4b", "5", "6",
 _8911_INPUT_LINES = ("1", "2", "3", "4", "5", "6a", "7")
 _8864_INPUT_LINES = ("1", "2", "3", "4")
 
+_8396_INPUT_LINES = ("1", "2", "4", "5", "6", "8")
+_8615_INPUT_LINES = ("1", "4", "6", "7", "10")
+_6252_INPUT_LINES = ("5", "6", "8", "9", "11", "12", "15", "21", "23", "25")
+_461_INPUT_LINES = ("2", "3", "4", "5", "6", "8", "10", "11")
+_990_INPUT_LINES = ()
+_990EZ_INPUT_LINES = ()
+_1041SI_INPUT_LINES = ("8", "11")
+_1041SJ_INPUT_LINES = ("1", "2", "3")
 _8606_INPUT_LINES = ("19", "20", "21", "22", "24", "25b", "25c")
 _8824_INPUT_LINES = ("12", "13", "22")
+
+def _form8396(e, a):
+    from taxora.support_calcs import form8396
+    return form8396(e, a)
+
+
+def _form8615(e, a):
+    from taxora.support_calcs import form8615
+    return form8615(e, a)
+
+
+def _form6252(e, a):
+    from taxora.support_calcs import form6252
+    return form6252(e, a)
+
+
+def _form461(e, a):
+    from taxora.support_calcs import form461
+    return form461(e, a)
+
+
+def _form990(e, a):
+    from taxora.support_calcs import form990
+    return form990(e, a)
+
+
+def _form990ez(e, a):
+    from taxora.support_calcs import form990ez
+    return form990ez(e, a)
+
+
+def _form1041si(e, a):
+    from taxora.support_calcs import form1041si
+    return form1041si(e, a)
+
+
+def _form1041sj(e, a):
+    from taxora.support_calcs import form1041sj
+    return form1041sj(e, a)
+
 
 CALCS = {
     "4952": Calc(("1", "2", "4a", "4b", "4d", "4g", "5"), _form4952,
@@ -585,6 +633,26 @@ CALCS = {
     "8864": Calc(_8864_INPUT_LINES, _form8864,
                  (Question("cooperative_estate_or_trust", "Cooperative, estate or trust?", "yesno"),),
                  scope="Figures Form 8864 biodiesel and renewable diesel fuels credit."),
+    "8396": Calc(_8396_INPUT_LINES, _form8396,
+                 scope="Figures Form 8396 mortgage interest credit."),
+    "8615": Calc(_8615_INPUT_LINES, _form8615,
+                 (Question("parent_status", "Parent filing status", "choice", ("single", "mfj", "mfs", "hoh", "qss")),
+                  Question("child_status", "Child filing status", "choice", ("single", "mfj", "mfs", "hoh", "qss"))),
+                 scope="Figures Form 8615 kiddie tax."),
+    "6252": Calc(_6252_INPUT_LINES, _form6252,
+                 (Question("kind", "Kind of sale", "choice", ("capital_short", "capital_long", "business_long", "business_short_or_ordinary")),),
+                 scope="Figures Form 6252 installment sale income."),
+    "461": Calc(_461_INPUT_LINES, _form461,
+                (Question("filing_status", "Filing status", "choice", ("single", "mfj", "mfs", "hoh", "qss")),),
+                scope="Figures Form 461 excess business loss."),
+    "990": Calc(_990_INPUT_LINES, _form990,
+                scope="Figures Form 990 Schedule O explanations."),
+    "990ez": Calc(_990EZ_INPUT_LINES, _form990ez,
+                  scope="Figures Form 990-EZ Schedule O explanations."),
+    "1041si": Calc(_1041SI_INPUT_LINES, _form1041si,
+                   scope="Figures Form 1041 ESBT S-portion worksheet."),
+    "1041sj": Calc(_1041SJ_INPUT_LINES, _form1041sj,
+                   scope="Figures Form 1041 Schedule J Part I."),
 }
 
 

@@ -1083,3 +1083,75 @@ def form8864(entries, answers):
                             allocated_to_patrons_or_beneficiaries=entries.get("4", "0"),
                             cooperative_estate_or_trust=answers.get("cooperative_estate_or_trust") == "yes",
                             reviewed=True)
+
+
+def form8396(entries, answers):
+    from taxora.form8396_mortgage_interest_credit import mortgage_interest_credit
+    return mortgage_interest_credit(interest_paid=entries.get("1", "0"),
+                                    credit_rate_percent=entries.get("2", "0"),
+                                    credit_limit_line8=entries.get("8", "0"),
+                                    carry_2022=entries.get("4", "0"),
+                                    carry_2023=entries.get("5", "0"),
+                                    carry_2024=entries.get("6", "0"),
+                                    reviewed=True)
+
+
+def form8615(entries, answers):
+    from taxora.form8615_kiddie_tax import kiddie_tax
+    return kiddie_tax(unearned_income=entries.get("1", "0"),
+                      child_taxable_income=entries.get("4", "0"),
+                      parent_taxable_income=entries.get("6", "0"),
+                      other_children_line5=entries.get("7", "0"),
+                      parent_tax_line10=entries.get("10", "0"),
+                      parent_status=answers.get("parent_status", "single"),
+                      child_status=answers.get("child_status", "single"),
+                      reviewed=True)
+
+
+def form6252(entries, answers):
+    from taxora.form6252 import form6252 as f6252
+    return f6252(kind=answers.get("kind", "business_short_or_ordinary"),
+                 year_of_sale=True,
+                 line5=entries.get("5", "0"),
+                 line6=entries.get("6", "0"),
+                 line8=entries.get("8", "0"),
+                 line9=entries.get("9", "0"),
+                 line11=entries.get("11", "0"),
+                 line12=entries.get("12", "0"),
+                 line15=entries.get("15", "0"),
+                 line21=entries.get("21", "0"),
+                 line23=entries.get("23", "0"),
+                 line25=entries.get("25", "0"),
+                 )
+
+
+def form461(entries, answers):
+    from taxora.form461_2026 import excess_business_loss_2026
+    filtered = {k: v for k, v in entries.items() if k in ("2", "3", "4", "5", "6", "8", "10", "11")}
+    return excess_business_loss_2026(filing_status=answers.get("filing_status", "single"),
+                                    lines=filtered, reviewed=True)
+
+
+def form990(entries, answers):
+    from taxora.form990_schedule_o import schedule_o
+    return schedule_o(form="990", entries={}, required=(), reviewed=True)
+
+
+def form990ez(entries, answers):
+    from taxora.form990_schedule_o import schedule_o
+    return schedule_o(form="990-EZ", entries={}, required=(), reviewed=True)
+
+
+def form1041si(entries, answers):
+    from taxora.form1041_esbt_niit_s_portion import s_portion_worksheet
+    return s_portion_worksheet(entries={"line8": entries.get("8", "0"),
+                                       "line11": entries.get("11", "0"),
+                                       "s_gross_income_agi": "0",
+                                       "s_agi_deductions": "0"}, reviewed=True)
+
+
+def form1041sj(entries, answers):
+    from taxora.form1041_schedule_j import part1
+    return part1(line1=entries.get("1", "0"),
+                 line2=entries.get("2", "0"),
+                 line3=entries.get("3", "0"))
