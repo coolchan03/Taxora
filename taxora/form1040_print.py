@@ -314,7 +314,7 @@ def required_attachments(values, extra=(), titles=ATTACHMENT_TITLES):
     return sorted(names, key=_sequence_key)
 
 
-def render(values, extra=(), fileable=False):
+def render(values, extra=(), fileable=False, readiness=None):
     """Return printable text. Marks DRAFT unless fileable; this does not decide filing."""
     out = []
     if not fileable:
@@ -328,4 +328,12 @@ def render(values, extra=(), fileable=False):
     for name in required_attachments(values, extra):
         seq, title = ATTACHMENT_TITLES[name]
         out.append(f"  {name} (Sequence No. {seq}) - {title}")
+    if readiness is not None:
+        if not isinstance(readiness, dict) or readiness.get("schema") != "taxora/filing-readiness/1":
+            _refused(MissingAmountError, "readiness", "A Taxora filing-readiness report is required.",
+                     "Run the filing-readiness gate and pass its report to render.")
+        out.append("-" * 78)
+        out.append("Filing readiness")
+        out.append(f"Status: {readiness.get('status', 'blocked').upper()} - {readiness.get('summary', '')}")
+        out.append(f"Blockers: {readiness.get('blocker_count', 0)}  Warnings: {readiness.get('warning_count', 0)}")
     return "\n".join(out) + "\n"
