@@ -1,6 +1,8 @@
 # Taxora 1.0.10 release notes
 
 ## 1.0.10 (2026-12-24)
+- Web: a "What did you have in 2025?" step, then only those screens, with Back and Next.
+- Web and Android: filing status and yes/no choices are drop-downs; dependents are entered one row each; Form 1040 shows the usual personal details first and folds rarely used boxes away.
 - Web: an address or bookmark ending in #clients now opens the Return screen instead of the old client screen.
 - Web: an update can no longer keep the previous version's files from the browser cache.
 

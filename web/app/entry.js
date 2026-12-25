@@ -7,7 +7,7 @@ let current = "";  // form shown
 // Typed but unsaved values, kept in this page's memory while the user looks at another form or section.
 const drafts = new Map();
 const gridState = { dirty: false, flush: () => null };
-export const clearDrafts = () => { drafts.clear(); gridState.dirty = false; gridState.flush = () => null; };
+export const clearDrafts = () => { plan = null; current = ""; drafts.clear(); gridState.dirty = false; gridState.flush = () => null; };
 export const savedNote = () => (window.taxora.inSession
   ? "Kept in this page. Use Save on the Return screen to download your file." : "Saved, encrypted, on this device.");
 export const hasDrafts = () => drafts.size > 0 || gridState.dirty;
@@ -22,6 +22,31 @@ export async function flushDrafts() {
 addEventListener("beforeunload", (event) => { if (drafts.size || gridState.dirty) event.preventDefault(); });
 let previewOn = false;
 
+// The one-person flow asks what happened this year and walks through only that.
+const HAD = [["job", "A job (W-2)", ["grid:w2"]], ["business", "My own business or freelance work (1099-NEC)", ["grid:1099nec", "1040sc"]],
+  ["retire", "A pension or retirement withdrawal (1099-R)", ["grid:1099r"]], ["interest", "Bank interest (1099-INT)", ["grid:1099int"]],
+  ["dividends", "Dividends (1099-DIV)", ["grid:1099div"]], ["sales", "Sold stock, crypto or other assets", ["grid:8949"]],
+  ["k1", "A partnership, S corporation or trust (K-1)", ["grid:k1p", "grid:k1s", "grid:k1t"]], ["rental", "Rental or royalty property", ["grid:rentals"]],
+  ["farm", "A farm", ["1040sf"]], ["other", "Unemployment or other income", ["1040s1"]], ["itemize", "Mortgage interest, taxes paid or gifts to charity", ["1040sa"]],
+  ["kids", "Children or other dependents", ["grid:dependents"]]];
+let plan = null;   // {had: Set, asking: boolean}; in memory only, rebuilt from the sheets when a file is opened
+
+function interview(root, grids) {
+  const had = plan?.had || new Set(HAD.filter(([, , steps]) => steps.some((s) => grids.some((g) => `grid:${g.key}` === s && g.rows))).map(([k]) => k));
+  const boxes = HAD.map(([key, title]) => {
+    const box = h("input", { type: "checkbox", name: `had_${key}` });
+    box.checked = had.has(key);
+    return [key, box, h("label", { class: "check pick" }, box, " " + title)];
+  });
+  root.append(h("h2", null, "What did you have in 2025?"), h("p", { class: "note" }, "Choose all that apply. You can change this later."),
+    h("div", { class: "picks" }, boxes.map(([, , node]) => node)),
+    h("div", { class: "actions" }, h("button", { type: "button", class: "primary", id: "had-next", onclick: () => {
+      plan = { had: new Set(boxes.filter(([, box]) => box.checked).map(([key]) => key)), asking: false };
+      current = "";
+      dispatchEvent(new HashChangeEvent("hashchange"));
+    } }, "Continue")));
+}
+
 export async function entryView(root) {
   const state = window.taxora.storage;
   root.append(h("h1", null, "Entry screens"));
@@ -31,6 +56,8 @@ export async function entryView(root) {
   window.taxora.inSession = open.session;
   const forms = await rpc("screen_list");
   const grids = await rpc("grid_list");
+  const guided = open.session && open.primary === "1040";
+  if (guided && (!plan || plan.asking)) return interview(root, grids);
   if (!forms.some((f) => f.form === current) && !grids.some((g) => `grid:${g.key}` === current)) current = open.primary;
   const option = (value, title) => h("option", { value }, title);
   const picker = h("select", { name: "form" },
@@ -95,10 +122,11 @@ export async function entryView(root) {
         view.ready();
       } else {
         body.replaceChildren(screenView(await rpc("screen", { form: current }), {
-          onInput: () => panel && previewSoon(), onFocus: (name) => panel?.follow({ form: current, name }), onSaved: () => panel?.refresh(0) }));
+          onDependents: () => openForm("grid:dependents"), onInput: () => panel && previewSoon(), onFocus: (name) => panel?.follow({ form: current, name }), onSaved: () => panel?.refresh(0) }));
       }
       follow();
     } catch (error) { body.replaceChildren(refusal(error)); }
+    steps?.mark();
   };
   let soon = 0;
   const previewSoon = () => {
@@ -107,14 +135,30 @@ export async function entryView(root) {
     soon = setTimeout(async () => { await rpc("put_screen", { form, values: drafts.get(form) || {} }); panel?.refresh(0); }, 350);
   };
   picker.addEventListener("change", load);
+  const steps = guided ? stepBar(["1040", ...HAD.filter(([key]) => plan.had.has(key)).flatMap(([, , list]) => list)], openForm,
+    () => current, (value) => [...picker.options].find((o) => o.value === value)?.textContent.replace(/ \(\d+\)$/, "")) : null;
   root.append(h("p", null, open.session ? `Form ${open.primary}, tax year 2025. ` : `${open.number} ${open.name}, tax year 2025. `,
     h("a", { href: window.taxora.home, class: "link" }, open.session ? "Save or start over" : "Lock or switch")),
-    h("div", { class: "pickbar" }, field("Form or schedule", picker), field("Find a line", finder), toggle), hits, work);
+    steps?.node, h("div", { class: "pickbar" }, field(guided ? "Or go to any form" : "Form or schedule", picker), field("Find a line", finder), toggle), hits, work);
   await load();
   if (previewOn) setPreview(true);
 }
 
-function screenView(data, { onInput, onFocus, onSaved }) {
+function stepBar(list, openForm, at, title) {
+  const name = (value) => (value === "1040" ? "About you" : title(value) || value);
+  const buttons = list.map((value) => h("button", { type: "button", "data-step": value, onclick: () => openForm(value) }, name(value)));
+  const move = (by) => { const i = list.indexOf(at()) + by; if (i >= list.length) location.hash = window.taxora.home; else openForm(list[Math.max(0, i)]); };
+  const next = h("button", { type: "button", class: "primary", id: "step-next", onclick: () => move(1) }, "Next");
+  const back = h("button", { type: "button", onclick: () => move(-1) }, "Back");
+  const change = h("button", { type: "button", id: "had-change", onclick: () => { plan.asking = true; dispatchEvent(new HashChangeEvent("hashchange")); } }, "Change what I had");
+  return { node: h("div", { class: "steps", role: "group", "aria-label": "Your steps" }, h("div", { class: "actions" }, buttons), h("div", { class: "actions" }, back, next, change)),
+    mark: () => {
+      buttons.forEach((b, i) => { if (list[i] === at()) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current"); });
+      next.textContent = list.indexOf(at()) === list.length - 1 ? "Finish and save" : "Next";
+    } };
+}
+
+function screenView(data, { onInput, onFocus, onSaved, onDependents }) {
   const inputs = {};
   const dirty = new Set();
   const unsaved = h("span", { class: "note", role: "status" });
@@ -136,6 +180,7 @@ function screenView(data, { onInput, onFocus, onSaved }) {
   };
   const fill = (values) => {
     for (const [name, input] of Object.entries(inputs)) {
+      if (input.members) { if (name === input.name) input.value = input.members.find((m) => values[m]) || ""; continue; }
       if (input.type === "checkbox") input.checked = values[name] === "X";
       else input.value = values[name] || "";
     }
@@ -143,12 +188,22 @@ function screenView(data, { onInput, onFocus, onSaved }) {
     drafts.delete(data.form);
     unsaved.textContent = "";
   };
-  const changes = () => Object.fromEntries([...dirty].map((n) => [n, inputs[n].type === "checkbox"
-    ? (inputs[n].checked ? "X" : "") : inputs[n].value]));
+  const changes = () => Object.fromEntries([...dirty].flatMap((n) => (inputs[n].members
+    ? inputs[n].members.map((m) => [m, inputs[n].value === m ? "X" : ""])
+    : [[n, inputs[n].type === "checkbox" ? (inputs[n].checked ? "X" : "") : inputs[n].value]])));
 
-  const sections = data.sections.map((section, index) => h("details", { open: index === 0 || null },
+  const sections = data.sections.map((section, index) => h("details", { open: (section.open ?? index === 0) || null },
     h("summary", null, `${section.title} (${section.fields.length})`),
     h("div", { class: "grid" }, section.fields.map((f) => {
+      if (f.kind === "one") {
+        const list = select([["", "Choose one"], ...f.options], "", { name: f.name });
+        list.members = f.options.map(([m]) => m);
+        list.addEventListener("change", () => touched(f.name, list));
+        list.addEventListener("focus", () => onFocus(list.members[0]));
+        inputs[f.name] = list;
+        for (const m of list.members) inputs[m] = list; // problems are reported by the box's own name
+        return field(f.label, list);
+      }
       const input = f.kind === "choice" ? h("input", { type: "checkbox" })
         : h("input", { inputmode: f.kind === "money" ? "decimal" : "text", autocomplete: "off" });
       input.name = f.name;
@@ -194,6 +249,7 @@ function screenView(data, { onInput, onFocus, onSaved }) {
   showProblems(data.problems);
   for (const [name, value] of Object.entries(draft || {})) {
     if (!inputs[name]) continue;
+    if (inputs[name].members) { if (value) { inputs[name].value = name; touched(inputs[name].name, inputs[name]); } continue; }
     if (inputs[name].type === "checkbox") inputs[name].checked = value === "X"; else inputs[name].value = value;
     touched(name, inputs[name]);
   }
@@ -201,6 +257,8 @@ function screenView(data, { onInput, onFocus, onSaved }) {
   return h("div", null, h("h2", null, data.title),
     warning("Line captions are read from the official PDF by machine or typed by hand and are only a reading aid; "
       + "the line number and the official form govern. No screen here makes a filing-ready return."),
+    data.dependents ? h("p", null, "Dependents are entered one row each. ",
+      h("button", { type: "button", id: "add-dependents", onclick: () => onDependents() }, "Enter dependents")) : null,
     problems, sections, extra, calc, h("div", { class: "actions save-bar" }, save, unsaved), out);
 }
 

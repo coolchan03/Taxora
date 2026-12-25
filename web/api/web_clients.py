@@ -247,6 +247,63 @@ def screen_list():
             for key in form_screens.available_forms()]
 
 
+def _hide_dependents(sections, values):
+    """The Dependents sheet (one row each) writes these boxes. Keep them on screen only if something is already there."""
+    mine = lambda f: f["label"].startswith(("Dependent ", "Dependents"))
+    if any(values.get(f["name"]) for s in sections for f in s["fields"] if mine(f)):
+        return False
+    for section in sections:
+        section["fields"] = [f for f in section["fields"] if not mine(f)]
+    return True
+
+
+def _one_of(sections):
+    """Check boxes where only one may apply (filing status, yes or no) become one drop-down."""
+    for section in sections:
+        groups = {}
+        for f in section["fields"]:
+            prefix, colon, choice = f["label"].rpartition(":")
+            if f["kind"] == "choice" and colon:
+                groups.setdefault(prefix, []).append((f, choice.strip()))
+        for prefix, members in groups.items():
+            names = {choice for _f, choice in members}
+            if len(members) < 2 or not (names <= {"Yes", "No"} or prefix in ("Filing status", "Line 35c")):
+                continue
+            first = members[0][0]
+            one = {"name": "one:" + first["name"], "line": first["line"], "kind": "one",
+                   "label": "Line 35c account type" if prefix == "Line 35c" else prefix,
+                   "options": [[f["name"], c.removeprefix("account type ")] for f, c in members]}
+            at = section["fields"].index(first)
+            taken = [f for f, _c in members]
+            section["fields"] = [f for f in section["fields"] if f not in taken]
+            section["fields"].insert(at, one)
+
+
+def _split_first(sections):
+    """Form 1040 asks for the usual things first; rarely used boxes are folded away at the end."""
+    by_name = {f["name"].removeprefix("one:"): f for s in sections for f in s["fields"]}
+    used = set()
+
+    def pick(*names):
+        found = [by_name[n] for n in (f"1040:{name}" for name in names) if n in by_name]
+        used.update(f["name"] for f in found)
+        return found
+
+    you = pick("p1:cb8", "p1:w14", "p1:w15", "p1:w16", "p1:w20", "p1:w21", "p1:w22", "p1:w23", "p1:w24",
+               "p2:w8", "p2:cb5", "p2:cb6", "p2:cb1", "p1:cb14")
+    spouse = pick("p1:w17", "p1:w18", "p1:w19", "p2:w10", "p2:cb7", "p2:cb8", "p2:cb2", "p2:cb3", "p1:w28")
+    refund = pick("p2:w3", "p2:cb16", "p2:w4", "p2:w12", "p2:w13")
+    first, rest = sections[0], sections[1:]
+    money = [f for f in first["fields"] if f["kind"] == "money"]
+    other = [f for f in first["fields"] if f["kind"] != "money" and f["name"] not in used]
+    for section in rest:
+        section["fields"] = [f for f in section["fields"] if f["name"] not in used]
+    return [{"title": "You", "fields": you, "open": True}, {"title": "Your spouse (joint return)", "fields": spouse},
+            {"title": "Refund and contact", "fields": refund},
+            {"title": "Income and amounts", "fields": money, "open": True}, *rest,
+            {"title": "Less common boxes", "fields": other}]
+
+
 @method
 def screen(form):
     _current()
@@ -254,7 +311,12 @@ def screen(form):
     sections = [{"title": s.title, "fields": [{"name": f.name, "line": f.line, "label": f.caption, "kind": f.kind}
                                               for f in s.fields]} for s in form_screens.sections_for(form)]
     calc = form_calcs.CALCS.get(form)
+    hidden_dependents = form == "1040" and _hide_dependents(sections, values)
+    _one_of(sections)
+    if form == "1040":
+        sections = _split_first(sections)
     return {"form": form, "title": form_screens.TITLES[form], "sections": sections, "values": values,
+            "dependents": hidden_dependents,
             "problems": [{"field": d.field, "line": d.line, "message": d.message, "fix": d.fix}
                          for d in ws().screen(form).diagnostics],
             "calc": None if calc is None else {"scope": calc.scope, "questions": [

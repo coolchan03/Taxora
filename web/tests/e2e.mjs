@@ -184,7 +184,25 @@ async function onePerson(browser) {
     await go(page, "start");
     assert.equal(await page.locator("[name=number]").count(), 0);
     await page.click("#start-return");
+    await page.waitForSelector("#had-next", { timeout: 60000 });
+    await page.check("[name=had_job]");
+    await page.check("[name=had_kids]");
+    await shot(page, `interview-${size}`);
+    await page.click("#had-next");
     await page.waitForSelector('[name="1040:p1:1z"]', { timeout: 60000 });
+    assert.equal(await page.locator(".steps [data-step]").count(), 3);
+    // Filing status is one choice, and dependents are rows rather than numbered boxes.
+    await page.selectOption('[name="one:1040:p1:cb8"]', "1040:p1:cb10");
+    assert.equal(await page.locator('[name="1040:p1:cb16"]').count(), 0);
+    await page.click("#save-screen");
+    await page.waitForSelector("text=Kept in this page");
+    assert.equal(await page.inputValue('[name="one:1040:p1:cb8"]'), "1040:p1:cb10");
+    await shot(page, `about-you-${size}`);
+    await page.click("#step-next");
+    await page.waitForSelector('.steps [data-step="grid:w2"][aria-current="step"]', { timeout: 60000 });
+    await shot(page, `step-w2-${size}`);
+    await page.click('.steps [data-step="1040"]');
+    await page.waitForSelector('[name="1040:p1:1z"]');
     await page.fill('[name="1040:p1:1z"]', "43210"); // typed, not saved on the entry screen
     await go(page, "start");
     await page.click("#save-return");
@@ -212,7 +230,9 @@ async function onePerson(browser) {
       await page.setInputFiles("[name=saved-file]", files[kind]);
       await page.fill("[name=saved-password]", secret);
       await page.click("#open-saved");
+      await page.click("#had-next", { timeout: 60000 });
       await page.waitForSelector('[name="1040:p1:1z"]', { timeout: 60000 });
+      assert.equal(await page.inputValue('[name="one:1040:p1:cb8"]'), "1040:p1:cb10");
       assert.equal(await page.inputValue('[name="1040:p1:1z"]'), "43210");
     }
     await context.close();

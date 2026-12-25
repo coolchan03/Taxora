@@ -123,3 +123,9 @@ nav a{flex-direction:column;gap:2px}@media (min-width:900px){nav a{flex-directio
 .reveal{display:flex;gap:4px}.reveal input{flex:1}
 ul.list form{align-items:flex-end;flex:1}ul.list .note{align-self:center}
 @media (max-width:599px){ul.list li,ul.list form{flex-direction:column;align-items:stretch}ul.list .note{align-self:flex-start}}
+
+/* "What did you have" choices and the step buttons */
+.picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 8px; }
+.pick { min-height: 48px; border: 1px solid; border-radius: 8px; padding: 8px 12px; }
+.pick:has(input:checked) { border-width: 2px; font-weight: 600; }
+.steps [aria-current="step"] { text-decoration: underline; font-weight: 700; border-width: 2px; }
