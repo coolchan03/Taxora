@@ -2,7 +2,7 @@
 
 Printed lines: 1c = 1a - 1b; 3 = 1c - 2; 11 = 3 through 10; 27 = 12 through 26;
 28 = 11 - 27; 29c = 29a + 29b; 30 = 28 - 29c; 31 = tax on line 30; 32 = Form 1062 line 15;
-35 owed and 36 overpayment against lines 31 + 32 (f1120--2025).
+35 owed and 36 overpayment against lines 31 + 32 + 34. Line 37 splits the overpayment on election.
 Scope: page 1 with one flat 21% rate and Schedule J lines 1a-12. Schedule J credit limits,
 alternative minimum tax, deferred tax lines and Schedule J payments remain refused/explicit inputs.
 Form 1120 line 29a uses the 2025 pre-2018/post-2017 NOL split; its 80% base is line 28 less the
@@ -18,7 +18,7 @@ from taxora.engine import evaluate
 from taxora.generated_2025 import FORM_1120
 from taxora.model import Package, Source
 from taxora.form1120_year_sources import business_source, form_facts, validate_business_year
-from taxora.corporate_nol_roll import nol_deduction_2025
+from taxora.corporate_nol_roll import nol_deduction_2025, opening_2025, close_2025
 from taxora.hoa_form8611 import compute as compute_form8611
 from taxora.form1120_schedule_c import compute as compute_schedule_c
 from taxora.form8993 import compute as compute_form8993
@@ -74,7 +74,7 @@ def _req(name, value):
 def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
             nol_deduction=None, special_deductions, schedule_j_inputs=None, schedule_c_inputs=None,
             form8993_inputs=None, section1062_installment="0.00", tax_year=2025,
-            **amounts) -> dict:
+            nol_history=None, estimated_tax_penalty=None, credit_to_next_year=None, **amounts) -> dict:
     rule_year = _rule_year(tax_year)
     facts = form_facts(rule_year)
     if rule_year == 2024 and (schedule_c_inputs is not None or form8993_inputs is not None):
@@ -86,6 +86,16 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
     cogs = _req("line 2 cost of goods sold", cost_of_goods_sold)
     paid = _req("line 33 total payments", payments)
     special = _req("line 29b special deductions", special_deductions)
+    if nol_history is not None:
+        if tax_year != 2025 or special or schedule_c_inputs is not None or form8993_inputs is not None:
+            raise refuse("Form 1120", "29a", "Vintage allocation needs an ordinary 2025 return without special deductions.",
+                         "Use the reviewed aggregate path for other cases.")
+        vintages, buckets = opening_2025(nol_history)
+        for key, total in buckets.items():
+            if key in amounts and _req(key, amounts[key]) != total:
+                raise refuse("Form 1120", "29a", f"{key} differs from eligible balances.",
+                             "Check expired losses and prior use.")
+            amounts[key] = format(total, ".2f")
     # Line 29a may be left out (None) when both carryover vintages are given: it is then figured
     # from line 28 (i1120 2025, line 29a and line 30 "Net operating loss (NOL)").
     figure_nol = nol_deduction is None
@@ -150,6 +160,10 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
                                 amounts, nol_given=nol)
     if nol != nol_detail["deduction"]:
         raise refuse('Form 1120', '29a', "Reported line 29a NOL deduction does not match the reviewed vintage computation.", 'Correct the entries so the reported line 29a NOL deduction matches the reviewed vintage computation.')
+    if nol_history is not None:
+        history = close_2025(vintages, nol_detail)
+        nol_detail.update(history=history, pre2018_carryover_out=history["pre2018_carryover_out"],
+                          post2017_carryover_out=history["post2017_carryover_out"])
     l30 = calculated["30"]
     if schedule_j_inputs is None:
         schedule_j_inputs = {}
@@ -162,8 +176,7 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
         raise refuse('Form 1120', '33', "Form 1120 line 33 payments do not reconcile to Schedule J line 23.", 'Correct the entries so line 33 payments reconcile to Schedule J line 23.')
     l31 = j["12"]  # Form 1120 page 1 line 31 = Schedule J line 12.
     # Line 32: first installment of section 1062 applicable net tax liability (Form 1062
-    # line 15). 2025 lines 35/36 measure line 33 against lines 31 and 32 (and 34, added by
-    # form1120_return when a penalty is entered).
+    # line 15). The full return can supply a calculated Form 2220 penalty.
     if not facts["section_1062_on_1120_page1"]:
         if _req("line 32 first installment of section 1062 net tax liability", section1062_installment) != 0:
             raise refuse('Form 1120', '32', "Form 1120 line 32 is reserved for future use on the 2024 form and must be zero.", 'Set line 32 to zero; the 2024 form reserves it.')
@@ -172,14 +185,18 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
         l32 = _req("line 32 first installment of section 1062 net tax liability", section1062_installment)
     if l32 < 0:
         raise refuse('Form 1120', '32', "Form 1120 line 32 cannot be negative.", 'Enter Form 1120 line 32 as zero or more.')
-    l35 = max(l31 + l32 - paid, Decimal("0.00"))
-    l36 = max(paid - l31 - l32, Decimal("0.00"))
+    if estimated_tax_penalty is not None and tax_year != 2025:
+        raise refuse("Form 1120", "34", "Direct penalty input is available for 2025 only.",
+                     "Use the matching return builder for other years.")
+    settlement = settle_page(l31, l32, paid, estimated_tax_penalty, credit_to_next_year, tax_year)
     page1_inputs = {"1a": gross, "1b": returns, "2": cogs,
                     **{str(line): page[str(line)] for line in PAGE_ROWS}}
     result = {**page1_inputs, **calculated, "29a": nol, "29b": special,
-              "31": l31, "32": l32, "35": l35, "36": l36,
+              "31": l31, "32": l32, "35": settlement["35"], "36": settlement["36"],
               "schedule_j": j, "payments": paid, "form_8611": lihtc_8611,
               "schedule_c": schedule_c, "form_8993": form8993, "nol": nol_detail}
+    if tax_year == 2025:
+        result.update(settlement)
     if form_1118 is not None:
         result["form_1118"] = form_1118
     if tax_year == 2026:
@@ -188,6 +205,30 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
         result["rules_tax_year"] = 2025
         result["source"] = "2025 Form 1120 and 2025 Form 1120 instructions (provisional for 2026)"
     return result
+
+
+def settle_page(l31, l32, paid, estimated_tax_penalty, credit_to_next_year, tax_year):
+    """Shared settlement for page-only, Form 2220 and full-return calculations."""
+    if paid < 0:
+        raise refuse("Form 1120", "33", "Payments cannot be negative.", "Reconcile Schedule J line 23.")
+    if tax_year != 2025 and credit_to_next_year is not None:
+        raise refuse("Form 1120", "34", "Settlement elections are verified for 2025 only.",
+                     "Review the applicable year separately.")
+    penalty = Decimal("0.00") if estimated_tax_penalty is None else _req("34", estimated_tax_penalty)
+    if penalty < 0:
+        raise refuse("Form 1120", "34", "Estimated tax penalty cannot be negative.",
+                     "Enter the reviewed penalty as a positive amount.")
+    net = l31 + l32 + penalty - paid
+    l35 = max(net, Decimal("0.00"))
+    l36 = max(Decimal("0.00"), -net)
+    election = {}
+    if credit_to_next_year is not None:
+        credit = _req("37a", credit_to_next_year)
+        if not Decimal("0.00") <= credit <= l36:
+            raise refuse("Form 1120", "37a", "Requested credit is outside the available overpayment.",
+                         "Select an amount between zero and line 36.")
+        election = {"37a":credit, "37b":l36-credit}
+    return {"33":paid, "34":penalty, "35":l35, "36":l36, **election}
 
 
 def _corporate_nol(l28, special, section250, amounts, nol_given=None):

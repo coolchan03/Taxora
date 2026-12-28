@@ -1,0 +1,729 @@
+{
+  "tax_year": 2025,
+  "federal": {
+    "filing_status": "single",
+    "lines": {
+      "4b": "0",
+      "5b": "0",
+      "6b": "0",
+      "26": "0",
+      "30": "0",
+      "13b": "0",
+      "12e": "15750"
+    },
+    "itemized": false,
+    "schedule_e_inputs": {
+      "reviewed": true,
+      "magi": "180000",
+      "lived_with_spouse": false,
+      "treatment": {
+        "doc-1065-owner-a/1": {
+          "mode": "nonpassive",
+          "prior": "0",
+          "basis_at_risk_reviewed": true
+        },
+        "doc-1065-owner-a/2": {
+          "mode": "rental",
+          "prior": "0",
+          "basis_at_risk_reviewed": true
+        },
+        "doc-1120s-owner-a/1": {
+          "mode": "nonpassive",
+          "prior": "0",
+          "basis_at_risk_reviewed": true
+        }
+      },
+      "rentals": [
+        {
+          "name": "Unit",
+          "active_participation": true,
+          "prior": "1000",
+          "rents": "5000",
+          "expenses": {
+            "12": "35000"
+          },
+          "assets": [
+            {
+              "asset_id": "R1",
+              "description": "Building excluding land",
+              "activity": "Unit",
+              "depreciation_reviewed": true,
+              "cost": 275000,
+              "placed_in_service": "2025-01-01",
+              "recovery_years": "27.5",
+              "convention": "MM"
+            }
+          ]
+        }
+      ],
+      "inventory": {
+        "schema": "taxora/reviewed-linked-k1/1",
+        "tax_year": 2025,
+        "client_id": "owner-a",
+        "return_id": "recipient-return",
+        "revision_id": "recipient-rev1",
+        "destination_sequence": 1,
+        "filing_status": "single",
+        "owner_ids": [
+          "owner-a"
+        ],
+        "reviewer_id": "reviewer-one",
+        "scope": {
+          "calendar_individual_return_reviewed": true,
+          "opaque_identity_mapping_reviewed": true,
+          "complete_linked_issuer_inventory_reviewed": true,
+          "no_external_manual_duplicates_reviewed": true,
+          "current_issuer_revisions_independently_reviewed": true,
+          "source_statement_inventory_reviewed": true
+        },
+        "sources": [
+          {
+            "form": "1065",
+            "allocation": {
+              "schema": "taxora/reviewed-partnership-allocation/1",
+              "tax_year": 2025,
+              "client_id": "issuer-partner",
+              "return_id": "return-partner",
+              "revision_id": "issuer-rev1",
+              "scope": {
+                "calendar_year_domestic_reviewed": true,
+                "unchanged_roster_and_uniform_allocation_rights": true,
+                "no_special_allocations_704c_743b_or_ptp": true,
+                "complete_k1_inventory_reviewed": true,
+                "ordinary_tax_classifications_reviewed": true,
+                "cash_only_nonliquidating_transactions": true,
+                "guaranteed_payments_currently_paid_and_deductible_on_page1": true,
+                "section752_shares_independently_reviewed_no_direct_assumptions": true,
+                "no_bie_ebie_depletion_or_other_special_basis_adjustments": true,
+                "single_activity_or_reviewed_normalized_items": true,
+                "annual_basis_timing_appropriate": true
+              },
+              "ordinary": {
+                "gross_receipts": {
+                  "amount": "180000",
+                  "source_id": "ordinary-gross_receipts",
+                  "reviewed": true
+                },
+                "returns_allowances": {
+                  "amount": "0",
+                  "source_id": "ordinary-returns_allowances",
+                  "reviewed": true
+                },
+                "cogs": {
+                  "amount": "40000",
+                  "source_id": "ordinary-cogs",
+                  "reviewed": true
+                },
+                "other_ordinary_income": {
+                  "amount": "0",
+                  "source_id": "ordinary-other_ordinary_income",
+                  "reviewed": true
+                },
+                "wages": {
+                  "amount": "30000",
+                  "source_id": "ordinary-wages",
+                  "reviewed": true
+                },
+                "officer_compensation": {
+                  "amount": "0",
+                  "source_id": "ordinary-officer_compensation",
+                  "reviewed": true
+                },
+                "guaranteed_payments": {
+                  "amount": "0",
+                  "source_id": "ordinary-guaranteed_payments",
+                  "reviewed": true
+                },
+                "other_deductible_expenses": {
+                  "amount": "60000",
+                  "source_id": "ordinary-other_deductible_expenses",
+                  "reviewed": true
+                },
+                "tax_depreciation": {
+                  "amount": "10000",
+                  "source_id": "ordinary-tax_depreciation",
+                  "reviewed": true
+                }
+              },
+              "page1_line23": {
+                "amount": "40000",
+                "source_id": "independent-page1",
+                "reviewed": true
+              },
+              "schedule_k": {
+                "1": {
+                  "amount": "40000",
+                  "source_id": "k-1",
+                  "reviewed": true
+                },
+                "2": {
+                  "amount": "-10000",
+                  "source_id": "k-2",
+                  "reviewed": true
+                },
+                "3": {
+                  "amount": "0",
+                  "source_id": "k-3",
+                  "reviewed": true
+                },
+                "5": {
+                  "amount": "1000",
+                  "source_id": "k-5",
+                  "reviewed": true
+                },
+                "6a": {
+                  "amount": "2000",
+                  "source_id": "k-6a",
+                  "reviewed": true
+                },
+                "6b": {
+                  "amount": "1500",
+                  "source_id": "k-6b",
+                  "reviewed": true
+                },
+                "6c": {
+                  "amount": "0",
+                  "source_id": "k-6c",
+                  "reviewed": true
+                },
+                "7": {
+                  "amount": "0",
+                  "source_id": "k-7",
+                  "reviewed": true
+                },
+                "8": {
+                  "amount": "0",
+                  "source_id": "k-8",
+                  "reviewed": true
+                },
+                "9a": {
+                  "amount": "0",
+                  "source_id": "k-9a",
+                  "reviewed": true
+                },
+                "10": {
+                  "amount": "0",
+                  "source_id": "k-10",
+                  "reviewed": true
+                },
+                "12": {
+                  "amount": "0",
+                  "source_id": "k-12",
+                  "reviewed": true
+                },
+                "13A": {
+                  "amount": "0",
+                  "source_id": "k-13A",
+                  "reviewed": true
+                },
+                "13B": {
+                  "amount": "0",
+                  "source_id": "k-13B",
+                  "reviewed": true
+                },
+                "13H": {
+                  "amount": "0",
+                  "source_id": "k-13H",
+                  "reviewed": true
+                },
+                "18A": {
+                  "amount": "0",
+                  "source_id": "k-18A",
+                  "reviewed": true
+                },
+                "18B": {
+                  "amount": "0",
+                  "source_id": "k-18B",
+                  "reviewed": true
+                },
+                "18C": {
+                  "amount": "0",
+                  "source_id": "k-18C",
+                  "reviewed": true
+                },
+                "4a": {
+                  "amount": "0",
+                  "source_id": "k-4a",
+                  "reviewed": true
+                },
+                "4b": {
+                  "amount": "0",
+                  "source_id": "k-4b",
+                  "reviewed": true
+                },
+                "4c": {
+                  "amount": "0",
+                  "source_id": "k-4c",
+                  "reviewed": true
+                },
+                "19A": {
+                  "amount": "0",
+                  "source_id": "k-19A",
+                  "reviewed": true
+                },
+                "19D": {
+                  "amount": "0",
+                  "source_id": "k-19D",
+                  "reviewed": true
+                }
+              },
+              "owners": [
+                {
+                  "owner_id": "owner-a",
+                  "allocation_units": 60,
+                  "agreement_source_id": "agreement-A",
+                  "reviewed": true,
+                  "liabilities": {
+                    "opening": {
+                      "nonrecourse": {
+                        "amount": "0",
+                        "source_id": "debt-A-opening-nonrecourse",
+                        "reviewed": true
+                      },
+                      "qualified_nonrecourse": {
+                        "amount": "0",
+                        "source_id": "debt-A-opening-qualified_nonrecourse",
+                        "reviewed": true
+                      },
+                      "recourse": {
+                        "amount": "10000",
+                        "source_id": "debt-A-opening-recourse",
+                        "reviewed": true
+                      }
+                    },
+                    "closing": {
+                      "nonrecourse": {
+                        "amount": "0",
+                        "source_id": "debt-A-closing-nonrecourse",
+                        "reviewed": true
+                      },
+                      "qualified_nonrecourse": {
+                        "amount": "0",
+                        "source_id": "debt-A-closing-qualified_nonrecourse",
+                        "reviewed": true
+                      },
+                      "recourse": {
+                        "amount": "10000",
+                        "source_id": "debt-A-closing-recourse",
+                        "reviewed": true
+                      }
+                    }
+                  }
+                },
+                {
+                  "owner_id": "owner-b",
+                  "allocation_units": 40,
+                  "agreement_source_id": "agreement-B",
+                  "reviewed": true,
+                  "liabilities": {
+                    "opening": {
+                      "nonrecourse": {
+                        "amount": "0",
+                        "source_id": "debt-B-opening-nonrecourse",
+                        "reviewed": true
+                      },
+                      "qualified_nonrecourse": {
+                        "amount": "0",
+                        "source_id": "debt-B-opening-qualified_nonrecourse",
+                        "reviewed": true
+                      },
+                      "recourse": {
+                        "amount": "5000",
+                        "source_id": "debt-B-opening-recourse",
+                        "reviewed": true
+                      }
+                    },
+                    "closing": {
+                      "nonrecourse": {
+                        "amount": "0",
+                        "source_id": "debt-B-closing-nonrecourse",
+                        "reviewed": true
+                      },
+                      "qualified_nonrecourse": {
+                        "amount": "0",
+                        "source_id": "debt-B-closing-qualified_nonrecourse",
+                        "reviewed": true
+                      },
+                      "recourse": {
+                        "amount": "5000",
+                        "source_id": "debt-B-closing-recourse",
+                        "reviewed": true
+                      }
+                    }
+                  }
+                }
+              ],
+              "payments": [],
+              "liability_controls": {
+                "opening": {
+                  "nonrecourse": {
+                    "amount": "0",
+                    "source_id": "entity-opening-nonrecourse",
+                    "reviewed": true
+                  },
+                  "qualified_nonrecourse": {
+                    "amount": "0",
+                    "source_id": "entity-opening-qualified_nonrecourse",
+                    "reviewed": true
+                  },
+                  "recourse": {
+                    "amount": "15000",
+                    "source_id": "entity-opening-recourse",
+                    "reviewed": true
+                  }
+                },
+                "closing": {
+                  "nonrecourse": {
+                    "amount": "0",
+                    "source_id": "entity-closing-nonrecourse",
+                    "reviewed": true
+                  },
+                  "qualified_nonrecourse": {
+                    "amount": "0",
+                    "source_id": "entity-closing-qualified_nonrecourse",
+                    "reviewed": true
+                  },
+                  "recourse": {
+                    "amount": "15000",
+                    "source_id": "entity-closing-recourse",
+                    "reviewed": true
+                  }
+                }
+              },
+              "contribution_control": {
+                "amount": "0",
+                "source_id": "entity-contributions",
+                "reviewed": true
+              },
+              "unhandled_items": []
+            },
+            "allocation_digest": "cc698a3bead8f5374291259d6b4f39476998c60ec773c331cdb1cdb3d3acbef3",
+            "owner_id": "owner-a",
+            "document_id": "doc-1065-owner-a",
+            "issuer_sequence": 1,
+            "statement_refs": [],
+            "reviewed": true
+          },
+          {
+            "form": "1120S",
+            "allocation": {
+              "schema": "taxora/reviewed-scorp-allocation/1",
+              "tax_year": 2025,
+              "client_id": "issuer-scorp",
+              "return_id": "return-scorp",
+              "revision_id": "rev-1",
+              "scope": {
+                "s_status_all_year_reviewed": true,
+                "eligible_roster_reviewed": true,
+                "single_class_reviewed": true,
+                "ordinary_allocation_no_elections": true,
+                "allocation_effective_days_reviewed": true,
+                "complete_schedule_k_inventory_reviewed": true,
+                "cash_only_no_aep_or_ptep_reviewed": true,
+                "actual_payments_classification_reviewed": true
+              },
+              "owner_ids": [
+                "owner-a",
+                "owner-b",
+                "owner-c"
+              ],
+              "ownership_periods": [
+                {
+                  "start": "2025-01-01",
+                  "end": "2025-06-30",
+                  "source_id": "register-1",
+                  "reviewed": true,
+                  "outstanding_shares": 100,
+                  "holdings": {
+                    "owner-a": 60,
+                    "owner-b": 40
+                  }
+                },
+                {
+                  "start": "2025-07-01",
+                  "end": "2025-12-31",
+                  "source_id": "register-2",
+                  "reviewed": true,
+                  "outstanding_shares": 100,
+                  "holdings": {
+                    "owner-b": 40,
+                    "owner-c": 60
+                  }
+                }
+              ],
+              "schedule_k": {
+                "1": {
+                  "amount": "365000.00",
+                  "source_id": "schedule-k-1",
+                  "reviewed": true
+                },
+                "2": {
+                  "amount": "0",
+                  "source_id": "schedule-k-2",
+                  "reviewed": true
+                },
+                "3": {
+                  "amount": "0",
+                  "source_id": "schedule-k-3",
+                  "reviewed": true
+                },
+                "4": {
+                  "amount": "365.00",
+                  "source_id": "schedule-k-4",
+                  "reviewed": true
+                },
+                "5a": {
+                  "amount": "1000.03",
+                  "source_id": "schedule-k-5a",
+                  "reviewed": true
+                },
+                "5b": {
+                  "amount": "875.01",
+                  "source_id": "schedule-k-5b",
+                  "reviewed": true
+                },
+                "6": {
+                  "amount": "0",
+                  "source_id": "schedule-k-6",
+                  "reviewed": true
+                },
+                "7": {
+                  "amount": "0",
+                  "source_id": "schedule-k-7",
+                  "reviewed": true
+                },
+                "8a": {
+                  "amount": "0",
+                  "source_id": "schedule-k-8a",
+                  "reviewed": true
+                },
+                "8b": {
+                  "amount": "0",
+                  "source_id": "schedule-k-8b",
+                  "reviewed": true
+                },
+                "8c": {
+                  "amount": "0",
+                  "source_id": "schedule-k-8c",
+                  "reviewed": true
+                },
+                "9": {
+                  "amount": "0",
+                  "source_id": "schedule-k-9",
+                  "reviewed": true
+                },
+                "10": {
+                  "amount": "0",
+                  "source_id": "schedule-k-10",
+                  "reviewed": true
+                },
+                "11": {
+                  "amount": "0",
+                  "source_id": "schedule-k-11",
+                  "reviewed": true
+                },
+                "12a": {
+                  "amount": "0",
+                  "source_id": "schedule-k-12a",
+                  "reviewed": true
+                },
+                "12b": {
+                  "amount": "0",
+                  "source_id": "schedule-k-12b",
+                  "reviewed": true
+                },
+                "12c": {
+                  "amount": "0",
+                  "source_id": "schedule-k-12c",
+                  "reviewed": true
+                },
+                "12d": {
+                  "amount": "0",
+                  "source_id": "schedule-k-12d",
+                  "reviewed": true
+                },
+                "12e": {
+                  "amount": "0",
+                  "source_id": "schedule-k-12e",
+                  "reviewed": true
+                },
+                "13a": {
+                  "amount": "0",
+                  "source_id": "schedule-k-13a",
+                  "reviewed": true
+                },
+                "13b": {
+                  "amount": "0",
+                  "source_id": "schedule-k-13b",
+                  "reviewed": true
+                },
+                "13c": {
+                  "amount": "0",
+                  "source_id": "schedule-k-13c",
+                  "reviewed": true
+                },
+                "13d": {
+                  "amount": "0",
+                  "source_id": "schedule-k-13d",
+                  "reviewed": true
+                },
+                "13e": {
+                  "amount": "0",
+                  "source_id": "schedule-k-13e",
+                  "reviewed": true
+                },
+                "13f": {
+                  "amount": "0",
+                  "source_id": "schedule-k-13f",
+                  "reviewed": true
+                },
+                "13g": {
+                  "amount": "0",
+                  "source_id": "schedule-k-13g",
+                  "reviewed": true
+                },
+                "15a": {
+                  "amount": "0",
+                  "source_id": "schedule-k-15a",
+                  "reviewed": true
+                },
+                "15b": {
+                  "amount": "0",
+                  "source_id": "schedule-k-15b",
+                  "reviewed": true
+                },
+                "15c": {
+                  "amount": "0",
+                  "source_id": "schedule-k-15c",
+                  "reviewed": true
+                },
+                "15d": {
+                  "amount": "0",
+                  "source_id": "schedule-k-15d",
+                  "reviewed": true
+                },
+                "15e": {
+                  "amount": "0",
+                  "source_id": "schedule-k-15e",
+                  "reviewed": true
+                },
+                "15f": {
+                  "amount": "0",
+                  "source_id": "schedule-k-15f",
+                  "reviewed": true
+                },
+                "16a": {
+                  "amount": "0",
+                  "source_id": "schedule-k-16a",
+                  "reviewed": true
+                },
+                "16b": {
+                  "amount": "0",
+                  "source_id": "schedule-k-16b",
+                  "reviewed": true
+                },
+                "16c": {
+                  "amount": "0",
+                  "source_id": "schedule-k-16c",
+                  "reviewed": true
+                },
+                "16f": {
+                  "amount": "0",
+                  "source_id": "schedule-k-16f",
+                  "reviewed": true
+                },
+                "17a": {
+                  "amount": "0",
+                  "source_id": "schedule-k-17a",
+                  "reviewed": true
+                },
+                "17b": {
+                  "amount": "0",
+                  "source_id": "schedule-k-17b",
+                  "reviewed": true
+                },
+                "16d": {
+                  "amount": "0",
+                  "source_id": "schedule-k-16d",
+                  "reviewed": true
+                },
+                "16e": {
+                  "amount": "0",
+                  "source_id": "schedule-k-16e",
+                  "reviewed": true
+                }
+              },
+              "page1_line22": {
+                "amount": "365000.00",
+                "source_id": "independent-line22",
+                "reviewed": true
+              },
+              "actual_payments": [],
+              "unhandled_items": []
+            },
+            "allocation_digest": "dfc940e9f5d16f9f5e66e38dbefc436dc54abdb15873c4536957d34f8f0a89e9",
+            "owner_id": "owner-a",
+            "document_id": "doc-1120s-owner-a",
+            "issuer_sequence": 1,
+            "statement_refs": [],
+            "reviewed": true
+          }
+        ],
+        "income_controls": {
+          "interest": {
+            "amount": "708.60",
+            "source_id": "independent-interest",
+            "reviewed": true
+          },
+          "ordinary_dividends": {
+            "amount": "1497.54",
+            "source_id": "independent-ordinary-dividends",
+            "reviewed": true
+          },
+          "qualified_dividends": {
+            "amount": "1160.35",
+            "source_id": "independent-qualified-dividends",
+            "reviewed": true
+          },
+          "tax_exempt_interest": {
+            "amount": "0.00",
+            "source_id": "independent-tax-exempt-interest",
+            "reviewed": true
+          }
+        }
+      },
+      "inventory_digest": "543e029917337492e044ef85d3ae462b7f06cb0366b2e37a3b1789c5489bbc21",
+      "nonlinked_portfolio": {
+        "2b": "100",
+        "3a": "0",
+        "3b": "0"
+      }
+    }
+  },
+  "transfer_de_agi": true,
+  "state_returns": {
+    "DE PIT-RES": {
+      "filing_status": "1",
+      "reviewed": "1",
+      "addition_lines.2": "500",
+      "addition_lines.3": "100"
+    }
+  },
+  "w2_only": [
+    {
+      "id": "job1",
+      "year": 2025,
+      "box1": "50000",
+      "box2": "5000",
+      "reviewed": true,
+      "states": [
+        {
+          "box15": "DE",
+          "box16": "50000",
+          "box17": "1500",
+          "return": "DE PIT-RES"
+        }
+      ]
+    }
+  ]
+}

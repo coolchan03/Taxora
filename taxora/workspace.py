@@ -582,6 +582,38 @@ class Workspace:
         return review({"tax_year": self.year, "federal": federal_inputs,
                        "state_returns": {key: draft}, "resident_links": {key: names}})
 
+    def review_linked_individual(self, federal_inputs, *, state_keys=(), resident_links=None, w2_only=None):
+        """Read-only recalculation on selected 2025 state drafts, using this client's federal inputs."""
+        store = self._need_store()
+        if self.year != 2025 or store.client["entity_type"] != "1040":
+            raise refuse("Form 1040", "Client", "Linked review requires an individual 2025 draft.",
+                         "Open a matching individual return for 2025.")
+        keys = list(state_keys)
+        selected = {key:self.state_entries(key) for key in keys}
+        if len(selected) != len(keys) or any(not values for values in selected.values()):
+            raise refuse("State returns", "Draft", "Duplicate or missing state draft.",
+                         "Choose distinct state drafts for the current client.")
+        from .review_return import review
+        request = {"tax_year":2025,"federal":federal_inputs,"state_returns":selected}
+        if resident_links is not None:
+            request["resident_links"] = resident_links
+        if w2_only is not None:
+            request["w2_only"] = w2_only
+        return review(request)
+
+    def state_review_packet(self, keys):
+        """Render selected in-memory state drafts. No autosave or changes to client data."""
+        from .supplement_review import review_supplement, review_pdf
+        self._need_store()
+        names = list(keys)
+        if not names or len(names) != len(set(names)):
+            raise refuse("State returns", "Selection", "Empty or duplicate selection.",
+                         "Choose distinct state drafts.")
+        inputs = {key: self.state_entries(key) for key in names}
+        report = review_supplement({"tax_year": self.year, "form": "state-packet",
+                                    "reviewed_scope": True, "inputs": inputs})
+        return report["status"], review_pdf(report)
+
     def state_workpapers(self):
         """Recompute all open state drafts without changing the file or the process switch."""
         self._need_store()

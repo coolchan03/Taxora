@@ -6,6 +6,7 @@ Tax year 2025 federal remains the supported scope. No complete return is filing-
 - Resident preview: `python -m taxora.review_return` and `Workspace.review_resident` copy reviewed Form 1040 totals into one of 27 full-year resident state forms for 2025. Command line and library only; no screen offers it yet. See `docs/RESIDENT_LINKS.md`.
 - 2026 (provisional): new SALT cap and phaseout, charity floor for ordinary cash gifts, gift deduction for non-itemizers, section 68 itemized limit (2/37) and the QBI minimum deduction. A 2026 Schedule A figured on a different AGI than the return is now refused.
 - State drafts: stricter entry checks, and saved state drafts report review blockers in the diagnostics list. State entry requires a 2025 return.
+- Linked review cases (command line only): K-1 issuer statements to owners, W-2 to state withholding, rental assets to passive losses, corporate NOL and capital loss rollforwards, and partial worksheets for Forms 1041, 706, 990, 1116, K-2/K-3 and state agreements. Internal review only. See `docs/EXPANDED_V7.md`, `docs/SUPPLEMENTS_V6.md`, `docs/OWNER_FLOW_V5.md` and `docs/REVIEW_LINKS_V4.md`.
 - Mississippi, Delaware PIT-RES and Texas franchise line calculations extended. These are not reconciled to worked official returns.
 
 ## 1.0.10 (2026-12-25)

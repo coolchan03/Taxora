@@ -1,0 +1,50 @@
+{
+  "tax_year": 2026,
+  "federal": {
+    "filing_status": "single",
+    "lines": {
+      "2b": "0",
+      "3a": "0",
+      "3b": "0",
+      "4b": "0",
+      "5b": "0",
+      "6b": "0",
+      "25d": "0",
+      "26": "0",
+      "30": "0",
+      "13b": "0",
+      "1z": "50000",
+      "12e": "16100"
+    },
+    "itemized": false,
+    "prior_capital": {
+      "same_filer": true,
+      "ordinary_loss": true,
+      "inputs": {
+        "filing_status": "single",
+        "lines": {
+          "2b": "0",
+          "3a": "0",
+          "3b": "0",
+          "4b": "0",
+          "5b": "0",
+          "6b": "0",
+          "25d": "0",
+          "26": "0",
+          "30": "0",
+          "13b": "0",
+          "1z": "50000",
+          "12e": "15750"
+        },
+        "itemized": false,
+        "tax_year": 2025,
+        "capital": {
+          "schedule_d": {
+            "line1a": "-5000",
+            "line8a": "-4000"
+          }
+        }
+      }
+    }
+  }
+}

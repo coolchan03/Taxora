@@ -1,5 +1,10 @@
 # Known issues
 
+## Local v4 review limits
+- New corporate history is bounded to reviewed ordinary calendar-year cases without special deductions. Confirm generated losses before next-year use. The linked book review does not replace the full return or import an Aera database.
+- The 2026 capital loss worksheet is provisional. No split ownership or canceled debt adjustments. Schedule D rows and special rates outside the existing scope remain open.
+- The test environment lacks a live display and three Mississippi references. Some third-party PDF processing emits stream type warnings. Review printed outputs independently. Desktop integration, platform and filing checks remain open.
+
 ## Local v3 limits
 - The v2 DE-only restriction below is superseded for explicit links on 27 resident forms. Links are previews. The desktop UI has no new action for them. The caller must supply reviewed federal inputs for the same person and year. No separate, split-year, nonresident or entity allocation support in this adapter. Additional state worksheets and credits still require independent input.
 - The partial test tree did not contain the complete state print maps, official blank PDF collection or a Windows environment. Release readiness remains open.
@@ -1291,3 +1296,12 @@ STATE-NJ-NR. **New Jersey NJ-1040NR (nonresident and part-year nonresident) buil
 
 STATE-UI. **Built:** `taxora/entry_states.py` and `taxora/ui/entry_states.py` (one screen generated from each state function's parameters), `taxora/print_states.py` with `data/state_print_maps/` (built by `scripts/build_state_print_maps.py`, each map checked on a rendered page with a marker value per line). Active only with `TAXORA_STATES`; KY, ME, MI, RI, UT, VT screens are labeled unverified.
 *Open:* no person has compared the print maps or screens on Windows; maps cover only lines a sample resident calculation returned, so conditional lines may be listed as "copy by hand"; lines with two candidate boxes are left unmapped; identity fields, check boxes, loss ovals and schedules are not filled; screen entries are not saved with the client. States without printing and why are listed in `docs/WHAT_IS_MISSING.md` section 6. LA has no screen. *Closes when:* a person checks each printed copy against a worked return and the remaining boxes are mapped.
+
+## Linked review v5
+Review-only CLI and workspace methods. Verify source client, basis, at-risk limits, participation, state sourcing and eligibility independently. No new filing path. See docs/OWNER_FLOW_V5.md for excluded cases.
+
+## Supplemental calculations v6
+All are partial 2025 review workpapers. No automatic filing, legal classification, tax approval or certification. Kansas City RD-109 remains unverified pending official form comparison. Local and state printouts retain engine warnings. Foreign split controls cover only 1065 passive interest. The v7 extension locates S corporation schedules under f1120sk2 and f1120sk3. See the v7 limits below. See docs/SUPPLEMENTS_V6.md.
+
+## v7 partial review
+The PowerShell launcher needs Windows testing. Neither remote connection was available during verification. The direct Schedule E template covers one rental and selected totals only. All portfolio splits, special elections, international classifications and wage-agreement eligibility require independent review. See docs/EXPANDED_V7.md for specific exclusions. No new filing or transmission workflow.

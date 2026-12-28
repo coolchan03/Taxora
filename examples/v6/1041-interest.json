@@ -1,0 +1,23 @@
+{
+  "form": "1041-interest",
+  "tax_year": 2025,
+  "reviewed_scope": true,
+  "inputs": {
+    "interest": 12000,
+    "deductions": {
+      "10": 0,
+      "11": 1000,
+      "12": 0,
+      "13": 0,
+      "14": 0,
+      "15a": 0
+    },
+    "required": 5000,
+    "additional": 1000,
+    "exemption": 100,
+    "beneficiaries": {
+      "a": 4000,
+      "b": 2000
+    }
+  }
+}

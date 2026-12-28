@@ -168,7 +168,10 @@ SCORP_LOAN_LINES = ("I.begin", "I.end")
 
 
 def scorp_k1_instance(amounts, *, header=None):
+    from .scorp_allocation import ALL_LINES
+    # An allocation emits the full schedule, including unused coded rows.
     unknown = sorted(set(amounts) - set(SCORP_PLAIN) - {line for line, _ in SCORP_BOX16})
+    unknown = [k for k in unknown if k not in ALL_LINES or Decimal(str(amounts[k])) != 0]
     if unknown:
         raise refuse('K1 Print', 'n/a', "Schedule K-1 (Form 1120-S) does not build these lines: " + ", ".join(unknown), "Schedule K-1 (Form 1120-S) does not build these lines: " + ", ".join(unknown))
     out = _header_lines(header, "1120ssk", SCORP_LOAN_LINES)

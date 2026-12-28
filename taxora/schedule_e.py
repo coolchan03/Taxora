@@ -4,7 +4,7 @@ Lines from the printed 2025 Schedule E (https://www.irs.gov/pub/irs-prior/f1040s
 sha256 c5e2c8fa0ec5ee9153a0167734df634afe0ea8bb8483040766e5f4b1b12780f3): per-property
 lines 3 and 5 through 19, line 20 total, line 21 net, line 22 deductible loss after
 limitation (input, required for losses, at most the loss), line 23a, 24, 25 and 26.
-Royalties (line 4), Parts II to IV and Form 8582 limits are not computed here. Review-only.
+Prior unallowed loss is a separate control. Form 8582 runs in activity_review. Review-only.
 
 tax_year=2024 (f1040se--2024.pdf, sha256 92b044d286ba...): the same lines. tax_year=2026: f1040se--2026.pdf (sha256 e42733cb9e7e...), i1040se--2026.pdf (sha256 35e59e2ba83f...):
 line 13 is split into 13a (vehicle loan) and 13b (other); everything else is the same.
@@ -55,17 +55,18 @@ def schedule_e_part1(properties, tax_year=2025) -> dict:
                     Decimal("0"))
         line21 = rents - total
         line22 = None
-        if line21 < 0:
+        prior = _amt(p.get("prior_unallowed","0"), f"{p['name']} prior loss")
+        available = max(Decimal("0"), -line21) + prior
+        if available:
             if p.get("line22") is None:
                 raise ScheduleEError(f"{p['name']}: a loss needs an explicit line 22 amount.")
             line22 = _amt(p["line22"], f"{p['name']} line 22")
-            if line22 > -line21:
-                raise ScheduleEError(f"{p['name']}: line 22 cannot exceed the loss on line 21.")
+            if line22 > available:
+                raise ScheduleEError(f"{p['name']}: line 22 cannot exceed current and prior losses.")
             losses += line22
-        else:
-            if p.get("line22") not in (None, "0", "0.00"):
-                raise ScheduleEError(f"{p['name']}: line 22 applies only to a loss on line 21.")
-            positive += line21
+        elif p.get("line22") not in (None, "0", "0.00"):
+            raise ScheduleEError(f"{p['name']}: line 22 needs a current or prior loss.")
+        positive += max(Decimal("0"),line21)
         out.append({"name": p["name"], "line20": f"{total:.2f}", "line21": f"{line21:.2f}",
                     "line22": None if line22 is None else f"{line22:.2f}"})
     line26 = positive - losses

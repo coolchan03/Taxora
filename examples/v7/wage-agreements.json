@@ -1,0 +1,29 @@
+{
+  "tax_year": 2025,
+  "form": "wage-agreements",
+  "reviewed_scope": true,
+  "inputs": {
+    "resident": "IL",
+    "full_year": true,
+    "taxed_at_home": true,
+    "ordinary_wages_only": true,
+    "jobs": {
+      "A": {
+        "state": "IA",
+        "wages": 30000,
+        "withheld": 1000,
+        "days_in_state": 90,
+        "daily_commute": true,
+        "eligible_reviewed": true
+      },
+      "B": {
+        "state": "WI",
+        "wages": 25000,
+        "withheld": 900,
+        "days_in_state": 90,
+        "daily_commute": true,
+        "eligible_reviewed": true
+      }
+    }
+  }
+}

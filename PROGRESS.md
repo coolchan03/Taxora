@@ -1,5 +1,10 @@
 # Taxora progress
 
+## 2026-12-28: v7 review supplement applied on 1.0.11
+- Applied Taxora_PR25_v7.patch (includes v4 to v6) on e47dbe6. Converted its three plain ValueError refusals in reference_check.py.
+- Full suite on Linux: 7581 tests. No new failures except test_every_mapped_check_box_draws, which also fails on e47dbe6 when TAXORA_FM_DIR is set.
+- The seven v7 handoff results reproduce exactly. Review-Taxora.ps1 and Windows remain unrun.
+
 ## 2026-12-28: version 1.0.11 (v3 handoff patch)
 - Applied Taxora_Cumulative_v3.patch on PR 24 head fe12216; all 26 base blobs matched.
 - Fixed three regressions found by the full test tree: two plain ValueError refusals in entry_states, the 2026 Schedule A warning no longer naming the 2025 source, and a stale test for the new AGI consistency check.
@@ -2229,3 +2234,12 @@ Where to pick up:
 - Print maps: Forms 1045 and 1139 maps/captions/screens added from the pinned 2025 PDFs with claim lines and per-year before/after keys (`<line>.y<n><b|a>`), line 33 / line 29, and the applicable line 31/32 (1045) and 27/28 (1139) columns; reserved 1045 line 28 stays unmapped. `taxora/form_screens.py` lists both forms; `taxora/print_from_calc.py` has `form1045_lines` and `form1139_lines`; 7 map/flatten/PDF-fill tests. The pages were rendered and looked at; header and remaining boxes stay positional.
 - Tooling: `scripts/build_field_maps.py` and `scripts/render_map.py` fall back to pypdfium2 when poppler is absent; `scripts/build_niche_maps.py` carries local caption helpers so it does not need pymupdf; `scripts/build_1045_1139_maps.py` rebuilds the semantic maps from the pinned PDFs.
 - Verification: focused new/affected suites 134 + 19 adapter/Schedule N + 7 print map tests passed; combined run with existing Calculate/support tests passed 74 with 1 skipped (missing pinned PDF in that test); `python3 -B scripts/audit_refusals.py` regenerated `docs/REFUSAL_AUDIT.md` (7,613 sites), `--check`, `scripts/release_check.py` and `git diff --check` passed. Not verified: Tk real-window run, Windows, and a person's second review. Not built: Schedule J Schedule D Tax Worksheet path, Form 1045/1139 eligibility/direct deposit/letter detail.
+
+## PR 25 review supplement v5
+Includes v4 corporate and capital rollforwards rebased to PR 25. Adds 2025 issuer controls, per-owner review statements, Schedule E and passive loss links, and W-2 withholding transfers for selected state drafts. See docs/OWNER_FLOW_V5.md for scope and reproduction.
+
+## PR 25 cumulative v6
+Linked reviewed assets to rental expenses and passive losses. Added eight supplemental review routes with PDF output and nine synthetic requests. Focused tests exercised successful and refused requests including state warnings. See docs/SUPPLEMENTS_V6.md.
+
+## Cumulative review v7
+Added limited 2025 fiduciary and estate tax calculations, multi-country K-2/K-3 and foreign credit controls, reviewed wage pairs, rental bonus elections, a marked single-rental Schedule E draft, state packet workspace access and a Windows script. The 35 focused v6 and v7 tests passed on Linux with the IRS template available. See docs/EXPANDED_V7.md.

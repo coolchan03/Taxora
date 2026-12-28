@@ -246,6 +246,29 @@ def _form8889(figured):
     return {k: _amount(v) for k, v in figured["lines"].items() if k not in ("1", "17a")}, ()
 
 
+def _loss_page(trace):
+    work = trace["capital_loss_carryover"]
+    values = work["lines"]
+    if (work.get("source_year"), work.get("target_year")) != (2025, 2026):
+        _refuse("Capital loss worksheet years do not match this return.")
+    sd = trace["schedule_d"]["lines"]
+    for row, line in (("8","6"), ("13","14")):
+        if money(values[row]) != -money(sd[line]) or money(values[row]) != money(work["carryover"]["line"+line]):
+            _refuse(f"Carryover worksheet line {row} does not reconcile to Schedule D line {line}.")
+    labels = ("Taxable income before the zero floor", "Prior capital loss deduction",
+              "Combined amount, limited to zero or more", "Loss absorbed by taxable income",
+              "Short-term loss", "Long-term gain", "Absorbed amount plus long-term gain",
+              "Short-term carryover to Schedule D line 6", "Long-term loss", "Short-term gain",
+              "Absorbed amount remaining after short-term loss", "Offsets to long-term loss",
+              "Long-term carryover to Schedule D line 14")
+    body = ["2026 CAPITAL LOSS CARRYOVER - NOT FOR FILING",
+            "Internal review worksheet using draft instructions and 2025 return amounts.",
+            "Check against final instructions before use.", ""]
+    for index, label in enumerate(labels, 1):
+        body.append(f"{index}. {label}    {money(values[str(index)]):,.2f}")
+    return text_page(body)
+
+
 def not_printed(result, data, printed=()):
     """Forms the result relies on that this build does not print."""
     trace, names = result["trace"], []
@@ -340,7 +363,7 @@ def build(result, template_dir, *, copy="client", detail=None, header=None, form
         cover.append("PROVISIONAL 2026 - 2025 rules used for: " + ", ".join(result.get("provisional_sources", []))
                      + ". CHANGE WHEN FINAL 2026 SOURCES POST.")
     if missing:
-        cover.append("Required but NOT printed here; prepare and attach separately:")
+        cover.append("Not printed here. Verify applicability and attach required forms separately.")
         cover += ["  " + name for name in missing]
     writer = PdfWriter()
     writer.add_page(text_page(cover))
@@ -352,6 +375,10 @@ def build(result, template_dir, *, copy="client", detail=None, header=None, form
         writer.append(reader)
         manifest["forms"].append({"form": form, "instance": 1, "first_page": first, "last_page": len(writer.pages),
                                   "template_sha256": sha256(template.read_bytes()).hexdigest()})
+    if "capital_loss_carryover" in result["trace"]:
+        writer.add_page(_loss_page(result["trace"]))
+        manifest["workpapers"] = [{"name":"Capital loss carryover", "page":len(writer.pages),
+                                  "provisional":True}]
     out = BytesIO()
     writer.write(out)
     manifest["pages"] = len(writer.pages)

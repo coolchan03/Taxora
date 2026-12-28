@@ -214,7 +214,7 @@ def _check_2026_schedule_input(schedule, given, allowed, totals, why):
 def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None, schedule_a=None, schedule1=None,
                        schedule2=None, schedule3=None, capital=None, hsa=(), qbi=None, amt=None,
                        education=None, child_credits=None, eic=None, overrides=None, schedule_c=None,
-                       schedule_se=None, schedule3a=None, tax_year=2025, nonitemizer_gifts=None):
+                       schedule_se=None, schedule3a=None, tax_year=2025, nonitemizer_gifts=None, prior_capital=None, schedule_e_inputs=None):
     _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
     provisional_used = set()
     _need(type(itemized) is bool, "Say whether the return itemizes (itemized True or False).")
@@ -240,6 +240,15 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
               "Give Schedule A line 7 (state and local taxes) exactly when the return itemizes.")
         if itemized:
             sched_line7 = _c(schedule_a_line7)
+    activity_result = None
+    if schedule_e_inputs is not None:
+        from .activity_review import build as build_activities
+        activity_result = build_activities(schedule_e_inputs, filing_status, tax_year)
+        lines = dict(lines)
+        for line, amount in activity_result["portfolio"].items():
+            _need(line not in lines or _c(lines[line]) == _c(amount),
+                  f"Reconcile Form 1040 line {line} to K-1 plus nonlinked income.")
+            lines[line] = amount
     figured_here = sorted(set(lines or {}) & set(FIGURED))
     _need(not figured_here, f"Form 1040 lines {figured_here} are figured here; to replace lines 13a, 16, 19, "
           "27a, 28 or 29 with an amount of your own, use overrides.")
@@ -268,6 +277,10 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     # 1. Capital gains: Forms 6252 and 4797, Schedule D, line 7a.
     s1in = _keys("schedule1", schedule1, ("part1", "part2", "options"))
     part1 = dict(s1in.get("part1") or {})
+    if activity_result is not None:
+        _need("5" not in part1, "Schedule E supplies Schedule 1 line 5. Remove the manual amount.")
+        part1["5"] = activity_result["summary"]["line41"]
+        trace["schedule_e"] = activity_result
     part2 = dict(s1in.get("part2") or {})
     s1_options = dict(s1in.get("options") or {})
     form_year = 2024 if tax_year == 2024 else 2025  # 2026 passes only leaf lines
@@ -319,6 +332,24 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     sd = None
     leaves = None
     schedule_a_line16 = 0
+    if prior_capital is not None:
+        from taxora.capital_loss_carryover import from_return
+        _need(tax_year in (2025, 2026) and type(prior_capital) is dict and
+              set(prior_capital) == {"same_filer", "ordinary_loss", "inputs"} and
+              prior_capital["same_filer"] is True and prior_capital["ordinary_loss"] is True,
+              "Confirm same filer and ordinary loss. Exclude split ownership and canceled debt adjustments.")
+        old = prior_capital["inputs"]
+        _need(type(old) is dict and old.get("tax_year") == tax_year - 1 and
+              old.get("filing_status") == filing_status and "prior_capital" not in old,
+              "Use one prior return with matching filing status.")
+        worksheet = from_return(form1040_from_data(**old), filing_status, tax_year)
+        _need(capital is None or type(capital) is dict, "Expected current capital workpapers.")
+        capital = dict(capital or {})
+        current = capital.get("schedule_d", {})
+        _need(type(current) is dict and not {"carryover", "prior_year"}.intersection(current),
+              "Do not combine manual and calculated carryovers.")
+        capital["schedule_d"] = dict(current, carryover=worksheet["carryover"])
+        trace["capital_loss_carryover"] = worksheet
     if capital is not None and tax_year == 2026:
         # 2026 Schedule D: lines 1a-16, 20 and 21 from taxora.schedule_d_2026 (reviewed Form 8949 totals). Net capital
         # gain (smaller of lines 15 and 16) goes to the 2026 Qualified Dividends and Capital Gain Tax Worksheet.
@@ -339,6 +370,9 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         sd_in = _keys("capital.schedule_d", sd_raw,
                       ("line1a", "line1b", "line2", "line3", "line4", "line5", "line8a", "line8b", "line9",
                        "line10", "line11", "line12", "line13", "carryover", "part3"))
+        for line in ("line4", "line11"):
+            _need(line not in sd_in or line+"_other" not in cap,
+                  f"Enter Schedule D {line} once. Two sources would overwrite each other.")
         sd_in["line4"] = cap.get("line4_other", sd_in.get("line4", "0"))
         sd_in["line11"] = cap.get("line11_other", sd_in.get("line11", "0"))
         try:
@@ -817,6 +851,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             checks.append("Section 68 uses 2/37. Check the draft worksheet's rounded 5.4% against final instructions.")
         if fpb and not fpb["figured"]:
             checks.append("Schedule 3-A is missing. Payment and refund totals are incomplete.")
+        if "capital_loss_carryover" in trace:
+            checks.append("Verify the carryover against final 2026 Schedule D instructions before use.")
         if "qbi" in trace:
             info = trace["qbi"]["minimum_2026"]
             if info["needs_review"]:

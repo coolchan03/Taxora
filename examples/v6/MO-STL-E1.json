@@ -1,0 +1,17 @@
+{
+  "form": "MO-STL-E1",
+  "tax_year": 2025,
+  "reviewed_scope": true,
+  "inputs": {
+    "w2": {
+      "A": {
+        "wages": 40000,
+        "box19": 380
+      },
+      "B": {
+        "wages": 5000,
+        "box19": 20
+      }
+    }
+  }
+}

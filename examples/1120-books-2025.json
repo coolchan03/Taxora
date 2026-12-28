@@ -1,0 +1,625 @@
+{
+  "form": "1120",
+  "tax_year": 2025,
+  "books": {
+    "schema": "taxora/reviewed-corporate-reconciliation/1",
+    "tax_year": 2025,
+    "jurisdiction": "US",
+    "form": "1120",
+    "client_id": "synthetic-corp",
+    "return_id": "synthetic-return",
+    "revision_id": "synthetic-revision",
+    "scope_reviewed": true,
+    "book_snapshot_ref": "synthetic-book",
+    "applicability_ref": "synthetic-review",
+    "mode": "standalone_m1",
+    "opening": {
+      "balances": {
+        "1": {
+          "amount": "100000",
+          "source_ref": "book-1"
+        },
+        "10a": {
+          "amount": "30000",
+          "source_ref": "book-10a"
+        },
+        "10b": {
+          "amount": "5000",
+          "source_ref": "book-10b"
+        },
+        "11a": {
+          "amount": "0",
+          "source_ref": "book-11a"
+        },
+        "11b": {
+          "amount": "0",
+          "source_ref": "book-11b"
+        },
+        "12": {
+          "amount": "0",
+          "source_ref": "book-12"
+        },
+        "13a": {
+          "amount": "0",
+          "source_ref": "book-13a"
+        },
+        "13b": {
+          "amount": "0",
+          "source_ref": "book-13b"
+        },
+        "14": {
+          "amount": "0",
+          "source_ref": "book-14"
+        },
+        "16": {
+          "amount": "25000",
+          "source_ref": "book-16"
+        },
+        "17": {
+          "amount": "0",
+          "source_ref": "book-17"
+        },
+        "18": {
+          "amount": "0",
+          "source_ref": "book-18"
+        },
+        "19": {
+          "amount": "0",
+          "source_ref": "book-19"
+        },
+        "20": {
+          "amount": "0",
+          "source_ref": "book-20"
+        },
+        "21": {
+          "amount": "0",
+          "source_ref": "book-21"
+        },
+        "22a": {
+          "amount": "0",
+          "source_ref": "book-22a"
+        },
+        "22b": {
+          "amount": "0",
+          "source_ref": "book-22b"
+        },
+        "23": {
+          "amount": "0",
+          "source_ref": "book-23"
+        },
+        "24": {
+          "amount": "0",
+          "source_ref": "book-24"
+        },
+        "25": {
+          "amount": "100000",
+          "source_ref": "book-25"
+        },
+        "26": {
+          "amount": "0",
+          "source_ref": "book-26"
+        },
+        "27": {
+          "amount": "0",
+          "source_ref": "book-27"
+        },
+        "2a": {
+          "amount": "0",
+          "source_ref": "book-2a"
+        },
+        "2b": {
+          "amount": "0",
+          "source_ref": "book-2b"
+        },
+        "3": {
+          "amount": "0",
+          "source_ref": "book-3"
+        },
+        "4": {
+          "amount": "0",
+          "source_ref": "book-4"
+        },
+        "5": {
+          "amount": "0",
+          "source_ref": "book-5"
+        },
+        "6": {
+          "amount": "0",
+          "source_ref": "book-6"
+        },
+        "7": {
+          "amount": "0",
+          "source_ref": "book-7"
+        },
+        "8": {
+          "amount": "0",
+          "source_ref": "book-8"
+        },
+        "9": {
+          "amount": "0",
+          "source_ref": "book-9"
+        }
+      },
+      "book_total_assets": {
+        "amount": "125000",
+        "source_ref": "independent-asset-total"
+      },
+      "book_total_liabilities_equity": {
+        "amount": "125000",
+        "source_ref": "independent-equity-total"
+      }
+    },
+    "closing": {
+      "balances": {
+        "1": {
+          "amount": "150000",
+          "source_ref": "book-1"
+        },
+        "10a": {
+          "amount": "40000",
+          "source_ref": "book-10a"
+        },
+        "10b": {
+          "amount": "10000",
+          "source_ref": "book-10b"
+        },
+        "11a": {
+          "amount": "0",
+          "source_ref": "book-11a"
+        },
+        "11b": {
+          "amount": "0",
+          "source_ref": "book-11b"
+        },
+        "12": {
+          "amount": "0",
+          "source_ref": "book-12"
+        },
+        "13a": {
+          "amount": "0",
+          "source_ref": "book-13a"
+        },
+        "13b": {
+          "amount": "0",
+          "source_ref": "book-13b"
+        },
+        "14": {
+          "amount": "0",
+          "source_ref": "book-14"
+        },
+        "16": {
+          "amount": "30000",
+          "source_ref": "book-16"
+        },
+        "17": {
+          "amount": "0",
+          "source_ref": "book-17"
+        },
+        "18": {
+          "amount": "0",
+          "source_ref": "book-18"
+        },
+        "19": {
+          "amount": "0",
+          "source_ref": "book-19"
+        },
+        "20": {
+          "amount": "0",
+          "source_ref": "book-20"
+        },
+        "21": {
+          "amount": "0",
+          "source_ref": "book-21"
+        },
+        "22a": {
+          "amount": "0",
+          "source_ref": "book-22a"
+        },
+        "22b": {
+          "amount": "0",
+          "source_ref": "book-22b"
+        },
+        "23": {
+          "amount": "0",
+          "source_ref": "book-23"
+        },
+        "24": {
+          "amount": "0",
+          "source_ref": "book-24"
+        },
+        "25": {
+          "amount": "150000",
+          "source_ref": "book-25"
+        },
+        "26": {
+          "amount": "0",
+          "source_ref": "book-26"
+        },
+        "27": {
+          "amount": "0",
+          "source_ref": "book-27"
+        },
+        "2a": {
+          "amount": "0",
+          "source_ref": "book-2a"
+        },
+        "2b": {
+          "amount": "0",
+          "source_ref": "book-2b"
+        },
+        "3": {
+          "amount": "0",
+          "source_ref": "book-3"
+        },
+        "4": {
+          "amount": "0",
+          "source_ref": "book-4"
+        },
+        "5": {
+          "amount": "0",
+          "source_ref": "book-5"
+        },
+        "6": {
+          "amount": "0",
+          "source_ref": "book-6"
+        },
+        "7": {
+          "amount": "0",
+          "source_ref": "book-7"
+        },
+        "8": {
+          "amount": "0",
+          "source_ref": "book-8"
+        },
+        "9": {
+          "amount": "0",
+          "source_ref": "book-9"
+        }
+      },
+      "book_total_assets": {
+        "amount": "180000",
+        "source_ref": "independent-asset-total"
+      },
+      "book_total_liabilities_equity": {
+        "amount": "180000",
+        "source_ref": "independent-equity-total"
+      }
+    },
+    "book_net_income": {
+      "amount": "100000",
+      "source_ref": "book-pl"
+    },
+    "adjustments": {
+      "2": [
+        {
+          "allocation_id": "tax",
+          "amount": {
+            "amount": "7000",
+            "source_ref": "tax-source"
+          },
+          "difference": "permanent"
+        }
+      ],
+      "3": [],
+      "4": [],
+      "5a": [
+        {
+          "allocation_id": "book-dep",
+          "amount": {
+            "amount": "12000",
+            "source_ref": "book-dep-source"
+          },
+          "difference": "temporary"
+        }
+      ],
+      "5b": [],
+      "5c": [
+        {
+          "allocation_id": "meals",
+          "amount": {
+            "amount": "2000",
+            "source_ref": "meals-source"
+          },
+          "difference": "permanent"
+        }
+      ],
+      "5other": [],
+      "7interest": [
+        {
+          "allocation_id": "interest",
+          "amount": {
+            "amount": "1000",
+            "source_ref": "interest-source"
+          },
+          "difference": "permanent"
+        }
+      ],
+      "7other": [],
+      "8a": [
+        {
+          "allocation_id": "tax-dep",
+          "amount": {
+            "amount": "20000",
+            "source_ref": "tax-dep-source"
+          },
+          "difference": "temporary"
+        }
+      ],
+      "8b": [],
+      "8other": []
+    },
+    "return_line_28": {
+      "amount": "100000",
+      "source_ref": "return-28"
+    },
+    "return_item_d": {
+      "amount": "180000",
+      "source_ref": "return-assets"
+    },
+    "schedule_k_item_9": {
+      "amount": "1000",
+      "source_ref": "return-exempt"
+    },
+    "m3_part_i_line_11": null,
+    "retained_earnings": {
+      "scope_reviewed": true,
+      "other_increases": [
+        {
+          "allocation_id": "other-increase",
+          "amount": {
+            "amount": "2500",
+            "source_ref": "other-increase-source"
+          }
+        }
+      ],
+      "distributions": {
+        "cash": [
+          {
+            "allocation_id": "cash",
+            "amount": {
+              "amount": "40000",
+              "source_ref": "cash-source"
+            }
+          }
+        ],
+        "stock": [
+          {
+            "allocation_id": "stock",
+            "amount": {
+              "amount": "5000",
+              "source_ref": "stock-source"
+            }
+          }
+        ],
+        "property": [
+          {
+            "allocation_id": "property",
+            "amount": {
+              "amount": "2500",
+              "source_ref": "property-source"
+            }
+          }
+        ]
+      },
+      "other_decreases": [
+        {
+          "allocation_id": "other-decrease",
+          "amount": {
+            "amount": "5000",
+            "source_ref": "other-decrease-source"
+          }
+        }
+      ]
+    }
+  },
+  "books_digest": "414433e5beb69a0a6df5c0f3393523d0a928e0e56f0ff55c672a3bac5e3953cf",
+  "allocations": [
+    {
+      "line": "1a",
+      "source": "synthetic-1a",
+      "id": "alloc-1a",
+      "amount": "722000",
+      "reviewed": true
+    },
+    {
+      "line": "1b",
+      "source": "synthetic-1b",
+      "id": "alloc-1b",
+      "amount": "10000.00",
+      "reviewed": true
+    },
+    {
+      "line": "2",
+      "source": "synthetic-2",
+      "id": "alloc-2",
+      "amount": "400000.00",
+      "reviewed": true
+    },
+    {
+      "line": "4",
+      "source": "synthetic-4",
+      "id": "alloc-4",
+      "amount": "5000.00",
+      "reviewed": true
+    },
+    {
+      "line": "5",
+      "source": "synthetic-5",
+      "id": "alloc-5",
+      "amount": "2000.00",
+      "reviewed": true
+    },
+    {
+      "line": "6",
+      "source": "synthetic-6",
+      "id": "alloc-6",
+      "amount": "0",
+      "reviewed": true
+    },
+    {
+      "line": "7",
+      "source": "synthetic-7",
+      "id": "alloc-7",
+      "amount": "0",
+      "reviewed": true
+    },
+    {
+      "line": "8",
+      "source": "synthetic-8",
+      "id": "alloc-8",
+      "amount": "0",
+      "reviewed": true
+    },
+    {
+      "line": "9",
+      "source": "synthetic-9",
+      "id": "alloc-9",
+      "amount": "0",
+      "reviewed": true
+    },
+    {
+      "line": "10",
+      "source": "synthetic-10",
+      "id": "alloc-10",
+      "amount": "1000.00",
+      "reviewed": true
+    },
+    {
+      "line": "12",
+      "source": "synthetic-12",
+      "id": "alloc-12",
+      "amount": "0",
+      "reviewed": true
+    },
+    {
+      "line": "13",
+      "source": "synthetic-13",
+      "id": "alloc-13",
+      "amount": "200000.00",
+      "reviewed": true
+    },
+    {
+      "line": "14",
+      "source": "synthetic-14",
+      "id": "alloc-14",
+      "amount": "0",
+      "reviewed": true
+    },
+    {
+      "line": "15",
+      "source": "synthetic-15",
+      "id": "alloc-15",
+      "amount": "0",
+      "reviewed": true
+    },
+    {
+      "line": "16",
+      "source": "synthetic-16",
+      "id": "alloc-16",
+      "amount": "0",
+      "reviewed": true
+    },
+    {
+      "line": "17",
+      "source": "synthetic-17",
+      "id": "alloc-17",
+      "amount": "0.00",
+      "reviewed": true
+    },
+    {
+      "line": "18",
+      "source": "synthetic-18",
+      "id": "alloc-18",
+      "amount": "0",
+      "reviewed": true
+    },
+    {
+      "line": "19",
+      "source": "synthetic-19",
+      "id": "alloc-19",
+      "amount": "0",
+      "reviewed": true
+    },
+    {
+      "line": "20",
+      "source": "synthetic-20",
+      "id": "alloc-20",
+      "amount": "20000",
+      "reviewed": true
+    },
+    {
+      "line": "21",
+      "source": "synthetic-21",
+      "id": "alloc-21",
+      "amount": "0",
+      "reviewed": true
+    },
+    {
+      "line": "22",
+      "source": "synthetic-22",
+      "id": "alloc-22",
+      "amount": "0.00",
+      "reviewed": true
+    },
+    {
+      "line": "23",
+      "source": "synthetic-23",
+      "id": "alloc-23",
+      "amount": "0",
+      "reviewed": true
+    },
+    {
+      "line": "24",
+      "source": "synthetic-24",
+      "id": "alloc-24",
+      "amount": "0",
+      "reviewed": true
+    },
+    {
+      "line": "25",
+      "source": "synthetic-25",
+      "id": "alloc-25",
+      "amount": "0",
+      "reviewed": true
+    },
+    {
+      "line": "26",
+      "source": "synthetic-26",
+      "id": "alloc-26",
+      "amount": "0.00",
+      "reviewed": true
+    }
+  ],
+  "page": {
+    "nol_deduction": null,
+    "special_deductions": "0.00",
+    "payments": "5000",
+    "nol_history": {
+      "ordinary_calendar_year": true,
+      "reviewed": true,
+      "vintages": [
+        {
+          "origin_year": 2004,
+          "amount": "2000"
+        },
+        {
+          "origin_year": 2005,
+          "amount": "20000"
+        },
+        {
+          "origin_year": 2017,
+          "amount": "5000"
+        },
+        {
+          "origin_year": 2021,
+          "amount": "90000"
+        }
+      ]
+    },
+    "estimated_tax_penalty": "30",
+    "credit_to_next_year": "1000"
+  },
+  "client_id": "synthetic-corp",
+  "return_id": "synthetic-return",
+  "revision_id": "synthetic-revision"
+}

@@ -1,0 +1,11 @@
+{
+  "form": "PA-reciprocal",
+  "tax_year": 2025,
+  "reviewed_scope": true,
+  "inputs": {
+    "work_state": "NJ",
+    "wages": 54000,
+    "withheld": 1400,
+    "ordinary_employee_only": true
+  }
+}

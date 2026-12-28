@@ -9,7 +9,7 @@ losses go on two or more forms or schedules (or separate parts such as Form 8949
 non-28% losses): column (b) = line 1a less line 1b (not below zero), column (c) = its share of
 the column (b) total, column (d) = that share of the activity's Part VII unallowed loss, and
 column (e) = line 1a less column (d). Column (d) is rounded to cents with any last-cent
-difference put on the final form so the column adds to the Part VII amount (my reading; the
+difference distributed by largest remainder to reconcile to Part VII (implementation choice, the
 instructions give no rounding rule). Prior-year CRD is not allocated here. Review-only.
 """
 from decimal import Decimal, ROUND_HALF_UP
@@ -19,6 +19,23 @@ from taxora.form8582 import form8582, Form8582Error
 
 def _q(x):
     return x.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _share(amount, weights):
+    """Apportion integer cents, using input order only to break equal remainders."""
+    units = [int(x * 100) for x in weights]
+    target = int(_q(amount) * 100)
+    total = sum(units)
+    if target < 0 or target > total or any(x < 0 for x in units):
+        raise Form8582Error("Allocation exceeds the available activity balances.")
+    if total == 0:
+        return [Decimal("0.00")] * len(units)
+    parts = [divmod(target * n, total) for n in units]
+    amounts = [q for q, _ in parts]
+    order = sorted(range(len(units)), key=lambda i: -parts[i][1])
+    for i in order[:target - sum(amounts)]:
+        amounts[i] += 1
+    return [Decimal(n).scaleb(-2) for n in amounts]
 
 
 def _part9_rows(name, forms, overall):
@@ -39,12 +56,11 @@ def _part9_rows(name, forms, overall):
 
 def _part9(row, unallowed):
     total = sum((f["b"] for f in row["forms"]), Decimal("0"))
-    lines, given = [], Decimal("0")
-    last = max(i for i, f in enumerate(row["forms"]) if f["b"] > 0)
+    lines = []
+    shares = _share(unallowed, [f["b"] for f in row["forms"]])
     for i, f in enumerate(row["forms"]):
         ratio = f["b"] / total
-        d = Decimal("0") if f["b"] == 0 else (unallowed - given if i == last else _q(ratio * unallowed))
-        given += d
+        d = shares[i]
         lines.append(dict(form=f["form"], col_a_1a=f"{f['a1']:.2f}", col_a_1b=f"{f['b1']:.2f}",
                           col_b=f"{f['b']:.2f}", ratio=f"{ratio:.4f}", col_d=f"{d:.2f}",
                           col_e=f"{f['a1'] - d:.2f}"))
@@ -53,7 +69,12 @@ def _part9(row, unallowed):
 
 def allocate_8582(*, filing_status, magi, activities, lived_with_spouse=False) -> dict:
     rows = []
+    seen = set()
     for a in activities:
+        name = a.get("name")
+        if not isinstance(name, str) or not name.strip() or name.strip() in seen:
+            raise Form8582Error("Each activity needs a distinct nonblank name.")
+        seen.add(name.strip())
         if a.get("split_forms") and not a.get("forms"):
             raise Form8582Error(f"Activity {a['name']!r} reports losses on two forms; "
                                 "list them under 'forms' for Part IX.")
@@ -94,10 +115,10 @@ def allocate_8582(*, filing_status, magi, activities, lived_with_spouse=False) -
     rental_losses = [r for r in rows if r["kind"] == "rental" and r["overall"] < 0]
     rental_total = sum((-r["overall"] for r in rental_losses), Decimal("0"))
     part6 = []
-    for r in rental_losses:
+    shares = _share(line9, [-r["overall"] for r in rental_losses])
+    for r, allowance in zip(rental_losses, shares):
         loss = -r["overall"]
         ratio = loss / rental_total
-        allowance = _q(ratio * line9)
         part6.append(dict(name=r["name"], col_a=f"{loss:.2f}", ratio=f"{ratio:.4f}",
                           col_c=f"{allowance:.2f}", col_d=f"{_q(loss - allowance):.2f}"))
     if line9 > 0 and rental_losses:
@@ -115,9 +136,8 @@ def allocate_8582(*, filing_status, magi, activities, lived_with_spouse=False) -
     total7 = sum((v for _, v in seven), Decimal("0"))
     residual = abs(line3) - line9
     part7 = []
-    for r, v in seven:
-        ratio = v / total7 if total7 else Decimal("0")
-        unallowed = _q(ratio * residual)
+    shares = _share(residual, [v for _, v in seven])
+    for (r, v), unallowed in zip(seven, shares):
         part7.append((r, v, unallowed))
 
     # Part VIII: allowed = (net loss + prior unallowed) - unallowed.
@@ -126,7 +146,9 @@ def allocate_8582(*, filing_status, magi, activities, lived_with_spouse=False) -
         col_a = r["loss"] + r["prior"]
         part8.append(dict(name=r["name"], form=r["form"], col_a=f"{col_a:.2f}",
                           col_b=f"{unallowed:.2f}", col_c=f"{col_a - unallowed:.2f}"))
-    allowed_total = sum((money(x["col_c"]) for x in part8), Decimal("0"))
+    # Income may absorb prior losses within an activity that has no overall loss.
+    absorbed = sum((r["prior"] for r in rows if r["overall"] >= 0), Decimal("0"))
+    allowed_total = sum((money(x["col_c"]) for x in part8), absorbed)
     expected = line9 + line10
     if allowed_total != expected:
         raise Form8582Error(
