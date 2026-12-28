@@ -3,6 +3,7 @@
 ## 2026-12-28: version 1.0.11 (v3 handoff patch)
 - Applied Taxora_Cumulative_v3.patch on PR 24 head fe12216; all 26 base blobs matched.
 - Fixed three regressions found by the full test tree: two plain ValueError refusals in entry_states, the 2026 Schedule A warning no longer naming the 2025 source, and a stale test for the new AGI consistency check.
+- Converted 23 plain ValueError refusals in the three new modules to structured refusals. Fixed browser tests that could not pass; web/tests/e2e.mjs passes end to end. Full Python suite: 7469 tests, 17 failures or errors, all also present on fe12216.
 - Bumped version to 1.0.11. The three example workpapers reproduce the handoff result files. Windows, live browser use, Android build and filing remain unverified.
 
 
