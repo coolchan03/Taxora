@@ -55,6 +55,7 @@ from fractions import Fraction
 
 from taxora.money import money
 from taxora.scorp_allocation import _allocate
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 SOURCE = "Treas. Reg. 1.704-3(a)(3)(ii), (b)(1)-(2), https://www.law.cornell.edu/cfr/text/26/1.704-3"
@@ -62,10 +63,10 @@ SOURCE = "Treas. Reg. 1.704-3(a)(3)(ii), (b)(1)-(2), https://www.law.cornell.edu
 
 def _cents(label, value, *, nonnegative=False):
     if value is None or isinstance(value, bool):
-        raise ValueError(f"Section 704(c) {label} is required.")
+        raise refuse('Section704C Traditional', 'n/a', f"Section 704(c) {label} is required.", f"Section 704(c) {label} is required.")
     d = money(str(value) if isinstance(value, Decimal) else value)
     if nonnegative and d < 0:
-        raise ValueError(f"Section 704(c) {label} cannot be negative.")
+        raise refuse('Section704C Traditional', 'n/a', f"Section 704(c) {label} cannot be negative.", f"Section 704(c) {label} cannot be negative.")
     return int(d * 100)
 
 
@@ -75,9 +76,9 @@ def _usd(c):
 
 def _units(units, contributor):
     if type(units) is not dict or len(units) < 2 or contributor not in units:
-        raise ValueError("Book sharing units must name the contributing partner and at least one other partner.")
+        raise refuse('Section704C Traditional', 'n/a', "Book sharing units must name the contributing partner and at least one other partner.", "Book sharing units must name the contributing partner and at least one other partner.")
     if not all(type(k) is str and k and type(v) is int and v >= 0 for k, v in units.items()) or not sum(units.values()):
-        raise ValueError("Book sharing units must be whole nonnegative numbers.")
+        raise refuse('Section704C Traditional', 'n/a', "Book sharing units must be whole nonnegative numbers.", "Book sharing units must be whole nonnegative numbers.")
     total = sum(units.values())
     return {o: Fraction(n, total) for o, n in units.items()}
 
@@ -121,23 +122,23 @@ def traditional_year(*, contributor, book_sharing_units, book_value_start, tax_b
     depreciation, and disposes of the whole property.
     """
     if method not in ("traditional", "remedial", "curative"):
-        raise ValueError("Section 704(c) method must be traditional, remedial or curative.")
+        raise refuse('Section704C Traditional', 'n/a', "Section 704(c) method must be traditional, remedial or curative.", "Section 704(c) method must be traditional, remedial or curative.")
     if (method == "curative") != (curative_income is not None):
-        raise ValueError("Curative allocations need the reviewed curative_income amount, and only they take it.")
+        raise refuse('Section704C Traditional', 'n/a', "Curative allocations need the reviewed curative_income amount, and only they take it.", "Curative allocations need the reviewed curative_income amount, and only they take it.")
     if method != "curative" and (prior_shortfall is not None or catch_up_agreement or curative_cap is not None
                                  or sale_gain_cures_depreciation):
-        raise ValueError("Prior shortfalls, catch-up, caps and curative gain are for curative allocations only.")
+        raise refuse('Section704C Traditional', 'n/a', "Prior shortfalls, catch-up, caps and curative gain are for curative allocations only.", "Prior shortfalls, catch-up, caps and curative gain are for curative allocations only.")
     if type(catch_up_agreement) is not bool or type(sale_gain_cures_depreciation) is not bool:
-        raise ValueError("Curative agreement flags must be true or false.")
+        raise refuse('Section704C Traditional', 'n/a', "Curative agreement flags must be true or false.", "Curative agreement flags must be true or false.")
     if sale_gain_cures_depreciation and sale is None:
-        raise ValueError("Curative gain needs a sale of the property.")
+        raise refuse('Section704C Traditional', 'n/a', "Curative gain needs a sale of the property.", "Curative gain needs a sale of the property.")
     weights = _units(book_sharing_units, contributor)
     book_v = _cents("book value at the start of the year", book_value_start, nonnegative=True)
     tax_b = _cents("adjusted tax basis at the start of the year", tax_basis_start, nonnegative=True)
     book_d = _cents("book depreciation", book_depreciation, nonnegative=True)
     tax_d = _cents("tax depreciation", tax_depreciation, nonnegative=True)
     if book_d > book_v or tax_d > tax_b:
-        raise ValueError("Section 704(c) depreciation cannot exceed the property's book value or tax basis.")
+        raise refuse('Section704C Traditional', 'n/a', "Section 704(c) depreciation cannot exceed the property's book value or tax basis.", "Section 704(c) depreciation cannot exceed the property's book value or tax basis.")
     book_dep_shares = _allocate(book_d, weights)
     tax_dep_shares, dep_limited = _split(tax_d, book_dep_shares, contributor)
     book_v -= book_d
@@ -163,10 +164,11 @@ def traditional_year(*, contributor, book_sharing_units, book_value_start, tax_b
         prior = {o: 0 for o in others}
         if prior_shortfall is not None:
             if type(prior_shortfall) is not dict or not set(prior_shortfall) <= set(others):
-                raise ValueError("Prior shortfalls are for noncontributing partners only.")
+                raise refuse('Section704C Traditional', 'n/a', "Prior shortfalls are for noncontributing partners only.", "Prior shortfalls are for noncontributing partners only.")
             prior.update({o: _cents("prior shortfall", v, nonnegative=True) for o, v in prior_shortfall.items()})
             if any(prior.values()) and not (catch_up_agreement or sale is not None):
-                raise ValueError("Prior-year shortfalls are cured in a later year only under the contribution-year "
+                raise refuse('Section704C Traditional', 'n/a', "Prior-year shortfalls are cured in a later year only under the contribution-year "
+                                 "agreement (1.704-3(c)(3)(ii)) or on a disposition.", "Prior-year shortfalls are cured in a later year only under the contribution-year "
                                  "agreement (1.704-3(c)(3)(ii)) or on a disposition.")
         need = {o: gaps[o] + prior[o] for o in others}
         shift = {o: min(need[o], max(0, income_shares[o])) for o in others}
@@ -180,7 +182,7 @@ def traditional_year(*, contributor, book_sharing_units, book_value_start, tax_b
         result["curative_shortfall_left"] = {o: _usd(need[o] - shift[o]) for o in others}
     if sale is not None:
         if type(sale) is not dict or set(sale) != {"amount_realized"}:
-            raise ValueError("A section 704(c) sale needs exactly amount_realized.")
+            raise refuse('Section704C Traditional', 'n/a', "A section 704(c) sale needs exactly amount_realized.", "A section 704(c) sale needs exactly amount_realized.")
         realized = _cents("amount realized", sale["amount_realized"], nonnegative=True)
         book_gain, tax_gain = realized - book_v, realized - tax_b
         book_gain_shares = _allocate(book_gain, weights)

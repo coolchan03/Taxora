@@ -236,3 +236,21 @@ def build_screen(source: Mapping, checks: Iterable[Callable] = DEFAULT_CHECKS) -
     ready = not any(g.severity == "blocker" for g in guidance)
     focus = next((g.field for g in guidance if g.field), None)
     return ScreenModel(TAX_YEAR, sections, guidance, ready, focus)
+
+
+def render_text(model: ScreenModel) -> str:
+    """Return a plain-text summary of a personal return screen model for printing or export."""
+    if not isinstance(model, ScreenModel):
+        raise TypeError("Personal return export needs a ScreenModel.")
+    lines = [f"Form 1040 ({model.tax_year}) personal return - "
+             + ("ready for review" if model.ready else "needs attention")]
+    for section in model.sections:
+        lines.append(f"{section.title} [{section.status}]")
+        for field in section.fields:
+            value = field.value if field.value != "" else "-"
+            lines.append(f"  {field.label} ({field.form} line {field.line}): {value} [{field.status}]")
+    if model.guidance:
+        lines.append("Guidance")
+        for item in model.guidance:
+            lines.append(f"  [{item.severity}] {item.form} line {item.line}: {item.message} Fix: {item.fix}")
+    return "\n".join(lines) + "\n"

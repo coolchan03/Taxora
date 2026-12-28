@@ -19,6 +19,7 @@ from taxora._state_lines import ZERO, count, nonneg, signed, whole
 from taxora.release_scope import require_state_package
 from taxora.state_ar_ar1000f import regular_table_tax
 from taxora.state_ar_schedules import (ENTRY_TABLES as _SCHEDULES, COLUMNS, form_2441, form_3, form_adj, form_d, form_oi, form_tc, read_columns)
+from .diagnostics import refuse
 
 _LOW = Path(__file__).resolve().parent.parent / "data" / "ar-2025-low-income-tax-table.json"
 STATUSES = (1, 2, 3, 4, 5, 6)
@@ -49,7 +50,7 @@ def low_income_tax(*, filing_status, dependents, income):
     """The low income table tax, or None when income is above the table."""
     require_state_package("AR")
     if filing_status not in (1, 2, 3, 6):
-        raise ValueError("Arkansas low income tables are for filing statuses 1, 2, 3 and 6.")
+        raise refuse('State AR Return', 'n/a', "Arkansas low income tables are for filing statuses 1, 2, 3 and 6.", "Arkansas low income tables are for filing statuses 1, 2, 3 and 6.")
     many = 2 if dependents > 1 else 1
     key = "single" if filing_status == 1 else f"{'mfj' if filing_status == 2 else 'hoh'}_{many}"
     for _low, high, tax in json.loads(_LOW.read_text())[key]:
@@ -63,24 +64,24 @@ def _compute(form, nr, *, filing_status, dependents=0, taxpayer=None, spouse=Non
              lump_sum_tax="0", federal_5329_tax="0", payments=None, penalty_exception=0, amended=False, reviewed=False):
     require_state_package("AR")
     if not reviewed:
-        raise ValueError(f"{form} input must be reviewed.")
+        raise refuse('State AR Return', 'n/a', f"{form} input must be reviewed.", f"{form} input must be reviewed.")
     if filing_status not in STATUSES:
-        raise ValueError(f"{form} filing status must be 1 through 6.")
+        raise refuse('State AR Return', 'n/a', f"{form} filing status must be 1 through 6.", f"{form} filing status must be 1 through 6.")
     n = lambda label, v: nonneg(form, label, v or "0")
     cols = ("a",) + (("b",) if filing_status == 4 else ()) + (("c",) if nr else ())
     main = cols[:2] if filing_status == 4 else ("a",)
     people = [("a", taxpayer or {})] + ([("b", spouse or {})] if filing_status in (2, 4) else [])
     if filing_status not in (2, 4) and any(v not in ("", None, False, "0") for v in (spouse or {}).values()):
-        raise ValueError(f"{form}: spouse entries are for filing statuses 2 and 4.")
+        raise refuse('State AR Return', 'n/a', f"{form}: spouse entries are for filing statuses 2 and 4.", f"{form}: spouse entries are for filing statuses 2 and 4.")
     v = read_columns(form.replace("Arkansas ", ""), income, INCOME, cols)
     if any(v[k, c] for k in ("18a", "18b") for c in cols if c != "c"):
-        raise ValueError(f"{form} line 18: enter pensions with the person; only the Arkansas column is typed here.")
+        raise refuse('State AR Return', '18', f"{form} line 18: enter pensions with the person; only the Arkansas column is typed here.", f"{form} line 18: enter pensions with the person; only the Arkansas column is typed here.")
     out = {"ar1000d": form_d(ar1000d, cols, filing_status) if ar1000d else None, "ar_oi": form_oi(ar_oi, cols) if ar_oi else None,
            "ar1000adj": form_adj(ar1000adj, cols) if ar1000adj else None}
     for line, name, last in (("14", "ar1000d", "12"), ("22", "ar_oi", "20"), ("24", "ar1000adj", "19")):
         for c in cols if out[name] else ():
             if v[line, c]:
-                raise ValueError(f"{form} line {line} comes from its schedule; leave the box blank.")
+                raise refuse('State AR Return', 'see message', f"{form} line {line} comes from its schedule; leave the box blank.", f"{form} line {line} comes from its schedule; leave the box blank.")
             v[line, c] = out[name][last + c]
     l, boxes, exempt = {}, ZERO, ZERO
     for (who, p), side in zip(people, ("a", "b")):
@@ -88,7 +89,7 @@ def _compute(form, nr, *, filing_status, dependents=0, taxpayer=None, spouse=Non
         l["9_" + tag], l["17_" + tag] = n("line 9", p.get("military_pay")), n("line 17", p.get("military_retirement"))
         gross, taxable = n("line 18 gross", p.get("pension_gross")), n("line 18 taxable", p.get("pension_taxable"))
         if taxable > gross:
-            raise ValueError(f"{form} line 18: the taxable amount cannot exceed the gross amount.")
+            raise refuse('State AR Return', '18', f"{form} line 18: the taxable amount cannot exceed the gross amount.", f"{form} line 18: the taxable amount cannot exceed the gross amount.")
         off = ZERO if give_up_exemption else min(taxable, max(ZERO, Decimal(6000) - l["17_" + tag]))
         exempt += off + l["9_" + tag] + l["17_" + tag]
         l[f"18{side}_gross"], l[f"18{side}_taxable"] = gross, taxable
@@ -106,23 +107,23 @@ def _compute(form, nr, *, filing_status, dependents=0, taxpayer=None, spouse=Non
         l["25" + c] = l["23" + c] - l["24" + c]
     if use_low_income_table:
         if itemize or exempt:
-            raise ValueError(f"{form}: the low income table is not allowed with itemizing or a military or retirement exemption.")
+            raise refuse('State AR Return', 'n/a', f"{form}: the low income table is not allowed with itemizing or a military or retirement exemption.", f"{form}: the low income table is not allowed with itemizing or a military or retirement exemption.")
         low = low_income_tax(filing_status=filing_status, dependents=kids, income=max(ZERO, l["25a"], l["23a"]))
         if low is None:
-            raise ValueError(f"{form}: income is above the low income table; use the standard or itemized deduction.")
+            raise refuse('State AR Return', 'n/a', f"{form}: income is above the low income table; use the standard or itemized deduction.", f"{form}: income is above the low income table; use the standard or itemized deduction.")
         l["27a"], l["28a"] = ZERO, max(ZERO, l["25a"])
         l["29a"] = low_income_tax(filing_status=filing_status, dependents=kids, income=l["28a"])
     else:
         if itemize or ar3:
             if not (itemize and ar3):
-                raise ValueError(f"{form}: mark itemize and fill in AR3 together.")
+                raise refuse('State AR Return', 'n/a', f"{form}: mark itemize and fill in AR3 together.", f"{form}: mark itemize and fill in AR3 together.")
             a3 = out["ar3"] = form_3(ar3, status=filing_status, agi_a=l["25a"], agi_b=l["25b"] if filing_status == 4 else signed(spouse_agi) if filing_status == 5 else ZERO)
             l["27a"] = a3["34"] if filing_status in (4, 5) else a3["30"]
             if filing_status == 4:
                 l["27b"] = a3["35"]
         else:
             if dependent_filer:
-                raise ValueError(f"{form}: the standard deduction does not apply to a taxpayer's dependent.")
+                raise refuse('State AR Return', 'n/a', f"{form}: the standard deduction does not apply to a taxpayer's dependent.", f"{form}: the standard deduction does not apply to a taxpayer's dependent.")
             for c in main:
                 l["27" + c] = min(Decimal(4940 if filing_status == 2 else 2470), max(ZERO, l["25" + c]))
         for c in main:
@@ -136,7 +137,7 @@ def _compute(form, nr, *, filing_status, dependents=0, taxpayer=None, spouse=Non
         care = out["ar2441"] = form_2441(ar2441, filing_status)
         l["43"] = n("line 43", ar2441.get("early_childhood"))
         if l["43"] > care["10"]:
-            raise ValueError(f"{form} lines 35 and 43 together cannot exceed AR2441 line 10.")
+            raise refuse('State AR Return', '35', f"{form} lines 35 and 43 together cannot exceed AR2441 line 10.", f"{form} lines 35 and 43 together cannot exceed AR2441 line 10.")
         l["35"] = care["10"] - l["43"]
     tc = out["ar1000tc"] = form_tc(ar1000tc, status=filing_status, total_tax=l["33"], incomes=[l["28" + c] for c in main], nonresident=nr)
     l["36"] = tc["9"]
@@ -148,16 +149,16 @@ def _compute(form, nr, *, filing_status, dependents=0, taxpayer=None, spouse=Non
         l["38d"] = net = whole(l["38"] * l["38c"])
     unknown = sorted(set(payments or {}) - set(_PAYMENTS))
     if unknown:
-        raise ValueError(f"{form} has no payment line {unknown[0]}.")
+        raise refuse('State AR Return', 'see message', f"{form} has no payment line {unknown[0]}.", f"{form} has no payment line {unknown[0]}.")
     for k in _PAYMENTS:
         l[k] = n("line " + k, (payments or {}).get(k, {}).get("amount"))
     if (l["42"] or l["45"]) and not amended:
-        raise ValueError(f"{form} lines 42 and 45 are for amended returns only.")
+        raise refuse('State AR Return', '42', f"{form} lines 42 and 45 are for amended returns only.", f"{form} lines 42 and 45 are for amended returns only.")
     l["44"] = l["39a"] + l["39b"] + l["40"] + l["41"] + l["42"] + l["43"]
     l["46"] = l["44"] - l["45"]
     l["47"], l["51"] = max(ZERO, l["46"] - net), max(ZERO, net - l["46"])
     if l["48"] + l["49"] > l["47"]:
-        raise ValueError(f"{form} lines 48 and 49 cannot exceed the line 47 overpayment.")
+        raise refuse('State AR Return', '48', f"{form} lines 48 and 49 cannot exceed the line 47 overpayment.", f"{form} lines 48 and 49 cannot exceed the line 47 overpayment.")
     l["50"] = l["47"] - l["48"] - l["49"]
     exception = count(form, "line 52A exception", penalty_exception, 6)
     if exception:

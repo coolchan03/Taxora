@@ -18,6 +18,7 @@ Not built: Part II narrative content, Form 8283 matching, and the valuation meth
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 LINES = tuple(str(i) for i in range(1, 29))
@@ -26,7 +27,7 @@ OTHER = ("25", "26", "27", "28")
 
 def _yn(label, value):
     if value is not True and value is not False:
-        raise ValueError(f"Schedule M line {label} needs an explicit Yes or No.")
+        raise refuse('Form 990', 'see message', f"Schedule M line {label} needs an explicit Yes or No.", f"Schedule M line {label} needs an explicit Yes or No.")
     return value
 
 
@@ -34,10 +35,10 @@ def schedule_m(*, rows, part8_line_1g, line29, line30a, line30b_described, line3
                line32b_described, line33_described, reviewed):
     """rows: {"1": {"checked": bool, "count": int, "amount": str, "method": str, "other": str}}."""
     if reviewed is not True:
-        raise ValueError("Schedule M requires an explicitly reviewed input set.")
+        raise refuse('Form 990', 'n/a', "Schedule M requires an explicitly reviewed input set.", "Schedule M requires an explicitly reviewed input set.")
     unknown = sorted(set(rows) - set(LINES))
     if unknown:
-        raise ValueError(f"Schedule M has no line(s) {', '.join(unknown)}.")
+        raise refuse('Form 990', 'n/a', f"Schedule M has no line(s) {', '.join(unknown)}.", f"Schedule M has no line(s) {', '.join(unknown)}.")
     total = ZERO
     needs_33 = False
     out = {}
@@ -45,33 +46,35 @@ def schedule_m(*, rows, part8_line_1g, line29, line30a, line30b_described, line3
         amount = money(str(r.get("amount", "0")))
         count = r.get("count", 0)
         if amount < ZERO:
-            raise ValueError(f"Schedule M line {line} amount can't be negative.")
+            raise refuse('Form 990', 'see message', f"Schedule M line {line} amount can't be negative.", f"Schedule M line {line} amount can't be negative.")
         if not isinstance(count, int) or count < 0:
-            raise ValueError(f"Schedule M line {line} number of items must be a whole number, 0 or more.")
+            raise refuse('Form 990', 'see message', f"Schedule M line {line} number of items must be a whole number, 0 or more.", f"Schedule M line {line} number of items must be a whole number, 0 or more.")
         checked = _yn(f"{line} column (a)", r.get("checked"))
         if line in OTHER and (checked or amount) and not r.get("other"):
-            raise ValueError(f"Schedule M line {line} 'Other' needs a description.")
+            raise refuse('Form 990', 'see message', f"Schedule M line {line} 'Other' needs a description.", f"Schedule M line {line} 'Other' needs a description.")
         if amount > ZERO:
             if not checked:
-                raise ValueError(f"Schedule M line {line} has an amount but column (a) isn't checked.")
+                raise refuse('Form 990', 'see message', f"Schedule M line {line} has an amount but column (a) isn't checked.", f"Schedule M line {line} has an amount but column (a) isn't checked.")
             if count == 0 or not r.get("method"):
-                raise ValueError(f"Schedule M line {line} needs a number of items and a method of "
+                raise refuse('Form 990', 'see message', f"Schedule M line {line} needs a number of items and a method of "
+                                 "determining the amount.", f"Schedule M line {line} needs a number of items and a method of "
                                  "determining the amount.")
         elif checked:
             needs_33 = True
         total += amount
         out[line] = {"checked": checked, "count": count, "amount": amount}
     if total != money(str(part8_line_1g)):
-        raise ValueError("Schedule M Part I column (c) total must equal Form 990 Part VIII line 1g.")
+        raise refuse('Form 990', '1g', "Schedule M Part I column (c) total must equal Form 990 Part VIII line 1g.", "Schedule M Part I column (c) total must equal Form 990 Part VIII line 1g.")
     if needs_33 and line33_described is not True:
-        raise ValueError("Schedule M line 33: a type checked in column (a) with no amount needs a Part II "
+        raise refuse('Form 990', '33', "Schedule M line 33: a type checked in column (a) with no amount needs a Part II "
+                         "description.", "Schedule M line 33: a type checked in column (a) with no amount needs a Part II "
                          "description.")
     if not isinstance(line29, int) or line29 < 0:
-        raise ValueError("Schedule M line 29 must be a whole number of Forms 8283.")
+        raise refuse('Form 990', '29', "Schedule M line 29 must be a whole number of Forms 8283.", "Schedule M line 29 must be a whole number of Forms 8283.")
     if _yn("30a", line30a) and line30b_described is not True:
-        raise ValueError("Schedule M line 30b: describe the arrangement in Part II.")
+        raise refuse('Form 990', '30b', "Schedule M line 30b: describe the arrangement in Part II.", "Schedule M line 30b: describe the arrangement in Part II.")
     _yn("31", line31)
     if _yn("32a", line32a) and line32b_described is not True:
-        raise ValueError("Schedule M line 32b: describe in Part II.")
+        raise refuse('Form 990', '32b', "Schedule M line 32b: describe in Part II.", "Schedule M line 32b: describe in Part II.")
     return {"rows": out, "column_c_total": total, "line29": line29, "line30a": line30a,
             "line31": line31, "line32a": line32a}

@@ -3,6 +3,7 @@ import json
 
 from taxora import form6765_section_g as sg
 from taxora import form_screens, k1_prompt
+from taxora.diagnostics import refuse
 from taxora.form1040_print import LINE_CAPTIONS as CAPTIONS_2025
 from taxora.form1040_print_2024 import LINE_CAPTIONS as CAPTIONS_2024
 from taxora.prior_years import engine, screens
@@ -70,7 +71,9 @@ def k1_read(text):
         scorp = str(result.get("schema", "")).startswith("taxora/scorp-allocation")
         boxes = {o: sorted((k, str(v)) for k, v in result["owners"][o]["box_candidates"].items()) for o in owners}
     except (ValueError, AttributeError, KeyError, TypeError):
-        raise ValueError("That file is not a partnership or S-corporation allocation workpaper.") from None
+        raise refuse("Allocation K-1", "File",
+                     "That file is not a partnership or S-corporation allocation workpaper.",
+                     "Choose an allocation workpaper file from Taxora.") from None
     return {"owners": owners, "scorp": scorp, "boxes": boxes, "help": k1_prompt.prompt_help("1120ssk" if scorp else "1065sk1")}
 
 
@@ -79,18 +82,35 @@ def k1_load(text, ein, entity, owners, reviewed):
     read = k1_read(text)
     form, name = ("1120ssk", "F1") if read["scorp"] else ("1065sk1", "F")
     if not ein.strip() or not entity.strip():
-        raise ValueError("Enter the entity's identification number and its name and address.")
+        raise refuse("Allocation K-1", "Entity", "Enter the entity's identification number and its name and address.",
+                     "Type the entity EIN and name and address, then load the K-1s again.")
     headers = {}
     for owner in read["owners"]:
         given = owners.get(owner, {})
         if not given.get("tin", "").strip() or not given.get("name", "").strip():
-            raise ValueError(f"Enter the identification number and the name and address of {owner}.")
+            raise refuse("Allocation K-1", str(owner),
+                         f"Enter the identification number and the name and address of {owner}.",
+                         f"Type the identification number and name and address for {owner}.")
         headers[owner] = {"A": ein.strip(), "B": entity.strip(), "E": given["tin"].strip(), name: given["name"].strip(),
                           **k1_prompt.parse_header_answers(given.get("extra", ""), form)}
     load = ws().set_scorp_k1_from_allocation if read["scorp"] else ws().set_k1_from_allocation
     count = load(json.loads(text), reviewed=reviewed is True, headers=headers)
     ws().save()
     return {"count": count, "form": form}
+
+
+@method
+def prior_year_opening():
+    """The kept prior-year opening record for the open client, or None. Nothing is posted to the return."""
+    _current()
+    return ws().prior_year_opening()
+
+
+@method
+def import_prior_year(prior, replace):
+    """Keep a validated prior-year return package as an unposted opening record."""
+    _current()
+    return ws().import_prior_year(prior, replace=replace is True)
 
 
 @method

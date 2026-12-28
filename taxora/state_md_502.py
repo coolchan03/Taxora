@@ -26,6 +26,7 @@ from taxora import state_md_schedules as md
 from taxora.entry_state_tables import grid
 from taxora.release_scope import require_state_package
 from taxora.whole_dollars import ZERO, amount, check_common, count, signed, whole
+from .diagnostics import refuse
 
 STATUSES = ("single", "mfj", "mfs", "hoh", "widowed", "dependent")
 WIDE = ("mfj", "hoh", "widowed")
@@ -47,7 +48,7 @@ SCHEDULE_II = ((1200000, "69822.50", "0.065"), (600000, "32322.50", "0.0625"), (
 
 def _status(filing_status):
     if filing_status not in STATUSES:
-        raise ValueError("Maryland 502 filing status must be one of " + ", ".join(STATUSES) + ".")
+        raise refuse('State MD 502', 'n/a', "Maryland 502 filing status must be one of " + ", ".join(STATUSES) + ".", "Maryland 502 filing status must be one of " + ", ".join(STATUSES) + ".")
 
 
 def _midpoint(t):
@@ -93,7 +94,7 @@ def local_tax(county, filing_status, taxable_income):
                  (0, "0", "0.027"))
         return whole(_schedule(table, t))
     if county not in LOCAL_RATES:
-        raise ValueError("Maryland 502 county must be one of " + ", ".join(sorted((*LOCAL_RATES, *GRADUATED))) + ".")
+        raise refuse('State MD 502', 'n/a', "Maryland 502 county must be one of " + ", ".join(sorted((*LOCAL_RATES, *GRADUATED))) + ".", "Maryland 502 county must be one of " + ", ".join(sorted((*LOCAL_RATES, *GRADUATED))) + ".")
     return whole(t * Decimal(LOCAL_RATES[county]))
 
 
@@ -105,7 +106,7 @@ def exemption_amount(filing_status, federal_agi, exemptions, age_or_blind_boxes=
     boxes = count("Maryland 502", "65 or older or blind boxes", age_or_blind_boxes, 4 if filing_status == "mfj" else 2)
     if filing_status == "dependent":
         if n or boxes:
-            raise ValueError("Maryland 502 a dependent taxpayer enters no exemption.")
+            raise refuse('State MD 502', 'n/a', "Maryland 502 a dependent taxpayer enters no exemption.", "Maryland 502 a dependent taxpayer enters no exemption.")
         return ZERO
     agi = signed(federal_agi)
     first = 150000 if filing_status in WIDE else 100000
@@ -168,12 +169,12 @@ def compute_502(*, filing_status, federal_agi, county, exemptions, age_or_blind_
     typed, extra = {k: a("line " + k, v.get("amount", "0")) for k, v in (lines or {}).items()}, {}
     unknown = sorted(set(typed) - set(LINES))
     if unknown:
-        raise ValueError(f"Maryland 502 has no entry line {unknown[0]}.")
+        raise refuse('State MD 502', 'see message', f"Maryland 502 has no entry line {unknown[0]}.", f"Maryland 502 has no entry line {unknown[0]}.")
     sheets = dict(worksheets or {})
 
     def computed(line, value):
         if line in typed:
-            raise ValueError(f"Maryland 502 line {line} is computed; clear the typed amount.")
+            raise refuse('State MD 502', 'see message', f"Maryland 502 line {line} is computed; clear the typed amount.", f"Maryland 502 line {line} is computed; clear the typed amount.")
         typed[line] = value
 
     def total(line, given, parts):
@@ -182,7 +183,7 @@ def compute_502(*, filing_status, federal_agi, county, exemptions, age_or_blind_
         if not found:
             return given
         if given:
-            raise ValueError(f"Maryland 502 line {line}: enter the total or its lines, not both.")
+            raise refuse('State MD 502', 'see message', f"Maryland 502 line {line}: enter the total or its lines, not both.", f"Maryland 502 line {line}: enter the total or its lines, not both.")
         l.update({k: typed[k] for k in found})
         return sum((typed[k] for k in found), ZERO)
 
@@ -200,7 +201,7 @@ def compute_502(*, filing_status, federal_agi, county, exemptions, age_or_blind_
     l["6"] = total("6", additions, ("2", "3", "4", "5"))
     l["7"] = l["1"] + l["6"]
     if typed.get("12") and not part_year:
-        raise ValueError("Maryland 502 line 12 is for part-year residents.")
+        raise refuse('State MD 502', '12', "Maryland 502 line 12 is for part-year residents.", "Maryland 502 line 12 is for part-year residents.")
     l["15"] = total("15", subtractions, ("8", "9", "10a", "10b", "11", "12", "13", "14"))
     l["16"] = l["7"] - l["15"]
     factor = income_factor(l["16"], l["1"]) if part_year else Decimal(1)
@@ -218,18 +219,18 @@ def compute_502(*, filing_status, federal_agi, county, exemptions, age_or_blind_
     l["20a"] = a("line 20a", capital_gain_surtax_base)
     if form_502cg:
         if l["20a"]:
-            raise ValueError("Maryland 502 line 20a comes from Form 502CG; clear the typed amount.")
+            raise refuse('State MD 502', '20a', "Maryland 502 line 20a comes from Form 502CG; clear the typed amount.", "Maryland 502 line 20a comes from Form 502CG; clear the typed amount.")
         extra["form_502cg"] = md.form_502cg(federal_agi=str(l["1"]), **form_502cg)
         l["20a"] = extra["form_502cg"]["9"]
     if l["20a"] and l["1"] <= 350000:
-        raise ValueError("Maryland 502 line 20a applies only when federal AGI exceeds $350,000.")
+        raise refuse('State MD 502', '20a', "Maryland 502 line 20a applies only when federal AGI exceeds $350,000.", "Maryland 502 line 20a applies only when federal AGI exceeds $350,000.")
     l["21"] = state_tax(filing_status, str(l["20"]))
     l["21a"] = a("line 21a", recapture)
     l["21b"] = whole(l["20a"] * Decimal("0.02"))
     l["28"] = local_tax(county, filing_status, str(l["20"]))
     if form_502cr and "dd1" in form_502cr:
         if l["21a"]:
-            raise ValueError("Maryland 502 line 21a comes from Form 502CR Part DD; clear the typed amount.")
+            raise refuse('State MD 502', '21a', "Maryland 502 line 21a comes from Form 502CR Part DD; clear the typed amount.", "Maryland 502 line 21a comes from Form 502CR Part DD; clear the typed amount.")
         l["21a"] = a("line 21a", form_502cr["dd1"])
     tax, child = l["21"] + l["21a"] + l["21b"], ZERO
     credit_inputs = {k: v for k, v in sheets.items() if k not in ("pensions", "incomes")}
@@ -265,7 +266,7 @@ def compute_502(*, filing_status, federal_agi, county, exemptions, age_or_blind_
     if "49" in typed:
         l["49"] = typed["49"]
         if l["49"] > l["48"]:
-            raise ValueError("Maryland 502 line 49 cannot exceed the overpayment.")
+            raise refuse('State MD 502', '49', "Maryland 502 line 49 cannot exceed the overpayment.", "Maryland 502 line 49 cannot exceed the overpayment.")
     l["50"] = l["48"] - l.get("49", ZERO)
     l["52"] = l["47"] + l["51"] + l["51a"]
     l.update(extra)

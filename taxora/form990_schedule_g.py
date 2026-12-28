@@ -15,6 +15,7 @@ Part II/III totals to Form 990 Part VIII lines 1c, 8a, 8b and 9a-9c.
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 COLS = ("a", "b", "c")
@@ -22,23 +23,23 @@ COLS = ("a", "b", "c")
 
 def _a(label, v):
     if v is None:
-        raise ValueError(f"Schedule G {label} is missing; enter 0 if none.")
+        raise refuse('Form 990', 'n/a', f"Schedule G {label} is missing; enter 0 if none.", f"Schedule G {label} is missing; enter 0 if none.")
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Schedule G {label} cannot be negative.")
+        raise refuse('Form 990', 'n/a', f"Schedule G {label} cannot be negative.", f"Schedule G {label} cannot be negative.")
     return m
 
 
 def part2(*, columns, reviewed):
     """columns: {"a","b","c"} -> {"line1","line2","line4".."line9"} amounts."""
     if reviewed is not True:
-        raise ValueError("Schedule G requires an explicitly reviewed input set.")
+        raise refuse('Form 990', 'n/a', "Schedule G requires an explicitly reviewed input set.", "Schedule G requires an explicitly reviewed input set.")
     line3, tot = {}, {k: ZERO for k in ("1", "2", "4", "5", "6", "7", "8", "9")}
     for col in COLS:
         c = columns[col]
         vals = {k: _a(f"Part II line {k} column ({col})", c["line" + k]) for k in tot}
         if vals["2"] > vals["1"]:
-            raise ValueError(f"Schedule G Part II column ({col}): contributions can't exceed gross receipts.")
+            raise refuse('Form 990', 'n/a', f"Schedule G Part II column ({col}): contributions can't exceed gross receipts.", f"Schedule G Part II column ({col}): contributions can't exceed gross receipts.")
         line3[col] = vals["1"] - vals["2"]
         for k in tot:
             tot[k] += vals[k]
@@ -50,7 +51,7 @@ def part2(*, columns, reviewed):
 def part3(*, columns, reviewed):
     """columns: {"a","b","c"} -> {"line1","line2","line3","line4","line5"} amounts."""
     if reviewed is not True:
-        raise ValueError("Schedule G requires an explicitly reviewed input set.")
+        raise refuse('Form 990', 'n/a', "Schedule G requires an explicitly reviewed input set.", "Schedule G requires an explicitly reviewed input set.")
     tot = {k: ZERO for k in ("1", "2", "3", "4", "5")}
     for col in COLS:
         for k in tot:

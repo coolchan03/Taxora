@@ -12,7 +12,8 @@ pytestmark = pytest.mark.v1_states_off
 
 ROOT = Path(__file__).resolve().parents[1]
 # state_template.py is a non-operative stub, covered by test_state_template.py
-SKIP = {"state_registry.py", "state_residency.py", "state_al_tables_2025.py", "state_ca_tables_2025.py", "state_template.py"}
+SKIP = {"state_registry.py", "state_residency.py", "state_al_tables_2025.py", "state_ca_tables_2025.py", "state_template.py",
+        "state_coverage.py"}
 CODES = {"AK", "AL", "AR", "AZ", "CA", "CO", "CT", "DC", "DE", "FL", "GA", "HI", "IA", "ID", "IL", "IN", "KS", "KY", "LA", "MA", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "ND", "NE", "NJ", "NM", "NY", "OH", "OK", "OR", "PA", "RI", "SC", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV"}
 
 
@@ -24,7 +25,7 @@ def test_switch_off_message_names_the_switch(monkeypatch):
     with pytest.raises(ValueError) as caught:
         release_scope.require_state_package("LA")
     text = str(caught.value)
-    assert text.startswith("LA state workpaper is not active.")
+    assert text.startswith("[blocker] State returns line Release switch: LA state workpaper is not active.")
     assert "federal only" in text and "TAXORA_STATES" in text
 
 
@@ -51,7 +52,7 @@ def test_representative_entry_points_refuse_when_off(monkeypatch):
         with pytest.raises(ValueError) as caught:
             fn(*args)
         text = str(caught.value)
-        assert text.startswith(f"{code} state workpaper is not active."), (code, text)
+        assert text.startswith(f"[blocker] State returns line Release switch: {code} state workpaper is not active."), (code, text)
         assert "TAXORA_STATES" in text
 
 

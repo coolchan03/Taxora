@@ -27,6 +27,7 @@ Refused (ValueError with guidance), never estimated:
   - negative line 8, line 11 or AGI deductions; a missing entry; unreviewed input.
 """
 from taxora.form1041_schedule_g import _amt, _signed_amt, niit_esbt
+from .diagnostics import refuse
 
 ALLOWED = ("line8", "line11", "s_gross_income_agi", "s_agi_deductions")
 GUIDE = ("ESBT S-portion Form 8960 worksheet: enter only line 8 (S-portion investment income), "
@@ -43,16 +44,18 @@ def s_portion_worksheet(*, entries, reviewed):
       must be absent or falsy. reviewed must be True.
     """
     if reviewed is not True:
-        raise ValueError("ESBT S-portion Form 8960 worksheet requires an explicitly reviewed "
+        raise refuse('Form 1041', 'n/a', "ESBT S-portion Form 8960 worksheet requires an explicitly reviewed "
+                         "input set.", "ESBT S-portion Form 8960 worksheet requires an explicitly reviewed "
                          "input set.")
     if not isinstance(entries, dict):
-        raise ValueError("ESBT S-portion worksheet entries must be a dict.")
+        raise refuse('Form 1041', 'n/a', "ESBT S-portion worksheet entries must be a dict.", "ESBT S-portion worksheet entries must be a dict.")
     if entries.get("grantor_portion"):
-        raise ValueError("ESBT grantor portion NIIT (grantor-trust rules and nonresident alien "
+        raise refuse('Form 1041', 'n/a', "ESBT grantor portion NIIT (grantor-trust rules and nonresident alien "
+                         "reallocations) is refused; it is not built.", "ESBT grantor portion NIIT (grantor-trust rules and nonresident alien "
                          "reallocations) is refused; it is not built.")
     extra = set(entries) - set(ALLOWED) - {"grantor_portion"}
     if extra:
-        raise ValueError(f"ESBT S-portion worksheet item(s) not built: {sorted(extra)}. {GUIDE}")
+        raise refuse('Form 1041', 'n/a', f"ESBT S-portion worksheet item(s) not built: {sorted(extra)}. {GUIDE}", f"ESBT S-portion worksheet item(s) not built: {sorted(extra)}. {GUIDE}")
     l8 = _amt("ESBT S-portion Form 8960 line 8", entries.get("line8"))
     l11 = _amt("ESBT S-portion Form 8960 line 11", entries.get("line11"))
     gross = _signed_amt("ESBT S-portion gross income in AGI", entries.get("s_gross_income_agi"))

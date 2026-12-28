@@ -5,7 +5,7 @@ downloaded (dor.ms.gov refused it), so nothing is printed. Whole dollars.
   50 = lines 39-49 by column (all sources, Mississippi only). Adjustments 51-65: the Mississippi column is the first column x line 50 ratio (not over 100%),
   except the withdrawal penalty (53), Guard pay (56), MPACT (57) and MACS (58), which are entered. 67 = 50 - 66.
   13c = 13a / 13b, not over 100%; 14b and 15b = deduction and exemptions x 13c (half the exemptions on a separate return).
-  19 = 16 - 17 - 18; 20 = 4.4% of the amount over $10,000 in each column. Settlement follows Form 80-105.
+  19 = 16 - 17 - 18; 20 = 4.4% of the amount over $10,000 in each column. Form 80-320 supplies lines 32 and 37 when included.
 The instructions do not say how many decimals line 13c keeps; the unrounded ratio is used and shown as a percent with two decimals.
 """
 from decimal import Decimal
@@ -14,8 +14,9 @@ from taxora.entry_state_tables import grid
 from taxora.release_scope import require_state_package
 from taxora.state_ms import GUARD_PAY_CAP, JOINT_STATUSES, MACS_JOINT_CAP, MACS_OTHER_CAP, SIGNED_INCOME, STATUS
 from taxora.state_ms_form80_105 import (ADJUSTMENTS, INCOME, SHARED_CAPTIONS, SHARED_TABLES, STATUSES, exemptions, itemized_deductions, other_taxes, pass_through, settle,
-                                        tax_by_column)
+                                        tax_by_column, withholding_107)
 from taxora.whole_dollars import ZERO, amount, signed, whole
+from .diagnostics import refuse
 
 ALL_INCOME = {str(int(k) + 1): v for k, v in INCOME.items()}
 ALL_ADJUSTMENTS = {str(int(k) + 1): v for k, v in ADJUSTMENTS.items()}
@@ -35,17 +36,17 @@ ENTRY_CAPTIONS = {**SHARED_CAPTIONS, "income": "Income, lines 39-49", "adjustmen
 
 def compute_80_205(*, filing_status, dependents=0, taxpayer_age65_or_blind=0, spouse_age65_or_blind=0, income=None, adjustments=None, catastrophe_savings_limit=None,
                    itemized=None, spouse_agi="0", spouse_deduction=None, spouse_exemption=None, other_credits="0", untaxed_purchases="0", catastrophe_distribution="0",
-                   homestead_residence_owned=False, distribution_on_or_after_age_70=False, withholding="0", estimated_payments="0", refund_from_original="0",
-                   estimate_interest="0", applied_to_next_year="0", interest_and_penalty="0", pass_through_entities=None, accept_unverified_credits=False, reviewed=False):
+                   homestead_residence_owned=False, distribution_on_or_after_age_70=False, withholding=None, statements_107=None, estimated_payments="0", refund_from_original="0",
+                   estimate_interest=None, worksheet_320=None, applied_to_next_year="0", interest_and_penalty=None, pass_through_entities=None, accept_unverified_credits=False, reviewed=False):
     require_state_package("MS")
     if reviewed is not True:
-        raise ValueError("Mississippi Form 80-205 input must be reviewed.")
+        raise refuse('State MS Form80 205', 'n/a', "Mississippi Form 80-205 input must be reviewed.", "Mississippi Form 80-205 input must be reviewed.")
     if filing_status not in STATUS:
-        raise ValueError("Mississippi filing status must be one of " + ", ".join(STATUSES) + ".")
+        raise refuse('State MS Form80 205', 'n/a', "Mississippi filing status must be one of " + ", ".join(STATUSES) + ".", "Mississippi filing status must be one of " + ", ".join(STATUSES) + ".")
     for table, allowed in ((income, ALL_INCOME), (adjustments, ALL_ADJUSTMENTS)):
         unknown = sorted(set(table or {}) - set(allowed))
         if unknown:
-            raise ValueError(f"Mississippi Form 80-205 has no entry line {unknown[0]} there.")
+            raise refuse('State MS Form80 205', 'see message', f"Mississippi Form 80-205 has no entry line {unknown[0]} there.", f"Mississippi Form 80-205 has no entry line {unknown[0]} there.")
     joint = filing_status in JOINT_STATUSES
     read = lambda table, k, c: (signed if k in _LOSS else lambda v: amount("Mississippi", "line " + k, v))(str((table or {}).get(k, {}).get(c) or "0"))
     l = {k + c: read(income, k, "all" if c == "a" else "ms") for k in ALL_INCOME for c in "ab"}
@@ -58,14 +59,14 @@ def compute_80_205(*, filing_status, dependents=0, taxpayer_age65_or_blind=0, sp
     for k in ALL_ADJUSTMENTS:
         everywhere, ms = read(adjustments, k, "all"), read(adjustments, k, "ms")
         if k == "61" and everywhere and limits["61"] is None:
-            raise ValueError("Mississippi line 61 needs the contribution limit from the instructions.")
+            raise refuse('State MS Form80 205', '61', "Mississippi line 61 needs the contribution limit from the instructions.", "Mississippi line 61 needs the contribution limit from the instructions.")
         everywhere = min(everywhere, limits.get(k) or everywhere)
         if k not in ENTERED_BY_COLUMN:
             if ms:
-                raise ValueError(f"Mississippi line {k} is prorated; enter only the total column.")
+                raise refuse('State MS Form80 205', 'see message', f"Mississippi line {k} is prorated; enter only the total column.", f"Mississippi line {k} is prorated; enter only the total column.")
             ms = whole(everywhere * ratio)
         if ms > everywhere:
-            raise ValueError(f"Mississippi line {k}: the Mississippi column cannot exceed the total.")
+            raise refuse('State MS Form80 205', 'see message', f"Mississippi line {k}: the Mississippi column cannot exceed the total.", f"Mississippi line {k}: the Mississippi column cannot exceed the total.")
         l[k + "a"], l[k + "b"] = everywhere, ms
     for c in "ab":
         l["66" + c] = sum((l[k + c] for k in ALL_ADJUSTMENTS), ZERO)
@@ -82,18 +83,22 @@ def compute_80_205(*, filing_status, dependents=0, taxpayer_age65_or_blind=0, sp
     l["14b"], l["15b"] = whole(l["14a"] * ratio), whole(l["15a"] * ratio)
     spouse = signed(str(spouse_agi or "0"))
     if spouse and not joint:
-        raise ValueError("Mississippi line 68 is for a combined return.")
+        raise refuse('State MS Form80 205', '68', "Mississippi line 68 is for a combined return.", "Mississippi line 68 is for a combined return.")
     agi = (l["67b"] - spouse, spouse)
     d, e, t, l["20"] = tax_by_column(agi, l["14b"], l["15b"], joint, spouse_deduction, spouse_exemption)
     for i, c in enumerate("ab" if joint else "a"):
         l["16" + c], l["17" + c], l["18" + c], l["19" + c] = agi[i], d[i], e[i], t[i]
     l["21"] = amount("Mississippi", "line 21", str(other_credits))
     if l["21"] > l["20"]:
-        raise ValueError("Mississippi line 21 credits cannot exceed the tax.")
+        raise refuse('State MS Form80 205', '21', "Mississippi line 21 credits cannot exceed the tax.", "Mississippi line 21 credits cannot exceed the tax.")
     l["22"] = l["20"] - l["21"]
     l["23"], l["24"] = other_taxes(untaxed_purchases, catastrophe_distribution, homestead_residence_owned, distribution_on_or_after_age_70)
     l["25"] = l["22"] + l["23"] + l["24"]
-    settle(l, ("26", "27", "28", "29", "30", "31", "32", "33", "34", None, "35", "36", "37", "38"), total_tax=l["25"], withholding=withholding, estimated=estimated_payments,
+    withholding = withholding_107(statements_107, withholding)
+    charges = settle(l, ("26", "27", "28", "29", "30", "31", "32", "33", "34", None, "35", "36", "37", "38"), total_tax=l["25"], withholding=withholding, estimated=estimated_payments,
            pass_through=pass_through([{**s, **{k: Decimal(str(s[k])) for k in ("ms_taxable_income", "tax_paid")}} for s in pass_through_entities or ()], accept_unverified_credits),
-           refunded=refund_from_original, estimate_interest=estimate_interest, next_year=applied_to_next_year, contributions="0", penalty=interest_and_penalty)
+           refunded=refund_from_original, estimate_interest=estimate_interest, next_year=applied_to_next_year, contributions="0", penalty=interest_and_penalty,
+           worksheet=worksheet_320, net_tax=l["22"])
+    if charges is not None:
+        out["worksheet_320"] = charges
     return {**l, **out}

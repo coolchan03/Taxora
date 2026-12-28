@@ -8,6 +8,7 @@ from taxora.individual_payroll import WorkpaperError, digest
 def request(form="1065", begins="2025-01-01", ends="2025-12-31", reason=None, tax="0.00", paid="0.00", **kw):
     q = {"return_form": form, "irs_assigned_form_type": None, "tax_year_begins": begins, "tax_year_ends": ends,
          "short_year_reason": reason, "short_year_explanation": None, "foreign_corporation_without_us_office": False,
+         "request_additional_extension": False,
          "consolidated_parent_members": None, "tentative_total_tax": tax, "total_payments_and_credits": paid,
          "source_id": "ws-7004", "reviewed": True}
     q.update(kw)

@@ -22,6 +22,7 @@ the donor aggregation rules for related persons (donors are entered already aggr
 from decimal import ROUND_HALF_UP, Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 YEARS = (2021, 2022, 2023, 2024, 2025)
@@ -31,16 +32,16 @@ HUNDRED = Decimal("100")
 
 def _amt(label, value):
     if value is None:
-        raise ValueError(f"Missing Schedule A Part II entry: {label}; enter 0 if none.")
+        raise refuse('Form 990', 'n/a', f"Missing Schedule A Part II entry: {label}; enter 0 if none.", f"Missing Schedule A Part II entry: {label}; enter 0 if none.")
     amount = money(value if isinstance(value, str) else str(value))
     if amount < ZERO:
-        raise ValueError(f"Schedule A Part II {label} can't be negative.")
+        raise refuse('Form 990', 'n/a', f"Schedule A Part II {label} can't be negative.", f"Schedule A Part II {label} can't be negative.")
     return amount
 
 
 def _row(label, cols):
     if set(cols) != set(YEARS):
-        raise ValueError(f"Schedule A Part II {label}: enter all five years 2021-2025.")
+        raise refuse('Form 990', 'n/a', f"Schedule A Part II {label}: enter all five years 2021-2025.", f"Schedule A Part II {label}: enter all five years 2021-2025.")
     vals = {y: _amt(f"{label} ({y})", cols[y]) for y in YEARS}
     return {**vals, "f": sum(vals.values(), ZERO)}
 
@@ -55,7 +56,7 @@ def part2(*, lines_1_2_3, lines_8_9_10, donors, line12, first_five_years,
     """lines_1_2_3: {"1","2","3": {year: amount}}; lines_8_9_10 likewise; donors: [{"name",
     "years": {year: amount}, "exempt_from_2_percent": bool}]."""
     if reviewed is not True:
-        raise ValueError("Schedule A Part II requires an explicitly reviewed input set.")
+        raise refuse('Form 990', 'n/a', "Schedule A Part II requires an explicitly reviewed input set.", "Schedule A Part II requires an explicitly reviewed input set.")
     r = {k: _row(f"line {k}", lines_1_2_3[k]) for k in ("1", "2", "3")}
     r.update({k: _row(f"line {k}", lines_8_9_10[k]) for k in ("8", "9", "10")})
     l4 = {y: r["1"][y] + r["2"][y] + r["3"][y] for y in YEARS}
@@ -63,7 +64,7 @@ def part2(*, lines_1_2_3, lines_8_9_10, donors, line12, first_five_years,
     l11 = {y: l4[y] + r["8"][y] + r["9"][y] + r["10"][y] for y in YEARS}
     l11["f"] = l4["f"] + r["8"]["f"] + r["9"]["f"] + r["10"]["f"]
     if l11["f"] <= 0:
-        raise ValueError("Schedule A Part II line 11 column (f) must be above zero.")
+        raise refuse('Form 990', '11', "Schedule A Part II line 11 column (f) must be above zero.", "Schedule A Part II line 11 column (f) must be above zero.")
     limit = (l11["f"] * TWO_PERCENT).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     l5 = ZERO
     listed = ZERO
@@ -73,11 +74,12 @@ def part2(*, lines_1_2_3, lines_8_9_10, donors, line12, first_five_years,
         if d.get("exempt_from_2_percent") is True:
             continue
         if d.get("exempt_from_2_percent") is not False:
-            raise ValueError(f"Schedule A Part II donor {d.get('name')}: state whether the "
+            raise refuse('Form 990', 'n/a', f"Schedule A Part II donor {d.get('name')}: state whether the "
+                             "2% limitation applies.", f"Schedule A Part II donor {d.get('name')}: state whether the "
                              "2% limitation applies.")
         l5 += max(row["f"] - limit, ZERO)
     if listed > r["1"]["f"]:
-        raise ValueError("Schedule A Part II donors listed total more than line 1 column (f).")
+        raise refuse('Form 990', '1', "Schedule A Part II donors listed total more than line 1 column (f).", "Schedule A Part II donors listed total more than line 1 column (f).")
     l6 = l4["f"] - l5
     out = {"4": l4, "5": l5, "6": l6, "11": l11, "2_percent_limit": limit,
            "12": _amt("line 12", line12)}

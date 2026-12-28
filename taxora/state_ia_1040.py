@@ -26,6 +26,7 @@ from taxora._state_lines import ZERO, count, nonneg, signed, status, whole
 from taxora.entry_state_tables import values
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 _P = "Iowa IA 1040"
 STATUSES = ("single", "mfj", "mfs", "hoh", "widowed")
@@ -78,7 +79,7 @@ def compute_ia1040(*, filing_status, residency="resident", federal_total_income=
                    penalty_interest="0", reviewed=False):
     require_state_package("IA")
     if not reviewed:
-        raise ValueError(f"{_P} input must be reviewed.")
+        raise refuse('State IA 1040', 'n/a', f"{_P} input must be reviewed.", f"{_P} input must be reviewed.")
     status(_P, filing_status, STATUSES)
     status(f"{_P} residency:", residency, RESIDENCY)
     n = lambda label, v: nonneg(_P, "line " + label, v)
@@ -89,11 +90,11 @@ def compute_ia1040(*, filing_status, residency="resident", federal_total_income=
         l["1a"] = signed(federal_total_income)
         l["1b"] = l["1a"] - l["1c"]
     elif residency != "resident" or other_states:
-        raise ValueError(f"{_P} line 1a federal total income is needed for the IA 126 and IA 130.")
+        raise refuse('State IA 1040', '1a', f"{_P} line 1a federal total income is needed for the IA 126 and IA 130.", f"{_P} line 1a federal total income is needed for the IA 126 and IA 130.")
     one = sch.schedule_1(_P, additions, subtractions, deductions)
     if additions or subtractions or deductions:
         if l["3"]:
-            raise ValueError(f"{_P} line 3: enter Schedule 1 or the net amount, not both.")
+            raise refuse('State IA 1040', '3', f"{_P} line 3: enter Schedule 1 or the net amount, not both.", f"{_P} line 3: enter Schedule 1 or the net amount, not both.")
         l["3"] = one["21"]
     l["4"] = max(ZERO, l["2"] + l["3"])
     total = l["4"] + min(l["1d"], max(ZERO, l["1c"])) + l["1f"] + l["1e"] + n("NOL", nol_carryover) + one.get("17", ZERO) \
@@ -149,10 +150,10 @@ def compute_ia1040(*, filing_status, residency="resident", federal_total_income=
                                          spouse_iowa=spouse_iowa_net if filing_status == "mfs" else "0")
         l["13"] = min(l["12"], nr["34"])
     elif iowa_income or all_adjustments or iowa_adjustments:
-        raise ValueError(f"{_P}: the IA 126 is for nonresidents and part-year residents.")
+        raise refuse('State IA 1040', 'n/a', f"{_P}: the IA 126 is for nonresidents and part-year residents.", f"{_P}: the IA 126 is for nonresidents and part-year residents.")
     l["14"] = l["12"] - l["13"]
     if other_states and residency == "nonresident":
-        raise ValueError(f"{_P} line 15: a nonresident cannot claim the out-of-state tax credit.")
+        raise refuse('State IA 1040', '15', f"{_P} line 15: a nonresident cannot claim the out-of-state tax credit.", f"{_P} line 15: a nonresident cannot claim the out-of-state tax credit.")
     l["15"] = ZERO
     known = {} if residency == "part-year" else {"14": l.get("1a", ZERO), "15": one["13"] - one.get("10a", ZERO)}
     income = sum(known.values(), ZERO) if known else nested["ia126"]["13"]
@@ -170,12 +171,12 @@ def compute_ia1040(*, filing_status, residency="resident", federal_total_income=
     rate = money(surtax_percent)
     if str(school_district).strip():
         if rate:
-            raise ValueError(f"{_P} line 19: enter the school district or the percent, not both.")
+            raise refuse('State IA 1040', '19', f"{_P} line 19: enter the school district or the percent, not both.", f"{_P} line 19: enter the school district or the percent, not both.")
         rate = sch.surtax_rate(_P, county, school_district)
     if rate and residency == "nonresident":
-        raise ValueError(f"{_P} line 19: a nonresident does not owe the school district surtax.")
+        raise refuse('State IA 1040', '19', f"{_P} line 19: a nonresident does not owe the school district surtax.", f"{_P} line 19: a nonresident does not owe the school district surtax.")
     if not 0 <= rate <= 20:
-        raise ValueError(f"{_P} line 19 surtax percent must be 0 to 20.")
+        raise refuse('State IA 1040', '19', f"{_P} line 19 surtax percent must be 0 to 20.", f"{_P} line 19 surtax percent must be 0 to 20.")
     l["19"] = whole(l["18"] * rate / 100)
     l["20"] = l["18"] + l["19"]
     l["21"] = n("21", contributions)
@@ -189,11 +190,11 @@ def compute_ia1040(*, filing_status, residency="resident", federal_total_income=
     l["31a"], l["34"] = max(ZERO, l["30"] - l["22"]), max(ZERO, l["22"] - l["30"])
     l["33"] = n("33", apply_to_estimates)
     if l["33"] > l["31a"]:
-        raise ValueError(f"{_P} line 33 cannot exceed the line 31a overpayment.")
+        raise refuse('State IA 1040', '33', f"{_P} line 33 cannot exceed the line 31a overpayment.", f"{_P} line 33 cannot exceed the line 31a overpayment.")
     l["32"] = l["31a"] - l["33"]
     l["35"], l["36a"], l["36b"] = n("35", estimate_penalty), n("36a", penalty), n("36b", penalty_interest)
     l["36"] = l["36a"] + l["36b"]
     if l["31a"] and (l["35"] or l["36"]):
-        raise ValueError(f"{_P} lines 35 and 36 with an overpayment are not supported.")
+        raise refuse('State IA 1040', '35', f"{_P} lines 35 and 36 with an overpayment are not supported.", f"{_P} lines 35 and 36 with an overpayment are not supported.")
     l["37"] = l["34"] + l["35"] + l["36"]
     return {**l, **nested}

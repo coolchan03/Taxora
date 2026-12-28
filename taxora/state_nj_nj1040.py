@@ -22,6 +22,7 @@ from taxora._state_lines import ZERO, count, detail, form_lines, gate_inputs, no
 from taxora.entry_state_tables import Box, rows, values
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 _P = "New Jersey NJ-1040"
 STATUSES = ("single", "mfj", "mfs", "hoh", "widowed")
@@ -77,7 +78,7 @@ def excess_contributions(*, ui_wf_swf=(), disability=(), family_leave=(), review
                                    ("61", "family leave", family_leave, "545.82")):
         amounts = [money(v) for v in given]
         if any(v < 0 or v > Decimal(top) for v in amounts):
-            raise ValueError(f"{_P} {name} withheld by one employer must be from 0 to {top}; that employer refunds the rest.")
+            raise refuse('State NJ Nj1040', 'n/a', f"{_P} {name} withheld by one employer must be from 0 to {top}; that employer refunds the rest.", f"{_P} {name} withheld by one employer must be from 0 to {top}; that employer refunds the rest.")
         out[line] = whole(max(ZERO, sum(amounts, ZERO) - Decimal(top)))
     return out
 
@@ -115,10 +116,10 @@ def _other_jurisdictions(l, rows_, tax_a, tax_b):
     a = b = ZERO
     for i, row in enumerate(rows_, 1):
         if not str(row.get("name", "")).strip():
-            raise ValueError(f"{_P} Schedule NJ-COJ needs the jurisdiction's name.")
+            raise refuse('State NJ Nj1040', 'n/a', f"{_P} Schedule NJ-COJ needs the jurisdiction's name.", f"{_P} Schedule NJ-COJ needs the jurisdiction's name.")
         income, paid = nonneg(_P, "NJ-COJ line 1", row["income"]), nonneg(_P, "NJ-COJ line 9a", row["tax_paid"])
         if not income or income > l["29"]:
-            raise ValueError(f"{_P} NJ-COJ line 1 must be more than zero and no more than line 29.")
+            raise refuse('State NJ Nj1040', '1', f"{_P} NJ-COJ line 1 must be more than zero and no more than line 29.", f"{_P} NJ-COJ line 1 must be more than zero and no more than line 29.")
         share = (income / l["29"]).quantize(Decimal("0.0000001"), rounding=ROUND_HALF_UP)
         l[f"coj{i}-1"], l[f"coj{i}-3"], l[f"coj{i}-box9a"] = income, share * 100, paid
         for col, tax in (("A", tax_a), ("B", tax_b)):
@@ -147,9 +148,9 @@ def compute_nj1040(*, filing_status, wages="0", interest="0", dividends="0", bus
     n = lambda label, v: nonneg(_P, "line " + label, v)
     months = count(_P, "months a New Jersey resident", months_nj_resident, 12)
     if not months:
-        raise ValueError(f"{_P} is for residents; use NJ-1040NR for a year with no month as a resident.")
+        raise refuse('State NJ Nj1040', 'n/a', f"{_P} is for residents; use NJ-1040NR for a year with no month as a resident.", f"{_P} is for residents; use NJ-1040NR for a year with no month as a resident.")
     if months < 12 and (whole_year_income is None or whole_year_taxable_income is None):
-        raise ValueError(f"{_P} part-year return needs income and taxable income for the whole year.")
+        raise refuse('State NJ Nj1040', 'n/a', f"{_P} part-year return needs income and taxable income for the whole year.", f"{_P} part-year return needs income and taxable income for the whole year.")
     prorate = lambda amount: whole(amount * months / 12)
     mfs, joint = filing_status == "mfs", filing_status == "mfj"
     people = 2 if joint else 1
@@ -169,7 +170,7 @@ def compute_nj1040(*, filing_status, wages="0", interest="0", dividends="0", bus
     l["16b"], l["20b"] = n("16b", tax_exempt_interest), n("20b", excludable_pensions)
     year = l["27"] if months == 12 else n("whole-year income", whole_year_income)
     if year < l["27"]:
-        raise ValueError(f"{_P} whole-year income cannot be less than line 27.")
+        raise refuse('State NJ Nj1040', '27', f"{_P} whole-year income cannot be less than line 27.", f"{_P} whole-year income cannot be less than line 27.")
     l["28a"] = pension_exclusion(filing_status=filing_status, total_income=str(l["27"]), pension_income=str(l["20a"]),
                                  months=months, whole_year_income=str(year)) if pension_exclusion_eligible else ZERO
     l["28b"] = n("28b", other_retirement_exclusion)
@@ -177,7 +178,7 @@ def compute_nj1040(*, filing_status, wages="0", interest="0", dividends="0", bus
         earned = l["15"] + l["18"] + l["21"] + l["22"]
         if months < 12:
             if whole_year_earned_income is None:
-                raise ValueError(f"{_P} Worksheet E needs wages and business income for the whole year.")
+                raise refuse('State NJ Nj1040', 'n/a', f"{_P} Worksheet E needs wages and business income for the whole year.", f"{_P} Worksheet E needs wages and business income for the whole year.")
             earned = n("whole-year earned income", whole_year_earned_income)
         if earned <= 3000:
             l["28b"] += max(ZERO, _exclusion_limit(filing_status, year, l["27"], months) - l["28a"])
@@ -194,7 +195,7 @@ def compute_nj1040(*, filing_status, wages="0", interest="0", dividends="0", bus
     under = (l["29"] if months == 12 else year) <= threshold
     l["40a"], typed_credit = n("40a", property_taxes), n("44", other_state_credit)
     if typed_credit and (l["40a"] or other_jurisdictions):
-        raise ValueError(f"{_P} enter the other jurisdictions (Schedule NJ-COJ) instead of a line 44 total.")
+        raise refuse('State NJ Nj1040', '44', f"{_P} enter the other jurisdictions (Schedule NJ-COJ) instead of a line 44 total.", f"{_P} enter the other jurisdictions (Schedule NJ-COJ) instead of a line 44 total.")
     l["41"] = l["56"] = ZERO
     tax = lambda amount: ZERO if under else tax_on_taxable_income(filing_status=filing_status,
                                                                   taxable_income=str(amount))
@@ -221,13 +222,13 @@ def compute_nj1040(*, filing_status, wages="0", interest="0", dividends="0", bus
     l["55"], l["57"] = n("55", withholding), n("57", estimated_payments)
     eic = n("58 federal EIC", federal_eic)
     if eic and eic_age_exception:
-        raise ValueError(f"{_P} line 58 age exception applies only without a federal EIC.")
+        raise refuse('State NJ Nj1040', '58', f"{_P} line 58 age exception applies only without a federal EIC.", f"{_P} line 58 age exception applies only without a federal EIC.")
     l["58"] = prorate(Decimal(260)) if eic_age_exception else whole(eic * months / 12 * Decimal("0.40"))
     l["59-63"] = detail(_P, "59-63", other_refundable, ("59", "60", "61", "62", "63"), l)
     care = n("64 federal credit", federal_care_credit)
     young = count(_P, "line 65 children", children_5_or_under, kids + others)
     if mfs and (care or young or eic_age_exception):
-        raise ValueError(f"{_P} these credits on a married separate return are not supported.")
+        raise refuse('State NJ Nj1040', 'n/a', f"{_P} these credits on a married separate return are not supported.", f"{_P} these credits on a married separate return are not supported.")
     t = l["42"] if months == 12 else n("whole-year taxable income", whole_year_taxable_income)
     share = next((s for top, s in ((30000, "0.5"), (60000, "0.4"), (90000, "0.3"), (120000, "0.2"), (150000, "0.1"))
                   if t <= top), "0")
@@ -240,9 +241,9 @@ def compute_nj1040(*, filing_status, wages="0", interest="0", dividends="0", bus
     l["69"] = credit
     l["78"] = credit + gifts
     if (l["68"] or not l["67"]) and l["78"] > l["68"]:
-        raise ValueError(f"{_P} line 78 cannot exceed the line 68 overpayment.")
+        raise refuse('State NJ Nj1040', '78', f"{_P} line 78 cannot exceed the line 68 overpayment.", f"{_P} line 78 cannot exceed the line 68 overpayment.")
     if l["67"] and credit:
-        raise ValueError(f"{_P} line 69 needs an overpayment.")
+        raise refuse('State NJ Nj1040', '69', f"{_P} line 69 needs an overpayment.", f"{_P} line 69 needs an overpayment.")
     l["79"] = l["67"] + l["78"] if l["67"] else ZERO
     l["80"] = l["68"] - l["78"] if l["68"] else ZERO
     return l

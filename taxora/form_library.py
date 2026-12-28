@@ -17,6 +17,7 @@ import json
 import shutil
 import urllib.request
 from pathlib import Path
+from .diagnostics import refuse
 
 MAPS = Path(__file__).resolve().parent.parent / "data" / "pdf_field_maps"
 BUNDLED = Path(__file__).resolve().parent.parent / "data" / "form_library"   # shipped inside the installer
@@ -120,6 +121,6 @@ def download_missing(library, year=2025, req=None, fetch=None) -> dict:
 
 def _fetch(url: str) -> bytes:
     if not url.startswith("https://www.irs.gov/"):
-        raise ValueError("only https://www.irs.gov/ addresses are fetched")
+        raise refuse('Form Library', 'n/a', "only https://www.irs.gov/ addresses are fetched", "only https://www.irs.gov/ addresses are fetched")
     with urllib.request.urlopen(url, timeout=60) as resp:   # noqa: S310 - scheme and host checked above
         return resp.read()

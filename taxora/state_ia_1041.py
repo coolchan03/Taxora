@@ -13,6 +13,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora._state_lines import Sheet, ZERO, form_lines, nonneg, whole
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 RATE = Decimal("0.038")
 INCOME = "1 Interest; 2 Ordinary dividends; 3 Business income or loss; 4 Capital gain or loss; 5 Rents, partnerships, other trusts; 6 Farm income or loss;" \
@@ -48,12 +49,12 @@ def compute_ia1041(*, residency="resident", income=None, deductions=None, modifi
     require_state_package("IA")
     p = "Iowa IA 1041"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State IA 1041', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     if residency not in ENTRY_CHOICES["residency"]:
-        raise ValueError(f"{p}: residency must be one of " + ", ".join(ENTRY_CHOICES["residency"]) + ".")
+        raise refuse('State IA 1041', 'n/a', f"{p}: residency must be one of " + ", ".join(ENTRY_CHOICES["residency"]) + ".", f"{p}: residency must be one of " + ", ".join(ENTRY_CHOICES["residency"]) + ".")
     resident = residency == "resident"
     if resident and iowa_source:
-        raise ValueError(f"{p}: Schedule C is for part-year residents and nonresidents.")
+        raise refuse('State IA 1041', 'n/a', f"{p}: Schedule C is for part-year residents and nonresidents.", f"{p}: Schedule C is for part-year residents and nonresidents.")
     s = Sheet(p).typed(income, "1 2", LOSSES, label="income line")
     s.typed(deductions, "10 11 12 13 14 15 16 22", label="deduction line")
     s.total("9", "1:8")
@@ -111,12 +112,12 @@ def compute_ia1041(*, residency="resident", income=None, deductions=None, modifi
         c.total("29", "27 -28", least=0)
         s["33"] = c["c30"] = whole(c["c29"] * c["c26"] / 100)
         if s("35"):
-            raise ValueError(f"{p} line 35: nonresident and part-year returns use Schedule C.")
+            raise refuse('State IA 1041', '35', f"{p} line 35: nonresident and part-year returns use Schedule C.", f"{p} line 35: nonresident and part-year returns use Schedule C.")
     s.total("34", "31 -32 -33")
     s.total("36", "34 -35")
     s.total("38", "36 -37")
     if s["36"] < 0 or s["38"] < 0:
-        raise ValueError(f"{p}: nonrefundable credits cannot be more than the tax.")
+        raise refuse('State IA 1041', 'n/a', f"{p}: nonrefundable credits cannot be more than the tax.", f"{p}: nonrefundable credits cannot be more than the tax.")
     s.typed(payments, "39 40 41 42 43 46b 47a 47b", label="payment line")
     s.total("44", "39:43")
     s.total("45", "38 -44", least=0)

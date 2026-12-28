@@ -52,7 +52,7 @@ The result is a review draft, never a filed return.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
-from taxora.form1120_chain import compute as compute_page1
+from taxora.form1120_chain import compute as compute_page1, settle_page
 from taxora.diagnostics import refuse
 from taxora.form1120_print import SCHEDULE_L_LINES
 from taxora.form2220 import Form2220Error, compute as compute_2220
@@ -69,7 +69,7 @@ from taxora.schedule_m3_part23 import COLUMNS as M3_COLUMNS, PART2_ROWS as M3_PA
 ZERO = Decimal("0.00")
 M3_THRESHOLD = Decimal("10000000")
 ROOT = {"header", "page1", "schedule_l", "schedule_m1", "schedule_m2"}
-OPTIONAL = {"form_8990", "estimated_tax_penalty", "small_corporation", "whole_dollars", "schedule_m3", "form_2220", "sources", "schedule_k", "form4562_amortization"}
+OPTIONAL = {"credit_to_next_year", "form_8990", "estimated_tax_penalty", "small_corporation", "whole_dollars", "schedule_m3", "form_2220", "sources", "schedule_k", "form4562_amortization"}
 PAYMENT_KINDS = {"overpayment_credit": "13", "estimated": "14", "extension_deposit": "17"}
 M3_PART1 = ("4a", "5a", "5b", "6a", "6b", "7a", "7b", "7c", "8", "9", "10a", "10b", "10c")
 SMALL_LIMIT = Decimal("250000")
@@ -185,7 +185,10 @@ def _schedule_k(q, out, tax_year=2025):
 def _schedule_k_compute(q, out):
     page1 = q["page1"]
     carryover = None
-    if "pre2018_nol_carryover" in page1 and "post2017_nol_carryover" in page1:
+    if page1.get("nol_history") is not None:
+        ledger = out["page1"]["nol"]["history"]["ledger"]
+        carryover = sum((r["opening"] for r in ledger if not r["expired_before_2025"]), ZERO)
+    elif "pre2018_nol_carryover" in page1 and "post2017_nol_carryover" in page1:
         carryover = money(page1["pre2018_nol_carryover"]) + money(page1["post2017_nol_carryover"])
     f3800 = (page1.get("schedule_j_inputs") or {}).get("form_3800") or {}
     try:
@@ -226,6 +229,10 @@ def _build(q, *, tax_year=2025):
     if type(whole) is not bool:
         raise ReturnError("whole_dollars must be true or false.")
     page1_in = dict(q["page1"])
+    if {"credit_to_next_year","estimated_tax_penalty","form_2220"} & page1_in.keys():
+        raise ReturnError("Enter the settlement election and penalty only at the return level.")
+    if "credit_to_next_year" in q and q["credit_to_next_year"] is None:
+        raise ReturnError("Supply a credit amount or omit the election.")
     if whole:
         sj = page1_in.get("schedule_j_inputs") or {}
         if type(sj) is not dict:
@@ -261,11 +268,11 @@ def _build(q, *, tax_year=2025):
                 raise refuse("Form 1120", "18", "Line 18 interest is figured from form_8990; don't enter interest_expense too.",
                              "Remove interest_expense from the page 1 inputs, or remove form_8990 if line 18 should be entered directly.")
             first_in = dict(page1_in)
-            if first_in.get("nol_deduction") is not None and "post2017_nol_carryover" not in first_in:
+            if first_in.get("nol_deduction") is not None and "post2017_nol_carryover" not in first_in and "nol_history" not in first_in:
                 # Line 29a entered without vintages: figure it on each page as a post-2017 carryover.
                 first_in.update(pre2018_nol_carryover="0.00", post2017_nol_carryover=first_in["nol_deduction"],
                                 nol_deduction=None)
-            elif "post2017_nol_carryover" in first_in:
+            elif "post2017_nol_carryover" in first_in or first_in.get("nol_history") is not None:
                 first_in["nol_deduction"] = None
             # Line 6 page: no Schedule J (credits can't change taxable income). Line 29b stays as
             # entered there: the Schedule C and Form 8993 checks tie to the final page's line 28.
@@ -288,10 +295,14 @@ def _build(q, *, tax_year=2025):
             form2220 = dict(form2220, **{"38": penalty, "penalty": penalty})
     else:
         penalty = _amount("line 34 estimated tax penalty", q.get("estimated_tax_penalty", "0"))
-    owed_against = result["31"] + result["32"] + penalty
-    paid = result["payments"]
-    result = dict(result, **{"34": penalty, "35": max(owed_against - paid, ZERO),
-                             "36": max(paid - owed_against, ZERO)})
+    try:
+        settlement = settle_page(result["31"], result["32"], result["payments"], format(penalty, ".2f"),
+                                 q.get("credit_to_next_year"), tax_year)
+    except ValueError as exc:
+        raise ReturnError(str(exc)) from None
+    if tax_year == 2024:
+        settlement.pop("33")
+    result = {**result, **settlement}
 
     total_receipts = sum((result[line] for line in RECEIPT_LINES), ZERO)
     schedules = (q["schedule_l"], q["schedule_m1"], q["schedule_m2"])

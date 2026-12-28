@@ -19,6 +19,7 @@ from decimal import Decimal
 from taxora._state_lines import Sheet, ZERO, form_lines, ratio
 from taxora.entry_state_tables import grid, rows
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 INCOME = ("1 Gross receipts or sales; 2 Returns and allowances; 4 Cost of goods sold, if Section 3 is blank; 6 Income or loss from other partnerships,"
           " estates and trusts; 7 Net farm profit or loss; 8 Net gain or loss, Form 4797; 9 Other income or loss; 11 Salaries and wages; 12 Guaranteed"
@@ -73,10 +74,10 @@ def _names(text):
 
 def _coded(s, line, table, letters):
     if len(table) > len(letters):
-        raise ValueError(f"{s.prefix} line {line} has room for {len(letters)} entries.")
+        raise refuse('State NY It204', 'see message', f"{s.prefix} line {line} has room for {len(letters)} entries.", f"{s.prefix} line {line} has room for {len(letters)} entries.")
     for letter, row in zip(letters, table):
         if not str(row.get("code") or "").strip():
-            raise ValueError(f"{s.prefix} line {line} needs a letter or code for each amount.")
+            raise refuse('State NY It204', 'see message', f"{s.prefix} line {line} needs a letter or code for each amount.", f"{s.prefix} line {line} needs a letter or code for each amount.")
         s.typed({line + letter: row.get("amount") or "0"}, line + letter)
     return sum((s(line + x) for x in letters), ZERO)
 
@@ -86,7 +87,7 @@ def compute_it204(*, income=None, cost_of_goods=None, balance_sheet=None, books=
     require_state_package("NY")
     p = "New York IT-204"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State NY It204', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     s = Sheet(p)
     s.typed(cost_of_goods, _names(GOODS))
     if cost_of_goods:
@@ -95,7 +96,7 @@ def compute_it204(*, income=None, cost_of_goods=None, balance_sheet=None, books=
     s.typed(income, "1 2 4 11 12 13 14 15 16 17 18 19 21 22 23 23a 24", "6 7 8 9")
     if cost_of_goods:
         if "4" in s and s["4"] != s["34"]:
-            raise ValueError(f"{p} line 4 must equal line 34.")
+            raise refuse('State NY It204', '4', f"{p} line 4 must equal line 34.", f"{p} line 4 must equal line 34.")
         s["4"] = s["34"]
     if income:
         s.total("3", "1 -2")
@@ -119,7 +120,7 @@ def compute_it204(*, income=None, cost_of_goods=None, balance_sheet=None, books=
             s["65" + net] = sum((s(k + net) for k, _ in ASSETS[18:]), ZERO)
     unknown = set(balance_sheet or ()) - {k for k, _ in ASSETS}
     if unknown:
-        raise ValueError(f"{p} Section 4 has no typed line {', '.join(sorted(unknown))}.")
+        raise refuse('State NY It204', 'see message', f"{p} Section 4 has no typed line {', '.join(sorted(unknown))}.", f"{p} Section 4 has no typed line {', '.join(sorted(unknown))}.")
 
     if books:
         s.typed(books, "67 68 69 71 72", "66")
@@ -134,7 +135,7 @@ def compute_it204(*, income=None, cost_of_goods=None, balance_sheet=None, books=
     s.typed(shares, "88a 88b 91 92 93 98 99 103 104", "86 87 90 94 95 96 97 101 102 105 106")
     if income:
         if "86" in s and s["86"] != s["26"]:
-            raise ValueError(f"{p} line 86 must equal line 26.")
+            raise refuse('State NY It204', '86', f"{p} line 86 must equal line 26.", f"{p} line 86 must equal line 26.")
         s["86"] = s["26"]
     if "88a" in s or "88b" in s:
         s.total("89", "88a -88b")
@@ -156,13 +157,13 @@ def compute_it204(*, income=None, cost_of_goods=None, balance_sheet=None, books=
         used = 0
         for line in ("119", "120", "121", "121a", "122", "123", "124"):
             if s(line + "b") > s(line + "a"):
-                raise ValueError(f"{p} line {line}: the New York amount cannot be more than the total.")
+                raise refuse('State NY It204', 'see message', f"{p} line {line}: the New York amount cannot be more than the total.", f"{p} line {line}: the New York amount cannot be more than the total.")
         for line in ("122", "123", "124"):
             if s(line + "a"):
                 s[line + "c"] = ratio(s(line + "b"), s(line + "a")) * 100
                 used += 1
         if not used:
-            raise ValueError(f"{p} Section 10 Part 2 needs at least one total in column A.")
+            raise refuse('State NY It204', 'n/a', f"{p} Section 10 Part 2 needs at least one total in column A.", f"{p} Section 10 Part 2 needs at least one total in column A.")
         s["125"] = s("122c") + s("123c") + s("124c")
         s["126"] = ratio(s["125"], Decimal(used), 2)
     return dict(s)

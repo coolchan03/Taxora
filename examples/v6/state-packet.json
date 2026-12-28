@@ -1,0 +1,16 @@
+{
+  "form": "state-packet",
+  "tax_year": 2025,
+  "reviewed_scope": true,
+  "inputs": {
+    "MO Kansas City RD-109": {
+      "line_2_total_wages_of_the_year": "30000",
+      "line_7_kansas_city_tax_withheld": "250",
+      "reviewed": "1"
+    },
+    "OH Columbus BR-25": {
+      "line_x1_income_per_federal_return": "10000",
+      "reviewed": "1"
+    }
+  }
+}

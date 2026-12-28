@@ -19,6 +19,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ZERO = Decimal(0)
 SIX = Decimal("0.000001")
@@ -27,7 +28,7 @@ PROPERTY_LINES = ("1", "2", "3", "4")
 
 def _reviewed(label, reviewed):
     if not reviewed:
-        raise ValueError(f"Florida F-1120 {label} input must be reviewed.")
+        raise refuse('State FL F1120 Schedules', 'n/a', f"Florida F-1120 {label} input must be reviewed.", f"Florida F-1120 {label} input must be reviewed.")
 
 
 def _w(v):
@@ -37,7 +38,7 @@ def _w(v):
 def _a(label, v, signed=False):
     m = _w(money(v if isinstance(v, str) else str(v)))
     if m < 0 and not signed:
-        raise ValueError(f"Florida F-1120 {label} cannot be negative.")
+        raise refuse('State FL F1120 Schedules', 'n/a', f"Florida F-1120 {label} cannot be negative.", f"Florida F-1120 {label} cannot be negative.")
     return m
 
 
@@ -45,7 +46,7 @@ def _sum_schedule(name, entered, count):
     allowed = [str(n) for n in range(1, count + 1)]
     unknown = sorted(set(entered) - set(allowed))
     if unknown:
-        raise ValueError(f"Florida F-1120 {name} has no enterable line {', '.join(unknown)}.")
+        raise refuse('State FL F1120 Schedules', 'see message', f"Florida F-1120 {name} has no enterable line {', '.join(unknown)}.", f"Florida F-1120 {name} has no enterable line {', '.join(unknown)}.")
     lines = {k: _a(f"{name} line {k}", entered.get(k, "0"), signed=True) for k in allowed}
     return lines, sum(lines.values(), ZERO)
 
@@ -71,13 +72,13 @@ def property_factor_amounts(*, florida_beginning, florida_end, everywhere_beginn
         for data in (beg, end):
             unknown = sorted(set(data) - set(PROPERTY_LINES))
             if unknown:
-                raise ValueError(f"Florida F-1120 Schedule III-B has no enterable line {', '.join(unknown)}.")
+                raise refuse('State FL F1120 Schedules', 'see message', f"Florida F-1120 Schedule III-B has no enterable line {', '.join(unknown)}.", f"Florida F-1120 Schedule III-B has no enterable line {', '.join(unknown)}.")
             totals.append(sum((_a("Schedule III-B property", data.get(k, "0")) for k in PROPERTY_LINES), ZERO))
         out["6" + key] = _w(sum(totals, ZERO) / 2)
         out["7" + key] = _a("Schedule III-B rent", rent) * 8
         out["8" + key] = out["6" + key] + out["7" + key]
     if out["8a"] > out["8b"]:
-        raise ValueError("Florida F-1120 Schedule III-B Florida property cannot exceed everywhere property.")
+        raise refuse('State FL F1120 Schedules', 'n/a', "Florida F-1120 Schedule III-B Florida property cannot exceed everywhere property.", "Florida F-1120 Schedule III-B Florida property cannot exceed everywhere property.")
     return out
 
 
@@ -86,17 +87,17 @@ def apportionment_fraction(*, property_florida, property_everywhere, payroll_flo
     require_state_package("FL")
     _reviewed("Schedule III-A", reviewed)
     if insurance_or_transportation:
-        raise ValueError("Florida F-1120 Schedule III-D special apportionment fractions are not supported.")
+        raise refuse('State FL F1120 Schedules', 'n/a', "Florida F-1120 Schedule III-D special apportionment fractions are not supported.", "Florida F-1120 Schedule III-D special apportionment fractions are not supported.")
     pairs = {}
     for name, num, den in (("property", property_florida, property_everywhere), ("payroll", payroll_florida, payroll_everywhere),
                            ("sales", sales_florida, sales_everywhere)):
         n, d = _a(f"{name} factor Florida", num), _a(f"{name} factor everywhere", den)
         if n > d:
-            raise ValueError(f"Florida F-1120 Schedule III-A {name} Florida amount cannot exceed everywhere.")
+            raise refuse('State FL F1120 Schedules', 'n/a', f"Florida F-1120 Schedule III-A {name} Florida amount cannot exceed everywhere.", f"Florida F-1120 Schedule III-A {name} Florida amount cannot exceed everywhere.")
         pairs[name] = (n, d)
     present = [k for k, (_, d) in pairs.items() if d]
     if not present:
-        raise ValueError("Florida F-1120 Schedule III-A all three denominators are zero; no fraction can be figured.")
+        raise refuse('State FL F1120 Schedules', 'n/a', "Florida F-1120 Schedule III-A all three denominators are zero; no fraction can be figured.", "Florida F-1120 Schedule III-A all three denominators are zero; no fraction can be figured.")
     one = Decimal(1)
     if len(present) == 3:
         weights = {"property": Decimal("0.25"), "payroll": Decimal("0.25"), "sales": Decimal("0.5")}
@@ -122,13 +123,13 @@ def schedule_iv(*, adjusted_federal_income, apportionment, nol_pre_2018="0", nol
     _reviewed("Schedule IV", reviewed)
     fraction = Decimal(str(apportionment))
     if not fraction.is_finite() or not 0 <= fraction <= 1:
-        raise ValueError("Florida F-1120 Schedule IV line 2 fraction must be 0 to 1.")
+        raise refuse('State FL F1120 Schedules', '2', "Florida F-1120 Schedule IV line 2 fraction must be 0 to 1.", "Florida F-1120 Schedule IV line 2 fraction must be 0 to 1.")
     l1 = _a("Schedule IV line 1", adjusted_federal_income, signed=True)
     l3 = _w(l1 * fraction)
     l5, l6, l7 = _a("line 5", capital_loss), _a("line 6", charitable), _a("line 7", benefit_plan)
     other = l5 + l6 + l7
     if other > max(ZERO, l3):
-        raise ValueError("Florida F-1120 Schedule IV lines 5-7 cannot exceed line 3.")
+        raise refuse('State FL F1120 Schedules', '5', "Florida F-1120 Schedule IV lines 5-7 cannot exceed line 3.", "Florida F-1120 Schedule IV lines 5-7 cannot exceed line 3.")
     remaining = max(ZERO, l3) - other
     pre = min(_a("pre-2018 NOL", nol_pre_2018), remaining)
     post = min(_a("post-2017 NOL", nol_post_2017), _w((remaining - pre) * Decimal("0.8")))

@@ -14,6 +14,7 @@ from taxora._state_lines import Sheet, ZERO, form_lines, nonneg, signed, split, 
 from taxora.entry_state_tables import grid
 from taxora.release_scope import require_state_package
 from taxora.state_va_form760 import tax_rate_schedule
+from .diagnostics import refuse
 
 ENTRY_CHOICES = {"residency": ("resident", "nonresident")}
 ENTRY_TABLES = {
@@ -37,25 +38,25 @@ def compute_770(*, residency="resident", federal_taxable_income="0", virginia_in
     require_state_package("VA")
     p = "Virginia Form 770"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State VA Form770', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     if residency not in ENTRY_CHOICES["residency"]:
-        raise ValueError(f"{p}: residency must be resident or nonresident.")
+        raise refuse('State VA Form770', 'n/a', f"{p}: residency must be resident or nonresident.", f"{p}: residency must be resident or nonresident.")
     resident = residency == "resident"
     if resident == bool(virginia_income or distributable_net_income or exemption):
-        raise ValueError(f"{p}: Schedule 2 is needed for a nonresident return, and only then.")
+        raise refuse('State VA Form770', 'n/a', f"{p}: Schedule 2 is needed for a nonresident return, and only then.", f"{p}: Schedule 2 is needed for a nonresident return, and only then.")
     s, b, c, d = Sheet(p), Sheet(p + " Schedule 2", "b"), Sheet(p + " Schedule 3", "c"), Sheet(p + " Schedule 4", "d")
     if resident:
         s["1"] = signed(federal_taxable_income)
     else:
         if signed(federal_taxable_income):
-            raise ValueError(f"{p}: a nonresident return takes line 1 from Schedule 2.")
+            raise refuse('State VA Form770', '1', f"{p}: a nonresident return takes line 1 from Schedule 2.", f"{p}: a nonresident return takes line 1 from Schedule 2.")
         b.columns(virginia_income, {"1": "ab", "2": "ab"}, ("1",))
         b.total("3a", "1a -2a")
         b.total("3b", "1b -2b")
         shares = Sheet(p + " Schedule 2").typed(distributable_net_income, "a b", label="line 4")
         parts = split(b["b3a"], [shares("a"), shares("b")], lambda v: v.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
         if b["b3a"] and not parts:
-            raise ValueError(f"{p} Schedule 2 line 4: enter the federal distributable net income.")
+            raise refuse('State VA Form770', '4', f"{p} Schedule 2 line 4: enter the federal distributable net income.", f"{p} Schedule 2 line 4: enter the federal distributable net income.")
         for k, (percent, amount) in zip("ab", parts):
             b[f"b4{k}2"], b[f"b4{k}3"], b[f"b4{k}4"] = shares(k), percent, amount
         b["b4b5"] = b["b4c5"] = b["b3b"]
@@ -82,13 +83,13 @@ def compute_770(*, residency="resident", federal_taxable_income="0", virginia_in
         s["5d"] = d["d7"] = min(limit, d["d6"])
     s.typed(credits, " ".join("5" + k for k in "efghijklm"), label="credit line")
     if sum((s("5" + k) for k in "defghijklm"), ZERO) > s["4"]:
-        raise ValueError(f"{p}: the nonrefundable credits cannot be more than the tax on line 4.")
+        raise refuse('State VA Form770', '4', f"{p}: the nonrefundable credits cannot be more than the tax on line 4.", f"{p}: the nonrefundable credits cannot be more than the tax on line 4.")
     s.typed(payments, "5a 5b 5c 5n 8 9 10 11", label="payment line")
     s.total("5", " ".join("5" + k for k in "abcdefghijklmn"))
     s.total("6", "4 -5", least=0)
     s.total("7", "5 -4", least=0)
     if s("11") > s["7"]:
-        raise ValueError(f"{p} line 11 cannot be more than the overpayment.")
+        raise refuse('State VA Form770', '11', f"{p} line 11 cannot be more than the overpayment.", f"{p} line 11 cannot be more than the overpayment.")
     s.total("12", "8 9 10 11")
     s.total("13", "6 12 -7", least=0)
     s.total("14", "7 -12", least=0)

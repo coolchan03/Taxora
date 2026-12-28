@@ -28,6 +28,7 @@ Not built: key employee and officer definitions, the order of listing, hours, an
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 HUNDRED_K = Decimal("100000")
@@ -40,21 +41,22 @@ FORMER_ROLES = ("officer", "key_employee", "highest_compensated", "director_trus
 
 def _amt(label, value):
     if value is None:
-        raise ValueError(f"Missing Form 990 Part VII amount: {label}; enter 0.00 if none.")
+        raise refuse('Form 990', 'n/a', f"Missing Form 990 Part VII amount: {label}; enter 0.00 if none.", f"Missing Form 990 Part VII amount: {label}; enter 0.00 if none.")
     amount = money(value if isinstance(value, str) else str(value))
     if amount < ZERO:
-        raise ValueError(f"Form 990 Part VII {label} can't be negative.")
+        raise refuse('Form 990', 'n/a', f"Form 990 Part VII {label} can't be negative.", f"Form 990 Part VII {label} can't be negative.")
     return amount
 
 
 def _check_boxes(person):
     boxes = [b for b in BOXES if person.get(b) is True]
     if not boxes:
-        raise ValueError(f"Form 990 Part VII {person.get('name')}: check a position box.")
+        raise refuse('Form 990', 'n/a', f"Form 990 Part VII {person.get('name')}: check a position box.", f"Form 990 Part VII {person.get('name')}: check a position box.")
     if len(boxes) > 1:
         allowed = ({"officer", "individual_trustee"}, {"officer", "institutional_trustee"})
         if set(boxes) not in allowed:
-            raise ValueError(f"Form 990 Part VII {person.get('name')}: only a person who is both "
+            raise refuse('Form 990', 'n/a', f"Form 990 Part VII {person.get('name')}: only a person who is both "
+                             "an officer and a director/trustee may check more than one box.", f"Form 990 Part VII {person.get('name')}: only a person who is both "
                              "an officer and a director/trustee may check more than one box.")
     return boxes
 
@@ -63,9 +65,9 @@ def section_a(*, persons, continuation_total, line2_count, line5, reviewed):
     """persons: list of dicts with name, boxes (BOXES flags), d, e, f and, for a former person,
     former_role (FORMER_ROLES). continuation_total: line 1c amount per column {"d","e","f"}."""
     if reviewed is not True:
-        raise ValueError("Form 990 Part VII requires an explicitly reviewed input set.")
+        raise refuse('Form 990', 'n/a', "Form 990 Part VII requires an explicitly reviewed input set.", "Form 990 Part VII requires an explicitly reviewed input set.")
     if not isinstance(line5, bool):
-        raise ValueError("Form 990 Part VII line 5 needs an explicit Yes or No.")
+        raise refuse('Form 990', '5', "Form 990 Part VII line 5 needs an explicit Yes or No.", "Form 990 Part VII line 5 needs an explicit Yes or No.")
     rows = []
     hce = 0
     over_100k = 0
@@ -76,28 +78,33 @@ def section_a(*, persons, continuation_total, line2_count, line5, reviewed):
         if person.get("former") is True:
             role = person.get("former_role")
             if role not in FORMER_ROLES:
-                raise ValueError(f"Form 990 Part VII {person.get('name')}: a former person needs "
+                raise refuse('Form 990', 'n/a', f"Form 990 Part VII {person.get('name')}: a former person needs "
+                                 f"former_role in {FORMER_ROLES}.", f"Form 990 Part VII {person.get('name')}: a former person needs "
                                  f"former_role in {FORMER_ROLES}.")
             limit = TEN_K if role == "director_trustee" else HUNDRED_K
             if d + e <= limit:
-                raise ValueError(f"Form 990 Part VII {person.get('name')}: a former {role} is "
+                raise refuse('Form 990', 'n/a', f"Form 990 Part VII {person.get('name')}: a former {role} is "
+                                 f"listed only above ${limit:,.0f} of reportable compensation.", f"Form 990 Part VII {person.get('name')}: a former {role} is "
                                  f"listed only above ${limit:,.0f} of reportable compensation.")
         elif person.get("highest_compensated") is True:
             hce += 1
             if d + e <= HUNDRED_K:
-                raise ValueError(f"Form 990 Part VII {person.get('name')}: a highest compensated "
+                raise refuse('Form 990', 'n/a', f"Form 990 Part VII {person.get('name')}: a highest compensated "
+                                 "employee is listed only above $100,000 of reportable "
+                                 "compensation.", f"Form 990 Part VII {person.get('name')}: a highest compensated "
                                  "employee is listed only above $100,000 of reportable "
                                  "compensation.")
         if d > HUNDRED_K:
             over_100k += 1
     if hce > 5:
-        raise ValueError("Form 990 Part VII lists at most five highest compensated employees.")
+        raise refuse('Form 990', 'n/a', "Form 990 Part VII lists at most five highest compensated employees.", "Form 990 Part VII lists at most five highest compensated employees.")
     cont = {c: _amt(f"line 1c column {c}", continuation_total.get(c)) for c in "def"}
     l1b = {c: sum((r[i] for r in rows), ZERO) for i, c in ((1, "d"), (2, "e"), (3, "f"))}
     l1d = {c: l1b[c] + cont[c] for c in "def"}
     l2 = int(line2_count)
     if l2 < over_100k:
-        raise ValueError("Form 990 Part VII line 2 is smaller than the number of people listed "
+        raise refuse('Form 990', '2', "Form 990 Part VII line 2 is smaller than the number of people listed "
+                         "with more than $100,000 of reportable compensation.", "Form 990 Part VII line 2 is smaller than the number of people listed "
                          "with more than $100,000 of reportable compensation.")
     line3 = any(p.get("former") is True for p, *_ in rows)
     line4 = any(d + e + f > LINE4_LIMIT for _, d, e, f in rows)
@@ -108,17 +115,18 @@ def section_a(*, persons, continuation_total, line2_count, line5, reviewed):
 def section_b(*, contractors, line2_count, reviewed):
     """contractors: list of {"name", "compensation"} (up to five, each above $100,000)."""
     if reviewed is not True:
-        raise ValueError("Form 990 Part VII requires an explicitly reviewed input set.")
+        raise refuse('Form 990', 'n/a', "Form 990 Part VII requires an explicitly reviewed input set.", "Form 990 Part VII requires an explicitly reviewed input set.")
     if len(contractors) > 5:
-        raise ValueError("Form 990 Part VII Section B lists at most five independent contractors.")
+        raise refuse('Form 990', 'n/a', "Form 990 Part VII Section B lists at most five independent contractors.", "Form 990 Part VII Section B lists at most five independent contractors.")
     total = ZERO
     for c in contractors:
         amount = _amt(f"contractor {c.get('name')}", c.get("compensation"))
         if amount <= HUNDRED_K:
-            raise ValueError(f"Form 990 Part VII Section B {c.get('name')}: listed only above "
+            raise refuse('Form 990', 'n/a', f"Form 990 Part VII Section B {c.get('name')}: listed only above "
+                             "$100,000 of compensation.", f"Form 990 Part VII Section B {c.get('name')}: listed only above "
                              "$100,000 of compensation.")
         total += amount
     count = int(line2_count)
     if count < len(contractors):
-        raise ValueError("Form 990 Part VII Section B line 2 is smaller than the number listed.")
+        raise refuse('Form 990', '2', "Form 990 Part VII Section B line 2 is smaller than the number listed.", "Form 990 Part VII Section B line 2 is smaller than the number listed.")
     return {"listed": len(contractors), "total": total, "2": count}

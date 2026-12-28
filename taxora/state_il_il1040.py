@@ -26,6 +26,7 @@ from taxora.money import money
 from taxora import state_il_schedules as sched
 from taxora.entry_state_tables import call
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ZERO = Decimal(0)
 RATE = Decimal("0.0495")
@@ -41,7 +42,7 @@ def _w(v):
 def _a(label, v):
     m = _w(money(v))
     if m < 0:
-        raise ValueError(f"Illinois IL-1040 {label} cannot be negative.")
+        raise refuse('State IL Il1040', 'n/a', f"Illinois IL-1040 {label} cannot be negative.", f"Illinois IL-1040 {label} cannot be negative.")
     return m
 
 
@@ -49,11 +50,11 @@ def exemption_allowance(*, filing_status, federal_agi, base_income, claimed_as_d
                         blind_boxes=0, dependents_amount="0"):
     require_state_package("IL")
     if filing_status not in STATUSES:
-        raise ValueError("Illinois IL-1040 filing status must be one of " + ", ".join(STATUSES) + ".")
+        raise refuse('State IL Il1040', 'n/a', "Illinois IL-1040 filing status must be one of " + ", ".join(STATUSES) + ".", "Illinois IL-1040 filing status must be one of " + ", ".join(STATUSES) + ".")
     people = 2 if filing_status == "mfj" else 1
     for n, label in ((claimed_as_dependent, "line C boxes"), (age_65_boxes, "line 10b boxes"), (blind_boxes, "line 10c boxes")):
         if type(n) is not int or not 0 <= n <= people:
-            raise ValueError(f"Illinois IL-1040 {label} must be 0 to {people}.")
+            raise refuse('State IL Il1040', 'n/a', f"Illinois IL-1040 {label} must be 0 to {people}.", f"Illinois IL-1040 {label} must be 0 to {people}.")
     agi, base = _w(money(federal_agi)), _w(money(base_income))
     dep = _a("line 10d", dependents_amount)
     a = EXEMPTION * people
@@ -70,7 +71,7 @@ def schedule_nr(*, illinois_total_income, base_income_line_9, exemption_line_10,
                 illinois_additions="0", illinois_subtractions="0", reviewed=False):
     require_state_package("IL")
     if not reviewed:
-        raise ValueError("Illinois Schedule NR input must be reviewed.")
+        raise refuse('State IL Il1040', 'n/a', "Illinois Schedule NR input must be reviewed.", "Illinois Schedule NR input must be reviewed.")
     l = {"20": _w(money(illinois_total_income)), "36": _a("Schedule NR line 36", illinois_adjustments)}
     l["38"] = l["20"] - l["36"]
     l["39-40"] = _a("Schedule NR lines 39-40", illinois_additions)
@@ -94,22 +95,22 @@ def schedule_icr(*, filing_status, federal_agi, tax_line_14, other_state_line_15
                  reviewed=False):
     require_state_package("IL")
     if not reviewed:
-        raise ValueError("Illinois Schedule ICR input must be reviewed.")
+        raise refuse('State IL Il1040', 'n/a', "Illinois Schedule ICR input must be reviewed.", "Illinois Schedule ICR input must be reviewed.")
     if filing_status not in STATUSES:
-        raise ValueError("Illinois IL-1040 filing status must be one of " + ", ".join(STATUSES) + ".")
+        raise refuse('State IL Il1040', 'n/a', "Illinois IL-1040 filing status must be one of " + ", ".join(STATUSES) + ".", "Illinois IL-1040 filing status must be one of " + ", ".join(STATUSES) + ".")
     over = _w(money(federal_agi)) > (500000 if filing_status == "mfj" else 250000)
     paid = _a("Schedule ICR line 4a", property_tax)
     business = _a("Schedule ICR line 4e", property_business_portion)
     k12 = _a("Schedule ICR line 7a", k12_expenses)
     volunteer = _a("Schedule ICR line 10c", volunteer_credit)
     if business > paid:
-        raise ValueError("Illinois Schedule ICR line 4e cannot exceed line 4a.")
+        raise refuse('State IL Il1040', '4e', "Illinois Schedule ICR line 4e cannot exceed line 4a.", "Illinois Schedule ICR line 4e cannot exceed line 4a.")
     if volunteer not in ([0, 500, 1000] if filing_status == "mfj" else [0, 500]):
-        raise ValueError("Illinois Schedule ICR line 10c is $500 per certificate holder.")
+        raise refuse('State IL Il1040', '10c', "Illinois Schedule ICR line 10c is $500 per certificate holder.", "Illinois Schedule ICR line 10c is $500 per certificate holder.")
     if paid and nonresident:
-        raise ValueError("Illinois Schedule ICR property tax credit is not allowed to nonresidents.")
+        raise refuse('State IL Il1040', 'n/a', "Illinois Schedule ICR property tax credit is not allowed to nonresidents.", "Illinois Schedule ICR property tax credit is not allowed to nonresidents.")
     if over and (paid or k12):
-        raise ValueError("Illinois Schedule ICR property tax and K-12 credits are not allowed above the federal AGI limit.")
+        raise refuse('State IL Il1040', 'n/a', "Illinois Schedule ICR property tax and K-12 credits are not allowed above the federal AGI limit.", "Illinois Schedule ICR property tax and K-12 credits are not allowed above the federal AGI limit.")
     l = {"3": max(ZERO, _a("Schedule ICR line 1", tax_line_14) - _a("Schedule ICR line 2", other_state_line_15))}
     l.update({"1": _a("line 14", tax_line_14), "2": _a("line 15", other_state_line_15), "4a": paid, "4e": business,
               "4f": paid - business, "7a": k12, "7c": max(ZERO, k12 - 250), "10c": volunteer})
@@ -128,12 +129,12 @@ def schedule_icr(*, filing_status, federal_agi, tax_line_14, other_state_line_15
 def il_eitc(*, federal_eitc, child_under_12=False, nr_decimal="1", reviewed=False):
     require_state_package("IL")
     if not reviewed:
-        raise ValueError("Illinois Schedule IL-E/EITC input must be reviewed.")
+        raise refuse('State IL Il1040', 'n/a', "Illinois Schedule IL-E/EITC input must be reviewed.", "Illinois Schedule IL-E/EITC input must be reviewed.")
     l = {"6": _a("Schedule IL-E/EITC line 6", federal_eitc)}
     l["7"] = _w(l["6"] * Decimal("0.20"))
     l["8"] = Decimal(str(nr_decimal))
     if not 0 <= l["8"] <= 1:
-        raise ValueError("Illinois Schedule IL-E/EITC line 8 must be from 0 to 1.")
+        raise refuse('State IL Il1040', '8', "Illinois Schedule IL-E/EITC line 8 must be from 0 to 1.", "Illinois Schedule IL-E/EITC line 8 must be from 0 to 1.")
     l["9"] = _w(l["7"] * l["8"])
     l["11"] = l["9"] if child_under_12 else ZERO
     l["12"] = _w(l["11"] * Decimal("0.40"))
@@ -150,26 +151,26 @@ def compute_il1040(*, filing_status, federal_agi, tax_exempt_interest="0", addit
                    other_state_tax_paid="0", use_tax_inputs=None, reviewed=False):
     require_state_package("IL")
     if not reviewed:
-        raise ValueError("Illinois IL-1040 input must be reviewed.")
+        raise refuse('State IL Il1040', 'n/a', "Illinois IL-1040 input must be reviewed.", "Illinois IL-1040 input must be reviewed.")
     if nr is not None and nr_lines is not None:
-        raise ValueError("Illinois IL-1040 enter Schedule NR by line or its totals, not both.")
+        raise refuse('State IL Il1040', 'n/a', "Illinois IL-1040 enter Schedule NR by line or its totals, not both.", "Illinois IL-1040 enter Schedule NR by line or its totals, not both.")
     nested = {}
     if part_year_or_nonresident and nr is None and nr_lines is None:
-        raise ValueError("Illinois IL-1040 part-year and nonresident returns need the Schedule NR inputs (nr=).")
+        raise refuse('State IL Il1040', 'n/a', "Illinois IL-1040 part-year and nonresident returns need the Schedule NR inputs (nr=).", "Illinois IL-1040 part-year and nonresident returns need the Schedule NR inputs (nr=).")
     if nr_is_nonresident and nr is None and nr_lines is None:
-        raise ValueError("Illinois IL-1040 a nonresident needs the Schedule NR inputs (nr=).")
+        raise refuse('State IL Il1040', 'n/a', "Illinois IL-1040 a nonresident needs the Schedule NR inputs (nr=).", "Illinois IL-1040 a nonresident needs the Schedule NR inputs (nr=).")
     if use_tax_inputs is not None:
         if use_tax is not None:
-            raise ValueError("Illinois IL-1040 line 21 cannot be both entered and computed.")
+            raise refuse('State IL Il1040', '21', "Illinois IL-1040 line 21 cannot be both entered and computed.", "Illinois IL-1040 line 21 cannot be both entered and computed.")
         nested["use_tax_worksheet"] = sched.use_tax_worksheet(filing_status=filing_status, federal_agi=federal_agi, **use_tax_inputs)
         use_tax = str(nested["use_tax_worksheet"]["total"])
     if use_tax is None:
-        raise ValueError("Illinois IL-1040 line 21 use tax must be entered (enter 0 when none is owed).")
+        raise refuse('State IL Il1040', '21', "Illinois IL-1040 line 21 use tax must be entered (enter 0 when none is owed).", "Illinois IL-1040 line 21 use tax must be entered (enter 0 when none is owed).")
     if filing_status not in STATUSES:
-        raise ValueError("Illinois IL-1040 filing status must be one of " + ", ".join(STATUSES) + ".")
+        raise refuse('State IL Il1040', 'n/a', "Illinois IL-1040 filing status must be one of " + ", ".join(STATUSES) + ".", "Illinois IL-1040 filing status must be one of " + ", ".join(STATUSES) + ".")
     if schedule_m is not None:
         if _a("line 3", additions) or _a("line 7", other_subtractions):
-            raise ValueError("Illinois IL-1040 lines 3 and 7 cannot be both entered and computed from Schedule M.")
+            raise refuse('State IL Il1040', '3', "Illinois IL-1040 lines 3 and 7 cannot be both entered and computed from Schedule M.", "Illinois IL-1040 lines 3 and 7 cannot be both entered and computed from Schedule M.")
         block = nested["schedule_m"] = sched.schedule_m(filing_status=filing_status, amounts=schedule_m)
         additions, other_subtractions = str(block["12"]), str(block["42"])
     l = {"1": _w(money(federal_agi)), "2": _a("line 2", tax_exempt_interest), "3": _a("line 3", additions)}
@@ -194,7 +195,7 @@ def compute_il1040(*, filing_status, federal_agi, tax_exempt_interest="0", addit
             columns=nr_lines, federal_agi=federal_agi, base_income_line_9=l["9"], exemption_line_10=l["10"])
         for line, own in (("39", "2"), ("40", "3"), ("42", "5"), ("43", "6"), ("44", "7")):
             if step[line + "_A"] and step[line + "_A"] != l[own]:
-                raise ValueError(f"Illinois Schedule NR line {line} column A must equal IL-1040 line {own}.")
+                raise refuse('State IL Il1040', 'see message', f"Illinois Schedule NR line {line} column A must equal IL-1040 line {own}.", f"Illinois Schedule NR line {line} column A must equal IL-1040 line {own}.")
             step[line + "_A"] = l[own]
         l["11"], l["12"], decimal = step["51"], step["52"], step["48"]
         l["NR-48"] = decimal
@@ -202,9 +203,9 @@ def compute_il1040(*, filing_status, federal_agi, tax_exempt_interest="0", addit
     l["14"] = l["12"] + l["13"]
     if schedule_cr is not None:
         if _a("line 15", other_state_credit):
-            raise ValueError("Illinois IL-1040 line 15 cannot be both entered and computed from Schedule CR.")
+            raise refuse('State IL Il1040', '15', "Illinois IL-1040 line 15 cannot be both entered and computed from Schedule CR.", "Illinois IL-1040 line 15 cannot be both entered and computed from Schedule CR.")
         if nr_is_nonresident:
-            raise ValueError("Illinois Schedule CR is not for a full-year nonresident.")
+            raise refuse('State IL Il1040', 'n/a', "Illinois Schedule CR is not for a full-year nonresident.", "Illinois Schedule CR is not for a full-year nonresident.")
         nested["schedule_cr"] = sched.schedule_cr(
             columns=schedule_cr, tax_paid=other_state_tax_paid, il_tax_line_12=l["12"],
             part_year=nr is not None or nr_lines is not None, base_income_line_9=l["9"], exemption_line_10=l["10"])
@@ -213,13 +214,13 @@ def compute_il1040(*, filing_status, federal_agi, tax_exempt_interest="0", addit
     l["17"] = _a("line 17", credit_1299c)
     if icr is not None:
         if l["16"]:
-            raise ValueError("Illinois IL-1040 line 16 cannot be both entered and computed from Schedule ICR.")
+            raise refuse('State IL Il1040', '16', "Illinois IL-1040 line 16 cannot be both entered and computed from Schedule ICR.", "Illinois IL-1040 line 16 cannot be both entered and computed from Schedule ICR.")
         nested["schedule_icr"] = schedule_icr(filing_status=filing_status, federal_agi=federal_agi, tax_line_14=str(l["14"]),
                                               other_state_line_15=str(l["15"]), nonresident=nr_is_nonresident,
                                               reviewed=True, **icr)
         l["16"] = nested["schedule_icr"]["13"]
     if l["16"] and l["1"] > (500000 if filing_status == "mfj" else 250000):
-        raise ValueError("Illinois IL-1040 line 16 Schedule ICR credit is not allowed above the federal AGI limit.")
+        raise refuse('State IL Il1040', '16', "Illinois IL-1040 line 16 Schedule ICR credit is not allowed above the federal AGI limit.", "Illinois IL-1040 line 16 Schedule ICR credit is not allowed above the federal AGI limit.")
     l["18"] = min(l["14"], l["15"] + l["16"] + l["17"])
     l["19"] = l["14"] - l["18"]
     l["20"], l["21"], l["22"] = _a("line 20", household_employment_tax), _a("line 21", use_tax), _a("line 22", surcharges)
@@ -230,7 +231,7 @@ def compute_il1040(*, filing_status, federal_agi, tax_exempt_interest="0", addit
         l[line] = _a(f"line {line}", value)
     if eitc_inputs is not None:
         if l["29"] or l["30"]:
-            raise ValueError("Illinois IL-1040 lines 29 and 30 cannot be both entered and computed.")
+            raise refuse('State IL Il1040', '29', "Illinois IL-1040 lines 29 and 30 cannot be both entered and computed.", "Illinois IL-1040 lines 29 and 30 cannot be both entered and computed.")
         credit = nested["schedule_eitc"] = il_eitc(nr_decimal=decimal, reviewed=True, **eitc_inputs)
         l["29"], l["30"] = credit["9"], credit["12"]
     l["31"] = sum((l[str(n)] for n in range(25, 31)), ZERO)
@@ -240,7 +241,7 @@ def compute_il1040(*, filing_status, federal_agi, tax_exempt_interest="0", addit
     l["37"] = max(ZERO, l["32"] - l["36"])
     l["38"] = l["37"] if refund_requested is None else _a("line 38", refund_requested)
     if l["38"] > l["37"]:
-        raise ValueError("Illinois IL-1040 line 38 refund cannot exceed the line 37 overpayment.")
+        raise refuse('State IL Il1040', '38', "Illinois IL-1040 line 38 refund cannot exceed the line 37 overpayment.", "Illinois IL-1040 line 38 refund cannot exceed the line 37 overpayment.")
     l["40"] = l["37"] - l["38"]
     l["41"] = l["33"] + l["36"] if l["33"] else max(ZERO, l["36"] - l["32"])
     l.update(nested)

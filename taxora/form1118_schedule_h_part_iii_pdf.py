@@ -7,6 +7,7 @@ from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, Na
 
 from .reference_files import reference_path
 from .source_registry import require_verified
+from .diagnostics import refuse
 
 FORM_NAME = "f1118--2025.pdf"
 PIN = "3d013b2727273854fb2888092a4c4f694f7ed9596eb861539be0474510804e00"
@@ -20,19 +21,19 @@ def append_pdf(writer, calculation):
     """Append the official Schedule H Part III page with reviewed allocations."""
     source = require_verified("f1118", 2025)
     if source.sha256 != PIN:
-        raise ValueError("Unexpected IRS Form 1118 source registry pin.")
+        raise refuse(FORM_NAME, 'n/a', "Unexpected IRS Form 1118 source registry pin.", "Unexpected IRS Form 1118 source registry pin.")
     raw = reference_path("federal", "irs", "2025", FORM_NAME).read_bytes()
     if sha256(raw).hexdigest() != PIN:
-        raise ValueError("The IRS Form 1118 PDF does not match its pinned SHA-256.")
+        raise refuse(FORM_NAME, 'n/a', "The IRS Form 1118 PDF does not match its pinned SHA-256.", "The IRS Form 1118 PDF does not match its pinned SHA-256.")
     if (type(calculation) is not dict or calculation.get("tax_year") != 2025
             or type(calculation.get("claims")) is not list
             or type(calculation.get("deductions_by_group")) is not dict):
-        raise ValueError("Schedule H Part III needs a computed reviewed 2025 workpaper.")
+        raise refuse(FORM_NAME, 'n/a', "Schedule H Part III needs a computed reviewed 2025 workpaper.", "Schedule H Part III needs a computed reviewed 2025 workpaper.")
 
     groups = calculation["deductions_by_group"]
     statutory = sorted(code for code in groups if code != "US")
     if len(statutory) > 5 or "US" not in groups:
-        raise ValueError("Schedule H Part III supports up to five categories and the U.S. residual.")
+        raise refuse(FORM_NAME, 'n/a', "Schedule H Part III supports up to five categories and the U.S. residual.", "Schedule H Part III supports up to five categories and the U.S. residual.")
     form_lines = calculation["form_lines"]
     line1 = form_lines["1"]
     line1_columns = (line1["officers_compensation"], 0, 0,

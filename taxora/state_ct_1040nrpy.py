@@ -16,6 +16,7 @@ from taxora import state_ct_schedules as sch
 from taxora._state_lines import ZERO, form_lines, nonneg, signed, status, whole
 from taxora.release_scope import require_state_package
 from taxora.state_ct_1040 import STATUSES, tax_calculation
+from .diagnostics import refuse
 
 _P = "Connecticut CT-1040NR/PY"
 RESIDENCY = ("nonresident", "part-year")
@@ -54,7 +55,7 @@ def _column(value, label, s, c=""):
     for line, v in value.items():
         line = str(line).lower().removeprefix("line").strip(" _")
         if line not in _ALLOWED:
-            raise ValueError(f"{_P} {label} has no line {line}.")
+            raise refuse('State CT 1040Nrpy', 'see message', f"{_P} {label} has no line {line}.", f"{_P} {label} has no line {line}.")
         s[line + c] = signed(v) if line in _LOSS else nonneg(_P, f"{label} line {line}", v)
     _totals(s, c)
     return s["30" + c]
@@ -74,7 +75,7 @@ def compute_ct1040nrpy(*, filing_status, residency, federal_agi, additions="0", 
                        underpayment_interest="0", reviewed=False):
     require_state_package("CT")
     if not reviewed:
-        raise ValueError(f"{_P} input must be reviewed.")
+        raise refuse('State CT 1040Nrpy', 'n/a', f"{_P} input must be reviewed.", f"{_P} input must be reviewed.")
     status(_P, filing_status, STATUSES)
     status(f"{_P} residency:", residency, RESIDENCY)
     n = lambda label, v: nonneg(_P, "line " + label, v)
@@ -84,15 +85,15 @@ def compute_ct1040nrpy(*, filing_status, residency, federal_agi, additions="0", 
     l["5"] = l["3"] - l["4"]
     if residency == "nonresident":
         if modified_income or resident_period or nonresident_connecticut or other_jurisdictions:
-            raise ValueError(f"{_P}: Schedule CT-1040AW and Schedule 2 are only for part-year residents.")
+            raise refuse('State CT 1040Nrpy', 'n/a', f"{_P}: Schedule CT-1040AW and Schedule 2 are only for part-year residents.", f"{_P}: Schedule CT-1040AW and Schedule 2 are only for part-year residents.")
         l["6"] = _column(connecticut_income or "0", "Schedule CT-SI", si)
     else:
         if connecticut_income:
-            raise ValueError(f"{_P}: a part-year resident enters Schedule CT-1040AW, not Schedule CT-SI.")
+            raise refuse('State CT 1040Nrpy', 'n/a', f"{_P}: a part-year resident enters Schedule CT-1040AW, not Schedule CT-SI.", f"{_P}: a part-year resident enters Schedule CT-1040AW, not Schedule CT-SI.")
         for value, c in ((modified_income, "a"), (resident_period, "b"), (nonresident_connecticut, "d")):
             _column(value or {}, "Schedule CT-1040AW column " + c.upper(), aw, c)
         if aw["30a"] != l["5"]:
-            raise ValueError(f"{_P}: Schedule CT-1040AW column A line 30 ({aw['30a']}) must equal line 5 ({l['5']}).")
+            raise refuse('State CT 1040Nrpy', '30', f"{_P}: Schedule CT-1040AW column A line 30 ({aw['30a']}) must equal line 5 ({l['5']}).", f"{_P}: Schedule CT-1040AW column A line 30 ({aw['30a']}) must equal line 5 ({l['5']}).")
         for line in _ALLOWED:
             rest = aw.get(line + "a", ZERO) - aw.get(line + "b", ZERO)
             if rest:

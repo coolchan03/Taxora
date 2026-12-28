@@ -14,6 +14,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
+from .diagnostics import refuse
 
 SCHEMA = "taxora/support-bundle/1"
 MAX_LOG_LINES = 200
@@ -96,7 +97,7 @@ def build_support_bundle(*, logs=(), store_path=None, version=None,
 def render_text(bundle: dict) -> str:
     """Render a bundle as plain text suitable for pasting into a support report."""
     if not isinstance(bundle, dict) or bundle.get("schema") != SCHEMA:
-        raise ValueError("Not a Taxora support bundle.")
+        raise refuse('Support Bundle', 'n/a', "Not a Taxora support bundle.", "Not a Taxora support bundle.")
     lines = [
         "Taxora support bundle",
         f"Generated: {bundle.get('generated_at', '')}",

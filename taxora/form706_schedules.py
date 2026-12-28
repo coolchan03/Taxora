@@ -16,6 +16,7 @@ amounts; a blank amount is refused. Exact Decimal money.
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 
@@ -24,14 +25,14 @@ def _items(name, values) -> Decimal:
     total = ZERO
     for v in values:
         if v is None:
-            raise ValueError(f"Missing amount in {name}; enter 0 if none.")
+            raise refuse('Form 706', 'n/a', f"Missing amount in {name}; enter 0 if none.", f"Missing amount in {name}; enter 0 if none.")
         total += money(str(v))
     return total
 
 
 def _w(name, value) -> Decimal:
     if value is None:
-        raise ValueError(f"Missing {name} (Schedule W total); enter 0 if none.")
+        raise refuse('Form 706', 'n/a', f"Missing {name} (Schedule W total); enter 0 if none.", f"Missing {name} (Schedule W total); enter 0 if none.")
     return money(str(value))
 
 

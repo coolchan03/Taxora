@@ -28,6 +28,7 @@ from taxora.entry_state_tables import rows
 from taxora.money import money
 from taxora.release_scope import require_state_package
 from taxora.state_sc_sc1040_worksheets import dependent_deductions, retirement_and_age_deductions
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 BASE = Decimal("3560")
@@ -54,7 +55,7 @@ def tax_on_income(income):
     require_state_package("SC")
     income = money(str(income)) if not isinstance(income, Decimal) else income
     if income < 0:
-        raise ValueError("South Carolina SC1040 income subject to tax cannot be negative.")
+        raise refuse('State SC Sc1040', 'n/a', "South Carolina SC1040 income subject to tax cannot be negative.", "South Carolina SC1040 income subject to tax cannot be negative.")
     income = _w(income)
     if income >= 100000:
         return _w(income * Decimal("0.06") - CONSTANT)
@@ -111,9 +112,9 @@ def typed_lines(value, table, total, out):
     allowed = [b.name for b in table.boxes]
     for line, v in value.items():
         if line not in allowed:
-            raise ValueError(f"{_P} has no typed line {line}; use {', '.join(allowed)}.")
+            raise refuse('State SC Sc1040', 'see message', f"{_P} has no typed line {line}; use {', '.join(allowed)}.", f"{_P} has no typed line {line}; use {', '.join(allowed)}.")
         if line in out:
-            raise ValueError(f"{_P} line {line}: enter the amount or its worksheet, not both.")
+            raise refuse('State SC Sc1040', 'see message', f"{_P} line {line}: enter the amount or its worksheet, not both.", f"{_P} line {line}: enter the amount or its worksheet, not both.")
         out[line] = _a("line " + line, v)
 
 
@@ -129,25 +130,25 @@ def finish(l, *, filing_status, proration=Decimal(1), child_care_expense="0", qu
     l["7"], l["8"], l["9"] = _a("line 7", lump_sum_tax), _a("line 8", business_income_tax), _a("line 9", catastrophe_tax)
     if trade:
         if l["8"]:
-            raise ValueError(f"{_P} line 8: enter the I-335 or its tax, not both.")
+            raise refuse('State SC Sc1040', '8', f"{_P} line 8: enter the I-335 or its tax, not both.", f"{_P} line 8: enter the I-335 or its tax, not both.")
         if l["5"] + trade.get("5", ZERO) <= TOP_3 and trade.get("7", ZERO) > 0:
-            raise ValueError(f"{_P}: do not complete the I-335 when South Carolina taxable income is $17,830 or less.")
+            raise refuse('State SC Sc1040', 'n/a', f"{_P}: do not complete the I-335 when South Carolina taxable income is $17,830 or less.", f"{_P}: do not complete the I-335 when South Carolina taxable income is $17,830 or less.")
         l["8"], nested["i335"] = trade["9"], trade
     l["10"] = l["6"] + l["7"] + l["8"] + l["9"]
     care = _a("child care expense", child_care_expense)
     if care and filing_status == "mfs":
-        raise ValueError("South Carolina SC1040 child and dependent care credit is not allowed for married filing separately.")
+        raise refuse('State SC Sc1040', 'n/a', "South Carolina SC1040 child and dependent care credit is not allowed for married filing separately.", "South Carolina SC1040 child and dependent care credit is not allowed for married filing separately.")
     l["11"] = min(Decimal(210 if count(_P, "qualifying children", qualifying_children) <= 1 else 420), _w(care * proration * Decimal("0.07")))
     l["12"] = ZERO
     if lower_earner_qualified_income not in (None, ""):
         if filing_status != "mfj":
-            raise ValueError("South Carolina SC1040 two wage earner credit is for married filing jointly only.")
+            raise refuse('State SC Sc1040', 'n/a', "South Carolina SC1040 two wage earner credit is for married filing jointly only.", "South Carolina SC1040 two wage earner credit is for married filing jointly only.")
         lower = _a("lower earner qualified earned income", lower_earner_qualified_income)
         l["12"] = min(Decimal(350), _w(min(Decimal(50000), lower) * Decimal("0.007")))
     l["13"] = _a("line 13", other_nonrefundable_credits)
     if other_states or tax_credits or more_tax_credits:
         if l["13"]:
-            raise ValueError(f"{_P} line 13: enter the SC1040TC credits or the total, not both.")
+            raise refuse('State SC Sc1040', '13', f"{_P} line 13: enter the SC1040TC credits or the total, not both.", f"{_P} line 13: enter the SC1040TC credits or the total, not both.")
         nested["sc1040tc"] = tc = sch.credits(_P, l["10"], other_states, tax_credits, more_tax_credits)
         l["13"] = tc["18"]
     l["14"] = l["11"] + l["12"] + l["13"]
@@ -158,7 +159,7 @@ def finish(l, *, filing_status, proration=Decimal(1), child_care_expense="0", qu
                     ("33", underpayment_penalty)):
         l[line] = _a("line " + line, v)
     if l["22c"] > (800 if filing_status == "mfj" else 400):
-        raise ValueError(f"{_P} line 22c: the teacher expense credit is at most $400 for each teacher.")
+        raise refuse('State SC Sc1040', '22c', f"{_P} line 22c: the teacher expense credit is at most $400 for each teacher.", f"{_P} line 22c: the teacher expense credit is at most $400 for each teacher.")
     if tuition:
         nested["i319"] = student = sch.tuition_credit(_P, **tuition)
         l["21"] += student["9"]
@@ -184,9 +185,9 @@ def compute_sc1040(*, filing_status, federal_taxable_income, additions="0", stat
                    retirement=(), surviving_spouse=(), dependents=0, dependents_under_6=0, part_year_or_nonresident=False, reviewed=False, **rest):
     require_state_package("SC")
     if not reviewed:
-        raise ValueError("South Carolina SC1040 input must be reviewed.")
+        raise refuse('State SC Sc1040', 'n/a', "South Carolina SC1040 input must be reviewed.", "South Carolina SC1040 input must be reviewed.")
     if part_year_or_nonresident:
-        raise ValueError("South Carolina SC1040: a part-year resident or nonresident uses SC1040 with Schedule NR.")
+        raise refuse('State SC Sc1040', 'n/a', "South Carolina SC1040: a part-year resident or nonresident uses SC1040 with Schedule NR.", "South Carolina SC1040: a part-year resident or nonresident uses SC1040 with Schedule NR.")
     status(_P, filing_status, STATUSES)
     fti = signed(federal_taxable_income)
     l = {"1": max(ZERO, fti)}
@@ -208,7 +209,7 @@ def compute_sc1040(*, filing_status, federal_taxable_income, additions="0", stat
     typed_lines(subtractions, _SUB, "4", subs)
     limit = 1000 if filing_status == "mfj" or kids["w"] else 300
     if subs.get("u", ZERO) > limit:
-        raise ValueError(f"{_P} line u: consumer protection services are limited to $300, or $1,000 for a joint return or one with dependents.")
+        raise refuse('State SC Sc1040', 'n/a', f"{_P} line u: consumer protection services are limited to $300, or $1,000 for a joint return or one with dependents.", f"{_P} line u: consumer protection services are limited to $300, or $1,000 for a joint return or one with dependents.")
     l.update({**adds, **subs, "2": sum(adds.values(), ZERO), "4": sum(subs.values(), ZERO)})
     l["3"] = l["1"] + l["2"]
     l["5"] = max(ZERO, l["3"] - l["4"])

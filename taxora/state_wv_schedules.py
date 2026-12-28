@@ -17,6 +17,7 @@ from taxora._state_lines import ZERO, count, whole
 from taxora._state_sheet import REQUIRED, ratio, sheet, total
 from taxora.release_scope import require_state_package
 from taxora.state_wv_it140 import rate_schedule_tax
+from .diagnostics import refuse
 
 ENTRY_CHOICES = {"residency": ("nonresident", "part_year")}
 _M = {"29": "us and west virginia interest", "30": "federal law enforcement pension", "31": "west virginia police and fire pension", "32": "military retirement",
@@ -29,7 +30,7 @@ _M = {"29": "us and west virginia interest", "30": "federal law enforcement pens
 
 def _status(p, filing_status):
     if filing_status not in (1, 2, 3, 4, 5):
-        raise ValueError(f"{p} filing status must be 1 (single), 2 (head of household), 3 (joint), 4 (separate) or 5 (widow[er]).")
+        raise refuse('State WV Schedules', 'n/a', f"{p} filing status must be 1 (single), 2 (head of household), 3 (joint), 4 (separate) or 5 (widow[er]).", f"{p} filing status must be 1 (single), 2 (head of household), 3 (joint), 4 (separate) or 5 (widow[er]).")
 
 
 @sheet("WV", "West Virginia Schedule M", "; ".join(f"{n}y your {w}; {n}s spouse {w}" for n, w in _M.items())
@@ -43,23 +44,23 @@ def compute_schedule_m(l, filing_status, federal_agi, you_are_65_or_disabled, sp
     _status(p, filing_status)
     over = Decimal(str(federal_agi or 0)) > (100000 if filing_status == 3 else 50000)
     if filing_status != 3 and any(l[n + "s"] for n in _M):
-        raise ValueError(f"{p} the spouse column is only for a joint return.")
+        raise refuse('State WV Schedules', 'n/a', f"{p} the spouse column is only for a joint return.", f"{p} the spouse column is only for a joint return.")
     for c, old in (("y", you_are_65_or_disabled), ("s", spouse_is_65_or_disabled)):
         l["33" + c] = min(Decimal(2000), l["33a" + c] + l["33b" + c])
         l["34c" + c] = l["34a" + c] - l["34b" + c]
         l["45" + c] = max(ZERO, l["45a" + c] - l["45b" + c])
         if l["34c" + c] < 0:
-            raise ValueError(f"{p} line 34(b) cannot be more than 34(a).")
+            raise refuse('State WV Schedules', '34(b)', f"{p} line 34(b) cannot be more than 34(a).", f"{p} line 34(b) cannot be more than 34(a).")
         if l["44" + c] > 25000:
-            raise ValueError(f"{p} line 44 cannot be more than $25,000.")
+            raise refuse('State WV Schedules', '44', f"{p} line 44 cannot be more than $25,000.", f"{p} line 44 cannot be more than $25,000.")
         l["34" + c] = whole(l["34c" + c] * Decimal("0.65")) if over else l["34c" + c]
         l["47d" + c] = total(l, *(f"{n}{c}" for n in range(29, 35)))
         if l["47c" + c] and not old:
-            raise ValueError(f"{p} line 47 is only for a person 65 or older or certified disabled.")
+            raise refuse('State WV Schedules', '47', f"{p} line 47 is only for a person 65 or older or certified disabled.", f"{p} line 47 is only for a person 65 or older or certified disabled.")
         l["47c" + c] = min(Decimal(8000), l["47c" + c])
         l["47" + c] = max(ZERO, l["47c" + c] - l["47d" + c])
         if l["48" + c] and l["48" + c] + l["47" + c] + l["47d" + c] > 8000:
-            raise ValueError(f"{p} line 48 with lines 29-34 and 47 cannot be more than $8,000.")
+            raise refuse('State WV Schedules', '48', f"{p} line 48 with lines 29-34 and 47 cannot be more than $8,000.", f"{p} line 48 with lines 29-34 and 47 cannot be more than $8,000.")
         l["49" + c] = total(l, *(f"{n}{c}" for n in range(29, 49)))
     l["50"] = l["49y"] + l["49s"]
     l["59"] = total(l, *(str(n) for n in range(51, 59)))
@@ -97,9 +98,9 @@ def compute_schedule_a(l, filing_status, residency):
     p = "West Virginia Schedule A"
     _status(p, filing_status)
     if residency not in ENTRY_CHOICES["residency"]:
-        raise ValueError(f"{p} is only for a nonresident or part_year resident.")
+        raise refuse('State WV Schedules', 'n/a', f"{p} is only for a nonresident or part_year resident.", f"{p} is only for a nonresident or part_year resident.")
     if residency == "nonresident" and any(v for k, v in l.items() if k[0].isdigit() and k.endswith("b")):
-        raise ValueError(f"{p} column B is only for a part-year resident.")
+        raise refuse('State WV Schedules', 'n/a', f"{p} column B is only for a part-year resident.", f"{p} column B is only for a part-year resident.")
     for c in "abc":
         l["14" + c] = total(l, *(f"{n}{c}" for n in range(1, 14) if f"{n}{c}" in l))
         l["22" + c] = total(l, *(f"{n}{c}" for n in range(15, 22)))
@@ -117,7 +118,8 @@ def compute_schedule_a_part_2(l, only_wages_and_reciprocal_state_or_military):
     """7 goes to IT-140 line 15."""
     require_state_package("WV")
     if not only_wages_and_reciprocal_state_or_military:
-        raise ValueError("West Virginia Schedule A Part II is only for residents of KY, MD, OH, PA or VA, or military with a home elsewhere, whose only "
+        raise refuse('State WV Schedules', 'n/a', "West Virginia Schedule A Part II is only for residents of KY, MD, OH, PA or VA, or military with a home elsewhere, whose only "
+                         "West Virginia income is wages with tax withheld. Confirm that, or use Schedule A Part I.", "West Virginia Schedule A Part II is only for residents of KY, MD, OH, PA or VA, or military with a home elsewhere, whose only "
                          "West Virginia income is wages with tax withheld. Confirm that, or use Schedule A Part I.")
     l["7"] = l["6y"] + l["6s"]
 
@@ -145,12 +147,12 @@ def compute_heptc1(l, people_in_home_count, pays_federal_alternative_minimum_tax
     p = "West Virginia Schedule HEPTC-1"
     people = count(p, "people in home", people_in_home_count)
     if people < 1:
-        raise ValueError(f"{p} needs at least 1 person in the home.")
+        raise refuse('State WV Schedules', 'n/a', f"{p} needs at least 1 person in the home.", f"{p} needs at least 1 person in the home.")
     if pays_federal_alternative_minimum_tax or claims_disabled_veteran_credit:
-        raise ValueError(f"{p} is not available with the federal alternative minimum tax or the disabled veteran property credit.")
+        raise refuse('State WV Schedules', 'n/a', f"{p} is not available with the federal alternative minimum tax or the disabled veteran property credit.", f"{p} is not available with the federal alternative minimum tax or the disabled veteran property credit.")
     limit = 46950 + 16500 * (people - 1)
     if l["4"] > limit:
-        raise ValueError(f"{p} is not available: income is over ${limit:,} for {people} in the home.")
+        raise refuse('State WV Schedules', 'n/a', f"{p} is not available: income is over ${limit:,} for {people} in the home.", f"{p} is not available: income is over ${limit:,} for {people} in the home.")
     l["3"] = max(ZERO, l["1"] - l["2"])
     l["5"] = total(l, "4a", "4b", "4c", "4d", "4e")
     l["6"] = l["4"] + l["5"]
@@ -166,7 +168,7 @@ def compute_schedule_ut(l):
     l["3"] = whole(l["1"] * Decimal("0.06"))
     for n in range(4, 8):
         if l[f"{n}c"] > 2:
-            raise ValueError("West Virginia Schedule UT municipal rate is a percent such as 1, and cannot be more than 2.")
+            raise refuse('State WV Schedules', 'n/a', "West Virginia Schedule UT municipal rate is a percent such as 1, and cannot be more than 2.", "West Virginia Schedule UT municipal rate is a percent such as 1, and cannot be more than 2.")
         l[f"{n}d"] = whole(l[f"{n}b"] * l[f"{n}c"] / 100)
     l["8"] = total(l, "4d", "5d", "6d", "7d")
     l["9"], l["10"], l["11"] = l["3"], l["8"], l["3"] + l["8"]

@@ -15,6 +15,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import sheet, span, total
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 
 @sheet("KS", "Kansas Schedule S Part A", "a1 state and municipal bond interest; a2 kpers contributions; a3 expensing recapture; a4 student scholarship contributions; "
@@ -43,7 +44,7 @@ def compute_schedule_s_b(l):
     l["b19"] = l["b12"] - l["b18"]
     l["b21"] = l["b19"] + l["b20"]
     if l["b21"] > 0 and l["b22"] <= 0:
-        raise ValueError("Kansas Schedule S line B22 needs a positive amount from Form K-40 line 3.")
+        raise refuse('State KS Schedules', '3', "Kansas Schedule S line B22 needs a positive amount from Form K-40 line 3.", "Kansas Schedule S line B22 needs a positive amount from Form K-40 line 3.")
     share = l["b21"] * 100 / l["b22"] if l["b21"] > 0 else ZERO
     l["b23"] = min(Decimal(100), share).quantize(Decimal("0.0001"), rounding="ROUND_HALF_UP")
 

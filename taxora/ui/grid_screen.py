@@ -24,15 +24,19 @@ MARKS = {"error": "!", "check": "?", "unused": ""}
 class GridScreen(ttk.Frame):
     """workspace needs grid_rows(key) and set_grid(key, rows) -> entry_grids.Result."""
 
-    def __init__(self, master, workspace, key, *, palette=None, on_change=None, on_jump=None, say=None, scroller=None, on_place=None):
+    def __init__(self, master, workspace, key, *, palette=None, on_change=None, on_jump=None, say=None, scroller=None, on_place=None,
+                 pane_ratio=None, on_ratio=None):
         super().__init__(master)
         self.ws, self.key, self.grid_def = workspace, key, entry_grids.GRIDS[key]
         self._palette = palette or default_palette("Light")
         self._on_place = on_place
+        self.pane_ratio = pane_ratio if isinstance(pane_ratio, (int, float)) and not isinstance(pane_ratio, bool) and 0.15 <= pane_ratio <= 0.8 else None
+        self._on_ratio = on_ratio
+        self._ratio_pending = self.pane_ratio is not None
         self._on_change, self._on_jump, self._say = on_change, on_jump, say or (lambda text, error=False: None)
         self.rows = workspace.grid_rows(key) or [{}]
         self.result = entry_grids.Result()
-        self.row, self.col, self._deleted, self._job = 0, 0, [], None
+        self.row, self.col, self._deleted, self._redone, self._job = 0, 0, [], [], None
         self._loading = False
         self.columns = self.grid_def.columns
         self.unit = tkfont.nametofont("TkDefaultFont").measure("0") / 7     # widths follow the display scaling
@@ -72,6 +76,7 @@ class GridScreen(ttk.Frame):
         self.buttons["Delete row"] = ttk.Button(bar, text="Delete row", command=self.delete_row, width=0)
         self.buttons["Delete row"].pack(side=tk.RIGHT, padx=(14, 0))
         self.buttons["Undo delete"] = ttk.Button(bar, text="Undo", command=self.undo_delete, state="disabled", width=0)    # shown once there is something to undo
+        self.buttons["Redo delete"] = ttk.Button(bar, text="Redo", command=self.redo_delete, state="disabled", width=0)    # shown once there is something to redo
 
         self.pane = ttk.Panedwindow(self, orient=tk.VERTICAL)
         self.pane.pack(fill=tk.BOTH, expand=True)
@@ -115,7 +120,8 @@ class GridScreen(ttk.Frame):
                     ("<Down>", lambda: self.move(1, 0)), ("<Prior>", lambda: self.move(-10, 0)), ("<Next>", lambda: self.move(10, 0)),
                     ("<Control-Home>", lambda: self.select(0, 0)), ("<Control-End>", lambda: self.select(len(self.rows) - 1, 0)),
                     ("<Control-Insert>", self.add_row), ("<Control-d>", self.duplicate_row), ("<Control-Delete>", self.delete_row),
-                    ("<Control-z>", self.undo_delete), ("<F2>", self.focus_detail), ("<Escape>", self._revert)):
+                    ("<Control-z>", self.undo_delete), ("<Control-y>", self.redo_delete), ("<F2>", self.focus_detail),
+                    ("<Escape>", self._revert)):
                 try:
                     w.bind(seq, lambda _e, a=action: (a(), "break")[1])
                 except tk.TclError:
@@ -128,6 +134,8 @@ class GridScreen(ttk.Frame):
         self.combo.bind("<<ComboboxSelected>>", lambda _e: self._commit())
         self.combo.bind("<Key>", self._combo_key)
 
+        self.pane.bind("<Configure>", self._pane_configured, add="+")
+        self.pane.bind("<ButtonRelease-1>", self._pane_dragged, add="+")
         lower = ttk.Frame(self.pane)
         self.pane.add(lower, weight=3)
         self.flow = ttk.Frame(lower)
@@ -142,6 +150,31 @@ class GridScreen(ttk.Frame):
         if host is None:
             self.detail.pack(fill=tk.BOTH, expand=True)
         self._build_detail()
+
+    def _pane_configured(self, _event=None):
+        """Put the split back where the user left it, once the pane has a real height."""
+        if not self._ratio_pending:
+            return
+        height = self.pane.winfo_height()
+        if height > 120:
+            self._ratio_pending = False
+            try:
+                self.pane.sashpos(0, int(height * self.pane_ratio))
+            except tk.TclError:
+                pass
+
+    def _pane_dragged(self, _event=None):
+        """Remember a dragged split ratio so the grid opens the same way next time."""
+        height = self.pane.winfo_height()
+        if height <= 120 or self._on_ratio is None:
+            return
+        try:
+            ratio = round(self.pane.sashpos(0) / height, 4)
+        except tk.TclError:
+            return
+        if 0.15 <= ratio <= 0.8 and (self.pane_ratio is None or abs(ratio - self.pane_ratio) >= 0.005):
+            self.pane_ratio = ratio
+            self._on_ratio(ratio)
 
     def _build_detail(self):
         self.row_title = ttk.Label(self.detail, style="Heading.TLabel")
@@ -577,21 +610,47 @@ class GridScreen(ttk.Frame):
             self.tree.insert("", "end", iid=str(len(self.rows) - 1), values=self._line(len(self.rows) - 1))
         self.select(len(self.rows) - 1, 0)
 
+    def _room_for(self, count, message=None):
+        """One row-limit guard for every insertion route: add, duplicate, paste and undo."""
+        if len(self.rows) + count > entry_grids.MAX_ROWS:
+            self._say(message or f"This grid holds at most {entry_grids.MAX_ROWS} rows.", error=True)
+            return False
+        return True
+
+    def _delete_buttons(self):
+        undo, redo = self.buttons["Undo delete"], self.buttons["Redo delete"]
+        if self._deleted:
+            undo.configure(state="normal")
+            undo.pack(side=tk.RIGHT, padx=2)
+        else:
+            undo.configure(state="disabled")
+            undo.pack_forget()
+        if self._redone:
+            redo.configure(state="normal")
+            redo.pack(side=tk.RIGHT, padx=2, before=undo) if self._deleted else redo.pack(side=tk.RIGHT, padx=2)
+        else:
+            redo.configure(state="disabled")
+            redo.pack_forget()
+
     def duplicate_row(self):
         self._commit()
+        if not self._room_for(1, f"This grid holds at most {entry_grids.MAX_ROWS} rows. Nothing was duplicated."):
+            return
         made = copy.deepcopy(self.rows[self.row])
         made.pop("reviewed", None)
+        source = self.row + 1
         self.rows.insert(self.row + 1, made)
         self._rebuild(self.row + 1)
+        self._say(f"Row {source} copied to row {source + 1}. The copy is not reviewed: check its amounts before you continue.")
 
     def delete_row(self):
         self._commit()
         self._loaded = None
         self._deleted.append((self.row, self.rows.pop(self.row)))
+        self._redone.clear()
         if not self.rows:
             self.rows.append({})
-        self.buttons["Undo delete"].configure(state="normal")
-        self.buttons["Undo delete"].pack(side=tk.RIGHT, padx=2)
+        self._delete_buttons()
         self._rebuild(min(self.row, len(self.rows) - 1))
         self._say("Row deleted. Undo (Ctrl+Z) brings it back.")
 
@@ -599,14 +658,30 @@ class GridScreen(ttk.Frame):
         if not self._deleted:
             return
         self._commit()
-        at, row = self._deleted.pop()
-        if len(self.rows) == 1 and entry_grids.is_blank(self.rows[0]):
+        at, row = self._deleted[-1]
+        blank_first = len(self.rows) == 1 and entry_grids.is_blank(self.rows[0])
+        if not blank_first and not self._room_for(1, f"This grid holds at most {entry_grids.MAX_ROWS} rows. The row was not brought back."):
+            return
+        self._deleted.pop()
+        if blank_first:
             self.rows.clear()
         self.rows.insert(min(at, len(self.rows)), row)
-        if not self._deleted:
-            self.buttons["Undo delete"].configure(state="disabled")
-            self.buttons["Undo delete"].pack_forget()
+        self._redone.append((min(at, len(self.rows) - 1), row))
+        self._delete_buttons()
         self._rebuild(min(at, len(self.rows) - 1))
+
+    def redo_delete(self):
+        if not self._redone:
+            return
+        self._commit()
+        at, _row = self._redone.pop()
+        at = min(at, len(self.rows) - 1)
+        self._deleted.append((at, self.rows.pop(at)))
+        if not self.rows:
+            self.rows.append({})
+        self._delete_buttons()
+        self._rebuild(min(at, len(self.rows) - 1))
+        self._say("Row deleted again. Undo (Ctrl+Z) brings it back.")
 
     def mark_reviewed(self):
         self._commit()
@@ -639,9 +714,11 @@ class GridScreen(ttk.Frame):
             return self._say(str(exc), error=True)
         if not rows:
             return self._say("The clipboard holds no rows.", error=True)
-        if len(self.rows) + len(rows) > entry_grids.MAX_ROWS:
-            return self._say(f"This grid holds at most {entry_grids.MAX_ROWS} rows. Nothing was pasted.", error=True)
-        at = self.row if entry_grids.is_blank(self.rows[self.row]) else self.row + 1
+        replace = entry_grids.is_blank(self.rows[self.row])
+        if not self._room_for(len(rows) - (1 if replace else 0),
+                              f"This grid holds at most {entry_grids.MAX_ROWS} rows. Nothing was pasted."):
+            return
+        at = self.row if replace else self.row + 1
         if entry_grids.is_blank(self.rows[self.row]):
             self.rows.pop(self.row)
         self.rows[at:at] = rows

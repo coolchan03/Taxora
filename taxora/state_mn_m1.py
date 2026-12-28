@@ -24,6 +24,7 @@ from taxora import state_mn_schedules as mn
 from taxora.entry_state_tables import grid
 from taxora.release_scope import require_state_package
 from taxora.whole_dollars import ZERO, amount, check_common, count, signed, whole
+from .diagnostics import refuse
 
 FEDERAL = {"a": "wages", "b": "IRA, pensions and annuities", "c": "unemployment", "d": "federal taxable income", "e": "Social Security benefits",
            "f": "taxable Social Security benefits"}
@@ -55,7 +56,7 @@ EXEMPTION_THRESHOLD = {"mfj": 358550, "widowed": 358550, "single": 239050, "hoh"
 
 def _status(filing_status):
     if filing_status not in STATUSES:
-        raise ValueError("Minnesota M1 filing status must be one of " + ", ".join(STATUSES) + ".")
+        raise refuse('State MN M1', 'n/a', "Minnesota M1 filing status must be one of " + ", ".join(STATUSES) + ".", "Minnesota M1 filing status must be one of " + ", ".join(STATUSES) + ".")
 
 
 def standard_deduction(filing_status, federal_agi, age_or_blind_boxes=0, dependent_earned_income=None):
@@ -115,7 +116,7 @@ def _one(line, typed, computed):
     if computed is None:
         return typed
     if typed:
-        raise ValueError(f"Minnesota M1 line {line} is computed; clear the typed amount.")
+        raise refuse('State MN M1', 'see message', f"Minnesota M1 line {line} is computed; clear the typed amount.", f"Minnesota M1 line {line} is computed; clear the typed amount.")
     return computed
 
 
@@ -131,24 +132,24 @@ def compute_m1(*, filing_status, federal_agi, additions="0", itemized_deductions
     check_common("Minnesota M1", reviewed=reviewed, part_year_or_nonresident=part_year_or_nonresident and not m1nr,
                  filing_status=filing_status, statuses=STATUSES)
     if m1nr and not part_year_or_nonresident:
-        raise ValueError("Minnesota M1: Schedule M1NR is for part-year residents and nonresidents only.")
+        raise refuse('State MN M1', 'n/a', "Minnesota M1: Schedule M1NR is for part-year residents and nonresidents only.", "Minnesota M1: Schedule M1NR is for part-year residents and nonresidents only.")
     if claimed_as_dependent and dependent_earned_income is None:
-        raise ValueError("Minnesota M1: a person claimed as a dependent needs the earned income for the standard deduction.")
+        raise refuse('State MN M1', 'n/a', "Minnesota M1: a person claimed as a dependent needs the earned income for the standard deduction.", "Minnesota M1: a person claimed as a dependent needs the earned income for the standard deduction.")
     if claimed_as_dependent and (dependents or child_credits or renter):
-        raise ValueError("Minnesota M1: a person claimed as a dependent has no exemptions, child credits or renter's credit.")
+        raise refuse('State MN M1', 'n/a', "Minnesota M1: a person claimed as a dependent has no exemptions, child credits or renter's credit.", "Minnesota M1: a person claimed as a dependent has no exemptions, child credits or renter's credit.")
     a = lambda label, v: amount("Minnesota M1", label, v)
     itemized = a("line 4", itemized_deductions) if itemized_deductions is not None else None
     l, extra, agi = {"1": signed(federal_agi)}, {}, str(signed(federal_agi))
     if m1sa:
         if itemized is not None:
-            raise ValueError("Minnesota M1 line 4 is computed; clear the typed amount.")
+            raise refuse('State MN M1', '4', "Minnesota M1 line 4 is computed; clear the typed amount.", "Minnesota M1 line 4 is computed; clear the typed amount.")
         extra["schedule_m1sa"] = mn.schedule_m1sa(m1sa, filing_status=filing_status, federal_agi=agi)
         itemized = extra["schedule_m1sa"]["27"]
     if spouse_itemizes and filing_status == "mfs" and itemized is None:
-        raise ValueError("Minnesota M1 no standard deduction when the separate-filing spouse itemizes.")
+        raise refuse('State MN M1', 'n/a', "Minnesota M1 no standard deduction when the separate-filing spouse itemizes.", "Minnesota M1 no standard deduction when the separate-filing spouse itemizes.")
     unknown = sorted(set(federal or {}) - set(FEDERAL))
     if unknown:
-        raise ValueError(f"Minnesota M1 has no federal box {unknown[0]}.")
+        raise refuse('State MN M1', 'n/a', f"Minnesota M1 has no federal box {unknown[0]}.", f"Minnesota M1 has no federal box {unknown[0]}.")
     l.update({"box_" + k: a("box " + k, v.get("amount") or "0") for k, v in (federal or {}).items()})
     added = taken = None
     if m1m or social_security or a("contributions", charitable_contributions):
@@ -172,25 +173,25 @@ def compute_m1(*, filing_status, federal_agi, additions="0", itemized_deductions
     l["13"], ratio, full_ratio = l["12"], None, None
     if m1nr:
         if minnesota_gross_income is None:
-            raise ValueError("Minnesota Schedule M1NR needs the Minnesota gross income ($14,950 filing requirement).")
+            raise refuse('State MN M1', 'n/a', "Minnesota Schedule M1NR needs the Minnesota gross income ($14,950 filing requirement).", "Minnesota Schedule M1NR needs the Minnesota gross income ($14,950 filing requirement).")
         nr = extra["schedule_m1nr"] = mn.schedule_m1nr(m1nr, minnesota_gross_income=minnesota_gross_income)
         full_ratio, ratio = nr.pop("ratio_full"), nr["30"]
         l["13a"], l["13b"], nr["31"] = nr["28"], nr["29"], l["12"]
         l["13"] = nr["32"] = whole(ratio * l["12"])
     if full_year_nonresident and (child_credits or renter or other_states):
-        raise ValueError("Minnesota M1: the child, renter's and other-state credits are not for full-year nonresidents.")
+        raise refuse('State MN M1', 'n/a', "Minnesota M1: the child, renter's and other-state credits are not for full-year nonresidents.", "Minnesota M1: the child, renter's and other-state credits are not for full-year nonresidents.")
     c = None
     if m1c or marriage or long_term_care or military_credit_people or other_states:
         wed = care = ZERO
         if marriage:
             if filing_status != "mfj":
-                raise ValueError("Minnesota Schedule M1MA is only for a joint return.")
+                raise refuse('State MN M1', 'n/a', "Minnesota Schedule M1MA is only for a joint return.", "Minnesota Schedule M1MA is only for a joint return.")
             extra["schedule_m1ma"], wed = mn.schedule_m1ma(marriage, taxable_income=l["9"], tax_line_10=l["10"], ratio=ratio)
         if long_term_care:
             extra["schedule_m1lti"], care = mn.schedule_m1lti(
                 long_term_care, ratio=ratio, medical_deduction=str(extra["schedule_m1sa"]["4"]) if m1sa else "0")
         if military_credit_people and m1m and m1m.get("25", {}).get("amount", "0") not in ("", "0"):
-            raise ValueError("Minnesota Schedule M1C line 4 is not allowed with the military pension subtraction.")
+            raise refuse('State MN M1', '4', "Minnesota Schedule M1C line 4 is not allowed with the military pension subtraction.", "Minnesota Schedule M1C line 4 is not allowed with the military pension subtraction.")
         c = mn.schedule_m1c(m1c, marriage=wed, long_term_care=care, military=mn.military_credit(military_credit_people, agi, ratio))
         before, total = c["1"] + c["2"] + sum((c[str(k)] for k in range(4, 10)), ZERO), ZERO
         m = extra.get("schedule_m1m") or {"1": ZERO, "2": ZERO, "14": ZERO}
@@ -198,7 +199,7 @@ def compute_m1(*, filing_status, federal_agi, additions="0", itemized_deductions
         if m1nr:
             base = nr["22_B"] + nr["24_B"] + nr["28"] - sum((nr[f"{k}_B"] for k in range(10, 15)), ZERO)
         if len(other_states) > 3:
-            raise ValueError("Minnesota M1 takes up to three Schedules M1CR.")
+            raise refuse('State MN M1', 'n/a', "Minnesota M1 takes up to three Schedules M1CR.", "Minnesota M1 takes up to three Schedules M1CR.")
         for i, row in enumerate(other_states, 1):
             extra[f"schedule_m1cr_{i}"], credit = mn.schedule_m1cr(
                 **{"state": "", **row}, base=base, tax_after_credits=l["13"] - before, line_4a=l["13"], line_4b=before, part_year=bool(m1nr))
@@ -236,7 +237,7 @@ def compute_m1(*, filing_status, federal_agi, additions="0", itemized_deductions
     net = l["23"] - l["19"] - l["27"]
     l["24"], l["26"], l["30"] = max(ZERO, net), max(ZERO, -net), a("line 30", apply_to_estimates)
     if l["30"] > l["24"]:
-        raise ValueError("Minnesota M1 line 30 cannot exceed the line 24 refund.")
+        raise refuse('State MN M1', '30', "Minnesota M1 line 30 cannot exceed the line 24 refund.", "Minnesota M1 line 30 cannot exceed the line 24 refund.")
     if l["30"]:
         l["29"] = l["24"] - l["30"]
     l.update(extra)

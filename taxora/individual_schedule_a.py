@@ -15,6 +15,7 @@ from decimal import Decimal
 
 from .individual_payroll import WorkpaperError,cents,usd,rate,digest,ident,reviewed,shape,rows, guided
 from .individual_deductions import calculate as deductions
+from . import provisional_2026
 
 VERSION="2025.US.Schedule-A.reviewed.1"
 SOURCES={"form":"https://www.irs.gov/pub/irs-prior/f1040sa--2025.pdf",
@@ -39,19 +40,13 @@ EXPENSE=("item_id","source_document_id","category","eligible_paid","reimbursemen
 LOAN=("loan_id","source_document_id","debt_category","average_balance",*MONEY_FIELDS,"reviewed")
 VINTAGE=("carry_id","origin_year","amount","source_document_id","reviewed")
 
-SCHEDULE_A_2026_REFUSAL=("2026 Schedule A is not built. Form 1040 Schedule A (f1040sa) and its instructions "
-    "(i1040sca) are not pinned for 2026: data/irs-2026-pdf-sha256.json lists f1040sa--2026.pdf as a 2025 revision "
-    "(checked 2026-12-19). Unblock: when irs.gov posts 2026 revisions, run scripts/acquire_2026_references.py, pin "
-    "the verified hashes in data/irs-2026-pdf-sha256.json, then add a 2026 build with hand-checked tests. Do not "
-    "use 2025 Schedule A rules for 2026. See YEAR_2026_STATUS.md.")
+# The old name stays importable. 2026 now uses the 2025 Schedule A as a provisional placeholder
+# (owner direction 2026-12-25); every 2026 result is marked unverified and change-later.
+SCHEDULE_A_2026_REFUSAL=provisional_2026.warning("f1040sa")
 
 def refuse_unpinned_year(*records):
-    """Fail closed: no 2026 Schedule A calculation until its form and instructions are pinned."""
-    for r in records:
-        if isinstance(r,dict) and r.get("tax_year")==2026:
-            raise guided("Schedule A (Form 1040)", "Tax year",
-                SCHEDULE_A_2026_REFUSAL,
-                "Use a tax year other than 2026 for this workpaper until the 2026 Schedule A is built.")
+    """2026 uses 2025 Schedule A rules as a provisional placeholder; nothing is refused here now."""
+    return None
 
 def need(ok,message):
     if not ok: raise guided("Schedule A (Form 1040)", "Reviewed input",
@@ -61,23 +56,27 @@ def need(ok,message):
 def money_map(v):
     return {k:usd(n) for k,n in v.items()}
 
-def receipt(r,fields,schema,year,pin,review_key):
+def receipt(r,fields,schema,year,pin,review_key,accept_year=None):
     shape(r,fields)
-    need(r["schema"]==schema and type(r["tax_year"]) is int and r["tax_year"]==year,
+    want=year if accept_year is None else accept_year
+    need(r["schema"]==schema and type(r["tax_year"]) is int and r["tax_year"]==want,
          "Unsupported year or reviewed source schema.")
     need(type(pin) is str and digest(r)==pin,"Reviewed source digest mismatch.")
     for k in ("client_id","revision_id"):ident(r[k])
     need(type(r["filing_status"]) is str and r["filing_status"] in STATUSES,"Unsupported filing status.")
     reviewed(r[review_key])
 
-def salt_limit(status,magi):
-    # IRS Schedule A SALT worksheet computes reduction from $40k and
+def salt_limit(status,magi,year=2025):
+    # IRS Schedule A SALT worksheet computes reduction from the full cap and
     # applies the one-half factor for MFS at the end, not at the start.
     separate=status=="mfs"
-    threshold=25_000_000 if separate else 50_000_000
+    # IRC 164(b)(7)(A)-(B), amounts in cents.
+    need(year in (2025,2026),"SALT phaseout requires 2025 or 2026.")
+    cap,threshold=(4_040_000,50_500_000) if year==2026 else (4_000_000,50_000_000)
+    if separate: threshold//=2
     excess=max(0,magi-threshold)
     reduction=rate(excess,30,100)
-    before_split=max(1_000_000,4_000_000-reduction)
+    before_split=max(1_000_000,cap-reduction)
     limit=rate(before_split,1,2) if separate else before_split
     return limit,{"threshold":usd(threshold),"excess_magi":usd(excess),
         "phaseout_before_mfs_split":usd(reduction),"limit_before_mfs_split":usd(before_split),
@@ -180,17 +179,21 @@ def calculate(current,prior,trusted,*,casualty_loss=None):
     Alternative actual/table sales-tax totals are reviewed options; table
     value includes its reviewed specified purchases. Never add alternatives.
     """
-    refuse_unpinned_year(current,prior)
     shape(trusted,("current","prior"))
-    year=2024 if type(current) is dict and current.get("tax_year")==2024 else 2025
-    receipt(current,CURRENT,"taxora/reviewed-schedule-a/1",year,trusted["current"],"scope_reviewed")
-    receipt(prior,PRIOR,"taxora/reviewed-charity-opening/1",year-1,trusted["prior"],"reviewed")
+    declared=current.get("tax_year") if type(current) is dict else None
+    provisional=declared==2026
+    year=2024 if declared==2024 else 2025
+    receipt(current,CURRENT,"taxora/reviewed-schedule-a/1",year,trusted["current"],"scope_reviewed",
+            accept_year=2026 if provisional else None)
+    receipt(prior,PRIOR,"taxora/reviewed-charity-opening/1",year-1,trusted["prior"],"reviewed",
+            accept_year=2025 if provisional else None)
     need(current["client_id"]==prior["client_id"] and current["filing_status"]==prior["filing_status"]
         and ident(current["prior_revision_id"])==prior["revision_id"],"Charity opening identity or revision mismatch.")
     casualty=0
     if casualty_loss is not None:
-        need(type(casualty_loss) is dict and casualty_loss.get("tax_year",2025)==year,
-             f"Casualty loss input must be a {year} Form 4684 Section B result.")
+        expected_casualty=2026 if provisional else year
+        need(type(casualty_loss) is dict and casualty_loss.get("tax_year",2025)==expected_casualty,
+             f"Casualty loss input must be a {expected_casualty} Form 4684 Section B result.")
         need(type(casualty_loss) is dict and "to_schedule_a_line_16" in casualty_loss,
              "Casualty loss input must be the Form 4684 Section B Part II result.")
         raw=casualty_loss["to_schedule_a_line_16"]
@@ -232,7 +235,7 @@ def calculate(current,prior,trusted,*,casualty_loss=None):
     need(sum(1 for x in trace if x["category"]=="investment_interest_allowed")<=1,
          "Use one reviewed total allowed investment-interest amount.")
     mortgage,payments,average,mortgage_trace=mortgage_calculation(current["mortgages"],status)
-    c11,c13,carryin,charity=charity_calculation(amounts["cash_charity60"],prior["cash60_vintages"],agi,itemize,year)
+    c11,c13,carryin,charity=charity_calculation(amounts["cash_charity60"],prior["cash60_vintages"],agi,itemize,declared)
     ctrl=current["controls"];shape(ctrl,("source_document_id","totals","reviewed"));reviewed(ctrl["reviewed"])
     control_id=ident(ctrl["source_document_id"])
     need(control_id not in {d for d,c in pairs} and control_id not in {r["source_document_id"] for r in current["mortgages"]}
@@ -247,7 +250,7 @@ def calculate(current,prior,trusted,*,casualty_loss=None):
         limit=500_000 if status=="mfs" else 1_000_000
         salt={"effective_limit":usd(limit)}
     else:
-        limit,salt=salt_limit(status,magi)
+        limit,salt=salt_limit(status,magi,declared)
         salt={"line2_agi":usd(agi),"line3e_exclusions":usd(magi-agi),"line4":usd(magi),**salt}
     floor=rate(agi,75,1000)
     l={"1":amounts["medical"],"2":agi,"3":floor,"4":max(0,amounts["medical"]-floor),
@@ -256,7 +259,28 @@ def calculate(current,prior,trusted,*,casualty_loss=None):
     l.update(mortgage);l["9"]=amounts["investment_interest_allowed"];l["10"]=l["8e"]+l["9"]
     l.update({"11":c11,"12":0,"13":c13,"14":c11+c13,"15":0,"16":casualty})
     l["17"]=sum(l[k] for k in ("4","7","10","14","15","16"))
-    return {"schema":"taxora/schedule-a-workpaper/1","version":VERSION if year==2025 else VERSION_2024,"tax_year":year,
+    if provisional:
+        # Ordinary 60% cash gifts only. Carry-in is on draft line 14.
+        gross = c11 + c13
+        floor_amount = rate(max(0,agi),5,1000)
+        denied = min(gross, floor_amount)
+        l.pop("13")
+        l["14"] = c13
+        l["15"] = gross - denied
+        l["16"] = 0
+        l["17d"] = l["17z"] = casualty
+        l["17"] = sum(l[k] for k in ("4","7","10","15","16","17z"))
+        charity.update(floor=usd(floor_amount), floor_disallowed=usd(denied),
+                       deductible_after_floor=usd(l["15"]))
+        # 170(d)(1)(C) adds the disallowed portion to the excess only
+        # if this contribution year already has excess to carry forward.
+        if cents(charity["current_excess"]) > 0:
+            new = charity["next_year_if_itemized_unreviewed"][-1]
+            new["amount"] = usd(cents(new["amount"]) + denied)
+            charity["floor_added_to_current_excess"] = usd(denied)
+        else:
+            charity["floor_added_to_current_excess"] = "0.00"
+    out={"schema":"taxora/schedule-a-workpaper/1","version":VERSION if year==2025 else VERSION_2024,"tax_year":year,
         "client_id":current["client_id"],"revision_id":current["revision_id"],"filing_status":status,
         "agi":usd(agi),"magi":usd(magi),"input_digests":dict(trusted),"sources":dict(SOURCES if year==2025 else SOURCES_2024),
         "line_candidates":money_map(l),"sales_tax_election":election!="state_income",
@@ -267,6 +291,26 @@ def calculate(current,prior,trusted,*,casualty_loss=None):
         "return_line_candidate_if_itemized":usd(l["17"]),
         "diagnostics":[{"code":"SCHEDULE_A.PARTIAL","severity":"error","message":"Reviewed Schedule A arithmetic only; classification and filing require review."}],
         "can_finalize":False,"can_file":False,"can_efile":False}
+    if provisional:
+        out=provisional_2026.mark(out,"f1040sa")
+        out["tax_year"]=2026
+        # "17" is the legacy subtotal key. The 1040 composer resolves
+        # the final draft line 18 after both Schedule 1-A and QBI.
+        from taxora.deductions_2026 import itemized_limit
+        limit_work = itemized_limit(status, agi, l["17"], 0, 0)
+        out["before_section_68"] = usd(l["17"])
+        out["needs_return_limit"] = bool(cents(limit_work["base"]))
+        if out["needs_return_limit"]:
+            out["return_line_candidate_if_itemized"] = None
+        else:
+            out["line_candidates"]["18"] = usd(l["17"])
+        out["salt"]["limit_tax_year"]=2026
+        out["sources"]["salt_limit"]="26 USC 164(b)(7)"
+        out["rules_tax_year"]=2025
+        out["version"]=VERSION+"-provisional-2026"
+        out["diagnostics"]=out["diagnostics"]+[{"code":"PROVISIONAL_2026","severity":"review",
+            "message":provisional_2026.warning("f1040sa")}]
+    return out
 
 def calculate_with_deductions(current,prior,deduction_request,trusted,*,casualty_loss=None):
     """Bind Schedule A to the existing standard/Schedule 1-A workpaper.
@@ -288,8 +332,13 @@ def calculate_with_deductions(current,prior,deduction_request,trusted,*,casualty
          "Entered itemized amount differs from computed Schedule A.")
     need(not std["mfs_spouse_itemizes"] or selected,"Separate filer whose spouse itemizes cannot elect standard deduction.")
     a["line18_election_candidate"]=selected and cents(a["line_candidates"]["17"])<cents(d["standard"]["standard_allowed"])
-    return {"schema":"taxora/itemized-and-standard-workpaper/1","tax_year":a["tax_year"],
+    result={"schema":"taxora/itemized-and-standard-workpaper/1","tax_year":a["tax_year"],
         "client_id":a["client_id"],"revision_id":a["revision_id"],"input_digests":dict(trusted),
         "schedule_a":a,"deductions":d,"return_line_candidates":d["return_line_candidates"],
         "income_before_qbi_unfloored":d["income_before_qbi_unfloored"],
         "can_finalize":False,"can_file":False,"can_efile":False}
+    if a.get("provisional_2026"):
+        if selected and a.get("needs_return_limit"):
+            need(False, "Use the 2026 Form 1040 composer to reconcile section 68 with QBI and Schedule 1-A.")
+        return provisional_2026.mark(result,"f1040sa")
+    return result

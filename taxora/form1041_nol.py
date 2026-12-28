@@ -20,6 +20,7 @@ from __future__ import annotations
 from decimal import ROUND_HALF_UP, Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0")
 CAPITAL_LOSS_LIMIT = Decimal("3000")  # Form 172 line 19 for estates and trusts (Form 1041 rule)
@@ -31,7 +32,7 @@ def _pos(label, value):
         return ZERO
     amount = money(str(value))
     if amount < 0:
-        raise ValueError(f"Form 172 line {label} is entered as a positive number and can't be negative.")
+        raise refuse('Form 1041', 'see message', f"Form 172 line {label} is entered as a positive number and can't be negative.", f"Form 172 line {label} is entered as a positive number and can't be negative.")
     return amount
 
 
@@ -118,9 +119,9 @@ def form172_part2_estate_trust(*, nol, columns=()):
     """
     carried = money(str(nol))
     if carried < 0:
-        raise ValueError("Form 172 Part II line 1 is entered as a positive number and can't be negative.")
+        raise refuse('Form 1041', '1', "Form 172 Part II line 1 is entered as a positive number and can't be negative.", "Form 172 Part II line 1 is entered as a positive number and can't be negative.")
     if len(columns) > 2:
-        raise ValueError("Form 172 Part II has two carryback columns (second and first preceding year).")
+        raise refuse('Form 1041', 'n/a', "Form 172 Part II has two carryback columns (second and first preceding year).", "Form 172 Part II has two carryback columns (second and first preceding year).")
     out = []
     for col in columns:
         l2 = _signed("2 taxable income", col.get("taxable_income")) + _pos("2 charitable", col.get("charitable_deduction"))

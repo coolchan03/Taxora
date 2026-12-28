@@ -28,6 +28,7 @@ from .form1065_schedule_k_print import CHECKBOXES, render_analysis
 from .form8825 import render_text as render_form8825
 from .form1065_schedule_d import render_text as render_schedule_d
 from .form1065_schedule_print import render_schedule_l, render_schedule_m1, render_schedule_m2
+from .diagnostics import refuse
 
 
 def assemble(*, header, page1, schedule_b, k1s, schedule_k=None, net_income_analysis=None,
@@ -35,17 +36,17 @@ def assemble(*, header, page1, schedule_b, k1s, schedule_k=None, net_income_anal
              schedule_b2=None, form8825=None, schedule_d=None, tax_year=2025):
     """Return {"text", "complete", "open_parts"} for the return set."""
     if type(tax_year) is not int or tax_year not in (2024, 2025):
-        raise ValueError("Form 1065 return set assembly supports tax years 2024 and 2025.")
+        raise refuse('Form 1065', 'n/a', "Form 1065 return set assembly supports tax years 2024 and 2025.", "Form 1065 return set assembly supports tax years 2024 and 2025.")
     if type(header) is not dict or "items" not in header:
-        raise ValueError("The return set needs the page 1 header model.")
+        raise refuse('Form 1065', 'n/a', "The return set needs the page 1 header model.", "The return set needs the page 1 header model.")
     if not isinstance(page1, PrintSet):
-        raise ValueError("The return set needs the page 1 print model.")
+        raise refuse('Form 1065', 'n/a', "The return set needs the page 1 print model.", "The return set needs the page 1 print model.")
     if type(schedule_b) is not dict or "answers" not in schedule_b:
-        raise ValueError("The return set needs the Schedule B model.")
+        raise refuse('Form 1065', 'n/a', "The return set needs the Schedule B model.", "The return set needs the Schedule B model.")
     if type(k1s) is not dict or any(not isinstance(v, PrintSet) for v in k1s.values()):
-        raise ValueError("Give one Schedule K-1 print model per partner.")
+        raise refuse('Form 1065', 'n/a', "Give one Schedule K-1 print model per partner.", "Give one Schedule K-1 print model per partner.")
     if len(k1s) != header["items"]["I"] or set(k1s) != set(header["partners"]):
-        raise ValueError("Attach one Schedule K-1 for each partner counted in item I.")
+        raise refuse('Form 1065', 'n/a', "Attach one Schedule K-1 for each partner counted in item I.", "Attach one Schedule K-1 for each partner counted in item I.")
     small = schedule_b["answers"]["4"]
     parts = {"Schedule L": schedule_l, "Schedule M-1": schedule_m1, "Schedule M-2": schedule_m2}
     open_parts = []
@@ -55,28 +56,28 @@ def assemble(*, header, page1, schedule_b, k1s, schedule_k=None, net_income_anal
         open_parts.append("Analysis of Net Income (Loss) per Return")
     if schedule_m1 is not None and net_income_analysis is not None:
         if schedule_m1["lines"]["9"] != net_income_analysis["line1"]:
-            raise ValueError("Schedule M-1 line 9 must equal Analysis of Net Income (Loss) per Return line 1.")
+            raise refuse('Form 1065', '9', "Schedule M-1 line 9 must equal Analysis of Net Income (Loss) per Return line 1.", "Schedule M-1 line 9 must equal Analysis of Net Income (Loss) per Return line 1.")
     b1_needed = schedule_b["answers"]["2a"] or schedule_b["answers"]["2b"]
     if schedule_b1 is not None:
         if not b1_needed:
-            raise ValueError("Schedule B-1 is attached only after a Yes to Schedule B question 2a or 2b.")
+            raise refuse('Form 1065', 'n/a', "Schedule B-1 is attached only after a Yes to Schedule B question 2a or 2b.", "Schedule B-1 is attached only after a Yes to Schedule B question 2a or 2b.")
         if bool(schedule_b1["part_i"]) != schedule_b["answers"]["2a"] or \
                 bool(schedule_b1["part_ii"]) != schedule_b["answers"]["2b"]:
-            raise ValueError("Schedule B-1 does not match Schedule B questions 2a and 2b.")
+            raise refuse('Form 1065', 'n/a', "Schedule B-1 does not match Schedule B questions 2a and 2b.", "Schedule B-1 does not match Schedule B questions 2a and 2b.")
     elif b1_needed:
         open_parts.append("Schedule B-1 (Information on Partners Owning 50% or More of the Partnership)")
     if schedule_b2 is not None:
         if not schedule_b["answers"]["33"]:
-            raise ValueError("Schedule B-2 is attached only after a Yes to Schedule B question 33.")
+            raise refuse('Form 1065', 'n/a', "Schedule B-2 is attached only after a Yes to Schedule B question 33.", "Schedule B-2 is attached only after a Yes to Schedule B question 33.")
         if schedule_b2["part_iii"]["1"] != header["items"]["I"]:
-            raise ValueError("Schedule B-2 Part III line 1 must equal the number of Schedules K-1 in item I.")
+            raise refuse('Form 1065', '1', "Schedule B-2 Part III line 1 must equal the number of Schedules K-1 in item I.", "Schedule B-2 Part III line 1 must equal the number of Schedules K-1 in item I.")
     elif schedule_b["answers"]["33"]:
         open_parts.append("Schedule B-2 (Election Out of the Centralized Partnership Audit Regime)")
     if form8825 is not None:
         if form8825.get("schedule_k_form") != "Form 1065":
-            raise ValueError("Attach the partnership's Form 8825, not an S corporation's.")
+            raise refuse('Form 1065', 'n/a', "Attach the partnership's Form 8825, not an S corporation's.", "Attach the partnership's Form 8825, not an S corporation's.")
         if schedule_k is not None and schedule_k["values"]["2"] != Decimal(form8825["summary"]["23"]):
-            raise ValueError("Schedule K line 2 must equal Form 8825 line 23.")
+            raise refuse('Form 1065', '2', "Schedule K line 2 must equal Form 8825 line 23.", "Schedule K line 2 must equal Form 8825 line 23.")
     elif schedule_k is not None and schedule_k["values"]["2"] not in (None, Decimal("0.00")):
         open_parts.append("Form 8825 (Rental Real Estate Income and Expenses)")
     if schedule_d is not None:
@@ -84,7 +85,7 @@ def assemble(*, header, page1, schedule_b, k1s, schedule_k=None, net_income_anal
             for line in ("8", "9a"):
                 if line in schedule_d["schedule_k"] and \
                         schedule_k["values"][line] != Decimal(schedule_d["schedule_k"][line]):
-                    raise ValueError(f"Schedule K line {line} must equal the Schedule D (Form 1065) net routed to it.")
+                    raise refuse('Form 1065', 'see message', f"Schedule K line {line} must equal the Schedule D (Form 1065) net routed to it.", f"Schedule K line {line} must equal the Schedule D (Form 1065) net routed to it.")
     elif schedule_k is not None and any(schedule_k["values"][line] not in (None, Decimal("0.00"))
                                         for line in ("8", "9a")):
         open_parts.append("Schedule D (Form 1065) (Capital Gains and Losses)")

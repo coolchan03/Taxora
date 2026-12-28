@@ -16,6 +16,7 @@ from decimal import Decimal
 
 from taxora.individual_regular_tax import ordinary_tax
 from taxora.money import CENT, money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 FRAC = Decimal("0.000001")
@@ -25,7 +26,7 @@ STATUSES = ("single", "mfj", "mfs", "hoh", "qss")
 def _a(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Form 8615 {label} cannot be negative.")
+        raise refuse('Form 8615', 'n/a', f"Form 8615 {label} cannot be negative.", f"Form 8615 {label} cannot be negative.")
     return m
 
 
@@ -38,16 +39,16 @@ def kiddie_tax(*, unearned_income, child_taxable_income, parent_taxable_income, 
                parent_tax_line10, parent_status, child_status, child_itemized=False, worksheet_route=False,
                form_2555=False, reviewed):
     if reviewed is not True:
-        raise ValueError("Form 8615 requires an explicitly reviewed input set.")
+        raise refuse('Form 8615', 'n/a', "Form 8615 requires an explicitly reviewed input set.", "Form 8615 requires an explicitly reviewed input set.")
     if child_itemized:
-        raise ValueError("Form 8615 line 2 for a child who itemized is not built.")
+        raise refuse('Form 8615', '2', "Form 8615 line 2 for a child who itemized is not built.", "Form 8615 line 2 for a child who itemized is not built.")
     if worksheet_route:
-        raise ValueError("Form 8615 'check here' routes (QDCGT, Schedule D Tax Worksheet, Schedule J) are not built.")
+        raise refuse('Form 8615', 'n/a', "Form 8615 'check here' routes (QDCGT, Schedule D Tax Worksheet, Schedule J) are not built.", "Form 8615 'check here' routes (QDCGT, Schedule D Tax Worksheet, Schedule J) are not built.")
     if form_2555:
-        raise ValueError("Form 8615 Form 2555 rules are not built.")
+        raise refuse('Form 8615', 'n/a', "Form 8615 Form 2555 rules are not built.", "Form 8615 Form 2555 rules are not built.")
     for s in (parent_status, child_status):
         if s not in STATUSES:
-            raise ValueError("Form 8615 filing status must be single, mfj, mfs, hoh or qss.")
+            raise refuse('Form 8615', 'n/a', "Form 8615 filing status must be single, mfj, mfs, hoh or qss.", "Form 8615 filing status must be single, mfj, mfs, hoh or qss.")
     l1 = _a("line 1", unearned_income)
     l2 = Decimal("2700.00")
     l3 = l1 - l2

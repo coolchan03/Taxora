@@ -21,6 +21,7 @@ from taxora._state_lines import count
 from taxora.entry_state_tables import record
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ZERO = Decimal(0)
 EXEMPTION = 5150
@@ -49,7 +50,7 @@ def _w(v):
 def _a(label, v):
     m = _w(money(v))
     if m < 0:
-        raise ValueError(f"Maine 1040ME {label} cannot be negative.")
+        raise refuse('State ME 1040Me', 'n/a', f"Maine 1040ME {label} cannot be negative.", f"Maine 1040ME {label} cannot be negative.")
     return m
 
 
@@ -64,7 +65,7 @@ def tax_on_income(filing_status, taxable_income):
     """Line 20 tax from the table (under $52,000) or the rate schedule."""
     require_state_package("ME")
     if filing_status not in STATUSES:
-        raise ValueError("Maine 1040ME filing status must be one of " + ", ".join(STATUSES) + ".")
+        raise refuse('State ME 1040Me', 'n/a', "Maine 1040ME filing status must be one of " + ", ".join(STATUSES) + ".", "Maine 1040ME filing status must be one of " + ", ".join(STATUSES) + ".")
     x = _a("taxable income", taxable_income)
     if x < 52000:
         if x < 50:
@@ -106,21 +107,21 @@ def compute_1040me(*, filing_status, federal_agi, exemptions, residency="residen
                    reviewed=False):
     require_state_package("ME")
     if not reviewed:
-        raise ValueError("Maine 1040ME input must be reviewed.")
+        raise refuse('State ME 1040Me', 'n/a', "Maine 1040ME input must be reviewed.", "Maine 1040ME input must be reviewed.")
     if residency not in RESIDENCY:
-        raise ValueError("Maine 1040ME residency must be one of " + ", ".join(RESIDENCY) + ".")
+        raise refuse('State ME 1040Me', 'n/a', "Maine 1040ME residency must be one of " + ", ".join(RESIDENCY) + ".", "Maine 1040ME residency must be one of " + ", ".join(RESIDENCY) + ".")
     if (residency == "resident") == bool(schedule_nr):
-        raise ValueError("Maine 1040ME: part-year, nonresident and safe harbor filers, and only they, complete Schedule NR.")
+        raise refuse('State ME 1040Me', 'n/a', "Maine 1040ME: part-year, nonresident and safe harbor filers, and only they, complete Schedule NR.", "Maine 1040ME: part-year, nonresident and safe harbor filers, and only they, complete Schedule NR.")
     if residency != "resident" and (other_jurisdictions or sales_tax_fairness or adult_care or dependents):
-        raise ValueError("Maine 1040ME: the other-jurisdiction, adult care, dependent exemption and sales tax fairness schedules are figured here for full-year residents only.")
+        raise refuse('State ME 1040Me', 'n/a', "Maine 1040ME: the other-jurisdiction, adult care, dependent exemption and sales tax fairness schedules are figured here for full-year residents only.", "Maine 1040ME: the other-jurisdiction, adult care, dependent exemption and sales tax fairness schedules are figured here for full-year residents only.")
     if amended:
-        raise ValueError("Maine 1040ME amended returns are not supported.")
+        raise refuse('State ME 1040Me', 'n/a', "Maine 1040ME amended returns are not supported.", "Maine 1040ME amended returns are not supported.")
     if claimed_as_dependent:
-        raise ValueError("Maine 1040ME filers who can be claimed as a dependent are not supported.")
+        raise refuse('State ME 1040Me', 'n/a', "Maine 1040ME filers who can be claimed as a dependent are not supported.", "Maine 1040ME filers who can be claimed as a dependent are not supported.")
     if filing_status not in STATUSES:
-        raise ValueError("Maine 1040ME filing status must be one of " + ", ".join(STATUSES) + ".")
+        raise refuse('State ME 1040Me', 'n/a', "Maine 1040ME filing status must be one of " + ", ".join(STATUSES) + ".", "Maine 1040ME filing status must be one of " + ", ".join(STATUSES) + ".")
     if use_tax is None:
-        raise ValueError("Maine 1040ME line 30 use tax must be entered (enter 0 when none is owed).")
+        raise refuse('State ME 1040Me', '30', "Maine 1040ME line 30 use tax must be entered (enter 0 when none is owed).", "Maine 1040ME line 30 use tax must be entered (enter 0 when none is owed).")
     chart, max_exemptions, ded_phase, ex_phase, _ = STATUSES[filing_status]
     exemptions = count("Maine 1040ME", "line 13 exemptions", exemptions, max_exemptions)
     age_blind_count = count("Maine 1040ME", "age and blind count", age_blind_count, len(chart) - 1)
@@ -128,7 +129,7 @@ def compute_1040me(*, filing_status, federal_agi, exemptions, residency="residen
     nested = {}
     if schedule_1a or schedule_1s or pensions:
         if l["15a"] or l["15b"]:
-            raise ValueError("Maine 1040ME lines 15a and 15b: enter Schedules 1A and 1S or the totals, not both.")
+            raise refuse('State ME 1040Me', '15a', "Maine 1040ME lines 15a and 15b: enter Schedules 1A and 1S or the totals, not both.", "Maine 1040ME lines 15a and 15b: enter Schedules 1A and 1S or the totals, not both.")
         nested["schedule_1"] = one = sch.schedules_1(schedule_1a or dict(), schedule_1s or dict(), pensions)
         l["15a"], l["15b"] = one["A11"], one["S27"]
     l["16"] = l["14"] + l["15a"] - l["15b"]
@@ -157,7 +158,7 @@ def compute_1040me(*, filing_status, federal_agi, exemptions, residency="residen
     l["25c"] += l["A1"] + l["A3"]
     if sales_tax_fairness:
         if l["25e"]:
-            raise ValueError("Maine 1040ME line 25e: enter the schedule or the credit, not both.")
+            raise refuse('State ME 1040Me', '25e', "Maine 1040ME line 25e: enter the schedule or the credit, not both.", "Maine 1040ME line 25e: enter the schedule or the credit, not both.")
         l["25e"] = sch.sales_tax_fairness_credit(filing_status, sales_tax_fairness)
     l["25f"] = sum((l[k] for k in ("25a", "25b", "25c", "25d", "25e")), ZERO)
     l["27"] = l["25f"]
@@ -168,7 +169,7 @@ def compute_1040me(*, filing_status, federal_agi, exemptions, residency="residen
     l["33"] = max(ZERO, l["28"] - other)
     l["34a"] = _a("line 34a", credit_forward)
     if l["34a"] > l["33"]:
-        raise ValueError("Maine 1040ME line 34a cannot exceed the line 33 net overpayment.")
+        raise refuse('State ME 1040Me', '34a', "Maine 1040ME line 34a cannot exceed the line 33 net overpayment.", "Maine 1040ME line 34a cannot exceed the line 33 net overpayment.")
     l["34b"] = l["33"] - l["34a"]
     l["35"] = max(ZERO, l["29"] + other - l["28"])
     l["verification"], l["sources"] = UNVERIFIED, SOURCES

@@ -12,6 +12,7 @@ from taxora._state_business import over, read, reviewed_only, share, times, tota
 from taxora.entry_state_tables import Box, grid, record, rows
 from taxora.release_scope import require_state_package
 from taxora.whole_dollars import ZERO, amount, signed
+from .diagnostics import refuse
 
 _ST = "Montana"
 S = lambda a, z: [str(i) for i in range(a, z + 1)]
@@ -76,19 +77,19 @@ def _factor(entered, boxes, minus=()):
     if not entered:
         return None
     if set(entered) - {k for k, _ in boxes} or any(set(v) - {"everywhere", "montana"} for v in entered.values()):
-        raise ValueError("Montana receipts factor: unknown line or column.")
+        raise refuse('State MT Business', 'n/a', "Montana receipts factor: unknown line or column.", "Montana receipts factor: unknown line or column.")
     out = {}
     for k, _ in boxes:
         for c in ("everywhere", "montana"):
             v = amount(_ST, f"receipts line {k}", str(entered.get(k, {}).get(c) or "0"))
             if (k == "1a" and c == "montana") or (k in dict(_HERE) and c == "everywhere"):
                 if v:
-                    raise ValueError(f"Montana receipts line {k} has no {c} box.")
+                    raise refuse('State MT Business', 'see message', f"Montana receipts line {k} has no {c} box.", f"Montana receipts line {k} has no {c} box.")
                 continue
             out[f"{k}_{c}"] = -v if k in minus else v
     t = {c: sum((v for k, v in out.items() if k.endswith("_" + c)), ZERO) for c in ("everywhere", "montana")}
     if t["montana"] < 0:
-        raise ValueError("Montana receipts cannot come to less than zero.")
+        raise refuse('State MT Business', 'n/a', "Montana receipts cannot come to less than zero.", "Montana receipts cannot come to less than zero.")
     out.update({"total_everywhere": t["everywhere"], "total_montana": t["montana"], "factor": share(_ST, "receipts factor", t["montana"], t["everywhere"], 6) * 100})
     return out
 
@@ -99,7 +100,7 @@ def _losses(entered, first, limit):
     for i, row in enumerate(entered or (), first):
         loss, used = (amount(_ST, "Schedule NOL", str(row.get(k) or "0")) for k in ("loss", "elsewhere"))
         if used > loss:
-            raise ValueError("Montana Schedule NOL: the loss applied to other years cannot be more than the loss.")
+            raise refuse('State MT Business', 'n/a', "Montana Schedule NOL: the loss applied to other years cannot be more than the loss.", "Montana Schedule NOL: the loss applied to other years cannot be more than the loss.")
         now = min(loss - used, left)
         left -= now
         out.update({f"{i}a": -loss, f"{i}b": used, f"{i}c": now, f"{i}cb": now, f"{i}d": -(loss - used - now)})
@@ -109,18 +110,18 @@ def _losses(entered, first, limit):
 def _credits(entered, recapture, limit):
     out, names, columns = {}, [k for k, _ in CREDITS], ("earned", "available", "applied")
     if set(entered or {}) - set(names):
-        raise ValueError("Montana Schedule C: unknown line.")
+        raise refuse('State MT Business', 'n/a', "Montana Schedule C: unknown line.", "Montana Schedule C: unknown line.")
     for k in names:
         v = [amount(_ST, f"Schedule C line {k}", str((entered or {}).get(k, {}).get(c) or "0")) for c in columns]
         if k in _NO_EARNED and v[0]:
-            raise ValueError(f"Montana Schedule C line {k}: that credit is repealed and can only be carried over.")
+            raise refuse('State MT Business', 'see message', f"Montana Schedule C line {k}: that credit is repealed and can only be carried over.", f"Montana Schedule C line {k}: that credit is repealed and can only be carried over.")
         if v[0] > v[1] or v[2] > v[1]:
-            raise ValueError(f"Montana Schedule C line {k}: the credit earned or applied cannot be more than the credit available.")
+            raise refuse('State MT Business', 'see message', f"Montana Schedule C line {k}: the credit earned or applied cannot be more than the credit available.", f"Montana Schedule C line {k}: the credit earned or applied cannot be more than the credit available.")
         out.update({f"{k}_{c}": x for c, x in zip(columns, v) if c != "earned" or k not in _NO_EARNED})
     for c in columns:
         out[f"19_{c}"], out[f"21_{c}"] = sum((out.get(f"{i}_{c}", ZERO) for i in range(1, 19)), ZERO), out[f"20_{c}"]
     if out["19_applied"] > limit:
-        raise ValueError("Montana nonrefundable credits cannot be more than the tax.")
+        raise refuse('State MT Business', 'n/a', "Montana nonrefundable credits cannot be more than the tax.", "Montana nonrefundable credits cannot be more than the tax.")
     out.update(read(_ST, recapture, RECAPTURE))
     out["25"] = total(out, S(22, 24))
     out["26_applied"] = out["19_applied"] + out["21_applied"] - out["25"]
@@ -144,10 +145,10 @@ def compute_mt_cit(*, lines_cit=None, receipts=None, losses=(), oldest_loss_expi
     require_state_package("MT")
     reviewed_only(_ST, "CIT", reviewed)
     if more_corporations:
-        raise ValueError("Montana: a combined return with more than one corporation active in Montana needs Schedule K-Combined, which is not supported.")
+        raise refuse('State MT Business', 'n/a', "Montana: a combined return with more than one corporation active in Montana needs Schedule K-Combined, which is not supported.", "Montana: a combined return with more than one corporation active in Montana needs Schedule K-Combined, which is not supported.")
     out, w = read(_ST, lines_cit, CIT, _CIT_NEG), _deemed(waters_edge_80_20)
     if not waters_edge and (w or out["3e"]):
-        raise ValueError("Montana Schedule WE and line 3e are for corporations with a valid water's edge election.")
+        raise refuse('State MT Business', '3e', "Montana Schedule WE and line 3e are for corporations with a valid water's edge election.", "Montana Schedule WE and line 3e are for corporations with a valid water's edge election.")
     out["2f"] = w.get("10", ZERO)
     if w:
         out["schedule_we"] = w
@@ -158,11 +159,11 @@ def compute_mt_cit(*, lines_cit=None, receipts=None, losses=(), oldest_loss_expi
         out["schedule_k"], out["5_percent"], out["5"] = k, k["factor"], times(out["4"], k["factor"] / 100)
         out["7"] = out["5"] + out["6"]
     elif out["6"]:
-        raise ValueError("Montana line 6: income is allocated only by a multistate corporation; enter Schedule K.")
+        raise refuse('State MT Business', '6', "Montana line 6: income is allocated only by a multistate corporation; enter Schedule K.", "Montana line 6: income is allocated only by a multistate corporation; enter Schedule K.")
     else:
         out["7"] = out["4"]
     if len(losses or ()) > 7 or len(carrybacks or ()) > 3:
-        raise ValueError("Montana Schedule NOL has seven carryforward and three carryback blocks.")
+        raise refuse('State MT Business', 'n/a', "Montana Schedule NOL has seven carryforward and three carryback blocks.", "Montana Schedule NOL has seven carryforward and three carryback blocks.")
     income = max(out["7"], ZERO)
     n = _losses(losses, 5, income)
     n["12"] = sum((v for x, v in n.items() if x.endswith("c")), ZERO)
@@ -178,10 +179,10 @@ def compute_mt_cit(*, lines_cit=None, receipts=None, losses=(), oldest_loss_expi
     gross = amount(_ST, "alternative tax receipts", str(alternative_receipts or "0"))
     if alternative_tax:
         if not 0 < gross <= 100000:
-            raise ValueError("Montana alternative tax: Montana gross receipts must be from $1 to $100,000.")
+            raise refuse('State MT Business', 'n/a', "Montana alternative tax: Montana gross receipts must be from $1 to $100,000.", "Montana alternative tax: Montana gross receipts must be from $1 to $100,000.")
         out["10"] = times(gross, "0.005")
     elif gross:
-        raise ValueError("Montana: mark the alternative tax to use its receipts.")
+        raise refuse('State MT Business', 'n/a', "Montana: mark the alternative tax to use its receipts.", "Montana: mark the alternative tax to use its receipts.")
     else:
         out["10"] = max(times(max(out["9"], ZERO), "0.07" if waters_edge else "0.0675"), Decimal(50))
     out["11"] = out["10"]
@@ -192,7 +193,7 @@ def compute_mt_cit(*, lines_cit=None, receipts=None, losses=(), oldest_loss_expi
     out["13"] = c["26_applied"]
     out["14"] = out["11"] - out["12"] - out["13"]
     if out["15"] > over(ZERO, out["14"]):
-        raise ValueError("Montana line 15 cannot be more than the overpayment.")
+        raise refuse('State MT Business', '15', "Montana line 15 cannot be more than the overpayment.", "Montana line 15 cannot be more than the overpayment.")
     out["16"], out["19"] = out["14"] + out["15"], out["19a"] + out["19b"]
     balance = total(out, S(16, 19))
     out["20a"], out["20b"] = max(balance, ZERO), over(ZERO, balance)
@@ -203,7 +204,7 @@ def _adjustments(tables, factor):
     out = {}
     for n, entered in enumerate(tables, 1):
         if len(entered or ()) > 6:
-            raise ValueError("Montana Adjustments Schedule has six rows in each part.")
+            raise refuse('State MT Business', 'n/a', "Montana Adjustments Schedule has six rows in each part.", "Montana Adjustments Schedule has six rows in each part.")
         sums = dict.fromkeys("abcde", ZERO)
         for i, row in enumerate(entered or (), 1):
             v = {c: amount(_ST, f"adjustments line {n}", str(row.get(c) or "0")) for c in "abcd"}
@@ -211,7 +212,7 @@ def _adjustments(tables, factor):
             code = str(row.get("code") or "").strip().upper()
             out[f"{n}_{i}_code"] = "code:" + code
             if v["e"] and not (code.isascii() and code.isalnum() and len(code) == 2):
-                raise ValueError("Montana Adjustments Schedule: every adjustment needs its two-letter code.")
+                raise refuse('State MT Business', 'n/a', "Montana Adjustments Schedule: every adjustment needs its two-letter code.", "Montana Adjustments Schedule: every adjustment needs its two-letter code.")
             for c in "abcde":
                 out[f"{n}_{i}_{c}"] = v[c]
                 sums[c] += v[c]
@@ -219,14 +220,14 @@ def _adjustments(tables, factor):
     for n, source in (("3", "1"), ("4", "2")):
         expected = times(out[source + "_a"], factor / 100)
         if abs(out[n + "_a"] - expected) > 5:               # one rounding a row at most
-            raise ValueError(f"Montana Adjustments Schedule line {n} column A must be line {source} column A times the receipts factor ({expected}).")
+            raise refuse('State MT Business', 'see message', f"Montana Adjustments Schedule line {n} column A must be line {source} column A times the receipts factor ({expected}).", f"Montana Adjustments Schedule line {n} column A must be line {source} column A times the receipts factor ({expected}).")
     return out
 
 
 def _flow(received, entered, elected):
     f = {}
     if len(received or ()) > 4:
-        raise ValueError("Montana Flow-Through Payments Schedule has four rows.")
+        raise refuse('State MT Business', 'n/a', "Montana Flow-Through Payments Schedule has four rows.", "Montana Flow-Through Payments Schedule has four rows.")
     for i, row in enumerate(received or (), 1):
         f.update({f"{i}_{c}": amount(_ST, "flow-through payments", str(row.get(c) or "0")) for c in "abc"})
     for c in "abc":
@@ -234,7 +235,7 @@ def _flow(received, entered, elected):
     e = {k: str((entered or {}).get(k) or "0") for k, _ in FLOW}
     p = {c: Decimal(e["1" + c]) for c in "abc"}
     if min(p.values()) < 0 or (p["a"] and not elected) or (any(f["5_" + c] for c in "abc") and sum(p.values()) != 100):
-        raise ValueError("Montana flow-through payments: the owners' percentages must add up to 100, with column A only under a pass-through entity tax election.")
+        raise refuse('State MT Business', 'n/a', "Montana flow-through payments: the owners' percentages must add up to 100, with column A only under a pass-through entity tax election.", "Montana flow-through payments: the owners' percentages must add up to 100, with column A only under a pass-through entity tax election.")
     f.update({"r" + k: amount(_ST, f"flow-through line {k}", e[k]) for k in ("3", "6", "10")})
     for c in "abc":
         f["r1_" + c], f["r2_" + c], f["r5_" + c] = p[c], times(f["5_a"], p[c] / 100), times(f["5_b"], p[c] / 100)
@@ -243,7 +244,7 @@ def _flow(received, entered, elected):
     f["r9_b"], f["r9_c"] = (ZERO if p["a"] else times(f["5_c"], p[c] / 100) for c in "bc")
     f["r11_b"], f["r11_c"] = f["r9_b"], f["r9_c"] - f["r10"]
     if min(f["r4_c"], f["r7_c"], f["r11_c"]) < 0:
-        raise ValueError("Montana flow-through payments: the amount passed to owners is more than column C.")
+        raise refuse('State MT Business', 'n/a', "Montana flow-through payments: the amount passed to owners is more than column C.", "Montana flow-through payments: the amount passed to owners is more than column C.")
     for c in "abc":
         f["r12_" + c] = sum((f.get(f"r{n}_{c}", ZERO) for n in (4, 7, 8, 11)), ZERO)
     return f
@@ -267,7 +268,7 @@ def compute_mt_pte(*, lines_pte=None, activity="montana", receipts_pte=None, oth
     require_state_package("MT")
     reviewed_only(_ST, "PTE", reviewed)
     if activity not in ENTRY_CHOICES["activity"] or (activity == "multistate") != bool(receipts_pte):
-        raise ValueError("Montana Form PTE: Schedule I belongs to a multistate entity, and a multistate entity needs it.")
+        raise refuse('State MT Business', 'n/a', "Montana Form PTE: Schedule I belongs to a multistate entity, and a multistate entity needs it.", "Montana Form PTE: Schedule I belongs to a multistate entity, and a multistate entity needs it.")
     out, t = read(_ST, lines_pte, PTE, _PTE_NEG), read(_ST, lines_pte_tax, PTE_TAX)
     out["3"], out["4"] = out["3a"] - out["3b"], out["4a"] + out["4b"]
     out["12"], out["13"] = total(out, S(1, 11)), total(out, ["13" + c for c in "abcde"])
@@ -275,7 +276,7 @@ def compute_mt_pte(*, lines_pte=None, activity="montana", receipts_pte=None, oth
     k, items = _factor(receipts_pte, SCHEDULE_I), [x for x, _ in ITEMS]
     factor = k["factor"] if k else Decimal(100 if activity == "montana" else 0)
     if set(other_income or {}) - set(items) or any(set(v) - {c for c, _ in _ELSEWHERE} for v in (other_income or {}).values()):
-        raise ValueError("Montana Form PTE other income: unknown line or column.")
+        raise refuse('State MT Business', 'n/a', "Montana Form PTE other income: unknown line or column.", "Montana Form PTE other income: unknown line or column.")
     a, m = {}, {}
     federal = {**{x: out[x] for x in items[:12]}, "12": out["13a"], "13": out["13"] - out["13a"]}
     for x in items:
@@ -303,7 +304,7 @@ def compute_mt_pte(*, lines_pte=None, activity="montana", receipts_pte=None, oth
     out["24"], out["25"] = sum(shares, ZERO), sum((times(max(x, ZERO), "0.059") for x in shares), ZERO)
     f = _flow(payments_received, flow_through, bool(ptet_owners))
     if len(composite_owners or ()) > 10:
-        raise ValueError("Montana Schedule IV has ten rows; use the attached statement for more owners.")
+        raise refuse('State MT Business', 'n/a', "Montana Schedule IV has ten rows; use the attached statement for more owners.", "Montana Schedule IV has ten rows; use the attached statement for more owners.")
     q = _composite(composite_owners, out, j, factor) if composite_owners else {"12": ZERO}
     out["26"], out["28"], out["29"], out["34"] = f["r12_a"], q["12"], f["r12_b"], f["r12_c"]
     out["27"] = out["25"] - out["23"] - out["26"]
@@ -314,7 +315,7 @@ def compute_mt_pte(*, lines_pte=None, activity="montana", receipts_pte=None, oth
     out["43"] = total(out, S(40, 42))
     out["44"], out["45"] = max(out["43"], ZERO), over(ZERO, out["43"])
     if out["46"] > out["45"]:
-        raise ValueError("Montana line 46 cannot be more than the overpayment.")
+        raise refuse('State MT Business', '46', "Montana line 46 cannot be more than the overpayment.", "Montana line 46 cannot be more than the overpayment.")
     out["47"] = out["45"] - out["46"]
     if k:
         out["schedule_i"] = k

@@ -16,6 +16,7 @@ from decimal import Decimal
 
 from taxora.release_scope import require_state_package
 from taxora.whole_dollars import ZERO, amount, check_common, count, signed, whole
+from .diagnostics import refuse
 
 STATUSES = ("single", "mfj", "mfs")
 STATE_RATE = Decimal("0.03")
@@ -40,9 +41,9 @@ def county_tax(county, taxable):
     """CT-40 line 3 for one column."""
     require_state_package("IN")
     if type(county) is not int or county not in COUNTY_RATES:
-        raise ValueError("Indiana CT-40 county code must be 01 to 92.")
+        raise refuse('State IN It40', 'n/a', "Indiana CT-40 county code must be 01 to 92.", "Indiana CT-40 county code must be 01 to 92.")
     if county == PERRY:
-        raise ValueError("Indiana CT-40 Perry County (lines 5-6, Kentucky income) is not supported.")
+        raise refuse('State IN It40', '5', "Indiana CT-40 Perry County (lines 5-6, Kentucky income) is not supported.", "Indiana CT-40 Perry County (lines 5-6, Kentucky income) is not supported.")
     t = max(ZERO, signed(taxable))
     return whole(t * Decimal(COUNTY_RATES[county]))
 
@@ -51,7 +52,7 @@ def exemptions(*, filing_status, federal_agi, dependents=0, qualifying_children=
                age_65_boxes=0, adopted_children=0):
     require_state_package("IN")
     if filing_status not in STATUSES:
-        raise ValueError("Indiana IT-40 filing status must be one of " + ", ".join(STATUSES) + ".")
+        raise refuse('State IN It40', 'n/a', "Indiana IT-40 filing status must be one of " + ", ".join(STATUSES) + ".", "Indiana IT-40 filing status must be one of " + ", ".join(STATUSES) + ".")
     people = 2 if filing_status == "mfj" else 1
     deps = count("Indiana Schedule 3", "dependents", dependents)
     kids = count("Indiana Schedule 3", "qualifying children", qualifying_children, deps)
@@ -59,7 +60,7 @@ def exemptions(*, filing_status, federal_agi, dependents=0, qualifying_children=
     low = count("Indiana Schedule 3", "line 5 boxes", age_65_boxes, people)
     adopted = count("Indiana Schedule 3", "adopted children", adopted_children, deps)
     if low and signed(federal_agi) >= (20000 if filing_status == "mfs" else 40000):
-        raise ValueError("Indiana Schedule 3 line 5 is only allowed below the federal AGI limit.")
+        raise refuse('State IN It40', '5', "Indiana Schedule 3 line 5 is only allowed below the federal AGI limit.", "Indiana Schedule 3 line 5 is only allowed below the federal AGI limit.")
     return Decimal(1000 * people + 1000 * deps + 1500 * kids + 1000 * boxes + 500 * low + 3000 * adopted)
 
 
@@ -83,10 +84,10 @@ def compute_it40(*, filing_status, federal_agi, county, spouse_county=None, spou
     spouse_part = ZERO
     if spouse_county is not None or spouse_taxable is not None:
         if filing_status != "mfj" or spouse_county is None or spouse_taxable is None:
-            raise ValueError("Indiana CT-40 column B needs a joint return, the spouse county and the spouse income.")
+            raise refuse('State IN It40', 'n/a', "Indiana CT-40 column B needs a joint return, the spouse county and the spouse income.", "Indiana CT-40 column B needs a joint return, the spouse county and the spouse income.")
         spouse_part = amount("Indiana CT-40", "line 1B", spouse_taxable)
         if spouse_part > taxable:
-            raise ValueError("Indiana CT-40 column B income cannot exceed line 7.")
+            raise refuse('State IN It40', '7', "Indiana CT-40 column B income cannot exceed line 7.", "Indiana CT-40 column B income cannot exceed line 7.")
     l["9"] = county_tax(county, str(taxable - spouse_part))
     if spouse_county is not None:
         l["9"] += county_tax(spouse_county, str(spouse_part))
@@ -99,7 +100,7 @@ def compute_it40(*, filing_status, federal_agi, county, spouse_county=None, spou
     l["16"] = max(ZERO, l["14"] - l["15"])
     l["17"] = amount("Indiana IT-40", "line 17", donations)
     if l["17"] > l["16"]:
-        raise ValueError("Indiana IT-40 line 17 donations cannot exceed line 16.")
+        raise refuse('State IN It40', '17', "Indiana IT-40 line 17 donations cannot exceed line 16.", "Indiana IT-40 line 17 donations cannot exceed line 16.")
     l["18"] = l["16"] - l["17"]
     l["20"] = amount("Indiana IT-40", "line 20", penalty)
     l["21"] = max(ZERO, l["18"] - l["20"])

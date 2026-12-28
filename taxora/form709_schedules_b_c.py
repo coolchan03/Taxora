@@ -18,6 +18,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from taxora.form709_tax import tentative_tax
 from taxora.money import CENT, money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 SPECIFIC_EXEMPTION_FLOOR = Decimal("30000.00")
@@ -26,10 +27,10 @@ BASIC_EXCLUSION_2025 = Decimal("13990000.00")
 
 def _amt(label, value):
     if value is None:
-        raise ValueError(f"Missing Form 709 {label}; enter 0 if none.")
+        raise refuse('Form 709', 'n/a', f"Missing Form 709 {label}; enter 0 if none.", f"Missing Form 709 {label}; enter 0 if none.")
     amount = money(value if isinstance(value, str) else str(value))
     if amount < 0:
-        raise ValueError(f"Form 709 {label} can't be negative.")
+        raise refuse('Form 709', 'n/a', f"Form 709 {label} can't be negative.", f"Form 709 {label} can't be negative.")
     return amount
 
 
@@ -37,7 +38,7 @@ def schedule_b(*, periods, reviewed):
     """periods: list of {"credit": (c), "exemption": (d), "taxable": (e)}; an empty list means
     line 18a was answered No and no prior periods (all lines 0)."""
     if reviewed is not True:
-        raise ValueError("Form 709 Schedule B requires an explicitly reviewed input set.")
+        raise refuse('Form 709', 'n/a', "Form 709 Schedule B requires an explicitly reviewed input set.", "Form 709 Schedule B requires an explicitly reviewed input set.")
     c = sum((_amt("Schedule B column (c)", p.get("credit")) for p in periods), ZERO)
     d = sum((_amt("Schedule B column (d)", p.get("exemption")) for p in periods), ZERO)
     e = sum((_amt("Schedule B column (e)", p.get("taxable")) for p in periods), ZERO)
@@ -48,20 +49,22 @@ def schedule_b(*, periods, reviewed):
 def schedule_c(*, line1, dsue_spouses, restored_exclusion, reviewed):
     """dsue_spouses: list of {"portability": bool, "received": (d), "applied": (e)}."""
     if reviewed is not True:
-        raise ValueError("Form 709 Schedule C requires an explicitly reviewed input set.")
+        raise refuse('Form 709', 'n/a', "Form 709 Schedule C requires an explicitly reviewed input set.", "Form 709 Schedule C requires an explicitly reviewed input set.")
     l1 = _amt("Schedule C line 1", line1)
     if l1 > BASIC_EXCLUSION_2025:
-        raise ValueError("Form 709 Schedule C line 1 can't be more than the 2025 basic exclusion "
+        raise refuse('Form 709', '1', "Form 709 Schedule C line 1 can't be more than the 2025 basic exclusion "
+                         "amount of $13,990,000.", "Form 709 Schedule C line 1 can't be more than the 2025 basic exclusion "
                          "amount of $13,990,000.")
     l2 = ZERO
     for s in dsue_spouses:
         received = _amt("Schedule C column (d)", s.get("received"))
         applied = _amt("Schedule C column (e)", s.get("applied"))
         if s.get("portability") is not True and received > 0:
-            raise ValueError("Form 709 Schedule C: DSUE can't be received without a portability "
+            raise refuse('Form 709', 'n/a', "Form 709 Schedule C: DSUE can't be received without a portability "
+                             "election.", "Form 709 Schedule C: DSUE can't be received without a portability "
                              "election.")
         if applied > received:
-            raise ValueError("Form 709 Schedule C column (e) can't be more than column (d).")
+            raise refuse('Form 709', 'n/a', "Form 709 Schedule C column (e) can't be more than column (d).", "Form 709 Schedule C column (e) can't be more than column (d).")
         l2 += applied
     l3 = _amt("Schedule C line 3 (restored exclusion)", restored_exclusion)
     l4 = l1 + l2 + l3

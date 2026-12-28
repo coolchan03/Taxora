@@ -12,6 +12,7 @@ homes qualify.
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 RATES = {"1": 2500, "2": 5000, "3": 2500, "4": 5000, "5": 500, "6": 1000}
@@ -19,26 +20,26 @@ RATES = {"1": 2500, "2": 5000, "3": 2500, "4": 5000, "5": 500, "6": 1000}
 
 def _count(label, v):
     if isinstance(v, bool) or not isinstance(v, int) or v < 0:
-        raise ValueError(f"Form 8908 {label} must be a non-negative whole number.")
+        raise refuse('Form 8908', 'n/a', f"Form 8908 {label} must be a non-negative whole number.", f"Form 8908 {label} must be a non-negative whole number.")
     return v
 
 
 def energy_efficient_home_credit(*, homes, certified_homes_line_e, answer_a, answer_b, answer_c,
                                  flow_through_credit="0", reviewed=False):
     if not reviewed:
-        raise ValueError("Form 8908 input must be reviewed.")
+        raise refuse('Form 8908', 'n/a', "Form 8908 input must be reviewed.", "Form 8908 input must be reviewed.")
     counts = {k: _count(f"line {k}a", homes.get(k, 0)) for k in RATES}
     unknown = set(homes) - set(RATES)
     if unknown:
-        raise ValueError(f"Form 8908 unknown home lines: {sorted(unknown)}")
+        raise refuse('Form 8908', 'n/a', f"Form 8908 unknown home lines: {sorted(unknown)}", f"Form 8908 unknown home lines: {sorted(unknown)}")
     total_homes = sum(counts.values())
     l7 = money(flow_through_credit if isinstance(flow_through_credit, str) else str(flow_through_credit))
     if l7 < 0:
-        raise ValueError("Form 8908 line 7 cannot be negative.")
+        raise refuse('Form 8908', '7', "Form 8908 line 7 cannot be negative.", "Form 8908 line 7 cannot be negative.")
     if total_homes > 0 and not (answer_a is True and answer_b is True and answer_c is True):
-        raise ValueError("Form 8908: questions A, B and C must all be Yes to claim the credit.")
+        raise refuse('Form 8908', 'n/a', "Form 8908: questions A, B and C must all be Yes to claim the credit.", "Form 8908: questions A, B and C must all be Yes to claim the credit.")
     if _count("line E", certified_homes_line_e) != total_homes:
-        raise ValueError("Form 8908 line E must equal the sum of lines 1a through 6a.")
+        raise refuse('Form 8908', '1a', "Form 8908 line E must equal the sum of lines 1a through 6a.", "Form 8908 line E must equal the sum of lines 1a through 6a.")
     out = {}
     total = ZERO
     for k, rate in RATES.items():

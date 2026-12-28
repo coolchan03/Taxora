@@ -18,6 +18,7 @@ lines 5-6; the line 26 joint-cost allocation (entered as a memo only).
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 LINES = ("1", "2", "3", "4", "5", "6", "7", "8", "9", "10",
@@ -29,10 +30,10 @@ SPLIT = ("B", "C", "D")
 
 def _amt(label, value):
     if value is None:
-        raise ValueError(f"Missing Form 990 Part IX entry: {label}; enter 0.00 if none.")
+        raise refuse('Form 990', 'n/a', f"Missing Form 990 Part IX entry: {label}; enter 0.00 if none.", f"Missing Form 990 Part IX entry: {label}; enter 0.00 if none.")
     amount = money(value if isinstance(value, str) else str(value))
     if amount < 0:
-        raise ValueError(f"Form 990 Part IX {label} can't be negative.")
+        raise refuse('Form 990', 'n/a', f"Form 990 Part IX {label} can't be negative.", f"Form 990 Part IX {label} can't be negative.")
     return amount
 
 
@@ -44,24 +45,23 @@ def part9(*, column_a, split=None, line26_joint_costs="0", reviewed):
     """column_a: {line: total expenses}; split: {"B": {...}, "C": {...}, "D": {...}} for
     501(c)(3) and 501(c)(4) organizations, or None for column (A) only."""
     if reviewed is not True:
-        raise ValueError("Form 990 Part IX requires an explicitly reviewed input set.")
+        raise refuse('Form 990', 'n/a', "Form 990 Part IX requires an explicitly reviewed input set.", "Form 990 Part IX requires an explicitly reviewed input set.")
     a = {k: _amt(f"column (A) line {k}", column_a.get(k)) for k in LINES}
     unknown = sorted(set(column_a) - set(LINES))
     if unknown:
-        raise ValueError(f"Form 990 Part IX has no line(s) {', '.join(unknown)}.")
+        raise refuse('Form 990', 'n/a', f"Form 990 Part IX has no line(s) {', '.join(unknown)}.", f"Form 990 Part IX has no line(s) {', '.join(unknown)}.")
     line25 = _sum(a.values())
     cols = {"A": line25}
     if split is None:
         part1_16b = None
     else:
         if set(split) != set(SPLIT):
-            raise ValueError("Form 990 Part IX needs columns (B), (C) and (D) with column (A).")
+            raise refuse('Form 990', 'n/a', "Form 990 Part IX needs columns (B), (C) and (D) with column (A).", "Form 990 Part IX needs columns (B), (C) and (D) with column (A).")
         parts = {c: {k: _amt(f"column ({c}) line {k}", split[c].get(k)) for k in LINES}
                  for c in SPLIT}
         for k in LINES:
             if parts["B"][k] + parts["C"][k] + parts["D"][k] != a[k]:
-                raise ValueError(
-                    f"Form 990 Part IX line {k}: columns (B)+(C)+(D) must equal column (A).")
+                raise refuse('Form 990', 'see message', f"Form 990 Part IX line {k}: columns (B)+(C)+(D) must equal column (A).", f"Form 990 Part IX line {k}: columns (B)+(C)+(D) must equal column (A).")
         for c in SPLIT:
             cols[c] = _sum(parts[c].values())
         part1_16b = cols["D"]
@@ -77,7 +77,7 @@ def part9(*, column_a, split=None, line26_joint_costs="0", reviewed):
                         + _sum(a[k] for k in ("5", "6", "7", "8", "9", "10")) + a["11e"]),
     }
     if _sum(part1[k] for k in ("13", "14", "15", "16a", "17")) != line25:
-        raise ValueError("Form 990 Part I lines 13-17 don't add up to Part IX line 25.")
+        raise refuse('Form 990', '13', "Form 990 Part I lines 13-17 don't add up to Part IX line 25.", "Form 990 Part I lines 13-17 don't add up to Part IX line 25.")
     return {"25": cols, "part1_lines_13_to_17": part1, "part1_line_16b": part1_16b,
             "line_26_joint_costs_memo": joint,
             "schedule_o_required": {"11g": over[0], "24e": over[1]}}

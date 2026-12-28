@@ -8,16 +8,17 @@ from decimal import Decimal
 from taxora.diagnostics import make
 from taxora.money import money
 from taxora.source_registry import require_verified
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 
 
 def _amount(label, value, *, nonnegative=False):
     if value is None:
-        raise ValueError(f"Missing Schedule M-3 (Form 1065) input: {label}.")
+        raise refuse('Form 1065', 'n/a', f"Missing Schedule M-3 (Form 1065) input: {label}.", f"Missing Schedule M-3 (Form 1065) input: {label}.")
     amount = money(str(value) if isinstance(value, Decimal) else value)
     if nonnegative and amount < ZERO:
-        raise ValueError(f"Schedule M-3 {label} must be a positive amount.")
+        raise refuse('Form 1065', 'n/a', f"Schedule M-3 {label} must be a positive amount.", f"Schedule M-3 {label} must be a positive amount.")
     return amount
 
 
@@ -54,9 +55,9 @@ def part1_income_reconciliation(*, line4a_worldwide_income,
     }
     statements_required = any(values[line] != ZERO for line in ("5a", "5b", "6a", "6b", "7a", "7b", "8", "9", "10"))
     if type(supporting_statements_confirmed) is not bool:
-        raise ValueError("Supporting-statement confirmation must be explicitly true or false.")
+        raise refuse('Form 1065', 'n/a', "Supporting-statement confirmation must be explicitly true or false.", "Supporting-statement confirmation must be explicitly true or false.")
     if statements_required and not supporting_statements_confirmed:
-        raise ValueError("Schedule M-3 Part I nonzero adjustments require reviewed supporting statements.")
+        raise refuse('Form 1065', 'n/a', "Schedule M-3 Part I nonzero adjustments require reviewed supporting statements.", "Schedule M-3 Part I nonzero adjustments require reviewed supporting statements.")
     lines = {
         "4a": values["4a"],
         "5a": values["5a"], "5b": values["5b"],
@@ -70,7 +71,7 @@ def part1_income_reconciliation(*, line4a_worldwide_income,
     lines["11"] = sum((lines[k] for k in ("4a", "5", "6", "7", "8", "9", "10")), ZERO)
     reported = _amount("reported line 11 net income (loss)", reported_line11)
     if reported != lines["11"]:
-        raise ValueError(f"Schedule M-3 Part I calculated line 11 {lines['11']} does not match reported line 11 {reported}.")
+        raise refuse('Form 1065', '11', f"Schedule M-3 Part I calculated line 11 {lines['11']} does not match reported line 11 {reported}.", f"Schedule M-3 Part I calculated line 11 {lines['11']} does not match reported line 11 {reported}.")
     return {"lines": lines, "line11": lines["11"],
             "supporting_statements_required": statements_required,
             "supporting_statements_confirmed": supporting_statements_confirmed,
@@ -108,7 +109,7 @@ def part1_line12_entity_totals(*, included_line4, removed_line5, removed_line6,
     result = {}
     for line, (label, group) in groups.items():
         if not isinstance(group, dict) or set(group) != {"assets", "liabilities"}:
-            raise ValueError(f"Schedule M-3 {line} must provide exactly total assets and total liabilities for entities {label}.")
+            raise refuse('Form 1065', 'n/a', f"Schedule M-3 {line} must provide exactly total assets and total liabilities for entities {label}.", f"Schedule M-3 {line} must provide exactly total assets and total liabilities for entities {label}.")
         assets = _amount(f"{line} total assets", group["assets"], nonnegative=True)
         liabilities = _amount(f"{line} total liabilities", group["liabilities"], nonnegative=True)
         result[line] = {"assets": assets, "liabilities": liabilities}
@@ -132,13 +133,13 @@ _SOURCE_NAMES = {"1a": "SEC Form 10-K", "1b": "certified audited non-tax-basis i
 
 def _yes_no(label, value):
     if type(value) is not bool:
-        raise ValueError(f"Schedule M-3 (Form 1065) Part I {label} must be answered Yes (true) or No (false).")
+        raise refuse('Form 1065', 'n/a', f"Schedule M-3 (Form 1065) Part I {label} must be answered Yes (true) or No (false).", f"Schedule M-3 (Form 1065) Part I {label} must be answered Yes (true) or No (false).")
     return value
 
 
 def _skipped(label, value, reason):
     if value is not None:
-        raise ValueError(f"Schedule M-3 (Form 1065) Part I {label} must be left blank: {reason}.")
+        raise refuse('Form 1065', 'n/a', f"Schedule M-3 (Form 1065) Part I {label} must be left blank: {reason}.", f"Schedule M-3 (Form 1065) Part I {label} must be left blank: {reason}.")
 
 
 def part1_questions(*, line1a, line1b=None, line1c=None, line2=None, line3a=None, line3b=None,
@@ -162,31 +163,33 @@ def part1_questions(*, line1a, line1b=None, line1c=None, line2=None, line3a=None
             _skipped(label, value, "line 1c is No, so lines 2 through 3b are skipped")
     else:
         if type(line2) is not dict or set(line2) != {"beginning", "ending"}:
-            raise ValueError("Schedule M-3 (Form 1065) Part I line 2 needs the income statement beginning and ending dates.")
+            raise refuse('Form 1065', '2', "Schedule M-3 (Form 1065) Part I line 2 needs the income statement beginning and ending dates.", "Schedule M-3 (Form 1065) Part I line 2 needs the income statement beginning and ending dates.")
         try:
             begin, end = (date.fromisoformat(line2[k]) for k in ("beginning", "ending"))
         except (TypeError, ValueError):
-            raise ValueError("Schedule M-3 (Form 1065) Part I line 2 dates must be YYYY-MM-DD.") from None
+            raise refuse('Form 1065', '2', "Schedule M-3 (Form 1065) Part I line 2 dates must be YYYY-MM-DD.", "Schedule M-3 (Form 1065) Part I line 2 dates must be YYYY-MM-DD.") from None
         if begin > end:
-            raise ValueError("Schedule M-3 (Form 1065) Part I line 2 begins after it ends.")
+            raise refuse('Form 1065', '2', "Schedule M-3 (Form 1065) Part I line 2 begins after it ends.", "Schedule M-3 (Form 1065) Part I line 2 begins after it ends.")
         if end.year != 2025:
-            raise ValueError("Schedule M-3 (Form 1065) Part I line 2 income statement period must end with or within the 2025 tax year.")
+            raise refuse('Form 1065', '2', "Schedule M-3 (Form 1065) Part I line 2 income statement period must end with or within the 2025 tax year.", "Schedule M-3 (Form 1065) Part I line 2 income statement period must end with or within the 2025 tax year.")
         restated = [_yes_no("line 3a", line3a), _yes_no("line 3b", line3b)]
         if any(restated) and restatement_statements_attached is not True:
-            raise ValueError("A Yes on Schedule M-3 (Form 1065) Part I line 3a or 3b needs an attached statement "
+            raise refuse('Form 1065', '3a', "A Yes on Schedule M-3 (Form 1065) Part I line 3a or 3b needs an attached statement "
+                             "with the amount of each item restated.", "A Yes on Schedule M-3 (Form 1065) Part I line 3a or 3b needs an attached statement "
                              "with the amount of each item restated.")
         answers.update({"2": {"beginning": begin.isoformat(), "ending": end.isoformat()},
                         "3a": line3a, "3b": line3b})
     if line4a_standard not in M3_STANDARDS:
-        raise ValueError("Schedule M-3 (Form 1065) Part I line 4a accounting standard must be GAAP, IFRS, "
+        raise refuse('Form 1065', '4a', "Schedule M-3 (Form 1065) Part I line 4a accounting standard must be GAAP, IFRS, "
+                         "Section 704(b), Tax-basis or Other.", "Schedule M-3 (Form 1065) Part I line 4a accounting standard must be GAAP, IFRS, "
                          "Section 704(b), Tax-basis or Other.")
     if line4a_standard == "Other":
         if type(line4a_other) is not str or not line4a_other.strip():
-            raise ValueError("Specify the Other accounting standard for Schedule M-3 (Form 1065) Part I line 4a.")
+            raise refuse('Form 1065', '4a', "Specify the Other accounting standard for Schedule M-3 (Form 1065) Part I line 4a.", "Specify the Other accounting standard for Schedule M-3 (Form 1065) Part I line 4a.")
         answers["4a_standard"] = f"Other: {line4a_other.strip()}"
     else:
         if line4a_other is not None:
-            raise ValueError("Only an Other accounting standard takes a description on line 4a.")
+            raise refuse('Form 1065', '4a', "Only an Other accounting standard takes a description on line 4a.", "Only an Other accounting standard takes a description on line 4a.")
         answers["4a_standard"] = line4a_standard
     attachments = ("Restatement statement",) if answers.get("3a") or answers.get("3b") else ()
     return {"answers": answers, "income_statement_source": _SOURCE_NAMES[source],

@@ -11,6 +11,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import at_most, sheet, total
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 SIX = Decimal("0.000001")
 ENTRY_CHOICES = {"entity": ("corporation", "S corporation", "partnership", "single member LLC"),
@@ -25,7 +26,7 @@ def _add(l, prefix, first, last, column=""):
 def _share(value, form):
     ratio = Decimal(str(value))
     if not 0 <= ratio <= 1:
-        raise ValueError(f"{form}: the apportionment ratio is a decimal between 0 and 1, such as 0.250000.")
+        raise refuse('State TN Fae170 Schedules', 'n/a', f"{form}: the apportionment ratio is a decimal between 0 and 1, such as 0.250000.", f"{form}: the apportionment ratio is a decimal between 0 and 1, such as 0.250000.")
     return ratio
 
 
@@ -48,10 +49,10 @@ def compute_schedule_j(l, entity, apportionment_ratio):
     require_state_package("TN")
     form = "FAE170 Schedule J"
     if entity not in _PREFIX:
-        raise ValueError(f"{form}: choose the entity type.")
+        raise refuse('State TN Fae170 Schedules', 'n/a', f"{form}: choose the entity type.", f"{form}: choose the entity type.")
     used = _PREFIX[entity]
     if any(v for k, v in l.items() if k[0] in "pisc" and k[0] != used):
-        raise ValueError(f"{form}: fill only the income schedule for a {entity}. Clear the others.")
+        raise refuse('State TN Fae170 Schedules', 'n/a', f"{form}: fill only the income schedule for a {entity}. Clear the others.", f"{form}: fill only the income schedule for a {entity}. Clear the others.")
     ratio = _share(apportionment_ratio, form)
     no_loss = ZERO
     if used == "p":
@@ -102,16 +103,16 @@ def compute_apportionment(l, method):
     form = "FAE170 apportionment"
     owned = [f"{n}{c}" for n in (1, 2, 3, 4, 5, 6, 8) for c in "abcd"] + ["12a", "12b", "15a", "15b"]
     if method not in ENTRY_CHOICES["method"]:
-        raise ValueError(f"{form}: choose the method.")
+        raise refuse('State TN Fae170 Schedules', 'n/a', f"{form}: choose the method.", f"{form}: choose the method.")
     three = "(N1)" in method
     carrier = method[-3:] in ("(O)", "(P)", "(R)")
     if (any(l[n] for n in owned) and not three) or (l["n1b"] and not carrier):
-        raise ValueError(f"{form}: the method chosen does not use property, payroll or miles that were entered. Clear them or change the method.")
+        raise refuse('State TN Fae170 Schedules', 'n/a', f"{form}: the method chosen does not use property, payroll or miles that were entered. Clear them or change the method.", f"{form}: the method chosen does not use property, payroll or miles that were entered. Clear them or change the method.")
 
     def factor(name, words):
         inside, everywhere = l[name + "a"], l[name + "b"]
         if inside > everywhere:
-            raise ValueError(f"{form}: Tennessee {words} cannot be more than {words} everywhere.")
+            raise refuse('State TN Fae170 Schedules', 'n/a', f"{form}: Tennessee {words} cannot be more than {words} everywhere.", f"{form}: Tennessee {words} cannot be more than {words} everywhere.")
         if not everywhere:
             return None
         l[name + "r"] = (inside / everywhere).quantize(SIX)
@@ -120,7 +121,7 @@ def compute_apportionment(l, method):
     def average(parts, weights=(1, 1, 3)):
         kept = [(part, weight) for part, weight in zip(parts, weights) if part is not None]
         if not kept:
-            raise ValueError(f"{form}: enter an amount everywhere so the ratio can be figured.")
+            raise refuse('State TN Fae170 Schedules', 'n/a', f"{form}: enter an amount everywhere so the ratio can be figured.", f"{form}: enter an amount everywhere so the ratio can be figured.")
         return (sum(part * weight for part, weight in kept) / sum(weight for _, weight in kept)).quantize(SIX)
 
     if not three:
@@ -131,7 +132,7 @@ def compute_apportionment(l, method):
         l["7" + c] = _add(l, "", 1, 6, c)
         l["9" + c] = l["7" + c] - l["8" + c]
         if l["9" + c] < 0:
-            raise ValueError(f"{form} line 8: exempt inventory cannot be more than the property on line 7.")
+            raise refuse('State TN Fae170 Schedules', '8', f"{form} line 8: exempt inventory cannot be more than the property on line 7.", f"{form} line 8: exempt inventory cannot be more than the property on line 7.")
     for c, (first, last) in (("a", "ab"), ("b", "cd")):
         l["12" + c] *= 8
         l["10" + c] = whole((l["7" + first] + l["7" + last]) / 2)
@@ -153,7 +154,7 @@ def compute_schedules_d_e_t(l, enhanced_machinery_credit):
     require_state_package("TN")
     form = "FAE170 Schedule T"
     if enhanced_machinery_credit:
-        raise ValueError(f"{form}: an enhanced rate or limit needs the state's approval letter and is not supported.")
+        raise refuse('State TN Fae170 Schedules', 'n/a', f"{form}: an enhanced rate or limit needs the state's approval letter and is not supported.", f"{form}: an enhanced rate or limit needs the state's approval letter and is not supported.")
     l["t3"] = whole(l["t1"] / 100)
     l["t5"] = l["t3"] + l["t4"]
     l["t7"], l["t8"] = whole(l["t6"] / 2), l["t6"]

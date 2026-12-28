@@ -15,6 +15,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from taxora.entry_state_tables import grid, record, rows
 from taxora._state_lines import ZERO, count, nonneg, signed, whole
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 R_ADD = {"1": "federal net operating loss deduction", "2": "capital loss carryover from before Idaho residency", "3": "non-Idaho bond interest", "4": "college savings withdrawal",
          "5": "bonus depreciation", "6": "other additions"}
@@ -62,7 +63,7 @@ def _grid(name, table, allowed, columns=("amount",)):
     require_state_package("ID")
     unknown = sorted(set(table or {}) - set(allowed))
     if unknown:
-        raise ValueError(f"Idaho {name} has no entry line {unknown[0]}.")
+        raise refuse('State ID Schedules', 'see message', f"Idaho {name} has no entry line {unknown[0]}.", f"Idaho {name} has no entry line {unknown[0]}.")
     return {(k, c): nonneg(f"Idaho {name}", "line " + k, (table or {}).get(k, {}).get(c) or "0") for k in allowed for c in columns}
 
 
@@ -99,7 +100,7 @@ def _retirement(entered, status):
     n = _reader("retirement deduction", entered)
     v = {"b": n("railroad"), "c": n("social_security"), "e": n("benefits")}
     if status == "mfs" and v["e"]:
-        raise ValueError("Idaho retirement benefits deduction is not allowed to married taxpayers filing separately.")
+        raise refuse('State ID Schedules', 'n/a', "Idaho retirement benefits deduction is not allowed to married taxpayers filing separately.", "Idaho retirement benefits deduction is not allowed to married taxpayers filing separately.")
     v["a"] = Decimal(72324 if status == "mfj" else 48216)
     v["d"] = max(ZERO, v["a"] - v["b"] - v["c"])
     v["f"] = min(v["d"], v["e"])
@@ -115,7 +116,7 @@ def _energy(table):
 
 def _set(target, line, value, form):
     if value and target.get(line):
-        raise ValueError(f"Idaho {form} line {line} is figured from its worksheet; leave the box blank.")
+        raise refuse('State ID Schedules', 'see message', f"Idaho {form} line {line} is figured from its worksheet; leave the box blank.", f"Idaho {form} line {line} is figured from its worksheet; leave the box blank.")
     if value:
         target[line] = value
 
@@ -135,7 +136,7 @@ def home_credit(members, deduction):
     require_state_package("ID")
     people = count("Idaho home for family members", "people claimed", members, 3)
     if people and deduction:
-        raise ValueError("Idaho: the home credit cannot be claimed with the home deduction.")
+        raise refuse('State ID Schedules', 'n/a', "Idaho: the home credit cannot be claimed with the home deduction.", "Idaho: the home credit cannot be claimed with the home deduction.")
     return Decimal(100 * people)
 
 
@@ -159,12 +160,12 @@ def adjustments_39nr(additions, subtractions, *, status, retirement=None, care=N
     a, b = _grid("39NR part A", additions, NR_ADD, "ab"), _grid("39NR part B", subtractions, NR_SUB, "ab")
     for line, column in (("20", "a"), ("22g", "a"), ("23", "b"), ("25", "a"), ("13", "a")):
         if b.pop((line, column)):
-            raise ValueError(f"Idaho 39NR part B line {line} has no entry in column {column.upper()}.")
+            raise refuse('State ID Schedules', 'see message', f"Idaho 39NR part B line {line} has no entry in column {column.upper()}.", f"Idaho 39NR part B line {line} has no entry in column {column.upper()}.")
     for c in "ab":
         a["5", c] = sum((a[k, c] for k in NR_ADD), ZERO)
     for line, value in (("4", child_care(care, status == "mfj") if care else ZERO), ("6", cg)):
         if value and b[line, "a"]:
-            raise ValueError(f"Idaho 39NR part B line {line} column A is figured from its worksheet; leave it blank.")
+            raise refuse('State ID Schedules', 'see message', f"Idaho 39NR part B line {line} column A is figured from its worksheet; leave it blank.", f"Idaho 39NR part B line {line} column A is figured from its worksheet; leave it blank.")
         b[line, "a"] = value or b[line, "a"]
     for k, v in _energy(energy).items():
         b["20" + k, "a"] = v
@@ -176,7 +177,7 @@ def adjustments_39nr(additions, subtractions, *, status, retirement=None, care=N
     b.update({("22" + k, "a"): v for k, v in r.items()})
     share = ratio(b["22g", "b"], r.get("e", ZERO), "0.01") if r else ZERO
     if b["22g", "b"] and not r:
-        raise ValueError("Idaho 39NR line 22g needs the federal retirement benefits.")
+        raise refuse('State ID Schedules', '22g', "Idaho 39NR line 22g needs the federal retirement benefits.", "Idaho 39NR line 22g needs the federal retirement benefits.")
     b["22h", "b"], b["22i", "b"] = share * 100, whole(r.get("f", ZERO) * share)
     b["27", "a"] = b["21", "a"] + r.get("f", ZERO) + b["23", "a"] + b["24", "a"] + b["26", "a"]
     b["27", "b"] = b["21", "b"] + b["22i", "b"] + b["24", "b"] + b["25", "b"] + b["26", "b"]
@@ -185,7 +186,7 @@ def adjustments_39nr(additions, subtractions, *, status, retirement=None, care=N
 
 def _named(row):
     if not str(row.get("state") or "").strip():
-        raise ValueError("Idaho credit for tax paid to other states needs the state's name.")
+        raise refuse('State ID Schedules', 'n/a', "Idaho credit for tax paid to other states needs the state's name.", "Idaho credit for tax paid to other states needs the state's name.")
     return _reader("credit for tax paid to other states", row)
 
 
@@ -208,7 +209,7 @@ def other_state_39nr(row, *, tax, income, military):
         return {"d" + k[1:]: v for k, v in other_state_39r({**row, "both": None}, tax=tax, income=income).items()}
     l = {"1": income, "2": n("income"), "3": n("both"), "4": tax, "7": n("tax")}
     if l["3"] > l["2"]:
-        raise ValueError("Idaho 39NR part C line 3 cannot exceed line 2.")
+        raise refuse('State ID Schedules', '3', "Idaho 39NR part C line 3 cannot exceed line 2.", "Idaho 39NR part C line 3 cannot exceed line 2.")
     ours, theirs = ratio(l["3"], income), ratio(l["3"], l["2"])
     l["5"], l["6"], l["8"], l["9"] = ours * 100, whole(tax * ours), theirs * 100, whole(l["7"] * theirs)
     l["10"] = min(l["6"], l["9"])
@@ -219,7 +220,7 @@ def form_44(credits, recapture, prior):
     require_state_package("ID")
     one = _grid("Form 44 part I", credits, CREDITS, ("allowed", "carryover"))
     if one["3", "carryover"]:
-        raise ValueError("Idaho Form 44 line 3 has no carryover.")
+        raise refuse('State ID Schedules', '3', "Idaho Form 44 line 3 has no carryover.", "Idaho Form 44 line 3 has no carryover.")
     l = {k + ("" if c == "allowed" else "_carryover"): v for (k, c), v in one.items() if k != "3" or c == "allowed"}
     l["10"] = sum((one[k, "allowed"] for k in CREDITS), ZERO)
     two = {k: v for (k, _c), v in _grid("Form 44 part II", recapture, RECAPTURE).items()}
@@ -241,7 +242,7 @@ def food_credit(people):
         months += 155 if m == 12 else m * Decimal("12.92")
         actual += min(paid, Decimal(250))
         if m and paid:
-            raise ValueError("Idaho food tax credit: use the monthly amount or the actual tax, not both.")
+            raise refuse('State ID Schedules', 'n/a', "Idaho food tax credit: use the monthly amount or the actual tax, not both.", "Idaho food tax credit: use the monthly amount or the actual tax, not both.")
     if months and actual:
-        raise ValueError("Idaho food tax credit: use one method for the whole household.")
+        raise refuse('State ID Schedules', 'n/a', "Idaho food tax credit: use one method for the whole household.", "Idaho food tax credit: use one method for the whole household.")
     return whole(months + actual)

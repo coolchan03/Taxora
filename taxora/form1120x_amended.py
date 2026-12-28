@@ -9,7 +9,9 @@ Sources (pinned): f1120x and i1120x (Rev. December 2025), data/irs-v1b-sources-s
 Refused (ValueError): a changed line missing either column; negative amounts on payment lines; a negative line 9; line 12 not equal to
 line 11; both tax due and an overpayment; an unreviewed input.
 Entered, not computed: the corrected amounts, line 6 (payments with or after the original return), line 8 (original overpayment).
-Not built: elections (questions A and B), Part II explanation text, carryback claim box, Form 4466 interplay.
+Optional reviewed items: questions A and B (yes/no with the election text), Part II explanation text (one line, up to 120
+characters) and the carryback claim box. A request for a quick refund of estimated tax is refused and routed to Form 4466,
+as the Form 1120-X instructions direct.
 """
 from decimal import Decimal
 
@@ -38,8 +40,38 @@ def _col(d):
     return v
 
 
+def _yesno_text(label, answer, election):
+    if answer is None:
+        if election not in (None, ""):
+            raise refuse(FORM, label, f"Form 1120-X {label} needs a Yes or No answer before the election text.",
+                         f"Answer Yes or No for Question {label[-1]} and enter the election text.")
+        return {"answer": None, "election": None}
+    value = str(answer).strip().lower()
+    if value not in ("yes", "no"):
+        raise refuse(FORM, label, f"Form 1120-X {label} must be yes or no.",
+                     f"Answer Yes or No for {label}.")
+    text = None if election is None else str(election).strip()
+    if value == "yes" and not text:
+        raise refuse(FORM, label, f"Form 1120-X {label} Yes needs the election identified in the entry space.",
+                     "Enter the election identification, or answer No.")
+    if value == "no" and text:
+        raise refuse(FORM, label, f"Form 1120-X {label} No cannot also identify an election.",
+                     "Clear the election text, or answer Yes.")
+    if text is not None and (len(text) > 120 or any(ord(c) < 32 for c in text)):
+        raise refuse(FORM, label, "The election identification must be one line of at most 120 characters.",
+                     "Enter the election identification as one line of 120 characters or fewer.")
+    return {"answer": value == "yes", "election": text or None}
+
+
 def amend(*, original, corrected, paid_with_original_line6="0", prior_overpayment_line8="0", credited_to_estimated="0",
-          refunded="0", reviewed):
+          refunded="0", question_a=None, election_a=None, question_b=None, election_b=None, explanation=None,
+          carryback_claim=False, quick_refund_of_estimated_tax=False, reviewed):
+    if quick_refund_of_estimated_tax is True:
+        raise refuse(FORM, "n/a", "A quick refund of estimated tax uses Form 4466, not Form 1120-X.",
+                     "File Form 4466 for the quick refund of estimated tax, or clear that request.")
+    if type(quick_refund_of_estimated_tax) is not bool:
+        raise refuse(FORM, "n/a", "Say whether the corporation is requesting a quick refund of estimated tax.",
+                     "Set quick_refund_of_estimated_tax to true or false.")
     if reviewed is not True:
         raise refuse(FORM, "n/a", "Form 1120-X requires an explicitly reviewed input set.",
                      "Review every line with the preparer, then mark the input set reviewed.")
@@ -66,4 +98,14 @@ def amend(*, original, corrected, paid_with_original_line6="0", prior_overpaymen
     cols = {k: {"a": a[k], "c": c[k], "b": c[k] - a[k]} for k in LINES}
     cols["3"] = {"a": a["1"] - a["2"], "c": c["1"] - c["2"]}
     cols["3"]["b"] = cols["3"]["c"] - cols["3"]["a"]
-    return {"columns": cols, "line5d": l5d, "line7": l7, "line9": l9, "line10": l10, "line11": l11, "line12": l12}
+    qa = _yesno_text("Question A", question_a, election_a)
+    qb = _yesno_text("Question B", question_b, election_b)
+    if type(carryback_claim) is not bool:
+        raise refuse(FORM, "Carryback claim", "The carryback claim box must be true or false.",
+                     "Set carryback_claim to true or false.")
+    note = None if explanation is None else str(explanation).strip()
+    if note is not None and (len(note) > 120 or any(ord(c) < 32 for c in note)):
+        raise refuse(FORM, "Part II explanation", "The Part II explanation must be one line of at most 120 characters.",
+                     "Enter the explanation as one line of 120 characters or fewer.")
+    return {"columns": cols, "line5d": l5d, "line7": l7, "line9": l9, "line10": l10, "line11": l11, "line12": l12,
+            "question_a": qa, "question_b": qb, "explanation": note or None, "carryback_claim": carryback_claim}

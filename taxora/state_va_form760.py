@@ -31,6 +31,7 @@ from taxora.money import money
 from taxora.release_scope import require_state_package
 from taxora.state_va_schedules import (
     ADDITIONS, CLAIMS, DEDUCTIONS, SUBTRACTIONS, adjustments, birthday, family_credit, other_state_credit as schedule_osc)
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 STANDARD = {1: Decimal("8750"), 2: Decimal("17500"), 3: Decimal("8750")}
@@ -77,7 +78,7 @@ def tax_rate_schedule(taxable_income):
 def _a(label, v):
     m = money(v)
     if m < 0:
-        raise ValueError(f"Virginia Form 760 {label} cannot be negative.")
+        raise refuse('State VA Form760', 'n/a', f"Virginia Form 760 {label} cannot be negative.", f"Virginia Form 760 {label} cannot be negative.")
     return m
 
 
@@ -95,18 +96,18 @@ def compute_760(*, filing_status, federal_agi, additions="0", age_deduction="0",
                 other_states=None, part_year_or_nonresident=False, reviewed=False):
     require_state_package("VA")
     if not reviewed:
-        raise ValueError("Virginia Form 760 input must be reviewed.")
+        raise refuse('State VA Form760', 'n/a', "Virginia Form 760 input must be reviewed.", "Virginia Form 760 input must be reviewed.")
     if part_year_or_nonresident:
-        raise ValueError("Virginia Form 760 part-year and nonresident returns (760PY/763) are not supported.")
+        raise refuse('State VA Form760', 'n/a', "Virginia Form 760 part-year and nonresident returns (760PY/763) are not supported.", "Virginia Form 760 part-year and nonresident returns (760PY/763) are not supported.")
     if filing_status not in STANDARD:
-        raise ValueError("Virginia Form 760 filing status must be 1, 2 or 3.")
+        raise refuse('State VA Form760', 'n/a', "Virginia Form 760 filing status must be 1, 2 or 3.", "Virginia Form 760 filing status must be 1, 2 or 3.")
     if dependent_filer and earned_income is None:
-        raise ValueError("Virginia Form 760 standard deduction for a filer claimed as a dependent is limited by earned income; enter it.")
+        raise refuse('State VA Form760', 'n/a', "Virginia Form 760 standard deduction for a filer claimed as a dependent is limited by earned income; enter it.", "Virginia Form 760 standard deduction for a filer claimed as a dependent is limited by earned income; enter it.")
     for n, label in ((personal_exemptions, "personal exemptions"), (age_blind_boxes, "65-or-older/blind boxes")):
         if isinstance(n, bool) or not isinstance(n, int) or n < 0:
-            raise ValueError(f"Virginia Form 760 {label} must be a non-negative whole number.")
+            raise refuse('State VA Form760', 'n/a', f"Virginia Form 760 {label} must be a non-negative whole number.", f"Virginia Form 760 {label} must be a non-negative whole number.")
     if age_blind_boxes and low_income_credit_claimed:
-        raise ValueError("Virginia Form 760 cannot claim 65-or-older or blind exemptions with the Credit for Low-Income Individuals.")
+        raise refuse('State VA Form760', 'n/a', "Virginia Form 760 cannot claim 65-or-older or blind exemptions with the Credit for Low-Income Individuals.", "Virginia Form 760 cannot claim 65-or-older or blind exemptions with the Credit for Low-Income Individuals.")
     l1 = money(federal_agi)
     adj, prefix = {}, "Virginia Form 760"
     l2, l7, l13 = adjustments(prefix, additions, schedule_adj_subtractions, schedule_adj_deductions, adj)
@@ -114,9 +115,9 @@ def compute_760(*, filing_status, federal_agi, additions="0", age_deduction="0",
     ages = {}
     if birth_date is not None:
         if l4:
-            raise ValueError("Virginia Form 760 line 4: enter birth dates or the amount, not both.")
+            raise refuse('State VA Form760', '4', "Virginia Form 760 line 4: enter birth dates or the amount, not both.", "Virginia Form 760 line 4: enter birth dates or the amount, not both.")
         if filing_status == 3 and combined_federal_agi is None:
-            raise ValueError("Virginia Form 760 line 4 on a separate return needs the AGI of both spouses.")
+            raise refuse('State VA Form760', '4', "Virginia Form 760 line 4 on a separate return needs the AGI of both spouses.", "Virginia Form 760 line 4 on a separate return needs the AGI of both spouses.")
         ages = age_deduction_worksheet(
             filing_status=filing_status, federal_agi=combined_federal_agi if filing_status == 3 else federal_agi,
             birth_date=birthday(prefix, birth_date), spouse_birth_date=birthday(prefix, spouse_birth_date),
@@ -141,17 +142,17 @@ def compute_760(*, filing_status, federal_agi, additions="0", age_deduction="0",
     l16 = Decimal(0) if below else tax_rate_schedule(_w(l15))
     if spouse_vagi is not None:
         if l17:
-            raise ValueError("Virginia Form 760 line 17: enter the spouse's VAGI or the amount, not both.")
+            raise refuse('State VA Form760', '17', "Virginia Form 760 line 17: enter the spouse's VAGI or the amount, not both.", "Virginia Form 760 line 17: enter the spouse's VAGI or the amount, not both.")
         l17 = min(l16, spouse_tax_adjustment_worksheet(
             filing_status=filing_status, your_vagi=str(l9 - money(spouse_vagi)), spouse_vagi=spouse_vagi, taxable_income=str(_w(l15)),
             your_age_blind_boxes=age_blind_boxes - spouse_age_blind_boxes, spouse_age_blind_boxes=spouse_age_blind_boxes, reviewed=True))
     if l17 > l16:
-        raise ValueError("Virginia Form 760 spouse tax adjustment cannot exceed line 16.")
+        raise refuse('State VA Form760', '16', "Virginia Form 760 spouse tax adjustment cannot exceed line 16.", "Virginia Form 760 spouse tax adjustment cannot exceed line 16.")
     l18 = l16 - l17
     l19a = _a("line 19a Virginia withholding", line19a_va_withholding)
     l19b = _a("line 19b spouse's Virginia withholding", line19b_spouse_va_withholding)
     if l19b and filing_status != 2:
-        raise ValueError("Virginia Form 760 line 19b spouse's withholding is allowed only for filing status 2 (joint).")
+        raise refuse('State VA Form760', '19b', "Virginia Form 760 line 19b spouse's withholding is allowed only for filing status 2 (joint).", "Virginia Form 760 line 19b spouse's withholding is allowed only for filing status 2 (joint).")
     l20 = _a("line 20 estimated payments", line20_estimated_payments)
     l21 = _a("line 21 prior-year overpayment applied", line21_prior_year_overpayment)
     l22 = _a("line 22 extension payments", line22_extension_payments)
@@ -160,12 +161,12 @@ def compute_760(*, filing_status, federal_agi, additions="0", age_deduction="0",
     osc = {}
     if other_states:
         if l24:
-            raise ValueError("Virginia Form 760 line 24: enter the states (Schedule OSC) or the amount, not both.")
+            raise refuse('State VA Form760', '24', "Virginia Form 760 line 24: enter the states (Schedule OSC) or the amount, not both.", "Virginia Form 760 line 24: enter the states (Schedule OSC) or the amount, not both.")
         osc = schedule_osc(prefix, "760", other_states, _w(l15), l18)
         l24 = osc["21"]
     if family_vagi is not None or money(federal_eic):
         if l23:
-            raise ValueError("Virginia Form 760 line 23: enter the Schedule ADJ amounts or the credit, not both.")
+            raise refuse('State VA Form760', '23', "Virginia Form 760 line 23: enter the Schedule ADJ amounts or the credit, not both.", "Virginia Form 760 line 23: enter the Schedule ADJ amounts or the credit, not both.")
         l23 = family_credit(prefix, "760", adj, family_income=family_vagi, family_size=family_size, exemptions=personal_exemptions,
                             federal_eic=federal_eic, tax=l18 - l24, disqualified=bool(l4 or age_blind_boxes or dependent_filer))
     l25 = _a("line 25 Schedule CR credit", line25_schedule_cr_credit)
@@ -176,7 +177,7 @@ def compute_760(*, filing_status, federal_agi, additions="0", age_deduction="0",
     l30 = _a("line 30 Commonwealth Savers contribution", line30_commonwealth_savers_contribution)
     l31 = _a("line 31 other voluntary contribution", line31_other_voluntary_contribution)
     if l29 + l30 + l31 > l28:
-        raise ValueError("Virginia Form 760 lines 29-31 paid out of the overpayment cannot exceed line 28.")
+        raise refuse('State VA Form760', '29', "Virginia Form 760 lines 29-31 paid out of the overpayment cannot exceed line 28.", "Virginia Form 760 lines 29-31 paid out of the overpayment cannot exceed line 28.")
     l32 = _a("line 32 penalty and interest", line32_penalty_interest)
     l33 = _a("line 33 consumer's use tax", line33_consumer_use_tax)
     l34 = l29 + l30 + l31 + l32 + l33
@@ -212,7 +213,7 @@ def _birth(label, v):
     if v is None:
         return None
     if type(v) is not date:
-        raise ValueError(f"Virginia Form 760 line 4 {label} must be a date.")
+        raise refuse('State VA Form760', '4', f"Virginia Form 760 line 4 {label} must be a date.", f"Virginia Form 760 line 4 {label} must be a date.")
     return v
 
 
@@ -226,19 +227,19 @@ def age_deduction_worksheet(*, filing_status, federal_agi, birth_date, spouse_bi
     """
     require_state_package("VA")
     if not reviewed:
-        raise ValueError("Virginia Form 760 age deduction input must be reviewed.")
+        raise refuse('State VA Form760', 'n/a', "Virginia Form 760 age deduction input must be reviewed.", "Virginia Form 760 age deduction input must be reviewed.")
     if filing_status not in STANDARD:
-        raise ValueError("Virginia Form 760 filing status must be 1, 2 or 3.")
+        raise refuse('State VA Form760', 'n/a', "Virginia Form 760 filing status must be 1, 2 or 3.", "Virginia Form 760 filing status must be 1, 2 or 3.")
     married = filing_status != 1
     if low_income_or_eic_credit_claimed:
-        raise ValueError("Virginia Form 760 line 4 age deduction cannot be claimed with the low-income or earned income credit.")
+        raise refuse('State VA Form760', '4', "Virginia Form 760 line 4 age deduction cannot be claimed with the low-income or earned income credit.", "Virginia Form 760 line 4 age deduction cannot be claimed with the low-income or earned income credit.")
     if disability_subtraction_claimed:
-        raise ValueError("Virginia Form 760 line 4 age deduction with a disability income subtraction is not supported.")
+        raise refuse('State VA Form760', '4', "Virginia Form 760 line 4 age deduction with a disability income subtraction is not supported.", "Virginia Form 760 line 4 age deduction with a disability income subtraction is not supported.")
     if spouse_claims and (not married or spouse_birth_date is None):
-        raise ValueError("Virginia Form 760 line 4 a spouse claim needs a married filing status and the spouse's birth date.")
+        raise refuse('State VA Form760', '4', "Virginia Form 760 line 4 a spouse claim needs a married filing status and the spouse's birth date.", "Virginia Form 760 line 4 a spouse claim needs a married filing status and the spouse's birth date.")
     born = [_birth("birth date", birth_date), _birth("spouse birth date", spouse_birth_date) if spouse_claims else None]
     if born[0] is None:
-        raise ValueError("Virginia Form 760 line 4 needs the taxpayer's birth date.")
+        raise refuse('State VA Form760', '4', "Virginia Form 760 line 4 needs the taxpayer's birth date.", "Virginia Form 760 line 4 needs the taxpayer's birth date.")
     amounts = [ZERO, ZERO]
     income_based = [i for i, b in enumerate(born) if b is not None and AGE_FULL_BORN_THROUGH < b <= AGE_INCOME_BORN_THROUGH]
     for i, b in enumerate(born):
@@ -260,12 +261,12 @@ def spouse_tax_adjustment_worksheet(*, filing_status, your_vagi, spouse_vagi, ta
     """Line 17: Spouse Tax Adjustment Worksheet (instructions page 12), using the line 16 rate schedule."""
     require_state_package("VA")
     if not reviewed:
-        raise ValueError("Virginia Form 760 spouse tax adjustment input must be reviewed.")
+        raise refuse('State VA Form760', 'n/a', "Virginia Form 760 spouse tax adjustment input must be reviewed.", "Virginia Form 760 spouse tax adjustment input must be reviewed.")
     if filing_status != 2:
-        raise ValueError("Virginia Form 760 line 17 spouse tax adjustment is for filing status 2 (joint) only.")
+        raise refuse('State VA Form760', '17', "Virginia Form 760 line 17 spouse tax adjustment is for filing status 2 (joint) only.", "Virginia Form 760 line 17 spouse tax adjustment is for filing status 2 (joint) only.")
     for n in (your_age_blind_boxes, spouse_age_blind_boxes):
         if isinstance(n, bool) or not isinstance(n, int) or not 0 <= n <= 2:
-            raise ValueError("Virginia Form 760 line 17 age and blind boxes per spouse must be 0, 1 or 2.")
+            raise refuse('State VA Form760', '17', "Virginia Form 760 line 17 age and blind boxes per spouse must be 0, 1 or 2.", "Virginia Form 760 line 17 age and blind boxes per spouse must be 0, 1 or 2.")
     line3 = [_w(money(v)) - (n * AGE_BLIND + PERSONAL) for v, n in
              ((your_vagi, your_age_blind_boxes), (spouse_vagi, spouse_age_blind_boxes))]
     l4 = _w(_a("line 15 taxable income", taxable_income))

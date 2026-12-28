@@ -28,6 +28,7 @@ from decimal import Decimal
 
 from taxora.form709_annual_exclusion import excluded_by_donee
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 KINDS = ("other", "marital", "charitable")
@@ -38,31 +39,34 @@ def schedule_a_part4_deductions(*, gifts, gst_tax_payable="0.00", reviewed):
     """gifts: dicts {donee, amount, interest 'present'|'future', kind, and for marital: spouse_us_citizen,
     treatment}."""
     if reviewed is not True:
-        raise ValueError("Form 709 Schedule A requires an explicitly reviewed input set.")
+        raise refuse('Form 709', 'n/a', "Form 709 Schedule A requires an explicitly reviewed input set.", "Form 709 Schedule A requires an explicitly reviewed input set.")
     if not gifts:
-        raise ValueError("Form 709 Schedule A needs at least one gift.")
+        raise refuse('Form 709', 'n/a', "Form 709 Schedule A needs at least one gift.", "Form 709 Schedule A needs at least one gift.")
     if money(str(gst_tax_payable)) != ZERO:
-        raise ValueError("Form 709 line 10 GST tax needs Schedule D; not built, refused.")
+        raise refuse('Form 709', '10', "Form 709 line 10 GST tax needs Schedule D; not built, refused.", "Form 709 line 10 GST tax needs Schedule D; not built, refused.")
     kinds = {}
     plain = []
     for g in gifts:
         if g.get("split"):
-            raise ValueError("Form 709 split gifts are not built; refused.")
+            raise refuse('Form 709', 'n/a', "Form 709 split gifts are not built; refused.", "Form 709 split gifts are not built; refused.")
         kind = g.get("kind")
         if kind not in KINDS:
-            raise ValueError("Each gift must state kind 'other', 'marital' or 'charitable'.")
+            raise refuse('Form 709', 'n/a', "Each gift must state kind 'other', 'marital' or 'charitable'.", "Each gift must state kind 'other', 'marital' or 'charitable'.")
         donee = g.get("donee")
         if not donee:
-            raise ValueError("Each gift must name the donee; refusing.")
+            raise refuse('Form 709', 'n/a', "Each gift must name the donee; refusing.", "Each gift must name the donee; refusing.")
         if kinds.setdefault(donee, kind) != kind:
-            raise ValueError(f"Form 709 donee {donee}: gifts of different kinds can't be split here; "
+            raise refuse('Form 709', 'n/a', f"Form 709 donee {donee}: gifts of different kinds can't be split here; "
+                             "attach a statement and enter the totals by hand.", f"Form 709 donee {donee}: gifts of different kinds can't be split here; "
                              "attach a statement and enter the totals by hand.")
         if kind == "marital":
             if g.get("spouse_us_citizen") is not True:
-                raise ValueError("Form 709 marital deduction needs a spouse who is a U.S. citizen "
+                raise refuse('Form 709', 'n/a', "Form 709 marital deduction needs a spouse who is a U.S. citizen "
+                                 "(the noncitizen spouse rules are not built).", "Form 709 marital deduction needs a spouse who is a U.S. citizen "
                                  "(the noncitizen spouse rules are not built).")
             if g.get("treatment") not in MARITAL_TREATMENTS:
-                raise ValueError("Form 709 marital gift: state treatment nonterminable, qtip or "
+                raise refuse('Form 709', 'n/a', "Form 709 marital gift: state treatment nonterminable, qtip or "
+                                 "life_estate_power; a terminable interest otherwise isn't deductible.", "Form 709 marital gift: state treatment nonterminable, qtip or "
                                  "life_estate_power; a terminable interest otherwise isn't deductible.")
         plain.append({"donee": donee, "amount": g.get("amount"), "interest": g.get("interest")})
     donees = excluded_by_donee(plain)

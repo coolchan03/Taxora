@@ -20,6 +20,7 @@ from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import REQUIRED, sheet, span
 from taxora.release_scope import require_state_package
 from taxora.state_mo_1040 import STATUSES
+from .diagnostics import refuse
 
 PRIVATE_LIMIT = {"mfj": 32000, "single": 25000, "hoh": 25000, "widowed": 25000, "mfs": 16000}
 # First column (tax paid 1,076 to 1,100) of the property tax credit chart; rows of $300 from 14,301.
@@ -76,17 +77,17 @@ def compute_mo_a_itemized(l, state_and_local_taxes_were_limited):
     l["8"] = span(l, "1", "7")
     if state_and_local_taxes_were_limited:
         if l["9"] or l["10"]:
-            raise ValueError("Missouri MO-A Part 2: with the worksheet, lines 9 and 10 are zero.")
+            raise refuse('State MO Schedules', '9', "Missouri MO-A Part 2: with the worksheet, lines 9 and 10 are zero.", "Missouri MO-A Part 2: with the worksheet, lines 9 and 10 are zero.")
         if l["w3"] > l["w2"] or l["w2"] > l["w1"] or l["w6"] > l["w1"]:
-            raise ValueError("Missouri MO-A worksheet: line 2 is part of line 1, line 3 is part of line 2, and line 6 is not above line 1.")
+            raise refuse('State MO Schedules', '2', "Missouri MO-A worksheet: line 2 is part of line 1, line 3 is part of line 2, and line 6 is not above line 1.", "Missouri MO-A worksheet: line 2 is part of line 1, line 3 is part of line 2, and line 6 is not above line 1.")
         l["w4"] = l["w2"] - l["w3"]
         l["w5"] = percent(l["w4"], l["w1"])
         l["w7"] = l["11"] = whole(l["w6"] * l["w5"] / 100)
     else:
         if l["w1"] or l["w2"] or l["w6"]:
-            raise ValueError("Missouri MO-A worksheet is only for a limited state and local tax deduction.")
+            raise refuse('State MO Schedules', 'n/a', "Missouri MO-A worksheet is only for a limited state and local tax deduction.", "Missouri MO-A worksheet is only for a limited state and local tax deduction.")
         if l["10"] > l["9"]:
-            raise ValueError("Missouri MO-A Part 2 line 10 cannot be more than line 9.")
+            raise refuse('State MO Schedules', '10', "Missouri MO-A Part 2 line 10 cannot be more than line 9.", "Missouri MO-A Part 2 line 10 cannot be more than line 9.")
         l["11"] = l["9"] - l["10"]
     l["12"] = max(ZERO, l["8"] - l["11"])
 
@@ -98,12 +99,12 @@ def compute_mo_a_itemized(l, state_and_local_taxes_were_limited):
 def compute_mo_a_pension(l, filing_status, age_62_or_older, spouse_age_62_or_older):
     require_state_package("MO")
     if filing_status not in STATUSES:
-        raise ValueError("Missouri MO-A filing status must be one of " + ", ".join(STATUSES) + ".")
+        raise refuse('State MO Schedules', 'n/a', "Missouri MO-A filing status must be one of " + ", ".join(STATUSES) + ".", "Missouri MO-A filing status must be one of " + ", ".join(STATUSES) + ".")
     for c, old in (("y", age_62_or_older), ("s", spouse_age_62_or_older)):
         if l["c1" + c] and not old:
-            raise ValueError("Missouri MO-A Section C line 1 needs a person 62 or older. Disability benefits go on line 2.")
+            raise refuse('State MO Schedules', '1', "Missouri MO-A Section C line 1 needs a person 62 or older. Disability benefits go on line 2.", "Missouri MO-A Section C line 1 needs a person 62 or older. Disability benefits go on line 2.")
         if l["c1" + c] and l["c2" + c]:
-            raise ValueError("Missouri MO-A Section C: use line 1 or line 2 for one person, not both.")
+            raise refuse('State MO Schedules', '1', "Missouri MO-A Section C: use line 1 or line 2 for one person, not both.", "Missouri MO-A Section C: use line 1 or line 2 for one person, not both.")
         l["c3" + c] = l["a3" + c] = l["c1" + c] + l["c2" + c]
         l["a2" + c] = min(l["a1" + c], Decimal(47633))
         l["a4" + c] = max(ZERO, l["a2" + c] - l["a3" + c])
@@ -135,7 +136,7 @@ def compute_mo_nri(l):
         l["u" + n] = l["r" + n] + l["s" + n] - l["t" + n]
         l["1" + c] = max(ZERO, l["u" + n])
         if l["1" + c] and not l["2" + c]:
-            raise ValueError("Missouri MO-NRI Part C line 2 needs the total adjusted gross income (MO-1040 line 5).")
+            raise refuse('State MO Schedules', '2', "Missouri MO-NRI Part C line 2 needs the total adjusted gross income (MO-1040 line 5).", "Missouri MO-NRI Part C line 2 needs the total adjusted gross income (MO-1040 line 5).")
         l["3" + c] = percent(l["1" + c], l["2" + c])
 
 
@@ -165,15 +166,15 @@ def compute_mo_cr_1(l):
 def compute_mo_pts(l, married_filing_combined, housing, sixty_five_or_older_but_part_year_resident):
     require_state_package("MO")
     if sixty_five_or_older_but_part_year_resident:
-        raise ValueError("Missouri MO-PTS box A (65 or older) needs a full-year Missouri resident.")
+        raise refuse('State MO Schedules', 'n/a', "Missouri MO-PTS box A (65 or older) needs a full-year Missouri resident.", "Missouri MO-PTS box A (65 or older) needs a full-year Missouri resident.")
     if housing not in ENTRY_CHOICES["housing"]:
-        raise ValueError("Missouri MO-PTS housing must be one of " + ", ".join(ENTRY_CHOICES["housing"]) + ".")
+        raise refuse('State MO Schedules', 'n/a', "Missouri MO-PTS housing must be one of " + ", ".join(ENTRY_CHOICES["housing"]) + ".", "Missouri MO-PTS housing must be one of " + ", ".join(ENTRY_CHOICES["housing"]) + ".")
     owned = housing == ENTRY_CHOICES["housing"][0]
     l["8"] = span(l, "1", "7")
     l["9"] = Decimal((4000 if owned else 2000) if married_filing_combined else 0)
     l["10"] = max(ZERO, l["8"] - l["9"])
     if l["10"] > (30000 if owned else 27200):
-        raise ValueError(f"Missouri MO-PTS: net household income over ${30000 if owned else 27200:,} is not eligible for the property tax credit.")
+        raise refuse('State MO Schedules', 'n/a', f"Missouri MO-PTS: net household income over ${30000 if owned else 27200:,} is not eligible for the property tax credit.", f"Missouri MO-PTS: net household income over ${30000 if owned else 27200:,} is not eligible for the property tax credit.")
     l["11"], l["12"] = min(l["11"], Decimal(1100)), min(l["12"], Decimal(750))
     l["13"] = min(l["11"] + l["12"], Decimal(1100))
     l["14"] = property_tax_credit(l["10"], l["13"])
@@ -184,11 +185,11 @@ def compute_mo_pts(l, married_filing_combined, housing, sixty_five_or_older_but_
 def compute_mo_wftc(l, filing_status, investment_income, claimed_as_dependent):
     require_state_package("MO")
     if filing_status not in STATUSES:
-        raise ValueError("Missouri MO-WFTC filing status must be one of " + ", ".join(STATUSES) + ".")
+        raise refuse('State MO Schedules', 'n/a', "Missouri MO-WFTC filing status must be one of " + ", ".join(STATUSES) + ".", "Missouri MO-WFTC filing status must be one of " + ", ".join(STATUSES) + ".")
     if filing_status == "mfs" or claimed_as_dependent:
-        raise ValueError("Missouri MO-WFTC is not allowed for married filing separately or a person claimed as a dependent.")
+        raise refuse('State MO Schedules', 'n/a', "Missouri MO-WFTC is not allowed for married filing separately or a person claimed as a dependent.", "Missouri MO-WFTC is not allowed for married filing separately or a person claimed as a dependent.")
     if Decimal(investment_income or 0) > 4400:
-        raise ValueError("Missouri MO-WFTC is not allowed with investment income over $4,400.")
+        raise refuse('State MO Schedules', 'n/a', "Missouri MO-WFTC is not allowed with investment income over $4,400.", "Missouri MO-WFTC is not allowed with investment income over $4,400.")
     l["6"] = whole(l["5"] * Decimal("0.20"))
     l["9"] = max(ZERO, l["7"] - l["8"])
     l["10"] = min(l["6"], l["9"])

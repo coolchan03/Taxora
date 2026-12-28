@@ -19,6 +19,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import REQUIRED, sheet, total
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 RECIPROCAL = ("Indiana", "Maryland", "New Jersey", "Ohio", "Virginia", "West Virginia")
 _COLUMN = ("1{c} w2 compensation {w}; 2{c} employee business expenses {w}; 3{c} other earned income {w}; 5{c} net profit {w}; 6{c} net loss {w}; "
@@ -30,11 +31,11 @@ def _rate(p, percent, source):
     try:
         rate = Decimal(str(percent).strip() or "0")
     except ArithmeticError:
-        raise ValueError(f"{p}: type the local rate as a percent, for example 1.25.") from None
+        raise refuse('State PA Local', 'n/a', f"{p}: type the local rate as a percent, for example 1.25.", f"{p}: type the local rate as a percent, for example 1.25.") from None
     if not 0 <= rate <= 5:
-        raise ValueError(f"{p}: the local rate must be from 0 to 5 percent.")
+        raise refuse('State PA Local', 'n/a', f"{p}: the local rate must be from 0 to 5 percent.", f"{p}: the local rate must be from 0 to 5 percent.")
     if rate and not str(source).strip():
-        raise ValueError(f"{p}: name the source of the rate (the DCED tax register entry or the tax collector).")
+        raise refuse('State PA Local', 'n/a', f"{p}: name the source of the rate (the DCED tax register entry or the tax collector).", f"{p}: name the source of the rate (the DCED tax register entry or the tax collector).")
     return rate / 100
 
 
@@ -53,7 +54,7 @@ def compute_clgs_32_1(l, local_rate_percent, rate_source):
         l["13" + c] = total(l, "10" + c, "11" + c, "12" + c)
         over = max(ZERO, l["13" + c] - l["9" + c])
         if l["15" + c] > over:
-            raise ValueError(f"{p} line 15 cannot be more than the overpayment of {over}.")
+            raise refuse('State PA Local', '15', f"{p} line 15 cannot be more than the overpayment of {over}.", f"{p} line 15 cannot be more than the overpayment of {over}.")
         l["14" + c] = over - l["15" + c]
         l["16" + c] = max(ZERO, l["9" + c] - l["13" + c])
         l["19" + c] = total(l, "16" + c, "17" + c, "18" + c)
@@ -80,12 +81,12 @@ def compute_clgs_32_1_worksheets(l, home_rate_percent, rate_source, other_state)
     l["g4"] = allowed
     if l["n1"]:
         if " ".join(str(other_state).split()).title() in RECIPROCAL:
-            raise ValueError(f"{p}: {other_state} has a reciprocal agreement with Pennsylvania, so there is no credit. Ask that state for the refund.")
+            raise refuse('State PA Local', 'n/a', f"{p}: {other_state} has a reciprocal agreement with Pennsylvania, so there is no credit. Ask that state for the refund.", f"{p}: {other_state} has a reciprocal agreement with Pennsylvania, so there is no credit. Ask that state for the refund.")
         l["n2"] = whole(l["n1"] * rate)
         l["n4"] = whole(l["n1"] * Decimal("0.0307"))
         l["n5"] = min(l["n2"], max(ZERO, l["n3"] - l["n4"]))
     if l["p2"] > 12:
-        raise ValueError(f"{p}: months at this residence cannot be more than 12.")
+        raise refuse('State PA Local', 'n/a', f"{p}: months at this residence cannot be more than 12.", f"{p}: months at this residence cannot be more than 12.")
     l["p4"], l["p5"] = whole(l["p1"] * l["p2"] / 12), whole(l["p3"] * l["p2"] / 12)
 
 
@@ -95,7 +96,7 @@ def compute_local_services_tax(l, exempt_military_or_disabled_veteran, grants_lo
     """The low-income exemption (under $12,000) is required above a $10 rate; at $10 or less, tick the box if the municipality grants it."""
     require_state_package("PA")
     if l["1"] > 52:
-        raise ValueError("Local services tax: the combined rate cannot be more than $52 a year.")
+        raise refuse('State PA Local', 'n/a', "Local services tax: the combined rate cannot be more than $52 a year.", "Local services tax: the combined rate cannot be more than $52 a year.")
     low = l["2"] < 12000 and (l["1"] > 10 or grants_low_income_exemption)
     l["4"] = ZERO if low or exempt_military_or_disabled_veteran else l["1"]
     l["5"] = max(ZERO, l["4"] - l["3"])
@@ -152,7 +153,7 @@ def compute_philadelphia_birt(l):
     """Business income and receipts tax. 6 is the income part, which can be credited in part on the net profits tax. 10 is the 2026 estimate (100%)."""
     require_state_package("PA")
     if l["4"] > max(ZERO, l["3"]):
-        raise ValueError("Philadelphia BIRT: the loss carryforward cannot be more than the net income.")
+        raise refuse('State PA Local', 'n/a', "Philadelphia BIRT: the loss carryforward cannot be more than the net income.", "Philadelphia BIRT: the loss carryforward cannot be more than the net income.")
     l["2"] = whole(l["1"] * Decimal("0.00141"))
     l["5"] = max(ZERO, l["3"] - l["4"])
     l["6"] = whole(l["5"] * Decimal("0.0571"))

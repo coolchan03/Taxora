@@ -252,6 +252,8 @@ try {
   // A fresh emulator is slow at first and its own home screen may stop responding; that dialog would cover the app.
   // Taxora's own hangs are still caught: the log is checked at the end.
   shell("settings put global hide_error_dialogs 1");
+  // That setting only stops new dialogs. Stopping the launcher closes one raised while the emulator booted.
+  shell("am force-stop com.google.android.apps.nexuslauncher");
   shell("am wait-for-broadcast-idle");
   adb("install", "-r", APK);
   const info = shell(`dumpsys package ${PKG}`);

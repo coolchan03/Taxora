@@ -3,6 +3,7 @@ from decimal import Decimal
 from .engine import Input, Rule, Source, Package, evaluate, money
 from .model import CalculationResult, Diagnostic, validate_year
 from .generated_2025 import FORM_1120H
+from .diagnostics import refuse
 
 FORM_SOURCE = "irs-1120h-2024-form"
 INSTRUCTION_SOURCE = "irs-1120h-2024-instructions"
@@ -53,7 +54,7 @@ PAYMENT_FIELDS = (
 def package_1120h(tax_year):
     validate_year(tax_year)
     if tax_year not in _SOURCE_META:
-        raise ValueError("No validated calculation package is installed for this year.")
+        raise refuse('Rules', 'n/a', "No validated calculation package is installed for this year.", "No validated calculation package is installed for this year.")
     meta = _SOURCE_META[tax_year]
     form_source, instruction_source = meta["form_name"], meta["instruction_name"]
     inputs = (Input("association_type", "Association type", "choice",
@@ -66,7 +67,7 @@ def package_1120h(tax_year):
     generated = {}
     if tax_year == 2025:
         if FORM_1120H.sources[0].sha256 != meta["form_sha"]:
-            raise ValueError("Generated HOA rules do not match the installed form.")
+            raise refuse('Rules', 'n/a', "Generated HOA rules do not match the installed form.", "Generated HOA rules do not match the installed form.")
         generated = {"line" + rule.id: rule for rule in FORM_1120H.rules}
     fields = {label.split()[0]: key for key, label in INCOME_FIELDS + DEDUCTION_FIELDS}
 
@@ -77,7 +78,7 @@ def package_1120h(tax_year):
             rule = generated[name]
             mapped = tuple(fields.get(n, "line" + n) for n in rule.dependencies)
             if (rule.operation, mapped) != (operation, tuple(dependencies)):
-                raise ValueError(f"Review changed HOA arithmetic for {name}.")
+                raise refuse('Rules', 'n/a', f"Review changed HOA arithmetic for {name}.", f"Review changed HOA arithmetic for {name}.")
             operation, dependencies = rule.operation, mapped
         return Rule(name, label, operation, tuple(dependencies), tuple(parameters), sources)
     rules = (

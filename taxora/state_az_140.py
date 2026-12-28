@@ -21,6 +21,7 @@ from decimal import Decimal
 
 from taxora._state_lines import ZERO, count, gate_inputs, nonneg, signed, status, whole
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 _P = "Arizona Form 140"
 STATUSES = ("single", "mfj", "mfs", "hoh")
@@ -98,7 +99,7 @@ def compute_az140(*, filing_status, federal_agi, small_business_income="0", non_
         l[line] = n(line, value)
     l["27"] = signed(partnership_subtraction)
     if l["29a"] > 2500 * people:
-        raise ValueError(f"{_P} line 29a exclusion is limited to $2,500 per taxpayer.")
+        raise refuse('State AZ 140', '29a', f"{_P} line 29a exclusion is limited to $2,500 per taxpayer.", f"{_P} line 29a exclusion is limited to $2,500 per taxpayer.")
     l["35"] = l["19"] - sum(l[k] for k in ("24", "25", "26", "27", "28", "29a", "29b", "30", "31", "32", "33", "34c"))
     l["37"] = l["35"] - l["36"]
     l["38"] = 2100 * Decimal(count(_P, "box 8", age_65_boxes, people))
@@ -113,7 +114,7 @@ def compute_az140(*, filing_status, federal_agi, small_business_income="0", non_
         l["44"] = whole(max(ZERO, gifts - credit_gifts) * Decimal("0.34"))
     else:
         if gifts or credit_gifts:
-            raise ValueError(f"{_P} line 44 is only for the standard deduction.")
+            raise refuse('State AZ 140', '44', f"{_P} line 44 is only for the standard deduction.", f"{_P} line 44 is only for the standard deduction.")
         l["43"], l["44"] = n("43", itemized_deduction), ZERO
     l["45"] = max(ZERO, l["42"] - l["43"] - l["44"])
     l["46"] = whole(l["45"] * Decimal("0.025"))
@@ -136,6 +137,6 @@ def compute_az140(*, filing_status, federal_agi, small_business_income="0", non_
     l["60"], l["61"] = max(ZERO, l["52"] - l["59"]), max(ZERO, l["59"] - l["52"])
     l["62"] = n("62", apply_to_estimates)
     if l["62"] > l["61"]:
-        raise ValueError(f"{_P} line 62 cannot exceed the line 61 overpayment.")
+        raise refuse('State AZ 140', '62', f"{_P} line 62 cannot exceed the line 61 overpayment.", f"{_P} line 62 cannot exceed the line 61 overpayment.")
     l["63"] = l["61"] - l["62"]
     return l

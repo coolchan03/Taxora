@@ -23,6 +23,7 @@ import re
 
 from taxora.money import money
 from taxora.source_registry import require_verified
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 KINDS = {"partnership", "estate", "trust", "foreign_partnership", "foreign_estate", "foreign_trust"}
@@ -35,13 +36,13 @@ EIN_RE = re.compile(r"^(?:\d{2}-?\d{7}|[A-Z0-9][A-Z0-9-]{2,24})$")
 
 def _date(value, label):
     if type(value) is not str:
-        raise ValueError(f"Form 1065 line 4 {label} must be an ISO date.")
+        raise refuse('Form 1065', '4', f"Form 1065 line 4 {label} must be an ISO date.", f"Form 1065 line 4 {label} must be an ISO date.")
     try:
         parsed = date.fromisoformat(value)
     except ValueError:
-        raise ValueError(f"Form 1065 line 4 {label} must be an ISO date.") from None
+        raise refuse('Form 1065', '4', f"Form 1065 line 4 {label} must be an ISO date.", f"Form 1065 line 4 {label} must be an ISO date.") from None
     if parsed.isoformat() != value:
-        raise ValueError(f"Form 1065 line 4 {label} must use YYYY-MM-DD format.")
+        raise refuse('Form 1065', '4', f"Form 1065 line 4 {label} must use YYYY-MM-DD format.", f"Form 1065 line 4 {label} must use YYYY-MM-DD format.")
     return parsed
 
 
@@ -49,7 +50,7 @@ def _amount(value, label):
     try:
         return money(value)
     except ValueError as exc:
-        raise ValueError(f"Invalid Form 1065 line 4 {label}: {exc}") from None
+        raise refuse('Form 1065', '4', f"Invalid Form 1065 line 4 {label}: {exc}", f"Invalid Form 1065 line 4 {label}: {exc}") from None
 
 
 def compute_line4(*, return_period_start, return_period_end, sources):
@@ -59,40 +60,40 @@ def compute_line4(*, return_period_start, return_period_end, sources):
     start = _date(return_period_start, "return period start")
     end = _date(return_period_end, "return period end")
     if start > end or end.year not in {2025, 2026}:
-        raise ValueError("Form 1065 line 4 requires a valid return period for the 2025 filing year.")
+        raise refuse('Form 1065', '4', "Form 1065 line 4 requires a valid return period for the 2025 filing year.", "Form 1065 line 4 requires a valid return period for the 2025 filing year.")
     if type(sources) is not list:
-        raise ValueError("Form 1065 line 4 sources must be a list.")
+        raise refuse('Form 1065', '4', "Form 1065 line 4 sources must be a list.", "Form 1065 line 4 sources must be a list.")
     statement = []
     seen = set()
     routed = {"schedule_k_11_zz": [], "form8825_22a": [], "schedule_k_3a": [], "schedule_k_portfolio": []}
     total = ZERO
     for index, row in enumerate(sources):
         if type(row) is not dict:
-            raise ValueError(f"Form 1065 line 4 source {index + 1} must be an object.")
+            raise refuse('Form 1065', '4', f"Form 1065 line 4 source {index + 1} must be an object.", f"Form 1065 line 4 source {index + 1} must be an object.")
         unknown = set(row) - FIELDS - OPTIONAL
         if unknown:
-            raise ValueError(f"Unknown Form 1065 line 4 source field(s): {', '.join(sorted(unknown))}.")
+            raise refuse('Form 1065', '4', f"Unknown Form 1065 line 4 source field(s): {', '.join(sorted(unknown))}.", f"Unknown Form 1065 line 4 source field(s): {', '.join(sorted(unknown))}.")
         missing = FIELDS - set(row)
         if missing:
-            raise ValueError(f"Missing Form 1065 line 4 source field: {sorted(missing)[0]}.")
+            raise refuse('Form 1065', '4', f"Missing Form 1065 line 4 source field: {sorted(missing)[0]}.", f"Missing Form 1065 line 4 source field: {sorted(missing)[0]}.")
         if type(row["name"]) is not str or not row["name"].strip():
-            raise ValueError(f"Form 1065 line 4 source {index + 1} requires an entity name.")
+            raise refuse('Form 1065', '4', f"Form 1065 line 4 source {index + 1} requires an entity name.", f"Form 1065 line 4 source {index + 1} requires an entity name.")
         if type(row["address"]) is not str or not row["address"].strip():
-            raise ValueError(f"Form 1065 line 4 source {index + 1} requires an entity address.")
+            raise refuse('Form 1065', '4', f"Form 1065 line 4 source {index + 1} requires an entity address.", f"Form 1065 line 4 source {index + 1} requires an entity address.")
         if type(row["ein"]) is not str or not EIN_RE.fullmatch(row["ein"]):
-            raise ValueError(f"Form 1065 line 4 source {index + 1} requires an EIN or reviewed foreign tax identifier.")
+            raise refuse('Form 1065', '4', f"Form 1065 line 4 source {index + 1} requires an EIN or reviewed foreign tax identifier.", f"Form 1065 line 4 source {index + 1} requires an EIN or reviewed foreign tax identifier.")
         if type(row["entity_kind"]) is not str or row["entity_kind"] not in KINDS:
-            raise ValueError(f"Unsupported Form 1065 line 4 entity type: {row['entity_kind']!r}.")
+            raise refuse('Form 1065', '4', f"Unsupported Form 1065 line 4 entity type: {row['entity_kind']!r}.", f"Unsupported Form 1065 line 4 entity type: {row['entity_kind']!r}.")
         source_end = _date(row["period_end"], f"source {index + 1} period-end date")
         if not start <= source_end <= end:
-            raise ValueError(f"Form 1065 line 4 source {index + 1} period-end date is outside the return period.")
+            raise refuse('Form 1065', '4', f"Form 1065 line 4 source {index + 1} period-end date is outside the return period.", f"Form 1065 line 4 source {index + 1} period-end date is outside the return period.")
         if type(row["is_ptp"]) is not bool or type(row["basis_limit_reviewed"]) is not bool:
-            raise ValueError("Form 1065 line 4 PTP and basis-limit review indicators must be explicit booleans.")
+            raise refuse('Form 1065', '4', "Form 1065 line 4 PTP and basis-limit review indicators must be explicit booleans.", "Form 1065 line 4 PTP and basis-limit review indicators must be explicit booleans.")
         ordinary = _amount(row["ordinary_income_loss"], f"source {index + 1} ordinary income/loss")
         portfolio = _amount(row["portfolio_income_loss"], f"source {index + 1} portfolio income/loss")
         rental = _amount(row["rental_activity_income_loss"], f"source {index + 1} rental activity income/loss")
         if min(ordinary, portfolio, rental) < ZERO and not row["basis_limit_reviewed"]:
-            raise ValueError("Form 1065 line 4 partnership loss requires a reviewed basis limitation review.")
+            raise refuse('Form 1065', '4', "Form 1065 line 4 partnership loss requires a reviewed basis limitation review.", "Form 1065 line 4 partnership loss requires a reviewed basis limitation review.")
         label = {"name": row["name"].strip(), "ein": row["ein"]}
         if row["is_ptp"]:
             if ordinary != ZERO:
@@ -105,26 +106,28 @@ def compute_line4(*, return_period_start, return_period_end, sources):
             elif kind == "other":
                 routed["schedule_k_3a"].append({**label, "amount": rental})
             else:
-                raise ValueError("A Form 1065 line 4 source with rental activity income (loss) needs rental_kind "
+                raise refuse('Form 1065', '4', "A Form 1065 line 4 source with rental activity income (loss) needs rental_kind "
+                                 "\"real_estate\" (Form 8825 line 22a) or \"other\" (Schedule K line 3a).", "A Form 1065 line 4 source with rental activity income (loss) needs rental_kind "
                                  "\"real_estate\" (Form 8825 line 22a) or \"other\" (Schedule K line 3a).")
         elif "rental_kind" in row:
-            raise ValueError("rental_kind is only for a nonzero rental activity amount.")
+            raise refuse('Form 1065', 'n/a', "rental_kind is only for a nonzero rental activity amount.", "rental_kind is only for a nonzero rental activity amount.")
         if portfolio != ZERO:
             lines = row.get("portfolio_lines")
             if type(lines) is not dict or not lines or set(lines) - set(PORTFOLIO_LINES):
-                raise ValueError("A Form 1065 line 4 source with portfolio income (loss) needs portfolio_lines on "
+                raise refuse('Form 1065', '4', "A Form 1065 line 4 source with portfolio income (loss) needs portfolio_lines on "
+                                 "Schedule K lines " + ", ".join(PORTFOLIO_LINES) + ".", "A Form 1065 line 4 source with portfolio income (loss) needs portfolio_lines on "
                                  "Schedule K lines " + ", ".join(PORTFOLIO_LINES) + ".")
             split = {k: _amount(v, f"source {index + 1} portfolio line {k}") for k, v in lines.items()}
             if sum(split.values(), ZERO) != portfolio:
-                raise ValueError(f"Form 1065 line 4 source {index + 1} portfolio_lines don't add up to its portfolio amount.")
+                raise refuse('Form 1065', '4', f"Form 1065 line 4 source {index + 1} portfolio_lines don't add up to its portfolio amount.", f"Form 1065 line 4 source {index + 1} portfolio_lines don't add up to its portfolio amount.")
             for k, v in split.items():
                 if v != ZERO:
                     routed["schedule_k_portfolio"].append({**label, "line": k, "amount": v})
         elif "portfolio_lines" in row:
-            raise ValueError("portfolio_lines is only for a nonzero portfolio amount.")
+            raise refuse('Form 1065', 'n/a', "portfolio_lines is only for a nonzero portfolio amount.", "portfolio_lines is only for a nonzero portfolio amount.")
         key = (row["ein"], source_end)
         if key in seen:
-            raise ValueError(f"Duplicate Form 1065 line 4 source for EIN and period end {source_end}.")
+            raise refuse('Form 1065', '4', f"Duplicate Form 1065 line 4 source for EIN and period end {source_end}.", f"Duplicate Form 1065 line 4 source for EIN and period end {source_end}.")
         seen.add(key)
         total += ordinary
         if row["is_ptp"]:

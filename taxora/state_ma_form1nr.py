@@ -17,6 +17,7 @@ from taxora._state_lines import ZERO, count, nonneg, signed, status, whole
 from taxora.entry_state_tables import grid
 from taxora.release_scope import require_state_package
 from taxora.state_ma_form1 import STATUSES, _PERSONAL, detail_lines, tax_on_5_percent_income
+from .diagnostics import refuse
 
 _P = "Massachusetts Form 1-NR/PY"
 DETAIL = {"37a": "Endangered Wildlife Conservation", "37b": "Organ Transplant", "37c": "HIV and Hepatitis Fund", "37d": "U.S. Olympic",
@@ -64,17 +65,17 @@ def compute_1nrpy(*, filing_status, residency, resident_days=0, federal_income="
                   excess_pfml="0", real_estate_withholding="0", apply_to_estimates="0", optional_rate=False, reviewed=False):
     require_state_package("MA")
     if not reviewed:
-        raise ValueError(f"{_P} input must be reviewed.")
+        raise refuse('State MA Form1Nr', 'n/a', f"{_P} input must be reviewed.", f"{_P} input must be reviewed.")
     status(_P, filing_status, STATUSES)
     if residency not in ("nonresident", "part-year"):
-        raise ValueError(f"{_P} residency must be nonresident or part-year; both in one year needs Schedule R/NR, which is not built.")
+        raise refuse('State MA Form1Nr', 'n/a', f"{_P} residency must be nonresident or part-year; both in one year needs Schedule R/NR, which is not built.", f"{_P} residency must be nonresident or part-year; both in one year needs Schedule R/NR, which is not built.")
     part = residency == "part-year"
     n = lambda label, v: nonneg(_P, "line " + label, v)
     days = count(_P, "line 3 days", resident_days, 365)
     if part != bool(days):
-        raise ValueError(f"{_P} line 3 days are entered by part-year residents only.")
+        raise refuse('State MA Form1Nr', '3', f"{_P} line 3 days are entered by part-year residents only.", f"{_P} line 3 days are entered by part-year residents only.")
     if not part and (other_states or health or schedule_cb or child_family_persons or n("47b", federal_eic)):
-        raise ValueError(f"{_P} lines 34, 39, 47, 48 and 50 are not for nonresidents.")
+        raise refuse('State MA Form1Nr', '34', f"{_P} lines 34, 39, 47, 48 and 50 are not for nonresidents.", f"{_P} lines 34, 39, 47, 48 and 50 are not for nonresidents.")
     people = 2 if filing_status == "mfj" else 1
     deps, rate, extra = count(_P, "line 4b dependents", dependents), Decimal("0.0585" if optional_rate else "0.05"), {}
     l = {"a": signed(federal_income), "b": signed(federal_agi), "3_days": Decimal(days), "3": _ratio(Decimal(days), Decimal(365)),
@@ -87,7 +88,7 @@ def compute_1nrpy(*, filing_status, residency, resident_days=0, federal_income="
     share = n("13f", apportioned_wages)
     if share:
         if part or not outside + inside:
-            raise ValueError(f"{_P} line 13 needs a nonresident's working days inside and outside Massachusetts.")
+            raise refuse('State MA Form1Nr', '13', f"{_P} line 13 needs a nonresident's working days inside and outside Massachusetts.", f"{_P} line 13 needs a nonresident's working days inside and outside Massachusetts.")
         l["13a"], l["13b"], l["13c"] = Decimal(outside), Decimal(inside), Decimal(outside + inside)
         l["13d"] = Decimal(count(_P, "line 13d", nonworking_days, 366))
         l["13e"], l["13f"] = _ratio(l["13b"], l["13c"]), share
@@ -110,13 +111,13 @@ def compute_1nrpy(*, filing_status, residency, resident_days=0, federal_income="
         l["14f"] = l["14d"] + l["14e"]
         l["14g"] = _ratio(l["14d"], l["14f"])
     elif n("14e", other_state_income):
-        raise ValueError(f"{_P} line 14 is for nonresidents.")
+        raise refuse('State MA Form1Nr', '14', f"{_P} line 14 is for nonresidents.", f"{_P} line 14 is for nonresidents.")
     l["15a"], l["15b"] = min(n("15a", retirement_paid), Decimal(2000)), min(n("15b", spouse_retirement_paid), Decimal(2000))
     if l["15b"] and filing_status != "mfj":
-        raise ValueError(f"{_P} line 15b is only for a joint return.")
+        raise refuse('State MA Form1Nr', '15b', f"{_P} line 15b is only for a joint return.", f"{_P} line 15b is only for a joint return.")
     l["18a"] = n("18a", rent_paid)
     if l["18a"] and not part and not only_home_here:
-        raise ValueError(f"{_P} line 18 is for a nonresident only when there is no home outside Massachusetts.")
+        raise refuse('State MA Form1Nr', '18', f"{_P} line 18 is for a nonresident only when there is no home outside Massachusetts.", f"{_P} line 18 is for a nonresident only when there is no home outside Massachusetts.")
     l["18"] = min(whole(l["18a"] / 2), Decimal(2000 if filing_status == "mfs" else 4000))
     adjustments = l["19"] = ZERO
     if schedule_y:
@@ -146,7 +147,7 @@ def compute_1nrpy(*, filing_status, residency, resident_days=0, federal_income="
     extra["schedule_4"] = ma.surtax(l["23"], l["24"] + i85 + i12, gain)
     l["32b"], l["32c"] = extra["schedule_4"]["7"] if extra["schedule_4"] else ZERO, n("32c", composite_tax)
     if l["32c"] and (part or not l["32b"]):
-        raise ValueError(f"{_P} line 32c is only for a nonresident with 4% surtax.")
+        raise refuse('State MA Form1Nr', '32c', f"{_P} line 32c is only for a nonresident with 4% surtax.", f"{_P} line 32c is only for a nonresident with 4% surtax.")
     l["32"] = max(ZERO, l["32a"] + l["32b"] - l["32c"])
     nts, qualifies = ma.nts_nr(filing_status=filing_status, dependents=deps, line_12=l["12"], adjustments=adjustments,
                                line_5=b["35"] if b else ZERO, line_6=d["19"] if b else ZERO, tax=l["32"] - l["29"] - l["30"],
@@ -159,7 +160,7 @@ def compute_1nrpy(*, filing_status, residency, resident_days=0, federal_income="
     l["34"], l["35"] = ZERO, n("35", other_credits)
     if other_states:
         if l["32b"]:
-            raise ValueError(f"{_P} line 34 with the 4% surtax needs the online Schedule OJC worksheet.")
+            raise refuse('State MA Form1Nr', '34', f"{_P} line 34 with the 4% surtax needs the online Schedule OJC worksheet.", f"{_P} line 34 with the 4% surtax needs the online Schedule OJC worksheet.")
         ojc = extra["schedule_ojc"] = ma.other_state_credit(
             states=other_states, limited_credit=l["33"], five=(l["12"], whole(l["23"] * rate)),
             short=(b["7"] + b["13c"], whole(l["24"] * rate) + l["27"]) if b else (ZERO, ZERO), long=(d["13"], l["28"]) if b else (ZERO, ZERO))
@@ -178,7 +179,7 @@ def compute_1nrpy(*, filing_status, residency, resident_days=0, federal_income="
         l[line] = n(line, value)
     l["47b"] = n("47b", federal_eic)
     if l["47b"] and filing_status == "mfs" and not mfs_eic_exception:
-        raise ValueError(f"{_P} line 47 is not allowed for married filing separately without the exception.")
+        raise refuse('State MA Form1Nr', '47', f"{_P} line 47 is not allowed for married filing separately without the exception.", f"{_P} line 47 is not allowed for married filing separately without the exception.")
     l["47c"] = whole(l["47b"] * Decimal("0.40"))
     l["47"], l["48"] = whole(l["47c"] * l["3"]), ZERO
     if schedule_cb:
@@ -187,7 +188,7 @@ def compute_1nrpy(*, filing_status, residency, resident_days=0, federal_income="
         l["48"] = cb["credit"]
     persons = count(_P, "line 50 persons", child_family_persons)
     if persons and filing_status == "mfs":
-        raise ValueError(f"{_P} line 50 is not allowed for married filing separately.")
+        raise refuse('State MA Form1Nr', '50', f"{_P} line 50 is not allowed for married filing separately.", f"{_P} line 50 is not allowed for married filing separately.")
     l["50a"], l["50b"] = Decimal(persons), Decimal(440 * persons)
     l["50"] = whole(l["50b"] * l["3"])
     l["52"] = l["47"] + l["48"] + l["50"] + l["51"]
@@ -195,7 +196,7 @@ def compute_1nrpy(*, filing_status, residency, resident_days=0, federal_income="
     l["56"], l["59"] = max(ZERO, l["55"] - l["41"]), max(ZERO, l["41"] - l["55"])
     l["57"] = n("57", apply_to_estimates)
     if l["57"] > l["56"]:
-        raise ValueError(f"{_P} line 57 cannot exceed the line 56 overpayment.")
+        raise refuse('State MA Form1Nr', '57', f"{_P} line 57 cannot exceed the line 56 overpayment.", f"{_P} line 57 cannot exceed the line 56 overpayment.")
     l["58"] = l["56"] - l["57"]
     l.update({k: v for k, v in extra.items() if v})
     return l

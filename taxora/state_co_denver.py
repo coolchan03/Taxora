@@ -9,6 +9,7 @@ from decimal import Decimal
 
 from taxora._state_sheet import sheet
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 EMPLOYEE = Decimal("5.75")
 BUSINESS = Decimal("4")
@@ -20,10 +21,10 @@ def compute(l):
     require_state_package("CO")
     for n in "12":
         if l[n] != l[n].to_integral_value():
-            raise ValueError(f"Denver occupational tax worksheet line {n}: enter whole months.")
+            raise refuse('State CO Denver', 'see message', f"Denver occupational tax worksheet line {n}: enter whole months.", f"Denver occupational tax worksheet line {n}: enter whole months.")
     l["3"] = l["1"] * EMPLOYEE
     l["4"] = (l["1"] + l["2"]) * BUSINESS
     l["5"] = l["3"] + l["4"]
     if l["6"] > l["5"]:
-        raise ValueError("Denver occupational tax worksheet line 6: payments are more than the tax; ask the city for a refund.")
+        raise refuse('State CO Denver', '6', "Denver occupational tax worksheet line 6: payments are more than the tax; ask the city for a refund.", "Denver occupational tax worksheet line 6: payments are more than the tax; ask the city for a refund.")
     l["7"] = l["5"] - l["6"]

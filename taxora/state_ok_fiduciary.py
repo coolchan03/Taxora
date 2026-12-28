@@ -11,6 +11,7 @@ from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import at_most, sheet, total
 from taxora.release_scope import require_state_package
 from taxora.state_ok_form511 import tax_2025
+from .diagnostics import refuse
 
 FORM = "Form 513"
 _INCOME = (("1", "interest"), ("4", "dividends"), ("5", "business income"), ("6", "capital gain"), ("7", "rents partnerships and trusts"),
@@ -35,9 +36,9 @@ def fiduciary_tax(taxable_income):
 def compute(l, nonresident, special_trust):
     require_state_package("OK")
     if nonresident:
-        raise ValueError(f"{FORM} is for residents. A nonresident estate or trust uses Form 513-NR, which is not supported.")
+        raise refuse(FORM, 'n/a', f"{FORM} is for residents. A nonresident estate or trust uses Form 513-NR, which is not supported.", f"{FORM} is for residents. A nonresident estate or trust uses Form 513-NR, which is not supported.")
     if special_trust:
-        raise ValueError(f"{FORM}: an electing small business or charitable trust attaches its own tax computation, which is not supported.")
+        raise refuse(FORM, 'n/a', f"{FORM}: an electing small business or charitable trust attaches its own tax computation, which is not supported.", f"{FORM}: an electing small business or charitable trust attaches its own tax computation, which is not supported.")
     for c in "ab":
         l["11" + c] = sum((l.get(f"{n}{c}", ZERO) for n in range(1, 11)), ZERO)
 

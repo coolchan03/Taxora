@@ -19,6 +19,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import REQUIRED, sheet, total
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 STATUSES = ("single", "mfj", "mfs", "hoh")
 _POINT = Decimal("0.0001")
@@ -38,9 +39,9 @@ def _retirement(l, ss, pension, age, survivor, full_to, agi):
     if not l[ss] and not l[pension]:
         return
     if age is None:
-        raise ValueError(who + " need the person's age on December 31, 2025.")
+        raise refuse('State CO Schedules', 'n/a', who + " need the person's age on December 31, 2025.", who + " need the person's age on December 31, 2025.")
     if age < 55 and not survivor:
-        raise ValueError(who + ": a person under 55 may subtract only benefits received because of a death.")
+        raise refuse('State CO Schedules', 'n/a', who + ": a person under 55 may subtract only benefits received because of a death.", who + ": a person under 55 may subtract only benefits received because of a death.")
     limit = Decimal(24000 if age >= 65 else 20000)
     if age < 65 and not (age >= 55 and full_to and agi <= full_to):
         l[ss] = min(l[ss], Decimal(20000))
@@ -59,10 +60,10 @@ def compute_dr0104ad(l, filing_status, federal_agi, age_count, spouse_age_count,
     """age_count is the age in years on December 31, 2025."""
     require_state_package("CO")
     if filing_status not in STATUSES:
-        raise ValueError("Colorado DR 0104AD filing status must be one of " + ", ".join(STATUSES) + ".")
+        raise refuse('State CO Schedules', 'n/a', "Colorado DR 0104AD filing status must be one of " + ", ".join(STATUSES) + ".", "Colorado DR 0104AD filing status must be one of " + ", ".join(STATUSES) + ".")
     joint = filing_status == "mfj"
     if not joint and (l["5"] or l["6"] or l["8"]):
-        raise ValueError("Colorado DR 0104AD spouse lines 5, 6 and 8 are only for a joint return.")
+        raise refuse('State CO Schedules', '5', "Colorado DR 0104AD spouse lines 5, 6 and 8 are only for a joint return.", "Colorado DR 0104AD spouse lines 5, 6 and 8 are only for a joint return.")
     agi = Decimal(str(federal_agi or 0))
     age, spouse_age = (int(a) if a not in (None, "") else None for a in (age_count, spouse_age_count))
     full_to = {"single": 75000, "mfj": 95000}.get(filing_status)
@@ -70,13 +71,13 @@ def compute_dr0104ad(l, filing_status, federal_agi, age_count, spouse_age_count,
     _retirement(l, "5", "6", spouse_age, spouse_benefits_because_of_a_death, full_to, agi)
     for line, years in (("7", age), ("8", spouse_age)):
         if l[line] and (years is None or years >= 55):
-            raise ValueError(f"Colorado DR 0104AD line {line} is only for a person under 55.")
+            raise refuse('State CO Schedules', 'see message', f"Colorado DR 0104AD line {line} is only for a person under 55.", f"Colorado DR 0104AD line {line} is only for a person under 55.")
         l[line] = min(l[line], Decimal(15000))
     l["9"] = min(l["9"], Decimal(100000))
     for line in ("10", "11"):
         l[line] = min(l[line], Decimal(38100 if joint else 25400))
     if l["12"] and itemized_on_federal_return:
-        raise ValueError("Colorado DR 0104AD line 12 is not allowed with federal itemized deductions.")
+        raise refuse('State CO Schedules', '12', "Colorado DR 0104AD line 12 is not allowed with federal itemized deductions.", "Colorado DR 0104AD line 12 is not allowed with federal itemized deductions.")
     l["12t"] = l["12"]
     l["12"] = max(ZERO, l["12"] - 500)
     l["22"] = total(l, *(str(n) for n in range(1, 22)))
@@ -93,7 +94,7 @@ def compute_dr0104pn(l):
     l["21"] = total(l, *(str(n) for n in range(5, 20, 2)))
     l["25"] = l["21"] - l["23"]
     if l["20"] - l["22"] != l["24"]:
-        raise ValueError("Colorado DR 0104PN line 24 must be line 20 less line 22 (federal Form 1040 total income, adjustments and adjusted gross income).")
+        raise refuse('State CO Schedules', '24', "Colorado DR 0104PN line 24 must be line 20 less line 22 (federal Form 1040 total income, adjustments and adjusted gross income).", "Colorado DR 0104PN line 24 must be line 20 less line 22 (federal Form 1040 total income, adjustments and adjusted gross income).")
     l["28"], l["29"] = l["24"] + l["26"], l["25"] + l["27"]
     l["32"], l["33"] = l["28"] - l["30"], l["29"] - l["31"]
     l["34"] = percent(l["33"], l["32"])
@@ -120,14 +121,14 @@ _OTHER = {35: "plastic recycling carryforward", 36: "minimum tax credit", 37: "h
 def compute_dr0104cr(l, part_year_percentage_dr0104pn_line_34, colorado_nonresident):
     require_state_package("CO")
     if colorado_nonresident and (l["4"] or l["33"]):
-        raise ValueError("Colorado DR 0104CR lines 4 and 33 are not allowed for a full-year nonresident.")
+        raise refuse('State CO Schedules', '4', "Colorado DR 0104CR lines 4 and 33 are not allowed for a full-year nonresident.", "Colorado DR 0104CR lines 4 and 33 are not allowed for a full-year nonresident.")
     l["5"] = whole(l["4"] / 2)
     share = part_year_percentage_dr0104pn_line_34
     earned = l["5"]
     if share not in (None, ""):
         share = Decimal(str(share))
         if share < 0:
-            raise ValueError("Colorado DR 0104CR part-year percentage cannot be negative.")
+            raise refuse('State CO Schedules', 'n/a', "Colorado DR 0104CR part-year percentage cannot be negative.", "Colorado DR 0104CR part-year percentage cannot be negative.")
         earned = l["6"] = whole(l["5"] * min(share, Decimal(100)) / 100)
     l["26"] = l["1"] + l["2"] + earned + sum((l[str(n)] for n in range(7, 26)), ZERO)
     l["31"] = percent(l["29"], l["30"], cap=True)
@@ -135,7 +136,7 @@ def compute_dr0104cr(l, part_year_percentage_dr0104pn_line_34, colorado_nonresid
     l["34"] = min(l["32"], l["33"])
     for n in _OTHER:
         if l[f"{n}b"] > l[f"{n}a"]:
-            raise ValueError(f"Colorado DR 0104CR line {n}: credit used cannot exceed credit available.")
+            raise refuse('State CO Schedules', 'see message', f"Colorado DR 0104CR line {n}: credit used cannot exceed credit available.", f"Colorado DR 0104CR line {n}: credit used cannot exceed credit available.")
     l["64a"] = sum((l[f"{n}a"] for n in _OTHER), ZERO)
     l["65"] = sum((l[f"{n}b"] for n in _OTHER), ZERO) + l["34"]
 
@@ -157,7 +158,7 @@ def compute_dr0104amt(l, part_year_or_nonresident):
         share = l["w10"] = l["percent"] = percent(l["c9"], l["t9"])
     else:
         if any(l[k] for k in sheet_lines):
-            raise ValueError("Colorado DR 0104AMT worksheet is only for a part-year resident or nonresident.")
+            raise refuse('State CO Schedules', 'n/a', "Colorado DR 0104AMT worksheet is only for a part-year resident or nonresident.", "Colorado DR 0104AMT worksheet is only for a part-year resident or nonresident.")
         for k in sheet_lines:
             del l[k]
     l["3"] = l["1"] + l["2"]

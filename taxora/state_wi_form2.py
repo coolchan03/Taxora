@@ -13,6 +13,7 @@ from taxora._state_lines import Sheet, ZERO, form_lines, nonneg, signed, whole
 from taxora.entry_state_tables import grid
 from taxora.release_scope import require_state_package
 from taxora.state_wi_form1 import tax
+from .diagnostics import refuse
 
 KINDS = ("estate or trust", "bankruptcy estate", "qualified funeral trusts of $14,680 or less")
 ENTRY_CHOICES = {"kind": KINDS}
@@ -36,14 +37,14 @@ def compute_wi_form2(*, kind="estate or trust", federal_taxable_income="0", sche
     require_state_package("WI")
     p = "Wisconsin Form 2"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State WI Form2', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     if kind not in KINDS:
-        raise ValueError(f"{p}: the kind must be one of " + ", ".join(KINDS) + ".")
+        raise refuse('State WI Form2', 'n/a', f"{p}: the kind must be one of " + ", ".join(KINDS) + ".", f"{p}: the kind must be one of " + ", ".join(KINDS) + ".")
     s, a = Sheet(p), Sheet(p + " Schedule A", "a").columns(schedule_a, {n: "b" if n in "49" else "ab" for n in ("2", "3", "4", "5", "8", "9", "10", "11")})
     b = Sheet(p + " Schedule B", "b").typed(schedule_b, "", "a b", label="column")
     if schedule_nr:
         if a or b:
-            raise ValueError(f"{p}: part-year and nonresident returns use Schedule NR instead of Schedules A and B.")
+            raise refuse('State WI Form2', 'n/a', f"{p}: part-year and nonresident returns use Schedule NR instead of Schedules A and B.", f"{p}: part-year and nonresident returns use Schedule NR instead of Schedules A and B.")
         s.typed(schedule_nr, "2 4", label="Schedule NR line")
     elif a or b:
         a["a1b"], a["a7b"] = max(b("b"), ZERO), max(-b("b"), ZERO)
@@ -51,10 +52,10 @@ def compute_wi_form2(*, kind="estate or trust", federal_taxable_income="0", sche
         s["4"] = a["a12b"] = sum((a(f"{n}b") for n in range(7, 12)), ZERO)
     bankrupt = nonneg(p, "Form 1 tax", form_1_tax)
     if bankrupt and kind != KINDS[1]:
-        raise ValueError(f"{p}: only a bankruptcy estate enters the Form 1 tax.")
+        raise refuse('State WI Form2', 'n/a', f"{p}: only a bankruptcy estate enters the Form 1 tax.", f"{p}: only a bankruptcy estate enters the Form 1 tax.")
     if kind == KINDS[1]:
         if signed(federal_taxable_income) or "2" in s:
-            raise ValueError(f"{p}: a bankruptcy estate leaves lines 1 to 5 blank.")
+            raise refuse('State WI Form2', '1', f"{p}: a bankruptcy estate leaves lines 1 to 5 blank.", f"{p}: a bankruptcy estate leaves lines 1 to 5 blank.")
         s["6a"] = bankrupt
     else:
         s["1"] = signed(federal_taxable_income)
@@ -75,6 +76,6 @@ def compute_wi_form2(*, kind="estate or trust", federal_taxable_income="0", sche
     if s["23"] or not s["20"]:
         s["25"] = max(s["11d"] + s("24") - s["19"], ZERO)
     if s("22") > s["20"]:
-        raise ValueError(f"{p} line 22 cannot be more than the overpayment.")
+        raise refuse('State WI Form2', '22', f"{p} line 22 cannot be more than the overpayment.", f"{p} line 22 cannot be more than the overpayment.")
     s.total("21", "20 -22")
     return {**s, **a, **b}

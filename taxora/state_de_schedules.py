@@ -20,6 +20,7 @@ from taxora._state_lines import ZERO, count, whole
 from taxora._state_sheet import REQUIRED, ratio, sheet, total
 from taxora.release_scope import require_state_package
 from taxora.state_de_pitres import tax
+from .diagnostics import refuse
 
 STATUSES = ("1", "2", "3", "5")
 
@@ -40,13 +41,13 @@ def compute_pit_non(l, filing_status, itemize, age_65_or_blind_boxes, exemptions
     require_state_package("DE")
     p = "Delaware PIT-NON"
     if filing_status not in STATUSES:
-        raise ValueError(f"{p} filing status must be 1, 2, 3 or 5.")
+        raise refuse('State DE Schedules', 'n/a', f"{p} filing status must be 1, 2, 3 or 5.", f"{p} filing status must be 1, 2, 3 or 5.")
     people = 2 if filing_status == "2" else 1
     old = count(p, "65 or older or blind boxes", age_65_or_blind_boxes, people * 2)
     sixty = count(p, "60 or older boxes", age_60_boxes, people)
     n = count(p, "exemptions", exemptions)
     if claimed_as_dependent and (n or sixty):
-        raise ValueError(f"{p} a person claimed as a dependent gets no personal credit.")
+        raise refuse('State DE Schedules', 'n/a', f"{p} a person claimed as a dependent gets no personal credit.", f"{p} a person claimed as a dependent gets no personal credit.")
     for c in "ab":
         l["15" + c] = total(l, *(k + c for k in ("1", "2", "3", "4", "5", "6", "7a", "7b", "8", "9", "10", "11", "12", "13", "14")))
         l["17" + c] = l["15" + c] - l["16" + c]
@@ -55,14 +56,14 @@ def compute_pit_non(l, filing_status, itemize, age_65_or_blind_boxes, exemptions
         l["27" + c] = total(l, *(k + c for k in ("22", "23", "24", "25", "26a", "26b")))
         l["28" + c] = l["21" + c] - l["27" + c]
         if l["29" + c] > (4000 if filing_status == "2" else 2000):
-            raise ValueError(f"{p} line 29 cannot be more than $2,000 ($4,000 on a joint return).")
+            raise refuse('State DE Schedules', '29', f"{p} line 29 cannot be more than $2,000 ($4,000 on a joint return).", f"{p} line 29 cannot be more than $2,000 ($4,000 on a joint return).")
     l["30a"], l["30b"] = l["28b"] - l["29b"], l["28a"] - l["29a"]
     l["35"] = total(l, "31", "32", "33", "34")
     l["37"] = max(ZERO, l["35"] - l["36"])
     l["38"] = l["30b"]
     if itemize:
         if old:
-            raise ValueError(f"{p} line 40 is not allowed with itemized deductions.")
+            raise refuse('State DE Schedules', '40', f"{p} line 40 is not allowed with itemized deductions.", f"{p} line 40 is not allowed with itemized deductions.")
         l["39"], l["40"] = l["37"], ZERO
     else:
         l["39"], l["40"] = Decimal(6500 if filing_status == "2" else 3250), Decimal(2500 * old)
@@ -79,7 +80,7 @@ def compute_pit_non(l, filing_status, itemize, age_65_or_blind_boxes, exemptions
     l["54"] = total(l, "49", "50", "51", "52", "53")
     l["55"], l["56"] = max(ZERO, l["48"] - l["54"]), max(ZERO, l["54"] - l["48"])
     if l["58"] > l["56"]:
-        raise ValueError(f"{p} line 58 cannot be more than the line 56 overpayment.")
+        raise refuse('State DE Schedules', '58', f"{p} line 58 cannot be more than the line 56 overpayment.", f"{p} line 58 cannot be more than the line 56 overpayment.")
     owed = l["55"] + l["57"] + l["58"] + l["59"] - l["56"]
     l["60"], l["61"] = max(ZERO, owed), max(ZERO, -owed)
 
@@ -111,7 +112,7 @@ def compute_pitres_combined(l, itemize, spouse_age_65_or_blind_boxes, your_age_6
         l["17" + c] = t("13", "14", "15", "16")
         l["19" + c] = max(ZERO, l["17" + c] - l["18" + c])
         if itemize and old:
-            raise ValueError(f"{p} line 21 is not allowed with itemized deductions.")
+            raise refuse('State DE Schedules', '21', f"{p} line 21 is not allowed with itemized deductions.", f"{p} line 21 is not allowed with itemized deductions.")
         l["20" + c] = l["19" + c] if itemize else Decimal(3250)
         l["21" + c] = Decimal(2500 * old)
         l["22" + c] = t("20", "21")
@@ -126,7 +127,7 @@ def compute_pitres_combined(l, itemize, spouse_age_65_or_blind_boxes, your_age_6
         l["41" + c], l["42" + c] = max(ZERO, l["33" + c] - paid), max(ZERO, paid - l["33" + c])
     net = l["41s"] + l["41y"] - l["42s"] - l["42y"]
     if l["44"] and l["44"] > -net:
-        raise ValueError(f"{p} line 44 cannot be more than the net overpayment of both columns.")
+        raise refuse('State DE Schedules', '44', f"{p} line 44 cannot be more than the net overpayment of both columns.", f"{p} line 44 cannot be more than the net overpayment of both columns.")
     owed = net + l["43"] + l["44"] + l["45"]
     l["46"], l["47"] = max(ZERO, owed), max(ZERO, -owed)
 
@@ -138,7 +139,7 @@ _A = ("1 medical and dental; 2 federal agi; 5a state and local income taxes; 5b 
 
 def _schedule_a(l, prefix, separate):
     if l["5a"] and l["5b"]:
-        raise ValueError(f"{prefix}: use income taxes (5a) or general sales taxes (5b), not both.")
+        raise refuse('State DE Schedules', 'n/a', f"{prefix}: use income taxes (5a) or general sales taxes (5b), not both.", f"{prefix}: use income taxes (5a) or general sales taxes (5b), not both.")
     l["3"] = whole(max(ZERO, l["2"]) * Decimal("0.075"))
     l["4"] = max(ZERO, l["1"] - l["3"])
     l["5e"] = total(l, "5a", "5b", "5c", "5d")
@@ -161,10 +162,10 @@ def compute_pit_rsa(l, married_filing_separately, filing_status_4):
     l["17a"] = _schedule_a(l, "Delaware PIT-RSA", married_filing_separately)
     if filing_status_4:
         if share > l["17a"]:
-            raise ValueError("Delaware PIT-RSA line 17b spouse share cannot be more than the total itemized deductions.")
+            raise refuse('State DE Schedules', '17b', "Delaware PIT-RSA line 17b spouse share cannot be more than the total itemized deductions.", "Delaware PIT-RSA line 17b spouse share cannot be more than the total itemized deductions.")
         l["17bs"], l["17by"] = share, l["17a"] - share
     elif share:
-        raise ValueError("Delaware PIT-RSA line 17b is only for filing status 4.")
+        raise refuse('State DE Schedules', '17b', "Delaware PIT-RSA line 17b is only for filing status 4.", "Delaware PIT-RSA line 17b is only for filing status 4.")
 
 
 @sheet("DE", "Delaware PIT-NSA", _A, signed="2", married_filing_separately=False)
@@ -198,6 +199,6 @@ def compute_other_state_credit(l, part_year_resident):
         l["10"] = whole(l["6"] * l["9"])
     else:
         if l["3"] or l["4"]:
-            raise ValueError("Delaware other-state credit lines 3 and 4 are only for a part-year resident.")
+            raise refuse('State DE Schedules', '3', "Delaware other-state credit lines 3 and 4 are only for a part-year resident.", "Delaware other-state credit lines 3 and 4 are only for a part-year resident.")
         l["10"] = l["6"]
     l["11"] = min(l["5"], l["8"], l["10"])

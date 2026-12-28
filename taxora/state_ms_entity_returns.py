@@ -20,6 +20,7 @@ from taxora.state_ms_pte_credit import compute_84_161
 from taxora.state_ms_pte_income_schedule import compute_84_122
 from taxora.state_ms_pte_return import compute_84_105
 from taxora.whole_dollars import ZERO, amount, signed
+from .diagnostics import refuse
 
 METHODS = ("retail_wholesale", "retail_manufacturer", "financial_pipeline_wholesale_manufacturer", "major_pharmaceutical_supplier")
 _caption = lambda text: "Line " + text.split(" ", 2)[1] + ": " + text.split(" ", 2)[2]
@@ -77,7 +78,7 @@ def _filled(entered, names, kind=str):
 def _capital(entered, counties, multistate, initial, months):
     names = [k for k, _ in CAPITAL if multistate or "gross_receipts" not in k and k not in ("mississippi_property", "everywhere_property")]
     if not multistate and any((entered or {}).get(k) for k in dict(CAPITAL) if k not in names):
-        raise ValueError("Mississippi franchise lines 9 and 10 are for a multistate corporation.")
+        raise refuse('State MS Entity Returns', '9', "Mississippi franchise lines 9 and 10 are for a multistate corporation.", "Mississippi franchise lines 9 and 10 are for a multistate corporation.")
     rows_ = [{"county_code": str(r["county_code"]).zfill(2), **_filled(r, ("real_property", "personal_property"))} for r in counties or ()]
     inputs = dict(_filled(entered, names), is_100_percent_mississippi=not multistate, assessed_property_by_county=rows_, is_initial_return=initial, tax_period_months=months)
     lines = dict(compute_83_110(**inputs)["lines"])
@@ -91,7 +92,7 @@ def _capital(entered, counties, multistate, initial, months):
 
 def _factors(entered, method):
     if not method:
-        raise ValueError("Mississippi: choose the kind of business for the apportionment formula.")
+        raise refuse('State MS Entity Returns', 'n/a', "Mississippi: choose the kind of business for the apportionment formula.", "Mississippi: choose the kind of business for the apportionment formula.")
     inputs = {f"{k}_{c}": str((entered or {}).get(k, {}).get(c) or "0") for k, _ in FACTORS for c in ("ms", "everywhere")}
     inputs.update(method=method, pharma_supplier_eligible=method == METHODS[3])
     result = compute_83_125(**inputs)
@@ -112,7 +113,7 @@ def _credits(rows_, franchise, income):
     if not rows_:
         return franchise, income, {}
     if Decimal(franchise) or Decimal(income):
-        raise ValueError("Mississippi: enter the credit rows or the credit totals, not both.")
+        raise refuse('State MS Entity Returns', 'n/a', "Mississippi: enter the credit rows or the credit totals, not both.", "Mississippi: enter the credit rows or the credit totals, not both.")
     done = compute_84_401([{**r, **_filled(r, ("earned", "received", "carryover", "used", "expired"))} for r in rows_], reviewed=True)
     return str(done["line1"]), str(done["line3"]), {"tax_credits": {k: v for k, v in done.items() if k != "rows"}}
 
@@ -121,7 +122,7 @@ def _entities(rows_, typed, tax):
     if not rows_:
         return typed, {}
     if Decimal(typed):
-        raise ValueError("Mississippi line 12: enter the entities or the total, not both.")
+        raise refuse('State MS Entity Returns', '12', "Mississippi line 12: enter the entities or the total, not both.", "Mississippi line 12: enter the entities or the total, not both.")
     out = compute_84_161(rows_, net_income_tax_due=str(tax), reviewed=True)
     return str(out["line3D"]), {"form_84_161": out}
 
@@ -132,12 +133,12 @@ def compute_corporation(*, multistate=False, initial_return=False, months=12, ca
                         late_payment_penalty="0", late_filing_penalty="0", overpayment_credited="0", reviewed=False):
     require_state_package("MS")
     if reviewed is not True:
-        raise ValueError("Mississippi Form 83-105 input must be reviewed.")
+        raise refuse('State MS Entity Returns', 'n/a', "Mississippi Form 83-105 input must be reviewed.", "Mississippi Form 83-105 input must be reviewed.")
     capital_inputs, out = _capital(capital, county_property, multistate, initial_return, months), {}
     out["form_83_110"] = capital_inputs[1]
     if taxable_income_83_310 not in (None, ""):
         if income:
-            raise ValueError("Mississippi line 5 comes from Form 83-122 or Form 83-310, not both.")
+            raise refuse('State MS Entity Returns', '5', "Mississippi line 5 comes from Form 83-122 or Form 83-310, not both.", "Mississippi line 5 comes from Form 83-122 or Form 83-310, not both.")
         net = amount("Mississippi", "line 5", taxable_income_83_310)
     else:
         extra = {}
@@ -147,7 +148,7 @@ def compute_corporation(*, multistate=False, initial_return=False, months=12, ca
                      "nonbusiness_schedule_inputs": {"rows": [{"line": k, **_filled((nonbusiness or {}).get(k), ("everywhere_income_loss", "mississippi_income_loss",
                                                                "everywhere_related_expenses", "mississippi_related_expenses"))} for k in NONBUSINESS]}}
         elif factors or nonbusiness:
-            raise ValueError("Mississippi apportionment and nonbusiness schedules are for a multistate corporation.")
+            raise refuse('State MS Entity Returns', 'n/a', "Mississippi apportionment and nonbusiness schedules are for a multistate corporation.", "Mississippi apportionment and nonbusiness schedules are for a multistate corporation.")
         losses = [[{"loss_year": r["loss_year"], "remaining_balance": str(r["remaining_balance"])} for r in t or ()] for t in (net_operating_losses, capital_losses)]
         schedule = compute_83_122(is_100_percent_mississippi=not multistate, loss_schedule_inputs={"nol_vintages": losses[0], "capital_loss_vintages": losses[1],
                                                                                                 "mississippi_capital_gains_available": str(capital_gains or "0")}, **extra, **_filled(income, _INPUTS))
@@ -179,17 +180,17 @@ def compute_pass_through(*, entity, filing="none", multistate=False, initial_ret
                          underestimate_charge="0", late_interest="0", late_payment_penalty="0", late_filing_penalty="0", overpayment_credited="0", reviewed=False):
     require_state_package("MS")
     if reviewed is not True:
-        raise ValueError("Mississippi Form 84-105 input must be reviewed.")
+        raise refuse('State MS Entity Returns', 'n/a', "Mississippi Form 84-105 input must be reviewed.", "Mississippi Form 84-105 input must be reviewed.")
     out, taxable_capital, ratio = {}, ZERO, None
     if entity == "s_corporation":
         out["form_84_110"] = _capital(capital, county_property, multistate, initial_return, months)[1]
         taxable_capital = out["form_84_110"]["18"]
     elif capital or county_property:
-        raise ValueError("Mississippi franchise capital applies to S corporations only.")
+        raise refuse('State MS Entity Returns', 'n/a', "Mississippi franchise capital applies to S corporations only.", "Mississippi franchise capital applies to S corporations only.")
     if multistate:
         _, out["form_84_125"], ratio = _factors(factors, apportionment_method)
     elif factors:
-        raise ValueError("Mississippi apportionment is for a multistate entity.")
+        raise refuse('State MS Entity Returns', 'n/a', "Mississippi apportionment is for a multistate entity.", "Mississippi apportionment is for a multistate entity.")
     e = _filled(income_84_122, [str(k) for k in range(1, 35)])
     s = compute_84_122(ordinary_income=e["1"], schedule_k_income=e["2"], schedule_k_deductions=e["3"], additions={k: e[k] for k, _ in K_ADD}, deductions={k: e[k] for k, _ in K_LESS},
                        flow_through_income_deduction=e["13"], is_100_percent_mississippi=not multistate, nonbusiness_adjustment=e["19"], apportionment_ratio=ratio, nonbusiness_allocated=e["23"],

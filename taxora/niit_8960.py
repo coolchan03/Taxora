@@ -8,7 +8,8 @@ separately, $200,000 single or head of household. The 3.8% rate is from Form 896
 line 17. Half-up rounding to cents. Pass ``year=2024`` for a 2024 return; the default
 remains 2025 and other years are refused.
 
-`form8960` figures the whole individual form, lines 1-17 (2025 f8960--2025.pdf sha256
+`form8960` figures the whole individual form, lines 1-17 (2026 line 17 goes to Schedule 2
+line 6; the 2025 line 12; 2025 f8960--2025.pdf sha256
 9b323b7166b5845a776f781b8c82eef94ccd998354e88fc33a1051c3b3789731; 2024 f8960--2024.pdf
 sha256 fca6fa8dc422ac066741f2b5ec3f8a7dea093766e405c0e261dd597c419edfb3), with the Line 13
 MAGI Worksheet. The entries that need their own worksheets in the instructions (4b, 5b,
@@ -91,5 +92,8 @@ def form8960(status: str, *, year: int = 2025, **entries) -> dict:
     l["15"] = max(Decimal("0"), l["13"] - l["14"])
     l["16"] = min(l["12"], l["15"])
     l["17"] = _cent(l["16"] * Decimal("0.038"))
+    # 2025 Schedule 2 line 12 is the net investment income tax; the final 2026 form
+    # (f8960--2026.pdf checked with the 2026 form face) prints it on Schedule 2 line 6.
+    candidate = "schedule2.6" if year == 2026 else "schedule2.12"
     return {"lines": {k: f"{x:.2f}" for k, x in l.items()},
-            "line_candidates": {"schedule2.12": f"{l['17']:.2f}"}}
+            "line_candidates": {candidate: f"{l['17']:.2f}"}}

@@ -171,7 +171,11 @@ def build_1040_pdf(values, template_dir, *, schedules=None, extra_attachments=()
 def default_template_dir(root=None, year=YEAR):
     """Return the first pinned template folder that holds the Form 1040 PDF for the year."""
     base = Path(root) if root is not None else Path(__file__).resolve().parent.parent
-    for folder in (base / "data" / "form_library", base / "references" / "federal" / "irs" / str(year)):
+    from .reference_files import reference_path
+    library = base / "data" / "form_library"
+    configured = reference_path("federal", "irs", str(year))
+    local = base / "references" / "federal" / "irs" / str(year)
+    for folder in ((library, local) if root is not None else (configured, library, local)):
         if (folder / f"f1040--{year}.pdf").is_file():
             return folder
     return base / "data" / "form_library"

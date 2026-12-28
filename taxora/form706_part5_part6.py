@@ -12,6 +12,7 @@ Exact Decimal money. Blank required inputs are refused.
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 FORM = "Form 706"
 ZERO = Decimal("0.00")
@@ -20,7 +21,7 @@ FORTY_PCT = Decimal("0.40")
 
 def _amt(key, inputs):
     if key not in inputs or inputs[key] is None:
-        raise ValueError(f"Missing Form 706 item {key}; enter 0 if none.")
+        raise refuse(FORM, 'n/a', f"Missing Form 706 item {key}; enter 0 if none.", f"Missing Form 706 item {key}; enter 0 if none.")
     return money(str(inputs[key]))
 
 

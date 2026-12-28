@@ -17,6 +17,7 @@ from taxora import state_ri_1040 as base
 from taxora._state_lines import ZERO, count, form_lines, nonneg, ratio, signed, whole
 from taxora.entry_state_tables import grid, record
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 F = "Rhode Island RI-1040NR"
 UNVERIFIED = ("UNVERIFIED: built from third-party copies of the 2025 Rhode Island RI-1040NR and RI-1040H forms and instructions "
@@ -71,7 +72,7 @@ def other_state_credit(prefix, other_state, *, tax, modified_agi):
 def _column(table, column):
     unknown = set(table) - {k for k, _ in INCOME}
     if unknown:
-        raise ValueError(f"{F} schedule has no line {sorted(unknown)[0]}.")
+        raise refuse('State RI Schedules', 'see message', f"{F} schedule has no line {sorted(unknown)[0]}.", f"{F} schedule has no line {sorted(unknown)[0]}.")
     v = {k: signed((table.get(k) or {}).get(column) or "0") for k, _ in INCOME}
     v["8"] = sum((v[str(i)] for i in range(1, 8)), ZERO)
     v["10"] = v["8"] - v["9"]
@@ -85,15 +86,15 @@ def compute_ri1040nr(*, filing_status, federal_agi, exemptions, modifications="0
                      underestimating_interest="0", credit_to_estimated="0", amended=False, reviewed=False):
     require_state_package("RI")
     if not reviewed:
-        raise ValueError(f"{F} input must be reviewed.")
+        raise refuse('State RI Schedules', 'n/a', f"{F} input must be reviewed.", f"{F} input must be reviewed.")
     if amended:
-        raise ValueError(f"{F} amended returns are not supported.")
+        raise refuse('State RI Schedules', 'n/a', f"{F} amended returns are not supported.", f"{F} amended returns are not supported.")
     if use_tax is None or mandate_penalty is None:
-        raise ValueError(f"{F} lines 15a use tax and 15b mandate penalty must be entered (enter 0 when none is owed).")
+        raise refuse('State RI Schedules', '15a', f"{F} lines 15a use tax and 15b mandate penalty must be entered (enter 0 when none is owed).", f"{F} lines 15a use tax and 15b mandate penalty must be entered (enter 0 when none is owed).")
     if schedule_2 and schedule_3:
-        raise ValueError(f"{F}: complete Schedule II (nonresident) or Schedule III (part-year resident), not both.")
+        raise refuse('State RI Schedules', 'n/a', f"{F}: complete Schedule II (nonresident) or Schedule III (part-year resident), not both.", f"{F}: complete Schedule II (nonresident) or Schedule III (part-year resident), not both.")
     if other_state and not schedule_3:
-        raise ValueError(f"{F}: the credit for tax paid to another state is for part-year residents with Schedule III.")
+        raise refuse('State RI Schedules', 'n/a', f"{F}: the credit for tax paid to another state is for part-year residents with Schedule III.", f"{F}: the credit for tax paid to another state is for part-year residents with Schedule III.")
     n = lambda label, v: nonneg(F, label, v)
     resident = base.compute_ri1040(filing_status=filing_status, federal_agi=federal_agi, exemptions=count(F, "line 6 exemptions", exemptions),
                                    modifications=modifications, claimed_as_dependent=claimed_as_dependent, use_tax="0", mandate_penalty="0", reviewed=True)
@@ -114,7 +115,7 @@ def compute_ri1040nr(*, filing_status, federal_agi, exemptions, modifications="0
         sheet.update({k + name: v for name, col in zip("ABCD", (a, b, c, d)) for k, v in col.items()})
     if schedule_2 or schedule_3:
         if total != l["3"]:
-            raise ValueError(f"{F} schedule line 12 must equal line 3: {total} is not {l['3']}.")
+            raise refuse('State RI Schedules', '12', f"{F} schedule line 12 must equal line 3: {total} is not {l['3']}.", f"{F} schedule line 12 must equal line 3: {total} is not {l['3']}.")
         allocation = ratio(part, total, cap=True)
     l["allocation"] = allocation
     l["11"] = whole(l["10"] * allocation)
@@ -142,7 +143,7 @@ def compute_ri1040nr(*, filing_status, federal_agi, exemptions, modifications="0
     l["18a"], l["18c"], l["19"] = max(ZERO, -over), max(ZERO, l["18b"] - over), max(ZERO, over - l["18b"])
     l["21"] = n("line 21", credit_to_estimated)
     if l["21"] > l["19"]:
-        raise ValueError(f"{F} line 21 cannot exceed the line 19 overpayment.")
+        raise refuse('State RI Schedules', '21', f"{F} line 21 cannot exceed the line 19 overpayment.", f"{F} line 21 cannot exceed the line 19 overpayment.")
     l["20"] = l["19"] - l["21"]
     return {**l, "schedule": sheet, "verification": UNVERIFIED, "sources": SOURCES}
 
@@ -151,7 +152,7 @@ def allocate_wages(*, wages, days_outside, sick_days=0, vacation_days=0, other_d
     """RI-1040NR Schedule II Part 2: wages by days worked."""
     require_state_package("RI")
     if not reviewed:
-        raise ValueError(f"{F} input must be reviewed.")
+        raise refuse('State RI Schedules', 'n/a', f"{F} input must be reviewed.", f"{F} input must be reviewed.")
     d = lambda label, v: count(F, label, v, 366)
     l = {"1": nonneg(F, "Part 2 line 1", wages), "2": d("line 2", days_in_year), "3": d("line 3", sick_days), "4": d("line 4", vacation_days),
          "5": d("line 5", other_days), "8": d("line 8", days_outside)}
@@ -159,7 +160,7 @@ def allocate_wages(*, wages, days_outside, sick_days=0, vacation_days=0, other_d
     l["7"] = l["2"] - l["6"]
     l["9"] = l["7"] - l["8"]
     if l["7"] <= 0 or l["9"] < 0:
-        raise ValueError(f"{F} Part 2: the nonworking and outside days are more than the days in the year.")
+        raise refuse('State RI Schedules', 'n/a', f"{F} Part 2: the nonworking and outside days are more than the days in the year.", f"{F} Part 2: the nonworking and outside days are more than the days in the year.")
     l["10"] = ratio(Decimal(l["9"]), Decimal(l["7"]))
     l["11"] = whole(l["1"] * l["10"])
     return {**l, "verification": UNVERIFIED, "sources": SOURCES}
@@ -169,17 +170,17 @@ def allocate_business(*, income, property=None, payroll=None, sales=None, review
     """RI-1040NR Schedule II Part 3: three-factor percentage; a factor with nothing everywhere is left out."""
     require_state_package("RI")
     if not reviewed:
-        raise ValueError(f"{F} input must be reviewed.")
+        raise refuse('State RI Schedules', 'n/a', f"{F} input must be reviewed.", f"{F} input must be reviewed.")
     l, parts = {}, []
     for line, name, factor in (("4", "property", property), ("5", "payroll", payroll), ("6", "sales", sales)):
         here, all_ = (nonneg(F, f"Part 3 {name}", (factor or {}).get(k) or "0") for k in ("rhode_island", "everywhere"))
         if here > all_:
-            raise ValueError(f"{F} Part 3 {name}: Rhode Island cannot be more than everywhere.")
+            raise refuse('State RI Schedules', 'n/a', f"{F} Part 3 {name}: Rhode Island cannot be more than everywhere.", f"{F} Part 3 {name}: Rhode Island cannot be more than everywhere.")
         if all_:
             l[line] = ratio(here, all_)
             parts.append(l[line])
     if not parts:
-        raise ValueError(f"{F} Part 3 needs at least one factor.")
+        raise refuse('State RI Schedules', 'n/a', f"{F} Part 3 needs at least one factor.", f"{F} Part 3 needs at least one factor.")
     l["7"] = sum(parts, ZERO)
     l["8"] = ratio(l["7"], Decimal(len(parts)))
     l["amount"] = whole(signed(income) * l["8"])
@@ -191,26 +192,26 @@ def compute_ri1040h(*, household, persons, property_tax="0", rent="0", rented_la
     require_state_package("RI")
     f = "Rhode Island RI-1040H"
     if not reviewed:
-        raise ValueError(f"{f} input must be reviewed.")
+        raise refuse('State RI Schedules', 'n/a', f"{f} input must be reviewed.", f"{f} input must be reviewed.")
     if not eligible:
-        raise ValueError(f"{f}: questions A to D (domiciled all year, taxed home, taxes current, 65 or disabled) must all be yes.")
+        raise refuse('State RI Schedules', 'n/a', f"{f}: questions A to D (domiciled all year, taxed home, taxes current, 65 or disabled) must all be yes.", f"{f}: questions A to D (domiciled all year, taxed home, taxes current, 65 or disabled) must all be yes.")
     people, allowed = count(f, "line 1f persons", persons), [b.name for b in HOUSEHOLD.boxes]
     if not people:
-        raise ValueError(f"{f} line 1f persons must be at least 1.")
+        raise refuse('State RI Schedules', '1f', f"{f} line 1f persons must be at least 1.", f"{f} line 1f persons must be at least 1.")
     l = {k: ZERO for k in allowed}
     for k, v in household.items():
         if k not in allowed:
-            raise ValueError(f"{f} has no entry line {k}.")
+            raise refuse('State RI Schedules', 'see message', f"{f} has no entry line {k}.", f"{f} has no entry line {k}.")
         l[k] = signed(v) if k in ("18", "19", "21", "22", "25") else nonneg(f, "line " + k, v)
     l["26"] = sum((l[str(i)] for i in range(14, 26)), ZERO)
     l["28"] = l["26"] - l["27"]
     income = l["32"] = l["28"] + l["29"] + l["30"] + l["31"]
     if income > 40730:
-        raise ValueError(f"{f} line 32: household income over $40,730 is not eligible.")
+        raise refuse('State RI Schedules', '32', f"{f} line 32: household income over $40,730 is not eligible.", f"{f} line 32: household income over $40,730 is not eligible.")
     l["3"] = Decimal(3 if income < 6991 else 4 if income <= 10480 else 5 if income <= 13970 or (income <= 17460 and people > 1) else 6)
     tax, l["7"] = nonneg(f, "line 2", property_tax), nonneg(f, "line 7", rent)
     if tax and l["7"] and not rented_land:
-        raise ValueError(f"{f}: enter property tax or rent, not both, unless the home is on rented land.")
+        raise refuse('State RI Schedules', 'n/a', f"{f}: enter property tax or rent, not both, unless the home is on rented land.", f"{f}: enter property tax or rent, not both, unless the home is on rented land.")
     l["8"] = whole(l["7"] * Decimal("0.20"))
     l["4"] = whole(max(ZERO, income) * l["3"] / 100)
     l["5"] = max(ZERO, tax + l["8"] - l["4"])

@@ -16,6 +16,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, count, form_lines, nonneg, ratio, signed, whole
 from taxora.entry_state_tables import grid
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 INCREASES = form_lines(
     "1 State and local interest exempt from federal tax; 2 Nebraska part of line 1; 4 Financial institution tax credit; 5 College savings recapture; "
@@ -46,7 +47,7 @@ def _typed(prefix, table, value, s, losses=()):
     allowed = [b.name for b in table.boxes]
     for line, v in value.items():
         if line not in allowed:
-            raise ValueError(f"{prefix} has no typed line {line}; use {', '.join(allowed)}.")
+            raise refuse('State NE Schedules', 'see message', f"{prefix} has no typed line {line}; use {', '.join(allowed)}.", f"{prefix} has no typed line {line}; use {', '.join(allowed)}.")
         s[line] = signed(v) if line in losses else nonneg(prefix, "line " + line, v)
 
 
@@ -57,11 +58,11 @@ def schedule_1(prefix, increases, decreases, *, separate=False):
     _typed(prefix, INCREASES, increases, s)
     _typed(prefix, DECREASES, decreases, s)
     if s.get("2", ZERO) > s.get("1", ZERO):
-        raise ValueError(f"{prefix} line 2 is the Nebraska part of line 1 and cannot be more than line 1.")
+        raise refuse('State NE Schedules', '2', f"{prefix} line 2 is the Nebraska part of line 1 and cannot be more than line 1.", f"{prefix} line 2 is the Nebraska part of line 1 and cannot be more than line 1.")
     limit = 5000 if separate else 10000
     for line in ("20", "21", "22"):
         if s.get(line, ZERO) > limit:
-            raise ValueError(f"{prefix} line {line} is limited to ${limit:,}.")
+            raise refuse('State NE Schedules', 'see message', f"{prefix} line {line} is limited to ${limit:,}.", f"{prefix} line {line} is limited to ${limit:,}.")
     s["3"] = s.get("1", ZERO) - s.get("2", ZERO)
     s["13"] = sum((s.get(str(i), ZERO) for i in range(3, 13)), ZERO)
     s["17"] = s.get("15", ZERO) + s.get("16", ZERO)
@@ -112,9 +113,9 @@ def form_2441n(prefix, amounts, *, federal_agi, persons, joint, separate=False, 
     require_state_package("NE")
     prefix += " Form 2441N"
     if federal_agi > 29000:
-        raise ValueError(f"{prefix} is only for federal AGI of $29,000 or less.")
+        raise refuse('State NE Schedules', 'n/a', f"{prefix} is only for federal AGI of $29,000 or less.", f"{prefix} is only for federal AGI of $29,000 or less.")
     if count(prefix, "qualifying persons", persons, 20) < 1:
-        raise ValueError(f"{prefix} needs at least one qualifying person.")
+        raise refuse('State NE Schedules', 'n/a', f"{prefix} needs at least one qualifying person.", f"{prefix} needs at least one qualifying person.")
     s = {}
     _typed(prefix, CARE, amounts, s)
     g = lambda line: s.get(line, ZERO)

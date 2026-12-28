@@ -23,6 +23,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.form1041_chain import RATE_SCHEDULE
 from taxora.money import money
+from .diagnostics import refuse
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
@@ -38,18 +39,18 @@ PART2 = ("10", "11", "13", "14", "15", "16", "17", "18a", "18b", "18c")
 
 def _amt(label, value):
     if value is None:
-        raise ValueError(f"Missing Form 1041 entry: {label}.")
+        raise refuse('Form 1041', 'n/a', f"Missing Form 1041 entry: {label}.", f"Missing Form 1041 entry: {label}.")
     if isinstance(value, Decimal):
         value = str(value)
     amount = money(value)
     if amount < 0:
-        raise ValueError(f"Form 1041 {label} can't be negative.")
+        raise refuse('Form 1041', 'n/a', f"Form 1041 {label} can't be negative.", f"Form 1041 {label} can't be negative.")
     return amount
 
 
 def _signed_amt(label, value):
     if value is None:
-        raise ValueError(f"Missing Form 1041 entry: {label}.")
+        raise refuse('Form 1041', 'n/a', f"Missing Form 1041 entry: {label}.", f"Missing Form 1041 entry: {label}.")
     if isinstance(value, Decimal):
         value = str(value)
     return money(value)
@@ -76,7 +77,7 @@ def niit_esbt(*, non_s_line8, s_portion_nii, deductions_line11, non_s_agi,
       reviewed: must be True; confirms the S portion figures are reviewed inputs.
     """
     if reviewed is not True:
-        raise ValueError("Form 8960 ESBT NIIT requires an explicitly reviewed input set.")
+        raise refuse('Form 1041', 'n/a', "Form 8960 ESBT NIIT requires an explicitly reviewed input set.", "Form 8960 ESBT NIIT requires an explicitly reviewed input set.")
     l8_non_s = _amt("Form 8960 line 8 non-S portion", non_s_line8)
     l7_s = _signed_amt("Form 8960 line 7 ESBT S portion NII", s_portion_nii)
     l11 = _amt("Form 8960 line 11 deductions", deductions_line11)
@@ -101,21 +102,22 @@ def niit_esbt(*, non_s_line8, s_portion_nii, deductions_line11, non_s_agi,
 def niit_trust(*, nii, deductions_18b, agi, qft_contracts_over_threshold=None, esbt=False):
     """Form 8960 lines 18a-21 for an estate or a non-ESBT trust."""
     if esbt:
-        raise ValueError("ESBT net investment income tax uses separate S and non-S portion "
+        raise refuse('Form 1041', 'n/a', "ESBT net investment income tax uses separate S and non-S portion "
+                         "rules; call niit_esbt with the reviewed S portion figures.", "ESBT net investment income tax uses separate S and non-S portion "
                          "rules; call niit_esbt with the reviewed S portion figures.")
     l18a = _amt("Form 8960 line 18a (net investment income, line 12)", nii)
     l18b = _amt("Form 8960 line 18b", deductions_18b)
     l18c = max(l18a - l18b, ZERO)
     l19a = money(str(agi)) if agi is not None else None
     if l19a is None:
-        raise ValueError("Missing Form 1041 entry: Form 8960 line 19a (adjusted gross income).")
+        raise refuse('Form 1041', '19a', "Missing Form 1041 entry: Form 8960 line 19a (adjusted gross income).", "Missing Form 1041 entry: Form 8960 line 19a (adjusted gross income).")
     if qft_contracts_over_threshold is None:
         l19b = TOP_BRACKET_2025
     else:
         if (not isinstance(qft_contracts_over_threshold, int)
                 or isinstance(qft_contracts_over_threshold, bool)
                 or qft_contracts_over_threshold < 1):
-            raise ValueError("QFT contracts over the threshold must be a whole number of 1 or more.")
+            raise refuse('Form 1041', 'n/a', "QFT contracts over the threshold must be a whole number of 1 or more.", "QFT contracts over the threshold must be a whole number of 1 or more.")
         l19b = TOP_BRACKET_2025 * qft_contracts_over_threshold
     l19c = max(l19a - l19b, ZERO)
     l20 = min(l18c, l19c)
@@ -142,14 +144,14 @@ def schedule_g(*, part1, part2, form8960=None, form8960_esbt=None, esbt_s_portio
     known = set(PART1_TAX + PART1_CREDITS + PART1_OTHER + ("4", "5"))
     extra = set(p1) - known
     if extra:
-        raise ValueError(f"Unknown Schedule G Part I lines: {sorted(extra)}.")
+        raise refuse('Form 1041', 'n/a', f"Unknown Schedule G Part I lines: {sorted(extra)}.", f"Unknown Schedule G Part I lines: {sorted(extra)}.")
     out = {k: _amt(f"Schedule G line {k}", p1.get(k)) for k in PART1_TAX + PART1_CREDITS}
     out["1e"] = sum((out[k] for k in PART1_TAX), ZERO)
     out["2e"] = sum((out[k] for k in PART1_CREDITS), ZERO)
     out["3"] = max(out["1e"] - out["2e"], ZERO)
     if esbt_s_portion is not None:
         if "4" in p1:
-            raise ValueError("Give the ESBT S-portion worksheet or Schedule G line 4, not both.")
+            raise refuse('Form 1041', '4', "Give the ESBT S-portion worksheet or Schedule G line 4, not both.", "Give the ESBT S-portion worksheet or Schedule G line 4, not both.")
         from taxora.form1041_esbt_s_portion import s_portion_tax, s_portion_tax_with_schedule_i
         if esbt_s_portion.get("schedule_i") is not None:
             worksheet = s_portion_tax_with_schedule_i(entries=esbt_s_portion["entries"],
@@ -162,14 +164,14 @@ def schedule_g(*, part1, part2, form8960=None, form8960_esbt=None, esbt_s_portio
         out["esbt_s_portion"] = worksheet
     else:
         if _amt("Schedule G line 4 (ESBT tax)", p1.get("4", "0")) != 0:
-            raise ValueError("Schedule G line 4 (ESBT Tax Worksheet) needs esbt_s_portion; refused.")
+            raise refuse('Form 1041', '4', "Schedule G line 4 (ESBT Tax Worksheet) needs esbt_s_portion; refused.", "Schedule G line 4 (ESBT Tax Worksheet) needs esbt_s_portion; refused.")
         out["4"] = ZERO
     niit = None
     if form8960 is not None and form8960_esbt is not None:
-        raise ValueError("Give either form8960 or form8960_esbt, not both.")
+        raise refuse('Form 1041', 'n/a', "Give either form8960 or form8960_esbt, not both.", "Give either form8960 or form8960_esbt, not both.")
     if form8960 is not None or form8960_esbt is not None:
         if "5" in p1:
-            raise ValueError("Give either a Form 8960 computation or line 5, not both.")
+            raise refuse('Form 1041', '5', "Give either a Form 8960 computation or line 5, not both.", "Give either a Form 8960 computation or line 5, not both.")
         if form8960 is not None:
             niit = niit_trust(**form8960)
         elif "s_portion_entries" in form8960_esbt:
@@ -187,10 +189,10 @@ def schedule_g(*, part1, part2, form8960=None, form8960_esbt=None, esbt_s_portio
     p2 = dict(part2)
     extra = set(p2) - set(PART2)
     if extra:
-        raise ValueError(f"Unknown Schedule G Part II lines: {sorted(extra)}.")
+        raise refuse('Form 1041', 'n/a', f"Unknown Schedule G Part II lines: {sorted(extra)}.", f"Unknown Schedule G Part II lines: {sorted(extra)}.")
     pay = {k: _amt(f"Schedule G line {k}", p2.get(k)) for k in PART2}
     if pay["11"] > pay["10"]:
-        raise ValueError("Schedule G line 11 (Form 1041-T) can't be more than line 10.")
+        raise refuse('Form 1041', '11', "Schedule G line 11 (Form 1041-T) can't be more than line 10.", "Schedule G line 11 (Form 1041-T) can't be more than line 10.")
     pay["12"] = pay["10"] - pay["11"]
     pay["19"] = pay["12"] + sum((pay[k] for k in PART2[2:]), ZERO)
     out.update(pay)
@@ -211,7 +213,7 @@ def page1_lines_24_30(*, schedule_g_result, line25a="0.00", line25b="0.00", pena
     l29 = max(l26 - owed, ZERO)
     l30a = _amt("line 30a (credited to 2026)", credited_to_next_year)
     if l30a > l29:
-        raise ValueError("Line 30a (credited to 2026) can't be more than line 29.")
+        raise refuse('Form 1041', '29', "Line 30a (credited to 2026) can't be more than line 29.", "Line 30a (credited to 2026) can't be more than line 29.")
     return {"24": l24, "25a": l25a, "25b": l25b, "26": l26, "27": l27, "28": l28,
             "29": l29, "30a": l30a, "30b": l29 - l30a}
 
@@ -224,9 +226,9 @@ def compute(*, page1, part1, part2, form8960=None, esbt_s_portion=None, line25a=
     """
     from taxora.form1041_chain import compute_page1
     if money(str(page1.get("other_schedule_g_taxes", "0"))) != 0:
-        raise ValueError("Enter Schedule G line 8 in part1, not as page 1 other_schedule_g_taxes.")
+        raise refuse('Form 1041', '8', "Enter Schedule G line 8 in part1, not as page 1 other_schedule_g_taxes.", "Enter Schedule G line 8 in part1, not as page 1 other_schedule_g_taxes.")
     if "1a" in part1:
-        raise ValueError("Schedule G line 1a comes from page 1 taxable income; don't enter it.")
+        raise refuse('Form 1041', '1a', "Schedule G line 1a comes from page 1 taxable income; don't enter it.", "Schedule G line 1a comes from page 1 taxable income; don't enter it.")
     p = compute_page1(**{**page1, "other_schedule_g_taxes": "0.00"})
     g = schedule_g(part1={**part1, "1a": p["24"]}, part2=part2, form8960=form8960,
                    esbt_s_portion=esbt_s_portion)

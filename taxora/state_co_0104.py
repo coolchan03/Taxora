@@ -20,6 +20,7 @@ from decimal import Decimal
 
 from taxora._state_lines import ZERO, gate_inputs, nonneg, signed, status, whole
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 _P = "Colorado DR 0104"
 STATUSES = ("single", "mfj", "mfs", "hoh")
@@ -66,14 +67,14 @@ def compute_dr0104(*, filing_status, federal_taxable_income, federal_agi, deduct
     share = Decimal(100)
     if part_year_or_nonresident:
         if dr0104pn_percentage_line_34 in (None, ""):
-            raise ValueError(f"{_P} part-year resident or nonresident returns need the percentage on line 34 of the DR 0104PN.")
+            raise refuse('State CO 0104', '34', f"{_P} part-year resident or nonresident returns need the percentage on line 34 of the DR 0104PN.", f"{_P} part-year resident or nonresident returns need the percentage on line 34 of the DR 0104PN.")
         share = Decimal(str(dr0104pn_percentage_line_34))
         if tabor_eligible:
-            raise ValueError(f"{_P} line 38 TABOR refund is only for a full-year Colorado resident.")
+            raise refuse('State CO 0104', '38', f"{_P} line 38 TABOR refund is only for a full-year Colorado resident.", f"{_P} line 38 TABOR refund is only for a full-year Colorado resident.")
         if share < 0:
-            raise ValueError(f"{_P} DR 0104PN line 34 cannot be negative.")
+            raise refuse('State CO 0104', '34', f"{_P} DR 0104PN line 34 cannot be negative.", f"{_P} DR 0104PN line 34 cannot be negative.")
     elif dr0104pn_percentage_line_34 not in (None, ""):
-        raise ValueError(f"{_P} the DR 0104PN percentage is only for a part-year resident or nonresident.")
+        raise refuse('State CO 0104', 'n/a', f"{_P} the DR 0104PN percentage is only for a part-year resident or nonresident.", f"{_P} the DR 0104PN percentage is only for a part-year resident or nonresident.")
     gate_inputs(_P, reviewed, False)
     status(_P, filing_status, STATUSES)
     n = lambda label, v: nonneg(_P, "line " + label, v)
@@ -101,7 +102,7 @@ def compute_dr0104(*, filing_status, federal_taxable_income, federal_agi, deduct
         l[line] = n(line, value)
     credits = l["17"] + l["18"] + l["19"] + l["20"]
     if credits > l["16"]:
-        raise ValueError(f"{_P} lines 17-20 cannot exceed line 16.")
+        raise refuse('State CO 0104', '17', f"{_P} lines 17-20 cannot exceed line 16.", f"{_P} lines 17-20 cannot exceed line 16.")
     l["21"] = l["16"] - credits
     l["23"] = l["21"] + l["22"]
     for line, value in (("24", withholding), ("25", prior_year_carryforward), ("26", estimated_payments),
@@ -117,11 +118,11 @@ def compute_dr0104(*, filing_status, federal_taxable_income, federal_agi, deduct
     l["40"], l["43"] = max(ZERO, l["39"] - l["23"]), max(ZERO, l["23"] - l["39"])
     l["41"] = n("41", apply_to_estimates)
     if l["41"] > l["40"]:
-        raise ValueError(f"{_P} line 41 cannot exceed the line 40 overpayment.")
+        raise refuse('State CO 0104', '41', f"{_P} line 41 cannot exceed the line 40 overpayment.", f"{_P} line 41 cannot exceed the line 40 overpayment.")
     l["42"] = l["40"] - l["41"]
     l["44"], l["45"], l["46"] = n("44", penalty), n("45", interest), n("46", estimated_tax_penalty)
     extra = l["44"] + l["45"] + l["46"]
     if l["40"] and extra:
-        raise ValueError(f"{_P} lines 44-46 with an overpayment are not supported.")
+        raise refuse('State CO 0104', '44', f"{_P} lines 44-46 with an overpayment are not supported.", f"{_P} lines 44-46 with an overpayment are not supported.")
     l["47"] = l["43"] + extra
     return l

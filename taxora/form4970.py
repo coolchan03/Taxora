@@ -11,6 +11,7 @@ tax_year=2026: f4970--2026.pdf (sha256 6a4d285a95e8...); line 13 covers 2021-202
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from .diagnostics import refuse
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
@@ -22,10 +23,10 @@ TAX_FIELDS = {"tax_with_distribution", "tax_without_distribution", "credit_adjus
 
 def _amt(label, value, *, signed=False):
     if value is None:
-        raise ValueError(f"Missing Form 4970 input: {label}.")
+        raise refuse('Form 4970', 'n/a', f"Missing Form 4970 input: {label}.", f"Missing Form 4970 input: {label}.")
     amount = money(value)
     if not signed and amount < 0:
-        raise ValueError(f"Form 4970 {label} cannot be negative.")
+        raise refuse('Form 4970', 'n/a', f"Form 4970 {label} cannot be negative.", f"Form 4970 {label} cannot be negative.")
     return amount
 
 
@@ -44,24 +45,24 @@ def calculate(*, distribution, pre_age21_exclusion, trust_tax, tax_exempt_intere
     tables or credit/AMT returns are approximated here.
     """
     if type(tax_year) is not int or tax_year not in YEARS_BY_TAX_YEAR:
-        raise ValueError("Form 4970 is built for 2025 and 2026.")
+        raise refuse('Form 4970', 'n/a', "Form 4970 is built for 2025 and 2026.", "Form 4970 is built for 2025 and 2026.")
     years, schema = YEARS_BY_TAX_YEAR[tax_year], SCHEMA.replace("2025", str(tax_year))
     if reviewed is not True:
-        raise ValueError("Form 4970 requires an explicitly reviewed input set.")
+        raise refuse('Form 4970', 'n/a', "Form 4970 requires an explicitly reviewed input set.", "Form 4970 requires an explicitly reviewed input set.")
     l1 = _amt("line 1 accumulation distribution", distribution)
     l2 = _amt("line 2 pre-age-21 exclusion", pre_age21_exclusion)
     l4 = _amt("line 4 trust tax", trust_tax)
     l6 = _amt("line 6 tax-exempt interest", tax_exempt_interest)
     if l2 > l1:
-        raise ValueError("Form 4970 line 2 cannot exceed line 1.")
+        raise refuse('Form 4970', '2', "Form 4970 line 2 cannot exceed line 1.", "Form 4970 line 2 cannot exceed line 1.")
     l3 = l1 - l2
     l5 = l3 + l4
     l7 = l5 - l6
     if l6 > l5:
-        raise ValueError("Form 4970 line 6 cannot exceed line 5.")
+        raise refuse('Form 4970', '6', "Form 4970 line 6 cannot exceed line 5.", "Form 4970 line 6 cannot exceed line 5.")
 
     if not isinstance(throwback_distributions, list) or not throwback_distributions:
-        raise ValueError("Form 4970 requires the Schedule J Part IV throwback-year distribution amounts.")
+        raise refuse('Form 4970', 'n/a', "Form 4970 requires the Schedule J Part IV throwback-year distribution amounts.", "Form 4970 requires the Schedule J Part IV throwback-year distribution amounts.")
     distributions = [_amt(f"throwback distribution {i + 1}", x) for i, x in enumerate(throwback_distributions)]
     l8 = len(distributions)
     if l3 == 0 or l7 == 0:
@@ -74,24 +75,24 @@ def calculate(*, distribution, pre_age21_exclusion, trust_tax, tax_exempt_intere
     l10 = _round(l9 * Decimal("0.25"))
     l11 = sum(1 for amount in distributions if amount >= l10)
     if l11 == 0:
-        raise ValueError("Form 4970 line 11 is zero; tax cannot be averaged across throwback years.")
+        raise refuse('Form 4970', '11', "Form 4970 line 11 is zero; tax cannot be averaged across throwback years.", "Form 4970 line 11 is zero; tax cannot be averaged across throwback years.")
     l12 = _round(l7 / l11)
 
     if not isinstance(taxable_income_by_year, dict) or set(taxable_income_by_year) != {str(y) for y in years}:
-        raise ValueError("Form 4970 requires taxable income for each of " f"{years[0]} through {years[-1]}.")
+        raise refuse('Form 4970', 'n/a', "Form 4970 requires taxable income for each of " f"{years[0]} through {years[-1]}.", "Form 4970 requires taxable income for each of " f"{years[0]} through {years[-1]}.")
     income = {y:_amt(f"line 13 taxable income {y}", taxable_income_by_year[str(y)]) for y in years}
     ranked = sorted(years, key=lambda y:(income[y], y))
     selected = ranked[1:4]
     if len({income[y] for y in (ranked[0], ranked[-1])}) != 2:
-        raise ValueError("Tied highest or lowest prior-year incomes require manual Form 4970 review.")
+        raise refuse('Form 4970', 'n/a', "Tied highest or lowest prior-year incomes require manual Form 4970 review.", "Tied highest or lowest prior-year incomes require manual Form 4970 review.")
     if not isinstance(reviewed_tax_by_year, dict) or set(reviewed_tax_by_year) != {str(y) for y in selected}:
-        raise ValueError("Reviewed historical tax inputs must match the three middle line 13 years.")
+        raise refuse('Form 4970', '13', "Reviewed historical tax inputs must match the three middle line 13 years.", "Reviewed historical tax inputs must match the three middle line 13 years.")
 
     l14, l15, l16, l17, l18, l19, l20, l21, l22, l23 = ([] for _ in range(10))
     for year in selected:
         record = reviewed_tax_by_year[str(year)]
         if not isinstance(record, dict) or set(record) != TAX_FIELDS or record["reviewed"] is not True:
-            raise ValueError(f"Form 4970 historical tax inputs for {year} are not fully reviewed.")
+            raise refuse('Form 4970', 'n/a', f"Form 4970 historical tax inputs for {year} are not fully reviewed.", f"Form 4970 historical tax inputs for {year} are not fully reviewed.")
         base = income[year]
         recomputed = _amt(f"{year} tax on line 16 income", record["tax_with_distribution"])
         base_tax = _amt(f"{year} tax on line 14 income", record["tax_without_distribution"])
@@ -99,7 +100,7 @@ def calculate(*, distribution, pre_age21_exclusion, trust_tax, tax_exempt_intere
         amt = _amt(f"{year} line 22 AMT adjustment", record["amt_adjustment"], signed=True)
         delta = recomputed - base_tax
         if delta < 0:
-            raise ValueError(f"Form 4970 recomputed income tax is below the tax on prior income for {year}.")
+            raise refuse('Form 4970', 'n/a', f"Form 4970 recomputed income tax is below the tax on prior income for {year}.", f"Form 4970 recomputed income tax is below the tax on prior income for {year}.")
         after_credit = delta - credit
         total = after_credit + amt
         l14.append(base);l15.append(l12);l16.append(base+l12);l17.append(recomputed);l18.append(base_tax)

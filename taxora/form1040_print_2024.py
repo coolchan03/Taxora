@@ -18,6 +18,7 @@ from decimal import Decimal
 
 from taxora.diagnostics import DiagnosticError, make
 from taxora.money import amount, money
+from .diagnostics import refuse
 
 TAX_YEAR = 2024
 
@@ -234,7 +235,7 @@ def render_lines(values, captions=LINE_CAPTIONS):
 def required_attachments(values, extra=(), titles=ATTACHMENT_TITLES):
     """Return 2024 attachment names in printed sequence order."""
     if titles is ATTACHMENT_TITLES and set(titles) != set(ATTACHMENT_SOURCES):
-        raise ValueError("Form 1040 attachment titles and sources must cover the same catalog.")
+        raise refuse('Form 1040', 'n/a', "Form 1040 attachment titles and sources must cover the same catalog.", "Form 1040 attachment titles and sources must cover the same catalog.")
     names = set()
     for name, lines in ATTACHMENT_TRIGGERS.items():
         for line in lines:

@@ -21,6 +21,7 @@ from datetime import date
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 YES_NO = ("C", "D1", "D2", "F", "I", "J", "K", "L2", "L3")
@@ -28,13 +29,13 @@ YES_NO = ("C", "D1", "D2", "F", "I", "J", "K", "L2", "L3")
 
 def _yn(label, value):
     if value is not True and value is not False:
-        raise ValueError(f"Schedule OI item {label} needs an explicit Yes or No.")
+        raise refuse('Form 1040NR', 'n/a', f"Schedule OI item {label} needs an explicit Yes or No.", f"Schedule OI item {label} needs an explicit Yes or No.")
     return value
 
 
 def _req(label, value):
     if value is None or (isinstance(value, str) and not value.strip()):
-        raise ValueError(f"Schedule OI item {label} must be answered.")
+        raise refuse('Form 1040NR', 'n/a', f"Schedule OI item {label} must be answered.", f"Schedule OI item {label} must be answered.")
     return value
 
 
@@ -43,7 +44,7 @@ def schedule_oi(*, answers, stays, days_present, treaty_rows, m1=False, m2=False
     "K_alt_method"}; stays: list of (entered, departed) dates, or "canada"/"mexico" commuter;
     days_present: {2023, 2024, 2025}; treaty_rows: [{"country","article","months","amount"}]."""
     if reviewed is not True:
-        raise ValueError("Schedule OI requires an explicitly reviewed input set.")
+        raise refuse('Form 1040NR', 'n/a', "Schedule OI requires an explicitly reviewed input set.", "Schedule OI requires an explicitly reviewed input set.")
     out = {}
     for k in ("A", "B", "E"):
         out[k] = _req(k, answers.get(k))
@@ -58,30 +59,31 @@ def schedule_oi(*, answers, stays, days_present, treaty_rows, m1=False, m2=False
     if out["K"]:
         _yn("K (alternative method)", answers.get("K_alt_method"))
     if m1 and m2:
-        raise ValueError("Schedule OI items M1 and M2 can't both be checked.")
+        raise refuse('Form 1040NR', 'n/a', "Schedule OI items M1 and M2 can't both be checked.", "Schedule OI items M1 and M2 can't both be checked.")
     if stays in ("canada", "mexico"):
         out["G"] = stays
     else:
         if not isinstance(stays, list) or not stays:
-            raise ValueError("Schedule OI item G: list the dates entered and left, or choose Canada or "
+            raise refuse('Form 1040NR', 'n/a', "Schedule OI item G: list the dates entered and left, or choose Canada or "
+                             "Mexico.", "Schedule OI item G: list the dates entered and left, or choose Canada or "
                              "Mexico.")
         last = None
         for entered, left in sorted(stays):
             if not (isinstance(entered, date) and isinstance(left, date)):
-                raise ValueError("Schedule OI item G: use dates.")
+                raise refuse('Form 1040NR', 'n/a', "Schedule OI item G: use dates.", "Schedule OI item G: use dates.")
             if left < entered:
-                raise ValueError("Schedule OI item G: a departure can't be before its entry.")
+                raise refuse('Form 1040NR', 'n/a', "Schedule OI item G: a departure can't be before its entry.", "Schedule OI item G: a departure can't be before its entry.")
             if entered.year != 2025 and left.year != 2025:
-                raise ValueError("Schedule OI item G lists 2025 entries and departures.")
+                raise refuse('Form 1040NR', 'n/a', "Schedule OI item G lists 2025 entries and departures.", "Schedule OI item G lists 2025 entries and departures.")
             if last is not None and entered <= last:
-                raise ValueError("Schedule OI item G: stays overlap.")
+                raise refuse('Form 1040NR', 'n/a', "Schedule OI item G: stays overlap.", "Schedule OI item G: stays overlap.")
             last = left
         out["G"] = len(stays)
     if set(days_present) != {2023, 2024, 2025}:
-        raise ValueError("Schedule OI item H needs days present for 2023, 2024 and 2025.")
+        raise refuse('Form 1040NR', 'n/a', "Schedule OI item H needs days present for 2023, 2024 and 2025.", "Schedule OI item H needs days present for 2023, 2024 and 2025.")
     for y, d in days_present.items():
         if not isinstance(d, int) or not 0 <= d <= 366:
-            raise ValueError(f"Schedule OI item H days for {y} must be a whole number from 0 to 366.")
+            raise refuse('Form 1040NR', 'n/a', f"Schedule OI item H days for {y} must be a whole number from 0 to 366.", f"Schedule OI item H days for {y} must be a whole number from 0 to 366.")
     out["H"] = dict(days_present)
     total = ZERO
     for r in treaty_rows:
@@ -89,10 +91,10 @@ def schedule_oi(*, answers, stays, days_present, treaty_rows, m1=False, m2=False
         _req("L1 treaty article", r.get("article"))
         months = r.get("months")
         if not isinstance(months, int) or months < 0:
-            raise ValueError("Schedule OI item L1 column (c) needs a whole number of months.")
+            raise refuse('Form 1040NR', 'n/a', "Schedule OI item L1 column (c) needs a whole number of months.", "Schedule OI item L1 column (c) needs a whole number of months.")
         amt = money(str(r.get("amount")))
         if amt < ZERO:
-            raise ValueError("Schedule OI item L1 column (d) can't be negative.")
+            raise refuse('Form 1040NR', 'n/a', "Schedule OI item L1 column (d) can't be negative.", "Schedule OI item L1 column (d) can't be negative.")
         total += amt
     out["L1_total"] = total
     out["line_1k"] = total

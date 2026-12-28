@@ -14,6 +14,7 @@ from taxora.state_tx_franchise import (COMP_CAP_PER_PERSON_2025, DEDUCTION_1M, E
                                        RATE_STANDARD, apportionment_factor, compute_tx_item28)
 from taxora._state_business import over, read, reviewed_only, rounded, times, total
 from taxora.whole_dollars import ZERO, amount, signed, whole
+from .diagnostics import refuse
 
 REVENUE = tuple((str(n), f"Item {n}: {t}") for n, t in enumerate(("gross receipts or sales", "dividends", "interest", "rents", "royalties", "gains or losses", "other income"), 1)) + (
     ("9", "Item 9: exclusions from gross revenue"),)
@@ -36,7 +37,7 @@ def _revenue(out, revenue, days):
     out["8"] = total(out, [str(n) for n in range(1, 8)])
     out["10"] = over(out["8"], out["9"])
     if type(days) is not int or not 1 <= days <= 366:
-        raise ValueError("Texas days in the accounting period must be 1 to 366.")
+        raise refuse('State TX Report', 'n/a', "Texas days in the accounting period must be 1 to 366.", "Texas days in the accounting period must be 1 to 366.")
     out["annualized_revenue"] = out["10"] if days >= 365 else rounded(out["10"] / days * 365, 2)
 
 
@@ -55,12 +56,12 @@ def compute_tx_05_158(*, revenue=None, cost_of_goods=None, wages=None, benefits_
     require_state_package("TX")
     reviewed_only("Texas", "Form 05-158", reviewed)
     if rate_class not in RATE_CLASSES:
-        raise ValueError("Texas rate class must be one of " + ", ".join(RATE_CLASSES) + ".")
+        raise refuse('State TX Report', 'n/a', "Texas rate class must be one of " + ", ".join(RATE_CLASSES) + ".", "Texas rate class must be one of " + ", ".join(RATE_CLASSES) + ".")
     out = {}
     _revenue(out, revenue, period_days)
     cost, out["13"] = _other(cost_of_goods, COSTS, "13")
     if cost["overhead_allocable"] > cost["overhead_total"]:
-        raise ValueError("Texas item 12: enter the total indirect overhead; the allocable part cannot be more.")
+        raise refuse('State TX Report', 'n/a', "Texas item 12: enter the total indirect overhead; the allocable part cannot be more.", "Texas item 12: enter the total indirect overhead; the allocable part cannot be more.")
     out["11"], out["12"] = cost["11"], min(cost["overhead_allocable"], times(cost["overhead_total"], "0.04"))
     out["14"] = total(out, ("11", "12", "13"))
     pay, out["17"] = _other(benefits_and_other, PAY_OTHER, "17")
@@ -83,7 +84,7 @@ def compute_tx_05_158(*, revenue=None, cost_of_goods=None, wages=None, benefits_
     out["31"] = rounded(out["29"] * out["30"], 2)
     out["32"] = rounded(Decimal(str(credits or "0")), 2)
     if not 0 <= out["32"] <= rounded(out["31"] / 2, 2):
-        raise ValueError("Texas item 32: credits cannot be more than 50% of the tax due.")
+        raise refuse('State TX Report', 'n/a', "Texas item 32: credits cannot be more than 50% of the tax due.", "Texas item 32: credits cannot be more than 50% of the tax due.")
     out["33"] = out["31"] - out["32"]
     out["34"], out["35"] = ZERO, out["33"]
     _payment(out, "35")
@@ -97,7 +98,7 @@ def compute_tx_05_169(*, revenue=None, receipts=None, period_days=365, reviewed=
     out = {}
     _revenue(out, revenue, period_days)
     if out["annualized_revenue"] > EZ_REVENUE_LIMIT_2025:
-        raise ValueError("Texas EZ computation is for annualized total revenue of $20,000,000 or less.")
+        raise refuse('State TX Report', 'n/a', "Texas EZ computation is for annualized total revenue of $20,000,000 or less.", "Texas EZ computation is for annualized total revenue of $20,000,000 or less.")
     entered = read("Texas", receipts, RECEIPTS)
     out["11"], out["12"] = entered["24"], entered["25"]
     out["13"] = apportionment_factor(out["11"], out["12"])

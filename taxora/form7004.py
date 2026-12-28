@@ -28,7 +28,8 @@ REASONS = ("initial_return", "final_return", "change_in_accounting_period", "con
            "other")
 ROOT = ("return_form", "irs_assigned_form_type", "tax_year_begins", "tax_year_ends", "short_year_reason",
         "short_year_explanation", "foreign_corporation_without_us_office", "consolidated_parent_members",
-        "tentative_total_tax", "total_payments_and_credits", "source_id", "reviewed")
+        "tentative_total_tax", "total_payments_and_credits", "request_additional_extension",
+        "source_id", "reviewed")
 MEMBER = ("name", "address", "ein")
 
 
@@ -106,6 +107,17 @@ def application(q, expected_digest):
         raise guided("Form 7004", "Line 2",
             "Line 2 (a foreign corporation without a U.S. office) is not built.",
             "File this extension outside the package.")
+    additional = q.get("request_additional_extension", False)
+    if type(additional) is not bool:
+        raise guided("Form 7004", "Line 4",
+            "Line 4 must be true or false.",
+            "Check line 4 only to request the additional extension.")
+    if additional and form == "1065":
+        raise guided("Form 7004", "Line 4",
+            "The additional extension on line 4 is not for a partnership return.",
+            "Remove the line 4 request for Form 1065.")
+    if additional:
+        review.append("Line 4 requests the additional extension under 26 CFR 1.6081-5; Form 7004 does not extend the time to pay.")
     members = q["consolidated_parent_members"]
     if members is not None:
         if form != "1120" or type(members) is not list or not members:
@@ -125,13 +137,25 @@ def application(q, expected_digest):
         raise guided("Form 7004", "Line 6",
             "A partnership owes no income tax on Form 1065; line 6 is -0-.",
             "Enter zero tentative tax for Form 1065.")
-    lines = {"1": CODES[code_form], "2": foreign, "3": members is not None, "4": False,
+    lines = {"1": CODES[code_form], "2": foreign, "3": members is not None, "4": additional,
              "5a": None if calendar_year else {"begins": begins.isoformat(), "ends": ends.isoformat()},
              "5b": reason, "6": usd(tax), "7": usd(paid), "8": usd(max(0, tax - paid))}
     if paid > tax:
         review.append("Payments are more than the tentative tax; line 8 is zero.")
     lines["5a_calendar_year"] = begins.year if calendar_year else None
+    extended_due = dates["extended_due_date"]
+    if additional:
+        from .return_due_dates import _add_months, next_business_day
+        d = datetime.date.fromisoformat(extended_due)
+        add_months = 4 if (form in ("1120", "1120-H") and ends.month == 6 and ends.day == 30) else 3
+        if form == "1041":
+            ey, em = _add_months(d.year, d.month, add_months)
+            extended = datetime.date(ey, em, calendar.monthrange(ey, em)[1])
+        else:
+            ey, em = _add_months(d.year, d.month, add_months)
+            extended = datetime.date(ey, em, 15)
+        extended_due = next_business_day(extended).isoformat()
     return {"lines": lines,
-            "form_7004_due": dates["form_7004_due"], "extended_due_date": dates["extended_due_date"],
+            "form_7004_due": dates["form_7004_due"], "extended_due_date": extended_due,
             "pay_by": dates["original_due_date"],
             "review": review + dates["notes"], "source": SOURCE}

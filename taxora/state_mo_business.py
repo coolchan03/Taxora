@@ -8,6 +8,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import at_most, ratio, sheet, total
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 CORPORATE_RATE, PTE_RATE, FEDERAL_TAX_SHARE = Decimal("0.04"), Decimal("0.047"), Decimal("0.5")
 _EXPENSE = "Missouri related expenses under $500 are left out. Clear line {}."
@@ -20,14 +21,14 @@ def _percent(top, bottom):
 def _entered(value, what):
     share = Decimal(str(value or "0")).quantize(Decimal("0.001"), rounding="ROUND_HALF_UP")
     if not 0 <= share <= 100:
-        raise ValueError(f"{what} is a percentage between 0 and 100.")
+        raise refuse('State MO Business', 'n/a', f"{what} is a percentage between 0 and 100.", f"{what} is a percentage between 0 and 100.")
     return share
 
 
 def _net(l, line, *, expenses=True):
     """Line 1a less 1b. Related expenses count only from $500."""
     if expenses and 0 < l[line + "b"] < 500:
-        raise ValueError(_EXPENSE.format(line + "b"))
+        raise refuse('State MO Business', 'n/a', _EXPENSE.format(line + "b"), _EXPENSE.format(line + "b"))
     l[line] = max(ZERO, l[line + "a"] - l[line + "b"])
 
 
@@ -38,7 +39,7 @@ def _add(l, prefix, first, last):
 def _factor(l):
     """Missouri miles (mp) for methods three to six, otherwise receipts (line 3)."""
     if (l["m1"] or l["m2"]) and (l["1"] or l["2"]):
-        raise ValueError("Enter either the miles or the receipts for the Missouri percentage, not both.")
+        raise refuse('State MO Business', 'n/a', "Enter either the miles or the receipts for the Missouri percentage, not both.", "Enter either the miles or the receipts for the Missouri percentage, not both.")
     for top, bottom, result in (("m1", "m2", "mp"), ("1", "2", "3")):
         at_most("The Missouri percentage", l, top, l[bottom], f"line {bottom}")
         if l[bottom]:
@@ -59,7 +60,7 @@ def compute_mo_ms(l):
         del l["5"], l["7"], l["9"], l["10"]
         return
     if l["4"] <= 0:
-        raise ValueError("MO-MS lines 4 to 12 need the MO-1120 line 8 income above zero. Work out the Missouri percentage by hand.")
+        raise refuse('State MO Business', '4', "MO-MS lines 4 to 12 need the MO-1120 line 8 income above zero. Work out the Missouri percentage by hand.", "MO-MS lines 4 to 12 need the MO-1120 line 8 income above zero. Work out the Missouri percentage by hand.")
     at_most("MO-MS", l, "10", l["5"], "line 5")
     l["6"] = l["4"] + l["5"]
     l["8"] = whole((l["6"] - l["7"]) * l["3"] / 100)
@@ -75,7 +76,7 @@ def compute_mo_ms_pte(l):
         del l["5"], l["7"]
         return
     if l["4"] <= 0:
-        raise ValueError("MO-MS PTE lines 4 to 9 need the MO-PTE line 4 balance above zero. Work out the Missouri percentage by hand.")
+        raise refuse('State MO Business', '4', "MO-MS PTE lines 4 to 9 need the MO-PTE line 4 balance above zero. Work out the Missouri percentage by hand.", "MO-MS PTE lines 4 to 9 need the MO-PTE line 4 balance above zero. Work out the Missouri percentage by hand.")
     l["6"] = whole((l["4"] - l["5"]) * l["3"] / 100)
     l["8"] = l["6"] + l["7"]
     l["9"] = _percent(l["8"], l["4"])
@@ -145,7 +146,7 @@ def compute_mo_1120(l, multistate, missouri_percent):
     l["8"] = l["6"] - l["7"]
     share = _entered(missouri_percent, "The MO-1120 line 9 percentage")
     if share and not multistate:
-        raise ValueError("The MO-1120 line 9 percentage is only for income from more than one state.")
+        raise refuse('State MO Business', '9', "The MO-1120 line 9 percentage is only for income from more than one state.", "The MO-1120 line 9 percentage is only for income from more than one state.")
     l["9"] = whole(l["8"] * share / 100) if multistate else l["8"]
     if multistate:
         l["9p"] = share
@@ -158,11 +159,11 @@ def compute_mo_1120(l, multistate, missouri_percent):
     l["24"], l["28"] = max(ZERO, l["23"] - l["16"]), max(ZERO, l["16"] - l["23"])
     l["25"] = _add(l, "g", 1, 14)
     if l["24"] and l["25"] + l["26"] > l["24"]:
-        raise ValueError("MO-1120 lines 25 and 26 cannot be more than the overpayment.")
+        raise refuse('State MO Business', '25', "MO-1120 lines 25 and 26 cannot be more than the overpayment.", "MO-1120 lines 25 and 26 cannot be more than the overpayment.")
     if l["26"] and not l["24"]:
-        raise ValueError("MO-1120 line 26 needs an overpayment.")
+        raise refuse('State MO Business', '26', "MO-1120 line 26 needs an overpayment.", "MO-1120 line 26 needs an overpayment.")
     if l["25"] and not l["24"]:
-        raise ValueError("MO-1120 contributions without an overpayment are sent as a separate remittance. Clear the fund boxes.")
+        raise refuse('State MO Business', 'n/a', "MO-1120 contributions without an overpayment are sent as a separate remittance. Clear the fund boxes.", "MO-1120 contributions without an overpayment are sent as a separate remittance. Clear the fund boxes.")
     l["27"] = l["24"] - l["25"] - l["26"]
     l["29"] = total(l, "29a", "29b", "29c")
     l["30"] = l["28"] + l["29"]
@@ -204,7 +205,7 @@ def compute_owner_adjustments(l):
     owners = [i for i in range(1, 20) if l[f"p{i}"]]
     l["pt"] = _add(l, "p", 1, 19)
     if l["pt"] != 100:
-        raise ValueError("The owner percentages must add up to 100 whole percent.")
+        raise refuse('State MO Business', 'n/a', "The owner percentages must add up to 100 whole percent.", "The owner percentages must add up to 100 whole percent.")
     for i in owners:
         l[f"a{i}"] = whole(l["t"] * l[f"p{i}"] / 100)
     l[f"a{owners[-1]}"] += l["t"] - total(l, *(f"a{i}" for i in owners))
@@ -216,7 +217,7 @@ def _nonresident(l, rows, percent, owner_rows):
         a, b, c = r + "a", r + "b", r + "c"
         if l[b]:
             if abs(l[b]) > abs(l[a]) or l[a] * l[b] < 0:
-                raise ValueError(f"Missouri source amount {b} cannot be more than the total in column a.")
+                raise refuse('State MO Business', 'n/a', f"Missouri source amount {b} cannot be more than the total in column a.", f"Missouri source amount {b} cannot be more than the total in column a.")
             l[c] = ratio(l[b] * 100, l[a], 3, cap=False) if l[a] > 0 else ratio(-l[b] * 100, -l[a], 3, cap=False)
         elif l[a] or l.get(r + "d"):
             l[c] = percent
@@ -308,7 +309,7 @@ def compute_mo_pte(l, multistate, missouri_percent):
     l["4"] = l["1"] + l["2"] - l["3"]
     share = _entered(missouri_percent, "The MO-PTE line 5 percentage")
     if share and not multistate:
-        raise ValueError("The MO-PTE line 5 percentage is only for income from more than one state.")
+        raise refuse('State MO Business', '5', "The MO-PTE line 5 percentage is only for income from more than one state.", "The MO-PTE line 5 percentage is only for income from more than one state.")
     l["5"] = whole(l["4"] * share / 100) if multistate else l["4"]
     if multistate:
         l["5p"] = share
@@ -323,5 +324,5 @@ def compute_mo_pte(l, multistate, missouri_percent):
     l["20"], l["24"] = max(ZERO, l["19"] - l["12"]), max(ZERO, l["12"] - l["19"])
     l["22"] = _add(l, "g", 1, 14)
     if l["21"] + l["22"] > l["20"]:
-        raise ValueError("MO-PTE lines 21 and 22 cannot be more than the overpayment.")
+        raise refuse('State MO Business', '21', "MO-PTE lines 21 and 22 cannot be more than the overpayment.", "MO-PTE lines 21 and 22 cannot be more than the overpayment.")
     l["23"] = l["20"] - l["21"] - l["22"]

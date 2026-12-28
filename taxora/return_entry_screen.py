@@ -8,6 +8,7 @@ from collections.abc import Mapping
 import re
 
 from .diagnostics import make
+from .diagnostics import refuse
 
 _MONEY = re.compile(r"(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,2})?\Z")
 _SIGNED_MONEY = re.compile(r"-?(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,2})?\Z")
@@ -78,15 +79,15 @@ def _validate_specs(sections):
     names = set()
     for section in sections:
         if not isinstance(section, EntrySection) or not section.key or not section.title:
-            raise ValueError("Entry sections require non-empty keys and titles.")
+            raise refuse('Return Entry Screen', 'n/a', "Entry sections require non-empty keys and titles.", "Entry sections require non-empty keys and titles.")
         for field in section.fields:
             if (not isinstance(field, EntryField) or not field.name or field.name in names
                     or not field.caption or not field.form or not field.line):
-                raise ValueError("Entry fields require unique names and verified captions.")
+                raise refuse('Return Entry Screen', 'n/a', "Entry fields require unique names and verified captions.", "Entry fields require unique names and verified captions.")
             if field.kind not in ("money", "choice", "text"):
-                raise ValueError("Entry field kind must be money, choice or text.")
+                raise refuse('Return Entry Screen', 'n/a', "Entry field kind must be money, choice or text.", "Entry field kind must be money, choice or text.")
             if field.kind == "choice" and (not field.choices or any(not isinstance(x, str) for x in field.choices)):
-                raise ValueError("Choice fields require non-empty string choices.")
+                raise refuse('Return Entry Screen', 'n/a', "Choice fields require non-empty string choices.", "Choice fields require non-empty string choices.")
             names.add(field.name)
     return sections
 
@@ -96,7 +97,7 @@ def build_entry_screen(source: Mapping, *, tax_year: int, sections) -> EntryScre
     if not isinstance(source, Mapping):
         raise TypeError("Return entry values must be a mapping.")
     if type(tax_year) is not int or tax_year < 2010:
-        raise ValueError("Return entry tax year must be a supported integer.")
+        raise refuse('Return Entry Screen', 'n/a', "Return entry tax year must be a supported integer.", "Return entry tax year must be a supported integer.")
     sections = _validate_specs(sections)
     fields = tuple(field for section in sections for field in section.fields)
     values = {field.name: "" if source.get(field.name) is None else str(source.get(field.name)).strip()
@@ -172,7 +173,7 @@ def package_entry_sections(package, *, section_key="return", section_title=None)
     if package is None or not hasattr(package, "form") or not hasattr(package, "inputs"):
         raise TypeError("A verified calculation package is required.")
     if not isinstance(package.form, str) or not package.form.strip():
-        raise ValueError("The calculation package needs a form identifier.")
+        raise refuse('Return Entry Screen', 'n/a', "The calculation package needs a form identifier.", "The calculation package needs a form identifier.")
     fields = []
     for spec in package.inputs:
         label = getattr(spec, "label", None)
@@ -180,10 +181,10 @@ def package_entry_sections(package, *, section_key="return", section_title=None)
         kind = getattr(spec, "kind", "money")
         choices = tuple(getattr(spec, "choices", ()) or ())
         if not isinstance(name, str) or not name.strip() or not isinstance(label, str) or not label.strip():
-            raise ValueError("Package inputs require non-empty names and captions.")
+            raise refuse('Return Entry Screen', 'n/a', "Package inputs require non-empty names and captions.", "Package inputs require non-empty names and captions.")
         match = re.match(r"^\s*(?:line\s+)?([0-9]+(?:[a-z])?)\b", label, re.IGNORECASE)
         if match is None:
-            raise ValueError(f"Package input {name!r} has no verified printed line.")
+            raise refuse('Return Entry Screen', 'n/a', f"Package input {name!r} has no verified printed line.", f"Package input {name!r} has no verified printed line.")
         line = match.group(1)
         fields.append(EntryField(
             name=name, caption=re.sub(r"^\s*(?:line\s+)?[0-9]+(?:[a-z])?\s+", "", label, count=1,
@@ -210,17 +211,17 @@ def form1120h_sections(tax_year):
 def line_entry_sections(form, field_specs, *, section_key="return", section_title=None):
     """Build an entry section from verified ``(name, caption[, signed])`` rows."""
     if not isinstance(form, str) or not form.strip():
-        raise ValueError("A verified form identifier is required.")
+        raise refuse('Return Entry Screen', 'n/a', "A verified form identifier is required.", "A verified form identifier is required.")
     fields = []
     for row in field_specs:
         if not isinstance(row, tuple) or len(row) not in (2, 3):
-            raise ValueError("Verified line fields need a name, caption, and optional sign flag.")
+            raise refuse('Return Entry Screen', 'n/a', "Verified line fields need a name, caption, and optional sign flag.", "Verified line fields need a name, caption, and optional sign flag.")
         name, label = row[:2]
         if not isinstance(name, str) or not name.strip() or not isinstance(label, str) or not label.strip():
-            raise ValueError("Verified line fields need non-empty names and captions.")
+            raise refuse('Return Entry Screen', 'n/a', "Verified line fields need non-empty names and captions.", "Verified line fields need non-empty names and captions.")
         match = re.match(r"^\s*(?:line\s+)?([0-9]+(?:[a-z])?)\b", label, re.IGNORECASE)
         if match is None:
-            raise ValueError(f"Line field {name!r} has no verified printed line.")
+            raise refuse('Return Entry Screen', 'n/a', f"Line field {name!r} has no verified printed line.", f"Line field {name!r} has no verified printed line.")
         caption = re.sub(r"^\s*(?:line\s+)?[0-9]+(?:[a-z])?\s+", "", label,
                          count=1, flags=re.IGNORECASE) or label.strip()
         fields.append(EntryField(name, caption, form, match.group(1),
@@ -498,7 +499,7 @@ def verified_sections(form, tax_year):
     guessed line identifiers or generic labels.
     """
     if type(form) is not str or not form.strip() or type(tax_year) is not int:
-        raise ValueError("A form and integer tax year are required.")
+        raise refuse('Return Entry Screen', 'n/a', "A form and integer tax year are required.", "A form and integer tax year are required.")
     if form == "1040" and tax_year == 2025:
         return personal_return_sections()
     if form == "1065" and tax_year == 2025:
@@ -521,4 +522,4 @@ def verified_sections(form, tax_year):
         return form706_sections()
     if form == "709" and tax_year == 2025:
         return form709_sections()
-    raise ValueError(f"No verified entry metadata is installed for {tax_year} Form {form}.")
+    raise refuse('Return Entry Screen', 'n/a', f"No verified entry metadata is installed for {tax_year} Form {form}.", f"No verified entry metadata is installed for {tax_year} Form {form}.")

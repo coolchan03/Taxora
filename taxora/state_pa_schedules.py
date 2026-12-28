@@ -23,6 +23,7 @@ from taxora._state_sheet import entered, ratio, total
 from taxora.entry_state_tables import record
 from taxora.release_scope import require_state_package
 from taxora.state_pa_pa40 import schedule_sp
+from .diagnostics import refuse
 
 GIFT_LIMIT = Decimal(19000)
 
@@ -40,7 +41,7 @@ def compute_schedule_a(*, line_1_federal_interest="0", line_2_tax_exempt_interes
     l["10"] = l["4"] - l["9"]
     l["16"] = total(l, "10", "11", "12", "13", "14", "15")
     if l["16"] < 0:
-        raise ValueError("PA Schedule A line 16 cannot be negative. Check the reductions on lines 5 through 8.")
+        raise refuse('State PA Schedules', '16', "PA Schedule A line 16 cannot be negative. Check the reductions on lines 5 through 8.", "PA Schedule A line 16 cannot be negative. Check the reductions on lines 5 through 8.")
     return l
 
 
@@ -51,12 +52,12 @@ def compute_schedule_b(*, line_1_federal_dividends="0", line_2_federal_k1="0", l
     require_state_package("PA")
     l = entered("PA Schedule B", locals())
     if l["9b"] + l["9c"] > l["9a"]:
-        raise ValueError("PA Schedule B lines 9b and 9c together cannot be more than line 9a.")
+        raise refuse('State PA Schedules', '9b', "PA Schedule B lines 9b and 9c together cannot be more than line 9a.", "PA Schedule B lines 9b and 9c together cannot be more than line 9a.")
     l["5"] = total(l, "2", "3", "4")
     l["6"] = l["1"] - l["5"]
     l["12"] = total(l, "6", "7", "8", "9c", "10", "11")
     if l["12"] < 0:
-        raise ValueError("PA Schedule B line 12 cannot be negative. Check the reductions on lines 2 through 4.")
+        raise refuse('State PA Schedules', '12', "PA Schedule B line 12 cannot be negative. Check the reductions on lines 2 through 4.", "PA Schedule B line 12 cannot be negative. Check the reductions on lines 2 through 4.")
     return l
 
 
@@ -84,7 +85,7 @@ def compute_schedule_e(*, rented_under_30_days=False, line_1_rent="0", line_2_ro
     require_state_package("PA")
     l = entered("PA Schedule E", locals(), signed=("24",))
     if l["1"] and l["2"]:
-        raise ValueError("PA Schedule E: enter rent or royalties for one property, not both.")
+        raise refuse('State PA Schedules', 'n/a', "PA Schedule E: enter rent or royalties for one property, not both.", "PA Schedule E: enter rent or royalties for one property, not both.")
     l["19"] = total(l, *[str(n) for n in range(3, 19)])
     net = l["1"] + l["2"] - l["19"]
     l["20"], l["21"] = max(ZERO, net), max(ZERO, -net)
@@ -106,7 +107,7 @@ def _gifts(label, value):
     for item in value if isinstance(value, (list, tuple)) else [value]:
         amount = entered("PA Schedule O", {"line_1_x": item, "reviewed": True})["1"]
         if amount > GIFT_LIMIT:
-            raise ValueError(f"PA Schedule O {label} is limited to $19,000 per beneficiary for each giver.")
+            raise refuse('State PA Schedules', 'n/a', f"PA Schedule O {label} is limited to $19,000 per beneficiary for each giver.", f"PA Schedule O {label} is limited to $19,000 per beneficiary for each giver.")
         out.append(amount)
     return sum(out, ZERO)
 
@@ -119,11 +120,11 @@ def compute_schedule_o(*, tuition_529_taxpayer="0", tuition_529_spouse="0", able
     require_state_package("PA")
     l = entered("PA Schedule O", locals())
     if l["7c"] + l["7d"] > 2500:
-        raise ValueError("PA Schedule O line 7 student loan interest cannot be more than $2,500 for the year.")
+        raise refuse('State PA Schedules', '7', "PA Schedule O line 7 student loan interest cannot be more than $2,500 for the year.", "PA Schedule O line 7 student loan interest cannot be more than $2,500 for the year.")
     l["2c"], l["2d"] = _gifts("Section I", tuition_529_taxpayer), _gifts("Section I", tuition_529_spouse)
     l["4c"], l["4d"] = _gifts("Section II", able_taxpayer), _gifts("Section II", able_spouse)
     if max(l["4c"], l["4d"]) > GIFT_LIMIT:
-        raise ValueError("PA Schedule O Section II gifts to all ABLE accounts are limited to $19,000 for each giver.")
+        raise refuse('State PA Schedules', 'n/a', "PA Schedule O Section II gifts to all ABLE accounts are limited to $19,000 for each giver.", "PA Schedule O Section II gifts to all ABLE accounts are limited to $19,000 for each giver.")
     for c in "cd":
         l["8" + c] = total(l, *[n + c for n in "24567"])
         l["10" + c] = min(l["8" + c], l["9" + c])
@@ -157,23 +158,24 @@ def compute_schedule_ue(*, line_1_union_dues="0", line_2_work_clothes="0", line_
                                       "reviewed": True})
     percent = Decimal(str(work_area_percent or 0))
     if not 0 <= percent <= 100:
-        raise ValueError("PA Schedule UE the work area percent must be from 0 to 100.")
+        raise refuse('State PA Schedules', 'n/a', "PA Schedule UE the work area percent must be from 0 to 100.", "PA Schedule UE the work area percent must be from 0 to 100.")
     if l["6"] and (l["8a"] or l["8b"]):
-        raise ValueError("PA Schedule UE takes the standard mileage rate or the actual vehicle costs, not both.")
+        raise refuse('State PA Schedules', 'n/a', "PA Schedule UE takes the standard mileage rate or the actual vehicle costs, not both.", "PA Schedule UE takes the standard mileage rate or the actual vehicle costs, not both.")
     if l["7b"] > l["7a"]:
-        raise ValueError("PA Schedule UE business miles cannot be more than total miles.")
+        raise refuse('State PA Schedules', 'n/a', "PA Schedule UE business miles cannot be more than total miles.", "PA Schedule UE business miles cannot be more than total miles.")
     if (more["1"] or more["2"]) and not work_area_questions_all_yes:
-        raise ValueError("PA Schedule UE work area costs need a yes to all three questions.")
+        raise refuse('State PA Schedules', 'n/a', "PA Schedule UE work area costs need a yes to all three questions.", "PA Schedule UE work area costs need a yes to all three questions.")
     if (l["18"] or l["19"]) and more["3"] < 35:
-        raise ValueError("PA Schedule UE moving costs need a move of at least 35 miles on line E3.")
+        raise refuse('State PA Schedules', 'n/a', "PA Schedule UE moving costs need a move of at least 35 miles on line E3.", "PA Schedule UE moving costs need a move of at least 35 miles on line E3.")
     if (l["21"] or l["22"] or l["23"]) and (not education_required_by_employer or education_for_entry_or_new_job):
-        raise ValueError("PA Schedule UE education costs are allowed only when the employer or law requires them for the present job "
+        raise refuse('State PA Schedules', 'n/a', "PA Schedule UE education costs are allowed only when the employer or law requires them for the present job "
+                         "and they do not meet entry requirements or lead to a new business.", "PA Schedule UE education costs are allowed only when the employer or law requires them for the present job "
                          "and they do not meet entry requirements or lead to a new business.")
     l["5"] = total(l, "1", "2", "3", "4")
     share = ratio(l["7b"], l["7a"], 6)
     l["9"] = l["8a"] + l["8b"]
     if l["9"] and not l["7a"]:
-        raise ValueError("PA Schedule UE actual vehicle costs need the miles on lines 7a and 7b.")
+        raise refuse('State PA Schedules', '7a', "PA Schedule UE actual vehicle costs need the miles on lines 7a and 7b.", "PA Schedule UE actual vehicle costs need the miles on lines 7a and 7b.")
     l["7c"], l["10"] = share, whole(l["9"] * share)
     l["15"] = total(l, "6", "10", "11", "12", "13", "14")
     l["wi"], l["wj"], l["wk"], l["wl"] = more["1"], percent, whole(more["1"] * percent / 100), more["2"]
@@ -197,13 +199,13 @@ def compute_schedule_sp(*, married_filing_separately=False, married=False, depen
     require_state_package("PA")
     own = entered("PA Schedule SP", locals())
     if spouse_eligibility and not married_filing_separately:
-        raise ValueError("PA Schedule SP column C is only for married persons filing separately; a joint return uses column A.")
+        raise refuse('State PA Schedules', 'n/a', "PA Schedule SP column C is only for married persons filing separately; a joint return uses column A.", "PA Schedule SP column C is only for married persons filing separately; a joint return uses column A.")
     boxes = {str(n): own[str(n)] for n in range(1, 11)}
     column_c = {}
     for line, value in (spouse_eligibility or {}).items():
         line = str(line)
         if line not in boxes:
-            raise ValueError(f"PA Schedule SP has no eligibility income line {line}.")
+            raise refuse('State PA Schedules', 'see message', f"PA Schedule SP has no eligibility income line {line}.", f"PA Schedule SP has no eligibility income line {line}.")
         column_c[line] = entered("PA Schedule SP", {f"line_{line}_x": value, "reviewed": True})[line]
     combined = {k: str(v + column_c.get(k, ZERO)) for k, v in boxes.items()}
     found = schedule_sp(eligibility_income=combined, tax_line_12=str(own["12"]), resident_credit_line_22=str(own["13"]),

@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from typing import Mapping, Optional, Sequence, Tuple
 
 from taxora.money import money
+from .diagnostics import refuse
 
 # Verified official field names are not yet available. Do not add entries without a source.
 FIELD_NAME_MAP: Mapping[Tuple[str, str], str] = {}
@@ -57,10 +58,10 @@ class PrintSet:
 
 def _clean_caption(form: str, line: str, captions: Mapping[str, str]) -> str:
     if line not in captions:
-        raise ValueError(f"{form}: missing printed caption for line {line}")
+        raise refuse('Form 1065', 'see message', f"{form}: missing printed caption for line {line}", f"{form}: missing printed caption for line {line}")
     caption = captions[line]
     if not isinstance(caption, str) or not caption.strip():
-        raise ValueError(f"{form}: missing printed caption for line {line}")
+        raise refuse('Form 1065', 'see message', f"{form}: missing printed caption for line {line}", f"{form}: missing printed caption for line {line}")
     return caption.strip()
 
 
@@ -68,7 +69,7 @@ def _clean_attachments(form: str, line: str, names: Sequence[str]) -> Tuple[str,
     cleaned = []
     for name in names:
         if not isinstance(name, str) or not name.strip():
-            raise ValueError(f"{form}: blank attachment name on line {line}")
+            raise refuse('Form 1065', 'see message', f"{form}: blank attachment name on line {line}", f"{form}: blank attachment name on line {line}")
         cleaned.append(name.strip())
     return tuple(cleaned)
 
@@ -79,10 +80,10 @@ def _build(form: str, line_order: Sequence[str], values: Mapping[str, Optional[s
     order = tuple(line_order)
     unknown = [line for line in values if line not in order]
     if unknown:
-        raise ValueError(f"{form}: unknown line {unknown[0]}")
+        raise refuse('Form 1065', 'see message', f"{form}: unknown line {unknown[0]}", f"{form}: unknown line {unknown[0]}")
     unknown_att = [line for line in attachments if line not in order]
     if unknown_att:
-        raise ValueError(f"{form}: unknown line {unknown_att[0]} for attachment")
+        raise refuse('Form 1065', 'see message', f"{form}: unknown line {unknown_att[0]} for attachment", f"{form}: unknown line {unknown_att[0]} for attachment")
 
     rows = []
     set_attachments = []

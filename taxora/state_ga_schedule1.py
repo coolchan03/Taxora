@@ -16,6 +16,7 @@ from decimal import Decimal
 
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 EARNED_MAX = Decimal("5000")
@@ -26,7 +27,7 @@ MIL_TOTAL = Decimal("35000")
 def _a(label, v):
     m = money(v)
     if m < 0:
-        raise ValueError(f"Georgia Schedule 1 {label} cannot be negative.")
+        raise refuse('State GA Schedule1', 'n/a', f"Georgia Schedule 1 {label} cannot be negative.", f"Georgia Schedule 1 {label} cannot be negative.")
     return m
 
 
@@ -34,13 +35,13 @@ def retirement_exclusion(*, age, permanently_disabled=False, earned_income="0", 
     """Schedule 1 page 2, one person: returns (line 15, line 16, line 17)."""
     require_state_package("GA")
     if isinstance(age, bool) or not isinstance(age, int) or age < 0:
-        raise ValueError("Georgia Schedule 1 age must be a non-negative whole number.")
+        raise refuse('State GA Schedule1', 'n/a', "Georgia Schedule 1 age must be a non-negative whole number.", "Georgia Schedule 1 age must be a non-negative whole number.")
     if age >= 65:
         maximum = Decimal("65000")
     elif age >= 62 or permanently_disabled:
         maximum = Decimal("35000")
     else:
-        raise ValueError("Georgia Schedule 1 retirement exclusion requires age 62 or older, or permanent disability.")
+        raise refuse('State GA Schedule1', 'n/a', "Georgia Schedule 1 retirement exclusion requires age 62 or older, or permanent disability.", "Georgia Schedule 1 retirement exclusion requires age 62 or older, or permanent disability.")
     earned = money(earned_income)
     l5 = max(ZERO, min(earned, EARNED_MAX))
     l14 = max(ZERO, sum((money(x) for x in unearned_items), ZERO))
@@ -52,9 +53,9 @@ def military_exclusion(*, age, taxable_military_retirement, georgia_earned_incom
     """Schedule 1 page 3, one person: returns the amount for line 7b or 7e."""
     require_state_package("GA")
     if isinstance(age, bool) or not isinstance(age, int) or age < 0:
-        raise ValueError("Georgia Schedule 1 age must be a non-negative whole number.")
+        raise refuse('State GA Schedule1', 'n/a', "Georgia Schedule 1 age must be a non-negative whole number.", "Georgia Schedule 1 age must be a non-negative whole number.")
     if age >= 62:
-        raise ValueError("Georgia Schedule 1 military retirement exclusion is for taxpayers under 62.")
+        raise refuse('State GA Schedule1', 'n/a', "Georgia Schedule 1 military retirement exclusion is for taxpayers under 62.", "Georgia Schedule 1 military retirement exclusion is for taxpayers under 62.")
     l1 = _a("taxable military retirement", taxable_military_retirement)
     l3 = min(l1, MIL_BASE)
     if l1 <= MIL_BASE:
@@ -70,11 +71,11 @@ def compute_schedule1(*, additions=("0", "0", "0", "0", "0"), retirement_taxpaye
                       depreciation_subtraction="0", other_adjustments="0", part_year_or_nonresident=False, reviewed=False):
     require_state_package("GA")
     if not reviewed:
-        raise ValueError("Georgia Schedule 1 input must be reviewed.")
+        raise refuse('State GA Schedule1', 'n/a', "Georgia Schedule 1 input must be reviewed.", "Georgia Schedule 1 input must be reviewed.")
     if part_year_or_nonresident:
-        raise ValueError("Georgia Schedule 1 part-year and nonresident prorated exclusions are not supported.")
+        raise refuse('State GA Schedule1', 'n/a', "Georgia Schedule 1 part-year and nonresident prorated exclusions are not supported.", "Georgia Schedule 1 part-year and nonresident prorated exclusions are not supported.")
     if len(additions) != 5:
-        raise ValueError("Georgia Schedule 1 additions must have exactly five entries (lines 1-5).")
+        raise refuse('State GA Schedule1', '1', "Georgia Schedule 1 additions must have exactly five entries (lines 1-5).", "Georgia Schedule 1 additions must have exactly five entries (lines 1-5).")
     adds = [_a(f"addition line {i + 1}", v) for i, v in enumerate(additions)]
     l6 = sum(adds, ZERO)
     s7 = [_a(n, v) for n, v in (("7a", retirement_taxpayer), ("7b", military_taxpayer), ("7c", retirement_disability_taxpayer),

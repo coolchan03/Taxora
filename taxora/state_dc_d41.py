@@ -11,6 +11,7 @@ from decimal import Decimal
 from taxora._state_lines import Sheet, ZERO, form_lines, signed, whole
 from taxora.release_scope import require_state_package
 from taxora.state_dc_d40 import SCHEDULE
+from .diagnostics import refuse
 
 ENTITIES = ("estate", "simple trust", "complex trust")
 ENTRY_CHOICES = {"entity": ENTITIES}
@@ -29,14 +30,14 @@ def compute_d41(*, entity="estate", federal_total_income="0", adjustments=None, 
     require_state_package("DC")
     p = "DC D-41"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State DC D41', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     if entity not in ENTITIES:
-        raise ValueError(f"{p}: the entity must be one of " + ", ".join(ENTITIES) + ".")
+        raise refuse('State DC D41', 'n/a', f"{p}: the entity must be one of " + ", ".join(ENTITIES) + ".", f"{p}: the entity must be one of " + ", ".join(ENTITIES) + ".")
     s = Sheet(p)
     s["1"] = signed(federal_total_income)
     s.typed(adjustments, "2a aa ab ac ad ae 4a ba bb bc", label="line")
     if s("4a") > s("2a"):
-        raise ValueError(f"{p} line 4a: only gain also included on line 2a can be deferred.")
+        raise refuse('State DC D41', '4a', f"{p} line 4a: only gain also included on line 2a can be deferred.", f"{p} line 4a: only gain also included on line 2a can be deferred.")
     s.total("af", "aa ab ac ad ae")
     s.total("bd", "ba bb bc")
     s["2b"], s["4b"] = s["af"], s["bd"]
@@ -53,7 +54,7 @@ def compute_d41(*, entity="estate", federal_total_income="0", adjustments=None, 
         s["14"] = next((whole(base + (t - over) * Decimal(rate)) for over, base, rate in SCHEDULE if t > over), ZERO)
         s.typed(credits, "15 16a 16b", label="credit line")
         if s("15") > s["14"]:
-            raise ValueError(f"{p} line 15 cannot be more than line 14.")
+            raise refuse('State DC D41', '15', f"{p} line 15 cannot be more than line 14.", f"{p} line 15 cannot be more than line 14.")
         s.total("17", "14 -15 -16a -16b", least=0)
     s.typed(payments, "18a 18b 19 20 21 24", label="payment line")
     s.total("22", "18a 18b 19 20")
@@ -63,6 +64,6 @@ def compute_d41(*, entity="estate", federal_total_income="0", adjustments=None, 
     else:
         s["26"] = -balance
     if s("24") > s("23"):
-        raise ValueError(f"{p} line 24 cannot be more than the overpayment.")
+        raise refuse('State DC D41', '24', f"{p} line 24 cannot be more than the overpayment.", f"{p} line 24 cannot be more than the overpayment.")
     s.total("25", "23 -24")
     return {**s, **{"minus" + n: "X" for n in ("1", "3", "6", "13") if s(n) < 0}}

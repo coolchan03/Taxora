@@ -23,6 +23,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 FORM = "Form 990"
 ZERO = Decimal("0.00")
@@ -46,17 +47,17 @@ PART11_ENTRIES = ("5", "6", "7", "8", "9")
 
 def _amt(label, value, *, signed=True):
     if value is None:
-        raise ValueError(f"Missing {FORM} {label}; enter 0 if none.")
+        raise refuse(FORM, 'n/a', f"Missing {FORM} {label}; enter 0 if none.", f"Missing {FORM} {label}; enter 0 if none.")
     v = money(str(value))
     if v < 0 and not signed:
-        raise ValueError(f"{FORM} {label} can't be negative.")
+        raise refuse(FORM, 'n/a', f"{FORM} {label} can't be negative.", f"{FORM} {label} can't be negative.")
     return v
 
 
 def _known(entries, allowed, label):
     extra = set(entries or {}) - set(allowed)
     if extra:
-        raise ValueError(f"Unknown {FORM} {label} lines: {sorted(extra)}.")
+        raise refuse(FORM, 'n/a', f"Unknown {FORM} {label} lines: {sorted(extra)}.", f"Unknown {FORM} {label} lines: {sorted(extra)}.")
 
 
 def _cols(row, label):
@@ -73,7 +74,8 @@ def _split(total, row, label):
         row = {"B": total}
     vals = _cols(row, label)
     if vals["A"] != total:
-        raise ValueError(f"{FORM} Part VIII {label}: columns (B)-(D) add to {vals['A']} but the "
+        raise refuse(FORM, 'n/a', f"{FORM} Part VIII {label}: columns (B)-(D) add to {vals['A']} but the "
+                         f"line is {total}.", f"{FORM} Part VIII {label}: columns (B)-(D) add to {vals['A']} but the "
                          f"line is {total}.")
     return vals
 
@@ -111,7 +113,8 @@ def part8(entries):
     out["1g"] = _amt("Part VIII line 1g", e.get("1g", "0"), signed=False)
     out["1h"] = sum((out[k] for k in LINE1), ZERO)
     if out["1g"] > out["1h"]:
-        raise ValueError("Part VIII line 1g (noncash) is included in lines 1a-1f and can't be "
+        raise refuse(FORM, '1g', "Part VIII line 1g (noncash) is included in lines 1a-1f and can't be "
+                         "more than line 1h.", "Part VIII line 1g (noncash) is included in lines 1a-1f and can't be "
                          "more than line 1h.")
     for k in PROGRAM:
         out[k] = _cols(e.get(k), f"Part VIII line {k}")
@@ -148,10 +151,10 @@ def part9(entries, *, all_columns):
         row = dict(e.get(k) or {})
         if all_columns:
             if "A" in row:
-                raise ValueError(f"Part IX line {k}: enter columns (B)-(D); (A) is their sum.")
+                raise refuse(FORM, 'see message', f"Part IX line {k}: enter columns (B)-(D); (A) is their sum.", f"Part IX line {k}: enter columns (B)-(D); (A) is their sum.")
             vals = _cols(row, f"Part IX line {k}")
             if k in GRANT_LINES and (vals["C"] or vals["D"]):
-                raise ValueError(f"Part IX line {k} has no column (C) or (D).")
+                raise refuse(FORM, 'see message', f"Part IX line {k} has no column (C) or (D).", f"Part IX line {k} has no column (C) or (D).")
         else:
             _known(row, ("A",), f"Part IX line {k} columns")
             vals = {"A": _amt(f"Part IX line {k}", row.get("A", "0"))}
@@ -160,7 +163,8 @@ def part9(entries, *, all_columns):
     out["25"] = {c: sum((out[k][c] for k in EXPENSE_LINES), ZERO) for c in cols}
     if "26" in e:
         if not all_columns:
-            raise ValueError("Part IX line 26 (joint costs) is for organizations completing "
+            raise refuse(FORM, '26', "Part IX line 26 (joint costs) is for organizations completing "
+                             "all columns.", "Part IX line 26 (joint costs) is for organizations completing "
                              "all columns.")
         out["26"] = _cols(e["26"], "Part IX line 26")
     return out
@@ -172,28 +176,29 @@ def _balance_column(values, *, net_assets_style, col):
     _known(v, allowed, f"Part X column ({col})")
     out = {k: _amt(f"Part X line {k} ({col})", v.get(k, "0")) for k in allowed}
     if out["10b"] > out["10a"]:
-        raise ValueError(f"Part X line 10b ({col}) can't be more than line 10a.")
+        raise refuse(FORM, '10b', f"Part X line 10b ({col}) can't be more than line 10a.", f"Part X line 10b ({col}) can't be more than line 10a.")
     out["10c"] = out["10a"] - out["10b"]
     out["16"] = sum((out[k] for k in ASSET_LINES), ZERO) + out["10c"]
     out["26"] = sum((out[k] for k in LIABILITY_LINES), ZERO)
     if net_assets_style == "fasb":
         if any(out[k] for k in OTHER_NET_LINES):
-            raise ValueError("FASB ASC 958 organizations complete lines 27 and 28, not 29-31.")
+            raise refuse(FORM, '27', "FASB ASC 958 organizations complete lines 27 and 28, not 29-31.", "FASB ASC 958 organizations complete lines 27 and 28, not 29-31.")
         out["32"] = out["27"] + out["28"]
     else:
         if any(out[k] for k in FASB_LINES):
-            raise ValueError("Organizations not following FASB ASC 958 complete lines 29-31.")
+            raise refuse(FORM, '29', "Organizations not following FASB ASC 958 complete lines 29-31.", "Organizations not following FASB ASC 958 complete lines 29-31.")
         out["32"] = out["29"] + out["30"] + out["31"]
     out["33"] = out["26"] + out["32"]
     if out["16"] != out["33"]:
-        raise ValueError(f"Part X column ({col}): line 16 total assets {out['16']} must equal "
+        raise refuse(FORM, '16', f"Part X column ({col}): line 16 total assets {out['16']} must equal "
+                         f"line 33 {out['33']}.", f"Part X column ({col}): line 16 total assets {out['16']} must equal "
                          f"line 33 {out['33']}.")
     return out
 
 
 def part10(*, beginning, end, net_assets_style):
     if net_assets_style not in ("fasb", "other"):
-        raise ValueError("net_assets_style must be 'fasb' or 'other'.")
+        raise refuse(FORM, 'n/a', "net_assets_style must be 'fasb' or 'other'.", "net_assets_style must be 'fasb' or 'other'.")
     return {"A": _balance_column(beginning, net_assets_style=net_assets_style, col="A"),
             "B": _balance_column(end, net_assets_style=net_assets_style, col="B")}
 
@@ -208,7 +213,8 @@ def part11(*, p8, p9, p10, entries=None):
         out[k] = _amt(f"Part XI line {k}", e.get(k, "0"))
     out["10"] = out["3"] + out["4"] + sum((out[k] for k in PART11_ENTRIES), ZERO)
     if out["10"] != p10["B"]["32"]:
-        raise ValueError(f"Part XI line 10 {out['10']} must equal Part X line 32, column (B), "
+        raise refuse(FORM, '10', f"Part XI line 10 {out['10']} must equal Part X line 32, column (B), "
+                         f"{p10['B']['32']}; enter the other changes on lines 5-9.", f"Part XI line 10 {out['10']} must equal Part X line 32, column (B), "
                          f"{p10['B']['32']}; enter the other changes on lines 5-9.")
     return out
 

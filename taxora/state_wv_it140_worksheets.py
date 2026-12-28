@@ -16,6 +16,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ZERO = Decimal(0)
 
@@ -27,20 +28,20 @@ def _w(v):
 def _a(label, v):
     m = money(v)
     if m < 0:
-        raise ValueError(f"West Virginia IT-140 {label} cannot be negative.")
+        raise refuse('State WV It140 Worksheets', 'n/a', f"West Virginia IT-140 {label} cannot be negative.", f"West Virginia IT-140 {label} cannot be negative.")
     return m
 
 
 def _status(filing_status):
     if filing_status not in (1, 2, 3, 4, 5):
-        raise ValueError("West Virginia IT-140 filing status must be 1 to 5.")
+        raise refuse('State WV It140 Worksheets', 'n/a', "West Virginia IT-140 filing status must be 1 to 5.", "West Virginia IT-140 filing status must be 1 to 5.")
     return filing_status == 4
 
 
 def low_income_exclusion(*, filing_status, federal_agi, earned_income, reviewed=False):
     require_state_package("WV")
     if not reviewed:
-        raise ValueError("West Virginia IT-140 line 5 input must be reviewed.")
+        raise refuse('State WV It140 Worksheets', '5', "West Virginia IT-140 line 5 input must be reviewed.", "West Virginia IT-140 line 5 input must be reviewed.")
     cap = Decimal(5000 if _status(filing_status) else 10000)
     agi, earned = money(federal_agi), _a("earned income", earned_income)
     if agi > cap:
@@ -52,7 +53,7 @@ def family_credit_percent(*, filing_status, modified_agi, family_size):
     require_state_package("WV")
     mfs = _status(filing_status)
     if type(family_size) is not int or family_size < 1:
-        raise ValueError("West Virginia FTC-1 line 5 family size must be at least 1 exemption.")
+        raise refuse('State WV It140 Worksheets', '5', "West Virginia FTC-1 line 5 family size must be at least 1 exemption.", "West Virginia FTC-1 line 5 family size must be at least 1 exemption.")
     n = min(family_size, 8)
     threshold = Decimal(7825 + 2750 * (n - 1)) if mfs else Decimal(15650 + 5500 * (n - 1))
     step = Decimal(150 if mfs else 300)
@@ -67,9 +68,9 @@ def family_tax_credit(*, filing_status, federal_agi, tax_line8, family_size, add
                       federal_amt=False, reviewed=False):
     require_state_package("WV")
     if not reviewed:
-        raise ValueError("West Virginia FTC-1 input must be reviewed.")
+        raise refuse('State WV It140 Worksheets', 'n/a', "West Virginia FTC-1 input must be reviewed.", "West Virginia FTC-1 input must be reviewed.")
     if federal_amt:
-        raise ValueError("West Virginia FTC-1 is not allowed to a person who pays the federal alternative minimum tax.")
+        raise refuse('State WV It140 Worksheets', 'n/a', "West Virginia FTC-1 is not allowed to a person who pays the federal alternative minimum tax.", "West Virginia FTC-1 is not allowed to a person who pays the federal alternative minimum tax.")
     l4 = money(federal_agi) + _a("FTC-1 line 2", additions) + _a("FTC-1 line 3", tax_exempt_interest)
     pct = family_credit_percent(filing_status=filing_status, modified_agi=l4, family_size=family_size)
     l7 = _a("FTC-1 line 7", tax_line8)

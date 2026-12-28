@@ -20,31 +20,33 @@ Not built: the tested income group (section 960(d), Form 1118 Schedule D), the q
 from decimal import ROUND_HALF_UP, Decimal
 
 from taxora.money import CENT, money
+from .diagnostics import refuse
 
 THREE = Decimal("0.001")
 
 
 def deemed_paid(*, column6_net_income, column7_taxes_usd, column8a_inclusion, column9_entered=None, reviewed=False):
     if reviewed is not True:
-        raise ValueError("K-3 Part VIII deemed paid requires an explicitly reviewed input set.")
+        raise refuse('K3 Part8 Deemed Paid', 'n/a', "K-3 Part VIII deemed paid requires an explicitly reviewed input set.", "K-3 Part VIII deemed paid requires an explicitly reviewed input set.")
     c6, c7, c8 = (money(v if isinstance(v, str) else str(v))
                   for v in (column6_net_income, column7_taxes_usd, column8a_inclusion))
     if min(c7, c8) < 0:
-        raise ValueError("K-3 Part VIII amounts cannot be negative.")
+        raise refuse('K3 Part8 Deemed Paid', 'n/a', "K-3 Part VIII amounts cannot be negative.", "K-3 Part VIII amounts cannot be negative.")
     if c6 <= 0:
-        raise ValueError("K-3 Part VIII column 6 net income must be above zero to divide by.")
+        raise refuse('K3 Part8 Deemed Paid', 'n/a', "K-3 Part VIII column 6 net income must be above zero to divide by.", "K-3 Part VIII column 6 net income must be above zero to divide by.")
     if c8 > c6:
-        raise ValueError("K-3 Part VIII inclusion cannot exceed the income group's net income.")
+        raise refuse('K3 Part8 Deemed Paid', 'n/a', "K-3 Part VIII inclusion cannot exceed the income group's net income.", "K-3 Part VIII inclusion cannot exceed the income group's net income.")
     exact = c8 / c6
     if column9_entered is None:
         if exact != exact.quantize(THREE):
-            raise ValueError("K-3 Part VIII column 9 isn't exact at three decimals and the pinned instructions "
+            raise refuse('K3 Part8 Deemed Paid', 'n/a', "K-3 Part VIII column 9 isn't exact at three decimals and the pinned instructions "
+                             "give no rounding rule; enter the column 9 ratio used.", "K-3 Part VIII column 9 isn't exact at three decimals and the pinned instructions "
                              "give no rounding rule; enter the column 9 ratio used.")
         col9 = exact
     else:
         if not isinstance(column9_entered, str):
-            raise ValueError("K-3 Part VIII column 9 must be an exact decimal string.")
+            raise refuse('K3 Part8 Deemed Paid', 'n/a', "K-3 Part VIII column 9 must be an exact decimal string.", "K-3 Part VIII column 9 must be an exact decimal string.")
         col9 = Decimal(column9_entered)
         if abs(col9 - exact) > Decimal("0.0005") or col9 < 0 or col9 > 1:
-            raise ValueError("K-3 Part VIII entered column 9 doesn't match column 8(a) / column 6.")
+            raise refuse('K3 Part8 Deemed Paid', 'n/a', "K-3 Part VIII entered column 9 doesn't match column 8(a) / column 6.", "K-3 Part VIII entered column 9 doesn't match column 8(a) / column 6.")
     return {"column9": col9, "column10": (c7 * col9).quantize(CENT, rounding=ROUND_HALF_UP)}

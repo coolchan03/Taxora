@@ -22,6 +22,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, count, gate_inputs, nonneg, signed, status, whole
 from taxora.release_scope import require_state_package
 from taxora import state_id_schedules as _forms
+from .diagnostics import refuse
 
 ENTRY_TABLES = {**_forms.ENTRY_39R, **_forms.ENTRY_COMMON}
 ENTRY_CAPTIONS = _forms.CAPTIONS
@@ -67,7 +68,7 @@ def compute_id40(*, filing_status, federal_agi, additions="0", subtractions="0",
 
     def figured(line, value, typed):
         if n(line, typed):
-            raise ValueError(f"{_P} line {line} is figured from its form; leave the box blank.")
+            raise refuse('State ID 40', 'see message', f"{_P} line {line} is figured from its form; leave the box blank.", f"{_P} line {line} is figured from its form; leave the box blank.")
         return str(value)
 
     cg = out["form_cg"] = _forms.form_cg(form_cg) if form_cg else None
@@ -90,7 +91,7 @@ def compute_id40(*, filing_status, federal_agi, additions="0", subtractions="0",
     l["20"] = tax_worksheet(filing_status=filing_status, taxable_income=str(l["19"]))
     copies = [_forms.other_state_39r(row, tax=l["20"], income=l["11"]) for row in other_states or []]
     if len(copies) > 3:
-        raise ValueError(f"{_P} takes at most three other states here.")
+        raise refuse('State ID 40', 'n/a', f"{_P} takes at most three other states here.", f"{_P} takes at most three other states here.")
     if copies:
         other_state_credit = figured("21", min(l["20"], sum((c["c7"] for c in copies), ZERO)), other_state_credit)
         parts.update(copies[0])
@@ -122,9 +123,9 @@ def compute_id40(*, filing_status, federal_agi, additions="0", subtractions="0",
     l["41"] = l["32"] + n("33-40", donations)
     people = count(_P, "food credit people", food_credit_people)
     if food_people and people:
-        raise ValueError(f"{_P} line 43: use the count of people or the table, not both.")
+        raise refuse('State ID 40', '43', f"{_P} line 43: use the count of people or the table, not both.", f"{_P} line 43: use the count of people or the table, not both.")
     if claimed_as_dependent and (people or food_people):
-        raise ValueError(f"{_P} line 43 food tax credit is not allowed to a claimed dependent.")
+        raise refuse('State ID 40', '43', f"{_P} line 43 food tax credit is not allowed to a claimed dependent.", f"{_P} line 43 food tax credit is not allowed to a claimed dependent.")
     l["42"], l["43"] = n("42", parental_choice), Decimal(155 * people) + _forms.food_credit(food_people)
     for line, value in (("44", home_care_credit), ("45", fuel_refund), ("46", withholding),
                         ("47", estimated_payments), ("48", entity_payments), ("49", other_payments)):
@@ -133,7 +134,7 @@ def compute_id40(*, filing_status, federal_agi, additions="0", subtractions="0",
     l["51"] = max(ZERO, l["41"] - l["50"])
     l["52"], l["53"] = n("52", penalty_interest), n("53", prior_year_credit)
     if l["53"] > l["51"] + l["52"]:
-        raise ValueError(f"{_P} line 53 cannot exceed lines 51 plus 52.")
+        raise refuse('State ID 40', '53', f"{_P} line 53 cannot exceed lines 51 plus 52.", f"{_P} line 53 cannot exceed lines 51 plus 52.")
     net = l["41"] + l["52"] - l["50"]
     l["54"] = max(ZERO, net - l["53"])
     l["55"] = max(ZERO, -net)

@@ -19,6 +19,7 @@ from taxora._state_sheet import REQUIRED, sheet, total
 from taxora.release_scope import require_state_package
 from taxora.state_or_form40 import (STATUSES, exemption_credit, federal_tax_subtraction, kids_credit, standard_deduction,
                                     tax_on_taxable_income)
+from .diagnostics import refuse
 
 ENTRY_CHOICES = {"alternative_method": ("", "farm income averaging", "farm asset capital gain", "reduced pass-through rate")}
 
@@ -50,7 +51,7 @@ def oregon_percentage(oregon, federal):
 
 def _top(l, prefix, status, x):
     if status not in STATUSES:
-        raise ValueError(f"{prefix} filing status must be one of " + ", ".join(STATUSES) + ".")
+        raise refuse('State OR Form40Np', 'n/a', f"{prefix} filing status must be one of " + ", ".join(STATUSES) + ".", f"{prefix} filing status must be one of " + ", ".join(STATUSES) + ".")
     for c in "fs":
         l["20" + c] = sum((l[f"{n}{c}"] for n in range(7, 20)), ZERO)
         l["28" + c] = sum((l[f"{n}{c}"] for n in range(21, 28)), ZERO)
@@ -68,10 +69,10 @@ def _top(l, prefix, status, x):
     l["39"] = max(l["37"], l["38"])
     l["40"] = federal_tax_subtraction(filing_status=status, federal_agi=str(max(ZERO, l["29f"])), federal_tax_liability=str(l["40"]))
     if x["alternative_method"] not in ENTRY_CHOICES["alternative_method"]:
-        raise ValueError(f"{prefix} alternative method must be blank or one of " + ", ".join(ENTRY_CHOICES["alternative_method"][1:]) + ".")
+        raise refuse('State OR Form40Np', 'n/a', f"{prefix} alternative method must be blank or one of " + ", ".join(ENTRY_CHOICES["alternative_method"][1:]) + ".", f"{prefix} alternative method must be blank or one of " + ", ".join(ENTRY_CHOICES["alternative_method"][1:]) + ".")
     entered = whole(Decimal(str(x["alternative_tax"] or 0)))
     if entered < 0 or (entered and not x["alternative_method"]):
-        raise ValueError(f"{prefix} an alternative tax amount needs its method and cannot be negative.")
+        raise refuse('State OR Form40Np', 'n/a', f"{prefix} an alternative tax amount needs its method and cannot be negative.", f"{prefix} an alternative tax amount needs its method and cannot be negative.")
     return l["35"] / 100, entered
 
 
@@ -85,14 +86,14 @@ def _credits(l, prefix, status, x, share, income, eic, kids):
     rate = Decimal("0.12" if x["child_under_3"] else "0.09")
     federal = Decimal(str(x["federal_earned_income_credit"] or 0))
     if federal < 0:
-        raise ValueError(f"{prefix} federal earned income credit cannot be negative.")
+        raise refuse('State OR Form40Np', 'n/a', f"{prefix} federal earned income credit cannot be negative.", f"{prefix} federal earned income credit cannot be negative.")
     l[eic] = whole(federal * rate * share)
     young = count(prefix, "children under 6", x["children_under_6_count"], x["dependents"])
     if young and status == "mfs":
-        raise ValueError(f"{prefix} the Kids Credit is not allowed for married filing separately.")
+        raise refuse('State OR Form40Np', 'n/a', f"{prefix} the Kids Credit is not allowed for married filing separately.", f"{prefix} the Kids Credit is not allowed for married filing separately.")
     addback = Decimal(str(x["kids_credit_addback"] or 0))
     if addback < 0:
-        raise ValueError(f"{prefix} Kids Credit add-back cannot be negative.")
+        raise refuse('State OR Form40Np', 'n/a', f"{prefix} Kids Credit add-back cannot be negative.", f"{prefix} Kids Credit add-back cannot be negative.")
     l[kids] = whole(kids_credit(qualifying_income=str(max(ZERO, income + addback, l["29f"])), children_under_6=young) * share)
     return whole(full * share)
 
@@ -105,7 +106,7 @@ def _settle(l, prefix, first):
     l[n(6)] = l[n(4)] + l[n(5)]
     l[n(7)] = max(ZERO, l[n(3)] - l[n(6)])
     if l[n(8)] > l[n(7)]:
-        raise ValueError(f"{prefix} line {n(8)} carryforward credits cannot be more than line {n(7)}.")
+        raise refuse('State OR Form40Np', 'see message', f"{prefix} line {n(8)} carryforward credits cannot be more than line {n(7)}.", f"{prefix} line {n(8)} carryforward credits cannot be more than line {n(7)}.")
     l[n(9)] = l[n(7)] - l[n(8)]
     l[n(18)] = total(l, *(n(k) for k in range(10, 18)))
     l[n(19)] = max(ZERO, l[n(18)] - l[n(9)])
@@ -115,7 +116,7 @@ def _settle(l, prefix, first):
     l[n(25)] = max(ZERO, l[n(19)] - l[n(23)])
     l[n(29)] = l[n(26)] + l[n(27)] + l[n(28)]
     if l[n(29)] > l[n(25)]:
-        raise ValueError(f"{prefix} line {n(29)} cannot be more than the line {n(25)} refund.")
+        raise refuse('State OR Form40Np', 'see message', f"{prefix} line {n(29)} cannot be more than the line {n(25)} refund.", f"{prefix} line {n(29)} cannot be more than the line {n(25)} refund.")
     l[n(30)] = l[n(25)] - l[n(29)]
 
 

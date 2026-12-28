@@ -14,6 +14,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, count, gate_inputs, nonneg, ratio, signed, status, whole
 from taxora.release_scope import require_state_package
 from taxora.state_ny_it201 import STATUSES
+from .diagnostics import refuse
 
 _P = "New York IT-216"
 _LIMITS = (3000, 6000, 7500, 8500, 9000)
@@ -69,13 +70,13 @@ def compute_it216(*, filing_status, qualifying_persons, expenses, earned_income,
     n = lambda label, v: nonneg(_P, "line " + label, v)
     persons = count(_P, "line 3", qualifying_persons)
     if not persons:
-        raise ValueError(f"{_P} needs at least one qualifying person.")
+        raise refuse('State NY It216', 'n/a', f"{_P} needs at least one qualifying person.", f"{_P} needs at least one qualifying person.")
     if nyc_resident not in ("no", "full", "part"):
-        raise ValueError(f"{_P} New York City residence must be no, full or part.")
+        raise refuse('State NY It216', 'n/a', f"{_P} New York City residence must be no, full or part.", f"{_P} New York City residence must be no, full or part.")
     if employer_benefits and line_3b is None:
-        raise ValueError(f"{_P} needs line 3b (Worksheet 1, line 16) when an employer paid dependent care benefits.")
+        raise refuse('State NY It216', '3b', f"{_P} needs line 3b (Worksheet 1, line 16) when an employer paid dependent care benefits.", f"{_P} needs line 3b (Worksheet 1, line 16) when an employer paid dependent care benefits.")
     if filing_status == "mfj" and spouse_earned_income is None:
-        raise ValueError(f"{_P} needs the earned income of both spouses on a joint return.")
+        raise refuse('State NY It216', 'n/a', f"{_P} needs the earned income of both spouses on a joint return.", f"{_P} needs the earned income of both spouses on a joint return.")
     l = {"3a": n("3a", expenses)}
     amounts = [l["3a"], Decimal(_LIMITS[min(persons, 5) - 1])]
     if line_3b is not None:
@@ -94,7 +95,7 @@ def compute_it216(*, filing_status, qualifying_persons, expenses, earned_income,
     l["14"] = whole(l["12"] * l["13"])
     if state_part_year:
         if it203_line_40 is None or resident_period_agi is None:
-            raise ValueError(f"{_P} part-year needs IT-203 line 40 and the resident-period federal AGI.")
+            raise refuse('State NY It216', '40', f"{_P} part-year needs IT-203 line 40 and the resident-period federal AGI.", f"{_P} part-year needs IT-203 line 40 and the resident-period federal AGI.")
         l["15"] = n("15", it203_line_40)
         l["16"] = max(ZERO, l["14"] - l["15"])
         l["17"] = n("17", it203_att_line_29)
@@ -106,7 +107,7 @@ def compute_it216(*, filing_status, qualifying_persons, expenses, earned_income,
         return l
     l["23"] = n("23", expenses_under_4)
     if l["23"] > l["3a"]:
-        raise ValueError(f"{_P} line 23 cannot exceed line 3a.")
+        raise refuse('State NY It216', '23', f"{_P} line 23 cannot exceed line 3a.", f"{_P} line 23 cannot exceed line 3a.")
     share = ratio(l["23"], l["3a"], cap=True)
     city = whole(whole(l["14"] * share) * city_decimal(str(l["9"])))
     if nyc_resident == "full":
@@ -114,7 +115,7 @@ def compute_it216(*, filing_status, qualifying_persons, expenses, earned_income,
         l["25"] = l["14"] + city
         return l
     if nyc_resident_period_agi is None or nyc_whole_year_agi is None:
-        raise ValueError(f"{_P} a part-year City resident needs Form IT-360.1 line 18, columns A and B.")
+        raise refuse('State NY It216', '18', f"{_P} a part-year City resident needs Form IT-360.1 line 18, columns A and B.", f"{_P} a part-year City resident needs Form IT-360.1 line 18, columns A and B.")
     used = min(city, n("Worksheet 2 line 8", nyc_part_year_tax))
     l["29"], l["30"] = signed(nyc_resident_period_agi), signed(nyc_whole_year_agi)
     refundable = whole((city - used) * ratio(l["29"], l["30"], cap=True))

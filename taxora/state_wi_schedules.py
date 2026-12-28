@@ -18,6 +18,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, count, detail, form_lines, nonneg, signed, whole
 from taxora.entry_state_tables import Box, record, rows
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 RECIPROCAL = ("MN", "IA", "IL", "MI")
 ONE = Decimal("1.0000")
@@ -156,7 +157,7 @@ def child_care(prefix, joint, *, expenses, persons=1, dependent_care_benefits="0
     n = lambda label, v: nonneg(prefix, "WI-2441 " + label, v)
     people = count(prefix, "WI-2441 qualifying persons", persons)
     if not people:
-        raise ValueError(f"{prefix} WI-2441 needs at least one qualifying person.")
+        raise refuse('State WI Schedules', 'n/a', f"{prefix} WI-2441 needs at least one qualifying person.", f"{prefix} WI-2441 needs at least one qualifying person.")
     l = {"3": n("line 3", expenses), "4": n("line 4", dependent_care_benefits), "13": n("line 13", prior_year_credit)}
     l["5"] = max(ZERO, l["3"] - l["4"])
     l["6"] = min(l["5"], Decimal(10000 if people == 1 else 20000))
@@ -175,12 +176,12 @@ def other_state_tax(prefix, claims, wisconsin_income, wisconsin_tax):
     """Schedule OS lines 1-41; keys end in a or b for the two state columns, and line 41 is the credit."""
     require_state_package("WI")
     if len(claims) > 2:
-        raise ValueError(f"{prefix} Schedule OS takes two states; more need another schedule.")
+        raise refuse('State WI Schedules', 'n/a', f"{prefix} Schedule OS takes two states; more need another schedule.", f"{prefix} Schedule OS takes two states; more need another schedule.")
     l, seen = {}, set()
     for c, claim in zip("ab", claims):
         state = str(claim.get("state", "")).strip().upper()
         if len(state) != 2 or not state.isalpha() or state in ("WI", "PR") or state in seen:
-            raise ValueError(f"{prefix} Schedule OS needs a different two-letter state other than Wisconsin for each column.")
+            raise refuse('State WI Schedules', 'n/a', f"{prefix} Schedule OS needs a different two-letter state other than Wisconsin for each column.", f"{prefix} Schedule OS needs a different two-letter state other than Wisconsin for each column.")
         seen.add(state)
         given = {i: signed(claim.get(k) or "0") for (k, _), i in zip(_OS, (*range(1, 11), *range(12, 17)))}
         l.update({f"{i}{c}": v for i, v in given.items()})
@@ -190,7 +191,7 @@ def other_state_tax(prefix, claims, wisconsin_income, wisconsin_tax):
         both = claim.get("taxable_to_both")
         l["19" + c] = l["30" + c] = l["18" + c] if both in (None, "") else nonneg(prefix, "Schedule OS line 19", both)
         if l["20" + c] <= 0:
-            raise ValueError(f"{prefix} Schedule OS needs the income taxed by {state}.")
+            raise refuse('State WI Schedules', 'n/a', f"{prefix} Schedule OS needs the income taxed by {state}.", f"{prefix} Schedule OS needs the income taxed by {state}.")
         l["21" + c] = ratio(l["19" + c], l["20" + c])
         l["21" + c + "-digits"] = l["21" + c] * 10000        # one digit a box; the point is printed
         l["22" + c] = nonneg(prefix, "Schedule OS line 22", claim.get("tax", "0"))
@@ -209,7 +210,7 @@ def earned_income_credit(prefix, *, children, federal_credit):
     require_state_package("WI")
     kids = count(prefix, "earned income credit qualifying children", children)
     if not kids:
-        raise ValueError(f"{prefix} the Wisconsin earned income credit needs a qualifying child.")
+        raise refuse('State WI Schedules', 'n/a', f"{prefix} the Wisconsin earned income credit needs a qualifying child.", f"{prefix} the Wisconsin earned income credit needs a qualifying child.")
     rate = {1: 4, 2: 11}.get(kids, 34)
     return Decimal(rate), whole(nonneg(prefix, "federal earned income credit", federal_credit) * rate / 100)
 
@@ -230,7 +231,7 @@ def settle(prefix, l, tax_line, paid_line, lines, applied, interest):
     l[apply], l[charge] = nonneg(prefix, "line " + apply, applied), nonneg(prefix, "line " + charge, interest)
     l[over], l[under] = max(ZERO, difference - l[charge]), max(ZERO, -difference)
     if l[apply] > l[over]:
-        raise ValueError(f"{prefix} line {apply} cannot be more than line {over}.")
+        raise refuse('State WI Schedules', 'see message', f"{prefix} line {apply} cannot be more than line {over}.", f"{prefix} line {apply} cannot be more than line {over}.")
     l[refund], l[owe] = l[over] - l[apply], max(ZERO, l[charge] - difference)
 
 
@@ -242,7 +243,7 @@ def compute_schedule_h(*, wisconsin_income=None, household_income="0", insurance
     require_state_package("WI")
     p = "Wisconsin Schedule H"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State WI Schedules', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     mine = count(p, "age", age, 130)
     older = max(mine, 0 if spouse_age in (None, "") else count(p, "spouse age", spouse_age, 130))
     for fails, why in ((mine < 18, "the claimant must be at least 18"), (not full_year_resident, "a full-year legal resident only"),
@@ -250,13 +251,13 @@ def compute_schedule_h(*, wisconsin_income=None, household_income="0", insurance
                        (claimed_as_dependent and mine < 62, "a dependent under 62 does not qualify"),
                        (nursing_home_medicaid, "a nursing home resident on medical assistance does not qualify")):
         if fails:
-            raise ValueError(f"{p} homestead credit: {why}.")
+            raise refuse('State WI Schedules', 'n/a', f"{p} homestead credit: {why}.", f"{p} homestead credit: {why}.")
     n = lambda label, v: nonneg(p, "line " + label, v)
     l = {}
     if wisconsin_income is not None:
         l["7"] = signed(wisconsin_income)
         if n("8c", insurance_subtraction) or isinstance(household_income, dict) and {"8a", "8b"} & set(household_income):
-            raise ValueError(f"{p} lines 8a-8c are only for a household that files no Wisconsin return.")
+            raise refuse('State WI Schedules', '8a', f"{p} lines 8a-8c are only for a household that files no Wisconsin return.", f"{p} lines 8a-8c are only for a household that files no Wisconsin return.")
     others = detail(p, "household income", household_income, _INCOME, l, negative=("8b",))
     if n("8c", insurance_subtraction):
         l["8c"] = -n("8c", insurance_subtraction)

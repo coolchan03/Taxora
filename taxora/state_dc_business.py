@@ -17,6 +17,7 @@ from decimal import Decimal, ROUND_DOWN
 from taxora._state_lines import Sheet, ZERO, count, form_lines, nonneg, signed, whole
 from taxora.entry_state_tables import grid
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 RATE, CONTRIBUTION_LIMIT, LATER_LOSS_LIMIT, SALARY_LIMIT = Decimal("0.0825"), Decimal("0.15"), Decimal("0.8"), Decimal("0.3")
 MINIMUM_TAX, LARGE_MINIMUM_TAX, LARGE_RECEIPTS, EXEMPTION = Decimal(250), Decimal(1000), Decimal(1000000), Decimal(5000)
@@ -60,10 +61,10 @@ def _factor(p, table):
     """Schedule F, keys f1t f1d f1 ... f5; six decimals truncated."""
     f = Sheet(p + " Schedule F", "f").columns(table, dict.fromkeys("123", "td"))
     if f("1t") and (f("2t") or f("3t")):
-        raise ValueError(f"{p} Schedule F: use line 1, or lines 2 and 3 for a financial institution, not both.")
+        raise refuse('State DC Business', '1', f"{p} Schedule F: use line 1, or lines 2 and 3 for a financial institution, not both.", f"{p} Schedule F: use line 1, or lines 2 and 3 for a financial institution, not both.")
     for n in "123":
         if f(n + "d") > f(n + "t"):
-            raise ValueError(f"{p} Schedule F: the DC amount cannot be more than the total.")
+            raise refuse('State DC Business', 'n/a', f"{p} Schedule F: the DC amount cannot be more than the total.", f"{p} Schedule F: the DC amount cannot be more than the total.")
         if f(n + "t"):
             f["f" + n] = (f(n + "d") / f(n + "t")).quantize(Decimal("0.000001"), rounding=ROUND_DOWN)
     if "f2" in f or "f3" in f:
@@ -77,7 +78,7 @@ def _factor(p, table):
 def _net(p, s, first, second, third):
     """Line `third` = amount less the part not deductible."""
     if s(second) > s(first):
-        raise ValueError(f"{p} line {second} cannot be more than line {first}.")
+        raise refuse('State DC Business', 'see message', f"{p} line {second} cannot be more than line {first}.", f"{p} line {second} cannot be more than line {first}.")
     if first in s:
         s[third] = s(first) - s(second)
 
@@ -102,7 +103,7 @@ def _finish(p, s, early, later, u, payments, dc_receipts, interest, credit_to_20
     owed = s["40"] + s["44"]
     s["45"], s["46"] = max(owed - s["43"], ZERO), max(s["43"] - owed, ZERO)
     if s["47"] > s["46"]:
-        raise ValueError(f"{p} line 47 cannot be more than the overpayment.")
+        raise refuse('State DC Business', '47', f"{p} line 47 cannot be more than the overpayment.", f"{p} line 47 cannot be more than the overpayment.")
     s.total("48", "46 -47")
 
 
@@ -128,14 +129,14 @@ def compute_dc20(*, corporation_income=None, cost_of_goods=None, other_cost_of_o
     require_state_package("DC")
     p = "DC Form D-20"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State DC Business', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     a = Sheet(p + " Schedule A", "a").typed(cost_of_goods, "1 2 3 4 6", label="line")
     if a:
         a.total("5", "1 2 3 4")
         a["a7"] = max(a["a5"] - a("6"), ZERO)
     b = Sheet(p + " Schedule B", "b").typed(dividends, "t f w", label="line")
     if b("f") + b("w") > b("t"):
-        raise ValueError(f"{p} Schedule B: the deductions cannot be more than the dividends.")
+        raise refuse('State DC Business', 'n/a', f"{p} Schedule B: the deductions cannot be more than the dividends.", f"{p} Schedule B: the deductions cannot be more than the dividends.")
     if b:
         b["bn"] = b("t") - b("f") - b("w")
     s = Sheet(p).typed(corporation_income, "1 5 6 7 9", "8a 8b 10", label="income line")
@@ -168,10 +169,10 @@ def compute_dc30(*, business_income=None, business_cost_of_goods=None, other_cos
     require_state_package("DC")
     p = "DC Form D-30"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State DC Business', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     a = Sheet(p + " Schedule A", "a").typed(business_cost_of_goods, "1 2a 2b 3 4 5 7", label="line")
     if a("2b") > a("2a"):
-        raise ValueError(f"{p} Schedule A: items withdrawn cannot be more than purchases.")
+        raise refuse('State DC Business', 'n/a', f"{p} Schedule A: items withdrawn cannot be more than purchases.", f"{p} Schedule A: items withdrawn cannot be more than purchases.")
     if a:
         a["a2"] = a("2a") - a("2b")
         a.total("6", "1:5")
@@ -192,16 +193,16 @@ def compute_dc30(*, business_income=None, business_cost_of_goods=None, other_cos
     s.total("27", "25 -26c")
     f = _factor(p, receipts)
     if f("2t") or f("3t"):
-        raise ValueError(f"{p} Schedule F has only line 1.")
+        raise refuse('State DC Business', '1', f"{p} Schedule F has only line 1.", f"{p} Schedule F has only line 1.")
     s["28"], s["29"], s["30"] = f["f5"], whole(s["27"] * f["f5"]), signed(other_dc_income)
     s.total("31", "29 30")
     s["32"] = nonneg(p, "line 32", owner_salaries)
     if s["32"] > whole(max(s["31"], ZERO) * SALARY_LIMIT):
-        raise ValueError(f"{p} line 32 cannot be more than 30% of line 31.")
+        raise refuse('State DC Business', '32', f"{p} line 32 cannot be more than 30% of line 31.", f"{p} line 32 cannot be more than 30% of line 31.")
     year = count(p, "days in year", days_in_year, 366)
     days = count(p, "days in DC", days_in_dc, 366)
     if year not in (365, 366) or days > year:
-        raise ValueError(f"{p}: enter 365 or 366 days in the year, and not more days in DC.")
+        raise refuse('State DC Business', 'n/a', f"{p}: enter 365 or 366 days in the year, and not more days in DC.", f"{p}: enter 365 or 366 days in the year, and not more days in DC.")
     s["33a"], s["33"] = days, ZERO
     if s["29"] >= 0:
         s["33"] = min(whole(EXEMPTION * days / year), max(s["31"] - s["32"], ZERO))
@@ -216,7 +217,7 @@ def compute_dc65(*, partnership_income=None, partnership_deductions=None, receip
     require_state_package("DC")
     p = "DC Form D-65"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State DC Business', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     s = Sheet(p).typed(partnership_income, "1 2 7", "4 5 6 8", label="income line")
     s.total("3", "1 -2")
     s.total("9", "3:8")
@@ -232,7 +233,7 @@ def compute_dc40b(*, tax_withheld=0, estimated_payments=0, reviewed=False):
     require_state_package("DC")
     p = "DC Form D-40B"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State DC Business', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     s = Sheet(p)
     s["1"], s["2"] = nonneg(p, "line 1", tax_withheld), nonneg(p, "line 2", estimated_payments)
     s.total("3", "1 2")

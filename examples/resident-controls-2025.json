@@ -1,0 +1,272 @@
+{
+  "AZ Form 140": {
+    "inputs": {
+      "filing_status": "single",
+      "reviewed": "1"
+    },
+    "links": [
+      "federal_agi"
+    ]
+  },
+  "CA Form 540": {
+    "inputs": {
+      "filing_status": "single",
+      "reviewed": "1",
+      "use_tax": "0"
+    },
+    "links": [
+      "federal_agi"
+    ]
+  },
+  "CO DR 0104": {
+    "inputs": {
+      "filing_status": "single",
+      "reviewed": "1"
+    },
+    "links": [
+      "federal_agi",
+      "federal_taxable_income"
+    ]
+  },
+  "CT CT-1040": {
+    "inputs": {
+      "filing_status": "single",
+      "reviewed": "1",
+      "use_tax": "0"
+    },
+    "links": [
+      "federal_agi"
+    ]
+  },
+  "DC D-40": {
+    "inputs": {
+      "filing_status": "single",
+      "reviewed": "1"
+    },
+    "links": [
+      "federal_agi"
+    ]
+  },
+  "DE PIT-RES": {
+    "inputs": {
+      "filing_status": "1",
+      "reviewed": "1"
+    },
+    "links": [
+      "federal_agi"
+    ]
+  },
+  "GA Form 500": {
+    "inputs": {
+      "filing_status": "single",
+      "reviewed": "1"
+    },
+    "links": [
+      "federal_agi"
+    ]
+  },
+  "IA IA 1040": {
+    "inputs": {
+      "filing_status": "single",
+      "reviewed": "1"
+    },
+    "links": [
+      "federal_total_income",
+      "federal_agi",
+      "federal_taxable_income"
+    ]
+  },
+  "ID Form 40": {
+    "inputs": {
+      "filing_status": "single",
+      "reviewed": "1",
+      "use_tax": "0"
+    },
+    "links": [
+      "federal_agi"
+    ]
+  },
+  "IL IL-1040": {
+    "inputs": {
+      "filing_status": "single",
+      "reviewed": "1",
+      "use_tax": "0"
+    },
+    "links": [
+      "federal_agi"
+    ]
+  },
+  "IN IT-40": {
+    "inputs": {
+      "filing_status": "single",
+      "reviewed": "1",
+      "county": "1"
+    },
+    "links": [
+      "federal_agi"
+    ]
+  },
+  "KS K-40": {
+    "inputs": {
+      "filing_status": "single",
+      "reviewed": "1"
+    },
+    "links": [
+      "federal_agi"
+    ]
+  },
+  "KY Form 740": {
+    "inputs": {
+      "filing_status": "single",
+      "reviewed": "1",
+      "use_tax": "0"
+    },
+    "links": [
+      "federal_agi"
+    ]
+  },
+  "MA Form 1": {
+    "inputs": {
+      "filing_status": "single",
+      "reviewed": "1",
+      "use_tax": "0"
+    },
+    "links": [
+      "federal_agi"
+    ]
+  },
+  "MD Form 502": {
+    "inputs": {
+      "filing_status": "single",
+      "reviewed": "1",
+      "exemptions": "1",
+      "county": "allegany"
+    },
+    "links": [
+      "federal_agi"
+    ]
+  },
+  "ME Form 1040ME": {
+    "inputs": {
+      "filing_status": "single",
+      "reviewed": "1",
+      "use_tax": "0",
+      "exemptions": "1"
+    },
+    "links": [
+      "federal_agi"
+    ]
+  },
+  "MN Form M1": {
+    "inputs": {
+      "filing_status": "single",
+      "reviewed": "1"
+    },
+    "links": [
+      "federal_agi"
+    ]
+  },
+  "MO MO-1040": {
+    "inputs": {
+      "filing_status": "single",
+      "reviewed": "1"
+    },
+    "links": [
+      "federal_agi"
+    ]
+  },
+  "MT Form 2": {
+    "inputs": {
+      "filing_status": "single",
+      "reviewed": "1",
+      "deductions_12e_13b": "15750"
+    },
+    "links": [
+      "federal_agi"
+    ]
+  },
+  "ND ND-1": {
+    "inputs": {
+      "filing_status": "single",
+      "reviewed": "1"
+    },
+    "links": [
+      "federal_agi",
+      "federal_taxable_income"
+    ]
+  },
+  "NE Form 1040N": {
+    "inputs": {
+      "filing_status": "single",
+      "reviewed": "1",
+      "use_tax": "0",
+      "exemptions": "1",
+      "federal_tax_before_credits": "3875"
+    },
+    "links": [
+      "federal_agi"
+    ]
+  },
+  "NY IT-201": {
+    "inputs": {
+      "filing_status": "single",
+      "reviewed": "1",
+      "use_tax": "0"
+    },
+    "links": [
+      "federal_agi"
+    ]
+  },
+  "OH IT 1040": {
+    "inputs": {
+      "filing_status": "single",
+      "reviewed": "1",
+      "use_tax": "0",
+      "exemptions": "1"
+    },
+    "links": [
+      "federal_agi"
+    ]
+  },
+  "OR Form OR-40": {
+    "inputs": {
+      "filing_status": "single",
+      "reviewed": "1"
+    },
+    "links": [
+      "federal_agi"
+    ]
+  },
+  "UT TC-40": {
+    "inputs": {
+      "filing_status": "single",
+      "reviewed": "1",
+      "use_tax": "0",
+      "federal_deduction": "15750"
+    },
+    "links": [
+      "federal_agi"
+    ]
+  },
+  "VT IN-111": {
+    "inputs": {
+      "filing_status": "single",
+      "reviewed": "1",
+      "use_tax": "0"
+    },
+    "links": [
+      "federal_agi"
+    ]
+  },
+  "WI Form 1": {
+    "inputs": {
+      "filing_status": "single",
+      "reviewed": "1",
+      "use_tax": "0",
+      "exemptions": "1"
+    },
+    "links": [
+      "federal_agi"
+    ]
+  }
+}

@@ -14,6 +14,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ZERO = Decimal(0)
 
@@ -25,7 +26,7 @@ def _w(v):
 def _a(label, v):
     m = _w(money(v))
     if m < 0:
-        raise ValueError(f"North Carolina D-400 Schedule A {label} cannot be negative.")
+        raise refuse('State NC D400 Schedule A', 'n/a', f"North Carolina D-400 Schedule A {label} cannot be negative.", f"North Carolina D-400 Schedule A {label} cannot be negative.")
     return m
 
 
@@ -33,11 +34,11 @@ def schedule_a(*, filing_status, federal_agi, mortgage_interest="0", real_estate
                claim_of_right_repayment="0", spouse_interest_and_tax=None, reviewed=False):
     require_state_package("NC")
     if not reviewed:
-        raise ValueError("North Carolina D-400 Schedule A input must be reviewed.")
+        raise refuse('State NC D400 Schedule A', 'n/a', "North Carolina D-400 Schedule A input must be reviewed.", "North Carolina D-400 Schedule A input must be reviewed.")
     if filing_status not in ("single", "mfj", "mfs", "hoh", "qss"):
-        raise ValueError("North Carolina D-400 filing status must be one of single, mfj, qss, hoh, mfs.")
+        raise refuse('State NC D400 Schedule A', 'n/a', "North Carolina D-400 filing status must be one of single, mfj, qss, hoh, mfs.", "North Carolina D-400 filing status must be one of single, mfj, qss, hoh, mfs.")
     if spouse_interest_and_tax is not None and filing_status != "mfs":
-        raise ValueError("North Carolina D-400 Schedule A line 4 spouse amount applies to married filing separately only.")
+        raise refuse('State NC D400 Schedule A', '4', "North Carolina D-400 Schedule A line 4 spouse amount applies to married filing separately only.", "North Carolina D-400 Schedule A line 4 spouse amount applies to married filing separately only.")
     agi = _w(money(federal_agi))
     l1 = _a("line 1", mortgage_interest)
     l2 = min(_a("line 2", real_estate_tax), Decimal(5000 if filing_status == "mfs" else 10000))

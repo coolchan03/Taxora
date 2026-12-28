@@ -5,6 +5,7 @@ from textwrap import wrap
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 from .money import money
+from .diagnostics import refuse
 
 
 LINES = {"7": ("other_income", "Other income"), "15": ("other_deductions", "Other deductions")}
@@ -14,7 +15,7 @@ def reconcile(inputs, statements):
     if statements is None:
         statements = {}
     if not isinstance(statements, dict) or statements.keys() - LINES.keys():
-        raise ValueError("Expected HOA statements keyed by 7 or 15.")
+        raise refuse('Hoa Statements', 'n/a', "Expected HOA statements keyed by 7 or 15.", "Expected HOA statements keyed by 7 or 15.")
     checked = {}
     for line, (key, _) in LINES.items():
         expected = money(inputs[key])
@@ -22,18 +23,18 @@ def reconcile(inputs, statements):
             continue
         rows = statements.get(line)
         if not isinstance(rows, list) or not rows:
-            raise ValueError(f"Provide the line {line} statement by type and amount.")
+            raise refuse('Hoa Statements', 'see message', f"Provide the line {line} statement by type and amount.", f"Provide the line {line} statement by type and amount.")
         entries = []
         for row in rows:
             if not isinstance(row, dict) or set(row) != {"type", "amount"}:
-                raise ValueError(f"Each line {line} entry requires type and amount.")
+                raise refuse('Hoa Statements', 'see message', f"Each line {line} entry requires type and amount.", f"Each line {line} entry requires type and amount.")
             label = row["type"]
             value = money(row["amount"])
             if not isinstance(label, str) or not label.strip() or not label.isprintable() or value < 0:
-                raise ValueError(f"Invalid line {line} description or amount.")
+                raise refuse('Hoa Statements', 'see message', f"Invalid line {line} description or amount.", f"Invalid line {line} description or amount.")
             entries.append((label.strip(), value))
         if sum((v for _, v in entries), Decimal(0)) != expected:
-            raise ValueError(f"Statement total does not match line {line}.")
+            raise refuse('Hoa Statements', 'see message', f"Statement total does not match line {line}.", f"Statement total does not match line {line}.")
         checked[key] = entries
     return checked
 
@@ -50,7 +51,7 @@ def append_statements(writer, identity, checked):
             body.append(f"{parts[-1]:62} {value:>21.2f}")
             total += value
         if len(f"{total:.2f}") > 21:
-            raise ValueError("Statement total exceeds printable width.")
+            raise refuse('Hoa Statements', 'n/a', "Statement total exceeds printable width.", "Statement total exceeds printable width.")
         body.append(f"{'Total':62} {total:>21.2f}")
         append_table(writer, identity, f"Line {line} - {title}", f"{'Type':62} {'Amount':>21}", body)
 
@@ -62,7 +63,7 @@ def append_table(writer, identity, title, columns, body):
     header = wrap(f"{identity['name']}   EIN {identity['ein']}", 84)
     capacity = 44 - len(header)
     if capacity < 2:
-        raise ValueError("Association identity exceeds printable space.")
+        raise refuse('Hoa Statements', 'n/a', "Association identity exceeds printable space.", "Association identity exceeds printable space.")
     for start in range(0, len(body), capacity):
         page = writer.add_blank_page(width=612, height=792)
         page[NameObject("/Resources")] = DictionaryObject({

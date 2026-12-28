@@ -25,6 +25,7 @@ taxora/individual_regular_tax.py.
 """
 from decimal import Decimal, ROUND_HALF_UP
 from taxora.money import money
+from taxora import provisional_2026, year_rules
 
 ZERO = Decimal("0")
 TWENTY = Decimal("0.20")
@@ -42,6 +43,13 @@ THRESHOLDS = {2024: ("383900", "191950"), 2025: ("394600", "197300")}  # (MFJ, a
 
 
 def _thresholds(filing_status, tax_year=2025):
+    if tax_year == 2026:
+        # Rev. Proc. 2025-32, QBI table gives upper endpoints, not widths.
+        limits = year_rules.rules_for(tax_year)["qbi_threshold"]
+        if filing_status not in limits:
+            raise Form8995AError("Unknown filing status for Form 8995-A.")
+        upper = {"mfj": 553500, "mfs": 276775}.get(filing_status, 276750)
+        return limits[filing_status], Decimal(upper) - limits[filing_status]
     joint, other = THRESHOLDS[tax_year]
     if filing_status == "mfj":
         return Decimal(joint), Decimal("100000")
@@ -91,9 +99,10 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
     patron patron_qbi / patron_w2 (Schedule D lines 2 and 4). `qbi_loss_carryforward` is the prior-year
     qualified business net loss carryforward entered as a positive amount (Schedule C line 2).
     `dpad` is the cooperative's section 199A(g) amount for line 38.
-    Any other tax year is refused: the 2026 Form 8995-A and Instructions for Form 8995-A are not pinned
-    (data/irs-2026-pdf-sha256.json lists them as 2025 revisions), so 2025 thresholds must not be reused."""
-    if tax_year not in THRESHOLDS:
+    Tax year 2026 uses the 2026 thresholds with PROVISIONAL 2025 form mechanics (owner direction
+    2026-12-25). The result is marked ``provisional_2026`` and must be changed when the final 2026
+    Form 8995-A and instructions are posted. Any other tax year is refused."""
+    if type(tax_year) is not int or (tax_year not in THRESHOLDS and tax_year != 2026):
         raise Form8995AError(
             f"Form 8995-A for {tax_year} is not built: the {tax_year} Form 8995-A and its instructions are not "
             "pinned in data/. Use the simplified Form 8995 only if taxable income is at or under the year's "
@@ -130,7 +139,8 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
         adjusted = qbis
 
     components = []
-    for (qbi_raw, w2, ubia, t), qbi in zip(prepared, adjusted):
+    phase_in = []
+    for index, ((qbi_raw, w2, ubia, t), qbi) in enumerate(zip(prepared, adjusted)):
         if qbi <= 0:
             w2 = ubia = ZERO                                     # i8995a: no W-2 wages or UBIA
         line2 = qbi
@@ -158,6 +168,12 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
                 line25 = _q(line19 * line24)
                 line26 = line17 - line25
                 line12 = line26
+                # Keep the ratio unrounded for line 25. Line 24 displays percent.
+                phase_in.append({"trade_index": index, "lines": {
+                    "17": f"{line17:.2f}", "18": f"{line18:.2f}", "19": f"{line19:.2f}",
+                    "20": f"{line20:.2f}", "21": f"{threshold:.2f}", "22": f"{line22:.2f}",
+                    "23": f"{phase_range:.2f}", "24": f"{line24 * 100:.6f}%",
+                    "25": f"{line25:.2f}", "26": f"{line26:.2f}"}})
             line13 = max(line11, line12)
             lines = {"2": line2, "3": line3, "4": line4, "5": line5, "6": line6, "7": line7,
                      "8": line8, "9": line9, "10": line10, "11": line11, "12": line12,
@@ -183,7 +199,8 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
     line40 = min(ZERO, reit + reit_cf)                           # line 40 carryforward (negative)
 
     f = lambda d: f"{d:.2f}"
-    return {
+    result = {
+        "part_iii": phase_in,
         "components": [{k: f(v) for k, v in c.items()} for c in components],
         "lines": {"16": f(line16), "27": f(line27), "30": f(line30), "31": f(line31),
                   "32": f(line32), "33": f(ti), "35": f(line35), "36": f(line36),
@@ -193,3 +210,18 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
             k: ([f(x) for x in v] if isinstance(v, list) else f(v)) for k, v in sched_c.items()},
         "qbi_net_loss_carryforward": f(-sched_c["6"]) if sched_c else "0.00",
     }
+    result["tax_year"] = tax_year
+    if tax_year == 2026:
+        result = provisional_2026.mark(result, "f8995a")
+        from taxora.deductions_2026 import active_income, minimum
+        active = active_income([p[3] for p in prepared], [int(q * 100) for q in qbis])
+        info = minimum(int(line39 * 100), active)
+        result["minimum_2026"] = info
+        result["threshold_tax_year"] = 2026
+        # 2026 draft Part IV. Preserve the 2024/2025 positions for prior years.
+        lines = result["lines"]
+        lines["42"] = lines.pop("40")
+        if info["minimum"] is not None:
+            lines["40"] = info["minimum"]
+        lines["41"] = info["deduction"]
+    return result

@@ -17,6 +17,7 @@ from taxora import state_wi_schedules as sch
 from taxora._state_lines import count, form_lines, nonneg, signed, status, whole
 from taxora.release_scope import require_state_package
 from taxora.state_wi_form1 import STATUSES, dependent_deduction, schedule_1, schedule_2, standard_deduction, tax
+from .diagnostics import refuse
 
 ZERO = Decimal(0)
 _P = "Wisconsin Form 1NPR"
@@ -60,7 +61,7 @@ def _column(value, suffix, blocked, l):
     for line, v in value.items():
         line = str(line).lower().removeprefix("line").strip(" _")
         if not line.isdigit() or not 1 <= int(line) <= 28 or int(line) == 16 or line in blocked:
-            raise ValueError(f"{_P} column {suffix.upper()} has no line {line}.")
+            raise refuse('State WI Form1Npr', 'see message', f"{_P} column {suffix.upper()} has no line {line}.", f"{_P} column {suffix.upper()} has no line {line}.")
         l[line + suffix] = signed(v) if line in _LOSS else nonneg(_P, f"line {line}{suffix}", v)
     return None
 
@@ -75,14 +76,14 @@ def compute_form1npr(*, filing_status, residency, federal, wisconsin, exemptions
                      previously_refunded="0", applied_to_next_year="0", underpayment_interest="0", reviewed=False):
     require_state_package("WI")
     if not reviewed:
-        raise ValueError(f"{_P} input must be reviewed.")
+        raise refuse('State WI Form1Npr', 'n/a', f"{_P} input must be reviewed.", f"{_P} input must be reviewed.")
     status(_P, filing_status, STATUSES)
     status(f"{_P} residency:", residency, RESIDENCY)
     if use_tax is None:
-        raise ValueError(f"{_P} line 53 use tax must be entered (enter 0 when none is owed).")
+        raise refuse('State WI Form1Npr', '53', f"{_P} line 53 use tax must be entered (enter 0 when none is owed).", f"{_P} line 53 use tax must be entered (enter 0 when none is owed).")
     joint = filing_status == "mfj"
     if full_year_spouse and not joint:
-        raise ValueError(f"{_P}: a full-year resident spouse applies only to a joint return.")
+        raise refuse('State WI Form1Npr', 'n/a', f"{_P}: a full-year resident spouse applies only to a joint return.", f"{_P}: a full-year resident spouse applies only to a joint return.")
     a = lambda line, v: nonneg(_P, "line " + line, v)
     l, m = {}, {}
     _column(federal, "a", (), l)
@@ -90,7 +91,7 @@ def compute_form1npr(*, filing_status, residency, federal, wisconsin, exemptions
     for line, which, given, name in (("15b", "M-ADD", schedule_m_additions, "additions"), ("28b", "M-SUB", schedule_m_subtractions, "subtractions")):
         if given:
             if line in l:
-                raise ValueError(f"{_P} line {line}: enter the Schedule M {name} or the amount, not both.")
+                raise refuse('State WI Form1Npr', 'see message', f"{_P} line {line}: enter the Schedule M {name} or the amount, not both.", f"{_P} line {line}: enter the Schedule M {name} or the amount, not both.")
             l[line] = sch.income_schedule(_P, which, given, m)
     for c in "ab":
         l["16" + c] = sum((v for k, v in l.items() if k.endswith(c) and int(k[:-1]) < 16), ZERO)
@@ -104,7 +105,7 @@ def compute_form1npr(*, filing_status, residency, federal, wisconsin, exemptions
     l["35"] = max(ZERO, l["33"] - l["34c"])
     n, old = count(_P, "exemptions", exemptions), count(_P, "65 or older filers", age_65_filers, 2 if joint else 1)
     if old > n:
-        raise ValueError(f"{_P} line 36b needs a line 36a exemption for each 65 or older filer.")
+        raise refuse('State WI Form1Npr', '36b', f"{_P} line 36b needs a line 36a exemption for each 65 or older filer.", f"{_P} line 36b needs a line 36a exemption for each 65 or older filer.")
     l["36a"], l["36b"] = Decimal(700 * n), Decimal(250 * old)
     l["36c"] = l["36a"] + l["36b"]
     l["37"] = max(ZERO, l["35"] - l["36c"])
@@ -121,9 +122,9 @@ def compute_form1npr(*, filing_status, residency, federal, wisconsin, exemptions
     l["43c"] = ZERO
     if school_property:
         if residency == "nonresident" and not full_year_spouse:
-            raise ValueError(f"{_P} line 43: a nonresident is not eligible for the school property tax credit.")
+            raise refuse('State WI Form1Npr', '43', f"{_P} line 43: a nonresident is not eligible for the school property tax credit.", f"{_P} line 43: a nonresident is not eligible for the school property tax credit.")
         if l["64"]:
-            raise ValueError(f"{_P} lines 43 and 64: the school property and veterans property tax credits cannot both be claimed.")
+            raise refuse('State WI Form1Npr', '43', f"{_P} lines 43 and 64: the school property and veterans property tax credits cannot both be claimed.", f"{_P} lines 43 and 64: the school property and veterans property tax credits cannot both be claimed.")
         l["43a"], _, both = sch.school_property(_P, filing_status == "mfs" or separate_household, **school_property)
         l["43b"], l["43c"] = both - l["43a"], whole(both * l["32"])
     l["44"] = l["40"] + l["41"] + l["42"] + l["43c"]
@@ -135,7 +136,7 @@ def compute_form1npr(*, filing_status, residency, federal, wisconsin, exemptions
         l["48"] = two["8"]
         l.update({"s2-" + k: v for k, v in two.items()})
     if other_states and residency == "nonresident" and not full_year_spouse:
-        raise ValueError(f"{_P} line 50: a nonresident cannot claim credit for tax paid to another state.")
+        raise refuse('State WI Form1Npr', '50', f"{_P} line 50: a nonresident cannot claim credit for tax paid to another state.", f"{_P} line 50: a nonresident cannot claim credit for tax paid to another state.")
     osc = sch.other_state_tax(_P, other_states, l["30"], l["46"] - l["47"] - l["48"] - l["49"]) if other_states else {}
     l["50"] = osc.get("41", ZERO)
     l["51"] = l["47"] + l["48"] + l["49"] + l["50"]
@@ -151,10 +152,10 @@ def compute_form1npr(*, filing_status, residency, federal, wisconsin, exemptions
                     ("65", schedule_cr_refundable), ("66", previously_paid), ("68", previously_refunded)):
         l[line] = a(line, v)
     if not full_year_spouse and any(l[k] for k in ("47", "60", "61a", "61b", "63")):
-        raise ValueError(f"{_P} lines 47, 60, 61 and 63 are only for a joint return with a full-year resident spouse.")
+        raise refuse('State WI Form1Npr', '47', f"{_P} lines 47, 60, 61 and 63 are only for a joint return with a full-year resident spouse.", f"{_P} lines 47, 60, 61 and 63 are only for a joint return with a full-year resident spouse.")
     credits = sum((l[k] for k in ("60", "61a", "61b", "62", "63", "64", "65")), ZERO)
     if m.get("50") and (l["44"] or l["51"] or credits):
-        raise ValueError(f"{_P}: the retirement income subtraction on Schedule M line 50 is not allowed with any credit.")
+        raise refuse('State WI Form1Npr', '50', f"{_P}: the retirement income subtraction on Schedule M line 50 is not allowed with any credit.", f"{_P}: the retirement income subtraction on Schedule M line 50 is not allowed with any credit.")
     l["67"] = l["58"] + l["59"] + credits + l["66"]
     l["69"] = l["67"] - l["68"]
     sch.settle(_P, l, "57", "69", ("70", "71", "72", "73", "74", "75"), applied_to_next_year, underpayment_interest)

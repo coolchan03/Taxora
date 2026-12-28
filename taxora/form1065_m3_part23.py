@@ -31,6 +31,7 @@ from decimal import Decimal
 from taxora.diagnostics import make
 from taxora.money import money
 from taxora.source_registry import require_verified
+from .diagnostics import refuse
 
 FORM = "Schedule M-3 (Form 1065)"
 SOURCE = "Schedule M-3 (Form 1065) (Rev. December 2021), IRS ATS 2025 packet https://www.irs.gov/pub/irs-wi/TY25-F1065-ats-scenario03.pdf"
@@ -117,29 +118,29 @@ PART3_INPUT_ROWS = tuple(k for k in PART3_CAPTIONS if k != "31")
 
 def _amt(label, value):
     if value is None or (isinstance(value, str) and not value.strip()):
-        raise ValueError(f"Missing {FORM} input: {label}.")
+        raise refuse(FORM, 'n/a', f"Missing {FORM} input: {label}.", f"Missing {FORM} input: {label}.")
     if isinstance(value, bool):
-        raise ValueError(f"{FORM} {label} must be an amount.")
+        raise refuse(FORM, 'n/a', f"{FORM} {label} must be an amount.", f"{FORM} {label} must be an amount.")
     return money(str(value) if isinstance(value, Decimal) else value)
 
 
 def _rows(part, rows, required):
     if type(rows) is not dict:
-        raise ValueError(f"{FORM} {part} rows must be a mapping of line to columns.")
+        raise refuse(FORM, 'n/a', f"{FORM} {part} rows must be a mapping of line to columns.", f"{FORM} {part} rows must be a mapping of line to columns.")
     unknown = sorted(set(rows) - set(required))
     if unknown:
-        raise ValueError(f"{FORM} {part} line {unknown[0]} is not an input line.")
+        raise refuse(FORM, 'see message', f"{FORM} {part} line {unknown[0]} is not an input line.", f"{FORM} {part} line {unknown[0]} is not an input line.")
     missing = [k for k in required if k not in rows]
     if missing:
-        raise ValueError(f"{FORM} {part} line {missing[0]} is missing; enter 0.00 in each column for a blank line.")
+        raise refuse(FORM, 'see message', f"{FORM} {part} line {missing[0]} is missing; enter 0.00 in each column for a blank line.", f"{FORM} {part} line {missing[0]} is missing; enter 0.00 in each column for a blank line.")
     out = {}
     for key in required:
         cols = rows[key]
         if type(cols) is not dict or set(cols) != set(COLUMNS):
-            raise ValueError(f"{FORM} {part} line {key} needs exactly columns a, b, c and d.")
+            raise refuse(FORM, 'see message', f"{FORM} {part} line {key} needs exactly columns a, b, c and d.", f"{FORM} {part} line {key} needs exactly columns a, b, c and d.")
         out[key] = {c: _amt(f"{part} line {key} column ({c})", cols[c]) for c in COLUMNS}
     if part == "Part III" and out["22"] != {c: ZERO for c in COLUMNS}:
-        raise ValueError(f"{FORM} Part III line 22 is reserved for future use; it must be zero.")
+        raise refuse(FORM, '22', f"{FORM} Part III line 22 is reserved for future use; it must be zero.", f"{FORM} Part III line 22 is reserved for future use; it must be zero.")
     return out
 
 
@@ -165,7 +166,7 @@ def reconcile_parts2_3(*, part2_rows, part3_rows, part1_line11, analysis_line1):
     p2 = _rows("Part II", part2_rows, PART2_INPUT_ROWS)
     p3 = _rows("Part III", part3_rows, PART3_INPUT_ROWS)
     if p2["25"]["b"] != ZERO or p2["25"]["c"] != ZERO:
-        raise ValueError(f"{FORM} Part II line 25 is for items with no differences; columns (b) and (c) must be zero.")
+        raise refuse(FORM, '25', f"{FORM} Part II line 25 is for items with no differences; columns (b) and (c) must be zero.", f"{FORM} Part II line 25 is for items with no differences; columns (b) and (c) must be zero.")
     diagnostics = []
     if p2["21a"]["d"] != ZERO:
         diagnostics.append(make(

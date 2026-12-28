@@ -5,6 +5,7 @@ from io import BytesIO
 from pypdf import PdfReader, PdfWriter
 
 from .money import money
+from .diagnostics import refuse
 
 
 PIN = "e17c883580a6a5fb501744c3b2433a1b068bd882c2e1587dd633bf0947758fc1"
@@ -17,11 +18,12 @@ def compute(data, *, equipment_gain=0, undistributed=0):
         data = dict.fromkeys(FIELDS, 0)
         data["direct_only"] = True
     if type(data) is not dict or set(data) != set(FIELDS) | {"direct_only"} or data["direct_only"] is not True:
-        raise ValueError("Schedule D requires direct sales and distributions only. Other Form 8949 sales, QOF disposals, "
+        raise refuse('Corporate Schedule D', 'n/a', "Schedule D requires direct sales and distributions only. Other Form 8949 sales, QOF disposals, "
+                         "carryovers and other supporting forms are not supported here.", "Schedule D requires direct sales and distributions only. Other Form 8949 sales, QOF disposals, "
                          "carryovers and other supporting forms are not supported here.")
     sp, sb, lp, lb, dist = (money(data[key]) for key in FIELDS)
     if min(sp, sb, lp, lb, dist) < 0:
-        raise ValueError("Schedule D proceeds, basis and distributions cannot be negative.")
+        raise refuse('Corporate Schedule D', 'n/a', "Schedule D proceeds, basis and distributions cannot be negative.", "Schedule D proceeds, basis and distributions cannot be negative.")
     zero = money("0")
     short = sp - sb
     long = lp - lb + dist + equipment_gain + undistributed
@@ -35,7 +37,7 @@ def compute(data, *, equipment_gain=0, undistributed=0):
 def append_pdf(writer, root, identity, lines):
     source = (root / "f1120sd--2025.pdf").read_bytes()
     if sha256(source).hexdigest() != PIN:
-        raise ValueError("Unexpected 2025 Schedule D (Form 1120) template.")
+        raise refuse('Corporate Schedule D', 'n/a', "Unexpected 2025 Schedule D (Form 1120) template.", "Unexpected 2025 Schedule D (Form 1120) template.")
     document = PdfWriter(clone_from=PdfReader(BytesIO(source)))
     fields = {"f1_1[0]": identity["name"], "f1_2[0]": identity["ein"], "c1_1[1]": "/No"}
     mapping = {3:"1ad", 4:"1ae", 5:"1ah", 21:"7", 22:"8ad", 23:"8ae",

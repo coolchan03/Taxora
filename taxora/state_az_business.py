@@ -8,6 +8,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import at_most, ratio, sheet, span, total
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 CORPORATE_RATE, PTE_RATE, MINIMUM = Decimal("0.049"), Decimal("0.025"), Decimal(50)
 _SIX = Decimal("0.000001")
@@ -16,7 +17,7 @@ _SIX = Decimal("0.000001")
 def _decimal(value, what):
     share = Decimal(str(value or "0")).quantize(_SIX, rounding="ROUND_HALF_UP")
     if not 0 <= share <= 1:
-        raise ValueError(f"{what} is a decimal between 0 and 1.")
+        raise refuse('State AZ Business', 'n/a', f"{what} is a decimal between 0 and 1.", f"{what} is a decimal between 0 and 1.")
     return share
 
 
@@ -39,12 +40,12 @@ def compute_apportionment(l, sales_factor_only):
     l["s4a"] = total(l, "s1a", "s2a", "s3a")
     l["s5b"] = l["s4b"]
     if l["s4a"] > l["s4b"]:
-        raise ValueError("Arizona sales cannot be more than sales everywhere.")
+        raise refuse('State AZ Business', 'n/a', "Arizona sales cannot be more than sales everywhere.", "Arizona sales cannot be more than sales everywhere.")
     if sales_factor_only:
         if any(l[k] for k in l if k[0] in "prw"):
-            raise ValueError("With the sales factor only, leave the property and payroll boxes blank.")
+            raise refuse('State AZ Business', 'n/a', "With the sales factor only, leave the property and payroll boxes blank.", "With the sales factor only, leave the property and payroll boxes blank.")
         if not l["s4b"]:
-            raise ValueError("The sales factor needs sales everywhere.")
+            raise refuse('State AZ Business', 'n/a', "The sales factor needs sales everywhere.", "The sales factor needs sales everywhere.")
         l["s5a"] = l["s4a"]
         l["s5c"] = l["x"] = ratio(l["s5a"], l["s5b"], 6)
         return
@@ -57,7 +58,7 @@ def compute_apportionment(l, sales_factor_only):
     l["t"] = l["r2c"] + l["w1c"] + l["s5c"]
     present = [(k, weight) for k, weight in (("r2b", 1), ("w1b", 1), ("s4b", 2)) if l[k]]
     if not present:
-        raise ValueError("The apportionment schedule needs property, payroll or sales everywhere.")
+        raise refuse('State AZ Business', 'n/a', "The apportionment schedule needs property, payroll or sales everywhere.", "The apportionment schedule needs property, payroll or sales everywhere.")
     # A factor with nothing everywhere is left out; a single remaining factor is used without its weight.
     l["x"] = (l["t"] / sum(w for _k, w in present)).quantize(_SIX, rounding="ROUND_HALF_UP")
 
@@ -93,7 +94,7 @@ def compute_120(l, multistate, apportionment_ratio):
         l["13"] = l["12"]
     else:
         if share or any(v for k, v in l.items() if k[0] in "cd"):
-            raise ValueError("AZ Form 120: the ratio and Schedules C and D are for multistate corporations only.")
+            raise refuse('State AZ Business', 'n/a', "AZ Form 120: the ratio and Schedules C and D are for multistate corporations only.", "AZ Form 120: the ratio and Schedules C and D are for multistate corporations only.")
         l["13"] = l["5"]
     at_most("AZ Form 120", l, "14", max(ZERO, l["13"]), "line 13")
     l["15"] = l["13"] - l["14"]
@@ -110,7 +111,7 @@ def _owner_shares(l, names, shares, income, prefix):
     """The four ownership totals of the PTE part must add up to 1, and the last income line takes the rounding."""
     values = [_decimal(s, f"{prefix} {n} ownership share") for n, s in zip(("resident", "nonresident", "part-year", "opted out"), shares)]
     if sum(values) != 1:
-        raise ValueError(f"{prefix}: the owners' shares must add up to 1.000000 when the PTE election is made.")
+        raise refuse('State AZ Business', 'n/a', f"{prefix}: the owners' shares must add up to 1.000000 when the PTE election is made.", f"{prefix}: the owners' shares must add up to 1.000000 when the PTE election is made.")
     for (share_line, income_line), value in zip(names, values):
         l[share_line], l[income_line] = value, whole(income * value)
     l[max(names, key=lambda n: l[n[0]])[1]] += income - total(l, *(n[1] for n in names))
@@ -133,7 +134,7 @@ def compute_120s(l, multistate, apportionment_ratio, pte_election, resident_shar
         l["10"] = l["8"] + l["9"]
         l["11"] = l["10"]
     elif l["5"] or l["9"] or _decimal(apportionment_ratio, "The Arizona apportionment ratio"):
-        raise ValueError("AZ Form 120S lines 5 to 10 and the ratio are for multistate S corporations only.")
+        raise refuse('State AZ Business', '5', "AZ Form 120S lines 5 to 10 and the ratio are for multistate S corporations only.", "AZ Form 120S lines 5 to 10 and the ratio are for multistate S corporations only.")
     else:
         l["11"] = l["4"]
     l["12"] = max(MINIMUM, whole(l["11"] * CORPORATE_RATE)) if l["4"] else ZERO
@@ -153,7 +154,7 @@ def compute_120s(l, multistate, apportionment_ratio, pte_election, resident_shar
         l["51"] = whole(l["50"] * PTE_RATE)
         l["52"] = l["47"] + l["51"]
     elif l["43a"]:
-        raise ValueError("AZ Form 120S line 43A is only for the PTE election.")
+        raise refuse('State AZ Business', '43A', "AZ Form 120S line 43A is only for the PTE election.", "AZ Form 120S line 43A is only for the PTE election.")
     l["18"] = l.get("52", ZERO)
     l["19"] = l["17"] + l["18"]
     l["24"] = total(l, "20", "21", "22", "23")
@@ -177,10 +178,10 @@ def compute_165(l, multistate, apportionment_ratio, pte_election, resident_share
     l["6"] = l["5"] - l["1"]
     share = _decimal(apportionment_ratio, "The Arizona apportionment ratio")
     if share and not multistate:
-        raise ValueError("The Arizona apportionment ratio is for multistate partnerships only.")
+        raise refuse('State AZ Business', 'n/a', "The Arizona apportionment ratio is for multistate partnerships only.", "The Arizona apportionment ratio is for multistate partnerships only.")
     if not pte_election:
         if any(l[k] for k in ("9", "16a", "26", "27", "28", "30", "34", "35", "39")):
-            raise ValueError("AZ Form 165 Part 2 and the payments are only for the PTE election. Choose the election or clear them.")
+            raise refuse('State AZ Business', 'n/a', "AZ Form 165 Part 2 and the payments are only for the PTE election. Choose the election or clear them.", "AZ Form 165 Part 2 and the payments are only for the PTE election. Choose the election or clear them.")
         return
     l["8"] = l["5"]
     l["10"] = l["8"] + l["9"]

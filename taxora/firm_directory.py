@@ -23,6 +23,7 @@ from uuid import UUID, uuid4
 from taxora.audit_history import AuditEntry, AuditLog, AuditError, _digest as _audit_digest
 from taxora.firm_access import FirmAccess, FirmAccessError, FirmUser, GuardedStore, Role
 from taxora.storage import InvalidStoreError, StorageError
+from .diagnostics import refuse
 
 APPLICATION_ID = 0x54584649  # "TXFI"
 SCHEMA_VERSION = 1
@@ -67,13 +68,13 @@ def _now() -> str:
 def _path(value) -> Path:
     path = Path(value).expanduser().resolve()
     if path.suffix.lower() != _SUFFIX:
-        raise ValueError(f"Firm files must use the {_SUFFIX} extension.")
+        raise refuse('Firm Directory', 'n/a', f"Firm files must use the {_SUFFIX} extension.", f"Firm files must use the {_SUFFIX} extension.")
     return path
 
 
 def _text(value, field: str) -> str:
     if type(value) is not str or not value.strip() or "\0" in value:
-        raise ValueError(f"{field} must be nonempty text.")
+        raise refuse('Firm Directory', 'n/a', f"{field} must be nonempty text.", f"{field} must be nonempty text.")
     return value
 
 
@@ -212,7 +213,7 @@ class FirmDirectory:
             raise InvalidStoreError("The firm directory must have exactly one firm record.")
         try:
             if str(UUID(meta[0]["firm_id"])) != meta[0]["firm_id"]:
-                raise ValueError("bad firm id")
+                raise refuse('Firm Directory', 'n/a', "bad firm id", "bad firm id")
             _text(meta[0]["firm_name"], "firm_name")
         except ValueError:
             raise InvalidStoreError("Invalid firm directory identity.") from None

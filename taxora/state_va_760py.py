@@ -22,6 +22,7 @@ from taxora.release_scope import require_state_package
 from taxora.state_va_form760 import STANDARD, age_deduction_worksheet, tax_rate_schedule
 from taxora.state_va_schedules import (
     ADDITIONS, CLAIMS, DEDUCTIONS, SUBTRACTIONS, adjustments, birthday, family_credit, other_state_credit as schedule_osc)
+from .diagnostics import refuse
 
 _P = "Virginia Form 760PY"
 ENTRY_CHOICES = {"filing_status_code": ("1", "2", "3", "4")}
@@ -56,7 +57,7 @@ def resident_ratio(days):
     """The Personal Exemption Ratio Schedule: days as a resident over 365, three places."""
     require_state_package("VA")
     if not 1 <= count(_P, "days as a resident", days, 365):
-        raise ValueError(f"{_P} days as a Virginia resident must be 1 to 365.")
+        raise refuse('State VA 760Py', 'n/a', f"{_P} days as a Virginia resident must be 1 to 365.", f"{_P} days as a Virginia resident must be 1 to 365.")
     return (Decimal(int(days)) / 365).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
 
 
@@ -98,14 +99,14 @@ def compute_760py(*, filing_status_code, income_as_resident=None, income_not_res
     require_state_package("VA")
     gate_inputs(_P, reviewed, False)
     if str(filing_status_code) not in ENTRY_CHOICES["filing_status_code"]:
-        raise ValueError(f"{_P} filing status must be 1, 2, 3 or 4.")
+        raise refuse('State VA 760Py', 'n/a', f"{_P} filing status must be 1, 2, 3 or 4.", f"{_P} filing status must be 1, 2, 3 or 4.")
     code = int(filing_status_code)
     combined, couple = code == 4, code in (2, 4)
     spouse_amounts = (spouse_additions, spouse_subtractions, spouse_deductions, spouse_social_security, spouse_state_refund)
     if not combined and (spouse_income_as_resident or spouse_income_not_resident or spouse_dependents
                          or spouse_itemized_deductions is not None or standard_deduction_to_spouse is not None
                          or any(v if isinstance(v, dict) else money(v) for v in spouse_amounts)):
-        raise ValueError(f"{_P} column B is only for filing status 4.")
+        raise refuse('State VA 760Py', 'n/a', f"{_P} column B is only for filing status 4.", f"{_P} column B is only for filing status 4.")
     n = lambda label, v: nonneg(_P, "line " + label, v)
     income, adj, l = {}, {}, {}
     _income(income_as_resident, income_not_resident, income, "a")
@@ -124,9 +125,9 @@ def compute_760py(*, filing_status_code, income_as_resident=None, income_not_res
     you, spouse = n("4a", age_deduction), n("4b", spouse_age_deduction)
     if birth_date is not None:
         if you or spouse:
-            raise ValueError(f"{_P} line 4: enter birth dates or the amounts, not both.")
+            raise refuse('State VA 760Py', '4', f"{_P} line 4: enter birth dates or the amounts, not both.", f"{_P} line 4: enter birth dates or the amounts, not both.")
         if code == 3 and combined_federal_agi is None:
-            raise ValueError(f"{_P} line 4 on a separate return needs the AGI of both spouses.")
+            raise refuse('State VA 760Py', '4', f"{_P} line 4 on a separate return needs the AGI of both spouses.", f"{_P} line 4 on a separate return needs the AGI of both spouses.")
         born, spouse_born = birthday(_P, birth_date), birthday(_P, spouse_birth_date)
         total = lambda key: str(sum((adj.get(key + c, ZERO) for c in cols), ZERO))
         ages = age_deduction_worksheet(
@@ -162,7 +163,7 @@ def compute_760py(*, filing_status_code, income_as_resident=None, income_not_res
         most = STANDARD[2 if couple else code]
         if dependent_filer:
             if earned_income is None:
-                raise ValueError(f"{_P} a filer claimed as a dependent needs earned income entered.")
+                raise refuse('State VA 760Py', 'n/a', f"{_P} a filer claimed as a dependent needs earned income entered.", f"{_P} a filer claimed as a dependent needs earned income entered.")
             most = min(most, n("12 earned income", earned_income))
         share = ZERO if whole_income <= 0 else min(Decimal(1), max(ZERO, (resident_income / whole_income).quantize(
             Decimal("0.001"), rounding=ROUND_HALF_UP)))
@@ -173,7 +174,7 @@ def compute_760py(*, filing_status_code, income_as_resident=None, income_not_res
             part = min(standard, max(ZERO, _down((standard + before["b"] - before["a"]) / 2))) \
                 if standard_deduction_to_spouse is None else n("12 column B", standard_deduction_to_spouse)
             if part > standard:
-                raise ValueError(f"{_P} column B standard deduction cannot exceed {standard}.")
+                raise refuse('State VA 760Py', 'n/a', f"{_P} column B standard deduction cannot exceed {standard}.", f"{_P} column B standard deduction cannot exceed {standard}.")
             l["12b"] = part
         l["12a"] = standard - part
     under = sum((l["10" + c] for c in cols), ZERO) < (23900 if couple else 11950)
@@ -184,7 +185,7 @@ def compute_760py(*, filing_status_code, income_as_resident=None, income_not_res
     l["18"] = sum((l["17" + c] for c in cols), ZERO)
     l["19a"], l["19b"] = n("19a", withholding), n("19b", spouse_withholding)
     if l["19b"] and not couple:
-        raise ValueError(f"{_P} line 19b is only for filing status 2 or 4.")
+        raise refuse('State VA 760Py', '19b', f"{_P} line 19b is only for filing status 2 or 4.", f"{_P} line 19b is only for filing status 2 or 4.")
     osc = schedule_osc(_P, "760PY", other_states, sum((l["16" + c] for c in cols), ZERO), l["18"]) if other_states else {}
     l["24"] = osc.get("21", ZERO)
     claimed = 1 + (1 if couple else 0) + int(dependents) + int(spouse_dependents)
@@ -201,7 +202,7 @@ def compute_760py(*, filing_status_code, income_as_resident=None, income_not_res
     l["26"] = sum((l[k] for k in ("19a", "19b", "20", "21", "22", "23", "24", "25")), ZERO)
     l["27"], l["28"] = max(ZERO, l["18"] - l["26"]), max(ZERO, l["26"] - l["18"])
     if l["29"] + l["30"] + l["31"] > l["28"]:
-        raise ValueError(f"{_P} lines 29-31 cannot exceed the line 28 overpayment.")
+        raise refuse('State VA 760Py', '29', f"{_P} lines 29-31 cannot exceed the line 28 overpayment.", f"{_P} lines 29-31 cannot exceed the line 28 overpayment.")
     l["34"] = l["29"] + l["30"] + l["31"] + l["32"] + l["33"]
     net = l["28"] - l["27"] - l["34"]
     l["36"], l["35"] = max(ZERO, net), max(ZERO, -net)

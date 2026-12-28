@@ -21,6 +21,7 @@ import importlib
 import inspect
 import re
 from dataclasses import dataclass
+from .diagnostics import refuse
 
 
 @dataclass(frozen=True)
@@ -104,12 +105,12 @@ REPEATING = ("rows", "values", "tuples", "named")
 
 
 def row_count(path, entered):
-    """The highest row number that has something typed in it."""
+    """Count explicit unchecked defaults too. The builder skips unused rows."""
     head, found = path + ".", 0
     for name, text in entered.items():
-        if name.startswith(head) and str(text or "").strip():
+        if name.startswith(head):
             number = name[len(head):].split(".", 1)[0]
-            if number.isdigit():
+            if re.fullmatch(r"[1-9][0-9]{0,2}", number) and int(number) <= 200:
                 found = max(found, int(number))
     return found
 
@@ -132,23 +133,41 @@ def leaves(table, path, count=1):
     return out
 
 
-def owns(table, path, name):
-    """Is `name` the stored path of one box of this table?"""
+def lookup(table, path, name):
+    """Resolve one saved path without expanding rows. Each nested table has its own limit."""
     if not name.startswith(path + "."):
-        return False
-    first = name[len(path) + 1:].split(".")
-    number = next((int(part) for part in first if part.isdigit()), 1) if table.shape in REPEATING else 1
-    if table.shape not in REPEATING:                       # a nested repeating table carries its own row number
-        number = max([int(part) for part in first[1:] if part.isdigit()], default=1)
-    return 0 < number <= 200 and any(name == leaf for leaf, _box in leaves(table, path, number))
+        return None
+    rest = name[len(path)+1:]
+    if table.shape in REPEATING:
+        row, _, rest = rest.partition(".")
+        if not re.fullmatch(r"[1-9][0-9]{0,2}", row) or int(row) > min(200, table.limit or 200):
+            return None
+    elif table.shape == "grid":
+        row, _, rest = rest.partition(".")
+        if not any(str(key) == row for key, _ in table.lines):
+            return None
+    for box in table.boxes:
+        if isinstance(box.kind, Table):
+            found = lookup(box.kind, box.name, rest)
+            if found is not None:
+                return found
+        elif rest == box.name:
+            return box
+    return None
+
+
+def owns(table, path, name):
+    return lookup(table, path, name) is not None
 
 
 def _leaf(box, text, where, convert):
     if box.kind == "bool":
+        if text not in ("", "0", "1"):
+            raise refuse("State table", box.caption, "Invalid checkbox.", "Use 1 or 0.")
         return text == "1"
     if box.kind == "count":
         if not re.fullmatch(r"\d+", text):
-            raise ValueError(f"{where}{box.caption}: enter a whole number.")
+            raise refuse('Entry State Tables', 'n/a', f"{where}{box.caption}: enter a whole number.", f"{where}{box.caption}: enter a whole number.")
         return int(text)
     return convert(text)
 
@@ -173,7 +192,7 @@ def _group(boxes, prefix, entered, where, convert):
 def _require(boxes, out, where):
     for box in boxes:
         if box.required and box.name not in out:
-            raise ValueError(f"{where}{box.caption} is required.")
+            raise refuse('Entry State Tables', 'n/a', f"{where}{box.caption} is required.", f"{where}{box.caption} is required.")
 
 
 def build(table, path, entered, where="", convert=str):
@@ -206,13 +225,13 @@ def build(table, path, entered, where="", convert=str):
             found.append(out["value"])
         else:
             if len(out) < 2:
-                raise ValueError(f"{place}enter both the name and the amount.")
+                raise refuse('Entry State Tables', 'n/a', f"{place}enter both the name and the amount.", f"{place}enter both the name and the amount.")
             found.append((out["name"], convert(out["value"])))
     if table.limit and len(found) > table.limit:
-        raise ValueError(f"{where}the form takes at most {table.limit} rows.")
+        raise refuse('Entry State Tables', 'n/a', f"{where}the form takes at most {table.limit} rows.", f"{where}the form takes at most {table.limit} rows.")
     if table.shape == "named":
         if len(dict(found)) != len(found):
-            raise ValueError(f"{where}each name can be used once.")
+            raise refuse('Entry State Tables', 'n/a', f"{where}each name can be used once.", f"{where}each name can be used once.")
         return dict(found) or None
     return found or None
 

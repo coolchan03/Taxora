@@ -16,6 +16,7 @@ from taxora.state_id_40 import STATUSES, standard_deduction, tax_worksheet
 from taxora.state_id_schedules import (CAPTIONS, ENTRY_39NR, ENTRY_COMMON, adjustments_39nr, food_credit, gift_credits, home_credit,
                                        other_state_39nr, ratio)
 from taxora import state_id_schedules as _forms
+from .diagnostics import refuse
 
 _P = "Idaho Form 43"
 RESIDENCY = ("part_year", "nonresident", "military_resident", "military_nonresident")
@@ -39,7 +40,7 @@ ENTRY_CAPTIONS = {**CAPTIONS, "income": "Lines 7-25: Idaho income and adjustment
 def _table(name, table, allowed, read):
     unknown = sorted(set(table or {}) - set(allowed))
     if unknown:
-        raise ValueError(f"{_P} {name} has no line {unknown[0]}.")
+        raise refuse('State ID Form43', 'see message', f"{_P} {name} has no line {unknown[0]}.", f"{_P} {name} has no line {unknown[0]}.")
     return {k: read(k, (table or {}).get(k, {}).get("amount") or "0") for k in allowed}
 
 
@@ -49,10 +50,10 @@ def compute_id43(*, filing_status, residency, federal_agi, income=None, months=0
                  qie_recapture="0", building_fund_exempt=False, donations=None, food_people=None, home_members=0, payments=None, amended=False, reviewed=False):
     require_state_package("ID")
     if not reviewed:
-        raise ValueError(f"{_P} input must be reviewed.")
+        raise refuse('State ID Form43', 'n/a', f"{_P} input must be reviewed.", f"{_P} input must be reviewed.")
     status(_P, filing_status, STATUSES)
     if residency not in RESIDENCY:
-        raise ValueError(f"{_P} residency must be one of {', '.join(RESIDENCY)}.")
+        raise refuse('State ID Form43', 'n/a', f"{_P} residency must be one of {', '.join(RESIDENCY)}.", f"{_P} residency must be one of {', '.join(RESIDENCY)}.")
     n = lambda k, v: nonneg(_P, "line " + k, v)
     typed = lambda k, v: n(k, v) if int(k) > 19 or k in ("7", "8", "9", "10", "14", "15", "18") else signed(v)
     l, out = _table("income", income, INCOME, typed), {}
@@ -74,13 +75,13 @@ def compute_id43(*, filing_status, residency, federal_agi, income=None, months=0
     l["42"] = tax = tax_worksheet(filing_status=filing_status, taxable_income=str(l["41"]))
     outsider = residency in ("nonresident", "military_nonresident")
     if outsider and (other_states or home_members or food_people):
-        raise ValueError(f"{_P}: nonresidents cannot claim the other states', home or food credit.")
+        raise refuse('State ID Form43', 'n/a', f"{_P}: nonresidents cannot claim the other states', home or food credit.", f"{_P}: nonresidents cannot claim the other states', home or food credit.")
     if residency == "part_year" and home_members:
-        raise ValueError(f"{_P} line 64 is for Idaho residents only.")
+        raise refuse('State ID Form43', '64', f"{_P} line 64 is for Idaho residents only.", f"{_P} line 64 is for Idaho residents only.")
     military = residency == "military_resident"
     copies = [other_state_39nr(row, tax=tax, income=l["31b"], military=military) for row in other_states or []]
     if len(copies) > 3:
-        raise ValueError(f"{_P} takes at most three other states here.")
+        raise refuse('State ID Form43', 'n/a', f"{_P} takes at most three other states here.", f"{_P} takes at most three other states here.")
     l["43"] = min(tax, sum((c["d7" if military else "c10"] for c in copies), ZERO))
     business = _forms.form_44(form_44, recapture_44, prior_credit_44)
     if form_44 or recapture_44 or prior_credit_44:
@@ -88,14 +89,14 @@ def compute_id43(*, filing_status, residency, federal_agi, income=None, months=0
     given = gift_credits(gifts, joint=filing_status == "mfj", tax=tax, other_state=l["43"], investment=business["1"])
     l["44"], l["45"] = given["4"], business["10"]
     if claimed_as_dependent and food_people:
-        raise ValueError(f"{_P} line 63 food tax credit is not allowed to a claimed dependent.")
+        raise refuse('State ID Form43', '63', f"{_P} line 63 food tax credit is not allowed to a claimed dependent.", f"{_P} line 63 food tax credit is not allowed to a claimed dependent.")
     l["63"] = food_credit(food_people)
     if residency == "part_year":
         l["63"] = min(l["63"], tax - l["43"])
     lived = count(_P, "months in Idaho", months, 12)
     l["6_months"], l["6_spouse_months"] = Decimal(lived), Decimal(count(_P, "spouse's months in Idaho", spouse_months, 12))
     if l["6_spouse_months"] and filing_status != "mfj":
-        raise ValueError(f"{_P}: spouse's months are for joint returns.")
+        raise refuse('State ID Form43', 'n/a', f"{_P}: spouse's months are for joint returns.", f"{_P}: spouse's months are for joint returns.")
     child = whole(Decimal("17.08") * lived * count(_P, "qualifying children", children, 20)) if lived < 12 else Decimal(205 * count(_P, "qualifying children", children, 20))
     left = tax - l["43"] - l["44"] - l["45"] - (l["63"] if residency == "part_year" else ZERO)
     l["46"] = min(child, max(ZERO, left))
@@ -110,18 +111,18 @@ def compute_id43(*, filing_status, residency, federal_agi, income=None, months=0
     l["70"] = sum((l[str(k)] for k in range(63, 70)), ZERO)
     l["71"], l["73"] = max(ZERO, l["62"] - l["70"]), business["p5"]
     if l["73"] > l["71"] + l["72"]:
-        raise ValueError(f"{_P} line 73 cannot exceed lines 71 plus 72.")
+        raise refuse('State ID Form43', '73', f"{_P} line 73 cannot exceed lines 71 plus 72.", f"{_P} line 73 cannot exceed lines 71 plus 72.")
     net = l["62"] + l["72"] - l["70"]
     l["74"], l["75"] = max(ZERO, net - l["73"]), max(ZERO, -net)
     l["76_apply"] = l.pop("76")
     if l["76_apply"] > l["75"]:
-        raise ValueError(f"{_P} line 76 cannot exceed the line 75 overpayment.")
+        raise refuse('State ID Form43', '76', f"{_P} line 76 cannot exceed the line 75 overpayment.", f"{_P} line 76 cannot exceed the line 75 overpayment.")
     l["76_refund"] = l["75"] - l["76_apply"]
     if amended:
         l["78"] = l["74"] - l["75"]
         l["81"] = l["78"] + l["79"] - l["80"]
     elif l["79"] or l["80"]:
-        raise ValueError(f"{_P} lines 79 and 80 are for amended returns.")
+        raise refuse('State ID Form43', '79', f"{_P} lines 79 and 80 are for amended returns.", f"{_P} lines 79 and 80 are for amended returns.")
     first = copies[0] if copies else {}
     out["form_39nr"] = {**nr, **first, **{"e" + k: v for k, v in given.items()}, "f4": l["64"]}
     out.update({f"form_39nr_{k}": c for k, c in enumerate(copies[1:], 2)})

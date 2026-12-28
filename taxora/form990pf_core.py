@@ -25,6 +25,7 @@ foundations), the section 4940(e) reduced 1% rate, and the Form 4720 taxes.
 from decimal import ROUND_HALF_UP, Decimal
 
 from taxora.money import CENT, money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 RATE_DOMESTIC = Decimal("0.0139")
@@ -35,10 +36,10 @@ MIR_RATE = Decimal("0.05")
 
 def _amt(label, value):
     if value is None:
-        raise ValueError(f"Missing Form 990-PF entry: {label}; enter 0 if none.")
+        raise refuse('Form 990PF', 'n/a', f"Missing Form 990-PF entry: {label}; enter 0 if none.", f"Missing Form 990-PF entry: {label}; enter 0 if none.")
     amount = money(value if isinstance(value, str) else str(value))
     if amount < ZERO:
-        raise ValueError(f"Form 990-PF {label} can't be negative.")
+        raise refuse('Form 990PF', 'n/a', f"Form 990-PF {label} can't be negative.", f"Form 990-PF {label} can't be negative.")
     return amount
 
 
@@ -49,20 +50,20 @@ def _c(x):
 def part5(*, kind, line27b, part1_line12b, line2, line4, credits, line8, reviewed):
     """kind: "domestic", "exempt_foreign" or "exempt_operating"; credits: {"6a","6b","6c","6d"}."""
     if reviewed is not True:
-        raise ValueError("Form 990-PF Part V requires an explicitly reviewed input set.")
+        raise refuse('Form 990PF', 'n/a', "Form 990-PF Part V requires an explicitly reviewed input set.", "Form 990-PF Part V requires an explicitly reviewed input set.")
     if kind not in ("domestic", "exempt_foreign", "exempt_operating"):
-        raise ValueError("Form 990-PF Part V kind must be domestic, exempt_foreign or exempt_operating.")
+        raise refuse('Form 990PF', 'n/a', "Form 990-PF Part V kind must be domestic, exempt_foreign or exempt_operating.", "Form 990-PF Part V kind must be domestic, exempt_foreign or exempt_operating.")
     if kind == "domestic":
         l1 = _c(_amt("Part I line 27b", line27b) * RATE_DOMESTIC)
     elif kind == "exempt_foreign":
         if part1_line12b is None:
-            raise ValueError("Form 990-PF exempt foreign organizations need Part I line 12 column (b).")
+            raise refuse('Form 990PF', '12', "Form 990-PF exempt foreign organizations need Part I line 12 column (b).", "Form 990-PF exempt foreign organizations need Part I line 12 column (b).")
         l1 = _c(_amt("Part I line 12 column (b)", part1_line12b) * RATE_FOREIGN)
     else:
         l1 = ZERO
     l2 = _amt("Part V line 2", line2)
     if kind == "exempt_operating" and l2:
-        raise ValueError("Form 990-PF exempt operating foundations have no excise tax; line 2 must be 0.")
+        raise refuse('Form 990PF', '2', "Form 990-PF exempt operating foundations have no excise tax; line 2 must be 0.", "Form 990-PF exempt operating foundations have no excise tax; line 2 must be 0.")
     l3 = l1 + l2
     l5 = max(l3 - _amt("Part V line 4", line4), ZERO)
     l7 = sum((_amt(f"Part V line {k}", credits.get(k)) for k in ("6a", "6b", "6c", "6d")), ZERO)
@@ -73,15 +74,16 @@ def part5(*, kind, line27b, part1_line12b, line2, line4, credits, line8, reviewe
 
 def part9(*, line1a, line1b, line1c, line2, line4_cash_deemed=None, reviewed):
     if reviewed is not True:
-        raise ValueError("Form 990-PF Part IX requires an explicitly reviewed input set.")
+        raise refuse('Form 990PF', 'n/a', "Form 990-PF Part IX requires an explicitly reviewed input set.", "Form 990-PF Part IX requires an explicitly reviewed input set.")
     l1d = _amt("1a", line1a) + _amt("1b", line1b) + _amt("1c", line1c)
     l2 = _amt("line 2", line2)
     if l2 > l1d:
-        raise ValueError("Form 990-PF Part IX line 2 can't be more than line 1d.")
+        raise refuse('Form 990PF', '2', "Form 990-PF Part IX line 2 can't be more than line 1d.", "Form 990-PF Part IX line 2 can't be more than line 1d.")
     l3 = l1d - l2
     l4 = _c(l3 * CASH_RATE)
     if line4_cash_deemed is not None and _amt("line 4", line4_cash_deemed) != l4:
-        raise ValueError("Form 990-PF Part IX line 4 is 1.5% of line 3; a different amount (the form's "
+        raise refuse('Form 990PF', '4', "Form 990-PF Part IX line 4 is 1.5% of line 3; a different amount (the form's "
+                         "'for greater amount, see instructions') isn't built.", "Form 990-PF Part IX line 4 is 1.5% of line 3; a different amount (the form's "
                          "'for greater amount, see instructions') isn't built.")
     l5 = l3 - l4
     return {"1d": l1d, "3": l3, "4": l4, "5": l5, "6": _c(l5 * MIR_RATE)}
@@ -89,20 +91,20 @@ def part9(*, line1a, line1b, line1c, line2, line4_cash_deemed=None, reviewed):
 
 def part10(*, line1, line2a, line2b, line4, line6, reviewed):
     if reviewed is not True:
-        raise ValueError("Form 990-PF Part X requires an explicitly reviewed input set.")
+        raise refuse('Form 990PF', 'n/a', "Form 990-PF Part X requires an explicitly reviewed input set.", "Form 990-PF Part X requires an explicitly reviewed input set.")
     l2c = _amt("2a", line2a) + _amt("2b", line2b)
     l3 = _amt("line 1", line1) - l2c
     if l3 < 0:
-        raise ValueError("Form 990-PF Part X line 3 is below zero; lines 2a and 2b exceed line 1.")
+        raise refuse('Form 990PF', '3', "Form 990-PF Part X line 3 is below zero; lines 2a and 2b exceed line 1.", "Form 990-PF Part X line 3 is below zero; lines 2a and 2b exceed line 1.")
     l5 = l3 + _amt("line 4", line4)
     l7 = l5 - _amt("line 6", line6)
     if l7 < 0:
-        raise ValueError("Form 990-PF Part X line 7 can't be below zero.")
+        raise refuse('Form 990PF', '7', "Form 990-PF Part X line 7 can't be below zero.", "Form 990-PF Part X line 7 can't be below zero.")
     return {"2c": l2c, "3": l3, "5": l5, "7": l7}
 
 
 def part11(*, line1a, line1b, line2, line3a, line3b, reviewed):
     if reviewed is not True:
-        raise ValueError("Form 990-PF Part XI requires an explicitly reviewed input set.")
+        raise refuse('Form 990PF', 'n/a', "Form 990-PF Part XI requires an explicitly reviewed input set.", "Form 990-PF Part XI requires an explicitly reviewed input set.")
     return {"4": _amt("1a", line1a) + _amt("1b", line1b) + _amt("line 2", line2)
             + _amt("3a", line3a) + _amt("3b", line3b)}

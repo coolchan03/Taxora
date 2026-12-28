@@ -28,8 +28,6 @@ import re
 import sys
 from pathlib import Path
 
-import pymupdf
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_field_maps_2024 import build  # noqa: E402
 
@@ -154,6 +152,7 @@ def add_positional(map_data, doc, caps, widgets_by_page, words_by_page):
 
 
 def build_8949(pdf_path, form="8949"):
+    import pymupdf
     doc = pymupdf.open(pdf_path)
     widgets = _widgets(doc)
     by_page = {}
@@ -233,6 +232,7 @@ def build_form(form):
         (MAPS / f"8949-2024.json").write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
         (CAPS / "8949-2024.captions.json").write_text(json.dumps({"captions": caps}, indent=2, sort_keys=True) + "\n")
         return data
+    import pymupdf
     doc = pymupdf.open(pdf_path)
     widgets = _widgets(doc)
     by_page = {}

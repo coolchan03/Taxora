@@ -24,7 +24,7 @@ export function send(op, args) {
 
 // Whether the open return has changes that are not in a downloaded file yet.
 export const session = { unsaved: false };
-const CHANGES = /^(save_screen|calculate_screen|apply_1040|grid_put|grid_paste|put_screen|save_section_g|k1_load)$/;
+const CHANGES = /^(save_screen|calculate_screen|apply_1040|grid_put|grid_paste|put_screen|save_section_g|k1_load|restore_revision|import_prior_year)$/;
 
 // A refusal from the engine becomes an Error carrying the module's own words.
 export async function rpc(name, params) {
@@ -126,6 +126,42 @@ export const table = (head, rows) => h("div", { class: "scroll" }, h("table", nu
 
 export const raw = (value, label = "Full result and trace (JSON)") => h("details", null, h("summary", null, label),
   h("pre", { tabindex: "0" }, JSON.stringify(value, null, 1)));
+
+// Read-only audit log of the open client: who did what, when, in order.
+export function auditLog(label = "History (audit log)") {
+  const out = h("div", { "aria-live": "polite", id: "audit-out" });
+  const show = action(h("button", { type: "button", id: "show-audit" }, "Show history"), out, async () => {
+    const rows = await rpc("audit");
+    if (!rows.length) return h("p", null, "No history entries yet.");
+    return table(["No.", "When (UTC)", "Who", "Action", "Detail"],
+      rows.map((r) => [String(r.sequence), r.at, r.actor, r.action, r.detail]));
+  });
+  return h("details", { id: "audit-log" }, h("summary", null, label), h("div", { class: "actions" }, show), out);
+}
+
+const revisionTable = (rows) => table(["Revision", "Saved (UTC)", "Action"],
+  rows.map((r) => [String(r.revision), r.saved_at, r.action]));
+
+// Saved revisions of the open client and year. A restore adds a new revision; earlier ones stay in the history.
+export function revisionHistory(label = "Saved revisions") {
+  const out = h("div", { "aria-live": "polite", id: "revision-out" });
+  const show = action(h("button", { type: "button", id: "show-revisions" }, "Show revisions"), out, async () => {
+    const rows = await rpc("revisions");
+    if (!rows.length) return h("p", null, "No saved revisions yet.");
+    const pick = select(rows.map((r) => [String(r.revision), `Revision ${r.revision} (${r.action})`]).reverse(),
+      String(rows[rows.length - 1].revision), { name: "revision" });
+    const restore = action(h("button", { type: "button", id: "restore-revision" }, "Restore this revision"), out, async () => {
+      const made = await rpc("restore_revision", { revision: Number(pick.value) });
+      session.unsaved = true;
+      return [h("p", { role: "status" }, `Restored revision ${made.restored_from} as revision ${made.revision}. Open the screens again to see the restored values.`),
+        revisionTable(made.revisions)];
+    });
+    return [revisionTable(rows), h("div", { class: "actions" }, pick, restore),
+      h("p", { class: "note" }, "A restore adds a new revision. Earlier revisions stay in the history.")];
+  });
+  return h("details", { id: "revision-log" }, h("summary", null, label),
+    h("div", { class: "actions" }, show), out);
+}
 
 // A password box with a button to show what is typed.
 export function passwordField(label, input, help) {

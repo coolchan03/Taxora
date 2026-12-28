@@ -14,6 +14,7 @@ from taxora._state_business import exclusive, over, read, reviewed_only, share, 
 from taxora.entry_state_tables import Box, grid, record, rows
 from taxora.release_scope import require_state_package
 from taxora.whole_dollars import ZERO, amount, signed
+from .diagnostics import refuse
 
 S = lambda a, z: [str(i) for i in range(a, z + 1)]
 _b = lambda text: tuple((k.strip(), f"Line {k.strip()}: {v.strip()}") for k, v in (x.split("=") for x in text.split(";")))
@@ -99,7 +100,7 @@ def _pct(fraction):
 def _percent(label, value):
     p = Decimal(str(value or "0"))
     if not p.is_finite() or not 0 <= p <= 100 or p != round(p, 4):
-        raise ValueError(f"Alabama {label} must be a percentage from 0 to 100 with up to four decimals.")
+        raise refuse('State AL Business', 'n/a', f"Alabama {label} must be a percentage from 0 to 100 with up to four decimals.", f"Alabama {label} must be a percentage from 0 to 100 with up to four decimals.")
     return p
 
 
@@ -109,7 +110,7 @@ def _factor(sales, key):
         return Decimal(1), None
     unknown = set(sales) - {k for k, _ in SALES}
     if unknown:
-        raise ValueError("Alabama sales: no such line: " + ", ".join(sorted(unknown)) + ".")
+        raise refuse('State AL Business', 'n/a', "Alabama sales: no such line: " + ", ".join(sorted(unknown)) + ".", "Alabama sales: no such line: " + ", ".join(sorted(unknown)) + ".")
     out = {f"{k}_{c}": amount(_ST, f"sales line {k}", str(sales.get(k, {}).get(c) or "0")) for k, _ in SALES for c, _ in _AE}
     for c, _ in _AE:
         out[f"8_{c}"] = total(out, [f"{k}_{c}" for k in S(1, 7)])
@@ -120,7 +121,7 @@ def _factor(sales, key):
 
 def _nonbusiness(entered, marks, limit):
     if len(entered or ()) > limit:
-        raise ValueError(f"Alabama nonbusiness income: at most {limit} rows.")
+        raise refuse('State AL Business', 'n/a', f"Alabama nonbusiness income: at most {limit} rows.", f"Alabama nonbusiness income: at most {limit} rows.")
     out, sums = {}, {c: ZERO for c in "abcdef"}
     for mark, row in zip(marks, entered or ()):
         v = {c: signed(str(row.get(c) or "0")) for c in "ab"} | {c: amount(_ST, "nonbusiness expense", str(row.get(c) or "0")) for c in "cd"}
@@ -133,7 +134,7 @@ def _nonbusiness(entered, marks, limit):
 
 def _add_back(members):
     if len(members) > 4:
-        raise ValueError("Alabama Schedule AB: at most four related members.")
+        raise refuse('State AL Business', 'n/a', "Alabama Schedule AB: at most four related members.", "Alabama Schedule AB: at most four related members.")
     out = {}
     for i, row in enumerate(members, 1):
         v = {k: amount(_ST, f"Schedule AB line {k}", str(row.get(k) or "0")) for k in ("2", "3", "5b", "5e", "6", "7", "8a", "8b", "9a", "9b", "9c", "9d", "12", "13")}
@@ -144,7 +145,7 @@ def _add_back(members):
         v["10b"] = v["7"] if max(v[f"9{c}"] for c in "abcd") > max(v["8a"], v["8b"]) else ZERO
         v["11"] = min(max(v["5f"], v["6"], v["10b"]), v["4"])
         if v["5b"] + v["5e"] > v["4"] or max(v["6"], v["7"]) > v["4"] or v["12"] > v["3"]:
-            raise ValueError("Alabama Schedule AB: exempt and disallowed amounts cannot be more than the expense paid to that member.")
+            raise refuse('State AL Business', 'n/a', "Alabama Schedule AB: exempt and disallowed amounts cannot be more than the expense paid to that member.", "Alabama Schedule AB: exempt and disallowed amounts cannot be more than the expense paid to that member.")
         v["12a"] = times(v["12"], v["11"] / v["4"]) if v["4"] else ZERO
         v["12b"] = v["12"] - v["12a"]
         out.update({f"{k}_{i}": x for k, x in v.items()}, **{f"1a_{i}": str(row.get("fein") or ""), f"1b_{i}": str(row.get("name") or ""), f"5a_{i}": str(row.get("5a") or ""), f"5c_{i}": pct})
@@ -156,15 +157,15 @@ def _add_back(members):
 
 def _losses(entered):
     if len(entered) > 15:
-        raise ValueError("Alabama Schedule B: at most 15 loss years.")
+        raise refuse('State AL Business', 'n/a', "Alabama Schedule B: at most 15 loss years.", "Alabama Schedule B: at most 15 loss years.")
     out, acquired = {"13": ZERO}, {}
     for i, row in enumerate(entered, 1):
         end = str(row.get("loss_year_end") or "")
         if not end[-4:].isdigit() or not 2010 <= int(end[-4:]) <= 2025:
-            raise ValueError("Alabama Schedule B: a loss year end is entered as MM/DD/YYYY and carries forward 15 years (2010 to 2025).")
+            raise refuse('State AL Business', 'n/a', "Alabama Schedule B: a loss year end is entered as MM/DD/YYYY and carries forward 15 years (2010 to 2025).", "Alabama Schedule B: a loss year end is entered as MM/DD/YYYY and carries forward 15 years (2010 to 2025).")
         loss, prior, now = (amount(_ST, "net operating loss", str(row.get(k) or "0")) for k in ("loss", "used_prior", "used_now"))
         if prior + now > loss:
-            raise ValueError("Alabama Schedule B: the loss used cannot be more than the loss.")
+            raise refuse('State AL Business', 'n/a', "Alabama Schedule B: the loss used cannot be more than the loss.", "Alabama Schedule B: the loss used cannot be more than the loss.")
         out.update({f"r{i}_1": end, f"r{i}_2": loss, f"r{i}_3": prior, f"r{i}_4": now, f"r{i}_5": loss - prior - now})
         out["13"] += now
         if row.get("acquired_from"):
@@ -177,18 +178,18 @@ def _losses(entered):
 def _credits(liability, current, prior, railroad_certificate):
     unknown = set(current or {}) - {k for k, _ in CREDITS}
     if unknown or len(prior or ()) > 10:
-        raise ValueError("Alabama Schedule BC: an unknown credit part, or more than ten carryforward rows.")
+        raise refuse('State AL Business', 'n/a', "Alabama Schedule BC: an unknown credit part, or more than ten carryforward rows.", "Alabama Schedule BC: an unknown credit part, or more than ten carryforward rows.")
     out, left = {"a": liability, "c5": ZERO, "d7": ZERO}, liability
     excess = {}
     for k, _ in CREDITS:
         row = (current or {}).get(k) or {}
         have, may = (amount(_ST, f"Schedule BC Part {k}", str(row.get(c) or "0")) for c in ("available", "allowable"))
         if k in "JMP" and may > min(times(liability, "0.50"), Decimal(500000) if k == "J" else liability):
-            raise ValueError(f"Alabama Schedule BC Part {k}: the credit is limited to half of the tax" + (" and $500,000." if k == "J" else "."))
+            raise refuse('State AL Business', 'n/a', f"Alabama Schedule BC Part {k}: the credit is limited to half of the tax" + (" and $500,000." if k == "J" else "."), f"Alabama Schedule BC Part {k}: the credit is limited to half of the tax" + (" and $500,000." if k == "J" else "."))
         if have and k not in "JMP":
-            raise ValueError(f"Alabama Schedule BC Part {k}: column 2 is only for Parts J, M and P.")
+            raise refuse('State AL Business', 'n/a', f"Alabama Schedule BC Part {k}: column 2 is only for Parts J, M and P.", f"Alabama Schedule BC Part {k}: column 2 is only for Parts J, M and P.")
         if k in "JMP" and may > have:
-            raise ValueError(f"Alabama Schedule BC Part {k}: the credit allowable cannot be more than the credit available.")
+            raise refuse('State AL Business', 'n/a', f"Alabama Schedule BC Part {k}: the credit allowable cannot be more than the credit available.", f"Alabama Schedule BC Part {k}: the credit allowable cannot be more than the credit available.")
         excess[k] = ZERO
         if not have and not may:
             continue
@@ -204,7 +205,7 @@ def _credits(liability, current, prior, railroad_certificate):
     for i, row in enumerate(prior or (), 1):
         made, before = (amount(_ST, "Schedule BC Section D", str(row.get(k) or "0")) for k in ("amount", "used_before"))
         if before > made:
-            raise ValueError("Alabama Schedule BC Section D: the credit used before cannot be more than the credit.")
+            raise refuse('State AL Business', 'n/a', "Alabama Schedule BC Section D: the credit used before cannot be more than the credit.", "Alabama Schedule BC Section D: the credit used before cannot be more than the credit.")
         may = min(made - before, amount(_ST, "Schedule BC Section D column 6", str(row["allowable"]))) if row.get("allowable") else made - before
         used = min(may, left)
         left -= used
@@ -222,7 +223,7 @@ def _federal_tax(entered, line10, line4, a):
     e["8b"] += total(a, ("13", "14", "17", "18", "19"))
     if e["1"] or e["2"] or e["4"]:
         if e["6"]:
-            raise ValueError("Alabama Schedule E: enter lines 1, 2 and 4 (consolidated federal return) or line 6, not both.")
+            raise refuse('State AL Business', '1', "Alabama Schedule E: enter lines 1, 2 and 4 (consolidated federal return) or line 6, not both.", "Alabama Schedule E: enter lines 1, 2 and 4 (consolidated federal return) or line 6, not both.")
         part = share(_ST, "Schedule E line 3", e["1"], e["2"], 6)
         e["3"], e["5"] = _pct(part), times(e["4"], part)
         e["6"] = e["5"]
@@ -245,7 +246,7 @@ def compute_al20c(*, lines_20c=None, schedule_a=None, related_members=(), nonbus
         out["schedule_ab"] = ab = _add_back(related_members)
         a["6a"], a["6b"] = ab["14"], ab["15"]
     if a["6b"] > a["6a"]:
-        raise ValueError("Alabama Schedule A line 6b cannot be more than line 6a.")
+        raise refuse('State AL Business', '6b', "Alabama Schedule A line 6b cannot be more than line 6a.", "Alabama Schedule A line 6b cannot be more than line 6a.")
     a["6c"] = a["6a"] - a["6b"]
     a["11"], a["25"] = total(a, S(1, 5) + ["6c"] + S(7, 10)), total(a, S(12, 24))
     a["26"] = a["11"] - a["25"]
@@ -255,9 +256,9 @@ def compute_al20c(*, lines_20c=None, schedule_a=None, related_members=(), nonbus
     if percentage_of_sales:                                                         # filing status 3: Schedule D-2 replaces lines 5 to 14
         d2 = {c: total({k: amount(_ST, "sales", str((v or {}).get(c) or "0")) for k, v in (sales or {}).items()}, sales or {}) for c, _ in _AE}
         if set(sales or {}) - {"1"} or not 0 < d2["al"] <= min(d2["everywhere"], Decimal(100000)):
-            raise ValueError("Alabama Schedule D-2: only sales (line 1) are entered, with Alabama sales of $100,000 or less.")
+            raise refuse('State AL Business', '1', "Alabama Schedule D-2: only sales (line 1) are entered, with Alabama sales of $100,000 or less.", "Alabama Schedule D-2: only sales (line 1) are entered, with Alabama sales of $100,000 or less.")
         if nonbusiness or losses or federal_tax or out["11b"] or out["16"]:
-            raise ValueError("Alabama Schedule D-2: nonbusiness income, losses, the federal tax deduction and lines 11b and 16 do not apply.")
+            raise refuse('State AL Business', '11b', "Alabama Schedule D-2: nonbusiness income, losses, the federal tax deduction and lines 11b and 16 do not apply.", "Alabama Schedule D-2: nonbusiness income, losses, the federal tax deduction and lines 11b and 16 do not apply.")
         out["schedule_d2"] = {"1_al": d2["al"], "1_everywhere": d2["everywhere"], "2": times(d2["al"], "0.0025")}
         out["15"] = out["schedule_d2"]["2"]
     else:
@@ -265,7 +266,7 @@ def compute_al20c(*, lines_20c=None, schedule_a=None, related_members=(), nonbus
         c, sums = _nonbusiness(nonbusiness, ("1a", "1b", "1c", "1d", "1e"), 5)
         if nonbusiness:
             if d1 is None:
-                raise ValueError("Alabama Schedule C is only for a multistate corporation; enter the sales on Schedule D-1.")
+                raise refuse('State AL Business', 'n/a', "Alabama Schedule C is only for a multistate corporation; enter the sales on Schedule D-1.", "Alabama Schedule C is only for a multistate corporation; enter the sales on Schedule D-1.")
             c["2_e"], c["2_f"] = sums["e"], sums["f"]
             out["schedule_c"] = c
         out["5"], out["9"] = -sums["e"], sums["f"]
@@ -288,11 +289,11 @@ def compute_al20c(*, lines_20c=None, schedule_a=None, related_members=(), nonbus
             if acquired:
                 out["schedule_b1"] = acquired
         if out["13"] > max(out["12"], ZERO):
-            raise ValueError("Alabama Form 20C line 13: the net operating loss used cannot be more than line 12.")
+            raise refuse('State AL Business', '13', "Alabama Form 20C line 13: the net operating loss used cannot be more than line 12.", "Alabama Form 20C line 13: the net operating loss used cannot be more than line 12.")
         out["14"] = out["12"] - out["13"]
         out["15"] = times(max(out["14"], ZERO), "0.065")
     if out["16"] > out["15"]:
-        raise ValueError("Alabama Form 20C line 16 cannot be more than line 15.")
+        raise refuse('State AL Business', '16', "Alabama Form 20C line 16 cannot be more than line 15.", "Alabama Form 20C line 16 cannot be more than line 15.")
     out["17"] = out["15"] - out["16"]
     out["18"] = out["20f"] = ZERO
     if credits or prior_credits:
@@ -302,7 +303,7 @@ def compute_al20c(*, lines_20c=None, schedule_a=None, related_members=(), nonbus
     out["20g"], out["21e"] = total(out, ["20" + c for c in "abcdef"]), total(out, ["21" + c for c in "abcd"])
     out["22"] = out["19"] - out["20g"] + out["21e"]
     if out["21a"] + out["21b"] > over(out["20g"], out["19"] + out["21c"] + out["21d"]):
-        raise ValueError("Alabama Form 20C lines 21a and 21b cannot be more than the overpayment.")
+        raise refuse('State AL Business', '21a', "Alabama Form 20C lines 21a and 21b cannot be more than the overpayment.", "Alabama Form 20C lines 21a and 21b cannot be more than the overpayment.")
     return out
 
 
@@ -334,7 +335,7 @@ def _entity(form, out, a_boxes, a_last, schedule_a, ordinary, separate, sales, n
     b2, two = _nonbusiness(separate, ("1e", "1f", "1g"), 3)
     if ordinary or separate:
         if c is None:
-            raise ValueError(f"Alabama {form} Schedule B is only for an entity with sales outside Alabama; enter Schedule C.")
+            raise refuse('State AL Business', 'n/a', f"Alabama {form} Schedule B is only for an entity with sales outside Alabama; enter Schedule C.", f"Alabama {form} Schedule B is only for an entity with sales outside Alabama; enter Schedule C.")
         out["schedule_b"] = {**b, **{f"1d_{k}": v for k, v in one.items()}, **b2, **{f"1h_{k}": v for k, v in two.items()}}
     if c:
         out["schedule_c"] = c
@@ -360,11 +361,11 @@ def compute_al20s(*, lines_20s=None, schedule_a_20s=None, nonbusiness_ordinary=(
     w["2"], w["4"] = out["32"], total(w, used)
     o2, p1 = w.pop("o2"), w.pop("p1")
     if w["4"] > min(out["32"], w["1"]) or w["3g"] > o2 or w["3h"] > p1:
-        raise ValueError("Alabama Schedule PC Part W: the credits used cannot be more than the tax on line 32 or the credits allowable.")
+        raise refuse('State AL Business', '32', "Alabama Schedule PC Part W: the credits used cannot be more than the tax on line 32 or the credits allowable.", "Alabama Schedule PC Part W: the credits used cannot be more than the tax on line 32 or the credits allowable.")
     w["5"], w["6"], w["7"] = w["1"] - w["4"], o2 - w["3g"], p1 - w["3h"]
     w["8"] = w["6"] + w["7"]
     if w["8"] > w["5"]:
-        raise ValueError("Alabama Schedule PC Part W line 1 must include Parts O and P.")
+        raise refuse('State AL Business', '1', "Alabama Schedule PC Part W line 1 must include Parts O and P.", "Alabama Schedule PC Part W line 1 must include Parts O and P.")
     w["9"] = w["5"] - w["8"]
     if schedule_pc:
         out["schedule_pc"] = w
@@ -373,7 +374,7 @@ def compute_al20s(*, lines_20s=None, schedule_a_20s=None, nonbusiness_ordinary=(
     out["35e"], out["36c"] = total(out, ("35a", "35b", "35c", "35d")), out["36a"] + out["36b"]
     out["37"] = out["34"] - out["35e"] + out["36c"]
     if out["36a"] > over(out["35e"], out["34"] + out["36b"]):
-        raise ValueError("Alabama Form 20S line 36a cannot be more than the overpayment.")
+        raise refuse('State AL Business', '36a', "Alabama Form 20S line 36a cannot be more than the overpayment.", "Alabama Form 20S line 36a cannot be more than the overpayment.")
     shared = {"2", "3a", "3b", "4", "5", "6", "7a", "7b", "7c", "8", "9", *S(11, 11), "12a", "12b", *S(13, 15), "18a", "18b", "18c", "19", "20a", "20b", "20c"}
     k = _k(schedule_k, K_20S, factor, shared, ("16", "22", "25"), ("2", "3a", "7a", "7b", "8", "9", "20c"))
     for c in "ac":
@@ -392,17 +393,17 @@ def compute_al65(*, lines_65=None, schedule_a_65=None, nonbusiness_ordinary=(), 
     out["3"] = out["1c"] - out["2"]
     out["8"] = total(out, S(3, 7))
     if out["16b"] > out["16a"]:
-        raise ValueError("Alabama Form 65 line 16b cannot be more than line 16a.")
+        raise refuse('State AL Business', '16b', "Alabama Form 65 line 16b cannot be more than line 16a.", "Alabama Form 65 line 16b cannot be more than line 16a.")
     out["16c"] = out["16a"] - out["16b"]
     out["22"] = total(out, S(9, 15) + ["16c"] + S(17, 21))
     out["23"] = out["8"] - out["22"]
     factor, two = _entity("Form 65", out, A_65, "11", schedule_a_65, nonbusiness_ordinary, nonbusiness_separate, sales, ("23", "24", "25", "26", "27", "28", "29", "30", "31", "32"))
     w = read(_ST, schedule_pc, PC)
     if any(w[k] for k in w if k[0] == "3"):
-        raise ValueError("Alabama Schedule PC Part W lines 3a to 3n are only for Form 20S.")
+        raise refuse('State AL Business', '3a', "Alabama Schedule PC Part W lines 3a to 3n are only for Form 20S.", "Alabama Schedule PC Part W lines 3a to 3n are only for Form 20S.")
     out["33"], out["34"] = w["o2"], w["p1"]
     if out["33"] + out["34"] > w["1"]:
-        raise ValueError("Alabama Schedule PC Part W line 1 must include Parts O and P.")
+        raise refuse('State AL Business', '1', "Alabama Schedule PC Part W line 1 must include Parts O and P.", "Alabama Schedule PC Part W line 1 must include Parts O and P.")
     if schedule_pc:
         out["schedule_pc"] = {"1": w["1"], "5": w["1"], "6": w["o2"], "7": w["p1"], "8": w["o2"] + w["p1"], "9": w["1"] - w["o2"] - w["p1"]}
     shared = {k for k, _ in K_65} - {"22", "23"}
@@ -442,11 +443,11 @@ def compute_al_cpt(*, entity="c_corporation", net_worth_cpt=None, exclusions_cpt
     require_state_package("AL")
     reviewed_only(_ST, "Form CPT", reviewed)
     if entity not in ENTRY_CHOICES["entity"]:
-        raise ValueError("Alabama Form CPT: choose the type of taxpayer.")
+        raise refuse('State AL Business', 'n/a', "Alabama Form CPT: choose the type of taxpayer.", "Alabama Form CPT: choose the type of taxpayer.")
     out = read(_ST, payments, PAID)
     worth, b = read(_ST, net_worth_cpt, CPT), read(_ST, exclusions_cpt, CPT_B, ("17a",))
     if entity != "financial_institution_group" and (b["3"] or b["6"]):
-        raise ValueError("Alabama Form CPT Part B lines 3 and 6 are only for financial institutions.")
+        raise refuse('State AL Business', '3', "Alabama Form CPT Part B lines 3 and 6 are only for financial institutions.", "Alabama Form CPT Part B lines 3 and 6 are only for financial institutions.")
     worth["5"] = b["1"] = total(worth, S(1, 4))
     out["net_worth"], out["computation"] = worth, b
     b["7"] = total(b, S(2, 6))
@@ -458,13 +459,13 @@ def compute_al_ppt(*, part="s_corporation", family_entity=False, net_worth_ppt=N
     require_state_package("AL")
     reviewed_only(_ST, "Form PPT", reviewed)
     if part not in ENTRY_CHOICES["part"] or (family_entity and part == "s_corporation"):
-        raise ValueError("Alabama Form PPT: choose the type of entity; the family election is only for a limited liability entity.")
+        raise refuse('State AL Business', 'n/a', "Alabama Form PPT: choose the type of entity; the family election is only for a limited liability entity.", "Alabama Form PPT: choose the type of entity; the family election is only for a limited liability entity.")
     out = read(_ST, payments, PAID)
     worth, b = read(_ST, net_worth_ppt, PPT), read(_ST, exclusions_ppt, PPT_B, ("16a",))
     groups = {"s_corporation": (S(1, 4), "5"), "limited_liability_entity": (S(6, 8), "9"), "disregarded_entity": (S(12, 14), "15")}
     mine, last = groups[part]
     if any(worth[k] for k in worth if k not in mine):
-        raise ValueError("Alabama Form PPT Part A: enter only the lines of the chosen type of entity.")
+        raise refuse('State AL Business', 'n/a', "Alabama Form PPT Part A: enter only the lines of the chosen type of entity.", "Alabama Form PPT Part A: enter only the lines of the chosen type of entity.")
     worth = {k: worth[k] for k in mine}
     worth[last] = b["1"] = total(worth, mine)
     out["net_worth"], out["computation"] = worth, b

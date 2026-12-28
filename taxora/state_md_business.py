@@ -12,6 +12,7 @@ from taxora._state_business import over, read, reviewed_only, rounded, share, ti
 from taxora.entry_state_tables import grid, record
 from taxora.release_scope import require_state_package
 from taxora.whole_dollars import ZERO, amount, signed
+from .diagnostics import refuse
 
 _b = lambda text: tuple((k.strip(), f"Line {k.strip()}: {v.strip()}") for k, v in (x.split("=") for x in text.split(";")))
 INCOME = _b("1a=federal taxable income, Form 1120 line 28; 1b=special deductions; 2a=related party additions; 2b=decoupling additions; 3a=related party subtractions; 3b=dividends, foreign tax credit corporation; "
@@ -39,14 +40,14 @@ def _schedule_a(out, entered, special):
     """The apportionment factor to six places, or None for a unistate return."""
     special = Decimal(str(special)) if str(special or "") else None
     if special is not None and (not 0 <= special <= 1 or special != rounded(special, 6)):
-        raise ValueError("Maryland special factor must be 0 to 1 with six decimals.")
+        raise refuse('State MD Business', 'n/a', "Maryland special factor must be 0 to 1 with six decimals.", "Maryland special factor must be 0 to 1 with six decimals.")
     if not entered:
         if special is not None:
-            raise ValueError("Maryland: complete Schedule A with a special factor.")
+            raise refuse('State MD Business', 'n/a', "Maryland: complete Schedule A with a special factor.", "Maryland: complete Schedule A with a special factor.")
         return None
     names = [k for k, _ in FACTORS]
     if set(entered) - set(names):
-        raise ValueError("Maryland Schedule A: unknown line.")
+        raise refuse('State MD Business', 'n/a', "Maryland Schedule A: unknown line.", "Maryland Schedule A: unknown line.")
     a = {f"{k}_{c}": amount("Maryland", "Schedule A", str(entered.get(k, {}).get(c) or "0")) for k in names for c in ("within", "everywhere")}
     for group, letters, last in (("1", "abcdefg", "h"), ("2", "abcdef", "g"), ("3", "ab", "c")):
         for c in ("within", "everywhere"):
@@ -54,7 +55,7 @@ def _schedule_a(out, entered, special):
         if a[f"{group}{last}_everywhere"]:
             a[f"{group}{last}_factor"] = share("Maryland", "Schedule A factor", a[f"{group}{last}_within"], a[f"{group}{last}_everywhere"], 6)
     if special is None and "1h_factor" not in a:
-        raise ValueError("Maryland Schedule A: receipts within and without Maryland are needed.")
+        raise refuse('State MD Business', 'n/a', "Maryland Schedule A: receipts within and without Maryland are needed.", "Maryland Schedule A: receipts within and without Maryland are needed.")
     a["4"] = a["1h_factor"] if special is None else special
     out["schedule_a"] = a
     return a["4"]
@@ -90,7 +91,7 @@ def compute_md500(*, income=None, modifications=None, schedule_a=None, special_f
 def _refund(out, overpaid, prior, interest, applied, refund):
     left = over(out[overpaid], out[prior] + out[interest])
     if out[applied] > left:
-        raise ValueError(f"Maryland line {applied} cannot be more than the overpayment left after earlier refunds, interest and penalty.")
+        raise refuse('State MD Business', 'see message', f"Maryland line {applied} cannot be more than the overpayment left after earlier refunds, interest and penalty.", f"Maryland line {applied} cannot be more than the overpayment left after earlier refunds, interest and penalty.")
     out[refund] = left - out[applied]
 
 
@@ -102,7 +103,7 @@ def _entity(form, members, federal_income, non_maryland_income, schedule_a, spec
     factor = _schedule_a(out, schedule_a, special_factor)
     elsewhere = signed(str(non_maryland_income or "0"))
     if factor is not None and elsewhere:
-        raise ValueError(f"Maryland Form {form}: use line 3a (separate accounting) or line 3b (apportionment factor), not both.")
+        raise refuse('State MD Business', '3a', f"Maryland Form {form}: use line 3a (separate accounting) or line 3b (apportionment factor), not both.", f"Maryland Form {form}: use line 3a (separate accounting) or line 3b (apportionment factor), not both.")
     if needs_allocation(out) and elsewhere:
         out["3a"] = elsewhere
         out["4"] = out["2"] - elsewhere
@@ -115,7 +116,7 @@ def _entity(form, members, federal_income, non_maryland_income, schedule_a, spec
 def _percent(label, value, members):
     value = Decimal(str(value or "0"))
     if not 0 <= value <= 100 or value != rounded(value, 4) or bool(value) != bool(members):
-        raise ValueError(f"Maryland {label}: enter 0 to 100 with up to four decimals, and only with members of that kind on line 1.")
+        raise refuse('State MD Business', '1', f"Maryland {label}: enter 0 to 100 with up to four decimals, and only with members of that kind on line 1.", f"Maryland {label}: enter 0 to 100 with up to four decimals, and only with members of that kind on line 1.")
     return value
 
 
@@ -126,7 +127,7 @@ def compute_md510(*, members=None, federal_income="0", non_maryland_income="0", 
     out = _entity("510", members, federal_income, non_maryland_income, schedule_a, special_factor, payments_510, PAYMENTS_510, lambda o: o["1b"] or o["1c"])
     people, entities = _percent("line 5", individual_percent, out["1b"]), _percent("line 10", entity_percent, out["1c"])
     if people + entities > 100:
-        raise ValueError("Maryland lines 5 and 10 cannot total more than 100%.")
+        raise refuse('State MD Business', '5', "Maryland lines 5 and 10 cannot total more than 100%.", "Maryland lines 5 and 10 cannot total more than 100%.")
     if people < 100:                                      # the form leaves 100% blank
         out["5"] = people
     if entities < 100:
@@ -154,7 +155,7 @@ def compute_md511(*, members=None, federal_income="0", non_maryland_income="0", 
     out["5a"], out["5b"] = _percent("line 5a", individual_percent, out["1a"] + out["1b"]), _percent("line 5b", entity_percent, out["1c"])
     out["5c"] = out["5a"] + out["5b"]
     if out["5c"] > 100:
-        raise ValueError("Maryland line 5c cannot be more than 100%.")
+        raise refuse('State MD Business', '5c', "Maryland line 5c cannot be more than 100%.", "Maryland line 5c cannot be more than 100%.")
     out["6"], out["8"] = times(out["4"], out["5a"] / 100), times(out["4"], out["5b"] / 100)
     out["7"], out["9"] = times(max(out["6"], ZERO), "0.0875"), times(max(out["8"], ZERO), "0.0825")
     out["10"] = out["12"] = out["7"] + out["9"]

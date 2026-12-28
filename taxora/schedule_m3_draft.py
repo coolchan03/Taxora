@@ -26,13 +26,14 @@ from decimal import Decimal
 
 from taxora.diagnostics import make
 from taxora.money import money
+from .diagnostics import refuse
 
 FORM = "Schedule M-3 (draft)"
 
 
 def _amt(label, value) -> Decimal:
     if value is None:
-        raise ValueError(f"Missing Schedule M-3 input: {label}.")
+        raise refuse(FORM, 'n/a', f"Missing Schedule M-3 input: {label}.", f"Missing Schedule M-3 input: {label}.")
     if isinstance(value, Decimal):
         value = str(value)
     return money(value)

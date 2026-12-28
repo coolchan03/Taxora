@@ -6,6 +6,9 @@ Codes AN and BD-BG are reserved for future use and are refused.
 Rough draft: captions are checked against the raw text, not against a rendered page.
 """
 
+from .diagnostics import refuse
+
+
 BOX13_CODE_CAPTIONS = {
     "A": "Zero-emission nuclear power production credit",
     "B": "Credit for production from advanced nuclear power facilities",
@@ -70,9 +73,9 @@ BOX13_RESERVED = ("AN", "BD", "BE", "BF", "BG")
 def box13_caption(code: str) -> str:
     """Return the printed caption for a box 13 code. Unknown and reserved codes are refused."""
     if code in BOX13_RESERVED:
-        raise ValueError(f"Schedule K-1 box 13 code {code} is reserved for future use.")
+        raise refuse('Form 1120S', 'n/a', f"Schedule K-1 box 13 code {code} is reserved for future use.", f"Schedule K-1 box 13 code {code} is reserved for future use.")
     if code not in BOX13_CODE_CAPTIONS:
-        raise ValueError(f"Schedule K-1 box 13 code {code!r} is not on the printed 2025 list.")
+        raise refuse('Form 1120S', 'n/a', f"Schedule K-1 box 13 code {code!r} is not on the printed 2025 list.", f"Schedule K-1 box 13 code {code!r} is not on the printed 2025 list.")
     return BOX13_CODE_CAPTIONS[code]
 
 
@@ -92,6 +95,6 @@ def box13_rows(amounts: dict) -> list:
         if code in amounts:
             value = amounts[code]
             if value is None:
-                raise ValueError(f"Missing amount for Schedule K-1 box 13 code {code}.")
+                raise refuse('Form 1120S', 'n/a', f"Missing amount for Schedule K-1 box 13 code {code}.", f"Missing amount for Schedule K-1 box 13 code {code}.")
             rows.append((code, caption, money(value)))
     return rows

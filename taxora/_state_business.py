@@ -2,6 +2,7 @@
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.whole_dollars import ZERO, amount, signed, whole
+from .diagnostics import refuse
 
 
 def total(lines, names):
@@ -18,19 +19,19 @@ def read(state, entered, boxes, negative=()):
     names, entered = [k for k, *_ in boxes], entered or {}
     unknown = sorted(set(entered) - set(names))
     if unknown:
-        raise ValueError(f"{state}: no such line: {', '.join(unknown)}.")
+        raise refuse(' State Business', 'n/a', f"{state}: no such line: {', '.join(unknown)}.", f"{state}: no such line: {', '.join(unknown)}.")
     free = names if negative is True else negative
     return {k: signed(str(entered.get(k) or "0")) if k in free else amount(state, f"line {k}", str(entered.get(k) or "0")) for k in names}
 
 
 def reviewed_only(state, form, reviewed):
     if reviewed is not True:
-        raise ValueError(f"{state} {form} input must be reviewed.")
+        raise refuse(' State Business', 'n/a', f"{state} {form} input must be reviewed.", f"{state} {form} input must be reviewed.")
 
 
 def one_of(state, label, value, choices):
     if value not in choices:
-        raise ValueError(f"{state} {label} must be one of " + ", ".join(choices) + ".")
+        raise refuse(' State Business', 'n/a', f"{state} {label} must be one of " + ", ".join(choices) + ".", f"{state} {label} must be one of " + ", ".join(choices) + ".")
     return value
 
 
@@ -41,9 +42,9 @@ def rounded(value, places):
 def share(state, label, part, everywhere, places, *, limit=True):
     """part / everywhere as a fraction with `places` decimals (rounded half up); zero over zero is refused."""
     if everywhere <= 0:
-        raise ValueError(f"{state} {label}: the everywhere amount must be above zero.")
+        raise refuse(' State Business', 'n/a', f"{state} {label}: the everywhere amount must be above zero.", f"{state} {label}: the everywhere amount must be above zero.")
     if limit and part > everywhere:
-        raise ValueError(f"{state} {label}: the in-state amount cannot be more than the everywhere amount.")
+        raise refuse(' State Business', 'n/a', f"{state} {label}: the in-state amount cannot be more than the everywhere amount.", f"{state} {label}: the in-state amount cannot be more than the everywhere amount.")
     return rounded(part / everywhere, places)
 
 
@@ -66,4 +67,4 @@ def split_ratio(ratio, places):
 def exclusive(state, label, typed, rows):
     """Refuse an amount typed on a line that a filled-in schedule computes."""
     if rows and Decimal(str(typed or "0")):
-        raise ValueError(f"{state} {label}: enter the schedule or the amount, not both.")
+        raise refuse(' State Business', 'n/a', f"{state} {label}: enter the schedule or the amount, not both.", f"{state} {label}: enter the schedule or the amount, not both.")

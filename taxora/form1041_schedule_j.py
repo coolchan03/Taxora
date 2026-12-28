@@ -13,6 +13,7 @@ blank is refused, never zeroed. Money is Decimal, rounded to cents only at line 
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from .diagnostics import refuse
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
@@ -21,7 +22,7 @@ MAX_THROWBACK_YEARS = 5
 
 def _amt(label, value) -> Decimal:
     if value is None:
-        raise ValueError(f"Missing Schedule J input: {label}.")
+        raise refuse('Form 1041', 'n/a', f"Missing Schedule J input: {label}.", f"Missing Schedule J input: {label}.")
     return money(value)
 
 
@@ -57,7 +58,7 @@ def _year_part3(year: dict) -> Decimal:
     l20 = _amt(f"{year['label']} line 20 long-term gain", year.get("long_term_gain"))
     l22 = _amt(f"{year['label']} line 22 taxable income", year.get("taxable_income"))
     if l18 < 0:
-        raise ValueError("Regular tax cannot be negative.")
+        raise refuse('Form 1041', 'n/a', "Regular tax cannot be negative.", "Regular tax cannot be negative.")
     l21 = l19 + l20
     if l22 <= 0:
         pct = Decimal("0")
@@ -76,9 +77,9 @@ def schedule_j(*, line1, line2, line3, years: list, tax_exempt_total_line13="0.0
     Line 16 = line 15 / line 6 x tax-exempt source amount (zero when line 6 is zero).
     """
     if not years:
-        raise ValueError("Schedule J needs at least one throwback year.")
+        raise refuse('Form 1041', 'n/a', "Schedule J needs at least one throwback year.", "Schedule J needs at least one throwback year.")
     if len(years) > MAX_THROWBACK_YEARS:
-        raise ValueError("More than 5 throwback years: attach additional Schedule J pages (not built).")
+        raise refuse('Form 1041', 'n/a', "More than 5 throwback years: attach additional Schedule J pages (not built).", "More than 5 throwback years: attach additional Schedule J pages (not built).")
     p1 = part1(line1=line1, line2=line2, line3=line3)
     line5 = p1["5"]
     tax_by_year = [_year_part3(y) for y in years]  # line 25 per year (line 9 of Part II)
@@ -99,7 +100,8 @@ def schedule_j(*, line1, line2, line3, years: list, tax_exempt_total_line13="0.0
                           "9": tax, "10": l10, "11": p2["11"], "12": l12, "13": l13, "14": l14,
                           "15": l15, "16": l16, "17": l17})
     if remaining > 0:
-        raise ValueError("Accumulation distribution (line 5) is larger than the undistributed "
+        raise refuse('Form 1041', '5', "Accumulation distribution (line 5) is larger than the undistributed "
+                         "net income of all listed throwback years; add years or review inputs.", "Accumulation distribution (line 5) is larger than the undistributed "
                          "net income of all listed throwback years; add years or review inputs.")
     return {"part1": p1, "years": out_years, "tax_exempt_total_line13": money(tax_exempt_total_line13)}
 
@@ -123,7 +125,8 @@ def allocate_to_beneficiaries(*, totals_line13, totals_line14, totals_line16, be
         for key, totals in (("13", totals_line13), ("14", totals_line14), ("16", totals_line16)):
             total_shares = sum((r["shares"][i][key] for r in result), ZERO)
             if total_shares != money(totals[i]):
-                raise ValueError(f"Beneficiary shares of line {key} year {i + 1} do not sum to "
+                raise refuse('Form 1041', 'see message', f"Beneficiary shares of line {key} year {i + 1} do not sum to "
+                                 f"the Schedule J total.", f"Beneficiary shares of line {key} year {i + 1} do not sum to "
                                  f"the Schedule J total.")
     return result
 
@@ -139,7 +142,7 @@ def schedule_g_line8_amount(schedule_j_result: dict) -> Decimal:
     """
     from taxora.form4970 import SCHEMA
     if not isinstance(schedule_j_result, dict) or schedule_j_result.get("schema") != SCHEMA:
-        raise ValueError("Schedule G line 8 requires a reviewed-input Form 4970 result.")
+        raise refuse('Form 1041', '8', "Schedule G line 8 requires a reviewed-input Form 4970 result.", "Schedule G line 8 requires a reviewed-input Form 4970 result.")
     if schedule_j_result.get("reviewed_for_filing") is not False:
-        raise ValueError("Form 4970 result must remain review-only until approved.")
+        raise refuse('Form 1041', 'n/a', "Form 4970 result must remain review-only until approved.", "Form 4970 result must remain review-only until approved.")
     return schedule_j_result["schedule_g_line8_candidate"]

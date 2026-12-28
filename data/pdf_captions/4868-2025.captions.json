@@ -10,12 +10,12 @@
   "p1:w14": "3. Spouse's social security number",
   "p1:w2": ", 2025, and ending. Month and day",
   "p1:w3": ", 20. 2 digit year",
-  "p1:w4": "Part I I. Individual Income Tax. 4. Estimate of total tax liability for 2025. $",
+  "p1:4": "Part II. Individual Income Tax. 4. Estimate of total tax liability for 2025",
   "p1:w5": "Part I. Identification. 1. Your name(s) (see instructions)",
-  "p1:w6": "5. Total 2025 payments",
+  "p1:5": "5. Total 2025 payments",
   "p1:w7": "1. Address (see instructions)",
-  "p1:w8": "6. Balance due. Subtract line 5 from line 4. See instructions",
-  "p1:w9": "7. Amount you're paying (see instructions)",
+  "p1:6": "6. Balance due. Subtract line 5 from line 4. See instructions",
+  "p1:7": "7. Amount you're paying (see instructions)",
   "p3:w1": "How To Make a Payment. Electronic Payments. Confirmation number. You’ll receive a confirmation number when you pay ... it for your records. Enter confirmation number here"
  }
 }

@@ -5,45 +5,46 @@ from collections.abc import Mapping
 from .money import money, amount, arithmetic_context, rate
 from .model import (Input, Rule, Source, Package, Diagnostic, CalculationResult,
                     validate_year, canonical_json, fingerprint)
+from .diagnostics import refuse
 
 def _ordered_rules(package):
     validate_year(package.tax_year)
     if not package.version or package.coverage not in ("partial", "validated"):
-        raise ValueError("Invalid year package identity or coverage.")
+        raise refuse('Engine', 'n/a', "Invalid year package identity or coverage.", "Invalid year package identity or coverage.")
     inputs = {x.name: x for x in package.inputs}
     rules = {x.id: x for x in package.rules}
     sources = {x.id: x for x in package.sources}
     if len(inputs) != len(package.inputs) or len(rules) != len(package.rules) or inputs.keys() & rules.keys():
-        raise ValueError("Duplicate input or rule identifiers.")
+        raise refuse('Engine', 'n/a', "Duplicate input or rule identifiers.", "Duplicate input or rule identifiers.")
     if len(sources) != len(package.sources):
-        raise ValueError("Duplicate source identifiers.")
+        raise refuse('Engine', 'n/a', "Duplicate source identifiers.", "Duplicate source identifiers.")
     for item in package.inputs:
         if item.kind not in ("money", "choice") or (item.kind == "choice" and not item.choices):
-            raise ValueError("Invalid input schema.")
+            raise refuse('Engine', 'n/a', "Invalid input schema.", "Invalid input schema.")
     available = set(inputs)
     remaining = dict(rules)
     ordered = []
     for rule in remaining.values():
         if len(set(rule.dependencies)) != len(rule.dependencies):
-            raise ValueError("A dependency cannot be counted twice.")
+            raise refuse('Engine', 'n/a', "A dependency cannot be counted twice.", "A dependency cannot be counted twice.")
         if any(x not in inputs and x not in rules for x in rule.dependencies):
-            raise ValueError("Unknown rule dependency.")
+            raise refuse('Engine', 'n/a', "Unknown rule dependency.", "Unknown rule dependency.")
         if not rule.sources or any(x not in sources for x in rule.sources):
-            raise ValueError("Every rule requires known authoritative sources.")
+            raise refuse('Engine', 'n/a', "Every rule requires known authoritative sources.", "Every rule requires known authoritative sources.")
         if any(sources[x].tax_year != package.tax_year for x in rule.sources):
-            raise ValueError("Source year must match package year.")
+            raise refuse('Engine', 'n/a', "Source year must match package year.", "Source year must match package year.")
         if rule.operation not in ("sum", "difference", "floor_difference", "constant", "tax"):
-            raise ValueError("Unsupported rule operation.")
+            raise refuse('Engine', 'n/a', "Unsupported rule operation.", "Unsupported rule operation.")
         if rule.operation in ("difference", "floor_difference", "tax") and len(rule.dependencies) != 2:
-            raise ValueError("This operation requires two dependencies.")
+            raise refuse('Engine', 'n/a', "This operation requires two dependencies.", "This operation requires two dependencies.")
         if rule.operation == "constant" and rule.dependencies:
-            raise ValueError("Constants cannot have dependencies.")
+            raise refuse('Engine', 'n/a', "Constants cannot have dependencies.", "Constants cannot have dependencies.")
         if len(dict(rule.parameters)) != len(rule.parameters):
-            raise ValueError("Duplicate rule parameter.")
+            raise refuse('Engine', 'n/a', "Duplicate rule parameter.", "Duplicate rule parameter.")
     while remaining:
         ready = sorted(x for x, r in remaining.items() if set(r.dependencies) <= available)
         if not ready:
-            raise ValueError("Calculation graph contains a cycle.")
+            raise refuse('Engine', 'n/a', "Calculation graph contains a cycle.", "Calculation graph contains a cycle.")
         for name in ready:
             ordered.append(remaining.pop(name))
             available.add(name)
@@ -62,21 +63,21 @@ def _apply(rule, values):
         return money(params["value"])
     if rule.operation == "tax":
         return max(Decimal(0), args[0]) * rate(params[args[1]])
-    raise ValueError("Unknown rule operation.")
+    raise refuse('Engine', 'n/a', "Unknown rule operation.", "Unknown rule operation.")
 
 def evaluate(package, inputs, *, input_sources=None):
     ordered = _ordered_rules(package)
     if not isinstance(inputs, Mapping):
-        raise ValueError("Inputs must be a mapping.")
+        raise refuse('Engine', 'n/a', "Inputs must be a mapping.", "Inputs must be a mapping.")
     if any(not isinstance(name, str) or not name for name in inputs):
-        raise ValueError("Input names must be nonempty strings.")
+        raise refuse('Engine', 'n/a', "Input names must be nonempty strings.", "Input names must be nonempty strings.")
     if input_sources is not None and not isinstance(input_sources, Mapping):
-        raise ValueError("Input source references must be a mapping or null.")
+        raise refuse('Engine', 'n/a', "Input source references must be a mapping or null.", "Input source references must be a mapping or null.")
     refs = dict(input_sources or {})
     if any(not isinstance(k, str) or not isinstance(v, str) or not v for k, v in refs.items()):
-        raise ValueError("Input source references must be nonempty strings.")
+        raise refuse('Engine', 'n/a', "Input source references must be nonempty strings.", "Input source references must be nonempty strings.")
     if refs.keys() - inputs.keys():
-        raise ValueError("A source reference cannot refer to an absent input.")
+        raise refuse('Engine', 'n/a', "A source reference cannot refer to an absent input.", "A source reference cannot refer to an absent input.")
     spec = asdict(package)
     spec["rules"] = sorted(spec["rules"], key=lambda x: x["id"])
     result = CalculationResult(package.tax_year, package.jurisdiction, package.form,
@@ -97,12 +98,12 @@ def evaluate(package, inputs, *, input_sources=None):
             if item.kind == "money":
                 value = money(inputs[name])
                 if value < 0 and not item.allow_negative:
-                    raise ValueError("This input cannot be negative.")
+                    raise refuse('Engine', 'n/a', "This input cannot be negative.", "This input cannot be negative.")
                 normalized[name] = amount(value)
             else:
                 value = inputs[name]
                 if not isinstance(value, str) or value not in item.choices:
-                    raise ValueError("Choose one of: " + ", ".join(item.choices))
+                    raise refuse('Engine', 'n/a', "Choose one of: " + ", ".join(item.choices), "Choose one of: " + ", ".join(item.choices))
                 normalized[name] = value
             values[name] = value
         except ValueError as exc:

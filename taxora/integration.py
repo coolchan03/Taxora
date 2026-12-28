@@ -8,6 +8,7 @@ from decimal import Decimal, localcontext
 import re
 from .model import fingerprint, validate_year
 from .money import money, amount, arithmetic_context
+from .diagnostics import refuse
 
 SCHEMA_VERSION = "aera-taxora/1.0"
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
@@ -21,7 +22,7 @@ def _json(value, depth=0, budget=None):
         budget = [200_000]
     budget[0] -= 1
     if budget[0] < 0 or depth > 40:
-        raise ValueError("Import exceeds the supported JSON size or nesting limit.")
+        raise refuse('Integration', 'n/a', "Import exceeds the supported JSON size or nesting limit.", "Import exceeds the supported JSON size or nesting limit.")
     if value is None or type(value) in (str, bool, int):
         return
     if isinstance(value, dict) and all(isinstance(key, str) for key in value):
@@ -32,11 +33,11 @@ def _json(value, depth=0, budget=None):
         for item in value:
             _json(item, depth + 1, budget)
         return
-    raise ValueError("Imports must contain JSON values; monetary amounts must be decimal strings, never floats.")
+    raise refuse('Integration', 'n/a', "Imports must contain JSON values; monetary amounts must be decimal strings, never floats.", "Imports must contain JSON values; monetary amounts must be decimal strings, never floats.")
 
 def _identifier(value, label):
     if not isinstance(value, str) or not _IDENTIFIER.fullmatch(value):
-        raise ValueError(label + " must be a nonempty stable identifier (maximum 200 characters).")
+        raise refuse('Integration', 'n/a', label + " must be a nonempty stable identifier (maximum 200 characters).", label + " must be a nonempty stable identifier (maximum 200 characters).")
     return value
 
 def _diagnostic(code, message):
@@ -51,34 +52,34 @@ def prepare_import(payload, *, expected_company_id, expected_tax_year, previous_
     """
     _json(payload)
     if not isinstance(payload, dict):
-        raise ValueError("An import must be a JSON object.")
+        raise refuse('Integration', 'n/a', "An import must be a JSON object.", "An import must be a JSON object.")
     validate_year(expected_tax_year)
     _identifier(expected_company_id, "Expected company")
     required = ("schema_version", "export_id", "company_id", "tax_year", "currency",
                 "accounting_basis", "source_revision", "trial_balance")
     if any(key not in payload for key in required):
-        raise ValueError("Import is missing a required identity, accounting, or trial-balance field.")
+        raise refuse('Integration', 'n/a', "Import is missing a required identity, accounting, or trial-balance field.", "Import is missing a required identity, accounting, or trial-balance field.")
     if payload["schema_version"] != SCHEMA_VERSION:
-        raise ValueError("Unsupported Aera integration schema version.")
+        raise refuse('Integration', 'n/a', "Unsupported Aera integration schema version.", "Unsupported Aera integration schema version.")
     if payload["company_id"] != expected_company_id:
-        raise ValueError("Export company does not match the selected Taxora entity.")
+        raise refuse('Integration', 'n/a', "Export company does not match the selected Taxora entity.", "Export company does not match the selected Taxora entity.")
     validate_year(payload["tax_year"])
     if payload["tax_year"] != expected_tax_year:
-        raise ValueError("Export year does not match the selected tax year.")
+        raise refuse('Integration', 'n/a', "Export year does not match the selected tax year.", "Export year does not match the selected tax year.")
     if payload["currency"] != "USD":
-        raise ValueError("This foundation supports USD imports only.")
+        raise refuse('Integration', 'n/a', "This foundation supports USD imports only.", "This foundation supports USD imports only.")
     if payload["accounting_basis"] not in ("cash", "accrual"):
-        raise ValueError("Accounting basis must explicitly be cash or accrual.")
+        raise refuse('Integration', 'n/a', "Accounting basis must explicitly be cash or accrual.", "Accounting basis must explicitly be cash or accrual.")
     _identifier(payload["export_id"], "Export ID")
     _identifier(payload["source_revision"], "Source revision")
     rows = payload["trial_balance"]
     if not isinstance(rows, list) or not 1 <= len(rows) <= 100_000:
-        raise ValueError("A trial balance must contain between 1 and 100,000 account rows.")
+        raise refuse('Integration', 'n/a', "A trial balance must contain between 1 and 100,000 account rows.", "A trial balance must contain between 1 and 100,000 account rows.")
     workpapers = {}
     for name in ("assets", "vehicles", "payroll", "ownership"):
         items = payload.get(name, [])
         if not isinstance(items, list) or any(not isinstance(item, dict) for item in items):
-            raise ValueError(name + " must be a list of JSON objects.")
+            raise refuse('Integration', 'n/a', name + " must be a list of JSON objects.", name + " must be a list of JSON objects.")
         workpapers[name] = deepcopy(items)
     prior = {} if previous_imports is None else previous_imports
     if not isinstance(prior, dict) or any(
@@ -86,7 +87,7 @@ def prepare_import(payload, *, expected_company_id, expected_tax_year, previous_
         or not isinstance(value, str) or not _DIGEST.fullmatch(value)
         for key, value in prior.items()
     ):
-        raise ValueError("Previous imports must map SHA-256 import keys to SHA-256 content digests.")
+        raise refuse('Integration', 'n/a', "Previous imports must map SHA-256 import keys to SHA-256 content digests.", "Previous imports must map SHA-256 import keys to SHA-256 content digests.")
 
     normalized_rows, accounts, splits, proposed = [], set(), set(), {}
     diagnostics = [_diagnostic("IMPORT_REVIEW_REQUIRED",
@@ -95,21 +96,21 @@ def prepare_import(payload, *, expected_company_id, expected_tax_year, previous_
     with localcontext(arithmetic_context()):
         for row in rows:
             if not isinstance(row, dict):
-                raise ValueError("Each trial-balance row must be an object.")
+                raise refuse('Integration', 'n/a', "Each trial-balance row must be an object.", "Each trial-balance row must be an object.")
             account_id = _identifier(row.get("account_id"), "Account ID")
             if account_id in accounts:
-                raise ValueError("Duplicate account ID in trial balance: " + account_id)
+                raise refuse('Integration', 'n/a', "Duplicate account ID in trial balance: " + account_id, "Duplicate account ID in trial balance: " + account_id)
             accounts.add(account_id)
             debit, credit = money(row.get("debit")), money(row.get("credit"))
             if debit < 0 or credit < 0 or (debit > 0 and credit > 0):
-                raise ValueError("Each account requires nonnegative debit/credit balances with at most one positive side.")
+                raise refuse('Integration', 'n/a', "Each account requires nonnegative debit/credit balances with at most one positive side.", "Each account requires nonnegative debit/credit balances with at most one positive side.")
             source_splits = row.get("source_split_ids")
             if not isinstance(source_splits, list) or not source_splits:
-                raise ValueError("Every account requires at least one original source split ID.")
+                raise refuse('Integration', 'n/a', "Every account requires at least one original source split ID.", "Every account requires at least one original source split ID.")
             for split in source_splits:
                 _identifier(split, "Source split ID")
                 if split in splits:
-                    raise ValueError("Duplicate source split would count source activity more than once: " + split)
+                    raise refuse('Integration', 'n/a', "Duplicate source split would count source activity more than once: " + split, "Duplicate source split would count source activity more than once: " + split)
                 splits.add(split)
             normalized = deepcopy(row)
             normalized.update(debit=amount(debit), credit=amount(credit),
@@ -117,13 +118,13 @@ def prepare_import(payload, *, expected_company_id, expected_tax_year, previous_
             mapping = row.get("tax_mapping")
             if mapping is not None:
                 if not isinstance(mapping, dict):
-                    raise ValueError("A tax mapping must be an object or null.")
+                    raise refuse('Integration', 'n/a', "A tax mapping must be an object or null.", "A tax mapping must be an object or null.")
                 form = _identifier(mapping.get("form"), "Mapped form")
                 field = _identifier(mapping.get("field"), "Mapped field")
                 jurisdiction = _identifier(mapping.get("jurisdiction", "US"), "Mapped jurisdiction")
                 side = mapping.get("normal_balance")
                 if side not in ("debit", "credit"):
-                    raise ValueError("Mapped normal balance must explicitly be debit or credit.")
+                    raise refuse('Integration', 'n/a', "Mapped normal balance must explicitly be debit or credit.", "Mapped normal balance must explicitly be debit or credit.")
                 net = debit - credit if side == "debit" else credit - debit
                 # Book expense is evidence for an independent tax asset schedule.
                 # It is never directly accepted as tax depreciation/amortization.
@@ -141,7 +142,7 @@ def prepare_import(payload, *, expected_company_id, expected_tax_year, previous_
             debits += debit
             credits += credit
         if debits != credits:
-            raise ValueError("Trial balance is not balanced: debits " + amount(debits) + ", credits " + amount(credits) + ".")
+            raise refuse('Integration', 'n/a', "Trial balance is not balanced: debits " + amount(debits) + ", credits " + amount(credits) + ".", "Trial balance is not balanced: debits " + amount(debits) + ", credits " + amount(credits) + ".")
         proposed_inputs = []
         for key in sorted(proposed):
             item = proposed[key]

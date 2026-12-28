@@ -18,25 +18,26 @@ Not built: Parts I-IV, VII-X and XIII (information and listing parts).
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 
 
 def _a(label, v, allow_negative=False):
     if v is None:
-        raise ValueError(f"Schedule D {label} is missing; enter 0 if none.")
+        raise refuse('Form 990', 'n/a', f"Schedule D {label} is missing; enter 0 if none.", f"Schedule D {label} is missing; enter 0 if none.")
     m = money(v if isinstance(v, str) else str(v))
     if m < 0 and not allow_negative:
-        raise ValueError(f"Schedule D {label} cannot be negative.")
+        raise refuse('Form 990', 'n/a', f"Schedule D {label} cannot be negative.", f"Schedule D {label} cannot be negative.")
     return m
 
 
 def part5(*, columns, percentages, reviewed):
     """columns: five dicts (current year first) with a, b, c (may be negative), d, e, f; percentages: {"a","b","c"}."""
     if reviewed is not True:
-        raise ValueError("Schedule D requires an explicitly reviewed input set.")
+        raise refuse('Form 990', 'n/a', "Schedule D requires an explicitly reviewed input set.", "Schedule D requires an explicitly reviewed input set.")
     if len(columns) != 5:
-        raise ValueError("Schedule D Part V takes five year columns (current, prior, two, three, four years back).")
+        raise refuse('Form 990', 'n/a', "Schedule D Part V takes five year columns (current, prior, two, three, four years back).", "Schedule D Part V takes five year columns (current, prior, two, three, four years back).")
     ends = []
     for i, col in enumerate(columns):
         a, b, c = _a(f"1a col {i}", col["a"]), _a(f"1b col {i}", col["b"]), _a(f"1c col {i}", col["c"], True)
@@ -44,31 +45,31 @@ def part5(*, columns, percentages, reviewed):
         ends.append(a + b + c - d - e - f)
     pct = [Decimal(percentages[k]) for k in ("a", "b", "c")]
     if any(p < 0 for p in pct) or sum(pct) != 100:
-        raise ValueError("Schedule D Part V lines 2a-2c percentages must be zero or more and total 100.")
+        raise refuse('Form 990', '2a', "Schedule D Part V lines 2a-2c percentages must be zero or more and total 100.", "Schedule D Part V lines 2a-2c percentages must be zero or more and total 100.")
     return {"1g": tuple(ends)}
 
 
 def part6(*, rows, form990_10a, form990_10b, form990_10c_b, reviewed):
     """rows: {"1a": {"a","b","c"}, ... "1e"} -> column (d) and totals, tied to Form 990 Part X lines 10a-10c."""
     if reviewed is not True:
-        raise ValueError("Schedule D requires an explicitly reviewed input set.")
+        raise refuse('Form 990', 'n/a', "Schedule D requires an explicitly reviewed input set.", "Schedule D requires an explicitly reviewed input set.")
     keys = ("1a", "1b", "1c", "1d", "1e")
     out, ta, tb, tc = {}, ZERO, ZERO, ZERO
     for k in keys:
         if k not in rows:
-            raise ValueError(f"Schedule D Part VI line {k} is missing; enter 0 if none.")
+            raise refuse('Form 990', 'see message', f"Schedule D Part VI line {k} is missing; enter 0 if none.", f"Schedule D Part VI line {k} is missing; enter 0 if none.")
         a, b, c = _a(f"{k}(a)", rows[k]["a"]), _a(f"{k}(b)", rows[k]["b"]), _a(f"{k}(c)", rows[k]["c"])
         if k == "1a" and c != 0:
-            raise ValueError("Schedule D Part VI: no accumulated depreciation on 1a Land.")
+            raise refuse('Form 990', 'n/a', "Schedule D Part VI: no accumulated depreciation on 1a Land.", "Schedule D Part VI: no accumulated depreciation on 1a Land.")
         out[k] = a + b - c
         ta, tb, tc = ta + a, tb + b, tc + c
     total_d = ta + tb - tc
     if ta + tb != _a("Form 990 line 10a", form990_10a):
-        raise ValueError("Schedule D Part VI columns (a)+(b) must equal Form 990 Part X line 10a.")
+        raise refuse('Form 990', '10a', "Schedule D Part VI columns (a)+(b) must equal Form 990 Part X line 10a.", "Schedule D Part VI columns (a)+(b) must equal Form 990 Part X line 10a.")
     if tc != _a("Form 990 line 10b", form990_10b):
-        raise ValueError("Schedule D Part VI column (c) must equal Form 990 Part X line 10b.")
+        raise refuse('Form 990', '10b', "Schedule D Part VI column (c) must equal Form 990 Part X line 10b.", "Schedule D Part VI column (c) must equal Form 990 Part X line 10b.")
     if total_d != _a("Form 990 line 10c col (B)", form990_10c_b):
-        raise ValueError("Schedule D Part VI column (d) must equal Form 990 Part X line 10c column (B).")
+        raise refuse('Form 990', '10c', "Schedule D Part VI column (d) must equal Form 990 Part X line 10c column (B).", "Schedule D Part VI column (d) must equal Form 990 Part X line 10c column (B).")
     return {"column_d": out, "total_d": total_d}
 
 
@@ -79,17 +80,17 @@ def _reconcile(label, line1, adds2, adds4, form990_total):
     three = one - two
     five = three + four
     if five != _a(f"{label} Form 990 total", form990_total):
-        raise ValueError(f"Schedule D {label} line 5 must equal the Form 990 total ({five} vs {form990_total}).")
+        raise refuse('Form 990', '5', f"Schedule D {label} line 5 must equal the Form 990 total ({five} vs {form990_total}).", f"Schedule D {label} line 5 must equal the Form 990 total ({five} vs {form990_total}).")
     return {"2e": two, "3": three, "4c": four, "5": five}
 
 
 def part11(*, line1, lines2, lines4, form990_part1_line12, reviewed):
     if reviewed is not True:
-        raise ValueError("Schedule D requires an explicitly reviewed input set.")
+        raise refuse('Form 990', 'n/a', "Schedule D requires an explicitly reviewed input set.", "Schedule D requires an explicitly reviewed input set.")
     return _reconcile("Part XI", line1, lines2, lines4, form990_part1_line12)
 
 
 def part12(*, line1, lines2, lines4, form990_part1_line18, reviewed):
     if reviewed is not True:
-        raise ValueError("Schedule D requires an explicitly reviewed input set.")
+        raise refuse('Form 990', 'n/a', "Schedule D requires an explicitly reviewed input set.", "Schedule D requires an explicitly reviewed input set.")
     return _reconcile("Part XII", line1, lines2, lines4, form990_part1_line18)

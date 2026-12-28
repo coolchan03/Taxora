@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Callable, Iterable, Optional, Sequence
+from .diagnostics import refuse
 
 WIDTH = 78
 LINE_W = 4
@@ -47,15 +48,15 @@ def _format_amount(amount: object) -> str:
         value = amount if isinstance(amount, Decimal) else Decimal(str(amount))
         return f"{value.quantize(Decimal('0.01')):,.2f}"
     except (InvalidOperation, ValueError) as exc:
-        raise ValueError(f"amount is not a number: {amount!r}") from exc
+        raise refuse('Print Preview', 'n/a', f"amount is not a number: {amount!r}", f"amount is not a number: {amount!r}") from exc
 
 
 def _validate(model: PrintModel) -> None:
     if not isinstance(model.title, str) or not model.title.strip():
-        raise ValueError("print model has no title")
+        raise refuse('Print Preview', 'n/a', "print model has no title", "print model has no title")
     for row in model.lines:
         if not isinstance(row.caption, str) or not row.caption.strip():
-            raise ValueError(f"line {row.line!r} has a missing or blank caption")
+            raise refuse('Print Preview', 'see message', f"line {row.line!r} has a missing or blank caption", f"line {row.line!r} has a missing or blank caption")
 
 
 def _row_block(row: PrintLine) -> list[str]:
@@ -85,7 +86,7 @@ def _header(title: str) -> list[str]:
 def _paginate(blocks: list[list[str]], page_size: int) -> list[list[str]]:
     """Group blocks into pages of at most page_size body rows; a block moves whole to the next page when it fits."""
     if page_size < 1:
-        raise ValueError("page_size must be at least 1")
+        raise refuse('Print Preview', 'n/a', "page_size must be at least 1", "page_size must be at least 1")
     pages: list[list[str]] = []
     current: list[str] = []
     for block in blocks:

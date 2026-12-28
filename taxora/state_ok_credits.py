@@ -9,6 +9,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import sheet, total
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 # Children: credit percent, earned income for the full credit, phase-out start (joint adds 5,890), phase-out percent, income limit.
 _EIC = {0: ("0.0765", 7030, 8790, "0.0765", 15820), 1: ("0.34", 10540, 19330, "0.1598", 41756),
@@ -45,15 +46,15 @@ def compute_538s(l, full_year_resident, received_tanf, inmate_visa_or_died_in_20
     require_state_package("OK")
     form = "Form 538-S"
     if not full_year_resident:
-        raise ValueError(f"{form}: the credit is only for a resident of Oklahoma for the whole year.")
+        raise refuse('State OK Credits', 'n/a', f"{form}: the credit is only for a resident of Oklahoma for the whole year.", f"{form}: the credit is only for a resident of Oklahoma for the whole year.")
     if received_tanf or inmate_visa_or_died_in_2025:
-        raise ValueError(f"{form}: a TANF month, prison time, a visa or a death in 2025 rules out the credit for that person.")
+        raise refuse('State OK Credits', 'n/a', f"{form}: a TANF month, prison time, a visa or a death in 2025 rules out the credit for that person.", f"{form}: a TANF month, prison time, a visa or a death in 2025 rules out the credit for that person.")
     if not str(dependents).isdigit() or int(dependents) > 20:
-        raise ValueError(f"{form} Part 2: enter the number of dependents as a whole number.")
+        raise refuse('State OK Credits', 'n/a', f"{form} Part 2: enter the number of dependents as a whole number.", f"{form} Part 2: enter the number of dependents as a whole number.")
     _gross(l)
     children = int(dependents)
     if l["14"] > (50000 if children or age_65_or_disabled else 20000):
-        raise ValueError(f"{form} line 14: household income is over the limit (20,000, or 50,000 with a dependent, age 65 or a disability).")
+        raise refuse('State OK Credits', '14', f"{form} line 14: household income is over the limit (20,000, or 50,000 with a dependent, age 65 or a disability).", f"{form} line 14: household income is over the limit (20,000, or 50,000 with a dependent, age 65 or a disability).")
     l["a"], l["b"], l["c"] = Decimal(1), Decimal(1 if spouse else 0), Decimal(children)
     l["d"] = l["a"] + l["b"] + l["c"]
     l["15"] = l["d"] * 40
@@ -65,10 +66,10 @@ def compute_538h(l, full_year_resident, age_65_or_totally_disabled, files_oklaho
     require_state_package("OK")
     form = "Form 538-H"
     if not full_year_resident or not age_65_or_totally_disabled:
-        raise ValueError(f"{form}: the claim needs a full-year resident who is 65 or older or totally disabled all year.")
+        raise refuse('State OK Credits', 'n/a', f"{form}: the claim needs a full-year resident who is 65 or older or totally disabled all year.", f"{form}: the claim needs a full-year resident who is 65 or older or totally disabled all year.")
     _gross(l)
     if l["14"] > 12000:
-        raise ValueError(f"{form} line 14: household income over 12,000 does not qualify.")
+        raise refuse('State OK Credits', '14', f"{form} line 14: household income over 12,000 does not qualify.", f"{form} line 14: household income over 12,000 does not qualify.")
     l["16"] = whole(l["14"] / 100)
     l["17"] = min(Decimal(200), max(ZERO, l["15"] - l["16"]))
     l["18" if files_oklahoma_income_tax_return else "19"] = l["17"]
@@ -86,14 +87,15 @@ def compute_511eic(l, qualifying_children, joint_return, meets_2020_federal_rule
     require_state_package("OK")
     form = "Form 511-EIC"
     if not meets_2020_federal_rules:
-        raise ValueError(f"{form}: confirm that the 2020 federal rules are met (work Social Security numbers, investment income up to 3,650, "
+        raise refuse('State OK Credits', 'n/a', f"{form}: confirm that the 2020 federal rules are met (work Social Security numbers, investment income up to 3,650, "
+                         "not married filing separately, and age 25 to 64 without a child).", f"{form}: confirm that the 2020 federal rules are met (work Social Security numbers, investment income up to 3,650, "
                          "not married filing separately, and age 25 to 64 without a child).")
     if str(qualifying_children) not in ("0", "1", "2", "3"):
-        raise ValueError(f"{form}: enter 0 to 3 qualifying children; 3 stands for three or more.")
+        raise refuse('State OK Credits', 'n/a', f"{form}: enter 0 to 3 qualifying children; 3 stands for three or more.", f"{form}: enter 0 to 3 qualifying children; 3 stands for three or more.")
     children = int(qualifying_children)
     for c in "ab":
         if l["2" + c] > l["1" + c]:
-            raise ValueError(f"{form} line 2: the excluded waiver pay cannot be more than line 1.")
+            raise refuse('State OK Credits', '2', f"{form} line 2: the excluded waiver pay cannot be more than line 1.", f"{form} line 2: the excluded waiver pay cannot be more than line 1.")
         l["3" + c] = l["1" + c] - l["2" + c]
         l["5" + c] = l["3" + c] + l["4" + c]
         l["8" + c] = l["6" + c] + l["7" + c]

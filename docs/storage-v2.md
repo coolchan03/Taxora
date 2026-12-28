@@ -2,9 +2,24 @@
 
 ## Scope
 
-The schema-v2 provider is an opt-in synthetic development API and migration utility. The native preparation application continues to use the existing v1 provider. Opening a v2 file in that v1 application is unsupported; the migration tool does not switch, rename or replace the active client file.
+The schema-v2 provider is an opt-in synthetic development API and migration utility. The active desktop workspace can now open one v2 return and save a separate verified v2 copy (audit BUG-020, 1.0.10). Version 1 files stay the default; nothing switches, renames or replaces an active v1 client file automatically. Opening or saving v2 is desktop only; the web app does not open v2 files.
 
-This feature adds persistence and identity handling. It does not add tax calculation coverage, government PDFs, filing permission, encryption, client passwords or access controls. Ownership/classification fact history and cross-client combined-return links remain separate work.
+This feature adds persistence and identity handling. It does not add tax calculation coverage, government PDFs, filing permission, encryption, client passwords or access controls. In particular, schema v2 is restricted to synthetic development data and is unencrypted. Ownership/classification fact history and cross-client combined-return links remain separate work.
+
+## Active desktop integration (1.0.10)
+
+`taxora/return_store_client.py` maps the small v1 client interface used by `taxora/workspace.py` onto one `ReturnStore` return instance (`ReturnStoreClient`, `storage = "v2"`). `Workspace.clients()` includes v2 files; `Workspace.open_client(path, year, return_id=None)` detects a v2 file (`is_v2_file`) and opens the one return for that year (`return_id` is required when the file holds several returns for the same year). The workspace header shows "schema v2".
+
+`Workspace.migrate_to_v2(destination)` builds a separate v2 copy from the open synthetic v1 client after checking the same migration rules and verifies it. The source file bytes are not changed. The desktop Audit screen has the button "Save version 2 copy..."; the destination must end in `.taxora` and must not exist. The returned record includes `cutover: False`.
+
+Limits of the active integration:
+
+- Synthetic files only. A v1 real-data client cannot be copied to v2.
+- No encryption in v2 and no password support. Do not open real taxpayer data in a v2 file.
+- No automatic cutover, merge or reconcile. The source and the v2 copy are independent after the copy is made.
+- Saving, autosave, revision list and restore work on the selected v2 return. Session audit entries (for example a preparer name change) are kept in memory only: schema v2 has no audit table, and saved versions are the durable history.
+- A v2 backup is a consistent `.taxora` copy made by `ReturnStore.backup` and validated before it is returned. Restoring a v2 client *file* into a v1 workspace is refused; open the v2 file directly instead.
+- The web app and Android wrapper do not detect or open v2 files.
 
 ## One client, multiple returns
 

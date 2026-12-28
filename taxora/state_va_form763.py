@@ -19,6 +19,7 @@ from taxora.release_scope import require_state_package
 from taxora.state_va_form760 import age_deduction_worksheet, tax_rate_schedule
 from taxora.state_va_schedules import (
     ADDITIONS, CLAIMS, DEDUCTIONS, SUBTRACTIONS, adjustments, birthday, family_credit, other_state_credit as schedule_osc)
+from .diagnostics import refuse
 
 _P = "Virginia Form 763"
 ENTRY_CHOICES = {"filing_status_code": ("1", "2", "3", "4")}
@@ -63,10 +64,10 @@ def compute_763(*, filing_status_code, federal_agi, all_source_income, virginia_
     require_state_package("VA")
     gate_inputs(_P, reviewed, False)
     if str(filing_status_code) not in ENTRY_CHOICES["filing_status_code"]:
-        raise ValueError(f"{_P} filing status must be 1, 2, 3 or 4.")
+        raise refuse('State VA Form763', 'n/a', f"{_P} filing status must be 1, 2, 3 or 4.", f"{_P} filing status must be 1, 2, 3 or 4.")
     filing_status = int(filing_status_code)
     if dependent_filer and earned_income is None:
-        raise ValueError(f"{_P} a filer claimed as a dependent needs earned income entered.")
+        raise refuse('State VA Form763', 'n/a', f"{_P} a filer claimed as a dependent needs earned income entered.", f"{_P} a filer claimed as a dependent needs earned income entered.")
     exemptions = count(_P, "line 12 exemptions", personal_exemptions)
     boxes = count(_P, "line 12 age and blind boxes", age_blind_boxes, 4)
     n = lambda label, v: nonneg(_P, "line " + label, v)
@@ -77,9 +78,9 @@ def compute_763(*, filing_status_code, federal_agi, all_source_income, virginia_
     l["4"], l["5"] = n("4", age_deduction), n("5", social_security_subtraction)
     if birth_date is not None:
         if l["4"]:
-            raise ValueError(f"{_P} line 4: enter birth dates or the amount, not both.")
+            raise refuse('State VA Form763', '4', f"{_P} line 4: enter birth dates or the amount, not both.", f"{_P} line 4: enter birth dates or the amount, not both.")
         if filing_status == 4 and combined_federal_agi is None:
-            raise ValueError(f"{_P} line 4 on a separate return needs the AGI of both spouses.")
+            raise refuse('State VA Form763', '4', f"{_P} line 4 on a separate return needs the AGI of both spouses.", f"{_P} line 4 on a separate return needs the AGI of both spouses.")
         ages = age_deduction_worksheet(
             filing_status={1: 1, 2: 2, 3: 3, 4: 3}[filing_status], birth_date=birthday(_P, birth_date),
             federal_agi=combined_federal_agi if filing_status == 4 else federal_agi,
@@ -106,7 +107,7 @@ def compute_763(*, filing_status_code, federal_agi, all_source_income, virginia_
     allocation = {}
     everything, virginia = (_column(v, c, allocation) for v, c in ((all_source_income, "a"), (virginia_source_income, "b")))
     if everything <= 0:
-        raise ValueError(f"{_P} allocation table Column A total must be more than zero.")
+        raise refuse('State VA Form763', 'n/a', f"{_P} allocation table Column A total must be more than zero.", f"{_P} allocation table Column A total must be more than zero.")
     allocation.update({"14a": everything, "14b": virginia})
     percent = (virginia / everything * 100).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
     l["16"] = min(Decimal("100.0"), max(Decimal("0.0"), percent))
@@ -115,7 +116,7 @@ def compute_763(*, filing_status_code, federal_agi, all_source_income, virginia_
     l["18"] = ZERO if l["9"] < (23900 if filing_status == 2 else 11950) else tax_rate_schedule(l["17"])
     l["19a"], l["19b"] = n("19a", withholding), n("19b", spouse_withholding)
     if l["19b"] and filing_status != 2:
-        raise ValueError(f"{_P} line 19b is allowed only for filing status 2 (joint).")
+        raise refuse('State VA Form763', '19b', f"{_P} line 19b is allowed only for filing status 2 (joint).", f"{_P} line 19b is allowed only for filing status 2 (joint).")
     for line, value in (("20", estimated_payments), ("21", prior_year_overpayment), ("22", extension_payments),
                         ("23", low_income_or_eic_credit), ("24", other_state_credit), ("25", schedule_cr_credit),
                         ("29", credit_next_year), ("30", commonwealth_savers), ("31", other_contributions),
@@ -124,12 +125,12 @@ def compute_763(*, filing_status_code, federal_agi, all_source_income, virginia_
     osc = {}
     if other_states:
         if l["24"]:
-            raise ValueError(f"{_P} line 24: enter the states (Schedule OSC) or the amount, not both.")
+            raise refuse('State VA Form763', '24', f"{_P} line 24: enter the states (Schedule OSC) or the amount, not both.", f"{_P} line 24: enter the states (Schedule OSC) or the amount, not both.")
         osc = schedule_osc(_P, "763", other_states, l["17"], l["18"])
         l["24"] = osc["21"]
     if family_income is not None or n("federal EIC", federal_eic):
         if l["23"]:
-            raise ValueError(f"{_P} line 23: enter the Schedule 763 ADJ amounts or the credit, not both.")
+            raise refuse('State VA Form763', '23', f"{_P} line 23: enter the Schedule 763 ADJ amounts or the credit, not both.", f"{_P} line 23: enter the Schedule 763 ADJ amounts or the credit, not both.")
         l["23"] = family_credit(_P, "763", adj, family_income=family_income, family_size=family_size, exemptions=exemptions,
                                 federal_eic=federal_eic, tax=l["18"] - l["24"], disqualified=bool(l["4"] or boxes or dependent_filer))
     if l["32"]:
@@ -137,7 +138,7 @@ def compute_763(*, filing_status_code, federal_agi, all_source_income, virginia_
     l["26"] = sum((l[k] for k in ("19a", "19b", "20", "21", "22", "23", "24", "25")), ZERO)
     l["27"], l["28"] = max(ZERO, l["18"] - l["26"]), max(ZERO, l["26"] - l["18"])
     if l["29"] + l["30"] + l["31"] > l["28"]:
-        raise ValueError(f"{_P} lines 29-31 cannot exceed the line 28 overpayment.")
+        raise refuse('State VA Form763', '29', f"{_P} lines 29-31 cannot exceed the line 28 overpayment.", f"{_P} lines 29-31 cannot exceed the line 28 overpayment.")
     l["34"] = l["29"] + l["30"] + l["31"] + l["32"] + l["33"]
     net = l["28"] - l["27"] - l["34"]
     l["36"], l["35"] = max(ZERO, net), max(ZERO, -net)

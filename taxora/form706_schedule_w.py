@@ -12,6 +12,7 @@ includible amount) and Schedule O character of institution.
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 LETTERS = tuple("ABCDEFGHIJKLM") + ("O",)
@@ -21,25 +22,25 @@ def schedule_w_total(*, schedule, rows, reviewed):
     """rows: [{"value": amount} or {"value": amount, "alt": amount}]. Returns (date-of-death total,
     alternate total or None)."""
     if reviewed is not True:
-        raise ValueError("Schedule W requires an explicitly reviewed input set.")
+        raise refuse('Form 706', 'n/a', "Schedule W requires an explicitly reviewed input set.", "Schedule W requires an explicitly reviewed input set.")
     if schedule not in LETTERS:
-        raise ValueError("Schedule W continues schedule A-M or O only.")
+        raise refuse('Form 706', 'n/a', "Schedule W continues schedule A-M or O only.", "Schedule W continues schedule A-M or O only.")
     if not rows:
-        raise ValueError("Schedule W needs at least one row; enter 0 rows are not allowed.")
+        raise refuse('Form 706', 'n/a', "Schedule W needs at least one row; enter 0 rows are not allowed.", "Schedule W needs at least one row; enter 0 rows are not allowed.")
     with_alt = ["alt" in r for r in rows]
     if any(with_alt) and not all(with_alt):
-        raise ValueError("Schedule W: alternate values must be on every row or on none.")
+        raise refuse('Form 706', 'n/a', "Schedule W: alternate values must be on every row or on none.", "Schedule W: alternate values must be on every row or on none.")
     total, alt = ZERO, ZERO
     for r in rows:
         v = r["value"]
         m = money(v if isinstance(v, str) else str(v))
         if m < 0:
-            raise ValueError("Schedule W amounts cannot be negative.")
+            raise refuse('Form 706', 'n/a', "Schedule W amounts cannot be negative.", "Schedule W amounts cannot be negative.")
         total += m
         if all(with_alt):
             a = r["alt"]
             am = money(a if isinstance(a, str) else str(a))
             if am < 0:
-                raise ValueError("Schedule W amounts cannot be negative.")
+                raise refuse('Form 706', 'n/a', "Schedule W amounts cannot be negative.", "Schedule W amounts cannot be negative.")
             alt += am
     return total, (alt if all(with_alt) else None)

@@ -15,6 +15,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from taxora._state_lines import ZERO, count, detail, form_lines, nonneg, whole
 from taxora.entry_state_tables import Box, rows
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 POVERTY_FIRST, POVERTY_EACH = 15650, 5500
 CLAIMS = rows(Box("state", "Line 6: other state", "text", True), Box("income", "Line 3: income taxed by it", "text", True),
@@ -43,12 +44,12 @@ def family_credit(prefix, form, out, *, family_income, family_size, exemptions, 
     if family_income is None and not eic:
         return ZERO
     if disqualified:
-        raise ValueError(f"{prefix} line 23 cannot be claimed with an age deduction, an age 65 or blind exemption, or as a dependent.")
+        raise refuse('State VA Schedules', '23', f"{prefix} line 23 cannot be claimed with an age deduction, an age 65 or blind exemption, or as a dependent.", f"{prefix} line 23 cannot be claimed with an age deduction, an age 65 or blind exemption, or as a dependent.")
     out["13"] = ZERO
     if family_income is not None:
         size = count(prefix, "family size", family_size)
         if size < 1:
-            raise ValueError(f"{prefix} the low-income credit needs the number of people in the family.")
+            raise refuse('State VA Schedules', 'n/a', f"{prefix} the low-income credit needs the number of people in the family.", f"{prefix} the low-income credit needs the number of people in the family.")
         out["10"], out["11"] = whole(Decimal(str(family_income))), Decimal(size)
         if out["10"] <= POVERTY_FIRST + POVERTY_EACH * (size - 1):
             out["12"] = Decimal(exemptions)
@@ -68,14 +69,14 @@ def other_state_credit(prefix, form, claims, virginia_income, virginia_tax):
     """Schedule OSC lines 1-21. Returns its lines; line 21 is the credit."""
     require_state_package("VA")
     if len(claims) > 2:
-        raise ValueError(f"{prefix} Schedule OSC takes two states; more need another schedule.")
+        raise refuse('State VA Schedules', 'n/a', f"{prefix} Schedule OSC takes two states; more need another schedule.", f"{prefix} Schedule OSC takes two states; more need another schedule.")
     l = {"21": ZERO}
     for start, claim in zip((0, 10), claims):
         state = str(claim.get("state", "")).strip().upper()
         if len(state) != 2 or not state.isalpha():
-            raise ValueError(f"{prefix} Schedule OSC line 6 needs the two-letter state code.")
+            raise refuse('State VA Schedules', '6', f"{prefix} Schedule OSC line 6 needs the two-letter state code.", f"{prefix} Schedule OSC line 6 needs the two-letter state code.")
         if form == "763" and state not in ("AZ", "CA", "DC", "OR"):
-            raise ValueError(f"{prefix} a nonresident may claim the credit only for AZ, CA, DC or OR.")
+            raise refuse('State VA Schedules', 'n/a', f"{prefix} a nonresident may claim the credit only for AZ, CA, DC or OR.", f"{prefix} a nonresident may claim the credit only for AZ, CA, DC or OR.")
         k = lambda i: str(start + i)
         given = lambda name, default: default if not str(claim.get(name) or "").strip() else nonneg(prefix, "OSC", claim[name])
         l[k(1)], l[k(2)] = (Decimal(count(prefix, "OSC code", claim.get(n) or "1", 6)) for n in ("status", "person"))
@@ -83,7 +84,7 @@ def other_state_credit(prefix, form, claims, virginia_income, virginia_tax):
         l[k(4)], l[k(7)] = given("virginia_income", virginia_income), given("virginia_tax", virginia_tax)
         top, bottom = (l[k(4)], l[k(3)]) if form == "763" else (l[k(3)], l[k(4)])
         if top <= 0 or bottom <= 0:
-            raise ValueError(f"{prefix} Schedule OSC needs income taxed by both states.")
+            raise refuse('State VA Schedules', 'n/a', f"{prefix} Schedule OSC needs income taxed by both states.", f"{prefix} Schedule OSC needs income taxed by both states.")
         share = (top / bottom * 100).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
         l[k(8)] = min(Decimal("100.0"), max(Decimal("0.1"), share))
         l[k(8) + "-digits"] = l[k(8)] * 10                   # the form preprints the point
@@ -103,4 +104,4 @@ def birthday(prefix, value):
             return datetime.strptime(value.strip(), style).date()
         except ValueError:
             pass
-    raise ValueError(f"{prefix} dates are typed as MM/DD/YYYY.")
+    raise refuse('State VA Schedules', 'n/a', f"{prefix} dates are typed as MM/DD/YYYY.", f"{prefix} dates are typed as MM/DD/YYYY.")

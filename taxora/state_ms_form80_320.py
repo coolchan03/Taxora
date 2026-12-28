@@ -1,4 +1,4 @@
-"""Mississippi 2025 Form 80-320, Individual Income Tax Interest and Penalty Worksheet (resident line set).
+"""Mississippi 2025 Form 80-320, Individual Income Tax Interest and Penalty Worksheet for Forms 80-105 and 80-205.
 
 Source (pinned in data/ms-2025-sources-sha256.json, file 80320258.pdf, Form 80-320-25-8-1-000, Rev. 09/25):
   SHA-256 9c2c621d0a9f8927f0fd71d954a12998f6420af1e1b0f49e3e308d2bdf9ddc78. The worksheet and its
@@ -41,14 +41,13 @@ Refused (fail closed), each with an explicit message:
   * The farming or fishing exception (gross income two-thirds from farming or fishing).
   * The "filing requirements met after due date" exception (its computation is not built).
   * Line 3 equal to zero with line 1 above $200 (the instructions switch line 4 to line 2 only when no estimated
-    payments were made, which this worksheet cannot confirm from the inputs).
+    payments were made, which requires explicit confirmation).
   * Negative money amounts, non-integer or negative month counts, and line 4 that does not split into whole
     cents.
   * Any money field that is missing.
 
-Not built and not entered: the Form 80-108 Schedule N computation itself, the Form 80-105 and 80-205 lines these
-amounts come from (entered by the preparer), and the overpayment transfer to Form 80-105 line 30 when line 11
-is negative (refused by design: line 11 is never negative here).
+Form 80-108 Schedule N line 2 remains reviewed input. The resident and nonresident
+entry engines now supply current liability and balance and route the charges during settlement.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -109,13 +108,15 @@ def _capped_monthly(base, monthly_rate, months):
 
 def compute_80_320(*, liability_2025, liability_2024, installments, balance_due,
                    late_filing_months, late_payment_months, unqualified_home_withdrawal=None,
-                   farming_or_fishing_exception=False, filed_after_due_exception=False):
-    """Compute Form 80-320 lines 1-19 for the resident (Form 80-105) line set.
+                   farming_or_fishing_exception=False, filed_after_due_exception=False, no_estimates_paid=None):
+    """Compute Form 80-320 lines 1-19 using the supplied net tax and balance.
 
     installments: mapping of columns "A".."D" to {"withheld_or_paid": money, "months": int}.
     Column A's withheld_or_paid is withholding plus any prior-year overpayment credited, as the form says.
     """
     require_state_package("MS")
+    if no_estimates_paid is not None and type(no_estimates_paid) is not bool:
+        raise MississippiForm80320Error("Confirm whether no 2025 estimate payments were made.")
     if farming_or_fishing_exception:
         raise MississippiForm80320Error("Form 80-320 farming or fishing exception is not built; refused.")
     if filed_after_due_exception:
@@ -141,11 +142,12 @@ def compute_80_320(*, liability_2025, liability_2024, installments, balance_due,
     else:
         threshold_note = ""
         line2 = _round_cent(line1 * EIGHTY_PERCENT)
-        if line3 == ZERO:
-            raise MississippiForm80320Error(
-                "Form 80-320 line 3 is zero with line 1 above $200; the no-estimated-payments rule for line 4 "
-                "cannot be confirmed from these inputs. Refused.")
         line4 = min(line2, line3)
+        if line3 == ZERO:
+            if no_estimates_paid is None:
+                raise MississippiForm80320Error("Form 80-320 line 3 is zero. Confirm the no-estimated-payments rule.")
+            if no_estimates_paid and line2 > TWO_HUNDRED:
+                line4 = line2
         quarter_raw = line4 / Decimal(4)
         if quarter_raw != quarter_raw.quantize(CENT):
             raise MississippiForm80320Error(
@@ -159,6 +161,8 @@ def compute_80_320(*, liability_2025, liability_2024, installments, balance_due,
             if not isinstance(entry, dict) or set(entry) != {"withheld_or_paid", "months"}:
                 raise MississippiForm80320Error(f"Form 80-320 column {col} must provide withheld_or_paid and months.")
             paid = _cents(entry["withheld_or_paid"], f"column {col} line 6")
+            if no_estimates_paid and col != "A" and paid:
+                raise MississippiForm80320Error("Column payment conflicts with no estimated payments.")
             months = _months(entry["months"], f"column {col} months")
             line8 = quarter - paid + line7
             rate = UNDERESTIMATE_MONTHLY * months
@@ -174,11 +178,11 @@ def compute_80_320(*, liability_2025, liability_2024, installments, balance_due,
         line14 = ZERO
     else:
         pct = min(LATE_FILING_MONTHLY * late_filing_months, PENALTY_CAP)
-        if balance * pct < MINIMUM_LATE_FILING:
+        if balance * PENALTY_CAP < MINIMUM_LATE_FILING:
             raise MississippiForm80320Error(
                 "Form 80-320 line 14: the $100 minimum and the 25% cap conflict for this balance (a balance under "
                 "$400 with late months). The instructions do not settle which applies; refused for reviewer decision.")
-        line14 = _round_cent(balance * pct)
+        line14 = max(MINIMUM_LATE_FILING, _round_cent(balance * pct))
 
     line16 = ZERO if balance <= ZERO else _round_cent(balance * LATE_PAYMENT_MONTHLY * late_payment_months)
     line17 = _capped_monthly(balance, LATE_PAYMENT_MONTHLY, late_payment_months)

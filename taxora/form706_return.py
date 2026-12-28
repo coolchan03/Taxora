@@ -38,6 +38,7 @@ from taxora.form706_schedule_u import schedule_u as schedule_u_calc
 from taxora.form706_schedules import schedule_j, schedule_k, schedule_l, schedule_o
 from taxora.form706_tax import BASIC_EXCLUSION_2025, estate_tax
 from taxora.money import CENT, money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 FORM = "Form 706"
@@ -50,19 +51,19 @@ DEDUCTION_KEYS = ("j", "k", "l", "o")
 
 def _amount(label, value):
     if value is None:
-        raise ValueError(f"Missing Form 706 {label}; enter 0 if none.")
+        raise refuse(FORM, 'n/a', f"Missing Form 706 {label}; enter 0 if none.", f"Missing Form 706 {label}; enter 0 if none.")
     amount = money(value if isinstance(value, str) else str(value))
     if amount < 0:
-        raise ValueError(f"Form 706 {label} can't be negative.")
+        raise refuse(FORM, 'n/a', f"Form 706 {label} can't be negative.", f"Form 706 {label} can't be negative.")
     return amount
 
 
 def _need(mapping, keys, label):
     if type(mapping) is not dict:
-        raise ValueError(f"Form 706 {label} must be a dictionary.")
+        raise refuse(FORM, 'n/a', f"Form 706 {label} must be a dictionary.", f"Form 706 {label} must be a dictionary.")
     missing = [k for k in keys if k not in mapping]
     if missing:
-        raise ValueError(f"Form 706 {label} is missing: {', '.join(missing)}.")
+        raise refuse(FORM, 'n/a', f"Form 706 {label} is missing: {', '.join(missing)}.", f"Form 706 {label} is missing: {', '.join(missing)}.")
 
 
 def build_form706(*, gross_estate, deductions, part5_items, part2, reviewed,
@@ -76,16 +77,16 @@ def build_form706(*, gross_estate, deductions, part5_items, part2, reviewed,
     ``part5_items``: required item10, item18 and item23 entries.
     """
     if type(tax_year) is not int or tax_year != 2025:
-        raise ValueError("Form 706 return assembly is built for tax year 2025 only.")
+        raise refuse(FORM, 'n/a', "Form 706 return assembly is built for tax year 2025 only.", "Form 706 return assembly is built for tax year 2025 only.")
     if reviewed is not True:
-        raise ValueError("Form 706 return assembly requires an explicitly reviewed input set.")
+        raise refuse(FORM, 'n/a', "Form 706 return assembly requires an explicitly reviewed input set.", "Form 706 return assembly requires an explicitly reviewed input set.")
     _need(gross_estate, ("elected", "items"), "gross estate")
     _need(deductions, DEDUCTION_KEYS, "deductions")
     _need(part5_items, PART5_KEYS, "Part V entries")
     _need(part2, PART2_KEYS, "Part II entries")
     exclusions = {} if exclusions is None else exclusions
     if type(exclusions) is not dict:
-        raise ValueError("Form 706 exclusions must be a dictionary.")
+        raise refuse(FORM, 'n/a', "Form 706 exclusions must be a dictionary.", "Form 706 exclusions must be a dictionary.")
 
     gross = schedules(reviewed=True, **gross_estate)
     j = schedule_j(**deductions["j"])

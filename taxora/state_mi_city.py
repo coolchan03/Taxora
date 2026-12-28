@@ -17,6 +17,7 @@ from decimal import Decimal, InvalidOperation
 from taxora._state_lines import Sheet, ZERO, count, form_lines, nonneg, ratio, whole
 from taxora.entry_state_tables import grid
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 RESIDENT_RATE, NONRESIDENT_RATE, EXEMPTION = Decimal("0.015"), Decimal("0.0075"), Decimal(600)
 _INCOME = (("1", "Wages"), ("2", "Taxable interest"), ("3", "Ordinary dividends"), ("4", "Business income or loss"), ("5", "Capital gain or loss"),
@@ -45,9 +46,9 @@ OTHER_CITY = "UNVERIFIED: the rates and the exemption were entered by the prepar
 
 def _check(p, reviewed, s, capital="5a"):
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State MI City', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     if s(capital) < -3000:
-        raise ValueError(f"{p} line 5: a capital loss is limited to $3,000.")
+        raise refuse('State MI City', '5', f"{p} line 5: a capital loss is limited to $3,000.", f"{p} line 5: a capital loss is limited to $3,000.")
 
 
 def _full_year(p, rate, exemption, income, other_income, deductions, exemptions, payments, resident, reviewed):
@@ -76,16 +77,16 @@ def _full_year(p, rate, exemption, income, other_income, deductions, exemptions,
 def _finish(p, s, payments, resident):
     s.typed(payments, "19a 19b 19c 20a 20b 23a 23b 24", label="payment line")
     if s("19c") and not resident:
-        raise ValueError(f"{p} line 19c: only residents have a credit for tax paid to another city.")
+        raise refuse('State MI City', '19c', f"{p} line 19c: only residents have a credit for tax paid to another city.", f"{p} line 19c: only residents have a credit for tax paid to another city.")
     if s("19c") > s["18b"]:
-        raise ValueError(f"{p} line 19c cannot be more than the tax on line 18b.")
+        raise refuse('State MI City', '19c', f"{p} line 19c cannot be more than the tax on line 18b.", f"{p} line 19c cannot be more than the tax on line 18b.")
     s.total("19d", "19a 19b 19c")
     s.total("20c", "20a 20b")
     s.total("21", "18b 20c -19d", least=0)
     s.total("22", "19d -18b -20c", least=0)
     s.total("23d", "23a 23b")
     if s["23d"] + s("24") > s["22"]:
-        raise ValueError(f"{p}: donations and the credit to 2026 cannot be more than the overpayment.")
+        raise refuse('State MI City', 'n/a', f"{p}: donations and the credit to 2026 cannot be more than the overpayment.", f"{p}: donations and the credit to 2026 cannot be more than the overpayment.")
     s.total("25", "22 -23d -24")
     return dict(s)
 
@@ -110,7 +111,7 @@ def compute_gr1040py(*, part_year_income=None, part_year_deductions=None, exempt
         if any(f"{n}{c}" in t for c in "acd"):
             t[f"{n}b"] = t(f"{n}a") - t(f"{n}c") - t(f"{n}d")
             if str(n) not in _LOSSES and t[f"{n}b"] < 0:
-                raise ValueError(f"{p} Schedule TC line {n}: columns C and D cannot be more than the federal amount.")
+                raise refuse('State MI City', 'see message', f"{p} Schedule TC line {n}: columns C and D cannot be more than the federal amount.", f"{p} Schedule TC line {n}: columns C and D cannot be more than the federal amount.")
     for c in "abcd":
         t["12" + c] = sum((t(f"{n}{c}") for n in range(2, 12)), ZERO)
         t["13" + c] = t("1" + c) + t["12" + c]
@@ -119,7 +120,7 @@ def compute_gr1040py(*, part_year_income=None, part_year_deductions=None, exempt
         if any(n + c in t for c in "acd"):
             t[n + "b"] = t(n + "a") - t(n + "c") - t(n + "d")
             if t[n + "b"] < 0:
-                raise ValueError(f"{p} Schedule TC line {n}: columns C and D cannot be more than the federal amount.")
+                raise refuse('State MI City', 'see message', f"{p} Schedule TC line {n}: columns C and D cannot be more than the federal amount.", f"{p} Schedule TC line {n}: columns C and D cannot be more than the federal amount.")
     for c in "cd":
         t["20" + c] = sum((t(f"{n}{c}") for n in range(14, 20)), ZERO)
         t["21" + c] = t["13" + c] - t["20" + c]
@@ -138,7 +139,7 @@ def allocate_city_wages(*, employers=None, reviewed=False):
     require_state_package("MI")
     p = "Grand Rapids wage schedule"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State MI City', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     s = Sheet(p).columns(employers, {n: "123" for n in ("8", "9", "11", "12", "14", "18")})
     for c in "123":
         wages = s("8" + c) + s("9" + c)
@@ -146,14 +147,14 @@ def allocate_city_wages(*, employers=None, reviewed=False):
             continue
         s["13" + c] = s("11" + c) - s("12" + c)
         if s["13" + c] < 0 or s("14" + c) > s["13" + c]:
-            raise ValueError(f"{p}: days worked in the city cannot be more than days worked.")
+            raise refuse('State MI City', 'n/a', f"{p}: days worked in the city cannot be more than days worked.", f"{p}: days worked in the city cannot be more than days worked.")
         s["15" + c] = ratio(s("14" + c), s["13" + c]) * 100 if s("11" + c) else Decimal(100)
         s["16" + c] = whole(wages * s["15" + c] / 100)
         s["17" + c] = wages - s["16" + c]
         s["20" + c] = s["17" + c] + s("18" + c)
         s["21" + c] = wages - s["20" + c]
         if s["21" + c] < 0:
-            raise ValueError(f"{p}: excluded wages cannot be more than the wages.")
+            raise refuse('State MI City', 'n/a', f"{p}: excluded wages cannot be more than the wages.", f"{p}: excluded wages cannot be more than the wages.")
     s["22"] = sum((s("8" + c) + s("9" + c) for c in "123"), ZERO)
     s["23"] = sum((s("20" + c) for c in "123"), ZERO)
     s["24"] = s["22"] - s["23"]
@@ -165,13 +166,13 @@ def compute_mi_other_city(*, residency="resident", resident_rate="", nonresident
     require_state_package("MI")
     p = "Michigan city return"
     if residency not in ENTRY_CHOICES["residency"]:
-        raise ValueError(f"{p}: residency must be resident or nonresident.")
+        raise refuse('State MI City', 'n/a', f"{p}: residency must be resident or nonresident.", f"{p}: residency must be resident or nonresident.")
     try:
         rate = Decimal(str(resident_rate if residency == "resident" else nonresident_rate)) / 100
     except InvalidOperation:
-        raise ValueError(f"{p}: enter the city's {residency} rate as a percent from the city's own form.") from None
+        raise refuse('State MI City', 'n/a', f"{p}: enter the city's {residency} rate as a percent from the city's own form.", f"{p}: enter the city's {residency} rate as a percent from the city's own form.") from None
     if not 0 < rate <= Decimal("0.03"):
-        raise ValueError(f"{p}: the rate must be above 0 and at most 3 percent.")
+        raise refuse('State MI City', 'n/a', f"{p}: the rate must be above 0 and at most 3 percent.", f"{p}: the rate must be above 0 and at most 3 percent.")
     out = _full_year(p, rate, nonneg(p, "exemption amount", exemption_amount), income, other_income, deductions, exemptions, payments,
                      residency == "resident", reviewed)
     return {**out, "verification": OTHER_CITY}

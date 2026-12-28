@@ -28,6 +28,7 @@ from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 from . import backup as backup_archive
 from .storage import ClientStore, StorageError
+from .diagnostics import refuse
 
 MAGIC = b"TXENC\x00\x01\n"
 PASSWORD_MAGIC = b"TXENP\x00\x01\n"
@@ -117,6 +118,28 @@ def _encrypt(payload, key):
     return MAGIC + nonce + AESGCM(key).encrypt(nonce, payload, MAGIC)
 
 
+def seal_bytes(payload, key):
+    """Encrypt arbitrary bytes with a raw 32-byte key, in the client-file container format.
+
+    Used for optional browser recovery copies whose data key is itself wrapped by a password.
+    """
+    return _encrypt(bytes(payload), _key(key))
+
+
+def open_bytes(raw, key):
+    """Decrypt bytes sealed by seal_bytes. Raises EncryptedStorageError on a wrong key or damage."""
+    checked = _key(key)
+    if not isinstance(raw, (bytes, bytearray)) or len(raw) <= len(MAGIC) + NONCE_BYTES \
+            or bytes(raw[:len(MAGIC)]) != MAGIC:
+        raise EncryptedStorageError("not an encrypted Taxora file")
+    raw = bytes(raw)
+    nonce = raw[len(MAGIC):len(MAGIC) + NONCE_BYTES]
+    try:
+        return AESGCM(checked).decrypt(nonce, raw[len(MAGIC) + NONCE_BYTES:], MAGIC)
+    except InvalidTag:
+        raise EncryptedStorageError("wrong key or the encrypted data was tampered with") from None
+
+
 def _password_key(password, salt, log2_n=14, r=8, p=1):
     if not isinstance(password, str) or not password:
         raise EncryptedStorageError("password must be a non-empty string")
@@ -184,7 +207,7 @@ def _write_atomic(path, payload):
 def _new_destination(path):
     destination = Path(path).expanduser().resolve()
     if destination.suffix.lower() != ".taxora":
-        raise ValueError("Client files must use the .taxora extension.")
+        raise refuse('Encrypted Storage', 'n/a', "Client files must use the .taxora extension.", "Client files must use the .taxora extension.")
     if destination.exists():
         raise FileExistsError(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)

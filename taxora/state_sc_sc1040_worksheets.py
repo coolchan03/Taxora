@@ -16,6 +16,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from taxora._state_lines import count
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ZERO = Decimal(0)
 DEPENDENT = Decimal(4930)
@@ -25,7 +26,7 @@ AGE65 = Decimal(15000)
 def _a(label, v):
     m = money(v)
     if m < 0:
-        raise ValueError(f"South Carolina SC1040 {label} cannot be negative.")
+        raise refuse('State SC Sc1040 Worksheets', 'n/a', f"South Carolina SC1040 {label} cannot be negative.", f"South Carolina SC1040 {label} cannot be negative.")
     return m.quantize(Decimal(1), rounding=ROUND_HALF_UP)
 
 
@@ -44,10 +45,10 @@ def retirement_and_age_deductions(*, people, surviving=(), joint=False, reviewed
     """
     require_state_package("SC")
     if not reviewed:
-        raise ValueError("South Carolina SC1040 retirement input must be reviewed.")
+        raise refuse('State SC Sc1040 Worksheets', 'n/a', "South Carolina SC1040 retirement input must be reviewed.", "South Carolina SC1040 retirement input must be reviewed.")
     people = list(people)
     if not 1 <= len(people) <= 2 or (len(people) == 2 and not joint):
-        raise ValueError("South Carolina SC1040 lines p and q take the taxpayer, plus the spouse only on a joint return.")
+        raise refuse('State SC Sc1040 Worksheets', 'n/a', "South Carolina SC1040 lines p and q take the taxpayer, plus the spouse only on a joint return.", "South Carolina SC1040 lines p and q take the taxpayer, plus the spouse only on a joint return.")
     out = {f"p{i}": ZERO for i in range(1, 7)}
     out["q1"] = out["q2"] = ZERO
     for n, p in enumerate(people, 1):
@@ -69,8 +70,8 @@ def retirement_and_age_deductions(*, people, surviving=(), joint=False, reviewed
 def dependent_deductions(*, dependents, dependents_under_6=0, reviewed=False):
     require_state_package("SC")
     if not reviewed:
-        raise ValueError("South Carolina SC1040 dependent input must be reviewed.")
+        raise refuse('State SC Sc1040 Worksheets', 'n/a', "South Carolina SC1040 dependent input must be reviewed.", "South Carolina SC1040 dependent input must be reviewed.")
     dependents, dependents_under_6 = (count("South Carolina SC1040", "number of dependents", n) for n in (dependents, dependents_under_6))
     if dependents_under_6 > dependents:
-        raise ValueError("South Carolina SC1040 line t dependents under 6 cannot exceed all dependents.")
+        raise refuse('State SC Sc1040 Worksheets', 'n/a', "South Carolina SC1040 line t dependents under 6 cannot exceed all dependents.", "South Carolina SC1040 line t dependents under 6 cannot exceed all dependents.")
     return {"t": DEPENDENT * dependents_under_6, "w": DEPENDENT * dependents}

@@ -4,12 +4,13 @@ The data path numbers its lines the 2025 way. The printed 2026 Form 1040 differs
 data "13a" (QBI) prints on 13b; data "13b" (Schedule 1-A total) prints on 13a; data "24" prints on 24a and 24c
 (line 24b, Form 1062, is not computed and stays blank); data "32" prints on 32a, "32b" (Schedule 3-A, UNVERIFIED,
 figured from an IRS draft) on 32b, and the difference on 32c.
-Schedule 2 is renumbered too: only lines 2, 3, 4, 15 and 21 are printed.
+Schedule 2 and Schedule 3 print on their final 2026 layouts: every nonzero leaf and total the data
+path accepts is filled in its 2026 box, and any other nonzero line is refused.
 
 Printed: Form 1040, Schedules 1, 2, 3, 8812, D and SE and Forms 6251, 8863 and 8889 when the result has them, behind a cover page saying it is a review copy, not for filing,
 and naming the forms that are still needed but not printed. Refused: line 27a, 28, 29 or 30 (the 2026 form requires
-Schedule 3-A) when Schedule 3-A was not figured, any Schedule 2 amount outside lines 2 and 4, and any form
-whose pinned PDF or visually checked map is missing (taxora.print_2026).
+Schedule 3-A) when Schedule 3-A was not figured, any Schedule 2/3 amount outside the 2026 lines the data
+path builds, and any form whose pinned PDF or visually checked map is missing (taxora.print_2026).
 """
 from io import BytesIO
 from hashlib import sha256
@@ -18,6 +19,9 @@ from pathlib import Path
 from pypdf import PdfReader, PdfWriter
 
 from taxora import field_map_generated as maps, print_2026
+from taxora.individual_schedules_2_3 import (
+    S2_COMPUTED_2026, S2_LEAVES_2026, S3_COMPUTED_2026, S3_LEAVES_2026,
+)
 from taxora.money import money
 from taxora.pdf_fill import fill_form
 from taxora.print_set import COPIES, PrintSetError, text_page
@@ -72,13 +76,19 @@ def form1040_lines(data, detail):
         _refuse(f"line {', '.join(used)} has an amount, so the 2026 Form 1040 requires Schedule 3-A (line 32b), "
                 "which was not figured (give schedule3a to form1040_from_data).")
     known = set(SAME_LINE) | {"13a", "13b", "24", "32"}
-    extra = sorted(set(data) - known - {"32b"})
+    extra = sorted(set(data) - known - {"32b", "12f"})
     if extra:
         _refuse(f"data line {', '.join(extra)} has no 2026 translation.")
     missing = sorted(known - set(data))
     if missing:
         _refuse(f"data line {', '.join(missing)} is missing from the result.")
     out = {line: _amount(data[line]) for line in SAME_LINE}
+    if "12f" in data:
+        if not 0 <= money(data["12f"]) <= 2000:
+            _refuse("line 12f is outside the statutory range.")
+        if sum(money(data[k]) for k in ("12e","12f","13a","13b")) != money(data["14"]):
+            _refuse("line 14 does not reconcile to deductions.")
+        out["12f"] = _amount(data["12f"])
     out["11b"] = out["11a"]
     if _nonzero(data, "13b"):
         out["13a"] = _amount(data["13b"])
@@ -111,35 +121,28 @@ def _schedule1(result, data):
 
 def _schedule2(result, data):
     lines = result["schedule2"]
-    bad = sorted(k for k in lines if k not in ("2", "3", "4", "7", "13c", "13d", "14", "18", "21") and _nonzero(lines, k))
-    bad += [k for k in ("7", "18") if _nonzero(lines, k)]
+    allowed = set(S2_LEAVES_2026) | set(S2_COMPUTED_2026)
+    bad = sorted(k for k in lines if k not in allowed and _nonzero(lines, k))
     if bad:
         _refuse(f"Schedule 2 amounts on data lines {', '.join(bad)} have no checked 2026 line.")
-    amt, se = money(lines.get("2", "0")), money(lines.get("4", "0"))
-    hsa = [money(lines.get(k, "0")) for k in ("13c", "13d")]
-    other = se + sum(hsa)
-    if amt != money(data["17"]) or other != money(data["23"]):
+    if "3" not in lines or "21" not in lines:
+        _refuse("Schedule 2 result is missing its 2026 total lines 3 and 21.")
+    if money(lines["3"]) != money(data["17"]) or money(lines["21"]) != money(data["23"]):
         _refuse("Schedule 2 does not tie to Form 1040 lines 17 and 23 (check overrides).")
-    out = {}
-    if amt:
-        out["2"] = out["3"] = f"{amt:.2f}"
-    if se:
-        out["4"] = f"{se:.2f}"
-    for key, value in zip(("13c", "13d"), hsa):
-        if value:
-            out[key] = f"{value:.2f}"
-    if sum(hsa):
-        out["14"] = f"{sum(hsa):.2f}"
-    if other:
-        out["15"] = out["21"] = f"{other:.2f}"
-    return out
+    return {k: _amount(v) for k, v in lines.items() if k in allowed and _nonzero(lines, k)}
 
 
 def _schedule3(result, data):
     lines = result["schedule3"]
+    allowed = set(S3_LEAVES_2026) | set(S3_COMPUTED_2026)
+    bad = sorted(k for k in lines if k not in allowed and _nonzero(lines, k))
+    if bad:
+        _refuse(f"Schedule 3 amounts on data lines {', '.join(bad)} have no checked 2026 line.")
+    if "8" not in lines or "15" not in lines:
+        _refuse("Schedule 3 result is missing its 2026 total lines 8 and 15.")
     if money(lines["8"]) != money(data["20"]) or money(lines["15"]) != money(data["31"]):
         _refuse("Schedule 3 does not tie to Form 1040 lines 20 and 31 (check overrides).")
-    return {k: _amount(v) for k, v in lines.items() if _nonzero(lines, k) or k in ("8", "15")}
+    return {k: _amount(v) for k, v in lines.items() if k in allowed and _nonzero(lines, k)}
 
 
 def _schedule8812(result, data):
@@ -243,6 +246,29 @@ def _form8889(figured):
     return {k: _amount(v) for k, v in figured["lines"].items() if k not in ("1", "17a")}, ()
 
 
+def _loss_page(trace):
+    work = trace["capital_loss_carryover"]
+    values = work["lines"]
+    if (work.get("source_year"), work.get("target_year")) != (2025, 2026):
+        _refuse("Capital loss worksheet years do not match this return.")
+    sd = trace["schedule_d"]["lines"]
+    for row, line in (("8","6"), ("13","14")):
+        if money(values[row]) != -money(sd[line]) or money(values[row]) != money(work["carryover"]["line"+line]):
+            _refuse(f"Carryover worksheet line {row} does not reconcile to Schedule D line {line}.")
+    labels = ("Taxable income before the zero floor", "Prior capital loss deduction",
+              "Combined amount, limited to zero or more", "Loss absorbed by taxable income",
+              "Short-term loss", "Long-term gain", "Absorbed amount plus long-term gain",
+              "Short-term carryover to Schedule D line 6", "Long-term loss", "Short-term gain",
+              "Absorbed amount remaining after short-term loss", "Offsets to long-term loss",
+              "Long-term carryover to Schedule D line 14")
+    body = ["2026 CAPITAL LOSS CARRYOVER - NOT FOR FILING",
+            "Internal review worksheet using draft instructions and 2025 return amounts.",
+            "Check against final instructions before use.", ""]
+    for index, label in enumerate(labels, 1):
+        body.append(f"{index}. {label}    {money(values[str(index)]):,.2f}")
+    return text_page(body)
+
+
 def not_printed(result, data, printed=()):
     """Forms the result relies on that this build does not print."""
     trace, names = result["trace"], []
@@ -266,6 +292,18 @@ def not_printed(result, data, printed=()):
         names.append("Schedule B (Form 1040)")
     if "form8889" in trace and "8889" not in printed:
         names.append("Form 8889")
+    # Supporting forms for Schedule 2/3 lines the data path takes as reviewed leaf amounts.
+    s2, s3 = result["schedule2"], result["schedule3"]
+    for lines, forms in (
+        (s2, ((("5", "18"), "Form 5329"), (("6",), "Form 8960"), (("11", "17b"), "Form 8959"),
+              (("16a",), "Form 4137"), (("16b",), "Form 8919"))),
+        (s3, ((("2",), "Form 2441"), (("4",), "Form 8880"), (("5a",), "Form 5695"),
+              (("6b",), "Form 8801"), (("6c",), "Form 8839"), (("6g",), "Form 8396"),
+              (("6h",), "Form 8859"), (("12",), "Form 4136"))),
+    ):
+        for keys, name in forms:
+            if any(_nonzero(lines, k) for k in keys) and name not in names:
+                names.append(name)
     return names
 
 
@@ -318,8 +356,14 @@ def build(result, template_dir, *, copy="client", detail=None, header=None, form
     missing = not_printed(result, data, {form for form, _ in parts})
     cover = ["2026 REVIEW COPY - NOT FOR FILING",
              "The 2026 Form 1040 instructions are not posted. Check every line before use."]
+    if result.get("draft_qbi_layout"):
+        cover.append("QBI worksheet uses draft 2026 line numbering. Check the final form.")
+    cover.extend(result.get("calculation_blockers", []))
+    if result.get("provisional_2026"):
+        cover.append("PROVISIONAL 2026 - 2025 rules used for: " + ", ".join(result.get("provisional_sources", []))
+                     + ". CHANGE WHEN FINAL 2026 SOURCES POST.")
     if missing:
-        cover.append("Required but NOT printed here; prepare and attach separately:")
+        cover.append("Not printed here. Verify applicability and attach required forms separately.")
         cover += ["  " + name for name in missing]
     writer = PdfWriter()
     writer.add_page(text_page(cover))
@@ -331,6 +375,10 @@ def build(result, template_dir, *, copy="client", detail=None, header=None, form
         writer.append(reader)
         manifest["forms"].append({"form": form, "instance": 1, "first_page": first, "last_page": len(writer.pages),
                                   "template_sha256": sha256(template.read_bytes()).hexdigest()})
+    if "capital_loss_carryover" in result["trace"]:
+        writer.add_page(_loss_page(result["trace"]))
+        manifest["workpapers"] = [{"name":"Capital loss carryover", "page":len(writer.pages),
+                                  "provisional":True}]
     out = BytesIO()
     writer.write(out)
     manifest["pages"] = len(writer.pages)

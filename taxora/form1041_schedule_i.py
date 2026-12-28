@@ -24,6 +24,7 @@ Exact Decimal money; lines 50 and 54 round half up to cents.
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from .diagnostics import refuse
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
@@ -43,12 +44,12 @@ SUBTRACTED_LINES = ("4", "19")  # printed in parentheses: entered as positive am
 
 def _amt(label, value, *, signed=False):
     if value is None:
-        raise ValueError(f"Missing Schedule I (Form 1041) entry: {label}.")
+        raise refuse('Form 1041', 'n/a', f"Missing Schedule I (Form 1041) entry: {label}.", f"Missing Schedule I (Form 1041) entry: {label}.")
     if isinstance(value, Decimal):
         value = str(value)
     amount = money(value)
     if not signed and amount < 0:
-        raise ValueError(f"Schedule I (Form 1041) {label} can't be negative.")
+        raise refuse('Form 1041', 'n/a', f"Schedule I (Form 1041) {label} can't be negative.", f"Schedule I (Form 1041) {label} can't be negative.")
     return amount
 
 
@@ -72,9 +73,9 @@ def part_i(*, line1, adjustments=None, nol_deduction="0.00", atnol_carryover="0.
     adj = dict(adjustments or {})
     extra = set(adj) - set(SIGNED_LINES) - set(SUBTRACTED_LINES) - {"6", "22"}
     if extra:
-        raise ValueError(f"Unknown Schedule I Part I lines: {sorted(extra)}.")
+        raise refuse('Form 1041', 'n/a', f"Unknown Schedule I Part I lines: {sorted(extra)}.", f"Unknown Schedule I Part I lines: {sorted(extra)}.")
     if "6" in adj or "22" in adj:
-        raise ValueError("Give line 6 as nol_deduction and line 22 as atnol_carryover.")
+        raise refuse('Form 1041', '6', "Give line 6 as nol_deduction and line 22 as atnol_carryover.", "Give line 6 as nol_deduction and line 22 as atnol_carryover.")
     out = {"1": _amt("line 1 (Form 1041 line 17)", line1, signed=True)}
     for line in SIGNED_LINES:
         out[line] = _amt(f"line {line}", adj.get(line, "0"), signed=True)
@@ -129,7 +130,7 @@ def part_iv(*, line55, line56, line57, line63, line70, sdtw_line10=None):
                           (("56", line56), ("57", line57), ("63", line63), ("70", line70)))
     if sdtw_line10 is None:
         if l57 != 0:
-            raise ValueError("Line 57 needs the Schedule D Tax Worksheet line 10 (sdtw_line10).")
+            raise refuse('Form 1041', '10', "Line 57 needs the Schedule D Tax Worksheet line 10 (sdtw_line10).", "Line 57 needs the Schedule D Tax Worksheet line 10 (sdtw_line10).")
         l58 = l56
     else:
         l58 = min(l56 + l57, _amt("Schedule D Tax Worksheet line 10", sdtw_line10))
@@ -178,16 +179,17 @@ def schedule_i(*, part_i_result, part_ii_result=None, estate_tax_deduction="0.00
     """
     if esbt:
         if part_ii_result is not None:
-            raise ValueError("ESBT S-portion Schedule I doesn't complete Part II; refused.")
+            raise refuse('Form 1041', 'n/a', "ESBT S-portion Schedule I doesn't complete Part II; refused.", "ESBT S-portion Schedule I doesn't complete Part II; refused.")
         if capital_gain_rates is not None:
-            raise ValueError("ESBT S-portion Part IV (qualified dividends or capital gain) isn't "
+            raise refuse('Form 1041', 'n/a', "ESBT S-portion Part IV (qualified dividends or capital gain) isn't "
+                             "built; refused.", "ESBT S-portion Part IV (qualified dividends or capital gain) isn't "
                              "built; refused.")
         if _amt("line 25 (ESBT estate tax deduction)", estate_tax_deduction) != 0:
-            raise ValueError("ESBT S portion has no estate tax deduction; refused.")
+            raise refuse('Form 1041', 'n/a', "ESBT S portion has no estate tax deduction; refused.", "ESBT S portion has no estate tax deduction; refused.")
         out = {"23": part_i_result["23"], "24": ZERO, "25": ZERO}
     else:
         if part_ii_result is None:
-            raise ValueError("Schedule I (Form 1041) needs Part II (line 42) for a non-ESBT trust.")
+            raise refuse('Form 1041', '42', "Schedule I (Form 1041) needs Part II (line 42) for a non-ESBT trust.", "Schedule I (Form 1041) needs Part II (line 42) for a non-ESBT trust.")
         out = {"23": part_i_result["23"], "24": part_ii_result["42"],
                "25": _amt("line 25 (Form 1041 line 19)", estate_tax_deduction)}
     out["26"] = out["24"] + out["25"]

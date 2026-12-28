@@ -20,6 +20,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from taxora.money import money
 from taxora import state_ut_schedules as _s
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ZERO = Decimal(0)
 # status: (line 17 base phase-out amount, federal standard deduction used by the line 21 worksheet)
@@ -38,7 +39,7 @@ def _w(v):
 def _a(label, v):
     m = _w(money(v))
     if m < 0:
-        raise ValueError(f"Utah TC-40 {label} cannot be negative.")
+        raise refuse('State UT Tc40', 'n/a', f"Utah TC-40 {label} cannot be negative.", f"Utah TC-40 {label} cannot be negative.")
     return m
 
 
@@ -59,19 +60,19 @@ def compute_tc40(*, filing_status, federal_agi, federal_deduction, dependents=0,
                  tc40b=None, previous_refund="0", previous_payment="0", reviewed=False):
     require_state_package("UT")
     if not reviewed:
-        raise ValueError("Utah TC-40 input must be reviewed.")
+        raise refuse('State UT Tc40', 'n/a', "Utah TC-40 input must be reviewed.", "Utah TC-40 input must be reviewed.")
     if residency not in RESIDENCY:
-        raise ValueError("Utah TC-40 residency must be one of " + ", ".join(RESIDENCY) + ".")
+        raise refuse('State UT Tc40', 'n/a', "Utah TC-40 residency must be one of " + ", ".join(RESIDENCY) + ".", "Utah TC-40 residency must be one of " + ", ".join(RESIDENCY) + ".")
     if (residency != "full_year") != bool(tc40b):
-        raise ValueError("Utah TC-40B is for, and needed by, nonresidents and part-year residents.")
+        raise refuse('State UT Tc40', 'n/a', "Utah TC-40B is for, and needed by, nonresidents and part-year residents.", "Utah TC-40B is for, and needed by, nonresidents and part-year residents.")
     if other_states and residency != "full_year":
-        raise ValueError("Utah TC-40S here is for full-year residents; a part-year resident enters code 17.")
+        raise refuse('State UT Tc40', 'n/a', "Utah TC-40S here is for full-year residents; a part-year resident enters code 17.", "Utah TC-40S here is for full-year residents; a part-year resident enters code 17.")
     if filing_status not in STATUSES:
-        raise ValueError("Utah TC-40 filing status must be one of " + ", ".join(STATUSES) + ".")
+        raise refuse('State UT Tc40', 'n/a', "Utah TC-40 filing status must be one of " + ", ".join(STATUSES) + ".", "Utah TC-40 filing status must be one of " + ", ".join(STATUSES) + ".")
     if use_tax is None:
-        raise ValueError("Utah TC-40 line 31 use tax must be entered (enter 0 when none is owed).")
+        raise refuse('State UT Tc40', '31', "Utah TC-40 line 31 use tax must be entered (enter 0 when none is owed).", "Utah TC-40 line 31 use tax must be entered (enter 0 when none is owed).")
     if type(dependents) is not int or dependents < 0:
-        raise ValueError("Utah TC-40 line 2d dependents must be a whole number, zero or more.")
+        raise refuse('State UT Tc40', '2d', "Utah TC-40 line 2d dependents must be a whole number, zero or more.", "Utah TC-40 line 2d dependents must be a whole number, zero or more.")
     base, standard = STATUSES[filing_status]
     if allowed_standard_deduction is not None:
         standard = _a("allowed standard deduction", allowed_standard_deduction)
@@ -81,7 +82,7 @@ def compute_tc40(*, filing_status, federal_agi, federal_deduction, dependents=0,
         """A TC-40 line from its TC-40A codes, or as typed."""
         typed = _a(label, typed)
         if codes and typed:
-            raise ValueError(f"Utah TC-40 {label}: enter the TC-40A codes or the total, not both.")
+            raise refuse('State UT Tc40', 'n/a', f"Utah TC-40 {label}: enter the TC-40A codes or the total, not both.", f"Utah TC-40 {label}: enter the TC-40A codes or the total, not both.")
         a_part.update({prefix + k: v for k, v in codes.items()})
         return sum(codes.values(), ZERO) or typed
 
@@ -95,7 +96,7 @@ def compute_tc40(*, filing_status, federal_agi, federal_deduction, dependents=0,
     l["13"] = l["11"] + l["12"]
     l["14"] = _a("line 14", state_income_tax_deducted)
     if l["14"] > l["13"]:
-        raise ValueError("Utah TC-40 line 14 cannot exceed line 13.")
+        raise refuse('State UT Tc40', '14', "Utah TC-40 line 14 cannot exceed line 13.", "Utah TC-40 line 14 cannot exceed line 13.")
     l["15"] = l["13"] - l["14"]
     l["16"] = _w(l["15"] * Decimal("0.06"))
     l["17"] = Decimal(base)
@@ -114,7 +115,7 @@ def compute_tc40(*, filing_status, federal_agi, federal_deduction, dependents=0,
     out = {}
     if other_states:
         if "17" in part4:
-            raise ValueError("Utah code 17: enter the TC-40S states or the amount, not both.")
+            raise refuse('State UT Tc40', 'n/a', "Utah code 17: enter the TC-40S states or the amount, not both.", "Utah code 17: enter the TC-40S states or the amount, not both.")
         out["tc40s"], part4["17"] = _s.tc40s(other_states, federal_agi=l["4"], tax=l["22"])
     l["24"] = total("line 24", apportionable_credits, part3, "p3_")
     l["25"], share = max(ZERO, l["23"] - l["24"]), Decimal(1)
@@ -136,10 +137,10 @@ def compute_tc40(*, filing_status, federal_agi, federal_deduction, dependents=0,
     l["41"] = l["39"] + l["40"]
     l["42"] = max(ZERO, l["38"] - l["32"])
     if l["40"] and l["42"]:
-        raise ValueError("Utah TC-40 line 40 with a refund is not supported.")
+        raise refuse('State UT Tc40', '40', "Utah TC-40 line 40 with a refund is not supported.", "Utah TC-40 line 40 with a refund is not supported.")
     l["43"] = _a("line 43", refund_subtractions)
     if l["43"] > l["42"]:
-        raise ValueError("Utah TC-40 line 43 cannot exceed the line 42 refund.")
+        raise refuse('State UT Tc40', '43', "Utah TC-40 line 43 cannot exceed the line 42 refund.", "Utah TC-40 line 43 cannot exceed the line 42 refund.")
     if a_part:
         out["tc40a"] = a_part
     l.update(out)

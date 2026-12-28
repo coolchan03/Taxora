@@ -18,6 +18,7 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject
 
 from taxora import entry_states
+from taxora.diagnostics import refuse
 from taxora.release_scope import require_state_package
 
 _MAPS = Path(__file__).resolve().parent.parent / "data" / "state_print_maps"
@@ -77,7 +78,8 @@ def fill_set(key, files, result):
     require_state_package(entry_states.FORMS[key].code)
     wanted = needed(key, result)
     if not wanted:
-        raise ValueError(f"{key}: the result has no amount for any mapped line.")
+        raise refuse(str(key), "Amounts", f"{key}: the result has no amount for any mapped line.",
+                     "Enter the amounts on the state form before printing.")
     pins, blanks = {part["sha256"] for part in wanted}, {}
     for path in files:
         blank = Path(path).read_bytes()
@@ -90,12 +92,15 @@ def fill_set(key, files, result):
             missing.append(part["file"])
             continue
         values = _amounts(part, result)
-        copy = render(blanks[part["sha256"]], part["lines"], values, part.get("grouped", False), part.get("keep"))
+        copy = render(blanks[part["sha256"]], part["lines"], values, part.get("grouped", False), part.get("keep"),
+                      key=str(key))
         writer.append(PdfReader(BytesIO(copy)))
         printed[part.get("title") or part["file"]] = sorted(values)
     if not printed:
-        raise ValueError("None of the pinned official PDFs is in that folder. Needed: "
-                         + "; ".join(f"{part['file']} ({part['url']})" for part in wanted))
+        raise refuse(str(key), "Form library",
+                     "None of the pinned official PDFs is in that folder. Needed: "
+                     + "; ".join(f"{part['file']} ({part['url']})" for part in wanted),
+                     "Put the pinned official PDFs in the form library folder, then print again.")
     out = BytesIO()
     writer.write(out)
     return out.getvalue(), printed, missing
@@ -129,17 +134,23 @@ def fill(key, template, result):
     require_state_package(entry_states.FORMS[key].code)
     data = printable(key)
     if data is None:
-        raise ValueError(f"{key} has no checked print map; copy the amounts onto the official form by hand.")
+        raise refuse(str(key), "Print map",
+                     f"{key} has no checked print map; copy the amounts onto the official form by hand.",
+                     "Copy the amounts onto the official form by hand.")
     blank = Path(template).read_bytes()
     if sha256(blank).hexdigest() != data["sha256"]:
-        raise ValueError(f"That file is not the pinned official PDF ({data['file']}, {data['url']}).")
+        raise refuse(str(key), "Form library",
+                     f"That file is not the pinned official PDF ({data['file']}, {data['url']}).",
+                     f"Use the pinned official PDF {data['file']}.")
     values = _amounts(data, result)
     if not values:
-        raise ValueError(f"{key}: the result has no amount for any mapped line.")
-    return render(blank, data["lines"], values, data.get("grouped", False), data.get("keep")), sorted(values)
+        raise refuse(str(key), "Amounts", f"{key}: the result has no amount for any mapped line.",
+                     "Enter the mapped amounts before printing.")
+    return render(blank, data["lines"], values, data.get("grouped", False), data.get("keep"),
+                  key=str(key)), sorted(values)
 
 
-def render(blank, lines, values, grouped=False, keep=None):
+def render(blank, lines, values, grouped=False, keep=None, key=""):
     """Stamp `values` into the mapped boxes of a static copy of the PDF. A box is [page, x0, y0, x1, y1, cells]: cells is
     0 for plain right-aligned text, a comb cell count, the list of digit centers, or {"digits": n, "whole": [x0, x1]} for a
     decimal whose point is preprinted, {"cents": [centers]} for dollars and cents over digit boxes ("centers" when its digits have their own boxes). `keep` lists the pages to output (a form printed inside a booklet)."""
@@ -153,7 +164,7 @@ def render(blank, lines, values, grouped=False, keep=None):
         NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
         NameObject("/BaseFont"): NameObject("/Helvetica")}))
     for number, page in zip(pages, writer.pages):
-        texts = [_draw(text, lines[line][1:5], lines[line][5], grouped)
+        texts = [_draw(text, lines[line][1:5], lines[line][5], grouped, form=key, line=str(line))
                  for line, text in values.items() if lines[line][0] == number]
         # The copy is static: fillable boxes are removed so nothing stale shows over the stamped text.
         page[NameObject("/Annots")] = ArrayObject(
@@ -171,7 +182,7 @@ def _text(x, y, size, text):
     return f"BT /TxS {size:.1f} Tf {x:.2f} {y:.2f} Td ({text}) Tj ET"
 
 
-def _draw(text, rect, cells=0, grouped=False):
+def _draw(text, rect, cells=0, grouped=False, form="", line=""):
     """Right-aligned Helvetica inside the box. A comb box gets one character per cell; `grouped` leaves the cells
     where the form preprints thousands separators empty."""
     x0, y0, x1, y1 = rect
@@ -182,7 +193,9 @@ def _draw(text, rect, cells=0, grouped=False):
     if isinstance(cells, dict):                            # a decimal whose point is printed on the form
         head, _dot, tail = text.partition(".")
         if len(tail.rstrip("0")) > cells["digits"] or (int(head or 0) and "whole" not in cells):
-            raise ValueError(f"The decimal {text} does not fit its boxes on the form.")
+            raise refuse(form or "State form", line or "Print",
+                         f"The decimal {text} does not fit its boxes on the form.",
+                         "Check the amount; it has too many digits for the printed boxes.")
         tail = tail.ljust(cells["digits"], "0")[:cells["digits"]]
         out = [_text(x - 0.278 * size, y, size, c) for x, c in zip(cells["centers"], tail)] if "centers" in cells else [
             _text(x0 + 2, y, size, tail)]
@@ -192,13 +205,17 @@ def _draw(text, rect, cells=0, grouped=False):
         return " ".join(out)
     if isinstance(cells, list):
         if len(text) > len(cells):
-            raise ValueError(f"The amount {text} does not fit its boxes on the form.")
+            raise refuse(form or "State form", line or "Print",
+                         f"The amount {text} does not fit its boxes on the form.",
+                         "Check the amount; it has too many digits for the printed boxes.")
         return " ".join(_text(x - 0.278 * size, y, size, c) for x, c in zip(cells[len(cells) - len(text):], text))
     if cells:
         if grouped and text.lstrip("-").isdigit():
             text = f"{int(text):,}".replace(",", " ")
         if len(text) > cells:
-            raise ValueError(f"The amount {text.replace(' ', '')} does not fit its boxes on the form.")
+            raise refuse(form or "State form", line or "Print",
+                         f"The amount {text.replace(' ', '')} does not fit its boxes on the form.",
+                         "Check the amount; it has too many digits for the printed boxes.")
         step = (x1 - x0) / cells
         return " ".join(_text(x0 + step * i + (step - 0.556 * size) / 2, y, size, c)
                         for i, c in enumerate(text.rjust(cells)) if c != " ")

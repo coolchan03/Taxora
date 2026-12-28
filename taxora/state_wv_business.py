@@ -9,6 +9,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import at_most, ratio, sheet, total
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 SIX = Decimal("0.000001")
 
@@ -20,9 +21,9 @@ def _add(l, prefix, first, last, column=""):
 def _factor(value, multistate, form):
     factor = Decimal(str(value)).quantize(SIX, rounding="ROUND_HALF_UP")
     if not 0 <= factor <= 1:
-        raise ValueError(f"{form}: the West Virginia factor is a decimal between 0 and 1, such as 0.250000.")
+        raise refuse('State WV Business', 'n/a', f"{form}: the West Virginia factor is a decimal between 0 and 1, such as 0.250000.", f"{form}: the West Virginia factor is a decimal between 0 and 1, such as 0.250000.")
     if not multistate and factor != 1:
-        raise ValueError(f"{form}: the factor from the APT schedule applies only to multistate activity.")
+        raise refuse('State WV Business', 'n/a', f"{form}: the factor from the APT schedule applies only to multistate activity.", f"{form}: the factor from the APT schedule applies only to multistate activity.")
     return factor
 
 
@@ -55,9 +56,9 @@ def compute_cit_120(l, multistate, wv_factor, losses_from_before_2018):
     income, everywhere, inside, loss, reit, credits, net = (l.pop(k) for k in ("1", "o", "w", "l", "r", "k", "n"))
     factor = _factor(wv_factor, multistate, form)
     if multistate and (l["b4"] or l["b20"]):
-        raise ValueError("Form CIT-120 Schedule B lines 4 and 20 are for wholly West Virginia corporations; use Form CIT-120APT Schedule A2.")
+        raise refuse('State WV Business', '4', "Form CIT-120 Schedule B lines 4 and 20 are for wholly West Virginia corporations; use Form CIT-120APT Schedule A2.", "Form CIT-120 Schedule B lines 4 and 20 are for wholly West Virginia corporations; use Form CIT-120APT Schedule A2.")
     if not multistate and (everywhere or inside or net):
-        raise ValueError("Form CIT-120: nonbusiness income is allocated only with multistate activity.")
+        raise refuse('State WV Business', 'n/a', "Form CIT-120: nonbusiness income is allocated only with multistate activity.", "Form CIT-120: nonbusiness income is allocated only with multistate activity.")
     l["b12"] = _add(l, "b", 1, 11)
     l["g8"] = income + l["b12"] - _add(l, "b", 13, 22) + net
     _allowance(l, form)
@@ -112,7 +113,7 @@ def _allocate(l, form):
         l[s + "9c"] = _add(l, s, 1, 8, "c")
     used = [r for r in (1, 2, 3) if l[f"f{r}b"]]
     if len(used) != 1:
-        raise ValueError(f"{form} Schedule B: use one part, with an everywhere amount: sales, motor carrier miles or financial receipts.")
+        raise refuse('State WV Business', 'n/a', f"{form} Schedule B: use one part, with an everywhere amount: sales, motor carrier miles or financial receipts.", f"{form} Schedule B: use one part, with an everywhere amount: sales, motor carrier miles or financial receipts.")
     for r in (1, 2, 3):
         at_most(form, l, f"f{r}a", l[f"f{r}b"], "the everywhere amount")
     l[f"f{used[0]}c"] = ratio(l[f"f{used[0]}a"], l[f"f{used[0]}b"], 6)
@@ -196,12 +197,12 @@ def compute_pte_100(l, multistate, wv_factor):
         l["a13"] = l["a11"] + l["a12"]
     else:
         if l["a8"] or l["a12"]:
-            raise ValueError("Form PTE-100: nonbusiness income is allocated only with multistate activity.")
+            raise refuse('State WV Business', 'n/a', "Form PTE-100: nonbusiness income is allocated only with multistate activity.", "Form PTE-100: nonbusiness income is allocated only with multistate activity.")
         l["a13"] = l["a7"]
     l["10"] = l["a13"]
     l["6"] = l["10"] - l["7a"] - l["8a"] - l["9"]
     if l["6"] * l["10"] < 0:
-        raise ValueError("Form PTE-100 lines 7 to 9 are more than the West Virginia income on Schedule A line 13.")
+        raise refuse('State WV Business', '7', "Form PTE-100 lines 7 to 9 are more than the West Virginia income on Schedule A line 13.", "Form PTE-100 lines 7 to 9 are more than the West Virginia income on Schedule A line 13.")
     l["7b"], l["8b"] = (whole(max(ZERO, l[k]) * Decimal("0.0482")) for k in ("7a", "8a"))
     l["11"] = l["7b"] + l["8b"]
     l["16c"] = l["16a"] + l["16b"]

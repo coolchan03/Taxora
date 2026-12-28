@@ -30,6 +30,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.form6765_research_credit import qre_summary, research_credit
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 CENT = Decimal("0.01")
@@ -47,9 +48,9 @@ def _m(label, v):
     try:
         m = money(format(v, "f") if isinstance(v, Decimal) else v)
     except (ValueError, TypeError) as exc:
-        raise ValueError(f"Form 6765 Section G {label}: {exc}") from None
+        raise refuse('Form 6765', 'n/a', f"Form 6765 Section G {label}: {exc}", f"Form 6765 Section G {label}: {exc}") from None
     if m < 0:
-        raise ValueError(f"Form 6765 Section G {label} cannot be negative.")
+        raise refuse('Form 6765', 'n/a', f"Form 6765 Section G {label} cannot be negative.", f"Form 6765 Section G {label} cannot be negative.")
     return m
 
 
@@ -61,38 +62,40 @@ def _component(i, c):
     tag = f"business component {i}"
     ein = str(c.get("ein", "")).strip()
     if not EIN_RE.fullmatch(ein):
-        raise ValueError(f"Form 6765 Section G {tag}: column 49(a) needs a 9-digit EIN.")
+        raise refuse('Form 6765', 'n/a', f"Form 6765 Section G {tag}: column 49(a) needs a 9-digit EIN.", f"Form 6765 Section G {tag}: column 49(a) needs a 9-digit EIN.")
     ein = ein if "-" in ein else f"{ein[:2]}-{ein[2:]}"
     pba = str(c.get("pba", "")).strip()
     if not pba:
-        raise ValueError(f"Form 6765 Section G {tag}: column 49(b) needs a principal business activity code.")
+        raise refuse('Form 6765', 'n/a', f"Form 6765 Section G {tag}: column 49(b) needs a principal business activity code.", f"Form 6765 Section G {tag}: column 49(b) needs a principal business activity code.")
     name = str(c.get("name", "")).strip()
     if not name or len(name) > 60 or any(ord(ch) < 32 for ch in name):
-        raise ValueError(f"Form 6765 Section G {tag}: column 49(c) needs a name of 1 to 60 printable characters.")
+        raise refuse('Form 6765', 'n/a', f"Form 6765 Section G {tag}: column 49(c) needs a name of 1 to 60 printable characters.", f"Form 6765 Section G {tag}: column 49(c) needs a name of 1 to 60 printable characters.")
     if name.casefold() == AGGREGATE_NAME.casefold():
-        raise ValueError(f"Form 6765 Section G {tag}: that name is reserved for the aggregate row.")
+        raise refuse('Form 6765', 'n/a', f"Form 6765 Section G {tag}: that name is reserved for the aggregate row.", f"Form 6765 Section G {tag}: that name is reserved for the aggregate row.")
     typ = c.get("type")
     if typ not in TYPES:
-        raise ValueError(f"Form 6765 Section G {tag}: column 49(d) must be one of {', '.join(TYPES)}.")
+        raise refuse('Form 6765', 'n/a', f"Form 6765 Section G {tag}: column 49(d) must be one of {', '.join(TYPES)}.", f"Form 6765 Section G {tag}: column 49(d) must be one of {', '.join(TYPES)}.")
     software = c.get("software")
     if software is not None and software not in SOFTWARE:
-        raise ValueError(f"Form 6765 Section G {tag}: column 49(e) must be A, B, C or D.")
+        raise refuse('Form 6765', 'n/a', f"Form 6765 Section G {tag}: column 49(e) must be A, B, C or D.", f"Form 6765 Section G {tag}: column 49(e) must be A, B, C or D.")
     c50 = _m(f"{tag} column 50", c.get("wages_research", "0"))
     c51 = _m(f"{tag} column 51", c.get("wages_supervision", "0"))
     c52 = _m(f"{tag} column 52", c.get("wages_support", "0"))
     c54 = _m(f"{tag} column 54", c.get("supplies", "0"))
     c55 = _m(f"{tag} column 55", c.get("computers", "0"))
     if c55 > 0 and c.get("computers_net_confirmed") is not True:
-        raise ValueError(f"Form 6765 Section G {tag}: column 55 must be reduced by any amount received for the right to "
+        raise refuse('Form 6765', 'n/a', f"Form 6765 Section G {tag}: column 55 must be reduced by any amount received for the right to "
+                         "use substantially identical property; confirm that before entering it.", f"Form 6765 Section G {tag}: column 55 must be reduced by any amount received for the right to "
                          "use substantially identical property; confirm that before entering it.")
     c56 = ZERO
     for k, entry in enumerate(c.get("contract", []) or [], 1):
         if entry.get("basic_research_included"):
-            raise ValueError(f"Form 6765 Section G {tag}: contract payment {k} is also a basic research payment; "
+            raise refuse('Form 6765', 'n/a', f"Form 6765 Section G {tag}: contract payment {k} is also a basic research payment; "
+                             "the netting against the base period is not built.", f"Form 6765 Section G {tag}: contract payment {k} is also a basic research payment; "
                              "the netting against the base period is not built.")
         payee = entry.get("payee")
         if payee not in PAYEE_RATES:
-            raise ValueError(f"Form 6765 Section G {tag}: contract payment {k} needs payee energy, consortium or other.")
+            raise refuse('Form 6765', 'n/a', f"Form 6765 Section G {tag}: contract payment {k} needs payee energy, consortium or other.", f"Form 6765 Section G {tag}: contract payment {k} needs payee energy, consortium or other.")
         amt = _m(f"{tag} contract payment {k}", entry.get("amount", "0"))
         c56 += _r(amt * PAYEE_RATES[payee])
     c53 = c50 + c51 + c52
@@ -113,15 +116,15 @@ def section_g(*, components, basic_research_payments="0", base_period_amount="0"
     keys are the rows 1-15 and the totals rows; rows past 15 are on an attachment sheet and only count in the totals.
     """
     if not reviewed:
-        raise ValueError("Form 6765 Section G input must be reviewed.")
+        raise refuse('Form 6765', 'n/a', "Form 6765 Section G input must be reviewed.", "Form 6765 Section G input must be reviewed.")
     if controlled_group:
-        raise ValueError("Form 6765 Section G for controlled groups needs the instructions' 80%/Top 50 group statement; not built.")
+        raise refuse('Form 6765', 'n/a', "Form 6765 Section G for controlled groups needs the instructions' 80%/Top 50 group statement; not built.", "Form 6765 Section G for controlled groups needs the instructions' 80%/Top 50 group statement; not built.")
     if amended_return:
-        raise ValueError("Form 6765 Section G on an amended return needs column 49(f) and the amended-return rules; not built.")
+        raise refuse('Form 6765', 'n/a', "Form 6765 Section G on an amended return needs column 49(f) and the amended-return rules; not built.", "Form 6765 Section G on an amended return needs column 49(f) and the amended-return rules; not built.")
     if asc730_directive:
-        raise ValueError("Form 6765 Section G ASC 730 directive single entry (line 41 Yes) is not built.")
+        raise refuse('Form 6765', '41', "Form 6765 Section G ASC 730 directive single entry (line 41 Yes) is not built.", "Form 6765 Section G ASC 730 directive single entry (line 41 Yes) is not built.")
     if not components:
-        raise ValueError("Form 6765 Section G needs at least one business component.")
+        raise refuse('Form 6765', 'n/a', "Form 6765 Section G needs at least one business component.", "Form 6765 Section G needs at least one business component.")
     basic = _m("basic research payments", basic_research_payments)
     base = _m("base period amount", base_period_amount)
     line46 = min(basic, base)
@@ -131,12 +134,12 @@ def section_g(*, components, basic_research_payments="0", base_period_amount="0"
     for r in rows:
         key = r["name"].casefold()
         if key in seen:
-            raise ValueError(f"Form 6765 Section G: column 49(c) name {r['name']!r} is used twice; names must be unique.")
+            raise refuse('Form 6765', 'n/a', f"Form 6765 Section G: column 49(c) name {r['name']!r} is used twice; names must be unique.", f"Form 6765 Section G: column 49(c) name {r['name']!r} is used twice; names must be unique.")
         seen.add(key)
     reported = [r for r in rows if r["total"] > 0]
     excluded = [r["name"] for r in rows if r["total"] == 0]
     if not reported:
-        raise ValueError("Form 6765 Section G: no business component has QREs.")
+        raise refuse('Form 6765', 'n/a', "Form 6765 Section G: no business component has QREs.", "Form 6765 Section G: no business component has QREs.")
     line48 = sum((r["total"] for r in reported), ZERO) + line46
     threshold = line48 * THRESHOLD
 
@@ -146,12 +149,13 @@ def section_g(*, components, basic_research_payments="0", base_period_amount="0"
         if cum >= threshold:
             break
         if len(selected) >= MAX_REPORTED:
-            raise ValueError("Form 6765 Section G: 50 business components do not reach 80% of line 48; "
+            raise refuse('Form 6765', '48', "Form 6765 Section G: 50 business components do not reach 80% of line 48; "
+                             "the 80%/Top 50 rule cannot be met.", "Form 6765 Section G: 50 business components do not reach 80% of line 48; "
                              "the 80%/Top 50 rule cannot be met.")
         selected.append(r)
         cum += r["total"]
     if cum < threshold:
-        raise ValueError("Form 6765 Section G: the business components do not reach 80% of line 48.")
+        raise refuse('Form 6765', '48', "Form 6765 Section G: the business components do not reach 80% of line 48.", "Form 6765 Section G: the business components do not reach 80% of line 48.")
     rest = [r for r in ranked if r not in selected]
     out_rows = [dict(r, aggregate=False) for r in selected]
     if rest:
@@ -169,7 +173,7 @@ def section_g(*, components, basic_research_payments="0", base_period_amount="0"
                           computer_rental=_fmt(lines_src["computer_rental"]),
                           contract_research=_fmt(lines_src["contract_research"]), basic_research=_fmt(line46))
     if summary["line48"] != line48:
-        raise ValueError("Form 6765 Section G: the row totals do not agree with line 48.")
+        raise refuse('Form 6765', '48', "Form 6765 Section G: the row totals do not agree with line 48.", "Form 6765 Section G: the row totals do not agree with line 48.")
 
     on_form = out_rows[:ON_FORM_ROWS]
     attachments = out_rows[ON_FORM_ROWS:]
@@ -220,7 +224,7 @@ def credit_with_section_g(*, method, components, basic_research_payments="0", ba
     Section G.
     """
     if "qres" in credit_kwargs:
-        raise ValueError("Form 6765 credit with Section G takes its QREs from Section G, not from qres.")
+        raise refuse('Form 6765', 'n/a', "Form 6765 credit with Section G takes its QREs from Section G, not from qres.", "Form 6765 credit with Section G takes its QREs from Section G, not from qres.")
     sg = section_g(components=components, basic_research_payments=basic_research_payments,
                    base_period_amount=base_period_amount, reviewed=reviewed)
     credit = research_credit(method=method, qres=sg["lines"]["48"], basic_research_payments=basic_research_payments,

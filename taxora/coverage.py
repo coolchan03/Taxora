@@ -25,6 +25,7 @@ from .linked_k1_income import VERSION as LINKED_INCOME_VERSION
 from .linked_k1_tax import VERSION as LINKED_TAX_VERSION
 from .partnership_workpapers import ALLOCATION_VERSION as PARTNERSHIP_ALLOCATION_VERSION, BASIS_VERSION as PARTNERSHIP_BASIS_VERSION
 from ._corporate_nodes.corporate_settlement import VERSION as CORPORATE_SETTLEMENT_VERSION
+from .diagnostics import refuse
 
 FEDERAL_FORMS = ("1040", "1040-NR", "1065", "1120-S", "1120", "1120-H",
                  "1041", "990", "990-EZ", "990-PF", "990-T", "706", "709")
@@ -134,7 +135,7 @@ def coverage(tax_year, jurisdiction, form, *, item_type="form"):
 def registry(through_year=2026):
     validate_year(through_year)
     if through_year > 2100:
-        raise ValueError("Choose a bounded coverage registry horizon, at most 2100.")
+        raise refuse('Coverage', 'n/a', "Choose a bounded coverage registry horizon, at most 2100.", "Choose a bounded coverage registry horizon, at most 2100.")
     entries = []
     for year in range(2010, through_year + 1):
         entries.extend(coverage(year, "US", form) for form in FEDERAL_FORMS)

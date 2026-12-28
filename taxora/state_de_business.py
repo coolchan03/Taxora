@@ -9,6 +9,7 @@ from decimal import ROUND_DOWN, Decimal
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import at_most, sheet, total
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 SIX = Decimal("0.000001")
 
@@ -24,7 +25,7 @@ def _share(top, bottom):
 def _percent(value, form):
     share = Decimal(str(value))
     if not 0 <= share <= 100:
-        raise ValueError(f"{form}: a percentage is between 0 and 100.")
+        raise refuse('State DE Business', 'n/a', f"{form}: a percentage is between 0 and 100.", f"{form}: a percentage is between 0 and 100.")
     return share.quantize(SIX, rounding=ROUND_DOWN)
 
 
@@ -56,11 +57,11 @@ def _factors(pairs, form):
     shares = []
     for inside, everywhere in pairs:
         if inside > everywhere:
-            raise ValueError(f"{form}: a Delaware factor is more than the amount everywhere.")
+            raise refuse('State DE Business', 'n/a', f"{form}: a Delaware factor is more than the amount everywhere.", f"{form}: a Delaware factor is more than the amount everywhere.")
         shares.append(_share(inside, everywhere) if everywhere else None)
     used = [s for s in shares if s is not None]
     if not used:
-        raise ValueError(f"{form}: the apportionment percentage needs property, wages or receipts everywhere.")
+        raise refuse('State DE Business', 'n/a', f"{form}: the apportionment percentage needs property, wages or receipts everywhere.", f"{form}: the apportionment percentage needs property, wages or receipts everywhere.")
     return [s if s is not None else ZERO for s in shares], sum(used), (sum(used) / len(used)).quantize(SIX, rounding=ROUND_DOWN)
 
 
@@ -87,7 +88,7 @@ def compute_cit_tax(l, income_from_other_states):
     l["s10"] = _add(l, "s", 1, 9)
     l["a7"] = _add(l, "a", 1, 6)
     if not 0 <= l["s6"] <= 5000:
-        raise ValueError("Form CIT-TAX Schedule 4A line 6 is limited to $5,000.")
+        raise refuse('State DE Business', '6', "Form CIT-TAX Schedule 4A line 6 is limited to $5,000.", "Form CIT-TAX Schedule 4A line 6 is limited to $5,000.")
     l["2"], l["4"] = l["s10"], l["a7"]
     l["3"] = l["1"] - l["2"]
     l["5"] = l["3"] + l["4"]
@@ -105,7 +106,7 @@ def compute_cit_tax(l, income_from_other_states):
         l["p6b"] = whole((l["p5c"] + l["p5d"]) / 2)
         _wages_and_receipts(l, form)
         if not l["g3b"]:
-            raise ValueError("Form CIT-TAX Schedule 3A needs gross receipts within and without Delaware.")
+            raise refuse('State DE Business', 'n/a', "Form CIT-TAX Schedule 3A needs gross receipts within and without Delaware.", "Form CIT-TAX Schedule 3A needs gross receipts within and without Delaware.")
         l["b1"], l["b2"] = l["g3a"], l["g3b"]
         l["b3"] = _share(l["b1"], l["b2"])
         l["6"], l["10"] = l["n8c"], l["n8a"]
@@ -115,7 +116,7 @@ def compute_cit_tax(l, income_from_other_states):
         l["11"] = l["9"] + l["10"]
     else:
         if any(l[k] for k in l if k[0] in "ngpw"):
-            raise ValueError("Form CIT-TAX Schedules 2 and 3 are only for income from other states; clear them or choose that option.")
+            raise refuse('State DE Business', 'n/a', "Form CIT-TAX Schedules 2 and 3 are only for income from other states; clear them or choose that option.", "Form CIT-TAX Schedules 2 and 3 are only for income from other states; clear them or choose that option.")
         l["11"] = l["5"]
     l["12"] = min(l["5"], l["11"])
     l["13"] = whole(max(ZERO, l["12"]) * Decimal("0.087"))
@@ -174,7 +175,7 @@ def compute_sct_rtn(l, nonresident_stock_percent, income_from_other_states):
         l["d1"], l["d2"], l["d3"], l["d4"], l["d5"], l["d6"] = (l[k] for k in ("p6a", "p6b", "w3a", "w3b", "g3a", "g3b"))
         (l["q1"], l["q2"], l["q3"]), l["d7"], l["d8"] = _factors([(l["d1"], l["d2"]), (l["d3"], l["d4"]), (l["d5"], l["d6"])], form)
     elif any(l[k] for k in l if k[0] in "pwg"):
-        raise ValueError("Form SCT-RTN Schedule 1 is only for income from other states; clear it or choose that option.")
+        raise refuse('State DE Business', 'n/a', "Form SCT-RTN Schedule 1 is only for income from other states; clear it or choose that option.", "Form SCT-RTN Schedule 1 is only for income from other states; clear it or choose that option.")
 
 
 @sheet("DE", "Form SCT-SSR", "; ".join(f"x{i} {w}" for i, w in list(enumerate(("ordinary income",) + _FLOW, 1)) + list(enumerate(_DEDUCT, 12)) +
@@ -185,7 +186,7 @@ def compute_sct_ssr(l, delaware_resident):
     """One shareholder's share. A resident prints in column A and a nonresident in column B; only a nonresident has line 26."""
     require_state_package("DE")
     if delaware_resident and l["x26"]:
-        raise ValueError("Form SCT-SSR line 26 is only for a nonresident shareholder.")
+        raise refuse('State DE Business', '26', "Form SCT-SSR line 26 is only for a nonresident shareholder.", "Form SCT-SSR line 26 is only for a nonresident shareholder.")
     l["x11"] = _add(l, "x", 1, 10)
     l["x17"] = _add(l, "x", 12, 16)
     l["x18"] = l["x11"] - l["x17"]
@@ -221,10 +222,10 @@ def compute_prt_rtn(l, income_from_other_states):
         l["2"] = l["d16"]
     else:
         if any(l[k] for k in l if k[0] in "pwg"):
-            raise ValueError("Form PRT-RTN Schedule 2 is only for income from other states; clear it or choose that option.")
+            raise refuse('State DE Business', 'n/a', "Form PRT-RTN Schedule 2 is only for income from other states; clear it or choose that option.", "Form PRT-RTN Schedule 2 is only for income from other states; clear it or choose that option.")
         for row, _ in _PRT:
             if l[f"b{row}"] not in (ZERO, l[f"a{row}"]):
-                raise ValueError(f"Form PRT-RTN line {row}: both columns are the same when all income is from Delaware.")
+                raise refuse('State DE Business', 'see message', f"Form PRT-RTN line {row}: both columns are the same when all income is from Delaware.", f"Form PRT-RTN line {row}: both columns are the same when all income is from Delaware.")
             l[f"b{row}"] = l[f"a{row}"]
         l["2"] = Decimal(100)
     l["3"] = whole(l["1"] * l["2"] / 100)

@@ -61,7 +61,8 @@ class ClientStore(context: Context) {
             item.put("createdAt", client.createdAt)
             array.put(item)
         }
-        prefs.edit().putString("clients", array.toString()).apply()
+        // commit() so a client saved just before the app is killed (or updated) is on disk.
+        prefs.edit().putString("clients", array.toString()).commit()
     }
 
     fun loadThemeMode(): String = prefs.getString("theme_mode", "system") ?: "system"

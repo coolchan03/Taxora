@@ -19,6 +19,7 @@ from decimal import Decimal
 
 from taxora.form709_annual_exclusion import excluded_by_donee
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 REFUSED_FLAGS = ("spouse", "charitable", "marital", "split", "qtip", "gst")
@@ -31,16 +32,17 @@ def schedule_a_part4(*, gifts, gst_tax_payable="0.00", reviewed):
     the per-donee exclusion table.
     """
     if reviewed is not True:
-        raise ValueError("Form 709 Schedule A requires an explicitly reviewed input set.")
+        raise refuse('Form 709', 'n/a', "Form 709 Schedule A requires an explicitly reviewed input set.", "Form 709 Schedule A requires an explicitly reviewed input set.")
     if not gifts:
-        raise ValueError("Form 709 Schedule A needs at least one gift; enter none only if no "
+        raise refuse('Form 709', 'n/a', "Form 709 Schedule A needs at least one gift; enter none only if no "
+                         "gift was made.", "Form 709 Schedule A needs at least one gift; enter none only if no "
                          "gift was made.")
     for g in gifts:
         for flag in REFUSED_FLAGS:
             if g.get(flag):
-                raise ValueError(f"Form 709 Schedule A '{flag}' gifts are not built; refused.")
+                raise refuse('Form 709', 'n/a', f"Form 709 Schedule A '{flag}' gifts are not built; refused.", f"Form 709 Schedule A '{flag}' gifts are not built; refused.")
     if money(str(gst_tax_payable)) != ZERO:
-        raise ValueError("Form 709 line 10 GST tax needs Schedule D; not built, refused.")
+        raise refuse('Form 709', '10', "Form 709 line 10 GST tax needs Schedule D; not built, refused.", "Form 709 line 10 GST tax needs Schedule D; not built, refused.")
 
     donees = excluded_by_donee(gifts)  # refuses spouse gifts and unstated interest or donee
     line1 = sum((d["total_gifts"] for d in donees.values()), ZERO)

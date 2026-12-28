@@ -11,6 +11,7 @@ from decimal import Decimal
 from taxora._state_corporation_law import CAPTIONS, brackets, factor, finish, label, less_loss, start
 from taxora._state_lines import nonneg, whole
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 RATES = ((0, 0, "0.06"), (10000, 600, "0.07"), (25000, 1650, "0.085"))
 MINIMUMS = ((500000, 100), (1000000, 500), (5000000, 2000), (300000000, 6000))
@@ -25,7 +26,7 @@ def compute_vt_corporate(*, entity="C corporation", federal_taxable_income="0", 
     p = "Vermont corporate income tax"
     s = start(p, reviewed, federal_taxable_income, additions, subtractions)
     if entity not in ENTITIES:
-        raise ValueError(f"{p}: the entity must be one of " + ", ".join(ENTITIES) + ".")
+        raise refuse('State VT Corporate', 'n/a', f"{p}: the entity must be one of " + ", ".join(ENTITIES) + ".", f"{p}: the entity must be one of " + ", ".join(ENTITIES) + ".")
     receipts = s["vermont_gross_receipts"] = nonneg(p, "Vermont gross receipts", vermont_gross_receipts)
     s["sales_factor"] = factor(p, sales_in_state, sales_everywhere)
     s["apportioned_income"] = whole(s["net_income"] * s["sales_factor"])
@@ -35,7 +36,7 @@ def compute_vt_corporate(*, entity="C corporation", federal_taxable_income="0", 
         tax, minimum = Decimal(0), 250
     elif entity == "small farm corporation":
         if receipts >= 100000:
-            raise ValueError(f"{p}: a small farm corporation has less than $100,000 of Vermont gross receipts.")
+            raise refuse('State VT Corporate', 'n/a', f"{p}: a small farm corporation has less than $100,000 of Vermont gross receipts.", f"{p}: a small farm corporation has less than $100,000 of Vermont gross receipts.")
         minimum = 75
     else:
         minimum = next((m for top, m in MINIMUMS if receipts <= top), 100000)

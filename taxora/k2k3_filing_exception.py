@@ -53,9 +53,11 @@ REQUEST = ("partner_id", "request_date", "source_id", "reviewed")
 
 
 def _date(v, label):
+    if type(v) is not str:
+        raise guided("Schedules K-2 and K-3 (Form 1065) domestic filing exception", label,
+            f"{label} must be an ISO date such as 2026-03-15.",
+            "Enter " + label + " as YYYY-MM-DD.")
     try:
-        if type(v) is not str:
-            raise ValueError
         return date.fromisoformat(v)
     except ValueError:
         raise guided("Schedules K-2 and K-3 (Form 1065) domestic filing exception", label,

@@ -20,6 +20,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from taxora._state_lines import ZERO, count, detail, form_lines, gate_inputs, nonneg, status, whole
 from taxora.release_scope import require_state_package
 from taxora.state_nj_nj1040 import STATUSES, pension_exclusion, tax_on_taxable_income
+from .diagnostics import refuse
 
 _P = "New Jersey NJ-1040NR"
 INCOME_LINES = ("15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26")
@@ -55,7 +56,7 @@ def allocate_wages(*, wages, total_days=365, nonworking_days="0", days_outside_n
     l["73"] = Decimal(count(_P, "line 73", days_outside_new_jersey, 366))
     l["74"] = l["72"] - l["73"]
     if l["72"] <= 0 or l["74"] < 0:
-        raise ValueError(f"{_P} Part II days outside New Jersey cannot exceed the days worked.")
+        raise refuse('State NJ 1040Nr', 'n/a', f"{_P} Part II days outside New Jersey cannot exceed the days worked.", f"{_P} Part II days outside New Jersey cannot exceed the days worked.")
     l["75"] = whole(l["69"] * l["74"] / l["72"])
     return l
 
@@ -73,12 +74,12 @@ def compute_1040nr(*, filing_status, income_everywhere, income_new_jersey, month
     for column in (income_everywhere, income_new_jersey):
         unknown = sorted(set(column) - set(INCOME_LINES))
         if unknown:
-            raise ValueError(f"{_P} has no income line {', '.join(unknown)}.")
+            raise refuse('State NJ 1040Nr', 'see message', f"{_P} has no income line {', '.join(unknown)}.", f"{_P} has no income line {', '.join(unknown)}.")
     if any(nonneg(_P, "line " + k, income_new_jersey.get(k, "0")) for k in _NO_COLUMN_B):
-        raise ValueError(f"{_P} lines 22 and 25 have no New Jersey column.")
+        raise refuse('State NJ 1040Nr', '22', f"{_P} lines 22 and 25 have no New Jersey column.", f"{_P} lines 22 and 25 have no New Jersey column.")
     months = count(_P, "months as a nonresident", months_nonresident, 12)
     if not months:
-        raise ValueError(f"{_P} months as a nonresident must be 1 to 12.")
+        raise refuse('State NJ 1040Nr', 'n/a', f"{_P} months as a nonresident must be 1 to 12.", f"{_P} months as a nonresident must be 1 to 12.")
     people = 2 if filing_status == "mfj" else 1
     deps = count(_P, "dependents", dependents)
     l = {}
@@ -88,7 +89,7 @@ def compute_1040nr(*, filing_status, income_everywhere, income_new_jersey, month
     for col in "AB":
         l["27" + col] = sum((l[k + col] for k in INCOME_LINES), ZERO)
     if months < 12 and whole_year_income is None:
-        raise ValueError(f"{_P} part-year return needs income for the whole year.")
+        raise refuse('State NJ 1040Nr', 'n/a', f"{_P} part-year return needs income for the whole year.", f"{_P} part-year return needs income for the whole year.")
     year = l["27A"] if months == 12 else n("whole-year income", whole_year_income)
     l["28a"] = pension_exclusion(filing_status=filing_status, total_income=str(l["27A"]), pension_income=str(l["22A"]),
                                  months=months, whole_year_income=str(year)) if pension_exclusion_eligible else ZERO
@@ -124,7 +125,7 @@ def compute_1040nr(*, filing_status, income_everywhere, income_new_jersey, month
         _P, "61", donations, tuple("61" + c for c in "abcdef"), l)
     l["62"] = l["60"] + l["61"]
     if l["60"] > l["59"] or (not l["58"] and l["62"] > l["59"]):
-        raise ValueError(f"{_P} line 62 cannot exceed the line 59 overpayment.")
+        raise refuse('State NJ 1040Nr', '62', f"{_P} line 62 cannot exceed the line 59 overpayment.", f"{_P} line 62 cannot exceed the line 59 overpayment.")
     l["63"] = l["58"] + l["62"] if l["58"] else ZERO
     l["64"] = ZERO if l["58"] else l["59"] - l["62"]
     return l

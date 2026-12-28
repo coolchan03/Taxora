@@ -27,6 +27,7 @@ import re
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 S1_COLUMNS = ("a", "b", "c", "d", "e", "f")
@@ -37,28 +38,28 @@ SIC = re.compile(r"\d{4}\Z")
 
 def _amt(label, value):
     if value is None:
-        raise ValueError(f"Missing K-3 Part III entry: {label}; enter 0.00 if none.")
+        raise refuse('K2K3 Part3 Sections 1 5', 'n/a', f"Missing K-3 Part III entry: {label}; enter 0.00 if none.", f"Missing K-3 Part III entry: {label}; enter 0.00 if none.")
     amount = money(value if isinstance(value, str) else str(value))
     if amount < ZERO:
-        raise ValueError(f"K-3 Part III {label} can't be negative.")
+        raise refuse('K2K3 Part3 Sections 1 5', 'n/a', f"K-3 Part III {label} can't be negative.", f"K-3 Part III {label} can't be negative.")
     return amount
 
 
 def _rows(label, rows, max_rows):
     if len(rows) > max_rows:
-        raise ValueError(f"K-3 Part III Section 1 {label} allows at most {max_rows} SIC codes.")
+        raise refuse('K2K3 Part3 Sections 1 5', 'n/a', f"K-3 Part III Section 1 {label} allows at most {max_rows} SIC codes.", f"K-3 Part III Section 1 {label} allows at most {max_rows} SIC codes.")
     seen = set()
     out = []
     for r in rows:
         sic = r.get("sic")
         if not isinstance(sic, str) or not SIC.fullmatch(sic):
-            raise ValueError(f"K-3 Part III Section 1 {label}: SIC code must be four digits.")
+            raise refuse('K2K3 Part3 Sections 1 5', 'n/a', f"K-3 Part III Section 1 {label}: SIC code must be four digits.", f"K-3 Part III Section 1 {label}: SIC code must be four digits.")
         if sic in seen:
-            raise ValueError(f"K-3 Part III Section 1 {label}: SIC code {sic} is listed twice.")
+            raise refuse('K2K3 Part3 Sections 1 5', 'n/a', f"K-3 Part III Section 1 {label}: SIC code {sic} is listed twice.", f"K-3 Part III Section 1 {label}: SIC code {sic} is listed twice.")
         seen.add(sic)
         cols = r.get("columns") or {}
         if set(cols) != set(S1_COLUMNS):
-            raise ValueError(f"K-3 Part III Section 1 {label} {sic}: enter columns (a) through (f).")
+            raise refuse('K2K3 Part3 Sections 1 5', 'n/a', f"K-3 Part III Section 1 {label} {sic}: enter columns (a) through (f).", f"K-3 Part III Section 1 {label} {sic}: enter columns (a) through (f).")
         vals = {c: _amt(f"{label} {sic} ({c})", cols[c]) for c in S1_COLUMNS}
         vals[S1_TOTAL_COLUMN] = sum((vals[c] for c in S1_COLUMNS), ZERO)
         out.append({"sic": sic, "columns": vals})
@@ -74,14 +75,15 @@ def _total(rows):
 def section1(*, gross_receipts, rd_us, rd_foreign, part2_line32_total, reviewed):
     """gross_receipts: up to 6 SIC rows (A-F); rd_us, rd_foreign: up to 3 SIC rows each."""
     if reviewed is not True:
-        raise ValueError("K-3 Part III Section 1 requires an explicitly reviewed input set.")
+        raise refuse('K2K3 Part3 Sections 1 5', 'n/a', "K-3 Part III Section 1 requires an explicitly reviewed input set.", "K-3 Part III Section 1 requires an explicitly reviewed input set.")
     l1 = _rows("line 1", gross_receipts, 6)
     a = _rows("line 2A", rd_us, 3)
     b = _rows("line 2B", rd_foreign, 3)
     ta, tb = _total(a), _total(b)
     line2_total = ta[S1_TOTAL_COLUMN] + tb[S1_TOTAL_COLUMN]
     if line2_total != _amt("Part II line 32 total", part2_line32_total):
-        raise ValueError("K-3 Part III Section 1 line 2 (A and B) must add up to the Part II line 32 "
+        raise refuse('K2K3 Part3 Sections 1 5', '2', "K-3 Part III Section 1 line 2 (A and B) must add up to the Part II line 32 "
+                         "total.", "K-3 Part III Section 1 line 2 (A and B) must add up to the Part II line 32 "
                          "total.")
     return {"line1_rows": l1, "line2A_rows": a, "line2B_rows": b,
             "line1_by_column": _total(l1), "line2A_by_column": ta, "line2B_by_column": tb,
@@ -91,14 +93,14 @@ def section1(*, gross_receipts, rd_us, rd_foreign, part2_line32_total, reviewed)
 def section5(*, positive, negative, reserved_3="0", reserved_4="0", reviewed):
     """positive/negative: {column a-g: amount}, the 743(b) adjustments (lines 1 and 2)."""
     if reviewed is not True:
-        raise ValueError("K-3 Part III Section 5 requires an explicitly reviewed input set.")
+        raise refuse('K2K3 Part3 Sections 1 5', 'n/a', "K-3 Part III Section 5 requires an explicitly reviewed input set.", "K-3 Part III Section 5 requires an explicitly reviewed input set.")
     for label, v in (("line 3", reserved_3), ("line 4", reserved_4)):
         if _amt(f"Section 5 reserved {label}", v) != ZERO:
-            raise ValueError(f"K-3 Part III Section 5 {label} is reserved for future use; enter 0.")
+            raise refuse('K2K3 Part3 Sections 1 5', 'n/a', f"K-3 Part III Section 5 {label} is reserved for future use; enter 0.", f"K-3 Part III Section 5 {label} is reserved for future use; enter 0.")
     out = {}
     for name, cols in (("1", positive), ("2", negative)):
         if set(cols) != set(S5_COLUMNS):
-            raise ValueError("K-3 Part III Section 5 needs columns (a) through (g).")
+            raise refuse('K2K3 Part3 Sections 1 5', 'n/a', "K-3 Part III Section 5 needs columns (a) through (g).", "K-3 Part III Section 5 needs columns (a) through (g).")
         vals = {c: _amt(f"Section 5 line {name} ({c})", cols[c]) for c in S5_COLUMNS}
         out[name] = {**vals, "h": sum(vals.values(), ZERO)}
     return out

@@ -42,6 +42,7 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+from .diagnostics import refuse
 
 SCHEMA = "taxora/field-sources-1"
 TAX_YEAR = 2025
@@ -82,18 +83,18 @@ def _load() -> tuple[FieldSource, ...]:
     try:
         raw = json.loads(_DATA_PATH.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        raise ValueError(f"Field source data could not be read: {exc}") from None
+        raise refuse('Field Sources', 'n/a', f"Field source data could not be read: {exc}", f"Field source data could not be read: {exc}") from None
     if not isinstance(raw, dict) or raw.get("schema") != SCHEMA:
-        raise ValueError("Field source data does not use the reviewed schema.")
+        raise refuse('Field Sources', 'n/a', "Field source data does not use the reviewed schema.", "Field source data does not use the reviewed schema.")
     if raw.get("tax_year") != TAX_YEAR:
-        raise ValueError("Field source data is for the wrong tax year.")
+        raise refuse('Field Sources', 'n/a', "Field source data is for the wrong tax year.", "Field source data is for the wrong tax year.")
     entries = raw.get("entries")
     if not isinstance(entries, list):
-        raise ValueError("Field source data needs an entries list.")
+        raise refuse('Field Sources', 'n/a', "Field source data needs an entries list.", "Field source data needs an entries list.")
     out, seen = [], set()
     for item in entries:
         if not isinstance(item, dict):
-            raise ValueError("Field source entries must be objects.")
+            raise refuse('Field Sources', 'n/a', "Field source entries must be objects.", "Field source entries must be objects.")
         form = _norm_form(item.get("form"))
         line = _norm_line(item.get("line"))
         plain = str(item.get("plain_name") or "").strip()
@@ -103,12 +104,12 @@ def _load() -> tuple[FieldSource, ...]:
         note = str(item.get("source_note") or "").strip()
         aliases = item.get("aliases")
         if not form or not line or not plain or not source or not note:
-            raise ValueError(f"Field source entry for {form or '?'} line {line or '?'} is incomplete.")
+            raise refuse('Field Sources', 'see message', f"Field source entry for {form or '?'} line {line or '?'} is incomplete.", f"Field source entry for {form or '?'} line {line or '?'} is incomplete.")
         if (form, line) in seen:
-            raise ValueError(f"Duplicate field source entry for {form} line {line}.")
+            raise refuse('Field Sources', 'see message', f"Duplicate field source entry for {form} line {line}.", f"Duplicate field source entry for {form} line {line}.")
         seen.add((form, line))
         if not isinstance(aliases, list) or any(not isinstance(a, str) for a in aliases):
-            raise ValueError(f"Aliases for {form} line {line} must be a list of strings.")
+            raise refuse('Field Sources', 'see message', f"Aliases for {form} line {line} must be a list of strings.", f"Aliases for {form} line {line} must be a list of strings.")
         out.append(FieldSource(form, line, plain, source, box,
                                tuple(a.strip().lower() for a in aliases if a.strip()), note))
     return tuple(out)

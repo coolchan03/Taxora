@@ -11,6 +11,7 @@ from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import ratio, sheet, total
 from taxora.release_scope import require_state_package
 from taxora.state_fl_f1120_schedules import apportionment_fraction, schedule_iv
+from .diagnostics import refuse
 
 
 def _add(l, prefix, first, last, column=""):
@@ -34,7 +35,7 @@ def compute_schedules_1_2(l, business_outside_florida):
     """a is Schedule I (total to page 1 line 3), b Schedule II (total to page 1 line 5)."""
     require_state_package("FL")
     if business_outside_florida and any(l[f"b{n}"] for n in (3, 4, 5, 6)):
-        raise ValueError("F-1120 Schedule II lines 3 to 6 are zero for a taxpayer doing business outside Florida. Enter the carryovers on Schedule IV.")
+        raise refuse('State FL F1120 Forms', '3', "F-1120 Schedule II lines 3 to 6 are zero for a taxpayer doing business outside Florida. Enter the carryovers on Schedule IV.", "F-1120 Schedule II lines 3 to 6 are zero for a taxpayer doing business outside Florida. Enter the carryovers on Schedule IV.")
     l["b1"] = max(ZERO, _add(l, "c", 1, 3) - l["c4"])
     l["b2"] = max(ZERO, l["c5"] - l["c6"])
     l["a26"] = _add(l, "a", 1, 25)
@@ -63,10 +64,10 @@ def compute_schedules_3_4(l):
     l["h4a"], l["h4b"] = l["h2a"] + l["h3a"], l["h1b"] + l["h3b"]
     if special:
         if len(special) > 1 or any(l[n] for n in ("g8b", "k2b", "h4b")):
-            raise ValueError(f"{form}: use Schedule III-A, or one line of Schedule III-D for insurance or transportation, not both.")
+            raise refuse('State FL F1120 Forms', 'n/a', f"{form}: use Schedule III-A, or one line of Schedule III-D for insurance or transportation, not both.", f"{form}: use Schedule III-A, or one line of Schedule III-D for insurance or transportation, not both.")
         row = f"m{special[0]}"
         if l[row + "a"] > l[row + "b"]:
-            raise ValueError(f"{form}: the Florida amount cannot be more than the amount everywhere.")
+            raise refuse('State FL F1120 Forms', 'n/a', f"{form}: the Florida amount cannot be more than the amount everywhere.", f"{form}: the Florida amount cannot be more than the amount everywhere.")
         fraction = l[row + "c"] = ratio(l[row + "a"], l[row + "b"], 6)
     else:
         l["k1a"], l["k1b"], l["k3a"], l["k3b"] = l["g8a"], l["g8b"], l["h4a"], l["h4b"]
@@ -112,7 +113,7 @@ def compute_f2220(l, interest_rate_percent, full_prior_year):
     form = "Form F-2220"
     rate = Decimal(str(interest_rate_percent or "0")) / 100
     if not 0 <= rate < 1:
-        raise ValueError(f"{form}: the interest rate is a yearly percent, such as 9.")
+        raise refuse('State FL F1120 Forms', 'n/a', f"{form}: the interest rate is a yearly percent, such as 9.", f"{form}: the interest rate is a yearly percent, such as 9.")
     prior, credits = l.pop("8aa"), l.pop("8ba")
     l["2"] = whole(l["1"] * Decimal("0.9"))
     part, paid, short, carry = l["2"] / 4, l["4ba"], ZERO, ZERO
@@ -127,7 +128,7 @@ def compute_f2220(l, interest_rate_percent, full_prior_year):
         short = max(ZERO, short + gap)
         if gap <= 0:
             if l["11" + c]:
-                raise ValueError(f"{form} line 11: installment {n} was paid in full, so no days are entered.")
+                raise refuse('State FL F1120 Forms', '11', f"{form} line 11: installment {n} was paid in full, so no days are entered.", f"{form} line 11: installment {n} was paid in full, so no days are entered.")
             continue
         l["7" + c] = paid
         if full_prior_year:
@@ -137,12 +138,12 @@ def compute_f2220(l, interest_rate_percent, full_prior_year):
             if paid >= l["8c" + c]:
                 continue
         if not l["11" + c]:
-            raise ValueError(f"{form} line 11: enter the days from the due date of installment {n} to its payment or the return due date.")
+            raise refuse('State FL F1120 Forms', '11', f"{form} line 11: enter the days from the due date of installment {n} to its payment or the return due date.", f"{form} line 11: enter the days from the due date of installment {n} to its payment or the return due date.")
         l["9" + c] = gap
         l["12" + c] = whole(gap * Decimal("0.12") * l["11" + c] / 365)
         l["13" + c] = whole(gap * rate * l["11" + c] / 365)
         l["12e"] += l["12" + c]
         l["13e"] += l["13" + c]
     if l["12e"] and not rate:
-        raise ValueError(f"{form} line 13: enter Florida's yearly interest rate from floridarevenue.com/taxes/rates.")
+        raise refuse('State FL F1120 Forms', '13', f"{form} line 13: enter Florida's yearly interest rate from floridarevenue.com/taxes/rates.", f"{form} line 13: enter Florida's yearly interest rate from floridarevenue.com/taxes/rates.")
     l["14"] = l["12e"] + l["13e"]

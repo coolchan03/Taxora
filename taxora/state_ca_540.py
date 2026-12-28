@@ -17,6 +17,7 @@ from decimal import Decimal, ROUND_CEILING
 from taxora import state_ca_schedules as sched
 from taxora._state_lines import ZERO, count, gate_inputs, nonneg, signed, status, whole
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 _P = "California Form 540"
 STATUSES = ("single", "mfj", "mfs", "hoh", "widowed")
@@ -66,7 +67,7 @@ def compute_540(*, filing_status, federal_agi, subtractions="0", additions="0", 
     personal = 2 if joint else 1
     if claimed_dependent:
         if blind or senior or deps:
-            raise ValueError(f"{_P} a claimed dependent cannot take blind, senior or dependent exemptions.")
+            raise refuse('State CA 540', 'n/a', f"{_P} a claimed dependent cannot take blind, senior or dependent exemptions.", f"{_P} a claimed dependent cannot take blind, senior or dependent exemptions.")
         personal = 1 if filing_status == "mfj" and not spouse_claimed_too else 0
     l = {"7": Decimal(153 * personal), "8": Decimal(153 * blind), "9": Decimal(153 * senior),
          "10": Decimal(475 * deps)}
@@ -100,7 +101,7 @@ def compute_540(*, filing_status, federal_agi, subtractions="0", additions="0", 
         block = l.get("schedule_ca", {})
         used = l["18"] != standard or (itemized_schedule is not None and l["18"] == block["D29"])
         if used and itemized_schedule is None:
-            raise ValueError(f"{_P} Schedule P needs the Schedule CA itemized deductions when the return itemizes.")
+            raise refuse('State CA 540', 'n/a', f"{_P} Schedule P needs the Schedule CA itemized deductions when the return itemizes.", f"{_P} Schedule P needs the Schedule CA itemized deductions when the return itemizes.")
         l["schedule_p"] = sched.schedule_p(
             filing_status=filing_status, itemized_used=used, deduction_line_18=l["18"], taxable_before_floor=l["17"] - l["18"],
             itemized_limit=block.get("Dlimit", ZERO), regular_tax_line_31=l["31"], **amt_inputs)
@@ -122,7 +123,7 @@ def compute_540(*, filing_status, federal_agi, subtractions="0", additions="0", 
     limit = 53994 if filing_status in ("single", "mfs") else 107988
     if paid_rent_qualifies and l["17"] <= limit:
         if filing_status == "mfs":
-            raise ValueError(f"{_P} the renter's credit for married filing separately depends on both spouses.")
+            raise refuse('State CA 540', 'n/a', f"{_P} the renter's credit for married filing separately depends on both spouses.", f"{_P} the renter's credit for married filing separately depends on both spouses.")
         l["46"] = Decimal(60 if filing_status == "single" else 120)
     l["47"] = l["40"] + l["43-45"] + l["46"]
     l["48"] = max(ZERO, l["35"] - l["47"])
@@ -140,7 +141,7 @@ def compute_540(*, filing_status, federal_agi, subtractions="0", additions="0", 
     l["97"], l["100"] = max(ZERO, l["95"] - l["64"]), max(ZERO, l["64"] - l["95"])
     l["98"] = n("98", apply_to_estimates)
     if l["98"] > l["97"]:
-        raise ValueError(f"{_P} line 98 cannot exceed line 97.")
+        raise refuse('State CA 540', '98', f"{_P} line 98 cannot exceed line 97.", f"{_P} line 98 cannot exceed line 97.")
     l["99"] = l["97"] - l["98"]
     extra = l["110"] + l["112"] + l["113"]
     net = l["99"] - extra - l["94"] - l["96"] - l["100"]

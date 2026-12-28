@@ -14,6 +14,7 @@ from taxora.entry_state_tables import grid
 from taxora.release_scope import require_state_package
 from taxora.state_hi_n11 import STATUSES, tax as _tax
 from taxora.whole_dollars import ZERO, amount, check_common, signed, whole
+from .diagnostics import refuse
 
 _P = "Hawaii N-15"
 RESIDENCY = ("nonresident", "part_year")
@@ -49,26 +50,26 @@ def compute_n15(*, filing_status, residency, federal_agi, exemptions, income=Non
     require_state_package("HI")
     check_common(_P, reviewed=reviewed, part_year_or_nonresident=False, filing_status=filing_status, statuses=STATUSES)
     if residency not in RESIDENCY:
-        raise ValueError(f"{_P} residency must be nonresident or part_year.")
+        raise refuse('State HI N15', 'n/a', f"{_P} residency must be nonresident or part_year.", f"{_P} residency must be nonresident or part_year.")
     a = lambda label, v: amount(_P, label, v or "0")
     for name, table, allowed in (("income", income, INCOME), ("itemized", itemized, ITEMIZED)):
         unknown = sorted(set(table or {}) - set(allowed))
         if unknown:
-            raise ValueError(f"{_P} {name} has no entry line {unknown[0]}.")
+            raise refuse('State HI N15', 'see message', f"{_P} {name} has no entry line {unknown[0]}.", f"{_P} {name} has no entry line {unknown[0]}.")
     l = {}
     for c in "ab":
         for k in INCOME:
             text = (income or {}).get(k, {}).get(c) or "0"
             l[k + c] = signed(text) if k in _LOSS else a("line " + k, text)
         if l["32" + c] > 8636 * (2 if filing_status == "2" else 1):
-            raise ValueError(f"{_P} line 32 is limited to $8,636 a person.")
+            raise refuse('State HI N15', '32', f"{_P} line 32 is limited to $8,636 a person.", f"{_P} line 32 is limited to $8,636 a person.")
         l["20" + c], l["34" + c] = sum((l[f"{k}{c}"] for k in range(7, 20)), ZERO), sum((l[f"{k}{c}"] for k in range(21, 34)), ZERO)
         l["35" + c] = l["20" + c] - l["34" + c]
     l["36"], l["37"] = signed(federal_agi), ratio(l["35b"], l["35a"])
     if itemized:
         v = {k: a("line " + k, itemized.get(k, {}).get("amount")) for k in ITEMIZED}
         if v["investment"] > v["38c"] or v["gambling"] > v["38f"]:
-            raise ValueError(f"{_P}: investment interest and gambling losses are parts of lines 38c and 38f.")
+            raise refuse('State HI N15', '38c', f"{_P}: investment interest and gambling losses are parts of lines 38c and 38f.", f"{_P}: investment interest and gambling losses are parts of lines 38c and 38f.")
         l.update({k: x for k, x in v.items() if k[0] == "3"})
         l["39"] = deduction = _s.limited_itemized(sum((x for k, x in v.items() if k[0] == "3"), ZERO), v["38a"] + v["investment"] + v["38e"] + v["gambling"], l["35b"], filing_status == "3")
     else:
@@ -84,9 +85,9 @@ def compute_n15(*, filing_status, residency, federal_agi, exemptions, income=Non
         l["44a"] = gain
     l["44"] = main + a("tax from other forms", other_forms_tax)
     if residency == "nonresident" and (renters or child_care or other_state):
-        raise ValueError(f"{_P}: a nonresident cannot take the renters, child care or other-state credit.")
+        raise refuse('State HI N15', 'n/a', f"{_P}: a nonresident cannot take the renters, child care or other-state credit.", f"{_P}: a nonresident cannot take the renters, child care or other-state credit.")
     if claimed_as_dependent and (n311 or renters or child_care):
-        raise ValueError(f"{_P}: a person claimed as a dependent cannot take these credits.")
+        raise refuse('State HI N15', 'n/a', f"{_P}: a person claimed as a dependent cannot take these credits.", f"{_P}: a person claimed as a dependent cannot take these credits.")
     lines, l["50"], l["51"], l["52"], l["53"], out = _s.credits(
         form=_P, n311=n311, renters=renters, child_care=child_care, cr=schedule_cr, other_state=other_state, child_restraint=child_restraint, typed=(ZERO, ZERO),
         filing_status=filing_status, federal_agi=l["36"], agi=l["35a"], taxable=l["43"], special_gain=gain, tax=l["44"], regular=regular)
@@ -101,5 +102,5 @@ def compute_n15(*, filing_status, residency, federal_agi, exemptions, income=Non
     l["62"] = l["59"] - l["61"]
     l["64a"] = l["62"] - l["63"]
     if l["62"] < 0 or l["64a"] < 0:
-        raise ValueError(f"{_P} lines 61 and 63 cannot exceed the line 59 overpayment.")
+        raise refuse('State HI N15', '61', f"{_P} lines 61 and 63 cannot exceed the line 59 overpayment.", f"{_P} lines 61 and 63 cannot exceed the line 59 overpayment.")
     return {**l, **out}

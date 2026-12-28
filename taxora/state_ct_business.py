@@ -19,6 +19,7 @@ from decimal import Decimal
 from taxora._state_lines import Sheet, ZERO, count, form_lines, nonneg, ratio, signed, whole
 from taxora.entry_state_tables import grid, rows
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 INCOME_RATE, CAPITAL_RATE, SURTAX, COMPOSITE_RATE = Decimal("0.075"), Decimal("0.0021"), Decimal("0.10"), Decimal("0.0699")
 CAPITAL_MAXIMUM, MINIMUM, SURTAX_INCOME, CREDIT_SHARE = Decimal(1000000), Decimal(250), Decimal(100000000), Decimal("0.4999")
@@ -68,7 +69,7 @@ def _fraction(prefix, sheet, table, lines):
     sheet.columns(table, dict.fromkeys(lines, "ab"))
     a, b = (sum((v for k, v in sheet.items() if k.startswith(sheet.pre) and k.endswith(c)), ZERO) for c in "ab")
     if a > b or not b:
-        raise ValueError(f"{prefix}: the everywhere total must be entered and cannot be less than the Connecticut total.")
+        raise refuse('State CT Business', 'n/a', f"{prefix}: the everywhere total must be entered and cannot be less than the Connecticut total.", f"{prefix}: the everywhere total must be entered and cannot be less than the Connecticut total.")
     return a, b, ratio(a, b, 6)
 
 
@@ -80,13 +81,13 @@ def compute_ct1120(*, net_income_lines=None, dividends_total=0, dividends_under_
     require_state_package("CT")
     p = "Connecticut Form CT-1120"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State CT Business', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     att, app = Sheet(p + " ATT"), Sheet(p + "A")
     d = Sheet(p + " Schedule D", "d")
     d.typed(net_income_lines, "2 3 4 5 6 7 8 12 13 15 16 17 18 19 20 21 22", "1 9 23")
     total, small = nonneg(p, "dividends", dividends_total), nonneg(p, "dividends", dividends_under_20)
     if small > total:
-        raise ValueError(f"{p}: dividends of corporations less than 20% owned are part of all dividends.")
+        raise refuse('State CT Business', 'n/a', f"{p}: dividends of corporations less than 20% owned are part of all dividends.", f"{p}: dividends of corporations less than 20% owned are part of all dividends.")
     if total:
         att["i1a"], att["i2a"], att["i3a"] = total, small, total - small
         for line, share in (("i2", Decimal("0.70")), ("i3", Decimal(1))):
@@ -98,7 +99,7 @@ def compute_ct1120(*, net_income_lines=None, dividends_total=0, dividends_under_
     if bonus_depreciation:
         for year, row in bonus_depreciation.items():
             if str(year) not in _BONUS_YEARS:
-                raise ValueError(f"{p} ATT Schedule J has no year {year}.")
+                raise refuse('State CT Business', 'n/a', f"{p} ATT Schedule J has no year {year}.", f"{p} ATT Schedule J has no year {year}.")
             line = f"j{_BONUS_YEARS.index(str(year)) + 1}"
             att[line + "a"], att[line + "b"] = (nonneg(p, "Schedule J", row.get(c, 0)) for c in ("federal", "connecticut"))
             att[line + "c"] = att[line + "b"] - att[line + "a"]
@@ -121,7 +122,7 @@ def compute_ct1120(*, net_income_lines=None, dividends_total=0, dividends_under_
             continue
         loss, before = nonneg(p, "loss", row.get("loss", 0)), nonneg(p, "loss", row.get("used", 0))
         if before > loss or (before and year == "2024"):
-            raise ValueError(f"{p}: the {year} loss cannot have been used that much before 2025.")
+            raise refuse('State CT Business', 'n/a', f"{p}: the {year} loss cannot have been used that much before 2025.", f"{p}: the {year} loss cannot have been used that much before 2025.")
         now = min(loss - before, room - used)
         used += now
         att.update({f"h{n}a": loss, f"h{n}b": before, f"h{n}c": loss - before, f"h{n}e": now})
@@ -131,7 +132,7 @@ def compute_ct1120(*, net_income_lines=None, dividends_total=0, dividends_under_
             att[f"h{n}g"] = loss - before - now
             left += loss - before - now
     if {str(k) for k in loss_carryovers or ()} - set(_LOSS_YEARS):
-        raise ValueError(f"{p}: loss years are 2005 to 2024.")
+        raise refuse('State CT Business', 'n/a', f"{p}: loss years are 2005 to 2024.", f"{p}: loss years are 2005 to 2024.")
     if s["a3"] < 0:
         att["h21a"] = att["h21g"] = -s["a3"]
         left += -s["a3"]
@@ -141,7 +142,7 @@ def compute_ct1120(*, net_income_lines=None, dividends_total=0, dividends_under_
     s["a6"] = whole(max(s["a5"], ZERO) * INCOME_RATE)
     if financial_service_company:
         if capital or capital_assets:
-            raise ValueError(f"{p}: a financial service company pays the $250 minimum and does not complete Schedule B.")
+            raise refuse('State CT Business', 'n/a', f"{p}: a financial service company pays the $250 minimum and does not complete Schedule B.", f"{p}: a financial service company pays the $250 minimum and does not complete Schedule B.")
     else:
         e = Sheet(p + " Schedule E", "e").columns(capital, dict.fromkeys("1235", "ab"), losses=("2",))
         e["e4a"], e["e4b"] = (e("1" + c) + e("2" + c) + e("3" + c) for c in "ab")
@@ -157,7 +158,7 @@ def compute_ct1120(*, net_income_lines=None, dividends_total=0, dividends_under_
             s["b3"] = whole(s["b1"] * s["b2"])
         s["b4"] = Decimal(count(p, "months", months, 12))
         if not s["b4"]:
-            raise ValueError(f"{p}: enter the months covered by the return.")
+            raise refuse('State CT Business', 'n/a', f"{p}: enter the months covered by the return.", f"{p}: enter the months covered by the return.")
         s["b5"] = whole(s["b3"] * s["b4"] / 12)
         s["b6"] = min(whole(max(s["b5"], ZERO) * CAPITAL_RATE), CAPITAL_MAXIMUM)
         s.update(e)
@@ -171,14 +172,14 @@ def compute_ct1120(*, net_income_lines=None, dividends_total=0, dividends_under_
     c.total("4", "1 -3")
     c["c5a"], c["c5b"] = nonneg(p, "line 5a", credits), nonneg(p, "line 5b", excess_credit_utilization)
     if c["c5a"] > c["c4"]:
-        raise ValueError(f"{p} line 5a cannot be more than line 4.")
+        raise refuse('State CT Business', '5a', f"{p} line 5a cannot be more than line 4.", f"{p} line 5a cannot be more than line 4.")
     c.total("5", "5a 5b")
     c.total("6", "1 -5")
     if c["c6"] < 0:
-        raise ValueError(f"{p} credits cannot be more than the tax.")
+        raise refuse('State CT Business', 'n/a', f"{p} credits cannot be more than the tax.", f"{p} credits cannot be more than the tax.")
     carried, applied = nonneg(p, "Schedule PE", pe_credit_carryforward), nonneg(p, "Schedule PE", pe_credit_applied)
     if applied > min(carried, c["c6"]):
-        raise ValueError(f"{p} Schedule PE line 2 cannot be more than the carryforward or line 6.")
+        raise refuse('State CT Business', '2', f"{p} Schedule PE line 2 cannot be more than the carryforward or line 6.", f"{p} Schedule PE line 2 cannot be more than the carryforward or line 6.")
     s["pe1"], s["pe2"], s["pe3"] = carried, applied, carried - applied
     c["c7"] = applied
     c.total("8", "6 -7", least=0)
@@ -192,7 +193,7 @@ def compute_ct1120(*, net_income_lines=None, dividends_total=0, dividends_under_
     balance = c("10") + c("11")
     c["c12a"], c["c12"], c["c13"] = nonneg(p, "line 12a", credit_to_2026), max(-balance, ZERO), max(balance, ZERO)
     if c["c12a"] > c["c12"]:
-        raise ValueError(f"{p} line 12a cannot be more than the overpayment.")
+        raise refuse('State CT Business', '12a', f"{p} line 12a cannot be more than the overpayment.", f"{p} line 12a cannot be more than the overpayment.")
     c.total("12b", "12 -12a")
     s.update(d)
     s.update(c)
@@ -209,9 +210,9 @@ def compute_ct1065(*, members=(), subsidiaries=(), schedule_k=None, receipts=Non
     require_state_package("CT")
     p = "Connecticut Form CT-1065/CT-1120SI"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State CT Business', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     if len(members or ()) > 8 or len(subsidiaries or ()) > 5:
-        raise ValueError(f"{p}: the form has room for 8 members and 5 subsidiaries; the supplemental attachment is not built.")
+        raise refuse('State CT Business', 'n/a', f"{p}: the form has room for 8 members and 5 subsidiaries; the supplemental attachment is not built.", f"{p}: the form has room for 8 members and 5 subsidiaries; the supplemental attachment is not built.")
     s = Sheet(p)
     for n, m in enumerate(members or (), 1):
         income = nonneg(p, "Schedule B column C", m.get("income", 0))

@@ -14,6 +14,7 @@ from taxora._state_business import over, read, reviewed_only, rounded, share, ti
 from taxora.entry_state_tables import grid, record
 from taxora.release_scope import require_state_package
 from taxora.whole_dollars import ZERO, amount, signed, whole
+from .diagnostics import refuse
 
 S = lambda a, z: [str(i) for i in range(a, z + 1)]
 _b = lambda text: tuple((k.strip(), f"Line {k.strip()}: {v.strip()}") for k, v in (x.split("=") for x in text.split(";")))
@@ -55,14 +56,14 @@ def _apportion(entered, inapplicable):
     """Schedule F lines and the percentage as a fraction, or ({}, 1) for a business taxable only in Massachusetts."""
     if not entered:
         if inapplicable:
-            raise ValueError("Massachusetts: complete the property and payroll factors when the sales factor is inapplicable.")
+            raise refuse('State MA Business', 'n/a', "Massachusetts: complete the property and payroll factors when the sales factor is inapplicable.", "Massachusetts: complete the property and payroll factors when the sales factor is inapplicable.")
         return {}, Decimal(1)
     names = [k for k, _ in FACTORS]
     if set(entered) - set(names):
-        raise ValueError("Massachusetts Schedule F: unknown line.")
+        raise refuse('State MA Business', 'n/a', "Massachusetts Schedule F: unknown line.", "Massachusetts Schedule F: unknown line.")
     f = {f"{k}_{c}": amount("Massachusetts", "Schedule F", str(entered.get(k, {}).get(c) or "0")) for k in names for c in ("ma", "worldwide")}
     if f["3a_worldwide"]:
-        raise ValueError("Massachusetts Schedule F line 3a has no worldwide amount: enter all tangible sales on line 3b, worldwide column.")
+        raise refuse('State MA Business', '3a', "Massachusetts Schedule F line 3a has no worldwide amount: enter all tangible sales on line 3b, worldwide column.", "Massachusetts Schedule F line 3a has no worldwide amount: enter all tangible sales on line 3b, worldwide column.")
     for c in ("ma", "worldwide"):
         f["1c_" + c], f["3f_" + c] = f["1a_" + c] + f["1b_" + c], total(f, ["3" + x + "_" + c for x in "abcde"])
     for line, part in (("1d", "1c"), ("2b", "2a"), ("3g", "3f")):
@@ -71,10 +72,10 @@ def _apportion(entered, inapplicable):
     if inapplicable:
         used = [f[k] for k in ("1d", "2b") if k in f]
         if "3g" in f or not used:
-            raise ValueError("Massachusetts: without a sales factor, enter property or payroll and no sales.")
+            raise refuse('State MA Business', 'n/a', "Massachusetts: without a sales factor, enter property or payroll and no sales.", "Massachusetts: without a sales factor, enter property or payroll and no sales.")
         f["4"] = f["5"] = rounded(sum(used) / len(used), 6)
     elif "3g" not in f:
-        raise ValueError("Massachusetts Schedule F: worldwide sales are needed, or mark the sales factor as inapplicable.")
+        raise refuse('State MA Business', 'n/a', "Massachusetts Schedule F: worldwide sales are needed, or mark the sales factor as inapplicable.", "Massachusetts Schedule F: worldwide sales are needed, or mark the sales factor as inapplicable.")
     else:
         f["5"] = f["3g"]
     return f, f["5"]
@@ -86,11 +87,11 @@ def _property(out, capital_assets, balance_sheet, certified, classified, percent
     names = [k for k, _ in FIXED]
     entered = capital_assets or {}
     if set(entered) - set(names):
-        raise ValueError("Massachusetts Schedule A: unknown line.")
+        raise refuse('State MA Business', 'n/a', "Massachusetts Schedule A: unknown line.", "Massachusetts Schedule A: unknown line.")
     for k in names:
         cost, worn = (amount("Massachusetts", f"Schedule A line {k}", str(entered.get(k, {}).get(c) or "0")) for c in ("cost", "depreciation"))
         if worn > cost or (worn and k in ("1b", "1k", "5b")):
-            raise ValueError(f"Massachusetts Schedule A line {k}: depreciation cannot be more than the cost, and land and construction have none.")
+            raise refuse('State MA Business', 'see message', f"Massachusetts Schedule A line {k}: depreciation cannot be more than the cost, and land and construction have none.", f"Massachusetts Schedule A line {k}: depreciation cannot be more than the cost, and land and construction have none.")
         a[k + "_cost"], a[k + "_depreciation"], a[k] = cost, worn, cost - worn
     a["1l"], a["7"] = total(a, ["1" + c for c in "abcdefghijk"]), total(a, ("5a", "5b", "6"))
     a["4"], a["10"] = total(a, ("1l", "2a", "2b", "3")), total(a, ("7", "8", "9"))
@@ -128,7 +129,7 @@ def _income(out, income, dividends, percent):
     x = read("Massachusetts", dividends, DIVIDENDS)
     x["7"] = total(x, S(2, 6))
     if x["7"] > x["1"]:
-        raise ValueError("Massachusetts Schedule E-1: the taxable dividends cannot be more than the total.")
+        raise refuse('State MA Business', 'n/a', "Massachusetts Schedule E-1: the taxable dividends cannot be more than the total.", "Massachusetts Schedule E-1: the taxable dividends cannot be more than the total.")
     x["8"] = x["1"] - x["7"]
     x["9"] = e["16"] = times(x["8"], "0.95")
     e["6"] = e["4"] - e["5"]
@@ -139,7 +140,7 @@ def _income(out, income, dividends, percent):
     e["23"] = e["21"] + e["22"]
     e["25"] = e["23"] - e["24"]
     if e["26"] > max(e["25"], ZERO):
-        raise ValueError("Massachusetts Schedule E line 26: the net operating loss deduction cannot be more than the income.")
+        raise refuse('State MA Business', '26', "Massachusetts Schedule E line 26: the net operating loss deduction cannot be more than the income.", "Massachusetts Schedule E line 26: the net operating loss deduction cannot be more than the income.")
     e["27"] = e["25"] - e["26"]
     if e["23"] < 0 and not e["28"]:
         e["28"] = -e["23"]
@@ -149,7 +150,7 @@ def _income(out, income, dividends, percent):
 
 def _measures(out, property_, worth, months):
     if type(months) is not int or not 1 <= months <= 12:
-        raise ValueError("Massachusetts months in the tax year must be 1 to 12.")
+        raise refuse('State MA Business', 'n/a', "Massachusetts months in the tax year must be 1 to 12.", "Massachusetts months in the tax year must be 1 to 12.")
     part = Decimal(months) / 12
     out["1_base"], out["2_base"] = whole(property_ * part), whole(worth * part)
     out["1"], out["2"] = times(out["1_base"], "0.0026"), times(out["2_base"], "0.0026")
@@ -159,7 +160,7 @@ def _settle(out, first, before, penalties):
     """Excise after credits through the total due; `first` is the line number of the credits."""
     n = lambda i: str(first + i)
     if out[n(0)] > out[before]:
-        raise ValueError("Massachusetts credits cannot be more than the excise before credits.")
+        raise refuse('State MA Business', 'n/a', "Massachusetts credits cannot be more than the excise before credits.", "Massachusetts credits cannot be more than the excise before credits.")
     out[n(1)] = out[before] - out[n(0)]
     out[n(3)] = Decimal(456)
     out[n(4)] = max(out[n(1)], out[n(3)])
@@ -167,7 +168,7 @@ def _settle(out, first, before, penalties):
     out[n(13)] = total(out, [n(i) for i in range(7, 13)])
     out[n(14)] = over(out[n(13)], out[n(6)])
     if out[n(15)] > out[n(14)]:
-        raise ValueError("Massachusetts: the amount credited to next year cannot be more than the overpayment.")
+        raise refuse('State MA Business', 'n/a', "Massachusetts: the amount credited to next year cannot be more than the overpayment.", "Massachusetts: the amount credited to next year cannot be more than the overpayment.")
     out[n(16)], out[n(17)] = out[n(14)] - out[n(15)], over(out[n(6)], out[n(13)])
     out[n(18)] = total(out, penalties)
     out[n(20)] = total(out, (n(17), n(18), n(19)))
@@ -222,7 +223,7 @@ def compute_ma3(*, lines=None, schedule_f=None, sales_factor_inapplicable=False,
     out["18"] = out["16"] - out["17"]
     out["20"], out["23"], out["26"] = out["18"] + out["19"], out["21"] + out["22"], out["24"] + out["25"]
     if total(out, ("28", "29", "30", "32")) > out["27"]:
-        raise ValueError("Massachusetts Form 3 lines 28, 29, 30 and 32 are parts of line 27 and cannot be more than it.")
+        raise refuse('State MA Business', '28', "Massachusetts Form 3 lines 28, 29, 30 and 32 are parts of line 27 and cannot be more than it.", "Massachusetts Form 3 lines 28, 29, 30 and 32 are parts of line 27 and cannot be more than it.")
     f, out["6"] = _apportion(schedule_f, sales_factor_inapplicable)
     if f:
         out["apportionment"] = f

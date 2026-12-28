@@ -20,6 +20,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ZERO = Decimal(0)
 RATE = Decimal("0.04")
@@ -40,7 +41,7 @@ def _w(v):
 def _a(label, v):
     m = _w(money(v))
     if m < 0:
-        raise ValueError(f"Kentucky Form 740 {label} cannot be negative.")
+        raise refuse('State KY 740', 'n/a', f"Kentucky Form 740 {label} cannot be negative.", f"Kentucky Form 740 {label} cannot be negative.")
     return m
 
 
@@ -67,20 +68,21 @@ def compute_ky740(*, filing_status, federal_agi, family_size=1, additions="0", s
                   part_year_or_nonresident=False, amended=False, reviewed=False):
     require_state_package("KY")
     if not reviewed:
-        raise ValueError("Kentucky Form 740 input must be reviewed.")
+        raise refuse('State KY 740', 'n/a', "Kentucky Form 740 input must be reviewed.", "Kentucky Form 740 input must be reviewed.")
     if part_year_or_nonresident:
-        raise ValueError("Kentucky Form 740-NP part-year and nonresident returns are not supported.")
+        raise refuse('State KY 740', 'n/a', "Kentucky Form 740-NP part-year and nonresident returns are not supported.", "Kentucky Form 740-NP part-year and nonresident returns are not supported.")
     if amended:
-        raise ValueError("Kentucky Form 740 amended returns are not supported.")
+        raise refuse('State KY 740', 'n/a', "Kentucky Form 740 amended returns are not supported.", "Kentucky Form 740 amended returns are not supported.")
     if filing_status not in STATUSES:
-        raise ValueError("Kentucky Form 740 filing status must be one of " + ", ".join(STATUSES)
+        raise refuse('State KY 740', 'n/a', "Kentucky Form 740 filing status must be one of " + ", ".join(STATUSES)
+                         + " (combined filing status 2 is not supported).", "Kentucky Form 740 filing status must be one of " + ", ".join(STATUSES)
                          + " (combined filing status 2 is not supported).")
     if use_tax is None:
-        raise ValueError("Kentucky Form 740 line 27 use tax must be entered (enter 0 when none is owed).")
+        raise refuse('State KY 740', '27', "Kentucky Form 740 line 27 use tax must be entered (enter 0 when none is owed).", "Kentucky Form 740 line 27 use tax must be entered (enter 0 when none is owed).")
     if type(family_size) is not int or not 1 <= family_size <= 4:
-        raise ValueError("Kentucky Form 740 family size must be 1 to 4.")
+        raise refuse('State KY 740', 'n/a', "Kentucky Form 740 family size must be 1 to 4.", "Kentucky Form 740 family size must be 1 to 4.")
     if filing_status != "mfs" and (money(spouse_federal_agi) or money(spouse_kentucky_agi)):
-        raise ValueError("Kentucky Form 740: enter the spouse's income only for married filing separately in the same household.")
+        raise refuse('State KY 740', 'n/a', "Kentucky Form 740: enter the spouse's income only for married filing separately in the same household.", "Kentucky Form 740: enter the spouse's income only for married filing separately in the same household.")
     l = {"5": _w(money(federal_agi)), "6": _a("line 6", additions)}
     l["7"] = l["5"] + l["6"]
     l["8"] = _a("line 8", subtractions)
@@ -116,7 +118,7 @@ def compute_ky740(*, filing_status, federal_agi, family_size=1, additions="0", s
     l["37"] = max(ZERO, l["32"] - l["30"] - l["35"])
     l["39"], l["40"] = _a("line 39", contributions), _a("line 40", credit_forward)
     if l["39"] + l["40"] > l["37"]:
-        raise ValueError("Kentucky Form 740 lines 39 and 40 cannot exceed the line 37 overpayment.")
+        raise refuse('State KY 740', '39', "Kentucky Form 740 lines 39 and 40 cannot exceed the line 37 overpayment.", "Kentucky Form 740 lines 39 and 40 cannot exceed the line 37 overpayment.")
     l["41"] = l["37"] - l["39"] - l["40"]
     l["verification"], l["sources"] = UNVERIFIED, SOURCES
     return l

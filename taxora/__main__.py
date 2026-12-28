@@ -98,7 +98,8 @@ def _client_backup(args):
                     store.record_audit(actor, "backup", target.name)
             else:
                 if key is None:
-                    raise ValueError("This client file is not encrypted: pass --backup-key KEYFILE "
+                    raise refuse('  Main  ', 'n/a', "This client file is not encrypted: pass --backup-key KEYFILE "
+                                     "(32 bytes), or encrypt it first with --encrypt-client.", "This client file is not encrypted: pass --backup-key KEYFILE "
                                      "(32 bytes), or encrypt it first with --encrypt-client.")
                 with ClientStore(source) as store:
                     backup.backup_store(store, target, key)
@@ -111,9 +112,9 @@ def _client_backup(args):
                 enc.restore_password_backup(source, target, getpass.getpass("Password: "), actor=actor)
             else:
                 if key is None:
-                    raise ValueError("This backup was made with a key file: pass --backup-key KEYFILE.")
+                    raise refuse('  Main  ', 'n/a', "This backup was made with a key file: pass --backup-key KEYFILE.", "This backup was made with a key file: pass --backup-key KEYFILE.")
                 if target.suffix.lower() != ".taxora":
-                    raise ValueError("Client files must use the .taxora extension.")
+                    raise refuse('  Main  ', 'n/a', "Client files must use the .taxora extension.", "Client files must use the .taxora extension.")
                 target.parent.mkdir(parents=True, exist_ok=True)
                 backup.restore_store(source, target, key, actor=actor)
     except (enc.EncryptedStorageError, backup.BackupError, StorageError, ValueError, OSError, EOFError) as exc:

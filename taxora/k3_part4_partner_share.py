@@ -43,6 +43,7 @@ from taxora.k3_part4_section1 import LINES as SECTION1_LINES
 from taxora.k3_part4_section2 import COLUMNS as SECTION2_COLUMNS, LINES as SECTION2_LINES
 from taxora.k3_part4_section3 import COLUMNS as SECTION3_COLUMNS
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 PARTNER_KINDS = frozenset({"domestic_corporation"})
@@ -60,10 +61,10 @@ SECTION3_KEYS = frozenset({"13A", "13B", "13C", "14A", "14B", "14C", "14D", "14E
 def _share(share):
     if type(share) is not dict or set(share) != {"numerator", "denominator"} \
             or not all(type(share[k]) is int for k in share):
-        raise ValueError("K-3 Part IV partner share must be {numerator, denominator} as whole numbers.")
+        raise refuse('K3 Part4 Partner Share', 'n/a', "K-3 Part IV partner share must be {numerator, denominator} as whole numbers.", "K-3 Part IV partner share must be {numerator, denominator} as whole numbers.")
     num, den = share["numerator"], share["denominator"]
     if den <= 0 or num <= 0 or num > den:
-        raise ValueError("K-3 Part IV partner share must be a positive fraction at most 1.")
+        raise refuse('K3 Part4 Partner Share', 'n/a', "K-3 Part IV partner share must be a positive fraction at most 1.", "K-3 Part IV partner share must be a positive fraction at most 1.")
     return Fraction(num, den)
 
 
@@ -71,17 +72,17 @@ def _pro_rata(amount, f, label):
     """The partner's share of one partnership amount. Refused unless the result is an exact cent amount."""
     cents = Fraction(amount) * f * 100
     if cents.denominator != 1:
-        raise ValueError(
-            f"K-3 Part IV partner share of {label} ({Fraction(amount) * f}) is not an exact cent amount. "
+        raise refuse('K3 Part4 Partner Share', 'n/a', f"K-3 Part IV partner share of {label} ({Fraction(amount) * f}) is not an exact cent amount. "
             "The pinned instructions state no rounding rule for a single partner; set the amount by "
-            "another reviewed means."
-        )
+            "another reviewed means.", f"K-3 Part IV partner share of {label} ({Fraction(amount) * f}) is not an exact cent amount. "
+            "The pinned instructions state no rounding rule for a single partner; set the amount by "
+            "another reviewed means.")
     return Decimal(cents.numerator) / 100
 
 
 def _entry(value, label):
     if value is None:
-        raise ValueError(f"Missing partnership amount for {label}; enter 0.00 if none.")
+        raise refuse('K3 Part4 Partner Share', 'n/a', f"Missing partnership amount for {label}; enter 0.00 if none.", f"Missing partnership amount for {label}; enter 0.00 if none.")
     return money(value if isinstance(value, str) else str(value))
 
 
@@ -98,19 +99,18 @@ def part4_partner_share(*, partner_kind, share, section1, section2, section3, pa
     line has columns), "13A".."13C", "14A".."14F", "15A".."15C", "16A".."16C".
     """
     if reviewed is not True:
-        raise ValueError("K-3 Part IV partner share requires an explicitly reviewed input set.")
+        raise refuse('K3 Part4 Partner Share', 'n/a', "K-3 Part IV partner share requires an explicitly reviewed input set.", "K-3 Part IV partner share requires an explicitly reviewed input set.")
     if partner_kind not in PARTNER_KINDS:
-        raise ValueError(
-            "K-3 Part IV is reported to a direct or indirect domestic corporate partner (not a REIT, RIC or "
-            "S corporation); this partner kind is not in scope."
-        )
+        raise refuse('K3 Part4 Partner Share', 'n/a', "K-3 Part IV is reported to a direct or indirect domestic corporate partner (not a REIT, RIC or "
+            "S corporation); this partner kind is not in scope.", "K-3 Part IV is reported to a direct or indirect domestic corporate partner (not a REIT, RIC or "
+            "S corporation); this partner kind is not in scope.")
     f = _share(share)
     if type(section1) is not dict or set(section1) != set(SECTION1_LINES):
-        raise ValueError("K-3 Part IV partner share needs the Section 1 result for lines 1-8.")
+        raise refuse('K3 Part4 Partner Share', '1', "K-3 Part IV partner share needs the Section 1 result for lines 1-8.", "K-3 Part IV partner share needs the Section 1 result for lines 1-8.")
     if type(section2) is not dict or set(section2) != set(SECTION2_LINES):
-        raise ValueError("K-3 Part IV partner share needs the Section 2 result for lines 9-12.")
+        raise refuse('K3 Part4 Partner Share', '9', "K-3 Part IV partner share needs the Section 2 result for lines 9-12.", "K-3 Part IV partner share needs the Section 2 result for lines 9-12.")
     if type(section3) is not dict or set(section3) != SECTION3_KEYS:
-        raise ValueError("K-3 Part IV partner share needs the Section 3 result for lines 13-16.")
+        raise refuse('K3 Part4 Partner Share', '13', "K-3 Part IV partner share needs the Section 3 result for lines 13-16.", "K-3 Part IV partner share needs the Section 3 result for lines 13-16.")
 
     out = {}
     for line in SECTION1_PRO_RATA:
@@ -118,7 +118,7 @@ def part4_partner_share(*, partner_kind, share, section1, section2, section3, pa
 
     qbai = _entry(partner_qbai_specific, "the partner-specific QBAI basis (Regulations 1.250(b)-2(g)(2))")
     if qbai < ZERO:
-        raise ValueError("The partner-specific QBAI basis can't be negative.")
+        raise refuse('K3 Part4 Partner Share', 'n/a', "The partner-specific QBAI basis can't be negative.", "The partner-specific QBAI basis can't be negative.")
     out["8"] = _pro_rata(section1["8"], f, "Section 1 line 8 (partnership adjusted basis)") + qbai
 
     for line in SECTION2_PRO_RATA_ROWS:
@@ -131,10 +131,9 @@ def part4_partner_share(*, partner_kind, share, section1, section2, section3, pa
     out["13C"] = {"c": _pro_rata(section3["13C"]["c"], f, "Section 3 line 13C (c)")}
 
     if f < MIN_INSIDE_BASIS_SHARE:
-        raise ValueError(
-            "K-3 Part IV line 14 for a partner below 10%: the pinned instructions state the inside-basis rule "
-            "only for a partner of 10% or more. Refused."
-        )
+        raise refuse('K3 Part4 Partner Share', '14', "K-3 Part IV line 14 for a partner below 10%: the pinned instructions state the inside-basis rule "
+            "only for a partner of 10% or more. Refused.", "K-3 Part IV line 14 for a partner below 10%: the pinned instructions state the inside-basis rule "
+            "only for a partner of 10% or more. Refused.")
     for row in SECTION3_14_COPIED:
         out[row] = {c: section3[row][c] for c in SECTION3_COLUMNS}
     out["14F"] = {
@@ -143,7 +142,7 @@ def part4_partner_share(*, partner_kind, share, section1, section2, section3, pa
     }
     for c in SECTION3_COLUMNS:
         if out["14F"][c] < ZERO:
-            raise ValueError(f"K-3 Part IV line 14F ({c}) is below zero for the partner.")
+            raise refuse('K3 Part4 Partner Share', '14F', f"K-3 Part IV line 14F ({c}) is below zero for the partner.", f"K-3 Part IV line 14F ({c}) is below zero for the partner.")
 
     for row in SECTION3_15:
         out[row] = {

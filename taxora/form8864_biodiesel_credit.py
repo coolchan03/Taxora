@@ -12,6 +12,7 @@ Not built: the instructions' registration and eligibility rules.
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 CENT = Decimal("0.01")
@@ -22,21 +23,21 @@ RATE_AFTER_JUNE_2025 = Decimal("0.20")
 def _gal(label, v):
     d = Decimal(str(v))
     if d < 0:
-        raise ValueError(f"Form 8864 {label} cannot be negative.")
+        raise refuse('Form 8864', 'n/a', f"Form 8864 {label} cannot be negative.", f"Form 8864 {label} cannot be negative.")
     return d
 
 
 def _a(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Form 8864 {label} cannot be negative.")
+        raise refuse('Form 8864', 'n/a', f"Form 8864 {label} cannot be negative.", f"Form 8864 {label} cannot be negative.")
     return m
 
 
 def biodiesel_credit(*, gallons_before_july_2025="0", gallons_after_june_2025="0", flow_through_credit="0",
                      allocated_to_patrons_or_beneficiaries="0", cooperative_estate_or_trust=False, reviewed=False):
     if not reviewed:
-        raise ValueError("Form 8864 input must be reviewed.")
+        raise refuse('Form 8864', 'n/a', "Form 8864 input must be reviewed.", "Form 8864 input must be reviewed.")
     l7 = (_gal("line 7 gallons", gallons_before_july_2025) * RATE_BEFORE_JULY_2025).quantize(CENT, rounding=ROUND_HALF_UP)
     l8 = (_gal("line 8 gallons", gallons_after_june_2025) * RATE_AFTER_JUNE_2025).quantize(CENT, rounding=ROUND_HALF_UP)
     l9 = l7 + l8
@@ -46,8 +47,8 @@ def biodiesel_credit(*, gallons_before_july_2025="0", gallons_after_june_2025="0
     out = {"line7": l7, "line8": l8, "line9": l9, "income_inclusion": l9, "line10": l10, "line11": l11}
     if cooperative_estate_or_trust:
         if l12 > l11:
-            raise ValueError("Form 8864 line 12 cannot exceed line 11.")
+            raise refuse('Form 8864', '12', "Form 8864 line 12 cannot exceed line 11.", "Form 8864 line 12 cannot exceed line 11.")
         out.update({"line12": l12, "line13": l11 - l12})
     elif l12 != 0:
-        raise ValueError("Form 8864 line 12 applies only to cooperatives, estates and trusts.")
+        raise refuse('Form 8864', '12', "Form 8864 line 12 applies only to cooperatives, estates and trusts.", "Form 8864 line 12 applies only to cooperatives, estates and trusts.")
     return out

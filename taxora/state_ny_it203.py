@@ -19,6 +19,7 @@ from taxora._state_lines import form_lines, ZERO, count, detail, gate_inputs, no
 from taxora.release_scope import require_state_package
 from taxora.state_ny_city_taxes import work_days
 from taxora.state_ny_it201 import STATUSES, _STANDARD, household_credit, state_tax
+from .diagnostics import refuse
 
 _P = "New York IT-203"
 
@@ -65,7 +66,7 @@ def _column(l, title, amounts, s):
     g = lambda k: l.get(k + s, ZERO)
     for line, source in (("24", "4"), ("26", "15")):
         if line + s in l and l[line + s] != g(source):
-            raise ValueError(f"{_P} {title}: line {line} must equal line {source}.")
+            raise refuse('State NY It203', 'see message', f"{_P} {title}: line {line} must equal line {source}.", f"{_P} {title}: line {line} must equal line {source}.")
         l[line + s] = g(source)
     l["17" + s] = sum((g(k) for k in _INCOME), ZERO)
     l["19" + s] = l["17" + s] - g("18")
@@ -105,7 +106,7 @@ def compute_it203_att(*, it203_line_46, resident_credit="0", accumulation_credit
     l["24"] = max(ZERO, l["20"] - l["23"])
     l["25"], l["26"] = n("25", lump_sum_tax), n("26", lump_sum_resident_credit)
     if l["26"] > l["25"]:
-        raise ValueError(f"{p} line 26 cannot exceed line 25.")
+        raise refuse('State NY It203', '26', f"{p} line 26 cannot exceed line 25.", f"{p} line 26 cannot exceed line 25.")
     l["27"] = l["25"] - l["26"]
     l["29"] = l["24"] + l["27"]
     l["30"] = n("30", excess_care_credit)
@@ -125,19 +126,19 @@ def compute_it203(*, filing_status, federal_agi=None, ny_source_amount=None, fed
     gate_inputs(_P, reviewed, False)
     status(_P, filing_status, STATUSES)
     if claimed_dependent and filing_status in ("mfj", "widowed"):
-        raise ValueError(f"{_P} a claimed filer on a joint return is not supported.")
+        raise refuse('State NY It203', 'n/a', f"{_P} a claimed filer on a joint return is not supported.", f"{_P} a claimed filer on a joint return is not supported.")
     n = lambda label, v: nonneg(_P, "line " + label, v)
     deps = count(_P, "dependents", dependents)
     l = {}
     if federal is not None or new_york is not None:
         if federal is None or new_york is None or any(v is not None for v in (federal_agi, ny_source_amount)) or (
                 signed(additions) or signed(subtractions)):
-            raise ValueError(f"{_P} enter both income columns, or the typed totals, not a mix.")
+            raise refuse('State NY It203', 'n/a', f"{_P} enter both income columns, or the typed totals, not a mix.", f"{_P} enter both income columns, or the typed totals, not a mix.")
         _column(l, "federal column", federal, "")
         _column(l, "New York column", new_york, "-ny")
     else:
         if federal_agi is None or ny_source_amount is None:
-            raise ValueError(f"{_P} needs federal AGI and the New York State amount, or both income columns.")
+            raise refuse('State NY It203', 'n/a', f"{_P} needs federal AGI and the New York State amount, or both income columns.", f"{_P} needs federal AGI and the New York State amount, or both income columns.")
         l.update({"19": signed(federal_agi), "20-22": n("20-22", additions), "24-29": n("24-29", subtractions)})
         l["23"], l["30"] = l["19"] + l["20-22"], l["24-29"]
         l["31"], l["31-ny"] = l["23"] - l["30"], signed(ny_source_amount)
@@ -178,6 +179,6 @@ def compute_it203(*, filing_status, federal_agi=None, ny_source_amount=None, fed
     l["67"], l["70"] = max(ZERO, net), max(ZERO, -net)
     l["69"] = n("69", apply_to_estimates)
     if l["69"] > l["67"]:
-        raise ValueError(f"{_P} line 69 cannot exceed the line 67 overpayment.")
+        raise refuse('State NY It203', '69', f"{_P} line 69 cannot exceed the line 67 overpayment.", f"{_P} line 69 cannot exceed the line 67 overpayment.")
     l["68"] = l["67"] - l["69"]
     return l

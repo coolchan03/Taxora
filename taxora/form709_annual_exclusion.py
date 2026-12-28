@@ -10,6 +10,7 @@ split gifts, and any gift whose interest type is not stated.
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 FORM = "Form 709"
 ANNUAL_EXCLUSION_2025 = Decimal("19000.00")
@@ -24,16 +25,16 @@ def excluded_by_donee(gifts) -> dict:
     totals = {}
     for g in gifts:
         if g.get("spouse"):
-            raise ValueError("Gifts to a spouse are not built; refusing.")
+            raise refuse(FORM, 'n/a', "Gifts to a spouse are not built; refusing.", "Gifts to a spouse are not built; refusing.")
         interest = g.get("interest")
         if interest not in ("present", "future"):
-            raise ValueError("Each gift must state present or future interest; refusing.")
+            raise refuse(FORM, 'n/a', "Each gift must state present or future interest; refusing.", "Each gift must state present or future interest; refusing.")
         donee = g.get("donee")
         if not donee:
-            raise ValueError("Each gift must name the donee; refusing.")
+            raise refuse(FORM, 'n/a', "Each gift must name the donee; refusing.", "Each gift must name the donee; refusing.")
         amt = money(str(g.get("amount")))
         if amt < ZERO:
-            raise ValueError("Gift amounts must not be negative.")
+            raise refuse(FORM, 'n/a', "Gift amounts must not be negative.", "Gift amounts must not be negative.")
         t = totals.setdefault(donee, {"present": ZERO, "future": ZERO})
         t[interest] += amt
     out = {}

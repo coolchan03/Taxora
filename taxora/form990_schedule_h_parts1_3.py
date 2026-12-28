@@ -18,6 +18,7 @@ Not built: Worksheets 1-8 inputs (entered as columns (c) and (d)), Part III line
 from decimal import ROUND_HALF_UP, Decimal
 
 from taxora.money import CENT, money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 PART1_LINES = ("7a", "7b", "7c", "7e", "7f", "7g", "7h", "7i")
@@ -29,7 +30,7 @@ PCT = Decimal("0.01")
 def _a(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Schedule H {label} cannot be negative.")
+        raise refuse('Form 990', 'n/a', f"Schedule H {label} cannot be negative.", f"Schedule H {label} cannot be negative.")
     return m
 
 
@@ -37,7 +38,7 @@ def _table(rows, lines, total_expense):
     out, totals = {}, {}
     for line in lines:
         if line not in rows:
-            raise ValueError(f"Schedule H line {line} is missing; enter 0 for c and d if none.")
+            raise refuse('Form 990', 'see message', f"Schedule H line {line} is missing; enter 0 for c and d if none.", f"Schedule H line {line} is missing; enter 0 for c and d if none.")
         c, d = _a(f"line {line} column (c)", rows[line]["c"]), _a(f"line {line} column (d)", rows[line]["d"])
         out[line] = {"c": c, "d": d, "e": max(ZERO, c - d)}
     for name, group in totals_map(lines).items():
@@ -58,19 +59,19 @@ def totals_map(lines):
 
 def part1_line7(*, rows, total_expense, reviewed):
     if reviewed is not True:
-        raise ValueError("Schedule H requires an explicitly reviewed input set.")
+        raise refuse('Form 990', 'n/a', "Schedule H requires an explicitly reviewed input set.", "Schedule H requires an explicitly reviewed input set.")
     te = money(total_expense if isinstance(total_expense, str) else str(total_expense))
     if te <= 0:
-        raise ValueError("Schedule H total expense (Form 990 Part IX line 25 column (A)) must be above zero.")
+        raise refuse('Form 990', '25', "Schedule H total expense (Form 990 Part IX line 25 column (A)) must be above zero.", "Schedule H total expense (Form 990 Part IX line 25 column (A)) must be above zero.")
     return _table(rows, PART1_LINES, te)
 
 
 def part2(*, rows, total_expense, reviewed):
     if reviewed is not True:
-        raise ValueError("Schedule H requires an explicitly reviewed input set.")
+        raise refuse('Form 990', 'n/a', "Schedule H requires an explicitly reviewed input set.", "Schedule H requires an explicitly reviewed input set.")
     te = money(total_expense if isinstance(total_expense, str) else str(total_expense))
     if te <= 0:
-        raise ValueError("Schedule H total expense (Form 990 Part IX line 25 column (A)) must be above zero.")
+        raise refuse('Form 990', '25', "Schedule H total expense (Form 990 Part IX line 25 column (A)) must be above zero.", "Schedule H total expense (Form 990 Part IX line 25 column (A)) must be above zero.")
     return _table(rows, PART2_LINES, te)
 
 

@@ -18,6 +18,7 @@ from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 from taxora._state_lines import ZERO, count, nonneg, signed, whole
 from taxora.entry_state_tables import grid, record, rows
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 MINIMUM = Decimal(14950)
 SINGLE = (32570, 106990, 198630)
@@ -99,7 +100,7 @@ W2S, FORMS_1099, ENTITIES = _withheld("Employer"), _withheld("Payer"), _withheld
 def _lines(name, amounts, known, may_be_negative=()):
     unknown = sorted(set(amounts or {}) - set(known))
     if unknown:
-        raise ValueError(f"{name} has no entry line {unknown[0]}.")
+        raise refuse('State MN Schedules', 'see message', f"{name} has no entry line {unknown[0]}.", f"{name} has no entry line {unknown[0]}.")
     get = lambda k: (amounts or {}).get(k, {}).get("amount", "0") or "0"
     return {k: signed(get(k)) if k in may_be_negative else nonneg(name, "line " + k, get(k)) for k in known}
 
@@ -129,12 +130,12 @@ def social_security_subtraction(*, filing_status, federal_agi, taxable="0", bene
     limit, threshold, most = ((108320, 88630, 5840), (84490, 69250, 4560), (54160, 44315, 2920))[kind]
     paid, rail = n("taxable benefits", taxable), n("tier 1 benefits", tier1)
     if n("benefits", benefits) and paid > n("benefits", benefits):
-        raise ValueError("Minnesota Schedule M1M line 12: taxable benefits are more than all benefits.")
+        raise refuse('State MN Schedules', '12', "Minnesota Schedule M1M line 12: taxable benefits are more than all benefits.", "Minnesota Schedule M1M line 12: taxable benefits are more than all benefits.")
     over = signed(federal_agi) - limit
     if over <= 0:
         return max(ZERO, paid - rail)
     if not n("benefits", benefits):
-        raise ValueError("Minnesota Schedule M1M line 12 above the income limit needs the whole worksheet (all benefits and total income).")
+        raise refuse('State MN Schedules', '12', "Minnesota Schedule M1M line 12 above the income limit needs the whole worksheet (all benefits and total income).", "Minnesota Schedule M1M line 12 above the income limit needs the whole worksheet (all benefits and total income).")
     steps = min(Decimal(10), (over / (2000 if kind == 2 else 4000)).to_integral_value(ROUND_CEILING))
     simplified = max(ZERO, paid - whole(paid * steps / 10) - rail)
     income = signed(total_income) - paid + whole(n("benefits", benefits) / 2) + n("tax-exempt interest", exempt_interest)
@@ -147,12 +148,12 @@ def schedule_m1m(amounts=None, *, charitable="0", itemized=False, social_securit
     require_state_package("MN")
     l = _lines("Minnesota Schedule M1M", amounts, M1M_LINES)
     if l["9"] and l["39"]:
-        raise ValueError("Minnesota Schedule M1M takes line 9 or line 39 from Schedule M1NC, not both.")
+        raise refuse('State MN Schedules', '9', "Minnesota Schedule M1M takes line 9 or line 39 from Schedule M1NC, not both.", "Minnesota Schedule M1M takes line 9 or line 39 from Schedule M1NC, not both.")
     if l["22"] and l["20"]:
-        raise ValueError("Minnesota Schedule M1M: active-duty pay goes on line 20 or 22, not both.")
+        raise refuse('State MN Schedules', '20', "Minnesota Schedule M1M: active-duty pay goes on line 20 or 22, not both.", "Minnesota Schedule M1M: active-duty pay goes on line 20 or 22, not both.")
     gifts = nonneg("Minnesota Schedule M1M", "charitable contributions", charitable)
     if gifts and itemized:
-        raise ValueError("Minnesota Schedule M1M line 11 is not allowed with Schedule M1SA.")
+        raise refuse('State MN Schedules', '11', "Minnesota Schedule M1M line 11 is not allowed with Schedule M1SA.", "Minnesota Schedule M1M line 11 is not allowed with Schedule M1SA.")
     l["10"] = sum((l[str(k)] for k in (1, 2, 3, 4, 5, 6, 9)), ZERO)
     l["11"] = whole(max(ZERO, gifts - 500) / 2)
     l["12"] = ZERO if not social_security else social_security_subtraction(filing_status=filing_status, federal_agi=federal_agi,
@@ -197,16 +198,16 @@ def schedule_m1nr(amounts, *, minnesota_gross_income):
     name = "Minnesota Schedule M1NR"
     unknown = sorted(set(amounts or {}) - set(M1NR_LINES))
     if unknown:
-        raise ValueError(f"{name} has no entry line {unknown[0]}.")
+        raise refuse('State MN Schedules', 'see message', f"{name} has no entry line {unknown[0]}.", f"{name} has no entry line {unknown[0]}.")
     l = {}
     for k in M1NR_LINES:
         for col in "ab":
             text = (amounts or {}).get(k, {}).get(col, "0") or "0"
             l[f"{k}_{col.upper()}"] = signed(text) if int(k) < 16 else nonneg(name, f"line {k}{col.upper()}", text)
     if l.pop("25_B"):
-        raise ValueError(f"{name} line 25 has no column B; leave that income out of lines 1 and 2, column B.")
+        raise refuse('State MN Schedules', '25', f"{name} line 25 has no column B; leave that income out of lines 1 and 2, column B.", f"{name} line 25 has no column B; leave that income out of lines 1 and 2, column B.")
     if l["20_A"] != l["20_B"]:
-        raise ValueError(f"{name} line 20 is the same in both columns (zero for a full-year nonresident).")
+        raise refuse('State MN Schedules', '20', f"{name} line 20 is the same in both columns (zero for a full-year nonresident).", f"{name} line 20 is the same in both columns (zero for a full-year nonresident).")
     for col in "AB":
         l[f"15_{col}"] = sum((l[f"{k}_{col}"] for k in range(1, 15)), ZERO)
         l[f"27_{col}"] = sum((l.get(f"{k}_{col}", ZERO) for k in range(16, 26)), ZERO)
@@ -247,9 +248,9 @@ def schedule_m1rent(*, federal_agi, filing_status, dependents, part_year=False, 
     l = {"1": signed(federal_agi), "2": n("2", spouse_agi), "4": n("4", nonresident_income), "6": Decimal(5200 if over_65_or_disabled else 0),
          "7": Decimal((0, 7280, 14040, 20280, 26000, 31200)[min(5, dependents)]), "8": n("8", seiu_stipend), "11": n("11", rent)}
     if l["2"] and filing_status != "mfs":
-        raise ValueError("Minnesota Schedule M1RENT line 2 is only for married filing separately.")
+        raise refuse('State MN Schedules', '2', "Minnesota Schedule M1RENT line 2 is only for married filing separately.", "Minnesota Schedule M1RENT line 2 is only for married filing separately.")
     if l["4"] and not part_year:
-        raise ValueError("Minnesota Schedule M1RENT line 4 is only for part-year residents.")
+        raise refuse('State MN Schedules', '4', "Minnesota Schedule M1RENT line 4 is only for part-year residents.", "Minnesota Schedule M1RENT line 4 is only for part-year residents.")
     l["3"] = l["1"] + l["2"]
     l["5"] = l["3"] - l["4"]
     l["9"] = l["6"] + l["7"] + l["8"]
@@ -270,7 +271,7 @@ def schedule_m1cwfc(*, federal_agi, filing_status, earned_income="0", older_chil
     require_state_package("MN")
     name = "Minnesota Schedule M1CWFC"
     if filing_status == "mfs" and not separate_exception:
-        raise ValueError(f"{name} is not allowed for married filing separately without the exception.")
+        raise refuse('State MN Schedules', 'n/a', f"{name} is not allowed for married filing separately without the exception.", f"{name} is not allowed for married filing separately without the exception.")
     older, kids = count(name, "older children", older_children, 20), count(name, "qualifying children", children, 20)
     l = {"1": signed(federal_agi), "2": nonneg(name, "line 2", earned_income), "7": Decimal(kids)}
     l["3"] = min(l["2"], Decimal(9480))
@@ -295,7 +296,7 @@ def schedule_m1cwfc(*, federal_agi, filing_status, earned_income="0", older_chil
     if received:
         l["a"], l["b"], l["c"] = received, nonneg(name, "line B", prior_base), Decimal(count(name, "line C", prior_children, 20))
         if not l["c"]:
-            raise ValueError(f"{name} line C is needed with advance payments (see the Summary Letter).")
+            raise refuse('State MN Schedules', 'n/a', f"{name} line C is needed with advance payments (see the Summary Letter).", f"{name} line C is needed with advance payments (see the Summary Letter).")
         l["19"], l["20"] = before - l["18"], l["b"] if before else ZERO
         l["21"] = five_places(l["7"], l["c"])
         l["22"] = whole(l["20"] * l["21"])
@@ -306,7 +307,7 @@ def schedule_m1cwfc(*, federal_agi, filing_status, earned_income="0", older_chil
     if elect_advance:
         young = kids if children_under_17 is None else count(name, "line 29 children", children_under_17, kids)
         if not l["18"] or not young:
-            raise ValueError(f"{name}: advance payments need a 2025 child tax credit and a child under 17.")
+            raise refuse('State MN Schedules', 'n/a', f"{name}: advance payments need a 2025 child tax credit and a child under 17.", f"{name}: advance payments need a 2025 child tax credit and a child under 17.")
         l["28"] = whole(l["18"] / 2)
         l["29"] = five_places(Decimal(young), l["7"])
         l["29_children"] = Decimal(young)
@@ -323,12 +324,12 @@ def schedule_m1cd(*, federal_agi, filing_status, persons=1, expenses="0", earned
     n = lambda k, v: nonneg(name, "line " + k, v)
     people, agi, joint = count(name, "qualifying persons", persons, 20), signed(federal_agi), filing_status == "mfj"
     if filing_status == "mfs" and not separate_exception:
-        raise ValueError(f"{name} is not allowed for married filing separately without the exception.")
+        raise refuse('State MN Schedules', 'n/a', f"{name} is not allowed for married filing separately without the exception.", f"{name} is not allowed for married filing separately without the exception.")
     if not people:
-        raise ValueError(f"{name} needs a qualifying person.")
+        raise refuse('State MN Schedules', 'n/a', f"{name} needs a qualifying person.", f"{name} needs a qualifying person.")
     most = Decimal(3000 if people == 1 else 6000)
     if agi >= (76150 if people == 1 else 88150):
-        raise ValueError(f"{name}: adjusted gross income is above the limit.")
+        raise refuse('State MN Schedules', 'n/a', f"{name}: adjusted gross income is above the limit.", f"{name}: adjusted gross income is above the limit.")
     l = {"2": n("2", earned_income), "5": agi, "1": min(most, n("1", expenses))}
     l["3"] = n("3", spouse_earned_income) if joint else l["2"]
     if n("14", benefits) or n("15", benefits_from_2024):
@@ -387,7 +388,7 @@ def schedule_m1cr(*, state, income="0", tax="0", state_income="0", base, tax_aft
     require_state_package("MN")
     name = "Minnesota Schedule M1CR"
     if str(state).strip().upper() in ("WI", "WISCONSIN", ""):
-        raise ValueError(f"{name} needs a state other than Wisconsin (Wisconsin uses Schedule M1RCR; enter it on Schedule M1C line 3).")
+        raise refuse('State MN Schedules', '3', f"{name} needs a state other than Wisconsin (Wisconsin uses Schedule M1RCR; enter it on Schedule M1C line 3).", f"{name} needs a state other than Wisconsin (Wisconsin uses Schedule M1RCR; enter it on Schedule M1C line 3).")
     l = {"1": nonneg(name, "line 1", income), "2": base, "4a": line_4a, "4b": line_4b, "4": max(ZERO, tax_after_credits),
          "6": nonneg(name, "line 6", tax)}
     l["3"] = five_places(l["1"], l["2"])
@@ -425,7 +426,7 @@ def military_credit(people, federal_agi, ratio=None):
     require_state_package("MN")
     persons, agi = count("Minnesota Schedule M1C", "line 4 persons", people, 2), signed(federal_agi)
     if persons and agi >= 37500:
-        raise ValueError("Minnesota Schedule M1C line 4: adjusted gross income must be under $37,500.")
+        raise refuse('State MN Schedules', '4', "Minnesota Schedule M1C line 4: adjusted gross income must be under $37,500.", "Minnesota Schedule M1C line 4: adjusted gross income must be under $37,500.")
     each = Decimal(750) - whole(max(ZERO, agi - 30000) / 10)
     return (each if ratio is None else whole(each * ratio)) * persons
 
@@ -435,7 +436,7 @@ def schedule_m1w(*, w2s=(), forms_1099=(), entities=()):
     l = {}
     for part, listed in (("1", w2s), ("2", forms_1099), ("3", entities)):
         if len(listed or ()) > 5:
-            raise ValueError("Minnesota Schedule M1W has five rows for each kind; add the rest on a statement.")
+            raise refuse('State MN Schedules', 'n/a', "Minnesota Schedule M1W has five rows for each kind; add the rest on a statement.", "Minnesota Schedule M1W has five rows for each kind; add the rest on a statement.")
         for i, row in enumerate(listed or (), 1):
             l[f"{part}_c{i}"] = nonneg("Minnesota Schedule M1W", f"line {part} income", row.get("income", "0"))
             l[f"{part}_d{i}"] = nonneg("Minnesota Schedule M1W", f"line {part} tax", row.get("tax", "0"))

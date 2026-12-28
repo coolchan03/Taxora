@@ -24,6 +24,7 @@ Not included: NOL computation, Schedule D, Schedule I/J, AMT, credits, QBI compu
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from .diagnostics import refuse
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
@@ -61,7 +62,7 @@ SCHEDULE_B_FIELDS = ("adjusted_total_income", "tax_exempt_interest", "net_gain_s
 
 def _amt(name, value):
     if value is None:
-        raise ValueError(f"Missing Form 1041 input: {name}.")
+        raise refuse('Form 1041', 'n/a', f"Missing Form 1041 input: {name}.", f"Missing Form 1041 input: {name}.")
     if isinstance(value, Decimal):
         value = str(value)
     return money(value)
@@ -76,7 +77,7 @@ def _sum(values):
 
 def exemption_for(entity_type):
     if entity_type not in EXEMPTIONS:
-        raise ValueError(f"Form 1041 entity type not supported: {entity_type!r}.")
+        raise refuse('Form 1041', 'n/a', f"Form 1041 entity type not supported: {entity_type!r}.", f"Form 1041 entity type not supported: {entity_type!r}.")
     return EXEMPTIONS[entity_type]
 
 
@@ -92,7 +93,8 @@ def schedule_b(**kw):
     line7 = max(_sum(line1_to_6), ZERO)
     line11 = v["required_current"] + v["other_distributions"]
     if line11 > v["accounting_income"]:
-        raise ValueError("Schedule B line 11 exceeds line 8 accounting income: "
+        raise refuse('Form 1041', '11', "Schedule B line 11 exceeds line 8 accounting income: "
+                         "accumulation distribution requires Schedule J; refused.", "Schedule B line 11 exceeds line 8 accounting income: "
                          "accumulation distribution requires Schedule J; refused.")
     line13 = line11 - v["tax_exempt_in_distributions"]
     line14 = max(line7 - v["tax_exempt_interest"], ZERO)
@@ -223,7 +225,8 @@ def schedule_g_tax(*, taxable_income, capital_gain="0.00", qualified_dividends_e
     qd = _amt("qualified dividends (line 2b(2))", qualified_dividends_estate)
     if _amt("capital gain (line 4)", capital_gain) != 0:
         if schedule_d is None:
-            raise ValueError("Capital gain present: Schedule D Tax Worksheet needs Schedule D "
+            raise refuse('Form 1041', 'n/a', "Capital gain present: Schedule D Tax Worksheet needs Schedule D "
+                             "column (2) amounts; refused.", "Capital gain present: Schedule D Tax Worksheet needs Schedule D "
                              "column (2) amounts; refused.")
         tax = schedule_d_tax_worksheet(taxable_income=ti, qualified_dividends=qd, **schedule_d)
     elif qd > 0 and ti > 0:
@@ -244,20 +247,20 @@ def compute_page1(*, entity_type, no_distributions=False, schedule_b=None, sched
     Schedule D Tax Worksheet (i1041 2025 Schedule G line 1a).
     """
     if entity_type is None:
-        raise ValueError("Missing Form 1041 input: entity_type.")
+        raise refuse('Form 1041', 'n/a', "Missing Form 1041 input: entity_type.", "Missing Form 1041 input: entity_type.")
     exemption = exemption_for(entity_type)
     v = {name: _amt(name, kw.get(name)) for name in REQUIRED_PAGE1}
     x ={name: _amt(name, kw[name]) for name in LINE_1_TO_8}
     y = {name: _amt(name, kw[name]) for name in LINE_10_TO_15B}
 
     if v["qualified_dividends_beneficiaries"] + v["qualified_dividends_estate"] > x["ordinary_dividends"]:
-        raise ValueError("Qualified dividends (line 2b) exceed ordinary dividends (line 2a).")
+        raise refuse('Form 1041', '2b', "Qualified dividends (line 2b) exceed ordinary dividends (line 2a).", "Qualified dividends (line 2b) exceed ordinary dividends (line 2a).")
 
     line9 = _sum(x.values())
     line16 = _sum(y.values())
     line17 = line9 - line16
     if no_distributions and schedule_b is not None:
-        raise ValueError("Give either a Schedule B support set or no_distributions, not both.")
+        raise refuse('Form 1041', 'n/a', "Give either a Schedule B support set or no_distributions, not both.", "Give either a Schedule B support set or no_distributions, not both.")
     if schedule_b is not None:
         sb = schedule_b_for(schedule_b, line17, line4=x["capital_gain"], entity_type=entity_type,
                             ordinary_dividends=x["ordinary_dividends"])
@@ -267,7 +270,8 @@ def compute_page1(*, entity_type, no_distributions=False, schedule_b=None, sched
         line18 = ZERO
         sb_lines = None
     else:
-        raise ValueError("Income distribution deduction (line 18) refused: Schedule B support "
+        raise refuse('Form 1041', '18', "Income distribution deduction (line 18) refused: Schedule B support "
+                         "not provided. State no_distributions=True only if none were made.", "Income distribution deduction (line 18) refused: Schedule B support "
                          "not provided. State no_distributions=True only if none were made.")
     line19 = v["estate_tax_deduction"]
     line20 = v["qbi_deduction"]
@@ -280,7 +284,8 @@ def compute_page1(*, entity_type, no_distributions=False, schedule_b=None, sched
     if schedule_d is not None:
         from taxora.form1041_schedule_d import capital_loss_carryover, tax_line_1a
         if x["capital_gain"] != schedule_d["page1_line4"]:
-            raise ValueError("Form 1041 line 4 must equal Schedule D line 19 column (3) gain "
+            raise refuse('Form 1041', '4', "Form 1041 line 4 must equal Schedule D line 19 column (3) gain "
+                             "or the line 20 loss; refused.", "Form 1041 line 4 must equal Schedule D line 19 column (3) gain "
                              "or the line 20 loss; refused.")
         line_1a = tax_line_1a(taxable_income=line23, schedule_d_result=schedule_d,
                               qualified_dividends_estate=v["qualified_dividends_estate"],
@@ -316,12 +321,14 @@ def schedule_b_line1(*, line17, line4, entity_type, ordinary_dividends="0.00",
     l4 = _amt("page 1 line 4", line4)
     corpus = _amt("corpus dividends", corpus_dividends)
     if corpus < 0:
-        raise ValueError("Dividends allocable to corpus can't be negative; refused.")
+        raise refuse('Form 1041', 'n/a', "Dividends allocable to corpus can't be negative; refused.", "Dividends allocable to corpus can't be negative; refused.")
     if corpus > 0 and entity_type != "simple_trust":
-        raise ValueError("The Schedule B line 1 subtraction for dividends allocable to corpus "
+        raise refuse('Form 1041', '1', "The Schedule B line 1 subtraction for dividends allocable to corpus "
+                         "applies to a simple trust only; refused.", "The Schedule B line 1 subtraction for dividends allocable to corpus "
                          "applies to a simple trust only; refused.")
     if corpus > _amt("page 1 line 2a", ordinary_dividends):
-        raise ValueError("Dividends allocable to corpus can't be more than page 1 line 2a; "
+        raise refuse('Form 1041', '2a', "Dividends allocable to corpus can't be more than page 1 line 2a; "
+                         "refused.", "Dividends allocable to corpus can't be more than page 1 line 2a; "
                          "refused.")
     if l17 < 0:
         line1 = max(l4, l17) if l4 < 0 else ZERO   # smaller loss = the one nearer zero
@@ -344,12 +351,13 @@ def schedule_b_for(sb_kwargs, line17, *, line4=None, entity_type=None,
         line4 = kw.get("page1_line4_gain", "0.00")
     if kw.get("page1_line4_gain") is not None and _amt(
             "Schedule B page1_line4_gain", kw["page1_line4_gain"]) != _amt("page 1 line 4", line4):
-        raise ValueError("Schedule B line 6 must use page 1 line 4; refused.")
+        raise refuse('Form 1041', '6', "Schedule B line 6 must use page 1 line 4; refused.", "Schedule B line 6 must use page 1 line 4; refused.")
     line1 = schedule_b_line1(line17=line17, line4=line4, entity_type=entity_type,
                              ordinary_dividends=ordinary_dividends, corpus_dividends=corpus)
     entered = kw.get("adjusted_total_income")
     if entered is not None and _amt("Schedule B adjusted_total_income", entered) != line1:
-        raise ValueError(f"Schedule B line 1 must be {line1} (i1041 Schedule B line 1 rules); "
+        raise refuse('Form 1041', '1', f"Schedule B line 1 must be {line1} (i1041 Schedule B line 1 rules); "
+                         "refused.", f"Schedule B line 1 must be {line1} (i1041 Schedule B line 1 rules); "
                          "refused.")
     kw["adjusted_total_income"] = line1
     return schedule_b(**kw)

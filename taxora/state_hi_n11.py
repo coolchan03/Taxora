@@ -20,6 +20,7 @@ from taxora import state_hi_schedules as _s
 from taxora.entry_state_tables import grid, record
 from taxora.release_scope import require_state_package
 from taxora.whole_dollars import ZERO, amount, check_common, signed, whole
+from .diagnostics import refuse
 
 STATUSES = ("1", "2", "3", "4", "5")
 ADJUSTMENTS = {"8": "state and federal wage difference (COLA, ERS)", "9": "out-of-state bond interest", "10": "other additions",
@@ -43,7 +44,7 @@ def tax(filing_status, taxable_income):
     """Line 27 (regular tax)."""
     require_state_package("HI")
     if filing_status not in STATUSES:
-        raise ValueError("Hawaii N-11 filing status must be one of " + ", ".join(STATUSES) + ".")
+        raise refuse('State HI N11', 'n/a', "Hawaii N-11 filing status must be one of " + ", ".join(STATUSES) + ".", "Hawaii N-11 filing status must be one of " + ", ".join(STATUSES) + ".")
     t = amount("Hawaii N-11", "line 26", taxable_income)
     if t < 100000:
         if t < 50:
@@ -70,15 +71,15 @@ def compute_n11(*, filing_status, federal_agi, exemptions, additions="0", subtra
     if adjustments:
         unknown = sorted(set(adjustments) - set(ADJUSTMENTS))
         if unknown or l["11"] or l["19"]:
-            raise ValueError("Hawaii N-11: use lines 8 to 18 or the totals of additions and subtractions, not both.")
+            raise refuse('State HI N11', '8', "Hawaii N-11: use lines 8 to 18 or the totals of additions and subtractions, not both.", "Hawaii N-11: use lines 8 to 18 or the totals of additions and subtractions, not both.")
         l.update({k: a("line " + k, adjustments.get(k, {}).get("amount") or "0") for k in ADJUSTMENTS})
         if l["15"] > 8636 * (2 if filing_status == "2" else 1):
-            raise ValueError("Hawaii N-11 line 15 is limited to $8,636 a person.")
+            raise refuse('State HI N11', '15', "Hawaii N-11 line 15 is limited to $8,636 a person.", "Hawaii N-11 line 15 is limited to $8,636 a person.")
         l["11"], l["19"] = l["8"] + l["9"] + l["10"], sum((l[str(k)] for k in range(13, 19)), ZERO)
     l["12"] = l["7"] + l["11"]
     l["20"] = l["12"] - l["19"]
     if itemized_deductions is not None and itemized_worksheets:
-        raise ValueError("Hawaii N-11: enter the itemized total or the worksheets, not both.")
+        raise refuse('State HI N11', 'n/a', "Hawaii N-11: enter the itemized total or the worksheets, not both.", "Hawaii N-11: enter the itemized total or the worksheets, not both.")
     if itemized_worksheets:
         l.update(_s.itemized_n11(itemized_worksheets, l["20"], filing_status == "3"))
         deduction = l["22"]
@@ -95,7 +96,7 @@ def compute_n11(*, filing_status, federal_agi, exemptions, additions="0", subtra
         l["27a"] = gain
     l["27"] = main + a("tax from other forms", other_forms_tax)
     if claimed_as_dependent and (n311 or renters or child_care):
-        raise ValueError("Hawaii N-11: a person claimed as a dependent cannot take these credits.")
+        raise refuse('State HI N11', 'n/a', "Hawaii N-11: a person claimed as a dependent cannot take these credits.", "Hawaii N-11: a person claimed as a dependent cannot take these credits.")
     lines, l["33"], l["34"], l["35"], l["36"], out = _s.credits(
         form="Hawaii N-11", n311=n311, renters=renters, child_care=child_care, cr=schedule_cr, other_state=other_state, child_restraint=child_restraint,
         typed=(a("line 33", refundable_credits), a("line 35", nonrefundable_credits)), filing_status=filing_status, federal_agi=l["7"], agi=l["20"],
@@ -109,11 +110,11 @@ def compute_n11(*, filing_status, federal_agi, exemptions, additions="0", subtra
     l["42"] = max(ZERO, l["41"] - l["36"])
     l["44"] = a("line 44", contributions)
     if l["44"] > l["42"]:
-        raise ValueError("Hawaii N-11 line 44 contributions cannot exceed the line 42 overpayment.")
+        raise refuse('State HI N11', '44', "Hawaii N-11 line 44 contributions cannot exceed the line 42 overpayment.", "Hawaii N-11 line 44 contributions cannot exceed the line 42 overpayment.")
     l["45"] = l["42"] - l["44"]
     l["46"] = a("line 46", carry_to_estimated)
     if l["46"] > l["45"]:
-        raise ValueError("Hawaii N-11 line 46 cannot exceed line 45.")
+        raise refuse('State HI N11', '46', "Hawaii N-11 line 46 cannot exceed line 45.", "Hawaii N-11 line 46 cannot exceed line 45.")
     l["47a"] = l["45"] - l["46"]
     l["48"] = max(ZERO, l["36"] - l["41"])
     l["50"] = a("line 50", estimated_tax_penalty)

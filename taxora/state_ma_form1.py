@@ -24,6 +24,7 @@ from taxora import state_ma_schedules as ma
 from taxora._state_lines import ZERO, count, gate_inputs, nonneg, signed, status, whole
 from taxora.entry_state_tables import grid
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 _P = "Massachusetts Form 1"
 STATUSES = ("single", "mfj", "mfs", "hoh")
@@ -83,7 +84,7 @@ def _one(name, line, typed, computed):
     if computed is None:
         return typed
     if typed:
-        raise ValueError(f"{name} line {line} is computed; clear the typed amount.")
+        raise refuse('State MA Form1', 'see message', f"{name} line {line} is computed; clear the typed amount.", f"{name} line {line} is computed; clear the typed amount.")
     return computed
 
 
@@ -92,7 +93,7 @@ def detail_lines(name, details, known):
     require_state_package("MA")
     unknown = sorted(set(details or {}) - set(known))
     if unknown:
-        raise ValueError(f"{name} has no entry line {unknown[0]}.")
+        raise refuse('State MA Form1', 'see message', f"{name} has no entry line {unknown[0]}.", f"{name} has no entry line {unknown[0]}.")
     out = {k: nonneg(name, "line " + k, v.get("amount", "0")) for k, v in (details or {}).items()}
     totals = {}
     for k, v in out.items():
@@ -135,7 +136,7 @@ def compute_ma1(*, filing_status, ma_agi=None, wages="0", pensions="0", bank_int
     l["11a"] = min(n("11a", retirement_paid), Decimal(2000))
     l["11b"] = min(n("11b", spouse_retirement_paid), Decimal(2000))
     if l["11b"] and filing_status != "mfj":
-        raise ValueError(f"{_P} line 11b is only for a joint return.")
+        raise refuse('State MA Form1', '11b', f"{_P} line 11b is only for a joint return.", f"{_P} line 11b is only for a joint return.")
     l["14"] = min(whole(n("14a", rent_paid) / 2), Decimal(2000 if filing_status == "mfs" else 4000))
     y, adjustments = ma.schedule_y(amounts=schedule_y) if schedule_y else (None, ZERO)
     b = d = None
@@ -161,7 +162,7 @@ def compute_ma1(*, filing_status, ma_agi=None, wages="0", pensions="0", bank_int
         ltcg, l["24"] = one("24", ltcg, d["21"]), one("24", l["24"], d["22"])
         extra.update({k: v for k, v, used in (("schedule_b", b, schedule_b or d["12"] or d["14"]), ("schedule_d", d, schedule_d)) if used})
     elif l["18"] > l["17"] and (l["20"] or i85 or i12 or ltcg or l["24"]):
-        raise ValueError(f"{_P} excess exemptions against other income are not supported.")
+        raise refuse('State MA Form1', 'n/a', f"{_P} excess exemptions against other income are not supported.", f"{_P} excess exemptions against other income are not supported.")
     l["21"] = l["19"] + l["20"]
     l["22"] = whole(l["21"] * rate) if optional_rate else tax_on_5_percent_income(str(l["21"]))
     l["23a_income"], l["23b_income"] = i85, i12
@@ -183,7 +184,7 @@ def compute_ma1(*, filing_status, ma_agi=None, wages="0", pensions="0", bank_int
         l["29"] = max(ZERO, base - whole((agi - floor) * Decimal("0.10")))
     if other_states:
         if l["28b"]:
-            raise ValueError(f"{_P} line 30 with the 4% surtax needs the online Schedule OJC worksheet; enter the credit.")
+            raise refuse('State MA Form1', '30', f"{_P} line 30 with the 4% surtax needs the online Schedule OJC worksheet; enter the credit.", f"{_P} line 30 with the 4% surtax needs the online Schedule OJC worksheet; enter the credit.")
         ojc = extra["schedule_ojc"] = ma.other_state_credit(
             states=other_states, limited_credit=l["29"], five=(l["10"], whole(l["19"] * rate)),
             short=(b["7"] + b["13c"], whole(l["20"] * rate) + l["23"]) if b else (l["20"], whole(l["20"] * rate)),
@@ -212,19 +213,19 @@ def compute_ma1(*, filing_status, ma_agi=None, wages="0", pensions="0", bank_int
     l.update({k: v for k, v in more.items() if len(k) == 3})
     eic = n("43b", federal_eic)
     if eic and filing_status == "mfs" and not mfs_eic_exception:
-        raise ValueError(f"{_P} line 43 is not allowed for married filing separately without the exception.")
+        raise refuse('State MA Form1', '43', f"{_P} line 43 is not allowed for married filing separately without the exception.", f"{_P} line 43 is not allowed for married filing separately without the exception.")
     l["14a"], l["43b"], l["46a"] = n("14a", rent_paid), eic, Decimal(child_family_persons)
     l["43"] = whole(eic * Decimal("0.40"))
     persons = count(_P, "line 46 persons", child_family_persons)
     if persons and filing_status == "mfs":
-        raise ValueError(f"{_P} line 46 is not allowed for married filing separately.")
+        raise refuse('State MA Form1', '46', f"{_P} line 46 is not allowed for married filing separately.", f"{_P} line 46 is not allowed for married filing separately.")
     l["46"] = Decimal(440 * persons)
     l["48"] = l["43"] + l["44"] + l["46"] + l["47"]
     l["51"] = sum((l[k] for k in ("38", "39", "40", "41", "42", "48", "49", "50")), ZERO)
     l["52"], l["55"] = max(ZERO, l["51"] - l["37"]), max(ZERO, l["37"] - l["51"])
     l["53"] = n("53", apply_to_estimates)
     if l["53"] > l["52"]:
-        raise ValueError(f"{_P} line 53 cannot exceed the line 52 overpayment.")
+        raise refuse('State MA Form1', '53', f"{_P} line 53 cannot exceed the line 52 overpayment.", f"{_P} line 53 cannot exceed the line 52 overpayment.")
     l["54"] = l["52"] - l["53"]
     l["ma_agi"] = agi
     l.update({k: v for k, v in extra.items() if v})

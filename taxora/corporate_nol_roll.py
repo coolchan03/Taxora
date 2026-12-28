@@ -99,3 +99,46 @@ def corporate_nol_base_2025(*, line28_taxable_income_before_nol_and_special, sch
     if line199a is not None and money(line199a) != Decimal("0.00"):
         raise refuse("Form 1120", 'n/a', "A corporation has no 199A deduction on Form 1120; enter 0 or leave blank.", 'Enter 0 or leave the 199A input blank.')
     return base
+
+
+def opening_2025(review):
+    """Ordinary calendar-year corporation only, amounts remaining after prior use."""
+    if (type(review) is not dict or set(review) != {"ordinary_calendar_year", "reviewed", "vintages"}
+            or review["ordinary_calendar_year"] is not True or review["reviewed"] is not True):
+        raise refuse("Form 1120", "29a", "Ordinary calendar-year NOL review is required.",
+                     "Verify prior use and exclude short years, restricted losses, groups and special carrybacks.")
+    rows = eligible_vintages_2025(review["vintages"])
+    buckets = {"pre2018_nol_carryover": Decimal("0.00"), "post2017_nol_carryover": Decimal("0.00")}
+    for row in rows["eligible"]:
+        key = "pre2018_nol_carryover" if row["origin_year"] < 2018 else "post2017_nol_carryover"
+        buckets[key] += row["amount"]
+    return rows, buckets
+
+
+def close_2025(rows, detail):
+    """Allocate the existing page-one calculation to origin years, oldest first."""
+    zero = Decimal("0.00")
+    remaining = [detail["pre2018_used"], detail["post2017_used"]]
+    ledger, next_year = [], []
+    for row in rows["expired"] + rows["eligible"]:
+        year, amount = row["origin_year"], row["amount"]
+        index = int(year >= 2018)
+        used = zero if year < 2005 else min(amount, remaining[index])
+        remaining[index] -= used
+        expired = amount - used if year <= 2005 else zero
+        closing = amount - used - expired
+        ledger.append({"origin_year":year, "opening":amount, "used":used, "expired":expired,
+                       "closing":closing, "expired_before_2025":year < 2005})
+        if closing:
+            next_year.append({"origin_year":year, "amount":format(closing, ".2f")})
+    if any(remaining):
+        raise refuse("Form 1120", "29a", "Unallocated loss deduction.", "Reconcile opening vintages.")
+    generated = detail["generated_2025"]
+    if generated:
+        next_year.append({"origin_year":2025, "amount":format(generated, ".2f")})
+    pre = sum((r["closing"] for r in ledger if r["origin_year"] < 2018), zero)
+    post = sum((r["closing"] for r in ledger if r["origin_year"] >= 2018), generated)
+    return {"ledger":ledger, "opening_2026":next_year, "generated_candidate":generated,
+            "expired":sum((r["expired"] for r in ledger), zero),
+            "pre2018_carryover_out":pre, "post2017_carryover_out":post,
+            "review_required":True, "can_file":False}

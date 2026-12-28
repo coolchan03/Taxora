@@ -13,6 +13,7 @@ Not built: nominee reporting adjustments, Alaska Permanent Fund detail, foreign 
 from decimal import Decimal
 
 from taxora.money import CENT, money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 BASE = Decimal("2700.00")
@@ -24,7 +25,7 @@ FRAC = Decimal("0.000001")
 def _a(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Form 8814 {label} cannot be negative.")
+        raise refuse('Form 8814', 'n/a', f"Form 8814 {label} cannot be negative.", f"Form 8814 {label} cannot be negative.")
     return m
 
 
@@ -35,16 +36,16 @@ def _c(x):
 def election(*, taxable_interest, tax_exempt_interest="0", ordinary_dividends="0", qualified_dividends="0",
              capital_gain_distributions="0", more_than_one_form=False, reviewed):
     if reviewed is not True:
-        raise ValueError("Form 8814 requires an explicitly reviewed input set.")
+        raise refuse('Form 8814', 'n/a', "Form 8814 requires an explicitly reviewed input set.", "Form 8814 requires an explicitly reviewed input set.")
     if more_than_one_form:
-        raise ValueError("Form 8814 line C (more than one form attached) is not built.")
+        raise refuse('Form 8814', 'n/a', "Form 8814 line C (more than one form attached) is not built.", "Form 8814 line C (more than one form attached) is not built.")
     l1a, l1b = _a("line 1a", taxable_interest), _a("line 1b", tax_exempt_interest)
     l2a, l2b, l3 = _a("line 2a", ordinary_dividends), _a("line 2b", qualified_dividends), _a("line 3", capital_gain_distributions)
     if l2b > l2a:
-        raise ValueError("Form 8814 line 2b can't exceed line 2a.")
+        raise refuse('Form 8814', '2b', "Form 8814 line 2b can't exceed line 2a.", "Form 8814 line 2b can't exceed line 2a.")
     l4 = l1a + l2a + l3
     if l4 >= LIMIT:
-        raise ValueError("Form 8814 line 4 is $13,500 or more: do not file; the child files a return.")
+        raise refuse('Form 8814', '4', "Form 8814 line 4 is $13,500 or more: do not file; the child files a return.", "Form 8814 line 4 is $13,500 or more: do not file; the child files a return.")
     r = {"line1a": l1a, "line1b": l1b, "line4": l4}
     if l4 <= BASE:
         r["line12"] = ZERO

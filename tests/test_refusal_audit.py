@@ -149,8 +149,8 @@ class RepositoryAuditTests(unittest.TestCase):
                          sum(1 for item in modules if item.plain > 0 and item.structured == 0))
         self.assertEqual(totals["modules_importing_diagnostics"],
                          sum(1 for item in modules if item.imports_diagnostics))
-        self.assertGreater(totals["structured"], 100)
-        self.assertGreater(totals["plain_total"], 1_000)
+        self.assertGreater(totals["structured"], 6_000)
+        self.assertLess(totals["plain_total"], 100)
         self.assertIn("EICError", self.result["known_errors"])
         self.assertIn("DiagnosticError", self.result["known_errors"])
 

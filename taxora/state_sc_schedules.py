@@ -16,6 +16,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, nonneg, ratio, signed, whole
 from taxora.entry_state_tables import Box, record, rows
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 CENT = Decimal("0.01")
 ACTIVE_TRADE = record(("worksheet_1_profit", "I-335A line 1: SC profit (loss), Schedules C and F"), ("worksheet_1_se_tax", "I-335A line 2: half of self-employment tax"),
@@ -62,12 +63,12 @@ def credits(prefix, sc_tax, other_states=(), listed=None, more=()):
     require_state_package("SC")
     n = lambda label, v: nonneg(prefix, "SC1040TC " + label, v)
     if len(other_states) > 2:
-        raise ValueError(f"{prefix}: the SC1040TC worksheet has room for two other states.")
+        raise refuse('State SC Schedules', 'n/a', f"{prefix}: the SC1040TC worksheet has room for two other states.", f"{prefix}: the SC1040TC worksheet has room for two other states.")
     s = {"1": ZERO, "17": whole(sc_tax)}
     for c, r in zip("ab", other_states):
         gross, both = n("worksheet line 1", r.get("sc_gross_income") or "0"), n("worksheet line 2", r.get("taxed_by_both") or "0")
         if both > gross:
-            raise ValueError(f"{prefix}: SC1040TC worksheet line 2 cannot be more than line 1.")
+            raise refuse('State SC Schedules', '2', f"{prefix}: SC1040TC worksheet line 2 cannot be more than line 1.", f"{prefix}: SC1040TC worksheet line 2 cannot be more than line 1.")
         theirs = n("income taxed by the other state", r.get("other_state_income") or str(both))
         share = min(Decimal(1), ratio(both, theirs, 2))
         w = {"1": gross, "2": both, "4": whole(sc_tax), "6": whole(n("other state's tax", r.get("other_state_tax") or "0") * share)}
@@ -78,12 +79,12 @@ def credits(prefix, sc_tax, other_states=(), listed=None, more=()):
         s["1"] += w["7"]
     for line, v in (listed or {}).items():
         if str(line) not in ("2", "3", "4", "5"):
-            raise ValueError(f"{prefix}: SC1040TC has no typed line {line}.")
+            raise refuse('State SC Schedules', 'see message', f"{prefix}: SC1040TC has no typed line {line}.", f"{prefix}: SC1040TC has no typed line {line}.")
         s[str(line)] = n(f"line {line}", v)
     for line, r in enumerate(more, 6):
         code = str(r.get("code") or "").strip()
         if len(code) != 3 or not code.isdigit() or line > 15:
-            raise ValueError(f"{prefix}: SC1040TC lines 6-15 take up to ten credits, each with its three-digit code.")
+            raise refuse('State SC Schedules', '6', f"{prefix}: SC1040TC lines 6-15 take up to ten credits, each with its three-digit code.", f"{prefix}: SC1040TC lines 6-15 take up to ten credits, each with its three-digit code.")
         s[str(line)] = n(f"line {line}", r.get("amount") or "0")
     s["16"] = sum((v for k, v in s.items() if k.isdigit() and int(k) < 16), ZERO)
     s["18"] = min(s["16"], s["17"])

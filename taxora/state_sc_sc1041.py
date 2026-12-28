@@ -16,6 +16,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from taxora._state_lines import Sheet, ZERO, form_lines, nonneg, signed, split, whole
 from taxora.entry_state_tables import grid, rows
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 WITHHOLDING = Decimal("0.06")
 _INCOME = (("1", "Interest"), ("2", "Dividends"), ("3", "Business income or loss"), ("4", "Capital gain or loss"),
@@ -49,9 +50,9 @@ def compute_sc1041(*, residency="resident", federal_taxable_income="0", exemptio
     require_state_package("SC")
     p = "South Carolina SC1041"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State SC Sc1041', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     if residency not in ENTRY_CHOICES["residency"]:
-        raise ValueError(f"{p}: residency must be resident or nonresident.")
+        raise refuse('State SC Sc1041', 'n/a', f"{p}: residency must be resident or nonresident.", f"{p}: residency must be resident or nonresident.")
     resident = residency == "resident"
     s, a = Sheet(p), Sheet(p + " Part I", "a").typed(adjustments, "1a 1b 1c 1d 1e 2a 2b 2c 2d 2e", "4", label="line")
     a.total("1f", "1a 1b 1c 1d 1e")
@@ -60,11 +61,11 @@ def compute_sc1041(*, residency="resident", federal_taxable_income="0", exemptio
     a.total("5", "3 4")
     people = [r for r in beneficiaries if r.get("income") or r.get("nonresident")]
     if len(people) > 8:
-        raise ValueError(f"{p} Part II has room for eight beneficiaries.")
+        raise refuse('State SC Sc1041', 'n/a', f"{p} Part II has room for eight beneficiaries.", f"{p} Part II has room for eight beneficiaries.")
     weights = [nonneg(p, "beneficiary's share", r.get("income") or 0) for r in people] + [nonneg(p, "fiduciary's share", fiduciary_income)]
     shares = split(a["a5"], weights, _percent)
     if people and not shares:
-        raise ValueError(f"{p} Part II: enter the shares of distributable net income.")
+        raise refuse('State SC Sc1041', 'n/a', f"{p} Part II: enter the shares of distributable net income.", f"{p} Part II: enter the shares of distributable net income.")
     b, own = Sheet(p), Decimal(100)
     for letter, w, (part, amount) in zip([*"abcdefgh"[:len(people)], "i"], weights, shares):
         b[f"b2{letter}"], b[f"b3{letter}"], b[f"b4{letter}"] = w, part, amount
@@ -72,9 +73,9 @@ def compute_sc1041(*, residency="resident", federal_taxable_income="0", exemptio
         b["b2t"], b["b4t"], own = sum(weights), a["a5"], shares[-1][0]
     away = [(r, shares[i][0]) for i, r in enumerate(people) if r.get("nonresident") in (True, "yes", "Yes", "true")]
     if len(away) > 5:
-        raise ValueError(f"{p} Part IV has room for five nonresident beneficiaries.")
+        raise refuse('State SC Sc1041', 'n/a', f"{p} Part IV has room for five nonresident beneficiaries.", f"{p} Part IV has room for five nonresident beneficiaries.")
     if bool(south_carolina_sources) != bool(away or not resident):
-        raise ValueError(f"{p}: Part III is needed for a nonresident return or nonresident beneficiaries, and only then.")
+        raise refuse('State SC Sc1041', 'n/a', f"{p}: Part III is needed for a nonresident return or nonresident beneficiaries, and only then.", f"{p}: Part III is needed for a nonresident return or nonresident beneficiaries, and only then.")
     c, f = Sheet(p + " Part III", "c"), Sheet(p + " Part IV")
     if south_carolina_sources:
         c.columns(south_carolina_sources, {n: "b" if n in ("18", "19f", "19b", "20") else "bc" for n, _ in _INCOME}, tuple("345678"))
@@ -108,7 +109,7 @@ def compute_sc1041(*, residency="resident", federal_taxable_income="0", exemptio
         s["1"], s["2"], s["4"], s["6"] = signed(federal_taxable_income), allowance, shares[-1][1] if shares else a["a5"], allowance
     else:
         if signed(federal_taxable_income):
-            raise ValueError(f"{p}: a nonresident return takes line 1 from Part III.")
+            raise refuse('State SC Sc1041', '1', f"{p}: a nonresident return takes line 1 from Part III.", f"{p}: a nonresident return takes line 1 from Part III.")
         share = c["c9d"] / c["c9b"] if c["c9b"] > 0 else ZERO
         f["e1"] = allowance
         f["e2"] = (min(max(share, ZERO), Decimal(1)) * 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -121,7 +122,7 @@ def compute_sc1041(*, residency="resident", federal_taxable_income="0", exemptio
     s["8"] = ZERO if t < 3560 else whole(t * Decimal("0.03") - 107) if t < 17830 else whole(t * Decimal("0.06") - 642)
     s.typed(taxes, "9 10", label="tax line")
     if s("10") > s["8"] + s("9"):
-        raise ValueError(f"{p} line 10: credits cannot be more than lines 8 and 9.")
+        raise refuse('State SC Sc1041', '10', f"{p} line 10: credits cannot be more than lines 8 and 9.", f"{p} line 10: credits cannot be more than lines 8 and 9.")
     s.total("11", "8 9 -10")
     s["12"] = f("dft")
     s.total("13", "11 12")
@@ -133,6 +134,6 @@ def compute_sc1041(*, residency="resident", federal_taxable_income="0", exemptio
     s.total("17", "16 -13 -18 -19", least=0)
     s.total("20", "13 18 19 -16", least=0)
     if s("21") > s["17"]:
-        raise ValueError(f"{p} line 21 cannot be more than the overpayment.")
+        raise refuse('State SC Sc1041', '21', f"{p} line 21 cannot be more than the overpayment.", f"{p} line 21 cannot be more than the overpayment.")
     s.total("22", "17 -21")
     return {**s, **a, **b, **c, **f}

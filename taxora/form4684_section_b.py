@@ -21,6 +21,7 @@ tax_year=2026: f4684--2026.pdf (sha256 3959d42d..., data/irs-2026-pdf-sha256.jso
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 KINDS = ("business", "income_producing")
@@ -30,24 +31,24 @@ HELD = ("short", "long")
 def _a(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Form 4684 {label} cannot be negative.")
+        raise refuse('Form 4684', 'n/a', f"Form 4684 {label} cannot be negative.", f"Form 4684 {label} cannot be negative.")
     return m
 
 
 def casualty(properties):
     """Part I for one casualty or theft: returns lines 20-27 per property, line 28 and the Part II amounts."""
     if not 1 <= len(properties) <= 4:
-        raise ValueError("Form 4684 Section B Part I has room for one to four properties per casualty.")
+        raise refuse('Form 4684', 'n/a', "Form 4684 Section B Part I has room for one to four properties per casualty.", "Form 4684 Section B Part I has room for one to four properties per casualty.")
     rows, line28 = [], ZERO
     gains = {"short": ZERO, "long": ZERO}
     losses = {(h, k): ZERO for h in HELD for k in KINDS}
     for p in properties:
         if p.get("reviewed") is not True:
-            raise ValueError("Every Form 4684 property must be reviewed before it is used.")
+            raise refuse('Form 4684', 'n/a', "Every Form 4684 property must be reviewed before it is used.", "Every Form 4684 property must be reviewed before it is used.")
         if p.get("held") not in HELD or p.get("kind") not in KINDS:
-            raise ValueError("Say whether each property is held one year or less or longer, and whether it is business or income-producing.")
+            raise refuse('Form 4684', 'n/a', "Say whether each property is held one year or less or longer, and whether it is business or income-producing.", "Say whether each property is held one year or less or longer, and whether it is business or income-producing.")
         if p.get("recapture_may_apply"):
-            raise ValueError("A gain on property held over one year may be section 1245/1250 recapture; use Form 4797 Part III and line 33.")
+            raise refuse('Form 4684', '33', "A gain on property held over one year may be section 1245/1250 recapture; use Form 4797 Part III and line 33.", "A gain on property held over one year may be section 1245/1250 recapture; use Form 4797 Part III and line 33.")
         l20, l21 = _a("line 20", p["basis"]), _a("line 21", p["reimbursement"])
         row = {"20": l20, "21": l21}
         if l21 > l20:
@@ -69,9 +70,9 @@ def casualty(properties):
 def part2(casualties, *, line33="0.00", filer="individual", tax_year=2025):
     """Part II lines 29-39 across all Part I results."""
     if tax_year not in (2024, 2025, 2026):
-        raise ValueError("Form 4684 Section B is built for 2024, 2025 and 2026.")
+        raise refuse('Form 4684', 'n/a', "Form 4684 Section B is built for 2024, 2025 and 2026.", "Form 4684 Section B is built for 2024, 2025 and 2026.")
     if filer != "individual":
-        raise ValueError("Partnerships, S corporations, estates and trusts route Section B differently and are not built.")
+        raise refuse('Form 4684', 'n/a', "Partnerships, S corporations, estates and trusts route Section B differently and are not built.", "Partnerships, S corporations, estates and trusts route Section B differently and are not built.")
     c_short = sum((c["gains"]["short"] for c in casualties), ZERO)
     c_long = sum((c["gains"]["long"] for c in casualties), ZERO)
     s_bi = sum((c["losses"][("short", "business")] for c in casualties), ZERO)

@@ -21,6 +21,7 @@ tax_year=2026: f5695--2026.pdf (sha256 d3a88424..., data/irs-2026-pdf-sha256.jso
 from decimal import Decimal
 
 from taxora.money import CENT, money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 P30 = Decimal("0.30")
@@ -29,7 +30,7 @@ P30 = Decimal("0.30")
 def _a(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Form 5695 {label} cannot be negative.")
+        raise refuse('Form 5695', 'n/a', f"Form 5695 {label} cannot be negative.", f"Form 5695 {label} cannot be negative.")
     return m
 
 
@@ -45,22 +46,22 @@ def clean_energy(*, solar_electric="0", solar_water="0", small_wind="0", geother
                  battery_costs="0", fuel_cell_main_home=None, fuel_cell_costs="0", fuel_cell_kw="0", carryforward_2024="0",
                  limit_line14=None, joint_occupant_fuel_cell=False):
     if joint_occupant_fuel_cell:
-        raise ValueError("Form 5695 line 7c joint occupant rule is not built.")
+        raise refuse('Form 5695', '7c', "Form 5695 line 7c joint occupant rule is not built.", "Form 5695 line 7c joint occupant rule is not built.")
     battery = _a("line 5b", battery_costs)
     if battery > 0 and battery_kwh_at_least_3 is not True:
-        raise ValueError("Form 5695 line 5a: battery storage under 3 kWh gets no credit.")
+        raise refuse('Form 5695', '5a', "Form 5695 line 5a: battery storage under 3 kWh gets no credit.", "Form 5695 line 5a: battery storage under 3 kWh gets no credit.")
     l6a = sum((_a("property cost", x) for x in (solar_electric, solar_water, small_wind, geothermal)), ZERO) + battery
     l6b = _c(l6a * P30)
     fc = _a("line 8", fuel_cell_costs)
     if fc > 0 and fuel_cell_main_home is not True:
-        raise ValueError("Form 5695 line 7a: fuel cell property must be on a main home in the United States.")
+        raise refuse('Form 5695', '7a', "Form 5695 line 7a: fuel cell property must be on a main home in the United States.", "Form 5695 line 7a: fuel cell property must be on a main home in the United States.")
     l9 = _c(fc * P30)
     kw = Decimal(str(fuel_cell_kw))
     l10 = ZERO if kw < Decimal("0.5") else _c(kw * 1000)
     l11 = min(l9, l10) if fc > 0 else ZERO
     l13 = l6b + l11 + _a("line 12", carryforward_2024)
     if l13 > 0 and limit_line14 is None:
-        raise ValueError("Form 5695 line 14 (Credit Limit Worksheet) is required.")
+        raise refuse('Form 5695', '14', "Form 5695 line 14 (Credit Limit Worksheet) is required.", "Form 5695 line 14 (Credit Limit Worksheet) is required.")
     l15 = min(l13, _a("line 14", limit_line14)) if l13 > 0 else ZERO
     return {"line6a": l6a, "line6b": l6b, "line9": l9, "line10": l10, "line11": l11, "line13": l13, "line15": l15,
             "line16": l13 - l15}
@@ -72,17 +73,17 @@ def home_improvement(*, main_home=None, original_user=None, five_year_use=None, 
                      audit_cost="0", heat_pumps_and_biomass="0", limit_line31=None, joint_occupant=False,
                      condominium=False):
     if joint_occupant or condominium:
-        raise ValueError("Form 5695 lines 32a/32b special rules (joint occupants, condominium) are not built.")
+        raise refuse('Form 5695', '32a', "Form 5695 lines 32a/32b special rules (joint occupants, condominium) are not built.", "Form 5695 lines 32a/32b special rules (joint occupants, condominium) are not built.")
     amounts = [insulation, door_most_expensive, doors_other, windows, central_ac, gas_water_heaters, furnaces,
                enabling_cost, audit_cost, heat_pumps_and_biomass]
     if sum((_a("amount", x) for x in amounts), ZERO) > 0:
         if not (main_home is True and original_user is True and five_year_use is True):
-            raise ValueError("Form 5695 lines 17a-17c: a No answer bars the credit; clear the amounts.")
+            raise refuse('Form 5695', '17a', "Form 5695 lines 17a-17c: a No answer bars the credit; clear the amounts.", "Form 5695 lines 17a-17c: a No answer bars the credit; clear the amounts.")
     if construction_related:
-        raise ValueError("Form 5695 line 17e: construction-related improvements must be excluded before entry.")
+        raise refuse('Form 5695', '17e', "Form 5695 line 17e: construction-related improvements must be excluded before entry.", "Form 5695 line 17e: construction-related improvements must be excluded before entry.")
     enabling = _a("line 25c", enabling_cost)
     if enabling > 0 and enabling_property_eligible is not True:
-        raise ValueError("Form 5695 line 25a: enabling property needs a Yes answer.")
+        raise refuse('Form 5695', '25a', "Form 5695 line 25a: enabling property needs a Yes answer.", "Form 5695 line 25a: enabling property needs a Yes answer.")
     l18b = _cap(_a("line 18a", insulation), 1200)
     l19c = _cap(_a("line 19a", door_most_expensive), 250)
     l19h = min(l19c + _c((_a("line 19d/e", doors_other)) * P30), Decimal(500))
@@ -96,7 +97,7 @@ def home_improvement(*, main_home=None, original_user=None, five_year_use=None, 
     l29h = _cap(_a("line 29g", heat_pumps_and_biomass), 2000)
     l30 = l28 + l29h
     if l30 > 0 and limit_line31 is None:
-        raise ValueError("Form 5695 line 31 (Credit Limit Worksheet) is required.")
+        raise refuse('Form 5695', '31', "Form 5695 line 31 (Credit Limit Worksheet) is required.", "Form 5695 line 31 (Credit Limit Worksheet) is required.")
     l32 = min(l30, _a("line 31", limit_line31)) if l30 > 0 else ZERO
     return {"line18b": l18b, "line19h": l19h, "line20d": l20d, "line22d": l22d, "line23d": l23d, "line24d": l24d,
             "line25e": l25e, "line26c": l26c, "line27": l27, "line28": l28, "line29h": l29h, "line30": l30,
@@ -106,7 +107,7 @@ def home_improvement(*, main_home=None, original_user=None, five_year_use=None, 
 def carryforward_2026(*, carryforward_from_2025, limit_line2, reviewed):
     """2026 Form 5695 lines 1-4: line 2 is the entered Residential Clean Energy Credit Limit Worksheet amount."""
     if reviewed is not True:
-        raise ValueError("Form 5695 requires an explicitly reviewed input set.")
+        raise refuse('Form 5695', 'n/a', "Form 5695 requires an explicitly reviewed input set.", "Form 5695 requires an explicitly reviewed input set.")
     l1, l2 = _a("line 1", carryforward_from_2025), _a("line 2", limit_line2)
     l3 = min(l1, l2)
     return {"line1": l1, "line2": l2, "line3": l3, "line4": l1 - l3, "schedule3_line5a": l3}

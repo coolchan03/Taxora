@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import os
 
+from taxora.diagnostics import refuse
+
 V1_TAX_YEAR = 2025
 V1_FEDERAL_ONLY = True
 STATES_ENV_VAR = "TAXORA_STATES"
@@ -49,11 +51,12 @@ def states_inactive_message() -> str:
 
 
 def require_states_active(environ=None) -> None:
-    """Raise ValueError when state returns are not active for this run."""
+    """Raise a structured refusal when state returns are not active for this run."""
     if not states_active(environ):
         switch = states_switch_state(environ)
         suffix = f" (the current {STATES_ENV_VAR} value is not recognised)" if switch == "invalid" else ""
-        raise ValueError(states_inactive_message() + suffix)
+        raise refuse("State returns", "Release switch", states_inactive_message() + suffix,
+                     f"Set {STATES_ENV_VAR}=1 to activate reviewed state packages for testing, or clear it to keep federal only.")
 
 
 def require_state_package(code: str) -> None:
@@ -66,7 +69,9 @@ def require_state_package(code: str) -> None:
         return
     switch = states_switch_state()
     suffix = f" (the current {STATES_ENV_VAR} value is not recognised)" if switch == "invalid" else ""
-    raise ValueError(f"{code} state workpaper is not active. " + states_inactive_message() + suffix)
+    raise refuse("State returns", "Release switch",
+                 f"{code} state workpaper is not active. " + states_inactive_message() + suffix,
+                 f"Set {STATES_ENV_VAR}=1 to activate reviewed state packages for testing, or clear it to keep federal only.")
 
 
 def scope_label(environ=None) -> str:

@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from .diagnostics import refuse
 
 GENESIS = "0" * 64
 
@@ -32,12 +33,12 @@ def _entry_hash(prev_hash: str, snapshot: dict) -> str:
 def append_entry(prev_hash: str, snapshot: dict) -> dict:
     """Return a new chain entry for snapshot, linked to prev_hash."""
     if type(snapshot) is not dict or any(key not in snapshot for key in _FIELDS):
-        raise ValueError("Snapshot must carry tax_year, revision, digest and saved_at.")
+        raise refuse('Revision Chain', 'n/a', "Snapshot must carry tax_year, revision, digest and saved_at.", "Snapshot must carry tax_year, revision, digest and saved_at.")
     revision = snapshot["revision"]
     if type(revision) is not int or revision < 1:
-        raise ValueError("Revision numbers start at one.")
+        raise refuse('Revision Chain', 'n/a', "Revision numbers start at one.", "Revision numbers start at one.")
     if type(prev_hash) is not str or len(prev_hash) != 64:
-        raise ValueError("Previous hash must be a 64-character digest.")
+        raise refuse('Revision Chain', 'n/a', "Previous hash must be a 64-character digest.", "Previous hash must be a 64-character digest.")
     entry = {key: copy.deepcopy(snapshot[key]) for key in _FIELDS}
     entry["prev_hash"] = prev_hash
     entry["hash"] = _entry_hash(prev_hash, entry)

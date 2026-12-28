@@ -2,6 +2,7 @@
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora._state_lines import Sheet, ZERO, nonneg, signed, whole
+from .diagnostics import refuse
 
 CAPTIONS = {"federal_taxable_income": "Federal taxable income before net operating loss", "additions": "State additions",
             "subtractions": "State subtractions", "sales_in_state": "Sales in the state", "sales_everywhere": "Sales everywhere",
@@ -17,13 +18,13 @@ def factor(p, inside, everywhere, name="sales"):
     """Six decimals; 1 when nothing is entered (all business in the state)."""
     a, b = nonneg(p, f"{name} in the state", inside), nonneg(p, f"{name} everywhere", everywhere)
     if a > b:
-        raise ValueError(f"{p}: {name} in the state cannot be more than {name} everywhere.")
+        raise refuse(' State Corporation Law', 'n/a', f"{p}: {name} in the state cannot be more than {name} everywhere.", f"{p}: {name} in the state cannot be more than {name} everywhere.")
     return (a / b).quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP) if b else Decimal(1)
 
 
 def start(p, reviewed, federal_taxable_income, additions, subtractions):
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse(' State Corporation Law', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     s = Sheet(p)
     s["federal_taxable_income"] = signed(federal_taxable_income)
     s["additions"], s["subtractions"] = nonneg(p, "additions", additions), nonneg(p, "subtractions", subtractions)
@@ -47,7 +48,7 @@ def finish(p, s, tax, minimum, credits, payments):
     s["tax"] = max(tax, Decimal(minimum))
     s["credits"] = nonneg(p, "credits", credits)
     if s["credits"] > s["tax"] - minimum:
-        raise ValueError(f"{p}: credits cannot reduce the tax below " + (f"the ${minimum:,} minimum." if minimum else "zero."))
+        raise refuse(' State Corporation Law', 'n/a', f"{p}: credits cannot reduce the tax below " + (f"the ${minimum:,} minimum." if minimum else "zero."), f"{p}: credits cannot reduce the tax below " + (f"the ${minimum:,} minimum." if minimum else "zero."))
     s["tax_after_credits"], s["payments"] = s["tax"] - s["credits"], nonneg(p, "payments", payments)
     s["amount_due"] = max(s["tax_after_credits"] - s["payments"], ZERO)
     s["overpayment"] = max(s["payments"] - s["tax_after_credits"], ZERO)

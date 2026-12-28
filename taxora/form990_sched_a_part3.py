@@ -24,6 +24,7 @@ of disqualified persons.
 from decimal import ROUND_HALF_UP, Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 YEARS = (2021, 2022, 2023, 2024, 2025)
@@ -34,16 +35,16 @@ ONE_PERCENT = Decimal("0.01")
 
 def _amt(label, value):
     if value is None:
-        raise ValueError(f"Missing Schedule A Part III entry: {label}; enter 0 if none.")
+        raise refuse('Form 990', 'n/a', f"Missing Schedule A Part III entry: {label}; enter 0 if none.", f"Missing Schedule A Part III entry: {label}; enter 0 if none.")
     amount = money(value if isinstance(value, str) else str(value))
     if amount < ZERO:
-        raise ValueError(f"Schedule A Part III {label} can't be negative.")
+        raise refuse('Form 990', 'n/a', f"Schedule A Part III {label} can't be negative.", f"Schedule A Part III {label} can't be negative.")
     return amount
 
 
 def _row(label, cols):
     if set(cols) != set(YEARS):
-        raise ValueError(f"Schedule A Part III {label}: enter all five years 2021-2025.")
+        raise refuse('Form 990', 'n/a', f"Schedule A Part III {label}: enter all five years 2021-2025.", f"Schedule A Part III {label}: enter all five years 2021-2025.")
     vals = {y: _amt(f"{label} ({y})", cols[y]) for y in YEARS}
     return {**vals, "f": sum(vals.values(), ZERO)}
 
@@ -54,7 +55,7 @@ def part3(*, rows, payors_7b, first_five_years, line16_prior_public, line18_prio
     payors_7b: [{"name", "years": {year: amount}}] (lines 2 and 3 receipts from other than
     disqualified persons)."""
     if reviewed is not True:
-        raise ValueError("Schedule A Part III requires an explicitly reviewed input set.")
+        raise refuse('Form 990', 'n/a', "Schedule A Part III requires an explicitly reviewed input set.", "Schedule A Part III requires an explicitly reviewed input set.")
     need = ("1", "2", "3", "4", "5", "7a", "10a", "10b", "11", "12")
     r = {k: _row(f"line {k}", rows[k]) for k in need}
     l6 = {y: sum((r[k][y] for k in ("1", "2", "3", "4", "5")), ZERO) for y in YEARS}
@@ -63,7 +64,7 @@ def part3(*, rows, payors_7b, first_five_years, line16_prior_public, line18_prio
     for d in (l6, l10c, l13):
         d["f"] = sum((d[y] for y in YEARS), ZERO)
     if l13["f"] <= 0:
-        raise ValueError("Schedule A Part III line 13 column (f) must be above zero.")
+        raise refuse('Form 990', '13', "Schedule A Part III line 13 column (f) must be above zero.", "Schedule A Part III line 13 column (f) must be above zero.")
     l7b = {y: ZERO for y in YEARS}
     for p in payors_7b:
         row = _row(f"payor {p.get('name')}", p["years"])
@@ -77,7 +78,7 @@ def part3(*, rows, payors_7b, first_five_years, line16_prior_public, line18_prio
     l8 = {y: l6[y] - l7c[y] for y in YEARS}
     l8["f"] = l6["f"] - l7c["f"]
     if any(v < 0 for v in l8.values()):
-        raise ValueError("Schedule A Part III line 8 is below zero; lines 7a and 7b exceed line 6.")
+        raise refuse('Form 990', '8', "Schedule A Part III line 8 is below zero; lines 7a and 7b exceed line 6.", "Schedule A Part III line 8 is below zero; lines 7a and 7b exceed line 6.")
     out = {"6": l6, "7b": l7b, "7c": l7c, "8": l8, "10c": l10c, "13": l13}
     if first_five_years is True:
         out["status"] = "line 14: first five years; stop"

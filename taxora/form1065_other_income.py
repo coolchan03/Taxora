@@ -10,6 +10,7 @@ from decimal import Decimal
 
 from taxora.money import money
 from taxora.source_registry import require_verified
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 FIELDS = {"description", "income_type", "source_reference", "amount",
@@ -21,36 +22,36 @@ def compute_line7(*, items):
     require_verified("f1065", 2025)
     require_verified("i1065", 2025)
     if type(items) is not list:
-        raise ValueError("Form 1065 line 7 statement items must be a list.")
+        raise refuse('Form 1065', '7', "Form 1065 line 7 statement items must be a list.", "Form 1065 line 7 statement items must be a list.")
     total = ZERO
     statement = []
     sources = set()
     for index, row in enumerate(items):
         if type(row) is not dict:
-            raise ValueError(f"Form 1065 line 7 item {index + 1} must be an object.")
+            raise refuse('Form 1065', '7', f"Form 1065 line 7 item {index + 1} must be an object.", f"Form 1065 line 7 item {index + 1} must be an object.")
         unknown = set(row) - FIELDS
         if unknown:
-            raise ValueError(f"Unknown Form 1065 line 7 field(s): {', '.join(sorted(unknown))}.")
+            raise refuse('Form 1065', '7', f"Unknown Form 1065 line 7 field(s): {', '.join(sorted(unknown))}.", f"Unknown Form 1065 line 7 field(s): {', '.join(sorted(unknown))}.")
         missing = FIELDS - set(row)
         if missing:
-            raise ValueError(f"Missing Form 1065 line 7 field: {sorted(missing)[0]}.")
+            raise refuse('Form 1065', '7', f"Missing Form 1065 line 7 field: {sorted(missing)[0]}.", f"Missing Form 1065 line 7 field: {sorted(missing)[0]}.")
         for key in ("description", "income_type", "source_reference"):
             if type(row[key]) is not str or not row[key].strip():
-                raise ValueError(f"Form 1065 line 7 item {index + 1} requires {key.replace('_', ' ')}.")
+                raise refuse('Form 1065', '7', f"Form 1065 line 7 item {index + 1} requires {key.replace('_', ' ')}.", f"Form 1065 line 7 item {index + 1} requires {key.replace('_', ' ')}.")
         if type(row["trade_or_business"]) is not bool or type(row["included_lines_1_to_6"]) is not bool:
-            raise ValueError("Form 1065 line 7 scope confirmations must be explicit booleans.")
+            raise refuse('Form 1065', '7', "Form 1065 line 7 scope confirmations must be explicit booleans.", "Form 1065 line 7 scope confirmations must be explicit booleans.")
         if not row["trade_or_business"]:
-            raise ValueError("Form 1065 line 7 only accepts trade or business income.")
+            raise refuse('Form 1065', '7', "Form 1065 line 7 only accepts trade or business income.", "Form 1065 line 7 only accepts trade or business income.")
         if row["included_lines_1_to_6"]:
-            raise ValueError("Form 1065 line 7 cannot duplicate income included on lines 1 through 6.")
+            raise refuse('Form 1065', '7', "Form 1065 line 7 cannot duplicate income included on lines 1 through 6.", "Form 1065 line 7 cannot duplicate income included on lines 1 through 6.")
         reference = row["source_reference"].strip()
         if reference in sources:
-            raise ValueError(f"Duplicate Form 1065 line 7 source reference: {reference}.")
+            raise refuse('Form 1065', '7', f"Duplicate Form 1065 line 7 source reference: {reference}.", f"Duplicate Form 1065 line 7 source reference: {reference}.")
         sources.add(reference)
         try:
             amount = money(row["amount"])
         except ValueError as exc:
-            raise ValueError(f"Invalid Form 1065 line 7 item {index + 1} amount: {exc}") from None
+            raise refuse('Form 1065', '7', f"Invalid Form 1065 line 7 item {index + 1} amount: {exc}", f"Invalid Form 1065 line 7 item {index + 1} amount: {exc}") from None
         total += amount
         statement.append({"description": row["description"].strip(),
                           "income_type": row["income_type"].strip(),

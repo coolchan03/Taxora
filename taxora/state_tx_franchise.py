@@ -149,6 +149,8 @@ def _apply_tx_credits(tax_due: Decimal, available, claimed) -> dict:
 def _money(value) -> Decimal:
     if not isinstance(value, Decimal):
         raise TxFranchiseError("Amounts must be Decimal; floats are refused.")
+    if not value.is_finite():
+        raise TxFranchiseError("Amounts must be finite.")
     if value < 0:
         raise TxFranchiseError("Negative revenue is refused.")
     return value
@@ -167,15 +169,41 @@ def no_tax_due_check(annualized_total_revenue: Decimal) -> bool:
     return _money(annualized_total_revenue) <= NO_TAX_DUE_THRESHOLD_2025
 
 
-def tx_franchise_status(annualized_total_revenue: Decimal) -> dict:
+def tx_franchise_status(annualized_total_revenue: Decimal, *, entity_case=None,
+                        zero_texas_receipts=None) -> dict:
+    """2025 report index. Never infer entity classification from revenue.
+    entity_case is a reviewed, mutually exclusive classification. Leave unknown
+    or overlapping exceptions unset for review. Ordinary cases exclude exemptions.
+    """
     require_state_package("TX")
     no_tax_due = no_tax_due_check(annualized_total_revenue)
+    if entity_case not in (None, "ordinary", "passive", "reit", "qualified_veteran_first_five"):
+        raise TxFranchiseError("Unsupported report classification.")
+    if zero_texas_receipts is not None and type(zero_texas_receipts) is not bool:
+        raise TxFranchiseError("Zero Texas receipts must be reviewed as true or false.")
+    report = information = "review"
+    if entity_case in ("passive", "reit"):
+        report = "long_or_eligible_ez"
+        information = "none" if entity_case == "passive" else "pir_or_oir"
+    elif entity_case == "ordinary":
+        information = "pir_or_oir"
+        if zero_texas_receipts is True or not no_tax_due:
+            report = "long_or_eligible_ez"
+        elif zero_texas_receipts is False:
+            report = "none"
+    elif entity_case == "qualified_veteran_first_five" and zero_texas_receipts is False:
+        report = information = "none"
+    if report == "long_or_eligible_ez" and annualized_total_revenue > EZ_REVENUE_LIMIT_2025:
+        report = "long"
     return {
         "jurisdiction": "TX",
         "report_year": REPORT_YEAR,
         "state_status": jurisdiction_status("TX")["status"],
         "no_tax_due": no_tax_due,
-        "taxable_entity": not no_tax_due,
+        "taxable_entity": not no_tax_due,  # legacy revenue flag only
+        "franchise_report": report, "information_report": information,
+        "can_file": False, "can_efile": False,
+        "report_source": "https://comptroller.texas.gov/taxes/franchise/forms/2025-franchise.php",
         "ez_eligible": annualized_total_revenue <= EZ_REVENUE_LIMIT_2025,
     }
 

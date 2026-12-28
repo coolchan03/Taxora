@@ -12,6 +12,7 @@ from taxora._state_business import over, read, reviewed_only, share, split_ratio
 from taxora.entry_state_tables import record
 from taxora.release_scope import require_state_package
 from taxora.whole_dollars import ZERO, amount
+from .diagnostics import refuse
 
 S = lambda a, z: [str(i) for i in range(a, z + 1)]
 _b = lambda text: tuple((k.strip(), f"Line {k.strip()}: {v.strip()}") for k, v in (x.split("=") for x in text.split(";")))
@@ -60,9 +61,9 @@ def _allocate(out, base, entered, boxes, first):
 
 def _loss_deduction(income, claimed, cap=None):
     if claimed and claimed > max(income, ZERO):
-        raise ValueError("Illinois net loss deduction cannot be more than the income.")
+        raise refuse('State IL Business', 'n/a', "Illinois net loss deduction cannot be more than the income.", "Illinois net loss deduction cannot be more than the income.")
     if cap and claimed > cap:
-        raise ValueError(f"Illinois net loss deduction is limited to ${cap:,} for 2025.")
+        raise refuse('State IL Business', 'n/a', f"Illinois net loss deduction is limited to ${cap:,} for 2025.", f"Illinois net loss deduction is limited to ${cap:,} for 2025.")
 
 
 def _balance(out, owed, first, pay, credit):
@@ -71,14 +72,14 @@ def _balance(out, owed, first, pay, credit):
     out[n(0)] = total(out, pay)
     out[n(1)] = over(out[n(0)], owed)
     if out[credit] > out[n(1)]:
-        raise ValueError("Illinois: the amount credited forward cannot be more than the overpayment.")
+        raise refuse('State IL Business', 'n/a', "Illinois: the amount credited forward cannot be more than the overpayment.", "Illinois: the amount credited forward cannot be more than the overpayment.")
     out[str(int(credit) + 1)] = out[n(1)] - out[credit]
     out[str(int(credit) + 3)] = over(owed, out[n(0)])
 
 
 def _debt(out, line, base):
     if out[line] and out[line] > max(-base, ZERO):
-        raise ValueError("Illinois discharge of indebtedness adjustment can only reduce a loss to zero.")
+        raise refuse('State IL Business', 'n/a', "Illinois discharge of indebtedness adjustment can only reduce a loss to zero.", "Illinois discharge of indebtedness adjustment can only reduce a loss to zero.")
 
 
 def compute_il1120(*, income=None, subtractions=None, apportionment=None, tax_lines=None, reviewed=False):
@@ -102,7 +103,7 @@ def compute_il1120(*, income=None, subtractions=None, apportionment=None, tax_li
     out["44"] = out["50"] = over(out["42"], out["43"])
     out["49"] = out["53"] = over(out["47"], out["48"])
     if out["51"] > out["50"] or out["54"] > out["53"]:
-        raise ValueError("Illinois foreign insurer reductions cannot be more than the tax.")
+        raise refuse('State IL Business', 'n/a', "Illinois foreign insurer reductions cannot be more than the tax.", "Illinois foreign insurer reductions cannot be more than the tax.")
     out["52"], out["55"] = out["50"] - out["51"], out["53"] - out["54"]
     out["58"] = total(out, ("52", "55", "56", "57"))
     out["60"] = out["58"] + out["59"]
@@ -120,7 +121,7 @@ def _entity_tax(out, tax_boxes_line61):
     if not out["61"] and not tax_boxes_line61:
         out["61"] = times(out["60"], "0.0495")
     if out["61"] and not out["60"]:
-        raise ValueError("Illinois pass-through entity tax needs the entity's income on line 60.")
+        raise refuse('State IL Business', '60', "Illinois pass-through entity tax needs the entity's income on line 60.", "Illinois pass-through entity tax needs the entity's income on line 60.")
 
 
 def compute_il1120st(*, federal=None, changes_st=None, allocation=None, tax_lines_st=None, reviewed=False):
@@ -169,16 +170,16 @@ def compute_il1065(*, investment_partnership=False, federal=None, changes_1065=N
     out["53"] = out["49"] - out["52"]
     if investment_partnership:
         if out["55"] or out["57"]:
-            raise ValueError("Illinois: an investment partnership skips Step 8.")
+            raise refuse('State IL Business', 'n/a', "Illinois: an investment partnership skips Step 8.", "Illinois: an investment partnership skips Step 8.")
     else:
         if out["59b"]:
-            raise ValueError("Illinois line 59b is for an investment partnership.")
+            raise refuse('State IL Business', '59b', "Illinois line 59b is for an investment partnership.", "Illinois line 59b is for an investment partnership.")
         out["54"] = times(max(out["53"], ZERO), "0.015")
         out["56"] = out["54"] + out["55"]
         out["58"] = over(out["56"], out["57"])
     _entity_tax(out, (tax_lines_1065 or {}).get("61"))
     if out["61"] and out["59a"]:
-        raise ValueError("Illinois: line 59a stays blank when line 61 is completed.")
+        raise refuse('State IL Business', '59a', "Illinois: line 59a stays blank when line 61 is completed.", "Illinois: line 59a stays blank when line 61 is completed.")
     out["59"] = out["59a"] + out["59b"]
     out["62"] = total(out, ("58", "59", "61"))
     out["64"] = out["62"] + out["63"]

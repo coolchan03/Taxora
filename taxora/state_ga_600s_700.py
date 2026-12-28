@@ -17,6 +17,7 @@ from decimal import Decimal
 from taxora._state_lines import Sheet, ZERO, form_lines, whole
 from taxora.release_scope import require_state_package
 from taxora.state_ga_form600 import RATE, RATIO, _net_worth, _pos, _ratio, _tax_due, nol_schedule9
+from .diagnostics import refuse
 
 _INCOME = ("1 Ordinary income or loss; 2 Net rental real estate income or loss; 3a Other gross rental income; 3b Other rental expenses; 4a Interest;"
            " 4b Dividends; 4c Royalties; 4d Net short-term capital gain or loss; 4e Net long-term capital gain or loss; 4f Other portfolio income or loss; ")
@@ -58,7 +59,7 @@ def _income(p, s, table, lines, losses, additions, subtractions, names, receipts
         share = _ratio("gross receipts", "" if ga is None else ga, "" if everywhere is None else everywhere)
         s.update({f"s{ratio_}_1a": _pos("receipts", ga), f"s{ratio_}_1b": _pos("receipts", everywhere), f"s{ratio_}_2": share})
     elif n("2") or n("6"):
-        raise ValueError(f"{p}: income allocated in or out of Georgia needs the gross receipts.")
+        raise refuse('State GA 600S 700', 'n/a', f"{p}: income allocated in or out of Georgia needs the gross receipts.", f"{p}: income allocated in or out of Georgia needs the gross receipts.")
     n[f"s{net}_4"], n[f"s{net}_5"] = share, whole(n("3") * share)
     n.total("7", "5 6")
     for part in (t, a, b, n):
@@ -77,7 +78,7 @@ def _tax(p, s, net_income, election, additional, older, newer, passive, loss_sch
         s.update({f"s{loss_schedule}_{k}": v for k, v in lines.items()})
     one["s1_4"], one["s1_5"] = n["5"], _pos("Schedule 1 line 5", passive)
     if one("5") > max(one("3") - one("4"), ZERO):
-        raise ValueError(f"{p} Schedule 1 line 5 cannot be more than the income left after line 4.")
+        raise refuse('State GA 600S 700', '5', f"{p} Schedule 1 line 5 cannot be more than the income left after line 4.", f"{p} Schedule 1 line 5 cannot be more than the income left after line 4.")
     one.total("6", "3 -4 -5")
     one["s1_7"] = whole(max(one("6"), ZERO) * RATE)
     s.update(one)
@@ -92,7 +93,7 @@ def compute_600s(*, s_income=None, additions=None, subtractions=None, gross_rece
     require_state_package("GA")
     p = "Georgia Form 600S"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State GA 600S 700', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     s = {}
     net = _income(p, s, s_income, (7,), "5 6", additions, subtractions, (6, 7, 8, 9, 5), (gross_receipts_georgia, gross_receipts_everywhere),
                   (allocated_everywhere, allocated_to_georgia))
@@ -112,7 +113,7 @@ def compute_700(*, p_income=None, additions=None, subtractions=None, gross_recei
     require_state_package("GA")
     p = "Georgia Form 700"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State GA 600S 700', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     s = {}
     net = _income(p, s, p_income, (8,), "5 6 7", additions, subtractions, (8, 5, 6, 7, 2), (gross_receipts_georgia, gross_receipts_everywhere),
                   (allocated_everywhere, allocated_to_georgia))

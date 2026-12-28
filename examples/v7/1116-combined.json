@@ -1,0 +1,44 @@
+{
+  "tax_year": 2025,
+  "form": "1116-combined",
+  "reviewed_scope": true,
+  "inputs": {
+    "18": 50000,
+    "20": 7000,
+    "categories": {
+      "passive": {
+        "sources": [
+          {
+            "id": "A",
+            "country": "CA",
+            "gross": 3000,
+            "deductions": 500,
+            "tax": 400
+          },
+          {
+            "id": "B",
+            "country": "FR",
+            "gross": 2000,
+            "deductions": 500,
+            "tax": 350
+          }
+        ],
+        "carry": 100,
+        "reduction": 0
+      },
+      "general": {
+        "sources": [
+          {
+            "id": "C",
+            "country": "CA",
+            "gross": 6000,
+            "deductions": 1000,
+            "tax": 510
+          }
+        ],
+        "carry": 0,
+        "reduction": 10
+      }
+    }
+  }
+}

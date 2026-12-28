@@ -200,3 +200,25 @@ class DeductionBridge(unittest.TestCase):
     def test_income_mismatch(self):
         t=self.bound();t[2]["agi"]=t[2]["magi"]="100001"
         with self.assertRaises(WorkpaperError):self.call(t)
+
+class ScheduleAYearTests(unittest.TestCase):
+    def test_combined_propagates_provisional_salt(self):
+        a,p=fixture(expenses=[expense("state_income","45000")])
+        a["tax_year"],p["tax_year"]=2026,2025
+        d=deduction_fixture("single","100000")
+        d["tax_year"]=2026
+        d["standard"].update(method="itemized",itemized_allowed="40400")
+        result=calculate_with_deductions(a,p,d,{**pins(a,p),"deductions":digest(d)})
+        self.assertEqual(result["return_line_candidates"]["1040.12e"],"40400.00")
+        self.assertTrue(result["provisional_2026"])
+        self.assertFalse(result["can_file"] or result["can_efile"])
+
+    def test_vintage_window_uses_declared_year(self):
+        for year in (2020,2021,2025,2026):
+            a,p=fixture(prior=[vintage(year,"100")])
+            a["tax_year"],p["tax_year"]=2026,2025
+            if year in (2020,2026):
+                with self.assertRaises(WorkpaperError):
+                    run((a,p))
+            else:
+                self.assertEqual(run((a,p))["line_candidates"]["14"],"100.00")

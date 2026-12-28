@@ -11,6 +11,7 @@ Blank required inputs are refused. Exact Decimal money.
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 FORM = "Form 990-EZ"
 REVENUE_KEYS = ("1", "2", "3", "4", "8")
@@ -19,7 +20,7 @@ EXPENSE_KEYS = ("10", "11", "12", "13", "14", "15", "16")
 
 def _req(key, inputs):
     if key not in inputs or inputs[key] is None:
-        raise ValueError(f"Missing {FORM} line {key}; enter 0 if none.")
+        raise refuse(FORM, 'see message', f"Missing {FORM} line {key}; enter 0 if none.", f"Missing {FORM} line {key}; enter 0 if none.")
     return money(str(inputs[key]))
 
 

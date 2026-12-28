@@ -9,6 +9,7 @@ from decimal import Decimal
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import at_most, sheet, span, total
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 CORPORATE_RATE, INDIVIDUAL_RATE = Decimal("0.049"), Decimal("0.03")
 
@@ -20,7 +21,7 @@ def _percent(top, bottom):
 def _entered_percent(value):
     share = Decimal(str(value)).quantize(Decimal("0.01"), rounding="ROUND_HALF_UP")
     if not 0 <= share <= 100:
-        raise ValueError("The Indiana apportionment percent must be between 0 and 100.")
+        raise refuse('State IN Business', 'n/a', "The Indiana apportionment percent must be between 0 and 100.", "The Indiana apportionment percent must be between 0 and 100.")
     return share
 
 
@@ -31,7 +32,7 @@ def compute_schedule_e(l):
     require_state_package("IN")
     l["8a"] = total(l, "1a", "2a", "3a", "5a", "6a", "7a")
     if not l["8b"] or l["8a"] > l["8b"]:
-        raise ValueError("Indiana Schedule E line 8B (receipts everywhere) must be entered and at least as large as line 8A.")
+        raise refuse('State IN Business', '8B', "Indiana Schedule E line 8B (receipts everywhere) must be entered and at least as large as line 8A.", "Indiana Schedule E line 8B (receipts everywhere) must be entered and at least as large as line 8A.")
     l["9"] = _percent(l["8a"], l["8b"])
 
 
@@ -57,7 +58,7 @@ def compute_it20(l, indiana_percent):
     l["23"] = whole(l["22"] * CORPORATE_RATE)
     l["32"] = span(l, "25", "31")
     if l["32"] > l["23"]:
-        raise ValueError("Form IT-20 credits (lines 25 to 31) cannot be more than the tax on line 23. Lower the credits used this year.")
+        raise refuse('State IN Business', '25', "Form IT-20 credits (lines 25 to 31) cannot be more than the tax on line 23. Lower the credits used this year.", "Form IT-20 credits (lines 25 to 31) cannot be more than the tax on line 23. Lower the credits used this year.")
     l["33"] = l["23"] + l["24"] - l["32"]
     l["34"] = total(l, "34a", "34b", "34c", "34d")
     l["40"] = span(l, "35", "39") + l["34"]
@@ -82,7 +83,7 @@ def compute_it20nol(l, indiana_percent):
     l["b0"] = left = max(ZERO, -l["10"])
     for i in range(1, 21):
         if l[f"a{i}"] > left:
-            raise ValueError(f"Schedule IT-20NOL carryover year {i} uses more loss than is left ({left:,}).")
+            raise refuse('State IN Business', 'n/a', f"Schedule IT-20NOL carryover year {i} uses more loss than is left ({left:,}).", f"Schedule IT-20NOL carryover year {i} uses more loss than is left ({left:,}).")
         left -= l[f"a{i}"]
         l[f"b{i}"] = left
 

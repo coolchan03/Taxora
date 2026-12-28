@@ -1,3 +1,4 @@
+from taxora.diagnostics import refuse
 """Special (bonus) depreciation allowance rates, tax years 2024 and 2025.
 
 Sources: Instructions for Form 4562:
@@ -32,7 +33,7 @@ RATE_40 = Decimal("0.40")
 
 def _year(tax_year: int) -> None:
     if tax_year not in (2024, 2025) or type(tax_year) is not int:
-        raise ValueError(f"Bonus depreciation rates are pinned for 2024 and 2025 only; not {tax_year}.")
+        raise refuse('Form 4562', 'Depreciation', f"Bonus depreciation rates are pinned for 2024 and 2025 only; not {tax_year}.", 'Correct the value named in the message, then try again.')
 
 
 def rate(tax_year: int, *, acquired_after_jan19_2025: bool, long_production_or_aircraft: bool,
@@ -45,12 +46,12 @@ def rate(tax_year: int, *, acquired_after_jan19_2025: bool, long_production_or_a
     """
     _year(tax_year)
     if not isinstance(acquired_after_jan19_2025, bool) or not isinstance(long_production_or_aircraft, bool):
-        raise ValueError("Acquisition date and property class flags must be booleans.")
+        raise refuse('Form 4562', 'Depreciation', "Acquisition date and property class flags must be booleans.", 'Correct the value named in the message, then try again.')
     if not isinstance(elect_transitional, bool):
-        raise ValueError("The transitional election flag must be a boolean.")
+        raise refuse('Form 4562', 'Depreciation', "The transitional election flag must be a boolean.", 'Correct the value named in the message, then try again.')
     if tax_year == 2024:
         if acquired_after_jan19_2025 or elect_transitional:
-            raise ValueError("The January 19, 2025 acquisition categories and transitional election apply only to 2025.")
+            raise refuse('Form 4562', 'Depreciation', "The January 19, 2025 acquisition categories and transitional election apply only to 2025.", 'Correct the value named in the message, then try again.')
         return RATE_80 if long_production_or_aircraft else RATE_60
     if acquired_after_jan19_2025 and not elect_transitional:
         return RATE_100
@@ -61,7 +62,7 @@ def allowance(tax_year: int, depreciable_basis, **kwargs) -> Decimal:
     """Special depreciation allowance in dollars and cents (rounded half-up)."""
     basis = money(depreciable_basis)
     if basis < 0:
-        raise ValueError("Depreciable basis cannot be negative.")
+        raise refuse('Form 4562', 'Depreciation', "Depreciable basis cannot be negative.", 'Correct the value named in the message, then try again.')
     r = rate(tax_year, **kwargs)
     return (basis * r).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
@@ -76,7 +77,7 @@ def election_out_statement(tax_year: int, property_class: str) -> str:
     """
     _year(tax_year)
     if not isinstance(property_class, str) or not property_class.strip():
-        raise ValueError("Name the class of property for the election out.")
+        raise refuse('Form 4562', 'Depreciation', "Name the class of property for the election out.", 'Correct the value named in the message, then try again.')
     cls = property_class.strip()
     return (f"Election out under Form 4562 line 14 for class of property: {cls}. "
             f"For this class, you are not to claim any special depreciation allowance.")
@@ -104,10 +105,10 @@ def special_allowance_rate(*, kind: str, acquired: str, recovery_period: int = 0
     flags = (long_production_or_aircraft, elect_40_percent, ads_required, disposed_same_year, converted_to_personal_same_year,
              section_168k9_property, elected_out, sound_recording_commenced_after_jul4_2025)
     if any(type(f) is not bool for f in flags):
-        raise ValueError("Special depreciation flags must be booleans.")
+        raise refuse('Form 4562', 'Depreciation', "Special depreciation flags must be booleans.", 'Correct the value named in the message, then try again.')
     pct = money(str(listed_business_use_percent))
     if not Decimal("0") <= pct <= Decimal("100"):
-        raise ValueError("Listed property business-use percentage must be between 0 and 100.")
+        raise refuse('Form 4562', 'Depreciation', "Listed property business-use percentage must be between 0 and 100.", 'Correct the value named in the message, then try again.')
     reasons = []
     if elected_out:
         reasons.append("elected out of the special depreciation allowance for this class")
@@ -130,18 +131,18 @@ def special_allowance_rate(*, kind: str, acquired: str, recovery_period: int = 0
             if not elect_40_percent:
                 reasons.append("plants planted before January 20, 2025 get 40% only by election")
             return {"rate": ZERO_RATE if reasons else RATE_40, "reasons": reasons}
-        raise ValueError("Specified plant needs planted_or_grafted of after_jan19_2025 or jan1_to_jan19_2025.")
+        raise refuse('Form 4562', 'Depreciation', "Specified plant needs planted_or_grafted of after_jan19_2025 or jan1_to_jan19_2025.", 'Correct the value named in the message, then try again.')
     if kind not in QUALIFIED_KINDS:
-        raise ValueError(f"Special depreciation kind must be one of {QUALIFIED_KINDS}, specified_plant or reuse_recycling.")
+        raise refuse('Form 4562', 'Depreciation', f"Special depreciation kind must be one of {QUALIFIED_KINDS}, specified_plant or reuse_recycling.", 'Correct the value named in the message, then try again.')
     if kind == "macrs_tangible":
         if not isinstance(recovery_period, int) or isinstance(recovery_period, bool) or recovery_period <= 0:
-            raise ValueError("Tangible MACRS property needs a recovery period in years.")
+            raise refuse('Form 4562', 'Depreciation', "Tangible MACRS property needs a recovery period in years.", 'Use a supported tax year.')
         if recovery_period > 20:
             reasons.append("recovery period above 20 years")
     if kind == "sound_recording" and not sound_recording_commenced_after_jul4_2025:
         reasons.append("sound recording production did not commence in a tax year ending after July 4, 2025")
     if acquired not in ("after_jan19_2025", "before_jan20_2025"):
-        raise ValueError("acquired must be after_jan19_2025 or before_jan20_2025.")
+        raise refuse('Form 4562', 'Depreciation', "acquired must be after_jan19_2025 or before_jan20_2025.", 'Correct the value named in the message, then try again.')
     if reasons:
         return {"rate": ZERO_RATE, "reasons": reasons}
     after = acquired == "after_jan19_2025"

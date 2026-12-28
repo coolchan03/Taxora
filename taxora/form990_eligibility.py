@@ -13,6 +13,7 @@ Note: the 990-EZ asset threshold and the full 990-EZ test are in i990 and are no
 from decimal import Decimal
 
 from taxora.money import money
+from .diagnostics import refuse
 
 FORM = "Form 990 family"
 N_RECEIPTS_LIMIT = Decimal("50000.00")
@@ -23,9 +24,9 @@ FORM990_ASSETS = Decimal("500000.00")
 def filing_requirement(*, gross_receipts_normally=None, gross_receipts=None, total_assets=None,
                        section_509a3=False, section_b_org=False, chooses_990_or_ez=False) -> str:
     if section_509a3 or section_b_org:
-        raise ValueError("509(a)(3) and Section B organizations are not built; refusing.")
+        raise refuse(FORM, 'n/a', "509(a)(3) and Section B organizations are not built; refusing.", "509(a)(3) and Section B organizations are not built; refusing.")
     if gross_receipts is None or total_assets is None or gross_receipts_normally is None:
-        raise ValueError("Gross receipts (normally and for the year) and total assets are required.")
+        raise refuse(FORM, 'n/a', "Gross receipts (normally and for the year) and total assets are required.", "Gross receipts (normally and for the year) and total assets are required.")
     gr = money(str(gross_receipts))
     assets = money(str(total_assets))
     normal = money(str(gross_receipts_normally))

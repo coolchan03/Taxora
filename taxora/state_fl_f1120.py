@@ -21,6 +21,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 ZERO = Decimal("0")
 DOLLAR = Decimal("1")
@@ -35,7 +36,7 @@ def _s(label, v):
 def _p(label, v):
     m = _s(label, v)
     if m < 0:
-        raise ValueError(f"Florida F-1120 {label} cannot be negative.")
+        raise refuse('State FL F1120', 'n/a', f"Florida F-1120 {label} cannot be negative.", f"Florida F-1120 {label} cannot be negative.")
     return m
 
 
@@ -47,11 +48,11 @@ def compute_f1120(*, federal_taxable_income, state_income_taxes_deducted="0", ad
                   reviewed=False):
     require_state_package("FL")
     if not reviewed:
-        raise ValueError("Florida F-1120 input must be reviewed.")
+        raise refuse('State FL F1120', 'n/a', "Florida F-1120 input must be reviewed.", "Florida F-1120 input must be reviewed.")
     if controlled_group:
-        raise ValueError("Florida F-1120 controlled groups share one $50,000 exemption; the member allocation is not supported.")
+        raise refuse('State FL F1120', 'n/a', "Florida F-1120 controlled groups share one $50,000 exemption; the member allocation is not supported.", "Florida F-1120 controlled groups share one $50,000 exemption; the member allocation is not supported.")
     if isinstance(days_in_tax_year, bool) or not isinstance(days_in_tax_year, int) or not 1 <= days_in_tax_year <= 366:
-        raise ValueError("Florida F-1120 days in the tax year must be a whole number from 1 through 366.")
+        raise refuse('State FL F1120', 'n/a', "Florida F-1120 days in the tax year must be a whole number from 1 through 366.", "Florida F-1120 days in the tax year must be a whole number from 1 through 366.")
     l1 = _s("line 1", federal_taxable_income)
     l2, l3 = _p("line 2", state_income_taxes_deducted), _p("line 3", additions)
     l4 = l1 + l2 + l3
@@ -59,14 +60,14 @@ def compute_f1120(*, federal_taxable_income, state_income_taxes_deducted="0", ad
     l6 = l4 - l5
     if business_only_in_florida:
         if apportioned_income is not None:
-            raise ValueError("Florida F-1120 a Florida-only corporation enters line 6 on line 7; do not give apportioned income.")
+            raise refuse('State FL F1120', '6', "Florida F-1120 a Florida-only corporation enters line 6 on line 7; do not give apportioned income.", "Florida F-1120 a Florida-only corporation enters line 6 on line 7; do not give apportioned income.")
         l7 = l6
         l8 = ZERO
         if _s("line 8", nonbusiness_income_allocated) != 0:
-            raise ValueError("Florida F-1120 line 8 is zero for a Florida-only corporation.")
+            raise refuse('State FL F1120', '8', "Florida F-1120 line 8 is zero for a Florida-only corporation.", "Florida F-1120 line 8 is zero for a Florida-only corporation.")
     else:
         if apportioned_income is None:
-            raise ValueError("Florida F-1120 line 7 needs Schedule IV line 9 for a multistate corporation.")
+            raise refuse('State FL F1120', '7', "Florida F-1120 line 7 needs Schedule IV line 9 for a multistate corporation.", "Florida F-1120 line 7 needs Schedule IV line 9 for a multistate corporation.")
         l7 = _s("line 7", apportioned_income)
         l8 = _s("line 8", nonbusiness_income_allocated)
     ceiling = EXEMPTION if days_in_tax_year >= 365 else (EXEMPTION * days_in_tax_year / Decimal(365)).quantize(DOLLAR, rounding=ROUND_HALF_UP)
@@ -76,24 +77,24 @@ def compute_f1120(*, federal_taxable_income, state_income_taxes_deducted="0", ad
     l11 = (l10 * RATE).quantize(DOLLAR, rounding=ROUND_HALF_UP)
     l12 = _p("line 12", credits)
     if l12 > l11:
-        raise ValueError("Florida F-1120 credits against the tax (line 12) cannot exceed line 11.")
+        raise refuse('State FL F1120', '12', "Florida F-1120 credits against the tax (line 12) cannot exceed line 11.", "Florida F-1120 credits against the tax (line 12) cannot exceed line 11.")
     l13 = l11 - l12
     p14 = (_p("line 14(a)", penalty_f2220), _p("line 14(b)", penalty_other),
            _p("line 14(c)", interest_f2220), _p("line 14(d)", interest_other))
     legacy14 = _p("line 14", penalty_and_interest)
     if legacy14 and any(p14):
-        raise ValueError("Florida F-1120 give either penalty_and_interest or the line 14(a)-(d) parts, not both.")
+        raise refuse('State FL F1120', '14(a)', "Florida F-1120 give either penalty_and_interest or the line 14(a)-(d) parts, not both.", "Florida F-1120 give either penalty_and_interest or the line 14(a)-(d) parts, not both.")
     l14 = legacy14 if legacy14 else sum(p14, ZERO)
     l15 = l13 + l14
     p16 = (_p("line 16(a)", estimated_tax_payments), _p("line 16(b)", tentative_tax_payment))
     legacy16 = _p("line 16", payments)
     if legacy16 and any(p16):
-        raise ValueError("Florida F-1120 give either payments or the line 16(a)/(b) parts, not both.")
+        raise refuse('State FL F1120', '16(a)', "Florida F-1120 give either payments or the line 16(a)/(b) parts, not both.", "Florida F-1120 give either payments or the line 16(a)/(b) parts, not both.")
     l16 = legacy16 if legacy16 else sum(p16, ZERO)
     overpayment = max(ZERO, l16 - l15)
     l18 = _p("line 18", credit_to_next_year)
     if l18 > overpayment:
-        raise ValueError("Florida F-1120 line 18 credit cannot exceed the overpayment (line 16 less line 15).")
+        raise refuse('State FL F1120', '18', "Florida F-1120 line 18 credit cannot exceed the overpayment (line 16 less line 15).", "Florida F-1120 line 18 credit cannot exceed the overpayment (line 16 less line 15).")
     l19 = overpayment - l18
     return {"line1": l1, "line2": l2, "line3": l3, "line4": l4, "line5": l5, "line6": l6, "line7": l7, "line8": l8, "line9": l9, "line10": l10, "line11": l11, "line12": l12,
             "line13": l13, "line14a": p14[0], "line14b": p14[1], "line14c": p14[2], "line14d": p14[3], "line14": l14,

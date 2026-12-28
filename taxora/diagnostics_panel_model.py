@@ -12,6 +12,7 @@ from typing import Any
 
 from taxora import form_screens
 from taxora.diagnostics import SEVERITIES
+from .diagnostics import refuse
 
 _SEVERITY_RANK = {name: index for index, name in enumerate(SEVERITIES)}
 _LINE_PARTS = re.compile(r"(\d+)")
@@ -93,7 +94,7 @@ def resolve_target(diagnostic: Any) -> PanelTarget:
         screen, field = target
     for name, value in (("screen", screen), ("field", field)):
         if not isinstance(value, str) or not value.strip():
-            raise ValueError(f"Diagnostic target {name} is required.")
+            raise refuse('Diagnostics Panel Model', 'n/a', f"Diagnostic target {name} is required.", f"Diagnostic target {name} is required.")
     mapped = _form_screen_target(screen, field, getattr(diagnostic, "line", None))
     if mapped is not None:
         return mapped

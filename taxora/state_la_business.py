@@ -12,6 +12,7 @@ from taxora._state_business import over, read, reviewed_only, rounded, share, ti
 from taxora.entry_state_tables import Box, grid, record, rows
 from taxora.release_scope import require_state_package
 from taxora.whole_dollars import ZERO, amount, signed
+from .diagnostics import refuse
 
 _ST = "Louisiana"
 S = lambda a, z: [str(i) for i in range(a, z + 1)]
@@ -67,7 +68,7 @@ ENTRY_CAPTIONS = {
 def _grid(label, entered, boxes, columns):
     entered = entered or {}
     if set(entered) - {k for k, _ in boxes} or any(set(v) - {c for c, _ in columns} for v in entered.values()):
-        raise ValueError(f"Louisiana {label}: unknown line or column.")
+        raise refuse('State LA Business', 'n/a', f"Louisiana {label}: unknown line or column.", f"Louisiana {label}: unknown line or column.")
     return {f"{k}_{c}": amount(_ST, f"{label} line {k}", str(entered.get(k, {}).get(c) or "0")) for k, _ in boxes for c, _ in columns}
 
 
@@ -78,7 +79,7 @@ def _property(entered):
         if c in ("e1", "e2"):
             a[f"10_{c}"] = g(("1", "2", "4", "5", "6", "7", "8")) - g(("3", "9"))
         elif any(a.pop(f"{n}_{c}") for n in S(1, 9)):
-            raise ValueError("Louisiana property ratio: intangible assets have no Louisiana columns.")
+            raise refuse('State LA Business', 'n/a', "Louisiana property ratio: intangible assets have no Louisiana columns.", "Louisiana property ratio: intangible assets have no Louisiana columns.")
         a[f"19_{c}"] = g(("11", "12", "14", "16", "17", "18")) - g(("13", "15"))
         a[f"21_{c}"] = a[f"19_{c}"] - a[f"20_{c}"]
     for side in "el":
@@ -116,7 +117,7 @@ def _corporate_ratio(label, entered, assets, oil_and_gas):
             r["4"] = sales
         ratios = [sales, wages, r.get("3"), r.get("4")]
     elif r["2_total"] or r["2_la"]:
-        raise ValueError(f"Louisiana {label}: wages are only for certain oil and gas businesses.")
+        raise refuse('State LA Business', 'n/a', f"Louisiana {label}: wages are only for certain oil and gas businesses.", f"Louisiana {label}: wages are only for certain oil and gas businesses.")
     used = [x for x in ratios if x is not None]
     if not used:
         return None, None, None
@@ -138,7 +139,7 @@ def _net(label, d, last_income, deductions, net, group, percent, allocable):
     d[str(group + 1)] = d[str(net)] - d[f"{group}{sums}"]
     if percent is None:
         if any(d[f"{group}{k}"] or d[f"{group + 3}{k}"] for k in items):
-            raise ValueError(f"Louisiana {label}: allocable income needs the apportionment schedule.")
+            raise refuse('State LA Business', 'n/a', f"Louisiana {label}: allocable income needs the apportionment schedule.", f"Louisiana {label}: allocable income needs the apportionment schedule.")
         percent = Decimal(100)
     d[str(group + 2)] = times(d[str(group + 1)], percent / 100)
     d[str(group + 4)] = d[str(group + 2)] + d[f"{group + 3}{sums}"]
@@ -148,13 +149,13 @@ def _net(label, d, last_income, deductions, net, group, percent, allocable):
 def _credit_rows(label, entered, limit, total_line, transferable=(), code=None):
     """Credits on lines 1 to `limit`, then up to three transferable credits with their certification numbers (lines NA)."""
     if len(entered or ()) > limit or len(transferable or ()) > 3:
-        raise ValueError(f"Louisiana {label}: more credits than the schedule has lines.")
+        raise refuse('State LA Business', 'n/a', f"Louisiana {label}: more credits than the schedule has lines.", f"Louisiana {label}: more credits than the schedule has lines.")
     out = {total_line: ZERO}
     for i, row in [*enumerate(entered or (), 1), *enumerate(transferable or (), limit + 1)]:
         v = amount(_ST, label, str(row.get("amount") or "0"))
         moved = i > limit
         if v and not str(row.get("code") or (moved and code) or "").strip():
-            raise ValueError(f"Louisiana {label}: every credit needs its code.")
+            raise refuse('State LA Business', 'n/a', f"Louisiana {label}: every credit needs its code.", f"Louisiana {label}: every credit needs its code.")
         if not (moved and code):
             out[f"{i}_description"], out[f"{i}_code"] = str(row.get("description") or ""), str(row.get("code") or "").strip().upper().removesuffix("F" if code else "")     # F is preprinted
         if moved:
@@ -180,7 +181,7 @@ def compute_la620(*, schedule_d=None, schedule_b=None, property_assets=None, oil
     b, prop, percent = _corporate_ratio("Schedule B", schedule_b, property_assets, oil_and_gas)
     percent = _net("Schedule D", d, 8, S(10, 24), 26, 27, percent, "ABCDEFG")
     if schedule_f and f["4"] != d["26"]:
-        raise ValueError(f"Louisiana Schedule F line 4 ({f['4']}) must agree with Schedule D line 26 ({d['26']}).")
+        raise refuse('State LA Business', '4', f"Louisiana Schedule F line 4 ({f['4']}) must agree with Schedule D line 26 ({d['26']}).", f"Louisiana Schedule F line 4 ({f['4']}) must agree with Schedule D line 26 ({d['26']}).")
     out["schedule_d"] = d
     if schedule_f:
         out["schedule_f"] = f
@@ -191,9 +192,9 @@ def compute_la620(*, schedule_d=None, schedule_b=None, property_assets=None, oil
     out["E"] = percent
     out["1A"] = d["31"]
     if type(resident_shares) is not int or type(total_shares) is not int or not 0 <= resident_shares <= total_shares:
-        raise ValueError("Louisiana line 1B: resident shares are a whole number, not more than the total shares.")
+        raise refuse('State LA Business', '1B', "Louisiana line 1B: resident shares are a whole number, not more than the total shares.", "Louisiana line 1B: resident shares are a whole number, not more than the total shares.")
     if pass_through_election and total_shares:
-        raise ValueError("Louisiana line 1B: an entity with the pass-through entity tax election has no S corporation exclusion.")
+        raise refuse('State LA Business', '1B', "Louisiana line 1B: an entity with the pass-through entity tax election has no S corporation exclusion.", "Louisiana line 1B: an entity with the pass-through entity tax election has no S corporation exclusion.")
     out["1B"] = times(out["1A"], Decimal(resident_shares) / total_shares) if total_shares else ZERO
     out["1C_loss"], out["1C_refund"] = amount(_ST, "line 1C", str(loss_carryforward or "0")), amount(_ST, "line 1C refund", str(loss_tax_refund or "0"))
     out["1C"] = over(out["1C_loss"], out["1C_refund"])
@@ -214,7 +215,7 @@ def compute_la620(*, schedule_d=None, schedule_b=None, property_assets=None, oil
     out["17"] = total(out, S(12, 16))
     out["18"] = over(out["11"], out["17"])
     if out["19"] + out["20"] > out["18"]:
-        raise ValueError("Louisiana lines 19 and 20 cannot be more than the net overpayment on line 18.")
+        raise refuse('State LA Business', '19', "Louisiana lines 19 and 20 cannot be more than the net overpayment on line 18.", "Louisiana lines 19 and 20 cannot be more than the net overpayment on line 18.")
     out["21"] = out["18"] - out["19"] - out["20"]
     return out
 
@@ -231,10 +232,10 @@ def compute_la565(*, page1=None, schedule_g=None, schedule_d_565=None, schedule_
     require_state_package("LA")
     reviewed_only(_ST, "Form IT-565", reviewed)
     if not schedule_g and not schedule_j:
-        raise ValueError("Louisiana Form IT-565: enter Schedule G (non-corporate partners), Schedule J (corporate partners) or both.")
+        raise refuse('State LA Business', 'n/a', "Louisiana Form IT-565: enter Schedule G (non-corporate partners), Schedule J (corporate partners) or both.", "Louisiana Form IT-565: enter Schedule G (non-corporate partners), Schedule J (corporate partners) or both.")
     out = read(_ST, page1, PAGE1, ("B", "C", "M"))
     if len(other_deductions) > 25:
-        raise ValueError("Louisiana Schedule C: at most 25 rows.")
+        raise refuse('State LA Business', 'n/a', "Louisiana Schedule C: at most 25 rows.", "Louisiana Schedule C: at most 25 rows.")
     c = {"total": ZERO}
     for i, row in enumerate(other_deductions, 1):
         c[f"{i}_description"], c[str(i)] = str(row.get("description") or ""), amount(_ST, "Schedule C", str(row.get("amount") or "0"))
@@ -255,12 +256,12 @@ def compute_la565(*, page1=None, schedule_g=None, schedule_d_565=None, schedule_
                 ratios.append(r["4"])
             if use_property_ratio:
                 if not prop:
-                    raise ValueError("Louisiana Schedule E: the property ratio needs Schedule F.")
+                    raise refuse('State LA Business', 'n/a', "Louisiana Schedule E: the property ratio needs Schedule F.", "Louisiana Schedule E: the property ratio needs Schedule F.")
                 r["5"] = prop["24"]
                 ratios.append(r["5"])
             used = [x for x in ratios if x is not None]
             if not used:
-                raise ValueError("Louisiana Schedule E: no ratio has amounts.")
+                raise refuse('State LA Business', 'n/a', "Louisiana Schedule E: no ratio has amounts.", "Louisiana Schedule E: no ratio has amounts.")
             r["6"] = sum(used, ZERO)
             r["7"] = percent = rounded(r["6"] / len(used), 2)
             out["schedule_e"] = r
@@ -269,7 +270,7 @@ def compute_la565(*, page1=None, schedule_g=None, schedule_d_565=None, schedule_
         if schedule_d_565:
             out["schedule_d"] = k = _reconcile(schedule_d_565, RECON_D, "abcd", "abcd")
             if k["4"] != g["23"]:
-                raise ValueError(f"Louisiana Schedule D line 4 ({k['4']}) must agree with Schedule G line 23 ({g['23']}).")
+                raise refuse('State LA Business', '4', f"Louisiana Schedule D line 4 ({k['4']}) must agree with Schedule G line 23 ({g['23']}).", f"Louisiana Schedule D line 4 ({k['4']}) must agree with Schedule G line 23 ({g['23']}).")
     if schedule_j:
         j = read(_ST, schedule_j, INCOME_J, signs("ACDE"))
         j["21"] = c["total"]
@@ -281,7 +282,7 @@ def compute_la565(*, page1=None, schedule_g=None, schedule_d_565=None, schedule_
         if schedule_h_565:
             out["schedule_h"] = k = _reconcile(schedule_h_565, RECON_H, "abc", "abcdefg")
             if k["4"] != j["23"]:
-                raise ValueError(f"Louisiana Schedule H line 4 ({k['4']}) must agree with Schedule J line 23 ({j['23']}).")
+                raise refuse('State LA Business', '4', f"Louisiana Schedule H line 4 ({k['4']}) must agree with Schedule J line 23 ({j['23']}).", f"Louisiana Schedule H line 4 ({k['4']}) must agree with Schedule J line 23 ({j['23']}).")
     if prop:
         out["schedule_f"] = prop
     return out

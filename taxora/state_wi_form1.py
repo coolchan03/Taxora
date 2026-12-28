@@ -27,6 +27,7 @@ from taxora import state_wi_schedules as sch
 from taxora.release_scope import require_state_package
 from taxora._state_lines import count as _count
 from taxora.whole_dollars import ZERO, amount, check_common, signed, whole
+from .diagnostics import refuse
 
 STATUSES = ("single", "hoh", "mfj", "mfs")
 # status: (top of 3.50%, top of 4.40%, top of 5.30%) and the worksheet subtraction amounts
@@ -54,7 +55,7 @@ _TABLE = Path(__file__).resolve().parent.parent / "data" / "wi-2025-standard-ded
 def standard_deduction(filing_status, wisconsin_income):
     require_state_package("WI")
     if filing_status not in STATUSES:
-        raise ValueError("Wisconsin Form 1 filing status must be one of " + ", ".join(STATUSES) + ".")
+        raise refuse('State WI Form1', 'n/a', "Wisconsin Form 1 filing status must be one of " + ", ".join(STATUSES) + ".", "Wisconsin Form 1 filing status must be one of " + ", ".join(STATUSES) + ".")
     income = max(ZERO, signed(wisconsin_income))
     column = {"single": 2, "mfj": 3, "mfs": 4, "hoh": 5}[filing_status]
     for row in json.loads(_TABLE.read_text(encoding="utf-8"))["rows"]:
@@ -67,7 +68,7 @@ def tax(filing_status, taxable_income):
     """Line 12."""
     require_state_package("WI")
     if filing_status not in STATUSES:
-        raise ValueError("Wisconsin Form 1 filing status must be one of " + ", ".join(STATUSES) + ".")
+        raise refuse('State WI Form1', 'n/a', "Wisconsin Form 1 filing status must be one of " + ", ".join(STATUSES) + ".", "Wisconsin Form 1 filing status must be one of " + ", ".join(STATUSES) + ".")
     t = amount("Wisconsin Form 1", "line 11", taxable_income)
     a, b, c = BRACKETS["single" if filing_status == "hoh" else filing_status]
     if t < 100000:
@@ -103,7 +104,7 @@ def schedule_2(prefix, joint, value):
     """Schedule 2 lines 1-8 (married couple credit). `value` is the record of both spouses' amounts."""
     require_state_package("WI")
     if not joint:
-        raise ValueError(f"{prefix} Schedule 2 needs a joint return and both spouses' qualified earned income.")
+        raise refuse('State WI Form1', 'n/a', f"{prefix} Schedule 2 needs a joint return and both spouses' qualified earned income.", f"{prefix} Schedule 2 needs a joint return and both spouses' qualified earned income.")
     s = {}
     for c, who in (("a", ""), ("b", "spouse_")):
         s["1" + c] = amount(prefix, "Schedule 2 line 1", value.get(who + "wages") or "0")
@@ -131,12 +132,12 @@ def compute_form1(*, filing_status, federal_agi, exemptions, schedule_i="0", add
     check_common(p, reviewed=reviewed, part_year_or_nonresident=part_year_or_nonresident,
                  filing_status=filing_status, statuses=STATUSES)
     if use_tax is None:
-        raise ValueError("Wisconsin Form 1 line 23 use tax must be entered (enter 0 when none is owed).")
+        raise refuse('State WI Form1', '23', "Wisconsin Form 1 line 23 use tax must be entered (enter 0 when none is owed).", "Wisconsin Form 1 line 23 use tax must be entered (enter 0 when none is owed).")
     joint, people = filing_status == "mfj", 2 if filing_status == "mfj" else 1
     n = _count(p, "exemptions", exemptions)
     old = _count(p, "65 or older filers", age_65_filers, people)
     if old > n:
-        raise ValueError("Wisconsin Form 1 line 10b needs a line 10a exemption for each 65 or older filer.")
+        raise refuse('State WI Form1', '10b', "Wisconsin Form 1 line 10b needs a line 10a exemption for each 65 or older filer.", "Wisconsin Form 1 line 10b needs a line 10a exemption for each 65 or older filer.")
     a = lambda label, v: amount(p, label, v)
     ad, sb = {}, {}
     l = {"1": signed(federal_agi), "2": signed(schedule_i)}
@@ -161,7 +162,7 @@ def compute_form1(*, filing_status, federal_agi, exemptions, schedule_i="0", add
         two = schedule_2(p, joint, married_couple)
     elif spouse_earned_income is not None:
         if len(spouse_earned_income) != 2:
-            raise ValueError("Wisconsin Schedule 2 needs a joint return and both spouses' qualified earned income.")
+            raise refuse('State WI Form1', 'n/a', "Wisconsin Schedule 2 needs a joint return and both spouses' qualified earned income.", "Wisconsin Schedule 2 needs a joint return and both spouses' qualified earned income.")
         two = schedule_2(p, joint, {"wages": spouse_earned_income[0], "spouse_wages": spouse_earned_income[1]})
     if child_care:
         care = sch.child_care(p, joint, **child_care)
@@ -170,7 +171,7 @@ def compute_form1(*, filing_status, federal_agi, exemptions, schedule_i="0", add
     l["16a"] = l["16b"] = school = ZERO
     if school_property:
         if l["34"]:
-            raise ValueError(f"{p} lines 16 and 34: the school property and veterans property tax credits cannot both be claimed.")
+            raise refuse('State WI Form1', '16', f"{p} lines 16 and 34: the school property and veterans property tax credits cannot both be claimed.", f"{p} lines 16 and 34: the school property and veterans property tax credits cannot both be claimed.")
         l["16a"], l["16b"], school = sch.school_property(p, filing_status == "mfs" or separate_household, **school_property)
         l["16b"] = school - l["16a"]
     l["18"], l["19"] = two.get("8", ZERO), a("line 19", schedule_cr_nonrefundable)
@@ -193,10 +194,11 @@ def compute_form1(*, filing_status, federal_agi, exemptions, schedule_i="0", add
                     ("35", schedule_cr_refundable), ("36", previously_paid), ("38", previously_refunded)):
         l[line] = a("line " + line, v)
     if l["33"] and (l["34"] or l["31a"] or l["31b"]):
-        raise ValueError(f"{p} line 33 homestead credit cannot be claimed with the farmland or veterans property tax credit.")
+        raise refuse('State WI Form1', '33', f"{p} line 33 homestead credit cannot be claimed with the farmland or veterans property tax credit.", f"{p} line 33 homestead credit cannot be claimed with the farmland or veterans property tax credit.")
     refundable = sum((l[k] for k in ("30", "31a", "31b", "32", "33", "34", "35")), ZERO) + a("lines 30-35", other_refundable)
     if sb.get("16") and (l["21"] or refundable):
-        raise ValueError(f"{p}: the retirement income subtraction on Schedule SB line 16 is not allowed with any credit on lines "
+        raise refuse('State WI Form1', '16', f"{p}: the retirement income subtraction on Schedule SB line 16 is not allowed with any credit on lines "
+                         "13-20 or 30-35.", f"{p}: the retirement income subtraction on Schedule SB line 16 is not allowed with any credit on lines "
                          "13-20 or 30-35.")
     l["37"] = l["28"] + l["29"] + refundable + l["36"]
     l["39"] = l["37"] - l["38"]

@@ -14,6 +14,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from taxora._state_lines import Sheet, ZERO, form_lines, nonneg, signed, whole
 from taxora.entry_state_tables import rows
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 RATES = ((20300, "915.75", "0.052"), (6290, "213.85", "0.0501"), (660, "16.24", "0.0351"), (0, "0", "0.0246"))
 OTHER_TAX, WITHHOLDING = Decimal("0.296"), Decimal("0.052")
@@ -46,12 +47,12 @@ def compute_ne1041n(*, residency="resident", total_federal_income="0", federal_t
     require_state_package("NE")
     p = "Nebraska Form 1041N"
     if not reviewed:
-        raise ValueError(f"{p} input must be reviewed.")
+        raise refuse('State NE 1041N', 'n/a', f"{p} input must be reviewed.", f"{p} input must be reviewed.")
     if residency not in ENTRY_CHOICES["residency"]:
-        raise ValueError(f"{p}: residency must be resident or nonresident.")
+        raise refuse('State NE 1041N', 'n/a', f"{p}: residency must be resident or nonresident.", f"{p}: residency must be resident or nonresident.")
     resident = residency == "resident"
     if (nebraska_income and resident) or (other_state and not resident):
-        raise ValueError(f"{p}: Schedule I is for nonresidents and Schedule III for residents.")
+        raise refuse('State NE 1041N', 'n/a', f"{p}: Schedule I is for nonresidents and Schedule III for residents.", f"{p}: Schedule I is for nonresidents and Schedule III for residents.")
     s = Sheet(p)
     s["1"], s["2"] = signed(total_federal_income), signed(federal_taxable_income)
     s.typed(adjustments, "3 4 5 6", label="adjustment line")
@@ -68,7 +69,7 @@ def compute_ne1041n(*, residency="resident", total_federal_income="0", federal_t
         i.total("8", "5 6 7")
         i["i9b"] = s["1"] + s("4") - s("3") - s("5") - s("6")
         if i["i9b"] <= 0:
-            raise ValueError(f"{p} Schedule I line 9: federal income as adjusted must be above zero.")
+            raise refuse('State NE 1041N', '9', f"{p} Schedule I line 9: federal income as adjusted must be above zero.", f"{p} Schedule I line 9: federal income as adjusted must be above zero.")
         i["i9r"] = max(i["i8"] / i["i9b"], ZERO).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
         i["i9"], i["i10"] = whole(i["i4"] * i["i9r"]), esbt
         s["11"] = i.total("11", "9 10")
@@ -83,7 +84,7 @@ def compute_ne1041n(*, residency="resident", total_federal_income="0", federal_t
     s.total("23", "11 -22", least=0)
     b, people = Sheet(p), [r for r in nonresident_beneficiaries if r.get("income") or r.get("deductions")]
     if len(people) > 4:
-        raise ValueError(f"{p} Schedule II has room for four beneficiaries.")
+        raise refuse('State NE 1041N', 'n/a', f"{p} Schedule II has room for four beneficiaries.", f"{p} Schedule II has room for four beneficiaries.")
     for n, r in zip("1234", people):
         b["bb" + n], b["bc" + n] = nonneg(p, "Schedule II column B", r.get("income") or 0), nonneg(p, "Schedule II column C", r.get("deductions") or 0)
         if r.get("form_12n") in (True, "yes", "Yes", "true"):
@@ -101,6 +102,6 @@ def compute_ne1041n(*, residency="resident", total_federal_income="0", federal_t
     s.total("33", "25 -32", least=0)
     s.total("34", "32 -25", least=0)
     if s("35") > s["34"]:
-        raise ValueError(f"{p} line 35 cannot be more than the overpayment.")
+        raise refuse('State NE 1041N', '35', f"{p} line 35 cannot be more than the overpayment.", f"{p} line 35 cannot be more than the overpayment.")
     s.total("36", "34 -35")
     return {**s, **i, **o, **b}

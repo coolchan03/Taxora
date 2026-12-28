@@ -1,5 +1,5 @@
 // Other years, states and workpapers.
-import { rpc, send, h, field, select, action, warning, table, raw } from "./ui.js";
+import { rpc, send, h, field, select, action, warning, table, raw, refusal } from "./ui.js";
 import { saveFile, printFile } from "./files.js";
 import { sectionForm } from "./sections.js";
 import { setTheme } from "./app.js";
@@ -69,8 +69,47 @@ async function priorYears(root) {
   await load();
 }
 
+function openingSummary(opening) {
+  const carry = opening.carryforwards.length ? table(["Kind", "Jurisdiction", "Origin year", "Key", "Amount"],
+    opening.carryforwards.map((c) => [c.kind, c.jurisdiction, String(c.origin_year), c.key || "-", c.amount]))
+    : h("p", null, "No carryforwards.");
+  const people = opening.dependents.length ? opening.dependents.map((d) => d.name).join(", ") : "None entered.";
+  const owners = opening.owners.length ? opening.owners.map((o) => `${o.owner_id} (${o.ownership_pct}%)`).join(", ") : "None entered.";
+  return h("div", null,
+    h("p", null, `Opening record kept: prior year ${opening.prior_tax_year} to ${opening.tax_year}. From ${opening.source.return_id} revision ${opening.source.revision_id}; input digest ${opening.source.input_digest.slice(0, 12)}.`),
+    h("p", null, "Not posted: nothing here changes current-year amounts. Review every item before using it."),
+    h("p", null, `Dependents: ${people}`), h("p", null, `Owners: ${owners}`), carry);
+}
+
+async function priorOpening(root) {
+  const text = area("prior-opening", "{ }");
+  const file = h("input", { type: "file", accept: "application/json,.json" });
+  file.addEventListener("change", async () => { if (file.files[0]) text.value = await file.files[0].text(); });
+  const replace = h("input", { type: "checkbox", name: "replace-opening" });
+  const out = h("div", { "aria-live": "polite", id: "opening-out" });
+  const save = action(h("button", { type: "button", class: "primary", id: "save-opening" }, "Keep opening record"), out, async () => {
+    if (!text.value.trim()) throw new Error("Choose a prior-year return package file first.");
+    let prior;
+    try { prior = JSON.parse(text.value); } catch { throw new Error("The prior-year return package is not valid JSON."); }
+    const made = await rpc("import_prior_year", { prior, replace: replace.checked });
+    return openingSummary(made);
+  });
+  root.append(h("p", null, "Keep a validated prior-year opening record for the open client. Only prior-year facts and carryforward origins are kept; nothing is posted to current-year amounts."),
+    h("div", { class: "grid" }, field("Prior-year return package (JSON file)", file), field("Replace an existing opening record", replace)),
+    field("Prior-year return JSON", text), h("div", { class: "actions" }, save), out);
+  try {
+    const current = await rpc("prior_year_opening");
+    out.replaceChildren(current ? openingSummary(current) : h("p", null, "No prior-year opening record is kept for the open client."));
+  } catch (error) {
+    out.replaceChildren(refusal(error));
+  }
+}
+
 async function states(root) {
   const list = await rpc("state_list");
+  const cover = await rpc("state_coverage");
+  const rows = cover.states.map((s) => [s.code, s.entry_forms ? String(s.entry_forms) : "-", s.printing_forms ? String(s.printing_forms) : "-",
+    s.label + (s.unverified_sources ? " (third-party copies, unverified)" : "") + (s.individual_income_tax_note ? ` - ${s.individual_income_tax_note}` : "")]);
   const on = h("input", { type: "checkbox", name: "states_on" });
   const picker = select(list.map((s) => [s.key, s.key + (s.unverified ? " (unverified)" : "")]), list[0].key, { name: "state" });
   const body = h("div", null);
@@ -118,7 +157,10 @@ async function states(root) {
   };
   on.addEventListener("change", load);
   picker.addEventListener("change", load);
-  root.append(warning("State returns are unsupported in this version, as on the desktop: partial, not reviewed by a second person."),
+  root.append(warning(cover.note),
+    h("details", { id: "state-coverage" }, h("summary", null, `Coverage status for all ${cover.states.length} states and DC`),
+      table(["State", "Entry screens", "Can print", "Status (never filing-ready)"], rows)),
+    warning("State returns are unsupported in this version, as on the desktop: partial, not reviewed by a second person."),
     h("label", { class: "check" }, on, " Turn on state workpapers for this screen"), field("State form", picker), body);
 }
 
@@ -141,6 +183,21 @@ async function workpapers(root) {
     field("Workpaper JSON", text), h("div", { class: "actions" }, run), out);
 }
 
+async function preparer(root) {
+  const name = h("input", { name: "preparer-name", autocomplete: "off", maxlength: "80", value: localStorage.getItem("taxora-preparer") || "" });
+  const out = h("div", { "aria-live": "polite", id: "preparer-out" });
+  const save = action(h("button", { type: "submit", class: "primary", id: "save-preparer" }, "Save preparer name"), out, async () => {
+    const made = await rpc("set_preparer", { name: name.value });
+    name.value = made.name;
+    if (made.name) localStorage.setItem("taxora-preparer", made.name); else localStorage.removeItem("taxora-preparer");
+    return h("p", null, made.name ? `Preparer name saved: ${made.name}. New saves record this name in the audit log.`
+      : "Preparer name cleared. New saves record 'unknown'.");
+  });
+  root.append(h("p", null, "The preparer name is recorded in the audit log of the open client and its History list. This browser keeps it for your next visit. It is not encrypted outside the client file."),
+    h("form", { onsubmit: (e) => e.preventDefault() }, h("div", { class: "grid" }, field("Preparer name", name)),
+      h("div", { class: "actions" }, save), out));
+}
+
 async function about(root) {
   const info = window.taxora.about;
   const crypto = window.taxora.storage.ready ? "Client files: the desktop's AES-256-GCM container with scrypt." : window.taxora.storage.reason;
@@ -157,8 +214,9 @@ async function about(root) {
     h("ul", null, Object.values(info.unverified_2025).map((t) => h("li", null, t))));
 }
 
-const SECTIONS = [["2026", "Tax year 2026", year2026], ["prior", "Tax years 2018-2023", priorYears], ["states", "State returns", states],
-  ["workpapers", "Workpapers (JSON)", workpapers], ["about", "About and limits", about]];
+const SECTIONS = [["2026", "Tax year 2026", year2026], ["prior", "Tax years 2018-2023", priorYears],
+  ["opening", "Prior-year opening (rollover)", priorOpening], ["states", "State returns", states],
+  ["workpapers", "Workpapers (JSON)", workpapers], ["preparer", "Preparer name", preparer], ["about", "About and limits", about]];
 
 export async function moreView(root) {
   const [, id] = location.hash.slice(1).split("/");

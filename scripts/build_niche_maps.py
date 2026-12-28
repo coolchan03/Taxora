@@ -15,7 +15,45 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_captions  # noqa: E402
 import build_field_maps  # noqa: E402
-from build_2024_extra_maps import cb_caption, w_caption  # noqa: E402
+
+
+def _clean(text):
+    text = " ".join(text.replace(". .", "").replace(" .", "").split())
+    return text.strip(" .")
+
+
+def cb_caption(pno, box, widgets, words):
+    """Caption text for a check box, following scripts/add_all_checkboxes.py."""
+    x0, y0, x1, y1 = box["rect"]
+    mid = (y0 + y1) / 2
+    same = [w for w in words if abs((w[2] + w[4]) / 2 - mid) < 5]
+    others = [(o["rect"][0], (o["rect"][1] + o["rect"][3]) / 2, o["rect"][2]) for o in widgets
+              if o["page"] == pno and o is not box]
+    nxt = min([x0o for x0o, cy, _ in others if x0o > x1 + 1 and abs(cy - mid) < 5] or [x1 + 300])
+    right = [t for t in sorted(same, key=lambda t: t[1]) if t[1] >= x1 - 1 and t[3] <= nxt + 2][:14]
+    left = [t for t in sorted(same, key=lambda t: t[1]) if t[3] <= x0 + 1][-10:]
+    rtext, ltext = " ".join(t[0] for t in right), " ".join(t[0] for t in left)
+    if rtext and ltext and len(rtext) < 16:
+        text = f"{ltext} - {rtext}"
+    else:
+        text = rtext or ltext or ""
+    return _clean(text)
+
+
+def w_caption(pno, box, widgets, words):
+    """Caption text for a positional text field, following scripts/add_region_fields.py."""
+    x0, y0, x1, y1 = box["rect"]
+    mid = (y0 + y1) / 2
+    others = [o for o in widgets if o["page"] == pno and o is not box]
+    left = max([o["rect"][2] for o in others
+                if o["rect"][2] <= x0 + 1 and abs((o["rect"][1] + o["rect"][3]) / 2 - mid) < 5] or [0])
+    row = [w for w in sorted(words, key=lambda w: w[1])
+           if abs((w[2] + w[4]) / 2 - mid) < 5 and left - 1 <= w[1] and w[3] <= x0 + 2]
+    if not row:
+        above = [w for w in sorted(words, key=lambda w: (round(w[2] / 3), w[1]))
+                 if y0 - 16 <= w[4] <= y0 + 1 and w[3] >= x0 - 4 and w[1] <= x1]
+        row = above[-9:]
+    return _clean(" ".join(w[0] for w in row[-9:]))
 
 ROOT = Path(__file__).resolve().parent.parent
 FILES = {"990sj": "f990sj--2024.pdf", "990sl": "f990sl--2024.pdf", "8611": "f8611--2021-12.pdf", "8826": "f8826--2017-09.pdf",

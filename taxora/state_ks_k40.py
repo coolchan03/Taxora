@@ -18,6 +18,7 @@ from decimal import Decimal
 
 from taxora._state_lines import ZERO, count, gate_inputs, nonneg, signed, status, whole
 from taxora.release_scope import require_state_package
+from .diagnostics import refuse
 
 _P = "Kansas Form K-40"
 STATUSES = ("single", "mfj", "mfs", "hoh")
@@ -61,18 +62,18 @@ def compute_k40(*, filing_status, federal_agi, modifications="0", itemized_deduc
     share = None
     if part_year_or_nonresident:
         if schedule_s_percentage_line_b23 in (None, ""):
-            raise ValueError(f"{_P} part-year resident or nonresident returns need the percentage on Schedule S line B23.")
+            raise refuse('State KS K40', 'n/a', f"{_P} part-year resident or nonresident returns need the percentage on Schedule S line B23.", f"{_P} part-year resident or nonresident returns need the percentage on Schedule S line B23.")
         share = Decimal(str(schedule_s_percentage_line_b23))
         if not 0 <= share <= 100:
-            raise ValueError(f"{_P} line 9 must be from 0 to 100 percent.")
+            raise refuse('State KS K40', '9', f"{_P} line 9 must be from 0 to 100 percent.", f"{_P} line 9 must be from 0 to 100 percent.")
         if any(Decimal(str(v or 0)) for v in (federal_4972_tax, federal_care_credit, federal_eitc)):
-            raise ValueError(f"{_P} lines 11, 14 and 17 (lump sum tax, child care and earned income credits) are for residents only.")
+            raise refuse('State KS K40', '11', f"{_P} lines 11, 14 and 17 (lump sum tax, child care and earned income credits) are for residents only.", f"{_P} lines 11, 14 and 17 (lump sum tax, child care and earned income credits) are for residents only.")
     elif schedule_s_percentage_line_b23 not in (None, ""):
-        raise ValueError(f"{_P} line 9 is only for a part-year resident or nonresident.")
+        raise refuse('State KS K40', '9', f"{_P} line 9 is only for a part-year resident or nonresident.", f"{_P} line 9 is only for a part-year resident or nonresident.")
     gate_inputs(_P, reviewed, False)
     status(_P, filing_status, STATUSES)
     if claimed_as_dependent:
-        raise ValueError(f"{_P} returns for a filer claimed as a dependent are not supported.")
+        raise refuse('State KS K40', 'n/a', f"{_P} returns for a filer claimed as a dependent are not supported.", f"{_P} returns for a filer claimed as a dependent are not supported.")
     n = lambda label, v: nonneg(_P, "line " + label, v)
     l = {"1": signed(federal_agi), "2": signed(modifications)}
     l["3"] = l["1"] + l["2"]
@@ -106,13 +107,13 @@ def compute_k40(*, filing_status, federal_agi, modifications="0", itemized_deduc
     l["28"], l["33"] = max(ZERO, l["18"] - l["27"]), max(ZERO, l["27"] - l["18"])
     charges = l["29"] + l["30"] + l["31"]
     if l["33"] and charges:
-        raise ValueError(f"{_P} lines 29-31 with an overpayment are not supported.")
+        raise refuse('State KS K40', '29', f"{_P} lines 29-31 with an overpayment are not supported.", f"{_P} lines 29-31 with an overpayment are not supported.")
     if l["33"]:
         if l["34"] + l["35-42"] > l["33"]:
-            raise ValueError(f"{_P} lines 34-42 cannot exceed the line 33 overpayment.")
+            raise refuse('State KS K40', '34', f"{_P} lines 34-42 cannot exceed the line 33 overpayment.", f"{_P} lines 34-42 cannot exceed the line 33 overpayment.")
         l["32"], l["43"] = ZERO, l["33"] - l["34"] - l["35-42"]
     else:
         if l["34"]:
-            raise ValueError(f"{_P} line 34 needs an overpayment.")
+            raise refuse('State KS K40', '34', f"{_P} line 34 needs an overpayment.", f"{_P} line 34 needs an overpayment.")
         l["32"], l["43"] = l["28"] + charges + l["35-42"], ZERO
     return l

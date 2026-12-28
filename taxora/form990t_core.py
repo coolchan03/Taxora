@@ -25,6 +25,7 @@ computation; the AMT; the multiple-line payment credit detail.
 from decimal import ROUND_HALF_UP, Decimal
 
 from taxora.money import CENT, money
+from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
 RATE_CORP = Decimal("0.21")
@@ -40,10 +41,10 @@ PAYMENT_LINES = ("6a", "6b", "6c", "6d", "6e", "6f", "6g", "6h", "6i", "6j", "6k
 
 def _amt(label, value):
     if value is None:
-        raise ValueError(f"Missing Form 990-T entry: {label}; enter 0 if none.")
+        raise refuse('Form 990T', 'n/a', f"Missing Form 990-T entry: {label}; enter 0 if none.", f"Missing Form 990-T entry: {label}; enter 0 if none.")
     amount = money(value if isinstance(value, str) else str(value))
     if amount < ZERO:
-        raise ValueError(f"Form 990-T {label} can't be negative.")
+        raise refuse('Form 990T', 'n/a', f"Form 990-T {label} can't be negative.", f"Form 990-T {label} can't be negative.")
     return amount
 
 
@@ -57,25 +58,26 @@ def form990t(*, org_type, line1, line4, line6, line9_199a="0", proxy_tax="0", li
              payments, line8_penalty="0", uses_schedule_d=False, limits_applied, reviewed):
     """credits: {"1a","1b","1c","1d"}; line3_amounts: {"3a","3b","3c","3d","3e"}; payments: {"6a".."6k"}."""
     if reviewed is not True:
-        raise ValueError("Form 990-T requires an explicitly reviewed input set.")
+        raise refuse('Form 990T', 'n/a', "Form 990-T requires an explicitly reviewed input set.", "Form 990-T requires an explicitly reviewed input set.")
     if limits_applied is not True:
-        raise ValueError("Form 990-T: state that the line 4 charitable limit and the line 6 NOL "
+        raise refuse('Form 990T', '4', "Form 990-T: state that the line 4 charitable limit and the line 6 NOL "
+                         "limits were applied (limits_applied=True); they aren't computed here.", "Form 990-T: state that the line 4 charitable limit and the line 6 NOL "
                          "limits were applied (limits_applied=True); they aren't computed here.")
     if org_type not in ("corporation", "trust"):
-        raise ValueError("Form 990-T org_type must be 'corporation' or 'trust'.")
+        raise refuse('Form 990T', 'n/a', "Form 990-T org_type must be 'corporation' or 'trust'.", "Form 990-T org_type must be 'corporation' or 'trust'.")
     if uses_schedule_d:
-        raise ValueError("Form 990-T Part II line 2 using Schedule D (Form 1041) isn't built.")
+        raise refuse('Form 990T', '2', "Form 990-T Part II line 2 using Schedule D (Form 1041) isn't built.", "Form 990-T Part II line 2 using Schedule D (Form 1041) isn't built.")
     l1, l4, l6 = _amt("Part I line 1", line1), _amt("Part I line 4", line4), _amt("Part I line 6", line6)
     l3 = l1  # line 2 is reserved for future use
     l5 = l3 - l4
     if l5 < 0:
-        raise ValueError("Form 990-T Part I line 4 can't be more than line 3.")
+        raise refuse('Form 990T', '4', "Form 990-T Part I line 4 can't be more than line 3.", "Form 990-T Part I line 4 can't be more than line 3.")
     l7 = l5 - l6
     if l7 < 0:
-        raise ValueError("Form 990-T Part I line 6 can't be more than line 5.")
+        raise refuse('Form 990T', '6', "Form 990-T Part I line 6 can't be more than line 5.", "Form 990-T Part I line 6 can't be more than line 5.")
     l9 = _amt("Part I line 9", line9_199a)
     if l9 and org_type != "trust":
-        raise ValueError("Form 990-T Part I line 9 (section 199A) is for trusts only.")
+        raise refuse('Form 990T', '9', "Form 990-T Part I line 9 (section 199A) is for trusts only.", "Form 990-T Part I line 9 (section 199A) is for trusts only.")
     l10 = SPECIFIC_DEDUCTION + l9
     l11 = max(l7 - l10, ZERO)
     if org_type == "corporation":
@@ -89,7 +91,7 @@ def form990t(*, org_type, line1, line4, line6, line9_199a="0", proxy_tax="0", li
     l1e = sum(cr.values(), ZERO)
     p3_2 = p2_7 - l1e
     if p3_2 < 0:
-        raise ValueError("Form 990-T Part III credits (line 1e) can't be more than Part II line 7.")
+        raise refuse('Form 990T', '1e', "Form 990-T Part III credits (line 1e) can't be more than Part II line 7.", "Form 990-T Part III credits (line 1e) can't be more than Part II line 7.")
     l3f = sum((_amt(f"Part III line {k}", line3_amounts.get(k)) for k in
                ("3a", "3b", "3c", "3d", "3e")), ZERO)
     p3_4 = p3_2 + l3f

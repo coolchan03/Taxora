@@ -6,7 +6,8 @@ screens' lines; Form 8949 rows go through taxora.form8949, taxora.form8949_print
 
 Nothing typed is dropped in silence. Every filled field either reaches a line, identifies the document, or produces a
 note that says it is kept and not used in the calculation, and why. A grid with an entry that cannot be read puts nothing
-on the return until it is corrected, so a partial total never looks like a whole one.
+on the return until it is corrected, so a partial total never looks like a whole one. Disposed assets go through
+`taxora.fixed_asset_ledger` for Form 4562 line 17 and Form 4797 lines 6 and 13 when the reviewed facts are present.
 """
 from __future__ import annotations
 
@@ -131,8 +132,8 @@ BOX12 = {
     "GG": "Income from qualified equity grants, section 83(i)", "HH": "Aggregate deferrals under section 83(i) elections",
     "II": "Medicaid waiver payments",
 }
-_BOX12_WHERE = {  # where the preparer takes the amount; every code is kept and none changes a line here
-    **dict.fromkeys("ABMN", "Enter the uncollected tax on Schedule 2 line 13."), "K": "Enter the excise tax on Schedule 2 line 17k.",
+_BOX12_WHERE = {  # routed codes go to Schedule 2 in _w2; the rest say where the preparer takes the amount
+    **dict.fromkeys("ABMN", "Routed to Schedule 2 line 13."), "K": "Routed to Schedule 2 line 17k.",
     "W": "Enter it on Form 8889 line 9.", "R": "Enter it on Form 8853.", "T": "Enter it on Form 8839.",
     "Q": "Enter an election on Form 1040 line 1i.", "Z": "Extra tax may be due on Schedule 2 line 17h.",
     "H": "The deduction is on Schedule 1 line 24f.", "II": "See the Form 1040 line 1d instructions.",
@@ -178,9 +179,8 @@ W2 = Grid("w2", "W-2 wages", "W-2", (
     ("Boxes 1 to 11", (
         _money("1", "1 Wages, tips, other compensation", 110, to="Form 1040 line 1a"),
         _money("2", "2 Federal income tax withheld", 110, to="Form 1040 line 25a"),
-        _money("3", "3 Social security wages", 100, why="Kept for checking social security tax; no line takes it."),
-        _money("4", "4 Social security tax withheld", 100,
-               why="With two or more employers, excess tax goes on Schedule 3 line 11; figure it there."),
+        _money("3", "3 Social security wages", 100, why="Kept to check the excess social security credit with box 4; no line takes it directly."),
+        _money("4", "4 Social security tax withheld", 100, to="Schedule 3 line 11"),
         _money("5", "5 Medicare wages and tips", 100, why="Used by Form 8959 when it applies; enter it there."),
         _money("6", "6 Medicare tax withheld", 100, why="Used by Form 8959 when it applies; enter it there."),
         _money("7", "7 Social security tips", why="Kept for checking boxes 1 and 5; no line takes it."),
@@ -199,7 +199,7 @@ W2 = Grid("w2", "W-2 wages", "W-2", (
         _f("state", "15 State"), _f("state_id", "Employer's state ID number"), _money("wages", "16 State wages, tips, etc."),
         _money("tax", "17 State income tax"), _money("local_wages", "18 Local wages, tips, etc."),
         _money("local_tax", "19 Local income tax"), _f("locality", "20 Locality name")), "Add state or locality", 120, STATE_WHY),)),
-), (("1040", "1a"), ("1040", "25a")))
+), (("1040", "1a"), ("1040", "25a"), ("1040s2", "13"), ("1040s2", "p2:17k"), ("1040s3", "11")))
 
 R1099 = Grid("1099r", "1099-R retirement income", "1099-R", (
     ("Payer and recipient", (
@@ -457,9 +457,15 @@ ASSETS = Grid("assets", "Assets for depreciation", "asset", (
         _money("special", "Special depreciation allowance", 100, to="Form 4562 line 14"),
         _f("macrs", "MACRS depreciation for 2025", "computed", 110))),
     ("Other facts", (
-        _money("prior", "Depreciation allowed in prior years", why="Kept for the sale of the asset; the tables do not use it."),
-        _f("disposed", "Date disposed of", "date"))),
-))
+        _money("prior", "Depreciation allowed before 2025", to="Form 4797 line 22"),
+        _f("disposed", "Date disposed of", "date"),
+        _money("proceeds", "Sales price (Form 4797 line 20)", to="Form 4797 line 20"),
+        _money("expense", "Expense of sale", to="Form 4797 line 21"),
+        _f("section", "Recapture section", "choice", choices=(("1245", "section 1245 property"), ("1250", "section 1250 property")),
+           to="Form 4797 Part III"),
+        _f("reviewed", "Disposal reviewed", "check"),
+        _money("book", "Book depreciation for 2025", to="Fixed-asset ledger book schedule"))),
+), (("4797", "13"), ("4797", "6")))
 
 GRIDS = {g.key: g for g in (W2, R1099, SALES, INT, DIV, NEC, K1P, K1S, K1T, DEPENDENTS, RENTALS, ASSETS)}
 
@@ -533,15 +539,18 @@ def is_blank(row):
 
 def clean_rows(key, rows):
     """Rows reduced to known fields with text values. Refuses a malformed row; never changes an unreadable entry."""
+    from taxora.diagnostics import refuse
     grid = GRIDS[key]
     parts = {p.id: p for p in grid.parts}
     if not isinstance(rows, (list, tuple)) or len(rows) > MAX_ROWS:
-        raise ValueError(f"{grid.title}: at most {MAX_ROWS} rows.")
+        raise refuse(grid.title, "Rows", f"at most {MAX_ROWS} rows.",
+                     "Use no more than 2000 rows; put the remaining entries on another workpaper.")
     out = []
     for row in rows:
         unknown = set(row) - set(parts)
         if unknown:
-            raise ValueError(f"{grid.title}: unknown field {sorted(unknown)[0]!r}.")
+            raise refuse(grid.title, "Columns", f"unknown field {sorted(unknown)[0]!r}.",
+                         "Use the grid's column names; reload the grid, then enter the row again.")
         made = {}
         for name, value in row.items():
             part = parts[name]
@@ -656,13 +665,17 @@ def parse_paste(key, text, start=None):
     else:
         ids = [p.id for p in typed]
         order = ids[ids.index(start) if start in ids else 0:]
+    from taxora.diagnostics import refuse
     rows = []
     for number_, line in enumerate(table, 1):
         if any(c.strip() for c in line[len(order):]):
-            raise ValueError(f"Pasted row {number_} has more cells than the grid has columns to the right. Nothing was pasted.")
+            raise refuse(grid.title, "Paste",
+                         f"Pasted row {number_} has more cells than the grid has columns to the right. Nothing was pasted.",
+                         "Remove the extra cells, or paste from the first empty column to the right.")
         rows.append({name: value for name, value in zip(order, line) if name and value.strip()})
     if len(rows) > MAX_ROWS:
-        raise ValueError(f"At most {MAX_ROWS} rows can be pasted. Nothing was pasted.")
+        raise refuse(grid.title, "Paste", f"At most {MAX_ROWS} rows can be pasted. Nothing was pasted.",
+                     "Paste no more than 2000 rows at a time; existing rows are unchanged.")
     if key == "8949":
         for row in rows:
             row.pop("reviewed", None)          # a review is never taken from a file
@@ -707,6 +720,8 @@ def _unused(grid, rows):
                 out.append(Note(i, part.id, part.why, "unused"))
         for item in row.get("box12", ()) if grid.key == "w2" else ():
             code = item.get("code", "")
+            if code in ("A", "B", "M", "N", "K"):       # routed to Schedule 2 in _w2
+                continue
             out.append(Note(i, "box12", f"Code {code}: {BOX12.get(code, '')}. " + _BOX12_WHERE.get(code, "No line takes it."),
                             "unused"))
     return out
@@ -720,6 +735,49 @@ def _sum(rows, *names):
     return sum((_amt(r, n) for r in rows for n in names), Decimal(0))
 
 
+def _box12_total(rows, codes):
+    return sum((_amt(item, "amount") for row in rows for item in row.get("box12", ()) if item.get("code") in codes),
+               Decimal(0))
+
+
+def _excess_ss(rows, notes):
+    """Schedule 3 line 11 credit when two or more employers withheld social security tax over the 2025 wage base.
+
+    Same rule as taxora.individual_payroll: cap each employer's box 4 at $10,918.20 (6.2% of the $176,100
+    wage base), then subtract one maximum when there is more than one employer and total box 3 wages are
+    over the wage base. An employer that withheld more than the maximum is reported for correction, not
+    claimed on Schedule 3 line 11.
+    """
+    from taxora.individual_payroll import SS_BASE, SS_MAX
+    wage_base, max_tax = Decimal(SS_BASE) / 100, Decimal(SS_MAX) / 100
+    groups, missing = {}, False
+    for row in rows:
+        wages, withheld = _amt(row, "3"), _amt(row, "4")
+        if not wages and not withheld:
+            continue
+        employer = (row.get("ein") or row.get("employer") or "").strip().casefold()
+        if not employer:
+            missing = True
+            continue
+        owner = "Spouse" if str(row.get("owner") or "").casefold() == "spouse" else "Taxpayer"
+        seen = groups.setdefault(owner, {}).setdefault(employer, [Decimal(0), Decimal(0)])
+        seen[0] += wages
+        seen[1] += withheld
+    if missing:
+        notes.append(Note(-1, "4", "Enter each employer's EIN or name so the excess social security credit can be checked.", "check"))
+    credit = Decimal(0)
+    for owner, employers in groups.items():
+        wages = sum((v[0] for v in employers.values()), Decimal(0))
+        capped = sum((min(max_tax, v[1]) for v in employers.values()), Decimal(0))
+        over = sum((max(Decimal(0), v[1] - max_tax) for v in employers.values()), Decimal(0))
+        if over:
+            notes.append(Note(-1, "4", f"{owner}: one employer withheld more than {max_tax:.2f} of social security tax. "
+                              "Ask the employer for a correction; Schedule 3 line 11 does not take that amount.", "check"))
+        if len(employers) > 1 and wages > wage_base:
+            credit += max(Decimal(0), capped - max_tax)
+    return credit
+
+
 def _w2(rows, notes):
     regular = []
     for i, row in enumerate(rows):
@@ -727,7 +785,10 @@ def _w2(rows, notes):
             notes.append(Note(i, "1", "Statutory employee: box 1 goes on Schedule C line 1, not line 1a. Enter it there.", "unused"))
         else:
             regular.append(row)
-    return {("1040", "1a"): _sum(regular, "1"), ("1040", "25a"): _sum(rows, "2")}
+    return {("1040", "1a"): _sum(regular, "1"), ("1040", "25a"): _sum(rows, "2"),
+            ("1040s2", "13"): _box12_total(rows, ("A", "B", "M", "N")),
+            ("1040s2", "p2:17k"): _box12_total(rows, ("K",)),
+            ("1040s3", "11"): _excess_ss(rows, notes)}
 
 
 def _r1099(rows, notes):
@@ -1076,17 +1137,76 @@ def _dependents(rows, notes):
 _CLASS_ROW = {"3": 10, "5": 16, "7": 22, "10": 28, "15": 34, "20": 40}
 
 
+def _asset_ledger_row(row, i):
+    """The fixed-asset ledger input for one asset grid row."""
+    def day(name):
+        found = parse_date(row.get(name, ""))
+        return found.isoformat() if found else ""
+    item = {
+        "asset_id": f"asset-{i + 1}", "description": row.get("description") or f"Asset {i + 1}",
+        "activity": row.get("activity", ""), "placed_in_service": day("placed"), "cost": row.get("cost", ""),
+        "recovery_years": int(row.get("class", "0")), "convention": row.get("convention", ""), "method": "GDS",
+        "section_179": row.get("s179") or "0", "special_allowance": row.get("special") or "0",
+        "prior_depreciation": row.get("prior") or "0",
+    }
+    try:
+        item["business_use_percent"] = int(row.get("percent") or "100")
+    except ValueError:
+        item["business_use_percent"] = row.get("percent")
+    if row.get("disposed"):
+        item.update({"disposed": day("disposed"), "proceeds": row.get("proceeds") or "0",
+                     "expense_of_sale": row.get("expense") or "0", "recapture_section": row.get("section", ""),
+                     "reviewed": row.get("reviewed") == "X"})
+    if row.get("book"):
+        item["book_depreciation"] = row["book"]
+    return item
+
+
 def _assets(rows, typed, notes, extra):
-    """Form 4562 lines 14, 17 and 19a to 19f, one form for each activity. Line 22 stays with the preparer."""
+    """Form 4562 lines 14, 17 and 19a to 19f, one form for each activity. Line 22 stays with the preparer.
+
+    A disposed asset is figured by taxora.fixed_asset_ledger once its sales price, section, prior
+    depreciation and review are present: its current-year MACRS goes on line 17, and a long-term gain
+    with reviewed section 1245 or 1250 facts goes to Form 4797 lines 13 and 6. Other disposals get a check note.
+    """
+    from taxora import fixed_asset_ledger
     ready, fourth, whole = [], Decimal(0), Decimal(0)
+    prior_by_activity, line6, line13 = {}, Decimal(0), Decimal(0)
     for i, row in enumerate(rows):
         if is_blank(row):
             continue
         placed = parse_date(row.get("placed", ""))
-        made = _macrs(row)
         if row.get("disposed"):
-            notes.append(Note(i, "disposed", "The year of disposal is not figured here. This asset is kept and not on Form 4562.", "unused"))
+            facts = ("proceeds", "section", "prior", "reviewed")
+            if not any(row.get(k) for k in facts):
+                notes.append(Note(i, "disposed", "The year of disposal is not figured here. This asset is kept and not on Form 4562.", "unused"))
+                continue
+            missing = [label for field, label in (("proceeds", "sales price"), ("section", "recapture section"),
+                                                  ("prior", "depreciation before 2025"), ("reviewed", "disposal reviewed"))
+                       if not row.get(field)]
+            if missing:
+                notes.append(Note(i, "disposed", "To figure this disposal, enter the " + ", ".join(missing) +
+                                  ". This asset is not on the return yet.", "check"))
+                continue
+            try:
+                made = fixed_asset_ledger.calculate_asset(_asset_ledger_row(row, i), tax_year=YEAR)
+            except ValueError as exc:
+                notes.append(Note(i, "disposed", str(exc), "check"))
+                continue
+            d = made["disposition"]
+            if placed and placed.year < YEAR and Decimal(made["current_macrs"]):
+                activity = row.get("activity", "")
+                prior_by_activity[activity] = prior_by_activity.get(activity, Decimal(0)) + Decimal(made["current_macrs"])
+            if d["routed"]:
+                line13 += Decimal(d["form_4797_line_13"])
+                line6 += Decimal(d["form_4797_line_6"])
+                notes.append(Note(i, "disposed", f"Disposal figured on Form 4797: line 13 ordinary gain {d['form_4797_line_13']}, "
+                                  f"line 6 gain {d['form_4797_line_6']}. Check the Form 4797 screen.", "check"))
+            else:
+                notes.append(Note(i, "disposed", f"Disposal {d['date_sold']}: gain or loss {d['gain_or_loss']} ({d['reason']}). "
+                                  "Report it on Form 4797 Part I or II; this grid does not put it on the return.", "check"))
             continue
+        made = _macrs(row)
         if made is None:
             notes.append(Note(i, "macrs", "Not figured yet. It needs a date, a cost, a business use from 1 to 100, a recovery period and a "
                               "convention, and the deductions taken first cannot be more than the business cost.", "check"))
@@ -1114,7 +1234,7 @@ def _assets(rows, typed, notes, extra):
                               "convention applies (Form 4562 instructions, line 19 column (e)).", "check"))
         elif not over and any(r[0]["convention"] != "HY" for r in new):
             notes.append(Note(-1, "", "The last three months hold 40% or less of the 2025 property, so the half-year convention applies.", "check"))
-    if any(int(r[0]["class"]) in (15, 20) for r in ready) or ready:
+    if ready or any(prior_by_activity.values()):
         notes.append(Note(-1, "", "Complete Form 4562 line 22 on its screen and carry it to the schedule for the activity.", "check"))
     forms = {}
     for row, placed, (basis, amount) in ready:
@@ -1131,6 +1251,10 @@ def _assets(rows, typed, notes, extra):
         add(f"w{w + 5}", amount)
         f[f"w{w + 2}"], f[f"w{w + 3}"] = f"{row['class']} yrs", "HY" if row["convention"] == "HY" else "MQ"
         f[f"w{w + 4}"] = "150 DB" if row["class"] in ("15", "20") else "200 DB"
+    for activity, amount in prior_by_activity.items():
+        if amount:
+            f = forms.setdefault(activity, {})
+            f["17"] = f.get("17", Decimal(0)) + amount
     out = {}
     for n, (activity, f) in enumerate(forms.items()):
         f = {k: v for k, v in f.items() if v}
@@ -1140,6 +1264,10 @@ def _assets(rows, typed, notes, extra):
             out = {("4562", k): v for k, v in f.items()}
         else:
             extra.setdefault("4562", []).append({(1, k): v if isinstance(v, str) else f"{v:.2f}" for k, v in f.items()})
+    if line13:
+        out[("4797", "13")] = line13
+    if line6:
+        out[("4797", "6")] = line6
     return out
 
 

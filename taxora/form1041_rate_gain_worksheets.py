@@ -19,6 +19,7 @@ Refused (ValueError), never estimated:
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from .diagnostics import refuse
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
@@ -30,10 +31,10 @@ RATE28_SIGNED = ("1", "3", "4")
 
 def _amt(label, value, *, signed=False):
     if value is None:
-        raise ValueError(f"Missing Schedule D (Form 1041) worksheet entry: {label}.")
+        raise refuse('Form 1041', 'n/a', f"Missing Schedule D (Form 1041) worksheet entry: {label}.", f"Missing Schedule D (Form 1041) worksheet entry: {label}.")
     amount = money(value if isinstance(value, str) else str(value))
     if not signed and amount < 0:
-        raise ValueError(f"Schedule D (Form 1041) worksheet {label} can't be negative.")
+        raise refuse('Form 1041', 'n/a', f"Schedule D (Form 1041) worksheet {label} can't be negative.", f"Schedule D (Form 1041) worksheet {label} can't be negative.")
     return amount
 
 
@@ -52,7 +53,7 @@ def rate_28_gain(*, entries, reviewed):
     line 6: Schedule D line 7 loss (loss; zero when a gain)
     """
     if reviewed is not True:
-        raise ValueError("The 28% Rate Gain Worksheet requires an explicitly reviewed input set.")
+        raise refuse('Form 1041', 'n/a', "The 28% Rate Gain Worksheet requires an explicitly reviewed input set.", "The 28% Rate Gain Worksheet requires an explicitly reviewed input set.")
     v = {}
     for k in RATE28_REQUIRED:
         v[k] = _amt(f"28% line {k}", entries.get(k), signed=k in RATE28_SIGNED)
@@ -74,15 +75,16 @@ def unrecaptured_1250(*, entries, reviewed):
       "gain_4797_7" Form 4797 line 7 gain.
     """
     if reviewed is not True:
-        raise ValueError("The Unrecaptured Section 1250 worksheet requires an explicitly reviewed "
+        raise refuse('Form 1041', 'n/a', "The Unrecaptured Section 1250 worksheet requires an explicitly reviewed "
+                         "input set.", "The Unrecaptured Section 1250 worksheet requires an explicitly reviewed "
                          "input set.")
     missing = [k for k in UNREC_REQUIRED if entries.get(k) is None]
     if missing:
-        raise ValueError(f"Missing Unrecaptured Section 1250 worksheet entries: {missing}.")
+        raise refuse('Form 1041', 'n/a', f"Missing Unrecaptured Section 1250 worksheet entries: {missing}.", f"Missing Unrecaptured Section 1250 worksheet entries: {missing}.")
     v = {k: _amt(f"line {k}", entries[k]) for k in UNREC_REQUIRED}
     l3 = v["1"] - v["2"]
     if l3 < ZERO:
-        raise ValueError("Unrecaptured Section 1250 line 2 can't be more than line 1.")
+        raise refuse('Form 1041', '2', "Unrecaptured Section 1250 line 2 can't be more than line 1.", "Unrecaptured Section 1250 line 2 can't be more than line 1.")
     l6 = l3 + v["4"] + v["5"]
     l7 = min(l6, v["gain_4797_7"])
     l9 = max(l7 - v["8"], ZERO)
