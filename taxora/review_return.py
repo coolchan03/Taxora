@@ -6,6 +6,7 @@ from dataclasses import asdict, is_dataclass
 from decimal import Decimal
 from pathlib import Path
 
+from taxora.diagnostics import refuse
 from taxora.entry_states import review_saved
 from taxora.state_transfers import link
 from taxora.form1040_from_data import form1040_from_data
@@ -15,13 +16,13 @@ def _object(pairs):
     result = {}
     for name, value in pairs:
         if name in result:
-            raise ValueError("Duplicate JSON field. Keep one value per field.")
+            raise refuse('Workpaper', 'JSON', "Duplicate JSON field. Keep one value per field.", 'Keep one value per field.')
         result[name] = value
     return result
 
 
 def _invalid_number(value):
-    raise ValueError("Use quoted decimal amounts and finite values.")
+    raise refuse('Workpaper', 'Amounts', "Use quoted decimal amounts and finite values.", 'Quote each decimal amount.')
 
 
 def _encode(value):
@@ -35,21 +36,21 @@ def _encode(value):
 def review(request):
     allowed = {"tax_year", "federal", "state_returns", "transfer_de_agi", "resident_links"}
     if type(request) is not dict or request.keys() - allowed:
-        raise ValueError("Expected one return with only documented fields.")
+        raise refuse('Workpaper', 'Request', "Expected one return with only documented fields.", 'Compare the request with docs/RESIDENT_LINKS.md.')
     year, federal = request.get("tax_year"), request.get("federal")
     states = request.get("state_returns", {})
     transfer = request.get("transfer_de_agi", False)
     if type(year) is not int or year not in (2025, 2026):
-        raise ValueError("Select tax year 2025 or 2026.")
+        raise refuse('Workpaper', 'Request', "Select tax year 2025 or 2026.", 'Compare the request with docs/RESIDENT_LINKS.md.')
     if type(federal) is not dict or "tax_year" in federal or type(states) is not dict:
-        raise ValueError("Supply federal and state objects with one top-level tax year.")
+        raise refuse('Workpaper', 'Request', "Supply federal and state objects with one top-level tax year.", 'Compare the request with docs/RESIDENT_LINKS.md.')
     if type(transfer) is not bool:
-        raise ValueError("transfer_de_agi must be true or false.")
+        raise refuse('Workpaper', 'Request', "transfer_de_agi must be true or false.", 'Compare the request with docs/RESIDENT_LINKS.md.')
     result = form1040_from_data(tax_year=year, **federal)
     requests = request.get("resident_links", {})
     if transfer:
         if "resident_links" in request:
-            raise ValueError("Choose either transfer_de_agi or resident_links.")
+            raise refuse('Workpaper', 'Request', "Choose either transfer_de_agi or resident_links.", 'Compare the request with docs/RESIDENT_LINKS.md.')
         requests = {"DE PIT-RES": ["federal_agi"]}
     states, transfers = link(result, federal["filing_status"], states, requests)
     rows = review_saved(states, year)
