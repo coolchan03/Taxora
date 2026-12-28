@@ -516,7 +516,17 @@ async function auditFixes(browser) {
   await page.waitForTimeout(800);
   assert.match(await page.textContent(".gbar strong"), /^2000 /);
   await page.waitForFunction(async () => (await window.taxora.rpc("grid_list")).find((g) => g.key === "8949")?.rows === 2000, null, { timeout: 30000 });
-  // Section G edits that are not saved block Save and keep their entries.
+  await context.close();
+  await sectionGGuard(browser);
+  console.log("ok audit fixes: header year and draft label, row limit, duplicate warning, undo/redo, F2, Section G guard");
+}
+
+// Section G edits that are not saved block Save and keep their entries. Only the one-person return has this Save.
+async function sectionGGuard(browser) {
+  const { context, page } = await open(browser, "desktop");
+  await go(page, "start");
+  await page.click("#start-return");
+  await page.waitForSelector('[name="1040:p1:1z"]', { timeout: 60000 });
   await page.selectOption("[name=form]", "6765");
   await page.click("#section-g > summary");
   await page.click("[data-add=components]");
@@ -533,7 +543,6 @@ async function auditFixes(browser) {
   assert.match(await page.textContent("#save-out .refusal"), /Section G has changes that are not saved/);
   assert.equal(blockedDownloads.length, 0);
   await context.close();
-  console.log("ok audit fixes: header year and draft label, row limit, duplicate warning, undo/redo, F2, Section G guard");
 }
 
 // Audit BUG-015 (1.0.10): optional encrypted recovery copy in this browser for the one-person return.
@@ -545,7 +554,7 @@ async function recoveryCopy(browser) {
   await page.waitForSelector('[name="1040:p1:1z"]', { timeout: 60000 });
   await page.fill('[name="1040:p1:1z"]', "24680");
   await page.click("#save-screen");
-  await page.waitForSelector("text=Saved, encrypted", { timeout: 60000 });
+  await page.waitForSelector("text=Kept in this page", { timeout: 60000 });
   await go(page, "start");
   await page.waitForSelector("#recovery-panel");
   assert.equal(await page.textContent("#recovery-status"), "Recovery copy: off.");
@@ -592,7 +601,7 @@ async function historyAndPreparer(browser) {
   await page.waitForSelector("#preparer-name, [name=preparer-name]", { timeout: 30000 });
   await page.fill("[name=preparer-name]", "Pat Preparer");
   await page.click("#save-preparer");
-  await page.waitForSelector("#preparer-out p", { timeout: 30000 });
+  await page.waitForFunction(() => document.querySelector("#preparer-out")?.textContent.includes("Pat Preparer"), null, { timeout: 30000 });
   assert.match(await page.textContent("#preparer-out p"), /Pat Preparer/);
   await go(page, "start");
   await page.waitForSelector("#start-return");
@@ -600,7 +609,7 @@ async function historyAndPreparer(browser) {
   await page.waitForSelector('[name="1040:p1:1z"]', { timeout: 60000 });
   await page.fill('[name="1040:p1:1z"]', "1357");
   await page.click("#save-screen");
-  await page.waitForSelector("text=Saved, encrypted", { timeout: 60000 });
+  await page.waitForSelector("text=Kept in this page", { timeout: 60000 });
   await go(page, "start");
   await page.waitForSelector("#audit-log");
   await page.click("#audit-log summary");
@@ -626,12 +635,12 @@ async function revisionsAndOpening(browser) {
   await page.waitForSelector('[name="1040:p1:1z"]', { timeout: 60000 });
   await page.fill('[name="1040:p1:1z"]', "1357");
   await page.click("#save-screen");
-  await page.waitForSelector("text=Saved, encrypted", { timeout: 60000 });
+  await page.waitForSelector("text=Kept in this page", { timeout: 60000 });
   await go(page, "entry");
   await page.waitForSelector('[name="1040:p1:1z"]', { timeout: 60000 });
   await page.fill('[name="1040:p1:1z"]', "2468");
   await page.click("#save-screen");
-  await page.waitForSelector("text=Saved, encrypted", { timeout: 60000 });
+  await page.waitForSelector("text=Kept in this page", { timeout: 60000 });
   await go(page, "start");
   await page.waitForSelector("#revision-log");
   await page.click("#revision-log summary");
