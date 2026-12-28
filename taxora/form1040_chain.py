@@ -52,7 +52,7 @@ def _from_schedule(lines, name, result, pairs, strict):
     return lines
 
 
-def chain(lines, schedule2=None, schedule1=None, schedule3=None, eic=None, nol=None):
+def chain(lines, schedule2=None, schedule1=None, schedule3=None, eic=None, nol=None, *, tax_year=2025):
     """Form 1040 lines 9-37. When `schedule2` (a schedule2() result) is given, line 23 is
     Schedule 2 line 21 and must not also be entered as an input; line 17 is Schedule 2 line 3
     (an entered line 17 must agree). `schedule1` (a schedule1_1040.schedule1() result) gives
@@ -62,6 +62,14 @@ def chain(lines, schedule2=None, schedule1=None, schedule3=None, eic=None, nol=N
     equal line 11a (2025 EIC Worksheet A line 3 / Worksheet B line 8 is Form 1040 line 11b).
     `nol` ({"pre2018_carryover", "post2017_carryover", "deductions_fixed"}) figures Schedule 1
     line 8a by `individual_nol_2025.deduction`; Schedule 1 must then show line 8a as zero."""
+    line12f = ZERO
+    if "12f" in lines:
+        if tax_year != 2026 or nol is not None:
+            raise ChainError("Line 12f requires a 2026 return without the 2025 NOL worksheet.")
+        lines = dict(lines)
+        line12f = money(lines.pop("12f"))
+        if not ZERO <= line12f <= 2000:
+            raise ChainError("Line 12f is outside the 2026 limits.")
     if nol is not None:
         return _with_nol(lines, schedule2, schedule1, schedule3, eic, nol)
     if eic is not None:
@@ -90,7 +98,7 @@ def chain(lines, schedule2=None, schedule1=None, schedule3=None, eic=None, nol=N
     if eic is not None and money(eic["lines"][agi_line]) != line11a:
         raise ChainError(f"The EIC worksheet used AGI {eic['lines'][agi_line]}, but Form 1040 line 11 "
                          f"is {amount(line11a)}; refigure the EIC with the line 11 amount.")
-    line14 = v["12e"] + v["13a"] + v["13b"]
+    line14 = v["12e"] + line12f + v["13a"] + v["13b"]
     line15 = max(ZERO, line11a - line14)
     line18 = v["16"] + v["17"]
     line21 = v["19"] + v["20"]

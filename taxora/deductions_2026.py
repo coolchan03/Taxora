@@ -1,0 +1,74 @@
+"""Calendar 2026, integer cents. IRC 170(p) and 199A(i).
+The official 1040 and draft 8995/8995-A use different keys than the historic
+data API. Keep the public data keys stable, translate only at the form boundary.
+"""
+from taxora.individual_payroll import cents, usd
+
+
+def nonitemizer(gifts, status, agi, itemized):
+    """Reviewed ordinary domestic cash gifts, no AGI modifications or carryovers."""
+    if itemized or not isinstance(gifts, list) or not gifts:
+        raise ValueError("12f needs current cash gifts and a non-itemized return.")
+    seen = set()
+    total = 0
+    for gift in gifts:
+        if (type(gift) is not dict or set(gift) != {"id", "year", "amount", "category", "reviewed"}
+                or gift["year"] != 2026 or type(gift["year"]) is not int
+                or gift["category"] != "eligible_cash_170p" or gift["reviewed"] is not True):
+            raise ValueError("12f requires reviewed 2026 cash gifts under 170(p). Exclude supporting "
+                             "organizations, donor-advised funds, property and carryovers.")
+        key = gift["id"]
+        if type(key) is not str or not key.strip() or key.strip() in seen:
+            raise ValueError("12f requires unique receipt references.")
+        seen.add(key.strip())
+        value = cents(gift["amount"])
+        if not value:
+            raise ValueError("12f requires positive eligible amounts.")
+        total += value
+    cap = 200000 if status == "mfj" else 100000
+    if min(total, cap) * 5 > max(agi, 0) * 3:
+        raise ValueError("Review the contribution-base limit before using line 12f.")
+    return {"receipts": sorted(seen), "eligible_cash": usd(total), "cap": usd(cap),
+            "12f": usd(min(total, cap)), "source": "26 USC 170(p)"}
+
+
+def active_income(trades, amounts):
+    """Aggregate signed active QBI after any SSTB adjustment, excluding REIT and PTP."""
+    total = 0
+    unknown = False
+    for trade, income in zip(trades, amounts, strict=True):
+        if "materially_participates" not in trade:
+            unknown |= bool(income)
+        elif type(trade["materially_participates"]) is not bool:
+            raise ValueError("Material participation must be a reviewed true or false.")
+        elif trade["materially_participates"]:
+            total += income
+    return None if unknown else total
+
+
+def minimum(normal, active):
+    """Return a candidate with explicit review status when participation is absent."""
+    floor = None if active is None else (40000 if active >= 100000 else 0)
+    return {"source": "26 USC 199A(i)", "normal": usd(normal),
+            "active_qbi": None if active is None else usd(active),
+            "minimum": None if floor is None else usd(floor),
+            "deduction": usd(max(normal, floor or 0)),
+            "needs_review": floor is None and normal < 40000,
+            "draft_layout": True}
+
+
+def itemized_limit(status, agi, before_limit, schedule1a, qbi):
+    """IRC 68(a), 199A(e)(1). Always compute QBI before section 68."""
+    from taxora.year_rules import rules_for
+    from taxora.individual_payroll import rate
+    brackets = rules_for(2026)["brackets"]
+    threshold = brackets["mfj" if status == "qss" else status][-1] * 100
+    excess = max(0, agi - schedule1a - qbi - threshold)
+    base = min(before_limit, excess)
+    reduction = rate(base, 2, 37)
+    # Draft i1040sca uses a rounded 5.4%. Preserve both for review.
+    draft = rate(base, 54, 1000)
+    return {"source": "26 USC 68(a)", "before_limit": usd(before_limit),
+            "threshold": usd(threshold), "excess": usd(excess), "base": usd(base),
+            "reduction": usd(reduction), "draft_reduction": usd(draft),
+            "needs_review": draft != reduction, "18": usd(before_limit - reduction)}

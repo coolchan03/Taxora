@@ -76,13 +76,19 @@ def form1040_lines(data, detail):
         _refuse(f"line {', '.join(used)} has an amount, so the 2026 Form 1040 requires Schedule 3-A (line 32b), "
                 "which was not figured (give schedule3a to form1040_from_data).")
     known = set(SAME_LINE) | {"13a", "13b", "24", "32"}
-    extra = sorted(set(data) - known - {"32b"})
+    extra = sorted(set(data) - known - {"32b", "12f"})
     if extra:
         _refuse(f"data line {', '.join(extra)} has no 2026 translation.")
     missing = sorted(known - set(data))
     if missing:
         _refuse(f"data line {', '.join(missing)} is missing from the result.")
     out = {line: _amount(data[line]) for line in SAME_LINE}
+    if "12f" in data:
+        if not 0 <= money(data["12f"]) <= 2000:
+            _refuse("line 12f is outside the statutory range.")
+        if sum(money(data[k]) for k in ("12e","12f","13a","13b")) != money(data["14"]):
+            _refuse("line 14 does not reconcile to deductions.")
+        out["12f"] = _amount(data["12f"])
     out["11b"] = out["11a"]
     if _nonzero(data, "13b"):
         out["13a"] = _amount(data["13b"])
@@ -327,6 +333,9 @@ def build(result, template_dir, *, copy="client", detail=None, header=None, form
     missing = not_printed(result, data, {form for form, _ in parts})
     cover = ["2026 REVIEW COPY - NOT FOR FILING",
              "The 2026 Form 1040 instructions are not posted. Check every line before use."]
+    if result.get("draft_qbi_layout"):
+        cover.append("QBI worksheet uses draft 2026 line numbering. Check the final form.")
+    cover.extend(result.get("calculation_blockers", []))
     if result.get("provisional_2026"):
         cover.append("PROVISIONAL 2026 - 2025 rules used for: " + ", ".join(result.get("provisional_sources", []))
                      + ". CHANGE WHEN FINAL 2026 SOURCES POST.")

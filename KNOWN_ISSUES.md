@@ -1,5 +1,19 @@
 # Known issues
 
+## Local v3 limits
+- The v2 DE-only restriction below is superseded for explicit links on 27 resident forms. Links are previews. The desktop UI has no new action for them. The caller must supply reviewed federal inputs for the same person and year. No separate, split-year, nonresident or entity allocation support in this adapter. Additional state worksheets and credits still require independent input.
+- The partial test tree did not contain the complete state print maps, official blank PDF collection or a Windows environment. Release readiness remains open.
+
+## Second patch review limits
+- The minimum and ordinary gift paths below now have provisional calculations. Verify material participation, special contributions, carryovers and the exact section 68 fraction against final worksheet rounding. No new source pins or filing approvals.
+- The state worksheet assumes reviewed ordinary installments. Exceptional cases need separate review. Only the single full-year DE example has an explicit AGI transfer in the JSON command. Other state inputs remain separate.
+- Windows, live Tk, browser behavior, PDF output and full-suite compatibility remain unverified.
+
+## 2026-12-27 • Remaining work after the line calculation patch
+- State workpapers remain unreviewed. Mississippi 2025 forms 80-107 and 80-108 were located at https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80107258%201.pdf and https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80108258%201.pdf. Pin exact files after review. Complete payer and income detail, nonresident sourcing, check-off allocations, Schedule N and print mapping. No production filing.
+- Verify DE PIT-RES detailed lines against a worked return and test printed columns. Retire legacy combined amounts only after a migration. Texas 2025 report index https://comptroller.texas.gov/taxes/franchise/forms/2025-franchise.php distinguishes report and information obligations. The linked 05-914 PDF was unavailable to the lookup tool. Recheck item 13 and detailed COGS before coding it. The status helper requires reviewed classification and does not handle combined groups.
+- IRS Rev. Proc. 2025-32 https://www.irs.gov/pub/irs-drop/rp-25-32.pdf supports annual amounts, not complete form treatment. Resolve the section 199A minimum, charity floor, itemized limits and listed property separately. Keep the 2026 provisional gates and run the entire browser and platform suites.
+
 One running list of what is open, refused, entered by hand or untested, so it can be dealt
 with later. Each entry says what it is, why it is open and what would close it. Add to it
 whenever work leaves something open; take an entry out only when the fix is pushed with tests.

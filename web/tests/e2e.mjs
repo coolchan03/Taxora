@@ -521,13 +521,17 @@ async function auditFixes(browser) {
   await page.click("#section-g > summary");
   await page.click("[data-add=components]");
   await page.fill("[name=components_0_name]", "Unsaved widget");
-  await page.fill("[name=form]", "1040");
+  await page.selectOption("[name=form]", "1040");
+  assert.equal(await page.inputValue("[name=form]"), "1040");
   await page.waitForSelector('[name="1040:p1:1z"]');
   await go(page, "start");
   await page.click("#save-return");
+  const blockedDownloads = [];
+  page.on("download", file => blockedDownloads.push(file));
   await page.click("#download-file");
   await page.waitForSelector("#save-out .refusal");
   assert.match(await page.textContent("#save-out .refusal"), /Section G has changes that are not saved/);
+  assert.equal(blockedDownloads.length, 0);
   await context.close();
   console.log("ok audit fixes: header year and draft label, row limit, duplicate warning, undo/redo, F2, Section G guard");
 }

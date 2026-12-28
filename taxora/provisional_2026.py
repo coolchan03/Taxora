@@ -14,10 +14,10 @@ PROVISIONAL_LABEL = "PROVISIONAL 2026 - USES 2025 SOURCES; CHANGE WHEN FINAL 202
 
 CHANGE_LATER = {
     "i1040gi": "2026 Form 1040 instructions (i1040gi) are not final; 2025 instructions are used as a placeholder.",
-    "f1040sa": "2026 Schedule A (f1040sa) and i1040sca are not final; 2025 Schedule A rules are used as a placeholder.",
-    "f8995a": "2026 Form 8995-A and i8995a are not final; 2025 thresholds and rules are used as a placeholder.",
+    "f1040sa": "2026 Schedule A (f1040sa) and i1040sca are not final; 2026 SALT limits apply to the 2025 Schedule A layout, used as a placeholder. Review charity and overall itemized limits separately.",
+    "f8995a": "2026 Form 8995-A and i8995a are not final; 2026 thresholds apply to 2025 mechanics (placeholder). The minimum uses reviewed material participation. Verify the provisional line layout.",
     "f1120": "2026 Form 1120 and i1120 are not final; the 2025 Form 1120 chain is used as a placeholder.",
-    "f4562": "2026 Form 4562 and i4562 are not final; 2025 Form 4562 rules are used as a placeholder.",
+    "f4562": "2026 Form 4562 and i4562 are not final; 2026 section 179 limits apply to the 2025 form layout (placeholder).",
     "f4797": "2026 Form 4797 and i4797 are not final; 2025 Form 4797 rules are used as a placeholder.",
     "f8949": "2026 Form 8949 and i8949 are not final; 2025 Form 8949 rules are used as a placeholder.",
 }

@@ -14,11 +14,11 @@ draft**. On owner direction, the 2025 versions are used as clearly marked placeh
   `unverified` (starts `PROVISIONAL 2026 - USES 2025 SOURCES; CHANGE WHEN FINAL 2026 SOURCES POST`),
   `rules_tax_year: 2025` and `can_file: False` / `can_efile: False`.
 - **Schedule A (`f1040sa`)**: `individual_schedule_a.calculate` accepts a 2026 record with a
-  2025 prior-year opening and computes with 2025 Schedule A rules; `form1040_from_data.py`
+  2025 prior-year opening and uses 2026 SALT and vintage years on the 2025 layout; `form1040_from_data.py`
   accepts the provisional 2026 Schedule A workpaper and marks the return. `SCHEDULE_A_2026_REFUSAL`
   is now the provisional warning, not a refusal.
-- **Form 8995-A (`f8995a`)**: `form8995a.py` accepts `tax_year=2026` using the 2025 thresholds
-  and rules (197,300 / 394,600, $400 minimum, phase-in ranges) and marks its result and trace;
+- **Form 8995-A (`f8995a`)**: `form8995a.py` accepts `tax_year=2026` using the 2026 thresholds
+  and ranges (minimum computed for reviewed active trades on provisional layout) and marks its result and trace;
   the `form1040_from_data.py` QBI path accepts it for 2026.
 - **Form 1040 instructions (`i1040gi`)**: 2026 Schedule 2 lines 1y, 7, 8, 13a, 13b, 13g-13o, 13z
   and Schedule 3 lines 6z, 13b, 13z are accepted as reviewed inputs using 2025 instructions;
@@ -27,7 +27,7 @@ draft**. On owner direction, the 2025 versions are used as clearly marked placeh
   via `_rule_year` (2026 maps to the 2025 Form 1120 page 1, Schedule J and NOL rules) and mark
   the result. PDF, return and print sets still refuse 2026. Form 1120-S and 1065 are unchanged.
 - **Form 4562 / 4797 (`f4562`, `f4797`)**: `fixed_asset_ledger.build_ledger` and
-  `calculate_asset` accept 2026 with the 2025 rules and mark both keys; `form4797.form4797` takes
+  `calculate_asset` accept 2026 with 2026 section 179 limits on the 2025 layout and mark both keys; `form4797.form4797` takes
   `tax_year=2026` with the 2025 form and marks the result.
 - **Form 8949 (`f8949`)**: `box_totals` uses the 2025 boxes for 2026; `schedule_d_totals` marks
   its 2026 result (`rules_tax_year: 2025`).

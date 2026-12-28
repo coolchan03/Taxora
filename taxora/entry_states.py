@@ -142,19 +142,50 @@ def _check_names(key, names, specs):
                          "Use a box name shown on this state form.")
 
 
+def _text(value):
+    # The UI uses "" for an unchecked box. A numeric zero is a real amount.
+    if value is None or value is False:
+        return ""
+    if value is True:
+        return "1"
+    if type(value) not in (str, int, Decimal):
+        raise refuse("State entry", "Value", "Expected exact money or text.", "Use text, integers or Decimal.")
+    return str(value).strip()
+
+
+def _normalized(key, values, specs):
+    if not isinstance(values, dict) or any(type(name) is not str or not name.strip() for name in values):
+        raise refuse("State entry", "Fields", "Invalid field names.", "Use saved state field names.")
+    _check_names(key, values, specs)
+    normalized = {}
+    for name, raw in values.items():
+        head = specs[name.split(".", 1)[0]]
+        box = head if head.name == name else entry_state_tables.lookup(head.table, head.name, name)
+        if type(raw) is bool and box.kind != "bool":
+            raise refuse(str(key), name, "Boolean in a non-checkbox field.", "Use an exact amount or text.")
+        text = _text(raw)
+        if box.kind == "bool" and text not in ("", "0", "1"):
+            raise refuse(str(key), name, "Invalid checkbox.", "Use 1 or 0.")
+        if isinstance(raw, Decimal) and not raw.is_finite():
+            raise refuse(str(key), name, "Invalid amount.", "Use a finite decimal.")
+        normalized[name] = text
+    for name, spec in specs.items():
+        if spec.kind == "table" and normalized.get(name) and any(
+                k.startswith(name + ".") and v for k, v in normalized.items()):
+            raise refuse(str(key), spec.caption, "Both a table and its individual boxes were supplied.",
+                         "Keep one representation and reconcile the amounts.")
+    return normalized
+
+
 def entered(key, values):
     """The boxes worth saving: known names that differ from the default. This is what the client file keeps."""
     specs = {f.name: f for f in fields(key)}
-    _check_names(key, values, specs)
-    defaults = {f.name: f.default for f in specs.values()}
-    for f in specs.values():
-        if f.kind == "table":
-            count = max(1, entry_state_tables.row_count(f.name, values))
-            defaults.update({path: box.default for path, box in entry_state_tables.leaves(f.table, f.name, count)})
+    values = _normalized(key, values, specs)
     out = {}
     for name, text in values.items():
-        text = str(text or "").strip()
-        if text != defaults.get(name, ""):
+        head = specs[name.split(".", 1)[0]]
+        box = head if name == head.name else entry_state_tables.lookup(head.table, head.name, name)
+        if text != box.default:
             out[name] = text
     return out
 
@@ -169,14 +200,29 @@ def _pairs(text):
         if not sep or not name.strip() or not value.strip():
             raise refuse("State entry", "Value", f"{part.strip()!r} is not a name=value pair.",
                          "Type each value as name=value, for example line1=100.00.")
+        if name.strip() in out:
+            raise refuse("State entry", "Value", "Duplicate line name.", "Enter each line only once.")
         out[name.strip()] = value.strip()
     return out
+
+
+def _unique_fields(pairs):
+    result = {}
+    for name, value in pairs:
+        if name in result:
+            raise refuse("State entry", "Value", "Duplicate field name in the table.", "Enter each field only once.")
+        result[name] = value
+    return result
+
+
+def _invalid_number(token):
+    raise refuse("State entry", "Value", "Amounts must be finite numbers.", "Type a finite decimal amount.")
 
 
 def _convert(name, text, parameter, code):
     if text[:1] in "[{":
         try:
-            return json.loads(text, parse_float=Decimal)
+            return json.loads(text, parse_float=Decimal, object_pairs_hook=_unique_fields, parse_constant=_invalid_number)
         except ValueError:
             raise refuse("State entry", caption(name), f"{caption(name)}: the list or table is not valid JSON.",
                          "Type the list or table as valid JSON, or clear the box.") from None
@@ -201,8 +247,7 @@ def compute(key, values):
     module, function = _function(form)
     parameters = inspect.signature(function).parameters
     specs = {f.name: f for f in fields(key)}
-    _check_names(key, values, specs)
-    values = {name: str(text or "") for name, text in values.items()}
+    values = _normalized(key, values, specs)
     kwargs = {}
     for name, spec in specs.items():
         text = values.get(name, "").strip()
@@ -215,7 +260,10 @@ def compute(key, values):
                 raise refuse(str(key), spec.caption, f"{spec.caption} is required.",
                              "Type a value in this box.")
         elif spec.kind == "bool":
-            kwargs[name] = text == "1"
+            flag = values.get(name, spec.default)
+            if flag not in ("", "0", "1"):
+                raise refuse(str(key), spec.caption, "Invalid check box.", "Use checked or unchecked.")
+            kwargs[name] = flag == "1"
         elif not text:
             if spec.required:
                 raise refuse(str(key), spec.caption, f"{spec.caption} is required.",
@@ -253,4 +301,35 @@ def result_rows(result, prefix=""):
     elif result is not None:
         label = f"Line {prefix}" if re.fullmatch(r"\d+[A-Za-z]?", prefix) else prefix
         rows.append((label, str(result)))
+    return rows
+
+
+def review_saved(saved, year):
+    """Compute each state workpaper independently. Never promote a draft to filing-ready."""
+    from taxora.diagnostics import DiagnosticError, make
+    if type(saved) is not dict:
+        raise refuse("State returns", "Draft", "Invalid state return container.", "Restore a valid client backup.")
+    rows = {}
+    for key, values in saved.items():
+        record = {"tax_year": year, "form": key, "result": None, "diagnostics": [],
+                  "status": "blocked", "can_finalize": False, "can_file": False, "can_efile": False}
+        rows[key] = record
+        try:
+            if year != 2025:
+                raise refuse("State returns", "Year", "The registered state forms are for 2025.",
+                             "Keep other years separate.")
+            form = _form(key)
+            result = compute(key, values)
+            if result is None:
+                raise refuse(key, "Calculation", "No calculation result.", "Review the form and inputs.")
+            record.update(result=result, status="unverified" if form.label == UNVERIFIED_LABEL else "review")
+            record["diagnostics"].append(make("warning", key, "Review", form.label,
+                                               "Reconcile to the official form before relying on these amounts."))
+        except DiagnosticError as exc:
+            d = exc.diagnostic
+            record["diagnostics"].append(make("blocker", str(key) or "State returns", d.line, d.message, d.fix))
+        except (ValueError, TypeError, KeyError, ArithmeticError, IndexError, AttributeError, ImportError, OSError) as exc:
+            record["diagnostics"].append(make("blocker", str(key) or "State returns", "Calculation",
+                                              str(exc).strip() or type(exc).__name__,
+                                              "Open this state form and verify the required inputs and source package."))
     return rows

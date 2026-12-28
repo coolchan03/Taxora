@@ -4,9 +4,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Defaults are the 1.0.10 debug build. The in-place upgrade check overrides both with -P properties.
-val taxoraVersionCode = (project.findProperty("taxoraVersionCode") as String?)?.toIntOrNull() ?: 10010
-val taxoraVersionName = (project.findProperty("taxoraVersionName") as String?)?.takeIf { it.isNotBlank() } ?: "1.0.10-debug"
+// Defaults are the 1.0.11 debug build. The in-place upgrade check overrides both with -P properties.
+val taxoraVersionCode = (project.findProperty("taxoraVersionCode") as String?)?.toIntOrNull() ?: 10011
+val taxoraVersionName = (project.findProperty("taxoraVersionName") as String?)?.takeIf { it.isNotBlank() } ?: "1.0.11-debug"
 // The owner's keystore path from the environment (never committed). Same variables as the web wrapper workflow.
 val keystore: String? = System.getenv("TAXORA_KEYSTORE")?.takeIf { it.isNotEmpty() }
 

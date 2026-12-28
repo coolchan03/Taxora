@@ -57,7 +57,7 @@ class ScheduleA2026ProvisionalTests(unittest.TestCase):
         current, prior = fixture_2026()
         schedule_a = calculate(current, prior, pins(current, prior))
         r = form1040_from_data(filing_status="single",
-                               lines=dict(ZERO, **{"1z": "0", "25d": "0"}), itemized=True,
+                               lines=dict(ZERO, **{"1z": "100000", "25d": "0"}), itemized=True,
                                schedule_a=schedule_a, tax_year=2026)
         self.assertEqual(r["form1040"]["12e"], "3000.00")
         self.assertTrue(r["provisional_2026"])
@@ -65,6 +65,14 @@ class ScheduleA2026ProvisionalTests(unittest.TestCase):
         self.assertIn("PROVISIONAL 2026", r["unverified"])
         self.assertFalse(r["can_file"])
         self.assertTrue(r["trace"]["schedule_a"]["provisional_2026"])
+
+    def test_form1040_refuses_a_schedule_a_figured_on_another_agi(self):
+        current, prior = fixture_2026()
+        schedule_a = calculate(current, prior, pins(current, prior))
+        with self.assertRaisesRegex(FromDataError, "current AGI"):
+            form1040_from_data(filing_status="single",
+                               lines=dict(ZERO, **{"1z": "0", "25d": "0"}), itemized=True,
+                               schedule_a=schedule_a, tax_year=2026)
 
     def test_form1040_still_refuses_a_2025_schedule_a_for_2026(self):
         with self.assertRaisesRegex(FromDataError, "schedule_a must be a 2026 Schedule A result"):

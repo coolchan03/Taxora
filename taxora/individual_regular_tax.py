@@ -146,7 +146,7 @@ def capital_amounts(c,status,year=2025):
         eligible=0
     return ordinary,qualified,seven,eligible
 
-def qbi_workpaper(before,qualified,eligible,business,reit_ptp,prior_business,prior_reit,status,required,year=2025):
+def qbi_workpaper(before,qualified,eligible,business,reit_ptp,prior_business,prior_reit,status,required,year=2025,*,active=None):
     rules=year_rules.rules_for(year)
     status_check(status)
     threshold=int(rules["qbi_threshold"][status]*100)
@@ -157,10 +157,22 @@ def qbi_workpaper(before,qualified,eligible,business,reit_ptp,prior_business,pri
     l[8]=max(0,l[6]+l[7]);l[9]=l[8]//5;l[10]=l[5]+l[9]
     l[13]=max(0,l[11]-l[12]);l[14]=l[13]//5;l[15]=min(l[10],l[14])
     l[16]=min(0,l[2]+l[3]);l[17]=min(0,l[6]+l[7])
-    return {"version":f"{year}.US.8995.reviewed.1" if year!=2025 else QBI_VERSION,"required_candidate":required,"threshold":usd(threshold),
+    extra = {}
+    deduction = l[15]
+    if year == 2026 and required:
+        from taxora.deductions_2026 import minimum
+        info = minimum(deduction, active)
+        extra = {"minimum_2026": info, "can_file": False, "can_efile": False}
+        deduction = cents(info["deduction"])
+        l[18], l[19] = l[16], l[17]
+        del l[16], l[17]
+        if info["minimum"] is not None:
+            l[16] = cents(info["minimum"])
+        l[17] = deduction
+    return {**extra,"version":f"{year}.US.8995.reviewed.1" if year!=2025 else QBI_VERSION,"required_candidate":required,"threshold":usd(threshold),
         "line_candidates":money(l) if required else {},
-        "deduction":usd(l[15]),"business_loss_carryout":usd(-l[16]),"reit_ptp_loss_carryout":usd(-l[17]),
-        "next_year_candidate":{"tax_year":year+1,"business_loss":usd(-l[16]),"reit_ptp_loss":usd(-l[17]),"reviewed":False}}
+        "deduction":usd(deduction),"business_loss_carryout":usd(-min(0,business-prior_business)),"reit_ptp_loss_carryout":usd(-min(0,reit_ptp-prior_reit)),
+        "next_year_candidate":{"tax_year":year+1,"business_loss":usd(-min(0,business-prior_business)),"reit_ptp_loss":usd(-min(0,reit_ptp-prior_reit)),"reviewed":False}}
 
 def _receipt(q,fields,schema,year,pin,review):
     shape(q,fields)
@@ -195,7 +207,8 @@ def calculate(tax,prior,trusted):
     need(len(docs)==3,"Duplicate reviewed tax source identity.")
     items=set();trace=[];business=reit_ptp=0
     for r in rows(tax["qbi_items"],1000):
-        shape(r,QBI_ITEM);reviewed(r["reviewed"])
+        fields = (*QBI_ITEM, "materially_participates") if year == 2026 and "materially_participates" in r else QBI_ITEM
+        shape(r,fields);reviewed(r["reviewed"])
         item=ident(r["item_id"]);doc=ident(r["source_document_id"]);cat=r["category"]
         need(item not in items and doc not in docs,"Duplicate QBI item or source.")
         items.add(item);docs.add(doc)
@@ -205,7 +218,13 @@ def calculate(tax,prior,trusted):
         else:reit_ptp+=amt
         trace.append({"item_id":item,"source_document_id":doc,"category":cat,"qualified_amount":usd(amt)})
     required=bool(tax["qbi_items"] or old_business or old_reit)
-    qbi=qbi_workpaper(before,qualified,eligible,business,reit_ptp,old_business,old_reit,status,required,year)
+    active = None
+    if year == 2026:
+        from taxora.deductions_2026 import active_income
+        trades = [r for r in tax["qbi_items"] if r["category"] == "business"]
+        active = active_income(trades, [cents(r["qualified_amount"],True) for r in trades])
+    qbi=qbi_workpaper(before,qualified,eligible,business,reit_ptp,old_business,old_reit,status,required,year,active=active)
+    need(not qbi.get("minimum_2026",{}).get("needs_review"),"Review material participation for the 2026 QBI minimum.")
     qbid=cents(qbi["deduction"]);taxable=max(0,before-qbid)
     cap=tax["capital"];sd18=cents(cap["schedule_d_18"]);sd19=cents(cap["schedule_d_19"])
     if (sd18 or sd19) and taxable>0:

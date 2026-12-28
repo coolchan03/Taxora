@@ -1,0 +1,34 @@
+{
+  "tax_year": 2025,
+  "federal": {
+    "filing_status": "single",
+    "lines": {
+      "2b": "0",
+      "3a": "0",
+      "3b": "0",
+      "4b": "0",
+      "5b": "0",
+      "6b": "0",
+      "25d": "0",
+      "26": "0",
+      "30": "0",
+      "13b": "0",
+      "1z": "50000",
+      "12e": "15750"
+    },
+    "itemized": false
+  },
+  "state_returns": {
+    "IA IA 1040": {
+      "filing_status": "single",
+      "reviewed": "1"
+    }
+  },
+  "resident_links": {
+    "IA IA 1040": [
+      "federal_total_income",
+      "federal_agi",
+      "federal_taxable_income"
+    ]
+  }
+}

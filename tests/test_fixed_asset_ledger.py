@@ -251,7 +251,7 @@ class Section179PartI(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Section 179 applies only to property placed in service in the tax year"):
             calculate_asset(asset(placed_in_service="2023-02-15", section_179="100.00"))
 
-    def test_2026_provisional_uses_2025_limits_and_stays_marked(self):
+    def test_2026_provisional_uses_2026_limits_and_stays_marked(self):
         made = build_ledger(
             [asset(placed_in_service="2026-03-01", cost="10000.00", section_179="8000.00")],
             tax_year=2026,
@@ -259,9 +259,15 @@ class Section179PartI(unittest.TestCase):
         )
         self.assertTrue(made["provisional_2026"])
         self.assertFalse(made["can_file"])
-        self.assertEqual(made["section_179_part_i"]["rule_tax_year"], 2025)
-        self.assertEqual(made["section_179_part_i"]["lines"]["1"], "2500000.00")
-        self.assertEqual(made["section_179_part_i"]["lines"]["12"], "5000.00")
+        self.assertEqual(made["section_179_part_i"]["rule_tax_year"], 2026)
+        part = made["section_179_part_i"]
+        self.assertFalse(part["can_efile"])
+        self.assertEqual(part["lines"]["1"], "2560000.00")
+        self.assertEqual(part["lines"]["3"], "4090000.00")
+        self.assertEqual(part["lines"]["4"], "410000.00")
+        self.assertEqual(part["lines"]["5"], "2150000.00")
+        self.assertEqual(part["lines"]["12"], "5000.00")
+        self.assertEqual(part["lines"]["13"], "3000.00")
         self.assertTrue(made["assets"][0]["provisional_2026"])
         self.assertFalse(made["assets"][0]["can_file"])
 

@@ -309,6 +309,9 @@ class Workspace:
     def set_state_entries(self, key, entries):
         """Keep the boxes typed on a state form in the client file (written on the next save or autosave)."""
         self._need_store()
+        if self.year != 2025:
+            raise refuse(str(key), "Tax year", "State workpapers require tax year 2025.",
+                         "Select the matching 2025 client return.")
         kept = entry_states.entered(key, entries)
         if kept == self.state_entries(key):
             return
@@ -568,13 +571,32 @@ class Workspace:
         return build_entry_screen(self.values(form), tax_year=self.year, sections=form_screens.sections_for(form))
 
     # ---- diagnostics ----
-    def diagnostics(self):
+    def review_resident(self, key, federal_inputs, names):
+        """Preview reviewed 1040 links on this saved state draft. No client writes."""
+        self._need_store()
+        from taxora.review_return import review
+        draft = self.state_entries(key)
+        if self.year != 2025 or self.store.client["entity_type"] != "1040" or not draft:
+            raise refuse(str(key), "Draft", "A 2025 state draft is required.",
+                         "Open a matching 2025 individual return and enter the state inputs.")
+        return review({"tax_year": self.year, "federal": federal_inputs,
+                       "state_returns": {key: draft}, "resident_links": {key: names}})
+
+    def state_workpapers(self):
+        """Recompute all open state drafts without changing the file or the process switch."""
+        self._need_store()
+        return entry_states.review_saved(self._draft.get("state_returns", {}), self.year)
+
+    def diagnostics(self, *, include_states=True):
         """Entry problems for every form with values, as panel diagnostics that jump to the field."""
         self._need_store()
         found = []
         for form in self._draft["screens"]:
             for d in self.screen(form).diagnostics:
                 found.append(make("blocker", d.form, d.line, d.message, d.fix, Target(form, d.field)))
+        if include_states:
+            for record in self.state_workpapers().values():
+                found.extend(record["diagnostics"])
         return found
 
     # ---- printing ----
@@ -632,7 +654,9 @@ class Workspace:
                          "The blank official PDF is missing or is a different revision for: " + ", ".join(sorted(absent)) +
                          ". Open Settings and import or download the form library.",
                          "Open Settings and import or download the form library.")
-        problems = self.diagnostics()
+        # Only federal forms are present in this print set. State review blockers
+        # stay visible in the diagnostic panel without preventing a federal review.
+        problems = self.diagnostics(include_states=False)
         if problems:
             raise refuse("Print", "Entry problems",
                          f"Fix {len(problems)} entry problem(s) first; the first is {problems[0].text()}",

@@ -21,7 +21,7 @@ class ProvisionalHelperTests(unittest.TestCase):
     def test_warning_names_2025_source_and_change_later(self):
         text = provisional_2026.warning("f8995a")
         self.assertIn("PROVISIONAL 2026", text)
-        self.assertIn("2025 thresholds and rules", text)
+        self.assertIn("2026 thresholds apply to 2025 mechanics", text)
         self.assertIn("CHANGE WHEN FINAL 2026 SOURCES POST", text)
         self.assertIn("not filing-ready", text)
 

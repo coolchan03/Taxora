@@ -88,6 +88,7 @@ from taxora.individual_schedules_2_3 import (
 from taxora.individual_regular_tax import ordinary_tax, preferential_tax, qbi_workpaper
 from taxora.schedule_d_tax_worksheet import schedule_d_tax
 from taxora.form8995a import form8995a
+from taxora import deductions_2026
 from taxora.amt_6251 import amt_2025, amt_2024, amt_2026
 from taxora.form8863 import form8863
 from taxora.eic_2024 import ATTESTATIONS as EIC_2024_ATTESTATIONS, earned_income_credit as eic_2024_credit
@@ -213,7 +214,7 @@ def _check_2026_schedule_input(schedule, given, allowed, totals, why):
 def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None, schedule_a=None, schedule1=None,
                        schedule2=None, schedule3=None, capital=None, hsa=(), qbi=None, amt=None,
                        education=None, child_credits=None, eic=None, overrides=None, schedule_c=None,
-                       schedule_se=None, schedule3a=None, tax_year=2025):
+                       schedule_se=None, schedule3a=None, tax_year=2025, nonitemizer_gifts=None):
     _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
     provisional_used = set()
     _need(type(itemized) is bool, "Say whether the return itemizes (itemized True or False).")
@@ -246,8 +247,9 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     required = ENTERED if sched_total is None else tuple(k for k in ENTERED if k != "12e")
     missing = [k for k in required if k not in entered]
     _need(not missing, f"Form 1040 lines {missing} are required; enter zero explicitly.")
+    control_12e = entered.get("12e")
     if sched_total is not None:
-        if "12e" in entered:
+        if tax_year != 2026 and "12e" in entered:
             _need(_c(entered["12e"]) == sched_total,
                   "Form 1040 line 12e must equal Schedule A line 17 when schedule_a is given.")
         entered["12e"] = usd(sched_total)
@@ -447,14 +449,33 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
 
     # 4. QBI deduction, line 13a.
     l12e, l13b = _c(entered["12e"]), _c(entered["13b"])
-    before = max(0, agi - l12e - l13b)
+    if tax_year == 2026 and schedule_a is not None:
+        _need(schedule_a.get("filing_status", filing_status) == filing_status,
+              "Schedule A filing status differs from the return.")
+        if "agi" in schedule_a:
+            _need(_c(schedule_a["agi"], True) == agi, "Recompute Schedule A with the current AGI.")
+        if "before_section_68" in schedule_a:
+            _need(_c(schedule_a["before_section_68"]) == l12e, "Schedule A subtotal mismatch.")
+            _need(all(k in sc for k in ("4","7","10","15","16","17z")) and
+                  sum(_c(sc[k]) for k in ("4","7","10","15","16","17z")) == l12e,
+                  "Reconcile 2026 Schedule A deduction components before transferring.")
+    l12f = 0
+    if nonitemizer_gifts is not None:
+        _need(tax_year == 2026, "Non-itemizer gifts require tax year 2026.")
+        trace["nonitemizer"] = deductions_2026.nonitemizer(nonitemizer_gifts, filing_status, agi, itemized)
+        l12f = _c(trace["nonitemizer"]["12f"])
+    before = max(0, agi - l12e - l12f - l13b)
     line13a = 0
     if qbi is not None:
         q = _keys("qbi", qbi, ("trades", "reit_ptp", "reit_ptp_loss_carryforward", "qbi_loss_carryforward",
                               "dpad"))
         trades = list(q.get("trades") or ())
         _need(trades or _c(q.get("reit_ptp", "0"), True), "qbi needs trades or REIT/PTP income.")
-        coop = _c(q.get("dpad", "0")) > 0 or any(t.get("patron_qbi") or t.get("patron_w2") for t in trades)
+        _need(all(type(t) is dict and "qbi" in t for t in trades), "Each trade must supply QBI.")
+        _need(all(type(t.get("sstb", False)) is bool for t in trades), "SSTB classification must be boolean.")
+        coop = _c(q.get("dpad", "0")) > 0 or any(
+            _c(t.get("patron_qbi", "0")) or _c(t.get("patron_w2", "0")) for t in trades)
+        _need(not any(_c(t.get("patron", "0")) for t in trades), "Use patron_qbi and patron_w2.")
         if tax_year == 2024:
             simple_limit = QBI_SIMPLE_LIMIT_2024.get(filing_status, 19_195_000)
         elif tax_year == 2026:
@@ -465,7 +486,9 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             business = sum(_c(t["qbi"], True) for t in trades)
             w = qbi_workpaper(before, qdiv, netcg, business, _c(q.get("reit_ptp", "0"), True),
                               _c(q.get("qbi_loss_carryforward", "0")),
-                              _c(q.get("reit_ptp_loss_carryforward", "0")), filing_status, True, year=tax_year)
+                              _c(q.get("reit_ptp_loss_carryforward", "0")), filing_status, True, year=tax_year,
+                              active=deductions_2026.active_income(trades, [_c(t["qbi"], True) for t in trades])
+                              if tax_year == 2026 else None)
             line13a = _c(w["deduction"])
             trace["qbi"] = dict(w, form="8995")
         else:
@@ -480,10 +503,23 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                           net_capital_gain_and_qualified_dividends=usd(qdiv + netcg),
                           dpad=q.get("dpad", "0"), qbi_loss_carryforward=q.get("qbi_loss_carryforward", "0"),
                           tax_year=tax_year)
-            line13a = _c(w["lines"]["39"])
+            line13a = _c(w["lines"]["41" if tax_year == 2026 else "39"])
             trace["qbi"] = dict(w, form="8995-A")
     line13a = override("13a", line13a)
-    line14 = l12e + line13a + l13b
+    if tax_year == 2026 and itemized:
+        limits = deductions_2026.itemized_limit(filing_status, agi, l12e, l13b, line13a)
+        if _c(limits["base"]):
+            _need(schedule_a is not None and "before_section_68" in schedule_a,
+                  "Provide the 2026 Schedule A subtotal before the section 68 limitation.")
+        trace["section_68"] = limits
+        l12e = _c(limits["18"])
+        if control_12e is not None:
+            _need(_c(control_12e) == l12e, "Line 12e differs from Schedule A after section 68.")
+        entered["12e"] = usd(l12e)
+        if schedule_a is not None:
+            schedule_a = dict(schedule_a, line_candidates={**sc, "18":usd(l12e)},
+                              return_line_candidate_if_itemized=usd(l12e), needs_return_limit=False)
+    line14 = l12e + l12f + line13a + l13b
     line15 = max(0, agi - line14)
 
     # 5. Regular tax, line 16.
@@ -737,7 +773,9 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     use_eic = (eic_result is not None and "27a" not in used_overrides and "lines" in eic_result)
     if not use_eic:
         chain_lines["27a"] = usd(line27a)
-    result = chain(chain_lines, schedule2=s2, schedule1=s1, schedule3=s3, eic=eic_result if use_eic else None)
+    if l12f:
+        chain_lines["12f"] = usd(l12f)
+    result = chain(chain_lines, tax_year=tax_year, schedule2=s2, schedule1=s1, schedule3=s3, eic=eic_result if use_eic else None)
     for line, mine in (("11a", agi), ("14", line14), ("15", line15), ("18", line18)):
         _need(_c(result[line], True) == mine, f"Form 1040 line {line} doesn't agree between steps; please report.")
     form = dict(chain_lines, **result, **{"8": s1["lines"]["10"], "10": s1["lines"]["26"], "17": s2["3"],
@@ -772,6 +810,21 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             "schedule_a_line16": usd(schedule_a_line16),
             "overrides": used_overrides, "trace": trace,
             "can_file": False}
+    if tax_year == 2026:
+        out.update(can_finalize=False, can_efile=False)
+        checks = []
+        if trace.get("section_68",{}).get("needs_review"):
+            checks.append("Section 68 uses 2/37. Check the draft worksheet's rounded 5.4% against final instructions.")
+        if fpb and not fpb["figured"]:
+            checks.append("Schedule 3-A is missing. Payment and refund totals are incomplete.")
+        if "qbi" in trace:
+            info = trace["qbi"]["minimum_2026"]
+            if info["needs_review"]:
+                checks.append("Review material participation before relying on QBI or the tax total.")
+            out["draft_qbi_layout"] = True
+            out["qbi_warning"] = "Provisional 2026 QBI line layout. Verify against final IRS forms and instructions."
+        if checks:
+            out["calculation_blockers"] = checks
     if tax_year == 2026 and provisional_used:
         out = provisional.mark(out, *sorted(provisional_used))
     return out

@@ -1,4 +1,12 @@
-# Taxora 1.0.10 release notes
+# Taxora 1.0.11 release notes
+
+## 1.0.11 (2026-12-28)
+Tax year 2025 federal remains the supported scope. No complete return is filing-ready. Tax year 2026 results are provisional.
+
+- Resident preview: `python -m taxora.review_return` and `Workspace.review_resident` copy reviewed Form 1040 totals into one of 27 full-year resident state forms for 2025. Command line and library only; no screen offers it yet. See `docs/RESIDENT_LINKS.md`.
+- 2026 (provisional): new SALT cap and phaseout, charity floor for ordinary cash gifts, gift deduction for non-itemizers, section 68 itemized limit (2/37) and the QBI minimum deduction. A 2026 Schedule A figured on a different AGI than the return is now refused.
+- State drafts: stricter entry checks, and saved state drafts report review blockers in the diagnostics list. State entry requires a 2025 return.
+- Mississippi, Delaware PIT-RES and Texas franchise line calculations extended. These are not reconciled to worked official returns.
 
 ## 1.0.10 (2026-12-25)
 Tax year 2025 federal remains the supported scope. No complete return is filing-ready.

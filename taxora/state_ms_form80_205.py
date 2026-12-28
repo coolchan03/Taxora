@@ -5,7 +5,7 @@ downloaded (dor.ms.gov refused it), so nothing is printed. Whole dollars.
   50 = lines 39-49 by column (all sources, Mississippi only). Adjustments 51-65: the Mississippi column is the first column x line 50 ratio (not over 100%),
   except the withdrawal penalty (53), Guard pay (56), MPACT (57) and MACS (58), which are entered. 67 = 50 - 66.
   13c = 13a / 13b, not over 100%; 14b and 15b = deduction and exemptions x 13c (half the exemptions on a separate return).
-  19 = 16 - 17 - 18; 20 = 4.4% of the amount over $10,000 in each column. Settlement follows Form 80-105.
+  19 = 16 - 17 - 18; 20 = 4.4% of the amount over $10,000 in each column. Form 80-320 supplies lines 32 and 37 when included.
 The instructions do not say how many decimals line 13c keeps; the unrounded ratio is used and shown as a percent with two decimals.
 """
 from decimal import Decimal
@@ -14,7 +14,7 @@ from taxora.entry_state_tables import grid
 from taxora.release_scope import require_state_package
 from taxora.state_ms import GUARD_PAY_CAP, JOINT_STATUSES, MACS_JOINT_CAP, MACS_OTHER_CAP, SIGNED_INCOME, STATUS
 from taxora.state_ms_form80_105 import (ADJUSTMENTS, INCOME, SHARED_CAPTIONS, SHARED_TABLES, STATUSES, exemptions, itemized_deductions, other_taxes, pass_through, settle,
-                                        tax_by_column)
+                                        tax_by_column, withholding_107)
 from taxora.whole_dollars import ZERO, amount, signed, whole
 from .diagnostics import refuse
 
@@ -36,8 +36,8 @@ ENTRY_CAPTIONS = {**SHARED_CAPTIONS, "income": "Income, lines 39-49", "adjustmen
 
 def compute_80_205(*, filing_status, dependents=0, taxpayer_age65_or_blind=0, spouse_age65_or_blind=0, income=None, adjustments=None, catastrophe_savings_limit=None,
                    itemized=None, spouse_agi="0", spouse_deduction=None, spouse_exemption=None, other_credits="0", untaxed_purchases="0", catastrophe_distribution="0",
-                   homestead_residence_owned=False, distribution_on_or_after_age_70=False, withholding="0", estimated_payments="0", refund_from_original="0",
-                   estimate_interest="0", applied_to_next_year="0", interest_and_penalty="0", pass_through_entities=None, accept_unverified_credits=False, reviewed=False):
+                   homestead_residence_owned=False, distribution_on_or_after_age_70=False, withholding=None, statements_107=None, estimated_payments="0", refund_from_original="0",
+                   estimate_interest=None, worksheet_320=None, applied_to_next_year="0", interest_and_penalty=None, pass_through_entities=None, accept_unverified_credits=False, reviewed=False):
     require_state_package("MS")
     if reviewed is not True:
         raise refuse('State MS Form80 205', 'n/a', "Mississippi Form 80-205 input must be reviewed.", "Mississippi Form 80-205 input must be reviewed.")
@@ -94,7 +94,11 @@ def compute_80_205(*, filing_status, dependents=0, taxpayer_age65_or_blind=0, sp
     l["22"] = l["20"] - l["21"]
     l["23"], l["24"] = other_taxes(untaxed_purchases, catastrophe_distribution, homestead_residence_owned, distribution_on_or_after_age_70)
     l["25"] = l["22"] + l["23"] + l["24"]
-    settle(l, ("26", "27", "28", "29", "30", "31", "32", "33", "34", None, "35", "36", "37", "38"), total_tax=l["25"], withholding=withholding, estimated=estimated_payments,
+    withholding = withholding_107(statements_107, withholding)
+    charges = settle(l, ("26", "27", "28", "29", "30", "31", "32", "33", "34", None, "35", "36", "37", "38"), total_tax=l["25"], withholding=withholding, estimated=estimated_payments,
            pass_through=pass_through([{**s, **{k: Decimal(str(s[k])) for k in ("ms_taxable_income", "tax_paid")}} for s in pass_through_entities or ()], accept_unverified_credits),
-           refunded=refund_from_original, estimate_interest=estimate_interest, next_year=applied_to_next_year, contributions="0", penalty=interest_and_penalty)
+           refunded=refund_from_original, estimate_interest=estimate_interest, next_year=applied_to_next_year, contributions="0", penalty=interest_and_penalty,
+           worksheet=worksheet_320, net_tax=l["22"])
+    if charges is not None:
+        out["worksheet_320"] = charges
     return {**l, **out}

@@ -2,7 +2,7 @@
 # In-place upgrade test for the native Taxora Android app (BUG-014).
 #
 # Run from any directory on a booted Android emulator with Java 17, Gradle and the Android SDK.
-# It builds two APKs from this tree with the same CI debug keystore: versionCode 10009 and 10010.
+# It builds two APKs from this tree with the same CI debug keystore: versionCode 10010 and 10011.
 # The old APK seeds one client in the app's real SharedPreferences storage, then the new APK is
 # installed with `adb install -r` (no uninstall) and an instrumentation test checks that the
 # new version is installed and the seeded client is still readable. Logs are written in the
@@ -65,16 +65,16 @@ run_instrument() {
   fi
 }
 
-echo "Building the old APK (10009)..."
-build_apks 10009 "1.0.9-upgrade-test"
-"$ADB" install -r "$ROOT/upgrade-app-10009.apk" | tee "$ROOT/upgrade-install-old.log"
-"$ADB" install -r "$ROOT/upgrade-test-10009.apk" | tee -a "$ROOT/upgrade-install-old.log"
+echo "Building the old APK (10010)..."
+build_apks 10010 "1.0.10-upgrade-test"
+"$ADB" install -r "$ROOT/upgrade-app-10010.apk" | tee "$ROOT/upgrade-install-old.log"
+"$ADB" install -r "$ROOT/upgrade-test-10010.apk" | tee -a "$ROOT/upgrade-install-old.log"
 run_instrument "UpgradeSeedTest" "upgrade-seed.log"
 
-echo "Building and installing the new APK (10010) in place..."
-build_apks 10010 "1.0.10-debug"
-"$ADB" install -r "$ROOT/upgrade-app-10010.apk" | tee "$ROOT/upgrade-install-new.log"
-"$ADB" install -r "$ROOT/upgrade-test-10010.apk" | tee -a "$ROOT/upgrade-install-new.log"
+echo "Building and installing the new APK (10011) in place..."
+build_apks 10011 "1.0.11-debug"
+"$ADB" install -r "$ROOT/upgrade-app-10011.apk" | tee "$ROOT/upgrade-install-new.log"
+"$ADB" install -r "$ROOT/upgrade-test-10011.apk" | tee -a "$ROOT/upgrade-install-new.log"
 "$ADB" shell dumpsys package "$APP_ID" | grep -E "versionCode=|versionName=" | tee "$ROOT/upgrade-package.log"
 run_instrument "UpgradeVerifyTest" "upgrade-verify.log"
-echo "In-place upgrade test passed: the seeded client survived 10009 -> 10010."
+echo "In-place upgrade test passed: the seeded client survived 10010 -> 10011."

@@ -1,5 +1,25 @@
 # Taxora progress
 
+## 2026-12-28: version 1.0.11 (v3 handoff patch)
+- Applied Taxora_Cumulative_v3.patch on PR 24 head fe12216; all 26 base blobs matched.
+- Fixed three regressions found by the full test tree: two plain ValueError refusals in entry_states, the 2026 Schedule A warning no longer naming the 2025 source, and a stale test for the new AGI consistency check.
+- Bumped version to 1.0.11. The three example workpapers reproduce the handoff result files. Windows, live browser use, Android build and filing remain unverified.
+
+
+## Local v3 review against fe122165
+- Added explicit 2025 resident transfers through the review command and Workspace.review_resident. Tests compare 27 synthetic individual cases against manual controls after a client save and reopen. Fixed nested table paths, checkbox and amount validation, and missing-source isolation.
+- Selected Linux run with TAXORA_STATES=1 passed 728 of 736 tests with eight skips. Input adapter tests check transport and arithmetic consistency. No independent statutory certification or filing permission.
+
+## 2026-12-27 • Second local review patch
+- Added 2026 cash gifts on 12f, active QBI minimum, Schedule A cash floor and section 68 ordering. Internal QBI 13a prints on 13b. Internal Schedule 1-A 13b prints on 13a.
+- Connected MS 80-320 to 80-105 and 80-205. Preserved default state flags. Added a local JSON review command and synthetic examples for both years. No filing capability.
+- Source checks include IRC 68, 170(p), 199A(i), IRS Form 1040 and draft Schedule A, 8995 and 8995-A, plus Mississippi DOR forms 80320258, 80105258 and 80205258. Drafts remain provisional.
+
+## 2026-12-27 • Review patch against fe122165
+- Applied year-specific 2026 QBI, SALT, charity vintage and section 179 inputs to provisional layouts. Added Part III traces and propagated Schedule A warnings.
+- Added DE detail groups and MS 80-107 and 80-108 transfers, plus TX reporting status. Reject duplicate state input keys and conflicting table edits. Correct the Form 6765 browser test selector.
+- Synthetic Python subset on Linux with TAXORA_STATES=1 ran 320 tests, 317 passed. Two Tk checks lacked a display and the MS reference file check lacked local PDFs. Node syntax check passed. Full browser and platform builds remain untested. No filing or review status changed.
+
 ## 2026-12-25 Version 1.0.10, checklist push: 4137/4868/8919/8959/2441 Calculate, 1040-X/1120-X fields, 8810/1065-X maps
 - Calculate adapters (`taxora/support_calcs.py`, `taxora/form_calcs.py`): wired Form 4137 (line 1 employer rows and lines 5, 8), Form 4868 (line 6 from lines 4, 5 and 7, due dates and confirmation number), Form 8919 (line 1 firm rows and line 8), Form 8959 (source lines and filing status) and Form 2441 (line 2 person rows, Part III benefits and line 30/31), for 58 Calculate forms in total. Form 2441 line 8 is now the ratio key `p1:8`; Form 4868 lines 4-7 now use numeric map keys. Tests: `tests/test_new_support_calcs.py`.
 - Form 4868 (`taxora/form4868_extension.py`): fiscal-year due dates (`tax_year_end`), out-of-country and 1040-NR no-wage dates, the page 4 paper mailing address table (`filing_address`) and the electronic payment confirmation number. Tests: `tests/test_form4868_extension.py`.

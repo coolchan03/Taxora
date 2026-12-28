@@ -77,12 +77,11 @@ class WageEarner2026(unittest.TestCase):
 
     def test_2026_qss_uses_the_single_qbi_threshold(self):
         # Rev. Proc. 2025-32 .26: $403,500 MFJ, $201,750 QSS. Before QBI = 250,000 - 32,200.
-        # Above the simplified limit, the provisional 2025 Form 8995-A rules now run and are marked.
+        # Above the simplified limit, the 2026 thresholds and provisional form mechanics now run and are marked.
         r = one(filing_status="qss", lines=dict(ZERO, **{"1z": "250000", "12e": "32200", "25d": "0"}),
                 qbi={"trades": [{"qbi": "50000", "w2": "0", "ubia": "0", "sstb": False}]})
-        # 2025 Form 8995-A placeholder: threshold 197,300, phase-in range 50,000. The 59% phase-in
-        # gives line 12 = 5,900 and that is the provisional QBI deduction.
-        self.assertEqual(r["form1040"]["13a"], "5900.00")
+        # $10,000 less $10,000 x ($217,800 - $201,750) / $75,000.
+        self.assertEqual(r["form1040"]["13a"], "7860.00")
         self.assertTrue(r["provisional_2026"])
         self.assertIn("f8995a", r["provisional_sources"])
         self.assertIn("PROVISIONAL 2026", r["unverified"])
@@ -148,13 +147,13 @@ class Refusals2026(unittest.TestCase):
         r = one(schedule1={"part1": {}, "options": {"se_line13": "100"}})
         self.assertEqual(r["form1040"]["10"], "100.00")
 
-    def test_form8995a_uses_2025_rules_as_provisional_placeholder(self):
+    def test_form8995a_uses_2026_thresholds_on_provisional_form(self):
         r = one(lines=dict(ZERO, **{"1z": "250000", "12e": "16100", "25d": "0"}),
                 qbi={"trades": [{"qbi": "10000", "w2": "0", "ubia": "0", "sstb": False}]})
         self.assertEqual(r["trace"]["qbi"]["form"], "8995-A")
         self.assertTrue(r["trace"]["qbi"]["provisional_2026"])
-        # 2025 Form 8995-A placeholder: before = 233,900, phase-in (233,900 - 197,300) / 50,000.
-        self.assertEqual(r["form1040"]["13a"], "536.00")
+        # Deduction = 2,000 less 2,000 x (233,900 - 201,750) / 75,000.
+        self.assertEqual(r["form1040"]["13a"], "1142.67")
         self.assertTrue(r["provisional_2026"])
         self.assertEqual(r["provisional_sources"], ["f8995a"])
         self.assertIn("PROVISIONAL 2026", r["unverified"])

@@ -25,10 +25,10 @@ Rules used:
 Section 179 Part I lines 1-13 are figured in `build_ledger` when section 179 is elected or a
 prior-year carryover is entered.  The reviewer gives the reviewed total cost of section 179
 property placed in service (`total_cost`) and the reviewed business income limitation
-(`business_income`) in `section_179_inputs`; the 2025 limits come from `taxora.section179`.
+(`business_income`) in `section_179_inputs`; year-specific limits come from `taxora.section179`.
 The elected section 179 cost still reduces each asset's basis; the Part I result reports the
 deduction allowed for the year and the carryover (line 12 and line 13).  The 2026 provisional
-path uses the 2025 figures.
+path uses 2026 section 179 limits.
 
 Listed property placed in service in 2025 (first recovery year) and in 2004-2024 (later
 recovery years) is computed with `taxora.form4562_listed_property.section_a` and
@@ -312,12 +312,12 @@ def section_179_part_i(*, line6_elected, listed_property_line29="0.00", total_co
 
     ``total_cost`` is the reviewed total cost of section 179 property placed in service this
     year.  ``business_income`` is the reviewed business income limitation (not less than zero);
-    it is not figured here.  The 2026 provisional path uses the 2025 limits.
+    it is not figured here.  Annual limits come from section179 for the requested tax year.
     """
     if type(tax_year) is not int or tax_year not in TAX_YEARS:
         raise refuse(_FORM, "Tax year", "Section 179 Part I is built for 2025; 2026 is provisional with the 2025 rules.",
                      "Use tax_year 2025 or 2026.")
-    rule_year = 2025 if tax_year == 2026 else tax_year
+    rule_year = tax_year
     line6 = _amount(line6_elected, "Part I line 6", "Elected cost of other section 179 property")
     listed = _amount(listed_property_line29, "Part I line 7", "Listed property from line 29")
     total = _amount(total_cost, "Part I line 2", "Total cost of section 179 property placed in service", required=True)
@@ -338,7 +338,7 @@ def section_179_part_i(*, line6_elected, listed_property_line29="0.00", total_co
     line11 = min(business, line5)
     line12 = min(line9 + line10, line11)
     line13 = line9 + line10 - line12
-    return {
+    result = {
         "lines": {str(n): _fmt(v) for n, v in (
             (1, line1), (2, total), (3, line3), (4, line4), (5, line5), (7, listed), (8, line8),
             (9, line9), (10, line10), (11, line11), (12, line12), (13, line13))},
@@ -348,6 +348,10 @@ def section_179_part_i(*, line6_elected, listed_property_line29="0.00", total_co
         "source": ("2025 Form 4562 Part I lines 1-13; 2025 Instructions for Form 4562 section 179 limits; "
                    "taxora.section179"),
     }
+    if tax_year == 2026:
+        result["source"] = "2025 Form 4562 Part I layout; Rev. Proc. 2025-32 section 179 limits"
+        result = provisional_2026.mark(result, "f4562")
+    return result
 
 
 def calculate_asset(raw, *, tax_year=2025, index=1):
