@@ -253,7 +253,10 @@ try {
   // Taxora's own hangs are still caught: the log is checked at the end.
   shell("settings put global hide_error_dialogs 1");
   shell("am wait-for-broadcast-idle");
-  adb("install", "-r", APK);
+  // A slow CI emulator can raise "Pixel Launcher isn't responding" over the app, and that dialog takes the typed text.
+// A hang or crash of Taxora still fails the steps below.
+shell("settings put global hide_error_dialogs 1");
+adb("install", "-r", APK);
   const info = shell(`dumpsys package ${PKG}`);
   assert.ok(!/DEBUGGABLE/.test(info), "the APK is debuggable");
   assert.ok(!/android\.permission\.INTERNET/.test(info), "the APK has INTERNET");
