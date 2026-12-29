@@ -54,8 +54,13 @@ ATTACHMENT_KEYS = {
     "Form 8995-A": "8995a",
 }
 KEY_TO_NAME = {value: key for key, value in ATTACHMENT_KEYS.items()}
-# 2024 has no Schedule 1-A (added for 2025).
+# 2024 has no Schedule 1-A (added for 2025), and its catalog also carries Schedule F,
+# Forms 8889, 7206, 8824 and 4684 (all visually checked for 2024).
 ATTACHMENT_KEYS_2024 = {name: key for name, key in ATTACHMENT_KEYS.items() if name != "Schedule 1-A"}
+ATTACHMENT_KEYS_2024.update({
+    "Schedule F": "1040sf", "Form 8889": "8889", "Form 7206": "7206",
+    "Form 8824": "8824", "Form 4684": "4684",
+})
 
 
 def _line_pages(form, year=YEAR):

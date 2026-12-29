@@ -78,7 +78,7 @@ from taxora.individual_payroll import WorkpaperError, cents, usd
 from taxora import unsupported_forms
 from taxora import provisional_2026 as provisional
 from taxora.capital_leaves_1040 import capital_leaves
-from taxora.form6252 import form6252
+from taxora.form6252 import form6252 as form6252_calculator
 from taxora.calculator_flow_2026 import (
     CALCULATOR_NAMES, CalculatorFlowError, build_2026_capital_leaves, resolve_2026_calculators,
 )
@@ -87,6 +87,7 @@ from taxora.schedule_3a_2026 import schedule_3a_2026
 from taxora.schedule_d_2026 import SCHEDULE_D_2026_REFUSAL, schedule_d_2026
 from taxora.form8889 import form8889, form8889_2026
 from taxora.schedule1_1040 import schedule1 as schedule1_figure
+from taxora.schedule_fe_2024 import ScheduleFE2024Error, apply_2024_schedule_fe
 from taxora.individual_schedules_2_3 import (
     schedule2 as schedule2_total, schedule3 as schedule3_total,
     S2_COMPUTED_2026, S3_COMPUTED_2026,
@@ -240,17 +241,22 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         "form8962": form8962, "form3800": form3800,
     }
     calc_results = {name: value for name, value in named_calculators.items() if value is not None}
-    if calculators is not None:
-        _need(type(calculators) is dict, "calculators must be a mapping of calculator name to result.")
-    if tax_year != 2026:
+    if tax_year == 2026:
+        if calculators is not None:
+            _need(type(calculators) is dict, "calculators must be a mapping of calculator name to result.")
+            unknown = sorted(set(calculators) - set(CALCULATOR_NAMES))
+            _need(not unknown, f"Unknown 2026 calculator(s) in calculators: {unknown}.")
+            both = sorted(set(calculators) & set(calc_results))
+            _need(not both, f"Give {both} once: as a named argument or in calculators, not both.")
+            calc_results.update(calculators)
+    elif tax_year == 2024:
+        others = sorted(name for name in calc_results if name not in ("schedule_e", "schedule_f"))
+        _need(calculators is None and not others,
+              "Only schedule_e and schedule_f calculator results can be used with tax_year=2024; "
+              "remove the other calculator results.")
+    else:
         _need(calculators is None and not calc_results,
               "The 2026 calculator results can only be used with tax_year=2026.")
-    elif calculators is not None:
-        unknown = sorted(set(calculators) - set(CALCULATOR_NAMES))
-        _need(not unknown, f"Unknown 2026 calculator(s) in calculators: {unknown}.")
-        both = sorted(set(calculators) & set(calc_results))
-        _need(not both, f"Give {both} once: as a named argument or in calculators, not both.")
-        calc_results.update(calculators)
     calc_plan = None
     calculator_notes = []
     sched_total, sched_line7 = None, None
@@ -314,6 +320,14 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         _need("5" not in part1, "Schedule E supplies Schedule 1 line 5. Remove the manual amount.")
         part1["5"] = activity_result["summary"]["line41"]
         trace["schedule_e"] = activity_result
+    if tax_year == 2024 and calc_results:
+        try:
+            notes = apply_2024_schedule_fe(part1, trace, schedule_f=calc_results.get("schedule_f"),
+                                           schedule_e=calc_results.get("schedule_e"))
+        except ScheduleFE2024Error as exc:
+            raise FromDataError(str(exc)) from None
+        if notes:
+            trace["schedule_fe_notes"] = notes
     part2 = dict(s1in.get("part2") or {})
     s1_options = dict(s1in.get("options") or {})
     form_year = 2024 if tax_year == 2024 else 2025  # 2026 passes only leaf lines
@@ -524,7 +538,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         want_leaves = (any(cap.get(k) for k in ("form4797_part1", "form6252", "form4797_inputs", "form8824"))
                        or cap.get("form4684_b") is not None)
         if want_leaves:
-            sales = [form6252(**k) for k in (cap.get("form6252") or ())]
+            sales = [form6252_calculator(**k) for k in (cap.get("form6252") or ())]
             exchanges = list(cap.get("form8824") or ())
             casualty_b = cap.get("form4684_b")
             leaves = capital_leaves(part1=cap.get("form4797_part1") or (), form6252=sales,

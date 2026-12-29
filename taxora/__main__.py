@@ -133,6 +133,10 @@ def main(argv=None):
         from .screens_2026 import run_window
         run_window()
         return 0
+    if argv[:1] == ["entry-2024"]:
+        from .screens_2024 import run_window
+        run_window()
+        return 0
     parser = argparse.ArgumentParser(description="Taxora professional preparation foundation")
     parser.add_argument("--version", action="version", version=f"Taxora {__version__} foundation")
     parser.add_argument("--workspace", type=Path, default=_default_workspace(),

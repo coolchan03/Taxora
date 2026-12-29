@@ -96,10 +96,13 @@ jobs:
         run: |
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/taxora.jks"
           export TAXORA_KEYSTORE="$RUNNER_TEMP/taxora.jks"
+          export TAXORA_REQUIRE_OWNER_SIGNING=1
+          python3 scripts/check_android_signing.py --require-owner
           (cd android && gradle :app:assembleRelease --no-daemon --stacktrace)
-          rm -f "$RUNNER_TEMP/taxora.jks"
           cp "android/app/build/outputs/apk/release/app-release.apk" "Taxora-1.0.11-release.apk"
           APKSIGNER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          python3 scripts/check_android_signing.py --require-owner --apk "Taxora-1.0.11-release.apk" --apksigner "$APKSIGNER"
+          rm -f "$RUNNER_TEMP/taxora.jks"
           "$APKSIGNER" verify --print-certs "Taxora-1.0.11-release.apk"
           AAPT="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt -type f | sort -V | tail -1)"
           "$AAPT" dump badging "Taxora-1.0.11-release.apk" | grep -E "^(package|application-label):"
@@ -174,7 +177,7 @@ jobs:
               --notes-file android-debug-notes.md
           fi
 
-  # In-place update test (BUG-014): install 10009, seed a client, install 10011 over it without
+  # In-place update test (BUG-014): install 10010, seed a client, install 10011 over it without
   # uninstalling, then check with an instrumentation test that the new version is running and the
   # client is still readable. Uses the CI debug key for both builds, never the owner release key.
   upgrade:

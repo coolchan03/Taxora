@@ -16,7 +16,7 @@ from taxora_web import method
 
 ROOT = Path("/home/pyodide/clients")   # held in memory; the page copies each encrypted file into IndexedDB
 INBOX = Path("/tmp/inbox")
-SESSION = Path("/tmp/session")   # the one-person web flow: in memory only, never copied into browser storage
+SESSION = Path("/tmp/session")   # one-person web flow working file; only an encrypted draft is kept in browser storage
 OUTBOX = Path("/tmp/outbox")
 _session_password = None
 FORMS = Path("/tmp/forms2025")
@@ -28,6 +28,11 @@ _ws = None
 _recovery_key = None
 _recovery_wrapped = None
 RECOVERY_VERSION = 1
+DRAFT_VERSION = 1
+
+
+def _stamp():
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 def ws():
@@ -295,13 +300,66 @@ def _recovery_snapshot():
     ws().save()
     ws().persist()
     payload = enc._decrypt_password(store.path, _session_password)
-    saved_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     return {"v": RECOVERY_VERSION,
             "wrapped": _recovery_wrapped,
             "body": base64.b64encode(enc.seal_bytes(payload, _recovery_key)).decode("ascii"),
-            "savedAt": saved_at,
+            "savedAt": _stamp(),
             "title": f"{store.client['display_name']} ({ws().primary_form()}, {ws().year})",
             "year": ws().year}
+
+
+@method
+def draft_snapshot():
+    """Plain payload for the automatic browser draft, or None when no one-person session is open.
+
+    The browser worker encrypts this payload with a non-extractable WebCrypto key before it
+    writes the draft to IndexedDB. No plaintext session data is stored in the browser.
+    """
+    store = ws().store
+    if store is None or Path(store.path).parent != SESSION.resolve():
+        return None
+    ws().save()
+    ws().persist()
+    payload = enc._decrypt_password(store.path, _session_password)
+    return {"v": DRAFT_VERSION,
+            "payload": base64.b64encode(payload).decode("ascii"),
+            "savedAt": _stamp(),
+            "title": f"{store.client['display_name']} ({ws().primary_form()}, {ws().year})",
+            "year": ws().year}
+
+
+@method
+def draft_restore(snapshot):
+    """Restore the automatic browser draft as the open one-person session.
+
+    A damaged draft is refused before any existing return or session file is changed.
+    """
+    if (type(snapshot) is not dict or snapshot.get("v") != DRAFT_VERSION
+            or not isinstance(snapshot.get("payload"), str)):
+        raise refuse("Local draft", "Draft", "That is not a Taxora local draft.",
+                     "Discard the draft and open a saved return, or start again.")
+    try:
+        payload = base64.b64decode(snapshot["payload"], validate=True)
+    except (ValueError, binascii.Error):
+        raise refuse("Local draft", "Draft", "The local draft in this browser is damaged.",
+                     "Discard the draft and open a saved return, or start again.") from None
+    if not payload.startswith(enc.SQLITE_MAGIC):
+        raise refuse("Local draft", "Draft", "The local draft in this browser is not a Taxora return.",
+                     "Discard the draft and open a saved return, or start again.")
+    INBOX.mkdir(parents=True, exist_ok=True)
+    plain = INBOX / "draft-plain.taxora"
+    plain.unlink(missing_ok=True)
+    path, session_password = _session_path(), secrets.token_urlsafe(32)
+    try:
+        plain.write_bytes(payload)
+        enc.migrate_to_encrypted(plain, path, session_password)
+        summary = _open_session(path, session_password)
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
+    finally:
+        plain.unlink(missing_ok=True)
+    return {"summary": summary, "snapshot": draft_snapshot()}
 
 
 @method

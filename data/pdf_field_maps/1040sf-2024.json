@@ -538,15 +538,15 @@
     "p2:49": "topmostSubform[0].Page2[0].f2_17[0]",
     "p2:50": "topmostSubform[0].Page2[0].f2_18[0]"
   },
-  "method": "scripts/build_2024_extra_maps.py (PyMuPDF line geometry from build_field_maps_2024.build + reading-order positional w/cb keys)",
+  "method": "scripts/build_2024_required_maps.py (PyMuPDF line geometry from build_field_maps_2024.build + reading-order positional w/cb keys)",
   "refused": [],
   "review": {
-    "note": "2024 PDF: printed line boxes mapped by PyMuPDF geometry; remaining text widgets keyed p<page>:w<n> and check boxes p<page>:cb<n> in reading order with advisory printed-word captions; every line key matched to one widget by geometry, widget count equals mapped count; rendered-page visual check not yet run for this form",
+    "note": "rendered pages looked at 2026-12-29 with scripts/render_map.py; printed line numbers and boxes checked against the pinned 2024 form face",
     "pages": [
       1,
       2
     ],
-    "status": "geometry_only"
+    "status": "visually_checked"
   },
   "sha256": "4ba210ab59eb6599663d8efe834a3b55240050268ba323c221ba4fec61a0e511",
   "source": "https://www.irs.gov/pub/irs-prior/f1040sf--2024.pdf",

@@ -184,6 +184,14 @@ async function onePerson(browser) {
     await page.click("#start-return");
     await page.waitForSelector('[name="1040:p1:1z"]', { timeout: 60000 });
     await page.fill('[name="1040:p1:1z"]', "43210"); // typed, not saved on the entry screen
+    await page.waitForTimeout(900); // preview autosave refreshes the automatic encrypted local draft
+    await page.reload();
+    await page.waitForSelector("body[data-ready='1']", { timeout: 180000 });
+    await go(page, "start");
+    await page.waitForSelector("#draft-card");
+    await page.click("#resume-draft");
+    await page.waitForSelector('[name="1040:p1:1z"]', { timeout: 60000 });
+    assert.equal(await page.inputValue('[name="1040:p1:1z"]'), "43210");
     await go(page, "start");
     await page.click("#save-return");
     const files = {};
@@ -200,11 +208,15 @@ async function onePerson(browser) {
     await page.waitForSelector("#pdf-out #save-pdf, #pdf-out .refusal", { timeout: 90000 });
     assert.equal(await page.locator("#pdf-out .refusal").count(), 0);
     await shot(page, `return-save-${size}`);
-    // Nothing is left in the browser after a reload, and both files open again.
+    // A reload offers the automatic local draft; discard it, then both saved files open again.
     await page.reload();
     await page.waitForSelector("body[data-ready='1']", { timeout: 180000 });
     assert.equal(await page.locator("#open-return").count(), 0);
     assert.equal(await page.locator('a[href="#clients"]').count(), 0);
+    await go(page, "start");
+    await page.waitForSelector("#draft-card");
+    await page.click("#discard-draft");
+    await page.waitForSelector("#draft-card", { state: "detached" });
     for (const [kind, secret] of [["plain", ""], ["locked", "correct horse battery"]]) {
       await go(page, "start");
       await page.setInputFiles("[name=saved-file]", files[kind]);
@@ -215,7 +227,7 @@ async function onePerson(browser) {
     }
     await context.close();
   }
-  console.log("ok one-person return: no password to start, save with or without one, nothing stored, PDF");
+  console.log("ok one-person return: no password to start, automatic draft resumes after reload, save with or without one, discard draft, PDF");
 }
 
 async function printing(browser) {

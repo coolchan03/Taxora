@@ -43,18 +43,21 @@ class StateRegistryTests(unittest.TestCase):
         self.assertTrue(info["reason"])
         self.assertIn("no 2025 state workpaper", info["reason"].lower())
 
-    def test_other_years_are_unsupported(self):
+    def test_other_years_are_unsupported_or_blocked(self):
         with mock.patch.dict(os.environ, {"TAXORA_STATES": "1"}):
             for code in STATE_CODES:
-                self.assertEqual(jurisdiction_status(code, 2024)["status"], "unsupported", code)
+                self.assertEqual(jurisdiction_status(code, 2024)["status"], "blocked_source", code)
                 self.assertFalse(jurisdiction_status(code, 2024)["active"], code)
+                self.assertEqual(jurisdiction_status(code, 2023)["status"], "unsupported", code)
+                self.assertFalse(jurisdiction_status(code, 2023)["active"], code)
 
     def test_no_income_tax_notes_are_kept_and_do_not_imply_a_resident_return(self):
         with mock.patch.dict(os.environ, {"TAXORA_STATES": "1"}):
             for code in ("AK", "NV", "NH", "SD", "WA", "WY"):
                 info = jurisdiction_status(code, 2025)
                 self.assertIn("unverified", info["individual_income_tax_note"])
-                self.assertNotIn("individual_income_tax_note", jurisdiction_status(code, 2024))
+                self.assertIn("unverified", jurisdiction_status(code, 2024)["individual_income_tax_note"])
+                self.assertNotIn("individual_income_tax_note", jurisdiction_status(code, 2023))
             self.assertIn("capital gains", jurisdiction_status("WA")["individual_income_tax_note"])
             self.assertNotIn("individual_income_tax_note", jurisdiction_status("OH", 2025))
 
@@ -69,14 +72,14 @@ class StateRegistryTests(unittest.TestCase):
             self.assertFalse(info["return_complete"])
             self.assertIn("Schedule H", info["scope"])
             self.assertIn("Cit620", " ".join(info["sources"]))
-            self.assertEqual(jurisdiction_status("LA", 2024)["status"], "unsupported")
+            self.assertEqual(jurisdiction_status("LA", 2024)["status"], "blocked_source")
 
     def test_mississippi_reports_built_workpaper(self):
         with mock.patch.dict(os.environ, {"TAXORA_STATES": "1"}):
             info = jurisdiction_status("MS", 2025)
             self.assertEqual(info["status"], "built")
             self.assertTrue(info["active"])
-            self.assertEqual(jurisdiction_status("MS", 2024)["status"], "unsupported")
+            self.assertEqual(jurisdiction_status("MS", 2024)["status"], "blocked_source")
 
     def test_available_states_lists_all_built_packages_in_2025(self):
         with mock.patch.dict(os.environ, {"TAXORA_STATES": "1"}):

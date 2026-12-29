@@ -122,7 +122,7 @@ class State2026StatusTests(unittest.TestCase):
             self.assertEqual(jurisdiction_status("LA", 2025)["status"], "partial")
             self.assertEqual(jurisdiction_status("CA", 2025)["status"], "built")
             self.assertEqual(jurisdiction_status("NV", 2025)["status"], "unsupported")
-            self.assertEqual(jurisdiction_status("CA", 2024)["status"], "unsupported")
+            self.assertEqual(jurisdiction_status("CA", 2024)["status"], "blocked_source")
             self.assertEqual(available_states(2025)[:2], ("AL", "AK"))
             self.assertIn("LA", available_states(2025))
         rows = entry_states.review_saved({"CA 540": {}}, 2025)

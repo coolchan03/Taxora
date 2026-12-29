@@ -54,20 +54,27 @@ jobs:
           version=$(python -c "from taxora.__version__ import __version__; print(__version__)")
           mkdir -p out
           cp "web/taxora-web-$version.zip" out/
+          owner=0
           if [ -n "$KEYSTORE_BASE64" ]; then
             printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/taxora.jks"
             export TAXORA_KEYSTORE="$RUNNER_TEMP/taxora.jks"
+            export TAXORA_REQUIRE_OWNER_SIGNING=1
+            python3 scripts/check_android_signing.py --require-owner
+            owner=1
             name="Taxora-web-$version.apk"
           else
             echo "::warning::No keystore secrets: signing with this runner's debug key."
             name="Taxora-web-$version-DEBUG-SIGNED.apk"
           fi
           gradle -p android-web assembleRelease --no-daemon
-          rm -f "$RUNNER_TEMP/taxora.jks"
           cp android-web/app/build/outputs/apk/release/app-release.apk "out/$name"
           apk=$(ls out/*.apk)
           tools="$ANDROID_HOME/build-tools/35.0.0"
           "$tools/apksigner" verify "$apk"
+          if [ "$owner" = 1 ]; then
+            python3 scripts/check_android_signing.py --require-owner --apk "$apk" --apksigner "$tools/apksigner"
+          fi
+          rm -f "$RUNNER_TEMP/taxora.jks"
           if "$tools/aapt" dump permissions "$apk" | grep -q uses-permission; then
             echo "The APK asks for a permission; it must ask for none." >&2
             exit 1

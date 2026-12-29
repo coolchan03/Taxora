@@ -129,7 +129,7 @@ class StateRegistryActivationTests(unittest.TestCase):
                 self.assertFalse(info["active"])
                 self.assertIn("activation_note", info)
             for code in STATE_CODES:
-                self.assertEqual(jurisdiction_status(code, 2024)["status"], "unsupported")
+                self.assertEqual(jurisdiction_status(code, 2024)["status"], "blocked_source")
 
 
 if __name__ == "__main__":

@@ -9,6 +9,19 @@ val taxoraVersionCode = (project.findProperty("taxoraVersionCode") as String?)?.
 val taxoraVersionName = (project.findProperty("taxoraVersionName") as String?)?.takeIf { it.isNotBlank() } ?: "1.0.11-debug"
 // The owner's keystore path from the environment (never committed). Same variables as the web wrapper workflow.
 val keystore: String? = System.getenv("TAXORA_KEYSTORE")?.takeIf { it.isNotEmpty() }
+val signingEnvNames = listOf("TAXORA_KEYSTORE_PASSWORD", "TAXORA_KEY_ALIAS", "TAXORA_KEY_PASSWORD")
+val ownerSigningComplete = keystore != null && signingEnvNames.all { !System.getenv(it).isNullOrBlank() }
+if (System.getenv("TAXORA_REQUIRE_OWNER_SIGNING") == "1" && !ownerSigningComplete) {
+    throw org.gradle.api.GradleException(
+        "TAXORA_REQUIRE_OWNER_SIGNING=1 is set, but owner signing is not configured. " +
+            "Set TAXORA_KEYSTORE, TAXORA_KEYSTORE_PASSWORD, TAXORA_KEY_ALIAS and TAXORA_KEY_PASSWORD. " +
+            "A debug-signed APK cannot update in place. See docs/ANDROID_APP.md.")
+}
+if (keystore != null && !ownerSigningComplete) {
+    throw org.gradle.api.GradleException(
+        "TAXORA_KEYSTORE is set, but one of TAXORA_KEYSTORE_PASSWORD, TAXORA_KEY_ALIAS or " +
+            "TAXORA_KEY_PASSWORD is missing. Set all four signing variables, or unset TAXORA_KEYSTORE.")
+}
 
 android {
     namespace = "com.taxora.mobile"
@@ -24,9 +37,9 @@ android {
     }
 
     signingConfigs {
-        if (keystore != null) {
+        if (ownerSigningComplete) {
             create("owner") {
-                storeFile = file(keystore)
+                storeFile = file(keystore!!)
                 storePassword = System.getenv("TAXORA_KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("TAXORA_KEY_ALIAS")
                 keyPassword = System.getenv("TAXORA_KEY_PASSWORD")
@@ -37,9 +50,10 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            // With the owner's key the release APK updates in place. Without it the runner's debug key signs a
-            // release build for local testing only; that key changes on every runner, so it cannot update in place.
-            signingConfig = signingConfigs.getByName(if (keystore != null) "owner" else "debug")
+            // With the owner's key the release APK updates in place. Without it (and without
+            // TAXORA_REQUIRE_OWNER_SIGNING=1) the runner's debug key signs a local/test release build only;
+            // that key changes on every runner, so it cannot update in place.
+            signingConfig = signingConfigs.getByName(if (ownerSigningComplete) "owner" else "debug")
         }
     }
 

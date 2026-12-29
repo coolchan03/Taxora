@@ -99,6 +99,11 @@ ATTACHMENT_TITLES = {
     "Form 8960": ("72", "Net Investment Income Tax - Individuals, Estates, and Trusts"),
     "Form 8995": ("55", "Qualified Business Income Deduction - Simplified Computation"),
     "Form 8995-A": ("55", "Qualified Business Income Deduction"),
+    "Schedule F": ("14", "Profit or Loss From Farming"),
+    "Form 8889": ("52", "Health Savings Accounts (HSAs)"),
+    "Form 7206": ("206", "Self-Employed Health Insurance Deduction"),
+    "Form 8824": ("109", "Like-Kind Exchanges (and section 1043 conflict-of-interest sales)"),
+    "Form 4684": ("26", "Casualties and Thefts"),
 }
 
 ATTACHMENT_SOURCES = {name: f"f{key}--2024.pdf" for name, key in (
@@ -107,6 +112,8 @@ ATTACHMENT_SOURCES = {name: f"f{key}--2024.pdf" for name, key in (
     ("Schedule D", "1040sd"), ("Form 8949", "8949"), ("Schedule E", "1040se"),
     ("Schedule SE", "1040sse"), ("Schedule 8812", "1040s8"), ("Form 6251", "6251"),
     ("Form 8960", "8960"), ("Form 8995", "8995"), ("Form 8995-A", "8995a"),
+    ("Schedule F", "1040sf"), ("Form 8889", "8889"), ("Form 7206", "7206"),
+    ("Form 8824", "8824"), ("Form 4684", "4684"),
 )}
 
 # Lines whose printed caption names a schedule or form: nonzero value requires it.

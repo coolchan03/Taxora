@@ -13,7 +13,8 @@ from taxora.field_map import FieldMapError
 ROOT = Path(__file__).resolve().parent.parent
 MAPS = ROOT / "data" / "pdf_field_maps"
 REFS = ROOT / "references" / "federal" / "irs" / "2024"
-FORMS = ("1040", "1040s1", "1040s2", "1040s3", "1040sa", "1040sb", "1040sd", "1040sse", "1040s8")
+FORMS = ("1040", "1040s1", "1040s2", "1040s3", "1040sa", "1040sb", "1040sd", "1040sse", "1040s8",
+         "1040sf", "8889", "7206", "8824", "4684")
 
 
 def values_2024():
@@ -61,13 +62,10 @@ class Map2024Tests(unittest.TestCase):
         for page, line in ((2, "30"), (1, "11b"), (1, "30")):
             with self.assertRaises(FieldMapError):
                 g.field_for("1040", 2024, page, line)
-        # Schedule F (2024) map is geometry_only: refused for print until a person visually checks it.
+        # Schedule F (2024) map is visually checked; unknown lines still refuse.
+        self.assertEqual(g.field_for("1040sf", 2024, 1, "1a"), "topmostSubform[0].Page1[0].f1_06[0]")
         with self.assertRaises(FieldMapError):
-            g.field_for("1040sf", 2024, 1, "1a")
-        self.assertEqual(g.field_for("1040sf", 2024, 1, "1a", allow_unreviewed=True),
-                         "topmostSubform[0].Page1[0].f1_06[0]")
-        with self.assertRaises(FieldMapError):
-            g.field_for("1040sf", 2024, 1, "99", allow_unreviewed=True)
+            g.field_for("1040sf", 2024, 1, "99")
 
 
 class Caption2024Tests(unittest.TestCase):

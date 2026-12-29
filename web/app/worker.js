@@ -43,7 +43,78 @@ const done = (request) => new Promise((resolve, reject) => {
 });
 const RECOVERY_STORE = "recovery";
 const RECOVERY_KEY = "snapshot";
+const DRAFT_STORE = "draft";
+const DRAFT_KEY = "key";
+const DRAFT_SNAPSHOT = "snapshot";
 let recoveryNote = null;
+let draftNote = null;
+
+const b64 = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+const unb64 = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+
+async function readDraftMeta() {
+  if (!db) return null;
+  const tx = db.transaction(DRAFT_STORE, "readonly");
+  return (await done(tx.objectStore(DRAFT_STORE).get(DRAFT_SNAPSHOT))) || null;
+}
+
+// The automatic draft uses a non-extractable AES-GCM key kept in IndexedDB. The
+// worker encrypts before writing, so IndexedDB never contains plaintext return data.
+async function draftKey(create) {
+  if (!db) return null;
+  let tx = db.transaction(DRAFT_STORE, "readonly");
+  let key = await done(tx.objectStore(DRAFT_STORE).get(DRAFT_KEY));
+  if (key || !create) return key || null;
+  key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  tx = db.transaction(DRAFT_STORE, "readwrite");
+  tx.objectStore(DRAFT_STORE).put(key, DRAFT_KEY);
+  await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onerror = tx.onabort = () => reject(tx.error || new Error("draft key was not saved")); });
+  return key;
+}
+
+async function writeDraft(snapshot) {
+  if (!db) return;
+  if (!snapshot) {
+    const tx = db.transaction(DRAFT_STORE, "readwrite");
+    tx.objectStore(DRAFT_STORE).delete(DRAFT_SNAPSHOT);
+    await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onerror = tx.onabort = () => reject(tx.error || new Error("draft was not cleared")); });
+    return;
+  }
+  const key = await draftKey(true);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const body = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key,
+    new TextEncoder().encode(JSON.stringify(snapshot)));
+  const record = { iv: b64(iv), body: b64(body), savedAt: snapshot.savedAt,
+                   title: snapshot.title, year: snapshot.year };
+  const tx = db.transaction(DRAFT_STORE, "readwrite");
+  tx.objectStore(DRAFT_STORE).put(record, DRAFT_SNAPSHOT);
+  await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onerror = tx.onabort = () => reject(tx.error || new Error("local draft was not saved")); });
+}
+
+async function readDraftPayload() {
+  const record = await readDraftMeta();
+  if (!record) return null;
+  const key = await draftKey(false);
+  if (!key) throw new Error("The local draft key is missing.");
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(record.iv) }, key, unb64(record.body));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+
+async function refreshDraft() {
+  if (!db) return;
+  const snap = call("draft_snapshot");
+  if (!snap.ok) {
+    draftNote = `Local draft was not updated (${snap.error}).`;
+    return;
+  }
+  if (!snap.result) return;   // no open one-person session: keep an existing draft for resume
+  try {
+    await writeDraft(snap.result);
+    draftNote = null;
+  } catch (error) {
+    draftNote = String(error && error.message || error);
+  }
+}
 
 async function readRecovery() {
   if (!db) return null;
@@ -72,11 +143,12 @@ async function openStorage() {
   if (!mine) return { ready: false, reason: "Taxora is open in another tab or window. Close it, then reload this one." };
   try { must("self_test_crypto"); }
   catch (error) { return { ready: false, reason: `Encryption does not work in this browser, so no client data is stored: ${error.message}` }; }
-  const request = indexedDB.open("taxora", 2);
+  const request = indexedDB.open("taxora", 3);
   request.onupgradeneeded = () => {
     const idb = request.result;
     if (!idb.objectStoreNames.contains("files")) idb.createObjectStore("files");
     if (!idb.objectStoreNames.contains(RECOVERY_STORE)) idb.createObjectStore(RECOVERY_STORE);
+    if (!idb.objectStoreNames.contains(DRAFT_STORE)) idb.createObjectStore(DRAFT_STORE);
   };
   db = await done(request);
   const store = db.transaction("files").objectStore("files");
@@ -106,17 +178,19 @@ async function sync() {
   for (const [name, sha] of now) saved.set(name, sha);
 }
 
-const CLIENT_METHODS = /^(list_clients|create_client|open_client|lock|delete_client|change_password|import_client|screen|save_screen|calculate_screen|apply_1040|audit|preparer|set_preparer|grid_list|grid_open|grid_put|grid_paste|put_screen|preview_forms|preview_page|preview_line|section_g|save_section_g|k1_read|k1_load|print_choices|print_return|revisions|restore_revision|prior_year_opening|import_prior_year|recovery_state|recovery_enable|recovery_snapshot|recovery_restore|recovery_disable)$/;
-// A different return replaces the session, so an older recovery copy must not restore over it.
+const CLIENT_METHODS = /^(list_clients|create_client|open_client|lock|delete_client|change_password|import_client|screen|save_screen|calculate_screen|apply_1040|audit|preparer|set_preparer|grid_list|grid_open|grid_put|grid_paste|put_screen|preview_forms|preview_page|preview_line|section_g|save_section_g|k1_read|k1_load|print_choices|print_return|revisions|restore_revision|prior_year_opening|import_prior_year|recovery_state|recovery_enable|recovery_snapshot|recovery_restore|recovery_disable|draft_snapshot|draft_restore)$/;
+// A different return replaces the session, so an older recovery copy or draft must not restore over it.
 const REPLACES_RETURN = /^(start_return|open_saved|open_client|import_client|create_client|change_password|delete_client)$/;
-// Requests that change saved return data refresh the recovery copy in the browser.
-const MUTATING = /^(save_screen|calculate_screen|apply_1040|grid_put|grid_paste|put_screen|save_section_g|k1_load|save_file|set_preparer|restore_revision|import_prior_year)$/;
+// Requests that change saved return data refresh the recovery copy and automatic draft in the browser.
+const MUTATING = /^(save_screen|calculate_screen|apply_1040|grid_put|grid_paste|put_screen|save_section_g|k1_load|save_file|set_preparer|restore_revision|import_prior_year|recovery_restore)$/;
 
 async function afterCall(name) {
   if (REPLACES_RETURN.test(name)) {
     call("recovery_disable");
     recoveryNote = null;
+    draftNote = null;
     await writeRecovery(null);
+    await writeDraft(null);
     return;
   }
   if (!MUTATING.test(name) || !db) return;
@@ -125,15 +199,15 @@ async function afterCall(name) {
     // Never leave an older recovery copy that looks current: drop it and keep the reason for the page.
     recoveryNote = `Recovery copy was not updated (${snap.error}). It is now off.`;
     try { await writeRecovery(null); } catch { /* storage is already failing; the main result still stands */ }
-    return;
+  } else if (snap.result) {
+    try {
+      await writeRecovery(snap.result);
+      recoveryNote = null;
+    } catch (error) {
+      recoveryNote = String(error && error.message || error);
+    }
   }
-  if (!snap.result) return;
-  try {
-    await writeRecovery(snap.result);
-    recoveryNote = null;
-  } catch (error) {
-    recoveryNote = String(error && error.message || error);
-  }
+  await refreshDraft();
 }
 
 const ops = {
@@ -147,6 +221,16 @@ const ops = {
     }
     return reply;
   },
+  async draft_get() { return { snapshot: await readDraftMeta(), error: draftNote }; },
+  async draft_resume() {
+    const snapshot = await readDraftPayload();
+    if (!snapshot) throw new Error("There is no local draft to resume.");
+    const reply = call("draft_restore", { snapshot });
+    if (!reply.ok) throw new Error(reply.error);
+    await refreshDraft();
+    return reply.result.summary;
+  },
+  async draft_delete() { await writeDraft(null); draftNote = null; },
   async recovery_get() { return { snapshot: await readRecovery(), error: recoveryNote }; },
   async recovery_put({ snapshot }) {
     if (!snapshot || snapshot.v !== 1) throw new Error("That is not a Taxora recovery copy.");

@@ -106,6 +106,48 @@ class WebRecoveryTests(unittest.TestCase):
             web_clients.recovery_enable(PASSWORD)
         self.assertFalse(web_clients.recovery_state()["enabled"])
 
+    def test_automatic_draft_snapshot_and_restore_after_a_reload(self):
+        web_clients.start_return("1040", 2025)
+        web_clients.ws().set_value("1040", "1040:p1:1z", "43210")
+        web_clients.ws().save()
+        snap = web_clients.draft_snapshot()
+        self.assertEqual(snap["v"], 1)
+        self.assertTrue(snap["title"].startswith("My return"))
+        self.assertEqual(snap["year"], 2025)
+        self.assertRegex(snap["payload"], r"^[A-Za-z0-9+/=]+$")
+
+        # A reload or process kill: the engine forgets everything and the in-memory file is gone.
+        self.reset_engine()
+        for path in web_clients.SESSION.glob("*.taxora"):
+            path.unlink()
+        made = web_clients.draft_restore(snap)
+        self.assertEqual(made["summary"]["name"], "My return")
+        self.assertEqual(web_clients.ws().values("1040"), {"1040:p1:1z": "43210"})
+        self.assertIsNotNone(web_clients.draft_snapshot())
+
+    def test_a_damaged_draft_is_refused_and_keeps_the_open_return(self):
+        web_clients.start_return("1040", 2025)
+        web_clients.ws().set_value("1040", "1040:p1:1z", "111")
+        web_clients.ws().save()
+        snap = dict(web_clients.draft_snapshot())
+        web_clients.ws().set_value("1040", "1040:p1:1z", "999")
+        web_clients.ws().save()
+        bad = [dict(snap, v=2), dict(snap, payload="not base64!"),
+               dict(snap, payload=base64.b64encode(b"not a return").decode("ascii"))]
+        for item in bad:
+            with self.assertRaises((enc.EncryptedStorageError, ValueError)):
+                web_clients.draft_restore(item)
+            self.assertEqual(web_clients.ws().values("1040"), {"1040:p1:1z": "999"})
+
+    def test_automatic_draft_is_refused_for_a_stored_client(self):
+        self.assertIsNone(web_clients.draft_snapshot())
+        path = web_clients.ROOT / "client-0001.taxora"
+        enc.EncryptedClientStore.create_with_password(
+            path, "stored password 1", client_number="1", client_code="SYN", display_name="Synthetic",
+            entity_type="1040").close()
+        web_clients.open_client(path.name, "stored password 1")
+        self.assertIsNone(web_clients.draft_snapshot())
+
     def test_seal_bytes_rejects_a_wrong_key_or_tampering(self):
         key, other = bytes(range(32)), bytes(range(1, 33))
         sealed = enc.seal_bytes(b"taxora recovery test", key)

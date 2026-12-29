@@ -18,7 +18,9 @@ export async function startView(root) {
   if (!state.ready) return root.append(refusal(new Error(state.reason)));
   const data = await rpc("list_clients");
   const recovery = await send("recovery_get");
+  const draft = await send("draft_get");
   if (data.open?.session) root.append(savePanel(data.open, recovery, await rpc("recovery_state")));
+  else if (draft.snapshot) root.append(draftCard(draft));
   else if (recovery.snapshot) root.append(recoveryCard(recovery));
 
   const year = select([["2025", "2025"]], "2025", { name: "year" });
@@ -26,11 +28,12 @@ export async function startView(root) {
   const out = h("div", { "aria-live": "polite" });
   const start = action(h("button", { type: "submit", class: "primary", id: "start-return" }, "Start"), out, async () => {
     if (!mayReplace()) return;
+    if (draft.snapshot && !confirm("Starting a new return deletes the local draft in this browser. Continue?")) return;
     await rpc("start_return", { entity: type.value, year: year.value });
     opened();
   });
   root.append(h("h2", null, "Start a return"),
-    h("p", { class: "note" }, "This page keeps your work in memory only. If the browser or phone closes the page, unsaved work is lost. Save your file often. Nothing is stored in this browser."),
+    h("p", { class: "note" }, "A local draft is kept encrypted in this browser automatically, so a reload or crash does not lose work. Resume it here after the page closes. It is not a backup file: download a file for your records."),
     h("form", { onsubmit: (e) => e.preventDefault() },
       h("div", { class: "grid" }, field("Tax year", year, "Entry and PDFs cover 2025. Other years have calculators under More."),
         field("Return type", type)),
@@ -55,7 +58,29 @@ export async function startView(root) {
   }
 }
 
-// An optional encrypted copy kept in this browser's IndexedDB (audit BUG-015). Off until the user turns it on.
+function draftCard(draft) {
+  const snap = draft.snapshot;
+  const out = h("div", { "aria-live": "polite", id: "draft-out" });
+  const resume = action(h("button", { type: "submit", class: "primary", id: "resume-draft" }, "Resume unsaved return"), out, async () => {
+    await send("draft_resume");
+    clearDrafts();
+    session.unsaved = true;
+    location.hash = "#entry";
+  });
+  const discard = action(h("button", { type: "button", id: "discard-draft" }, "Discard draft"), out, async () => {
+    await send("draft_delete");
+    document.getElementById("draft-card")?.remove();
+    return h("p", null, "Local draft discarded.");
+  });
+  return h("section", { class: "card", id: "draft-card" },
+    h("h2", null, "Unsaved return in this browser"),
+    h("p", null, `Found ${snap.title || "a return"} saved ${when(snap.savedAt)}.`),
+    draft.error ? h("p", { class: "note", role: "alert" }, draft.error) : null,
+    h("form", { onsubmit: (e) => e.preventDefault() }, h("div", { class: "actions" }, resume, discard), out),
+    h("p", { class: "note" }, "The draft is encrypted in this browser and opens without a password on this device. It is not a backup file: download a file for your records. Clearing this browser's data deletes the draft."));
+}
+
+// An optional password-protected encrypted copy kept in this browser's IndexedDB (audit BUG-015).
 function recoveryCard(recovery) {
   const snap = recovery.snapshot;
   const secret = h("input", { type: "password", name: "recovery-password", autocomplete: "current-password" });
@@ -105,7 +130,7 @@ function recoveryPanel(recovery, state) {
     h("div", { class: "actions" }, enable));
   return h("section", { id: "recovery-panel" },
     h("h3", null, "Recovery copy in this browser (optional)"),
-    h("p", { class: "note" }, "Keep an encrypted copy in this browser so a reload or crash does not lose your work. It opens only with the recovery password. It is not a backup file: download a file for your records. Clearing this browser's data deletes the copy."),
+    h("p", { class: "note" }, "Keep a password-protected encrypted copy in this browser. It opens only with the recovery password. The automatic local draft already survives a reload; neither copy is a backup file: download a file for your records. Clearing this browser's data deletes both."),
     recovery.error ? h("p", { class: "note", role: "alert" }, recovery.error) : null,
     status, form, out, h("div", { class: "actions" }, off));
 }
@@ -115,14 +140,14 @@ function savePanel(open, recovery, recoveryState) {
   const second = h("input", { type: "password", name: "save-password2", autocomplete: "new-password" });
   const out = h("div", { "aria-live": "polite", id: "save-out" });
   const backup = h("span", { class: "note", id: "backup-status", role: "status" },
-    "Backup status: not yet saved to a file. This page holds the return in memory only.");
+    "Backup status: not yet saved to a file. A local encrypted draft is kept in this browser.");
   const download = action(h("button", { type: "button", class: "primary", id: "download-file" }, "Download file"), out, async () => {
     if (first.value !== second.value) throw new Error("The passwords do not match.");
     await flushDrafts();
     const made = await rpc("save_file", { password: first.value });
     saveFile(`my-2025-${open.primary}.taxora`, await send("get", { path: made.path }));
     session.unsaved = false;
-    backup.textContent = "Backup status: file downloaded. This page keeps nothing after you close it.";
+    backup.textContent = "Backup status: file downloaded. A local draft remains in this browser until you start another return.";
     return h("p", null, first.value ? "File saved with your password. A lost password cannot be recovered."
       : "File saved without a password. Anyone who gets the file can read it.");
   });

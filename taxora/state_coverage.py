@@ -21,17 +21,22 @@ NOTE_2026 = ("No 2026 state package is built: no official 2026 state form, instr
              "pinned, and the 2025 state workpapers are not reused for 2026. No 2026 state return is "
              "filing-ready; 2026 is not filing-ready. Entry screens and print maps do not make a state return "
              "filing-ready.")
+NOTE_2024 = ("No 2024 state package is built: no official 2024 state form, instruction or rule package is "
+             "pinned, and the 2025 state workpapers are not reused for 2024. No 2024 state return is "
+             "filing-ready; 2024 is not filing-ready. Entry screens and print maps do not make a state return "
+             "filing-ready.")
 BUILT_UNREVIEWED = "Built 2025 workpaper; not signed off by a preparer; not filing-ready"
 PARTIAL_UNREVIEWED = "Partial workpaper; not signed off by a preparer; not filing-ready"
 NOT_SUPPORTED = "No 2025 state workpaper package built; not filing-ready"
 NOT_SUPPORTED_2026 = "No 2026 state package built (blocked source); not filing-ready"
+NOT_SUPPORTED_2024 = "No 2024 state package built (blocked source); not filing-ready"
 
 
 def coverage(year: int = 2025) -> dict:
     """One status row per state and DC, from the registry, entry screens and print maps."""
     from taxora import entry_states, print_states
 
-    if year == 2026:
+    if year in (2024, 2026):
         rows = []
         for code in STATE_CODES:
             info = jurisdiction_status(code, year)
@@ -47,11 +52,11 @@ def coverage(year: int = 2025) -> dict:
                 "individual_income_tax_note": info.get("individual_income_tax_note", ""),
                 "reason": info["reason"],
                 "unblock": list(info["unblock"]),
-                "label": NOT_SUPPORTED_2026,
+                "label": NOT_SUPPORTED_2024 if year == 2024 else NOT_SUPPORTED_2026,
                 "filing_ready": False,
             })
         return {"year": year, "states_active": bool(states_active()), "filing_ready": False,
-                "note": NOTE_2026, "states": rows}
+                "note": NOTE_2024 if year == 2024 else NOTE_2026, "states": rows}
 
     forms = {}
     for key, form in entry_states.FORMS.items():
