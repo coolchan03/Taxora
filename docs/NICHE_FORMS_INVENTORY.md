@@ -1,5 +1,15 @@
 # Niche federal 2025 forms inventory
 
+## Update 2026-12-29 (third niche pass; release 1.0.12)
+This block supersedes the older blockers below.
+- Schedule M-3 (Form 1120-F): pages 2-4 table keys are now printed line/column keys; Part II/III rows, totals and Part I line 11 write back to the screen through Calculate. Page 1 line 10 stays in `w6`.
+- Schedule R (Form 990): the served Rev. December 2024 `f990sr.pdf` is a fillable AcroForm PDF (pinned in `data/irs-990-schedules-pdf-sha256.json`); it has a full 585-field map and official-field printer (`taxora/form990sr_print.py`, `990sr-2025.json`). The `f990sr--2025.pdf` path is only an IRS placeholder. Forms 8985 and 8986 remain XFA-only labeled text review copies (`taxora/review_copy_pdf.py`).
+- Schedule M-3 (Form 1065) sources are now pinned for 2025: `f1065sm3--2021.pdf` (Rev. December 2021 form, SHA `e4089c97...`) and `i1065sm3.pdf` (Rev. November 2023 instructions, SHA `086c4b79...`). The current `irs-pdf/f1065sm3.pdf` is Rev. December 2026 only, which is why the prior-revision form is used.
+- Schedule M-3 (Form 1120-PC): form `f1120pm3--2021.pdf` (Rev. December 2021, SHA `ffccc803...`) is pinned with `i1120pm3--2025.pdf` instructions. Schedule M-3 (Form 1120-L) form is still not served (404 at every official path tried); `i1120lm3--2025.pdf` instructions are pinned. No 1120-L/PC M-3 engine is built in this pass.
+- Form 1065 K-2/K-3: official-page printing now covers Part V (K-2 p10, K-3 p11) and Part VI (K-2 p11, K-3 p12) via `taxora/k2k3_pages_print.py`. Parts VII-XIII (K-2 pp12-19, K-3 pp13-21) remain unbuilt.
+- `i8986.pdf` pin moved to the served Rev. December 2026 instructions (SHA `89f361c1...`), which state they apply to the December 2024 Form 8986 (`f8986.pdf` unchanged). `scripts/verify_irs_manifest.py` now verifies all 333 pinned PDFs.
+- Still blocked/deferred: 8813 (only Rev. December 2026 served); 706 Schedule P and 8980 (owner deferred); Schedule R-1 40% tax-exclusive reading awaits reviewer confirmation; 1065 K-2/K-3 Parts VII-XIII; 8985/8986 official printing.
+
 ## Update 2026-12-29 (niche federal pass)
 The table below is the original 2026-12-22 inventory and some rows are stale. Current state:
 - Every listed form that has a checked 2025 map now has a generated screen (93 niche forms; 187 maps in total). New maps in this pass: 1120-F, 1120-L, 1120-PC, 1120-REIT, 1120-RIC, 1120-FSC, 1120-IC-DISC, 4626, 4720, 5227, 5471, 8865, 3468, 4136, 1118, 8288, 8805, 706spc, 1120fm3, 1120sk2, 1120sk3, 8865sk2, 8865sk3; 1065sk2/1065sk3 maps now cover every page and Part IV keys are preserved.
@@ -57,7 +67,7 @@ Note 2026-12-23: some forms (1041-A, 1041-V, 5227, 1120-C, F, FSC, IC-DISC, L) h
 | Form | Status | Source pin | Note |
 |---|---|---|---|
 | 990 | calc only | 990: pinned `f990--2025.pdf` | parts built separately; no full assembly |
-| 990 Schedules A, C-O, R | calc only | 990sa: pinned `f990sa--2025.pdf`; 990sc: pinned `f990sc--2025.pdf`; 990sd: pinned `f990sd.pdf`; 990se: pinned `f990se.pdf`; 990sf: pinned `f990sf.pdf`; 990sg: pinned `f990sg.pdf`; 990sh: pinned `f990sh--2025.pdf`; 990si: pinned `f990si.pdf`; 990sj: pinned `f990sj.pdf`; 990sk: pinned `f990sk.pdf`; 990sl: pinned `f990sl.pdf`; 990sm: pinned `f990sm--2025.pdf`; 990sn: pinned `f990sn--2025.pdf`; 990so: pinned `f990so.pdf`; 990sr: pinned `f990sr--2025.pdf` | J and L use Rev. 12-2024 |
+| 990 Schedules A, C-O, R | calc only | 990sa: pinned `f990sa--2025.pdf`; 990sc: pinned `f990sc--2025.pdf`; 990sd: pinned `f990sd.pdf`; 990se: pinned `f990se.pdf`; 990sf: pinned `f990sf.pdf`; 990sg: pinned `f990sg.pdf`; 990sh: pinned `f990sh--2025.pdf`; 990si: pinned `f990si.pdf`; 990sj: pinned `f990sj.pdf`; 990sk: pinned `f990sk.pdf`; 990sl: pinned `f990sl.pdf`; 990sm: pinned `f990sm--2025.pdf`; 990sn: pinned `f990sn--2025.pdf`; 990so: pinned `f990so.pdf`; 990sr: pinned `f990sr.pdf` in `data/irs-990-schedules-pdf-sha256.json` (official-field printer built; `f990sr--2025.pdf` is only a placeholder) | J and L use Rev. 12-2024; R uses Rev. 12-2024 |
 | 990 Schedule B | calc only | 990ezb: pinned `f990ezb.pdf` | form990_schedule_b; 501(c)(7)(8)(10) rules refused |
 | 990-EZ | assembled | 990ez: pinned `f990ez--2025.pdf` | form990ez_return (Part I plus core) |
 | 990-PF | calc only | 990pf: pinned `f990pf--2025.pdf` | partial core |

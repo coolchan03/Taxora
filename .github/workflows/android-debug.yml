@@ -8,7 +8,7 @@ on:
       release_tag:
         description: "Prerelease tag for the debug APK"
         required: false
-        default: "android-debug-v1.0.11"
+        default: "android-debug-v1.0.12"
         type: string
   push:
     branches: [main]
@@ -23,7 +23,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      RELEASE_TAG: ${{ inputs.release_tag || 'android-debug-v1.0.11' }}
+      RELEASE_TAG: ${{ inputs.release_tag || 'android-debug-v1.0.12' }}
       HAS_RELEASE_KEYSTORE: ${{ secrets.TAXORA_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
@@ -80,11 +80,11 @@ jobs:
         run: |
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
           test -f "$APK"
-          cp "$APK" "Taxora-1.0.11-debug.apk"
+          cp "$APK" "Taxora-1.0.12-debug.apk"
           AAPT="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt -type f | sort -V | tail -1)"
           echo "Using $AAPT"
-          "$AAPT" dump badging "Taxora-1.0.11-debug.apk" | grep -E "^(package|sdkVersion|targetSdkVersion|application-label|launchable-activity):"
-          ls -lh "Taxora-1.0.11-debug.apk"
+          "$AAPT" dump badging "Taxora-1.0.12-debug.apk" | grep -E "^(package|sdkVersion|targetSdkVersion|application-label|launchable-activity):"
+          ls -lh "Taxora-1.0.12-debug.apk"
 
       - name: Build owner-signed release APK when signing secrets exist
         if: env.HAS_RELEASE_KEYSTORE == 'true'
@@ -99,20 +99,20 @@ jobs:
           export TAXORA_REQUIRE_OWNER_SIGNING=1
           python3 scripts/check_android_signing.py --require-owner
           (cd android && gradle :app:assembleRelease --no-daemon --stacktrace)
-          cp "android/app/build/outputs/apk/release/app-release.apk" "Taxora-1.0.11-release.apk"
+          cp "android/app/build/outputs/apk/release/app-release.apk" "Taxora-1.0.12-release.apk"
           APKSIGNER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name apksigner -type f | sort -V | tail -1)"
-          python3 scripts/check_android_signing.py --require-owner --apk "Taxora-1.0.11-release.apk" --apksigner "$APKSIGNER"
+          python3 scripts/check_android_signing.py --require-owner --apk "Taxora-1.0.12-release.apk" --apksigner "$APKSIGNER"
           rm -f "$RUNNER_TEMP/taxora.jks"
-          "$APKSIGNER" verify --print-certs "Taxora-1.0.11-release.apk"
+          "$APKSIGNER" verify --print-certs "Taxora-1.0.12-release.apk"
           AAPT="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt -type f | sort -V | tail -1)"
-          "$AAPT" dump badging "Taxora-1.0.11-release.apk" | grep -E "^(package|application-label):"
+          "$AAPT" dump badging "Taxora-1.0.12-release.apk" | grep -E "^(package|application-label):"
 
       - name: Upload owner-signed release APK artifact
         if: env.HAS_RELEASE_KEYSTORE == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: Taxora-android-owner-signed-apk
-          path: Taxora-1.0.11-release.apk
+          path: Taxora-1.0.12-release.apk
           if-no-files-found: error
 
       - name: Upload UI test diagnostics
@@ -130,20 +130,20 @@ jobs:
           ls -lh android/app/build/outputs/roborazzi/
           test "$(find android/app/build/outputs/roborazzi -name '*.png' | wc -l)" -ge 10
           cd android/app/build/outputs/roborazzi
-          zip -j "$GITHUB_WORKSPACE/Taxora-1.0.11-ui-screenshots.zip" *.png
+          zip -j "$GITHUB_WORKSPACE/Taxora-1.0.12-ui-screenshots.zip" *.png
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: Taxora-android-debug-apk
-          path: Taxora-1.0.11-debug.apk
+          path: Taxora-1.0.12-debug.apk
           if-no-files-found: error
 
       - name: Upload UI screenshots artifact
         uses: actions/upload-artifact@v4
         with:
           name: Taxora-android-ui-screenshots
-          path: Taxora-1.0.11-ui-screenshots.zip
+          path: Taxora-1.0.12-ui-screenshots.zip
           if-no-files-found: error
 
       - name: Publish debug APK to prerelease
@@ -151,28 +151,28 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat > android-debug-notes.md <<'EOF'
-          Unsigned debug build of the Taxora Android app (version 1.0.11-debug).
+          Unsigned debug build of the Taxora Android app (version 1.0.12-debug).
 
           This is a test build for sideloading. It is not for filing.
           It contains a federal 2025 estimate (standard deduction only), a local client list and a form reference catalogue.
 
           - Package: `com.taxora.mobile`
-          - Version: `1.0.11-debug` (versionCode 10011)
+          - Version: `1.0.12-debug` (versionCode 10011)
           - UI/UX design system: UI/UX Pro Max (nicohodt/claude-code-ui-ux-skill)
           - Built by GitHub Actions from `main`.
           EOF
           EXTRA=""
-          if [ "$HAS_RELEASE_KEYSTORE" = "true" ] && [ -f "Taxora-1.0.11-release.apk" ]; then
-            EXTRA="Taxora-1.0.11-release.apk"
+          if [ "$HAS_RELEASE_KEYSTORE" = "true" ] && [ -f "Taxora-1.0.12-release.apk" ]; then
+            EXTRA="Taxora-1.0.12-release.apk"
           fi
           if gh release view "$RELEASE_TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "Taxora-1.0.11-debug.apk" "Taxora-1.0.11-ui-screenshots.zip" $EXTRA --clobber --repo "${{ github.repository }}"
+            gh release upload "$RELEASE_TAG" "Taxora-1.0.12-debug.apk" "Taxora-1.0.12-ui-screenshots.zip" $EXTRA --clobber --repo "${{ github.repository }}"
             gh release edit "$RELEASE_TAG" --notes-file android-debug-notes.md --repo "${{ github.repository }}"
           else
-            gh release create "$RELEASE_TAG" "Taxora-1.0.11-debug.apk" "Taxora-1.0.11-ui-screenshots.zip" $EXTRA \
+            gh release create "$RELEASE_TAG" "Taxora-1.0.12-debug.apk" "Taxora-1.0.12-ui-screenshots.zip" $EXTRA \
               --repo "${{ github.repository }}" \
               --target "${{ github.sha }}" \
-              --title "Taxora Android 1.0.11 debug" \
+              --title "Taxora Android 1.0.12 debug" \
               --prerelease \
               --notes-file android-debug-notes.md
           fi

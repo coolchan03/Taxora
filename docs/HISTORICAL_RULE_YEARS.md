@@ -10,6 +10,14 @@ pins, year-specific rule data and a working engine all agree; no year meets the
 full-return bar, so the honest statuses are **partial** (2018-2024) and **missing**
 (2010-2017).
 
+**Update 2026-12-29 (later pass):** a standalone core engine and year rule data for all eight
+years 2010-2017 now exist in `taxora/prior_years/pre2018/` (Form 1040 through refund/owed,
+standard deduction, personal exemption and 2013-2017 phaseout, generated tax tables, QDCGT
+thresholds, Schedules B/C/SE; `tests/test_prior_years_pre2018.py`, 54 passed), built from each
+year's pinned official PDFs. It is not yet wired into the prior-year screens/printer or into
+`scripts/check_historical_rule_years.py`, so the audit table below still carries the machine
+status `missing` for 2010-2017. The values have had no second person review.
+
 ## Summary
 
 | Year | Status | Official pins | Rule data and engine | Coverage and gaps |
@@ -78,9 +86,11 @@ CHECK OK: official pins, rule data, engines and status labels are consistent.
 
 ## What remains
 
-- **2010-2017:** core official forms and instructions are pinned and review-copy printing
-  exists, but year rule tables and a calculation engine are still not built; transcribe
-  each year's own rules before computing. `i1040sb` 2010-2016 is not published.
+- **2010-2017:** core official forms and instructions are pinned, review-copy printing exists,
+  and a standalone core engine/year data package is now built in `taxora/prior_years/pre2018/`
+  for all eight years. Still open: wire it into the prior-year screens/printer and this audit;
+  credits/EIC, Schedule D, Form 8615, Schedule 1 worksheets, the other schedules, business/niche/
+  state returns and a second review of the transcribed values. `i1040sb` 2010-2016 is not published.
 - **2018-2023:** core Form 1040/Schedules 1-3/B/C/SE official-form review printing is now
   built (2018 also Schedules 4 and 5); headless entry screens exist for the core and
   collect the 2018-2021 Schedule D Tax Worksheet lines and the 2020 joint unemployment

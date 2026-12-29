@@ -1,3 +1,7 @@
+# Taxora v1.0.12
+
+More 2025 niche sources and printers (1065/1120-PC/1120-F M-3, 990 Schedule R official PDF, listed-property disposals), 1065 K-2/K-3 Parts V-VI pages, the 2010-2017 core Form 1040 engine and prior-year 2018-2024 additions. No return is filing-ready. See `docs/release-notes.md`.
+
 # Taxora v1.0.11
 
 Resident state previews for 2025, more 2026 provisional calculations and stricter state draft checks. See `docs/release-notes.md`.

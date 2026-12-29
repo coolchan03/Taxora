@@ -35,7 +35,8 @@ No state return is filing-ready and no state rules have had a human second revie
 - Done 2026-12-29 (second niche pass; see `PROGRESS.md`): Schedule R-1 (Form 706) engine and adapter; Schedule PC (Form 706) claim-record validator and adapter (no tax computed); Schedule M-3 (Form 1120-F) engine and adapter; Schedules K-2/K-3 (Form 1120-S and Form 8865) engines and adapters; remaining Form 1065 K-2/K-3 parts (VII PFIC, VIII 960, IX BEAT, X, XI 871(m), XII, K-3 XIII) and adapters. `CALCS` now has 138 entries.
 - Still open: 1120-F M-3 pages 2-4 are positional `wN` map fields (Part II/III rows stay in the result); K-2/K-3 section 951/951A/960, Form 8991/8993 and PFIC computations behind the new parts stay reviewed inputs; 1065 K-2/K-3 printed pages beyond Part IV are not built because the remaining maps are positional-only; Schedule R-1's 40% tax-exclusive reading needs reviewer confirmation. Schedule M-3 (Form 1065) has no pinned 2025 PDF (only Rev. December 2026 served); 1120-L/PC M-3 forms absent; 8985, 8986 and 990 Schedule R have no fillable official PDF and only labeled text review copies (`taxora/review_copy_pdf.py`); 4136/8805/8082/8282/8892 maps, and 706spc (positional only, record validator), remain positional-only.
 - Record only, nothing computed: 56, 2848, 8821, 8822, 8822-B, 8233, 8833, 8288-A, 8979, 706-CE.
-- Blocked: 8813 (only Rev. December 2026 served); the pinned `i8986.pdf` hash is no longer served (manifest verifier now reports only `missing: i8986.pdf`; pin unchanged). Deferred by owner: 706 Schedule P, 8980.
+- Done 2026-12-29 (third niche pass): 1120-F M-3 Part II/III rows and totals now write back from printed line/column keys (`form_calcs` uses `page=None`); Schedule R (Form 990) has a fillable Rev. December 2024 official PDF map and printer (`taxora/form990sr_print.py`, 585 fields); 1065 K-2/K-3 official printing covers Parts V-VI; 1065 Schedule M-3 now has pinned 2025 sources (`f1065sm3--2021.pdf` + `i1065sm3.pdf`); 1120-PC M-3 form `f1120pm3--2021.pdf` and its instructions are pinned; `i8986.pdf` pin moved to the served Rev. December 2026 instructions that apply to the December 2024 form (`verify_irs_manifest.py` now verifies all 333 PDFs); 8813 stays blocked; 1120-L M-3 form is still not served (instructions pinned); 706 Schedule P and 8980 stay deferred.
+- Still open 2026-12-29: 1065 K-2/K-3 printed parts VII-XIII; 8985/8986 remain XFA-only text review copies; Schedule R-1 40% tax-exclusive reading needs reviewer confirmation. Forms 8985/8986 keep `taxora/review_copy_pdf.py`; Schedule R's helper is retained only for older callers.
 - Per-form list: `docs/NICHE_FORMS_INVENTORY.md` (2026-12-29 update block supersedes stale rows).
 
 ## 3. Federal 2025
@@ -60,13 +61,15 @@ No state return is filing-ready and no state rules have had a human second revie
   W-2 boxes 15-20 now carry state/local wage records and state-entry withholding into `state_entries` for supported state
   destinations. Rental and K-1 passive losses use the existing `form8582_allocation` engine when filing status, modified AGI,
   participation and prior unallowed losses are present; missing facts still leave a check note and refuse to route the loss.
-  The fixed-asset ledger covers listed-property annual limits, the section 179 Part I/business-income limit, ADS straight-line
+  The fixed-asset ledger covers listed-property annual limits, listed-property disposals for 2004-2024 placed-in-service property
+  disposed in 2025 (pinned Pub 463 (2025), Pub 946 and 2025 Form 4562/4797 instructions; Part V prorated deduction, section
+  280F(b)(2) recapture and ADS current-year deduction; narrow refusals for missing prior method, changed use percentage,
+  `prior_section_179` on listed property, pre-2004 property, same-year placed/disposed and 2026), the section 179 Part I/business-income limit, ADS straight-line
   recovery, mid-month real property (27.5/39/30/40 years), section 280F(b)(2) listed-property recapture, section 179 recapture
   (including disposed property through Form 4797 Part III section 1245 with `disposition.section_179_recapture`) and partial-use
   disposals with a Form 4797 Part IV column (a)/(b) row. Estate/trust K-1 (Form 1041) losses use the Form 8582 limit path or
   manual allowed entry and flow to Schedule E Part III. Unsupported state/local withholding destinations stay manual and are
-  surfaced in `state_wages["unsupported"]` with a check note. Open: state schedules (no pinned state depreciation rules);
-  listed-property disposals (refused with guidance naming Publication 463, not in the pinned set); local withholding other than
+  surfaced in `state_wages["unsupported"]` with a check note. Open: state schedules (no pinned state depreciation rules); local withholding other than
   NYC/Yonkers for NY IT-201.
 - Forms 8867, 5472, 8858, 8938 use the pinned 2026 copies, by your direction, until 2025 revisions exist. `print_set` verifies
   the 2026 hash, forces the unverified warning cover and records unverified manifest flags; only geometry-only positional maps
@@ -112,8 +115,12 @@ No state return is filing-ready and no state rules have had a human second revie
   Transcribed values have had no second review.
 - **2010-2017:** done 2026-12-29: 57 official PDFs pinned in `data/irs-2010-2017-pdf-sha256.json`; 32 visually checked
   maps for Form 1040, Schedules B, C and SE each year; review-copy printer `taxora/prior_years/printing_2010_2017.py`
-  with printed-line ties. `i1040sb` 2010-2016 was not published. Still open: year rule tables, a calculation engine,
-  screens, the other schedules, credits, and business/niche/state returns. The audit keeps 2010-2017 `missing` with pins.
+  with printed-line ties; standalone core engine and year data in `taxora/prior_years/pre2018/` (Form 1040 through
+  refund/owed, standard deduction, personal exemption and 2013-2017 phaseout, generated tax tables, QDCGT thresholds,
+  Schedules B/C/SE; `tests/test_prior_years_pre2018.py`, 54 passed). `i1040sb` 2010-2016 was not published. Still
+  open: wire the engine into the prior-year screens/printer and historical audit; credits/EIC, Schedule D, Form 8615,
+  Schedule 1 worksheets, the other schedules and business/niche/state returns. The audit keeps 2010-2017 `missing`
+  until that wiring is done.
 
 ## 6. Web and Android
 

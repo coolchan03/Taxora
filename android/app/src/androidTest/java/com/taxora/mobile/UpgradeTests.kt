@@ -47,7 +47,7 @@ class UpgradeVerifyTest {
             @Suppress("DEPRECATION")
             info.versionCode.toLong()
         }
-        assertEquals(10011L, versionCode)
+        assertEquals(10012L, versionCode)
 
         val store = ClientStore(context)
         val seeded = requireNotNull(store.loadClients().firstOrNull { it.id == UPGRADE_CLIENT_ID }) {
