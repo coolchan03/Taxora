@@ -31,15 +31,11 @@ No state return is filing-ready and no state rules have had a human second revie
 
 ## 2. Niche federal forms (tax year 2025)
 
-- Write the section plan first (`docs/plans/`), then three builders.
-- Wire calculations into whole returns: most calculate on their own only.
-- Calculate button for the screens that only collect and print (lists, prior-year figures and nested inputs:
-  1041, 706, 709, 990, 990-T, 990-PF, 1040-NR, 8804, 461, 6198, 172 and others).
-- Screens and print maps for 1120-F, L, PC, REIT, RIC, FSC, IC-DISC, 4626, 4720, 5227, 5471, 8865, 3468 and others.
-- Schedule M-3, attached statements, most of K-2/K-3 outside Part IV.
-- Record only, nothing computed: 56, 2848, 8821, 8822, 8822-B, 8233, 8833, 8288-A, 8979, 706-CE.
-- Cannot print: 8985, 8986, 990 Schedule R, 706-P, 8805, 8288. Blocked: 8813. Deferred by owner: 706 Schedule P, 8980.
-- Per-form list: `docs/NICHE_FORMS_INVENTORY.md` (some rows are stale).
+- Done 2026-12-29 (see `docs/plans/NICHE_FEDERAL_2025.md` and `PROGRESS.md`): 93 niche screens / 187 maps; Calculate adapters for 125 forms (all previously uncoupled niche screens plus 990-EZ core); whole-return helpers for 4626/1118 into Form 1120 and 8804 into 8805 statements; maps for 1120-F/L/PC/REIT/RIC/FSC/IC-DISC, 4626, 4720, 5227, 5471, 8865, 3468, 4136, 1118, 8288, 8805, Schedule PC (706), 1120-F M-3 and 1120-S/8865 K-2/K-3; all pages of 1065 K-2/K-3 mapped (Part IV keys kept).
+- Still open: calculations for 706sr1, Schedule PC (706), 1120-F M-3, 1120-S K-2/K-3, 8865 K-2/K-3 and the unbuilt 1065 K-2/K-3 parts; Schedule M-3 (Form 1065) has no pinned 2025 PDF (only Rev. December 2026 served); 1120-L/PC M-3 forms absent; 8985, 8986 and 990 Schedule R have no fillable official PDF and only labeled text review copies (`taxora/review_copy_pdf.py`); 4136/8805/8082/8282/8892/706spc maps are positional-only.
+- Record only, nothing computed: 56, 2848, 8821, 8822, 8822-B, 8233, 8833, 8288-A, 8979, 706-CE, 706spc.
+- Blocked: 8813 (only Rev. December 2026 served). Deferred by owner: 706 Schedule P, 8980.
+- Per-form list: `docs/NICHE_FORMS_INVENTORY.md` (2026-12-29 update block supersedes stale rows).
 
 ## 3. Federal 2025
 

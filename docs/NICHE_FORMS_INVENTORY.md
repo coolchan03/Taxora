@@ -1,5 +1,13 @@
 # Niche federal 2025 forms inventory
 
+## Update 2026-12-29 (niche federal pass)
+The table below is the original 2026-12-22 inventory and some rows are stale. Current state:
+- Every listed form that has a checked 2025 map now has a generated screen (93 niche forms; 187 maps in total). New maps in this pass: 1120-F, 1120-L, 1120-PC, 1120-REIT, 1120-RIC, 1120-FSC, 1120-IC-DISC, 4626, 4720, 5227, 5471, 8865, 3468, 4136, 1118, 8288, 8805, 706spc, 1120fm3, 1120sk2, 1120sk3, 8865sk2, 8865sk3; 1065sk2/1065sk3 maps now cover every page and Part IV keys are preserved.
+- Calculate buttons now cover 125 forms (`taxora/form_calcs.py`) using `taxora/niche_calcs_{estate,exempt,intl,corp}.py`. Forms without a calculation: 1120fm3, 1120sk2, 1120sk3, 8865sk2, 8865sk3, 706spc (record only) and 706sr1 (no engine). 4136/8805/8082/8282/8892/706spc maps are positional-only.
+- Whole-return links added in `taxora/niche_return_integration.py` (Form 4626 -> 1120 Schedule J line 3; Form 1118 -> 1120 Schedule J; Form 8804 + 8805 statements). Existing 1041 and 1040-NR chains remain the whole-return paths.
+- Official printing is closed for 8805 (Rev. November 2019, pinned) and 8288 (Rev. January 2023, pinned). Forms 8985, 8986 and Schedule R (990) have no fillable official PDF; `taxora/review_copy_pdf.py` makes clearly labeled text review copies only.
+- Still blocked/deferred: 8813 (no 2025-era official form), 706 Schedule P and 8980 (owner deferred), 1065 Schedule M-3 (no pinned 2025 PDF; `irs-pdf/f1065sm3.pdf` is Rev. December 2026), 1120-L/PC M-3 forms not pinned. See `KNOWN_ISSUES.md` and `PROGRESS.md` (2026-12-29).
+
 Generated 2026-12-22 from the module list and the `data/irs*-sha256.json` pin manifests. Sources: ROADMAP.md 1.2 (990 family, 706/709, 1041, 1040-NR, K-2/K-3, BBA, foreign partner withholding), docs/MISSING_FORMS.md B1 and related IRS forms. `registry/coverage.json` marks all of these `unsupported` for 2025.
 
 Status: **none** (no module), **record only** (required entries checked, nothing computed), **calc only**, **printable** (official-PDF output), **assembled** (a module assembles the return from entries). No status here means filing-ready.

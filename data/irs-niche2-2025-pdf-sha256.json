@@ -29,6 +29,13 @@
    "revision": "Rev. September 2025",
    "bytes": 68956,
    "sha256": "3028646b7ad55e99a5d92cb5175f1bde43212e201be25ce59b0d431b60b82fb1"
+  },
+  {
+   "file": "f8805--2019.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f8805--2019.pdf",
+   "revision": "Rev. November 2019",
+   "bytes": 96237,
+   "sha256": "14585483a539fc48dc021b086ef152cd769c6d5220f194a9c5af9c2278ccb318"
   }
  ]
 }

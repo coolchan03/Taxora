@@ -25,7 +25,7 @@ TITLES = {
     "1040": "Form 1040", "1040s1": "Schedule 1 (Form 1040)", "1040s2": "Schedule 2 (Form 1040)", "1040s3": "Schedule 3 (Form 1040)",
     "1040sa": "Schedule A (Form 1040)", "1040sb": "Schedule B (Form 1040)", "1040sc": "Schedule C (Form 1040)",
     "1040sd": "Schedule D (Form 1040)", "1040se": "Schedule E (Form 1040)", "1040sf": "Schedule F (Form 1040)",
-    "1040sse": "Schedule SE (Form 1040)", "1065": "Form 1065", "1065sd": "Schedule D (Form 1065)", "1065sk1": "Schedule K-1 (Form 1065)", "1065sk2": "Schedule K-2 (Form 1065), Part IV", "1065sk3": "Schedule K-3 (Form 1065), Part IV",
+    "1040sse": "Schedule SE (Form 1040)", "1065": "Form 1065", "1065sd": "Schedule D (Form 1065)", "1065sk1": "Schedule K-1 (Form 1065)", "1065sk2": "Schedule K-2 (Form 1065)", "1065sk3": "Schedule K-3 (Form 1065)",
     "1120": "Form 1120", "1120s": "Form 1120-S", "1120sd": "Schedule D (Form 1120)", "1120ssk": "Schedule K (Form 1120-S)",
     "1120sm3": "Schedule M-3 (Form 1120)",
     "1125a": "Form 1125-A", "1125e": "Form 1125-E",
@@ -99,6 +99,14 @@ NICHE_TITLES = {
     "6198": "Form 6198", "4835": "Form 4835",
     "1040ss": "Form 1040-SS", "1042": "Form 1042", "1120c": "Form 1120-C", "4972": "Form 4972", "8582cr": "Form 8582-CR",
     "8621": "Form 8621", "8843": "Form 8843",
+    "1120f": "Form 1120-F", "1120l": "Form 1120-L", "1120pc": "Form 1120-PC", "1120rei": "Form 1120-REIT",
+    "1120ric": "Form 1120-RIC", "1120fsc": "Form 1120-FSC", "1120icd": "Form 1120-IC-DISC",
+    "4626": "Form 4626", "4720": "Form 4720", "5227": "Form 5227", "5471": "Form 5471", "8865": "Form 8865",
+    "3468": "Form 3468", "4136": "Form 4136", "1118": "Form 1118", "8288": "Form 8288",
+    "8805": "Form 8805", "706spc": "Schedule PC (Form 706)",
+    "1120fm3": "Schedule M-3 (Form 1120-F)", "1120sk2": "Schedule K-2 (Form 1120-S)",
+    "1120sk3": "Schedule K-3 (Form 1120-S)", "8865sk2": "Schedule K-2 (Form 8865)",
+    "8865sk3": "Schedule K-3 (Form 8865)",
 }
 TITLES.update(NICHE_TITLES)
 _LINE_PART = re.compile(r"(\d+)")

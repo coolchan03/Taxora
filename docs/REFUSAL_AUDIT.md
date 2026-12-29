@@ -23,12 +23,12 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names a form only | 685 | 0 | -685 |
 | - names no location | 1,235 | 7 | -1228 |
 | - message not readable (dynamic) | 10 | 1 | -9 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 7,331 | +7192 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 7,522 | +7383 |
 | Other custom `*Error` classes | 2,247 | 1,079 | -1168 |
 | Plain messages with a fix hint | 465 | 56 | -409 |
-| All refusal sites | 4,850 | 8,418 | +3568 |
+| All refusal sites | 4,850 | 8,609 | +3759 |
 
-Modules scanned: **791**. Modules with at least one refusal: **734**. Modules with plain refusals and no structured diagnostic yet: **1**. Modules that import `diagnostics`: **568**.
+Modules scanned: **797**. Modules with at least one refusal: **739**. Modules with plain refusals and no structured diagnostic yet: **1**. Modules that import `diagnostics`: **573**.
 
 ## Top modules by refusal sites (top 40)
 
@@ -38,6 +38,7 @@ Modules scanned: **791**. Modules with at least one refusal: **734**. Modules wi
 | `fixed_asset_ledger.py` | 90 | 90 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `hoa_passive_8810.py` | 88 | 88 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form4136.py` | 87 | 87 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `niche_calcs_intl.py` | 72 | 72 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_return.py` | 70 | 70 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_nm_fiduciary.py` | 64 | 64 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `data_import.py` | 63 | 0 | 0 | 0 | 0 | 0 | 63 | 1 |
@@ -49,6 +50,8 @@ Modules scanned: **791**. Modules with at least one refusal: **734**. Modules wi
 | `state_ks_fiduciary.py` | 51 | 51 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1120_chain.py` | 50 | 50 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1041_return.py` | 48 | 48 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `niche_calcs_exempt.py` | 47 | 47 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `niche_calcs_corp.py` | 46 | 46 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `storage.py` | 46 | 24 | 0 | 0 | 0 | 0 | 22 | 1 |
 | `workspace.py` | 46 | 46 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1120s_return.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -71,9 +74,6 @@ Modules scanned: **791**. Modules with at least one refusal: **734**. Modules wi
 | `state_al_business.py` | 32 | 32 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_ny_corporation.py` | 32 | 32 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1040nr_schedule_p.py` | 31 | 31 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `individual_payroll.py` | 31 | 31 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `practice_store.py` | 31 | 1 | 0 | 0 | 0 | 0 | 30 | 0 |
-| `hoa_3800.py` | 30 | 30 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 ## Modules with plain refusals and no structured diagnostic yet
 

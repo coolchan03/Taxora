@@ -62,6 +62,18 @@ class FormCalcTests(unittest.TestCase):
             except ValueError as exc:
                 self.assertTrue(str(exc), form)
 
+    def test_990ez_core_answers_reach_the_screen(self):
+        zero = "0"
+        part1 = {k: zero for k in ("1", "2", "3", "4", "5a", "5b", "6a", "6b", "6c", "7a", "7b", "8",
+                                   "10", "11", "12", "13", "14", "15", "16", "20")}
+        part1.update({"1": "1000", "3": "500"})
+        answers = {"part1": part1,
+                   "beginning": {"22": "0", "23": "0", "24": "0", "26": "0"},
+                   "end": {"22": "1500", "23": "0", "24": "0", "26": "0"}}
+        self.ws.calculate("990ez", answers, reviewed=True)
+        self.assertEqual(self.get("990ez", "9", 1), "1500.00")
+        self.assertEqual(self.get("990ez", "21", 1), "1500.00")
+
 
 if __name__ == "__main__":
     unittest.main()
