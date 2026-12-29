@@ -70,17 +70,24 @@ class ScreenInputTests(unittest.TestCase):
     def test_page_one_entry_lines_are_mapped_on_page_one(self):
         import json
         for form, lines in nc.ENTRY_LINES.items():
-            if form == "1041sd":
+            if form in ("1041sd", "706sr1"):
                 continue
             mapped = json.load(open(f"data/pdf_field_maps/{form}-2025.json"))["mapped"]
             for line in lines:
                 self.assertIn(f"p1:{line}", mapped, (form, line))
 
+    def test_r1_page_two_entry_lines_are_mapped_on_page_two(self):
+        import json
+        mapped = json.load(open("data/pdf_field_maps/706sr1-2025.json"))["mapped"]
+        for line in nc.ENTRY_LINES["706sr1"]:
+            self.assertIn(f"p2:{line}", mapped, line)
+
     def test_every_adapter_refuses_blank_and_non_mapping_answers(self):
         functions = {
             "706": nc.form706, "706gsd": nc.form706gsd, "706gsd1": nc.form706gsd1,
             "706gst": nc.form706gst, "706na": nc.form706na, "706sr": nc.form706sr,
-            "706sr1": nc.form706sr1, "709": nc.form709, "709na": nc.form709na,
+            "706sr1": nc.form706sr1, "706spc": nc.form706spc, "709": nc.form709,
+            "709na": nc.form709na,
             "1041qft": nc.form1041qft, "1041sd": nc.form1041sd,
             "1041sk1": nc.form1041sk1, "1041t": nc.form1041t,
         }
@@ -221,9 +228,47 @@ class JsonAnswerTests(unittest.TestCase):
 
 
 class Form706SR1AdapterTests(unittest.TestCase):
-    def test_refuses_because_r1_calc_is_not_built(self):
-        with self.assertRaisesRegex(ValueError, "not built"):
-            nc.form706sr1({"2": "100"}, {})
+    def test_screen_lines_and_items_answer(self):
+        result = nc.form706sr1({"3": "25000.00", "5": "0", "7": "100000.00"},
+                               {"items": ["1000000.00"]})
+        self.assertEqual((result["4"], result["6"], result["8"], result["9"]),
+                         (D("1025000.00"), D("1025000.00"), D("925000.00"), D("264285.71")))
+        values, _ = entry_values("706sr1", result, page=2)
+        self.assertEqual(values["706sr1:p2:9"], "264285.71")
+
+    def test_answers_override_blank_screen_lines_and_flags(self):
+        result = nc.form706sr1({}, {"items": ["1000.00"], "line7": "400.00",
+                                     "property_bears_tax": "no"})
+        self.assertEqual(result["9"], D("240.00"))
+        self.assertFalse(result["property_bears_tax"])
+
+    def test_missing_items_refuses(self):
+        with self.assertRaises(ValueError):
+            nc.form706sr1({"3": "100"}, {})
+        with self.assertRaises(ValueError):
+            nc.form706sr1({}, {"items": []})
+
+
+class Form706SPCAdapterTests(unittest.TestCase):
+    ANSWERS = {
+        "identity": {"decedent_name": "Synthetic Decedent", "decedent_ssn": "000-00-0000",
+                     "fiduciary_name": "Synthetic Fiduciary", "date_of_death": "2025-03-01",
+                     "number_of_claims": 1},
+        "claim_type": "protective", "amount_in_contest": "250000.00",
+        "claims": [{"schedule": "K", "schedule_line": "1", "item_number": "1",
+                    "identification": "Synthetic pending claim"}],
+    }
+
+    def test_protective_claim_record_from_answers(self):
+        result = nc.form706spc({}, self.ANSWERS)
+        self.assertFalse(result["tax_computed"])
+        self.assertEqual(result["claim_line"], "9a")
+        self.assertEqual(result["lines"], {"7": 1})
+        self.assertEqual(result["part1"]["number_of_claims"], 1)
+
+    def test_blank_answers_refuse(self):
+        with self.assertRaises(ValueError):
+            nc.form706spc({}, {"claim_type": "protective"})
 
 
 class Form709AdapterTests(unittest.TestCase):

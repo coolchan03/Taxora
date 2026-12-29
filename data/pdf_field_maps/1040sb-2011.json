@@ -1,0 +1,940 @@
+{
+  "form": "1040sb",
+  "inventory": [
+    {
+      "field": "form1[0].Page1[0].f1_01[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_02[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-03[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-04[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-05[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-06[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-07[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-08[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-09[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-10[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-11[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-12[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-13[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-14[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-15[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-16[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-17[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-18[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-19[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-20[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-21[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-22[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-23[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-24[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-25[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-26[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-27[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-28[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-29[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-30[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-31[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-32[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-33[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-34[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-35[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-36[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-37[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-38[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-39[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-40[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-41[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-42[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-43[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-44[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-45[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-46[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-47[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-48[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-49[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-50[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_51[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_52[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_53[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_54[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_55[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_56[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-57[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-58[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-59[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-60[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-61[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-62[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-63[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-64[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-65[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-66[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-67[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-68[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-69[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-70[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-71[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-72[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-73[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-74[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-75[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-76[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-77[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-78[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-79[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-80[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-81[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-82[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-83[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-84[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-85[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-86[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-87[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-88[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-89[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-90[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-91[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-92[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-93[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-94[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-95[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-99[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-100[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-101[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-96[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-97[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].p2-cb1[0]",
+      "page": 1,
+      "type": "/Btn"
+    },
+    {
+      "field": "form1[0].Page1[0].p2-cb1[0]",
+      "page": 1,
+      "type": "/Btn"
+    },
+    {
+      "field": "form1[0].Page1[0].p2-cb2[0]",
+      "page": 1,
+      "type": "/Btn"
+    },
+    {
+      "field": "form1[0].Page1[0].p2-cb2[0]",
+      "page": 1,
+      "type": "/Btn"
+    },
+    {
+      "field": "form1[0].Page1[0].f1-98[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].p2-cb3[0]",
+      "page": 1,
+      "type": "/Btn"
+    },
+    {
+      "field": "form1[0].Page1[0].p2-cb3[0]",
+      "page": 1,
+      "type": "/Btn"
+    }
+  ],
+  "mapped": {
+    "p1:2": "form1[0].Page1[0].f1-45[0]",
+    "p1:3": "form1[0].Page1[0].f1-47[0]",
+    "p1:4": "form1[0].Page1[0].f1-49[0]",
+    "p1:6": "form1[0].Page1[0].f1-96[0]"
+  },
+  "method": "scripts/build_prior_maps_2010_2017.py (PyMuPDF word geometry; adjacent printed line label left of one wide text field)",
+  "note": "2011 map built from the pinned 2011 IRS PDF; only printed amount/line fields are mapped. Check boxes, name/address and list rows are not mapped.",
+  "refused": [
+    {
+      "line": "p1:f1-03[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-04[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-05[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-06[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-07[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-08[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-09[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-100[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-101[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-10[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-11[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-12[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-13[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-14[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-15[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-16[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-17[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-18[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-20[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-21[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-22[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-23[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-24[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-25[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-26[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-27[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-28[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-29[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-30[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-31[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-32[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-33[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-34[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-35[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-36[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-37[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-38[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-39[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-40[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-41[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-42[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-43[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-44[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-46[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-48[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-50[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-57[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-58[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-59[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-60[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-61[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-62[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-63[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-64[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-65[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-66[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-67[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-68[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-69[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-70[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-71[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-72[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-74[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-75[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-76[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-77[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-78[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-79[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-80[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-81[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-82[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-83[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-84[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-85[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-86[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-87[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-88[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-89[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-90[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-91[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-92[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-93[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-94[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1-95[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-97[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1-98[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1-99[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1_01[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1_02[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1_51[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1_52[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1_53[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1_54[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1_55[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1_56[0]",
+      "reason": "field too narrow for a money line"
+    }
+  ],
+  "review": {
+    "note": "2011 PDF: printed line boxes mapped by PyMuPDF geometry; each mapped key drawn in its box and every rendered page inspected",
+    "pages": [
+      1
+    ],
+    "status": "visually_checked"
+  },
+  "sha256": "43162bf22029373dbd0b9ad0a43ecad59282a37936e0918cd103030ef89a94c4",
+  "source": "https://www.irs.gov/pub/irs-prior/f1040sb--2011.pdf",
+  "year": 2011
+}

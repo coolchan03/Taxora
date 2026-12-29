@@ -10,11 +10,14 @@ on the return until it is corrected, so a partial total never looks like a whole
 `taxora.fixed_asset_ledger` for Form 4562 line 17 and Form 4797 lines 6 and 13 when the reviewed facts are present.
 W-2 boxes 15-20 feed `Result.state_wages`: wage-link records in the taxora.wage_links shape, state-entry withholding
 fields for the selected state return key (row field `return`), per-state box 16-19 totals and a trace.  Schedule A line 5a
-stays manual because the state income tax vs general sales tax choice and the SALT limit are not grid facts.
+stays manual because the state income tax vs general sales tax choice and the SALT limit are not grid facts.  A state
+return key outside taxora.wage_links.DESTINATIONS and local withholding other than NYC/Yonkers for NY IT-201 are kept in
+the by-state totals, trace and `unsupported` list with a check note; they stay manual on the state screen.
 Rental and K-1 passive losses use taxora.form8582_allocation.allocate_8582 when the filing status (1040 screen), modified
 AGI (a row `magi` fact or 1040 line 11a), rental participation and prior-year unallowed amounts are present; the detail is
-in `Result.limitations["form8582"]`.  When those facts are missing, or a manual line 22 / allowed amount is entered, the
-existing reviewed allowed amount is required.  Form 8582 thresholds and phase-out come only from the pinned 2025 engine.
+in `Result.limitations["form8582"]`.  Partnership, S-corporation and estate/trust K-1s all use that path.  When those
+facts are missing, or a manual line 22 / allowed amount is entered, the existing reviewed allowed amount is required.
+Form 8582 thresholds and phase-out come only from the pinned 2025 engine.
 """
 from __future__ import annotations
 
@@ -403,18 +406,21 @@ K1S = Grid("k1s", "K-1 from an S corporation (Form 1120-S)", "S corporation K-1"
 K1T = Grid("k1t", "K-1 from an estate or trust (Form 1041)", "estate or trust K-1", (
     ("Estate or trust and beneficiary", (
         _f("payer", "B Estate's or trust's name", col=190), OWNER, _f("ein", "A Estate's or trust's employer identification number"),
-        _f("fiduciary", "C Fiduciary's name, address, city, state, and ZIP code"), _f("tin", "F Beneficiary's identifying number"), _TREAT)),
+        _f("fiduciary", "C Fiduciary's name, address, city, state, and ZIP code"), _f("tin", "F Beneficiary's identifying number"), _TREAT,
+        _money("allowed", "Loss allowed after the basis, at-risk and passive limits", to="Schedule E line 33 column (c) or (e)"),
+        _money("prior", "Prior-year unallowed passive loss", to="Form 8582 Part I"),
+        _money("magi", "Modified AGI for Form 8582 (optional; defaults to Form 1040 line 11a)", to="Form 8582 line 6"))),
     ("Part III, boxes 1 to 8", (
         _money("1", "1 Interest income", 90, to="Form 1040 line 2b"),
         _money("2a", "2a Ordinary dividends", 90, to="Form 1040 line 3b"), _money("2b", "2b Qualified dividends", 90, to="Form 1040 line 3a"),
-        _money("3", "3 Net short-term capital gain", 100, to="Schedule D line 5"),
-        _money("4a", "4a Net long-term capital gain", 100, to="Schedule D line 12"),
-        _money("4b", "4b 28% rate gain", to="Schedule D line 18 worksheet"),
+        _money("3", "3 Net short-term capital gain", 100, signed=True, to="Schedule D line 5"),
+        _money("4a", "4a Net long-term capital gain", 100, signed=True, to="Schedule D line 12"),
+        _money("4b", "4b 28% rate gain", signed=True, to="Schedule D line 18 worksheet"),
         _money("4c", "4c Unrecaptured section 1250 gain", to="Schedule D line 19 worksheet"),
         _money("5", "5 Other portfolio and nonbusiness income", 110, to="Schedule E line 33 column (f)"),
-        _money("6", "6 Ordinary business income", 100, to="Schedule E line 33"),
-        _money("7", "7 Net rental real estate income", 100, to="Schedule E line 33"),
-        _money("8", "8 Other rental income", 90, to="Schedule E line 33"))),
+        _money("6", "6 Ordinary business income", 100, signed=True, to="Schedule E line 33"),
+        _money("7", "7 Net rental real estate income", 100, signed=True, to="Schedule E line 33"),
+        _money("8", "8 Other rental income", 90, signed=True, to="Schedule E line 33"))),
     ("Boxes 9 to 14", (
         _coded("9", "9 Directly apportioned deductions", "Enter the allowed amount on Schedule E line 33."),
         _money("10", "10 Estate tax deduction", why="Enter it on Schedule A line 16."),
@@ -829,6 +835,8 @@ def _w2_state_wages(rows, notes):
     box 16-19 total and ``trace`` keeps the box 15 state ID and locality for the workpaper.
     """
     records, entries, by_state, trace = [], {}, {}, []
+    from taxora.wage_links import DESTINATIONS
+    unsupported = []
     for i, row in enumerate(rows):
         state_rows = row.get("states") or []
         if not state_rows:
@@ -847,16 +855,21 @@ def _w2_state_wages(rows, notes):
             state_id = str(s.get("state_id") or "").strip()
             locality = str(s.get("locality") or "").strip()
             dest = str(s.get("return") or "").strip()
+            supported_dest = dest in DESTINATIONS
             rec = {"box15": code, "box16": f"{wages:.2f}", "box17": f"{tax:.2f}"}
-            if dest:
+            if dest and supported_dest:
                 rec["return"] = dest
             if local_tax:
                 if dest == "NY IT-201" and locality.lower() in ("nyc", "yonkers"):
                     rec["local"] = {("NYC" if locality.lower() == "nyc" else "Yonkers"): f"{local_tax:.2f}"}
-                elif dest:
+                else:
+                    unsupported.append({"row": i + 1, "box15": code, "kind": "local",
+                                        "destination": dest or None, "locality": locality or None,
+                                        "amount": f"{local_tax:.2f}"})
                     notes.append(Note(i, "states",
-                        f"Local income tax of {local_tax:.2f} for {locality or 'the locality'} is kept in the state totals; "
-                        "only New York City and Yonkers local withholding can link to NY IT-201 automatically.", "check"))
+                        f"Local income tax of {local_tax:.2f} for {locality or 'the locality'} is not a supported local "
+                        "withholding destination (only New York City and Yonkers withholding links to NY IT-201). "
+                        "It is kept in the state totals and trace; enter box 19 on the state screen.", "check"))
             rec_states.append(rec)
             bucket = by_state.setdefault(code, {"state": code, "state_ids": [], "box16": Decimal(0), "box17": Decimal(0),
                                                 "box18": Decimal(0), "box19": Decimal(0)})
@@ -870,19 +883,22 @@ def _w2_state_wages(rows, notes):
                           "box16": f"{wages:.2f}", "box17": f"{tax:.2f}", "box18": f"{local_wages:.2f}",
                           "box19": f"{local_tax:.2f}", **({"locality": locality} if locality else {}),
                           **({"state_return": dest} if dest else {})})
-            if dest:
-                from taxora.wage_links import DESTINATIONS
-                field = DESTINATIONS.get(dest)
-                if field:
-                    target = entries.setdefault(dest, {})
-                    target[field] = target.get(field, Decimal(0)) + tax
-                    if rec.get("local") and dest == "NY IT-201":
-                        for place, text in rec["local"].items():
-                            key = place.lower() + "_withholding"
-                            target[key] = target.get(key, Decimal(0)) + Decimal(text)
-                else:
-                    notes.append(Note(i, "states",
-                        f"State return key {dest!r} is not a supported state withholding destination; enter box 17 on the state screen.", "check"))
+            if dest and not supported_dest:
+                unsupported.append({"row": i + 1, "box15": code, "kind": "state",
+                                    "destination": dest, "locality": locality or None,
+                                    "amount": f"{tax:.2f}"})
+                notes.append(Note(i, "states",
+                    f"State return key {dest!r} is not a supported state withholding destination "
+                    "(taxora.wage_links.DESTINATIONS). Box 17 is kept in the state totals and trace; "
+                    "select a supported return key or enter box 17 on the state screen.", "check"))
+            if dest and supported_dest:
+                field = DESTINATIONS[dest]
+                target = entries.setdefault(dest, {})
+                target[field] = target.get(field, Decimal(0)) + tax
+                if rec.get("local") and dest == "NY IT-201":
+                    for place, text in rec["local"].items():
+                        key = place.lower() + "_withholding"
+                        target[key] = target.get(key, Decimal(0)) + Decimal(text)
         if rec_states:
             records.append({"id": str(row.get("ein") or row.get("employer") or f"W-2 row {i + 1}"), "year": YEAR,
                             "box1": f"{_amt(row, '1'):.2f}", "box2": f"{_amt(row, '2'):.2f}",
@@ -890,7 +906,7 @@ def _w2_state_wages(rows, notes):
     fmt = lambda d: {k: (f"{v:.2f}" if isinstance(v, Decimal) else v) for k, v in d.items()}
     return {"records": records, "entries": {k: fmt(v) for k, v in entries.items()},
             "by_state": {k: {**fmt(v), "state_ids": list(v["state_ids"])} for k, v in by_state.items()},
-            "trace": trace}
+            "trace": trace, "unsupported": unsupported}
 
 
 w2_state_wages = _w2_state_wages
@@ -1090,6 +1106,7 @@ _PASSIVE_FORMS = {
     "rentals": "Schedule E line 22",
     "k1p": "Schedule E line 28(g)",
     "k1s": "Schedule E line 28(g)",
+    "k1t": "Schedule E line 33",
 }
 
 
@@ -1193,7 +1210,7 @@ def _passive_limits(shown, typed, notes):
                 continue
             losses.append(activity)
         activities.append(activity)
-    for key in ("k1p", "k1s"):
+    for key in ("k1p", "k1s", "k1t"):
         for i, row in enumerate(shown[key]):
             gain, loss = _k1_parts(key, row)
             if not (gain or loss) or row.get("treat") != "Passive":
@@ -1211,7 +1228,7 @@ def _passive_limits(shown, typed, notes):
     if not losses or manual:
         return limits, info
     status = _filing_status(typed)
-    magi = _passive_magi(typed, shown["rentals"] + shown["k1p"] + shown["k1s"])
+    magi = _passive_magi(typed, shown["rentals"] + shown["k1p"] + shown["k1s"] + shown["k1t"])
     if status is None or magi is None or any(c["kind"] is None for c in activities):
         return limits, info
     rows_for_engine = []
@@ -1382,9 +1399,12 @@ def _schedule_e(rentals, activity, typed, notes, extra, limits=None):
             sheets_[sheet_no - 1].update({(2, k): v for k, v in cells.items() if v})
     trusts = activity["k1t"]
     for n, e in enumerate(trusts):
+        col = 49 + 4 * (n % 2)
         cells = {f"w{45 + 2 * (n % 2)}": e["name"], f"w{46 + 2 * (n % 2)}": e["ein"]}
-        cells.update({f"w{50 + 4 * (n % 2)}": f"{e['h']:.2f}"} if e["h"] else {})
-        cells.update({f"w{52 + 4 * (n % 2)}": f"{e['k']:.2f}"} if e["k"] else {})
+        cells.update({f"w{col}": f"{-e['g']:.2f}"} if e["g"] else {})
+        cells.update({f"w{col + 1}": f"{e['h']:.2f}"} if e["h"] else {})
+        cells.update({f"w{col + 2}": f"{-e['i']:.2f}"} if e["i"] else {})
+        cells.update({f"w{col + 3}": f"{e['k']:.2f}"} if e["k"] else {})
         if n < 2:
             page.update(cells)
         else:
@@ -1398,13 +1418,16 @@ def _schedule_e(rentals, activity, typed, notes, extra, limits=None):
         part1=part1, farm_4835_line32=typed.get(("1040se", "40")) or "0.00",
         partnerships=[{"name": e["name"], "passive_loss_allowed": f"{-e['g']:.2f}", "passive_income": f"{e['h']:.2f}",
                        "nonpassive_loss": f"{-e['i']:.2f}", "nonpassive_income": f"{e['k']:.2f}"} for e in entities],
-        estates_trusts=[{"name": e["name"], "passive_income": f"{e['h']:.2f}", "other_income": f"{e['k']:.2f}"} for e in trusts])
+        estates_trusts=[{"name": e["name"], "passive_loss_allowed": f"{-e['g']:.2f}",
+                        "passive_income": f"{e['h']:.2f}", "nonpassive_loss": f"{-e['i']:.2f}",
+                        "other_income": f"{e['k']:.2f}"} for e in trusts])
     add = lambda rows, c: sum((e[c] for e in rows), Decimal(0))
     if entities:
         page.update({"w36": add(entities, "h"), "w39": add(entities, "k"), "w40": add(entities, "g"), "w42": add(entities, "i"),
                      "30": Decimal(total["line30"]), "31": -Decimal(total["line31"]), "32": Decimal(total["line32"])})
     if trusts:
-        page.update({"w58": add(trusts, "h"), "w60": add(trusts, "k"), "35": Decimal(total["line35"]), "37": Decimal(total["line37"])})
+        page.update({"w58": add(trusts, "h"), "w60": add(trusts, "k"), "35": Decimal(total["line35"]),
+                     "36": Decimal(total["line36"]), "37": Decimal(total["line37"])})
     owner = next((k for k in ("k1p", "k1s", "k1t") if activity[k]), "rentals")
     line41 = Decimal(total["line41"]) + (number(typed.get(("1040se", "39"))) or 0)
     # Boxes on page 2 repeat page 1's numbers, so they carry their page.

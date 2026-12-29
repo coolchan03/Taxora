@@ -32,15 +32,16 @@ No state return is filing-ready and no state rules have had a human second revie
 ## 2. Niche federal forms (tax year 2025)
 
 - Done 2026-12-29 (see `docs/plans/NICHE_FEDERAL_2025.md` and `PROGRESS.md`): 93 niche screens / 187 maps; Calculate adapters for 125 forms (all previously uncoupled niche screens plus 990-EZ core); whole-return helpers for 4626/1118 into Form 1120 and 8804 into 8805 statements; maps for 1120-F/L/PC/REIT/RIC/FSC/IC-DISC, 4626, 4720, 5227, 5471, 8865, 3468, 4136, 1118, 8288, 8805, Schedule PC (706), 1120-F M-3 and 1120-S/8865 K-2/K-3; all pages of 1065 K-2/K-3 mapped (Part IV keys kept).
-- Still open: calculations for 706sr1, Schedule PC (706), 1120-F M-3, 1120-S K-2/K-3, 8865 K-2/K-3 and the unbuilt 1065 K-2/K-3 parts; Schedule M-3 (Form 1065) has no pinned 2025 PDF (only Rev. December 2026 served); 1120-L/PC M-3 forms absent; 8985, 8986 and 990 Schedule R have no fillable official PDF and only labeled text review copies (`taxora/review_copy_pdf.py`); 4136/8805/8082/8282/8892/706spc maps are positional-only.
-- Record only, nothing computed: 56, 2848, 8821, 8822, 8822-B, 8233, 8833, 8288-A, 8979, 706-CE, 706spc.
-- Blocked: 8813 (only Rev. December 2026 served). Deferred by owner: 706 Schedule P, 8980.
+- Done 2026-12-29 (second niche pass; see `PROGRESS.md`): Schedule R-1 (Form 706) engine and adapter; Schedule PC (Form 706) claim-record validator and adapter (no tax computed); Schedule M-3 (Form 1120-F) engine and adapter; Schedules K-2/K-3 (Form 1120-S and Form 8865) engines and adapters; remaining Form 1065 K-2/K-3 parts (VII PFIC, VIII 960, IX BEAT, X, XI 871(m), XII, K-3 XIII) and adapters. `CALCS` now has 138 entries.
+- Still open: 1120-F M-3 pages 2-4 are positional `wN` map fields (Part II/III rows stay in the result); K-2/K-3 section 951/951A/960, Form 8991/8993 and PFIC computations behind the new parts stay reviewed inputs; 1065 K-2/K-3 printed pages beyond Part IV are not built because the remaining maps are positional-only; Schedule R-1's 40% tax-exclusive reading needs reviewer confirmation. Schedule M-3 (Form 1065) has no pinned 2025 PDF (only Rev. December 2026 served); 1120-L/PC M-3 forms absent; 8985, 8986 and 990 Schedule R have no fillable official PDF and only labeled text review copies (`taxora/review_copy_pdf.py`); 4136/8805/8082/8282/8892 maps, and 706spc (positional only, record validator), remain positional-only.
+- Record only, nothing computed: 56, 2848, 8821, 8822, 8822-B, 8233, 8833, 8288-A, 8979, 706-CE.
+- Blocked: 8813 (only Rev. December 2026 served); the pinned `i8986.pdf` hash is no longer served (manifest verifier now reports only `missing: i8986.pdf`; pin unchanged). Deferred by owner: 706 Schedule P, 8980.
 - Per-form list: `docs/NICHE_FORMS_INVENTORY.md` (2026-12-29 update block supersedes stale rows).
 
 ## 3. Federal 2025
 
 - Completion checklist: 46 done, 64 partial, 1 to do, 4 screen/print items left for later (2026-12-29).
-- Calculate is wired for 129 form screens (`taxora/form_calcs.py`), including Schedule 1-A, H, J, R, N (1120), 1040-X, 1120-X,
+- Calculate is wired for 138 forms (`taxora/form_calcs.py`, including the nine added 2026-12-29: `706sr1`, `706spc`, `1120fm3`, `1120sk2`, `1120sk3`, `8865sk2`, `8865sk3`, `1065sk2`, `1065sk3`), including Schedule 1-A, H, J, R, N (1120), 1040-X, 1120-X,
   5329, 6781, 8859, 8995-A Schedules A and D, 8825 Schedule A, 1120-S Schedule D, 1040-SR, 8889, 8993, 7203, 8611, 4137, 4868,
   8919, 8959, 2441, Schedule EIC, Form 1040-V, Form 1045 and Form 1139; Form 1040-ES also has a Calculate button. No supporting
   2025 screen in this list is collect-and-print only. Schedule EIC Calculate sets the lines 4a/4b check boxes; the EIC amount
@@ -61,14 +62,19 @@ No state return is filing-ready and no state rules have had a human second revie
   participation and prior unallowed losses are present; missing facts still leave a check note and refuse to route the loss.
   The fixed-asset ledger covers listed-property annual limits, the section 179 Part I/business-income limit, ADS straight-line
   recovery, mid-month real property (27.5/39/30/40 years), section 280F(b)(2) listed-property recapture, section 179 recapture
-  and partial-use disposals with a Form 4797 Part IV column (a)/(b) row. Open: state schedules; listed-property disposals;
-  section 179 recapture on disposed property; K-1 estate/trust losses and unsupported state/local destinations.
+  (including disposed property through Form 4797 Part III section 1245 with `disposition.section_179_recapture`) and partial-use
+  disposals with a Form 4797 Part IV column (a)/(b) row. Estate/trust K-1 (Form 1041) losses use the Form 8582 limit path or
+  manual allowed entry and flow to Schedule E Part III. Unsupported state/local withholding destinations stay manual and are
+  surfaced in `state_wages["unsupported"]` with a check note. Open: state schedules (no pinned state depreciation rules);
+  listed-property disposals (refused with guidance naming Publication 463, not in the pinned set); local withholding other than
+  NYC/Yonkers for NY IT-201.
 - Forms 8867, 5472, 8858, 8938 use the pinned 2026 copies, by your direction, until 2025 revisions exist. `print_set` verifies
   the 2026 hash, forces the unverified warning cover and records unverified manifest flags; only geometry-only positional maps
   exist, with no verified 2025 screens or verified-2025 source claim.
 - Historical rule years: audited by `scripts/check_historical_rule_years.py` and `docs/HISTORICAL_RULE_YEARS.md`
   (0 verified, 7 partial for 2018-2024, 8 missing for 2010-2017, 0 blocked as whole years; 2020 unemployment exclusion is a
-  blocked component). No year is filing-ready; 2010-2017 still need official pins and engines.
+  blocked component). 2010-2017 now have 57 pinned official core PDFs, 32 visually checked maps and review-copy printing, but no
+  year rule data or engine. No year is filing-ready.
 
 ## 4. Federal 2026
 
@@ -98,6 +104,10 @@ No state return is filing-ready and no state rules have had a human second revie
   and 5), with pinned, visually checked maps and per-year print ties. Still open: screens, Schedule D Tax
   Worksheet, EIC and credits, Forms 8615, 6251, 8960, 8995, Schedule 1 worksheets, and all business, niche and
   state returns. 2020 unemployment is refused until the official exclusion is confirmed.
+- **2010-2017:** done 2026-12-29: 57 official PDFs pinned in `data/irs-2010-2017-pdf-sha256.json`; 32 visually checked
+  maps for Form 1040, Schedules B, C and SE each year; review-copy printer `taxora/prior_years/printing_2010_2017.py`
+  with printed-line ties. `i1040sb` 2010-2016 was not published. Still open: year rule tables, a calculation engine,
+  screens, the other schedules, credits, and business/niche/state returns. The audit keeps 2010-2017 `missing` with pins.
 
 ## 6. Web and Android
 

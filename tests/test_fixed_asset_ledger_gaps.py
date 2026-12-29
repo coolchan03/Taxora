@@ -77,7 +77,23 @@ class Section179Recapture(unittest.TestCase):
             calculate_asset(pub946_asset(original_business_use_percent=50))
 
     def test_disposal_and_listed_property_use_other_recapture_rules(self):
-        with self.assertRaisesRegex(ValueError, "Part III, not Part IV"):
+        # Publication 946 (2025) chapter 2: on a sale, exchange or disposition the section
+        # 179 deduction is recaptured under section 1245 in Part III, not Part IV.  With a
+        # full-business-use disposal the prior section 179 is in line 22 depreciation allowed.
+        sold = pub946_asset(business_use_percent=100, disposed="2025-05-15", proceeds="7000.00",
+                            expense_of_sale="0.00", recapture_section="1245", reviewed=True)
+        made = calculate_asset(sold)
+        d = made["disposition"]
+        self.assertEqual((d["depreciation_allowed"], d["gain_or_loss"], d["ordinary_recapture"]),
+                         ("9259.25", "6259.25", "6259.25"))
+        self.assertEqual(d["section_179_recapture"], {
+            "column": "part_iii_section_1245", "prior_section_179": "5000.00",
+            "depreciation_allowed": "9259.25", "ordinary_recapture": "6259.25",
+            "recaptured_from_section_179": "5000.00"})
+        ledger = build_ledger([sold])
+        self.assertEqual(ledger["form_4797"], {"line_6": "0.00", "line_13": "6259.25"})
+        self.assertEqual(ledger["form_4797_part_iv"], [])
+        with self.assertRaisesRegex(ValueError, "same business-use percentage"):
             calculate_asset(pub946_asset(disposed="2025-05-15", proceeds="1000.00",
                                          recapture_section="1245", reviewed=True))
         with self.assertRaisesRegex(ValueError, "section 280F\\(b\\)\\(2\\)"):

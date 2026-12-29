@@ -21,15 +21,15 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual([row["year"] for row in self.records], list(range(2010, 2025)))
         self.assertEqual(audit.check_inventory(self.records), [])
 
-    def test_2010_to_2017_are_missing(self):
+    def test_2010_to_2017_are_missing_with_pinned_sources_only(self):
         for year in range(2010, 2018):
             row = self.by_year[year]
             self.assertEqual(row["status"], "missing", year)
-            self.assertFalse(row["official_pins_ok"], year)
+            self.assertTrue(row["official_pins_ok"], year)
             self.assertFalse(row["rule_data_ok"], year)
             self.assertFalse(row["engine_ok"], year)
-            self.assertEqual(row["pins"]["pinned_count"], 0)
-            self.assertIn("No official 2010-2017", row["gaps"][0])
+            self.assertEqual(row["pins"]["pinned_count"], 8 if year == 2017 else 7, year)
+            self.assertIn("Official 2010-2017", row["gaps"][0])
 
     def test_2018_to_2024_are_partial_with_pinned_sources_rules_and_engine(self):
         for year in range(2018, 2025):
@@ -57,7 +57,7 @@ class InventoryTests(unittest.TestCase):
         self.assertTrue(any("unemployment" in note for note in row["blocked_components"]))
 
     def test_pins_are_official_irs_urls_and_sha256(self):
-        for manifest in (audit.MANIFEST_2018_2023, audit.MANIFEST_2024):
+        for manifest in (audit.MANIFEST_2010_2017, audit.MANIFEST_2018_2023, audit.MANIFEST_2024):
             data = json.loads((ROOT / manifest).read_text(encoding="utf-8"))
             for record in data["files"]:
                 self.assertTrue(record["url"].startswith("https://www.irs.gov/"), record["file"])

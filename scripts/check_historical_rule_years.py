@@ -12,7 +12,8 @@ when all three of these hold from official IRS sources pinned in this repository
 
 No year is filing-ready.  Years 2018-2024 are reported as "partial" because only
 part of the individual (and, for 2024, business) return is built.  Years 2010-2017
-have no pinned official sources, rule data or engine and are reported as "missing".
+now have pinned official core forms/instructions and review-copy printing, but no
+year rule data or calculation engine, and are reported as "missing".
 
 Usage:
     python scripts/check_historical_rule_years.py
@@ -37,6 +38,13 @@ YEARS = tuple(range(2010, 2025))
 STATUSES = ("verified", "partial", "missing", "blocked")
 MANIFEST_2018_2023 = "data/irs-2018-2023-pdf-sha256.json"
 MANIFEST_2024 = "data/irs-2024-pdf-sha256.json"
+MANIFEST_2010_2017 = "data/irs-2010-2017-pdf-sha256.json"
+
+CORE_2010_2017 = (
+    "f1040--{y}.pdf", "i1040gi--{y}.pdf",
+    "f1040sb--{y}.pdf", "f1040sc--{y}.pdf", "i1040sc--{y}.pdf",
+    "f1040sse--{y}.pdf", "i1040sse--{y}.pdf",
+)
 
 CORE_2018_2023 = (
     "f1040--{y}.pdf", "i1040gi--{y}.pdf",
@@ -95,16 +103,19 @@ _GAP_2024 = (
 # dynamically below, so the table cannot silently drift from what is pinned.
 YEAR_SPECS = {}
 for _year in range(2010, 2018):
+    _req = tuple(f.format(y=_year) for f in CORE_2010_2017)
+    _opt = (f"i1040sb--{_year}.pdf",) if _year < 2017 else ()
     YEAR_SPECS[_year] = {
         "status": "missing",
-        "manifest": None,
-        "required_pins": (),
-        "optional_pins": (),
+        "manifest": MANIFEST_2010_2017,
+        "required_pins": _req,
+        "optional_pins": _opt,
         "gaps": (
-            "No official 2010-2017 forms, instructions or rule tables are pinned in "
-            "data/irs-*-pdf-sha256.json, and no year-specific calculation engine exists.",
-            "Blocked: pin official irs.gov forms/instructions and transcribe that year's "
-            "own rules before building. Do not infer values from adjacent years.",
+            "Official 2010-2017 core Form 1040, Schedules B, C and SE and instructions are pinned "
+            "in data/irs-2010-2017-pdf-sha256.json with review-copy printing, but no year rule "
+            "data and no year-specific calculation engine exist.",
+            "Blocked: transcribe that year's own rules and build an engine before any tax "
+            "computation. Do not infer values from adjacent years.",
         ),
     }
 
@@ -471,7 +482,7 @@ def format_table(records):
     counts = _summary(records)
     lines.append("")
     lines.append("Summary: " + ", ".join(f"{counts[status]} {status}" for status in STATUSES) + ".")
-    lines.append("No year is filing-ready. 2018-2024 are partial; 2010-2017 are missing.")
+    lines.append("No year is filing-ready. 2018-2024 are partial; 2010-2017 have pins and print copies but no rule data or engine.")
     return "\n".join(lines)
 
 

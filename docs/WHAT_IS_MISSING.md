@@ -14,7 +14,7 @@ Detail and IDs live in `KNOWN_ISSUES.md`; this is the map.
 | Forms 8867, 5472, 8858, 8938 | not verified: built from 2026 revision copies at the owner's direction | IRS 2025 revisions |
 | Code signing (Windows warns on the exe) | needs you: certificate | a signing certificate or service |
 | Captions typed from the printed form (`data/pdf_captions/*.overrides.json`, 6,250 captions including the 277 Form 4562 fields named by the audit) | built, not checked by a second person; sign-off sheet at `docs/CAPTION_REVIEW.md` | a read-through against the forms |
-| Spreadsheet entry limits: rental/K-1 passive losses use `form8582_allocation` only when filing status, modified AGI, participation and prior unallowed losses are present (otherwise the allowed amount is typed); the 2025 fixed-asset ledger covers GDS/ADS, mid-month property, listed-property limits, section 179 Part I, section 179 recapture and partial-use disposals, but not state schedules, listed-property disposals or section 179 recapture on disposed property; W-2 boxes 12 and 15-20, excess Social Security and prior depreciation are wired; stock sales wait until every row is marked reviewed | partly built | the remaining matching engine rules |
+| Spreadsheet entry limits: rental/K-1 passive losses use `form8582_allocation` only when filing status, modified AGI, participation and prior unallowed losses are present (otherwise the allowed amount is typed); the 2025 fixed-asset ledger covers GDS/ADS, mid-month property, listed-property limits, section 179 Part I, section 179 recapture (including disposed property through Form 4797 Part III) and partial-use disposals, but not state schedules or listed-property disposals; estate/trust K-1 (1041) losses now use the Form 8582 path or manual allowed entry; unsupported state/local withholding destinations stay manual and are listed in `state_wages["unsupported"]`; W-2 boxes 12 and 15-20, excess Social Security and prior depreciation are wired; stock sales wait until every row is marked reviewed | partly built | pinned state depreciation rules and Publication 463 for listed-property disposals |
 | Entry captions taken from the IRS PDF descriptions can carry an earlier year's wording | not verified: only cited line numbers and dollar amounts are checked against the page | a person reads the screens against the forms |
 | Form 6765 Section G: amended, controlled-group and ASC 730 entries, attachment sheet past 15 rows (the entry screen and printing of rows 1-15 are built; December 2025 instructions) | not built | build, plus your confirmation of the instructions revision |
 | Form 1040 amounts copied to supporting forms | not built: Form 1040-SR, Schedule EIC and Form 1040-V Calculate use their own screen entries and reviewed answers rather than copying Form 1040 lines | a reviewed cross-screen copy path |
@@ -22,6 +22,8 @@ Detail and IDs live in `KNOWN_ISSUES.md`; this is the map.
 | Print maps for Forms 1065-X, 1045, 1139, 4136, 8810, 1118 | built for 1045/1139 and the niche pass maps; remaining positional-only maps are listed in section 2 and `docs/NICHE_FORMS_INVENTORY.md` | a look at each remaining positional page, then semantic keys where needed |
 
 ## 2. Niche 2025 forms
+
+**Update 2026-12-29:** Schedule R-1 (Form 706), Schedule M-3 (Form 1120-F), Schedules K-2/K-3 (Form 1120-S and Form 8865) and the remaining Form 1065 K-2/K-3 parts now have calculation engines and Calculate adapters; Schedule PC (Form 706) has a reviewed claim-record validator (no tax computed). `CALCS` has 138 entries. Still not built: printed 1065 K-2/K-3 pages beyond Part IV (positional-only maps), 1120-L/PC M-3 (forms absent from the manifest), 1065 Schedule M-3 (no pinned 2025 PDF), fillable official PDFs for 8985/8986/990 Schedule R (review copies only), 8813 (blocked), 706 Schedule P and 8980 (deferred by owner). See `KNOWN_ISSUES.md` and `docs/WHAT_IS_LEFT.md` section 2 for the full current list.
 
 Most now calculate from typed, reviewed entries. They are **not** filing-ready returns.
 
@@ -67,6 +69,8 @@ Built: Schedules 1, 2, 3, A, B, C, D, E Part I, F, SE; Forms 8889, 8995-A, 7206,
 ## 5. Tax years 2018-2023
 
 Built: Form 1040 line chain, Schedules 1-3 (1-5 for 2018), B, C, SE, standard deduction, tax table and worksheets (`taxora/prior_years/`); pinned and visually checked core print maps and review-copy printing for 2018-2020 and 2021-2023 (Form 1040, Schedules 1-3, B, C, SE; 2018 also Schedules 4 and 5).
+
+**2010-2017 (added 2026-12-29):** 57 official IRS PDFs pinned in `data/irs-2010-2017-pdf-sha256.json`; 32 visually checked maps for Form 1040, Schedules B, C and SE each year and a review-copy printer (`taxora/prior_years/printing_2010_2017.py`). Not built: year rule tables, a calculation engine, screens, the other schedules, credits, and business/niche/state returns. `i1040sb` 2010-2016 was not published on irs.gov.
 
 Not built: screens, Schedule D Tax Worksheet, EIC and credits, Forms 8615, 6251, 8960, 8995, Schedule 1 worksheets, 2020 self-employment tax deferral, and every business, niche and state return.
 2020 unemployment income stops with a refusal until the later-enacted exclusion is confirmed. Transcribed values have had no second review.

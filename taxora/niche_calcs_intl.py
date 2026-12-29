@@ -795,6 +795,70 @@ def form1120f(entries, answers):
     return {**result, "lines": result["page1"]}
 
 
+_1120FM3_SCREEN_LINES = ("4", "5a", "5b", "5c", "5d", "6", "7a", "7b", "8", "9")
+_1120FM3_ANSWER_KEYS = ("part1", "part2", "part3", "line10", "form1120f_line29")
+
+
+def form1120fm3(entries, answers):
+    """Schedule M-3 (Form 1120-F) reconciliation totals.
+
+    Page 1 screen lines 4, 5a-5d, 6, 7a, 7b, 8 and 9 are read from entries.
+    Line 10 is read from answers['line10'], answers['part1']['10'] or the page
+    1 screen field w6; line 11 (screen field w7) is computed.  answers['part2']
+    and answers['part3'] are JSON objects of printed row numbers to {a,b,c,d,e}
+    columns (see taxora.form1120f_m3).  answers['part1'] may also hold Part I
+    lines.  Optional answers['form1120f_line29'] checks the printed line 28
+    column (e) tie.  Page 2-4 rows stay in the returned object because their
+    field map is positional (wN); only page 1 amount lines print back.
+    """
+    from taxora.form1120f_m3 import reconcile
+
+    form = "Schedule M-3 (Form 1120-F)"
+    entries = entries or {}
+    answers = answers or {}
+    if not isinstance(entries, dict) or not isinstance(answers, dict):
+        raise refuse(form, "Calculate", f"{form} inputs are invalid.", "Re-enter the form.")
+    extra = sorted(set(answers) - set(_1120FM3_ANSWER_KEYS))
+    if extra:
+        raise refuse(form, "Calculate",
+                     "Unknown Calculate answer(s): " + ", ".join(extra) + ".",
+                     "Remove the unknown answer keys or correct their names.")
+    part1 = {}
+    for line in _1120FM3_SCREEN_LINES:
+        value = entries.get(line)
+        if value is not None and str(value).strip() != "":
+            part1[line] = str(value).strip()
+    if answers.get("part1") is not None:
+        for line, value in _mapping(answers["part1"], f"{form} part1").items():
+            key = str(line)
+            if key in part1 and str(part1[key]).strip() != str(value).strip():
+                raise refuse(form, f"Part I line {key}",
+                             f"Part I line {key} is entered both on the screen and in answers['part1'] with different amounts.",
+                             "Enter the line once, or make both amounts equal.")
+            part1[key] = value
+    line10 = []
+    if part1.get("10") not in (None, ""):
+        line10.append(str(part1["10"]).strip())
+    if answers.get("line10") not in (None, ""):
+        line10.append(str(answers["line10"]).strip())
+    for field in ("w6", "10"):
+        value = entries.get(field)
+        if value is not None and str(value).strip() != "":
+            line10.append(str(value).strip())
+    if len(set(line10)) > 1:
+        raise refuse(form, "Part I line 10",
+                     "Part I line 10 is given more than once with different amounts.",
+                     "Enter line 10 once, or make the screen field, line10 and part1['10'] equal.")
+    if line10:
+        part1["10"] = line10[0]
+    part2 = _mapping(answers["part2"], f"{form} part2") if answers.get("part2") is not None else None
+    part3 = _mapping(answers["part3"], f"{form} part3") if answers.get("part3") is not None else None
+    return reconcile(
+        part1=part1, part2=part2, part3=part3, reviewed=True,
+        form1120f_line29=answers.get("form1120f_line29"),
+    )
+
+
 _1120FSC_KEYS = ("column_a", "column_b", "c_corporation_share", "nonforeign", "payments",
                  "total_tax", "small_fsc", "nontaxable_b", "nol", "dividends_deduction")
 _1120FSC_REQUIRED = ("column_a", "column_b", "c_corporation_share", "nonforeign", "payments",

@@ -14,14 +14,14 @@ full-return bar, so the honest statuses are **partial** (2018-2024) and **missin
 
 | Year | Status | Official pins | Rule data and engine | Coverage and gaps |
 |---|---|---|---|---|
-| 2010 | missing | none | none | No official forms, instructions or rule tables pinned; no engine. Do not infer from other years. |
-| 2011 | missing | none | none | Same as 2010. |
-| 2012 | missing | none | none | Same as 2010. |
-| 2013 | missing | none | none | Same as 2010. |
-| 2014 | missing | none | none | Same as 2010. |
-| 2015 | missing | none | none | Same as 2010. |
-| 2016 | missing | none | none | Same as 2010. |
-| 2017 | missing | none | none | Same as 2010. |
+| 2010 | missing | 7 IRS PDFs in `data/irs-2010-2017-pdf-sha256.json` | none (review-copy printing only) | Core Form 1040, Schedules B, C and SE and instructions pinned; 32 visually checked maps (4 per year) and review-copy printing (`printing_2010_2017.py`). No rule table or calculation engine. `i1040sb` 2010-2016 was not published (404). |
+| 2011 | missing | 7 IRS PDFs in the same manifest | none (review-copy printing only) | Same as 2010. |
+| 2012 | missing | 7 IRS PDFs in the same manifest | none (review-copy printing only) | Same as 2010. |
+| 2013 | missing | 7 IRS PDFs in the same manifest | none (review-copy printing only) | Same as 2010; the 2013 Form 1040 PDF begins with a one-page IRS notice, so its map uses pages 2-3. |
+| 2014 | missing | 7 IRS PDFs in the same manifest | none (review-copy printing only) | Same as 2010. |
+| 2015 | missing | 7 IRS PDFs in the same manifest | none (review-copy printing only) | Same as 2010. |
+| 2016 | missing | 7 IRS PDFs in the same manifest | none (review-copy printing only) | Same as 2010. |
+| 2017 | missing | 8 IRS PDFs in the same manifest | none (review-copy printing only) | Same as 2010, plus `i1040sb--2017.pdf`. |
 | 2018 | partial | 13 IRS PDFs in `data/irs-2018-2023-pdf-sha256.json` | `taxora/prior_years/y2018.py`, `table_2018.py`, `engine.py`, `printing_2018_2020.py`; hand-checked tests | Form 1040 core and Schedules 1-5, B, C, SE, standard deduction, tax table, QDCGT and tax computation; pinned visually checked core maps and review-copy printing (Form 1040, Schedules 1-5, B, C, SE). No screens, Schedule D Tax Worksheet, EIC, credits (8812/8863/2441 etc.), 8615/6251/8960/8995, business/niche/state returns. Transcribed once; no second review. |
 | 2019 | partial | 11 IRS PDFs in the same manifest | `y2019.py`, `table_2019.py`, `engine.py`, `printing_2018_2020.py`; tests | Form 1040 core and Schedules 1-3, B, C, SE, deduction and tax; pinned visually checked core maps and review-copy printing. Same missing areas as 2018. |
 | 2020 | partial | 11 IRS PDFs in the same manifest | `y2020.py`, `table_2020.py`, `engine.py`, `printing_2018_2020.py`; tests | Same core and core printing as 2019. **Blocked component:** 2020 unemployment compensation is refused until the later-enacted exclusion is confirmed by the reviewer. |
@@ -50,9 +50,12 @@ full-return bar, so the honest statuses are **partial** (2018-2024) and **missin
   `544ba41c7ba64f77da521e0d174a7b7394dc72b5c7c73d10adb19952d5aaae57`).
   The 2024 rule table and pinned-PDF hashes are in `taxora/year_rules.py`
   (`SOURCES[2024]`, `RULES[2024]`).
-- **2010-2017:** no files for these years are pinned in any `data/irs*-pdf-sha256.json`.
-  The only older revision in the manifests is unrelated to a tax-year rule set
-  (`f8826--2017-09.pdf` in the 2025 set).
+- **2010-2017:** `data/irs-2010-2017-pdf-sha256.json` pins 57 official IRS PDFs
+  downloaded from `https://www.irs.gov/pub/irs-prior/` and checked against each year's
+  first-page header: Form 1040, Schedules B, C and SE, and their instructions for every
+  year, plus `i1040sb--2017.pdf` (not published for 2010-2016). All 32 maps (4 per year)
+  are marked `visually_checked`; the printer is `taxora/prior_years/printing_2010_2017.py`.
+  No 2010-2017 rule table or calculation engine exists.
 
 ## Check behaviour
 
@@ -65,14 +68,15 @@ filing-ready. The current output is:
 
 ```
 Summary: 0 verified, 7 partial, 8 missing, 0 blocked.
-No year is filing-ready. 2018-2024 are partial; 2010-2017 are missing.
+No year is filing-ready. 2018-2024 are partial; 2010-2017 have pins and print copies but no rule data or engine.
 CHECK OK: official pins, rule data, engines and status labels are consistent.
 ```
 
 ## What remains
 
-- **2010-2017:** blocked on pinning official forms, instructions and rule tables from
-  `irs.gov` for each year, then transcribing year-specific values and building an engine.
+- **2010-2017:** core official forms and instructions are pinned and review-copy printing
+  exists, but year rule tables and a calculation engine are still not built; transcribe
+  each year's own rules before computing. `i1040sb` 2010-2016 is not published.
 - **2018-2023:** core Form 1040/Schedules 1-3/B/C/SE official-form review printing is now
   built (2018 also Schedules 4 and 5); add screens, Schedule D Tax Worksheet and
   Schedule D return path, EIC and credits, Forms 8615, 6251, 8960 and 8995, Schedule 1

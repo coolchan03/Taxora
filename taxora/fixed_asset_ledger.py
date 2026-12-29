@@ -35,14 +35,18 @@ recovery years) is computed with `taxora.form4562_listed_property.section_a` and
 `section_a_later`.  The asset gets an optional reviewed `listed_property` mapping with the
 facts those modules need.  Listed-property annual limits are built for 2025 only; the 2026
 provisional path refuses listed-property facts because the module's limits are keyed to the
-placed-in-service year.  Listed-property disposals are refused here.  A later-year listed
+placed-in-service year.  Listed-property disposals stay refused here.  The 2025 Instructions for Form 4797 Part IV
+send listed-property recapture on a business-use drop to column (b) and refer to Publication
+463 for the disposition-year and recapture rules.  Publication 463 is not pinned in the
+local reference set, so no disposition-year listed-property limit or recapture amount is
+figured here; complete Form 4562 Part V and Form 4797 Part III by hand.  A later-year listed
 property whose reviewed prior method is MACRS and whose qualified business use fell to 50%
-or less triggers section 280F(b)(2) recapture (Publication 946 chapter 5; 2025 Instructions
-for Form 4797 Part IV column (b)): the reviewed `ads_recovery_years` gives the ADS
-straight-line depreciation that would have been allowable before this year, the excess is
-reported in `listed_property_recapture` and `form_4797_part_iv` (lines 33-35), and the
-current-year deduction is recomputed under ADS.  The recapture is other income, not Form
-4797 line 6 or line 13.
+or less (and that is not disposed of) triggers section 280F(b)(2) recapture (Publication 946
+chapter 5; 2025 Instructions for Form 4797 Part IV column (b)): the reviewed
+`ads_recovery_years` gives the ADS straight-line depreciation that would have been allowable
+before this year, the excess is reported in `listed_property_recapture` and
+`form_4797_part_iv` (lines 33-35), and the current-year deduction is recomputed under ADS.
+The recapture is other income, not Form 4797 line 6 or line 13.
 
 ADS: give a personal-property asset `method: "ADS"` and a reviewed `ads_recovery_years`
 from Publication 946 Tables A-8 to A-12 (for example 5 or 12).  The ledger uses the
@@ -68,10 +72,16 @@ falls to 50% or less business use in the current year, Form 4797 Part IV column 
 have been allowable on that amount from the placed-in-service year through the current
 year (the current year multiplied by the current business-use percentage); line 35 is
 the excess and is reported as other income. The asset's basis is increased by the
-recapture amount. A disposal uses the normal section 1245/1250 recapture instead. The
-reviewer gives `prior_section_179`, optional `prior_special_allowance`, and
-`original_business_use_percent` (default 100); `prior_depreciation` must include the
-prior section 179 deduction.
+recapture amount. A disposal uses the normal section 1245/1250 recapture instead: the
+prior section 179 deduction stays in line 22 depreciation allowed and is recaptured in
+Part III, so it must be included in `prior_depreciation` (Publication 946 chapter 2 says
+not to use the Part IV section 179 recapture rule on a sale, exchange or other
+disposition). For a disposed asset the ledger accepts `prior_section_179` when
+`prior_depreciation` includes it, requires the same business-use percentage in the
+placed-in-service year and the disposal year, and reports the section 179 part of the
+Part III ordinary recapture in `disposition.section_179_recapture`. The reviewer gives
+`prior_section_179`, optional `prior_special_allowance`, and
+`original_business_use_percent` (default 100).
 
 Partial-use disposals (Publication 544, Property Used Partly for Business or Rental):
 the business part is reported on Form 4797 and the personal part is not reported here.
@@ -81,7 +91,10 @@ reviewer may give explicit `business_proceeds` and `business_expense_of_sale` fr
 property's fair-market-value allocation instead. A business loss is figured but is not
 routed to Form 4797 lines 6 or 13.
 
-Not built and refused or left to the reviewer: other tax years and state schedules.
+Not built and refused or left to the reviewer: other tax years and state schedules.  No
+state depreciation add-back rule is pinned in the local reference set, so the ledger does
+not make a state schedule; the reviewer prepares the state adjustment from the pinned
+state form and instructions.
 """
 from __future__ import annotations
 
@@ -579,19 +592,19 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
             raise refuse("Form 4797", "Part IV column (a)",
                          "Section 179 recapture applies only to property placed in service in a prior year.",
                          "For property placed in service this year, enter the election as section_179 instead.")
-        if disposed is not None:
-            raise refuse("Form 4797", "Part IV column (a)",
-                         "A disposed section 179 asset uses section 1245 or 1250 recapture in Part III, not Part IV section 179 recapture.",
-                         "Remove prior_section_179 for a disposal and enter the prior section 179 deduction in prior_depreciation.")
+        if disposed is not None and percent != original_pct:
+            raise refuse("Form 4797", "Part III",
+                         "A disposed section 179 asset needs the same business-use percentage in the placed-in-service year and the disposal year in this ledger.",
+                         "Use the same business-use percentage, or compute the section 179 recapture on Form 4797 Part III by hand.")
         if real_property:
             raise refuse("Form 4797", "Part IV column (a)",
                          "Section 179 recapture is not figured for real property in this ledger.",
                          "Remove prior_section_179 for real property.")
-        if raw.get("listed_property") is not None:
+        if raw.get("listed_property") is not None and disposed is None:
             raise refuse("Form 4797", "Part IV column (b)",
                          "Listed property whose business use falls to 50% or less uses section 280F(b)(2) recapture, not the section 179 column.",
                          "Remove prior_section_179 and use the listed_property facts.")
-        if percent > 50:
+        if disposed is None and percent > 50:
             raise refuse("Form 4797", "Part IV column (a)",
                          "Section 179 recapture applies only when business use falls to 50% or less this year.",
                          "Remove prior_section_179 when current business use is more than 50%.")
@@ -719,8 +732,8 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
     if raw.get("listed_property") is not None:
         if disposed is not None:
             raise refuse("Form 4797", "Part III",
-                         "A listed-property disposal is not figured in this ledger.",
-                         "Complete the listed-property disposal on Form 4797 and Form 4562 Part V by hand.")
+                         "A listed-property disposal is not figured in this ledger: the 2025 Instructions for Form 4797 point to Publication 463 for the disposition-year and recapture rules, and that publication is not pinned here.",
+                         "Complete the listed-property disposal on Form 4562 Part V and Form 4797 Part III by hand.")
         if tax_year == 2026:
             raise refuse("Form 4562", "Part V",
                          "Listed-property annual limits are not wired into the provisional 2026 path.",
@@ -823,7 +836,7 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
                            "line28": res["line28"], "line29": res["line29"], "source": res["source"]}
             if listed_recapture is not None:
                 listed_info["recapture"] = listed_recapture
-    elif prior_179:
+    elif prior_179 and disposed is None:
         # 2025 Instructions for Form 4797 Part IV column (a); Publication 946 chapter 2.
         # Line 33 is the section 179 deduction claimed.  Line 34 is the regular MACRS/ADS
         # depreciation that would have been allowable on that section 179 amount from the
@@ -945,6 +958,19 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
                             if recapture_section == "1250" else "")) if routed else
                             "Compute the loss or short-term gain on Form 4797 Part I or II; it is not put on lines 6 or 13 here."),
         }
+        if prior_179:
+            # Publication 946 chapter 2: on a sale, exchange or other disposition the section
+            # 179 deduction is not recaptured in Part IV; it stays in line 22 depreciation
+            # allowed and is recaptured under section 1245 in Part III.  The breakdown is for
+            # the reviewer; it adds no second recapture amount.
+            recaptured_179 = min(prior_179, ordinary)
+            disposition["section_179_recapture"] = {
+                "column": "part_iii_section_1245", "prior_section_179": _fmt(prior_179),
+                "depreciation_allowed": _fmt(line22), "ordinary_recapture": _fmt(ordinary),
+                "recaptured_from_section_179": _fmt(recaptured_179),
+            }
+            disposition["review_note"] += (" The prior section 179 deduction is included in line 22 "
+                                           "depreciation allowed and is recaptured in Part III, not Part IV.")
         if percent != 100:
             disposition["business_use_percent"] = percent
             disposition["total_proceeds"] = _fmt(proceeds)

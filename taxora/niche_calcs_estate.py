@@ -285,14 +285,62 @@ def form706sr(entries, answers):
 
 
 def form706sr1(entries, answers):
-    """Schedule R-1 (Form 706): refused until the inclusion-ratio engine exists.
+    """Schedule R-1 (Form 706), GST tax on a direct skip from a trust.
 
-    The pinned 2025 Schedule R-1 has no calculation module in taxora; Schedule
-    R line 6 is entered by the reviewer from the completed R-1 worksheet.
+    answers: items (required) are the column (iii) estate tax values of the property
+    interests subject to the direct skip, and an optional property_bears_tax true/false
+    answer (default true). Screen lines 3, 5 and 7 are also read; answers keys line3,
+    line5 and line7 are used when the screen line is blank. The engine computes Part II
+    lines 2-9 on page 2; nothing is computed for the Part I identity fields.
     """
-    raise refuse("Schedule R-1 (Form 706)", "Calculate",
-                 "The Schedule R-1 inclusion-ratio and line 6 computation is not built.",
-                 "Complete Schedule R-1 under the instructions and enter Schedule R line 6 by hand.")
+    from taxora.form706_schedule_r1 import schedule_r1
+
+    form = "Schedule R-1 (Form 706)"
+    a = _answers(form, answers)
+    if "items" not in a:
+        raise refuse(form, "1", "Schedule R-1 needs the property interests in column (iii) as answers['items'].",
+                     "Give the estate tax values of the property interests subject to the direct skip in items.")
+    items = _sequence(form, "items", a.get("items"), required=True)
+    if not items:
+        raise refuse(form, "1", "At least one property interest in column (iii) is required.",
+                     "Enter the estate tax value of each property interest subject to the direct skip.")
+    line3 = _pick(entries, a, "3", "line3", "0")
+    line5 = _pick(entries, a, "5", "line5", "0")
+    line7 = _pick(entries, a, "7", "line7", "0")
+    bears = a.get("property_bears_tax", True)
+    if bears in (None, ""):
+        bears = True
+    return schedule_r1(items=items, line3=line3, line5=line5, line7=line7,
+                       property_bears_tax=_bool(form, "property_bears_tax", bears), reviewed=True)
+
+
+def form706spc(entries, answers):
+    """Schedule PC (Form 706), protective claim for refund record (no tax computation).
+
+    answers: identity (required; decedent_name, decedent_ssn, fiduciary_name,
+    date_of_death, number_of_claims, optional address, telephone, same_fiduciary,
+    prior_filed), claim_type (protective, partial or final), claims (required list of
+    line 12 rows), and amount_in_contest, prior_filing_date, claim_amount and
+    other_filings as the claim type requires. The screen map is positional, so every
+    input comes from the answers; the result records line 7 in lines['7'] and computes
+    no tax.
+    """
+    from taxora.form706_schedule_pc import schedule_pc
+
+    form = "Schedule PC (Form 706)"
+    a = _answers(form, answers)
+    _require(form, a, ("identity", "claim_type", "claims"))
+    result = schedule_pc(
+        identity=_mapping(form, "identity", a["identity"], required=True),
+        claim_type=a["claim_type"],
+        claims=_sequence(form, "claims", a["claims"], required=True),
+        amount_in_contest=a.get("amount_in_contest"),
+        prior_filing_date=a.get("prior_filing_date"),
+        claim_amount=a.get("claim_amount"),
+        other_filings=_sequence(form, "other_filings", a.get("other_filings")),
+        reviewed=True,
+    )
+    return result
 
 
 def form709(entries, answers):
@@ -523,7 +571,8 @@ ENTRY_LINES = {
     "706gst": ("8",),
     "706na": ("2", "9", "10", "11", "14", "16"),
     "706sr": ("1", "2", "3", "6"),
-    "706sr1": (),
+    "706sr1": ("3", "5", "7"),
+    "706spc": (),
     "709": ("8", "10", "13", "18"),
     "709na": ("2", "7", "8", "13"),
     "1041qft": ("1a", "1b", "2a", "2b", "3", "4", "6", "7", "8", "9",

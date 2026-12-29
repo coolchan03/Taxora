@@ -36,14 +36,14 @@ DEFAULT_OUTPUT = ROOT / "docs" / "REFUSAL_AUDIT.md"
 # The report shows these next to the current counts so each pass can show its change.
 BASELINE = {
     "total_sites": 8752,
-    "structured": 7786,
-    "plain_total": 8,
+    "structured": 8752,
+    "plain_total": 0,
     "plain_form_line": 0,
     "plain_form_only": 0,
-    "plain_no_location": 7,
-    "plain_dynamic": 1,
-    "other_error": 958,
-    "fix_hint": 465,
+    "plain_no_location": 0,
+    "plain_dynamic": 0,
+    "other_error": 0,
+    "fix_hint": 0,
 }
 
 _FIX_HINT = re.compile(r"\b(?:Fix:|Use |Enter |Attach |Complete |Review |Check )", re.IGNORECASE)
