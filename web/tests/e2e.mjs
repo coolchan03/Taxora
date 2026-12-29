@@ -202,6 +202,12 @@ async function onePerson(browser) {
     await page.reload();
     await page.waitForSelector("body[data-ready='1']", { timeout: 180000 });
     await go(page, "start");
+    await page.waitForTimeout(1500);
+    console.log("draft-debug", JSON.stringify(await page.evaluate(async () => ({
+      hash: location.hash, main: document.querySelector("main")?.innerText.slice(0, 400),
+      storage: window.taxora?.storage,
+      draft: await window.taxora.send("draft_get").catch((error) => String(error)),
+    }))));
     await page.waitForSelector("#draft-card");
     await page.click("#resume-draft");
     await page.waitForSelector('[name="1040:p1:1z"]', { timeout: 60000 });
@@ -228,6 +234,12 @@ async function onePerson(browser) {
     assert.equal(await page.locator("#open-return").count(), 0);
     assert.equal(await page.locator('a[href="#clients"]').count(), 0);
     await go(page, "start");
+    await page.waitForTimeout(1500);
+    console.log("draft-debug", JSON.stringify(await page.evaluate(async () => ({
+      hash: location.hash, main: document.querySelector("main")?.innerText.slice(0, 400),
+      storage: window.taxora?.storage,
+      draft: await window.taxora.send("draft_get").catch((error) => String(error)),
+    }))));
     await page.waitForSelector("#draft-card");
     await page.click("#discard-draft");
     await page.waitForSelector("#draft-card", { state: "detached" });
