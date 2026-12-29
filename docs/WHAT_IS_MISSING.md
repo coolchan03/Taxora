@@ -42,13 +42,13 @@ Most now calculate from typed, reviewed entries. They are **not** filing-ready r
 | Final Form 8949, Schedule D instructions, Forms 8995 and 8995-A, Schedule A, 1120, 4562, 4797, Form 1040 and most other instructions | not published (irs.gov served 2025 revisions or drafts) |
 | Schedule 3-A | built from an IRS early-release draft, labeled unverified |
 | Form 8824 expense and recapture ordering | not verified: 2025 instructions, labeled unverified |
-| New calculators (8606, 5695, 8880, 6252, 4684, 8824 and others) flowing into the return | not built; they calculate and print on their own |
-| Entry screens and print maps for the 2026 Forms 2441, 461, 4835, 4970, 5329, 8582, 8801, 8829, 8839, 8941 and Schedules B, C, E, F | not built; they calculate from Python only (hand-checked tests) |
-| Schedule 2 and Schedule 3 entries on a 2026 return | not built: refused, so the credits and taxes above do not reach Form 1040. The 2026 Schedule 2 is renumbered |
-| Forms 8993, 8962, 3468, 3800 for 2026 | not built |
+| New calculators (8606, 5695, 8880, 6252, 4684, 8824 and others) flowing into the return | done 2026-12-29 for the built calculators through `calculator_flow_2026.py` and `form1040_from_data(tax_year=2026)` (Forms 8941 trace only; Forms 4952/8582/8829 tie to Schedule A/E/C; 8949 rows still refuse) |
+| Entry screens and print maps for the 2026 Forms 2441, 461, 4835, 4970, 5329, 8582, 8801, 8829, 8839, 8941 and Schedules B, C, E, F | done 2026-12-29: screens added and 15 maps visually checked; `1040se` column A only; `1040s1a` and other non-calculator maps still missing |
+| Schedule 2 and Schedule 3 entries on a 2026 return | done 2026-12-29 for the built calculator/leaf lines; unsupported lines still refuse (see `YEAR_2026_STATUS.md` Batch 8) |
+| Forms 8993, 8962, 3468, 3800 for 2026 | 8962, 3468, 3800: PROVISIONAL 2026 paths built 2026-12-29 (2025 instructions/figures marked change-later); 8993 refused (changed two-page face, `i8993--2026` not pinned) |
 | Schedule 8812, Form 8863 and Form 8995 rules for 2026 | not verified against 2026 instructions: irs.gov still serves the 2025 text (they had been pinned as 2026 by mistake; corrected 2026-12-23) |
-| Business returns beyond page 1 of 1065, 1120-S, 1120-H; Form 1120 | not built; Form 1120 not published |
-| Niche and state returns | not built |
+| Business returns beyond page 1 of 1065, 1120-S, 1120-H; Form 1120 | 1065/1120-S Schedule B/K/L/M-1/M-2/K-1 and summaries plus 1120-H return helper built 2026-12-29 (`business_2026_pages.py`, reviewed entries, instructions not reviewed); 2026 business PDF/return sets not built; Form 1120 not published |
+| Niche and state returns | not built; 2026 state status explicitly `blocked_source` for all 51 jurisdictions (no pinned 2026 state source) |
 | Qualified production property allowance (Form 8829), Form 8801 Part III, Form 461 for estates, trusts and 1040-NR | not built |
 | Saving 2026 screen entries; 2026 screens inside the main window | not built |
 | Partial-year, age 55+ and spouse-split Form 8889 | blocked source (2026 instructions) |
@@ -78,7 +78,7 @@ Not built: screens, printing, registry rows, Schedule D Tax Worksheet, EIC and c
 
 | Year | Form 1040 and tax | Schedules that calculate | Credits that calculate | Screens | Official-form printing |
 |---|---|---|---|---|---|
-| 2026 | yes; Form 1040 instructions not published | 1, B, C, D, E Part I, F, SE; 3-A from a draft; 2 and 3 entries refused | 8812, EIC, 8863 in the return; 2441, 8839, 8880, 8941, 8801 and others on their own | some, not saved | review copy of 1040, 1-3, D, SE, 8812 and several forms |
+| 2026 | yes; Form 1040 instructions not published | 1, B, C, D, E Part I, F, SE; 3-A from a draft; 2/3 calculator leaves flow (2026-12-29); unsupported lines refuse | 8812, EIC, 8863 in the return; 8962/3800 route in; 3468/3800/8962 provisional; 2441, 8839, 8880, 8941, 8801 and others flow or calculate on their own | 37 screens, not saved | review copy of 1040, 1-3, D, SE, 8812 and 38 mapped forms total |
 | 2024 | yes | 1, 2, 3, A, B, C, D, E Part I, F, SE | 8812, EIC, 8863; others entered | none of its own | 1040 and most schedules; not 8889, 7206, 8824, 4684 |
 | 2023 | yes | 1-3, B, C, SE | none: entered | none | none |
 | 2022 | yes | 1-3, B, C, SE | none: entered | none | none |

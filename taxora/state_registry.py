@@ -4,8 +4,9 @@ The table below lists the 2025 state workpaper packages that exist in taxora/sta
 When states are active (the default; TAXORA_STATES unset or truthy), a code with a package
 gets status ``built`` and active True. Louisiana keeps its older, narrower ``partial`` record.
 Codes with no package (NV, NH, SD, WY) stay ``unsupported``, and every code is unsupported for
-years other than 2025. The registry never falls back to another state or year. Unknown codes
-are refused.
+years other than 2025. Tax year 2026 is ``blocked_source`` for every jurisdiction: no 2026
+state source or package is pinned (taxora.state_2026). The registry never falls back to another
+state or year. Unknown codes are refused.
 
 A built package is an active review workpaper, not a filing-ready return: no state return is
 filing-ready and no preparer sign-off is recorded (see docs/STATE_REVIEW.md). When
@@ -129,6 +130,9 @@ def _activation(active_switch: bool, status: str) -> dict:
 def jurisdiction_status(code: str, year: int | None = None) -> dict:
     if code not in STATE_CODES:
         raise StateRegistryError(f"Unknown jurisdiction code {code!r}.")
+    if year == 2026:
+        from taxora.state_2026 import jurisdiction_status_2026
+        return jurisdiction_status_2026(code)
     if code == "LA" and year in (None, 2025):
         info = {
             "code": code, "year": year, "status": "partial",
@@ -166,7 +170,9 @@ def jurisdiction_status(code: str, year: int | None = None) -> dict:
         "code": code, "year": year,
         "status": "unsupported",
         "priority": code in PRIORITY,
-        "reason": "No 2025 state workpaper package exists for this jurisdiction; no return is produced.",
+        "reason": (f"No {year} state workpaper package exists for this jurisdiction; no return is produced."
+                   if year not in (None, 2025) else
+                   "No 2025 state workpaper package exists for this jurisdiction; no return is produced."),
     }
     if code in NO_INDIVIDUAL_INCOME_TAX_2025 and year in (None, 2025):
         info["individual_income_tax_note"] = NO_INDIVIDUAL_INCOME_TAX_2025[code]
@@ -180,6 +186,9 @@ def require_jurisdiction(code: str, year: int | None = None) -> dict:
     Refuses an unknown code, a code with no 2025 package (for example a year other than 2025),
     and every state while TAXORA_STATES is set to an off value.
     """
+    if year == 2026:
+        from taxora.state_2026 import require_state_2026
+        require_state_2026(code)
     info = jurisdiction_status(code, year)
     if not info["active"]:
         if not states_active():
@@ -195,7 +204,7 @@ def require_jurisdiction(code: str, year: int | None = None) -> dict:
 
 def available_states(year: int | None = None) -> tuple:
     """State codes whose 2025 packages are active for this run (empty when states are off)."""
-    if not states_active():
+    if year == 2026 or not states_active():
         return ()
     out = []
     for code in STATE_CODES:

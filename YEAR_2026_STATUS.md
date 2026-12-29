@@ -1,7 +1,61 @@
-# Tax year 2026 status (2026-12-25)
+# Tax year 2026 status (2026-12-29)
 
-This page lists the 2026 sources found on irs.gov and the first 2026 build.
+This page lists the 2026 sources found on irs.gov and the 2026 build.
 Existing 2024 and 2025 work is unchanged. No e-filing.
+
+## Batch 8 (2026-12-29): calculator flow, business pages 2+, more maps/screens, 2026 forms and state status
+
+- **Official sources re-checked on irs.gov 2026-12-29:** still 2025 revisions (or drafts only) for
+  `i1040gi`, `f1040sa`/`i1040sca`, `f8949`/`i1040sd`, `f8995`/`i8995`, `f8995a`/`i8995a`,
+  `f1120`/`i1120`, `f4562`/`i4562` and `f4797`/`i4797`. `f1040sd` is final 2026 and pinned.
+  No draft was used and no 2026 pin was added. The manifest lists 126 pinned 2026 files; all
+  126 are present locally and hash-verified (29 were re-fetched and verified during this pass).
+- **Calculator flow (`taxora/calculator_flow_2026.py`):** `form1040_from_data(tax_year=2026)`
+  now accepts built 2026 calculator results by named argument or in a `calculators` mapping:
+  Schedule E Part I/Form 4835 -> Schedule 1 line 5; Schedule F -> line 6; Form 461 -> line 8p;
+  Forms 5329/4137/8919/8959/4972/8962 -> Schedule 2; Forms 2441/8880/5695/8801/8839/8396/8859/
+  3800/8962 -> Schedule 3; Form 6781 and Form 6252 capital routes -> Schedule D lines 4/11;
+  Forms 6252 business/4684-B/8824 -> the provisional 2026 Form 4797 (2025 layout, key `f4797`);
+  Form 8606 -> Form 1040 line 4b (sets it when entered 4b is zero, else must tie); Schedule B
+  ties to lines 2b/3b; Form 8582 limits Schedule E; Form 8829 ties to Schedule C line 30;
+  Form 4952 ties to Schedule A line 9; Form 8941 stays in trace for Form 3800 input. Duplicate
+  manual leaves, unknown calculators, 2025 results and non-2026 use are refused. `form1040_print_2026.py`
+  lists unprinted supporting forms on the cover.
+- **Extra 2026 forms:** Forms 3468, 3800 and 8962 accept `tax_year=2026` on the pinned 2026 form
+  face with 2025 instructions/figures as PROVISIONAL placeholders (`f3468`, `f3800`, `f8962`);
+  Form 8962 uses the 2026 face where lines 28-29 are reserved (so excess advance PTC on line 27
+  is not capped by the 2025 Table 5) and the 2025 applicable figure/FPL table as a placeholder.
+  Form 8962 net PTC -> Schedule 3 line 9 and excess advance PTC -> Schedule 2 line 1a; Form 3800
+  line 38 -> Schedule 3 line 6a. Form 8993 2026 is refused: the pinned two-page Rev. December
+  2026 face renumbers Sections 1-2 (lines 1-18g), exclusions 19a-19i and Part III 20-29, and
+  `i8993--2026` is not pinned. `form1120_chain.py` now passes `tax_year` to Form 8993 so a 2026
+  Form 1120 using Form 8993 refuses instead of taking the 2025 path.
+- **Business beyond page 1 (`taxora/business_2026_pages.py`):** Form 1065 Schedule B, Schedule K,
+  Schedule L, Schedule M-1, Schedule M-2, K-1 and K-1 allocation summary; Form 1120-S Schedule B,
+  Schedule K, Schedule L, Schedule M-1, Schedule M-2, K-1 and K-1 summary; Form 1120-H return
+  helper (the pinned 2026 form is one page). Reviewed entries only; results state
+  `instructions_reviewed=False`, `can_file=False`, `can_efile=False`. The 2026 business PDF,
+  return and print sets still refuse; no 2026 business return is filing-ready.
+- **Screens and print maps:** 37 screens in `screens_2026.py` (`python -m taxora entry-2026`),
+  adding Forms 2441 (credit and benefits), 461, 4835, 4970, 5329, 8582, 8801, 8829, 8839
+  (adoption and employer benefits), 8941, 4972, 6781, Schedules B, C, E Part I, F and a Form
+  1120 provisional calculate-only screen. 15 new visually checked maps (1040sb, 1040sc, 1040se,
+  1040sei, 1040sf, 2441, 461, 4835, 4970, 5329, 8582, 8801, 8829, 8839, 8941); 38 forms are
+  printable under `print_2026` and 27 are in `CALCULATOR_FORMS`. `print_2026.refusal("1120")`
+  still says 2026 Form 1120 print is not built. The `1040se` map covers column A property lines
+  only; Schedule E Part II and other property columns are unmapped.
+- **2026 states (`taxora/state_2026.py`):** all 51 state/DC jurisdictions report `blocked_source`
+  for 2026 (no pinned 2026 state form/instruction/rule package; no 2025 fallback).
+  `state_registry.jurisdiction_status(code, 2026)` and `require_jurisdiction` refuse with unblock
+  steps, `state_coverage.coverage(2026)` reports `not_supported` for every jurisdiction, and
+  `entry_states.review_saved(saved, 2026)` refuses every 2026 draft. 2025 state behavior is
+  unchanged. No 2026 state return is built or filing-ready.
+- **Still open:** final 2026 sources above; 2026 Form 1120 PDF/return/print sets; Form 8993
+  2026; Form 1040 Schedule 1 worksheets, Schedule D Tax Worksheet and 8949 rows; listed-property
+  limits; 2026 business return sets and PDFs; 1040s1a and other remaining 2026 maps; saving 2026
+  screen entries; 2026 screens in the main window; 2026 state returns; e-filing. No return is
+  filing-ready. Focused tests are listed in `PROGRESS.md` (2026-12-29) and the plan is
+  `docs/plans/FEDERAL_2026.md`.
 
 ## Batch 7 (2026-12-25): provisional 2026 placeholders (owner direction: use 2025, change later)
 
@@ -257,6 +311,8 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
 
 ## Not done for 2026 (open)
 
+_Updated 2026-12-29: Batch 8 at the top supersedes the bullets below where they conflict._
+
 - Form 6251: the final 2026 instructions (`i6251--2026.pdf`) are not posted;
   the MFS line 4 additional amount above $640,200 is refused, and Part III
   inputs that differ for the AMT (Schedule D as refigured) are still caller
@@ -320,7 +376,11 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
   25 skipped, 0 failures. `git diff --check` is clean and the release check
   passed inside the suite.
 
-## 2026 printing (2026-12-22)
+## 2026 printing (2026-12-22; updated 2026-12-29 in Batch 8)
+
+Batch 8 adds 15 visually checked 2026 maps (1040sb, 1040sc, 1040se, 1040sei, 1040sf, 2441, 461,
+4835, 4970, 5329, 8582, 8801, 8829, 8839, 8941). `print_2026.PRINT_FORMS_2026` now has 38 forms
+and `CALCULATOR_FORMS` has 27. Older counts below are the 2026-12-22 snapshot.
 
 - `taxora/print_2026.py` is the only 2026 print gate. A 2026 official PDF prints only when (1) it is in the reference folder with the SHA-256 pinned in `data/irs-2026-pdf-sha256.json`, (2) the 2026 field map has the same pin, and (3) the map review is `visually_checked`.
 - Visually checked maps: Form 1040 (207 entries, pages 1-2), Schedule 1 (pages 1-2), Schedule 2 (pages 1-2), Schedule 3 (page 1), Schedule 8812 (pages 1-2). Every mapped entry was filled with its own key, rendered and looked at. Reserved lines are unmapped.

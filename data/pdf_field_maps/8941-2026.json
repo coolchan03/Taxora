@@ -1,0 +1,179 @@
+{
+ "form": "8941",
+ "inventory": [
+  {
+   "field": "topmostSubform[0].Page1[0].f1_1[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_2[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_1[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_3[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_1[1]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_4[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_2[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_2[1]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_5[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_6[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_7[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_8[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_9[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_10[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_11[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_12[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_13[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_14[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_15[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_16[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_17[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_18[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_19[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_20[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_21[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_22[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_23[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_24[0]",
+   "page": 1,
+   "type": "/Tx"
+  }
+ ],
+ "mapped": {
+  "p1:1": "topmostSubform[0].Page1[0].f1_5[0]",
+  "p1:10": "topmostSubform[0].Page1[0].f1_14[0]",
+  "p1:11": "topmostSubform[0].Page1[0].f1_15[0]",
+  "p1:12": "topmostSubform[0].Page1[0].f1_16[0]",
+  "p1:13": "topmostSubform[0].Page1[0].f1_17[0]",
+  "p1:14": "topmostSubform[0].Page1[0].f1_18[0]",
+  "p1:15": "topmostSubform[0].Page1[0].f1_19[0]",
+  "p1:16": "topmostSubform[0].Page1[0].f1_20[0]",
+  "p1:17": "topmostSubform[0].Page1[0].f1_21[0]",
+  "p1:18": "topmostSubform[0].Page1[0].f1_22[0]",
+  "p1:19": "topmostSubform[0].Page1[0].f1_23[0]",
+  "p1:2": "topmostSubform[0].Page1[0].f1_6[0]",
+  "p1:20": "topmostSubform[0].Page1[0].f1_24[0]",
+  "p1:3": "topmostSubform[0].Page1[0].f1_7[0]",
+  "p1:4": "topmostSubform[0].Page1[0].f1_8[0]",
+  "p1:5": "topmostSubform[0].Page1[0].f1_9[0]",
+  "p1:6": "topmostSubform[0].Page1[0].f1_10[0]",
+  "p1:7": "topmostSubform[0].Page1[0].f1_11[0]",
+  "p1:8": "topmostSubform[0].Page1[0].f1_12[0]",
+  "p1:9": "topmostSubform[0].Page1[0].f1_13[0]"
+ },
+ "method": "printed 2026 line keys; 2025 widgets reused only when the same 2026 widget exists or the 2026 form face line was explicitly keyed (scripts/build_2026_calc_maps.py)",
+ "refused": [],
+ "review": {
+  "note": "2026-12-29: every mapped box filled with its own 2026 line key through scripts/render_map.py, rendered at 110 dpi and looked at page by page; each key landed in its printed line box. Header/name boxes not mapped. Checks placement only, not tax content.",
+  "pages": [
+   1
+  ],
+  "status": "visually_checked"
+ },
+ "sha256": "8dee6a9e54aed46bfb1c36c7b11abd9cbe1ac5718c825b7de4e55e80e5eac100",
+ "source": "https://www.irs.gov/pub/irs-pdf/f8941.pdf",
+ "year": 2026
+}

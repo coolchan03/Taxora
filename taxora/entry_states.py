@@ -331,6 +331,12 @@ def review_saved(saved, year):
                   "status": "blocked", "can_finalize": False, "can_file": False, "can_efile": False}
         rows[key] = record
         try:
+            if year == 2026:
+                raise refuse("State returns", "Year",
+                             "No 2026 state package is built: no official 2026 state form or instructions "
+                             "are pinned, and the 2025 state workpapers are not reused for 2026.",
+                             "Use the 2025 state forms, or wait until the official 2026 state sources "
+                             "are pinned and the 2026 package is built.")
             if year != 2025:
                 raise refuse("State returns", "Year", "The registered state forms are for 2025.",
                              "Keep other years separate.")

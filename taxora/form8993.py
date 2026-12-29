@@ -41,12 +41,28 @@ def _cent(value):
     return value.quantize(CENT, rounding=ROUND_HALF_UP)
 
 
-def compute(*, workpaper, form1120_line11, taxable_income_without_section250):
-    """Calculate Form 8993 lines 1-29 with reviewed source allocations.
+def compute(*, workpaper, form1120_line11, taxable_income_without_section250, tax_year=2025):
+    """Calculate Form 8993 lines 1-29 with reviewed source allocations (2025 form).
 
     ``taxable_income_without_section250`` is line 24. The caller derives it
     after applying NOL and other special deductions, excluding only section 250.
+
+    tax_year=2026 is refused: the pinned 2026 Form 8993 (Rev. December 2026) is a two-page form
+    with new Sections 1-2 (lines 1-18g across columns (a)-(h)), renumbered exclusions 19a-19i and
+    a different Part III (lines 20-29), and the 2026 instructions (i8993--2026.pdf) are not pinned.
+    The 2025 line layout cannot be applied to 2026.
     """
+    if tax_year == 2026:
+        raise refuse("Form 8993", "n/a",
+                     "Form 8993 for 2026 is refused: the pinned f8993--2026.pdf (Rev. December 2026) "
+                     "changed the form face (new Sections 1-2 lines 1-18g, renumbered exclusions "
+                     "19a-19i, new Part III lines 20-29) and i8993--2026.pdf is not pinned; the 2025 "
+                     "line layout and rules cannot be applied to 2026.",
+                     "Do not use the 2025 Form 8993 calculation for 2026. Pin i8993--2026.pdf, then "
+                     "build the 2026 Form 8993 from the 2026 form face and instructions.")
+    if tax_year != 2025:
+        raise refuse("Form 8993", "n/a", "Form 8993 is built for 2025; 2026 is refused until the "
+                     "2026 instructions are pinned.", "Use tax year 2025.")
     fields = {"exclusions", "dei_allocable_deductions", "qbai", "partnership_qbai",
               "foreign_receipts", "partnership_foreign_receipts", "foreign_cogs",
               "partnership_foreign_cogs", "foreign_allocable_deductions",

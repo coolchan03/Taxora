@@ -1,11 +1,21 @@
-"""2026 business page 1 chains for Forms 1065, 1120-S and 1120-H, from the printed 2026 form faces only.
+"""2026 business return chains for Forms 1065, 1120-S and 1120-H, from the printed 2026 form faces only.
 
 Sources (pinned in data/irs-2026-pdf-sha256.json): f1065--2026.pdf (sha256 8cdecda3...), f1120s--2026.pdf
-(1a421bec...), f1120h--2026.pdf (1de7200c...). The 2026 instructions (i1065, i1120s,
-i1120h) and Form 1125-A, 4562 and 4797 are not 2026 revisions yet, so every supporting amount (cost of goods sold,
-Form 4797 gain, depreciation, other income and deductions, credits, line 23a/23b taxes) is a reviewed entry: it is
-not recomputed or reconciled here, and no 2025 workpaper is called. Schedules B, K, K-1, L, M-1 and M-2 are not built.
-The result is a review copy, not for filing.
+(1a421bec...), f1120h--2026.pdf (1de7200c...), f1065sk1--2026.pdf and f1120ssk--2026.pdf. The 2026
+instructions (i1065, i1120s, i1120h) and Form 1125-A, 4562 and 4797 are not 2026 revisions yet, so
+every supporting amount (cost of goods sold, Form 4797 gain, depreciation, other income and deductions,
+credits, line 23a/23b taxes) is a reviewed entry: it is not recomputed or reconciled here, and no 2025
+workpaper is called.
+
+Page 1 of all three forms is in this module. The remaining printed 2026 pages and schedules are in
+taxora.business_2026_pages and re-exported here:
+- Form 1065: Schedule B questions, Schedule K and Analysis line 1, Schedule L, Schedule M-1, Schedule M-2,
+  Schedule K-1 and the K-1 allocation summary;
+- Form 1120-S: Schedule B questions, Schedule K, Schedule L, Schedule M-1, Schedule M-2, Schedule K-1 and
+  the K-1 allocation summary;
+- Form 1120-H: the 2026 form has only one printed page; form1120h_return adds header lines A-E and the
+  line 26 overpayment split.
+Every result is a review copy with instructions_reviewed=False, can_file=False and can_efile=False.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -13,8 +23,8 @@ from taxora.money import money
 from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
-UNVERIFIED = ("2026 page 1 only, from the form face. The 2026 instructions are not posted and supporting amounts "
-              "are reviewed entries that are not reconciled.")
+UNVERIFIED = ("2026 form-face arithmetic only. The 2026 instructions are not posted or reviewed and "
+              "supporting amounts are reviewed entries that are not reconciled. Not for filing.")
 
 
 def _inputs(form, given, keys, signed, reviewed):
@@ -105,3 +115,34 @@ def form1120h(lines, *, timeshare, qualifies, reviewed):
     v["23g"] = sum((v[k] for k in ("23a", "23b", "23c", "23d", "23e", "23f")), ZERO)
     v["24"], v["25"] = max(v["22"] - v["23g"], ZERO), max(v["23g"] - v["22"], ZERO)
     return _result("1120-H", v)
+
+
+# Beyond page 1: 2026 Schedules B, K, L, M-1, M-2, K-1 and the Form 1120-H full-return helper.
+from taxora.business_2026_pages import (  # noqa: E402
+    FORM1120H_PAGES,
+    F1065_B_KEYS,
+    F1065_K_AMOUNT,
+    F1065_K1_BOXES,
+    F1065_L_ASSET_INPUT,
+    F1065_L_LIABILITY_INPUT,
+    F1120S_B_KEYS,
+    F1120S_K_AMOUNT,
+    F1120S_K1_BOXES,
+    F1120S_L_ASSET_INPUT,
+    F1120S_L_LIABILITY_INPUT,
+    form1065_k1,
+    form1065_k1_summary,
+    form1065_schedule_b,
+    form1065_schedule_k,
+    form1065_schedule_l,
+    form1065_schedule_m1,
+    form1065_schedule_m2,
+    form1120h_return,
+    form1120s_k1,
+    form1120s_k1_summary,
+    form1120s_schedule_b,
+    form1120s_schedule_k,
+    form1120s_schedule_l,
+    form1120s_schedule_m1,
+    form1120s_schedule_m2,
+)

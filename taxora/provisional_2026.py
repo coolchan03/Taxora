@@ -20,6 +20,9 @@ CHANGE_LATER = {
     "f4562": "2026 Form 4562 and i4562 are not final; 2026 section 179 limits apply to the 2025 form layout (placeholder).",
     "f4797": "2026 Form 4797 and i4797 are not final; 2025 Form 4797 rules are used as a placeholder.",
     "f8949": "2026 Form 8949 and i8949 are not final; 2025 Form 8949 rules are used as a placeholder.",
+    "f3468": "2026 Form 3468 instructions (i3468) are not final; the 2026 form face is used with 2025 Form 3468 rules as a placeholder. CHANGE WHEN FINAL 2026 SOURCES POST.",
+    "f3800": "2026 Form 3800 instructions (i3800) are not final; the 2026 form face is used with 2025 Form 3800 rules as a placeholder. CHANGE WHEN FINAL 2026 SOURCES POST.",
+    "f8962": "2026 Form 8962 instructions (i8962) are not final; the 2026 form face is used with the 2025 applicable figure table and federal poverty lines as placeholders (lines 28-29 are reserved on the 2026 face). CHANGE WHEN FINAL 2026 SOURCES POST.",
 }
 
 

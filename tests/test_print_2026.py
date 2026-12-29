@@ -91,7 +91,9 @@ class StatusRowTests(unittest.TestCase):
             rows = p.status_rows(Path(tmp))
         self.assertEqual([r["form"] for r in rows], ["1040", "1040s1", "1040s2", "1040s3", "1040s8", "1040sd", "1040sse",
                                                     "6251", "8863", "8889", "4137", "4684", "4952",
-                                                    "5695", "6252", "8606", "8824", "8880", "8919", "8959", "1065", "1120s", "1120h"])
+                                                    "5695", "6252", "8606", "8824", "8880", "8919", "8959", "1065", "1120s", "1120h",
+                                                    "2441", "461", "4835", "4970", "5329", "8582", "8829", "8839",
+                                                    "1040sb", "1040sc", "1040se", "1040sf", "1040sei", "8801", "8941"])
         for row in rows:
             self.assertEqual(row["results"], "read-only")
             self.assertFalse(row["printable"])

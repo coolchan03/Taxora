@@ -1,5 +1,9 @@
 # Taxora 1.0.11 release notes
 
+## Unreleased (2026-12-29) — Tax year 2026 provisional continuation
+- 2026 is still provisional: final `i1040gi`, Schedule A, 8949, Schedule D instructions, 8995, 8995-A, 1120, 4562 and 4797 were not posted on irs.gov when re-checked. Nothing is filing-ready.
+- Built 2026 calculators now flow into `form1040_from_data(tax_year=2026)` through `calculator_flow_2026.py`; Forms 3468/3800/8962 have marked provisional 2026 paths (Form 8993 2026 refuses for the changed face); Forms 1065/1120-S schedules beyond page 1 and the 1120-H return helper are calculated from the printed 2026 form faces; 15 more 2026 print maps and 37 entry screens; all 51 2026 states report `blocked_source` with no 2025 fallback.
+
 ## 1.0.11 (2026-12-28)
 Tax year 2025 federal remains the supported scope. No complete return is filing-ready. Tax year 2026 results are provisional.
 

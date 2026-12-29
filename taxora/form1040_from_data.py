@@ -8,8 +8,10 @@ final 2026 Schedule 2 and Schedule 3 line layout (line 3 to Form 1040 line 17, l
 Schedule 3 line 8 to line 20, line 15 to line 31). For 2026 only the Schedule 2/3 leaf lines from
 built 2026 calculators or the printed form face are accepted (S2_INPUT_2026 and S3_INPUT_2026);
 lines that need unbuilt 2026 forms or the final 2026 instructions are refused. Refused for 2026:
-Schedule A workpaper, capital leaf forms, Form 8995-A, other Schedule 1 worksheets and MFS Form
-6251 line 4 above $640,200 (the 2026 instructions are not posted).
+Schedule 1 worksheets, 8949 rows and MFS Form 6251 line 4 above $640,200 (the 2026 instructions are
+not posted). Built 2026 calculators can be passed by name (or in a `calculators` mapping) and flow
+to Schedule 1/2/3 or the capital path through `taxora.calculator_flow_2026`; capital leaf forms use
+the provisional 2026 Form 4797 (2025 layout) and mark `f4797`.
 
 Order (each step feeds the next, as the 2025 forms and instructions route them):
 1. Forms 6252 and 4797 (capital_leaves_1040) -> Schedule D lines 4 and 11, Schedule 1 line 4;
@@ -69,13 +71,17 @@ The Schedule 8812 `business_profit` input stays entered by the preparer.
 entered amount replaces the figured one from that step on, and both are reported. Not built here, so
 refused rather than guessed: Schedule 1 line 8a NOL deduction (enter the reviewed amount, or use
 chain's nol route), Form 4952 investment interest election, Form 8615 / 8814 child's tax, Schedule J,
-Form 4972, Form 2555, and the AMT foreign tax credit (Form 6251 line 8). Calculation only.
+Form 2555, and the AMT foreign tax credit (Form 6251 line 8); Form 4972 now flows to Schedule 2
+line 7 through the 2026 calculator path. Calculation only.
 """
 from taxora.individual_payroll import WorkpaperError, cents, usd
 from taxora import unsupported_forms
 from taxora import provisional_2026 as provisional
 from taxora.capital_leaves_1040 import capital_leaves
 from taxora.form6252 import form6252
+from taxora.calculator_flow_2026 import (
+    CALCULATOR_NAMES, CalculatorFlowError, build_2026_capital_leaves, resolve_2026_calculators,
+)
 from taxora.schedule_d_1040 import schedule_d
 from taxora.schedule_3a_2026 import schedule_3a_2026
 from taxora.schedule_d_2026 import SCHEDULE_D_2026_REFUSAL, schedule_d_2026
@@ -119,10 +125,9 @@ OVERRIDABLE = ("13a", "16", "19", "27a", "28", "29")
 S2_PROVISIONAL_INPUT_2026 = ("1y", "7", "8", "13a", "13b", "13g", "13h", "13i", "13j", "13k", "13l",
                              "13m", "13n", "13o", "13z")
 S3_PROVISIONAL_INPUT_2026 = ("6z", "13b", "13z")
-S2_INPUT_2026 = ("4", "5", "6", "11", "13c", "13d", "16a", "16b", "17b", "17c", "18") + S2_PROVISIONAL_INPUT_2026
-S3_INPUT_2026 = ("2", "3", "4", "5a", "6b", "6c", "6g", "6h", "10") + S3_PROVISIONAL_INPUT_2026
+S2_INPUT_2026 = ("1a", "4", "5", "6", "11", "13c", "13d", "16a", "16b", "17b", "17c", "18") + S2_PROVISIONAL_INPUT_2026
+S3_INPUT_2026 = ("2", "3", "4", "5a", "6a", "6b", "6c", "6g", "6h", "9", "10") + S3_PROVISIONAL_INPUT_2026
 S2_WHY_2026 = {
-    "1a": "Form 8962 (premium tax credit) for 2026 is not built; the 2026 premium tax credit table is not pinned.",
     "1b": "Form 8936 and Schedule A (Form 8936) for 2026 are not built.",
     "1c": "Form 8936 and Schedule A (Form 8936) for 2026 are not built.",
     "1d": "Form 4255 for 2026 is not built.",
@@ -155,7 +160,6 @@ S2_WHY_2026 = {
 S3_WHY_2026 = {
     "1": "Form 1116 for 2026 is not built.",
     "5b": "reserved for future use on the 2026 form.",
-    "6a": "Form 3800 for 2026 is not built.",
     "6d": "Schedule R (Form 1040) for 2026 is not built.",
     "6e": "reserved for future use on the 2026 form.",
     "6f": "Form 8936 for 2026 is not built.",
@@ -165,7 +169,6 @@ S3_WHY_2026 = {
     "6l": "Form 8978 for 2026 is not built.",
     "6m": "Form 8936 for 2026 is not built.",
     "6z": "line 6z needs the final 2026 Form 1040 instructions.",
-    "9": "Form 8962 (premium tax credit) for 2026 is not built; the 2026 premium tax credit table is not pinned.",
     "11": "the 2026 excess social security and tier 1 RRTA tax calculation is not built.",
     "12": "Form 4136 for 2026 is not built.",
     "13a": "Form 2439 is not built in this package.",
@@ -214,12 +217,42 @@ def _check_2026_schedule_input(schedule, given, allowed, totals, why):
 def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None, schedule_a=None, schedule1=None,
                        schedule2=None, schedule3=None, capital=None, hsa=(), qbi=None, amt=None,
                        education=None, child_credits=None, eic=None, overrides=None, schedule_c=None,
-                       schedule_se=None, schedule3a=None, tax_year=2025, nonitemizer_gifts=None, prior_capital=None, schedule_e_inputs=None):
+                       schedule_se=None, schedule3a=None, tax_year=2025, nonitemizer_gifts=None, prior_capital=None,
+                       schedule_e_inputs=None, calculators=None, schedule_b=None, schedule_e=None, schedule_f=None,
+                       form461=None, form4835=None, form8829=None, form5329=None, form4137=None, form8919=None,
+                       form8959=None, form2441=None, form8880=None, form5695=None, form8801=None, form8839=None,
+                       form8941=None, form8396=None, form8859=None, form4952=None, form4972=None, form6781=None,
+                       form8582=None, form8606=None, form6252=None, form4684_b=None, form8824=None,
+                       form8962=None, form3800=None):
     _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
     provisional_used = set()
     _need(type(itemized) is bool, "Say whether the return itemizes (itemized True or False).")
     _need(type(tax_year) is int and tax_year in (2024, 2025, 2026), "Tax year must be 2024, 2025 or 2026.")
     _need(schedule3a is None or tax_year == 2026, "Schedule 3-A is a 2026 schedule; leave schedule3a out.")
+    named_calculators = {
+        "schedule_b": schedule_b, "schedule_e": schedule_e, "schedule_f": schedule_f, "form461": form461,
+        "form4835": form4835, "form8829": form8829, "form5329": form5329, "form4137": form4137,
+        "form8919": form8919, "form8959": form8959, "form2441": form2441, "form8880": form8880,
+        "form5695": form5695, "form8801": form8801, "form8839": form8839, "form8941": form8941,
+        "form8396": form8396, "form8859": form8859, "form4952": form4952, "form4972": form4972,
+        "form6781": form6781, "form8582": form8582, "form8606": form8606, "form6252": form6252,
+        "form4684_b": form4684_b, "form8824": form8824,
+        "form8962": form8962, "form3800": form3800,
+    }
+    calc_results = {name: value for name, value in named_calculators.items() if value is not None}
+    if calculators is not None:
+        _need(type(calculators) is dict, "calculators must be a mapping of calculator name to result.")
+    if tax_year != 2026:
+        _need(calculators is None and not calc_results,
+              "The 2026 calculator results can only be used with tax_year=2026.")
+    elif calculators is not None:
+        unknown = sorted(set(calculators) - set(CALCULATOR_NAMES))
+        _need(not unknown, f"Unknown 2026 calculator(s) in calculators: {unknown}.")
+        both = sorted(set(calculators) & set(calc_results))
+        _need(not both, f"Give {both} once: as a named argument or in calculators, not both.")
+        calc_results.update(calculators)
+    calc_plan = None
+    calculator_notes = []
     sched_total, sched_line7 = None, None
     if schedule_a is not None:
         _need(tax_year in (2024, 2025, 2026), f"The {tax_year} Schedule A workpaper is not built; for {tax_year} pass reviewed "
@@ -310,6 +343,43 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         _need("3" not in part1, "Schedule 1 line 3 comes from Schedule C; don't enter it too.")
         part1["3"] = usd(sc_vals["line31"])
         trace["schedule_c"] = schedule_c
+    if tax_year == 2026:
+        try:
+            calc_plan = resolve_2026_calculators(results=calc_results, entered=entered, itemized=itemized,
+                                                  schedule_a=schedule_a, schedule_c=schedule_c)
+        except CalculatorFlowError as exc:
+            raise FromDataError(str(exc)) from None
+        for part, target in (("part1", part1), ("part2", part2)):
+            for line, value in calc_plan["schedule1"][part].items():
+                source = calc_plan["sources"][("schedule1", line)]
+                _need(line not in target, f"Schedule 1 line {line} comes from {source} or is already entered; give it once.")
+                target[line] = value
+        if calc_plan["line4b"] is not None:
+            entered["4b"] = f"{calc_plan['line4b']:.2f}"
+            calc_plan["trace"]["form8606_line4b_set"] = True
+        trace.update(calc_plan["trace"])
+        provisional_used.update(calc_plan["provisional"])
+        calculator_notes.extend(calc_plan["notes"])
+        cap_extra = calc_plan["capital"]
+        if (any(key in cap_extra for key in ("form6252", "form4684_b", "form8824"))
+                or cap_extra["line4_add"] or cap_extra["line11_add"]):
+            if capital is None:
+                capital = {"schedule_d": {}}
+            else:
+                _need(type(capital) is dict, "capital must be a mapping.")
+                capital = dict(capital)
+            for key in ("form6252", "form4684_b", "form8824"):
+                if key in cap_extra:
+                    _need(key not in capital,
+                          f"{key} is given both as a 2026 calculator and in capital; give it once.")
+                    capital[key] = cap_extra[key]
+            add4 = int((cap_extra["line4_add"] * 100).to_integral_value())
+            add11 = int((cap_extra["line11_add"] * 100).to_integral_value())
+            if add4 or add11:
+                old4 = _c(capital.get("line4_other", "0"), True)
+                old11 = _c(capital.get("line11_other", "0"), True)
+                capital["line4_other"] = usd(old4 + add4)
+                capital["line11_other"] = usd(old11 + add11)
     se_tax = None
     if schedule_se is not None:
         se_lines = schedule_se.get("lines") if type(schedule_se) is dict else None
@@ -355,13 +425,12 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         # gain (smaller of lines 15 and 16) goes to the 2026 Qualified Dividends and Capital Gain Tax Worksheet.
         cap = _keys("capital", capital, ("schedule_d", "form4797_part1", "form6252", "form4797_inputs", "form8824",
                                          "form4684_b", "line4_other", "line11_other"))
-        leaf_keys = [k for k in ("form4797_part1", "form6252", "form4797_inputs", "form8824", "form4684_b")
-                     if cap.get(k)]
-        _need(not leaf_keys, f"{leaf_keys} for 2026 are not built: Forms 4797, 6252, 4684 and 8824 (2026) are not "
-              "pinned. Enter the reviewed Schedule D line 4 and line 11 amounts as capital.line4_other and "
-              "capital.line11_other. See YEAR_2026_STATUS.md.")
+        want_leaves = (any(cap.get(k) for k in ("form4797_part1", "form6252", "form4797_inputs", "form8824"))
+                       or cap.get("form4684_b") is not None)
+        if "schedule_d" not in cap:
+            _need(want_leaves, "capital needs schedule_d (the Schedule D entries).")
+            cap["schedule_d"] = {}
         _need("7a" not in entered, "Line 7a comes from Schedule D; don't enter it too.")
-        _need("schedule_d" in cap, "capital needs schedule_d (the Schedule D entries).")
         sd_raw = cap["schedule_d"]
         _need(type(sd_raw) is dict, "capital.schedule_d must be a mapping.")
         unpinned = sorted(set(sd_raw) & {"rows", "prior_year", "rate_28", "section_1250"})
@@ -373,8 +442,58 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         for line in ("line4", "line11"):
             _need(line not in sd_in or line+"_other" not in cap,
                   f"Enter Schedule D {line} once. Two sources would overwrite each other.")
-        sd_in["line4"] = cap.get("line4_other", sd_in.get("line4", "0"))
-        sd_in["line11"] = cap.get("line11_other", sd_in.get("line11", "0"))
+        if want_leaves:
+            _need(cap.get("form6252") is None or type(cap.get("form6252")) in (list, tuple),
+                  "capital.form6252 must be a list of 2026 Form 6252 results.")
+            for row in cap.get("form6252") or ():
+                if not (type(row) is dict and row.get("tax_year") == 2026 and type(row.get("route")) is dict):
+                    raise FromDataError("form6252 for 2026 are not built from raw keyword dicts; pass results of "
+                                        "taxora.form6252.form6252(... tax_year=2026).")
+            _need(cap.get("form8824") is None or type(cap.get("form8824")) in (list, tuple),
+                  "capital.form8824 must be a list of 2026 Form 8824 Part III results.")
+            for row in cap.get("form8824") or ():
+                if not (type(row) is dict and row.get("tax_year") == 2026
+                        and "to_form_4797_line_17" in row
+                        and ("to_form_4797_section_1231" in row or "to_schedule_d" in row)):
+                    raise FromDataError("capital.form8824 must contain 2026 Form 8824 results with the 2026 "
+                                        "routing keys; build them with tax_year=2026.")
+            if cap.get("form4684_b") is not None:
+                casualty = cap["form4684_b"]
+                _need(type(casualty) is dict and casualty.get("tax_year") == 2026
+                      and all(k in casualty for k in ("to_form_4797_line_15", "to_form_4797_line_3",
+                                                      "to_schedule_a_line_17d")),
+                      "capital.form4684_b must be a 2026 Form 4684 Section B Part II result with the 2026 "
+                      "routing keys; build it with tax_year=2026.")
+            try:
+                leaves = build_2026_capital_leaves(cap)
+            except (CalculatorFlowError, WorkpaperError) as exc:
+                raise FromDataError(str(exc)) from None
+            if leaves["form4797"] is not None:
+                _need("4" not in part1, "Schedule 1 line 4 comes from Form 4797 line 18b; don't enter it too.")
+                part1["4"] = leaves["schedule1_line4"]
+                trace["form4797"] = leaves["form4797"]
+                provisional_used.update(leaves["provisional"])
+            if leaves["form6252"]:
+                trace["form6252"] = leaves["form6252"]
+            if leaves["form4684_b"] is not None:
+                trace["form4684_b"] = leaves["form4684_b"]
+                trace["schedule_a_line17d"] = f"{leaves['schedule_a_line17d']:.2f}"
+                trace["schedule_a_line16"] = trace["schedule_a_line17d"]
+            if leaves["form8824"]:
+                trace["form8824"] = leaves["form8824"]
+            calculator_notes.extend(leaves["notes"])
+            line4, line11 = leaves["schedule_d"]["line4"], leaves["schedule_d"]["line11"]
+            schedule_a_line17d = leaves["schedule_a_line17d"]
+            sd_in["line4"], sd_in["line11"] = line4, line11
+            if sched_total is not None and leaves["form4684_b"] is not None and schedule_a_line17d:
+                sc17d = (schedule_a.get("line_candidates") or {}).get("17d")
+                _need(sc17d is not None
+                      and _c(sc17d) == int((schedule_a_line17d * 100).to_integral_value()),
+                      "Schedule A line 17d casualty loss must equal the Form 4684 Section B line 17d amount; "
+                      "build schedule_a with that casualty loss.")
+        else:
+            line4, line11 = cap.get("line4_other", "0"), cap.get("line11_other", "0")
+            sd_in["line4"], sd_in["line11"] = line4, line11
         try:
             sd = schedule_d_2026(filing_status=filing_status, **sd_in)
         except WorkpaperError as exc:
@@ -587,6 +706,14 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     if tax_year == 2026:
         _check_2026_schedule_input("2", s2_in, S2_INPUT_2026, S2_COMPUTED_2026, S2_WHY_2026)
         _check_2026_schedule_input("3", s3_in, S3_INPUT_2026, S3_COMPUTED_2026, S3_WHY_2026)
+        if calc_plan is not None:
+            for schedule, target, incoming in (("2", s2_in, calc_plan["schedule2"]),
+                                               ("3", s3_in, calc_plan["schedule3"])):
+                for line, value in incoming.items():
+                    source = calc_plan["sources"][("schedule" + schedule, line)]
+                    _need(line not in target,
+                          f"Schedule {schedule} line {line} comes from {source}; don't enter it too.")
+                    target[line] = value
         if any(k in s2_in for k in S2_PROVISIONAL_INPUT_2026) or any(k in s3_in for k in S3_PROVISIONAL_INPUT_2026):
             provisional_used.add("i1040gi")
     if se_tax is not None:
@@ -853,6 +980,13 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             checks.append("Schedule 3-A is missing. Payment and refund totals are incomplete.")
         if "capital_loss_carryover" in trace:
             checks.append("Verify the carryover against final 2026 Schedule D instructions before use.")
+        if "form8824" in trace:
+            for row in trace["form8824"] if isinstance(trace["form8824"], list) else [trace["form8824"]]:
+                if row.get("unverified"):
+                    checks.append(str(row["unverified"]))
+        if calculator_notes:
+            out["calculator_notes"] = list(dict.fromkeys(calculator_notes))
+            checks.extend(out["calculator_notes"])
         if "qbi" in trace:
             info = trace["qbi"]["minimum_2026"]
             if info["needs_review"]:

@@ -12,6 +12,58 @@ AMOUNTS = {"l1z": "50000", "l12e": "16100", "l25d": "4000", "l1": "1000", "l2": 
            "wages": "1000", "medicare_wages": "300000", "l4a": "500", "tax": "900"}
 
 
+NEW_SAMPLES = {
+    "2441": {"filing_status": "single", "persons": "1", "expenses": "4000", "earned": "50000",
+             "spouse_earned": "0", "agi": "50000", "tax_limit": "9999", "l9b": "0"},
+    "2441b": {"filing_status": "mfj", "persons": "2", "received": "8000", "carryover_used": "0",
+              "forfeited": "0", "qualified": "9000", "earned": "60000", "spouse_earned": "60000",
+              "plan_max": "7500", "sole_prop": "0"},
+    "461": {"filing_status": "mfj", "l2": "-400000", "l3": "0", "l4": "0", "l5": "0", "l6": "0",
+            "l8": "0", "l10": "0", "l11": "0"},
+    "4835": {"i1": "5000", "e19b": "700"},
+    "4970": {"throwback": "4000,4000", "distribution": "8000", "pre_age21": "0", "trust_tax": "100",
+             "tax_exempt": "0", **{f"t{y}": str((i + 1) * 10000) for i, y in enumerate(("2021", "2022", "2023", "2024", "2025"))},
+             **{f"{p}{y}": v for y in ("2022", "2023", "2024") for p, v in (("w", "900"), ("wo", "600"), ("c", "0"), ("a", "0"))}},
+    "5329": {"p3_15": "1000", "p3_ira_value": "5000", "p10_57": "2000", "p10_59": "500",
+             "p10_value": "9000", "p11_62": "40"},
+    "8582": {"filing_status": "single", "lived_with_spouse": "no", "magi": "120000",
+             "rental_loss": "-30000"},
+    "8801": {"status_2024": "single", "l1": "188100", "l2": "0", "l3": "0", "l12": "0", "l14": "0",
+             "l16": "50000", "l19": "0", "l20": "0", "l22": "99999", "l23": "0"},
+    "8829": {"area_business": "200", "area_total": "2000", "l8": "50000", "home_basis": "250000",
+             "land_value": "50000"},
+    "8839": {"expenses": "20000", "magi": "285080", "line18_1040": "30000", "prior": "0",
+             "prior_carryforward": "0", "limit_deductions": "0", "special_needs": "no",
+             "final_2026": "no", "foreign": "no", "status": "final_2026_or_earlier"},
+    "8839b": {"benefits": "18000", "magi": "0", "prior": "0", "employer_plan": "yes",
+              "special_needs": "no", "final_2026": "no", "foreign": "no",
+              "status": "final_2026_or_earlier"},
+    "8941": {"shop_yes": "yes", "prior_credit_year": "no", "employees": "12", "hours": "24960",
+             "wages": "528000", "premiums_paid": "30000", "premiums_average": "40000",
+             "state_subsidies": "0", "other_credit": "0", "payroll_taxes": "0", "tax_exempt": "no",
+             "allocation": "no"},
+    "1040sb": {"interest_name": "Bank", "p7a": "no", "p7b": "no", "p8": "no", "interest": "100",
+               "excludable": "0", "dividends": "50"},
+    "1040sc": {"gross_receipts": "50000", "returns": "0", "other_income": "0", "cogs": "0",
+               "l27a": "0", "home_office": "0", "e8": "1000", "e16b": "300", "e16c": "600"},
+    "1040se": {"rents": "10000", "royalties": "0", "e5": "1000", "prior_unallowed": "0", "l22": "0"},
+    "1040sf": {"i1a": "1000", "i3a": "500", "i3b": "0", "e10": "200"},
+    "4972": {"entire_balance": "yes", "rolled_over": "no", "born_before_1936": "yes",
+             "used_before": "no", "use_10_year": "yes", "capital_gain": "1000", "ordinary": "5000",
+             "exclusion": "0", "annuity": "0", "estate_tax": "0"},
+    "6781": {"contract_gain": "1000", "contract_loss": "0", "adjustment": "0", "box_d": "no",
+             "carryback": "0"},
+    "1120": {"gross_receipts": "100000", "returns_allowances": "0", "cogs": "0", "nol": "0",
+             "special": "0", "payments": "1000", **{f"a_{k}": "0" for k in (
+                 "dividends", "interest", "gross_rents", "gross_royalties", "capital_gain_net_income",
+                 "gain_4797", "other_income", "officer_compensation", "salaries", "repairs", "bad_debts",
+                 "rents", "taxes_licenses", "interest_expense", "charitable_contributions", "depreciation",
+                 "depletion", "advertising", "pension_plans", "employee_benefits",
+                 "energy_efficient_buildings", "other_deductions")}},
+}
+NEW_SAMPLES["1120"]["a_salaries"] = "20000"
+
+
 def values(key):
     out = {}
     for name, _, kind, choices in s.SCREENS[key].fields:
@@ -22,6 +74,8 @@ def values(key):
             out[name] = SAMPLE.get(name, "")
         if key in ("4137", "4684b") and name in ("l5", "l8", "l33"):
             out[name] = ""
+        if key in NEW_SAMPLES and name in NEW_SAMPLES[key]:
+            out[name] = NEW_SAMPLES[key][name]
     return out
 
 
@@ -44,6 +98,21 @@ class Screens(unittest.TestCase):
     def test_no_print_map_is_refused(self):
         with self.assertRaisesRegex(ValueError, "no checked 2026 print map"):
             s.review_pdf("8859", s.calculate("8859", values("8859")))
+
+    def test_new_2026_screens_exist(self):
+        for key in ("2441", "2441b", "461", "4835", "4970", "5329", "8582", "8801", "8829",
+                    "8839", "8839b", "8941", "1040sb", "1040sc", "1040se", "1040sf", "4972",
+                    "6781", "1120"):
+            self.assertIn(key, s.SCREENS)
+        for key in ("2441", "461", "4835", "4970", "5329", "8582", "8801", "8829", "8839",
+                    "8839b", "8941", "1040sb", "1040sc", "1040se", "1040sf"):
+            self.assertTrue(s.SCREENS[key].print_form, key)
+
+    def test_every_new_2026_form_map_is_visually_checked_and_pinned(self):
+        for form in ("2441", "461", "4835", "4970", "5329", "8582", "8829", "8839", "1040sb",
+                     "1040sc", "1040se", "1040sf", "1040sei", "8801", "8941"):
+            self.assertEqual(print_2026.map_state(form), "visually_checked", form)
+            self.assertEqual(print_2026.pdf_state(form), "verified", form)
 
     @unittest.skipUnless(all(print_2026.printable(f) for f in print_2026.PRINT_FORMS_2026),
                          "official 2026 PDFs not present")

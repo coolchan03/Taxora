@@ -12,7 +12,7 @@ class ProvisionalHelperTests(unittest.TestCase):
     def test_every_change_later_key_is_documented_with_a_2025_source(self):
         self.assertEqual(
             set(provisional_2026.CHANGE_LATER),
-            {"i1040gi", "f1040sa", "f8995a", "f1120", "f4562", "f4797", "f8949"})
+            {"i1040gi", "f1040sa", "f8995a", "f1120", "f4562", "f4797", "f8949", "f3468", "f3800", "f8962"})
         for key, entry in provisional_2026.CHANGE_LATER.items():
             self.assertIn("2026", entry)
             self.assertIn("2025", entry)

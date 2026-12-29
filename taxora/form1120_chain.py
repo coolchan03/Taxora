@@ -143,7 +143,8 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
                 raise refuse('Form 1120', '24', "Form 8993 line 24 must equal Form 1120 line 28 less line 29a and non-section-250 special deductions.", 'Correct the entries so line 24 equals Form 1120 line 28 less line 29a and non-section-250 special deductions.')
             form8993 = compute_form8993(workpaper=form8993_inputs["workpaper"],
                                         form1120_line11=f"{calculated['11']:.2f}",
-                                        taxable_income_without_section250=f"{taxable_without_250:.2f}")
+                                        taxable_income_without_section250=f"{taxable_without_250:.2f}",
+                                        tax_year=tax_year)
             schedule_c = compute_schedule_c(workpaper=schedule_c_inputs, line28=f"{l28:.2f}",
                                             line4_dividends=f"{page['4']:.2f}",
                                             nol_deduction=f"{nol:.2f}",

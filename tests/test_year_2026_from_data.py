@@ -209,10 +209,10 @@ class Refusals2026(unittest.TestCase):
         self.assertEqual((f["20"], f["31"]), ("212.00", "300.00"))
 
     def test_schedule_2_and_3_unsupported_lines_refused(self):
-        for key in ("1a", "1b", "9", "10", "12", "13e", "17a", "19b"):
+        for key in ("1b", "9", "10", "12", "13e", "17a", "19b"):
             with self.assertRaisesRegex(FromDataError, f"Schedule 2 line {key} for 2026 is not built"):
                 one(schedule2={key: "100"})
-        for key in ("1", "5b", "6a", "6e", "9", "11", "12", "13c"):
+        for key in ("1", "5b", "6e", "11", "12", "13c"):
             with self.assertRaisesRegex(FromDataError, f"Schedule 3 line {key} for 2026 is not built"):
                 one(schedule3={key: "100"})
 

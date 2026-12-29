@@ -72,14 +72,20 @@ No state return is filing-ready and no state rules have had a human second revie
 
 ## 4. Federal 2026
 
-- Final 2026 Schedule 2/3 form faces are wired for the supported lines (`YEAR_2026_STATUS.md` Batch 5); other Schedule 2/3
-  lines refuse. Final 2026 Form 1040 instructions and the 2026 business forms (`1120`, `4562`, `4797`, `8949`, `8995-A`,
-  Schedule A) are still 2025 on irs.gov, so those chains stay blocked.
-- New calculators do not flow into the return.
-- Screens and print maps for most 2026 forms; saving 2026 screen entries; 2026 screens in the main window.
-- Forms 8993, 8962, 3468, 3800; business returns beyond page 1; niche and state returns.
-- Not published when last checked: 1040 instructions, Form 8949, Schedule D instructions, 8995, 8995-A,
-  Schedule A, 1120, 4562, 4797.
+- Updated 2026-12-29 (`YEAR_2026_STATUS.md` Batch 8, `docs/plans/FEDERAL_2026.md`): 2026 calculator results now flow into
+  `form1040_from_data(tax_year=2026)` through `taxora/calculator_flow_2026.py` (Schedule 1/2/3 and the 2026 capital path;
+  Forms 3468/3800/8962 are PROVISIONAL 2026 paths, Form 8993 2026 refuses for the changed face). Forms 1065/1120-S now
+  calculate Schedules B/K/L/M-1/M-2/K-1 and summaries beyond page 1, and Form 1120-H has a one-page return helper; 2026
+  business PDF/return/print sets still refuse. 37 2026 screens and 15 new visually checked maps were added (38 printable
+  forms, 27 calculator forms). All 51 2026 states are explicitly `blocked_source` (no 2026 state package).
+- Still blocked on final sources (re-checked 2026-12-29): final 2026 Form 1040 instructions and the 2026 business forms
+  (`1120`, `4562`, `4797`, `8949`, `8995`, `8995-A`, Schedule A) are still 2025 on irs.gov; Form 1040 Schedule 1
+  worksheets, Schedule D Tax Worksheet/28%/1250 worksheets, 8949 rows, listed-property limits and Form 1120 PDF/return/print
+  sets stay blocked. Form 8962 uses the 2025 applicable figure/FPL table as a placeholder; Forms 3468/3800/4797 use 2025
+  rules as marked placeholders.
+- Open UI/map/state items: `1040s1a` and other non-calculator 2026 maps; `1040se` covers column A only; saving 2026
+  screen entries; 2026 screens in the main window; UI visual review; 2026 state returns; niche returns; e-filing. No 2026
+  return is filing-ready.
 
 ## 5. Tax years 2024 to 2018
 

@@ -6,6 +6,12 @@ limitation ratio, fuel cell and microturbine dollar caps, the 15% bond reduction
 Qualification, the applicable energy percentage, prevailing wage status and each bonus are reviewed
 answers; the instructions' eligibility rules are not judged. Not built: Part I information, recapture,
 transfer elections and printing.
+
+tax_year=2026: f3468--2026.pdf is the pinned final 2026 face. Its line layout and rates match the
+2025 form except Part IV line 1c, which prints 35% for 2026 (2025 printed 25%, or 35% for property
+placed in service after 2025). The 2026 Instructions for Form 3468 (i3468--2026.pdf) are not
+posted; the 2025 instructions are used as a PROVISIONAL placeholder and every 2026 result is marked
+provisional_2026 (key f3468), never filing-ready. CHANGE WHEN FINAL 2026 SOURCES POST.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -16,7 +22,38 @@ FORM = "Form 3468"
 SOURCES = {
     "f3468--2025.pdf": "47d5d35246378f5e97a9bef98adfa12fea85dfbb707bc9625362e6472314708d",
 }
+SOURCES_2026 = {
+    "f3468--2026.pdf": "23f4149a1809c2fdac8a56724ae7953ecf4626b32e2fb4a14420e372e24ca42e",
+}
 COAL = {"1a": "0.20", "2a": "0.15", "3a": "0.30", "4a": "0.30", "5a": "0.20"}
+CHANGE_LATER_2026 = (
+    "PROVISIONAL 2026: f3468--2026.pdf face is used with the 2025 Form 3468 instructions; "
+    "i3468--2026.pdf is not posted. 2025 rules are a placeholder. CHANGE WHEN FINAL 2026 SOURCES POST. "
+    "Result is not filing-ready."
+)
+
+
+def _year(tax_year):
+    if tax_year not in (2025, 2026):
+        raise refuse(FORM, "n/a", "Form 3468 is built for 2025 and 2026.", "Use tax year 2025 or 2026.")
+    return tax_year
+
+
+def _sources(tax_year):
+    return dict(SOURCES if tax_year == 2025 else SOURCES_2026)
+
+
+def _provisional(result, tax_year):
+    if tax_year != 2026:
+        return result
+    from taxora import provisional_2026
+    if "f3468" in provisional_2026.CHANGE_LATER:
+        return provisional_2026.mark(result, "f3468")
+    out = dict(result)
+    out.update(unverified=provisional_2026.PROVISIONAL_LABEL + " " + CHANGE_LATER_2026,
+               provisional_2026=True, provisional_sources=["f3468"], rules_tax_year=2025,
+               change_later=[CHANGE_LATER_2026], can_file=False, can_efile=False)
+    return out
 
 
 def _cents(value):
@@ -30,29 +67,34 @@ def _rate(line, value, allowed):
     return rate
 
 
-def part_ii(entries, *, reviewed):
+def part_ii(entries, *, reviewed, tax_year=2025):
+    tax_year = _year(tax_year)
     require_reviewed(FORM, "II-1a", reviewed)
     v = lines(FORM, entries, tuple(COAL) + ("6",))
     for line, rate in COAL.items():
         v[line[0] + "b"] = _cents(v[line] * Decimal(rate))
     v["7"] = sum((v[k[0] + "b"] for k in COAL), ZERO) + v["6"]
-    return {"lines": v, "sources": dict(SOURCES)}
+    return _provisional({"lines": v, "sources": _sources(tax_year)}, tax_year)
 
 
 def manufacturing(*, advanced_energy="0", advanced_energy_rate="0.06", chips="0", cooperative_48c="0",
-                  cooperative_48d="0", reviewed):
-    """Parts III and IV (property placed in service in 2025: the section 48D rate is 25%)."""
+                  cooperative_48d="0", reviewed, tax_year=2025):
+    """Parts III and IV. The section 48D rate is 25% for 2025 and 35% for 2026 (f3468 line IV-1c)."""
+    tax_year = _year(tax_year)
     require_reviewed(FORM, "III-1a", reviewed)
     rate = _rate("III-1b", advanced_energy_rate, ("0.06", "0.30"))
     energy = _cents(amount(FORM, "III-1a", "48C investment", advanced_energy) * rate)
-    chip = _cents(amount(FORM, "IV-1b", "48D basis", chips) * Decimal("0.25"))
-    return {"III-3": energy + amount(FORM, "III-2", "cooperative credit", cooperative_48c),
-            "IV-3": chip + amount(FORM, "IV-2", "cooperative credit", cooperative_48d), "sources": dict(SOURCES)}
+    chip_rate = Decimal("0.35") if tax_year == 2026 else Decimal("0.25")
+    chip = _cents(amount(FORM, "IV-1b", "48D basis", chips) * chip_rate)
+    return _provisional({"III-3": energy + amount(FORM, "III-2", "cooperative credit", cooperative_48c),
+                         "IV-3": chip + amount(FORM, "IV-2", "cooperative credit", cooperative_48d),
+                         "sources": _sources(tax_year)}, tax_year)
 
 
 def facility(*, basis, base_rate, reviewed, domestic_rate="0", community_rate="0", low_income_rate="0",
-             capacity_kw=None, allocated_kw=None, chp_factor="1", cap_kw=None, cap_per_kw=None):
+             capacity_kw=None, allocated_kw=None, chp_factor="1", cap_kw=None, cap_per_kw=None, tax_year=2025):
     """One section of Part V or VI: base credit plus bonuses, then any dollar cap."""
+    tax_year = _year(tax_year)
     require_reviewed(FORM, "VI", reviewed)
     cost = amount(FORM, "VI", "basis", basis)
     factor = Decimal(str(chp_factor))
@@ -78,11 +120,12 @@ def facility(*, basis, base_rate, reviewed, domestic_rate="0", community_rate="0
         if cap_kw is None:
             raise refuse(FORM, "VI-7j", "The capped property needs its kW capacity.", "Enter the capacity.")
         credit = min(credit, _cents(Decimal(str(cap_kw)) * per))
-    return {"credit": credit, "sources": dict(SOURCES)}
+    return _provisional({"credit": credit, "sources": _sources(tax_year)}, tax_year)
 
 
-def totals(credits, *, reviewed, bond_fraction="0", elective_factor="1", cooperative="0"):
+def totals(credits, *, reviewed, bond_fraction="0", elective_factor="1", cooperative="0", tax_year=2025):
     """Part V lines 5-11 and Part VI lines 27-32: sum, bond reduction, elective payment haircut, cooperative."""
+    tax_year = _year(tax_year)
     require_reviewed(FORM, "VI-27", reviewed)
     total = sum((amount(FORM, "VI-27", "section credit", c) for c in credits), ZERO)
     share = Decimal(str(bond_fraction))
@@ -91,13 +134,15 @@ def totals(credits, *, reviewed, bond_fraction="0", elective_factor="1", coopera
     reduction = min(_cents(total * share), _cents(total * Decimal("0.15")))
     after = total - reduction
     allowed = _cents(after * _rate("VI-30", elective_factor, ("1", "0.90", "0.85", "0")))
-    return {"sum": total, "reduction": reduction, "after_bonds": after,
-            "credit": allowed + amount(FORM, "VI-31", "cooperative credit", cooperative), "sources": dict(SOURCES)}
+    return _provisional({"sum": total, "reduction": reduction, "after_bonds": after,
+                         "credit": allowed + amount(FORM, "VI-31", "cooperative credit", cooperative),
+                         "sources": _sources(tax_year)}, tax_year)
 
 
-def rehabilitation(*, expenditures, certified_historic, reviewed, cooperative="0"):
+def rehabilitation(*, expenditures, certified_historic, reviewed, cooperative="0", tax_year=2025):
+    tax_year = _year(tax_year)
     require_reviewed(FORM, "VII-1g", reviewed)
     cost = amount(FORM, "VII-1g", "rehabilitation expenditures", expenditures)
     current = _cents(cost * Decimal("0.04")) if certified_historic is True else ZERO
-    return {"1j": current, "3": current + amount(FORM, "VII-2", "cooperative credit", cooperative),
-            "sources": dict(SOURCES)}
+    return _provisional({"1j": current, "3": current + amount(FORM, "VII-2", "cooperative credit", cooperative),
+                         "sources": _sources(tax_year)}, tax_year)

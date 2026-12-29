@@ -296,14 +296,27 @@ def not_printed(result, data, printed=()):
     s2, s3 = result["schedule2"], result["schedule3"]
     for lines, forms in (
         (s2, ((("5", "18"), "Form 5329"), (("6",), "Form 8960"), (("11", "17b"), "Form 8959"),
-              (("16a",), "Form 4137"), (("16b",), "Form 8919"))),
+              (("16a",), "Form 4137"), (("16b",), "Form 8919"), (("7",), "Form 4972"),
+              (("1a",), "Form 8962"))),
         (s3, ((("2",), "Form 2441"), (("4",), "Form 8880"), (("5a",), "Form 5695"),
-              (("6b",), "Form 8801"), (("6c",), "Form 8839"), (("6g",), "Form 8396"),
-              (("6h",), "Form 8859"), (("12",), "Form 4136"))),
+              (("6a",), "Form 3800"), (("6b",), "Form 8801"), (("6c",), "Form 8839"),
+              (("6g",), "Form 8396"), (("6h",), "Form 8859"), (("9",), "Form 8962"),
+              (("12",), "Form 4136"))),
     ):
         for keys, name in forms:
             if any(_nonzero(lines, k) for k in keys) and name not in names:
                 names.append(name)
+    for key, name in (
+        ("schedule_b", "Schedule B (Form 1040)"), ("schedule_e", "Schedule E (Form 1040)"),
+        ("schedule_f", "Schedule F (Form 1040)"), ("form461", "Form 461"),
+        ("form4835", "Form 4835"), ("form8829", "Form 8829"),
+        ("form8941", "Form 8941"), ("form4952", "Form 4952"), ("form8582", "Form 8582"),
+        ("form8606", "Form 8606"), ("form6781", "Form 6781"), ("form6252", "Form 6252"),
+        ("form4684_b", "Form 4684 Section B"), ("form8824", "Form 8824"),
+        ("form4797", "Form 4797"), ("form8962", "Form 8962"), ("form3800", "Form 3800"),
+    ):
+        if key in trace and name not in names:
+            names.append(name)
     return names
 
 
