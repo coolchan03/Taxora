@@ -120,7 +120,7 @@ export async function entryView(root) {
         view.ready();
       } else {
         body.replaceChildren(screenView(await rpc("screen", { form: current }), {
-          onInput: () => panel && previewSoon(), onFocus: (name) => panel?.follow({ form: current, name }), onSaved: () => panel?.refresh(0) }));
+          onInput: () => previewSoon(), onFocus: (name) => panel?.follow({ form: current, name }), onSaved: () => panel?.refresh(0) }));
       }
       follow();
     } catch (error) { body.replaceChildren(refusal(error)); }

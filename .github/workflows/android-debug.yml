@@ -157,7 +157,7 @@ jobs:
           It contains a federal 2025 estimate (standard deduction only), a local client list and a form reference catalogue.
 
           - Package: `com.taxora.mobile`
-          - Version: `1.0.12-debug` (versionCode 10011)
+          - Version: `1.0.12-debug` (versionCode 10012)
           - UI/UX design system: UI/UX Pro Max (nicohodt/claude-code-ui-ux-skill)
           - Built by GitHub Actions from `main`.
           EOF
@@ -177,7 +177,7 @@ jobs:
               --notes-file android-debug-notes.md
           fi
 
-  # In-place update test (BUG-014): install 10010, seed a client, install 10011 over it without
+  # In-place update test (BUG-014): install 10011, seed a client, install 10012 over it without
   # uninstalling, then check with an instrumentation test that the new version is running and the
   # client is still readable. Uses the CI debug key for both builds, never the owner release key.
   upgrade:
