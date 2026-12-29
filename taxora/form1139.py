@@ -38,6 +38,15 @@ printed in the 2025 instructions (NOL 2 years, net capital loss 3 years, unused 
 business credit 1 year); waiver elections and ownership-change limits remain reviewed
 facts outside the module.  Interest, penalties and payment application are not part of
 this module.
+
+``letter_detail(...)`` is the separate reviewed workpaper helper for the lettered line 1
+claims and the attachments, computations and statements required by the 2025 instructions
+(What To Attach, lines 1c, 16, 20, 21, 25 and 29, and the line 17 Form 4626 note).  It
+returns the official line 1 descriptions with amounts, a checklist of the What To Attach
+and per-line requirement texts, and the reviewer's attachment confirmations and detail
+text.  ``calculate(...)`` accepts the same mapping as ``detail=`` and adds it under
+``letter_detail``; existing calculate calls without ``detail`` are unchanged.  It is a
+review workpaper, not a filing-readiness determination.
 """
 import datetime
 import re
@@ -253,7 +262,179 @@ def eligibility(*, entity_type, loss_year_end, filing_date, original_return_fili
             "sources": dict(SOURCES)}
 
 
-def calculate(*, columns, claim, claim_of_right_overpayment="0", reviewed, deposit=None):
+# Official lettered line 1 captions from f1139--2025.pdf and matching instruction text
+# from i1139--2025.pdf.  Keep these strings in step with the pinned PDFs.
+_CLAIM_DESCRIPTIONS = {
+    "1a": ("Net operating loss (NOL)",
+           "If the corporation is claiming a tentative refund based on the carryback of any of "
+           "the NOLs discussed under Definitions and Special Rules, include the amount of the "
+           "carryback on line 1a. Attach any statements required. See What To Attach, earlier."),
+    "1b": ("Net capital loss",
+           "Generally, a net capital loss can be carried back 3 years and treated as a short-term "
+           "capital loss in the carryback year. The net capital loss can be carried back only to "
+           "the extent it does not increase or produce an NOL in the tax year to which it is "
+           "carried, provided it is not attributable to a foreign expropriation capital loss. "
+           "For special rules for capital loss carrybacks involving regulated investment "
+           "companies or real estate investment trusts, see sections 1212(a)(3) and (4)."),
+    "1c": ("Unused general business credit",
+           "If the corporation is claiming a tentative refund based on a carryback of an unused "
+           "general business credit, attach a copy of the appropriate credit form for the tax "
+           "year in which the credit arose. Except as provided in section 39(d), an unused "
+           "general business credit can be carried back 1 year. Refigure the credit for the "
+           "carryback year on Form 3800, or the applicable credit form. See the Instructions for "
+           "Form 3800."),
+    "1d": ("Other",
+           "Complete line 1d if Form 1139 is filed to claim a tentative refund based on an "
+           "overpayment of tax due to a claim of right adjustment under section 1341(b)(1). "
+           "See the instructions for line 29, later."),
+}
+
+# The 2025 What To Attach list (i1139--2025.pdf, page 1), in printed order.
+_WHAT_TO_ATTACH = (
+    ("tax_return_first_two_pages", "The first two pages of the corporation’s income tax return."),
+    ("carryback_forms", "All other forms and schedules from which a carryback results (for example, "
+                        "Schedule D (Form 1120), Capital Gains and Losses; Form 3800, General "
+                        "Business Credit, etc.)."),
+    ("form_8886", "All Forms 8886, Reportable Transaction Disclosure Statement, attached to the "
+                  "corporation’s tax return."),
+    ("election_statement", "Any applicable election statement. See Definitions and Special Rules, below."),
+    ("carryback_year_forms", "All carryback year forms and schedules for which items were refigured."),
+)
+
+# Per-line attachment/statement requirements in the 2025 instructions, with trigger functions.
+_LINE_ATTACHMENTS = (
+    ("line1c_credit_form", "1c",
+     "If the corporation is claiming a tentative refund based on a carryback of an unused general "
+     "business credit, attach a copy of the appropriate credit form for the tax year in which the "
+     "credit arose.",
+     lambda result: Decimal(result["claim"]["1c"]) > ZERO),
+    ("line16_tax_computation", "16",
+     "Attach a computation of the refigured tax. Take into account section 1561 when refiguring "
+     "the income tax.",
+     lambda result: _any_after_line(result, "16")),
+    ("form_4626_amt", "17",
+     "Complete and attach Form 4626 for the appropriate tax years before 2018 or after 2022.",
+     lambda result: _needs_form_4626(result)),
+    ("line20_credit_forms", "20",
+     "Attach all applicable forms used to redetermine the general business credit.",
+     lambda result: _any_after_line(result, "20")),
+    ("line21_credit_statement", "21",
+     "If any entry is made on line 21, attach a statement identifying the credit(s) claimed.",
+     lambda result: _any_column_line(result, "21")),
+    ("line25_tax_statement", "25",
+     "If an entry is made on line 25, identify the taxes on an attached statement.",
+     lambda result: _any_column_line(result, "25")),
+    ("line29_computation", "29",
+     "For a tentative refund based on an overpayment of tax under section 1341(b)(1), enter the "
+     "overpayment on line 29 and attach a computation showing the information required by "
+     "Regulations section 5.6411-1(d).",
+     lambda result: Decimal(result["line29"]) > ZERO or Decimal(result["claim"]["1d"]) > ZERO),
+)
+
+# Optional review text for the line 21 and line 25 attached statements; not required
+# separately because the attachment confirmations above are the operative requirement.
+_DETAIL_FIELDS = (
+    ("line21_credits", "21", "If any entry is made on line 21, attach a statement identifying the credit(s) claimed."),
+    ("line25_taxes", "25", "If an entry is made on line 25, identify the taxes on an attached statement."),
+)
+
+ATTACHMENT_KEYS = tuple(key for key, _ in _WHAT_TO_ATTACH) + tuple(item[0] for item in _LINE_ATTACHMENTS)
+
+
+def _any_after_line(result, line):
+    for column in result["columns"]:
+        if Decimal(column["after"].get(line, "0.00")) > ZERO:
+            return True
+    return False
+
+
+def _any_column_line(result, line):
+    for column in result["columns"]:
+        for side in ("before", "after"):
+            if Decimal(column[side].get(line, "0.00")) > ZERO:
+                return True
+    return False
+
+
+def _needs_form_4626(result):
+    for column in result["columns"]:
+        if Decimal(column["after"].get("17", "0.00")) <= ZERO:
+            continue
+        match = re.search(r"\b(19|20)\d{2}\b", str(column.get("label") or ""))
+        if match:
+            year = int(match.group(0))
+            if year < 2018 or year > 2022:
+                return True
+    return False
+
+
+def _attachment_confirmations(attachments):
+    if type(attachments) is not dict:
+        raise refuse(FORM, "Attachments", "Form 1139 attachments need a reviewed confirmation mapping.",
+                     "Give each official attachment key as attached or not_applicable.")
+    unknown = sorted(set(attachments) - set(ATTACHMENT_KEYS))
+    if unknown:
+        raise refuse(FORM, "Attachments", f"Unknown Form 1139 attachment item {unknown[0]!r}.",
+                     "Use only the official What To Attach and line requirement keys.")
+    missing = [key for key in ATTACHMENT_KEYS if key not in attachments]
+    if missing:
+        raise refuse(FORM, "Attachments", f"Form 1139 attachment review is missing {missing[0]!r}.",
+                     "Mark every official attachment item attached or not_applicable.")
+    for key in ATTACHMENT_KEYS:
+        if attachments[key] not in ("attached", "not_applicable"):
+            raise refuse(FORM, "Attachments", f"Form 1139 attachment item {key!r} must be attached or not_applicable.",
+                         "Review the official attachment item and choose attached or not_applicable.")
+    return {key: attachments[key] for key in ATTACHMENT_KEYS}
+
+
+def _build_letter_detail(result, *, attachments, details=None, reviewed):
+    if reviewed is not True:
+        raise refuse(FORM, "Letter detail", "Form 1139 letter detail needs an explicitly reviewed input set.",
+                     "Review the line 1 letters, attachments and statements, then mark them reviewed.")
+    confirmed = _attachment_confirmations(attachments)
+    claims = []
+    for line in CLAIM_LINES:
+        description, instruction = _CLAIM_DESCRIPTIONS[line]
+        amount = result["claim"][line]
+        claims.append({"line": line, "description": description, "amount": amount,
+                       "selected": Decimal(amount) > ZERO, "instruction": instruction})
+    what = []
+    for key, requirement in _WHAT_TO_ATTACH:
+        what.append({"key": key, "requirement": requirement, "status": confirmed[key]})
+    line_requirements = []
+    for key, line, requirement, trigger in _LINE_ATTACHMENTS:
+        triggered = bool(trigger(result))
+        status = confirmed[key]
+        if triggered and status != "attached":
+            raise refuse(FORM, line, f"Form 1139 line {line}: {requirement}",
+                         f"Attach the required document and mark {key} attached before relying on this workpaper.")
+        line_requirements.append({"key": key, "line": line, "requirement": requirement,
+                                  "triggered": triggered, "status": status})
+    if details is None:
+        details = {}
+    if type(details) is not dict:
+        raise refuse(FORM, "Letter detail", "Form 1139 detail text must be a mapping.",
+                     "Give any line 21 or line 25 detail text by key.")
+    detail_keys = tuple(item[0] for item in _DETAIL_FIELDS)
+    unknown = sorted(set(details) - set(detail_keys))
+    if unknown:
+        raise refuse(FORM, "Letter detail", f"Unknown Form 1139 detail item {unknown[0]!r}.",
+                     "Use line21_credits and line25_taxes.")
+    detail_values = {}
+    for key, line, _requirement in _DETAIL_FIELDS:
+        text = details.get(key, "")
+        if text is None:
+            text = ""
+        if not isinstance(text, str):
+            raise refuse(FORM, line, f"Form 1139 line {line} detail must be text.",
+                         f"Enter any {key} detail as text.")
+        detail_values[key] = text.strip()
+    return {"form": FORM, "tax_year": 2025, "claims": claims, "what_to_attach": what,
+            "line_requirements": line_requirements, "details": detail_values,
+            "attachment_confirmations": confirmed, "reviewed": True, "sources": dict(SOURCES)}
+
+
+def calculate(*, columns, claim, claim_of_right_overpayment="0", reviewed, deposit=None, detail=None):
     """Figure Form 1139 lines 11-29 from reviewed before/after columns and claim lines.
 
     ``columns``: 1-3 mappings, each ``{"label": str (optional), "before": {line: amount},
@@ -261,6 +442,9 @@ def calculate(*, columns, claim, claim_of_right_overpayment="0", reviewed, depos
     ``claim_of_right_overpayment``: line 29 amount (section 1341(b)(1)).
     ``deposit``: optional mapping with routing_number, account_number and account_type;
     it fills the line 30 direct deposit screen fields when the refund total is positive.
+    ``detail``: optional reviewed workpaper mapping with ``attachments`` and optional
+    ``details``; when given, the validated letter detail is added under ``letter_detail``.
+    Existing calls without it are unchanged.
     Returns formatted line strings per column plus ``total_decrease`` and ``refund_total``.
     """
     if reviewed is not True:
@@ -330,6 +514,16 @@ def calculate(*, columns, claim, claim_of_right_overpayment="0", reviewed, depos
         "refund_total": amount(refund_total),
         "sources": dict(SOURCES),
     }
+    if detail is not None:
+        if type(detail) is not dict:
+            raise refuse(FORM, "Letter detail", "Form 1139 detail must be a mapping.",
+                         "Give attachments and optional details.")
+        unknown = sorted(set(detail) - {"attachments", "details"})
+        if unknown:
+            raise refuse(FORM, "Letter detail", f"Unknown Form 1139 detail field {unknown[0]!r}.",
+                         "Use only attachments and details.")
+        result["letter_detail"] = _build_letter_detail(
+            result, attachments=detail.get("attachments"), details=detail.get("details"), reviewed=True)
     if deposit is not None:
         if type(deposit) is not dict or set(deposit) != {"routing_number", "account_number", "account_type"}:
             raise refuse(FORM, "30", "Form 1139 direct deposit needs routing_number, account_number and account_type.",
@@ -339,3 +533,20 @@ def calculate(*, columns, claim, claim_of_right_overpayment="0", reviewed, depos
                          "Remove the direct deposit details or enter the refund amount.")
         result["direct_deposit"] = direct_deposit(**deposit)
     return result
+
+
+def letter_detail(*, claim, columns, claim_of_right_overpayment="0", attachments, details=None, reviewed):
+    """Reviewed Form 1139 lettered line 1 and attachment/computation workpaper.
+
+    Returns each line 1 letter with the official caption, amount and selected flag, the
+    What To Attach checklist, the per-line attachment requirements and the reviewer's
+    confirmations and optional statement text.  Refuses unknown or incomplete claim keys,
+    an unconfirmed required attachment and an unconfirmed line 1c/16/17/20/21/25/29 item.
+    This is a review workpaper only; it does not change or add printed Form 1139 lines.
+    """
+    if reviewed is not True:
+        raise refuse(FORM, "Letter detail", "Form 1139 letter detail needs an explicitly reviewed input set.",
+                     "Review the line 1 letters, attachments and statements, then mark them reviewed.")
+    result = calculate(columns=columns, claim=claim, claim_of_right_overpayment=claim_of_right_overpayment,
+                       reviewed=True)
+    return _build_letter_detail(result, attachments=attachments, details=details, reviewed=True)

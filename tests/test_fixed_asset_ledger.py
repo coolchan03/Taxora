@@ -146,14 +146,25 @@ class Dispositions(unittest.TestCase):
             calculate_asset(row)
         self.assertIn("prior years", str(caught.exception))
 
-    def test_same_year_disposal_and_partial_business_use_refused(self):
+    def test_same_year_disposal_is_refused(self):
         with self.assertRaises(ValueError) as caught:
             calculate_asset(asset(disposed="2025-09-01", proceeds="9000.00", recapture_section="1245",
                                   reviewed=True, prior_depreciation="0.00"))
         self.assertIn("same-year", str(caught.exception))
-        with self.assertRaises(ValueError) as caught:
-            calculate_asset(truck(business_use_percent=50, prior_depreciation="0.00"))
-        self.assertIn("less than 100% business use", str(caught.exception))
+
+    def test_partial_use_disposal_is_figured_on_the_business_part(self):
+        made = calculate_asset(asset(description="Mixed-use machine", placed_in_service="2023-02-15",
+                                     business_use_percent=60, prior_depreciation="3120.00",
+                                     disposed="2025-05-15", proceeds="8000.00", expense_of_sale="500.00",
+                                     recapture_section="1245", reviewed=True))
+        self.assertEqual((made["business_cost"], made["current_macrs"], made["accumulated_depreciation"]),
+                         ("6000.00", "576.00", "3696.00"))
+        d = made["disposition"]
+        self.assertEqual((d["proceeds"], d["expense_of_sale"], d["gain_or_loss"]),
+                         ("4800.00", "300.00", "2196.00"))
+        self.assertEqual((d["ordinary_recapture"], d["section_1231_gain"]), ("2196.00", "0.00"))
+        self.assertEqual((d["total_proceeds"], d["total_expense_of_sale"], d["business_use_percent"]),
+                         ("8000.00", "500.00", 60))
 
     def test_1250_needs_reviewed_detail(self):
         with self.assertRaises(ValueError) as caught:

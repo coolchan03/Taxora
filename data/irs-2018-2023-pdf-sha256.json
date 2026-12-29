@@ -409,6 +409,18 @@
       "bytes": 252851,
       "sha256": "b5e99819f1226c3e169e073deb331ea73585303598e80d9417b441ae923e92d5",
       "url": "https://www.irs.gov/pub/irs-prior/i1040sse--2023.pdf"
+    },
+    {
+      "file": "i1040sd--2022.pdf",
+      "bytes": 426928,
+      "sha256": "b2a22372524dd9b16721a2e1c92416235393c1972b321d89691b968da1d825c5",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040sd--2022.pdf"
+    },
+    {
+      "file": "i1040sd--2023.pdf",
+      "bytes": 437537,
+      "sha256": "c7f1e7207e2a2c04fcc15f1555ab156c4c7dbda60d1332b87ceecace8e7cd68b",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040sd--2023.pdf"
     }
   ]
 }

@@ -74,6 +74,57 @@ class W2Wiring(Case):
         self.assertTrue(any("EIN or name" in n.text for n in self.notes(r, "w2", "check")))
 
 
+class PassiveLossWiring(Case):
+    def facts(self, agi="100000"):
+        self.ws.set_value("1040", "1040:p1:11a", agi)
+
+    def test_rental_loss_uses_form_8582_special_allowance(self):
+        self.facts("100000")
+        r = self.ws.set_grid("rentals", [{"address": "A", "3": "1000", "5": "31000", "participation": "Active"}])
+        self.assertEqual(self.value("1040se", "21"), "-30000.00")
+        self.assertEqual(self.value("1040se", "22"), "25000.00")
+        self.assertEqual(self.value("1040s1", "5"), "-25000.00")
+        limit = r.limitations["form8582"]
+        self.assertEqual((limit["line9"], limit["unallowed"]), ("25000.00", "5000.00"))
+        self.assertEqual(limit["activities"][0]["allowed"], "25000.00")
+        self.assertEqual(limit["activities"][0]["suspended"], "5000.00")
+        self.assertTrue(any("Form 8582 limited" in n.text for n in self.notes(r, "rentals", "check")))
+
+    def test_rental_loss_special_allowance_phases_out_above_100000_magi(self):
+        self.facts("120000")
+        r = self.ws.set_grid("rentals", [{"address": "A", "3": "1000", "5": "31000", "participation": "Active"}])
+        self.assertEqual(self.value("1040se", "22"), "15000.00")
+        self.assertEqual(self.value("1040s1", "5"), "-15000.00")
+        self.assertEqual(r.limitations["form8582"]["activities"][0]["suspended"], "15000.00")
+
+    def test_k1_passive_loss_is_limited_by_passive_income_and_suspended(self):
+        self.facts("100000")
+        r = self.ws.set_grid("k1p", [
+            {"payer": "Income LP", "ein": "11-1111111", "treat": "Passive", "1": "10000"},
+            {"payer": "Loss LP", "ein": "22-2222222", "treat": "Passive", "1": "-30000"}])
+        self.assertEqual(self.value("1040se", "30"), "10000.00")
+        self.assertEqual(self.value("1040se", "31"), "10000.00")
+        self.assertEqual(self.value("1040s1", "5"), "")
+        limit = r.limitations["form8582"]
+        self.assertEqual(limit["activities"][0]["allowed"], "10000.00")
+        self.assertEqual(limit["activities"][0]["suspended"], "20000.00")
+
+    def test_k1_nonpassive_loss_still_needs_the_reviewed_allowed_amount(self):
+        self.facts("100000")
+        r = self.ws.set_grid("k1s", [{"payer": "S", "treat": "Nonpassive", "1": "-900"}])
+        self.assertEqual(self.value("1040s1", "5"), "")
+        self.assertTrue(any("loss of 900.00" in n.text for n in self.notes(r, "k1s", "check")))
+        self.ws.set_grid("k1s", [{"payer": "S", "treat": "Nonpassive", "1": "-900", "allowed": "400"}])
+        self.assertEqual(self.value("1040s1", "5"), "-400.00")
+
+    def test_missing_passive_facts_keep_the_manual_allowed_entry(self):
+        self.facts("100000")
+        r = self.ws.set_grid("rentals", [{"address": "A", "3": "1000", "5": "31000"}])
+        self.assertEqual(self.value("1040s1", "5"), "")
+        self.assertTrue(any("line 22" in n.text for n in self.notes(r, "rentals", "check")))
+        self.assertNotIn("form8582", r.limitations)
+
+
 class AssetWiring(Case):
     TRUCK = {"description": "Truck", "activity": "Shop", "placed": "03/01/2024", "cost": "10000",
              "class": "5", "convention": "HY", "prior": "2000", "disposed": "06/01/2025",
@@ -140,12 +191,54 @@ class StillHonestNotes(Case):
         self.assertEqual(self.value("1040s1", "5"), "")
         self.assertTrue(any("loss of 900.00" in n.text for n in self.notes(r, "k1s", "check")))
 
-    def test_other_box_12_and_state_boxes_keep_their_notes(self):
-        r = self.ws.set_grid("w2", [{"employer": "A", "1": "100", "box12": [{"code": "W", "amount": "5"}],
-                                     "states": [{"state": "MI", "tax": "10"}]}])
-        unused = {(n.field, n.text.split(".")[0][:20]) for n in self.notes(r, "w2", "unused")}
-        self.assertIn("box12", {f for f, _t in unused})
-        self.assertIn("states", {f for f, _t in unused})
+    def test_box_12_keeps_its_note_and_w2_state_boxes_reach_the_state_workpaper(self):
+        r = self.ws.set_grid("w2", [{"employer": "A", "ein": "11-1111111", "1": "100", "2": "5",
+                                     "box12": [{"code": "W", "amount": "5"}],
+                                     "states": [{"state": "NY", "state_id": "NY-123", "wages": "100",
+                                                 "tax": "7", "local_wages": "100", "local_tax": "3",
+                                                 "locality": "NYC", "return": "NY IT-201"}]}])
+        unused = {n.field for n in self.notes(r, "w2", "unused")}
+        self.assertIn("box12", unused)
+        self.assertNotIn("states", unused)
+        self.assertEqual(r.state_wages["by_state"]["NY"]["box16"], "100.00")
+        self.assertEqual(r.state_wages["by_state"]["NY"]["box17"], "7.00")
+        self.assertEqual(r.state_wages["by_state"]["NY"]["box18"], "100.00")
+        self.assertEqual(r.state_wages["by_state"]["NY"]["box19"], "3.00")
+        self.assertEqual(r.state_wages["by_state"]["NY"]["state_ids"], ["NY-123"])
+        self.assertEqual(r.state_wages["entries"]["NY IT-201"],
+                         {"state_withholding": "7.00", "nyc_withholding": "3.00"})
+        self.assertEqual(r.state_wages["records"][0]["states"][0]["return"], "NY IT-201")
+        self.assertEqual(r.state_wages["records"][0]["states"][0]["local"], {"NYC": "3.00"})
+        self.assertEqual(r.state_wages["trace"][0]["box15"], "NY")
+        self.assertEqual(r.state_wages["trace"][0]["locality"], "NYC")
+        self.assertEqual(self.notes(r, "w2", "check"), [])
+
+    def test_w2_state_wage_link_accepts_the_reviewed_records(self):
+        from taxora.wage_links import wages
+        r = self.ws.set_grid("w2", [{"employer": "A", "ein": "11-1111111", "1": "100", "2": "5",
+                                     "states": [{"state": "NY", "wages": "100", "tax": "7", "return": "NY IT-201"}]}])
+        federal, states, trace = wages({"filing_status": "single", "lines": {}},
+                                       {"NY IT-201": {}}, r.state_wages["records"], 2025)
+        self.assertEqual(states["NY IT-201"]["state_withholding"], "7.00")
+        self.assertEqual(federal["lines"]["1z"], "100.00")
+        self.assertTrue(any(item["from"] == "11-1111111 box17" and item["amount"] == "7.00" for item in trace))
+
+    def test_w2_state_code_and_local_tax_need_a_state_code(self):
+        r = self.ws.set_grid("w2", [{"employer": "A", "1": "100",
+                                     "states": [{"tax": "10"}, {"state": "MI", "tax": "5"}]}])
+        check = self.notes(r, "w2", "check")
+        self.assertTrue(any("box 15 state code" in n.text for n in check))
+        self.assertEqual(r.state_wages["by_state"]["MI"]["box17"], "5.00")
+
+
+class StateWageStorage(Case):
+    def test_w2_state_boxes_reach_state_entries_and_clear_with_the_row(self):
+        self.ws.set_grid("w2", [{"employer": "A", "ein": "11-1111111", "1": "100", "2": "5",
+                                 "states": [{"state": "NY", "wages": "100", "tax": "7",
+                                             "return": "NY IT-201"}]}])
+        self.assertEqual(self.ws.state_entries("NY IT-201"), {"state_withholding": "7.00"})
+        self.ws.set_grid("w2", [{"employer": "A", "ein": "11-1111111", "1": "100", "2": "5"}])
+        self.assertEqual(self.ws.state_entries("NY IT-201"), {})
 
 
 if __name__ == "__main__":

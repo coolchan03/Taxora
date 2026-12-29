@@ -13,10 +13,17 @@ from pathlib import Path
 from taxora.field_map import FieldMapError
 
 _DIR = Path(__file__).resolve().parent.parent / "data" / "pdf_field_maps"
+# Forms 8867, 5472, 8858 and 8938 have no published 2025 revision.  Their maps live in a
+# separate folder, come from the pinned 2026 reference PDFs, and keep status geometry_only so
+# fill_form still requires allow_unreviewed=True and no 2025 screen treats them as verified.
+_REFERENCE_2026 = frozenset({"8867", "5472", "8858", "8938"})
+_REF_DIR = Path(__file__).resolve().parent.parent / "data" / "pdf_field_maps_2026_reference"
 
 
 def _load(form, year):
     path = _DIR / f"{form}-{year}.json"
+    if not path.is_file() and year == 2025 and str(form) in _REFERENCE_2026:
+        path = _REF_DIR / f"{form}-{year}.json"
     if not path.is_file():
         raise FieldMapError(f"no generated field map for form {form} year {year}")
     data = json.loads(path.read_text(encoding="utf-8"))

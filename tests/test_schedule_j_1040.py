@@ -70,11 +70,9 @@ class ScheduleJArithmetic(unittest.TestCase):
                          ("0.00", "0.00", "0.00", "0.00", "0.00"))
         self.assertEqual(r["line23"], "16914.00")
 
-    def test_capital_gain_detail_is_reported_with_review_note(self):
-        r = run(line1="100000", line2a="30000", line2b="5000", line2c="2000")
-        self.assertEqual((r["line2b"], r["line2c"]), ("5000.00", "2000.00"))
-        self.assertTrue(r["schedule_d_tax_worksheet_required"])
-        self.assertIn("Schedule D Tax Worksheet", r["review_note"])
+    def test_capital_gain_detail_requires_schedule_d_facts(self):
+        with self.assertRaises(DiagnosticError):
+            run(line1="100000", line2a="30000", line2b="5000", line2c="2000")
 
 
 class ScheduleJRateSchedules(unittest.TestCase):

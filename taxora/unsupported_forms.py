@@ -23,9 +23,19 @@ REFERENCE_SHA256 = {
     "8938": "dbc61d2a5b9828fed2471ff356e7af00b09b1f01ab46661e1a6f6ba23f47072e",
 }
 
+# Attachment Sequence No. printed in the pinned 2026 reference copies.  Form 5472 prints no
+# sequence number.  These order the four reference forms in a 2025 print set only; they do
+# not turn the 2026 revisions into verified 2025 forms.
+REFERENCE_SEQUENCE = {"8867": 70, "8858": 140, "8938": 938, "5472": None}
+
 
 def is_unverified_2025(tax_year, form_number: str) -> bool:
     return tax_year == 2025 and form_number in UNVERIFIED_2025
+
+
+def is_reference_2026_form(tax_year, form_number) -> bool:
+    """True for the four forms printed from pinned 2026 copies on a 2025 return."""
+    return tax_year == 2025 and str(form_number) in REFERENCE_SEQUENCE
 
 
 def warning(form_number: str, where: str) -> dict:

@@ -481,17 +481,205 @@ def form1040sh(entries, answers):
             "section": result["section"]}
 
 
+def _json_object_answer(value, title, line, label):
+    text = "" if value is None else str(value).strip()
+    if not text:
+        return None
+    import json
+    try:
+        parsed = json.loads(text)
+    except (TypeError, ValueError):
+        raise refuse(title, line, f"{label} must be JSON text.",
+                     f"Enter the {label} as a JSON object, or leave it blank.") from None
+    if not isinstance(parsed, dict):
+        raise refuse(title, line, f"{label} must be a JSON object.",
+                     f"Enter the {label} as a JSON object, for example {{\"2022\": {{...}}}}.")
+    return parsed
+
+
 def form1040sj(entries, answers):
     """Schedule J (Form 1040), 2025: income averaging lines 1-23 from the screen and prior-year figures."""
     from taxora.schedule_j_1040 import schedule_j
     a = answers or {}
+    facts = _json_object_answer(a.get("year_facts"), "Schedule J (Form 1040)", "Schedule D facts",
+                                "2022-2025 Schedule D Tax Worksheet facts")
     return schedule_j(
         filing_status=(_answer_text(a, "filing_status") or ""), line1=entries.get("1"),
         line2a=entries.get("2a", "0"), line2b=entries.get("2b", "0"), line2c=entries.get("2c", "0"),
         line5=entries.get("5", "0"), line9=entries.get("9", "0"), line13=entries.get("13", "0"),
         line19=entries.get("19", "0"), line20=entries.get("20", "0"), line21=entries.get("21", "0"),
-        reviewed=True,
+        reviewed=True, year_facts=facts,
     )
+
+
+_SEI_ROWS = (
+    (1, "w3", "w6", ("w9", "w10", "w11", "w12"), "w21", "w24", (1, 2, 7, 8)),
+    (2, "w4", "w7", ("w13", "w14", "w15", "w16"), "w22", "w25", (3, 4, 9, 10)),
+    (3, "w5", "w8", ("w17", "w18", "w19", "w20"), "w23", "w26", (5, 6, 11, 12)),
+)
+_SEI_CHECK_KEYS = tuple(f"cb{n}" for n in range(1, 13))
+
+
+def form1040sei(entries, answers):
+    """Schedule EIC (Form 1040), 2025: lines 4a/4b checks from each child row and reviewed facts.
+
+    Lines 4a/4b are the only check-box results on the schedule; the EIC amount itself is figured on
+    Form 1040 line 27a.  Each present child row needs its four year digits and reviewed answers
+    child_N_younger, child_N_student and child_N_disabled (yes or no).
+    """
+    a = answers or {}
+    out = {key: "" for key in _SEI_CHECK_KEYS}
+    for number, name_key, ssn_key, year_keys, rel_key, months_key, (a_yes, a_no, b_yes, b_no) in _SEI_ROWS:
+        row = [entries.get(name_key, ""), entries.get(ssn_key, ""), entries.get(rel_key, ""),
+               entries.get(months_key, "")] + [entries.get(key, "") for key in year_keys]
+        if not any(str(value).strip() for value in row):
+            continue
+        digits = [str(entries.get(key, "")).strip() for key in year_keys]
+        if any(not digit for digit in digits) or any(len(digit) != 1 or not digit.isdigit() for digit in digits):
+            raise refuse("Schedule EIC (Form 1040)", "3",
+                         f"Child {number} needs all four year-of-birth digits on line 3.",
+                         f"Enter the four digits of child {number}'s birth year, or clear the child row.")
+        year = int("".join(digits))
+        months = str(entries.get(months_key, "")).strip()
+        if months and (not months.isdigit() or not 1 <= int(months) <= 12):
+            raise refuse("Schedule EIC (Form 1040)", "6",
+                         f"Child {number} line 6 months must be a whole number from 1 to 12.",
+                         f"Enter the number of months child {number} lived with you, or leave it blank.")
+        flags = {}
+        for key, label in (("younger", "younger than you (or your spouse if filing jointly)"),
+                           ("student", "a student"), ("disabled", "permanently and totally disabled")):
+            value = (_answer_text(a, f"child_{number}_{key}") or "").lower()
+            if value not in ("yes", "no"):
+                raise refuse("Schedule EIC (Form 1040)", "4a" if key != "disabled" else "4b",
+                             f"Child {number} needs a yes or no answer: was the child {label}?",
+                             f"Answer child_{number}_{key} with yes or no, or clear the child row.")
+            flags[key] = value
+        if year > 2006 and flags["younger"] == "yes":
+            continue
+        under_24 = year >= 2002
+        four_a_yes = under_24 and flags["student"] == "yes" and flags["younger"] == "yes"
+        if four_a_yes:
+            out[f"cb{a_yes}"] = "X"
+        else:
+            out[f"cb{a_no}"] = "X"
+            out[f"cb{b_yes if flags['disabled'] == 'yes' else b_no}"] = "X"
+    return out
+
+
+def form1040v(entries, answers):
+    """Form 1040-V, 2025: validate and format line 3 from the screen or the reviewed amount due."""
+    a = answers or {}
+    raw = str(entries.get("3", "")).strip() or (_answer_text(a, "amount_due") or "")
+    if not raw:
+        raise refuse("Form 1040-V", "3", "Form 1040-V line 3 needs the amount you are paying.",
+                     "Enter the amount on line 3, or answer the Form 1040 line 37 amount due.")
+    amount = _dec(raw, "Form 1040-V", "3")
+    if amount <= 0:
+        raise refuse("Form 1040-V", "3", "Form 1040-V line 3 must be more than zero.",
+                     "Use Form 1040-V only when you are paying an amount with the return.")
+    return {"3": _cents(amount)}
+
+
+_1045_CALC_INPUT_LINES = ("10", "11", "12", "14", "16", "17", "18", "20", "21", "22", "25", "26", "27", "29")
+_1139_CALC_INPUT_LINES = ("11", "12", "14", "16", "17", "18", "20", "21", "24", "25")
+
+
+def _year_columns(entries, lines, form, labels):
+    columns = []
+    for index in range(1, 4):
+        before, after = {}, {}
+        for line in lines:
+            left = entries.get(f"{line}.y{index}b")
+            right = entries.get(f"{line}.y{index}a")
+            if left is not None and str(left).strip():
+                before[line] = str(left).strip()
+            if right is not None and str(right).strip():
+                after[line] = str(right).strip()
+        if before or after:
+            if index != len(columns) + 1:
+                raise refuse(form, "10-32" if form == "Form 1045" else "11-28",
+                             f"{form} year columns must be filled from year 1 without a gap.",
+                             "Fill year 1 first, then year 2, then year 3.")
+            column = {"before": before, "after": after}
+            label = _answer_text(labels, f"year_{index}_label")
+            if label:
+                column["label"] = label
+            columns.append(column)
+    if not columns:
+        raise refuse(form, "10-32" if form == "Form 1045" else "11-28",
+                     f"{form} needs before and after carryback amounts for at least one year.",
+                     "Enter a carryback year's before and after columns.")
+    return columns
+
+
+def form1045(entries, answers):
+    """Form 1045, 2025: Calculate adapter for claim lines 1a-1c, year columns, line 33 and detail."""
+    from taxora import form1045 as module
+    from taxora.print_from_calc import form1045_lines
+    a = answers or {}
+    claim = {line: str(entries[line]).strip() for line in module.CLAIM_LINES
+             if entries.get(line) is not None and str(entries.get(line)).strip()}
+    columns = _year_columns(entries, _1045_CALC_INPUT_LINES, "Form 1045", a)
+    claim_right = str(entries.get("33", "")).strip() or "0"
+    if (_answer_text(a, "claimant") or "").strip():
+        module.eligibility(
+            claimant=(_answer_text(a, "claimant") or "").strip(),
+            loss_year_end=_answer_text(a, "loss_year_end"),
+            filing_date=_answer_text(a, "filing_date"),
+            original_return_filing_date=_answer_text(a, "original_return_filing_date"),
+            claim=claim, claim_of_right_overpayment=claim_right,
+            nol_kind=(_answer_text(a, "nol_kind") or "none").strip(),
+            section_965_year=_flag(_answer_text(a, "section_965_year")),
+            column_count=len(columns), reviewed=True)
+    detail = _json_object_answer(a.get("letter_detail"), "Form 1045", "Letter detail",
+                                 "letter detail and attachment review")
+    deposit = None
+    routing = _answer_text(a, "direct_deposit_routing")
+    account = _answer_text(a, "direct_deposit_account")
+    kind = (_answer_text(a, "direct_deposit_type") or "").strip().lower()
+    if routing or account or kind:
+        if not (routing and account and kind):
+            raise refuse("Form 1045", "34", "Form 1045 direct deposit needs routing, account and type answers.",
+                         "Answer direct_deposit_routing, direct_deposit_account and direct_deposit_type, or leave all three blank.")
+        deposit = {"routing_number": routing, "account_number": account, "account_type": kind}
+    result = module.calculate(columns=columns, claim=claim, claim_of_right_overpayment=claim_right,
+                              reviewed=True, deposit=deposit, detail=detail)
+    return form1045_lines(result)
+
+
+def form1139(entries, answers):
+    """Form 1139, 2025: Calculate adapter for claim lines 1a-1d, year columns, line 29 and detail."""
+    from taxora import form1139 as module
+    from taxora.print_from_calc import form1139_lines
+    a = answers or {}
+    claim = {line: str(entries[line]).strip() for line in module.CLAIM_LINES
+             if entries.get(line) is not None and str(entries.get(line)).strip()}
+    columns = _year_columns(entries, _1139_CALC_INPUT_LINES, "Form 1139", a)
+    claim_right = str(entries.get("29", "")).strip() or "0"
+    if (_answer_text(a, "entity_type") or "").strip():
+        module.eligibility(
+            entity_type=(_answer_text(a, "entity_type") or "").strip(),
+            loss_year_end=_answer_text(a, "loss_year_end"),
+            filing_date=_answer_text(a, "filing_date"),
+            original_return_filing_date=_answer_text(a, "original_return_filing_date"),
+            claim=claim, claim_of_right_overpayment=claim_right,
+            nol_kind=(_answer_text(a, "nol_kind") or "none").strip(),
+            section_965_year=_flag(_answer_text(a, "section_965_year")),
+            column_count=len(columns), reviewed=True)
+    detail = _json_object_answer(a.get("letter_detail"), "Form 1139", "Letter detail",
+                                 "letter detail and attachment review")
+    deposit = None
+    routing = _answer_text(a, "direct_deposit_routing")
+    account = _answer_text(a, "direct_deposit_account")
+    kind = (_answer_text(a, "direct_deposit_type") or "").strip().lower()
+    if routing or account or kind:
+        if not (routing and account and kind):
+            raise refuse("Form 1139", "30", "Form 1139 direct deposit needs routing, account and type answers.",
+                         "Answer direct_deposit_routing, direct_deposit_account and direct_deposit_type, or leave all three blank.")
+        deposit = {"routing_number": routing, "account_number": account, "account_type": kind}
+    result = module.calculate(columns=columns, claim=claim, claim_of_right_overpayment=claim_right,
+                              reviewed=True, deposit=deposit, detail=detail)
+    return form1139_lines(result)
 
 
 _SN_INPUT_LINES = ("7c", "w3", "w4", "w5", "w6", "w7", "w8", "w9")

@@ -1,7 +1,9 @@
 """Reviewed federal individual tax: IRS table, QDCGT, Form 8995 (2024, 2025 and 2026).
 
 Tax years 2024, 2025 and 2026 are supported; each uses its own pinned IRS tax table,
-rate brackets and capital-gain thresholds, and never borrows another year's.
+rate brackets and capital-gain thresholds, and never borrows another year's. ordinary_tax
+also figures 2022 and 2023 through the pinned prior-year Tax Table and Tax Computation
+Worksheet in taxora.prior_years for the prior-year Schedule D Tax Worksheet path.
 Below $100k use the published IRS tax table; above use the Tax Computation
 Worksheet. Qualified capital gains use the line 16 QDCGT worksheet, or the
 Schedule D Tax Worksheet when Schedule D line 18 or 19 has an amount. No Form
@@ -76,9 +78,22 @@ def status_check(status):
     return "mfj" if status=="qss" else status
 
 def ordinary_tax(taxable,status,year=2025):
-    rules=year_rules.rules_for(year)
     st=status_check(status)
     need(type(taxable) is int and taxable>=0,"Nonnegative exact-cent taxable income required.")
+    if year in (2022,2023):
+        # Pinned prior-year Tax Table (under $100,000) and Tax Computation Worksheet
+        # (taxora/prior_years/table_YYYY.py and yYYYY.py), used by the 2022/2023
+        # Schedule D Tax Worksheet when it is completed for Form 1040 line 16.
+        from decimal import Decimal,ROUND_HALF_UP
+        from .prior_years.engine import PriorYearError,tax as prior_tax
+        try:
+            due=prior_tax(year,st,Decimal(taxable)/Decimal(100))
+        except PriorYearError as exc:
+            need(False,f"{year} tax could not be figured: {exc}")
+        cents_due=int((due*100).to_integral_value(rounding=ROUND_HALF_UP))
+        return cents_due,{"method":"prior_year_tax_table_or_computation_worksheet",
+                          "tax_year":year,"taxable_income":usd(taxable)}
+    rules=year_rules.rules_for(year)
     table,_,_,_=_TABLES[year]
     lower=_LOWER[year]
     if taxable<10000000:

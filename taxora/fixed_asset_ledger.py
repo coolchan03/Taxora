@@ -61,8 +61,27 @@ is mid-month (half a month in the month placed in service or disposed of).  The 
 period is taken from the property kind and method; a supplied `recovery_years` must agree
 with it.  Section 179 and the special allowance are refused for real property here.
 
-Not built and refused or left to the reviewer: other tax years, section 179 recapture,
-dispositions with less than 100% business use, and state schedules.
+Section 179 recapture (2025 Instructions for Form 4797 Part IV column (a); Publication
+946 chapter 2): when a reviewed prior-year `prior_section_179` asset (not listed property)
+falls to 50% or less business use in the current year, Form 4797 Part IV column (a) line
+33 is the section 179 deduction claimed; line 34 is the MACRS/ADS depreciation that would
+have been allowable on that amount from the placed-in-service year through the current
+year (the current year multiplied by the current business-use percentage); line 35 is
+the excess and is reported as other income. The asset's basis is increased by the
+recapture amount. A disposal uses the normal section 1245/1250 recapture instead. The
+reviewer gives `prior_section_179`, optional `prior_special_allowance`, and
+`original_business_use_percent` (default 100); `prior_depreciation` must include the
+prior section 179 deduction.
+
+Partial-use disposals (Publication 544, Property Used Partly for Business or Rental):
+the business part is reported on Form 4797 and the personal part is not reported here.
+The business-use percentage allocates the cost, prior depreciation and current-year
+depreciation. By default it also allocates total proceeds and expense of sale; the
+reviewer may give explicit `business_proceeds` and `business_expense_of_sale` from the
+property's fair-market-value allocation instead. A business loss is figured but is not
+routed to Form 4797 lines 6 or 13.
+
+Not built and refused or left to the reviewer: other tax years and state schedules.
 """
 from __future__ import annotations
 
@@ -85,10 +104,11 @@ TAX_YEARS = (2025, 2026)  # 2026 uses the 2025 Form 4562/4797 rules as a PROVISI
 CLASSES = (3, 5, 7, 10, 15, 20)
 CENT = Decimal("0.01")
 SOURCE = ("2025 Form 4562 instructions (Part I lines 1-13; Part III column (g) Step 3; Part V listed property); "
-          "2025 Form 4797 instructions (Part IV section 280F(b)(2) recapture); taxora.section179; "
+          "2025 Form 4797 instructions (Part IV section 179 and section 280F(b)(2) recapture); taxora.section179; "
           "taxora.form4562_listed_property; taxora.macrs (Pub. 946 Tables A-1 to A-5); Publication 946 (2025) "
-          "chapter 5 recapture of excess depreciation, straight-line ADS method (Tables A-8 to A-12) and "
-          "mid-month real property (Tables A-6, A-7a, A-13 and A-13a)")
+          "chapter 2 section 179 recapture, chapter 5 recapture of excess depreciation, straight-line ADS method "
+          "(Tables A-8 to A-12), mid-month real property (Tables A-6, A-7a, A-13 and A-13a), and Publication 544 "
+          "(2025) property used partly for business or rental")
 PROPERTY_KINDS = ("personal", "residential_rental", "nonresidential_real")
 _REAL_KIND_ALIASES = {"personal": "personal", "residential": "residential_rental",
                       "residential_rental": "residential_rental", "nonresidential": "nonresidential_real",
@@ -142,14 +162,14 @@ _KEYS = {
     "recovery_years", "convention", "method", "section_179", "special_allowance",
     "prior_depreciation", "book_depreciation", "disposed", "proceeds", "expense_of_sale",
     "recapture_section", "detail", "reviewed", "listed_property", "property_kind", "ads_recovery_years",
+    "prior_section_179", "prior_special_allowance", "original_business_use_percent",
+    "business_proceeds", "business_expense_of_sale",
 }
 _LISTED_FIRST_KEYS = {"passenger_automobile", "qualified_business_pct", "special_allowance_facts"}
 _LISTED_LATER_KEYS = {"passenger_automobile", "qualified_business_pct", "truck_or_van",
                       "original_business_pct", "method", "depreciable_basis", "ads_recovery_years"}
 _SECTION_179_INPUT_KEYS = {"total_cost", "business_income", "carryover_in"}
-_NOT_BUILT = (
-    "section 179 recapture", "dispositions with less than 100% business use", "state schedules",
-)
+_NOT_BUILT = ("state schedules",)
 _ASSET_ID = re.compile(r"[A-Za-z0-9_.:-]{1,160}")
 
 
@@ -515,6 +535,9 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
         if raw.get("proceeds") not in (None, "") or raw.get("expense_of_sale") not in (None, ""):
             raise refuse(_FORM, "Disposal", "Enter a sales price or expense of sale only with a disposal date.",
                          "Add the disposal date, or remove the sales price and expense of sale.")
+        if raw.get("business_proceeds") not in (None, "") or raw.get("business_expense_of_sale") not in (None, ""):
+            raise refuse(_FORM, "Disposal", "Enter business proceeds or business expense only with a disposal date.",
+                         "Add the disposal date, or remove the business allocation fields.")
         if raw.get("recapture_section") not in (None, ""):
             raise refuse(_FORM, "Recapture section", "Enter the recapture section only with a disposal date.",
                          "Add the disposal date, or remove the recapture section.")
@@ -539,12 +562,72 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
                      "Section 179 applies only to property placed in service in the tax year.",
                      "Move the section 179 election to the year the property was placed in service, or remove it.")
 
-    business_cost = (cost * Decimal(percent) / Decimal(100)).quantize(CENT, rounding=ROUND_HALF_UP)
-    if section_179 + special > business_cost:
-        raise refuse("Form 4562", "Line 19 column (c)",
-                     "Section 179 and the special allowance cannot be more than the business cost.",
-                     "Lower the section 179 or special allowance, or correct the cost and business use.")
-    basis = business_cost - section_179 - special
+    prior_179 = _amount(raw.get("prior_section_179"), "Prior section 179", "Prior-year section 179 deduction")
+    prior_special = _amount(raw.get("prior_special_allowance"), "Prior special allowance",
+                            "Prior-year special depreciation allowance")
+    original_pct = raw.get("original_business_use_percent", 100)
+    if type(original_pct) is not int or not 1 <= original_pct <= 100:
+        raise refuse(_FORM, "Original business use",
+                     "Original business-use percent must be a whole number from 1 to 100.",
+                     "Enter the business-use percentage in the placed-in-service year from 1 to 100.")
+    if prior_179:
+        if not prior_given:
+            raise refuse("Form 4797", "Part IV line 33",
+                         "Enter prior depreciation (including the prior section 179 deduction) to figure section 179 recapture.",
+                         "Enter prior_depreciation for the years before this tax year.")
+        if placed.year >= tax_year:
+            raise refuse("Form 4797", "Part IV column (a)",
+                         "Section 179 recapture applies only to property placed in service in a prior year.",
+                         "For property placed in service this year, enter the election as section_179 instead.")
+        if disposed is not None:
+            raise refuse("Form 4797", "Part IV column (a)",
+                         "A disposed section 179 asset uses section 1245 or 1250 recapture in Part III, not Part IV section 179 recapture.",
+                         "Remove prior_section_179 for a disposal and enter the prior section 179 deduction in prior_depreciation.")
+        if real_property:
+            raise refuse("Form 4797", "Part IV column (a)",
+                         "Section 179 recapture is not figured for real property in this ledger.",
+                         "Remove prior_section_179 for real property.")
+        if raw.get("listed_property") is not None:
+            raise refuse("Form 4797", "Part IV column (b)",
+                         "Listed property whose business use falls to 50% or less uses section 280F(b)(2) recapture, not the section 179 column.",
+                         "Remove prior_section_179 and use the listed_property facts.")
+        if percent > 50:
+            raise refuse("Form 4797", "Part IV column (a)",
+                         "Section 179 recapture applies only when business use falls to 50% or less this year.",
+                         "Remove prior_section_179 when current business use is more than 50%.")
+        if original_pct <= 50:
+            raise refuse("Form 4797", "Part IV column (a)",
+                         "The placed-in-service-year business use must be more than 50% for a section 179 deduction.",
+                         "Correct original_business_use_percent.")
+        if prior < prior_179 + prior_special:
+            raise refuse(_FORM, "Prior depreciation",
+                         "Prior depreciation must include the prior section 179 deduction and prior special allowance.",
+                         "Enter prior_depreciation as the total allowed before this tax year.")
+    else:
+        if prior_special:
+            raise refuse(_FORM, "Prior special allowance",
+                         "Enter a prior special allowance only with prior_section_179 for section 179 recapture.",
+                         "Remove prior_special_allowance or add the prior section 179 deduction.")
+        if raw.get("original_business_use_percent") not in (None, "") and original_pct != 100:
+            raise refuse(_FORM, "Original business use",
+                         "Original business-use percent is used only with prior_section_179 recapture.",
+                         "Remove original_business_use_percent or add the prior section 179 deduction.")
+
+    original_business_cost = (cost * Decimal(original_pct) / Decimal(100)).quantize(CENT, rounding=ROUND_HALF_UP)
+    if prior_179:
+        if prior_179 + prior_special > original_business_cost:
+            raise refuse("Form 4797", "Part IV line 33",
+                         "Prior section 179 and prior special allowance cannot be more than the original business cost.",
+                         "Correct the prior section 179, prior special allowance or original business use.")
+        business_cost = original_business_cost
+        basis = original_business_cost - prior_179 - prior_special
+    else:
+        business_cost = (cost * Decimal(percent) / Decimal(100)).quantize(CENT, rounding=ROUND_HALF_UP)
+        if section_179 + special > business_cost:
+            raise refuse("Form 4562", "Line 19 column (c)",
+                         "Section 179 and the special allowance cannot be more than the business cost.",
+                         "Lower the section 179 or special allowance, or correct the cost and business use.")
+        basis = business_cost - section_179 - special
     if prior > business_cost:
         raise refuse(_FORM, "Prior depreciation", "Prior depreciation cannot be more than the business cost.",
                      "Correct the prior depreciation or the cost.")
@@ -560,15 +643,40 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
         if disposed < placed:
             raise refuse(_FORM, "Date disposed of", "The disposal date cannot be before the placed-in-service date.",
                          "Correct the two dates.")
-        if percent != 100:
-            raise refuse("Form 4797", "Part III",
-                         "A disposal with less than 100% business use is not figured here.",
-                         "Allocate the business part of the sale on Form 4797 and enter it there.")
         if raw.get("proceeds") in (None, ""):
             raise refuse("Form 4797", "Line 20", "Enter the sales price for a disposed asset.",
                          "Enter the amount realized on the sale or exchange.")
         proceeds = _amount(raw.get("proceeds"), "Sales price", "Sales price", required=True)
         expense = _amount(raw.get("expense_of_sale"), "Expense of sale", "Expense of sale")
+        if percent == 100:
+            if raw.get("business_proceeds") not in (None, "") or raw.get("business_expense_of_sale") not in (None, ""):
+                raise refuse("Form 4797", "Line 20",
+                             "Business proceeds and business expense apply only to a disposal with less than 100% business use.",
+                             "Remove the business allocation fields for a 100% business-use asset.")
+            business_proceeds = proceeds
+            business_expense = expense
+        else:
+            # Publication 544: allocate selling price, selling expenses and basis between the
+            # business part and the personal part.  The business-use percentage is the default
+            # allocation; reviewed fair-market-value amounts can override it.
+            if raw.get("business_proceeds") in (None, ""):
+                business_proceeds = (proceeds * Decimal(percent) / Decimal(100)).quantize(CENT, rounding=ROUND_HALF_UP)
+            else:
+                business_proceeds = _amount(raw.get("business_proceeds"), "Business proceeds",
+                                            "Business part of sales price")
+                if business_proceeds > proceeds:
+                    raise refuse("Form 4797", "Line 20",
+                                 "Business proceeds cannot be more than the total sales price.",
+                                 "Enter only the business part of the sales price.")
+            if raw.get("business_expense_of_sale") in (None, ""):
+                business_expense = (expense * Decimal(percent) / Decimal(100)).quantize(CENT, rounding=ROUND_HALF_UP)
+            else:
+                business_expense = _amount(raw.get("business_expense_of_sale"), "Business expense of sale",
+                                           "Business part of expense of sale")
+                if business_expense > expense:
+                    raise refuse("Form 4797", "Line 20",
+                                 "Business expense of sale cannot be more than the total expense of sale.",
+                                 "Enter only the business part of the expense of sale.")
         recapture_section = raw.get("recapture_section")
         if recapture_section not in ("1245", "1250"):
             raise refuse("Form 4797", "Part III", "Choose recapture section 1245 or 1250 for a disposed asset.",
@@ -606,6 +714,8 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
     listed_info = None
     listed_recapture = None
     listed_recapture_amount = Decimal("0.00")
+    section_179_recapture = None
+    section_179_recapture_amount = Decimal("0.00")
     if raw.get("listed_property") is not None:
         if disposed is not None:
             raise refuse("Form 4797", "Part III",
@@ -713,6 +823,38 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
                            "line28": res["line28"], "line29": res["line29"], "source": res["source"]}
             if listed_recapture is not None:
                 listed_info["recapture"] = listed_recapture
+    elif prior_179:
+        # 2025 Instructions for Form 4797 Part IV column (a); Publication 946 chapter 2.
+        # Line 33 is the section 179 deduction claimed.  Line 34 is the regular MACRS/ADS
+        # depreciation that would have been allowable on that section 179 amount from the
+        # placed-in-service year through the current year; the current year uses the current
+        # business-use percentage.  The remaining basis is depreciated separately at the
+        # current business-use percentage.
+        recovery_year = tax_year - placed_year + 1
+        method_label = method
+
+        def _schedule_rows_for(amount):
+            if method == "ADS":
+                return _ads_personal_schedule(amount, ads_years, convention)
+            return [row["amount"] for row in macrs.schedule(amount, years, convention)]
+
+        remaining_rows = _schedule_rows_for(basis)
+        if 1 <= recovery_year <= len(remaining_rows):
+            full = remaining_rows[recovery_year - 1]
+        current = (full * Decimal(percent) / Decimal(100)).quantize(CENT, rounding=ROUND_HALF_UP)
+        claimed_rows = _schedule_rows_for(prior_179)
+        recomputed = sum(claimed_rows[:max(0, recovery_year - 1)], Decimal("0.00"))
+        if 1 <= recovery_year <= len(claimed_rows):
+            recomputed += (claimed_rows[recovery_year - 1] * Decimal(percent) / Decimal(100)).quantize(
+                CENT, rounding=ROUND_HALF_UP)
+        recapture = max(Decimal("0.00"), prior_179 - recomputed)
+        if recapture > 0:
+            section_179_recapture_amount = recapture
+            section_179_recapture = {
+                "column": "section_179", "prior_section_179": _fmt(prior_179),
+                "recomputed_depreciation": _fmt(recomputed), "line_33": _fmt(prior_179),
+                "line_34": _fmt(recomputed), "line_35": _fmt(recapture),
+            }
     elif placed_year <= tax_year:
         recovery_year = tax_year - placed_year + 1
         method_label = method
@@ -744,16 +886,16 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
     else:
         accumulated = prior + current
         total_allowed = prior + current
-    adjusted_basis = business_cost - accumulated + listed_recapture_amount
+    adjusted_basis = business_cost - accumulated + listed_recapture_amount + section_179_recapture_amount
     if adjusted_basis < 0:
         raise refuse(_FORM, "Accumulated depreciation",
-                     "Accumulated depreciation is more than the business cost plus the listed-property recapture.",
+                     "Accumulated depreciation is more than the business cost plus the listed-property or section 179 recapture.",
                      "Check the prior depreciation, section 179 and special allowance.")
 
     disposition = None
     if disposed is not None:
-        line20 = proceeds
-        line21 = business_cost + expense
+        line20 = business_proceeds
+        line21 = business_cost + business_expense
         line22 = total_allowed
         if line22 > line21:
             raise refuse("Form 4797", "Line 22",
@@ -790,7 +932,7 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
         else:
             reason = "held one year or less"
         disposition = {
-            "date_sold": disposed.isoformat(), "proceeds": _fmt(line20), "expense_of_sale": _fmt(expense),
+            "date_sold": disposed.isoformat(), "proceeds": _fmt(line20), "expense_of_sale": _fmt(business_expense),
             "cost_plus_expense": _fmt(line21), "depreciation_allowed": _fmt(line22),
             "adjusted_basis": _fmt(line23), "gain_or_loss": _fmt(line24), "long_term": long_term,
             "recapture_section": recapture_section, "ordinary_recapture": _fmt(ordinary),
@@ -803,6 +945,13 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
                             if recapture_section == "1250" else "")) if routed else
                             "Compute the loss or short-term gain on Form 4797 Part I or II; it is not put on lines 6 or 13 here."),
         }
+        if percent != 100:
+            disposition["business_use_percent"] = percent
+            disposition["total_proceeds"] = _fmt(proceeds)
+            disposition["total_expense_of_sale"] = _fmt(expense)
+            disposition["note"] = ("Business-use percentage allocates the selling price, selling expenses and basis; "
+                                   "the personal-use part is not reported on Form 4797.")
+            disposition["review_note"] += " The personal-use part of the sale is not reported on Form 4797."
 
     status = "disposed" if disposed is not None else ("not_placed" if placed_year > tax_year else "active")
     out = {
@@ -828,6 +977,13 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
         out["listed_property"] = listed_info
     if listed_recapture is not None:
         out["listed_property_recapture"] = listed_recapture
+    if prior_179:
+        out["prior_section_179"] = _fmt(prior_179)
+        out["original_business_use_percent"] = original_pct
+        if prior_special:
+            out["prior_special_allowance"] = _fmt(prior_special)
+    if section_179_recapture is not None:
+        out["section_179_recapture"] = section_179_recapture
     if tax_year == 2026:
         out = provisional_2026.mark(out, "f4562", "f4797")
         out["rules_tax_year"] = 2025
@@ -864,6 +1020,7 @@ def build_ledger(assets, *, tax_year=2025, section_179_inputs=None):
     book_seen = False
     part_iv_rows = []
     listed_recapture_total = Decimal("0.00")
+    section_179_recapture_total = Decimal("0.00")
     for e in entries:
         for k in totals:
             totals[k] += Decimal(e[k])
@@ -884,6 +1041,11 @@ def build_ledger(assets, *, tax_year=2025, section_179_inputs=None):
             part_iv_rows.append({"property_id": e["asset_id"], "column": r["column"],
                                  "line_33": r["line_33"], "line_34": r["line_34"]})
             listed_recapture_total += Decimal(r["line_35"])
+        if e.get("section_179_recapture"):
+            r = e["section_179_recapture"]
+            part_iv_rows.append({"property_id": e["asset_id"], "column": r["column"],
+                                 "line_33": r["line_33"], "line_34": r["line_34"]})
+            section_179_recapture_total += Decimal(r["line_35"])
     line14 = sum((Decimal(e["form_4562_candidates"]["line_14"]) for e in entries), Decimal("0.00"))
     line17 = sum((Decimal(e["form_4562_candidates"]["line_17"]) for e in entries), Decimal("0.00"))
 
@@ -955,6 +1117,7 @@ def build_ledger(assets, *, tax_year=2025, section_179_inputs=None):
         "section_179_allowed": part_i["lines"]["12"],
         "section_179_carryover": part_i["lines"]["13"],
         "listed_property_recapture": _fmt(listed_recapture_total),
+        "section_179_recapture": _fmt(section_179_recapture_total),
     })
     out = {
         "schema": RESULT_SCHEMA, "tax_year": tax_year, "assets": entries,

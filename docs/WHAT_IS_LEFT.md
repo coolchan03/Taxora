@@ -39,25 +39,36 @@ No state return is filing-ready and no state rules have had a human second revie
 
 ## 3. Federal 2025
 
-- Completion checklist: 46 done, 63 partial, 2 to do, 4 screen/print items left for later.
-- Calculate is wired for 58 form screens (`taxora/form_calcs.py`), including Schedule 1-A, H, J, R, N (1120), 1040-X, 1120-X,
+- Completion checklist: 46 done, 64 partial, 1 to do, 4 screen/print items left for later (2026-12-29).
+- Calculate is wired for 129 form screens (`taxora/form_calcs.py`), including Schedule 1-A, H, J, R, N (1120), 1040-X, 1120-X,
   5329, 6781, 8859, 8995-A Schedules A and D, 8825 Schedule A, 1120-S Schedule D, 1040-SR, 8889, 8993, 7203, 8611, 4137, 4868,
-  8919, 8959 and 2441; Form 1040-ES also has a Calculate button. Still collect-and-print only: Schedule EIC and Form 1040-V.
+  8919, 8959, 2441, Schedule EIC, Form 1040-V, Form 1045 and Form 1139; Form 1040-ES also has a Calculate button. No supporting
+  2025 screen in this list is collect-and-print only. Schedule EIC Calculate sets the lines 4a/4b check boxes; the EIC amount
+  stays on Form 1040 line 27a. Form 1040-V validates/formats line 3 or the reviewed line 37 amount.
 - Schedule R, the 1040-ES worksheet, Schedule 1-A, Schedules H and J, Form 1120 Schedule N, and Forms 1045 and 1139 calculations
-  are built. Forms 1045 and 1139 cover the claim lines and computation columns (lines 10-34 / 11-29), the eligibility gate and
-  direct deposit screen fields; the Schedule J Schedule D Tax Worksheet path and 1045/1139 letter detail remain open.
+  are built. Forms 1045 and 1139 cover the claim lines and computation columns (lines 10-34 / 11-29), the eligibility gate,
+  direct deposit screen fields and reviewed line 1 letter/attachment workpapers. Schedule J now has the 2022-2025 Schedule D
+  Tax Worksheet path when line 2b/2c is more than zero, with one third of lines 2b/2c allocated to each base year and the
+  prior-year rate schedules; `year_facts` is required for 2022-2025.
 - Form 4868 now covers fiscal-year dates, the page 4 paper mailing address table and the electronic payment confirmation number.
   Form 1040-X covers filing status, the presidential fund boxes, carryback boxes, Part I dependents and counts, and the explanation;
   Form 1120-X covers Questions A/B, the explanation and the carryback claim, and routes quick refunds of estimated tax to Form 4466.
 - Print maps for 4136 and 1118. Forms 1045, 1139, 8810 and 1065-X maps were added 2026-12-25 (claim lines and year columns; Form
   8810 has 20 fields and Form 1065-X has 221 fields; header and other boxes by position; pages looked at on the rendered PDFs).
 - Spreadsheet entry: W-2 box 12 codes A/B/M/N/K, excess Social Security, prior depreciation and reviewed disposals are wired.
-  The fixed-asset ledger now covers listed-property annual limits, the section 179 Part I/business-income limit, ADS straight-line
-  recovery, mid-month real property (27.5/39/30/40 years) and section 280F(b)(2) listed-property recapture with a Form 4797
-  Part IV column (b) row. Open: state and local boxes, rental and K-1 passive loss limits, section 179 recapture, partial-use
-  disposals and state schedules.
-- Forms 8867, 5472, 8858, 8938 use 2026 copies, by your direction, until 2025 revisions exist.
-- Historical rule years still need checking against each year's official forms.
+  W-2 boxes 15-20 now carry state/local wage records and state-entry withholding into `state_entries` for supported state
+  destinations. Rental and K-1 passive losses use the existing `form8582_allocation` engine when filing status, modified AGI,
+  participation and prior unallowed losses are present; missing facts still leave a check note and refuse to route the loss.
+  The fixed-asset ledger covers listed-property annual limits, the section 179 Part I/business-income limit, ADS straight-line
+  recovery, mid-month real property (27.5/39/30/40 years), section 280F(b)(2) listed-property recapture, section 179 recapture
+  and partial-use disposals with a Form 4797 Part IV column (a)/(b) row. Open: state schedules; listed-property disposals;
+  section 179 recapture on disposed property; K-1 estate/trust losses and unsupported state/local destinations.
+- Forms 8867, 5472, 8858, 8938 use the pinned 2026 copies, by your direction, until 2025 revisions exist. `print_set` verifies
+  the 2026 hash, forces the unverified warning cover and records unverified manifest flags; only geometry-only positional maps
+  exist, with no verified 2025 screens or verified-2025 source claim.
+- Historical rule years: audited by `scripts/check_historical_rule_years.py` and `docs/HISTORICAL_RULE_YEARS.md`
+  (0 verified, 7 partial for 2018-2024, 8 missing for 2010-2017, 0 blocked as whole years; 2020 unemployment exclusion is a
+  blocked component). No year is filing-ready; 2010-2017 still need official pins and engines.
 
 ## 4. Federal 2026
 

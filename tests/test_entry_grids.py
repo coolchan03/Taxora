@@ -36,7 +36,7 @@ class Figures(Case):
         self.assertEqual(self.value("1040", "1a"), "50000.00")
         self.assertEqual(self.value("1040", "25a"), "5000.50")
         unused = {(n.row, n.field) for n in self.notes(r, "w2", "unused")}
-        self.assertEqual(unused, {(0, "box12"), (0, "states"), (1, "1")})
+        self.assertEqual(unused, {(0, "box12"), (1, "1")})
 
     def test_every_filled_field_is_used_identifying_or_noted(self):
         # A box with neither a line nor a reason would be silently ignored.

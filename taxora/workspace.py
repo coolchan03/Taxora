@@ -523,6 +523,24 @@ class Workspace:
         if written != before:
             self._draft["grid_values"] = written
             self.dirty = True
+        before_state = self._draft.get("grid_state_values", {})
+        state_entries = result.state_wages.get("entries", {}) if result.state_wages else {}
+        state_written = {}
+        for key in sorted(set(before_state) | set(state_entries)):
+            current = self.state_entries(key)
+            previous = before_state.get(key, {})
+            merged = {k: v for k, v in current.items() if not (k in previous and previous[k] == v)}
+            fresh = state_entries.get(key, {})
+            merged.update(fresh)
+            if merged != current:
+                self.set_state_entries(key, merged)
+            after = self.state_entries(key)
+            kept = {k: v for k, v in fresh.items() if after.get(k) == v}
+            if kept:
+                state_written[key] = kept
+        if state_written != before_state:
+            self._draft["grid_state_values"] = state_written
+            self.dirty = True
         return result
 
     @staticmethod

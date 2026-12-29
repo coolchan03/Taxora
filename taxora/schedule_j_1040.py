@@ -16,12 +16,22 @@ layer shows $32,528.00 there, but $32,580.00 is the amount required for the next
 bracket ($74,208.00 at $364,200) and agrees with the pinned 2023 tax computation worksheet in
 taxora/prior_years/y2023.py. The table below uses $32,580.00.
 
-The module figures the printed rate-schedule path. If line 2b or 2c is more than zero, the
-instructions require the 2022/2023/2024/2025 Schedule D Tax Worksheet (with one third of the
-capital gain allocated to each base year) instead of the ordinary rate schedules. Those
-worksheets are not built here; the result carries a review note so the caller does not treat
-the rate-schedule tax as final for that case. Form 2555 filers and the Tax Table or Qualified
-Dividends and Capital Gain Tax Worksheet alternatives are likewise outside this module.
+The module figures the printed rate-schedule path when line 2b is zero. If line 2b is more
+than zero, the instructions require the 2022/2023/2024/2025 Schedule D Tax Worksheet with one
+third of line 2b (and one third of line 2c) allocated to each base year. The caller then
+supplies reviewed `year_facts` for 2022-2025: qualified dividends and Schedule D lines
+15, 16, 18 and 19 (plus optional Form 4952 lines 4g/4e and a Form 2555 flag). For the
+2022-2024 base years the allocation is added to Schedule D lines 15 and 16 and the line 2c
+allocation to line 19, and the worksheet uses that year's printed Schedule J Tax Rate
+Schedules on its ordinary-tax lines (2022 SDTW lines 34/36, 2023 lines 42/44, 2024 lines
+44/46). The 2025 line 4 uses the supplied 2025 facts when they require the Schedule D Tax
+Worksheet (Schedule D line 18/19 gain or Form 4952 line 4g). Missing facts are refused;
+Form 2555 filers and the Tax Table or Qualified Dividends and Capital Gain Tax Worksheet
+alternatives are outside this module.
+
+The 2022 and 2023 Schedule D instructions are pinned in data/irs-2018-2023-pdf-sha256.json
+(i1040sd--2022.pdf sha256 b2a22372524dd9b16721a2e1c92416235393c1972b321d89691b968da1d825c5;
+i1040sd--2023.pdf sha256 c7f1e7207e2a2c04fcc15f1555ab156c4c7dbda60d1332b87ceecace8e7cd68b).
 
 Amounts are exact Decimal cents rounded half-up. All facts are caller inputs.
 """
@@ -31,6 +41,7 @@ from decimal import Decimal, ROUND_HALF_UP, localcontext
 
 from taxora.diagnostics import refuse
 from taxora.money import arithmetic_context, money
+from taxora.schedule_d_tax_worksheet import schedule_d_tax
 
 FORM = "Schedule J (Form 1040)"
 ZERO = Decimal("0.00")
@@ -49,6 +60,10 @@ SOURCES = {
     "form_1040_instructions": "2025 Instructions for Form 1040 (2025 tax rate schedules)",
     "form_1040_instructions_url": "https://www.irs.gov/pub/irs-prior/i1040gi--2025.pdf",
     "form_1040_instructions_sha256": "482e9c487c608f1bbeaceef35bc3c0933e8b35443cfff447e4279d590468364a",
+    "schedule_d_2022_url": "https://www.irs.gov/pub/irs-prior/i1040sd--2022.pdf",
+    "schedule_d_2022_sha256": "b2a22372524dd9b16721a2e1c92416235393c1972b321d89691b968da1d825c5",
+    "schedule_d_2023_url": "https://www.irs.gov/pub/irs-prior/i1040sd--2023.pdf",
+    "schedule_d_2023_sha256": "c7f1e7207e2a2c04fcc15f1555ab156c4c7dbda60d1332b87ceecace8e7cd68b",
     "note": ("2023 joint base at 190,750 is 32,580.00, which agrees with the next printed base 74,208.00 "
              "and the pinned 2023 tax computation worksheet; the 2025 Schedule J PDF text extraction "
              "shows 32,528.00, which does not add up."),
@@ -226,9 +241,84 @@ def _tax(year, status, taxable):
     raise refuse(FORM, "Tax rates", f"No {year} rate bracket matches taxable income.", "Check the taxable income.")
 
 
+_FACT_REQUIRED = ("qualified_dividends", "schedule_d_15", "schedule_d_16", "schedule_d_18", "schedule_d_19")
+_FACT_OPTIONAL = ("form_4952_4g", "form_4952_4e", "form_2555")
+
+
+def _cents_value(value):
+    return int((value * 100).to_integral_value(rounding=ROUND_HALF_UP))
+
+
+def _year_facts(year_facts, status):
+    """Parse the reviewed 2022-2025 Schedule D / qualified dividend facts for the SDTW path."""
+    if type(year_facts) is not dict:
+        raise refuse(FORM, "Schedule D facts", "Elected farm income includes net capital gain; the "
+                     "2022-2025 Schedule D Tax Worksheet facts are required.",
+                     "Provide year_facts for 2022, 2023, 2024 and 2025 with qualified_dividends, "
+                     "schedule_d_15, schedule_d_16, schedule_d_18 and schedule_d_19.")
+    parsed = {}
+    for year in TAX_YEARS:
+        facts = year_facts.get(year, year_facts.get(str(year)))
+        if type(facts) is not dict:
+            raise refuse(FORM, f"{year} Schedule D facts",
+                         f"{year} Schedule D Tax Worksheet facts are required when line 2b is more than zero.",
+                         f"Provide year_facts[{year}] with qualified_dividends and Schedule D lines 15, 16, 18 and 19.")
+        unknown = sorted(set(facts) - set(_FACT_REQUIRED) - set(_FACT_OPTIONAL))
+        if unknown:
+            raise refuse(FORM, f"{year} Schedule D facts", f"Unknown {year} fact {unknown[0]!r}.",
+                         "Use only qualified_dividends, schedule_d_15, schedule_d_16, schedule_d_18, "
+                         "schedule_d_19, form_4952_4g, form_4952_4e and form_2555.")
+        missing = [key for key in _FACT_REQUIRED if key not in facts]
+        if missing:
+            raise refuse(FORM, f"{year} Schedule D facts",
+                         f"{year} Schedule D facts need {missing[0]}.",
+                         f"Enter {missing[0]} in year_facts[{year}].")
+        values = {
+            "qualified_dividends": _amount(facts["qualified_dividends"], f"{year} Schedule D facts", "Qualified dividends"),
+            "schedule_d_15": _amount(facts["schedule_d_15"], f"{year} Schedule D facts", "Schedule D line 15", signed=True),
+            "schedule_d_16": _amount(facts["schedule_d_16"], f"{year} Schedule D facts", "Schedule D line 16", signed=True),
+            "schedule_d_18": _amount(facts["schedule_d_18"], f"{year} Schedule D facts", "Schedule D line 18"),
+            "schedule_d_19": _amount(facts["schedule_d_19"], f"{year} Schedule D facts", "Schedule D line 19"),
+            "form_4952_4g": _amount(facts.get("form_4952_4g", "0"), f"{year} Schedule D facts", "Form 4952 line 4g"),
+            "form_4952_4e": _amount(facts.get("form_4952_4e", "0"), f"{year} Schedule D facts", "Form 4952 line 4e"),
+        }
+        form_2555 = facts.get("form_2555", False)
+        if type(form_2555) is not bool:
+            raise refuse(FORM, f"{year} Schedule D facts", "form_2555 must be true or false.",
+                         "Set form_2555 to true only if Form 2555 was filed for that year.")
+        if form_2555:
+            raise refuse(FORM, "Form 2555", "Form 2555 filers need the Foreign Earned Income Tax Worksheet, not built.",
+                         "Remove Form 2555 facts or complete the Foreign Earned Income Tax Worksheet by hand.")
+        values["form_2555"] = form_2555
+        parsed[year] = values
+    return parsed
+
+
+def _sdtw_for_year(year, taxable, facts, alloc_2b, alloc_2c, status):
+    """One base-year Schedule D Tax Worksheet (Schedule J rate schedules for 2022-2024)."""
+    if taxable <= ZERO:
+        return ZERO, None
+    tax_cents, trace = schedule_d_tax(
+        _cents_value(taxable),
+        _cents_value(facts["qualified_dividends"]),
+        _cents_value(facts["schedule_d_15"] + alloc_2b),
+        _cents_value(facts["schedule_d_16"] + alloc_2b),
+        _cents_value(facts["schedule_d_18"]),
+        _cents_value(facts["schedule_d_19"] + alloc_2c),
+        status,
+        f4952_4g=_cents_value(facts["form_4952_4g"]),
+        f4952_4e=_cents_value(facts["form_4952_4e"]),
+        form_2555=facts["form_2555"],
+        tax_year=year,
+        force=True,
+        rate_schedules=True,
+    )
+    return Decimal(tax_cents) / Decimal(100), trace
+
+
 def schedule_j(*, filing_status, line1, line2a="0.00", line2b="0.00", line2c="0.00",
                line5="0.00", line9="0.00", line13="0.00", line19="0.00", line20="0.00",
-               line21="0.00", reviewed=False, tax_year=2025):
+               line21="0.00", reviewed=False, tax_year=2025, year_facts=None):
     """Return Schedule J lines 1-23 as exact-cent decimal strings.
 
     line1 is 2025 taxable income (Form 1040 line 15). line2a is the elected farm income,
@@ -266,19 +356,51 @@ def schedule_j(*, filing_status, line1, line2a="0.00", line2b="0.00", line2c="0.
     l20 = _amount(line20, "20", "2023 tax")
     l21 = _amount(line21, "21", "2024 tax")
 
+    facts = _year_facts(year_facts, status) if l2b > ZERO else None
+    sdtw = {}
     with localcontext(arithmetic_context()):
         l3 = l1 - l2a
-        l4 = _tax(2025, status, l3)
+        if facts is None:
+            l4 = _tax(2025, status, l3)
+        else:
+            f25 = facts[2025]
+            gains_25 = f25["schedule_d_15"] > ZERO and f25["schedule_d_16"] > ZERO
+            use_sdtw_25 = ((gains_25 and (f25["schedule_d_18"] > ZERO or f25["schedule_d_19"] > ZERO))
+                           or f25["form_4952_4g"] > ZERO)
+            if l3 > ZERO and use_sdtw_25:
+                tax25, trace25 = schedule_d_tax(
+                    _cents_value(l3), _cents_value(f25["qualified_dividends"]),
+                    _cents_value(f25["schedule_d_15"]), _cents_value(f25["schedule_d_16"]),
+                    _cents_value(f25["schedule_d_18"]), _cents_value(f25["schedule_d_19"]),
+                    status, f4952_4g=_cents_value(f25["form_4952_4g"]),
+                    f4952_4e=_cents_value(f25["form_4952_4e"]), form_2555=f25["form_2555"],
+                    tax_year=2025, force=True, rate_schedules=False,
+                )
+                l4 = Decimal(tax25) / Decimal(100)
+                sdtw["2025"] = trace25
+            else:
+                l4 = _tax(2025, status, l3)
         l6 = (l2a / THREE).quantize(CENT, rounding=ROUND_HALF_UP)
         l7 = max(ZERO, l5 + l6)
-        l8 = _tax(2022, status, l7)
         l10 = l6
         l11 = l9 + l10
-        l12 = _tax(2023, status, l11) if l11 > ZERO else ZERO
         l14 = l6
         l15 = l13 + l14
-        l16 = _tax(2024, status, l15) if l15 > ZERO else ZERO
-        l17 = l4 + l8 + l12 + l16
+        if facts is None:
+            l8 = _tax(2022, status, l7)
+            l12 = _tax(2023, status, l11) if l11 > ZERO else ZERO
+            l16 = _tax(2024, status, l15) if l15 > ZERO else ZERO
+            l17 = l4 + l8 + l12 + l16
+        else:
+            alloc_2b = (l2b / THREE).quantize(CENT, rounding=ROUND_HALF_UP)
+            alloc_2c = (l2c / THREE).quantize(CENT, rounding=ROUND_HALF_UP)
+            l8, trace22 = _sdtw_for_year(2022, l7, facts[2022], alloc_2b, alloc_2c, status)
+            l12, trace23 = _sdtw_for_year(2023, l11, facts[2023], alloc_2b, alloc_2c, status)
+            l16, trace24 = _sdtw_for_year(2024, l15, facts[2024], alloc_2b, alloc_2c, status)
+            for year, trace in ((2022, trace22), (2023, trace23), (2024, trace24)):
+                if trace is not None:
+                    sdtw[str(year)] = trace
+            l17 = l4 + l8 + l12 + l16
         l18 = l17
         l22 = l19 + l20 + l21
         l23 = l18 - l22
@@ -293,14 +415,11 @@ def schedule_j(*, filing_status, line1, line2a="0.00", line2b="0.00", line2c="0.
         "line15": _fmt(l15), "line16": _fmt(l16), "line17": _fmt(l17), "line18": _fmt(l18),
         "line19": _fmt(l19), "line20": _fmt(l20), "line21": _fmt(l21), "line22": _fmt(l22),
         "line23": _fmt(l23),
-        "method": "printed 2022-2025 tax rate schedules",
+        "method": ("printed 2022-2025 tax rate schedules + Schedule D Tax Worksheet"
+                   if facts is not None else "printed 2022-2025 tax rate schedules"),
         "sources": dict(SOURCES),
     }
-    if l2b > ZERO or l2c > ZERO:
-        out["review_note"] = (
-            "Elected farm income includes net capital gain. The instructions require the Schedule D Tax "
-            "Worksheet for 2022-2025 with one third of the capital gain allocated to each base year; "
-            "this result uses the ordinary rate schedules, so review those tax lines before filing."
-        )
+    if facts is not None:
         out["schedule_d_tax_worksheet_required"] = True
+        out["sdtw"] = sdtw
     return out

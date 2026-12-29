@@ -155,6 +155,26 @@ def _form1040sj(e, a):
     return form1040sj(e, a)
 
 
+def _form1040sei(e, a):
+    from taxora.support_calcs import form1040sei
+    return form1040sei(e, a)
+
+
+def _form1040v(e, a):
+    from taxora.support_calcs import form1040v
+    return form1040v(e, a)
+
+
+def _form1045(e, a):
+    from taxora.support_calcs import form1045
+    return form1045(e, a)
+
+
+def _form1139(e, a):
+    from taxora.support_calcs import form1139
+    return form1139(e, a)
+
+
 def _form1120sn(e, a):
     from taxora.support_calcs import form1120sn
     return form1120sn(e, a)
@@ -317,6 +337,15 @@ _S1A_INPUT_LINES = ("1", "2a", "2b", "2c", "2d", "4a", "4b", "4c", "5", "14a", "
                     "22a.ii", "22a.iii", "22b.ii", "22b.iii")
 _SH_INPUT_LINES = ("1", "3", "5", "7", "14", "15", "20")
 _SJ_INPUT_LINES = ("1", "2a", "2b", "2c", "5", "9", "13", "19", "20", "21")
+_SEI_INPUT_LINES = tuple(f"w{n}" for n in range(3, 27)) + tuple(f"cb{n}" for n in range(1, 13))
+_1045_INPUT_LINES = ("1a", "1b", "1c", "33") + tuple(
+    f"{line}.y{n}{side}" for line in
+    ("10", "11", "12", "14", "16", "17", "18", "20", "21", "22", "25", "26", "27", "29")
+    for n in (1, 2, 3) for side in "ab")
+_1139_INPUT_LINES = ("1a", "1b", "1c", "1d", "29") + tuple(
+    f"{line}.y{n}{side}" for line in
+    ("11", "12", "14", "16", "17", "18", "20", "21", "24", "25")
+    for n in (1, 2, 3) for side in "ab")
 _SN_INPUT_LINES = ("7c", "w3", "w4", "w5", "w6", "w7", "w8", "w9")
 _1040S_INPUT_LINES = ("1z", "2b", "3b", "4b", "5b", "6b", "7a", "8", "10", "12e", "13a", "13b",
                       "16", "17", "19", "20", "23", "25d", "26", "27a", "28", "29", "30", "31")
@@ -504,8 +533,49 @@ CALCS = {
                     Question("credit_reduction_rows", "Worksheet 2 rows as JSON list (state, futa_wages)", "text")),
                    page=None, scope="Figures Schedule H lines 1-27. Section A uses line 13-15; Section B needs the line 17 state rows as JSON. Worksheet 2 covers credit-reduction states. Line 17 rows and the worksheets are review workpapers only."),
     "1040sj": Calc(_SJ_INPUT_LINES, _form1040sj,
-                   (Question("filing_status", "Filing status for the 2022-2025 tax rate schedules", "choice", ("single", "mfj", "mfs", "hoh", "qss")),),
-                   page=None, scope="Figures Schedule J lines 1-23 using the printed 2022-2025 rate schedules. Prior-year lines 5, 9, 13, 19, 20 and 21 are reviewed entries. If line 2b or 2c is more than zero, the result carries a review note: the Schedule D Tax Worksheet path is not built."),
+                   (Question("filing_status", "Filing status for the 2022-2025 tax rate schedules", "choice", ("single", "mfj", "mfs", "hoh", "qss")),
+                    Question("year_facts", "2022-2025 Schedule D Tax Worksheet facts as JSON object keyed by year (qualified_dividends, schedule_d_15, schedule_d_16, schedule_d_18, schedule_d_19, optional form_4952_4g, form_4952_4e, form_2555)", "text")),
+                   page=None, scope="Figures Schedule J lines 1-23 using the printed 2022-2025 rate schedules. Prior-year lines 5, 9, 13, 19, 20 and 21 are reviewed entries. When line 2b or 2c is more than zero, year_facts is required for 2022-2025 and the Schedule D Tax Worksheet path is used, with one third of lines 2b and 2c allocated to each base year and the prior-year rate schedules."),
+    "1040sei": Calc(_SEI_INPUT_LINES, _form1040sei,
+                   tuple(Question(f"child_{n}_{fact}", f"Child {n}: {label}?", "yesno")
+                         for n in (1, 2, 3)
+                         for fact, label in (("younger", "younger than you (or your spouse if filing jointly)"),
+                                             ("student", "under age 24 at the end of 2025 and a student"),
+                                             ("disabled", "permanently and totally disabled during any part of 2025"))),
+                   page=1, scope="Figures the lines 4a/4b check boxes for each child row from the four year-of-birth digits and the reviewed younger/student/disabled answers. The EIC amount itself stays on Form 1040 line 27a."),
+    "1040v": Calc(("3",), _form1040v,
+                  (Question("amount_due", "Form 1040 line 37 amount due (used only when line 3 is blank)"),),
+                  page=1, scope="Validates and formats line 3. Uses the reviewed Form 1040 line 37 amount only when line 3 is blank."),
+    "1045": Calc(_1045_INPUT_LINES, _form1045,
+                 (Question("claimant", "Who can file: individual, estate or trust (leave blank to skip the eligibility check)", "choice", ("individual", "estate", "trust")),
+                  Question("loss_year_end", "End of the loss year (YYYY-MM-DD)"),
+                  Question("filing_date", "Form 1045 filing date (YYYY-MM-DD)"),
+                  Question("original_return_filing_date", "2025 income tax return filing date (YYYY-MM-DD)"),
+                  Question("nol_kind", "NOL type", "choice", ("farming", "insurance", "none")),
+                  Question("section_965_year", "Section 965 year in the carryback period?", "yesno"),
+                  Question("year_1_label", "Year 1 label (for example 2023)", "text"),
+                  Question("year_2_label", "Year 2 label", "text"),
+                  Question("year_3_label", "Year 3 label", "text"),
+                  Question("direct_deposit_routing", "Line 34a routing number", "text"),
+                  Question("direct_deposit_account", "Line 34c account number", "text"),
+                  Question("direct_deposit_type", "Line 34b account type", "choice", ("checking", "savings")),
+                  Question("letter_detail", "Reviewed letter/attachment workpaper as JSON object (attachments, details, optional claimant)", "text")),
+                 page=None, scope="Figures lines 1-32 and 33 from the lettered claim lines 1a-1c, per-year before/after columns and line 33. Optional answers run the eligibility gate, direct deposit fields and lettered attachment workpaper; no filing-readiness claim."),
+    "1139": Calc(_1139_INPUT_LINES, _form1139,
+                 (Question("entity_type", "Entity type (leave blank to skip the eligibility check)", "choice", ("corporation", "s_corporation")),
+                  Question("loss_year_end", "End of the loss year (YYYY-MM-DD)"),
+                  Question("filing_date", "Form 1139 filing date (YYYY-MM-DD)"),
+                  Question("original_return_filing_date", "Income tax return filing date (YYYY-MM-DD)"),
+                  Question("nol_kind", "NOL type", "choice", ("farming", "insurance", "none")),
+                  Question("section_965_year", "Section 965 year in the carryback period?", "yesno"),
+                  Question("year_1_label", "Year 1 label (for example 2024)", "text"),
+                  Question("year_2_label", "Year 2 label", "text"),
+                  Question("year_3_label", "Year 3 label", "text"),
+                  Question("direct_deposit_routing", "Line 30a routing number", "text"),
+                  Question("direct_deposit_account", "Line 30c account number", "text"),
+                  Question("direct_deposit_type", "Line 30b account type", "choice", ("checking", "savings")),
+                  Question("letter_detail", "Reviewed letter/attachment workpaper as JSON object (attachments, details)", "text")),
+                 page=None, scope="Figures lines 1-28 and 29 from the lettered claim lines 1a-1d, per-year before/after columns and line 29. Optional answers run the eligibility gate, direct deposit fields and lettered attachment workpaper; no filing-readiness claim."),
     "1120sn": Calc(_SN_INPUT_LINES, _form1120sn,
                    (Question("line_1a", "Line 1a: any foreign disregarded entity or foreign branch?", "yesno"),
                     Question("line_3", "Line 3: at least a 10% interest in another foreign partnership?", "yesno"),

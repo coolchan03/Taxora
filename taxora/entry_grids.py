@@ -8,6 +8,13 @@ Nothing typed is dropped in silence. Every filled field either reaches a line, i
 note that says it is kept and not used in the calculation, and why. A grid with an entry that cannot be read puts nothing
 on the return until it is corrected, so a partial total never looks like a whole one. Disposed assets go through
 `taxora.fixed_asset_ledger` for Form 4562 line 17 and Form 4797 lines 6 and 13 when the reviewed facts are present.
+W-2 boxes 15-20 feed `Result.state_wages`: wage-link records in the taxora.wage_links shape, state-entry withholding
+fields for the selected state return key (row field `return`), per-state box 16-19 totals and a trace.  Schedule A line 5a
+stays manual because the state income tax vs general sales tax choice and the SALT limit are not grid facts.
+Rental and K-1 passive losses use taxora.form8582_allocation.allocate_8582 when the filing status (1040 screen), modified
+AGI (a row `magi` fact or 1040 line 11a), rental participation and prior-year unallowed amounts are present; the detail is
+in `Result.limitations["form8582"]`.  When those facts are missing, or a manual line 22 / allowed amount is entered, the
+existing reviewed allowed amount is required.  Form 8582 thresholds and phase-out come only from the pinned 2025 engine.
 """
 from __future__ import annotations
 
@@ -101,6 +108,8 @@ class Result:
     extra: dict = dfield(default_factory=dict)       # {form: more sheets printed after the screen's own}
     notes: dict = dfield(default_factory=dict)       # {grid key: [Note, ...]}
     routed: dict = dfield(default_factory=dict)      # {grid key: {(form, line): text}}, this grid's own share
+    limitations: dict = dfield(default_factory=dict) # Form 8582 detail when the passive limits are figured
+    state_wages: dict = dfield(default_factory=dict) # W-2 boxes 15-20: records, state entries, totals and trace
 
 
 def _f(id, label, kind="text", col=0, **k):
@@ -112,7 +121,8 @@ def _money(id, label, col=0, **k):
 
 
 OWNER = _f("owner", "Belongs to", "choice", choices=(("Taxpayer", ""), ("Spouse", "")))
-STATE_WHY = "State and local boxes are kept for a state return. For Schedule A line 5a enter the tax there."
+STATE_WHY = ("State and local boxes are kept for a state return. For Schedule A line 5a enter the state income "
+             "tax there; the sales tax choice and the SALT limit stay manual.")
 BOX12 = {
     "A": "Uncollected social security or RRTA tax on tips", "B": "Uncollected Medicare tax on tips",
     "C": "Taxable cost of group-term life insurance over $50,000", "D": "Elective deferrals, section 401(k)",
@@ -198,7 +208,8 @@ W2 = Grid("w2", "W-2 wages", "W-2", (
     ("Boxes 15 to 20, one row for each state or locality", (Repeat("states", "15-20 State and local", (
         _f("state", "15 State"), _f("state_id", "Employer's state ID number"), _money("wages", "16 State wages, tips, etc."),
         _money("tax", "17 State income tax"), _money("local_wages", "18 Local wages, tips, etc."),
-        _money("local_tax", "19 Local income tax"), _f("locality", "20 Locality name")), "Add state or locality", 120, STATE_WHY),)),
+        _money("local_tax", "19 Local income tax"), _f("locality", "20 Locality name"),
+        _f("return", "Selected state return key for the wage link (for example MI MI-1040)")), "Add state or locality", 120),)),
 ), (("1040", "1a"), ("1040", "25a"), ("1040s2", "13"), ("1040s2", "p2:17k"), ("1040s3", "11")))
 
 R1099 = Grid("1099r", "1099-R retirement income", "1099-R", (
@@ -320,7 +331,9 @@ K1P = Grid("k1p", "K-1 from a partnership (Form 1065)", "partnership K-1", (
         _f("payer", "B Partnership's name, address, city, state, and ZIP code", col=190), OWNER,
         _f("ein", "A Partnership's employer identification number"), _f("ptp", "D Publicly traded partnership (PTP)", "check",
             why="Losses from a PTP are limited separately; see Form 8582."),
-        _f("tin", "E Partner's SSN or TIN"), _TREAT, _LIMITS)),
+        _f("tin", "E Partner's SSN or TIN"), _TREAT, _LIMITS,
+        _money("prior", "Prior-year unallowed passive loss", to="Form 8582 Part I"),
+        _money("magi", "Modified AGI for Form 8582 (optional; defaults to Form 1040 line 11a)", to="Form 8582 line 6"))),
     ("Part III, boxes 1 to 10", (
         _money("1", "1 Ordinary business income (loss)", 110, signed=True, to="Schedule E line 28"),
         _money("2", "2 Net rental real estate income (loss)", 110, signed=True, to="Schedule E line 28"),
@@ -357,7 +370,9 @@ K1S = Grid("k1s", "K-1 from an S corporation (Form 1120-S)", "S corporation K-1"
     ("Corporation and shareholder", (
         _f("payer", "B Corporation's name, address, city, state, and ZIP code", col=190), OWNER,
         _f("ein", "A Corporation's employer identification number"), _f("tin", "E Shareholder's identifying number"),
-        _f("share", "G Current year allocation percentage"), _TREAT, _LIMITS)),
+        _f("share", "G Current year allocation percentage"), _TREAT, _LIMITS,
+        _money("prior", "Prior-year unallowed passive loss", to="Form 8582 Part I"),
+        _money("magi", "Modified AGI for Form 8582 (optional; defaults to Form 1040 line 11a)", to="Form 8582 line 6"))),
     ("Part III, boxes 1 to 9", (
         _money("1", "1 Ordinary business income (loss)", 110, signed=True, to="Schedule E line 28"),
         _money("2", "2 Net rental real estate income (loss)", 110, signed=True, to="Schedule E line 28"),
@@ -439,7 +454,12 @@ RENTALS = Grid("rentals", "Rentals and royalties", "property", (
      + (_f("19_text", "19 Other (list)", to="Schedule E line 19"),)),
     ("Result", (
         _f("20", "20 Total expenses", "computed", 100), _f("21", "21 Income or (loss)", "computed", 100),
-        _money("22", "22 Deductible rental real estate loss after limitation, if any, on Form 8582", 120, to="Schedule E line 22"))),
+        _money("22", "22 Deductible rental real estate loss after limitation, if any, on Form 8582", 120, to="Schedule E line 22"),
+        _f("active", "Active participation in this rental", "check", to="Form 8582"),
+        _f("participation", "Active participation in this rental", "choice",
+           choices=(("Active", "active participation"), ("Passive", "no active participation")), to="Form 8582"),
+        _money("prior", "Prior-year unallowed passive loss", to="Form 8582 Part I"),
+        _money("magi", "Modified AGI for Form 8582 (optional; defaults to Form 1040 line 11a)", to="Form 8582 line 6"))),
 ), (("1040s1", "5"),))
 
 _CLASSES = (("3", "3-year property"), ("5", "5-year property"), ("7", "7-year property"), ("10", "10-year property"),
@@ -547,6 +567,9 @@ def clean_rows(key, rows):
                      "Use no more than 2000 rows; put the remaining entries on another workpaper.")
     out = []
     for row in rows:
+        if grid.key == "rentals" and "active_participation" in row and "active" not in row:
+            row = {**row, "active": row["active_participation"]}
+            row.pop("active_participation")
         unknown = set(row) - set(parts)
         if unknown:
             raise refuse(grid.title, "Columns", f"unknown field {sorted(unknown)[0]!r}.",
@@ -791,6 +814,83 @@ def _w2(rows, notes):
             ("1040s3", "11"): _excess_ss(rows, notes)}
 
 
+def _w2_state_wages(rows, notes):
+    """W-2 boxes 15-20 in the existing state structures: wage-link records, state entries and totals.
+
+    ``records`` use the reviewed record shape of taxora.wage_links.wages; a state row needs its
+    selected state return key (for example MI MI-1040) in the row's ``return`` field before the
+    wage link can use it.  ``entries`` maps those selected state keys to the state-entry fields
+    (withholding, and NYC/Yonkers local withholding for NY IT-201).  ``by_state`` keeps every
+    box 16-19 total and ``trace`` keeps the box 15 state ID and locality for the workpaper.
+    """
+    records, entries, by_state, trace = [], {}, {}, []
+    for i, row in enumerate(rows):
+        state_rows = row.get("states") or []
+        if not state_rows:
+            continue
+        rec_states = []
+        for s in state_rows:
+            code = str(s.get("state") or "").strip().upper()
+            if not code:
+                notes.append(Note(i, "states", "W-2 state/local row needs box 15 state code before it can reach a state return.", "check"))
+                continue
+            if not re.fullmatch(r"[A-Z]{2}", code):
+                notes.append(Note(i, "states", f"W-2 box 15 state code {code!r} is not two letters.", "check"))
+                continue
+            wages, tax = _amt(s, "wages"), _amt(s, "tax")
+            local_wages, local_tax = _amt(s, "local_wages"), _amt(s, "local_tax")
+            state_id = str(s.get("state_id") or "").strip()
+            locality = str(s.get("locality") or "").strip()
+            dest = str(s.get("return") or "").strip()
+            rec = {"box15": code, "box16": f"{wages:.2f}", "box17": f"{tax:.2f}"}
+            if dest:
+                rec["return"] = dest
+            if local_tax:
+                if dest == "NY IT-201" and locality.lower() in ("nyc", "yonkers"):
+                    rec["local"] = {("NYC" if locality.lower() == "nyc" else "Yonkers"): f"{local_tax:.2f}"}
+                elif dest:
+                    notes.append(Note(i, "states",
+                        f"Local income tax of {local_tax:.2f} for {locality or 'the locality'} is kept in the state totals; "
+                        "only New York City and Yonkers local withholding can link to NY IT-201 automatically.", "check"))
+            rec_states.append(rec)
+            bucket = by_state.setdefault(code, {"state": code, "state_ids": [], "box16": Decimal(0), "box17": Decimal(0),
+                                                "box18": Decimal(0), "box19": Decimal(0)})
+            if state_id and state_id not in bucket["state_ids"]:
+                bucket["state_ids"].append(state_id)
+            bucket["box16"] += wages
+            bucket["box17"] += tax
+            bucket["box18"] += local_wages
+            bucket["box19"] += local_tax
+            trace.append({"row": i + 1, "box15": code, **({"state_id": state_id} if state_id else {}),
+                          "box16": f"{wages:.2f}", "box17": f"{tax:.2f}", "box18": f"{local_wages:.2f}",
+                          "box19": f"{local_tax:.2f}", **({"locality": locality} if locality else {}),
+                          **({"state_return": dest} if dest else {})})
+            if dest:
+                from taxora.wage_links import DESTINATIONS
+                field = DESTINATIONS.get(dest)
+                if field:
+                    target = entries.setdefault(dest, {})
+                    target[field] = target.get(field, Decimal(0)) + tax
+                    if rec.get("local") and dest == "NY IT-201":
+                        for place, text in rec["local"].items():
+                            key = place.lower() + "_withholding"
+                            target[key] = target.get(key, Decimal(0)) + Decimal(text)
+                else:
+                    notes.append(Note(i, "states",
+                        f"State return key {dest!r} is not a supported state withholding destination; enter box 17 on the state screen.", "check"))
+        if rec_states:
+            records.append({"id": str(row.get("ein") or row.get("employer") or f"W-2 row {i + 1}"), "year": YEAR,
+                            "box1": f"{_amt(row, '1'):.2f}", "box2": f"{_amt(row, '2'):.2f}",
+                            "states": rec_states, "reviewed": True})
+    fmt = lambda d: {k: (f"{v:.2f}" if isinstance(v, Decimal) else v) for k, v in d.items()}
+    return {"records": records, "entries": {k: fmt(v) for k, v in entries.items()},
+            "by_state": {k: {**fmt(v), "state_ids": list(v["state_ids"])} for k, v in by_state.items()},
+            "trace": trace}
+
+
+w2_state_wages = _w2_state_wages
+
+
 def _r1099(rows, notes):
     groups = {"4": [], "5": []}
     for i, row in enumerate(rows):
@@ -981,14 +1081,182 @@ _K1 = {
 }
 
 
-def _k1_activity(shown, notes):
+_PASSIVE_FORMS = {
+    "rentals": "Schedule E line 22",
+    "k1p": "Schedule E line 28(g)",
+    "k1s": "Schedule E line 28(g)",
+}
+
+
+def _filing_status(typed):
+    """Filing status from the 1040 screen check boxes, or an explicit Form 8582 answer."""
+    picked = [status for (form, line, status) in (
+        ("1040", "cb8", "single"), ("1040", "cb9", "hoh"), ("1040", "cb10", "mfj"),
+        ("1040", "cb11", "qss"), ("1040", "cb12", "mfs"))
+        if typed.get((form, line)) or typed.get((form, "p1:" + line))]
+    if len(picked) == 1:
+        return picked[0]
+    for key in (("8582", "filing_status"), ("form8582", "filing_status"), ("passive", "filing_status")):
+        value = str(typed.get(key) or "").strip().lower()
+        if value in ("single", "mfj", "mfs", "hoh", "qss"):
+            return value
+    return None
+
+
+def _passive_magi(typed, rows):
+    """Reviewed modified AGI for Form 8582: row facts, explicit answer, or Form 1040 line 11a."""
+    values = set()
+    for row in rows:
+        if row.get("magi"):
+            try:
+                value = number(row["magi"])
+            except ValueError:
+                return None
+            if value is None or value < 0:
+                return None
+            values.add(value)
+    if len(values) > 1:
+        return None
+    if values:
+        return values.pop()
+    for key in (("8582", "magi"), ("form8582", "magi"), ("passive", "magi")):
+        if typed.get(key):
+            try:
+                value = number(typed[key])
+            except ValueError:
+                return None
+            return None if value is None or value < 0 else value
+    for key in (("1040", "11a"), ("1040", "p1:11a"), ("1040", "11"), ("1040", "p1:11")):
+        if typed.get(key):
+            try:
+                value = number(typed[key])
+            except ValueError:
+                return None
+            return None if value is None or value < 0 else value
+    return None
+
+
+def _k1_parts(key, row):
+    """(gain, loss) from the business and rental boxes of a K-1 row."""
+    boxes = ("6", "7", "8") if key == "k1t" else ("1", "2", "3")
+    amounts = [_amt(row, n) for n in boxes]
+    return sum(a for a in amounts if a > 0), -sum(a for a in amounts if a < 0)
+
+
+def _passive_limits(shown, typed, notes):
+    """Form 8582 limits for passive losses when the reviewed facts are complete.
+
+    The reviewed facts are: filing status, modified AGI (Form 8582 line 6),
+    active participation for each rental (participation or active fact) and any
+    prior-year unallowed loss.  A manual allowed amount or line 22 keeps the
+    manual path for every passive loss on the grid.  Returns ({key: (grid, row) -> allowed},
+    a detail dictionary for Result.limitations).
+    """
+    from taxora.form8582 import Form8582Error
+    from taxora.form8582_allocation import allocate_8582
+    limits, info = {}, {}
+    activities, losses, manual = [], [], False
+
+    def rental_activity(i, row, amount):
+        part = str(row.get("participation") or "").strip().lower()
+        active_flag = bool(row.get("active") or row.get("active_participation"))
+        if active_flag and part in ("passive", "no"):
+            kind = None
+        elif active_flag or part in ("active", "yes"):
+            kind = "rental"
+        elif part in ("passive", "no"):
+            kind = "other"
+        else:
+            kind = None
+        return {"grid": "rentals", "i": i, "row": row, "name": str(row.get("address") or f"Property {i + 1}"),
+                "kind": kind, "amount": amount, "prior": _amt(row, "prior") if amount < 0 else Decimal(0),
+                "field": "22", "is_loss": amount < 0}
+
+    for i, row in enumerate(shown["rentals"]):
+        if is_blank(row):
+            continue
+        try:
+            amount = number(cell(RENTALS.part("21"), row))
+        except (ValueError, InvalidOperation):
+            continue
+        if not amount:
+            continue
+        activity = rental_activity(i, row, amount)
+        if amount < 0:
+            if row.get("22"):
+                manual = True
+                continue
+            losses.append(activity)
+        activities.append(activity)
+    for key in ("k1p", "k1s"):
+        for i, row in enumerate(shown[key]):
+            gain, loss = _k1_parts(key, row)
+            if not (gain or loss) or row.get("treat") != "Passive":
+                continue
+            amount = -loss if loss else gain
+            activity = {"grid": key, "i": i, "row": row, "name": str(row.get("payer") or f"K-1 {i + 1}"),
+                        "kind": "other", "amount": amount, "prior": _amt(row, "prior") if loss else Decimal(0),
+                        "field": "allowed", "is_loss": bool(loss)}
+            if loss:
+                if row.get("allowed"):
+                    manual = True
+                    continue
+                losses.append(activity)
+            activities.append(activity)
+    if not losses or manual:
+        return limits, info
+    status = _filing_status(typed)
+    magi = _passive_magi(typed, shown["rentals"] + shown["k1p"] + shown["k1s"])
+    if status is None or magi is None or any(c["kind"] is None for c in activities):
+        return limits, info
+    rows_for_engine = []
+    for n, c in enumerate(activities):
+        c["limit_name"] = f"{c['grid']} {c['i'] + 1}: {c['name']}"
+        rows_for_engine.append({"name": c["limit_name"], "kind": c["kind"],
+                                "current": f"{c['amount']:.2f}", "prior": f"{c['prior']:.2f}",
+                                "form": _PASSIVE_FORMS[c["grid"]]})
+    lived_with_spouse = False
+    if status == "mfs":
+        lived_with_spouse = not bool(typed.get(("1040", "cb51")) or typed.get(("1040", "p1:cb51")))
+    try:
+        result = allocate_8582(filing_status=status, magi=f"{magi:.2f}", activities=rows_for_engine,
+                               lived_with_spouse=lived_with_spouse)
+    except (Form8582Error, ValueError, ArithmeticError) as exc:
+        for c in losses:
+            notes[c["grid"]].append(Note(c["i"], c["field"],
+                f"Form 8582 could not limit this passive loss: {exc} Enter the allowed amount by hand or correct the passive facts.",
+                "check"))
+        return limits, info
+    part8 = {row["name"]: row for row in result.get("part8", [])}
+    detail = []
+    for c in losses:
+        if result.get("all_allowed"):
+            allowed, suspended = -c["amount"] + c["prior"], Decimal(0)
+        else:
+            row = part8.get(c["limit_name"])
+            if row is None:
+                continue
+            allowed, suspended = Decimal(row["col_c"]), Decimal(row["col_b"])
+        limits[(c["grid"], c["i"])] = allowed
+        detail.append({"grid": c["grid"], "row": c["i"] + 1, "name": c["name"], "kind": c["kind"],
+                       "current": f"{c['amount']:.2f}", "prior": f"{c['prior']:.2f}",
+                       "allowed": f"{allowed:.2f}", "suspended": f"{suspended:.2f}"})
+        notes[c["grid"]].append(Note(c["i"], c["field"],
+            f"Form 8582 limited this passive loss: {-c['amount']:.2f} current loss, {allowed:.2f} allowed, "
+            f"{suspended:.2f} suspended. Review Form 8582 before filing.", "check"))
+    if detail:
+        info = {"filing_status": status, "magi": f"{magi:.2f}", "line3": result.get("line3"),
+                "line9": result.get("line9"), "unallowed": result.get("unallowed"),
+                "all_allowed": bool(result.get("all_allowed")), "activities": detail}
+    return limits, info
+
+def _k1_activity(shown, notes, limits=None):
     """Schedule E Part II and III columns for each K-1 with business or rental amounts; None for a K-1 still missing a fact."""
+    limits = limits or {}
     out = {"k1p": [], "k1s": [], "k1t": []}
     for key in out:
         for i, row in enumerate(shown[key]):
-            boxes = ("6", "7", "8") if key == "k1t" else ("1", "2", "3")
-            amounts = [_amt(row, n) for n in boxes]
-            gain, loss = sum(a for a in amounts if a > 0), -sum(a for a in amounts if a < 0)
+            gain, loss = _k1_parts(key, row)
             fixed = _amt(row, "5" if key == "k1t" else "4c") if key != "k1s" else Decimal(0)
             if not (gain or loss or fixed):
                 continue
@@ -997,13 +1265,19 @@ def _k1_activity(shown, notes):
                 notes[key].append(Note(i, "treat", "Choose passive or nonpassive. This K-1's business income is not on the return yet.",
                                        "check"))
                 continue
-            allowed = number(row.get("allowed"))
+            auto = (key, i) in limits
+            allowed = limits.get((key, i))
+            if not auto:
+                allowed = number(row.get("allowed"))
             if loss and allowed is None:
                 notes[key].append(Note(i, "allowed", f"The K-1 shows a loss of {loss:.2f}. Enter the loss allowed after the limits (0 if "
-                                       "none). This K-1's business income is not on the return yet.", "check"))
+                                       "none), or complete the reviewed Form 8582 facts (filing status, modified AGI and prior-year "
+                                       "unallowed loss). This K-1's business income is not on the return yet.", "check"))
                 continue
-            if (allowed or 0) > loss:
-                notes[key].append(Note(i, "allowed", "The loss allowed cannot be more than the loss on the K-1.", "check"))
+            limit = loss + (_amt(row, "prior") if auto else Decimal(0))
+            if (allowed or 0) > limit:
+                notes[key].append(Note(i, "allowed", "The loss allowed cannot be more than the loss on the K-1"
+                                       + (" plus the prior-year unallowed loss." if auto else "."), "check"))
                 continue
             allowed = allowed or Decimal(0)
             out[key].append({"name": row.get("payer") or "Name not entered", "type": "P" if key == "k1p" else "S", "ein": row.get("ein", ""),
@@ -1011,25 +1285,32 @@ def _k1_activity(shown, notes):
                              "i": Decimal(0) if passive else allowed, "k": fixed + (Decimal(0) if passive else gain)})
     return out
 
-
-def _schedule_e(rentals, activity, typed, notes, extra):
+def _schedule_e(rentals, activity, typed, notes, extra, limits=None):
     """Schedule E lines 1 to 41 from the rentals and K-1 grids; totals from taxora.schedule_e."""
     from taxora.schedule_e import schedule_e_part1, schedule_e_total
+    limits = limits or {}
     page, held = {}, False
     share = {"rentals": {}, "k1p": {}, "k1s": {}, "k1t": {}}
     for i, row in enumerate(rentals):
         if is_blank(row):
             continue
         loss = -number(cell(RENTALS.part("21"), row))
-        if loss > 0 and not row.get("22"):
-            notes["rentals"].append(Note(i, "22", f"This property lost {loss:.2f}. Enter the loss allowed on line 22 after the at-risk and "
-                                         "passive limits (0 if none). No property is on the return until then.", "check"))
-            held = True
-        if loss <= 0 and _amt(row, "22"):
-            notes["rentals"].append(Note(i, "22", "Line 22 is only for a loss. Clear it.", "check"))
-            held = True
-        elif row.get("22") and _amt(row, "22") > loss > 0:
-            notes["rentals"].append(Note(i, "22", "Line 22 cannot be more than the loss on line 21.", "check"))
+        auto22 = limits.get(("rentals", i))
+        prior = _amt(row, "prior")
+        if auto22 is None:
+            if loss > 0 and not row.get("22"):
+                notes["rentals"].append(Note(i, "22", f"This property lost {loss:.2f}. Enter the loss allowed on line 22 after the at-risk and "
+                                             "passive limits (0 if none), or complete the reviewed Form 8582 facts (filing status, modified "
+                                             "AGI and active participation). No property is on the return until then.", "check"))
+                held = True
+            if loss <= 0 and _amt(row, "22"):
+                notes["rentals"].append(Note(i, "22", "Line 22 is only for a loss. Clear it.", "check"))
+                held = True
+            elif row.get("22") and _amt(row, "22") > loss > 0:
+                notes["rentals"].append(Note(i, "22", "Line 22 cannot be more than the loss on line 21.", "check"))
+                held = True
+        elif auto22 > loss + prior:
+            notes["rentals"].append(Note(i, "22", "The Form 8582 allowed loss cannot be more than the current and prior-year losses.", "check"))
             held = True
         for n in ("days", "personal"):
             if row.get(n) and not (row[n].isdigit() and int(row[n]) <= 365):
@@ -1038,24 +1319,34 @@ def _schedule_e(rentals, activity, typed, notes, extra):
         if row.get("personal", "").isdigit() and int(row["personal"]) > 14:
             notes["rentals"].append(Note(i, "personal", "More than 14 personal days can limit the expenses. See the Schedule E instructions.",
                                          "check"))
-    rentals = [] if held else [r for r in rentals if not is_blank(r)]
+    kept = [] if held else [(i, r) for i, r in enumerate(rentals) if not is_blank(r)]
+    kept_rows = [r for _, r in kept]
     part1 = {"line26": "0.00"}
-    if rentals:
-        part1 = schedule_e_part1([{
-            "name": r.get("address") or f"Property {n + 1}", "rents": r.get("3", "0"), "royalties": r.get("4", "0"),
-            "expenses": {n: r[n] for n, _t in _EXPENSES if r.get(n)},
-            **({"line22": r["22"]} if _amt(r, "22") or number(cell(RENTALS.part("21"), r)) < 0 else {})} for n, r in enumerate(rentals)])
+    if kept_rows:
+        properties = []
+        for n, (i, r) in enumerate(kept):
+            auto22 = limits.get(("rentals", i))
+            line21 = number(cell(RENTALS.part("21"), r))
+            line22 = auto22 if auto22 is not None else _amt(r, "22")
+            prop = {"name": r.get("address") or f"Property {n + 1}", "rents": r.get("3", "0"), "royalties": r.get("4", "0"),
+                    "expenses": {k: r[k] for k, _t in _EXPENSES if r.get(k)},
+                    "prior_unallowed": r.get("prior", "0") or "0"}
+            if auto22 is not None or line22 or (line21 is not None and line21 < 0):
+                prop["line22"] = f"{line22:.2f}"
+            properties.append(prop)
+        part1 = schedule_e_part1(properties)
         mine = share["rentals"]
-        for n in range(0, len(rentals), 3):
+        for n in range(0, len(kept_rows), 3):
             sheet = {}
-            for column, row in enumerate(rentals[n:n + 3]):
+            for column, (orig, row) in enumerate(kept[n:n + 3]):
                 for name, line in (("address", f"w{3 + column}"), ("type", f"w{6 + 3 * column}"), ("days", f"w{7 + 3 * column}"),
                                    ("personal", f"w{8 + 3 * column}"), ("qjv", f"cb{5 + column}"), ("other_type", "w15"), ("19_text", "w48")):
                     if row.get(name):
                         sheet[line] = row[name]
                 for k in range(3, 23):
-                    text = cell(RENTALS.part(str(k)), row)
-                    if text and number(text):
+                    auto22 = limits.get(("rentals", orig)) if k == 22 else None
+                    text = f"{auto22:.2f}" if auto22 is not None else cell(RENTALS.part(str(k)), row)
+                    if text and (number(text) or (k == 22 and auto22 is not None)):
                         first = {19: 49, 20: 51, 21: 53, 22: 55}.get(k, 16 + 2 * (k - 3))
                         sheet[str(k) if column == 0 else f"w{first + column - 1}"] = text
             if n == 0:
@@ -1063,12 +1354,12 @@ def _schedule_e(rentals, activity, typed, notes, extra):
             else:
                 extra.setdefault("1040se", []).append({(1, k): v for k, v in sheet.items()})
         mine.update({("1040se", "23a"): Decimal(part1["line23a"]), ("1040se", "23b"): Decimal(part1["line23b"]),
-                     ("1040se", "23c"): _sum(rentals, "12"), ("1040se", "23d"): _sum(rentals, "18"),
-                     ("1040se", "23e"): sum((number(cell(RENTALS.part("20"), r)) for r in rentals), Decimal(0)),
+                     ("1040se", "23c"): _sum(kept_rows, "12"), ("1040se", "23d"): _sum(kept_rows, "18"),
+                     ("1040se", "23e"): sum((number(cell(RENTALS.part("20"), r)) for r in kept_rows), Decimal(0)),
                      ("1040se", "24"): Decimal(part1["line24"]), ("1040se", "25"): Decimal(part1["line25"]),
                      ("1040se", "26"): Decimal(part1["line26"])})
-        if len(rentals) > 3:
-            notes["rentals"].append(Note(-1, "", f"{len(rentals)} properties print on {-(-len(rentals) // 3)} Schedules E. The totals are "
+        if len(kept_rows) > 3:
+            notes["rentals"].append(Note(-1, "", f"{len(kept_rows)} properties print on {-(-len(kept_rows) // 3)} Schedules E. The totals are "
                                          "on the first.", "check"))
     entities = activity["k1p"] + activity["k1s"]
     for n, e in enumerate(entities):
@@ -1096,7 +1387,7 @@ def _schedule_e(rentals, activity, typed, notes, extra):
             while len(sheets_) < n // 2:
                 sheets_.append({})
             sheets_[n // 2 - 1].update({(2, k): v for k, v in cells.items() if v})
-    if not (rentals or entities or trusts):
+    if not (kept_rows or entities or trusts):
         return share, held
     total = schedule_e_total(
         part1=part1, farm_4835_line32=typed.get(("1040se", "40")) or "0.00",
@@ -1117,7 +1408,6 @@ def _schedule_e(rentals, activity, typed, notes, extra):
         share[owner][("1040se", "41")] = line41
     share[owner][("1040s1", "5")] = line41
     return share, held
-
 
 def _dependents(rows, notes):
     out = {}
@@ -1302,8 +1592,12 @@ def compute(grids, typed=None):
             k1[name] += _sum(usable[key], box)
         parts[key] = {("1040", "2b"): _sum(usable[key], boxes["interest"]), ("1040", "3b"): _sum(usable[key], boxes["ordinary"]),
                       ("1040", "3a"): _sum(usable[key], boxes["qualified"])}
-    activity = _k1_activity(shown, result.notes)
-    shares, held = _schedule_e(shown["rentals"], activity, typed, result.notes, result.extra)
+    limits, limit_info = _passive_limits(shown, typed, result.notes)
+    if limit_info:
+        result.limitations["form8582"] = limit_info
+    result.state_wages = _w2_state_wages(shown["w2"], result.notes["w2"])
+    activity = _k1_activity(shown, result.notes, limits)
+    shares, held = _schedule_e(shown["rentals"], activity, typed, result.notes, result.extra, limits)
     parts["rentals"] = {}
     for key, share in shares.items():
         parts[key].update(share)
@@ -1353,4 +1647,4 @@ def compute(grids, typed=None):
 
 
 __all__ = ["GRIDS", "Field", "Grid", "Note", "Repeat", "Result", "cell", "clean_rows", "compute", "is_blank", "number",
-           "parse_paste", "tidy", "totals"]
+           "parse_paste", "tidy", "totals", "w2_state_wages"]

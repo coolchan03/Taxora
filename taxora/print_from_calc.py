@@ -18,6 +18,7 @@ from .diagnostics import refuse
 
 _LINE_KEY = re.compile(r"^(?:line_?|l_?)?(\d{1,2}[a-z]{0,2}(?:\.[A-Za-z0-9]+)?)$")   # "line6a", "l6a", "6a", "1.A", "1a.d"
 _LINE_ID = re.compile(r"^(\d{1,2}[a-z]{0,2}(?:\.[A-Za-z0-9]+)?)$")
+_CHECK_ID = re.compile(r"^cb\d{1,3}$")
 
 
 def _lines_of(result):
@@ -29,12 +30,16 @@ def _lines_of(result):
                 m = _LINE_KEY.match(str(k)) or _LINE_ID.fullmatch(str(k))
                 if m:
                     lines[m.group(1)] = v
+                elif _CHECK_ID.fullmatch(str(k)):
+                    lines[str(k)] = v
                 else:
                     other.append(f"lines.{k}")
             continue
         m = _LINE_KEY.match(str(key))
         if m:
             lines[m.group(1)] = value
+        elif _CHECK_ID.fullmatch(str(key)):
+            lines[str(key)] = value
         else:
             other.append(str(key))
     return lines, other
@@ -90,7 +95,12 @@ def entry_values(form, result, *, page=None, nested=None):
             unmapped.append(f"line{line}")
             continue
         name = form_screens.field_name(form, where, line)
-        if form_screens.is_text_line(form, line) and not form_screens.is_ratio_line(form, line):
+        if form_screens.is_check_line(form, line):
+            if value not in ("X", ""):
+                raise refuse('Print From Calc', 'n/a', f"{name}: check boxes take X or an empty string.",
+                             f"Use X to check {name} or an empty string to clear it.")
+            out[name] = value
+        elif form_screens.is_text_line(form, line) and not form_screens.is_ratio_line(form, line):
             out[name] = str(value)
         else:
             out[name] = _money(name, value, form_screens.is_ratio_line(form, line))
