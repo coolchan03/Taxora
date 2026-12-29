@@ -1,4 +1,4 @@
-# Tax year 2024 status (2026-12-19)
+# Tax year 2024 status (updated 2026-12-29)
 
 This page lists what tax year 2024 can and cannot do. "Done" means built from
 official 2024 IRS sources, hash-pinned, and covered by tests. Existing 2025 work
@@ -35,23 +35,34 @@ is unchanged. No e-filing.
 - 2026-12-22: Schedule D for 2024 (`schedule_d(tax_year=2024)`, Form 8949 boxes A-F, 2023 carryover
   worksheet, 28% and section 1250 worksheets, 2024 Schedule D Tax Worksheet) and the capital path in
   `form1040_from_data(tax_year=2024)` with Forms 4797 Parts I/II and 6252. Form 8824 Part III and Form 4684
-  Section B take `tax_year=2024` and route the same way; no 2024 print maps for them.
+  Section B take `tax_year=2024` and route the same way; 2024 print maps for 8824 and 4684 were added and
+  visually checked 2026-12-29.
 - 2026-12-22: Form 8889 for 2024 (`form8889(tax_year=2024)`, $4,150 / $8,300) and HSAs in
-  `form1040_from_data(tax_year=2024)`. No 2024 Form 8889 print map.
+  `form1040_from_data(tax_year=2024)`. 2024-12-29: visually checked 2024 Form 8889 map and captions added.
 - 2026-12-22: Form 8995-A for 2024 (`form8995a(tax_year=2024)`, $191,950 / $383,900 thresholds) and the
   above-threshold QBI path in `form1040_from_data(tax_year=2024)`.
 - 2026-12-22: Form 7206 for 2024 (`taxora/form7206.py`; several businesses, long-term care limits,
   S corporation wages) through `schedule1(year=2024, se_health={"form7206": [...]})`. Marketplace coverage
-  with the premium tax credit (Pub. 974) is refused; no 2024 Form 7206 print map.
+  with the premium tax credit (Pub. 974) is refused. 2024-12-29: visually checked 2024 Form 7206 map and captions added.
 - 2026-12-22: 2024 Schedule EIC child and filer tests (`schedule_eic_2025` with `year=2024`).
 - Schedule F (Form 1040) 2024 field map `1040sf-2024.json` (89 widgets, 89
-  mapped, 0 refused; line keys identical to the 2025 map; built from the pinned
-  `f1040sf--2024.pdf`, sha256 4ba210ab...) with captions
-  `data/pdf_captions/1040sf-2024.captions.json`. Review status is
-  `geometry_only`, so `field_for` refuses it for print until a person renders
-  and visually checks it. Line captions are generic ("Line 1a") because no
-  printed label text was matched.
-  `form1040_print_2024.py`; `form1040_pdf.build_1040_pdf(..., year=2024)`.
+  mapped, 0 refused; built from the pinned `f1040sf--2024.pdf`) with captions
+  `data/pdf_captions/1040sf-2024.captions.json`. Rendered and visually checked
+  2026-12-29 (`review.status = visually_checked`), so `field_for` serves it for
+  print. `form1040_print_2024.py`; `form1040_pdf.build_1040_pdf(..., year=2024)`.
+- 2026-12-29: completed 2024 print maps and captions for Forms 8889, 7206, 8824
+  and 4684; all mapped pages were rendered and inspected before marking
+  `visually_checked`. Added 2024 attachment sequences (Form 4684=26, 8889=52,
+  8824=109, 7206=206, Schedule F=14). Added 2024 Schedule F/E screens
+  (`taxora/screens_2024.py`, `taxora/schedule_fe_2024.py`, `entry-2024`) and the
+  2024 Schedule F/E flow in `form1040_from_data`. Tests:
+  `tests/test_year_2024_required_maps.py`, `tests/test_year_2024_screens.py`,
+  `tests/test_year_2024_schedule_fe_flow.py`.
+- 2026-12-29: 2024 state and niche returns are an explicit status layer, not built:
+  `state_2024.py` marks all 51 jurisdictions `blocked_source` with no 2025 fallback;
+  `niche_2024.py` reports source coverage and `blocked_source` / no-engine status for
+  the 2024 niche family from `data/irs-2024-pdf-sha256.json`. Tests:
+  `tests/test_state_2024.py`, `tests/test_niche_2024.py`.
 
 ### Business
 - Form 1120: `form1120_chain.compute(tax_year=2024)` and
@@ -81,23 +92,22 @@ is unchanged. No e-filing.
 
 ## Not done for 2024 (refused or untouched)
 
-- State and local returns: all 2024 state work is open (state modules are 2025).
+- State and local returns: 2024 state sources are not pinned; `state_2024.py`
+  marks every jurisdiction `blocked_source` and never falls back to 2025 rules.
+  No 2024 state return is built.
 - Federal niche returns: 1041, 990 family, 706/709, 1040-NR, 8804/8805, BBA
-  forms, K-2/K-3, Form 1118 and other international forms.
-- Form 1040: 2024 Schedule F workpaper
-  (calculation refused; only the print map exists, see above), 2024 PDF maps
-  for the remaining forms (e.g. 8889, Form 1040-NR).
-  - Next step to make the Schedule F map printable: render the 2024 PDF pages
-    with the widget labels filled, inspect them, then set
-    `review.status` to `visually_checked` in `1040sf-2024.json` and update the
-    2024 map test list.
+  forms, K-2/K-3, Form 1118 and other international forms. `niche_2024.py`
+  reports the source status only; there is no 2024 niche engine.
+- Form 1040: remaining 2024 forms such as Form 1040-NR and their print maps;
+  check boxes and header name fields on many 2024 maps are incomplete.
 - Business: Form 1120-S/1065 workpapers refused for 2024 (varying-interest and
   interim-closing partnership allocations, special allocations, section 704(c),
   property distributions, K-2/K-3, Form 8825, Schedule D for 1065, Form 4562,
   self-employment worksheet); 1065 Schedule B pages and 1120-S page 2 maps;
   1065/1120-S review (text) PDFs stay 2025-only.
-- Printing: some 2024 forms have no field map yet; check boxes and header name
-  fields on many 2024 maps are incomplete; rendered caption checks are 2025.
+- Printing: the listed 2024 core maps are complete and visually checked; other
+  2024 forms still lack maps, and check boxes/header name fields on many 2024
+  maps are incomplete. Rendered caption checks outside this pass are 2025.
 - Year-versioned rule packages (checklist 1.2) and historical years before 2024
   stay open.
 - UI, Tk screens and release checks were not re-verified for 2024 (no tkinter or
@@ -107,11 +117,13 @@ is unchanged. No e-filing.
 - Schedule F 2024 map test: `tests/test_year_2024_form1040_pdf.py` (refusal
   without `allow_unreviewed`, served lines with it).
 - New 2024 tests: `tests/test_source_pins_2024.py`,
-  `tests/test_year_2024_individual.py`, `test_year_2024_credits.py`,
+  `test_year_2024_individual.py`, `test_year_2024_credits.py`,
   `test_year_2024_depreciation.py`, `test_year_2024_form1040_pdf.py`,
   `test_year_2024_from_data.py`, `test_year_2024_business.py`,
   `test_year_2024_form1120_pdf.py`, `test_year_2024_pass_through_pdf.py`,
-  `test_year_2024_pass_through_return.py`.
+  `test_year_2024_pass_through_return.py`, `test_year_2024_required_maps.py`,
+  `test_year_2024_screens.py`, `test_year_2024_schedule_fe_flow.py`,
+  `test_state_2024.py`, `test_niche_2024.py`.
 - 2024 field maps: 27 files in `data/pdf_field_maps/*-2024.json`; 198 pinned 2024
   source PDFs in `data/irs-2024-pdf-sha256.json`.
 - Focused run across these plus the touched 2024/2025 suites: 341 tests OK,

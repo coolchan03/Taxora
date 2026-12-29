@@ -57,19 +57,18 @@ Most now calculate from typed, reviewed entries. They are **not** filing-ready r
 
 ## 4. Tax year 2024
 
-Built: Schedules 1, 2, 3, A, B, C, D, SE, Forms 8889, 8995-A, 7206, EIC child and filer tests, capital path.
+Built: Schedules 1, 2, 3, A, B, C, D, E Part I, F, SE; Forms 8889, 8995-A, 7206, EIC child and filer tests, capital path; 2024 Schedule F/E screens and return flow; visually checked 2024 print maps and captions for 8889, 7206, 8824, 4684 and Schedule F.
 
 - Form 7206 with marketplace premium tax credit (needs Pub. 974): refused.
-- No print maps for 8889, 7206, 8824, 4684; the Schedule F map needs a person to check it. Schedule F and Schedule E Part I calculate for 2024 but have no screen and do not flow into the return.
-- New calculators have no coverage-registry rows.
-- Not checked: whether the 2024 print summary accepts the calculation's line ids (7a, 11a, 27a).
-- State and niche returns for 2024: not built.
+- Still not built: remaining 2024 return types (1040-NR, 1041, 990, 706, 709), 2024 state returns (all 51 jurisdictions are `blocked_source` in `state_2024.py`; no pinned 2024 state source and no 2025 fallback) and 2024 niche engines (`niche_2024.py` is status-only).
+- New calculators have no coverage-registry rows; UI visual checks of the 2024 Schedule F/E screens and remaining 2024 maps (for example Form 1040-NR) are open.
+- Not checked: whether every 2024 print summary accepts all calculation line ids (for example 7a, 11a, 27a).
 
 ## 5. Tax years 2018-2023
 
-Built: Form 1040 line chain, Schedules 1-3 (1-5 for 2018), B, C, SE, standard deduction, tax table and worksheets (`taxora/prior_years/`).
+Built: Form 1040 line chain, Schedules 1-3 (1-5 for 2018), B, C, SE, standard deduction, tax table and worksheets (`taxora/prior_years/`); pinned and visually checked core print maps and review-copy printing for 2018-2020 and 2021-2023 (Form 1040, Schedules 1-3, B, C, SE; 2018 also Schedules 4 and 5).
 
-Not built: screens, printing, registry rows, Schedule D Tax Worksheet, EIC and credits, Forms 8615, 6251, 8960, 8995, Schedule 1 worksheets, 2020 self-employment tax deferral, and every business, niche and state return.
+Not built: screens, Schedule D Tax Worksheet, EIC and credits, Forms 8615, 6251, 8960, 8995, Schedule 1 worksheets, 2020 self-employment tax deferral, and every business, niche and state return.
 2020 unemployment income stops with a refusal until the later-enacted exclusion is confirmed. Transcribed values have had no second review.
 
 ### Tax years 2018-2026 at a glance (individual return, 2026-12-23)
@@ -79,13 +78,13 @@ Not built: screens, printing, registry rows, Schedule D Tax Worksheet, EIC and c
 | Year | Form 1040 and tax | Schedules that calculate | Credits that calculate | Screens | Official-form printing |
 |---|---|---|---|---|---|
 | 2026 | yes; Form 1040 instructions not published | 1, B, C, D, E Part I, F, SE; 3-A from a draft; 2/3 calculator leaves flow (2026-12-29); unsupported lines refuse | 8812, EIC, 8863 in the return; 8962/3800 route in; 3468/3800/8962 provisional; 2441, 8839, 8880, 8941, 8801 and others flow or calculate on their own | 37 screens, not saved | review copy of 1040, 1-3, D, SE, 8812 and 38 mapped forms total |
-| 2024 | yes | 1, 2, 3, A, B, C, D, E Part I, F, SE | 8812, EIC, 8863; others entered | none of its own | 1040 and most schedules; not 8889, 7206, 8824, 4684 |
-| 2023 | yes | 1-3, B, C, SE | none: entered | none | none |
-| 2022 | yes | 1-3, B, C, SE | none: entered | none | none |
-| 2021 | yes | 1-3, B, C, SE | none: entered | none | none |
-| 2020 | yes; unemployment refused until reviewed | 1-3, B, C, SE | none: entered | none | none |
-| 2019 | yes | 1-3, B, C, SE | none: entered | none | none |
-| 2018 | yes | 1-5, B, C, SE | none: entered | none | none |
+| 2024 | yes | 1, 2, 3, A, B, C, D, E Part I, F, SE | 8812, EIC, 8863; others entered | Schedule F/E screens | review copy of 1040, Schedules 1-3/B/C/SE/F, 8889, 7206, 8824, 4684 and previously mapped forms |
+| 2023 | yes | 1-3, B, C, SE | none: entered | none | core Form 1040/Schedules 1-3/B/C/SE review copy |
+| 2022 | yes | 1-3, B, C, SE | none: entered | none | core Form 1040/Schedules 1-3/B/C/SE review copy |
+| 2021 | yes | 1-3, B, C, SE | none: entered | none | core Form 1040/Schedules 1-3/B/C/SE review copy |
+| 2020 | yes; unemployment refused until reviewed | 1-3, B, C, SE | none: entered | none | core Form 1040/Schedules 1-3/B/C/SE review copy |
+| 2019 | yes | 1-3, B, C, SE | none: entered | none | core Form 1040/Schedules 1-3/B/C/SE review copy |
+| 2018 | yes | 1-5, B, C, SE | none: entered | none | core Form 1040/Schedules 1-5/B/C/SE review copy |
 
 ## 6. States
 
@@ -124,6 +123,6 @@ Packages exist for the income-tax states, but **all are switched off** (set `TAX
 - State and city e-file: not built.
 - One test fails only in the build container: an extra local PDF in `references/` not listed in the manifest.
 
-## Web and Android (new in 1.0.6)
+## Web and Android
 
-Not full parity with the Windows app; see `docs/WEB_AND_ANDROID.md`. The APK has never run on a phone or emulator. Without a signing key it is debug-signed, and updating means uninstalling, which deletes stored clients: export them first.
+Not full parity with the Windows app; see `docs/WEB_AND_ANDROID.md`. The one-person flow now keeps an automatic encrypted local draft and offers Resume/Discard after reload or eviction; owner signing, a real-device in-place update and full parity remain open. Without the owner key the APK is debug-signed, and updating means uninstalling, which deletes stored clients: export them first.

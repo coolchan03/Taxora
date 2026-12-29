@@ -22,13 +22,13 @@ full-return bar, so the honest statuses are **partial** (2018-2024) and **missin
 | 2015 | missing | none | none | Same as 2010. |
 | 2016 | missing | none | none | Same as 2010. |
 | 2017 | missing | none | none | Same as 2010. |
-| 2018 | partial | 13 IRS PDFs in `data/irs-2018-2023-pdf-sha256.json` | `taxora/prior_years/y2018.py`, `table_2018.py`, `engine.py`; hand-checked tests | Form 1040 core and Schedules 1-5, B, C, SE, standard deduction, tax table, QDCGT and tax computation. No screens, official-form printing, Schedule D Tax Worksheet, EIC, credits (8812/8863/2441 etc.), 8615/6251/8960/8995, business/niche/state returns. Transcribed once; no second review. |
-| 2019 | partial | 11 IRS PDFs in the same manifest | `y2019.py`, `table_2019.py`, `engine.py`; tests | Form 1040 core and Schedules 1-3, B, C, SE, deduction and tax. Same missing areas as 2018. |
-| 2020 | partial | 11 IRS PDFs in the same manifest | `y2020.py`, `table_2020.py`, `engine.py`; tests | Same core as 2019. **Blocked component:** 2020 unemployment compensation is refused until the later-enacted exclusion is confirmed by the reviewer. |
-| 2021 | partial | 11 IRS PDFs in the same manifest | `y2021.py`, `table_2021.py`, `engine.py`; tests | Same core as 2019; non-itemizer charitable limit is encoded for 2020/2021. Same missing areas. |
-| 2022 | partial | 12 IRS PDFs in the same manifest, including `i1040sd--2022.pdf` | `y2022.py`, `table_2022.py`, `engine.py`; tests | Same core as 2019. Schedule D instructions are pinned for the Schedule J 2025 base-year tax worksheet thresholds, but the prior-years return engine refuses Schedule D lines 18/19 positive and has no full Schedule D, credits, EIC, printing or screens. |
-| 2023 | partial | 12 IRS PDFs in the same manifest, including `i1040sd--2023.pdf` | `y2023.py`, `table_2023.py`, `engine.py`; tests | Same as 2022. |
-| 2024 | partial | 246 IRS PDFs/Rev. Proc. in `data/irs-2024-pdf-sha256.json` | `taxora/year_rules.py`, `tax_table_2024.py`, `eic_table_2024.py`, individual and business engines; hand-checked tests | Built individual path: Form 1040 from data (Schedules 1-3, A, B, C, D, E Part I, F, SE), 1040 chain/print/PDF, EIC, CTC/ACTC, education credit, Form 6251, Form 8960, Forms 8995/8995-A, Forms 8889 and 7206, capital path and 2024 Schedule D Tax Worksheet; 1120, 1120-S, 1065 and 1120-H paths. Gaps: print maps for 8889, 7206, 8824 and 4684 (and the Schedule F map check); Schedule F and E screens and return flow; 2024 state and niche returns; 1040-NR, 1041, 990, 706 and 709 for 2024; no 2024 Schedule 1-A (not issued). |
+| 2018 | partial | 13 IRS PDFs in `data/irs-2018-2023-pdf-sha256.json` | `taxora/prior_years/y2018.py`, `table_2018.py`, `engine.py`, `printing_2018_2020.py`; hand-checked tests | Form 1040 core and Schedules 1-5, B, C, SE, standard deduction, tax table, QDCGT and tax computation; pinned visually checked core maps and review-copy printing (Form 1040, Schedules 1-5, B, C, SE). No screens, Schedule D Tax Worksheet, EIC, credits (8812/8863/2441 etc.), 8615/6251/8960/8995, business/niche/state returns. Transcribed once; no second review. |
+| 2019 | partial | 11 IRS PDFs in the same manifest | `y2019.py`, `table_2019.py`, `engine.py`, `printing_2018_2020.py`; tests | Form 1040 core and Schedules 1-3, B, C, SE, deduction and tax; pinned visually checked core maps and review-copy printing. Same missing areas as 2018. |
+| 2020 | partial | 11 IRS PDFs in the same manifest | `y2020.py`, `table_2020.py`, `engine.py`, `printing_2018_2020.py`; tests | Same core and core printing as 2019. **Blocked component:** 2020 unemployment compensation is refused until the later-enacted exclusion is confirmed by the reviewer. |
+| 2021 | partial | 11 IRS PDFs in the same manifest | `y2021.py`, `table_2021.py`, `engine.py`, `printing_2021_2023.py`; tests | Same core and core printing as 2019; non-itemizer charitable limit is encoded for 2020/2021. Same missing areas. |
+| 2022 | partial | 12 IRS PDFs in the same manifest, including `i1040sd--2022.pdf` | `y2022.py`, `table_2022.py`, `engine.py`, `printing_2021_2023.py`; tests | Same core and core printing as 2019. Schedule D instructions are pinned for the Schedule J 2025 base-year tax worksheet thresholds, but the prior-years return engine refuses Schedule D lines 18/19 positive and has no full Schedule D, credits, EIC or screens. |
+| 2023 | partial | 12 IRS PDFs in the same manifest, including `i1040sd--2023.pdf` | `y2023.py`, `table_2023.py`, `engine.py`, `printing_2021_2023.py`; tests | Same as 2022. |
+| 2024 | partial | 246 IRS PDFs/Rev. Proc. in `data/irs-2024-pdf-sha256.json` | `taxora/year_rules.py`, `tax_table_2024.py`, `eic_table_2024.py`, individual and business engines; hand-checked tests | Built individual path: Form 1040 from data (Schedules 1-3, A, B, C, D, E Part I, F, SE), 1040 chain/print/PDF, EIC, CTC/ACTC, education credit, Form 6251, Form 8960, Forms 8995/8995-A, Forms 8889 and 7206, capital path and 2024 Schedule D Tax Worksheet; 1120, 1120-S, 1065 and 1120-H paths; visually checked maps for 8889, 7206, 8824, 4684 and Schedule F; Schedule F/E screens and flow. Status only for 2024 state and niche coverage (`blocked_source` / no engine). Still missing: 1040-NR, 1041, 990, 706 and 709 for 2024; 2024 state sources and niche engines; no 2024 Schedule 1-A (not issued). |
 
 ## Pinned source evidence
 
@@ -73,9 +73,11 @@ CHECK OK: official pins, rule data, engines and status labels are consistent.
 
 - **2010-2017:** blocked on pinning official forms, instructions and rule tables from
   `irs.gov` for each year, then transcribing year-specific values and building an engine.
-- **2018-2023:** add screens and official-form printing; Schedule D Tax Worksheet and
-  Schedule D return path; EIC and credits; Forms 8615, 6251, 8960 and 8995; Schedule 1
+- **2018-2023:** core Form 1040/Schedules 1-3/B/C/SE official-form review printing is now
+  built (2018 also Schedules 4 and 5); add screens, Schedule D Tax Worksheet and
+  Schedule D return path, EIC and credits, Forms 8615, 6251, 8960 and 8995, Schedule 1
   worksheets; confirm the 2020 unemployment exclusion from an official source; second
   review of the transcribed values; business, niche and state returns.
-- **2024:** finish the missing print maps and Schedule F/E screens and flow; add 2024
-  state and niche returns and the remaining return types; complete UI checks.
+- **2024:** print maps for 8889, 7206, 8824, 4684 and Schedule F and Schedule F/E
+  screens/flow are built; add remaining return types (1040-NR, 1041, 990, 706, 709),
+  2024 state sources/returns and 2024 niche engines; complete UI checks.

@@ -2,6 +2,12 @@
 
 Status: built; tested in desktop Chromium and, for the APK, on an Android emulator. **Not full parity with the desktop app.** Not published yet.
 
+## Changes 2026-12-29
+
+- **Automatic one-person draft.** The web app and Android web wrapper now keep an encrypted local draft in IndexedDB automatically. The key is a non-extractable WebCrypto AES-GCM key; after a reload or WebView eviction the first screen offers **Resume unsaved return** or **Discard draft**. The draft opens without a password on that device, is deleted when another return starts or is discarded, and is not a backup file. This closes loss of the in-memory one-person session before a file is saved (BUG-015). The older optional password recovery copy remains separate.
+- **Android owner signing preflight.** `scripts/check_android_signing.py` fails closed when the owner keystore secrets are missing or incomplete; both Gradle builds and the Android workflows run it. Owner secrets and a real-device in-place update are still open (BUG-014).
+- **Historical printing.** Core 2018-2023 Form 1040 review-copy printing is available in the Python engine; the web UI still covers its existing years.
+
 ## Changes in 1.0.10 (from the 2026-12-24 audit)
 
 - Row limit: Add row, Duplicate, Paste and Import CSV share one guard. Nothing is inserted above the limit and rows are not changed on refusal (BUG-001).
@@ -9,8 +15,8 @@ Status: built; tested in desktop Chromium and, for the APK, on an Android emulat
 - Saving is revision-aware: writes go through one ordered chain, a reply is applied only while it is still the latest revision, and `grid_put` refuses an older revision or a closed form (`open_id`) (BUG-003).
 - Tab after the last grid cell focuses the detail editor; Shift+Tab before the first cell returns to the page controls; F2 focuses the detail editor (BUG-002).
 - Form drafts are keyed by return and form with a revision; a slow save never deletes newer typing (BUG-008). A failed or obsolete preview update shows "Preview unavailable" and keeps the entries (BUG-004). Section G joins the unsaved-change guard; a failed "Remove all" keeps the entries (BUG-009).
-- The header reads the tax year from the open return and marks it as a draft, not for filing (BUG-005, BUG-022). The one-person flow says more plainly that work is kept in memory only (BUG-015).
-- Still open: parity gaps (BUG-016), Android in-place updates without a stable signing key (BUG-014), Android background eviction of the in-memory session (BUG-015), and real-device checks. See `KNOWN_ISSUES.md`.
+- The header reads the tax year from the open return and marks it as a draft, not for filing (BUG-005, BUG-022). The one-person flow originally kept work in memory only (BUG-015); the 2026-12-29 automatic encrypted draft now covers a reload or background eviction before a file is saved.
+- Still open: parity gaps (BUG-016), Android in-place updates without a stable signing key (BUG-014), owner secrets and real-device checks. See `KNOWN_ISSUES.md`.
 - Later in 1.0.10 (second batch):
   - Each entry screen says what it does: entry and print only, or calculate and print (BUG-019). The picker marks screens with a Calculate button, and the screen shows the plain label.
   - State workpapers show a coverage table for all 50 states and DC: switched off and unreviewed, or partial and unreviewed, with entry-screen and print counts. Nothing is marked filing-ready (BUG-013).
@@ -34,7 +40,7 @@ Status: built; tested in desktop Chromium and, for the APK, on an Android emulat
 
 ## The web app is for one person (1.0.9)
 
-Pick the tax year and return type and start: no client number and no password. Nothing is kept in the browser unless you turn on the optional recovery copy (see above).
+Pick the tax year and return type and start: no client number and no password. An encrypted local draft is kept automatically in this browser so a reload or crash does not lose work; the optional password recovery copy is separate (see above).
 Save downloads the return file (password optional, asked only then) and can make the PDF of the forms. Open the
 file again to continue. The PDF is never password protected. Entry covers tax year 2025. Returns stored by an
 earlier web version stay reachable from a link on the first screen. The Android app keeps its client list.

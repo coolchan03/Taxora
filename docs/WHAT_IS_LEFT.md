@@ -89,17 +89,26 @@ No state return is filing-ready and no state rules have had a human second revie
 
 ## 5. Tax years 2024 to 2018
 
-- **2024:** print maps for 8889, 7206, 8824, 4684 and Schedule F check; Schedule F and E screens and flow;
-  state and niche returns.
-- **2018-2023:** screens, printing, Schedule D Tax Worksheet, EIC and credits, Forms 8615, 6251, 8960, 8995,
-  Schedule 1 worksheets, and all business, niche and state returns. 2020 unemployment is refused.
+- **2024:** done: visually checked print maps and captions for 8889, 7206, 8824, 4684 and Schedule F; 2024
+  attachment sequences; Schedule F and E screens and return flow. State and niche returns remain **not built**:
+  `state_2024.py` marks all 51 jurisdictions `blocked_source` (no pinned 2024 state sources, no 2025 fallback)
+  and `niche_2024.py` reports never-built 2024 engines. Still open: 1040-NR, 1041, 990, 706 and 709 for 2024;
+  UI visual check of the new Schedule F/E screens. No 2024 Schedule 1-A (not issued).
+- **2018-2023:** done: core Form 1040/Schedules 1-3/B/C/SE official-form review printing (2018 also Schedules 4
+  and 5), with pinned, visually checked maps and per-year print ties. Still open: screens, Schedule D Tax
+  Worksheet, EIC and credits, Forms 8615, 6251, 8960, 8995, Schedule 1 worksheets, and all business, niche and
+  state returns. 2020 unemployment is refused until the official exclusion is confirmed.
 
 ## 6. Web and Android
 
 - Not full parity with Windows (`docs/WEB_AND_ANDROID.md`).
-- Android release signing uses the owner's keystore when the repository secrets exist; without them the APK is
-  debug-signed and cannot update in place. A CI in-place 10009 to 10010 upgrade test exists but was not run here.
-  Owner secrets and a real-device check are still open.
+- The one-person web flow and Android web wrapper now keep an automatic encrypted local draft and offer Resume or
+  Discard after a reload or eviction, closing loss of the in-memory session before a file is saved. The native
+  Android estimate companion has no return flow.
+- Android release signing uses fail-closed owner-key preflight when the repository secrets exist; without them the
+  APK is debug-signed and cannot update in place. A CI in-place 10009 to 10010 upgrade test is configured but was
+  not run here. Owner secrets (`TAXORA_KEYSTORE_BASE64`, `TAXORA_KEYSTORE_PASSWORD`, `TAXORA_KEY_ALIAS`,
+  `TAXORA_KEY_PASSWORD`), a real-device check and the remaining parity gaps are still open.
 
 ## AI intake
 

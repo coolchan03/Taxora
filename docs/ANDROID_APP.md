@@ -21,7 +21,8 @@ The calculation is ported from `taxora/individual_regular_tax.py` and `taxora/ye
 - Standard deduction only. Credits, itemized deductions, AMT, NIIT, self-employment tax and state tax are excluded.
 - No withholding, estimated payments, dependents, age/blind additions or prior-year carryforwards.
 - Client records are not encrypted. Do not store Social Security numbers or bank details.
-- The debug APK is debug-signed and is for sideloading. It is not on Google Play. A debug-signed APK cannot update over another debug key; the owner key is needed for in-place updates.
+- The debug APK is debug-signed and is for sideloading. It is not on Google Play. A debug-signed APK cannot update over another debug key; the owner key is needed for in-place updates. The release workflow now runs a fail-closed signing preflight (`scripts/check_android_signing.py`) and refuses an owner-signed release when the keystore secrets are missing or incomplete. Owner secrets and a real-device in-place check remain open (2026-12-29).
+- The separate Android **web wrapper** (`android-web/`, `com.taxora.web`) uses the web app; its one-person flow now keeps an automatic encrypted local draft in WebView storage and offers Resume or Discard after a reload or eviction. This native estimate companion has no return flow.
 
 ## Build and release
 
@@ -67,7 +68,7 @@ adb install -r Taxora-1.0.10-debug.apk
 - **Version overrides.** `-PtaxoraVersionCode=...` and `-PtaxoraVersionName=...` override the defaults (10010 and `1.0.10-debug`); the upgrade test uses this to build 10009 and 10010 from the same tree.
 - **In-place upgrade test (BUG-014).** New instrumentation tests in `android/app/src/androidTest/java/com/taxora/mobile/UpgradeTests.kt`: `UpgradeSeedTest` writes one client to the app's real `SharedPreferences` store (`ClientStore.saveClients` now uses `commit()`), and `UpgradeVerifyTest` checks that `versionCode` is 10010 and the seeded client (name, filing status, state, created time) is still readable. `scripts/android_upgrade_test.sh` builds the old APK (10009), seeds it, builds the new APK (10010), installs it with `adb install -r` over the old one (no uninstall), and runs the verify test. The script writes `upgrade-*.log` files in the repository root.
 - **CI job.** `.github/workflows/android-debug.yml` has a new `upgrade` job that runs the script on an Android 15 (API 35) x86_64 emulator and uploads the logs. The main build job also builds an owner-signed release APK and uploads it as the artifact `Taxora-android-owner-signed-apk` (and adds it to the prerelease) when the repository secret `TAXORA_KEYSTORE_BASE64` exists. The keystore file is decoded only into `$RUNNER_TEMP` and deleted after the build.
-- **Still unverified:** the upgrade job and signed release build have not run in the build container (no Android SDK or emulator). The owner must create the keystore and add the four repository secrets; keep a safe copy of the key file and passwords, because a lost key blocks in-place updates. A real-phone in-place update is still an owner check.
+- **Still unverified (updated 2026-12-29):** the upgrade job and signed release build have not run in the build container (no Android SDK, emulator or real phone). `scripts/check_android_signing.py` and tests check the signing preflight fail-closed. The owner must create the keystore and add the four repository secrets (`TAXORA_KEYSTORE_BASE64`, `TAXORA_KEYSTORE_PASSWORD`, `TAXORA_KEY_ALIAS`, `TAXORA_KEY_PASSWORD`); keep a safe copy of the key file and passwords, because a lost key blocks in-place updates. A real-phone in-place update is still an owner check.
 
 ## UI/UX design source
 

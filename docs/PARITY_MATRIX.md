@@ -14,7 +14,7 @@ Platforms:
 |---|---|---|---|---|
 | One return file per person with optional password | Yes (encrypted or plain client file) | Yes (download `.taxora`, optional password) | Yes | No |
 | Opt-in schema-v2 client copy and one v2 return (synthetic only, unencrypted) | Yes (desktop Audit screen: open a v2 return or save a separate v2 copy; no automatic cutover) | No | No | No |
-| Optional encrypted recovery copy for the one-person return in this browser | Not needed (client files are saved) | Yes (off by default; password-wrapped copy in IndexedDB, deleted when another return starts) | Yes | No |
+| Encrypted one-person draft that resumes after reload or app eviction | Not needed (client files are saved) | Yes (automatic draft in IndexedDB with a non-extractable key; Resume or Discard) | Yes | No |
 | Remembered grid/detail split | Yes (paned grid screen, saved in workspace-settings.json) | Yes (drag handle or arrow keys, saved in this browser) | Yes | No |
 | Encrypted client files on the device | Yes (AES-256-GCM + scrypt) | Yes (IndexedDB holds only encrypted files) | Yes | No (unencrypted SharedPreferences) |
 | Spreadsheet entry grids (W-2, 1099s, 8949, K-1, rentals, assets) | Yes | Yes | Yes | No |
@@ -41,10 +41,14 @@ Platforms:
 Notes:
 
 - No feature in any column makes a return filing-ready. Every platform prints review copies marked not for filing.
-- Android signing (BUG-014): both Android builds sign the release APK with the owner's keystore when the repository secrets
-  exist (`TAXORA_KEYSTORE_BASE64`, `TAXORA_KEYSTORE_PASSWORD`, `TAXORA_KEY_ALIAS`, `TAXORA_KEY_PASSWORD`). Without them
-  the APK is debug-signed, cannot update in place, and uninstalling deletes the clients stored on the phone. Export first.
-  The native app now has a CI in-place upgrade test (10009 to 10010); it was not run in the build container.
+- Web/Android one-person recovery: the web app and Android web wrapper keep an automatic encrypted draft in IndexedDB
+  and offer Resume or Discard after a reload or eviction, so the in-memory session is not lost before a file is saved.
+  The native Android estimate companion has no return flow.
+- Android signing (BUG-014): both Android builds run a fail-closed owner-signing preflight and sign the release APK with
+  the owner's keystore when the repository secrets exist (`TAXORA_KEYSTORE_BASE64`, `TAXORA_KEYSTORE_PASSWORD`,
+  `TAXORA_KEY_ALIAS`, `TAXORA_KEY_PASSWORD`). Without them the APK is debug-signed, cannot update in place, and
+  uninstalling deletes the clients stored on the phone. Export first. The native app has a CI in-place upgrade test
+  (10009 to 10010); it was not run in the build container. Owner secrets and a real-device check remain open.
 - Android (estimate) is a separate debug companion. It is not the canonical Android app for return preparation.
 - State packages stay off and no state or caption has had a second-person review; the sign-off sheets are `docs/STATE_REVIEW.md`
   and `docs/CAPTION_REVIEW.md`. Storage-v2 files are synthetic development data only and are not encrypted.

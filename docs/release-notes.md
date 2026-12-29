@@ -1,6 +1,9 @@
 # Taxora 1.0.11 release notes
 
 ## Unreleased (2026-12-29) — Tax year 2026 provisional continuation
+- Historical years: visually checked 2024 print maps for 8889, 7206, 8824, 4684 and Schedule F, plus 2024 Schedule F/E screens and flow; 2024 state/niche coverage reports `blocked_source`/not built with no 2025 fallback. Core 2018-2020 and 2021-2023 Form 1040/Schedules 1-3/B/C/SE review-copy printing is built (2018 also Schedules 4 and 5). Deeper 2018-2023 rules, screens, returns and 2024 remaining return types are still open.
+- Web/Android: automatic encrypted one-person draft resumes after reload or eviction; Android owner-signing preflight fails closed. Owner keystore secrets and real-device in-place checks remain open; full Windows parity is not claimed.
+- Diagnostics: plain `ValueError` refusals are 0; legacy custom `*Error` classes inherit `DiagnosticError` and carry adapter-built diagnostics while keeping their message text. `docs/REFUSAL_AUDIT.md` is current at 8,752 structured sites, 0 plain, 0 other custom errors; exact form/line/fix review remains for vague messages. No return is filing-ready.
 - 2026 is still provisional: final `i1040gi`, Schedule A, 8949, Schedule D instructions, 8995, 8995-A, 1120, 4562 and 4797 were not posted on irs.gov when re-checked. Nothing is filing-ready.
 - Built 2026 calculators now flow into `form1040_from_data(tax_year=2026)` through `calculator_flow_2026.py`; Forms 3468/3800/8962 have marked provisional 2026 paths (Form 8993 2026 refuses for the changed face); Forms 1065/1120-S schedules beyond page 1 and the 1120-H return helper are calculated from the printed 2026 form faces; 15 more 2026 print maps and 37 entry screens; all 51 2026 states report `blocked_source` with no 2025 fallback.
 
