@@ -20,8 +20,10 @@ export async function startView(root) {
   const recovery = await send("recovery_get");
   const draft = await send("draft_get");
   if (data.open?.session) root.append(savePanel(data.open, recovery, await rpc("recovery_state")));
-  else if (draft.snapshot) root.append(draftCard(draft));
-  else if (recovery.snapshot) root.append(recoveryCard(recovery));
+  else {
+    if (draft.snapshot) root.append(draftCard(draft));
+    if (recovery.snapshot) root.append(recoveryCard(recovery));
+  }
 
   const year = select([["2025", "2025"]], "2025", { name: "year" });
   const type = select(TYPES, "1040", { name: "entity" });
