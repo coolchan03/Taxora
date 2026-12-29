@@ -1,5 +1,5 @@
 {
- "note": "Pennsylvania Department of Revenue 2025 PA-40 sources fetched 2026-12-22.",
+ "note": "Pennsylvania Department of Revenue 2025 PA-40 sources fetched 2026-12-22. On 2026-12-29 added the official current pa.gov Schedule C (PA-40 C (EX) 03-26 (FI)), Schedule NRH (PA-40 NRH (EX) 03-24 (FI)), Schedule G-L (PA-40/PA-41 G-L (EX) MOD 03-24 (FI)) and the 2025 Schedule OC (PA-40/PA-41 OC (EX) MOD 08-25 (FI); tax year 2025 only). The 2025-folder URL exists only for Schedule OC; the department's current Schedule C, NRH and G-L files are the ones posted for the 2025 return.",
  "files": [
   {
    "file": "2025_pa-40.pdf",
@@ -144,6 +144,54 @@
    "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/2025/2025_pa-41nrk-1.pdf",
    "bytes": 440617,
    "sha256": "500d0e7dbd1f97cde2a429253539bd85b633fab0d9fda35756d05823236dc2cd"
+  },
+  {
+   "file": "c.pdf",
+   "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/pa-40c.pdf",
+   "bytes": 881347,
+   "sha256": "520555065fec4b85f757fa5cd2f3564c507464954553e376d1922bc7a75b8098"
+  },
+  {
+   "file": "nrh.pdf",
+   "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/pa-40nrh.pdf",
+   "bytes": 436668,
+   "sha256": "39254e3bd00841ff8c64445fea3ce869860993ca01f15b71ef1df10aede8e323"
+  },
+  {
+   "file": "g-l.pdf",
+   "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/pa-40_pa-41g-l.pdf",
+   "bytes": 646788,
+   "sha256": "b30072eb0bacf5c2cb4cd15344f1a6b9fabc01de99820c5508381c8004c3cd68"
+  },
+  {
+   "file": "oc.pdf",
+   "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/2025/2025_pa-40_pa-41oc.pdf",
+   "bytes": 362358,
+   "sha256": "cc978d1364e20313d3f0c7d145651e06a9a287b1640b98217a2b26cbafd8dad7"
+  },
+  {
+   "file": "2025-phila-npt.pdf",
+   "url": "https://www.phila.gov/media/20260112134300/2025-fillable-Net-Profits-Tax-NPT-form.pdf",
+   "bytes": 497135,
+   "sha256": "199466a64f5ab7e13385d9ea8898453f1875ea1dd1e348d46b6882047614a49b"
+  },
+  {
+   "file": "2025-phila-sit.pdf",
+   "url": "https://www.phila.gov/media/20260112134706/2025-fillable-School-Income-Tax-return.pdf",
+   "bytes": 347540,
+   "sha256": "2f3eebbe3d09a99fce1446f80d5023dcacb5312ecece24633a4350c58f2ce1e6"
+  },
+  {
+   "file": "2025-phila-birt.pdf",
+   "url": "https://www.phila.gov/media/20260603144247/Business-Income-Receipts-Tax-2025-BIRT-return-form-revisedv3.pdf",
+   "bytes": 766657,
+   "sha256": "ba5d9ae7b16be1863149876854d25a56cf3459974b13341ec16728d60145f104"
+  },
+  {
+   "file": "2025-phila-earnings.pdf",
+   "url": "https://www.phila.gov/media/20260112134531/2025-fillable-Earnings-Tax-return-form.pdf",
+   "bytes": 373990,
+   "sha256": "792086739fa21d4aa35f47f8f975269d2af97045161891194809e74014b47af5"
   }
  ]
 }

@@ -88,6 +88,12 @@
       "url": "https://www.ncdor.gov/tax-forms/2025-d-407a-instructions-estates-and-trusts-income-tax-return/open",
       "sha256": "d5d2675b794076209c7abbfa8d8cd0244cf5f5631459764de040bbfb7bcb2c85",
       "bytes": 281745
+    },
+    {
+      "file": "2025-d-403-nc-npa-nonresident-partner-affirmation.pdf",
+      "url": "https://www.ncdor.gov/tax-forms/2025-d-403-nc-npa-nonresident-partner-affirmation/open",
+      "sha256": "29810a4e43b6f1ea9d18db6f5af6679d563b1eb0a1d731bacb9bdd148c4268a8",
+      "bytes": 2254825
     }
   ]
 }

@@ -6,10 +6,12 @@ Sources: CLGS-32-1 (04/2024) with its instructions, the current form on dced.pa.
   Withholding above the home rate because of a higher nonresident rate at work is not credited: wages x (work rate - home rate).
   Another state's tax: credit = tax paid - 3.07% of the income taxed there, never below zero or above the local tax on that income. Reciprocal states give no
   credit (Maryland, New Jersey, Ohio, Virginia, West Virginia, Indiana). Philadelphia wage tax counts in full, but line 12 never exceeds line 9.
-Philadelphia: rates and rules from the city's own tax pages (phila.gov/services/payments-assistance-taxes/taxes, read December 2026): earnings tax 3.75%/3.44% to
+Philadelphia: rates and rules from the city's tax pages (phila.gov/services/payments-assistance-taxes/taxes, read December 2026): earnings tax 3.75%/3.44% to
   June 30, 2025 and 3.74%/3.43% after; net profits tax 3.74%/3.43%; school income tax 3.74%; business income and receipts tax 1.410 mills on receipts and
-  5.71% on net income with no $100,000 exemption; 1.5% for people approved for Pennsylvania tax forgiveness. The return PDFs answer 403, so these are
-  worksheets that give the tax, not copies of the city's forms, and the credit of business income tax against net profits tax is entered.
+  5.71% on net income with no $100,000 exemption; 1.5% for people approved for Pennsylvania tax forgiveness. The 2025 NPT, SIT, BIRT and Earnings return
+  PDFs are now pinned from phila.gov; the official-form SIT and Earnings calculations and print maps are in state_pa_philadelphia. The worksheets here
+  (including NPT and BIRT, whose returns have no official-form calculation or map yet) give the tax; the credit of business income tax against net profits
+  tax is entered.
 Whole dollars; refunds and balances of less than $1 are dropped by the rounding.
 Refused: unreviewed input, a rate without its source, rates above 5 percent, credit splits above the overpayment.
 Entered, not computed: penalty and interest, collection costs, city tax paid outside Pennsylvania.

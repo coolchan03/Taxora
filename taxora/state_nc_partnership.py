@@ -1,8 +1,8 @@
 """North Carolina 2025 Form D-403 (Partnership Income Tax Return): Part 1 lines 1-27 with Parts 2, 3, 4 and 6.
 
 Pinned official sources (references/state-local/US-NC/2025/, SHA-256 in data/nc-2025-sources-sha256.json):
-  2025-d-403-web-fill-version.pdf (D-403 Web-Fill 9-25) and 2025-d-403a-partnership-tax-return-instructions.pdf
-  (D-403A, Web 1-26).
+  2025-d-403-web-fill-version.pdf (D-403 Web-Fill 9-25), 2025-d-403a-partnership-tax-return-instructions.pdf
+  (D-403A, Web 1-26) and 2025-d-403-nc-npa-nonresident-partner-affirmation.pdf (D-403 NC-NPA, Web 7-25).
 
 Rules from the 2025 form and D-403A instructions (pp. 3-4, 9-14):
   line 1 = Part 6 line 12 (sum of lines 1-11) or the federal Schedule K income entered on line 1;
@@ -19,11 +19,14 @@ Rules from the 2025 form and D-403A instructions (pp. 3-4, 9-14):
   Lines 14e = 14a + 14b + 14c + 14d; 16 = 14e + 15; 18 = 16 - 17; 19 = 13 - 18 when positive;
   20 = 18 - 13 when positive; 21d = 21a + 21b + 21c; 22 = 19 + 21d - 20 when positive;
   23 = 20 - 21d when positive; 27 = 23 - 24 - 25 - 26 (cannot be below zero).
-  Taxed Partnership (D-403A pp. 3-5): a publicly traded partnership cannot elect; Part E applies to every
-  partner that is not a C corporation, S corporation or partnership; Part C applies to a nonresident
-  corporate or partnership partner unless Form NC-NPA is attached. Without the election, Part C applies to
-  every nonresident partner unless a complete NC-NPA is attached for a corporate, partnership, estate,
-  non-grantor trust or tax-exempt partner (not an individual, grantor trust, IRA or foreign government).
+  Taxed Partnership (D-403A pp. 3-5): a publicly traded partnership cannot elect and an entity with a Foreign
+  Gov partner is not eligible (D-403A p. 3); Part E applies to every partner that is not a C corporation,
+  S corporation or partnership; Part C applies to a nonresident corporate or partnership partner unless Form
+  NC-NPA is attached. Without the election, Part C applies to every nonresident partner unless a complete
+  NC-NPA is attached for a corporate, partnership, estate, non-grantor trust or tax-exempt partner. Form
+  NC-NPA itself lists S Corporation, C Corporation, Partnership and Estate or Non-Grantor Trust, excludes
+  individuals and grantor trusts (including their beneficial owners of disregarded entities), and D-403A
+  p. 4 also names tax-exempt entities.
 Entered, not computed: lines 4 and 6 (Form NC-PE), partner lines 6-10 and 14-16 (distributive shares),
 credits (partner lines 8, 19 and 26; lines 12 and 13 follow from them), payments, penalties and interest
 (lines 14a-15, 17, 21a-21c, 24-26). Part 5 ordinary business income detail is not built: enter Part 6
@@ -174,6 +177,9 @@ def _partner(i, raw, factor, taxed_partnership):
     entity = str(raw.get("entity") or "").strip()
     if entity not in ENTITIES:
         raise refuse(REFUSE_FORM, "n/a", f"North Carolina D-403 partner {i} line 5 entity type must be one of: " + ", ".join(ENTITIES) + ".", f"North Carolina D-403 partner {i} line 5 entity type must be one of: " + ", ".join(ENTITIES) + ".")
+    if taxed_partnership and entity == "Foreign Gov":
+        raise refuse(REFUSE_FORM, "n/a", f"North Carolina D-403 partner {i}: a Foreign Gov partner cannot be in a partnership that elects to be a Taxed Partnership (D-403A p. 3).",
+                     f"North Carolina D-403 partner {i}: a Foreign Gov partner cannot be in a partnership that elects to be a Taxed Partnership (D-403A p. 3).")
     resident = _flag(raw.get("resident", False), f"partner {i} NC resident")
     npa = _flag(raw.get("npa", False), f"partner {i} NC-NPA")
     pct = _decimal(raw.get("share_percent"), f"North Carolina D-403 partner {i} line 4 share percent must be a number from 0 to 100.")

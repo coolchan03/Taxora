@@ -8,6 +8,41 @@
    "form": "Form 05-158-A (Franchise Tax Report, Annual Report)",
    "printed_revision": "Rev. 9-23/10",
    "printed_tax_year": "2025"
+  },
+  {
+   "file": "05-169-a.pdf",
+   "url": "https://comptroller.texas.gov/forms/05-169-a-25.pdf",
+   "bytes": 274358,
+   "sha256": "abca457695f8a672f10ffafae3bc7546bbbc8fbd55574bc883dab870b4422588",
+   "form": "Form 05-169 (Franchise Tax EZ Computation Report)",
+   "printed_revision": "Rev. 9-23/9",
+   "printed_tax_year": "2025"
+  },
+  {
+   "file": "05-160-a.pdf",
+   "url": "https://comptroller.texas.gov/forms/05-160-a-25.pdf",
+   "bytes": 232734,
+   "sha256": "0497e941e83844ff13a50e55bf1ca95841374227e1af872e9eee2e3dd4e522d3",
+   "form": "Form 05-160 (Annual Report, Credits)",
+   "printed_revision": "Rev. 9-15/5"
+  },
+  {
+   "file": "05-102-a.pdf",
+   "url": "https://comptroller.texas.gov/forms/05-102-a-25.pdf",
+   "bytes": 395713,
+   "sha256": "657a007c6e6e15fb7f6bfdef2ed8fc2cfbe90b3683629c3ed0c1168378498023",
+   "form": "Form 05-102 (Public Information Report)",
+   "printed_revision": "Rev. 2-24/35",
+   "printed_tax_year": "2025"
+  },
+  {
+   "file": "05-167-a.pdf",
+   "url": "https://comptroller.texas.gov/forms/05-167-a-25.pdf",
+   "bytes": 219173,
+   "sha256": "1537dc809c4131751b44fda5cac039cf7742b5f064873004587bba7b82e747ee",
+   "form": "Form 05-167 (Ownership Information Report)",
+   "printed_revision": "Rev. 2-24/8",
+   "printed_tax_year": "2025"
   }
  ]
 }

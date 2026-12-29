@@ -156,6 +156,18 @@
    "url": "https://dor.mo.gov/forms/MO-NRF_2025.pdf",
    "bytes": 665329,
    "sha256": "1e3008bc7d21f1fc3d65af391340e8257d63f25ba69c496c9ce74df80ea21e83"
+  },
+  {
+   "file": "Schedule-PTE-BD_2025.pdf",
+   "url": "https://dor.mo.gov/forms/Schedule%20PTE%20-%20BD_2025.pdf",
+   "bytes": 621271,
+   "sha256": "675bcb07937eaa1246393231bf7014bf378c34225c2843bb96235108cf56bfab"
+  },
+  {
+   "file": "stl-e1cr-2026.pdf",
+   "url": "https://stlouis-mo.gov/government/departments/collector/earnings-tax/documents/upload/E-1CR_2026.pdf",
+   "bytes": 350445,
+   "sha256": "69c082489129349cc248bec9fd860095f40bc5bed6d2059deb29ea40531914b2"
   }
  ]
 }

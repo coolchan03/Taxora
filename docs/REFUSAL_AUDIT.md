@@ -23,12 +23,12 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names a form only | 685 | 0 | -685 |
 | - names no location | 1,235 | 7 | -1228 |
 | - message not readable (dynamic) | 10 | 1 | -9 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 7,050 | +6911 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 7,086 | +6947 |
 | Other custom `*Error` classes | 2,247 | 1,079 | -1168 |
 | Plain messages with a fix hint | 465 | 56 | -409 |
-| All refusal sites | 4,850 | 8,137 | +3287 |
+| All refusal sites | 4,850 | 8,173 | +3323 |
 
-Modules scanned: **769**. Modules with at least one refusal: **720**. Modules with plain refusals and no structured diagnostic yet: **1**. Modules that import `diagnostics`: **554**.
+Modules scanned: **775**. Modules with at least one refusal: **724**. Modules with plain refusals and no structured diagnostic yet: **1**. Modules that import `diagnostics`: **558**.
 
 ## Top modules by refusal sites (top 40)
 
@@ -51,6 +51,7 @@ Modules scanned: **769**. Modules with at least one refusal: **720**. Modules wi
 | `workspace.py` | 46 | 46 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1120s_return.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form3800_part3_carryforward.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `state_pa_schedules.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `filing_state.py` | 42 | 42 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1045.py` | 42 | 42 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1139.py` | 42 | 42 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -73,7 +74,6 @@ Modules scanned: **769**. Modules with at least one refusal: **720**. Modules wi
 | `form1120_schedule_k.py` | 29 | 0 | 0 | 0 | 0 | 0 | 29 | 0 |
 | `minimum_gain.py` | 29 | 29 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `ui_session.py` | 29 | 24 | 0 | 0 | 0 | 0 | 5 | 0 |
-| `state_nj_1065.py` | 28 | 28 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 ## Modules with plain refusals and no structured diagnostic yet
 

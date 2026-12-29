@@ -1,35 +1,53 @@
 {
-  "note": "New Mexico TRD 2025 PIT files from the file widget embedded on tax.newmexico.gov (forms and publications), fetched 2026-12-22.",
-  "files": [
-    {
-      "file": "2025 PIT Packet_Final.pdf",
-      "url": "https://klvg4oyd4j.execute-api.us-west-2.amazonaws.com/prod/PublicFiles/34821a9573ca43e7b06dfad20f5183fd/0558a902-6362-47ca-8e3b-7cca3bc69b9d/2025%20PIT%20Packet_Final.pdf",
-      "bytes": 2695720,
-      "sha256": "4275460485476db10133817a9d25ac3fa8fc7a97e67068467607865d206be982"
-    },
-    {
-      "file": "2025pit-1-ins.pdf",
-      "url": "https://klvg4oyd4j.execute-api.us-west-2.amazonaws.com/prod/PublicFiles/34821a9573ca43e7b06dfad20f5183fd/2d774fd0-be97-4b57-8dae-68aed999da0f/2025pit-1-ins.pdf",
-      "bytes": 656680,
-      "sha256": "7d578286a047513ef579659b3683cca5818e21e64448e6b442ae217dce27067a"
-    },
-    {
-      "file": "cit-ins.pdf",
-      "url": "https://klvg4oyd4j.execute-api.us-west-2.amazonaws.com/prod/PublicFiles/34821a9573ca43e7b06dfad20f5183fd/ee3077c8-8b0b-457e-bd1a-b7c1e112d25c/2025cit-ins.pdf",
-      "bytes": 573322,
-      "sha256": "e658a374998bb3412ac980b30fb7eec6e7b4a4f363b417f432b46199f6bf9965"
-    },
-    {
-      "file": "2025fid-1.pdf",
-      "url": "https://realfile.tax.newmexico.gov/2025fid-1.pdf",
-      "bytes": 1018514,
-      "sha256": "ce0878706a75c20660eff94eaf1fe6c9b521be5c9a406103234b1e57de739a09"
-    },
-    {
-      "file": "2025fid-ins.pdf",
-      "url": "https://realfile.tax.newmexico.gov/2025fid-ins.pdf",
-      "bytes": 715961,
-      "sha256": "99dca1ba816e83afdb2675590a81bed24cf1b5f6c8ad65d9a837443f2e5e56a0"
-    }
-  ]
+ "note": "New Mexico TRD 2025 PIT files from the file widget embedded on tax.newmexico.gov (forms and publications), fetched 2026-12-22.",
+ "files": [
+  {
+   "file": "2025 PIT Packet_Final.pdf",
+   "url": "https://klvg4oyd4j.execute-api.us-west-2.amazonaws.com/prod/PublicFiles/34821a9573ca43e7b06dfad20f5183fd/0558a902-6362-47ca-8e3b-7cca3bc69b9d/2025%20PIT%20Packet_Final.pdf",
+   "bytes": 2695720,
+   "sha256": "4275460485476db10133817a9d25ac3fa8fc7a97e67068467607865d206be982"
+  },
+  {
+   "file": "2025pit-1-ins.pdf",
+   "url": "https://klvg4oyd4j.execute-api.us-west-2.amazonaws.com/prod/PublicFiles/34821a9573ca43e7b06dfad20f5183fd/2d774fd0-be97-4b57-8dae-68aed999da0f/2025pit-1-ins.pdf",
+   "bytes": 656680,
+   "sha256": "7d578286a047513ef579659b3683cca5818e21e64448e6b442ae217dce27067a"
+  },
+  {
+   "file": "cit-ins.pdf",
+   "url": "https://klvg4oyd4j.execute-api.us-west-2.amazonaws.com/prod/PublicFiles/34821a9573ca43e7b06dfad20f5183fd/ee3077c8-8b0b-457e-bd1a-b7c1e112d25c/2025cit-ins.pdf",
+   "bytes": 573322,
+   "sha256": "e658a374998bb3412ac980b30fb7eec6e7b4a4f363b417f432b46199f6bf9965"
+  },
+  {
+   "file": "2025fid-1.pdf",
+   "url": "https://realfile.tax.newmexico.gov/2025fid-1.pdf",
+   "bytes": 1018514,
+   "sha256": "ce0878706a75c20660eff94eaf1fe6c9b521be5c9a406103234b1e57de739a09"
+  },
+  {
+   "file": "2025fid-ins.pdf",
+   "url": "https://realfile.tax.newmexico.gov/2025fid-ins.pdf",
+   "bytes": 715961,
+   "sha256": "99dca1ba816e83afdb2675590a81bed24cf1b5f6c8ad65d9a837443f2e5e56a0"
+  },
+  {
+   "file": "2025cit-1.pdf",
+   "url": "https://realfile.tax.newmexico.gov/2025cit-1.pdf",
+   "bytes": 209161,
+   "sha256": "dea54e7b1afa460f8b1dce13cbc49972d6a4b7ae6b3b263548fae7847ef83d5b"
+  },
+  {
+   "file": "2025pte.pdf",
+   "url": "https://realfile.tax.newmexico.gov/2025pte.pdf",
+   "bytes": 324488,
+   "sha256": "237694a75ad36ebd53092efc41334ee666ed06dd8a088e4befc639800e0adf98"
+  },
+  {
+   "file": "2025pte-ins.pdf",
+   "url": "https://realfile.tax.newmexico.gov/2025pte-ins.pdf",
+   "bytes": 611073,
+   "sha256": "0de51bd5878e5e1adebc6b0b8832781a9079bf91fe8f069a0d3375a4e8ca31de"
+  }
+ ]
 }

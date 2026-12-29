@@ -270,3 +270,8 @@ Updated by the loop after each verified change.
 - 11.4/11.6/11.7/11.8 PARTIAL  New Jersey 2025 NJ-1065, NJK-1, NJ-CBT-1065, NJ-BUS-1/2, NJ-COJ, NJ-DOP, NJ-HCC Worksheet L and NJ-2210 built from 22 pinned official 2025 files (8 maps, 9 screens, `tests/test_state_nj_missing.py`); NC D-403/D-407 modules, 2 maps and 2 screens added from pinned official 2025 D-403/D-403A/D-407/D-407A files (tests pending); PA-41 Schedule N/RK-1/NRK-1, MO-NRF and OK 513-NR maps and tests added (`tests/test_state_fiduciary_pa_mo_ok_wi.py`).
 - Open from this pass: NC tests and visual map checks; WI Schedule NR/2K-1 unpinned and unmapped; NJ-2450 not found; CBT-160-P, NJ-2210 Option 2, MO-NRF Part 6 not built. See KNOWN_ISSUES.md.
 - Checks: state suites 1686 passed, 3 skipped, 3347 subtests; `scripts/audit_refusals.py --check`, `scripts/release_check.py` and `git diff --check` pass.
+
+## 31. 2026-12-29 state and local pass 4c (PA-40 schedules, NC tests, local/misc forms)
+- 11.2/11.3/11.7/11.8 PARTIAL  PA-40 Schedule C-1, C, G-L, NRH and OC calculations, screens, 5 official-PDF maps and tests (current pa.gov revisions for C/NRH/G-L; 2025-folder OC); NC D-403/D-407 verified and tested (Part 1 / page 1 maps); MO PTE-BD, NM PTE, NM CIT-1 map, TX 05-169 map, Philadelphia SIT and Employee Earnings Tax built with maps, screens and tests.
+- Open/blocked: MO-NAI, Wilmington WCWT-6, Louisville OL-3, KC RD-108/RD-109NR, Philadelphia NPT/BIRT calculations, CO DR 0112CR, TX 05-160/05-102/05-167, NM CIT-1 other pages.
+- Checks: state suites 1737 passed, 3 skipped, 3509 subtests; `scripts/audit_refusals.py --check` and `scripts/release_check.py` pass.

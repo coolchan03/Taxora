@@ -1,8 +1,9 @@
 """New Mexico Form CIT-1 for 2025 with Schedules CIT-A (three-factor apportionment), CIT-B (non-business income) and CIT-C (foreign dividends).
 
-Built from the official 2025 CIT-1 instructions, hash-pinned in data/nm-2025-sources-sha256.json. The form itself could not be fetched, so nothing prints:
-copy the result to the State's form or its online service. Entered, not computed: Schedule CIT-CR credits, the loss worksheet RPD-41379, late interest,
-estimated-tax penalty. Refused: special industry apportionment (contractors, airlines, railroads, truckers, banks, broadcasters, publishers).
+Built from the official 2025 CIT-1 form and instructions, hash-pinned in data/nm-2025-sources-sha256.json. Page 2 prints through
+the NM-CIT1 static map (data/state_print_maps/NM-CIT1-2025.json); the Schedule CIT-A, CIT-B and CIT-C pages do not print.
+Entered, not computed: Schedule CIT-CR credits, the loss worksheet RPD-41379, late interest, estimated-tax penalty.
+Refused: special industry apportionment (contractors, airlines, railroads, truckers, banks, broadcasters, publishers).
 """
 from decimal import Decimal
 
