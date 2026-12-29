@@ -23,12 +23,12 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names a form only | 685 | 0 | -685 |
 | - names no location | 1,235 | 7 | -1228 |
 | - message not readable (dynamic) | 10 | 1 | -9 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 7,207 | +7068 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 7,243 | +7104 |
 | Other custom `*Error` classes | 2,247 | 1,079 | -1168 |
 | Plain messages with a fix hint | 465 | 56 | -409 |
-| All refusal sites | 4,850 | 8,294 | +3444 |
+| All refusal sites | 4,850 | 8,330 | +3480 |
 
-Modules scanned: **778**. Modules with at least one refusal: **725**. Modules with plain refusals and no structured diagnostic yet: **1**. Modules that import `diagnostics`: **559**.
+Modules scanned: **780**. Modules with at least one refusal: **726**. Modules with plain refusals and no structured diagnostic yet: **1**. Modules that import `diagnostics`: **560**.
 
 ## Top modules by refusal sites (top 40)
 
@@ -61,6 +61,7 @@ Modules scanned: **778**. Modules with at least one refusal: **725**. Modules wi
 | `hoa_pdf.py` | 38 | 38 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `prior_year_rollover.py` | 38 | 0 | 0 | 0 | 0 | 0 | 38 | 0 |
 | `form1065_chain.py` | 36 | 36 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `state_pa_phila_business.py` | 36 | 36 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `support_calcs.py` | 36 | 36 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form4562_listed_property.py` | 34 | 34 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_ga_form500.py` | 34 | 34 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -73,7 +74,6 @@ Modules scanned: **778**. Modules with at least one refusal: **725**. Modules wi
 | `individual_payroll.py` | 31 | 31 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `practice_store.py` | 31 | 1 | 0 | 0 | 0 | 0 | 30 | 0 |
 | `hoa_3800.py` | 30 | 30 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `form1120_schedule_k.py` | 29 | 0 | 0 | 0 | 0 | 0 | 29 | 0 |
 
 ## Modules with plain refusals and no structured diagnostic yet
 

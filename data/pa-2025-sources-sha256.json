@@ -1,5 +1,5 @@
 {
- "note": "Pennsylvania Department of Revenue 2025 PA-40 sources fetched 2026-12-22. On 2026-12-29 added the official current pa.gov Schedule C (PA-40 C (EX) 03-26 (FI)), Schedule NRH (PA-40 NRH (EX) 03-24 (FI)), Schedule G-L (PA-40/PA-41 G-L (EX) MOD 03-24 (FI)) and the 2025 Schedule OC (PA-40/PA-41 OC (EX) MOD 08-25 (FI); tax year 2025 only). The 2025-folder URL exists only for Schedule OC; the department's current Schedule C, NRH and G-L files are the ones posted for the 2025 return.",
+ "note": "Pennsylvania Department of Revenue 2025 PA-40 sources fetched 2026-12-22. On 2026-12-29 added the official current pa.gov Schedule C (PA-40 C (EX) 03-26 (FI)), Schedule NRH (PA-40 NRH (EX) 03-24 (FI)), Schedule G-L (PA-40/PA-41 G-L (EX) MOD 03-24 (FI)) and the 2025 Schedule OC (PA-40/PA-41 OC (EX) MOD 08-25 (FI); tax year 2025 only). The 2025-folder URL exists only for Schedule OC; the department's current Schedule C, NRH and G-L files are the ones posted for the 2025 return. On 2026-12-29 added the official 2025 BIRT/NPT general instructions (2025-BIRT-NPT-filing-instructions-general-information.pdf) for the line 6 mandatory estimate rule; the 2025 NPT and BIRT return PDFs were already pinned with the Philadelphia local forms.",
  "files": [
   {
    "file": "2025_pa-40.pdf",
@@ -192,6 +192,12 @@
    "url": "https://www.phila.gov/media/20260112134531/2025-fillable-Earnings-Tax-return-form.pdf",
    "bytes": 373990,
    "sha256": "792086739fa21d4aa35f47f8f975269d2af97045161891194809e74014b47af5"
+  },
+  {
+   "file": "2025-phila-birt-npt-general-instructions.pdf",
+   "url": "https://www.phila.gov/media/20260128151135/2025-BIRT-NPT-filing-instructions-general-information.pdf",
+   "bytes": 308908,
+   "sha256": "541538fd9624dc34366ba1302b9bdc663555e4c84f441e37539f056ea3eec866"
   }
  ]
 }

@@ -47,7 +47,7 @@ Today: **51 jurisdictions** (50 states and DC), **46 built review packages**, **
 | OH | built_unreviewed | yes | 29 | 29 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | OK | built_unreviewed | yes | 15 | 14 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | OR | built_unreviewed | yes | 20 | 17 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
-| PA | built_unreviewed | yes | 35 | 30 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
+| PA | built_unreviewed | yes | 37 | 32 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | RI | built_unreviewed | yes | 6 | 3 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | SC | built_unreviewed | yes | 6 | 6 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | SD | not_supported | no | 0 | 0 | no | no | No 2025 state workpaper package built; not filing-ready | No individual income tax (unverified). |
