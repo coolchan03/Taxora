@@ -265,3 +265,8 @@ Updated by the loop after each verified change.
 - 11.1-11.10 remain PARTIAL for business forms, nonresident/fiduciary schedules and the typed items listed in KNOWN_ISSUES.md and docs/WHAT_IS_LEFT.md.
 - 15.2 PARTIAL  55 new state print maps built and rendered pages checked (references/state-local holds 698 PDFs). TN, NH, AK, WA, MI and NYC-2 still have no official maps; CA/MA/MI/TN/NH downloads remain blocked (403).
 - Checks: state suites 1640 passed, 3 skipped, 3185 subtests; entry/print/activation 28 passed, 2 skipped, 1512 subtests after removing ME/RI/VT/UT/KY from the UNVERIFIED set; `scripts/audit_refusals.py --check` and `scripts/release_check.py` pass. The full repository test suite was not rerun here.
+
+## 30. 2026-12-29 state and local pass 4b (NJ partnership/schedules, fiduciary maps, NC D-403/D-407)
+- 11.4/11.6/11.7/11.8 PARTIAL  New Jersey 2025 NJ-1065, NJK-1, NJ-CBT-1065, NJ-BUS-1/2, NJ-COJ, NJ-DOP, NJ-HCC Worksheet L and NJ-2210 built from 22 pinned official 2025 files (8 maps, 9 screens, `tests/test_state_nj_missing.py`); NC D-403/D-407 modules, 2 maps and 2 screens added from pinned official 2025 D-403/D-403A/D-407/D-407A files (tests pending); PA-41 Schedule N/RK-1/NRK-1, MO-NRF and OK 513-NR maps and tests added (`tests/test_state_fiduciary_pa_mo_ok_wi.py`).
+- Open from this pass: NC tests and visual map checks; WI Schedule NR/2K-1 unpinned and unmapped; NJ-2450 not found; CBT-160-P, NJ-2210 Option 2, MO-NRF Part 6 not built. See KNOWN_ISSUES.md.
+- Checks: state suites 1686 passed, 3 skipped, 3347 subtests; `scripts/audit_refusals.py --check`, `scripts/release_check.py` and `git diff --check` pass.

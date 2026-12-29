@@ -1,5 +1,5 @@
 {
-  "note": "North Carolina DOR 2025 D-400 sources",
+  "note": "North Carolina DOR 2025 individual, corporate, partnership and fiduciary sources",
   "files": [
     {
       "file": "d401i.pdf",
@@ -64,6 +64,30 @@
       "url": "https://www.ncdor.gov/tax-forms/2025-cd-401s-s-corporation-tax-return-instructions/open",
       "sha256": "16df9f2c95ab2887ee5ccaa52374cc500f079c4174c33aeb0e269d27c0380a74",
       "bytes": 457527
+    },
+    {
+      "file": "2025-d-403-web-fill-version.pdf",
+      "url": "https://www.ncdor.gov/tax-forms/2025-d-403-web-fill-version/open",
+      "sha256": "af373ccd64e3866cf4df2d72d95a47c68450238adfb0dd304dc28c5804988599",
+      "bytes": 1943302
+    },
+    {
+      "file": "2025-d-403a-partnership-tax-return-instructions.pdf",
+      "url": "https://www.ncdor.gov/tax-forms/2025-d-403a-partnership-tax-return-instructions/open",
+      "sha256": "465a1eb7b98726f30027c64e956c9c4a4445c9c56f0ee9023daee1e4c72785b6",
+      "bytes": 441902
+    },
+    {
+      "file": "2025-d-407-web-fill-version.pdf",
+      "url": "https://www.ncdor.gov/tax-forms/2025-d-407-web-fill-version/open",
+      "sha256": "b344e9988a33e79fa6690ff44e75bc3c05f072ade3a8fa3e3e8255f3acacdfa0",
+      "bytes": 1859890
+    },
+    {
+      "file": "2025-d-407a-instructions-estates-and-trusts-income-tax-return.pdf",
+      "url": "https://www.ncdor.gov/tax-forms/2025-d-407a-instructions-estates-and-trusts-income-tax-return/open",
+      "sha256": "d5d2675b794076209c7abbfa8d8cd0244cf5f5631459764de040bbfb7bcb2c85",
+      "bytes": 281745
     }
   ]
 }

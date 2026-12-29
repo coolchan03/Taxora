@@ -12,10 +12,11 @@ Refused: grantor trusts that report on the grantor's own return.
 PA-41 Schedule N (PA-41 N 06-25): Section I lines 1-8 build total distributed/distributable PA-source income
 (2c = 2a x 2b; 2e, 3c and 4c floor at zero; 7 = lesser of 3b and Schedule DD line 14b, floored at zero because losses
 cannot be distributed; 8 = lesser of 6 and 7). Section II rows 1-8 are the nonresident beneficiaries' percentages (up to
-100 in total with other sheets on line 9A; line 10A is the total). Column C is each beneficiary's share of line 8.
-Section III withholds 3.07% of line 8 times the total percentage (zero when $1 or less and PA-41 line 10 is zero).
-Section IV allocates the withholding in proportion to each beneficiary's percentage. Whole dollars; percentages are kept
-to four decimals.
+100 in total with other sheets on line 9A; line 10A is the total). Column C is each beneficiary's share of line 8
+(Col A x Col B). Section III withholds 3.07% of line 8 times the total percentage (zero when $1 or less and PA-41
+line 10 is zero). Section IV allocates the withholding in proportion to each beneficiary's percentage (Col A / Col B
+x Col C), with the largest remainders taking the rounding dollars so the rows add to Section III line 4. Whole dollars;
+percentages are kept to four decimals. Section IV line 9 is filled only when other-sheet percentages are given.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -52,13 +53,15 @@ ENTRY_TABLES = {
 ENTRY_CAPTIONS = {
     "schedule_n": "Schedule N Section I lines and Schedule DD line 14b",
     "beneficiaries": "Schedule N Section II: up to eight nonresident beneficiaries",
+    "pa41_line_10": "PA-41 line 10 (tax before withholding), for the $1-or-less rule",
 }
 
 
 @sheet("PA", "PA-41", "1 interest and gambling; 2 dividends and capital gain distributions; 3 business income; 4 sale of property; 5 rents and royalties; "
        "6 estate or trust income; 8 distributions schedule dd; 11 withheld for nonresident beneficiaries; 13 estimated payments and credits; "
        "14 withheld by entities schedule nrk1; 15 other state credit; 16 other credits schedule oc; 17 pa tax withheld; 19 use tax; "
-       "21 penalties and interest; 25 credit to 2026", signed="3 4 5", income_reported_by_grantor=False)
+       "21 penalties and interest; 25 credit to 2026", signed="3 4 5", income_reported_by_grantor=False,
+       schedule_n=None, beneficiaries=None)
 def compute(l, income_reported_by_grantor, schedule_n=None, beneficiaries=None):
     require_state_package("PA")
     if income_reported_by_grantor:
@@ -115,13 +118,14 @@ def _percent(label, value):
 
 
 def _allocate(amount, weights):
-    """Whole-dollar shares that add back to `amount`; the largest remainders take the rounding dollars."""
+    """Split `amount` in proportion to `weights` in whole dollars; the largest remainders take the rounding dollars."""
     weights = list(weights)
-    if not weights or not any(weights):
+    total_weight = sum(weights, ZERO)
+    if not weights or total_weight <= 0:
         return [ZERO for _ in weights]
     sign = -1 if amount < 0 else 1
     pool = abs(amount)
-    raw = [pool * weight / 100 for weight in weights]
+    raw = [pool * weight / total_weight for weight in weights]
     base = [int(value) for value in raw]
     left = int(pool - sum(base))
     order = sorted(range(len(raw)), key=lambda i: (raw[i] - base[i], -i), reverse=True)
@@ -191,15 +195,14 @@ def compute_schedule_n(*, line_1="0", line_2a="0", line_2b_percent="0", line_2d=
     if other:
         out["s2_9a"] = other
 
-    # Section II: each beneficiary's share of line 8 ("the amount shown on each line must match ... NRK-1 line 1").
+    # Section II column C: Col A x Col B for each beneficiary (not a share of a 100% pool; the rest can be resident).
     weights = [*percents, other] if other else list(percents)
-    shares = _allocate(out["8"], weights) if weights else []
     for index, (name, percent) in enumerate(zip(names, percents), 1):
         if percent == 0 and not name:
             continue
         out[f"s2_{index}a"] = percent
         out[f"s2_{index}b"] = out["8"]
-        out[f"s2_{index}c"] = shares[index - 1] if shares else ZERO
+        out[f"s2_{index}c"] = whole(out["8"] * percent / 100)
 
     # Section III: total distributed/distributable PA-source income x total percentage x 3.07%.
     s1 = out["8"]
@@ -220,10 +223,11 @@ def compute_schedule_n(*, line_1="0", line_2a="0", line_2b_percent="0", line_2d=
             out[f"r{index}b"] = total_pct
             out[f"r{index}c"] = s4
             out[f"r{index}d"] = allocation[index - 1]
-        out["r9a"] = other
-        out["r9b"] = total_pct
-        out["r9c"] = s4
-        out["r9d"] = allocation[-1] if (other and allocation) else ZERO
+        if other:
+            out["r9a"] = other
+            out["r9b"] = total_pct
+            out["r9c"] = s4
+            out["r9d"] = allocation[-1] if allocation else ZERO
     return out
 
 
@@ -232,7 +236,7 @@ def compute_rk1(*, line_1_income="0", line_2_credits="0", reviewed=False):
     require_state_package("PA")
     if not reviewed:
         raise refuse(RK1, "n/a", f"{RK1} input must be reviewed.", f"{RK1} input must be reviewed.")
-    return {"1": _amount("line 1", line_1_income), "2": _amount("line 2", line_2_credits)}
+    return {"1": _amount("line 1", line_1_income, negative=True), "2": _amount("line 2", line_2_credits)}
 
 
 def compute_nrk1(*, line_1_income="0", line_2_withheld="0", line_3_credits="0", reviewed=False):
@@ -240,5 +244,5 @@ def compute_nrk1(*, line_1_income="0", line_2_withheld="0", line_3_credits="0", 
     require_state_package("PA")
     if not reviewed:
         raise refuse(NRK1, "n/a", f"{NRK1} input must be reviewed.", f"{NRK1} input must be reviewed.")
-    return {"1": _amount("line 1", line_1_income), "2": _amount("line 2", line_2_withheld),
+    return {"1": _amount("line 1", line_1_income, negative=True), "2": _amount("line 2", line_2_withheld),
             "3": _amount("line 3", line_3_credits)}

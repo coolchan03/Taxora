@@ -41,7 +41,7 @@ def fiduciary_tax(taxable_income):
 def compute(l, nonresident, special_trust):
     require_state_package("OK")
     if nonresident:
-        raise refuse(FORM, 'n/a', f"{FORM} is for residents. A nonresident estate or trust uses Form 513-NR, which is not supported.", f"{FORM} is for residents. A nonresident estate or trust uses Form 513-NR, which is not supported.")
+        raise refuse(FORM, 'n/a', f"{FORM} is for residents. A nonresident estate or trust uses Form 513-NR (compute_513_nr).", f"{FORM} is for residents. Use Form 513-NR for a nonresident estate or trust.")
     if special_trust:
         raise refuse(FORM, 'n/a', f"{FORM}: an electing small business or charitable trust attaches its own tax computation, which is not supported.", f"{FORM}: an electing small business or charitable trust attaches its own tax computation, which is not supported.")
     for c in "ab":
@@ -105,7 +105,7 @@ def compute_513_nr(l):
     l["19a"] = l["12a"] - l["18a"]
     if l["19a"] > 0:
         pct = (l["19b"] * 100 / l["19a"]).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
-        pct = min(Decimal(100), max(ZERO, pct))
+        pct = min(Decimal("100.0000"), max(ZERO, pct))
     elif l["19b"] == 0:
         pct = ZERO
     else:

@@ -63,8 +63,10 @@ class StateCoverageTests(unittest.TestCase):
         for code in ("WA", "NH", "NV"):
             self.assertIn(code, NO_INDIVIDUAL_INCOME_TAX_2025)
             self.assertTrue(self.rows[code]["individual_income_tax_note"], code)
-        for code in ("KY", "MI", "VT", "ME", "RI", "UT"):
+        for code in ("MI",):
             self.assertTrue(self.rows[code]["unverified_sources"], code)
+        for code in ("KY", "RI", "UT", "VT", "ME"):
+            self.assertFalse(self.rows[code]["unverified_sources"], code)
         self.assertIsInstance(self.rows["TX"]["printing_forms"], int)
 
 

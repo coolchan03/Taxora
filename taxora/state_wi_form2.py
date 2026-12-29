@@ -5,12 +5,13 @@ Sources (pinned in data/wi-2025-sources-sha256.json): 2025-Form2f.pdf, 2025-Form
   5 = 3 - 4; 6c = 6a + 6b; 10 = 6c - 9; 11d = 11a + 11b + 11c; 19 = 17 - 18; 20 or 23 = the balance with 11d; underpayment interest reduces an
   overpayment. Bankruptcy estates enter the Form 1 tax; a composite of qualified funeral trusts of $14,680 or less is taxed at 3.5%.
 Refused: unreviewed input, Schedule A or B amounts together with Schedule NR amounts, a 2026 credit above the overpayment.
-Entered, not computed: ESBT, CR, OS, FC, U, 2M and 2WD. Schedule NR is computed by compute_wi_schedule_nr
-(2025 I-052, pinned; official text checked through the Wisconsin Department of Revenue PDF); its Part II lines 3 and 4
-may be passed as `schedule_nr_result` and fill lines 2 and 4. Schedule 2K-1 is computed by compute_wi_2k1 from the
-beneficiary share items (columns b federal, c adjustment, d = b + c, e Wisconsin source; line 16 income or loss).
-Not built: Schedule C basis differences, and print maps for Schedule NR and 2K-1 because the revenue.wi.gov PDF
-download times out from this build host (the forms were read from the official revenue.wi.gov page).
+Entered, not computed: ESBT, CR, OS, FC, U, 2M and 2WD. Schedule NR is computed by compute_wi_schedule_nr from the
+2025 I-052 (R. 7-25) form and instructions on revenue.wi.gov; its Part II lines 3 and 4 may be passed as
+`schedule_nr_result` and fill lines 2 and 4. Schedule 2K-1 is computed by compute_wi_2k1 from the 2025 I-021
+(R. 7-25) and the 2025 I-022 Form 2 instructions from the revenue.wi.gov 2025 PDFs: columns b federal, c adjustment,
+d = b + c, e Wisconsin source, and line 16 = lines 1 through 8 less line 9d plus or minus the line 13 income or
+deductions that affect taxable income. The revenue.wi.gov PDF download times out from this build host, so those two
+forms are not pinned and have no print maps here. Not built: Schedule C basis differences.
 """
 from decimal import Decimal
 
@@ -86,8 +87,8 @@ def compute_wi_form2(*, kind="estate or trust", federal_taxable_income="0", sche
             raise refuse('State WI Form2', 'n/a', f"{p}: part-year and nonresident returns use Schedule NR instead of Schedules A and B.", f"{p}: part-year and nonresident returns use Schedule NR instead of Schedules A and B.")
         if not isinstance(schedule_nr_result, dict) or "p2_3" not in schedule_nr_result or "p2_4" not in schedule_nr_result:
             raise refuse('State WI Form2', 'n/a', f"{p}: the Schedule NR result has no Part II line 3 or 4.", "Use the Schedule NR calculation result or enter lines 2 and 4 as typed amounts.")
-        s["2"] = nonneg(p, "Schedule NR line 3", schedule_nr_result["p2_3"])
-        s["4"] = nonneg(p, "Schedule NR line 4", schedule_nr_result["p2_4"])
+        s["2"] = nonneg(p, "Schedule NR line 3", str(schedule_nr_result["p2_3"]))
+        s["4"] = nonneg(p, "Schedule NR line 4", str(schedule_nr_result["p2_4"]))
         s["schedule_nr"] = schedule_nr_result
     elif schedule_nr:
         if a or b:
@@ -154,8 +155,8 @@ def _column(label, table, allowed):
 def compute_wi_schedule_nr(*, federal=None, wisconsin=None, non_wisconsin=None, form_2_line_1="0", reviewed=False):
     """Wisconsin Schedule NR (I-052), Computation of Wisconsin Taxable Income for Part-Year and Nonresident Estates and Trusts, 2025.
 
-    Part I has three columns: (a) federal, (b) Wisconsin, (c) non-Wisconsin. Lines 1-8 are income (3, 4, 6, 7 and 8 may
-    be losses), lines 10-16 are deductions, lines 19-22 are deductions from adjusted total income. Each column computes
+    Part I has three columns: (a) federal, (b) Wisconsin, (c) non-Wisconsin. Lines 1-8 are income (3 through 8 may
+    be losses, following the federal amounts), lines 10-16 are deductions, lines 19-22 are deductions from adjusted total income. Each column computes
     9 = lines 1-8, 17 = lines 10-16, 18 = 9 - 17, 23 = lines 19-22 and 24 = 18 - 23. Part II line 1 is federal income
     reported on Form 2 line 1, line 2 is line 24 column (b), and lines 3 and 4 carry the difference: line 3 = line 2 - line 1
     when line 1 is less than line 2, line 4 = line 1 - line 2 when line 1 is more than line 2 (the printed sign rules for
@@ -171,7 +172,7 @@ def compute_wi_schedule_nr(*, federal=None, wisconsin=None, non_wisconsin=None, 
     out = {}
     for suffix, values in cols.items():
         for name, value in values.items():
-            if value < 0 and name not in ("3", "4", "6", "7", "8"):
+            if value < 0 and name not in ("3", "4", "5", "6", "7", "8"):
                 raise refuse("State WI Schedule", f"line {name}", f"Schedule NR line {name} cannot be negative.", "Enter a positive amount on that line.")
             out[name + suffix] = value
         out["9" + suffix] = sum((values.get(n, ZERO) for n in ("1", "2", "3", "4", "5", "6", "7", "8")), ZERO)
