@@ -174,6 +174,20 @@ async function clientsAndEntry(browser) {
   console.log("ok clients: encrypted at rest, unlock, refusal, export, delete, import, one tab");
 }
 
+async function waitForStoredDraft(page) {
+  await page.waitForFunction(() => new Promise((resolve) => {
+    const request = indexedDB.open("taxora", 3);
+    request.onerror = () => resolve(false);
+    request.onsuccess = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains("draft")) { db.close(); resolve(false); return; }
+      const get = db.transaction("draft", "readonly").objectStore("draft").get("snapshot");
+      get.onsuccess = () => { const stored = Boolean(get.result); db.close(); resolve(stored); };
+      get.onerror = () => { db.close(); resolve(false); };
+    };
+  }), null, { timeout: 30000 });
+}
+
 async function onePerson(browser) {
   for (const size of ["phone", "desktop"]) {
     const { context, page } = await open(browser, size);
@@ -184,7 +198,7 @@ async function onePerson(browser) {
     await page.click("#start-return");
     await page.waitForSelector('[name="1040:p1:1z"]', { timeout: 60000 });
     await page.fill('[name="1040:p1:1z"]', "43210"); // typed, not saved on the entry screen
-    await page.waitForTimeout(900); // preview autosave refreshes the automatic encrypted local draft
+    await waitForStoredDraft(page); // the automatic encrypted local draft is written before reload
     await page.reload();
     await page.waitForSelector("body[data-ready='1']", { timeout: 180000 });
     await go(page, "start");
