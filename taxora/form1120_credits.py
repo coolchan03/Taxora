@@ -41,6 +41,8 @@ FORM_8827_KEYS = {"prior_year_camt", "prior_year_carryforward", "tentative_minim
 
 
 class CorporateCreditError(DiagnosticError):
+    default_form = 'Form 1120 Schedule J'
+    default_fix = 'Enter the reviewed credit amount named in the message, then recalculate.'
     pass
 
 

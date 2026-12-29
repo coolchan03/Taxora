@@ -332,6 +332,14 @@ def review_saved(saved, year):
         rows[key] = record
         try:
             if year == 2024:
+                form = FORMS.get(key)
+                if form is not None and form.code == "PA":
+                    raise refuse("State returns", "Year",
+                                 "The 2024 Pennsylvania PA-40 and Schedule SP workpaper is partial only and is "
+                                 "not connected to the 2024 entry screen: no 2024 entry forms, printing or filing "
+                                 "are built.",
+                                 "Use taxora.state_pa_2024.compute_pa40 with reviewed inputs, or use the 2025 "
+                                 "state forms.")
                 raise refuse("State returns", "Year",
                              "No 2024 state package is built: no official 2024 state form or instructions "
                              "are pinned, and the 2025 state workpapers are not reused for 2024.",

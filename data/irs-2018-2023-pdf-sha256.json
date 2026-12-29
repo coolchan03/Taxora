@@ -421,6 +421,30 @@
       "bytes": 437537,
       "sha256": "c7f1e7207e2a2c04fcc15f1555ab156c4c7dbda60d1332b87ceecace8e7cd68b",
       "url": "https://www.irs.gov/pub/irs-prior/i1040sd--2023.pdf"
+    },
+    {
+      "file": "i1040sd--2018.pdf",
+      "bytes": 464687,
+      "sha256": "81a6c60af453218d751e17978ed937b3480eb582a4e5eaaef6e3e3dca4c0463c",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040sd--2018.pdf"
+    },
+    {
+      "file": "i1040sd--2019.pdf",
+      "bytes": 425962,
+      "sha256": "9813ea5989f86431d8337214de3495e24542e7b42af5807479d03618611db99c",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040sd--2019.pdf"
+    },
+    {
+      "file": "i1040sd--2020.pdf",
+      "bytes": 418669,
+      "sha256": "6dc26fbfab554df0d00cc53b288e05cf87992c88db769e1391dde907da5b7e4c",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040sd--2020.pdf"
+    },
+    {
+      "file": "i1040sd--2021.pdf",
+      "bytes": 427284,
+      "sha256": "a5c20b717f0543a480c9e661b467004f2e36f8f5d64c9373302125c0439da609",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040sd--2021.pdf"
     }
   ]
 }

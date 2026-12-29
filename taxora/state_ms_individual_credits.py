@@ -83,6 +83,8 @@ ENTRY_CAPTIONS = {
 
 class MSCreditRefused(DiagnosticError):
     """Refusal for an invalid Mississippi credit input (Forms 80-160 and 80-161)."""
+    default_form = 'Mississippi Form 80-105'
+    default_fix = 'Enter the reviewed Mississippi credit input named in the message, then recalculate.'
 
 
 def _reviewed(reviewed, line):

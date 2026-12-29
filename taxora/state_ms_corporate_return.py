@@ -19,6 +19,8 @@ INSTRUCTIONS_SHA256 = "319588af52ce61eb602d224ad9b1fb19ea7569e42149d3e86b03b1981
 
 
 class MississippiCorporateReturnError(DiagnosticError):
+    default_form = 'Mississippi Form 83-105'
+    default_fix = 'Supply the Mississippi Form 83-105 input named in the message, then recalculate.'
     pass
 
 

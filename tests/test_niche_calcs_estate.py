@@ -279,6 +279,11 @@ class Form709AdapterTests(unittest.TestCase):
         values, _ = entry_values("709", result, page=1)
         self.assertEqual(values["709:p1:1"], "1000000.00")
 
+    def test_tax_year_2024_is_passed_to_the_engine(self):
+        self.assertEqual(nc.form709({}, {"gifts": [gift709()], "tax_year": "2024"})["tax_year"], 2024)
+        with self.assertRaisesRegex(ValueError, "2024 and 2025"):
+            nc.form709({}, {"gifts": [gift709()], "tax_year": "2023"})
+
     def test_screen_prior_credit_and_prepaid_override(self):
         result = nc.form709({"8": "1000000.00", "18": "1000.00"},
                             {"gifts": [gift709()]})
@@ -297,6 +302,13 @@ class Form709NAAdapterTests(unittest.TestCase):
         self.assertEqual(values["709na:p1:12"], "26800.00")
         with self.assertRaises(ValueError):
             nc.form709na({}, {"gifts": []})
+
+    def test_tax_year_2024_is_passed_to_the_engine(self):
+        gift = [gift709na("A", "100000")]
+        self.assertEqual(nc.form709na({}, {"gifts": gift, "tax_year": "2024"})["tax_year"], 2024)
+        self.assertEqual(nc.form709na({}, {"gifts": gift})["tax_year"], 2025)
+        with self.assertRaisesRegex(ValueError, "2024 and 2025"):
+            nc.form709na({}, {"gifts": gift, "tax_year": "2023"})
 
 
 class Form1041QFTAdapterTests(unittest.TestCase):

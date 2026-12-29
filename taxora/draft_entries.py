@@ -53,6 +53,8 @@ _RETURN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 class DraftError(DiagnosticError):
     """Refusal: the requested draft operation is not allowed. Nothing is written."""
+    default_form = 'Draft entries'
+    default_fix = 'Supply a draft directory and plain draft values as named in the message, then retry.'
 
 
 @dataclass(frozen=True)

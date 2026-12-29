@@ -62,6 +62,8 @@ FORM_LABEL = {
 
 
 class CalculatorFlowError(DiagnosticError):
+    default_form = 'Form 1040 (2026)'
+    default_fix = 'Pass a reviewed 2026 calculator result with the amount or field named in the message, then recalculate.'
     pass
 
 

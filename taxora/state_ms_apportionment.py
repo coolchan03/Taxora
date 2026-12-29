@@ -18,6 +18,8 @@ INSTRUCTIONS_SHA256 = "319588af52ce61eb602d224ad9b1fb19ea7569e42149d3e86b03b1981
 
 
 class MississippiApportionmentError(DiagnosticError):
+    default_form = 'Mississippi Form 83-125'
+    default_fix = 'Supply the Mississippi Form 83-125 input named in the message, then recalculate.'
     pass
 
 

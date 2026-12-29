@@ -38,10 +38,14 @@ STANDARD_DEDUCTION = {1: 12500, 3: 12500, 2: 25000, 4: 25000, 5: 25000}
 
 class LaUnsupported(DiagnosticError):
     """No pinned rule exists for the requested year or scope."""
+    default_form = 'Louisiana IT-540'
+    default_fix = 'Use only the supported Louisiana IT-540 tax years and inputs named in the message.'
 
 
 class LaInvalidInput(DiagnosticError):
     """An input is missing, malformed or outside the printed form's domain."""
+    default_form = 'Louisiana IT-540'
+    default_fix = 'Enter the Louisiana IT-540 amount named in the message in whole dollars, then recalculate.'
 
 
 def _int(name, value):

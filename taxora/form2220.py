@@ -95,6 +95,8 @@ OPTIONAL = {"adjusted_seasonal", "annualized"}
 
 class Form2220Error(DiagnosticError):
     """The Form 2220 input can't be figured as entered."""
+    default_form = 'Form 2220'
+    default_fix = 'Answer the large-corporation question yes or no, then recalculate.'
 
 
 def _cents(value):

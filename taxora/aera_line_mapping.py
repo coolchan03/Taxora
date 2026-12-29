@@ -132,6 +132,8 @@ TAX_TYPES = {
 
 class MappingError(DiagnosticError):
     """The export cannot be mapped to the selected tax type without guessing."""
+    default_form = 'Aera trial balance mapping'
+    default_fix = 'Choose a supported tax type or a reviewed mapping account named in the message, then retry.'
 
 
 def _group_table(tax_type):

@@ -62,6 +62,8 @@ _FORMS_BUSINESS = frozenset(_THIRD_MONTH + _FOURTH_MONTH)
 
 class PracticeError(DiagnosticError):
     """Raised when practice data is missing, malformed or not allowed."""
+    default_form = 'Practice'
+    default_fix = 'Correct the practice record value named in the message, then retry.'
 
 
 def _text(value, label: str, *, max_len: int = 200) -> str:

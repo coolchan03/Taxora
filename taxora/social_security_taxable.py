@@ -13,6 +13,8 @@ from taxora.money import money
 
 
 class SocialSecurityError(DiagnosticError):
+    default_form = 'Social Security benefits worksheet'
+    default_fix = 'Correct the Social Security worksheet input named in the message, then recalculate.'
     pass
 
 

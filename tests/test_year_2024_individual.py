@@ -288,7 +288,7 @@ class NIIT2024(unittest.TestCase):
         self.assertEqual(net_investment_income_tax("50000.00", "210000.00", "single", year=2024), "380.00")
         self.assertEqual(net_investment_income_tax("50000.00", "260000.00", "qss", year=2024), "380.00")
         with self.assertRaises(NiitError):
-            net_investment_income_tax("1.00", "1.00", "single", year=2023)
+            net_investment_income_tax("1.00", "1.00", "single", year=2017)
 
     def test_form8960_2024(self):
         r = form8960("single", year=2024, **{"1": "4000", "2": "6000", "4a": "12000", "4b": "-2000",

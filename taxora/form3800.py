@@ -20,6 +20,8 @@ from taxora.diagnostics import refuse
 
 
 class Form3800Error(DiagnosticError):
+    default_form = 'Form 3800'
+    default_fix = 'Enter zero or positive tax and credit amounts, then recalculate.'
     pass
 
 

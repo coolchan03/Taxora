@@ -69,6 +69,8 @@ ROLE_PERMISSIONS = {
 
 class FirmAccessError(DiagnosticError):
     """Raised for an invalid firm user or role setup."""
+    default_form = 'Firm access'
+    default_fix = 'Supply a valid firm user, role or active flag as named in the message, then retry.'
 
 
 class AccessDenied(PermissionError):

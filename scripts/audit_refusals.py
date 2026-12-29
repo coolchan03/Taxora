@@ -35,8 +35,8 @@ DEFAULT_OUTPUT = ROOT / "docs" / "REFUSAL_AUDIT.md"
 # Counts from before the 2026-12-21 conversion pass (plain ValueError refusals in taxora/*.py).
 # The report shows these next to the current counts so each pass can show its change.
 BASELINE = {
-    "total_sites": 8752,
-    "structured": 8752,
+    "total_sites": 8896,
+    "structured": 8896,
     "plain_total": 0,
     "plain_form_line": 0,
     "plain_form_only": 0,

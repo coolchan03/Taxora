@@ -20,6 +20,8 @@ ALLOWED_KEYS = {"schema", "version", "url", "sha256", "size", "notes", "released
 
 
 class UpdateError(DiagnosticError):
+    default_form = 'Update check'
+    default_fix = 'Use a MAJOR.MINOR.PATCH version and update manifest fields named in the message.'
     pass
 
 

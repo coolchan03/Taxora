@@ -34,6 +34,8 @@ EIN = re.compile(r"\d{2}-\d{7}\Z")
 
 
 class ScheduleKError(DiagnosticError):
+    default_form = 'Schedule K (Form 1120)'
+    default_fix = 'Correct the Schedule K question answer named in the message, then recalculate.'
     pass
 
 

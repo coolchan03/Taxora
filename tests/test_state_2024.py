@@ -17,13 +17,31 @@ ON = mock.patch.dict(os.environ, {"TAXORA_STATES": "1"})
 
 
 class State2024StatusTests(unittest.TestCase):
-    def test_all_codes_have_a_blocked_2024_row(self):
-        rows = state_2024.status_rows_2024()
+    def test_all_codes_have_a_blocked_2024_row_except_partial_pa(self):
+        with ON:
+            rows = state_2024.status_rows_2024()
         self.assertEqual([row["code"] for row in rows], list(STATE_CODES))
         for row in rows:
             self.assertEqual(row["year"], 2024)
+            if row["code"] == "PA":
+                self.assertEqual(row["status"], "partial")
+                self.assertTrue(row["active"])
+                self.assertTrue(row["engine_built"])
+                self.assertFalse(row["blocked_source"])
+                self.assertEqual(row["source_year"], 2024)
+                self.assertEqual(row["rules_tax_year"], 2024)
+                self.assertEqual(row["sources"], "data/pa-2024-sources-sha256.json")
+                self.assertFalse(row["filing_ready"])
+                self.assertFalse(row["can_file"])
+                self.assertFalse(row["can_efile"])
+                self.assertIn("2024", row["reason"])
+                self.assertTrue(row["unblock"])
+                self.assertEqual(len(row["unblock"]), 4)
+                self.assertNotIn("individual_income_tax_note", row)
+                continue
             self.assertEqual(row["status"], "blocked_source")
             self.assertFalse(row["active"])
+            self.assertFalse(row["engine_built"])
             self.assertFalse(row["filing_ready"])
             self.assertFalse(row["can_file"])
             self.assertFalse(row["can_efile"])
@@ -60,17 +78,24 @@ class State2024StatusTests(unittest.TestCase):
         self.assertIn("SHA-256", text)
         self.assertIn("do not reuse 2025 amounts", text.lower())
 
-    def test_registry_2024_is_blocked_for_every_code_and_never_reuses_2025(self):
+    def test_registry_2024_allows_only_partial_pa_and_never_reuses_2025(self):
         with ON:
             for code in STATE_CODES:
                 info = jurisdiction_status(code, 2024)
+                if code == "PA":
+                    self.assertEqual(info["status"], "partial", code)
+                    self.assertTrue(info["active"], code)
+                    self.assertFalse(info["can_file"], code)
+                    self.assertEqual(info["source_year"], 2024, code)
+                    self.assertEqual(require_jurisdiction(code, 2024)["status"], "partial")
+                    continue
                 self.assertEqual(info["status"], "blocked_source", code)
                 self.assertFalse(info["active"], code)
                 self.assertFalse(info["can_file"], code)
                 self.assertIsNone(info["source_year"], code)
                 with self.assertRaises(StateRegistryError):
                     require_jurisdiction(code, 2024)
-            self.assertEqual(available_states(2024), ())
+            self.assertEqual(available_states(2024), ("PA",))
 
     def test_registry_2024_refusal_names_unblock_steps(self):
         with ON:
@@ -81,7 +106,7 @@ class State2024StatusTests(unittest.TestCase):
         self.assertIn("unblock", text.lower())
         self.assertIn("SHA-256", text)
 
-    def test_2024_coverage_all_not_supported_and_zero_forms(self):
+    def test_2024_coverage_all_not_supported_except_partial_pa_and_zero_forms(self):
         with ON:
             data = state_coverage.coverage(2024)
         self.assertEqual(data["year"], 2024)
@@ -90,15 +115,22 @@ class State2024StatusTests(unittest.TestCase):
         self.assertIn("not filing-ready", data["note"].lower())
         self.assertEqual(len(data["states"]), len(STATE_CODES))
         for row in data["states"]:
+            self.assertEqual(row["entry_forms"], 0, row["code"])
+            self.assertEqual(row["printing_forms"], 0, row["code"])
+            self.assertFalse(row["filing_ready"], row["code"])
+            self.assertIn("2024", row["reason"])
+            if row["code"] == "PA":
+                self.assertEqual(row["status"], "partial_unreviewed")
+                self.assertFalse(row["blocked_source"])
+                self.assertTrue(row["active"])
+                self.assertTrue(row["resident_return_built"])
+                self.assertIn("Partial 2024 workpaper", row["label"])
+                continue
             self.assertEqual(row["status"], "not_supported", row["code"])
             self.assertTrue(row["blocked_source"], row["code"])
             self.assertFalse(row["active"], row["code"])
             self.assertFalse(row["resident_return_built"], row["code"])
-            self.assertEqual(row["entry_forms"], 0, row["code"])
-            self.assertEqual(row["printing_forms"], 0, row["code"])
-            self.assertFalse(row["filing_ready"], row["code"])
             self.assertIn("2024", row["label"])
-            self.assertIn("2024", row["reason"])
 
     def test_coverage_2024_keeps_no_income_tax_notes(self):
         with ON:
@@ -111,7 +143,7 @@ class State2024StatusTests(unittest.TestCase):
         drafts = {key: {} for key in entry_states.FORMS}
         rows = entry_states.review_saved(drafts, 2024)
         self.assertEqual(len(rows), len(drafts))
-        for record in rows.values():
+        for key, record in rows.items():
             self.assertEqual(record["tax_year"], 2024)
             self.assertEqual(record["status"], "blocked")
             self.assertIsNone(record["result"])
@@ -119,6 +151,10 @@ class State2024StatusTests(unittest.TestCase):
             self.assertFalse(record["can_file"])
             self.assertFalse(record["can_efile"])
             self.assertEqual(record["diagnostics"][0].severity, "blocker")
+            if entry_states.FORMS[key].code == "PA":
+                self.assertIn("2024 Pennsylvania PA-40", record["diagnostics"][0].message)
+                self.assertIn("partial only", record["diagnostics"][0].message)
+                continue
             self.assertIn("No 2024 state package", record["diagnostics"][0].message)
             self.assertIn("not reused for 2024", record["diagnostics"][0].message)
 

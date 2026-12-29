@@ -17,6 +17,8 @@ THRESHOLD = Decimal("1500")
 
 
 class ScheduleBError(DiagnosticError):
+    default_form = 'Schedule B (Form 1040)'
+    default_fix = 'Correct the Schedule B amount named in the message, then recalculate.'
     pass
 
 

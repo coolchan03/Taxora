@@ -9,6 +9,8 @@ from taxora.money import money
 
 
 class MappingError(DiagnosticError):
+    default_form = 'Trial balance mapping'
+    default_fix = 'Use a source account with a stable Taxora account ID, as named in the message.'
     pass
 
 

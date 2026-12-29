@@ -29,6 +29,8 @@ REFERENCE_DIR_NAME = "2026-reference"
 
 class ReferenceFormError(DiagnosticError):
     """Raised when a 2026 reference copy or its unverified map cannot be used safely."""
+    default_form = '2026 reference forms'
+    default_fix = 'Use a listed 2026-reference form and place the pinned PDF in the reference folder named in the message.'
 
 
 def _check_form(form, year):

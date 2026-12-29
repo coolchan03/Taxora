@@ -48,6 +48,8 @@ _INPUTS = {
 
 
 class MississippiIncomeScheduleError(DiagnosticError):
+    default_form = 'Mississippi Form 83-122'
+    default_fix = 'Supply the Mississippi Form 83-122 input named in the message, then recalculate.'
     pass
 
 

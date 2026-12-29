@@ -56,6 +56,8 @@ FORM_05_160_SOURCE = ("references/state-local/US-TX/2025/05-160-f-25.pdf", "78ac
 
 
 class TxFranchiseError(DiagnosticError):
+    default_form = 'Texas franchise tax report'
+    default_fix = 'Supply the Texas franchise tax margin, credit or eligibility input named in the message, then recalculate.'
     pass
 
 

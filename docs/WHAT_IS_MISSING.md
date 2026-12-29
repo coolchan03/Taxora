@@ -59,21 +59,21 @@ Most now calculate from typed, reviewed entries. They are **not** filing-ready r
 
 ## 4. Tax year 2024
 
-Built: Schedules 1, 2, 3, A, B, C, D, E Part I, F, SE; Forms 8889, 8995-A, 7206, EIC child and filer tests, capital path; 2024 Schedule F/E screens and return flow; visually checked 2024 print maps and captions for 8889, 7206, 8824, 4684 and Schedule F.
+Built: Schedules 1, 2, 3, A, B, C, D, E Part I, F, SE; Forms 8889, 8995-A, 7206, EIC child and filer tests, capital path; 2024 Schedule F/E screens and return flow; visually checked 2024 print maps and captions for 8889, 7206, 8824, 4684 and Schedule F; Forms 709 and 709-NA 2024 engines from pinned 2024 sources; Pennsylvania 2024 PA-40/Schedule SP workpaper from three pinned official 2024 PA sources (`docs/STATE_2024_SOURCES.md`).
 
 - Form 7206 with marketplace premium tax credit (needs Pub. 974): refused.
-- Still not built: remaining 2024 return types (1040-NR, 1041, 990, 706, 709), 2024 state returns (all 51 jurisdictions are `blocked_source` in `state_2024.py`; no pinned 2024 state source and no 2025 fallback) and 2024 niche engines (`niche_2024.py` is status-only).
+- Still not built: remaining 2024 return types (1040-NR, 1041, 990, 706), other 2024 niche engines (`niche_2024.py` reports only the 709 family as built), and 2024 state returns for the other 50 states and DC (all `blocked_source` in `state_2024.py`; no 2025 fallback). Pennsylvania has no 2024 entry screen, printing, remaining schedules/credits or second review.
 - New calculators have no coverage-registry rows; UI visual checks of the 2024 Schedule F/E screens and remaining 2024 maps (for example Form 1040-NR) are open.
 - Not checked: whether every 2024 print summary accepts all calculation line ids (for example 7a, 11a, 27a).
 
 ## 5. Tax years 2018-2023
 
-Built: Form 1040 line chain, Schedules 1-3 (1-5 for 2018), B, C, SE, standard deduction, tax table and worksheets (`taxora/prior_years/`); pinned and visually checked core print maps and review-copy printing for 2018-2020 and 2021-2023 (Form 1040, Schedules 1-3, B, C, SE; 2018 also Schedules 4 and 5).
+Built: Form 1040 line chain, Schedules 1-3 (1-5 for 2018), B, C, SE, standard deduction, tax table and worksheets (`taxora/prior_years/`); pinned and visually checked core print maps and review-copy printing for 2018-2020 and 2021-2023 (Form 1040, Schedules 1-3, B, C, SE; 2018 also Schedules 4 and 5); headless entry screens for the core; 2018-2021 Schedule D Tax Worksheet wiring and screen facts (official `i1040sd` 2018-2021 pins added); 2020 unemployment exclusion worksheet and joint spouse-split screen field; standalone Form 8960 NIIT calculator for 2018-2023 (`data/irs-2018-2023-niit-pdf-sha256.json`, not wired into the prior-year engine).
 
 **2010-2017 (added 2026-12-29):** 57 official IRS PDFs pinned in `data/irs-2010-2017-pdf-sha256.json`; 32 visually checked maps for Form 1040, Schedules B, C and SE each year and a review-copy printer (`taxora/prior_years/printing_2010_2017.py`). Not built: year rule tables, a calculation engine, screens, the other schedules, credits, and business/niche/state returns. `i1040sb` 2010-2016 was not published on irs.gov.
 
-Not built: screens, Schedule D Tax Worksheet, EIC and credits, Forms 8615, 6251, 8960, 8995, Schedule 1 worksheets, 2020 self-employment tax deferral, and every business, niche and state return.
-2020 unemployment income stops with a refusal until the later-enacted exclusion is confirmed. Transcribed values have had no second review.
+Not built: a desktop UI for the prior-year screens, 2022-2023 Schedule D Tax Worksheet wiring, prior-year NIIT wiring, EIC and credits, Forms 8615, 6251 and 8995, Schedule 1 worksheets, 2020 self-employment tax deferral, and every business, niche and state return.
+Transcribed values, including the 2020 unemployment exclusion rules, have had no second review.
 
 ### Tax years 2018-2026 at a glance (individual return, 2026-12-23)
 
@@ -83,10 +83,10 @@ Not built: screens, Schedule D Tax Worksheet, EIC and credits, Forms 8615, 6251,
 |---|---|---|---|---|---|
 | 2026 | yes; Form 1040 instructions not published | 1, B, C, D, E Part I, F, SE; 3-A from a draft; 2/3 calculator leaves flow (2026-12-29); unsupported lines refuse | 8812, EIC, 8863 in the return; 8962/3800 route in; 3468/3800/8962 provisional; 2441, 8839, 8880, 8941, 8801 and others flow or calculate on their own | 37 screens, not saved | review copy of 1040, 1-3, D, SE, 8812 and 38 mapped forms total |
 | 2024 | yes | 1, 2, 3, A, B, C, D, E Part I, F, SE | 8812, EIC, 8863; others entered | Schedule F/E screens | review copy of 1040, Schedules 1-3/B/C/SE/F, 8889, 7206, 8824, 4684 and previously mapped forms |
-| 2023 | yes | 1-3, B, C, SE | none: entered | none | core Form 1040/Schedules 1-3/B/C/SE review copy |
-| 2022 | yes | 1-3, B, C, SE | none: entered | none | core Form 1040/Schedules 1-3/B/C/SE review copy |
-| 2021 | yes | 1-3, B, C, SE | none: entered | none | core Form 1040/Schedules 1-3/B/C/SE review copy |
-| 2020 | yes; unemployment refused until reviewed | 1-3, B, C, SE | none: entered | none | core Form 1040/Schedules 1-3/B/C/SE review copy |
+| 2023 | yes | 1-3, B, C, SE | none: entered | headless core screens | core Form 1040/Schedules 1-3/B/C/SE review copy |
+| 2022 | yes | 1-3, B, C, SE | none: entered | headless core screens | core Form 1040/Schedules 1-3/B/C/SE review copy |
+| 2021 | yes; Schedule D lines 18/19 via Schedule D Tax Worksheet | 1-3, B, C, SE | none: entered | headless core screens | core Form 1040/Schedules 1-3/B/C/SE review copy |
+| 2020 | yes; unemployment exclusion built | 1-3, B, C, SE | none: entered | headless core screens | core Form 1040/Schedules 1-3/B/C/SE review copy |
 | 2019 | yes | 1-3, B, C, SE | none: entered | none | core Form 1040/Schedules 1-3/B/C/SE review copy |
 | 2018 | yes | 1-5, B, C, SE | none: entered | none | core Form 1040/Schedules 1-5/B/C/SE review copy |
 

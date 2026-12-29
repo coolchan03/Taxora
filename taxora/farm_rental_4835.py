@@ -18,6 +18,8 @@ EXPENSE_LINES = ("8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18",
 
 
 class FarmRentalError(DiagnosticError):
+    default_form = 'Form 4835'
+    default_fix = 'Correct the Form 4835 input named in the message, then recalculate.'
     pass
 
 

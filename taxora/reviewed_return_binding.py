@@ -29,8 +29,9 @@ RECEIPT_KEYS={"schema","client_id","return_id","tax_year","filing_status","sourc
               "source_snapshot_digest","attachment_revision","request_schema","request_digest",
               "result_schema","result_digest","component_reconciled","can_finalize","can_file","can_efile"}
 
-class ReviewBindingError(DiagnosticError):pass
-
+class ReviewBindingError(DiagnosticError):
+    default_form = 'Reviewed return binding'
+    default_fix = 'Supply valid stored reviewed workpaper JSON as named in the message.'
 def _need(ok,msg):
     if not ok:raise ReviewBindingError(msg)
 

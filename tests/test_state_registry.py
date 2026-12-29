@@ -46,8 +46,12 @@ class StateRegistryTests(unittest.TestCase):
     def test_other_years_are_unsupported_or_blocked(self):
         with mock.patch.dict(os.environ, {"TAXORA_STATES": "1"}):
             for code in STATE_CODES:
-                self.assertEqual(jurisdiction_status(code, 2024)["status"], "blocked_source", code)
-                self.assertFalse(jurisdiction_status(code, 2024)["active"], code)
+                if code == "PA":
+                    self.assertEqual(jurisdiction_status(code, 2024)["status"], "partial", code)
+                    self.assertTrue(jurisdiction_status(code, 2024)["active"], code)
+                else:
+                    self.assertEqual(jurisdiction_status(code, 2024)["status"], "blocked_source", code)
+                    self.assertFalse(jurisdiction_status(code, 2024)["active"], code)
                 self.assertEqual(jurisdiction_status(code, 2023)["status"], "unsupported", code)
                 self.assertFalse(jurisdiction_status(code, 2023)["active"], code)
 
@@ -87,7 +91,7 @@ class StateRegistryTests(unittest.TestCase):
             self.assertEqual(len(codes), 47)
             for code in NO_PACKAGE:
                 self.assertNotIn(code, codes)
-            self.assertEqual(available_states(2024), ())
+            self.assertEqual(available_states(2024), ("PA",))
 
 
 if __name__ == "__main__":

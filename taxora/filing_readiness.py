@@ -35,6 +35,8 @@ RESULT_FAILURE_KEYS = ("return_complete", "coverage_verified")
 
 class ReviewGateInputError(DiagnosticError):
     """A batch case or gate input is malformed and cannot be evaluated."""
+    default_form = 'Filing-readiness gate'
+    default_fix = 'Supply the review-gate input named in the message in the required list or tuple form.'
 
 
 def _nonempty_text(value):

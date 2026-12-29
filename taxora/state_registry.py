@@ -4,8 +4,10 @@ The table below lists the 2025 state workpaper packages that exist in taxora/sta
 When states are active (the default; TAXORA_STATES unset or truthy), a code with a package
 gets status ``built`` and active True. Louisiana keeps its older, narrower ``partial`` record.
 Codes with no package (NV, NH, SD, WY) stay ``unsupported``, and every code is unsupported for
-years other than 2025. Tax years 2024 and 2026 are ``blocked_source`` for every jurisdiction:
-no 2024 or 2026 state source or package is pinned (taxora.state_2024 and taxora.state_2026).
+years other than 2025 and 2024. Tax year 2026 is ``blocked_source`` for every jurisdiction
+(no 2026 state source or package is pinned). For 2024, Pennsylvania is a partial workpaper
+from pinned official 2024 sources (taxora/state_pa_2024.py); the other jurisdictions are
+``blocked_source`` (taxora.state_2024 and taxora.state_2026).
 The registry never falls back to another state or year. Unknown codes are refused.
 
 A built package is an active review workpaper, not a filing-ready return: no state return is
@@ -17,6 +19,8 @@ from taxora.release_scope import STATES_ENV_VAR, states_active
 
 
 class StateRegistryError(DiagnosticError):
+    default_form = 'State registry'
+    default_fix = 'Use a supported state or DC jurisdiction code; see the message.'
     pass
 
 STATE_CODES = (
@@ -211,7 +215,7 @@ def require_jurisdiction(code: str, year: int | None = None) -> dict:
 
 def available_states(year: int | None = None) -> tuple:
     """State codes whose 2025 packages are active for this run (empty when states are off)."""
-    if year in (2024, 2026) or not states_active():
+    if year == 2026 or not states_active():
         return ()
     out = []
     for code in STATE_CODES:

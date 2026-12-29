@@ -58,6 +58,8 @@ SUPPORTED_LINES = frozenset().union(*LINES_BY_ENTITY.values())
 
 class ApplyError(DiagnosticError):
     """Refusal: nothing was written."""
+    default_form = 'Approved inputs'
+    default_fix = 'Apply approved values only to the matching client, year and form named in the message.'
 
 
 @dataclass(frozen=True)

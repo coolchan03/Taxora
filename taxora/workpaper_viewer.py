@@ -155,7 +155,9 @@ LABELS["172"]={"1":"AGI less standard or itemized deductions","2":"Nonbusiness c
 STANDARD_LABELS={"regular":"Regular standard deduction","basic_after_dependent_limit":"Base after dependent limit",
  "additional":"Additional age/blindness deduction","standard_allowed":"Allowed standard deduction",
  "itemized_allowed":"Reviewed itemized deduction","selected_method":"Reviewed election","selected":"Selected deduction"}
-class ExampleError(DiagnosticError):pass
+class ExampleError(DiagnosticError):
+    default_form = 'Workpaper viewer example'
+    default_fix = 'Use a shipped synthetic workpaper example with valid JSON numeric types, as named in the message.'
 @dataclass(frozen=True)
 class Display:
     summary:tuple

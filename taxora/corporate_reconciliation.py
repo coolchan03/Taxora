@@ -25,6 +25,8 @@ STATEMENT_LINES = frozenset(("6", "9", "14", "18", "21", "24", "26"))
 
 class InputError(DiagnosticError):
     """Invalid or incomplete input; never a calculated zero."""
+    default_form = 'Form 1120 Schedule L and M-1'
+    default_fix = 'Supply the reviewed Schedule L or M-1 figure named in the message as integer cents, then retry.'
 
 
 class Difference(str, Enum):

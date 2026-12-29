@@ -32,6 +32,8 @@ from taxora.money import money, amount
 from taxora.form5329 import schedule2_line8
 
 class ScheduleError(DiagnosticError):
+    default_form = 'Schedule 2/3 (Form 1040)'
+    default_fix = 'Use tax year 2024, 2025 or 2026, then recalculate.'
     pass
 
 

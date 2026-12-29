@@ -16,6 +16,8 @@ from taxora import field_map_generated, form_library, form_screens
 
 class PreviewError(DiagnosticError):
     """The preview cannot be drawn; the text says why and what to do."""
+    default_form = 'Live preview'
+    default_fix = 'Import the official blank PDF named in the message into the form library, then retry.'
 
 
 @dataclass(frozen=True)

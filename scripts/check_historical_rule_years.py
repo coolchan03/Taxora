@@ -134,9 +134,7 @@ for _year in range(2018, 2024):
         "required_pins": _req,
         "optional_pins": _opt,
         "gaps": _GAP_2022_2023 if _year in (2022, 2023) else _GAP_2018_2021,
-        "blocked_components": (("2020 unemployment compensation exclusion is refused until "
-                               "the later-enacted exclusion is confirmed by the reviewer."),)
-        if _year == 2020 else (),
+        "blocked_components": (),
         "prior_years": True,
     }
 

@@ -21,6 +21,8 @@ _FIELDS = ("tax_year", "revision", "digest", "saved_at")
 
 class ChainError(DiagnosticError):
     """The revision chain is broken or an entry is malformed."""
+    default_form = 'Revision chain'
+    default_fix = 'Restore the broken revision chain entry named in the message before continuing.'
 
 
 def _entry_hash(prev_hash: str, snapshot: dict) -> str:

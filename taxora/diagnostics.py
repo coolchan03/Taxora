@@ -73,14 +73,28 @@ class DiagnosticError(ValueError):
     wrapped in a Diagnostic through the shared adapter, so the panel still gets a
     form, line and fix; ``str(error)`` keeps the original message for callers.
     New refusals should pass an explicit Diagnostic from ``make`` or use ``refuse``.
+
+    A custom subclass may name the form context it belongs to with ``default_form``
+    and give its own concrete fix text with ``default_fix``.  The adapter still reads
+    a form and line out of the message when the message names them; the class
+    attributes apply only when the message itself gives no form (or no explicit
+    ``Fix:`` text).  This keeps converted legacy classes from falling back to the
+    generic ``Return`` form.
     """
+
+    default_form: str | None = None
+    default_fix: str | None = None
 
     def __init__(self, diagnostic: Diagnostic | str):
         raw = None
         if not isinstance(diagnostic, Diagnostic):
             raw = str(diagnostic)
-            from taxora.diagnostic_adapter import from_exception
-            diagnostic = from_exception(ValueError(raw))
+            from taxora.diagnostic_adapter import _EXPLICIT_FIX, from_exception
+            base = from_exception(ValueError(raw), default_form=self.default_form or "Return")
+            fix = base.fix
+            if self.default_fix and not _EXPLICIT_FIX.search(raw):
+                fix = self.default_fix
+            diagnostic = make(base.severity, base.form, base.line, base.message, fix, base.target)
         super().__init__(diagnostic.text())
         self.diagnostic = diagnostic
         self._raw = raw

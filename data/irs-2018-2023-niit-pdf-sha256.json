@@ -1,0 +1,78 @@
+{
+  "archive": "federal/irs/2018-2023",
+  "note": "SHA-256 of official IRS Form 8960 and Instructions for Form 8960 PDFs for tax years 2018-2023, downloaded from irs.gov/pub/irs-prior on 2026-12-29. Each form prints its tax year; each instruction booklet is headed with its tax year (i8960--2018.pdf carries an IRS caution cover page before the 2018 instructions). PDFs are not committed.",
+  "files": [
+    {
+      "file": "f8960--2018.pdf",
+      "bytes": 79809,
+      "sha256": "7c623705e2041487c957a5ef4e30c2947d85eee53ce3c3de9124d91395486038",
+      "url": "https://www.irs.gov/pub/irs-prior/f8960--2018.pdf"
+    },
+    {
+      "file": "i8960--2018.pdf",
+      "bytes": 422815,
+      "sha256": "b653a82d6a9e7daa78fe31033cb64b00ce33ac8dad80a1726fe4752620864567",
+      "url": "https://www.irs.gov/pub/irs-prior/i8960--2018.pdf"
+    },
+    {
+      "file": "f8960--2019.pdf",
+      "bytes": 72616,
+      "sha256": "40cad3d7033f8d637b84b60fa622c22d4283cbf682673263af00d53a2bf2ede9",
+      "url": "https://www.irs.gov/pub/irs-prior/f8960--2019.pdf"
+    },
+    {
+      "file": "i8960--2019.pdf",
+      "bytes": 331815,
+      "sha256": "fb54014440bb777e824a5ab21930bb0090abd1811510ff70946c94bf873dc9a7",
+      "url": "https://www.irs.gov/pub/irs-prior/i8960--2019.pdf"
+    },
+    {
+      "file": "f8960--2020.pdf",
+      "bytes": 72566,
+      "sha256": "e239a7e4cf72d9faf79990eebdb353976275d0dd6626981a96367094a5c6643d",
+      "url": "https://www.irs.gov/pub/irs-prior/f8960--2020.pdf"
+    },
+    {
+      "file": "i8960--2020.pdf",
+      "bytes": 332284,
+      "sha256": "25be9ad68beb08f048754da145022968891314dba775ec5ee9612611d8793f2e",
+      "url": "https://www.irs.gov/pub/irs-prior/i8960--2020.pdf"
+    },
+    {
+      "file": "f8960--2021.pdf",
+      "bytes": 72672,
+      "sha256": "fd778ac4f5ebf1aa23e0d24bfeb5a5794d7ed50bc2b7c83f62f3799cc1d08713",
+      "url": "https://www.irs.gov/pub/irs-prior/f8960--2021.pdf"
+    },
+    {
+      "file": "i8960--2021.pdf",
+      "bytes": 345026,
+      "sha256": "980fdbeb39fb1ffa48a90260c7796df69df2f87af190b2db373dfb0796084d1f",
+      "url": "https://www.irs.gov/pub/irs-prior/i8960--2021.pdf"
+    },
+    {
+      "file": "f8960--2022.pdf",
+      "bytes": 72965,
+      "sha256": "a01b71cde9c9bcc8929f35ecc26da06619a9b331adeb17804f9cf30559c1110e",
+      "url": "https://www.irs.gov/pub/irs-prior/f8960--2022.pdf"
+    },
+    {
+      "file": "i8960--2022.pdf",
+      "bytes": 378665,
+      "sha256": "43514a68137b5d431bf7d982f6b4ac0b4bbdc22cda9f725b620d31fb5cde6475",
+      "url": "https://www.irs.gov/pub/irs-prior/i8960--2022.pdf"
+    },
+    {
+      "file": "f8960--2023.pdf",
+      "bytes": 77355,
+      "sha256": "6664676afef1b6391e8b350c30f47ac71163909d158f6e5e57f7ccaf36c77eec",
+      "url": "https://www.irs.gov/pub/irs-prior/f8960--2023.pdf"
+    },
+    {
+      "file": "i8960--2023.pdf",
+      "bytes": 355329,
+      "sha256": "7b85d4b76b348a2ac6bf2c60189e6060a3d2ef7f77a69e6acf074f1c2ffb0763",
+      "url": "https://www.irs.gov/pub/irs-prior/i8960--2023.pdf"
+    }
+  ]
+}

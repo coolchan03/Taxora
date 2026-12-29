@@ -40,6 +40,25 @@ def test_refusals_are_the_engines():
         screens.run(2023, "single", {"1040": {"99": "1"}})
 
 
+def test_2020_unemployment_exclusion_and_joint_split_from_the_screen():
+    single = screens.run(2020, "single", {"s1": {"7": "5000"}})
+    assert single["lines"]["8"] == 0 and single["unemployment_exclusion"]["excluded"] == 5000
+    joint = screens.run(2020, "mfj", {"s1": {"7": "25000"},
+                                     "facts": {"unemployment_spouse": "5000"}})
+    assert joint["unemployment_exclusion"]["excluded"] == 15200
+
+
+def test_2018_2021_schedule_d_tax_worksheet_lines_from_the_screen():
+    facts = {"schedule_d_line_15": "100000", "schedule_d_line_16": "100000",
+             "schedule_d_line_18": "1000", "schedule_d_line_19": "0"}
+    got = screens.run(2019, "single", {"1040": {"1": "200000"}, "facts": facts})
+    want = engine.form1040(2019, "single", lines={"1": "200000"}, schedule_d={
+        "line_18_or_19_positive": True, "line_15": "100000", "line_16": "100000",
+        "line_18": "1000", "line_19": "0"})
+    assert "schedule_d_tax_worksheet" in got
+    assert got["lines"] == want["lines"]
+
+
 def test_2024_schedule_captions():
     lines = screens.entry_lines(2024)
     assert all(len(screens.captions()["2024"][f][line]) > 5 for f in lines for line in lines[f])

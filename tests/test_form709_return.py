@@ -70,8 +70,8 @@ class Form709ReturnTests(unittest.TestCase):
 
     def test_refusals(self):
         elig = {fact: True for fact in FACTS}
-        with self.assertRaisesRegex(ValueError, "2025"):
-            build_form709(gifts=[gift()], reviewed=True, tax_year=2024)
+        with self.assertRaisesRegex(ValueError, "2024 and 2025"):
+            build_form709(gifts=[gift()], reviewed=True, tax_year=2023)
         with self.assertRaises(ValueError):
             build_form709(gifts=[gift()], reviewed=False)
         with self.assertRaisesRegex(ValueError, "split gifts with GST"):

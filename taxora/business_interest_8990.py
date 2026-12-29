@@ -21,6 +21,8 @@ APPLICABLE_PERCENTAGE = Decimal("0.30")
 
 
 class Form8990Error(DiagnosticError):
+    default_form = 'Form 8990'
+    default_fix = 'Answer the Form 8990 review question named in the message with an explicit boolean, then recalculate.'
     pass
 
 

@@ -15,6 +15,8 @@ from decimal import Decimal
 from taxora.money import money, amount
 
 class ChainError(DiagnosticError):
+    default_form = 'Form 1040'
+    default_fix = 'Enter only built Form 1040 lines and supply the inputs named in the message, then recalculate.'
     pass
 
 INPUTS = ("1z", "2b", "3b", "4b", "5b", "6b", "7a", "8", "10", "12e", "13a", "13b", "16",

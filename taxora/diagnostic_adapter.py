@@ -67,13 +67,26 @@ def classify_message(text: str) -> str:
 
 
 def extract_location(text: str, *, default_form: str = "Return") -> tuple[str, str]:
-    """Return (form, line) read from a refusal message; line is "n/a" when the message has none."""
+    """Return (form, line) read from a refusal message; line is "n/a" when the message has none.
+
+    When the message names no Form/Schedule, a custom ``default_form`` supplied by a
+    converted error class is used. If the message then names that same form followed by
+    "line N" (for example "Louisiana IT-540 line 4"), the printed line is read too.
+    """
     m = _LINE.search(text)
     if m:
         return " ".join(m.group("form").split()), m.group("line")
     f = _FORM_ONLY.search(text)
-    form = " ".join(f.group("form").split()) if f else default_form
-    return form, "n/a"
+    if f:
+        return " ".join(f.group("form").split()), "n/a"
+    if default_form and default_form != "Return":
+        own = re.compile(
+            re.escape(default_form) + r"[^.\n]*?\bline[s]?[ ]+"
+            r"(?P<line>[0-9]+[A-Za-z]?(?:[-\u2013][0-9]+[A-Za-z]?)?)", re.IGNORECASE)
+        own_match = own.search(text)
+        if own_match:
+            return default_form, own_match.group("line")
+    return default_form, "n/a"
 
 
 def fix_for(text: str) -> str:

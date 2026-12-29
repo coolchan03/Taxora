@@ -18,6 +18,8 @@ __all__ = ["AutosaveError", "AutosaveCoordinator"]
 
 
 class AutosaveError(DiagnosticError):
+    default_form = 'Autosave'
+    default_fix = 'Supply the client store or non-empty actor named in the message, then retry.'
     pass
 
 

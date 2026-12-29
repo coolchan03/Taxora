@@ -11,6 +11,8 @@ from taxora.money import money
 
 
 class AdjustmentError(DiagnosticError):
+    default_form = 'Tax adjustments'
+    default_fix = 'Give each adjustment a unique ID and the fields named in the message, then retry.'
     pass
 
 

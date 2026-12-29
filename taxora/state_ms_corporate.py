@@ -27,6 +27,8 @@ FRANCHISE_MINIMUM = Decimal("25")
 
 
 class MSCorporateError(DiagnosticError):
+    default_form = 'Mississippi Form 83-105'
+    default_fix = 'Correct the Mississippi Form 83-105 input named in the message, then recalculate.'
     pass
 
 

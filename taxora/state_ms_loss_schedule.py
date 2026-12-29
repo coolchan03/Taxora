@@ -23,6 +23,8 @@ DOLLAR = Decimal("1")
 
 
 class MississippiLossScheduleError(DiagnosticError):
+    default_form = 'Mississippi Form 83-155'
+    default_fix = 'Supply the Mississippi Form 83-155 input named in the message, then recalculate.'
     pass
 
 

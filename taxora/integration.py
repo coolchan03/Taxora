@@ -17,6 +17,8 @@ _IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,199}\Z")
 
 class ImportConflict(DiagnosticError):
     """A previously seen export identity now contains different content."""
+    default_form = 'Aera export import'
+    default_fix = 'Investigate the changed export content named in the message before importing.'
 
 def _json(value, depth=0, budget=None):
     if budget is None:

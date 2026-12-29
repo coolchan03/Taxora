@@ -63,6 +63,8 @@ IT540_LINES_23_47_SOURCES = (
 
 class LaLinesInvalidInput(DiagnosticError):
     """An input is missing, malformed, negative or outside the printed domain."""
+    default_form = 'Louisiana IT-540'
+    default_fix = 'Enter the Louisiana IT-540 line named in the message as dollars and cents, then recalculate.'
 
 
 def _amount(line, value):

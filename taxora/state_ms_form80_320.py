@@ -72,6 +72,8 @@ DUE_DATES = {"A": "Apr. 15, 2025", "B": "June 15, 2025", "C": "Sept. 15, 2025", 
 
 
 class MississippiForm80320Error(DiagnosticError):
+    default_form = 'Mississippi Form 80-320'
+    default_fix = 'Supply the Mississippi Form 80-320 input named in the message, then recalculate.'
     pass
 
 

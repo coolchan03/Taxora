@@ -11,8 +11,9 @@ import json,re,hmac
 from .individual_payroll import digest,WorkpaperError
 
 LIMIT_BYTES=1024*1024
-class ReviewedPackageError(DiagnosticError):pass
-
+class ReviewedPackageError(DiagnosticError):
+    default_form = 'Reviewed workpaper package'
+    default_fix = 'Supply the reviewed package JSON, SHA-256 and decimal-string amounts as named in the message.'
 def normalize_digest(value):
     if type(value) is not str or not re.fullmatch(r"[a-fA-F0-9]{64}",value.strip()):
         raise ReviewedPackageError("A separately reviewed 64-digit canonical JSON SHA-256 is required.")

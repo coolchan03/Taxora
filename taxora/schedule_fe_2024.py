@@ -21,6 +21,8 @@ CENT = Decimal("0.01")
 
 
 class ScheduleFE2024Error(DiagnosticError):
+    default_form = 'Schedule F and Schedule E (Form 1040)'
+    default_fix = 'Enter an exact amount for the 2024 farm or rental line named in the message, then recalculate.'
     pass
 
 

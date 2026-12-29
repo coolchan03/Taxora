@@ -9,6 +9,8 @@ import hashlib
 
 
 class AuditError(DiagnosticError):
+    default_form = 'Audit history'
+    default_fix = 'Supply an actor and an action for the audit entry, then retry.'
     pass
 
 

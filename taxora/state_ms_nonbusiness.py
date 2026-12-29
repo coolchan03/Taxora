@@ -13,6 +13,8 @@ LINES = tuple(f"1{letter}" for letter in "abcdefghi")
 
 
 class MississippiNonbusinessError(DiagnosticError):
+    default_form = 'Mississippi Form 83-150'
+    default_fix = 'Supply the Mississippi Form 83-150 input named in the message, then recalculate.'
     pass
 
 

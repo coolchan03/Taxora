@@ -1,0 +1,23 @@
+{
+ "note": "Pennsylvania Department of Revenue 2024 PA-40 sources fetched 2026-12-29 from pa.gov. Each PDF is the official 2024 form or instruction booklet: PA-40 (PA-40 (EX) MOD 03-24), PA-40 instructions booklet (PA-40 IN 07-24) and PA Schedule SP (PA-40 SP (EX) MOD 03-24). PDFs are not committed.",
+ "files": [
+  {
+   "file": "2024_pa-40.pdf",
+   "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/2024/2024_pa-40.pdf",
+   "bytes": 588580,
+   "sha256": "d84fa37ad65e9e54003c3996620965bb8bb590b3993582beb17ab9ecfaa198bd"
+  },
+  {
+   "file": "2024_pa-40in.pdf",
+   "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/2024/2024_pa-40in.pdf",
+   "bytes": 895067,
+   "sha256": "de983ef28babe59e4e5da1ed0100f996e219b2aaa2119757eace746170c0a822"
+  },
+  {
+   "file": "2024_pa-40sp.pdf",
+   "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/2024/2024_pa-40sp.pdf",
+   "bytes": 1296589,
+   "sha256": "b402f78f91867253ce7a737ae986bb87a1edeea3d7466b4e4457cf9eac03926e"
+  }
+ ]
+}

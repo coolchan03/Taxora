@@ -32,8 +32,13 @@ class Year2020(unittest.TestCase):
         # 50,000 - 1,300 = 48,700; - 12,400 = 36,300.
         self.assertEqual((lines["10c"], lines["15"]), (D("1300.00"), D("36300.00")))
         self.assertEqual(lines["16"], e.tax(Y, "single", "36300"))
-        with self.assertRaisesRegex(e.PriorYearError, "unemployment"):
-            e.form1040(Y, "single", schedules={1: {"7": "5000"}})
+        # Revised i1040gi--2020.pdf pages 6, 87-88: $5,000 unemployment is fully excluded
+        # and reported as a negative amount on Schedule 1 line 8.
+        unemployment = e.form1040(Y, "single", schedules={1: {"7": "5000"}})
+        self.assertEqual(unemployment["schedules"][1]["8"], D("-5000.00"))
+        self.assertEqual(unemployment["schedules"][1]["9"], D("0.00"))
+        self.assertEqual(unemployment["lines"]["8"], D("0.00"))
+        self.assertEqual(unemployment["unemployment_exclusion"]["excluded"], D("5000.00"))
         self.assertEqual(e.schedule(Y, 3, {"6": "5", "12b": "7", "8": "1"})["13"], D("8.00"))
 
 

@@ -72,8 +72,8 @@ No state return is filing-ready and no state rules have had a human second revie
   the 2026 hash, forces the unverified warning cover and records unverified manifest flags; only geometry-only positional maps
   exist, with no verified 2025 screens or verified-2025 source claim.
 - Historical rule years: audited by `scripts/check_historical_rule_years.py` and `docs/HISTORICAL_RULE_YEARS.md`
-  (0 verified, 7 partial for 2018-2024, 8 missing for 2010-2017, 0 blocked as whole years; 2020 unemployment exclusion is a
-  blocked component). 2010-2017 now have 57 pinned official core PDFs, 32 visually checked maps and review-copy printing, but no
+  (0 verified, 7 partial for 2018-2024, 8 missing for 2010-2017, 0 blocked as whole years; the 2020 unemployment exclusion
+  is now built from official sources). 2010-2017 now have 57 pinned official core PDFs, 32 visually checked maps and review-copy printing, but no
   year rule data or engine. No year is filing-ready.
 
 ## 4. Federal 2026
@@ -96,14 +96,20 @@ No state return is filing-ready and no state rules have had a human second revie
 ## 5. Tax years 2024 to 2018
 
 - **2024:** done: visually checked print maps and captions for 8889, 7206, 8824, 4684 and Schedule F; 2024
-  attachment sequences; Schedule F and E screens and return flow. State and niche returns remain **not built**:
-  `state_2024.py` marks all 51 jurisdictions `blocked_source` (no pinned 2024 state sources, no 2025 fallback)
-  and `niche_2024.py` reports never-built 2024 engines. Still open: 1040-NR, 1041, 990, 706 and 709 for 2024;
-  UI visual check of the new Schedule F/E screens. No 2024 Schedule 1-A (not issued).
+  attachment sequences; Schedule F and E screens and return flow; 2024 Form 709 and 709-NA engines from pinned
+  2024 sources (Calculate accepts `tax_year` 2024 or 2025); Pennsylvania 2024 PA-40/Schedule SP workpaper and
+  status wiring from three pinned official 2024 PA sources (`docs/STATE_2024_SOURCES.md`). Still not built:
+  1040-NR, 1041, 990, 706 and other 2024 niche engines; 2024 state returns for the other 50 states and DC
+  (`blocked_source`, no 2025 fallback); 2024 PA entry screen, printing, other schedules/credits and second
+  review. Still open: UI visual check of the new Schedule F/E screens. No 2024 Schedule 1-A (not issued).
 - **2018-2023:** done: core Form 1040/Schedules 1-3/B/C/SE official-form review printing (2018 also Schedules 4
-  and 5), with pinned, visually checked maps and per-year print ties. Still open: screens, Schedule D Tax
-  Worksheet, EIC and credits, Forms 8615, 6251, 8960, 8995, Schedule 1 worksheets, and all business, niche and
-  state returns. 2020 unemployment is refused until the official exclusion is confirmed.
+  and 5), with pinned, visually checked maps and per-year print ties; headless entry screens for the core;
+  2018-2021 Schedule D Tax Worksheet wiring (official `i1040sd` 2018-2021 pins added) and screen facts for its
+  lines; 2020 unemployment exclusion worksheet and joint spouse-split screen field; standalone Form 8960 NIIT
+  calculator for 2018-2023 with a 12-pin manifest (`data/irs-2018-2023-niit-pdf-sha256.json`). Still open: EIC
+  and credits, Forms 8615, 6251 and 8995, Schedule 1 worksheets, 2022-2023 Schedule D Tax Worksheet wiring,
+  prior-year NIIT wiring, a desktop UI for the prior-year screens, and all business, niche and state returns.
+  Transcribed values have had no second review.
 - **2010-2017:** done 2026-12-29: 57 official PDFs pinned in `data/irs-2010-2017-pdf-sha256.json`; 32 visually checked
   maps for Form 1040, Schedules B, C and SE each year; review-copy printer `taxora/prior_years/printing_2010_2017.py`
   with printed-line ties. `i1040sb` 2010-2016 was not published. Still open: year rule tables, a calculation engine,

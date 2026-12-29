@@ -78,6 +78,8 @@ CENT = Decimal("0.01")
 
 
 class MacrsError(DiagnosticError):
+    default_form = 'MACRS depreciation'
+    default_fix = 'Use a supported MACRS convention and recovery period as named in the message.'
     pass
 
 

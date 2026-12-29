@@ -48,6 +48,8 @@ STATUS = {
 
 class MSRefused(DiagnosticError):
     """Unsupported or invalid Mississippi return facts."""
+    default_form = 'Mississippi return'
+    default_fix = 'Correct the Mississippi return amount, form or supported calculation named in the message, then retry.'
 
 
 def _money(value, label, *, signed=False):

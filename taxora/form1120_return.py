@@ -85,6 +85,8 @@ L_SIGNED = {"25", "26"}  # retained earnings and equity adjustments may be negat
 
 class ReturnError(DiagnosticError):
     """The entered Form 1120 data doesn't make a consistent return."""
+    default_form = 'Form 1120'
+    default_fix = 'Supply the reviewed Form 1120 schedule input named in the message, then recalculate.'
 
 
 def _amount(label, value, signed=False):

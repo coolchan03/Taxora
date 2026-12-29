@@ -90,6 +90,12 @@ def sections(year):
              _field("no_line_18_19", "Schedule D lines 18 and 19 are both zero", "check")]
     if data.get("unemployment_exclusion"):
         facts.append(_field("unemployment_exclusion", "Unemployment compensation: the exclusion was reviewed and figured", "check"))
+        facts.append(_field("unemployment_spouse", "Joint return only: spouse's unemployment compensation included in Schedule 1 line 7"))
+    if year in (2018, 2019, 2020, 2021):
+        facts += [_field("schedule_d_line_15", "Schedule D line 15 (for the Schedule D Tax Worksheet)"),
+                  _field("schedule_d_line_16", "Schedule D line 16 (for the Schedule D Tax Worksheet)"),
+                  _field("schedule_d_line_18", "Schedule D line 18 (28% rate gain)"),
+                  _field("schedule_d_line_19", "Schedule D line 19 (unrecaptured section 1250 gain)")]
     out = [{"key": "facts", "title": "Deductions and filing facts", "fields": facts, "item": None}]
     payer = lambda who: [_field("payer", who, "text"), _field("amount", "Amount")]
     out.append({"key": "1040", "title": f"Form 1040 ({year})", "fields": line_fields(year, "1040"), "item": None})
@@ -143,8 +149,14 @@ def run(year, status, values):
     facts, extra = single.get("facts", {}), {}
     if "itemized_deductions" in facts:
         extra["itemized_deductions"] = facts["itemized_deductions"]
-    if "net_capital_gain" in facts:
-        extra["schedule_d"] = {"net_capital_gain": facts["net_capital_gain"], "line_18_or_19_positive": "no_line_18_19" not in facts}
+    if "net_capital_gain" in facts or "schedule_d_line_15" in facts:
+        sd = {"net_capital_gain": facts["net_capital_gain"], "line_18_or_19_positive": "no_line_18_19" not in facts} \
+            if "net_capital_gain" in facts else {"line_18_or_19_positive": "no_line_18_19" not in facts}
+        for field, key in (("schedule_d_line_15", "line_15"), ("schedule_d_line_16", "line_16"),
+                           ("schedule_d_line_18", "line_18"), ("schedule_d_line_19", "line_19")):
+            if field in facts:
+                sd[key] = facts[field]
+        extra["schedule_d"] = sd
     b = single.get("b", {})
     if many.get("interest") or many.get("dividends") or b:
         pairs = {k: [(r.get("payer", ""), r.get("amount", "0")) for r in many.get(k, [])] for k in ("interest", "dividends")}
@@ -169,4 +181,5 @@ def run(year, status, values):
                            schedule_se_results=people, boxes=int(facts.get("boxes", "0")), dependent="dependent" in facts,
                            earned_income=facts.get("earned_income", "0"), spouse_itemizes_or_dual_status="spouse_itemizes" in facts,
                            form8615_not_required="form8615_not_required" in facts or None,
-                           unemployment_exclusion_reviewed="unemployment_exclusion" in facts, **extra)
+                           unemployment_exclusion_reviewed="unemployment_exclusion" in facts,
+                           unemployment_spouse=facts.get("unemployment_spouse"), **extra)

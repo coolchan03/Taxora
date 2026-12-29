@@ -20,6 +20,8 @@ EXPENSE_LINES_BY_YEAR = {2024: EXPENSE_LINES, 2025: EXPENSE_LINES,
 
 
 class ScheduleEError(DiagnosticError):
+    default_form = 'Schedule E (Form 1040)'
+    default_fix = 'Correct the Schedule E amount named in the message, then recalculate.'
     pass
 
 

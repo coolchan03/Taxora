@@ -83,10 +83,13 @@ LINE_CAPTIONS = (
 
 
 class UnknownLineError(DiagnosticError):
-    pass
+    default_form = 'Form 5329'
+    default_fix = 'Use a printed Form 5329 line number as named in the message.'
 
 
 class MissingAmountError(DiagnosticError):
+    default_form = 'Form 5329'
+    default_fix = 'Enter the amount for the Form 5329 line named in the message before printing.'
     pass
 
 

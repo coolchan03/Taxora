@@ -9,6 +9,8 @@ import re
 
 class LinkError(DiagnosticError):
     """Safe error code only; never interpolates taxpayer data."""
+    default_form = 'Schedule K-1 links'
+    default_fix = 'Supply the required 2025 K-1 link identity fields named in the message, then retry.'
 
 
 def require(condition, code):

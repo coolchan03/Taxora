@@ -21,10 +21,11 @@ NOTE_2026 = ("No 2026 state package is built: no official 2026 state form, instr
              "pinned, and the 2025 state workpapers are not reused for 2026. No 2026 state return is "
              "filing-ready; 2026 is not filing-ready. Entry screens and print maps do not make a state return "
              "filing-ready.")
-NOTE_2024 = ("No 2024 state package is built: no official 2024 state form, instruction or rule package is "
-             "pinned, and the 2025 state workpapers are not reused for 2024. No 2024 state return is "
-             "filing-ready; 2024 is not filing-ready. Entry screens and print maps do not make a state return "
-             "filing-ready.")
+NOTE_2024 = ("No 2024 state package is built except the partial Pennsylvania PA-40 and Schedule SP workpaper "
+             "from pinned official 2024 pa.gov sources; the other jurisdictions have no official 2024 state "
+             "form, instruction or rule package pinned, and the 2025 state workpapers are not reused for 2024. "
+             "No 2024 state return is filing-ready; 2024 is not filing-ready. Entry screens and print maps do "
+             "not make a state return filing-ready.")
 BUILT_UNREVIEWED = "Built 2025 workpaper; not signed off by a preparer; not filing-ready"
 PARTIAL_UNREVIEWED = "Partial workpaper; not signed off by a preparer; not filing-ready"
 NOT_SUPPORTED = "No 2025 state workpaper package built; not filing-ready"
@@ -40,6 +41,23 @@ def coverage(year: int = 2025) -> dict:
         rows = []
         for code in STATE_CODES:
             info = jurisdiction_status(code, year)
+            if year == 2024 and info.get("engine_built"):
+                rows.append({
+                    "code": code,
+                    "status": "partial_unreviewed",
+                    "active": bool(info.get("active")),
+                    "blocked_source": False,
+                    "unverified_sources": False,
+                    "entry_forms": 0,
+                    "printing_forms": 0,
+                    "resident_return_built": True,
+                    "individual_income_tax_note": info.get("individual_income_tax_note", ""),
+                    "reason": info["reason"],
+                    "unblock": list(info["unblock"]),
+                    "label": "Partial 2024 workpaper; not signed off by a preparer; not filing-ready",
+                    "filing_ready": False,
+                })
+                continue
             rows.append({
                 "code": code,
                 "status": "not_supported",

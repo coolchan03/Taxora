@@ -52,9 +52,11 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(sum(row["status"] == "partial" for row in self.records), 7)
         self.assertEqual(sum(row["status"] == "missing" for row in self.records), 8)
 
-    def test_2020_unemployment_component_is_recorded_blocked(self):
+    def test_2020_unemployment_component_is_no_longer_blocked(self):
         row = self.by_year[2020]
-        self.assertTrue(any("unemployment" in note for note in row["blocked_components"]))
+        self.assertEqual(row["blocked_components"], [])
+        from taxora.prior_years import y2020
+        self.assertEqual(y2020.DATA["unemployment_exclusion"]["agi_threshold"], 150000)
 
     def test_pins_are_official_irs_urls_and_sha256(self):
         for manifest in (audit.MANIFEST_2010_2017, audit.MANIFEST_2018_2023, audit.MANIFEST_2024):

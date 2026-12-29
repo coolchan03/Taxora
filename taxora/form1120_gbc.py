@@ -32,6 +32,8 @@ CURRENT_LINES = tuple(line for line in _PART_III_LINES if line.startswith("1"))
 
 
 class GeneralBusinessCreditError(DiagnosticError):
+    default_form = 'Form 3800'
+    default_fix = 'Enter the credit amount named in the message as a positive amount, then recalculate.'
     pass
 
 

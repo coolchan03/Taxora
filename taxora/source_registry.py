@@ -24,6 +24,8 @@ _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
 class SourceRegistryError(DiagnosticError):
+    default_form = 'Source registry'
+    default_fix = 'Correct the source registry entry status or SHA-256 named in the message.'
     pass
 
 

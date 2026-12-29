@@ -11,6 +11,8 @@ from taxora.diagnostics import DiagnosticError
 
 class FieldMapError(DiagnosticError):
     """Raised when a print line has no verified official field."""
+    default_form = 'Field map'
+    default_fix = 'Use a form and year with a pinned official field map, as named in the message.'
 
 F1040_2025_SHA256 = "3d31c226df0d189ced80e039d01cf0f8820c1019681a0f0ca6264de277b7e982"
 

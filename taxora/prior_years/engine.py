@@ -254,12 +254,16 @@ def schedule_se(year, *, line_1a="0", line_1b="0", line_2="0", line_5a="0", line
 def form1040(year, status, *, lines=None, schedules=None, schedule_b_result=None, schedule_c_results=(),
              schedule_se_results=(), boxes=0, dependent=False, earned_income="0",
              spouse_itemizes_or_dual_status=False, itemized_deductions=None, schedule_d=None,
-             form8615_not_required=None, unemployment_exclusion_reviewed=False):
+             form8615_not_required=None, unemployment_exclusion_reviewed=False,
+             unemployment_spouse=None):
     """Assemble Form 1040 and its schedules.
 
     `lines` holds entered Form 1040 lines and `schedules` {number: {line: amount}}, both with that
     year's line numbers. `schedule_d` = {"net_capital_gain": smaller of lines 15 and 16 (not below
-    zero), "line_18_or_19_positive": bool}; leave None when Schedule D is not filed.
+    zero), "line_18_or_19_positive": bool}; leave None when Schedule D is not filed. For 2018-2021
+    a positive line 18 or 19 requires Schedule D lines 15, 16, 18 and 19 in `schedule_d` (keys
+    `line_15`, `line_16`, `line_18`, `line_19`, plus optional `form_4952_4g` and `form_4952_4e`);
+    the Schedule D Tax Worksheet then figures the tax. Other years still refuse that path.
     """
     data = data_for(year)
     status = _status(status)
@@ -293,12 +297,69 @@ def form1040(year, status, *, lines=None, schedules=None, schedule_b_result=None
             number, target = roles[role]
             feed(schedules.setdefault(number, {}), target,
                  sum((s[key] for s in schedule_se_results), ZERO), source)
-    if data.get("unemployment_exclusion") and not unemployment_exclusion_reviewed:
-        if money(schedules.get(1, {}).get("7", 0), what="unemployment") > 0:
-            raise PriorYearError("2020 unemployment compensation: the exclusion enacted in March 2021 is not "
-                                 "in the pinned instructions. Figure it, then pass unemployment_exclusion_reviewed.")
     results = {n: _form(data["schedules"][n], schedules.get(n), f"{year} Schedule {n}")
                for n in data["schedules"]}
+
+    exclusion_detail = None
+    rules_uce = data.get("unemployment_exclusion")
+    if rules_uce and not unemployment_exclusion_reviewed and results.get(1, {}).get("7", ZERO) > 0:
+        s1 = results[1]
+        spec_uce = data["form1040"]
+
+        def _entered_line(key):
+            if key not in lines:
+                return ZERO
+            return money(lines[key], signed=key in spec_uce["signed"], what=f"Form 1040 line {key}")
+
+        # Worksheet lines 1-6: modified AGI is determined without regard to
+        # section 85, so Schedule 1 line 7 (unemployment) is left out.
+        w1 = sum(_entered_line(k) for k in ("1", "2b", "3b", "4b", "5b", "6b", "7"))
+        w2 = sum((s1.get(k, ZERO) for k in ("1", "2a", "3", "4", "5", "6")), ZERO)
+        w3 = s1.get("8", ZERO)
+        w4 = w1 + w2 + w3
+        w5 = s1.get("22", ZERO) + _entered_line("10b")
+        w6 = w4 - w5
+        threshold = rules_uce["agi_threshold"]
+        each_max = rules_uce["each_spouse_max"]
+        unemployment = s1["7"]
+        excluded = ZERO
+        w8 = w9 = ZERO
+        if w6 < threshold:
+            if status == "mfj":
+                if unemployment_spouse is None:
+                    if unemployment <= each_max:
+                        spouse_paid = ZERO
+                        own_paid = unemployment
+                    else:
+                        raise PriorYearError(
+                            "2020 unemployment compensation: Schedule 1 line 7 is over $10,200 on a joint "
+                            "return. Pass unemployment_spouse (the spouse's 2020 unemployment compensation) "
+                            "so each spouse's $10,200 exclusion limit can be applied.")
+                else:
+                    spouse_paid = money(unemployment_spouse, what="spouse unemployment compensation")
+                    if spouse_paid > unemployment:
+                        raise PriorYearError("Spouse unemployment compensation cannot be more than the total "
+                                             "on Schedule 1 line 7.")
+                    own_paid = unemployment - spouse_paid
+            else:
+                if unemployment_spouse is not None:
+                    raise PriorYearError("unemployment_spouse is only for a joint return; Schedule 1 line 7 is "
+                                         "the taxpayer's own unemployment compensation.")
+                spouse_paid = ZERO
+                own_paid = unemployment
+            w8 = min(own_paid, each_max)
+            w9 = min(spouse_paid, each_max)
+            excluded = w8 + w9
+            # Worksheet line 11: line 3 less the exclusion goes on Schedule 1 line 8.
+            schedules.setdefault(1, {})["8"] = str(w3 - excluded)
+            results[1] = _form(data["schedules"][1], schedules[1], f"{year} Schedule 1")
+        exclusion_detail = {
+            "line1": w1, "line2": w2, "line3": w3, "line4": w4, "line5": w5,
+            "modified_agi": w6, "threshold": threshold, "taxpayer_unemployment": w8,
+            "spouse_unemployment": w9, "excluded": excluded,
+            "schedule1_line7": unemployment, "schedule1_line8_after": w3 - excluded,
+            "source": rules_uce["source"],
+        }
     for number, key, target in data["carry"]:
         value = results[number][key]
         if value:
@@ -343,6 +404,8 @@ def form1040(year, status, *, lines=None, schedules=None, schedule_b_result=None
     qualified = lines.get(roles["qualified_dividends"], ZERO)
     if qualified > lines.get(roles["dividends"], ZERO):
         raise PriorYearError("Qualified dividends exceed ordinary dividends.")
+    use_sdtw = False
+    schedule_d_tax_trace = None
     if schedule_d is None:
         number, key = roles["capital_gain"]
         value = lines.get(key, ZERO) if number is None else results[number].get(key, ZERO)
@@ -350,15 +413,49 @@ def form1040(year, status, *, lines=None, schedules=None, schedule_b_result=None
             raise PriorYearError("A capital loss requires Schedule D figures.")
         gain = value
     else:
-        if schedule_d.get("line_18_or_19_positive") is not False:
+        positive = schedule_d.get("line_18_or_19_positive")
+        if positive is True and year in (2018, 2019, 2020, 2021):
+            missing = [key for key in ("line_15", "line_16", "line_18", "line_19") if key not in schedule_d]
+            if missing:
+                raise PriorYearError("Schedule D Tax Worksheet for 2018-2021 needs Schedule D lines 15, "
+                                     "16, 18 and 19 in schedule_d (line_15, line_16, line_18, line_19).")
+            sd15 = money(schedule_d["line_15"], signed=True, what="Schedule D line 15")
+            sd16 = money(schedule_d["line_16"], signed=True, what="Schedule D line 16")
+            sd18 = money(schedule_d["line_18"], what="Schedule D line 18")
+            sd19 = money(schedule_d["line_19"], what="Schedule D line 19")
+            f4952_4g = money(schedule_d.get("form_4952_4g", 0), what="Form 4952 line 4g")
+            f4952_4e = money(schedule_d.get("form_4952_4e", 0), what="Form 4952 line 4e")
+            if "net_capital_gain" in schedule_d:
+                gain = money(schedule_d["net_capital_gain"], what="Schedule D net capital gain")
+            else:
+                gain = max(ZERO, min(sd15, sd16))
+            use_sdtw = True
+        elif positive is not False:
             raise PriorYearError("28% rate or unrecaptured section 1250 gain needs the Schedule D Tax "
                                  "Worksheet, not built for this year.")
-        gain = money(schedule_d.get("net_capital_gain"), what="Schedule D net capital gain")
-    if qualified or gain:
+        else:
+            sd15 = sd16 = sd18 = sd19 = f4952_4g = f4952_4e = ZERO
+            gain = money(schedule_d.get("net_capital_gain"), what="Schedule D net capital gain")
+    if use_sdtw:
+        from taxora.schedule_d_tax_worksheet import schedule_d_tax
+        tax_cents, schedule_d_tax_trace = schedule_d_tax(
+            int((max(ZERO, taxable) * 100).to_integral_value()),
+            int((qualified * 100).to_integral_value()),
+            int((sd15 * 100).to_integral_value()), int((sd16 * 100).to_integral_value()),
+            int((sd18 * 100).to_integral_value()), int((sd19 * 100).to_integral_value()),
+            status, f4952_4g=int((f4952_4g * 100).to_integral_value()),
+            f4952_4e=int((f4952_4e * 100).to_integral_value()), tax_year=year)
+        lines[roles["tax"]] = cents(D(tax_cents) / D(100))
+    elif qualified or gain:
         lines[roles["tax"]] = qualified_dividends_tax(year, status, max(ZERO, taxable), qualified, gain)
     else:
         lines[roles["tax"]] = tax(year, status, taxable)
     total(spec["after_tax"])
-    return {"tax_year": year, "filing_status": status, "lines": lines, "schedules": results,
-            "return_complete": False,
-            "scope": "Form 1040 core only; other forms' amounts are caller-reviewed entries."}
+    result = {"tax_year": year, "filing_status": status, "lines": lines, "schedules": results,
+              "return_complete": False,
+              "scope": "Form 1040 core only; other forms' amounts are caller-reviewed entries."}
+    if schedule_d_tax_trace is not None:
+        result["schedule_d_tax_worksheet"] = schedule_d_tax_trace
+    if exclusion_detail is not None:
+        result["unemployment_exclusion"] = exclusion_detail
+    return result

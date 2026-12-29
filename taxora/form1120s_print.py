@@ -187,6 +187,8 @@ SCHEDULE_M2_COLUMNS = (
 
 class PrintError(DiagnosticError):
     """Raised when a value cannot be printed under its printed caption."""
+    default_form = 'Form 1120-S'
+    default_fix = 'Supply the reviewed Form 1120-S allocation or 2025 caption named in the message, then print.'
 
 
 def _value(lines, key):

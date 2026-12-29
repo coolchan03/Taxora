@@ -30,6 +30,8 @@ from taxora.money import money
 
 
 class AmtError(DiagnosticError):
+    default_form = 'Form 6251'
+    default_fix = 'Use a supported tax year, filing status or Form 6251 amount named in the message, then recalculate.'
     pass
 
 

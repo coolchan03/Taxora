@@ -1,19 +1,42 @@
-"""Net investment income tax for individuals: Form 8960 lines 12-17 (2024, 2025 and 2026).
+"""Net investment income tax for individuals: Form 8960 lines 12-17 (2018-2026).
 
-Thresholds are the same in all three years (not indexed by statute) and come from the
-Form 8960 Instructions line 14 table (2025 i8960.pdf sha256 b10fbb23...; 2024
-i8960--2024.pdf sha256 b2befeae...; 2026 f8960--2026.pdf sha256 1f830ecf...):
+Thresholds are not indexed by statute and are the same in every built year:
 $250,000 married filing jointly or qualifying surviving spouse, $125,000 married filing
-separately, $200,000 single or head of household. The 3.8% rate is from Form 8960
-line 17. Half-up rounding to cents. Pass ``year=2024`` for a 2024 return; the default
-remains 2025 and other years are refused.
+separately, $200,000 single or head of household, from the Form 8960 Instructions
+line 14 table in each year's own pinned booklet. The 3.8% rate is printed on Form 8960
+line 17. Half-up rounding to cents.
 
-`form8960` figures the whole individual form, lines 1-17 (2026 line 17 goes to Schedule 2
-line 6; the 2025 line 12; 2025 f8960--2025.pdf sha256
-9b323b7166b5845a776f781b8c82eef94ccd998354e88fc33a1051c3b3789731; 2024 f8960--2024.pdf
-sha256 fca6fa8dc422ac066741f2b5ec3f8a7dea093766e405c0e261dd597c419edfb3), with the Line 13
-MAGI Worksheet. The entries that need their own worksheets in the instructions (4b, 5b,
-5c, 6, 7, 9b allocation, 10) are reviewed caller inputs. Review-only.
+Pinned sources for 2018-2023 (data/irs-2018-2023-niit-pdf-sha256.json):
+- ``f8960--YYYY.pdf`` and ``i8960--YYYY.pdf`` for 2018 through 2023 from
+  https://www.irs.gov/pub/irs-prior/ (line 14 threshold table: 2018 p. 20, 2019 p. 19,
+  2020 p. 19, 2021 p. 19, 2022 p. 19, 2023 p. 20; Line 17 reporting below). The
+  individual form lines 1-17 are the same in every pinned year; 2018 ``i8960--2018.pdf``
+  has an IRS caution cover page before the 2018 instructions.
+- 2024 ``i8960--2024.pdf`` sha256 b2befeae...; 2025 ``i8960--2025.pdf`` sha256 b10fbb23...;
+  2026 ``f8960--2026.pdf`` sha256 1f830ecf... (see taxora/year_rules.py).
+
+Line 17 reporting (from each year's pinned instructions and return schedule):
+- 2018: Schedule 4 (Form 1040), line 62 (i8960--2018 p. 20; f1040s4--2018 line 62b).
+- 2019 and 2020: Schedule 2 (Form 1040), line 8 (i8960 2019 and 2020 p. 19;
+  f1040s2--2019 and --2020 lines 8b).
+- 2021-2023: Schedule 2 (Form 1040), line 12 (i8960 2021 p. 19, 2023 p. 20;
+  f1040s2--2021 through --2023 line 12).
+- 2024-2025: Schedule 2 line 12 (2024 f8960--2024.pdf sha256
+  fca6fa8dc422ac066741f2b5ec3f8a7dea093766e405c0e261dd597c419edfb3; 2025 f8960--2025.pdf
+  sha256 9b323b7166b5845a776f781b8c82eef94ccd998354e88fc33a1051c3b3789731).
+- 2026: Schedule 2 line 6 (final 2026 form face).
+
+Downstream Form 1040 flow checked on the pinned return faces: 2018 Schedule 4 line 62
+goes to Form 1040 line 14 (other taxes) and line 15 (total tax); 2019-2020 Schedule 2
+line 8 goes to Schedule 2 line 10 and Form 1040 line 15 (2019) or line 23 (2020);
+2021-2023 Schedule 2 line 12 goes to Schedule 2 line 21 and Form 1040 line 23.
+
+`form8960` figures the whole individual form, lines 1-17, with the Line 13 MAGI
+Worksheet. The worksheet formula is the same in every pinned year (2018 i8960 p. 20;
+2023 i8960 p. 20): AGI plus Form 2555 line 42 less line 44 deductions plus CFC/PFIC
+adjustments. Entries that need their own worksheets in the instructions (4b, 5b, 5c, 6,
+7, 9b allocation, 10) are reviewed caller inputs. Pass ``year=2018`` through
+``year=2026``; the default remains 2025 and other years are refused. Review-only.
 """
 from taxora.diagnostics import DiagnosticError
 from decimal import Decimal, ROUND_HALF_UP
@@ -22,17 +45,40 @@ from taxora.money import money
 
 
 class NiitError(DiagnosticError):
+    default_form = 'Form 8960'
+    default_fix = 'Use a supported filing status or tax year named in the message, then recalculate.'
     pass
 
 
 THRESHOLD = {"mfj": Decimal("250000"), "qss": Decimal("250000"), "mfs": Decimal("125000"),
              "single": Decimal("200000"), "hoh": Decimal("200000")}
+PRIOR_YEARS = (2018, 2019, 2020, 2021, 2022, 2023)
+# Form 8960 line 17 destination for each built year, from that year's pinned sources.
+LINE_CANDIDATE = {
+    2018: "schedule4.62",
+    2019: "schedule2.8",
+    2020: "schedule2.8",
+    2021: "schedule2.12",
+    2022: "schedule2.12",
+    2023: "schedule2.12",
+    2024: "schedule2.12",
+    2025: "schedule2.12",
+    2026: "schedule2.6",
+}
 
 
 def _thresholds(year):
-    if type(year) is not int or year not in year_rules.SUPPORTED_YEARS:
-        raise NiitError("Only 2024, 2025 and 2026 Form 8960 are built.")
-    return year_rules.rules_for(year)["niit_threshold"]
+    if type(year) is int and year in PRIOR_YEARS:
+        return THRESHOLD
+    if type(year) is int and year in year_rules.SUPPORTED_YEARS:
+        return year_rules.rules_for(year)["niit_threshold"]
+    raise NiitError(f"Form 8960 is built for tax years 2018 through 2026; {year!r} is not built.")
+
+
+def schedule_line(year):
+    """Return the return line key that carries Form 8960 line 17 for a built tax year."""
+    _thresholds(year)
+    return LINE_CANDIDATE[year]
 
 
 def net_investment_income_tax(nii: str, magi: str, status: str, *, year: int = 2025) -> str:
@@ -58,7 +104,7 @@ def _cent(x):
 
 
 def form8960(status: str, *, year: int = 2025, **entries) -> dict:
-    """Form 8960 lines 1-17 for an individual (2024, 2025 or 2026).
+    """Form 8960 lines 1-17 for an individual (2018 through 2026).
 
     Entries: lines 1, 2, 3, 4a, 9a, 9b, 9c (zero or more); 4b, 5a, 5b, 5c, 6, 7, 10 (signed,
     as the instructions' worksheets give them; line 4a may be a loss, so it is signed too);
@@ -93,8 +139,6 @@ def form8960(status: str, *, year: int = 2025, **entries) -> dict:
     l["15"] = max(Decimal("0"), l["13"] - l["14"])
     l["16"] = min(l["12"], l["15"])
     l["17"] = _cent(l["16"] * Decimal("0.038"))
-    # 2025 Schedule 2 line 12 is the net investment income tax; the final 2026 form
-    # (f8960--2026.pdf checked with the 2026 form face) prints it on Schedule 2 line 6.
-    candidate = "schedule2.6" if year == 2026 else "schedule2.12"
+    # Per-year Schedule 4 / Schedule 2 destination, from that year's pinned sources.
     return {"lines": {k: f"{x:.2f}" for k, x in l.items()},
-            "line_candidates": {candidate: f"{l['17']:.2f}"}}
+            "line_candidates": {schedule_line(year): f"{l['17']:.2f}"}}

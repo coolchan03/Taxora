@@ -1,15 +1,15 @@
-"""Form 709 (2025) Schedule A, Part 4 with the marital deduction (lines 4-6) and charitable deduction
-(line 7), for gifts to non-spouse donees, a U.S. citizen spouse and charities. Feeds Part II line 1
-(taxora/form709_tax.py gift_tax).
+"""Form 709 (2024 and 2025) Schedule A, Part 4 with the marital deduction (lines 4-6) and
+charitable deduction (line 7), for gifts to non-spouse donees, a U.S. citizen spouse and
+charities. Feeds Part II line 1 (taxora/form709_tax.py gift_tax).
 
-Sources (pinned, verified against data/irs-2025-pdf-sha256.json): f709--2025.pdf Schedule A Part 4 lines
-1-11; i709--2025.pdf Line 4 (marital deduction: "all of the gifts to your U.S. citizen spouse ... for
-which the box in column (l) is checked", nonterminable interests, QTIP by listing and deducting), Line 5
-("the annual exclusions that were claimed for the gifts listed on line 4"), Line 7 ("total charitable,
-public, or similar gifts (minus annual exclusions allowed)"), and "Annual Exclusion" ($19,000 per donee,
-present interests only).
+Sources (pinned): f709--2024.pdf / f709--2025.pdf Schedule A Part 4 lines 1-11;
+i709--2024.pdf page 4 and i709--2025.pdf Line 4 (marital deduction: "all of the gifts to your U.S.
+citizen spouse ... for which the box in column (l) is checked", nonterminable interests, QTIP by
+listing and deducting), Line 5 ("the annual exclusions that were claimed for the gifts listed on
+line 4"), Line 7 ("total charitable, public, or similar gifts (minus annual exclusions allowed)"),
+and "Annual Exclusion" ($18,000 per donee for 2024; $19,000 for 2025; present interests only).
 Computed: 1 = total gifts; 2 = annual exclusions (per donee: lesser of present-interest gifts and
-$19,000); 3 = 1 - 2; 4 = marital gifts; 5 = exclusions attributable to line 4; 6 = 4 - 5; 7 = charitable
+that year's exclusion limit); 3 = 1 - 2; 4 = marital gifts; 5 = exclusions attributable to line 4; 6 = 4 - 5; 7 = charitable
 gifts less their exclusions; 8 = 6 + 7; 9 = 3 - 8; 10 = GST tax payable (must be 0); 11 = 9 + 10.
 
 Each donee's gifts must all be one kind ("other", "marital" or "charitable"): the exclusion is allocated
@@ -26,7 +26,7 @@ Not built: the line 12 annuity election, special QTIP column (m), the fractional
 """
 from decimal import Decimal
 
-from taxora.form709_annual_exclusion import excluded_by_donee
+from taxora.form709_annual_exclusion import annual_exclusion, excluded_by_donee
 from taxora.money import money
 from .diagnostics import refuse
 
@@ -35,9 +35,10 @@ KINDS = ("other", "marital", "charitable")
 MARITAL_TREATMENTS = ("nonterminable", "qtip", "life_estate_power")
 
 
-def schedule_a_part4_deductions(*, gifts, gst_tax_payable="0.00", reviewed):
+def schedule_a_part4_deductions(*, gifts, gst_tax_payable="0.00", reviewed, tax_year=2025):
     """gifts: dicts {donee, amount, interest 'present'|'future', kind, and for marital: spouse_us_citizen,
-    treatment}."""
+    treatment}. ``tax_year`` is 2024 or 2025."""
+    annual_exclusion(tax_year)
     if reviewed is not True:
         raise refuse('Form 709', 'n/a', "Form 709 Schedule A requires an explicitly reviewed input set.", "Form 709 Schedule A requires an explicitly reviewed input set.")
     if not gifts:
@@ -69,7 +70,7 @@ def schedule_a_part4_deductions(*, gifts, gst_tax_payable="0.00", reviewed):
                                  "life_estate_power; a terminable interest otherwise isn't deductible.", "Form 709 marital gift: state treatment nonterminable, qtip or "
                                  "life_estate_power; a terminable interest otherwise isn't deductible.")
         plain.append({"donee": donee, "amount": g.get("amount"), "interest": g.get("interest")})
-    donees = excluded_by_donee(plain)
+    donees = excluded_by_donee(plain, tax_year=tax_year)
     line1 = sum((d["total_gifts"] for d in donees.values()), ZERO)
     line2 = sum((d["excluded"] for d in donees.values()), ZERO)
     line3 = line1 - line2

@@ -110,6 +110,8 @@ from taxora.form1040_chain import chain
 
 
 class FromDataError(DiagnosticError):
+    default_form = 'Form 1040'
+    default_fix = 'Correct the schedule, line or input named in the message, then recalculate.'
     pass
 
 

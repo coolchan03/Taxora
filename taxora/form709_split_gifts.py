@@ -9,7 +9,7 @@ gift; if divorced or widowed after the gift, no remarriage during the rest of th
 not a citizen of the United States at the time of the gift; no general power of appointment given to the spouse; and
 the interest transferred to third parties must be ascertainable when a transfer goes partly to the spouse. The consent
 is effective for the whole calendar year, so every gift either spouse made to third parties while married is split.
-The annual exclusion ($19,000 for 2025, present interests only) is then applied per donee to the column (h) amounts of
+The annual exclusion ($18,000 for 2024, $19,000 for 2025, present interests only) is then applied per donee to the column (h) amounts of
 both spouses' gifts to that donee (two gifts of 30,000 by the spouses to one child: 15,000 + 15,000 = 30,000 on each
 return, less 19,000 = 11,000 taxable on each).
 Refused (ValueError): any eligibility fact not true; a gift to the spouse; a gift whose one-half isn't a whole cent;
@@ -30,9 +30,10 @@ FACTS = ("married_at_time_of_gift", "no_remarriage_if_divorced_or_widowed", "nei
          "no_general_power_of_appointment_to_spouse", "third_party_interest_ascertainable", "spouse_consents")
 
 
-def split_schedule_a_part4(*, gifts, eligibility, reviewed):
+def split_schedule_a_part4(*, gifts, eligibility, reviewed, tax_year=2025):
     """gifts: [{"by": "self"|"spouse", "donee": str, "amount": str, "interest": "present"|"future"}] covering every
-    gift to third parties either spouse made during the year. eligibility: dict of the FACTS booleans."""
+    gift to third parties either spouse made during the year. eligibility: dict of the FACTS booleans.
+    ``tax_year`` is 2024 or 2025."""
     if reviewed is not True:
         raise refuse('Form 709', 'n/a', "Form 709 split gifts require an explicitly reviewed input set.", "Form 709 split gifts require an explicitly reviewed input set.")
     for fact in FACTS:
@@ -55,6 +56,6 @@ def split_schedule_a_part4(*, gifts, eligibility, reviewed):
         column_g += amt
         halves.append({"donee": g["donee"], "amount": str(half.quantize(Decimal("0.01"))),
                        "interest": g.get("interest")})
-    result = schedule_a_part4(gifts=halves, reviewed=True)
+    result = schedule_a_part4(gifts=halves, reviewed=True, tax_year=tax_year)
     result["column_g_total"] = column_g
     return result

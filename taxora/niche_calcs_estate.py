@@ -367,7 +367,17 @@ def form709(entries, answers):
                                ("13", "foreign_credit", "0"),
                                ("18", "prepaid", "0")):
         kwargs[key] = _pick(entries, a, line, key, default)
-    result = build_form709(gifts=gifts, reviewed=True, tax_year=2025, **kwargs)
+    tax_year = a.get("tax_year", 2025)
+    if isinstance(tax_year, str) and tax_year.strip():
+        try:
+            tax_year = int(tax_year.strip())
+        except ValueError:
+            raise refuse(form, "Tax year", "Form 709 tax_year must be 2024 or 2025.",
+                         "Set tax_year to 2024 or 2025.") from None
+    if type(tax_year) is not int or tax_year not in (2024, 2025):
+        raise refuse(form, "Tax year", "Form 709 is built for tax years 2024 and 2025.",
+                     "Set tax_year to 2024 or 2025.")
+    result = build_form709(gifts=gifts, reviewed=True, tax_year=tax_year, **kwargs)
     # gift_tax keeps the exact product of the printed rate (for example
     # 345800.0000); the screen prints dollar lines to cents.
     part2 = {key: (value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -391,8 +401,18 @@ def form709na(entries, answers):
     if not gifts:
         raise refuse(form, "Schedule A", "At least one gift is required.",
                      "Enter the gifts subject to U.S. gift tax.")
+    tax_year = a.get("tax_year", 2025)
+    if isinstance(tax_year, str) and tax_year.strip():
+        try:
+            tax_year = int(tax_year.strip())
+        except ValueError:
+            raise refuse(form, "Tax year", "Form 709-NA tax_year must be 2024 or 2025.",
+                         "Set tax_year to 2024 or 2025.") from None
+    if type(tax_year) is not int or tax_year not in (2024, 2025):
+        raise refuse(form, "Tax year", "Form 709-NA is built for tax years 2024 and 2025.",
+                     "Set tax_year to 2024 or 2025.")
     return gift_tax_return(
-        gifts=gifts, reviewed=True,
+        gifts=gifts, reviewed=True, tax_year=tax_year,
         prior_taxable_gifts=_pick(entries, a, "2", "prior_taxable_gifts", "0"),
         other_credits=_pick(entries, a, "7", "other_credits", "0"),
         foreign_tax_credit=_pick(entries, a, "8", "foreign_tax_credit", "0"),

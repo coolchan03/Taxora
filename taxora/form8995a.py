@@ -33,6 +33,8 @@ TWENTY = Decimal("0.20")
 
 
 class Form8995AError(DiagnosticError):
+    default_form = 'Form 8995-A'
+    default_fix = 'Correct the filing status or trade or business input named in the message, then recalculate.'
     pass
 
 

@@ -54,6 +54,8 @@ DIV_BOX_MAP.update({code: ("1099-DIV", "box" + code) for code in
 
 class DataImportError(DiagnosticError):
     """Raised when a source file or document cannot be safely parsed."""
+    default_form = 'Client file import'
+    default_fix = 'Correct the imported document or client file field named in the message, then retry.'
 
 
 def _identifier(value, label):

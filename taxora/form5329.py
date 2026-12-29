@@ -21,6 +21,8 @@ ZERO = Decimal("0")
 
 
 class Form5329Error(DiagnosticError):
+    default_form = 'Form 5329'
+    default_fix = 'Correct the Form 5329 line amount as named in the message, then recalculate.'
     pass
 
 

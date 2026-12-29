@@ -86,7 +86,7 @@ class StateRegistryActivationTests(unittest.TestCase):
             self.assertTrue(tx["active"])
             self.assertFalse(tx["return_complete"])
             self.assertEqual(available_states(2025), PACKAGE_CODES)
-            self.assertEqual(available_states(2024), ())
+            self.assertEqual(available_states(2024), ("PA",))
             info = require_jurisdiction("LA", 2025)
             self.assertEqual(info["status"], "partial")
             with self.assertRaises(StateRegistryError):
@@ -129,7 +129,8 @@ class StateRegistryActivationTests(unittest.TestCase):
                 self.assertFalse(info["active"])
                 self.assertIn("activation_note", info)
             for code in STATE_CODES:
-                self.assertEqual(jurisdiction_status(code, 2024)["status"], "blocked_source")
+                expected_2024 = "partial" if code == "PA" else "blocked_source"
+                self.assertEqual(jurisdiction_status(code, 2024)["status"], expected_2024, code)
 
 
 if __name__ == "__main__":

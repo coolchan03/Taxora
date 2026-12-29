@@ -1,11 +1,12 @@
-"""Read-only 2024 federal niche/other-return coverage and refusal layer.
+"""2024 federal niche/other-return coverage and refusal layer.
 
-This module does not calculate a 2024 niche return. It reads the pinned 2024 IRS
-source manifest (``data/irs-2024-pdf-sha256.json``) and reports, for each return
-family, which official 2024 form/instruction PDFs are pinned and whether a 2024
-calculation engine exists. The existing niche engines are 2025-only. The 2024 core
-business engines (Forms 1120, 1120-S and 1120-H) are separate and are not counted
-here as niche engines.
+This module reads the pinned 2024 IRS source manifest (``data/irs-2024-pdf-sha256.json``)
+and reports, for each return family, which official 2024 form/instruction PDFs are
+pinned and whether a 2024 calculation engine exists. The family that has a 2024
+engine is gift tax: Form 709 and Form 709-NA through ``form709_return`` and
+``form709na`` with ``tax_year=2024``. Other niche engines remain 2025-only. The 2024
+core business engines (Forms 1120, 1120-S and 1120-H) are separate and are not
+counted here as niche engines.
 
 Statuses:
 - ``blocked_source``: no official 2024 form PDF is pinned for the family.
@@ -13,8 +14,10 @@ Statuses:
   form or instruction is missing and no 2024 engine exists.
 - ``source_pinned_no_engine``: the listed official 2024 forms and instructions are
   pinned, but no 2024 calculation engine exists.
+- ``source_pinned_engine_built``: the listed official 2024 forms and instructions are
+  pinned and a reviewed 2024 calculation engine exists for the family.
 
-Every family is not filing-ready and never reuses the 2025 engine for 2024.
+Every family is not filing-ready and never reuses the 2025 amounts for 2024.
 """
 from __future__ import annotations
 
@@ -77,8 +80,14 @@ FAMILIES = (
         "title": "Form 709 and 709-NA (gift tax)",
         "forms": ("709", "709na"),
         "instructions": ("709", "709na"),
-        "engine_modules": ("form709_return.py", "form709_tax.py"),
-        "notes": "Pinned 2024 forms and instructions; Form 709 return assembly refuses any year other than 2025.",
+        "engine_modules": ("form709_return.py", "form709_tax.py", "form709na.py"),
+        "engine_tax_years": (2024, 2025),
+        "notes": ("Pinned 2024 forms and instructions and a 2024 engine: Form 709 and 709-NA accept "
+                  "tax_year=2024 using i709--2024 / i709na--2024 (annual exclusion $18,000, noncitizen "
+                  "spouse $185,000, basic exclusion and GST exemption $13,610,000, basic credit $5,389,800). "
+                  "Review copy only. The same limits as 2025 stay refused: noncitizen spouse marital/QDOT "
+                  "rules, split gifts with GST, Schedule D ETIP and automatic allocation, Schedule B "
+                  "recalculation and DSUE application order, and 709-NA Schedules B-D item detail."),
     },
     {
         "key": "8804_8805",
@@ -150,7 +159,13 @@ def family_status(key: str) -> dict:
     pinned_instructions = [inst for inst, file in instruction_files.items() if file in pinned]
     missing_instructions = [inst for inst, file in instruction_files.items() if file not in pinned]
 
-    if not pinned_forms:
+    built_years = list(family.get("engine_tax_years", ()))
+    engine_built = YEAR in built_years and bool(pinned_forms) and not missing_forms and not missing_instructions
+    if engine_built:
+        status = "source_pinned_engine_built"
+        reason = (f"Official 2024 forms and instructions are pinned for {family['title']}, and a "
+                  "2024 calculation engine is built (tax_year=2024); review copy only and not filing-ready.")
+    elif not pinned_forms:
         status = "blocked_source"
         reason = (f"No official 2024 form PDF is pinned for {family['title']}"
                   + (f" (pinned instruction only: {', '.join(pinned_instructions)})" if pinned_instructions else "")
@@ -175,10 +190,10 @@ def family_status(key: str) -> dict:
         "title": family["title"],
         "status": status,
         "source_year": YEAR if pinned_forms else None,
-        "rules_tax_year": None,
+        "rules_tax_year": YEAR if engine_built else None,
         "source_pinned": bool(pinned_forms),
-        "engine_built": False,
-        "engine_tax_years": [],
+        "engine_built": engine_built,
+        "engine_tax_years": built_years if engine_built else [],
         "engine_modules": list(family["engine_modules"]),
         "forms": list(family["forms"]),
         "pinned_forms": pinned_forms,
@@ -210,9 +225,11 @@ def form_status(form: str) -> dict | None:
     return None if key is None else family_status(key)
 
 
-def require_family_2024(key: str) -> None:
-    """Always refuse a 2024 niche return request, naming the blocker and unblock steps."""
+def require_family_2024(key: str) -> dict:
+    """Refuse an unbuilt 2024 niche family with the blocker and unblock steps; return a built row."""
     info = family_status(key)
+    if info["engine_built"]:
+        return info
     steps = "; ".join(f"{index}) {step.rstrip('.')}" for index, step in enumerate(info["unblock"], 1))
     raise refuse("2024 niche returns", "Family",
                  f"{info['title']} tax year 2024 is {info['status']} ({info['reason']})",
@@ -225,5 +242,8 @@ def summary() -> dict:
     counts = {}
     for row in rows:
         counts[row["status"]] = counts.get(row["status"], 0) + 1
+    built = [row for row in rows if row["engine_built"]]
     return {"year": YEAR, "families": len(rows), "counts": counts,
-            "engine_built_families": 0, "filing_ready": False, "can_file": False, "can_efile": False}
+            "engine_built_families": len(built),
+            "engine_built_forms": [form for row in built for form in row["forms"]],
+            "filing_ready": False, "can_file": False, "can_efile": False}

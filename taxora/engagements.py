@@ -29,6 +29,8 @@ _PLACEHOLDER = re.compile(r"\{\{\s*([a-z][a-z0-9_]*)\s*\}\}")
 
 
 class EngagementError(DiagnosticError):
+    default_form = 'Engagement letter'
+    default_fix = 'Supply only the template values named in the message and retry.'
     pass
 
 

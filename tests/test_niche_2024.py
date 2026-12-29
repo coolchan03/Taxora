@@ -23,13 +23,20 @@ class Niche2024CoverageTests(unittest.TestCase):
             self.assertFalse(row["filing_ready"], row["family"])
             self.assertFalse(row["can_file"], row["family"])
             self.assertFalse(row["can_efile"], row["family"])
-            self.assertFalse(row["engine_built"], row["family"])
-            self.assertEqual(row["engine_tax_years"], [], row["family"])
-            self.assertIsNone(row["rules_tax_year"], row["family"])
-            self.assertIn(row["status"], ("blocked_source", "source_partial_no_engine", "source_pinned_no_engine"))
+            self.assertIn(row["status"], ("blocked_source", "source_partial_no_engine",
+                                           "source_pinned_no_engine", "source_pinned_engine_built"))
             self.assertTrue(row["unblock"], row["family"])
             self.assertIn("2024", row["reason"], row["family"])
             self.assertTrue(row["notes"], row["family"])
+            if row["family"] == "709":
+                self.assertTrue(row["engine_built"])
+                self.assertEqual(row["engine_tax_years"], [2024, 2025])
+                self.assertEqual(row["rules_tax_year"], 2024)
+                self.assertEqual(row["status"], "source_pinned_engine_built")
+            else:
+                self.assertFalse(row["engine_built"], row["family"])
+                self.assertEqual(row["engine_tax_years"], [], row["family"])
+                self.assertIsNone(row["rules_tax_year"], row["family"])
 
     def test_statuses_match_the_pinned_2024_manifest(self):
         manifest = json.loads((ROOT / "data" / "irs-2024-pdf-sha256.json").read_text(encoding="utf-8"))
@@ -40,7 +47,7 @@ class Niche2024CoverageTests(unittest.TestCase):
         self.assertIn("1040nr", rows["1040nr"]["pinned_instructions"])
         self.assertEqual(rows["1041"]["status"], "source_pinned_no_engine")
         self.assertEqual(rows["990"]["status"], "source_pinned_no_engine")
-        self.assertEqual(rows["709"]["status"], "source_pinned_no_engine")
+        self.assertEqual(rows["709"]["status"], "source_pinned_engine_built")
         self.assertEqual(rows["5471_8865"]["status"], "source_pinned_no_engine")
         self.assertEqual(rows["1120_variants"]["status"], "source_partial_no_engine")
         self.assertIn("1120sn", rows["1120_variants"]["missing_instructions"])
@@ -65,7 +72,10 @@ class Niche2024CoverageTests(unittest.TestCase):
         self.assertNotIn("1120h", rows["1120_variants"]["forms"])
         self.assertIn("core", rows["1120_variants"]["notes"].lower())
 
-    def test_require_family_2024_always_refuses_with_location_and_fix(self):
+    def test_require_family_2024_returns_built_709_and_refuses_unbuilt(self):
+        info = niche_2024.require_family_2024("709")
+        self.assertTrue(info["engine_built"])
+        self.assertEqual(info["engine_tax_years"], [2024, 2025])
         for key in ("1040nr", "706", "1120_variants"):
             with self.assertRaises(DiagnosticError) as caught:
                 niche_2024.require_family_2024(key)
@@ -89,18 +99,22 @@ class Niche2024CoverageTests(unittest.TestCase):
         self.assertEqual(info["year"], 2024)
         self.assertEqual(info["families"], len(niche_2024.FAMILIES))
         self.assertEqual(sum(info["counts"].values()), len(niche_2024.FAMILIES))
-        self.assertEqual(info["engine_built_families"], 0)
+        self.assertEqual(info["engine_built_families"], 1)
+        self.assertEqual(info["engine_built_forms"], ["709", "709na"])
         self.assertFalse(info["filing_ready"])
 
     def test_unknown_family_status_is_refused(self):
         with self.assertRaises(ValueError):
             niche_2024.family_status("not-a-family")
 
-    def test_2025_niche_modules_are_untouched(self):
-        # The 2025 Form 709 return still refuses another year; this status layer changes no module.
+    def test_709_accepts_2024_and_refuses_other_years(self):
+        # The 2024 engine is real, not a reuse of 2025: 2024 uses its own 709/709-NA inputs.
         from taxora.form709_return import build_form709
-        with self.assertRaises(ValueError):
-            build_form709(gifts=[], reviewed=True, tax_year=2024)
+        from taxora.form709na import gift_tax_return
+        with self.assertRaisesRegex(ValueError, "2024 and 2025"):
+            build_form709(gifts=[], reviewed=True, tax_year=2023)
+        with self.assertRaisesRegex(ValueError, "2024 and 2025"):
+            gift_tax_return(gifts=[], reviewed=True, tax_year=2026)
 
 
 if __name__ == "__main__":

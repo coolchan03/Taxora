@@ -52,7 +52,19 @@ DATA = {
     "schedule_c_extra": (),  # line 27b is reserved
     # f1040 2020 line 10b and its instructions.
     "charity_limit": _by_status(300, 300, 150, 300, 300),
-    "unemployment_exclusion": True,
+    # ARPA sec. 9042 (IRC sec. 85(c), "Special Rule for 2020") and the revised
+    # 2020 Form 1040 instructions, i1040gi--2020.pdf (Apr 13, 2021; pinned
+    # sha256 985cb0c1a16ae7fd19cb5e0b40a9730a4fe939f68428e92139ce19d3844b7538),
+    # "What's New" page 6, Schedule 1 line 7 note page 87 and the Unemployment
+    # Compensation Exclusion Worksheet page 88. Modified AGI for the $150,000
+    # test is determined without regard to section 85, so the worksheet's
+    # line 1 + line 2 + line 3 - line 5 leaves unemployment out.
+    "unemployment_exclusion": {
+        "each_spouse_max": D("10200.00"),
+        "agi_threshold": D("150000.00"),
+        "source": "i1040gi--2020.pdf (revised Apr 13, 2021) pages 6, 87-88; f1040s1--2020.pdf line 8; ARPA sec. 9042 (IRC 85(c))",
+        "source_sha256": "985cb0c1a16ae7fd19cb5e0b40a9730a4fe939f68428e92139ce19d3844b7538",
+    },
     "schedules": {
         1: _spec(["1", "2a", "3", "4", "5", "6", "7", "8", "10", "11", "12", "13", "14", "15", "16", "17",
                   "18a", "19", "20", "21"],

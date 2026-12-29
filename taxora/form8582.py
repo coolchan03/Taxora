@@ -19,6 +19,8 @@ from taxora.money import money
 
 
 class Form8582Error(DiagnosticError):
+    default_form = 'Form 8582'
+    default_fix = 'Correct the Form 8582 input named in the message, then recalculate.'
     pass
 
 

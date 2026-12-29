@@ -22,6 +22,8 @@ OFFICER_KEYS = {"name", "ssn", "percent_time", "percent_common", "percent_prefer
 
 
 class Form1125EError(DiagnosticError):
+    default_form = 'Form 1125-E'
+    default_fix = 'Correct the officer percentage or input named in the message, then recalculate.'
     pass
 
 

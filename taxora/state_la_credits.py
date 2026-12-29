@@ -48,6 +48,8 @@ _SCHEDULE_E_EXEMPT_CODES = {
 
 class LouisianaCreditInputError(DiagnosticError):
     """A required or supported Louisiana credit input is invalid."""
+    default_form = 'Louisiana IT-540'
+    default_fix = 'Enter the reviewed Louisiana IT-540 credit amount or evidence named in the message, then recalculate.'
 
 
 def _amount(label, value):

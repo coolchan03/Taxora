@@ -66,6 +66,8 @@ _OWNER_KEYS = {"owner_id", "ownership_pct"}
 
 class RolloverError(DiagnosticError):
     """Raised when prior-year data cannot be safely opened for the next year."""
+    default_form = 'Prior-year rollover'
+    default_fix = 'Supply plain-object prior-year rollover fields named in the message, then retry.'
 
 
 def _identifier(value, label):

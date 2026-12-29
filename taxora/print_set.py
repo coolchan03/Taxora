@@ -47,6 +47,8 @@ COPIES = ("government", "client", "preparer")
 
 
 class PrintSetError(DiagnosticError):
+    default_form = 'Print set'
+    default_fix = 'Use a supported tax year, primary form and pinned attachment named in the message, then print.'
     pass
 
 
