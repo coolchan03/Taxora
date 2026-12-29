@@ -1,9 +1,12 @@
 """Labeled text review copies for forms whose official PDF has no fillable fields.
 
-Forms 8985, 8986 and Schedule R (Form 990) are served as XFA or placeholder
-PDFs with no AcroForm widgets.  The official pages cannot be filled by field.
-These helpers make a plain letter-size review copy with the values the existing
-engines calculated.  Every page says it is not an official IRS form.
+Forms 8985 and 8986 are served as XFA PDFs with no AcroForm widgets, so the
+official pages cannot be filled by field.  These helpers make a plain
+letter-size review copy with the values the existing engines calculated.  Every
+page says it is not an official IRS form.  Schedule R (Form 990) is different:
+the served Rev. December 2024 f990sr.pdf is a fillable AcroForm PDF and has an
+official-field printer in taxora/form990sr_print.py; its review-copy helper is
+kept only for callers that still ask for the labeled text copy.
 """
 from __future__ import annotations
 

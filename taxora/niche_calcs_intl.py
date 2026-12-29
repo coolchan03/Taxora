@@ -808,8 +808,11 @@ def form1120fm3(entries, answers):
     and answers['part3'] are JSON objects of printed row numbers to {a,b,c,d,e}
     columns (see taxora.form1120f_m3).  answers['part1'] may also hold Part I
     lines.  Optional answers['form1120f_line29'] checks the printed line 28
-    column (e) tie.  Page 2-4 rows stay in the returned object because their
-    field map is positional (wN); only page 1 amount lines print back.
+    column (e) tie.  The result's lines mapping uses the printed line and column
+    keys of the checked field map: page 1 lines 4 through 9 and 11, Part II
+    rows and totals as line.column (lower-case a-e), and Part III rows and
+    totals as line.COLUMN (upper-case A-E).  Part I line 10 keeps screen key w6
+    because form_calcs reads that key as an entry line.
     """
     from taxora.form1120f_m3 import reconcile
 

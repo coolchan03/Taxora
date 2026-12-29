@@ -1268,7 +1268,7 @@ CALCS.update({
          Question("part3", "Part III detail rows JSON object (line -> {a,b,c,d,e})", "text"),
          Question("line10", "Line 10 (alternative to the screen field w6)", "money"),
          Question("form1120f_line29", "Form 1120-F page 5 line 29 (printed line 28 column (e) tie)", "money")),
-        page=1, scope="Figures Part I line 11, Part II lines 25-28 and Part III line 33 from screen lines 4-9, w6 and reviewed JSON rows. Page 1 mapped lines 4-9 write back; lines 10/11 (screen fields w6/w7) and pages 2-4 rows stay in the result."),
+        page=None, scope="Figures Part I line 11, Part II lines 25-28 and Part III line 33 from screen lines 4-9, w6 and reviewed JSON rows. Page 1 lines 4-9 and 11, Part II/III detail rows and totals write back to their mapped screen fields on pages 1-4; line 10 stays in the screen input field w6."),
     "1120sk2": Calc(_nck.ENTRY_LINES["1120sk2"], _nck.form1120sk2,
         (Question("part2", "Part II rows as JSON list", "text"),
          Question("part3", "Part III sections as JSON object", "text"),

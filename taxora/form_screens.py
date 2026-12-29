@@ -90,6 +90,7 @@ NICHE_TITLES = {
     "990sg": "Schedule G (Form 990)", "990sh": "Schedule H (Form 990)", "990si": "Schedule I (Form 990)",
     "990sj": "Schedule J (Form 990)", "990sk": "Schedule K (Form 990)", "990sl": "Schedule L (Form 990)",
     "990sm": "Schedule M (Form 990)", "990sn": "Schedule N (Form 990)", "990so": "Schedule O (Form 990)",
+    "990sr": "Schedule R (Form 990)",
     "990ezb": "Schedule B (Form 990)", "990ez": "Form 990-EZ", "990pf": "Form 990-PF",
     "990t": "Form 990-T", "990tsa": "Schedule A (Form 990-T)", "8868": "Form 8868", "8282": "Form 8282", "1040nr": "Form 1040-NR",
     "1040nra": "Schedule A (Form 1040-NR)", "1040nro": "Schedule OI (Form 1040-NR)", "1040nrp": "Schedule P (Form 1040-NR)",
@@ -133,6 +134,8 @@ def is_check_line(form, line):
         return True
     if form == "8949":
         return line.startswith("box.")
+    if form == "990sr":
+        return line.endswith((".yes", ".no"))
     if form == "1065sk1":
         return line in {"final", "amended", "16", "22", "23", "I2", "K2", "K3"} or last[-1] in {
             "ptp", "general", "limited", "domestic", "foreign", "de", "sale", "exchange", "yes", "no"}
@@ -149,6 +152,10 @@ def is_text_line(form, line):
         return True
     if form == "1065sk1" and line.startswith("J."):
         return True
+    if form == "990sr":
+        money = (("I.", (".d", ".e")), ("III.", (".f", ".g")), ("IV.", (".f", ".g")),
+                 ("V.2.", (".c",)), ("VI.", (".f", ".g")))
+        return not any(line.startswith(prefix) and line.endswith(suffixes) for prefix, suffixes in money)
     return form == "8949" and line.startswith("r") and line.rsplit(".", 1)[-1] in ("a", "b", "c", "f")
 
 
@@ -287,6 +294,10 @@ def resolve_target(form_label, line):
     candidate = re.sub(r"^line\s+", "", raw, flags=re.IGNORECASE)
     if key == HOA_FORM and candidate.lower() in HOA_LINE_WIDGETS:
         return key, hoa_field_name(candidate)
+    for section in sections:
+        for field in section.fields:
+            if field.line.strip() == candidate:
+                return key, field.name
     for section in sections:
         for field in section.fields:
             if field.line.strip().lower() == candidate.lower():

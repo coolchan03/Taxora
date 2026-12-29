@@ -59,8 +59,8 @@ class DisposedSection179(unittest.TestCase):
             calculate_asset(section_179_disposed(prior_depreciation="4000.00"))
 
 
-class ListedPropertyDisposalGuidance(unittest.TestCase):
-    def test_listed_property_disposal_names_the_unpinned_publication(self):
+class ListedPropertyDisposal(unittest.TestCase):
+    def test_listed_property_disposal_uses_the_pinned_publication(self):
         row = {
             "description": "Sedan",
             "placed_in_service": "2023-02-15",
@@ -68,18 +68,20 @@ class ListedPropertyDisposalGuidance(unittest.TestCase):
             "business_use_percent": 100,
             "recovery_years": 5,
             "convention": "HY",
-            "prior_depreciation": "5200.00",
+            "prior_depreciation": "16000.00",
             "disposed": "2025-05-15",
-            "proceeds": "20000.00",
+            "proceeds": "25000.00",
             "recapture_section": "1245",
             "reviewed": True,
-            "listed_property": {"passenger_automobile": True, "qualified_business_pct": "100"},
+            "listed_property": {"passenger_automobile": True, "qualified_business_pct": "100",
+                               "method": "MACRS"},
         }
-        with self.assertRaisesRegex(ValueError, "listed-property disposal") as caught:
-            calculate_asset(row)
-        text = str(caught.exception)
-        self.assertIn("Publication 463", text)
-        self.assertIn("Form 4562 Part V and Form 4797 Part III", text)
+        made = calculate_asset(row)
+        self.assertEqual(made["current_macrs"], "3840.00")
+        self.assertEqual(made["listed_property"]["status"], "disposed")
+        self.assertIn("Publication 463", made["listed_property"]["source"])
+        self.assertEqual(made["disposition"]["depreciation_allowed"], "19840.00")
+        self.assertEqual(made["disposition"]["form_4797_line_13"], "4840.00")
 
 
 class StateSchedulesStillOpen(unittest.TestCase):

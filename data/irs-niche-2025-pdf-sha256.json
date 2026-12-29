@@ -1,5 +1,5 @@
 {
- "note": "Official IRS niche-form PDFs pinned 2026-12-22 for tax year 2025. PDFs are not committed; fetch with scripts/fetch_pinned_references.py. \"revision\" is the revision printed on page 1; files with no printed revision are the 2025 annual files.",
+ "note": "Official IRS niche-form PDFs pinned 2026-12-22 for tax year 2025. PDFs are not committed; fetch with scripts/fetch_pinned_references.py. \"revision\" is the revision printed on page 1; files with no printed revision are the 2025 annual files. Updated 2026-12-29: i8986.pdf pin moved to the served Rev. December 2026 instructions, which state they are for use with the December 2024 Form 8986 (f8986.pdf hash unchanged).",
  "archive": "federal/irs/2025",
  "files": [
   {
@@ -306,9 +306,9 @@
   {
    "file": "i8986.pdf",
    "url": "https://www.irs.gov/pub/irs-pdf/i8986.pdf",
-   "revision": "Rev. December 2024",
-   "bytes": 206791,
-   "sha256": "ca5476f696ee5ac62761997bf69c3d1db9857a90cc0c5146705090052ca90429"
+   "revision": "Rev. December 2026 (use with the December 2024 Form 8986)",
+   "bytes": 224388,
+   "sha256": "89f361c1944e8b8dcceff2f84fe778eb0a8e22f5b2c5ecd87ff9781fbb772f52"
   },
   {
    "file": "i990sb.pdf",

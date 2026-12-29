@@ -2,10 +2,11 @@
 import json
 import unittest
 from decimal import Decimal as D
+from pathlib import Path
 
 from niche_pins import assert_pinned
 from taxora import form1120f_m3 as m3
-from taxora import niche_calcs_intl as nc
+from taxora import form_screens, niche_calcs_intl as nc
 from taxora.print_from_calc import entry_values
 
 
@@ -135,7 +136,51 @@ class ReconcileTests(unittest.TestCase):
         self.assertEqual(values["1120fm3:p1:4"], "92000.00")
         self.assertEqual(values["1120fm3:p1:5b"], "-2000.00")
         self.assertEqual(values["1120fm3:p1:9"], "5000.00")
-        self.assertIn("line11", unmapped)
+        self.assertEqual(values["1120fm3:p1:11"], "95000.00")
+        self.assertNotIn("line11", unmapped)
+        # Line 10 keeps screen key w6 because form_calcs reads w6 as an entry line.
+        self.assertIn("1120fm3:p1:w6", {f.name for s in form_screens.sections_for("1120fm3") for f in s.fields})
+        self.assertNotIn("1120fm3:p1:10", values)
+
+    def test_part2_and_part3_rows_and_totals_write_back_to_the_screen(self):
+        result = m3.reconcile(part1=PART1, part2=PART2, part3=PART3,
+                              form1120f_line29="96000", reviewed=True)
+        page2, _ = entry_values("1120fm3", result, page=2)
+        self.assertEqual([page2[f"1120fm3:p2:1.{c}"] for c in "abcde"],
+                         ["100000.00", "0.00", "0.00", "-10000.00", "90000.00"])
+        self.assertNotIn("1120fm3:p2:24.a", page2)   # line 24 is printed on page 3
+        page3, _ = entry_values("1120fm3", result, page=3)
+        self.assertEqual([page3[f"1120fm3:p3:24.{c}"] for c in "abcde"],
+                         ["4000.00", "500.00", "0.00", "-500.00", "4000.00"])
+        self.assertEqual([page3[f"1120fm3:p3:25.{c}"] for c in "abcde"],
+                         ["104000.00", "500.00", "0.00", "-10500.00", "94000.00"])
+        self.assertEqual([page3[f"1120fm3:p3:27.{c}"] for c in "abcde"],
+                         ["2000.00", "0.00", "0.00", "0.00", "2000.00"])
+        self.assertEqual(page3["1120fm3:p3:28.a"], "95000.00")
+        self.assertEqual(page3["1120fm3:p3:28.e"], "96000.00")
+        # Part III row 1 is printed on page 3 and uses upper-case column suffixes.
+        self.assertEqual([page3[f"1120fm3:p3:1.{c}"] for c in "ABCDE"],
+                         ["10000.00", "0.00", "10000.00", "0.00", "0.00"])
+        page4, _ = entry_values("1120fm3", result, page=4)
+        self.assertEqual([page4[f"1120fm3:p4:27.{c}"] for c in "ABCDE"],
+                         ["1000.00", "0.00", "1000.00", "0.00", "0.00"])
+        self.assertEqual([page4[f"1120fm3:p4:33.{c}"] for c in "ABCDE"],
+                         ["11000.00", "0.00", "11000.00", "0.00", "0.00"])
+        self.assertNotIn("1120fm3:p4:1.A", page4)    # Part III row 1 is on page 3
+        # The same printed line number in Part II and Part III stays distinct.
+        self.assertNotIn("1120fm3:p3:1.a", page3)
+        self.assertNotIn("1120fm3:p3:1.A", page2)
+        # Screen and print round trip use the same checked widgets.
+        self.assertEqual(form_screens.print_values("1120fm3", {"1120fm3:p2:1.a": "100000.00"}),
+                         {(2, "1.a"): "100000.00"})
+        mapped = json.loads(Path("data/pdf_field_maps/1120fm3-2025.json").read_text())["mapped"]
+        for page, key, widget in (
+                (2, "p2:8.d", "Ln8_Row[0].R1[0]"), (2, "p2:8.e", "Ln8_Row[0].R2[0]"),
+                (3, "p3:4.E", "Ln4_Row[0].R12[0]"), (4, "p4:26c.B", "Ln26c_Row[0].f4_73[0]"),
+                (1, "p1:11", "f1_18[0]")):
+            self.assertIn(widget, mapped[key], (page, key))
+        for key in ("p2:1.a", "p2:21b.e", "p3:21c.a", "p3:28.e", "p3:1.A", "p3:12.E", "p4:13.A", "p4:33.E"):
+            self.assertIn(key, mapped)
 
     def test_line11_mismatch_refuses(self):
         with self.assertRaisesRegex(ValueError, "does not equal Part I line 11"):

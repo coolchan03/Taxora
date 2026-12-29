@@ -35,18 +35,34 @@ recovery years) is computed with `taxora.form4562_listed_property.section_a` and
 `section_a_later`.  The asset gets an optional reviewed `listed_property` mapping with the
 facts those modules need.  Listed-property annual limits are built for 2025 only; the 2026
 provisional path refuses listed-property facts because the module's limits are keyed to the
-placed-in-service year.  Listed-property disposals stay refused here.  The 2025 Instructions for Form 4797 Part IV
-send listed-property recapture on a business-use drop to column (b) and refer to Publication
-463 for the disposition-year and recapture rules.  Publication 463 is not pinned in the
-local reference set, so no disposition-year listed-property limit or recapture amount is
-figured here; complete Form 4562 Part V and Form 4797 Part III by hand.  A later-year listed
-property whose reviewed prior method is MACRS and whose qualified business use fell to 50%
-or less (and that is not disposed of) triggers section 280F(b)(2) recapture (Publication 946
-chapter 5; 2025 Instructions for Form 4797 Part IV column (b)): the reviewed
+placed-in-service year.  A later-year listed property whose reviewed prior method is MACRS and whose qualified business
+use fell to 50% or less triggers section 280F(b)(2) recapture (Publication 946 (2025)
+chapter 5 pages 56-57; 2025 Instructions for Form 4797 Part IV column (b)): the reviewed
 `ads_recovery_years` gives the ADS straight-line depreciation that would have been allowable
 before this year, the excess is reported in `listed_property_recapture` and
 `form_4797_part_iv` (lines 33-35), and the current-year deduction is recomputed under ADS.
 The recapture is other income, not Form 4797 line 6 or line 13.
+
+Listed-property disposals in 2025 are now figured from the pinned official sources:
+Publication 463 (2025) pages 34-35 (`Disposition of a Car`; `Car Used 50% or Less for
+Business` on pages 30-32), Publication 946 (2025) chapter 4 page 39 and chapter 5 pages
+56-57, the 2025 Instructions for Form 4562 Part V columns (h) and Tables 1-4, and the 2025
+Instructions for Form 4797 Part III line 22 and Part IV column (b).  A reviewed disposal
+needs `listed_property['method']` (MACRS or ADS), the same business/investment use
+percentage as the placed-in-service year (a changed-year percentage is refused), property
+placed in service in 2004-2024, and the usual disposal facts (`disposed`, `proceeds`,
+`recapture_section` 1245, `reviewed: true`, `prior_depreciation` including any section 179
+deduction and special allowance).  The year-of-disposition deduction is the full-year
+column (h) amount multiplied by 0.5 (half-year) or 0.125, 0.375, 0.625 or 0.875 for a
+first, second, third or fourth quarter disposition, then capped by the passenger automobile
+limit for that placed-in-service year (the limit reduces, and does not increase, the
+prorated amount) and by the remaining basis.  For MACRS property whose qualified business
+use is 50% or less in the disposal year, prior excess depreciation is recaptured in Part IV
+column (b) and the current-year deduction is the ADS straight-line amount; otherwise the
+reviewed method's current-year amount is used.  Form 4797 Part III line 22 is the
+accumulated depreciation less any Part IV excess-depreciation recapture, so the basis
+increase from that recapture is not counted twice.  `prior_section_179` is refused for
+listed property: include section 179 in `prior_depreciation`, where Part III recaptures it.
 
 ADS: give a personal-property asset `method: "ADS"` and a reviewed `ads_recovery_years`
 from Publication 946 Tables A-8 to A-12 (for example 5 or 12).  The ledger uses the
@@ -105,6 +121,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from taxora import macrs, provisional_2026, section179
 from taxora.diagnostics import refuse
 from taxora.form4562_listed_property import section_a as listed_section_a
+from taxora.form4562_listed_property import passenger_limit as listed_passenger_limit
 from taxora.form4562_listed_property import section_a_later as listed_section_a_later
 from taxora.form4797_part3 import DETAIL as PART3_DETAIL
 from taxora.form4797_part3 import calculate as part3_calculate
@@ -118,8 +135,9 @@ CLASSES = (3, 5, 7, 10, 15, 20)
 CENT = Decimal("0.01")
 SOURCE = ("2025 Form 4562 instructions (Part I lines 1-13; Part III column (g) Step 3; Part V listed property); "
           "2025 Form 4797 instructions (Part IV section 179 and section 280F(b)(2) recapture); taxora.section179; "
-          "taxora.form4562_listed_property; taxora.macrs (Pub. 946 Tables A-1 to A-5); Publication 946 (2025) "
-          "chapter 2 section 179 recapture, chapter 5 recapture of excess depreciation, straight-line ADS method "
+          "taxora.form4562_listed_property; taxora.macrs (Pub. 946 Tables A-1 to A-5); Publication 463 (2025) "
+          "pages 30-35 (listed property business-use test, recapture and disposition of a car); Publication 946 (2025) "
+          "chapter 2 section 179 recapture, chapter 4 page 39 disposition convention, chapter 5 recapture of excess depreciation, straight-line ADS method "
           "(Tables A-8 to A-12), mid-month real property (Tables A-6, A-7a, A-13 and A-13a), and Publication 544 "
           "(2025) property used partly for business or rental")
 PROPERTY_KINDS = ("personal", "residential_rental", "nonresidential_real")
@@ -337,6 +355,126 @@ def _listed_facts(value, *, first_year):
                              "ads_recovery_years must be a whole ADS recovery period from Publication 946 Tables A-8 to A-12.",
                              "Set ads_recovery_years to a whole ADS recovery period such as 5 or 12.")
     return facts
+
+
+def _listed_disposal_2025(*, tax_year, placed_year, placed, disposed, description, cost, percent, business_cost,
+                          dep_basis, prior, facts, convention, years, q_pct):
+    """Form 4562 Part V column (h) and Form 4797 line 22 for a 2025 listed-property disposal.
+
+    Sources: Publication 463 (2025) pages 34-35 (disposition year deduction: divide the full-year
+    amount by 2 for half-year, or multiply by 12.5%, 37.5%, 62.5% or 87.5% for a first through
+    fourth quarter disposition; the passenger automobile limit reduces but does not increase the
+    computed amount); Publication 946 (2025) page 39 (disposition convention) and pages 56-57
+    (50% qualified-business-use test and excess depreciation recapture using ADS straight line);
+    2025 Instructions for Form 4562 Part V column (h) and Tables 1-4; 2025 Instructions for Form
+    4797 Part III line 22 and Part IV column (b) lines 33-35.
+    """
+    if not 2004 <= placed_year < tax_year:
+        raise refuse("Form 4562", "Part V column (b)",
+                     f"A listed-property disposal is built for property placed in service from 2004 through {tax_year - 1}.",
+                     "Figure an older listed-property disposal by hand from Publication 463 and Form 4562.")
+    method = facts.get("method")
+    if method not in ("MACRS", "ADS"):
+        raise refuse("Form 4562", "Part V column (g)",
+                     "A listed-property disposal needs the reviewed prior method: MACRS or ADS.",
+                     "Set listed_property method to MACRS (more than 50% qualified business use in the placed-in-service year) or ADS (50% or less).")
+    try:
+        original = Decimal(facts.get("original_business_pct", str(percent)))
+    except Exception:
+        raise refuse("Form 4562", "Part V column (c)",
+                     "Original business/investment use percent must be a number.",
+                     "Enter it as reviewed text such as 80.") from None
+    if original != Decimal(percent):
+        raise refuse("Form 4562", "Part V column (c)",
+                     "The business/investment use percentage changed since the year placed in service.",
+                     "Figure the changed-use listed-property disposal by hand (Publication 946).")
+    if q_pct > Decimal(percent):
+        raise refuse("Form 4562", "Part V column (c)",
+                     "Qualified business use cannot be more than business/investment use.",
+                     "Correct the percentages so qualified business use is at most 100% and no more than business/investment use.")
+    if type(years) is not int or not 1 <= years <= 50:
+        raise refuse("Form 4562", "Part V column (f)",
+                     "Give a whole recovery period.",
+                     "Use the recovery period that applied in the placed-in-service year.")
+    if convention not in _DISPOSAL_FRACTION:
+        raise refuse("Form 4562", "Part V column (g)",
+                     "Convention must be half_year or mid_quarter_q1-q4 for listed property.",
+                     "Use the line 19 convention that applied when the property was placed in service.")
+    recovery_index = tax_year - placed_year + 1
+    # Publication 463 (2025) page 35 and Publication 946 (2025) page 39: half-year uses 0.5;
+    # mid-quarter uses the quarter of the disposition date (12.5%, 37.5%, 62.5%, 87.5%).
+    if convention == "half_year":
+        fraction = _DISPOSAL_FRACTION["half_year"]
+    else:
+        fraction = _DISPOSAL_FRACTION[f"mid_quarter_q{(disposed.month - 1) // 3 + 1}"]
+    listed_recapture = None
+    listed_recapture_amount = Decimal("0.00")
+    if method == "MACRS" and q_pct <= 50:
+        if facts.get("ads_recovery_years") is None:
+            raise refuse("Form 4562", "Part V column (f)",
+                         "Listed property whose qualified business use fell to 50% or less needs the reviewed ADS recovery period to figure the recapture and current ADS deduction.",
+                         "Set ads_recovery_years to the ADS period from Publication 946 Tables A-8 to A-12.")
+        ads_period = Decimal(facts["ads_recovery_years"])
+        ads_schedule = _ads_personal_schedule(business_cost, ads_period, convention)
+        ads_prior = sum(ads_schedule[:max(0, recovery_index - 1)], Decimal("0.00"))
+        excess = max(prior - ads_prior, Decimal("0.00"))
+        if excess > 0:
+            listed_recapture_amount = excess
+            listed_recapture = {
+                "column": "section_280f_b_2", "prior_allowed": _fmt(prior),
+                "recomputed_ads": _fmt(ads_prior), "excess_depreciation": _fmt(excess),
+                "line_33": _fmt(prior), "line_34": _fmt(ads_prior), "line_35": _fmt(excess),
+            }
+        dep_basis = business_cost
+        full = ads_schedule[recovery_index - 1] if 1 <= recovery_index <= len(ads_schedule) else Decimal("0.00")
+        method_label, row_method = "ADS", "S/L"
+        row_period, row_prior = facts["ads_recovery_years"], ads_prior
+        remaining = business_cost - ads_prior
+    elif method == "MACRS":
+        try:
+            table = macrs.rates(years, convention)
+        except macrs.MacrsError:
+            raise refuse("Form 4562", "Part V column (f)", "Unsupported recovery period.",
+                         "Use 3, 5, 7, 10, 15 or 20 years.") from None
+        rate = table[recovery_index - 1] if recovery_index <= len(table) else Decimal("0")
+        full = (dep_basis * rate).quantize(CENT, rounding=ROUND_HALF_UP)
+        method_label = "GDS"
+        row_method = "200 DB" if years <= 10 else "150 DB"
+        row_period, row_prior = years, prior
+        remaining = business_cost - prior
+    else:
+        ads_schedule = _ads_personal_schedule(dep_basis, Decimal(years), convention)
+        full = ads_schedule[recovery_index - 1] if 1 <= recovery_index <= len(ads_schedule) else Decimal("0.00")
+        method_label, row_method = "ADS", "S/L"
+        row_period, row_prior = years, prior
+        remaining = business_cost - prior
+    current = (full * fraction).quantize(CENT, rounding=ROUND_HALF_UP)
+    cap_applied = None
+    if facts["passenger_automobile"]:
+        cap = (listed_passenger_limit(tax_year, placed_year, bool(facts.get("truck_or_van", False)))
+               * Decimal(percent) / Decimal(100)).quantize(CENT, rounding=ROUND_HALF_UP)
+        cap_applied = _fmt(cap)
+        # Publication 463 page 35: the limit reduces, and does not increase, the computed amount.
+        current = min(current, cap)
+    current = min(current, max(Decimal("0.00"), remaining))
+    row = {"a": description, "b": placed.isoformat(), "c": f"{percent:.2f}%", "d": _fmt(cost),
+           "e": _fmt(dep_basis), "f": f"{row_period} yrs",
+           "g": f"{row_method}-{'HY' if convention == 'half_year' else 'MQ'}", "h": _fmt(current)}
+    if q_pct > 50:
+        row["i"] = "0.00"
+    listed_info = {
+        "status": "disposed", "row": row, "line25": "0.00", "line28": _fmt(current), "line29": "0.00",
+        "source": ("Instructions for Form 4562 (2025) Part V and Tables 1-4; Publication 463 (2025) pages 34-35; "
+                   "Publication 946 (2025) pages 39 and 56-57; Instructions for Form 4797 (2025) Part III line 22 and Part IV column (b)"),
+        "disposal": {
+            "recovery_year": recovery_index, "full_year_depreciation": _fmt(full),
+            "disposal_fraction": str(fraction), "passenger_limit": cap_applied,
+            "prior_allowed_for_column_h": _fmt(row_prior),
+        },
+    }
+    if listed_recapture is not None:
+        listed_info["recapture"] = listed_recapture
+    return dep_basis, current, method_label, listed_info, listed_recapture, listed_recapture_amount
 
 
 def section_179_part_i(*, line6_elected, listed_property_line29="0.00", total_cost, business_income,
@@ -730,112 +868,129 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
     section_179_recapture = None
     section_179_recapture_amount = Decimal("0.00")
     if raw.get("listed_property") is not None:
-        if disposed is not None:
-            raise refuse("Form 4797", "Part III",
-                         "A listed-property disposal is not figured in this ledger: the 2025 Instructions for Form 4797 point to Publication 463 for the disposition-year and recapture rules, and that publication is not pinned here.",
-                         "Complete the listed-property disposal on Form 4562 Part V and Form 4797 Part III by hand.")
         if tax_year == 2026:
             raise refuse("Form 4562", "Part V",
                          "Listed-property annual limits are not wired into the provisional 2026 path.",
                          "Use tax_year 2025, or compute listed property when the final 2026 Form 4562 posts.")
-        if placed_year > tax_year:
-            raise refuse("Form 4562", "Part V",
-                         "Listed-property facts are only for property placed in service by the tax year.",
-                         "Remove the listed-property facts or correct the placed-in-service date.")
-        first_year = placed_year == tax_year
-        facts = _listed_facts(raw["listed_property"], first_year=first_year)
-        if first_year:
-            row = {
-                "description": description, "placed_in_service": placed.isoformat(),
-                "business_investment_pct": str(percent),
-                "qualified_business_pct": facts["qualified_business_pct"],
-                "cost": _fmt(cost), "passenger_automobile": facts["passenger_automobile"],
-                "recovery_years": years, "convention": convention,
-                "section_179": _fmt(section_179),
-                "special_allowance": facts.get("special_allowance_facts"),
-            }
-            res = listed_section_a([row], tax_year=tax_year)
-            mod_row = (res["line26"] or res["line27"])[0]
-            if Decimal(res["line25"]) != special:
-                raise refuse("Form 4562", "Part V line 25",
-                             "The special allowance does not match the reviewed Section A facts.",
-                             "Match special_allowance to the allowance figured from special_allowance_facts.")
-            if Decimal(mod_row.get("i", "0.00")) != section_179:
-                raise refuse("Form 4562", "Part V line 29",
-                             "The listed section 179 cost does not match the Section A row.",
-                             "Use a listed-property section 179 amount that line 26 allows.")
-            basis = Decimal(mod_row["e"])
-            current = Decimal(mod_row["h"])
-            special = Decimal(res["line25"])
-            section_179 = Decimal(mod_row.get("i", "0.00"))
-            method_label = "ADS" if str(mod_row["g"]).startswith("S/L") else "GDS"
-            listed_info = {"status": "first_year", "row": mod_row, "line25": res["line25"],
-                           "line28": res["line28"], "line29": res["line29"], "source": res["source"]}
-        else:
-            if section_179 or special:
-                raise refuse("Form 4562", "Part V Section A",
-                             "Section 179 and the special allowance are entered for the year placed in service.",
-                             "Remove them for a later year, or enter the reviewed column (e) basis through listed_property.")
+        if disposed is not None:
+            if prior_179:
+                raise refuse("Form 4797", "Part III",
+                             "For listed property, include any section 179 deduction in prior_depreciation; do not use prior_section_179.",
+                             "Remove prior_section_179 and include the section 179 deduction in prior_depreciation.")
+            facts = _listed_facts(raw["listed_property"], first_year=False)
             try:
                 q_pct = Decimal(facts["qualified_business_pct"])
             except Exception:
                 raise refuse("Form 4562", "Part V qualified business use",
                              "Qualified business use percent must be a number.",
                              "Enter it as reviewed text such as 80.") from None
-            prior_method = facts.get("method")
-            prior_for_row = prior
-            recapture_basis = None
-            listed_years = years
-            if prior_method == "MACRS" and q_pct <= 50:
-                if not prior_given:
-                    raise refuse("Form 4797", "Part IV line 33",
-                                 "Enter the depreciation allowed in prior years to figure the section 280F(b)(2) recapture.",
-                                 "Enter prior_depreciation for the years before this tax year.")
-                if facts.get("ads_recovery_years") is None:
-                    raise refuse("Form 4562", "Part V column (f)",
-                                 "Listed property whose qualified business use fell to 50% or less needs the reviewed ADS recovery period to figure the recapture and current ADS deduction.",
-                                 "Set ads_recovery_years to the ADS period from Publication 946 Tables A-8 to A-12.")
-                listed_years = facts["ads_recovery_years"]
-                ads_schedule = _ads_personal_schedule(business_cost, Decimal(listed_years), convention)
-                recovery_index = tax_year - placed_year + 1
-                ads_prior = sum(ads_schedule[:max(0, recovery_index - 1)], Decimal("0.00"))
-                excess = max(prior - ads_prior, Decimal("0.00"))
-                if excess > 0:
-                    listed_recapture_amount = excess
-                    listed_recapture = {
-                        "column": "section_280f_b_2", "prior_allowed": _fmt(prior),
-                        "recomputed_ads": _fmt(ads_prior), "excess_depreciation": _fmt(excess),
-                        "line_33": _fmt(prior), "line_34": _fmt(ads_prior), "line_35": _fmt(excess),
-                    }
-                    prior_for_row = ads_prior
-                later_method = "ADS"
-                recapture_basis = business_cost
-            else:
-                later_method = prior_method or ("MACRS" if q_pct > 50 else "ADS")
             dep_basis = basis
             if facts.get("depreciable_basis") not in (None, ""):
                 dep_basis = _amount(facts["depreciable_basis"], "Part V column (e)", "Depreciable basis")
-            if recapture_basis is not None:
-                dep_basis = recapture_basis
-            row = {
-                "description": description, "placed_in_service": placed.isoformat(),
-                "business_investment_pct": str(percent),
-                "original_business_pct": facts.get("original_business_pct", str(percent)),
-                "qualified_business_pct": facts["qualified_business_pct"],
-                "cost": _fmt(cost), "depreciable_basis": _fmt(dep_basis),
-                "prior_allowed": _fmt(prior_for_row), "passenger_automobile": facts["passenger_automobile"],
-                "truck_or_van": bool(facts.get("truck_or_van", False)),
-                "recovery_years": listed_years, "convention": convention, "method": later_method,
-            }
-            res = listed_section_a_later([row], tax_year=tax_year)
-            mod_row = (res["line26"] or res["line27"])[0]
-            basis = Decimal(mod_row["e"])
-            current = Decimal(mod_row["h"])
-            method_label = "ADS" if str(mod_row["g"]).startswith("S/L") else "GDS"
-            listed_info = {"status": "later_year", "row": mod_row, "line25": res["line25"],
-                           "line28": res["line28"], "line29": res["line29"], "source": res["source"]}
-            if listed_recapture is not None:
-                listed_info["recapture"] = listed_recapture
+            basis, current, method_label, listed_info, listed_recapture, listed_recapture_amount = _listed_disposal_2025(
+                tax_year=tax_year, placed_year=placed_year, placed=placed, disposed=disposed,
+                description=description, cost=cost,
+                percent=percent, business_cost=business_cost, dep_basis=dep_basis, prior=prior, facts=facts,
+                convention=convention, years=years, q_pct=q_pct)
+        else:
+            if placed_year > tax_year:
+                raise refuse("Form 4562", "Part V",
+                             "Listed-property facts are only for property placed in service by the tax year.",
+                             "Remove the listed-property facts or correct the placed-in-service date.")
+            first_year = placed_year == tax_year
+            facts = _listed_facts(raw["listed_property"], first_year=first_year)
+            if first_year:
+                row = {
+                    "description": description, "placed_in_service": placed.isoformat(),
+                    "business_investment_pct": str(percent),
+                    "qualified_business_pct": facts["qualified_business_pct"],
+                    "cost": _fmt(cost), "passenger_automobile": facts["passenger_automobile"],
+                    "recovery_years": years, "convention": convention,
+                    "section_179": _fmt(section_179),
+                    "special_allowance": facts.get("special_allowance_facts"),
+                }
+                res = listed_section_a([row], tax_year=tax_year)
+                mod_row = (res["line26"] or res["line27"])[0]
+                if Decimal(res["line25"]) != special:
+                    raise refuse("Form 4562", "Part V line 25",
+                                 "The special allowance does not match the reviewed Section A facts.",
+                                 "Match special_allowance to the allowance figured from special_allowance_facts.")
+                if Decimal(mod_row.get("i", "0.00")) != section_179:
+                    raise refuse("Form 4562", "Part V line 29",
+                                 "The listed section 179 cost does not match the Section A row.",
+                                 "Use a listed-property section 179 amount that line 26 allows.")
+                basis = Decimal(mod_row["e"])
+                current = Decimal(mod_row["h"])
+                special = Decimal(res["line25"])
+                section_179 = Decimal(mod_row.get("i", "0.00"))
+                method_label = "ADS" if str(mod_row["g"]).startswith("S/L") else "GDS"
+                listed_info = {"status": "first_year", "row": mod_row, "line25": res["line25"],
+                               "line28": res["line28"], "line29": res["line29"], "source": res["source"]}
+            else:
+                if section_179 or special:
+                    raise refuse("Form 4562", "Part V Section A",
+                                 "Section 179 and the special allowance are entered for the year placed in service.",
+                                 "Remove them for a later year, or enter the reviewed column (e) basis through listed_property.")
+                try:
+                    q_pct = Decimal(facts["qualified_business_pct"])
+                except Exception:
+                    raise refuse("Form 4562", "Part V qualified business use",
+                                 "Qualified business use percent must be a number.",
+                                 "Enter it as reviewed text such as 80.") from None
+                prior_method = facts.get("method")
+                prior_for_row = prior
+                recapture_basis = None
+                listed_years = years
+                if prior_method == "MACRS" and q_pct <= 50:
+                    if not prior_given:
+                        raise refuse("Form 4797", "Part IV line 33",
+                                     "Enter the depreciation allowed in prior years to figure the section 280F(b)(2) recapture.",
+                                     "Enter prior_depreciation for the years before this tax year.")
+                    if facts.get("ads_recovery_years") is None:
+                        raise refuse("Form 4562", "Part V column (f)",
+                                     "Listed property whose qualified business use fell to 50% or less needs the reviewed ADS recovery period to figure the recapture and current ADS deduction.",
+                                     "Set ads_recovery_years to the ADS period from Publication 946 Tables A-8 to A-12.")
+                    listed_years = facts["ads_recovery_years"]
+                    ads_schedule = _ads_personal_schedule(business_cost, Decimal(listed_years), convention)
+                    recovery_index = tax_year - placed_year + 1
+                    ads_prior = sum(ads_schedule[:max(0, recovery_index - 1)], Decimal("0.00"))
+                    excess = max(prior - ads_prior, Decimal("0.00"))
+                    if excess > 0:
+                        listed_recapture_amount = excess
+                        listed_recapture = {
+                            "column": "section_280f_b_2", "prior_allowed": _fmt(prior),
+                            "recomputed_ads": _fmt(ads_prior), "excess_depreciation": _fmt(excess),
+                            "line_33": _fmt(prior), "line_34": _fmt(ads_prior), "line_35": _fmt(excess),
+                        }
+                        prior_for_row = ads_prior
+                    later_method = "ADS"
+                    recapture_basis = business_cost
+                else:
+                    later_method = prior_method or ("MACRS" if q_pct > 50 else "ADS")
+                dep_basis = basis
+                if facts.get("depreciable_basis") not in (None, ""):
+                    dep_basis = _amount(facts["depreciable_basis"], "Part V column (e)", "Depreciable basis")
+                if recapture_basis is not None:
+                    dep_basis = recapture_basis
+                row = {
+                    "description": description, "placed_in_service": placed.isoformat(),
+                    "business_investment_pct": str(percent),
+                    "original_business_pct": facts.get("original_business_pct", str(percent)),
+                    "qualified_business_pct": facts["qualified_business_pct"],
+                    "cost": _fmt(cost), "depreciable_basis": _fmt(dep_basis),
+                    "prior_allowed": _fmt(prior_for_row), "passenger_automobile": facts["passenger_automobile"],
+                    "truck_or_van": bool(facts.get("truck_or_van", False)),
+                    "recovery_years": listed_years, "convention": convention, "method": later_method,
+                }
+                res = listed_section_a_later([row], tax_year=tax_year)
+                mod_row = (res["line26"] or res["line27"])[0]
+                basis = Decimal(mod_row["e"])
+                current = Decimal(mod_row["h"])
+                method_label = "ADS" if str(mod_row["g"]).startswith("S/L") else "GDS"
+                listed_info = {"status": "later_year", "row": mod_row, "line25": res["line25"],
+                               "line28": res["line28"], "line29": res["line29"], "source": res["source"]}
+                if listed_recapture is not None:
+                    listed_info["recapture"] = listed_recapture
     elif prior_179 and disposed is None:
         # 2025 Instructions for Form 4797 Part IV column (a); Publication 946 chapter 2.
         # Line 33 is the section 179 deduction claimed.  Line 34 is the regular MACRS/ADS
@@ -909,7 +1064,14 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
     if disposed is not None:
         line20 = business_proceeds
         line21 = business_cost + business_expense
-        line22 = total_allowed
+        # Publication 946 (2025) chapter 5 pages 56-57 and Instructions for Form 4797 Part IV
+        # column (b): excess depreciation recaptured under section 280F(b)(2) increases basis,
+        # so it is removed from Form 4797 Part III line 22 to avoid a second recapture.
+        line22 = total_allowed - listed_recapture_amount
+        if line22 < 0:
+            raise refuse("Form 4797", "Line 22",
+                         "Depreciation allowed is less than the Part IV listed-property recapture.",
+                         "Check the prior depreciation and the ADS recapture figures.")
         if line22 > line21:
             raise refuse("Form 4797", "Line 22",
                          "Depreciation allowed is more than the cost or other basis plus expense of sale.",
@@ -958,6 +1120,20 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
                             if recapture_section == "1250" else "")) if routed else
                             "Compute the loss or short-term gain on Form 4797 Part I or II; it is not put on lines 6 or 13 here."),
         }
+        if listed_info is not None:
+            disposition["listed_property"] = {
+                "status": "disposed", "method": listed_info["row"]["g"],
+                "depreciation_this_year": listed_info["line28"],
+                "recapture_in_part_iv": _fmt(listed_recapture_amount),
+                "disposal": dict(listed_info["disposal"]),
+                "review_note": ("Listed property: the year-of-disposition deduction is the full-year column (h) amount "
+                                "prorated under Publication 463 (2025) page 35 and capped (not increased) by the passenger "
+                                "automobile limit. Form 4797 Part III line 22 excludes any section 280F(b)(2) excess "
+                                "depreciation recaptured on Form 4797 Part IV."),
+            }
+            disposition["review_note"] += (" Gain up to the depreciation allowed (including any section 179 deduction "
+                                           "and special allowance) is ordinary income under section 1245 (Publication 463 "
+                                           "(2025) page 34; Publication 946 (2025) pages 56-57).")
         if prior_179:
             # Publication 946 chapter 2: on a sale, exchange or other disposition the section
             # 179 deduction is not recaptured in Part IV; it stays in line 22 depreciation

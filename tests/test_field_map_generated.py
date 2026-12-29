@@ -78,7 +78,7 @@ class AllGeneratedMapsTests(unittest.TestCase):
             self.assertTrue(all(g.base_field(f, inventory) for f in fields), path.name)  # name#state = one button of a radio group
             self.assertEqual(len(fields), len(set(fields)), f"{path.name} maps two lines to one field")
             for key in data["mapped"]:
-                self.assertRegex(key, r"^p\d+:(\d{1,2}[a-z]{0,2}(?:_[a-z]+)?|[A-N][0-9]?|r\d{1,2}(?:\.[a-f])?|name|ein|ssn|final|amended|box|cb\d{1,3}|L\d{1,2}[a-e]?|m[12]_\d{1,2}|M1\.\d[a-z]?|M2\.[a-d]\.\d|an2_\d{1,2}|w\d{1,4})(\.[A-Za-z0-9_]+){0,2}$")  # K-1 boxes add .row.code/.amount; 1120-S page 5 M1/M2 verified keys
+                self.assertRegex(key, r"^p\d+:((?:I|II|III|IV|V|VI|VII)\.)?(\d{1,2}[a-z]{0,2}(?:_[a-z]+)?|[A-N][0-9]?|r\d{1,2}(?:\.[a-f])?|name|ein|ssn|final|amended|box|cb\d{1,3}|L\d{1,2}[a-e]?|m[12]_\d{1,2}|M1\.\d[a-z]?|M2\.[a-d]\.\d|an2_\d{1,2}|w\d{1,4})(\.[A-Za-z0-9_]+){0,2}$")  # K-1 boxes add .row.code/.amount; 1120-S page 5 M1/M2 verified keys; 990sr adds Part I-VII prefix
 
     def test_geometry_only_maps_refused_by_default(self):
         with self.assertRaises(FieldMapError):

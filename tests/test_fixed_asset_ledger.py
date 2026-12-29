@@ -363,12 +363,9 @@ class ListedProperty(unittest.TestCase):
         self.assertEqual(made["current_macrs"], "4680.00")
         self.assertEqual(made["listed_property"]["row"]["g"], "S/L-HY")
 
-    def test_listed_property_2026_provisional_and_disposals_are_refused(self):
+    def test_listed_property_2026_provisional_is_refused(self):
         with self.assertRaisesRegex(ValueError, "not wired into the provisional 2026 path"):
             calculate_asset(self.car(placed_in_service="2026-03-01"), tax_year=2026)
-        with self.assertRaisesRegex(ValueError, "listed-property disposal"):
-            calculate_asset(truck(listed_property={"passenger_automobile": True,
-                                                    "qualified_business_pct": "100"}))
 
     def test_unknown_listed_property_field_is_refused(self):
         with self.assertRaisesRegex(ValueError, "Unknown listed-property field"):

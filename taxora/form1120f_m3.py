@@ -283,10 +283,27 @@ def reconcile(*, part1=None, part2=None, part3=None, form1120f_line29=None, revi
             "part3_totals": {"33": total3},
             "form1120f_line29": page5,
         })
-    # Page 1 print keys that the line-key mapping can place: lines 4, 5a-5d, 6,
-    # 7a, 7b, 8 and 9.  Lines 10 (screen field w6) and 11 (screen field w7) are
-    # positional text widgets, so they stay in part1 and are entered or printed
-    # by hand.
-    result["lines"] = {key: parsed_part1[key] for key in
-                       ("4", "5a", "5b", "5c", "5d", "6", "7a", "7b", "8", "9")}
+    # Screen writeback keys.  Page 1 lines 4 through 9 and line 11 use the
+    # printed line keys.  Page 1 line 10 keeps screen key w6 because
+    # form_calcs reads that key as an entry line; the adapter still accepts w6.
+    # Parts II and III detail rows and totals use the printed line and column
+    # keys of the field map.  Part II columns are lower-case (.a-.e); Part III
+    # columns are upper-case (.A-.E) so Part II and Part III rows with the same
+    # printed line number do not collide in this one lines mapping.
+    lines = {key: parsed_part1[key] for key in
+             ("4", "5a", "5b", "5c", "5d", "6", "7a", "7b", "8", "9")}
+    lines["11"] = line11
+    if completed:
+        for key, row in parsed2.items():
+            for column, value in row.items():
+                lines[f"{key}.{column}"] = value
+        for key in ("25", "26", "28"):
+            for column, value in totals2[key].items():
+                lines[f"{key}.{column}"] = value
+        for key, row in parsed3.items():
+            for column, value in row.items():
+                lines[f"{key}.{column.upper()}"] = value
+        for column, value in total3.items():
+            lines[f"33.{column.upper()}"] = value
+    result["lines"] = lines
     return result
