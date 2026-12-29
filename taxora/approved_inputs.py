@@ -16,6 +16,7 @@ Rules:
 Nothing is computed: totals such as line 1z or 9 are still the preparer's or the calculators' work.
 """
 from __future__ import annotations
+from taxora.diagnostics import DiagnosticError
 
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
@@ -55,7 +56,7 @@ LINES_BY_ENTITY = {
 SUPPORTED_LINES = frozenset().union(*LINES_BY_ENTITY.values())
 
 
-class ApplyError(ValueError):
+class ApplyError(DiagnosticError):
     """Refusal: nothing was written."""
 
 

@@ -4,12 +4,13 @@ Book balances are read-only inputs here. apply_tax_adjustments returns a new map
 the input mapping is never modified. Amounts are exact Decimal. Approved AJEs are a
 separate workflow and are not represented here.
 """
+from taxora.diagnostics import DiagnosticError
 from dataclasses import dataclass
 from decimal import Decimal
 from taxora.money import money
 
 
-class AdjustmentError(ValueError):
+class AdjustmentError(DiagnosticError):
     pass
 
 

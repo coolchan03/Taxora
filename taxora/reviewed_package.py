@@ -5,12 +5,13 @@ matching digest demonstrates request integrity, not reviewer identity,
 authorization, source correctness, return approval, or filing readiness.
 No dynamic imports from request data, output persistence or client writes.
 """
+from taxora.diagnostics import DiagnosticError
 from pathlib import Path
 import json,re,hmac
 from .individual_payroll import digest,WorkpaperError
 
 LIMIT_BYTES=1024*1024
-class ReviewedPackageError(ValueError):pass
+class ReviewedPackageError(DiagnosticError):pass
 
 def normalize_digest(value):
     if type(value) is not str or not re.fullmatch(r"[a-fA-F0-9]{64}",value.strip()):

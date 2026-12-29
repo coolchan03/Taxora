@@ -4,6 +4,7 @@ A preview is a draft. It records no print in the audit log, saves nothing and wr
 (an entry problem, a missing or different blank PDF) the caller gets the reason as a PreviewError, never an older page.
 """
 from __future__ import annotations
+from taxora.diagnostics import DiagnosticError
 
 import re
 from dataclasses import dataclass
@@ -13,7 +14,7 @@ from pathlib import Path
 from taxora import field_map_generated, form_library, form_screens
 
 
-class PreviewError(ValueError):
+class PreviewError(DiagnosticError):
     """The preview cannot be drawn; the text says why and what to do."""
 
 

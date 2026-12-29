@@ -11,6 +11,7 @@ both the current revisions on IRS.gov for 2025 returns.
 The section 162(m) $1 million limit, golden parachute (280G) and TARP limits are the caller's to
 apply before column (f) ("total deductible compensation"); they are not figured here.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal
 
 from taxora.money import money
@@ -20,7 +21,7 @@ FILING_THRESHOLD = Decimal("500000.00")
 OFFICER_KEYS = {"name", "ssn", "percent_time", "percent_common", "percent_preferred", "compensation"}
 
 
-class Form1125EError(ValueError):
+class Form1125EError(DiagnosticError):
     pass
 
 

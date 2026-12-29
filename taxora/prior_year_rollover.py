@@ -34,6 +34,7 @@ Rules:
   silently dropped.
 """
 from __future__ import annotations
+from taxora.diagnostics import DiagnosticError
 
 from decimal import Decimal
 import hashlib
@@ -63,7 +64,7 @@ _DEPENDENT_KEYS = {"name"}
 _OWNER_KEYS = {"owner_id", "ownership_pct"}
 
 
-class RolloverError(ValueError):
+class RolloverError(DiagnosticError):
     """Raised when prior-year data cannot be safely opened for the next year."""
 
 

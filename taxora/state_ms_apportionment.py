@@ -4,6 +4,7 @@ The factor base data are explicit Mississippi/everywhere amounts from reviewed b
 and tax workpapers. Factor percentages are rounded to four decimal places as printed.
 Special transportation/communications formulas remain caller-supplied and reviewed.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money, rate
@@ -16,7 +17,7 @@ FORM_SHA256 = "e6fb754041dddd056cda1f35fe0704d4df6ce55fefff91b73390a693bc465626"
 INSTRUCTIONS_SHA256 = "319588af52ce61eb602d224ad9b1fb19ea7569e42149d3e86b03b19818b08a5b"
 
 
-class MississippiApportionmentError(ValueError):
+class MississippiApportionmentError(DiagnosticError):
     pass
 
 

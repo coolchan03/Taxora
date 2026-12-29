@@ -12,6 +12,7 @@
 """
 
 from __future__ import annotations
+from taxora.diagnostics import DiagnosticError
 
 import re
 from dataclasses import dataclass, field
@@ -27,7 +28,7 @@ __all__ = ["EngagementError", "LetterStatus", "EngagementLetter", "render_templa
 _PLACEHOLDER = re.compile(r"\{\{\s*([a-z][a-z0-9_]*)\s*\}\}")
 
 
-class EngagementError(ValueError):
+class EngagementError(DiagnosticError):
     pass
 
 

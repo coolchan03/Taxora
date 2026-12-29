@@ -36,10 +36,7 @@ BASELINE = {
 
 # Top-level modules still owned by other work in progress (2026-12-25). These plain sites
 # are converted when those files change; the count may only go down.
-RESERVED_PLAIN = {
-    "taxora/entry_grids.py": 3,   # amount parser text, caught and shown as a grid note
-    "taxora/diagnostics.py": 4,   # make() validates its own arguments; refuse() calls make()
-}
+RESERVED_PLAIN = {}
 
 
 class RefusalRatchetTests(unittest.TestCase):

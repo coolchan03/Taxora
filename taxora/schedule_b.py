@@ -9,13 +9,14 @@ For 2026: f1040sb--2026.pdf (sha256 f4b1827b1211...): the same lines and thresho
 Line 3 excludable interest is an input. Part III answers (7a, 7b, 8) are required when
 line 4 or line 6 is over $1,500. Review-only; no return output.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal
 from taxora.money import money
 
 THRESHOLD = Decimal("1500")
 
 
-class ScheduleBError(ValueError):
+class ScheduleBError(DiagnosticError):
     pass
 
 

@@ -17,6 +17,7 @@ class sums to exactly 100 percent. tests/test_macrs.py pins the published values
 Amounts are Decimal, rounded half-up to whole cents; the final recovery year
 absorbs rounding so cumulative depreciation equals basis exactly.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal, ROUND_HALF_UP
 from taxora.source_registry import require_verified
 
@@ -76,7 +77,7 @@ _MID_QUARTER_PCT = {
 CENT = Decimal("0.01")
 
 
-class MacrsError(ValueError):
+class MacrsError(DiagnosticError):
     pass
 
 

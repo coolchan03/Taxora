@@ -7,11 +7,12 @@ $32,000 (MFJ); adjustments $9,000 / $12,000. Percentages are applied with half-u
 rounding to cents. Married filing separately while living with spouse uses a different
 worksheet and is refused here. Review-only; no return output.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal, ROUND_HALF_UP
 from taxora.money import money
 
 
-class SocialSecurityError(ValueError):
+class SocialSecurityError(DiagnosticError):
     pass
 
 

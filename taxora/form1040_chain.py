@@ -9,11 +9,12 @@ Only the computed lines 9, 11a, 14, 15, 18, 21, 22, 24, 32, 33, 34 and 37 are de
 Lines 34 (overpayment) and 37 (amount owed) are mutually exclusive; both are reported.
 Review-only; nothing is filed or written.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal
 
 from taxora.money import money, amount
 
-class ChainError(ValueError):
+class ChainError(DiagnosticError):
     pass
 
 INPUTS = ("1z", "2b", "3b", "4b", "5b", "6b", "7a", "8", "10", "12e", "13a", "13b", "16",

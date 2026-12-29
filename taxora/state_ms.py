@@ -15,6 +15,7 @@ lines 50-66 from reviewed per-taxpayer source amounts. Line 21 (consumer use tax
 Line 19 (Form 80-401) and automatic penalty calculations remain unsupported in this legacy workpaper. Lines 18 and 26 (Forms 80-160 and 80-161) are computed in
 `taxora.state_ms_individual_credits` from the pinned 2025 forms. Nonresident/part-year returns, other credits, and interest or penalties fail closed. It does not authorize filing.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 from taxora.release_scope import require_state_package
 from taxora.state_ms_use_catastrophe import validate_line_result
@@ -45,7 +46,7 @@ STATUS = {
 }
 
 
-class MSRefused(ValueError):
+class MSRefused(DiagnosticError):
     """Unsupported or invalid Mississippi return facts."""
 
 

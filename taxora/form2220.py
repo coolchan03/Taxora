@@ -50,6 +50,7 @@ the instructions call for an attached computation), and corporate AMT on Schedul
 and 25 (repealed for corporations; CAMT is excluded for 2025). Form 1120-H filers don't make
 estimated tax payments (i1120h 2025, "Estimated Tax and Alternative Minimum Tax").
 """
+from taxora.diagnostics import DiagnosticError
 import calendar
 import datetime
 from decimal import Decimal, ROUND_HALF_UP, localcontext
@@ -92,7 +93,7 @@ ROOT = {"tax_year_begins", "tax_year_ends", "line_1_total_tax", "camt", "section
 OPTIONAL = {"adjusted_seasonal", "annualized"}
 
 
-class Form2220Error(ValueError):
+class Form2220Error(DiagnosticError):
     """The Form 2220 input can't be figured as entered."""
 
 

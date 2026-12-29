@@ -12,10 +12,11 @@ A built package is an active review workpaper, not a filing-ready return: no sta
 filing-ready and no preparer sign-off is recorded (see docs/STATE_REVIEW.md). When
 TAXORA_STATES is set to an off value, every state is inactive.
 """
+from taxora.diagnostics import DiagnosticError
 from taxora.release_scope import STATES_ENV_VAR, states_active
 
 
-class StateRegistryError(ValueError):
+class StateRegistryError(DiagnosticError):
     pass
 
 STATE_CODES = (

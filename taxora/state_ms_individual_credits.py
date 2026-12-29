@@ -34,6 +34,7 @@ Form 80-161 (credit for tax paid by an electing pass-through entity):
 Rounding: cents, ROUND_HALF_UP, per column. The calling Form 80-105 and 80-205
 code rounds these lines to whole dollars, as those returns print whole dollars.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 
 from taxora.entry_state_tables import Box, rows
@@ -80,7 +81,7 @@ ENTRY_CAPTIONS = {
 }
 
 
-class MSCreditRefused(ValueError):
+class MSCreditRefused(DiagnosticError):
     """Refusal for an invalid Mississippi credit input (Forms 80-160 and 80-161)."""
 
 

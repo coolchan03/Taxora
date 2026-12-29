@@ -20,6 +20,7 @@ marginal oil and gas well or section 6417(b) credits (other carryback periods), 
 The 2025 credit left unused is carried back to 2024 first; that carryback needs an amended 2024
 return or Form 1139, so it is reported for review and not applied here.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal
 
 from taxora.form3800_part3_carryforward import _PART_III_LINES, carryforward_roll
@@ -30,7 +31,7 @@ TAX_YEAR = 2025
 CURRENT_LINES = tuple(line for line in _PART_III_LINES if line.startswith("1"))
 
 
-class GeneralBusinessCreditError(ValueError):
+class GeneralBusinessCreditError(DiagnosticError):
     pass
 
 

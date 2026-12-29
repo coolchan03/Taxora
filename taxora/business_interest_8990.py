@@ -10,6 +10,7 @@ and 17-20 (reductions) are explicit positive amounts. Pass-through schedule deta
 in the companion module; specialized CFC elections, allocations, and exceptional carryforward
 adjustments remain outside this bounded review workpaper.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 from taxora.money import money
 from taxora.money import arithmetic_context
@@ -19,7 +20,7 @@ SMALL_BUSINESS_LIMIT = Decimal("31000000")
 APPLICABLE_PERCENTAGE = Decimal("0.30")
 
 
-class Form8990Error(ValueError):
+class Form8990Error(DiagnosticError):
     pass
 
 

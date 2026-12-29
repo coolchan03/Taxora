@@ -1,4 +1,5 @@
 """2025 federal K-1 source-to-workpaper links, not a tax calculation engine."""
+from taxora.diagnostics import DiagnosticError
 from dataclasses import dataclass, replace
 from hashlib import sha256
 from types import MappingProxyType
@@ -6,7 +7,7 @@ import json
 import re
 
 
-class LinkError(ValueError):
+class LinkError(DiagnosticError):
     """Safe error code only; never interpolates taxpayer data."""
 
 

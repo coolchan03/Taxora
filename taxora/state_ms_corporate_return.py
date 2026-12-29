@@ -4,6 +4,7 @@ Form 83-110 capital, Form 83-401 credits, Form 83-305 estimated-tax amounts and
 late charges are explicit inputs; their eligibility/workpapers are not inferred.
 All printed money amounts follow Mississippi's nearest-dollar rule.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
@@ -17,7 +18,7 @@ FORM_SHA256 = "67930e5e06c9f4d82fbbf0be76b29d237cc0dcef9557120b9105f83067ba94bc"
 INSTRUCTIONS_SHA256 = "319588af52ce61eb602d224ad9b1fb19ea7569e42149d3e86b03b19818b08a5b"
 
 
-class MississippiCorporateReturnError(ValueError):
+class MississippiCorporateReturnError(DiagnosticError):
     pass
 
 

@@ -65,10 +65,12 @@ class ScreenDiagnosticTests(unittest.TestCase):
         self.assertDiagnostic(lambda: entry_grids.parse_paste("w2", rows),
                               entry_grids.GRIDS["w2"].title, "Paste", "rows can be pasted")
 
-    def test_plain_number_error_stays_for_the_grid_checker(self):
+    def test_number_error_is_a_structured_grid_diagnostic(self):
         with self.assertRaises(ValueError) as caught:
             entry_grids.number("abc")
-        self.assertNotIsInstance(caught.exception, DiagnosticError)
+        self.assertIsInstance(caught.exception, DiagnosticError)
+        self.assertEqual(caught.exception.diagnostic.form, "Entry grid")
+        self.assertEqual(caught.exception.diagnostic.line, "Amount")
 
 
 if __name__ == "__main__":

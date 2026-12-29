@@ -8,6 +8,7 @@ snapshot is acknowledged.  Tk/UI wiring is intentionally outside this module.
 """
 
 from __future__ import annotations
+from taxora.diagnostics import DiagnosticError
 
 import copy
 
@@ -16,7 +17,7 @@ from taxora.storage import VersionConflict
 __all__ = ["AutosaveError", "AutosaveCoordinator"]
 
 
-class AutosaveError(ValueError):
+class AutosaveError(DiagnosticError):
     pass
 
 

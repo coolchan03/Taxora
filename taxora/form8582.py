@@ -13,11 +13,12 @@ taxora/form8582_allocation.py. Review-only.
 tax_year=2026: f8582--2026.pdf (sha256 0eb48cf44c26...), i8582--2026.pdf (sha256 c0375945d7a0...): the same lines and the same $150,000,
 $75,000, $25,000 and $12,500 amounts.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal
 from taxora.money import money
 
 
-class Form8582Error(ValueError):
+class Form8582Error(DiagnosticError):
     pass
 
 

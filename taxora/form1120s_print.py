@@ -8,6 +8,7 @@ caption is refused, never printed under a made-up label. Missing lines print MIS
 The page is marked DRAFT unless the return is fileable; this renderer does not decide filing and
 does not produce the official government copy.
 """
+from taxora.diagnostics import DiagnosticError
 from taxora.money import money
 
 PAGE1_LINES = (
@@ -184,7 +185,7 @@ SCHEDULE_M2_COLUMNS = (
 )
 
 
-class PrintError(ValueError):
+class PrintError(DiagnosticError):
     """Raised when a value cannot be printed under its printed caption."""
 
 

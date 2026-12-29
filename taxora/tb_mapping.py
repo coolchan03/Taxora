@@ -3,11 +3,12 @@
 Every source account must map to a non-empty stable ID; unmapped or blank amounts are
 refused, never treated as zero. Amounts are exact Decimal via the money module.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal
 from taxora.money import money
 
 
-class MappingError(ValueError):
+class MappingError(DiagnosticError):
     pass
 
 

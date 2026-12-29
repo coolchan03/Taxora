@@ -25,6 +25,8 @@ import re
 from dataclasses import dataclass, field as dfield
 from decimal import Decimal, InvalidOperation
 
+from taxora.diagnostics import refuse
+
 YEAR = 2025
 MAX_ROWS = 2000
 CENT = Decimal("0.01")
@@ -501,11 +503,14 @@ def number(text):
     try:
         value = Decimal(body)
     except InvalidOperation:
-        raise ValueError(f"{raw!r} is not an amount.") from None
+        raise refuse("Entry grid", "Amount", f"{raw!r} is not an amount.",
+                     "Type an amount such as 1234.50 or 1,234.50; leave the cell blank if there is no amount.") from None
     if not value.is_finite() or value.as_tuple().exponent < -2 or "e" in body.lower():
-        raise ValueError(f"{raw!r} is not an amount with at most two decimals.")
+        raise refuse("Entry grid", "Amount", f"{raw!r} is not an amount with at most two decimals.",
+                     "Type an amount with no more than two decimals and no exponent.")
     if abs(value) >= Decimal("1e12"):
-        raise ValueError(f"{raw!r} is too large.")
+        raise refuse("Entry grid", "Amount", f"{raw!r} is too large.",
+                     "Enter an amount smaller than 1,000,000,000,000.")
     return -value if negative else value
 
 

@@ -5,6 +5,7 @@ not a client-data import surface. It does not mutate Taxora client storage,
 approve source facts, modify elections, calculate a final return, or file.
 """
 from __future__ import annotations
+from taxora.diagnostics import DiagnosticError
 from dataclasses import dataclass
 from pathlib import Path
 import hashlib,json,re,queue,threading
@@ -154,7 +155,7 @@ LABELS["172"]={"1":"AGI less standard or itemized deductions","2":"Nonbusiness c
 STANDARD_LABELS={"regular":"Regular standard deduction","basic_after_dependent_limit":"Base after dependent limit",
  "additional":"Additional age/blindness deduction","standard_allowed":"Allowed standard deduction",
  "itemized_allowed":"Reviewed itemized deduction","selected_method":"Reviewed election","selected":"Selected deduction"}
-class ExampleError(ValueError):pass
+class ExampleError(DiagnosticError):pass
 @dataclass(frozen=True)
 class Display:
     summary:tuple

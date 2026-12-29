@@ -23,6 +23,7 @@ threshold ("all other returns"). Refused: PTP SSTB income (Schedule A Part II) a
 (Schedule B), which stay reviewed inputs. Form 8995 (simplified) remains in
 taxora/individual_regular_tax.py.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal, ROUND_HALF_UP
 from taxora.money import money
 from taxora import provisional_2026, year_rules
@@ -31,7 +32,7 @@ ZERO = Decimal("0")
 TWENTY = Decimal("0.20")
 
 
-class Form8995AError(ValueError):
+class Form8995AError(DiagnosticError):
     pass
 
 

@@ -5,6 +5,7 @@ and receipts are explicit reviewed data. This module applies the printed schedul
 arithmetic, multistate property/receipts ratio, Mississippi assessed-property floor,
 short-year proration, and round-up-to-$1,000 rule.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 
 from taxora.money import money
@@ -17,7 +18,7 @@ FORM_SHA256 = "89e53e2a57d5c459d1069c413d2550dd8e7c70732aa158413516e4219b528664"
 INSTRUCTIONS_SHA256 = "319588af52ce61eb602d224ad9b1fb19ea7569e42149d3e86b03b19818b08a5b"
 
 
-class MississippiFranchiseCapitalError(ValueError):
+class MississippiFranchiseCapitalError(DiagnosticError):
     pass
 
 

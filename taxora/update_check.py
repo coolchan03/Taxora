@@ -5,6 +5,7 @@ of the installer. Checking never installs or starts anything: it compares versio
 and verifies downloaded bytes so the caller can show a reviewed update prompt.
 """
 from __future__ import annotations
+from taxora.diagnostics import DiagnosticError
 
 import hashlib
 import json
@@ -18,7 +19,7 @@ DIGEST = re.compile(r"^[0-9a-f]{64}$")
 ALLOWED_KEYS = {"schema", "version", "url", "sha256", "size", "notes", "released_at"}
 
 
-class UpdateError(ValueError):
+class UpdateError(DiagnosticError):
     pass
 
 

@@ -17,6 +17,7 @@ Contract:
   chains (form1065_chain, form1120s_chain, schedule_c). Form 1120 page-1 field
   names for lines 1a-2 are assumed to match Form 1120-S and are unverified.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import localcontext
 
 from .integration import prepare_import
@@ -129,7 +130,7 @@ TAX_TYPES = {
 }
 
 
-class MappingError(ValueError):
+class MappingError(DiagnosticError):
     """The export cannot be mapped to the selected tax type without guessing."""
 
 

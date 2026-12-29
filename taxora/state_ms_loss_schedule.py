@@ -10,6 +10,7 @@ fc0ff6b05e101e0560ef8fe524bef8efbb1314d580fe5033374a656b801ee515; Instructions
 for Form 83-100 (2025), pp. 9 and 19, SHA-256
 319588af52ce61eb602d224ad9b1fb19ea7569e42149d3e86b03b19818b08a5b.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
@@ -21,7 +22,7 @@ ZERO = Decimal("0")
 DOLLAR = Decimal("1")
 
 
-class MississippiLossScheduleError(ValueError):
+class MississippiLossScheduleError(DiagnosticError):
     pass
 
 

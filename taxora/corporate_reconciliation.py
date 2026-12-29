@@ -3,6 +3,7 @@
 Amounts are integer cents; no rounding, tax treatment inference or filing.
 See README for source, scope and adapter requirements.
 """
+from taxora.diagnostics import DiagnosticError
 from dataclasses import dataclass
 from enum import Enum
 from types import MappingProxyType
@@ -22,7 +23,7 @@ M_FIELDS = ("2", "3", "4", "5a", "5b", "5c", "5other", "7interest",
 STATEMENT_LINES = frozenset(("6", "9", "14", "18", "21", "24", "26"))
 
 
-class InputError(ValueError):
+class InputError(DiagnosticError):
     """Invalid or incomplete input; never a calculated zero."""
 
 

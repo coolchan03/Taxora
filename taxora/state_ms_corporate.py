@@ -12,6 +12,7 @@ the caller's computed records. The 2025 Form 83-100 instructions page 16 and For
 specify a $25 minimum; it applies even when taxable capital does not exceed $100,000.
 Money is exact Decimal; results are rounded to cents with ROUND_HALF_UP.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal, ROUND_HALF_UP, ROUND_CEILING
 from taxora.release_scope import require_state_package
 
@@ -25,7 +26,7 @@ FRANCHISE_PER_1000 = Decimal("0.75")
 FRANCHISE_MINIMUM = Decimal("25")
 
 
-class MSCorporateError(ValueError):
+class MSCorporateError(DiagnosticError):
     pass
 
 

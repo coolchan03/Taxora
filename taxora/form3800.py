@@ -13,12 +13,13 @@ pinned in data/irs-2026-pdf-sha256.json, so the 2025 instructions are used as a 
 placeholder; every 2026 result is marked provisional_2026 (key f3800), never filing-ready.
 Part III/IV credit detail and carryforward computation are not built here. CHANGE WHEN FINAL 2026 SOURCES POST.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal, ROUND_HALF_UP
 from taxora.money import money
 from taxora.diagnostics import refuse
 
 
-class Form3800Error(ValueError):
+class Form3800Error(DiagnosticError):
     pass
 
 

@@ -19,6 +19,7 @@ hash. Finalized entries are never changed by an import. reject() and revoke() mo
 "rejected" list. Only taxora.approved_inputs moves finalized values into a client's return.
 """
 from __future__ import annotations
+from taxora.diagnostics import DiagnosticError
 
 import functools
 import hashlib
@@ -50,7 +51,7 @@ LOCK_STALE_SECONDS = 30.0
 _RETURN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 
-class DraftError(ValueError):
+class DraftError(DiagnosticError):
     """Refusal: the requested draft operation is not allowed. Nothing is written."""
 
 

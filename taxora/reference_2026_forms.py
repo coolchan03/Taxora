@@ -7,6 +7,7 @@ the maps keep ``review.status = geometry_only`` and ``usable_for_2025 = false``,
 still pass ``allow_unreviewed=True`` to ``pdf_fill.fill_form``.
 """
 from __future__ import annotations
+from taxora.diagnostics import DiagnosticError
 
 import hashlib
 import json
@@ -26,7 +27,7 @@ CAPTIONS_DIR = _ROOT / "data" / "pdf_captions"
 REFERENCE_DIR_NAME = "2026-reference"
 
 
-class ReferenceFormError(ValueError):
+class ReferenceFormError(DiagnosticError):
     """Raised when a 2026 reference copy or its unverified map cannot be used safely."""
 
 

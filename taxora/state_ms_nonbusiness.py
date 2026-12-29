@@ -1,4 +1,5 @@
 """Mississippi 2025 Form 83-150 nonbusiness income schedule, lines 1a-2."""
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
@@ -11,7 +12,7 @@ INSTRUCTIONS_SHA256 = "319588af52ce61eb602d224ad9b1fb19ea7569e42149d3e86b03b1981
 LINES = tuple(f"1{letter}" for letter in "abcdefghi")
 
 
-class MississippiNonbusinessError(ValueError):
+class MississippiNonbusinessError(DiagnosticError):
     pass
 
 

@@ -5,6 +5,7 @@ and reordering are detected by verify_chain. Synthetic data only; no
 encryption is provided here (see COMPLETION_CHECKLIST item 13.2).
 """
 from __future__ import annotations
+from taxora.diagnostics import DiagnosticError
 
 import copy
 import hashlib
@@ -18,7 +19,7 @@ GENESIS = "0" * 64
 _FIELDS = ("tax_year", "revision", "digest", "saved_at")
 
 
-class ChainError(ValueError):
+class ChainError(DiagnosticError):
     """The revision chain is broken or an entry is malformed."""
 
 

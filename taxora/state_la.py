@@ -12,6 +12,7 @@ Pinned to printed Louisiana Department of Revenue 2025 instructions and forms:
 Anything outside these pinned rules is refused with a diagnostic. No other year, filing
 status, election or rate is inferred. Money is integer dollars; rounding is half-up.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal, ROUND_HALF_UP
 from taxora.release_scope import require_state_package
 
@@ -35,11 +36,11 @@ CORPORATE_RATE = Decimal("0.055")
 STANDARD_DEDUCTION = {1: 12500, 3: 12500, 2: 25000, 4: 25000, 5: 25000}
 
 
-class LaUnsupported(ValueError):
+class LaUnsupported(DiagnosticError):
     """No pinned rule exists for the requested year or scope."""
 
 
-class LaInvalidInput(ValueError):
+class LaInvalidInput(DiagnosticError):
     """An input is missing, malformed or outside the printed form's domain."""
 
 

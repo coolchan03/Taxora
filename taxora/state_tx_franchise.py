@@ -30,6 +30,7 @@ Not built here (refused or left to the caller, never estimated):
   - Retail/wholesale qualification (rate_class="retail_wholesale") is the caller's determination;
     the eligibility criteria are not checked here.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.state_registry import jurisdiction_status
@@ -54,7 +55,7 @@ FORM_05_914_SOURCE = (
 FORM_05_160_SOURCE = ("references/state-local/US-TX/2025/05-160-f-25.pdf", "78ac715ae53504344fe6f76760df442f6b0bf5b0bdc172acf987a5a393d3b99b")
 
 
-class TxFranchiseError(ValueError):
+class TxFranchiseError(DiagnosticError):
     pass
 
 

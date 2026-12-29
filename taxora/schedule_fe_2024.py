@@ -10,6 +10,7 @@ unreviewed result, missing/non-numeric lines, or a result whose own total does n
 reconcile. The caller turns these into FromDataError at the return boundary.
 """
 from __future__ import annotations
+from taxora.diagnostics import DiagnosticError
 
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
@@ -19,7 +20,7 @@ ZERO = Decimal("0.00")
 CENT = Decimal("0.01")
 
 
-class ScheduleFE2024Error(ValueError):
+class ScheduleFE2024Error(DiagnosticError):
     pass
 
 

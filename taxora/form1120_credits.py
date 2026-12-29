@@ -23,6 +23,7 @@ computation), a controlled group member without its reviewed share of the $25,00
 lines 25, 30, 33, 34 and 35 are reviewed inputs here unless the credits are given
 (then Part I lines 1-6 and the credit use come from taxora.form1120_gbc); Form 1118 (line 5a) stays entered.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.form3800 import form3800_bcd
@@ -39,7 +40,7 @@ FORM_8827_KEYS = {"prior_year_camt", "prior_year_carryforward", "tentative_minim
                   "applicable_corporation", "section_383_384"}
 
 
-class CorporateCreditError(ValueError):
+class CorporateCreditError(DiagnosticError):
     pass
 
 

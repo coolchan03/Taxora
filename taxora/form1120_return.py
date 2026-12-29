@@ -50,6 +50,7 @@ to the dollar (50 cents and over up), and any entered or computed amount left wi
 refused, naming its line.
 The result is a review draft, never a filed return.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.form1120_chain import compute as compute_page1, settle_page
@@ -82,7 +83,7 @@ EQUITY_LESS = ("27",)
 L_SIGNED = {"25", "26"}  # retained earnings and equity adjustments may be negative
 
 
-class ReturnError(ValueError):
+class ReturnError(DiagnosticError):
     """The entered Form 1120 data doesn't make a consistent return."""
 
 

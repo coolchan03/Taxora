@@ -12,6 +12,7 @@ Refusals (never invented, never zeroed):
 This module prints values computed by taxora.form5329; it does not decide whether the form
 is required or whether the tax is reported directly on Schedule 2. Review-only.
 """
+from taxora.diagnostics import DiagnosticError
 from taxora.money import money, amount
 
 TAX_YEAR = 2025
@@ -81,11 +82,11 @@ LINE_CAPTIONS = (
 )
 
 
-class UnknownLineError(ValueError):
+class UnknownLineError(DiagnosticError):
     pass
 
 
-class MissingAmountError(ValueError):
+class MissingAmountError(DiagnosticError):
     pass
 
 

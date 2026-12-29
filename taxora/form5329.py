@@ -12,6 +12,7 @@ Money is rounded half-up to cents. Review-only.
 New Parts X and XI (Trump accounts) are part10 and part11. The additional taxes go to two Schedule 2 lines: line 5 (Parts I,
 II and XI) and line 18 (the rest); see schedule2_lines_2026.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money, amount
@@ -19,7 +20,7 @@ from taxora.money import money, amount
 ZERO = Decimal("0")
 
 
-class Form5329Error(ValueError):
+class Form5329Error(DiagnosticError):
     pass
 
 

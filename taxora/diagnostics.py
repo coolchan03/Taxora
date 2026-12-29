@@ -37,19 +37,27 @@ def _checked_target(target):
     if target is None:
         return None
     if not isinstance(target, Target):
-        raise ValueError("Diagnostic target must be a Target.")
+        raise DiagnosticError(Diagnostic(
+            "blocker", "Diagnostic", "target", "Diagnostic target must be a Target.",
+            "Pass a taxora.diagnostics.Target with a screen and a field."))
     for name, value in (("screen", target.screen), ("field", target.field)):
         if not isinstance(value, str) or not value.strip():
-            raise ValueError(f"Diagnostic target {name} is required.")
+            raise DiagnosticError(Diagnostic(
+                "blocker", "Diagnostic", name, f"Diagnostic target {name} is required.",
+                f"Give the target's {name} as a non-blank string."))
     return Target(target.screen.strip(), target.field.strip())
 
 
 def make(severity: str, form: str, line: str, message: str, fix: str, target: Target | None = None) -> Diagnostic:
     if severity not in SEVERITIES:
-        raise ValueError(f"Severity must be one of {SEVERITIES}; not {severity!r}.")
+        raise DiagnosticError(Diagnostic(
+            "blocker", "Diagnostic", "severity", f"Severity must be one of {SEVERITIES}; not {severity!r}.",
+            "Use blocker, warning or info."))
     for name, value in (("form", form), ("line", line), ("message", message), ("fix", fix)):
         if not isinstance(value, str) or not value.strip():
-            raise ValueError(f"Diagnostic {name} is required.")
+            raise DiagnosticError(Diagnostic(
+                "blocker", "Diagnostic", name, f"Diagnostic {name} is required.",
+                f"Give the diagnostic {name} as a non-blank string."))
     return Diagnostic(severity, form.strip(), line.strip(), message.strip(), fix.strip(), _checked_target(target))
 
 
@@ -59,11 +67,26 @@ def navigation_target(diagnostic: Diagnostic) -> Target | None:
 
 
 class DiagnosticError(ValueError):
-    """A refusal that carries its diagnostic. Still a ValueError for existing callers."""
+    """A refusal that carries its diagnostic. Still a ValueError for existing callers.
 
-    def __init__(self, diagnostic: Diagnostic):
+    Existing custom ``*Error`` classes pass a message string.  That message is
+    wrapped in a Diagnostic through the shared adapter, so the panel still gets a
+    form, line and fix; ``str(error)`` keeps the original message for callers.
+    New refusals should pass an explicit Diagnostic from ``make`` or use ``refuse``.
+    """
+
+    def __init__(self, diagnostic: Diagnostic | str):
+        raw = None
+        if not isinstance(diagnostic, Diagnostic):
+            raw = str(diagnostic)
+            from taxora.diagnostic_adapter import from_exception
+            diagnostic = from_exception(ValueError(raw))
         super().__init__(diagnostic.text())
         self.diagnostic = diagnostic
+        self._raw = raw
+
+    def __str__(self) -> str:
+        return self._raw if self._raw is not None else super().__str__()
 
 
 def refuse(form: str, line: str, message: str, fix: str, target: Target | None = None) -> DiagnosticError:

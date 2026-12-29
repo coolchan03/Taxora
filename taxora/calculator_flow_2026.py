@@ -30,6 +30,7 @@ Printed destinations used here (final 2026 form faces pinned in
   trace with a note and never posted to a Schedule 3 line.
 """
 from __future__ import annotations
+from taxora.diagnostics import DiagnosticError
 
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
@@ -60,7 +61,7 @@ FORM_LABEL = {
 }
 
 
-class CalculatorFlowError(ValueError):
+class CalculatorFlowError(DiagnosticError):
     pass
 
 

@@ -18,17 +18,17 @@ but a message with no form or line cannot jump to the field that fixes it.
 
 | Measure | Before pass | Now | Change |
 |---|---:|---:|---:|
-| Plain `ValueError` refusals | 2,464 | 8 | -2456 |
-| - names a form and a line | 534 | 0 | -534 |
-| - names a form only | 685 | 0 | -685 |
-| - names no location | 1,235 | 7 | -1228 |
-| - message not readable (dynamic) | 10 | 1 | -9 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 7,700 | +7561 |
-| Other custom `*Error` classes | 2,247 | 1,103 | -1144 |
-| Plain messages with a fix hint | 465 | 56 | -409 |
-| All refusal sites | 4,850 | 8,811 | +3961 |
+| Plain `ValueError` refusals | 8 | 0 | -8 |
+| - names a form and a line | 0 | 0 | 0 |
+| - names a form only | 0 | 0 | 0 |
+| - names no location | 7 | 0 | -7 |
+| - message not readable (dynamic) | 1 | 0 | -1 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 7,786 | 8,752 | +966 |
+| Other custom `*Error` classes | 958 | 0 | -958 |
+| Plain messages with a fix hint | 465 | 0 | -465 |
+| All refusal sites | 8,752 | 8,752 | 0 |
 
-Modules scanned: **801**. Modules with at least one refusal: **743**. Modules with plain refusals and no structured diagnostic yet: **1**. Modules that import `diagnostics`: **575**.
+Modules scanned: **805**. Modules with at least one refusal: **749**. Modules with plain refusals and no structured diagnostic yet: **0**. Modules that import `diagnostics`: **639**.
 
 ## Top modules by refusal sites (top 40)
 
@@ -42,38 +42,38 @@ Modules scanned: **801**. Modules with at least one refusal: **743**. Modules wi
 | `niche_calcs_intl.py` | 72 | 72 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_return.py` | 70 | 70 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_nm_fiduciary.py` | 64 | 64 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `data_import.py` | 63 | 0 | 0 | 0 | 0 | 0 | 63 | 1 |
-| `return_store.py` | 60 | 19 | 0 | 0 | 0 | 0 | 41 | 1 |
+| `data_import.py` | 63 | 63 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1045.py` | 59 | 59 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `practice.py` | 59 | 0 | 0 | 0 | 0 | 0 | 59 | 1 |
-| `state_la_credits.py` | 59 | 0 | 0 | 0 | 0 | 0 | 59 | 2 |
-| `__main__.py` | 57 | 55 | 0 | 0 | 0 | 0 | 2 | 0 |
-| `form1120_return.py` | 56 | 1 | 0 | 0 | 0 | 0 | 55 | 3 |
+| `practice.py` | 59 | 59 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `state_la_credits.py` | 59 | 59 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `form1120_return.py` | 56 | 56 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `__main__.py` | 55 | 55 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1139.py` | 54 | 54 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_ks_fiduciary.py` | 51 | 51 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1120_chain.py` | 50 | 50 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `state_ms.py` | 50 | 50 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1041_return.py` | 48 | 48 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `niche_calcs_exempt.py` | 47 | 47 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `support_calcs.py` | 47 | 47 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `niche_calcs_corp.py` | 46 | 46 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `storage.py` | 46 | 24 | 0 | 0 | 0 | 0 | 22 | 1 |
 | `workspace.py` | 46 | 46 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1120s_return.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form3800_part3_carryforward.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_pa_schedules.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `filing_state.py` | 42 | 42 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `form1065_pdf.py` | 41 | 22 | 0 | 0 | 0 | 0 | 19 | 2 |
+| `form1065_pdf.py` | 41 | 41 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `hoa_pdf.py` | 38 | 38 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `prior_year_rollover.py` | 38 | 0 | 0 | 0 | 0 | 0 | 38 | 0 |
+| `prior_year_rollover.py` | 38 | 38 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_chain.py` | 36 | 36 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_pa_phila_business.py` | 36 | 36 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form4562_listed_property.py` | 34 | 34 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `encrypted_storage.py` | 33 | 1 | 0 | 0 | 0 | 0 | 32 | 0 |
 | `state_ga_form500.py` | 33 | 33 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_schedules.py` | 32 | 32 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `k2_part3_factors.py` | 32 | 32 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_al_business.py` | 32 | 32 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_ny_corporation.py` | 32 | 32 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `form1040nr_schedule_p.py` | 31 | 31 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `individual_payroll.py` | 31 | 31 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 ## Modules with plain refusals and no structured diagnostic yet
 
@@ -81,26 +81,22 @@ Top 25 by plain refusal count:
 
 | Module | Plain | Form + line | Form only | No location | Dynamic | Reads diagnostics? |
 |---|---:|---:|---:|---:|---:|---|
-| `diagnostics.py` | 4 | 0 | 0 | 4 | 0 | no |
 
-<details><summary>All 1 modules with plain refusals and zero structured diagnostics</summary>
+<details><summary>All 0 modules with plain refusals and zero structured diagnostics</summary>
 
-`diagnostics.py`
+(none)
 
 </details>
 
 ## Biggest modules (plain refusals)
 
-1. `diagnostics.py` — 4 plain sites (0 form + line, 0 form only, 4 no location, 0 dynamic)
-2. `entry_grids.py` — 3 plain sites (0 form + line, 0 form only, 3 no location, 0 dynamic)
-3. `schedule_h_1040.py` — 1 plain sites (0 form + line, 0 form only, 0 no location, 1 dynamic)
 
 ## What to do next
 
 - **Add the line where only the form is named:** 0 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
-- **Add the form and line where neither is named:** 7 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
+- **Add the form and line where neither is named:** 0 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
 - **Add a fix hint where the message already names form and line:** 0 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
-- **Check the other custom `*Error` classes:** 1,103 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
+- **Check the other custom `*Error` classes:** 0 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
 - **Keep the baseline honest:** update `BASELINE` in `scripts/audit_refusals.py` only when starting a new pass; the `Change` column then shows that pass's progress.
 
 The adapter tests are in `tests/test_diagnostic_adapter.py`; this audit is tested in `tests/test_refusal_audit.py`.

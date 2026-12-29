@@ -19,6 +19,7 @@ pages, for the same reason as the copy label.
 Duplex (opt-in, duplex=True): every form instance starts on a front (odd) page. A blank filler page is added only where the
 previous part ended on a front page. Blank page numbers and their count are in the manifest ("blank_pages", "blank_page_count").
 """
+from taxora.diagnostics import DiagnosticError
 import json
 from hashlib import sha256
 from io import BytesIO
@@ -45,7 +46,7 @@ _DATA = Path(__file__).resolve().parent.parent / "data" / "pdf_print" / "attachm
 COPIES = ("government", "client", "preparer")
 
 
-class PrintSetError(ValueError):
+class PrintSetError(DiagnosticError):
     pass
 
 

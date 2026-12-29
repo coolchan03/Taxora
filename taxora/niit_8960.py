@@ -15,12 +15,13 @@ sha256 fca6fa8dc422ac066741f2b5ec3f8a7dea093766e405c0e261dd597c419edfb3), with t
 MAGI Worksheet. The entries that need their own worksheets in the instructions (4b, 5b,
 5c, 6, 7, 9b allocation, 10) are reviewed caller inputs. Review-only.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal, ROUND_HALF_UP
 from taxora import year_rules
 from taxora.money import money
 
 
-class NiitError(ValueError):
+class NiitError(DiagnosticError):
     pass
 
 

@@ -6,6 +6,7 @@ are metadata-only new revisions, never posting calculation values or
 approving a return. Historical replay verifies the stored request, source
 version, attachment revision and recomputed result. No live taxpayer data.
 """
+from taxora.diagnostics import DiagnosticError
 from copy import deepcopy
 from pathlib import Path
 import json,sys,sqlite3
@@ -28,7 +29,7 @@ RECEIPT_KEYS={"schema","client_id","return_id","tax_year","filing_status","sourc
               "source_snapshot_digest","attachment_revision","request_schema","request_digest",
               "result_schema","result_digest","component_reconciled","can_finalize","can_file","can_efile"}
 
-class ReviewBindingError(ValueError):pass
+class ReviewBindingError(DiagnosticError):pass
 
 def _need(ok,msg):
     if not ok:raise ReviewBindingError(msg)

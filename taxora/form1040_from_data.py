@@ -74,6 +74,7 @@ chain's nol route), Form 4952 investment interest election, Form 8615 / 8814 chi
 Form 2555, and the AMT foreign tax credit (Form 6251 line 8); Form 4972 now flows to Schedule 2
 line 7 through the 2026 calculator path. Calculation only.
 """
+from taxora.diagnostics import DiagnosticError
 from taxora.individual_payroll import WorkpaperError, cents, usd
 from taxora import unsupported_forms
 from taxora import provisional_2026 as provisional
@@ -108,7 +109,7 @@ from taxora.schedule8812_limits import (credit_limit_worksheet_a, credit_limit_w
 from taxora.form1040_chain import chain
 
 
-class FromDataError(ValueError):
+class FromDataError(DiagnosticError):
     pass
 
 

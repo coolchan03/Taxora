@@ -16,7 +16,7 @@ conflicting inputs are refused with a structured diagnostic. Review-only workpap
 """
 from __future__ import annotations
 
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from taxora.diagnostics import refuse
 from taxora.money import money
@@ -140,9 +140,9 @@ def _state_rows(rows, line):
             _refuse(line, f"State row {n} rate is required.", "Enter the state experience rate as a decimal, for example 0.027.")
         try:
             rate = Decimal(str(raw_rate).strip())
-            if not rate.is_finite():
-                raise ValueError
-        except (ValueError, ArithmeticError):
+        except (InvalidOperation, ArithmeticError):
+            _refuse(line, f"State row {n} rate must be a decimal.", "Enter the rate as a decimal such as 0.027 for 2.7%.")
+        if not rate.is_finite():
             _refuse(line, f"State row {n} rate must be a decimal.", "Enter the rate as a decimal such as 0.027 for 2.7%.")
         if rate < 0 or rate > 1:
             _refuse(line, f"State row {n} rate must be from 0 to 1.",

@@ -9,6 +9,7 @@ Prior unallowed loss is a separate control. Form 8582 runs in activity_review. R
 tax_year=2024 (f1040se--2024.pdf, sha256 92b044d286ba...): the same lines. tax_year=2026: f1040se--2026.pdf (sha256 e42733cb9e7e...), i1040se--2026.pdf (sha256 35e59e2ba83f...):
 line 13 is split into 13a (vehicle loan) and 13b (other); everything else is the same.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal
 from taxora.money import money
 
@@ -18,7 +19,7 @@ EXPENSE_LINES_BY_YEAR = {2024: EXPENSE_LINES, 2025: EXPENSE_LINES,
                          2026: EXPENSE_LINES[:8] + ("13a", "13b") + EXPENSE_LINES[9:]}
 
 
-class ScheduleEError(ValueError):
+class ScheduleEError(DiagnosticError):
     pass
 
 

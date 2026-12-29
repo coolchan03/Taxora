@@ -17,6 +17,7 @@ instructions (i1120--2025.pdf, Schedule K) give a rule:
 Each "Yes" that the form ties to an attachment adds it to `attachments`. Ownership and other
 facts are the corporation's reviewed answers; nothing here guesses them.
 """
+from taxora.diagnostics import DiagnosticError
 import re
 from decimal import Decimal
 
@@ -32,7 +33,7 @@ OPTIONAL = {"1_other", "3_parent", "15b", "29b", "29c"}
 EIN = re.compile(r"\d{2}-\d{7}\Z")
 
 
-class ScheduleKError(ValueError):
+class ScheduleKError(DiagnosticError):
     pass
 
 

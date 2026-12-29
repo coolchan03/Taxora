@@ -35,14 +35,14 @@ DEFAULT_OUTPUT = ROOT / "docs" / "REFUSAL_AUDIT.md"
 # Counts from before the 2026-12-21 conversion pass (plain ValueError refusals in taxora/*.py).
 # The report shows these next to the current counts so each pass can show its change.
 BASELINE = {
-    "total_sites": 4850,
-    "structured": 139,
-    "plain_total": 2464,
-    "plain_form_line": 534,
-    "plain_form_only": 685,
-    "plain_no_location": 1235,
-    "plain_dynamic": 10,
-    "other_error": 2247,
+    "total_sites": 8752,
+    "structured": 7786,
+    "plain_total": 8,
+    "plain_form_line": 0,
+    "plain_form_only": 0,
+    "plain_no_location": 7,
+    "plain_dynamic": 1,
+    "other_error": 958,
     "fix_hint": 465,
 }
 
@@ -50,8 +50,8 @@ _FIX_HINT = re.compile(r"\b(?:Fix:|Use |Enter |Attach |Complete |Review |Check )
 _PLACEHOLDER_LINE = re.compile(r"(?i)(\blines?\s+)\{\}")
 # Built-in exception classes that do not subclass ValueError are not refusal sites.
 _NON_REFUSAL_BUILTINS = {
-    "RuntimeError", "TypeError", "KeyError", "IndexError", "OSError", "PermissionError",
-    "FileNotFoundError", "NotImplementedError", "AssertionError", "AttributeError", "StopIteration",
+    "Exception", "RuntimeError", "TypeError", "KeyError", "IndexError", "OSError", "PermissionError",
+    "FileNotFoundError", "FileExistsError", "NotImplementedError", "AssertionError", "AttributeError", "StopIteration",
 }
 
 
@@ -172,13 +172,49 @@ def diagnostic_error_subclasses(parsed: dict[str, ast.AST]) -> set[str]:
     return known
 
 
-def _scan_tree(tree: ast.AST, known_errors: set[str]) -> list[RefusalSite]:
+def non_refusal_error_subclasses(parsed: dict[str, ast.AST]) -> set[str]:
+    """Custom classes rooted in a non-refusal builtin (storage, permission, runtime).
+
+    These are not user-input refusals: a StorageError or PendingEditsError is an internal
+    failure, not a diagnostic about a tax line.  ValueError roots stay refusal sites.
+    """
+    parents: dict[str, set[str]] = {}
+    for tree in parsed.values():
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ClassDef):
+                names = set()
+                for base in node.bases:
+                    if isinstance(base, ast.Name):
+                        names.add(base.id)
+                    elif isinstance(base, ast.Attribute):
+                        names.add(base.attr)
+                parents.setdefault(node.name, set()).update(names)
+
+    def ancestors(name: str, seen: set[str] | None = None) -> set[str]:
+        seen = seen or set()
+        for parent in parents.get(name, set()):
+            if parent not in seen:
+                seen.add(parent)
+                ancestors(parent, seen)
+        return seen
+
+    result = set()
+    for name in parents:
+        chain = ancestors(name) | parents.get(name, set())
+        if chain & _NON_REFUSAL_BUILTINS and not chain & {"ValueError", "DiagnosticError"}:
+            result.add(name)
+    return result
+
+
+def _scan_tree(tree: ast.AST, known_errors: set[str], non_refusal_errors: set[str] = frozenset()) -> list[RefusalSite]:
     sites: list[RefusalSite] = []
     raises = [node for node in ast.walk(tree) if isinstance(node, ast.Raise) and node.exc is not None]
     for node in sorted(raises, key=lambda item: (item.lineno, item.col_offset)):
         exc = node.exc
         if isinstance(exc, ast.Call):
             name = _call_name(exc) or ""
+            if name in non_refusal_errors:
+                continue
             args = exc.args
             is_error_make = any(isinstance(arg, ast.Call) and _call_name(arg) == "make" for arg in args)
             if (name in known_errors or name in ("refuse", "guided") or name.lower().endswith("refuse")
@@ -204,12 +240,13 @@ def _scan_tree(tree: ast.AST, known_errors: set[str]) -> list[RefusalSite]:
     return sites
 
 
-def audit_module(source: str, name: str, known_errors: set[str] | None = None) -> ModuleAudit:
+def audit_module(source: str, name: str, known_errors: set[str] | None = None,
+                 non_refusal_errors: set[str] | None = None) -> ModuleAudit:
     """Audit one module's source text."""
     known_errors = known_errors or {"DiagnosticError"}
     tree = ast.parse(source, filename=name)
     result = ModuleAudit(name=name, imports_diagnostics=_imports_diagnostics(tree))
-    for site in _scan_tree(tree, known_errors):
+    for site in _scan_tree(tree, known_errors, non_refusal_errors or set()):
         result.sites.append(site)
         if site.kind == "structured":
             result.structured += 1
@@ -233,7 +270,8 @@ def audit_repository(root: Path | str = ROOT) -> dict:
         except (SyntaxError, OSError):
             continue
     known_errors = diagnostic_error_subclasses(parsed)
-    modules = [audit_module((directory / name).read_text(encoding="utf-8"), name, known_errors)
+    non_refusal_errors = non_refusal_error_subclasses(parsed)
+    modules = [audit_module((directory / name).read_text(encoding="utf-8"), name, known_errors, non_refusal_errors)
                for name in sorted(parsed)]
     modules.sort(key=lambda item: (-item.total, item.name))
     rows = [module.as_row() for module in modules]

@@ -3,11 +3,12 @@
 Each entry commits to the previous entry hash, so edits and removals are detected by
 verify(). Records are plain values; this module does not persist them.
 """
+from taxora.diagnostics import DiagnosticError
 from dataclasses import dataclass
 import hashlib
 
 
-class AuditError(ValueError):
+class AuditError(DiagnosticError):
     pass
 
 

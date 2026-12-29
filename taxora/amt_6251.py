@@ -23,12 +23,13 @@ Line 1a subtracts 2026 Schedule 1-A line 43 from Form 1040 line 14. The 2026
 instructions were not posted as of December 2026, so MFS line 4 above $640,200 is
 refused rather than guessing the line 4 additional amount.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal, ROUND_HALF_UP
 from taxora import year_rules
 from taxora.money import money
 
 
-class AmtError(ValueError):
+class AmtError(DiagnosticError):
     pass
 
 

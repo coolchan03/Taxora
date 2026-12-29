@@ -9,6 +9,7 @@ Sources in the canonical reference library:
   * 2025 Corporate Income and Franchise Tax Instructions (83-100), pp. 17-18,
     SHA-256 319588af52ce61eb602d224ad9b1fb19ea7569e42149d3e86b03b19818b08a5b
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
@@ -46,7 +47,7 @@ _INPUTS = {
 }
 
 
-class MississippiIncomeScheduleError(ValueError):
+class MississippiIncomeScheduleError(DiagnosticError):
     pass
 
 

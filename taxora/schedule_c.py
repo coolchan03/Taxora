@@ -27,6 +27,7 @@ Passing the other year's keyword is refused. A 2024 result carries ``tax_year``.
 Line 16b is now vehicle loan interest and 16c other interest; line 27a (Form 7205) and 27b (other expenses) are as in 2025.
 Review-only.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal
 from taxora import form4562_amortization as form4562_amortization_rules
 from taxora.money import money
@@ -41,7 +42,7 @@ EXPENSE_LINES_BY_YEAR = {2024: EXPENSE_LINES, 2025: EXPENSE_LINES,
                          2026: EXPENSE_LINES[:10] + ("16c",) + EXPENSE_LINES[10:]}  # 2026 adds line 16c
 
 
-class ScheduleCError(ValueError):
+class ScheduleCError(DiagnosticError):
     pass
 
 

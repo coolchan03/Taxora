@@ -49,6 +49,7 @@ Refused (fail closed), each with an explicit message:
 Form 80-108 Schedule N line 2 remains reviewed input. The resident and nonresident
 entry engines now supply current liability and balance and route the charges during settlement.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
@@ -70,7 +71,7 @@ COLUMNS = ("A", "B", "C", "D")
 DUE_DATES = {"A": "Apr. 15, 2025", "B": "June 15, 2025", "C": "Sept. 15, 2025", "D": "Jan. 15, 2026"}
 
 
-class MississippiForm80320Error(ValueError):
+class MississippiForm80320Error(DiagnosticError):
     pass
 
 

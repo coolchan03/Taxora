@@ -5,6 +5,7 @@ Eligibility evidence (federal child-care credit, child-care expense qualificatio
 R-10614 star ratings, and 2020-2024 carryforward balances) is caller-reviewed.
 This module computes the printed worksheets and Schedule J lines 2-5 only.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
@@ -45,7 +46,7 @@ _SCHEDULE_E_EXEMPT_CODES = {
 }
 
 
-class LouisianaCreditInputError(ValueError):
+class LouisianaCreditInputError(DiagnosticError):
     """A required or supported Louisiana credit input is invalid."""
 
 

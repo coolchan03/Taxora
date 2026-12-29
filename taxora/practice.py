@@ -12,6 +12,7 @@ persist these plain data objects in their own store.
 """
 
 from __future__ import annotations
+from taxora.diagnostics import DiagnosticError
 
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
@@ -59,7 +60,7 @@ _FORMS_1040 = {"1040"}
 _FORMS_BUSINESS = frozenset(_THIRD_MONTH + _FOURTH_MONTH)
 
 
-class PracticeError(ValueError):
+class PracticeError(DiagnosticError):
     """Raised when practice data is missing, malformed or not allowed."""
 
 

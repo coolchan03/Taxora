@@ -7,6 +7,7 @@ admitted. Income line 2a (1099-PATR gross) is refused: its taxable column is 2b.
 
 tax_year=2026: f4835--2026.pdf (sha256 56941be657db...): the same lines and totals.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal
 from taxora.money import money
 
@@ -16,7 +17,7 @@ EXPENSE_LINES = ("8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18",
                  "22a", "22b", "23", "24", "25", "26", "27", "28", "29", "30a", "30b", "30c", "30d", "30e", "30f", "30g")
 
 
-class FarmRentalError(ValueError):
+class FarmRentalError(DiagnosticError):
     pass
 
 

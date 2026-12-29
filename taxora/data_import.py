@@ -15,6 +15,7 @@ Negative amounts, floats, malformed dates/years, empty cells, duplicate
 columns, unknown columns, and unbalanced trial balances are refused.
 """
 from __future__ import annotations
+from taxora.diagnostics import DiagnosticError
 
 import csv
 from decimal import Decimal
@@ -51,7 +52,7 @@ DIV_BOX_MAP.update({code: ("1099-DIV", "box" + code) for code in
                     ("1a", "1b", "2a", "2b", "2c", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13")})
 
 
-class DataImportError(ValueError):
+class DataImportError(DiagnosticError):
     """Raised when a source file or document cannot be safely parsed."""
 
 

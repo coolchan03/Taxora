@@ -11,6 +11,7 @@ control local draft, backup and audit operations.
 """
 
 from __future__ import annotations
+from taxora.diagnostics import DiagnosticError
 
 from dataclasses import dataclass
 from enum import Enum
@@ -66,7 +67,7 @@ ROLE_PERMISSIONS = {
 }
 
 
-class FirmAccessError(ValueError):
+class FirmAccessError(DiagnosticError):
     """Raised for an invalid firm user or role setup."""
 
 

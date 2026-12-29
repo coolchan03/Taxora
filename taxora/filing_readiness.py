@@ -11,6 +11,7 @@ Every report is JSON-safe and carries a SHA-256 digest of its canonical
 content. No taxpayer data is needed for the checks and nothing is persisted.
 """
 from __future__ import annotations
+from taxora.diagnostics import DiagnosticError
 
 from copy import deepcopy
 from hashlib import sha256
@@ -32,7 +33,7 @@ OPEN_ITEM_KEYS = (
 RESULT_FAILURE_KEYS = ("return_complete", "coverage_verified")
 
 
-class ReviewGateInputError(ValueError):
+class ReviewGateInputError(DiagnosticError):
     """A batch case or gate input is malformed and cannot be evaluated."""
 
 

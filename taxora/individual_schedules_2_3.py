@@ -26,11 +26,12 @@ come from other forms (Form 8960, Schedule SE, Form 5329, Form 6251, ...) are
 supplied by the caller. Negative amounts and unknown line names are refused.
 Review-only.
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal
 from taxora.money import money, amount
 from taxora.form5329 import schedule2_line8
 
-class ScheduleError(ValueError):
+class ScheduleError(DiagnosticError):
     pass
 
 

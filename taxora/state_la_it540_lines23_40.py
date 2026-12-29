@@ -47,6 +47,7 @@ Refused: negative or non-cent amounts, Line 35 above Line 34, Line 37 above Line
 is not greater than Line 24, and any call without reviewed=True. Every public function requires the LA release
 gate (`require_state_package("LA")`).
 """
+from taxora.diagnostics import DiagnosticError
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.release_scope import require_state_package
@@ -60,7 +61,7 @@ IT540_LINES_23_47_SOURCES = (
 )
 
 
-class LaLinesInvalidInput(ValueError):
+class LaLinesInvalidInput(DiagnosticError):
     """An input is missing, malformed, negative or outside the printed domain."""
 
 

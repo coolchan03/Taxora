@@ -10,6 +10,7 @@ Only verified entries with a 64-hex SHA-256 may back a computing module (any ent
 ``used_by`` is non-empty). Lookups for unregistered (form, year) pairs fail closed.
 Every pin here was checked against a fresh download in the notes for item 1.3.
 """
+from taxora.diagnostics import DiagnosticError
 from dataclasses import dataclass
 from typing import Optional
 import re
@@ -22,7 +23,7 @@ STATUSES = (VERIFIED, UNVERIFIED, BLOCKED)
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
-class SourceRegistryError(ValueError):
+class SourceRegistryError(DiagnosticError):
     pass
 
 
