@@ -13,7 +13,7 @@ on = pytest.mark.skipif(not release_scope.states_active(), reason="TAXORA_STATES
 
 @pytest.mark.v1_states_off
 def test_refuses_when_switch_off(monkeypatch):
-    monkeypatch.delenv("TAXORA_STATES", raising=False)
+    monkeypatch.setenv("TAXORA_STATES", "0")
     for call in (lambda: ok.tax_2025("single", 5000),
                  lambda: ok.compute_511_tax(filing_status="bad", line9_income="x", exemptions=-1)):
         with pytest.raises(ValueError, match="OK state workpaper is not active"):

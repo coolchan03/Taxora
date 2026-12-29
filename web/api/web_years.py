@@ -54,10 +54,13 @@ def prior_years_list():
 
 @contextlib.contextmanager
 def _states(enabled):
-    """The desktop's TAXORA_STATES switch, on only for this call and only when the user turned states on."""
+    """The desktop's TAXORA_STATES switch for this call.
+
+    States are on by default, so enabled=True turns them on (TAXORA_STATES=1) and enabled=False turns
+    them off for this call only (TAXORA_STATES=0). The previous value is restored afterwards.
+    """
     before = os.environ.get(STATES_ENV_VAR)
-    if enabled:
-        os.environ[STATES_ENV_VAR] = "1"
+    os.environ[STATES_ENV_VAR] = "1" if enabled else "0"
     try:
         yield
     finally:
@@ -75,7 +78,7 @@ def state_list():
 
 @method
 def state_coverage():
-    """One honest coverage row per state and DC: off/unreviewed, partial, printing counts. Never filing-ready."""
+    """One honest coverage row per state and DC: built/partial unreviewed, active, printing counts. Never filing-ready."""
     from taxora.state_coverage import coverage
     return coverage(2025)
 

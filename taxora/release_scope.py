@@ -1,12 +1,13 @@
-"""Release scope switches for Taxora v1.0.
+"""Release scope switches for Taxora.
 
-v1.0 is tax year 2025, federal first. State return code stays in the repository
-(registry, workpapers and rule packages are importable and tested), but state
-returns are not active in v1.0 unless the owner turns them on for a run.
+Tax year 2025 includes federal and state workpapers. State packages are active
+review workpapers: no state return is filing-ready and no preparer sign-off is
+recorded (see docs/STATE_REVIEW.md).
 
-The switch is the environment variable ``TAXORA_STATES``. Only an explicit
-truthy value (``1``, ``true``, ``on`` or ``yes``, in any case) turns states on.
-Anything else, including an unknown value, keeps states off (fail closed).
+The switch is the environment variable ``TAXORA_STATES``. When it is unset,
+states are active. Truthy values (``1``, ``true``, ``on`` or ``yes``, in any
+case) also turn states on. Falsy values (``""``, ``0``, ``false``, ``off`` or
+``no``) turn states off. An unknown value keeps states off (fail closed).
 """
 from __future__ import annotations
 
@@ -15,55 +16,57 @@ import os
 from taxora.diagnostics import refuse
 
 V1_TAX_YEAR = 2025
-V1_FEDERAL_ONLY = True
+V1_FEDERAL_ONLY = False
 STATES_ENV_VAR = "TAXORA_STATES"
 _TRUTHY = frozenset({"1", "true", "on", "yes"})
 _FALSY = frozenset({"", "0", "false", "off", "no"})
 
 
-def states_active(environ=None) -> bool:
-    """True only when states are explicitly switched on with TAXORA_STATES."""
+def _switch(environ=None) -> tuple[str, bool]:
+    """(state, active) for the TAXORA_STATES value; unset means on."""
     env = os.environ if environ is None else environ
-    raw = env.get(STATES_ENV_VAR, "")
-    text = str(raw).strip().lower()
-    return text in _TRUTHY
+    if STATES_ENV_VAR not in env:
+        return "on", True
+    text = str(env.get(STATES_ENV_VAR, "")).strip().lower()
+    if text in _TRUTHY:
+        return "on", True
+    if text in _FALSY:
+        return "off", False
+    return "invalid", False
+
+
+def states_active(environ=None) -> bool:
+    """True when states are active (TAXORA_STATES is unset or truthy)."""
+    return _switch(environ)[1]
 
 
 def states_switch_state(environ=None) -> str:
     """Return 'on', 'off' or 'invalid' for the current TAXORA_STATES value."""
-    env = os.environ if environ is None else environ
-    raw = env.get(STATES_ENV_VAR, "")
-    text = str(raw).strip().lower()
-    if text in _TRUTHY:
-        return "on"
-    if text in _FALSY:
-        return "off"
-    return "invalid"
+    return _switch(environ)[0]
 
 
 def states_inactive_message() -> str:
     """Plain explanation used by state entry points when the switch is off."""
     return (
-        "State returns are built and kept in the code base, but they are not active in "
-        f"Taxora v1.0 (tax year {V1_TAX_YEAR} is federal only). Set {STATES_ENV_VAR}=1 "
-        "to activate reviewed state packages for testing."
+        "State returns are not active for this run. The 2025 state workpapers stay in the code base; "
+        f"remove {STATES_ENV_VAR} or set {STATES_ENV_VAR}=1 to turn them back on."
     )
 
 
 def require_states_active(environ=None) -> None:
-    """Raise a structured refusal when state returns are not active for this run."""
+    """Raise a structured refusal when state returns are switched off for this run."""
     if not states_active(environ):
         switch = states_switch_state(environ)
         suffix = f" (the current {STATES_ENV_VAR} value is not recognised)" if switch == "invalid" else ""
         raise refuse("State returns", "Release switch", states_inactive_message() + suffix,
-                     f"Set {STATES_ENV_VAR}=1 to activate reviewed state packages for testing, or clear it to keep federal only.")
+                     f"Remove {STATES_ENV_VAR} or set {STATES_ENV_VAR}=1 to turn the 2025 state workpapers back on.")
 
 
 def require_state_package(code: str) -> None:
-    """Refuse a state workpaper call while state packages are not active.
+    """Refuse a state workpaper call while state packages are switched off.
 
-    State modules call this at the start of every public entry point, so v1.0
-    stays federal only unless TAXORA_STATES is set to a truthy value.
+    State modules call this at the start of every public entry point. States are
+    on by default; an explicit off value in TAXORA_STATES turns them off.
     """
     if states_active():
         return
@@ -71,7 +74,7 @@ def require_state_package(code: str) -> None:
     suffix = f" (the current {STATES_ENV_VAR} value is not recognised)" if switch == "invalid" else ""
     raise refuse("State returns", "Release switch",
                  f"{code} state workpaper is not active. " + states_inactive_message() + suffix,
-                 f"Set {STATES_ENV_VAR}=1 to activate reviewed state packages for testing, or clear it to keep federal only.")
+                 f"Remove {STATES_ENV_VAR} or set {STATES_ENV_VAR}=1 to turn the 2025 state workpapers back on.")
 
 
 def scope_label(environ=None) -> str:

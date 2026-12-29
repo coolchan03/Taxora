@@ -192,6 +192,18 @@
       "url": "https://forms.in.gov/Download.aspx?id=15774",
       "bytes": 737540,
       "sha256": "f9d7124f23018e78dcc1dc8e09cbfc45455a327ed38dd70e3b6af6bb142bb791"
+    },
+    {
+      "file": "IT41_2025.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16896",
+      "bytes": 217050,
+      "sha256": "b39f47ba7b603572ca38010ea6ce5588e9f212203f656ef4292ec690bdd062ec"
+    },
+    {
+      "file": "IT41_booklet_2025.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16903",
+      "bytes": 375554,
+      "sha256": "c222464fad374212dd09c32f1f8ce28ca4075a025ad84705c354e8469787ca73"
     }
   ]
 }

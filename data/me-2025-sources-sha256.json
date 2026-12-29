@@ -1,0 +1,179 @@
+{
+  "note": "ME 2025 official state tax forms and instructions (maine.gov/revenue).",
+  "files": [
+    {
+      "file": "25_1040ME_fillable.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1040ME_fillable.pdf",
+      "bytes": 2124806,
+      "sha256": "6692450e683dc565a1f6605ce76eebb9244cbee7f02151943f603391593be197"
+    },
+    {
+      "file": "25_1040me_sch_1a_fillable_0.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1040me_sch_1a_fillable_0.pdf",
+      "bytes": 2437149,
+      "sha256": "f9d4b7c23768558f043aaadca26770e257cfcc94bbe4e41510d6b1c48c313235"
+    },
+    {
+      "file": "25_1040me_sch_1s_fillable.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1040me_sch_1s_fillable.pdf",
+      "bytes": 3587877,
+      "sha256": "f158b7ef00c8f1bc27c8c35a65d5478dd410804b30afb20f279e3a81d9e5ca0a"
+    },
+    {
+      "file": "25_1040me_sch_nr_fillable.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1040me_sch_nr_fillable.pdf",
+      "bytes": 2438332,
+      "sha256": "c575e3b4d032f4cec1e9a76950b1744f0539fde5af68ed19a9ef832a7bf194ac"
+    },
+    {
+      "file": "25_1040me_sch_nrh_fillable.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1040me_sch_nrh_fillable.pdf",
+      "bytes": 2583152,
+      "sha256": "5d84d5c3177b07e387582908e9e93adc5ec1e71502c34e521aa677a5a6b934a5"
+    },
+    {
+      "file": "25_1040me_sch_ptfc_fillable.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1040me_sch_ptfc_fillable.pdf",
+      "bytes": 3605918,
+      "sha256": "b537fa6d845ac1b9e5f1290a5c88928843f615646d68ba288e3cb6f11e5f2deb"
+    },
+    {
+      "file": "25_1040me_sch_2_fillable.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1040me_sch_2_fillable.pdf",
+      "bytes": 2434364,
+      "sha256": "b2364edb64daba3c4fe1d20e6a15013f288f70e01d763c5aced34c8197acbab7"
+    },
+    {
+      "file": "25_wkst_ab_fillable.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_wkst_ab_fillable.pdf",
+      "bytes": 3588286,
+      "sha256": "71719e5991b677dbf31bc127d0309696f2a75dc87f88b128605077b0cd308a69"
+    },
+    {
+      "file": "25_1040me_wksht_c_fillable.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1040me_wksht_c_fillable.pdf",
+      "bytes": 2384180,
+      "sha256": "da63787a0b4135ff7c20328e1b9db58f0a93fdad32a73afaebda5304d8c0f813"
+    },
+    {
+      "file": "25_1120me_downloadable_fillable.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1120me_downloadable_fillable.pdf",
+      "bytes": 1940803,
+      "sha256": "bcce1613e69f41d9bf8de283e51c4ff05ad202cf4093fdc95d6bc95678b087ac"
+    },
+    {
+      "file": "25_1120me_sched_1A_fillable.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1120me_sched_1A_fillable.pdf",
+      "bytes": 2595903,
+      "sha256": "6b51c934bfb9d37b3626e036b68797b2e1d9884997d147f55f48f0119d8cc3d1"
+    },
+    {
+      "file": "25_1120me_sched_1S_fillable.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1120me_sched_1S_fillable.pdf",
+      "bytes": 2023797,
+      "sha256": "394c997cf1e35d102dd015cb3e003ed94b99d66d04f2f7083c25b1d5ac1290c7"
+    },
+    {
+      "file": "25_1040me_gen_instr_w_cover_pg.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1040me_gen_instr_w_cover_pg.pdf",
+      "bytes": 473431,
+      "sha256": "00f731e053a19cc464595fbf38d61e11daa1e3e5a7bed525708a12d9b426051d"
+    },
+    {
+      "file": "25_1120me_all_instructions.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1120me_all_instructions.pdf",
+      "bytes": 442172,
+      "sha256": "24b6bf7b6406fabe1ccd13e4c52fdf5cccf752ff05758c825d4ad19662c60b6b"
+    },
+    {
+      "file": "25_child_care_tx_cr_fillable.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_child_care_tx_cr_fillable.pdf",
+      "bytes": 794172,
+      "sha256": "8a2127daa80fd00d719cc4b59d32307ccaea20a1686211e61d4f4e3ae48a839b"
+    },
+    {
+      "file": "25_dependent_exemption_tx_cr_fillable.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_dependent_exemption_tx_cr_fillable.pdf",
+      "bytes": 2576887,
+      "sha256": "8afefe27ff1d6d42088e7cdadc124f4eefb69bc66f79dbb6aab271640ef8ff10"
+    },
+    {
+      "file": "25_1040_sch_a_fillable.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1040_sch_a_fillable.pdf",
+      "bytes": 2379292,
+      "sha256": "059942db98662d3c90ef97f0e162bc0ca671cd2a05669c20d1eb26ceef93566c"
+    },
+    {
+      "file": "25_tax_tables.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_tax_tables.pdf",
+      "bytes": 228309,
+      "sha256": "c65c00399a99d92149ad6f558f6493660af2f5c97ea863970e699d1a74128b24"
+    },
+    {
+      "file": "ind_tax_rate_sched_2025.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/ind_tax_rate_sched_2025.pdf",
+      "bytes": 145012,
+      "sha256": "af76db2b2f358f8c19baa35d61d8a0b383613a2503982cd60e519ce393e1ec5e"
+    },
+    {
+      "file": "25_form_2210_fillable.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_form_2210_fillable.pdf",
+      "bytes": 2539253,
+      "sha256": "94575b40b384f7ae552eef83b081e4cd10f68ecf06c0ebbd4d3e85883920eb35"
+    },
+    {
+      "file": "25_1040me_sch_cp_fillable.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1040me_sch_cp_fillable.pdf",
+      "bytes": 2468096,
+      "sha256": "7c27127ad2b56f2092668d4d3a267c6e6a6f5284ea12150094d0bf3e4a57fa32"
+    },
+    {
+      "file": "25_item_stand_ded_phaseout_wksht.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_item_stand_%20ded_phaseout_wksht.pdf",
+      "bytes": 101748,
+      "sha256": "e833fd62e66f60dcf3ecb1531a241db65d69ae8af5109044744a96ce0f63adc7"
+    },
+    {
+      "file": "25_pers_exempt_phaseout_wksht.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1040es_pers_exempt_phaseout_wksht.pdf",
+      "bytes": 143792,
+      "sha256": "229caca2f8c3f60ea7030038c4960a11ffe2f3486702f1eeaf94fddeac91fe6e"
+    },
+    {
+      "file": "25_sch_a_other_tax_cr_wksht_fillable.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_sch_a_other_tax_cr_wksht_fillable.pdf",
+      "bytes": 2523240,
+      "sha256": "40595ad3734530b87f37254d638cbe0e64f8cea80caf727b8077909e8c455b53"
+    },
+    {
+      "file": "25_1040_min_tax_cred_wksht_fillable.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1040_min_tax_cred_wksht_fillable.pdf",
+      "bytes": 2339135,
+      "sha256": "98fc04ca4fc2e4fb357444fa231857005e5cd33eb4fccd7794cd38c94d20b013"
+    },
+    {
+      "file": "25_1040me_wksht_b_instr.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1040me_wksht_b_instr.pdf",
+      "bytes": 155257,
+      "sha256": "7f8a900836f824af608b6d604aaf7eacc57712207c20b9896b955016ee3be1d1"
+    },
+    {
+      "file": "25_adult_dep_care_cred_wksht_fillable.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_adult_dep_care_cred_wksht_fillable.pdf",
+      "bytes": 2429695,
+      "sha256": "a964eda8229dac1ecd0371fe4d5d920502fdc3c3dad745bc6f91905cca5546a2"
+    },
+    {
+      "file": "25_earned_income_cred_fillable.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_earned_income_cred_fillable.pdf",
+      "bytes": 2404561,
+      "sha256": "cde5867ee68835e697b8e9e288e1288b266f28add4591a6e4ca058ee20628234"
+    },
+    {
+      "file": "25_cred_tax_pd_othr_juris_fillable.pdf",
+      "url": "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_cred_tax_pd_othr_juris_fillable.pdf",
+      "bytes": 2456403,
+      "sha256": "1fb2888acb29fa807b6b5ca14e5b8cfef47ca018f79cbbcaaa58090ce6832670"
+    }
+  ]
+}

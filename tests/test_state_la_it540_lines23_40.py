@@ -15,7 +15,7 @@ ON = {STATES_ENV_VAR: "1"}
 class SwitchTests(unittest.TestCase):
     def test_switch_off_refuses_every_public_function(self):
         with mock.patch.dict(os.environ):
-            os.environ.pop(STATES_ENV_VAR, None)
+            os.environ[STATES_ENV_VAR] = "0"
             with self.assertRaisesRegex(ValueError, "LA state workpaper is not active"):
                 use_tax_worksheet(taxable_purchases=100, reviewed=True)
             with self.assertRaisesRegex(ValueError, "LA state workpaper is not active"):

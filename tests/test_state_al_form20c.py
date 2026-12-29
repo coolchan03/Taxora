@@ -11,7 +11,7 @@ on = pytest.mark.skipif(not release_scope.states_active(), reason="TAXORA_STATES
 
 @pytest.mark.v1_states_off
 def test_refuses_when_switch_off(monkeypatch):
-    monkeypatch.delenv("TAXORA_STATES", raising=False)
+    monkeypatch.setenv("TAXORA_STATES", "0")
     with pytest.raises(ValueError, match="AL state workpaper is not active"):
         al.compute_20c(line1_federal_taxable_income="bad", apportionment_percent=None)
 

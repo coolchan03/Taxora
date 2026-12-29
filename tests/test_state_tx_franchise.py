@@ -55,7 +55,7 @@ class TxStatusTests(unittest.TestCase):
         s = tx_franchise_status(Decimal("1000000"))
         self.assertEqual(s["taxable_entity"], False)
         self.assertEqual(s["no_tax_due"], True)
-        self.assertEqual(s["state_status"], "unsupported")
+        self.assertEqual(s["state_status"], "built")
         self.assertEqual(s["jurisdiction"], "TX")
 
     def test_above_threshold_is_taxable_entity(self):
@@ -370,7 +370,7 @@ class TxItem17Tests(unittest.TestCase):
 
     def test_item17_refused_when_states_switch_is_off(self):
         env = dict(os.environ)
-        env.pop("TAXORA_STATES", None)
+        env["TAXORA_STATES"] = "0"
         with mock.patch.dict(os.environ, env, clear=True):
             with self.assertRaises(ValueError) as ctx:
                 compute_tx_item17(active_duty=Decimal("1"))

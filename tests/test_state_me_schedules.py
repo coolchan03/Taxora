@@ -14,7 +14,9 @@ class SwitchOffTests(unittest.TestCase):
         with mock.patch.dict("os.environ", {"TAXORA_STATES": ""}):
             for call in (lambda: sch.schedules_1({}, {}), lambda: sch.schedule_nr({}, maine_agi=D(1), tax=D(1)),
                          lambda: sch.other_jurisdiction_credit((), maine_agi=D(1), tax=D(1)), lambda: sch.adult_dependent_care("0", 1, federal_agi=D(0)),
-                         lambda: sch.dependent_exemption_credit("single", 0, maine_agi=D(0)), lambda: sch.sales_tax_fairness_credit("single", {})):
+                         lambda: sch.dependent_exemption_credit("single", 0, maine_agi=D(0)), lambda: sch.sales_tax_fairness_credit("single", {}),
+                         lambda: sch.property_tax_fairness_credit("single", {}), lambda: sch.child_care_credit("0", "0", "0", "0"),
+                         lambda: sch.earned_income_credit("0")):
                 with self.assertRaisesRegex(ValueError, "not active"):
                     call()
 
@@ -24,8 +26,16 @@ class MeScheduleTests(unittest.TestCase):
     def test_schedules_1(self):
         r = compute_1040me(**BASE, schedule_1a={"1": "500"}, schedule_1s={"1": "200", "2": "300"},
                            pensions=[dict(military="1000", other="60000", social_security="40000")])
-        # 1,000 + (48,216 - 40,000)
+        # 1,000 + (48,216 - 40,000); federal AGI 50,000 is under the pension phaseout threshold
         self.assertEqual((r["schedule_1"]["S4"], r["15a"], r["15b"], r["16"]), (9216, 500, 9716, 40784))
+        # Phaseout worksheet: single, federal AGI 175,000 is 50,000 over 125,000 / 100,000 = .5000.
+        phased = compute_1040me(**{**BASE, "federal_agi": "175000"}, pensions=[dict(military="1000", other="60000", social_security="40000")])
+        self.assertEqual(phased["schedule_1"]["S4"], 5108)                  # 8,216 x 50% = 4,108 + 1,000
+        capped = sch.schedules_1({}, {}, [dict(military="1000", other="60000", social_security="40000")],
+                                 filing_status="single", federal_agi="225000")
+        self.assertEqual(capped["S4"], 1000)                               # phaseout ratio capped at 1.0000
+        self.assertEqual(sch.schedules_1({}, {}, [dict(military="1000", other="60000", social_security="40000")],
+                                         filing_status="mfs", federal_agi="200000")["S4"], 1000)  # 75,000 / 50,000 = 1
         for call in (lambda: sch.schedules_1({"11": "1"}, {}), lambda: sch.schedules_1({}, {"4": "1"}), lambda: sch.schedules_1({}, {"16": "1466"}),
                      lambda: sch.schedules_1({}, {}, [{}] * 3), lambda: compute_1040me(**BASE, additions="1", schedule_1a={"1": "1"})):
             with self.assertRaises(ValueError):
@@ -70,6 +80,51 @@ class MeScheduleTests(unittest.TestCase):
         for call in (lambda: f("mfs", 0), lambda: compute_1040me(**BASE, sales_tax_credit="1", sales_tax_fairness={"total_income": "1"})):
             with self.assertRaises(ValueError):
                 call()
+
+    def test_property_tax_fairness_credit(self):
+        # Official Schedule PTFC/STFC lines 4-16: single, total income 30,000, property tax 1,500.
+        f = lambda **k: sch.property_tax_fairness_credit("single", {**{"total_income": "30000", "property_tax": "1500"}, **k})
+        r = f()
+        self.assertEqual((r["8"], r["9"], r["10"], r["11"], r["12"], r["13"], r["16"]), (2550, 1500, 1200, 300, 1000, 300, 300))
+        self.assertTrue(r["eligible"])
+        self.assertEqual(f(disabled_veteran=True)["16"], 600)                 # line 14a adds line 13
+        self.assertEqual(f(age_65=True)["16"], 300)                             # line 8 4,100, line 12 2,000
+        self.assertEqual(f(total_income="63750")["16"], 0)                     # limit is strictly less than 63,750
+        self.assertFalse(f(total_income="63750")["eligible"])
+        # Rent 12,000 including utilities with no known part: 15% = 1,800; net rent 10,200; 15% = 1,530.
+        r = sch.property_tax_fairness_credit("single", dict(total_income="30000", rent="12000", rent_includes_utilities=True))
+        self.assertEqual((r["5c"], r["5d"], r["5e"], r["6"], r["9"], r["11"], r["16"]), (1800, 10200, 1530, 1530, 1530, 330, 330))
+        self.assertEqual(sch.property_tax_fairness_credit("hoh", dict(total_income="82500", dependents=2, property_tax="2000"))["eligible"], True)
+        self.assertEqual(sch.property_tax_fairness_credit("hoh", dict(total_income="82500", dependents=1, property_tax="2000"))["eligible"], False)
+        for call in (lambda: sch.property_tax_fairness_credit("mfs", {}),
+                     lambda: f(rent="100", rent_includes_utilities=True, utilities_part="101")):
+            with self.assertRaises(ValueError):
+                call()
+
+    def test_child_care_and_earned_income_credit(self):
+        # Official Child Care Credit Worksheet: 6,000 total, column A 4,000, column B 2,000, federal credit 1,200.
+        cc = sch.child_care_credit("6000", "4000", "2000", "1200")
+        self.assertEqual((cc["1b_a"], cc["1b_b"], cc["2a_a"], cc["2a_b"], cc["3_a"], cc["3_b"], cc["4"], cc["5"], cc["6"]),
+                         (D("0.6667"), D("0.3333"), D(800), D(400), D(200), D(200), D(400), D(400), D(0)))
+        cc = sch.child_care_credit("6000", "6000", "0", "2400")
+        self.assertEqual((cc["4"], cc["5"], cc["6"]), (600, 500, 100))       # $500 refundable limit
+        r = compute_1040me(**BASE, child_care=dict(total_expenses="6000", regular_expenses="6000", star5_expenses="0", federal_credit="2400"))
+        self.assertEqual((r["25c"], r["23"]), (500, 100))
+        self.assertEqual(sch.earned_income_credit("1000"), 250)                 # 25% with a qualifying child
+        self.assertEqual(sch.earned_income_credit("1000", False), 500)          # 50% without
+        r = compute_1040me(**BASE, federal_eitc="1000", eitc_has_qualifying_child=False)
+        self.assertEqual(r["25c"], 500)
+        with self.assertRaises(ValueError):
+            sch.child_care_credit("1000", "600", "500", "100")
+
+    def test_property_tax_fairness_wiring(self):
+        r = compute_1040me(**BASE, property_tax_fairness=dict(total_income="30000", property_tax="1500"))
+        self.assertEqual(r["25d"], 300)
+        self.assertEqual(r["property_tax_fairness"]["16"], 300)
+        for kw in (dict(property_tax_credit="1", property_tax_fairness={"total_income": "1"}),
+                   dict(property_tax_fairness={"total_income": "1"}, residency="nonresident", schedule_nr={"maine": "0", "non_maine": "1"})):
+            with self.assertRaises(ValueError, msg=str(kw)):
+                compute_1040me(**BASE, **kw)
 
 
 if __name__ == "__main__":

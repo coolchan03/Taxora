@@ -1,8 +1,7 @@
-"""Vermont 2025 Schedules IN-112 and IN-113 with their worksheets, for Form IN-111. UNVERIFIED.
+"""Vermont 2025 Schedules IN-112 and IN-113 with their worksheets, for Form IN-111.
 
-UNVERIFIED SECONDARY SOURCE: tax.vermont.gov answered HTTP 403, so every rule below comes from third-party copies. Not pinned, not counted as
-verified, not final. Official sources control.
-  https://www.incometaxpro.com/forms/2025/vt/ (in-112-form.pdf, in-113-form.pdf, Rev. 10/25; in-111-instructions.pdf, pages 11-13, 15-17 and 33-36)
+Official pinned sources (references/state-local/US-VT/2025/, SHA-256 in data/vt-2025-sources-sha256.json; tax.vermont.gov):
+  IN-112-2025.pdf, IN-112-Instr-2025.pdf, IN-113-2025.pdf, IN-113-Instr-2025.pdf, IN-111-Instr-2025.pdf.
 Rules read: IN-112 Part I line 19 = additions less subtractions. Medical deduction = medical less standard deduction and exemptions. Retirement exemption: all
   below $55,000 ($70,000 joint) of AGI, gone at $65,000 ($80,000), social security in full or other uncovered pensions up to $10,000. Military retirement: all
   up to $125,000, gone at $175,000. Part II: 72% of the federal care credit; $1,000 per child born 2019-2025 less $20 for each started $1,000 over $125,000;
@@ -10,9 +9,10 @@ Rules read: IN-112 Part I line 19 = additions less subtractions. Medical deducti
   IN-113 line 35 = Vermont income / AGI as a percentage to four decimals, 0 to 100.
   Child care contribution 0.11% of Vermont self-employment income. Use tax by the estimate table or 6% of purchases.
 Refused: refundable credits for a nonresident, military training pay over $2,000 or with AGI of $50,000 or more, negative entries.
-Not built: Schedules IN-117, IN-119, IN-153, IN-152, HS-122, HI-144 and RCC-146 (amounts are typed).
+Not built: Schedules IN-117, IN-119, IN-153, HS-122, HI-144 and RCC-146 (amounts are typed). Worksheet IN-152 is in
+  taxora/state_vt_in152.py.
 """
-from decimal import Decimal, ROUND_CEILING
+from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 
 from taxora._state_lines import ZERO, count, form_lines, nonneg, ratio, signed, whole
 from taxora.entry_state_tables import grid, record
@@ -89,7 +89,8 @@ def refundable_credits(credits, *, agi, vermont_income=None, total_income=None):
     s["12"] = max(ZERO, 250 - 5 * (max(ZERO, agi - 25000) // 100)) if credits.get("veteran") else ZERO
     s["13"] = s["17"] = s["2"] + s["4"] + s["7"] + s["12"]
     if total_income is not None:
-        s["16"] = ratio(vermont_income, total_income, 6, cap=True) * 100
+        s["14"], s["15"] = nonneg(form, "line 14", str(vermont_income)), nonneg(form, "line 15", str(total_income))
+        s["16"] = (ratio(vermont_income, total_income, 6, cap=True) * 100).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
         s["17"] = whole(s["13"] * s["16"] / 100)
     return s
 
@@ -119,7 +120,8 @@ def income_adjustment(*, agi, columns=None, military=None):
     s["32"] = sum(pay.values(), ZERO)
     s["33"] = s["31"] + s["32"]
     s["34"] = s["30"] - s["33"]
-    s["35"] = ZERO if s["34"] < 0 else Decimal(100) if s["30"] <= 0 else ratio(s["34"], s["30"], 6, cap=True) * 100
+    s["35"] = (ZERO if s["34"] < 0 else Decimal(100) if s["30"] <= 0
+                else ratio(s["34"], s["30"], 6, cap=True) * 100).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
     return s
 
 

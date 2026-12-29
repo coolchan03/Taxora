@@ -14,7 +14,7 @@ class UnverifiedTests(unittest.TestCase):
         # only the Grand Rapids city forms are official pins; no State of Michigan form may be listed
         text = (Path(__file__).resolve().parent.parent / "data" / "mi-2025-sources-sha256.json").read_text(encoding="utf-8")
         self.assertEqual({f["file"] for f in json.loads(text)["files"]}, {"gr-res.pdf", "gr-nr.pdf", "gr-py.pdf"})
-        self.assertEqual(jurisdiction_status("MI", 2025)["status"], "unsupported")
+        self.assertEqual(jurisdiction_status("MI", 2025)["status"], "built")
 
     def test_refused_when_off(self):
         with mock.patch.dict("os.environ", {"TAXORA_STATES": ""}):

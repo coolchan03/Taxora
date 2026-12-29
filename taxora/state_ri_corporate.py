@@ -1,18 +1,27 @@
-"""Rhode Island 2025 business corporation tax from the statute. UNVERIFIED LAYOUT: Forms RI-1120C and RI-1120S could not be opened (403).
+"""Rhode Island 2025 business corporation tax (Forms RI-1120C, RI-1120S and RI-1065).
 
-Source, read 2026-12-23 at webserver.rilegislature.gov (cited, not pinned): R.I. Gen. Laws 44-11-2 (7% of apportioned net income, $400 minimum,
-S corporations pay the minimum), 44-11-14(b) (receipts factor only for C corporations), 44-11-11(b) (loss carried forward 20 years from 2025).
-Reading: losses are deducted before apportionment, as part of net income.
+Official pinned sources (references/state-local/US-RI/2025/, SHA-256 in data/ri-2025-sources-sha256.json; tax.ri.gov):
+  2025 RI-1120C_w.pdf, 2025 RI-1120S_w.pdf, 2025 1120C Instructions with Credit Worksheets.pdf,
+  2025 RI-1120S Instructions.pdf, 2025 Business Corp General Instructions.pdf.
+Rules read: R.I. Gen. Laws 44-11-2 (7% of apportioned net income, $400 minimum; S corporations pay the $400 minimum), receipts factor only
+  for C corporations (RI-1120C Schedule A line 5, Schedule A lines 4-8), loss carried forward 20 years from 2025 (44-11-11(b)).
+  Losses are deducted before apportionment, as part of net income.
 Refused: unreviewed input, credits below the minimum. Not built: combined reports, regulated investment companies, S corporation federal tax
   items, partnerships and LLC charges, the loss carryforward schedule and the list of adjustments (entered as totals).
 """
 from decimal import Decimal
 
-from taxora._state_corporation_law import CAPTIONS, factor, finish, label, less_loss, start
+from taxora._state_corporation_law import CAPTIONS, factor, finish, less_loss, start
 from taxora._state_lines import whole
 from taxora.release_scope import require_state_package
 
 RATE, MINIMUM = Decimal("0.07"), 400
+SOURCES = ("https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20RI-1120C_w.pdf",
+           "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20RI-1120S_w.pdf",
+           "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%201120C%20Instructions%20with%20Credit%20Worksheets.pdf",
+           "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20RI-1120S%20Instructions.pdf",
+           "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20Business%20Corp%20General%20Instructions.pdf")
+VERIFICATION = "Official pinned 2025 Rhode Island RI-1120C and RI-1120S forms and instructions (tax.ri.gov)."
 ENTRY_CAPTIONS = {**CAPTIONS, "s_corporation": "S corporation (minimum tax only)"}
 
 
@@ -26,4 +35,4 @@ def compute_ri_corporate(*, s_corporation=False, federal_taxable_income="0", add
     s["apportioned_income"] = whole(s["taxable_income"] * s["sales_factor"])
     tax = Decimal(0) if s_corporation else whole(s["apportioned_income"] * RATE)
     return {**finish(p, s, tax, MINIMUM, credits, payments),
-            "verification": label("Rhode Island", "Form RI-1120C or RI-1120S", "R.I. Gen. Laws 44-11-2, 44-11-14")}
+            "verification": VERIFICATION, "sources": SOURCES}

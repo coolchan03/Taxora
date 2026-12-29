@@ -1,0 +1,167 @@
+{
+  "note": "RI 2025 official state tax forms, tables and instructions (tax.ri.gov).",
+  "files": [
+    {
+      "file": "2025_1040WE_w.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025_1040WE_w.pdf",
+      "bytes": 9567972,
+      "sha256": "ac024a0d865fd08ca8cc6a907ae78b0aa74a3f3bd3b6c35d845f4294ba4d9f52"
+    },
+    {
+      "file": "2025_1040NRWE_w.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025_1040NRWE_w.pdf",
+      "bytes": 15248703,
+      "sha256": "f02af7292b26d926211d586099f19df777ab0c4bb43c46b63fd01dd243143d60"
+    },
+    {
+      "file": "2025 1040H_w.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%201040H_w.pdf",
+      "bytes": 3607165,
+      "sha256": "0a193527b459d1d7d71a217cf8d8cb5a2395a4c84bc7ea8e8fdc299088e3eca2"
+    },
+    {
+      "file": "2025 RI Schedule M_w.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20RI%20Schedule%20M_w.pdf",
+      "bytes": 3171452,
+      "sha256": "6a744d347930e67c445b6c81022851a993b0808f157aa6ad7d99a7b25eea0e06"
+    },
+    {
+      "file": "2025 RI Schedule CR_w.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20RI%20Schedule%20CR_w.pdf",
+      "bytes": 874559,
+      "sha256": "c3ec8da349615ee9bc878190d51bea4bc58564465a9d062eafcb679a8fc7bf8e"
+    },
+    {
+      "file": "2025 RI Schedule U_w.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20RI%20Schedule%20U_w.pdf",
+      "bytes": 1191854,
+      "sha256": "ac337f56e885398ebe811274adac544a980273e2e0eedce7208bd4c1cf2e1ed9"
+    },
+    {
+      "file": "2025 RI-1120C_w.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20RI-1120C_w.pdf",
+      "bytes": 108936,
+      "sha256": "3fae606f9561c80437df6ad66071f9bfb202ca9f90da02d34619529ffe1d4022"
+    },
+    {
+      "file": "2025 RI-1120S_w.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20RI-1120S_w.pdf",
+      "bytes": 104639,
+      "sha256": "da6e360e0bb22582cf8040e588bb2b996a2319c04e559c7be354d23242eb573b"
+    },
+    {
+      "file": "2025 RI-1065_w.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20RI-1065_w.pdf",
+      "bytes": 109454,
+      "sha256": "a0da8e511b091b299b0f414605b0ef47b035428706e1c525df12dd656b29e318"
+    },
+    {
+      "file": "2025 RI Tax Tables_Full.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20RI%20Tax%20Tables_Full.pdf",
+      "bytes": 119826,
+      "sha256": "a7a6f399885411d31291898c5c9e2607c6321262057c494520cd8226739429b2"
+    },
+    {
+      "file": "2025 1040R Instructions 122025.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2025-12/2025%201040R%20Instructions%20122025.pdf",
+      "bytes": 221814,
+      "sha256": "17c4d5abe85fe61e69da5daa349865576b5a66425a147dd5686a922b0c208336"
+    },
+    {
+      "file": "2025 1040NR Instructions 122025.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2025-12/2025%201040NR%20Instructions%20122025.pdf",
+      "bytes": 233482,
+      "sha256": "0de4dad2f410f27e3ed20b279286c6d38680454427604812ade148e97e9c0015"
+    },
+    {
+      "file": "2025 Business Corp General Instructions.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20Business%20Corp%20General%20Instructions.pdf",
+      "bytes": 748115,
+      "sha256": "29839567809985cfeacf85d5be2b0ac31246d651c9094428ca490b6367b07e00"
+    },
+    {
+      "file": "2025 1120C Instructions with Credit Worksheets.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%201120C%20Instructions%20with%20Credit%20Worksheets.pdf",
+      "bytes": 127001,
+      "sha256": "6541e7d867b2811603ba66bf52e019774089c6e6d548913dbb4c1194e0314c9d"
+    },
+    {
+      "file": "2025 RI-1065 Instructions.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20RI-1065%20Instructions.pdf",
+      "bytes": 251338,
+      "sha256": "d1fee0aa917f6d429d1d1a688ac89586e87e23fb3df14bb138fb1cf8325e240d"
+    },
+    {
+      "file": "2025 RI-1120S Instructions.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20RI-1120S%20Instructions.pdf",
+      "bytes": 319617,
+      "sha256": "07d1247313e7c861ba16b5241cb008960d3710a72726042868b9b0fbc8c2fff8"
+    },
+    {
+      "file": "2025 1040MU_w.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%201040MU_w.pdf",
+      "bytes": 594227,
+      "sha256": "fedaf6d1a263f73370f778a6c2fb496466b04cbe63c51b820553eedfe4e232cf"
+    },
+    {
+      "file": "2025 RI-1040NR Schedule II_w.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20RI-1040NR%20Schedule%20II_w.pdf",
+      "bytes": 1827706,
+      "sha256": "7431ecdb5c5ebe139609b2b1fc9dc2ba09e707425887fefeff6871bbe870ee23"
+    },
+    {
+      "file": "2025 RI-1040NR Schedule III_w.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20RI-1040NR%20Schedule%20III_w.pdf",
+      "bytes": 1751066,
+      "sha256": "09beb754f7f2821b35edde2e8b4ef5a69136916992f4034603e7ae412e6d3b1e"
+    },
+    {
+      "file": "2025 RI-2210_w.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20RI-2210_w.pdf",
+      "bytes": 1443375,
+      "sha256": "4464abe9e62d9f86fc681dc100783e68fb96305ec7a977039af7e6ea09d06b86"
+    },
+    {
+      "file": "2025 RI-2210A_w.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20RI-2210A_w.pdf",
+      "bytes": 637956,
+      "sha256": "7b9bc9140493f29cf1c15749317658cd3fc156d69b915e659dab8a7704713338"
+    },
+    {
+      "file": "2025 Tax Rate and Worksheets.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20Tax%20Rate%20and%20Worksheets.pdf",
+      "bytes": 27748,
+      "sha256": "1d33746ace050d28a83e3d96bca6f515049b41d2aeaff80e5347325125309a60"
+    },
+    {
+      "file": "2025 RI-6238_w.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20RI-6238_w.pdf",
+      "bytes": 1542511,
+      "sha256": "707133346b5369eb067e445cdaaf016aae6320ac434cff76a67e23621bf56dcd"
+    },
+    {
+      "file": "2025 RI Schedule HR1 - Individual_w_0.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20RI%20Schedule%20HR1%20-%20Individual_w_0.pdf",
+      "bytes": 53348,
+      "sha256": "c36e1956781de1e86a47cc72b0d461255b0908e211ba4feac30c201789824f0e"
+    },
+    {
+      "file": "2025 RI-1040NRMU_w.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20RI-1040NRMU_w.pdf",
+      "bytes": 717293,
+      "sha256": "cd0ac02fa4ea3028c8234b203e8383138159bf4db78d8d4f9e635bc3e8230207"
+    },
+    {
+      "file": "Social Security Worksheet_b.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/Social%20Security%20Worksheet_b.pdf",
+      "bytes": 29414,
+      "sha256": "a839cab443f371964eff75e543317b5bd74ef261c847e8600673329062d6c429"
+    },
+    {
+      "file": "2025 IndManPenaltyWorksheet_b.pdf",
+      "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20IndManPenaltyWorksheet_b.pdf",
+      "bytes": 30116,
+      "sha256": "0fc12c570abb048450c09db9cd5a73dc6aa1635eeb95a8dd0384690bc56313ac"
+    }
+  ]
+}

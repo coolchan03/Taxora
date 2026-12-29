@@ -1,21 +1,23 @@
-"""Rhode Island 2025 Form RI-1040 (full-year resident): lines 1-18, bounded. UNVERIFIED.
+"""Rhode Island 2025 Form RI-1040 (full-year resident): lines 1-18, bounded.
 
-UNVERIFIED SECONDARY SOURCE: tax.ri.gov answered HTTP 403, so every rule below comes from third-party copies.
-It is not pinned, not counted as verified, and must not be presented as final. Official sources control.
-  https://www.incometaxpro.com/forms/2025/ri/ri-1040-form.pdf (prints "2025 Form RI-1040", revised 07/2025)
-  https://www.incometaxpro.com/forms/2025/ri/ri-1040-instructions.pdf (2025 resident instructions)
-  https://ftp.zillionforms.com/2025/I2556001050.PDF (2025 instructions with worksheets and tax table)
+Official pinned sources (references/state-local/US-RI/2025/, SHA-256 in data/ri-2025-sources-sha256.json; tax.ri.gov):
+  2025_1040WE_w.pdf (RI-1040 pages 1-2, revised 07/2025), 2025 1040R Instructions 122025.pdf,
+  2025 Tax Rate and Worksheets.pdf, 2025 RI Tax Tables_Full.pdf, 2025 RI Schedule CR_w.pdf, 2025 RI Schedule U_w.pdf,
+  2025 RI-6238_w.pdf.
 
 Rules read: standard deduction $10,900 single/MFS, $21,800 MFJ/qualifying widow(er), $16,350 HOH; exemption $5,100 each
 (zero when claimed by another). Over $254,250 of line 3 both are reduced: 80/60/40/20% for each started $7,250 of
-excess, zero above $29,000 of excess. 7 = 3 - 4 - 6, not below zero. Line 8 under $100,000: printed table ($50 rows,
-tax at the row midpoint, $0 for the first row; all other rows of the copy were checked against this); $100,000 and
-over: computation worksheet (3.75%, 4.75% less $799, 5.99% less $3,051.46). 9a = lesser of line 8 and 25% of the
-federal child care credit.
-Whole dollars, 50 cents and over rounds up (rounding rule not located in the copies).
+excess, zero above $29,000 of excess (printed worksheets). 7 = 3 - 4 - 6, not below zero.
+Line 8 under $100,000: printed table ($50 rows, tax at the row midpoint; every parsed row was checked against this);
+$100,000 and over: computation worksheet (3.75%, 4.75% less $799, 5.99% less $3,051.46). 9a = lesser of line 8 and 25%
+of the federal child and dependent care credit (Schedule I lines 19-22). 13a = 10a + 10b + 11 + 12a + 12b; 14g = sum of
+14a-14f; 14h previously issued overpayments is 0 for an original return; 14i = 14g - 14h; 15b underestimating interest is
+added to line 15a or, when overpaid, subtracted from line 16; any excess interest over the overpayment is line 15c.
+Whole dollars, 50 cents and over rounds up.
 Refused: unreviewed input, part-year and nonresident filers (use RI-1040NR), amended returns, missing use tax or mandate penalty.
 Schedule II (line 9b), Schedule EIC, Form RI-1040H and Form RI-1040NR are in taxora/state_ri_schedules.py.
-Entered, not computed: lines 2, 9c, 10b, 11, 12a, 12b, 14a-14c, 14e, 14f, 15b. Not built: Schedules M, CR, U, RI-6238, RI-2210.
+Entered, not computed: lines 2 (Schedule M), 9c (Schedule CR), 10b, 11, 12a (Schedule U), 12b, 14a-14c, 14e, 14f, 15b.
+Not built: Schedule M line totals, Schedule CR credit amounts, RI-2210.
 """
 from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 
@@ -27,11 +29,16 @@ from .diagnostics import refuse
 
 ZERO = Decimal(0)
 STANDARD = {"single": 10900, "mfj": 21800, "qw": 21800, "mfs": 10900, "hoh": 16350}
-UNVERIFIED = ("UNVERIFIED: built from third-party copies of the 2025 Rhode Island RI-1040 form and instructions "
-              "(official site refused access). Not final; check against the official 2025 forms before any use.")
-SOURCES = ("https://www.incometaxpro.com/forms/2025/ri/ri-1040-form.pdf",
-           "https://www.incometaxpro.com/forms/2025/ri/ri-1040-instructions.pdf",
-           "https://ftp.zillionforms.com/2025/I2556001050.PDF")
+SOURCES = (
+    "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025_1040WE_w.pdf",
+    "https://tax.ri.gov/sites/g/files/xkgbur541/files/2025-12/2025%201040R%20Instructions%20122025.pdf",
+    "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20Tax%20Rate%20and%20Worksheets.pdf",
+    "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20RI%20Tax%20Tables_Full.pdf",
+    "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20RI%20Schedule%20CR_w.pdf",
+    "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20RI%20Schedule%20U_w.pdf",
+    "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20RI-6238_w.pdf",
+)
+VERIFICATION = "Official pinned 2025 Rhode Island RI-1040, instructions, tax rate worksheets, tax tables and schedules (tax.ri.gov)."
 
 
 def _w(v):
@@ -124,6 +131,7 @@ def compute_ri1040(*, filing_status, federal_agi, exemptions, modifications="0",
     l["10b"], l["11"] = _a("line 10b", recapture), _a("line 11", contributions)
     l["12a"], l["12b"] = _a("line 12a", use_tax), _a("line 12b", mandate_penalty)
     l["13a"] = l["10a"] + l["10b"] + l["11"] + l["12a"] + l["12b"]
+    l["13b"] = l["13a"]                    # page 2 carry line: total from line 13a
     for line, value in (("14a", withholding), ("14b", estimated_payments), ("14c", property_tax_relief),
                         ("14d", earned_income_credit), ("14e", lead_paint_credit), ("14f", other_payments)):
         l[line] = _a(f"line {line}", value)
@@ -132,7 +140,8 @@ def compute_ri1040(*, filing_status, federal_agi, exemptions, modifications="0",
             raise refuse('State RI 1040', '14d', "Rhode Island RI-1040 line 14d: enter the federal credit or the Rhode Island credit, not both.", "Rhode Island RI-1040 line 14d: enter the federal credit or the Rhode Island credit, not both.")
         l["14d"] = sch.earned_income_credit("Rhode Island RI-1040", federal_eitc)
     l["14g"] = sum((l[k] for k in ("14a", "14b", "14c", "14d", "14e", "14f")), ZERO)
-    l["14i"] = l["14g"]
+    l["14h"] = ZERO                              # previously issued overpayments: original returns only
+    l["14i"] = l["14g"] - l["14h"]
     l["15a"] = max(ZERO, l["13a"] - l["14i"])
     l["15b"] = _a("line 15b", underestimating_interest)
     over = l["14i"] - l["13a"]
@@ -142,5 +151,5 @@ def compute_ri1040(*, filing_status, federal_agi, exemptions, modifications="0",
     if l["18"] > l["16"]:
         raise refuse('State RI 1040', '18', "Rhode Island RI-1040 line 18 cannot exceed the line 16 overpayment.", "Rhode Island RI-1040 line 18 cannot exceed the line 16 overpayment.")
     l["17"] = l["16"] - l["18"]
-    l["verification"], l["sources"] = UNVERIFIED, SOURCES
+    l["verification"], l["sources"] = VERIFICATION, SOURCES
     return l

@@ -1,5 +1,5 @@
 {
-  "note": "New York 2025 IT-201 sources fetched 2026-12-22; the official tax table web page (it201i-2025.htm) was used to check every table row and is not pinned.",
+  "note": "New York 2025 IT-201 sources fetched 2026-12-22; the official tax table web page (it201i-2025.htm) was used to check every table row and is not pinned. New York City business tax forms and instructions (2025) added 2026-12-29; nyc-202s forms from the official home4.nyc.gov mirror because www.nyc.gov refused them.",
   "files": [
     {
       "file": "it201_2025_fill_in.pdf",
@@ -186,6 +186,66 @@
       "url": "https://www.tax.ny.gov/pdf/2025/inc/it205i_2025.pdf",
       "bytes": 462090,
       "sha256": "8ca2e86d229840b1d41d8e95f974f2796de92c48b4d7984458faaaecfc7ee504"
+    },
+    {
+      "file": "nyc-202_2025.pdf",
+      "url": "https://www.nyc.gov/assets/finance/downloads/pdf/25pdf/business_tax_forms/nyc-202_2025.pdf",
+      "bytes": 1085519,
+      "sha256": "6663366415e6be96db4edf02b7126483d4a163dc2e6e2fb67142c64aa92bcc67"
+    },
+    {
+      "file": "nyc-202-instr_2025.pdf",
+      "url": "https://www.nyc.gov/assets/finance/downloads/pdf/25pdf/business_tax_forms/nyc-202-instr_2025.pdf",
+      "bytes": 200510,
+      "sha256": "bf1e918af5747bcc3de6654056dd56b58356a83c0376f8aa076b325b3781b7ad"
+    },
+    {
+      "file": "nyc-202s_2025.pdf",
+      "url": "https://home4.nyc.gov/assets/finance/downloads/pdf/25pdf/business_tax_forms/nyc-202s_2025.pdf",
+      "bytes": 2057755,
+      "sha256": "e1fb9358ce7dff14f15276a897a1364ffed64301c5daa755ac771868cd49b613"
+    },
+    {
+      "file": "nyc-202s-instr_2025.pdf",
+      "url": "https://home4.nyc.gov/assets/finance/downloads/pdf/25pdf/business_tax_forms/nyc-202s-instr_2025.pdf",
+      "bytes": 352988,
+      "sha256": "709c44b014c99ef5d745563b162c5beee697c696c5725617c3f39dc63b1c9f3b"
+    },
+    {
+      "file": "nyc-204_2025.pdf",
+      "url": "https://www.nyc.gov/assets/finance/downloads/pdf/25pdf/business_tax_forms/nyc-204_2025.pdf",
+      "bytes": 1021615,
+      "sha256": "eece0a85ce9fb0568a1c4156d6512d63deaceefd525a9d35e045c6b8fad45035"
+    },
+    {
+      "file": "nyc-204-instr_2025.pdf",
+      "url": "https://www.nyc.gov/assets/finance/downloads/pdf/25pdf/business_tax_forms/nyc-204-instr_2025.pdf",
+      "bytes": 200383,
+      "sha256": "9fdeca32a60f726de4f3f0ce0d4f5bcaaf46269c0752524d1879fabba953ffd5"
+    },
+    {
+      "file": "nyc-2_2025.pdf",
+      "url": "https://www.nyc.gov/assets/finance/downloads/pdf/25pdf/business_tax_forms/nyc-2_2025.pdf",
+      "bytes": 1392381,
+      "sha256": "f9ead67aab1cfb3678f88beae16614ebe59e2e0de0e1fb767955a6298a22f787"
+    },
+    {
+      "file": "nyc-2-instr_2025.pdf",
+      "url": "https://www.nyc.gov/assets/finance/downloads/pdf/25pdf/business_tax_forms/nyc-2-instr_2025.pdf",
+      "bytes": 352329,
+      "sha256": "0b4a0d839c82b6a8d5890b7b79f8be0218b864c36e5e602449ab97f94844943c"
+    },
+    {
+      "file": "nyc-2s_2025.pdf",
+      "url": "https://www.nyc.gov/assets/finance/downloads/pdf/25pdf/business_tax_forms/nyc-2s_2025.pdf",
+      "bytes": 849946,
+      "sha256": "148eaddaac110ba5bf7b8f1869a58b3b928b43c31700fe6c298a93e5696dc284"
+    },
+    {
+      "file": "nyc-2s_instr_2025.pdf",
+      "url": "https://www.nyc.gov/assets/finance/downloads/pdf/25pdf/business_tax_forms/nyc-2s_instr_2025.pdf",
+      "bytes": 174386,
+      "sha256": "eedf6c80863a67eb2007f34cdf5d9d2c96bae73c733d2c983cf90598dcffdc87"
     }
   ]
 }

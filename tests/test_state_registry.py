@@ -1,44 +1,91 @@
+import os
 import unittest
-from taxora.state_registry import jurisdiction_status, STATE_CODES, StateRegistryError
+from unittest import mock
+
+from taxora.state_registry import (
+    STATE_CODES,
+    StateRegistryError,
+    available_states,
+    jurisdiction_status,
+)
+
+NO_PACKAGE = ("NV", "NH", "SD", "WY")
+
 
 class StateRegistryTests(unittest.TestCase):
     def test_all_states_and_dc_listed(self):
-        self.assertEqual(len(STATE_CODES),51)
-        self.assertIn("TX",STATE_CODES);self.assertIn("MS",STATE_CODES);self.assertIn("LA",STATE_CODES);self.assertIn("DC",STATE_CODES)
+        self.assertEqual(len(STATE_CODES), 51)
+        self.assertIn("TX", STATE_CODES)
+        self.assertIn("MS", STATE_CODES)
+        self.assertIn("LA", STATE_CODES)
+        self.assertIn("DC", STATE_CODES)
 
-    def test_nothing_is_supported_yet(self):
-        for code in STATE_CODES:
-            self.assertEqual(jurisdiction_status(code)["status"],"unsupported")
+    def test_every_package_code_is_built_and_no_package_code_is_unsupported(self):
+        with mock.patch.dict(os.environ, {"TAXORA_STATES": "1"}):
+            for code in STATE_CODES:
+                info = jurisdiction_status(code, 2025)
+                if code in NO_PACKAGE:
+                    self.assertEqual(info["status"], "unsupported", code)
+                    self.assertFalse(info["active"], code)
+                elif code == "LA":
+                    self.assertEqual(info["status"], "partial", code)
+                    self.assertTrue(info["active"], code)
+                else:
+                    self.assertEqual(info["status"], "built", code)
+                    self.assertTrue(info["active"], code)
+                    self.assertFalse(info["return_complete"], code)
+                    self.assertIn("review", info["reason"].lower())
 
     def test_unsupported_status_carries_reason(self):
-        info=jurisdiction_status("TX")
+        with mock.patch.dict(os.environ, {"TAXORA_STATES": "1"}):
+            info = jurisdiction_status("NV", 2025)
+        self.assertFalse(info["active"])
         self.assertTrue(info["reason"])
-        self.assertIn("no reviewed",info["reason"].lower())
+        self.assertIn("no 2025 state workpaper", info["reason"].lower())
 
-    def test_no_income_tax_notes_do_not_grant_support(self):
-        for code in ("AK", "NV", "NH", "SD", "WA", "WY"):
-            info = jurisdiction_status(code, 2025)
-            self.assertEqual(info["status"], "unsupported")
-            self.assertIn("unverified", info["individual_income_tax_note"])
-            self.assertNotIn("individual_income_tax_note", jurisdiction_status(code, 2024))
-        self.assertIn("capital gains", jurisdiction_status("WA")["individual_income_tax_note"])
-        self.assertNotIn("individual_income_tax_note", jurisdiction_status("OH", 2025))
+    def test_other_years_are_unsupported(self):
+        with mock.patch.dict(os.environ, {"TAXORA_STATES": "1"}):
+            for code in STATE_CODES:
+                self.assertEqual(jurisdiction_status(code, 2024)["status"], "unsupported", code)
+                self.assertFalse(jurisdiction_status(code, 2024)["active"], code)
+
+    def test_no_income_tax_notes_are_kept_and_do_not_imply_a_resident_return(self):
+        with mock.patch.dict(os.environ, {"TAXORA_STATES": "1"}):
+            for code in ("AK", "NV", "NH", "SD", "WA", "WY"):
+                info = jurisdiction_status(code, 2025)
+                self.assertIn("unverified", info["individual_income_tax_note"])
+                self.assertNotIn("individual_income_tax_note", jurisdiction_status(code, 2024))
+            self.assertIn("capital gains", jurisdiction_status("WA")["individual_income_tax_note"])
+            self.assertNotIn("individual_income_tax_note", jurisdiction_status("OH", 2025))
 
     def test_unknown_code_refused(self):
         with self.assertRaises(StateRegistryError):
             jurisdiction_status("ZZ")
 
     def test_louisiana_2025_reports_bounded_partial_not_complete(self):
-        info = jurisdiction_status("LA", 2025)
-        self.assertEqual(info["status"], "partial")
-        self.assertFalse(info["return_complete"])
-        self.assertIn("Schedule H", info["scope"])
-        self.assertIn("Cit620", " ".join(info["sources"]))
-        self.assertEqual(jurisdiction_status("LA", 2024)["status"], "unsupported")
+        with mock.patch.dict(os.environ, {"TAXORA_STATES": "1"}):
+            info = jurisdiction_status("LA", 2025)
+            self.assertEqual(info["status"], "partial")
+            self.assertFalse(info["return_complete"])
+            self.assertIn("Schedule H", info["scope"])
+            self.assertIn("Cit620", " ".join(info["sources"]))
+            self.assertEqual(jurisdiction_status("LA", 2024)["status"], "unsupported")
 
-    def test_mississippi_stays_unsupported_until_full_source_and_return_gate(self):
-        self.assertEqual(jurisdiction_status("MS", 2025)["status"], "unsupported")
-        self.assertEqual(jurisdiction_status("MS", 2024)["status"], "unsupported")
+    def test_mississippi_reports_built_workpaper(self):
+        with mock.patch.dict(os.environ, {"TAXORA_STATES": "1"}):
+            info = jurisdiction_status("MS", 2025)
+            self.assertEqual(info["status"], "built")
+            self.assertTrue(info["active"])
+            self.assertEqual(jurisdiction_status("MS", 2024)["status"], "unsupported")
 
-if __name__=="__main__":
+    def test_available_states_lists_all_built_packages_in_2025(self):
+        with mock.patch.dict(os.environ, {"TAXORA_STATES": "1"}):
+            codes = available_states(2025)
+            self.assertEqual(len(codes), 47)
+            for code in NO_PACKAGE:
+                self.assertNotIn(code, codes)
+            self.assertEqual(available_states(2024), ())
+
+
+if __name__ == "__main__":
     unittest.main()

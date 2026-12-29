@@ -4,7 +4,7 @@ Generated 2026-12-22 from `ROADMAP.md`, `taxora/state_registry.py`, `data/*-2025
 `taxora/state_*.py` modules, `BLOCKED_SOURCES.md` and `KNOWN_ISSUES.md`. "Pinned" means the file is in a
 `data/<code>-2025-sources-sha256.json` pin list with its SHA-256. Pins are not a coverage claim: a pinned form
 still needs a module, tests and a print mapping before it counts as complete (`docs/STATE_PACKAGE_TEMPLATE.md`).
-All modules stay gated by `require_state_package` and are off in v1.0 unless `TAXORA_STATES=1`.
+All modules stay gated by `require_state_package`. Since 2026-12-29 the state packages are active review copies by default (`TAXORA_STATES` unset or 1). The table below is a historical 2026-12-22 snapshot; `docs/STATE_REVIEW.md` holds the current coverage.
 
 ## Triage
 

@@ -1,20 +1,20 @@
-"""Vermont 2025 Form IN-111 (full-year resident): lines 1-32, bounded. UNVERIFIED.
+"""Vermont 2025 Form IN-111 (full-year resident): lines 1-32, bounded.
 
-UNVERIFIED SECONDARY SOURCE: tax.vermont.gov answered HTTP 403, so every rule below comes from third-party copies.
-It is not pinned, not counted as verified, and must not be presented as final. Official sources control.
-  https://www.incometaxpro.com/forms/2025/vt/in-111-form.pdf (Rev. 10/25, prints "2025 Form IN-111")
-  https://www.incometaxpro.com/forms/2025/vt/in-111-instructions.pdf (2025 booklet with tax tables and schedules)
+Official pinned sources (references/state-local/US-VT/2025/, SHA-256 in data/vt-2025-sources-sha256.json; tax.vermont.gov):
+  IN-111-2025.pdf, IN-111-Instr-2025.pdf, TaxRateSched-2025.pdf, VermontTaxTables-2025.pdf,
+  IN-112-2025.pdf and instructions, IN-113-2025.pdf and instructions, IN-152-2025.pdf.
 
 Rules read: standard deduction $7,650 single/MFS, $15,300 MFJ/qualifying widow(er), $11,450 HOH, plus $1,250 per age
-or blind box; exemption $5,300 each; 7 = 3 - 6, not below zero. Line 8 under $75,000 of taxable income follows the
-printed table ($100 rows, tax at the row midpoint; $0 for the first row; all 750 rows of the copy were checked against
-this); $75,000 and over uses the rate schedule. When line 1 is over $150,000, line 8 is the greater of 3% of line 1
-less U.S. obligation interest and the rate schedule on line 7. 12 = 5% of line 11; 13 = lesser of 12 and $1,000.
-Whole dollars, nearest.
-Line 16 = line 14 x line 15 (100% unless Schedule IN-113 is completed). Schedules IN-112 and IN-113 and the line 21 and 22 worksheets are in
-taxora/state_vt_schedules.py.
+or blind box (at most two for single, HOH and QW; four for MFJ and MFS); exemption $5,300 each; 7 = 3 - 6, not below
+zero. Line 8 under $75,000 of taxable income follows the printed table ($100 rows, tax at the row midpoint; the
+first row 0-100 gives $0; the table rows were checked against the official table); $75,000 and over uses the rate
+schedule. When line 1 is over $150,000, line 8 is the greater of 3% of (line 1 less U.S. obligation interest) and
+the rate schedule on line 7. 12 = 5% of line 11; 13 = lesser of 12 and $1,000. Whole dollars, nearest. Line 16 =
+line 14 x line 15 (100% unless Schedule IN-113 is completed); the IN-113 line 35 percentage carries four decimals.
+Schedules IN-112 and IN-113 and the line 21 and 22 worksheets are in taxora/state_vt_schedules.py. Worksheet IN-152
+is in taxora/state_vt_in152.py.
 Refused: unreviewed input, a part-year or nonresident return without IN-113, amended returns, missing use tax, more boxes than the status allows.
-Entered, not computed: lines 9, 17, 18, 24e, 26a, 26b, 26d, 26e, 31. Not built: Schedules IN-117, IN-119, IN-152, IN-153.
+Entered, not computed: lines 9, 17, 18, 24e, 26a, 26b, 26d, 26e, 31. Not built: Schedules IN-117, IN-119 and IN-153 (amounts typed).
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -39,11 +39,15 @@ SCHEDULES = {  # status: (over, base, rate), highest first
             (66200, 2218, "0.066"), (0, 0, "0.0335")),
 }
 SCHEDULES["qw"] = SCHEDULES["mfj"]
-UNVERIFIED = ("UNVERIFIED: built from third-party copies of the 2025 Vermont IN-111 form and instructions "
-              "(official site refused access). Not final; check against the official 2025 forms before any use.")
-SOURCES = ("https://www.incometaxpro.com/forms/2025/vt/in-111-form.pdf",
-           "https://www.incometaxpro.com/forms/2025/vt/in-111-instructions.pdf",
-           "https://www.incometaxpro.com/forms/2025/vt/in-112-form.pdf", "https://www.incometaxpro.com/forms/2025/vt/in-113-form.pdf")
+VERIFICATION = ("Official pinned 2025 Vermont IN-111, IN-112, IN-113, rate schedules, tax tables and instructions "
+               "(tax.vermont.gov).")
+SOURCES = ("https://tax.vermont.gov/sites/tax/files/documents/IN-111-2025.pdf",
+           "https://tax.vermont.gov/sites/tax/files/documents/IN-111-Instr-2025.pdf",
+           "https://tax.vermont.gov/sites/tax/files/documents/TaxRateSched-2025.pdf",
+           "https://tax.vermont.gov/sites/tax/files/documents/VermontTaxTables-2025.pdf",
+           "https://tax.vermont.gov/sites/tax/files/documents/IN-112-2025.pdf",
+           "https://tax.vermont.gov/sites/tax/files/documents/IN-113-2025.pdf",
+           "https://tax.vermont.gov/sites/tax/files/documents/IN-152-2025.pdf")
 
 
 def _w(v):
@@ -178,5 +182,5 @@ def compute_in111(*, filing_status, federal_agi, residency="resident", in112_add
     if l["31"] and l["27"]:
         raise refuse('State VT In111', '31', "Vermont IN-111 line 31 with an overpayment is not supported.", "Vermont IN-111 line 31 with an overpayment is not supported.")
     l["32"] = l["30"] + l["31"]
-    l["verification"], l["sources"] = UNVERIFIED, SOURCES
+    l["verification"], l["sources"] = VERIFICATION, SOURCES
     return {**l, **nested}

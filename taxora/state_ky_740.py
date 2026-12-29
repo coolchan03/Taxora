@@ -1,20 +1,20 @@
-"""Kentucky 2025 Form 740 (full-year resident): lines 5-41, one column, bounded. UNVERIFIED.
+"""Kentucky 2025 Form 740 (full-year resident): lines 5-41, one column, bounded.
 
-UNVERIFIED SECONDARY SOURCE: revenue.ky.gov answered HTTP 403, so every rule below comes from third-party copies.
-It is not pinned, not counted as verified, and must not be presented as final. Official sources control.
-  https://www.incometaxpro.com/forms/2025/ky/740-form.pdf (42A740 (10-25), prints 2025)
-  https://www.incometaxpro.com/forms/2025/ky/740-instructions.pdf (2025 instructions packet)
+Official pinned sources (references/state-local/US-KY/2025/, SHA-256 in data/ky-2025-sources-sha256.json; revenue.ky.gov):
+  740-2025.pdf (42A740 (10-25)), 740-packet-instructions-2025.pdf, 740-schedule-A-2025.pdf,
+  schedule-M-2025.pdf, schedule-ITC-2025.pdf, schedule-P-2025.pdf, schedule-J-2025.pdf, 2210-K-2025.pdf.
 
-Rules read: standard deduction $3,270 (one per single, joint or separate return); 7 = 5 + 6; 9 = 7 - 8; 11 = 9 - 10;
-12 = 4% of 11; 14 = 12 + 13; 16 = 14 - 15 and 18 = 16 - 17, not below zero; 21 = 19 x family size decimal; 24 = 20% of the
-federal credit; 26 = 22 - 23 - 24, not below zero; 28 = 26 + 27; 32 = 31a-31g; 36/37 = line 30 + 35 against 32.
-Family size credit: KRS 141.066(3) percentages (100% down to 10%) up to 133% of $15,650, $21,150, $26,650, $32,150 (family size 1-4), read from
-the official statute at https://apps.legislature.ky.gov/law/statutes/statute.aspx?id=49188; the 4% rate is confirmed by KRS 141.020(2)(e) (id=56339).
-Negative line 11 is taken as zero. Whole dollars, 50 cents and over rounds up (rounding rule not located in the copy).
+Rules read: standard deduction $3,270 (one per single, joint or separate return, instructions page 1); 7 = 5 + 6;
+9 = 7 - 8; 11 = 9 - 10; 12 = 4% of 11; 14 = 12 + 13; 16 = 14 - 15 and 18 = 16 - 17, not below zero; 19 = 18 (page 1
+column total); 21 = 19 x family size decimal; 24 = 20% of the federal child care credit (line 24 instruction); 26 = 22 - 23
+- 24, not below zero; 28 = 26 + 27; 31a-31g refundable credits; 32 = 31a-31g; 33/36/37 = lines 30 and 35 against 32;
+39-41 contributions and credit forward. Family size thresholds: $15,650, $21,150, $26,650, $32,150 (family size 1-4);
+the printed Family Size Tax Credit Table (Schedule ITC page 2) gives the percentages and upper bounds, which step
+up by a rounded whole-dollar limit (for example 127% of $15,650 is $19,876). Whole dollars, 50 cents and over rounds up.
+Negative line 11 is taken as zero.
 Refused: unreviewed input, part-year and nonresident (740-NP), filing status 2 (combined columns), amended returns,
-missing use tax. Status 2 and Form 740-NP are in taxora/state_ky_schedules.py with Schedules M, A, ITC and Form 8863-K.
-Entered, not computed: lines 6, 8, 10, 13, 15, 17, 23, 31, 34, 38 total (line 39).
-Not built: Schedule J, Form 2210-K.
+missing use tax. Status 2 and Form 740-NP are in taxora/state_ky_schedules.py with Schedules M, A, ITC, P, J and Form 8863-K.
+Entered, not computed: lines 6, 8, 10, 13, 15, 17, 23, 34a-34d. Form 2210-K is in taxora/state_ky_2210k.py.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -28,10 +28,17 @@ STANDARD = Decimal(3270)
 STATUSES = ("single", "mfj", "mfs")
 FAMILY_THRESHOLD = {1: 15650, 2: 21150, 3: 26650, 4: 32150}
 FAMILY_STEPS = ((100, 100), (104, 90), (108, 80), (112, 70), (116, 60), (120, 50), (124, 40), (127, 30), (130, 20), (133, 10))
-UNVERIFIED = ("UNVERIFIED: built from third-party copies of the 2025 Kentucky Form 740 and instructions "
-              "(official site refused access). Not final; check against the official 2025 forms before any use.")
-SOURCES = ("https://www.incometaxpro.com/forms/2025/ky/740-form.pdf",
-           "https://www.incometaxpro.com/forms/2025/ky/740-instructions.pdf")
+SOURCES = (
+    "https://revenue.ky.gov/Forms/740%20(2025).pdf",
+    "https://revenue.ky.gov/Forms/740%20Packet%20Instructions.pdf",
+    "https://revenue.ky.gov/Forms/740%20Schedule%20A%20(2025).pdf",
+    "https://revenue.ky.gov/Forms/Schedule%20M%20(2025).pdf",
+    "https://revenue.ky.gov/Forms/Schedule%20ITC%20%282025%29.pdf",
+    "https://revenue.ky.gov/Forms/Schedule%20P%20(2025).pdf",
+    "https://revenue.ky.gov/Forms/Schedule%20J%20(2025).pdf",
+    "https://revenue.ky.gov/Forms/2210-K%20%282025%29.pdf",
+)
+VERIFICATION = "Official pinned 2025 Kentucky Form 740, instructions packet and Schedules A, M, ITC, P, J and Form 2210-K (revenue.ky.gov)."
 
 
 def _w(v):
@@ -46,16 +53,21 @@ def _a(label, v):
 
 
 def modified_gross_income(federal, kentucky, spouse_federal=ZERO, spouse_kentucky=ZERO, exempt_interest=ZERO, lump_sum=ZERO):
-    """Worksheet (a)-(j): the greater of federal or Kentucky income, each person's loss counted as zero."""
+    """Schedule ITC worksheet (a)-(j): the greater of federal or Kentucky income, each person's loss counted as zero."""
     require_state_package("KY")
     return max(max(ZERO, federal) + max(ZERO, spouse_federal) + exempt_interest, max(ZERO, kentucky) + max(ZERO, spouse_kentucky)) + lump_sum
 
 
 def family_size_decimal(modified, family_size):
-    """KRS 141.066(3): 100% up to the threshold, then the steps in FAMILY_STEPS up to 133%."""
+    """Family Size Tax Credit Table (Schedule ITC page 2): 100% up to the threshold, then the printed steps.
+
+    Each printed upper bound is the threshold times the percentage rounded up to the next whole dollar
+    (127% of $15,650 is $19,876; 133% of $32,150 is $42,760).
+    """
     require_state_package("KY")
     for limit, percent in FAMILY_STEPS:
-        if modified * 100 <= FAMILY_THRESHOLD[family_size] * limit:
+        upper = (FAMILY_THRESHOLD[family_size] * limit + 99) // 100
+        if modified <= upper:
             return Decimal(percent) / 100
     return ZERO
 
@@ -63,14 +75,16 @@ def family_size_decimal(modified, family_size):
 def compute_ky740(*, filing_status, federal_agi, family_size=1, additions="0", subtractions="0",
                   itemized_deductions=None, other_tax="0", itc_credits="0", personal_credits="0",
                   spouse_federal_agi="0", spouse_kentucky_agi="0", lump_sum_income="0", tax_exempt_interest="0", education_credit="0", federal_care_credit="0",
-                  use_tax=None, withholding="0", estimated_payments="0", other_refundable_credits="0",
-                  penalties_and_interest="0", contributions="0", credit_forward="0",
+                  use_tax=None, withholding="0", estimated_payments="0",
+                  rehab_credit="0", entertainment_credit="0", development_area_credit="0", decontamination_credit="0", pte_credit="0",
+                  estimated_tax_penalty="0", interest="0", late_payment_penalty="0", late_filing_penalty="0",
+                  contributions="0", credit_forward="0",
                   part_year_or_nonresident=False, amended=False, reviewed=False):
     require_state_package("KY")
     if not reviewed:
         raise refuse('State KY 740', 'n/a', "Kentucky Form 740 input must be reviewed.", "Kentucky Form 740 input must be reviewed.")
     if part_year_or_nonresident:
-        raise refuse('State KY 740', 'n/a', "Kentucky Form 740-NP part-year and nonresident returns are not supported.", "Kentucky Form 740-NP part-year and nonresident returns are not supported.")
+        raise refuse('State KY 740', 'n/a', "Kentucky Form 740-NP part-year and nonresident returns are not supported on Form 740; use Form 740-NP.", "Kentucky Form 740-NP part-year and nonresident returns are not supported on Form 740; use Form 740-NP.")
     if amended:
         raise refuse('State KY 740', 'n/a', "Kentucky Form 740 amended returns are not supported.", "Kentucky Form 740 amended returns are not supported.")
     if filing_status not in STATUSES:
@@ -110,15 +124,23 @@ def compute_ky740(*, filing_status, federal_agi, family_size=1, additions="0", s
     l["28"] = l["26"] + l["27"]
     l["30"] = l["28"]
     l["31a"], l["31b"] = _a("line 31a", withholding), _a("line 31b", estimated_payments)
-    l["31c-g"] = _a("lines 31c-31g", other_refundable_credits)
-    l["32"] = l["31a"] + l["31b"] + l["31c-g"]
+    l["31c"] = _a("line 31c", rehab_credit)
+    l["31d"] = _a("line 31d", entertainment_credit)
+    l["31e"] = _a("line 31e", development_area_credit)
+    l["31f"] = _a("line 31f", decontamination_credit)
+    l["31g"] = _a("line 31g", pte_credit)
+    l["32"] = l["31a"] + l["31b"] + l["31c"] + l["31d"] + l["31e"] + l["31f"] + l["31g"]
     l["33"] = max(ZERO, l["30"] - l["32"])
-    l["35"] = _a("line 35", penalties_and_interest)
+    l["34a"] = _a("line 34a", estimated_tax_penalty)
+    l["34b"] = _a("line 34b", interest)
+    l["34c"] = _a("line 34c", late_payment_penalty)
+    l["34d"] = _a("line 34d", late_filing_penalty)
+    l["35"] = l["34a"] + l["34b"] + l["34c"] + l["34d"]
     l["36"] = max(ZERO, l["30"] + l["35"] - l["32"])
     l["37"] = max(ZERO, l["32"] - l["30"] - l["35"])
     l["39"], l["40"] = _a("line 39", contributions), _a("line 40", credit_forward)
     if l["39"] + l["40"] > l["37"]:
         raise refuse('State KY 740', '39', "Kentucky Form 740 lines 39 and 40 cannot exceed the line 37 overpayment.", "Kentucky Form 740 lines 39 and 40 cannot exceed the line 37 overpayment.")
     l["41"] = l["37"] - l["39"] - l["40"]
-    l["verification"], l["sources"] = UNVERIFIED, SOURCES
+    l["verification"], l["sources"] = VERIFICATION, SOURCES
     return l

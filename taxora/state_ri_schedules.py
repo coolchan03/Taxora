@@ -1,41 +1,54 @@
-"""Rhode Island 2025 Form RI-1040NR and the RI-1040 page 3 schedules, with Form RI-1040H. UNVERIFIED.
+"""Rhode Island 2025 Form RI-1040NR and the RI-1040 page 3 schedules, with Form RI-1040H.
 
-UNVERIFIED SECONDARY SOURCE: tax.ri.gov answered HTTP 403, so every rule below comes from third-party copies. Not pinned, not counted as
-verified, not final. Official sources control.
-  https://www.incometaxpro.com/forms/2025/ri/ri-1040nr-form.pdf and ri-1040nr-instructions.pdf, ri-1040-form.pdf (Revised 07/2025), ri-1040h-form.pdf (Revised 09/2025)
+Official pinned sources (references/state-local/US-RI/2025/, SHA-256 in data/ri-2025-sources-sha256.json; tax.ri.gov):
+  2025_1040NRWE_w.pdf (RI-1040NR pages 1-2), 2025 1040NR Instructions 122025.pdf,
+  2025 RI-1040NR Schedule II_w.pdf and 2025 RI-1040NR Schedule III_w.pdf (printed pages 13 and 15),
+  2025 1040H_w.pdf and 2025 Tax Rate and Worksheets.pdf (RI-1040H computation table), 2025 RI Schedule CR_w.pdf.
 Rules read: RI-1040 Schedule II = least of line 23, 23 x 24 / 25 and the tax paid. Schedule EIC = 16% of the federal credit, times the allocation on RI-1040NR.
-  RI-1040NR line 11 = line 10 x (Rhode Island income / federal income), four decimals, 0 to 1.0000: Schedule II for nonresidents (column A over B), Schedule III
-  for part-year residents (all income while resident plus Rhode Island income while nonresident), less the Part 2 credit for tax paid to another state.
-  The wage-day and three-factor business allocations of Schedule II Parts 2 and 3. RI-1040H: tax or 20% of rent less 3% to 6% of household income, up to $700.
-The copy of the form stops at page 5, so Schedules II and III (pages 13-15) are built from the line instructions alone.
-Whole dollars, 50 cents and over rounds up (rounding rule not located).
+  RI-1040NR line 9 = lesser of line 8 and 25% of the federal child care credit (Schedule I line 25); line 10 = 8 - 9;
+  line 11 = line 10 x the allocation (Schedule II line 13 for nonresidents, column A line 12 over column B line 12; Schedule III
+  line 14 for part-year residents, all income while resident plus Rhode Island income while nonresident over total income), less the
+  Part 2 credit for tax paid to another state (Schedule III lines 17-28).
+  The wage-day and three-factor business allocations of Schedule II Parts 2 and 3. 17f = 17a through 17e; 17g previously issued
+  overpayments is 0 for an original return; 17h = 17f - 17g. RI-1040H: tax or 20% of rent less 3% to 6% of household income, up to $700
+  (the printed computation table: 3% under $6,991; 4% to $10,480; 5% to $13,970; 5% for 2 or more people to $17,460; 6% above).
+Whole dollars, 50 cents and over rounds up.
 Refused: a schedule that does not agree with line 3, household income over $40,730, both rent and property tax without rented land, more than one other state.
 """
 from decimal import Decimal
 
 from taxora import state_ri_1040 as base
 from taxora._state_lines import ZERO, count, form_lines, nonneg, ratio, signed, whole
-from taxora.entry_state_tables import grid, record
+from taxora.entry_state_tables import grid, record, rows
 from taxora.release_scope import require_state_package
 from .diagnostics import refuse
 
 F = "Rhode Island RI-1040NR"
-UNVERIFIED = ("UNVERIFIED: built from third-party copies of the 2025 Rhode Island RI-1040NR and RI-1040H forms and instructions "
-              "(official site refused access). Not final; check against the official 2025 forms before any use.")
-SOURCES = tuple("https://www.incometaxpro.com/forms/2025/ri/ri-" + n for n in
-                ("1040nr-form.pdf", "1040nr-instructions.pdf", "1040-form.pdf", "1040h-form.pdf"))
+SOURCES = (
+    "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025_1040NRWE_w.pdf",
+    "https://tax.ri.gov/sites/g/files/xkgbur541/files/2025-12/2025%201040NR%20Instructions%20122025.pdf",
+    "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20RI-1040NR%20Schedule%20II_w.pdf",
+    "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20RI-1040NR%20Schedule%20III_w.pdf",
+    "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%201040H_w.pdf",
+    "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20Tax%20Rate%20and%20Worksheets.pdf",
+    "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-01/2025%20RI%20Schedule%20CR_w.pdf",
+)
+VERIFICATION = "Official pinned 2025 Rhode Island RI-1040NR, Schedules II and III, RI-1040H, instructions and computation table (tax.ri.gov)."
 INCOME = (("1", "Wages, salaries, tips"), ("2", "Interest and dividends"), ("3", "Business income"), ("4", "Sale of property"),
           ("5", "Pensions, rents, royalties, etc."), ("6", "Farm income"), ("7", "Miscellaneous income"), ("9", "Adjustments"), ("11", "Modifications"))
 HOUSEHOLD = form_lines(
     "14 Wages; 15 Interest and dividends, all; 16 State refunds; 17 Alimony received; 18 Business income or loss; 19 Sale of property; "
     "20 IRA, pensions, annuities; 21 Rental, partnerships, trusts; 22 Farm income or loss; 23 Unemployment; 24 Social security, railroad (gross); "
     "25 Other income; 27 Federal deductions, Form 1040 line 10; 29 Cash public assistance; 30 Other nontaxable income; 31 Addback of losses")
+USE_TAX = record(("purchases", "Option 1 line 1: purchases subject to use tax"), ("sales_tax_paid", "Option 1 line 3: sales tax paid in other states"),
+                 ("federal_agi", "Option 2 line 5: federal AGI"),
+                 ("large_purchases", "Lines 7a-7d: purchases of $1,000 or more", rows(("cost", "Cost"), ("sales_tax_paid", "Sales tax paid"), limit=4)))
 ENTRY_TABLES = {
     "schedule_2": grid(INCOME, ("rhode_island", "A Rhode Island"), ("federal", "B Federal return")),
     "schedule_3": grid(INCOME, ("resident", "B While RI resident"), ("nonresident", "C While nonresident"), ("ri_source", "D Column C from RI")),
     "other_state": record(("state", "Line 22: state", "text"), ("income", "Line 18: income taxed there while resident"),
                           ("tax", "Line 22: tax paid"), ("agi", "Line 24: other state's AGI")),
-    "household": HOUSEHOLD,
+    "household": HOUSEHOLD, "schedule_u": USE_TAX,
     **{k: record(("rhode_island", "Rhode Island"), ("everywhere", "Everywhere")) for k in ("property", "payroll", "sales")},
 }
 ENTRY_CAPTIONS = {
@@ -52,6 +65,9 @@ ENTRY_CAPTIONS = {
     "payroll": "Line 5: payroll", "sales": "Line 6: sales", "household": "Part 5: household income", "persons": "Line 1f: persons in the household",
     "property_tax": "Line 2: property tax", "rent": "Line 7: rent paid", "rented_land": "Home on rented land",
     "eligible": "Questions A-D answered yes",
+    "schedule_u": "Schedule U: consumer use tax", "use_tax_option": "Schedule U option (1 actual or 2 lookup table)",
+    "prior_year_tax": "RI-2210A line 5: 2024 Rhode Island income tax", "tax_after_credits": "RI-2210A line 1: 2025 tax after credits",
+    "paid_withholding_and_estimated": "RI-2210A line 8: withholding plus estimated payments", "days_paid_before_due": "RI-2210A line 11: days paid before 4/15/2026",
 }
 
 
@@ -83,7 +99,8 @@ def _column(table, column):
 def compute_ri1040nr(*, filing_status, federal_agi, exemptions, modifications="0", claimed_as_dependent=False, federal_care_credit="0",
                      schedule_2=None, schedule_3=None, other_state=None, other_credits="0", recapture="0", contributions="0", use_tax=None,
                      mandate_penalty=None, withholding="0", estimated_payments="0", real_estate_withholding="0", federal_eitc="0", other_payments="0",
-                     underestimating_interest="0", credit_to_estimated="0", amended=False, reviewed=False):
+                     underestimating_interest="0", credit_to_estimated="0", schedule_u=None, use_tax_option=1,
+                     amended=False, reviewed=False):
     require_state_package("RI")
     if not reviewed:
         raise refuse('State RI Schedules', 'n/a', f"{F} input must be reviewed.", f"{F} input must be reviewed.")
@@ -132,12 +149,19 @@ def compute_ri1040nr(*, filing_status, federal_agi, exemptions, modifications="0
     l["13a"] = max(ZERO, l["11"] - l["12"])
     l["13b"], l["14"] = n("line 13b", recapture), n("line 14", contributions)
     l["15a"], l["15b"] = n("line 15a", use_tax), n("line 15b", mandate_penalty)
+    if schedule_u:
+        if l["15a"]:
+            raise refuse('State RI Schedules', '15a', f"{F} line 15a: enter Schedule U or the use tax, not both.", f"{F} line 15a: enter Schedule U or the use tax, not both.")
+        sheet["use_tax"] = use_tax_schedule_u(schedule_u, option=use_tax_option)
+        l["15a"] = sheet["use_tax"]["use_tax"]
     l["16a"] = l["16b"] = l["13a"] + l["13b"] + l["14"] + l["15a"] + l["15b"]
     l["35"] = n("line 35", federal_eitc)
     l["17a"], l["17b"], l["17c"] = n("line 17a", withholding), n("line 17b", estimated_payments), n("line 17c", real_estate_withholding)
     l["17d"] = l["39"] = earned_income_credit(F, federal_eitc, str(allocation))
     l["17e"] = n("line 17e", other_payments)
-    l["17f"] = l["17h"] = sum((l["17" + k] for k in "abcde"), ZERO)
+    l["17f"] = sum((l["17" + k] for k in "abcde"), ZERO)
+    l["17g"] = ZERO                              # previously issued overpayments: original returns only
+    l["17h"] = l["17f"] - l["17g"]
     l["18b"] = n("line 18b", underestimating_interest)
     over = l["17h"] - l["16b"]
     l["18a"], l["18c"], l["19"] = max(ZERO, -over), max(ZERO, l["18b"] - over), max(ZERO, over - l["18b"])
@@ -145,7 +169,7 @@ def compute_ri1040nr(*, filing_status, federal_agi, exemptions, modifications="0
     if l["21"] > l["19"]:
         raise refuse('State RI Schedules', '21', f"{F} line 21 cannot exceed the line 19 overpayment.", f"{F} line 21 cannot exceed the line 19 overpayment.")
     l["20"] = l["19"] - l["21"]
-    return {**l, "schedule": sheet, "verification": UNVERIFIED, "sources": SOURCES}
+    return {**l, "schedule": sheet, "verification": VERIFICATION, "sources": SOURCES}
 
 
 def allocate_wages(*, wages, days_outside, sick_days=0, vacation_days=0, other_days=0, days_in_year=365, reviewed=False):
@@ -163,7 +187,7 @@ def allocate_wages(*, wages, days_outside, sick_days=0, vacation_days=0, other_d
         raise refuse('State RI Schedules', 'n/a', f"{F} Part 2: the nonworking and outside days are more than the days in the year.", f"{F} Part 2: the nonworking and outside days are more than the days in the year.")
     l["10"] = ratio(Decimal(l["9"]), Decimal(l["7"]))
     l["11"] = whole(l["1"] * l["10"])
-    return {**l, "verification": UNVERIFIED, "sources": SOURCES}
+    return {**l, "verification": VERIFICATION, "sources": SOURCES}
 
 
 def allocate_business(*, income, property=None, payroll=None, sales=None, reviewed=False):
@@ -184,7 +208,7 @@ def allocate_business(*, income, property=None, payroll=None, sales=None, review
     l["7"] = sum(parts, ZERO)
     l["8"] = ratio(l["7"], Decimal(len(parts)))
     l["amount"] = whole(signed(income) * l["8"])
-    return {**l, "verification": UNVERIFIED, "sources": SOURCES}
+    return {**l, "verification": VERIFICATION, "sources": SOURCES}
 
 
 def compute_ri1040h(*, household, persons, property_tax="0", rent="0", rented_land=False, eligible=False, reviewed=False):
@@ -212,8 +236,17 @@ def compute_ri1040h(*, household, persons, property_tax="0", rent="0", rented_la
     tax, l["7"] = nonneg(f, "line 2", property_tax), nonneg(f, "line 7", rent)
     if tax and l["7"] and not rented_land:
         raise refuse('State RI Schedules', 'n/a', f"{f}: enter property tax or rent, not both, unless the home is on rented land.", f"{f}: enter property tax or rent, not both, unless the home is on rented land.")
+    l["1b"], l["1f"], l["2"] = income, people, tax
+    l["4"] = l["10"] = whole(max(ZERO, income) * l["3"] / 100)
     l["8"] = whole(l["7"] * Decimal("0.20"))
-    l["4"] = whole(max(ZERO, income) * l["3"] / 100)
-    l["5"] = max(ZERO, tax + l["8"] - l["4"])
-    l["13"] = min(Decimal(700), l["5"])
-    return {**l, "verification": UNVERIFIED, "sources": SOURCES}
+    if tax:
+        # Homeowners (including a home on rented land: 20% of the rent is added to line 2).
+        l["5"] = max(ZERO, tax + (l["8"] if rented_land else ZERO) - l["4"])
+        l["6"] = min(Decimal(700), l["5"])
+        l["13"] = l["6"]
+    if l["7"]:
+        l["11"] = max(ZERO, l["8"] - l["10"])
+        l["12"] = min(Decimal(700), l["11"])
+        if not tax:
+            l["13"] = l["12"]
+    return {**l, "verification": VERIFICATION, "sources": SOURCES}

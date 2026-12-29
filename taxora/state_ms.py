@@ -11,9 +11,9 @@ This module calculates the resident exemption/deduction/tax/payment lines from
 reviewed upstream line 13 AGI, and the page 2 income lines 38-49 and adjustment
 lines 50-66 from reviewed per-taxpayer source amounts. Line 21 (consumer use tax) and line 22
 (catastrophe savings tax) are carried in only from the reviewed results of
-`state_ms_use_catastrophe`. 80-107 withholding and 80-108 Parts I and II are optional workpapers.
-Line 19 and automatic penalty calculations remain unsupported. Lines 18 and 26 (Form 80-160 and 80-161) are UNVERIFIED computations in
-`taxora.state_ms_individual_credits`, refused unless `allow_unverified_credits=True`. Nonresident/part-year returns, other credits, and interest or penalties fail closed. It does not authorize filing.
+`state_ms_use_catastrophe`. The pinned 2025 Forms 80-107 and 80-108 are optional workpapers.
+Line 19 (Form 80-401) and automatic penalty calculations remain unsupported in this legacy workpaper. Lines 18 and 26 (Forms 80-160 and 80-161) are computed in
+`taxora.state_ms_individual_credits` from the pinned 2025 forms. Nonresident/part-year returns, other credits, and interest or penalties fail closed. It does not authorize filing.
 """
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 from taxora.release_scope import require_state_package
@@ -388,8 +388,7 @@ def prepare_resident_2025(*, filing_status, adjusted_gross_income=None, dependen
     taxable = max(agi - deduction - line12, ZERO)
     tax_result = individual_income_tax(YEAR, {"filing_status": filing_status, "taxpayer": taxable})
     line17 = Decimal(tax_result["tax"])
-    # Lines 18 and 26 are UNVERIFIED computations (Form 80-160 / 80-161 2025 not pinned). Each is refused
-    # unless allow_unverified_credits=True; with no input supplied the lines stay at zero as before.
+    # Lines 18 and 26 come from the pinned 2025 Forms 80-160 and 80-161.
     unverified_lines = []
     credit18 = ZERO
     credit26 = ZERO
@@ -397,16 +396,12 @@ def prepare_resident_2025(*, filing_status, adjusted_gross_income=None, dependen
         if type(other_states) is not dict or set(other_states) != {"reviewed", "states"}:
             raise MSCreditRefused("other_states must be {'reviewed': True, 'states': [...]}.")
         credit18 = _money(Decimal(other_state_credit_2025(
-            ms_tax_due=line17, states=other_states["states"], reviewed=other_states["reviewed"],
-            allow_unverified=allow_unverified_credits)["credit"]), "Form 80-105 line 18")
-        unverified_lines.append("18")
+            ms_tax_due=line17, states=other_states["states"], reviewed=other_states["reviewed"])["credit"]), "Form 80-105 line 18")
     if pass_through_entities is not None:
         if type(pass_through_entities) is not dict or set(pass_through_entities) != {"reviewed", "entities"}:
             raise MSCreditRefused("pass_through_entities must be {'reviewed': True, 'entities': [...]}.")
         credit26 = _money(Decimal(pass_through_credit_2025(
-            entities=pass_through_entities["entities"], reviewed=pass_through_entities["reviewed"],
-            allow_unverified=allow_unverified_credits)["credit"]), "Form 80-105 line 26")
-        unverified_lines.append("26")
+            entities=pass_through_entities["entities"], reviewed=pass_through_entities["reviewed"])["credit"]), "Form 80-105 line 26")
     line20 = line17 - credit18
     original_paid = original_refund = ZERO
     if amendment is not None:
@@ -451,15 +446,12 @@ def prepare_resident_2025(*, filing_status, adjusted_gross_income=None, dependen
         "income_schedules": income_schedules if schedule_lines is not None else None,
         "reviewed_line13_adjusted_gross_income": f"{agi:.2f}",
         "sources": dict(SOURCES), "unverified_lines": unverified_lines,
-        "verification_status": "unverified" if unverified_lines else "not_applicable",
+        "verification_status": "verified" if (other_states is not None or pass_through_entities is not None) else "not_applicable",
         "diagnostics": [
             "Income lines 38-49 and adjustments 50-65 are computed when resident_income_schedules_2025 is supplied; source Form 80-107/80-108 detail remains independently reviewed.",
-            "80-107/108 are unpinned workpapers. Attach and review federal Schedule A and applicable Form 4684 for itemization.",
-            "Credits other than lines 18 and 26 (Form 80-401 line 19), nonresident/part-year, interest and penalties, and filing are unsupported.",
-        ] + ([
-            "UNVERIFIED: lines " + " and ".join(unverified_lines) + " are computed from the unpinned 2025 Form 80-160/80-161 "
-            "line structure; they must be checked against the official 2025 form before reliance."
-        ] if unverified_lines else []), "can_finalize": False, "can_file": False, "can_efile": False,
+            "Forms 80-107 and 80-108 are pinned 2025 workpapers. Attach and review federal Schedule A and applicable Form 4684 for itemization.",
+            "Credits other than lines 18 and 26, nonresident/part-year, interest and penalties, and filing are unsupported in this workpaper.",
+        ], "can_finalize": False, "can_file": False, "can_efile": False,
     }
 
 

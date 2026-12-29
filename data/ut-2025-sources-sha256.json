@@ -1,0 +1,83 @@
+{
+ "note": "UT 2025 official sources (state tax agency PDFs, downloaded and SHA-256 checked; files stay in references/ and are never committed).",
+ "files": [
+  {
+   "file": "tc-40.pdf",
+   "url": "https://files.tax.utah.gov/tax/forms/current/tc-40.pdf",
+   "bytes": 610001,
+   "sha256": "0eac22fb3d1487c465d29a4351d5fe3a29c5a511febd5975e0fc2b6688637cdf"
+  },
+  {
+   "file": "tc-40a.pdf",
+   "url": "https://files.tax.utah.gov/tax/forms/current/tc-40a.pdf",
+   "bytes": 250677,
+   "sha256": "fda1c2790f871d2066d3c8c1d09182990063ba1512c6ca2df98e4c1df2c47223"
+  },
+  {
+   "file": "tc-40b.pdf",
+   "url": "https://files.tax.utah.gov/tax/forms/current/tc-40b.pdf",
+   "bytes": 113254,
+   "sha256": "4ef9d107829843a375469e213ff414f19bab9a6f15e6c94fa79f7d7f5fa2b95a"
+  },
+  {
+   "file": "tc-40s.pdf",
+   "url": "https://files.tax.utah.gov/tax/forms/current/tc-40s.pdf",
+   "bytes": 346963,
+   "sha256": "88bca2f8356484ab0929f0dc54489c8e3c044931f0733d9d02a9c6361ad11ea3"
+  },
+  {
+   "file": "tc-40w.pdf",
+   "url": "https://files.tax.utah.gov/tax/forms/current/tc-40w.pdf",
+   "bytes": 310044,
+   "sha256": "2652705e4c20022f3f9153a2f24852e345e401dfcda5282f353d84cf26089898"
+  },
+  {
+   "file": "tc-20.pdf",
+   "url": "https://files.tax.utah.gov/tax/forms/current/tc-20.pdf",
+   "bytes": 1837021,
+   "sha256": "cc11b8e253a68845e32f0c85d2b7edf332f0672013ea252172b9d7e6c5d6a0b0"
+  },
+  {
+   "file": "tc-20s.pdf",
+   "url": "https://files.tax.utah.gov/tax/forms/current/tc-20s.pdf",
+   "bytes": 2089768,
+   "sha256": "52b9ac12a7c45b0404d62ecb1b12cac619288fe920bc46cba6f154efbeaa779c"
+  },
+  {
+   "file": "tc-65.pdf",
+   "url": "https://files.tax.utah.gov/tax/forms/current/tc-65.pdf",
+   "bytes": 1891020,
+   "sha256": "1f002c714ed5fbc272a344445a9010d46af59930aa5021163de3343e5e6aea9b"
+  },
+  {
+   "file": "tc-40inst.pdf",
+   "url": "https://files.tax.utah.gov/tax/forms/current/tc-40inst.pdf",
+   "bytes": 1061913,
+   "sha256": "9ea2823d81494434fb4a3d77be1ad103042ba4bdd1462dcfdca33f8a2fdcddda"
+  },
+  {
+   "file": "tc-20inst.pdf",
+   "url": "https://files.tax.utah.gov/tax/forms/current/tc-20inst.pdf",
+   "bytes": 604818,
+   "sha256": "9ed4532d40808517df48585964564fcf12437288a0c7632f0958e606bd7c7845"
+  },
+  {
+   "file": "tc-20sinst.pdf",
+   "url": "https://files.tax.utah.gov/tax/forms/current/tc-20sinst.pdf",
+   "bytes": 640862,
+   "sha256": "22f7e33bac6dfce81d2f55ea4bdce946b98e91c5630bcb81fdc6c9a3aafe62e4"
+  },
+  {
+   "file": "tc-65inst.pdf",
+   "url": "https://files.tax.utah.gov/tax/forms/current/tc-65inst.pdf",
+   "bytes": 632606,
+   "sha256": "0dbb9966ba931fd7a9d66850e96a767900c0d9d57a75498ed9fff49975e7f045"
+  },
+  {
+   "file": "tc-40-fullpacket.pdf",
+   "url": "https://files.tax.utah.gov/tax/forms/current/tc-40-fullpacket.pdf",
+   "bytes": 2329474,
+   "sha256": "df95e4c792385093eef93bbe8daf6233bf61e30c868a103ec0c571248dcccaa4"
+  }
+ ]
+}

@@ -19,7 +19,7 @@ class CorporateTests(unittest.TestCase):
         self.assertEqual((r["taxable_income"], r["tax_on_all_income"], r["tax"], r["tax_after_credits"], r["overpayment"]), (400000, 16215, 4054, 4053, 947))
         # each bracket start equals the bracket before it, within the dollar the statute rounds
         self.assertEqual([f(federal_taxable_income=n, reviewed=True)["tax"] for n in ("350000", "1050000", "3500000", "-5")], [12250, 67760, 271845, 0])
-        self.assertIn("UNVERIFIED LAYOUT", f(reviewed=True)["verification"])
+        self.assertTrue(f(reviewed=True)["verification"].startswith("Official pinned 2025 Maine"))
 
     def test_refusals(self):
         for bad in (dict(reviewed=False), dict(sales_in_state=1), dict(additions=-1), dict(credits=1)):

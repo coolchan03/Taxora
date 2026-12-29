@@ -200,6 +200,6 @@ class LaIt540SettlementTests(unittest.TestCase):
 
     def test_switch_off_refuses_the_settlement(self):
         with mock.patch.dict(os.environ):
-            os.environ.pop(STATES_ENV_VAR, None)
+            os.environ[STATES_ENV_VAR] = "0"
             with self.assertRaisesRegex(ValueError, "LA state workpaper is not active"):
                 it540_credit_settlement(line11_tax=1000, line12_priority1=0)

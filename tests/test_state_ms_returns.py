@@ -51,7 +51,7 @@ class IndividualTests(unittest.TestCase):
         base = dict(filing_status="single", income={"38": AB(40000)}, reviewed=True)
         for bad in (dict(reviewed=False), dict(filing_status="x"), dict(filing_status="head_of_family"), dict(income={"38": AB(-5)}), dict(income={"38": AB(5, 5)}), dict(contributions="5"),
                     dict(spouse_deduction="5"), dict(other_credits="99999"), dict(adjustments={"60": AB(5)}), dict(withholding="9000", interest_and_penalty="5"),
-                    dict(other_states=[{"name": "TN", "income": "5", "deduction": "0", "exemption": "0", "tax_paid": "1"}]), dict(itemized={"taxes": "5", "state_income_tax": "6"})):
+                    dict(other_states=[{"name": "TN", "income": "5"}]), dict(itemized={"taxes": "5", "state_income_tax": "6"})):
             with self.assertRaises(ValueError, msg=str(bad)):
                 compute_80_105(**{**base, **bad})
         base = dict(filing_status="single", income={"39": TWO(50000, 20000)}, reviewed=True)

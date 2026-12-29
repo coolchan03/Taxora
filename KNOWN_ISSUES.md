@@ -1,5 +1,12 @@
 # Known issues
 
+## 2026-12-29 state and local pass 4a (states active by default)
+- State packages are on by default now (`TAXORA_STATES` unset or truthy = on; `0` = off). Every state entry is a review workpaper. No state return is filing-ready and no preparer has signed off (see `docs/STATE_REVIEW.md`).
+- Closed in pass 4a: official sources and rule checks for ME, RI, VT, UT, KY and MS credits (80-160/80-161); official printing and calculations for OH IT 4708/IT K-1/IT 1041/city business returns/IT-SD 2210; NYC-202S/202/204/2S; fiduciary returns for IN, AZ, CO, OR, KS, DE, WV and NM; KY 2210-K and 741, VT IN-152, UT TC-40W, MS 80-107/108/401; official pins for PA/MO/OK/WI fiduciary schedules.
+- Partly done, open: PA-41 Schedule N/RK-1/NRK-1, MO-NRF, OK 513-NR and WI Form 2 Schedule NR/2K-1 have calculations and entry screens but no print maps or new tests; the Wisconsin schedule PDFs time out from this environment (the rules were read from official revenue.wi.gov pages and are not pinned).
+- Still open from the original list: NYC-2 full return; nonresident fiduciary schedules (KS Parts II-IV, DE nonresident sourcing, WV Schedule NR, NM FID-B/CR/D, and the other states' NR schedules); OH RITA Schedule P/Worksheet R, CAT, financial institution worksheets; MI Schedule NR/credits/CIT/Detroit; KY 720/720U/PTE; PA-40 schedules G-L/NRH/C/OC/J; NJ-1065/NJK-1/CBT-1065 and 2025 NJ schedules; NC D-403/D-407; parts of TX, MO, CO, NM and the locals of PA/DE/KY/WV/OH; many credits, estimated-tax penalties, K-1s, member lists, balance sheets and combined returns are still typed.
+- Blocked downloads in this environment: CA (ftb.ca.gov), MA (mass.gov), MI, TN and NH return 403 to the shell; AK forms are viewer-only; the WA capital gains return is online-only; NJ-2450 2025 was not found; OR-21 is not posted. MI stays labeled unverified. TN/NH/AK/WA business and individual forms still have no official blank PDF to print here.
+
 ## Local v4 review limits
 - New corporate history is bounded to reviewed ordinary calendar-year cases without special deductions. Confirm generated losses before next-year use. The linked book review does not replace the full return or import an Aera database.
 - The 2026 capital loss worksheet is provisional. No split ownership or canceled debt adjustments. Schedule D rows and special rates outside the existing scope remain open.

@@ -102,6 +102,18 @@
       "url": "https://revenuefiles.delaware.gov/2025/BusinessTaxForms_Instructions/PRT-RTN_2025-01_Instructions.pdf",
       "bytes": 705424,
       "sha256": "00f39696dcb1a9f1b5ffe78b2c091044c0362d5b90eaab29595f644d097e28e3"
+    },
+    {
+      "file": "FID-TAX_2025.pdf",
+      "url": "https://revenuefiles.delaware.gov/2025/PITForms_Instructions/FID-TAX_2025-01_PaperInteractiveIPM.pdf",
+      "bytes": 2037333,
+      "sha256": "4a94325bd29b62de1125fc62ee31b1e13b38caacfa21077046f417edbac25323"
+    },
+    {
+      "file": "FID-TAX_2025_Instructions.pdf",
+      "url": "https://revenuefiles.delaware.gov/2025/PITForms_Instructions/Instructions/FID-TAX_2025-01_Instructions.pdf",
+      "bytes": 409311,
+      "sha256": "b3bb45f6f901566ca584d816c55d211286984521ebd0f794564d78f777b715a0"
     }
   ]
 }

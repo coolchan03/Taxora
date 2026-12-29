@@ -1,7 +1,7 @@
 # What is left to do
 
-Written 2026-12-23, when work was paused. Listed in the owner's priority order.
-Latest release: **v1.0.9** (Windows, web, Android).
+Updated 2026-12-29. Listed in the owner's priority order.
+Latest release: **v1.0.11** (main, 2026-12-28).
 
 ## 0. First, when work resumes
 
@@ -12,19 +12,22 @@ Latest release: **v1.0.9** (Windows, web, Android).
 
 ## 1. State and local income taxes
 
-Every state package is switched off and no line rules have had a second review.
+State packages are active review copies by default (`TAXORA_STATES` unset or 1); set `TAXORA_STATES=0` to turn them off.
+No state return is filing-ready and no state rules have had a human second review. See `docs/STATE_REVIEW.md` for coverage.
 
-- **No printing:** Maine, Rhode Island, Utah, Vermont (no official form obtained); Tennessee (calculated, form
-  refused); Washington and Alaska (no form used); New Hampshire (business taxes not built).
-- **Michigan:** only the Grand Rapids forms print; MI-1040 and business forms do not.
-- **Third-party, unverified:** Michigan, Kentucky, Vermont, Maine, Rhode Island, Utah (individual), parts of Mississippi.
-  Rhode Island's tax table seems to come from a commercial publisher's file server: decide whether to keep it.
-- **Part-year or nonresident returns:** missing for several states (per-state detail in `docs/plans/status/`).
-- **Typed instead of calculated:** many credits, estimated-tax penalties, K-1s, member lists, balance sheets,
-  combined and consolidated returns.
-- **Not built:** most Ohio business city returns and IT 4708; NYC business returns; Detroit; several fiduciary returns;
-  some state business forms (per state in the status files).
-- **Blocked forms:** `docs/plans/BLOCKERS.md`, one row each with what was tried.
+- **Done in pass 4a (2026-12-29):** official sources and rule checks for ME, RI, VT, UT, KY and MS credits; official
+  printing for ME, RI, VT, UT, KY, MS (new forms), OH (IT 4708/IT K-1/IT 1041/city business/IT-SD 2210), NYC
+  (202S/202/204/2S) and the fiduciary returns of IN, AZ, CO, OR, KS, DE, WV and NM; new calculations for VT IN-152,
+  UT TC-40W, KY Schedules P/J, 2210-K and 741, MS 80-107/108/401, NYC-202S/202/204/2S and the eight fiduciary returns above.
+- **Partly done:** PA-41 Schedule N/RK-1/NRK-1, MO-NRF, OK 513-NR and WI Form 2 Schedule NR/2K-1 (calculations and
+  screens; maps, tests and WI official pins still open).
+- **Third-party, unverified:** Michigan only. ME, RI, VT, UT and KY are now from pinned official 2025 PDFs.
+- **Still not built:** NYC-2; nonresident fiduciary schedules; OH RITA Schedule P/Worksheet R, CAT, financial
+  institution worksheets; MI Schedule NR, credits, CIT and Detroit; KY 720/720U/PTE; PA-40 schedules; NJ-1065/NJK-1/
+  CBT-1065 and 2025 NJ schedules; NC D-403/D-407; parts of TX, MO, CO, NM and local taxes; many credits, estimated-tax
+  penalties, K-1s, member lists, balance sheets and combined returns are still typed.
+- **Blocked:** TN, NH, AK and WA official blanks are not reachable here (403 / viewer-only / online-only); CA and MA
+  return 403; MI 403; NJ-2450 2025 not found; OR-21 not posted; `docs/plans/BLOCKERS.md` has the details.
 
 ## 2. Niche federal forms (tax year 2025)
 

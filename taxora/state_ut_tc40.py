@@ -1,9 +1,8 @@
-"""Utah 2025 Form TC-40 (full-year, part-year and nonresident): lines 4-43, bounded. UNVERIFIED.
+"""Utah 2025 Form TC-40 (full-year, part-year and nonresident): lines 4-43, bounded.
 
-UNVERIFIED SECONDARY SOURCE: tax.utah.gov answered HTTP 403, so every rule below comes from third-party copies.
-It is not pinned, not counted as verified, and must not be presented as final. Official sources control.
-  https://www.incometaxpro.com/forms/2025/ut/tc-40-form.pdf (prints 2025 TC-40; page 2 is image only)
-  https://www.incometaxpro.com/forms/2025/ut/tc-40-instructions.pdf (prints "2025 Forms and Instructions")
+Official pinned sources (references/state-local/US-UT/2025/, SHA-256 in data/ut-2025-sources-sha256.json;
+files.tax.utah.gov): tc-40.pdf, tc-40inst.pdf (2025 TC-40 instructions), tc-40a.pdf, tc-40b.pdf, tc-40s.pdf,
+tc-40w.pdf and their instructions.
 
 Rules read: 9 = 4 + 5 - 7 - 8; 10 = 4.5% of 9; 11 = $2,111 x line 2d dependents; 15 = 11 + 12 - 14; 16 = 6% of 15;
 17 = $18,213 single/MFS, $27,320 HOH, $36,426 MFJ/qualifying surviving spouse; 19 = 1.3% of (9 - 17);
@@ -11,14 +10,16 @@ Rules read: 9 = 4 + 5 - 7 - 8; 10 = 4.5% of 9; 11 = $2,111 x line 2d dependents;
 deduction of $15,750 / $23,625 / $31,500, plus the Schedule 1-A line 37 senior deduction). Lines do not go below zero.
 Whole dollars, 50 cents and over rounds up.
 Nonresident and part-year: 25 = TC-40B line 41; line 37 = its credits x TC-40B line 39. TC-40A, TC-40B, TC-40S: state_ut_schedules.py.
+Withholding: TC-40W Part 1 (W-2 and 1099 rows) computes line 33 when tc40w_rows is given; state_ut_tc40w.py.
 Refused: unreviewed input, missing use tax, line 14 above line 13, a total typed together with its TC-40A codes.
 Entered, not computed: lines 7, 12, 14, 28-31, 33-35, 40, 43, and lines 5, 8, 24, 26, 36, 37 when TC-40A is not used.
-Not built: TC-40W detail.
+Not built: TC-40W Parts 2 and 3, TC-40 page 3 Part 5 withholding, and TC-40A row printing (its part totals print on TC-40).
 """
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
 from taxora import state_ut_schedules as _s
+from taxora import state_ut_tc40w as _tc40w
 from taxora.release_scope import require_state_package
 from .diagnostics import refuse
 
@@ -26,10 +27,14 @@ ZERO = Decimal(0)
 # status: (line 17 base phase-out amount, federal standard deduction used by the line 21 worksheet)
 STATUSES = {"single": (18213, 15750), "mfj": (36426, 31500), "mfs": (18213, 15750), "hoh": (27320, 23625),
             "qw": (36426, 31500)}
-UNVERIFIED = ("UNVERIFIED: built from third-party copies of the 2025 Utah TC-40 form and instructions "
-              "(official site refused access). Not final; check against the official 2025 forms before any use.")
-SOURCES = ("https://www.incometaxpro.com/forms/2025/ut/tc-40-form.pdf",
-           "https://www.incometaxpro.com/forms/2025/ut/tc-40-instructions.pdf")
+VERIFICATION = ("Official pinned 2025 Utah TC-40, TC-40A, TC-40B, TC-40S, TC-40W and TC-40 instructions "
+               "(files.tax.utah.gov).")
+SOURCES = ("https://files.tax.utah.gov/tax/forms/current/tc-40.pdf",
+           "https://files.tax.utah.gov/tax/forms/current/tc-40inst.pdf",
+           "https://files.tax.utah.gov/tax/forms/current/tc-40a.pdf",
+           "https://files.tax.utah.gov/tax/forms/current/tc-40b.pdf",
+           "https://files.tax.utah.gov/tax/forms/current/tc-40s.pdf",
+           "https://files.tax.utah.gov/tax/forms/current/tc-40w.pdf")
 
 
 def _w(v):
@@ -54,7 +59,7 @@ ENTRY_CAPTIONS = {**_s.ENTRY_CAPTIONS, "additions": "Line 5: additions (when TC-
 def compute_tc40(*, filing_status, federal_agi, federal_deduction, dependents=0, additions="0", state_refund="0",
                  subtractions="0", state_income_tax_deducted="0", senior_deduction="0",
                  allowed_standard_deduction=None, apportionable_credits="0", nonapportionable_credits="0",
-                 contributions="0", recapture="0", use_tax=None, withholding="0", prepayments="0",
+                 contributions="0", recapture="0", use_tax=None, withholding="0", tc40w_rows=None, prepayments="0",
                  nonapportionable_refundable="0", apportionable_refundable="0", penalty_and_interest="0",
                  refund_subtractions="0", residency="full_year", income_changes=None, credit_amounts=None, credit_facts=None, other_states=None,
                  tc40b=None, previous_refund="0", previous_payment="0", reviewed=False):
@@ -73,6 +78,10 @@ def compute_tc40(*, filing_status, federal_agi, federal_deduction, dependents=0,
         raise refuse('State UT Tc40', '31', "Utah TC-40 line 31 use tax must be entered (enter 0 when none is owed).", "Utah TC-40 line 31 use tax must be entered (enter 0 when none is owed).")
     if type(dependents) is not int or dependents < 0:
         raise refuse('State UT Tc40', '2d', "Utah TC-40 line 2d dependents must be a whole number, zero or more.", "Utah TC-40 line 2d dependents must be a whole number, zero or more.")
+    sheet = _tc40w.compute_tc40w(rows=tc40w_rows, reviewed=reviewed) if tc40w_rows is not None else None
+    if sheet is not None and _a("line 33", withholding):
+        raise refuse('State UT Tc40', '33', "Utah TC-40 line 33: enter the TC-40W rows or the withholding total, not both.",
+                     "Keep the TC-40W rows and clear the typed line 33 amount.")
     base, standard = STATUSES[filing_status]
     if allowed_standard_deduction is not None:
         standard = _a("allowed standard deduction", allowed_standard_deduction)
@@ -128,6 +137,8 @@ def compute_tc40(*, filing_status, federal_agi, federal_deduction, dependents=0,
     l["31"] = _a("line 31", use_tax)
     l["32"] = l["27"] + l["28"] + l["29"] + l["30"] + l["31"]
     l["33"], l["34"] = _a("line 33", withholding), _a("line 34", prepayments)
+    if sheet is not None:
+        l["33"] = sheet["total"]
     l["35"] = _a("line 35", previous_payment)
     l["36"] = total("line 36", nonapportionable_refundable, part5, "p5_")
     l["37"] = _w(total("line 37", apportionable_refundable, {k: v for k, v in amounts.items() if k == "ME"}, "p6_") * share)
@@ -144,5 +155,5 @@ def compute_tc40(*, filing_status, federal_agi, federal_deduction, dependents=0,
     if a_part:
         out["tc40a"] = a_part
     l.update(out)
-    l["verification"], l["sources"] = UNVERIFIED, SOURCES
+    l["verification"], l["sources"] = VERIFICATION, SOURCES
     return l

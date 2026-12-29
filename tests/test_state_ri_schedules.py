@@ -31,7 +31,9 @@ class RiScheduleTests(unittest.TestCase):
     def test_nonresident(self):
         s2 = {"1": {"rhode_island": "20650", "federal": "40000"}, "2": {"federal": "1800"}, "9": {"federal": "500"}}
         r = sch.compute_ri1040nr(**BASE, schedule_2=s2, federal_eitc="1000", withholding="600")
-        self.assertEqual((r["allocation"], r["11"], r["17d"], r["19"]), (D("0.5000"), 475, 80, 205))
+        self.assertEqual((r["allocation"], r["11"], r["17d"], r["17f"], r["17g"], r["17h"], r["19"]),
+                         (D("0.5000"), 475, 80, 680, 0, 680, 205))
+        self.assertTrue(r["verification"].startswith("Official pinned 2025 Rhode Island"))
         self.assertEqual(sch.compute_ri1040nr(**BASE)["11"], 950)             # all income from Rhode Island
 
     def test_part_year(self):

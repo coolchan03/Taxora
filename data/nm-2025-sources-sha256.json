@@ -18,6 +18,18 @@
       "url": "https://klvg4oyd4j.execute-api.us-west-2.amazonaws.com/prod/PublicFiles/34821a9573ca43e7b06dfad20f5183fd/ee3077c8-8b0b-457e-bd1a-b7c1e112d25c/2025cit-ins.pdf",
       "bytes": 573322,
       "sha256": "e658a374998bb3412ac980b30fb7eec6e7b4a4f363b417f432b46199f6bf9965"
+    },
+    {
+      "file": "2025fid-1.pdf",
+      "url": "https://realfile.tax.newmexico.gov/2025fid-1.pdf",
+      "bytes": 1018514,
+      "sha256": "ce0878706a75c20660eff94eaf1fe6c9b521be5c9a406103234b1e57de739a09"
+    },
+    {
+      "file": "2025fid-ins.pdf",
+      "url": "https://realfile.tax.newmexico.gov/2025fid-ins.pdf",
+      "bytes": 715961,
+      "sha256": "99dca1ba816e83afdb2675590a81bed24cf1b5f6c8ad65d9a837443f2e5e56a0"
     }
   ]
 }

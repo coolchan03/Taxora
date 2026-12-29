@@ -1,6 +1,7 @@
-"""Utah 2025 TC-40A, TC-40B and TC-40S: additions, subtractions, credits, nonresident share. UNVERIFIED.
+"""Utah 2025 TC-40A, TC-40B and TC-40S: additions, subtractions, credits, nonresident share.
 
-UNVERIFIED SECONDARY SOURCE: tax.utah.gov answered HTTP 403; the rules come from the third-party copies named in state_ut_tc40.py. Not pinned, not final.
+Official pinned sources (references/state-local/US-UT/2025/, SHA-256 in data/ut-2025-sources-sha256.json;
+files.tax.utah.gov): tc-40a.pdf, tc-40b.pdf, tc-40s.pdf and tc-40inst.pdf (2025 Utah TC-40 instructions, pages 16-28).
   Credits figured: 18 retirement ($450 each less 2.5% over $25,000 / $32,000 / $16,000), 20 my529 (entered), 23 health plan (4.5%, cap $300 / $600 / $900),
   04 and 26 capital gain and coin (4.5%), AH social security (4.5% less 2.5% over $54,000 / $90,000 / $45,000), AJ military retirement (4.5%),
   AM earned income (20% of federal, not over Utah W-2 wages), AT child ($1,000 under 6 less 10% over $43,000 / $54,000 / $27,000),

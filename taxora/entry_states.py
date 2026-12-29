@@ -13,10 +13,25 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal
 
+from pathlib import Path
+
 from taxora import entry_state_rows_a, entry_state_rows_b, entry_state_rows_c, entry_state_tables
 from taxora.diagnostics import refuse
 from taxora.entry_state_tables import caption
 from taxora.release_scope import require_state_package
+
+def _extra_rows():
+    """Import entry rows added by parallel workers (taxora/entry_state_rows_extra_*.py)."""
+    import importlib
+    rows, unverified = [], set()
+    for path in sorted(Path(__file__).resolve().parent.glob("entry_state_rows_extra_*.py")):
+        module = importlib.import_module("taxora." + path.stem)
+        rows.extend(getattr(module, "ROWS", ()))
+        unverified.update(getattr(module, "UNVERIFIED", ()))
+    return tuple(rows), unverified
+
+
+_EXTRA_ROWS, _EXTRA_UNVERIFIED = _extra_rows()
 
 # (state code, printed form name, module, function)
 _ROWS = (
@@ -44,10 +59,11 @@ _ROWS = (
     ("UT", "TC-40", "ut_tc40", "compute_tc40"), ("VA", "Form 760", "va_form760", "compute_760"),
     ("VT", "IN-111", "vt_in111", "compute_in111"), ("WI", "Form 1", "wi_form1", "compute_form1"),
     ("WV", "IT-140", "wv_it140", "compute_it140"),
-) + entry_state_rows_a.ROWS + entry_state_rows_b.ROWS + entry_state_rows_c.ROWS
+) + entry_state_rows_a.ROWS + entry_state_rows_b.ROWS + entry_state_rows_c.ROWS + _EXTRA_ROWS
 # Built from non-official copies (official site answered HTTP 403). See KNOWN_ISSUES.md and the module docstrings.
-UNVERIFIED = frozenset({"KY", "ME", "MI", "RI", "UT", "VT"})
-UNVERIFIED_FORMS = entry_state_rows_a.UNVERIFIED | entry_state_rows_b.UNVERIFIED | entry_state_rows_c.UNVERIFIED  # form keys
+UNVERIFIED = frozenset({"MI"})
+UNVERIFIED_FORMS = (entry_state_rows_a.UNVERIFIED | entry_state_rows_b.UNVERIFIED | entry_state_rows_c.UNVERIFIED
+                    | frozenset(_EXTRA_UNVERIFIED))  # form keys
 UNVERIFIED_LABEL = ("UNVERIFIED: built from third-party copies of the form because the official site refused access. "
                     "Check every figure against the official form and instructions.")
 # Numeric filing statuses the module checks without naming them in STATUSES.

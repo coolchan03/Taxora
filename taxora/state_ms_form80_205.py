@@ -1,20 +1,20 @@
 """Mississippi 2025 Form 80-205 (nonresident and part-year individual), lines 9-68.
 
-Source (pinned in data/ms-2025-sources-sha256.json): the 80-100 instructions pages 5-16, which give every Form 80-205 line. The form itself could not be
-downloaded (dor.ms.gov refused it), so nothing is printed. Whole dollars.
+Sources (pinned in data/ms-2025-sources-sha256.json): Form 80-205 (80205258.pdf, Rev. 09/25) and the 80-100 instructions pages 5-16. The form is printed on the pinned official PDF. Whole dollars.
   50 = lines 39-49 by column (all sources, Mississippi only). Adjustments 51-65: the Mississippi column is the first column x line 50 ratio (not over 100%),
   except the withdrawal penalty (53), Guard pay (56), MPACT (57) and MACS (58), which are entered. 67 = 50 - 66.
   13c = 13a / 13b, not over 100%; 14b and 15b = deduction and exemptions x 13c (half the exemptions on a separate return).
   19 = 16 - 17 - 18; 20 = 4.4% of the amount over $10,000 in each column. Form 80-320 supplies lines 32 and 37 when included.
 The instructions do not say how many decimals line 13c keeps; the unrounded ratio is used and shown as a percent with two decimals.
+Line 21 can take a Form 80-401 result (`credit_summary`); line 28 takes the pinned Form 80-161 result.
 """
 from decimal import Decimal
 
 from taxora.entry_state_tables import grid
 from taxora.release_scope import require_state_package
 from taxora.state_ms import GUARD_PAY_CAP, JOINT_STATUSES, MACS_JOINT_CAP, MACS_OTHER_CAP, SIGNED_INCOME, STATUS
-from taxora.state_ms_form80_105 import (ADJUSTMENTS, INCOME, SHARED_CAPTIONS, SHARED_TABLES, STATUSES, exemptions, itemized_deductions, other_taxes, pass_through, settle,
-                                        tax_by_column, withholding_107)
+from taxora.state_ms_form80_105 import (ADJUSTMENTS, INCOME, SHARED_CAPTIONS, SHARED_TABLES, STATUSES, exemptions, itemized_deductions, other_taxes, pass_through, pass_through_result,
+                                        settle, tax_by_column, withholding_107)
 from taxora.whole_dollars import ZERO, amount, signed, whole
 from .diagnostics import refuse
 
@@ -31,18 +31,30 @@ ENTRY_CAPTIONS = {**SHARED_CAPTIONS, "income": "Income, lines 39-49", "adjustmen
                   "withholding": "Line 26: Mississippi tax withheld", "estimated_payments": "Line 27: estimated and extension payments",
                   "refund_from_original": "Line 29: refund on the original return (amended)", "estimate_interest": "Line 32: interest on underestimated tax",
                   "applied_to_next_year": "Line 34: applied to next year", "interest_and_penalty": "Line 37: interest and penalty",
-                  "pass_through_entities": "Line 28: electing pass-through credit (Form 80-161, unverified)"}
+                  "pass_through_entities": "Line 28: electing pass-through credit (Form 80-161)",
+                  "credit_summary": "Line 21: credits from Form 80-401"}
 
 
 def compute_80_205(*, filing_status, dependents=0, taxpayer_age65_or_blind=0, spouse_age65_or_blind=0, income=None, adjustments=None, catastrophe_savings_limit=None,
                    itemized=None, spouse_agi="0", spouse_deduction=None, spouse_exemption=None, other_credits="0", untaxed_purchases="0", catastrophe_distribution="0",
                    homestead_residence_owned=False, distribution_on_or_after_age_70=False, withholding=None, statements_107=None, estimated_payments="0", refund_from_original="0",
-                   estimate_interest=None, worksheet_320=None, applied_to_next_year="0", interest_and_penalty=None, pass_through_entities=None, accept_unverified_credits=False, reviewed=False):
+                   estimate_interest=None, worksheet_320=None, applied_to_next_year="0", interest_and_penalty=None, pass_through_entities=None, credit_summary=None, accept_unverified_credits=False, reviewed=False):
     require_state_package("MS")
     if reviewed is not True:
         raise refuse('State MS Form80 205', 'n/a', "Mississippi Form 80-205 input must be reviewed.", "Mississippi Form 80-205 input must be reviewed.")
     if filing_status not in STATUS:
         raise refuse('State MS Form80 205', 'n/a', "Mississippi filing status must be one of " + ", ".join(STATUSES) + ".", "Mississippi filing status must be one of " + ", ".join(STATUSES) + ".")
+    out = {}
+    if credit_summary is not None:
+        cs = credit_summary.get("credit_summary", credit_summary) if isinstance(credit_summary, dict) else None
+        if not isinstance(cs, dict) or "1" not in cs:
+            raise refuse("80-401", "1", "Credit summary must be the result of compute_80_401.", "Enter the Form 80-401 rows on the Form 80-401 screen.")
+        line21 = whole(Decimal(str(cs["1"])))
+        given = amount("Mississippi", "line 21", str(other_credits or "0"))
+        if given and given != line21:
+            raise refuse("80-401", "1", "Form 80-205 line 21 differs from the Form 80-401 line 1 total.", "Remove the duplicate line 21 amount or match the credit summary.")
+        other_credits = line21
+        out["credit_summary"] = cs
     for table, allowed in ((income, ALL_INCOME), (adjustments, ALL_ADJUSTMENTS)):
         unknown = sorted(set(table or {}) - set(allowed))
         if unknown:
@@ -74,8 +86,9 @@ def compute_80_205(*, filing_status, dependents=0, taxpayer_age65_or_blind=0, sp
     l["13a"], l["13b"] = l["67b"], l["67a"]
     ratio = share(l["13a"], l["13b"])
     l["13c"] = (ratio * 100).quantize(Decimal("0.01"))
+    l["13c_whole"] = int(l["13c"])
+    l["13c_dec"] = "code:" + str(int((l["13c"] - l["13c_whole"]) * 100)).zfill(2)
     l.update(exemptions(filing_status, dependents, taxpayer_age65_or_blind, spouse_age65_or_blind))
-    out = {}
     if itemized:
         out["schedule_a"] = itemized_deductions(itemized, filing_status == "married_separate")
     l["14a"] = out["schedule_a"]["8"] if itemized else STATUS[filing_status]["standard_deduction"]
@@ -85,6 +98,7 @@ def compute_80_205(*, filing_status, dependents=0, taxpayer_age65_or_blind=0, sp
     if spouse and not joint:
         raise refuse('State MS Form80 205', '68', "Mississippi line 68 is for a combined return.", "Mississippi line 68 is for a combined return.")
     agi = (l["67b"] - spouse, spouse)
+    l["68t"], l["68s"] = agi
     d, e, t, l["20"] = tax_by_column(agi, l["14b"], l["15b"], joint, spouse_deduction, spouse_exemption)
     for i, c in enumerate("ab" if joint else "a"):
         l["16" + c], l["17" + c], l["18" + c], l["19" + c] = agi[i], d[i], e[i], t[i]
@@ -95,10 +109,18 @@ def compute_80_205(*, filing_status, dependents=0, taxpayer_age65_or_blind=0, sp
     l["23"], l["24"] = other_taxes(untaxed_purchases, catastrophe_distribution, homestead_residence_owned, distribution_on_or_after_age_70)
     l["25"] = l["22"] + l["23"] + l["24"]
     withholding = withholding_107(statements_107, withholding)
+    pt = None
+    if pass_through_entities:
+        pt = pass_through_result([{**s, **{k: Decimal(str(s[k])) for k in ("ms_taxable_income", "tax_paid")}} for s in pass_through_entities], ms_tax_due=l["25"])
+        pt_credit = whole(Decimal(pt["credit"]))
+    else:
+        pt_credit = ZERO
     charges = settle(l, ("26", "27", "28", "29", "30", "31", "32", "33", "34", None, "35", "36", "37", "38"), total_tax=l["25"], withholding=withholding, estimated=estimated_payments,
-           pass_through=pass_through([{**s, **{k: Decimal(str(s[k])) for k in ("ms_taxable_income", "tax_paid")}} for s in pass_through_entities or ()], accept_unverified_credits),
+           pass_through=pt_credit,
            refunded=refund_from_original, estimate_interest=estimate_interest, next_year=applied_to_next_year, contributions="0", penalty=interest_and_penalty,
            worksheet=worksheet_320, net_tax=l["22"])
+    if pt is not None:
+        out["form_80_161"] = pt["form_80_161"]
     if charges is not None:
         out["worksheet_320"] = charges
     return {**l, **out}

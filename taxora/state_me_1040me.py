@@ -1,18 +1,22 @@
-"""Maine 2025 Form 1040ME (full-year resident): lines 14-35, bounded. UNVERIFIED.
+"""Maine 2025 Form 1040ME (full-year resident): lines 14-35, bounded.
 
-UNVERIFIED SECONDARY SOURCE: www.maine.gov/revenue answered HTTP 403, so every rule below comes from third-party
-copies. It is not pinned, not counted as verified, and must not be presented as final. Official sources control.
-  https://www.incometaxpro.com/forms/2025/me/1040me-form.pdf (prints "2025 ... FORM 1040ME")
-  https://www.incometaxpro.com/forms/2025/me/1040me-instructions.pdf (2025 instructions, tax table, rate schedules)
+Official pinned sources (references/state-local/US-ME/2025/, SHA-256 in data/me-2025-sources-sha256.json; maine.gov/revenue):
+  25_1040ME_fillable.pdf (lines 14-35), 25_1040me_gen_instr_w_cover_pg.pdf, 25_tax_tables.pdf,
+  ind_tax_rate_sched_2025.pdf, 25_item_stand_ded_phaseout_wksht.pdf, 25_pers_exempt_phaseout_wksht.pdf,
+  25_1040me_sch_ptfc_fillable.pdf, 25_dependent_exemption_tx_cr_fillable.pdf, 25_child_care_tx_cr_fillable.pdf,
+  25_adult_dep_care_cred_wksht_fillable.pdf, 25_earned_income_cred_fillable.pdf,
+  25_cred_tax_pd_othr_juris_fillable.pdf, 25_1040_sch_a_fillable.pdf.
 
 Rules read: standard deduction chart by status and age/blind count; exemption $5,150 each; both phase out by the
 printed worksheets (ratio to four decimals, at most 1); 16 = 14 + 15a - 15b; 19 = 16 - 17 - 18, not below zero.
-Line 20: under $52,000 the printed table ($100 rows, tax at the row midpoint; the copy's first two rows are $0 and
-$3; all other rows of the copy were checked against this); $52,000 and over, the rate schedule (5.8%, 6.75%, 7.15%).
-Whole dollars, nearest.
-Lines 15a, 15b, 21 (Schedule NR), 25e and three credits can be figured from their schedules in taxora/state_me_schedules.py. 22 = 20 + 20a - 21.
+Line 20: under $52,000 the printed table ($100 rows; the first row 0-100 gives $3 and every parsed row was checked
+against this); $52,000 and over, the rate schedule (5.8%, 6.75%, 7.15%). Whole dollars, nearest.
+Lines 15a, 15b, 21 (Schedule NR), 25c (Schedule A refundable credits), 25d (Schedule PTFC/STFC line 16) and 25e
+(Schedule PTFC/STFC line 17) can be figured from their schedules in taxora/state_me_schedules.py. 22 = 20 + 20a - 21;
+line 23 is Schedule A line 23 (the smaller of the credits or line 22).
 Refused: unreviewed input, Schedule NRH, amended returns, filers who can be claimed as a dependent, missing use tax.
-Entered, not computed: itemized deductions, 20a, 23, 25a-25d, 30, 30a, 31, 32. Not built: Schedules 2, A, CP, PTFC, NRH, Form 2210ME.
+Entered, not computed: itemized deductions (Schedule 2), 20a, 23 other credits, 25a-25c (direct amounts), 25d/25e
+direct amounts, 30, 30a, 31, 32 (Form 2210ME). Not built: Schedules A lines 5-20, CP, NRH, Form 2210ME.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -36,11 +40,22 @@ STATUSES = {
     "hoh": ((22500, 24500, 26500), 1, (150000, 112500), (366750, 125000), ((95150, 6041), (40200, 2332))),
     "qw": (MARRIED[:3], 1, (200050, 150000), (400100, 125000), ((126900, 8057), (53600, 3109))),
 }
-UNVERIFIED = ("UNVERIFIED: built from third-party copies of the 2025 Maine 1040ME form and instructions "
-              "(official site refused access). Not final; check against the official 2025 forms before any use.")
-SOURCES = ("https://www.incometaxpro.com/forms/2025/me/1040me-form.pdf",
-           "https://www.incometaxpro.com/forms/2025/me/1040me-instructions.pdf",
-           "https://www.zillionforms.com/2025/I2542800998.PDF", "https://ftp.zillionforms.com/2025/I8584000619.PDF")
+SOURCES = (
+    "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1040ME_fillable.pdf",
+    "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1040me_gen_instr_w_cover_pg.pdf",
+    "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_tax_tables.pdf",
+    "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/ind_tax_rate_sched_2025.pdf",
+    "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_item_stand_%20ded_phaseout_wksht.pdf",
+    "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1040es_pers_exempt_phaseout_wksht.pdf",
+    "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1040me_sch_ptfc_fillable.pdf",
+    "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_dependent_exemption_tx_cr_fillable.pdf",
+    "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_child_care_tx_cr_fillable.pdf",
+    "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_adult_dep_care_cred_wksht_fillable.pdf",
+    "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_earned_income_cred_fillable.pdf",
+    "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_cred_tax_pd_othr_juris_fillable.pdf",
+    "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1040_sch_a_fillable.pdf",
+)
+VERIFICATION = "Official pinned 2025 Maine Form 1040ME, instructions, tax tables, rate schedules and credit worksheets (maine.gov/revenue)."
 
 
 def _w(v):
@@ -68,10 +83,7 @@ def tax_on_income(filing_status, taxable_income):
         raise refuse('State ME 1040Me', 'n/a', "Maine 1040ME filing status must be one of " + ", ".join(STATUSES) + ".", "Maine 1040ME filing status must be one of " + ", ".join(STATUSES) + ".")
     x = _a("taxable income", taxable_income)
     if x < 52000:
-        if x < 50:
-            return ZERO
-        if x < 100:
-            return Decimal(3)
+        # The printed table's first row (0 to 100) gives $3; every row uses the midpoint of its $100 band.
         x = (x // 100) * 100 + 50
     for over, base in STATUSES[filing_status][4]:
         if x >= over:
@@ -82,7 +94,8 @@ def tax_on_income(filing_status, taxable_income):
 
 RESIDENCY = ("resident", "part-year", "nonresident", "safe harbor")
 ENTRY_TABLES = {"schedule_1a": sch.ADDITIONS, "schedule_1s": sch.SUBTRACTIONS, "pensions": sch.PENSIONS, "schedule_nr": sch.NR, "other_jurisdictions": sch.OTHER,
-                "sales_tax_fairness": sch.FAIRNESS, "adult_care": record(("expenses", "Line 2: expenses"), ("people", "Qualifying adults", "count"))}
+                "sales_tax_fairness": sch.FAIRNESS, "property_tax_fairness": sch.PTFC, "child_care": sch.CHILD_CARE,
+                "adult_care": record(("expenses", "Line 2: expenses"), ("people", "Qualifying adults", "count"))}
 ENTRY_CHOICES = {"residency": RESIDENCY}
 ENTRY_CAPTIONS = {
     "residency": "Lines 8-11a: residency", "federal_agi": "Line 14: federal AGI", "exemptions": "Line 13: exemptions", "age_blind_count": "Line 12: 65 and blind boxes",
@@ -92,14 +105,19 @@ ENTRY_CAPTIONS = {
     "dependents": "Line 13a: dependents (Schedule A line 1 credit)", "dependents_under_six": "Dependents under age 6",
     "adult_care": "Schedule A lines 3, 12: adult dependent care", "nonrefundable_credits": "Line 23: other nonrefundable credits", "withholding": "Line 25a: Maine tax withheld",
     "estimated_payments": "Line 25b: estimated payments", "refundable_credits": "Line 25c: other refundable credits", "property_tax_credit": "Line 25d: property tax fairness",
-    "sales_tax_fairness": "Line 25e: sales tax fairness", "sales_tax_credit": "Line 25e, if already figured", "use_tax": "Line 30: use tax (0 if none)",
+    "sales_tax_fairness": "Line 25e: sales tax fairness", "sales_tax_credit": "Line 25e, if already figured",
+    "property_tax_fairness": "Line 25d: Schedule PTFC/STFC property tax fairness", "child_care": "Child Care Credit Worksheet",
+    "federal_eitc": "Schedule A line 4: federal earned income credit", "eitc_has_qualifying_child": "Federal EIC with a qualifying child",
+    "use_tax": "Line 30: use tax (0 if none)",
     "rental_sales_tax": "Line 30a: sales tax on rentals", "contributions": "Line 31: contributions, Schedule CP", "estimated_tax_penalty": "Line 32: penalty, 2210ME",
     "credit_forward": "Line 34a: applied to 2026", "claimed_as_dependent": "Can be claimed as a dependent",
 }
 
 
 def compute_1040me(*, filing_status, federal_agi, exemptions, residency="resident", schedule_1a=None, schedule_1s=None, pensions=(), schedule_nr=None,
-                   other_jurisdictions=(), adult_care=None, sales_tax_fairness=None, dependents=0, dependents_under_six=0, age_blind_count=0, additions="0", subtractions="0",
+                   other_jurisdictions=(), adult_care=None, sales_tax_fairness=None, property_tax_fairness=None, child_care=None,
+                   federal_eitc=None, eitc_has_qualifying_child=True,
+                   dependents=0, dependents_under_six=0, age_blind_count=0, additions="0", subtractions="0",
                    itemized_deductions=None, recapture="0", nonrefundable_credits="0", withholding="0",
                    estimated_payments="0", refundable_credits="0", property_tax_credit="0", sales_tax_credit="0",
                    use_tax=None, rental_sales_tax="0", contributions="0", estimated_tax_penalty="0",
@@ -112,8 +130,8 @@ def compute_1040me(*, filing_status, federal_agi, exemptions, residency="residen
         raise refuse('State ME 1040Me', 'n/a', "Maine 1040ME residency must be one of " + ", ".join(RESIDENCY) + ".", "Maine 1040ME residency must be one of " + ", ".join(RESIDENCY) + ".")
     if (residency == "resident") == bool(schedule_nr):
         raise refuse('State ME 1040Me', 'n/a', "Maine 1040ME: part-year, nonresident and safe harbor filers, and only they, complete Schedule NR.", "Maine 1040ME: part-year, nonresident and safe harbor filers, and only they, complete Schedule NR.")
-    if residency != "resident" and (other_jurisdictions or sales_tax_fairness or adult_care or dependents):
-        raise refuse('State ME 1040Me', 'n/a', "Maine 1040ME: the other-jurisdiction, adult care, dependent exemption and sales tax fairness schedules are figured here for full-year residents only.", "Maine 1040ME: the other-jurisdiction, adult care, dependent exemption and sales tax fairness schedules are figured here for full-year residents only.")
+    if residency != "resident" and (other_jurisdictions or sales_tax_fairness or property_tax_fairness or child_care or federal_eitc or adult_care or dependents):
+        raise refuse('State ME 1040Me', 'n/a', "Maine 1040ME: the other-jurisdiction, adult care, child care, dependent exemption, earned income and fairness schedules are figured here for full-year residents only (enter direct credit amounts for other residency statuses).", "Maine 1040ME: the other-jurisdiction, adult care, child care, dependent exemption, earned income and fairness schedules are figured here for full-year residents only (enter direct credit amounts for other residency statuses).")
     if amended:
         raise refuse('State ME 1040Me', 'n/a', "Maine 1040ME amended returns are not supported.", "Maine 1040ME amended returns are not supported.")
     if claimed_as_dependent:
@@ -130,7 +148,8 @@ def compute_1040me(*, filing_status, federal_agi, exemptions, residency="residen
     if schedule_1a or schedule_1s or pensions:
         if l["15a"] or l["15b"]:
             raise refuse('State ME 1040Me', '15a', "Maine 1040ME lines 15a and 15b: enter Schedules 1A and 1S or the totals, not both.", "Maine 1040ME lines 15a and 15b: enter Schedules 1A and 1S or the totals, not both.")
-        nested["schedule_1"] = one = sch.schedules_1(schedule_1a or dict(), schedule_1s or dict(), pensions)
+        nested["schedule_1"] = one = sch.schedules_1(schedule_1a or dict(), schedule_1s or dict(), pensions,
+                                                      filing_status=filing_status, federal_agi=str(l["14"]))
         l["15a"], l["15b"] = one["A11"], one["S27"]
     l["16"] = l["14"] + l["15a"] - l["15b"]
     deduction = (Decimal(chart[age_blind_count]) if itemized_deductions is None
@@ -149,17 +168,30 @@ def compute_1040me(*, filing_status, federal_agi, exemptions, residency="residen
     care = sch.adult_dependent_care(adult_care.get("expenses") or "0", adult_care.get("people") or 0, federal_agi=l["14"]) if adult_care else (ZERO, ZERO)
     l["A3"], l["A12"] = care
     l["A14"] = sch.other_jurisdiction_credit(other_jurisdictions, maine_agi=l["16"], tax=l["20"]) if other_jurisdictions else ZERO
-    l["23"] += l["A12"] + l["A14"]
-    l["24"] = max(ZERO, l["22"] - l["23"])
+    care_sheet = sch.child_care_credit(child_care.get("total_expenses") or "0", child_care.get("regular_expenses") or "0",
+                                      child_care.get("star5_expenses") or "0", child_care.get("federal_credit") or "0") if child_care else None
+    if care_sheet:
+        nested["child_care"] = care_sheet
+    l["23"] += l["A12"] + l["A14"] + (care_sheet["6"] if care_sheet else ZERO)
+    l["23"] = min(l["23"], l["22"])            # Schedule A line 23: the smaller of line 21 and line 22
+    l["24"] = l["22"] - l["23"]
     for line, value in (("25a", withholding), ("25b", estimated_payments), ("25c", refundable_credits),
                         ("25d", property_tax_credit), ("25e", sales_tax_credit)):
         l[line] = _a(f"line {line}", value)
     l["A1"] = sch.dependent_exemption_credit(filing_status, dependents, dependents_under_six, maine_agi=l["16"])
-    l["25c"] += l["A1"] + l["A3"]
+    eitc = sch.earned_income_credit(federal_eitc, eitc_has_qualifying_child) if federal_eitc is not None and money(federal_eitc) else ZERO
+    if federal_eitc is not None and money(federal_eitc):
+        nested["earned_income_credit"] = {"1": money(federal_eitc), "credit": eitc}
+    l["25c"] += l["A1"] + l["A3"] + (care_sheet["5"] if care_sheet else ZERO) + eitc
     if sales_tax_fairness:
         if l["25e"]:
             raise refuse('State ME 1040Me', '25e', "Maine 1040ME line 25e: enter the schedule or the credit, not both.", "Maine 1040ME line 25e: enter the schedule or the credit, not both.")
         l["25e"] = sch.sales_tax_fairness_credit(filing_status, sales_tax_fairness)
+    if property_tax_fairness:
+        if l["25d"]:
+            raise refuse('State ME 1040Me', '25d', "Maine 1040ME line 25d: enter Schedule PTFC/STFC or the credit, not both.", "Maine 1040ME line 25d: enter Schedule PTFC/STFC or the credit, not both.")
+        nested["property_tax_fairness"] = sch.property_tax_fairness_credit(filing_status, property_tax_fairness)
+        l["25d"] = nested["property_tax_fairness"]["16"]
     l["25f"] = sum((l[k] for k in ("25a", "25b", "25c", "25d", "25e")), ZERO)
     l["27"] = l["25f"]
     l["28"], l["29"] = max(ZERO, l["27"] - l["24"]), max(ZERO, l["24"] - l["27"])
@@ -172,5 +204,5 @@ def compute_1040me(*, filing_status, federal_agi, exemptions, residency="residen
         raise refuse('State ME 1040Me', '34a', "Maine 1040ME line 34a cannot exceed the line 33 net overpayment.", "Maine 1040ME line 34a cannot exceed the line 33 net overpayment.")
     l["34b"] = l["33"] - l["34a"]
     l["35"] = max(ZERO, l["29"] + other - l["28"])
-    l["verification"], l["sources"] = UNVERIFIED, SOURCES
+    l["verification"], l["sources"] = VERIFICATION, SOURCES
     return {**l, **nested}

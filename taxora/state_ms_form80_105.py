@@ -6,13 +6,18 @@ Sources (pinned in data/ms-2025-sources-sha256.json): Form 80-105 (Rev. 09/25) a
   17: 4.4% of taxable income over $10,000 in each column; a loss in one column first reduces the other.
 On a combined return the deduction and exemptions may be split in any manner; with no split entered they go where the tax is lowest.
 Schedule A (Form 80-108): medical over 7.5% of federal AGI, taxes less state income tax, interest, gifts, casualty, other less Mississippi gaming losses.
-Entered: lines 19, 24, 25, 27, 32, 33. Form 80-320 supplies 30 and 36 when included. Lines 18 and 26 (Forms 80-160 and 80-161) are UNVERIFIED and refused unless the preparer accepts that.
+Lines 18 and 26 come from the pinned 2025 Forms 80-160 and 80-161. Form 80-107 statements reconcile to line 24. Form 80-108 feeds line 33 (Part III check-offs; optional `checkoffs_108`), line 41 (Part IV; optional `schedule_iv_108`) and line 48 (Part V Schedule N; optional `schedule_n_108`). A Form 80-401 result (`credit_summary`) feeds line 19. The result carries the schedule sections so the official-PDF print set prints them with the return.
 """
 from decimal import Decimal
 
 from taxora.entry_state_tables import Box, grid, record, rows
 from taxora.release_scope import require_state_package
 from taxora.state_ms import _ms107, ADJUSTMENT_LINES, INCOME_LINES, JOINT_STATUSES, SIGNED_INCOME, STATUS, resident_income_schedules_2025
+from taxora.state_ms_form80_108 import (CHECKOFF_BOXES, SCHEDULE_IV_BOXES, SCHEDULE_N_BOXES,
+                                        checkoffs_108 as _checkoffs_108,
+                                        schedule_b_108_totals as _schedule_b_totals,
+                                        schedule_iv_108 as _schedule_iv_108,
+                                        schedule_n_108 as _schedule_n_108)
 from taxora.state_ms_individual_credits import other_state_credit_2025, pass_through_credit_2025
 from taxora.state_ms_use_catastrophe import catastrophe_savings_tax_2025, consumer_use_tax_2025
 from taxora.whole_dollars import ZERO, amount, count, signed, whole
@@ -50,7 +55,10 @@ ENTRY_TABLES = {
     "schedule_b_108": grid((("1","All interest"), ("2","Exempt interest"),
                             ("4","All dividends"), ("5","Exempt distributions")), *_COLUMNS),
     "income": grid(tuple((n, f"Line {n}: {v}") for n, v in INCOME.items()), *_COLUMNS),
-    "adjustments": grid(tuple((n, f"Line {n}: {v}") for n, v in ADJUSTMENTS.items()), *_COLUMNS), **SHARED_TABLES,
+    "adjustments": grid(tuple((n, f"Line {n}: {v}") for n, v in ADJUSTMENTS.items()), *_COLUMNS),
+    "schedule_iv_108": record(*SCHEDULE_IV_BOXES),
+    "schedule_n_108": record(*SCHEDULE_N_BOXES),
+    "checkoffs_108": record(*CHECKOFF_BOXES), **SHARED_TABLES,
     "other_states": _required(("name", "State"), ("income", "Income"), ("deduction", "Deductions"), ("exemption", "Exemptions"), ("tax_paid", "Tax paid"))}
 ENTRY_CHOICES = {"filing_status": STATUSES}
 SHARED_CAPTIONS = {
@@ -60,12 +68,14 @@ SHARED_CAPTIONS = {
     "spouse_age65_or_blind": "Line 8: spouse boxes (65 or over, blind)", "spouse_deduction": "Deduction in column B (blank: lowest tax)",
     "spouse_exemption": "Exemptions in column B (blank: lowest tax)", "untaxed_purchases": "Use tax: purchases with no sales tax paid",
     "catastrophe_distribution": "Nonqualified catastrophe savings withdrawal", "homestead_residence_owned": "Still owns the homestead residence",
-    "distribution_on_or_after_age_70": "Withdrawal was on or after age 70", "accept_unverified_credits": "I accept that Forms 80-160 and 80-161 are unverified"}
+    "distribution_on_or_after_age_70": "Withdrawal was on or after age 70", "accept_unverified_credits": "Legacy acknowledgement: Forms 80-160 and 80-161 are now pinned (leave blank)"}
 ENTRY_CAPTIONS = {**SHARED_CAPTIONS, "schedule_b_108": "80-108 Schedule B interest and dividends", "income": "Income, lines 38-48", "adjustments": "Adjustments, lines 50-64", "catastrophe_savings_limit": "Line 60: contribution limit",
                   "other_credits": "Line 19: other credits (Form 80-401)", "withholding": "Line 24: Mississippi tax withheld", "estimated_payments": "Line 25: estimated and extension payments",
                   "refund_from_original": "Line 27: refund on the original return (amended)", "estimate_interest": "Line 30: interest on underestimated tax",
                   "applied_to_next_year": "Line 32: applied to next year", "contributions": "Line 33: contributions", "interest_and_penalty": "Line 36: interest and penalty",
-                  "other_states": "Line 18: tax paid to another state (Form 80-160, unverified)", "pass_through_entities": "Line 26: electing pass-through credit (Form 80-161, unverified)"}
+                  "other_states": "Line 18: tax paid to another state (Form 80-160)", "pass_through_entities": "Line 26: electing pass-through credit (Form 80-161)",
+                  "schedule_iv_108": "80-108 Part IV: rents, royalties, partnerships (feeds line 41)", "schedule_n_108": "80-108 Schedule N: other income (feeds line 48)",
+                  "checkoffs_108": "80-108 Part III: voluntary contribution check-offs (feeds line 33)", "credit_summary": "Form 80-401 credit summary (feeds line 19)"}
 
 
 def itemized_deductions(entered, separate):
@@ -160,9 +170,41 @@ def settle(l, numbers, *, total_tax, withholding, estimated, pass_through, refun
     return result
 
 
-def pass_through(entities, accepted):
+def pass_through(entities, accepted=None):
     require_state_package("MS")
-    return whole(Decimal(pass_through_credit_2025(entities=entities, reviewed=True, allow_unverified=accepted)["credit"])) if entities else ZERO
+    return whole(Decimal(pass_through_credit_2025(entities=entities, reviewed=True)["credit"])) if entities else ZERO
+
+
+def pass_through_result(entities, ms_tax_due=None):
+    """Form 80-161 result for the entities (includes lines 4-6 when ms_tax_due is given)."""
+    require_state_package("MS")
+    return pass_through_credit_2025(entities=entities, ms_tax_due=ms_tax_due, reviewed=True) if entities else None
+
+
+def _merge_schedule_line(income, line, total, joint, source):
+    value = income.get(line)
+    if value in (None, ""):
+        income[line] = {"taxpayer": total, "spouse": ZERO} if joint else {"taxpayer": total}
+        return
+    bad = refuse("80-108", line, f"{source} does not match Form 80-105 line {line}.",
+                 "Enter the 80-108 amount once, or give matching line columns.")
+    if not isinstance(value, dict) or not set(value) <= {"taxpayer", "spouse"}:
+        raise bad
+    try:
+        a = signed(str(value.get("taxpayer") or "0"))
+        b = signed(str(value.get("spouse") or "0"))
+    except ValueError:
+        raise bad from None
+    if a + b != total:
+        raise bad
+
+
+def _credit_summary_summary(credit_summary):
+    cs = credit_summary.get("credit_summary", credit_summary) if isinstance(credit_summary, dict) else None
+    if not isinstance(cs, dict) or "1" not in cs:
+        raise refuse("80-401", "1", "Credit summary must be the result of compute_80_401.",
+                     "Enter the Form 80-401 rows on the Form 80-401 screen.")
+    return cs
 
 
 def other_taxes(purchases, distribution, owned, seventy):
@@ -175,17 +217,19 @@ def other_taxes(purchases, distribution, owned, seventy):
 
 def withholding_107(statements, control):
     """Reconcile a manual control with the sum of reviewed statement rows."""
+    require_state_package("MS")
     if statements is None:
         return "0" if control is None else control
     if not isinstance(statements, list):
         raise refuse("80-107", "Statement", "Expected a list.", "Use the statement rows.")
     detail = []
     for row in statements:
-        if type(row) is not dict or set(row) != {"statement_id","kind","ms_withholding"}:
-            raise refuse("80-107", "Statement", "Incomplete withholding row.", "Check all three fields.")
+        if (type(row) is not dict
+                or not {"statement_id", "kind", "ms_withholding"} <= set(row) <= {"statement_id", "kind", "ms_withholding", "wages", "other_state_income"}):
+            raise refuse("80-107", "Statement", "Incomplete withholding row.", "Check the statement reference, kind and Mississippi withholding.")
         if not isinstance(row["statement_id"], (str, Decimal)) or str(row["statement_id"]).strip() == "":
             raise refuse("80-107", "Statement", "Missing statement reference.", "Enter a unique reference.")
-        detail.append(dict(row, statement_id=str(row["statement_id"]), tax_year=2025, reviewed=True,
+        detail.append(dict(statement_id=str(row["statement_id"]), kind=row["kind"], tax_year=2025, reviewed=True,
                            ms_withholding=amount("80-107", "Mississippi tax", str(row["ms_withholding"]))))
     total = _ms107(detail)
     if control is not None and amount("80-107", "Control", str(control)) != total:
@@ -197,12 +241,42 @@ def compute_80_105(*, filing_status, dependents=0, taxpayer_age65_or_blind=0, sp
                    itemized=None, spouse_deduction=None, spouse_exemption=None, other_credits="0", untaxed_purchases="0", catastrophe_distribution="0",
                    homestead_residence_owned=False, distribution_on_or_after_age_70=False, withholding=None, statements_107=None, schedule_b_108=None, estimated_payments="0", refund_from_original="0",
                    estimate_interest=None, worksheet_320=None, applied_to_next_year="0", contributions="0", interest_and_penalty=None, other_states=None, pass_through_entities=None,
-                   accept_unverified_credits=False, reviewed=False):
+                   schedule_iv_108=None, schedule_n_108=None, checkoffs_108=None, credit_summary=None, accept_unverified_credits=False, reviewed=False):
     require_state_package("MS")
     if reviewed is not True:
         raise refuse('State MS Form80 105', 'n/a', "Mississippi Form 80-105 input must be reviewed.", "Mississippi Form 80-105 input must be reviewed.")
     if filing_status not in STATUS:
         raise refuse('State MS Form80 105', 'n/a', "Mississippi filing status must be one of " + ", ".join(STATUSES) + ".", "Mississippi filing status must be one of " + ", ".join(STATUSES) + ".")
+    joint = filing_status in JOINT_STATUSES
+    out = {}
+    if income is not None and not isinstance(income, dict):
+        raise refuse('State MS Form80 105', 'Income', "Income must be keyed by printed line number.", "Send the income table.")
+    if adjustments is not None and not isinstance(adjustments, dict):
+        raise refuse('State MS Form80 105', 'Adjustments', "Adjustments must be keyed by printed line number.", "Send the adjustment table.")
+    income = {} if income is None else dict(income)
+    if schedule_iv_108 is not None:
+        iv = _schedule_iv_108(schedule_iv_108)
+        out["schedule_iv"] = iv
+        _merge_schedule_line(income, "41", iv["c"], joint, "Form 80-108 Part IV line C")
+    if schedule_n_108 is not None:
+        sn = _schedule_n_108(schedule_n_108)
+        out["schedule_n"] = sn
+        _merge_schedule_line(income, "48", sn["10"], joint, "Form 80-108 Schedule N line 10")
+    if checkoffs_108 is not None:
+        ck = _checkoffs_108(checkoffs_108)
+        out["checkoffs"] = ck
+        given = amount("Mississippi", "line 33", str(contributions or "0"))
+        if given and given != ck["total"]:
+            raise refuse("80-108", "33", "Form 80-105 line 33 differs from the Form 80-108 Part III check-off total.", "Remove the duplicate line 33 amount or match the check-offs.")
+        contributions = ck["total"]
+    if credit_summary is not None:
+        cs = _credit_summary_summary(credit_summary)
+        line19 = whole(Decimal(str(cs["1"])))
+        given = amount("Mississippi", "line 19", str(other_credits or "0"))
+        if given and given != line19:
+            raise refuse("80-401", "1", "Form 80-105 line 19 differs from the Form 80-401 line 1 total.", "Remove the duplicate line 19 amount or match the credit summary.")
+        other_credits = line19
+        out["credit_summary"] = cs
     dollars = lambda table, ok: {k: {c: (signed if k in ok else lambda v, k=k: amount("Mississippi", "line " + k, v))(str(v.get(c) or "0")) for c in ("taxpayer", "spouse")}
                                  for k, v in (table or {}).items()}
     b = None
@@ -223,10 +297,10 @@ def compute_80_105(*, filing_status, dependents=0, taxpayer_age65_or_blind=0, sp
     withholding = withholding_107(statements_107, withholding)
     page_2 = resident_income_schedules_2025(schedule_b_108=b, filing_status=filing_status, income=dollars(income, SIGNED_INCOME), adjustments=dollars(adjustments, ()),
                                             catastrophe_savings_limit=None if catastrophe_savings_limit in (None, "") else Decimal(str(catastrophe_savings_limit)))
-    joint = filing_status in JOINT_STATUSES
     l = {k: whole(Decimal(v)) for k, v in page_2["lines"].items() if joint or k[-1] == "A"}
     l.update(exemptions(filing_status, dependents, taxpayer_age65_or_blind, spouse_age65_or_blind))
-    out = {"schedule_b": page_2["schedule_b_108"]} if b else {}
+    if b:
+        out["schedule_b"] = _schedule_b_totals(page_2["schedule_b_108"])
     if itemized:
         out["schedule_a"] = itemized_deductions(itemized, filing_status == "married_separate")
         deduction = out["schedule_a"]["8"]
@@ -237,18 +311,30 @@ def compute_80_105(*, filing_status, dependents=0, taxpayer_age65_or_blind=0, sp
     d, e, t, l["17"] = tax_by_column(agi, deduction, exemption, joint, spouse_deduction, spouse_exemption)
     for i, c in enumerate("AB" if joint else "A"):
         l["13" + c], l["14" + c], l["15" + c], l["16" + c] = agi[i], d[i], e[i], t[i]
-    l["18"] = whole(Decimal(other_state_credit_2025(ms_tax_due=l["17"], states=[{**s, **{k: Decimal(str(v)) for k, v in s.items() if k != "name"}} for s in other_states], reviewed=True,
-                                                    allow_unverified=accept_unverified_credits)["credit"])) if other_states else ZERO
+    if other_states:
+        credit_160 = other_state_credit_2025(ms_tax_due=l["17"], states=[{**s, **{k: Decimal(str(v)) for k, v in s.items() if k != "name"}} for s in other_states], reviewed=True)
+        l["18"] = whole(Decimal(credit_160["credit"]))
+        out["form_80_160"] = credit_160["form_80_160"]
+    else:
+        l["18"] = ZERO
     l["19"] = amount("Mississippi", "line 19", str(other_credits))
     if l["19"] > l["17"] - l["18"]:
         raise refuse('State MS Form80 105', '19', "Mississippi line 19 credits cannot exceed the tax left after line 18.", "Mississippi line 19 credits cannot exceed the tax left after line 18.")
     l["20"] = l["17"] - l["18"] - l["19"]
     l["21"], l["22"] = other_taxes(untaxed_purchases, catastrophe_distribution, homestead_residence_owned, distribution_on_or_after_age_70)
     l["23"] = l["20"] + l["21"] + l["22"]
+    pt = None
+    if pass_through_entities:
+        pt = pass_through_result([{**s, **{k: Decimal(str(s[k])) for k in ("ms_taxable_income", "tax_paid")}} for s in pass_through_entities], ms_tax_due=l["23"])
+        pt_credit = whole(Decimal(pt["credit"]))
+    else:
+        pt_credit = ZERO
     charges = settle(l, ("24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37"), total_tax=l["23"], withholding=withholding, estimated=estimated_payments,
-           pass_through=pass_through([{**s, **{k: Decimal(str(s[k])) for k in ("ms_taxable_income", "tax_paid")}} for s in pass_through_entities or ()], accept_unverified_credits),
+           pass_through=pt_credit,
            refunded=refund_from_original, estimate_interest=estimate_interest, next_year=applied_to_next_year, contributions=contributions, penalty=interest_and_penalty,
            worksheet=worksheet_320, net_tax=l["20"])
+    if pt is not None:
+        out["form_80_161"] = pt["form_80_161"]
     if charges is not None:
         out["worksheet_320"] = charges
     return {**l, **out}

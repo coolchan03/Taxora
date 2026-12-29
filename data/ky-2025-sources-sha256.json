@@ -1,5 +1,5 @@
 {
-  "note": "ky 2025 sources. Each file was fetched twice on 2026-12-23 with the same hash.",
+  "note": "ky 2025 sources: official revenue.ky.gov forms and instructions plus official secretary of state OL-D forms; each downloaded and hash-checked 2026-12-29 (OL-D files fetched 2026-12-23).",
   "files": [
     {
       "file": "ky-ol-d.pdf",
@@ -12,6 +12,120 @@
       "url": "https://web.sos.ky.gov/Forms/OccupationalTax/OL-D%20Instructions.pdf",
       "bytes": 549407,
       "sha256": "ec582eb461335a2b4e90665810cceea74b8c5d3e2f27259a69fb9603dce4284e"
+    },
+    {
+      "file": "740-2025.pdf",
+      "url": "https://revenue.ky.gov/Forms/740%20(2025).pdf",
+      "bytes": 302364,
+      "sha256": "cb68242eb8351dcd909425cd8edc032ef3169f7eaa86f17fa3ac6c1cb4136ca2"
+    },
+    {
+      "file": "740-packet-instructions-2025.pdf",
+      "url": "https://revenue.ky.gov/Forms/740%20Packet%20Instructions.pdf",
+      "bytes": 1300690,
+      "sha256": "cdb8e571c09f306961d5cb62154f8b57bd67f6ee50376b443647376b5667f421"
+    },
+    {
+      "file": "740-NP-2025.pdf",
+      "url": "https://revenue.ky.gov/Forms/25_42A740-NP.pdf",
+      "bytes": 332276,
+      "sha256": "dc1bad0d9b911eeff020ba3dd3bb88d95e880b1b73e694ca5c76f3532a4cb736"
+    },
+    {
+      "file": "740-NP-packet-instructions-2025.pdf",
+      "url": "https://revenue.ky.gov/Forms/740-NP%20Packet%20Instructions%20(2025).pdf",
+      "bytes": 1076198,
+      "sha256": "b1ef413f0e37e2b49a1d2a4033173f2a719213dcd0eaecf33b5436a3bb77ada0"
+    },
+    {
+      "file": "740-schedule-A-2025.pdf",
+      "url": "https://revenue.ky.gov/Forms/740%20Schedule%20A%20(2025).pdf",
+      "bytes": 270451,
+      "sha256": "5bbe48c854f80819d396d5fe7c40342831b2bac43a80ea9295973b3bda3c696c"
+    },
+    {
+      "file": "740-NP-schedule-A-2025.pdf",
+      "url": "https://revenue.ky.gov/Forms/740-NP%20Schedule%20A%20(2025).pdf",
+      "bytes": 273004,
+      "sha256": "8f952f5315beb9fe8d34bdb7a9943443b89e780e3e6e98e8d390ce74e39a7638"
+    },
+    {
+      "file": "schedule-M-2025.pdf",
+      "url": "https://revenue.ky.gov/Forms/Schedule%20M%20(2025).pdf",
+      "bytes": 366921,
+      "sha256": "bb5c6adda7bb43dd2a00c2bb97a36980b95b08cdb3f51296ab7fc5333bb113ee"
+    },
+    {
+      "file": "schedule-P-2025.pdf",
+      "url": "https://revenue.ky.gov/Forms/Schedule%20P%20(2025).pdf",
+      "bytes": 266941,
+      "sha256": "d2f45bc66d512da8234f8459225099a3f009d5a43d1c7ac6145bdce8118b75c6"
+    },
+    {
+      "file": "schedule-J-2025.pdf",
+      "url": "https://revenue.ky.gov/Forms/Schedule%20J%20(2025).pdf",
+      "bytes": 186276,
+      "sha256": "32595db6b5b88cd2fdf71a7cc2efca4e06acc38af4b551a10880fb9a45afb6af"
+    },
+    {
+      "file": "schedule-ITC-2025.pdf",
+      "url": "https://revenue.ky.gov/Forms/Schedule%20ITC%20%282025%29.pdf",
+      "bytes": 455362,
+      "sha256": "48b763b31d57bd601b475633a7f6780983311070ec107129b1fd13abfc98919b"
+    },
+    {
+      "file": "720-2025.pdf",
+      "url": "https://revenue.ky.gov/Forms/Form%20720%20(2025).pdf",
+      "bytes": 374615,
+      "sha256": "880f1ee0220210b1a06dbcd8d989e662eb4ff3a6a2d9b15f13d7bd71a22255a9"
+    },
+    {
+      "file": "720-instructions-2025.pdf",
+      "url": "https://revenue.ky.gov/Forms/INSTR_41A720(I)%20(2025).pdf",
+      "bytes": 781264,
+      "sha256": "e8c75f74d4802e5cfc303c78358d1a229da600be6c8ddad84d55f8de448be14b"
+    },
+    {
+      "file": "720U-2025.pdf",
+      "url": "https://revenue.ky.gov/Forms/PKG%20720U%20(2025).pdf",
+      "bytes": 723149,
+      "sha256": "0789d03624405381d8d3227d77ca4b850aed98e26f9ddeba34381249485c6aa1"
+    },
+    {
+      "file": "720U-instructions-2025.pdf",
+      "url": "https://revenue.ky.gov/Forms/INSTR-720U(I)%20(2025).pdf",
+      "bytes": 765521,
+      "sha256": "c4bc894b9e31f41769033ccf36b01c6e1821bde1e563bba4c1860eb7624bf5ca"
+    },
+    {
+      "file": "PTE-2025.pdf",
+      "url": "https://revenue.ky.gov/Forms/Form%20PTE%20%2810-25%29.pdf",
+      "bytes": 399027,
+      "sha256": "d0a1a2484a8a9860fe86d18780b38a6a716d21d38deecf5bc225fbd510ce5539"
+    },
+    {
+      "file": "PTE-instructions-2025.pdf",
+      "url": "https://revenue.ky.gov/Forms/INSTR-41APTE%28I%29%20%282025%29.pdf",
+      "bytes": 771898,
+      "sha256": "e29b6cb3ed549c2bedaa5a35ff44c11590c6f63fd94f55eec318471259b36f68"
+    },
+    {
+      "file": "2210-K-2025.pdf",
+      "url": "https://revenue.ky.gov/Forms/2210-K%20%282025%29.pdf",
+      "bytes": 295430,
+      "sha256": "4efbf4e3ebe1c90ecd48abeaccb11db604e7d2584dcf6bf1e1614ac61016af31"
+    },
+    {
+      "file": "741-2025.pdf",
+      "url": "https://revenue.ky.gov/Forms/741%20(2025).pdf",
+      "bytes": 859872,
+      "sha256": "e9e2f4d3fadde2e56ce45151bc3e7209b497f90a3a0c0f9e5d12c773ea4cf274"
+    },
+    {
+      "file": "741-instructions-2025.pdf",
+      "url": "https://revenue.ky.gov/Forms/741%20Instructions%20%282025%29.pdf",
+      "bytes": 301558,
+      "sha256": "bac092eea385819dc89530fb27c15cc251a500129cc4519136e37d372bd02d27"
     }
   ]
 }

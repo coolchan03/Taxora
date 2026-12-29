@@ -1,5 +1,5 @@
 {
- "note": "Mississippi DOR 2025 pass-through sources, fetched from dor.ms.gov",
+ "note": "Mississippi DOR 2025 sources (individual, pass-through, corporate), fetched from dor.ms.gov",
  "files": [
   {
    "file": "84105258.pdf",
@@ -83,6 +83,42 @@
    "file": "2025%20CIT%20INSTRUCTIONS%2083-100%20-%20Final%20%2001.14.2026.pdf",
    "url": "https://www.dor.ms.gov/sites/default/files/tax-forms/business/2025%20CIT%20INSTRUCTIONS%2083-100%20-%20Final%20%2001.14.2026.pdf",
    "sha256": "319588af52ce61eb602d224ad9b1fb19ea7569e42149d3e86b03b19818b08a5b"
+  },
+  {
+   "file": "80205258.pdf",
+   "url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80205258%201.pdf",
+   "bytes": 673052,
+   "sha256": "2966f4cf997afa9b03e4c9ff6063161c466b72b171ef021333e4f69ef45bfcdc"
+  },
+  {
+   "file": "80107258.pdf",
+   "url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80107258%201.pdf",
+   "bytes": 638018,
+   "sha256": "4e9aea160e43f6d93e7d1451eaaf1c1353a7c90c22189a9d215ab118db57039a"
+  },
+  {
+   "file": "80108258.pdf",
+   "url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80108258%201.pdf",
+   "bytes": 622282,
+   "sha256": "91fd67c2c1402671f1eea524abe98f10bf338d6cf05c8001d8efa68068fd86ed"
+  },
+  {
+   "file": "80160258.pdf",
+   "url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80160258%201.pdf",
+   "bytes": 610175,
+   "sha256": "33bfbc6f193a0ffd1c10237797b53ad52ec3768840d940841558217f5bbaf73f"
+  },
+  {
+   "file": "80161258.pdf",
+   "url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80161258%201.pdf",
+   "bytes": 613611,
+   "sha256": "a8c534be4d3782004dca6f53f42bea11ef715c0836c7c3d7b450e0e5d2425fe3"
+  },
+  {
+   "file": "80401258.pdf",
+   "url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80401258%201.pdf",
+   "bytes": 615875,
+   "sha256": "a982d87ede43d6c95266e00adfcd69d59977435a1b5b6b87552ef77a3945de96"
   }
  ]
 }

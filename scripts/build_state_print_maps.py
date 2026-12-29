@@ -26,6 +26,7 @@ import html
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -64,11 +65,16 @@ def widgets(pdf):
 
 
 def words(pdf):
-    text = subprocess.run(["pdftotext", "-bbox", str(pdf), "-"], capture_output=True, text=True,
-                          errors="replace", check=True).stdout
-    pattern = r'<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">(.*?)</word>'
-    return [[(float(a), float(b), float(c), float(d), html.unescape(e)) for a, b, c, d, e in re.findall(pattern, page)]
-            for page in text.split("<page ")[1:]]
+    if shutil.which("pdftotext"):
+        text = subprocess.run(["pdftotext", "-bbox", str(pdf), "-"], capture_output=True, text=True,
+                              errors="replace", check=True).stdout
+        pattern = r'<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">(.*?)</word>'
+        return [[(float(a), float(b), float(c), float(d), html.unescape(e)) for a, b, c, d, e in re.findall(pattern, page)]
+                for page in text.split("<page ")[1:]]
+    import fitz                                           # development tool only, never shipped
+    with fitz.open(pdf) as document:
+        return [[(float(w[0]), float(w[1]), float(w[2]), float(w[3]), w[4]) for w in page.get_text("words")]
+                for page in document]
 
 
 def cross_references(page):
@@ -205,9 +211,16 @@ def render(code, pdf, mapped, png, grouped):
     blank = pdf.read_bytes()
     with tempfile.TemporaryDirectory() as tmp:
         Path(tmp, "f.pdf").write_bytes(print_states.render(blank, mapped, {line: sample(line, box[5]) for line, box in mapped.items()}, grouped))
-        for page in sorted({box[0] for box in mapped.values()}):
-            subprocess.run(["pdftoppm", "-r", os.environ.get("DPI", "60"), "-f", str(page), "-l", str(page), "-png", "-singlefile",
-                            f"{tmp}/f.pdf", str(Path(png) / f"{code}-p{page:02d}")], check=True)
+        if shutil.which("pdftoppm"):
+            for page in sorted({box[0] for box in mapped.values()}):
+                subprocess.run(["pdftoppm", "-r", os.environ.get("DPI", "60"), "-f", str(page), "-l", str(page), "-png", "-singlefile",
+                                f"{tmp}/f.pdf", str(Path(png) / f"{code}-p{page:02d}")], check=True)
+        else:
+            import fitz                                   # development tool only, never shipped
+            dpi = int(os.environ.get("DPI", "60"))
+            with fitz.open(Path(tmp, "f.pdf")) as document:
+                for page in sorted({box[0] for box in mapped.values()}):
+                    document[page - 1].get_pixmap(dpi=dpi).save(str(Path(png) / f"{code}-p{page:02d}.png"))
 
 
 def sample(line, cells=0):

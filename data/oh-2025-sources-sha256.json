@@ -156,6 +156,78 @@
       "url": "https://www.ccaohio.gov/sites/default/files/2026-02/2025%20Net%20Profit%20Tax%20Return%20-%20i.pdf",
       "bytes": 1326816,
       "sha256": "9c9cc222b3fcea2d4ed4b7c9223db29e623a06634749b937b2bd17c22f695440"
+    },
+    {
+      "file": "it4708-fi.pdf",
+      "url": "https://dam.assets.ohio.gov/image/upload/tax.ohio.gov/forms/pass-through_entities/2025/it4708-fi.pdf",
+      "bytes": 933223,
+      "sha256": "6403714faace8aeb12a4cdf39edfe38926b1814b5b7481c4b3696c4d7ed9d949"
+    },
+    {
+      "file": "it4708-instructions.pdf",
+      "url": "https://dam.assets.ohio.gov/image/upload/v1769121382/tax.ohio.gov/forms/pass-through_entities/2025/it4708-instructions.pdf",
+      "bytes": 812331,
+      "sha256": "01b26b8b866643ad24a99fa08ddb34b22508dda9e017c13b8c0485d0e1fbae1f"
+    },
+    {
+      "file": "it-k1.pdf",
+      "url": "https://dam.assets.ohio.gov/image/upload/tax.ohio.gov/forms/pass-through_entities/2025/it-k1.pdf",
+      "bytes": 383049,
+      "sha256": "d1a58d5237015cbb6edb667549155e0432574a503869baca66830e20016ca4a5"
+    },
+    {
+      "file": "it-1041.pdf",
+      "url": "https://dam.assets.ohio.gov/image/upload/v1735998691/tax.ohio.gov/forms/pass-through_entities/2025/it-1041.pdf",
+      "bytes": 338298,
+      "sha256": "d0ab9174555308ee01388e4e07324d2332921573f70fa53c37bf55af402e6749"
+    },
+    {
+      "file": "it1041-instructions.pdf",
+      "url": "https://dam.assets.ohio.gov/image/upload/v1736000189/tax.ohio.gov/forms/pass-through_entities/2025/it1041-instructions.pdf",
+      "bytes": 831414,
+      "sha256": "8c5fda47d491c486017a3408707e460c92174a0e04f44b48bc4048766b1a0eeb"
+    },
+    {
+      "file": "toledo-business.pdf",
+      "url": "https://cdn.toledo.oh.gov/uploads/documents/2025-Business-fillable.pdf",
+      "bytes": 327659,
+      "sha256": "43448682aca34627945b4d36666cc679b8c3c76ef53316c6907d588b85d05f2b"
+    },
+    {
+      "file": "cincinnati-business.pdf",
+      "url": "https://www.cincinnati-oh.gov/finance/income-taxes/2025-tax-forms11111/2025-business-tax-return",
+      "bytes": 458572,
+      "sha256": "666ab809925fd14134e73764d431ebec712d45c051b0890f905a0b688e26eeea"
+    },
+    {
+      "file": "dayton-rb.pdf",
+      "url": "http://daytonohio.gov/DocumentCenter/View/626/R-B-PDF",
+      "bytes": 212725,
+      "sha256": "5cf942deb6b95f47e0caeb86c3fffc4a229ba730b6472ebc9ca233606afb08b4"
+    },
+    {
+      "file": "dayton-rb-i.pdf",
+      "url": "http://daytonohio.gov/DocumentCenter/View/620/Business-Return-Instructions-PDF",
+      "bytes": 330399,
+      "sha256": "10a27bb25bad2f4148a919761535d7e6fb2648479cc677f512685d3e22a78f56"
+    },
+    {
+      "file": "akron-business.pdf",
+      "url": "https://akronohio.gov/Documents/Departments/Finance/Income%20Tax/Akron%20Business%20Filers/AkronBusiness-Return-2022Forward.pdf",
+      "bytes": 337095,
+      "sha256": "433cfaa62ebdb98606295890380d33fc500c0c6ab6b983dc775a6d7432fdded7"
+    },
+    {
+      "file": "akron-business-i.pdf",
+      "url": "https://www.akronohio.gov/Documents/Departments/Finance/Income%20Tax/Akron%20Business%20Filers/AkronBusiness-ReturnInstructions-2022Forward.pdf",
+      "bytes": 1020892,
+      "sha256": "5bf93cbea792049b0fcc0bc5640c17d95ede9cd22155bbb97c40be4a472615df"
+    },
+    {
+      "file": "itsd2210-fi.pdf",
+      "url": "https://dam.assets.ohio.gov/image/upload/v1762982566/tax.ohio.gov/forms/ohio_individual/individual/2025/itsd2210-fi.pdf",
+      "bytes": 246099,
+      "sha256": "58e7940049cf248709d4829a44ae79117426cac19c3c495e07f0d6accc3f9fde"
     }
   ]
 }

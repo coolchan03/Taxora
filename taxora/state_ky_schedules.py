@@ -1,22 +1,25 @@
-"""Kentucky 2025 Schedule M, pension exclusion, Schedule A, Schedule ITC, Form 740 status 2, Form 740-NP and Form 8863-K. UNVERIFIED.
+"""Kentucky 2025 Schedule M, pension exclusion worksheet, Schedule P, Schedule A, Schedule ITC, Schedule J, Form 740 status 2, Form 740-NP and Form 8863-K.
 
-UNVERIFIED SECONDARY SOURCE: revenue.ky.gov answered HTTP 403. The form lines and rules come from third-party copies, so nothing here is pinned:
-  https://www.incometaxpro.com/forms/2025/ky/740-form.pdf and 740-instructions.pdf; .../740-np-form.pdf (42A740-NP (10-25)) and 740-np-instructions.pdf
-Confirmed from the official statutes at apps.legislature.ky.gov: KRS 141.020 (4% rate for 2025; credits of $40 at 65, $40 blind, $20 National Guard;
-part-year and nonresident share of those credits) and KRS 141.066 (family size percentages).
-Rules read: pension exclusion $31,110 a person; standard deduction $3,270, not prorated on 740-NP; itemized deductions x line 7 percent; other-state
-credit = lesser of the Kentucky tax saved without that income or the tax paid; child care 20% of the federal credit (740-NP: x share paid while a
-resident, none for a nonresident); education credit 25% of the federal credit, at most $625 a student (American Opportunity) and $500 (Lifetime).
-The Schedules M, A and ITC themselves were not found in any copy: line numbers come from the instructions, and Schedule ITC lines 9-24 are one box.
-Refused: unreviewed input, unknown status, a pension over the exclusion with government service (Schedule P), missing use tax, amounts over limits.
-Entered, not computed: Schedule P, Form 4972-K, recaptures, business credits, page 2 payments and penalties.
+Official pinned sources (references/state-local/US-KY/2025/, SHA-256 in data/ky-2025-sources-sha256.json; revenue.ky.gov):
+  740-NP-2025.pdf and 740-NP-packet-instructions-2025.pdf, schedule-M-2025.pdf, 740-schedule-A-2025.pdf and
+  740-NP-schedule-A-2025.pdf, schedule-ITC-2025.pdf, schedule-P-2025.pdf, schedule-J-2025.pdf, 740-packet-instructions-2025.pdf.
+Rules read: pension exclusion $31,110 a person (Schedule P line 3 and worksheet); pre-1998 service-credit pension is exempt
+without the $31,110 limit (Schedule P line 1); standard deduction $3,270, not prorated on 740-NP; itemized deductions x line 7
+percent; other-state credit = lesser of the Kentucky tax saved without that income or the tax paid; child care 20% of the federal
+credit (740-NP: x share paid while a resident, none for a nonresident); education credit 25% of the federal credit, at most $625
+a student (American Opportunity) and $500 (Lifetime); personal credits $40 at 65, $40 blind, $20 National Guard (Schedule ITC
+Section B); Schedule J averages elected farm income over 2022-2024 at the printed rates 5%, 4.5%, 4% and 4%.
+Refused: unreviewed input, unknown status, a pension over the exclusion with government service without Schedule P, missing use
+tax, amounts over limits. Entered, not computed: Form 4972-K, recaptures, most business credits (lines 2-24 are separate boxes),
+page 2 payments and penalties.
 """
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from taxora._state_lines import ZERO, count, whole
+from taxora.money import money
 from taxora._state_sheet import REQUIRED, ratio, sheet, total
 from taxora.release_scope import require_state_package
-from taxora.state_ky_740 import RATE, SOURCES, STANDARD, UNVERIFIED, family_size_decimal, modified_gross_income
+from taxora.state_ky_740 import RATE, SOURCES, STANDARD, VERIFICATION, family_size_decimal, modified_gross_income
 from .diagnostics import refuse
 
 EXCLUSION = Decimal(31110)
@@ -24,7 +27,7 @@ STATUSES = ("single", "mfj", "mfs")
 
 
 def _label(l):
-    l["verification"], l["sources"] = UNVERIFIED, SOURCES
+    l["verification"], l["sources"] = VERIFICATION, SOURCES
 
 
 @sheet("KY", "Kentucky Schedule M", "1 other state bond interest; 2 k1 resident adjustment addition; 3 federal depreciation; 4 federal net operating loss; "
@@ -57,6 +60,80 @@ def compute_pension_exclusion(l, government_or_railroad_retirement_income, sched
     _label(l)
 
 
+def _p_amount(label, value):
+    m = whole(money(value if value not in (None, "") else "0"))
+    if m < 0:
+        raise refuse('State KY Schedules', 'n/a', f"Kentucky Schedule P {label} cannot be negative.", f"Kentucky Schedule P {label} cannot be negative.")
+    return m
+
+
+def _p_months(label, value):
+    if isinstance(value, str) and value.strip().isdigit():
+        value = int(value.strip())
+    if type(value) is not int or value < 0:
+        raise refuse('State KY Schedules', 'n/a', f"Kentucky Schedule P {label} must be a whole number of months, 0 or more.", f"Kentucky Schedule P {label} must be a whole number of months, 0 or more.")
+    return value
+
+
+def _p_percent(label, value, total, post):
+    if value not in (None, ""):
+        if total or post:
+            raise refuse('State KY Schedules', 'n/a', f"Kentucky Schedule P {label}: give the exempt percentage or the service months, not both.", f"Kentucky Schedule P {label}: give the exempt percentage or the service months, not both.")
+        try:
+            percent = Decimal(str(value).strip().rstrip("%"))
+        except ArithmeticError:
+            raise refuse('State KY Schedules', 'n/a', f"Kentucky Schedule P {label} exempt percentage must be a number from 0 to 100.", f"Kentucky Schedule P {label} exempt percentage must be a number from 0 to 100.") from None
+        if not percent.is_finite() or percent < 0 or percent > 100:
+            raise refuse('State KY Schedules', 'n/a', f"Kentucky Schedule P {label} exempt percentage must be from 0 to 100.", f"Kentucky Schedule P {label} exempt percentage must be from 0 to 100.")
+        return percent
+    if total <= 0:
+        return ZERO
+    return ((Decimal(total - post) * 100) / Decimal(total)).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
+
+
+def compute_schedule_p(*, pre_1998_pension_spouse="0", pre_1998_pension_you="0",
+                       post_1997_pension_spouse="0", post_1997_pension_you="0",
+                       exempt_percent_spouse="", exempt_percent_you="",
+                       total_service_months_spouse=0, post_1997_months_spouse=0,
+                       total_service_months_you=0, post_1997_months_you=0,
+                       other_retirement_spouse="0", other_retirement_you="0", reviewed=False):
+    """2025 Kentucky Schedule P (pension income exclusion), columns A (spouse) and B (you).
+
+    Part I 1(a) is pension fully exempt because retirement was before 1/1/1998 (or attributed to pre-1998 service);
+    1(b) is post-1997 pension times the exempt percentage; 1(c) adds them. Part II line 2 is other taxable retirement
+    income plus the non-exempt remainder of the post-1997 pension. Line 3 is the lesser of line 2 or $31,110; line 4 adds
+    lines 1(c) and 3 and goes to Schedule M line 9 (Form 740-NP line 10b). The exempt percentage is given directly or from
+    the worksheet: (total service months - months after 12/31/1997) / total service months.
+    """
+    require_state_package("KY")
+    if not reviewed:
+        raise refuse('State KY Schedules', 'n/a', "Kentucky Schedule P input must be reviewed.", "Kentucky Schedule P input must be reviewed.")
+    out = {}
+    total_exclusion = ZERO
+    for who, label in (("spouse", "spouse"), ("you", "you")):
+        pre = _p_amount(f"{label} line 1(a)", pre_1998_pension_spouse if who == "spouse" else pre_1998_pension_you)
+        post = _p_amount(f"{label} line 1(b) pension", post_1997_pension_spouse if who == "spouse" else post_1997_pension_you)
+        total_months = _p_months(f"{label} worksheet line 1", total_service_months_spouse if who == "spouse" else total_service_months_you)
+        post_months = _p_months(f"{label} worksheet line 2", post_1997_months_spouse if who == "spouse" else post_1997_months_you)
+        if post_months > total_months:
+            raise refuse('State KY Schedules', 'n/a', f"Kentucky Schedule P {label}: service months after 12/31/97 cannot exceed total service months.", f"Kentucky Schedule P {label}: service months after 12/31/97 cannot exceed total service months.")
+        percent = _p_percent(label, exempt_percent_spouse if who == "spouse" else exempt_percent_you, total_months, post_months)
+        exempt = whole(post * percent / 100)
+        line_1c = pre + exempt
+        remainder = post - exempt
+        other = _p_amount(f"{label} line 2", other_retirement_spouse if who == "spouse" else other_retirement_you)
+        line_2 = other + remainder
+        line_3 = min(line_2, EXCLUSION)
+        line_4 = line_1c + line_3
+        out[f"1a_{who}"], out[f"1b_{who}"], out[f"1c_{who}"] = pre, exempt, line_1c
+        out[f"2_{who}"], out[f"3_{who}"], out[f"4_{who}"] = line_2, line_3, line_4
+        out[f"exempt_percent_{who}"] = percent
+        total_exclusion += line_4
+    out["4_total"] = total_exclusion
+    out["verification"], out["sources"] = VERIFICATION, SOURCES
+    return out
+
+
 @sheet("KY", "Kentucky Schedule A", "1 mortgage interest on form 1098; 2 other mortgage interest; 3 points not on form 1098; 5 investment interest; "
        "7 cash contributions; 8 property contributions; 9 artistic contributions; 10 contribution carryover; 12 gambling losses; 13 other deductions; "
        "g gambling winnings; k kentucky agi before net operating loss; i your kentucky income; j spouse kentucky income")
@@ -80,18 +157,72 @@ def _tax_saved(income, removed):
     return whole(income * RATE) - whole(max(ZERO, income - removed) * RATE)
 
 
-@sheet("KY", "Kentucky Schedule ITC", "a taxable income; b limited liability entity income; c limited liability entity tax credit; 2 small business; "
-       "3 selling farmer; 4 skills training; 5 certified rehabilitation; d income taxed by another state; e tax paid to the other state; "
-       "f credit for more states; 7 hiring credit; 8 other business credits lines 8 to 24", people_65_or_over_count=0, blind_people_count=0, national_guard_count=0)
-def compute_schedule_itc(l, people_65_or_over_count, blind_people_count, national_guard_count):
-    """25 goes to Form 740 line 15, 26 to line 17 (740-NP lines 15 and 17). A second state needs its own copy; enter its credit in f."""
+@sheet("KY", "Kentucky Schedule ITC", "a taxable income; b limited liability entity income; c limited liability entity tax credit; "
+       "2 small business; 3 selling farmer; 4 skills training; 5 certified rehabilitation; "
+       "7 unemployment; 8 recycling composting equipment; 9 kentucky investment fund; 10 qualified research facility; "
+       "11 ged incentive; 12 voluntary environmental remediation; 13 biodiesel; 14 clean coal incentive; 15 ethanol; "
+       "16 cellulosic ethanol; 17 railroad maintenance; 18 endow kentucky; 19 new markets development program; "
+       "20 distilled spirits; 21 angel investor; 22 inventory; 23 renewable chemical production; 24 qualified broadband investment; "
+       "d income taxed by another state; e tax paid to the other state; f credit for more states",
+       people_65_or_over_count=0, blind_people_count=0, national_guard_count=0,
+       spouse_65_or_over_count=0, spouse_blind_count=0, spouse_national_guard_count=0)
+def compute_schedule_itc(l, people_65_or_over_count, blind_people_count, national_guard_count,
+                         spouse_65_or_over_count, spouse_blind_count, spouse_national_guard_count):
+    """2025 Schedule ITC: Section A lines 1-24, line 25 total to Form 740 line 15; Section B lines b1-b12 and 26.
+
+    Section A: line 1 LLET credit is the lesser of the LLET paid and the tax saved on the LLET income; line 6 other-state
+    credit is the lesser of tax paid and the tax saved, plus line f; lines 7-24 are entered credits; 25 adds lines 1-24.
+    Section B: b1-b4 taxpayer (40 at 65, 40 blind, 20 National Guard), b5-b8 spouse, b9 single/MFS assignment, b10/b11
+    combined-return columns, b12 joint return assignment. 26 is the taxpayer plus spouse total for Form 740 line 17.
+    """
     require_state_package("KY")
     p = "Kentucky Schedule ITC"
     l["1"] = min(l["c"], _tax_saved(l["a"], l["b"]))
     l["6"] = min(l["e"], _tax_saved(l["a"], l["d"])) + l["f"]
-    l["25"] = total(l, *"12345678")
-    l["26"] = sum((Decimal(rate * count(p, name, value, 2)) for rate, name, value in (
-        (40, "people 65 or over", people_65_or_over_count), (40, "blind people", blind_people_count), (20, "National Guard members", national_guard_count))), ZERO)
+    l["25"] = total(l, *(str(n) for n in range(1, 25)))
+    l["b1"] = Decimal(40 * count(p, "people 65 or over", people_65_or_over_count, 1))
+    l["b2"] = Decimal(40 * count(p, "blind people", blind_people_count, 1))
+    l["b3"] = Decimal(20 * count(p, "National Guard members", national_guard_count, 1))
+    l["b4"] = l["b1"] + l["b2"] + l["b3"]
+    l["b5"] = Decimal(40 * count(p, "spouse 65 or over", spouse_65_or_over_count, 1))
+    l["b6"] = Decimal(40 * count(p, "spouse blind", spouse_blind_count, 1))
+    l["b7"] = Decimal(20 * count(p, "spouse National Guard", spouse_national_guard_count, 1))
+    l["b8"] = l["b5"] + l["b6"] + l["b7"]
+    l["b9"], l["b10"], l["b11"], l["b12"] = l["b4"], l["b4"], l["b8"], l["b4"] + l["b8"]
+    l["26"] = l["b4"] + l["b8"]
+    _label(l)
+
+
+@sheet("KY", "Kentucky Schedule J", "1 taxable income; 2 elected farm income; 3 taxable income less elected farm income; "
+       "4 tax on line 3 at 4 percent; 5 2022 income; 6 one third of elected farm income; 7 line 5 plus line 6; "
+       "8 tax on line 7 at 5 percent; 9 2023 income; 10 one third of elected farm income; 11 line 9 plus line 10; "
+       "12 tax on line 11 at 4.5 percent; 13 2024 income; 14 one third of elected farm income; 15 line 13 plus line 14; "
+       "16 tax on line 15 at 4 percent; 17 total averaged tax; 18 2022 tax; 19 2023 tax; 20 2024 tax; "
+       "21 total prior tax; 22 schedule j tax", signed="5 9 11 13 15")
+def compute_schedule_j(l):
+    """2025 Kentucky Schedule J (farm and fishing income averaging), lines 1-22.
+
+    The prior-year income (5, 9, 13) and prior-year tax (18, 19, 20) figures come from the 2022-2024 returns per the
+    printed instructions; the tax rates are 5% (2022), 4.5% (2023) and 4% (2024 and 2025). Line 22 is the greater of
+    the averaged tax (line 17 minus line 21) and the regular 4% tax on line 1; use_regular_tax reports the choice.
+    """
+    require_state_package("KY")
+    l["3"] = max(ZERO, l["1"] - l["2"])
+    l["4"] = whole(l["3"] * RATE)
+    l["6"] = whole(l["2"] / Decimal("3"))
+    l["7"] = max(ZERO, l["5"] + l["6"])
+    l["8"] = whole(l["7"] * Decimal("0.05"))
+    l["10"] = l["6"]
+    l["11"] = l["9"] + l["10"]
+    l["12"] = whole(l["11"] * Decimal("0.045"))
+    l["14"] = l["6"]
+    l["15"] = l["13"] + l["14"]
+    l["16"] = whole(l["15"] * RATE)
+    l["17"] = l["4"] + l["8"] + l["12"] + l["16"]
+    l["21"] = l["18"] + l["19"] + l["20"]
+    averaged, regular = l["17"] - l["21"], whole(l["1"] * RATE)
+    l["use_regular_tax"] = averaged < regular
+    l["22"] = regular if averaged < regular else averaged
     _label(l)
 
 
@@ -188,8 +319,9 @@ _NP_ONE = (14, 21)                            # social security and armed forces
        + "; x10 pension exclusion line 10b; 11 itemized deductions; 15 itc section a credits; 17 personal credits; o other taxes and recaptures; m tax exempt interest not kentucky; w lump sum income; "
        "f federal child care credit; e child care expenses; r child care expenses paid as a resident; " + _PAGE2
        + "31h nonresident withholding pte wh; 31i amended payments; " + _PAGE3, signed=" ".join(f"b{n}{c}" for n in (7, 8, 9, 11, 12, 16) for c in "ab"),
-       filing_status=REQUIRED, full_year_nonresident=False, reciprocal_state_wages_only=False, itemized=False, family_size_count=1, use_tax_reviewed=False)
-def compute_740np(l, filing_status, full_year_nonresident, reciprocal_state_wages_only, itemized, family_size_count, use_tax_reviewed):
+       filing_status=REQUIRED, full_year_nonresident=False, reciprocal_state_wages_only=False, itemized=False, family_size_count=1, use_tax_reviewed=False,
+       schedule_p_total="0")
+def compute_740np(l, filing_status, full_year_nonresident, reciprocal_state_wages_only, itemized, family_size_count, use_tax_reviewed, schedule_p_total):
     """Section B (page 4) lines are b1a to b34. A resident of IL, IN, MI, OH, VA, WV or WI with only Kentucky wages files 740-NP-R."""
     require_state_package("KY")
     p = "Kentucky Form 740-NP"
@@ -201,15 +333,17 @@ def compute_740np(l, filing_status, full_year_nonresident, reciprocal_state_wage
     if l["x10"] > l["b10b"]:
         raise refuse('State KY Schedules', '10b', f"{p} line 10b pension exclusion cannot be more than the Kentucky pension income on line 10a.", f"{p} line 10b pension exclusion cannot be more than the Kentucky pension income on line 10a.")
     if l["x10"] > limit:
-        raise refuse('State KY Schedules', '10b', f"{p} line 10b pension exclusion is over ${limit:,}. Schedule P is needed and is not built.", f"{p} line 10b pension exclusion is over ${limit:,}. Schedule P is needed and is not built.")
+        schedule_p = whole(money(schedule_p_total if schedule_p_total not in (None, "") else "0"))
+        if schedule_p != l["x10"]:
+            raise refuse('State KY Schedules', '10b', f"{p} line 10b pension exclusion is over ${limit:,}. Compute Schedule P and enter its line 4 total as schedule_p_total.", f"{p} line 10b pension exclusion is over ${limit:,}. Compute Schedule P and enter its line 4 total as schedule_p_total.")
     for c in "ab":
         value = lambda n: l.get(f"b{n}{c}", ZERO)
         l["b17" + c] = sum((value(n) for n in range(1, 17)), ZERO) - (l["x10"] if c == "b" else ZERO)
         l["b32" + c] = sum((value(n) for n in range(18, 32)), ZERO)
         l["b33" + c] = l["b17" + c] - l["b32" + c]
-    l["b34"] = l["7"] = ratio(l["b33b"], l["b33a"], 4) * 100
+    l["b34"] = l["7"] = (ratio(l["b33b"], l["b33a"], 4) * 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     if l["b33a"] <= 0 < l["b33b"]:
-        l["b34"] = l["7"] = Decimal(100)
+        l["b34"] = l["7"] = Decimal("100.00")
     l["8"], l["9"] = l["b33a"], l["b33b"]
     if l["11"] and not itemized:
         raise refuse('State KY Schedules', '11', f"{p} line 11: mark that you itemize, or leave the deductions blank for the standard deduction.", f"{p} line 11: mark that you itemize, or leave the deductions blank for the standard deduction.")

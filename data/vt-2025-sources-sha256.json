@@ -1,0 +1,149 @@
+{
+ "note": "VT 2025 official sources (state tax agency PDFs, downloaded and SHA-256 checked; files stay in references/ and are never committed).",
+ "files": [
+  {
+   "file": "IN-111-2025.pdf",
+   "url": "https://tax.vermont.gov/sites/tax/files/documents/IN-111-2025.pdf",
+   "bytes": 265698,
+   "sha256": "728c6d2a4f14d9a6c6fd5939e72a954c8c727db42daef4fd74568de6306827fc"
+  },
+  {
+   "file": "IN-112-2025.pdf",
+   "url": "https://tax.vermont.gov/sites/tax/files/documents/IN-112-2025.pdf",
+   "bytes": 238575,
+   "sha256": "46babd72399c7345e9a4cc81121c5e564d642058ce6f8cb9b3ec974741a40015"
+  },
+  {
+   "file": "IN-113-2025.pdf",
+   "url": "https://tax.vermont.gov/sites/tax/files/documents/IN-113-2025.pdf",
+   "bytes": 230699,
+   "sha256": "bcc8c666b823c294781f373b461d96e9877dc0174baf2ae2e853c09000d1c2ba"
+  },
+  {
+   "file": "IN-117-2025.pdf",
+   "url": "https://tax.vermont.gov/sites/tax/files/documents/IN-117-2025.pdf",
+   "bytes": 205710,
+   "sha256": "27ea87750a6d3a47ee7506bf70f426b14d6bbac2e7a809ecfd5de5474816671b"
+  },
+  {
+   "file": "IN-119-2025.pdf",
+   "url": "https://tax.vermont.gov/sites/tax/files/documents/IN-119-2025.pdf",
+   "bytes": 250672,
+   "sha256": "f74080fce7f4a141758e5405d54df2660869068c2e5e942a29b45ae90ccd6a15"
+  },
+  {
+   "file": "IN-152-2025.pdf",
+   "url": "https://tax.vermont.gov/sites/tax/files/documents/IN-152-2025.pdf",
+   "bytes": 211328,
+   "sha256": "7f0002794ea260211349d80e6dde47574d179eb99802b0217ad47730f3fe2979"
+  },
+  {
+   "file": "IN-153-2025.pdf",
+   "url": "https://tax.vermont.gov/sites/tax/files/documents/IN-153-2025.pdf",
+   "bytes": 236055,
+   "sha256": "ef0431e75e5e233e0846bfe224ddcbd4a632331ea0fe1d8233f8fff2b5f1c13e"
+  },
+  {
+   "file": "HS-122-2025.pdf",
+   "url": "https://tax.vermont.gov/sites/tax/files/documents/HS-122-2025.pdf",
+   "bytes": 880776,
+   "sha256": "364c2481bc3a8dc53d68f5bdc317369ebf0593c3f2a236a24c18e4e5eaa8a74b"
+  },
+  {
+   "file": "RCC-146-2025.pdf",
+   "url": "https://tax.vermont.gov/sites/tax/files/documents/RCC-146-2025.pdf",
+   "bytes": 795118,
+   "sha256": "ac5e92ba022dca69f6b88ec951bd8211ab8aa9fb05fcb1916a35ff1fef15d0c9"
+  },
+  {
+   "file": "CO-411-2025.pdf",
+   "url": "https://tax.vermont.gov/sites/tax/files/documents/CO-411-2025.pdf",
+   "bytes": 829372,
+   "sha256": "259eaa34fbbdc4ab94c966f200375f1b7d436de6905f8c5ff80d01270c443cb0"
+  },
+  {
+   "file": "BI-471-2025.pdf",
+   "url": "https://tax.vermont.gov/sites/tax/files/documents/BI-471-2025.pdf",
+   "bytes": 830334,
+   "sha256": "07f0c2e64438f92032abf761817f96595c7d46b800f80234dba3ec65e89d792f"
+  },
+  {
+   "file": "IN-111-Instr-2025.pdf",
+   "url": "https://tax.vermont.gov/sites/tax/files/documents/IN-111-Instr-2025.pdf",
+   "bytes": 916762,
+   "sha256": "e56ef973b1831973e9448df80feb9ee8540f427794ecdc22352a77f8f4264639"
+  },
+  {
+   "file": "IN-112-Instr-2025.pdf",
+   "url": "https://tax.vermont.gov/sites/tax/files/documents/IN-112-Instr-2025.pdf",
+   "bytes": 274962,
+   "sha256": "635103a8a6c7d1bfcac9664bed5526280ab227026728b54db14a0f8155981f24"
+  },
+  {
+   "file": "IN-113-Instr-2025.pdf",
+   "url": "https://tax.vermont.gov/sites/tax/files/documents/IN-113-Instr-2025.pdf",
+   "bytes": 172597,
+   "sha256": "f1b616815e1bbbd1870cdff5277265d927f9f34ff92f45c2bb95df774378dc51"
+  },
+  {
+   "file": "IN-117-Instr-2025.pdf",
+   "url": "https://tax.vermont.gov/sites/tax/files/documents/IN-117-Instr-2025.pdf",
+   "bytes": 168768,
+   "sha256": "48a7d1b7e5d7ee4a006f1a24982ecc9783d577b320cafd494f0a5cd8b4c108f4"
+  },
+  {
+   "file": "IN-119-Instr-2025.pdf",
+   "url": "https://tax.vermont.gov/sites/tax/files/documents/IN-119-Instr-2025.pdf",
+   "bytes": 226745,
+   "sha256": "f4e05d2d70f69ca79b0566c05f4e4de18c2b180c77daf283eae65d0bf63eb882"
+  },
+  {
+   "file": "IN-152A-2025.pdf",
+   "url": "https://tax.vermont.gov/sites/tax/files/documents/IN-152A-2025.pdf",
+   "bytes": 240349,
+   "sha256": "fd76a50808402311cb39a46e8b77049f1b2db6f4075e2acb84f20e46c1d40d3a"
+  },
+  {
+   "file": "IN-153-Instr-2025.pdf",
+   "url": "https://tax.vermont.gov/sites/tax/files/documents/IN-153-Instr-2025.pdf",
+   "bytes": 130219,
+   "sha256": "2cbf14f2c97868ace707b6050e9703531ee14cdb950cc01dd0902724bbef626a"
+  },
+  {
+   "file": "Income-Booklet-2025.pdf",
+   "url": "https://tax.vermont.gov/sites/tax/files/documents/Income-Booklet-2025.pdf",
+   "bytes": 1518969,
+   "sha256": "109b0c88538af4476f0bd0e357cf89bd04b80f10ec15a4419e79c77fd08223f1"
+  },
+  {
+   "file": "TaxRateSched-2025.pdf",
+   "url": "https://tax.vermont.gov/sites/tax/files/documents/TaxRateSched-2025.pdf",
+   "bytes": 138853,
+   "sha256": "58265bed9b063b749dc007ad5100362728e0dd797fe9e46ea4a02bd8b545cd08"
+  },
+  {
+   "file": "VermontTaxTables-2025.pdf",
+   "url": "https://tax.vermont.gov/sites/tax/files/documents/VermontTaxTables-2025.pdf",
+   "bytes": 246373,
+   "sha256": "cd7ebb2e8b7948c21678df4987d4403f39b6618002345a7183a93e959e582485"
+  },
+  {
+   "file": "CO-411-Instr-2025.pdf",
+   "url": "https://tax.vermont.gov/sites/tax/files/documents/CO-411-Instr-2025.pdf",
+   "bytes": 379108,
+   "sha256": "7a2bcacdb7f4f61014e3e82521fc135db26e4dc0f1650fc3a1e465fef663c389"
+  },
+  {
+   "file": "BI-471-Instr-2025.pdf",
+   "url": "https://tax.vermont.gov/sites/tax/files/documents/BI-471-Instr-2025.pdf",
+   "bytes": 288304,
+   "sha256": "02953c80f4745e32ea75b5ce0a02cc09a5ae38866f1c419b86ebf39d5c070873"
+  },
+  {
+   "file": "RCC-146-Instr-2025.pdf",
+   "url": "https://tax.vermont.gov/sites/tax/files/documents/RCC-146-Instr-2025.pdf",
+   "bytes": 268020,
+   "sha256": "b94882fc2e1d5ab30e93c481ac4ca32b2955b454ac6c8cef4a8a3894bd130209"
+  }
+ ]
+}

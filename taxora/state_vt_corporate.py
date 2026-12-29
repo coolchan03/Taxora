@@ -1,14 +1,20 @@
-"""Vermont 2025 corporate income tax and entity minimum tax from the statute. UNVERIFIED LAYOUT: Forms CO-411 and BI-471 could not be opened (403).
+"""Vermont 2025 corporate income tax and business income tax from the official forms and instructions.
 
-Source, read 2026-12-23 at legislature.vermont.gov, which calls its copy unofficial (cited, not pinned): 32 V.S.A. 5832 (rates, minimum tax by
-Vermont gross receipts, in this form from 2023), 5833 (sales factor only), 5915 and 5921 ($250 for S corporations and partnerships).
+Official pinned sources (references/state-local/US-VT/2025/, SHA-256 in data/vt-2025-sources-sha256.json; tax.vermont.gov):
+  CO-411-2025.pdf, CO-411-Instr-2025.pdf, BI-471-2025.pdf, BI-471-Instr-2025.pdf.
+Rules read: 32 V.S.A. 5832 and the CO-411 tax computation schedule: 6% of the first $10,000; $600 plus 7% of the
+excess over $10,000 up to $25,000; $1,650 plus 8.5% of the excess over $25,000. Minimum tax by Vermont gross
+receipts: $100 up to $500,000; $500 to $1,000,000; $2,000 to $5,000,000; $6,000 to $300,000,000; $100,000 over
+that. Small farm corporation $75 (solely owned by active participants, Vermont gross receipts under $100,000).
+S corporations and partnerships or LLCs pay the $250 annual entity tax (BI-471; 32 V.S.A. 5915 and 5921).
 Reading: a Vermont loss is deducted after apportionment.
-Refused: unreviewed input, unknown entity, credits below the minimum. Not built: unitary groups, digital business entities, the partnership
-  exemption for small investment holders, payments for nonresident owners, the list of adjustments in 5811 (entered as totals).
+Refused: unreviewed input, unknown entity, credits below the minimum. Not built: unitary groups, digital business
+entities, the inactive out-of-state and 1120-H $0 exceptions, the partnership exemption for small investment holders,
+payments for nonresident owners, the list of adjustments in 5811 (entered as totals), BI-471 Schedules BI-472/473/477.
 """
 from decimal import Decimal
 
-from taxora._state_corporation_law import CAPTIONS, brackets, factor, finish, label, less_loss, start
+from taxora._state_corporation_law import CAPTIONS, brackets, factor, finish, less_loss, start
 from taxora._state_lines import nonneg, whole
 from taxora.release_scope import require_state_package
 from .diagnostics import refuse
@@ -41,4 +47,5 @@ def compute_vt_corporate(*, entity="C corporation", federal_taxable_income="0", 
     else:
         minimum = next((m for top, m in MINIMUMS if receipts <= top), 100000)
     return {**finish(p, s, tax, minimum, credits, payments),
-            "verification": label("Vermont", "Form CO-411 or BI-471", "32 V.S.A. 5832, 5833, 5915, 5921")}
+            "verification": ("Official pinned 2025 Vermont Forms CO-411 and BI-471 and their instructions "
+                             "(tax.vermont.gov); 32 V.S.A. 5832, 5833, 5915, 5921.")}

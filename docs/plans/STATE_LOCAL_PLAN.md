@@ -1,7 +1,7 @@
 # State and local income tax: plan to finish the section (tax year 2025)
 
 Written 2026-12-23 on branch `work/r7-states`. Covers 41 states with a broad individual income tax plus DC, business returns, and local income taxes.
-States stay switched off (`TAXORA_STATES`) until a person reviews them. Building an item does not make it filing-ready.
+Since 2026-12-29 states are active review copies by default (`TAXORA_STATES` unset or 1; `TAXORA_STATES=0` turns them off). No state return is filing-ready, and building an item does not make it filing-ready.
 
 ## 1. Where the section stands
 

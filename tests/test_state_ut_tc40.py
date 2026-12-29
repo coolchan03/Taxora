@@ -1,17 +1,30 @@
+import hashlib
+import json
 import unittest
 from decimal import Decimal as D
 from pathlib import Path
 from unittest import mock
 
 from taxora import release_scope
+from taxora.reference_files import reference_path
 from taxora.state_registry import jurisdiction_status
 from taxora.state_ut_tc40 import compute_tc40
 
+ROOT = Path(__file__).resolve().parent.parent
 
-class UnverifiedTests(unittest.TestCase):
-    def test_not_pinned_and_registry_unsupported(self):
-        self.assertFalse((Path(__file__).resolve().parent.parent / "data" / "ut-2025-sources-sha256.json").exists())
-        self.assertEqual(jurisdiction_status("UT", 2025)["status"], "unsupported")
+
+class PinnedSourceTests(unittest.TestCase):
+    def test_official_pins_and_registry_built(self):
+        pins = json.loads((ROOT / "data" / "ut-2025-sources-sha256.json").read_text(encoding="utf-8"))["files"]
+        by_name = {row["file"]: row for row in pins}
+        for name in ("tc-40.pdf", "tc-40inst.pdf", "tc-40a.pdf", "tc-40b.pdf", "tc-40s.pdf", "tc-40w.pdf",
+                     "tc-20.pdf", "tc-20s.pdf", "tc-65.pdf"):
+            self.assertIn(name, by_name)
+            self.assertTrue(by_name[name]["url"].startswith("https://files.tax.utah.gov/"))
+        form = reference_path("state-local", "US-UT", "2025", "tc-40.pdf")
+        if form.exists():
+            self.assertEqual(hashlib.sha256(form.read_bytes()).hexdigest(), by_name["tc-40.pdf"]["sha256"])
+        self.assertEqual(jurisdiction_status("UT", 2025)["status"], "built")
 
     def test_refused_when_off(self):
         with mock.patch.dict("os.environ", {"TAXORA_STATES": ""}):
@@ -32,7 +45,7 @@ class UtTests(unittest.TestCase):
         self.assertEqual((r["10"], r["16"], r["19"], r["20"], r["22"], r["42"]),
                          (D(2250), D(945), D(413), D(532), D(1718), D(282)))
         self.assertFalse(r["21"])
-        self.assertTrue(r["verification"].startswith("UNVERIFIED"))
+        self.assertTrue(r["verification"].startswith("Official pinned 2025 Utah"))
 
     def test_exempt_and_dependents(self):
         r = self.run_(federal_agi="15750")
@@ -67,3 +80,11 @@ class UtTests(unittest.TestCase):
     def test_nonresident(self):
         r = self.run_(residency="nonresident", tc40b={"1": {"utah": "20000", "total": "48000"}, "2": {"total": "2000"}})
         self.assertEqual((r["tc40b"]["39"], r["25"]), (D("0.4000"), D(687)))     # 1,718 x .4 = 687.2
+
+    def test_tc40w_rows_set_line_33(self):
+        rows = [{"kind": "W-2", "ein": "87-1234567", "utah_id": "12345678002WTH", "ssn": "567-89-0123",
+                 "wages": "32519.85", "withholding": "767.99"}]
+        r = self.run_(tc40w_rows=rows)
+        self.assertEqual((r["33"], r["38"], r["42"]), (D(768), D(768), D(0)))
+        with self.assertRaises(ValueError):
+            self.run_(withholding="768", tc40w_rows=rows)
