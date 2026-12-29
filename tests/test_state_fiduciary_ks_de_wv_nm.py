@@ -60,11 +60,13 @@ class KansasK41Tests(unittest.TestCase):
         # Line 5 = 13% of the federal Form 4972 tax: 1,000 x 13% = 130.
         r = compute_k41(federal_taxable_income=20000, lump_sum_federal_tax=1000, reviewed=True)
         self.assertEqual((r["4"], r["5"], r["7"]), (1040, 130, 1170))
-        # Underpayment 2,758 with 2 whole months: interest 0.6667%/month = 36.77 -> 37;
-        # penalty 1%/month = 55.16 -> 55; line 23 = 2,850.
-        late = compute_k41(federal_taxable_income=50000, additions_25a=1000, interest_months=2,
+        # Underpayment 2,758 with 2 whole months: penalty 1%/month = 55.16 -> 55; interest is entered (37);
+        # line 23 = 2,850. The pinned booklet gives no interest rate, so interest_months is refused.
+        late = compute_k41(federal_taxable_income=50000, additions_25a=1000, interest="37",
                            penalty_months=2, reviewed=True)
         self.assertEqual((late["20"], late["21"], late["22"], late["23"]), (2758, 37, 55, 2850))
+        with self.assertRaisesRegex(ValueError, "interest amount"):
+            compute_k41(federal_taxable_income=50000, additions_25a=1000, interest_months=2, reviewed=True)
         # Penalty is capped at 24% of line 20: 2,758 x 24% = 661.92 -> 662.
         capped = compute_k41(federal_taxable_income=50000, additions_25a=1000, penalty_months=120, reviewed=True)
         self.assertEqual(capped["22"], 662)

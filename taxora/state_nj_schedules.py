@@ -23,8 +23,8 @@ Schedule NJ-HCC and Worksheet L (booklet pages 38-41): Part I 4 = 1 + 2 + 3; 5 =
   x $347.50, 4 = lesser of 3 or $2,085, 6 = greater of 4 and 7, 7 = household cap, 8 = lesser of 6 and 7.
   Part III (partial coverage): missing months x $57.92 (adults) or $28.96 (children), flat cap $2,085, income
   percentage by uncovered household months, household cap; payment = lesser of line 11 and line 12. Part-year
-  residents prorate Part I line 7 and Part II line 3; the booklet gives no part-year Part III adjustment, so a
-  part-year household with partial coverage is refused. Household caps: 1 $4,908; 2 $9,816; 3 $14,724; 4 $19,632;
+  residents prorate Part I line 7 and Part II line 3; for Part III, lines 1a, 2a and 6 use the number of New
+  Jersey resident months instead of 12 (booklet page 41). Household caps: 1 $4,908; 2 $9,816; 3 $14,724; 4 $19,632;
   5 or more $24,540. A full year of coverage, Get Covered NJ enrollment, or line 29 income at or below the threshold
   gives no payment. The payment is rounded to whole dollars for NJ-1040 line 53c; worksheet lines keep cents.
 Form NJ-2210 (pinned form and instructions): Part I lines 1-13 in four columns (April 15, June 16, September 15, 2025
@@ -334,16 +334,13 @@ def compute_nj_hcc(*, filing_status, line_27_total_income="0", tax_exempt_intere
         p2["2_8"] = min(p2["2_6"], p2["2_7"])
         out.update({"part": "II", "waived": False, **p2, "payment": whole(p2["2_8"])})
         return out
-    if months < 12:
-        raise refuse("State NJ Schedules", "Part III", f"{_PHC}: the 2025 booklet gives no part-year adjustment for Part III; use the online calculator.",
-                     "Do not compute partial-coverage Part III for a part-year resident.")
     a_months = a_covered = c_months = c_covered = 0
     for adult, c in people:
         if adult:
-            a_months += 12
+            a_months += months
             a_covered += c
         else:
-            c_months += 12
+            c_months += months
             c_covered += c
     p = {"3_1a": Decimal(a_months), "3_1b": Decimal(a_covered), "3_1c": Decimal(a_months - a_covered),
          "3_1d": (Decimal(a_months - a_covered) * Decimal("57.92")).quantize(CENT, rounding=ROUND_HALF_UP),
@@ -352,7 +349,7 @@ def compute_nj_hcc(*, filing_status, line_27_total_income="0", tax_exempt_intere
     p["3_3"] = p["3_1d"] + p["3_2d"]
     p["3_4"] = min(p["3_3"], Decimal(2085))
     p["3_5"] = p1_7
-    p["3_6"] = Decimal(len(people) * 12)
+    p["3_6"] = Decimal(len(people) * months)
     p["3_7"] = Decimal(a_covered + c_covered)
     p["3_8"] = p["3_6"] - p["3_7"]
     p["3_9"] = ((p["3_8"] / p["3_6"]) * 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)

@@ -23,12 +23,12 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names a form only | 685 | 0 | -685 |
 | - names no location | 1,235 | 7 | -1228 |
 | - message not readable (dynamic) | 10 | 1 | -9 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 7,103 | +6964 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 7,207 | +7068 |
 | Other custom `*Error` classes | 2,247 | 1,079 | -1168 |
 | Plain messages with a fix hint | 465 | 56 | -409 |
-| All refusal sites | 4,850 | 8,190 | +3340 |
+| All refusal sites | 4,850 | 8,294 | +3444 |
 
-Modules scanned: **776**. Modules with at least one refusal: **724**. Modules with plain refusals and no structured diagnostic yet: **1**. Modules that import `diagnostics`: **558**.
+Modules scanned: **778**. Modules with at least one refusal: **725**. Modules with plain refusals and no structured diagnostic yet: **1**. Modules that import `diagnostics`: **559**.
 
 ## Top modules by refusal sites (top 40)
 
@@ -40,11 +40,13 @@ Modules scanned: **776**. Modules with at least one refusal: **724**. Modules wi
 | `form4136.py` | 87 | 87 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_return.py` | 70 | 70 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `data_import.py` | 63 | 0 | 0 | 0 | 0 | 0 | 63 | 1 |
+| `state_nm_fiduciary.py` | 63 | 63 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `return_store.py` | 60 | 19 | 0 | 0 | 0 | 0 | 41 | 1 |
 | `practice.py` | 59 | 0 | 0 | 0 | 0 | 0 | 59 | 1 |
 | `state_la_credits.py` | 59 | 0 | 0 | 0 | 0 | 0 | 59 | 2 |
 | `__main__.py` | 57 | 55 | 0 | 0 | 0 | 0 | 2 | 0 |
 | `form1120_return.py` | 56 | 1 | 0 | 0 | 0 | 0 | 55 | 3 |
+| `state_ks_fiduciary.py` | 51 | 51 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1120_chain.py` | 50 | 50 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1041_return.py` | 48 | 48 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `storage.py` | 46 | 24 | 0 | 0 | 0 | 0 | 22 | 1 |
@@ -72,8 +74,6 @@ Modules scanned: **776**. Modules with at least one refusal: **724**. Modules wi
 | `practice_store.py` | 31 | 1 | 0 | 0 | 0 | 0 | 30 | 0 |
 | `hoa_3800.py` | 30 | 30 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1120_schedule_k.py` | 29 | 0 | 0 | 0 | 0 | 0 | 29 | 0 |
-| `minimum_gain.py` | 29 | 29 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `ui_session.py` | 29 | 24 | 0 | 0 | 0 | 0 | 5 | 0 |
 
 ## Modules with plain refusals and no structured diagnostic yet
 

@@ -49,9 +49,11 @@ Rules read from the pinned 2025 instructions:
     Composition of Prepayments schedule (lines A-F totaled; line H for amended returns),
     refund or credit split, and total remittance (line 14 plus charges over line 15).
 
-Bounds (refused, never guessed): a loss year is reported with taxable income clamped to zero
-and the unused loss returned as ``nol_loss`` (a current-year UBT NOL; the NOL deduction
-forms are not built); credits above the tax before credits are refused; Schedule B
+Bounds (refused, never guessed): NYC-2S refuses a loss on Schedule B line 11 (the 2025
+instructions require Form NYC-2); on NYC-202 and NYC-204 a loss year is reported with
+taxable income clamped to zero and the loss before the exemption/allowance returned as
+``nol_loss`` (a current-year UBT NOL; the NOL deduction forms are not built); on NYC-2 the
+unused Schedule B loss is returned as ``nol_loss``; credits above the tax before credits are refused; Schedule B
 modifications outside the listed lines are refused; provided NOL deductions (line 11 on
 202/204) are entered from the NYC NOLD forms, not computed; interest, additional charges
 and underpayment penalties are entered, not computed. NYC-2 does not compute the Schedule C
@@ -193,7 +195,7 @@ ENTRY_CAPTIONS = {
     "prior_year_overpayment": "Prepayments line F: overpayment from the preceding year credited to this year",
     "amended_return": "Amended return (use Composition of Prepayments line H)",
     "amended_payments": "Prepayments line H: total payments and credits at filing of this amended return",
-    "nyc_receipts": "Schedule A line 3: New York City receipts from Schedule F (blank uses gross receipts at 100% allocation)",
+    "nyc_receipts": "Schedule A line 3: New York City receipts from Schedule F (at 100% allocation only, gross receipts is used when blank and must then be the Schedule F NYC receipts figure; Schedule A line 23 still takes gross_receipts)",
 }
 
 
@@ -355,8 +357,8 @@ def compute_nyc_202s(*, net_profit, gross_receipts, other_business_income="0", t
     out = {"b1": b1, "b2": b2, "b3": b3, "b4": b4, "b5": b5, "b6": b6,
            "1": l1, "2": l2, "3": l3, "4": l4, "5": l5, "6": l6, "7": l7, "8": l8, "9": l9,
            "10": l10, "11": l11, "12": l12, "13a": l13a, "13b": l13b, "14": l14, "15": l15}
-    if raw5 < 0:
-        out["nol_loss"] = -raw5
+    if l3 < 0:
+        out["nol_loss"] = -l3
     return out
 
 
@@ -421,8 +423,8 @@ def compute_nyc_202(*, business_income, gross_receipts, investment_income="0", n
            "20f": parts["20f"], "20g": parts["20g"], "21": l21, "22": l22, "23": l23, "24": l24,
            "25a": l25a, "25b": l25b, "25c": l25c, "26": l26, "27": l27, "28a": l28a, "28b": l28b, "29": l29,
            "30": l30, "31": l31}
-    if raw16 < 0:
-        out["nol_loss"] = -raw16
+    if l14 < 0:
+        out["nol_loss"] = -l14
     return out
 
 
@@ -496,8 +498,8 @@ def compute_nyc_204(*, business_income, other_partnership_allocated="0", nyc_rea
            "22g": parts["22g"], "23": l23, "24": l24, "25": l25, "26": l26, "27a": l27a, "27b": l27b,
            "27c": l27c, "28": l28, "29": l29, "30a": l30a, "30b": l30b, "31": l31, "32": l32, "33": l33,
            "34": l34}
-    if raw16 < 0:
-        out["nol_loss"] = -raw16
+    if l14 < 0:
+        out["nol_loss"] = -l14
     return out
 
 
@@ -558,7 +560,8 @@ def compute_nyc_2s(*, federal_taxable_income, tax_exempt_interest="0", federal_i
     investment or other exempt income, and no NOL deduction. Schedule B is computed from the listed
     additions and subtractions; Schedule C uses beginning and end values averaged, with net business
     capital prorated by months/12 for a short period; Schedule E rates cover general and qualified New
-    York manufacturing corporations. Financial corporations (9% rate) are refused here.
+    York manufacturing corporations. Financial corporations (9% rate) are refused here. A loss on
+    Schedule B line 11 is refused: the 2025 NYC-2S instructions require Form NYC-2.
     """
     require_state_package("NY")
     if not reviewed:
@@ -580,6 +583,9 @@ def compute_nyc_2s(*, federal_taxable_income, tax_exempt_interest="0", federal_i
     b9 = _input(depreciation_subtraction, "b9", "Schedule B line 9 depreciation subtraction", nonneg=True)
     b10 = b8 + b9
     b11 = b7 - b10
+    if b11 < 0:
+        raise refuse("NYC-2S", "b11", "Schedule B line 11 is a loss; a corporation with a loss must file Form NYC-2.",
+                     "Use compute_nyc_2 (Form NYC-2).")
     rate_pct, rate_line = _bct_rate("NYC-2S", max(ZERO, b11), bool(qualified_manufacturing))
     b12 = rate_pct
     b13 = _q(max(ZERO, b11) * rate_pct / Decimal(100))
@@ -629,8 +635,6 @@ def compute_nyc_2s(*, federal_taxable_income, tax_exempt_interest="0", federal_i
            "b10": b10, "b11": b11, "b12": b12, "b13": b13, "c1": c1, "c2": c2, "c3": c3, "c4": c4,
            "c5": c5, "c6": c6, "c7": c7, "c8a": c8a, "c8b": c8b, "c9": c9, "c10": c10,
            "rate": rate_pct, "rate_line": rate_line}
-    if b11 < 0:
-        out["nol_loss"] = -b11
     return out
 
 

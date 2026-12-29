@@ -17,7 +17,7 @@ Today: **51 jurisdictions** (50 states and DC), **46 built review packages**, **
 | CA | built_unreviewed | yes | 6 | 6 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | CO | built_unreviewed | yes | 13 | 12 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | CT | built_unreviewed | yes | 5 | 5 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
-| DE | built_unreviewed | yes | 13 | 12 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
+| DE | built_unreviewed | yes | 14 | 13 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | FL | built_unreviewed | yes | 5 | 5 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | GA | built_unreviewed | yes | 6 | 6 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | HI | built_unreviewed | yes | 5 | 5 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |

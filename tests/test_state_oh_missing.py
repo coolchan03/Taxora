@@ -143,6 +143,14 @@ class OhioCityBusinessTests(unittest.TestCase):
             city.compute_cincinnati_business(reviewed=True, line_1_adjusted_federal_taxable_income=10000,
                                              line_9a_estimates_paid=200, line_13_refund_requested=5)
 
+    def test_cincinnati_ten_dollar_threshold(self):
+        # The Cincinnati form says "amounts less than $10.00": exactly $10 is due and refundable.
+        due = city.compute_cincinnati_business(reviewed=True, line_1_adjusted_federal_taxable_income="555.56")
+        self.assertEqual((due["8"], due["11"]), (D("10.00"), D("10.00")))
+        refund = city.compute_cincinnati_business(reviewed=True, line_1_adjusted_federal_taxable_income=1000,
+                                                  line_9a_estimates_paid=28, line_13_refund_requested=10)
+        self.assertEqual((refund["12"], refund["13"]), (D("10.00"), D("10.00")))
+
     def test_toledo(self):
         # 100,000 + 2,000 = 102,000; loss 5,000 -> 97,000; wages 50/100 and receipts 100/200 are 50% -> 48,500 x 2.5% = 1,212.50.
         r = city.compute_toledo_business(reviewed=True, line_x_income_federal=100000, schedule_x_add_income_taxes=2000,

@@ -144,13 +144,13 @@ def compute_cincinnati_business(*, line_1_adjusted_federal_taxable_income="0",
     l["9b"] = _amount(form, "line 9b credits applied", line_9b_credits_applied)
     l["10"] = l["9a"] + l["9b"]
     difference = l["8"] - l["10"]
-    l["11"] = _over_ten(difference)
+    l["11"] = difference if difference >= 10 else ZERO
     l["12"] = max(ZERO, -difference)
     l["13"] = _amount(form, "line 13 refund requested", line_13_refund_requested)
     if l["13"] > l["12"]:
         raise refuse(form, "13", f"{form} line 13 refund cannot be more than the overpayment on line 12.", "Reduce the refund or leave it for line 14.")
-    if ZERO < l["13"] <= 10:
-        raise refuse(form, "13", f"{form}: amounts of $10 or less are not refunded.", "Enter 0 on line 13 and credit the overpayment to 2026 on line 14.")
+    if ZERO < l["13"] < 10:
+        raise refuse(form, "13", f"{form}: amounts less than $10 are not refunded.", "Enter 0 on line 13 and credit the overpayment to 2026 on line 14.")
     l["14"] = l["12"] - l["13"]
     l["15"] = _amount(form, "line 15 estimated income for 2026", line_15_estimated_income_2026)
     l["16"] = _c(l["15"] * CINCINNATI_RATE)

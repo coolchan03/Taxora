@@ -92,7 +92,11 @@ def compute_tx_05_158(*, revenue=None, cost_of_goods=None, wages=None, benefits_
 
 
 def compute_tx_05_169(*, revenue=None, receipts=None, period_days=365, reviewed=False):
-    """EZ computation: total revenue x factor x 0.331%; no margin deduction and no credits."""
+    """EZ computation: total revenue x factor x 0.331%; no margin deduction and no credits.
+
+    Item 14 is rounded to whole dollars even though the form labels it "(Dollars and cents)"; item 15 is
+    0.331% of item 14. Review against the official 05-169 instructions if cents are needed on item 14.
+    """
     require_state_package("TX")
     reviewed_only("Texas", "Form 05-169", reviewed)
     out = {}

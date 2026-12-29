@@ -93,7 +93,8 @@ def compute_513_nr(l):
     line 19a the same from all sources and line 20 the Oklahoma income percentage (four decimals, capped at 100%).
     Line 26 taxable income of the fiduciary is line 19a minus line 24 and line 25b plus line 25a; line 27 is the tax
     from the trusts and estates table and line 29 is line 27 times the line 20 percentage.
-    Line 38 totals lines 32 through 36 less line 37 (refunds received or overpayment applied on an amended return).
+    Line 38 totals lines 32 through 36 less line 37 (refunds received or overpayment applied on an amended return);
+    the form prints "Total of lines 32 through 37" but line 37 is subtracted as on resident Form 513.
     """
     require_state_package("OK")
     for c in "ab":

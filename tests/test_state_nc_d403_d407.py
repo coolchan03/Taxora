@@ -108,6 +108,17 @@ class PartnershipD403Tests(unittest.TestCase):
         self.assertEqual([p3[k] for k in ("18", "20", "25", "27")], [0, 0, 0, 0])
         self.assertEqual([r[k] for k in ("11", "12", "13")], [3400, 200, 3200])
 
+    def test_part_e_partner_loss_produces_no_negative_tax(self):
+        # A loss partner's line 17 is negative: line 24 is negative but line 25 (tax due) is clamped to zero,
+        # so the Partners' Total does not net losses (documented in compute_d403).
+        with ON:
+            r = compute_d403(income="100000", taxed_partnership=True, partners=[
+                partner(name="L", id="1", share_percent="50", share_line9="-20000"),
+                partner(name="G", id="2", share_percent="50", share_line9="40000"),
+            ], reviewed=True)
+        self.assertEqual([(p["17"], p["24"], p["25"]) for p in r["partners"]],
+                         [(-20000, -20000, 0), (40000, 40000, 1700)])
+
     def test_overpayment_uses_penalties_and_amended_lines(self):
         with ON:
             paid = compute_d403(income="100000", partners=[partner(share_line9="100000")],

@@ -1,7 +1,7 @@
 """State entry screens for the 2025 fiduciary gaps (PA-41 Schedule N/RK-1/NRK-1, MO-NRF, OK 513-NR, WI Schedule NR/2K-1).
 
-ROWS: (state code, printed form name, module after "state_", function). UNVERIFIED: none (official pinned sources; the
-Wisconsin schedules were read from the official revenue.wi.gov page because the PDF download times out).
+ROWS: (state code, printed form name, module after "state_", function). UNVERIFIED: the two Wisconsin schedules
+(rules read from the official revenue.wi.gov pages, but the PDFs are not pinned because the download times out).
 """
 ROWS = (
     ("PA", "PA-41 Schedule N", "pa_fiduciary", "compute_schedule_n"),
@@ -12,4 +12,4 @@ ROWS = (
     ("WI", "Form 2 Schedule NR", "wi_form2", "compute_wi_schedule_nr"),
     ("WI", "Form 2 Schedule 2K-1", "wi_form2", "compute_wi_2k1"),
 )
-UNVERIFIED = frozenset()
+UNVERIFIED = frozenset({"WI Form 2 Schedule NR", "WI Form 2 Schedule 2K-1"})

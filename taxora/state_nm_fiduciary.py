@@ -27,9 +27,34 @@ percentage is rounded to four decimal places):
 Refused: unreviewed input, bad or negative amounts, deductions that make line 4 negative, credits above the
   tax, withholding passed to beneficiaries above lines 25-26, penalty or interest with no tax due, and both
   a direct addition/deduction total and its detail lines.
-Entered, not computed: lump-sum tax, other-state credit, FID-CR credits, payments and withholding, penalty
-  and interest, and line 13-14/19 allocable-income amounts. Not built: FID-B, FID-CR, FID-D, Form RPD-41272
-  and the lump-sum worksheet.
+Entered, not computed: lump-sum tax, other-state credit, payments and withholding, penalty and interest,
+  and line 13-14/19 allocable-income amounts.
+FID-B, FID-CR and FID-D (added 2026-12-29; same pinned 2025 instructions, plus the pinned 2025 FID-CR PDF):
+  compute_fid_b_schedule1 fills FID-B Schedule 1 lines 1-16: income rows 1-7 carry gross (column 1), related
+  expenses (column 2), net (column 3) and allocation to New Mexico (column 4); column 4 cannot exceed net.
+  Lines 1-2 and 7 allocate the net amount when the fiduciary is domiciled in New Mexico (0 otherwise);
+  line 6 is net x FID-B Schedule 2 line 5 when the schedule 2 result is given. Line 8 = 1..7; line 8a =
+  line 8 column 4 / column 3; lines 9-11 deductions (column 3 entered; column 4 = column 3 x line 8a);
+  line 12 = 9..11; line 13 = 8 - 12; line 14 = lump-sum distribution (ordinary income, taxable portion,
+  allocation); line 15 = 13 + 14; line 16 = line 15 column 4 / column 3 to four decimals (not below zero;
+  capped at 100% when income was allocated out of New Mexico as a loss). Line 16 goes to FID-1 line 6.
+  compute_fid_b_schedule2 fills the three-factor apportionment: property, payroll and sales factors each
+  = inside New Mexico / everywhere x 100 to four decimals; line 4 = total of included factors; line 4a =
+  count of factors; line 5 = line 4 / line 4a.
+  compute_fid_cr fills FID-CR: up to five rows on the form plus supplemental rows, each with a credit type
+  code from the official list, an optional approval number, column C (applied) and column D (refund).
+  Only refundable codes (C03, C04, F01, F03, F04, G03, R03, S04, S05, T02) may use column D. Line A =
+  sum of column C, limited to FID-1 line 9 minus line 10; line B = sum of column D. Line A goes to FID-1
+  line 11 and line B to line 34.
+  compute_fid_d fills FID-D: up to 50 beneficiary rows with residency (N/R), withholding required (Y/N, with
+  a reason code 1-11 when N), beneficiary share of allocable net income (line 7), withholding (line 8) and
+  composite tax (line 9); totals tie to FID-1 lines 13 and 21 when those amounts are given. 51 or more
+  beneficiaries require electronic filing and are refused.
+Refused: unreviewed input, bad or negative amounts, deductions above the line 8 allocation base, a row
+  allocation above its net amount, percentage above 100% with losses allocated out of New Mexico, an
+  unknown FID-CR code, a refund column on a non-refundable credit, and FID-CR line A above the tax available.
+  Not built: Form RPD-41272, the lump-sum worksheet and FID-CR Supplemental page 2 beyond accepting the
+  supplemental rows in compute_fid_cr.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -90,7 +115,8 @@ ENTRY_CAPTIONS = {
 
 def _line(name, value, *, signed=False):
     try:
-        amount = whole(money("0" if value in (None, "") else value))
+        raw = "0" if value in (None, "") else value if isinstance(value, (str, int)) and not isinstance(value, bool) else str(value)
+        amount = whole(money(raw))
     except (ValueError, TypeError, ArithmeticError):
         raise refuse(FORM, name, f"{FORM} line {name}: enter a dollar amount.",
                      f"Type the amount for line {name} as a number.") from None
@@ -225,3 +251,380 @@ def compute_fid1(*, federal_taxable_income, nm_percentage=None, additions=None, 
     if pct is not None:
         out["6"] = pct
     return out
+
+
+FID_B_PERCENT = Decimal("0.0001")
+FID_CR_NONREFUNDABLE = frozenset({"A01", "A02", "A04", "A05", "A07", "F02", "G01", "G05", "H02", "J01",
+                                   "L01", "P01", "R01", "R02", "S01", "S02", "S03"})
+FID_CR_REFUNDABLE = frozenset({"C03", "C04", "F01", "F03", "F04", "G03", "R03", "S04", "S05", "T02"})
+FID_CR_CODES = FID_CR_NONREFUNDABLE | FID_CR_REFUNDABLE
+FID_D_REASON_CODES = frozenset(range(1, 12))
+
+
+def _bl(form, name, value, *, signed=False):
+    """Whole-dollar amount for the FID-B/FID-CR/FID-D schedules (Form FID-1 family)."""
+    try:
+        raw = "0" if value in (None, "") else value if isinstance(value, (str, int)) and not isinstance(value, bool) else str(value)
+        amount = whole(money(raw))
+    except (ValueError, TypeError, ArithmeticError):
+        raise refuse(form, name, f"{form} {name}: enter a dollar amount.",
+                     f"Type the amount for {name} as a number.") from None
+    if not amount.is_finite():
+        raise refuse(form, name, f"{form} {name}: enter a limited amount.",
+                     f"Type the amount for {name} as a number.")
+    if amount < 0 and not signed:
+        raise refuse(form, name, f"{form} {name} cannot be negative.",
+                     f"Enter zero or a positive amount on {name}.")
+    return amount
+
+
+def _percent4(num, den):
+    if den == 0:
+        return Decimal("0.0000")
+    return (num / den * 100).quantize(FID_B_PERCENT, rounding=ROUND_HALF_UP)
+
+
+def compute_fid_b_schedule2(*, property_everywhere="0", property_new_mexico="0", payroll_everywhere="0",
+                            payroll_new_mexico="0", sales_everywhere="0", sales_new_mexico="0",
+                            factors=None, reviewed=False):
+    """2025 FID-B Schedule 2: business income apportionment (property, payroll and sales factors).
+
+    Each factor percentage = inside New Mexico / everywhere x 100, rounded to four decimals. By default the
+    factors with a positive everywhere amount are included; give factors=('sales',) for a single-factor
+    election or another allowed subset. Line 4 = total of the included factor percentages; line 4a = count
+    of factors; line 5 = line 4 / line 4a (four decimals).
+    """
+    require_state_package("NM")
+    if not reviewed:
+        raise refuse("FID-B", "FID-B Schedule 2", f"{FORM} FID-B Schedule 2: mark the input reviewed before calculating.",
+                     "Review the apportionment figures and tick Reviewed.")
+    names = ("property", "payroll", "sales")
+    pairs = {"property": (property_everywhere, property_new_mexico),
+             "payroll": (payroll_everywhere, payroll_new_mexico),
+             "sales": (sales_everywhere, sales_new_mexico)}
+    parsed = {}
+    for name in names:
+        ev = _bl("FID-B Schedule 2", f"{name} everywhere", pairs[name][0])
+        nm = _bl("FID-B Schedule 2", f"{name} inside New Mexico", pairs[name][1])
+        if nm > ev:
+            raise refuse("FID-B Schedule 2", name, f"FID-B Schedule 2 {name}: inside New Mexico cannot exceed everywhere.",
+                         "Check the everywhere and inside New Mexico amounts.")
+        parsed[name] = (ev, nm, _percent4(nm, ev) if ev > 0 else Decimal("0.0000"))
+    if factors is None:
+        included = [name for name in names if parsed[name][0] > 0]
+    else:
+        if not isinstance(factors, (list, tuple)) or not factors or set(factors) - set(names) or len(set(factors)) != len(factors):
+            raise refuse("FID-B Schedule 2", "factors", "FID-B Schedule 2: factors must be a non-empty subset of property, payroll and sales.",
+                         "Enter property, payroll, sales or a subset such as ('sales',).")
+        included = list(factors)
+    if not included:
+        raise refuse("FID-B Schedule 2", "line 4a", "FID-B Schedule 2: at least one factor needs a positive everywhere amount.",
+                     "Enter the property, payroll or sales factor amounts.")
+    for name in included:
+        if parsed[name][0] <= 0:
+            raise refuse("FID-B Schedule 2", name, f"FID-B Schedule 2 {name}: the everywhere amount must be greater than zero for an included factor.",
+                         "Enter the everywhere amount or leave that factor out.")
+    out = {"kind": "fid_b_schedule2", "included": included, "factors": {}}
+    for index, name in enumerate(names, start=1):
+        ev, nm, pct = parsed[name]
+        out["factors"][name] = {"everywhere": ev, "new_mexico": nm, "percent": pct}
+        out[str(index)] = pct
+    out["4"] = sum((out[str(index)] for index, name in enumerate(names, start=1) if name in included), ZERO)
+    out["4a"] = len(included)
+    out["5"] = (out["4"] / out["4a"]).quantize(FID_B_PERCENT, rounding=ROUND_HALF_UP)
+    return out
+
+
+def compute_fid_b_schedule1(income_rows=None, *, deductions=None, lump_sum=None, schedule2=None,
+                            domiciled=None, reviewed=False):
+    """2025 FID-B Schedule 1 lines 1-16: computation of the New Mexico percentage.
+
+    income_rows: {line 1-7: {"gross": column 1, "expenses": column 2, "nm": column 4 (optional)}}.
+    Column 3 = column 1 - column 2. Column 4 cannot exceed column 3; when column 3 is negative, column 4
+    must be zero or a loss. Lines 1, 2 and 7 take the net amount when domiciled is true and 0 when false if
+    nm is omitted; line 6 takes net x Schedule 2 line 5 when the schedule 2 result is given (otherwise enter
+    nm). Lines 3-5 require nm.
+    deductions: {"9", "10", "11": column 3 amount} (column 4 = column 3 x line 8 column 4 / column 3).
+    lump_sum: optional {"gross": ordinary income (column 1), "taxable": taxable portion earned in New
+    Mexico (column 2), "nm": allocation (defaults to taxable)}.
+    Line 8 = 1..7; line 8a = line 8 column 4 / column 3 (percent, four decimals); line 12 = 9..11;
+    line 13 = 8 - 12; line 15 = 13 + 14; line 16 = line 15 column 4 / column 3 to four decimals (not below
+    zero; capped at 100% when a loss was allocated out of New Mexico). Line 16 goes to FID-1 line 6.
+    """
+    require_state_package("NM")
+    if not reviewed:
+        raise refuse("FID-B", "FID-B Schedule 1", f"{FORM} FID-B Schedule 1: mark the input reviewed before calculating.",
+                     "Review the federal Form 1041 figures and tick Reviewed.")
+    income_rows = {} if income_rows is None else income_rows
+    deductions = {} if deductions is None else deductions
+    if not isinstance(income_rows, dict) or not isinstance(deductions, dict):
+        raise refuse("FID-B", "FID-B Schedule 1", f"{FORM} FID-B Schedule 1: income_rows and deductions must be mappings of line numbers.",
+                     "Use {'1': {'gross': ..., 'expenses': ..., 'nm': ...}} for each line.")
+    if domiciled not in (None, True, False):
+        raise refuse("FID-B", "FID-B Schedule 1", f"{FORM} FID-B Schedule 1: domiciled must be true or false.",
+                     "Set domiciled to true for a New Mexico domiciled estate or trust and false otherwise.")
+    unknown = sorted(set(income_rows) - {str(i) for i in range(1, 8)})
+    if unknown:
+        raise refuse("FID-B", "FID-B Schedule 1", f"{FORM} FID-B Schedule 1 has no income line {unknown[0]}.",
+                     "Enter only lines 1-7.")
+    unknown = sorted(set(deductions) - {"9", "10", "11"})
+    if unknown:
+        raise refuse("FID-B", "FID-B Schedule 1", f"{FORM} FID-B Schedule 1 has no deduction line {unknown[0]}.",
+                     "Enter only lines 9-11.")
+    if schedule2 is not None and (not isinstance(schedule2, dict) or schedule2.get("kind") != "fid_b_schedule2"):
+        raise refuse("FID-B", "FID-B Schedule 1", f"{FORM} FID-B Schedule 1 line 6: schedule2 must be the result of compute_fid_b_schedule2.",
+                     "Calculate FID-B Schedule 2 first.")
+    rows, any_nm_negative = [], False
+    for line in range(1, 8):
+        present = str(line) in income_rows
+        raw = income_rows.get(str(line), {})
+        if not isinstance(raw, dict) or set(raw) - {"gross", "expenses", "nm"}:
+            raise refuse("FID-B", f"FID-B Schedule 1 line {line}", f"{FORM} FID-B Schedule 1 line {line}: give gross, expenses and optional nm only.",
+                         "Use {'gross': ..., 'expenses': ..., 'nm': ...} for that income line.")
+        gross = _bl("FID-B Schedule 1", f"line {line} column 1", raw.get("gross", "0"), signed=True)
+        expenses = _bl("FID-B Schedule 1", f"line {line} column 2", raw.get("expenses", "0"))
+        net = gross - expenses
+        nm_given = "nm" in raw and raw["nm"] not in (None, "")
+        if line == 6 and schedule2 is not None:
+            if nm_given:
+                raise refuse("FID-B", "FID-B Schedule 1 line 6", f"{FORM} FID-B Schedule 1 line 6: give either the allocation to New Mexico or the Schedule 2 result, not both.",
+                             "Clear column 4 on line 6 or omit the schedule2 result.")
+            nm = whole(net * schedule2["5"] / 100)
+        elif nm_given:
+            nm = _bl("FID-B Schedule 1", f"line {line} column 4", raw["nm"], signed=True)
+        elif line in (1, 2, 7):
+            if not present and net == 0:
+                nm = ZERO
+            elif domiciled is None:
+                raise refuse("FID-B", f"FID-B Schedule 1 line {line}", f"{FORM} FID-B Schedule 1 line {line}: give the allocation to New Mexico or say whether the fiduciary is domiciled in New Mexico.",
+                             "Enter nm for that line, or pass domiciled=true or false.")
+            else:
+                nm = net if domiciled else ZERO
+        elif present:
+            raise refuse("FID-B", f"FID-B Schedule 1 line {line}", f"{FORM} FID-B Schedule 1 line {line}: enter the allocation to New Mexico in column 4.",
+                         "Enter nm for that income line.")
+        else:
+            nm = ZERO
+        if net >= 0 and (nm < 0 or nm > net):
+            raise refuse("FID-B", f"FID-B Schedule 1 line {line}", f"{FORM} FID-B Schedule 1 line {line}: column 4 cannot be negative or exceed column 3 (net).",
+                         "Enter an allocation from 0 to the net amount in column 3.")
+        if net < 0 and nm > 0:
+            raise refuse("FID-B", f"FID-B Schedule 1 line {line}", f"{FORM} FID-B Schedule 1 line {line}: a positive allocation is not allowed when column 3 is a loss.",
+                         "Enter zero or a loss (not more than zero) in column 4.")
+        if nm < 0:
+            any_nm_negative = True
+        rows.append({"line": str(line), "1": gross, "2": expenses, "3": net, "4": nm})
+    l8 = {key: sum((r[key] for r in rows), ZERO) for key in ("1", "2", "3", "4")}
+    pct8a = _percent4(l8["4"], l8["3"]) if l8["3"] > 0 else Decimal("0.0000")
+    if l8["3"] <= 0 and l8["4"] < 0:
+        any_nm_negative = True
+    ded_rows = []
+    for key in ("9", "10", "11"):
+        raw = deductions.get(key, "0")
+        if isinstance(raw, dict):
+            if set(raw) != {"col3"}:
+                raise refuse("FID-B", f"FID-B Schedule 1 line {key}", f"{FORM} FID-B Schedule 1 line {key}: give col3 only; column 4 is computed from line 8a.",
+                             "Enter the column 3 deduction amount.")
+            raw = raw["col3"]
+        c3 = _bl("FID-B Schedule 1", f"line {key} column 3", raw)
+        if c3 == 0:
+            c4 = ZERO
+        elif l8["3"] <= 0 or l8["4"] < 0:
+            raise refuse("FID-B", f"FID-B Schedule 1 line {key}", f"{FORM} FID-B Schedule 1 line {key}: line 8 column 3 must be greater than zero and column 4 cannot be negative to allocate deductions on lines 9-11.",
+                         "Check the allocations on lines 1-7, or leave lines 9-11 at zero.")
+        else:
+            c4 = whole(c3 * l8["4"] / l8["3"])
+        ded_rows.append({"line": key, "3": c3, "4": c4})
+    l12 = {key: sum((r[key] for r in ded_rows), ZERO) for key in ("3", "4")}
+    l13 = {"3": l8["3"] - l12["3"], "4": l8["4"] - l12["4"]}
+    if lump_sum is None:
+        l14 = {"1": ZERO, "2": ZERO, "4": ZERO}
+    else:
+        if not isinstance(lump_sum, dict) or set(lump_sum) - {"gross", "taxable", "nm"} or "gross" not in lump_sum or "taxable" not in lump_sum:
+            raise refuse("FID-B", "FID-B Schedule 1 line 14", f"{FORM} FID-B Schedule 1 line 14: give gross, taxable and optional nm.",
+                         "Use {'gross': ..., 'taxable': ..., 'nm': ...}.")
+        gross14 = _bl("FID-B Schedule 1", "line 14 column 1", lump_sum["gross"])
+        taxable14 = _bl("FID-B Schedule 1", "line 14 column 2", lump_sum["taxable"])
+        nm14 = _bl("FID-B Schedule 1", "line 14 column 4", lump_sum.get("nm", taxable14), signed=True)
+        l14 = {"1": gross14, "2": taxable14, "4": nm14}
+        if nm14 < 0:
+            any_nm_negative = True
+    l15 = {"3": l13["3"] + l14["2"], "4": l13["4"] + l14["4"]}
+    if l15["3"] == 0:
+        if l15["4"] != 0:
+            raise refuse("FID-B", "FID-B Schedule 1 line 16", f"{FORM} FID-B Schedule 1 line 16: line 15 column 3 must be greater than zero to compute the New Mexico percentage.",
+                         "Check the income and deduction amounts.")
+        pct16 = Decimal("0.0000")
+    else:
+        pct16 = _percent4(l15["4"], l15["3"])
+        if pct16 < 0:
+            pct16 = Decimal("0.0000")
+        elif pct16 > 100 and any_nm_negative:
+            pct16 = Decimal("100.0000")
+    out = {"kind": "fid_b_schedule1", "rows": rows, "domiciled": domiciled, "deductions": ded_rows,
+           "line_14": l14, "8a": pct8a, "16": pct16}
+    out.update({f"8_{k}": v for k, v in l8.items()})
+    out.update({f"12_{k}": v for k, v in l12.items()})
+    out.update({f"13_{k}": v for k, v in l13.items()})
+    out.update({f"15_{k}": v for k, v in l15.items()})
+    return out
+
+
+def compute_fid_b(*, income_rows=None, deductions=None, lump_sum=None, schedule2=None, schedule2_inputs=None,
+                  domiciled=None, reviewed=False):
+    """FID-B Schedules 1 and 2 together; returns the percentage (line 16) for FID-1 line 6."""
+    require_state_package("NM")
+    if not reviewed:
+        raise refuse("FID-B", "FID-B", f"{FORM} FID-B: mark the input reviewed before calculating.",
+                     "Review the figures and tick Reviewed.")
+    if schedule2 is not None and schedule2_inputs is not None:
+        raise refuse("FID-B", "FID-B", f"{FORM} FID-B: give either schedule2 or schedule2_inputs, not both.",
+                     "Keep one and clear the other.")
+    if schedule2 is None and schedule2_inputs is not None:
+        if not isinstance(schedule2_inputs, dict):
+            raise refuse("FID-B", "FID-B", f"{FORM} FID-B: schedule2_inputs must be a mapping of Schedule 2 factor amounts.",
+                         "Use {'property_everywhere': ..., 'property_new_mexico': ..., ...}.")
+        schedule2 = compute_fid_b_schedule2(**schedule2_inputs, reviewed=True)
+    s1 = compute_fid_b_schedule1(income_rows=income_rows, deductions=deductions, lump_sum=lump_sum,
+                                 schedule2=schedule2, domiciled=domiciled, reviewed=True)
+    return {"kind": "fid_b", "schedule_2": schedule2, "schedule_1": s1, "percentage": s1["16"]}
+
+
+def compute_fid_cr(credits=None, *, tax_available, supplemental=None, reviewed=False):
+    """2025 Schedule FID-CR: New Mexico fiduciary tax credit schedule.
+
+    credits: up to five rows on the form; supplemental: optional list of additional rows (FID-CR Supplemental
+    page 2). Each row is {"code": credit type code, "approval": optional credit approval number, "applied":
+    column C amount, "refundable": column D amount}. Only refundable credit codes (C03, C04, F01, F03, F04,
+    G03, R03, S04, S05, T02) may use column D. Line A = sum of column C and cannot exceed tax_available
+    (FID-1 line 9 minus line 10); line B = sum of column D. Line A goes to FID-1 line 11 and line B to
+    FID-1 line 34.
+    """
+    require_state_package("NM")
+    if not reviewed:
+        raise refuse("FID-CR", "FID-CR", f"{FORM} FID-CR: mark the input reviewed before calculating.",
+                     "Review the credit backup and tick Reviewed.")
+    credits = [] if credits is None else credits
+    supplemental = [] if supplemental is None else supplemental
+    if not isinstance(credits, list) or not isinstance(supplemental, list):
+        raise refuse("FID-CR", "FID-CR", f"{FORM} FID-CR: credits and supplemental must be lists of credit rows.",
+                     "Enter one row per credit with code, approval number, applied and refundable amounts.")
+    if len(credits) > 5:
+        raise refuse("FID-CR", "FID-CR", f"{FORM} FID-CR has five rows on the form.",
+                     "Put the first five credits on FID-CR and the rest in supplemental (FID-CR Supplemental page 2).")
+    allowed = {"code", "approval", "applied", "refundable"}
+    rows, total_applied, total_refund = [], ZERO, ZERO
+    for number, item in enumerate(list(credits) + list(supplemental), start=1):
+        if not isinstance(item, dict) or not {"code"} <= set(item) <= allowed:
+            raise refuse("FID-CR", "FID-CR", f"{FORM} FID-CR row {number}: give code, approval number, applied and refundable amounts.",
+                         "Use {'code': 'A01', 'approval': '...', 'applied': ..., 'refundable': ...}.")
+        code = item["code"].strip().upper() if isinstance(item["code"], str) else ""
+        if code not in FID_CR_CODES:
+            raise refuse("FID-CR", "FID-CR", f"{FORM} FID-CR row {number}: credit type code {item['code']!r} is not on the 2025 list.",
+                         "Use a credit type code printed on the 2025 FID-CR, such as A01, F01 or S04.")
+        approval = item.get("approval", "")
+        if approval is None:
+            approval = ""
+        if not isinstance(approval, str) or len(approval.strip()) > 40:
+            raise refuse("FID-CR", "FID-CR", f"{FORM} FID-CR row {number}: the credit approval number must be text of 40 characters or less.",
+                         "Enter the approval number from the approval letter, or leave it blank.")
+        applied = _bl("FID-CR", f"row {number} column C", item.get("applied", "0"))
+        refundable = _bl("FID-CR", f"row {number} column D", item.get("refundable", "0"))
+        if code in FID_CR_NONREFUNDABLE and refundable > 0:
+            raise refuse("FID-CR", "FID-CR", f"{FORM} FID-CR row {number}: code {code} is non-refundable and may be claimed in column C only.",
+                         "Move the amount to column C or remove column D for that credit.")
+        if applied == 0 and refundable == 0:
+            raise refuse("FID-CR", "FID-CR", f"{FORM} FID-CR row {number}: enter an amount applied or refunded.",
+                         "Enter the column C or column D amount for that credit, or remove the row.")
+        rows.append({"code": code, "approval": approval.strip(), "applied": applied, "refundable": refundable})
+        total_applied += applied
+        total_refund += refundable
+    available = _bl("FID-CR", "tax available (FID-1 line 9 minus line 10)", tax_available)
+    if total_applied > available:
+        raise refuse("FID-CR", "FID-CR line A", f"{FORM} FID-CR line A: credits applied ({total_applied}) exceed the income tax available ({available}).",
+                     "Reduce column C so line A is not more than FID-1 line 9 minus line 10.")
+    return {"kind": "fid_cr", "rows": rows, "rows_on_form": min(len(credits), 5),
+            "supplemental_rows": len(supplemental), "A": total_applied, "B": total_refund,
+            "tax_available": available}
+
+
+def _reason_code(value):
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, str) and value.strip().isdigit():
+        value = int(value.strip())
+    return value if type(value) is int and value in FID_D_REASON_CODES else None
+
+
+def compute_fid_d(beneficiaries=None, *, allocable_net_income=None, composite_tax=None, reviewed=False):
+    """2025 Schedule FID-D: detail of beneficiary withholding and composite tax.
+
+    beneficiaries: up to 50 dicts {"resident": "N" or "R", "withholding_required": "Y" or "N",
+    "reason_code" (required 1-11 when withholding_required is N), "net_income" (line 7), "withholding"
+    (line 8, optional) and "composite" (line 9, optional)}. Withholding applies to non-resident beneficiaries
+    and composite tax is paid for non-resident beneficiaries who elect it. Line 7 total ties to FID-1 line 13
+    when allocable_net_income is given; line 9 total ties to FID-1 line 21 when composite_tax is given.
+    51 or more beneficiaries require electronic filing and are refused here.
+    """
+    require_state_package("NM")
+    if not reviewed:
+        raise refuse("FID-D", "FID-D", f"{FORM} FID-D: mark the input reviewed before calculating.",
+                     "Review the beneficiary list and tick Reviewed.")
+    beneficiaries = [] if beneficiaries is None else beneficiaries
+    if not isinstance(beneficiaries, list):
+        raise refuse("FID-D", "FID-D", f"{FORM} FID-D: give a list of beneficiary rows.",
+                     "Enter one row per beneficiary.")
+    if len(beneficiaries) > 50:
+        raise refuse("FID-D", "FID-D", f"{FORM} FID-D: 51 or more beneficiaries require electronic filing.",
+                     "This workpaper holds up to 50 beneficiary rows.")
+    allowed = {"resident", "withholding_required", "reason_code", "net_income", "withholding", "composite"}
+    rows, total7, total8, total9 = [], ZERO, ZERO, ZERO
+    for index, item in enumerate(beneficiaries, start=1):
+        if not isinstance(item, dict) or not {"resident", "withholding_required", "net_income"} <= set(item) <= allowed:
+            raise refuse("FID-D", "FID-D", f"{FORM} FID-D row {index}: give resident, withholding_required and net_income (optional reason_code, withholding, composite).",
+                         "Use {'resident': 'N', 'withholding_required': 'Y', 'net_income': ...}.")
+        resident = item["resident"].strip().upper() if isinstance(item["resident"], str) else ""
+        required = item["withholding_required"].strip().upper() if isinstance(item["withholding_required"], str) else ""
+        if resident not in ("N", "R"):
+            raise refuse("FID-D", "FID-D", f"{FORM} FID-D row {index}: resident must be N or R.",
+                         "Use N for a non-resident beneficiary and R for a resident beneficiary.")
+        if required not in ("Y", "N"):
+            raise refuse("FID-D", "FID-D", f"{FORM} FID-D row {index}: withholding_required must be Y or N.",
+                         "Use Y when withholding is required and N when a reason code applies.")
+        raw_reason = item.get("reason_code")
+        if required == "N":
+            code = _reason_code(raw_reason)
+            if code is None:
+                raise refuse("FID-D", "FID-D", f"{FORM} FID-D row {index}: withholding_required is N, so give a reason code from 1 to 11.",
+                             "Enter the Table T2 reason code (1-11) from the FID-D instructions.")
+            reason = code
+        else:
+            if raw_reason not in (None, ""):
+                raise refuse("FID-D", "FID-D", f"{FORM} FID-D row {index}: omit reason_code when withholding_required is Y.",
+                             "Clear the reason code or change withholding_required to N.")
+            if resident == "R":
+                raise refuse("FID-D", "FID-D", f"{FORM} FID-D row {index}: withholding applies to non-resident beneficiaries.",
+                             "Use N for a non-resident beneficiary or set withholding_required to N with a reason code.")
+            reason = None
+        net = _bl("FID-D", f"row {index} line 7", item["net_income"])
+        withholding = _bl("FID-D", f"row {index} line 8", item.get("withholding", "0"))
+        composite = _bl("FID-D", f"row {index} line 9", item.get("composite", "0"))
+        if resident == "R" and composite > 0:
+            raise refuse("FID-D", "FID-D", f"{FORM} FID-D row {index}: composite tax applies to non-resident beneficiaries.",
+                         "Set composite to zero for a resident beneficiary.")
+        rows.append({"resident": resident, "withholding_required": required, "reason_code": reason,
+                     "net_income": net, "withholding": withholding, "composite": composite})
+        total7 += net
+        total8 += withholding
+        total9 += composite
+    if allocable_net_income is not None:
+        expected7 = _bl("FID-D", "FID-1 line 13 allocable net income", allocable_net_income)
+        if total7 != expected7:
+            raise refuse("FID-D", "FID-D line 7", f"{FORM} FID-D: the line 7 total ({total7}) must equal FID-1 line 13 ({expected7}).",
+                         "Adjust the beneficiary shares of allocable net income so the total equals FID-1 line 13.")
+    if composite_tax is not None:
+        expected9 = _bl("FID-D", "FID-1 line 21 composite tax", composite_tax)
+        if total9 != expected9:
+            raise refuse("FID-D", "FID-D line 9", f"{FORM} FID-D: the line 9 total ({total9}) must equal FID-1 line 21 ({expected9}).",
+                         "Adjust the beneficiary composite tax amounts so the total equals FID-1 line 21.")
+    return {"kind": "fid_d", "rows": rows, "line7_total": total7, "line8_total": total8, "line9_total": total9}

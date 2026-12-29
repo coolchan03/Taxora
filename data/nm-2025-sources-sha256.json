@@ -1,5 +1,5 @@
 {
- "note": "New Mexico TRD 2025 PIT files from the file widget embedded on tax.newmexico.gov (forms and publications), fetched 2026-12-22.",
+ "note": "New Mexico TRD 2025 PIT files from the file widget embedded on tax.newmexico.gov (forms and publications), fetched 2026-12-22. 2025 FID-CR credit schedule (2 pages); official PDF added 2026-12-29 for the FID-CR workpaper.",
  "files": [
   {
    "file": "2025 PIT Packet_Final.pdf",
@@ -48,6 +48,12 @@
    "url": "https://realfile.tax.newmexico.gov/2025pte-ins.pdf",
    "bytes": 611073,
    "sha256": "0de51bd5878e5e1adebc6b0b8832781a9079bf91fe8f069a0d3375a4e8ca31de"
+  },
+  {
+   "file": "2025fid-cr.pdf",
+   "url": "https://realfile.tax.newmexico.gov/2025fid-cr.pdf",
+   "bytes": 161905,
+   "sha256": "3bf34150888a3b21b8d7a024e994a4a6ef732b47c6f447a83f32071f503ca91b"
   }
  ]
 }

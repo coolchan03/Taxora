@@ -11,7 +11,7 @@ Entered, not computed: ESBT, CR, OS, FC, U, 2M and 2WD. Schedule NR is computed 
 (R. 7-25) and the 2025 I-022 Form 2 instructions from the revenue.wi.gov 2025 PDFs: columns b federal, c adjustment,
 d = b + c, e Wisconsin source, and line 16 = lines 1 through 8 less line 9d plus or minus the line 13 income or
 deductions that affect taxable income. The revenue.wi.gov PDF download times out from this build host, so those two
-forms are not pinned and have no print maps here. Not built: Schedule C basis differences.
+forms are unverified (not pinned) and have no print maps here. Not built: Schedule C basis differences.
 """
 from decimal import Decimal
 

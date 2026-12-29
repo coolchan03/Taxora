@@ -73,19 +73,26 @@ def compute_philadelphia_earnings(l, income_based_rate_claimed):
                      f"{form}: income_based_rate_claimed must be true or false.")
     at_most(form, l, "2", l["1"], "line 1 gross compensation")
     l["3"] = l["1"] - l["2"]
-    if not income_based_rate_claimed and any(l[k] for k in ("5", "8", "11", "14")):
-        message = f"{form}: lines 5, 8, 11 and 14 are used only when income_based_rate_claimed is true."
-        raise refuse("State PA Philadelphia", "5", message, message)
-    for gross, eligible, rate in (("4", "5", "0.0375"), ("7", "8", "0.0374"), ("10", "11", "0.0344"), ("13", "14", "0.0343")):
-        at_most(form, l, eligible, l[gross], f"line {gross} gross taxable compensation")
-    if total(l, "4", "7", "10", "13") > l["3"]:
-        message = f"{form}: lines 4, 7, 10 and 13 cannot add to more than line 3 gross taxable compensation."
-        raise refuse("State PA Philadelphia", "7", message, message)
-    for due, gross, eligible, rate in (("6", "4", "5", "0.0375"), ("9", "7", "8", "0.0374"),
-                                       ("12", "10", "11", "0.0344"), ("15", "13", "14", "0.0343")):
-        if income_based_rate_claimed:
-            l[due] = _c((l[gross] - l[eligible]) * Decimal(rate) + l[eligible] * Decimal("0.015"))
-        else:
+    bands = (("6", "4", "5", "0.0375"), ("9", "7", "8", "0.0374"),
+             ("12", "10", "11", "0.0344"), ("15", "13", "14", "0.0343"))
+    if income_based_rate_claimed:
+        if any(l[k] for k in ("4", "7", "10", "13")):
+            message = (f"{form}: lines 4, 7, 10 and 13 must be zero when the income-based rate is claimed; "
+                       "enter the eligible compensation on lines 5, 8, 11 and 14 instead.")
+            raise refuse("State PA Philadelphia", "4", message, message)
+        if total(l, "5", "8", "11", "14") > l["3"]:
+            message = f"{form}: lines 5, 8, 11 and 14 cannot add to more than line 3 gross taxable compensation."
+            raise refuse("State PA Philadelphia", "5", message, message)
+        for due, _gross, eligible, _rate in bands:
+            l[due] = _c(l[eligible] * Decimal("0.015"))
+    else:
+        if any(l[k] for k in ("5", "8", "11", "14")):
+            message = f"{form}: lines 5, 8, 11 and 14 are used only when income_based_rate_claimed is true."
+            raise refuse("State PA Philadelphia", "5", message, message)
+        if total(l, "4", "7", "10", "13") > l["3"]:
+            message = f"{form}: lines 4, 7, 10 and 13 cannot add to more than line 3 gross taxable compensation."
+            raise refuse("State PA Philadelphia", "7", message, message)
+        for due, gross, _eligible, rate in bands:
             l[due] = _c(l[gross] * Decimal(rate))
     l["16"] = total(l, "6", "9", "12", "15")
     l["18"] = max(ZERO, l["16"] - l["17"])

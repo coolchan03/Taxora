@@ -116,6 +116,17 @@ class NewJersey1065Tests(unittest.TestCase):
             with self.subTest(kw=list(kw)), self.assertRaises(ValueError):
                 p1065.compute_nj_1065(**{**BASE_1065, **kw})
 
+    def test_income_line_4_omitted_and_column_k_partner_types(self):
+        # No guaranteed payments: income line 4 may be left out and counts as zero.
+        r = p1065.compute_nj_1065(income={"1": "100000"}, allocation_factor="0.5",
+                                  partners=[{"code": "RI", "profit_share": "100"}], reviewed=True)
+        self.assertEqual((r("4"), r["22a"], r["22b"]), (0, D(100000), D(50000)))
+        # Column K requires every partner to be an individual, trust or estate.
+        with self.assertRaisesRegex(ValueError, "column K"):
+            p1065.compute_nj_1065(income={"1": "100000"}, allocation_factor="0.5", ptet_allocated_to_partners=True,
+                                  partners=[{"code": "RI", "profit_share": "50", "ptet_share": "100"},
+                                            {"code": "FC", "profit_share": "50"}], reviewed=True)
+
     def test_njk1_standalone(self):
         # 100,000 x 40% = 40,000; 50,000 x 40% = 20,000; net guaranteed 8,000 x 0.6 = 4,800;
         # 401(k) 2,000 x 0.6 = 1,200; 4a = 46,000, 4b = 23,600; + liquidation 6,000 = 29,600 x 6.37% = 1,885.52 -> 1,886.
@@ -127,6 +138,10 @@ class NewJersey1065Tests(unittest.TestCase):
         r = p1065.compute_njk1(code="NR", profit_share="40", loss_share="25", partnership_income_total="-100000",
                                partnership_income_nj="-50000", allocation_factor="0.6", reviewed=True)
         self.assertEqual([r[k] for k in ("1a", "1b", "4a", "4b", "h", "pt1")], [D(-25000), D(-12500), D(-25000), D(-12500), 0, 0])
+        # Opposite signs: column A income uses the profit share (60%), column B loss uses the loss share (40%).
+        mixed = p1065.compute_njk1(code="NR", profit_share="60", loss_share="40", partnership_income_total="1000",
+                                   partnership_income_nj="-1000", allocation_factor="1", reviewed=True)
+        self.assertEqual((mixed["1a"], mixed["1b"]), (D(600), D(-400)))
         for kw in (dict(reviewed=False), dict(code="XX"), dict(code="PI"), dict(allocation_factor="1.5"),
                    dict(net_guaranteed_payments="-1"), dict(profit_share="101")):
             with self.subTest(kw=kw), self.assertRaises(ValueError):
@@ -249,10 +264,17 @@ class NewJerseySchedulesTests(unittest.TestCase):
         r = sch.compute_nj_hcc(filing_status="single", line_27_total_income="60000", months_nj_resident=6,
                                members=[{"adult": 1, "months_covered": 0}], reviewed=True)
         self.assertEqual([r[k] for k in ("p1_7", "2_3", "2_8", "payment")], [D("625.00"), D("347.50"), D("625.00"), 625])
+        # Part-year Part III (booklet p. 41): lines 1a, 2a and 6 use the 6 resident months instead of 12.
+        # One adult covered 2 of 6 resident months: 4 x 57.92 = 231.68; 4 of 6 household months uncovered ->
+        # 625 x 4/6 = 416.67; greater is 416.67 -> payment 417.
+        r = sch.compute_nj_hcc(filing_status="single", line_27_total_income="60000", months_nj_resident=6,
+                               members=[{"adult": 1, "months_covered": 2}], reviewed=True)
+        self.assertEqual([r[k] for k in ("3_1a", "3_1b", "3_1c", "3_1d", "3_6", "3_7", "3_8", "3_9", "3_10", "3_13", "payment")],
+                         [D(6), D(2), D(4), D("231.68"), D(6), D(2), D(4), D("66.67"), D("416.67"), D("416.67"), 417])
         for kw in (dict(reviewed=False), dict(filing_status="x"), dict(members=[]),
                    dict(members=[{"adult": "maybe", "months_covered": 0}]),
                    dict(members=[{"adult": 1, "months_covered": 13}]),
-                   dict(months_nj_resident=6, members=[{"adult": 1, "months_covered": 3}])):
+                   dict(months_nj_resident=6, members=[{"adult": 1, "months_covered": 7}])):
             with self.subTest(kw=kw), self.assertRaises(ValueError):
                 sch.compute_nj_hcc(**{"filing_status": "single", "line_27_total_income": "60000",
                                       "members": [{"adult": 1, "months_covered": 0}], "reviewed": True, **kw})

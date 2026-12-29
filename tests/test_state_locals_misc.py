@@ -126,11 +126,12 @@ class PhiladelphiaTests(unittest.TestCase):
                          [80000, D("1500.00"), D("1496.00"), D("2996.00"), D("1996.00"), D("1496.00"), 0])
 
     def test_earnings_income_based_and_overpayment(self):
-        # 100,000 gross taxable; 10,000 + 5,000 + 5,000 + 0 eligible. 1,275 + 1,010 + 591 + 343 = 3,219; less 219 = 3,000.
-        r = run(phila.compute_philadelphia_earnings, line_1=110000, line_2=10000, line_4=40000, line_5=10000, line_7=30000,
-                line_8=5000, line_10=20000, line_11=5000, line_13=10000, line_17=219, income_based_rate_claimed=True)
-        self.assertEqual([r[k] for k in ("6", "9", "12", "15", "16", "18", "20")],
-                         [D("1275.00"), D("1010.00"), D("591.00"), D("343.00"), D("3219.00"), D("3000.00"), D("3000.00")])
+        # Income-based rate: enter eligible compensation on lines 5, 8, 11 and 14 only (lines 4, 7, 10, 13 blank).
+        # 10,000 x 1.5% = 150; 5,000 x 1.5% = 75; 5,000 x 1.5% = 75; total 300; less 219 = 81.
+        r = run(phila.compute_philadelphia_earnings, line_1=110000, line_2=10000, line_5=10000,
+                line_8=5000, line_11=5000, line_17=219, income_based_rate_claimed=True)
+        self.assertEqual([r[k] for k in ("3", "6", "9", "12", "15", "16", "18", "20")],
+                         [100000, D("150.00"), D("75.00"), D("75.00"), 0, D("300.00"), D("81.00"), D("81.00")])
         # Resident pay 10,000 x 3.75% = 375; paid 400 gives 25 over; 10 applied to 2026 leaves 15 refunded.
         r = run(phila.compute_philadelphia_earnings, line_1=10000, line_4=10000, line_19=400, line_21b=10)
         self.assertEqual([r[k] for k in ("16", "18", "20", "21a", "21b")], [D("375.00"), D("375.00"), 0, D("15.00"), 10])
@@ -138,7 +139,8 @@ class PhiladelphiaTests(unittest.TestCase):
     def test_earnings_refusals_and_switch_off(self):
         for kw, words in (
             (dict(line_1=100, line_2=101), "line 1 gross compensation"),
-            (dict(line_1=100, line_4=10, line_5=11, income_based_rate_claimed=True), "line 4 gross taxable compensation"),
+            (dict(line_1=100, line_4=10, line_5=10, income_based_rate_claimed=True), "must be zero"),
+            (dict(line_1=100, line_5=101, income_based_rate_claimed=True), "line 3 gross taxable compensation"),
             (dict(line_1=100, line_4=10, line_5=1), "income_based_rate_claimed"),
             (dict(line_1=100, line_4=10, line_7=10, line_10=81), "line 3 gross taxable compensation"),
             (dict(line_1=100, line_4=100, line_19=10, line_21b=11), "line 19 overpayment"),

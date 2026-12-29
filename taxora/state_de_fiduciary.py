@@ -23,11 +23,22 @@ Rules from the 2025 FID-TAX and instructions:
 Refused: unreviewed input, nonresident estates and trusts (the nonresident sourcing schedules are not built),
   bad or negative amounts, credits above total tax, previous refunds above total credits, income for
   non-resident beneficiaries that makes line 7 negative, and a 2026 credit above the overpayment.
-Entered, not computed: Schedule A/B/C modification details (lines 2, 3, 5, 6), lump-sum tax (line 9),
-  lines 11, 13, 14 and 16. Not built: Schedules A-C detail lines, Form FID-BEN, PIT-STC and amended-return
-  adjustments beyond line 16.
+Schedule C (added 2026-12-29; same pinned FID-TAX and instructions): compute_de_schedule_c fills the
+  income accumulated for non-resident beneficiaries deduction (page 2, Schedule C, lines 1-9). Each of up to
+  three beneficiary columns has line 2 (amount from Schedule B, column A), line 3 (Delaware-source income,
+  information only), line 4 (share of modifications, Schedule B column B), line 5 = line 2 plus or minus
+  line 4, line 6 days resided outside Delaware, line 7 = days outside / 365 as a percent to four decimals,
+  line 8 = line 5 x line 7 / 100, and line 9 = total of line 8, entered on page 1 line 6. compute_fid_tax
+  accepts that result as schedule_c. Form FID-BEN (beneficiary's information, lines 1-16) is built in
+  taxora/state_de_fid_ben.py from the official 2025 FID-BEN PDF.
+FID-TAX nonresident estate or trust sourcing is not built: the pinned 2025 instructions define resident
+  and non-resident filing status but give no worksheet that turns a nonresident's federal taxable income
+  into a Delaware-source amount on FID-TAX itself (the FID-BEN lines are entered per beneficiary).
+Entered, not computed: Schedule A/B/C modification details (lines 2, 3, 5), lump-sum tax (line 9), lines
+  11, 13, 14 and 16. Not built: Schedules A-B detail lines, nonresident FID-TAX sourcing, PIT-STC and
+  amended-return adjustments beyond line 16.
 """
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from taxora._state_lines import ZERO, whole
 from taxora.money import money
@@ -57,13 +68,15 @@ ENTRY_CAPTIONS = {
     "other_payments": "Line 14: Other payments (including real estate estimated taxes)",
     "previous_refunds": "Line 16: Previous refunds",
     "credit_to_2026": "Line 19c: Amount of overpayment to be credited to 2026 tentative tax",
+    "schedule_c": "Line 6: Schedule C result (income accumulated for non-resident beneficiaries)",
     "reviewed": "I reviewed these entries",
 }
 
 
 def _line(name, value, *, signed=False):
     try:
-        amount = whole(money("0" if value in (None, "") else value))
+        raw = "0" if value in (None, "") else value if isinstance(value, (str, int)) and not isinstance(value, bool) else str(value)
+        amount = whole(money(raw))
     except (ValueError, TypeError, ArithmeticError):
         raise refuse(FORM, name, f"{FORM} line {name}: enter a dollar amount.",
                      f"Type the amount for line {name} as a number.") from None
@@ -105,7 +118,7 @@ def tax_on_income(taxable_income):
 def compute_fid_tax(*, federal_taxable_income, residency="resident", esbt_income="0", esbt_net_modification="0",
                     fiduciary_modifications="0", income_nonresident_beneficiaries="0", lump_sum_tax="0",
                     nonrefundable_credits="0", estimated_payments="0", other_payments="0", previous_refunds="0",
-                    credit_to_2026="0", reviewed=False):
+                    credit_to_2026="0", schedule_c=None, reviewed=False):
     """Delaware Form FID-TAX resident lines 1-19c from reviewed whole-dollar entries."""
     require_state_package("DE")
     if not reviewed:
@@ -117,12 +130,22 @@ def compute_fid_tax(*, federal_taxable_income, residency="resident", esbt_income
     if residency == "nonresident":
         raise refuse(FORM, "Filing status", f"{FORM}: nonresident estates and trusts are not supported (the nonresident sourcing schedules are not built).",
                      "Complete the Delaware nonresident FID-TAX by hand.")
+    if schedule_c is not None:
+        if income_nonresident_beneficiaries not in ("0", 0, None, ""):
+            raise refuse(FORM, "6", f"{FORM} line 6: give either Schedule C or a direct income amount, not both.",
+                         "Keep one entry and clear the other.")
+        if not isinstance(schedule_c, dict) or schedule_c.get("kind") != "de_schedule_c":
+            raise refuse(FORM, "Schedule C", f"{FORM} Schedule C: give the result of compute_de_schedule_c.",
+                         "Calculate Schedule C first.")
+        line6 = _line("6", schedule_c["9"])
+    else:
+        line6 = _line("6", income_nonresident_beneficiaries)
     l = {
         "1": _line("1", federal_taxable_income, signed=True),
         "2": _line("2", esbt_income),
         "3": _line("3", esbt_net_modification, signed=True),
         "5": _line("5", fiduciary_modifications, signed=True),
-        "6": _line("6", income_nonresident_beneficiaries),
+        "6": line6,
         "9": _line("9", lump_sum_tax),
         "11": _line("11", nonrefundable_credits),
         "13": _line("13", estimated_payments),
@@ -155,3 +178,58 @@ def compute_fid_tax(*, federal_taxable_income, residency="resident", esbt_income
     l["19b"] = l["19a"] - carry
     return {key: l[key] for key in ("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14",
                                     "15", "16", "17", "18", "19a", "19b", "19c")}
+
+
+def _days(label, value):
+    if isinstance(value, bool):
+        raise refuse(FORM, label, f"{FORM} {label}: enter whole days from 0 to 365.",
+                     f"Type the days for {label} as a whole number from 0 to 365.")
+    if isinstance(value, str) and value.strip().isdigit():
+        value = int(value.strip())
+    if type(value) is not int or not 0 <= value <= 365:
+        raise refuse(FORM, label, f"{FORM} {label}: enter whole days from 0 to 365.",
+                     f"Type the days for {label} as a whole number from 0 to 365.")
+    return value
+
+
+def compute_de_schedule_c(beneficiaries=None, *, reviewed=False):
+    """FID-TAX Schedule C (page 2): deductions for income accumulated for non-resident beneficiaries.
+
+    beneficiaries: up to three dicts, one per column:
+      dni_share (line 2, amount from Schedule B column A), delaware_source (line 3, information only),
+      modification (line 4, share of modifications from Schedule B column B; signed),
+      days_outside (line 6, days resided outside Delaware).
+    Line 5 = line 2 plus or minus line 4. Line 7 = days outside / 365 as a percentage to four decimals
+    (183 / 365 -> 50.1370). Line 8 = line 5 x line 7 / 100. Line 9 = total of line 8 (FID-TAX line 6).
+    """
+    require_state_package("DE")
+    if not reviewed:
+        raise refuse(FORM, "n/a", f"{FORM}: mark the input reviewed before calculating.",
+                     "Review the federal Form 1041 figures and tick Reviewed.")
+    beneficiaries = [] if beneficiaries is None else beneficiaries
+    if not isinstance(beneficiaries, list):
+        raise refuse(FORM, "Schedule C", f"{FORM} Schedule C: give a list of beneficiaries.",
+                     "Enter one row per beneficiary with dni_share, delaware_source, modification and days_outside.")
+    if len(beneficiaries) > 3:
+        raise refuse(FORM, "Schedule C", f"{FORM} Schedule C has three beneficiary columns.",
+                     "Use at most three columns; attach a worksheet for more beneficiaries.")
+    keys = {"dni_share", "delaware_source", "modification", "days_outside"}
+    rows, total = [], ZERO
+    for index, item in enumerate(beneficiaries, start=1):
+        if not isinstance(item, dict) or set(item) != keys:
+            raise refuse(FORM, "Schedule C", f"{FORM} Schedule C column {index}: give dni_share, delaware_source, modification and days_outside.",
+                         "Complete all four entries for that beneficiary column.")
+        share2 = _line("2", item["dni_share"])
+        share3 = _line("3", item["delaware_source"])
+        mod = _line("4", item["modification"], signed=True)
+        line5 = share2 + mod
+        if line5 < 0:
+            raise refuse(FORM, "5", f"{FORM} Schedule C column {index} line 5 cannot be negative; line 4 is larger than line 2.",
+                         "Check the beneficiary's DNI share and modification share.")
+        days = _days(f"Schedule C column {index} line 6 days outside Delaware", item["days_outside"])
+        pct = (Decimal(days) / Decimal(365) * 100).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
+        deduction = whole(line5 * pct / 100)
+        rows.append({"dni_share": share2, "delaware_source": share3, "modification": mod, "line_5": line5,
+                     "days_outside": days, "percent": pct, "deduction": deduction})
+        total += deduction
+    return {"kind": "de_schedule_c", "rows": rows, "9": total}

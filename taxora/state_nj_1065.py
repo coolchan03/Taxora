@@ -180,8 +180,9 @@ def _partner(p, row, index):
 
 def _njk1_lines(p, code, profit_share, loss_share, line22a, line22b, net_guaranteed, k401, pension,
                 liquid_total, liquid_nj, factor, exempt, hez, workshop, ptet):
-    share = profit_share if line22a >= 0 else loss_share
-    l1a, l1b = whole(line22a * share / 100), whole(line22b * share / 100)
+    share_a = profit_share if line22a >= 0 else loss_share
+    share_b = profit_share if line22b >= 0 else loss_share
+    l1a, l1b = whole(line22a * share_a / 100), whole(line22b * share_b / 100)
     l2a = net_guaranteed
     l2b = whole(l2a * factor)
     l3a, l3b = k401, whole(k401 * factor)
@@ -213,7 +214,7 @@ def compute_nj_1065(*, income=None, additions=None, subtractions=None, nonoperat
     s["14"] = s["12"] + s["13d"]
     t = Sheet(_P)
     t.typed(subtractions, "15b 15c 15d 15e 15f", label="subtraction line")
-    t["15a"] = s["4"]
+    t["15a"] = s.get("4", ZERO)
     t.total("15g", "15a 15b 15c 15d 15e 15f")
     s.update(t)
     s["16"] = s["14"] - s["15g"]
@@ -241,13 +242,13 @@ def compute_nj_1065(*, income=None, additions=None, subtractions=None, nonoperat
     if investment_club_exempt and any(r["code"][0] not in PERSONAL for r in seen):
         raise refuse("State NJ 1065", "Partners Directory", f"{_P}: an exempt investment club has individual owners only.", "Remove the exemption box or correct the partner codes.")
     gross_guaranteed = sum((r["guaranteed_payments"] for r in seen), ZERO)
-    if gross_guaranteed != s["4"]:
-        raise refuse("State NJ 1065", "line 4", f"{_P} line 4 guaranteed payments ({s['4']}) must equal the partners' guaranteed payments total ({gross_guaranteed}).",
+    if gross_guaranteed != s.get("4", ZERO):
+        raise refuse("State NJ 1065", "line 4", f"{_P} line 4 guaranteed payments ({s.get('4', ZERO)}) must equal the partners' guaranteed payments total ({gross_guaranteed}).",
                      "Make the partner guaranteed payments add to line 4.")
     pension_total = sum((r["pension"] for r in seen), ZERO)
     if any(r["pension"] > r["guaranteed_payments"] for r in seen):
         raise refuse("State NJ 1065", "line 23b", f"{_P}: a partner's pension cannot be more than that partner's guaranteed payments.", "Check the partner rows.")
-    s["23a"], s["23b"] = s["4"], pension_total
+    s["23a"], s["23b"] = s.get("4", ZERO), pension_total
     s["23c"] = s["23a"] - s["23b"]
     s["23cb"] = whole(s["23c"] * factor)
     s["24a"] = sum((r["liquidation_gain_total"] for r in seen), ZERO)
@@ -255,6 +256,11 @@ def compute_nj_1065(*, income=None, additions=None, subtractions=None, nonoperat
     if any(r["ptet_share"] for r in seen) and not ptet_allocated_to_partners:
         raise refuse("State NJ 1065", "column K", f"{_P}: column K is completed only when Schedule A Part II line 3 allocates the PTET credit to the partners.",
                      "Check the allocation box or clear the PTET shares.")
+    if ptet_allocated_to_partners or any(r["ptet_share"] for r in seen):
+        allowed_k = {"RI", "NR", "PI", "RT", "NT", "RE", "NE"}
+        if any(r["code"][0] not in allowed_k for r in seen):
+            raise refuse("State NJ 1065", "column K", f"{_P}: column K is allowed only when every partner is an individual, trust or estate (codes RI, NR, PI, RT, NT, RE, NE).",
+                         "Remove the corporate partner or clear the PTET allocation and shares.")
     directory = []
     tax_i = tax_j = ZERO
     for r in seen:

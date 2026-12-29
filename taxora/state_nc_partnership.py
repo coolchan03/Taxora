@@ -243,7 +243,12 @@ def _partner(i, raw, factor, taxed_partnership):
 def compute_d403(*, part_6=None, income="0", guaranteed_payments="0", additions="0", deductions="0",
                  receipts=None, special_percent="0", nonapportionable=None, partners=None,
                  taxed_partnership=False, publicly_traded=False, payments=None, amended=False, reviewed=False):
-    """North Carolina 2025 Form D-403 Part 1 lines 1-27 with Parts 2, 3, 4 and 6."""
+    """North Carolina 2025 Form D-403 Part 1 lines 1-27 with Parts 2, 3, 4 and 6.
+
+    Part E line 25 is figured as 4.25% of max(line 17, 0) for each partner: a partner loss produces no
+    negative tax due, so the Partners' Total column does not net losses. D-403A does not state the loss
+    treatment; confirm with NC DOR guidance if a partner has a loss.
+    """
     require_state_package("NC")
     reviewed_only("North Carolina", "Form D-403", reviewed)
     _flag(taxed_partnership, "Taxed Partnership election")

@@ -114,6 +114,12 @@
       "url": "https://revenuefiles.delaware.gov/2025/PITForms_Instructions/Instructions/FID-TAX_2025-01_Instructions.pdf",
       "bytes": 409311,
       "sha256": "b3bb45f6f901566ca584d816c55d211286984521ebd0f794564d78f777b715a0"
+    },
+    {
+      "file": "FID-BEN_2025.pdf",
+      "url": "https://revenuefiles.delaware.gov/2025/PITForms_Instructions/FID-BEN_2025-01_PaperInteractiveIPM.pdf",
+      "bytes": 1342874,
+      "sha256": "bda4fcfb0eecb75522345e4a5de8518f465575fad4c1b11abc9f6545a01b14ba"
     }
   ]
 }

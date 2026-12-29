@@ -154,6 +154,17 @@ class NycBusinessCalculations(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Credits exceed the tax"):
                 compute_nyc_204(business_income="300000", active_partners=1, credit_child_care="12000", reviewed=True)
 
+    def test_2s_loss_refused_and_unused_exemption_is_not_a_loss(self):
+        # 2025 NYC-2S instructions p. 9: a loss on Schedule B line 11 must use Form NYC-2.
+        with ON:
+            with self.assertRaisesRegex(ValueError, "must file Form NYC-2"):
+                compute_nyc_2s(federal_taxable_income="-5000", gross_receipts="1000", reviewed=True)
+            # Zero income with only the unused exemption/allowance is not a current-year loss.
+            self.assertNotIn("nol_loss", compute_nyc_202s(net_profit="0", gross_receipts="0", reviewed=True))
+            self.assertNotIn("nol_loss", compute_nyc_204(business_income="0", reviewed=True))
+            loss = compute_nyc_204(business_income="-8000", reviewed=True)
+            self.assertEqual(loss["nol_loss"], Decimal("8000.00"))
+
     def test_2s_rates_and_minimum(self):
         # 100,000 business income: 6.500% small corporation rate -> 6,500; receipts 200,000 -> FDM 75; capital 0.
         r = compute_nyc_2s(federal_taxable_income="100000", gross_receipts="200000", reviewed=True)
