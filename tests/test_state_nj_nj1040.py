@@ -50,7 +50,10 @@ class NjTests(unittest.TestCase):
         self.assertEqual((r["58"], r["64"], r["65"]), (D(400), D(240), D(800)))
 
     def test_threshold_and_pension(self):
-        self.assertEqual(self.run_(wages="10000")["43"], D(0))
+        # The $10,000/$20,000 threshold decides whether a return must be filed; it does not zero the tax.
+        # Single 9,000: line 42 8,000 -> table row 8,000-8,050 -> 112; 10,000: line 42 9,000 -> 126.
+        self.assertEqual(self.run_(wages="9000")["43"], D(112))
+        self.assertEqual(self.run_(wages="10000")["43"], D(126))
         f = lambda st, inc: pension_exclusion(filing_status=st, total_income=inc, pension_income="80000")
         self.assertEqual((f("single", "100000"), f("mfj", "125000"), f("mfs", "150000"), f("hoh", "150001")),
                          (D(75000), D(40000), D(10000), D(0)))

@@ -6,8 +6,8 @@ Sources (pinned in data/nj-2025-sources-sha256.json): 1040.pdf (2025 NJ-1040) an
   pension table (age 62+/disabled, line 27 up to $150,000); 29 = 27 - 28c; 31 = medical over 2% of line 29 plus MSA
   and self-employed health (Worksheet F); 39 = 29 - 38, not below zero; 41/56 = Worksheet H (deduction up to
   $15,000, $7,500 MFS, when it saves $50, $25 MFS, else a $50/$25 credit); 43 = tax table under $100,000 (middle of
-  each $50 row) and rate schedules page 63 from $100,000; no tax when line 29 is at or below $10,000 (single, MFS)
-  or $20,000; 58 = 40% of federal EIC, or $260 under the age exception; 64 = Worksheet J; 65 = child tax credit for
+  each $50 row) and rate schedules page 63 from $100,000; the $10,000 (single, MFS) / $20,000 filing threshold
+  decides whether a return must be filed and does not zero the tax; 58 = 40% of federal EIC, or $260 under the age exception; 64 = Worksheet J; 65 = child tax credit for
   children 5 and under; 28b = Worksheet D or E; 44 = Schedule NJ-COJ and Worksheet I. Whole dollars, 50 cents up.
 Part-year residents: months_nj_resident prorates lines 28a and 28b (income up to $100,000), 30, 56, 58, 64 and 65;
   eligibility uses income and taxable income for the whole year. Amounts entered must be for the resident months.
@@ -197,8 +197,7 @@ def compute_nj1040(*, filing_status, wages="0", interest="0", dividends="0", bus
     if typed_credit and (l["40a"] or other_jurisdictions):
         raise refuse('State NJ Nj1040', '44', f"{_P} enter the other jurisdictions (Schedule NJ-COJ) instead of a line 44 total.", f"{_P} enter the other jurisdictions (Schedule NJ-COJ) instead of a line 44 total.")
     l["41"] = l["56"] = ZERO
-    tax = lambda amount: ZERO if under else tax_on_taxable_income(filing_status=filing_status,
-                                                                  taxable_income=str(amount))
+    tax = lambda amount: tax_on_taxable_income(filing_status=filing_status, taxable_income=str(amount))
     deduction = min(l["40a"], Decimal(7500 if mfs else 15000)) if property_tax_eligible else ZERO
     credit = prorate(Decimal(25 if mfs else 50))
     with_deduction, without = tax(max(ZERO, l["39"] - deduction)), tax(l["39"])

@@ -50,6 +50,20 @@ class GaForm500Tests(unittest.TestCase):
         self.assertEqual(r["line22"], D("10"))
         self.assertEqual(r["line23"], D("301"))
 
+    def test_low_income_credit_caps_at_line16_and_defaults_mfj_exemptions(self):
+        # MFJ AGI 18,000: standard deduction 24,000 -> line 16 = 0; default exemptions = 2 (self + spouse);
+        # Low Income Credit worksheet gives 2 x $5 = $10; line 22 is capped at line 16 = 0; line 23 = 0.
+        r = run(status="mfj", federal_agi="18000", reviewed=True)
+        self.assertEqual((r["line17a"], r["line17b"], r["line17c"], r["line22"], r["line23"]),
+                         (D("2"), D("5"), D("10"), D("0"), D("0")))
+        # An explicit count (self + spouse + one natural/adopted child) is used as given.
+        r2 = run(status="mfj", federal_agi="18000", low_income_exemptions=3, reviewed=True)
+        self.assertEqual((r2["line17a"], r2["line17c"]), (D("3"), D("15")))
+        # Other credits above tax are capped at line 16 instead of refused.
+        r3 = run(status="single", federal_agi="18000", schedule1_net_adjustment="0", qualified_dependents=0,
+                 unborn_dependents=0, other_state_credit="999999", reviewed=True)
+        self.assertEqual((r3["line16"], r3["line22"], r3["line23"]), (D("311"), D("311"), D("0")))
+
     def test_nol_eighty_percent_limit(self):
         r = run(status="single", federal_agi="112000", schedule1_net_adjustment="0", qualified_dependents=0, unborn_dependents=0,
                 nol_before_2018="10000", nol_2018_and_later="100000", withholding_w2_1099="0", credited_to_next_year="0")
@@ -62,7 +76,7 @@ class GaForm500Tests(unittest.TestCase):
         cases = (dict(part_year_or_nonresident=True), dict(status="x"), dict(federal_agi="abc"),
                  dict(itemized_deductions_12a="100", itemized_adjustment_12b="200"),
                  dict(status="mfs", spouse_itemizes=True), dict(eligible_itemizer_credit="10"),
-                 dict(other_state_credit="999999"), dict(credited_to_next_year="99999"),
+                 dict(credited_to_next_year="99999"),
                  dict(qualified_dependents=-1), dict(reviewed=False))
         for kw in cases:
             with self.assertRaises(ValueError, msg=str(kw)):

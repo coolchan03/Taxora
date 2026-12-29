@@ -119,9 +119,6 @@ def _code(p, raw):
     base = text[:-1] if general else text
     if base not in CODES:
         raise refuse("State NJ 1065", "Partners Directory", f"{p} partner code {raw!r} is not a 2025 code.", "Use a code from the 2025 instructions, with G when the partner is a general partner.")
-    if base == "PI":
-        raise refuse("State NJ 1065", "Partners Directory", f"{p} part-year resident code PI is refused: use RI or NR for the partner's status at year end.",
-                     "Enter RI if the partner is a resident at year end, otherwise NR.")
     return base, general
 
 

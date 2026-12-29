@@ -423,8 +423,8 @@ def compute_nyc_202(*, business_income, gross_receipts, investment_income="0", n
            "20f": parts["20f"], "20g": parts["20g"], "21": l21, "22": l22, "23": l23, "24": l24,
            "25a": l25a, "25b": l25b, "25c": l25c, "26": l26, "27": l27, "28a": l28a, "28b": l28b, "29": l29,
            "30": l30, "31": l31}
-    if l14 < 0:
-        out["nol_loss"] = -l14
+    if l10 < 0:
+        out["nol_loss"] = -l10  # current-year loss before any prior-year NOL deduction or allowance
     return out
 
 
@@ -498,8 +498,8 @@ def compute_nyc_204(*, business_income, other_partnership_allocated="0", nyc_rea
            "22g": parts["22g"], "23": l23, "24": l24, "25": l25, "26": l26, "27a": l27a, "27b": l27b,
            "27c": l27c, "28": l28, "29": l29, "30a": l30a, "30b": l30b, "31": l31, "32": l32, "33": l33,
            "34": l34}
-    if l14 < 0:
-        out["nol_loss"] = -l14
+    if l10 < 0:
+        out["nol_loss"] = -l10  # current-year loss before any prior-year NOL deduction or allowance
     return out
 
 

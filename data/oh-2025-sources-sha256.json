@@ -1,5 +1,5 @@
 {
-  "note": "Ohio Department of Taxation 2025 sources (dam.assets.ohio.gov) fetched 2026-12-22.",
+  "note": "Ohio Department of Taxation 2025 sources (dam.assets.ohio.gov) fetched 2026-12-22. Added 2026-12-29: CAT eForms CAT 12 guide, CAT 1 instructions (2025 $6M threshold), ODOT 2025 annual report (CAT rate/dates), and CCA 2025 Net Profit Instruction Booklet.",
   "files": [
     {
       "file": "it1040-booklet.pdf",
@@ -228,6 +228,30 @@
       "url": "https://dam.assets.ohio.gov/image/upload/v1762982566/tax.ohio.gov/forms/ohio_individual/individual/2025/itsd2210-fi.pdf",
       "bytes": 246099,
       "sha256": "58e7940049cf248709d4829a44ae79117426cac19c3c495e07f0d6accc3f9fde"
+    },
+    {
+      "file": "cat-eforms-return-guide.pdf",
+      "url": "https://dam.assets.ohio.gov/image/upload/tax.ohio.gov/online_services/eformsfilecatreturn.pdf",
+      "bytes": 318498,
+      "sha256": "4ea46da9dc7b57db38437252391f79e1e6f2dbb01768b9f6523caaadcb740389"
+    },
+    {
+      "file": "cat1-instructions.pdf",
+      "url": "https://dam.assets.ohio.gov/image/upload/tax.ohio.gov/forms/cat/generic/cat_cat1_ins.pdf",
+      "bytes": 216163,
+      "sha256": "61466e5e6c66ec60150c8bbd36754e071334c7e633061d0ac3bc18e2983f8350"
+    },
+    {
+      "file": "2025annualreport.pdf",
+      "url": "https://dam.assets.ohio.gov/image/upload/v1768508046/tax.ohio.gov/communications/publications/annual_reports/2025annualreport.pdf",
+      "bytes": 2385726,
+      "sha256": "8882a59b6ef3e8186512f1f179e7ab91f47852db30600ac9ad1e70eba7d6b0e7"
+    },
+    {
+      "file": "cca-2025-np-instructions.pdf",
+      "url": "https://www.ccaohio.gov/sites/default/files/2025-12/2025%20Net%20Profit%20Instruction%20Booklet%20.pdf",
+      "bytes": 851149,
+      "sha256": "cfe2e4a6698ea14eade9a42813bbbd3e60f4bb1958f52ce0c5550a31428c8df6"
     }
   ]
 }

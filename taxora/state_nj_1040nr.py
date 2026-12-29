@@ -106,10 +106,8 @@ def compute_1040nr(*, filing_status, income_everywhere, income_new_jersey, month
     l["32"], l["33-37c"] = n("32", alimony_paid), detail(
         _P, "33-37c", other_deductions, ("33", "34", "35", "36", "37a", "37b", "37c"), l)
     l["38"] = l["30"] + l["31"] + l["32"] + l["33-37c"]
-    threshold = 10000 if filing_status in ("single", "mfs") else 20000
-    under = (l["29A"] if months == 12 else year) <= threshold
-    l["39"] = ZERO if under else max(ZERO, l["29A"] - l["38"])
-    l["40"] = ZERO if under else tax_on_taxable_income(filing_status=filing_status, taxable_income=str(l["39"]))
+    l["39"] = max(ZERO, l["29A"] - l["38"])
+    l["40"] = tax_on_taxable_income(filing_status=filing_status, taxable_income=str(l["39"]))
     l["41"] = ((l["29B"] / l["29A"]).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP) if l["29A"]
                else Decimal("0.0000"))
     l["41-percent"] = f"{l['41'] * 100:.2f}"

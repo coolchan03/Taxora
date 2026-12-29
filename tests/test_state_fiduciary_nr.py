@@ -199,7 +199,7 @@ class NewMexicoFidBTests(unittest.TestCase):
                           "4a": 3, "5": D("20.0000")})
         # Single sales factor election: line 4 = 15.0000, count 1, average 15.0000.
         one = compute_fid_b_schedule2(sales_everywhere="200000", sales_new_mexico="30000",
-                                      factors=("sales",), reviewed=True)
+                                      factors=("sales",), election=True, reviewed=True)
         self.assertEqual((one["4"], one["4a"], one["5"]), (D("15.0000"), 1, D("15.0000")))
         # 30,001 / 100,000 = 30.0010%.
         edge = compute_fid_b_schedule2(property_everywhere="100000", property_new_mexico="30001", reviewed=True)
@@ -240,6 +240,11 @@ class NewMexicoFidBTests(unittest.TestCase):
         s1c = compute_fid_b_schedule1({"4": {"gross": "10000", "nm": "5000"},
                                        "6": {"gross": "0", "expenses": "40000", "nm": "-40000"}}, reviewed=True)
         self.assertEqual((s1c["15_3"], s1c["15_4"], s1c["16"]), (-30000, -35000, D("100.0000")))
+        # Loss allocated out of NM: income 40,000 / 40,000, loss -20,000 / 0; 15: 20,000 / 40,000 = 200%,
+        # capped at 100% because part of the loss was allocated outside NM.
+        s1e = compute_fid_b_schedule1({"4": {"gross": "40000", "nm": "40000"},
+                                       "6": {"gross": "0", "expenses": "20000", "nm": "0"}}, reviewed=True)
+        self.assertEqual((s1e["15_3"], s1e["15_4"], s1e["16"]), (20000, 40000, D("100.0000")))
         # Lump sum: line 13 20,000 / 10,000 plus line 14 30,000 / 30,000 = 50,000 / 40,000 -> 80.0000%.
         s1d = compute_fid_b_schedule1({"4": {"gross": "20000", "nm": "10000"}},
                                       lump_sum={"gross": "30000", "taxable": "30000", "nm": "30000"}, reviewed=True)
@@ -247,7 +252,7 @@ class NewMexicoFidBTests(unittest.TestCase):
         # compute_fid_b with schedule2_inputs: line 6 50,000 x 15% = 7,500; 50,000 / 50,000 = 15.0000%.
         b = compute_fid_b(income_rows={"6": {"gross": "80000", "expenses": "30000"}},
                           schedule2_inputs={"sales_everywhere": "200000", "sales_new_mexico": "30000",
-                                            "factors": ("sales",)}, domiciled=True, reviewed=True)
+                                            "factors": ("sales",), "election": True}, domiciled=True, reviewed=True)
         self.assertEqual((b["percentage"], b["schedule_2"]["5"], b["schedule_1"]["8_4"]),
                          (D("15.0000"), D("15.0000"), 7500))
 
@@ -258,6 +263,9 @@ class NewMexicoFidBTests(unittest.TestCase):
             ("cannot exceed everywhere", lambda: compute_fid_b_schedule2(sales_everywhere="10", sales_new_mexico="11", reviewed=True)),
             ("non-empty subset", lambda: compute_fid_b_schedule2(factors=("other",), reviewed=True)),
             ("greater than zero", lambda: compute_fid_b_schedule2(sales_everywhere="0", factors=("sales",), reviewed=True)),
+            ("election=True", lambda: compute_fid_b_schedule2(property_everywhere="100000", property_new_mexico="1000",
+                                                                sales_everywhere="200000", sales_new_mexico="30000",
+                                                                factors=("sales",), reviewed=True)),
             ("positive everywhere", lambda: compute_fid_b_schedule2(reviewed=True)),
             ("reviewed", lambda: compute_fid_b_schedule1(reviewed=False)),
             ("cannot be negative or exceed", lambda: compute_fid_b_schedule1({"4": {"gross": "100", "nm": "101"}}, reviewed=True)),

@@ -31,7 +31,8 @@ class Nj1040nrTests(unittest.TestCase):
         self.assertEqual(r["42"], (tax * D("0.25")).quantize(D(1), "ROUND_HALF_UP"))
         self.assertEqual(r["64"], D(1000) - r["42"])
         self.assertEqual(self.run_(months_nonresident=6, dependents=1, whole_year_income="90000")["30"], D(1250))
-        self.assertEqual(self.run_(income_everywhere={"15": "10000"})["40"], D(0))
+        # 10,000 - 1,000 exemption = 9,000 -> tax table 126; the filing threshold does not zero the tax.
+        self.assertEqual(self.run_(income_everywhere={"15": "10000"})["40"], D(126))
 
     def test_lines_and_wage_allocation(self):
         r = self.run_(credits={"43": "10", "45": "20"}, other_payments={"52": "3000"}, donations={"61a": "5"},

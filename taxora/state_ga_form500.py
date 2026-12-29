@@ -184,7 +184,7 @@ def form500(*, status, federal_agi, schedule1_net_adjustment="0", schedule1_inpu
     l15c = l15a - l15b
     l16 = (l15c * RATE).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
     out.update({"line15b": l15b, "line15c": l15c, "line16": l16})
-    ex = low_income_exemptions if low_income_exemptions is not None else 1
+    ex = low_income_exemptions if low_income_exemptions is not None else (2 if status in ("mfj", "qss") else 1)
     lic = low_income_credit(l8, ex, age_65_count, claimed_as_dependent, inmate)
     if part_year_or_nonresident:
         if resident_at_year_end is False:
@@ -228,9 +228,7 @@ def form500(*, status, federal_agi, schedule1_net_adjustment="0", schedule1_inpu
                              "183 days or longer, or lived in Georgia on the last day of the tax year, may claim "
                              "this credit. Pass georgia_resident_183_days_or_last_day=True if that applies.")
     l20, l21 = _a("line 20", ind_cr_credits), _a("line 21", schedule2_credits)
-    l22 = lic["line17c"] + l18 + l19 + l20 + l21
-    if l22 > l16:
-        raise refuse('State GA Form500', '22', "Georgia Form 500 total credits (line 22) cannot exceed line 16.", "Georgia Form 500 total credits (line 22) cannot exceed line 16.")
+    l22 = min(lic["line17c"] + l18 + l19 + l20 + l21, l16)  # line 22 cannot exceed line 16 (cap, not a refusal)
     l23 = l16 - l22
     l24, l25 = _a("line 24", withholding_w2_1099), _a("line 25", withholding_g2)
     l26, l27 = _a("line 26", estimated_payments), _a("line 27", refundable_credits)

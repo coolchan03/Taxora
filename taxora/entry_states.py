@@ -64,7 +64,7 @@ _ROWS = (
 UNVERIFIED = frozenset({"MI"})
 UNVERIFIED_FORMS = (entry_state_rows_a.UNVERIFIED | entry_state_rows_b.UNVERIFIED | entry_state_rows_c.UNVERIFIED
                     | frozenset(_EXTRA_UNVERIFIED))  # form keys
-UNVERIFIED_LABEL = ("UNVERIFIED: built from third-party copies of the form because the official site refused access. "
+UNVERIFIED_LABEL = ("UNVERIFIED: built without a pinned official copy of the form (official access refused or form not pinned). "
                     "Check every figure against the official form and instructions.")
 # Numeric filing statuses the module checks without naming them in STATUSES.
 NUMERIC_STATUSES = {"VA": (1, 2, 3), "WV": (1, 2, 3, 4, 5)}

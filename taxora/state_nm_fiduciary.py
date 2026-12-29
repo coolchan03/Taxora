@@ -286,13 +286,14 @@ def _percent4(num, den):
 
 def compute_fid_b_schedule2(*, property_everywhere="0", property_new_mexico="0", payroll_everywhere="0",
                             payroll_new_mexico="0", sales_everywhere="0", sales_new_mexico="0",
-                            factors=None, reviewed=False):
+                            factors=None, election=False, reviewed=False):
     """2025 FID-B Schedule 2: business income apportionment (property, payroll and sales factors).
 
     Each factor percentage = inside New Mexico / everywhere x 100, rounded to four decimals. By default the
-    factors with a positive everywhere amount are included; give factors=('sales',) for a single-factor
-    election or another allowed subset. Line 4 = total of the included factor percentages; line 4a = count
-    of factors; line 5 = line 4 / line 4a (four decimals).
+    factors with a positive everywhere amount are included. Dropping a factor that has a positive everywhere
+    amount requires election=True (the caller confirms the single-factor election or insignificant-factor
+    basis under the 2025 instructions); otherwise the function refuses. Line 4 = total of the included factor
+    percentages; line 4a = count of factors; line 5 = line 4 / line 4a (four decimals).
     """
     require_state_package("NM")
     if not reviewed:
@@ -324,7 +325,12 @@ def compute_fid_b_schedule2(*, property_everywhere="0", property_new_mexico="0",
         if parsed[name][0] <= 0:
             raise refuse("FID-B Schedule 2", name, f"FID-B Schedule 2 {name}: the everywhere amount must be greater than zero for an included factor.",
                          "Enter the everywhere amount or leave that factor out.")
-    out = {"kind": "fid_b_schedule2", "included": included, "factors": {}}
+    if not election:
+        for name in names:
+            if name not in included and parsed[name][0] > 0:
+                raise refuse("FID-B Schedule 2", name, f"FID-B Schedule 2 {name}: dropping this factor with a positive everywhere amount needs a single-factor election or insignificant-factor basis under the 2025 instructions; pass election=True only when that basis applies.",
+                             "Include every factor with a positive everywhere amount, or pass election=True with the documented basis.")
+    out = {"kind": "fid_b_schedule2", "included": included, "election": bool(election), "factors": {}}
     for index, name in enumerate(names, start=1):
         ev, nm, pct = parsed[name]
         out["factors"][name] = {"everywhere": ev, "new_mexico": nm, "percent": pct}
@@ -459,8 +465,8 @@ def compute_fid_b_schedule1(income_rows=None, *, deductions=None, lump_sum=None,
         pct16 = _percent4(l15["4"], l15["3"])
         if pct16 < 0:
             pct16 = Decimal("0.0000")
-        elif pct16 > 100 and any_nm_negative:
-            pct16 = Decimal("100.0000")
+        elif pct16 > 100:
+            pct16 = Decimal("100.0000")  # cap when a loss was allocated outside New Mexico
     out = {"kind": "fid_b_schedule1", "rows": rows, "domiciled": domiciled, "deductions": ded_rows,
            "line_14": l14, "8a": pct8a, "16": pct16}
     out.update({f"8_{k}": v for k, v in l8.items()})

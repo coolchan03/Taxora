@@ -102,7 +102,6 @@ class NewJersey1065Tests(unittest.TestCase):
     def test_refusals(self):
         bad = [dict(reviewed=False), dict(partners=[]), dict(allocation_factor="0.5"),
                dict(partners=[{"code": "XX", "profit_share": "50", "guaranteed_payments": "15000"}] + PARTNERS[1:]),
-               dict(partners=[{"code": "PI", "profit_share": "50", "guaranteed_payments": "15000"}] + PARTNERS[1:]),
                dict(partners=[{"code": "RI", "profit_share": "50", "guaranteed_payments": "14000"}] + PARTNERS[1:]),
                dict(receipts={"1": "400000", "7": "300000"}),
                dict(receipts={"1": "0", "7": "0"}),
@@ -142,7 +141,12 @@ class NewJersey1065Tests(unittest.TestCase):
         mixed = p1065.compute_njk1(code="NR", profit_share="60", loss_share="40", partnership_income_total="1000",
                                    partnership_income_nj="-1000", allocation_factor="1", reviewed=True)
         self.assertEqual((mixed["1a"], mixed["1b"]), (D(600), D(-400)))
-        for kw in (dict(reviewed=False), dict(code="XX"), dict(code="PI"), dict(allocation_factor="1.5"),
+        # PI is a valid 2025 partner code (part-year resident individual) and is allowed in Column K.
+        pi = p1065.compute_njk1(code="PI", profit_share="40", allocation_factor="0.6", reviewed=True)
+        self.assertEqual(pi["code"], "PI")
+        r = p1065.compute_nj_1065(**{**BASE_1065, "partners": [{"code": "PI", "profit_share": "50", "guaranteed_payments": "15000"}] + PARTNERS[1:]})
+        self.assertEqual(r["partners"][0]["h"], 0)
+        for kw in (dict(reviewed=False), dict(code="XX"), dict(allocation_factor="1.5"),
                    dict(net_guaranteed_payments="-1"), dict(profit_share="101")):
             with self.subTest(kw=kw), self.assertRaises(ValueError):
                 p1065.compute_njk1(**{"code": "NR", "profit_share": "40", "allocation_factor": "0.6", "reviewed": True, **kw})

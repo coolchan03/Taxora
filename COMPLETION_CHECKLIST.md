@@ -290,3 +290,9 @@ Updated by the loop after each verified change.
 - 11.3/11.8 PARTIAL  Philadelphia 2025 NPT (`compute_phila_npt`) and BIRT (`compute_phila_birt`, Schedules A/B/C-1/D/E/SC) built with entry screens, maps PA-PHINPT and PA-BIRT (page 1 only) and 15 tests; official 2025 general instructions PDF pinned.
 - Open: BIRT quarterly installment election, BIRT-EZ/HJ, Schedule LCF, NPT Extension worksheet, NPT/BIRT penalty and interest entered only; KY 720/720U/PTE, OH CAT/RITA, IL-1041/MN M2, reviews 4d/4e still open.
 - Checks: PA tests + print/entry/activation/coverage/map-key 126 passed, 2 skipped, 1694 subtests; `state_review_sheet.py --check`, `scripts/audit_refusals.py --check` (8,330 sites) and `scripts/release_check.py` pass.
+
+## 35. 2026-12-29 state and local pass 4g (KY business, OH CAT/RITA/CCA, IL-1041/MN M2, reviews 4d/4e and fixes)
+- 11.3/11.8 PARTIAL  KY 720/PTE/720U, OH RITA Schedule P/Worksheet R, OH CAT 2025 workpaper, CCA loss worksheet, IL-1041 and MN M2 built with screens, maps (except CAT, electronic-only), pins and tests.
+- 11.x PARTIAL  Second AI reviews `docs/state_review_4d.md` and `docs/state_review_4e.md`; fixes applied for NJ-1040/NJ-1040NR filing threshold, GA Form 500 Low Income Credit defaults and line 22 cap, NM FID-B cap and election gate, NJ-1065 code PI, NYC-202/204 `nol_loss`, and unverified label wording. Not a preparer sign-off.
+- Open: see KNOWN_ISSUES.md pass 4g (KY unitary/member/composite items, OH schedule wiring, IL/MN fiduciary schedules, 4d low items, CA/MA legacy review unavailable); many states still lack a second review beyond the sampled 4a-4e scope; no human preparer sign-off.
+- Checks: full state suite + entry/print/activation/coverage/map-key 1889 passed, 3 skipped, 3824 subtests; `state_review_sheet.py --check`, `scripts/audit_refusals.py --check` (8,418 sites) and `scripts/release_check.py` pass.

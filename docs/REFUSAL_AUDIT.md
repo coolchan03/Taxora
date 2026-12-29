@@ -23,12 +23,12 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names a form only | 685 | 0 | -685 |
 | - names no location | 1,235 | 7 | -1228 |
 | - message not readable (dynamic) | 10 | 1 | -9 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 7,243 | +7104 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 7,331 | +7192 |
 | Other custom `*Error` classes | 2,247 | 1,079 | -1168 |
 | Plain messages with a fix hint | 465 | 56 | -409 |
-| All refusal sites | 4,850 | 8,330 | +3480 |
+| All refusal sites | 4,850 | 8,418 | +3568 |
 
-Modules scanned: **780**. Modules with at least one refusal: **726**. Modules with plain refusals and no structured diagnostic yet: **1**. Modules that import `diagnostics`: **560**.
+Modules scanned: **791**. Modules with at least one refusal: **734**. Modules with plain refusals and no structured diagnostic yet: **1**. Modules that import `diagnostics`: **568**.
 
 ## Top modules by refusal sites (top 40)
 
@@ -39,8 +39,8 @@ Modules scanned: **780**. Modules with at least one refusal: **726**. Modules wi
 | `hoa_passive_8810.py` | 88 | 88 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form4136.py` | 87 | 87 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_return.py` | 70 | 70 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `state_nm_fiduciary.py` | 64 | 64 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `data_import.py` | 63 | 0 | 0 | 0 | 0 | 0 | 63 | 1 |
-| `state_nm_fiduciary.py` | 63 | 63 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `return_store.py` | 60 | 19 | 0 | 0 | 0 | 0 | 41 | 1 |
 | `practice.py` | 59 | 0 | 0 | 0 | 0 | 0 | 59 | 1 |
 | `state_la_credits.py` | 59 | 0 | 0 | 0 | 0 | 0 | 59 | 2 |
@@ -64,8 +64,8 @@ Modules scanned: **780**. Modules with at least one refusal: **726**. Modules wi
 | `state_pa_phila_business.py` | 36 | 36 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `support_calcs.py` | 36 | 36 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form4562_listed_property.py` | 34 | 34 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `state_ga_form500.py` | 34 | 34 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `encrypted_storage.py` | 33 | 1 | 0 | 0 | 0 | 0 | 32 | 0 |
+| `state_ga_form500.py` | 33 | 33 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_schedules.py` | 32 | 32 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `k2_part3_factors.py` | 32 | 32 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_al_business.py` | 32 | 32 | 0 | 0 | 0 | 0 | 0 | 0 |
