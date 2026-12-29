@@ -175,17 +175,22 @@ async function clientsAndEntry(browser) {
 }
 
 async function waitForStoredDraft(page) {
-  await page.waitForFunction(() => new Promise((resolve) => {
-    const request = indexedDB.open("taxora", 3);
-    request.onerror = () => resolve(false);
-    request.onsuccess = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains("draft")) { db.close(); resolve(false); return; }
-      const get = db.transaction("draft", "readonly").objectStore("draft").get("snapshot");
-      get.onsuccess = () => { const stored = Boolean(get.result); db.close(); resolve(stored); };
-      get.onerror = () => { db.close(); resolve(false); };
-    };
-  }), null, { timeout: 30000 });
+  for (let attempt = 0; attempt < 150; attempt += 1) {
+    const stored = await page.evaluate(() => new Promise((resolve) => {
+      const request = indexedDB.open("taxora", 3);
+      request.onerror = () => resolve(false);
+      request.onsuccess = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains("draft")) { db.close(); resolve(false); return; }
+        const get = db.transaction("draft", "readonly").objectStore("draft").get("snapshot");
+        get.onsuccess = () => { const found = Boolean(get.result); db.close(); resolve(found); };
+        get.onerror = () => { db.close(); resolve(false); };
+      };
+    }));
+    if (stored) return;
+    await page.waitForTimeout(200);
+  }
+  throw new Error("The automatic encrypted local draft was not stored.");
 }
 
 async function onePerson(browser) {
@@ -202,12 +207,6 @@ async function onePerson(browser) {
     await page.reload();
     await page.waitForSelector("body[data-ready='1']", { timeout: 180000 });
     await go(page, "start");
-    await page.waitForTimeout(1500);
-    console.log("draft-debug", JSON.stringify(await page.evaluate(async () => ({
-      hash: location.hash, main: document.querySelector("main")?.innerText.slice(0, 400),
-      storage: window.taxora?.storage,
-      draft: await window.taxora.send("draft_get").catch((error) => String(error)),
-    }))));
     await page.waitForSelector("#draft-card");
     await page.click("#resume-draft");
     await page.waitForSelector('[name="1040:p1:1z"]', { timeout: 60000 });
@@ -234,12 +233,6 @@ async function onePerson(browser) {
     assert.equal(await page.locator("#open-return").count(), 0);
     assert.equal(await page.locator('a[href="#clients"]').count(), 0);
     await go(page, "start");
-    await page.waitForTimeout(1500);
-    console.log("draft-debug", JSON.stringify(await page.evaluate(async () => ({
-      hash: location.hash, main: document.querySelector("main")?.innerText.slice(0, 400),
-      storage: window.taxora?.storage,
-      draft: await window.taxora.send("draft_get").catch((error) => String(error)),
-    }))));
     await page.waitForSelector("#draft-card");
     await page.click("#discard-draft");
     await page.waitForSelector("#draft-card", { state: "detached" });
