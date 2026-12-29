@@ -1,0 +1,214 @@
+{
+  "form": "1040s4",
+  "inventory": [
+    {
+      "field": "form1[0].Page1[0].f1_1[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_2[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_3[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_4[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].c1_1[0]",
+      "page": 1,
+      "type": "/Btn"
+    },
+    {
+      "field": "form1[0].Page1[0].c1_1[1]",
+      "page": 1,
+      "type": "/Btn"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_5[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_6[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_7[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_8[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_9[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_10[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_11[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_12[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_13[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_14[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].c1_2[0]",
+      "page": 1,
+      "type": "/Btn"
+    },
+    {
+      "field": "form1[0].Page1[0].c1_2[1]",
+      "page": 1,
+      "type": "/Btn"
+    },
+    {
+      "field": "form1[0].Page1[0].c1_2[2]",
+      "page": 1,
+      "type": "/Btn"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_15[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_16[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_17[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_18[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_19[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_20[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_21[0]",
+      "page": 1,
+      "type": "/Tx"
+    }
+  ],
+  "mapped": {
+    "p1:57": "form1[0].Page1[0].f1_3[0]",
+    "p1:58": "form1[0].Page1[0].f1_5[0]",
+    "p1:59": "form1[0].Page1[0].f1_7[0]",
+    "p1:61": "form1[0].Page1[0].f1_13[0]",
+    "p1:62": "form1[0].Page1[0].f1_16[0]",
+    "p1:63": "form1[0].Page1[0].f1_18[0]",
+    "p1:64": "form1[0].Page1[0].f1_20[0]"
+  },
+  "method": "scripts/build_prior_maps_2018_2020.py (PyMuPDF word geometry; adjacent printed line label left of one wide text field)",
+  "note": "2018 map built from the pinned 2018 IRS PDF; only printed amount/line fields are mapped. Check boxes, name/address and list rows are not mapped.",
+  "refused": [
+    {
+      "line": "p1:60a",
+      "reason": "label column has fewer than 3 matches on the page"
+    },
+    {
+      "line": "p1:60b",
+      "reason": "label column has fewer than 3 matches on the page"
+    },
+    {
+      "line": "p1:f1_10[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1_12[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1_14[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1_15[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1_17[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1_19[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1_1[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1_21[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1_2[0]",
+      "reason": "several boxes on this row (multi-column)"
+    },
+    {
+      "line": "p1:f1_4[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1_6[0]",
+      "reason": "field too narrow for a money line"
+    },
+    {
+      "line": "p1:f1_8[0]",
+      "reason": "field too narrow for a money line"
+    }
+  ],
+  "review": {
+    "note": "2018 PDF: printed line boxes mapped by PyMuPDF geometry; each mapped key drawn in its box and every rendered page inspected",
+    "pages": [
+      1
+    ],
+    "status": "visually_checked"
+  },
+  "sha256": "b1d42568299b27584f2fcd7c17af31f15dc17408a13f7bad0b67808797737a96",
+  "source": "https://www.irs.gov/pub/irs-prior/f1040s4--2018.pdf",
+  "year": 2018
+}
