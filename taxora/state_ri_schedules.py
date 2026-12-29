@@ -64,7 +64,7 @@ ENTRY_CAPTIONS = {
     "days_outside": "Line 8: days worked outside RI", "income": "Lines 9-13: business income to allocate", "property": "Lines 1-4: property (rent x 8)",
     "payroll": "Line 5: payroll", "sales": "Line 6: sales", "household": "Part 5: household income", "persons": "Line 1f: persons in the household",
     "property_tax": "Line 2: property tax", "rent": "Line 7: rent paid", "rented_land": "Home on rented land",
-    "eligible": "Questions A-D answered yes",
+    "eligible": "Questions A-E answered yes (domiciled all year, taxed home, taxes current, 65 or disabled, household income limit)",
     "schedule_u": "Schedule U: consumer use tax", "use_tax_option": "Schedule U option (1 actual or 2 lookup table)",
     "prior_year_tax": "RI-2210A line 5: 2024 Rhode Island income tax", "tax_after_credits": "RI-2210A line 1: 2025 tax after credits",
     "paid_withholding_and_estimated": "RI-2210A line 8: withholding plus estimated payments", "days_paid_before_due": "RI-2210A line 11: days paid before 4/15/2026",
@@ -218,7 +218,7 @@ def compute_ri1040h(*, household, persons, property_tax="0", rent="0", rented_la
     if not reviewed:
         raise refuse('State RI Schedules', 'n/a', f"{f} input must be reviewed.", f"{f} input must be reviewed.")
     if not eligible:
-        raise refuse('State RI Schedules', 'n/a', f"{f}: questions A to D (domiciled all year, taxed home, taxes current, 65 or disabled) must all be yes.", f"{f}: questions A to D (domiciled all year, taxed home, taxes current, 65 or disabled) must all be yes.")
+        raise refuse('State RI Schedules', 'n/a', f"{f}: questions A to E (domiciled all year, taxed home, taxes current, 65 or disabled, household income limit) must all be yes.", f"{f}: questions A to E (domiciled all year, taxed home, taxes current, 65 or disabled, household income limit) must all be yes.")
     people, allowed = count(f, "line 1f persons", persons), [b.name for b in HOUSEHOLD.boxes]
     if not people:
         raise refuse('State RI Schedules', '1f', f"{f} line 1f persons must be at least 1.", f"{f} line 1f persons must be at least 1.")

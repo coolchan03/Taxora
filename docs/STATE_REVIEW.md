@@ -12,53 +12,53 @@ Today: **51 jurisdictions** (50 states and DC), **46 built review packages**, **
 |---|---|---|---:|---:|---|---|---|---|
 | AL | built_unreviewed | yes | 7 | 7 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | AK | built_unreviewed | yes | 1 | 0 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready | No individual income tax (unverified). The corporation net income tax is a separate workpaper. |
-| AZ | built_unreviewed | yes | 13 | 13 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
+| AZ | built_unreviewed | yes | 14 | 14 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | AR | built_unreviewed | yes | 6 | 6 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | CA | built_unreviewed | yes | 6 | 6 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
-| CO | built_unreviewed | yes | 12 | 11 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
+| CO | built_unreviewed | yes | 13 | 12 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | CT | built_unreviewed | yes | 5 | 5 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
-| DE | built_unreviewed | yes | 12 | 11 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
+| DE | built_unreviewed | yes | 13 | 12 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | FL | built_unreviewed | yes | 5 | 5 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | GA | built_unreviewed | yes | 6 | 6 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | HI | built_unreviewed | yes | 5 | 5 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | ID | built_unreviewed | yes | 5 | 5 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | IL | built_unreviewed | yes | 4 | 4 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
-| IN | built_unreviewed | yes | 28 | 27 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
+| IN | built_unreviewed | yes | 29 | 28 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | IA | built_unreviewed | yes | 5 | 5 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
-| KS | built_unreviewed | yes | 14 | 12 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
-| KY | built_unreviewed | yes | 9 | 1 | yes | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
+| KS | built_unreviewed | yes | 15 | 13 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
+| KY | built_unreviewed | yes | 13 | 10 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | LA | partial_unreviewed | yes | 4 | 4 | no | yes | Partial workpaper; not signed off by a preparer; not filing-ready |  |
-| ME | built_unreviewed | yes | 2 | 0 | yes | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
+| ME | built_unreviewed | yes | 2 | 1 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | MD | built_unreviewed | yes | 6 | 6 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | MA | built_unreviewed | yes | 5 | 2 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | MI | built_unreviewed | yes | 7 | 4 | yes | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | MN | built_unreviewed | yes | 4 | 4 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
-| MS | built_unreviewed | yes | 4 | 3 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
-| MO | built_unreviewed | yes | 26 | 25 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
+| MS | built_unreviewed | yes | 9 | 9 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
+| MO | built_unreviewed | yes | 29 | 28 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | MT | built_unreviewed | yes | 3 | 3 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | NE | built_unreviewed | yes | 5 | 5 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | NV | not_supported | no | 0 | 0 | no | no | No 2025 state workpaper package built; not filing-ready | No individual income tax (unverified). |
 | NH | not_supported | no | 0 | 0 | no | no | No 2025 state workpaper package built; not filing-ready | The Interest and Dividends Tax is repealed for taxable periods beginning after December 31, 2024; no tax on wages (unverified). |
-| NJ | built_unreviewed | yes | 7 | 3 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
-| NM | built_unreviewed | yes | 8 | 5 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
-| NY | built_unreviewed | yes | 18 | 16 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
-| NC | built_unreviewed | yes | 3 | 3 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
+| NJ | built_unreviewed | yes | 16 | 11 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
+| NM | built_unreviewed | yes | 10 | 8 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
+| NY | built_unreviewed | yes | 23 | 21 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
+| NC | built_unreviewed | yes | 5 | 5 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | ND | built_unreviewed | yes | 4 | 4 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
-| OH | built_unreviewed | yes | 21 | 21 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
-| OK | built_unreviewed | yes | 14 | 13 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
-| OR | built_unreviewed | yes | 19 | 16 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
-| PA | built_unreviewed | yes | 25 | 20 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
-| RI | built_unreviewed | yes | 6 | 0 | yes | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
+| OH | built_unreviewed | yes | 29 | 29 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
+| OK | built_unreviewed | yes | 15 | 14 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
+| OR | built_unreviewed | yes | 20 | 17 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
+| PA | built_unreviewed | yes | 35 | 30 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
+| RI | built_unreviewed | yes | 6 | 3 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | SC | built_unreviewed | yes | 6 | 6 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | SD | not_supported | no | 0 | 0 | no | no | No 2025 state workpaper package built; not filing-ready | No individual income tax (unverified). |
 | TN | built_unreviewed | yes | 4 | 0 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
-| TX | built_unreviewed | yes | 3 | 1 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
-| UT | built_unreviewed | yes | 1 | 0 | yes | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
-| VT | built_unreviewed | yes | 2 | 0 | yes | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
+| TX | built_unreviewed | yes | 3 | 2 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
+| UT | built_unreviewed | yes | 2 | 2 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
+| VT | built_unreviewed | yes | 3 | 1 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | VA | built_unreviewed | yes | 6 | 6 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | WA | built_unreviewed | yes | 1 | 0 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready | No wage income tax (unverified). The capital gains tax is calculated separately; its return is filed only online. |
-| WV | built_unreviewed | yes | 16 | 15 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
-| WI | built_unreviewed | yes | 7 | 7 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
+| WV | built_unreviewed | yes | 17 | 16 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
+| WI | built_unreviewed | yes | 9 | 7 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 | WY | not_supported | no | 0 | 0 | no | no | No 2025 state workpaper package built; not filing-ready | No individual income tax (unverified). |
 | DC | built_unreviewed | yes | 6 | 6 | no | yes | Built 2025 workpaper; not signed off by a preparer; not filing-ready |  |
 

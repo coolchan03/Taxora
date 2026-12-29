@@ -2,7 +2,8 @@
 
 Sources (pinned in data/ct-2025-sources-sha256.json): CT-1040NR/PY (Rev. 12/25), its instructions, Schedules CT-SI and CT-1040AW.
   5 = 1 + 2 - 4; 6 = CT-SI line 30; 7 = the larger of 5 and 6; 8 = Tax Calculation Schedule on 7 (zero when 7 is zero or less);
-  9 = 6 / 5 to four places, 0 to 1.0000, and 1.0000 when 6 is at least 5; 10 = 9 x 8; 12 = 10 - 11; 14 = 12 + 13; 16 = 14 - 15.
+  9 = 6 / 5 to four places, 0 to 1.0000, 1.0000 when 6 is at least 5, and 0 when the ratio is less than zero; 10 = 9 x 8;
+  12 = 10 - 11; 14 = 12 + 13; 16 = 14 - 15.
   Part-year: CT-SI = CT-1040AW columns B (resident period) + D (Connecticut sources in the nonresident period); column A line 30 must
   equal line 5. Schedule 2 line 57 = column B line 30 / line 6 (at most 1.0000) x line 10.
 Refused: unreviewed input, Schedule 2 for a nonresident, CT-1040AW for a nonresident, column A not equal to line 5, a column B plus C
@@ -106,7 +107,12 @@ def compute_ct1040nrpy(*, filing_status, residency, federal_agi, additions="0", 
         l["6"] = si["30"]
     l["7"] = max(l["5"], l["6"])
     l["8"] = tax_calculation(filing_status=filing_status, ct_agi=str(l["7"]))["10"] if l["7"] > 0 else ZERO
-    l["9"] = sch.ONE if l["6"] >= l["5"] else (max(ZERO, l["6"]) / l["5"]).quantize(sch.ONE)
+    if l["6"] >= l["5"]:
+        l["9"] = sch.ONE
+    elif l["5"] <= 0 or l["6"] <= 0:
+        l["9"] = ZERO                                    # the instructions say to enter 0 when the ratio is less than zero
+    else:
+        l["9"] = (l["6"] / l["5"]).quantize(sch.ONE)
     l["10"] = whole(l["9"] * l["8"])
     l["11"] = ZERO
     if other_jurisdictions:

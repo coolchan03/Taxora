@@ -151,6 +151,10 @@ class Form80401Tests(unittest.TestCase):
                 compute_80_401([{"code": "02", "earned": "100", "carryover": "50"}], reviewed=True)
             with self.assertRaisesRegex(ValueError, "no carryover"):
                 compute_80_401([{"code": "50", "earned": "100", "used": "40"}], reviewed=True)
+            with self.assertRaisesRegex(ValueError, "no carryover"):
+                compute_80_401([{"code": "60", "earned": "100", "carryover": "50"}], reviewed=True)
+            with self.assertRaisesRegex(ValueError, "no carryover"):
+                compute_80_401([{"code": "60", "earned": "100", "used": "40"}], reviewed=True)
             with self.assertRaisesRegex(ValueError, "used plus expired"):
                 compute_80_401([{"code": "05", "earned": "100", "used": "80", "expired": "30"}], reviewed=True)
             with self.assertRaisesRegex(ValueError, "not on the form"):

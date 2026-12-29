@@ -72,6 +72,13 @@ class UtTests(unittest.TestCase):
         # 60,500 x .045 = 2,722.5 -> 2,723; credit 35,722 x .06 = 2,143 less (60,500 - 36,426) x .013 = 313: 1,830; tax 893; 25% of it is 223
         self.assertEqual((r["22"], r["tc40s"]["1_7"], r["27"]), (D(893), D(223), D(0)))
 
+    def test_at_home_parent_credit(self):
+        r = self.run_(federal_agi="40000", credit_facts={"infants": 1, "at_home_wages": "2000", "at_home_gross": "1000"})
+        self.assertEqual(r["tc40a"]["p4_01"], D(100))
+        for facts in ({"infants": 1}, {"infants": 1, "at_home_wages": "2500", "at_home_gross": "501"}):
+            with self.assertRaises(ValueError, msg=str(facts)):
+                self.run_(federal_agi="40000", credit_facts=facts)
+
     def test_social_security_and_retirement(self):
         r = self.run_(federal_agi="60000", credit_facts={"social_security": "20000"})
         self.assertEqual(r["24"], D(750))        # 900 - 2.5% x 6,000

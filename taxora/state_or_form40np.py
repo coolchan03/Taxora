@@ -1,7 +1,8 @@
 """Oregon 2025 Form OR-40-N (nonresident) and Form OR-40-P (part-year resident).
 
-Sources (pinned in data/or-2025-sources-sha256.json): 2025 Forms OR-40-N and OR-40-P (Rev. 09-18-25) and their instructions
-150-101-048-1 (Rev. 12-30-25), pages 14-30. Whole dollars. F = federal column, S = Oregon column.
+Sources (pinned in data/or-2025-sources-sha256.json): or-40-n.pdf (150-101-048, Rev. 09-18-25), or-40-p.pdf (150-101-055,
+Rev. 09-18-25) and or40np-i.pdf (their instructions 150-101-048-1, Rev. 12-30-25, pages 14-30). Whole dollars.
+F = federal column, S = Oregon column.
   35 = 34S / 34F to three decimals (page 17, Table 4): 100% when 34S is larger, or positive with 34F zero or negative; two negative amounts are
   compared as positive ones (100% when the Oregon number is smaller, otherwise federal / Oregon); never below 0.
   OR-40-N: 42 = (39 + 40 + 41) x 35; 45 = 34S - 42 - 43; 46 = tax. OR-40-P: 43 = 34F - 39 - 40 - 41; 44 = tax; 45 = 44 x 35 (not for farm income

@@ -11,7 +11,8 @@ Sources (pinned in data/va-2025-sources-sha256.json): 2025 Form 760PY, its Sched
   Amounts of 50 cents and less round down, as this booklet says; the tax rounds as on Form 760.
 Status 4 (combined return): column B is the spouse. The standard deduction may be split as the couple agrees; without a
   typed split it is divided to bring the two taxable incomes as close to equal as possible, as the booklet advises.
-Refused: unreviewed input, days outside 1-365, spouse amounts without status 4, negative amounts, line 29-31 above line 28.
+Refused: unreviewed input, days outside 1-365, spouse_days outside 1-365 on status 2 or 4, spouse amounts without status 4,
+negative amounts, line 29-31 above line 28.
 Entered, not computed: Schedule A for the resident period, the Schedule CR and VAC totals.
 """
 from decimal import Decimal, ROUND_HALF_DOWN, ROUND_HALF_UP
@@ -38,7 +39,8 @@ ENTRY_CAPTIONS = {
     "income_as_resident": "Schedule of Income column A2: while a Virginia resident",
     "income_not_resident": "Schedule of Income column A3: while not a resident", "days": "Days you were a Virginia resident",
     "spouse_income_as_resident": "Column B2: spouse while a resident (status 4)",
-    "spouse_income_not_resident": "Column B3: spouse while not a resident (status 4)", "spouse_days": "Days the spouse was a resident",
+    "spouse_income_not_resident": "Column B3: spouse while not a resident (status 4)",
+    "spouse_days": "Days the spouse was a Virginia resident (filing status 2 and 4)",
     "dependents": "Dependents (yours, or all on a joint return)", "spouse_dependents": "Dependents claimed by the spouse (status 4)",
     "age_blind_boxes": "Your age 65 and blind boxes", "spouse_age_blind_boxes": "Spouse's age 65 and blind boxes",
     "standard_deduction_to_spouse": "Status 4: part of the standard deduction for column B",
@@ -113,6 +115,9 @@ def compute_760py(*, filing_status_code, income_as_resident=None, income_not_res
     if combined:
         _income(spouse_income_as_resident, spouse_income_not_resident, income, "b")
     cols = "ab" if combined else "a"
+    if couple and not 1 <= count(_P, "spouse's days as a Virginia resident", spouse_days, 365):
+        raise refuse('State VA 760Py', 'n/a', f"{_P} filing status 2 or 4 needs spouse_days: the days the spouse was a Virginia resident (1 to 365).",
+                     f"{_P} filing status 2 or 4 needs spouse_days: the days the spouse was a Virginia resident (1 to 365).")
     ratio = {"a": resident_ratio(days), "b": resident_ratio(spouse_days) if couple else ZERO}
     entries = {"a": (additions, subtractions, deductions, social_security, state_refund),
                "b": (spouse_additions, spouse_subtractions, spouse_deductions, spouse_social_security, spouse_state_refund)}

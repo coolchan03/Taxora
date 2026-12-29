@@ -1,7 +1,7 @@
 """Arizona 2025 Forms 140PY (part-year resident) and 140NR (nonresident), and Form 140 Schedule A.
 
-Sources (pinned in data/az-2025-sources-sha256.json): FORMS_INDIVIDUAL_2025_140PY_f.pdf, 140NR_f.pdf, 140SCHA_f.pdf and the 140PY and 140NR
-instruction booklets. Whole dollars.
+Sources (pinned in data/az-2025-sources-sha256.json): 140py.pdf (2025 Form 140PY), 140nr.pdf (ADOR 10177 (25), 2025 Form 140NR),
+140pyi.pdf and 140nri.pdf (the 2025 140PY and 140NR booklets) and scha.pdf (2025 Form 140 Schedule A). Whole dollars.
   27 Arizona income ratio = Arizona gross income / federal AGI, three decimals, at most 1.000. Instructions: Arizona income above zero with
   federal AGI at or below zero is 1.000; Arizona at or below zero with a positive federal AGI is 0.000; both zero is 1.000; Arizona zero with a
   negative federal AGI is 0.000; both negative is the quotient, at most 1.000.

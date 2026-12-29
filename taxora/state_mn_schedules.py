@@ -4,7 +4,8 @@ Sources (pinned in data/mn-2025-sources-sha256.json): the 2025 schedules with th
   M1M 12: all taxable Social Security below $84,490 ($108,320 joint, $54,160 separate), else the larger of the alternative and
   simplified methods of its worksheet. M1M 11 = half of contributions above $500 when not itemizing.
   M1SA 26: 3% / 10% phase-out on everything but medical, investment interest and casualty, at most 80%.
-  M1NR 30 = Minnesota income / total income, five places; zero below $14,950 of Minnesota gross income.
+  M1NR 30 = line 28 / line 29, five places, at most 1; zero below $14,950 of Minnesota gross income. Below $14,950 line 28 is 0;
+  line 29 is line 15A less line 27A (line 15A when lines 16-26 are skipped), the amount credit worksheets use.
   M1CWFC: 4% of up to $9,480 earned + $1,000/$2,270/$2,710 + $1,750 per child, less 12% (9% without a child under 18) of the
   larger of AGI and earned income above $31,950 ($37,910 joint).
   M1RENT 13 and the M1MA table: worked by the formula that gives every printed table cell (all 2,670 and 690 checked 2026-12-23): the middle of
@@ -107,8 +108,10 @@ def _lines(name, amounts, known, may_be_negative=()):
 
 def five_places(top, bottom):
     require_state_package("MN")
-    if top <= 0 or bottom <= 0:
-        return Decimal(1) if top > bottom else ZERO
+    if top <= 0:
+        return ZERO
+    if bottom <= 0:
+        return Decimal(1)
     return min(Decimal(1), (top / bottom).quantize(Decimal("0.00001"), ROUND_HALF_UP))
 
 
@@ -205,7 +208,7 @@ def schedule_m1nr(amounts, *, minnesota_gross_income):
             text = (amounts or {}).get(k, {}).get(col, "0") or "0"
             l[f"{k}_{col.upper()}"] = signed(text) if int(k) < 16 else nonneg(name, f"line {k}{col.upper()}", text)
     if l.pop("25_B"):
-        raise refuse('State MN Schedules', '25', f"{name} line 25 has no column B; leave that income out of lines 1 and 2, column B.", f"{name} line 25 has no column B; leave that income out of lines 1 and 2, column B.")
+        raise refuse('State MN Schedules', '25', f"{name} line 25 is column A only; do not subtract U.S. bond interest or nonresident military pay in column B.", f"{name} line 25 is column A only; do not subtract U.S. bond interest or nonresident military pay in column B.")
     if l["20_A"] != l["20_B"]:
         raise refuse('State MN Schedules', '20', f"{name} line 20 is the same in both columns (zero for a full-year nonresident).", f"{name} line 20 is the same in both columns (zero for a full-year nonresident).")
     for col in "AB":
@@ -213,7 +216,8 @@ def schedule_m1nr(amounts, *, minnesota_gross_income):
         l[f"27_{col}"] = sum((l.get(f"{k}_{col}", ZERO) for k in range(16, 26)), ZERO)
     here, total = max(ZERO, l["15_B"] - l["27_B"]), l["15_A"] - l["27_A"]
     below = nonneg(name, "Minnesota gross income", minnesota_gross_income) < MINIMUM
-    l["28"], l["29"] = (ZERO, l["15_A"]) if below else (here, total)
+    l["28"] = ZERO if below else here
+    l["29"] = total
     l["30"] = ZERO if below else five_places(here, total)
     l["ratio_full"] = five_places(here, total)
     return l

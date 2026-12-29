@@ -5,7 +5,7 @@ files.tax.utah.gov): tc-40a.pdf, tc-40b.pdf, tc-40s.pdf and tc-40inst.pdf (2025 
   Credits figured: 18 retirement ($450 each less 2.5% over $25,000 / $32,000 / $16,000), 20 my529 (entered), 23 health plan (4.5%, cap $300 / $600 / $900),
   04 and 26 capital gain and coin (4.5%), AH social security (4.5% less 2.5% over $54,000 / $90,000 / $45,000), AJ military retirement (4.5%),
   AM earned income (20% of federal, not over Utah W-2 wages), AT child ($1,000 under 6 less 10% over $43,000 / $54,000 / $27,000),
-  01 at-home parent ($100, federal AGI to $50,000), 02 sheltered workshop (50%, cap $200), 17 other state (TC-40S), 47 farm fuel ($.385 a gallon).
+  01 at-home parent ($100, federal AGI to $50,000, at-home parent's W-2 wages plus federal Schedule C line 7 gross income $3,000 or less), 02 sheltered workshop (50%, cap $200), 17 other state (TC-40S), 47 farm fuel ($.385 a gallon).
   TC-40B: 39 = Utah column / total column of line 38, 4 decimals, 0 to 1; 41 = line 40 x 39.
 Other codes are entered as amounts. Refused: code 18 with AH or AJ, unknown codes, line 38 column B other than TC-40 line 9, TC-40S off a full-year return.
 """
@@ -37,6 +37,7 @@ ENTRY_TABLES = {
                            ("capital_gain", "Code 04: gain put into a Utah small business"), ("coin_gain", "Code 26: net gold and silver coin gain"), ("social_security", "Code AH: taxable social security"),
                            ("military_retirement", "Code AJ: taxable military retirement pay"), ("federal_eitc", "Code AM: federal earned income credit"), ("utah_wages", "Code AM: Utah W-2 wages (box 16)"),
                            ("children_under_6", "Code AT: children age 5 or younger", "count"), ("infants", "Code 01: children age 12 months or younger (at-home parent)", "count"),
+                           ("at_home_wages", "Code 01: at-home parent's W-2 wages and tips"), ("at_home_gross", "Code 01: at-home parent's federal Schedule C line 7 gross income"),
                            ("workshop_gifts", "Code 02: cash gifts to a sheltered workshop"), ("farm_gallons", "Code 47: farm fuel gallons", "count")),
     "other_states": rows(Box("state", "State", "text", True), Box("income", "Line 1: income taxed by both", "text", True), Box("tax", "Line 6: tax paid to that state", "text", True), limit=3),
     "tc40b": grid(tuple((str(k), f"Line {k}: {v}") for k, v in {**SHARE_INCOME, **SHARE_LESS}.items()), ("utah", "A: Utah"), ("total", "B: total"))}
@@ -68,14 +69,20 @@ def figured_credits(facts, *, filing_status, federal_agi, total_income, utah_inc
     old = c("retirement_people", 2 if filing_status == "mfj" else 1)
     if old and (n("social_security") or n("military_retirement")):
         raise refuse('State UT Schedules', 'n/a', "Utah code 18 cannot be claimed with code AH or AJ.", "Utah code 18 cannot be claimed with code AH or AJ.")
-    if c("infants", 9) and federal_agi > 50000:
-        raise refuse('State UT Schedules', 'n/a', "Utah at-home parent credit needs federal adjusted gross income of $50,000 or less.", "Utah at-home parent credit needs federal adjusted gross income of $50,000 or less.")
+    infants = c("infants", 9)
+    if infants:
+        if federal_agi > 50000:
+            raise refuse('State UT Schedules', 'n/a', "Utah at-home parent credit needs federal adjusted gross income of $50,000 or less.", "Utah at-home parent credit needs federal adjusted gross income of $50,000 or less.")
+        if "at_home_wages" not in e or "at_home_gross" not in e:
+            raise refuse('State UT Schedules', 'n/a', "Utah at-home parent credit needs the at-home parent's W-2 wages and federal Schedule C gross income.", "Enter at_home_wages and at_home_gross in credit_facts; the credit needs their sum to be $3,000 or less.")
+        if n("at_home_wages") + n("at_home_gross") > 3000:
+            raise refuse('State UT Schedules', 'n/a', "Utah at-home parent credit needs the at-home parent's W-2 wages plus federal Schedule C line 7 gross income of $3,000 or less.", "Remove code 01 or correct at-home parent wages and Schedule C gross income.")
     part3 = {"04": whole(n("capital_gain") * rate), "18": max(ZERO, 450 * old - _over(base, pick(25000, 32000, 16000, 32000), "0.025")) if old else ZERO,
              "23": min(whole(n("health_premiums") * rate), Decimal(900 if dependents else 600 if filing_status == "mfj" else 300)), "26": whole(n("coin_gain") * rate),
              "AH": max(ZERO, whole(n("social_security") * rate) - _over(utah_income - municipal + n("exempt_interest"), pick(54000, 90000, 45000, 90000), "0.025")),
              "AJ": whole(n("military_retirement") * rate), "AM": min(whole(n("federal_eitc") / 5), n("utah_wages")),
              "AT": max(ZERO, 1000 * c("children_under_6", 20) - _over(base, pick(43000, 54000, 27000, 43000), "0.1"))}
-    part4 = {"01": Decimal(100 * c("infants", 9)), "02": min(Decimal(200), whole(n("workshop_gifts") / 2))}
+    part4 = {"01": Decimal(100 * infants), "02": min(Decimal(200), whole(n("workshop_gifts") / 2))}
     part5 = {"47": whole(c("farm_gallons", 9999999) * Decimal("0.385"))}
     return tuple({k: v for k, v in part.items() if v} for part in (part3, part4, part5))
 

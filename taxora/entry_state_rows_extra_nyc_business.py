@@ -7,6 +7,7 @@ ROWS = (
     ("NY", "NYC-202S", "ny_business", "compute_nyc_202s"),
     ("NY", "NYC-202", "ny_business", "compute_nyc_202"),
     ("NY", "NYC-204", "ny_business", "compute_nyc_204"),
+    ("NY", "NYC-2", "ny_business", "compute_nyc_2"),
     ("NY", "NYC-2S", "ny_business", "compute_nyc_2s"),
 )
 UNVERIFIED = frozenset()

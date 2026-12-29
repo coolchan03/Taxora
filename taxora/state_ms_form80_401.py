@@ -15,7 +15,7 @@ income tax credit rows. For each row:
 Line 1 = total column E; Form 80-105 line 19 (Form 80-205 line 21) takes it.
 Line 2 = total column G.
 Codes marked with an asterisk on the form have no carryover: 02, 03, 11, 12,
-27, 41, 44 and 50. A carryover in column D, or an unused balance in column G,
+27, 41, 44, 50 and 60 (MFLEX; 80-100 instructions p. 27). A carryover in column D, or an unused balance in column G,
 is refused for those codes; the unused amount goes in column F.
 
 Refused: unreviewed input; more than four rows; a repeated code; a code not on
@@ -35,7 +35,7 @@ ZERO = Decimal("0.00")
 FORM_SHA256 = "a982d87ede43d6c95266e00adfcd69d59977435a1b5b6b87552ef77a3945de96"
 CODES = frozenset({2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26,
                    27, 28, 29, 30, 31, 32, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 50, 60})
-NO_CARRYOVER = frozenset({2, 3, 11, 12, 27, 41, 44, 50})
+NO_CARRYOVER = frozenset({2, 3, 11, 12, 27, 41, 44, 50, 60})
 SOURCES = {
     "form_80_401": "references/state-local/US-MS/2025/80401258.pdf",
     "form_80_401_sha256": FORM_SHA256,

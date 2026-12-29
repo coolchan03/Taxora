@@ -10,7 +10,8 @@ Sources (pinned in data/mn-2025-sources-sha256.json): m1-25.pdf and m1-inst-25.p
   3 = 1 + 2; 8 = 4 + 5 + 6 + 7; 9 = 3 - 8 (zero if not positive).
   10: line 9 under $86,800 uses the tax table ($100 rows at the midpoint; rows 0-20 and 20-100 as printed), else the
   rate schedules (5.35/6.80/7.85/9.85%). The formula reproduces the printed table rows (checked 2026-12-22).
-  12 = 10 + 11; 13 = 12 (resident) or 12 x M1NR line 30; 15 = 13 + 14a + 14b; 17 = 15 - 16; 19 = 17 + 18; 23 = 20 + 21 + 22;
+  12 = 10 + 11; 13 = 12 (resident) or 12 x M1NR line 30 (13a = M1NR line 28, 13b = M1NR line 29); 15 = 13 + 14a + 14b;
+  17 = 15 - 16; 19 = 17 + 18; 23 = 20 + 21 + 22;
   24 and 26 are after the line 27 penalty.
   A person claimed as a dependent: standard deduction = earned income + $350 (at least $1,250), up to the usual amount; no exemptions.
 The schedules are in state_mn_schedules; without one of them its total is entered.
@@ -175,6 +176,8 @@ def compute_m1(*, filing_status, federal_agi, additions="0", itemized_deductions
         if minnesota_gross_income is None:
             raise refuse('State MN M1', 'n/a', "Minnesota Schedule M1NR needs the Minnesota gross income ($14,950 filing requirement).", "Minnesota Schedule M1NR needs the Minnesota gross income ($14,950 filing requirement).")
         nr = extra["schedule_m1nr"] = mn.schedule_m1nr(m1nr, minnesota_gross_income=minnesota_gross_income)
+        if full_year_nonresident and (nr["20_A"] or nr["20_B"]):
+            raise refuse('State MN M1', '20', "Minnesota Schedule M1NR line 20 is zero in both columns for a full-year nonresident.", "Minnesota Schedule M1NR line 20 is zero in both columns for a full-year nonresident.")
         full_ratio, ratio = nr.pop("ratio_full"), nr["30"]
         l["13a"], l["13b"], nr["31"] = nr["28"], nr["29"], l["12"]
         l["13"] = nr["32"] = whole(ratio * l["12"])

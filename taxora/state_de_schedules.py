@@ -12,7 +12,7 @@ PIT-RES_Instructions_2025-01.pdf and TY25_taxtable.pdf. Whole dollars.
   part-year resident that tax is first multiplied by (income there while a Delaware resident / total income there).
 Refused: unreviewed input, unknown status, personal credits for a claimed dependent, additional standard deduction with itemized deductions, both
 income and sales tax on Schedule A, box counts above the people on the return.
-Entered, not computed: lines 16, 22-26, 45-46 of PIT-NON, credits and payments, penalties. Amended-return lines are not built.
+Entered, not computed: lines 16, 22-26, 45-46 of PIT-NON, credits and payments, penalties. Line 45 is refused unless part_year=True (part-year residents only). Amended-return lines are not built.
 """
 from decimal import Decimal
 
@@ -36,12 +36,16 @@ _INCOME = {"1": "wages", "2": "interest", "3": "dividends", "4": "state tax refu
        "46 other nonrefundable credits; 49 withholding; 50 estimated and extension payments; 51 s corporation payments; 52 refundable business credits; "
        "53 real estate capital gains payments; 57 contributions; 58 applied to 2026; 59 penalties and interest",
        signed=" ".join(f"{n}{c}" for n in ("6", "7a", "7b", "10", "11", "14", "19", "25") for c in "ab"),
-       filing_status=REQUIRED, itemize=False, age_65_or_blind_boxes=0, exemptions=0, age_60_boxes=0, claimed_as_dependent=False)
-def compute_pit_non(l, filing_status, itemize, age_65_or_blind_boxes, exemptions, age_60_boxes, claimed_as_dependent):
+       filing_status=REQUIRED, itemize=False, age_65_or_blind_boxes=0, exemptions=0, age_60_boxes=0, claimed_as_dependent=False,
+       part_year=False)
+def compute_pit_non(l, filing_status, itemize, age_65_or_blind_boxes, exemptions, age_60_boxes, claimed_as_dependent, part_year=False):
     require_state_package("DE")
     p = "Delaware PIT-NON"
     if filing_status not in STATUSES:
         raise refuse('State DE Schedules', 'n/a', f"{p} filing status must be 1, 2, 3 or 5.", f"{p} filing status must be 1, 2, 3 or 5.")
+    if l.get("45", ZERO) and not part_year:
+        raise refuse('State DE Schedules', '45', f"{p} line 45 is allowed only for part-year residents.",
+                     f"{p} line 45 is allowed only for part-year residents; check the part-year box.")
     people = 2 if filing_status == "2" else 1
     old = count(p, "65 or older or blind boxes", age_65_or_blind_boxes, people * 2)
     sixty = count(p, "60 or older boxes", age_60_boxes, people)

@@ -1,10 +1,11 @@
-"""New York City 2025 business taxes: UBT (NYC-202S, NYC-202, NYC-204) and BCT short form (NYC-2S).
+"""New York City 2025 business taxes: UBT (NYC-202S, NYC-202, NYC-204) and BCT (NYC-2, NYC-2S).
 
 Official pinned sources (references/state-local/US-NY/2025/, SHA-256 in
 data/ny-2025-sources-sha256.json; nyc.gov Department of Finance):
   nyc-202s_2025.pdf, nyc-202s-instr_2025.pdf  - Unincorporated Business Tax Return for Individuals (short form)
   nyc-202_2025.pdf, nyc-202-instr_2025.pdf    - Unincorporated Business Tax Return for Individuals and Single-Member LLCs
   nyc-204_2025.pdf, nyc-204-instr_2025.pdf    - Unincorporated Business Tax Return for Partnerships, including LLCs
+  nyc-2_2025.pdf, nyc-2-instr_2025.pdf        - Business Corporation Tax Return (C corporations only, full return)
   nyc-2s_2025.pdf, nyc-2s_instr_2025.pdf      - Business Corporation Tax Return, Short Form (C corporations only)
 
 Rules read from the pinned 2025 instructions:
@@ -30,15 +31,38 @@ Rules read from the pinned 2025 instructions:
     short period net business capital is prorated by months/12. Schedule A line 3 fixed
     dollar minimum from the printed table, annualized and reduced for a short period.
     Schedule A lines 1-15.
+  2: Schedule B lines 1-38 (federal taxable income and City modifications, investment and
+    other exempt income entered from Form NYC-2.1, prior NOL conversion and NOL
+    deductions entered from Forms NYC-2.3 and NYC-2.4, allocation percentage from
+    Schedule F rounded to four decimals of a percentage point); Schedule H lines 1-13
+    (small corporation 6.50%/8.85% thresholds on unallocated and allocated business
+    income, qualified New York manufacturing 4.425%/8.85% thresholds, financial
+    corporation 9.00%, rates rounded to three decimals); Schedule C Part 1 lines 1-11
+    from beginning and end values, Part 2 totals entered, and Part 3 capital base tax:
+    general business capital x allocation x 0.15%, insurance and utility capital x
+    0.075%, cooperative housing capital x 0.04%, less $10,000, with the $10,000,000
+    maximum applied on Schedule A line 2. Short periods prorate Part 3 lines 1a, 2a and
+    3a by months/12 and use the printed annualized fixed dollar minimum table (50% for
+    not more than 6 months, 25% for more than 6 and not more than 9). Schedule A lines
+    1-21, 23 and 24: largest of the three bases, UBT paid credit, REAP/real estate/
+    LMREAP/biotechnology/beer/child care/RACE credits, prepayments from the page 2
+    Composition of Prepayments schedule (lines A-F totaled; line H for amended returns),
+    refund or credit split, and total remittance (line 14 plus charges over line 15).
 
 Bounds (refused, never guessed): a loss year is reported with taxable income clamped to zero
 and the unused loss returned as ``nol_loss`` (a current-year UBT NOL; the NOL deduction
 forms are not built); credits above the tax before credits are refused; Schedule B
 modifications outside the listed lines are refused; provided NOL deductions (line 11 on
 202/204) are entered from the NYC NOLD forms, not computed; interest, additional charges
-and underpayment penalties are entered, not computed. NYC-2 (full BCT return) and the NYC
-General Corporation Tax forms (NYC-1, 3L, 4S) are not built here. Financial corporations
-are refused on NYC-2S. The 202S eligibility conditions from the instructions (no
+and underpayment penalties are entered, not computed. NYC-2 does not compute the Schedule C
+Part 2 liability attribution, Schedule D investment capital, Forms NYC-2.1 to NYC-2.5, the
+combined return NYC-2A, estimated-tax penalty NYC-222 or amended-return attachments: the
+reviewed Schedule C Part 2 totals, allocations and credit amounts are entered, and the
+function refuses what the form does not support (cooperative housing corporations with
+Part 2 totals, REIT/RIC capital, amended returns that also enter lines A-F, allocation
+below 100% without NYC receipts). The NYC General Corporation Tax forms (NYC-1, 3L, 4S)
+are not built here. Financial corporations are refused on NYC-2S and use the 9.00% rate
+on NYC-2. The 202S eligibility conditions from the instructions (no
 allocation, no investment capital, no depreciation modification, no NOL deduction, no
 underpayment penalty, timely filing, only the business tax credit) are the caller's
 responsibility; unsupported inputs are refused.
@@ -46,7 +70,7 @@ responsibility; unsupported inputs are refused.
 Amounts are exact decimal cents rounded half up; the NYC instructions state no dollar
 rounding rule (only the allocation percentage is rounded to the nearest 0.01%).
 """
-from decimal import Decimal, ROUND_HALF_UP, localcontext
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, localcontext
 
 from taxora.diagnostics import refuse
 from taxora.money import CENT, arithmetic_context, money
@@ -74,6 +98,15 @@ _CREDIT_PARTS_204 = (
     ("credit_beer", "22e", "Beer production credit (Form NYC-114.12)"),
     ("credit_child_care", "22f", "Child care credit"),
     ("credit_race", "22g", "RACE credit (Form NYC-114.13)"),
+)
+_CREDIT_PARTS_2 = (
+    ("credit_reap", "7", "REAP credit (Form NYC-9.5)"),
+    ("credit_real_estate", "8", "Real estate tax escalation, employment opportunity relocation and IBZ credits (Form NYC-9.6)"),
+    ("credit_lmreap", "9", "LMREAP credit (Form NYC-9.8)"),
+    ("credit_biotech", "10", "Biotechnology credit (Form NYC-9.10)"),
+    ("credit_beer", "11a", "Beer production credit (Form NYC-9.12)"),
+    ("credit_child_care", "11b", "Child care credit (approval letter)"),
+    ("credit_race", "11c", "RACE credit (Form NYC-9.13)"),
 )
 ENTRY_CAPTIONS = {
     "credit_reap": "REAP credit",
@@ -111,7 +144,56 @@ ENTRY_CAPTIONS = {
     "tax_refunds": "Schedule B line 8: NYC and NYS tax refunds included in line 7",
     "depreciation_subtraction": "Schedule B line 9: pre-ACRS or pre-9/11/01 depreciation adjustment",
     "qualified_manufacturing": "Qualified New York manufacturing corporation (Schedule E line 4-6 rates)",
-    "financial_corporation": "Financial corporation (not supported on NYC-2S)",
+    "financial_corporation": "Financial corporation (9.00% rate on NYC-2; refused on NYC-2S)",
+    "b2_alien_dividends": "Schedule B line 2: dividends and interest of alien corporations not on line 1",
+    "b3_treaty_income": "Schedule B line 3: treaty-exempt income of alien corporations",
+    "b4_dividends": "Schedule B line 4: dividends of non-alien corporations not on line 1",
+    "b5_interest_obligations": "Schedule B line 5: interest on federal, state and municipal obligations not on line 1",
+    "b6_federal_income_taxes": "Schedule B line 6: US income taxes deducted on the federal return",
+    "b7_nys_franchise_taxes": "Schedule B line 7: NYS franchise, MTA and other business taxes deducted",
+    "b8_nyc_taxes": "Schedule B line 8: NYC corporate taxes deducted on the federal return",
+    "b9_relocation_ibz": "Schedule B line 9: employment opportunity relocation and IBZ credit adjustments",
+    "b10_real_estate_escalation": "Schedule B line 10: real estate tax escalation credit adjustments",
+    "b11_acrs_depreciation": "Schedule B line 11: ACRS depreciation and adjustments (Forms NYC-399/399Z)",
+    "b12_intangibles_payment": "Schedule B line 12: payment for use of intangibles",
+    "b14_other_additions": "Schedule B line 14: other additions (attach rider)",
+    "b16_pre_1966_gain": "Schedule B line 16: gain on certain property acquired before 1/1/66",
+    "b17_tax_refunds": "Schedule B line 17: NYC and NYS tax refunds included in line 15",
+    "b18_280c_wages": "Schedule B line 18: wages subject to IRC 280C deduction disallowance",
+    "b19_pre_acrs_depreciation": "Schedule B line 19: pre-ACRS or pre-9/11/01 depreciation adjustment",
+    "b20_other_subtractions": "Schedule B line 20: other subtractions (attach rider)",
+    "b23_qualified_banks": "Schedule B line 23: qualified bank and lender subtraction (Form NYC-2.2)",
+    "b25_investment_income": "Schedule B line 25: investment and other exempt income (Form NYC-2.1)",
+    "b27_excess_interest": "Schedule B line 27: excess interest deductions attributable to investment income (Form NYC-2.1)",
+    "b29_investment_addback": "Schedule B line 29: addback of income previously reported as investment income",
+    "b33_pnolc_subtraction": "Schedule B line 33: prior net operating loss conversion subtraction (Form NYC-2.3)",
+    "b35_nol_deduction": "Schedule B line 35: net operating loss deduction (Form NYC-2.4)",
+    "line_32b": "Schedule B line 32b: corrected allocated business income (if line 32a is not correct)",
+    "unallocated_income_override": "Schedule H line Cb: corrected unallocated business income (if line Ca is not correct)",
+    "total_assets_begin": "Schedule C line 1 column A: total assets at the beginning of the year",
+    "total_assets_end": "Schedule C line 1 column B: total assets at the end of the year",
+    "real_property_securities_begin": "Schedule C line 2 column A: real property and marketable securities included in line 1",
+    "real_property_securities_end": "Schedule C line 2 column B: real property and marketable securities included in line 1",
+    "real_property_fmv_begin": "Schedule C line 4 column A: real property and marketable securities at fair market value",
+    "real_property_fmv_end": "Schedule C line 4 column B: real property and marketable securities at fair market value",
+    "total_liabilities_begin": "Schedule C line 6 column A: total liabilities",
+    "total_liabilities_end": "Schedule C line 6 column B: total liabilities",
+    "investment_capital": "Schedule C line 8: investment capital (Schedule D line 4; zero or less enters zero)",
+    "investment_capital_addback": "Schedule C line 10: addback of capital previously reported as investment capital (Schedule D line 5)",
+    "general_business_capital": "Schedule C Part 2 line 22: net general business capital",
+    "insurance_utility_capital": "Schedule C Part 2 line 20: allocated insurance and utility capital",
+    "cooperative_housing": "Cooperative housing corporation (Part 3 line 3a from Part 1 line 11; do not complete Part 2)",
+    "reit_or_ric": "REIT or RIC (Part 3 line 4 and Schedule A line 2 are zero)",
+    "ubt_paid_credit": "Schedule A line 5: UBT paid credit (Form NYC-9.7C)",
+    "first_installment": "Prepayments line A: mandatory first installment paid for tax year 2025",
+    "nyc400_payment": "Prepayments line B: payment with declaration Form NYC-400",
+    "estimated_notice_1": "Prepayments line C: payment with Notice of Estimated Tax Due",
+    "estimated_notice_2": "Prepayments line D: payment with Notice of Estimated Tax Due",
+    "extension_payment": "Prepayments line E: payment with extension Form NYC-EXT",
+    "prior_year_overpayment": "Prepayments line F: overpayment from the preceding year credited to this year",
+    "amended_return": "Amended return (use Composition of Prepayments line H)",
+    "amended_payments": "Prepayments line H: total payments and credits at filing of this amended return",
+    "nyc_receipts": "Schedule A line 3: New York City receipts from Schedule F (blank uses gross receipts at 100% allocation)",
 }
 
 
@@ -153,6 +235,30 @@ def _percent(value, line, label):
     if pct > 100:
         raise refuse("NYC business taxes", line, f"{label} cannot be more than 100%.", f"Enter {label} from 0 to 100.")
     return pct / Decimal(100)
+
+
+def _allocation(value, line, label):
+    """Schedule F Part 3 percentage rounded to four decimals of a percentage point, as a fraction."""
+    if isinstance(value, Decimal):
+        if not value.is_finite():
+            raise refuse("NYC-2", line, f"{label} must be a finite percentage.", f"Enter {label} from 0 to 100.")
+        pct = value
+    elif isinstance(value, (str, int)) and not isinstance(value, bool):
+        try:
+            pct = Decimal(str(value).strip())
+        except InvalidOperation:
+            raise refuse("NYC-2", line, f"{label} must be a percentage from 0 to 100.",
+                         f"Enter {label} as a percentage such as 100 or 12.3456.") from None
+        if not pct.is_finite():
+            raise refuse("NYC-2", line, f"{label} must be a finite percentage.", f"Enter {label} from 0 to 100.")
+    else:
+        raise refuse("NYC-2", line, f"{label} must be a percentage from 0 to 100.",
+                     f"Enter {label} as a percentage such as 100 or 12.3456.")
+    if pct < 0:
+        raise refuse("NYC-2", line, f"{label} cannot be negative.", f"Enter {label} from 0 to 100.")
+    if pct > 100:
+        raise refuse("NYC-2", line, f"{label} cannot be more than 100%.", f"Enter {label} from 0 to 100.")
+    return pct.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP) / Decimal(100)
 
 
 def _exemption(form, months, days):
@@ -525,4 +631,273 @@ def compute_nyc_2s(*, federal_taxable_income, tax_exempt_interest="0", federal_i
            "rate": rate_pct, "rate_line": rate_line}
     if b11 < 0:
         out["nol_loss"] = -b11
+    return out
+
+
+def _rate_round(value):
+    return value.quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
+
+
+def _nyc2_rate(unallocated, allocated, qualified_manufacturing, financial_corporation):
+    """Schedule H lines 1-13 tax rate in percent (three decimals) and the printed line used.
+
+    General corporations compare unallocated business income (Schedule B line 30 or line Cb) and
+    allocated business income (line 32a, or 32b if used): 6.50% under both limits, 8.85% at the
+    upper limits, and the printed phase-in formulas between them. Qualified New York manufacturing
+    corporations use the 4.425%/8.85% thresholds; financial corporations use 9.00%.
+    """
+    if financial_corporation:
+        return Decimal("9.000"), 13
+    if qualified_manufacturing:
+        m10, m20, m40 = Decimal("10000000"), Decimal("20000000"), Decimal("40000000")
+
+        def alloc_formula():
+            return Decimal("4.425") + Decimal("4.425") * (allocated - m10) / m10
+
+        def unalloc_formula():
+            return Decimal("4.425") + Decimal("4.425") * (unallocated - m20) / Decimal("20000000")
+
+        if unallocated >= m40:
+            return Decimal("8.850"), 8
+        if allocated >= m20:
+            return Decimal("8.850"), 9
+        if unallocated < m20 and allocated < m10:
+            return Decimal("4.425"), 7
+        if m20 <= unallocated < m40 and allocated < m10:
+            return _rate_round(unalloc_formula()), 10
+        if unallocated < m20 and m10 <= allocated < m20:
+            return _rate_round(alloc_formula()), 11
+        return _rate_round(max(alloc_formula(), unalloc_formula())), 12
+    m1, m1_5, m2, m3 = Decimal("1000000"), Decimal("1500000"), Decimal("2000000"), Decimal("3000000")
+
+    def alloc_formula():
+        return Decimal("6.50") + Decimal("2.35") * (allocated - m1) / Decimal("500000")
+
+    def unalloc_formula():
+        return Decimal("6.50") + Decimal("2.35") * (unallocated - m2) / m1
+
+    if unallocated >= m3:
+        return Decimal("8.850"), 2
+    if allocated >= m1_5:
+        return Decimal("8.850"), 3
+    if unallocated < m2 and allocated < m1:
+        return Decimal("6.500"), 1
+    if m2 <= unallocated < m3 and allocated < m1:
+        return _rate_round(unalloc_formula()), 4
+    if unallocated < m2 and m1 <= allocated < m1_5:
+        return _rate_round(alloc_formula()), 5
+    return _rate_round(max(alloc_formula(), unalloc_formula())), 6
+
+
+def compute_nyc_2(*, federal_taxable_income, gross_receipts,
+                  b2_alien_dividends="0", b3_treaty_income="0", b4_dividends="0", b5_interest_obligations="0",
+                  b6_federal_income_taxes="0", b7_nys_franchise_taxes="0", b8_nyc_taxes="0",
+                  b9_relocation_ibz="0", b10_real_estate_escalation="0", b11_acrs_depreciation="0",
+                  b12_intangibles_payment="0", b14_other_additions="0",
+                  b16_pre_1966_gain="0", b17_tax_refunds="0", b18_280c_wages="0",
+                  b19_pre_acrs_depreciation="0", b20_other_subtractions="0",
+                  b23_qualified_banks="0", b25_investment_income="0", b27_excess_interest="0",
+                  b29_investment_addback="0", b33_pnolc_subtraction="0", b35_nol_deduction="0",
+                  business_allocation_percent="100", line_32b=None, unallocated_income_override=None,
+                  qualified_manufacturing=False, financial_corporation=False,
+                  total_assets_begin="0", total_assets_end="0",
+                  real_property_securities_begin="0", real_property_securities_end="0",
+                  real_property_fmv_begin="0", real_property_fmv_end="0",
+                  total_liabilities_begin="0", total_liabilities_end="0",
+                  investment_capital="0", investment_capital_addback="0",
+                  general_business_capital="0", insurance_utility_capital="0",
+                  cooperative_housing=False, reit_or_ric=False, short_period_months=None,
+                  ubt_paid_credit="0", credit_reap="0", credit_real_estate="0", credit_lmreap="0",
+                  credit_biotech="0", credit_beer="0", credit_child_care="0", credit_race="0",
+                  first_installment="0", nyc400_payment="0", estimated_notice_1="0", estimated_notice_2="0",
+                  extension_payment="0", prior_year_overpayment="0", amended_return=False,
+                  amended_payments="0", interest="0", additional_charges="0", underpayment_penalty="0",
+                  refund_requested=None, credited_to_next_year=None, nyc_receipts=None, nyc_rent="0",
+                  total_assets="0", reviewed=False):
+    """NYC-2 Business Corporation Tax Return (C corporations only), tax year 2025.
+
+    Schedule B is computed from lines 1 and 2-30 (the attachment lines 23, 25, 27, 29, 33 and 35 are entered
+    from Forms NYC-2.2, NYC-2.1, NYC-2.3 and NYC-2.4). Schedule H selects the 6.50%/8.85% small corporation
+    rate, the 4.425%/8.85% qualified manufacturing rate or the 9.00% financial corporation rate from the
+    unallocated (line 30, or line Cb when given) and allocated (line 32a, or line 32b if used) business
+    income, rounded to three decimals. Schedule C Part 1 lines 1-11 come from the beginning and end values;
+    Part 2 totals are entered (net general business capital line 22 and allocated insurance and utility
+    capital line 20), and Part 3 computes the 0.15%/0.075%/0.04% taxes, prorating lines 1a, 2a and 3a by
+    months/12 for a short period. Cooperative housing corporations use Part 1 line 11 for line 3a and do
+    not complete Part 2. Schedule A applies the largest of the business income, capital (maximum $10,000,000)
+    and fixed dollar minimum taxes, credits, the page 2 Composition of Prepayments schedule (lines A-F totaled,
+    or line H for an amended return), charges, refund split and total remittance. Amounts are exact decimal
+    cents rounded half up; the allocation percentage is rounded to 0.0001 of a percentage point and the tax
+    rate to 0.001 percent, as the instructions state. Interest, additional charges and the NYC-222 underpayment
+    penalty are entered, not computed; Schedule C Part 2, Schedule D and Forms NYC-2.1 to NYC-2.5 are entered
+    as reviewed totals rather than calculated here.
+    """
+    require_state_package("NY")
+    if not reviewed:
+        raise refuse("NYC-2", "n/a", "NYC-2 input must be reviewed.", "Review the entries and set reviewed.")
+    months = None
+    if short_period_months is not None:
+        months = _whole(short_period_months, "Short period", "short-period months", low=1, high=11)
+
+    def sub(value, line, label):
+        return _input(value, line, label, nonneg=True)
+
+    b1 = _input(federal_taxable_income, "b1", "Schedule B line 1 federal taxable income")
+    b2 = sub(b2_alien_dividends, "b2", "Schedule B line 2")
+    b3 = sub(b3_treaty_income, "b3", "Schedule B line 3")
+    b4 = sub(b4_dividends, "b4", "Schedule B line 4")
+    b5 = sub(b5_interest_obligations, "b5", "Schedule B line 5")
+    b6 = sub(b6_federal_income_taxes, "b6", "Schedule B line 6")
+    b7 = sub(b7_nys_franchise_taxes, "b7", "Schedule B line 7")
+    b8 = sub(b8_nyc_taxes, "b8", "Schedule B line 8")
+    b9 = sub(b9_relocation_ibz, "b9", "Schedule B line 9")
+    b10 = sub(b10_real_estate_escalation, "b10", "Schedule B line 10")
+    b11 = sub(b11_acrs_depreciation, "b11", "Schedule B line 11")
+    b12 = sub(b12_intangibles_payment, "b12", "Schedule B line 12")
+    b14 = sub(b14_other_additions, "b14", "Schedule B line 14")
+    b15 = b1 + b2 + b3 + b4 + b5 + b6 + b7 + b8 + b9 + b10 + b11 + b12 + b14
+    b16 = sub(b16_pre_1966_gain, "b16", "Schedule B line 16")
+    b17 = sub(b17_tax_refunds, "b17", "Schedule B line 17")
+    b18 = sub(b18_280c_wages, "b18", "Schedule B line 18")
+    b19 = sub(b19_pre_acrs_depreciation, "b19", "Schedule B line 19")
+    b20 = sub(b20_other_subtractions, "b20", "Schedule B line 20")
+    b21 = b16 + b17 + b18 + b19 + b20
+    b22 = b15 - b21
+    b23 = sub(b23_qualified_banks, "b23", "Schedule B line 23")
+    b24 = b22 - b23
+    b25 = sub(b25_investment_income, "b25", "Schedule B line 25")
+    b26 = b24 - b25
+    b27 = sub(b27_excess_interest, "b27", "Schedule B line 27")
+    b28 = b26 + b27
+    b29 = sub(b29_investment_addback, "b29", "Schedule B line 29")
+    b30 = b28 + b29
+    alloc_frac = _allocation(business_allocation_percent, "Schedule F", "business allocation percentage")
+    b32a = _q(b30 * alloc_frac)
+    b32b = None
+    if line_32b is not None:
+        b32b = _input(line_32b, "b32b", "Schedule B line 32b corrected allocated business income")
+    allocated = b32a if b32b is None else b32b
+    b33 = sub(b33_pnolc_subtraction, "b33", "Schedule B line 33")
+    b34 = allocated - b33
+    b35 = sub(b35_nol_deduction, "b35", "Schedule B line 35")
+    b36 = b34 - b35
+
+    h_ca = b30
+    h_cb = None
+    if unallocated_income_override is not None:
+        h_cb = _input(unallocated_income_override, "Cb", "Schedule H line Cb corrected unallocated business income")
+    rate_pct, rate_line = _nyc2_rate(h_ca if h_cb is None else h_cb, allocated,
+                                      bool(qualified_manufacturing), bool(financial_corporation))
+    b37 = rate_pct
+    b38 = _q(max(ZERO, b36) * rate_pct / Decimal(100))
+
+    def avg(begin, end, line, label):
+        a = _input(begin, line, label + " beginning", nonneg=True)
+        b = _input(end, line, label + " end", nonneg=True)
+        return _q((a + b) / Decimal(2))
+
+    k1 = avg(total_assets_begin, total_assets_end, "C1", "Schedule C line 1 total assets")
+    k2 = avg(real_property_securities_begin, real_property_securities_end, "C2",
+             "Schedule C line 2 real property and marketable securities")
+    k3 = k1 - k2
+    k4 = avg(real_property_fmv_begin, real_property_fmv_end, "C4", "Schedule C line 4 fair market value")
+    k5 = k3 + k4
+    k6 = avg(total_liabilities_begin, total_liabilities_end, "C6", "Schedule C line 6 total liabilities")
+    k7 = k5 - k6
+    k8 = max(ZERO, _input(investment_capital, "C8", "Schedule C line 8 investment capital"))
+    k9 = k7 - k8
+    k10 = max(ZERO, _input(investment_capital_addback, "C10", "Schedule C line 10 investment capital addback"))
+    k11 = k9 + k10
+
+    gbc = _input(general_business_capital, "C22", "Schedule C Part 2 line 22 net general business capital")
+    iuc = _input(insurance_utility_capital, "C20", "Schedule C Part 2 line 20 allocated insurance and utility capital")
+    if cooperative_housing and (gbc != 0 or iuc != 0):
+        raise refuse("NYC-2", "Schedule C",
+                     "Cooperative housing corporations do not complete Schedule C Part 2; leave general business "
+                     "capital and insurance/utility capital at zero.",
+                     "Enter the cooperative's assets and liabilities on Schedule C Part 1 lines 1-11 only.")
+    prorate = (lambda value: value) if months is None else (lambda value: _q(value * Decimal(months) / Decimal(12)))
+    if cooperative_housing:
+        c1a = ZERO
+        c2a = ZERO
+        c3a = prorate(max(ZERO, _q(k11 * alloc_frac)))
+    else:
+        c1a = prorate(max(ZERO, _q(gbc * alloc_frac)))
+        c2a = prorate(max(ZERO, iuc))
+        c3a = ZERO
+    c1b = _q(c1a * Decimal("0.0015"))
+    c2b = _q(c2a * Decimal("0.00075"))
+    c3b = _q(c3a * Decimal("0.0004"))
+    c4 = ZERO if reit_or_ric else c1b + c2b + c3b
+    c5 = max(ZERO, c4 - Decimal("10000"))
+
+    l1 = b38
+    l2 = min(c5, Decimal("10000000.00"))
+    if nyc_receipts is None and alloc_frac != Decimal(1):
+        raise refuse("NYC-2", "3", "Enter NYC receipts for Schedule A line 3 when you allocate less than 100%.",
+                     "Enter the NYC receipts from Schedule F Part 1 column A line 1 or Part 2 column A line 2a.")
+    receipts = _input(gross_receipts if nyc_receipts is None else nyc_receipts, "3", "NYC receipts", nonneg=True)
+    l3 = _fixed_dollar_minimum(receipts, months)
+    l4 = max(l1, l2, l3)
+    l5 = sub(ubt_paid_credit, "5", "Schedule A line 5 UBT paid credit")
+    if l5 > l4:
+        raise refuse("NYC-2", "5", "UBT paid credit exceeds the tax on line 4.",
+                     "Limit the UBT paid credit to the tax on line 4.")
+    l6 = l4 - l5
+    credits = {"credit_reap": credit_reap, "credit_real_estate": credit_real_estate, "credit_lmreap": credit_lmreap,
+               "credit_biotech": credit_biotech, "credit_beer": credit_beer, "credit_child_care": credit_child_care,
+               "credit_race": credit_race}
+    parts, total = _credits("NYC-2", _CREDIT_PARTS_2, credits, l6)
+    l12 = l6 - total
+    pay_a = sub(first_installment, "A", "Prepayments line A mandatory first installment")
+    pay_b = sub(nyc400_payment, "B", "Prepayments line B NYC-400 payment")
+    pay_c = sub(estimated_notice_1, "C", "Prepayments line C estimated tax notice payment")
+    pay_d = sub(estimated_notice_2, "D", "Prepayments line D estimated tax notice payment")
+    pay_e = sub(extension_payment, "E", "Prepayments line E extension payment")
+    pay_f = sub(prior_year_overpayment, "F", "Prepayments line F prior-year overpayment")
+    amended_total = sub(amended_payments, "H", "Prepayments line H amended-return payments")
+    if amended_return:
+        if any((pay_a, pay_b, pay_c, pay_d, pay_e, pay_f)):
+            raise refuse("NYC-2", "Prepayments", "For an amended return enter line H only; leave lines A through F blank.",
+                         "Clear lines A through F and enter the line H total.")
+        l13 = amended_total
+    else:
+        if amended_total:
+            raise refuse("NYC-2", "Prepayments", "Line H is for amended returns only.",
+                         "Leave line H blank or zero on an original return.")
+        l13 = pay_a + pay_b + pay_c + pay_d + pay_e + pay_f
+    l14 = max(ZERO, l12 - l13)
+    l15 = max(ZERO, l13 - l12)
+    l16a = sub(interest, "16a", "Schedule A line 16a interest")
+    l16b = sub(additional_charges, "16b", "Schedule A line 16b additional charges")
+    l16c = sub(underpayment_penalty, "16c", "Schedule A line 16c underpayment penalty")
+    l17 = l16a + l16b + l16c
+    l18 = max(ZERO, l15 - l17)
+    l19a, l19b = _split("NYC-2", l18, refund_requested, credited_to_next_year)
+    l20 = _remittance(l14, l15, l17)
+    l21 = sub(nyc_rent, "21", "Schedule A line 21 NYC rent")
+    l23 = sub(gross_receipts, "23", "Schedule A line 23 gross receipts")
+    l24 = sub(total_assets, "24", "Schedule A line 24 total assets")
+
+    out = {"1": l1, "2": l2, "3": l3, "4": l4, "5": l5, "6": l6,
+           "7": parts["7"], "8": parts["8"], "9": parts["9"], "10": parts["10"],
+           "11a": parts["11a"], "11b": parts["11b"], "11c": parts["11c"], "12": l12,
+           "13": l13, "14": l14, "15": l15, "16a": l16a, "16b": l16b, "16c": l16c,
+           "17": l17, "18": l18, "19a": l19a, "19b": l19b, "20": l20, "21": l21, "23": l23, "24": l24,
+           "b1": b1, "b2": b2, "b3": b3, "b4": b4, "b5": b5, "b6": b6, "b7": b7, "b8": b8, "b9": b9,
+           "b10": b10, "b11": b11, "b12": b12, "b14": b14, "b15": b15, "b16": b16, "b17": b17,
+           "b18": b18, "b19": b19, "b20": b20, "b21": b21, "b22": b22, "b23": b23, "b24": b24,
+           "b25": b25, "b26": b26, "b27": b27, "b28": b28, "b29": b29, "b30": b30, "b32a": b32a,
+           "b33": b33, "b34": b34, "b35": b35, "b36": b36, "b37": b37, "b38": b38,
+           "rate": b37, "rate_line": rate_line,
+           "ha": b37, "hb": rate_line, "hca": h_ca, "hd": allocated,
+           "c1a": c1a, "c1b": c1b, "c2a": c2a, "c2b": c2b, "c3a": c3a, "c3b": c3b, "c4": c4, "c5": c5,
+           "k1": k1, "k2": k2, "k3": k3, "k4": k4, "k5": k5, "k6": k6, "k7": k7, "k8": k8, "k9": k9,
+           "k10": k10, "k11": k11}
+    if b32b is not None:
+        out["b32b"] = b32b
+    if h_cb is not None:
+        out["hcb"] = h_cb
+    if b36 < 0:
+        out["nol_loss"] = -b36
     return out

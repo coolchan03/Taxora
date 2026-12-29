@@ -83,6 +83,11 @@ class ScheduleTests(unittest.TestCase):
                          (40000, 1, tax_calculation(filing_status="single", ct_agi="40000")["10"], 2000))
         r = compute_ct1040nrpy(**{**NR, "connecticut_income": {"5": "-500"}})
         self.assertEqual((r["6"], r["9"], r["10"]), (-500, 0, 0))
+        # Connecticut AGI 0 with a Connecticut-source loss: line 5 is equal to or greater than line 6 only when both are zero;
+        # the instructions say to enter 0 on line 9 when the ratio would be less than zero (no division by zero).
+        r = compute_ct1040nrpy(filing_status="single", residency="nonresident", federal_agi="0", connecticut_income={"5": "-500"},
+                               reviewed=True)
+        self.assertEqual((r["5"], r["6"], r["7"], r["8"], r["9"], r["10"]), (0, -500, 0, 0, 0, 0))
 
     def test_part_year(self):
         r = compute_ct1040nrpy(**PY, other_jurisdictions=[dict(name="RI", income="16000", tax="900")])
