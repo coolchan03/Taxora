@@ -36,7 +36,7 @@ Platforms:
 | Audit log viewer, preparer name, revision restore | Yes (Audit screen: history, saved revisions, restore as a new revision) | Yes (History list, preparer name, saved revisions and restore) | Yes (History list, preparer name, saved revisions and restore) | No |
 | Backup with a 32-byte key file; restore it | Yes | No (export the client file instead) | No | No |
 | Prior-year client rollover and proforma carryovers | Yes (keep a validated prior-year opening record; not posted; no automatic proforma amounts) | Yes (same, under More > Prior-year opening) | Yes (same) | No |
-| Approve and print filing copies | Command line only | Yes (More > Filing copies, and on state forms) | Yes (same) | No |
+| Approve and print filing copies | Yes (Filing copies button) | Yes (More > Filing copies, and on state forms) | Yes (same) | No |
 | E-filing and acknowledgments | No (filing states recorded only; `submit_efile` refuses) | No | No | No |
 
 Notes:

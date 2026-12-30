@@ -400,6 +400,11 @@ class TaxoraApp:
             return
         self._workpaper_viewer = WorkpaperViewer(self.root)
 
+    def _open_filing(self):
+        from .filing_window import FilingWindow
+
+        FilingWindow(self.root)
+
     def _build(self):
         self.root.columnconfigure(0, weight=1)
         self.root.rowconfigure(2, weight=1)
@@ -430,6 +435,8 @@ class TaxoraApp:
         accent.grid(row=0, column=8)
         ttk.Button(self.toolbar, text="HOA qualification", command=self._open_hoa).grid(
             row=0, column=9, padx=(8, 0))
+        ttk.Button(self.toolbar, text="Filing copies", command=self._open_filing).grid(
+            row=0, column=10, padx=(8, 0))
         accent.bind("<<ComboboxSelected>>", lambda event: self.set_theme())
         ttk.Separator(self.root).grid(row=1, column=0, sticky="ew")
         self.workspace_panes = ttk.Panedwindow(self.root, orient="horizontal")
