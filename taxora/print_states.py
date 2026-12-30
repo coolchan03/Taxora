@@ -150,7 +150,7 @@ def fill(key, template, result):
                   key=str(key)), sorted(values)
 
 
-def render(blank, lines, values, grouped=False, keep=None, key=""):
+def render(blank, lines, values, grouped=False, keep=None, key="", stamp=STAMP):
     """Stamp `values` into the mapped boxes of a static copy of the PDF. A box is [page, x0, y0, x1, y1, cells]: cells is
     0 for plain right-aligned text, a comb cell count, the list of digit centers, or {"digits": n, "whole": [x0, x1]} for a
     decimal whose point is preprinted, {"cents": [centers]} for dollars and cents over digit boxes ("centers" when its digits have their own boxes). `keep` lists the pages to output (a form printed inside a booklet)."""
@@ -170,7 +170,8 @@ def render(blank, lines, values, grouped=False, keep=None, key=""):
         page[NameObject("/Annots")] = ArrayObject(
             a for a in page.get("/Annots", []) or [] if a.get_object().get("/Subtype") != "/Widget")
         box = page.mediabox
-        texts.append(f"BT /TxS 8 Tf {float(box.left) + 18:.2f} {float(box.bottom) + 6:.2f} Td ({STAMP}) Tj ET")
+        if stamp:   # only an approved filing copy passes stamp=None
+            texts.append(f"BT /TxS 8 Tf {float(box.left) + 18:.2f} {float(box.bottom) + 6:.2f} Td ({stamp}) Tj ET")
         _overlay(writer, page, font, "q 0 g " + " ".join(texts) + " Q")
     writer._root_object.pop("/AcroForm", None)
     out = BytesIO()
