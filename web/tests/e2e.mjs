@@ -326,8 +326,9 @@ async function otherReturns(browser) {
     await go(page, "more/states");
     await page.check("[name=states_on]");
     await page.selectOption("[name=state]", "MI MI-1040");
+    // The first form's #run-state is already there, so wait for the chosen form's own text.
+    await page.waitForFunction(() => document.querySelector("main").textContent.includes("UNVERIFIED: built without a pinned official copy"));
     await page.waitForSelector("#run-state");
-    assert.match(await page.textContent("main"), /UNVERIFIED: built without a pinned official copy/);
     await page.click("#run-state");
     await page.waitForSelector("#state-out .refusal");
     await shot(page, `states-${size}`);
