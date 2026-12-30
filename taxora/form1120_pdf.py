@@ -3,7 +3,7 @@
 Fills page 1 and Schedule J (page 3) through the visually checked field-map lines,
 Schedule C (page 2) from the calculated Schedule C result, Schedule K (pages 4-5)
 from the reviewed Schedule K answers and question 13 result, Schedule L placed
-totals ((a) beginning, (d) end on page 6), and Schedule M-1 / M-2 totals on
+totals on page 6 (gross and allowances in columns (a)/(c), the rest in (b)/(d)), and Schedule M-1 / M-2 totals on
 page 6 (positional map keys checked against the printed lines by the widget
 rectangles and a filled rendered page) with
 ``taxora.print_set.build_return_set``.  Itemized detail lines on M-1 and M-2
@@ -259,19 +259,38 @@ def schedule_k_values(result):
     return out
 
 
+# Lines whose gross amount and "less" allowance sit in the inner columns (a) and (c).
+_L_GROSS = {"2a": "2b", "10a": "10b", "11a": "11b", "13a": "13b"}
+
+
+def schedule_l_cells(sched):
+    """{"line.column": value} for Schedule L: inner columns for gross and allowance, outer for the rest."""
+    out = {}
+    for side, inner, outer in (("beginning", "a", "b"), ("ending", "c", "d")):
+        rows = {line: value for line, value in sched[side].items() if line not in ("balanced", "difference")}
+        less = {allowance: gross for gross, allowance in _L_GROSS.items()}
+        for line, value in rows.items():
+            if line in _L_GROSS:
+                out[f"{line}.{inner}"] = value
+            elif line in less:
+                continue
+            else:
+                out[f"{line}.{outer}"] = value
+        for allowance, gross in less.items():
+            if allowance in rows:
+                held = abs(Decimal(str(rows[allowance])))
+                out[f"{allowance}.{inner}"] = held
+                out[f"{allowance}.{outer}"] = Decimal(str(rows.get(gross, 0))) - held
+    return out
+
+
 def schedule_l_values(result):
     sched = result.get("schedule_l")
     if not sched:
         return {}
     out = {}
-    for line, value in sched["beginning"].items():
-        if line in ("balanced", "difference"):
-            continue
-        _put(out, 6, f"L{line}.a", value)
-    for line, value in sched["ending"].items():
-        if line in ("balanced", "difference"):
-            continue
-        _put(out, 6, f"L{line}.d", value)
+    for cell, value in schedule_l_cells(sched).items():
+        _put(out, 6, f"L{cell}", value)
     return out
 
 

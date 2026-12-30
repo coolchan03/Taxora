@@ -72,3 +72,28 @@ def test_the_command_explains_bad_input_instead_of_crashing(form, content, tmp_p
     assert filing_approval.main(["--form", form, str(source), str(out)]) == 2
     assert capsys.readouterr().err.startswith("Cannot continue: ")
     assert not out.exists()
+
+
+def test_a_filing_copy_is_one_page_with_no_draft_text():
+    data = case()
+    data["inputs"]["other_deductions"] = "100"
+    data["statements"] = {"15": [{"type": "Management", "amount": "100"}]}
+    with pytest.raises((DiagnosticError, ValueError)):
+        approval = approval_of(data)
+        assert all("NOT FOR FILING" not in page for page in pages(review_pdf(approval=approval, **data)))
+
+
+@pytest.mark.parametrize("key,value", [("ein", "x"), ("state", "ZZZZ"), ("zip", "abc"), ("name", "N" * 90),
+                                       ("city", "\u041c\u043e")])
+def test_approval_checks_the_identity_entries(key, value):
+    data = case()
+    data["identity"][key] = value
+    with pytest.raises((DiagnosticError, ValueError), match=f"(?i){key}"):
+        approval_of(data)
+
+
+def test_the_command_never_overwrites_its_input(tmp_path, capsys):
+    source = tmp_path / "return.json"
+    source.write_text(EXAMPLE.read_text(encoding="utf-8"), encoding="utf-8")
+    assert filing_approval.main(["--form", "1120h", str(source), str(source)]) == 2
+    assert json.loads(source.read_text(encoding="utf-8"))

@@ -10,7 +10,7 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject, NumberObject
 
 from .hoa_income_classification import IncomeItem
-from .corporate_filing import _stamped_page
+from .corporate_filing import _stamped_page, mail_problems
 from .diagnostics import refuse
 from .filing_approval import signed
 from . import (form1118, form1118_schedule_k_pdf, form2439, form4136, form8826,
@@ -486,7 +486,15 @@ def _check_mailable(p):
 
 def approve_1120h(*, reviewer, date, digest, **kwargs):
     signed(reviewer, date)
+    identity = kwargs.get("identity") if type(kwargs.get("identity")) is dict else {}
+    bad = mail_problems(identity.get("name"), identity)
+    if bad:
+        raise refuse("Form 1120-H", "filing copy", "; ".join(bad) + ".", "Correct these entries under identity.")
     _check_mailable(prepare(**kwargs))
+    if len(PdfReader(BytesIO(review_pdf(**kwargs))).pages) != 1:
+        raise refuse("Form 1120-H", "filing copy",
+                     "A filing copy is not available: the return needs supporting pages Taxora cannot yet print clean.",
+                     "Attach and check those pages by hand.")
     if digest != digest_1120h(**kwargs):
         raise refuse("Form 1120-H", "filing copy", "The return has changed since it was reviewed.",
                      "Review the current draft and approve its digest.")

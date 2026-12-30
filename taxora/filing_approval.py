@@ -185,7 +185,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         return _run(args, builders)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, ArithmeticError) as exc:
         # DiagnosticError and the return errors are ValueError: all of these are bad input, not a reason to crash.
         print(f"Cannot continue: {exc}", file=sys.stderr)
         return 2
@@ -194,6 +194,8 @@ def main(argv=None):
 def _run(args, builders):
     from . import corporate_filing
 
+    if args.output.resolve() == args.input.resolve():
+        raise _refuse("The output file is the input file.", "Give a different PDF file name.")
     q = json.loads(args.input.read_text(encoding="utf-8"))
     if type(q) is not dict:
         raise _refuse("The input file does not hold one return.", "Write the return as one JSON object.")

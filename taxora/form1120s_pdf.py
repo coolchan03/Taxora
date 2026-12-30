@@ -289,17 +289,12 @@ def k2k3_values(result, year=2025):
 
 
 def schedule_l_values(result, year=2025):
-    """Schedule L totals placed on the verified columns: (a) beginning, (d) end."""
+    """Schedule L totals on page 4, in the columns the printed form leaves open."""
+    from taxora.form1120_pdf import schedule_l_cells
+
     out = {}
-    sched = result["schedule_l"]
-    for line, value in sched["beginning"].items():
-        if line in ("balanced", "difference"):
-            continue
-        _put_year(out, "1120s", year, 4, f"L{line}.a", value)
-    for line, value in sched["ending"].items():
-        if line in ("balanced", "difference"):
-            continue
-        _put_year(out, "1120s", year, 4, f"L{line}.d", value)
+    for cell, value in schedule_l_cells(result["schedule_l"]).items():
+        _put_year(out, "1120s", year, 4, f"L{cell}", value)
     return out
 
 
@@ -314,7 +309,7 @@ def _header_text(value):
     return text
 
 
-def k1_values(boxes, holder, parts):
+def k1_values(boxes, holder, parts, corporation=None):
     """One Schedule K-1 (Form 1120-S) page from the allocation's K-1 boxes and header parts."""
     out = {}
     for box in _K1_SIMPLE:
@@ -344,7 +339,12 @@ def k1_values(boxes, holder, parts):
         raise guided("Schedule K-1 (Form 1120-S)", "Part II",
             "A K-1 needs the shareholder's name and TIN.",
             "Add a non-blank name and tin to this shareholder's entry.")
-    out[(1, "A")] = name
+    # Part I is the corporation (A EIN, B name); Part III's holder is E (TIN) and F1 (name).
+    for box, key in (("A", "ein"), ("B", "name")):
+        value = _header_text((corporation or {}).get(key))
+        if value is not None:
+            out[(1, box)] = value
+    out[(1, "F1")] = name
     out[(1, "E")] = tin
     part = parts or {}
     shares = part.get("D") or {}
@@ -436,7 +436,7 @@ def form_values(result, q, year=2025):
     values["1120s"].update(schedule_m2_values(result, year))
     k1s = []
     for pid in sorted(result["k1s"]):
-        k1s.append(k1_values(result["k1s"][pid], q["shareholders"].get(pid), result["k1_parts"].get(pid)))
+        k1s.append(k1_values(result["k1s"][pid], q["shareholders"].get(pid), result["k1_parts"].get(pid), q.get("header")))
     values["1120ssk"] = k1s
     sources = result.get("sources") or {}
     raw_sources = q.get("sources") or {}

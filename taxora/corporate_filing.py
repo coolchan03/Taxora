@@ -44,7 +44,7 @@ def core(q):
 
 
 def statements(form, q):
-    """{map key: [{description, amount}]} from the entered item lists and any typed statements."""
+    """{map key: rows} from the entered item lists and any typed statements."""
     out = {}
     for line, name in ITEM_STATEMENTS[form].items():
         items = (q.get("page1", {}).get(name) or {}).get("items") or []
@@ -149,25 +149,98 @@ def digest(form, q, *, result=None):
     return sha256(raw.encode("utf-8")).hexdigest()
 
 
+def mail_problems(name, address, extra=()):
+    """Entries that would print wrong: not text, not one line, unprintable, too long or badly formed."""
+    out = []
+    limits = {"name": 75, "street": 45, "city": 28, "suite": 10, "country": 20}
+    shapes = {"state": r"[A-Z]{2}", "zip": r"\d{5}(-?\d{4})?", "ein": r"\d{2}-\d{7}",
+              "date_incorporated": r"\d{4}-\d{2}-\d{2}|\d{2}/\d{2}/\d{4}", "business_code": r"\d{6}",
+              "formed": r"\d{4}-\d{2}-\d{2}|\d{2}/\d{2}/\d{4}"}
+    for key, value in dict(address, name=name, **dict(extra)).items():
+        if value in ("", None):
+            continue
+        if not isinstance(value, str) or any(ord(c) < 32 or ord(c) > 255 for c in value):
+            out.append(f"{key} must be one line of plain Western text")
+        elif len(value) > limits.get(key, 75):
+            out.append(f"{key} is too long for its box")
+        elif key in shapes and not re.fullmatch(shapes[key], value.strip()):
+            out.append(f"{key} is not in the expected form")
+    return out
+
+
+def statement_problems(lines):
+    out = []
+    for key, rows in lines.items():
+        if not re.fullmatch(r"p\d+:[0-9a-z]+", str(key)) or type(rows) is not list:
+            out.append(f"statement {key!r} must be a list for a printed line such as p1:26")
+            continue
+        for row in rows:
+            text = row.get("description") if type(row) is dict else None
+            money = str(row.get("amount", "")) if type(row) is dict else ""
+            if (not isinstance(text, str) or not text.strip() or len(text) > 60
+                    or any(ord(c) < 32 or ord(c) > 255 for c in text)
+                    or not re.fullmatch(r"-?(\d+|\d{1,3}(,\d{3})+)(\.\d{1,2})?", money)):
+                out.append(f"statement {key} has a row without a plain description and amount")
+                break
+    return out
+
+
+# What the Form 1120 printer fills. Any other nonzero entry is refused for a filing copy.
+_1120_PARTS = {"header", "page1", "schedule_l", "schedule_m1", "schedule_m2", "schedule_k", "whole_dollars",
+               *PRINT_ONLY}
+_1120_PAGE1 = {"gross_receipts", "returns_allowances", "cost_of_goods_sold", "interest", "gross_rents",
+               "gross_royalties", "other_income", "officer_compensation", "salaries", "repairs", "bad_debts",
+               "rents", "taxes_licenses", "interest_expense", "advertising", "pension_plans", "employee_benefits",
+               "depreciation", "other_deductions"}
+_ITEMIZED = {"schedule_m1": "4578", "schedule_m2": "36"}
+_M3_ASSETS = Decimal("10000000")
+
+
+def _nonzero(value):
+    if value in (None, "", False, [], {}):
+        return False
+    return _number(value) != 0
+
+
+def _problems_1120(q, result):
+    out = [f"{key} is not printed yet" for key in sorted(set(q) - _1120_PARTS) if _nonzero(q[key])]
+    out += [f"page1 {key} is not printed yet" for key, value in q["page1"].items()
+            if key not in _1120_PAGE1 and _nonzero(value)]
+    for part, lines in _ITEMIZED.items():
+        printed = result.get(part) or {}
+        for key, value in (q.get(part) or {}).items():
+            if key in ("income_not_recorded_on_books", "expenses_not_deducted", "income_on_books_not_on_return",
+                       "deductions_not_charged_to_books", "other_increases", "other_decreases") and _nonzero(value):
+                out.append(f"{part.replace('_', ' ')} {key} needs an itemized statement")
+    totals = (result.get("schedule_l") or {}).get("ending") or {}
+    if (_number(totals.get("15", 0)) or 0) >= _M3_ASSETS:
+        out.append("total assets of $10 million or more need Schedule M-3")
+    return out
+
+
 def _check_mailable(form, q, result):
+    if form == "1120s":
+        raise _refuse(form, "Form 1120-S has no filing copy yet: its Schedule K-1 pages lack addresses and the "
+                            "Section 199A statement.", "Complete the Schedules K-1 by hand from the draft.")
     mailing = q.get("mailing") or {}
     missing = [name for name in REQUIRED_MAILING[form] if not str(mailing.get(name, "")).strip()]
     if missing:
         raise _refuse(form, "The return is missing: " + ", ".join(missing) + ".", "Enter them under mailing.")
-    questions = "schedule_b" if form == "1120s" else "schedule_k"
-    if not q.get(questions):
-        raise _refuse(form, f"The {questions.replace('_', ' ').title()} questions are not answered.",
-                      f"Enter {questions} on the return.")
-    if result.get("open_items"):
-        raise _refuse(form, "The return still has open items.", "Clear every open item and review the new draft.")
-    problems = unsupported(form, _printed(form, q, result), statements(form, q))
-    problems += [str(entry) for entry in (result.get(questions) or {}).get("attachments") or []]
-    if form == "1120s":  # Schedule K answers on Form 1120 list their own attachments above.
-        problems += [f"Schedule B question {key} can call for a form or statement"
-                     for key, value in q["schedule_b"].items() if value is True]
+    header = q.get("header") or {}
+    problems = mail_problems(header.get("name"), mailing, {"ein": header.get("ein")}.items())
+    lines = statements(form, q)
+    problems += statement_problems(lines)
+    if not problems:
+        if not q.get("schedule_k"):
+            raise _refuse(form, "The Schedule K questions are not answered.", "Enter schedule_k on the return.")
+        if result.get("open_items"):
+            raise _refuse(form, "The return still has open items.", "Clear every open item and review the new draft.")
+        problems = _problems_1120(q, result)
+        problems += unsupported(form, _printed(form, q, result), lines)
+        problems += [str(entry) for entry in (result.get("schedule_k") or {}).get("attachments") or []]
     if problems:
         raise _refuse(form, "A filing copy is not available: " + "; ".join(problems) + ".",
-                      "Attach and check those pages by hand, or wait until Taxora prints them.")
+                      "Correct the entries, or prepare those pages by hand.")
 
 
 def approve(form, q, *, reviewer, date, digest):

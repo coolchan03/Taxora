@@ -1,5 +1,10 @@
 # Known issues
 
+## 2026-12-30 business return printing
+- Fixed: Forms 1120 and 1120-S printed Schedule L in the wrong columns (beginning balances in shaded column (a), accumulated depreciation where the net amount belongs); the 1120-S Schedule K-1 printed the shareholder's name in the corporation's EIN box; Form 1120-F had one mislabelled box.
+- Drafts of 1120, 1120-S and 1120-H are stamped on every page. **1120-S has no filing copy.** 1120 filing copies cover only simple returns; see the plan's Block 1 status.
+- Independent review was run once; the fixes made after it have tests but no second review. No return has had a qualified tax review.
+
 ## 2026-12-30 release 1.0.13 publication
 - **Web-wrapper APK is debug-signed:** owner secrets are still absent, so `Taxora-web-1.0.13-DEBUG-SIGNED.apk` was published with the explicit `allow_debug_signed_apk=true` input. It cannot update an owner-signed install in place; installing over a different debug key requires uninstalling, which deletes clients on the phone. Export clients first. Native Android `android-debug-v1.0.13` is a separate debug prerelease.
 - **Verification:** Windows run `52777824804` and publish run `52777824539` passed, including CI smoke, Playwright and Android emulator checks, release upload and Pages deployment. No full non-UI suite, real Windows/Tk window, owner-signed APK or real-device check ran here. No return is filing-ready.

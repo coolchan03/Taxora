@@ -2395,3 +2395,8 @@ Linked reviewed assets to rental expenses and passive losses. Added eight supple
 
 ## Cumulative review v7
 Added limited 2025 fiduciary and estate tax calculations, multi-country K-2/K-3 and foreign credit controls, reviewed wage pairs, rental bonus elections, a marked single-rental Schedule E draft, state packet workspace access and a Windows script. The 35 focused v6 and v7 tests passed on Linux with the IRS template available. See docs/EXPANDED_V7.md.
+
+## 2026-12-30: business return printing and review fixes (branch claude/peaceful-fermi-49aqjv)
+
+Added approval and filing copies for 1120 and 1120-H, draft stamps, page 1 addresses and statement pages; fixed Schedule L columns, K-1 identity boxes, screen labels, the emulator crash check and tracebacks in the filing command. A separate review found the first 1120-S/1120 gates unsafe; they now refuse what the printer cannot finish. Full suite: 8,853 passed, 47 skipped. Not verified: Windows, a real device, a qualified tax review.
+

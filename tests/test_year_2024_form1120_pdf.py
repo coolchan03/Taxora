@@ -100,7 +100,7 @@ class Value2024Tests(unittest.TestCase):
         self.assertEqual(values[(1, "32")], "0.00")
         self.assertEqual(values[(3, "1a")], "4200.00")
         self.assertEqual(values[(3, "12")], "4200.00")
-        self.assertEqual(values[(6, "L1.a")], "30000.00")
+        self.assertEqual(values[(6, "L1.b")], "30000.00")
         self.assertEqual(values[(6, "L1.d")], "38800.00")
         self.assertEqual(values[(6, "L15.d")], "38800.00")
         self.assertEqual(values[(6, "m1_1")], "15800.00")
