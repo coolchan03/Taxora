@@ -313,7 +313,9 @@
   "p5:w96": "Field 96",
   "p5:w97": "Field 97: paid-in capital",
   "p5:w98": "Field 98",
-  "p5:w99": "Field 99"
+  "p5:w99": "Field 99",
+  "p2:2c": "Enter income from sources referred to in section 856(c)(5)(J)(i). See instructions",
+  "p2:5c": "Enter income from sources referred to in section 856(c)(5)(J)(i). See instructions"
  },
  "form": "1120rei",
  "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",

@@ -301,7 +301,13 @@
   "p4:w96": "Field 96",
   "p4:w97": "Field 97: 22 Retained earnings—Appropriated (attach statement)",
   "p4:w98": "Field 98",
-  "p4:w99": "Field 99"
+  "p4:w99": "Field 99",
+  "p1:20": "Transfer agency, shareholder servicing, and custodian fees and expenses",
+  "p1:22": "Other deductions (see instructions—attach statement)",
+  "p1:28a": "Preceding year’s overpayment credited to the current year",
+  "p1:28b": "Current year’s estimated tax payments",
+  "p1:4": "Payments with respect to securities loans",
+  "p2:32": "Overpayment. If line 29 is larger than the total of lines 27 and 30, enter amount overpaid"
  },
  "form": "1120ric",
  "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",

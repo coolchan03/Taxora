@@ -386,7 +386,10 @@
   "p7:w73": "Field 73",
   "p7:w74": "Field 74",
   "p7:w8": "Field 8",
-  "p7:w9": "Field 9: 2a Total distributions for 2025"
+  "p7:w9": "Field 9: 2a Total distributions for 2025",
+  "p2:5b": "Enter the amount shown on Part I, line 23",
+  "p3:9b": "Less: accumulated depreciation",
+  "p4:5b": "Enter the smaller of line 4b or line 5a here and on line 7. Skip lines 6a and 6b"
  },
  "form": "5227",
  "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",

@@ -278,7 +278,11 @@ try {
   await print(page);
   await exportImport(page);
   assert.deepEqual(problems, []);
-  assert.ok(!/FATAL EXCEPTION/.test(adb("logcat", "-d", "-b", "crash").toString()), "a crash was logged");
+  // "UiAutomation" is Android's own test automation reading the screen; its crashes are not the app's.
+  const crashed = [...adb("logcat", "-d", "-b", "crash").toString().matchAll(/FATAL EXCEPTION: (.*)/g)]
+    .map((match) => match[1].trim())
+    .filter((thread) => thread !== "UiAutomation");
+  assert.deepEqual(crashed, [], "a crash was logged");
   assert.ok(!shell("logcat -d").includes(`ANR in ${PKG}`), "the app stopped responding");
   nothingReadableAtRest();
   console.log("ok no page errors and no crash");
