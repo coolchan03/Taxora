@@ -345,8 +345,7 @@ async function otherReturns(browser) {
     await shot(page, `workpapers-${size}`);
     // Filing copies: a stamped draft, then the name of the person who checked it.
     await go(page, "more/filing");
-    const simple = execFileSync(PYTHON, ["-c", "import json,sys;sys.path.insert(0,'tests');from test_individual_filing import single;print(json.dumps(single()))"],
-      { cwd: `${WEB}..`, encoding: "utf8" });
+    const simple = readFileSync(`${WEB}../examples/1040-filing-2025-synthetic.json`, "utf8");
     await page.fill("[name=filing-json]", simple);
     await page.click(".make-draft");
     await page.waitForSelector(".filing-out button:not(.make-draft)", { timeout: 120000 });

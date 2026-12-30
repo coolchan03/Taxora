@@ -12,6 +12,8 @@ python -m taxora.filing_approval --form FORM input.json draft.pdf
 python -m taxora.filing_approval --form FORM input.json final.pdf --reviewer "NAME" --digest DIGEST
 ```
 
+`examples/1040-filing-2025-synthetic.json` is a sample 1040 input.
+
 The first command prints the digest. If anything in the input changes, the old digest no longer works.
 
 | FORM | What it covers |

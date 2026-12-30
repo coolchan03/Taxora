@@ -54,3 +54,11 @@ def test_uploaded_blanks_are_recognised_by_their_contents(tmp_path):
               "federal_agi": "50000", "use_tax": "0", "reviewed": "1"}
     draft = web_filing.filing_copy("state", json.dumps({"form": "IL IL-1040", "values": values}), blanks=[str(p) for p in renamed])
     assert draft["digest"] and "by hand" in draft["message"]
+
+
+def test_the_sample_return_still_makes_a_draft():
+    """The browser test and the docs use this file, so it must stay a valid return."""
+    from taxora import individual_filing
+
+    q = json.loads((ROOT / "examples" / "1040-filing-2025-synthetic.json").read_text(encoding="utf-8"))
+    assert individual_filing.compute(q)["34"]
