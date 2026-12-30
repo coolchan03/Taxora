@@ -70,7 +70,7 @@ def needed(key, result):
     return out
 
 
-def fill_set(key, files, result):
+def fill_set(key, files, result, *, stamp=STAMP, keep_fields=False):
     """Print the form and its schedules from the blank PDFs in `files` (matched by SHA-256).
 
     Returns (pdf bytes, {official file name: printed lines}, [official file names not found among `files`]).
@@ -93,8 +93,11 @@ def fill_set(key, files, result):
             continue
         values = _amounts(part, result)
         copy = render(blanks[part["sha256"]], part["lines"], values, part.get("grouped", False), part.get("keep"),
-                      key=str(key))
-        writer.append(PdfReader(BytesIO(copy)))
+                      key=str(key), stamp=stamp, keep_fields=keep_fields)
+        reader = PdfReader(BytesIO(copy))
+        if keep_fields and reader.get_fields():   # two forms must not share a box just because it has the same name
+            reader.add_form_topname(f"form{len(printed) + 1}")
+        writer.append(reader)
         printed[part.get("title") or part["file"]] = sorted(values)
     if not printed:
         raise refuse(str(key), "Form library",
@@ -150,7 +153,7 @@ def fill(key, template, result):
                   key=str(key)), sorted(values)
 
 
-def render(blank, lines, values, grouped=False, keep=None, key="", stamp=STAMP):
+def render(blank, lines, values, grouped=False, keep=None, key="", stamp=STAMP, keep_fields=False):
     """Stamp `values` into the mapped boxes of a static copy of the PDF. A box is [page, x0, y0, x1, y1, cells]: cells is
     0 for plain right-aligned text, a comb cell count, the list of digit centers, or {"digits": n, "whole": [x0, x1]} for a
     decimal whose point is preprinted, {"cents": [centers]} for dollars and cents over digit boxes ("centers" when its digits have their own boxes). `keep` lists the pages to output (a form printed inside a booklet)."""
@@ -164,19 +167,31 @@ def render(blank, lines, values, grouped=False, keep=None, key="", stamp=STAMP):
         NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
         NameObject("/BaseFont"): NameObject("/Helvetica")}))
     for number, page in zip(pages, writer.pages):
-        texts = [_draw(text, lines[line][1:5], lines[line][5], grouped, form=key, line=str(line))
-                 for line, text in values.items() if lines[line][0] == number]
-        # The copy is static: fillable boxes are removed so nothing stale shows over the stamped text.
+        here = [line for line in values if lines[line][0] == number]
+        texts = [_draw(values[line], lines[line][1:5], lines[line][5], grouped, form=key, line=str(line))
+                 for line in here]
+        # Fillable boxes under the stamped amounts are removed so nothing stale shows over them. A draft
+        # loses all of them; a copy that keeps fields lets names, SSNs and check boxes be typed in.
+        taken = [lines[line][1:5] for line in here]
         page[NameObject("/Annots")] = ArrayObject(
-            a for a in page.get("/Annots", []) or [] if a.get_object().get("/Subtype") != "/Widget")
+            a for a in page.get("/Annots", []) or [] if a.get_object().get("/Subtype") != "/Widget"
+            or (keep_fields and not _covers(a.get_object()["/Rect"], taken)))
         box = page.mediabox
         if stamp:   # only an approved filing copy passes stamp=None
             texts.append(f"BT /TxS 8 Tf {float(box.left) + 18:.2f} {float(box.bottom) + 6:.2f} Td ({stamp}) Tj ET")
         _overlay(writer, page, font, "q 0 g " + " ".join(texts) + " Q")
-    writer._root_object.pop("/AcroForm", None)
+    if not keep_fields:
+        writer._root_object.pop("/AcroForm", None)
     out = BytesIO()
     writer.write(out)
     return out.getvalue()
+
+
+def _covers(widget, boxes):
+    """True when a fillable box overlaps any stamped box."""
+    ax0, ay0, ax1, ay1 = (float(v) for v in widget)
+    ax0, ax1, ay0, ay1 = min(ax0, ax1), max(ax0, ax1), min(ay0, ay1), max(ay0, ay1)
+    return any(ax0 < x1 and x0 < ax1 and ay0 < y1 and y0 < ay1 for x0, y0, x1, y1 in boxes)
 
 
 def _text(x, y, size, text):
