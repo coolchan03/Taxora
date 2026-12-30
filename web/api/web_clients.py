@@ -3,6 +3,7 @@ password-encrypted .taxora containers; a plaintext client file is never kept."""
 import base64
 import binascii
 import hashlib
+import json
 import secrets
 import shutil
 from datetime import datetime, timezone
@@ -297,12 +298,12 @@ def _recovery_snapshot():
         raise refuse("Recovery copy", "Return type",
                      "A recovery copy is only for a return in this browser; stored clients are already kept in this browser.",
                      "Use a stored client under Clients; it is already saved in this browser.")
-    ws().save()
-    ws().persist()
     payload = enc._decrypt_password(store.path, _session_password)
+    inner = json.dumps({"v": 1, "payload": base64.b64encode(payload).decode("ascii"),
+                        "pending": ws().browser_draft()}, separators=(",", ":")).encode("utf-8")
     return {"v": RECOVERY_VERSION,
             "wrapped": _recovery_wrapped,
-            "body": base64.b64encode(enc.seal_bytes(payload, _recovery_key)).decode("ascii"),
+            "body": base64.b64encode(enc.seal_bytes(inner, _recovery_key)).decode("ascii"),
             "savedAt": _stamp(),
             "title": f"{store.client['display_name']} ({ws().primary_form()}, {ws().year})",
             "year": ws().year}
@@ -318,11 +319,10 @@ def draft_snapshot():
     store = ws().store
     if store is None or Path(store.path).parent != SESSION.resolve():
         return None
-    ws().save()
-    ws().persist()
     payload = enc._decrypt_password(store.path, _session_password)
     return {"v": DRAFT_VERSION,
             "payload": base64.b64encode(payload).decode("ascii"),
+            "pending": ws().browser_draft(),
             "savedAt": _stamp(),
             "title": f"{store.client['display_name']} ({ws().primary_form()}, {ws().year})",
             "year": ws().year}
@@ -346,6 +346,10 @@ def draft_restore(snapshot):
     if not payload.startswith(enc.SQLITE_MAGIC):
         raise refuse("Local draft", "Draft", "The local draft in this browser is not a Taxora return.",
                      "Discard the draft and open a saved return, or start again.")
+    pending = snapshot.get("pending")
+    if pending is not None and type(pending) is not dict:
+        raise refuse("Local draft", "Draft", "The local draft in this browser is damaged.",
+                     "Discard the draft and open a saved return, or start again.")
     INBOX.mkdir(parents=True, exist_ok=True)
     plain = INBOX / "draft-plain.taxora"
     plain.unlink(missing_ok=True)
@@ -354,6 +358,8 @@ def draft_restore(snapshot):
         plain.write_bytes(payload)
         enc.migrate_to_encrypted(plain, path, session_password)
         summary = _open_session(path, session_password)
+        if pending is not None:
+            ws().browser_restore(pending)
     except BaseException:
         path.unlink(missing_ok=True)
         raise
@@ -418,7 +424,21 @@ def recovery_restore(snapshot, password):
     key = enc._open_v2(wrapped_bytes, password, enc.PASSWORD_MAGIC_V2)
     if len(key) != 32:
         raise enc.EncryptedStorageError("The recovery copy has an invalid key.")
-    payload = enc.open_bytes(body_bytes, key)
+    raw = enc.open_bytes(body_bytes, key)
+    pending = None
+    if raw.startswith(enc.SQLITE_MAGIC):
+        payload = raw
+    else:
+        try:
+            inner = json.loads(raw)
+            payload = base64.b64decode(inner["payload"], validate=True)
+            pending = inner.get("pending")
+        except (ValueError, TypeError, KeyError, binascii.Error):
+            raise refuse("Recovery copy", "Recovery copy", "The recovery copy in this browser is damaged.",
+                         "Download a saved file, or start again from a saved copy.") from None
+        if not payload.startswith(enc.SQLITE_MAGIC) or (pending is not None and type(pending) is not dict):
+            raise refuse("Recovery copy", "Recovery copy", "The recovery copy in this browser is damaged.",
+                         "Download a saved file, or start again from a saved copy.")
     INBOX.mkdir(parents=True, exist_ok=True)
     plain = INBOX / "recovery-plain.taxora"
     plain.unlink(missing_ok=True)
@@ -427,6 +447,8 @@ def recovery_restore(snapshot, password):
         plain.write_bytes(payload)
         enc.migrate_to_encrypted(plain, path, session_password)
         summary = _open_session(path, session_password)
+        if pending is not None:
+            ws().browser_restore(pending)
     except BaseException:
         path.unlink(missing_ok=True)
         raise

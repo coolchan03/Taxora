@@ -11,6 +11,7 @@ client's audit log (who, which forms, which copy, template hashes).
 Refused (ValueError): a client number already in use, a form with no entry screen, a year before 2025 (v1.0 covers 2025 only), printing
 with no values, a template folder that is not set.
 """
+import copy
 import hashlib
 from pathlib import Path
 
@@ -425,6 +426,19 @@ class Workspace:
         for inst in self._draft.get("instances", {}).get(form, []):
             out.append({(int(k.split(":", 1)[0]), k.split(":", 1)[1]): v for k, v in inst.items()})
         return out
+
+    def browser_draft(self):
+        """A copy of the in-memory return for the automatic browser draft, without a saved revision."""
+        self._need_store()
+        return copy.deepcopy(self._draft)
+
+    def browser_restore(self, data):
+        """Put an automatic browser draft's in-memory return back as unsaved changes."""
+        self._need_store()
+        if not isinstance(data, dict):
+            raise refuse("Client file", "Draft", "The draft data is not a return.", "Discard the draft or start again.")
+        self._draft = copy.deepcopy(data)
+        self.dirty = True
 
     def save(self):
         store = self._need_store()

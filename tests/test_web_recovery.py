@@ -148,6 +148,41 @@ class WebRecoveryTests(unittest.TestCase):
         web_clients.open_client(path.name, "stored password 1")
         self.assertIsNone(web_clients.draft_snapshot())
 
+    def test_automatic_draft_and_recovery_keep_unsaved_typing_without_a_revision(self):
+        web_clients.start_return("1040", 2025)
+        web_clients.ws().set_value("1040", "1040:p1:1z", "1357")
+        web_clients.ws().save()
+        web_clients.ws().set_value("1040", "1040:p1:1z", "2468")   # typed, not saved
+        snap = web_clients.draft_snapshot()
+        self.assertEqual([row["revision"] for row in web_clients.ws().revisions()], [1])
+        web_clients.recovery_enable(PASSWORD)
+        self.assertEqual([row["revision"] for row in web_clients.ws().revisions()], [1])
+        self.assertEqual(web_clients.ws().values("1040"), {"1040:p1:1z": "2468"})
+
+        self.reset_engine()
+        for path in web_clients.SESSION.glob("*.taxora"):
+            path.unlink()
+        web_clients.draft_restore(snap)
+        self.assertEqual(web_clients.ws().values("1040"), {"1040:p1:1z": "2468"})
+        self.assertEqual([row["revision"] for row in web_clients.ws().revisions()], [1])
+        self.assertEqual(web_clients.ws().save(), 2)
+        self.assertEqual(web_clients.ws().values("1040"), {"1040:p1:1z": "2468"})
+
+    def test_recovery_copy_keeps_unsaved_typing_without_a_revision(self):
+        web_clients.start_return("1040", 2025)
+        web_clients.ws().set_value("1040", "1040:p1:1z", "1357")
+        web_clients.ws().save()
+        web_clients.ws().set_value("1040", "1040:p1:1z", "2468")   # typed, not saved
+        snap = web_clients.recovery_enable(PASSWORD)
+        self.assertEqual([row["revision"] for row in web_clients.ws().revisions()], [1])
+        self.reset_engine()
+        for path in web_clients.SESSION.glob("*.taxora"):
+            path.unlink()
+        made = web_clients.recovery_restore(snap, PASSWORD)
+        self.assertEqual(made["summary"]["name"], "My return")
+        self.assertEqual(web_clients.ws().values("1040"), {"1040:p1:1z": "2468"})
+        self.assertEqual([row["revision"] for row in web_clients.ws().revisions()], [1])
+
     def test_seal_bytes_rejects_a_wrong_key_or_tampering(self):
         key, other = bytes(range(32)), bytes(range(1, 33))
         sealed = enc.seal_bytes(b"taxora recovery test", key)
