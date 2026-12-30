@@ -1,5 +1,9 @@
 # Known issues
 
+## 2026-12-30 individual returns and state dates
+- **Texas franchise report year:** the built Texas calculation and forms are report year 2025 (accounting periods ending in 2024). Report year 2026, needed for 2025 books, is not built: the official 2026 forms returned HTTP 403.
+- 1040, Mississippi and Louisiana filing copies cover simple wage returns only; see the plan.
+
 ## 2026-12-30 business return printing
 - Fixed: Forms 1120 and 1120-S printed Schedule L in the wrong columns (beginning balances in shaded column (a), accumulated depreciation where the net amount belongs); the 1120-S Schedule K-1 printed the shareholder's name in the corporation's EIN box; Form 1120-F had one mislabelled box.
 - Drafts of 1120, 1120-S and 1120-H are stamped on every page. **1120-S has no filing copy.** 1120 filing copies cover only simple returns; see the plan's Block 1 status.

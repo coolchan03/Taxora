@@ -2400,3 +2400,6 @@ Added limited 2025 fiduciary and estate tax calculations, multi-country K-2/K-3 
 
 Added approval and filing copies for 1120 and 1120-H, draft stamps, page 1 addresses and statement pages; fixed Schedule L columns, K-1 identity boxes, screen labels, the emulator crash check and tracebacks in the filing command. A separate review found the first 1120-S/1120 gates unsafe; they now refuse what the printer cannot finish. Full suite: 8,853 passed, 47 skipped. Not verified: Windows, a real device, a qualified tax review.
 
+## 2026-12-30: simple individual filing copies (1040, MS 80-105/80-107, LA IT-540)
+
+Draft, approval and filing copy for wage-earner returns, with identity boxes printed. Texas blocked on the 2026 report forms. Not verified: Windows, a qualified tax review.
