@@ -1,7 +1,7 @@
 # What is left to do
 
 Updated 2026-12-30. Listed in the owner's priority order.
-Latest release: **v1.0.12** (main, 2026-12-29; tagged release `v1.0.12` with Windows exe, web zip, debug-signed web-wrapper APK and GitHub Pages https://coolchan03.github.io/Taxora/).
+Latest release: **v1.0.13** (main, 2026-12-30; tagged release `v1.0.13` with Windows exe, web zip, debug-signed web-wrapper APK and GitHub Pages https://coolchan03.github.io/Taxora/). Native Android debug prerelease `android-debug-v1.0.13` is separate. Owner signing secrets are still absent, so the web-wrapper APK cannot update an owner-signed install in place.
 
 ## 0. First, when work resumes
 
