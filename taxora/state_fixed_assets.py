@@ -42,6 +42,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.diagnostics import refuse
 from taxora.money import money
+from taxora.release_scope import require_state_package
 
 SCHEMA = "taxora/state-fixed-assets/1"
 SUPPORTED_STATES = ("PA",)
@@ -127,6 +128,7 @@ def pennsylvania_schedule(ledger_result) -> dict:
     Positive net_adjustment is a PA add-back to income (federal depreciation exceeds
     PA depreciation). A negative net_adjustment is a PA subtraction.
     """
+    require_state_package("PA")
     if type(ledger_result) is not dict or type(ledger_result.get("assets")) not in (list, tuple):
         raise refuse(FORM, "Ledger", "Give a fixed-asset ledger result from build_ledger().",
                      "Build the federal fixed-asset ledger first, then request the PA schedule.")

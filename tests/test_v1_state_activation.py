@@ -15,7 +15,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SKIP = {"state_registry.py", "state_residency.py", "state_transfers.py", "state_al_tables_2025.py",
         "state_ca_tables_2025.py", "state_template.py", "state_coverage.py",
         # 2024 and 2026 are explicit blocked_source status layers; they do not compute a state package.
-        "state_2024.py", "state_2026.py"}
+        "state_2024.py", "state_2026.py",
+        # A fixed-asset helper, not one state's module; its PA switch is checked by its own test below.
+        "state_fixed_assets.py"}
 CODES = {"AK", "AL", "AR", "AZ", "CA", "CO", "CT", "DC", "DE", "FL", "GA", "HI", "IA", "ID", "IL", "IN", "KS", "KY", "LA", "MA", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "ND", "NE", "NJ", "NM", "NY", "OH", "OK", "OR", "PA", "RI", "SC", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV"}
 
 
@@ -162,3 +164,12 @@ def test_every_public_state_function_checks_the_switch():
             checked.setdefault(code, []).append(node.name)
     assert set(checked) == CODES, sorted(checked)
     assert sum(len(v) for v in checked.values()) >= 60
+
+
+def test_pennsylvania_fixed_asset_schedule_checks_the_switch(monkeypatch):
+    from taxora import state_fixed_assets
+    from taxora.diagnostics import DiagnosticError
+
+    monkeypatch.setenv("TAXORA_STATES", "0")
+    with pytest.raises(DiagnosticError, match="(?i)state"):
+        state_fixed_assets.pennsylvania_schedule({"tax_year": 2025, "assets": []})
