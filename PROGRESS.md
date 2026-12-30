@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2026-12-30 baseline, scoreboard and Form 1065 filing copy
+
+- Full suite with pinned references fetched: 8,717 passed, 10 failed, 52 skipped, 1 collection error before fixes; most were missing test libraries (`pymupdf`, `fonttools`). Fixed: PA fixed-asset workpaper now honors the state switch; W-2 grid test. Still failing: generic "Line N" captions on several 1120-family niche screens. The full suite was not rerun after the fixes.
+- Official PDFs that could not be fetched: all CA, MA, ME (HTTP 403) and FL; partial misses for AR, DE, OH, SC, WI, WV and one BBA file.
+- Added `docs/SCOREBOARD.md` (generated) and `taxora/filing_approval.py` for Form 1065; fixed K-1 box 20 code Z being left off the printed K-1.
+
 ## 2026-12-30 release 1.0.13 publication
 - **Version 1.0.13 published:** commits `ab45f10b` (code and version bump) and `b96bee74` (explicit debug-signed publish override) are on `main`. `scripts/release_check.py`, `tests/test_version.py` and `tests/test_android_signing.py` (20 passed), workflow YAML parse and `git diff --check` passed before publishing.
 - **Platforms published:** release `v1.0.13` (tag at `b96bee74`) has `Taxora-1.0.13.exe` (63,549,826 bytes), `taxora-web-1.0.13.zip` (47,892,657 bytes) and `Taxora-web-1.0.13-DEBUG-SIGNED.apk` (47,911,231 bytes). Windows workflow run `52777824804` passed. Publish workflow run `52777824539` passed for build (Playwright phone/desktop, APK), Android emulator device check, release upload and Pages deployment. Pages is live at https://coolchan03.github.io/Taxora/ (HTTP 200; deployment `8962351837` at `b96bee74`, updated 2026-12-30T15:25:49Z).
