@@ -5,6 +5,8 @@
 - Full suite with pinned references fetched: 8,717 passed, 10 failed, 52 skipped, 1 collection error before fixes; most were missing test libraries (`pymupdf`, `fonttools`). Fixed: PA fixed-asset workpaper now honors the state switch; W-2 grid test. Still failing: generic "Line N" captions on several 1120-family niche screens. The full suite was not rerun after the fixes.
 - Official PDFs that could not be fetched: all CA, MA, ME (HTTP 403) and FL; partial misses for AR, DE, OH, SC, WI, WV and one BBA file.
 - Added `docs/SCOREBOARD.md` (generated) and `taxora/filing_approval.py` for Form 1065; fixed K-1 box 20 code Z being left off the printed K-1.
+- After a separate review: a filing copy now refuses unapproved pages, anything the set does not print, incomplete partnership addresses and "e-file" as the service center; the approval covers every printed value; K-1 STMT codes carry an asterisk. Full suite: 8,782 passed, 47 skipped; 3 failures (two stale audit reports, since regenerated, and the generic captions).
+- Known limits, not fixed: draft wording is stripped by text match, so the same words typed by a user would be removed from a filing copy; whole-dollar returns show cents on statement pages; partner addresses are not checked.
 
 ## 2026-12-30 release 1.0.13 publication
 - **Version 1.0.13 published:** commits `ab45f10b` (code and version bump) and `b96bee74` (explicit debug-signed publish override) are on `main`. `scripts/release_check.py`, `tests/test_version.py` and `tests/test_android_signing.py` (20 passed), workflow YAML parse and `git diff --check` passed before publishing.

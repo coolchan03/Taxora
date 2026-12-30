@@ -1,17 +1,19 @@
 """Reviewer approval of one exact Form 1065 return, which removes the draft stamp.
 
-The approval is bound to a digest of the entered return and the calculated result, so any
-change to either (including a change in how Taxora calculates) lapses it. Nothing here
+The approval is bound to a digest of the entered return, the calculated result and every
+value and statement line that gets printed, so a change to any of them lapses it. A filing
+copy is refused for a return that calls for anything this set does not print. Nothing here
 signs the return or sends it: it is signed by hand and mailed.
 
 Usage:
     python -m taxora.filing_approval INPUT.json OUTPUT.pdf
-        shows the digest to approve and writes nothing
+        writes the stamped draft to review and shows the digest to approve
     python -m taxora.filing_approval INPUT.json OUTPUT.pdf --reviewer NAME --digest DIGEST
         writes the filing copy
 """
 import argparse
 import json
+import re
 from datetime import date as _date
 from hashlib import sha256
 from pathlib import Path
@@ -33,10 +35,76 @@ def _built(q, tax_year):
     return build(q, tax_year=tax_year)
 
 
+# Page 1 lines that need a form or statement this set does not print.
+UNPRINTED_PAGE1 = (("cost_of_goods_sold", "line 2 needs Form 1125-A"),
+                   ("ordinary_income_other_partnerships", "line 4 needs an attached statement"),
+                   ("net_farm_profit", "line 5 needs Schedule F"),
+                   ("other_income", "line 7 needs an attached statement"))
+_ENTITY_SUFFIX = re.compile(r"(?i)^(l\.?l\.?c|l\.?l\.?p|l\.?p|inc|ltd|p\.?c|pllc|co|corp)\.?$")
+_STATE_ZIP = re.compile(r"^[A-Z]{2} \d{5}(-\d{4})?$")
+
+
+def not_printed(q, result):
+    """What the return calls for that the Form 1065 set does not print, in plain words."""
+    from .form1065_pdf import required_from_inputs
+
+    out = [str(entry) for entry in result.get("attachments") or []]
+    out += sorted(f"Form {key.upper()}" for key in required_from_inputs(q, result) if key != "1065sk1")
+    if q.get("header", {}).get("J"):
+        out.append("item J says Schedules C and M-3 are attached")
+    page1 = q.get("page1", {})
+    out += [why for key, why in UNPRINTED_PAGE1 if float(page1.get(key) or 0)]
+    for line, answer in (q.get("schedule_b", {}).get("answers") or {}).items():
+        if answer is True or (line == "13a" and str(answer or "0") != "0"):
+            out.append(f"Schedule B question {line} can call for a form or statement")
+    return out
+
+
+def _check_mailable(q, result):
+    """Refuse a return that is open, incomplete on its face, or calls for unprinted pages."""
+    if not result.get("complete") or result.get("open_items"):
+        raise _refuse("The return still has open items.", "Clear every open item and review the new draft.")
+    firm = (q.get("k1_parts") or {}).get("partnership") or {}
+    parts = [part.strip() for part in str(firm.get("name_address", "")).split(",")]
+    if len(parts) < 4 or _ENTITY_SUFFIX.match(parts[1]) or not _STATE_ZIP.match(parts[-1]):
+        raise _refuse("The partnership name and address is not complete enough to mail.",
+                      "Enter it as: Name, street, city, ST 12345. Leave commas out of the name.")
+    center = str(firm.get("irs_center", "")).strip()
+    if not center or center.lower() == "e-file":
+        raise _refuse(f"Schedule K-1 item C says {center or 'nothing'}, which is not a service center (e-file is for "
+                      "electronic returns).", "Enter the IRS service center the return is mailed to.")
+    missing = not_printed(q, result)
+    if missing:
+        raise _refuse("A filing copy is not available; these are not printed: " + "; ".join(missing) + ".",
+                      "Attach and check those pages by hand, or wait until Taxora prints them.")
+
+
+def _plain(value):
+    """Print values (which have tuple keys) as something JSON can hash in a stable order."""
+    if isinstance(value, dict):
+        return sorted((str(key), _plain(item)) for key, item in value.items())
+    if isinstance(value, (list, tuple)):
+        return [_plain(item) for item in value]
+    return value
+
+
+def _printed(q, result, header_print):
+    from .form1065_pdf import form_values, partner_statements, statements
+
+    forms = result["forms"]
+    items = list(statements(forms))
+    for partner in sorted(forms["k1s"]):
+        items.extend(partner_statements(forms, partner))
+    return {"values": form_values(result, q, header_print=header_print), "statements": items}
+
+
 def digest_1065(q, *, tax_year=2025, header_print=None, result=None):
-    """SHA-256 of everything that decides what the printed return says."""
+    """SHA-256 of the entered return, the result and everything that gets printed from it."""
+    if tax_year != 2025:
+        raise _refuse(f"Filing copies are built for tax year 2025 only, not {tax_year}.", "Use a 2025 return.")
     result = _built(q, tax_year) if result is None else result
-    content = {"form": "1065", "tax_year": tax_year, "input": q, "header_print": header_print, "result": result}
+    content = {"form": "1065", "tax_year": tax_year, "input": q, "header_print": header_print, "result": result,
+               "printed": _plain(_printed(q, result, header_print))}
     raw = json.dumps(content, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
     return sha256(raw.encode("utf-8")).hexdigest()
 
@@ -50,9 +118,7 @@ def approve_1065(q, *, reviewer, date, digest, tax_year=2025, header_print=None)
     except (TypeError, ValueError):
         raise _refuse("The approval date is not a date.", "Give the review date as YYYY-MM-DD.") from None
     result = _built(q, tax_year)
-    if not result.get("complete") or result.get("open_items"):
-        raise _refuse("The return still has open items, so it cannot be approved.",
-                      "Clear every open item, review the new draft, then approve it.")
+    _check_mailable(q, result)
     if digest != digest_1065(q, tax_year=tax_year, header_print=header_print, result=result):
         raise _refuse("The return has changed since it was reviewed.",
                       "Review the current draft and approve its digest.")
@@ -65,8 +131,7 @@ def check_1065(approval, q, result, *, tax_year, header_print=None):
             or not str(approval.get("reviewer", "")).strip() or not approval.get("date")):
         raise _refuse(f"This is not an approval of a {tax_year} Form 1065.",
                       "Approve this return and pass that approval.")
-    if not result.get("complete") or result.get("open_items"):
-        raise _refuse("The return still has open items.", "Clear them and approve the return again.")
+    _check_mailable(q, result)
     if approval.get("digest") != digest_1065(q, tax_year=tax_year, header_print=header_print, result=result):
         raise _refuse("The return has changed since it was approved.", "Review it again and record a new approval.")
 
@@ -95,15 +160,18 @@ def main(argv=None):
     parser.add_argument("--digest")
     args = parser.parse_args(argv)
     q = json.loads(args.input.read_text(encoding="utf-8"))
-    if not args.reviewer:
-        print(f"Digest: {digest_1065(q)}")
-        print("Review the draft, then run again with --reviewer NAME --digest DIGEST.")
-        return 0
-    approval = approve_1065(q, reviewer=args.reviewer, date=_date.today().isoformat(), digest=args.digest)
     templates = default_template_dir()
     if templates is None:
         raise _refuse("The official 2025 Form 1065 PDFs are not downloaded.",
                       "Run scripts/fetch_pinned_references.py for data/irs-2025-pdf-sha256.json.")
+    if not args.reviewer:
+        _, pdf, _ = build_1065_pdf(q, templates, copy="government")
+        args.output.write_bytes(pdf)
+        print(f"Draft written to {args.output}.")
+        print(f"Digest: {digest_1065(q)}")
+        print("Review the draft, then run again with --reviewer NAME --digest DIGEST.")
+        return 0
+    approval = approve_1065(q, reviewer=args.reviewer, date=_date.today().isoformat(), digest=args.digest)
     _, pdf, _ = build_1065_pdf(q, templates, copy="government", approval=approval)
     args.output.write_bytes(pdf)
     print(f"Filing copy written to {args.output}. Sign it by hand before mailing.")

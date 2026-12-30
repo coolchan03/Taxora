@@ -405,7 +405,8 @@ def k1_fields(k1, parts=None, partner=None):
             # Codes not printed in the box: on the partner's statement (see k1_statements).
         for (code_field, amount_field), (code, amount) in zip(slots, coded):
             # i1065 line 17f: other AMT items go in box 17 as code F with an asterisk and a statement.
-            fields[code_field] = "F*" if (box, code) == ("17", "F") else code
+            starred = (box, code) == ("17", "F") or (amount == "STMT" and code != "*")
+            fields[code_field] = f"{code}*" if starred else code
             fields[amount_field] = amount if amount == "STMT" else _amount(amount)
     fields.update({f"f1_{n}[0]": _amount(rows.get("L." + key)) or (_text(0) if "L." + key in rows else "")
                    for key, n in K1_L.items()})
@@ -990,6 +991,8 @@ def build_1065_pdf(q, template_dir, *, attachments=None, required_attachments=()
     values = (form_values_2024(result, q, header_print=header_print) if tax_year == 2024
               else form_values(result, q, header_print=header_print))
     if approval is not None:
+        if attachments or unverified:
+            raise PrintSetError("A filing copy holds only what was approved: leave out attachments and unverified forms.")
         # A caller-supplied result is never trusted for a filing copy.
         from .form1065_return import build
         result = build(q, tax_year=tax_year)
