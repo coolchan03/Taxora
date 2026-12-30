@@ -120,13 +120,15 @@ export async function entryView(root) {
         view.ready();
       } else {
         body.replaceChildren(screenView(await rpc("screen", { form: current }), {
-          onInput: () => previewSoon(), onFocus: (name) => panel?.follow({ form: current, name }), onSaved: () => panel?.refresh(0) }));
+          onInput: () => previewSoon(), onFocus: (name) => panel?.follow({ form: current, name }), onSaved: () => panel?.refresh(0),
+          onBeforeSave: () => { clearTimeout(soon); previewTicket += 1; } }));
       }
       follow();
     } catch (error) { body.replaceChildren(refusal(error)); }
   };
   let soon = 0, previewTicket = 0;
   // A failed or obsolete preview update never removes typed entries; it only reports "Preview unavailable".
+  // An explicit Save or Calculate cancels the pending autosave so it cannot run after the save and mark the screen dirty again.
   const previewSoon = () => {
     clearTimeout(soon);
     const form = current;
@@ -152,7 +154,7 @@ export async function entryView(root) {
   if (previewOn) setPreview(true);
 }
 
-function screenView(data, { onInput, onFocus, onSaved }) {
+function screenView(data, { onInput, onFocus, onSaved, onBeforeSave }) {
   const inputs = {};
   const dirty = new Set();
   const unsaved = h("span", { class: "note", role: "status" });
@@ -199,6 +201,7 @@ function screenView(data, { onInput, onFocus, onSaved }) {
 
   const out = h("div", { "aria-live": "polite" });
   const save = action(h("button", { type: "button", class: "primary", id: "save-screen" }, "Save"), out, async () => {
+    onBeforeSave?.();
     const mine = drafts.get(key)?.rev ?? 0;
     const saved = await rpc("save_screen", { form: data.form, values: changes() });
     const held = drafts.get(key);
@@ -225,6 +228,7 @@ function screenView(data, { onInput, onFocus, onSaved }) {
     });
     const reviewed = h("input", { type: "checkbox", name: "reviewed" });
     const button = action(h("button", { type: "button", id: "calculate-screen" }, "Calculate"), out, async () => {
+      onBeforeSave?.();
       const mine = drafts.get(key)?.rev ?? 0;
       const result = await rpc("calculate_screen", { form: data.form, values: changes(), reviewed: reviewed.checked,
         answers: Object.fromEntries(Object.entries(answers).map(([k, v]) => [k, v.value])) });
