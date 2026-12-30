@@ -31,7 +31,7 @@ def s_case():
 def c_case():
     """The small-corporation case with no cost of goods sold (no Form 1125-A) and its two statements."""
     q = tiny()
-    q["schedule_k"] = answers(**{"29c": False})
+    q["schedule_k"] = answers()
     q["page1"].update(gross_receipts="150000", cost_of_goods_sold="0")
     q["statements"] = {"p1:10": [{"description": "Miscellaneous income", "amount": "500"}],
                        "p1:26": [{"description": "Office expense", "amount": "31500"}]}
