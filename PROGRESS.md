@@ -2403,3 +2403,7 @@ Added approval and filing copies for 1120 and 1120-H, draft stamps, page 1 addre
 ## 2026-12-30: simple individual filing copies (1040, MS 80-105/80-107, LA IT-540)
 
 Draft, approval and filing copy for wage-earner returns, with identity boxes printed. Texas blocked on the 2026 report forms. Not verified: Windows, a qualified tax review.
+
+## 2026-12-30: approve-then-print for state forms; app names
+
+Any 2025 state form with a print map can be approved and printed unstamped (8965 tests passed before the app rename). Android apps renamed. Verified 2026 IRS pins are current. Not verified: Windows, a real device, a qualified tax review.
