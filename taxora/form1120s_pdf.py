@@ -472,7 +472,7 @@ def required_from_inputs(q, result, tax_year=2025):
 
 
 def build_1120s_pdf(q, template_dir, *, attachments=None, required_attachments=(), copy="client",
-                    tax_year=2025, result=None):
+                    tax_year=2025, result=None, approval=None):
     """Return (result, pdf_bytes, manifest) for the complete 1120-S PDF set.
 
     ``attachments`` maps a form key to its print values; ``required_attachments``
@@ -490,9 +490,17 @@ def build_1120s_pdf(q, template_dir, *, attachments=None, required_attachments=(
     """
     if tax_year not in (2024, 2025):
         raise PrintSetError(f"Form 1120-S PDF set supports tax years 2024 and 2025, not {tax_year!r}.")
-    if result is None:
-        result = build(q, tax_year=tax_year)
+    from taxora import corporate_filing
+
+    if approval is not None and (attachments or tax_year != 2025):
+        raise PrintSetError("A 2025 filing copy holds only what was approved: leave out attachments.")
+    if approval is not None or result is None:
+        result = build(corporate_filing.core(q), tax_year=tax_year)
+    if approval is not None:
+        corporate_filing.check("1120s", approval, q, result)
     values = form_values(result, q, year=tax_year)
+    if tax_year == 2025:
+        values["1120s"].update(corporate_filing.mailing_values("1120s", q, result))
     if attachments:
         for form, form_values_map in attachments.items():
             if form in values:
@@ -501,6 +509,7 @@ def build_1120s_pdf(q, template_dir, *, attachments=None, required_attachments=(
     required = set(required_attachments) | required_from_inputs(q, result, tax_year=tax_year)
     pdf, manifest = build_return_set("1120s", values, template_dir, required=sorted(required), copy=copy,
                                      year=tax_year)
+    pdf, manifest = corporate_filing.finish("1120s", pdf, manifest, q, approval=approval)
     return result, pdf, manifest
 
 

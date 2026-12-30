@@ -1,4 +1,4 @@
-"""Reviewer approval of one exact Form 1065 return, which removes the draft stamp.
+"""Reviewer approval of one exact 2025 business return, which removes the draft stamp.
 
 The approval is bound to a digest of the entered return, the calculated result and every
 value and statement line that gets printed, so a change to any of them lapses it. A filing
@@ -6,7 +6,7 @@ copy is refused for a return that calls for anything this set does not print. No
 signs the return or sends it: it is signed by hand and mailed.
 
 Usage:
-    python -m taxora.filing_approval INPUT.json OUTPUT.pdf
+    python -m taxora.filing_approval [--form 1065|1120s|1120] INPUT.json OUTPUT.pdf
         writes the stamped draft to review and shows the digest to approve
     python -m taxora.filing_approval INPUT.json OUTPUT.pdf --reviewer NAME --digest DIGEST
         writes the filing copy
@@ -27,6 +27,16 @@ STAMPS = ("DRAFT - NOT FOR FILING - ", "DRAFT - NOT FOR FILING\n", "DRAFT - NOT 
 
 def _refuse(message, fix):
     return refuse(FORM, "approval", message, fix)
+
+
+def signed(reviewer, date):
+    """An approval names who reviewed and when."""
+    if type(reviewer) is not str or not reviewer.strip():
+        raise _refuse("The approval has no reviewer name.", "Give the name of the person who reviewed the return.")
+    try:
+        _date.fromisoformat(date)
+    except (TypeError, ValueError):
+        raise _refuse("The approval date is not a date.", "Give the review date as YYYY-MM-DD.") from None
 
 
 def _built(q, tax_year):
@@ -111,12 +121,7 @@ def digest_1065(q, *, tax_year=2025, header_print=None, result=None):
 
 def approve_1065(q, *, reviewer, date, digest, tax_year=2025, header_print=None):
     """Return the approval record for the return whose digest the reviewer checked."""
-    if type(reviewer) is not str or not reviewer.strip():
-        raise _refuse("The approval has no reviewer name.", "Give the name of the person who reviewed the return.")
-    try:
-        _date.fromisoformat(date)
-    except (TypeError, ValueError):
-        raise _refuse("The approval date is not a date.", "Give the review date as YYYY-MM-DD.") from None
+    signed(reviewer, date)
     result = _built(q, tax_year)
     _check_mailable(q, result)
     if digest != digest_1065(q, tax_year=tax_year, header_print=header_print, result=result):
@@ -151,28 +156,38 @@ def unstamped(value):
 
 
 def main(argv=None):
-    from .form1065_pdf import build_1065_pdf, default_template_dir
+    from . import corporate_filing, form1065_pdf, form1120_pdf, form1120s_pdf
 
+    builders = {"1065": (form1065_pdf, form1065_pdf.build_1065_pdf), "1120s": (form1120s_pdf, form1120s_pdf.build_1120s_pdf),
+                "1120": (form1120_pdf, form1120_pdf.build_1120_pdf)}
     parser = argparse.ArgumentParser(prog="python -m taxora.filing_approval", description=__doc__.splitlines()[0])
     parser.add_argument("input", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--form", choices=sorted(builders), default="1065")
     parser.add_argument("--reviewer")
     parser.add_argument("--digest")
     args = parser.parse_args(argv)
     q = json.loads(args.input.read_text(encoding="utf-8"))
-    templates = default_template_dir()
+    module, build_pdf = builders[args.form]
+    templates = module.default_template_dir()
     if templates is None:
-        raise _refuse("The official 2025 Form 1065 PDFs are not downloaded.",
+        raise _refuse("The official 2025 PDFs are not downloaded.",
                       "Run scripts/fetch_pinned_references.py for data/irs-2025-pdf-sha256.json.")
+    kwargs = {"copy": "government"} if args.form == "1065" else {}
+    if args.form == "1065":
+        digest_of, approve = digest_1065, approve_1065
+    else:
+        digest_of = lambda value: corporate_filing.digest(args.form, value)
+        approve = lambda value, **kw: corporate_filing.approve(args.form, value, **kw)
     if not args.reviewer:
-        _, pdf, _ = build_1065_pdf(q, templates, copy="government")
+        _, pdf, _ = build_pdf(q, templates, **kwargs)
         args.output.write_bytes(pdf)
         print(f"Draft written to {args.output}.")
-        print(f"Digest: {digest_1065(q)}")
+        print(f"Digest: {digest_of(q)}")
         print("Review the draft, then run again with --reviewer NAME --digest DIGEST.")
         return 0
-    approval = approve_1065(q, reviewer=args.reviewer, date=_date.today().isoformat(), digest=args.digest)
-    _, pdf, _ = build_1065_pdf(q, templates, copy="government", approval=approval)
+    approval = approve(q, reviewer=args.reviewer, date=_date.today().isoformat(), digest=args.digest)
+    _, pdf, _ = build_pdf(q, templates, approval=approval, **kwargs)
     args.output.write_bytes(pdf)
     print(f"Filing copy written to {args.output}. Sign it by hand before mailing.")
     return 0

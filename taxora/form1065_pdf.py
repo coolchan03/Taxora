@@ -491,7 +491,7 @@ def partner_statements(forms, partner):
     return out
 
 
-def _append_statements(writer, identity, items, *, filing=False):
+def _append_statements(writer, identity, items, *, filing=False, heading="2025 Form 1065 statement"):
     font = DictionaryObject({NameObject(k): NameObject(v) for k, v in COURIER.items()})
     header = wrap(identity, STATEMENT_WIDTH)
     for title, body in items:
@@ -501,7 +501,7 @@ def _append_statements(writer, identity, items, *, filing=False):
             page = writer.add_blank_page(width=612, height=792)
             page[NameObject("/Resources")] = DictionaryObject({
                 NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})})
-            title_line = "2025 Form 1065 statement" if filing else f"{DRAFT}    2025 Form 1065 statement"
+            title_line = heading if filing else f"{DRAFT}    {heading}"
             lines = [title_line, *header,
                      f"{title}    page {n} of {len(chunks)}", "-" * STATEMENT_WIDTH, *chunk]
             # Hex strings keep entered text apart from PDF operators.

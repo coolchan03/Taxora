@@ -393,7 +393,8 @@ def form_values(result, q, year=2025):
     return values
 
 
-def build_1120_pdf(q, template_dir, *, attachments=None, required_attachments=(), copy="client", tax_year=2025):
+def build_1120_pdf(q, template_dir, *, attachments=None, required_attachments=(), copy="client", tax_year=2025,
+                   approval=None):
     """Return (result, pdf_bytes, manifest) for the Form 1120 PDF set (2024 or 2025).
 
     Page 1, Schedule J (page 3) and Schedule L/M-1/M-2 (page 6) come from the year's
@@ -406,8 +407,16 @@ def build_1120_pdf(q, template_dir, *, attachments=None, required_attachments=()
         raise PrintSetError("Form 1120 PDF set supports tax years 2024 and 2025.")
     if tax_year != 2025 and attachments and "4562" in attachments:
         raise PrintSetError("Form 4562 official PDF fill (Part VI and Section C) is built for tax year 2025 only.")
-    result = build(q, tax_year=tax_year)
+    from taxora import corporate_filing
+
+    if approval is not None and (attachments or tax_year != 2025):
+        raise PrintSetError("A 2025 filing copy holds only what was approved: leave out attachments.")
+    result = build(corporate_filing.core(q), tax_year=tax_year)
+    if approval is not None:
+        corporate_filing.check("1120", approval, q, result)
     values = form_values(result, q, year=tax_year)
+    if tax_year == 2025:
+        values["1120"].update(corporate_filing.mailing_values("1120", q, result))
     if attachments:
         for form, form_values_map in attachments.items():
             if form in values:
@@ -415,6 +424,7 @@ def build_1120_pdf(q, template_dir, *, attachments=None, required_attachments=()
             values[form] = form_values_map
     required = set(required_attachments) | required_from_inputs(q, result, tax_year)
     pdf, manifest = build_return_set("1120", values, template_dir, required=sorted(required), copy=copy, year=tax_year)
+    pdf, manifest = corporate_filing.finish("1120", pdf, manifest, q, approval=approval)
     return result, pdf, manifest
 
 
