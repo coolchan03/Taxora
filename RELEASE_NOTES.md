@@ -1,3 +1,14 @@
+# Taxora v1.0.14
+
+Filing copies you can mail, for simple returns, after you check and approve them: federal 1040 (single or married filing jointly), 1065, 1120, 1120-H, Mississippi 80-105, Louisiana IT-540 and any 2025 state form with a print map. New "Filing copies" window in the Windows app and screens in the web and Android app; the return is still a JSON file (state forms can be typed in the web app). Fixes four crashes found by a code audit. The full Android app is now named "Taxora".
+
+**Before you use it**
+- No tax professional has reviewed any rule or printout. Check every page before you approve, sign or mail it.
+- The Android APK is debug-signed. It may not install over an earlier copy, and uninstalling deletes the clients stored on the phone: export them first.
+- 1120-S prints drafts only. 2026 has no filing copies. There is no e-filing.
+
+See `docs/release-notes.md`, `docs/FEATURES.md` and `docs/AUDIT_2026-12-30.md`.
+
 # Taxora v1.0.13
 
 Form 8813 (tax year 2026), Form 8980 workpaper and review copy, Forms 8985/8986 official XFA fill, Schedule R-1 source reading, Pennsylvania 2025 fixed-asset workpaper, fail-closed Android release signing, and 2010-2017 Schedule D/Form 8615/credits. Also includes Form 706 Schedule P, Form 1120-L Schedule M-3, 1065 K-2/K-3 Parts V-XIII printing and audit/caption fixes. Release 1.0.13 includes a debug-signed web-wrapper APK because owner signing secrets are absent; it cannot update an owner-signed install in place. No return is filing-ready. See `docs/release-notes.md`.

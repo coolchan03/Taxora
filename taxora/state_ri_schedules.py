@@ -99,6 +99,8 @@ def _column(table, column):
 def use_tax_schedule_u(entry, *, option=1):
     """2025 RI Schedule U. Option 1: 7% of purchases less sales tax paid elsewhere. Option 2: the lookup
     table by federal AGI (0.08% from $100,300), plus 7% of each purchase of $1,000 or more."""
+    require_state_package("RI")
+
     def no(message):
         return refuse('State RI Schedules', '15a', f"{F} Schedule U: {message}", f"{F} Schedule U: {message}")
 
