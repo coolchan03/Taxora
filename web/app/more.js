@@ -110,6 +110,65 @@ async function priorOpening(root) {
   }
 }
 
+// A stamped draft first; then the name of the person who checked it makes the copy to mail.
+// `request` returns { form, text, blanks } for what is on screen now.
+function filingBlock(request) {
+  const out = h("div", { "aria-live": "polite", class: "filing-out" }), done = h("div", { "aria-live": "polite", class: "filing-final" });
+  const reviewer = h("input", { name: "reviewer", autocomplete: "name" });
+  let digest = "";
+  const result = async (made, name, lead) => {
+    const bytes = await send("get", { path: made.path });
+    return [h("p", null, `${lead} ${made.message}`),
+      h("div", { class: "actions" }, h("button", { type: "button", onclick: () => saveFile(name, bytes, "application/pdf") }, `Save ${name}`),
+        window.TaxoraAndroid ? h("button", { type: "button", onclick: () => printFile(name, bytes) }, "Print") : null)];
+  };
+  const draft = action(h("button", { type: "button", class: "make-draft" }, "Make draft to check"), out, async () => {
+    done.replaceChildren();
+    digest = "";
+    const made = await rpc("filing_copy", await request());
+    digest = made.digest;
+    return result(made, "draft.pdf", "Draft made. Check every page.");
+  });
+  const approve = action(h("button", { type: "button", class: "primary approve-copy" }, "Approve and make filing copy"), done, async () => {
+    if (!reviewer.value.trim()) throw new Error("Type the name of the person who checked the draft.");
+    const made = await rpc("filing_copy", { ...(await request()), reviewer: reviewer.value.trim(), digest });
+    return result(made, "filing-copy.pdf", "Filing copy made.");
+  });
+  return h("div", null, h("div", { class: "actions" }, draft), out,
+    field("Checked by", reviewer, "Approving removes the draft stamp. It records that you checked this draft."),
+    h("div", { class: "actions" }, approve), done);
+}
+
+const RETURNS = [["1040", "Form 1040 (simple)"], ["1065", "Form 1065"], ["1120", "Form 1120 (simple)"], ["1120h", "Form 1120-H"],
+  ["ms-80-105", "Mississippi 80-105 (simple)"], ["la-it540", "Louisiana IT-540 (simple)"]];
+
+async function filing(root) {
+  const form = select(RETURNS, "1040", { name: "filing-form" });
+  const file = h("input", { type: "file", accept: "application/json,.json", name: "filing-file" });
+  const text = area("filing-json", "");
+  const blanks = h("input", { type: "file", accept: "application/pdf", multiple: true, name: "filing-blanks" });
+  file.addEventListener("change", async () => { if (file.files[0]) text.value = await file.files[0].text(); });
+  const request = async () => {
+    if (!text.value.trim()) throw new Error("Load or paste the return file first.");
+    if (!/^(ms|la)-/.test(form.value)) await loadForms("2025", Object.values(window.taxora.build.forms["2025"]));
+    return { form: form.value, text: text.value, blanks: await uploaded(blanks.files) };
+  };
+  root.append(h("p", null, "Print a return to mail. Give the return file (JSON), check the draft, then approve it."),
+    h("div", { class: "grid" }, field("Return type", form), field("Load a return file", file),
+      field("Official state PDFs (Mississippi and Louisiana only)", blanks, "Download them from the state's website first.")),
+    field("Return file contents", text), filingBlock(request));
+}
+
+async function uploaded(files) {
+  const paths = [];
+  for (const [i, file] of [...files].entries()) {
+    const path = `/tmp/inbox/blank-${i}.pdf`;
+    await send("put", { path, bytes: await file.arrayBuffer() });
+    paths.push(path);
+  }
+  return paths;
+}
+
 async function states(root) {
   const list = await rpc("state_list");
   const cover = await rpc("state_coverage");
@@ -144,7 +203,7 @@ async function states(root) {
     });
     let print = null;
     if (template) {
-      const blank = h("input", { type: "file", accept: "application/pdf", name: "template" });
+      const blank = h("input", { type: "file", accept: "application/pdf", name: "template", multiple: true });
       print = h("div", null, field(`Blank official PDF for printing (${template.file})`, blank, `From ${template.url}`),
         h("div", { class: "actions" }, action(h("button", { type: "button" }, "Make review PDF"), out, async () => {
           if (!blank.files[0]) throw new Error("Choose the blank official PDF first.");
@@ -155,7 +214,13 @@ async function states(root) {
               + (made.missed.length ? ` Copy by hand: ${made.missed.join(", ")}.` : "")),
             h("button", { type: "button", onclick: () => saveFile("state-review.pdf", bytes, "application/pdf") }, "Save PDF"),
             window.TaxoraAndroid ? h("button", { type: "button", onclick: () => printFile("state-review.pdf", bytes) }, "Print") : null];
-        })));
+        })),
+        h("h2", null, "Copy to mail"),
+        h("p", { class: "note" }, "Prints the computed amounts and any schedules. Add names, SSN or EIN, address, check boxes and signature yourself. Choose every official PDF the form needs above."),
+        filingBlock(async () => {
+          if (!blank.files.length) throw new Error("Choose the blank official PDF first.");
+          return { form: "state", text: JSON.stringify({ form: meta.key, values: values() }), blanks: await uploaded(blank.files) };
+        }));
     }
     body.replaceChildren(warning(meta.unverified ? list.find((s) => s.key === meta.key).label : meta.label),
       grid, h("div", { class: "actions" }, run), print || "", out);
@@ -219,7 +284,7 @@ async function about(root) {
     h("ul", null, Object.values(info.unverified_2025).map((t) => h("li", null, t))));
 }
 
-const SECTIONS = [["2026", "Tax year 2026", year2026], ["prior", "Tax years 2018-2023", priorYears],
+const SECTIONS = [["filing", "Filing copies (to mail)", filing], ["2026", "Tax year 2026", year2026], ["prior", "Tax years 2018-2023", priorYears],
   ["opening", "Prior-year opening (rollover)", priorOpening], ["states", "State returns", states],
   ["workpapers", "Workpapers (JSON)", workpapers], ["preparer", "Preparer name", preparer], ["about", "About and limits", about]];
 

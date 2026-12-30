@@ -2,6 +2,11 @@
 
 Every filing copy is two steps: make a stamped draft, review it, then approve that exact draft.
 
+**In the web or Android app:** More > Filing copies (to mail) for 1040, 1065, 1120, 1120-H, Mississippi and
+Louisiana; More > State returns, under the state form, for other states. No digest is typed.
+
+**From the terminal (Windows):**
+
 ```
 python -m taxora.filing_approval --form FORM input.json draft.pdf
 python -m taxora.filing_approval --form FORM input.json final.pdf --reviewer "NAME" --digest DIGEST

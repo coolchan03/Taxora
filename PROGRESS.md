@@ -2407,3 +2407,7 @@ Draft, approval and filing copy for wage-earner returns, with identity boxes pri
 ## 2026-12-30: approve-then-print for state forms; app names
 
 Any 2025 state form with a print map can be approved and printed unstamped (8965 tests passed before the app rename). Android apps renamed. Verified 2026 IRS pins are current. Not verified: Windows, a real device, a qualified tax review.
+
+## 2026-12-30: filing copies in the web and Android app
+
+More > Filing copies, and an approve step on state forms. Verified: 8970 Python tests, web browser test, Chromium at 390px. Not verified: a real phone, Android emulator locally, Windows.
