@@ -1,4 +1,5 @@
 """Calendar-year review copy on the pinned IRS Form 1120-H (2025)."""
+import json
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
@@ -9,7 +10,9 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject, NumberObject
 
 from .hoa_income_classification import IncomeItem
+from .corporate_filing import _stamped_page
 from .diagnostics import refuse
+from .filing_approval import signed
 from . import (form1118, form1118_schedule_k_pdf, form2439, form4136, form8826,
                hoa_3800, hoa_passive_8810, hoa_form8611)
 from .hoa_credit_support import CREDIT_FORMS, line21_credit_support, line22_recapture_support
@@ -455,8 +458,46 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
             "backup_withholding": inputs["backup_withholding"]}
 
 
-def review_pdf(*, template=FORM, **kwargs):
-    """Fill items A-E and lines 1-26. Leave signatures blank."""
+_MAILING = ("name", "street", "city", "state", "zip", "ein")
+
+
+def digest_1120h(**kwargs):
+    """SHA-256 of the entered return and the figures that print on it."""
+    p = prepare(**kwargs)
+    content = {"input": kwargs, "lines": p["lines"], "values": p["values"], "identity": p["identity"]}
+    raw = json.dumps(content, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+    return sha256(raw.encode("utf-8")).hexdigest()
+
+
+def _check_mailable(p):
+    """A filing copy holds page 1 only; anything that needs another page is refused."""
+    missing = [name for name in _MAILING if not str(p["identity"].get(name, "")).strip()]
+    if missing:
+        raise refuse("Form 1120-H", "filing copy", "The return is missing: " + ", ".join(missing) + ".",
+                     "Enter them under identity.")
+    extra = sorted(set(p["attachments"]) | set(p["missing_forms"]))
+    extra += [name for name, present in (("Schedule D", p["capital"] is not None), ("Form 2439", bool(p["funds"])),
+                                         ("Form 1118", p["foreign_credit"] is not None)) if present]
+    if extra:
+        raise refuse("Form 1120-H", "filing copy",
+                     "A filing copy is not available: the return needs " + ", ".join(extra) + ".",
+                     "Attach and check those pages by hand, or wait until Taxora prints them.")
+
+
+def approve_1120h(*, reviewer, date, digest, **kwargs):
+    signed(reviewer, date)
+    _check_mailable(prepare(**kwargs))
+    if digest != digest_1120h(**kwargs):
+        raise refuse("Form 1120-H", "filing copy", "The return has changed since it was reviewed.",
+                     "Review the current draft and approve its digest.")
+    return {"form": "1120h", "tax_year": 2025, "reviewer": reviewer.strip(), "date": date, "digest": digest}
+
+
+def review_pdf(*, template=FORM, approval=None, **kwargs):
+    """Fill items A-E and lines 1-26. Leave signatures blank.
+
+    Without ``approval`` (from ``approve_1120h``) every page is stamped as a draft.
+    """
     source = Path(template).read_bytes()
     if sha256(source).hexdigest() != PIN:
         raise refuse("Form 1120-H", "template", "Unexpected 2025 Form 1120-H template.",
@@ -467,7 +508,17 @@ def review_pdf(*, template=FORM, **kwargs):
     overpayment = p["overpayment"]
     keys = tuple(identity)
     fields = {f"f1_{i:02}[0]": identity[k] for i, k in enumerate(keys, 4)}
-    fields["f1_04[0]"] = "DRAFT - NOT FOR FILING - " + fields["f1_04[0]"]
+    if approval is None:
+        fields["f1_04[0]"] = "DRAFT - NOT FOR FILING - " + fields["f1_04[0]"]
+    else:
+        if type(approval) is not dict or approval.get("form") != "1120h" or approval.get("tax_year") != 2025:
+            raise refuse("Form 1120-H", "filing copy", "This is not an approval of this return.",
+                         "Approve this return and pass that approval.")
+        signed(approval.get("reviewer"), approval.get("date"))
+        _check_mailable(p)
+        if approval.get("digest") != digest_1120h(**kwargs):
+            raise refuse("Form 1120-H", "filing copy", "The return has changed since it was approved.",
+                         "Review it again and record a new approval.")
     fields.update({f"f1_{i:02}[0]": str(money(v)) for i, v in enumerate(values, 13)})
     index = TYPES.index(kind)
     fields.update(refund_fields(lines["line25"], overpayment))
@@ -753,6 +804,9 @@ def review_pdf(*, template=FORM, **kwargs):
         body.append(f"{'Total':40} {fields[10]:>21.2f} {fields[11]:>21.2f}")
         append_table(writer, identity, "Form 4562 line 6 - Section 179",
                      f"{'Description':40} {'Business cost':>21} {'Elected cost':>21}", body)
+    if approval is None:
+        for page in writer.pages:
+            page.merge_page(_stamped_page(page.mediabox.width, page.mediabox.height))
     output = BytesIO()
     writer.write(output)
     return output.getvalue()

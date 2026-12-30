@@ -23,12 +23,12 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names a form only | 0 | 0 | 0 |
 | - names no location | 0 | 0 | 0 |
 | - message not readable (dynamic) | 0 | 0 | 0 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 8,929 | 9,125 | +196 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 8,929 | 9,142 | +213 |
 | Other custom `*Error` classes | 0 | 0 | 0 |
 | Plain messages with a fix hint | 0 | 0 | 0 |
-| All refusal sites | 8,929 | 9,125 | +196 |
+| All refusal sites | 8,929 | 9,142 | +213 |
 
-Modules scanned: **823**. Modules with at least one refusal: **767**. Modules with plain refusals and no structured diagnostic yet: **0**. Modules that import `diagnostics`: **653**.
+Modules scanned: **824**. Modules with at least one refusal: **768**. Modules with plain refusals and no structured diagnostic yet: **0**. Modules that import `diagnostics`: **654**.
 
 ## Top modules by refusal sites (top 40)
 
@@ -62,9 +62,9 @@ Modules scanned: **823**. Modules with at least one refusal: **767**. Modules wi
 | `form3800_part3_carryforward.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_pa_schedules.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_pdf.py` | 43 | 43 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `hoa_pdf.py` | 43 | 43 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `k2k3_pages_print.py` | 43 | 43 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `filing_state.py` | 42 | 42 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `hoa_pdf.py` | 38 | 38 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `prior_year_rollover.py` | 38 | 38 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_chain.py` | 36 | 36 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_pa_phila_business.py` | 36 | 36 | 0 | 0 | 0 | 0 | 0 | 0 |

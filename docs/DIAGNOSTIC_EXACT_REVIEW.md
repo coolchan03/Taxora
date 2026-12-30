@@ -28,17 +28,17 @@ nor the class supplies a form. Fixes are **explicit** (`Fix:` in the message), *
 
 | Measure | Before | Now | Change |
 |---|---:|---:|---:|
-| String-raised sites with generic `Return` form | 700 | 0 | -700 |
+| String-raised sites with generic `Return` form | 702 | 0 | -702 |
 | Explicit `refuse("Return", ...)` sites | 1 | 1 | 0 |
 | Classes with a real `default_form` | 0 | 91 | +91 |
 | Classes with a class-level `default_fix` | 0 | 91 | +91 |
 | Message names a form and line | — | 108 | — |
 | Message names a form only (line `n/a`) | — | 147 | — |
-| No location in message, real form from class default | — | 700 | — |
+| No location in message, real form from class default | — | 702 | — |
 | … of those, line read from the message | — | 4 | — |
-| … of those, line `n/a` (needs site review) | — | 696 | — |
+| … of those, line `n/a` (needs site review) | — | 698 | — |
 | Fix explicit in message | — | 0 | — |
-| Fix from class `default_fix` | — | 955 | — |
+| Fix from class `default_fix` | — | 957 | — |
 | Fix inferred by adapter word rules | — | 0 | — |
 | Unreadable / dynamic message | — | 90 | — |
 
@@ -124,6 +124,8 @@ nor the class supplies a form. Fixes are **explicit** (`Fix:` in the message), *
 | `tax_adjustments.py` | `AdjustmentError` | Tax adjustments | 3 | no (n/a) | class | Adjustment IDs must be present and unique. |
 | `farm_rental_4835.py` | `FarmRentalError` | Form 4835 | 2 | no (n/a) | class | {} cannot be negative. |
 | `firm_directory.py` | `FirmAccessError` | Firm access | 2 | no (n/a) | class | A new firm directory needs an active owner. |
+| `form1120_pdf.py` | `PrintSetError` | Print set | 2 | no (n/a) | class | A 2025 filing copy holds only what was approved: leave out attachments. |
+| `form1120s_pdf.py` | `PrintSetError` | Print set | 2 | no (n/a) | class | A 2025 filing copy holds only what was approved: leave out attachments. |
 | `social_security_taxable.py` | `SocialSecurityError` | Social Security benefits worksheet | 2 | no (n/a) | class | Use Worksheet 2 or 3 for this filing status. |
 | `state_2026.py` | `StateRegistryError` | State registry | 2 | no (n/a) | class | {} tax year 2026 state return is blocked_source ({}): {} Unblock steps: {}. |
 | `state_la.py` | `LaUnsupported` | Louisiana IT-540 | 2 | no (n/a) | class | No pinned Louisiana individual rule for tax year {}; only 2025 is verified. |
@@ -137,8 +139,6 @@ nor the class supplies a form. Fixes are **explicit** (`Fix:` in the message), *
 | `firm_directory.py` | `AuditError` | Audit history | 1 | no (n/a) | class | Audit entries need an actor and an action. |
 | `form1040_print_2026.py` | `PrintSetError` | Print set | 1 | no (n/a) | class | 2026 print is refused: {} |
 | `form1040_return.py` | `ChainError` | Form 1040 | 1 | no (n/a) | class | Workpaper and Form 1040 line arithmetic disagree: {}. |
-| `form1120_pdf.py` | `PrintSetError` | Print set | 1 | no (n/a) | class | Attachment {} is already part of the 1120 set. |
-| `form1120s_pdf.py` | `PrintSetError` | Print set | 1 | no (n/a) | class | Attachment {} is already part of the 1120-S set. |
 | `form3800.py` | `Form3800Error` | Form 3800 | 1 | no (n/a) | class | Tax and credit amounts cannot be negative. |
 | `form5329_print.py` | `MissingAmountError` | Form 5329 | 1 | no (n/a) | class | Line {} has no amount; refusing to print zero. |
 | `form5329_print.py` | `UnknownLineError` | Form 5329 | 1 | no (n/a) | class | Line {} is not a printed Form 5329 line. |
@@ -345,7 +345,8 @@ show that line.
 | `form1120_gbc.py` | 69 | `GeneralBusinessCreditError` | Form 3800 | n/a | n/a | class | Each carryforward needs only origin_year and amount. |
 | `form1120_gbc.py` | 72 | `GeneralBusinessCreditError` | Form 3800 | n/a | n/a | class | Carryforwards to 2025 come from 2005 through 2024; an older credit is past its 20 years (any section 196 deduction is a reviewed entry). |
 | `form1120_gbc.py` | 76 | `GeneralBusinessCreditError` | Form 3800 | n/a | n/a | class | Enter one carryforward amount for each origin year. |
-| `form1120_pdf.py` | 414 | `PrintSetError` | Print set | n/a | n/a | class | Attachment {} is already part of the 1120 set. |
+| `form1120_pdf.py` | 413 | `PrintSetError` | Print set | n/a | n/a | class | A 2025 filing copy holds only what was approved: leave out attachments. |
+| `form1120_pdf.py` | 423 | `PrintSetError` | Print set | n/a | n/a | class | Attachment {} is already part of the 1120 set. |
 | `form1120_return.py` | 104 | `ReturnError` | Form 1120 | n/a | n/a | class | schedule_l needs beginning and ending balances. |
 | `form1120_return.py` | 134 | `ReturnError` | Form 1120 | n/a | n/a | class | form_2220 needs exactly: {} (and may give adjusted_seasonal, annualized). |
 | `form1120_return.py` | 149 | `ReturnError` | Form 1120 | n/a | n/a | class | form_2220 payments must be a list. |
@@ -388,7 +389,8 @@ show that line.
 | `form1120_year_sources.py` | 122 | `SourceRegistryError` | Source registry | n/a | n/a | class | no registered 2024 source for {} |
 | `form1120_year_sources.py` | 129 | `SourceRegistryError` | Source registry | n/a | n/a | class | local reference {} does not match the pinned 2024 SHA-256 for {} |
 | `form1120_year_sources.py` | 147 | `SourceRegistryError` | Source registry | n/a | n/a | class | 2024 reference {} does not match its pinned SHA-256 ({}) |
-| `form1120s_pdf.py` | 499 | `PrintSetError` | Print set | n/a | n/a | class | Attachment {} is already part of the 1120-S set. |
+| `form1120s_pdf.py` | 496 | `PrintSetError` | Print set | n/a | n/a | class | A 2025 filing copy holds only what was approved: leave out attachments. |
+| `form1120s_pdf.py` | 507 | `PrintSetError` | Print set | n/a | n/a | class | Attachment {} is already part of the 1120-S set. |
 | `form1120s_print.py` | 328 | `PrintError` | Form 1120-S | n/a | n/a | class | A matching reviewed S-corporation allocation result is required. |
 | `form1120s_print.py` | 330 | `PrintError` | Form 1120-S | n/a | n/a | class | Only tax year 2025 S-corporation K-1 captions are supported. |
 | `form1120s_print.py` | 332 | `PrintError` | Form 1120-S | n/a | n/a | class | Only a review-only S-corporation allocation can be rendered by this draft bridge. |
