@@ -1,7 +1,7 @@
 # What is left to do
 
 Updated 2026-12-29. Listed in the owner's priority order.
-Latest release: **v1.0.11** (main, 2026-12-28).
+Latest release: **v1.0.12** (main, 2026-12-29; tagged release `v1.0.12` with Windows exe, web zip, debug-signed web-wrapper APK and GitHub Pages https://coolchan03.github.io/Taxora/).
 
 ## 0. First, when work resumes
 
