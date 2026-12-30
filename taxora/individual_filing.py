@@ -1,0 +1,181 @@
+"""Drafts and approved filing copies of a simple 2025 Form 1040.
+
+Built: single, joint or head of household; W-2 wages, interest and dividends up to the Schedule B
+threshold, standard deduction, Tax Table and qualified dividend worksheet, withholding and
+estimated payments, refund by check. Every other fact is confirmed absent or the return is refused.
+Source: f1040--2025.pdf (standard deduction amounts are printed beside line 12e).
+"""
+import json
+import re
+from decimal import Decimal
+from hashlib import sha256
+from io import BytesIO
+
+from pypdf import PdfReader, PdfWriter
+
+from .corporate_filing import _stamped_page, mail_problems
+from .diagnostics import refuse
+from .filing_approval import signed
+from .form1040_from_data import form1040_from_data
+from .form1040_pdf import _convert, default_template_dir
+from .print_set import build_return_set
+
+STANDARD_DEDUCTION = {"single": "15750", "mfj": "31500", "hoh": "23625"}
+STATUS_BOX = {"single": "cb8", "mfj": "cb10", "hoh": "cb9"}
+# Each must be answered False; True means the return needs something this printer does not do.
+CONFIRM_NOT = ("age_65_or_blind", "claimed_as_dependent", "has_dependents", "itemizes", "foreign_accounts",
+               "claims_earned_income_credit", "other_income", "other_adjustments_or_credits",
+               "tips_overtime_or_car_loan_deduction", "marketplace_insurance", "household_employment")
+SCHEDULE_B_LIMIT = Decimal("1500")
+AGI_LIMIT = Decimal("200000")
+INCOME = ("wages", "interest", "dividends", "qualified_dividends")
+PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
+PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
+PERSON = ("first", "last", "ssn", "occupation")
+PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
+                "spouse": (("w17", "first"), ("w18", "last"), ("w19", "ssn"))}
+ADDRESS_BOXES = (("w20", "street"), ("w21", "apt"), ("w22", "city"), ("w23", "state"), ("w24", "zip"))
+
+
+def _no(message, fix="Correct the return input."):
+    return refuse("Form 1040", "filing copy", message, fix)
+
+
+def _money(value, name):
+    text = str(value)
+    if not re.fullmatch(r"\d{1,9}(\.\d{1,2})?", text):
+        raise _no(f"{name} must be an amount of zero or more, such as 1234.56.")
+    return Decimal(text)
+
+
+def _checked(q):
+    """Validate the input; return (income, payments) as Decimals."""
+    if type(q) is not dict or set(q) - PARTS:
+        raise _no("The return has unknown parts.", "Use only: " + ", ".join(sorted(PARTS)) + ".")
+    missing = sorted(PARTS - {"spouse"} - set(q))
+    if missing:
+        raise _no("The return is missing: " + ", ".join(missing) + ".")
+    status = q["filing_status"]
+    if status not in STANDARD_DEDUCTION:
+        raise _no("filing_status must be single, mfj or hoh.")
+    if (status == "mfj") != ("spouse" in q):
+        raise _no("Give spouse exactly when the return is joint.")
+    confirm = q["confirm"]
+    unanswered = [name for name in CONFIRM_NOT if type(confirm) is not dict or confirm.get(name) is not False]
+    if unanswered or set(confirm) - set(CONFIRM_NOT):
+        raise _no("A filing copy needs these answered false: " + ", ".join(unanswered or sorted(confirm)) + ".",
+                  "A return where one of these is true needs forms this printer does not produce.")
+    if type(q["digital_assets"]) is not bool:
+        raise _no("digital_assets must be true or false.")
+    problems = []
+    for who in ("taxpayer", "spouse"):
+        if who not in q:
+            continue
+        person = q[who]
+        if type(person) is not dict or set(person) - set(PERSON):
+            raise _no(f"{who} takes only: " + ", ".join(PERSON) + ".")
+        problems += [f"{who} {name} is missing" for name in ("first", "last", "ssn")
+                     if not str(person.get(name, "")).strip()]
+        problems += [f"{who} {p}" for p in mail_problems(None, {k: v for k, v in person.items() if k != "ssn"})]
+        if person.get("ssn") and not re.fullmatch(r"\d{3}-?\d{2}-?\d{4}", str(person["ssn"])):
+            problems.append(f"{who} ssn must be nine digits")
+    address = q["address"]
+    if type(address) is not dict or set(address) - {name for _, name in ADDRESS_BOXES} - {"apt"}:
+        raise _no("address takes only street, apt, city, state and zip.")
+    problems += [f"address {name} is missing" for name in ("street", "city", "state", "zip")
+                 if not str(address.get(name, "")).strip()]
+    problems += mail_problems(None, address)
+    if problems:
+        raise _no("; ".join(problems) + ".")
+    amounts = []
+    for part, names in (("income", INCOME), ("payments", PAYMENTS)):
+        given = q[part]
+        if type(given) is not dict or set(given) - set(names):
+            raise _no(f"{part} takes only: " + ", ".join(names) + ". Others are not printed: "
+                      + ", ".join(sorted(set(given) - set(names))) + ".")
+        amounts.append({name: _money(given.get(name, "0"), name) for name in names})
+    income, payments = amounts
+    for name in ("interest", "dividends"):
+        if income[name] > SCHEDULE_B_LIMIT:
+            raise _no(f"Taxable {name} over $1,500 needs Schedule B, which this printer does not produce.")
+    if income["qualified_dividends"] > income["dividends"]:
+        raise _no("qualified dividends can't be more than dividends.")
+    if income["wages"] + income["interest"] + income["dividends"] > AGI_LIMIT:
+        raise _no("Income over $200,000 can call for Forms 8959 and 8960, which are not printed.")
+    return income, payments
+
+
+def compute(q):
+    """Every printed Form 1040 amount for a simple return."""
+    income, payments = _checked(q)
+    withheld = payments["w2_withholding"] + payments["form1099_withholding"]
+    entered = {"1z": income["wages"], "2b": income["interest"], "3a": income["qualified_dividends"],
+               "3b": income["dividends"], "4b": 0, "5b": 0, "6b": 0,
+               "12e": STANDARD_DEDUCTION[q["filing_status"]], "13b": 0, "25d": withheld,
+               "26": payments["estimated_payments"], "30": 0}
+    result = form1040_from_data(filing_status=q["filing_status"], itemized=False,
+                                lines={line: f"{Decimal(v):.2f}" for line, v in entered.items()})
+    lines = dict(result["form1040"])
+    if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")):
+        raise _no("This return owes additional taxes that need Schedule 2, which is not printed.")
+    money = lambda v: f"{Decimal(v):.2f}"
+    lines.update({"1a": money(income["wages"]), "2a": "0.00", "4a": "0.00", "5a": "0.00", "6a": "0.00",
+                  "11b": lines["11a"], "25a": money(payments["w2_withholding"]),
+                  "25b": money(payments["form1099_withholding"]), "25c": "0.00",
+                  "35a": lines["34"], "36": "0.00"})
+    return lines
+
+
+def digest(q):
+    content = {"input": q, "lines": compute(q)}
+    raw = json.dumps(content, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+    return sha256(raw.encode("utf-8")).hexdigest()
+
+
+def approve(q, *, reviewer, date, digest):
+    signed(reviewer, date)
+    if digest != globals()["digest"](q):
+        raise _no("The return has changed since it was reviewed.", "Review the current draft and approve its digest.")
+    return {"form": "1040", "tax_year": 2025, "reviewer": reviewer.strip(), "date": date, "digest": digest}
+
+
+def check(approval, q):
+    if type(approval) is not dict or approval.get("form") != "1040" or approval.get("tax_year") != 2025:
+        raise _no("This is not an approval of this return.", "Approve this return and pass that approval.")
+    signed(approval.get("reviewer"), approval.get("date"))
+    if approval.get("digest") != digest(q):
+        raise _no("The return has changed since it was approved.", "Review it again and record a new approval.")
+
+
+def _header_values(q):
+    """{(page, map key): text} for the name, address, status, digital asset and occupation boxes."""
+    out = {(1, STATUS_BOX[q["filing_status"]]): "X", (1, "cb14" if q["digital_assets"] else "cb15"): "X"}
+    for who, slots in PERSON_BOXES.items():
+        for key, name in slots if who in q else ():
+            value = str(q[who][name]).strip()
+            out[(1, key)] = value.replace("-", "") if name == "ssn" else value
+    for key, name in ADDRESS_BOXES:
+        if str(q["address"].get(name, "")).strip():
+            out[(1, key)] = str(q["address"][name]).strip()
+    for who, key in (("taxpayer", "w8"), ("spouse", "w10")):
+        if str(q.get(who, {}).get("occupation", "")).strip():
+            out[(2, key)] = q[who]["occupation"].strip()
+    return out
+
+
+def build_pdf(q, template_dir, *, approval=None):
+    """The two-page Form 1040: stamped unless ``approval`` matches this exact return."""
+    lines = compute(q)
+    if approval is not None:
+        check(approval, q)
+    values = _convert("1040", lines, 2025)
+    values.update(_header_values(q))
+    pdf, _ = build_return_set("1040", {"1040": values}, template_dir)
+    if approval is not None:
+        return pdf
+    writer = PdfWriter(clone_from=PdfReader(BytesIO(pdf)))
+    for page in writer.pages:
+        page.merge_page(_stamped_page(page.mediabox.width, page.mediabox.height))
+    out = BytesIO()
+    writer.write(out)
+    return out.getvalue()

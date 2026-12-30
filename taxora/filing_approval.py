@@ -6,7 +6,7 @@ copy is refused for a return that calls for anything this set does not print. No
 signs the return or sends it: it is signed by hand and mailed.
 
 Usage:
-    python -m taxora.filing_approval [--form 1065|1120s|1120|1120h] INPUT.json OUTPUT.pdf
+    python -m taxora.filing_approval [--form 1065|1120s|1120|1120h|1040] INPUT.json OUTPUT.pdf
         writes the stamped draft to review and shows the digest to approve
     python -m taxora.filing_approval INPUT.json OUTPUT.pdf --reviewer NAME --digest DIGEST
         writes the filing copy
@@ -156,6 +156,25 @@ def unstamped(value):
     return value
 
 
+def _individual(args, q):
+    from . import individual_filing as individual
+
+    templates = individual.default_template_dir()
+    if templates is None:
+        raise _refuse("The official 2025 PDFs are not downloaded.",
+                      "Run scripts/fetch_pinned_references.py for data/irs-2025-pdf-sha256.json.")
+    if not args.reviewer:
+        args.output.write_bytes(individual.build_pdf(q, templates))
+        print(f"Draft written to {args.output}.")
+        print(f"Digest: {individual.digest(q)}")
+        print("Review the draft, then run again with --reviewer NAME --digest DIGEST.")
+        return 0
+    approval = individual.approve(q, reviewer=args.reviewer, date=_date.today().isoformat(), digest=args.digest)
+    args.output.write_bytes(individual.build_pdf(q, templates, approval=approval))
+    print(f"Filing copy written to {args.output}.")
+    return 0
+
+
 def _hoa(args, q):
     from . import hoa_pdf
 
@@ -179,7 +198,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m taxora.filing_approval", description=__doc__.splitlines()[0])
     parser.add_argument("input", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--form", choices=sorted([*builders, "1120h"]), default="1065")
+    parser.add_argument("--form", choices=sorted([*builders, "1120h", "1040"]), default="1065")
     parser.add_argument("--reviewer")
     parser.add_argument("--digest")
     args = parser.parse_args(argv)
@@ -199,6 +218,8 @@ def _run(args, builders):
     q = json.loads(args.input.read_text(encoding="utf-8"))
     if type(q) is not dict:
         raise _refuse("The input file does not hold one return.", "Write the return as one JSON object.")
+    if args.form == "1040":
+        return _individual(args, q)
     if args.form == "1120h":
         return _hoa(args, q)
     module, build_pdf = builders[args.form]
