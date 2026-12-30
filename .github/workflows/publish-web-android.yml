@@ -20,6 +20,8 @@ permissions:
 jobs:
   build:
     uses: ./.github/workflows/web-android.yml
+    with:
+      require_owner_signing: true
     secrets: inherit
 
   release:
@@ -32,6 +34,23 @@ jobs:
         with:
           name: Taxora-web-android
           path: out
+      - name: Refuse debug-signed or missing release APK
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(out/*.apk)
+          if [ "${#apks[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one APK in the release artifact, found ${#apks[@]}. Refusing to publish." >&2
+            exit 1
+          fi
+          if compgen -G "out/*DEBUG-SIGNED*" >/dev/null; then
+            echo "::error::The release artifact contains a debug-signed APK. Refusing to publish it as a release asset." >&2
+            exit 1
+          fi
+          case "${apks[0]}" in
+            out/Taxora-web-*.apk) ;;
+            *) echo "::error::Unexpected release APK name: ${apks[0]}. Refusing to publish." >&2; exit 1 ;;
+          esac
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -39,10 +58,21 @@ jobs:
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
         run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(out/*)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No release files were downloaded." >&2
+            exit 1
+          fi
+          if compgen -G "out/*DEBUG-SIGNED*" >/dev/null; then
+            echo "::error::Refusing to attach a debug-signed APK to a release." >&2
+            exit 1
+          fi
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-            gh release upload "$TAG" out/* --clobber --repo "$REPO"
+            gh release upload "$TAG" "${files[@]}" --clobber --repo "$REPO"
           else
-            gh release create "$TAG" out/* --repo "$REPO" --target "$SHA" --title "Taxora $TAG" \
+            gh release create "$TAG" "${files[@]}" --repo "$REPO" --target "$SHA" --title "Taxora $TAG" \
               --notes "Web app (static files) and Android APK. See docs/WEB_AND_ANDROID.md for what is and is not included."
           fi
 

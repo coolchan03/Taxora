@@ -1,20 +1,21 @@
 # Blocked sources (needs a human or another session)
 
-Each item lists what is missing, why nothing was built, and what unblocks it. Nothing here was built from memory or search summaries. Last updated 2026-12-21.
+Each item lists what is missing, why nothing was built, and what unblocks it. Nothing here was built from memory or search summaries. Last updated 2026-12-30.
 
 ## Added 2026-12-21 (v1.0 reference fetch pass)
 - Resolved on irs.gov under another revision name, or copied from an already verified file with the same SHA-256: `f1120sm3-2025.pdf`, `f7203--2025.pdf`, `f7205-2025.pdf`, `i7205-2025.pdf`, `f8995ad--2025.pdf`, `f172--2025.pdf`, `i172--2025.pdf`, `f1040es`, `f1045`, `f1116`, `f2441`, `f4972`, `f6252`, `f8396`, `f8582`, `f8859`, `f8908`, `i2441`, `i8582`, `f8993--2025.pdf`, `i8993--2025.pdf`, `f1118sk--2018.pdf`, `i1118sk--2018.pdf`, `p510--2025.pdf`, `f8611--2021-12.pdf`, `f2439--2021-11.pdf`, `f8826--2017-09.pdf`, `f1125a--2025.pdf`, `f1125e--2025.pdf`. See `scripts/fetch_pinned_references.py` and `data/irs-2025-pdf-sha256.json` (326 verified files).
 - Still blocked: **Forms 8979 and instructions** (`f8979.pdf`, `i8979.pdf`, Rev. 9-2025 pins): irs.gov serves a different hash now. The AR, SC, TN and WV state pin files also have named missing files (see below).
 
-## Deferred by the owner
-- **Form 8980** (BBA partner's reporting-year computation): form is an interactive PDF with no text layer and no instructions reachable. Owner said to handle it later, probably in Codex.
-- **Form 706 Schedule P**: deferred by the owner, same plan.
+## Resolved by a workpaper, still open for official print
+- **Form 8980** (BBA partner's reporting-year computation): the official Rev. December 2024 `f8980.pdf` is pinned in `data/irs-bba-pdf-sha256.json` (SHA-256 `20221137...`, 243,380 bytes) and remains XFA-only (0 AcroForm fields). `taxora/form8980.py` now implements a reviewed workpaper from pinned Pub. 5346 (`p5346.pdf`), and `taxora/review_copy_pdf.py` makes a labeled text review copy. Official-form print still needs an XFA render/fill path or a fillable official revision.
+- **Forms 8985 and 8986:** official PDFs are XFA-only. `taxora/xfa_fill.py` now fills the official XFA dataset for the built core fields, but Adobe Reader is required to display or print it; non-Adobe viewers show the placeholder, and there is no flattened official-form print.
 
 ## Federal: no usable 2025 revision on irs.gov
-- **Forms 8805 and 8813** (foreign partner withholding): only the Dec 2026 revision is served. Needs the Dec 2025 PDFs.
+- **Form 8813** (foreign partner withholding): tax year 2026 is built from the pinned Rev. December 2026 `f8813--2026.pdf` and `i8804--2026.pdf`. Tax year 2025 remains blocked because only the Rev. December 2026 revision is served; a 2025-era PDF is still needed. Form 8805 uses the pinned Rev. November 2019 `f8805--2019.pdf` in force for 2025. Form 706 Schedule P is no longer blocked: `f706scp--2025.pdf` (Rev. August 2025) is pinned and built.
 - **Form 4972**: instructions (Tax Rate Schedule) return 404 at every IRS path tried.
 - **Forms 1045 and 1139**: need the prior-year engine and their instructions.
 - **Forms 8867, 8379, 5472, 8858, 8938**: only the Dec 2026 revision is served.
+- **Fixed-asset state schedules:** only Pennsylvania 2025 is pinned (PA-40 IN and PA-40 Schedule C instructions) and built as a workpaper; all other states still need pinned state depreciation rules.
 - **Schedule R (706), Schedules J and L (990)**: only later revisions are served.
 - **Form 1125-A, 1125-E, 1120 Schedule C**: not at the irs-prior path, so no field maps yet.
 - **Election forms (2553, 8832, 851, 1122, 1120-W)**: no calculation; need data capture and PDF mapping only.

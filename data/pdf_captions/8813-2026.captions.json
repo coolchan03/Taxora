@@ -1,0 +1,16 @@
+{
+ "form": "8813",
+ "year": 2026,
+ "sha256": "efaa1b4260998452bdebfe395be7dfceef2831b9ed0169599c197a7f6bd0f5ad",
+ "captions": {
+  "p1:1": "1 Partnership’s U.S. EIN",
+  "p1:2": "2 Amount of this payment",
+  "p1:3": "3 PARTNERSHIP’S name, address (number, street, and room or suite no.), city, state, and ZIP code. If a P.O. box or foreign address, see instructions.",
+  "p1:begin_date": "For calendar year, or tax year beginning",
+  "p1:begin_yy": "Tax year beginning year (last two digits after 20)",
+  "p1:end_date": "Tax year ending date",
+  "p1:end_yy": "Tax year ending year (last two digits after 20)",
+  "p1:tax_year": "For calendar year"
+ },
+ "source": "Printed captions and positions on f8813.pdf (Rev. December 2026)"
+}

@@ -1,3 +1,7 @@
+# Taxora v1.0.13
+
+Form 8813 (tax year 2026), Form 8980 workpaper and review copy, Forms 8985/8986 official XFA fill, Schedule R-1 source reading, Pennsylvania 2025 fixed-asset workpaper, fail-closed Android release signing, and 2010-2017 Schedule D/Form 8615/credits. Also includes Form 706 Schedule P, Form 1120-L Schedule M-3, 1065 K-2/K-3 Parts V-XIII printing and audit/caption fixes. Release 1.0.13 requires owner signing for the Android release APK; owner secrets are absent, so no owner-signed APK is published. No return is filing-ready. See `docs/release-notes.md`.
+
 # Taxora v1.0.12
 
 More 2025 niche sources and printers (1065/1120-PC/1120-F M-3, 990 Schedule R official PDF, listed-property disposals), 1065 K-2/K-3 Parts V-VI pages, the 2010-2017 core Form 1040 engine and prior-year 2018-2024 additions. Browser draft/recovery fixes: autosave works with Live preview closed, pending autosaves cannot block revision restore, and automatic snapshots do not create saved revisions. Release assets include Windows exe, web zip and a debug-signed web-wrapper APK (owner signing secrets absent). No return is filing-ready. See `docs/release-notes.md`.

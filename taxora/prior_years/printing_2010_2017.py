@@ -1,10 +1,10 @@
 """Official-form review-copy printing for the 2010-2017 Form 1040 core.
 
 Tax years 2010-2017 have pinned official PDFs and visually checked maps for
-Form 1040 and Schedules B, C and SE, but no year-specific calculation engine
-yet.  This printer therefore fills the pinned forms only from reviewed line
-values supplied by the caller; it computes nothing and adds no rules of its
-own.  The 2010-2017 Form 1040 print layouts differ from 2018+: lines 1-6 are
+Form 1040 and Schedules B, C and SE.  This printer fills the pinned forms only
+from reviewed line values supplied by the caller (for example from
+`taxora.prior_years.pre2018.engine`); it computes nothing and adds no rules of
+its own.  Schedule D and Form 8615 have engines but no 2010-2017 print maps yet.  The 2010-2017 Form 1040 print layouts differ from 2018+: lines 1-6 are
 filing status and exemptions (the income lines start at 7), the deduction and
 tax lines are on the printed Form 1040 itself, and Schedule SE has a short
 Section A (page 1, lines 1a-6) and a long Section B (page 2, lines 1a-17).
@@ -41,7 +41,7 @@ FORMS = ("1040", "1040sb", "1040sc", "1040sse")
 FORM_FILES = {"1040": "f1040", "1040sb": "f1040sb", "1040sc": "f1040sc", "1040sse": "f1040sse"}
 COPIES = ("government", "client", "preparer")
 WARNING = ("REVIEW COPY - NOT FOR FILING. Tax year 2010-2017 Form 1040 core; reviewed "
-           "line-entry print only, no calculation engine and no e-filing.")
+           "line-entry print only, caller-supplied figures and no e-filing.")
 # Printed Form 1040 lines that each schedule total flows to on the pinned forms.
 # Verified against the printed 2010-2017 Form 1040 text: business income is line 12
 # every year; the Schedule SE tax is line 56 for 2010-2013 and line 57 from 2014;

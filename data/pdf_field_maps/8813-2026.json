@@ -1,0 +1,76 @@
+{
+ "form": "8813",
+ "year": 2026,
+ "sha256": "efaa1b4260998452bdebfe395be7dfceef2831b9ed0169599c197a7f6bd0f5ad",
+ "source": "https://www.irs.gov/pub/irs-pdf/f8813.pdf",
+ "inventory": [
+  {
+   "field": "topmostSubform[0].Page1[0].f1_01[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_02[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_03[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_04[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_05[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Line1[0].f1_06[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_07[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_08[0]",
+   "page": 1,
+   "type": "/Tx"
+  }
+ ],
+ "mapped": {
+  "p1:1": "topmostSubform[0].Page1[0].Line1[0].f1_06[0]",
+  "p1:2": "topmostSubform[0].Page1[0].f1_07[0]",
+  "p1:3": "topmostSubform[0].Page1[0].f1_08[0]",
+  "p1:begin_date": "topmostSubform[0].Page1[0].f1_02[0]",
+  "p1:begin_yy": "topmostSubform[0].Page1[0].f1_03[0]",
+  "p1:end_date": "topmostSubform[0].Page1[0].f1_04[0]",
+  "p1:end_yy": "topmostSubform[0].Page1[0].f1_05[0]",
+  "p1:tax_year": "topmostSubform[0].Page1[0].f1_01[0]"
+ },
+ "method": "single-page Form 8813 (Rev. December 2026) widgets keyed by printed position: tax-year line boxes, line 1 EIN, line 2 payment amount, line 3 partnership name/address",
+ "refused": [],
+ "review": {
+  "note": "2026-12-30: all 8 widgets matched to the printed Rev. December 2026 page by coordinates and filled in a synthetic voucher; page rendered and checked. Header/instructions and the printed $ sign are not widgets.",
+  "pages": [
+   1
+  ],
+  "status": "visually_checked"
+ },
+ "text_lines": [
+  "p1:tax_year",
+  "p1:begin_date",
+  "p1:begin_yy",
+  "p1:end_date",
+  "p1:end_yy",
+  "p1:1",
+  "p1:3"
+ ]
+}

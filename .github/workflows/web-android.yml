@@ -5,6 +5,12 @@ name: Build web app and Android APK
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      require_owner_signing:
+        description: "Require an owner-signed APK (release/publish paths). Debug-signed builds are refused."
+        required: false
+        type: boolean
+        default: false
   pull_request:
     paths: ["web/**", "android-web/**", "taxora/**", "data/**", ".github/workflows/web-android.yml"]
 
@@ -44,37 +50,50 @@ jobs:
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
           gradle-version: "8.9"
-      - name: Build the APK (release-signed when the keystore secrets exist, else debug-signed)
+      - name: Build the APK (owner-signed for releases; debug-signed CI artifact only when allowed)
         env:
           KEYSTORE_BASE64: ${{ secrets.TAXORA_KEYSTORE_BASE64 }}
           TAXORA_KEYSTORE_PASSWORD: ${{ secrets.TAXORA_KEYSTORE_PASSWORD }}
           TAXORA_KEY_ALIAS: ${{ secrets.TAXORA_KEY_ALIAS }}
           TAXORA_KEY_PASSWORD: ${{ secrets.TAXORA_KEY_PASSWORD }}
+          REQUIRE_OWNER_SIGNING: ${{ inputs.require_owner_signing && '1' || '0' }}
         run: |
+          set -euo pipefail
           version=$(python -c "from taxora.__version__ import __version__; print(__version__)")
           mkdir -p out
           cp "web/taxora-web-$version.zip" out/
+          if [ "$REQUIRE_OWNER_SIGNING" = "1" ] && [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Owner signing is required for a release/publish build, but TAXORA_KEYSTORE_BASE64 is not set. Refusing to publish a debug-signed APK." >&2
+            exit 1
+          fi
           owner=0
           if [ -n "$KEYSTORE_BASE64" ]; then
+            umask 077
+            trap 'rm -f "$RUNNER_TEMP/taxora.jks"' EXIT
             printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/taxora.jks"
+            chmod 600 "$RUNNER_TEMP/taxora.jks"
             export TAXORA_KEYSTORE="$RUNNER_TEMP/taxora.jks"
             export TAXORA_REQUIRE_OWNER_SIGNING=1
             python3 scripts/check_android_signing.py --require-owner
             owner=1
             name="Taxora-web-$version.apk"
           else
-            echo "::warning::No keystore secrets: signing with this runner's debug key."
+            echo "::warning::No keystore secrets: signing with this runner's debug key. This APK is a CI artifact only and is refused by the release/publish path."
             name="Taxora-web-$version-DEBUG-SIGNED.apk"
           fi
           gradle -p android-web assembleRelease --no-daemon
           cp android-web/app/build/outputs/apk/release/app-release.apk "out/$name"
-          apk=$(ls out/*.apk)
+          apk="out/$name"
           tools="$ANDROID_HOME/build-tools/35.0.0"
           "$tools/apksigner" verify "$apk"
           if [ "$owner" = 1 ]; then
             python3 scripts/check_android_signing.py --require-owner --apk "$apk" --apksigner "$tools/apksigner"
+          else
+            echo "Debug-signed CI artifact: $name (must not be attached to a release)."
           fi
-          rm -f "$RUNNER_TEMP/taxora.jks"
+          if [ "$owner" = 1 ]; then
+            rm -f "$RUNNER_TEMP/taxora.jks"
+          fi
           if "$tools/aapt" dump permissions "$apk" | grep -q uses-permission; then
             echo "The APK asks for a permission; it must ask for none." >&2
             exit 1

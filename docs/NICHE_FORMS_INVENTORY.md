@@ -1,5 +1,15 @@
 # Niche federal 2025 forms inventory
 
+## Update 2026-12-30 (Schedule P and audit pass)
+This block supersedes the older blockers below.
+- **Schedule P (Form 706) is built and printable** from the official Rev. August 2025 `f706scp--2025.pdf` (pinned in `data/irs-2025-pdf-sha256.json`, SHA-256 `0d821a022c21b38d18172253d4a7711cfc979f7b3f715fd0c0a630ccc66b0b65`, 57,733 bytes). The map has 26 checked fields; `taxora/form706_schedule_p.py` computes parts 1-11, `706sp` is wired into Calculate (`CALCS` now 140, 190 mapped screens, 50 print-only), `print_set.py` maps it to `f706scp--2025.pdf`, and it is listed in the 706 no-printed-sequence group.
+- **Form 8980** is pinned as XFA-only `f8980.pdf` (Rev. December 2024, 243,380 bytes, 0 AcroForm fields) in `data/irs-bba-pdf-sha256.json`. A reviewed workpaper engine now exists (`taxora/form8980.py`, from pinned Pub. 5346) plus a labeled review copy (`form8980_review_pdf`); there is still no flat official-form print.
+- **Forms 8985/8986** have an official XFA data-fill path (`taxora/xfa_fill.py`); Adobe Reader is required to display or print it, and the labeled text review copies remain. There is no flattened official-form print.
+- **Form 8813:** tax year 2025 stays blocked (only Rev. December 2026 served). Tax year 2026 is built from pinned `f8813--2026.pdf` as a direct voucher helper (`taxora/form8813.py`), not a 2025 form or screen.
+- **Schedule R-1:** the 40% reading is resolved from pinned `f706sr--2025.pdf` Part III line 9 (line 8 x 40%; `i706` page 52 is a drafting typo); second-person review remains open.
+- **Fixed-asset state schedules:** a PA 2025 workpaper is built from pinned PA-40 sources; all other states remain not built.
+- **Still open:** 8980/8985/8986 flattened official printing; R-1 second-person review; fixed-asset state schedules other than PA; 1120-PC M-3 map/engine; 1065 Schedule M-3 2025 pin. `scripts/verify_irs_manifest.py` verifies 334 PDFs.
+
 ## Update 2026-12-29 (third niche pass; release 1.0.12)
 This block supersedes the older blockers below.
 - Schedule M-3 (Form 1120-F): pages 2-4 table keys are now printed line/column keys; Part II/III rows, totals and Part I line 11 write back to the screen through Calculate. Page 1 line 10 stays in `w6`.
@@ -16,7 +26,7 @@ The table below is the original 2026-12-22 inventory and some rows are stale. Cu
 - **Update 2026-12-29 (second niche pass):** Calculate buttons now cover 138 forms (`taxora/form_calcs.py`), adding `706sr1` (Schedule R-1 engine), `706spc` (Schedule PC reviewed claim-record validator, no tax computed), `1120fm3` (Schedule M-3 Form 1120-F engine), `1120sk2`, `1120sk3`, `8865sk2`, `8865sk3` (K-2/K-3 Form 1120-S and Form 8865 engines) and `1065sk2`, `1065sk3` (remaining Form 1065 K-2/K-3 parts VII-XIII). `706sr1` and `1120fm3` use `niche_calcs_estate.py` and `niche_calcs_intl.py`; the K-2/K-3 adapters are in `niche_calcs_k2k3.py` and `niche_calcs_k2k3_1065.py`. Remaining limits: 1120-F M-3 pages 2-4 rows stay in the result (positional map); K-2/K-3 section 951/951A/960, Form 8991/8993 and PFIC figures behind the new parts stay reviewed inputs; 1065 K-2/K-3 printed pages beyond Part IV are not built (remaining maps positional-only). Still without a calculation: no listed form is collect-and-print only; 706spc validates a record and computes no tax. 4136/8805/8082/8282/8892/706spc maps are positional-only.
 - Whole-return links added in `taxora/niche_return_integration.py` (Form 4626 -> 1120 Schedule J line 3; Form 1118 -> 1120 Schedule J; Form 8804 + 8805 statements). Existing 1041 and 1040-NR chains remain the whole-return paths.
 - Official printing is closed for 8805 (Rev. November 2019, pinned) and 8288 (Rev. January 2023, pinned). Forms 8985, 8986 and Schedule R (990) have no fillable official PDF; `taxora/review_copy_pdf.py` makes clearly labeled text review copies only.
-- Still blocked/deferred: 8813 (no 2025-era official form), 706 Schedule P and 8980 (owner deferred), 1065 Schedule M-3 (no pinned 2025 PDF; `irs-pdf/f1065sm3.pdf` is Rev. December 2026), 1120-L/PC M-3 forms not pinned. See `KNOWN_ISSUES.md` and `PROGRESS.md` (2026-12-29).
+- Superseded by the 2026-12-30 update above: 706 Schedule P, 1120-L M-3 and Form 8980 now have modules; 8813 tax year 2025 stays blocked; 8980/8985/8986 flattened official print, 1065 Schedule M-3 2025 pin and 1120-PC M-3 map/engine remain open. See `KNOWN_ISSUES.md` and `PROGRESS.md` (2026-12-30).
 
 Generated 2026-12-22 from the module list and the `data/irs*-sha256.json` pin manifests. Sources: ROADMAP.md 1.2 (990 family, 706/709, 1041, 1040-NR, K-2/K-3, BBA, foreign partner withholding), docs/MISSING_FORMS.md B1 and related IRS forms. `registry/coverage.json` marks all of these `unsupported` for 2025.
 
@@ -25,7 +35,7 @@ Status: **none** (no module), **record only** (required entries checked, nothing
 
 Update (branch work/print-screens): 2025 forms with a title in `taxora.form_screens.NICHE_TITLES` now have a generic entry screen and official-PDF printing. The screens collect and print only; they are not wired to the calculation modules. The Status and Note columns below predate this.
 
-Note 2026-12-23: some forms (1041-A, 1041-V, 5227, 1120-C, F, FSC, IC-DISC, L) have two rows; the "calc only" row is current and the "none" row is stale. With the stale rows removed, only 706 Schedule P and 8980 (deferred by the owner) and 8813 (blocked source) have no module. No printing or screen was added for niche forms in this pass.
+Note 2026-12-23: some forms (1041-A, 1041-V, 5227, 1120-C, F, FSC, IC-DISC, L) have two rows; the "calc only" row is current and the "none" row is stale. With the stale rows removed, only 8813 tax year 2025 (blocked source) has no 2025 module; 706 Schedule P, 8980 and the other listed forms now have modules. No official-form print was added for the XFA-only forms.
 
 ## Estates, trusts, gift and GST
 
@@ -46,7 +56,7 @@ Note 2026-12-23: some forms (1041-A, 1041-V, 5227, 1120-C, F, FSC, IC-DISC, L) h
 | 1041-A | calc only | 1041a: pinned `f1041a.pdf` | form1041a (totals and balance sheet) |
 | 5227 | none | 5227: pinned `f5227--2025.pdf` | split-interest trust |
 | 706 | assembled | 706: pinned `f706--2025.pdf`; 706sa: pinned `f706sa--2025.pdf` | form706_return; partial schedules |
-| 706 Schedule P | none | 706sp: NOT pinned | deferred by owner (DEFERRED-1) |
+| 706 Schedule P | calc + official print | 706sp: pinned `f706scp--2025.pdf` (Rev. August 2025) in `data/irs-2025-pdf-sha256.json` | built 2026-12-30: `form706_schedule_p.py`, 26-field map/captions, Calculate `706sp`, attachment printing; still needs second-person review |
 | 706 Schedule R/R-1 | calc only | 706sr: pinned `f706sr--2025.pdf`; 706sr1: pinned `f706sr1--2025.pdf` |  |
 | 706-A | assembled | 706a: pinned `f706a--2025.pdf` | form706a; schedule item lists not built |
 | 706-CE | record only | 706ce: pinned `f706ce--2025.pdf` | disclosure_forms |
@@ -103,15 +113,15 @@ Note 2026-12-23: some forms (1041-A, 1041-V, 5227, 1120-C, F, FSC, IC-DISC, L) h
 | Schedules K-2/K-3 (1120-S) | calc only | 1120sk2: pinned `f1120sk2--2025.pdf`; 1120sk3: pinned `f1120sk3--2025.pdf` | filing exception only |
 | 8865 and schedules | calc only | 8865: pinned `f8865--2025.pdf` | form8865 (categories, Schedules B, M-1, M-2, N) |
 | 8804 and Schedule A | calc only | 8804: pinned `f8804--2025.pdf`; 8804sa: pinned `f8804sa--2025.pdf` |  |
-| 8805 | printable | 8805: NOT pinned | form8805_print; only Rev. Dec 2026 served, not pinned for 2025 |
-| 8813 | none | 8813: NOT pinned | only Rev. Dec 2026 served; no 2025-era revision found |
+| 8805 | printable | 8805: pinned `f8805--2019.pdf` (Rev. November 2019) in `data/irs-niche2-2025-pdf-sha256.json` | form8805_print uses the 2019 revision in force for 2025; current `f8805.pdf` is Rev. December 2026 and not used for 2025 |
+| 8813 | none (2025) | 8813: NOT pinned for 2025 | 2025 blocked: only Rev. Dec 2026 served. Tax year 2026 voucher helper built from pinned `f8813--2026.pdf` |
 | 1065-X | calc only | 1065x: pinned `f1065x--2025.pdf` | form1065x (columns a-c) |
 | 8082 | calc only | 8082: pinned `f8082--2025.pdf` |  |
 | 8978 | calc only | 8978: pinned `f8978.pdf` |  |
 | 8979 | record only | 8979: pinned `f8979.pdf` | disclosure_forms; Rev. September 2025, pinned in irs-niche2 |
-| 8980 | none | 8980: pinned `f8980.pdf` | deferred by owner |
-| 8985 | calc only | 8985: pinned `f8985.pdf` | arithmetic in form8986.py |
-| 8986 | calc only | 8986: pinned `f8986.pdf` |  |
+| 8980 | calc + review copy | 8980: pinned `f8980.pdf` (Rev. December 2024) in `data/irs-bba-pdf-sha256.json` | reviewed workpaper engine (`form8980.py`, pinned Pub. 5346) and labeled text review copy; XFA-only, 0 AcroForm fields, no flat official-form print |
+| 8985 | calc + XFA fill | 8985: pinned `f8985.pdf` | arithmetic in form8986.py; `xfa_fill.py` injects the official XFA dataset (Adobe Reader required for display/print); labeled review copy remains |
+| 8986 | calc + XFA fill | 8986: pinned `f8986.pdf` | `xfa_fill.py` injects the official XFA dataset (Adobe Reader required for display/print); labeled review copy remains |
 
 ## Other corporate returns
 

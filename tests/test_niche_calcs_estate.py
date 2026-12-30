@@ -86,7 +86,7 @@ class ScreenInputTests(unittest.TestCase):
         functions = {
             "706": nc.form706, "706gsd": nc.form706gsd, "706gsd1": nc.form706gsd1,
             "706gst": nc.form706gst, "706na": nc.form706na, "706sr": nc.form706sr,
-            "706sr1": nc.form706sr1, "706spc": nc.form706spc, "709": nc.form709,
+            "706sr1": nc.form706sr1, "706sp": nc.form706sp, "706spc": nc.form706spc, "709": nc.form709,
             "709na": nc.form709na,
             "1041qft": nc.form1041qft, "1041sd": nc.form1041sd,
             "1041sk1": nc.form1041sk1, "1041t": nc.form1041t,

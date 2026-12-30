@@ -332,7 +332,9 @@ class FlowsRefused(unittest.TestCase):
         tips = unreported_tips([{"received": "10000", "reported": "0"}], social_security_wages="180000",
                                reviewed=True, tax_year=2026)
         for year in (2024, 2025):
-            with self.assertRaisesRegex(FromDataError, "only be used with tax_year=2026"):
+            expected = ("Only schedule_e and schedule_f" if year == 2024
+                        else "only be used with tax_year=2026")
+            with self.assertRaisesRegex(FromDataError, expected):
                 form1040_from_data(filing_status="single", itemized=False, tax_year=year,
                                    lines=dict(ZERO, **{"1z": "50000", "12e": "14600", "25d": "0"}),
                                    form4137=tips)

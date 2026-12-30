@@ -564,6 +564,13 @@
       "revision_year": 2026
     },
     {
+      "file": "f8813--2026.pdf",
+      "bytes": 47822,
+      "sha256": "efaa1b4260998452bdebfe395be7dfceef2831b9ed0169599c197a7f6bd0f5ad",
+      "url": "https://www.irs.gov/pub/irs-pdf/f8813.pdf",
+      "revision_year": 2026
+    },
+    {
       "file": "f8824--2026.pdf",
       "bytes": 101694,
       "sha256": "7f9da3429cffd9469b8268665c376051abe0ed09be93445b607cf74229df5542",
@@ -827,6 +834,13 @@
       "bytes": 203920,
       "sha256": "c696800b2b19823b4d51e6e659e59697094295676c98c2b938bb0aafe69ca9b5",
       "url": "https://www.irs.gov/pub/irs-pdf/i8801.pdf",
+      "revision_year": 2026
+    },
+    {
+      "file": "i8804--2026.pdf",
+      "bytes": 222695,
+      "sha256": "5401638f333031f7f4680969a57e0f939022ff608fa7a1d0352629447c6e4211",
+      "url": "https://www.irs.gov/pub/irs-pdf/i8804.pdf",
       "revision_year": 2026
     },
     {

@@ -1,4 +1,17 @@
-# Taxora 1.0.12 release notes
+# Taxora 1.0.13 release notes
+
+## 1.0.13 (2026-12-30)
+Tax year 2025 federal remains the supported scope. Tax year 2026 results are provisional. No complete return is filing-ready.
+
+- **Form 8813 (2026):** built tax year 2026 from the pinned official Rev. December 2026 `f8813--2026.pdf` and `i8804--2026.pdf`, with an 8-field map, captions and `taxora/form8813.py` (`voucher`, `voucher_values`, `voucher_pdf`). Tax year 2025 remains blocked because only the 2026 revision is served.
+- **Form 8980:** added a reviewed workpaper engine (`taxora/form8980.py`) from pinned Pub. 5346 and `f8980.pdf`, plus a labeled text review copy. The official PDF is XFA-only, so no flat official print exists. The column 8 sign reading is flagged for reviewer confirmation.
+- **Forms 8985/8986:** added official XFA dataset fill (`taxora/xfa_fill.py`). Adobe Reader is required to display or print it; non-Adobe viewers show the placeholder, and no flattened official print exists.
+- **Schedule R-1 (Form 706):** resolved the 40% reading from pinned `f706sr--2025.pdf` Part III line 9 (line 8 x 40%); `i706` page 52 is a drafting typo. Second-person review remains open.
+- **Fixed-asset state schedules:** built a Pennsylvania 2025 PA Schedule C-2 workpaper from pinned PA-40 sources; other states, prior-year assets, listed property, dispositions and 2026 refuse. It is not a PA return.
+- **Android signing:** web-wrapper release and publish workflows now fail closed without owner secrets; added `scripts/create_android_keystore.sh`. Owner secrets are still absent, so the release/publish workflow refuses an unsigned APK and no owner-signed APK was built.
+- **2010-2017:** added Schedule D (ordinary gain/loss), Form 8615 (ordinary routes), and the main credits/EIC engine; wired Schedule D and Form 8615 screens. Credits remain engine-only. Schedule 1 did not exist for these years. Added 56 official pins (113 total).
+- **Earlier 2026-12-30 work included:** Schedule P (Form 706) built and printable; Schedule M-3 (Form 1120-L) built and printable; 1065 K-2/K-3 official-page printing covers Parts V-XIII; caption fallback and audit fixes regenerated `docs/REFUSAL_AUDIT.md` (9,112 structured, 0 plain) and `docs/DIAGNOSTIC_EXACT_REVIEW.md`.
+- **Checks:** focused tests passed across the changed areas (338 passed / 84 subtests, 171 passed / 48 subtests, 23 passed / 9 subtests); `scripts/release_check.py`, `scripts/verify_irs_manifest.py` (334 PDFs), `scripts/check_historical_rule_years.py --check` (0 verified, 15 partial, 0 missing), `scripts/audit_refusals.py --check`, `compileall` and `git diff --check` passed. Not run here: full non-UI suite, real Windows/Tk window, browser e2e, Android build/device, owner-signed APK or real printer. No return is filing-ready.
 
 ## 1.0.12 (2026-12-29)
 Tax year 2025 federal remains the supported scope. Tax year 2026 results are provisional. No complete return is filing-ready.

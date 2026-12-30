@@ -48,7 +48,7 @@ fun SettingsScreen(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "Taxora Android 1.0.12-debug",
+                text = "Taxora Android 1.0.13-debug",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -97,7 +97,7 @@ fun SettingsScreen(
         AppCard(padding = 18.dp) {
             Text(text = "About", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(6.dp))
-            InfoRow("Version", "1.0.12-debug")
+            InfoRow("Version", "1.0.13-debug")
             InfoRow("Build type", "Debug APK")
             Spacer(Modifier.height(6.dp))
             Text(

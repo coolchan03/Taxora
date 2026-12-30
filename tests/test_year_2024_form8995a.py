@@ -25,9 +25,13 @@ class Form8995A2024(unittest.TestCase):
     def test_sstb_above_range_gets_nothing(self):
         self.assertEqual(one("241950", sstb=True)["lines"]["39"], "0.00")
 
-    def test_2026_still_refused(self):
-        with self.assertRaises(Form8995AError):
-            one("300000", year=2026)
+    def test_2026_is_provisional_not_final(self):
+        result = one("300000", year=2026)
+        self.assertTrue(result["provisional_2026"])
+        self.assertEqual(result["tax_year"], 2026)
+        self.assertEqual(result["rules_tax_year"], 2025)
+        self.assertFalse(result["can_file"])
+        self.assertFalse(result["can_efile"])
 
     def test_in_2024_return(self):
         lines = {k: "0" for k in ("2b", "3a", "3b", "4b", "5b", "6b", "13b", "25d", "26", "30")}

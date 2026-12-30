@@ -62,7 +62,10 @@ class CreditRoutes(unittest.TestCase):
             self.assertEqual(coverage(2026,"US",name,item_type=kind)["calculation"],"unsupported")
         self.assertEqual(len([r for r in registry()["entries"] if r["calculation"]=="partial"]),76)  # 56 for 2025 plus 11 tax year 2024 and 5 tax year 2026 packages, plus 4 unverified 2025 form packages (8867, 5472, 8858, 8938)
     def test_viewer_credit(self):
-        from taxora.workpaper_viewer import build_display
+        try:
+            from taxora.workpaper_viewer import build_display
+        except ImportError as exc:
+            self.skipTest(f"tkinter unavailable: {exc}")
         d=build_display(run(child_refund_example()));m=dict(d.summary)
         self.assertEqual(m["Child/dependent credit"],"$638.00")
         self.assertEqual(m["Additional child tax credit"],"$1,562.00")

@@ -107,7 +107,10 @@ class StateScreenTests(unittest.TestCase):
             ws.close()
 
     def test_window_keeps_entries_with_the_right_client(self):
-        import tkinter as tk
+        try:
+            import tkinter as tk
+        except ImportError as exc:
+            self.skipTest(f"tkinter unavailable: {exc}")
         from types import SimpleNamespace
 
         from taxora.ui.entry_states import StateScreen
@@ -141,7 +144,10 @@ class StateScreenTests(unittest.TestCase):
             root.destroy()
 
     def test_window_builds_and_calculates(self):
-        import tkinter as tk
+        try:
+            import tkinter as tk
+        except ImportError as exc:
+            self.skipTest(f"tkinter unavailable: {exc}")
 
         from taxora.ui.entry_states import StateScreen
         try:

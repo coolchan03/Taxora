@@ -343,6 +343,46 @@ def form706spc(entries, answers):
     return result
 
 
+def form706sp(entries, answers):
+    """Schedule P (Form 706), Credit for Certain Foreign Taxes.
+
+    Screen lines name, ssn, 1.1-1.14, 2-5 and 6-9 supply the printed boxes. Answers may
+    instead give identity {decedent_name, decedent_ssn}, countries (list) and the text
+    or amount keys tax_name, country_name, authority, citizenship and line6-line9.
+    The engine figures lines 10 and 11 on page 1.
+    """
+    from taxora.form706_schedule_p import schedule_p
+
+    form = "Schedule P (Form 706)"
+    a = _answers(form, answers)
+    identity = dict(_mapping(form, "identity", a["identity"], required=True)) \
+        if a.get("identity") is not None else {}
+    for line, key in (("name", "decedent_name"), ("ssn", "decedent_ssn")):
+        value = _entry(entries, line)
+        if value is not None:
+            identity[key] = value
+    rows = [_entry(entries, f"1.{i}") for i in range(1, 15)]
+    rows = [row for row in rows if row is not None]
+    if not rows:
+        if a.get("countries") is None:
+            raise refuse(form, "1", "Schedule P needs at least one foreign country on line 1.",
+                         "Enter the country on line 1 or include countries in the answers.")
+        rows = _sequence(form, "countries", a["countries"], required=True)
+    return schedule_p(
+        identity=identity,
+        countries=rows,
+        tax_name=_pick(entries, a, "2", "tax_name"),
+        country_name=_pick(entries, a, "3", "country_name"),
+        authority=_pick(entries, a, "4", "authority"),
+        citizenship=_pick(entries, a, "5", "citizenship"),
+        line6=_pick(entries, a, "6", "line6"),
+        line7=_pick(entries, a, "7", "line7"),
+        line8=_pick(entries, a, "8", "line8"),
+        line9=_pick(entries, a, "9", "line9"),
+        reviewed=True,
+    )
+
+
 def form709(entries, answers):
     """Form 709 gift tax return.
 
@@ -592,6 +632,9 @@ ENTRY_LINES = {
     "706na": ("2", "9", "10", "11", "14", "16"),
     "706sr": ("1", "2", "3", "6"),
     "706sr1": ("3", "5", "7"),
+    "706sp": ("name", "ssn", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7",
+               "1.8", "1.9", "1.10", "1.11", "1.12", "1.13", "1.14",
+               "2", "3", "4", "5", "6", "7", "8", "9"),
     "706spc": (),
     "709": ("8", "10", "13", "18"),
     "709na": ("2", "7", "8", "13"),

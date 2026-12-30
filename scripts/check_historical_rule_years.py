@@ -12,8 +12,9 @@ when all three of these hold from official IRS sources pinned in this repository
 
 No year is filing-ready.  Years 2010-2024 are reported as "partial" because only
 part of the individual (and, for 2024, business) return is built.  Years 2010-2017
-have pinned official core forms/instructions, year rule data, a core Form 1040 /
-Schedules B, C and SE calculation engine, entry screens and review-copy printing.
+have pinned official core forms/instructions, year rule data, a Form 1040 engine with
+Schedules B, C, SE and D, Form 8615 (ordinary routes), the main credits/EIC and the
+Schedule D/8615 entry screens, plus review-copy printing for the core.
 
 Usage:
     python scripts/check_historical_rule_years.py
@@ -111,11 +112,14 @@ for _year in range(2010, 2018):
         "required_pins": _req,
         "optional_pins": _opt,
         "gaps": (
-            "Core Form 1040 / Schedules B, C, SE, standard deduction, exemptions, tax table, "
-            "QDCGT worksheet and tax computation only, with entry screens and review-copy printing.",
-            "No credits (8812/8863/2441 etc.), AMT, Schedule D/E/F/1 worksheets, business, niche "
-            "or state returns; forms that are not built are entered as reviewed line amounts. "
-            "No year is filing-ready.",
+            "Core Form 1040 / Schedules B, C, SE, Schedule D (ordinary gain/loss; 28% and "
+            "section 1250 worksheets refused), Form 8615 (ordinary tax routes), standard "
+            "deduction, exemptions, tax table, QDCGT worksheet, tax computation and main "
+            "credits/EIC (engine-only; no credit screens), with entry screens and review-copy "
+            "printing for the core.",
+            "No AMT, Schedule E/F or other schedules, credit screens, Schedule D or 8615 print "
+            "maps, or business, niche and state returns; forms that are not built are entered "
+            "as reviewed line amounts. No year is filing-ready.",
         ),
     }
 
@@ -545,7 +549,7 @@ def format_table(records):
     counts = _summary(records)
     lines.append("")
     lines.append("Summary: " + ", ".join(f"{counts[status]} {status}" for status in STATUSES) + ".")
-    lines.append("No year is filing-ready. 2010-2024 are partial; 2010-2017 cover only the core Form 1040 / Schedules B, C and SE.")
+    lines.append("No year is filing-ready. 2010-2024 are partial; 2010-2017 cover the core Form 1040 / Schedules B, C, SE and D, Form 8615 (ordinary routes) and the main credits/EIC.")
     return "\n".join(lines)
 
 

@@ -16,6 +16,7 @@ from taxora.schedule1_1040 import PART1, PART2
 
 from . import engine
 from .pre2018 import engine as pre2018
+from .pre2018 import schedule_d as pre2018_schedule_d
 
 CAPTIONS = Path(__file__).resolve().parents[2] / "data" / "prior_year_captions.json"
 STATUS_NAMES = {"single": "Single", "mfj": "Married filing jointly", "mfs": "Married filing separately",
@@ -108,9 +109,10 @@ def sections(year):
              _field("earned_income", "Earned income (only for a dependent's standard deduction)"),
              _field("form8615_not_required", "For a dependent: Form 8615 was reviewed and is not required", "check"),
              _field("spouse_itemizes", "Spouse itemizes on a separate return, or dual-status alien", "check"),
-             _field("itemized_deductions", "Schedule A total itemized deductions", help="Leave blank for the standard deduction."),
-             _field("net_capital_gain", "Schedule D: the smaller of lines 15 and 16, not below zero", help="Leave blank when no Schedule D is filed."),
-             _field("no_line_18_19", "Schedule D lines 18 and 19 are both zero", "check")]
+             _field("itemized_deductions", "Schedule A total itemized deductions", help="Leave blank for the standard deduction.")]
+    if not _is_pre2018(year):
+        facts += [_field("net_capital_gain", "Schedule D: the smaller of lines 15 and 16, not below zero", help="Leave blank when no Schedule D is filed."),
+                  _field("no_line_18_19", "Schedule D lines 18 and 19 are both zero", "check")]
     if _is_pre2018(year):
         facts.insert(1, _field("exemptions", "Form 1040 line 6d: total number of exemptions claimed", "choice",
                                [(str(n), str(n)) for n in range(0, 21)]))
@@ -127,6 +129,32 @@ def sections(year):
     out.append({"key": "1040", "title": f"Form 1040 ({year})", "fields": line_fields(year, "1040"), "item": None})
     out += [{"key": f"s{n}", "title": f"Schedule {n}", "fields": line_fields(year, f"s{n}"), "item": None}
             for n in sorted(data.get("schedules", {}))]
+    if _is_pre2018(year):
+        row_fields = [_field("proceeds", "Proceeds"), _field("basis", "Basis"),
+                      _field("adjustment", "Adjustment (signed, optional)")]
+        out += [
+            {"key": "sd_short", "title": "Schedule D: short-term transactions", "fields": row_fields, "item": "row"},
+            {"key": "sd_long", "title": "Schedule D: long-term transactions", "fields": row_fields, "item": "row"},
+            {"key": "schedule_d", "title": "Schedule D: reviewed other lines", "item": None, "fields": [
+                _field("short_line4", "Line 4: short-term gain from Form 6252 and other forms"),
+                _field("short_line5", "Line 5: short-term gain from Form 4684, 6781 or 8824"),
+                _field("short_carryover", "Line 6: short-term capital loss carryover"),
+                _field("long_line11", "Line 11: long-term gain from Form 6252 and other forms"),
+                _field("long_line12", "Line 12: long-term gain from Form 4684, 6781 or 8824"),
+                _field("long_cap_gain_distributions", "Line 13: capital gain distributions"),
+                _field("long_carryover", "Line 14: long-term capital loss carryover"),
+                _field("line18", "Line 18: 28% rate gain (must be zero here)"),
+                _field("line19", "Line 19: unrecaptured section 1250 gain (must be zero here)")]},
+            {"key": "form8615", "title": "Form 8615: child's unearned income", "item": None, "fields": [
+                _field("parent_status", "Parent's filing status", "choice",
+                       [(k, STATUS_NAMES[k]) for k in ("single", "mfj", "mfs", "hoh", "qss")]),
+                _field("unearned_income", "Line 1: child's unearned income"),
+                _field("parent_taxable_income", "Line 6: parent's taxable income"),
+                _field("parent_tax", "Line 10: parent's tax"),
+                _field("other_children_line5", "Line 7: other children's line 5 amounts"),
+                _field("child_itemized", "Line 2: the child itemized deductions", "check"),
+                _field("itemized_investment_expenses", "Line 2: itemized investment expenses")]},
+        ]
     out += [{"key": "interest", "title": "Schedule B, Part I: interest", "fields": payer("Payer"), "item": "payer"},
             {"key": "dividends", "title": "Schedule B, Part II: ordinary dividends", "fields": payer("Payer"), "item": "payer"},
             {"key": "b", "title": "Schedule B: other answers", "item": None, "fields": [
@@ -200,13 +228,42 @@ def run(year, status, values):
         exemptions = facts.get("exemptions", "1")
         if not exemptions.isdigit():
             raise active.PriorYearError("Form 1040 line 6d exemptions must be a whole number.")
+        sd_given = single.get("schedule_d", {})
+        schedule_d_result = None
+        if many.get("sd_short") or many.get("sd_long") or sd_given:
+            schedule_d_result = pre2018_schedule_d.schedule_d(
+                tax_year=year, filing_status=status, short_term_rows=many.get("sd_short", []),
+                long_term_rows=many.get("sd_long", []),
+                short_term_line4=sd_given.get("short_line4", "0"),
+                short_term_line5=sd_given.get("short_line5", "0"),
+                short_term_carryover=sd_given.get("short_carryover", "0"),
+                long_term_line11=sd_given.get("long_line11", "0"),
+                long_term_line12=sd_given.get("long_line12", "0"),
+                long_term_capital_gain_distributions=sd_given.get("long_cap_gain_distributions", "0"),
+                long_term_carryover=sd_given.get("long_carryover", "0"),
+                line18_28_rate_gain=sd_given.get("line18", "0"),
+                line19_unrecaptured_1250=sd_given.get("line19", "0"))
+        form_facts = single.get("form8615", {})
+        form8615_facts = None
+        if form_facts:
+            if "parent_status" not in form_facts:
+                raise active.PriorYearError("Form 8615: choose the parent's filing status.")
+            form8615_facts = {
+                "parent_status": form_facts["parent_status"],
+                "unearned_income": form_facts.get("unearned_income", "0"),
+                "parent_taxable_income": form_facts.get("parent_taxable_income", "0"),
+                "parent_tax": form_facts.get("parent_tax", "0"),
+                "other_children_line5": form_facts.get("other_children_line5", "0"),
+                "child_itemized": "child_itemized" in form_facts,
+                "itemized_investment_expenses": form_facts.get("itemized_investment_expenses", "0")}
         result = active.form1040(year, status, lines=single.get("1040"), schedule_b_result=b_result,
                                  schedule_c_results=businesses, schedule_se_results=people, exemptions=int(exemptions),
                                  boxes=int(facts.get("boxes", "0") or 0), dependent="dependent" in facts,
                                  earned_income=facts.get("earned_income", "0"),
                                  spouse_itemizes_or_dual_status="spouse_itemizes" in facts,
                                  itemized_deductions=facts.get("itemized_deductions"),
-                                 form8615_not_required="form8615_not_required" in facts or None)
+                                 form8615_not_required="form8615_not_required" in facts or None,
+                                 schedule_d_result=schedule_d_result, form8615=form8615_facts)
         result["schedules"] = {}
         return result
     if "itemized_deductions" in facts:

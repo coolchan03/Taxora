@@ -1,5 +1,5 @@
 {
-  "note": "IRS PDFs read 2026-12-17 from https://www.irs.gov/pub/irs-pdf/. No --2025 file exists; these are the revisions in force for 2025. f8985 and f8980 are XFA forms with no extractable text; i8980 was not found.",
+  "note": "IRS PDFs read 2026-12-17 from https://www.irs.gov/pub/irs-pdf/. No --2025 file exists; these are the revisions in force for 2025. f8985 and f8980 are XFA forms with no extractable text; i8980 was not found. Form 8980's instructions are Publication 5346 (Rev. 12-2024, p5346.pdf), added 2026-12-30 from https://www.irs.gov/pub/irs-pdf/p5346.pdf.",
   "files": [
     {
       "file": "f8985.pdf",
@@ -29,7 +29,15 @@
       "file": "f8980.pdf",
       "revision": "form (XFA)",
       "bytes": 243380,
-      "sha256": "2022113704c728bb0f02a478f2c2c1b56b5af819241276d173e38c3e5dab9b6e"
+      "sha256": "2022113704c728bb0f02a478f2c2c1b56b5af819241276d173e38c3e5dab9b6e",
+      "url": "https://www.irs.gov/pub/irs-pdf/f8980.pdf"
+    },
+    {
+      "file": "p5346.pdf",
+      "revision": "Rev. 12-2024",
+      "bytes": 1092508,
+      "sha256": "f7e93b052e03f5dcf42161371f4855c8f01d77132995d43bbf88f7449cb7c522",
+      "url": "https://www.irs.gov/pub/irs-pdf/p5346.pdf"
     }
   ]
 }

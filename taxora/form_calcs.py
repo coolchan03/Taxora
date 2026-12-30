@@ -1258,6 +1258,8 @@ CALCS.update({
          Question("line3", "Line 3: total from additional Parts II attached"),
          Question("property_bears_tax", "Does the property bear the GST tax? (yes uses 40% of line 8 per i706 page 52)", "yesno")),
         page=2, scope="Figures Schedule R-1 Part II lines 2-9 on page 2 from the item values and screen lines 3, 5 and 7; Part I identity fields are not computed."),
+    "706sp": Calc(_nce.ENTRY_LINES["706sp"], _nce.form706sp,
+        page=1, scope="Figures Schedule P (Form 706) Part III lines 10-11 from the screen lines; name, SSN, line 1 country boxes and lines 2-9 are screen inputs. A separate copy is filed for each foreign country."),
     "706spc": Calc((), _nce.form706spc,
         (Question("identity", "Part I identity fields (JSON object)", "text"),
          Question("claim_type", "Claim type: protective, partial or final", "choice", ("protective", "partial", "final")),

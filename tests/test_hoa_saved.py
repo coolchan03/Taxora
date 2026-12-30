@@ -328,7 +328,10 @@ class SavedHoaTests(unittest.TestCase):
         from tempfile import TemporaryDirectory
         from unittest.mock import patch
         from taxora.storage import ClientStore
-        from taxora.ui.app import TaxoraApp, _calculation_record
+        try:
+            from taxora.ui.app import TaxoraApp, _calculation_record
+        except ImportError as exc:
+            self.skipTest(f"tkinter unavailable: {exc}")
 
         with TemporaryDirectory() as folder:
             path = Path(folder) / "sample.taxora"

@@ -10,7 +10,10 @@ from test_approved_inputs import DOC_A, report, w2
 
 class ApprovalsScreenTest(unittest.TestCase):
     def test_keyboard_screen_approves_into_the_return(self):
-        import tkinter as tk
+        try:
+            import tkinter as tk
+        except ImportError as exc:
+            self.skipTest(f"tkinter unavailable: {exc}")
         from taxora.ui import approvals_screen
         from taxora.ui.workspace import WorkspaceApp
         try:

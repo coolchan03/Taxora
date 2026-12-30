@@ -114,9 +114,22 @@ class SourceSearchTests(unittest.TestCase):
         self.assertNotIn("1040", self.app.form_keys)
 
     def test_scope_footer_follows_the_release_switch(self):
+        # State workpapers are on by default (TAXORA_STATES unset); off only when switched off.
         texts = [call.kwargs.get("text") for call in self.tk.ttk.Label.call_args_list]
-        self.assertIn("Tax year 2025 · Federal", texts)
-        self.assertNotIn("Tax year 2025 · Federal and selected states", texts)
+        self.assertIn("Tax year 2025 · Federal and states", texts)
+        old = os.environ.get("TAXORA_STATES")
+        os.environ["TAXORA_STATES"] = "0"
+        try:
+            self.tk.ttk.Label.reset_mock()
+            self.view.WorkspaceApp(mock.MagicMock(), self.ws)
+            off_texts = [call.kwargs.get("text") for call in self.tk.ttk.Label.call_args_list]
+            self.assertIn("Tax year 2025 · Federal", off_texts)
+            self.assertNotIn("Tax year 2025 · Federal and states", off_texts)
+        finally:
+            if old is None:
+                os.environ.pop("TAXORA_STATES", None)
+            else:
+                os.environ["TAXORA_STATES"] = old
 
     def test_scope_footer_reads_the_environment_when_states_are_enabled(self):
         old = os.environ.get("TAXORA_STATES")

@@ -59,7 +59,8 @@ class Section179Recapture(unittest.TestCase):
             "property_id": "ASSET-1", "column": "section_179",
             "33": "5000.00", "34": "4185.20", "35": "814.80"}])
         self.assertEqual(ledger["totals"]["section_179_recapture"], "814.80")
-        self.assertEqual(ledger["not_built"], ["state schedules"])
+        self.assertEqual(ledger["not_built"], ["state schedules for states other than PA"])
+        self.assertEqual(ledger["state_schedules"], [])
         self.assertEqual(ledger["form_4797"], {"line_6": "0.00", "line_13": "0.00"})
 
     def test_recapture_requires_prior_depreciation_and_prior_year_use(self):

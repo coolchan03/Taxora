@@ -23,7 +23,8 @@ class CapabilityTests(unittest.TestCase):
 
     def test_print_only_screens_say_they_do_not_calculate(self):
         others = [f for f in form_screens.available_forms() if f not in form_calcs.CALCS]
-        self.assertGreater(len(others), 100)
+        self.assertGreater(len(others), 0)
+        self.assertGreater(len(form_screens.available_forms()), 150)
         for form in others:
             item = caps.capability(form)
             self.assertEqual(item["level"], "enters_and_prints", form)

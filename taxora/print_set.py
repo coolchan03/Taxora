@@ -223,7 +223,8 @@ under "unverified_forms"; each reference form entry also records template_year 2
         else:
             # Some official forms are served under a different file name than the form key:
             # Schedule M-3 (Form 1120-L) is IRS file f1120ls3.pdf (Rev. December 2021).
-            template = base / {"1120lm3": "f1120ls3--2021.pdf"}.get(form, f"f{form}--{year}.pdf")
+            template = base / {"1120lm3": "f1120ls3--2021.pdf",
+                               "706sp": "f706scp--2025.pdf"}.get(form, f"f{form}--{year}.pdf")
             if not template.is_file():
                 # Some pinned forms use one hyphen (for example f1120sm3-2025.pdf).
                 template = base / f"f{form}-{year}.pdf"

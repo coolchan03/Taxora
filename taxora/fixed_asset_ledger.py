@@ -107,10 +107,15 @@ reviewer may give explicit `business_proceeds` and `business_expense_of_sale` fr
 property's fair-market-value allocation instead. A business loss is figured but is not
 routed to Form 4797 lines 6 or 13.
 
-Not built and refused or left to the reviewer: other tax years and state schedules.  No
-state depreciation add-back rule is pinned in the local reference set, so the ledger does
-not make a state schedule; the reviewer prepares the state adjustment from the pinned
-state form and instructions.
+State fixed-asset schedules: Pennsylvania (PA) is built for 2025 in
+`taxora.state_fixed_assets` from the pinned 2025 PA-40 IN and PA-40 Schedule C
+instructions. Request it with `state_schedules=("PA",)` on `build_ledger`.
+`build_ledger` always returns a `state_schedules` list. The PA schedule disallows
+federal bonus depreciation, computes straight-line PA depreciation when the PA basis
+differs from the federal basis, and returns add-back/subtraction workpapers for PA
+Schedule C-2. Other states remain in `not_built`; prior-year assets, listed property
+and dispositions are refused for the PA schedule because the federal ledger does not
+carry the prior PA basis or PA depreciation.
 """
 from __future__ import annotations
 
@@ -200,7 +205,7 @@ _LISTED_FIRST_KEYS = {"passenger_automobile", "qualified_business_pct", "special
 _LISTED_LATER_KEYS = {"passenger_automobile", "qualified_business_pct", "truck_or_van",
                       "original_business_pct", "method", "depreciable_basis", "ads_recovery_years"}
 _SECTION_179_INPUT_KEYS = {"total_cost", "business_income", "carryover_in"}
-_NOT_BUILT = ("state schedules",)
+_NOT_BUILT = ("state schedules for states other than PA",)
 _ASSET_ID = re.compile(r"[A-Za-z0-9_.:-]{1,160}")
 
 
@@ -1192,11 +1197,13 @@ def calculate_asset(raw, *, tax_year=2025, index=1):
     return out
 
 
-def build_ledger(assets, *, tax_year=2025, section_179_inputs=None):
+def build_ledger(assets, *, tax_year=2025, section_179_inputs=None, state_schedules=None):
     """Build the ledger, Form 4562 Part I section 179 lines, Part V listed-property lines and Form 4797 routes.
 
     section_179_inputs (required when section 179 is elected or a carryover is entered) is a
     mapping with ``total_cost`` and ``business_income`` and optional ``carryover_in``.
+    state_schedules is an optional state code or list of state codes; PA is built for
+    2025 from the pinned 2025 PA-40 IN and PA-40 Schedule C instructions.
     """
     if type(tax_year) is not int or tax_year not in TAX_YEARS:
         raise refuse(_FORM, "Tax year", "The fixed-asset ledger is built for 2025; 2026 is provisional with the 2025 rules.",
@@ -1327,8 +1334,12 @@ def build_ledger(assets, *, tax_year=2025, section_179_inputs=None):
         "form_4562_part_v": part_v, "section_179_part_i": part_i,
         "form_4797": {"line_6": _fmt(line6), "line_13": _fmt(line13)},
         "form_4797_part_iv": part_iv,
-        "totals": out_totals, "not_built": list(_NOT_BUILT), "source": SOURCE,
+        "totals": out_totals, "state_schedules": [],
+        "not_built": list(_NOT_BUILT), "source": SOURCE,
     }
+    if state_schedules is not None:
+        from .state_fixed_assets import build_state_schedules
+        out["state_schedules"] = build_state_schedules(out, state_schedules)
     if tax_year == 2026:
         out = provisional_2026.mark(out, "f4562", "f4797")
         out["rules_tax_year"] = 2025

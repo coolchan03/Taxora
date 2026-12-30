@@ -40,7 +40,8 @@ class DisposedSection179(unittest.TestCase):
         self.assertEqual(ledger["form_4797"], {"line_6": "0.00", "line_13": "6259.25"})
         self.assertEqual(ledger["form_4797_part_iv"], [])
         self.assertEqual(ledger["totals"]["section_179_recapture"], "0.00")
-        self.assertEqual(ledger["not_built"], ["state schedules"])
+        self.assertEqual(ledger["not_built"], ["state schedules for states other than PA"])
+        self.assertEqual(ledger["state_schedules"], [])
 
     def test_disposal_loss_shows_no_section_179_recapture_amount(self):
         made = calculate_asset(section_179_disposed(proceeds="500.00"))
@@ -84,8 +85,8 @@ class ListedPropertyDisposal(unittest.TestCase):
         self.assertEqual(made["disposition"]["form_4797_line_13"], "4840.00")
 
 
-class StateSchedulesStillOpen(unittest.TestCase):
-    def test_state_schedules_are_still_reported_as_not_built(self):
+class StateSchedules(unittest.TestCase):
+    def test_pa_schedule_is_available_and_other_states_remain_not_built(self):
         made = build_ledger([{
             "description": "Equipment",
             "placed_in_service": "2025-03-01",
@@ -93,9 +94,11 @@ class StateSchedulesStillOpen(unittest.TestCase):
             "business_use_percent": 100,
             "recovery_years": 5,
             "convention": "HY",
-        }])
-        self.assertIn("state schedules", made["not_built"])
-        self.assertIn("state depreciation add-back rule is pinned", fixed_asset_ledger.__doc__ or "")
+        }], state_schedules=("PA",))
+        self.assertEqual(made["not_built"], ["state schedules for states other than PA"])
+        self.assertEqual([s["state"] for s in made["state_schedules"]], ["PA"])
+        self.assertEqual(made["state_schedules"][0]["status"], "workpaper")
+        self.assertIn("taxora.state_fixed_assets", fixed_asset_ledger.__doc__ or "")
 
 
 if __name__ == "__main__":

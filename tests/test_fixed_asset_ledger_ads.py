@@ -264,7 +264,8 @@ class LedgerIntegration(unittest.TestCase):
         self.assertNotIn("section 280F recapture", made["not_built"])
         self.assertNotIn("section 179 recapture", made["not_built"])
         self.assertNotIn("dispositions with less than 100% business use", made["not_built"])
-        self.assertIn("state schedules", made["not_built"])
+        self.assertEqual(made["not_built"], ["state schedules for states other than PA"])
+        self.assertEqual(made["state_schedules"], [])
         self.assertIn("A-13a", made["source"])
 
 

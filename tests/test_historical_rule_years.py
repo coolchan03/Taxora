@@ -30,7 +30,8 @@ class InventoryTests(unittest.TestCase):
             self.assertTrue(row["engine_ok"], year)
             self.assertTrue(row["verified_scope"], year)
             self.assertFalse(row["filing_ready"], year)
-            self.assertEqual(row["pins"]["pinned_count"], 8 if year == 2017 else 7, year)
+            # Core 2010-2017 set + credits forms + Schedule D and Form 8615 form/instruction pairs.
+            self.assertEqual(row["pins"]["pinned_count"], 15 if year == 2017 else 14, year)
             self.assertIn("Core Form 1040", row["gaps"][0])
 
     def test_2018_to_2024_are_partial_with_pinned_sources_rules_and_engine(self):

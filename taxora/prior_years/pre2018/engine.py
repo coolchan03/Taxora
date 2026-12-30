@@ -6,9 +6,12 @@ numbers differ from 2018+ (wages line 7, AGI line 37, standard deduction line 40
 exemptions line 42, taxable income line 43, tax line 44). Nothing here carries a value
 from 2018 or later. Money is Decimal, rounded half up to cents.
 
-Scope: calculation only (no print maps, no screens). Amounts from forms that are not
-built for these years (credits, AMT, Schedule D, Schedule E, etc.) are entered by the
-caller as reviewed line amounts. The result is never a complete return.
+Scope: calculation only (no print maps, no screens). Built: Form 1040, Schedules B, C,
+SE, Schedule D (ordinary gain/loss; 28% and section 1250 worksheets refused), Form 8615
+(ordinary tax routes; QDCGT/Schedule D/Schedule J routes refused), and the main credits
+(EIC, child tax credit, additional child tax credit, education credits) through explicit
+reviewed results from credits.py. Amounts from other forms (AMT, Schedule E, etc.) are
+entered by the caller as reviewed line amounts. The result is never a complete return.
 """
 from __future__ import annotations
 
@@ -273,13 +276,27 @@ def schedule_se(year, *, line_1a="0", line_1b="0", line_2="0", line_5a="0", line
 def form1040(year, status, *, lines=None, schedule_b_result=None, schedule_c_results=(),
              schedule_se_results=(), exemptions=1, boxes=0, dependent=False, earned_income="0",
              spouse_itemizes_or_dual_status=False, itemized_deductions=None,
-             form8615_not_required=None):
+             form8615_not_required=None, schedule_d_result=None, form8615=None,
+             eic=None, child_tax_credit=None, additional_child_tax_credit=None, education_credits=None):
     """Assemble pre-2018 Form 1040 from entered lines and the B, C, SE results.
 
     `lines` uses that year's printed Form 1040 line numbers. The engine figures lines 22,
     36, 37, 38, 40, 41, 42, 43, 44, the after-tax credit/other-tax/payment totals and the
     overpayment (73 or 75) or amount owed (76 or 78). Those computed lines cannot also be
-    entered. Credits, AMT, other taxes and payments are caller-reviewed entries.
+    entered. AMT, other taxes and other payments are caller-reviewed entries.
+
+    Optional reviewed results:
+    - ``schedule_d_result``: output of schedule_d.schedule_d(); feeds Form 1040 line 13 and
+      the QDCGT worksheet uses its ``qdcgt_capital_gain`` (smaller of lines 15 and 16).
+    - ``form8615``: facts for form8615.form8615(), excluding child_taxable_income (the engine
+      supplies its computed taxable income) and optionally tax_year/child_status. When Form
+      8615 applies, line 18 replaces the regular tax; a stopped form uses the regular tax.
+    - ``eic``, ``child_tax_credit``, ``additional_child_tax_credit``, ``education_credits``:
+      outputs from credits.py. Their printed ``line_candidates`` are fed into the year's
+      credit or payment lines, refusing duplicates. The caller must compute the child tax
+      credit and education credits in the correct order (their worksheets take reviewed
+      line 8 / other credit amounts); the engine applies the printed total and floors tax
+      after credits at zero.
     """
     data = data_for(year)
     status = _status(status)
@@ -322,6 +339,29 @@ def form1040(year, status, *, lines=None, schedule_b_result=None, schedule_c_res
         se_tax_line = "56" if year <= 2013 else "57"
         feed(lines, se_tax_line, sum((s["12"] for s in schedule_se_results), ZERO), "Schedule SE line 12")
         feed(lines, "27", sum((s["13"] for s in schedule_se_results), ZERO), "Schedule SE line 13")
+    if schedule_d_result is not None:
+        if not isinstance(schedule_d_result, dict) or schedule_d_result.get("tax_year") != year:
+            raise PriorYearError("A Schedule D result computed for another year cannot be used.")
+        if "filing_status" in schedule_d_result and schedule_d_result["filing_status"] != status:
+            raise PriorYearError("A Schedule D result computed for another filing status cannot be used.")
+        if "form1040_line13" not in schedule_d_result:
+            raise PriorYearError("The Schedule D result has no Form 1040 line 13 amount.")
+        feed(lines, "13", schedule_d_result["form1040_line13"], "Schedule D line 21 or 16")
+    for label, result in (("EIC", eic), ("Child tax credit", child_tax_credit),
+                          ("Additional child tax credit", additional_child_tax_credit),
+                          ("Education credits", education_credits)):
+        if result is None:
+            continue
+        if not isinstance(result, dict) or "line_candidates" not in result:
+            raise PriorYearError(f"{label} must be the result of the matching credits.py function.")
+        if result.get("tax_year") != year:
+            raise PriorYearError(f"A {label} result computed for another year cannot be used.")
+        if "filing_status" in result and result["filing_status"] != status:
+            raise PriorYearError(f"A {label} result computed for another filing status cannot be used.")
+        for key, value in result["line_candidates"].items():
+            if key not in allowed:
+                raise PriorYearError(f"{label} line {key} is not a credit or payment line for {year}.")
+            feed(lines, key, money(value, what=f"{label} line {key}"), label)
 
     entered = {}
     signed = spec["signed"]
@@ -344,16 +384,52 @@ def form1040(year, status, *, lines=None, schedule_b_result=None, schedule_c_res
     out[spec["lines"]["exemptions"]] = exemption_deduction(year, status, agi, exemptions)
     taxable = max(ZERO, cents(after_deduction - out[spec["lines"]["exemptions"]]))
     out[spec["lines"]["taxable"]] = taxable
-    if dependent and form8615_not_required is not True:
-        raise PriorYearError("A dependent may need Form 8615 (not built for this year); confirm form8615_not_required.")
     qualified = out.get("9b", ZERO)
     if qualified > out.get("9a", ZERO):
         raise PriorYearError("Qualified dividends exceed ordinary dividends.")
-    gain = max(ZERO, out.get("13", ZERO))
-    if qualified or gain:
-        out[spec["lines"]["tax"]] = qualified_dividends_tax(year, status, taxable, qualified, gain)
+    if schedule_d_result is not None:
+        preferred_gain = money(schedule_d_result.get("qdcgt_capital_gain", "0"),
+                               what="Schedule D QDCGT capital gain")
     else:
-        out[spec["lines"]["tax"]] = tax(year, status, taxable)
+        preferred_gain = max(ZERO, out.get("13", ZERO))
+    form8615_result = None
+    if form8615 is not None:
+        if not isinstance(form8615, dict):
+            raise PriorYearError("form8615 facts must be a mapping.")
+        facts = dict(form8615)
+        if "child_taxable_income" in facts:
+            raise PriorYearError("Do not enter child_taxable_income; the engine supplies Form 8615 line 4 from the child's taxable income.")
+        if "tax_year" in facts and facts["tax_year"] != year:
+            raise PriorYearError("Form 8615 facts must be for the same tax year.")
+        facts.setdefault("tax_year", year)
+        if "child_status" in facts and facts["child_status"] != status:
+            raise PriorYearError("Form 8615 child_status must match the Form 1040 filing status.")
+        facts.setdefault("child_status", status)
+        allowed_8615 = {"tax_year", "parent_status", "child_status", "unearned_income",
+                        "parent_taxable_income", "parent_tax", "other_children_line5",
+                        "child_itemized", "itemized_investment_expenses", "checked_qdcgt",
+                        "checked_schedule_d", "checked_schedule_j", "form_2555"}
+        unknown_8615 = sorted(set(facts) - allowed_8615)
+        if unknown_8615:
+            raise PriorYearError(f"Form 8615 facts: unknown field {unknown_8615[0]!r}.")
+        facts["child_taxable_income"] = taxable
+        facts["checked_qdcgt"] = bool(facts.get("checked_qdcgt")) or bool(qualified or preferred_gain)
+        from .form8615 import form8615 as _form8615
+        form8615_result = _form8615(**facts)
+        if form8615_result["tax"] is not None:
+            out[spec["lines"]["tax"]] = form8615_result["tax"]
+        else:
+            if qualified or preferred_gain:
+                out[spec["lines"]["tax"]] = qualified_dividends_tax(year, status, taxable, qualified, preferred_gain)
+            else:
+                out[spec["lines"]["tax"]] = tax(year, status, taxable)
+    else:
+        if dependent and form8615_not_required is not True:
+            raise PriorYearError("A dependent may need Form 8615; supply reviewed form8615 facts or confirm form8615_not_required.")
+        if qualified or preferred_gain:
+            out[spec["lines"]["tax"]] = qualified_dividends_tax(year, status, taxable, qualified, preferred_gain)
+        else:
+            out[spec["lines"]["tax"]] = tax(year, status, taxable)
 
     pre_credit = out[spec["lines"]["tax"]] + sum((out.get(k, ZERO) for k in add_entries), ZERO)
     out[add_line] = cents(pre_credit)
@@ -369,5 +445,9 @@ def form1040(year, status, *, lines=None, schedule_b_result=None, schedule_c_res
     out[at["owed"]] = max(ZERO, cents(total_tax - payments))
     return {"tax_year": year, "filing_status": status, "lines": out,
             "schedule_b": schedule_b_result, "schedule_c": list(schedule_c_results),
-            "schedule_se": list(schedule_se_results), "return_complete": False,
-            "scope": "Pre-2018 Form 1040 core with Schedules B, C and SE only; other forms' amounts are caller-reviewed entries."}
+            "schedule_se": list(schedule_se_results), "schedule_d": schedule_d_result,
+            "form8615": form8615_result, "eic": eic, "child_tax_credit": child_tax_credit,
+            "additional_child_tax_credit": additional_child_tax_credit,
+            "education_credits": education_credits, "return_complete": False,
+            "scope": "Pre-2018 Form 1040 core with Schedules B, C, SE and D, Form 8615 and the main credits; "
+                     "other forms' amounts are caller-reviewed entries."}

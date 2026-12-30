@@ -104,7 +104,7 @@ NICHE_TITLES = {
     "1120ric": "Form 1120-RIC", "1120fsc": "Form 1120-FSC", "1120icd": "Form 1120-IC-DISC",
     "4626": "Form 4626", "4720": "Form 4720", "5227": "Form 5227", "5471": "Form 5471", "8865": "Form 8865",
     "3468": "Form 3468", "4136": "Form 4136", "1118": "Form 1118", "8288": "Form 8288",
-    "8805": "Form 8805", "706spc": "Schedule PC (Form 706)",
+    "8805": "Form 8805", "706sp": "Schedule P (Form 706)", "706spc": "Schedule PC (Form 706)",
     "1120fm3": "Schedule M-3 (Form 1120-F)", "1120lm3": "Schedule M-3 (Form 1120-L)", "1120sk2": "Schedule K-2 (Form 1120-S)",
     "1120sk3": "Schedule K-3 (Form 1120-S)", "8865sk2": "Schedule K-2 (Form 8865)",
     "8865sk3": "Schedule K-3 (Form 8865)",
@@ -337,9 +337,36 @@ def sections_for(form):
     return tuple(sections)
 
 
+def _position_caption(form, page, line):
+    """Readable fallback for a box whose printed caption could not be extracted."""
+    field = _map(form).get("mapped", {}).get(f"p{page}:{line}", "")
+    parts = []
+    for segment in field.split("."):
+        name = segment.split("[", 1)[0]
+        if name.startswith("Tabe_"):
+            name = "Table_" + name[len("Tabe_"):]
+        if not re.match(r"(?:Table|Row|BodyRow|Line|Column|Sch)", name):
+            continue
+        label = re.sub(r"_+", " ", name)
+        label = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", label)
+        label = re.sub(r"(?<=[A-Za-z])(?=\d)", " ", label)
+        label = re.sub(r"\s+", " ", label).strip()
+        if label and label not in parts:
+            parts.append(label)
+    where = ", ".join(parts) if parts else (f"entry box {line}" if re.fullmatch(r"[wc]\d+", line) else f"line {line}")
+    return f"Page {page}, {where}"
+
+
 def _field_caption(form, page, line, caps):
     """Printed caption plus the reviewed plain name and source box, when one is mapped."""
-    printed = caps.get(f"p{page}:{line}", f"Line {line}")
+    printed = caps.get(f"p{page}:{line}", f"Line {line}").strip()
+    weak = re.compile(r"Amount|No|Field \d+|Line \S+|\W*|.{0,3}")
+    prefixed = re.match(r"Field \d+:\s*(.+)$", printed)
+    if prefixed:
+        rest = prefixed.group(1).strip()
+        printed = rest if not weak.fullmatch(rest) else ""
+    if not printed or weak.fullmatch(printed):
+        printed = _position_caption(form, page, line)
     letter = re.match(r"\d+([a-z])$", line)
     for lead in (line, letter and letter.group(1)):       # "1z" printed as "z Add lines..." repeats the line's own letter
         if lead and printed.startswith(lead + " ") and len(printed) > len(lead) + 4:

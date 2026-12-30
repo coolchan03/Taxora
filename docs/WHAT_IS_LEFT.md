@@ -33,16 +33,17 @@ No state return is filing-ready and no state rules have had a human second revie
 
 - Done 2026-12-29 (see `docs/plans/NICHE_FEDERAL_2025.md` and `PROGRESS.md`): 93 niche screens / 187 maps; Calculate adapters for 125 forms (all previously uncoupled niche screens plus 990-EZ core); whole-return helpers for 4626/1118 into Form 1120 and 8804 into 8805 statements; maps for 1120-F/L/PC/REIT/RIC/FSC/IC-DISC, 4626, 4720, 5227, 5471, 8865, 3468, 4136, 1118, 8288, 8805, Schedule PC (706), 1120-F M-3 and 1120-S/8865 K-2/K-3; all pages of 1065 K-2/K-3 mapped (Part IV keys kept).
 - Done 2026-12-29 (second niche pass; see `PROGRESS.md`): Schedule R-1 (Form 706) engine and adapter; Schedule PC (Form 706) claim-record validator and adapter (no tax computed); Schedule M-3 (Form 1120-F) engine and adapter; Schedules K-2/K-3 (Form 1120-S and Form 8865) engines and adapters; remaining Form 1065 K-2/K-3 parts (VII PFIC, VIII 960, IX BEAT, X, XI 871(m), XII, K-3 XIII) and adapters. `CALCS` now has 138 entries.
-- Done 2026-12-30: Schedule M-3 (Form 1120-L) form `f1120ls3.pdf` (Rev. December 2021) is now served, pinned as `f1120ls3--2021.pdf`, mapped (383 fields, visually checked, pages 1-3), with `taxora/form1120l_m3.py`, Calculate adapter and Form 1120-L attachment printing. 1065 K-2/K-3 official-page printing now covers Parts V-XIII (K-2 pages 10-19, K-3 pages 11-21) using verified widget layouts from the pinned PDFs. Still open: 1120-F M-3 pages 2-4 now have printed line/column keys; K-2/K-3 section 951/951A/960, Form 8991/8993 and PFIC computations behind the new parts stay reviewed inputs; Part VIII needs reviewed CFC header fields, Part XII needs QDD metadata, and K-3 Part XIII line 1 and A/B/C transfer entries stay reviewed inputs; Schedule R-1's 40% tax-exclusive reading needs reviewer confirmation; mixed-group line 29a of 1120-L M-3 needs preparer review. Schedule M-3 (Form 1065) has no pinned 2025 PDF (only Rev. December 2026 served); 1120-PC M-3 form is pinned but has no map/engine; 8985 and 8986 remain XFA-only labeled text review copies (`taxora/review_copy_pdf.py`); 4136/8805/8082/8282/8892 maps, and 706spc (positional only, record validator), remain positional-only.
+- Done 2026-12-30: Schedule M-3 (Form 1120-L) form `f1120ls3.pdf` (Rev. December 2021) is now served, pinned as `f1120ls3--2021.pdf`, mapped (383 fields, visually checked, pages 1-3), with `taxora/form1120l_m3.py`, Calculate adapter and Form 1120-L attachment printing. 1065 K-2/K-3 official-page printing now covers Parts V-XIII (K-2 pages 10-19, K-3 pages 11-21) using verified widget layouts from the pinned PDFs. **Schedule P (Form 706) is built** from the pinned official `f706scp--2025.pdf` (Rev. August 2025, SHA-256 `0d821a02...`): visually checked 26-field map, 26 captions, `taxora/form706_schedule_p.py` with parts 1-11 arithmetic, Calculate screen `706sp`, attachment printing and tests; `CALCS` now has 140 entries and the 190 mapped screens leave 50 print-only. Still open: 1120-F M-3 pages 2-4 now have printed line/column keys; K-2/K-3 section 951/951A/960, Form 8991/8993 and PFIC computations behind the new parts stay reviewed inputs; Part VIII needs reviewed CFC header fields, Part XII needs QDD metadata, and K-3 Part XIII line 1 and A/B/C transfer entries stay reviewed inputs; Schedule R-1's 40% reading is resolved from the pinned Schedule R Part III line 9 (line 8 x 40%); second-person review remains open. Mixed-group line 29a of 1120-L M-3 needs preparer review. Schedule M-3 (Form 1065) uses the pinned Rev. December 2021 form (the current `irs-pdf/f1065sm3.pdf` is Rev. December 2026); 1120-PC M-3 form is pinned but has no map/engine; Form 8980 has a reviewed workpaper module and labeled review copy (official form is XFA-only; no flat official print); 8985 and 8986 have an official XFA data-fill path (Adobe Reader required; no flattened official print) plus labeled review copies; 4136/8805/8082/8282/8892 maps, and 706spc (positional only, record validator), remain positional-only.
 - Record only, nothing computed: 56, 2848, 8821, 8822, 8822-B, 8233, 8833, 8288-A, 8979, 706-CE.
-- Done 2026-12-29: 1120-F M-3 Part II/III rows and totals write back from printed line/column keys (`form_calcs` uses `page=None`); Schedule R (Form 990) has a fillable Rev. December 2024 official PDF map and printer (`taxora/form990sr_print.py`, 585 fields); 1065 K-2/K-3 official printing covers Parts V-VI; 1065 Schedule M-3 has pinned 2025 sources (`f1065sm3--2021.pdf` + `i1065sm3.pdf`); 1120-PC M-3 form `f1120pm3--2021.pdf` and its instructions are pinned; `i8986.pdf` pin moved to the served Rev. December 2026 instructions that apply to the December 2024 form; 8813 stays blocked; 706 Schedule P and 8980 stay deferred.
-- Still open 2026-12-30: 8985/8986 remain XFA-only text review copies; Schedule R-1 40% tax-exclusive reading needs reviewer confirmation; 1065 K-2/K-3 page printing needs the reviewed inputs noted above but parts VII-XIII pages are built. Forms 8985/8986 keep `taxora/review_copy_pdf.py`; Schedule R's helper is retained only for older callers. Fixed-asset state schedules need pinned state depreciation rules.
-- Per-form list: `docs/NICHE_FORMS_INVENTORY.md` (2026-12-29 update block supersedes stale rows).
+- Done 2026-12-29: 1120-F M-3 Part II/III rows and totals write back from printed line/column keys (`form_calcs` uses `page=None`); Schedule R (Form 990) has a fillable Rev. December 2024 official PDF map and printer (`taxora/form990sr_print.py`, 585 fields); 1065 K-2/K-3 official printing covers Parts V-VI; 1065 Schedule M-3 has pinned 2025 sources (`f1065sm3--2021.pdf` + `i1065sm3.pdf`); 1120-PC M-3 form `f1120pm3--2021.pdf` and its instructions are pinned;   `i8986.pdf` pin moved to the served Rev. December 2026 instructions that apply to the December 2024 form; 8813 tax year 2025 stays blocked. Schedule P (Form 706) and Form 8980 remaining limits are recorded in the 2026-12-30 entry above.
+- Second pass 2026-12-30: Form 8813 tax year 2026 is built from pinned `f8813--2026.pdf` (direct `form8813.voucher_pdf` helper, not a screen; tax year 2025 remains blocked); Form 8980 has `taxora/form8980.py` and a review copy but no flat official print; Forms 8985/8986 have `taxora/xfa_fill.py` (Adobe Reader required; no flattened print); Schedule R-1 cites the Schedule R Part III line 9 40% rule; PA 2025 fixed-asset workpaper is built, other states are not; Android release fails closed without owner secrets; 2010-2017 Schedule D, Form 8615 and credits/EIC are built (credits engine-only, Schedule D/8615 screens wired).
+- Still open 2026-12-30: 8980 and 8985/8986 have no flattened official-form print (XFA-only); Schedule R-1 needs second-person review; 1065 K-2/K-3 page printing needs the reviewed inputs noted above but parts VII-XIII pages are built; Forms 8985/8986 keep `taxora/review_copy_pdf.py`; Schedule R's helper is retained only for older callers; fixed-asset state schedules other than the PA 2025 workpaper need pinned state depreciation rules.
+- Per-form list: `docs/NICHE_FORMS_INVENTORY.md` (2026-12-30 update block supersedes stale rows).
 
 ## 3. Federal 2025
 
 - Completion checklist: 46 done, 64 partial, 1 to do, 4 screen/print items left for later (2026-12-29).
-- Calculate is wired for 138 forms (`taxora/form_calcs.py`, including the nine added 2026-12-29: `706sr1`, `706spc`, `1120fm3`, `1120sk2`, `1120sk3`, `8865sk2`, `8865sk3`, `1065sk2`, `1065sk3`), including Schedule 1-A, H, J, R, N (1120), 1040-X, 1120-X,
+- Calculate is wired for 140 forms (`taxora/form_calcs.py`, including `706sp` added 2026-12-30 and the nine added 2026-12-29: `706sr1`, `706spc`, `1120fm3`, `1120sk2`, `1120sk3`, `8865sk2`, `8865sk3`, `1065sk2`, `1065sk3`), including Schedule 1-A, H, J, R, P (706), N (1120), 1040-X, 1120-X,
   5329, 6781, 8859, 8995-A Schedules A and D, 8825 Schedule A, 1120-S Schedule D, 1040-SR, 8889, 8993, 7203, 8611, 4137, 4868,
   8919, 8959, 2441, Schedule EIC, Form 1040-V, Form 1045 and Form 1139; Form 1040-ES also has a Calculate button. No supporting
   2025 screen in this list is collect-and-print only. Schedule EIC Calculate sets the lines 4a/4b check boxes; the EIC amount
@@ -69,15 +70,14 @@ No state return is filing-ready and no state rules have had a human second revie
   (including disposed property through Form 4797 Part III section 1245 with `disposition.section_179_recapture`) and partial-use
   disposals with a Form 4797 Part IV column (a)/(b) row. Estate/trust K-1 (Form 1041) losses use the Form 8582 limit path or
   manual allowed entry and flow to Schedule E Part III. Unsupported state/local withholding destinations stay manual and are
-  surfaced in `state_wages["unsupported"]` with a check note. Open: state schedules (no pinned state depreciation rules); local withholding other than
+  surfaced in `state_wages["unsupported"]` with a check note. A PA 2025 fixed-asset workpaper is built in `taxora/state_fixed_assets.py` (not a PA return); state schedules for other states still need pinned state depreciation rules. Open: local withholding other than
   NYC/Yonkers for NY IT-201.
 - Forms 8867, 5472, 8858, 8938 use the pinned 2026 copies, by your direction, until 2025 revisions exist. `print_set` verifies
   the 2026 hash, forces the unverified warning cover and records unverified manifest flags; only geometry-only positional maps
   exist, with no verified 2025 screens or verified-2025 source claim.
 - Historical rule years: audited by `scripts/check_historical_rule_years.py` and `docs/HISTORICAL_RULE_YEARS.md`
   (0 verified, 15 partial for 2010-2024, 0 missing, 0 blocked as whole years; the 2020 unemployment exclusion
-  is built from official sources). 2010-2017 have 57 pinned official core PDFs, 32 visually checked maps, review-copy printing,
-  year rule data, and a core Form 1040/Schedules B/C/SE engine wired into prior-year screens and `prior_year_pdf`. No year is filing-ready.
+  is built from official sources). 2010-2017 have 113 pinned official PDFs (57 core plus credits, Schedule D and Form 8615 forms/instructions), 32 visually checked core maps, review-copy printing, year rule data, and a Form 1040/Schedules B/C/SE engine with Schedule D, Form 8615 and credits/EIC wired into prior-year screens and `prior_year_pdf` (credits engine-only; Schedule D/8615 screens wired; Schedule 1 did not exist for these years). No year is filing-ready.
 
 ## 4. Federal 2026
 
@@ -113,14 +113,15 @@ No state return is filing-ready and no state rules have had a human second revie
   and credits, Forms 8615, 6251 and 8995, Schedule 1 worksheets, 2022-2023 Schedule D Tax Worksheet wiring,
   prior-year NIIT wiring, a desktop UI for the prior-year screens, and all business, niche and state returns.
   Transcribed values have had no second review.
-- **2010-2017:** done 2026-12-29: 57 official PDFs pinned in `data/irs-2010-2017-pdf-sha256.json`; 32 visually checked
+- **2010-2017:** updated 2026-12-30: 113 official PDFs pinned in `data/irs-2010-2017-pdf-sha256.json`; 32 visually checked
   maps for Form 1040, Schedules B, C and SE each year; review-copy printer `taxora/prior_years/printing_2010_2017.py`
-  with printed-line ties; standalone core engine and year data in `taxora/prior_years/pre2018/` (Form 1040 through
-  refund/owed, standard deduction, personal exemption and 2013-2017 phaseout, generated tax tables, QDCGT thresholds,
-  Schedules B/C/SE; `tests/test_prior_years_pre2018.py`, 54 passed); wired into prior-year screens, `prior_year_pdf` and the historical audit (15 partial, 0 missing). `i1040sb` 2010-2016 was not published. Still
-  open: wire the engine into the prior-year screens/printer and historical audit; credits/EIC, Schedule D, Form 8615,
-  Schedule 1 worksheets, the other schedules and business/niche/state returns. The audit keeps 2010-2017 `missing`
-  until that wiring is done.
+  with printed-line ties; engine and year data in `taxora/prior_years/pre2018/` (Form 1040 through refund/owed, standard
+  deduction, personal exemption and 2013-2017 phaseout, generated tax tables, QDCGT thresholds, Schedules B/C/SE,
+  Schedule D ordinary gain/loss, Form 8615 ordinary routes, and main credits/EIC); tests `tests/test_prior_years_pre2018.py`,
+  `tests/test_pre2018_credits.py`, `tests/test_pre2018_schedule_d_8615.py`, `tests/test_pre2018_screens.py`; wired into
+  prior-year screens, `prior_year_pdf` and the historical audit (15 partial, 0 missing). `i1040sb` 2010-2016 was not published.
+  Still open: Schedule D and Form 8615 print maps, credit screens, AMT, the other schedules and business/niche/state returns.
+  Schedule 1 did not exist for 2010-2017. Transcribed values have had no second review; no year is filing-ready.
 
 ## 6. Web and Android
 
@@ -128,10 +129,11 @@ No state return is filing-ready and no state rules have had a human second revie
 - The one-person web flow and Android web wrapper now keep an automatic encrypted local draft and offer Resume or
   Discard after a reload or eviction, closing loss of the in-memory session before a file is saved. The native
   Android estimate companion has no return flow.
-- Android release signing uses fail-closed owner-key preflight when the repository secrets exist; without them the
-  APK is debug-signed and cannot update in place. A CI in-place 10009 to 10010 upgrade test is configured but was
-  not run here. Owner secrets (`TAXORA_KEYSTORE_BASE64`, `TAXORA_KEYSTORE_PASSWORD`, `TAXORA_KEY_ALIAS`,
-  `TAXORA_KEY_PASSWORD`), a real-device check and the remaining parity gaps are still open.
+- Android signing now fails closed: the web-wrapper and publish workflows refuse an owner-signed release when the
+  owner secrets are missing or incomplete; `scripts/create_android_keystore.sh` creates the keystore. Without the
+  secrets the APK is debug-signed and cannot update an owner-signed install in place. The secrets
+  (`TAXORA_KEYSTORE_BASE64`, `TAXORA_KEYSTORE_PASSWORD`, `TAXORA_KEY_ALIAS`, `TAXORA_KEY_PASSWORD`), a real-device
+  check and the remaining parity gaps are still open.
 
 ## AI intake
 

@@ -24,9 +24,10 @@ the roadmap; 2026 is not complete and fails closed on unbuilt items (see `YEAR_2
   (272 files), `data/irs-bba-pdf-sha256.json`, `data/irs-990-schedules-pdf-sha256.json` and
   `data/irs-v1-sources-sha256.json` (71 files, with a `usable_for_2025` flag) are the pin lists.
 - A file whose printed revision is after 2025 is for the 2026 return and must not be used for 2025 rules.
-- Deferred to a later session (probably Codex): Form 8980 and Form 706 Schedule P (KNOWN_ISSUES.md DEFERRED-1).
-- Not usable for 2025 until a 2025 version is available: Forms 8867, 8379, 5472, 8858, 8938, 8805, 8813 (only the
-  late-2026 revisions are served).
+- Form 706 Schedule P is built from the pinned Rev. August 2025 `f706scp--2025.pdf` (2026-12-30).
+- Form 8980: reviewed workpaper engine from pinned Pub. 5346 and `f8980.pdf`, with a labeled review copy; the official form is XFA-only, so no flat official print (2026-12-30).
+- Form 8813: tax year 2026 is built from pinned Rev. December 2026 `f8813--2026.pdf`; tax year 2025 remains blocked (only the Rev. December 2026 form is served). Forms 8805 uses the pinned Rev. November
+  2019 form in force for 2025; Forms 8867, 8379, 5472, 8858 and 8938 use labeled 2026-revision reference maps.
 
 ## v1.0 form inventory (to audit and fill)
 Each line needs: a module and tests, a 2025 pin, an entry in the coverage registry, a print mapping, an entry screen.

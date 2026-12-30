@@ -71,6 +71,12 @@ class Guards(unittest.TestCase):
         q=fixture();h=digest(q);q["earned_income"]="1"
         with self.assertRaises(WorkpaperError):calculate(q,h)
 class Bound(unittest.TestCase):
+    def setUp(self):
+        try:
+            import tkinter  # noqa: F401 (the shared refund_example imports the Tk workpaper viewer)
+        except ImportError as exc:
+            self.skipTest(f"tkinter unavailable: {exc}")
+
     def test_retirement_zero_credits(self):
         from test_regular_tax_cli import refund_example
         env=refund_example();q=fixture(agi="43780",tax="2105",earned="0")

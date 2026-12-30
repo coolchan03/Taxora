@@ -2,6 +2,7 @@
 
 Sources (pinned, verified against data/irs-2025-pdf-sha256.json):
   f706sr1--2025.pdf (Part I and Part II lines 1-9)
+  f706sr--2025.pdf page 3, Schedule R Part III line 9 ("Multiply line 8 by 40% (0.40)")
   i706--2025.pdf page 52, "How To Complete Schedule R-1 (Form 706)"
   i706--2025.pdf page 48, "Schedules R and R-1--Generation-Skipping Transfer Tax"
 
@@ -17,9 +18,11 @@ Part II arithmetic (printed form):
   line 9 = line 8 / 3.5 (tax-inclusive GST tax due from the fiduciary).
 
 When the property interests entered on line 2 will not bear the GST tax, i706 page 52 says
-to use 40% (0.40). This module reads that instruction with Schedule R Part III
-(tax-exclusive tax is 40% of the amount that would otherwise be reduced by the tax) as
-line 9 = line 8 x 0.40. The flagged case is returned separately so a reviewer can see it.
+to use 40% (0.40). The sentence prints "multiply line 9 by 40%", which cannot mean the
+line 9 result; the parallel official Schedule R Part III line 9 says "Multiply line 8 by
+40% (0.40)" for direct skips where the transferred property does not bear the GST tax.
+This module therefore uses line 9 = line 8 x 0.40 and returns property_bears_tax separately
+for the reviewer. Reviewed 2026-12-30 from f706sr--2025.pdf page 3.
 
 Part I lines 1-8 are name, EIN, address, date of death and filing due date fields. They
 carry no arithmetic and are not computed here.
@@ -40,6 +43,7 @@ DIVISOR = Decimal("3.5")
 TAX_RATE = Decimal("0.40")
 SOURCES = {
     "f706sr1--2025.pdf": "4b89ceb794693f5c35f2a55eb499da3935b99d4d183f298a3d4581364ad93509",
+    "f706sr--2025.pdf": "a406ee6ea2b3c2d457251c85f42c14140a79b4bde434dfe9734a2a43c00e49e9",
     "i706--2025.pdf": "2a770dc8b7866838395d272b0ccfd4c6d4dc24efa6a1d9adf05c28f19f3d0411",
 }
 

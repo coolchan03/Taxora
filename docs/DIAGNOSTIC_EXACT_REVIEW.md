@@ -40,7 +40,7 @@ nor the class supplies a form. Fixes are **explicit** (`Fix:` in the message), *
 | Fix explicit in message | — | 0 | — |
 | Fix from class `default_fix` | — | 953 | — |
 | Fix inferred by adapter word rules | — | 0 | — |
-| Unreadable / dynamic message | — | 89 | — |
+| Unreadable / dynamic message | — | 90 | — |
 
 `str(error)` is unchanged by the class default: it still returns the original message text.
 
@@ -48,7 +48,7 @@ nor the class supplies a form. Fixes are **explicit** (`Fix:` in the message), *
 
 | Module | Source line | Class | Form | Kind | Message template |
 |---|---:|---|---|---|---|
-| `workspace.py` | 269 | `refuse` | Return | explicit_generic_refuse | Version 1.0 covers tax year {} only. |
+| `workspace.py` | 270 | `refuse` | Return | explicit_generic_refuse | Version 1.0 covers tax year {} only. |
 
 ## Class defaults added (real form context)
 
@@ -542,7 +542,7 @@ show that line.
 | `print_set.py` | 201 | `PrintSetError` | Print set | n/a | n/a | class | Attached form {} has no values; remove it from the set or enter its lines. |
 | `print_set.py` | 206 | `PrintSetError` | Print set | n/a | n/a | class | Unverified form {} is not one of the 2026-reference forms for 2025. |
 | `print_set.py` | 221 | `PrintSetError` | Print set | n/a | n/a | class | {}: {} |
-| `print_set.py` | 232 | `PrintSetError` | Print set | n/a | n/a | class | {}: {} |
+| `print_set.py` | 235 | `PrintSetError` | Print set | n/a | n/a | class | {}: {} |
 | `prior_year_rollover.py` | 121 | `RolloverError` | Prior-year rollover | n/a | n/a | class | Rollover data must be plain JSON values after normalization. |
 | `prior_year_rollover.py` | 149 | `RolloverError` | Prior-year rollover | n/a | n/a | class | Prior-year return data must be a plain object. |
 | `prior_year_rollover.py` | 154 | `RolloverError` | Prior-year rollover | n/a | n/a | class | Unsupported prior-year return schema. |
