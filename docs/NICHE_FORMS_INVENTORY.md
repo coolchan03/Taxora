@@ -6,9 +6,9 @@ This block supersedes the older blockers below.
 - Schedule R (Form 990): the served Rev. December 2024 `f990sr.pdf` is a fillable AcroForm PDF (pinned in `data/irs-990-schedules-pdf-sha256.json`); it has a full 585-field map and official-field printer (`taxora/form990sr_print.py`, `990sr-2025.json`). The `f990sr--2025.pdf` path is only an IRS placeholder. Forms 8985 and 8986 remain XFA-only labeled text review copies (`taxora/review_copy_pdf.py`).
 - Schedule M-3 (Form 1065) sources are now pinned for 2025: `f1065sm3--2021.pdf` (Rev. December 2021 form, SHA `e4089c97...`) and `i1065sm3.pdf` (Rev. November 2023 instructions, SHA `086c4b79...`). The current `irs-pdf/f1065sm3.pdf` is Rev. December 2026 only, which is why the prior-revision form is used.
 - Schedule M-3 (Form 1120-PC): form `f1120pm3--2021.pdf` (Rev. December 2021, SHA `ffccc803...`) is pinned with `i1120pm3--2025.pdf` instructions; no 1120-PC M-3 map or engine is built. Schedule M-3 (Form 1120-L): IRS now serves `f1120ls3.pdf` (Rev. December 2021, SHA `85e13ce8...`), pinned as `f1120ls3--2021.pdf`; 383-field map, captions, engine (`taxora/form1120l_m3.py`), Calculate adapter and Form 1120-L attachment printing are built (mixed-group line 29a stays preparer-reviewed).
-- Form 1065 K-2/K-3: official-page printing now covers Part V (K-2 p10, K-3 p11) and Part VI (K-2 p11, K-3 p12) via `taxora/k2k3_pages_print.py`. Parts VII-XIII (K-2 pp12-19, K-3 pp13-21) remain unbuilt.
+- Form 1065 K-2/K-3: official-page printing now covers Parts V-XIII (K-2 pages 10-19, K-3 pages 11-21) via `taxora/k2k3_pages_print.py`, using widget-verified layouts from the pinned PDFs.
 - `i8986.pdf` pin moved to the served Rev. December 2026 instructions (SHA `89f361c1...`), which state they apply to the December 2024 Form 8986 (`f8986.pdf` unchanged). `scripts/verify_irs_manifest.py` now verifies all 333 pinned PDFs.
-- Still blocked/deferred: 8813 (only Rev. December 2026 served); 706 Schedule P and 8980 (owner deferred); Schedule R-1 40% tax-exclusive reading awaits reviewer confirmation; 1065 K-2/K-3 Parts VII-XIII; 8985/8986 official printing.
+- Still blocked/deferred: 8813 (only Rev. December 2026 served); 706 Schedule P and 8980 (owner deferred); Schedule R-1 40% tax-exclusive reading awaits reviewer confirmation; 8985/8986 official printing.
 
 ## Update 2026-12-29 (niche federal pass)
 The table below is the original 2026-12-22 inventory and some rows are stale. Current state:
@@ -99,7 +99,7 @@ Note 2026-12-23: some forms (1041-A, 1041-V, 5227, 1120-C, F, FSC, IC-DISC, L) h
 
 | Form | Status | Source pin | Note |
 |---|---|---|---|
-| Schedules K-2/K-3 (1065) | calc only | 1065sk2: pinned `f1065sk2--2025.pdf`; 1065sk3: pinned `f1065sk3--2025.pdf` | several parts built; no printed K-2/K-3 except Part IV helpers |
+| Schedules K-2/K-3 (1065) | calc + official-page print | 1065sk2: pinned `f1065sk2--2025.pdf`; 1065sk3: pinned `f1065sk3--2025.pdf` | Parts V-XIII pages via `taxora/k2k3_pages_print.py`; remaining computed inputs stay reviewed |
 | Schedules K-2/K-3 (1120-S) | calc only | 1120sk2: pinned `f1120sk2--2025.pdf`; 1120sk3: pinned `f1120sk3--2025.pdf` | filing exception only |
 | 8865 and schedules | calc only | 8865: pinned `f8865--2025.pdf` | form8865 (categories, Schedules B, M-1, M-2, N) |
 | 8804 and Schedule A | calc only | 8804: pinned `f8804--2025.pdf`; 8804sa: pinned `f8804sa--2025.pdf` |  |

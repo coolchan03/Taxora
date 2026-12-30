@@ -1,7 +1,8 @@
 """Print tests for the 2025 Schedule K-2/K-3 (Form 1065) Parts V and VI official pages.
 
 Synthetic values; checks the pinned widget layout tables against the PDF field names and
-that the filled PDFs carry the values.  Parts VII-XIII are not built by the page printer.
+that the filled PDFs carry the values.  Parts VII-XIII are covered in
+tests/test_k2k3_remaining_print.py.
 """
 import io
 import unittest

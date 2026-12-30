@@ -1,9 +1,9 @@
-"""Official 2025 Schedule K-2/K-3 (Form 1065) pages beyond Part IV: Parts V and VI.
+"""Official 2025 Schedule K-2/K-3 (Form 1065) pages beyond Part IV: Parts V-XIII.
 
 The pinned 2025 maps (data/pdf_field_maps/1065sk2-2025.json and 1065sk3-2025.json) map
 every page, but pages other than Part IV use positional ``wN``/``cbN`` keys.  This module
-places the Parts V and VI results from taxora.k2_part5, taxora.k2_part6 and the matching
-K-3 results into those positional cells.  The layout tables below were read from the
+places the Part V-XIII results from the K-2/K-3 calculations into those positional cells
+using layouts read from the pinned PDFs' widget geometry.  The layout tables below were read from the
 printed widget geometry of the pinned PDFs:
 
 - Schedule K-2 page 10 (Part V): 15 rows A-O.  Each row has (a)-(e) in the left table and
@@ -16,11 +16,12 @@ printed widget geometry of the pinned PDFs:
   and (h)-(n).
 - Schedule K-3 page 12 (Part VI): the same table after the four identity fields.
 
-Only Parts V and VI are produced here.  Pages for Parts VII-XIII are not built in this
-printer (the remaining maps are positional and no verified semantic layout is written yet),
-so their pages are never emitted.  Output is a single official page filled from reviewed
-result values; every text is placed through the pinned, visually checked field map and the
-pinned official PDF.  Nothing is invented: a missing required result field is refused.
+Parts VII-XIII layouts were read from the pinned PDF widget geometry: Part VII Sections 1
+and 2, Part VIII section 960 lines 1a-5 including unit rows, Part IX Sections 1 and 2,
+Part X Sections 1-3 (Section 4 is reserved), Parts XI-XII on one page, and K-3 Part XIII.
+Output is a single official page filled from reviewed result values; every text is placed
+through the pinned, visually checked field map and the pinned official PDF.  Nothing is
+invented: a missing required result field is refused.
 
 K-3 callers can pass the full per-partner rows returned by k2_part5.schedules_k3 and
 k2_part6.schedules_k3.  When a K-3 result came from the smaller k3_part5.part5 /
@@ -44,8 +45,9 @@ PART_V_ROWS = 15
 PART_VI_ROWS = 11
 PART_V_COLUMNS = ("a_to_e", "f_to_i_k", "j")
 PART_VI_COLUMNS = ("a_to_g", "h_to_n")
-SUPPORTED = {"1065sk2": ("V", "VI"), "1065sk3": ("V", "VI")}
-NOT_BUILT = ("VII", "VIII", "IX", "X", "XI", "XII", "XIII")
+SUPPORTED = {"1065sk2": ("V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"),
+             "1065sk3": ("V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII")}
+NOT_BUILT = ()
 
 # (page, first suffix of the a-f columns, first suffix of the f-k columns, first check box)
 _PART_V = {
@@ -338,4 +340,532 @@ def k3_part6_page(k3, template_dir, *, name, ein, partner_name, partner_tin,
         values[(page, suffix)] = _money(total.get(column), f"Part VI line 1 column ({column})")
     for column, suffix in zip(("h", "i", "j", "k", "l", "m", "n"), (f"w{total_h0 + j}" for j in range(7))):
         values[(page, suffix)] = _money(total.get(column), f"Part VI line 1 column ({column})")
+    return _page("1065sk3", template_dir, page, values)
+
+
+# ---------------------------------------------------------------------------
+# Parts VII-XIII: verified layouts from the pinned 2025 widget geometry.
+#
+# Layouts were read from the pinned maps and widget rectangles.  On Part VIII
+# the gray, read-only first cell in each total row is the country-code cell and
+# is left blank; the three amount cells follow it.  A unit row has unit, country,
+# column (ii), (iii), (iv).  On Part VII page 12 the second table is columns
+# (f)-(j): description, dates acquired, shares held, value, election code, then
+# four check boxes (k)-(n).  On Part VII page 13 the two tables are columns
+# (a)-(i) and (j)-(o) for items A-L.
+# ---------------------------------------------------------------------------
+
+_P7 = {
+    "1065sk2": {"s1": (12, 3, 63, 1), "s2": (13, 3, 111)},
+    "1065sk3": {"s1": (13, 5, 65, 1), "s2": (14, 5, 113)},
+}
+
+def _text(value):
+    return None if value is None else str(value)
+
+
+def _put(values, page, suffix, value):
+    if value is not None:
+        values[(page, suffix)] = value
+
+
+def _part7_placed(rows, label):
+    if type(rows) not in (list, tuple):
+        raise guided("Schedules K-2 and K-3 (Form 1065)", f"{label} print",
+            f"{label} rows must be a list.", "Pass the reviewed Part VII rows.")
+    if len(rows) > 12:
+        raise guided("Schedules K-2 and K-3 (Form 1065)", f"{label} print",
+            f"{label} prints at most 12 rows (A-L).", "Attach a statement for the extra rows.")
+    placed, next_index = [None] * 12, 0
+    for row in rows:
+        if type(row) is not dict:
+            raise guided("Schedules K-2 and K-3 (Form 1065)", f"{label} print",
+                "A Part VII row must be a mapping.", "Pass each PFIC row as a mapping.")
+        item = row.get("item")
+        if type(item) is str and len(item) == 1 and item.upper() in "ABCDEFGHIJKL":
+            index = "ABCDEFGHIJKL".index(item.upper())
+            if placed[index] is not None:
+                raise guided("Schedules K-2 and K-3 (Form 1065)", f"{label} print",
+                    f"Part VII item {item.upper()} appears more than once.", "Give each PFIC one item letter.")
+        else:
+            while next_index < 12 and placed[next_index] is not None:
+                next_index += 1
+            if next_index == 12:
+                raise guided("Schedules K-2 and K-3 (Form 1065)", f"{label} print",
+                    "Part VII has no free item row.", "Use item letters A-L.")
+            index = next_index
+        placed[index] = row
+        next_index = max(next_index, index + 1)
+    return placed
+
+
+def _part7_section1_page(form, part7, template_dir, *, name, ein, partner_name=None,
+                         partner_tin=None, section1=None):
+    page, a0, f0, c0 = _P7[form]["s1"]
+    values = _identity_values(form, page, name, ein, partner_name, partner_tin)
+    placed = _part7_placed(section1 if section1 is not None else [], "Part VII Section 1")
+    for i, row in enumerate(placed):
+        if row is None:
+            continue
+        a = [f"w{a0 + 5 * i + j}" for j in range(5)]
+        f = [f"w{f0 + 5 * i + j}" for j in range(5)]
+        ident = row.get("id", row.get("ein"))
+        _put(values, page, a[0], _text(row.get("name")))
+        _put(values, page, a[1], _text(ident))
+        _put(values, page, a[2], _text(row.get("address")))
+        _put(values, page, a[3], _text(row.get("tax_year_begin", row.get("beginning_of_tax_year"))))
+        _put(values, page, a[4], _text(row.get("tax_year_end", row.get("ending_of_tax_year"))))
+        _put(values, page, f[0], _text(row.get("share_class", row.get("class_description", row.get("description")))))
+        _put(values, page, f[1], _text(row.get("dates_acquired")))
+        _put(values, page, f[2], _text(row.get("total_shares", row.get("shares_held"))))
+        if row.get("total_value") is not None:
+            _put(values, page, f[3], _money(row["total_value"], "Part VII column (i) value"))
+        _put(values, page, f[4], _text(row.get("election_code", row.get("election"))))
+        for j, column in enumerate(("k", "l", "m", "n")):
+            if row.get(column) is not None:
+                _put(values, page, f"cb{c0 + 4 * i + j}", _checkbox(row[column], f"Part VII column ({column})"))
+    return _page(form, template_dir, page, values)
+
+
+def _part7_section2_page(form, part7, template_dir, *, name, ein, partner_name=None,
+                         partner_tin=None):
+    page, a0, h0 = _P7[form]["s2"]
+    if type(part7) is not dict:
+        raise guided("Schedules K-2 and K-3 (Form 1065)", "Part VII print",
+            "The Part VII result must be a mapping.", "Run the reviewed Part VII calculation first.")
+    rows = part7.get("rows")
+    if type(rows) not in (list, tuple):
+        raise guided("Schedules K-2 and K-3 (Form 1065)", "Part VII print",
+            "The Part VII result has no rows list.", "Run the reviewed Part VII calculation first.")
+    values = _identity_values(form, page, name, ein, partner_name, partner_tin)
+    placed = _part7_placed(rows, "Part VII Section 2")
+    for i, row in enumerate(placed):
+        if row is None:
+            continue
+        a = [f"w{a0 + 9 * i + j}" for j in range(9)]
+        h = [f"w{h0 + 6 * i + j}" for j in range(6)]
+        ident = row.get("id", row.get("ein"))
+        texts = ((a[0], row.get("name")), (a[1], ident), (a[6], row.get("dates_acquired")),
+                 (a[8], row.get("distribution_dates")), (h[2], row.get("disposal_dates")))
+        for suffix, value in texts:
+            _put(values, page, suffix, _text(value))
+        amounts = ((a[2], "ordinary_earnings"), (a[3], "net_capital_gain"),
+                   (a[4], "fmv_begin"), (a[5], "fmv_end"), (a[7], "distributions"),
+                   (h[0], "creditable_taxes"), (h[1], "prior_distributions"),
+                   (h[3], "amount_realized"), (h[4], "tax_basis"), (h[5], "gain_loss"))
+        for suffix, key in amounts:
+            if row.get(key) is not None:
+                _put(values, page, suffix, _money(row[key], f"Part VII {key}"))
+    return _page(form, template_dir, page, values)
+
+
+def k2_part7_pages(part7, template_dir, *, name, ein, section1=None):
+    """Schedule K-2 Part VII pages 12-13 (Section 1 from reviewed rows, Section 2 from result)."""
+    return (_part7_section1_page("1065sk2", part7, template_dir, name=name, ein=ein, section1=section1),
+            _part7_section2_page("1065sk2", part7, template_dir, name=name, ein=ein))
+
+
+def k3_part7_pages(part7, template_dir, *, name, ein, partner_name, partner_tin, section1=None):
+    """Schedule K-3 Part VII pages 13-14 for one partner."""
+    return (_part7_section1_page("1065sk3", part7, template_dir, name=name, ein=ein,
+                                 partner_name=partner_name, partner_tin=partner_tin, section1=section1),
+            _part7_section2_page("1065sk3", part7, template_dir, name=name, ein=ein,
+                                 partner_name=partner_name, partner_tin=partner_tin))
+
+
+_P8 = {
+    "1065sk2": {"p1": 14, "p2": 15, "h": ("w3", "w4", "w5", "w6"), "rows1": 7, "rows2": 3},
+    "1065sk3": {"p1": 15, "p2": 16, "h": ("w5", "w6", "w7", "w8"), "rows1": 9, "rows2": 5},
+}
+
+
+def _p8_headers(values, form, header):
+    cfg = _P8[form]
+    page = cfg["p1"]
+    h = cfg["h"]
+    for suffix, key in zip(h, ("cfc_ein", "category", "grouping", "functional_currency")):
+        _put(values, page, suffix, _text(header.get(key)))
+    for j, key in enumerate(("multiple_countries", "us_source", "foreign_oil_gas")):
+        if header.get(key) is not None:
+            _put(values, page, f"cb{j + 1}", _checkbox(header[key], f"Part VIII box {key}"))
+
+
+def _p8_unit_row(values, page, keys, unit):
+    _put(values, page, keys[0], _text(unit.get("unit")))
+    _put(values, page, keys[1], _text(unit.get("country")))
+    for suffix, key in zip(keys[2:], ("share_net_income", "cfc_total_net_income", "current_year_taxes")):
+        if unit.get(key) is not None:
+            _put(values, page, suffix, _money(unit[key], f"Part VIII {key}"))
+
+
+def _p8_total_row(values, page, keys, total):
+    for suffix, key in zip(keys[1:], ("share_net_income", "cfc_total_net_income", "current_year_taxes")):
+        if total.get(key) is not None:
+            _put(values, page, suffix, _money(total[key], f"Part VIII total {key}"))
+
+
+def _p8_lines(values, page, base, lines, *, page2=False):
+    if page2:
+        if "2" in lines:
+            row = lines["2"].get("row", lines["2"].get("total", {}))
+            for j, key in enumerate(("country", "share_net_income", "cfc_total_net_income", "current_year_taxes")):
+                suffix = f"w{base + j}"
+                if key == "country":
+                    _put(values, page, suffix, _text(row.get(key)))
+                elif row.get(key) is not None:
+                    _put(values, page, suffix, _money(row[key], f"Part VIII line 2 {key}"))
+        pos = base + 4
+        for number in ("3", "4"):
+            if number in lines:
+                entry = lines[number]
+                _p8_total_row(values, page, [f"w{pos + j}" for j in range(4)], entry.get("total", {}))
+                units = entry.get("units", [])
+                if len(units) > 2:
+                    raise guided("Schedule K-2/K-3 (Form 1065)", "Part VIII print",
+                        f"Part VIII line {number} has {len(units)} unit rows; the form has 2.",
+                        "Attach an expansion statement for the extra units.")
+                for i, unit in enumerate(units):
+                    keys = [f"w{pos + 4 + 5 * i + j}" for j in range(5)]
+                    _p8_unit_row(values, page, keys, unit)
+            pos += 14
+        _p8_total_row(values, page, [f"w{base + 32 + j}" for j in range(4)], lines.get("5", {}))
+        return
+    base0 = base
+    for i, sub in enumerate(("a", "b", "c", "d", "e", "f", "g", "h", "i", "j")):
+        if f"1{sub}" not in lines:
+            continue
+        entry = lines[f"1{sub}"]
+        pos = base0 + 14 * i
+        _p8_total_row(values, page, [f"w{pos + j}" for j in range(4)], entry.get("total", {}))
+        units = entry.get("units", [])
+        if len(units) > 2:
+            raise guided("Schedule K-2/K-3 (Form 1065)", "Part VIII print",
+                f"Part VIII line 1{sub} has {len(units)} unit rows; the form has 2.",
+                "Attach an expansion statement for the extra units.")
+        for u, unit in enumerate(units):
+            keys = [f"w{pos + 4 + 5 * u + j}" for j in range(5)]
+            _p8_unit_row(values, page, keys, unit)
+    pos = base0 + 140
+    for sub, offset in (("k", 0), ("l", 4), ("m", 8)):
+        entry = lines.get(f"1{sub}")
+        if entry:
+            _p8_total_row(values, page, [f"w{pos + offset + j}" for j in range(4)], entry.get("total", {}))
+
+
+def _part8_pages(form, result, template_dir, *, name, ein, partner_name=None, partner_tin=None,
+                 header):
+    if type(result) is not dict or type(result.get("lines")) is not dict:
+        raise guided("Schedules K-2 and K-3 (Form 1065)", "Part VIII print",
+            "The Part VIII result must be a mapping with lines.", "Run the reviewed Part VIII calculation first.")
+    cfg = _P8[form]
+    lines = {**result["lines"], "5": result.get("5", {})}
+    p1, p2 = cfg["p1"], cfg["p2"]
+    values1 = _identity_values(form, p1, name, ein, partner_name, partner_tin)
+    _p8_headers(values1, form, header)
+    _p8_lines(values1, p1, cfg["rows1"], lines)
+    values2 = _identity_values(form, p2, name, ein, partner_name, partner_tin)
+    _p8_lines(values2, p2, cfg["rows2"], lines, page2=True)
+    return (_page(form, template_dir, p1, values1), _page(form, template_dir, p2, values2))
+
+
+def k2_part8_pages(result, template_dir, *, name, ein, header):
+    """Schedule K-2 Part VIII pages 14-15.  ``header`` holds the reviewed top fields."""
+    return _part8_pages("1065sk2", result, template_dir, name=name, ein=ein, header=header)
+
+
+def k3_part8_pages(result, template_dir, *, name, ein, partner_name, partner_tin, header):
+    """Schedule K-3 Part VIII pages 15-16 for one partner."""
+    return _part8_pages("1065sk3", result, template_dir, name=name, ein=ein,
+                        partner_name=partner_name, partner_tin=partner_tin, header=header)
+
+
+# Part IX (BEAT): page 15/16 on K-2, page 16/17 on K-3.
+_P9 = {
+    "1065sk2": {"p1": 15, "p2": 16, "s1": 39, "s2": 54, "next": 3},
+    "1065sk3": {"p1": 16, "p2": 17, "s1": 41, "s2": 56, "next": 5},
+}
+_P9_SECTION2 = ("7", "8", "9", "10a", "10b", "11", "12", "13", "14a", "14b", "15")
+
+
+def _p9_row3(values, page, start, row):
+    for j, column in enumerate(("a", "b", "c")):
+        if row.get(column) is not None:
+            _put(values, page, f"w{start + j}", _money(row[column], f"Part IX column ({column})"))
+
+
+def _part9_pages(form, result, template_dir, *, name, ein, partner_name=None, partner_tin=None):
+    cfg = _P9[form]
+    if type(result) is not dict:
+        raise guided("Schedules K-2 and K-3 (Form 1065)", "Part IX print",
+            "The Part IX result must be a mapping.", "Run the reviewed Part IX calculation first.")
+    p1, p2 = cfg["p1"], cfg["p2"]
+    values1 = _identity_values(form, p1, name, ein, partner_name, partner_tin)
+    s1 = result.get("section1", {}).get("lines", {}) if isinstance(result.get("section1"), dict) else {}
+    for i in range(4):
+        _p9_row3(values1, p1, cfg["s1"] + 3 * i, s1.get(str(i + 1), {}))
+    _p9_row3(values1, p1, cfg["s1"] + 12, s1.get("5", {}))
+    s2 = result.get("section2", {}).get("lines", {}) if isinstance(result.get("section2"), dict) else {}
+    for i, line in enumerate(_P9_SECTION2):
+        _p9_row3(values1, p1, cfg["s2"] + 3 * (i + 1), s2.get(line, {}))
+    desc = result.get("line16_description")
+    _put(values1, p1, f"w{cfg['s2'] + 36}", _text(desc))
+    _p9_row3(values1, p1, cfg["s2"] + 37, s2.get("16", {}))
+    _p9_row3(values1, p1, cfg["s2"] + 40, s2.get("17", {}))
+    values2 = _identity_values(form, p2, name, ein, partner_name, partner_tin)
+    line19 = result.get("section2", {}).get("line19", {}) if isinstance(result.get("section2"), dict) else {}
+    rows2 = ((cfg["next"], s2.get("18", {})), (cfg["next"] + 3, line19))
+    for start, row in rows2:
+        _p9_row3(values2, p2, start, row)
+    return (_page(form, template_dir, p1, values1), _page(form, template_dir, p2, values2))
+
+
+def k2_part9_pages(result, template_dir, *, name, ein):
+    """Schedule K-2 Part IX pages 15-16."""
+    return _part9_pages("1065sk2", result, template_dir, name=name, ein=ein)
+
+
+def k3_part9_pages(result, template_dir, *, name, ein, partner_name, partner_tin):
+    """Schedule K-3 Part IX pages 16-17 for one partner."""
+    return _part9_pages("1065sk3", result, template_dir, name=name, ein=ein,
+                        partner_name=partner_name, partner_tin=partner_tin)
+
+
+# Part X: page 16/17/18 on K-2, page 17/18/19 on K-3.
+_P10 = {
+    "1065sk2": {"p1": 16, "p2": 17, "p3": 18, "s1": 18, "s2": 3,
+                "s3": {"1a": "w3", "1b": "w4", "2a": "w11", "2b": "w12", "3a": "w17", "3b": "w18",
+                        "4a": "w21", "4b": "w24", "5a": ("w25", "w26", "w27"),
+                        "5b": ("w28", "w29", "w30"), "6a": ("w5", "w6", "w7"),
+                        "6b": ("w8", "w9", "w10"), "7a": ("w13", "w14"), "7b": ("w15", "w16"),
+                        "8a": ("w19", "w20"), "8b": ("w22", "w23")}},
+    "1065sk3": {"p1": 17, "p2": 18, "p3": 19, "s1": 20, "s2": 5,
+                "s3": {"1a": "w5", "1b": "w6", "2a": "w13", "2b": "w14", "3a": "w19", "3b": "w20",
+                        "4a": "w23", "4b": "w26", "5a": ("w27", "w28", "w29"),
+                        "5b": ("w30", "w31", "w32"), "6a": ("w7", "w8", "w9"),
+                        "6b": ("w10", "w11", "w12"), "7a": ("w15", "w16"), "7b": ("w17", "w18"),
+                        "8a": ("w21", "w22"), "8b": ("w24", "w25")}},
+}
+_P10_COLUMNS = ("a", "b", "c", "d", "e", "f", "g")
+_P10_1_TO_14 = tuple(str(i) for i in range(1, 15))
+
+
+def _p10_row(values, page, start, row):
+    if not isinstance(row, dict):
+        return
+    for j, column in enumerate(_P10_COLUMNS):
+        if row.get(column) is not None:
+            _put(values, page, f"w{start + j}", _money(row[column], f"Part X column ({column})"))
+
+
+def _part10_pages(form, result, template_dir, *, name, ein, partner_name=None, partner_tin=None,
+                  section2_rows=None, section3=None):
+    cfg = _P10[form]
+    if type(result) is not dict:
+        raise guided("Schedules K-2 and K-3 (Form 1065)", "Part X print",
+            "The Part X result must be a mapping.", "Run the reviewed Part X calculation first.")
+    s1 = result.get("section1") if isinstance(result.get("section1"), dict) else {}
+    s2 = result.get("section2") if isinstance(result.get("section2"), dict) else {}
+    extra = section2_rows if isinstance(section2_rows, dict) else {}
+    p1, p2, p3 = cfg["p1"], cfg["p2"], cfg["p3"]
+    values1 = _identity_values(form, p1, name, ein, partner_name, partner_tin)
+    for line in range(1, 21):
+        _p10_row(values1, p1, cfg["s1"] + 7 * (line - 1), s1.get(str(line), {}))
+    _p10_row(values1, p1, cfg["s1"] + 140, result.get("21", {}))
+    values2 = _identity_values(form, p2, name, ein, partner_name, partner_tin)
+    base = cfg["s2"]
+    for i, line in enumerate(_P10_1_TO_14):
+        _p10_row(values2, p2, base + 7 * i, s2.get(line, {}))
+    for line, offset in (("15a", 98), ("15b", 106)):
+        row = s2.get(line, {})
+        _put(values2, p2, f"w{base + offset}", _text(extra.get(line, row.get("description"))))
+        _p10_row(values2, p2, base + offset + 1, row)
+    _p10_row(values2, p2, base + 114, s2.get("16", {}))
+    for line, offset in (("17", 121), ("18", 129)):
+        row = s2.get(line, {})
+        _put(values2, p2, f"w{base + offset}", _text(extra.get(line, row.get("description"))))
+        _p10_row(values2, p2, base + offset + 1, row)
+    for i, line in enumerate(("19", "20", "21", "22", "23")):
+        _p10_row(values2, p2, base + 137 + 7 * i, s2.get(line, {}))
+    _p10_row(values2, p2, base + 172, result.get("24", {}))
+    _p10_row(values2, p2, base + 179, result.get("25", {}))
+    values3 = _identity_values(form, p3, name, ein, partner_name, partner_tin)
+    start = result.get("section3_start", {})
+    s3 = section3 if isinstance(section3, dict) else {}
+    s3map = cfg["s3"]
+    for key in ("1a", "1b"):
+        if start.get(key) is not None:
+            _put(values3, p3, s3map[key], _money(start[key], f"Part X Section 3 line {key}"))
+    for key in ("2a", "2b", "3a", "3b", "4a", "4b"):
+        if s3.get(key) is not None:
+            _put(values3, p3, s3map[key], _money(s3[key], f"Part X Section 3 line {key}"))
+    for key in ("5a", "5b"):
+        row = s3.get(key)
+        if isinstance(row, dict):
+            for suffix, field in zip(s3map[key], ("sic", "eci", "worldwide")):
+                if row.get(field) is not None:
+                    _put(values3, p3, suffix, _text(row[field]) if field == "sic" else
+                         _money(row[field], f"Part X Section 3 line {key} {field}"))
+    for key in ("7a", "7b", "8a", "8b"):
+        row = s3.get(key)
+        if isinstance(row, dict):
+            for suffix, field in zip(s3map[key], ("key_factor", "allocation")):
+                if row.get(field) is not None:
+                    _put(values3, p3, suffix, _text(row[field]))
+    return (_page(form, template_dir, p1, values1), _page(form, template_dir, p2, values2),
+            _page(form, template_dir, p3, values3))
+
+
+def k2_part10_pages(result, template_dir, *, name, ein, section2_rows=None, section3=None):
+    """Schedule K-2 Part X pages 16-18."""
+    return _part10_pages("1065sk2", result, template_dir, name=name, ein=ein,
+                         section2_rows=section2_rows, section3=section3)
+
+
+def k3_part10_pages(result, template_dir, *, name, ein, partner_name, partner_tin,
+                    section2_rows=None, section3=None):
+    """Schedule K-3 Part X pages 17-19 for one partner."""
+    return _part10_pages("1065sk3", result, template_dir, name=name, ein=ein,
+                         partner_name=partner_name, partner_tin=partner_tin,
+                         section2_rows=section2_rows, section3=section3)
+
+
+# Parts XI and XII share one page: K-2 page 19, K-3 page 20.
+_P11_12 = {
+    "1065sk2": {"page": 19, "units": "w3", "periods": 4, "qdd": 36, "schedule": "w37",
+                "of": "w38", "dates": ("w39", "w40", "w41", "w42"), "line1": 43, "line5": 55,
+                "line6": ("w83", "w84", "w85")},
+    "1065sk3": {"page": 20, "units": "w5", "periods": 6, "qdd": 38, "schedule": "w39",
+                "of": "w40", "dates": ("w41", "w42", "w43", "w44"), "line1": 45, "line5": 57,
+                "line6": ("w85", "w86", "w87")},
+}
+
+
+def _four_parts(value, label):
+    try:
+        amount = value if isinstance(value, Decimal) else Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError):
+        raise guided("Schedules K-2 and K-3 (Form 1065)", "Parts XI-XII print",
+            f"{label} is not a four-decimal amount.", "Review the Part XI result.") from None
+    if not amount.is_finite():
+        raise guided("Schedules K-2 and K-3 (Form 1065)", "Parts XI-XII print",
+            f"{label} is not a four-decimal amount.", "Review the Part XI result.")
+    text = f"{amount:.4f}"
+    whole, frac = text.split(".")
+    return whole, frac
+
+
+def _year2(value):
+    if value is None:
+        return None
+    text = str(value).replace("-", "").replace("/", "")
+    return text[-2:] if len(text) >= 2 else text
+
+
+def _parts11_12_page(form, part11, part12, template_dir, *, name, ein, partner_name=None,
+                     partner_tin=None):
+    cfg = _P11_12[form]
+    page = cfg["page"]
+    values = _identity_values(form, page, name, ein, partner_name, partner_tin)
+    if type(part11) is not dict:
+        raise guided("Schedules K-2 and K-3 (Form 1065)", "Part XI print",
+            "The Part XI result must be a mapping.", "Run the reviewed Part XI calculation first.")
+    if part11.get("covered") is not None:
+        values[(page, "cb1")] = _checkbox(part11["covered"], "Part XI line 1")
+    _put(values, page, cfg["units"], _text(part11.get("units")))
+    periods = part11.get("line3", [])
+    if type(periods) not in (list, tuple) or len(periods) > cfg["periods"]:
+        raise guided("Schedules K-2 and K-3 (Form 1065)", "Part XI print",
+            f"Part XI line 3 prints at most {cfg['periods']} allocation periods.",
+            "Attach a statement for the extra periods.")
+    for i, period in enumerate(periods):
+        base = cfg["periods"] + 8 * i
+        _put(values, page, f"w{base}", _text(period.get("begin")))
+        _put(values, page, f"w{base + 1}", _text(period.get("end")))
+        for j, field in enumerate(("dividends", "dividend_equivalents", "total")):
+            if period.get(field) is not None:
+                whole, frac = _four_parts(period[field], f"Part XI line 3 {field}")
+                _put(values, page, f"w{base + 2 + 2 * j}", whole)
+                _put(values, page, f"w{base + 3 + 2 * j}", frac)
+    if type(part12) is not dict:
+        raise guided("Schedules K-2 and K-3 (Form 1065)", "Part XII print",
+            "The Part XII result must be a mapping.", "Run the reviewed Part XII calculation first.")
+    qdd = part12.get("qdd")
+    if type(qdd) is not dict:
+        raise guided("Schedules K-2 and K-3 (Form 1065)", "Part XII print",
+            "Part XII needs the reviewed QDD name, schedule, year and period.",
+            "Pass qdd metadata to part12_qdd.")
+    _put(values, page, f"w{cfg['qdd']}", _text(qdd.get("name")))
+    _put(values, page, cfg["schedule"], _text(qdd.get("schedule")))
+    _put(values, page, cfg["of"], _text(qdd.get("of")))
+    d0, d1, d2, d3 = cfg["dates"]
+    _put(values, page, d0, _text(qdd.get("begin")))
+    _put(values, page, d1, _year2(qdd.get("begin_year")))
+    _put(values, page, d2, _text(qdd.get("end")))
+    _put(values, page, d3, _year2(qdd.get("end_year")))
+    lines = part12.get("lines", {})
+    for i, key in enumerate(("1", "2", "3", "4")):
+        row = lines.get(key)
+        if not isinstance(row, dict):
+            continue
+        base = cfg["line1"] + 3 * i
+        if row.get("gross") is not None:
+            _put(values, page, f"w{base}", _money(row["gross"], f"Part XII line {key} gross"))
+        if row.get("rate") is not None:
+            _put(values, page, f"w{base + 1}", _rate(row["rate"], f"Part XII line {key} rate"))
+        if row.get("tax") is not None:
+            _put(values, page, f"w{base + 2}", _money(row["tax"], f"Part XII line {key} tax"))
+    for i, key in enumerate(("5a", "5b", "5c", "5d", "5e", "5f", "5g")):
+        row = lines.get(key)
+        if not isinstance(row, dict):
+            continue
+        base = cfg["line5"] + 4 * i
+        _put(values, page, f"w{base + 1}", _money(row.get("gross"), f"Part XII line {key} gross"))
+        _put(values, page, f"w{base + 2}", _rate(row.get("rate"), f"Part XII line {key} rate"))
+        _put(values, page, f"w{base + 3}", _money(row.get("tax"), f"Part XII line {key} tax"))
+    if part12.get("6") is not None:
+        _put(values, page, cfg["line6"][2], _money(part12["6"], "Part XII line 6 total"))
+    return _page(form, template_dir, page, values)
+
+
+def k2_part11_12_page(part11, part12, template_dir, *, name, ein):
+    """Schedule K-2 Parts XI and XII on page 19."""
+    return _parts11_12_page("1065sk2", part11, part12, template_dir, name=name, ein=ein)
+
+
+def k3_part11_12_page(part11, part12, template_dir, *, name, ein, partner_name, partner_tin):
+    """Schedule K-3 Parts XI and XII on page 20 for one partner."""
+    return _parts11_12_page("1065sk3", part11, part12, template_dir, name=name, ein=ein,
+                            partner_name=partner_name, partner_tin=partner_tin)
+
+
+def k3_part13_page(result, template_dir, *, name, ein, partner_name, partner_tin,
+                   lines=None, transfer=None):
+    """Schedule K-3 Part XIII page 21 for one partner.
+
+    ``lines`` maps printed line numbers to amounts; otherwise the printed lines the engine
+    returned in ``result['printed_lines']`` are used.  ``transfer`` holds the reviewed A/B/C
+    entries: date, percentage, units and the capital, preferred, profits, other and
+    material_change check boxes.
+    """
+    page = 21
+    if type(result) is not dict:
+        raise guided("Schedule K-3 (Form 1065)", "Part XIII print",
+            "The Part XIII result must be a mapping.", "Run the reviewed Part XIII calculation first.")
+    values = _identity_values("1065sk3", page, name, ein, partner_name, partner_tin)
+    line_values = lines if isinstance(lines, dict) else result.get("printed_lines", {})
+    if not isinstance(line_values, dict):
+        line_values = {}
+    for key in ("1", "2", "3", "4", "5", "7", "8"):
+        value = line_values.get(key)
+        if value is not None:
+            _put(values, page, key, _money(value, f"Part XIII line {key}"))
+    transfer = transfer if isinstance(transfer, dict) else {}
+    _put(values, page, "w5", _text(transfer.get("date")))
+    _put(values, page, "w6", _text(transfer.get("percentage")))
+    _put(values, page, "w7", _text(transfer.get("units")))
+    for j, key in enumerate(("capital", "preferred", "profits", "other")):
+        if transfer.get(key) is not None:
+            _put(values, page, f"cb{j + 1}", _checkbox(transfer[key], f"Part XIII box {key}"))
+    if transfer.get("material_change") is not None:
+        _put(values, page, "cb5", _checkbox(transfer["material_change"], "Part XIII line 6"))
     return _page("1065sk3", template_dir, page, values)

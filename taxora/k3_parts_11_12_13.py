@@ -97,4 +97,6 @@ def part13(*, outside_ordinary, outside_capital, line2, line3, line4, line5, lin
         "ordinary_eci_included": _lower("ordinary", vals["outside_ordinary"], vals["line2"]),
         "capital_eci_included": _lower("capital", vals["outside_capital"], vals["line3"]),
         "only_line7": only7,
+        "printed_lines": {"2": vals["line2"], "3": vals["line3"], "4": vals["line4"],
+                          "5": vals["line5"], "7": vals["line7"]},
     }

@@ -592,11 +592,16 @@ def part10_foreign_partner(*, gross_income, deductions, section4_reserved=None, 
                 raise refuse(form, "4", f"Part X Section 4 line {line} is reserved for future use; enter 0.",
                              "Enter zero for a reserved line.")
     section3_start = {"1a": line21["c"] + line21["d"], "1b": line21["a"]}
+    section1 = {str(i): {c: _money(gross_income[str(i)][c], f"Part X Section 1 line {i} column ({c})", form=form)
+                         for c in P10_COLUMNS} for i in range(1, 21)}
+    section2 = {str(i): {c: _money(deductions[str(i)][c], f"Part X Section 2 line {i} column ({c})", form=form)
+                         for c in P10_COLUMNS} for i in range(1, 24)}
     review = ["Part X Section 1 line 21 = sum of lines 1 through 20; Section 2 line 24 = sum of lines "
               "1 through 23; line 25 = line 21 minus line 24, per column (printed form pages 16-18).",
               "Section 3 line 1a = Section 1 line 21 columns (c) plus (d); line 1b = column (a) "
               "(i1065s23 page 42). Section 3 lines 2-8 remain reviewed entries."]
     return {"21": line21, "24": line24, "25": line25, "section3_start": section3_start,
+            "section1": section1, "section2": section2,
             "review": review, "source": P10_SOURCE}
 
 
