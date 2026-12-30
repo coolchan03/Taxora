@@ -26,18 +26,18 @@ def single():
             "taxpayer": {"first": "Sam", "last": "Sample", "ssn": "000-00-0001", "occupation": "Teacher"},
             "address": {"street": "1 Main St", "city": "Austin", "state": "TX", "zip": "78701"},
             "digital_assets": False, "confirm": dict(NONE_APPLY),
-            "income": {"wages": "60000"}, "payments": {"w2_withholding": "6000"}}
+            "income": {"wages": "60000", "medicare_wages": "60000"}, "payments": {"w2_withholding": "6000"}}
 
 
 def joint():
     q = single()
-    q.update(filing_status="mfj", income={"wages": "100000"}, payments={"w2_withholding": "7000"},
+    q.update(filing_status="mfj", income={"wages": "100000", "medicare_wages": "100000"}, payments={"w2_withholding": "7000"},
              spouse={"first": "Pat", "last": "Sample", "ssn": "000-00-0002", "occupation": "Nurse"})
     return q
 
 
 def approve(q):
-    return f.approve(q, reviewer="R. Reviewer", date="2026-12-30", digest=f.digest(q))
+    return f.approve(q, reviewer="R. Reviewer", date="2026-03-01", digest=f.digest(q))
 
 
 def pages(pdf):

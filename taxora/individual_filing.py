@@ -1,8 +1,8 @@
 """Drafts and approved filing copies of a simple 2025 Form 1040.
 
-Built: single, joint or head of household; W-2 wages, interest and dividends up to the Schedule B
+Built: single or married filing jointly; W-2 wages, interest and dividends up to the Schedule B
 threshold, standard deduction, Tax Table and qualified dividend worksheet, withholding and
-estimated payments, refund by check. Every other fact is confirmed absent or the return is refused.
+estimated payments, refund by check (the IRS has largely stopped mailing them: add direct deposit). Every other fact is confirmed absent or the return is refused.
 Source: f1040--2025.pdf (standard deduction amounts are printed beside line 12e).
 """
 import json
@@ -19,16 +19,24 @@ from .filing_approval import signed
 from .form1040_from_data import form1040_from_data
 from .form1040_pdf import _convert, default_template_dir
 from .print_set import build_return_set
+from .text_fit import ssn_problems, too_wide
 
-STANDARD_DEDUCTION = {"single": "15750", "mfj": "31500", "hoh": "23625"}
-STATUS_BOX = {"single": "cb8", "mfj": "cb10", "hoh": "cb9"}
+STANDARD_DEDUCTION = {"single": "15750", "mfj": "31500"}
+STATUS_BOX = {"single": "cb8", "mfj": "cb10"}
 # Each must be answered False; True means the return needs something this printer does not do.
 CONFIRM_NOT = ("age_65_or_blind", "claimed_as_dependent", "has_dependents", "itemizes", "foreign_accounts",
                "claims_earned_income_credit", "other_income", "other_adjustments_or_credits",
-               "tips_overtime_or_car_loan_deduction", "marketplace_insurance", "household_employment")
+               "tips_overtime_or_car_loan_deduction", "marketplace_insurance", "household_employment",
+               "tax_exempt_interest", "dependent_care_or_employer_hsa", "deceased", "identity_protection_pin",
+               "nonresident_or_dual_status_alien", "main_home_outside_us")
 SCHEDULE_B_LIMIT = Decimal("1500")
+# Earned income credit limits without children (2025); below these the filer may be owed a credit.
+EIC_LIMIT = {"single": Decimal("19104"), "mfj": Decimal("26214")}
+# Box widths in points, from the pinned 2025 Form 1040.
+WIDTHS = {"first": 215, "last": 214, "street": 381, "apt": 48, "city": 294, "state": 63, "zip": 70,
+          "occupation": 101}
 AGI_LIMIT = Decimal("200000")
-INCOME = ("wages", "interest", "dividends", "qualified_dividends")
+INCOME = ("wages", "medicare_wages", "interest", "dividends", "qualified_dividends")
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 PERSON = ("first", "last", "ssn", "occupation")
@@ -56,8 +64,8 @@ def _checked(q):
     if missing:
         raise _no("The return is missing: " + ", ".join(missing) + ".")
     status = q["filing_status"]
-    if status not in STANDARD_DEDUCTION:
-        raise _no("filing_status must be single, mfj or hoh.")
+    if not isinstance(status, str) or status not in STANDARD_DEDUCTION:
+        raise _no("filing_status must be single or mfj.")
     if (status == "mfj") != ("spouse" in q):
         raise _no("Give spouse exactly when the return is joint.")
     confirm = q["confirm"]
@@ -74,17 +82,19 @@ def _checked(q):
         person = q[who]
         if type(person) is not dict or set(person) - set(PERSON):
             raise _no(f"{who} takes only: " + ", ".join(PERSON) + ".")
-        problems += [f"{who} {name} is missing" for name in ("first", "last", "ssn")
-                     if not str(person.get(name, "")).strip()]
-        problems += [f"{who} {p}" for p in mail_problems(None, {k: v for k, v in person.items() if k != "ssn"})]
-        if person.get("ssn") and not re.fullmatch(r"\d{3}-?\d{2}-?\d{4}", str(person["ssn"])):
-            problems.append(f"{who} ssn must be nine digits")
+        problems += [f"{who} {name} is missing" for name in PERSON
+                     if not isinstance(person.get(name), str) or not person[name].strip()]
+        text = {k: v for k, v in person.items() if k != "ssn"}
+        problems += [f"{who} {p}" for p in mail_problems(None, text)]
+        problems += too_wide([(f"{who} {k}", v, WIDTHS[k]) for k, v in text.items()], 10)
     address = q["address"]
     if type(address) is not dict or set(address) - {name for _, name in ADDRESS_BOXES} - {"apt"}:
         raise _no("address takes only street, apt, city, state and zip.")
     problems += [f"address {name} is missing" for name in ("street", "city", "state", "zip")
-                 if not str(address.get(name, "")).strip()]
+                 if not isinstance(address.get(name), str) or not address[name].strip()]
     problems += mail_problems(None, address)
+    problems += too_wide([(f"address {k}", v, WIDTHS[k]) for k, v in address.items()], 10)
+    problems += ssn_problems({who: q[who].get("ssn") for who in ("taxpayer", "spouse") if who in q})
     if problems:
         raise _no("; ".join(problems) + ".")
     amounts = []
@@ -95,6 +105,13 @@ def _checked(q):
                       + ", ".join(sorted(set(given) - set(names))) + ".")
         amounts.append({name: _money(given.get(name, "0"), name) for name in names})
     income, payments = amounts
+    if "medicare_wages" not in q["income"]:
+        raise _no("medicare_wages (W-2 box 5) is missing.")
+    if income["medicare_wages"] > AGI_LIMIT:
+        raise _no("Medicare wages over $200,000 call for Form 8959, which is not printed.")
+    if income["wages"] + income["interest"] + income["dividends"] < EIC_LIMIT[status]:
+        raise _no("Income this low may qualify for the earned income credit, which is not figured.",
+                  "Prepare this return with the earned income credit worksheet.")
     for name in ("interest", "dividends"):
         if income[name] > SCHEDULE_B_LIMIT:
             raise _no(f"Taxable {name} over $1,500 needs Schedule B, which this printer does not produce.")
@@ -149,7 +166,8 @@ def check(approval, q):
 
 def _header_values(q):
     """{(page, map key): text} for the name, address, status, digital asset and occupation boxes."""
-    out = {(1, STATUS_BOX[q["filing_status"]]): "X", (1, "cb14" if q["digital_assets"] else "cb15"): "X"}
+    out = {(1, STATUS_BOX[q["filing_status"]]): "X", (1, "cb14" if q["digital_assets"] else "cb15"): "X",
+           (1, "cb5"): "X"}   # main home in the U.S. for more than half of 2025
     for who, slots in PERSON_BOXES.items():
         for key, name in slots if who in q else ():
             value = str(q[who][name]).strip()

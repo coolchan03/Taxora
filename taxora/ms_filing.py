@@ -7,7 +7,8 @@ not acceptable: print on one side.
 """
 import json
 import re
-from decimal import Decimal
+from datetime import date as _date
+from decimal import ROUND_HALF_UP, Decimal
 from hashlib import sha256
 from io import BytesIO
 
@@ -21,10 +22,16 @@ from .filing_approval import signed
 from .reference_files import reference_path
 from .release_scope import require_state_package
 from .state_ms_form80_105 import compute_80_105
+from .text_fit import ssn_problems, too_wide
 
 STATUS_BOX = {"single": "Single", "married_joint": "Joint"}
 CONFIRM_NOT = ("has_dependents", "age_65_or_blind", "itemizes", "other_income", "adjustments",
-               "credits_or_other_state_tax", "use_or_catastrophe_tax", "amended", "farmer_or_fisherman")
+               "credits_or_other_state_tax", "use_or_catastrophe_tax", "amended", "farmer_or_fisherman",
+               "deceased", "income_from_outside_mississippi")
+DUE = _date(2026, 4, 15)
+# Box widths in points, from the pinned 2025 forms.
+WIDTHS = {"first": 154, "last": 151, "street": 328, "city": 154, "state": 28, "zip": 41}
+W2_WIDTHS = {"employer": 190, "street": 193, "city": 128, "state": 22, "zip": 43, "name": 144}
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "confirm", "w2s", "estimated_payments"}
 W2 = ("who", "employer", "employer_ein", "street", "city", "state", "zip", "ms_wages", "ms_withholding")
 
@@ -53,7 +60,7 @@ def _checked(q):
     if missing:
         raise _no("The return is missing: " + ", ".join(missing) + ".")
     status = q["filing_status"]
-    if status not in STATUS_BOX:
+    if not isinstance(status, str) or status not in STATUS_BOX:
         raise _no("filing_status must be single or married_joint.")
     if (status == "married_joint") != ("spouse" in q):
         raise _no("Give spouse exactly when the return is joint.")
@@ -69,30 +76,37 @@ def _checked(q):
         person = q[who]
         if type(person) is not dict or set(person) != {"first", "last", "ssn"}:
             raise _no(f"{who} needs first, last and ssn.")
-        problems += [f"{who} {n} is missing" for n, v in person.items() if not str(v).strip()]
-        problems += _text_problems(who, {k: v for k, v in person.items() if k != "ssn"})
-        if not re.fullmatch(r"\d{3}-\d{2}-\d{4}", str(person["ssn"])):
+        problems += [f"{who} {n} is missing" for n, v in person.items() if not isinstance(v, str) or not v.strip()]
+        text = {k: v for k, v in person.items() if k != "ssn"}
+        problems += _text_problems(who, text) + too_wide([(f"{who} {k}", v, WIDTHS[k]) for k, v in text.items()], 9)
+        problems += too_wide([(f"{who} name on Form 80-107", f"{person['first']} {person['last']}", W2_WIDTHS["name"])], 7)
+        if not re.fullmatch(r"[0-9]{3}-[0-9]{2}-[0-9]{4}", str(person["ssn"])):
             problems.append(f"{who} ssn must be written 000-00-0000")
     address = q["address"]
     wanted = ("street", "city", "state", "zip", "county_code")
     if type(address) is not dict or set(address) - set(wanted):
         raise _no("address takes only " + ", ".join(wanted) + ".")
-    problems += [f"address {n} is missing" for n in wanted if not str(address.get(n, "")).strip()]
+    problems += [f"address {n} is missing" for n in wanted
+                 if not isinstance(address.get(n), str) or not address[n].strip()]
     problems += _text_problems("address", address)
-    if not re.fullmatch(r"\d{2}", str(address.get("county_code", "00"))):
-        problems.append("address county_code must be two digits")
+    problems += too_wide([(f"address {k}", v, WIDTHS[k]) for k, v in address.items() if k in WIDTHS], 9)
+    problems += ssn_problems({who: q[who]["ssn"] for who in ("taxpayer", "spouse") if who in q})
+    if address.get("county_code") not in [f"{n:02d}" for n in range(1, 83)]:
+        problems.append("address county_code must be a resident county, 01 to 82")
     w2s = q["w2s"]
     if type(w2s) is not list or not 1 <= len(w2s) <= 4:
         raise _no("w2s must list one to four W-2 statements.")
     for number, row in enumerate(w2s, 1):
         if type(row) is not dict or set(row) != set(W2):
             raise _no(f"w2s row {number} needs exactly: " + ", ".join(W2) + ".")
-        if row["who"] not in ("taxpayer", "spouse") or row["who"] not in q:
+        if not isinstance(row["who"], str) or row["who"] not in ("taxpayer", "spouse") or row["who"] not in q:
             problems.append(f"w2s row {number} who must name a filer")
         problems += [f"w2s row {number} {n} is missing" for n in W2 if not str(row[n]).strip()]
         problems += _text_problems(f"w2s row {number}",
                                    {"name": row["employer"], **{n: row[n] for n in ("street", "city", "state", "zip")}})
-        if not re.fullmatch(r"\d{2}-\d{7}", str(row["employer_ein"])):
+        problems += too_wide([(f"w2s row {number} {n}", row[n], W2_WIDTHS[n])
+                              for n in ("employer", "street", "city", "state", "zip")], 8)
+        if not re.fullmatch(r"[0-9]{2}-[0-9]{7}", str(row["employer_ein"])):
             problems.append(f"w2s row {number} employer_ein must be written 00-0000000")
         _money(row["ms_wages"], "ms_wages")
         _money(row["ms_withholding"], "ms_withholding")
@@ -100,14 +114,20 @@ def _checked(q):
         raise _no("; ".join(problems) + ".")
 
 
+def _whole(value):
+    """Cents of 50 or more round up, as the instructions say."""
+    return Decimal(str(value)).quantize(Decimal(1), ROUND_HALF_UP)
+
+
 def compute(q):
     """The Form 80-105 result for a simple resident return."""
     require_state_package("MS")
     _checked(q)
     joint = q["filing_status"] == "married_joint"
-    wages = {who: sum((Decimal(str(r["ms_wages"])) for r in q["w2s"] if r["who"] == who), Decimal(0))
+    # Each 80-107 row is rounded first, so the schedule adds up to the return.
+    wages = {who: sum((_whole(r["ms_wages"]) for r in q["w2s"] if r["who"] == who), Decimal(0))
              for who in ("taxpayer", "spouse")}
-    withheld = sum((Decimal(str(r["ms_withholding"])) for r in q["w2s"]), Decimal(0))
+    withheld = sum((_whole(r["ms_withholding"]) for r in q["w2s"]), Decimal(0))
     estimates = _money(q.get("estimated_payments", "0"), "estimated_payments")
     return compute_80_105(filing_status=q["filing_status"], reviewed=True,
                           income={"38": {k: str(v) for k, v in wages.items() if k == "taxpayer" or joint}},
@@ -120,10 +140,24 @@ def digest(q):
     return sha256(raw.encode("utf-8")).hexdigest()
 
 
+def _on_time(q, date):
+    """Interest and penalties are not figured, so refuse whenever they would apply."""
+    lines = print_states.line_values(compute(q))
+    number = lambda n: Decimal(str(lines.get(n) or 0))
+    tax, paid = number("23"), number("28")
+    if number("35") > 0 and _date.fromisoformat(date) > DUE:
+        raise _no("A balance due after April 15, 2026 owes interest and penalty, which are not figured.",
+                  "Figure Form 80-320 and complete this return by hand.")
+    if tax > 200 and paid < tax * Decimal("0.8"):
+        raise _no("Less than 80% of the tax was prepaid, so underestimate interest is owed and is not figured.",
+                  "Figure Form 80-320 and complete this return by hand.")
+
+
 def approve(q, *, reviewer, date, digest):
     signed(reviewer, date)
     if digest != globals()["digest"](q):
         raise _no("The return has changed since it was reviewed.", "Review the current draft and approve its digest.")
+    _on_time(q, date)
     return {"form": "ms-80-105", "tax_year": 2025, "reviewer": reviewer.strip(), "date": date, "digest": digest}
 
 
@@ -133,6 +167,7 @@ def check(approval, q):
     signed(approval.get("reviewer"), approval.get("date"))
     if approval.get("digest") != digest(q):
         raise _no("The return has changed since it was approved.", "Review it again and record a new approval.")
+    _on_time(q, approval["date"])
 
 
 def templates():
@@ -179,9 +214,9 @@ def _identity(q):
                # The form's own field names misspell "Taxpayer" after the first block.
                (1, f"{n}{'Taxpayer' if n == 1 else 'Txpayer'} Social Security Number", 0, who["ssn"]),
                (1, f"{n}{'Mississippi' if n == 1 else 'Mssissippi'} Taxable Income", 0,
-                f"{Decimal(str(row['ms_wages'])):.0f}"),
+                str(_whole(row["ms_wages"]))),
                (1, f"{n}{'Mississippi' if n == 1 else 'Mssissippi'} Withholding Only", 0,
-                f"{Decimal(str(row['ms_withholding'])):.0f}"),
+                str(_whole(row["ms_withholding"]))),
                (1, f"{n}Employer or payer name", 0, row["employer"]), (1, f"{n}Address", 0, row["street"]),
                (1, f"{n}City", 0, row["city"]), (1, f"{n}State", 0, row["state"]), (1, f"{n}Zip", 0, row["zip"])]
     return {"MS-2025": main, "MS-107-2025": w2}

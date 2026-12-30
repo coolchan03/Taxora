@@ -36,7 +36,7 @@ def joint():
 
 
 def approve(q):
-    return f.approve(q, reviewer="R. Reviewer", date="2026-12-30", digest=f.digest(q))
+    return f.approve(q, reviewer="R. Reviewer", date="2026-03-01", digest=f.digest(q))
 
 
 def text(pdf):

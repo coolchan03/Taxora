@@ -35,9 +35,11 @@ def signed(reviewer, date):
     if type(reviewer) is not str or not reviewer.strip():
         raise _refuse("The approval has no reviewer name.", "Give the name of the person who reviewed the return.")
     try:
-        _date.fromisoformat(date)
+        day = _date.fromisoformat(date)
     except (TypeError, ValueError):
         raise _refuse("The approval date is not a date.", "Give the review date as YYYY-MM-DD.") from None
+    if day > _date.today():
+        raise _refuse("The approval date is in the future.", "Give the day the return was reviewed.")
 
 
 def _built(q, tax_year):
@@ -169,7 +171,8 @@ def _state(args, q):
     approval = module.approve(q, reviewer=args.reviewer, date=_date.today().isoformat(), digest=args.digest)
     args.output.write_bytes(module.build_pdf(q, approval=approval))
     print(f"Filing copy written to {args.output}. "
-          + ("Print it on one side only." if module is ms_filing else "Paperclip the W-2s to it."))
+          + ("Print it on one side only. Attach copies of the federal return and the W-2s."
+             if module is ms_filing else "Paperclip the W-2s to it."))
     return 0
 
 

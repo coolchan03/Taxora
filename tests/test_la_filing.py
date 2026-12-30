@@ -20,6 +20,7 @@ def single():
     return {"filing_status": "single",
             "taxpayer": {"first": "Sam", "last": "Sample", "ssn": "000-00-0001", "birth_date": "01/02/1980"},
             "address": {"street": "1 Main St", "city": "Baton Rouge", "state": "LA", "zip": "70801"},
+            "phone": "225-555-0100",
             "confirm": {name: False for name in f.CONFIRM_NOT},
             "w2s": [{"who": "taxpayer", "wages": "40000", "la_withholding": "900"}]}
 
@@ -34,7 +35,7 @@ def joint():
 
 
 def approve(q):
-    return f.approve(q, reviewer="R. Reviewer", date="2026-12-30", digest=f.digest(q))
+    return f.approve(q, reviewer="R. Reviewer", date="2026-03-01", digest=f.digest(q))
 
 
 def text(pdf):
