@@ -325,14 +325,14 @@ async function otherReturns(browser) {
     await shot(page, `prior-${size}`);
     await go(page, "more/states");
     await page.check("[name=states_on]");
-    await page.selectOption("[name=state]", "KY Form 740");
+    await page.selectOption("[name=state]", "MI MI-1040");
     await page.waitForSelector("#run-state");
-    assert.match(await page.textContent("main"), /UNVERIFIED: built from third-party copies/);
+    assert.match(await page.textContent("main"), /UNVERIFIED: built without a pinned official copy/);
     await page.click("#run-state");
     await page.waitForSelector("#state-out .refusal");
     await shot(page, `states-${size}`);
     // States are off again unless asked for, in the engine too.
-    assert.match((await reply(page, "state_fields", { key: "KY Form 740", enabled: false })).e, /not active/);
+    assert.match((await reply(page, "state_fields", { key: "MI MI-1040", enabled: false })).e, /not active/);
     await go(page, "more/workpapers");
     const request = readFileSync(`${WEB}../examples/1040-settlement-2025-synthetic.json`, "utf8");
     await page.fill("[name=workpaper]", request);
