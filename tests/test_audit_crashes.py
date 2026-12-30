@@ -31,3 +31,24 @@ class RhodeIslandScheduleU(unittest.TestCase):
                               ({"purchases": "1"}, 3), ({}, 1), ({}, 2)):
             with self.assertRaises(DiagnosticError):
                 use_tax_schedule_u(entry, option=option)
+
+
+class BadNumbersAreRefused(unittest.TestCase):
+    """Found by random input: junk in a number box raised InvalidOperation or AttributeError."""
+
+    def test_biodiesel_and_mortgage_credit(self):
+        from taxora.form8396_mortgage_interest_credit import mortgage_interest_credit
+        from taxora.form8864_biodiesel_credit import biodiesel_credit
+        for junk in ("abc", "1e999", "NaN", "999999999999999999"):
+            with self.assertRaises(DiagnosticError, msg=junk):
+                biodiesel_credit(gallons_after_june_2025=junk, reviewed=True)
+            with self.assertRaises(DiagnosticError, msg=junk):
+                mortgage_interest_credit(interest_paid="1", credit_rate_percent=junk, credit_limit_line8="1", reviewed=True)
+
+    def test_null_json_answer_on_schedule_m3(self):
+        from taxora.form1120l_m3 import calculate
+        for key in ("part1", "part2", "part3"):
+            try:
+                calculate({}, {key: "null"})
+            except DiagnosticError:
+                pass

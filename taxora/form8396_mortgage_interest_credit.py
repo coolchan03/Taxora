@@ -13,7 +13,7 @@ Not built: the Credit Limit Worksheet.
 
 tax_year=2026: f8396--2026.pdf (sha256 03a71f00...). Same lines 1-17; the line 4-6 carryforwards are from 2023, 2024 and 2025.
 """
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from taxora.money import money
 from .diagnostics import refuse
@@ -41,7 +41,12 @@ def mortgage_interest_credit(*, interest_paid, credit_rate_percent, credit_limit
         raise refuse('Form 8396', 'n/a', "Form 8396 input must be reviewed.", "Form 8396 input must be reviewed.")
     if reissued_certificate:
         raise refuse('Form 8396', '3', "Form 8396 line 3 for a reissued certificate needs the instructions; not supported.", "Form 8396 line 3 for a reissued certificate needs the instructions; not supported.")
-    rate = Decimal(str(credit_rate_percent))
+    try:
+        rate = Decimal(str(credit_rate_percent))
+    except InvalidOperation:
+        rate = Decimal("NaN")
+    if not rate.is_finite():
+        raise refuse('Form 8396', '2', "Form 8396 line 2 rate must be a number.", "Form 8396 line 2 rate must be a number.")
     if rate < 0 or rate > 100:
         raise refuse('Form 8396', '2', "Form 8396 line 2 rate must be between 0 and 100.", "Form 8396 line 2 rate must be between 0 and 100.")
     if rate > 20:
