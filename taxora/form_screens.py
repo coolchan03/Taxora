@@ -105,7 +105,7 @@ NICHE_TITLES = {
     "4626": "Form 4626", "4720": "Form 4720", "5227": "Form 5227", "5471": "Form 5471", "8865": "Form 8865",
     "3468": "Form 3468", "4136": "Form 4136", "1118": "Form 1118", "8288": "Form 8288",
     "8805": "Form 8805", "706spc": "Schedule PC (Form 706)",
-    "1120fm3": "Schedule M-3 (Form 1120-F)", "1120sk2": "Schedule K-2 (Form 1120-S)",
+    "1120fm3": "Schedule M-3 (Form 1120-F)", "1120lm3": "Schedule M-3 (Form 1120-L)", "1120sk2": "Schedule K-2 (Form 1120-S)",
     "1120sk3": "Schedule K-3 (Form 1120-S)", "8865sk2": "Schedule K-2 (Form 8865)",
     "8865sk3": "Schedule K-3 (Form 8865)",
 }

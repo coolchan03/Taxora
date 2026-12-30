@@ -45,6 +45,11 @@ def _form1120pol(e, a):
                             exempt_function_spent=a.get("exempt_function_spent") or None, reviewed=True)
 
 
+def _form1120lm3(e, a):
+    from taxora.form1120l_m3 import calculate
+    return calculate(e, a)
+
+
 def _form1120sf(e, a):
     from taxora.form1120sf import settlement_fund_return
     return settlement_fund_return(entries=e, reviewed=True)
@@ -1269,6 +1274,12 @@ CALCS.update({
          Question("line10", "Line 10 (alternative to the screen field w6)", "money"),
          Question("form1120f_line29", "Form 1120-F page 5 line 29 (printed line 28 column (e) tie)", "money")),
         page=None, scope="Figures Part I line 11, Part II lines 25-28 and Part III line 33 from screen lines 4-9, w6 and reviewed JSON rows. Page 1 lines 4-9 and 11, Part II/III detail rows and totals write back to their mapped screen fields on pages 1-4; line 10 stays in the screen input field w6."),
+    "1120lm3": Calc(("4a", "5a", "5b", "6a", "6b", "7a", "7b", "7c", "8", "9", "10a", "10b", "10c"), _form1120lm3,
+        (Question("part1", "Part I lines JSON object (optional, for lines not on the screen)", "text"),
+         Question("part2", "Part II detail rows JSON object (line -> {a,b,c,d}, including optional 28, 29b, 29c)", "text"),
+         Question("part3", "Part III detail rows JSON object (line -> {a,b,c,d})", "text"),
+         Question("form1120l_line20", "Form 1120-L page 1 line 20 (printed line 30 column (d) tie)", "money")),
+        page=None, scope="Figures Part I line 11, Part II lines 26-30 and Part III line 40 from screen lines 4a-10c and reviewed JSON rows. Page 1 lines 4a-10c and 11, Part II rows/totals and Part III rows/totals write back to their mapped screen fields on pages 1-3. Mixed-group line 29a needs preparer review."),
     "1120sk2": Calc(_nck.ENTRY_LINES["1120sk2"], _nck.form1120sk2,
         (Question("part2", "Part II rows as JSON list", "text"),
          Question("part3", "Part III sections as JSON object", "text"),

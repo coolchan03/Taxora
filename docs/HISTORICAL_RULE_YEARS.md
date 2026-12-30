@@ -1,35 +1,34 @@
 # Historical rule years 2010-2024 — audit
 
-Status: audit complete, 2026-12-29. Machine check: `python scripts/check_historical_rule_years.py --check`
+Status: audit complete, 2026-12-30. Machine check: `python scripts/check_historical_rule_years.py --check`
 (tests: `tests/test_historical_rule_years.py`).
 
 No year in this range is a filing-ready return. Official sources are pinned only from
 `irs.gov` in `data/irs-*-pdf-sha256.json`; the PDFs themselves are gitignored and not
 committed. The check reports each year as **verified** only when the required official
 pins, year-specific rule data and a working engine all agree; no year meets the
-full-return bar, so the honest statuses are **partial** (2018-2024) and **missing**
-(2010-2017).
+full-return bar, so the honest status is **partial** for every year 2010-2024.
 
-**Update 2026-12-29 (later pass):** a standalone core engine and year rule data for all eight
-years 2010-2017 now exist in `taxora/prior_years/pre2018/` (Form 1040 through refund/owed,
-standard deduction, personal exemption and 2013-2017 phaseout, generated tax tables, QDCGT
-thresholds, Schedules B/C/SE; `tests/test_prior_years_pre2018.py`, 54 passed), built from each
-year's pinned official PDFs. It is not yet wired into the prior-year screens/printer or into
-`scripts/check_historical_rule_years.py`, so the audit table below still carries the machine
-status `missing` for 2010-2017. The values have had no second person review.
+**Update 2026-12-30:** the core engine and year rule data in `taxora/prior_years/pre2018/`
+(Form 1040 through refund/owed, standard deduction, personal exemption and 2013-2017 phaseout,
+generated tax tables, QDCGT thresholds, Schedules B/C/SE) are now wired into
+`taxora/prior_years/screens.py`, the 2010-2017 review-copy printer (`prior_year_pdf`), the web
+year list and `scripts/check_historical_rule_years.py`. The audit now reports 2010-2017 as
+**partial** with rule data and engine present; `tests/test_historical_rule_years.py` expects
+15 partial, 0 missing. The values have had no second person review.
 
 ## Summary
 
 | Year | Status | Official pins | Rule data and engine | Coverage and gaps |
 |---|---|---|---|---|
-| 2010 | missing | 7 IRS PDFs in `data/irs-2010-2017-pdf-sha256.json` | none (review-copy printing only) | Core Form 1040, Schedules B, C and SE and instructions pinned; 32 visually checked maps (4 per year) and review-copy printing (`printing_2010_2017.py`). No rule table or calculation engine. `i1040sb` 2010-2016 was not published (404). |
-| 2011 | missing | 7 IRS PDFs in the same manifest | none (review-copy printing only) | Same as 2010. |
-| 2012 | missing | 7 IRS PDFs in the same manifest | none (review-copy printing only) | Same as 2010. |
-| 2013 | missing | 7 IRS PDFs in the same manifest | none (review-copy printing only) | Same as 2010; the 2013 Form 1040 PDF begins with a one-page IRS notice, so its map uses pages 2-3. |
-| 2014 | missing | 7 IRS PDFs in the same manifest | none (review-copy printing only) | Same as 2010. |
-| 2015 | missing | 7 IRS PDFs in the same manifest | none (review-copy printing only) | Same as 2010. |
-| 2016 | missing | 7 IRS PDFs in the same manifest | none (review-copy printing only) | Same as 2010. |
-| 2017 | missing | 8 IRS PDFs in the same manifest | none (review-copy printing only) | Same as 2010, plus `i1040sb--2017.pdf`. |
+| 2010 | partial | 7 IRS PDFs in the same manifest | `prior_years/pre2018/y2010.py`, `table_2010.py`, `pre2018/engine.py`; `tests/test_prior_years_pre2018.py` | Form 1040 core, Schedules B/C/SE, standard deduction, exemptions, tax table and QDCGT/tax computation; 4 visually checked maps per year and review-copy printing (`printing_2010_2017.py`); year data and engine wired into screens/run, `prior_year_pdf` and the historical audit. `i1040sb` 2010-2016 was not published (404). Still missing: credits/EIC, Schedule D, Form 8615, Schedule 1 worksheets, business/niche/state returns. No second review; not filing-ready. |
+| 2011 | partial | 7 IRS PDFs in the same manifest | `prior_years/pre2018/y2011.py`, `table_2011.py`, `pre2018/engine.py`; `tests/test_prior_years_pre2018.py` | Form 1040 core, Schedules B/C/SE, standard deduction, exemptions, tax table and QDCGT/tax computation; 4 visually checked maps per year and review-copy printing (`printing_2010_2017.py`); year data and engine wired into screens/run, `prior_year_pdf` and the historical audit. Still missing: credits/EIC, Schedule D, Form 8615, Schedule 1 worksheets, business/niche/state returns. No second review; not filing-ready. |
+| 2012 | partial | 7 IRS PDFs in the same manifest | `prior_years/pre2018/y2012.py`, `table_2012.py`, `pre2018/engine.py`; `tests/test_prior_years_pre2018.py` | Form 1040 core, Schedules B/C/SE, standard deduction, exemptions, tax table and QDCGT/tax computation; 4 visually checked maps per year and review-copy printing (`printing_2010_2017.py`); year data and engine wired into screens/run, `prior_year_pdf` and the historical audit. Still missing: credits/EIC, Schedule D, Form 8615, Schedule 1 worksheets, business/niche/state returns. No second review; not filing-ready. |
+| 2013 | partial | 7 IRS PDFs in the same manifest | `prior_years/pre2018/y2013.py`, `table_2013.py`, `pre2018/engine.py`; `tests/test_prior_years_pre2018.py` | Form 1040 core, Schedules B/C/SE, standard deduction, exemptions, tax table and QDCGT/tax computation; 4 visually checked maps per year and review-copy printing (`printing_2010_2017.py`); year data and engine wired into screens/run, `prior_year_pdf` and the historical audit. The 2013 Form 1040 PDF begins with a one-page IRS notice, so its map uses pages 2-3. Still missing: credits/EIC, Schedule D, Form 8615, Schedule 1 worksheets, business/niche/state returns. No second review; not filing-ready. |
+| 2014 | partial | 7 IRS PDFs in the same manifest | `prior_years/pre2018/y2014.py`, `table_2014.py`, `pre2018/engine.py`; `tests/test_prior_years_pre2018.py` | Form 1040 core, Schedules B/C/SE, standard deduction, exemptions, tax table and QDCGT/tax computation; 4 visually checked maps per year and review-copy printing (`printing_2010_2017.py`); year data and engine wired into screens/run, `prior_year_pdf` and the historical audit. Still missing: credits/EIC, Schedule D, Form 8615, Schedule 1 worksheets, business/niche/state returns. No second review; not filing-ready. |
+| 2015 | partial | 7 IRS PDFs in the same manifest | `prior_years/pre2018/y2015.py`, `table_2015.py`, `pre2018/engine.py`; `tests/test_prior_years_pre2018.py` | Form 1040 core, Schedules B/C/SE, standard deduction, exemptions, tax table and QDCGT/tax computation; 4 visually checked maps per year and review-copy printing (`printing_2010_2017.py`); year data and engine wired into screens/run, `prior_year_pdf` and the historical audit. Still missing: credits/EIC, Schedule D, Form 8615, Schedule 1 worksheets, business/niche/state returns. No second review; not filing-ready. |
+| 2016 | partial | 7 IRS PDFs in the same manifest | `prior_years/pre2018/y2016.py`, `table_2016.py`, `pre2018/engine.py`; `tests/test_prior_years_pre2018.py` | Form 1040 core, Schedules B/C/SE, standard deduction, exemptions, tax table and QDCGT/tax computation; 4 visually checked maps per year and review-copy printing (`printing_2010_2017.py`); year data and engine wired into screens/run, `prior_year_pdf` and the historical audit. Still missing: credits/EIC, Schedule D, Form 8615, Schedule 1 worksheets, business/niche/state returns. No second review; not filing-ready. |
+| 2017 | partial | 8 IRS PDFs in `data/irs-2010-2017-pdf-sha256.json` | `prior_years/pre2018/y2017.py`, `table_2017.py`, `pre2018/engine.py`; `tests/test_prior_years_pre2018.py` | Form 1040 core, Schedules B/C/SE, standard deduction, exemptions, tax table and QDCGT/tax computation; 4 visually checked maps per year and review-copy printing (`printing_2010_2017.py`); year data and engine wired into screens/run, `prior_year_pdf` and the historical audit. 2017 also pins `i1040sb--2017.pdf`. Still missing: credits/EIC, Schedule D, Form 8615, Schedule 1 worksheets, business/niche/state returns. No second review; not filing-ready. |
 | 2018 | partial | 14 IRS PDFs in `data/irs-2018-2023-pdf-sha256.json` | `taxora/prior_years/y2018.py`, `table_2018.py`, `engine.py`, `printing_2018_2020.py`; hand-checked tests | Form 1040 core and Schedules 1-5, B, C, SE, standard deduction, tax table, QDCGT and tax computation; pinned visually checked core maps and review-copy printing (Form 1040, Schedules 1-5, B, C, SE); 2018 Schedule D Tax Worksheet path (its unique lines 18a-18c and line 45 ending) wired to Form 1040 with `i1040sd--2018.pdf` pinned. Headless screens have facts for Schedule D worksheet lines. Still missing: EIC and credits (8812/8863/2441 etc.), Forms 8615/6251/8995 and prior-year Schedule 1 worksheets, business/niche/state returns; 8960 is callable separately but not wired into the prior-year engine. Transcribed once; no second review. |
 | 2019 | partial | 12 IRS PDFs in the same manifest | `y2019.py`, `table_2019.py`, `engine.py`, `printing_2018_2020.py`; tests | Form 1040 core and Schedules 1-3, B, C, SE, deduction and tax; pinned visually checked core maps and review-copy printing; Schedule D Tax Worksheet wired with `i1040sd--2019.pdf` pinned. Same missing areas as 2018, except 2018's unique Schedule D layout does not apply. |
 | 2020 | partial | 12 IRS PDFs in the same manifest | `y2020.py`, `table_2020.py`, `engine.py`, `printing_2018_2020.py`; tests | Same core and core printing as 2019; Schedule D Tax Worksheet wired with `i1040sd--2020.pdf` pinned. 2020 unemployment compensation exclusion worksheet (lines 1-11) built from the already-pinned revised `i1040gi--2020.pdf` (April 13, 2021; SHA-256 `985cb0c1a16ae7fd19cb5e0b40a9730a4fe939f68428e92139ce19d3844b7538` pages 6, 87-88) and ARPA section 9042 / IRC section 85(c): $10,200 per spouse, $150,000 MAGI threshold (strictly less), MAGI excludes Schedule 1 line 7. Joint returns over $10,200 need the spouse split supplied. |
@@ -67,7 +66,8 @@ status `missing` for 2010-2017. The values have had no second person review.
   first-page header: Form 1040, Schedules B, C and SE, and their instructions for every
   year, plus `i1040sb--2017.pdf` (not published for 2010-2016). All 32 maps (4 per year)
   are marked `visually_checked`; the printer is `taxora/prior_years/printing_2010_2017.py`.
-  No 2010-2017 rule table or calculation engine exists.
+  Each year has `taxora/prior_years/pre2018/yYYYY.py`, a generated tax table and the shared
+  `pre2018/engine.py`; these are wired into the prior-year screens and printing.
 
 ## Check behaviour
 
@@ -79,18 +79,18 @@ verified, if a `partial` year lacks pins/rules/engine, or if any year is marked
 filing-ready. The current output is:
 
 ```
-Summary: 0 verified, 7 partial, 8 missing, 0 blocked.
-No year is filing-ready. 2018-2024 are partial; 2010-2017 have pins and print copies but no rule data or engine.
+Summary: 0 verified, 15 partial, 0 missing, 0 blocked.
+No year is filing-ready. 2010-2024 are partial; 2010-2017 cover only the core Form 1040 / Schedules B, C and SE.
 CHECK OK: official pins, rule data, engines and status labels are consistent.
 ```
 
 ## What remains
 
-- **2010-2017:** core official forms and instructions are pinned, review-copy printing exists,
-  and a standalone core engine/year data package is now built in `taxora/prior_years/pre2018/`
-  for all eight years. Still open: wire it into the prior-year screens/printer and this audit;
-  credits/EIC, Schedule D, Form 8615, Schedule 1 worksheets, the other schedules, business/niche/
-  state returns and a second review of the transcribed values. `i1040sb` 2010-2016 is not published.
+- **2010-2017:** core official forms and instructions are pinned; review-copy printing, the
+  core engine/year data package, screens/run, `prior_year_pdf` and this audit are wired.
+  Still open: credits/EIC, Schedule D, Form 8615, Schedule 1 worksheets, the other schedules,
+  business/niche/state returns and a second review of the transcribed values. `i1040sb`
+  2010-2016 is not published. No year is filing-ready.
 - **2018-2023:** core Form 1040/Schedules 1-3/B/C/SE official-form review printing is now
   built (2018 also Schedules 4 and 5); headless entry screens exist for the core and
   collect the 2018-2021 Schedule D Tax Worksheet lines and the 2020 joint unemployment

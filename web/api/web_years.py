@@ -7,6 +7,7 @@ from pathlib import Path
 from taxora import entry_states, print_states, screens_2026
 from taxora.diagnostics import refuse
 from taxora.prior_years import engine, screens
+from taxora.prior_years.pre2018 import engine as pre2018
 from taxora.release_scope import STATES_ENV_VAR
 from taxora_web import method
 
@@ -49,7 +50,8 @@ def screens_2026_pdf(key, values):
 
 @method
 def prior_years_list():
-    return {"years": list(engine.YEARS), "statuses": [[k, screens.STATUS_NAMES[k]] for k in engine.STATUSES]}
+    years = sorted(set(engine.YEARS) | set(pre2018.YEARS))
+    return {"years": years, "statuses": [[k, screens.STATUS_NAMES[k]] for k in engine.STATUSES]}
 
 
 @contextlib.contextmanager

@@ -6,7 +6,8 @@ from taxora import form_screens, k1_prompt
 from taxora.diagnostics import refuse
 from taxora.form1040_print import LINE_CAPTIONS as CAPTIONS_2025
 from taxora.form1040_print_2024 import LINE_CAPTIONS as CAPTIONS_2024
-from taxora.prior_years import engine, screens
+from taxora.prior_years import engine, printing_2010_2017, screens
+from pathlib import Path
 from taxora_web import method
 from web_clients import _current, ws
 
@@ -121,16 +122,37 @@ def prior_year_screen(year):
 @method
 def prior_year_run(year, status, values):
     result = screens.run(year, status, values)
-    captions = screens.captions()[str(year)]
+    captions = screens.captions().get(str(year), {})
     order = lambda key: (key.startswith("s"), *screens._order(key.split("_")[-1]))
-    form = lambda lines, name: [[k, captions[name].get(k, ""), str(v)] for k, v in sorted(lines.items(), key=lambda x: order(x[0]))
-                                if not k.startswith("s")]
+    form = lambda lines, name: [[k, captions.get(name, {}).get(k, ""), str(v)]
+                                for k, v in sorted(lines.items(), key=lambda x: order(x[0])) if not k.startswith("s")]
     tables = [{"title": f"Form 1040 ({year})", "rows": form(result["lines"], "1040")}]
-    for n, lines in sorted(result["schedules"].items()):
+    for n, lines in sorted(result.get("schedules", {}).items()):
         rows = [r for r in form(lines, f"s{n}") if r[2] not in ("0", "0.00")]
         if rows:
             tables.append({"title": f"Schedule {n}: lines with an amount", "rows": rows})
     return {"tables": tables, "scope": result["scope"]}
+
+
+@method
+def prior_year_pdf(year, status, values, copy="client"):
+    """Review-copy PDF for the 2010-2017 engine through the pinned official-form printer."""
+    if type(year) is not int or not 2010 <= year <= 2017:
+        raise refuse("Prior-year print", "Tax year", "Review-copy PDF printing is wired for the 2010-2017 core only.",
+                     "Choose a tax year from 2010 through 2017.")
+    result = screens.run(year, status, values)
+    schedule_b = result.get("schedule_b")
+    if schedule_b:
+        schedule_b = {k: v for k, v in schedule_b.items() if k in ("2", "3", "4", "6")}
+    refs = Path(__file__).resolve().parents[2] / "references" / "federal" / "irs" / str(year)
+    pdf, manifest = printing_2010_2017.build_pdf(
+        result, refs, schedule_b=schedule_b, schedule_c=result.get("schedule_c", ()),
+        schedule_se=result.get("schedule_se", ()), copy=copy)
+    out = Path("/tmp/out")
+    out.mkdir(parents=True, exist_ok=True)
+    target = out / f"prior-{year}-review.pdf"
+    target.write_bytes(pdf)
+    return {"path": str(target), "manifest": manifest}
 
 
 @method

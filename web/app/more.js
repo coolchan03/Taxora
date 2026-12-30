@@ -61,10 +61,15 @@ async function priorYears(root) {
       return result.tables.flatMap((t) => [h("h2", null, t.title),
         table(["Line", "Printed caption", "Amount"], t.rows.map(([line, text, amount]) => [line, text, h("span", { class: "money", "data-line": line }, amount)]))]);
     });
-    body.replaceChildren(form.node, h("div", { class: "actions save-bar" }, run), out);
+    const printable = Number(year.value) >= 2010 && Number(year.value) <= 2017;
+    const print = printable ? action(h("button", { type: "button", id: "print-prior" }, "Make review PDF"), out, async () => {
+      const made = await rpc("prior_year_pdf", { year: Number(year.value), status: status.value, values: form.values() });
+      return pdfResult(made.path, `taxora-${year.value}-review.pdf`, made.manifest);
+    }) : null;
+    body.replaceChildren(form.node, h("div", { class: "actions save-bar" }, run, print), out);
   };
   year.addEventListener("change", load);
-  root.append(warning("Calculation only for Form 1040 and its Schedules 1 to 5, B, C and SE. No printing, nothing is saved, and never a complete return."),
+  root.append(warning("Calculation for Form 1040 and its Schedules 1 to 5, B, C and SE. 2010-2017 can make a review-copy PDF; 2018-2023 are calculation only. Nothing is saved, and this is never a complete return."),
     h("div", { class: "grid" }, field("Tax year", year, "Changing the year starts a new, empty screen."), field("Filing status", status)), body);
   await load();
 }

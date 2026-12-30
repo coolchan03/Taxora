@@ -10,10 +10,10 @@ when all three of these hold from official IRS sources pinned in this repository
   2. the year's rule data exists in its own module and hash-checks;
   3. a calculation engine for the year runs.
 
-No year is filing-ready.  Years 2018-2024 are reported as "partial" because only
+No year is filing-ready.  Years 2010-2024 are reported as "partial" because only
 part of the individual (and, for 2024, business) return is built.  Years 2010-2017
-now have pinned official core forms/instructions and review-copy printing, but no
-year rule data or calculation engine, and are reported as "missing".
+have pinned official core forms/instructions, year rule data, a core Form 1040 /
+Schedules B, C and SE calculation engine, entry screens and review-copy printing.
 
 Usage:
     python scripts/check_historical_rule_years.py
@@ -106,16 +106,16 @@ for _year in range(2010, 2018):
     _req = tuple(f.format(y=_year) for f in CORE_2010_2017)
     _opt = (f"i1040sb--{_year}.pdf",) if _year < 2017 else ()
     YEAR_SPECS[_year] = {
-        "status": "missing",
+        "status": "partial",
         "manifest": MANIFEST_2010_2017,
         "required_pins": _req,
         "optional_pins": _opt,
         "gaps": (
-            "Official 2010-2017 core Form 1040, Schedules B, C and SE and instructions are pinned "
-            "in data/irs-2010-2017-pdf-sha256.json with review-copy printing, but no year rule "
-            "data and no year-specific calculation engine exist.",
-            "Blocked: transcribe that year's own rules and build an engine before any tax "
-            "computation. Do not infer values from adjacent years.",
+            "Core Form 1040 / Schedules B, C, SE, standard deduction, exemptions, tax table, "
+            "QDCGT worksheet and tax computation only, with entry screens and review-copy printing.",
+            "No credits (8812/8863/2441 etc.), AMT, Schedule D/E/F/1 worksheets, business, niche "
+            "or state returns; forms that are not built are entered as reviewed line amounts. "
+            "No year is filing-ready.",
         ),
     }
 
@@ -376,6 +376,66 @@ def _check_2024_engine():
     ], checks
 
 
+def _check_pre2018_rules(year):
+    """Rule data for 2010-2017 live in pre2018/yYYYY.py and pre2018/table_YYYY.py."""
+    checks = []
+    rule_file = f"taxora/prior_years/pre2018/y{year}.py"
+    table_file = f"taxora/prior_years/pre2018/table_{year}.py"
+    test_file = "tests/test_prior_years_pre2018.py"
+    ok = True
+    for rel in (rule_file, table_file, test_file):
+        exists = (ROOT / rel).is_file()
+        checks.append((rel, "file", exists))
+        ok = ok and exists
+    if (ROOT / rule_file).is_file():
+        try:
+            module = import_module(f"taxora.prior_years.pre2018.y{year}")
+            data = getattr(module, "DATA")
+            needed = ("deduction", "exemption", "computation", "zero_top", "fifteen_top",
+                      "form1040", "after_tax", "se")
+            has_keys = isinstance(data, dict) and all(key in data for key in needed)
+            checks.append((f"{rule_file}:DATA keys", "rule data", has_keys))
+            ok = ok and has_keys
+        except Exception as exc:  # pragma: no cover - defensive, reported by --check
+            checks.append((rule_file, f"import failed: {exc}", False))
+            ok = False
+    if (ROOT / table_file).is_file():
+        try:
+            module = import_module(f"taxora.prior_years.pre2018.table_{year}")
+            matches = _table_hash(module.TABLE) == module.TABLE_SHA256
+            checks.append((f"{table_file}:TABLE_SHA256", "integrity", matches))
+            ok = ok and matches
+        except Exception as exc:  # pragma: no cover
+            checks.append((table_file, f"import failed: {exc}", False))
+            ok = False
+    return ok, [rule_file, table_file, test_file], checks
+
+
+def _check_pre2018_engine(year):
+    """Run the 2010-2017 core engine: tax table and Form 1040 lines."""
+    checks = []
+    ok = True
+    engine_file = "taxora/prior_years/pre2018/engine.py"
+    exists = (ROOT / engine_file).is_file()
+    checks.append((engine_file, "file", exists))
+    ok = ok and exists
+    try:
+        engine = import_module("taxora.prior_years.pre2018.engine")
+        engine.data_for(year)
+        due = engine.tax(year, "single", 200000)
+        checks.append((f"pre2018.engine.tax({year}, 'single', 200000)", "engine call", due > 0))
+        ok = ok and due > 0
+        result = engine.form1040(year, "single", lines={"7": "50000"}, exemptions=1)
+        agi = result["lines"].get("37")
+        works = agi is not None and agi > 0 and result.get("return_complete") is False
+        checks.append((f"pre2018.engine.form1040({year}, ...)", "engine call", works))
+        ok = ok and works
+    except Exception as exc:  # pragma: no cover
+        checks.append((engine_file, f"call failed: {exc}", False))
+        ok = False
+    return ok, [engine_file, "taxora/prior_years/screens.py", "taxora/prior_years/printing_2010_2017.py"], checks
+
+
 def audit_year(year, *, _manifest_cache=None):
     """Return the audit record for one year 2010-2024."""
     if year not in range(2010, 2025):
@@ -383,7 +443,12 @@ def audit_year(year, *, _manifest_cache=None):
     spec = YEAR_SPECS[year]
     cache = _manifest_cache if _manifest_cache is not None else {}
     pins = _check_pins(year, spec, cache)
-    if spec.get("prior_years"):
+    if year <= 2017:
+        rules_ok, rule_files, rule_checks = _check_pre2018_rules(year)
+        engine_ok, engine_files, engine_checks = _check_pre2018_engine(year)
+        verified_scope = ("Core Form 1040 only (Schedules B, C, SE, standard deduction, exemptions, "
+                          "tax table and QDCGT/tax computation), with screens and review-copy printing")
+    elif spec.get("prior_years"):
         rules_ok, rule_files, rule_checks = _check_prior_year_rules(year)
         engine_ok, engine_files, engine_checks = _check_prior_year_engine(year)
         verified_scope = ("Form 1040 core only (Schedules 1-3; 1-5 in 2018), "
@@ -480,7 +545,7 @@ def format_table(records):
     counts = _summary(records)
     lines.append("")
     lines.append("Summary: " + ", ".join(f"{counts[status]} {status}" for status in STATUSES) + ".")
-    lines.append("No year is filing-ready. 2018-2024 are partial; 2010-2017 have pins and print copies but no rule data or engine.")
+    lines.append("No year is filing-ready. 2010-2024 are partial; 2010-2017 cover only the core Form 1040 / Schedules B, C and SE.")
     return "\n".join(lines)
 
 

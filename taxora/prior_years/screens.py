@@ -1,4 +1,4 @@
-"""Entry screens for the 2018-2023 Form 1040 core, shared by any user interface.
+"""Entry screens for the 2010-2023 Form 1040 core, shared by any user interface.
 
 Only lines the engine takes are offered, with that year's own printed line numbers and captions
 (data/prior_year_captions.json, read from the pinned IRS PDFs). `run` turns the typed text into the engine's arguments;
@@ -15,6 +15,7 @@ from taxora.individual_schedules_2_3 import S2_LEAVES, S3_LEAVES
 from taxora.schedule1_1040 import PART1, PART2
 
 from . import engine
+from .pre2018 import engine as pre2018
 
 CAPTIONS = Path(__file__).resolve().parents[2] / "data" / "prior_year_captions.json"
 STATUS_NAMES = {"single": "Single", "mfj": "Married filing jointly", "mfs": "Married filing separately",
@@ -27,10 +28,28 @@ def _order(line):
     return int(found.group(1)), found.group(2)
 
 
+def _is_pre2018(year):
+    return type(year) is int and year in pre2018.YEARS
+
+
 def entry_lines(year):
     """{form: entry lines in printed order}; amounts another built schedule carries in are not offered."""
     if year == 2024:             # the 2024 engine is form1040_from_data; only its three schedules are read from here
         return {"s1": list(PART1 + PART2), "s2": [k for k in S2_LEAVES if k != "10"], "s3": [k for k in S3_LEAVES if k != "6e"]}
+    if _is_pre2018(year):
+        data = pre2018.data_for(year)
+        spec, at = data["form1040"], data["after_tax"]
+        computed = {spec["lines"][key] for key in ("income", "adjustments", "agi", "agi_line2", "deduction",
+                                                    "after_deduction", "exemptions", "taxable", "tax")}
+        computed |= {at["tax_add"][-1], at["credits_total"], at["after_credits"], at["total_tax"],
+                     at["payments_total"], at["overpaid"], at["owed"]}
+        entries = (set(spec["income"]) | set(spec["adjustments"]) | set(at["tax_add"][:-1]) | set(at["credit_lines"])
+                   | set(at["other_tax"]) | set(at["payments"]) | set(at["noncomputed"])) - computed
+        sc_entries = {"1", "2", "6", "30", "35", "36", "37", "38", "39", "41", *pre2018._C_EXPENSES,
+                      *data["schedule_c_extra"]}
+        other_line = "27" if "27" in data["schedule_c_extra"] else "27a"
+        sc_entries.discard(other_line)
+        return {"1040": sorted(entries, key=_order), "sc": sorted(sc_entries, key=_order)}
     data = engine.data_for(year)
     carried = {target for _, _, target in data["carry"]}
     out = {"1040": sorted(set(data["form1040"]["entry"]) - carried, key=_order)}
@@ -44,6 +63,10 @@ def total_lines(year):
     """{form: lines the engine figures}, so a result can be shown with its printed captions."""
     if year == 2024:
         return {}
+    if _is_pre2018(year):
+        spec = pre2018.data_for(year)["form1040"]
+        return {"1040": [spec["lines"][key] for key in ("income", "adjustments", "agi", "agi_line2", "deduction",
+                                                         "after_deduction", "exemptions", "taxable", "tax")]}
     data = engine.data_for(year)
     spec, roles = data["form1040"], data["roles"]
     rows = spec["before_deduction"] + spec["before_tax"] + spec["after_tax"]
@@ -69,8 +92,8 @@ def _field(name, label, kind="money", choices=(), help=""):
 
 
 def line_fields(year, form):
-    texts = captions()[str(year)][form]
-    return [_field(line, f"{line}. {texts[line]}") for line in entry_lines(year)[form]]
+    texts = captions().get(str(year), {}).get(form, {})
+    return [_field(line, f"{line}. {texts.get(line) or 'Line ' + line}") for line in entry_lines(year)[form]]
 
 
 YES_NO = (("yes", "Yes"), ("no", "No"))
@@ -79,7 +102,7 @@ OPTIONAL_SE = (("", "Not used"), ("farm", "Farm"), ("nonfarm", "Nonfarm"), ("bot
 
 def sections(year):
     """The whole entry screen: [{key, title, fields, item}]. `item` names one entry of a repeating section."""
-    data = engine.data_for(year)
+    data = pre2018.data_for(year) if _is_pre2018(year) else engine.data_for(year)
     facts = [_field("boxes", "Born before the age-65 date or blind: number of boxes checked", "choice", [(str(n), str(n)) for n in range(5)]),
              _field("dependent", "Someone can claim the taxpayer as a dependent", "check"),
              _field("earned_income", "Earned income (only for a dependent's standard deduction)"),
@@ -88,6 +111,9 @@ def sections(year):
              _field("itemized_deductions", "Schedule A total itemized deductions", help="Leave blank for the standard deduction."),
              _field("net_capital_gain", "Schedule D: the smaller of lines 15 and 16, not below zero", help="Leave blank when no Schedule D is filed."),
              _field("no_line_18_19", "Schedule D lines 18 and 19 are both zero", "check")]
+    if _is_pre2018(year):
+        facts.insert(1, _field("exemptions", "Form 1040 line 6d: total number of exemptions claimed", "choice",
+                               [(str(n), str(n)) for n in range(0, 21)]))
     if data.get("unemployment_exclusion"):
         facts.append(_field("unemployment_exclusion", "Unemployment compensation: the exclusion was reviewed and figured", "check"))
         facts.append(_field("unemployment_spouse", "Joint return only: spouse's unemployment compensation included in Schedule 1 line 7"))
@@ -99,7 +125,8 @@ def sections(year):
     out = [{"key": "facts", "title": "Deductions and filing facts", "fields": facts, "item": None}]
     payer = lambda who: [_field("payer", who, "text"), _field("amount", "Amount")]
     out.append({"key": "1040", "title": f"Form 1040 ({year})", "fields": line_fields(year, "1040"), "item": None})
-    out += [{"key": f"s{n}", "title": f"Schedule {n}", "fields": line_fields(year, f"s{n}"), "item": None} for n in sorted(data["schedules"])]
+    out += [{"key": f"s{n}", "title": f"Schedule {n}", "fields": line_fields(year, f"s{n}"), "item": None}
+            for n in sorted(data.get("schedules", {}))]
     out += [{"key": "interest", "title": "Schedule B, Part I: interest", "fields": payer("Payer"), "item": "payer"},
             {"key": "dividends", "title": "Schedule B, Part II: ordinary dividends", "fields": payer("Payer"), "item": "payer"},
             {"key": "b", "title": "Schedule B: other answers", "item": None, "fields": [
@@ -132,21 +159,56 @@ def _answer(values, key):
 
 def run(year, status, values):
     """The engine's result for the typed text of `sections(year)`. A blank line is no entry; the engine refuses the rest."""
+    active = pre2018 if _is_pre2018(year) else engine
     known = {s["key"]: {f["name"] for f in s["fields"]} for s in sections(year)}
     repeats = {s["key"] for s in sections(year) if s["item"]}
     single, many = {}, {}
     for key, given in (values or {}).items():
         if key not in known:
-            raise engine.PriorYearError(f"{year} has no section {key!r}.")
+            raise active.PriorYearError(f"{year} has no section {key!r}.")
         rows = [_clean(r) for r in given] if key in repeats else [_clean(given)]
         for row in rows:
             if set(row) - known[key]:
-                raise engine.PriorYearError(f"{year} {key}: unknown entry {sorted(set(row) - known[key])[0]!r}.")
+                raise active.PriorYearError(f"{year} {key}: unknown entry {sorted(set(row) - known[key])[0]!r}.")
         if key in repeats:
             many[key] = [r for r in rows if r]
         else:
             single[key] = rows[0]
     facts, extra = single.get("facts", {}), {}
+    if _is_pre2018(year):
+        b = single.get("b", {})
+        b_result = None
+        if many.get("interest") or many.get("dividends") or b:
+            pairs = {k: [(r.get("payer", ""), r.get("amount", "0")) for r in many.get(k, [])] for k in ("interest", "dividends")}
+            b_result = active.schedule_b(year, pairs["interest"], pairs["dividends"],
+                                         excludable_savings_bond=b.get("excludable_savings_bond", "0"),
+                                         foreign_account=_answer(b, "foreign_account"), foreign_trust=_answer(b, "foreign_trust"))
+        businesses = []
+        for row in many.get("sc", []):
+            other = row.pop("other_expenses", None)
+            participated, at_risk = row.pop("no_participation", None) is None, row.pop("at_risk", None) is not None
+            businesses.append(active.schedule_c(year, row, other_expenses=[("Part V", other)] if other else (),
+                                                materially_participated=participated, all_at_risk=at_risk or None))
+        people = []
+        for row in many.get("se", []):
+            used = row.pop("nonfarm_years_used_before", "0")
+            if not used.isdigit():
+                raise active.PriorYearError("Schedule SE: years the nonfarm optional method was used must be a whole number.")
+            people.append(active.schedule_se(year, optional_method=row.pop("optional_method", False),
+                                             nonfarm_years_used_before=int(used),
+                                             nonfarm_prior_years_400=row.pop("nonfarm_prior_years_400", None) is not None, **row))
+        exemptions = facts.get("exemptions", "1")
+        if not exemptions.isdigit():
+            raise active.PriorYearError("Form 1040 line 6d exemptions must be a whole number.")
+        result = active.form1040(year, status, lines=single.get("1040"), schedule_b_result=b_result,
+                                 schedule_c_results=businesses, schedule_se_results=people, exemptions=int(exemptions),
+                                 boxes=int(facts.get("boxes", "0") or 0), dependent="dependent" in facts,
+                                 earned_income=facts.get("earned_income", "0"),
+                                 spouse_itemizes_or_dual_status="spouse_itemizes" in facts,
+                                 itemized_deductions=facts.get("itemized_deductions"),
+                                 form8615_not_required="form8615_not_required" in facts or None)
+        result["schedules"] = {}
+        return result
     if "itemized_deductions" in facts:
         extra["itemized_deductions"] = facts["itemized_deductions"]
     if "net_capital_gain" in facts or "schedule_d_line_15" in facts:

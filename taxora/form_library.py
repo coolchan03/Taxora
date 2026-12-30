@@ -37,7 +37,7 @@ def required(year=2025, maps=MAPS) -> dict:
     for p in sorted(Path(maps).glob(f"*-{year}.json")):
         d = json.loads(p.read_text(encoding="utf-8"))
         form = p.name[: -len(f"-{year}.json")]
-        out[form] = {"file": f"f{form}--{year}.pdf", "sha256": d["sha256"], "url": d.get("source", "")}
+        out[form] = {"file": d.get("file") or f"f{form}--{year}.pdf", "sha256": d["sha256"], "url": d.get("source", "")}
     return out
 
 

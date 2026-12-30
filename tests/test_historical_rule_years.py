@@ -21,15 +21,17 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual([row["year"] for row in self.records], list(range(2010, 2025)))
         self.assertEqual(audit.check_inventory(self.records), [])
 
-    def test_2010_to_2017_are_missing_with_pinned_sources_only(self):
+    def test_2010_to_2017_are_partial_with_pinned_sources_rules_and_engine(self):
         for year in range(2010, 2018):
             row = self.by_year[year]
-            self.assertEqual(row["status"], "missing", year)
+            self.assertEqual(row["status"], "partial", year)
             self.assertTrue(row["official_pins_ok"], year)
-            self.assertFalse(row["rule_data_ok"], year)
-            self.assertFalse(row["engine_ok"], year)
+            self.assertTrue(row["rule_data_ok"], year)
+            self.assertTrue(row["engine_ok"], year)
+            self.assertTrue(row["verified_scope"], year)
+            self.assertFalse(row["filing_ready"], year)
             self.assertEqual(row["pins"]["pinned_count"], 8 if year == 2017 else 7, year)
-            self.assertIn("Official 2010-2017", row["gaps"][0])
+            self.assertIn("Core Form 1040", row["gaps"][0])
 
     def test_2018_to_2024_are_partial_with_pinned_sources_rules_and_engine(self):
         for year in range(2018, 2025):
@@ -49,8 +51,8 @@ class InventoryTests(unittest.TestCase):
     def test_no_year_is_verified_or_filing_ready(self):
         self.assertFalse(any(row["status"] == "verified" for row in self.records))
         self.assertFalse(any(row["filing_ready"] for row in self.records))
-        self.assertEqual(sum(row["status"] == "partial" for row in self.records), 7)
-        self.assertEqual(sum(row["status"] == "missing" for row in self.records), 8)
+        self.assertEqual(sum(row["status"] == "partial" for row in self.records), 15)
+        self.assertEqual(sum(row["status"] == "missing" for row in self.records), 0)
 
     def test_2020_unemployment_component_is_no_longer_blocked(self):
         row = self.by_year[2020]
@@ -117,7 +119,7 @@ class CommandTests(unittest.TestCase):
         text = out.getvalue()
         self.assertIn("2010", text)
         self.assertIn("2024", text)
-        self.assertIn("0 verified, 7 partial, 8 missing, 0 blocked", text)
+        self.assertIn("0 verified, 15 partial, 0 missing, 0 blocked", text)
         self.assertIn("CHECK OK", text)
 
     def test_json_output_has_inventory(self):
