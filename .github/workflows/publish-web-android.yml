@@ -13,6 +13,10 @@ on:
         description: "Also deploy the web app to GitHub Pages"
         type: boolean
         default: true
+      allow_debug_signed_apk:
+        description: "Publish a debug-signed APK when owner signing secrets are absent. It cannot update an owner-signed install in place."
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,7 +25,7 @@ jobs:
   build:
     uses: ./.github/workflows/web-android.yml
     with:
-      require_owner_signing: true
+      require_owner_signing: ${{ !inputs.allow_debug_signed_apk }}
     secrets: inherit
 
   release:
@@ -35,6 +39,8 @@ jobs:
           name: Taxora-web-android
           path: out
       - name: Refuse debug-signed or missing release APK
+        env:
+          ALLOW_DEBUG_APK: ${{ inputs.allow_debug_signed_apk }}
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -44,8 +50,11 @@ jobs:
             exit 1
           fi
           if compgen -G "out/*DEBUG-SIGNED*" >/dev/null; then
-            echo "::error::The release artifact contains a debug-signed APK. Refusing to publish it as a release asset." >&2
-            exit 1
+            if [ "$ALLOW_DEBUG_APK" != "true" ]; then
+              echo "::error::The release artifact contains a debug-signed APK. Refusing to publish it as a release asset." >&2
+              exit 1
+            fi
+            echo "::warning::Publishing the debug-signed APK by explicit workflow input. It cannot update an owner-signed install in place."
           fi
           case "${apks[0]}" in
             out/Taxora-web-*.apk) ;;
@@ -57,6 +66,7 @@ jobs:
           TAG: ${{ inputs.release_tag }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
+          ALLOW_DEBUG_APK: ${{ inputs.allow_debug_signed_apk }}
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -66,8 +76,11 @@ jobs:
             exit 1
           fi
           if compgen -G "out/*DEBUG-SIGNED*" >/dev/null; then
-            echo "::error::Refusing to attach a debug-signed APK to a release." >&2
-            exit 1
+            if [ "$ALLOW_DEBUG_APK" != "true" ]; then
+              echo "::error::Refusing to attach a debug-signed APK to a release." >&2
+              exit 1
+            fi
+            echo "::warning::Attaching the debug-signed APK by explicit workflow input. It cannot update an owner-signed install in place."
           fi
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             gh release upload "$TAG" "${files[@]}" --clobber --repo "$REPO"

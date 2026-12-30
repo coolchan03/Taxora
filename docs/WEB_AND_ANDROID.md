@@ -4,7 +4,7 @@ Status: built; tested in desktop Chromium and, for the APK, on an Android emulat
 
 ## Changes 2026-12-30
 
-- **Android owner signing fails closed.** `web-android.yml` and `publish-web-android.yml` now refuse an owner-signed release when the repository owner secrets are missing or incomplete. The release build deletes the temporary keystore and checks that exactly one owner-signed APK is produced; publishing refuses a debug-signed APK. `scripts/create_android_keystore.sh` creates the keystore for the owner. The four secrets are still absent here, so no owner-signed APK was built and the APK remains debug-signed; it cannot update an owner-signed install in place.
+- **Android owner signing by default.** `web-android.yml` and `publish-web-android.yml` require the repository owner secrets for a release when the publish workflow is run with its default inputs. The release build deletes the temporary keystore and checks that exactly one owner-signed APK is produced. Publishing a debug-signed APK requires the explicit `allow_debug_signed_apk` workflow input; the workflow logs a warning and the file keeps `DEBUG-SIGNED` in its name. `scripts/create_android_keystore.sh` creates the keystore for the owner. Owner secrets remain absent, so a published debug-signed APK cannot update an owner-signed install in place.
 
 ## Changes 2026-12-29
 
@@ -160,4 +160,4 @@ The owner must:
 3. For a properly signed APK, run `scripts/create_android_keystore.sh` (or use `keytool -genkeypair -v -keystore taxora.jks -alias taxora -keyalg RSA -keysize 4096 -validity 10000`) once and keep the keystore and passwords safe. Add repository secrets `TAXORA_KEYSTORE_BASE64` (`base64 -w0 taxora.jks`), `TAXORA_KEYSTORE_PASSWORD`, `TAXORA_KEY_ALIAS`, `TAXORA_KEY_PASSWORD`.
 4. Actions > Publish web app and Android APK > Run workflow, with the release tag (for example `v1.0.5`).
 
-The release and publish workflows fail closed: without all four owner secrets they do not produce or publish an owner-signed APK. A local debug build is named `...-DEBUG-SIGNED.apk`; its key differs on every build, so it cannot update an owner-signed install in place: installing a newer one means uninstalling, **which deletes the clients on the phone**. Export them first.
+By default the publish workflow requires all four owner secrets and refuses the debug-signed APK. To publish a debug-signed APK when the owner secrets are absent, run it with `allow_debug_signed_apk=true`; the workflow logs a warning and the APK keeps `DEBUG-SIGNED` in its name. That key differs on every build, so it cannot update an owner-signed install in place: installing a newer one means uninstalling, **which deletes the clients on the phone**. Export them first.

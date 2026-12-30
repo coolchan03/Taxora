@@ -100,12 +100,16 @@ class AndroidSigningTests(unittest.TestCase):
 
 
 class ReleaseWorkflowSafetyTests(unittest.TestCase):
-    def test_publish_requires_owner_signing_and_refuses_debug_apk(self):
+    def test_publish_requires_owner_signing_by_default_and_needs_explicit_debug_override(self):
         publish = (ROOT / ".github" / "workflows" / "publish-web-android.yml").read_text(encoding="utf-8")
-        self.assertIn("require_owner_signing: true", publish)
+        self.assertIn("allow_debug_signed_apk:", publish)
+        self.assertIn("default: false", publish)
+        self.assertIn("require_owner_signing: ${{ !inputs.allow_debug_signed_apk }}", publish)
+        self.assertIn("ALLOW_DEBUG_APK: ${{ inputs.allow_debug_signed_apk }}", publish)
         self.assertIn("DEBUG-SIGNED", publish)
         self.assertIn("Refusing to publish", publish)
         self.assertIn("Expected exactly one APK", publish)
+        self.assertIn("explicit workflow input", publish)
 
     def test_web_workflow_fails_closed_when_release_signing_missing(self):
         web = (ROOT / ".github" / "workflows" / "web-android.yml").read_text(encoding="utf-8")
