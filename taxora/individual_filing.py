@@ -7,6 +7,7 @@ one sole proprietorship (Schedules C, SE, 1 and 2 and Forms 4562, 8829 and 8995)
 stock and fund sales (Schedule D and Form 8949), up to three rental properties (Schedule E and Form 8582),
 the child care and education credits (Forms 2441 and 8863 and Schedule 3),
 the saver's credit (Form 8880), one health savings account (Form 8889),
+income up to $500,000 (Forms 8959 and 8960),
 standard deduction with the age and blindness amounts, Schedule 1-A for seniors, tips, overtime and car loan interest,
 or Schedule A, Tax Table and qualified dividend worksheet, withholding and
 estimated payments, refund by direct deposit to one account. Every other fact is confirmed absent or the return is refused.
@@ -22,7 +23,7 @@ from pypdf import PdfReader, PdfWriter
 
 from . import individual_adjustments as personal, individual_business as business, individual_eic as eic, individual_filing_credits as extras
 from . import individual_filing_1a as additional, individual_filing_savings as savings
-from . import individual_rental as rental
+from . import individual_high_income as high, individual_rental as rental
 from . import individual_sales as sales, individual_schedules as schedules
 from .business_attachments import _keys as box_keys
 from .corporate_filing import _stamped_page, mail_problems
@@ -50,13 +51,14 @@ SCHEDULE_B_LIMIT = Decimal("1500")
 # Box widths in points, from the pinned 2025 Form 1040.
 WIDTHS = {"first": 215, "last": 214, "street": 381, "apt": 48, "city": 294, "state": 63, "zip": 70,
           "occupation": 101}
-AGI_LIMIT = Decimal("200000")
+AGI_LIMIT = Decimal("500000")  # the state and local tax limit shrinks above this
 INCOME = ("wages", "medicare_wages", "interest", "dividends", "qualified_dividends")
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "age_blind",
             "retirement", "itemized", "earned_income_credit", "direct_deposit", "business", "capital_gains", "depreciation",
-            "adjustments", "ira_deduction", "rentals", "child_care", "education", "savers_credit", "hsa", *additional.ENTRIES}
+            "adjustments", "ira_deduction", "rentals", "child_care", "education", "savers_credit", "hsa", "high_income",
+            *additional.ENTRIES}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
                 "spouse": (("w17", "first"), ("w18", "last"), ("w19", "ssn"))}
@@ -130,8 +132,6 @@ def _checked(q):
     income, payments = amounts
     if "medicare_wages" not in q["income"]:
         raise _no("medicare_wages (W-2 box 5) is missing.")
-    if income["medicare_wages"] > AGI_LIMIT:
-        raise _no("Medicare wages over $200,000 call for Form 8959, which is not printed.")
     dependents = schedules.check_dependents(q)
     # Below these limits the filer may be owed an earned income credit.
     trade = business.figure(q, income)
@@ -163,7 +163,7 @@ def _checked(q):
     if income["qualified_dividends"] > income["dividends"]:
         raise _no("qualified dividends can't be more than dividends.")
     if total > AGI_LIMIT:
-        raise _no("Income over $200,000 can call for Forms 8959 and 8960, which are not printed.")
+        raise _no("Income over $500,000 is not figured here.", "Prepare the return by hand.")
     return income, payments, dependents, payers, retired, agi, trade, gains, extra, rent
 
 
@@ -184,7 +184,8 @@ def _figured(q):
     itemized = schedules.figure_a(q, agi, deduction)
     if itemized:
         deduction = itemized["17"]
-    withheld = payments["w2_withholding"] + payments["form1099_withholding"]
+    rich = high.figure(q, income, trade, gains, rent, itemized, agi)
+    withheld = payments["w2_withholding"] + payments["form1099_withholding"] + high.withheld(rich)
     entered = {"1z": income["wages"], "2b": income["interest"], "3a": income["qualified_dividends"],
                "3b": income["dividends"], "4b": retired["4b"], "5b": retired["5b"], "6b": retired["6b"],
                "12e": deduction, "13b": seniors["38"] if seniors else 0, "25d": withheld,
@@ -203,6 +204,7 @@ def _figured(q):
     if rent:
         engine.setdefault("schedule1", {})["part1"] = {"5": f"{rent['net']:.2f}"}
     given = dict(filing_status=q["filing_status"], itemized=bool(itemized), child_credits=credits, education=extras.education(q),
+                                schedule2=high.taxes(rich) or None,
                                 eic=eic.inputs(q, income, trade, gains, rent), **engine,
                                 capital={"schedule_d": gains["input"]} if gains else None,
                                 schedule_a_line7=f"{itemized['7']:.2f}" if itemized else None,
@@ -226,15 +228,25 @@ def _figured(q):
     if earned:
         eic.check_claim(q, earned)
     self_employment_tax = Decimal(trade["se"]["lines"]["12"]) if trade else 0
-    if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")) != self_employment_tax:
+    other_taxes = self_employment_tax + sum(Decimal(tax) for tax in high.taxes(rich).values())
+    if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")) != other_taxes:
         raise _no("This return owes, or may owe, additional taxes that need Schedule 2 lines this printer does not produce.")
     money = lambda v: f"{Decimal(v):.2f}"
     lines.update({"1a": money(income["wages"]), "2a": "0.00",
                   **{line: money(retired[line]) for line in ("4a", "5a", "6a") if line in retired},
                   "11b": lines["11a"], "25a": money(payments["w2_withholding"]),
-                  "25b": money(payments["form1099_withholding"]), "25c": "0.00",
+                  "25b": money(payments["form1099_withholding"]), "25c": money(high.withheld(rich)),
                   "35a": lines["34"], "36": "0.00"})
+    if trade and result["trace"]["qbi"]["form"] != "8995":
+        raise _no("With this income the business deduction needs Form 8995-A, which is not printed.")
     attached = business.print_values(q, trade, result["trace"]["qbi"]) if trade else {}
+    if rich:
+        attached.update(high.print_values(q, rich))
+        if high.taxes(rich):
+            name, ssn = schedules.header(q)
+            sheet = attached.setdefault("1040s2", {(1, "w1"): name, (1, "w2"): ssn})
+            sheet.update({(1, line): tax for line, tax in high.taxes(rich).items()})
+            sheet[2, "21"] = money(other_taxes)
     if extra or rent:
         name, ssn = schedules.header(q)
         sheet = attached.setdefault("1040s1", {(1, "w1"): name, (1, "w2"): ssn})

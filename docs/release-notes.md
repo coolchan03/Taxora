@@ -24,6 +24,7 @@
 - **2025 Form 1040 copies to mail** take the child care credit (Form 2441) and the education credits (Form 8863), with Schedule 3.
 - **2025 Form 1040 copies to mail** deduct tips, overtime pay and interest on up to two car loans (Schedule 1-A).
 - **2025 Form 1040 copies to mail** take the saver's credit (Form 8880) and one health savings account (Form 8889).
+- **2025 Form 1040 copies to mail** take income up to $500,000, with the Additional Medicare Tax and net investment income tax (Forms 8959 and 8960).
 - **Windows app:** the Filing copies window can now type a 2025 Form 1040, with the same questions as the web and Android apps.
 - **Typed form for a 2025 Form 1040 copy to mail** in the web and Android apps, instead of writing a JSON file. Blank questions are marked. Form 1120-S is now on the Filing copies list there too.
 - **Fixed: losses on 2025 forms that print their own parentheses**, such as Form 8995 line 16 and Schedule D line 21, no longer show a minus sign inside them on printed copies.

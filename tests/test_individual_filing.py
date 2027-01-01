@@ -95,7 +95,7 @@ def _set(path, value):
     (lambda q: q["confirm"].pop("foreign_accounts"), "foreign_accounts"),
     (_set("income.interest", "1500.01"), "Schedule B"),
     (_set("income.dividends", "2000"), "Schedule B"),
-    (_set("income.wages", "250000"), "200,000"),
+    (_set("income.wages", "500001"), "500,000"),
     (_set("income.self_employment", "1"), "self_employment"),
     (_set("income.qualified_dividends", "10"), "qualified"),
     (_set("income.wages", "-5"), "wages"),
@@ -374,7 +374,7 @@ def test_a_retired_couple_can_mail_the_return():
     (lambda q: q["retirement"].update(social_security="-5"), "social_security"),
     (lambda q: q["retirement"].update(annuity="5"), "takes only"),
     (lambda q: q["retirement"].update(pension={"gross": "5"}), "pension"),
-    (lambda q: q["retirement"]["pension"].update(gross="190000", taxable="190000"), "200,000"),
+    (lambda q: q["retirement"]["pension"].update(gross="490000", taxable="490000"), "500,000"),
 ])
 def test_retirement_income_it_cannot_finish_is_refused(change, why):
     q = retired_couple()
@@ -1373,7 +1373,7 @@ def _business(path, value):
     (_business("other_expenses", [{"name": "A", "amount": "1"}] * 10), "nine"),
     (_business("social_security_wages", "5"), "social_security_wages"),
     (_business("extra", 1), "extra"),
-    (_business("gross_receipts", "250000"), "200,000"),
+    (_business("gross_receipts", "250000"), "high_income"),
     (_business("profession", "x" * 120), "profession"),
 ])
 def test_a_business_it_cannot_finish_is_refused(change, why):
@@ -1991,7 +1991,7 @@ HSA_FACTS = {name: True for name in (
     "no_rollover_or_excess_withdrawn", "no_testing_period_failed_in_2025")}
 
 
-def saver(q=None, wages="25000", spouse=None, distributions="0", **mine):
+def retirement_saver(q=None, wages="25000", spouse=None, distributions="0", **mine):
     """Single, 25,000 of wages, 1,000 to an IRA and 1,500 to a 401(k): 2,000 x .2 = 400."""
     q = q or single()
     q["income"] = {"wages": wages, "medicare_wages": wages}
@@ -2011,13 +2011,13 @@ def health_saver(q=None, **change):
 
 
 def saving_student_family():
-    q = saver(student_family(pupil("taxpayer"), q=minded(earned=("40000", "30000"))), wages="70000")
+    q = retirement_saver(student_family(pupil("taxpayer"), q=minded(earned=("40000", "30000"))), wages="70000")
     return q
 
 
 def test_the_savers_credit_matches_the_hand_figures():
     """Tax on 9,250 is 928; less 400 is 528."""
-    q = saver()
+    q = retirement_saver()
     lines, sheets = f.compute(q), f.figure(q)
     assert [Decimal(lines[n]) for n in ("16", "20", "22")] == [928, 400, 528]
     assert _amounts(sheets["1040s3"], (1, "4"), (1, "8")) == [400, 400]
@@ -2035,7 +2035,7 @@ def test_the_savers_credit_comes_after_care_and_education():
 
 
 def test_distributions_count_against_both_spouses():
-    q = saver(joint(), wages="45000", spouse={"ira": "3000", "deferrals": "0"}, distributions="1000")
+    q = retirement_saver(joint(), wages="45000", spouse={"ira": "3000", "deferrals": "0"}, distributions="1000")
     sheet = f.figure(q)["8880"]
     assert _amounts(sheet, (1, "4"), (1, "w6"), (1, "6"), (1, "w8"), (1, "7")) == [1000, 1000, 1500, 2000, 3500]
 
@@ -2060,11 +2060,11 @@ def test_a_married_owner_of_55_has_the_extra_1000_on_line_7():
 
 
 @pytest.mark.parametrize("make,why", [
-    (lambda: saver(wages="40000"), "No credit"),
-    (lambda: saver(distributions="2500"), "No credit"),
-    (lambda: saver(joint(), wages="45000", spouse={"ira": "0"}), "exactly"),
-    (lambda: {**saver(), "savers_credit": {"taxpayer": {}}}, "exactly"),
-    (lambda: saver(ira="8001"), "8,000"),
+    (lambda: retirement_saver(wages="40000"), "No credit"),
+    (lambda: retirement_saver(distributions="2500"), "No credit"),
+    (lambda: retirement_saver(joint(), wages="45000", spouse={"ira": "0"}), "exactly"),
+    (lambda: {**retirement_saver(), "savers_credit": {"taxpayer": {}}}, "exactly"),
+    (lambda: retirement_saver(ira="8001"), "8,000"),
     (lambda: health_saver(contributions="4301"), "limit"),
     (lambda: health_saver(contributions="0", employer="5301"), "limit"),
     (lambda: health_saver(distributions="901"), "taxable"),
@@ -2080,6 +2080,77 @@ def test_savings_entries_it_cannot_take_are_refused(make, why):
 
 
 def test_an_ira_deduction_is_part_of_the_savers_credit():
-    q = saver(graduate(), wages="36000", ira="0")
+    q = retirement_saver(graduate(), wages="36000", ira="0")
     with pytest.raises(DiagnosticError, match="ira must include"):
         f.figure(q)
+
+
+HIGH_FACTS = {name: True for name in (
+    "no_railroad_pay_form_4137_or_form_8919", "no_annuity_outside_a_retirement_plan", "no_foreign_company_or_special_nii_adjustment")}
+
+
+def high_earner(q=None, wages="230000", withheld="3605", state_tax="0"):
+    """Single: 230,000 of wages, 5,000 of interest and 3,000 of dividends."""
+    q = q or single()
+    q["income"] = {"wages": wages, "medicare_wages": wages, "interest": "5000", "dividends": "3000"}
+    q.update(interest_payers=[{"name": "Bank", "amount": "5000"}], dividend_payers=[{"name": "Fund", "amount": "3000"}], foreign_trust=False)
+    q["high_income"] = {"medicare_tax_withheld": withheld, "state_tax_on_investment_income": state_tax, "facts": dict(HIGH_FACTS)}
+    return q
+
+
+def high_earning_couple():
+    """220,000 of wages and a 50,000 business: Medicare pay of 266,175 is 16,175 over 250,000."""
+    q = high_earner(joint(), "220000", "3190")
+    q["business"] = trade()
+    return q
+
+
+def test_income_over_200000_matches_the_hand_figures():
+    """Tax 40,199 + 32% x (222,250 - 197,300) = 48,183; .9% x 30,000 = 270; 3.8% x 8,000 = 304."""
+    q = high_earner()
+    lines, sheets = f.compute(q), f.figure(q)
+    assert [Decimal(lines[n]) for n in ("15", "16", "23", "24", "25c")] == [222250, 48183, 574, 48757, 270]
+    assert Decimal(lines["25d"]) == Decimal(lines["25a"]) + Decimal(lines["25b"]) + 270
+    assert _amounts(sheets["1040s2"], (1, "11"), (1, "12"), (2, "21")) == [270, 304, 574]
+    assert _amounts(sheets["8959"], *((1, n) for n in ("1", "4", "5", "6", "7", "18", "19", "20", "21", "22", "24"))) \
+        == [230000, 230000, 200000, 30000, 270, 270, 3605, 230000, 3335, 270, 270]
+    assert not {(1, "2"), (1, "8"), (1, "14"), (1, "23")} & set(sheets["8959"])
+    assert _amounts(sheets["8960"], *((1, n) for n in ("1", "2", "8", "11", "12", "13", "14", "15", "16", "17"))) \
+        == [5000, 3000, 8000, 0, 8000, 238000, 200000, 38000, 8000, 304]
+    assert (1, "18a") not in sheets["8960"] and (1, "4a") not in sheets["8960"]
+
+
+def test_a_business_over_the_medicare_threshold():
+    """.9% x 16,175 = 145.58. The business itself is not investment income."""
+    sheets = f.figure(high_earning_couple())
+    assert [Decimal(sheets["8959"][1, n]) for n in ("8", "11", "12", "13", "18", "24")] \
+        == [46175, 30000, 16175, Decimal("145.58"), Decimal("145.58"), 0]
+    form = sheets["8960"]
+    assert _amounts(form, (1, "4a"), (1, "4b"), (1, "4c"), (1, "8"), (1, "16"), (1, "17")) == [50000, -50000, 0, 8000, 8000, 304]
+    two = sheets["1040s2"]
+    assert Decimal(two[2, "21"]) == Decimal(two[1, "4"]) + Decimal("145.58") + 304
+
+
+def test_rent_and_state_tax_change_net_investment_income():
+    q = high_earner(landlord("230000", house()), state_tax="0")
+    with_rent = f.figure(q)["8960"]
+    assert _amounts(with_rent, (1, "4a"), (1, "4c"), (1, "8"), (1, "17")) == [4000, 4000, 12000, 456]
+    q = high_earner(state_tax="600")
+    q["confirm"]["itemizes"] = True
+    q["itemized"] = {**itemizer()["itemized"], "state_income_tax": "20000"}
+    form = f.figure(q)["8960"]
+    assert [Decimal(form[1, n]) for n in ("9b", "9d", "11", "12", "17")] == [600, 600, 600, 7400, Decimal("281.20")]
+
+
+@pytest.mark.parametrize("make,why", [
+    (lambda: {k: v for k, v in high_earner().items() if k != "high_income"}, "high_income"),
+    (lambda: high_earner(wages="60000"), "only"),
+    (lambda: high_earner(withheld="100"), "box 6"),
+    (lambda: high_earner(state_tax="600"), "itemized"),
+    (lambda: {**high_earner(), "high_income": {"facts": {}}}, "exactly"),
+    (lambda: {**high_earner(), "high_income": {**high_earner()["high_income"], "facts": {}}}, "no_railroad_pay"),
+    (lambda: {**high_earner(), "business": trade()}, "8995-A"),
+])
+def test_high_income_it_cannot_print_is_refused(make, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(make())

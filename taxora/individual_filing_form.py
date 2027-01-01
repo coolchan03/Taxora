@@ -135,6 +135,10 @@ _HSA_FACTS = (
     ("no_archer_msa_or_ira_funding_distribution", "No Archer MSA, and no transfer from an IRA to the HSA"),
     ("no_rollover_or_excess_withdrawn", "No rollover between HSAs, and no extra contribution taken back out"),
     ("no_testing_period_failed_in_2025", "No HSA amount from an earlier year became taxable because coverage ended"))
+_HIGH_FACTS = (
+    ("no_railroad_pay_form_4137_or_form_8919", "No railroad retirement pay, unreported tips or uncollected social security tax on wages"),
+    ("no_annuity_outside_a_retirement_plan", "No annuity income from outside a retirement plan"),
+    ("no_foreign_company_or_special_nii_adjustment", "No income from a controlled foreign company, and no special adjustment on Form 8960"))
 _SSN_FACT = ("ssn_valid_for_work", "Each filer who received this pay has an SSN valid for work")
 _TIP_FACTS = (_SSN_FACT,
     ("listed_occupation_and_voluntary_cash_or_charged_tips", "The job is on the IRS list of tipped occupations, and customers gave the tips freely"),
@@ -461,6 +465,13 @@ def screens():
             _money("hsa.medical_expenses", "Medical costs paid with that money", "Not also deducted on Schedule A.", optional=False),
             *(_fact("hsa.facts." + name, label) for name, label in _HSA_FACTS)],
             gate=_ask("gate.hsa", "Was there a health savings account (HSA)?")),
+        _screen("Income over $200,000 (Forms 8959 and 8960)", [
+            _money("high_income.medicare_tax_withheld", "Medicare tax withheld", "Box 6 of every W-2, added up.", optional=False),
+            _money("high_income.state_tax_on_investment_income", "State income tax on interest, dividends, gains and rent",
+                   "The part of the Schedule A amount for that income, or 0.", optional=False),
+            *(_fact("high_income.facts." + name, label) for name, label in _HIGH_FACTS)],
+            gate=_ask("gate.high", "Is total income, or wages plus business profit, over $200,000?",
+                      "On a joint return with Medicare pay of $200,000 or less, only when income is over $250,000.")),
         _screen("Traditional IRA deduction", [*_ira("taxpayer", "Taxpayer"), *_ira("spouse", "Spouse", JOINT),
             _fact("ira_deduction.facts.traditional_ira_paid_by_april_15_2026", "Paid to a traditional IRA by April 15, 2026"),
             _fact("ira_deduction.facts.no_roth_ira_contribution", "No Roth IRA contribution for 2025")],
@@ -525,7 +536,7 @@ GATES = {"gate.schedule_b": ("interest_payers", "dividend_payers", "foreign_trus
          "gate.adjustments": ("adjustments",), "gate.ira": ("ira_deduction",),
          "gate.rentals": ("rentals",), "gate.child_care": ("child_care",), "gate.education": ("education",),
          "gate.tips": ("tips",), "gate.overtime": ("overtime",), "gate.car_loans": ("car_loans",),
-         "gate.savers": ("savers_credit",), "gate.hsa": ("hsa",)}
+         "gate.savers": ("savers_credit",), "gate.hsa": ("hsa",), "gate.high": ("high_income",)}
 
 
 def _no(message, fix="Answer it, then make the draft again."):

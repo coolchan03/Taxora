@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-01: income up to $500,000 on a mailed 2025 Form 1040
+
+- **Additional Medicare Tax (Form 8959)** and **net investment income tax (Form 8960)** print with Schedule 2 lines 11 and 12, and extra Medicare tax withheld goes to Form 1040 line 25c (`taxora/individual_high_income.py`).
+- **Still refused:** income over $500,000, and a business when taxable income calls for Form 8995-A.
+- **Checks:** samples match hand figures, and the printed forms and the phone-size screen were looked at. 114 related test files gave 1,849 passed, 43 skipped, 20 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
 ## 2027-01-01: saver's credit and health savings account on a mailed 2025 Form 1040
 
 - **Saver's credit (Form 8880)** goes to Schedule 3 line 4, limited by the tax left after the child care and education credits (`taxora/individual_filing_savings.py`).

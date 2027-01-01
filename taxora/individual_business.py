@@ -51,7 +51,6 @@ SAME_ADDRESS = "same as the return"  # line E may then be left blank
 OTHER_ROWS = (("w7", "w25"), *((f"w{n}", f"w{n + 1}") for n in range(9, 25, 2)))
 SE_LINES = ("2", "3", "4a", "4c", "6", "8a", "8d", "9", "10", "11", "12", "13")
 QBI_LINES = ("2", "4", "5", "10", "11", "12", "13", "14", "15", "16")
-MEDICARE_LIMIT = Decimal("200000")
 
 
 def _answers(given, names, where):
@@ -217,8 +216,6 @@ def figure(q, income):
         raise _no("business social_security_wages can't be more than medicare_wages.")
     se = schedule_se(line_1a="0", line_1b="0", line_2=c["line31"], line_5a="0", line_8a=f"{wages:.2f}", line_8b="0",
                      line_8c="0", optional_method=False)
-    if income["medicare_wages"] + Decimal(se["lines"]["6"]) > MEDICARE_LIMIT:
-        raise _no("Wages and business earnings over $200,000 call for Form 8959, which is not printed.")
     half = Decimal(se["lines"]["13"])
     sep, health = _adjustments(given, profit, half)
     return {"c": c, "se": se, "sep": sep, "health": health, "adjustments": half + sep + health, "office": office, "equipment": gear, "profit": profit, "half": half}
