@@ -9,7 +9,7 @@ Refused rather than guessed: railroad pay, Forms 4137 and 8919, annuities, forei
 """
 from decimal import Decimal
 
-from .form8959 import form8959
+from .form8959 import THRESHOLD as MEDICARE, form8959
 from .individual_schedules import _no, _whole_amount, header
 from .niit_8960 import THRESHOLD, form8960
 
@@ -22,7 +22,7 @@ ENTRY = {"medicare_tax_withheld", "state_tax_on_investment_income", "facts"}
 def figure(q, income, trade, gains, rent, itemized, agi):
     """{"8959": lines or None, "8960": lines or None}, or None for a return that needs neither form."""
     earnings = max(Decimal(trade["se"]["lines"]["6"]), Decimal(0)) if trade and not trade["se"]["stop"] else Decimal(0)
-    medicare = income["medicare_wages"] + earnings > ONE_EMPLOYER
+    medicare = income["medicare_wages"] + earnings > min(ONE_EMPLOYER, Decimal(MEDICARE[q["filing_status"]]) / 100)
     investment = agi > THRESHOLD[q["filing_status"]]
     if not (medicare or investment):
         if "high_income" in q:

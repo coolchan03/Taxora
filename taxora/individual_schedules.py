@@ -98,7 +98,7 @@ def _whole_amount(value, name):
     return Decimal(str(value))
 
 
-def retirement_lines(q, income, profit=Decimal(0), adjustments=Decimal(0)):
+def retirement_lines(q, income, profit=Decimal(0), adjustments=Decimal(0), tax_exempt=Decimal(0)):
     """Form 1040 lines 4a to 6b as Decimals. A fully taxable distribution has no line 4a or 5a.
 
     taxable_amounts_confirmed: each taxable amount is right as entered, so Form 8606 and the simplified
@@ -129,7 +129,7 @@ def retirement_lines(q, income, profit=Decimal(0), adjustments=Decimal(0)):
         out[line + "b"] = taxable
     out["6a"] = _whole_amount(given.get("social_security", "0"), "social_security")
     other = profit + income["wages"] + income["interest"] + income["dividends"] + out["4b"] + out["5b"]
-    out["6b"] = Decimal(taxable_benefits(f"{out['6a']:.2f}", q["filing_status"], f"{other:.2f}",
+    out["6b"] = Decimal(taxable_benefits(f"{out['6a']:.2f}", "mfs_apart" if q["filing_status"] == "mfs" else q["filing_status"], f"{other:.2f}", adjustments=f"{tax_exempt:.2f}",
                                         schedule1_adjustments=f"{adjustments:.2f}"))
     return out
 
@@ -174,8 +174,9 @@ def figure_a(q, agi, standard):
         raise _no("Give only one of state_income_tax and sales_tax.")
     if have["mortgage_interest_1098"] and not have["mortgage_average_balance"]:
         raise _no("mortgage_average_balance is needed with mortgage interest.")
-    if have["mortgage_average_balance"] > MORTGAGE_LIMIT:
-        raise _no("Mortgage debt over $750,000 can limit the interest, which is not figured here.")
+    most = MORTGAGE_LIMIT / (2 if q["filing_status"] == "mfs" else 1)
+    if have["mortgage_average_balance"] > most:
+        raise _no(f"Mortgage debt over ${most:,.0f} can limit the interest, which is not figured here.")
     if have["cash_gifts"] > agi * Decimal("0.60"):
         raise _no("Cash gifts over 60% of income leave a carryover, which is not figured here.")
     out = {"1": have["medical"], "2": agi, "3": (agi * Decimal("0.075")).quantize(Decimal(1), ROUND_HALF_UP)}

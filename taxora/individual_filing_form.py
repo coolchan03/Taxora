@@ -135,6 +135,14 @@ _HSA_FACTS = (
     ("no_archer_msa_or_ira_funding_distribution", "No Archer MSA, and no transfer from an IRA to the HSA"),
     ("no_rollover_or_excess_withdrawn", "No rollover between HSAs, and no extra contribution taken back out"),
     ("no_testing_period_failed_in_2025", "No HSA amount from an earlier year became taxable because coverage ended"))
+_OTHER_INCOME = (("unemployment", "Unemployment pay", "Box 1 of Form 1099-G."),
+                 ("taxable_state_refund", "Taxable state income tax refund", "Only the part the worksheet makes taxable."),
+                 ("gambling_winnings", "Gambling winnings", "Before any losses."), ("prizes", "Prizes and awards", ""),
+                 ("jury_duty_pay", "Jury duty pay", ""), ("alaska_dividends", "Alaska Permanent Fund dividends", ""))
+_OTHER_FACTS = (
+    ("taxable_state_refund_figured_with_the_worksheet", "Any state refund was figured with the worksheet in the Form 1040 instructions"),
+    ("no_unemployment_repaid", "No 2025 unemployment pay was paid back"),
+    ("jury_pay_kept", "No jury pay was handed over to an employer"))
 _HIGH_FACTS = (
     ("no_railroad_pay_form_4137_or_form_8919", "No railroad retirement pay, unreported tips or uncollected social security tax on wages"),
     ("no_annuity_outside_a_retirement_plan", "No annuity income from outside a retirement plan"),
@@ -162,10 +170,8 @@ _CONFIRM = (("claimed_as_dependent", "Can someone claim a filer as a dependent?"
             ("other_adjustments_or_credits", "Are there adjustments or credits this form didn't ask about?"),
             ("marketplace_insurance", "Was there health insurance from the Marketplace (Form 1095-A)?"),
             ("household_employment", "Did a filer pay a household employee?"),
-            ("tax_exempt_interest", "Is there tax-exempt interest?"),
             ("dependent_care_or_employer_hsa", "Are there dependent care benefits, or HSA contributions not entered above?"),
             ("deceased", "Did a filer die?"),
-            ("identity_protection_pin", "Does a filer have an IRS identity protection PIN?"),
             ("nonresident_or_dual_status_alien", "Was a filer a nonresident or dual-status alien?"),
             ("main_home_outside_us", "Was the main home outside the United States for half of 2025 or more?"))
 _BOXES = (("A", "A: short-term, 1099-B, cost reported"), ("B", "B: short-term, 1099-B, cost not reported"),
@@ -197,11 +203,28 @@ def screens():
     return [
         _screen("Filers and address", [
             _f("filing_status", "Filing status", "choice",
-               choices=(("single", "Single"), ("mfj", "Married filing jointly"), ("hoh", "Head of household"))),
+               choices=(("single", "Single"), ("mfj", "Married filing jointly"), ("hoh", "Head of household"),
+                        ("mfs", "Married filing separately"), ("qss", "Qualifying surviving spouse"))),
             *_person("taxpayer", "Taxpayer"), *_person("spouse", "Spouse", JOINT),
             _f("address.street", "Street address"), _f("address.apt", "Apartment number", optional=True),
             _f("address.city", "City"), _f("address.state", "State", help="Two letters."), _f("address.zip", "ZIP code"),
             _ask("digital_assets", "Did a filer receive, sell or exchange digital assets in 2025?")]),
+        _screen("Married filing separately", [
+            _f("separate.first", "Spouse's first name"), _f("separate.last", "Spouse's last name"), _f("separate.ssn", "Spouse's SSN"),
+            _ask("separate.spouse_itemizes", "Does the spouse itemize deductions?", "If so, this filer must itemize too."),
+            _ask("separate.lived_apart_all_year", "Did the spouses live apart all of 2025?"),
+            _ask("separate.lived_apart_last_six_months", "Did they live apart for the last 6 months of 2025?"),
+            _fact("separate.facts.no_community_property_state_in_2025",
+                  "Neither spouse lived in AZ, CA, ID, LA, NV, NM, TX, WA or WI in 2025 (community property states)"),
+            _fact("separate.facts.spouse_has_an_ssn", "The spouse has an SSN")], when=(("filing_status", "mfs"),)),
+        _screen("Surviving spouse", [
+            _fact("surviving_spouse.spouse_died_in_2023_or_2024", "The spouse died in 2023 or 2024"),
+            _fact("surviving_spouse.not_remarried_by_december_31_2025", "The filer had not remarried by December 31, 2025"),
+            _fact("surviving_spouse.could_have_filed_jointly_in_the_year_of_death", "They could have filed a joint return for the year of death"),
+            _fact("surviving_spouse.child_or_stepchild_not_foster_lived_with_the_filer_all_year",
+                  "The filer's child or stepchild, not a foster child, lived with them all of 2025"),
+            _fact("surviving_spouse.paid_over_half_of_home_costs", "The filer paid over half the cost of keeping up the home")],
+            when=(("filing_status", "qss"),)),
         _screen("Wages, interest and payments", [
             _money("income.wages", "Wages (W-2 box 1)"),
             _money("income.medicare_wages", "Medicare wages (W-2 box 5)", "Enter 0 without a W-2.", optional=False),
@@ -215,6 +238,18 @@ def screens():
                           "Needed when interest or ordinary dividends are over $1,500."),
                 tables=[_table("interest_payers", "Interest", "Add an interest payer", 14, _PAYER, optional=True),
                         _table("dividend_payers", "Dividends", "Add a dividend payer", 15, _PAYER, optional=True)]),
+        _screen("Other income (Schedule 1)", [
+            *(_money("other_income." + name, label, note) for name, label, note in _OTHER_INCOME),
+            *(_fact("other_income.facts." + name, label) for name, label in _OTHER_FACTS)],
+            gate=_ask("gate.other_income", "Was there unemployment pay, a state tax refund, winnings or a prize?")),
+        _screen("Tax-exempt interest", [
+            _money("tax_exempt.interest", "Tax-exempt interest", "Box 8 of Form 1099-INT and box 12 of Form 1099-DIV.", optional=False),
+            _fact("tax_exempt.facts.none_from_private_activity_bonds", "None came from private activity bonds")],
+            gate=_ask("confirm.tax_exempt_interest", "Is there tax-exempt interest?")),
+        _screen("IRS identity PIN", [
+            _f("identity_pins.taxpayer", "Taxpayer's PIN", optional=True, help="The six digits in IRS notice CP01A or the IRS online account."),
+            _f("identity_pins.spouse", "Spouse's PIN", optional=True, when=JOINT)],
+            gate=_ask("confirm.identity_protection_pin", "Does a filer have an IRS identity protection PIN?")),
         _screen("Dependents", gate=_ask("confirm.has_dependents", "Are there dependents?"), tables=[
             _table("dependents", "Dependent", "Add a dependent", 4, [
                 _f("first", "First name"), _f("last", "Last name"), _f("ssn", "SSN"),
@@ -471,7 +506,8 @@ def screens():
                    "The part of the Schedule A amount for that income, or 0.", optional=False),
             *(_fact("high_income.facts." + name, label) for name, label in _HIGH_FACTS)],
             gate=_ask("gate.high", "Is total income, or wages plus business profit, over $200,000?",
-                      "On a joint return with Medicare pay of $200,000 or less, only when income is over $250,000.")),
+                      "Over $125,000 when married filing separately. On a joint return or for a surviving spouse with Medicare pay of $200,000 "
+                      "or less, only when income is over $250,000.")),
         _screen("Traditional IRA deduction", [*_ira("taxpayer", "Taxpayer"), *_ira("spouse", "Spouse", JOINT),
             _fact("ira_deduction.facts.traditional_ira_paid_by_april_15_2026", "Paid to a traditional IRA by April 15, 2026"),
             _fact("ira_deduction.facts.no_roth_ira_contribution", "No Roth IRA contribution for 2025")],
@@ -536,7 +572,8 @@ GATES = {"gate.schedule_b": ("interest_payers", "dividend_payers", "foreign_trus
          "gate.adjustments": ("adjustments",), "gate.ira": ("ira_deduction",),
          "gate.rentals": ("rentals",), "gate.child_care": ("child_care",), "gate.education": ("education",),
          "gate.tips": ("tips",), "gate.overtime": ("overtime",), "gate.car_loans": ("car_loans",),
-         "gate.savers": ("savers_credit",), "gate.hsa": ("hsa",), "gate.high": ("high_income",)}
+         "gate.savers": ("savers_credit",), "gate.hsa": ("hsa",), "gate.high": ("high_income",),
+         "gate.other_income": ("other_income",)}
 
 
 def _no(message, fix="Answer it, then make the draft again."):

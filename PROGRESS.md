@@ -1,5 +1,12 @@
 # Taxora progress
 
+## 2027-01-01: more filing statuses and income on a mailed 2025 Form 1040
+
+- **Married filing separately and surviving spouse** (`taxora/individual_status.py`). A separate return is refused in community property states and for entries whose rules were not checked for it.
+- **Unemployment pay, state refunds, winnings, prizes, jury pay and Alaska dividends** go on Schedule 1, with tax-exempt interest on line 2a and IRS identity PINs on page 2 (`taxora/individual_other_income.py`).
+- **Fix:** a return with too much income for the child tax credit stopped with an error. It now leaves out Schedule 8812. This only affected unreleased work on income over $200,000.
+- **Checks:** samples match hand figures, and the printed pages and phone-size screens were looked at. 101 related test files gave 1,658 passed, 41 skipped, 20 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
 ## 2027-01-01: income up to $500,000 on a mailed 2025 Form 1040
 
 - **Additional Medicare Tax (Form 8959)** and **net investment income tax (Form 8960)** print with Schedule 2 lines 11 and 12, and extra Medicare tax withheld goes to Form 1040 line 25c (`taxora/individual_high_income.py`).

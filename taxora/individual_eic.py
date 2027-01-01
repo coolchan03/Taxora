@@ -68,7 +68,7 @@ def _children(q, months):
     return out
 
 
-def inputs(q, income, trade=None, gains=None, rent=None):
+def inputs(q, income, trade=None, gains=None, rent=None, tax_exempt=Decimal(0)):
     """The `eic` argument of `form1040_from_data`, or None without an earned_income_credit entry."""
     if "earned_income_credit" not in q:
         return None
@@ -101,7 +101,7 @@ def inputs(q, income, trade=None, gains=None, rent=None):
                     "main_home_in_us_over_half_2025": True,
                     "could_be_qualifying_child_of_another": given["could_be_qualifying_child_of_another"],
                     "can_be_claimed_as_dependent": False} for who in born}
-    invested = income["interest"] + income["dividends"] + sum(
+    invested = income["interest"] + tax_exempt + income["dividends"] + sum(
         max(v, Decimal(0)) for v in (gains["line7"] if gains else Decimal(0), rent["net"] if rent else Decimal(0)))
     return {"filer": people["taxpayer"], "spouse": people.get("spouse"), "children": children,
             "earned_income": f"{income['wages'] + (trade['profit'] - trade['half'] if trade else 0):.2f}",

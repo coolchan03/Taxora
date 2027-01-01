@@ -2154,3 +2154,192 @@ def test_rent_and_state_tax_change_net_investment_income():
 def test_high_income_it_cannot_print_is_refused(make, why):
     with pytest.raises(DiagnosticError, match=why):
         f.figure(make())
+
+
+OTHER_FACTS = {name: True for name in ("taxable_state_refund_figured_with_the_worksheet", "no_unemployment_repaid", "jury_pay_kept")}
+
+
+def laid_off():
+    """Single, 40,000 of wages and 6,550 of other income, with tax-exempt interest and an IRS PIN."""
+    q = _wages(single(), "40000")
+    q["other_income"] = {"unemployment": "6000", "taxable_state_refund": "300", "jury_duty_pay": "50", "prizes": "200",
+                         "facts": dict(OTHER_FACTS)}
+    q["tax_exempt"] = {"interest": "500", "facts": {"none_from_private_activity_bonds": True}}
+    q["identity_pins"] = {"taxpayer": "012345"}
+    q["confirm"].update(tax_exempt_interest=True, identity_protection_pin=True)
+    return q
+
+
+def test_other_income_matches_the_hand_figures():
+    """46,550 - 15,750 = 30,800; 1,192.50 + 12% x (30,825 - 11,925) = 3,460.50 -> 3,461."""
+    q = laid_off()
+    lines, sheets = f.compute(q), f.figure(q)
+    assert [Decimal(lines[n]) for n in ("2a", "8", "11a", "16")] == [500, 6550, 46550, 3461]
+    sheet = sheets["1040s1"]
+    assert _amounts(sheet, *((1, n) for n in ("1", "7", "8h", "8i", "9", "10"))) == [300, 6000, 50, 200, 250, 6550]
+    assert sheets["1040"][2, "w9"] == "012345" and (2, "w11") not in sheets["1040"]
+
+
+def test_tax_exempt_interest_makes_more_social_security_taxable():
+    """15,000 + 53,000 = 68,000; 6,000 + 85% x 24,000 = 26,400, held to 85% of 30,000."""
+    q = retired_couple()
+    q["tax_exempt"] = {"interest": "2000", "facts": {"none_from_private_activity_bonds": True}}
+    q["confirm"]["tax_exempt_interest"] = True
+    assert Decimal(f.compute(q)["6b"]) == 25500
+
+
+def test_tax_exempt_interest_counts_against_the_earned_income_credit():
+    q = worker_eic()
+    q["tax_exempt"] = {"interest": "12000", "facts": {"none_from_private_activity_bonds": True}}
+    q["confirm"]["tax_exempt_interest"] = True
+    with pytest.raises(DiagnosticError, match="No earned income credit"):
+        f.compute(q)
+
+
+def test_other_income_sits_beside_a_rental():
+    q = laid_off()
+    q["rentals"] = landlord()["rentals"]
+    sheet = f.figure(q)["1040s1"]
+    assert _amounts(sheet, (1, "5"), (1, "7"), (1, "10")) == [4000, 6000, 10550]
+
+
+@pytest.mark.parametrize("change,why", [
+    (lambda q: q["other_income"].update(lottery="5"), "takes only"),
+    (lambda q: q.update(other_income={"facts": dict(OTHER_FACTS)}), "takes only|at least one"),
+    (lambda q: q["other_income"]["facts"].update(jury_pay_kept=False), "jury_pay_kept"),
+    (lambda q: q["tax_exempt"].update(facts={}), "private_activity"),
+    (lambda q: q["tax_exempt"].update(interest="0"), "more than zero"),
+    (lambda q: q["confirm"].update(tax_exempt_interest=False), "tax_exempt_interest"),
+    (lambda q: q.pop("tax_exempt"), "tax_exempt_interest"),
+    (lambda q: q["identity_pins"].update(taxpayer="12345"), "six digits"),
+    (lambda q: q["identity_pins"].update(spouse="123456"), "identity_pins"),
+    (lambda q: q["confirm"].update(identity_protection_pin=False), "identity_protection_pin"),
+])
+def test_other_income_it_cannot_take_is_refused(change, why):
+    q = laid_off()
+    change(q)
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(q)
+
+
+SEPARATE_FACTS = {name: True for name in ("no_community_property_state_in_2025", "spouse_has_an_ssn")}
+SURVIVOR_FACTS = {name: True for name in (
+    "spouse_died_in_2023_or_2024", "not_remarried_by_december_31_2025", "could_have_filed_jointly_in_the_year_of_death",
+    "child_or_stepchild_not_foster_lived_with_the_filer_all_year", "paid_over_half_of_home_costs")}
+
+
+def separated(wages="60000", **change):
+    """Married filing separately in Ohio, 60,000 of wages: 1,192.50 + 12% x (44,275 - 11,925) = 5,074.50 -> 5,075."""
+    q = _wages(single(), wages)
+    q["address"].update(city="Columbus", state="OH", zip="43004")
+    q["filing_status"] = "mfs"
+    q["separate"] = {"first": "Pat", "last": "Sample", "ssn": "000-00-0002", "spouse_itemizes": False,
+                     "lived_apart_all_year": False, "lived_apart_last_six_months": False, "facts": dict(SEPARATE_FACTS), **change}
+    return q
+
+
+def survivor():
+    """Surviving spouse, 100,000 of wages and a child of 8: taxed like a joint return, 7,746 less 2,200."""
+    q = family()
+    del q["spouse"], q["dependents"][1]
+    q["filing_status"] = "qss"
+    q["surviving_spouse"] = dict(SURVIVOR_FACTS)
+    return q
+
+
+def test_a_separate_return_matches_the_hand_figures():
+    q = separated()
+    lines, page = f.compute(q), f.figure(q)["1040"]
+    assert [Decimal(lines[n]) for n in ("12e", "15", "16")] == [15750, 44250, 5075]
+    assert page[1, "cb12"] == "X" and (1, "cb8") not in page and (1, "cb41") not in page
+    assert page[1, "w28"] == "Pat Sample" and page[1, "w19"] == "000000002" and (1, "w17") not in page
+
+
+def test_a_separate_filer_deducts_half_the_capital_loss():
+    q = separated()
+    q["capital_gains"] = {"sales": [sale("D", "1000", "9000", "01/05/2020")], "capital_gain_distributions": "0",
+                          "carryover": {"short_term": "0", "long_term": "0"}, "facts": dict(SALE_FACTS)}
+    assert Decimal(f.compute(q)["7a"]) == -1500
+
+
+def test_a_separate_filer_itemizes_with_the_spouse():
+    """A 6,000 deduction is less than 15,750, but the spouse itemizes."""
+    q = separated(spouse_itemizes=True)
+    with pytest.raises(DiagnosticError, match="itemize"):
+        f.compute(q)
+    q["confirm"]["itemizes"] = True
+    q["itemized"] = {"state_income_tax": "6000", "facts": itemizer()["itemized"]["facts"]}
+    lines = f.compute(q)
+    assert Decimal(lines["12e"]) == 6000
+    assert f.figure(q)["1040"][2, "cb3"] == "X"
+    q["itemized"]["state_income_tax"] = "30000"
+    assert Decimal(f.compute(q)["12e"]) == 20000
+
+
+def test_social_security_on_a_separate_return():
+    benefits = {"social_security": "10000", "facts": dict(RETIREMENT_FACTS)}
+    q = separated()
+    q["retirement"] = benefits
+    with pytest.raises(DiagnosticError, match="lived_apart_all_year"):
+        f.compute(q)
+    q = separated(lived_apart_all_year=True, lived_apart_last_six_months=True)
+    q["retirement"] = benefits
+    assert Decimal(f.compute(q)["6b"]) == 8500 and f.figure(q)["1040"][1, "cb41"] == "X"
+
+
+def test_a_surviving_spouse_uses_the_joint_amounts():
+    q = survivor()
+    lines, page = f.compute(q), f.figure(q)["1040"]
+    assert [Decimal(lines[n]) for n in ("12e", "16", "19")] == [31500, 7746, 2200]
+    assert page[1, "cb11"] == "X" and (1, "w17") not in page
+
+
+def _survivor_without_child(q):
+    q["dependents"][0].update(qualifying_child=False)
+
+
+@pytest.mark.parametrize("make,change,why", [
+    (separated, lambda q: q.pop("separate"), "separate"),
+    (separated, lambda q: q["separate"]["facts"].update(no_community_property_state_in_2025=False), "community"),
+    (separated, lambda q: q["address"].update(state="TX"), "community"),
+    (separated, lambda q: q["separate"].update(lived_apart_all_year=True), "last_six_months"),
+    (separated, lambda q: q["separate"].update(ssn="1"), "SSN|ssn"),
+    (separated, lambda q: q.update(rentals=landlord()["rentals"]), "separate return"),
+    (separated, lambda q: student_family(pupil("taxpayer"), q=q), "separate return"),
+    (separated, lambda q: q.update(adjustments={"student_loan_interest": "100", "facts": dict(ADJUSTMENT_FACTS)}), "[Mm]arried filing separately"),
+    (survivor, lambda q: q.pop("surviving_spouse"), "surviving_spouse"),
+    (survivor, lambda q: q["surviving_spouse"].update(paid_over_half_of_home_costs=False), "paid_over_half"),
+    (survivor, _survivor_without_child, "child"),
+    (single, lambda q: q.update(surviving_spouse=dict(SURVIVOR_FACTS)), "surviving_spouse"),
+    (single, lambda q: q.update(separate=separated()["separate"]), "separate"),
+])
+def test_statuses_it_cannot_support_are_refused(make, change, why):
+    q = make()
+    change(q)
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(q)
+
+
+def test_a_separate_parent_living_apart_may_be_owed_the_earned_income_credit():
+    q = separated("30000", lived_apart_last_six_months=True)
+    q.update(dependents=[child("Ann", "2017-05-01")], claims=dict(CLAIMS))
+    q["confirm"]["has_dependents"] = True
+    with pytest.raises(DiagnosticError, match="earned income credit"):
+        f.compute(q)
+    q["separate"]["lived_apart_last_six_months"] = False
+    assert Decimal(f.compute(q)["19"]) > 0
+
+
+def test_separate_filers_owe_additional_medicare_tax_over_125000():
+    """.9% x (150,000 - 125,000) = 225, with nothing extra withheld."""
+    q = separated("150000")
+    with pytest.raises(DiagnosticError, match="high_income"):
+        f.compute(q)
+    q["high_income"] = {"medicare_tax_withheld": "2175", "state_tax_on_investment_income": "0", "facts": dict(HIGH_FACTS)}
+    assert Decimal(f.figure(q)["8959"][1, "18"]) == 225
+
+
+def test_income_that_leaves_no_child_credit_prints_no_schedule_8812():
+    """5% x 68,000 = 3,400, more than the 2,200 credit."""
+    sheets = f.figure(high_earner(survivor(), "260000", "4310"))
+    assert "1040s8" not in sheets and sheets["1040"][1, "w31"] == "Ann"

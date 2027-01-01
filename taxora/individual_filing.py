@@ -8,6 +8,7 @@ stock and fund sales (Schedule D and Form 8949), up to three rental properties (
 the child care and education credits (Forms 2441 and 8863 and Schedule 3),
 the saver's credit (Form 8880), one health savings account (Form 8889),
 income up to $500,000 (Forms 8959 and 8960),
+unemployment pay and other Schedule 1 income, tax-exempt interest,
 standard deduction with the age and blindness amounts, Schedule 1-A for seniors, tips, overtime and car loan interest,
 or Schedule A, Tax Table and qualified dividend worksheet, withholding and
 estimated payments, refund by direct deposit to one account. Every other fact is confirmed absent or the return is refused.
@@ -23,8 +24,8 @@ from pypdf import PdfReader, PdfWriter
 
 from . import individual_adjustments as personal, individual_business as business, individual_eic as eic, individual_filing_credits as extras
 from . import individual_filing_1a as additional, individual_filing_savings as savings
-from . import individual_high_income as high, individual_rental as rental
-from . import individual_sales as sales, individual_schedules as schedules
+from . import individual_high_income as high, individual_other_income as misc, individual_rental as rental
+from . import individual_sales as sales, individual_schedules as schedules, individual_status as statuses
 from .business_attachments import _keys as box_keys
 from .corporate_filing import _stamped_page, mail_problems
 from .diagnostics import refuse
@@ -36,8 +37,8 @@ from .form1040_pdf import _convert, default_template_dir
 from .print_set import build_return_set
 from .text_fit import ssn_problems, too_wide
 
-STANDARD_DEDUCTION = {"single": "15750", "mfj": "31500", "hoh": "23625"}
-STATUS_BOX = {"single": "cb8", "mfj": "cb10", "hoh": "cb9"}
+STANDARD_DEDUCTION = {"single": "15750", "mfj": "31500", "hoh": "23625", "mfs": "15750", "qss": "31500"}
+STATUS_BOX = {"single": "cb8", "mfj": "cb10", "hoh": "cb9", "mfs": "cb12", "qss": "cb11"}
 # Each must be answered False; True means the return needs something this printer does not do.
 # The ones in ANSWERED_BY may be True when the named entry gives the facts.
 CONFIRM_NOT = ("age_65_or_blind", "claimed_as_dependent", "has_dependents", "itemizes", "foreign_accounts",
@@ -46,7 +47,8 @@ CONFIRM_NOT = ("age_65_or_blind", "claimed_as_dependent", "has_dependents", "ite
                "tax_exempt_interest", "dependent_care_or_employer_hsa", "deceased", "identity_protection_pin",
                "nonresident_or_dual_status_alien", "main_home_outside_us")
 ANSWERED_BY = {"has_dependents": ("dependents",), "age_65_or_blind": ("age_blind",), "itemizes": ("itemized",),
-               "claims_earned_income_credit": ("earned_income_credit",), "tips_overtime_or_car_loan_deduction": additional.ENTRIES}
+               "claims_earned_income_credit": ("earned_income_credit",), "tips_overtime_or_car_loan_deduction": additional.ENTRIES,
+               "tax_exempt_interest": ("tax_exempt",), "identity_protection_pin": ("identity_pins",)}
 SCHEDULE_B_LIMIT = Decimal("1500")
 # Box widths in points, from the pinned 2025 Form 1040.
 WIDTHS = {"first": 215, "last": 214, "street": 381, "apt": 48, "city": 294, "state": 63, "zip": 70,
@@ -57,7 +59,7 @@ PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "age_blind",
             "retirement", "itemized", "earned_income_credit", "direct_deposit", "business", "capital_gains", "depreciation",
-            "adjustments", "ira_deduction", "rentals", "child_care", "education", "savers_credit", "hsa", "high_income",
+            "adjustments", "ira_deduction", "rentals", "child_care", "education", "savers_credit", "hsa", "high_income", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
             *additional.ENTRIES}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
@@ -87,9 +89,11 @@ def _checked(q):
         raise _no("The return is missing: " + ", ".join(missing) + ".")
     status = q["filing_status"]
     if not isinstance(status, str) or status not in STANDARD_DEDUCTION:
-        raise _no("filing_status must be single, mfj or hoh.")
+        raise _no("filing_status must be single, mfj, mfs, hoh or qss.")
     if (status == "mfj") != ("spouse" in q):
         raise _no("Give spouse exactly when the return is joint.")
+    if type(q["address"]) is dict and type(q["taxpayer"]) is dict:
+        statuses.check(q, OPTIONAL)
     confirm = q["confirm"]
     unanswered = [name for name in CONFIRM_NOT if type(confirm) is not dict or confirm.get(name) is not False
                   and not (confirm.get(name) is True and any(q.get(entry) for entry in ANSWERED_BY.get(name, ())))]
@@ -140,12 +144,14 @@ def _checked(q):
     gain = gains["line7"] if gains else Decimal(0)
     plain = schedules.retirement_lines(q, income)
     other = profit + gain + income["wages"] + income["interest"] + income["dividends"] + plain["4b"] + plain["5b"]
+    unusual, tax_exempt = misc.figure(q), misc.tax_exempt(q)
+    other += sum(unusual.values())
     rent = rental.figure(q, other - sum(personal.plain(q).values(), trade["adjustments"] - trade["half"] if trade else Decimal(0)))
     net_rent = rent["net"] if rent else Decimal(0)
     other += net_rent
     extra = personal.figure(q, income, other, trade)
     adjustments += sum(extra.values())
-    retired = schedules.retirement_lines(q, income, profit + gain + net_rent, adjustments)
+    retired = schedules.retirement_lines(q, income, profit + gain + net_rent + sum(unusual.values()), adjustments, tax_exempt)
     total = other + retired["6b"]
     interest = personal.student_loan(q, total, adjustments)
     if interest:
@@ -156,7 +162,7 @@ def _checked(q):
         raise _no("The business or rental loss is more than the other income, which may leave a net operating loss.",
                   "Prepare the net operating loss by hand.")
     if agi < EIC_LIMIT[status == "mfj"][min(len(dependents), 3)] \
-            and "earned_income_credit" not in q and not schedules.credit_impossible(q, income, dependents):
+            and "earned_income_credit" not in q and statuses.may_claim_eic(q) and not schedules.credit_impossible(q, income, dependents):
         raise _no("Income this low may qualify for the earned income credit.",
                   "Add the earned_income_credit entry, which also settles that no credit is due.")
     payers = schedules.check_payers(q, income, SCHEDULE_B_LIMIT)
@@ -164,7 +170,7 @@ def _checked(q):
         raise _no("qualified dividends can't be more than dividends.")
     if total > AGI_LIMIT:
         raise _no("Income over $500,000 is not figured here.", "Prepare the return by hand.")
-    return income, payments, dependents, payers, retired, agi, trade, gains, extra, rent
+    return income, payments, dependents, payers, retired, agi, trade, gains, extra, rent, unusual, tax_exempt
 
 
 def compute(q):
@@ -175,13 +181,13 @@ def compute(q):
 def _figured(q):
     """(Form 1040 lines, Schedule 8812 result or None, Schedule B payers, Schedule 1-A result or None,
     Schedule A lines or None, earned income credit or None, business and sales schedules)."""
-    income, payments, dependents, payers, retired, agi, trade, gains, extra, rent = _checked(q)
+    income, payments, dependents, payers, retired, agi, trade, gains, extra, rent, unusual, tax_exempt = _checked(q)
     filers = schedules.check_age_blind(q)
     seniors = schedules.figure_1a(q, filers, agi, additional.inputs(q, income["wages"]))
     if seniors:
         additional.check_result(q, seniors)
     deduction = Decimal(STANDARD_DEDUCTION[q["filing_status"]]) + schedules.extra_standard_deduction(q, filers)
-    itemized = schedules.figure_a(q, agi, deduction)
+    itemized = schedules.figure_a(q, agi, Decimal(-1) if statuses.spouse_itemizes(q) else deduction)
     if itemized:
         deduction = itemized["17"]
     rich = high.figure(q, income, trade, gains, rent, itemized, agi)
@@ -201,11 +207,12 @@ def _figured(q):
     if extra:
         part2 = {**engine.get("schedule1", {}).get("part2", {}), **{line: f"{v:.2f}" for line, v in extra.items()}}
         engine["schedule1"] = {"part2": part2}
-    if rent:
-        engine.setdefault("schedule1", {})["part1"] = {"5": f"{rent['net']:.2f}"}
+    part1 = {line: f"{v:.2f}" for line, v in {**unusual, **({"5": rent["net"]} if rent else {})}.items()}
+    if part1:
+        engine.setdefault("schedule1", {})["part1"] = part1
     given = dict(filing_status=q["filing_status"], itemized=bool(itemized), child_credits=credits, education=extras.education(q),
                                 schedule2=high.taxes(rich) or None,
-                                eic=eic.inputs(q, income, trade, gains, rent), **engine,
+                                eic=eic.inputs(q, income, trade, gains, rent, tax_exempt), **engine,
                                 capital={"schedule_d": gains["input"]} if gains else None,
                                 schedule_a_line7=f"{itemized['7']:.2f}" if itemized else None,
                                 amt=amt or None,
@@ -232,7 +239,7 @@ def _figured(q):
     if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")) != other_taxes:
         raise _no("This return owes, or may owe, additional taxes that need Schedule 2 lines this printer does not produce.")
     money = lambda v: f"{Decimal(v):.2f}"
-    lines.update({"1a": money(income["wages"]), "2a": "0.00",
+    lines.update({"1a": money(income["wages"]), "2a": money(tax_exempt),
                   **{line: money(retired[line]) for line in ("4a", "5a", "6a") if line in retired},
                   "11b": lines["11a"], "25a": money(payments["w2_withholding"]),
                   "25b": money(payments["form1099_withholding"]), "25c": money(high.withheld(rich)),
@@ -247,14 +254,16 @@ def _figured(q):
             sheet = attached.setdefault("1040s2", {(1, "w1"): name, (1, "w2"): ssn})
             sheet.update({(1, line): tax for line, tax in high.taxes(rich).items()})
             sheet[2, "21"] = money(other_taxes)
-    if extra or rent:
+    if extra or rent or unusual:
         name, ssn = schedules.header(q)
         sheet = attached.setdefault("1040s1", {(1, "w1"): name, (1, "w2"): ssn})
     if extra:
         sheet.update({(2, line): money(v) for line, v in extra.items()})
         sheet[2, "26"] = money(lines["10"])
+    if rent or unusual:
+        sheet.update({**misc.sheet_values(unusual), (1, "10"): money(lines["8"])})
     if rent:
-        sheet.update({(1, "5"): money(rent["net"]), (1, "10"): money(lines["8"])})
+        sheet[1, "5"] = money(rent["net"])
         sheets = rental.print_values(q, rent)
         if "4562" in sheets and "4562" in attached:
             sheets["4562"] = [attached["4562"], *sheets["4562"]]  # one for each activity
@@ -306,11 +315,13 @@ def figure(q):
     page = _convert("1040", lines, 2025)
     page.update(_header_values(q))
     page.update(_direct_deposit(q, lines))
+    page.update(misc.pin_values(q))
     page.update(attached.pop("1040", {}))
     out = {"1040": page, **attached}
     if credit:
         page.update(schedules.dependent_boxes(q, credit["dependents"]))
-        out["1040s8"] = schedules.schedule_8812(q, credit)
+        if Decimal(credit["lines"]["12"]):  # line 12 says to stop when income leaves no credit
+            out["1040s8"] = schedules.schedule_8812(q, credit)
     for who, answers in q.get("age_blind", {}).items():
         page.update({(2, box): "X" for box, fact in zip(schedules.AGE_BOXES[who], schedules.AGE_BLIND) if answers[fact]})
     if itemized:
@@ -365,7 +376,7 @@ def _header_values(q):
     for who, key in (("taxpayer", "w8"), ("spouse", "w10")):
         if str(q.get(who, {}).get("occupation", "")).strip():
             out[(2, key)] = q[who]["occupation"].strip()
-    return out
+    return {**out, **statuses.header_values(q)}
 
 
 def build_pdf(q, template_dir, *, approval=None):
