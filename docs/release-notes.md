@@ -21,13 +21,14 @@
 - **2025 Form 1040 copies to mail** also deduct student loan interest, teachers' classroom costs, early withdrawal penalties and fully deductible IRA contributions (Schedule 1).
 - **2025 Form 1040 copies to mail** take up to three rental properties on Schedule E, and Form 8582 when a rental loss is limited or carried over. A building first rented in 2025 is depreciated on Form 4562.
 - **2025 Form 1040 copies to mail** also depreciate a business vehicle first used in 2018 to 2024, and deduct new appliances for a rental.
+- **Windows app:** the Filing copies window can now type a 2025 Form 1040, with the same questions as the web and Android apps.
 - **Typed form for a 2025 Form 1040 copy to mail** in the web and Android apps, instead of writing a JSON file. Blank questions are marked. Form 1120-S is now on the Filing copies list there too.
 - **Fixed: losses on 2025 forms that print their own parentheses**, such as Form 8995 line 16 and Schedule D line 21, no longer show a minus sign inside them on printed copies.
 - **2025 Form 1040 copy to mail** now takes Schedule B, up to four dependents with Schedule 8812, head of household, filers 65 or over or blind (Schedule 1-A), pensions, IRA income, social security, itemized deductions (Schedule A) the earned income credit (Schedule EIC), stock and fund sales (Schedule D and Form 8949) and one sole proprietorship (Schedules C, SE, 1 and 2 and Form 8995), with depreciation of equipment and of a vehicle first used in 2025 (Form 4562), a home office (simplified method or Form 8829), and the owner's SEP and health insurance deductions. A refund can go to a bank account (lines 35b to 35d).
 - **Aera import:** contra balances (accumulated depreciation, overdrafts, deficits) are accepted and listed for review.
 
 ## 1.0.14 (2026-12-30)
-Filing copies you can mail, for simple returns, after you check and approve them: federal 1040 (single or married filing jointly), 1065, 1120, 1120-H, Mississippi 80-105, Louisiana IT-540 and any 2025 state form with a print map. New "Filing copies" window in the Windows app and screens in the web and Android app; the return is still a JSON file (state forms can be typed in the web app). Fixes four crashes found by a code audit. The full Android app is now named "Taxora".
+Filing copies you can mail, for simple returns, after you check and approve them: federal 1040, 1065, 1120, 1120-H, Mississippi 80-105, Louisiana IT-540 and any 2025 state form with a print map. New "Filing copies" window in the Windows app and screens in the web and Android app; the return is still a JSON file (state forms can be typed in the web app). Fixes four crashes found by a code audit. The full Android app is now named "Taxora".
 
 **Before you use it**
 - No tax professional has reviewed any rule or printout. Check every page before you approve, sign or mail it.

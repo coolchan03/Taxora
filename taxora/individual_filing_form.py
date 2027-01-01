@@ -454,6 +454,32 @@ def _read(fields, given, answers, where, missing):
     return out
 
 
+def unanswered(values):
+    """[(screen number, place)] of each question shown and still blank, in screen order, for a screen to point at.
+
+    The place is (path,) for a question, (table path,) for a table that needs a row, and (table path, row, path) inside one.
+    """
+    answers, tables, out = values["fields"], values.get("tables", {}), []
+    blank = lambda field, given: _shown(field["when"], answers) and not str(given.get(field["path"], "")).strip() \
+        and not field["optional"]
+    for number, screen in enumerate(screens()):
+        gate = screen["gate"]
+        if not _shown(screen["when"], answers):
+            continue
+        if gate and answers.get(gate["path"]) != "yes":
+            if answers.get(gate["path"]) != "no":
+                out.append((number, (gate["path"],)))
+            continue
+        out += [(number, (field["path"],)) for field in screen["fields"] if blank(field, answers)]
+        for table in screen["tables"]:
+            rows = tables.get(table["path"], [])
+            if not rows and not table["optional"]:
+                out.append((number, (table["path"],)))
+            out += [(number, (table["path"], n, field["path"])) for n, row in enumerate(rows) for field in table["fields"]
+                    if blank(field, row)]
+    return out
+
+
 def to_return(values):
     """The `individual_filing` return for typed {"fields": {path: text}, "tables": {path: [row, ...]}}."""
     answers, tables = values["fields"], values.get("tables", {})

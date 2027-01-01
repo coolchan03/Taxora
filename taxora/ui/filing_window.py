@@ -32,6 +32,7 @@ class FilingWindow:
         ttk.Label(body, text="Return file").grid(row=1, column=0, sticky="w", pady=4)
         ttk.Entry(body, textvariable=self.source).grid(row=1, column=1, sticky="ew", padx=8)
         ttk.Button(body, text="Choose...", command=self.choose_source).grid(row=1, column=2)
+        ttk.Button(body, text="Type a Form 1040...", command=self.type_return).grid(row=1, column=3, padx=(8, 0))
         ttk.Label(body, text="State blank PDFs").grid(row=2, column=0, sticky="w", pady=4)
         ttk.Label(body, textvariable=self.blank_names, wraplength=360).grid(row=2, column=1, sticky="w", padx=8)
         ttk.Button(body, text="Choose...", command=self.choose_blanks).grid(row=2, column=2)
@@ -64,6 +65,18 @@ class FilingWindow:
         path = filedialog.askopenfilename(parent=self.top, filetypes=FILES)
         if path:
             self.source.set(path)
+
+    def type_return(self):
+        from .filing_form_window import FilingFormWindow
+
+        FilingFormWindow(self.top, self.use_typed)
+
+    def use_typed(self, path):
+        """The return saved from the typed form is the one to draft."""
+        self.form.set(filing_copy.RETURNS[0][1])
+        self.source.set(path)
+        self.void()
+        self.status.configure(text="The typed return is ready. Make a draft to check it.", style="TLabel")
 
     def choose_blanks(self):
         paths = filedialog.askopenfilenames(parent=self.top, filetypes=[("PDF", "*.pdf")])

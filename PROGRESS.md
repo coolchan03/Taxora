@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-01: typed Form 1040 in the Windows app
+
+- **Filing copies > Type a Form 1040** asks the same questions as the web and Android apps, one section at a time, and lists how many are left in each (`taxora/ui/filing_form_window.py`). It saves the same return file and hands it to the filing copies window.
+- **Real window checks:** this cloud container can now install Tk, so the window was tested with a real display on Linux and looked at in light and dark. Windows itself was not available.
+- **Checks:** the 32 test files that use Tk ran on a real display (Python 3.12) with 288 passed, 4 skipped and 8 failed, all for IRS PDFs this container lacks. 85 related test files on Python 3.13, without Tk, gave 1,353 passed and the same failures as before this work. The full suite was not rerun.
+
 ## 2027-01-01: older vehicles and rental appliances on a mailed 2025 Form 1040
 
 - **A business vehicle first used in 2018 to 2024** is depreciated in Form 4562 Part V, with the yearly limit for cars, when its business use is the same as in its first year.

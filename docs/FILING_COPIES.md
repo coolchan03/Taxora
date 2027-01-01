@@ -26,7 +26,7 @@ The first command prints the digest. If anything in the input changes, the old d
 ## Form 1040
 
 In the web and Android apps, **More > Filing copies** asks for everything below on a typed form, and saves and loads it as
-a return file. The Windows app still takes the return file.
+a return file. The Windows app has the same questions: open Filing copies and choose Type a Form 1040.
 
 | Entry | What it does |
 |---|---|

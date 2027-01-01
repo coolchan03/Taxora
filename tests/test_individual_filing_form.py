@@ -68,6 +68,33 @@ def test_every_field_has_its_own_label_and_path():
             assert all(label for label, _ in labels) and len(labels) == len(set(labels)), screen["title"]
 
 
+def test_the_rental_facts_are_on_the_form():
+    from taxora import individual_rental
+    paths = {f["path"] for s in form.screens() for f in s["fields"]}
+    assert {f"rentals.facts.{name}" for name in individual_rental.FACTS} <= paths
+
+
+@pytest.mark.parametrize("name", SAMPLES)
+def test_a_saved_return_has_nothing_unanswered(name):
+    assert form.unanswered(form.from_return(getattr(cases, name)())) == []
+
+
+def test_unanswered_questions_name_their_section_and_row():
+    values = form.from_return(cases.landlord())
+    values["fields"].update({"confirm.foreign_accounts": "", "rentals.facts.no_personal_use": ""})
+    values["tables"]["rentals.properties"][0]["rents"] = " "
+    titles = [s["title"] for s in form.screens()]
+    rental, last = titles.index("Rental property (Schedule E)"), len(titles) - 1
+    assert form.unanswered(values) == [
+        (rental, ("rentals.facts.no_personal_use",)), (rental, ("rentals.properties", 0, "rents")), (last, ("confirm.foreign_accounts",))]
+    values["tables"]["rentals.properties"] = []
+    assert (rental, ("rentals.properties",)) in form.unanswered(values)
+    values["fields"]["gate.rentals"] = "no"
+    assert form.unanswered(values) == [(last, ("confirm.foreign_accounts",))]
+    values["fields"]["gate.rentals"] = ""
+    assert form.unanswered(values)[0] == (rental, ("gate.rentals",))
+
+
 def test_a_question_left_blank_is_named():
     values = form.from_return(cases.single())
     values["fields"]["confirm.foreign_accounts"] = ""
