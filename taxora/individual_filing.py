@@ -153,7 +153,7 @@ def _checked(q):
     if savings.hsa_income(q):
         unusual = {**unusual, "8f": savings.hsa_income(q)}
     other += sum(unusual.values())
-    k1 = passthrough.figure(q, income)
+    k1 = passthrough.figure(q, income, gains)
     share = k1["net"] if k1 else Decimal(0)
     other += share
     rent = rental.figure(q, other - sum(personal.plain(q).values(), trade["adjustments"] - trade["half"] if trade else Decimal(0)))

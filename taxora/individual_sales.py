@@ -3,8 +3,8 @@
 Each sale is checked by `business_8949` (box against dates, code with an adjustment) and the lines are
 figured by `schedule_d_1040`. Sources: f8949--2025.pdf, f1040sd--2025.pdf and Form 1040 line 7.
 
-Refused rather than guessed: opportunity funds, collectibles, section 1202 stock, real estate gain, and gains from
-Forms 4797, 6252 or 8824 or a Schedule K-1. The preparer confirms the loss carried over from 2024.
+Refused rather than guessed: opportunity funds, collectibles, section 1202 stock, real estate gain, gains from
+Forms 4797, 6252 or 8824, and losses on a Schedule K-1. The preparer confirms the loss carried over from 2024.
 """
 from decimal import Decimal
 
@@ -25,8 +25,8 @@ def figure(q):
     if "capital_gains" not in q:
         return None
     given = q["capital_gains"]
-    if type(given) is not dict or set(given) != PARTS:
-        wrong = ", ".join(sorted(set(given) ^ PARTS)) if type(given) is dict else "entries"
+    if type(given) is not dict or set(given) - {"schedule_k1"} != PARTS:
+        wrong = ", ".join(sorted((set(given) - {"schedule_k1"}) ^ PARTS)) if type(given) is dict else "entries"
         raise _no(f"capital_gains is missing or doesn't take: {wrong}.", "Use: " + ", ".join(sorted(PARTS)) + ".")
     facts = given["facts"]
     wrong = [fact for fact in FACTS if type(facts) is not dict or facts.get(fact) is not True]
@@ -41,17 +41,23 @@ def figure(q):
     rows = given["sales"]
     if type(rows) is not list:
         raise _no("capital_gains sales must be a list.")
-    if not rows and not (short or long or paid):
+    shared = given.get("schedule_k1", {})
+    if "schedule_k1" in given and (type(shared) is not dict or not shared or set(shared) - {"short_term", "long_term"}):
+        raise _no("capital_gains schedule_k1 takes short_term and long_term.", "Leave out schedule_k1 without any.")
+    k1_short, k1_long = (_whole_amount(shared.get(k, "0"), f"schedule_k1 {k}") for k in ("short_term", "long_term"))
+    if shared and not k1_short + k1_long:
+        raise _no("capital_gains schedule_k1 has no gain.", "Leave it out. Losses on a Schedule K-1 are not figured here.")
+    if not rows and not (short or long or paid or shared):
         raise _no("capital_gains has nothing to report.", "Remove capital_gains.")
     lines = business_8949.totals(rows) if rows else {}
     if any(row["box"] in DIGITAL for row in rows) and not q["digital_assets"]:
         raise _no("A sale of digital assets means the digital_assets answer must be true.")
-    entry = {"rows": rows, "line13": f"{paid:.2f}", "carryover": {"line6": f"{short:.2f}", "line14": f"{long:.2f}"}}
+    entry = {"rows": rows, "line5": f"{k1_short:.2f}", "line12": f"{k1_long:.2f}", "line13": f"{paid:.2f}", "carryover": {"line6": f"{short:.2f}", "line14": f"{long:.2f}"}}
     result = schedule_d(filing_status=q["filing_status"], qualified_dividends=q["income"].get("qualified_dividends", "0"),
                         **entry)
     return {"input": entry, "lines": lines, "schedule": result["lines"],
             "line7": Decimal(result["1040_line_candidates"]["7a"]),
-            "form_required": bool(rows or short or long)}
+            "form_required": bool(rows or short or long or shared), "k1": k1_short + k1_long}
 
 
 def print_values(q, gains):
@@ -65,7 +71,7 @@ def print_values(q, gains):
         for column, key in enumerate("degh"):
             if line in gains["lines"]:
                 out[1, f"w{3 + 4 * row + column}"] = f"{gains['lines'][line][key]:.2f}"
-    for line in ("6", "13", "14"):  # the form prints parentheses on lines 6, 14 and 21
+    for line in ("5", "6", "12", "13", "14"):  # the form prints parentheses on lines 6, 14 and 21
         if lines[line]:
             out[1, line] = f"{abs(lines[line]):.2f}"
     out[1, "7"], out[1, "15"], out[2, "16"] = (f"{lines[line]:.2f}" for line in ("7", "15", "16"))

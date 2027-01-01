@@ -32,7 +32,7 @@
 - **IRA basis and Roth conversions** print on Form 8606, including nondeductible contributions and partly taxed withdrawals.
 - **HSA money not spent on medical costs** is taxed, with the 20% additional tax on Schedule 2.
 - **Household employees**, such as a nanny, are covered by Schedule H, for one state outside California.
-- **Partnership, S corporation and trust income** without losses prints on Schedule E page 2, with Form 7203 for an S corporation distribution.
+- **Partnership, S corporation and trust income** without losses prints on Schedule E page 2 and its capital gains on Schedule D, with Form 7203 for an S corporation distribution.
 - **2025 Form 1040 copies to mail** take income up to $500,000, with the Additional Medicare Tax and net investment income tax (Forms 8959 and 8960).
 - **The business deduction at higher incomes** prints on Form 8995-A, with Schedule A for a specified service business. Section 199A dividends (Form 1099-DIV box 5) now count, with or without a business.
 - **A business vehicle whose use changed** since its first year is depreciated on this year's percentage when no special allowance or section 179 deduction was taken.

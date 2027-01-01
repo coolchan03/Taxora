@@ -5,8 +5,8 @@ and Form 7203 for S corporation distributions.
 i1040se--2025.pdf, read as a stored web copy on 2027-01-01 (columns of line 28, when the basis computation is attached).
 
 Business income is nonpassive for an owner who takes part and passive for one who doesn't; rental income is passive. Interest
-and dividends on a Schedule K-1 are entered with the return's other interest and dividends. Refused rather than guessed:
-capital gains, losses, self-employment earnings and guaranteed payments, other deductions and credits, publicly traded partnerships,
+and dividends on a Schedule K-1 are entered with the return's other interest and dividends, and capital gains with the
+stock sales (`individual_sales`). Refused rather than guessed: losses, self-employment earnings and guaranteed payments, other deductions and credits, publicly traded partnerships,
 a distribution over the stock basis, loans to the corporation, and passive income beside the filers' own rentals, because
 Form 8582 would have to take both.
 """
@@ -24,7 +24,7 @@ FACTS = ("only_the_boxes_asked_about_have_amounts", "interest_and_dividends_are_
 KINDS = {"partnership": "P", "s_corporation": "S", "trust": ""}
 INCOME = ("business_income", "rental_income", "other_rental_income")
 ROW = {"kind", "owner", "name", "ein", *INCOME, "takes_part", "qualified_business_income", "amt_adjustment"}
-BASIS_AMOUNTS = ("beginning_basis", "contributions", "interest", "dividends", "nondeductible_expenses")
+BASIS_AMOUNTS = ("beginning_basis", "contributions", "interest", "dividends", "capital_gains", "nondeductible_expenses")
 BASIS = {*BASIS_AMOUNTS, "stock_acquired"}
 ACQUIRED = {"original": "cb1", "purchased": "cb2", "inherited": "cb3", "gift": "cb4"}
 MOST = {"business": 4, "trust": 2}  # lines on Schedule E
@@ -82,7 +82,7 @@ def _basis(row, where, have, paid):
         raise _no(f"{where} stock_acquired must be one of: " + ", ".join(ACQUIRED) + ".")
     stock = {name: _whole_amount(row[name], f"{where} {name}") for name in BASIS_AMOUNTS}
     boxes = {"1": have["business_income"], "2": have["rental_income"], "3": have["other_rental_income"], "4": stock["interest"],
-             "5a": stock["dividends"]}
+             "5a": stock["dividends"], "8a": stock["capital_gains"]}
     done = form7203(k1={**{box: f"{value:.2f}" for box, value in boxes.items()},
                         "16": {"C": f"{stock['nondeductible_expenses']:.2f}", "D": f"{paid:.2f}"}},
                     beginning_stock_basis=f"{stock['beginning_basis']:.2f}", contributions=f"{stock['contributions']:.2f}")
@@ -94,7 +94,7 @@ def _basis(row, where, have, paid):
     return done["part1"]
 
 
-def figure(q, income):
+def figure(q, income, gains=None):
     """{"rows", "net", "active", "passive", "qbi", "amt"}, or None without the entry."""
     if "k1_income" not in q:
         return None
@@ -115,6 +115,8 @@ def figure(q, income):
     for name in ("interest", "dividends"):
         if sum(Decimal(str(row["row"].get(name, "0"))) for row in rows) > income[name]:
             raise _no(f"k1_income has more {name} than the return's {name}.", f"Add the Schedule K-1 {name} to the income.")
+    if sum(Decimal(str(row["row"].get("capital_gains", "0"))) for row in rows) > (gains["k1"] if gains else 0):
+        raise _no("k1_income has more capital_gains than the capital_gains schedule_k1 entry.", "Add the Schedule K-1 gains there too.")
     passive, active = (sum((row[name] for row in rows), ZERO) for name in ("passive", "active"))
     if passive and "rentals" in q:
         raise _no("Passive Schedule K-1 income beside the filers' own rentals belongs together on Form 8582, which is not figured here.",
@@ -164,7 +166,7 @@ def form_7203(q, done):
             continue
         given, lines = row["row"], row["basis"]
         person, digits = q[given["owner"]], q[given["owner"]]["ssn"].replace("-", "")
-        shown = ["1", "2", *(n for n in ("3a", "3b", "3c", "3d", "3e", "8a") if lines[n]), "4", "5", "6", "7"]
+        shown = ["1", "2", *(n for n in ("3a", "3b", "3c", "3d", "3e", "3g", "8a") if lines[n]), "4", "5", "6", "7"]
         shown += ["9", "10", "11", "12", "13", "14", "15"] if lines["7"] else ["15"]
         sheets.append({(1, "w1"): f"{person['first'].strip()} {person['last'].strip()}", (1, "w2"): f"{digits[:3]}-{digits[3:5]}-{digits[5:]}",
                        (1, "w3"): given["name"].strip(), (1, "w4"): given["ein"], (1, "w5"): "All shares",

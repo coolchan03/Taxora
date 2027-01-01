@@ -2509,7 +2509,7 @@ def k1(kind="partnership", **change):
 def s_corporation(**change):
     return k1("s_corporation", **{"name": "Sample Design Inc", "business_income": "20000", "takes_part": True, "qualified_business_income": "20000",
               "distributions": "5000", "beginning_basis": "10000", "contributions": "0", "interest": "0", "dividends": "0",
-              "nondeductible_expenses": "300", "stock_acquired": "original", **change})
+              "capital_gains": "0", "nondeductible_expenses": "300", "stock_acquired": "original", **change})
 
 
 def k1_owner(*schedules, q=None):
@@ -2606,6 +2606,36 @@ def test_only_passive_schedule_k1_income_is_investment_income():
 def test_schedule_k1_income_it_cannot_figure_is_refused(make, why):
     with pytest.raises(DiagnosticError, match=why):
         f.figure(make())
+
+
+def k1_gains(**gains):
+    """Single, 60,000 of wages, and 1,000 short-term and 2,000 long-term from an investment partnership.
+
+    63,000 - 15,750 = 47,250, 2,000 of it at 0%. 45,250: 1,192.50 + 12% x (45,275 - 11,925) = 5,194.50 -> 5,195.
+    """
+    q = single()
+    q["capital_gains"] = {"sales": [], "capital_gain_distributions": "0", "carryover": {"short_term": "0", "long_term": "0"},
+                          "schedule_k1": gains or {"short_term": "1000", "long_term": "2000"}, "facts": dict(SALE_FACTS)}
+    return q
+
+
+def test_schedule_k1_gains_go_on_schedule_d():
+    lines, d = f.compute(k1_gains()), f.figure(k1_gains())["1040sd"]
+    assert [Decimal(lines[n]) for n in ("7a", "15", "16")] == [3000, 47250, 5195]
+    assert _amounts(d, *((1, n) for n in ("5", "7", "12", "15")), (2, "16")) == [1000, 1000, 2000, 2000, 3000]
+
+
+def test_an_s_corporations_gains_add_to_its_stock_basis():
+    q = k1_owner(s_corporation(capital_gains="2000"), q=k1_gains(long_term="2000"))
+    assert _amounts(f.figure(q)["7203"][0], (1, "3g"), (1, "4"), (1, "15")) == [2000, 22000, 26700]
+    with pytest.raises(DiagnosticError, match="capital_gains"):
+        f.figure(k1_owner(s_corporation(capital_gains="2001"), q=k1_gains(long_term="2000")))
+
+
+@pytest.mark.parametrize("gains,why", [({"long_term": "-5"}, "long_term"), ({"long_term": "0"}, "schedule_k1"), ({"other": "5"}, "schedule_k1")])
+def test_schedule_k1_gains_it_cannot_take_are_refused(gains, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(k1_gains(**gains))
 
 
 ACCOUNT_FACTS = {name: True for name in ("no_foreign_trust_distribution_or_transfer", "under_the_form_8938_limits", "all_foreign_income_is_entered")}
