@@ -28,15 +28,15 @@ nor the class supplies a form. Fixes are **explicit** (`Fix:` in the message), *
 
 | Measure | Before | Now | Change |
 |---|---:|---:|---:|
-| String-raised sites with generic `Return` form | 702 | 0 | -702 |
+| String-raised sites with generic `Return` form | 703 | 0 | -703 |
 | Explicit `refuse("Return", ...)` sites | 1 | 1 | 0 |
-| Classes with a real `default_form` | 0 | 91 | +91 |
-| Classes with a class-level `default_fix` | 0 | 91 | +91 |
-| Message names a form and line | — | 108 | — |
+| Classes with a real `default_form` | 0 | 92 | +92 |
+| Classes with a class-level `default_fix` | 0 | 92 | +92 |
+| Message names a form and line | — | 107 | — |
 | Message names a form only (line `n/a`) | — | 147 | — |
-| No location in message, real form from class default | — | 702 | — |
+| No location in message, real form from class default | — | 703 | — |
 | … of those, line read from the message | — | 4 | — |
-| … of those, line `n/a` (needs site review) | — | 698 | — |
+| … of those, line `n/a` (needs site review) | — | 699 | — |
 | Fix explicit in message | — | 0 | — |
 | Fix from class `default_fix` | — | 957 | — |
 | Fix inferred by adapter word rules | — | 0 | — |
@@ -142,6 +142,7 @@ nor the class supplies a form. Fixes are **explicit** (`Fix:` in the message), *
 | `form3800.py` | `Form3800Error` | Form 3800 | 1 | no (n/a) | class | Tax and credit amounts cannot be negative. |
 | `form5329_print.py` | `MissingAmountError` | Form 5329 | 1 | no (n/a) | class | Line {} has no amount; refusing to print zero. |
 | `form5329_print.py` | `UnknownLineError` | Form 5329 | 1 | no (n/a) | class | Line {} is not a printed Form 5329 line. |
+| `individual_attachments_2026.py` | `PrintSetError` | Print set | 1 | no (n/a) | class | 2026 {}: {} |
 | `integration.py` | `ImportConflict` | Aera export import | 1 | no (n/a) | class | An existing export ID has changed content; investigate before importing. |
 | `practice_store.py` | `AuditError` | Audit history | 1 | no (n/a) | class | Audit entries need an actor and an action. |
 | `storage.py` | `AuditError` | Audit history | 1 | no (n/a) | class | Audit entries need an actor and an action. |
@@ -166,15 +167,15 @@ show that line.
 | `aera_line_mapping.py` | 178 | `MappingError` | Aera trial balance mapping | n/a | n/a | class | Export must be an object with a trial_balance list. |
 | `aera_line_mapping.py` | 181 | `MappingError` | Aera trial balance mapping | n/a | n/a | class | Export declares tax type {} but the selected tax type is {}. |
 | `aera_line_mapping.py` | 207 | `MappingError` | Aera trial balance mapping | n/a | n/a | class | Sign flip: account {} is on the opposite side of its group's normal balance; reclassify explicitly. |
-| `amt_6251.py` | 65 | `AmtError` | Form 6251 | n/a | n/a | class | Only 2024, 2025 and 2026 Form 6251 are built. |
-| `amt_6251.py` | 93 | `AmtError` | Form 6251 | n/a | n/a | class | Unsupported filing status for Form 6251 in this package. |
-| `amt_6251.py` | 144 | `AmtError` | Form 6251 | n/a | n/a | class | Unsupported filing status for Form 6251 in this package. |
-| `amt_6251.py` | 157 | `AmtError` | Form 6251 | n/a | n/a | class | Qualified dividends or capital gain need Form 6251 Part III; give part3_inputs. |
-| `amt_6251.py` | 202 | `AmtError` | Form 6251 | n/a | n/a | class | Unsupported filing status for Form 6251 in this package. |
-| `amt_6251.py` | 215 | `AmtError` | Form 6251 | n/a | n/a | class | Qualified dividends or capital gain need Form 6251 Part III; give part3_inputs. |
+| `amt_6251.py` | 66 | `AmtError` | Form 6251 | n/a | n/a | class | Only 2024, 2025 and 2026 Form 6251 are built. |
+| `amt_6251.py` | 94 | `AmtError` | Form 6251 | n/a | n/a | class | Unsupported filing status for Form 6251 in this package. |
+| `amt_6251.py` | 145 | `AmtError` | Form 6251 | n/a | n/a | class | Unsupported filing status for Form 6251 in this package. |
+| `amt_6251.py` | 158 | `AmtError` | Form 6251 | n/a | n/a | class | Qualified dividends or capital gain need Form 6251 Part III; give part3_inputs. |
+| `amt_6251.py` | 203 | `AmtError` | Form 6251 | n/a | n/a | class | Unsupported filing status for Form 6251 in this package. |
+| `amt_6251.py` | 216 | `AmtError` | Form 6251 | n/a | n/a | class | Qualified dividends or capital gain need Form 6251 Part III; give part3_inputs. |
 | `amt_6251.py` | 275 | `AmtError` | Form 6251 | n/a | n/a | class | Unsupported filing status for Form 6251 in this package. |
 | `amt_6251.py` | 292 | `AmtError` | Form 6251 | n/a | n/a | class | Qualified dividends or capital gain need Form 6251 Part III; give part3_inputs. |
-| `amt_6251.py` | 176 | `AmtError` | Form 6251 | n/a | n/a | class | Part III is used only with qualified dividends or capital gain. |
+| `amt_6251.py` | 177 | `AmtError` | Form 6251 | n/a | n/a | class | Part III is used only with qualified dividends or capital gain. |
 | `amt_6251.py` | 234 | `AmtError` | Form 6251 | n/a | n/a | class | Part III is used only with qualified dividends or capital gain. |
 | `amt_6251.py` | 305 | `AmtError` | Form 6251 | n/a | n/a | class | Part III is used only with qualified dividends or capital gain. |
 | `approvals.py` | 28 | `ApplyError` | Approved inputs | n/a | n/a | class | No client folder at {}. |
@@ -307,11 +308,11 @@ show that line.
 | `form1040_chain.py` | 71 | `ChainError` | Form 1040 | n/a | n/a | class | Line 12f requires a 2026 return without the 2025 NOL worksheet. |
 | `form1040_chain.py` | 75 | `ChainError` | Form 1040 | n/a | n/a | class | Line 12f is outside the 2026 limits. |
 | `form1040_chain.py` | 98 | `ChainError` | Form 1040 | n/a | n/a | class | EIC worksheet result is missing line {} (AGI). |
-| `form1040_from_data.py` | 455 | `FromDataError` | Form 1040 | n/a | n/a | class | {} for 2026 are not built. {} |
-| `form1040_from_data.py` | 357 | `FromDataError` | Form 1040 | n/a | n/a | class | schedule_c has an invalid amount: {} |
-| `form1040_from_data.py` | 411 | `FromDataError` | Form 1040 | n/a | n/a | class | schedule_se has an invalid amount: {} |
-| `form1040_from_data.py` | 467 | `FromDataError` | Form 1040 | n/a | n/a | class | form6252 for 2026 are not built from raw keyword dicts; pass results of taxora.form6252.form6252(... tax_year=2026). |
-| `form1040_from_data.py` | 475 | `FromDataError` | Form 1040 | n/a | n/a | class | capital.form8824 must contain 2026 Form 8824 results with the 2026 routing keys; build them with tax_year=2026. |
+| `form1040_from_data.py` | 454 | `FromDataError` | Form 1040 | n/a | n/a | class | {} for 2026 are not built. {} |
+| `form1040_from_data.py` | 356 | `FromDataError` | Form 1040 | n/a | n/a | class | schedule_c has an invalid amount: {} |
+| `form1040_from_data.py` | 410 | `FromDataError` | Form 1040 | n/a | n/a | class | schedule_se has an invalid amount: {} |
+| `form1040_from_data.py` | 466 | `FromDataError` | Form 1040 | n/a | n/a | class | form6252 for 2026 are not built from raw keyword dicts; pass results of taxora.form6252.form6252(... tax_year=2026). |
+| `form1040_from_data.py` | 474 | `FromDataError` | Form 1040 | n/a | n/a | class | capital.form8824 must contain 2026 Form 8824 results with the 2026 routing keys; build them with tax_year=2026. |
 | `form1040_pdf.py` | 31 | `PrintSetError` | Print set | n/a | n/a | class | 2026 uses taxora.form1040_print_2026 through build_1040_pdf. |
 | `form1040_pdf.py` | 152 | `PrintSetError` | Print set | n/a | n/a | class | schedules must be a mapping of form keys or schedule names to values. |
 | `form1040_pdf.py` | 121 | `PrintSetError` | Print set | n/a | n/a | class | Attachment {} is required but has no official PDF map installed in this build. |
@@ -319,7 +320,7 @@ show that line.
 | `form1040_pdf.py` | 155 | `PrintSetError` | Print set | n/a | n/a | class | required_attachments entries must be form keys. |
 | `form1040_pdf.py` | 169 | `PrintSetError` | Print set | n/a | n/a | class | Do not pass Form 1040 a second time in schedules. |
 | `form1040_pdf.py` | 171 | `PrintSetError` | Print set | n/a | n/a | class | Attachment {} was supplied more than once. |
-| `form1040_print_2026.py` | 40 | `PrintSetError` | Print set | n/a | n/a | class | 2026 print is refused: {} |
+| `form1040_print_2026.py` | 43 | `PrintSetError` | Print set | n/a | n/a | class | 2026 print is refused: {} |
 | `form1040_return.py` | 37 | `ChainError` | Form 1040 | n/a | n/a | class | Workpaper and Form 1040 line arithmetic disagree: {}. |
 | `form1065_pdf.py` | 829 | `PrintSetError` | Print set | n/a | n/a | class | The 2024 Form 1065 field map has no page 1 tax year, split address, item K or direct deposit keys; leave header_print out for 2024. |
 | `form1065_pdf.py` | 986 | `PrintSetError` | Print set | n/a | n/a | class | {} Form 1065 official PDF set needs a template folder with f1065--{}.pdf and f1065sk1--{}.pdf. |
@@ -439,6 +440,7 @@ show that line.
 | `form8995a.py` | 122 | `Form8995AError` | Form 8995-A | n/a | n/a | class | Line 34 cannot be negative. |
 | `form8995a.py` | 127 | `Form8995AError` | Form 8995-A | n/a | n/a | class | Enter the qualified business loss carryforward as a positive amount. |
 | `form8995a.py` | 53 | `Form8995AError` | Form 8995-A | n/a | n/a | class | Unknown filing status for Form 8995-A. |
+| `individual_attachments_2026.py` | 83 | `PrintSetError` | Print set | n/a | n/a | class | 2026 {}: {} |
 | `individual_schedules_2_3.py` | 42 | `ScheduleError` | Schedule 2/3 (Form 1040) | n/a | n/a | class | Schedules 2 and 3 are not built for tax year {}; use 2024, 2025 or 2026. |
 | `individual_schedules_2_3.py` | 74 | `ScheduleError` | Schedule 2/3 (Form 1040) | n/a | n/a | class | Unknown schedule line {}. |
 | `individual_schedules_2_3.py` | 77 | `ScheduleError` | Schedule 2/3 (Form 1040) | n/a | n/a | class | Line {} cannot be negative. |
@@ -528,25 +530,25 @@ show that line.
 | `preview.py` | 46 | `PreviewError` | Live preview | n/a | n/a | class | {} cannot be drawn until this is fixed: {}{} |
 | `preview.py` | 49 | `PreviewError` | Live preview | n/a | n/a | class | Nothing is entered on {} yet. |
 | `preview.py` | 62 | `PreviewError` | Live preview | n/a | n/a | class | {} cannot be drawn: {} |
-| `print_2026.py` | 157 | `PrintSetError` | Print set | n/a | n/a | class | 2026 calculator print is not built for form {}. |
-| `print_2026.py` | 161 | `PrintSetError` | Print set | n/a | n/a | class | 2026 print is refused: the result is for tax year {}. |
-| `print_2026.py` | 179 | `PrintSetError` | Print set | n/a | n/a | class | 2026 print is refused: the result has no amount with a box on form {}. |
-| `print_set.py` | 63 | `PrintSetError` | Print set | n/a | n/a | class | Only the 2024 and 2025 print sets are built. |
-| `print_set.py` | 79 | `PrintSetError` | Print set | n/a | n/a | class | Primary form must be one of {}; not {}. |
-| `print_set.py` | 82 | `PrintSetError` | Print set | n/a | n/a | class | No attachment order is pinned for {}. |
-| `print_set.py` | 141 | `PrintSetError` | Print set | n/a | n/a | class | lead_pages must be a non-negative whole number. |
-| `print_set.py` | 163 | `PrintSetError` | Print set | n/a | n/a | class | required must be a collection of form keys. |
-| `print_set.py` | 165 | `PrintSetError` | Print set | n/a | n/a | class | required form keys must be strings. |
-| `print_set.py` | 171 | `PrintSetError` | Print set | n/a | n/a | class | Required attachment(s) are missing or empty: {}. |
-| `print_set.py` | 189 | `PrintSetError` | Print set | n/a | n/a | class | Copy must be one of {}. |
-| `print_set.py` | 191 | `PrintSetError` | Print set | n/a | n/a | class | Only the 2024 and 2025 print sets are built. |
-| `print_set.py` | 193 | `PrintSetError` | Print set | n/a | n/a | class | The primary form {} has no values to print. |
-| `print_set.py` | 61 | `PrintSetError` | Print set | n/a | n/a | class | The 2024 attachment sequence table is not installed. |
-| `print_set.py` | 145 | `PrintSetError` | Print set | n/a | n/a | class | Each form instance must have at least one page. |
-| `print_set.py` | 201 | `PrintSetError` | Print set | n/a | n/a | class | Attached form {} has no values; remove it from the set or enter its lines. |
-| `print_set.py` | 206 | `PrintSetError` | Print set | n/a | n/a | class | Unverified form {} is not one of the 2026-reference forms for 2025. |
-| `print_set.py` | 221 | `PrintSetError` | Print set | n/a | n/a | class | {}: {} |
-| `print_set.py` | 235 | `PrintSetError` | Print set | n/a | n/a | class | {}: {} |
+| `print_2026.py` | 179 | `PrintSetError` | Print set | n/a | n/a | class | 2026 calculator print is not built for form {}. |
+| `print_2026.py` | 183 | `PrintSetError` | Print set | n/a | n/a | class | 2026 print is refused: the result is for tax year {}. |
+| `print_2026.py` | 197 | `PrintSetError` | Print set | n/a | n/a | class | 2026 print is refused: the result has no amount with a box on form {}. |
+| `print_set.py` | 64 | `PrintSetError` | Print set | n/a | n/a | class | Only the 2024 and 2025 print sets are built. |
+| `print_set.py` | 80 | `PrintSetError` | Print set | n/a | n/a | class | Primary form must be one of {}; not {}. |
+| `print_set.py` | 83 | `PrintSetError` | Print set | n/a | n/a | class | No attachment order is pinned for {}. |
+| `print_set.py` | 149 | `PrintSetError` | Print set | n/a | n/a | class | lead_pages must be a non-negative whole number. |
+| `print_set.py` | 171 | `PrintSetError` | Print set | n/a | n/a | class | required must be a collection of form keys. |
+| `print_set.py` | 173 | `PrintSetError` | Print set | n/a | n/a | class | required form keys must be strings. |
+| `print_set.py` | 179 | `PrintSetError` | Print set | n/a | n/a | class | Required attachment(s) are missing or empty: {}. |
+| `print_set.py` | 197 | `PrintSetError` | Print set | n/a | n/a | class | Copy must be one of {}. |
+| `print_set.py` | 199 | `PrintSetError` | Print set | n/a | n/a | class | Only the 2024 and 2025 print sets are built. |
+| `print_set.py` | 201 | `PrintSetError` | Print set | n/a | n/a | class | The primary form {} has no values to print. |
+| `print_set.py` | 62 | `PrintSetError` | Print set | n/a | n/a | class | The 2024 attachment sequence table is not installed. |
+| `print_set.py` | 153 | `PrintSetError` | Print set | n/a | n/a | class | Each form instance must have at least one page. |
+| `print_set.py` | 209 | `PrintSetError` | Print set | n/a | n/a | class | Attached form {} has no values; remove it from the set or enter its lines. |
+| `print_set.py` | 214 | `PrintSetError` | Print set | n/a | n/a | class | Unverified form {} is not one of the 2026-reference forms for 2025. |
+| `print_set.py` | 229 | `PrintSetError` | Print set | n/a | n/a | class | {}: {} |
+| `print_set.py` | 243 | `PrintSetError` | Print set | n/a | n/a | class | {}: {} |
 | `prior_year_rollover.py` | 121 | `RolloverError` | Prior-year rollover | n/a | n/a | class | Rollover data must be plain JSON values after normalization. |
 | `prior_year_rollover.py` | 149 | `RolloverError` | Prior-year rollover | n/a | n/a | class | Prior-year return data must be a plain object. |
 | `prior_year_rollover.py` | 154 | `RolloverError` | Prior-year rollover | n/a | n/a | class | Unsupported prior-year return schema. |
@@ -879,7 +881,7 @@ show that line.
 | `update_check.py` | 0 | 0 | 16 | 0 | 0 | 0 |
 | `form2220.py` | 7 | 11 | 3 | 0 | 0 | 0 |
 | `practice_store.py` | 0 | 0 | 14 | 0 | 0 | 0 |
-| `amt_6251.py` | 14 | 2 | 11 | 0 | 0 | 0 |
+| `amt_6251.py` | 13 | 2 | 11 | 0 | 0 | 0 |
 | `form1040_pdf.py` | 5 | 6 | 7 | 0 | 0 | 0 |
 | `reviewed_package.py` | 0 | 0 | 13 | 0 | 0 | 0 |
 | `schedule_c.py` | 3 | 3 | 9 | 0 | 0 | 0 |

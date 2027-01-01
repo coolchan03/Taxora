@@ -10,7 +10,7 @@
 - **2025 and 2024 fix:** Form 8889 line 1 now says family whenever December 1 was family coverage, even if self-only coverage lasted longer.
 - **Form 8995 for 2026:** its lines print on a worksheet page, because the official form isn't on hand.
 - **Inventory:** `scripts/coverage_inventory.py` writes `docs/COVERAGE_INVENTORY.md` and its table; `docs/source_search_2026.csv` records the searches for 22 missing files.
-- **Checks:** CHECKS_HERE
+- **Checks:** full suite in a cloud container: 8,592 passed, 216 skipped, 112 failed, 25 errors. The starting commit gives 8,509 passed with the same failures and errors except one, a generated report that has since been refreshed and passes. The shared failures come from PDFs, Tk and PyMuPDF that the container lacks. Filled pages of the new 2026 sets were rendered and looked at. The items grid and the HSA screen were run in the web app in Chromium.
 - **Limits:** the Tk windows were not opened (no display toolkit here). No return is filing-ready.
 
 ## 2026-12-30 baseline, scoreboard and Form 1065 filing copy
