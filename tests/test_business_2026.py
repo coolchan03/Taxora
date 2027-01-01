@@ -410,3 +410,35 @@ def test_1120h_return_single_page_header_and_tests():
         b.form1120h_return(lines, timeshare=False, qualifies=True, reviewed=False,
                            exempt_function_income="1700", test_expenditures="900",
                            total_expenditures="1000", tax_exempt_interest="0")
+
+
+def test_1065_schedule_k_takes_a_rental_loss():
+    items = amounts(b.F1065_K_AMOUNT, **{"1": "100", "3a": "10", "3b": "30"})
+    r = b.form1065_schedule_k(items, reviewed=True, line23="100", line10="0")
+    assert r["lines"]["3c"] == DD("-20.00")
+    assert r["analysis"]["line1"] == DD("80.00")
+
+
+def test_m1_itemizes_amounts_beyond_the_printed_examples():
+    # Penalties belong on line 4 but are neither depreciation nor travel.
+    r = b.form1065_schedule_m1({"1": "100", "2": "0", "3": "0", "4a": "5", "4b": "6", "4_other": "9",
+                                "6a": "2", "6_other": "3", "7a": "4", "7_other": "1"}, reviewed=True)
+    assert (r["lines"]["4"], r["lines"]["6"], r["lines"]["7"]) == (DD("20.00"), DD("5.00"), DD("5.00"))
+    assert r["lines"]["9"] == DD("110.00")
+    r = b.form1120s_schedule_m1({"1": "100", "2": "0", "3a": "5", "3b": "6", "3_other": "9",
+                                 "5a": "2", "5_other": "3", "6a": "4", "6_other": "1"}, reviewed=True)
+    assert r["lines"]["8"] == DD("110.00")
+
+
+def test_m1_line_total_alone_is_not_labelled_depreciation():
+    r = b.form1065_schedule_m1({"1": "0", "2": "0", "3": "0", "4": "9", "6": "0", "7": "0"}, reviewed=True)
+    assert r["lines"]["4a"] == DD("0.00") and r["lines"]["4_other"] == DD("9.00")
+    r = b.form1120s_schedule_m1({"1": "0", "2": "0", "3": "0", "5": "8", "6": "7"}, reviewed=True)
+    assert r["lines"]["5a"] == DD("0.00") and r["lines"]["6_other"] == DD("7.00")
+
+
+def test_1065_schedule_b_questions_with_a_second_box():
+    r = b.form1065_schedule_b({"8": {"yes": True, "country": "Canada"}, "14": {"yes": "yes", "count": "2"}},
+                              reviewed=True)
+    assert r["lines"]["8"] == {"yes": True, "country": "Canada"}
+    assert r["lines"]["14"] == {"yes": True, "count": 2}

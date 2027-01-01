@@ -98,6 +98,30 @@ def _out(form, schedule, lines, *, pages=(), extra=None):
     return out
 
 
+def _itemized(form, items, line, details):
+    """(total, {detail: amount}) for an "itemize" line of Schedule M-1.
+
+    The form prints examples (such as 4a depreciation and 4b travel) and room for other items; those others go
+    in "<line>_other". A total given alone is all "other": nothing says it is one of the printed examples.
+    """
+    other = line + "_other"
+    given = [k for k in (*details, other) if k in items]
+    if line in items and not given:
+        total = _money(form, line, items[line], nonnegative=True)
+        return total, {**dict.fromkeys(details, ZERO), other: total}
+    missing = [k for k in details if k not in items]
+    if line not in items and missing:
+        raise refuse("Business 2026", line, f"{form} 2026: line {line} is missing; enter 0 if none.",
+                     f"Enter line {line}, or {' and '.join(details)} with {other} for anything else.")
+    parts = {k: _money(form, k, items.get(k, "0"), nonnegative=True) for k in (*details, other)}
+    total = sum(parts.values(), ZERO)
+    if line in items and _money(form, line, items[line], nonnegative=True) != total:
+        raise refuse("Business 2026", line,
+                     f"{form} 2026: line {line} {items[line]} does not equal its itemized amounts {total}.",
+                     f"Correct the amounts, or put items other than {' and '.join(details)} in {other}.")
+    return total, parts
+
+
 def _yes_no(form, line, value):
     if type(value) is bool:
         return value
@@ -159,7 +183,7 @@ F1065_B_YES_NO = ("2a", "2b", "3a", "3b", "4a", "4b", "4c", "4d", "5", "6", "7",
                   "22", "23", "24", "25", "27", "28", "29a", "29b", "30", "32", "33")
 F1065_B_TEXT = ("10a_date", "13a", "13b", "14", "15", "17", "18", "26", "28a", "28b")
 F1065_B_DUAL = {"10a": ("date",), "10b": ("positive", "negative"), "10c": ("positive", "negative"),
-                "10d": ("amount",), "22": ("amount",), "25": ("amount",), "33": ("amount",)}
+                "10d": ("amount",), "8": ("country",), "14": ("count",), "22": ("amount",), "25": ("amount",), "33": ("amount",)}
 F1065_B_KEYS = F1065_B_ENTITY + F1065_B_YES_NO + F1065_B_TEXT
 
 F1065_K_AMOUNT = (
@@ -242,15 +266,17 @@ def form1065_schedule_b(answers, *, reviewed):
                         lines[key][sub] = _money("Form 1065 Schedule B", f"{key} {sub}", value[sub], nonnegative=True)
                     elif sub == "amount":
                         lines[key][sub] = _money("Form 1065 Schedule B", f"{key} {sub}", value[sub], nonnegative=True)
+                    elif sub == "count":
+                        lines[key][sub] = _count("Form 1065 Schedule B", f"{key} {sub}", value[sub])
                     else:
                         lines[key][sub] = str(value[sub])
-        else:
+        elif key != "14":                       # a bare line 14 is the number of Forms 8805, read below
             lines[key] = _yes_no("Form 1065 Schedule B", key, value)
     for key in F1065_B_YES_NO:
         if key in answers and key not in lines:
             lines[key] = _yes_no("Form 1065 Schedule B", key, answers[key])
     for key in F1065_B_TEXT:
-        if key in answers:
+        if key in answers and key not in lines:
             value = answers[key]
             if key in ("13a", "14", "15", "17", "18", "26"):
                 lines[key] = _count("Form 1065 Schedule B", key, value)
@@ -303,10 +329,6 @@ def form1065_schedule_k(items, *, reviewed, page1=None, line23=None, line10=None
     v = {}
     for key in F1065_K_AMOUNT:
         v[key] = _money("Form 1065 Schedule K", key, items[key], signed=key in F1065_K_SIGNED)
-    if v["3b"] > v["3a"] and v["3a"] >= 0:
-        # 3a carries "(loss)" and may be negative; only refuse when both are positive and 3b > 3a.
-        raise refuse("Business 2026", "3b", "Form 1065 2026 Schedule K: line 3b expenses exceed line 3a income.",
-                     "Correct lines 3a and 3b.")
     v["3c"] = v["3a"] - v["3b"]
     v["4c"] = v["4a"] + v["4b"]
     if line23 is None and type(page1) is dict and type(page1.get("lines")) is dict:
@@ -403,7 +425,7 @@ def form1065_schedule_l(beginning, end, *, reviewed):
 def form1065_schedule_m1(items, *, reviewed, analysis_line1=None, schedule_k=None):
     """2026 Form 1065 Schedule M-1 (page 6); line 9 must equal Analysis line 1 when supplied."""
     _reviewed("Form 1065 Schedule M-1", reviewed)
-    allowed = {"1", "2", "3", "4", "4a", "4b", "5", "6", "6a", "7", "7a", "8", "9"}
+    allowed = {"1", "2", "3", "4", "4a", "4b", "4_other", "5", "6", "6a", "6_other", "7", "7a", "7_other", "8", "9"}
     computed = {"5", "8", "9"}
     if type(items) is not dict:
         raise refuse("Business 2026", "Schedule M-1",
@@ -427,57 +449,9 @@ def form1065_schedule_m1(items, *, reviewed, analysis_line1=None, schedule_k=Non
     l1 = _money("Form 1065 Schedule M-1", "1", items["1"], signed=True)
     l2 = _money("Form 1065 Schedule M-1", "2", items["2"], signed=True)
     l3 = _money("Form 1065 Schedule M-1", "3", items["3"], nonnegative=True)
-    if "4" in items:
-        l4 = _money("Form 1065 Schedule M-1", "4", items["4"], nonnegative=True)
-        if "4a" in items or "4b" in items:
-            l4a = _money("Form 1065 Schedule M-1", "4a", items.get("4a", "0"), nonnegative=True)
-            l4b = _money("Form 1065 Schedule M-1", "4b", items.get("4b", "0"), nonnegative=True)
-            if l4 != l4a + l4b:
-                raise refuse("Business 2026", "4",
-                             f"Form 1065 2026 Schedule M-1 line 4 {l4} does not equal lines 4a plus 4b {l4a + l4b}.",
-                             "Make line 4 equal the sum of lines 4a and 4b or remove the detail.")
-        else:
-            l4a, l4b = l4, ZERO
-    else:
-        if "4a" not in items or "4b" not in items:
-            raise refuse("Business 2026", "4",
-                         "Form 1065 2026 Schedule M-1 needs line 4 or both lines 4a and 4b.",
-                         "Give line 4 or both printed detail lines 4a and 4b.")
-        l4a = _money("Form 1065 Schedule M-1", "4a", items["4a"], nonnegative=True)
-        l4b = _money("Form 1065 Schedule M-1", "4b", items["4b"], nonnegative=True)
-        l4 = l4a + l4b
-    if "6" in items and "6a" in items:
-        l6 = _money("Form 1065 Schedule M-1", "6", items["6"], nonnegative=True)
-        l6a = _money("Form 1065 Schedule M-1", "6a", items["6a"], nonnegative=True)
-        if l6 != l6a:
-            raise refuse("Business 2026", "6a",
-                         "Form 1065 2026 Schedule M-1 line 6a detail does not equal line 6.",
-                         "Make line 6a equal line 6 or remove the detail.")
-    elif "6" in items:
-        l6a = _money("Form 1065 Schedule M-1", "6", items["6"], nonnegative=True)
-        l6 = l6a
-    elif "6a" in items:
-        l6a = _money("Form 1065 Schedule M-1", "6a", items["6a"], nonnegative=True)
-        l6 = l6a
-    else:
-        raise refuse("Business 2026", "6", "Form 1065 2026 Schedule M-1 line 6 is missing; enter 0 if none.",
-                     "Enter line 6 (or line 6a) with 0 if none.")
-    if "7" in items:
-        l7 = _money("Form 1065 Schedule M-1", "7", items["7"], nonnegative=True)
-        if "7a" in items:
-            l7a = _money("Form 1065 Schedule M-1", "7a", items["7a"], nonnegative=True)
-            if l7 != l7a:
-                raise refuse("Business 2026", "7a",
-                             "Form 1065 2026 Schedule M-1 line 7a detail does not equal line 7.",
-                             "Make line 7a equal line 7 or remove the detail.")
-        else:
-            l7a = l7
-    elif "7a" in items:
-        l7a = _money("Form 1065 Schedule M-1", "7a", items["7a"], nonnegative=True)
-        l7 = l7a
-    else:
-        raise refuse("Business 2026", "7", "Form 1065 2026 Schedule M-1 line 7 is missing; enter 0 if none.",
-                     "Enter line 7 (or line 7a) with 0 if none.")
+    l4, d4 = _itemized("Form 1065 Schedule M-1", items, "4", ("4a", "4b"))
+    l6, d6 = _itemized("Form 1065 Schedule M-1", items, "6", ("6a",))
+    l7, d7 = _itemized("Form 1065 Schedule M-1", items, "7", ("7a",))
     l5 = l1 + l2 + l3 + l4
     l8 = l6 + l7
     l9 = l5 - l8
@@ -490,8 +464,7 @@ def form1065_schedule_m1(items, *, reviewed, analysis_line1=None, schedule_k=Non
             raise refuse("Business 2026", "9",
                          f"Form 1065 2026 Schedule M-1 line 9 {l9} does not equal Analysis line 1 {target}.",
                          "Correct the M-1 reconciling items or the Analysis line 1 amount so they agree.")
-    lines = {"1": l1, "2": l2, "3": l3, "4a": l4a, "4b": l4b, "4": l4, "5": l5,
-             "6": l6, "6a": l6a, "7": l7, "7a": l7a, "8": l8, "9": l9}
+    lines = {"1": l1, "2": l2, "3": l3, **d4, "4": l4, "5": l5, "6": l6, **d6, "7": l7, **d7, "8": l8, "9": l9}
     return _out("1065", "Schedule M-1", lines, pages=(6,),
                 extra={"tied_to_analysis_line1": target is not None})
 
@@ -689,10 +662,10 @@ F1120S_B_KEYS = (
     "5b(i)", "5b(ii)", "6", "7", "8", "9", "10", "11", "11a", "11b", "12a", "12b",
     "13", "14a", "14b", "15a", "15b", "16", "17",
 )
-F1120S_B_QUESTION = ("3", "4a", "4b", "5a", "5b", "6", "9", "10", "11a", "11b", "12a", "13",
+F1120S_B_QUESTION = ("3", "4a", "4b", "5a", "5b", "6", "9", "10", "11", "11a", "11b", "12a", "13",
                      "14a", "14b", "15a", "16")
 F1120S_B_CHECKBOX = ("7",)
-F1120S_B_MONEY = ("8", "11", "12b", "15b")
+F1120S_B_MONEY = ("8", "12b", "15b")
 
 F1120S_K_AMOUNT = (
     "1", "2", "3a", "3b", "4", "5a", "5b", "6", "7", "8a", "8b", "8c", "9", "10",
@@ -753,7 +726,8 @@ def form1120s_schedule_b(answers, *, reviewed):
                          "11a", "11b"):
                 lines[key] = _text("Form 1120-S Schedule B", key, value)
             else:
-                lines[key] = value
+                raise refuse("Business 2026", key, f"Form 1120-S 2026 Schedule B line {key} must be true or false.",
+                             f"Form 1120-S 2026 Schedule B line {key}: use true or false.")
     method = [k for k in ("1a", "1b") if lines.get(k) is True]
     if len(method) > 1:
         raise refuse("Business 2026", "1", "Form 1120-S 2026 Schedule B line 1: check only one accounting method.",
@@ -863,7 +837,7 @@ def form1120s_schedule_l(beginning, ending, *, reviewed):
 def form1120s_schedule_m1(items, *, reviewed, k_line18=None, schedule_k=None):
     """2026 Form 1120-S Schedule M-1 (page 5); line 8 must equal Schedule K line 18 when supplied."""
     _reviewed("Form 1120-S Schedule M-1", reviewed)
-    allowed = {"1", "2", "3", "3a", "3b", "4", "5", "5a", "6", "6a", "7", "8"}
+    allowed = {"1", "2", "3", "3a", "3b", "3_other", "4", "5", "5a", "5_other", "6", "6a", "6_other", "7", "8"}
     computed = {"4", "7", "8"}
     if type(items) is not dict:
         raise refuse("Business 2026", "Schedule M-1",
@@ -886,59 +860,9 @@ def form1120s_schedule_m1(items, *, reviewed, k_line18=None, schedule_k=None):
                          f"Form 1120-S 2026 Schedule M-1: line {key} is missing; enter 0 if none.")
     l1 = _money("Form 1120-S Schedule M-1", "1", items["1"], signed=True)
     l2 = _money("Form 1120-S Schedule M-1", "2", items["2"], signed=True)
-    if "3" in items:
-        l3 = _money("Form 1120-S Schedule M-1", "3", items["3"], nonnegative=True)
-        if "3a" in items or "3b" in items:
-            l3a = _money("Form 1120-S Schedule M-1", "3a", items.get("3a", "0"), nonnegative=True)
-            l3b = _money("Form 1120-S Schedule M-1", "3b", items.get("3b", "0"), nonnegative=True)
-            if l3 != l3a + l3b:
-                raise refuse("Business 2026", "3",
-                             f"Form 1120-S 2026 Schedule M-1 line 3 {l3} does not equal lines 3a plus 3b {l3a + l3b}.",
-                             "Make line 3 equal 3a plus 3b or remove the detail.")
-        else:
-            l3a, l3b = l3, ZERO
-    else:
-        if "3a" not in items or "3b" not in items:
-            raise refuse("Business 2026", "3",
-                         "Form 1120-S 2026 Schedule M-1 needs line 3 or both lines 3a and 3b.",
-                         "Give line 3 or both printed detail lines 3a and 3b.")
-        l3a = _money("Form 1120-S Schedule M-1", "3a", items["3a"], nonnegative=True)
-        l3b = _money("Form 1120-S Schedule M-1", "3b", items["3b"], nonnegative=True)
-        l3 = l3a + l3b
-    if "5" in items:
-        l5 = _money("Form 1120-S Schedule M-1", "5", items["5"], nonnegative=True)
-        if "5a" in items:
-            l5a = _money("Form 1120-S Schedule M-1", "5a", items["5a"], nonnegative=True)
-            if l5 != l5a:
-                raise refuse("Business 2026", "5a",
-                             "Form 1120-S 2026 Schedule M-1 line 5a detail does not equal line 5.",
-                             "Make line 5a equal line 5 or remove the detail.")
-        else:
-            l5a = l5
-    elif "5a" in items:
-        l5a = _money("Form 1120-S Schedule M-1", "5a", items["5a"], nonnegative=True)
-        l5 = l5a
-    else:
-        raise refuse("Business 2026", "5",
-                     "Form 1120-S 2026 Schedule M-1 line 5 is missing; enter 0 if none.",
-                     "Enter line 5 (or line 5a) with 0 if none.")
-    if "6" in items:
-        l6 = _money("Form 1120-S Schedule M-1", "6", items["6"], nonnegative=True)
-        if "6a" in items:
-            l6a = _money("Form 1120-S Schedule M-1", "6a", items["6a"], nonnegative=True)
-            if l6 != l6a:
-                raise refuse("Business 2026", "6a",
-                             "Form 1120-S 2026 Schedule M-1 line 6a detail does not equal line 6.",
-                             "Make line 6a equal line 6 or remove the detail.")
-        else:
-            l6a = l6
-    elif "6a" in items:
-        l6a = _money("Form 1120-S Schedule M-1", "6a", items["6a"], nonnegative=True)
-        l6 = l6a
-    else:
-        raise refuse("Business 2026", "6",
-                     "Form 1120-S 2026 Schedule M-1 line 6 is missing; enter 0 if none.",
-                     "Enter line 6 (or line 6a) with 0 if none.")
+    l3, d3 = _itemized("Form 1120-S Schedule M-1", items, "3", ("3a", "3b"))
+    l5, d5 = _itemized("Form 1120-S Schedule M-1", items, "5", ("5a",))
+    l6, d6 = _itemized("Form 1120-S Schedule M-1", items, "6", ("6a",))
     l4 = l1 + l2 + l3
     l7 = l5 + l6
     l8 = l4 - l7
@@ -953,8 +877,7 @@ def form1120s_schedule_m1(items, *, reviewed, k_line18=None, schedule_k=None):
             raise refuse("Business 2026", "8",
                          f"Form 1120-S 2026 Schedule M-1 line 8 {l8} does not equal Schedule K line 18 {target}.",
                          "Correct the M-1 reconciling items or the Schedule K line 18 amount so they agree.")
-    lines = {"1": l1, "2": l2, "3a": l3a, "3b": l3b, "3": l3, "4": l4, "5": l5, "5a": l5a,
-             "6": l6, "6a": l6a, "7": l7, "8": l8}
+    lines = {"1": l1, "2": l2, **d3, "3": l3, "4": l4, "5": l5, **d5, "6": l6, **d6, "7": l7, "8": l8}
     return _out("1120-S", "Schedule M-1", lines, pages=(5,),
                 extra={"tied_to_k_line18": target is not None})
 
