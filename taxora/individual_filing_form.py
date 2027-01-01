@@ -1,0 +1,391 @@
+"""The questions for a 2025 Form 1040 filing copy, for a screen to draw, and the return they make.
+
+`screens()` describes the form as plain data. `to_return` turns typed text into the input of
+`individual_filing`, and `from_return` turns a saved return back into typed text. This module checks only
+that every question shown is answered; `individual_filing` checks the answers. A field's `when` lists
+(path, value) pairs: it is shown while any of them holds.
+"""
+from .diagnostics import refuse
+from .individual_business import SAME_ADDRESS
+
+YES_NO = (("yes", "Yes"), ("no", "No"))
+JOINT = (("filing_status", "mfj"),)
+HOH = (("filing_status", "hoh"),)
+SAME = "business.same_address"          # typed answers that are stored another way
+MONTHS = "months"
+SHARED = {"shared.ssns": "filer_ssns_valid_for_work", "shared.form_8867": "form_8867", "shared.no_8862": "no_form_8862"}
+
+
+def _f(path, label, kind="text", *, help="", optional=False, choices=(), when=()):
+    return {"path": path, "label": label, "kind": kind, "help": help, "optional": optional,
+            "choices": [list(c) for c in choices], "when": [list(w) for w in when]}
+
+
+def _money(path, label, help="", **more):
+    return _f(path, label, "money", help=help, optional=more.pop("optional", True), **more)
+
+
+def _ask(path, label, help="", **more):
+    return _f(path, label, "yesno", help=help, choices=YES_NO, **more)
+
+
+def _fact(path, label, **more):
+    return _f(path, label, "fact", **more)
+
+
+def _screen(title, fields=(), *, gate=None, tables=(), when=(), note=""):
+    return {"title": title, "gate": gate, "fields": list(fields), "tables": list(tables), "when": [list(w) for w in when],
+            "note": note}
+
+
+def _table(path, title, add, limit, fields, **more):
+    return {"path": path, "title": title, "add": add, "limit": limit, "fields": fields, "optional": more.get("optional", False)}
+
+
+def _person(who, name, when=()):
+    return [_f(f"{who}.first", f"{name} first name and middle initial", when=when), _f(f"{who}.last", f"{name} last name", when=when),
+            _f(f"{who}.ssn", f"{name} SSN", help="Nine digits, such as 123-45-6789.", when=when),
+            _f(f"{who}.occupation", f"{name} occupation", when=when)]
+
+
+_EXPENSES = (("8", "Advertising"), ("9", "Car and truck expenses"), ("10", "Commissions and fees"), ("11", "Contract labor"),
+             ("12", "Depletion"), ("14", "Employee benefit programs"), ("15", "Insurance (other than health)"),
+             ("16a", "Mortgage interest paid to banks"), ("16b", "Other interest"), ("17", "Legal and professional services"),
+             ("18", "Office expense"), ("19", "Pension and profit-sharing plans"), ("20a", "Rent: vehicles, machinery and equipment"),
+             ("20b", "Rent: other business property"), ("21", "Repairs and maintenance"), ("22", "Supplies"),
+             ("23", "Taxes and licenses"), ("24a", "Travel"), ("24b", "Deductible meals"), ("25", "Utilities"),
+             ("26", "Wages"))
+_CONFIRM = (("claimed_as_dependent", "Can someone claim a filer as a dependent?"),
+            ("foreign_accounts", "Was there a foreign account or foreign trust?"),
+            ("other_income", "Is there any other income this form doesn't ask about?"),
+            ("other_adjustments_or_credits", "Are there other adjustments or credits?"),
+            ("tips_overtime_or_car_loan_deduction", "Is there a deduction for tips, overtime or car loan interest?"),
+            ("marketplace_insurance", "Was there health insurance from the Marketplace (Form 1095-A)?"),
+            ("household_employment", "Did a filer pay a household employee?"),
+            ("tax_exempt_interest", "Is there tax-exempt interest?"),
+            ("dependent_care_or_employer_hsa", "Are there dependent care benefits or HSA contributions?"),
+            ("deceased", "Did a filer die?"),
+            ("identity_protection_pin", "Does a filer have an IRS identity protection PIN?"),
+            ("nonresident_or_dual_status_alien", "Was a filer a nonresident or dual-status alien?"),
+            ("main_home_outside_us", "Was the main home outside the United States for half of 2025 or more?"))
+_BOXES = (("A", "A: short-term, 1099-B, cost reported"), ("B", "B: short-term, 1099-B, cost not reported"),
+          ("C", "C: short-term, no 1099-B"), ("D", "D: long-term, 1099-B, cost reported"),
+          ("E", "E: long-term, 1099-B, cost not reported"), ("F", "F: long-term, no 1099-B"),
+          ("G", "G: digital asset, short-term, 1099-DA, cost reported"), ("H", "H: digital asset, short-term, 1099-DA, cost not reported"),
+          ("I", "I: digital asset, short-term, no form"), ("J", "J: digital asset, long-term, 1099-DA, cost reported"),
+          ("K", "K: digital asset, long-term, 1099-DA, cost not reported"), ("L", "L: digital asset, long-term, no form"))
+_PAYER = [_f("name", "Payer"), _money("amount", "Amount", optional=False)]
+
+
+def _age(who, name, when=()):
+    return [_ask(f"age_blind.{who}.born_before_1961_01_02", f"{name}: born before January 2, 1961?", when=when),
+            _ask(f"age_blind.{who}.blind", f"{name}: blind?", when=when),
+            _ask(f"age_blind.{who}.ssn_valid_for_work", f"{name}: SSN valid for work?", when=when)]
+
+
+def screens():
+    b, g, e, r, a = "business.", "capital_gains.", "earned_income_credit.", "retirement.", "itemized."
+    car = (("business.has_vehicle", "yes"),)
+    return [
+        _screen("Filers and address", [
+            _f("filing_status", "Filing status", "choice",
+               choices=(("single", "Single"), ("mfj", "Married filing jointly"), ("hoh", "Head of household"))),
+            *_person("taxpayer", "Taxpayer"), *_person("spouse", "Spouse", JOINT),
+            _f("address.street", "Street address"), _f("address.apt", "Apartment number", optional=True),
+            _f("address.city", "City"), _f("address.state", "State", help="Two letters."), _f("address.zip", "ZIP code"),
+            _ask("digital_assets", "Did a filer receive, sell or exchange digital assets in 2025?")]),
+        _screen("Wages, interest and payments", [
+            _money("income.wages", "Wages (W-2 box 1)"),
+            _money("income.medicare_wages", "Medicare wages (W-2 box 5)", "Enter 0 without a W-2.", optional=False),
+            _money("income.interest", "Taxable interest"), _money("income.dividends", "Ordinary dividends"),
+            _money("income.qualified_dividends", "Qualified dividends", "Part of the ordinary dividends."),
+            _money("payments.w2_withholding", "Federal tax withheld on W-2s"),
+            _money("payments.form1099_withholding", "Federal tax withheld on 1099s"),
+            _money("payments.estimated_payments", "2025 estimated tax payments")]),
+        _screen("Schedule B", [_ask("foreign_trust", "Was there a distribution from, or a transfer to, a foreign trust?")],
+                gate=_ask("gate.schedule_b", "List the payers on Schedule B?",
+                          "Needed when interest or ordinary dividends are over $1,500."),
+                tables=[_table("interest_payers", "Interest", "Add an interest payer", 14, _PAYER, optional=True),
+                        _table("dividend_payers", "Dividends", "Add a dividend payer", 15, _PAYER, optional=True)]),
+        _screen("Dependents", gate=_ask("confirm.has_dependents", "Are there dependents?"), tables=[
+            _table("dependents", "Dependent", "Add a dependent", 4, [
+                _f("first", "First name"), _f("last", "Last name"), _f("ssn", "SSN"),
+                _f("relationship", "Relationship", help="Such as daughter, son or niece."),
+                _f("birth_date", "Birth date", "date"),
+                _ask("qualifying_child", "A qualifying child (not a qualifying relative)?"),
+                _ask("lived_with_you", "Lived with the filer more than half of 2025?"),
+                _ask("lived_in_us", "And in the United States?"), _ask("student", "Full-time student?"),
+                _ask("disabled", "Permanently and totally disabled?"),
+                _ask("us_citizen_national_or_resident", "U.S. citizen, national or resident?"),
+                _ask("ssn_valid_for_work", "SSN valid for work?"),
+                _f(MONTHS, "Months lived with the filer in the United States", "whole", when=(("gate.eic", "yes"),),
+                   help="For the earned income credit. Enter 7 for just over half the year, 12 for a child born in 2025.")])]),
+        _screen("Credit and head of household questions", [
+            _f("shared.form_8867", "Paid preparer's Form 8867", "choice",
+               choices=(("not a paid preparer", "Not a paid preparer"), ("prepared by hand", "Prepared by hand"))),
+            _ask("shared.ssns", "Does every filer have an SSN valid for work?"),
+            _fact("shared.no_8862", "No child, dependent or earned income credit was denied before (no Form 8862)"),
+            _fact("claims.unmarried_on_dec_31", "Unmarried on December 31, 2025", when=HOH),
+            _fact("claims.paid_over_half_of_home_costs", "Paid over half the cost of keeping up the home", when=HOH)],
+            when=(("confirm.has_dependents", "yes"), ("filing_status", "hoh"), ("gate.eic", "yes"))),
+        _screen("Age 65 or over, or blind", [*_age("taxpayer", "Taxpayer"), *_age("spouse", "Spouse", JOINT)],
+                gate=_ask("confirm.age_65_or_blind", "Is a filer 65 or over, or blind?")),
+        _screen("IRA, pension and social security", [
+            _money(r + "ira.gross", "IRA distributions, total"), _money(r + "ira.taxable", "IRA distributions, taxable part"),
+            _money(r + "pension.gross", "Pensions and annuities, total"),
+            _money(r + "pension.taxable", "Pensions and annuities, taxable part"),
+            _money(r + "social_security", "Social security benefits (box 5)", "Taxora figures the taxable part."),
+            _fact(r + "facts.taxable_amounts_confirmed", "The taxable amounts above are checked"),
+            _fact(r + "facts.no_early_distribution_tax", "No early withdrawal tax is due"),
+            _fact(r + "facts.no_rollover_qcd_or_pso", "No rollover, charitable distribution or public safety officer exclusion"),
+            _fact(r + "facts.no_lump_sum_election", "No lump-sum election for social security"),
+            _fact(r + "facts.no_disability_pension_before_retirement_age", "No disability pension before retirement age")],
+            gate=_ask("gate.retirement", "Is there IRA, pension or social security income?")),
+        _screen("Business (Schedule C)", [
+            _f(b + "owner", "Owner", "choice", choices=(("taxpayer", "Taxpayer"), ("spouse", "Spouse"))),
+            _f(b + "profession", "Business or profession"),
+            _f(b + "code", "Business code", help="Six digits from the Schedule C instructions."),
+            _f(b + "name", "Business name", optional=True), _f(b + "ein", "Employer ID number (EIN)", optional=True),
+            _ask(SAME, "Is the business address the same as on the return?"),
+            _f(b + "address.street", "Business street address", when=((SAME, "no"),)),
+            _f(b + "address.city_state_zip", "Business city, state and ZIP code", when=((SAME, "no"),)),
+            _f(b + "accounting_method", "Accounting method", "choice", choices=(("cash", "Cash"), ("accrual", "Accrual"))),
+            _ask(b + "started_in_2025", "Did the business start in 2025?"),
+            _ask(b + "made_1099_payments", "Did it make payments that need a Form 1099?"),
+            _ask(b + "will_file_1099s", "Were or will those Forms 1099 be filed?", when=((b + "made_1099_payments", "yes"),)),
+            _money(b + "gross_receipts", "Gross receipts", optional=False),
+            _money(b + "returns", "Returns and allowances", "Enter 0 for none.", optional=False),
+            _money(b + "social_security_wages", "Owner's W-2 social security wages (boxes 3 and 7)", "Enter 0 without a W-2.",
+                   optional=False),
+            *(_money(f"{b}expenses.{line}", f"Line {line}: {label}",
+                     "After the 50% limit." if line == "24b" else "") for line, label in _EXPENSES),
+            _ask(b + "has_vehicle", "Are there car and truck expenses on line 9?"),
+            _f(b + "vehicle.placed_in_service", "Vehicle first used for business", "date", when=car),
+            _f(b + "vehicle.business_miles", "Business miles in 2025", "whole", when=car),
+            _f(b + "vehicle.commuting_miles", "Commuting miles in 2025", "whole", when=car),
+            _f(b + "vehicle.other_miles", "Other miles in 2025", "whole", when=car),
+            _ask(b + "vehicle.available_off_duty", "Available for personal use off duty?", when=car),
+            _ask(b + "vehicle.another_vehicle", "Is another vehicle available for personal use?", when=car),
+            _ask(b + "vehicle.evidence_is_written", "Is the evidence for the miles in writing?", when=car),
+            _fact(b + "facts.materially_participated", "The owner took an active part (material participation)"),
+            _fact(b + "facts.no_inventory_or_cost_of_goods", "No inventory or cost of goods sold"),
+            _fact(b + "facts.no_home_office", "No home office deduction"),
+            _fact(b + "facts.no_depreciation_or_form_4562", "No depreciation and no Form 4562"),
+            _fact(b + "facts.not_a_statutory_employee", "Not a statutory employee"),
+            _fact(b + "facts.income_is_qualified_business_income", "All the profit is qualified business income"),
+            _fact(b + "facts.no_qbi_loss_carried_forward", "No qualified business loss carried over from 2024"),
+            _fact(b + "facts.no_health_insurance_or_retirement_plan_deduction",
+                  "No self-employed health insurance or retirement plan deduction")],
+            gate=_ask("gate.business", "Is there a business with a profit?",
+                      "One business. A loss can't be printed here."),
+            tables=[_table(b + "other_expenses", "Other expense", "Add another expense", 9,
+                           [_f("name", "Expense"), _money("amount", "Amount", optional=False)], optional=True)]),
+        _screen("Stock, fund and digital asset sales", [
+            _money(g + "capital_gain_distributions", "Capital gain distributions (1099-DIV box 2a)", "Enter 0 for none.", optional=False),
+            _money(g + "carryover.short_term", "Short-term loss carried over from 2024", "Enter 0 for none.", optional=False),
+            _money(g + "carryover.long_term", "Long-term loss carried over from 2024", "Enter 0 for none.", optional=False),
+            _fact(g + "facts.carryover_confirmed", "The carryover amounts are checked against the 2024 return"),
+            _fact(g + "facts.no_opportunity_fund", "No qualified opportunity fund investment"),
+            _fact(g + "facts.no_collectibles_small_business_stock_or_real_estate",
+                  "No collectibles, small business stock or real estate"),
+            _fact(g + "facts.no_other_schedule_d_items", "No gains from a Schedule K-1 or another form")],
+            gate=_ask("gate.sales", "Were there sales, capital gain distributions or a loss carryover?"),
+            tables=[_table(g + "sales", "Sale", "Add a sale", 200, [
+                _f("box", "Form 8949 box", "choice", choices=_BOXES), _f("description", "What was sold", help="Such as 100 sh. XYZ Co."),
+                _f("acquired", "Date acquired", help="MM/DD/YYYY, VARIOUS or INHERITED."), _f("sold", "Date sold", help="MM/DD/YYYY."),
+                _money("proceeds", "Proceeds", optional=False), _money("cost", "Cost or other basis", optional=False),
+                _f("adjustment", "Adjustment", "signed", help="Enter 0 for none."),
+                _f("code", "Adjustment code", optional=True),
+                _fact("reviewed", "Checked against the broker's form")], optional=True)]),
+        _screen("Itemized deductions (Schedule A)", [
+            _money(a + "medical", "Medical and dental expenses"),
+            _money(a + "state_income_tax", "State and local income tax", "Give this or sales tax, not both."),
+            _money(a + "sales_tax", "State and local sales tax"), _money(a + "real_estate_tax", "Real estate tax"),
+            _money(a + "personal_property_tax", "Personal property tax"),
+            _money(a + "mortgage_interest_1098", "Mortgage interest (Form 1098)"),
+            _money(a + "mortgage_average_balance", "Average mortgage balance in 2025", "Needed with mortgage interest."),
+            _money(a + "cash_gifts", "Cash gifts to charity"),
+            _fact(a + "facts.net_of_reimbursements", "The amounts leave out anything reimbursed"),
+            _fact(a + "facts.mortgage_used_only_for_home", "Every mortgage was used only to buy, build or improve the home"),
+            _fact(a + "facts.gifts_to_public_charities_with_records", "Gifts went to public charities and there are records"),
+            _fact(a + "facts.no_gift_carryover", "No gifts carried over from earlier years")],
+            gate=_ask("confirm.itemizes", "Itemize deductions?", "Only when they are more than the standard deduction.")),
+        _screen("Earned income credit", [
+            _ask("confirm.claims_earned_income_credit", "Claim the credit?", "Taxora tells you when the answer doesn't match the figures."),
+            _f(e + "birth_dates.taxpayer", "Taxpayer birth date", "date"),
+            _f(e + "birth_dates.spouse", "Spouse birth date", "date", when=JOINT),
+            _ask(e + "could_be_qualifying_child_of_another", "Could a filer be another person's qualifying child?"),
+            _fact(e + "facts.wages_are_all_earned_income", "All the wages are earned income"),
+            _fact(e + "facts.no_combat_pay", "No nontaxable combat pay"),
+            _fact(e + "facts.no_foreign_earned_income_exclusion", "No foreign earned income exclusion"),
+            _fact(e + "facts.all_children_who_qualify_are_listed", "Every child who qualifies is listed as a dependent"),
+            _fact(e + "facts.no_one_else_can_claim_the_children", "No one else can claim the children")],
+            gate=_ask("gate.eic", "Work out the earned income credit?",
+                      "Needed when income is low enough for it, even if none turns out to be due.")),
+        _screen("Direct deposit of a refund", [
+            _f("direct_deposit.routing_number", "Routing number", help="Nine digits."),
+            _f("direct_deposit.account_number", "Account number"),
+            _f("direct_deposit.account_type", "Account type", "choice", choices=(("checking", "Checking"), ("savings", "Savings")))],
+            gate=_ask("gate.deposit", "Send a refund to a bank account?", "Without this, the IRS holds the refund and sends a notice.")),
+        _screen("Last questions", [_ask(f"confirm.{name}", label) for name, label in _CONFIRM],
+                note="A Yes means the return needs something Taxora can't print here."),
+    ]
+
+
+# The part of the return each yes or no question stands for, when it isn't a stored answer itself.
+GATES = {"gate.schedule_b": ("interest_payers", "dividend_payers", "foreign_trust"), "gate.retirement": ("retirement",),
+         "gate.business": ("business",), "gate.sales": ("capital_gains",), "gate.eic": ("earned_income_credit",),
+         "gate.deposit": ("direct_deposit",)}
+
+
+def _no(message, fix="Answer it, then make the draft again."):
+    return refuse("Form 1040", "filing copy form", message, fix)
+
+
+def _put(q, path, value):
+    *parents, last = path.split(".")
+    for key in parents:
+        q = q.setdefault(key, {})
+    q[last] = value
+
+
+def _stored(field, text):
+    if field["kind"] in ("yesno", "fact"):
+        return text == "yes"
+    if field["kind"] == "whole":
+        if not text.isascii() or not text.isdigit():
+            raise _no(f"{field['label']} must be a whole number.")
+        return int(text)
+    return text.replace(",", "").replace("$", "") if field["kind"] in ("money", "signed") else text
+
+
+def _shown(when, answers):
+    return not when or any(answers.get(path, "") == value for path, value in when)
+
+
+def _read(fields, given, answers, where, missing):
+    """[(path, stored value)] for the fields shown; blanks that need an answer go to `missing`."""
+    out = []
+    for field in fields:
+        if not _shown(field["when"], answers):
+            continue
+        text = str(given.get(field["path"], "")).strip()
+        if text or field["kind"] == "fact":
+            out.append((field["path"], _stored(field, text)))
+        elif field["optional"]:
+            if field["kind"] == "text" and (field["path"].startswith("business.") or field["path"] == "code"):
+                out.append((field["path"], ""))  # stored blank
+        else:
+            missing.append(f"{where}: {field['label']}")
+    return out
+
+
+def to_return(values):
+    """The `individual_filing` return for typed {"fields": {path: text}, "tables": {path: [row, ...]}}."""
+    answers, tables = values["fields"], values.get("tables", {})
+    q, missing = {"confirm": {}, "income": {}, "payments": {}}, []
+    for screen in screens():
+        gate = screen["gate"]
+        if not _shown(screen["when"], answers):
+            continue
+        if gate:
+            answer = answers.get(gate["path"], "")
+            if answer not in ("yes", "no"):
+                missing.append(gate["label"])
+            if gate["path"].startswith("confirm."):
+                _put(q, gate["path"], answer == "yes")
+            if answer != "yes":
+                continue
+        for path, value in _read(screen["fields"], answers, answers, screen["title"], missing):
+            _put(q, path, value)
+        for table in screen["tables"]:
+            rows = [dict(_read(table["fields"], row, answers, f"{table['title']} {n}", missing))
+                    for n, row in enumerate(tables.get(table["path"], []), 1)]
+            if not rows and not table["optional"]:
+                missing.append(f"{screen['title']}: {table['add'].lower()}")
+            if rows or "." in table["path"]:
+                _put(q, table["path"], rows)
+    if missing:
+        raise _no("Still to answer: " + "; ".join(missing) + ".")
+    return _join(q, answers)
+
+
+def _join(q, answers):
+    """Move the answers that are asked once, or asked another way, to where the return keeps them."""
+    shared = q.pop("shared", None)
+    months = [row.pop(MONTHS) for row in q.get("dependents", []) if MONTHS in row]
+    if "earned_income_credit" in q:
+        eic = q["earned_income_credit"]
+        eic.update(months_lived_with_you=months, form_8867=shared["form_8867"], filer_ssns_valid_for_work=shared["ssns"])
+        eic["facts"]["no_disallowed_credit_before"] = shared["no_8862"]
+    else:
+        q["confirm"]["claims_earned_income_credit"] = False
+    if q.get("dependents") or q["filing_status"] == "hoh":
+        q.setdefault("claims", {}).update({name: shared[path.split(".")[1]] for path, name in SHARED.items()})
+    business = q.get("business")
+    if business:
+        if business.pop("same_address"):
+            business["address"] = SAME_ADDRESS
+        if business.pop("has_vehicle") != ("9" in business.setdefault("expenses", {})):
+            raise _no("Line 9 and the question about car and truck expenses don't agree.",
+                      "Enter the line 9 amount and answer Yes, or leave line 9 blank and answer No.")
+    return q
+
+
+def _typed(value):
+    if value is True or value is False:
+        return "yes" if value else "no"
+    if isinstance(value, (str, int)):
+        return str(value)
+    raise _no("The return file has an entry this form can't show.", "Use the return file as it is.")
+
+
+def _leaves(value, path=""):
+    if isinstance(value, dict):
+        for key, inner in value.items():
+            yield from _leaves(inner, f"{path}.{key}" if path else str(key))
+    else:
+        yield path, value
+
+
+def from_return(q):
+    """Typed text for a saved return. Refuses a file with entries the form can't show, so nothing is dropped."""
+    if type(q) is not dict or not isinstance(q.get("confirm"), dict):
+        raise _no("This file is not a Form 1040 return for a filing copy.", "Choose a file saved from this screen.")
+    found = screens()
+    tables = {table["path"]: table for screen in found for table in screen["tables"]}
+    known = {f["path"]: f for screen in found for f in [*screen["fields"], *([screen["gate"]] if screen["gate"] else [])]}
+    fields = {gate: "yes" if any(part in q for part in parts) else "no" for gate, parts in GATES.items()}
+    rows, strange = {}, []
+    months = (q.get("earned_income_credit") or {}).get("months_lived_with_you", []) \
+        if isinstance(q.get("earned_income_credit", {}), dict) else []
+    renamed = {**{f"claims.{name}": path for path, name in SHARED.items()},
+               "earned_income_credit.form_8867": "shared.form_8867",
+               "earned_income_credit.filer_ssns_valid_for_work": "shared.ssns",
+               "earned_income_credit.facts.no_disallowed_credit_before": "shared.no_8862"}
+    for path, value in _leaves(q):
+        if path in tables and isinstance(value, list):
+            inside = {f["path"] for f in tables[path]["fields"]}
+            rows[path] = []
+            for n, row in enumerate(value):
+                if not isinstance(row, dict) or set(row) - inside:
+                    strange.append(path)
+                    continue
+                rows[path].append({key: _typed(v) for key, v in row.items()})
+                if path == "dependents" and n < len(months):
+                    rows[path][-1][MONTHS] = _typed(months[n])
+        elif path == "earned_income_credit.months_lived_with_you":
+            continue
+        elif path == "business.address":
+            continue
+        elif renamed.get(path, path) in known:
+            fields[renamed.get(path, path)] = _typed(value)
+        else:
+            strange.append(path)
+    if strange:
+        raise _no("This form has no place for: " + ", ".join(sorted(set(strange))) + ".",
+                  "Use the return file as it is, or remove those entries.")
+    if "business" in q:
+        fields[SAME] = "yes" if q["business"].get("address") == SAME_ADDRESS else "no"
+        fields["business.has_vehicle"] = "yes" if "vehicle" in q["business"] else "no"
+    return {"fields": fields, "tables": rows}

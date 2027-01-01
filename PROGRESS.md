@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-01: typed form for a mailed 2025 Form 1040
+
+- **More > Filing copies** in the web and Android apps asks for every Form 1040 entry, so no JSON file has to be written (`taxora/individual_filing_form.py` holds the questions, `web/app/filing1040.js` draws them). Sections appear only when they apply, blank questions are marked, and the return can be saved and loaded. A file with entries the form can't show is refused, not trimmed.
+- **Checked:** 16 sample returns load and come back unchanged, with the same approval digest. In Chromium a joint return with two children was typed field by field, saved, drafted, approved and downloaded. The form was looked at on computer and phone sizes, with no sideways scrolling. Not tried on a real Android device.
+- **Checks:** the 88 test files that touch this code or the reports gave 1,192 passed, 32 skipped, 4 failed and 16 errors in a cloud container, none new. Of the browser test, only the Filing copies section was run, at phone size. The full suite was not rerun.
+
 ## 2027-01-01: stock and fund sales in a mailed 2025 Form 1040
 
 - **Form 8949 and Schedule D** (`taxora/individual_sales.py`, `capital_gains` entry) print from a list of sales, fund distributions and the loss carried over from 2024. Each sale's box is checked against its dates. Gains count as investment income for the earned income credit, and toward taxable social security.

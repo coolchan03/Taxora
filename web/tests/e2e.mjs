@@ -347,6 +347,18 @@ async function otherReturns(browser) {
     // Filing copies: a stamped draft, then the name of the person who checked it.
     await go(page, "more/filing");
     const simple = readFileSync(`${WEB}../examples/1040-filing-2025-synthetic.json`, "utf8");
+    await page.waitForSelector("#form1040 fieldset");
+    // A blank question stops the draft and is marked; a loaded file fills the typed form and comes back the same.
+    await page.click(".make-draft");
+    await page.waitForSelector(".filing-out .refusal");
+    assert.ok(await page.locator("#form1040 .error:visible").count() > 5);
+    const family = `${WEB}../examples/1040-family-filing-2025-synthetic.json`;
+    await page.setInputFiles("[name=filing-file]", family);
+    await page.waitForSelector("text=1040-family-filing-2025-synthetic.json is loaded");
+    const [saved] = await Promise.all([page.waitForEvent("download"), page.click("#save-return")]);
+    assert.deepEqual(JSON.parse(readFileSync(await saved.path(), "utf8")), JSON.parse(readFileSync(family, "utf8")));
+    await shot(page, `filing-typed-${size}`);
+    await page.selectOption("[name=filing-entry]", "file");
     await page.fill("[name=filing-json]", simple);
     await page.click(".make-draft");
     await page.waitForSelector(".filing-out button:not(.make-draft)", { timeout: 120000 });

@@ -23,7 +23,8 @@ export function send(op, args) {
 }
 
 // Whether the open return has changes that are not in a downloaded file yet.
-export const session = { unsaved: false };
+// `typedReturn` is the same for the Form 1040 typed under Filing copies, which is a file of its own.
+export const session = { unsaved: false, typedReturn: false };
 const CHANGES = /^(save_screen|calculate_screen|apply_1040|grid_put|grid_paste|put_screen|save_section_g|k1_load|screens_2026_save|restore_revision|import_prior_year)$/;
 
 // A refusal from the engine becomes an Error carrying the module's own words.

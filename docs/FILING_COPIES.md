@@ -25,6 +25,9 @@ The first command prints the digest. If anything in the input changes, the old d
 
 ## Form 1040
 
+In the web and Android apps, **More > Filing copies** asks for everything below on a typed form, and saves and loads it as
+a return file. The Windows app still takes the return file.
+
 | Entry | What it does |
 |---|---|
 | `dependents` | Up to four, each with names, SSN, relationship, `birth_date` and seven yes or no facts. Prints the dependents rows and Schedule 8812 with the child tax credit, the credit for other dependents and the refundable part |

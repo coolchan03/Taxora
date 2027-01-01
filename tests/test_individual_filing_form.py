@@ -1,0 +1,93 @@
+"""The typed Form 1040 filing copy form: every sample return can be typed, and loading a file loses nothing."""
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+import test_individual_filing as cases
+from taxora import individual_business, individual_eic, individual_filing, individual_filing_form as form
+from taxora import individual_sales, individual_schedules
+from taxora.diagnostics import DiagnosticError
+
+ROOT = Path(__file__).resolve().parents[1]
+SAMPLES = ("single", "joint", "family", "household", "saver", "older_couple", "older_single", "retired_couple",
+           "itemizer", "parent_eic", "couple_eic", "worker_eic", "banked", "designer", "investor")
+
+
+def _vehicle():
+    q = cases.designer()
+    q["business"]["expenses"]["9"] = "700"
+    q["business"].update(address={"street": "5 Oak St", "city_state_zip": "Austin, TX 78701"}, made_1099_payments=True,
+                         will_file_1099s=True,
+                         vehicle={"placed_in_service": "2023-04-09", "business_miles": 1000, "commuting_miles": 0,
+                                  "other_miles": 5000, "available_off_duty": True, "another_vehicle": False,
+                                  "evidence_is_written": True})
+    return q
+
+
+@pytest.mark.parametrize("make", [*(getattr(cases, name) for name in SAMPLES), _vehicle], ids=[*SAMPLES, "vehicle"])
+def test_a_return_survives_loading_and_typing(make):
+    q = make()
+    again = form.to_return(form.from_return(q))
+    assert again == q
+    assert individual_filing.digest(again) == individual_filing.digest(q)
+
+
+def test_every_question_the_return_needs_is_on_the_form():
+    paths = {f["path"] for s in form.screens() for f in s["fields"]} | {s["gate"]["path"] for s in form.screens() if s["gate"]}
+    wanted = {f"confirm.{name}" for name in individual_filing.CONFIRM_NOT}
+    wanted |= {f"business.facts.{n}" for n in individual_business.FACTS}
+    wanted |= {f"business.expenses.{n}" for n in individual_business.LINES}
+    wanted |= {f"capital_gains.facts.{n}" for n in individual_sales.FACTS}
+    wanted |= {f"itemized.facts.{n}" for n in individual_schedules.ITEM_FACTS}
+    wanted |= {f"retirement.facts.{n}" for n in individual_schedules.RETIREMENT_FACTS}
+    wanted |= {f"earned_income_credit.facts.{n}" for n in individual_eic.FACTS if n != "no_disallowed_credit_before"}
+    assert wanted <= paths
+
+
+def test_every_field_has_its_own_label_and_path():
+    for screen in form.screens():
+        assert screen["title"]
+        for group in [screen["fields"], *(t["fields"] for t in screen["tables"])]:
+            labels = [(f["label"], str(f["when"])) for f in group]
+            assert all(label for label, _ in labels) and len(labels) == len(set(labels)), screen["title"]
+
+
+def test_a_question_left_blank_is_named():
+    values = form.from_return(cases.single())
+    values["fields"]["confirm.foreign_accounts"] = ""
+    with pytest.raises(DiagnosticError, match="foreign"):
+        form.to_return(values)
+
+
+def test_a_section_switched_off_leaves_nothing_behind():
+    values = form.from_return(cases.itemizer())
+    values["fields"]["confirm.itemizes"] = "no"
+    q = form.to_return(values)
+    assert "itemized" not in q and q["confirm"]["itemizes"] is False
+
+
+def test_a_file_with_entries_the_form_cannot_show_is_refused():
+    q = cases.single()
+    q["income"]["royalties"] = "5"
+    with pytest.raises(DiagnosticError, match="royalties"):
+        form.from_return(q)
+
+
+@pytest.mark.parametrize("bad", ["[]", "{", '{"income": 5}', "null"])
+def test_a_file_that_is_not_a_return_is_refused(bad):
+    sys.path.insert(0, str(ROOT / "web" / "api"))
+    import web_filing
+    with pytest.raises((DiagnosticError, ValueError)):
+        web_filing.filing_form_load(bad)
+
+
+def test_the_page_can_reach_the_form():
+    sys.path.insert(0, str(ROOT / "web" / "api"))
+    import web_filing
+    from taxora_web import METHODS
+    assert {"filing_form", "filing_form_load", "filing_form_text"} <= set(METHODS)
+    json.dumps(web_filing.filing_form())
+    text = json.dumps(cases.investor())
+    assert json.loads(web_filing.filing_form_text(web_filing.filing_form_load(text))) == cases.investor()

@@ -4,6 +4,7 @@ import { saveFile, printFile } from "./files.js";
 import { sectionForm } from "./sections.js";
 import { setTheme } from "./app.js";
 import { loadForms, pdfResult } from "./print.js";
+import { form1040 } from "./filing1040.js";
 import { flushDrafts, savedNote, typed2026 } from "./entry.js";
 
 const json = (input, name) => {
@@ -175,23 +176,52 @@ function filingBlock(request) {
 }
 
 const RETURNS = [["1040", "Form 1040 (simple)"], ["1065", "Form 1065"], ["1120", "Form 1120 (simple)"], ["1120h", "Form 1120-H"],
+  ["1120s", "Form 1120-S (simple)"],
   ["ms-80-105", "Mississippi 80-105 (simple)"], ["la-it540", "Louisiana IT-540 (simple)"]];
 
 async function filing(root) {
   const form = select(RETURNS, "1040", { name: "filing-form" });
+  const entry = select([["type", "Type it here"], ["file", "Use a return file as it is"]], "type", { name: "filing-entry" });
   const file = h("input", { type: "file", accept: "application/json,.json", name: "filing-file" });
   const text = area("filing-json", "");
   const blanks = h("input", { type: "file", accept: "application/pdf", multiple: true, name: "filing-blanks" });
-  file.addEventListener("change", async () => { if (file.files[0]) text.value = await file.files[0].text(); });
+  const loaded = h("div", { "aria-live": "polite", class: "file-out" });
+  const typed = await form1040();
+  const typing = () => form.value === "1040" && entry.value === "type";
+  file.addEventListener("change", async () => {
+    loaded.replaceChildren();
+    if (!file.files[0]) return;
+    const content = await file.files[0].text();
+    try {
+      if (typing()) await typed.load(content);
+      else text.value = content;
+      loaded.replaceChildren(h("p", { role: "status" }, `${file.files[0].name} is loaded.`));
+    } catch (error) {
+      loaded.replaceChildren(refusal(error));
+    }
+  });
   const request = async () => {
-    if (!text.value.trim()) throw new Error("Load or paste the return file first.");
+    const content = typing() ? await typed.text() : text.value;
+    if (!content.trim()) throw new Error("Load or paste the return file first.");
     if (!/^(ms|la)-/.test(form.value)) await loadForms("2025", Object.values(window.taxora.build.forms["2025"]));
-    return { form: form.value, text: text.value, blanks: await uploaded(blanks.files) };
+    return { form: form.value, text: content, blanks: await uploaded(blanks.files) };
   };
-  root.append(h("p", null, "Print a return to mail. Give the return file (JSON), check the draft, then approve it."),
-    h("div", { class: "grid" }, field("Return type", form), field("Load a return file", file),
-      field("Official state PDFs (Mississippi and Louisiana only)", blanks, "Download them from the state's website first.")),
-    field("Return file contents", text), filingBlock(request));
+  const how = field("How to enter it", entry), contents = field("Return file contents", text);
+  const states = field("Official state PDFs", blanks, "Download them from the state's website first.");
+  const block = h("div", null);
+  const show = () => {
+    how.hidden = form.value !== "1040";
+    typed.node.hidden = !typing();
+    contents.hidden = typing();
+    states.hidden = !/^(ms|la)-/.test(form.value);
+    block.replaceChildren(filingBlock(request));   // a draft belongs to the return it was made from
+  };
+  form.addEventListener("change", show);
+  entry.addEventListener("change", show);
+  show();
+  root.append(h("p", null, "Print a return to mail. Enter the return, check the draft, then approve it."),
+    h("div", { class: "grid" }, field("Return type", form), how, field("Load a return file", file), states), loaded,
+    typed.node, contents, block);
 }
 
 async function uploaded(files) {
