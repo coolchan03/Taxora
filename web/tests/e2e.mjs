@@ -366,6 +366,13 @@ async function otherReturns(browser) {
     await page.click(".approve-copy");
     await page.waitForSelector("text=Filing copy made", { timeout: 120000 });
     await shot(page, `filing-${size}`);
+    // The same typed return as a 2026 draft, printed on the official 2026 forms.
+    await page.selectOption('[name="tax_year"]', "2026");
+    await page.selectOption('[name="taxpayer_citizen"]', "yes");
+    await page.click("#use-entries");
+    await page.waitForFunction(() => document.querySelector('[name="filing-json"]').value.includes('"tax_year": 2026'));
+    await page.click(".make-draft");
+    await page.waitForSelector(".filing-out button:not(.make-draft)", { timeout: 120000 });
     await go(page, "more/hoa");
     for (const [name, value] of [["gross_income", "1000"], ["exempt_function_income", "600"], ["expenditures", "1000"], ["qualifying_expenditures", "900"]])
       await page.fill(`[name=${name}]`, value);

@@ -150,7 +150,10 @@ async function filing(root) {
   file.addEventListener("change", async () => { if (file.files[0]) text.value = await file.files[0].text(); });
   const request = async () => {
     if (!text.value.trim()) throw new Error("Load or paste the return file first.");
-    if (!/^(ms|la)-/.test(form.value)) await loadForms("2025", Object.values(window.taxora.build.forms["2025"]));
+    if (!/^(ms|la)-/.test(form.value)) {
+      const year = /"tax_year"\s*:\s*2026/.test(text.value) ? "2026" : "2025";
+      await loadForms(year, Object.values(window.taxora.build.forms[year] || {}));
+    }
     return { form: form.value, text: text.value, blanks: await uploaded(blanks.files) };
   };
   const filler = await entryForm(text, () => { form.value = "1040"; });

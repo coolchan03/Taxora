@@ -1,4 +1,4 @@
-"""The fill-in form for a simple 2025 Form 1040, shared by the desktop and web screens.
+"""The fill-in form for a simple 2025 or 2026 Form 1040, shared by the desktop and web screens.
 
 build() turns what was typed into the return file taxora.individual_filing takes; that module does all the
 checking, so nothing is validated twice here.
@@ -18,7 +18,7 @@ NONE_APPLY = ("None of these apply: claimed as someone's dependent; foreign acco
 
 _PERSON = [("first", "First name and middle initial", "text"), ("last", "Last name", "text"),
            ("ssn", "Social security number", "text"), ("occupation", "Occupation", "text"),
-           ("born_before_1961", "Born before January 2, 1961", "bool"), ("blind", "Blind", "bool")]
+           ("born_before_1961", "Born 65 or more years ago (before January 2, 1961; 1962 for 2026)", "bool"), ("blind", "Blind", "bool")]
 _INCOME = {"wages": "Wages (W-2 box 1)", "medicare_wages": "Medicare wages (W-2 box 5)", "interest": "Taxable interest",
            "dividends": "Ordinary dividends", "qualified_dividends": "Qualified dividends",
            "ss_medicare_withheld": "Social security and Medicare tax withheld (W-2 boxes 4 and 6)",
@@ -33,7 +33,7 @@ _INCOME = {"wages": "Wages (W-2 box 1)", "medicare_wages": "Medicare wages (W-2 
            "capital_gain_distributions": "Capital gain distributions (1099-DIV box 2a)"}
 _DEPENDENT = {"first": "First name", "last": "Last name", "ssn": "Social security number",
               "relationship": "Relationship", "birth_date": "Birth date (YYYY-MM-DD)",
-              "lived_with_you_over_half_year": "Lived with you more than half of 2025", "lived_in_us": "In the U.S.",
+              "lived_with_you_over_half_year": "Lived with you more than half of the year", "lived_in_us": "In the U.S.",
               "full_time_student": "Full-time student", "disabled": "Permanently and totally disabled",
               "us_citizen_or_resident": "U.S. citizen, national or resident",
               "meets_dependent_tests": "I checked that this person meets the dependency tests"}
@@ -47,7 +47,11 @@ def _person(who, title):
 
 
 SECTIONS = (
-    [("Filing status", [("filing_status", "Filing status", ("single", "mfj", "hoh")),
+    [("Tax year", [("tax_year", "Tax year", ("2025", "2026")),
+                   ("taxpayer_citizen", "2026 only: I am a U.S. citizen or authorized to work in the U.S.", ("no", "yes")),
+                   ("spouse_citizen", "2026 only: my spouse is a citizen or authorized to work", ("no", "yes")),
+                   ("decline_eic", "2026 only: I give up the earned income credit", "bool")]),
+     ("Filing status", [("filing_status", "Filing status", ("single", "mfj", "hoh")),
                         ("paid_over_half_cost_of_home", "Head of household: I paid over half the cost of the home", "bool")]),
      _person("taxpayer", "You"), _person("spouse", "Spouse (joint returns)"),
      ("Address", [("address.street", "Street", "text"), ("address.apt", "Apartment", "text"),
@@ -55,7 +59,7 @@ SECTIONS = (
      ("Income", [(f"income.{name}", _INCOME[name], "text") for name in INCOME]),
      ("Payments", [("payments.w2_withholding", "Federal tax withheld on W-2s", "text"),
                    ("payments.form1099_withholding", "Federal tax withheld on 1099s and SSA-1099", "text"),
-                   ("payments.estimated_payments", "Estimated tax payments for 2025", "text")])]
+                   ("payments.estimated_payments", "Estimated tax payments for the year", "text")])]
     + [(f"Dependent {n + 1}", [(f"dependents.{n}.{name}", _DEPENDENT[name],
                                 "bool" if name in _BOOLS else RELATIONS if name == "relationship" else "text")
                                for name in DEPENDENT]
@@ -89,12 +93,12 @@ SECTIONS = (
             ("state_income_taxes", "State and local income taxes paid"),
             ("real_estate_taxes", "Real estate taxes"), ("personal_property_taxes", "Personal property taxes"),
             ("mortgage_interest", "Home mortgage interest (Form 1098 box 1)"),
-            ("mortgage_average_balance", "Average mortgage balance in 2025"),
+            ("mortgage_average_balance", "Average mortgage balance in the year"),
             ("cash_gifts", "Cash gifts to charity"))])]
     + [(f"{title} payers (only over $1,500)",
         [(f"{part}.{n}.{key}", f"Payer {n + 1} {key}", "text") for n in range(PAYER_ROWS) for key in ("name", "amount")])
        for part, title in (("interest_payers", "Interest"), ("dividend_payers", "Dividend"))]
-    + [("Questions", [("digital_assets", "Did you receive, sell or exchange a digital asset in 2025?", ("no", "yes")),
+    + [("Questions", [("digital_assets", "Did you receive, sell or exchange a digital asset in the year?", ("no", "yes")),
                       ("none_apply", NONE_APPLY, "bool")])]
 )
 
@@ -154,10 +158,19 @@ def build(values):
                                          could_be_qualifying_child_of_another=on("could_be_child_of_another"),
                                          no_prior_disallowance=on("no_prior_disallowance"))
     q["confirm"] = {}
+    if given.get("tax_year") == "2026":
+        q["tax_year"] = 2026
+        q["citizen_or_work_authorized"] = {w: given[f"{w}_citizen"] == "yes" for w in ("taxpayer", "spouse")
+                                           if w in q and f"{w}_citizen" in given}
+        if on("decline_eic"):
+            q["decline_earned_income_credit"] = True
+        for who in ("taxpayer", "spouse"):
+            if "born_before_1961" in q.get(who, {}):
+                q[who]["born_before_1962"] = q[who].pop("born_before_1961")
     if on("none_apply"):
         listed = {"has_dependents": bool(dependents), "claims_earned_income_credit": on("claim_eic"),
                   "itemizes": on("itemize"),
                   "age_65_or_blind": any(q.get(w, {}).get(f) for w in ("taxpayer", "spouse")
-                                         for f in ("born_before_1961", "blind"))}
+                                         for f in ("born_before_1961", "born_before_1962", "blind"))}
         q["confirm"] = {name: listed.get(name, False) for name in CONFIRM_NOT}
     return q

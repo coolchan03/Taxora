@@ -1,3 +1,13 @@
+# Taxora v1.0.18
+
+- **Tax year 2026 Form 1040 filing copies** on the official 2026 forms: single, joint and head of household; wages, interest, dividends, pensions, IRA, Social Security, unemployment and stock sales; standard deduction; up to four dependents.
+- Not yet for 2026, and refused with the reason: earned income credit, refundable child credit and itemizing (the IRS has not posted Schedule 3-A or Schedule A), self-employment, adjustments and the age-65 deduction.
+
+**Before you use it**
+- The 2026 Form 1040 instructions were not posted on 2027-01-01. Check 2026 copies against them before mailing.
+- No tax professional has reviewed any rule or printout. Check every page before you approve, sign or mail it.
+- The Android APK is debug-signed. It may not install over an earlier copy, and uninstalling deletes the clients stored on the phone: export them first.
+
 # Taxora v1.0.17
 
 - **1040 filing copies** now cover one profitable self-employment business (Schedules C and SE, Form 8995), educator expenses and student loan interest.

@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-01 releases 1.0.14 to 1.0.18
+- 1040 filing copies: dependents, child tax credit, earned income credit, itemized deductions, stock sales, one profitable business, educator and student loan adjustments; 1120-S filing copy. Fixed a wrong alternative minimum tax on itemized 2025 returns.
+- 1.0.18: tax year 2026 Form 1040 filing copies (`taxora/individual_2026.py`). Full suite 9,098 passed, 46 skipped; release check and browser test (14 checks) passed; fuzzed without crashes.
+- Not built for 2026: anything needing Schedule 3-A or Schedule A (not posted), business, adjustments, age-65 deduction, 2026 business-return filing copies.
+- No professional review and no real-device test.
+
 ## 2026-12-30 baseline, scoreboard and Form 1065 filing copy
 
 - Full suite with pinned references fetched: 8,717 passed, 10 failed, 52 skipped, 1 collection error before fixes; most were missing test libraries (`pymupdf`, `fonttools`). Fixed: PA fixed-asset workpaper now honors the state switch; W-2 grid test. Still failing: generic "Line N" captions on several 1120-family niche screens. The full suite was not rerun after the fixes.

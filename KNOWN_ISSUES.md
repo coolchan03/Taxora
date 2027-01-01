@@ -9,7 +9,8 @@ Updated 2027-01-01. These can't be finished from the code alone.
 | Android app updates that keep your data | No signing key | Run `scripts/create_android_keystore.sh`, then add the four `TAXORA_KEYSTORE_*` / `TAXORA_KEY_*` values as repository secrets (GitHub > Settings > Secrets and variables > Actions) |
 | Windows "unknown publisher" warning | No code-signing certificate | Buy one and add it to the Windows build, or keep clicking "Run anyway" |
 | E-filing | Needs your IRS e-file application (EFIN), Assurance Testing and an approved transmitter or A2A certificate; states have their own | Start at IRS Form 8633 / "Become an authorized e-file provider" on irs.gov; tell Taxora's developer once you have an EFIN and software ID |
-| 2026 filing copies | The IRS has posted 2026 forms but only 2025 instructions (checked 2027-01-01) | Nothing to do but wait; ask for a 2026 update once irs.gov shows 2026 instructions |
+| 2026 returns that need Schedule 3-A or Schedule A (earned income credit, refundable child credit, itemizing) | The IRS has not posted those 2026 forms (checked 2027-01-01) | Nothing to do but wait; ask for a 2026 update once irs.gov shows them |
+| Checking 2026 copies before mailing | The 2026 Form 1040, 1065, 1120-S and 1120 instructions are not posted | Ask for a 2026 update once irs.gov shows them, then review the printout |
 | Official blanks that refuse download (CA, MA, ME and others) | The sites answer HTTP 403 to automated fetches; Taxora does not get around that | Download each form in your own browser into `references/state-local/US-XX/2025/` with the pinned file name, or upload it on the form's screen |
 | Texas 2026 franchise report (your 2025 books) | Comptroller forms returned HTTP 403 | Download the 2026 forms and instructions from comptroller.texas.gov and add them to the repository's `references/` |
 | Hands-on test on your PC and phone | Only you have them | Install the latest release, try a synthetic return, note anything that breaks |
@@ -17,6 +18,7 @@ Updated 2027-01-01. These can't be finished from the code alone.
 
 ## 2027-01-01 still not built (not waiting on you)
 These are development work, not blocked:
+- 2026 filing copies cover only the simple Form 1040: not yet self-employment, adjustments, the age-65 deduction, or the 2026 Forms 1065, 1120-S, 1120 and 1120-H.
 - 1040 filing copies do not cover business losses, inventory, vehicle or home-office expenses, depreciation, Form 8949 sales, rental or K-1 income,
   education or other credits, more than four dependents, or married filing separately.
 - State business returns print computed amounts and schedules only; names, IDs, address, check boxes and signature are added by hand.

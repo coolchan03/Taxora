@@ -17,11 +17,11 @@ def _provide_blanks():
     """In the browser the official PDFs arrive as downloads; put them where the engine looks."""
     if sys.platform != "emscripten":
         return
-    source = Path("/tmp/forms2025")
-    target = reference_path("federal", "irs", "2025")
-    target.mkdir(parents=True, exist_ok=True)
-    for pdf in source.glob("*.pdf"):
-        shutil.copyfile(pdf, target / pdf.name)
+    for year in ("2025", "2026"):
+        target = reference_path("federal", "irs", year)
+        target.mkdir(parents=True, exist_ok=True)
+        for pdf in Path(f"/tmp/forms{year}").glob("*.pdf"):
+            shutil.copyfile(pdf, target / pdf.name)
 
 
 @method

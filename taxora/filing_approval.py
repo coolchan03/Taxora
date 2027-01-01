@@ -209,10 +209,11 @@ def _any_state(args, q):
 def _individual(args, q):
     from . import individual_filing as individual
 
-    templates = individual.default_template_dir()
-    if templates is None:
-        raise _refuse("The official 2025 PDFs are not downloaded.",
-                      "Run scripts/fetch_pinned_references.py for data/irs-2025-pdf-sha256.json.")
+    year = 2026 if type(q) is dict and q.get("tax_year") == 2026 else 2025
+    templates = individual.template_dir(year)
+    if not (templates / f"f1040--{year}.pdf").is_file():
+        raise _refuse(f"The official {year} PDFs are not downloaded.",
+                      f"Run scripts/fetch_pinned_references.py for data/irs-{year}-pdf-sha256.json.")
     if not args.reviewer:
         args.output.write_bytes(individual.build_pdf(q, templates))
         print(f"Draft written to {args.output}.")
