@@ -33,6 +33,7 @@ class Screen:
     fields: tuple          # (name, caption, kind, choices)
     run: object            # values dict -> result dict
     print_form: str = ""   # 2026 map for the review PDF, "" when there is none
+    note: str = ""         # shown instead of the print button
 
 
 def _money(name, caption):
@@ -547,7 +548,8 @@ SCREENS = {s.key: s for s in (
         _choice("digital_assets", "Digital assets question on page 1", YES_NO)) + tuple(
         _text(f"d{n}_{k}", f"Dependent {n} {c}") for n in range(1, 5) for k, c in (
             ("first", "first name"), ("last", "last name"), ("ssn", "social security number"),
-            ("relationship", "relationship to you"))), _names),
+            ("relationship", "relationship to you"))), _names,
+        note="These print at the top of the Form 1040 set when they are saved in a client."),
     Screen("8889", "Form 8889 health savings account (one person)", tuple(
         _choice(f"m{n}", f"HDHP coverage on {name} 1", ("none", "self", "family", "medicare"))
         for n, name in enumerate(MONTHS, 1)) + (
@@ -768,6 +770,19 @@ SCREENS.update({s.key: s for s in (
 )})
 
 
+def _add_business_screens():
+    from taxora.business_screens_2026 import screens
+    made, order = screens(Screen, REVIEWED), {}
+    for key, screen in SCREENS.items():
+        order[key] = screen
+        order.update((s.key, s) for s in made if key in ("1065", "1120s") and s.key.startswith(key))
+    SCREENS.clear()
+    SCREENS.update(order)
+
+
+_add_business_screens()
+
+
 def _printed_line(caption):
     """The line number a caption names ("Line 1z wages" -> "1z"), else "-" (the entry has no printed line)."""
     words = caption.split()
@@ -779,8 +794,8 @@ def sections_for(key):
     negative_ok = {"se_income", "l1", "l2", "l3", "l4", "l5", "l6", "l8", "l10", "l11",
                    "adjustment", "rental_loss", "other_loss", "rental_prior", "other_prior", "e32f"}
     fields = tuple(EntryField(f"{key}:{n}", c, screen.title, _printed_line(c), kind=k, choices=ch,
-                              required=k == "choice",
-                              allow_negative=n == "se_income" or n.endswith("_loss") or n in negative_ok)
+                              required=k == "choice" and "" not in ch,
+                              allow_negative=bool(screen.note) or n == "se_income" or n.endswith("_loss") or n in negative_ok)
                    for n, c, k, ch in screen.fields)
     return (EntrySection(key, screen.title, fields),)
 
@@ -808,6 +823,21 @@ def review_pdf(key, result, folder=print_2026.REFERENCE_DIR, *, taxpayer=None):
                          "Clear the spouse boxes on the names screen, or correct the filing status.")
         return build(result, folder, taxpayer=taxpayer)
     return print_2026.calculation_review(screen.print_form, result, folder)
+
+
+def client_pdf(key, values, saved, folder=print_2026.REFERENCE_DIR):
+    """The review PDF of a screen with what the client file adds to it.
+
+    ``saved(key)`` gives the saved entries of another screen. They fill the Form 1040 header, and they turn page 1 of
+    Form 1065 or 1120-S into the whole set once any of its other screens is saved.
+    """
+    from taxora import business_screens_2026 as business
+    if key in business.NAME and any(saved(key + suffix) for suffix in business.suffixes()):
+        from taxora.business_return_2026 import build_pdf
+        plain = entered(key, values)
+        return build_pdf(key, business.package(key, lambda k: plain if k == key else saved(k)), folder)
+    return review_pdf(key, calculate(key, values), folder,
+                      taxpayer=taxpayer_from(saved("1040names")) if key == "1040" else None)
 
 
 def describe(result):
@@ -931,12 +961,14 @@ def run_window(mode="Light", *, parent=None, workspace=None):
         try:
             if store is not None and not keep():
                 return "break"
-            taxpayer = taxpayer_from(workspace.entries_2026("1040names")) if store is not None else None
-            data, _manifest = review_pdf(state["key"], state["result"], taxpayer=taxpayer)
+            data, manifest = client_pdf(state["key"], state["screen"].values(),
+                                         workspace.entries_2026 if store is not None else lambda _key: {})
             target = filedialog.asksaveasfilename(parent=root, defaultextension=".pdf", filetypes=[("PDF", "*.pdf")])
             if target:
                 Path(target).write_bytes(data)
-                status.configure(text=f"Saved review copy to {target}")
+                left = len(manifest.get("omitted", ())) + len(manifest.get("open_items", ()))
+                status.configure(text=f"Saved review copy to {target}"
+                                 + (f". Its first page lists {left} documents or answers still missing." if left else ""))
         except Exception as exc:
             status.configure(text=f"Not saved: {exc}")
         return "break"

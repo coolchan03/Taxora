@@ -18,7 +18,9 @@ const NAMES = { single: "Single", mfj: "Married filing jointly", mfs: "Married f
 
 async function year2026(root) {
   const screens = await rpc("screens_2026_list");
-  const picker = select(screens.map((s) => [s.key, s.title]), "1040", { name: "screen2026" });
+  const picker = h("select", { name: "screen2026" }, [["Form 1065", /^1065/], ["Form 1120-S", /^1120s/], ["Individual and other forms", /^(?!1065|1120s)/]]
+    .map(([label, keys]) => h("optgroup", { label }, screens.filter((s) => keys.test(s.key)).map((s) => h("option", { value: s.key }, s.title)))));
+  picker.value = "1040";
   const body = h("div", null);
   const client = window.taxora.storage?.ready ? (await rpc("list_clients")).open : null;
   if (client) window.taxora.inSession = client.session;
@@ -29,7 +31,7 @@ async function year2026(root) {
     if (meta !== screens.find((s) => s.key === picker.value)) return;   // another screen was chosen while this one loaded
     const inputs = {};
     const grid = h("div", { class: "grid" }, fields.map((f) => {
-      const input = f.kind === "choice" ? select(["", ...f.choices].map((c) => [c, NAMES[c] || c])) : h("input", { autocomplete: "off" });
+      const input = f.kind === "choice" ? select(["", ...f.choices.filter(Boolean)].map((c) => [c, NAMES[c] || c])) : h("input", { autocomplete: "off" });
       input.name = f.name;
       input.value = given[f.name.split(":").pop()] || given[f.name] || "";
       inputs[f.name] = input;
@@ -68,8 +70,8 @@ async function year2026(root) {
       }
       const made = await rpc("screens_2026_pdf", { key: meta.key, values: values() });
       return pdfResult(made.path, "taxora-2026-review.pdf", made.manifest);
-    }) : h("p", { class: "note" }, meta.key === "1040names" ? "These print at the top of the Form 1040 set when they are saved in a return."
-      : "No checked 2026 print map; copy the results onto the official form.");
+    }) : h("p", { class: "note" }, meta.note
+      || "No checked 2026 print map; copy the results onto the official form.");
     body.replaceChildren(grid, h("div", { class: "actions" }, run, save, print), client ? state
       : h("p", { class: "note", id: "state2026" }, "These entries are not kept. ", h("a", { href: window.taxora.home }, "Start or open a return"), " to save them."), out);
   };

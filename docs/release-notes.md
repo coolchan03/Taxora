@@ -11,6 +11,7 @@
 - **Form 8995 for 2026:** its lines print on a worksheet page, because the official form isn't on hand.
 - **Inventory:** `scripts/coverage_inventory.py` writes `docs/COVERAGE_INVENTORY.md` and its table; `docs/source_search_2026.csv` records the searches for 22 missing files.
 - **2026 entries** are saved in the client file, and a names screen fills the top of the printed 2026 Form 1040 set.
+- **2026 Forms 1065 and 1120-S** can be typed on screens, with up to six owners, and print as a whole set.
 - **Aera import:** contra balances (accumulated depreciation, overdrafts, deficits) are accepted and listed for review.
 
 ## 1.0.14 (2026-12-30)

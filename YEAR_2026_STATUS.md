@@ -49,7 +49,7 @@ This section replaces older lines below that say otherwise.
   helper (the pinned 2026 form is one page). Reviewed entries only; results state
   `instructions_reviewed=False`, `can_file=False`, `can_efile=False`. The 2026 business PDF,
   return and print sets still refuse; no 2026 business return is filing-ready.
-- **Screens and print maps:** 39 screens in `screens_2026.py` (`python -m taxora entry-2026`),
+- **Screens and print maps:** 61 screens in `screens_2026.py` (`python -m taxora entry-2026`),
   adding Forms 2441 (credit and benefits), 461, 4835, 4970, 5329, 8582, 8801, 8829, 8839
   (adoption and employer benefits), 8941, 4972, 6781, Schedules B, C, E Part I, F and a Form
   1120 provisional calculate-only screen. 15 new visually checked maps (1040sb, 1040sc, 1040se,

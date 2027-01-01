@@ -25,7 +25,7 @@ ROUTES = ("individual-workpaper", "employment-tax", "corporate-workpaper", "corp
 
 @method
 def screens_2026_list():
-    return [{"key": key, "title": s.title, "printable": bool(s.print_form)} for key, s in screens_2026.SCREENS.items()]
+    return [{"key": key, "title": s.title, "printable": bool(s.print_form), "note": s.note} for key, s in screens_2026.SCREENS.items()]
 
 
 @method
@@ -53,10 +53,8 @@ def screens_2026_save(key, values):
 
 @method
 def screens_2026_pdf(key, values):
-    taxpayer = None
-    if key == "1040" and ws().store is not None:
-        taxpayer = screens_2026.taxpayer_from(ws().entries_2026("1040names"))
-    pdf, manifest = screens_2026.review_pdf(key, screens_2026.calculate(key, values), FORMS_2026, taxpayer=taxpayer)
+    saved = ws().entries_2026 if ws().store is not None else lambda _key: {}
+    pdf, manifest = screens_2026.client_pdf(key, values, saved, FORMS_2026)
     OUT.mkdir(parents=True, exist_ok=True)
     target = OUT / "review-2026.pdf"
     target.write_bytes(pdf)
