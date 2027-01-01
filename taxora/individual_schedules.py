@@ -321,8 +321,52 @@ def schedule_8812(q, result):
     return out
 
 
+ACCOUNT_FACTS = ("no_foreign_trust_distribution_or_transfer", "under_the_form_8938_limits", "all_foreign_income_is_entered")
+COUNTRY_BOXES = (("w61", 252), ("w62", 396))  # Schedule B line 7b and the line under it, with their widths
+
+
+def account_values(q):
+    """Schedule B Part III when there was a foreign account, {} without the entry.
+
+    Line 7a asks whether FinCEN Form 114 is required; line 7b then names the countries. Form 8938 is not printed.
+    """
+    if "foreign_accounts" not in q:
+        return {}
+    given = q["foreign_accounts"]
+    if q["confirm"]["foreign_accounts"] is not True:
+        raise _no("confirm foreign_accounts must be true exactly when the foreign_accounts entry is given.")
+    if type(given) is not dict or set(given) - {"countries"} != {"fbar_required", "facts"}:
+        raise _no("foreign_accounts needs exactly: facts, fbar_required; and countries when fbar_required is true.")
+    facts = given["facts"]
+    wrong = [fact for fact in ACCOUNT_FACTS if type(facts) is not dict or facts.get(fact) is not True]
+    if wrong or set(facts) != set(ACCOUNT_FACTS):
+        raise _no("foreign_accounts needs these facts true: " + ", ".join(wrong or ACCOUNT_FACTS) + ".",
+                  "A foreign trust can need Form 3520, and larger accounts Form 8938, which are not printed.")
+    required, text = given["fbar_required"], given.get("countries", "")
+    if type(required) is not bool:
+        raise _no("foreign_accounts fbar_required must be true or false.")
+    if type(text) is not str or bool(text.strip()) != required:
+        raise _no("foreign_accounts countries must name each country exactly when fbar_required is true.")
+    out = {(1, "cb1"): "X", (1, "cb3" if required else "cb4"): "X", (1, "cb6"): "X"}
+    left = [f"{name.strip()}," for name in text.split(",") if name.strip()]
+    problems = mail_problems(None, {f"country {n}": name for n, name in enumerate(left, 1)})
+    if problems:
+        raise _no("foreign_accounts: " + "; ".join(problems) + ".")
+    if left:
+        left[-1] = left[-1][:-1]
+    for box, size in COUNTRY_BOXES:
+        line = []
+        while left and not too_wide([("countries", " ".join([*line, left[0]]), size)], 9):
+            line.append(left.pop(0))
+        if line:
+            out[1, box] = " ".join(line)
+    if left:
+        raise _no("foreign_accounts countries don't fit on Schedule B line 7b, and a statement is not printed.")
+    return out
+
+
 def check_payers(q, income, limit):
-    """{entry: [(name, Decimal)]} for Schedule B, {} when the return doesn't need it."""
+    """{entry: [(name, Decimal)]} for Schedule B, {} when the return doesn't need Parts I and II."""
     given = {key: q[key] for key in PAYER_ROWS if key in q}
     for entry, (amount, _, _, _) in PAYER_ROWS.items():
         if income[amount] > limit and entry not in given:
@@ -357,6 +401,10 @@ def schedule_b(q, payers, keys):
     """Schedule B print values. ``keys`` maps (page, box number) to the field map's key."""
     from .schedule_b import schedule_b as figure
 
+    accounts = account_values(q)
+    if not payers:
+        name, ssn = header(q)
+        return {(1, "w1"): name, (1, "w2"): ssn, **accounts}
     interest, dividends = ([(payer, f"{amount:.2f}") for payer, amount in payers[entry]]
                            for entry in ("interest_payers", "dividend_payers"))
     done = figure(interest=interest, excludable="0", dividends=dividends,
@@ -368,6 +416,8 @@ def schedule_b(q, payers, keys):
         for n, (payer, amount) in enumerate(payers[entry]):
             out[1, keys[1, first + 2 * n]] = payer
             out[1, keys[1, first + 2 * n + 1]] = f"{amount:.2f}"
-    if done["part3_required"]:
+    if accounts:
+        out.update(accounts)
+    elif done["part3_required"]:
         out[1, "cb2"] = out[1, "cb6"] = "X"  # lines 7a and 8: No
     return out

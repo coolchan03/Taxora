@@ -170,7 +170,6 @@ _CAR_FACTS = (
     ("lender_not_related", "No lender is related to a filer"),
     ("interest_not_deducted_elsewhere", "None of the interest is deducted on another schedule"))
 _CONFIRM = (("claimed_as_dependent", "Can someone claim a filer as a dependent?"),
-            ("foreign_accounts", "Was there a foreign account or foreign trust?"),
             ("other_income", "Is there any other income this form doesn't ask about?"),
             ("other_adjustments_or_credits", "Are there adjustments or credits this form didn't ask about?"),
             ("marketplace_insurance", "Was there health insurance from the Marketplace (Form 1095-A)?"),
@@ -256,6 +255,18 @@ def screens():
             _money("payments.w2_withholding", "Federal tax withheld on W-2s"),
             _money("payments.form1099_withholding", "Federal tax withheld on 1099s"),
             _money("payments.estimated_payments", "2025 estimated tax payments")]),
+        _screen("Foreign accounts (Schedule B, Part III)", [
+            _ask("foreign_accounts.fbar_required", "Must a foreign account report (FinCEN Form 114) be filed?",
+                 "Yes when all the accounts together were over $10,000 at any time in 2025, with a few exceptions. It is filed online with "
+                 "FinCEN, not with this return."),
+            _f("foreign_accounts.countries", "Countries where the accounts are", when=(("foreign_accounts.fbar_required", "yes"),),
+               help="Separate them with commas."),
+            _fact("foreign_accounts.facts.no_foreign_trust_distribution_or_transfer", "No money from, or transfer to, a foreign trust"),
+            _fact("foreign_accounts.facts.under_the_form_8938_limits",
+                  "Foreign assets were $50,000 or less on December 31 and never over $75,000 (on a joint return, $100,000 and $150,000)"),
+            _fact("foreign_accounts.facts.all_foreign_income_is_entered", "The income from these accounts is entered on this return")],
+            gate=_ask("confirm.foreign_accounts", "Was there a foreign bank or investment account, or a foreign trust?",
+                      "Include an account a filer could sign for.")),
         _screen("Schedule B", [_ask("foreign_trust", "Was there a distribution from, or a transfer to, a foreign trust?")],
                 gate=_ask("gate.schedule_b", "List the payers on Schedule B?",
                           "Needed when interest or ordinary dividends are over $1,500."),

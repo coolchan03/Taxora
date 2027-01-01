@@ -86,7 +86,7 @@ class FilingFormWindowTests(unittest.TestCase):
 
     def test_saving_goes_to_the_first_question_left_blank(self):
         self.load(cases.single())
-        self.window.values["fields"]["confirm.foreign_accounts"] = ""
+        self.window.values["fields"]["confirm.deceased"] = ""
         self.window.show(0)
         self.assertIsNone(self.save())
         self.assertEqual(self.window.index, len(self.window.screens) - 1)

@@ -1,5 +1,10 @@
 # Taxora progress
 
+## 2027-01-01: foreign accounts on a mailed 2025 Form 1040
+
+- **Schedule B Part III** takes foreign accounts, with the countries when FinCEN Form 114 is required. It prints even without interest or dividends.
+- **Checks:** the printed form and the phone-size screen were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
 ## 2027-01-01: early IRA and pension withdrawals on a mailed 2025 Form 1040
 
 - **The 10% additional tax** goes on Schedule 2 line 8 with its check box, or on a Form 5329 for each filer when there is an exception or another distribution code (`taxora/individual_early.py`).

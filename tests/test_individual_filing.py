@@ -2087,6 +2087,53 @@ def test_a_married_owner_of_55_has_the_extra_1000_on_line_7():
     assert sheet[1, "w2"] == "000-00-0002" and sheet[1, "cb2"] == "X" and (1, "14a") not in sheet
 
 
+ACCOUNT_FACTS = {name: True for name in ("no_foreign_trust_distribution_or_transfer", "under_the_form_8938_limits", "all_foreign_income_is_entered")}
+
+
+def account_holder(q=None, fbar=True, countries="Canada, France"):
+    """A foreign account, with or without interest over $1,500."""
+    q = q or single()
+    q["confirm"]["foreign_accounts"] = True
+    q["foreign_accounts"] = {"fbar_required": fbar, **({"countries": countries} if countries else {}), "facts": dict(ACCOUNT_FACTS)}
+    return q
+
+
+def saving_account_holder():
+    return account_holder(saver(), False, "")
+
+
+def test_a_foreign_account_needs_only_part_iii_of_schedule_b():
+    sheet = f.figure(account_holder())["1040sb"]
+    assert {k: v for k, v in sheet.items() if k[1] not in ("w1", "w2")} == \
+        {(1, "cb1"): "X", (1, "cb3"): "X", (1, "w61"): "Canada, France", (1, "cb6"): "X"}
+
+
+def test_a_foreign_account_under_the_fbar_limit_names_no_country():
+    sheet = f.figure(saving_account_holder())["1040sb"]
+    assert {(1, "cb1"), (1, "cb4"), (1, "cb6")} <= set(sheet) and not {(1, "cb2"), (1, "cb3"), (1, "w61")} & set(sheet)
+    assert Decimal(sheet[1, "4"]) == 2000
+
+
+def test_many_countries_run_on_to_the_second_line():
+    names = ["United Kingdom", "Switzerland", "Liechtenstein", "Luxembourg", "New Zealand", "South Africa"]
+    sheet = f.figure(account_holder(countries=", ".join(names)))["1040sb"]
+    assert f"{sheet[1, 'w61']} {sheet[1, 'w62']}" == ", ".join(names) and sheet[1, "w61"].endswith(",")
+
+
+@pytest.mark.parametrize("make,why", [
+    (lambda: {k: v for k, v in account_holder().items() if k != "foreign_accounts"}, "foreign_accounts"),
+    (lambda: {**account_holder(), "confirm": dict(NONE_APPLY)}, "confirm foreign_accounts"),
+    (lambda: account_holder(countries=""), "countries"),
+    (lambda: account_holder(fbar=False), "countries"),
+    (lambda: account_holder(fbar="yes"), "true or false"),
+    (lambda: account_holder(countries=", ".join(["Liechtenstein"] * 20)), "statement"),
+    (lambda: {**account_holder(), "foreign_accounts": {"fbar_required": False, "countries": "", "facts": {}}}, "under_the_form_8938_limits"),
+])
+def test_foreign_accounts_it_cannot_print_are_refused(make, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(make())
+
+
 EARLY_FACTS = {name: True for name in (
     "no_simple_ira_in_its_first_two_years", "no_roth_or_modified_endowment_distribution", "no_disaster_distribution_or_repayment")}
 

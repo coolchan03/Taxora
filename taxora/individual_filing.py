@@ -48,7 +48,8 @@ CONFIRM_NOT = ("age_65_or_blind", "claimed_as_dependent", "has_dependents", "ite
                "nonresident_or_dual_status_alien", "main_home_outside_us")
 ANSWERED_BY = {"has_dependents": ("dependents",), "age_65_or_blind": ("age_blind",), "itemizes": ("itemized",),
                "claims_earned_income_credit": ("earned_income_credit",), "tips_overtime_or_car_loan_deduction": additional.ENTRIES,
-               "tax_exempt_interest": ("tax_exempt",), "identity_protection_pin": ("identity_pins",)}
+               "tax_exempt_interest": ("tax_exempt",), "identity_protection_pin": ("identity_pins",),
+               "foreign_accounts": ("foreign_accounts",)}
 SCHEDULE_B_LIMIT = Decimal("1500")
 # Box widths in points, from the pinned 2025 Form 1040.
 WIDTHS = {"first": 215, "last": 214, "street": 381, "apt": 48, "city": 294, "state": 63, "zip": 70,
@@ -57,7 +58,7 @@ AGI_LIMIT = Decimal("500000")  # the state and local tax limit shrinks above thi
 INCOME = ("wages", "medicare_wages", "interest", "dividends", "qualified_dividends", "section_199a_dividends")
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
-OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "age_blind",
+OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "foreign_accounts", "age_blind",
             "retirement", "early_withdrawals", "itemized", "earned_income_credit", "direct_deposit", "business", "business_deduction", "capital_gains", "depreciation",
             "adjustments", "ira_deduction", "rentals", "child_care", "education", "savers_credit", "hsa", "high_income", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
             *additional.ENTRIES}
@@ -165,6 +166,7 @@ def _checked(q):
             and "earned_income_credit" not in q and statuses.may_claim_eic(q) and not schedules.credit_impossible(q, income, dependents):
         raise _no("Income this low may qualify for the earned income credit.",
                   "Add the earned_income_credit entry, which also settles that no credit is due.")
+    schedules.account_values(q)
     payers = schedules.check_payers(q, income, SCHEDULE_B_LIMIT)
     if income["qualified_dividends"] > income["dividends"]:
         raise _no("qualified dividends can't be more than dividends.")
@@ -339,7 +341,7 @@ def figure(q):
     listed = eic.schedule_eic(q, earned) if earned and q["confirm"]["claims_earned_income_credit"] else None
     if listed:
         out["1040sei"] = listed
-    if payers:
+    if payers or "foreign_accounts" in q:
         out["1040sb"] = schedules.schedule_b(q, payers, box_keys("1040sb"))
     return out
 

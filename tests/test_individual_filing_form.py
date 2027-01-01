@@ -13,7 +13,7 @@ from taxora.diagnostics import DiagnosticError
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = ("single", "joint", "family", "household", "saver", "older_couple", "older_single", "retired_couple",
-           "itemizer", "parent_eic", "couple_eic", "worker_eic", "banked", "designer", "home_designer", "home_owner", "renter", "losing", "driver", "old_driver", "changed_driver", "insured", "graduate", "separated", "survivor", "laid_off", "high_earner", "high_earning_couple", "high_earning_owner", "high_earning_consultant", "fund_holder", "fund_holding_designer", "fund_holding_consultant", "retirement_saver", "health_saver", "part_year_saver", "early_withdrawer", "early_home_buyer", "early_couple", "saving_student_family", "waiter", "minded_student_family", "student_family", "minded", "landlord", "limited_landlord", "new_landlord", "furnished_landlord",
+           "itemizer", "parent_eic", "couple_eic", "worker_eic", "banked", "designer", "home_designer", "home_owner", "renter", "losing", "driver", "old_driver", "changed_driver", "insured", "graduate", "separated", "survivor", "laid_off", "high_earner", "high_earning_couple", "high_earning_owner", "high_earning_consultant", "fund_holder", "fund_holding_designer", "fund_holding_consultant", "retirement_saver", "health_saver", "part_year_saver", "early_withdrawer", "early_home_buyer", "early_couple", "account_holder", "saving_account_holder", "saving_student_family", "waiter", "minded_student_family", "student_family", "minded", "landlord", "limited_landlord", "new_landlord", "furnished_landlord",
            "investor")
 
 
@@ -83,24 +83,24 @@ def test_a_saved_return_has_nothing_unanswered(name):
 
 def test_unanswered_questions_name_their_section_and_row():
     values = form.from_return(cases.landlord())
-    values["fields"].update({"confirm.foreign_accounts": "", "rentals.facts.no_personal_use": ""})
+    values["fields"].update({"confirm.deceased": "", "rentals.facts.no_personal_use": ""})
     values["tables"]["rentals.properties"][0]["rents"] = " "
     titles = [s["title"] for s in form.screens()]
     rental, last = titles.index("Rental property (Schedule E)"), len(titles) - 1
     assert form.unanswered(values) == [
-        (rental, ("rentals.facts.no_personal_use",)), (rental, ("rentals.properties", 0, "rents")), (last, ("confirm.foreign_accounts",))]
+        (rental, ("rentals.facts.no_personal_use",)), (rental, ("rentals.properties", 0, "rents")), (last, ("confirm.deceased",))]
     values["tables"]["rentals.properties"] = []
     assert (rental, ("rentals.properties",)) in form.unanswered(values)
     values["fields"]["gate.rentals"] = "no"
-    assert form.unanswered(values) == [(last, ("confirm.foreign_accounts",))]
+    assert form.unanswered(values) == [(last, ("confirm.deceased",))]
     values["fields"]["gate.rentals"] = ""
     assert form.unanswered(values)[0] == (rental, ("gate.rentals",))
 
 
 def test_a_question_left_blank_is_named():
     values = form.from_return(cases.single())
-    values["fields"]["confirm.foreign_accounts"] = ""
-    with pytest.raises(DiagnosticError, match="foreign"):
+    values["fields"]["confirm.deceased"] = ""
+    with pytest.raises(DiagnosticError, match="die|dece"):
         form.to_return(values)
 
 
