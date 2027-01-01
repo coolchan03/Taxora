@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-01: older vehicles and rental appliances on a mailed 2025 Form 1040
+
+- **A business vehicle first used in 2018 to 2024** is depreciated in Form 4562 Part V, with the yearly limit for cars, when its business use is the same as in its first year.
+- **Appliances, carpets and furniture** bought for a rental after January 19, 2025 are deducted in full on Form 4562 line 14.
+- **Checks:** samples match hand figures, and both printed Forms 4562 and the phone-size screen were looked at. 148 related test files gave 2,169 passed, 47 skipped, 12 failed and 18 errors in a cloud container, none new. The full suite was not rerun.
+
 ## 2027-01-01: new rental buildings on a mailed 2025 Form 1040
 
 - **A building first rented in 2025** is depreciated over 27.5 or 39 years from the middle of the month, with its own Form 4562. The steps come from the 2025 Instructions for Form 4562, read as a stored web copy.

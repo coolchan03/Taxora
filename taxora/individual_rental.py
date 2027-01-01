@@ -12,13 +12,15 @@ over count as the adjustment, which is more than the true amount.
 
 Line 18: a building first rented in 2025 is depreciated here by the steps in the 2025 Instructions for Form 4562, column (g)
 (stored web copy): straight line over 27.5 or 39 years, from the middle of the month. For anything older it is the preparer's
-figure from the depreciation schedule, because a building on the optional tables has to stay on them.
+figure from the depreciation schedule, because a building on the optional tables has to stay on them. Appliances, carpets and
+furniture bought after January 19, 2025 get the 100% special allowance (`bonus_depreciation`), so nothing is left to spread.
 
 Refused rather than guessed: other passive activities and credits, personal use, vacation rentals, land, royalties, car
-expenses and other property first depreciated in 2025, a rental that is a qualified business, and a sale.
+expenses, appliances bought earlier, new appliances beside new business equipment (one mid-quarter test covers both) and other property first depreciated in 2025, a rental that is a qualified business, and a sale.
 """
 from decimal import ROUND_HALF_UP, Decimal
 
+from . import bonus_depreciation
 from .business_attachments import _translate
 from .corporate_filing import mail_problems
 from .form8582 import form8582
@@ -38,6 +40,7 @@ TYPES = ("1", "2", "4")  # single family, multi-family, commercial
 COSTS = (*EXPENSE_LINES, "19")
 PROPERTY = {"address", "type", "fair_rental_days", "rents"}
 PRIOR = "prior_unallowed_loss"
+APPLIANCES = "new_appliances"
 BUILDING = {"building_first_rented", "building_basis"}
 # By type: the recovery period, and the Form 4562 line 19i or 19j boxes for columns (b), (c) and (g).
 RECOVERY = {"1": ("27.5", "w58", "w59", "w63"), "2": ("27.5", "w58", "w59", "w63"), "4": ("39", "w70", "w71", "w75")}
@@ -75,8 +78,8 @@ def _building(row, where):
 
 def _property(row, n):
     where = f"rentals property {n}"
-    if type(row) is not dict or PROPERTY - set(row) or set(row) - PROPERTY - {PRIOR} - BUILDING - set(COSTS):
-        raise _no(f"{where} needs {', '.join(sorted(PROPERTY))} and takes only expense lines 5 to 19, {PRIOR}, "
+    if type(row) is not dict or PROPERTY - set(row) or set(row) - PROPERTY - {PRIOR, APPLIANCES} - BUILDING - set(COSTS):
+        raise _no(f"{where} needs {', '.join(sorted(PROPERTY))} and takes only expense lines 5 to 19, {PRIOR}, {APPLIANCES}, "
                   "building_first_rented and building_basis.")
     _text(row["address"], f"{where} address", 505, 9)
     if row["type"] not in TYPES:
@@ -92,9 +95,16 @@ def _property(row, n):
         if "18" in costs:
             raise _no(f"{where} line 18 is figured from the building first rented in 2025.", "Leave out line 18.")
         costs["18"] = building["deduction"]
+    older = Decimal(0) if building else costs.get("18", Decimal(0))
+    appliances = _whole_amount(row.get(APPLIANCES, "0"), f"{where} {APPLIANCES}")
+    if appliances:
+        appliances = bonus_depreciation.allowance(2025, f"{appliances:.2f}", acquired_after_jan19_2025=True,
+                                                  long_production_or_aircraft=False)
+        costs["18"] = costs.get("18", Decimal(0)) + appliances
     prior = _whole_amount(row.get(PRIOR, "0"), f"{where} {PRIOR}")
     return {"name": "ABC"[n - 1], "rents": f"{rents:.2f}", "expenses": {line: f"{v:.2f}" for line, v in costs.items()},
-            "prior_unallowed": f"{prior:.2f}", "current": rents - sum(costs.values()), "building": building}
+            "prior_unallowed": f"{prior:.2f}", "current": rents - sum(costs.values()), "building": building,
+            "appliances": appliances, "older": older}
 
 
 def _limit(rows, status, modified_income):
@@ -141,6 +151,10 @@ def figure(q, modified_income):
         raise _no("rentals other_expense says what line 19 is, and is given exactly when there is a line 19 amount.")
     if "other_expense" in given:
         _text(given["other_expense"], "rentals other_expense", 150, 9)
+    business = q.get("depreciation", {})
+    if any(row["appliances"] for row in rows) and (business.get("equipment_2025") or "acquired" in business.get("vehicle", {})):
+        raise _no("New appliances for a rental and new equipment for a business share one mid-quarter test, which is not figured here.",
+                  "Prepare the Forms 4562 by hand.")
     form = _limit(rows, q["filing_status"], modified_income)
     part1 = schedule_e_part1(rows)
     return {"net": Decimal(part1["line26"]), "rows": rows, "part1": part1, "form8582": form,
@@ -193,11 +207,11 @@ def _form_8582(q, rent):
 
 
 def print_values(q, rent):
-    """{form: values} for Schedule E and, when they are needed, Form 8582 and a Form 4562 for each new building."""
+    """{form: values} for Schedule E and, when they are needed, Form 8582 and a Form 4562 for each property with something new."""
     out = {"1040se": _schedule_e(q, rent)}
     if rent["form8582"]:
         out["8582"] = _form_8582(q, rent)
-    sheets = [_form_4562(q, row) for row in rent["rows"] if row["building"]]
+    sheets = [_form_4562(q, row) for row in rent["rows"] if row["building"] or row["appliances"]]
     if sheets:
         out["4562"] = sheets
     return out
@@ -206,10 +220,15 @@ def print_values(q, rent):
 def _form_4562(q, row):
     name, ssn = header(q)
     building = row["building"]
-    _, month, basis, deduction = RECOVERY[building["type"]]
-    return {**_translate("4562", {1: {1: name, 2: f"Rental property {row['name']}", 3: ssn}}),
-            (1, month): f"{building['placed']:%m/%Y}", (1, basis): f"{building['basis']:.2f}",
-            (1, deduction): f"{building['deduction']:.2f}", (2, "22"): f"{building['deduction']:.2f}"}
+    out = {**_translate("4562", {1: {1: name, 2: f"Rental property {row['name']}", 3: ssn}}), (2, "22"): row["expenses"]["18"]}
+    for line, amount in (("14", row["appliances"]), ("17", row["older"])):
+        if amount:
+            out[1, line] = f"{amount:.2f}"
+    if building:
+        _, month, basis, deduction = RECOVERY[building["type"]]
+        out.update({(1, month): f"{building['placed']:%m/%Y}", (1, basis): f"{building['basis']:.2f}",
+                    (1, deduction): f"{building['deduction']:.2f}"})
+    return out
 
 
 def _schedule_e(q, rent):

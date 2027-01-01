@@ -1234,13 +1234,55 @@ def test_a_car_and_equipment_add_up():
 
 
 @pytest.mark.parametrize("make,why", [
-    (lambda: driver(placed="2024-03-05", acquired="2024-03-01"), "first used in 2025"),
+    (lambda: driver(placed="2024-03-05", acquired="2024-03-01"), "before 2025"),
     (lambda: driver(acquired="2025-03-06"), "acquired"),
     (lambda: driver("0"), "cost"),
     # the truck alone moves the total over 40% in the last quarter, which changes the equipment's own convention
     (lambda: driver("50000", passenger=False, placed="2025-11-05", new=[item(acquired="2025-01-10")]), "convention"),
 ])
 def test_a_car_it_cannot_figure_is_refused(make, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(make())
+
+
+def old_driver(placed="2023-06-10", business=10000, **change):
+    """A work car first used in 2023 and always used only for the business: 60,000 less a 20,200 first-year deduction."""
+    q = driver(business=business, placed=placed)
+    q["depreciation"]["vehicle"] = {"description": "Automobile", "cost": "60000", "depreciable_basis": "39800",
+                                    "earlier_depreciation": "32936", "first_year_business_percent": "100", "method": "MACRS",
+                                    "convention": "HY", "passenger_automobile": True, "uses_actual_expenses": True, **change}
+    return q
+
+
+def test_an_older_car_stops_at_its_limit_for_2025():
+    """39,800 x 19.2% = 7,641.60, under the 11,700 limit for a car in its third year."""
+    forms = f.figure(old_driver())
+    sheet = forms["4562"]
+    assert _amounts(sheet, (2, "w6"), (2, "w7"), (2, "w10"), (2, "28"), (2, "22")) == [60000, 39800, *[Decimal("7641.60")] * 3]
+    assert [sheet[2, k] for k in ("w4", "w5", "w8", "w9")] == ["06/10/2023", "100.00", "5 yrs", "200 DB-HY"]
+    assert (2, "25") not in sheet and Decimal(forms["1040sc"][1, "13"]) == Decimal("7641.60")
+    # a 90,000 basis would give 17,280
+    sheet = f.figure(old_driver(cost="90000", depreciable_basis="90000", earlier_depreciation="40000"))["4562"]
+    assert Decimal(sheet[2, "28"]) == 11700
+
+
+def test_an_older_truck_has_no_limit_and_keeps_its_quarter():
+    """Bought in November 2023, mid-quarter: 90,000 x 22.80%."""
+    sheet = f.figure(old_driver("2023-11-10", cost="90000", depreciable_basis="90000", earlier_depreciation="38700",
+                                passenger_automobile=False, convention="MQ"))["4562"]
+    assert sheet[2, "w9"] == "200 DB-MQ" and Decimal(sheet[2, "28"]) == 20520
+
+
+@pytest.mark.parametrize("make,why", [
+    (lambda: old_driver(business=8000), "changed"),
+    (lambda: old_driver("2017-06-10"), "2018"),
+    (lambda: old_driver(method="SL"), "method"),
+    (lambda: old_driver(convention="XX"), "convention"),
+    (lambda: old_driver(first_year_business_percent="101"), "first_year_business_percent"),
+    (lambda: old_driver(depreciable_basis="60001"), "asis"),
+    (lambda: old_driver(acquired="2023-06-01"), "exactly"),
+])
+def test_an_older_car_it_cannot_figure_is_refused(make, why):
     with pytest.raises(DiagnosticError, match=why):
         f.figure(make())
 
@@ -1528,6 +1570,29 @@ def test_a_new_building_needs_its_date_and_basis():
     del row["building_basis"]
     with pytest.raises(DiagnosticError, match="both"):
         f.figure(landlord("60000", row))
+
+
+def furnished_landlord():
+    return landlord("60000", house(new_appliances="1500"))
+
+
+def test_appliances_bought_for_a_rental_get_the_full_special_allowance():
+    """5,000 on the building's schedule goes to line 17 and the 1,500 refrigerator to line 14."""
+    sheets = f.figure(furnished_landlord())
+    assert _amounts(sheets["1040se"], (1, "18"), (1, "21"), (1, "23d")) == [6500, 2500, 6500]
+    form, = sheets["4562"]
+    assert _amounts(form, (1, "14"), (1, "17"), (2, "22")) == [1500, 5000, 6500]
+    form, = f.figure(landlord("60000", new_house(new_appliances="1500")))["4562"]
+    assert _amounts(form, (1, "14"), (1, "w63"), (2, "22")) == [1500, Decimal("3666.67"), Decimal("5166.67")]
+    assert (1, "17") not in form
+
+
+def test_new_appliances_and_new_business_equipment_are_refused_together():
+    """The mid-quarter test counts everything the filers first used in 2025."""
+    q = equipped(item())
+    q["rentals"] = furnished_landlord()["rentals"]
+    with pytest.raises(DiagnosticError, match="mid-quarter"):
+        f.figure(q)
 
 
 @needs_templates

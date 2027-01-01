@@ -99,7 +99,7 @@ _RENTAL_FACTS = (
     ("no_hotel_style_services_or_average_stays_of_seven_days_or_less", "No hotel-style services, and the average stay was over 7 days"),
     ("no_car_expenses", "No car or truck expenses"),
     ("nothing_else_first_depreciated_in_2025_and_no_section_179_or_amortization",
-     "No depreciation that started in 2025 except the buildings listed, and no section 179 deduction or new amortization"),
+     "No depreciation that started in 2025 except the buildings and appliances listed, and no section 179 deduction or new amortization"),
     ("not_a_trade_or_business_for_the_qualified_business_deduction",
      "The rentals are not a trade or business for the qualified business income deduction"),
     ("not_rented_to_the_filers_own_business", "No property was rented to a filer's own business"),
@@ -137,7 +137,9 @@ def screens():
     car = (("business.has_vehicle", "yes"),)
     j = "adjustments."
     sep, health = ((SEP, "yes"),), ((HEALTH, "yes"),)
-    v, driven = "depreciation.vehicle.", ((DRIVES, "yes"),)
+    v = "depreciation.vehicle."
+    newer, older = ((DRIVES, "2025"),), ((DRIVES, "before"),)
+    driven = newer + older
     d, periods = "depreciation.", [(n, f"{n} years") for n in YEARS]
     h, x = b + "home_office.", b + "home_expenses."
     simple, actual = ((HOME_METHOD, "simplified"),), ((HOME_METHOD, "actual"),)
@@ -272,11 +274,22 @@ def screens():
                            [_f("name", "Expense"), _money("amount", "Amount", optional=False)], optional=True)]),
         _screen("Equipment and depreciation (Form 4562)", [
             _money(d + "section_179_carryover", "Section 179 deduction carried over from 2024", "Enter 0 for none.", optional=False),
-            _ask(DRIVES, "Depreciate a car or truck first used in 2025?",
-                 "Answer No with the standard mileage rate or a lease. Its miles go in the business section."),
+            _f(DRIVES, "Depreciate a car or truck?", "choice",
+               choices=(("no", "No"), ("2025", "Yes, first used in 2025"), ("before", "Yes, first used before 2025")),
+               help="Choose No with the standard mileage rate or a lease. Its miles go in the business section."),
             _f(v + "description", "Type of vehicle", when=driven, help="Such as Automobile or Pickup truck."),
-            _f(v + "acquired", "Date the vehicle was bought", "date", when=driven),
+            _f(v + "acquired", "Date the vehicle was bought", "date", when=newer),
             _f(v + "cost", "Cost of the vehicle", "money", when=driven, help="The full cost, before business use."),
+            _f(v + "depreciable_basis", "Basis for depreciation of the vehicle", "money", when=older,
+               help="Column (e) of line 26 or 27 on the first year's Form 4562."),
+            _f(v + "earlier_depreciation", "All vehicle depreciation before 2025", "money", when=older,
+               help="Include any special allowance and section 179 deduction."),
+            _f(v + "first_year_business_percent", "Business use in the vehicle's first year, as a percent", "money", when=older,
+               help="Such as 100. It must match 2025."),
+            _f(v + "method", "Vehicle depreciation method", "choice", when=older,
+               choices=(("MACRS", "MACRS, over 50% business use"), ("ADS", "Straight line, 50% or less"))),
+            _f(v + "convention", "Vehicle convention", "choice", when=older, help="The one used in the first year.",
+               choices=(("HY", "Half-year"), ("MQ", "Mid-quarter"))),
             _ask(v + "passenger_automobile", "Is its weight rating 6,000 pounds or less?", when=driven),
             _fact(v + "uses_actual_expenses", "Line 9 has actual costs, not the standard mileage rate", when=driven),
             _fact(d + "facts.every_depreciated_item_is_listed", "Every item still being depreciated is listed"),
@@ -315,8 +328,10 @@ def screens():
                 _f("type", "Kind of property", "choice",
                    choices=(("1", "Single family home"), ("2", "Multi-family building"), ("4", "Commercial"))),
                 _f("fair_rental_days", "Days rented in 2025", "whole"), _money("rents", "Rent received", optional=False),
-                *(_money(line, f"Line {line}: {label}", "From the depreciation schedule. Leave blank for a building first rented in 2025." if line == "18" else "")
+                *(_money(line, f"Line {line}: {label}", "From the depreciation schedule, for things first used after 1986 and before 2025." if line == "18" else "")
                   for line, label in _RENTAL_COSTS),
+                _money("new_appliances", "Appliances, carpets and furniture bought for this rental after January 19, 2025",
+                       "Deducted in full. They must be in use by the end of 2025."),
                 _f("building_first_rented", "Date the building was first rented, if in 2025", "date", optional=True,
                    help="Taxora then figures its depreciation."),
                 _money("building_basis", "Basis of a building first rented in 2025",
@@ -555,7 +570,8 @@ def from_return(q):
         raise _no("This form has no place for: " + ", ".join(sorted(set(strange))) + ".",
                   "Use the return file as it is, or remove those entries.")
     if "depreciation" in q:
-        fields[DRIVES] = "yes" if "vehicle" in q["depreciation"] else "no"
+        vehicle = q["depreciation"].get("vehicle")
+        fields[DRIVES] = "no" if vehicle is None else "2025" if "acquired" in vehicle else "before"
     if "business" in q:
         fields[SAME] = "yes" if q["business"].get("address") == SAME_ADDRESS else "no"
         fields[SEP] = "yes" if "sep" in q["business"] else "no"

@@ -9,10 +9,11 @@ a stored web copy on 2027-01-01; Publication 946 (2025) tables through `macrs`.
 - Form 6251 line 2l: all the yearly depreciation counts as the adjustment. That is more than the true amount, so a
   return that could owe the alternative minimum tax is refused, never understated.
 
-- Part V holds one vehicle: one first used in 2025 and depreciated (`form4562_listed_property`), or one on the standard
+- Part V holds one vehicle: one first used in 2018 or later and depreciated (`form4562_listed_property`), or one on the standard
   mileage rate or a lease, where the form asks only for lines 24a and 24b, columns (a) to (c) and Section B.
 
-Refused rather than guessed: depreciation of a vehicle first used before 2025, a section 179 deduction on a vehicle,
+Refused rather than guessed: depreciation of a vehicle first used before 2018 or whose business
+use changed since its first year, a section 179 deduction on a vehicle,
 other listed property, elections out of the special allowance, the
 alternative system, real estate and building improvements, amortization, anything sold or retired, more than two
 section 179 items, and yearly depreciation in the year the business started (a possible short tax year).
@@ -30,6 +31,8 @@ FACTS = ("every_depreciated_item_is_listed", "no_vehicle_or_listed_property", "n
          "nothing_sold_or_retired_in_2025", "general_system_without_elections_out",
          "bought_from_unrelated_sellers_for_this_business")
 VEHICLE = {"description", "acquired", "cost", "passenger_automobile", "uses_actual_expenses"}
+OLD_VEHICLE = VEHICLE - {"acquired"} | {"depreciable_basis", "earlier_depreciation", "first_year_business_percent", "method",
+                                        "convention"}
 PARTS = {"equipment_2025", "older_equipment", "section_179_carryover", "facts"}
 NEW = {"description", "acquired", "placed_in_service", "recovery_years", "cost", "section_179"}
 OLD = {"description", "placed_in_service", "recovery_years", "basis", "convention"}
@@ -121,14 +124,18 @@ def check(q):
 
 
 def _check_vehicle(q):
-    """The `section_a` row of a vehicle first used in 2025, without its convention; None without one."""
+    """The `section_a` row of a vehicle first used in 2025, without its convention, or the finished `section_a_later`
+    row of an older one; None without one."""
     if "vehicle" not in q["depreciation"]:
         return None
     given, driven = q["depreciation"]["vehicle"], q["business"].get("vehicle")
-    if type(given) is not dict or set(given) != VEHICLE:
-        raise _no("depreciation vehicle needs exactly: " + ", ".join(sorted(VEHICLE)) + ".")
     if driven is None:
         raise _no("A depreciated vehicle needs its expenses on line 9 and the business vehicle questions.")
+    placed = _day(driven["placed_in_service"], "vehicle placed_in_service")
+    parts = VEHICLE if placed.year == 2025 else OLD_VEHICLE
+    if type(given) is not dict or set(given) != parts:
+        raise _no(f"depreciation vehicle, first used {'in' if placed.year == 2025 else 'before'} 2025, needs exactly: "
+                  + ", ".join(sorted(parts)) + ".")
     if given["uses_actual_expenses"] is not True:
         raise _no("A vehicle on the standard mileage rate is not depreciated.", "Remove the depreciation vehicle entry.")
     if type(given["passenger_automobile"]) is not bool:
@@ -139,9 +146,9 @@ def _check_vehicle(q):
     problems = mail_problems(None, {"description": text}) + too_wide([("description", text, 84)], 9)
     if problems:
         raise _no("depreciation vehicle: " + "; ".join(problems) + ".")
-    placed, acquired = _day(driven["placed_in_service"], "vehicle placed_in_service"), _day(given["acquired"], "vehicle acquired")
     if placed.year != 2025:
-        raise _no("Only a vehicle first used in 2025 is depreciated here.", "Figure an older vehicle by hand.")
+        return _old_vehicle(given, placed, driven)
+    acquired = _day(given["acquired"], "vehicle acquired")
     if not date(2017, 9, 27) < acquired <= placed:
         raise _no("vehicle acquired must be after September 27, 2017 and not after placed_in_service.")
     cost = _whole_amount(given["cost"], "vehicle cost")
@@ -153,6 +160,30 @@ def _check_vehicle(q):
     return {"description": text.strip(), "placed_in_service": placed.isoformat(), "business_investment_pct": percent,
             "qualified_business_pct": percent, "cost": f"{cost:.2f}", "passenger_automobile": given["passenger_automobile"],
             "recovery_years": 5, "section_179": "0.00", "special_allowance": allowance}
+
+
+def _old_vehicle(given, placed, driven):
+    if placed.year < 2018:
+        raise _no("Only a vehicle first used in 2018 or later is depreciated here.", "Figure an older vehicle by hand.")
+    first = _whole_amount(given["first_year_business_percent"], "vehicle first_year_business_percent")
+    if not 0 < first <= 100:
+        raise _no("vehicle first_year_business_percent must be more than 0 and not more than 100.")
+    percent = f"{_percent(driven):.2f}"
+    if first != Decimal(percent):
+        raise _no(f"The vehicle's business use changed: {first}% in its first year and {percent}% in 2025.",
+                  "Figure its depreciation by hand (Publication 946).")
+    if given["method"] not in ("MACRS", "ADS"):
+        raise _no("vehicle method must be MACRS (over 50% business use) or ADS (straight line).")
+    if given["convention"] not in ("HY", "MQ"):
+        raise _no("vehicle convention must be HY or MQ.")
+    cost, basis, earlier = (_whole_amount(given[name], f"vehicle {name}") for name in
+                            ("cost", "depreciable_basis", "earlier_depreciation"))
+    return {"description": given["description"].strip(), "placed_in_service": placed.isoformat(), "business_investment_pct": percent,
+            "original_business_pct": percent, "qualified_business_pct": percent, "cost": f"{cost:.2f}",
+            "depreciable_basis": f"{basis:.2f}", "prior_allowed": f"{earlier:.2f}",
+            "passenger_automobile": given["passenger_automobile"], "truck_or_van": False,  # only matters before 2018
+            "recovery_years": 5, "method": given["method"],
+            "convention": f"mid_quarter_q{(placed.month + 2) // 3}" if given["convention"] == "MQ" else "half_year"}
 
 
 def _percent(driven):
@@ -168,6 +199,8 @@ def _last_quarter(items):
 
 def _listed(vehicle, source):
     """(Part V Section A for the vehicle, whether the equipment alone would use another convention)."""
+    if "prior_allowed" in vehicle:
+        return form4562_listed_property.section_a_later([vehicle]), False
     elected = source.get("section179", {}).get("eligible", {})
     items = [(a["placed"], Decimal(a["basis"]) - Decimal(elected.get(a["id"], "0"))) for a in source["assets"]
              if a["placed"] >= "2025"]
