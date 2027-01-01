@@ -1,5 +1,10 @@
 # Taxora progress
 
+## 2027-01-01: Home energy credits on a mailed 2025 Form 1040
+
+- **Form 5695** prints both parts, with the credits on Schedule 3 lines 5a and 5b. Solar credit over the tax carries to 2026, and with children the limit comes from Schedule 8812's Credit Limit Worksheet B (`taxora/individual_home_energy.py`).
+- **Checks:** samples match hand figures, and the printed form and the phone-size screen were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
 ## 2027-01-01: Marketplace health insurance on a mailed 2025 Form 1040
 
 - **Form 8962** figures the premium tax credit from Form 1095-A, for the year or by month. A credit goes on Schedule 3 line 9 and a repayment, up to its limit, on Schedule 2 line 1a (`taxora/individual_marketplace.py`).

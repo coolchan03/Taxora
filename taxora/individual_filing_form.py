@@ -163,6 +163,20 @@ _MARKET_FACTS = (
     ("benchmark_premiums_are_right", "Column B is filled in and reflects every move or change in the family"),
     ("no_dependent_must_file_a_return", "No dependent has to file their own tax return"),
     ("everyone_lawfully_present", "Everyone covered was lawfully present in the United States"))
+_ENERGY_FACTS = (
+    ("main_home_at_the_address_on_this_return", "Everything was installed at the filers' main home, at the address on this return"),
+    ("installed_in_2025_and_first_used_by_the_filers", "Everything was new, and its installation was finished in 2025"),
+    ("should_last_five_years", "Everything should last at least 5 years"),
+    ("rebates_subsidies_and_business_use_left_out", "The costs leave out utility rebates, subsidized loans and any part for business use"),
+    ("no_one_outside_this_return_shared_the_cost", "No one outside this return shared the cost, and it is not a share of a condominium's or co-op's cost"),
+    ("not_part_of_building_the_home", "None of it was part of building a new home"),
+    ("products_qualify_with_proof_kept", "Each item meets the credit's energy standards, and the maker's certification is kept with the records"),
+    ("installation_labor_left_out_of_insulation_doors_and_windows", "Insulation, door and window costs leave out installation labor"),
+    ("battery_holds_at_least_3_kilowatt_hours", "Any battery entered holds at least 3 kilowatt hours"),
+    ("audit_had_an_inspection_and_report_by_a_certified_auditor", "Any energy audit entered had an inspection and a written report by a certified auditor"))
+_ENERGY_PRODUCTS = (("door", "Outside door"), ("window", "Window or skylight"), ("air_conditioner", "Central air conditioner"),
+                    ("gas_water_heater", "Gas, propane or oil water heater"), ("furnace", "Gas, propane or oil furnace or boiler"),
+                    ("heat_pump", "Heat pump"), ("heat_pump_water_heater", "Heat pump water heater"), ("biomass", "Biomass stove or boiler"))
 _SSN_FACT = ("ssn_valid_for_work", "Each filer who received this pay has an SSN valid for work")
 _TIP_FACTS = (_SSN_FACT,
     ("listed_occupation_and_voluntary_cash_or_charged_tips", "The job is on the IRS list of tipped occupations, and customers gave the tips freely"),
@@ -575,6 +589,21 @@ def screens():
                 _f("month", "Month", "choice", choices=[(str(n), month_name[n]) for n in range(1, 13)]),
                 _money("premiums", "Premium (column A)", optional=False), _money("benchmark", "Silver plan premium (column B)", optional=False),
                 _money("advance", "Advance payment (column C)", optional=False)], optional=True)]),
+        _screen("Home energy credits (Form 5695)", [
+            _money("home_energy.solar_electric", "Solar panels", "Costs here include installation. Enter 0 for none.", optional=False),
+            _money("home_energy.battery", "Battery storage", "Enter 0 for none.", optional=False),
+            _money("home_energy.solar_water", "Solar water heating", "Enter 0 for none.", optional=False),
+            _money("home_energy.small_wind", "Small wind turbine", "Enter 0 for none.", optional=False),
+            _money("home_energy.geothermal", "Geothermal heat pump", "Enter 0 for none.", optional=False),
+            _money("home_energy.carryforward_2024", "Credit carried over from 2024", "2024 Form 5695, line 16. Enter 0 for none.", optional=False),
+            _money("home_energy.insulation", "Insulation and air sealing", "Materials only. Enter 0 for none.", optional=False),
+            _money("home_energy.audit", "Home energy audit", "Enter 0 for none.", optional=False),
+            *(_fact("home_energy.facts." + name, label) for name, label in _ENERGY_FACTS)],
+            gate=_ask("gate.home_energy", "Claim a credit for solar panels or energy-saving home improvements?"),
+            tables=[_table("home_energy.products", "Item installed", "Add a door, window, heater or cooler", 14, [
+                _f("kind", "What was installed", "choice", choices=_ENERGY_PRODUCTS),
+                _f("qmid", "Manufacturer number (QMID)", help="Four letters or digits from the maker. The IRS requires it for 2025."),
+                _money("cost", "Cost", "Materials only for doors and windows. Include installation for the rest.", optional=False)], optional=True)]),
         _screen("Income over $200,000 (Forms 8959 and 8960)", [
             _money("high_income.medicare_tax_withheld", "Medicare tax withheld", "Box 6 of every W-2, added up.", optional=False),
             _money("high_income.state_tax_on_investment_income", "State income tax on interest, dividends, gains and rent",
@@ -658,7 +687,7 @@ GATES = {"gate.schedule_b": ("interest_payers", "dividend_payers", "foreign_trus
          "gate.adjustments": ("adjustments",), "gate.ira": ("ira_deduction",),
          "gate.rentals": ("rentals",), "gate.child_care": ("child_care",), "gate.education": ("education",),
          "gate.tips": ("tips",), "gate.overtime": ("overtime",), "gate.car_loans": ("car_loans",),
-         "gate.savers": ("savers_credit",), "gate.hsa": ("hsa",), "gate.high": ("high_income",), "gate.business_deduction": ("business_deduction",),
+         "gate.savers": ("savers_credit",), "gate.hsa": ("hsa",), "gate.home_energy": ("home_energy",), "gate.high": ("high_income",), "gate.business_deduction": ("business_deduction",),
          "gate.other_income": ("other_income",)}
 
 
@@ -776,6 +805,8 @@ def _join(q, answers):
     if "marketplace" in q and q["marketplace"]["same_every_month"] and q["marketplace"].pop("months"):
         raise _no("Months of Marketplace coverage are listed, but the answer says every month was the same.",
                   "Remove the months, or answer No.")
+    if "home_energy" in q and not q["home_energy"]["products"]:
+        del q["home_energy"]["products"]
     if "retirement" in q:
         q["retirement"].setdefault("facts", {})["no_early_distribution_tax"] = "early_withdrawals" not in q
     if "depreciation" in q:

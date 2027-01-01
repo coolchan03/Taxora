@@ -8,7 +8,7 @@ stock and fund sales (Schedule D and Form 8949), up to three rental properties (
 the child care and education credits (Forms 2441 and 8863 and Schedule 3),
 the saver's credit (Form 8880), one health savings account (Form 8889),
 income up to $500,000 (Forms 8959 and 8960), early IRA and pension withdrawals (Form 5329),
-Marketplace health insurance (Form 8962),
+Marketplace health insurance (Form 8962), home energy credits (Form 5695),
 unemployment pay and other Schedule 1 income, tax-exempt interest,
 standard deduction with the age and blindness amounts, Schedule 1-A for seniors, tips, overtime and car loan interest,
 or Schedule A, Tax Table and qualified dividend worksheet, withholding and
@@ -25,7 +25,7 @@ from pypdf import PdfReader, PdfWriter
 
 from . import individual_adjustments as personal, individual_business as business, individual_eic as eic, individual_filing_credits as extras
 from . import individual_filing_1a as additional, individual_filing_savings as savings
-from . import individual_early as early, individual_high_income as high, individual_marketplace as marketplace, individual_other_income as misc, individual_qbi as limited, individual_rental as rental
+from . import individual_early as early, individual_high_income as high, individual_home_energy as energy, individual_marketplace as marketplace, individual_other_income as misc, individual_qbi as limited, individual_rental as rental
 from . import individual_sales as sales, individual_schedules as schedules, individual_status as statuses
 from .business_attachments import _keys as box_keys
 from .corporate_filing import _stamped_page, mail_problems
@@ -61,7 +61,7 @@ PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "foreign_accounts", "marketplace", "age_blind",
             "retirement", "early_withdrawals", "itemized", "earned_income_credit", "direct_deposit", "business", "business_deduction", "capital_gains", "depreciation",
-            "adjustments", "ira_deduction", "rentals", "child_care", "education", "savers_credit", "hsa", "high_income", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
+            "adjustments", "ira_deduction", "rentals", "child_care", "education", "savers_credit", "hsa", "high_income", "home_energy", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
             *additional.ENTRIES}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
@@ -239,6 +239,29 @@ def _figured(q):
     if saved:
         schedule3["4"] = f"{saved['credit']:.2f}"
         result = form1040_from_data(**given, schedule3=schedule3)
+    home, better, green = energy.entered(q), None, None
+    if home:
+        earlier += saved["credit"] if saved else 0
+        better = energy.improvements(home, tax, earlier)
+        if better:
+            earlier += better["line32"]
+            schedule3["5b"] = f"{better['line32']:.2f}"
+            result = form1040_from_data(**given, schedule3=schedule3)
+        if energy.has_clean(home):
+            child = Decimal(result["form1040"]["19"])
+            # With a qualifying child, claiming this credit brings in Schedule 8812 Credit Limit Worksheet B. It doesn't
+            # depend on the amount claimed, so any amount shows its line 14.
+            trial = form1040_from_data(**given, schedule3={**schedule3, "5a": "0.01"})["trace"].get("schedule8812") if dependents else None
+            if trial and trial["credit_limit_worksheet_b"]:
+                sheet_b = trial["credit_limit_worksheet_b"]
+                if "7" not in sheet_b["skipped_lines"]:
+                    raise _no("Solar and other clean energy credits with three or more children and little earned income need "
+                              "W-2 boxes 4 and 6, which are not entered here.", "Prepare Form 5695 by hand.")
+                child = Decimal(sheet_b["limit_for_8396_8839_5695_8859"])
+            green = energy.clean(home, tax, earlier, child)
+            if green["line15"]:
+                schedule3["5a"] = f"{green['line15']:.2f}"
+        result = form1040_from_data(**given, schedule3=dict(schedule3) or None)
     lines = dict(result["form1040"])
     earned = result["trace"].get("eic")
     if earned:
@@ -291,11 +314,15 @@ def _figured(q):
     account = savings.hsa(q)
     if account:
         attached["8889"] = savings.hsa_values(q, account)
-    if care or studies or saved or refundable:
+    if home:
+        attached["5695"] = energy.print_values(q, home, better, green)
+    green_lines = {line: schedule3[line] for line in ("5a", "5b") if line in schedule3}
+    if care or studies or saved or refundable or green_lines:
         name, ssn = schedules.header(q)
         attached["1040s3"] = {(1, "w1"): name, (1, "w2"): ssn}
-    if care or studies or saved:
+    if care or studies or saved or green_lines:
         attached["1040s3"][1, "8"] = money(lines["20"])
+        attached["1040s3"].update({(1, line): amount for line, amount in green_lines.items()})
     if refundable:
         attached["1040s3"].update({(1, line): money(refundable) for line in ("9", "15")})
     if care:

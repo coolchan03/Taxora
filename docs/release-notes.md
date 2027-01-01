@@ -27,6 +27,7 @@
 - **Early IRA and pension withdrawals** add the 10% tax, on Schedule 2 alone or with Form 5329 for each filer who has an exception.
 - **Foreign bank and investment accounts** fill Part III of Schedule B, when they are small enough not to need Form 8938.
 - **Marketplace health insurance** figures the premium tax credit or the amount to repay on Form 8962, for the whole year or month by month.
+- **Home energy credits** for solar panels, batteries, insulation, doors, windows, heating and cooling print on Form 5695.
 - **2025 Form 1040 copies to mail** take income up to $500,000, with the Additional Medicare Tax and net investment income tax (Forms 8959 and 8960).
 - **The business deduction at higher incomes** prints on Form 8995-A, with Schedule A for a specified service business. Section 199A dividends (Form 1099-DIV box 5) now count, with or without a business.
 - **A business vehicle whose use changed** since its first year is depreciated on this year's percentage when no special allowance or section 179 deduction was taken.

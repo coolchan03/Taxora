@@ -2166,6 +2166,96 @@ def test_marketplace_insurance_it_cannot_figure_is_refused(make, why):
         f.figure(make())
 
 
+ENERGY_FACTS = {name: True for name in (
+    "main_home_at_the_address_on_this_return", "installed_in_2025_and_first_used_by_the_filers", "should_last_five_years",
+    "rebates_subsidies_and_business_use_left_out", "no_one_outside_this_return_shared_the_cost", "not_part_of_building_the_home",
+    "products_qualify_with_proof_kept", "installation_labor_left_out_of_insulation_doors_and_windows",
+    "battery_holds_at_least_3_kilowatt_hours", "audit_had_an_inspection_and_report_by_a_certified_auditor")}
+
+
+def greener_home(q=None, products=(), **amounts):
+    q = q or single()
+    q["home_energy"] = {**dict.fromkeys(("solar_electric", "solar_water", "small_wind", "geothermal", "battery", "carryforward_2024",
+                                         "insulation", "audit"), "0"), **amounts, "facts": dict(ENERGY_FACTS)}
+    if products:
+        q["home_energy"]["products"] = [dict(zip(("kind", "qmid", "cost"), row)) for row in products]
+    return q
+
+
+def improved_home():
+    """Insulation 300; doors 250 + 30% x 500 = 400; windows 600 (limited): 1,300, so 1,200. The heat pump adds 2,000 (limited)."""
+    return greener_home(insulation="1000", products=[
+        ("door", "B2C3", "500"), ("door", "A1B2", "1000"), ("window", "W1N1", "900"), ("window", "W1N2", "1500"), ("heat_pump", "H3P4", "9000")])
+
+
+def solar_home():
+    """30% x 20,000 = 6,000, more than the tax of 5,075; 925 carries to 2026."""
+    return greener_home(solar_electric="15000", battery="5000")
+
+
+def solar_family():
+    """Joint, tax 7,746. Worksheet B: 2,700 less 1,700 leaves 1,000, so solar can use 6,746 and the child credit takes the last 1,000."""
+    return greener_home(family(), solar_electric="40000")
+
+
+def test_home_improvements_are_limited_line_by_line():
+    lines, sheets = f.compute(improved_home()), f.figure(improved_home())
+    sheet = sheets["5695"]
+    assert _amounts(sheet, *((2, n) for n in ("18a", "18b", "19a", "19c", "19d", "19e", "19f", "19g", "19h", "20a", "20b", "20c", "20d"))) == \
+        [1000, 300, 1000, 250, 500, 0, 500, 150, 400, 2400, 0, 2400, 600]
+    assert [sheet[2, k] for k in ("w8", "w11", "w17", "w20")] == ["A1B2", "B2C3", "W1N2", "W1N1"]
+    assert _amounts(sheet, (2, "w10"), (2, "w16"), (2, "w19")) == [500, 1500, 900]
+    assert _amounts(sheet, *((4, n) for n in ("27", "28", "29a", "29b", "29g", "29h", "30", "31", "32"))) == \
+        [1300, 1200, 9000, 0, 9000, 2000, 3200, 5075, 3200]
+    assert {k for k in sheet if k[1].startswith("cb")} == {(2, "cb1"), (2, "cb3"), (2, "cb5"), (2, "cb8"), (3, "cb1"), (3, "cb3"), (3, "cb6"), (4, "cb2")}
+    assert (1, "6a") not in sheet and sheet[1, "w2"] == "000000001"
+    assert _amounts(sheets["1040s3"], (1, "5b"), (1, "8")) == [3200, 3200] and (1, "5a") not in sheets["1040s3"]
+    assert [Decimal(lines[n]) for n in ("18", "20", "22")] == [5075, 3200, 1875]
+
+
+def test_solar_credit_over_the_tax_carries_to_2026():
+    lines, sheets = f.compute(solar_home()), f.figure(solar_home())
+    sheet = sheets["5695"]
+    assert _amounts(sheet, *((1, n) for n in ("1", "5b", "6a", "6b", "13", "14", "15", "16"))) == [15000, 5000, 20000, 6000, 6000, 5075, 5075, 925]
+    assert {k for k in sheet if k[1].startswith("cb")} == {(1, "cb1"), (1, "cb4")} and (4, "32") not in sheet
+    assert _amounts(sheets["1040s3"], (1, "5a"), (1, "8")) == [5075, 5075] and Decimal(lines["22"]) == 0
+
+
+def test_solar_credit_goes_before_the_part_of_the_child_credit_that_is_refundable():
+    lines, sheets = f.compute(solar_family()), f.figure(solar_family())
+    assert _amounts(sheets["5695"], (1, "13"), (1, "14"), (1, "15"), (1, "16")) == [12000, 6746, 6746, 5254]
+    assert [Decimal(lines[n]) for n in ("18", "19", "20", "22", "28")] == [7746, 1000, 6746, 0, 1700]
+
+
+def test_a_2024_solar_carryforward_needs_no_2025_costs():
+    sheet = f.figure(greener_home(carryforward_2024="800"))["5695"]
+    assert _amounts(sheet, (1, "12"), (1, "13"), (1, "15"), (1, "16")) == [800, 800, 800, 0] and not {(1, "6a"), (1, "cb2"), (1, "w3")} & set(sheet)
+
+
+def test_an_improvement_credit_comes_after_the_savers_and_education_credits():
+    plain = f.figure(saving_student_family())["1040s3"]
+    sheets = f.figure(greener_home(saving_student_family(), insulation="9000"))
+    left = Decimal(f.compute(saving_student_family())["18"]) - sum(Decimal(plain.get((1, n), "0")) for n in ("2", "3", "4"))
+    assert _amounts(sheets["5695"], (4, "31"), (4, "32")) == [left, min(left, 1200)]
+
+
+@pytest.mark.parametrize("make,why", [
+    (lambda: greener_home(), "costs"),
+    (lambda: greener_home(products=[("door", "A1B2", "5")] * 4), "statement"),
+    (lambda: greener_home(products=[("heat_pump", "A1B", "5")]), "four letters"),
+    (lambda: greener_home(products=[("stove", "A1B2", "5")]), "kind"),
+    (lambda: greener_home(products=[("door", "A1B2", "0")]), "more than zero"),
+    (lambda: greener_home(solar_electric="x"), "solar_electric"),
+    (lambda: {**greener_home(audit="100"), "home_energy": {**greener_home(audit="100")["home_energy"], "facts": {}}}, "main_home"),
+    (lambda: {**single(), "home_energy": {"audit": "100"}}, "exactly"),
+    (lambda: greener_home({**single(), "address": {**single()["address"], "city": "Truth or Consequences"}}, audit="100"), "city is too long"),
+    (lambda: greener_home({**household(), "income": {"wages": "35000", "medicare_wages": "35000"}}, audit="100"), "No credit|earned income"),
+])
+def test_home_energy_credits_it_cannot_figure_are_refused(make, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(make())
+
+
 ACCOUNT_FACTS = {name: True for name in ("no_foreign_trust_distribution_or_transfer", "under_the_form_8938_limits", "all_foreign_income_is_entered")}
 
 
