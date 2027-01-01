@@ -1,4 +1,4 @@
-"""Up to three rental properties on a 2025 Form 1040 filing copy: Schedule E Part I and Schedule 1 line 5.
+"""Up to three rental properties on a 2025 Form 1040 filing copy: Schedule E Part I, Schedule 1 line 5 and their forms.
 
 `schedule_e` adds the lines. Sources: f1040se--2025.pdf; the 2025 Instructions for Schedule E (line 18: when Form 4562 is
 attached; line 22: when Form 8582 is not) and for Form 8582 (line 6 and Parts IV to VIII), read as stored web copies on 2027-01-01;
@@ -10,23 +10,27 @@ Otherwise `form8582` and `form8582_allocation` limit it. That income leaves out 
 the IRA, student loan and half of self-employment tax deductions. Form 6251: all the depreciation and every loss carried
 over count as the adjustment, which is more than the true amount.
 
-Line 18 is the preparer's figure from the depreciation schedule; the percentages for buildings are not built in.
+Line 18: a building first rented in 2025 is depreciated here by the steps in the 2025 Instructions for Form 4562, column (g)
+(stored web copy): straight line over 27.5 or 39 years, from the middle of the month. For anything older it is the preparer's
+figure from the depreciation schedule, because a building on the optional tables has to stay on them.
 
 Refused rather than guessed: other passive activities and credits, personal use, vacation rentals, land, royalties, car
-expenses and property first depreciated in 2025 (Form 4562), a rental that is a qualified business, and a sale.
+expenses and other property first depreciated in 2025, a rental that is a qualified business, and a sale.
 """
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
+from .business_attachments import _translate
 from .corporate_filing import mail_problems
 from .form8582 import form8582
 from .form8582_allocation import allocate_8582
+from .individual_equipment import _day
 from .individual_schedules import _no, _whole_amount, header
 from .schedule_e import EXPENSE_LINES, schedule_e_part1
 from .text_fit import too_wide
 
 FACTS = ("actively_managed_every_property", "rentals_are_the_only_passive_activities_and_there_are_no_passive_credits",
          "all_amounts_at_risk", "no_personal_use", "no_hotel_style_services_or_average_stays_of_seven_days_or_less",
-         "no_car_expenses", "nothing_first_depreciated_in_2025_and_no_section_179_or_amortization",
+         "no_car_expenses", "nothing_else_first_depreciated_in_2025_and_no_section_179_or_amortization",
          "not_a_trade_or_business_for_the_qualified_business_deduction", "not_rented_to_the_filers_own_business",
          "no_rental_property_sold_in_2025")
 PARTS = {"properties", "made_1099_payments", "facts"}
@@ -34,6 +38,9 @@ TYPES = ("1", "2", "4")  # single family, multi-family, commercial
 COSTS = (*EXPENSE_LINES, "19")
 PROPERTY = {"address", "type", "fair_rental_days", "rents"}
 PRIOR = "prior_unallowed_loss"
+BUILDING = {"building_first_rented", "building_basis"}
+# By type: the recovery period, and the Form 4562 line 19i or 19j boxes for columns (b), (c) and (g).
+RECOVERY = {"1": ("27.5", "w58", "w59", "w63"), "2": ("27.5", "w58", "w59", "w63"), "4": ("39", "w70", "w71", "w75")}
 LOSS_LIMIT, INCOME_LIMIT = Decimal(25000), Decimal(100000)
 ADDRESS_BOXES, TYPE_BOXES, DAY_BOXES = ("w3", "w4", "w5"), ("w6", "w9", "w12"), (("w7", "w8"), ("w10", "w11"), ("w13", "w14"))
 # The boxes of each line for properties A, B and C.
@@ -49,10 +56,28 @@ def _text(text, name, width, size):
         raise _no("; ".join(problems) + ".")
 
 
+def _building(row, where):
+    """The 2025 depreciation of a building first rented in 2025, or None without one."""
+    if not BUILDING & set(row):
+        return None
+    if not BUILDING <= set(row):
+        raise _no(f"{where} needs both building_first_rented and building_basis, or neither.")
+    placed = _day(row["building_first_rented"], f"{where} building_first_rented")
+    if placed.year != 2025:
+        raise _no(f"{where} building_first_rented must be in 2025.", "Enter the depreciation of an older building on line 18.")
+    basis = _whole_amount(row["building_basis"], f"{where} building_basis")
+    if not basis:
+        raise _no(f"{where} building_basis must be more than zero.")
+    half_months = 25 - 2 * placed.month  # the middle of the first month to the end of the year
+    deduction = (basis * half_months / (24 * Decimal(RECOVERY[row["type"]][0]))).quantize(Decimal("0.01"), ROUND_HALF_UP)
+    return {"placed": placed, "basis": basis, "deduction": deduction, "type": row["type"]}
+
+
 def _property(row, n):
     where = f"rentals property {n}"
-    if type(row) is not dict or PROPERTY - set(row) or set(row) - PROPERTY - {PRIOR} - set(COSTS):
-        raise _no(f"{where} needs {', '.join(sorted(PROPERTY))} and takes only expense lines 5 to 19 and {PRIOR}.")
+    if type(row) is not dict or PROPERTY - set(row) or set(row) - PROPERTY - {PRIOR} - BUILDING - set(COSTS):
+        raise _no(f"{where} needs {', '.join(sorted(PROPERTY))} and takes only expense lines 5 to 19, {PRIOR}, "
+                  "building_first_rented and building_basis.")
     _text(row["address"], f"{where} address", 505, 9)
     if row["type"] not in TYPES:
         raise _no(f"{where} type must be 1 (single family), 2 (multi-family) or 4 (commercial).",
@@ -62,9 +87,14 @@ def _property(row, n):
         raise _no(f"{where} fair_rental_days must be 1 to 365.")
     costs = {line: _whole_amount(row[line], f"{where} line {line}") for line in COSTS if line in row}
     rents = _whole_amount(row["rents"], f"{where} rents")
+    building = _building(row, where)
+    if building:
+        if "18" in costs:
+            raise _no(f"{where} line 18 is figured from the building first rented in 2025.", "Leave out line 18.")
+        costs["18"] = building["deduction"]
     prior = _whole_amount(row.get(PRIOR, "0"), f"{where} {PRIOR}")
     return {"name": "ABC"[n - 1], "rents": f"{rents:.2f}", "expenses": {line: f"{v:.2f}" for line, v in costs.items()},
-            "prior_unallowed": f"{prior:.2f}", "current": rents - sum(costs.values())}
+            "prior_unallowed": f"{prior:.2f}", "current": rents - sum(costs.values()), "building": building}
 
 
 def _limit(rows, status, modified_income):
@@ -163,8 +193,23 @@ def _form_8582(q, rent):
 
 
 def print_values(q, rent):
-    """{form: values} for Schedule E and, when it is needed, Form 8582."""
-    return {"1040se": _schedule_e(q, rent), **({"8582": _form_8582(q, rent)} if rent["form8582"] else {})}
+    """{form: values} for Schedule E and, when they are needed, Form 8582 and a Form 4562 for each new building."""
+    out = {"1040se": _schedule_e(q, rent)}
+    if rent["form8582"]:
+        out["8582"] = _form_8582(q, rent)
+    sheets = [_form_4562(q, row) for row in rent["rows"] if row["building"]]
+    if sheets:
+        out["4562"] = sheets
+    return out
+
+
+def _form_4562(q, row):
+    name, ssn = header(q)
+    building = row["building"]
+    _, month, basis, deduction = RECOVERY[building["type"]]
+    return {**_translate("4562", {1: {1: name, 2: f"Rental property {row['name']}", 3: ssn}}),
+            (1, month): f"{building['placed']:%m/%Y}", (1, basis): f"{building['basis']:.2f}",
+            (1, deduction): f"{building['deduction']:.2f}", (2, "22"): f"{building['deduction']:.2f}"}
 
 
 def _schedule_e(q, rent):

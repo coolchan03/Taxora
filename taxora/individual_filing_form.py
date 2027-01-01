@@ -98,8 +98,8 @@ _RENTAL_FACTS = (
     ("no_personal_use", "No filer or relative used a property in 2025"),
     ("no_hotel_style_services_or_average_stays_of_seven_days_or_less", "No hotel-style services, and the average stay was over 7 days"),
     ("no_car_expenses", "No car or truck expenses"),
-    ("nothing_first_depreciated_in_2025_and_no_section_179_or_amortization",
-     "No depreciation that started in 2025, section 179 deduction or new amortization"),
+    ("nothing_else_first_depreciated_in_2025_and_no_section_179_or_amortization",
+     "No depreciation that started in 2025 except the buildings listed, and no section 179 deduction or new amortization"),
     ("not_a_trade_or_business_for_the_qualified_business_deduction",
      "The rentals are not a trade or business for the qualified business income deduction"),
     ("not_rented_to_the_filers_own_business", "No property was rented to a filer's own business"),
@@ -315,8 +315,12 @@ def screens():
                 _f("type", "Kind of property", "choice",
                    choices=(("1", "Single family home"), ("2", "Multi-family building"), ("4", "Commercial"))),
                 _f("fair_rental_days", "Days rented in 2025", "whole"), _money("rents", "Rent received", optional=False),
-                *(_money(line, f"Line {line}: {label}", "From the depreciation schedule." if line == "18" else "")
+                *(_money(line, f"Line {line}: {label}", "From the depreciation schedule. Leave blank for a building first rented in 2025." if line == "18" else "")
                   for line, label in _RENTAL_COSTS),
+                _f("building_first_rented", "Date the building was first rented, if in 2025", "date", optional=True,
+                   help="Taxora then figures its depreciation."),
+                _money("building_basis", "Basis of a building first rented in 2025",
+                       "Without the land. For a former home, its cost or its value when first rented, whichever is less."),
                 _money("prior_unallowed_loss", "Loss carried over from 2024", "The unallowed loss for this property on the 2024 Form 8582.")])]),
         _screen("Student loan, teacher and savings deductions", [
             _money(j + "student_loan_interest", "Student loan interest paid", "Form 1098-E box 1. Taxora applies the limits."),

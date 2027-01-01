@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-01: new rental buildings on a mailed 2025 Form 1040
+
+- **A building first rented in 2025** is depreciated over 27.5 or 39 years from the middle of the month, with its own Form 4562. The steps come from the 2025 Instructions for Form 4562, read as a stored web copy.
+- **Older buildings** keep the preparer's figure, because a building on the optional percentage tables has to stay on them.
+- **Checks:** samples match hand figures, the printed Form 4562 was looked at, and a saved file reloads unchanged at phone size. 148 related test files gave 2,156 passed, 47 skipped, 12 failed and 18 errors in a cloud container, none new. The full suite was not rerun.
+
 ## 2027-01-01: limited rental losses on a mailed 2025 Form 1040
 
 - **Form 8582** prints with Schedule E when a rental loss is limited by income or by $25,000, or when a loss is carried over from 2024. Parts I to IV and VI to VIII are filled; Part VIII column (b) shows what carries to 2026.

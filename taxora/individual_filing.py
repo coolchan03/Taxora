@@ -222,7 +222,10 @@ def _figured(q):
         sheet[2, "26"] = money(lines["10"])
     if rent:
         sheet.update({(1, "5"): money(rent["net"]), (1, "10"): money(lines["8"])})
-        attached.update(rental.print_values(q, rent))
+        sheets = rental.print_values(q, rent)
+        if "4562" in sheets and "4562" in attached:
+            sheets["4562"] = [attached["4562"], *sheets["4562"]]  # one for each activity
+        attached.update(sheets)
     if gains:
         attached.update(sales.print_values(q, gains))
     return lines, result["trace"].get("schedule8812"), payers, seniors, itemized, earned, attached

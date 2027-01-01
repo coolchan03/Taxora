@@ -1453,7 +1453,7 @@ RENTAL_FACTS = {name: True for name in (
     "actively_managed_every_property",
     "rentals_are_the_only_passive_activities_and_there_are_no_passive_credits",
     "all_amounts_at_risk", "no_personal_use", "no_hotel_style_services_or_average_stays_of_seven_days_or_less",
-    "no_car_expenses", "nothing_first_depreciated_in_2025_and_no_section_179_or_amortization",
+    "no_car_expenses", "nothing_else_first_depreciated_in_2025_and_no_section_179_or_amortization",
     "not_a_trade_or_business_for_the_qualified_business_deduction", "not_rented_to_the_filers_own_business",
     "no_rental_property_sold_in_2025")}
 
@@ -1477,6 +1477,64 @@ def landlord(wages="60000", *properties, **change):
 
 def limited_landlord():
     return landlord("140000", house(prior_unallowed_loss="500"), house(rents="1000"))
+
+
+def new_house(**change):
+    row = house(fair_rental_days=170, rents="9000", building_first_rented="2025-07-15", building_basis="220000", **change)
+    del row["18"]
+    return row
+
+
+def new_landlord():
+    return landlord("60000", new_house())
+
+
+def test_a_building_first_rented_in_2025_is_depreciated_from_the_middle_of_the_month():
+    """220,000 / 27.5 x 5.5 / 12 = 3,666.67; 9,000 - 9,000 - 3,666.67."""
+    sheets = f.figure(new_landlord())
+    assert _amounts(sheets["1040se"], (1, "18"), (1, "20"), (1, "21"), (1, "23d")) \
+        == [Decimal("3666.67"), Decimal("12666.67"), Decimal("-3666.67"), Decimal("3666.67")]
+    form, = sheets["4562"]
+    assert (form[1, "w2"], form[1, "w58"]) == ("Rental property A", "07/2025")
+    assert _amounts(form, (1, "w59"), (1, "w63"), (2, "22")) == [220000, Decimal("3666.67"), Decimal("3666.67")]
+
+
+def test_each_activity_has_its_own_form_4562():
+    """A shop building: 390,000 / 39 x 11.5 / 12 = 9,583.33. The business keeps the first Form 4562."""
+    q = driver()
+    q["income"] = {"wages": "40000", "medicare_wages": "40000"}
+    alone = f.figure(q)["4562"]
+    shop = {**new_house(type="4"), "building_first_rented": "2025-01-31", "building_basis": "390000"}
+    q["rentals"] = landlord("0", new_house(), shop)["rentals"]
+    business, first, second = f.figure(q)["4562"]
+    assert business == alone
+    assert first[1, "w2"] == "Rental property A" and second[1, "w2"] == "Rental property B"
+    assert _amounts(second, (1, "w71"), (1, "w75")) == [390000, Decimal("9583.33")]
+
+
+@pytest.mark.parametrize("change,why", [
+    ({"18": "100"}, "line 18"),
+    ({"building_first_rented": "2024-07-15"}, "in 2025"),
+    ({"building_basis": "0"}, "basis"),
+    ({"building_basis": "x"}, "basis"),
+])
+def test_a_new_building_it_cannot_depreciate_is_refused(change, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(landlord("60000", {**new_house(), **change}))
+
+
+def test_a_new_building_needs_its_date_and_basis():
+    row = new_house()
+    del row["building_basis"]
+    with pytest.raises(DiagnosticError, match="both"):
+        f.figure(landlord("60000", row))
+
+
+@needs_templates
+def test_form_4562_for_a_rental_mails():
+    q = new_landlord()
+    text = pages(f.build_pdf(q, TEMPLATES, approval=approve(q)))
+    assert any("Rental property A" in t and "3666.67" in t for t in text)
 
 
 def test_rental_income_matches_the_hand_figures_and_prints_on_schedule_e():
