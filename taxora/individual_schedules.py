@@ -95,7 +95,7 @@ def _whole_amount(value, name):
     return Decimal(str(value))
 
 
-def retirement_lines(q, income):
+def retirement_lines(q, income, profit=Decimal(0), adjustments=Decimal(0)):
     """Form 1040 lines 4a to 6b as Decimals. A fully taxable distribution has no line 4a or 5a.
 
     taxable_amounts_confirmed: each taxable amount is right as entered, so Form 8606 and the simplified
@@ -125,20 +125,21 @@ def retirement_lines(q, income):
             out[line + "a"] = gross
         out[line + "b"] = taxable
     out["6a"] = _whole_amount(given.get("social_security", "0"), "social_security")
-    other = income["wages"] + income["interest"] + income["dividends"] + out["4b"] + out["5b"]
-    out["6b"] = Decimal(taxable_benefits(f"{out['6a']:.2f}", q["filing_status"], f"{other:.2f}"))
+    other = profit + income["wages"] + income["interest"] + income["dividends"] + out["4b"] + out["5b"]
+    out["6b"] = Decimal(taxable_benefits(f"{out['6a']:.2f}", q["filing_status"], f"{other:.2f}",
+                                        schedule1_adjustments=f"{adjustments:.2f}"))
     return out
 
 
 def credit_impossible(q, income, dependents):
     """Whether the earned income credit is ruled out at any income.
 
-    Without a qualifying child a filer must be under 65, and everyone needs earned income. Wages are the only
-    earned income here, because `retirement_lines` refuses a disability pension that counts as wages.
+    Without a qualifying child a filer must be under 65, and everyone needs earned income. Wages and a business are the
+    only earned income here, because `retirement_lines` refuses a disability pension that counts as wages.
     """
     filers = check_age_blind(q)
     older = bool(filers) and all(a["born_before_1961_01_02"] for a in filers.values())
-    return not dependents and older or not income["wages"]
+    return not dependents and older or not (income["wages"] or "business" in q)
 
 
 ITEMS = ("medical", "state_income_tax", "sales_tax", "real_estate_tax", "personal_property_tax",

@@ -638,3 +638,148 @@ def test_bank_details_need_a_refund():
     q["direct_deposit"] = banked()["direct_deposit"]
     with pytest.raises(DiagnosticError, match="no refund"):
         approve(q)
+
+
+BUSINESS_FACTS = {"materially_participated": True, "no_inventory_or_cost_of_goods": True, "no_home_office": True,
+                  "no_depreciation_or_form_4562": True, "not_a_statutory_employee": True,
+                  "income_is_qualified_business_income": True, "no_qbi_loss_carried_forward": True,
+                  "no_health_insurance_or_retirement_plan_deduction": True}
+
+
+def trade(receipts="62000", **change):
+    return {"owner": "taxpayer", "profession": "Graphic design", "code": "541400", "name": "", "ein": "",
+            "address": "same as the return", "accounting_method": "cash", "started_in_2025": False,
+            "made_1099_payments": False, "gross_receipts": receipts, "returns": "0",
+            "expenses": {"8": "2000", "22": "6000"}, "other_expenses": [{"name": "Software", "amount": "4000"}],
+            "social_security_wages": "0", "facts": dict(BUSINESS_FACTS), **change}
+
+
+def designer():
+    """Single, a business with 62,000 of receipts and 12,000 of expenses; 9,000 of estimated payments.
+
+    Self-employment tax: 50,000 x .9235 = 46,175; 5,725.70 + 1,339.08 = 7,064.78; half is 3,532.39.
+    Income 46,467.61, less 15,750 = 30,717.61. QBI deduction: the smaller of 9,293.52 and 6,143.52.
+    24,574.09 taxed: 1,192.50 + 12% x (24,575 - 11,925) = 2,710.50 -> 2,711. With 7,064.78: 9,775.78.
+    """
+    q = single()
+    q.update(income={"wages": "0", "medicare_wages": "0"}, payments={"estimated_payments": "9000"}, business=trade())
+    return q
+
+
+def test_a_sole_proprietor_matches_the_hand_figures():
+    lines = f.compute(designer())
+    expected = {"8": "50000.00", "10": "3532.39", "11a": "46467.61", "13a": "6143.52", "15": "24574.09", "16": "2711.00",
+                "17": "0.00", "23": "7064.78", "24": "9775.78", "37": "775.78"}
+    assert {n: f"{Decimal(lines[n]):.2f}" for n in expected} == expected
+
+
+def _amounts(form, *keys):
+    return [Decimal(form[key]) for key in keys]
+
+
+def test_the_business_schedules_tie_to_the_return():
+    forms = f.figure(designer())
+    assert set(forms) == {"1040", "1040s1", "1040s2", "1040sc", "1040sse", "8995"}
+    c, se, qbi = forms["1040sc"], forms["1040sse"], forms["8995"]
+    assert _amounts(c, *((1, n) for n in ("1", "3", "5", "7", "8", "22", "27b", "28", "29", "31"))) == \
+        [62000, 62000, 62000, 62000, 2000, 6000, 4000, 12000, 50000, 50000]
+    assert (c[1, "w1"], c[1, "w2"], c[1, "w3"], c[1, "w4"]) == ("Sam Sample", "000-00-0001", "Graphic design", "541400")
+    assert (c[2, "w7"], Decimal(c[2, "w25"]), Decimal(c[2, "48"])) == ("Software", 4000, 4000)
+    assert {k for (p, k) in c if k.startswith("cb")} == {"cb1", "cb4", "cb8"}
+    assert _amounts(se, *((1, n) for n in ("2", "3", "4a", "4c", "6", "9", "10", "11", "12", "13"))) == \
+        [Decimal(v) for v in ("50000", "50000", "46175", "46175", "46175", "176100", "5725.70", "1339.08", "7064.78", "3532.39")]
+    assert _amounts(forms["1040s1"], (1, "3"), (1, "10"), (2, "15"), (2, "26")) == \
+        [50000, 50000, Decimal("3532.39"), Decimal("3532.39")]
+    assert _amounts(forms["1040s2"], (1, "4"), (2, "21")) == [Decimal("7064.78")] * 2
+    assert qbi[1, "w3"] == "Graphic design"
+    assert _amounts(qbi, (1, "w5"), (1, "2"), (1, "11"), (1, "14"), (1, "15")) == \
+        [Decimal(v) for v in ("46467.61", "46467.61", "30717.61", "6143.52", "6143.52")]
+
+
+def test_social_security_wages_use_up_the_wage_base():
+    """Joint, 170,000 of wages to the owner: only 6,100 of the 9,235 is subject to the 12.4% part."""
+    q = joint()
+    q.update(income={"wages": "170000", "medicare_wages": "170000"}, business=trade("22000", social_security_wages="170000"))
+    se = f.figure(q)["1040sse"]
+    assert _amounts(se, (1, "8a"), (1, "8d"), (1, "9"), (1, "10"), (1, "11")) == \
+        [Decimal(v) for v in ("170000", "170000", "6100", "756.40", "267.82")]
+
+
+def test_a_self_employed_parent_gets_the_earned_income_credit():
+    """25,000 of profit: tax 3,532.39, half 1,766.20, so 23,233.80 earned. Credit 4,328 and 1,700 refundable."""
+    q = parent_eic()
+    q.update(income={"wages": "0", "medicare_wages": "0"}, payments={}, business=trade("37000"))
+    lines = f.compute(q)
+    expected = {"11a": "23233.80", "16": "0.00", "23": "3532.39", "27a": "4328.00", "28": "1700.00", "34": "2495.61"}
+    assert {n: f"{Decimal(lines[n]):.2f}" for n in expected} == expected
+
+
+def test_business_income_counts_toward_taxable_social_security():
+    """10,000 + 20,000 - 1,412.96 - 25,000 = 3,587.04; half of it is taxable."""
+    q = older_single()
+    q.update(income={"wages": "0", "medicare_wages": "0"}, payments={}, business=trade("32000"),
+             retirement={"social_security": "20000", "facts": dict(retired_couple()["retirement"]["facts"])})
+    assert Decimal(f.compute(q)["6b"]) == Decimal("1793.52")
+
+
+def test_low_business_income_still_asks_about_the_earned_income_credit():
+    q = designer()
+    q["business"] = trade("22000")
+    with pytest.raises(DiagnosticError, match="earned income credit"):
+        f.compute(q)
+
+
+def test_car_expenses_print_part_iv():
+    q = designer()
+    q["business"]["expenses"]["9"] = "700"
+    q["business"]["vehicle"] = {"placed_in_service": "2023-04-09", "business_miles": 1000, "commuting_miles": 0,
+                                "other_miles": 5000, "available_off_duty": True, "another_vehicle": False,
+                                "evidence_is_written": True}
+    c = f.figure(q)["1040sc"]
+    assert [c[2, k] for k in ("w1", "w2", "w3", "w4", "w5", "w6")] == ["04", "09", "2023", "1000", "0", "5000"]
+    assert {k for (p, k) in c if p == 2 and k.startswith("cb")} == {"cb6", "cb9", "cb10", "cb12"}
+
+
+@needs_templates
+def test_a_sole_proprietor_return_can_be_mailed_in_order():
+    q = designer()
+    text = pages(f.build_pdf(q, TEMPLATES, approval=approve(q)))
+    assert not any("NOT FOR FILING" in t for t in text)
+    first = [next(i for i, t in enumerate(text) if title in t) for title in
+             ("Additional Income and Adjustments", "Additional Taxes", "Profit or Loss From Business",
+              "Self-Employment Tax", "Simplified Computation")]
+    assert first == sorted(first)
+
+
+def _business(path, value):
+    return _set("business." + path, value)
+
+
+@pytest.mark.parametrize("change,why", [
+    (_business("gross_receipts", "11000"), "loss"),
+    (_business("expenses.13", "100"), "line 13"),
+    (_business("expenses.9", "100"), "vehicle"),
+    (_business("code", "54140"), "code"),
+    (_business("owner", "spouse"), "owner"),
+    (_business("ein", "12"), "ein"),
+    (_business("made_1099_payments", True), "will_file_1099s"),
+    (_business("facts.no_home_office", False), "no_home_office"),
+    (_business("other_expenses", [{"name": "A", "amount": "1"}] * 10), "nine"),
+    (_business("social_security_wages", "5"), "social_security_wages"),
+    (_business("extra", 1), "extra"),
+    (_business("gross_receipts", "250000"), "200,000"),
+    (_business("profession", "x" * 120), "profession"),
+])
+def test_a_business_it_cannot_finish_is_refused(change, why):
+    q = designer()
+    change(q)
+    with pytest.raises((DiagnosticError, ValueError), match=why):
+        approve(q)
+
+
+def test_a_profit_too_small_for_self_employment_tax_has_no_schedule_se():
+    q = designer()
+    q.update(income={"wages": "40000", "medicare_wages": "40000"}, business=trade("12300", social_security_wages="40000"))
+    forms = f.figure(q)
+    assert {"1040sc", "1040s1", "8995"} <= set(forms) and not {"1040sse", "1040s2"} & set(forms)
+    assert Decimal(f.compute(q)["23"]) == 0

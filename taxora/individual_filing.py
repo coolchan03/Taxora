@@ -3,6 +3,7 @@
 Built: single, married filing jointly or head of household; W-2 wages, IRA and
 pension income, social security, interest and dividends with Schedule B, up to
 four dependents with Schedule 8812, the earned income credit with Schedule EIC,
+one sole proprietorship (Schedules C, SE, 1 and 2 and Form 8995),
 standard deduction with the age and blindness amounts, Schedule 1-A for seniors,
 or Schedule A, Tax Table and qualified dividend worksheet, withholding and
 estimated payments, refund by direct deposit to one account. Every other fact is confirmed absent or the return is refused.
@@ -16,7 +17,7 @@ from io import BytesIO
 
 from pypdf import PdfReader, PdfWriter
 
-from . import individual_eic as eic, individual_schedules as schedules
+from . import individual_business as business, individual_eic as eic, individual_schedules as schedules
 from .business_attachments import _keys as box_keys
 from .corporate_filing import _stamped_page, mail_problems
 from .diagnostics import refuse
@@ -48,7 +49,7 @@ INCOME = ("wages", "medicare_wages", "interest", "dividends", "qualified_dividen
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "age_blind",
-            "retirement", "itemized", "earned_income_credit", "direct_deposit"}
+            "retirement", "itemized", "earned_income_credit", "direct_deposit", "business"}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
                 "spouse": (("w17", "first"), ("w18", "last"), ("w19", "ssn"))}
@@ -68,7 +69,7 @@ def _money(value, name):
 
 def _checked(q):
     """Validate the input; return (income, payments, dependents, Schedule B payers,
-    retirement lines, adjusted gross income)."""
+    retirement lines, adjusted gross income, business or None)."""
     if type(q) is not dict or set(q) - PARTS - OPTIONAL:
         raise _no("The return has unknown parts.", "Use only: " + ", ".join(sorted(PARTS | OPTIONAL)) + ".")
     missing = sorted(PARTS - {"spouse"} - set(q))
@@ -123,10 +124,13 @@ def _checked(q):
         raise _no("Medicare wages over $200,000 call for Form 8959, which is not printed.")
     dependents = schedules.check_dependents(q)
     # Below these limits the filer may be owed an earned income credit.
-    retired = schedules.retirement_lines(q, income)
-    total = (income["wages"] + income["interest"] + income["dividends"]
+    trade = business.figure(q, income)
+    profit, half = (trade["profit"], trade["half"]) if trade else (Decimal(0), Decimal(0))
+    retired = schedules.retirement_lines(q, income, profit, half)
+    total = (profit + income["wages"] + income["interest"] + income["dividends"]
              + retired["4b"] + retired["5b"] + retired["6b"])
-    if total < EIC_LIMIT[status == "mfj"][min(len(dependents), 3)] \
+    agi = total - half
+    if agi < EIC_LIMIT[status == "mfj"][min(len(dependents), 3)] \
             and "earned_income_credit" not in q and not schedules.credit_impossible(q, income, dependents):
         raise _no("Income this low may qualify for the earned income credit.",
                   "Add the earned_income_credit entry, which also settles that no credit is due.")
@@ -135,7 +139,7 @@ def _checked(q):
         raise _no("qualified dividends can't be more than dividends.")
     if total > AGI_LIMIT:
         raise _no("Income over $200,000 can call for Forms 8959 and 8960, which are not printed.")
-    return income, payments, dependents, payers, retired, total
+    return income, payments, dependents, payers, retired, agi, trade
 
 
 def compute(q):
@@ -145,8 +149,8 @@ def compute(q):
 
 def _figured(q):
     """(Form 1040 lines, Schedule 8812 result or None, Schedule B payers, Schedule 1-A result or None,
-    Schedule A lines or None, earned income credit or None)."""
-    income, payments, dependents, payers, retired, agi = _checked(q)  # no adjustments are accepted
+    Schedule A lines or None, earned income credit or None, business schedules)."""
+    income, payments, dependents, payers, retired, agi, trade = _checked(q)
     filers = schedules.check_age_blind(q)
     seniors = schedules.figure_1a(q, filers, agi)
     deduction = Decimal(STANDARD_DEDUCTION[q["filing_status"]]) + schedules.extra_standard_deduction(q, filers)
@@ -159,8 +163,10 @@ def _figured(q):
                "12e": deduction, "13b": seniors["38"] if seniors else 0, "25d": withheld,
                "26": payments["estimated_payments"], "30": 0}
     credits = {"filer_tins": ["valid_ssn"] * (2 if "spouse" in q else 1), "dependents": dependents} if dependents else None
+    if credits and trade:
+        credits["business_profit"] = trade["c"]["line31"]
     result = form1040_from_data(filing_status=q["filing_status"], itemized=bool(itemized), child_credits=credits,
-                                eic=eic.inputs(q, income),
+                                eic=eic.inputs(q, income, trade), **business.engine_inputs(trade),
                                 schedule_a_line7=f"{itemized['7']:.2f}" if itemized else None,
                                 amt={"schedule1a_line37": seniors["37"]} if seniors else None,
                                 lines={line: f"{Decimal(v):.2f}" for line, v in entered.items()})
@@ -168,15 +174,17 @@ def _figured(q):
     earned = result["trace"].get("eic")
     if earned:
         eic.check_claim(q, earned)
-    if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")):
-        raise _no("This return owes additional taxes that need Schedule 2, which is not printed.")
+    self_employment_tax = Decimal(trade["se"]["lines"]["12"]) if trade else 0
+    if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")) != self_employment_tax:
+        raise _no("This return owes additional taxes that need Schedule 2 lines this printer does not produce.")
     money = lambda v: f"{Decimal(v):.2f}"
     lines.update({"1a": money(income["wages"]), "2a": "0.00",
                   **{line: money(retired[line]) for line in ("4a", "5a", "6a") if line in retired},
                   "11b": lines["11a"], "25a": money(payments["w2_withholding"]),
                   "25b": money(payments["form1099_withholding"]), "25c": "0.00",
                   "35a": lines["34"], "36": "0.00"})
-    return lines, result["trace"].get("schedule8812"), payers, seniors, itemized, earned
+    attached = business.print_values(q, trade, result["trace"]["qbi"]) if trade else {}
+    return lines, result["trace"].get("schedule8812"), payers, seniors, itemized, earned, attached
 
 
 def _direct_deposit(q, lines):
@@ -202,11 +210,11 @@ def _direct_deposit(q, lines):
 
 def figure(q):
     """{form: {(page, map key): text}} for Form 1040 and the schedules this return needs."""
-    lines, credit, payers, seniors, itemized, earned = _figured(q)
+    lines, credit, payers, seniors, itemized, earned, attached = _figured(q)
     page = _convert("1040", lines, 2025)
     page.update(_header_values(q))
     page.update(_direct_deposit(q, lines))
-    out = {"1040": page}
+    out = {"1040": page, **attached}
     if credit:
         page.update(schedules.dependent_boxes(q, credit["dependents"]))
         out["1040s8"] = schedules.schedule_8812(q, credit)

@@ -1,5 +1,12 @@
 # Taxora progress
 
+## 2027-01-01: sole proprietors in a mailed 2025 Form 1040
+
+- **One business with a profit** (`taxora/individual_business.py`, `business` entry) prints Schedules C, SE, 1 and 2 and Form 8995. Self-employment tax also feeds the earned income credit, the child credit and taxable social security.
+- **Checked by hand:** a designer with 50,000 of profit, an owner whose wages use up most of the social security wage base, a parent with the earned income credit, and a filer with social security. All printed pages of one return were looked at.
+- **Refused:** a loss, inventory, a home office, depreciation and a second business, among others (KNOWN_ISSUES.md).
+- **Checks:** the 110 test files that touch this code or the reports gave 1,493 passed, 47 skipped, 4 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
 ## 2027-01-01: direct deposit on a mailed 2025 Form 1040
 
 - **Lines 35b to 35d** print from a `direct_deposit` entry. The routing number's length, first digits and check digit are checked, and the approval covers the bank details. The printed lines were looked at.
