@@ -7,8 +7,10 @@ figured from an IRS draft) on 32b, and the difference on 32c.
 Schedule 2 and Schedule 3 print on their final 2026 layouts: every nonzero leaf and total the data
 path accepts is filled in its 2026 box, and any other nonzero line is refused.
 
-Printed: Form 1040, Schedules 1, 2, 3, 8812, D and SE and Forms 6251, 8863 and 8889 when the result has them, behind a cover page saying it is a review copy, not for filing,
-and naming the forms that are still needed but not printed. Refused: line 27a, 28, 29 or 30 (the 2026 form requires
+Printed, in the attachment sequence of the forms: Form 1040, Schedules 1, 2, 3, 8812, D and SE, Forms 6251, 8863 and
+8889, and every supporting form whose calculator result the return carries (taxora.individual_attachments_2026).
+Index pages say it is a review copy, not for filing, and name what is in the set, what is still needed but not in it
+and why, and what is still blank. Every page is stamped. Refused: line 27a, 28, 29 or 30 (the 2026 form requires
 Schedule 3-A) when Schedule 3-A was not figured, any Schedule 2/3 amount outside the 2026 lines the data
 path builds, and any form whose pinned PDF or visually checked map is missing (taxora.print_2026).
 """
@@ -18,13 +20,14 @@ from pathlib import Path
 
 from pypdf import PdfReader, PdfWriter
 
-from taxora import field_map_generated as maps, print_2026
+from taxora import field_map_generated as maps, individual_attachments_2026 as attached, print_2026
+from taxora.corporate_filing import _stamped_page
 from taxora.individual_schedules_2_3 import (
     S2_COMPUTED_2026, S2_LEAVES_2026, S3_COMPUTED_2026, S3_LEAVES_2026,
 )
 from taxora.money import money
 from taxora.pdf_fill import fill_form
-from taxora.print_set import COPIES, PrintSetError, text_page
+from taxora.print_set import COPIES, PrintSetError, text_page, text_pages
 
 # Extra values a caller may add to the data result: detail lines the data path does not carry.
 DETAIL_WAGES = ("1a", "1b", "1c", "1d", "1e", "1f", "1g", "1h")
@@ -306,6 +309,8 @@ def not_printed(result, data, printed=()):
         for keys, name in forms:
             if any(_nonzero(lines, k) for k in keys) and name not in names:
                 names.append(name)
+    if money(result["trace"].get("section_68", {}).get("18") or "0") or "schedule_a" in trace:
+        names.append("Schedule A (Form 1040)")
     for key, name in (
         ("schedule_b", "Schedule B (Form 1040)"), ("schedule_e", "Schedule E (Form 1040)"),
         ("schedule_f", "Schedule F (Form 1040)"), ("form461", "Form 461"),
@@ -317,11 +322,97 @@ def not_printed(result, data, printed=()):
     ):
         if key in trace and name not in names:
             names.append(name)
-    return names
+    here = {attached.title(form) for form in printed if form != "8863"}
+    return [name for name in names if name not in here]
 
 
-def build(result, template_dir, *, copy="client", detail=None, header=None, form8889_results=()):
+def _why(name, folder):
+    """Why a needed form is not in the set."""
+    if name.startswith("Form 8863 Part III"):
+        return "the student names, schools and answers are not in the result"
+    form = next((key for key in print_2026.PRINT_FORMS_2026 if attached.title(key) == name), None)
+    if form is None or not print_2026.printable(form, folder):
+        return "no official 2026 form with a checked field map is available"
+    return "the return has the amount but not this form's own calculation"
+
+
+STATUS_BOX = {"single": "p1:cb8", "mfj": "p1:cb9", "mfs": "p1:cb10", "hoh": "p1:cb11", "qss": "p1:cb12"}
+TAXPAYER_BOX = {"first": "p1:w14", "last": "p1:w15", "ssn": "p1:w16", "spouse_first": "p1:w17", "spouse_last": "p1:w18",
+                "spouse_ssn": "p1:w19", "street": "p1:w20", "apt": "p1:w21", "city": "p1:w22", "state": "p1:w23",
+                "zip": "p1:w24"}
+DEPENDENT_BOX = {"first": 31, "last": 35, "ssn": 39, "relationship": 43}
+
+
+def taxpayer_header(taxpayer, joint):
+    """Form 1040 header boxes from named entries, plus the name and number the attachments repeat."""
+    known = set(TAXPAYER_BOX) | {"digital_assets", "dependents"}
+    if type(taxpayer) is not dict or set(taxpayer) - known:
+        _refuse(f"taxpayer takes only {', '.join(sorted(known))}.")
+    people = taxpayer.get("dependents") or []
+    if type(people) is not list or len(people) > 4 or any(type(d) is not dict or set(d) - set(DEPENDENT_BOX) for d in people):
+        _refuse("dependents takes up to four entries of first, last, ssn and relationship; more need a statement.")
+    texts = {TAXPAYER_BOX[k]: (k, v) for k, v in taxpayer.items() if k in TAXPAYER_BOX}
+    for n, person in enumerate(people):
+        texts.update({f"p1:w{DEPENDENT_BOX[k] + n}": (k, v) for k, v in person.items()})
+    out = {}
+    for box, (key, text) in texts.items():
+        if type(text) is not str:
+            _refuse(f"taxpayer {key} must be text.")
+        if key.endswith("ssn") and text:
+            text = text.replace("-", "")
+            if len(text) != 9 or not text.isascii() or not text.isdigit():
+                _refuse(f"taxpayer {key} must have nine digits.")
+        out[box] = text
+    answer = taxpayer.get("digital_assets")
+    if answer is not None:
+        if type(answer) is not bool:
+            _refuse("digital_assets must be true or false.")
+        out["p1:cb14" if answer else "p1:cb15"] = "X"
+    names = [f"{taxpayer.get(w + 'first', '')} {taxpayer.get(w + 'last', '')}".strip()
+             for w in (("", "spouse_") if joint else ("",))]
+    if any(names):
+        out["w_name"] = " and ".join(n for n in names if n)
+    digits = out.get("p1:w16")
+    if digits:
+        out["w_ssn"] = f"{digits[:3]}-{digits[3:5]}-{digits[5:]}"
+    return out
+
+
+def _cross_checks(result, data):
+    """Amounts a printed form sends elsewhere that the return doesn't show."""
+    trace, out = result["trace"], []
+    adoption = trace.get("form8839")
+    if adoption and "line13" in adoption and money(str(adoption["line13"])) != money(data.get("30", "0")):
+        out.append(f"Form 8839 line 13 is {adoption['line13']:.2f}, but Form 1040 line 30 is {data.get('30', '0')}.")
+    if "schedule_se" not in trace:
+        profit = money(trace.get("schedule_c", {}).get("line31", "0"))
+        farm = (trace.get("schedule_f") or {}).get("lines", {}).get("34", "0")
+        if profit + money(str(farm)) > 0:
+            out.append("There is a business or farm profit, but no Schedule SE. Figure it, or confirm it is not owed.")
+    return out
+
+
+def _identity(form, names, given, joint):
+    """Name and number boxes of one attachment. A joint return's names may not go on a one-person form."""
+    use = {} if joint and form in attached.ONE_PERSON else dict(names)
+    use.update({k: given[k] for k in ("w_name", "w_ssn") if k in given})
+    digits = str(use.get("w_ssn", "")).replace("-", "")
+    if form == "8863":                                       # three boxes, no dashes
+        use.pop("w_ssn", None)
+        use.update({"p1:w2": digits[:3], "p1:w3": digits[3:5], "p1:w4": digits[5:]} if digits else {})
+    elif form == "5695" and digits:                          # one box per digit
+        use["w_ssn"] = digits
+    return use
+
+
+def build(result, template_dir, *, copy="client", detail=None, header=None, form8889_results=(), entries=None,
+          taxpayer=None, require_complete=False):
     """Return (pdf_bytes, manifest) for the 2026 review copy.
+
+    ``taxpayer`` gives the Form 1040 header by name: first, last, ssn, spouse_first, spouse_last, spouse_ssn, street,
+    apt, city, state, zip, digital_assets (true or false) and dependents. The filing status box comes from the result.
+    ``entries`` gives names, descriptions and detail lines of the supporting forms (individual_attachments_2026).
+    ``require_complete`` refuses a set that leaves out a needed form or has a needed box blank.
 
     ``header`` may give Form 1040 text boxes ("p1:w14") and check boxes ("p1:cb6", value "X") by map key, and the
     schedules' "w_name" and "w_ssn". ``detail`` may give the Form 1040 lines in DETAIL.
@@ -334,7 +425,10 @@ def build(result, template_dir, *, copy="client", detail=None, header=None, form
         _refuse("values must be the result of form1040_from_data(tax_year=2026), not a line mapping.")
     data = result["form1040"]
     form8889_results = form8889_results or result.get("trace", {}).get("form8889", ())
-    header = dict(header or {})
+    status = result.get("filing_status")
+    joint = status not in ("single", "hoh", "mfs", "qss")
+    header = {**({STATUS_BOX[status]: "X"} if status in STATUS_BOX else {}), **taxpayer_header(taxpayer or {}, joint),
+              **(header or {})}
     names = {k: header.pop(k) for k in ("w_name", "w_ssn") if k in header}
 
     primary = {}
@@ -352,7 +446,7 @@ def build(result, template_dir, *, copy="client", detail=None, header=None, form
         made = make(result, data)
         values, checks = made if isinstance(made, tuple) else (made, ())
         parts.append((form, _page_values(form, dict(values, **names), checks)))
-    # Schedules and forms the result carries line by line. Name and SSN boxes differ per form and stay blank.
+    # Schedules and forms the result carries line by line.
     for form, key, make in (("1040sd", "schedule_d", _schedule_d), ("1040sse", "schedule_se", _schedule_se),
                             ("6251", "form6251", _form6251), ("8863", "form8863", _form8863)):
         if key not in result["trace"] or (form == "6251" and not _nonzero(result["schedule2"], "2")):
@@ -364,35 +458,79 @@ def build(result, template_dir, *, copy="client", detail=None, header=None, form
             _refuse("the Form 8889 deductions do not tie to Schedule 1 line 13.")
         parts += [("8889", _page_values("8889", _form8889(f)[0])) for f in form8889_results]
 
-    for form, _ in parts:
-        print_2026.require_printable(form, folder)
-    missing = not_printed(result, data, {form for form, _ in parts})
-    cover = ["2026 REVIEW COPY - NOT FOR FILING",
-             "The 2026 Form 1040 instructions are not posted. Check every line before use."]
-    if result.get("draft_qbi_layout"):
-        cover.append("QBI worksheet uses draft 2026 line numbering. Check the final form.")
-    cover.extend(result.get("calculation_blockers", []))
-    if result.get("provisional_2026"):
-        cover.append("PROVISIONAL 2026 - 2025 rules used for: " + ", ".join(result.get("provisional_sources", []))
-                     + ". CHANGE WHEN FINAL 2026 SOURCES POST.")
-    if missing:
-        cover.append("Not printed here. Verify applicability and attach required forms separately.")
-        cover += ["  " + name for name in missing]
-    writer = PdfWriter()
-    writer.add_page(text_page(cover))
-    manifest = {"copy": copy, "year": 2026, "review_copy": True, "not_printed": missing, "forms": []}
+    extra, open_items, unused = attached.attachments(result, entries)
+    parts += [(form, values) for form, values, _ in extra]
+    parts.sort(key=lambda part: attached.SEQUENCE[part[0]])
+    here = [form for form, _ in parts]
+    for form in unused:                                      # a form figured above may still take extra boxes
+        if form not in here or form == "1040":
+            _refuse(f"entries are given for {attached.title(form)}, which is not in this return.")
+    open_items = _cross_checks(result, data) + open_items
+    if not primary.get((1, "w14")):
+        open_items.insert(0, "Form 1040: the name at the top is blank.")
+    finished, copies = [], {}
     for form, values in parts:
+        n = copies[form] = copies.get(form, 0) + 1
+        if form != "1040":
+            given = attached.copy_entries(form, attached.rows((entries or {}).get(form, {})), n - 1)
+            more = {k: v for k, v in given.items() if k not in ("w_name", "w_ssn")} if form in unused else {}
+            identity = _identity(form, names, given, joint)
+            values = attached.join(form, values, {**more, **identity})
+            if not any(key == "w_name" and text for (_, key), text in values.items()):
+                open_items.append(f"{attached.title(form)}: the name at the top is blank.")
+        finished.append((form, values))
+
+    for form, values in finished:
+        print_2026.require_printable(form, folder)
+        for key, text in print_2026.too_wide(form, folder / print_2026.PRINT_FORMS_2026[form], values):
+            _refuse(f"{attached.title(form)} {key}: {text!r} is too long for its box. Shorten it.")
+    missing = not_printed(result, data, set(here))
+    omitted = [{"document": name, "why": _why(name, folder)} for name in missing]
+    if require_complete and (omitted or open_items):
+        _refuse("the set is not complete: " + "; ".join([f"{o['document']} ({o['why']})" for o in omitted] + open_items))
+
+    sections = []
+    for form, values in finished:
         template = folder / print_2026.PRINT_FORMS_2026[form]
-        reader = PdfReader(BytesIO(fill_form(form, 2026, template, values)))
-        first = len(writer.pages) + 1
-        writer.append(reader)
-        manifest["forms"].append({"form": form, "instance": 1, "first_page": first, "last_page": len(writer.pages),
-                                  "template_sha256": sha256(template.read_bytes()).hexdigest()})
-    if "capital_loss_carryover" in result["trace"]:
-        writer.add_page(_loss_page(result["trace"]))
-        manifest["workpapers"] = [{"name":"Capital loss carryover", "page":len(writer.pages),
-                                  "provisional":True}]
+        pages = list(PdfReader(BytesIO(fill_form(form, 2026, template, values))).pages)
+        sections.append((form, copies[form], pages, sha256(template.read_bytes()).hexdigest()))
+    worksheet = [_loss_page(result["trace"])] if "capital_loss_carryover" in result["trace"] else []
+
+    lead = ["2026 REVIEW COPY - NOT FOR FILING",
+            "The 2026 Form 1040 instructions are not posted. Check every line before use."]
+    if result.get("draft_qbi_layout"):
+        lead.append("QBI worksheet uses draft 2026 line numbering. Check the final form.")
+    lead.extend(result.get("calculation_blockers", []))
+    if result.get("provisional_2026"):
+        lead.append("PROVISIONAL 2026 - 2025 rules used for: " + ", ".join(result.get("provisional_sources", []))
+                    + ". CHANGE WHEN FINAL 2026 SOURCES POST.")
+
+    def index(first):
+        lines, forms, seen = [*lead, "", "In this set:"], [], {}
+        for form, count, pages, digest in sections:
+            seen[form] = seen.get(form, 0) + 1
+            last = first + len(pages) - 1
+            where = f"page {first}" if first == last else f"pages {first}-{last}"
+            lines.append(f"   {attached.title(form)}{f' copy {seen[form]}' if count > 1 else ''}, {where}")
+            forms.append({"form": form, "instance": seen[form], "first_page": first, "last_page": last,
+                          "template_sha256": digest})
+            first = last + 1
+        if worksheet:
+            lines.append(f"   Capital loss carryover worksheet, page {first}")
+        if omitted:
+            lines += ["", "Not printed here. Verify applicability and attach required forms separately."]
+            lines += [f"   {o['document']}: {o['why']}" for o in omitted]
+        lines += ["", "Still open:", *([f"   {item}" for item in open_items] or ["   nothing found"])]
+        return text_pages(lines), forms
+
+    front, forms = index(len(index(1)[0]) + 1)
+    writer = PdfWriter()
+    for page in [*front, *(page for _, _, pages, _ in sections for page in pages), *worksheet]:
+        writer.add_page(page).merge_page(_stamped_page(page.mediabox.width, page.mediabox.height))
+    manifest = {"copy": copy, "year": 2026, "review_copy": True, "not_printed": missing, "omitted": omitted,
+                "open_items": open_items, "forms": forms, "pages": len(writer.pages)}
+    if worksheet:
+        manifest["workpapers"] = [{"name": "Capital loss carryover", "page": len(writer.pages), "provisional": True}]
     out = BytesIO()
     writer.write(out)
-    manifest["pages"] = len(writer.pages)
     return out.getvalue(), manifest

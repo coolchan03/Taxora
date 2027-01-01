@@ -23,19 +23,19 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names a form only | 0 | 0 | 0 |
 | - names no location | 0 | 0 | 0 |
 | - message not readable (dynamic) | 0 | 0 | 0 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 8,929 | 9,150 | +221 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 8,929 | 9,141 | +212 |
 | Other custom `*Error` classes | 0 | 0 | 0 |
 | Plain messages with a fix hint | 0 | 0 | 0 |
-| All refusal sites | 8,929 | 9,150 | +221 |
+| All refusal sites | 8,929 | 9,141 | +212 |
 
-Modules scanned: **830**. Modules with at least one refusal: **768**. Modules with plain refusals and no structured diagnostic yet: **0**. Modules that import `diagnostics`: **659**.
+Modules scanned: **832**. Modules with at least one refusal: **769**. Modules with plain refusals and no structured diagnostic yet: **0**. Modules that import `diagnostics`: **660**.
 
 ## Top modules by refusal sites (top 40)
 
 | Module | Total | Structured | Form + line | Form only | No location | Dynamic | Custom `*Error` | Fix hint |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | `fixed_asset_ledger.py` | 116 | 116 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `business_2026_pages.py` | 110 | 110 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `business_2026_pages.py` | 100 | 100 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `partnership_workpapers.py` | 97 | 97 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `hoa_passive_8810.py` | 88 | 88 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form4136.py` | 87 | 87 | 0 | 0 | 0 | 0 | 0 | 0 |

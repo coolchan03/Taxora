@@ -24,7 +24,6 @@ from decimal import Decimal
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
-from textwrap import wrap
 
 from pypdf import PdfReader, PdfWriter
 
@@ -34,8 +33,7 @@ from taxora import print_2026
 from taxora.corporate_filing import _stamped_page
 from taxora.money import money
 from taxora.pdf_fill import fill_form
-from taxora.print_set import text_page
-from taxora.text_fit import width
+from taxora.print_set import text_pages
 
 from .diagnostics import refuse
 
@@ -553,32 +551,6 @@ def print_values(form, result, q):
     return out
 
 
-def _check_fit(form, template, values):
-    """Refuse text that would run out of its box, by the widget widths of the official page."""
-    data = maps._load(form, 2026)
-    wanted = {data["mapped"][f"p{page}:{key}"]: (key, text) for (page, key), text in values.items() if text != "X"}
-    for page in PdfReader(str(template)).pages:
-        for item in page.get("/Annots") or ():
-            widget = item.get_object()
-            names, node = [], widget
-            while node is not None:
-                if node.get("/T") is not None:
-                    names.append(str(node["/T"]))
-                node = node["/Parent"].get_object() if "/Parent" in node else None
-            key, text = wanted.get(".".join(reversed(names)), (None, ""))
-            left, _, right, _ = (float(v) for v in widget["/Rect"])
-            if key and width(text, 9) > right - left - 2:
-                raise _no(form, key, f"{key.removeprefix('h.')}: {text!r} is too long for its box.",
-                          "Shorten it; the full text can go on a statement.")
-
-
-def _pages(lines):
-    """Text pages for any number of lines, wrapped so nothing runs off the sheet."""
-    flat = [part for line in lines[1:] for part in (wrap(line, 88, subsequent_indent="      ") or [""])]
-    flat = [line.encode("latin-1", "replace").decode("latin-1") for line in flat]
-    return [text_page([lines[0], *flat[i:i + 34]]) for i in range(0, max(len(flat), 1), 34)]
-
-
 def _k1_lines(form, q, result):
     out = [f"2026 {K1_TITLES[form]} AMOUNTS - REVIEW STATEMENT",
            "These are not the official Schedules K-1. Prepare the official forms before filing."]
@@ -615,12 +587,14 @@ def build_pdf(form, q, folder=None, *, require_complete=False):
     values = print_values(form, result, q)
     print_2026.require_printable(form, folder)
     template = folder / print_2026.PRINT_FORMS_2026[form]
-    _check_fit(form, template, values)
+    for key, text in print_2026.too_wide(form, template, values):
+        raise _no(form, key, f"{key.removeprefix('h.')}: {text!r} is too long for its box.",
+                  "Shorten it; the full text can go on a statement.")
 
     sections = [(TITLES[form], list(PdfReader(BytesIO(fill_form(form, 2026, template, values))).pages)),
-                (K1_TITLES[form] + " amounts (review statement)", _pages(_k1_lines(form, q, result)))]
+                (K1_TITLES[form] + " amounts (review statement)", text_pages(_k1_lines(form, q, result)))]
     if result["statements"]:
-        sections.append(("Statements", _pages(_statement_lines(result))))
+        sections.append(("Statements", text_pages(_statement_lines(result))))
 
     def index(lead):
         lines = [f"2026 {TITLES[form][:-7]} REVIEW COPY - NOT FOR FILING",
@@ -635,7 +609,7 @@ def build_pdf(form, q, folder=None, *, require_complete=False):
         lines += ["", "Not in this set. Attach each one that applies:"]
         lines += [f"   {r['document']}: {r['why']}" for r in result["omitted"]]
         lines += ["", "Still open:"] + ([f"   {item}" for item in result["open_items"]] or ["   nothing found"])
-        return _pages(lines), rows
+        return text_pages(lines), rows
 
     lead = len(index(1)[0])
     front, included = index(lead)
@@ -658,7 +632,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.output.resolve() == args.input.resolve():
-            raise ValueError("The output file is the input file.")
+            raise _no(args.form, "output", "The output file is the input file.", "Choose another output file.")
         pdf, manifest = build_pdf(args.form, json.loads(args.input.read_text(encoding="utf-8")),
                                   require_complete=args.require_complete)
         args.output.write_bytes(pdf)

@@ -989,7 +989,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             "overrides": used_overrides, "trace": trace,
             "can_file": False}
     if tax_year == 2026:
-        out.update(can_finalize=False, can_efile=False)
+        out.update(can_finalize=False, can_efile=False, filing_status=filing_status)
         checks = []
         if trace.get("section_68",{}).get("needs_review"):
             checks.append("Section 68 uses 2/37. Check the draft worksheet's rounded 5.4% against final instructions.")

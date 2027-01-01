@@ -104,7 +104,9 @@
   "p1:5": "topmostSubform[0].Page1[0].f1_14[0]",
   "p1:6": "topmostSubform[0].Page1[0].f1_15[0]",
   "p1:7": "topmostSubform[0].Page1[0].f1_16[0]",
-  "p1:8": "topmostSubform[0].Page1[0].f1_17[0]"
+  "p1:8": "topmostSubform[0].Page1[0].f1_17[0]",
+  "p1:w_name": "topmostSubform[0].Page1[0].f1_1[0]",
+  "p1:w_ssn": "topmostSubform[0].Page1[0].f1_2[0]"
  },
  "refused": [],
  "review": {
@@ -112,6 +114,7 @@
   "pages": [
    1
   ],
-  "method": "each mapped box filled with its own line key, rendered and looked at (2026-12-22)"
+  "method": "each mapped box filled with its own line key, rendered and looked at (2026-12-22)",
+  "note": "2026-12-31: names, descriptions, columns and check boxes added by scripts/add_2026_entry_boxes.py and read on the rendered pages."
  }
 }

@@ -12,6 +12,7 @@ The read-only rows describe what the 2026 individual UI may show: the computed F
 the print action shows the refusal message.
 """
 import json
+import re
 from hashlib import sha256
 from pathlib import Path
 
@@ -118,13 +119,34 @@ def status_rows(folder=REFERENCE_DIR):
     return rows
 
 
+def too_wide(form, template, values):
+    """[(key, text)] for entries that would run out of their box, by the widget widths of the official page."""
+    from pypdf import PdfReader
+
+    from taxora.text_fit import width
+
+    data, out = json.loads((MAPS_DIR / f"{form}-2026.json").read_text(encoding="utf-8")), []
+    wanted = {data["mapped"][f"p{page}:{key}"]: (key, text) for (page, key), text in values.items() if text != "X"}
+    for page in PdfReader(str(template)).pages:
+        for item in page.get("/Annots") or ():
+            widget = item.get_object()
+            names, node = [], widget
+            while node is not None:
+                if node.get("/T") is not None:
+                    names.append(str(node["/T"]))
+                node = node["/Parent"].get_object() if "/Parent" in node else None
+            key, text = wanted.get(".".join(reversed(names)), (None, ""))
+            left, _, right, _ = (float(v) for v in widget["/Rect"])
+            size = re.search(r"([\d.]+) Tf", str(widget.get("/DA", "")))
+            if key and width(text, float(size[1]) if size and float(size[1]) else 9) > right - left - 1.5:
+                out.append((key, text))
+    return out
+
+
 # Calculator results that can be printed on their own review copy (taxora.print_2026.calculation_review).
 CALCULATOR_FORMS = ("4137", "4684", "4952", "5695", "6252", "8606", "8824", "8880", "8919", "8959",
                     "1065", "1120s", "1120h", "2441", "461", "4835", "4970", "5329", "8582", "8829",
                     "8839", "1040sb", "1040sc", "1040se", "1040sf", "8801", "8941")
-
-
-_PREPRINTED = {"4137": ("7",), "8919": ("7",)}     # the form prints the wage base itself
 
 
 def calculation_lines(result):
@@ -163,12 +185,8 @@ def calculation_review(form, result, folder=REFERENCE_DIR):
     for key in maps.mapped_lines(form, 2026):
         page, _, line = key.partition(":")
         boxes.setdefault(line, []).append(int(page[1:]))
-    lines = calculation_lines(result)
-    for preprinted in _PREPRINTED.get(form, ()):
-        lines.pop(preprinted, None)
-    if form == "8606" and "10" in lines:          # the ratio has a whole-number box and a decimals box
-        whole, _, decimals = lines.pop("10").partition(".")
-        lines["10w"], lines["10d"] = whole, decimals
+    from taxora.individual_attachments_2026 import form_lines
+    lines = form_lines(form, result)
     values, unprinted = {}, []
     for line, text in lines.items():
         if len(boxes.get(line, ())) == 1:

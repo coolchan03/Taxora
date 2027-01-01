@@ -160,8 +160,8 @@
   "p1:7": "topmostSubform[0].Page1[0].f1_8[0]",
   "p1:8": "topmostSubform[0].Page1[0].f1_9[0]",
   "p1:9": "topmostSubform[0].Page1[0].f1_10[0]",
-  "p1:w1": "topmostSubform[0].Page1[0].f1_1[0]",
-  "p1:w2": "topmostSubform[0].Page1[0].f1_2[0]"
+  "p1:w_name": "topmostSubform[0].Page1[0].f1_1[0]",
+  "p1:w_ssn": "topmostSubform[0].Page1[0].f1_2[0]"
  },
  "method": "2025 field names kept where the 2026 form has them, else geometry; checked on renders",
  "refused": [
@@ -175,7 +175,7 @@
   }
  ],
  "review": {
-  "note": "every mapped box filled with its own key, rendered at 75 dpi and looked at",
+  "note": "every mapped box filled with its own key, rendered at 75 dpi and looked at 2026-12-31: names, descriptions, columns and check boxes added by scripts/add_2026_entry_boxes.py and read on the rendered pages.",
   "pages": [
    1
   ],

@@ -131,18 +131,18 @@
   "p1:6": "topmostSubform[0].Page1[0].Table_Ln1-6[0].BodyRow6[0].f1_13[0]",
   "p1:7": "topmostSubform[0].Page1[0].f1_15[0]",
   "p1:8": "topmostSubform[0].Page1[0].f1_16[0]",
-  "p1:w1": "topmostSubform[0].Page1[0].f1_1[0]",
-  "p1:w2": "topmostSubform[0].Page1[0].f1_2[0]",
+  "p1:9": "topmostSubform[0].Page1[0].f1_17[0]",
   "p1:w3": "topmostSubform[0].Page1[0].Table_Ln1-6[0].BodyRow1[0].f1_4[0]",
   "p1:w4": "topmostSubform[0].Page1[0].Table_Ln1-6[0].BodyRow2[0].f1_6[0]",
   "p1:w5": "topmostSubform[0].Page1[0].Table_Ln1-6[0].BodyRow3[0].f1_8[0]",
   "p1:w6": "topmostSubform[0].Page1[0].Table_Ln1-6[0].BodyRow4[0].f1_10[0]",
   "p1:w7": "topmostSubform[0].Page1[0].Table_Ln1-6[0].BodyRow5[0].f1_12[0]",
   "p1:w8": "topmostSubform[0].Page1[0].Table_Ln1-6[0].BodyRow6[0].f1_14[0]",
+  "p1:w_name": "topmostSubform[0].Page1[0].f1_1[0]",
+  "p1:w_ssn": "topmostSubform[0].Page1[0].f1_2[0]",
   "p2:w2": "topmostSubform[0].Page2[0].Col2[0].Pg2Worksheet[0].f2_2[0]",
   "p2:w3": "topmostSubform[0].Page2[0].Col2[0].Pg2Worksheet[0].f2_3[0]",
-  "p2:w4": "topmostSubform[0].Page2[0].Col2[0].Pg2Worksheet[0].f2_1[0]",
-  "p1:9": "topmostSubform[0].Page1[0].f1_17[0]"
+  "p2:w4": "topmostSubform[0].Page2[0].Col2[0].Pg2Worksheet[0].f2_1[0]"
  },
  "refused": [],
  "review": {
@@ -151,6 +151,7 @@
    1,
    2
   ],
-  "method": "each mapped box filled with its own line key, rendered and looked at (2026-12-22)"
+  "method": "each mapped box filled with its own line key, rendered and looked at (2026-12-22)",
+  "note": "2026-12-31: names, descriptions, columns and check boxes added by scripts/add_2026_entry_boxes.py and read on the rendered pages."
  }
 }

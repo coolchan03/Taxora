@@ -1044,7 +1044,6 @@
   "p1:7": "topmostSubform[0].Page1[0].f1_15[0]",
   "p1:8": "topmostSubform[0].Page1[0].f1_16[0]",
   "p1:9": "topmostSubform[0].Page1[0].f1_17[0]",
-  "p1:w1": "topmostSubform[0].Page1[0].f1_1[0]",
   "p1:w10": "topmostSubform[0].Page1[0].Table_PartIV[0].Row2[0].f1_26[0]",
   "p1:w11": "topmostSubform[0].Page1[0].Table_PartIV[0].Row2[0].f1_27[0]",
   "p1:w12": "topmostSubform[0].Page1[0].Table_PartIV[0].Row2[0].f1_28[0]",
@@ -1081,6 +1080,8 @@
   "p1:w7": "topmostSubform[0].Page1[0].Table_PartIV[0].Row1[0].f1_23[0]",
   "p1:w8": "topmostSubform[0].Page1[0].Table_PartIV[0].Row1[0].f1_24[0]",
   "p1:w9": "topmostSubform[0].Page1[0].Table_PartIV[0].Row1[0].f1_25[0]",
+  "p1:w_name": "topmostSubform[0].Page1[0].f1_1[0]",
+  "p1:w_ssn": "topmostSubform[0].Page1[0].f1_2[0]",
   "p2:w1": "topmostSubform[0].Page2[0].Table_PartV[0].Row1[0].f2_1[0]",
   "p2:w10": "topmostSubform[0].Page2[0].Table_PartV[0].Row2[0].f2_10[0]",
   "p2:w100": "topmostSubform[0].Page2[0].Table_PartVIII[0].Row1[0].f2_100[0]",
@@ -1236,7 +1237,7 @@
  "method": "printed 2026 line keys; 2025 widgets reused only when the same 2026 widget exists or the 2026 form face line was explicitly keyed (scripts/build_2026_calc_maps.py)",
  "refused": [],
  "review": {
-  "note": "2026-12-29: every mapped box filled with its own 2026 line key through scripts/render_map.py, rendered at 110 dpi and looked at page by page; each key landed in its printed line box. Header/name boxes not mapped. Checks placement only, not tax content.",
+  "note": "2026-12-29: every mapped box filled with its own 2026 line key through scripts/render_map.py, rendered at 110 dpi and looked at page by page; each key landed in its printed line box. Header/name boxes not mapped. Checks placement only, not tax content. 2026-12-31: names, descriptions, columns and check boxes added by scripts/add_2026_entry_boxes.py and read on the rendered pages.",
   "pages": [
    1,
    2,
