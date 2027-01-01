@@ -392,3 +392,77 @@ def test_low_income_is_accepted_only_when_the_earned_income_credit_is_impossible
     q["income"].update(wages="3000", medicare_wages="3000")
     with pytest.raises(DiagnosticError, match="earned income credit"):
         f.compute(q)
+
+
+def itemizer():
+    """Joint, 150,000 of wages, itemizing.
+
+    Medical 12,000 - 11,250 = 750; taxes 14,000; mortgage 18,000; gifts 5,000: 37,750 in all.
+    112,250 is taxed, over 100,000 so without the Tax Table: 11,157 + 22% x (112,250 - 96,950) = 14,523.
+    """
+    q = joint()
+    q["income"] = {"wages": "150000", "medicare_wages": "150000"}
+    q["payments"] = {"w2_withholding": "15000"}
+    q["confirm"]["itemizes"] = True
+    q["itemized"] = {"medical": "12000", "state_income_tax": "8000", "real_estate_tax": "6000",
+                     "mortgage_interest_1098": "18000", "mortgage_average_balance": "400000", "cash_gifts": "5000",
+                     "facts": {"net_of_reimbursements": True, "mortgage_used_only_for_home": True,
+                               "gifts_to_public_charities_with_records": True, "no_gift_carryover": True}}
+    return q
+
+
+def test_itemized_deductions_match_the_hand_figures():
+    q = itemizer()
+    lines = f.compute(q)
+    expected = {"12e": 37750, "15": 112250, "16": 14523, "34": 477}
+    assert {n: Decimal(lines[n]) for n in expected} == expected
+    form = f.figure(q)["1040sa"]
+    got = {n: Decimal(form[(1, n)]) for n in ("1", "2", "3", "4", "5a", "5b", "5d", "5e", "7", "8a", "8e", "10", "11",
+                                             "14", "17")}
+    assert got == {"1": 12000, "2": 150000, "3": 11250, "4": 750, "5a": 8000, "5b": 6000, "5d": 14000, "5e": 14000,
+                   "7": 14000, "8a": 18000, "8e": 18000, "10": 18000, "11": 5000, "14": 5000, "17": 37750}
+    assert not any((1, box) in form for box in ("cb1", "cb2", "cb3", "5c"))
+
+
+def test_sales_tax_checks_its_box_and_state_taxes_stop_at_the_limit():
+    q = itemizer()
+    given = q["itemized"]
+    given["sales_tax"] = given.pop("state_income_tax")
+    given["real_estate_tax"] = "39000"
+    form = f.figure(q)["1040sa"]
+    assert form[(1, "cb1")] == "X"
+    assert (Decimal(form[(1, "5d")]), Decimal(form[(1, "5e")])) == (47000, 40000)
+
+
+@needs_templates
+def test_an_itemized_return_can_be_mailed():
+    q = itemizer()
+    text = pages(f.build_pdf(q, TEMPLATES, approval=approve(q)))
+    assert len(text) == 3 and any("Itemized Deductions" in t and "NOT FOR FILING" not in t for t in text)
+
+
+@pytest.mark.parametrize("change,why", [
+    (lambda q: q["confirm"].update(itemizes=False), "itemizes"),
+    (lambda q: q.pop("itemized"), "itemizes"),
+    (lambda q: q["itemized"].update(sales_tax="5"), "one of"),
+    (lambda q: q["itemized"].update(mortgage_average_balance="750000.01"), "750,000"),
+    (lambda q: q["itemized"].pop("mortgage_average_balance"), "mortgage_average_balance"),
+    (lambda q: q["itemized"].update(cash_gifts="90001"), "60%"),
+    (lambda q: q["itemized"].update(medical="0", real_estate_tax="0", cash_gifts="0"), "standard deduction"),
+    (lambda q: q["itemized"]["facts"].update(mortgage_used_only_for_home=False), "mortgage_used_only_for_home"),
+    (lambda q: q["itemized"].update(noncash_gifts="5"), "takes only"),
+])
+def test_itemized_deductions_it_cannot_finish_are_refused(change, why):
+    q = itemizer()
+    change(q)
+    with pytest.raises((DiagnosticError, ValueError), match=why):
+        approve(q)
+
+
+def test_the_senior_deduction_is_added_back_for_the_alternative_minimum_tax(monkeypatch):
+    seen = {}
+    real = f.form1040_from_data
+    monkeypatch.setattr(f, "form1040_from_data", lambda **kw: seen.update(result=real(**kw)) or seen["result"])
+    f.compute(older_couple())
+    # The standard and senior deductions don't reduce alternative minimum taxable income.
+    assert seen["result"]["trace"]["form6251"]["line4"] == "100000.00"

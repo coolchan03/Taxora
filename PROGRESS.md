@@ -1,5 +1,12 @@
 # Taxora progress
 
+## 2027-01-01: itemized deductions in a mailed 2025 Form 1040, and a 2025 AMT fix
+
+- **Fix, wrong since before v1.0.13:** `form1040_from_data` passed Schedule A line 7 to the 2025 Form 6251 in cents instead of dollars. With 14,000 of state taxes it added back 1,400,000. The 2024 and 2026 paths were right. A test that failed first now covers it.
+- **Fix:** the deduction for seniors is added back on Form 6251 line 1a. Filing copies left it out, and the engine took a missing amount as zero; it now asks for it.
+- **Schedule A** prints in the Form 1040 copy to mail (`itemized` entry, `docs/FILING_COPIES.md`). A joint sample with 37,750 of deductions matches the hand figures, and the printed Schedule A and Form 1040 page 2 were looked at.
+- **Checks:** the 192 test files that touch this code or the reports gave 2,309 passed, 44 skipped, 64 failed and 15 errors in a cloud container. Every failure and error is on the starting commit too (missing PDFs, Tk, PyMuPDF). The full suite was not rerun.
+
 ## 2027-01-01: Form 1040 copy to mail with Schedule B, dependents and head of household
 
 - **Form 1040 filing copies** (`taxora/individual_filing.py`, new `taxora/individual_schedules.py`) print Schedule B from a list of payers, and the dependents rows with Schedule 8812: child tax credit, credit for other dependents and the refundable credit. Head of household is accepted for an unmarried filer with a listed qualifying child at home.

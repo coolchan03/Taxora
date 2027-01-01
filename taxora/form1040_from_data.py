@@ -792,12 +792,16 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     if a is not None:
         part3 = a.get("part3_inputs") if a.get("part3_inputs") is not None else derive_part3()
     if tax_year == 2025:
+        # Form 6251 line 1a adds back the senior deduction, which is part of the total entered as "13b".
+        _need(not l13b or "schedule1a_line37" in a, "Line 13b (Schedule 1-A total) has an amount; give "
+              "amt['schedule1a_line37'] (the senior deduction on Schedule 1-A line 37, or zero).")
         s2_1z = sum(_c(s2_in.get(k, "0")) for k in ("1a", "1b", "1c", "1d", "1e", "1f", "1y"))
         line10_6251 = max(0, line16 + s2_1z - _c(s3_in.get("1", "0")))
         salt = sched_line7 if itemized else entered["12e"]
+        salt_text = salt if type(salt) is str else usd(salt)
         refund = usd(_c(part1.get("1", "0")) + _c(a.get("refund_in_line_8z", "0")))
         figured_amt = amt_2025(filing_status=filing_status, agi=usd(agi), line14=usd(line14),
-                               sch1a37=a.get("schedule1a_line37", "0"), salt_addback=salt, refund=refund,
+                               sch1a37=a.get("schedule1a_line37", "0"), salt_addback=salt_text, refund=refund,
                                nol=s1["lines"].get("8a", "0.00"), regular_tax=usd(line10_6251),
                                other_adjustments=a.get("other_adjustments") or {}, net_capital_gain=usd(netcg),
                                qualified_dividends=usd(qdiv), part3_inputs=part3)

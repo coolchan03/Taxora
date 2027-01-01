@@ -9,10 +9,12 @@ qualifying person is not a listed qualifying child who lived with them.
 """
 import re
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from .corporate_filing import mail_problems
 from .diagnostics import refuse
+from .individual_payroll import cents, usd
+from .individual_schedule_a import salt_limit
 from .schedule_1a_1040 import schedule_1a
 from .social_security_taxable import taxable_benefits
 from .text_fit import ssn_problems, too_wide
@@ -137,6 +139,66 @@ def credit_impossible(q, income, dependents):
     filers = check_age_blind(q)
     older = bool(filers) and all(a["born_before_1961_01_02"] for a in filers.values())
     return not dependents and older or not income["wages"]
+
+
+ITEMS = ("medical", "state_income_tax", "sales_tax", "real_estate_tax", "personal_property_tax",
+         "mortgage_interest_1098", "mortgage_average_balance", "cash_gifts")
+ITEM_FACTS = ("net_of_reimbursements", "mortgage_used_only_for_home", "gifts_to_public_charities_with_records",
+              "no_gift_carryover")
+MORTGAGE_LIMIT = Decimal("750000")  # the lowest debt limit, so a larger loan is refused, not figured
+
+
+def figure_a(q, agi, standard):
+    """Schedule A lines as Decimals, or None for the standard deduction.
+
+    mortgage_used_only_for_home: every loan bought, built or improved a main or second home.
+    """
+    if "itemized" not in q:
+        return None
+    given = q["itemized"]
+    if q["confirm"]["itemizes"] is not True:
+        raise _no("confirm itemizes must be true exactly when itemized is given.")
+    if type(given) is not dict or set(given) - {*ITEMS, "facts"}:
+        raise _no("itemized takes only: " + ", ".join((*ITEMS, "facts")) + ".",
+                  "Other itemized deductions need forms or statements this printer does not produce.")
+    facts = given.get("facts")
+    wrong = [f for f in ITEM_FACTS if type(facts) is not dict or facts.get(f) is not True]
+    if wrong or set(facts) != set(ITEM_FACTS):
+        raise _no("A filing copy needs these itemized facts true: " + ", ".join(wrong or ITEM_FACTS) + ".")
+    have = {key: _whole_amount(given.get(key, "0"), key) for key in ITEMS}
+    if "state_income_tax" in given and "sales_tax" in given:
+        raise _no("Give only one of state_income_tax and sales_tax.")
+    if have["mortgage_interest_1098"] and not have["mortgage_average_balance"]:
+        raise _no("mortgage_average_balance is needed with mortgage interest.")
+    if have["mortgage_average_balance"] > MORTGAGE_LIMIT:
+        raise _no("Mortgage debt over $750,000 can limit the interest, which is not figured here.")
+    if have["cash_gifts"] > agi * Decimal("0.60"):
+        raise _no("Cash gifts over 60% of income leave a carryover, which is not figured here.")
+    out = {"1": have["medical"], "2": agi, "3": (agi * Decimal("0.075")).quantize(Decimal(1), ROUND_HALF_UP)}
+    out["4"] = max(Decimal(0), out["1"] - out["3"])
+    out["5a"] = have["state_income_tax"] + have["sales_tax"]
+    out["5b"], out["5c"] = have["real_estate_tax"], have["personal_property_tax"]
+    out["5d"] = out["5a"] + out["5b"] + out["5c"]
+    limit, _ = salt_limit(q["filing_status"], cents(f"{agi:.2f}"))
+    out["5e"] = out["7"] = min(out["5d"], Decimal(usd(limit)))
+    out["8a"] = out["8e"] = out["10"] = have["mortgage_interest_1098"]
+    out["11"] = out["14"] = have["cash_gifts"]
+    out["17"] = out["4"] + out["7"] + out["10"] + out["14"]
+    if out["17"] <= standard:
+        raise _no("The itemized deductions are not more than the standard deduction.",
+                  "Leave out itemized to use the standard deduction.")
+    return out
+
+
+def schedule_a_values(q, lines):
+    """Schedule A print values; lines with nothing entered stay blank."""
+    name, ssn = header(q)
+    out = {(1, "w1"): name, (1, "w2"): ssn}
+    shown = set(lines) if lines["1"] else set(lines) - {"1", "2", "3", "4"}
+    out.update({(1, line): f"{lines[line]:.2f}" for line in shown if lines[line] or line in ("4", "17")})
+    if "sales_tax" in q["itemized"]:
+        out[1, "cb1"] = "X"
+    return out
 
 
 def _age(value):

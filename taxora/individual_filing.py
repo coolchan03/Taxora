@@ -1,7 +1,7 @@
 """Drafts and approved filing copies of a simple 2025 Form 1040.
 
 Built: single, married filing jointly or head of household; W-2 wages, IRA and
-pension income, social security, interest and dividends with Schedule B, up to four dependents with Schedule 8812, standard deduction with the age and blindness amounts, Schedule 1-A for seniors, Tax Table and qualified dividend worksheet, withholding and
+pension income, social security, interest and dividends with Schedule B, up to four dependents with Schedule 8812, standard deduction with the age and blindness amounts, Schedule 1-A for seniors, or Schedule A, Tax Table and qualified dividend worksheet, withholding and
 estimated payments, refund by check (the IRS has largely stopped mailing them: add direct deposit). Every other fact is confirmed absent or the return is refused.
 Source: f1040--2025.pdf (standard deduction amounts are printed beside line 12e).
 """
@@ -27,13 +27,13 @@ from .text_fit import ssn_problems, too_wide
 STANDARD_DEDUCTION = {"single": "15750", "mfj": "31500", "hoh": "23625"}
 STATUS_BOX = {"single": "cb8", "mfj": "cb10", "hoh": "cb9"}
 # Each must be answered False; True means the return needs something this printer does not do.
-# The two in ANSWERED_BY may be True when the named entry gives the facts.
+# The ones in ANSWERED_BY may be True when the named entry gives the facts.
 CONFIRM_NOT = ("age_65_or_blind", "claimed_as_dependent", "has_dependents", "itemizes", "foreign_accounts",
                "claims_earned_income_credit", "other_income", "other_adjustments_or_credits",
                "tips_overtime_or_car_loan_deduction", "marketplace_insurance", "household_employment",
                "tax_exempt_interest", "dependent_care_or_employer_hsa", "deceased", "identity_protection_pin",
                "nonresident_or_dual_status_alien", "main_home_outside_us")
-ANSWERED_BY = {"has_dependents": "dependents", "age_65_or_blind": "age_blind"}
+ANSWERED_BY = {"has_dependents": "dependents", "age_65_or_blind": "age_blind", "itemizes": "itemized"}
 SCHEDULE_B_LIMIT = Decimal("1500")
 # Box widths in points, from the pinned 2025 Form 1040.
 WIDTHS = {"first": 215, "last": 214, "street": 381, "apt": 48, "city": 294, "state": 63, "zip": 70,
@@ -42,7 +42,7 @@ AGI_LIMIT = Decimal("200000")
 INCOME = ("wages", "medicare_wages", "interest", "dividends", "qualified_dividends")
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
-OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "age_blind", "retirement"}
+OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "age_blind", "retirement", "itemized"}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
                 "spouse": (("w17", "first"), ("w18", "last"), ("w19", "ssn"))}
@@ -138,18 +138,24 @@ def compute(q):
 
 
 def _figured(q):
-    """(Form 1040 lines, Schedule 8812 result or None, Schedule B payers, Schedule 1-A result or None)."""
+    """(Form 1040 lines, Schedule 8812 result or None, Schedule B payers, Schedule 1-A result or None,
+    Schedule A lines or None)."""
     income, payments, dependents, payers, retired, agi = _checked(q)  # no adjustments are accepted
     filers = schedules.check_age_blind(q)
     seniors = schedules.figure_1a(q, filers, agi)
     deduction = Decimal(STANDARD_DEDUCTION[q["filing_status"]]) + schedules.extra_standard_deduction(q, filers)
+    itemized = schedules.figure_a(q, agi, deduction)
+    if itemized:
+        deduction = itemized["17"]
     withheld = payments["w2_withholding"] + payments["form1099_withholding"]
     entered = {"1z": income["wages"], "2b": income["interest"], "3a": income["qualified_dividends"],
                "3b": income["dividends"], "4b": retired["4b"], "5b": retired["5b"], "6b": retired["6b"],
                "12e": deduction, "13b": seniors["38"] if seniors else 0, "25d": withheld,
                "26": payments["estimated_payments"], "30": 0}
     credits = {"filer_tins": ["valid_ssn"] * (2 if "spouse" in q else 1), "dependents": dependents} if dependents else None
-    result = form1040_from_data(filing_status=q["filing_status"], itemized=False, child_credits=credits,
+    result = form1040_from_data(filing_status=q["filing_status"], itemized=bool(itemized), child_credits=credits,
+                                schedule_a_line7=f"{itemized['7']:.2f}" if itemized else None,
+                                amt={"schedule1a_line37": seniors["37"]} if seniors else None,
                                 lines={line: f"{Decimal(v):.2f}" for line, v in entered.items()})
     lines = dict(result["form1040"])
     if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")):
@@ -160,12 +166,12 @@ def _figured(q):
                   "11b": lines["11a"], "25a": money(payments["w2_withholding"]),
                   "25b": money(payments["form1099_withholding"]), "25c": "0.00",
                   "35a": lines["34"], "36": "0.00"})
-    return lines, result["trace"].get("schedule8812"), payers, seniors
+    return lines, result["trace"].get("schedule8812"), payers, seniors, itemized
 
 
 def figure(q):
     """{form: {(page, map key): text}} for Form 1040 and the schedules this return needs."""
-    lines, credit, payers, seniors = _figured(q)
+    lines, credit, payers, seniors, itemized = _figured(q)
     page = _convert("1040", lines, 2025)
     page.update(_header_values(q))
     out = {"1040": page}
@@ -174,6 +180,8 @@ def figure(q):
         out["1040s8"] = schedules.schedule_8812(q, credit)
     for who, answers in q.get("age_blind", {}).items():
         page.update({(2, box): "X" for box, fact in zip(schedules.AGE_BOXES[who], schedules.AGE_BLIND) if answers[fact]})
+    if itemized:
+        out["1040sa"] = schedules.schedule_a_values(q, itemized)
     if seniors:
         out["1040s1a"] = schedules.schedule_1a_values(q, seniors)
     if payers:
