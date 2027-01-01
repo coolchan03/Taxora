@@ -468,6 +468,15 @@ def check(approval, q):
         raise _no("The return has changed since it was approved.", "Review it again and record a new approval.")
 
 
+def before_mailing(q):
+    """What to sign and attach, in words. Form 1040 page 1 asks for Forms W-2, and for Forms 1099-R and W-2G with tax withheld."""
+    papers = [*(["the Forms W-2"] if Decimal(str(q["income"].get("wages", "0"))) else []),
+              *(["each Form 1099-R or W-2G that shows federal tax withheld"] if Decimal(str(q["payments"].get("form1099_withholding", "0"))) else []),
+              *(f"the other parent's signed Form 8332 for {p['first'].strip()} {p['last'].strip()}" for p in q.get("dependents", []) if p.get("form_8332"))]
+    sign = "Both filers sign and date it by hand." if "spouse" in q else "Sign and date it by hand."
+    return sign + (" Attach " + "; ".join(papers) + "." if papers else "")
+
+
 def _header_values(q):
     """{(page, map key): text} for the name, address, status, digital asset and occupation boxes."""
     out = {(1, STATUS_BOX[q["filing_status"]]): "X", (1, "cb14" if q["digital_assets"] else "cb15"): "X",

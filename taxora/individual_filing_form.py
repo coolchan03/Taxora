@@ -448,7 +448,11 @@ def screens():
                 _f("birth_date", "Birth date", "date"),
                 _ask("qualifying_child", "A qualifying child (not a qualifying relative)?"),
                 _ask("lived_with_you", "Lived with the filer more than half of 2025?"),
-                _ask("lived_in_us", "And in the United States?"), _ask("student", "Full-time student?"),
+                _ask("lived_in_us", "And in the United States?"),
+                _ask("form_8332", "If the child lived with the other parent, is there a signed Form 8332 for 2025?",
+                     "Only for a child of divorced or separated parents who lived mainly with the other parent. Attach the form to the return. "
+                     "Otherwise leave this blank.", optional=True),
+                _ask("student", "Full-time student?"),
                 _ask("disabled", "Permanently and totally disabled?"),
                 _ask("us_citizen_national_or_resident", "U.S. citizen, national or resident?"),
                 _ask("ssn_valid_for_work", "SSN valid for work?"),

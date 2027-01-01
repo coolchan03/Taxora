@@ -11,7 +11,7 @@ from decimal import Decimal
 import pytest
 from pypdf import PdfReader
 
-from taxora import filing_approval, individual_filing as f
+from taxora import filing_approval, filing_copy, individual_filing as f
 from taxora.diagnostics import DiagnosticError
 from taxora.form1040_pdf import default_template_dir
 
@@ -2884,6 +2884,43 @@ def test_form_8606_leaves_out_a_rollover():
 def test_money_moved_it_cannot_check_is_refused(make, why):
     with pytest.raises(DiagnosticError, match=why):
         f.figure(make())
+
+
+def released_child(**change):
+    """Single, 60,000 of wages, and a child of 8 who lives with the other parent: 2,200 less tax than `single`."""
+    q = single()
+    q["dependents"] = [child("Ann", "2017-05-01", **{"lived_with_you": False, "lived_in_us": False, "form_8332": True, **change})]
+    q["confirm"]["has_dependents"] = True
+    q["claims"] = dict(CLAIMS)
+    return q
+
+
+def test_a_child_released_by_the_other_parent_gets_the_child_tax_credit():
+    lines, page = f.compute(released_child()), f.figure(released_child())["1040"]
+    assert Decimal(lines["19"]) == 2200 and Decimal(lines["24"]) == Decimal(f.compute(single())["24"]) - 2200
+    assert (1, "cb33") in page and not {(1, "cb16"), (1, "cb21")} & set(page)
+
+
+def test_a_released_child_does_not_count_for_the_earned_income_credit():
+    q = _with_eic(_wages(released_child(), "15000"), 2)
+    assert Decimal(f.compute(q)["27a"]) == Decimal(f.compute(worker_eic())["27a"])
+
+
+@pytest.mark.parametrize("change,why", [
+    ({"form_8332": False}, "Form 8332"), ({"form_8332": "yes"}, "form_8332"), ({"lived_with_you": True, "lived_in_us": True}, "form_8332"),
+    ({"qualifying_child": False}, "form_8332")])
+def test_form_8332_answers_that_do_not_fit_are_refused(change, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(released_child(**change))
+
+
+@needs_templates
+def test_the_copy_to_mail_says_what_to_attach(tmp_path):
+    source = tmp_path / "in.json"
+    source.write_text(json.dumps(released_child()), encoding="utf-8")
+    draft = filing_copy.make("1040", source, tmp_path / "out.pdf")
+    message = filing_copy.make("1040", source, tmp_path / "out.pdf", reviewer="R", digest=draft["digest"])["message"]
+    assert "Forms W-2" in message and "signed Form 8332 for Ann Sample" in message and "Sign" in message
 
 
 def k1_gains(**gains):

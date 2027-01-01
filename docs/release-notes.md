@@ -35,6 +35,7 @@
 - **A second business**, of the same owner or the other spouse, prints its own Schedule C and, when needed, Schedule SE.
 - **Businesses with inventory** print the cost of goods sold in Part III of Schedule C.
 - **Rollovers and charitable gifts paid by an IRA** are left out of income, with their boxes on Form 1040 lines 4c and 5c.
+- **A child who lives with the other parent** can be claimed with that parent's signed Form 8332, and Taxora lists what to attach to the return.
 - **Partnership, S corporation and trust income** without losses prints on Schedule E page 2 and its capital gains on Schedule D, with Form 7203 for an S corporation distribution. A partner's self-employment earnings print on Schedule SE.
 - **2025 Form 1040 copies to mail** take income up to $500,000, with the Additional Medicare Tax and net investment income tax (Forms 8959 and 8960).
 - **The business deduction at higher incomes** prints on Form 8995-A, with Schedule A for a specified service business. Section 199A dividends (Form 1099-DIV box 5) now count, with or without a business.

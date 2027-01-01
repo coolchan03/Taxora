@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-01: A child who lives with the other parent on a mailed 2025 Form 1040
+
+- **With the other parent's signed Form 8332**, the child counts for the child tax credit and the credit for other dependents, but not for head of household, the earned income credit or child care.
+- **After approval**, Taxora now says who signs and what to attach: Forms W-2, Forms 1099-R or W-2G with tax withheld, and each Form 8332.
+- **Checks:** samples match hand figures, and the phone-size screen was looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
 ## 2027-01-01: Rollovers and charitable IRA gifts on a mailed 2025 Form 1040
 
 - **Rollovers, charitable gifts paid by an IRA, and a retired public safety officer's premiums** check their boxes on lines 4c and 5c, and the taxable amounts must leave them out (`taxora/individual_rollovers.py`).

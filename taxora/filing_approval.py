@@ -255,6 +255,7 @@ def _individual(args, q):
     approval = individual.approve(q, reviewer=args.reviewer, date=_date.today().isoformat(), digest=args.digest)
     args.output.write_bytes(individual.build_pdf(q, templates, approval=approval))
     print(f"Filing copy written to {args.output}.")
+    print(individual.before_mailing(q))
     return 0
 
 

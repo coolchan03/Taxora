@@ -3,9 +3,11 @@
 Sources: f1040--2025.pdf (dependents rows 1-7), f1040s8--2025.pdf and f1040sb--2025.pdf. The credit is
 figured by `schedule8812_limits` through `form1040_from_data`; this module checks what was entered and
 places it in the printed boxes. Refused rather than guessed: more than four dependents, a dependent who
-is not a U.S. citizen, national or resident or has no Social Security number, a child released by the other
-parent (Form 8332), a credit that was disallowed before (Form 8862), and a head of household whose
+is not a U.S. citizen, national or resident or has no Social Security number, a credit that was disallowed before (Form 8862), and a head of household whose
 qualifying person is not a listed qualifying child who lived with them.
+
+A child released by the other parent counts for the child tax credit and the credit for other dependents, but not for head of
+household, the earned income credit or the child care credit. The signed Form 8332 is attached by hand.
 """
 import re
 from datetime import date
@@ -251,8 +253,8 @@ def check_dependents(q):
         raise _no("The child tax credit needs a filer whose SSN is valid for work; other cases are not figured here.")
     out, problems = [], []
     for n, person in enumerate(people, 1):
-        if type(person) is not dict or set(person) != DEPENDENT:
-            raise _no(f"Dependent {n} needs exactly: " + ", ".join(sorted(DEPENDENT)) + ".")
+        if type(person) is not dict or set(person) - {"form_8332"} != DEPENDENT:
+            raise _no(f"Dependent {n} needs exactly: " + ", ".join(sorted(DEPENDENT)) + "; and form_8332 for a child released by the other parent.")
         if any(type(person[fact]) is not bool for fact in FACTS):
             raise _no(f"Dependent {n}: answer true or false for " + ", ".join(FACTS) + ".")
         text = {key: person[key] for key in ("first", "last", "relationship")}
@@ -261,6 +263,11 @@ def check_dependents(q):
         problems += [f"dependent {n} {p}" for p in mail_problems(None, text)]
         problems += too_wide([(f"dependent {n} {key}", value, 106) for key, value in text.items()], 8)
         age = _age(person["birth_date"])
+        released = person.get("form_8332", False)
+        if type(released) is not bool:
+            raise _no(f"Dependent {n}: form_8332 must be true or false.")
+        if released and (person["lived_with_you"] or not person["qualifying_child"]):
+            raise _no(f"Dependent {n}: form_8332 is only for a qualifying child who lived mainly with the other parent.", "Correct the answers about the child.")
         if person["us_citizen_national_or_resident"] is not True:
             raise _no(f"Dependent {n} is not a U.S. citizen, national or resident; that case is not figured here.")
         if person["lived_in_us"] and not person["lived_with_you"]:
@@ -279,8 +286,9 @@ def check_dependents(q):
         if not any(p["qualifying_child"] and p["lived_with_you"] for p in people):
             raise _no("Head of household is built only for a listed qualifying child who lived with the filer.",
                       "Prepare a return based on a parent, another relative or an unlisted child by hand.")
-    if any(p["qualifying_child"] and not p["lived_with_you"] for p in people):
-        raise _no("A qualifying child who did not live with the filer needs Form 8332, which is not printed.")
+    if any(p["qualifying_child"] and not p["lived_with_you"] and not p.get("form_8332") for p in people):
+        raise _no("A qualifying child who did not live with the filer needs the other parent's signed Form 8332.",
+                  "With the signed form in hand, answer Yes to it (form_8332). Otherwise the child can't be claimed.")
     return out
 
 
