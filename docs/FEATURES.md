@@ -11,6 +11,7 @@
 | State form screens that print on the official form | 408 | `taxora.print_states.printable` |
 
 Coverage by year and state, with what is partial, is in `docs/SCOREBOARD.md` and `COMPLETION_CHECKLIST.md`.
+Every form is listed in `docs/COVERAGE_INVENTORY.md`.
 Years 2010-2024 are basic or partial; 2026 is provisional and has no filing copies or state returns.
 
 ## Features by app
@@ -19,6 +20,7 @@ Years 2010-2024 are basic or partial; 2026 is provisional and has no filing copi
 | Client files with password encryption, save, revisions, audit log | Yes | Yes |
 | Entry screens, grids, calculations, diagnostics, form preview | Yes | Yes |
 | Print on official IRS and state forms | Yes | Yes |
+| Federal, state or local choice and split for each 2025 item | Yes | Yes |
 | Approve and print filing copies to mail (`docs/FILING_COPIES.md`) | Yes (new in 1.0.14) | Yes |
 | Prior-year opening, prior years 2018-2024, 2026 screens, state returns | Partly | Yes |
 | Section G and K-1 loading | Yes | Yes |

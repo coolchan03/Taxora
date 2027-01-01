@@ -1,7 +1,20 @@
-# Tax year 2026 status (2026-12-29)
+# Tax year 2026 status (2027-01-01)
 
 This page lists the 2026 sources found on irs.gov and the 2026 build.
 Existing 2024 and 2025 work is unchanged. No e-filing.
+
+## Batch 9 (2027-01-01): whole return sets and newly final sources
+
+This section replaces older lines below that say otherwise.
+
+- **Final on irs.gov, read, not pinned:** `f8995` (Created 5/1/26), `i6251` (Nov 19, 2026), `i8889` (Aug 4, 2026), `i3800`
+  (Dec 16, 2026), `i1040s8` (Dec 23, 2026) and `i8993` (Rev. December 2026). This container's network refuses irs.gov, so
+  they could not be downloaded or hash-pinned.
+- **Still 2025 or draft:** 22 files, each with three searches, in `docs/source_search_2026.csv`. The ones that block most are
+  `i1040gi`, `f1040sa`, `f8949`, `f8995a`, `f1120`, `f4562` and `f4797`. No draft is used.
+- **Now built:** Form 8889 for part-year, mixed and age 55 coverage and split family limits; Form 6251 line 4 for married
+  filing separately above $640,200; whole Form 1065 and Form 1120-S review sets; the Form 1040 set with its supporting forms.
+- **Confirmed:** Form 8995 lines, thresholds and the minimum deduction line, and the Schedule 8812 worksheets, already matched.
 
 ## Batch 8 (2026-12-29): calculator flow, business pages 2+, more maps/screens, 2026 forms and state status
 

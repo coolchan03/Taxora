@@ -1,5 +1,13 @@
 # Known issues
 
+## 2027-01-01 tax year 2026 sources and sets
+- **Read but not pinned:** 2026 Form 8995 and the 2026 instructions for Forms 6251, 8889, 3800, 8993 and Schedule 8812 are final on irs.gov. They were read as stored copies and have no hash pin, so results that use them stay review copies. Unblock: a session that can reach www.irs.gov downloads and pins them.
+- **Form 3800 (2026)** stays provisional until its final instructions are compared line by line. **Form 8993 (2026)** stays refused until it is built on the new layout.
+- **22 more 2026 files are still missing.** Each has three recorded searches, the affected code and the current safe behavior in `docs/source_search_2026.csv`.
+- **Form 8889:** a married person age 55 or older with both self-only and family months is refused, because the instructions leave the $1,000 split unclear. Spouses with separate HSAs who weren't family-covered in December enter line 6 by hand.
+- **2026 sets:** names, dependents and business details come from the request file; the 2026 screens don't save. Forms with no official 2026 form on hand are listed as left out.
+- **Federal, state or local items** are for 2025 clients with a supported state form. Part-year and nonresident rules stay those of each state form.
+
 ## 2026-12-30 individual returns and state dates
 - **Texas franchise report year:** the built Texas calculation and forms are report year 2025 (accounting periods ending in 2024). Report year 2026, needed for 2025 books, is not built: the official 2026 forms returned HTTP 403.
 - 1040, Mississippi and Louisiana filing copies cover simple wage returns only; see the plan.

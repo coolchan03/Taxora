@@ -82,6 +82,21 @@ def _f1040(v):
     return form1040_from_data(filing_status=v["filing_status"], lines=lines, itemized=False, hsa=hsa, tax_year=YEAR)
 
 
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+          "November", "December")
+
+
+def _f8889(v):
+    from taxora.form8889 import form8889_2026
+    return form8889_2026(months=[v[f"m{n}"] for n in range(1, 13)], age_55_or_older=v["age_55"] == "yes",
+                         married=v["married"] == "yes", dependent=v["dependent"] == "yes",
+                         spouse_separate_hsa_family=v["split"] == "yes",
+                         line6_share=v["share"] if v["split"] == "yes" and Decimal(v["share"]) else None,
+                         line2=v["l2"], line4_archer_msa=v["l4"], line9_employer=v["l9"], line10_qhsa_funding=v["l10"],
+                         line14a=v["l14a"], line14b=v["l14b"], line15=v["l15"], excepted_distributions=v["excepted"],
+                         line18_last_month_rule=v["l18"], line19_qhsa_funding=v["l19"])
+
+
 def _f8606(v):
     from taxora.form8606_part3_roth import traditional_ira
     return traditional_ira(nondeductible_contributions=v["l1"], prior_basis=v["l2"], late_contributions=v["l4"],
@@ -476,6 +491,19 @@ SCREENS = {s.key: s for s in (
         _choice("hsa_coverage", "HSA: full-year coverage (none if no HSA)", ("none", "self", "family")),)
         + _m(("hsa_line2", "Form 8889 line 2 your contributions"), ("hsa_line9", "Form 8889 line 9 employer")),
         _f1040, "1040"),
+    Screen("8889", "Form 8889 health savings account (one person)", tuple(
+        _choice(f"m{n}", f"HDHP coverage on {name} 1", ("none", "self", "family", "medicare"))
+        for n, name in enumerate(MONTHS, 1)) + (
+        _choice("age_55", "Age 55 or older at the end of 2026", ("no", "yes")),
+        _choice("married", "Married at the end of 2026", ("no", "yes")),
+        _choice("dependent", "Someone else can claim you as a dependent", ("no", "yes")),
+        _choice("split", "You and your spouse have separate HSAs and family coverage", ("no", "yes"))) + _m(
+        ("share", "Line 6 your agreed share (blank for an equal split)"), ("l2", "Line 2 your contributions"),
+        ("l4", "Line 4 Archer MSA contributions"), ("l9", "Line 9 employer contributions"),
+        ("l10", "Line 10 qualified funding distributions"), ("l14a", "Line 14a distributions"),
+        ("l14b", "Line 14b rolled over or withdrawn"), ("l15", "Line 15 medical expenses paid"),
+        ("excepted", "Part of line 16 that meets an exception (checks line 17a)"),
+        ("l18", "Line 18 last-month rule"), ("l19", "Line 19 funding distribution")) + (REVIEWED,), _f8889, "8889"),
     Screen("8606", "Form 8606 Parts I and II", _m(
         ("l1", "Line 1 nondeductible contributions"), ("l2", "Line 2 total basis"),
         ("l4", "Line 4 contributions made in 2027"), ("l6", "Line 6 year-end value"), ("l7", "Line 7 distributions"),

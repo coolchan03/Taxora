@@ -136,6 +136,8 @@ def form_lines(form, result):
         for old, new in (("30b_i", "30A"), ("30b_ii", "30B"), ("30c", "30C"), ("35b_i", "35A"), ("35b_ii", "35B")):
             if old in out:
                 out[new] = out.pop(old)
+    elif form == "8889":
+        out.update({f"1.{out.pop('1')}": "X"} if "1" in out else {}, **({"17a": "X"} if result["lines"].get("17a") else {}))
     elif form == "8839":
         out = _form8839(result, out)
     elif form == "1040sc" and {"29", "31"} <= set(out):

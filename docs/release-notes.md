@@ -1,5 +1,16 @@
 # Taxora 1.0.14 release notes
 
+## Not released yet (after 1.0.14)
+
+- **2026 Forms 1065 and 1120-S** print as whole review sets (pages, schedules, K-1s) that refuse when totals don't tie (`taxora/business_return_2026.py`).
+- **2026 Form 1040 set** now carries the supporting schedules and forms in attachment order, an index, the forms left out with reasons, and the blanks still open (`taxora/individual_attachments_2026.py`).
+- **Federal, state or local per item:** each 2025 income, deduction, credit, withholding or adjustment can be federal only, state or local only, or both, split by dollars, percent or days (`taxora/item_allocation.py`, one grid in both apps). A state amount typed by the preparer is no longer overwritten by the grids.
+- **Newly final on irs.gov:** Form 8995 and the 2026 instructions for Forms 6251, 8889, 3800, 8993 and Schedule 8812. They were read as stored copies. This container's network refuses irs.gov, so none is downloaded or hash-pinned.
+- **Form 8889 for 2026** takes part-year, mixed and age 55 coverage and the spouses' split, with its own entry screen and check boxes. **Form 6251 line 4** adds the married-filing-separately amount above $640,200.
+- **2025 and 2024 fix:** Form 8889 line 1 now says family whenever December 1 was family coverage, even if self-only coverage lasted longer.
+- **Form 8995 for 2026:** its lines print on a worksheet page, because the official form isn't on hand.
+- **Inventory:** `scripts/coverage_inventory.py` writes `docs/COVERAGE_INVENTORY.md` and its table; `docs/source_search_2026.csv` records the searches for 22 missing files.
+
 ## 1.0.14 (2026-12-30)
 Filing copies you can mail, for simple returns, after you check and approve them: federal 1040 (single or married filing jointly), 1065, 1120, 1120-H, Mississippi 80-105, Louisiana IT-540 and any 2025 state form with a print map. New "Filing copies" window in the Windows app and screens in the web and Android app; the return is still a JSON file (state forms can be typed in the web app). Fixes four crashes found by a code audit. The full Android app is now named "Taxora".
 

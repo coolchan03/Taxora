@@ -146,7 +146,7 @@ def too_wide(form, template, values):
 # Calculator results that can be printed on their own review copy (taxora.print_2026.calculation_review).
 CALCULATOR_FORMS = ("4137", "4684", "4952", "5695", "6252", "8606", "8824", "8880", "8919", "8959",
                     "1065", "1120s", "1120h", "2441", "461", "4835", "4970", "5329", "8582", "8829",
-                    "8839", "1040sb", "1040sc", "1040se", "1040sf", "8801", "8941")
+                    "8839", "8889", "1040sb", "1040sc", "1040se", "1040sf", "8801", "8941")
 
 
 def calculation_lines(result):
