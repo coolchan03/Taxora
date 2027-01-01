@@ -20,7 +20,12 @@ _INCOME = {"wages": "Wages (W-2 box 1)", "medicare_wages": "Medicare wages (W-2 
            "pensions": "Pensions and annuities (1099-R box 1)", "pensions_taxable": "Taxable pensions (box 2a)",
            "ira_distributions": "IRA distributions (1099-R box 1)", "ira_taxable": "Taxable IRA amount (box 2a)",
            "social_security": "Social Security benefits (SSA-1099 box 5)",
-           "unemployment": "Unemployment compensation (1099-G box 1)"}
+           "unemployment": "Unemployment compensation (1099-G box 1)",
+           "short_term_proceeds": "Short-term stock sales: proceeds (1099-B, basis reported, no adjustments)",
+           "short_term_cost": "Short-term stock sales: cost basis",
+           "long_term_proceeds": "Long-term stock sales: proceeds",
+           "long_term_cost": "Long-term stock sales: cost basis",
+           "capital_gain_distributions": "Capital gain distributions (1099-DIV box 2a)"}
 _DEPENDENT = {"first": "First name", "last": "Last name", "ssn": "Social security number",
               "relationship": "Relationship", "birth_date": "Birth date (YYYY-MM-DD)",
               "lived_with_you_over_half_year": "Lived with you more than half of 2025", "lived_in_us": "In the U.S.",

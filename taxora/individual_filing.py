@@ -3,7 +3,8 @@
 Built: single, married filing jointly or head of household, with up to four dependents (child tax
 credit, other dependent credit and Schedule 8812); W-2 wages, interest and dividends (with Schedule B),
 pensions, IRA distributions, Social Security benefits and unemployment (Schedule 1); the earned income credit
-(with Schedule EIC); itemized deductions (Schedule A); standard deduction with the age 65 and blind
+(with Schedule EIC); itemized deductions (Schedule A); sales
+reported on 1099-B with basis and no adjustments, and capital gain distributions (Schedule D); standard deduction with the age 65 and blind
 additions and the Schedule 1-A senior deduction; Tax Table and qualified dividend worksheet, withholding and
 estimated payments, refund by check (the IRS has largely stopped mailing them: add direct deposit). Every other fact is confirmed absent or the return is refused.
 Source: f1040--2025.pdf (standard deduction amounts are printed beside line 12e).
@@ -58,7 +59,11 @@ WIDTHS = {"first": 215, "last": 214, "street": 381, "apt": 48, "city": 294, "sta
           "occupation": 101}
 AGI_LIMIT = Decimal("200000")
 INCOME = ("wages", "medicare_wages", "interest", "dividends", "qualified_dividends", "ss_medicare_withheld",
-          "pensions", "pensions_taxable", "ira_distributions", "ira_taxable", "social_security", "unemployment")
+          "pensions", "pensions_taxable", "ira_distributions", "ira_taxable", "social_security", "unemployment",
+          "short_term_proceeds", "short_term_cost", "long_term_proceeds", "long_term_cost",
+          "capital_gain_distributions")
+SALES = (("1a", "short_term", (1, "w3"), (1, "w4"), (1, "w6")),
+         ("8a", "long_term", (1, "w19"), (1, "w20"), (1, "w22")))
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments",
          "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers",
@@ -150,6 +155,13 @@ def _checked(q):
                       + ", ".join(sorted(set(given) - set(names))) + ".")
         amounts.append({name: _money(given.get(name, "0"), name) for name in names})
     income, payments = amounts
+    for _line, term, *_boxes in SALES:
+        have = [f"{term}_{part}" in q["income"] for part in ("proceeds", "cost")]
+        if have[0] != have[1]:
+            raise _no(f"Give both {term}_proceeds and {term}_cost.")
+    gain = (income["short_term_proceeds"] - income["short_term_cost"] + income["long_term_proceeds"]
+            - income["long_term_cost"] + income["capital_gain_distributions"])
+    income["capital"] = max(gain, Decimal("-3000"))         # Schedule D line 21
     if "medicare_wages" not in q["income"] and income["wages"]:
         raise _no("medicare_wages (W-2 box 5) is missing.")
     if income["medicare_wages"] > AGI_LIMIT:
@@ -208,7 +220,7 @@ def _payers(q, name, total):
     return rows
 
 
-TAXABLE = ("wages", "interest", "dividends", "pensions_taxable", "ira_taxable", "unemployment")
+TAXABLE = ("wages", "interest", "dividends", "pensions_taxable", "ira_taxable", "unemployment", "capital")
 
 
 def _social_security(status, income):
@@ -253,6 +265,33 @@ def _itemized(q, agi, standard):
     return a
 
 
+def _capital(q, income):
+    """The Schedule D entries, or None without any sale or distribution."""
+    if not any(name in q["income"] for name in INCOME[-5:]):
+        return None
+    out = {line: f"{income[term + '_proceeds'] - income[term + '_cost']:.2f}" for line, term, *_boxes in SALES}
+    return {"line1a": out["1a"], "line8a": out["8a"], "line13": f"{income['capital_gain_distributions']:.2f}"}
+
+
+def _schedule_d(q, income, result):
+    out = {(1, "w1"): _names(q), (1, "w2"): q["taxpayer"]["ssn"], (1, "cb2"): "X"}   # no opportunity fund
+    for _line, term, proceeds, cost, gain in SALES:
+        if income[term + "_proceeds"] or income[term + "_cost"]:
+            out[proceeds] = f"{income[term + '_proceeds']:.2f}"
+            out[cost] = f"{income[term + '_cost']:.2f}"
+            out[gain] = f"{income[term + '_proceeds'] - income[term + '_cost']:.2f}"
+    for key, value in result["lines"].items():
+        for page in (1, 2):
+            if key in ("7", "13", "15", "16", "18", "19", "21") and f"p{page}:{key}" in mapped_lines("1040sd", 2025):
+                if Decimal(value):
+                    out[(page, key)] = f"{abs(Decimal(value)):.2f}" if key == "21" else value
+    answers = result["questions"]
+    for number, yes, no in (("17", "cb1", "cb2"), ("20", "cb3", "cb4"), ("22", "cb5", "cb6")):
+        if number in answers:
+            out[(2, yes if answers[number] == "yes" else no)] = "X"
+    return out
+
+
 def _eic(q, income):
     """The eic= argument of form1040_from_data, or None when the credit is not claimed."""
     if "earned_income_credit" not in q:
@@ -287,7 +326,7 @@ def _eic(q, income):
                          "days_lived_with_you_in_us": 365 if months >= 7 else months * 30})
     return {"filer": person("taxpayer"), "spouse": person("spouse") if joint else None, "children": children,
             "married": False, "earned_income": f"{income['wages']:.2f}",
-            "investment_income": f"{income['interest'] + income['dividends']:.2f}",
+            "investment_income": f"{income['interest'] + income['dividends'] + max(income['capital'], 0):.2f}",
             "no_disallowance_requiring_8862": True, "worksheet": "A"}
 
 
@@ -368,10 +407,12 @@ def _compute(q):
                "3b": income["dividends"], "4b": income["ira_taxable"], "5b": income["pensions_taxable"], "6b": social,
                "12e": itemized["17"] if itemized else standard, "13b": senior["38"] if senior else 0, "25d": withheld,
                "26": payments["estimated_payments"], "30": 0}
+    capital = _capital(q, income)
     result = form1040_from_data(filing_status=q["filing_status"], itemized=bool(itemized),
                                 schedule_a_line7=f"{itemized['7']:.2f}" if itemized else None,
                                 lines={line: f"{Decimal(v):.2f}" for line, v in entered.items()},
                                 child_credits=children, eic=_eic(q, income),
+                                capital={"schedule_d": capital} if capital else None,
                                 schedule1={"part1": {"7": f"{income['unemployment']:.2f}"}}
                                 if income["unemployment"] else None)
     lines = dict(result["form1040"])
@@ -383,9 +424,11 @@ def _compute(q):
                   "11b": lines["11a"], "25a": money(payments["w2_withholding"]),
                   "25b": money(payments["form1099_withholding"]), "25c": "0.00",
                   "35a": lines["34"], "36": "0.00"})
+    lines.setdefault("7a", "0.00")
     extra = {"schedule1": ({"7": f"{income['unemployment']:.2f}", "10": lines["8"]}
                            if income["unemployment"] else None),
-             "eic": result["trace"].get("eic"), "schedule_a": itemized}
+             "eic": result["trace"].get("eic"), "schedule_a": itemized,
+             "schedule_d": result["trace"]["schedule_d"] if capital else None, "income": income}
     return lines, result["trace"].get("schedule8812") if children else None, senior, extra
 
 
@@ -542,6 +585,8 @@ def build_pdf(q, template_dir, *, approval=None):
         forms["1040sa"] = {(1, "w1"): _names(q), (1, "w2"): q["taxpayer"]["ssn"],
                            **{(1, k): f"{v:.2f}" for k, v in extra["schedule_a"].items()
                               if v and f"p1:{k}" in mapped_lines("1040sa", 2025)}}
+    if extra["schedule_d"]:
+        forms["1040sd"] = _schedule_d(q, extra["income"], extra["schedule_d"])
     if Decimal(lines["27a"]) and q.get("dependents"):
         rows = extra["eic"]["schedule_eic"]["children"]
         if any(r["qualifies"] for r in rows):

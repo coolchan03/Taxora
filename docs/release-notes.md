@@ -1,8 +1,12 @@
-# Taxora 1.0.15 release notes
+# Taxora 1.0.16 release notes
 
-## Next (unreleased)
-- 1040 filing copies: earned income credit (Schedule EIC), unemployment, itemized deductions (Schedule A).
-- **Fixed:** itemized 2025 returns were charged a wildly overstated alternative minimum tax by the 1040 engine.
+## 1.0.16 (2027-01-01)
+- **Fixed:** the 1040 engine charged itemized 2025 returns a wildly overstated alternative minimum tax. If you prepared one with 1.0.15 or earlier, prepare it again.
+- **1040 filing copies** now cover the earned income credit (Schedule EIC), unemployment, itemized deductions (Schedule A) and simple stock sales (Schedule D).
+
+**Before you use it**
+- No tax professional has reviewed any rule or printout. Check every page before you approve, sign or mail it.
+- The Android APK is debug-signed. It may not install over an earlier copy, and uninstalling deletes the clients stored on the phone: export them first.
 
 ## 1.0.15 (2027-01-01)
 More of the app works without writing files by hand, and more returns can be mailed.

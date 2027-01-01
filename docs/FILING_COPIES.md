@@ -53,6 +53,13 @@ Add `"itemized": {"medical", "state_income_taxes", "real_estate_taxes", "persona
 mortgage over $750,000, cash gifts over 60% of income, sales tax in place of income tax, noncash gifts, and
 itemizing when the standard deduction is larger.
 
+## Stock sales
+
+`income.short_term_proceeds` / `short_term_cost` and `long_term_proceeds` / `long_term_cost` are totals from
+1099-B sales **with basis reported to the IRS and no adjustments** (Schedule D lines 1a and 8a).
+`capital_gain_distributions` is 1099-DIV box 2a. Wash sales, unreported basis and other Form 8949 sales are not
+covered, and loss carryovers are not figured.
+
 ## Filling in a 1040 on screen
 
 You don't have to write the JSON file. On the desktop choose **Filing copies > Fill in a 1040 instead...**; on the
