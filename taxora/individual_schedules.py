@@ -63,21 +63,24 @@ def extra_standard_deduction(q, filers):
     return boxes * RULES[2025]["additional_age_blind"][q["filing_status"]]
 
 
-def figure_1a(q, filers, agi):
-    """Schedule 1-A with only Part V (the deduction for seniors), or None when it gives nothing."""
+def figure_1a(q, filers, agi, others):
+    """Schedule 1-A, or None when it gives nothing. `others` holds the amounts for Parts II to IV."""
     able = {who: a["born_before_1961_01_02"] and a["ssn_valid_for_work"] for who, a in filers.items()}
-    if not any(able.values()):
+    if not any(able.values()) and not others:
         return None
-    done = schedule_1a(filing_status=q["filing_status"], line1=f"{agi:.2f}", line36a_eligible=able["taxpayer"],
-                       line36b_eligible=able.get("spouse", False), reviewed=True)
-    return done if Decimal(done["38"]) else None
+    done = schedule_1a(filing_status=q["filing_status"], line1=f"{agi:.2f}", line36a_eligible=able.get("taxpayer", False),
+                       line36b_eligible=able.get("spouse", False), reviewed=True, **others)
+    return done if others or Decimal(done["38"]) else None
 
 
 def schedule_1a_values(q, done):
-    """Schedule 1-A print values: Parts I, V and VI."""
+    """Schedule 1-A print values: Parts I and VI, and Part V for a senior."""
     name, ssn = header(q)
     out = {(1, "w1"): name, (1, "w2"): ssn, (1, "1"): done["1"], (1, "3"): done["3"]}
-    lines = ["31", "32", "33", "35", "37", "38"]
+    out[2, "38"] = done["38"]
+    if not done["claimed_parts"]["V_seniors"]:
+        return out
+    lines = ["31", "32", "33", "35", "37"]
     lines += ["34"] if Decimal(done["33"]) else []  # line 33 of zero skips to line 35
     lines += [line for line in ("36a", "36b") if Decimal(done[line])]
     out.update({(2, line): done[line] for line in lines})

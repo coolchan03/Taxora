@@ -1888,3 +1888,95 @@ def test_a_second_student_adds_only_page_2_of_form_8863():
     assert sum("Refundable American Opportunity Credit" in t for t in text) == 1
     assert sum("Student and Educational Institution Information" in t for t in text) == 2
     assert any("Sunny Day Care" in t for t in text)
+
+
+TIP_FACTS = {name: True for name in (
+    "ssn_valid_for_work", "listed_occupation_and_voluntary_cash_or_charged_tips", "one_employer_and_one_occupation",
+    "in_w2_box_7_with_box_5_of_176100_or_less", "no_form_4137")}
+OVERTIME_FACTS = {name: True for name in (
+    "ssn_valid_for_work", "only_the_premium_the_fair_labor_standards_act_requires", "included_in_w2_box_1")}
+CAR_FACTS = {name: True for name in (
+    "loan_after_2024_secured_by_a_first_lien", "bought_new_for_personal_use_not_leased", "final_assembly_in_the_united_states",
+    "passenger_vehicle_under_14000_pounds", "lender_not_related", "interest_not_deducted_elsewhere")}
+VIN = "1M8GDM9AXKP042788"  # the usual example of a valid check digit
+
+
+def waiter(q=None, wages="60000"):
+    """Single, 8,000 of tips, 3,000 of overtime premium and 1,200 of car loan interest."""
+    q = q or single()
+    q["income"] = {"wages": wages, "medicare_wages": wages}
+    q["confirm"]["tips_overtime_or_car_loan_deduction"] = True
+    q.update(tips={"amount": "8000", "facts": dict(TIP_FACTS)}, overtime={"amount": "3000", "facts": dict(OVERTIME_FACTS)},
+             car_loans={"vehicles": [{"vin": VIN, "interest": "1200"}], "facts": dict(CAR_FACTS)})
+    return q
+
+
+def test_tips_overtime_and_car_loan_interest_match_the_hand_figures():
+    """60,000 - 15,750 - 12,200 = 32,050; 1,192.50 + 12% x (32,075 - 11,925) = 3,610.50 -> 3,611."""
+    q = waiter()
+    lines, sheet = f.compute(q), f.figure(q)["1040s1a"]
+    assert [Decimal(lines[n]) for n in ("13b", "15", "16")] == [12200, 32050, 3611]
+    assert _amounts(sheet, *((1, n) for n in ("4a", "4b", "4c", "6", "7", "8", "9", "10", "13", "14a", "14c", "15", "17", "18", "21"))) \
+        == [8000, 0, 8000, 8000, 8000, 60000, 150000, 0, 8000, 3000, 3000, 3000, 150000, 0, 3000]
+    assert sheet[2, "22a.vin"] == VIN
+    assert _amounts(sheet, *((2, n) for n in ("22a.iii", "23", "24", "25", "26", "27", "30", "38"))) \
+        == [1200, 1200, 1200, 60000, 100000, 0, 1200, 12200]
+    assert not {(1, "11"), (1, "19"), (2, "28"), (2, "31"), (2, "37")} & set(sheet)
+
+
+def test_the_tips_and_overtime_deductions_phase_out():
+    """10,500 over 150,000 takes 10 x 100 from each; 20,500 over 100,000 takes 21 x 200 from the interest."""
+    q = waiter(wages="160500")
+    q["car_loans"]["vehicles"] = [{"vin": VIN, "interest": "9000"}, {"vin": "1" * 17, "interest": "4000"}]
+    with pytest.raises(DiagnosticError, match="No deduction"):  # 10,000 less 12,200
+        f.figure(q)
+    q = waiter(wages="120500")
+    q["car_loans"]["vehicles"] = [{"vin": VIN, "interest": "9000"}, {"vin": "1" * 17, "interest": "4000"}]
+    assert _amounts(f.figure(q)["1040s1a"], *((2, n) for n in ("23", "24", "28", "29", "30"))) == [13000, 10000, 21, 4200, 5800]
+    q = waiter(wages="160500")
+    del q["car_loans"]
+    sheet = f.figure(q)["1040s1a"]
+    assert _amounts(sheet, (1, "11"), (1, "12"), (1, "13"), (1, "19"), (1, "21"), (2, "38")) \
+        == [10, 1000, 7000, 10, 2000, 9000]
+
+
+def test_a_senior_can_also_deduct_overtime():
+    q = older_single()
+    before = Decimal(f.figure(q)["1040s1a"][2, "38"])
+    q["confirm"]["tips_overtime_or_car_loan_deduction"] = True
+    q["overtime"] = {"amount": "500", "facts": dict(OVERTIME_FACTS)}
+    sheet = f.figure(q)["1040s1a"]
+    assert Decimal(sheet[2, "37"]) == before and Decimal(sheet[2, "38"]) == before + 500
+    assert (1, "4a") not in sheet and (2, "23") not in sheet
+
+
+def _without_entries(q):
+    for name in ("tips", "overtime", "car_loans"):
+        del q[name]
+
+
+@pytest.mark.parametrize("change,why", [
+    (_without_entries, "tips_overtime_or_car_loan_deduction"),
+    (lambda q: q["confirm"].update(tips_overtime_or_car_loan_deduction=False), "tips_overtime_or_car_loan_deduction"),
+    (lambda q: q["tips"]["facts"].update(no_form_4137=False), "no_form_4137"),
+    (lambda q: q["overtime"]["facts"].pop("ssn_valid_for_work"), "ssn_valid_for_work"),
+    (lambda q: q["tips"].update(amount="58000"), "more than the wages"),
+    (lambda q: q["tips"].update(amount="0"), "more than zero"),
+    (lambda q: q["tips"].update(other="1"), "exactly"),
+    (lambda q: q["car_loans"]["vehicles"][0].update(vin="1M8GDM9AXKP042789"), "vin"),
+    (lambda q: q["car_loans"]["vehicles"][0].update(vin="1M8GDM9AOKP04278"), "vin"),
+    (lambda q: q["car_loans"].update(vehicles=q["car_loans"]["vehicles"] * 2), "twice"),
+    (lambda q: q["car_loans"].update(vehicles=[]), "one or two"),
+])
+def test_schedule_1a_entries_it_cannot_take_are_refused(change, why):
+    q = waiter()
+    change(q)
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(q)
+
+
+def test_a_car_loan_deduction_that_phases_out_entirely_is_refused():
+    q = waiter(wages="160500")
+    del q["tips"], q["overtime"]
+    with pytest.raises(DiagnosticError, match="No deduction"):
+        f.figure(q)

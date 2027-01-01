@@ -120,11 +120,27 @@ _STUDENT_FACTS = (
     ("no_education_credit_denied_before", "No education credit was denied before (no Form 8862)"),
     ("filers_and_students_had_tins_by_the_due_date", "Every filer and student has an SSN or ITIN by the due date of the return"),
     ("form_1098t_received_or_not_required", "Each student has a Form 1098-T, or the school didn't have to send one"))
+_SSN_FACT = ("ssn_valid_for_work", "Each filer who received this pay has an SSN valid for work")
+_TIP_FACTS = (_SSN_FACT,
+    ("listed_occupation_and_voluntary_cash_or_charged_tips", "The job is on the IRS list of tipped occupations, and customers gave the tips freely"),
+    ("one_employer_and_one_occupation", "All the tips came from one job with one employer"),
+    ("in_w2_box_7_with_box_5_of_176100_or_less", "The tips are in box 7 of that W-2, and its box 5 is $176,100 or less"),
+    ("no_form_4137", "No tips went unreported to the employer (no Form 4137)"))
+_OVERTIME_FACTS = (_SSN_FACT,
+    ("only_the_premium_the_fair_labor_standards_act_requires",
+     "The amount is only the extra half-time pay that federal law (the Fair Labor Standards Act) requires"),
+    ("included_in_w2_box_1", "The overtime pay is in box 1 of a W-2"))
+_CAR_FACTS = (
+    ("loan_after_2024_secured_by_a_first_lien", "Each loan was made after December 31, 2024 and is secured by a first lien on the vehicle"),
+    ("bought_new_for_personal_use_not_leased", "Each vehicle was bought new for personal use, not leased"),
+    ("final_assembly_in_the_united_states", "Each vehicle had its final assembly in the United States"),
+    ("passenger_vehicle_under_14000_pounds", "Each is a car, minivan, van, SUV, pickup or motorcycle rated under 14,000 pounds"),
+    ("lender_not_related", "No lender is related to a filer"),
+    ("interest_not_deducted_elsewhere", "None of the interest is deducted on another schedule"))
 _CONFIRM = (("claimed_as_dependent", "Can someone claim a filer as a dependent?"),
             ("foreign_accounts", "Was there a foreign account or foreign trust?"),
             ("other_income", "Is there any other income this form doesn't ask about?"),
             ("other_adjustments_or_credits", "Are there adjustments or credits this form didn't ask about?"),
-            ("tips_overtime_or_car_loan_deduction", "Is there a deduction for tips, overtime or car loan interest?"),
             ("marketplace_insurance", "Was there health insurance from the Marketplace (Form 1095-A)?"),
             ("household_employment", "Did a filer pay a household employee?"),
             ("tax_exempt_interest", "Is there tax-exempt interest?"),
@@ -363,6 +379,19 @@ def screens():
             _fact(j + "facts.educators_worked_900_hours_in_a_school",
                   "Any teacher worked at least 900 hours in a K-12 school")],
             gate=_ask("gate.adjustments", "Is there student loan interest, teacher costs or an early withdrawal penalty?")),
+        _screen("Tips (Schedule 1-A)", [
+            _money("tips.amount", "Qualified tips", "From box 7 of the W-2.", optional=False),
+            *(_fact("tips.facts." + name, label) for name, label in _TIP_FACTS)],
+            gate=_ask("gate.tips", "Deduct tips?")),
+        _screen("Overtime (Schedule 1-A)", [
+            _money("overtime.amount", "Qualified overtime pay", "With time-and-a-half pay, one-third of the total overtime pay.", optional=False),
+            *(_fact("overtime.facts." + name, label) for name, label in _OVERTIME_FACTS)],
+            gate=_ask("gate.overtime", "Deduct overtime pay?")),
+        _screen("Car loan interest (Schedule 1-A)", [_fact("car_loans.facts." + name, label) for name, label in _CAR_FACTS],
+            gate=_ask("gate.car_loans", "Deduct interest on a car loan?"),
+            tables=[_table("car_loans.vehicles", "Vehicle", "Add a vehicle", 2, [
+                _f("vin", "Vehicle identification number (VIN)", help="17 letters and digits, in capitals."),
+                _money("interest", "Interest paid in 2025", optional=False)])]),
         _screen("Child care credit (Form 2441)", [
             _f("child_care.earned_income.taxpayer", "Taxpayer's earned income", "money", when=JOINT,
                help="Wages, and business profit less half of self-employment tax."),
@@ -461,7 +490,8 @@ GATES = {"gate.schedule_b": ("interest_payers", "dividend_payers", "foreign_trus
          "gate.deposit": ("direct_deposit",),
          "gate.depreciation": ("depreciation",),
          "gate.adjustments": ("adjustments",), "gate.ira": ("ira_deduction",),
-         "gate.rentals": ("rentals",), "gate.child_care": ("child_care",), "gate.education": ("education",)}
+         "gate.rentals": ("rentals",), "gate.child_care": ("child_care",), "gate.education": ("education",),
+         "gate.tips": ("tips",), "gate.overtime": ("overtime",), "gate.car_loans": ("car_loans",)}
 
 
 def _no(message, fix="Answer it, then make the draft again."):
@@ -574,6 +604,7 @@ def _join(q, answers):
         q["confirm"]["claims_earned_income_credit"] = False
     if q.get("dependents") or q["filing_status"] == "hoh":
         q.setdefault("claims", {}).update({name: shared[path.split(".")[1]] for path, name in SHARED.items()})
+    q["confirm"]["tips_overtime_or_car_loan_deduction"] = any(name in q for name in ("tips", "overtime", "car_loans"))
     if "depreciation" in q:
         q["depreciation"].pop("depreciates_vehicle")
     business = q.get("business")
@@ -637,7 +668,7 @@ def from_return(q):
                     rows[path][-1][MONTHS] = _typed(months[n])
         elif path == "earned_income_credit.months_lived_with_you":
             continue
-        elif path in ("business.address", "business.facts.no_home_office", "business.facts.no_depreciation_or_form_4562",
+        elif path in ("confirm.tips_overtime_or_car_loan_deduction", "business.address", "business.facts.no_home_office", "business.facts.no_depreciation_or_form_4562",
                       "business.facts.no_health_insurance_or_retirement_plan_deduction"):
             continue
         elif renamed.get(path, path) in known:

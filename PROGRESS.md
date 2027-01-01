@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-01: tips, overtime and car loan interest on a mailed 2025 Form 1040
+
+- **Schedule 1-A Parts II to IV** print with the income limits figured, alone or with the deduction for seniors (`taxora/individual_filing_1a.py`). Each has its own screen on the typed form.
+- **Source limit:** the Schedule 1-A pages of the 2025 Form 1040 instructions could not be read here. The rules come from the pinned form and other IRS guidance; KNOWN_ISSUES.md lists what to compare.
+- **Checks:** samples match hand figures, and both printed pages and the phone-size screens were looked at. 106 related test files gave 1,679 passed, 46 skipped, 20 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
 ## 2027-01-01: child care and education credits on a mailed 2025 Form 1040
 
 - **Child care (Form 2441):** up to three care providers and three dependents. The credit goes to Schedule 3 line 2 (`taxora/individual_filing_credits.py`).

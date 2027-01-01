@@ -22,6 +22,7 @@
 - **2025 Form 1040 copies to mail** take up to three rental properties on Schedule E, and Form 8582 when a rental loss is limited or carried over. A building first rented in 2025 is depreciated on Form 4562.
 - **2025 Form 1040 copies to mail** also depreciate a business vehicle first used in 2018 to 2024, and deduct new appliances for a rental.
 - **2025 Form 1040 copies to mail** take the child care credit (Form 2441) and the education credits (Form 8863), with Schedule 3.
+- **2025 Form 1040 copies to mail** deduct tips, overtime pay and interest on up to two car loans (Schedule 1-A).
 - **Windows app:** the Filing copies window can now type a 2025 Form 1040, with the same questions as the web and Android apps.
 - **Typed form for a 2025 Form 1040 copy to mail** in the web and Android apps, instead of writing a JSON file. Blank questions are marked. Form 1120-S is now on the Filing copies list there too.
 - **Fixed: losses on 2025 forms that print their own parentheses**, such as Form 8995 line 16 and Schedule D line 21, no longer show a minus sign inside them on printed copies.

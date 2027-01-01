@@ -6,7 +6,7 @@ four dependents with Schedule 8812, the earned income credit with Schedule EIC,
 one sole proprietorship (Schedules C, SE, 1 and 2 and Forms 4562, 8829 and 8995),
 stock and fund sales (Schedule D and Form 8949), up to three rental properties (Schedule E and Form 8582),
 the child care and education credits (Forms 2441 and 8863 and Schedule 3),
-standard deduction with the age and blindness amounts, Schedule 1-A for seniors,
+standard deduction with the age and blindness amounts, Schedule 1-A for seniors, tips, overtime and car loan interest,
 or Schedule A, Tax Table and qualified dividend worksheet, withholding and
 estimated payments, refund by direct deposit to one account. Every other fact is confirmed absent or the return is refused.
 Source: f1040--2025.pdf (standard deduction amounts are printed beside line 12e).
@@ -20,7 +20,7 @@ from io import BytesIO
 from pypdf import PdfReader, PdfWriter
 
 from . import individual_adjustments as personal, individual_business as business, individual_eic as eic, individual_filing_credits as extras
-from . import individual_rental as rental
+from . import individual_filing_1a as additional, individual_rental as rental
 from . import individual_sales as sales, individual_schedules as schedules
 from .business_attachments import _keys as box_keys
 from .corporate_filing import _stamped_page, mail_problems
@@ -42,8 +42,8 @@ CONFIRM_NOT = ("age_65_or_blind", "claimed_as_dependent", "has_dependents", "ite
                "tips_overtime_or_car_loan_deduction", "marketplace_insurance", "household_employment",
                "tax_exempt_interest", "dependent_care_or_employer_hsa", "deceased", "identity_protection_pin",
                "nonresident_or_dual_status_alien", "main_home_outside_us")
-ANSWERED_BY = {"has_dependents": "dependents", "age_65_or_blind": "age_blind", "itemizes": "itemized",
-               "claims_earned_income_credit": "earned_income_credit"}
+ANSWERED_BY = {"has_dependents": ("dependents",), "age_65_or_blind": ("age_blind",), "itemizes": ("itemized",),
+               "claims_earned_income_credit": ("earned_income_credit",), "tips_overtime_or_car_loan_deduction": additional.ENTRIES}
 SCHEDULE_B_LIMIT = Decimal("1500")
 # Box widths in points, from the pinned 2025 Form 1040.
 WIDTHS = {"first": 215, "last": 214, "street": 381, "apt": 48, "city": 294, "state": 63, "zip": 70,
@@ -54,7 +54,7 @@ PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "age_blind",
             "retirement", "itemized", "earned_income_credit", "direct_deposit", "business", "capital_gains", "depreciation",
-            "adjustments", "ira_deduction", "rentals", "child_care", "education"}
+            "adjustments", "ira_deduction", "rentals", "child_care", "education", *additional.ENTRIES}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
                 "spouse": (("w17", "first"), ("w18", "last"), ("w19", "ssn"))}
@@ -88,10 +88,12 @@ def _checked(q):
         raise _no("Give spouse exactly when the return is joint.")
     confirm = q["confirm"]
     unanswered = [name for name in CONFIRM_NOT if type(confirm) is not dict or confirm.get(name) is not False
-                  and not (confirm.get(name) is True and q.get(ANSWERED_BY.get(name)))]
+                  and not (confirm.get(name) is True and any(q.get(entry) for entry in ANSWERED_BY.get(name, ())))]
     if unanswered or set(confirm) - set(CONFIRM_NOT):
         raise _no("A filing copy needs these answered false: " + ", ".join(unanswered or sorted(confirm)) + ".",
                   "A return where one of these is true needs forms this printer does not produce.")
+    if any(name in q for name in additional.ENTRIES) != confirm["tips_overtime_or_car_loan_deduction"]:
+        raise _no("confirm tips_overtime_or_car_loan_deduction must be true exactly when tips, overtime or car_loans is given.")
     if type(q["digital_assets"]) is not bool:
         raise _no("digital_assets must be true or false.")
     problems = []
@@ -173,7 +175,9 @@ def _figured(q):
     Schedule A lines or None, earned income credit or None, business and sales schedules)."""
     income, payments, dependents, payers, retired, agi, trade, gains, extra, rent = _checked(q)
     filers = schedules.check_age_blind(q)
-    seniors = schedules.figure_1a(q, filers, agi)
+    seniors = schedules.figure_1a(q, filers, agi, additional.inputs(q, income["wages"]))
+    if seniors:
+        additional.check_result(q, seniors)
     deduction = Decimal(STANDARD_DEDUCTION[q["filing_status"]]) + schedules.extra_standard_deduction(q, filers)
     itemized = schedules.figure_a(q, agi, deduction)
     if itemized:
@@ -284,7 +288,7 @@ def figure(q):
     if itemized:
         out["1040sa"] = schedules.schedule_a_values(q, itemized)
     if seniors:
-        out["1040s1a"] = schedules.schedule_1a_values(q, seniors)
+        out["1040s1a"] = {**schedules.schedule_1a_values(q, seniors), **additional.values(q, seniors)}
     listed = eic.schedule_eic(q, earned) if earned and q["confirm"]["claims_earned_income_credit"] else None
     if listed:
         out["1040sei"] = listed
