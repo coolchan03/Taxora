@@ -75,3 +75,11 @@ def test_the_filing_copies_carry_schedules_1a_and_b():
     q = with_interest()
     text = pages(f.build_pdf(q, TEMPLATES, approval=approve(q)))
     assert len(text) == 3 and "Bank A" in text[2] and "Bank B" in text[2]
+
+
+@pytest.mark.parametrize("value", [-1, 5, None, "x", [1]])
+def test_income_that_is_not_a_table_is_refused_not_crashed(value):
+    q = retiree()
+    q["income"] = value
+    with pytest.raises(DiagnosticError, match="income"):
+        f.compute(q)

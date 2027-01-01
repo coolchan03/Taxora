@@ -6,7 +6,7 @@ from taxora import form_screens, k1_prompt
 from taxora.diagnostics import refuse
 from taxora.form1040_print import LINE_CAPTIONS as CAPTIONS_2025
 from taxora.form1040_print_2024 import LINE_CAPTIONS as CAPTIONS_2024
-from taxora.prior_years import engine, printing_2010_2017, screens
+from taxora.prior_years import printing_2010_2017, screens
 from pathlib import Path
 from taxora import hoa_qualification
 from taxora_web import method

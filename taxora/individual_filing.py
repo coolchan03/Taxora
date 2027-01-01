@@ -22,7 +22,7 @@ from .eic_2025 import LIMIT
 from .field_map_generated import mapped_lines
 from .filing_approval import signed
 from .form1040_from_data import form1040_from_data
-from .form1040_pdf import _convert, default_template_dir
+from .form1040_pdf import _convert, default_template_dir  # noqa: F401 - filing_approval uses it
 from .print_set import build_return_set
 from .schedule_1a_1040 import schedule_1a
 from .social_security_taxable import taxable_benefits
@@ -133,7 +133,9 @@ def _checked(q):
     amounts = []
     for part, names in (("income", INCOME), ("payments", PAYMENTS)):
         given = q[part]
-        if type(given) is not dict or set(given) - set(names):
+        if type(given) is not dict:
+            raise _no(f"{part} takes only: " + ", ".join(names) + ".")
+        if set(given) - set(names):
             raise _no(f"{part} takes only: " + ", ".join(names) + ". Others are not printed: "
                       + ", ".join(sorted(set(given) - set(names))) + ".")
         amounts.append({name: _money(given.get(name, "0"), name) for name in names})

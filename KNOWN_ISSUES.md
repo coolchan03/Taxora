@@ -9,10 +9,19 @@ Updated 2027-01-01. These can't be finished from the code alone.
 | Android app updates that keep your data | No signing key | Run `scripts/create_android_keystore.sh`, then add the four `TAXORA_KEYSTORE_*` / `TAXORA_KEY_*` values as repository secrets (GitHub > Settings > Secrets and variables > Actions) |
 | Windows "unknown publisher" warning | No code-signing certificate | Buy one and add it to the Windows build, or keep clicking "Run anyway" |
 | E-filing | Needs your IRS e-file application (EFIN), Assurance Testing and an approved transmitter or A2A certificate; states have their own | Start at IRS Form 8633 / "Become an authorized e-file provider" on irs.gov; tell Taxora's developer once you have an EFIN and software ID |
+| 2026 filing copies | The IRS has posted 2026 forms but only 2025 instructions (checked 2027-01-01) | Nothing to do but wait; ask for a 2026 update once irs.gov shows 2026 instructions |
 | Official blanks that refuse download (CA, MA, ME and others) | The sites answer HTTP 403 to automated fetches; Taxora does not get around that | Download each form in your own browser into `references/state-local/US-XX/2025/` with the pinned file name, or upload it on the form's screen |
 | Texas 2026 franchise report (your 2025 books) | Comptroller forms returned HTTP 403 | Download the 2026 forms and instructions from comptroller.texas.gov and add them to the repository's `references/` |
 | Hands-on test on your PC and phone | Only you have them | Install the latest release, try a synthetic return, note anything that breaks |
 | Updating the hosted web page | It deploys only from `main` | Review and merge pull request #26, then run "publish-web-android" from `main` |
+
+## 2027-01-01 still not built (not waiting on you)
+These are development work, not blocked:
+- 1040 filing copies do not cover itemizing, self-employment, capital gains, rental or K-1 income, unemployment, the
+  earned income credit, education or other credits, more than four dependents, or married filing separately.
+- State business returns print computed amounts and schedules only; names, IDs, address, check boxes and signature are added by hand.
+- Many state forms and schedules are still not built; see `docs/WHAT_IS_LEFT.md` section 1.
+- OCR of scans and photos, and the AI assistant, are desktop only.
 
 ## 2026-12-30 individual returns and state dates
 - **Texas franchise report year:** the built Texas calculation and forms are report year 2025 (accounting periods ending in 2024). Report year 2026, needed for 2025 books, is not built: the official 2026 forms returned HTTP 403.

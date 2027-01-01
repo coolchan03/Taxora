@@ -1,3 +1,19 @@
+# Taxora v1.0.15
+
+More of the app works without writing files by hand, and more returns can be mailed.
+
+- **Fill in a simple 1040 on screen** in the Windows, web and Android app.
+- **1040 filing copies** now cover head of household, up to four dependents (child tax credit and Schedule 8812), age 65 or blind (with the Schedule 1-A senior deduction), pensions, IRA distributions, Social Security and Schedule B.
+- **1120-S filing copies**, including Schedules K-1 and Section 199A statements.
+- **Web and Android:** read W-2 and 1099 PDFs that contain text and approve each value into a saved client; the HOA 60% and 90% tests; restore a desktop key-file backup.
+
+**Before you use it**
+- No tax professional has reviewed any rule or printout. Check every page before you approve, sign or mail it.
+- The Android APK is debug-signed. It may not install over an earlier copy, and uninstalling deletes the clients stored on the phone: export them first.
+- 2026 has no filing copies (the IRS had not posted the 2026 instructions on 2027-01-01). There is no e-filing. State business returns print amounts only; you add the header.
+
+See `docs/release-notes.md`, `docs/FEATURES.md` and `docs/FILING_COPIES.md`.
+
 # Taxora v1.0.14
 
 Filing copies you can mail, for simple returns, after you check and approve them: federal 1040 (single or married filing jointly), 1065, 1120, 1120-H, Mississippi 80-105, Louisiana IT-540 and any 2025 state form with a print map. New "Filing copies" window in the Windows app and screens in the web and Android app; the return is still a JSON file (state forms can be typed in the web app). Fixes four crashes found by a code audit. The full Android app is now named "Taxora".
