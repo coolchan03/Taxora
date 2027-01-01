@@ -138,8 +138,9 @@ class Refusals2026(unittest.TestCase):
                          ("200.00", "200.00", "200.00"))
         self.assertNotIn("17c", r["schedule2"])
         self.assertEqual(r["form1040"]["23"], "200.00")
-        with self.assertRaisesRegex(Exception, "full year"):
-            one(hsa=[{"months": ["self"] * 6 + ["none"] * 6}])
+        # Eligible for the first six months only: 6 x 4,400 / 12 = 2,200.
+        r = one(hsa=[{"months": ["self"] * 6 + ["none"] * 6, "line2": "5000"}])
+        self.assertEqual(r["schedule1"]["13"], "2200.00")
 
     def test_schedule1_worksheets_refused(self):
         with self.assertRaisesRegex(FromDataError, "2026 Schedule 1 worksheets are not built"):
@@ -183,10 +184,11 @@ class Refusals2026(unittest.TestCase):
         self.assertEqual(f["18"], "172882.00")
         self.assertEqual(r["schedule2"]["2"], "169059.00")
 
-    def test_amt_2026_mfs_over_640200_refused(self):
-        with self.assertRaisesRegex(AmtError, "640,200"):
-            one(filing_status="mfs", lines=dict(ZERO, **{"1z": "700000", "12e": "16100", "25d": "0"}),
-                amt={})
+    def test_amt_2026_mfs_over_640200_adds_half_the_excess(self):
+        # Line 4 = 700,000 + 50% x (700,000 - 640,200) = 729,900; the exemption is gone.
+        r = one(filing_status="mfs", lines=dict(ZERO, **{"1z": "700000", "12e": "16100", "25d": "0"}), amt={})
+        f = r["trace"]["form6251"]
+        self.assertEqual((f["line4"], f["line5"], f["line6"]), ("729900.00", "0.00", "729900.00"))
 
     def test_schedule_2_and_3_supported_lines_wired(self):
         # 2026 Schedule 2 (final 2026 form face): line 14 = 13a-13z = 20 (13c);

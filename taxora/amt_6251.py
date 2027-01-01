@@ -19,9 +19,10 @@ Rev. Proc. 2025-32): exemptions $90,100 single/HOH, $140,200 MFJ/QSS, $70,100 MF
 line 5 phase-out 50% of the excess over $500,000 / $1,000,000 / $500,000; 28% rate
 threshold $244,500 / $122,250 with $4,890 / $2,445 subtraction; Part III line 19
 $98,900 / $49,450 / $66,200 and line 25 $545,500 / $306,850 / $613,700 / $579,600.
-Line 1a subtracts 2026 Schedule 1-A line 43 from Form 1040 line 14. The 2026
-instructions were not posted as of December 2026, so MFS line 4 above $640,200 is
-refused rather than guessing the line 4 additional amount.
+Line 1a subtracts 2026 Schedule 1-A line 43 from Form 1040 line 14. MFS line 4 above
+$640,200 adds 50% of the excess, at most $70,100, from the final 2026 Instructions for Form
+6251 (Nov 19, 2026), read at https://www.irs.gov/pub/irs-pdf/i6251.pdf on 2027-01-01 from a
+stored copy. That file has not been downloaded, so it has no hash pin.
 """
 from taxora.diagnostics import DiagnosticError
 from decimal import Decimal, ROUND_HALF_UP
@@ -194,8 +195,8 @@ def amt_2026(*, filing_status, agi, line14, sch1a43, salt_addback, refund, nol,
 
     Lines 1a/1b use Form 1040 line 14 minus Schedule 1-A line 43 (`sch1a43`). Line 2b is
     the Schedule 1 line 1 or 8z refund (`refund`). Line 5 applies the 2026 50% exemption
-    phase-out. MFS line 4 above $640,200 is refused because the 2026 instructions are not
-    posted. Part III uses the 2026 line 19/25 amounts. Form 2555 is refused; line 8 is zero.
+    phase-out. MFS line 4 above $640,200 includes the additional amount.
+    Part III uses the 2026 line 19/25 amounts. Form 2555 is refused; line 8 is zero.
     """
     p = _amt_rules(2026)
     if filing_status not in p["exemption"]:
@@ -220,8 +221,7 @@ def amt_2026(*, filing_status, agi, line14, sch1a43, salt_addback, refund, nol,
     line2e = money(nol)
     line4 = line1b + line2a + line2b + line2e + other
     if filing_status == "mfs" and line4 > p["mfs_extra_start"]:
-        raise AmtError("Form 6251 line 4 for married filing separately is over $640,200; the 2026 "
-                       "instructions for the additional amount are not posted. Figure Form 6251 by hand.")
+        line4 += min(p["mfs_extra_cap"], _q((line4 - p["mfs_extra_start"]) * Decimal("0.50")))
     # Form 6251 (2026) line 5 and Rev. Proc. 2025-32: 50% phase-out of the excess over phase_start.
     line5 = max(Decimal("0"), p["exemption"][filing_status]
                 - _q(max(Decimal("0"), line4 - p["phase_start"][filing_status]) * Decimal("0.50")))

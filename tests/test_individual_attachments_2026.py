@@ -211,6 +211,25 @@ class Package(unittest.TestCase):
         with self.assertRaisesRegex(PrintSetError, "not in this return"):
             p26.build(r, print_2026.REFERENCE_DIR, entries={"1040sc": {"A": "Design"}})
 
+    def test_form_8889_check_boxes(self):
+        r = one(hsa=[{"months": ["self"] * 7 + ["family"] * 5, "age_55_or_older": True, "line2": "3000",
+                      "line14a": "1000", "excepted_distributions": "400"}])
+        _, manifest = p26.build(r, print_2026.REFERENCE_DIR)
+        self.assertEqual(p26._form8889(r["trace"]["form8889"][0])[1], ((1, "1.family"), (1, "17a")))
+        self.assertNotIn("Form 8889", str(manifest["omitted"]))
+
+    def test_qbi_lines_print_on_a_worksheet_page(self):
+        # $10,000 of QBI: lines 2, 4, 15 and 17 of the final 2026 Form 8995 order.
+        r = one(qbi={"trades": [{"qbi": "10000", "materially_participates": True}]})
+        pdf, manifest = p26.build(r, print_2026.REFERENCE_DIR)
+        sheet = next(w for w in manifest["workpapers"] if w["name"].startswith("Form 8995"))
+        text = PdfReader(BytesIO(pdf)).pages[sheet["page"] - 1].extract_text()
+        self.assertRegex(text, r"2\. Total qualified business income.*10,000\.00")
+        self.assertRegex(text, r"16\. Minimum deduction.*400\.00")
+        self.assertRegex(text, r"17\. Qualified business income deduction.*2,000\.00")
+        why = next(o["why"] for o in manifest["omitted"] if o["document"] == "Form 8995")
+        self.assertIn("final on irs.gov", why)
+
     def test_itemized_return_names_schedule_a(self):
         from taxora.form1040_from_data import form1040_from_data
         r = form1040_from_data(filing_status="single", itemized=True, tax_year=2026,

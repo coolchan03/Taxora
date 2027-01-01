@@ -8,8 +8,7 @@ final 2026 Schedule 2 and Schedule 3 line layout (line 3 to Form 1040 line 17, l
 Schedule 3 line 8 to line 20, line 15 to line 31). For 2026 only the Schedule 2/3 leaf lines from
 built 2026 calculators or the printed form face are accepted (S2_INPUT_2026 and S3_INPUT_2026);
 lines that need unbuilt 2026 forms or the final 2026 instructions are refused. Refused for 2026:
-Schedule 1 worksheets, 8949 rows and MFS Form 6251 line 4 above $640,200 (the 2026 instructions are
-not posted). Built 2026 calculators can be passed by name (or in a `calculators` mapping) and flow
+Schedule 1 worksheets and 8949 rows. Built 2026 calculators can be passed by name (or in a `calculators` mapping) and flow
 to Schedule 1/2/3 or the capital path through `taxora.calculator_flow_2026`; capital leaf forms use
 the provisional 2026 Form 4797 (2025 layout) and mark `f4797`.
 
@@ -1008,8 +1007,10 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             info = trace["qbi"]["minimum_2026"]
             if info["needs_review"]:
                 checks.append("Review material participation before relying on QBI or the tax total.")
-            out["draft_qbi_layout"] = True
-            out["qbi_warning"] = "Provisional 2026 QBI line layout. Verify against final IRS forms and instructions."
+            simple = trace["qbi"]["form"] == "8995"
+            out["draft_qbi_layout"] = not simple
+            out["qbi_warning"] = ("Provisional 2026 QBI: Form 8995 is final, but its 2026 instructions are still a draft."
+                                  if simple else "Provisional 2026 QBI: Form 8995-A and its instructions are not final.")
         if checks:
             out["calculation_blockers"] = checks
     if tax_year == 2026 and provisional_used:

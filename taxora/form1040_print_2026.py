@@ -246,7 +246,9 @@ def _form8863(result, data):
 def _form8889(figured):
     if not isinstance(figured, dict) or "schedule1" not in figured or figured.get("tax_year") != 2026:
         _refuse("form8889_results takes results of taxora.form8889.form8889_2026.")
-    return {k: _amount(v) for k, v in figured["lines"].items() if k not in ("1", "17a")}, ()
+    lines = figured["lines"]
+    checks = (((1, f"1.{lines['1']}"),) if lines["1"] else ()) + (((1, "17a"),) if lines["17a"] else ())
+    return {k: _amount(v) for k, v in lines.items() if k not in ("1", "17a")}, checks
 
 
 def _loss_page(trace):
@@ -269,6 +271,29 @@ def _loss_page(trace):
             "Check against final instructions before use.", ""]
     for index, label in enumerate(labels, 1):
         body.append(f"{index}. {label}    {money(values[str(index)]):,.2f}")
+    return text_page(body)
+
+
+# Line order of the final 2026 Form 8995 (Created 5/1/26), read on irs.gov on 2027-01-01; no hash-pinned copy is on hand.
+QBI_LABELS = {
+    2: "Total qualified business income or loss", 3: "Qualified business loss carried from last year",
+    4: "Lines 2 and 3, not less than zero", 5: "20% of line 4", 6: "REIT dividends and PTP income or loss",
+    7: "REIT and PTP loss carried from last year", 8: "Lines 6 and 7, not less than zero", 9: "20% of line 8",
+    10: "Lines 5 and 9", 11: "Taxable income before this deduction", 12: "Net capital gain plus qualified dividends",
+    13: "Line 11 less line 12, not less than zero", 14: "20% of line 13", 15: "Smaller of line 10 or line 14",
+    16: "Minimum deduction for active qualified business income",
+    17: "Qualified business income deduction, to Form 1040 line 13a", 18: "Business loss carried to next year",
+    19: "REIT and PTP loss carried to next year"}
+
+
+def _qbi_page(trace):
+    values = {str(k): v for k, v in trace["qbi"]["line_candidates"].items()}
+    body = ["2026 FORM 8995 LINES - NOT FOR FILING",
+            "Worksheet for the simplified qualified business income deduction.",
+            "Copy these lines to the official 2026 Form 8995 and list each business on line 1.", ""]
+    for line, label in QBI_LABELS.items():
+        value = values.get(str(line))
+        body.append(f"{line}. {label}    " + (f"{money(value):,.2f}" if value is not None else "review needed"))
     return text_page(body)
 
 
@@ -326,8 +351,11 @@ def not_printed(result, data, printed=()):
     return [name for name in names if name not in here]
 
 
-def _why(name, folder):
+def _why(name, folder, sheets=()):
     """Why a needed form is not in the set."""
+    if name in sheets:
+        return ("the 2026 form is final on irs.gov but is not in this copy's reference folder; its lines are on the "
+                "worksheet at the end of this set")
     if name.startswith("Form 8863 Part III"):
         return "the student names, schools and answers are not in the result"
     form = next((key for key in print_2026.PRINT_FORMS_2026 if attached.title(key) == name), None)
@@ -456,7 +484,7 @@ def build(result, template_dir, *, copy="client", detail=None, header=None, form
     if form8889_results:
         if sum(money(f["schedule1"]["13"]) for f in form8889_results) != money(result["schedule1"].get("13", "0")):
             _refuse("the Form 8889 deductions do not tie to Schedule 1 line 13.")
-        parts += [("8889", _page_values("8889", _form8889(f)[0])) for f in form8889_results]
+        parts += [("8889", _page_values("8889", *_form8889(f))) for f in form8889_results]
 
     extra, open_items, unused = attached.attachments(result, entries)
     parts += [(form, values) for form, values, _ in extra]
@@ -485,7 +513,13 @@ def build(result, template_dir, *, copy="client", detail=None, header=None, form
         for key, text in print_2026.too_wide(form, folder / print_2026.PRINT_FORMS_2026[form], values):
             _refuse(f"{attached.title(form)} {key}: {text!r} is too long for its box. Shorten it.")
     missing = not_printed(result, data, set(here))
-    omitted = [{"document": name, "why": _why(name, folder)} for name in missing]
+    worksheets = []
+    if "capital_loss_carryover" in result["trace"]:
+        worksheets.append(("Capital loss carryover", _loss_page(result["trace"])))
+    if "Form 8995" in missing and result["trace"].get("qbi", {}).get("form") == "8995":
+        worksheets.append(("Form 8995 lines", _qbi_page(result["trace"])))
+    omitted = [{"document": name, "why": _why(name, folder, [n.removesuffix(" lines") for n, _ in worksheets])}
+               for name in missing]
     if require_complete and (omitted or open_items):
         _refuse("the set is not complete: " + "; ".join([f"{o['document']} ({o['why']})" for o in omitted] + open_items))
 
@@ -494,12 +528,11 @@ def build(result, template_dir, *, copy="client", detail=None, header=None, form
         template = folder / print_2026.PRINT_FORMS_2026[form]
         pages = list(PdfReader(BytesIO(fill_form(form, 2026, template, values))).pages)
         sections.append((form, copies[form], pages, sha256(template.read_bytes()).hexdigest()))
-    worksheet = [_loss_page(result["trace"])] if "capital_loss_carryover" in result["trace"] else []
 
     lead = ["2026 REVIEW COPY - NOT FOR FILING",
             "The 2026 Form 1040 instructions are not posted. Check every line before use."]
     if result.get("draft_qbi_layout"):
-        lead.append("QBI worksheet uses draft 2026 line numbering. Check the final form.")
+        lead.append("Form 8995-A lines use draft 2026 numbering. Check the final form.")
     lead.extend(result.get("calculation_blockers", []))
     if result.get("provisional_2026"):
         lead.append("PROVISIONAL 2026 - 2025 rules used for: " + ", ".join(result.get("provisional_sources", []))
@@ -515,8 +548,7 @@ def build(result, template_dir, *, copy="client", detail=None, header=None, form
             forms.append({"form": form, "instance": seen[form], "first_page": first, "last_page": last,
                           "template_sha256": digest})
             first = last + 1
-        if worksheet:
-            lines.append(f"   Capital loss carryover worksheet, page {first}")
+        lines += [f"   {name} worksheet, page {first + n}" for n, (name, _) in enumerate(worksheets)]
         if omitted:
             lines += ["", "Not printed here. Verify applicability and attach required forms separately."]
             lines += [f"   {o['document']}: {o['why']}" for o in omitted]
@@ -525,12 +557,14 @@ def build(result, template_dir, *, copy="client", detail=None, header=None, form
 
     front, forms = index(len(index(1)[0]) + 1)
     writer = PdfWriter()
-    for page in [*front, *(page for _, _, pages, _ in sections for page in pages), *worksheet]:
+    for page in [*front, *(page for _, _, pages, _ in sections for page in pages), *(page for _, page in worksheets)]:
         writer.add_page(page).merge_page(_stamped_page(page.mediabox.width, page.mediabox.height))
     manifest = {"copy": copy, "year": 2026, "review_copy": True, "not_printed": missing, "omitted": omitted,
                 "open_items": open_items, "forms": forms, "pages": len(writer.pages)}
-    if worksheet:
-        manifest["workpapers"] = [{"name": "Capital loss carryover", "page": len(writer.pages), "provisional": True}]
+    if worksheets:
+        first = len(writer.pages) - len(worksheets) + 1
+        manifest["workpapers"] = [{"name": name, "page": first + n, "provisional": True}
+                                  for n, (name, _) in enumerate(worksheets)]
     out = BytesIO()
     writer.write(out)
     return out.getvalue(), manifest
