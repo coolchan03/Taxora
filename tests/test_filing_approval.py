@@ -164,3 +164,148 @@ def test_approval_lapses_when_the_printed_pages_change(monkeypatch):
     monkeypatch.setattr(form1065_pdf, "page6_fields", lambda forms: {})
     with pytest.raises(DiagnosticError, match="changed since it was approved"):
         build_1065_pdf(q, TEMPLATES, approval=approval)
+
+
+def adding(k, *, page1=None, ordinary=0, **other):
+    """`case` with more Schedule K income (``k``: line to amount) and everything that ties to it moved along."""
+    from taxora.individual_payroll import digest
+
+    q = case()
+    q["page1"].update(page1 or {})
+    w = q["allocation"]["workpaper"]
+    for line, amount in {"1": str(80000 + ordinary), **k}.items():
+        w["schedule_k"][line]["amount"] = amount
+    w["page1_line23"]["amount"] = str(80000 + ordinary)
+    for name, amount in other.items():
+        w["ordinary"][name]["amount"] = amount
+    q["allocation"]["digest"] = digest(w)
+    extra = ordinary + sum(-float(v) if line == "12" else float(v) for line, v in k.items())
+    extra = int(extra)
+    half = extra // 2
+    q["net_income_analysis"]["limited"]["individual_passive"] = str(81000 + extra)
+    q["schedule_m1"]["net_income_per_books"] = q["schedule_m2"]["net_income"] = str(81000 + extra)
+    q["schedule_l"]["end"]["assets"]["1"] = str(51000 + extra)
+    q["schedule_l"]["end"]["liabilities_capital"]["21"] = str(51000 + extra)
+    q["header"]["F"] = f"{51000 + extra}.00"
+    for row in q["item_l"].values():
+        row.update(current_year_income_loss=str(40500 + half), ending=str(25500 + half))
+    for partner in q["k1_parts"]["partners"]:
+        partner["item_l_ending_capital"] = str(25500 + half)
+    business = q["section_199a"]["workpaper"]
+    business["businesses"][0]["qbi"] = f"{80000 + ordinary}.00"
+    q["section_199a"]["digest"] = digest(business)
+    return q
+
+
+def rental():
+    from taxora.individual_payroll import digest
+    from test_form8825 import prop, q as rentals
+
+    q = adding({"2": "10000"})
+    x = rentals([prop("P1", rent="12000", **{"10": "2000"})])
+    q["form8825"] = {"workpaper": x, "digest": digest(x)}
+    return q
+
+
+def gains(**change):
+    from taxora.individual_payroll import digest
+    from test_form1065_schedule_d import ZERO, q as entries
+
+    q = adding({"8": "-300", "9a": "1000"})
+    x = entries(line_1a={"proceeds": "700", "cost": "1000", "adjustments": "0"},
+                line_8a={"proceeds": "2900", "cost": "2000", "adjustments": "0"},
+                amounts=dict(ZERO, **{"14": "100"}), **change)
+    q["schedule_d"] = {"workpaper": x, "digest": digest(x)}
+    return q
+
+
+def equipment():
+    """A 20,000 press: 1,000 of section 179 on Schedule K line 12 and the rest as five-year property."""
+    q = adding({"12": "1000"}, page1={"depreciation_16a": "3800.00"}, ordinary=-3800, tax_depreciation="3800")
+    q["depreciation"] = {"form4562_required": True, "form4562": {
+        "reviewed": True, "assets": [{"id": "press", "placed": "2025-07-01", "years": 5, "basis": "20000",
+                                      "treatment": "ineligible"}],
+        "section179": {"eligible": {"press": "1000"}, "active_income": "80000", "carryover": "0",
+                       "confirmed": True}}}
+    q["amt_depreciation"] = {"entered_by": "preparer", "partners": {p: {"17A": "0"} for p in "AB"}}
+    return q
+
+
+def sale():
+    """A lathe sold for a 50,000 gain: 40,000 of recapture on page 1 and 10,000 on Schedule K line 10."""
+    from test_form1120_sources import sources
+
+    q = adding({"10": "10000"}, page1={"net_gain_4797": "40000.00"}, ordinary=40000,
+               other_ordinary_income="40000")
+    q["form_4797"] = dict(sources()["form_4797"], no_section_179=True)
+    del q["form_4797"]["prior_1231_losses"]
+    return q
+
+
+@needs_templates
+@pytest.mark.parametrize("make,form,boxes", [
+    (rental, "8825", {(1, "2a"): 12000, (1, "10"): 2000, (1, "23"): 10000}),
+    (gains, "1065sd", {(1, "w3"): 700, (1, "w6"): -300, (1, "7"): -300, (1, "w22"): 900, (1, "14"): 100,
+                       (1, "15"): 1000}),
+    (equipment, "4562", {(1, "12"): 1000, (2, "22"): 3800}),
+    (sale, "4797", {(1, "7"): 10000, (1, "17"): 40000}),
+])
+def test_a_mailed_return_carries_each_supporting_form(make, form, boxes):
+    from taxora.form1065_pdf import attached_values
+
+    q = make()
+    result, pdf, manifest = build_1065_pdf(q, TEMPLATES, approval=approved(q))
+    assert form in [item["form"] for item in manifest["forms"]]
+    values = attached_values(result, q)[form]
+    assert {box: float(values[box]) for box in boxes} == boxes
+    assert (values[(1, "w1")], values[(1, "w3" if form == "4562" else "w2")]) == ("Example Partners LLC", "00-0000001")
+    assert not any("NOT FOR FILING" in page for page in pages(pdf))
+
+
+def test_what_the_supporting_forms_call_for_is_still_refused():
+    from taxora.form1065_return import build
+    from taxora.individual_payroll import digest
+
+    q = gains(qof_disposed=False)
+    q["schedule_d"]["workpaper"].update(line_1a=None, form_8949_boxes=[
+        {"box": "A", "proceeds": "700", "cost": "1000", "adjustments": "0"}])
+    q["schedule_d"]["digest"] = digest(q["schedule_d"]["workpaper"])
+    assert "Form 8949" in "; ".join(fa.not_printed(q, build(q)))
+
+    q = rental()
+    amounts = q["form8825"]["workpaper"]["properties"][0]["amounts"]
+    amounts.update({"10": "0", "14": "2000"})
+    q["form8825"]["digest"] = digest(q["form8825"]["workpaper"])
+    assert "rental Form 4562" in "; ".join(fa.not_printed(q, build(q)))
+    q["depreciation"] = {"form4562_required": False}
+    assert fa.not_printed(q, build(q)) == []
+
+
+def test_form_4797_totals_alone_cannot_be_mailed():
+    from taxora.form1065_return import build
+
+    q = sale()
+    del q["form_4797"]
+    q["page1"]["form4797_inputs"] = {"part1": [], "line5": "10000", "line10": "40000"}
+    assert fa.not_printed(q, build(q)) == ["Form 4797"]
+
+
+def test_property_sales_and_totals_are_not_both_entered():
+    from taxora.form1065_return import build
+
+    q = sale()
+    q["page1"]["form4797_inputs"] = {"part1": [], "line5": "10000", "line10": "40000"}
+    with pytest.raises((DiagnosticError, ValueError), match="too"):
+        build(q)
+
+
+@needs_templates
+def test_amortization_part_vi_is_filled_on_form_4562():
+    from test_form4562_part_vi import row
+    from taxora.form1065_return import build
+
+    q = adding({}, page1={"other_deductions": "30600.00"}, ordinary=-600, other_deductible_expenses="30600")
+    q["form4562_amortization"] = {"part_vi": {"current_year": [row()]}}
+    assert fa.not_printed(q, build(q)) == []
+    _, _, manifest = build_1065_pdf(q, TEMPLATES, approval=approved(q))
+    assert "4562" in [item["form"] for item in manifest["forms"]]

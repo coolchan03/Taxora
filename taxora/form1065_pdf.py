@@ -51,7 +51,7 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject
 from textwrap import wrap
 
-from . import filing_approval
+from . import business_attachments, filing_approval, form4562_amortization
 from .field_map_generated import field_for, mapped_lines
 from .individual_payroll import WorkpaperError, guided
 from .print_set import PrintSetError, build_return_set
@@ -930,12 +930,40 @@ def required_from_inputs(q, result, tax_year=2025):
             raise PrintSetError("2024 Schedule D (Form 1065) official PDF printing is not verified: no 2024 field map.")
         required.add("1065sd")
     depreciation = q.get("depreciation")
-    if isinstance(depreciation, dict) and depreciation.get("form4562_required") is True:
+    if "form4562_amortization" in q or \
+            isinstance(depreciation, dict) and depreciation.get("form4562_required") is True:
         required.add("4562")
     page1 = q.get("page1")
-    if isinstance(page1, dict) and page1.get("form4797_inputs") is not None:
+    if "form_4797" in q or isinstance(page1, dict) and page1.get("form4797_inputs") is not None:
         required.add("4797")
     return required
+
+
+def attached_values(result, q):
+    """{form key: print values} for the 2025 supporting forms filled from the return's own entries."""
+    forms = result["forms"]
+    parts = q.get("k1_parts")
+    header = {"name": (parts["partnership"]["name_address"] if parts else "").partition(",")[0].strip(),
+              "ein": forms["header"]["items"].get("D", "")}
+    depreciation = q.get("depreciation")
+    source = depreciation.get("form4562") if isinstance(depreciation, dict) else None
+    out = {"4562": business_attachments.form4562(source, q.get("form4562_amortization") and
+                                                 form4562_amortization.return_wiring(q["form4562_amortization"]),
+                                                 header, "Form 1065 trade or business", pass_through=True),
+           "4797": business_attachments.form4797(q.get("form_4797"), header, pass_through=True)}
+    if forms.get("form8825"):
+        out["8825"] = business_attachments.form8825(forms["form8825"], header)
+    if forms.get("schedule_d"):
+        out["1065sd"] = business_attachments.schedule_d_1065(forms["schedule_d"], header)
+    return {form: values for form, values in out.items() if values}
+
+
+def attached_statements(q):
+    """Statement pages that the filled supporting forms point to, as (title, body lines)."""
+    depreciation = q.get("depreciation")
+    source = depreciation.get("form4562") if isinstance(depreciation, dict) else None
+    return [(title, _statement_lines(rows)) for title, rows in
+            business_attachments.statement_rows({"form_4562": source} if source else None)]
 
 
 def _unprinted(result):
@@ -1011,13 +1039,9 @@ def build_1065_pdf(q, template_dir, *, attachments=None, required_attachments=()
         if form not in allowed:
             raise PrintSetError(f"Form {form!r} has no mapped part in the {tax_year} 1065 print set.")
         values[form] = form_map
-    if tax_year == 2025 and "8825" not in values and (result["forms"].get("form8825")):
-        from .business_attachments import form8825
-
-        parts = q.get("k1_parts")
-        name = (parts["partnership"]["name_address"] if parts else "").partition(",")[0].strip()
-        values["8825"] = form8825(result["forms"]["form8825"],
-                                  {"name": name, "ein": result["forms"]["header"]["items"].get("D", "")})
+    filled = attached_values(result, q) if tax_year == 2025 else {}
+    for form, form_map in filled.items():
+        values.setdefault(form, form_map)
     required = set(required_attachments) | required_from_inputs(q, result, tax_year=tax_year)
     pdf, manifest = build_return_set("1065", values, template_dir, required=sorted(required), copy=copy, unverified=unverified,
                                      year=tax_year)
@@ -1027,6 +1051,8 @@ def build_1065_pdf(q, template_dir, *, attachments=None, required_attachments=()
     if tax_year == 2025:
         forms = result["forms"]
         items = list(statements(forms))
+        if "4562" in filled and "4562" not in (attachments or {}):
+            items.extend(attached_statements(q))
         for partner in sorted(forms["k1s"]):
             items.extend(partner_statements(forms, partner))
         if approval is not None:

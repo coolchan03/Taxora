@@ -51,6 +51,16 @@ Statements are needed for Schedule L lines that say "attach statement" (`p4:L18.
 A return that needs a form this set doesn't print is refused, and the
 message names the line. The signature, preparer and direct deposit boxes stay blank.
 
+## Form 1065 and Form 1120: attached forms
+
+| Return | Entry | Form |
+|---|---|---|
+| 1065 | `depreciation.form4562`, `form4562_amortization` | Form 4562. Line 22 leaves out section 179, which goes on the Schedules K-1 |
+| 1065 | `form_4797` | Form 4797, from the list of property sold. Also enter line 17 as `page1.net_gain_4797`. Confirm `no_section_179` |
+| 1065 | `schedule_d` | Schedule D: sales on lines 1a and 8a, and fund distributions. Form 8949 sales are refused |
+| 1065 | `form8825` | Form 8825, one rental activity and up to eight properties. With rental depreciation, `depreciation` must be `{"form4562_required": false}` |
+| 1120 | `sources.schedule_d` | Schedule D, with the section 1231 gain from `sources.form_4797` on line 11 |
+
 ## `--form state`
 
 Input: `{"form": "IL IL-1040", "values": {"filing_status": "...", "federal_agi": "50000", "use_tax": "0", "reviewed": "1"}}`.

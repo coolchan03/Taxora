@@ -323,15 +323,15 @@ show that line.
 | `form1040_print_2026.py` | 43 | `PrintSetError` | Print set | n/a | n/a | class | 2026 print is refused: {} |
 | `form1040_return.py` | 37 | `ChainError` | Form 1040 | n/a | n/a | class | Workpaper and Form 1040 line arithmetic disagree: {}. |
 | `form1065_pdf.py` | 829 | `PrintSetError` | Print set | n/a | n/a | class | The 2024 Form 1065 field map has no page 1 tax year, split address, item K or direct deposit keys; leave header_print out for 2024. |
-| `form1065_pdf.py` | 986 | `PrintSetError` | Print set | n/a | n/a | class | {} Form 1065 official PDF set needs a template folder with f1065--{}.pdf and f1065sk1--{}.pdf. |
-| `form1065_pdf.py` | 1002 | `PrintSetError` | Print set | n/a | n/a | class | attachments must be a mapping of form keys to print values. |
-| `form1065_pdf.py` | 1004 | `PrintSetError` | Print set | n/a | n/a | class | required_attachments must be a collection of form keys. |
-| `form1065_pdf.py` | 1006 | `PrintSetError` | Print set | n/a | n/a | class | required_attachments entries must be form keys. |
+| `form1065_pdf.py` | 1014 | `PrintSetError` | Print set | n/a | n/a | class | {} Form 1065 official PDF set needs a template folder with f1065--{}.pdf and f1065sk1--{}.pdf. |
+| `form1065_pdf.py` | 1030 | `PrintSetError` | Print set | n/a | n/a | class | attachments must be a mapping of form keys to print values. |
+| `form1065_pdf.py` | 1032 | `PrintSetError` | Print set | n/a | n/a | class | required_attachments must be a collection of form keys. |
+| `form1065_pdf.py` | 1034 | `PrintSetError` | Print set | n/a | n/a | class | required_attachments entries must be form keys. |
 | `form1065_pdf.py` | 926 | `PrintSetError` | Print set | n/a | n/a | class | 2024 Form 8825 official PDF printing is not verified: no 2024 field map is installed. |
 | `form1065_pdf.py` | 930 | `PrintSetError` | Print set | n/a | n/a | class | 2024 Schedule D (Form 1065) official PDF printing is not verified: no 2024 field map. |
-| `form1065_pdf.py` | 995 | `PrintSetError` | Print set | n/a | n/a | class | A filing copy holds only what was approved: leave out attachments and unverified forms. |
-| `form1065_pdf.py` | 1010 | `PrintSetError` | Print set | n/a | n/a | class | Attachment {} is already part of the 1065 set. |
-| `form1065_pdf.py` | 1055 | `PrintSetError` | Print set | n/a | n/a | class | A filing copy must hold the whole return; not printed: {} |
+| `form1065_pdf.py` | 1023 | `PrintSetError` | Print set | n/a | n/a | class | A filing copy holds only what was approved: leave out attachments and unverified forms. |
+| `form1065_pdf.py` | 1038 | `PrintSetError` | Print set | n/a | n/a | class | Attachment {} is already part of the 1065 set. |
+| `form1065_pdf.py` | 1081 | `PrintSetError` | Print set | n/a | n/a | class | A filing copy must hold the whole return; not printed: {} |
 | `form1120_credits.py` | 51 | `CorporateCreditError` | Form 1120 Schedule J | n/a | n/a | class | Enter a reviewed amount for {}. |
 | `form1120_credits.py` | 54 | `CorporateCreditError` | Form 1120 Schedule J | n/a | n/a | class | {} cannot be negative. |
 | `form1120_credits.py` | 82 | `CorporateCreditError` | Form 1120 Schedule J | n/a | n/a | class | controlled_group_member must be true or false. |
@@ -346,8 +346,8 @@ show that line.
 | `form1120_gbc.py` | 69 | `GeneralBusinessCreditError` | Form 3800 | n/a | n/a | class | Each carryforward needs only origin_year and amount. |
 | `form1120_gbc.py` | 72 | `GeneralBusinessCreditError` | Form 3800 | n/a | n/a | class | Carryforwards to 2025 come from 2005 through 2024; an older credit is past its 20 years (any section 196 deduction is a reviewed entry). |
 | `form1120_gbc.py` | 76 | `GeneralBusinessCreditError` | Form 3800 | n/a | n/a | class | Enter one carryforward amount for each origin year. |
-| `form1120_pdf.py` | 439 | `PrintSetError` | Print set | n/a | n/a | class | A 2025 filing copy holds only what was approved: leave out attachments. |
-| `form1120_pdf.py` | 449 | `PrintSetError` | Print set | n/a | n/a | class | Attachment {} is already part of the 1120 set. |
+| `form1120_pdf.py` | 444 | `PrintSetError` | Print set | n/a | n/a | class | A 2025 filing copy holds only what was approved: leave out attachments. |
+| `form1120_pdf.py` | 454 | `PrintSetError` | Print set | n/a | n/a | class | Attachment {} is already part of the 1120 set. |
 | `form1120_return.py` | 104 | `ReturnError` | Form 1120 | n/a | n/a | class | schedule_l needs beginning and ending balances. |
 | `form1120_return.py` | 134 | `ReturnError` | Form 1120 | n/a | n/a | class | form_2220 needs exactly: {} (and may give adjusted_seasonal, annualized). |
 | `form1120_return.py` | 149 | `ReturnError` | Form 1120 | n/a | n/a | class | form_2220 payments must be a list. |

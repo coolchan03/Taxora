@@ -59,10 +59,12 @@ _STATE_ZIP = re.compile(r"^[A-Z]{2} \d{5}(-\d{4})?$")
 
 def not_printed(q, result):
     """What the return calls for that the Form 1065 set does not print, in plain words."""
-    from .form1065_pdf import required_from_inputs
+    from .form1065_pdf import attached_values, required_from_inputs
 
     out = [str(entry) for entry in result.get("attachments") or []]
-    out += sorted(f"Form {key.upper()}" for key in required_from_inputs(q, result) if key != "1065sk1")
+    filled = {"1065sk1", *attached_values(result, q)}
+    out += sorted(f"Form {key.upper()}" for key in required_from_inputs(q, result) - filled)
+    out += _attached_gaps(q, result["forms"])
     if q.get("header", {}).get("J"):
         out.append("item J says Schedules C and M-3 are attached")
     page1 = q.get("page1", {})
@@ -70,6 +72,31 @@ def not_printed(q, result):
     for line, answer in (q.get("schedule_b", {}).get("answers") or {}).items():
         if answer is True or (line == "13a" and str(answer or "0") != "0"):
             out.append(f"Schedule B question {line} can call for a form or statement")
+    return out
+
+
+def _attached_gaps(q, forms):
+    """What Form 8825 and Schedule D (Form 1065) call for that is not printed with them."""
+    out = []
+    rentals, gains = forms.get("form8825"), forms.get("schedule_d")
+    if rentals:
+        if any(float(p["lines"]["14"]) for p in rentals["properties"]) \
+                and q.get("depreciation") != {"form4562_required": False}:
+            out.append("a rental Form 4562: rental depreciation is allowed only when depreciation says that "
+                       "Form 4562 is not required")
+        if float(rentals["summary"]["21"]):
+            out.append("the Form 4797 behind Form 8825 line 21")
+        if rentals["activity_statement"]:
+            out.append("the statement of each rental activity that goes with every Schedule K-1")
+        if any("section 280A" in note for note in rentals["review"]):
+            out.append("the section 280A limit for a rental property with personal use")
+    if gains:
+        if gains["form_8949_attached"]:
+            out.append("Form 8949 behind Schedule D (Form 1065)")
+        out += [f"the form behind Schedule D (Form 1065) line {line}" for line in ("4", "5", "6", "11", "12", "13")
+                if float(gains["lines"][line])]
+        if not {"8", "9a"} >= set(gains["schedule_k"]):
+            out.append("the statement for a Schedule D net on Schedule K line 11")
     return out
 
 
@@ -102,13 +129,17 @@ def _plain(value):
 
 
 def _printed(q, result, header_print):
-    from .form1065_pdf import form_values, partner_statements, statements
+    from .form1065_pdf import attached_statements, attached_values, form_values, partner_statements, statements
 
     forms = result["forms"]
     items = list(statements(forms))
     for partner in sorted(forms["k1s"]):
         items.extend(partner_statements(forms, partner))
-    return {"values": form_values(result, q, header_print=header_print), "statements": items}
+    out = {"values": form_values(result, q, header_print=header_print), "statements": items}
+    attached = attached_values(result, q)
+    if attached:
+        out["attached"] = {"values": attached, "statements": attached_statements(q)}
+    return out
 
 
 def digest_1065(q, *, tax_year=2025, header_print=None, result=None):

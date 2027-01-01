@@ -295,7 +295,7 @@ def test_depreciation_and_section_179_fill_form_4562():
     assert form[(1, "w1")] == "Great Atomic Pyrotechnics & Design, Inc." and form[(1, "w3")] == "00-0000006"
     assert (form[(1, "w4")], Decimal(form[(1, "w6")]), Decimal(form[(1, "12")])) == ("press0", 1000, 1000)
     assert Decimal(form[(1, "w17")]) == 10000 and Decimal(form[(1, "w21")]) == 2000  # 5-year row
-    assert Decimal(form[(2, "22")]) == 3000
+    assert Decimal(form[(2, "22")]) == 2000  # i4562 line 22: an S corporation leaves out line 12
 
 
 @needs_templates

@@ -1,4 +1,4 @@
-"""Official 2025 Forms 4562 and 4797 filled from the reviewed entries a business return already holds.
+"""Official 2025 supporting forms (4562, 4797, 8825 and Schedule D) filled from the reviewed entries a business return already holds.
 
 `corporate_4562` and `corporate_4797` figure each box by its number on the official form (f1_20 is
 `{20: ...}`). The print set names boxes by the field map's keys, so this module only translates.
@@ -37,13 +37,19 @@ def _translate(form, pages):
     return out
 
 
-def form4562(source, extras, header, activity):
-    """Form 4562 values from the equipment list and the Part VI or Section C entries; {} without either."""
+def form4562(source, extras, header, activity, *, pass_through=False):
+    """Form 4562 values from the equipment list and the Part VI or Section C entries; {} without either.
+
+    pass_through is the partnership or S corporation return: i4562 (2025) line 22 leaves the section 179
+    deduction on line 12 out of the total, because it goes to the owners on Schedule K-1.
+    """
     out = {}
     if extras:
         out.update(form4562_pdf.form_values(part_vi=extras.get("part_vi"), section_c=extras.get("section_c")))
     if source is not None:
         fields, total, _ = corporate_4562.prepare(source)
+        if pass_through:
+            total -= fields.get(20, 0)
         out.update(_translate("4562", {1: fields, 2: {2: total}}))
     if out and header:
         out.update(_translate("4562", {1: {1: header["name"], 2: activity, 3: header["ein"]}}))
@@ -57,6 +63,42 @@ def form4797(source, header, *, pass_through=False):
     sales = corporate_4797.compute(source, pass_through=pass_through)
     first = {1: header["name"], 2: header["ein"]} if header else {}
     return _translate("4797", {1: {**first, **sales.first}, 2: sales.second})
+
+
+def schedule_d_1120(source, sales, header):
+    """Schedule D (Form 1120) values from the direct sales and the Form 4797 gain; {} without either."""
+    gain = corporate_4797.compute(sales).capital if sales is not None else 0
+    if source is None and not gain:
+        return {}
+    lines = corporate_schedule_d.compute(source, equipment_gain=gain)
+    out = {(1, "w1"): header["name"], (1, "w2"): header["ein"]} if header else {}
+    out[1, "cb2"] = "X"  # direct_only confirms that no qualified opportunity fund was disposed of
+    for box, key in (("w4", "1ad"), ("w5", "1ae"), ("w6", "1ah"), ("7", "7"), ("w21", "8ad"), ("w22", "8ae"),
+                     ("w23", "8ah"), ("11", "11"), ("14", "14"), ("15", "15"), ("16", "16"), ("17", "17"),
+                     ("18", "18")):
+        out[1, box] = f"{lines[key]:.2f}"
+    return out
+
+
+_GAIN_ROWS = ("1a", "1b", "2", "3", "8a", "8b", "9", "10")
+
+
+def schedule_d_1065(model, header):
+    """Schedule D (Form 1065) values from a `form1065_schedule_d.calculate` result."""
+    out = {(1, "w1"): header["name"], (1, "w2"): header["ein"]} if header else {}
+    out[1, "cb1" if model["qof_disposed"] else "cb2"] = "X"
+    lines = model["lines"]
+    for row, line in enumerate(_GAIN_ROWS):
+        if not any(float(value) for value in lines[line].values()):
+            continue
+        for column, key in enumerate("degh"):
+            if key == "g" and line in ("1a", "8a"):
+                continue  # shaded: these lines take no adjustments
+            out[1, f"w{3 + 4 * row + column}"] = lines[line][key]
+    for line in ("4", "5", "6", "7", "11", "12", "13", "14", "15"):
+        if line in ("7", "15") or float(lines[line]):
+            out[1, line] = lines[line]
+    return out
 
 
 def schedule_d_1120s(source, header):

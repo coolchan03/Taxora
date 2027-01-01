@@ -118,6 +118,9 @@ def unsupported(form, values, lines):
         if "attach Schedule D (Form 1120-S)" in caption:
             if "1120ssd" not in values:
                 out.append(f"{where} needs Schedule D (Form 1120-S)")
+        elif "attach Schedule D (Form 1120)" in caption:
+            if "1120sd" not in values:
+                out.append(f"{where} needs Schedule D (Form 1120)")
         elif named is None:
             out.append(f"{where} calls for an attachment this set does not print ({caption.strip()})")
         elif named.group(1).replace("-", "").lower() not in values:
@@ -196,7 +199,7 @@ def statement_problems(lines):
 # What the Form 1120 printer fills. Any other nonzero entry is refused for a filing copy.
 _1120_PARTS = {"header", "page1", "schedule_l", "schedule_m1", "schedule_m2", "schedule_k", "whole_dollars",
                "mailing", "statements", "sources", "form4562_amortization"}
-_1120_SOURCES = {"form_1125a", "form_1125e", "form_4562", "form_4797"}
+_1120_SOURCES = {"form_1125a", "form_1125e", "form_4562", "form_4797", "schedule_d"}
 _1120_PAGE1 = {"gross_receipts", "returns_allowances", "cost_of_goods_sold", "interest", "gross_rents",
                "gross_royalties", "other_income", "officer_compensation", "salaries", "repairs", "bad_debts",
                "rents", "taxes_licenses", "interest_expense", "advertising", "pension_plans", "employee_benefits",

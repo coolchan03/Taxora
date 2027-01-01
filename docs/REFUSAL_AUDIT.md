@@ -23,10 +23,10 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names a form only | 0 | 0 | 0 |
 | - names no location | 0 | 0 | 0 |
 | - message not readable (dynamic) | 0 | 0 | 0 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 8,929 | 9,182 | +253 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 8,929 | 9,183 | +254 |
 | Other custom `*Error` classes | 0 | 0 | 0 |
 | Plain messages with a fix hint | 0 | 0 | 0 |
-| All refusal sites | 8,929 | 9,182 | +253 |
+| All refusal sites | 8,929 | 9,183 | +254 |
 
 Modules scanned: **836**. Modules with at least one refusal: **771**. Modules with plain refusals and no structured diagnostic yet: **0**. Modules that import `diagnostics`: **664**.
 
@@ -40,7 +40,7 @@ Modules scanned: **836**. Modules with at least one refusal: **771**. Modules wi
 | `hoa_passive_8810.py` | 88 | 88 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form4136.py` | 87 | 87 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `niche_calcs_intl.py` | 76 | 76 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `form1065_return.py` | 70 | 70 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `form1065_return.py` | 71 | 71 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_nm_fiduciary.py` | 64 | 64 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `data_import.py` | 63 | 63 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `k2k3_remaining.py` | 63 | 63 | 0 | 0 | 0 | 0 | 0 | 0 |

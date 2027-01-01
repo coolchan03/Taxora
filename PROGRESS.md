@@ -1,5 +1,13 @@
 # Taxora progress
 
+## 2027-01-01: supporting forms in a mailed 2025 Form 1065, Schedule D for Form 1120
+
+- **Form 1065 copy to mail** now carries Forms 4562, 4797, 8825 and Schedule D, filled from the entries (`taxora/business_attachments.py`). Property sold is a new `form_4797` list; its totals tie to page 1 line 6 and Schedule K line 10. The approval digest covers the attached pages.
+- **Form 1120** prints Schedule D, with the Form 4797 gain on line 11, and can be mailed with it.
+- **Fixes:** Form 4562 line 22 on a Form 1120-S wrongly included section 179 (i4562, line 22). A Form 1065 with amortization could be approved for mailing without its Form 4562 Part VI; the form is now included.
+- **Still refused:** see the Form 1065 entry in KNOWN_ISSUES.md.
+- **Checks:** the 379 test files that touch these forms gave 4,102 passed, 63 skipped, 62 failed and 17 errors in a cloud container, counting three out-of-date generated reports that were refreshed and rerun. The failures and errors are the same ones the starting commit has there (missing PDFs, Tk, PyMuPDF). The full suite was not rerun. Filled Schedules D, Form 4562 and Form 4797 were rendered and looked at. Nothing is e-filed or reviewed by a tax professional.
+
 ## 2027-01-01: 2025 Form 1120-S copy to mail
 
 - **Form 1120-S has a filing copy** for simple returns (`taxora/form1120s_filing.py`, a new print-only `filing` part). Page 1 now prints lines 1a, 1b, 24a-24d, 28a, 28b and item G. Each Schedule K-1 has both addresses, the service center, items F2 and F3, a Final K-1 mark for a shareholder who left, and box 17 code V.

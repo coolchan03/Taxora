@@ -455,7 +455,7 @@ def form_values(result, q, year=2025):
         values["1125e"] = form1125e_pdf.form_values(sources["form_1125e"], header=_header(q))
     if year == 2025:
         f4562 = business_attachments.form4562(raw_sources.get("form_4562"), result.get("form4562_amortization"),
-                                              _header(q), "Form 1120-S trade or business")
+                                              _header(q), "Form 1120-S trade or business", pass_through=True)
         if f4562:
             values["4562"] = f4562
         f4797 = business_attachments.form4797(raw_sources.get("form_4797"), _header(q), pass_through=True)

@@ -66,3 +66,24 @@ def test_form_8825_refuses_more_than_eight_properties():
 
     with pytest.raises(DiagnosticError, match="eight"):
         ba.form8825(rental_model(9), HEADER)
+
+
+def test_schedule_d_of_form_1120_takes_the_equipment_gain():
+    given = sources()
+    form = ba.schedule_d_1120(given["schedule_d"], given["form_4797"], HEADER)
+    got = {line: Decimal(form[(1, line)]) for line in ("7", "11", "15", "17", "18")}
+    assert got == {"7": -3000, "11": 10000, "15": 10000, "17": 7000, "18": 7000}
+    assert (Decimal(form[(1, "w4")]), Decimal(form[(1, "w5")])) == (5000, 8000) and form[(1, "cb2")] == "X"
+
+
+def test_schedule_d_of_form_1065_fills_each_column():
+    import test_form1065_schedule_d as d
+
+    model = d.run(d.q())
+    form = ba.schedule_d_1065(model, HEADER)
+    assert form[(1, "w1")] == HEADER["name"]
+    for line, first in (("1a", 3), ("1b", 7), ("2", 11), ("3", 15), ("8a", 19), ("8b", 23), ("9", 27), ("10", 31)):
+        for offset, column in enumerate("degh"):
+            amount = Decimal(model["lines"][line][column])
+            assert Decimal(form.get((1, f"w{first + offset}"), "0")) == amount
+    assert form[(1, "7")] == model["lines"]["7"] and form[(1, "15")] == model["lines"]["15"]
