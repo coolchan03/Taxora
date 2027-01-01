@@ -151,6 +151,12 @@ class ItemsGrid(unittest.TestCase):
         self.assertNotIn("MI MI-1040", r.state_wages.get("entries", {}))
         self.assertIn("Nothing from this grid", self.notes(r, "error"))
 
+    def test_grid_text_names_each_share(self):
+        grid, row = eg.GRIDS["items"], {"states": [{"state": "NY", "split": "Percent", "value": "40"},
+                                                    {"state": "PA", "locality": "Philadelphia", "split": "Whole amount"}]}
+        self.assertEqual(eg.cell(grid.part("states"), row), "NY 40%; PA Philadelphia all")
+        self.assertEqual(eg.totals("items", [self.ROW]), {"amount": ""})
+
     def test_two_statuses_for_one_state_are_refused(self):
         other = dict(self.ROW, document="B", states=[dict(self.ROW["states"][0], status="Full-year resident")])
         self.assertIn("two different filer statuses", self.notes(eg.compute({"items": [self.ROW, other]}), "error"))

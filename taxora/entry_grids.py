@@ -634,7 +634,11 @@ def summary(part, row):
     texts = []
     for item in row.get(part.id, ()):
         values = [item.get(f.id, "") for f in part.fields]
-        if part.id == "states":
+        if part.id == "states" and item.get("split"):
+            place = f"{item.get('state', '')} {item.get('locality', '')}".strip()
+            unit = {"Percent": "%", "Resident days": " days"}.get(item["split"], "")
+            values = [place, "all" if item["split"] == "Whole amount" else f"{item.get('value', '').rstrip('% ')}{unit}"]
+        elif part.id == "states":
             tax = "+".join(item[k] for k in ("tax", "local_tax") if item.get(k))
             values = [item.get("state") or item.get("locality", ""), tax]
         texts.append(" ".join(v for v in values if v))
@@ -689,6 +693,9 @@ def totals(key, rows):
     out = {}
     for part in GRIDS[key].columns:
         if isinstance(part, Repeat) or part.kind not in ("money", "computed"):
+            continue
+        if key == "items":                      # income, credits and withholding don't add to one meaningful total
+            out[part.id] = ""
             continue
         total, seen = Decimal(0), False
         try:
