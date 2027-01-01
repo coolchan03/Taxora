@@ -1,3 +1,12 @@
+# Taxora v1.0.19
+
+- **Tax year 2026 Form 1040 copies** now cover filers 65 or older (standard deduction addition and the senior deduction on Schedule 1-A), educator expenses and student loan interest.
+
+**Before you use it**
+- The 2026 Form 1040 instructions were not posted on 2027-01-01. Check 2026 copies against them before mailing.
+- No tax professional has reviewed any rule or printout. Check every page before you approve, sign or mail it.
+- The Android APK is debug-signed. It may not install over an earlier copy, and uninstalling deletes the clients stored on the phone: export them first.
+
 # Taxora v1.0.18
 
 - **Tax year 2026 Form 1040 filing copies** on the official 2026 forms: single, joint and head of household; wages, interest, dividends, pensions, IRA, Social Security, unemployment and stock sales; standard deduction; up to four dependents.
