@@ -1,3 +1,11 @@
+# Taxora v1.0.17
+
+- **1040 filing copies** now cover one profitable self-employment business (Schedules C and SE, Form 8995), educator expenses and student loan interest.
+
+**Before you use it**
+- No tax professional has reviewed any rule or printout. Check every page before you approve, sign or mail it.
+- The Android APK is debug-signed. It may not install over an earlier copy, and uninstalling deletes the clients stored on the phone: export them first.
+
 # Taxora v1.0.16
 
 - **Fixed:** the 1040 engine charged itemized 2025 returns a wildly overstated alternative minimum tax. If you prepared one with 1.0.15 or earlier, prepare it again.

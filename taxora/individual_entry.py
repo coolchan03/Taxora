@@ -78,6 +78,10 @@ SECTIONS = (
         + [(f"business.expenses.{line}", label, "text") for line, label in _BUSINESS_EXPENSES]
         + [("business.materially_participated", "I materially participated", "bool"),
            ("business.no_1099_payments", "I made no payments that require Form 1099", "bool")])]
+    + [("Adjustments to income",
+        [("adjustments.educator_expenses", "Your classroom expenses (K-12 educators)", "text"),
+         ("adjustments.spouse_educator_expenses", "Spouse classroom expenses", "text"),
+         ("adjustments.student_loan_interest", "Student loan interest paid (1098-E)", "text")])]
     + [("Itemized deductions (Schedule A)",
         [("itemize", "Itemize instead of taking the standard deduction", "bool")]
         + [(f"itemized.{name}", label, "text") for name, label in (
@@ -140,6 +144,9 @@ def build(values):
         q["business"] = dict(business, who=business.get("who") or "taxpayer", expenses=expenses,
                              materially_participated=on("business.materially_participated"),
                              made_1099_payments=not on("business.no_1099_payments"))
+    adjustments = part("adjustments.")
+    if adjustments:
+        q["adjustments"] = adjustments
     if on("itemize"):
         q["itemized"] = part("itemized.")
     if on("claim_eic"):

@@ -67,6 +67,11 @@ Add `"business": {"who", "description", "code", "name", "ein", "gross_receipts",
 amounts. Prints Schedules C, SE, 1 and 2 and Form 8995. One profitable cash-method business only. Refused: losses,
 inventory, car or home-office expenses, depreciation, and wages plus profit over $176,100.
 
+## Educator expenses and student loan interest
+
+`"adjustments": {"educator_expenses", "spouse_educator_expenses", "student_loan_interest"}`. The $300 and $2,500
+limits and the student loan phase-out are applied for you.
+
 ## Filling in a 1040 on screen
 
 You don't have to write the JSON file. On the desktop choose **Filing copies > Fill in a 1040 instead...**; on the

@@ -3,7 +3,8 @@
 Built: single, married filing jointly or head of household, with up to four dependents (child tax
 credit, other dependent credit and Schedule 8812); W-2 wages, interest and dividends (with Schedule B),
 pensions, IRA distributions, Social Security benefits and unemployment (Schedule 1); the earned income credit
-(with Schedule EIC); itemized deductions (Schedule A); sales
+(with Schedule EIC); itemized deductions (Schedule A); educator expenses and student loan
+interest; sales
 reported on 1099-B with basis and no adjustments, and capital gain distributions (Schedule D);
 one profitable cash-method business (Schedules C and SE, Form 8995); standard deduction with the age 65 and blind
 additions and the Schedule 1-A senior deduction; Tax Table and qualified dividend worksheet, withholding and
@@ -52,6 +53,7 @@ DEPENDENT = ("first", "last", "ssn", "relationship", "birth_date", "lived_with_y
 YES_NO = DEPENDENT[5:]
 EIC_ASKED = ("taxpayer_birth_date", "spouse_birth_date", "could_be_qualifying_child_of_another",
              "no_prior_disallowance")
+ADJUSTMENTS = ("educator_expenses", "spouse_educator_expenses", "student_loan_interest")
 ITEMIZED = ("medical", "state_income_taxes", "real_estate_taxes", "personal_property_taxes", "mortgage_interest",
             "mortgage_average_balance", "cash_gifts")
 EIC_RELATION = {"Stepsibling": "stepbrother", "Half sibling": "half brother", "Grandchild": "descendant",
@@ -70,7 +72,7 @@ PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments",
          "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers",
          "earned_income_credit", "itemized",
-         "business"}
+         "business", "adjustments"}
 OPTIONAL = PARTS - {"filing_status", "taxpayer", "address", "digital_assets", "confirm", "income", "payments"}
 # Added to the standard deduction for each box checked on line 12d (Standard Deduction Chart).
 AGE_OR_BLIND = {"single": 2000, "hoh": 2000, "mfj": 1600}
@@ -169,6 +171,21 @@ def _checked(q):
     half = Decimal(se["lines"]["13"]) if se else Decimal(0)
     income["business"] = Decimal(c["line31"]) - half if c else Decimal(0)
     income["schedule_c"], income["schedule_se"] = c, se
+    given = q.get("adjustments", {})
+    if type(given) is not dict or set(given) - set(ADJUSTMENTS):
+        raise _no("adjustments takes only: " + ", ".join(ADJUSTMENTS) + ".")
+    adjust = {name: _money(given.get(name, "0"), name) for name in ADJUSTMENTS}
+    if adjust["spouse_educator_expenses"] and q["filing_status"] != "mfj":
+        raise _no("spouse_educator_expenses needs a joint return.")
+    income["educator"] = -(min(adjust["educator_expenses"], Decimal(300))
+                           + min(adjust["spouse_educator_expenses"], Decimal(300)))
+    income["student_loan_paid"], income["student_loan"] = adjust["student_loan_interest"], Decimal(0)
+    # Student loan interest worksheet: income before this deduction, phased out over $15,000 ($30,000 joint).
+    joint = q["filing_status"] == "mfj"
+    over = _agi(q["filing_status"], income) - (170000 if joint else 85000)
+    allowed = min(income["student_loan_paid"], Decimal(2500))
+    share = min(max(over, Decimal(0)) / (30000 if joint else 15000), Decimal(1))
+    income["student_loan"] = allowed - (allowed * share).quantize(Decimal("0.01"))
     if "medicare_wages" not in q["income"] and income["wages"]:
         raise _no("medicare_wages (W-2 box 5) is missing.")
     if income["medicare_wages"] > AGI_LIMIT:
@@ -227,7 +244,7 @@ def _payers(q, name, total):
     return rows
 
 
-TAXABLE = ("wages", "interest", "dividends", "pensions_taxable", "ira_taxable", "unemployment", "capital", "business")
+TAXABLE = ("wages", "interest", "dividends", "pensions_taxable", "ira_taxable", "unemployment", "capital", "business", "educator")
 
 
 def _social_security(status, income):
@@ -236,7 +253,7 @@ def _social_security(status, income):
 
 
 def _agi(status, income):
-    return (sum(income[k] for k in TAXABLE)
+    return (sum(income[k] for k in TAXABLE) - income["student_loan"]
             + _social_security(status, income))
 
 
@@ -270,6 +287,15 @@ def _itemized(q, agi, standard):
         raise _no(f"Itemized deductions of {a['17']:,.2f} are not more than the standard deduction of "
                   f"{standard:,}; remove itemized.")
     return a
+
+
+def _schedule1(income):
+    """The entered Schedule 1 amounts, or None."""
+    part1 = {"7": f"{income['unemployment']:.2f}"} if income["unemployment"] else {}
+    part2 = {line: f"{value:.2f}" for line, value in (("11", -income["educator"]), ("21", income["student_loan"]))
+             if value}
+    out = {**({"part1": part1} if part1 else {}), **({"part2": part2} if part2 else {})}
+    return out or None
 
 
 def _capital(q, income):
@@ -424,8 +450,7 @@ def _compute(q):
                                 capital={"schedule_d": capital} if capital else None,
                                 schedule_c=income["schedule_c"], schedule_se=income["schedule_se"],
                                 qbi={"trades": [{"qbi": f"{income['business']:.2f}"}]} if income["schedule_c"] else None,
-                                schedule1={"part1": {"7": f"{income['unemployment']:.2f}"}}
-                                if income["unemployment"] else None)
+                                schedule1=_schedule1(income))
     lines = dict(result["form1040"])
     se_tax = Decimal(income["schedule_se"]["lines"]["12"]) if income["schedule_se"] else Decimal(0)
     if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")) != se_tax:
@@ -442,6 +467,8 @@ def _compute(q):
         schedule1.update({(1, "7"): f"{income['unemployment']:.2f}", (1, "10"): lines["8"]})
     if income["schedule_c"]:
         schedule1.update({(1, "3"): income["schedule_c"]["line31"], (1, "10"): lines["8"]})
+    for line, value in (_schedule1(income) or {}).get("part2", {}).items():
+        schedule1.update({(2, line): value, (2, "26"): lines["10"]})
     if se_tax:
         schedule1.update({(2, "15"): lines["10"], (2, "26"): lines["10"]})
     extra = {"schedule1": schedule1 or None, "se_tax": se_tax,
