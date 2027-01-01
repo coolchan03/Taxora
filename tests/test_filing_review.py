@@ -59,7 +59,7 @@ def test_an_approval_cannot_be_dated_in_the_future(module, case):
 
 
 @pytest.mark.parametrize("path,value,why", [
-    ("filing_status", "hoh", "filing_status"),
+    ("filing_status", "qss", "filing_status"),
     ("taxpayer.occupation", None, "occupation"),
     ("address.apt", "W" * 30, "too long|fit"),
     ("income.medicare_wages", "200001", "8959"),

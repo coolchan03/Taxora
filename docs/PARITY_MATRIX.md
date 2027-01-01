@@ -30,11 +30,11 @@ Platforms:
 | 2018-2023 Form 1040 core calculation | Yes | Yes | Yes | No |
 | State workpapers (switched off, unreviewed) | Yes | Yes | Yes | No |
 | Desktop command-line workpaper routes (JSON) | Yes | Yes (28 routes) | Yes | No |
-| Reading scans and photos (OCR), local AI assistant, MCP tools | Yes | No | No | No |
+| Document reading (OCR) of scans and photos, local AI assistant, MCP tools | Yes | No | No | No |
 | HOA (1120-H) workpaper viewer | Yes | No | No | No |
-| Approvals and approved-value posting (text PDFs on web and Android) | Yes | See docs/FEATURES.md |  |  |
+| Approvals screen and approved-value posting | Yes | Yes (reads text PDFs only) | Yes (same) | No |
 | Audit log viewer, preparer name, revision restore | Yes (Audit screen: history, saved revisions, restore as a new revision) | Yes (History list, preparer name, saved revisions and restore) | Yes (History list, preparer name, saved revisions and restore) | No |
-| Backup with a 32-byte key file; restore it | Yes | No (export the client file instead) | No | No |
+| Backup with a 32-byte key file; restore it | Yes | Restore only (save the encrypted client file to back up) | Restore only | No |
 | Prior-year client rollover and proforma carryovers | Yes (keep a validated prior-year opening record; not posted; no automatic proforma amounts) | Yes (same, under More > Prior-year opening) | Yes (same) | No |
 | Approve and print filing copies | Yes (Filing copies button) | Yes (More > Filing copies, and on state forms) | Yes (same) | No |
 | E-filing and acknowledgments | No (filing states recorded only; `submit_efile` refuses) | No | No | No |
