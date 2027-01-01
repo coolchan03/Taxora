@@ -2495,6 +2495,119 @@ def test_household_entries_it_cannot_figure_are_refused(make, why):
         f.figure(make())
 
 
+K1_FACTS = {name: True for name in (
+    "only_the_boxes_asked_about_have_amounts", "interest_and_dividends_are_entered_on_their_own_screens",
+    "no_self_employment_earnings_or_guaranteed_payments", "no_publicly_traded_foreign_or_securities_trading_entity",
+    "no_losses_carried_over_and_no_unreimbursed_expenses", "no_loans_to_the_corporation_and_one_block_of_stock_kept_all_year")}
+
+
+def k1(kind="partnership", **change):
+    return {"kind": kind, "owner": "taxpayer", "name": "Sample Partners LP", "ein": "12-3456789", "business_income": "0", "rental_income": "0",
+            "other_rental_income": "0", "takes_part": False, "qualified_business_income": "0", "amt_adjustment": "0", **change}
+
+
+def s_corporation(**change):
+    return k1("s_corporation", **{"name": "Sample Design Inc", "business_income": "20000", "takes_part": True, "qualified_business_income": "20000",
+              "distributions": "5000", "beginning_basis": "10000", "contributions": "0", "interest": "0", "dividends": "0",
+              "nondeductible_expenses": "300", "stock_acquired": "original", **change})
+
+
+def k1_owner(*schedules, q=None):
+    q = q or single()
+    q["k1_income"] = {"schedules": list(schedules), "facts": dict(K1_FACTS)}
+    return q
+
+
+def shareholder():
+    """Single, 60,000 of wages and 20,000 from an S corporation they work in.
+
+    80,000 - 15,750 = 64,250, less 20% of 20,000 is 60,250: 5,578.50 + 22% x (60,275 - 48,475) = 8,174.50 -> 8,175.
+    """
+    return k1_owner(s_corporation())
+
+
+def k1_investor():
+    """3,000 and 1,000 from a partnership and 500 from a trust, all passive; 2,000 of it is qualified business income."""
+    return k1_owner(k1(business_income="3000", rental_income="1000", qualified_business_income="2000"),
+                    k1("trust", name="Sample Family Trust", ein="98-7654321", rental_income="500"))
+
+
+def shareholding_landlord():
+    return k1_owner(s_corporation(), q=landlord())
+
+
+def shareholding_designer():
+    """A sole proprietor's business and an S corporation's share Form 8995."""
+    return k1_owner(s_corporation(), q=designer())
+
+
+def test_s_corporation_income_matches_the_hand_figures():
+    lines, sheets = f.compute(shareholder()), f.figure(shareholder())
+    assert [Decimal(lines[n]) for n in ("8", "11a", "13a", "15", "16", "23")] == [20000, 80000, 4000, 60250, 8175, 0]
+    page = sheets["1040se"]
+    assert [page[2, k] for k in ("w3", "w4", "w5")] == ["Sample Design Inc", "S", "12-3456789"]
+    assert {k for k in page if k[1].startswith("cb")} == {(2, "cb2"), (2, "cb4")}
+    assert _amounts(page, *((2, n) for n in ("w19", "w36", "w39", "30", "32", "41"))) == [20000, 0, 20000, 20000, 20000, 20000]
+    assert (2, "w16") not in page and (2, "35") not in page and (1, "26") not in page
+    assert _amounts(sheets["1040s1"], (1, "5"), (1, "10")) == [20000, 20000]
+    basis = sheets["7203"][0]
+    assert _amounts(basis, *((1, n) for n in ("1", "3a", "4", "5", "6", "7", "8a", "9", "10", "14", "15"))) == \
+        [10000, 20000, 20000, 30000, 5000, 25000, 300, 300, 24700, 0, 24700]
+    assert (1, "cb1") in basis and (1, "3b") not in basis
+    assert [sheets["8995"][1, k] for k in ("w3", "w4")] == ["Sample Design Inc", "12-3456789"]
+    assert _amounts(sheets["8995"], (1, "w5"), (1, "2"), (1, "4"), (1, "5"), (1, "15")) == [20000, 20000, 20000, 4000, 4000]
+
+
+def test_passive_partnership_and_trust_income():
+    lines, sheets = f.compute(k1_investor()), f.figure(k1_investor())
+    page = sheets["1040se"]
+    assert _amounts(page, *((2, n) for n in ("w16", "w36", "w39", "30", "32", "w50", "w58", "35", "37", "41"))) == \
+        [4000, 4000, 0, 4000, 4000, 500, 500, 500, 500, 4500]
+    assert page[2, "w4"] == "P" and page[2, "w45"] == "Sample Family Trust" and "7203" not in sheets
+    assert Decimal(lines["8"]) == 4500 and Decimal(lines["13a"]) == 400
+
+
+def test_schedule_e_adds_rentals_and_schedule_k1_income():
+    lines, page = f.compute(shareholding_landlord()), f.figure(shareholding_landlord())["1040se"]
+    assert _amounts(page, (1, "26"), (2, "32"), (2, "41")) == [4000, 20000, 24000] and Decimal(lines["8"]) == 24000
+
+
+def test_form_8995_lists_each_business():
+    sheet = f.figure(shareholding_designer())["8995"]
+    assert sheet[1, "w6"] == "Sample Design Inc"
+    assert _amounts(sheet, (1, "w5"), (1, "w8"), (1, "2")) == [Decimal("46467.61"), 20000, Decimal("66467.61")]
+
+
+def test_only_passive_schedule_k1_income_is_investment_income():
+    """Form 8960 line 4a holds all of Schedule E, and line 4b takes the active part back out."""
+    q = high_earner()
+    q = k1_owner(s_corporation(qualified_business_income="0"), k1(name="Other LP", ein="98-7654321", rental_income="1000"), q=q)
+    sheet = f.figure(q)["8960"]
+    assert _amounts(sheet, (1, "4a"), (1, "4b"), (1, "4c")) == [21000, -20000, 1000]
+
+
+@pytest.mark.parametrize("make,why", [
+    (lambda: k1_owner(), "at least one"),
+    (lambda: k1_owner(k1()), "no income"),
+    (lambda: k1_owner(k1("llc", business_income="5")), "kind"),
+    (lambda: k1_owner(k1(business_income="-5")), "business_income"),
+    (lambda: k1_owner(k1(business_income="5", qualified_business_income="6")), "qualified_business_income"),
+    (lambda: k1_owner(k1("trust", business_income="5", takes_part=True)), "trust"),
+    (lambda: k1_owner(k1("trust", rental_income="5", amt_adjustment="1")), "line 2j"),
+    (lambda: k1_owner(k1("s_corporation", business_income="5")), "distributions"),
+    (lambda: k1_owner(k1("s_corporation", business_income="5", distributions="5")), "Form 7203"),
+    (lambda: k1_owner(s_corporation(distributions="30001")), "capital gain"),
+    (lambda: k1_owner(s_corporation(interest="50")), "interest"),
+    (lambda: k1_owner(*[k1(business_income="5")] * 5), "room for four"),
+    (lambda: k1_owner(k1(business_income="5"), q=landlord()), "Form 8582"),
+    (lambda: k1_owner(s_corporation(business_income="200000", qualified_business_income="200000")), "8995-A|high_income"),
+    (lambda: {**shareholder(), "k1_income": {"schedules": [k1()], "facts": {}}}, "only_the_boxes"),
+])
+def test_schedule_k1_income_it_cannot_figure_is_refused(make, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(make())
+
+
 ACCOUNT_FACTS = {name: True for name in ("no_foreign_trust_distribution_or_transfer", "under_the_form_8938_limits", "all_foreign_income_is_entered")}
 
 

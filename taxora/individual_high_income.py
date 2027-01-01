@@ -19,7 +19,7 @@ FACTS = ("no_railroad_pay_form_4137_or_form_8919", "no_annuity_outside_a_retirem
 ENTRY = {"medicare_tax_withheld", "state_tax_on_investment_income", "facts"}
 
 
-def figure(q, income, trade, gains, rent, itemized, agi):
+def figure(q, income, trade, gains, rent, itemized, agi, k1=None):
     """{"8959": lines or None, "8960": lines or None}, or None for a return that needs neither form."""
     earnings = max(Decimal(trade["se"]["lines"]["6"]), Decimal(0)) if trade and not trade["se"]["stop"] else Decimal(0)
     medicare = income["medicare_wages"] + earnings > min(ONE_EMPLOYER, Decimal(MEDICARE[q["filing_status"]]) / 100)
@@ -47,7 +47,8 @@ def figure(q, income, trade, gains, rent, itemized, agi):
     extra = form8959(q["filing_status"], medicare_wages=f"{income['medicare_wages']:.2f}", se_income=f"{earnings:.2f}",
                      medicare_withheld=f"{withheld:.2f}")
     profit, net_rent = trade["profit"] if trade else Decimal(0), rent["net"] if rent else Decimal(0)
-    entries = {"1": income["interest"], "2": income["dividends"], "4a": profit + net_rent, "4b": -profit,
+    share, active = (k1["net"], k1["active"]) if k1 else (Decimal(0), Decimal(0))  # the active part isn't investment income
+    entries = {"1": income["interest"], "2": income["dividends"], "4a": profit + net_rent + share, "4b": -profit - active,
                "5a": gains["line7"] if gains else Decimal(0), "9b": state, "agi": agi}
     net = form8960(q["filing_status"], **{line: f"{value:.2f}" for line, value in entries.items()}) if investment else None
     return {"8959": extra["lines"] if extra["required"] else None, "8960": net["lines"] if net else None}

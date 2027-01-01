@@ -209,6 +209,15 @@ _STATE_FACTS = (
     ("paid_to_one_state_only", "Unemployment contributions went to only one state"),
     ("paid_by_april_15_2026", "All the 2025 state contributions were paid by April 15, 2026"),
     ("all_federal_unemployment_wages_were_taxed_by_the_state", "The state also taxed all the wages subject to federal unemployment tax"))
+_K1_FACTS = (
+    ("only_the_boxes_asked_about_have_amounts",
+     "No Schedule K-1 has a loss, capital gain, section 179 deduction, credit or other item this form doesn't ask about"),
+    ("interest_and_dividends_are_entered_on_their_own_screens", "Any interest and dividends on them are also in the interest and dividend amounts above"),
+    ("no_self_employment_earnings_or_guaranteed_payments", "None shows guaranteed payments or self-employment earnings"),
+    ("no_publicly_traded_foreign_or_securities_trading_entity", "None is a publicly traded partnership, a foreign partnership or a business that trades securities"),
+    ("no_losses_carried_over_and_no_unreimbursed_expenses", "No losses are carried over from earlier years, and no expenses the owner paid are deducted"),
+    ("no_loans_to_the_corporation_and_one_block_of_stock_kept_all_year",
+     "For an S corporation, the owner made no loans to it and kept the same shares all year"))
 _SSN_FACT = ("ssn_valid_for_work", "Each filer who received this pay has an SSN valid for work")
 _TIP_FACTS = (_SSN_FACT,
     ("listed_occupation_and_voluntary_cash_or_charged_tips", "The job is on the IRS list of tipped occupations, and customers gave the tips freely"),
@@ -554,6 +563,30 @@ def screens():
                 _money("building_basis", "Basis of a building first rented in 2025",
                        "Without the land. For a former home, its cost or its value when first rented, whichever is less."),
                 _money("prior_unallowed_loss", "Loss carried over from 2024", "The unallowed loss for this property on the 2024 Form 8582.")])]),
+        _screen("Partnerships, S corporations and trusts (Schedule K-1)", [
+            *(_fact("k1_income.facts." + name, label) for name, label in _K1_FACTS)],
+            gate=_ask("gate.k1", "Is there income on a Schedule K-1 from a partnership, S corporation, estate or trust?"),
+            tables=[_table("k1_income.schedules", "Schedule K-1", "Add a Schedule K-1", 6, [
+                _f("kind", "Kind", "choice", choices=(("partnership", "Partnership (Form 1065)"), ("s_corporation", "S corporation (Form 1120-S)"),
+                                                      ("trust", "Estate or trust (Form 1041)"))),
+                _f("owner", "Whose it is", "choice", choices=(("taxpayer", "Taxpayer"), ("spouse", "Spouse"))),
+                _f("name", "Name of the partnership, corporation, estate or trust"),
+                _f("ein", "Its employer ID number (EIN)", help="Such as 12-3456789."),
+                _money("business_income", "Ordinary business income", "Box 1, or box 6 from an estate or trust. Enter 0 for none.", optional=False),
+                _money("rental_income", "Net rental real estate income", "Box 2, or box 7 from an estate or trust. Enter 0 for none.", optional=False),
+                _money("other_rental_income", "Other net rental income", "Box 3, or box 8 from an estate or trust. Enter 0 for none.", optional=False),
+                _ask("takes_part", "Did the owner take an active part in the business (material participation)?", "Answer No for an estate or trust."),
+                _money("qualified_business_income", "Qualified business income", "From the Section 199A statement. Enter 0 for none.", optional=False),
+                _money("amt_adjustment", "Depreciation adjustment for the alternative minimum tax",
+                       "Code A in box 17 (partnership) or box 15 (S corporation). Enter 0 for none.", optional=False),
+                _money("distributions", "S corporation: distributions", "Box 16, code D. Needed for every S corporation. Enter 0 for none."),
+                _money("beginning_basis", "S corporation: stock basis on January 1, 2025", "This and the questions below are needed only with a distribution."),
+                _money("contributions", "S corporation: money or property put in during 2025", "Enter 0 for none."),
+                _money("interest", "S corporation: interest income", "Box 4. Enter 0 for none."),
+                _money("dividends", "S corporation: ordinary dividends", "Box 5a. Enter 0 for none."),
+                _money("nondeductible_expenses", "S corporation: nondeductible expenses", "Box 16, code C. Enter 0 for none."),
+                _f("stock_acquired", "S corporation: how the stock was acquired", "choice", optional=True,
+                   choices=(("original", "Original shareholder"), ("purchased", "Purchased"), ("inherited", "Inherited"), ("gift", "Gift")))])]),
         _screen("Student loan, teacher and savings deductions", [
             _money(j + "student_loan_interest", "Student loan interest paid", "Form 1098-E box 1. Taxora applies the limits."),
             _money(j + "educator_taxpayer", "Taxpayer's classroom costs as a teacher", "Up to $300 is deducted."),
@@ -752,7 +785,7 @@ GATES = {"gate.schedule_b": ("interest_payers", "dividend_payers", "foreign_trus
          "gate.deposit": ("direct_deposit",),
          "gate.depreciation": ("depreciation",),
          "gate.adjustments": ("adjustments",), "gate.ira": ("ira_deduction",), "gate.ira_basis": ("ira_basis",),
-         "gate.rentals": ("rentals",), "gate.child_care": ("child_care",), "gate.education": ("education",),
+         "gate.rentals": ("rentals",), "gate.k1": ("k1_income",), "gate.child_care": ("child_care",), "gate.education": ("education",),
          "gate.tips": ("tips",), "gate.overtime": ("overtime",), "gate.car_loans": ("car_loans",),
          "gate.savers": ("savers_credit",), "gate.hsa": ("hsa",), "gate.home_energy": ("home_energy",), "gate.foreign_tax": ("foreign_tax",), "gate.high": ("high_income",), "gate.business_deduction": ("business_deduction",),
          "gate.other_income": ("other_income",)}

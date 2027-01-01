@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-01: Schedule K-1 income on a mailed 2025 Form 1040
+
+- **Partnership, S corporation, estate and trust income** without losses prints on Schedule E page 2 (`taxora/individual_k1.py`). It counts for the business deduction (Form 8995, up to five businesses), the net investment income tax and the earned income credit's investment limit.
+- **An S corporation distribution** prints Form 7203 and checks line 28 column (e). One over the stock basis is refused.
+- **Checks:** samples match hand figures, and the printed Schedule E page 2, Form 8995, Form 7203 and phone-size screen were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
 ## 2027-01-01: Household employees and taxable HSA money on a mailed 2025 Form 1040
 
 - **Schedule H** prints Part I and Section A of Part II for one state; the tax goes on Schedule 2 line 9 (`taxora/individual_household.py`).
