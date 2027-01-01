@@ -3,7 +3,7 @@
 `form8880_savers_credit` and `form8889` figure the lines; this module checks the entries and fills the forms. Sources:
 f8880--2025.pdf with its instructions, f8889--2025.pdf and i8889--2025.pdf, all pinned.
 
-Refused rather than guessed: HSA coverage that changed or stopped during 2025, two HSAs on one return, HSA money spent on
+Refused rather than guessed: two HSAs on one return, HSA money spent on
 anything but medical costs, contributions over the limit, and a saver's credit that comes to nothing.
 """
 from decimal import Decimal
@@ -14,11 +14,11 @@ from .individual_schedules import _no, _whole_amount, header
 
 SAVER_FACTS = ("no_contributor_was_a_student_or_born_after_january_1_2008", "rollovers_and_employer_contributions_left_out",
                "all_distributions_since_2023_entered", "distributions_on_a_joint_return_came_in_years_filed_jointly")
-HSA_FACTS = ("same_high_deductible_coverage_every_month_of_2025", "no_other_disqualifying_coverage_or_medicare",
+HSA_FACTS = ("high_deductible_health_plan", "no_other_disqualifying_coverage_or_medicare",
              "contributions_made_by_april_15_2026", "only_one_filer_has_an_hsa", "no_archer_msa_or_ira_funding_distribution",
              "no_rollover_or_excess_withdrawn", "no_testing_period_failed_in_2025")
 HSA_AMOUNTS = ("contributions", "employer", "distributions", "medical_expenses")
-HSA = {"owner", "coverage", "age_55_by_end_of_2025", "facts", *HSA_AMOUNTS}
+HSA = {"owner", "same_coverage_all_year", "age_55_by_end_of_2025", "facts", *HSA_AMOUNTS}
 IRA_LIMIT = Decimal("8000")  # with the extra $1,000 at 50
 
 
@@ -28,18 +28,43 @@ def _facts(given, facts, what):
         raise _no(f"{what} needs these facts true: " + ", ".join(wrong or facts) + ".", "Otherwise prepare the form by hand.")
 
 
+def _months(given):
+    """Coverage on the first day of each month as `form8889` takes it. Only the counts and December matter to its limit."""
+    if given["same_coverage_all_year"]:
+        if given["coverage"] not in ("self", "family"):
+            raise _no("hsa coverage must be self or family.")
+        return [given["coverage"]] * 12
+    part = given["part_year"]
+    if type(part) is not dict or set(part) != {"self_only_months", "family_months", "december"}:
+        raise _no("hsa part_year needs exactly: december, family_months, self_only_months.")
+    own, family, december = part["self_only_months"], part["family_months"], part["december"]
+    if any(type(n) is not int or n < 0 for n in (own, family)) or own + family > 12:
+        raise _no("hsa part_year months must be whole numbers that add up to no more than 12 months.")
+    if not own + family:
+        raise _no("hsa part_year needs at least one month of coverage.")
+    if 12 in (own, family):
+        raise _no("hsa same_coverage_all_year must be true when all 12 months had the same coverage.")
+    left = {"self": own, "family": family, "none": 12 - own - family}
+    if not left.get(december):
+        raise _no("hsa part_year december must be self, family or none, and agree with the month counts.",
+                  "Give the coverage on December 1, 2025.")
+    left[december] -= 1
+    return [kind for kind, count in left.items() for _ in range(count)] + [december]
+
+
 def hsa(q):
     """The `form8889` result, or None without the entry."""
     if "hsa" not in q:
         return None
     given = q["hsa"]
-    if type(given) is not dict or set(given) != HSA:
-        raise _no("hsa needs exactly: " + ", ".join(sorted(HSA)) + ".")
+    if type(given) is dict and type(given.get("same_coverage_all_year")) is not bool:
+        raise _no("hsa same_coverage_all_year must be true or false.")
+    wanted = HSA | {"coverage" if type(given) is not dict or given["same_coverage_all_year"] else "part_year"}
+    if type(given) is not dict or set(given) != wanted:
+        raise _no("hsa needs exactly: " + ", ".join(sorted(wanted)) + ".")
     _facts(given["facts"], HSA_FACTS, "hsa")
     if given["owner"] not in ("taxpayer", "spouse") or given["owner"] not in q:
         raise _no("hsa owner must be taxpayer, or spouse on a joint return.")
-    if given["coverage"] not in ("self", "family"):
-        raise _no("hsa coverage must be self or family.")
     older = given["age_55_by_end_of_2025"]
     if type(older) is not bool:
         raise _no("hsa age_55_by_end_of_2025 must be true or false.")
@@ -50,8 +75,11 @@ def hsa(q):
         raise _no("hsa has nothing to report.", "Remove the hsa entry.")
     if amount["distributions"] > amount["medical_expenses"]:
         raise _no("HSA money not spent on medical costs is taxable and can owe a 20% tax, which is not printed.")
-    text = {name: f"{value:.2f}" for name, value in amount.items()}
-    done = form8889(months=[given["coverage"]] * 12, age_55_or_older=older, married="spouse" in q, line2=text["contributions"],
+    text, months = {name: f"{value:.2f}" for name, value in amount.items()}, _months(given)
+    if older and "spouse" in q and {"self", "family"} <= set(months):
+        raise _no("The instructions don't settle the $1,000 age 55 amount for a joint return with both self-only and family months.",
+                  "Prepare Form 8889 by hand.")
+    done = form8889(months=months, age_55_or_older=older, married="spouse" in q, line2=text["contributions"],
                     line9_employer=text["employer"], line14a=text["distributions"], line15=text["medical_expenses"])
     if Decimal(done["excess_contributions"]) or Decimal(done["excess_employer_contributions"]):
         raise _no(f"The HSA contributions are over the 2025 limit of ${Decimal(done['lines']['8']):,.2f}.",

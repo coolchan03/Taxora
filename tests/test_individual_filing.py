@@ -2014,7 +2014,7 @@ SAVER_FACTS = {name: True for name in (
     "no_contributor_was_a_student_or_born_after_january_1_2008", "rollovers_and_employer_contributions_left_out",
     "all_distributions_since_2023_entered", "distributions_on_a_joint_return_came_in_years_filed_jointly")}
 HSA_FACTS = {name: True for name in (
-    "same_high_deductible_coverage_every_month_of_2025", "no_other_disqualifying_coverage_or_medicare",
+    "high_deductible_health_plan", "no_other_disqualifying_coverage_or_medicare",
     "contributions_made_by_april_15_2026", "only_one_filer_has_an_hsa", "no_archer_msa_or_ira_funding_distribution",
     "no_rollover_or_excess_withdrawn", "no_testing_period_failed_in_2025")}
 
@@ -2033,7 +2033,7 @@ def health_saver(q=None, **change):
     """Single, 55 or older, self-only: 4,000 of their own and 1,000 from the employer, within 5,300."""
     q = q or single()
     q["income"] = {"wages": "60000", "medicare_wages": "60000"}
-    q["hsa"] = {"owner": "taxpayer", "coverage": "self", "age_55_by_end_of_2025": True, "contributions": "4000", "employer": "1000",
+    q["hsa"] = {"owner": "taxpayer", "same_coverage_all_year": True, "coverage": "self", "age_55_by_end_of_2025": True, "contributions": "4000", "employer": "1000",
                 "distributions": "700", "medical_expenses": "900", "facts": dict(HSA_FACTS), **change}
     return q
 
@@ -2087,7 +2087,37 @@ def test_a_married_owner_of_55_has_the_extra_1000_on_line_7():
     assert sheet[1, "w2"] == "000-00-0002" and sheet[1, "cb2"] == "X" and (1, "14a") not in sheet
 
 
+def part_year_saver(own="2", family="4", december="none", q=None, older=False, **change):
+    """Two months of self-only and four of family coverage: (2 x 4,300 + 4 x 8,550) / 12 = 3,566.67."""
+    q = health_saver(q, **{"age_55_by_end_of_2025": older, "contributions": "3000", "employer": "500", **change})
+    q["hsa"].update(same_coverage_all_year=False, part_year={"self_only_months": int(own), "family_months": int(family), "december": december})
+    del q["hsa"]["coverage"]
+    return q
+
+
+@pytest.mark.parametrize("make,limit,box", [
+    (part_year_saver, "3566.67", "cb2"),
+    (lambda: part_year_saver("5", "0", contributions="1000"), "1791.67", "cb1"),  # 5 x 4,300 / 12
+    (lambda: part_year_saver("5", "0", older=True, contributions="1000"), "2208.33", "cb1"),  # 5 x 5,300 / 12
+    (lambda: part_year_saver("3", "0", "self"), "4300", "cb1"),  # covered on December 1: the whole year's limit
+    (lambda: part_year_saver("8", "4", "self"), "5716.67", "cb1"),  # (8 x 4,300 + 4 x 8,550) / 12, over 4,300
+    (lambda: part_year_saver("8", "4", "family"), "8550", "cb2"),
+])
+def test_part_year_hsa_coverage_sets_its_own_limit(make, limit, box):
+    sheet = f.figure(make())["8889"]
+    assert Decimal(sheet[1, "3"]) == Decimal(limit) and sheet[1, box] == "X"
+
+
 @pytest.mark.parametrize("make,why", [
+    (lambda: part_year_saver(contributions="3100"), "over the 2025 limit"),  # 3,600 in all
+    (lambda: part_year_saver("12", "0", "self"), "same_coverage_all_year"),
+    (lambda: part_year_saver("9", "4"), "12 months"),
+    (lambda: part_year_saver("0", "0"), "at least one"),
+    (lambda: part_year_saver("0", "4", "self"), "December"),
+    (lambda: part_year_saver("8", "4", "none"), "December"),
+    (lambda: part_year_saver("3", "3", q=joint(), older=True), "by hand"),
+    (lambda: {**part_year_saver(), "hsa": {**part_year_saver()["hsa"], "coverage": "self"}}, "exactly"),
+    (lambda: health_saver(same_coverage_all_year="yes"), "true or false"),
     (lambda: retirement_saver(wages="40000"), "No credit"),
     (lambda: retirement_saver(distributions="2500"), "No credit"),
     (lambda: retirement_saver(joint(), wages="45000", spouse={"ira": "0"}), "exactly"),

@@ -128,7 +128,7 @@ _SAVER_FACTS = (
      "Retirement plan and IRA withdrawals since January 1, 2023 are all entered, except the kinds Form 8880 leaves out"),
     ("distributions_on_a_joint_return_came_in_years_filed_jointly", "Any spouse's withdrawals came in years with a joint return"))
 _HSA_FACTS = (
-    ("same_high_deductible_coverage_every_month_of_2025", "The same high-deductible health plan coverage on the first day of every month of 2025"),
+    ("high_deductible_health_plan", "The coverage was a high-deductible health plan that allows an HSA"),
     ("no_other_disqualifying_coverage_or_medicare", "No Medicare or other health coverage that rules out an HSA"),
     ("contributions_made_by_april_15_2026", "All contributions were made by April 15, 2026"),
     ("only_one_filer_has_an_hsa", "Only one filer has an HSA"),
@@ -202,6 +202,7 @@ def screens():
     v = "depreciation.vehicle."
     newer, older = ((DRIVES, "2025"),), ((DRIVES, "before"),)
     driven = newer + older
+    same, changed = ((("hsa.same_coverage_all_year", answer),) for answer in ("yes", "no"))
     d, periods = "depreciation.", [(n, f"{n} years") for n in YEARS]
     h, x = b + "home_office.", b + "home_expenses."
     simple, actual = ((HOME_METHOD, "simplified"),), ((HOME_METHOD, "actual"),)
@@ -499,7 +500,15 @@ def screens():
             gate=_ask("gate.savers", "Claim the credit for retirement savings?")),
         _screen("Health savings account (Form 8889)", [
             _f("hsa.owner", "Whose HSA", "choice", choices=(("taxpayer", "Taxpayer"), ("spouse", "Spouse"))),
-            _f("hsa.coverage", "Health plan coverage", "choice", choices=(("self", "Self-only"), ("family", "Family"))),
+            _ask("hsa.same_coverage_all_year", "Was the health plan coverage the same on the first day of every month of 2025?"),
+            _f("hsa.coverage", "Health plan coverage", "choice", choices=(("self", "Self-only"), ("family", "Family")), when=same),
+            _f("hsa.part_year.self_only_months", "Months with self-only coverage", "whole", when=changed,
+               help="Count a month when the plan was in force on its first day. Enter 0 for none."),
+            _f("hsa.part_year.family_months", "Months with family coverage", "whole", when=changed),
+            _f("hsa.part_year.december", "Coverage on December 1, 2025", "choice", when=changed,
+               choices=(("self", "Self-only"), ("family", "Family"), ("none", "None")),
+               help="Coverage on December 1 allows the whole year's limit. Keep an HSA plan through December 31, 2026, or the extra "
+                    "is taxed later with 10% added."),
             _ask("hsa.age_55_by_end_of_2025", "Was the owner 55 or older at the end of 2025?"),
             _money("hsa.contributions", "Contributions the filers made for 2025", "Not through an employer.", optional=False),
             _money("hsa.employer", "Contributions through an employer", "Box 12 of the W-2, code W.", optional=False),

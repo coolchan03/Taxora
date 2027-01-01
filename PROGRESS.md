@@ -1,5 +1,10 @@
 # Taxora progress
 
+## 2027-01-01: part-year HSA coverage on a mailed 2025 Form 1040
+
+- **Form 8889** takes coverage that changed, started or stopped during 2025, from the count of self-only and family months and the coverage on December 1.
+- **Checks:** limits match hand figures for six coverage patterns, and the printed form and the phone-size screen were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
 ## 2027-01-01: section 199A dividends and changed vehicle use on a mailed 2025 Form 1040
 
 - **Section 199A dividends** (Form 1099-DIV box 5) earn the deduction on Form 8995 or 8995-A, with or without a business. Before, they were not asked for and the deduction was missed.
