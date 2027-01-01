@@ -8,7 +8,7 @@ stock and fund sales (Schedule D and Form 8949), up to three rental properties (
 the child care and education credits (Forms 2441 and 8863 and Schedule 3),
 the saver's credit (Form 8880), one health savings account (Form 8889),
 income up to $500,000 (Forms 8959 and 8960), early IRA and pension withdrawals (Form 5329),
-Marketplace health insurance (Form 8962), home energy credits (Form 5695),
+Marketplace health insurance (Form 8962), home energy credits (Form 5695), foreign tax of up to $300 ($600 joint) without Form 1116,
 unemployment pay and other Schedule 1 income, tax-exempt interest,
 standard deduction with the age and blindness amounts, Schedule 1-A for seniors, tips, overtime and car loan interest,
 or Schedule A, Tax Table and qualified dividend worksheet, withholding and
@@ -59,7 +59,7 @@ AGI_LIMIT = Decimal("500000")  # the state and local tax limit shrinks above thi
 INCOME = ("wages", "medicare_wages", "interest", "dividends", "qualified_dividends", "section_199a_dividends")
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
-OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "foreign_accounts", "marketplace", "age_blind",
+OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "foreign_accounts", "foreign_tax", "marketplace", "age_blind",
             "retirement", "early_withdrawals", "itemized", "earned_income_credit", "direct_deposit", "business", "business_deduction", "capital_gains", "depreciation",
             "adjustments", "ira_deduction", "rentals", "child_care", "education", "savers_credit", "hsa", "high_income", "home_energy", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
             *additional.ENTRIES}
@@ -229,12 +229,16 @@ def _figured(q):
     result = form1040_from_data(**given, schedule3=dict(paid) or None)
     # Each credit is limited by the tax less the credits before it, so each needs another pass.
     tax, schedule3 = Decimal(result["form1040"]["18"]), dict(paid)
-    care = extras.child_care(q, income, trade, agi, tax)
+    abroad = misc.foreign_tax(q, income, Decimal(result["form1040"]["16"]) + owed_back)
+    if abroad:
+        schedule3["1"] = f"{abroad:.2f}"
+        result = form1040_from_data(**given, schedule3=schedule3)
+    care = extras.child_care(q, income, trade, agi, tax - abroad)
     if care:
         schedule3["2"] = f"{care['lines']['line11']:.2f}"
         result = form1040_from_data(**given, schedule3=schedule3)
     studies = result["trace"].get("form8863")
-    earlier = sum(Decimal(v) for v in (schedule3.get("2", 0), studies["line_candidates"]["schedule3.3"] if studies else 0))
+    earlier = abroad + sum(Decimal(v) for v in (schedule3.get("2", 0), studies["line_candidates"]["schedule3.3"] if studies else 0))
     saved = savings.saver(q, agi, tax, earlier)
     if saved:
         schedule3["4"] = f"{saved['credit']:.2f}"
@@ -316,13 +320,13 @@ def _figured(q):
         attached["8889"] = savings.hsa_values(q, account)
     if home:
         attached["5695"] = energy.print_values(q, home, better, green)
-    green_lines = {line: schedule3[line] for line in ("5a", "5b") if line in schedule3}
-    if care or studies or saved or refundable or green_lines:
+    printed_credits = {line: schedule3[line] for line in ("1", "5a", "5b") if line in schedule3}
+    if care or studies or saved or refundable or printed_credits:
         name, ssn = schedules.header(q)
         attached["1040s3"] = {(1, "w1"): name, (1, "w2"): ssn}
-    if care or studies or saved or green_lines:
+    if care or studies or saved or printed_credits:
         attached["1040s3"][1, "8"] = money(lines["20"])
-        attached["1040s3"].update({(1, line): amount for line, amount in green_lines.items()})
+        attached["1040s3"].update({(1, line): amount for line, amount in printed_credits.items()})
     if refundable:
         attached["1040s3"].update({(1, line): money(refundable) for line in ("9", "15")})
     if care:

@@ -2256,6 +2256,51 @@ def test_home_energy_credits_it_cannot_figure_are_refused(make, why):
         f.figure(make())
 
 
+FOREIGN_TAX_FACTS = {name: True for name in (
+    "all_on_forms_1099_int_and_1099_div", "no_other_foreign_income", "shares_held_at_least_16_days", "owed_to_a_country_the_credit_allows",
+    "not_deducted_on_schedule_a")}
+
+
+def world_investor(q=None, tax="250"):
+    """`saver` has 2,100 of interest and dividends, which hold the foreign income."""
+    q = q or saver()
+    q["foreign_tax"] = {"tax_paid": tax, "facts": dict(FOREIGN_TAX_FACTS)}
+    return q
+
+
+def test_a_small_foreign_tax_is_credited_without_form_1116():
+    plain, lines, sheets = f.compute(saver()), f.compute(world_investor()), f.figure(world_investor())
+    assert _amounts(sheets["1040s3"], (1, "1"), (1, "8")) == [250, 250] and "1116" not in sheets
+    assert Decimal(lines["20"]) == 250 and Decimal(plain["22"]) - Decimal(lines["22"]) == 250
+
+
+def test_the_foreign_tax_credit_stops_at_the_regular_tax():
+    """16,700 - 15,750 = 950, taxed 96 in the table. The rest of the 250 is lost."""
+    q = _with_eic(_wages(single(), "16600"))
+    q["income"]["interest"] = "100"
+    lines = f.compute(world_investor(q))
+    assert Decimal(lines["16"]) == Decimal(lines["20"]) == 96
+
+
+def test_other_credits_come_after_the_foreign_tax_credit():
+    """The improvement credit's limit, Form 5695 line 31, is the tax less Schedule 3 line 1."""
+    sheets = f.figure(greener_home(world_investor(), insulation="1000"))
+    tax = Decimal(f.compute(saver())["18"])
+    assert _amounts(sheets["5695"], (4, "31")) == [tax - 250] and _amounts(sheets["1040s3"], (1, "1"), (1, "5b"), (1, "8")) == [250, 300, 550]
+
+
+@pytest.mark.parametrize("make,why", [
+    (lambda: world_investor(tax="301"), "over \\$300"),
+    (lambda: world_investor(tax="0"), "more than zero"),
+    (lambda: {**world_investor(), "foreign_tax": {"tax_paid": "5"}}, "exactly"),
+    (lambda: {**world_investor(), "foreign_tax": {"tax_paid": "5", "facts": {}}}, "no_other_foreign_income"),
+    (lambda: world_investor(single(), "50"), "interest or dividends"),
+])
+def test_foreign_tax_it_cannot_credit_is_refused(make, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(make())
+
+
 ACCOUNT_FACTS = {name: True for name in ("no_foreign_trust_distribution_or_transfer", "under_the_form_8938_limits", "all_foreign_income_is_entered")}
 
 

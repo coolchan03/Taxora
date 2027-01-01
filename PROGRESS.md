@@ -1,5 +1,10 @@
 # Taxora progress
 
+## 2027-01-01: Foreign tax credit without Form 1116 on a mailed 2025 Form 1040
+
+- **Schedule 3 line 1** takes foreign tax of up to $300 ($600 joint) on interest and dividends, no more than the regular tax. Every later credit's limit allows for it (`foreign_tax` in `taxora/individual_other_income.py`).
+- **Checks:** samples match hand figures, and the printed schedule and the phone-size screen were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
 ## 2027-01-01: Home energy credits on a mailed 2025 Form 1040
 
 - **Form 5695** prints both parts, with the credits on Schedule 3 lines 5a and 5b. Solar credit over the tax carries to 2026, and with children the limit comes from Schedule 8812's Credit Limit Worksheet B (`taxora/individual_home_energy.py`).

@@ -1,8 +1,11 @@
-"""Other ordinary income, tax-exempt interest and IRS identity PINs on a 2025 Form 1040 filing copy.
+"""Other ordinary income, tax-exempt interest, a small foreign tax credit and IRS identity PINs on a 2025 Form 1040 filing copy.
 
 `other_income` fills Schedule 1 lines 1, 7, 8b, 8g, 8h and 8i; `tax_exempt` fills Form 1040 line 2a, which makes more social
 security taxable and counts as investment income for the earned income credit. Sources: f1040--2025.pdf and
 f1040s1--2025.pdf. The preparer figures the taxable state refund, because the worksheet needs the 2024 return.
+
+`foreign_tax` is the election to claim the foreign tax credit without Form 1116. Its conditions come from i1116--2025.pdf, read
+as a stored web copy on 2027-01-01; the regular tax it can't exceed is line 20 of f1116--2025.pdf (pinned).
 """
 import re
 from decimal import Decimal
@@ -13,6 +16,8 @@ LINES = {"taxable_state_refund": "1", "unemployment": "7", "gambling_winnings": 
          "jury_duty_pay": "8h", "prizes": "8i"}
 FACTS = ("taxable_state_refund_figured_with_the_worksheet", "no_unemployment_repaid", "jury_pay_kept")
 TAX_EXEMPT_FACTS = ("none_from_private_activity_bonds",)
+FOREIGN_TAX_FACTS = ("all_on_forms_1099_int_and_1099_div", "no_other_foreign_income", "shares_held_at_least_16_days",
+                     "owed_to_a_country_the_credit_allows", "not_deducted_on_schedule_a")
 PIN_BOXES = {"taxpayer": "w9", "spouse": "w11"}  # Form 1040 page 2
 
 
@@ -51,6 +56,24 @@ def tax_exempt(q):
     if not amount:
         raise _no("tax_exempt interest must be more than zero.", "Remove the tax_exempt entry.")
     return amount
+
+
+def foreign_tax(q, income, regular_tax):
+    """Schedule 3 line 1, zero without the entry. `regular_tax` is Form 1040 line 16 plus Schedule 2 line 1z."""
+    if "foreign_tax" not in q:
+        return Decimal(0)
+    given = q["foreign_tax"]
+    if type(given) is not dict or set(given) != {"tax_paid", "facts"}:
+        raise _no("foreign_tax needs exactly: facts, tax_paid.")
+    _facts(given["facts"], FOREIGN_TAX_FACTS, "foreign_tax")
+    paid, most = _whole_amount(given["tax_paid"], "foreign_tax tax_paid"), 600 if "spouse" in q else 300
+    if not paid:
+        raise _no("foreign_tax tax_paid must be more than zero.", "Remove the foreign_tax entry.")
+    if paid > most:
+        raise _no(f"Foreign tax over ${most} needs Form 1116, which is not printed here.", "Prepare Form 1116 by hand.")
+    if not income["interest"] + income["dividends"]:
+        raise _no("foreign_tax needs the interest or dividends it was paid on.", "Enter them as income.")
+    return min(paid, regular_tax)
 
 
 def sheet_values(found):

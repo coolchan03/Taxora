@@ -280,6 +280,17 @@ def screens():
             _money("payments.w2_withholding", "Federal tax withheld on W-2s"),
             _money("payments.form1099_withholding", "Federal tax withheld on 1099s"),
             _money("payments.estimated_payments", "2025 estimated tax payments")]),
+        _screen("Foreign tax credit", [
+            _money("foreign_tax.tax_paid", "Foreign tax paid", "Box 7 of Form 1099-DIV and box 6 of Form 1099-INT, in U.S. dollars.", optional=False),
+            _fact("foreign_tax.facts.all_on_forms_1099_int_and_1099_div", "All the foreign income and tax is on Forms 1099-DIV and 1099-INT"),
+            _fact("foreign_tax.facts.no_other_foreign_income", "There is no other foreign income, such as wages, rent or business income"),
+            _fact("foreign_tax.facts.shares_held_at_least_16_days",
+                  "The shares were held at least 16 days around each dividend date (longer for some preferred stock)"),
+            _fact("foreign_tax.facts.owed_to_a_country_the_credit_allows",
+                  "The tax was legally owed, can't be refunded, and was not paid to a sanctioned country"),
+            _fact("foreign_tax.facts.not_deducted_on_schedule_a", "None of it is deducted on Schedule A")],
+            gate=_ask("gate.foreign_tax", "Claim a credit for foreign tax paid on interest or dividends?",
+                      "Up to $300, or $600 on a joint return. More needs Form 1116, which Taxora can't print here.")),
         _screen("Foreign accounts (Schedule B, Part III)", [
             _ask("foreign_accounts.fbar_required", "Must a foreign account report (FinCEN Form 114) be filed?",
                  "Yes when all the accounts together were over $10,000 at any time in 2025, with a few exceptions. It is filed online with "
@@ -687,7 +698,7 @@ GATES = {"gate.schedule_b": ("interest_payers", "dividend_payers", "foreign_trus
          "gate.adjustments": ("adjustments",), "gate.ira": ("ira_deduction",),
          "gate.rentals": ("rentals",), "gate.child_care": ("child_care",), "gate.education": ("education",),
          "gate.tips": ("tips",), "gate.overtime": ("overtime",), "gate.car_loans": ("car_loans",),
-         "gate.savers": ("savers_credit",), "gate.hsa": ("hsa",), "gate.home_energy": ("home_energy",), "gate.high": ("high_income",), "gate.business_deduction": ("business_deduction",),
+         "gate.savers": ("savers_credit",), "gate.hsa": ("hsa",), "gate.home_energy": ("home_energy",), "gate.foreign_tax": ("foreign_tax",), "gate.high": ("high_income",), "gate.business_deduction": ("business_deduction",),
          "gate.other_income": ("other_income",)}
 
 
