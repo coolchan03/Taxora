@@ -1,4 +1,4 @@
-"""Dependents, Schedule 8812 and Schedule B for the 2025 Form 1040 filing copy.
+"""Dependents, Schedule 8812, Schedule B and the age and blindness amounts for the 2025 Form 1040 filing copy.
 
 Sources: f1040--2025.pdf (dependents rows 1-7), f1040s8--2025.pdf and f1040sb--2025.pdf. The credit is
 figured by `schedule8812_limits` through `form1040_from_data`; this module checks what was entered and
@@ -13,7 +13,9 @@ from decimal import Decimal
 
 from .corporate_filing import mail_problems
 from .diagnostics import refuse
+from .schedule_1a_1040 import schedule_1a
 from .text_fit import ssn_problems, too_wide
+from .year_rules import RULES
 
 YEAR_END = date(2025, 12, 31)
 FACTS = ("lived_with_you", "lived_in_us", "student", "disabled", "qualifying_child",
@@ -30,6 +32,53 @@ PAYER_ROWS = {"interest_payers": ("interest", "line 1", 14, 331), "dividend_paye
 
 def _no(message, fix="Correct the return input."):
     return refuse("Form 1040", "filing copy", message, fix)
+
+
+AGE_BLIND = ("born_before_1961_01_02", "blind", "ssn_valid_for_work")
+AGE_BOXES = {"taxpayer": ("cb5", "cb6"), "spouse": ("cb7", "cb8")}  # Form 1040 line 12d
+
+
+def check_age_blind(q):
+    """{filer: answers} for line 12d, {} when nobody is 65 or over or blind."""
+    given = q.get("age_blind", {})
+    filers = {who for who in ("taxpayer", "spouse") if who in q}
+    if given and (type(given) is not dict or set(given) != filers):
+        raise _no("age_blind needs answers for exactly: " + ", ".join(sorted(filers)) + ".")
+    for who, answers in given.items():
+        if type(answers) is not dict or set(answers) != set(AGE_BLIND) \
+                or any(type(value) is not bool for value in answers.values()):
+            raise _no(f"age_blind {who}: answer true or false for " + ", ".join(AGE_BLIND) + ".")
+    applies = any(a["born_before_1961_01_02"] or a["blind"] for a in given.values())
+    if applies != (q["confirm"]["age_65_or_blind"] is True) or bool(given) != applies:
+        raise _no("confirm age_65_or_blind must be true exactly when age_blind says a filer is 65 or over or blind.")
+    return given
+
+
+def extra_standard_deduction(q, filers):
+    """The amount line 12e gains for each box checked on line 12d."""
+    boxes = sum(a[fact] for a in filers.values() for fact in AGE_BLIND[:2])
+    return boxes * RULES[2025]["additional_age_blind"][q["filing_status"]]
+
+
+def figure_1a(q, filers, agi):
+    """Schedule 1-A with only Part V (the deduction for seniors), or None when it gives nothing."""
+    able = {who: a["born_before_1961_01_02"] and a["ssn_valid_for_work"] for who, a in filers.items()}
+    if not any(able.values()):
+        return None
+    done = schedule_1a(filing_status=q["filing_status"], line1=f"{agi:.2f}", line36a_eligible=able["taxpayer"],
+                       line36b_eligible=able.get("spouse", False), reviewed=True)
+    return done if Decimal(done["38"]) else None
+
+
+def schedule_1a_values(q, done):
+    """Schedule 1-A print values: Parts I, V and VI."""
+    name, ssn = header(q)
+    out = {(1, "w1"): name, (1, "w2"): ssn, (1, "1"): done["1"], (1, "3"): done["3"]}
+    lines = ["31", "32", "33", "35", "37", "38"]
+    lines += ["34"] if Decimal(done["33"]) else []  # line 33 of zero skips to line 35
+    lines += [line for line in ("36a", "36b") if Decimal(done[line])]
+    out.update({(2, line): done[line] for line in lines})
+    return out
 
 
 def _age(value):

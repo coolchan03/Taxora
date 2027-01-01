@@ -30,6 +30,7 @@ The first command prints the digest. If anything in the input changes, the old d
 | `dependents` | Up to four, each with names, SSN, relationship, `birth_date` and seven yes or no facts. Prints the dependents rows and Schedule 8812 with the child tax credit, the credit for other dependents and the refundable part |
 | `claims` | Needed with dependents or head of household. `form_8867` is `"not a paid preparer"` or `"prepared by hand"`: a paid preparer must attach that form |
 | `filing_status: "hoh"` | Only for an unmarried filer with a listed qualifying child who lived with them |
+| `age_blind` | For each filer: `born_before_1961_01_02`, `blind`, `ssn_valid_for_work`. Adds to the standard deduction and prints Schedule 1-A for the deduction for seniors. Set `confirm.age_65_or_blind` to true with it |
 | `interest_payers`, `dividend_payers`, `foreign_trust` | Schedule B. Needed when interest or ordinary dividends are over $1,500 |
 
 Refused: income low enough for the earned income credit, income over $200,000, a child who lived elsewhere (Form 8332),

@@ -17,7 +17,7 @@
 - **2025 Form 1120-S** also prints Form 8825 (up to eight rentals) and Schedule D for direct sales.
 - **2025 Form 1065 copy to mail** now carries Forms 4562, 4797, 8825 and Schedule D, filled from the entries. Form 1120 prints Schedule D. Form 8949 prints for all three business returns from a list of sales.
 - **Fix:** the new Form 4562 for a Form 1120-S no longer adds section 179 to line 22.
-- **2025 Form 1040 copy to mail** now takes Schedule B, up to four dependents with Schedule 8812, and head of household.
+- **2025 Form 1040 copy to mail** now takes Schedule B, up to four dependents with Schedule 8812, head of household, and filers 65 or over or blind (Schedule 1-A).
 - **Aera import:** contra balances (accumulated depreciation, overdrafts, deficits) are accepted and listed for review.
 
 ## 1.0.14 (2026-12-30)

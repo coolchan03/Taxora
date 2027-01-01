@@ -247,3 +247,79 @@ def test_the_family_sample_file_is_this_return():
 
     path = Path(__file__).resolve().parent.parent / "examples" / "1040-family-filing-2025-synthetic.json"
     assert json.loads(path.read_text(encoding="utf-8")) == family()
+
+
+def facts(older=True, blind=False, ssn=True):
+    return {"born_before_1961_01_02": older, "blind": blind, "ssn_valid_for_work": ssn}
+
+
+def older_couple():
+    """Joint, 100,000 of wages, both 65 or over.
+
+    100,000 - (31,500 + 2 x 1,600) - 2 x 6,000 = 53,300; 2,385 + 12% x (53,325 - 23,850) = 5,922.
+    """
+    q = joint()
+    q["confirm"]["age_65_or_blind"] = True
+    q["age_blind"] = {"taxpayer": facts(), "spouse": facts()}
+    return q
+
+
+def older_single():
+    """Single, 80,000 of wages, 65 or over and blind.
+
+    Senior deduction 6,000 - 6% x (80,000 - 75,000) = 5,700. 80,000 - (15,750 + 2 x 2,000) - 5,700 = 54,550;
+    5,578.50 + 22% x (54,575 - 48,475) = 6,920.50 -> 6,921.
+    """
+    q = single()
+    q["income"] = {"wages": "80000", "medicare_wages": "80000"}
+    q["confirm"]["age_65_or_blind"] = True
+    q["age_blind"] = {"taxpayer": facts(blind=True)}
+    return q
+
+
+@pytest.mark.parametrize("case,expected", [
+    (older_couple, {"12e": 34700, "13b": 12000, "15": 53300, "16": 5922}),
+    (older_single, {"12e": 19750, "13b": 5700, "15": 54550, "16": 6921}),
+])
+def test_filers_65_or_over_match_the_hand_figures(case, expected):
+    lines = f.compute(case())
+    assert {n: Decimal(lines[n]) for n in expected} == expected
+
+
+def test_schedule_1_a_and_the_age_boxes():
+    values = f.figure(older_single())
+    form, page = values["1040s1a"], values["1040"]
+    got = {n: Decimal(form[(2, n)]) for n in ("31", "32", "33", "34", "35", "36a", "37", "38")}
+    assert got == {"31": 80000, "32": 75000, "33": 5000, "34": 300, "35": 5700, "36a": 5700, "37": 5700, "38": 5700}
+    assert (2, "36b") not in form and (1, "13") not in form
+    assert page[(2, "cb5")] == page[(2, "cb6")] == "X" and (2, "cb7") not in page
+    assert (2, "34") not in f.figure(older_couple())["1040s1a"]  # line 33 is zero, so the form skips to line 35
+
+
+def test_blind_or_no_valid_ssn_gives_no_senior_deduction():
+    q = older_single()
+    q["age_blind"]["taxpayer"] = facts(older=False, blind=True)
+    assert Decimal(f.compute(q)["12e"]) == 17750 and "1040s1a" not in f.figure(q)
+    q["age_blind"]["taxpayer"] = facts(ssn=False)
+    assert Decimal(f.compute(q)["13b"]) == 0 and "1040s1a" not in f.figure(q)
+
+
+@needs_templates
+def test_an_older_couple_can_mail_schedule_1_a():
+    q = older_couple()
+    text = pages(f.build_pdf(q, TEMPLATES, approval=approve(q)))
+    assert len(text) == 4 and any("Enhanced Deduction for Seniors" in t for t in text)
+
+
+@pytest.mark.parametrize("change,why", [
+    (lambda q: q.pop("age_blind"), "age_65_or_blind"),
+    (lambda q: q["confirm"].update(age_65_or_blind=False), "age_65_or_blind"),
+    (lambda q: q["age_blind"].pop("spouse"), "spouse"),
+    (lambda q: q["age_blind"]["spouse"].update(blind="no"), "true or false"),
+    (lambda q: q["age_blind"].update(taxpayer=facts(older=False), spouse=facts(older=False)), "age_65_or_blind"),
+])
+def test_age_and_blindness_must_be_answered_for_each_filer(change, why):
+    q = older_couple()
+    change(q)
+    with pytest.raises((DiagnosticError, ValueError), match=why):
+        approve(q)
