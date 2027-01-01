@@ -8,7 +8,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from . import corporate_4562, corporate_4797, form4562_pdf
+from . import corporate_4562, corporate_4797, corporate_schedule_d, form4562_pdf
 from .diagnostics import refuse
 
 MAPS = Path(__file__).resolve().parent.parent / "data" / "pdf_field_maps"
@@ -59,6 +59,19 @@ def form4797(source, header, *, pass_through=False):
     return _translate("4797", {1: {**first, **sales.first}, 2: sales.second})
 
 
+def schedule_d_1120s(source, header):
+    """Schedule D (Form 1120-S) values from the reviewed direct sales; {} without any."""
+    if source is None:
+        return {}
+    gains = corporate_schedule_d.compute(source)
+    out = {(1, "w1"): header["name"], (1, "w2"): header["ein"]} if header else {}
+    out[1, "cb2"] = "X"  # direct_only confirms that no qualified opportunity fund was disposed of
+    for line, key in (("1a.d", "1ad"), ("1a.e", "1ae"), ("1a.h", "1ah"), ("7", "7"), ("8a.d", "8ad"),
+                      ("8a.e", "8ae"), ("8a.h", "8ah"), ("13", "14"), ("15", "15")):
+        out[1, line] = f"{gains[key]:.2f}"
+    return out
+
+
 def statement_rows(sources):
     """[(title, [(text, amount)])]: section 179 property that doesn't fit Form 4562 line 6."""
     source = (sources or {}).get("form_4562")
@@ -67,3 +80,38 @@ def statement_rows(sources):
         return []
     return [("Form 4562, line 6 - property, cost, elected cost",
              [(f"{name}, cost {cost:,.2f}", f"{elected:,.2f}") for name, cost, elected in rows])]
+
+
+_RENTAL_LINES = ("2a", "2b", "2c", *(str(n) for n in range(3, 20)))
+
+
+def form8825(model, header):
+    """Form 8825 values from a `form8825.calculate` result: properties A to D on page 1, E to H on page 2."""
+    props = model["properties"]
+    if len(props) > 8:
+        raise refuse("Form 8825", "line 1", "This set prints one Form 8825, which holds eight properties.",
+                     "Prepare the additional Forms 8825 by hand.")
+    if len(model["line_22b"]) > 3:
+        raise refuse("Form 8825", "line 22b", "Form 8825 line 22b holds three entities.",
+                     "Prepare the rest of line 22b on a statement by hand.")
+    out = {(1, "w1"): header["name"], (1, "w2"): header["ein"]} if header else {}
+    for index, prop in enumerate(props):
+        page, column = divmod(index, 4)
+        page += 1
+        start = 3 + 5 * column if page == 1 else 1 + 6 * column
+        kind = prop["type_description"]
+        row = (prop["address"] + (f" ({kind})" if kind else ""), prop["type_code"], prop["other_information_code"],
+               prop["fair_rental_days"], prop["personal_use_days"])
+        out.update({(page, f"w{start + n}"): str(value) for n, value in enumerate(row) if value is not None})
+        if page == 2:
+            letter = "EFGH"[column]
+            out[2, f"w{start + 5}"] = out[2, f"w{25 + column}"] = letter
+        for n, line in enumerate(_RENTAL_LINES):
+            if line in ("15", "16"):
+                continue  # reserved for future use
+            key = line if column == 0 else f"w{(23 if page == 1 else 29) + 3 * n + column - 1}"
+            out[page, key] = prop["lines"][line]
+    out.update({(1, line): value for line, value in model["summary"].items()})
+    for n, row in enumerate(model["line_22b"]):
+        out[1, f"w{83 + 2 * n}"], out[1, f"w{84 + 2 * n}"] = row["name"], row["ein"]
+    return out

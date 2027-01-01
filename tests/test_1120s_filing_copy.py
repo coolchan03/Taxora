@@ -308,6 +308,85 @@ def test_a_return_with_form_4562_can_be_mailed():
     assert any("Form 4562, line 6" in page and "press2" in page for page in text)
 
 
+def rental_case(**expenses):
+    """mail_case with one rental house: 12,000 of rent less 2,000 of taxes."""
+    from test_form8825 import prop, q as rentals
+
+    q = mail_case()
+    x = dict(rentals([prop("P1", **{"10": "2000", **expenses})]), filer="s_corporation")
+    q["form8825"] = {"workpaper": x, "digest": workpaper_digest(x)}
+    w = workpaper({"1": "83760", "2": "10000", "16a": "486", "16c": "486", "16d": "35987"},
+                  [period("2025-01-01", "2025-12-31", {"SH1": 50, "SH5": 50}, "stock-ledger")],
+                  ["SH1", "SH5"], [payment("1", "SH1", "17993"), payment("2", "SH5", "17994")], "83760")
+    q["allocation"] = {"workpaper": w, "digest": workpaper_digest(w)}
+    q["schedule_m1"]["net_income_per_books"] = "93760"
+    return q
+
+
+@needs_templates
+def test_a_return_with_a_rental_can_be_mailed():
+    q = rental_case()
+    result, _, manifest = build_1120s_pdf(q, TEMPLATES, approval=approve(q))
+    assert result["open_items"] == []
+    assert "8825" in [form["form"] for form in manifest["forms"]]
+    assert Decimal(printed(q)["8825"][(1, "23")]) == 10000
+
+
+def test_rental_income_counts_in_total_receipts():
+    assert cf._build("1120s", rental_case())["total_receipts"] == cf._build("1120s", mail_case())["total_receipts"] + 12000
+
+
+def test_schedule_k_line_2_must_equal_form_8825():
+    q = rental_case()
+    q["form8825"]["workpaper"]["properties"][0]["amounts"]["10"] = "2001"
+    q["form8825"]["digest"] = workpaper_digest(q["form8825"]["workpaper"])
+    with pytest.raises((DiagnosticError, ValueError), match="Form 8825"):
+        cf._build("1120s", q)
+
+
+def test_rental_depreciation_needs_an_answer_about_form_4562():
+    q = rental_case(**{"10": "0", "14": "2000"})
+    with pytest.raises(DiagnosticError, match="rental_form_4562"):
+        approve(q)
+    q["filing"]["rental_form_4562"] = "not required"
+    approve(q)
+
+
+def gains_case():
+    """mail_case with stock sold: a 300 short-term loss, a 900 long-term gain and 100 of fund distributions."""
+    q = mail_case()
+    q["sources"]["schedule_d"] = {"short_proceeds": "700", "short_basis": "1000", "long_proceeds": "2900",
+                                  "long_basis": "2000", "distributions": "100", "direct_only": True}
+    w = workpaper({"1": "83760", "7": "-300", "8a": "1000", "16a": "486", "16c": "486", "16d": "35987"},
+                  [period("2025-01-01", "2025-12-31", {"SH1": 50, "SH5": 50}, "stock-ledger")],
+                  ["SH1", "SH5"], [payment("1", "SH1", "17993"), payment("2", "SH5", "17994")], "83760")
+    q["allocation"] = {"workpaper": w, "digest": workpaper_digest(w)}
+    q["schedule_m1"]["net_income_per_books"] = "84460"
+    return q
+
+
+@needs_templates
+def test_a_return_with_stock_sales_prints_schedule_d_and_can_be_mailed():
+    q = gains_case()
+    form = printed(q)["1120ssd"]
+    got = {line: Decimal(form[(1, line)]) for line in ("1a.d", "1a.e", "1a.h", "7", "8a.h", "13", "15")}
+    assert got == {"1a.d": 700, "1a.e": 1000, "1a.h": -300, "7": -300, "8a.h": 900, "13": 100, "15": 1000}
+    assert form[(1, "cb2")] == "X" and form[(1, "w2")] == "00-0000006"
+    _, _, manifest = build_1120s_pdf(q, TEMPLATES, approval=approve(q))
+    assert "1120ssd" in [item["form"] for item in manifest["forms"]]
+
+
+@pytest.mark.parametrize("line,amount", [("7", "-299"), ("8a", "999")])
+def test_schedule_k_gains_must_equal_schedule_d(line, amount):
+    q = gains_case()
+    q["allocation"]["workpaper"]["schedule_k"][line]["amount"] = amount
+    q["allocation"]["digest"] = workpaper_digest(q["allocation"]["workpaper"])
+    change = Decimal(amount) - {"7": -300, "8a": 1000}[line]
+    q["schedule_m1"]["net_income_per_books"] = str(84460 + change)
+    with pytest.raises((DiagnosticError, ValueError), match="Schedule D"):
+        cf._build("1120s", q)
+
+
 def test_the_example_file_is_this_return():
     from pathlib import Path
 

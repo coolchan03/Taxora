@@ -4,9 +4,10 @@
 
 - **Form 1120-S has a filing copy** for simple returns (`taxora/form1120s_filing.py`, a new print-only `filing` part). Page 1 now prints lines 1a, 1b, 24a-24d, 28a, 28b and item G. Each Schedule K-1 has both addresses, the service center, items F2 and F3, a Final K-1 mark for a shareholder who left, and box 17 code V.
 - **Statements:** each shareholder gets a Section 199A page (QBI and W-2 wages per share per day, UBIA by shares held on the last day, 26 CFR 1.199A-2) and the Schedule K-3 notice. Schedules L, M-1 and M-2 detail prints too.
-- **Forms 4562 and 4797** (`taxora/business_attachments.py`): equipment entered on a 1120 or 1120-S return fills Form 4562, including section 179 and a statement for more than two items. Equipment sales on a 1120 return fill Form 4797. Form 4562 now carries the name and EIN. Their pages were rendered and looked at.
+- **Attached forms** (`taxora/business_attachments.py`): equipment entered on a 1120 or 1120-S return fills Forms 4562 and 4797, including section 179 and a statement for more than two items. A 1120-S also prints Form 8825 (up to eight rentals, counted in total receipts) and Schedule D for direct sales, each tied to its Schedule K line. Form 1065 drafts print Form 8825. The pages were rendered and looked at.
+- **Fix:** Form 1120-S page 1 lines 4 and 14 printed blank when they were figured from Form 4797 or 4562.
 - **It refuses** anything that needs a form the set doesn't hold, and names the line. `docs/FILING_COPIES.md` has the entries and limits; `examples/1120s-filing-2025-synthetic.json` is a sample.
-- **Checks:** the 329 test files that touch these forms or the generated reports gave 3,646 passed, 59 skipped, 60 failed and 17 errors in a cloud container. Every failure and error is on the starting commit too (missing PDFs, Tk, PyMuPDF). The full suite was not rerun for this change. Filled page 1, a Schedule K-1 and statement pages were rendered and looked at.
+- **Checks:** the 379 test files that touch these forms or the generated reports gave 4,091 passed, 63 skipped, 62 failed and 17 errors in a cloud container. Every failure and error is on the starting commit too (missing PDFs, Tk, PyMuPDF). The full suite was not rerun for this change.
 - **Limits:** when box 17 code AC is required stays UNVERIFIED, so the preparer must answer it (KNOWN_ISSUES.md). No tax professional has reviewed the printout. Nothing is e-filed.
 
 ## 2027-01-01: saved 2026 entries, 2026 names screen, Aera contra balances

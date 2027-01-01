@@ -23,10 +23,10 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names a form only | 0 | 0 | 0 |
 | - names no location | 0 | 0 | 0 |
 | - message not readable (dynamic) | 0 | 0 | 0 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 8,929 | 9,173 | +244 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 8,929 | 9,182 | +253 |
 | Other custom `*Error` classes | 0 | 0 | 0 |
 | Plain messages with a fix hint | 0 | 0 | 0 |
-| All refusal sites | 8,929 | 9,173 | +244 |
+| All refusal sites | 8,929 | 9,182 | +253 |
 
 Modules scanned: **836**. Modules with at least one refusal: **771**. Modules with plain refusals and no structured diagnostic yet: **0**. Modules that import `diagnostics`: **664**.
 
@@ -54,12 +54,12 @@ Modules scanned: **836**. Modules with at least one refusal: **771**. Modules wi
 | `form1120_chain.py` | 50 | 50 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_ms.py` | 50 | 50 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1041_return.py` | 48 | 48 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `form1120s_return.py` | 48 | 48 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `niche_calcs_exempt.py` | 47 | 47 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `support_calcs.py` | 47 | 47 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `workspace.py` | 47 | 47 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `niche_calcs_corp.py` | 46 | 46 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `hoa_pdf.py` | 45 | 45 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `form1120s_return.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form3800_part3_carryforward.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_pa_schedules.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_pdf.py` | 43 | 43 | 0 | 0 | 0 | 0 | 0 | 0 |

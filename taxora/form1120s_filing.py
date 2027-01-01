@@ -8,6 +8,7 @@ The return input may carry ``filing``, which the calculation never sees:
     credited_to_2026        line 28a; the rest of line 27 prints as the refund on line 28b
     shareholder_addresses   {shareholder id: {street, suite, city, state, zip}}
     gross_receipts_448c     an amount to report as box 17 code AC, or the words "not required"
+    rental_form_4562        "not required", when Form 8825 line 14 has depreciation that needs no Form 4562
     section_199a            {reviewed, businesses: [{name, sstb, qbi, w2_wages, ubia}],
                              qualified_reit_dividends, qualified_ptp_income}
 
@@ -30,7 +31,7 @@ from .diagnostics import refuse
 from .scorp_allocation import _allocate, _weights
 
 KEYS = ("electing", "form_2553_filed", "item_h", "irs_center", "credited_to_2026", "shareholder_addresses",
-        "gross_receipts_448c", "section_199a")
+        "gross_receipts_448c", "section_199a", "rental_form_4562")
 ITEM_H = {"final": "cb4", "name_change": "cb5", "address_change": "cb6"}
 ADDRESS = ("street", "suite", "city", "state", "zip")
 BUSINESS = ("name", "sstb", "qbi", "w2_wages", "ubia")
@@ -268,9 +269,22 @@ def problems(q, result, lines):
         out.append("page 1 line 24d needs Form 3800")
     if result.get("form4797_part3") or "form4797_inputs" in q["page1"]:
         out.append("the Form 4797 entries are not printed in this set")
+    rentals = result.get("form8825")
+    if rentals:
+        if any(Decimal(p["lines"]["14"]) for p in rentals["properties"]) \
+                and filing.get("rental_form_4562") != NOT_REQUIRED:
+            out.append('rental depreciation: a rental Form 4562 is not printed here, so rental_form_4562 must be '
+                       '"not required"')
+        if Decimal(rentals["summary"]["21"]):
+            out.append("Form 8825 line 21 needs a Form 4797 that is not printed here")
+        if rentals["activity_statement"]:
+            out.append("more than one rental activity needs a statement with each Schedule K-1")
+        if any("section 280A" in note for note in rentals["review"]):
+            out.append("a rental property has personal use over the section 280A limit")
     out += [f"Schedule K line {line} needs a form or statement that is not printed here"
             for line, value in result["schedule_k"].items() if value and line not in K_LINES
-            and {"9": "form_4797", "11": "form_4562"}.get(line) not in (result.get("sources") or {})]
+            and not (line == "2" and rentals)
+            and {"7": "schedule_d", "8a": "schedule_d", "9": "form_4797", "11": "form_4562"}.get(line) not in (result.get("sources") or {})]
     answers = result.get("schedule_b") or {}
     out += [f"Schedule B question {n} is Yes, which needs {what}" for n, what in B_ATTACHMENTS.items()
             if answers.get(n) is True]

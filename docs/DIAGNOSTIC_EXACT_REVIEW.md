@@ -331,7 +331,7 @@ show that line.
 | `form1065_pdf.py` | 930 | `PrintSetError` | Print set | n/a | n/a | class | 2024 Schedule D (Form 1065) official PDF printing is not verified: no 2024 field map. |
 | `form1065_pdf.py` | 995 | `PrintSetError` | Print set | n/a | n/a | class | A filing copy holds only what was approved: leave out attachments and unverified forms. |
 | `form1065_pdf.py` | 1010 | `PrintSetError` | Print set | n/a | n/a | class | Attachment {} is already part of the 1065 set. |
-| `form1065_pdf.py` | 1048 | `PrintSetError` | Print set | n/a | n/a | class | A filing copy must hold the whole return; not printed: {} |
+| `form1065_pdf.py` | 1055 | `PrintSetError` | Print set | n/a | n/a | class | A filing copy must hold the whole return; not printed: {} |
 | `form1120_credits.py` | 51 | `CorporateCreditError` | Form 1120 Schedule J | n/a | n/a | class | Enter a reviewed amount for {}. |
 | `form1120_credits.py` | 54 | `CorporateCreditError` | Form 1120 Schedule J | n/a | n/a | class | {} cannot be negative. |
 | `form1120_credits.py` | 82 | `CorporateCreditError` | Form 1120 Schedule J | n/a | n/a | class | controlled_group_member must be true or false. |
@@ -390,8 +390,8 @@ show that line.
 | `form1120_year_sources.py` | 122 | `SourceRegistryError` | Source registry | n/a | n/a | class | no registered 2024 source for {} |
 | `form1120_year_sources.py` | 129 | `SourceRegistryError` | Source registry | n/a | n/a | class | local reference {} does not match the pinned 2024 SHA-256 for {} |
 | `form1120_year_sources.py` | 147 | `SourceRegistryError` | Source registry | n/a | n/a | class | 2024 reference {} does not match its pinned SHA-256 ({}) |
-| `form1120s_pdf.py` | 501 | `PrintSetError` | Print set | n/a | n/a | class | A 2025 filing copy holds only what was approved: leave out attachments. |
-| `form1120s_pdf.py` | 513 | `PrintSetError` | Print set | n/a | n/a | class | Attachment {} is already part of the 1120-S set. |
+| `form1120s_pdf.py` | 519 | `PrintSetError` | Print set | n/a | n/a | class | A 2025 filing copy holds only what was approved: leave out attachments. |
+| `form1120s_pdf.py` | 531 | `PrintSetError` | Print set | n/a | n/a | class | Attachment {} is already part of the 1120-S set. |
 | `form1120s_print.py` | 328 | `PrintError` | Form 1120-S | n/a | n/a | class | A matching reviewed S-corporation allocation result is required. |
 | `form1120s_print.py` | 330 | `PrintError` | Form 1120-S | n/a | n/a | class | Only tax year 2025 S-corporation K-1 captions are supported. |
 | `form1120s_print.py` | 332 | `PrintError` | Form 1120-S | n/a | n/a | class | Only a review-only S-corporation allocation can be rendered by this draft bridge. |

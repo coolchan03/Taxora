@@ -461,6 +461,11 @@ def form_values(result, q, year=2025):
         f4797 = business_attachments.form4797(raw_sources.get("form_4797"), _header(q), pass_through=True)
         if f4797:
             values["4797"] = f4797
+        gains = business_attachments.schedule_d_1120s(raw_sources.get("schedule_d"), _header(q))
+        if gains:
+            values["1120ssd"] = gains
+        if result.get("form8825"):
+            values["8825"] = business_attachments.form8825(result["form8825"], _header(q))
     return values
 
 
@@ -469,11 +474,15 @@ def required_from_inputs(q, result, tax_year=2025):
     required = set()
     if "form4797_inputs" in q["page1"]:
         required.add("4797")
+    if "form8825" in q:
+        required.add("8825")
     sources = result.get("sources") or {}
     if "form_4562" in sources:
         required.add("4562")
     if "form_4797" in sources:
         required.add("4797")
+    if "schedule_d" in sources:
+        required.add("1120ssd")
     if "form_1125a" in sources:
         if tax_year == 2024:
             raise _missing_2024_template("1125a")

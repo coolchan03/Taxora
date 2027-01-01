@@ -13,7 +13,8 @@
 - **2026 entries** are saved in the client file, and a names screen fills the top of the printed 2026 Form 1040 set.
 - **2026 Forms 1065 and 1120-S** can be typed on screens, with up to six owners, and print as a whole set.
 - **2025 Form 1120-S copy to mail** for simple returns: page 1 receipts, payments, refund and item G, both addresses and the service center on each Schedule K-1, and a Section 199A statement and Schedule K-3 notice for each shareholder (`docs/FILING_COPIES.md`).
-- **2025 Forms 4562 and 4797** are filled on the official pages from the equipment entered on a Form 1120 return, and Form 4562 for Form 1120-S, so those returns can be mailed (`taxora/business_attachments.py`).
+- **2025 Forms 4562 and 4797** are filled on the official pages from the equipment entered on a Form 1120 or 1120-S return, so those returns can be mailed (`taxora/business_attachments.py`).
+- **2025 Form 1120-S** also prints Form 8825 (up to eight rentals) and Schedule D for direct sales. Form 1065 drafts print Form 8825.
 - **Aera import:** contra balances (accumulated depreciation, overdrafts, deficits) are accepted and listed for review.
 
 ## 1.0.14 (2026-12-30)

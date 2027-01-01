@@ -9,6 +9,7 @@ from taxora import business_attachments as ba
 from taxora.form4562_pdf import default_template_dir
 from taxora.print_set import build_print_set
 from test_form1120_sources import sources
+from test_form8825 import prop, q as rentals, run
 
 HEADER = {"name": "Synthetic Tiny Co.", "ein": "00-0000098"}
 TEMPLATES = default_template_dir()
@@ -39,3 +40,29 @@ def test_both_forms_print_on_the_official_pages():
     pdf, _ = build_print_set("1120", values, TEMPLATES)
     text = "\n".join(page.extract_text() for page in PdfReader(io.BytesIO(pdf)).pages)
     assert "Lathe" in text and "Form 1120 trade or business" in text
+
+
+def rental_model(count=6):
+    props = [prop(f"P{n}", rent=f"{n}000", **{"10": "500"}) for n in range(1, count + 1)]
+    return run(rentals(props, k1s=[{"name": "Upper LP", "ein": "00-0000001", "activity_id": "ACT1", "amount": "250"}]))
+
+
+def test_form_8825_puts_each_property_in_its_own_column():
+    form = ba.form8825(rental_model(), HEADER)
+    assert (form[(1, "w1")], form[(1, "w2")]) == (HEADER["name"], HEADER["ein"])
+    # Gross rents: A on line 2a, then B to D; E and F on page 2.
+    assert [Decimal(form[key]) for key in ((1, "2a"), (1, "w23"), (1, "w25"), (2, "2a"), (2, "w29"))] \
+        == [1000, 2000, 4000, 5000, 6000]
+    assert [Decimal(form[key]) for key in ((1, "19"), (1, "w82"), (2, "19"), (2, "w86"))] == [500, 3500, 4500, 5500]
+    assert form[(1, "w18")].startswith("P4") and form[(2, "w7")].startswith("P6")
+    assert (form[(2, "w6")], form[(2, "w12")], form[(2, "w25")], form[(2, "w26")]) == ("E", "F", "E", "F")
+    assert [Decimal(form[(1, line)]) for line in ("20a", "20b", "22a", "23")] == [21000, 3000, 250, 18250]
+    assert (form[(1, "w83")], form[(1, "w84")]) == ("Upper LP", "00-0000001")
+    assert (1, "15") not in form and (2, "w30") not in form  # reserved line, unused column
+
+
+def test_form_8825_refuses_more_than_eight_properties():
+    from taxora.diagnostics import DiagnosticError
+
+    with pytest.raises(DiagnosticError, match="eight"):
+        ba.form8825(rental_model(9), HEADER)

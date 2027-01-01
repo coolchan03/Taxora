@@ -1011,6 +1011,13 @@ def build_1065_pdf(q, template_dir, *, attachments=None, required_attachments=()
         if form not in allowed:
             raise PrintSetError(f"Form {form!r} has no mapped part in the {tax_year} 1065 print set.")
         values[form] = form_map
+    if tax_year == 2025 and "8825" not in values and (result["forms"].get("form8825")):
+        from .business_attachments import form8825
+
+        parts = q.get("k1_parts")
+        name = (parts["partnership"]["name_address"] if parts else "").partition(",")[0].strip()
+        values["8825"] = form8825(result["forms"]["form8825"],
+                                  {"name": name, "ein": result["forms"]["header"]["items"].get("D", "")})
     required = set(required_attachments) | required_from_inputs(q, result, tax_year=tax_year)
     pdf, manifest = build_return_set("1065", values, template_dir, required=sorted(required), copy=copy, unverified=unverified,
                                      year=tax_year)

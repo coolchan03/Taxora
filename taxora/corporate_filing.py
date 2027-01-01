@@ -115,7 +115,10 @@ def unsupported(form, values, lines):
                 out.append(f"{where}: the statement rows do not add up to {value}")
             continue
         named = re.search(r"attach(?:ed)?\s+(?:Form\s+)?(\d{3,4}(?:-[A-Z]+)?)\b", caption, re.I)
-        if named is None:
+        if "attach Schedule D (Form 1120-S)" in caption:
+            if "1120ssd" not in values:
+                out.append(f"{where} needs Schedule D (Form 1120-S)")
+        elif named is None:
             out.append(f"{where} calls for an attachment this set does not print ({caption.strip()})")
         elif named.group(1).replace("-", "").lower() not in values:
             out.append(f"{where} needs Form {named.group(1)}")
