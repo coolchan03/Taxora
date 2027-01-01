@@ -4,20 +4,15 @@ The amounts come from `schedule_c`, `schedule_se` and the return engine's Form 8
 checks the entries and places the results. Sources: f1040sc--2025.pdf, f1040sse--2025.pdf, f8995--2025.pdf,
 f1040s1--2025.pdf and f1040s2--2025.pdf.
 
-A home office uses the simplified method only: the Simplified Method Worksheet in the 2025 Instructions for
-Schedule C (https://www.irs.gov/pub/irs-prior/i1040sc--2025.pdf) and Publication 587 (2025), both read as stored
-web copies on 2027-01-01. The files themselves are not downloaded or hash-pinned (KNOWN_ISSUES.md).
+Line 30 and Form 8829 come from `individual_home`; line 13 and Form 4562 come from `individual_equipment`.
 
-Line 13 and Form 4562 come from `individual_equipment`.
-
-Refused rather than guessed: a loss, inventory, actual home office expenses (Form 8829), a
-statutory employee, and the health insurance and retirement plan deductions.
+Refused rather than guessed: a loss, inventory, a statutory employee, and the health insurance and retirement plan deductions.
 """
 import re
 from datetime import date
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 
-from . import individual_equipment as equipment
+from . import individual_equipment as equipment, individual_home as home
 from .corporate_filing import mail_problems
 from .individual_schedules import _no, _whole_amount, header
 from .schedule_c import EXPENSE_LINES, PRINTED_OTHER_EXPENSE_ROWS, schedule_c
@@ -30,12 +25,7 @@ FACTS = ("materially_participated", "no_inventory_or_cost_of_goods", "no_home_of
 REQUIRED = {"owner", "profession", "code", "name", "ein", "address", "accounting_method", "started_in_2025",
             "made_1099_payments", "gross_receipts", "returns", "expenses", "other_expenses",
             "social_security_wages", "facts"}
-OPTIONAL = {"will_file_1099s", "vehicle", "home_office"}
-HOME_FACTS = ("regular_and_exclusive_business_use", "main_place_of_business_or_meets_clients_there",
-              "only_home_and_only_business_using_it", "not_daycare_or_rental", "same_area_every_month_used",
-              "no_sale_of_business_assets")
-HOME = {"home_square_feet", "office_square_feet", "months_used", "gross_income_from_home", "facts"}
-HOME_RATE, HOME_LIMIT = 5, 300  # dollars a square foot, and the most square feet
+OPTIONAL = {"will_file_1099s", "vehicle", "home_office", "home_expenses"}
 LINES = tuple(line for line in EXPENSE_LINES if line != "13")  # line 13 is depreciation, from Form 4562
 VEHICLE_MILES = ("business_miles", "commuting_miles", "other_miles")
 VEHICLE_ANSWERS = {"available_off_duty": ("cb6", "cb7"), "another_vehicle": ("cb8", "cb9"),
@@ -71,29 +61,6 @@ def _vehicle(given):
     return {"line43": given["placed_in_service"], "miles_business": given["business_miles"],
             "miles_total": sum(given[miles] for miles in VEHICLE_MILES), "evidence": True,
             "other_vehicle": given["another_vehicle"], "available_off_duty": given["available_off_duty"]}
-
-
-def _home_office(given, before):
-    """Line 30 by the Simplified Method Worksheet; `before` is Schedule C without a home office."""
-    if type(given) is not dict or set(given) != HOME:
-        raise _no("business home_office needs exactly: " + ", ".join(sorted(HOME)) + ".")
-    facts = given["facts"]
-    wrong = [fact for fact in HOME_FACTS if type(facts) is not dict or facts.get(fact) is not True]
-    if wrong or set(facts) != set(HOME_FACTS):
-        raise _no("The simplified home office method needs these facts true: " + ", ".join(wrong or HOME_FACTS) + ".",
-                  "Otherwise figure the deduction by hand.")
-    for name, most in (("home_square_feet", 999999), ("office_square_feet", 999999), ("months_used", 12)):
-        if type(given[name]) is not int or not 1 <= given[name] <= most:
-            raise _no(f"business home_office {name} must be a whole number from 1 to {most}.")
-    if given["office_square_feet"] > given["home_square_feet"]:
-        raise _no("The home office is larger than the home.")
-    income = _whole_amount(given["gross_income_from_home"], "business home_office gross_income_from_home")
-    if income > Decimal(before["line7"]):
-        raise _no("business home_office gross_income_from_home is more than Schedule C line 7.")
-    # Line 2 is the average of the monthly areas, each at most 300; a month under 15 days counts as zero.
-    amount = Decimal(HOME_RATE * min(given["office_square_feet"], HOME_LIMIT) * given["months_used"]) / 12
-    limit = max(income - Decimal(before["line28"]), Decimal(0))
-    return min(amount, limit).quantize(Decimal("0.01"), ROUND_HALF_UP)
 
 
 def _check_text(q, given):
@@ -135,7 +102,7 @@ def figure(q, income):
     if given["owner"] not in ("taxpayer", "spouse") or given["owner"] not in q:
         raise _no("business owner must be taxpayer, or spouse on a joint return.")
     facts = given["facts"]
-    given_instead = {"no_home_office": "home_office" in given, "no_depreciation_or_form_4562": "depreciation" in q}
+    given_instead = {"no_home_office": bool(home.ENTRIES & set(given)), "no_depreciation_or_form_4562": "depreciation" in q}
     for fact, entered in given_instead.items():
         if entered and type(facts) is dict and facts.get(fact) is not False:
             raise _no(f"business {fact} must be false when that entry is given.")
@@ -170,17 +137,21 @@ def figure(q, income):
                    expenses={line: f"{value:.2f}" for line, value in amounts.items()}, line27a="0",
                    other_expenses=[(row["name"], f"{_whole_amount(row['amount'], 'other expense'):.2f}") for row in others],
                    vehicle=_vehicle(given["vehicle"]) if "vehicle" in given else None)
-    c, office, gear = schedule_c(**entries, home_office="0"), Decimal(0), equipment.check(q)
+    gear = equipment.check(q)
+
+    def figured(depreciation):
+        """Schedule C with this much on line 13, and its home office or None."""
+        taken = {**entries, "expenses": {**entries["expenses"], **({"13": f"{depreciation:.2f}"} if depreciation else {})}}
+        first = schedule_c(**taken, home_office="0")
+        office = home.figure(q, first)
+        if not office:
+            return first, None
+        return schedule_c(**taken, home_office=f"{office['amount']:.2f}", simplified_method=not office["form"],
+                          form8829=bool(office["form"])), office
+
     if gear:
-        before = Decimal(c["line29"])
-        if "home_office" in given:
-            before -= _home_office(given["home_office"], c)
-        gear = equipment.figure(q, gear, before, income["wages"])
-        entries["expenses"]["13"] = f"{gear['total']:.2f}"
-        c = schedule_c(**entries, home_office="0")
-    if "home_office" in given:
-        office = _home_office(given["home_office"], c)
-        c = schedule_c(**entries, home_office=f"{office:.2f}", simplified_method=True)
+        gear = equipment.figure(q, gear, lambda other: Decimal(figured(other)[0]["line31"]) + income["wages"])
+    c, office = figured(gear["total"] if gear else 0)
     profit = Decimal(c["line31"])
     if profit <= 0:
         raise _no("This business has a loss or no profit; the limits on a loss are not figured here.",
@@ -235,8 +206,8 @@ def _schedule_c_values(q, trade):
     out.update({(1, line): c["line" + line] for line in ("3", "5", "7", "28", "29", "31")})
     if "home_office" in given:
         out[1, "w10"], out[1, "w11"] = (str(given["home_office"][k]) for k in ("home_square_feet", "office_square_feet"))
-        if trade["office"]:
-            out[1, "30"] = f"{trade['office']:.2f}"
+    if trade["office"] and trade["office"]["amount"]:
+        out[1, "30"] = f"{trade['office']['amount']:.2f}"
     if given["other_expenses"]:
         for (name, amount), row in zip(OTHER_ROWS, given["other_expenses"]):
             out[2, name], out[2, amount] = row["name"].strip(), f"{Decimal(str(row['amount'])):.2f}"
@@ -260,6 +231,9 @@ def print_values(q, trade, qbi):
     if trade["equipment"] and trade["equipment"]["form"]:
         out["4562"] = equipment.print_values(trade["equipment"], {"name": top[1, "w1"], "ein": _ssn(owner)},
                                              given["profession"].strip())
+    if trade["office"] and trade["office"]["form"]:
+        out["8829"] = {(1, "w1"): f"{owner['first'].strip()} {owner['last'].strip()}", (1, "w2"): _ssn(owner),
+                       **home.form_8829(trade["office"]["form"])}
     if not trade["se"]["stop"]:  # under $400 of net earnings there is no tax and no Schedule SE
         out["1040s1"].update({(2, "15"): half, (2, "26"): half})
         out["1040s2"] = {**top, (1, "4"): tax, (2, "21"): tax}

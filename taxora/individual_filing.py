@@ -3,7 +3,7 @@
 Built: single, married filing jointly or head of household; W-2 wages, IRA and
 pension income, social security, interest and dividends with Schedule B, up to
 four dependents with Schedule 8812, the earned income credit with Schedule EIC,
-one sole proprietorship (Schedules C, SE, 1 and 2 and Forms 4562 and 8995),
+one sole proprietorship (Schedules C, SE, 1 and 2 and Forms 4562, 8829 and 8995),
 stock and fund sales (Schedule D and Form 8949),
 standard deduction with the age and blindness amounts, Schedule 1-A for seniors,
 or Schedule A, Tax Table and qualified dividend worksheet, withholding and

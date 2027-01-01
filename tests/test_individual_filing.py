@@ -798,6 +798,89 @@ def test_the_home_office_and_its_fact_must_agree():
         f.figure(q)
 
 
+ACTUAL_FACTS = {"regular_and_exclusive_business_use": True, "main_place_of_business_or_meets_clients_there": True,
+                "only_home_and_only_business_using_it": True, "not_daycare_or_rental": True,
+                "no_sale_of_business_assets": True, "used_through_the_end_of_2025": True,
+                "no_casualty_loss_or_home_improvement": True, "mortgage_only_to_buy_build_or_improve": True}
+
+
+def home_owner(**change):
+    """A 160 of 1,600 square foot office, 10%. Indirect 12,000 + 4,000 + 1,500 + 3,000 = 20,500 -> 2,050, direct 300.
+
+    Building 240,000: 10% is 24,000, x 2.564% = 615. Line 36: 2,350 + 615 = 2,965, so 47,035 of profit.
+    """
+    q = designer()
+    q["business"]["facts"]["no_home_office"] = False
+    q["business"]["home_expenses"] = {
+        "home_square_feet": 1600, "office_square_feet": 160, "first_used": "2021-04-01", "owns_home": True,
+        "gross_income_from_home": "62000", "indirect": {"16": "12000", "17": "4000", "18": "1500", "21": "3000"},
+        "direct": {"20": "300"}, "carryover_operating": "0", "carryover_depreciation": "0", "home_basis": "300000",
+        "land_value": "60000", "facts": dict(ACTUAL_FACTS), **change}
+    return q
+
+
+def renter(**change):
+    return home_owner(**{"owns_home": False, "home_basis": "0", "land_value": "0", "first_used": "2025-02-01",
+                         "indirect": {"19": "18000", "21": "2000"}, "direct": {}, **change})
+
+
+def test_actual_home_expenses_print_form_8829():
+    forms = f.figure(home_owner())
+    c, sheet = forms["1040sc"], forms["8829"]
+    assert _amounts(c, (1, "30"), (1, "31")) == [2965, 47035] and (1, "w10") not in c
+    assert (sheet[1, "w1"], sheet[1, "w2"]) == ("Sam Sample", "000-00-0001")
+    assert _amounts(sheet, *((1, n) for n in ("1", "2", "3", "7", "8", "w8", "w9", "w10", "w13", "20", "w15", "23", "24", "26",
+                                             "27", "30", "33", "36", "37", "38", "39", "40", "41", "42"))) == \
+        [Decimal(v) for v in ("160 1600 10 10 50000 12000 4000 1500 3000 300 20500 300 2050 2350 2350 615 615 2965 "
+                              "300000 60000 240000 24000 2.564 615").split()]
+    assert not {(1, "10"), (1, "w5"), (1, "4"), (1, "9")} & set(sheet)
+
+
+def test_a_renter_has_no_home_depreciation():
+    sheet = f.figure(renter())["8829"]
+    assert _amounts(sheet, (1, "w11"), (1, "36")) == [18000, 2000] and (1, "37") not in sheet
+
+
+def test_home_expenses_over_the_income_carry_to_2026():
+    """12,900 of home income less 12,000 leaves 900: operating costs use it, and the rest carries over."""
+    sheet = f.figure(home_owner(gross_income_from_home="12900"))["8829"]
+    assert _amounts(sheet, (1, "8"), (1, "27"), (1, "28"), (1, "36"), (1, "43"), (1, "44")) == [900, 900, 0, 900, 1450, 615]
+
+
+@pytest.mark.parametrize("change,why", [
+    (lambda q: q["business"].update(home_office=home_designer()["business"]["home_office"]), "both"),
+    (_set("business.home_expenses.office_square_feet", 1700), "larger than the home"),
+    (_set("business.home_expenses.first_used", "2025-02-01"), "first used"),
+    (_set("business.home_expenses.first_used", "1993-05-12"), "first used"),
+    (_set("business.home_expenses.home_basis", "0"), "home_basis"),
+    (_set("business.home_expenses.land_value", "300001"), "land"),
+    (_set("business.home_expenses.indirect", {"10": "5"}), "indirect"),
+    (_set("business.home_expenses.direct", {"16": "5"}), "direct"),
+    (_set("business.home_expenses.facts.not_daycare_or_rental", False), "not_daycare_or_rental"),
+    (_set("business.home_expenses.extra", "1"), "exactly"),
+    (_set("business.home_expenses.owns_home", False), "renter"),
+])
+def test_home_expenses_it_cannot_figure_are_refused(change, why):
+    q = home_owner()
+    change(q)
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(q)
+
+
+def test_actual_home_expenses_with_itemized_deductions_are_refused():
+    q = itemizer()
+    q["business"] = home_owner()["business"]
+    with pytest.raises(DiagnosticError, match="itemized"):
+        f.figure(q)
+
+
+@needs_templates
+def test_form_8829_mails_with_the_return():
+    q = home_owner()
+    text = pages(f.build_pdf(q, TEMPLATES, approval=approve(q)))
+    assert any("Expenses for Business Use of Your Home" in t for t in text)
+
+
 EQUIPMENT_FACTS = {"every_depreciated_item_is_listed": True, "no_vehicle_or_listed_property": True,
                    "no_building_improvement_or_amortization": True, "nothing_sold_or_retired_in_2025": True,
                    "general_system_without_elections_out": True, "bought_from_unrelated_sellers_for_this_business": True}

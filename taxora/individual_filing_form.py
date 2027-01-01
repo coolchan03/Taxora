@@ -6,12 +6,14 @@ that every question shown is answered; `individual_filing` checks the answers. A
 (path, value) pairs: it is shown while any of them holds.
 """
 from .diagnostics import refuse
+from . import individual_home
 from .individual_business import SAME_ADDRESS
 from .individual_equipment import YEARS
 
 YES_NO = (("yes", "Yes"), ("no", "No"))
 JOINT = (("filing_status", "mfj"),)
 HOH = (("filing_status", "hoh"),)
+HOME_METHOD = "business.home_office_method"
 SAME = "business.same_address"          # typed answers that are stored another way
 MONTHS = "months"
 SHARED = {"shared.ssns": "filer_ssns_valid_for_work", "shared.form_8867": "form_8867", "shared.no_8862": "no_form_8862"}
@@ -41,6 +43,24 @@ def _screen(title, fields=(), *, gate=None, tables=(), when=(), note=""):
 
 def _table(path, title, add, limit, fields, **more):
     return {"path": path, "title": title, "add": add, "limit": limit, "fields": fields, "optional": more.get("optional", False)}
+
+
+_HOME_COSTS = (("16", "mortgage interest"), ("17", "real estate taxes"), ("18", "insurance"), ("19", "rent"),
+               ("20", "repairs and maintenance"), ("21", "utilities"), ("22", "other expenses"))
+
+
+def _home(path, when, more):
+    """The questions both home office methods ask, with this method's own ones in the middle."""
+    return [_f(path + "home_square_feet", "Square feet of the whole home", "whole", when=when),
+            _f(path + "office_square_feet", "Square feet used for business", "whole", when=when),
+            _f(path + "gross_income_from_home", "Gross income from work done in the home", "money", when=when,
+               help="The gross income above if all the work is done there."), *more,
+            _fact(path + "facts.regular_and_exclusive_business_use", "The space is used regularly and only for business", when=when),
+            _fact(path + "facts.main_place_of_business_or_meets_clients_there",
+                  "It is the main place of business, where clients are met, or a separate building", when=when),
+            _fact(path + "facts.only_home_and_only_business_using_it", "Only one home, and no other business uses the space", when=when),
+            _fact(path + "facts.not_daycare_or_rental", "Not a daycare or a rental", when=when),
+            _fact(path + "facts.no_sale_of_business_assets", "No business property was sold in 2025", when=when)]
 
 
 def _person(who, name, when=()):
@@ -88,7 +108,8 @@ def screens():
     b, g, e, r, a = "business.", "capital_gains.", "earned_income_credit.", "retirement.", "itemized."
     car = (("business.has_vehicle", "yes"),)
     d, periods = "depreciation.", [(n, f"{n} years") for n in YEARS]
-    h, home = b + "home_office.", (("business.has_home_office", "yes"),)
+    h, x = b + "home_office.", b + "home_expenses."
+    simple, actual = ((HOME_METHOD, "simplified"),), ((HOME_METHOD, "actual"),)
     return [
         _screen("Filers and address", [
             _f("filing_status", "Filing status", "choice",
@@ -170,21 +191,30 @@ def screens():
             _ask(b + "vehicle.available_off_duty", "Available for personal use off duty?", when=car),
             _ask(b + "vehicle.another_vehicle", "Is another vehicle available for personal use?", when=car),
             _ask(b + "vehicle.evidence_is_written", "Is the evidence for the miles in writing?", when=car),
-            _ask(b + "has_home_office", "Claim a home office by the simplified method?",
-                 "$5 a square foot, up to 300. Actual expenses (Form 8829) can't be printed here."),
-            _f(h + "home_square_feet", "Square feet of the whole home", "whole", when=home),
-            _f(h + "office_square_feet", "Square feet used for business", "whole", when=home),
-            _f(h + "months_used", "Months used for business in 2025", "whole", when=home,
-               help="Count only months with 15 or more days of use."),
-            _f(h + "gross_income_from_home", "Gross income from work done in the home", "money", when=home,
-               help="The gross income above if all the work is done there."),
-            _fact(h + "facts.regular_and_exclusive_business_use", "The space is used regularly and only for business", when=home),
-            _fact(h + "facts.main_place_of_business_or_meets_clients_there",
-                  "It is the main place of business, where clients are met, or a separate building", when=home),
-            _fact(h + "facts.only_home_and_only_business_using_it", "Only one home, and no other business uses the space", when=home),
-            _fact(h + "facts.not_daycare_or_rental", "Not a daycare or a rental", when=home),
-            _fact(h + "facts.same_area_every_month_used", "The space was the same size in every month it was used", when=home),
-            _fact(h + "facts.no_sale_of_business_assets", "No business property was sold in 2025", when=home),
+            _f(HOME_METHOD, "Home office deduction", "choice", choices=(
+                ("none", "None"), ("simplified", "Simplified: $5 a square foot, up to 300"),
+                ("actual", "Actual expenses (Form 8829)"))),
+            *_home(h, simple, (_f(h + "months_used", "Months used for business in 2025", "whole", when=simple,
+                                  help="Count only months with 15 or more days of use."),)),
+            _fact(h + "facts.same_area_every_month_used", "The space was the same size in every month it was used", when=simple),
+            *_home(x, actual, (
+                _f(x + "first_used", "Home first used for the business", "date", when=actual),
+                _ask(x + "owns_home", "Does the owner own the home?", when=actual),
+                _f(x + "home_basis", "Home's cost, or its value when first used if lower", "money", when=actual,
+                   help="Include the land. Enter 0 for a rented home."),
+                _f(x + "land_value", "Land included in that amount", "money", when=actual, help="Enter 0 for a rented home."),
+                *(_money(f"{x}indirect.{line}", f"Whole home: {label}", "Only for the months of business use.", when=actual)
+                  for line, label in _HOME_COSTS),
+                *(_money(f"{x}direct.{line}", f"Office only: {label}", when=actual)
+                  for line, label in _HOME_COSTS if line in individual_home.DIRECT),
+                _f(x + "carryover_operating", "Operating expenses carried over from 2024", "money", when=actual,
+                   help="2024 Form 8829 line 43. Enter 0 for none."),
+                _f(x + "carryover_depreciation", "Depreciation carried over from 2024", "money", when=actual,
+                   help="2024 Form 8829 line 44. Enter 0 for none."))),
+            _fact(x + "facts.used_through_the_end_of_2025", "The space was still used for business at the end of 2025", when=actual),
+            _fact(x + "facts.no_casualty_loss_or_home_improvement", "No casualty loss and no improvement to the home", when=actual),
+            _fact(x + "facts.mortgage_only_to_buy_build_or_improve",
+                  "Any mortgage was only to buy, build or improve the home", when=actual),
             _fact(b + "facts.materially_participated", "The owner took an active part (material participation)"),
             _fact(b + "facts.no_inventory_or_cost_of_goods", "No inventory or cost of goods sold"),
             _fact(b + "facts.not_a_statutory_employee", "Not a statutory employee"),
@@ -371,7 +401,10 @@ def _join(q, answers):
         if business.pop("same_address"):
             business["address"] = SAME_ADDRESS
         business["facts"]["no_depreciation_or_form_4562"] = "depreciation" not in q
-        business["facts"]["no_home_office"] = not business.pop("has_home_office")
+        business["facts"]["no_home_office"] = business.pop("home_office_method") == "none"
+        if "home_expenses" in business:
+            for column in ("indirect", "direct"):
+                business["home_expenses"].setdefault(column, {})
         if business.pop("has_vehicle") != ("9" in business.setdefault("expenses", {})):
             raise _no("Line 9 and the question about car and truck expenses don't agree.",
                       "Enter the line 9 amount and answer Yes, or leave line 9 blank and answer No.")
@@ -433,6 +466,6 @@ def from_return(q):
                   "Use the return file as it is, or remove those entries.")
     if "business" in q:
         fields[SAME] = "yes" if q["business"].get("address") == SAME_ADDRESS else "no"
-        fields["business.has_home_office"] = "yes" if "home_office" in q["business"] else "no"
+        fields[HOME_METHOD] = "simplified" if "home_office" in q["business"] else "actual" if "home_expenses" in q["business"] else "none"
         fields["business.has_vehicle"] = "yes" if "vehicle" in q["business"] else "no"
     return {"fields": fields, "tables": rows}

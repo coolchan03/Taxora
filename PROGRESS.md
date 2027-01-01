@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-01: Form 8829 on a mailed 2025 Form 1040
+
+- **Actual home office expenses** print Form 8829 for a renter, or an owner who first used the home for business before 2025, with the standard deduction (`taxora/individual_home.py`, using `form8829_home_office`). What doesn't fit the income is shown as the carryover to 2026. It is also on the typed form.
+- **Refused:** Form 8829 with itemized deductions, daycare, casualty losses, home improvements, and an owned home first used for business in 2025.
+- **Checks:** samples match hand figures; the printed form and the phone-size screen were looked at. 96 related test files gave 1,423 passed, 35 skipped, 4 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
 ## 2027-01-01: equipment depreciation on a mailed 2025 Form 1040
 
 - **The `depreciation` entry** figures Schedule C line 13 and prints Form 4562 Parts I to IV for a sole proprietor's equipment: section 179, the special allowance, and yearly depreciation of new and older items (`taxora/individual_equipment.py`, using `corporate_4562`). It is also on the typed form.

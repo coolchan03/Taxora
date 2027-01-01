@@ -7,12 +7,13 @@ import pytest
 
 import test_individual_filing as cases
 from taxora import individual_business, individual_eic, individual_equipment, individual_filing, individual_filing_form as form
+from taxora import individual_home
 from taxora import individual_sales, individual_schedules
 from taxora.diagnostics import DiagnosticError
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = ("single", "joint", "family", "household", "saver", "older_couple", "older_single", "retired_couple",
-           "itemizer", "parent_eic", "couple_eic", "worker_eic", "banked", "designer", "home_designer", "investor")
+           "itemizer", "parent_eic", "couple_eic", "worker_eic", "banked", "designer", "home_designer", "home_owner", "renter", "investor")
 
 
 def _vehicle():
@@ -44,7 +45,7 @@ def test_every_question_the_return_needs_is_on_the_form():
     wanted = {f"confirm.{name}" for name in individual_filing.CONFIRM_NOT}
     wanted |= {f"business.facts.{n}" for n in individual_business.FACTS if n not in ("no_home_office", "no_depreciation_or_form_4562")}
     wanted |= {f"depreciation.facts.{n}" for n in individual_equipment.FACTS}
-    wanted |= {"business.has_home_office"} | {f"business.home_office.facts.{n}" for n in individual_business.HOME_FACTS}
+    wanted |= {"business.home_office_method"} | {f"business.home_expenses.facts.{n}" for n in individual_home.FACTS} | {f"business.home_office.facts.{n}" for n in individual_home.SIMPLE_FACTS}
     wanted |= {f"business.expenses.{n}" for n in individual_business.LINES}
     wanted |= {f"capital_gains.facts.{n}" for n in individual_sales.FACTS}
     wanted |= {f"itemized.facts.{n}" for n in individual_schedules.ITEM_FACTS}

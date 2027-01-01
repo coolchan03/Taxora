@@ -114,8 +114,8 @@ def check(q):
     return assets, entry, names
 
 
-def figure(q, checked, income_before, wages):
-    """{"total", "yearly", "source", "names", "form"}: `income_before` is the profit before depreciation."""
+def figure(q, checked, income_with):
+    """{"total", "yearly", "source", "names", "form"}: `income_with(other)` is line 11 income after the other depreciation."""
     assets, entry, names = checked
     source = {"reviewed": True, "assets": assets}
     if entry:
@@ -123,7 +123,7 @@ def figure(q, checked, income_before, wages):
         trial = {**source, "section179": {**entry, "active_income": "999999999"}}
         fields, total = corporate_4562.compute(trial)
         other = total - fields[SECTION_179]
-        source["section179"] = {**entry, "active_income": f"{max(income_before - other + wages, Decimal(0)):.2f}"}
+        source["section179"] = {**entry, "active_income": f"{max(income_with(other), Decimal(0)):.2f}"}
     fields, total = corporate_4562.compute(source)
     groups = sum((fields.get(box, Decimal(0)) for box in GROUPS), Decimal(0))
     if groups and q["business"]["started_in_2025"]:
