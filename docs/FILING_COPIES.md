@@ -19,7 +19,7 @@ The first command prints the digest. If anything in the input changes, the old d
 | FORM | What it covers |
 |---|---|
 | `1065`, `1120`, `1120s`, `1120h` | Federal business returns within the printer's limits |
-| `1040` | Single or joint wage earners, standard deduction |
+| `1040` | Single, joint or head of household wage earners, standard deduction, up to four dependents |
 | `ms-80-105`, `la-it540` | Simple resident wage returns, with identity boxes printed |
 | `state` | Any other 2025 state form with a checked print map |
 
@@ -29,6 +29,15 @@ The first command prints the digest. If anything in the input changes, the old d
 (`{"SH1": {"street", "city", "state", "zip"}}`) and, when there is business income, `section_199a`
 (`{"trade", "sstb", "qbi", "w2_wages", "ubia"}` for the whole corporation, split by the K-1 percentage, or
 `{"none": true}`). A K-1 code that needs its own statement is refused.
+
+## Dependents on the 1040
+
+Add `dependents`, a list of `{"first", "last", "ssn", "relationship", "birth_date", "lived_with_you_over_half_year",
+"lived_in_us", "full_time_student", "disabled", "us_citizen_or_resident", "meets_dependent_tests"}`, and answer
+`confirm.has_dependents` true. Head of household is `"filing_status": "hoh"` with
+`"paid_over_half_cost_of_home": true`. With three or more children under 17 add `income.ss_medicare_withheld`
+(W-2 boxes 4 plus 6). Schedule 8812 prints with the return. Returns low enough for the earned income credit are
+still refused.
 
 ## `--form state`
 
