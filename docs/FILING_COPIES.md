@@ -46,6 +46,13 @@ still refused.
   `months_in_home` (months lived with you in the United States). Schedule EIC prints when there is a qualifying child.
 - `income.unemployment` (1099-G box 1) prints on Schedule 1.
 
+## Itemized deductions
+
+Add `"itemized": {"medical", "state_income_taxes", "real_estate_taxes", "personal_property_taxes",
+"mortgage_interest", "mortgage_average_balance", "cash_gifts"}` and answer `confirm.itemizes` true. Refused: a
+mortgage over $750,000, cash gifts over 60% of income, sales tax in place of income tax, noncash gifts, and
+itemizing when the standard deduction is larger.
+
 ## Filling in a 1040 on screen
 
 You don't have to write the JSON file. On the desktop choose **Filing copies > Fill in a 1040 instead...**; on the

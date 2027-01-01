@@ -55,3 +55,11 @@ def test_the_earned_income_credit_can_be_claimed_on_the_form():
                                 "earned_income_credit.taxpayer_birth_date": "1995-03-04",
                                 "no_prior_disallowance": "1", "payments.w2_withholding": "500"}))
     assert float(f.compute(q)["27a"]) == 312
+
+
+def test_itemized_deductions_can_be_entered_on_the_form():
+    q = e.build(dict(SINGLE, **{"income.wages": "100000", "income.medicare_wages": "100000",
+                                "itemize": "1", "itemized.state_income_taxes": "6000",
+                                "itemized.real_estate_taxes": "5000", "itemized.mortgage_interest": "12000",
+                                "itemized.mortgage_average_balance": "300000", "itemized.cash_gifts": "2000"}))
+    assert float(f.compute(q)["12e"]) == 25000

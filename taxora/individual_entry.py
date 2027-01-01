@@ -6,7 +6,7 @@ checking, so nothing is validated twice here.
 from taxora.individual_filing import CONFIRM_NOT, DEPENDENT, INCOME, RELATIONS
 
 # kind: "text", "bool" (a check box), or a tuple of choices.
-NONE_APPLY = ("None of these apply: claimed as someone's dependent; itemizing; foreign accounts or trusts; any "
+NONE_APPLY = ("None of these apply: claimed as someone's dependent; foreign accounts or trusts; any "
               "other income, adjustment or credit; tips, overtime or car loan deduction; "
               "marketplace insurance; household employee; tax-exempt interest; dependent care or employer HSA; "
               "deceased filer; identity protection PIN; nonresident or dual-status alien; main home outside the U.S.")
@@ -57,6 +57,15 @@ SECTIONS = (
          ("earned_income_credit.spouse_birth_date", "Spouse birth date (YYYY-MM-DD)", "text"),
          ("could_be_child_of_another", "Someone else could claim me as their qualifying child", "bool"),
          ("no_prior_disallowance", "The IRS has never reduced or denied this credit for me", "bool")])]
+    + [("Itemized deductions (Schedule A)",
+        [("itemize", "Itemize instead of taking the standard deduction", "bool")]
+        + [(f"itemized.{name}", label, "text") for name, label in (
+            ("medical", "Medical and dental expenses not reimbursed"),
+            ("state_income_taxes", "State and local income taxes paid"),
+            ("real_estate_taxes", "Real estate taxes"), ("personal_property_taxes", "Personal property taxes"),
+            ("mortgage_interest", "Home mortgage interest (Form 1098 box 1)"),
+            ("mortgage_average_balance", "Average mortgage balance in 2025"),
+            ("cash_gifts", "Cash gifts to charity"))])]
     + [(f"{title} payers (only over $1,500)",
         [(f"{part}.{n}.{key}", f"Payer {n + 1} {key}", "text") for n in range(PAYER_ROWS) for key in ("name", "amount")])
        for part, title in (("interest_payers", "Interest"), ("dividend_payers", "Dividend"))]
@@ -102,6 +111,8 @@ def build(values):
                 for n in range(PAYER_ROWS) if given.get(f"{payers}.{n}.name")]
         if rows:
             q[payers] = rows
+    if on("itemize"):
+        q["itemized"] = part("itemized.")
     if on("claim_eic"):
         q["earned_income_credit"] = dict(part("earned_income_credit."),
                                          could_be_qualifying_child_of_another=on("could_be_child_of_another"),
@@ -109,6 +120,7 @@ def build(values):
     q["confirm"] = {}
     if on("none_apply"):
         listed = {"has_dependents": bool(dependents), "claims_earned_income_credit": on("claim_eic"),
+                  "itemizes": on("itemize"),
                   "age_65_or_blind": any(q.get(w, {}).get(f) for w in ("taxpayer", "spouse")
                                          for f in ("born_before_1961", "blind"))}
         q["confirm"] = {name: listed.get(name, False) for name in CONFIRM_NOT}

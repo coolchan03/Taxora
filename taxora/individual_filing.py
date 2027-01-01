@@ -3,7 +3,7 @@
 Built: single, married filing jointly or head of household, with up to four dependents (child tax
 credit, other dependent credit and Schedule 8812); W-2 wages, interest and dividends (with Schedule B),
 pensions, IRA distributions, Social Security benefits and unemployment (Schedule 1); the earned income credit
-(with Schedule EIC); standard deduction with the age 65 and blind
+(with Schedule EIC); itemized deductions (Schedule A); standard deduction with the age 65 and blind
 additions and the Schedule 1-A senior deduction; Tax Table and qualified dividend worksheet, withholding and
 estimated payments, refund by check (the IRS has largely stopped mailing them: add direct deposit). Every other fact is confirmed absent or the return is refused.
 Source: f1040--2025.pdf (standard deduction amounts are printed beside line 12e).
@@ -23,6 +23,7 @@ from .eic_2025 import LIMIT
 from .field_map_generated import mapped_lines
 from .filing_approval import signed
 from .form1040_from_data import form1040_from_data
+from .individual_schedule_a import salt_limit
 from .form1040_pdf import _convert, default_template_dir  # noqa: F401 - filing_approval uses it
 from .print_set import build_return_set
 from .schedule_1a_1040 import schedule_1a
@@ -48,6 +49,8 @@ DEPENDENT = ("first", "last", "ssn", "relationship", "birth_date", "lived_with_y
 YES_NO = DEPENDENT[5:]
 EIC_ASKED = ("taxpayer_birth_date", "spouse_birth_date", "could_be_qualifying_child_of_another",
              "no_prior_disallowance")
+ITEMIZED = ("medical", "state_income_taxes", "real_estate_taxes", "personal_property_taxes", "mortgage_interest",
+            "mortgage_average_balance", "cash_gifts")
 EIC_RELATION = {"Stepsibling": "stepbrother", "Half sibling": "half brother", "Grandchild": "descendant",
                 "Niece": "descendant", "Nephew": "descendant"}
 # Box widths in points, from the pinned 2025 Form 1040.
@@ -59,7 +62,7 @@ INCOME = ("wages", "medicare_wages", "interest", "dividends", "qualified_dividen
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments",
          "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers",
-         "earned_income_credit"}
+         "earned_income_credit", "itemized"}
 OPTIONAL = PARTS - {"filing_status", "taxpayer", "address", "digital_assets", "confirm", "income", "payments"}
 # Added to the standard deduction for each box checked on line 12d (Standard Deduction Chart).
 AGE_OR_BLIND = {"single": 2000, "hoh": 2000, "mfj": 1600}
@@ -105,7 +108,7 @@ def _checked(q):
     # has_dependents is true exactly when dependents are listed; every other answer is false.
     flagged = _flags(q)
     listed = {"has_dependents": bool(dependents), "age_65_or_blind": any(flagged.values()),
-              "claims_earned_income_credit": "earned_income_credit" in q}
+              "claims_earned_income_credit": "earned_income_credit" in q, "itemizes": "itemized" in q}
     unanswered = [name for name in CONFIRM_NOT if type(confirm) is not dict
                   or confirm.get(name) is not listed.get(name, False)]
     if unanswered or set(confirm) - set(CONFIRM_NOT):
@@ -218,6 +221,38 @@ def _agi(status, income):
             + _social_security(status, income))
 
 
+def _itemized(q, agi, standard):
+    """{line: Decimal} for Schedule A, or None when the standard deduction is taken."""
+    if "itemized" not in q:
+        return None
+    given = q["itemized"]
+    if type(given) is not dict or set(given) - set(ITEMIZED):
+        raise _no("itemized takes only: " + ", ".join(ITEMIZED) + ".")
+    v = {name: _money(given.get(name, "0"), name) for name in ITEMIZED}
+    status = q["filing_status"]
+    if v["mortgage_interest"]:
+        if not v["mortgage_average_balance"]:
+            raise _no("Give mortgage_average_balance, the average balance of the loan in 2025.")
+        if v["mortgage_average_balance"] > 750000:
+            raise _no("A mortgage over $750,000 needs the Publication 936 limit, which is not figured.")
+    cents = Decimal("0.01")
+    floor = (max(agi, 0) * Decimal("0.075")).quantize(cents)
+    limit, _work = salt_limit(status, int(agi * 100))
+    a = {"1": v["medical"], "2": agi, "3": floor, "4": max(v["medical"] - floor, Decimal(0)),
+         "5a": v["state_income_taxes"], "5b": v["real_estate_taxes"], "5c": v["personal_property_taxes"]}
+    a["5d"] = a["5a"] + a["5b"] + a["5c"]
+    a["5e"] = a["7"] = min(a["5d"], Decimal(limit) / 100)
+    a["8a"] = a["8e"] = a["10"] = v["mortgage_interest"]
+    a["11"] = a["14"] = v["cash_gifts"]
+    if v["cash_gifts"] > max(agi, 0) * Decimal("0.60"):
+        raise _no("Cash gifts over 60% of income carry forward, which is not figured.")
+    a["17"] = a["4"] + a["7"] + a["10"] + a["14"]
+    if a["17"] <= standard:
+        raise _no(f"Itemized deductions of {a['17']:,.2f} are not more than the standard deduction of "
+                  f"{standard:,}; remove itemized.")
+    return a
+
+
 def _eic(q, income):
     """The eic= argument of form1040_from_data, or None when the credit is not claimed."""
     if "earned_income_credit" not in q:
@@ -328,11 +363,13 @@ def _compute(q):
     if any(old.values()):
         senior = schedule_1a(filing_status=status, line1=f"{_agi(status, income):.2f}", reviewed=True,
                              line36a_eligible=bool(old.get("taxpayer")), line36b_eligible=bool(old.get("spouse")))
+    itemized = _itemized(q, _agi(status, income), standard)
     entered = {"1z": income["wages"], "2b": income["interest"], "3a": income["qualified_dividends"],
                "3b": income["dividends"], "4b": income["ira_taxable"], "5b": income["pensions_taxable"], "6b": social,
-               "12e": standard, "13b": senior["38"] if senior else 0, "25d": withheld,
+               "12e": itemized["17"] if itemized else standard, "13b": senior["38"] if senior else 0, "25d": withheld,
                "26": payments["estimated_payments"], "30": 0}
-    result = form1040_from_data(filing_status=q["filing_status"], itemized=False,
+    result = form1040_from_data(filing_status=q["filing_status"], itemized=bool(itemized),
+                                schedule_a_line7=f"{itemized['7']:.2f}" if itemized else None,
                                 lines={line: f"{Decimal(v):.2f}" for line, v in entered.items()},
                                 child_credits=children, eic=_eic(q, income),
                                 schedule1={"part1": {"7": f"{income['unemployment']:.2f}"}}
@@ -348,7 +385,7 @@ def _compute(q):
                   "35a": lines["34"], "36": "0.00"})
     extra = {"schedule1": ({"7": f"{income['unemployment']:.2f}", "10": lines["8"]}
                            if income["unemployment"] else None),
-             "eic": result["trace"].get("eic")}
+             "eic": result["trace"].get("eic"), "schedule_a": itemized}
     return lines, result["trace"].get("schedule8812") if children else None, senior, extra
 
 
@@ -425,7 +462,7 @@ def _schedule_eic(q, tested):
 
 
 def digest(q):
-    lines, s8812, senior, _extra = _compute(q)
+    lines, s8812, senior, extra = _compute(q)
     content = {"input": q, "lines": lines, "schedule8812": s8812 and s8812["lines"],
                "schedule1a": senior and senior["38"]}
     raw = json.dumps(content, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
@@ -501,6 +538,10 @@ def build_pdf(q, template_dir, *, approval=None):
     if extra["schedule1"]:
         forms["1040s1"] = {(1, "w1"): _names(q), (1, "w2"): q["taxpayer"]["ssn"],
                            **{(1, k): v for k, v in extra["schedule1"].items()}}
+    if extra["schedule_a"]:
+        forms["1040sa"] = {(1, "w1"): _names(q), (1, "w2"): q["taxpayer"]["ssn"],
+                           **{(1, k): f"{v:.2f}" for k, v in extra["schedule_a"].items()
+                              if v and f"p1:{k}" in mapped_lines("1040sa", 2025)}}
     if Decimal(lines["27a"]) and q.get("dependents"):
         rows = extra["eic"]["schedule_eic"]["children"]
         if any(r["qualifies"] for r in rows):

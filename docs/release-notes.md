@@ -1,5 +1,9 @@
 # Taxora 1.0.15 release notes
 
+## Next (unreleased)
+- 1040 filing copies: earned income credit (Schedule EIC), unemployment, itemized deductions (Schedule A).
+- **Fixed:** itemized 2025 returns were charged a wildly overstated alternative minimum tax by the 1040 engine.
+
 ## 1.0.15 (2027-01-01)
 More of the app works without writing files by hand, and more returns can be mailed.
 
