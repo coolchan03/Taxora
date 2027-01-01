@@ -27,7 +27,7 @@ from pypdf import PdfReader, PdfWriter
 
 from . import individual_adjustments as personal, individual_business as business, individual_eic as eic, individual_filing_credits as extras
 from . import individual_filing_1a as additional, individual_filing_savings as savings
-from . import individual_early as early, individual_high_income as high, individual_home_energy as energy, individual_household as household, individual_ira_basis as basis, individual_k1 as passthrough, individual_marketplace as marketplace, individual_other_income as misc, individual_qbi as limited, individual_rental as rental
+from . import individual_early as early, individual_high_income as high, individual_home_energy as energy, individual_household as household, individual_ira_basis as basis, individual_k1 as passthrough, individual_marketplace as marketplace, individual_other_income as misc, individual_qbi as limited, individual_rental as rental, individual_rollovers as rollovers
 from . import individual_sales as sales, individual_schedules as schedules, individual_status as statuses
 from .business_attachments import _keys as box_keys
 from .corporate_filing import _stamped_page, mail_problems
@@ -64,7 +64,7 @@ PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "foreign_accounts", "foreign_tax", "marketplace", "age_blind",
             "retirement", "early_withdrawals", "itemized", "earned_income_credit", "direct_deposit", "business", "second_business", "business_deduction", "capital_gains", "depreciation",
-            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "high_income", "home_energy", "household", "k1_income", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
+            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "high_income", "home_energy", "household", "k1_income", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
             *additional.ENTRIES}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
@@ -208,7 +208,8 @@ def _figured(q):
         deduction = itemized["17"]
     rich = high.figure(q, income, trade, gains, rent, itemized, agi, k1, work)
     earned_income = income["wages"] + max(work["profit"] - work["half"] - work["sep"] if work else Decimal(0), Decimal(0))
-    nondeductible = basis.figure(q, retired, earned_income)
+    untaxed = rollovers.figure(q)
+    nondeductible = basis.figure(q, retired, earned_income, untaxed["ira"] if untaxed else Decimal(0))
     # A conversion doesn't owe the additional tax on early withdrawals.
     soon = early.figure(q, {**retired, "4b": retired["4b"] - nondeductible["conversion"]} if nondeductible else retired)
     extra_taxes = {**high.taxes(rich), **({"8": f"{soon['tax']:.2f}"} if soon and soon["tax"] else {}), **savings.hsa_tax(q)}
@@ -388,6 +389,8 @@ def _figured(q):
         attached["8880"] = savings.saver_values(q, saved)
     if gains:
         attached.update(sales.print_values(q, gains))
+    if untaxed:
+        attached.setdefault("1040", {}).update(untaxed["boxes"])
     return lines, result["trace"].get("schedule8812"), payers, seniors, itemized, earned, attached
 
 

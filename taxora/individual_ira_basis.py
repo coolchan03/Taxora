@@ -61,8 +61,11 @@ def _person(q, who, row):
     return sheet, sum(have[n] for n in ("distributions", "converted", "roth_distributions")), Decimal(done["taxable_cash"]) + conversion, conversion
 
 
-def figure(q, retired, earned):
-    """{"sheets": one Form 8606 for each filer who needs it, "conversion": its taxable part}, or None without the entry."""
+def figure(q, retired, earned, moved=Decimal(0)):
+    """{"sheets": one Form 8606 for each filer who needs it, "conversion": its taxable part}, or None without the entry.
+
+    `moved` is IRA money rolled over, which Form 8606 leaves out.
+    """
     if "ira_basis" not in q:
         return None
     given, filers = q["ira_basis"], [who for who in ("taxpayer", "spouse") if who in q]
@@ -82,9 +85,10 @@ def figure(q, retired, earned):
         raise _no("The IRA contributions are more than the earned income.")
     taken, taxed = sum(row[1] for row in people), sum(row[2] for row in people)
     gross = _whole_amount(q.get("retirement", {}).get("ira", {}).get("gross", "0"), "ira gross")
+    gross -= moved
     if taken > gross:
         raise _no(f"ira_basis has ${taken:,.2f} of withdrawals and conversions, more than the IRA gross of ${gross:,.2f}.",
-                  "The gross covers every IRA withdrawal and conversion, Roth included.")
+                  "The gross covers every IRA withdrawal and conversion, Roth included. A rollover is not one of them here.")
     wanted = taxed + gross - taken  # anything not on Form 8606 is fully taxable
     if retired["4b"] != wanted:
         raise _no(f"With Form 8606 the taxable IRA amount is ${wanted:,.2f}, not ${retired['4b']:,.2f}.", "Correct the taxable IRA amount.")

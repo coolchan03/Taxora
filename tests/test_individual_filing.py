@@ -2817,6 +2817,75 @@ def test_inventory_and_its_answer_must_agree():
         f.figure(q)
 
 
+ROLLOVER_FACTS = {name: True for name in ("moved_directly_or_within_60_days", "no_more_than_one_ira_to_ira_rollover_by_hand_in_12_months",
+                                          "nothing_moved_to_a_roth_account_from_another_kind")}
+GIFT_FACTS = {name: True for name in (
+    "each_giver_was_70_and_a_half_on_the_day_of_each_gift", "paid_by_the_ira_directly_to_public_charities_with_receipts",
+    "no_ira_deduction_ever_taken_for_a_year_the_giver_was_70_and_a_half", "not_also_deducted_on_schedule_a",
+    "not_from_an_active_sep_or_simple_ira")}
+OFFICER_FACTS = {name: True for name in (
+    "retired_public_safety_officer_because_of_age_or_disability", "premiums_for_the_officer_spouse_or_dependents",
+    "plan_is_from_the_officers_former_agency", "premiums_not_also_deducted")}
+
+
+def movers(**change):
+    """The retired couple, who also moved 12,000 of IRA and 20,000 of pension money, gave 8,000 and paid 3,000 of premiums."""
+    q = retired_couple()
+    q["retirement"].update(ira={"gross": "30000", "taxable": "10000"}, pension={"gross": "65000", "taxable": "40000"})
+    q["retirement"]["facts"]["no_rollover_qcd_or_pso"] = False
+    q.update(rollovers={"ira": "12000", "pension": "20000", "facts": dict(ROLLOVER_FACTS)},
+             charitable_ira_gifts={"taxpayer": "5000", "spouse": "3000", "facts": dict(GIFT_FACTS)},
+             public_safety_premiums={"amount": "3000", "facts": dict(OFFICER_FACTS)})
+    q.update(change)
+    return q
+
+
+def test_money_moved_or_given_is_not_taxed_and_checks_its_boxes():
+    lines, own, page = f.compute(movers()), f.compute(retired_couple()), f.figure(movers())["1040"]
+    assert {n: Decimal(lines[n]) for n in own if n not in ("4a", "5a")} == {n: Decimal(own[n]) for n in own if n not in ("4a", "5a")}
+    assert [Decimal(lines[n]) for n in ("4a", "4b", "5a", "5b")] == [30000, 10000, 65000, 40000]
+    assert {(1, "cb44"), (1, "cb45"), (1, "cb47"), (1, "cb48")} <= set(page) and not {(1, "cb46"), (1, "cb49")} & set(page)
+
+
+def rolled_over():
+    """An IRA moved in full: 4a is the total and 4b is zero."""
+    q = single()
+    q["retirement"] = {"ira": {"gross": "9000", "taxable": "0"}, "facts": {**RETIREMENT_FACTS, "no_rollover_qcd_or_pso": False}}
+    q["rollovers"] = {"ira": "9000", "pension": "0", "facts": dict(ROLLOVER_FACTS)}
+    return q
+
+
+def test_a_full_rollover_leaves_the_tax_alone():
+    lines, page = f.compute(rolled_over()), f.figure(rolled_over())["1040"]
+    assert [Decimal(lines[n]) for n in ("4a", "4b", "24")] == [9000, 0, Decimal(f.compute(single())["24"])]
+    assert (1, "cb44") in page and (1, "cb47") not in page
+
+
+def test_form_8606_leaves_out_a_rollover():
+    q = backdoor_roth()
+    gross = Decimal(q["retirement"]["ira"]["gross"])
+    before = f.compute(q)["4b"]
+    q["retirement"]["ira"]["gross"] = str(gross + 4000)
+    q["retirement"]["facts"]["no_rollover_qcd_or_pso"] = False
+    q["rollovers"] = {"ira": "4000", "pension": "0", "facts": dict(ROLLOVER_FACTS)}
+    assert f.compute(q)["4b"] == before
+
+
+@pytest.mark.parametrize("make,why", [
+    (lambda: movers(rollovers={"ira": "12001", "pension": "0", "facts": dict(ROLLOVER_FACTS)}), "IRA total"),
+    (lambda: movers(rollovers={"ira": "0", "pension": "0", "facts": dict(ROLLOVER_FACTS)}), "no amount"),
+    (lambda: movers(rollovers={"ira": "1", "pension": "0", "facts": {}}), "moved_directly"),
+    (lambda: movers(public_safety_premiums={"amount": "3001", "facts": dict(OFFICER_FACTS)}), "3,000"),
+    (lambda: movers(charitable_ira_gifts={"taxpayer": "108001", "spouse": "0", "facts": dict(GIFT_FACTS)}), "108,000"),
+    (lambda: {**rolled_over(), "charitable_ira_gifts": {"taxpayer": "1", "facts": dict(GIFT_FACTS)}}, "70 1/2"),
+    (lambda: {**retired_couple(), "rollovers": {"ira": "1", "pension": "0", "facts": dict(ROLLOVER_FACTS)}}, "no_rollover_qcd_or_pso"),
+    (lambda: {**single(), "rollovers": {"ira": "1", "pension": "0", "facts": dict(ROLLOVER_FACTS)}}, "retirement entry"),
+])
+def test_money_moved_it_cannot_check_is_refused(make, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(make())
+
+
 def k1_gains(**gains):
     """Single, 60,000 of wages, and 1,000 short-term and 2,000 long-term from an investment partnership.
 

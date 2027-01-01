@@ -1,5 +1,10 @@
 # Taxora progress
 
+## 2027-01-01: Rollovers and charitable IRA gifts on a mailed 2025 Form 1040
+
+- **Rollovers, charitable gifts paid by an IRA, and a retired public safety officer's premiums** check their boxes on lines 4c and 5c, and the taxable amounts must leave them out (`taxora/individual_rollovers.py`).
+- **Checks:** a couple with all three owes the same tax as one without them. The printed Form 1040 and the phone-size screens were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
 ## 2027-01-01: Inventory on a mailed 2025 Form 1040
 
 - **A business that sells goods** prints Schedule C Part III, with inventory valued at cost or at the lower of cost or market. Either business can have it (`inventory` in `taxora/individual_business.py`).

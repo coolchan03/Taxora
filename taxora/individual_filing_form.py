@@ -11,6 +11,7 @@ from .diagnostics import refuse
 from . import individual_home
 from .individual_business import SAME_ADDRESS
 from .individual_equipment import YEARS
+from .individual_schedules import SPECIAL
 
 YES_NO = (("yes", "Yes"), ("no", "No"))
 JOINT = (("filing_status", "mfj"),)
@@ -464,15 +465,42 @@ def screens():
         _screen("Age 65 or over, or blind", [*_age("taxpayer", "Taxpayer"), *_age("spouse", "Spouse", JOINT)],
                 gate=_ask("confirm.age_65_or_blind", "Is a filer 65 or over, or blind?")),
         _screen("IRA, pension and social security", [
-            _money(r + "ira.gross", "IRA distributions, total"), _money(r + "ira.taxable", "IRA distributions, taxable part"),
+            _money(r + "ira.gross", "IRA distributions, total", "Include money rolled over, converted or given to charity."), _money(r + "ira.taxable", "IRA distributions, taxable part"),
             _money(r + "pension.gross", "Pensions and annuities, total"),
             _money(r + "pension.taxable", "Pensions and annuities, taxable part"),
             _money(r + "social_security", "Social security benefits (box 5)", "Taxora figures the taxable part."),
             _fact(r + "facts.taxable_amounts_confirmed", "The taxable amounts above are checked"),
-            _fact(r + "facts.no_rollover_qcd_or_pso", "No rollover, charitable distribution or public safety officer exclusion"),
             _fact(r + "facts.no_lump_sum_election", "No lump-sum election for social security"),
             _fact(r + "facts.no_disability_pension_before_retirement_age", "No disability pension before retirement age")],
             gate=_ask("gate.retirement", "Is there IRA, pension or social security income?")),
+        _screen("Rollovers", [
+            _money("rollovers.ira", "IRA money rolled over", "Enter 0 for none. Count it in the IRA total above, not the taxable part.", optional=False),
+            _money("rollovers.pension", "Pension or work plan money rolled over", "Enter 0 for none. Count it in the pension total above, not the taxable part.", optional=False),
+            _fact("rollovers.facts.moved_directly_or_within_60_days", "The money went straight to the new account, or was put in within 60 days"),
+            _fact("rollovers.facts.no_more_than_one_ira_to_ira_rollover_by_hand_in_12_months",
+                  "No filer had more than one IRA-to-IRA rollover in 12 months, not counting transfers straight to the new account"),
+            _fact("rollovers.facts.nothing_moved_to_a_roth_account_from_another_kind", "None of it went from a traditional account to a Roth account")],
+            gate=_ask("gate.rollovers", "Was IRA or pension money rolled over to another account?"), when=(("gate.retirement", "yes"),)),
+        _screen("IRA gifts to charity", [
+            _money("charitable_ira_gifts.taxpayer", "Taxpayer's gifts paid straight from an IRA", "Enter 0 for none. Count them in the IRA total above, not the taxable part.", optional=False),
+            _money("charitable_ira_gifts.spouse", "Spouse's gifts paid straight from an IRA", "Enter 0 for none.", optional=False, when=JOINT),
+            _fact("charitable_ira_gifts.facts.each_giver_was_70_and_a_half_on_the_day_of_each_gift", "Each giver was at least 70½ on the day of each gift"),
+            _fact("charitable_ira_gifts.facts.paid_by_the_ira_directly_to_public_charities_with_receipts",
+                  "The IRA paid public charities directly, and there is a receipt for each gift"),
+            _fact("charitable_ira_gifts.facts.no_ira_deduction_ever_taken_for_a_year_the_giver_was_70_and_a_half",
+                  "No giver has deducted an IRA contribution made at 70½ or older"),
+            _fact("charitable_ira_gifts.facts.not_also_deducted_on_schedule_a", "The gifts are not also in the charity gifts on Schedule A"),
+            _fact("charitable_ira_gifts.facts.not_from_an_active_sep_or_simple_ira", "None came from a SEP or SIMPLE IRA that still gets employer contributions")],
+            gate=_ask("gate.ira_gifts", "Did an IRA pay a charity directly (a qualified charitable distribution)?"), when=(("gate.retirement", "yes"),)),
+        _screen("Retired public safety officer", [
+            _money("public_safety_premiums.amount", "Health or long-term care premiums paid with the pension", "Up to $3,000. Leave it out of the taxable pension above.", optional=False),
+            _fact("public_safety_premiums.facts.retired_public_safety_officer_because_of_age_or_disability",
+                  "The officer retired because of disability or reaching normal retirement age"),
+            _fact("public_safety_premiums.facts.premiums_for_the_officer_spouse_or_dependents", "The premiums cover the officer, the spouse or dependents"),
+            _fact("public_safety_premiums.facts.plan_is_from_the_officers_former_agency", "The pension is from the agency the officer retired from"),
+            _fact("public_safety_premiums.facts.premiums_not_also_deducted", "The premiums are not also deducted as medical costs")],
+            gate=_ask("gate.officer", "Is a filer a retired police officer, firefighter, chaplain or rescue worker whose pension pays health premiums?"),
+            when=(("gate.retirement", "yes"),)),
         _screen("IRA basis and Roth conversions (Form 8606)", [
             *_basis("taxpayer", "Taxpayer"), *_basis("spouse", "Spouse", JOINT),
             *(_fact("ira_basis.facts." + name, label) for name, label in _BASIS_FACTS)],
@@ -829,7 +857,7 @@ GATES = {"gate.schedule_b": ("interest_payers", "dividend_payers", "foreign_trus
          "gate.business": ("business",), "gate.second_business": ("second_business",), "gate.sales": ("capital_gains",), "gate.eic": ("earned_income_credit",),
          "gate.deposit": ("direct_deposit",),
          "gate.depreciation": ("depreciation",),
-         "gate.adjustments": ("adjustments",), "gate.ira": ("ira_deduction",), "gate.ira_basis": ("ira_basis",),
+         "gate.adjustments": ("adjustments",), "gate.ira": ("ira_deduction",), "gate.ira_basis": ("ira_basis",), "gate.rollovers": ("rollovers",), "gate.ira_gifts": ("charitable_ira_gifts",), "gate.officer": ("public_safety_premiums",),
          "gate.rentals": ("rentals",), "gate.k1": ("k1_income",), "gate.child_care": ("child_care",), "gate.education": ("education",),
          "gate.tips": ("tips",), "gate.overtime": ("overtime",), "gate.car_loans": ("car_loans",),
          "gate.savers": ("savers_credit",), "gate.hsa": ("hsa",), "gate.home_energy": ("home_energy",), "gate.foreign_tax": ("foreign_tax",), "gate.high": ("high_income",), "gate.business_deduction": ("business_deduction",),
@@ -954,6 +982,7 @@ def _join(q, answers):
         del q["home_energy"]["products"]
     if "retirement" in q:
         q["retirement"].setdefault("facts", {})["no_early_distribution_tax"] = "early_withdrawals" not in q
+        q["retirement"]["facts"]["no_rollover_qcd_or_pso"] = not SPECIAL & set(q)
     if "depreciation" in q:
         q["depreciation"].pop("depreciates_vehicle")
     business = q.get("business")
@@ -1025,7 +1054,7 @@ def from_return(q):
                     rows[path][-1][MONTHS] = _typed(months[n])
         elif path == "earned_income_credit.months_lived_with_you":
             continue
-        elif path in ("confirm.tips_overtime_or_car_loan_deduction", "business.address", "second_business.address", "business.facts.no_inventory_or_cost_of_goods", "second_business.facts.no_inventory_or_cost_of_goods", *(f"second_business.facts.{name}" for name in NOT_IN_A_SECOND), "retirement.facts.no_early_distribution_tax", "business.facts.no_home_office", "business.facts.no_depreciation_or_form_4562",
+        elif path in ("confirm.tips_overtime_or_car_loan_deduction", "retirement.facts.no_rollover_qcd_or_pso", "business.address", "second_business.address", "business.facts.no_inventory_or_cost_of_goods", "second_business.facts.no_inventory_or_cost_of_goods", *(f"second_business.facts.{name}" for name in NOT_IN_A_SECOND), "retirement.facts.no_early_distribution_tax", "business.facts.no_home_office", "business.facts.no_depreciation_or_form_4562",
                       "business.facts.no_health_insurance_or_retirement_plan_deduction"):
             continue
         elif renamed.get(path, path) in known:

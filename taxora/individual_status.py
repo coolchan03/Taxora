@@ -16,7 +16,7 @@ SURVIVOR_FACTS = ("spouse_died_in_2023_or_2024", "not_remarried_by_december_31_2
                   "could_have_filed_jointly_in_the_year_of_death",
                   "child_or_stepchild_not_foster_lived_with_the_filer_all_year", "paid_over_half_of_home_costs")
 # The entries a separate return can use. The rest are refused.
-SEPARATE_TAKES = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "foreign_accounts", "age_blind", "retirement", "early_withdrawals",
+SEPARATE_TAKES = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "foreign_accounts", "age_blind", "retirement", "early_withdrawals", "rollovers", "charitable_ira_gifts", "public_safety_premiums",
                   "itemized", "direct_deposit", "capital_gains", "business", "second_business", "business_deduction", "adjustments", "other_income", "tax_exempt",
                   "identity_pins", "high_income", "car_loans", "separate"}
 

@@ -98,6 +98,9 @@ def _whole_amount(value, name):
     return Decimal(str(value))
 
 
+SPECIAL = {"rollovers", "charitable_ira_gifts", "public_safety_premiums"}  # entries of individual_rollovers
+
+
 def retirement_lines(q, income, profit=Decimal(0), adjustments=Decimal(0), tax_exempt=Decimal(0)):
     """Form 1040 lines 4a to 6b as Decimals. A fully taxable distribution has no line 4a or 5a.
 
@@ -112,10 +115,13 @@ def retirement_lines(q, income, profit=Decimal(0), adjustments=Decimal(0), tax_e
     if type(given) is not dict or set(given) - RETIREMENT or "facts" not in given:
         raise _no("retirement takes only: " + ", ".join(sorted(RETIREMENT)) + " (facts is required).")
     facts = given["facts"]
-    expected = {f: f != "no_early_distribution_tax" or "early_withdrawals" not in q for f in RETIREMENT_FACTS}
+    entered = {"no_early_distribution_tax": "early_withdrawals" in q, "no_rollover_qcd_or_pso": bool(SPECIAL & set(q))}
+    expected = {f: not entered.get(f) for f in RETIREMENT_FACTS}
     wrong = [f for f in RETIREMENT_FACTS if type(facts) is not dict or facts.get(f) is not expected[f]]
     if wrong == ["no_early_distribution_tax"] and not expected[wrong[0]]:
         raise _no("retirement no_early_distribution_tax must be false when early_withdrawals is given.")
+    if wrong == ["no_rollover_qcd_or_pso"] and not expected[wrong[0]]:
+        raise _no("retirement no_rollover_qcd_or_pso must be false when rollovers, charitable_ira_gifts or public_safety_premiums is given.")
     if wrong or set(facts) != set(RETIREMENT_FACTS):
         raise _no("A filing copy needs these retirement facts true: " + ", ".join(wrong or RETIREMENT_FACTS) + ".",
                   "Early withdrawals go in the early_withdrawals entry. Otherwise the return needs a check box or a computation this printer does not produce.")

@@ -8,12 +8,12 @@ import pytest
 import test_individual_filing as cases
 from taxora import individual_business, individual_eic, individual_equipment, individual_filing, individual_filing_form as form
 from taxora import individual_adjustments, individual_home
-from taxora import individual_sales, individual_schedules
+from taxora import individual_rollovers, individual_sales, individual_schedules
 from taxora.diagnostics import DiagnosticError
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = ("single", "joint", "family", "household", "saver", "older_couple", "older_single", "retired_couple",
-           "itemizer", "parent_eic", "couple_eic", "worker_eic", "banked", "designer", "home_designer", "home_owner", "renter", "losing", "driver", "old_driver", "changed_driver", "insured", "graduate", "separated", "survivor", "laid_off", "high_earner", "high_earning_couple", "high_earning_owner", "high_earning_consultant", "fund_holder", "fund_holding_designer", "fund_holding_consultant", "retirement_saver", "health_saver", "part_year_saver", "early_withdrawer", "early_home_buyer", "early_couple", "account_holder", "saving_account_holder", "insured_at_market", "repaying", "insured_late_in_the_year", "improved_home", "solar_home", "world_investor", "backdoor_roth", "hsa_spender", "shareholder", "k1_investor", "k1_gains", "shopkeeper", "two_shops", "two_trades", "working_couple", "partner", "paid_partner", "shareholding_landlord", "shareholding_designer", "nanny_employer", "small_employer", "summer_employer", "basis_user", "basis_couple", "solar_family", "saving_student_family", "waiter", "minded_student_family", "student_family", "minded", "landlord", "limited_landlord", "new_landlord", "furnished_landlord",
+           "itemizer", "parent_eic", "couple_eic", "worker_eic", "banked", "designer", "home_designer", "home_owner", "renter", "losing", "driver", "old_driver", "changed_driver", "insured", "graduate", "separated", "survivor", "laid_off", "high_earner", "high_earning_couple", "high_earning_owner", "high_earning_consultant", "fund_holder", "fund_holding_designer", "fund_holding_consultant", "retirement_saver", "health_saver", "part_year_saver", "early_withdrawer", "early_home_buyer", "early_couple", "account_holder", "saving_account_holder", "insured_at_market", "repaying", "insured_late_in_the_year", "improved_home", "solar_home", "world_investor", "backdoor_roth", "hsa_spender", "shareholder", "k1_investor", "k1_gains", "movers", "rolled_over", "shopkeeper", "two_shops", "two_trades", "working_couple", "partner", "paid_partner", "shareholding_landlord", "shareholding_designer", "nanny_employer", "small_employer", "summer_employer", "basis_user", "basis_couple", "solar_family", "saving_student_family", "waiter", "minded_student_family", "student_family", "minded", "landlord", "limited_landlord", "new_landlord", "furnished_landlord",
            "investor")
 
 
@@ -58,7 +58,8 @@ def test_every_question_the_return_needs_is_on_the_form():
     wanted |= {f"business.expenses.{n}" for n in individual_business.LINES}
     wanted |= {f"capital_gains.facts.{n}" for n in individual_sales.FACTS}
     wanted |= {f"itemized.facts.{n}" for n in individual_schedules.ITEM_FACTS}
-    wanted |= {f"retirement.facts.{n}" for n in individual_schedules.RETIREMENT_FACTS if n != "no_early_distribution_tax"}
+    wanted |= {f"retirement.facts.{n}" for n in individual_schedules.RETIREMENT_FACTS if n not in ("no_early_distribution_tax", "no_rollover_qcd_or_pso")}
+    wanted |= {"gate.rollovers", "gate.ira_gifts", "gate.officer"} | {f"{name}.facts.{n}" for name, facts in individual_rollovers.FACTS.items() for n in facts}
     wanted |= {f"earned_income_credit.facts.{n}" for n in individual_eic.FACTS if n != "no_disallowed_credit_before"}
     assert wanted <= paths
 
