@@ -32,11 +32,11 @@ The first command prints the digest. If anything in the input changes, the old d
 | `filing_status: "hoh"` | Only for an unmarried filer with a listed qualifying child who lived with them |
 | `age_blind` | For each filer: `born_before_1961_01_02`, `blind`, `ssn_valid_for_work`. Adds to the standard deduction and prints Schedule 1-A for the deduction for seniors. Set `confirm.age_65_or_blind` to true with it |
 | `retirement` | `ira` and `pension` (each `gross` and `taxable`), `social_security` (net benefits, box 5) and five `facts` that must be true, including that no disability pension was paid before minimum retirement age. The taxable part of social security is figured |
+| `earned_income_credit` | `birth_dates` of each filer, `months_lived_with_you` (one number for each dependent), `filer_ssns_valid_for_work`, `could_be_qualifying_child_of_another`, `form_8867` and six `facts` that must be true. Figures line 27a from the EIC Table and prints Schedule EIC. Needed when income is low enough for the credit, even if none is due. `confirm.claims_earned_income_credit` must match the result |
 | `itemized` | Schedule A: `medical`, `state_income_tax` or `sales_tax`, `real_estate_tax`, `personal_property_tax`, `mortgage_interest_1098` with `mortgage_average_balance`, `cash_gifts`, and four `facts` that must be true. Set `confirm.itemizes` to true with it. Refused when the total isn't more than the standard deduction |
 | `interest_payers`, `dividend_payers`, `foreign_trust` | Schedule B. Needed when interest or ordinary dividends are over $1,500 |
 
-Refused: income low enough for the earned income credit (unless that credit is impossible, as for filers all 65 or over
-with no dependents), early distribution tax, rollovers, charitable IRA distributions, mortgage debt over $750,000, cash gifts over 60% of income, other Schedule A items, income over $200,000, a child who lived elsewhere (Form 8332),
+Refused: a child for the earned income credit who has no SSN valid for work or whom someone else could claim, early distribution tax, rollovers, charitable IRA distributions, mortgage debt over $750,000, cash gifts over 60% of income, other Schedule A items, income over $200,000, a child who lived elsewhere (Form 8332),
 a credit that was disallowed before (Form 8862), and Schedule 8812 Part II-B.
 
 ## Form 1120-S

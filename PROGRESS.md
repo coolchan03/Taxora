@@ -1,5 +1,12 @@
 # Taxora progress
 
+## 2027-01-01: earned income credit in a mailed 2025 Form 1040
+
+- **Earned income credit** (`taxora/individual_eic.py`, `earned_income_credit` entry in `docs/FILING_COPIES.md`): line 27a is figured with the existing step tests and EIC Table, and Schedule EIC prints up to three children. The claim answer must match the result, so a credit that is due can't be missed and one that isn't can't be claimed.
+- **Checked by hand:** a parent with one child (4,060), a couple with two (5,140) and a worker without children (312). The printed Schedule EIC and Form 1040 page 2 were looked at.
+- **Cents taken as dollars:** after the AMT fix below, 539 calculation test files were run with a probe for whole numbers reaching the dollar parser. Every one found was an amount entered in whole dollars. Paths those tests don't reach were not checked.
+- **Checks:** the 89 test files that touch this code or the reports gave 1,175 passed, 32 skipped, 4 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
 ## 2027-01-01: itemized deductions in a mailed 2025 Form 1040, and a 2025 AMT fix
 
 - **Fix, wrong since before v1.0.13:** `form1040_from_data` passed Schedule A line 7 to the 2025 Form 6251 in cents instead of dollars. With 14,000 of state taxes it added back 1,400,000. The 2024 and 2026 paths were right. A test that failed first now covers it.

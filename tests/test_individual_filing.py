@@ -466,3 +466,123 @@ def test_the_senior_deduction_is_added_back_for_the_alternative_minimum_tax(monk
     f.compute(older_couple())
     # The standard and senior deductions don't reduce alternative minimum taxable income.
     assert seen["result"]["trace"]["form6251"]["line4"] == "100000.00"
+
+
+EIC_FACTS = {"wages_are_all_earned_income": True, "no_combat_pay": True, "no_foreign_earned_income_exclusion": True,
+             "no_disallowed_credit_before": True, "all_children_who_qualify_are_listed": True,
+             "no_one_else_can_claim_the_children": True}
+
+
+def _with_eic(q, *months, **change):
+    people = [who for who in ("taxpayer", "spouse") if who in q]
+    q["earned_income_credit"] = {"birth_dates": dict.fromkeys(people, "1985-06-01"), "months_lived_with_you": list(months),
+                                 "filer_ssns_valid_for_work": True, "could_be_qualifying_child_of_another": False,
+                                 "form_8867": "not a paid preparer", "facts": dict(EIC_FACTS), **change}
+    q["confirm"]["claims_earned_income_credit"] = True
+    return q
+
+
+def _wages(q, wages, withheld="500"):
+    q["income"] = {"wages": wages, "medicare_wages": wages}
+    q["payments"] = {"w2_withholding": withheld}
+    return q
+
+
+def parent_eic():
+    """Head of household, 25,000 of wages, a child of 10.
+
+    1,375 is taxed: Tax Table 139, covered by 139 of the child tax credit; 1,700 is refundable.
+    EIC Table 25,000-25,050, one child: 4,328 - 15.98% x (25,025 - 23,350) = 4,060. Refund 500 + 1,700 + 4,060.
+    """
+    q = _wages(household(), "25000")
+    q["dependents"] = [child("Ann", "2015-05-01")]
+    return _with_eic(q, 12)
+
+
+def couple_eic():
+    """Joint, 40,000 of wages, two children. 8,500 taxed: 853, covered by the child credits (2,700 in all).
+
+    EIC Table 40,000-40,050: 7,152 - 21.06% x (40,025 - 30,470) = 5,140; the child of 18 gives no refundable part,
+    so line 28 is 1,700. Refund 500 + 1,700 + 5,140.
+    """
+    return _with_eic(_wages(family(), "40000"), 12, 9)
+
+
+def worker_eic():
+    """Single, 40, 15,000 of wages, no children: 649 - 7.65% x (15,025 - 10,620) = 312. Refund 500 + 312."""
+    return _with_eic(_wages(single(), "15000"))
+
+
+@pytest.mark.parametrize("case,expected", [
+    (parent_eic, {"16": 139, "19": 139, "24": 0, "27a": 4060, "28": 1700, "32": 5760, "34": 6260, "35a": 6260}),
+    (couple_eic, {"16": 853, "19": 853, "24": 0, "27a": 5140, "28": 1700, "34": 7340}),
+    (worker_eic, {"16": 0, "27a": 312, "28": 0, "34": 812}),
+])
+def test_the_earned_income_credit_matches_the_hand_figures(case, expected):
+    lines = f.compute(case())
+    assert {n: Decimal(lines[n]) for n in expected} == expected
+
+
+def test_schedule_eic_lists_each_child():
+    form = f.figure(couple_eic())["1040sei"]
+    assert form == {(1, "w1"): "Sam Sample & Pat Sample", (1, "w2"): "000-00-0001",
+                    (1, "w3"): "Ann Sample", (1, "w4"): "Benny Sample", (1, "w6"): "000-00-0013", (1, "w7"): "000-00-0015",
+                    (1, "w9"): "2", (1, "w10"): "0", (1, "w11"): "1", (1, "w12"): "7",
+                    (1, "w13"): "2", (1, "w14"): "0", (1, "w15"): "0", (1, "w16"): "7",
+                    (1, "w21"): "Child", (1, "w22"): "Child", (1, "w24"): "12", (1, "w25"): "9"}
+    assert "1040sei" not in f.figure(worker_eic())
+
+
+@pytest.mark.parametrize("born,facts,boxes", [
+    ("2004-06-01", {"student": True}, {"cb1"}),
+    ("2004-06-01", {"student": True, "disabled": True}, {"cb1"}),
+    ("2004-06-01", {"disabled": True}, {"cb2", "cb7"}),
+    ("2015-06-01", {"disabled": True}, set()),
+])
+def test_schedule_eic_age_boxes_follow_the_child(born, facts, boxes):
+    q = parent_eic()
+    q["dependents"] = [child("Ann", born, **facts)]
+    form = f.figure(q)["1040sei"]
+    assert {key for _, key in form if key.startswith("cb")} == boxes
+
+
+@needs_templates
+def test_a_return_with_the_earned_income_credit_can_be_mailed():
+    q = couple_eic()
+    text = pages(f.build_pdf(q, TEMPLATES, approval=approve(q)))
+    assert any("Qualifying Child Information" in t for t in text) and not any("NOT FOR FILING" in t for t in text)
+
+
+def test_a_filer_too_young_for_the_credit_says_so_and_can_file():
+    q = worker_eic()
+    q["earned_income_credit"]["birth_dates"]["taxpayer"] = "2003-01-01"
+    with pytest.raises(DiagnosticError, match="age 25 to 64"):
+        f.compute(q)
+    q["confirm"]["claims_earned_income_credit"] = False
+    assert Decimal(f.compute(q)["27a"]) == 0
+
+
+def _eic(path, value):
+    return _set("earned_income_credit." + path, value)
+
+
+@pytest.mark.parametrize("case,change,why", [
+    (parent_eic, _set("confirm.claims_earned_income_credit", False), "4,060"),
+    (parent_eic, _eic("months_lived_with_you", []), "months"),
+    (parent_eic, _eic("months_lived_with_you", [6]), "months"),
+    (parent_eic, _eic("months_lived_with_you", [True]), "months"),
+    (parent_eic, _eic("facts.no_one_else_can_claim_the_children", False), "no_one_else_can_claim_the_children"),
+    (parent_eic, _eic("birth_dates.taxpayer", "1960-12-31"), "born_before_1961_01_02"),
+    (parent_eic, _eic("birth_dates.taxpayer", "soon"), "birth"),
+    (parent_eic, _eic("form_8867", "yes"), "form_8867"),
+    (parent_eic, _eic("extra", 1), "exactly"),
+    (parent_eic, lambda q: q["dependents"][0].update(relationship="Friend"), "relationship"),
+    (parent_eic, lambda q: q["dependents"][0].update(ssn_valid_for_work=False), "SSN"),
+    (parent_eic, _eic("filer_ssns_valid_for_work", False), "filer_ssns_valid_for_work"),
+    (worker_eic, _eic("could_be_qualifying_child_of_another", None), "could_be_qualifying_child_of_another"),
+])
+def test_an_earned_income_credit_it_cannot_support_is_refused(case, change, why):
+    q = case()
+    change(q)
+    with pytest.raises((DiagnosticError, ValueError), match=why):
+        approve(q)

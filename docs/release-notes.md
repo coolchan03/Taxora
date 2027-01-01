@@ -18,7 +18,7 @@
 - **2025 Form 1065 copy to mail** now carries Forms 4562, 4797, 8825 and Schedule D, filled from the entries. Form 1120 prints Schedule D. Form 8949 prints for all three business returns from a list of sales.
 - **Fix:** the new Form 4562 for a Form 1120-S no longer adds section 179 to line 22.
 - **2025 fix, affects 1.0.14 and earlier:** Form 1040 returns with itemized deductions added back 100 times their state and local taxes for the alternative minimum tax. Refigure those returns.
-- **2025 Form 1040 copy to mail** now takes Schedule B, up to four dependents with Schedule 8812, head of household, filers 65 or over or blind (Schedule 1-A), pensions, IRA income, social security and itemized deductions (Schedule A).
+- **2025 Form 1040 copy to mail** now takes Schedule B, up to four dependents with Schedule 8812, head of household, filers 65 or over or blind (Schedule 1-A), pensions, IRA income, social security, itemized deductions (Schedule A) and the earned income credit (Schedule EIC).
 - **Aera import:** contra balances (accumulated depreciation, overdrafts, deficits) are accepted and listed for review.
 
 ## 1.0.14 (2026-12-30)

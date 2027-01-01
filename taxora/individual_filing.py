@@ -1,7 +1,10 @@
 """Drafts and approved filing copies of a simple 2025 Form 1040.
 
 Built: single, married filing jointly or head of household; W-2 wages, IRA and
-pension income, social security, interest and dividends with Schedule B, up to four dependents with Schedule 8812, standard deduction with the age and blindness amounts, Schedule 1-A for seniors, or Schedule A, Tax Table and qualified dividend worksheet, withholding and
+pension income, social security, interest and dividends with Schedule B, up to
+four dependents with Schedule 8812, the earned income credit with Schedule EIC,
+standard deduction with the age and blindness amounts, Schedule 1-A for seniors,
+or Schedule A, Tax Table and qualified dividend worksheet, withholding and
 estimated payments, refund by check (the IRS has largely stopped mailing them: add direct deposit). Every other fact is confirmed absent or the return is refused.
 Source: f1040--2025.pdf (standard deduction amounts are printed beside line 12e).
 """
@@ -13,7 +16,7 @@ from io import BytesIO
 
 from pypdf import PdfReader, PdfWriter
 
-from . import individual_schedules as schedules
+from . import individual_eic as eic, individual_schedules as schedules
 from .business_attachments import _keys as box_keys
 from .corporate_filing import _stamped_page, mail_problems
 from .diagnostics import refuse
@@ -33,7 +36,8 @@ CONFIRM_NOT = ("age_65_or_blind", "claimed_as_dependent", "has_dependents", "ite
                "tips_overtime_or_car_loan_deduction", "marketplace_insurance", "household_employment",
                "tax_exempt_interest", "dependent_care_or_employer_hsa", "deceased", "identity_protection_pin",
                "nonresident_or_dual_status_alien", "main_home_outside_us")
-ANSWERED_BY = {"has_dependents": "dependents", "age_65_or_blind": "age_blind", "itemizes": "itemized"}
+ANSWERED_BY = {"has_dependents": "dependents", "age_65_or_blind": "age_blind", "itemizes": "itemized",
+               "claims_earned_income_credit": "earned_income_credit"}
 SCHEDULE_B_LIMIT = Decimal("1500")
 # Box widths in points, from the pinned 2025 Form 1040.
 WIDTHS = {"first": 215, "last": 214, "street": 381, "apt": 48, "city": 294, "state": 63, "zip": 70,
@@ -42,7 +46,8 @@ AGI_LIMIT = Decimal("200000")
 INCOME = ("wages", "medicare_wages", "interest", "dividends", "qualified_dividends")
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
-OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "age_blind", "retirement", "itemized"}
+OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "age_blind",
+            "retirement", "itemized", "earned_income_credit"}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
                 "spouse": (("w17", "first"), ("w18", "last"), ("w19", "ssn"))}
@@ -121,9 +126,9 @@ def _checked(q):
     total = (income["wages"] + income["interest"] + income["dividends"]
              + retired["4b"] + retired["5b"] + retired["6b"])
     if total < EIC_LIMIT[status == "mfj"][min(len(dependents), 3)] \
-            and not schedules.credit_impossible(q, income, dependents):
-        raise _no("Income this low may qualify for the earned income credit, which is not figured.",
-                  "Prepare this return with the earned income credit worksheet.")
+            and "earned_income_credit" not in q and not schedules.credit_impossible(q, income, dependents):
+        raise _no("Income this low may qualify for the earned income credit.",
+                  "Add the earned_income_credit entry, which also settles that no credit is due.")
     payers = schedules.check_payers(q, income, SCHEDULE_B_LIMIT)
     if income["qualified_dividends"] > income["dividends"]:
         raise _no("qualified dividends can't be more than dividends.")
@@ -139,7 +144,7 @@ def compute(q):
 
 def _figured(q):
     """(Form 1040 lines, Schedule 8812 result or None, Schedule B payers, Schedule 1-A result or None,
-    Schedule A lines or None)."""
+    Schedule A lines or None, earned income credit or None)."""
     income, payments, dependents, payers, retired, agi = _checked(q)  # no adjustments are accepted
     filers = schedules.check_age_blind(q)
     seniors = schedules.figure_1a(q, filers, agi)
@@ -154,10 +159,14 @@ def _figured(q):
                "26": payments["estimated_payments"], "30": 0}
     credits = {"filer_tins": ["valid_ssn"] * (2 if "spouse" in q else 1), "dependents": dependents} if dependents else None
     result = form1040_from_data(filing_status=q["filing_status"], itemized=bool(itemized), child_credits=credits,
+                                eic=eic.inputs(q, income),
                                 schedule_a_line7=f"{itemized['7']:.2f}" if itemized else None,
                                 amt={"schedule1a_line37": seniors["37"]} if seniors else None,
                                 lines={line: f"{Decimal(v):.2f}" for line, v in entered.items()})
     lines = dict(result["form1040"])
+    earned = result["trace"].get("eic")
+    if earned:
+        eic.check_claim(q, earned)
     if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")):
         raise _no("This return owes additional taxes that need Schedule 2, which is not printed.")
     money = lambda v: f"{Decimal(v):.2f}"
@@ -166,12 +175,12 @@ def _figured(q):
                   "11b": lines["11a"], "25a": money(payments["w2_withholding"]),
                   "25b": money(payments["form1099_withholding"]), "25c": "0.00",
                   "35a": lines["34"], "36": "0.00"})
-    return lines, result["trace"].get("schedule8812"), payers, seniors, itemized
+    return lines, result["trace"].get("schedule8812"), payers, seniors, itemized, earned
 
 
 def figure(q):
     """{form: {(page, map key): text}} for Form 1040 and the schedules this return needs."""
-    lines, credit, payers, seniors, itemized = _figured(q)
+    lines, credit, payers, seniors, itemized, earned = _figured(q)
     page = _convert("1040", lines, 2025)
     page.update(_header_values(q))
     out = {"1040": page}
@@ -184,6 +193,9 @@ def figure(q):
         out["1040sa"] = schedules.schedule_a_values(q, itemized)
     if seniors:
         out["1040s1a"] = schedules.schedule_1a_values(q, seniors)
+    listed = eic.schedule_eic(q, earned) if earned and q["confirm"]["claims_earned_income_credit"] else None
+    if listed:
+        out["1040sei"] = listed
     if payers:
         out["1040sb"] = schedules.schedule_b(q, payers, box_keys("1040sb"))
     return out
