@@ -500,7 +500,7 @@ def build_1120s_pdf(q, template_dir, *, attachments=None, required_attachments=(
         corporate_filing.check("1120s", approval, q, result)
     values = form_values(result, q, year=tax_year)
     if tax_year == 2025:
-        values["1120s"].update(corporate_filing.mailing_values("1120s", q, result))
+        corporate_filing.add_print_only("1120s", q, result, values)
     if attachments:
         for form, form_values_map in attachments.items():
             if form in values:
@@ -509,7 +509,7 @@ def build_1120s_pdf(q, template_dir, *, attachments=None, required_attachments=(
     required = set(required_attachments) | required_from_inputs(q, result, tax_year=tax_year)
     pdf, manifest = build_return_set("1120s", values, template_dir, required=sorted(required), copy=copy,
                                      year=tax_year)
-    pdf, manifest = corporate_filing.finish("1120s", pdf, manifest, q, approval=approval)
+    pdf, manifest = corporate_filing.finish("1120s", pdf, manifest, q, approval=approval, result=result)
     return result, pdf, manifest
 
 

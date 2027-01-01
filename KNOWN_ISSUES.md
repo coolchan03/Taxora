@@ -1,12 +1,26 @@
 # Known issues
 
+## Waiting on you (how to fix each one)
+Updated 2027-01-01. These can't be finished from the code alone.
+
+| Blocked | Why | How to fix it |
+|---|---|---|
+| Professional review of rules, captions and printouts | Needs a qualified person | Have a CPA or EA work through `docs/STATE_REVIEW.md` and `docs/CAPTION_REVIEW.md`, and check sample printouts |
+| Android app updates that keep your data | No signing key | Run `scripts/create_android_keystore.sh`, then add the four `TAXORA_KEYSTORE_*` / `TAXORA_KEY_*` values as repository secrets (GitHub > Settings > Secrets and variables > Actions) |
+| Windows "unknown publisher" warning | No code-signing certificate | Buy one and add it to the Windows build, or keep clicking "Run anyway" |
+| E-filing | Needs your IRS e-file application (EFIN), Assurance Testing and an approved transmitter or A2A certificate; states have their own | Start at IRS Form 8633 / "Become an authorized e-file provider" on irs.gov; tell Taxora's developer once you have an EFIN and software ID |
+| Official blanks that refuse download (CA, MA, ME and others) | The sites answer HTTP 403 to automated fetches; Taxora does not get around that | Download each form in your own browser into `references/state-local/US-XX/2025/` with the pinned file name, or upload it on the form's screen |
+| Texas 2026 franchise report (your 2025 books) | Comptroller forms returned HTTP 403 | Download the 2026 forms and instructions from comptroller.texas.gov and add them to the repository's `references/` |
+| Hands-on test on your PC and phone | Only you have them | Install the latest release, try a synthetic return, note anything that breaks |
+| Updating the hosted web page | It deploys only from `main` | Review and merge pull request #26, then run "publish-web-android" from `main` |
+
 ## 2026-12-30 individual returns and state dates
 - **Texas franchise report year:** the built Texas calculation and forms are report year 2025 (accounting periods ending in 2024). Report year 2026, needed for 2025 books, is not built: the official 2026 forms returned HTTP 403.
 - 1040, Mississippi and Louisiana filing copies cover simple wage returns only; see the plan.
 
 ## 2026-12-30 business return printing
 - Fixed: Forms 1120 and 1120-S printed Schedule L in the wrong columns (beginning balances in shaded column (a), accumulated depreciation where the net amount belongs); the 1120-S Schedule K-1 printed the shareholder's name in the corporation's EIN box; Form 1120-F had one mislabelled box.
-- Drafts of 1120, 1120-S and 1120-H are stamped on every page. **1120-S has no filing copy.** 1120 filing copies cover only simple returns; see the plan's Block 1 status.
+- Drafts of 1120, 1120-S and 1120-H are stamped on every page. 1120-S filing copies (2027-01-01) and 1120 filing copies cover only simple returns; see the plan's Block 1 status.
 - Independent review was run once; the fixes made after it have tests but no second review. No return has had a qualified tax review.
 
 ## 2026-12-30 release 1.0.13 publication

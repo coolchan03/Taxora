@@ -12,7 +12,7 @@ from taxora.diagnostics import refuse
 from taxora.reference_files import reference_path
 
 RETURNS = (("1040", "Federal 1040 (single or married filing jointly)"), ("1065", "Federal 1065"),
-           ("1120", "Federal 1120"), ("1120h", "Federal 1120-H"), ("1120s", "Federal 1120-S (drafts only)"),
+           ("1120", "Federal 1120"), ("1120h", "Federal 1120-H"), ("1120s", "Federal 1120-S"),
            ("ms-80-105", "Mississippi 80-105"), ("la-it540", "Louisiana IT-540"), ("state", "Other state form"))
 
 

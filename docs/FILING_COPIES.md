@@ -18,10 +18,17 @@ The first command prints the digest. If anything in the input changes, the old d
 
 | FORM | What it covers |
 |---|---|
-| `1065`, `1120`, `1120h` | Federal business returns within the printer's limits (1120-S is draft only) |
+| `1065`, `1120`, `1120s`, `1120h` | Federal business returns within the printer's limits |
 | `1040` | Single or joint wage earners, standard deduction |
 | `ms-80-105`, `la-it540` | Simple resident wage returns, with identity boxes printed |
 | `state` | Any other 2025 state form with a checked print map |
+
+## Extra entries for 1120-S
+
+`mailing.irs_center` (Ogden, UT / Kansas City, MO / e-file), `shareholder_addresses`
+(`{"SH1": {"street", "city", "state", "zip"}}`) and, when there is business income, `section_199a`
+(`{"trade", "sstb", "qbi", "w2_wages", "ubia"}` for the whole corporation, split by the K-1 percentage, or
+`{"none": true}`). A K-1 code that needs its own statement is refused.
 
 ## `--form state`
 
