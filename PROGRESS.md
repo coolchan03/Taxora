@@ -3,11 +3,12 @@
 ## 2027-01-01: Form 1040 copy to mail with Schedule B, dependents and head of household
 
 - **Form 1040 filing copies** (`taxora/individual_filing.py`, new `taxora/individual_schedules.py`) print Schedule B from a list of payers, and the dependents rows with Schedule 8812: child tax credit, credit for other dependents and the refundable credit. Head of household is accepted for an unmarried filer with a listed qualifying child at home.
-- **Checked by hand:** tax, credits and refunds of five synthetic returns match figures worked out in the tests. The printed pages were looked at.
+- **Checked by hand:** tax, credits and refunds of six synthetic returns match figures worked out in the tests. The printed pages were looked at.
 - **Filers 65 or over or blind:** the larger standard deduction, the line 12d boxes and Schedule 1-A Part V (the deduction for seniors) are figured and printed.
+- **Retirement income:** IRA and pension amounts and the taxable part of social security (Publication 915, Worksheet 1) fill lines 4a to 6b. Low income is accepted only when the earned income credit is impossible.
 - **Approvals given before** to simple returns stay valid. The digest also covers the new schedules.
 - **Still refused:** see the Form 1040 entry in KNOWN_ISSUES.md. Form 8867 must be prepared by hand by a paid preparer.
-- **Checks:** the 288 test files that touch this code or the generated reports gave 3,438 passed, 75 skipped, 27 failed and 18 errors in a cloud container. Every failure and error is on the starting commit too (missing PDFs, Tk, PyMuPDF). The full suite was not rerun.
+- **Checks:** the 288 test files that touch this code or the generated reports gave 3,438 passed, 75 skipped, 27 failed and 18 errors in a cloud container. Every failure and error is on the starting commit too (missing PDFs, Tk, PyMuPDF). The full suite was not rerun. After retirement income was added, the 80 files that touch it gave 1,038 passed, 4 failed and 15 errors, again none new.
 
 ## 2027-01-01: supporting forms in a mailed 2025 Form 1065, Schedule D for Form 1120
 

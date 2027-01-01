@@ -14,6 +14,7 @@ from decimal import Decimal
 from .corporate_filing import mail_problems
 from .diagnostics import refuse
 from .schedule_1a_1040 import schedule_1a
+from .social_security_taxable import taxable_benefits
 from .text_fit import ssn_problems, too_wide
 from .year_rules import RULES
 
@@ -79,6 +80,63 @@ def schedule_1a_values(q, done):
     lines += [line for line in ("36a", "36b") if Decimal(done[line])]
     out.update({(2, line): done[line] for line in lines})
     return out
+
+
+RETIREMENT = {"ira", "pension", "social_security", "facts"}
+RETIREMENT_FACTS = ("no_early_distribution_tax", "taxable_amounts_confirmed", "no_rollover_qcd_or_pso",
+                    "no_lump_sum_election", "no_disability_pension_before_retirement_age")
+
+
+def _whole_amount(value, name):
+    if not re.fullmatch(r"\d{1,9}(\.\d{1,2})?", str(value)):
+        raise _no(f"{name} must be an amount of zero or more, such as 1234.56.")
+    return Decimal(str(value))
+
+
+def retirement_lines(q, income):
+    """Form 1040 lines 4a to 6b as Decimals. A fully taxable distribution has no line 4a or 5a.
+
+    taxable_amounts_confirmed: each taxable amount is right as entered, so Form 8606 and the simplified
+    method were either not needed or done by hand. A disability pension before minimum retirement age is
+    wages on line 1h (Publication 554, 2025), so it is refused.
+    """
+    zero = Decimal(0)
+    if "retirement" not in q:
+        return dict.fromkeys(("4a", "4b", "5a", "5b", "6a", "6b"), zero)
+    given = q["retirement"]
+    if type(given) is not dict or set(given) - RETIREMENT or "facts" not in given:
+        raise _no("retirement takes only: " + ", ".join(sorted(RETIREMENT)) + " (facts is required).")
+    facts = given["facts"]
+    wrong = [f for f in RETIREMENT_FACTS if type(facts) is not dict or facts.get(f) is not True]
+    if wrong or set(facts) != set(RETIREMENT_FACTS):
+        raise _no("A filing copy needs these retirement facts true: " + ", ".join(wrong or RETIREMENT_FACTS) + ".",
+                  "Otherwise the return needs Form 5329, a check box or a computation this printer does not produce.")
+    out = {}
+    for name, line in (("ira", "4"), ("pension", "5")):
+        row = given.get(name, {"gross": "0", "taxable": "0"})
+        if type(row) is not dict or set(row) != {"gross", "taxable"}:
+            raise _no(f"retirement {name} needs gross and taxable.")
+        gross, taxable = (_whole_amount(row[key], f"{name} {key}") for key in ("gross", "taxable"))
+        if taxable > gross:
+            raise _no(f"retirement {name}: taxable can't be more than gross.")
+        if not gross or taxable != gross:
+            out[line + "a"] = gross
+        out[line + "b"] = taxable
+    out["6a"] = _whole_amount(given.get("social_security", "0"), "social_security")
+    other = income["wages"] + income["interest"] + income["dividends"] + out["4b"] + out["5b"]
+    out["6b"] = Decimal(taxable_benefits(f"{out['6a']:.2f}", q["filing_status"], f"{other:.2f}"))
+    return out
+
+
+def credit_impossible(q, income, dependents):
+    """Whether the earned income credit is ruled out at any income.
+
+    Without a qualifying child a filer must be under 65, and everyone needs earned income. Wages are the only
+    earned income here, because `retirement_lines` refuses a disability pension that counts as wages.
+    """
+    filers = check_age_blind(q)
+    older = bool(filers) and all(a["born_before_1961_01_02"] for a in filers.values())
+    return not dependents and older or not income["wages"]
 
 
 def _age(value):

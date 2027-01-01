@@ -31,9 +31,11 @@ The first command prints the digest. If anything in the input changes, the old d
 | `claims` | Needed with dependents or head of household. `form_8867` is `"not a paid preparer"` or `"prepared by hand"`: a paid preparer must attach that form |
 | `filing_status: "hoh"` | Only for an unmarried filer with a listed qualifying child who lived with them |
 | `age_blind` | For each filer: `born_before_1961_01_02`, `blind`, `ssn_valid_for_work`. Adds to the standard deduction and prints Schedule 1-A for the deduction for seniors. Set `confirm.age_65_or_blind` to true with it |
+| `retirement` | `ira` and `pension` (each `gross` and `taxable`), `social_security` (net benefits, box 5) and five `facts` that must be true, including that no disability pension was paid before minimum retirement age. The taxable part of social security is figured |
 | `interest_payers`, `dividend_payers`, `foreign_trust` | Schedule B. Needed when interest or ordinary dividends are over $1,500 |
 
-Refused: income low enough for the earned income credit, income over $200,000, a child who lived elsewhere (Form 8332),
+Refused: income low enough for the earned income credit (unless that credit is impossible, as for filers all 65 or over
+with no dependents), early distribution tax, rollovers, charitable IRA distributions, income over $200,000, a child who lived elsewhere (Form 8332),
 a credit that was disallowed before (Form 8862), and Schedule 8812 Part II-B.
 
 ## Form 1120-S

@@ -323,3 +323,72 @@ def test_age_and_blindness_must_be_answered_for_each_filer(change, why):
     change(q)
     with pytest.raises((DiagnosticError, ValueError), match=why):
         approve(q)
+
+
+RETIREMENT_FACTS = {"no_early_distribution_tax": True, "taxable_amounts_confirmed": True,
+                    "no_rollover_qcd_or_pso": True, "no_lump_sum_election": True,
+                    "no_disability_pension_before_retirement_age": True}
+
+
+def retired_couple():
+    """Joint, both 65 or over: pension, IRA, social security and 1,000 of interest, no wages.
+
+    Benefits: 15,000 + 51,000 = 66,000, 34,000 over 32,000; 6,000 + 85% x 22,000 = 24,700 (under 25,500).
+    75,700 - 34,700 - 12,000 = 29,000; 2,385 + 12% x (29,025 - 23,850) = 3,006.
+    """
+    q = older_couple()
+    q["income"] = {"wages": "0", "medicare_wages": "0", "interest": "1000"}
+    q["payments"] = {"form1099_withholding": "4000"}
+    q["retirement"] = {"ira": {"gross": "10000", "taxable": "10000"}, "pension": {"gross": "42000", "taxable": "40000"},
+                       "social_security": "30000", "facts": dict(RETIREMENT_FACTS)}
+    return q
+
+
+def test_a_retired_couple_matches_the_hand_figures():
+    lines = f.compute(retired_couple())
+    expected = {"4b": 10000, "5a": 42000, "5b": 40000, "6a": 30000, "6b": 24700, "11a": 75700, "13b": 12000,
+                "15": 29000, "16": 3006, "34": 994}
+    assert {n: Decimal(lines[n]) for n in expected} == expected
+    assert "4a" not in lines  # a fully taxable distribution goes on line 4b only
+
+
+def test_the_senior_deduction_counts_retirement_income():
+    q = retired_couple()
+    q["retirement"]["pension"] = {"gross": "150000", "taxable": "150000"}
+    form = f.figure(q)["1040s1a"]  # 161,000 and 25,500 of benefits is 186,500, 36,500 over 150,000
+    assert Decimal(form[(2, "31")]) == 186500 and Decimal(form[(2, "35")]) == 6000 - 2190
+
+
+@needs_templates
+def test_a_retired_couple_can_mail_the_return():
+    q = retired_couple()
+    text = pages(f.build_pdf(q, TEMPLATES, approval=approve(q)))
+    assert len(text) == 4 and "24,700" in text[0].replace("24700", "24,700")
+
+
+@pytest.mark.parametrize("change,why", [
+    (lambda q: q["retirement"]["facts"].update(no_early_distribution_tax=False), "no_early_distribution_tax"),
+    (lambda q: q["retirement"]["facts"].update(no_disability_pension_before_retirement_age=False), "disability"),
+    (lambda q: q["retirement"]["facts"].pop("no_lump_sum_election"), "no_lump_sum_election"),
+    (lambda q: q["retirement"]["ira"].update(taxable="10001"), "more than"),
+    (lambda q: q["retirement"].update(social_security="-5"), "social_security"),
+    (lambda q: q["retirement"].update(annuity="5"), "takes only"),
+    (lambda q: q["retirement"].update(pension={"gross": "5"}), "pension"),
+    (lambda q: q["retirement"]["pension"].update(gross="190000", taxable="190000"), "200,000"),
+])
+def test_retirement_income_it_cannot_finish_is_refused(change, why):
+    q = retired_couple()
+    change(q)
+    with pytest.raises((DiagnosticError, ValueError), match=why):
+        approve(q)
+
+
+def test_low_income_is_accepted_only_when_the_earned_income_credit_is_impossible():
+    q = retired_couple()
+    q["retirement"].update(ira={"gross": "0", "taxable": "0"}, pension={"gross": "9000", "taxable": "9000"})
+    assert Decimal(f.compute(q)["24"]) == 0  # both 65 or over with no dependents
+    q["age_blind"]["spouse"] = facts(older=False)
+    assert Decimal(f.compute(q)["24"]) == 0  # no wages, and a pension is not earned income
+    q["income"].update(wages="3000", medicare_wages="3000")
+    with pytest.raises(DiagnosticError, match="earned income credit"):
+        f.compute(q)

@@ -1,7 +1,7 @@
 """Drafts and approved filing copies of a simple 2025 Form 1040.
 
-Built: single, married filing jointly or head of household; W-2 wages, interest and dividends with
-Schedule B, up to four dependents with Schedule 8812, standard deduction with the age and blindness amounts, Schedule 1-A for seniors, Tax Table and qualified dividend worksheet, withholding and
+Built: single, married filing jointly or head of household; W-2 wages, IRA and
+pension income, social security, interest and dividends with Schedule B, up to four dependents with Schedule 8812, standard deduction with the age and blindness amounts, Schedule 1-A for seniors, Tax Table and qualified dividend worksheet, withholding and
 estimated payments, refund by check (the IRS has largely stopped mailing them: add direct deposit). Every other fact is confirmed absent or the return is refused.
 Source: f1040--2025.pdf (standard deduction amounts are printed beside line 12e).
 """
@@ -42,7 +42,7 @@ AGI_LIMIT = Decimal("200000")
 INCOME = ("wages", "medicare_wages", "interest", "dividends", "qualified_dividends")
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
-OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "age_blind"}
+OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "age_blind", "retirement"}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
                 "spouse": (("w17", "first"), ("w18", "last"), ("w19", "ssn"))}
@@ -61,7 +61,8 @@ def _money(value, name):
 
 
 def _checked(q):
-    """Validate the input; return (income, payments, dependents, Schedule B payers)."""
+    """Validate the input; return (income, payments, dependents, Schedule B payers,
+    retirement lines, adjusted gross income)."""
     if type(q) is not dict or set(q) - PARTS - OPTIONAL:
         raise _no("The return has unknown parts.", "Use only: " + ", ".join(sorted(PARTS | OPTIONAL)) + ".")
     missing = sorted(PARTS - {"spouse"} - set(q))
@@ -116,15 +117,19 @@ def _checked(q):
         raise _no("Medicare wages over $200,000 call for Form 8959, which is not printed.")
     dependents = schedules.check_dependents(q)
     # Below these limits the filer may be owed an earned income credit.
-    if income["wages"] + income["interest"] + income["dividends"] < EIC_LIMIT[status == "mfj"][min(len(dependents), 3)]:
+    retired = schedules.retirement_lines(q, income)
+    total = (income["wages"] + income["interest"] + income["dividends"]
+             + retired["4b"] + retired["5b"] + retired["6b"])
+    if total < EIC_LIMIT[status == "mfj"][min(len(dependents), 3)] \
+            and not schedules.credit_impossible(q, income, dependents):
         raise _no("Income this low may qualify for the earned income credit, which is not figured.",
                   "Prepare this return with the earned income credit worksheet.")
     payers = schedules.check_payers(q, income, SCHEDULE_B_LIMIT)
     if income["qualified_dividends"] > income["dividends"]:
         raise _no("qualified dividends can't be more than dividends.")
-    if income["wages"] + income["interest"] + income["dividends"] > AGI_LIMIT:
+    if total > AGI_LIMIT:
         raise _no("Income over $200,000 can call for Forms 8959 and 8960, which are not printed.")
-    return income, payments, dependents, payers
+    return income, payments, dependents, payers, retired, total
 
 
 def compute(q):
@@ -134,14 +139,13 @@ def compute(q):
 
 def _figured(q):
     """(Form 1040 lines, Schedule 8812 result or None, Schedule B payers, Schedule 1-A result or None)."""
-    income, payments, dependents, payers = _checked(q)
+    income, payments, dependents, payers, retired, agi = _checked(q)  # no adjustments are accepted
     filers = schedules.check_age_blind(q)
-    agi = income["wages"] + income["interest"] + income["dividends"]  # no adjustments are accepted
     seniors = schedules.figure_1a(q, filers, agi)
     deduction = Decimal(STANDARD_DEDUCTION[q["filing_status"]]) + schedules.extra_standard_deduction(q, filers)
     withheld = payments["w2_withholding"] + payments["form1099_withholding"]
     entered = {"1z": income["wages"], "2b": income["interest"], "3a": income["qualified_dividends"],
-               "3b": income["dividends"], "4b": 0, "5b": 0, "6b": 0,
+               "3b": income["dividends"], "4b": retired["4b"], "5b": retired["5b"], "6b": retired["6b"],
                "12e": deduction, "13b": seniors["38"] if seniors else 0, "25d": withheld,
                "26": payments["estimated_payments"], "30": 0}
     credits = {"filer_tins": ["valid_ssn"] * (2 if "spouse" in q else 1), "dependents": dependents} if dependents else None
@@ -151,7 +155,8 @@ def _figured(q):
     if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")):
         raise _no("This return owes additional taxes that need Schedule 2, which is not printed.")
     money = lambda v: f"{Decimal(v):.2f}"
-    lines.update({"1a": money(income["wages"]), "2a": "0.00", "4a": "0.00", "5a": "0.00", "6a": "0.00",
+    lines.update({"1a": money(income["wages"]), "2a": "0.00",
+                  **{line: money(retired[line]) for line in ("4a", "5a", "6a") if line in retired},
                   "11b": lines["11a"], "25a": money(payments["w2_withholding"]),
                   "25b": money(payments["form1099_withholding"]), "25c": "0.00",
                   "35a": lines["34"], "36": "0.00"})
