@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-01: stock and fund sales in a mailed 2025 Form 1040
+
+- **Form 8949 and Schedule D** (`taxora/individual_sales.py`, `capital_gains` entry) print from a list of sales, fund distributions and the loss carried over from 2024. Each sale's box is checked against its dates. Gains count as investment income for the earned income credit, and toward taxable social security.
+- **Checked by hand:** a mix of gains taxed at 0% and 15% (tax 5,135) and a loss limited to 3,000 (tax 4,715). The pages for a gain and for a loss were looked at.
+- **Checks:** the 116 test files that touch this code or the reports gave 1,551 passed, 40 skipped, 10 failed and 17 errors in a cloud container, none new. The full suite was not rerun.
+
 ## 2027-01-01: sole proprietors in a mailed 2025 Form 1040
 
 - **One business with a profit** (`taxora/individual_business.py`, `business` entry) prints Schedules C, SE, 1 and 2 and Form 8995. Self-employment tax also feeds the earned income credit, the child credit and taxable social security.

@@ -68,7 +68,7 @@ def _children(q, months):
     return out
 
 
-def inputs(q, income, trade=None):
+def inputs(q, income, trade=None, gains=None):
     """The `eic` argument of `form1040_from_data`, or None without an earned_income_credit entry."""
     if "earned_income_credit" not in q:
         return None
@@ -104,7 +104,7 @@ def inputs(q, income, trade=None):
     return {"filer": people["taxpayer"], "spouse": people.get("spouse"), "children": children,
             "earned_income": f"{income['wages'] + (trade['profit'] - trade['half'] if trade else 0):.2f}",
             "worksheet": "B" if trade else "A",  # B is for the self-employed
-            "investment_income": f"{income['interest'] + income['dividends']:.2f}",
+            "investment_income": f"{income['interest'] + income['dividends'] + (max(gains['line7'], 0) if gains else 0):.2f}",
             "no_disallowance_requiring_8862": True}
 
 

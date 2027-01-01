@@ -783,3 +783,103 @@ def test_a_profit_too_small_for_self_employment_tax_has_no_schedule_se():
     forms = f.figure(q)
     assert {"1040sc", "1040s1", "8995"} <= set(forms) and not {"1040sse", "1040s2"} & set(forms)
     assert Decimal(f.compute(q)["23"]) == 0
+
+
+SALE_FACTS = {"no_opportunity_fund": True, "no_collectibles_small_business_stock_or_real_estate": True,
+              "no_other_schedule_d_items": True, "carryover_confirmed": True}
+
+
+def sale(box, proceeds, cost, acquired, sold="06/02/2025", **change):
+    return {"box": box, "description": "100 sh. Index Fund", "acquired": acquired, "sold": sold, "proceeds": proceeds,
+            "cost": cost, "adjustment": "0", "code": "", "reviewed": True, **change}
+
+
+def investor():
+    """Single, 60,000 of wages, a 5,000 long-term gain, a 1,000 short-term loss and 500 of fund distributions.
+
+    64,500 - 15,750 = 48,750 taxed, 4,500 of it at capital gain rates. 44,250: 5,075. Of the 4,500, 48,350 - 44,250 =
+    4,100 is at 0% and 400 at 15% = 60. Tax 5,135.
+    """
+    q = single()
+    q["capital_gains"] = {"sales": [sale("D", "12000", "7000", "01/05/2020"), sale("A", "3000", "4000", "03/01/2025")],
+                          "capital_gain_distributions": "500", "carryover": {"short_term": "0", "long_term": "0"},
+                          "facts": dict(SALE_FACTS)}
+    return q
+
+
+def test_stock_sales_match_the_hand_figures():
+    lines = f.compute(investor())
+    assert [Decimal(lines[n]) for n in ("7a", "11a", "15", "16", "34")] == [4500, 64500, 48750, 5135, 865]
+
+
+def test_schedule_d_and_form_8949_tie_to_the_return():
+    forms = f.figure(investor())
+    d, (sheet,) = forms["1040sd"], forms["8949"]
+    assert _amounts(d, *((1, f"w{n}") for n in (7, 8, 10, 23, 24, 26))) == [3000, 4000, -1000, 12000, 7000, 5000]
+    assert _amounts(d, (1, "7"), (1, "13"), (1, "15"), (2, "16")) == [-1000, 500, 5500, 4500]
+    assert {k for (p, k) in d if k.startswith("cb")} == {"cb2", "cb1", "cb3"} and (1, "cb2") in d and (2, "cb1") in d
+    assert sheet[1, "box.A"] == sheet[2, "box.D"] == "X"
+    assert (1, "cb52") not in forms["1040"]
+
+
+def test_a_large_loss_is_limited_to_3000():
+    """57,000 - 15,750 = 41,250: 1,192.50 + 12% x (41,275 - 11,925) = 4,714.50 -> 4,715."""
+    q = investor()
+    q["capital_gains"].update(sales=[sale("A", "1000", "8000", "03/01/2025")], capital_gain_distributions="0",
+                              carryover={"short_term": "0", "long_term": "1000"})
+    lines, d = f.compute(q), f.figure(q)["1040sd"]
+    assert [Decimal(lines[n]) for n in ("7a", "11a", "16")] == [-3000, 57000, 4715]
+    assert _amounts(d, (1, "14"), (2, "16"), (2, "21")) == [1000, -8000, 3000]
+    assert (2, "cb6") in d and not {(2, "cb1"), (2, "cb2")} & set(d)
+
+
+def test_fund_distributions_alone_need_no_schedule_d():
+    q = investor()
+    q["capital_gains"]["sales"] = []
+    forms = f.figure(q)
+    assert forms["1040"][1, "cb52"] == "X" and not {"1040sd", "8949"} & set(forms)
+    assert Decimal(f.compute(q)["7a"]) == 500
+
+
+def test_many_sales_fill_more_than_one_form_8949():
+    q = investor()
+    q["capital_gains"]["sales"] = [sale("D", "100", "50", "01/05/2020")] * 15
+    assert len(f.figure(q)["8949"]) == 2
+    assert approve(q)
+
+
+def test_a_capital_gain_counts_as_investment_income_for_the_earned_income_credit():
+    q = parent_eic()
+    q["capital_gains"] = {**investor()["capital_gains"], "sales": [sale("D", "13000", "1000", "01/05/2020")],
+                          "capital_gain_distributions": "0"}
+    with pytest.raises(DiagnosticError, match="Investment income"):
+        f.compute(q)
+
+
+@needs_templates
+def test_a_return_with_sales_can_be_mailed():
+    q = investor()
+    text = pages(f.build_pdf(q, TEMPLATES, approval=approve(q)))
+    assert any("Capital Gains and Losses" in t for t in text) and any("Sales and Other Dispositions" in t for t in text)
+    assert not any("NOT FOR FILING" in t for t in text)
+
+
+def _gains(path, value):
+    return _set("capital_gains." + path, value)
+
+
+@pytest.mark.parametrize("change,why", [
+    (_gains("facts.no_opportunity_fund", False), "no_opportunity_fund"),
+    (_gains("carryover", {"short_term": "0"}), "carryover"),
+    (_gains("capital_gain_distributions", "-1"), "capital_gain_distributions"),
+    (_gains("extra", 1), "extra"),
+    (_gains("sales", "x"), "sales"),
+    (lambda q: q["capital_gains"]["sales"][0].update(box="A"), "does not fit the dates"),
+    (lambda q: q["capital_gains"]["sales"][0].update(box="J"), "digital_assets"),
+    (lambda q: q["capital_gains"].update(sales=[], capital_gain_distributions="0"), "nothing"),
+])
+def test_sales_it_cannot_finish_are_refused(change, why):
+    q = investor()
+    change(q)
+    with pytest.raises((DiagnosticError, ValueError), match=why):
+        approve(q)
