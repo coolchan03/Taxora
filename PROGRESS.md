@@ -1,5 +1,10 @@
 # Taxora progress
 
+## 2027-01-01: Inventory on a mailed 2025 Form 1040
+
+- **A business that sells goods** prints Schedule C Part III, with inventory valued at cost or at the lower of cost or market. Either business can have it (`inventory` in `taxora/individual_business.py`).
+- **Checks:** samples match hand figures, and the printed Schedule C and phone-size screen were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
 ## 2027-01-01: A second business on a mailed 2025 Form 1040
 
 - **Two sole proprietorships**, of one owner or one for each spouse, print two Schedules C, a Schedule SE for each owner and both businesses on Form 8995 (`second_business`, `taxora/individual_business.py`).

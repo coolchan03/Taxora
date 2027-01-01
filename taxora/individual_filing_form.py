@@ -276,6 +276,7 @@ def _withdrawn(who, label, when=()):
 def _trade(b):
     """The first questions about a business, at paths that begin with `b`."""
     same, car = b + "same_address", ((b + "has_vehicle", "yes"),)
+    goods = ((b + "has_inventory", "yes"),)
     return [
         _f(b + "owner", "Owner", "choice", choices=(("taxpayer", "Taxpayer"), ("spouse", "Spouse"))),
         _f(b + "profession", "Business or profession"),
@@ -294,6 +295,18 @@ def _trade(b):
                optional=False),
         *(_money(f"{b}expenses.{line}", f"Line {line}: {label}",
                  "After the 50% limit." if line == "24b" else "") for line, label in _EXPENSES),
+        _ask(b + "has_inventory", "Does the business sell goods it buys or makes (inventory)?"),
+        _f(b + "inventory.method", "How the closing inventory is valued", "choice", when=goods,
+           choices=(("cost", "Cost"), ("lower", "Lower of cost or market"))),
+        *(_f(f"{b}inventory.{name}", label, "money", help=note, when=goods) for name, label, note in (
+            ("beginning", "Inventory on January 1, 2025", "Enter 0 for none."),
+            ("purchases", "Goods bought in 2025", "Leave out anything taken for personal use. Enter 0 for none."),
+            ("labor", "Labor to make the goods", "Leave out pay to the owner and wages on line 26. Enter 0 for none."),
+            ("materials", "Materials and supplies for the goods", "Enter 0 for none."),
+            ("other_costs", "Other costs of the goods", "Such as freight in. Enter 0 for none."),
+            ("ending", "Inventory on December 31, 2025", "Enter 0 for none."))),
+        _fact(b + "inventory.facts.beginning_inventory_agrees_with_last_years_closing", "The January 1 inventory is the same as last year's closing inventory", when=goods),
+        _fact(b + "inventory.facts.no_change_in_how_inventory_is_counted_or_valued", "How inventory is counted and valued didn't change in 2025", when=goods),
         _ask(b + "has_vehicle", "Are there car and truck expenses on line 9?"),
         _f(b + "vehicle.placed_in_service", "Vehicle first used for business", "date", when=car),
         _f(b + "vehicle.business_miles", "Business miles in 2025", "whole", when=car),
@@ -312,7 +325,6 @@ def _loss(b):
 def _trade_facts(b):
     return [
         _fact(b + "facts.materially_participated", "The owner took an active part (material participation)"),
-        _fact(b + "facts.no_inventory_or_cost_of_goods", "No inventory or cost of goods sold"),
         _fact(b + "facts.not_a_statutory_employee", "Not a statutory employee"),
         _fact(b + "facts.income_is_qualified_business_income", "All the profit is qualified business income"),
         _fact(b + "facts.no_qbi_loss_carried_forward", "No qualified business loss carried over from 2024")]
@@ -961,6 +973,8 @@ def _join(q, answers):
             second["address"] = SAME_ADDRESS
         second["facts"].update(dict.fromkeys(NOT_IN_A_SECOND, True))
     for entry in (business, second):
+        if entry:
+            entry["facts"]["no_inventory_or_cost_of_goods"] = not entry.pop("has_inventory")
         if entry and entry.pop("has_vehicle") != ("9" in entry.setdefault("expenses", {})):
             raise _no("Line 9 and the question about car and truck expenses don't agree.",
                       "Enter the line 9 amount and answer Yes, or leave line 9 blank and answer No.")
@@ -1011,7 +1025,7 @@ def from_return(q):
                     rows[path][-1][MONTHS] = _typed(months[n])
         elif path == "earned_income_credit.months_lived_with_you":
             continue
-        elif path in ("confirm.tips_overtime_or_car_loan_deduction", "business.address", "second_business.address", *(f"second_business.facts.{name}" for name in NOT_IN_A_SECOND), "retirement.facts.no_early_distribution_tax", "business.facts.no_home_office", "business.facts.no_depreciation_or_form_4562",
+        elif path in ("confirm.tips_overtime_or_car_loan_deduction", "business.address", "second_business.address", "business.facts.no_inventory_or_cost_of_goods", "second_business.facts.no_inventory_or_cost_of_goods", *(f"second_business.facts.{name}" for name in NOT_IN_A_SECOND), "retirement.facts.no_early_distribution_tax", "business.facts.no_home_office", "business.facts.no_depreciation_or_form_4562",
                       "business.facts.no_health_insurance_or_retirement_plan_deduction"):
             continue
         elif renamed.get(path, path) in known:
@@ -1030,6 +1044,9 @@ def from_return(q):
         fields[HEALTH] = "yes" if "health_insurance" in q["business"] else "no"
         fields[HOME_METHOD] = "simplified" if "home_office" in q["business"] else "actual" if "home_expenses" in q["business"] else "none"
         fields["business.has_vehicle"] = "yes" if "vehicle" in q["business"] else "no"
+    for name in ("business", "second_business"):
+        if name in q:
+            fields[name + ".has_inventory"] = "yes" if "inventory" in q[name] else "no"
     if "second_business" in q:
         fields["second_business.same_address"] = "yes" if q["second_business"].get("address") == SAME_ADDRESS else "no"
         fields["second_business.has_vehicle"] = "yes" if "vehicle" in q["second_business"] else "no"

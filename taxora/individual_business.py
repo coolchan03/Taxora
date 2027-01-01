@@ -17,7 +17,8 @@ A second business has the same entries without equipment depreciation, a home of
 two businesses share a Schedule SE; spouses with one each file two. Half of the owner's self-employment tax lowers the
 qualified business income of each business in proportion to its profit.
 
-Refused rather than guessed: a loss that needs Form 6198, Form 461 or a net operating loss computation, inventory, a statutory employee, retirement plans other than a SEP,
+Refused rather than guessed: a loss that needs Form 6198, Form 461 or a net operating loss computation, inventory
+valued another way or whose count or value changed (both need an explanation attached), a statutory employee, retirement plans other than a SEP,
 and the health insurance cases that need Form 7206 or Publication 974.
 """
 import re
@@ -40,8 +41,11 @@ REQUIRED = {"owner", "profession", "code", "name", "ein", "address", "accounting
             "made_1099_payments", "gross_receipts", "returns", "expenses", "other_expenses",
             "social_security_wages", "facts"}
 OPTIONAL = {"will_file_1099s", "vehicle", "home_office", "home_expenses", "loss_all_at_risk", "sep",
-            "health_insurance"}
-SECOND_TAKES = REQUIRED | {"will_file_1099s", "vehicle", "loss_all_at_risk"}
+            "health_insurance", "inventory"}
+SECOND_TAKES = REQUIRED | {"will_file_1099s", "vehicle", "loss_all_at_risk", "inventory"}
+STOCK_LINES = {"beginning": "35", "purchases": "36", "labor": "37", "materials": "38", "other_costs": "39", "ending": "41"}
+STOCK_METHODS = {"cost": "cb1", "lower": "cb2"}
+STOCK_FACTS = ("beginning_inventory_agrees_with_last_years_closing", "no_change_in_how_inventory_is_counted_or_valued")
 SEP_FACTS = ("plan_allows_twenty_five_percent", "no_employees_in_the_plan_and_no_other_plan", "paid_by_the_due_date")
 HEALTH_FACTS = ("plan_set_up_under_this_business", "no_month_eligible_for_a_subsidized_employer_plan",
                 "no_marketplace_coverage", "no_long_term_care_premiums", "not_also_on_schedule_a")
@@ -80,6 +84,28 @@ def _vehicle(given):
     return {"line43": given["placed_in_service"], "miles_business": given["business_miles"],
             "miles_total": sum(given[miles] for miles in VEHICLE_MILES), "evidence": True,
             "other_vehicle": given["another_vehicle"], "available_off_duty": given["available_off_duty"]}
+
+
+def _inventory(given):
+    """{Schedule C Part III line: amount} or None without the entry."""
+    if "inventory" not in given:
+        return None
+    entry = given["inventory"]
+    if type(entry) is not dict or set(entry) != {"method", "facts", *STOCK_LINES}:
+        raise _no("business inventory needs exactly: " + ", ".join(sorted({"method", "facts", *STOCK_LINES})) + ".")
+    if entry["method"] not in STOCK_METHODS:
+        raise _no("business inventory method must be cost or lower (the lower of cost or market).", "Another method needs an explanation attached.")
+    facts = entry["facts"]
+    wrong = [fact for fact in STOCK_FACTS if type(facts) is not dict or facts.get(fact) is not True]
+    if wrong or set(facts) != set(STOCK_FACTS):
+        raise _no("business inventory needs these facts true: " + ", ".join(wrong or STOCK_FACTS) + ".", "Otherwise Schedule C needs an explanation attached.")
+    lines = {line: _whole_amount(entry[name], f"business inventory {name}") for name, line in STOCK_LINES.items()}
+    total = sum(lines.values()) - lines["41"]
+    if not total:
+        raise _no("business inventory has nothing in it.", "Remove the inventory entry.")
+    if lines["41"] > total:
+        raise _no("business inventory ending is more than the beginning inventory and the year's costs.", "Check the count and the purchases.")
+    return {**lines, "40": total, "42": total - lines["41"]}
 
 
 def _entry(given, name, amount, facts):
@@ -220,7 +246,7 @@ def _figure(q, income, other_profit=Decimal(0)):
     if given["owner"] not in ("taxpayer", "spouse") or given["owner"] not in q:
         raise _no("business owner must be taxpayer, or spouse on a joint return.")
     facts = given["facts"]
-    given_instead = {"no_home_office": bool(home.ENTRIES & set(given)), "no_depreciation_or_form_4562": "depreciation" in q,
+    given_instead = {"no_inventory_or_cost_of_goods": "inventory" in given, "no_home_office": bool(home.ENTRIES & set(given)), "no_depreciation_or_form_4562": "depreciation" in q,
                      "no_health_insurance_or_retirement_plan_deduction": bool({"sep", "health_insurance"} & set(given))}
     for fact, entered in given_instead.items():
         if entered and type(facts) is dict and facts.get(fact) is not False:
@@ -251,8 +277,9 @@ def _figure(q, income, other_profit=Decimal(0)):
     amounts = {line: _whole_amount(value, f"business expenses line {line}") for line, value in expenses.items()}
     if bool(amounts.get("9")) != ("vehicle" in given):
         raise _no("business vehicle is needed exactly when line 9 has car and truck expenses.")
+    goods = _inventory(given)
     entries = dict(gross_receipts=f"{_whole_amount(given['gross_receipts'], 'gross_receipts'):.2f}",
-                   returns=f"{_whole_amount(given['returns'], 'returns'):.2f}", other_income="0", cogs="0",
+                   returns=f"{_whole_amount(given['returns'], 'returns'):.2f}", other_income="0", cogs=f"{goods['42'] if goods else 0:.2f}",
                    expenses={line: f"{value:.2f}" for line, value in amounts.items()}, line27a="0",
                    other_expenses=[(row["name"], f"{_whole_amount(row['amount'], 'other expense'):.2f}") for row in others],
                    vehicle=_vehicle(given["vehicle"]) if "vehicle" in given else None)
@@ -287,7 +314,7 @@ def _figure(q, income, other_profit=Decimal(0)):
     se = _schedule_se(c["line31"], wages)
     half = Decimal(se["lines"]["13"])
     sep, health = _adjustments(given, profit, half)
-    return {"c": c, "se": se, "sep": sep, "health": health, "adjustments": half + sep + health, "office": office, "equipment": gear, "profit": profit, "half": half}
+    return {"c": c, "goods": goods, "se": se, "sep": sep, "health": health, "adjustments": half + sep + health, "office": office, "equipment": gear, "profit": profit, "half": half}
 
 
 def engine_inputs(trade, limits):
@@ -334,6 +361,11 @@ def _schedule_c_values(q, trade):
         amounts["13"] = trade["equipment"]["total"]
     out.update({(1, line): f"{Decimal(str(v)):.2f}" for line, v in amounts.items() if Decimal(str(v))})
     out.update({(1, line): c["line" + line] for line in ("3", "5", "7", "28", "29", "31")})
+    goods = trade["goods"]
+    if goods:
+        out[1, "4"] = c["line4"]
+        out[2, STOCK_METHODS[given["inventory"]["method"]]] = out[2, "cb5"] = "X"  # cb5: line 34, no change
+        out.update({(2, line): f"{value:.2f}" for line, value in goods.items() if value or line in ("40", "42")})
     if "home_office" in given:
         out[1, "w10"], out[1, "w11"] = (str(given["home_office"][k]) for k in ("home_square_feet", "office_square_feet"))
     if trade["office"] and trade["office"]["amount"]:

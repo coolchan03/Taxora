@@ -13,7 +13,7 @@ from taxora.diagnostics import DiagnosticError
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = ("single", "joint", "family", "household", "saver", "older_couple", "older_single", "retired_couple",
-           "itemizer", "parent_eic", "couple_eic", "worker_eic", "banked", "designer", "home_designer", "home_owner", "renter", "losing", "driver", "old_driver", "changed_driver", "insured", "graduate", "separated", "survivor", "laid_off", "high_earner", "high_earning_couple", "high_earning_owner", "high_earning_consultant", "fund_holder", "fund_holding_designer", "fund_holding_consultant", "retirement_saver", "health_saver", "part_year_saver", "early_withdrawer", "early_home_buyer", "early_couple", "account_holder", "saving_account_holder", "insured_at_market", "repaying", "insured_late_in_the_year", "improved_home", "solar_home", "world_investor", "backdoor_roth", "hsa_spender", "shareholder", "k1_investor", "k1_gains", "two_trades", "working_couple", "partner", "paid_partner", "shareholding_landlord", "shareholding_designer", "nanny_employer", "small_employer", "summer_employer", "basis_user", "basis_couple", "solar_family", "saving_student_family", "waiter", "minded_student_family", "student_family", "minded", "landlord", "limited_landlord", "new_landlord", "furnished_landlord",
+           "itemizer", "parent_eic", "couple_eic", "worker_eic", "banked", "designer", "home_designer", "home_owner", "renter", "losing", "driver", "old_driver", "changed_driver", "insured", "graduate", "separated", "survivor", "laid_off", "high_earner", "high_earning_couple", "high_earning_owner", "high_earning_consultant", "fund_holder", "fund_holding_designer", "fund_holding_consultant", "retirement_saver", "health_saver", "part_year_saver", "early_withdrawer", "early_home_buyer", "early_couple", "account_holder", "saving_account_holder", "insured_at_market", "repaying", "insured_late_in_the_year", "improved_home", "solar_home", "world_investor", "backdoor_roth", "hsa_spender", "shareholder", "k1_investor", "k1_gains", "shopkeeper", "two_shops", "two_trades", "working_couple", "partner", "paid_partner", "shareholding_landlord", "shareholding_designer", "nanny_employer", "small_employer", "summer_employer", "basis_user", "basis_couple", "solar_family", "saving_student_family", "waiter", "minded_student_family", "student_family", "minded", "landlord", "limited_landlord", "new_landlord", "furnished_landlord",
            "investor")
 
 
@@ -46,13 +46,14 @@ def test_every_question_the_return_needs_is_on_the_form():
     wanted = {f"confirm.{name}" for name in individual_filing.CONFIRM_NOT}
     # Three questions answer this one: tips, overtime and car loans.
     wanted = wanted - {"confirm.tips_overtime_or_car_loan_deduction"} | {"gate.tips", "gate.overtime", "gate.car_loans"}
-    wanted |= {f"business.facts.{n}" for n in individual_business.FACTS if n not in ("no_home_office", "no_depreciation_or_form_4562",
+    wanted |= {f"business.facts.{n}" for n in individual_business.FACTS if n not in ("no_inventory_or_cost_of_goods", "no_home_office", "no_depreciation_or_form_4562",
                                                                                     "no_health_insurance_or_retirement_plan_deduction")}
     wanted |= {f"business.sep.facts.{n}" for n in individual_business.SEP_FACTS}
     wanted |= {f"business.health_insurance.facts.{n}" for n in individual_business.HEALTH_FACTS}
     wanted |= {f"adjustments.facts.{n}" for n in individual_adjustments.FACTS}
     wanted |= {f"ira_deduction.facts.{n}" for n in individual_adjustments.IRA_FACTS}
     wanted |= {f"depreciation.facts.{n}" for n in individual_equipment.FACTS}
+    wanted |= {"business.has_inventory"} | {f"business.inventory.facts.{n}" for n in individual_business.STOCK_FACTS}
     wanted |= {"business.home_office_method"} | {f"business.home_expenses.facts.{n}" for n in individual_home.FACTS} | {f"business.home_office.facts.{n}" for n in individual_home.SIMPLE_FACTS}
     wanted |= {f"business.expenses.{n}" for n in individual_business.LINES}
     wanted |= {f"capital_gains.facts.{n}" for n in individual_sales.FACTS}

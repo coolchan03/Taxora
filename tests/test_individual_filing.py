@@ -2769,6 +2769,54 @@ def test_a_second_businesss_profit_raises_the_section_179_limit():
     assert _amounts(first, (1, "13"), (1, "31")) == [60000, -10000]
 
 
+STOCK_FACTS = {"beginning_inventory_agrees_with_last_years_closing": True, "no_change_in_how_inventory_is_counted_or_valued": True}
+
+
+def stock(**change):
+    return {"method": "cost", "beginning": "5000", "purchases": "20000", "labor": "0", "materials": "1000", "other_costs": "500",
+            "ending": "6500", "facts": dict(STOCK_FACTS), **change}
+
+
+def shopkeeper(**change):
+    """82,000 of sales less 20,000 of goods sold: the same 50,000 profit as `designer`."""
+    q = designer()
+    q["business"] = trade("82000", inventory=stock(**change), facts={**BUSINESS_FACTS, "no_inventory_or_cost_of_goods": False})
+    return q
+
+
+def two_shops():
+    return {**shopkeeper(), "second_business": second_trade(
+        "40000", inventory=stock(method="lower"), facts={**BUSINESS_FACTS, "no_inventory_or_cost_of_goods": False})}
+
+
+def test_goods_sold_lower_the_profit_and_print_in_part_three():
+    lines, own, sheet = f.compute(shopkeeper()), f.compute(designer()), f.figure(shopkeeper())["1040sc"]
+    assert {n: Decimal(lines[n]) for n in own} == {n: Decimal(own[n]) for n in own}
+    assert _amounts(sheet, *((1, n) for n in ("1", "3", "4", "5", "7", "31"))) == [82000, 82000, 20000, 62000, 62000, 50000]
+    assert _amounts(sheet, *((2, n) for n in ("35", "36", "38", "39", "40", "41", "42"))) == [5000, 20000, 1000, 500, 26500, 6500, 20000]
+    assert {k for p, k in sheet if p == 2 and k.startswith("cb")} == {"cb1", "cb5"} and (2, "37") not in sheet
+
+
+def test_a_second_business_can_have_inventory():
+    first, second = f.figure(two_shops())["1040sc"]
+    assert _amounts(second, (1, "4"), (1, "31"), (2, "42")) == [20000, 20000, 20000] and (2, "cb2") in second and (2, "cb1") in first
+
+
+@pytest.mark.parametrize("change,why", [
+    ({"method": "retail"}, "method"), ({"ending": "26501"}, "ending"), ({"purchases": "-1"}, "purchases"), ({"facts": {}}, "facts"),
+    ({"beginning": "0", "purchases": "0", "materials": "0", "other_costs": "0", "ending": "0"}, "nothing"), ({"extra": "1"}, "exactly")])
+def test_inventory_it_cannot_figure_is_refused(change, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(shopkeeper(**change))
+
+
+def test_inventory_and_its_answer_must_agree():
+    q = shopkeeper()
+    q["business"]["facts"]["no_inventory_or_cost_of_goods"] = True
+    with pytest.raises(DiagnosticError, match="no_inventory"):
+        f.figure(q)
+
+
 def k1_gains(**gains):
     """Single, 60,000 of wages, and 1,000 short-term and 2,000 long-term from an investment partnership.
 
