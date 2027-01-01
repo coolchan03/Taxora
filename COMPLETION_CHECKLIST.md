@@ -11,7 +11,8 @@ Updated by the loop after each verified change.
 - DONE (review copies): whole 2026 Form 1065 and Form 1120-S sets; the 2026 Form 1040 set with its supporting forms; Form 8889 for 2026 part-year, mixed and age 55 coverage; Form 6251 line 4 for 2026 married filing separately.
 - DONE: federal, state or local choice and split for each 2025 item, in both apps.
 - PARTIAL: 2026 Form 8995 (calculated and listed on a worksheet page; no official PDF on hand), Form 3800 (provisional).
-- TODO: Form 8993 for 2026, 2026 state returns, saved 2026 entries. Source status is not counted as verified for the six files that were read but not pinned.
+- DONE: 2026 entries saved in the client file; names, address and dependents screen for the 2026 Form 1040 set.
+- TODO: Form 8993 for 2026, 2026 state returns, a screen for 2026 Form 1065 and 1120-S details. Source status is not counted as verified for the six files that were read but not pinned.
 
 ## 2026-12-30 second pass status
 - Form 8813 tax year 2026 is built from pinned `f8813--2026.pdf` (Rev. December 2026; `voucher`, `voucher_values`, `voucher_pdf`; 8-field map and captions; direct helper, not a screen). Tax year 2025 is still blocked (no 2025-era official form).

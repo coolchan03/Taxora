@@ -115,6 +115,29 @@ class RefusalTests(unittest.TestCase):
         with self.assertRaisesRegex(MappingError, "Sign flip"):
             run(data)
 
+    def test_contra_balances_outside_the_tax_lines_are_kept_for_review(self):
+        data = {
+            "schema_version": "aera-taxora/1.0", "export_id": "export-contra", "company_id": COMPANY,
+            "tax_year": 2025, "currency": "USD", "accounting_basis": "accrual",
+            "source_revision": "book-revision-2025-contra",
+            "trial_balance": [
+                {"account_id": "1500", "account_group": "balance_sheet_asset", "debit": "900.00", "credit": "0.00",
+                 "source_split_ids": ["c1"], "tax_mapping": None},
+                {"account_id": "1510", "account_group": "balance_sheet_asset", "debit": "0.00", "credit": "400.00",
+                 "source_split_ids": ["c2"], "tax_mapping": None},
+                {"account_id": "3900", "account_group": "balance_sheet_equity", "debit": "100.00", "credit": "0.00",
+                 "source_split_ids": ["c3"], "tax_mapping": None},
+                {"account_id": "4000", "account_group": "gross_receipts", "debit": "0.00", "credit": "600.00",
+                 "source_split_ids": ["c4"], "tax_mapping": None},
+            ],
+        }
+        proposal = run(data)
+        signed = {m["account_id"]: m["signed_balance"] for m in proposal["account_mappings"]}
+        self.assertEqual((signed["1510"], signed["3900"]), ("-400.00", "100.00"))
+        contra = [d for d in proposal["diagnostics"] if d["code"] == "OPPOSITE_SIDE_BALANCE"]
+        self.assertEqual([d["account_id"] for d in contra], ["1510", "3900"])
+        self.assertEqual(sum(float(t["amount"]) for t in proposal["target_totals"]), 600)
+
     def test_wrong_year_rejected(self):
         with self.assertRaisesRegex(ValueError, "year"):
             run(fixture(), year=2024)

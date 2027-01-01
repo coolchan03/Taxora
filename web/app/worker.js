@@ -179,11 +179,11 @@ async function sync() {
   for (const [name, sha] of now) saved.set(name, sha);
 }
 
-const CLIENT_METHODS = /^(list_clients|create_client|open_client|lock|delete_client|change_password|import_client|screen|save_screen|calculate_screen|apply_1040|audit|preparer|set_preparer|grid_list|grid_open|grid_put|grid_paste|put_screen|preview_forms|preview_page|preview_line|section_g|save_section_g|k1_read|k1_load|print_choices|print_return|revisions|restore_revision|prior_year_opening|import_prior_year|recovery_state|recovery_enable|recovery_snapshot|recovery_restore|recovery_disable|draft_snapshot|draft_restore)$/;
+const CLIENT_METHODS = /^(list_clients|create_client|open_client|lock|delete_client|change_password|import_client|screen|save_screen|calculate_screen|apply_1040|audit|preparer|set_preparer|grid_list|grid_open|grid_put|grid_paste|put_screen|preview_forms|preview_page|preview_line|section_g|save_section_g|k1_read|k1_load|print_choices|print_return|screens_2026_saved|screens_2026_save|revisions|restore_revision|prior_year_opening|import_prior_year|recovery_state|recovery_enable|recovery_snapshot|recovery_restore|recovery_disable|draft_snapshot|draft_restore)$/;
 // A different return replaces the session, so an older recovery copy or draft must not restore over it.
 const REPLACES_RETURN = /^(start_return|open_saved|open_client|import_client|create_client|change_password|delete_client)$/;
 // Requests that change saved return data refresh the recovery copy and automatic draft in the browser.
-const MUTATING = /^(save_screen|calculate_screen|apply_1040|grid_put|grid_paste|put_screen|save_section_g|k1_load|save_file|set_preparer|restore_revision|import_prior_year|recovery_restore)$/;
+const MUTATING = /^(save_screen|calculate_screen|apply_1040|grid_put|grid_paste|put_screen|save_section_g|k1_load|screens_2026_save|save_file|set_preparer|restore_revision|import_prior_year|recovery_restore)$/;
 
 async function afterCall(name) {
   if (REPLACES_RETURN.test(name)) {

@@ -13,6 +13,7 @@ AMOUNTS = {"l1z": "50000", "l12e": "16100", "l25d": "4000", "l1": "1000", "l2": 
 
 
 NEW_SAMPLES = {
+    "1040names": {"first": "Ana", "last": "Sample", "ssn": "900112222", "digital_assets": "no"},
     "2441": {"filing_status": "single", "persons": "1", "expenses": "4000", "earned": "50000",
              "spouse_earned": "0", "agi": "50000", "tax_limit": "9999", "l9b": "0"},
     "2441b": {"filing_status": "mfj", "persons": "2", "received": "8000", "carryover_used": "0",

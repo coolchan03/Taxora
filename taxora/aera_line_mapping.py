@@ -171,7 +171,8 @@ def map_trial_balance(payload, *, selected_tax_type, expected_company_id, expect
     """Return a no-write proposal mapping accounts to the selected tax type's lines.
 
     Raises ValueError (including MappingError) for any wrong company, year, tax type,
-    unmapped or split account, or sign-flipped balance.
+    unmapped or split account, or sign-flipped balance on a tax line. An opposite-side balance in a
+    non-tax bucket is kept with its sign and listed as an OPPOSITE_SIDE_BALANCE diagnostic.
     """
     table = _group_table(selected_tax_type)
     if not isinstance(payload, dict) or not isinstance(payload.get("trial_balance"), list):
@@ -198,14 +199,20 @@ def map_trial_balance(payload, *, selected_tax_type, expected_company_id, expect
     result = prepare_import(scoped, expected_company_id=expected_company_id,
                             expected_tax_year=expected_tax_year, previous_imports=previous_imports)
 
-    mappings = []
+    mappings, contra = [], []
     with localcontext(arithmetic_context()):
         for row, target, side in resolved:
             debit, credit = money(row.get("debit")), money(row.get("credit"))
             signed = debit - credit  # debit positive
             if (side == "debit" and signed < 0) or (side == "credit" and signed > 0):
-                raise MappingError("Sign flip: account " + str(row["account_id"])
-                                   + " is on the opposite side of its group's normal balance; reclassify explicitly.")
+                if target is None:
+                    # Accumulated depreciation, an overdraft or a deficit is ordinary and reaches no tax line.
+                    contra.append({"code": "OPPOSITE_SIDE_BALANCE", "account_id": row["account_id"], "message":
+                                   f"Account {row['account_id']} ({row['account_group']}) has a {'credit' if signed < 0 else 'debit'} "
+                                   "balance. Confirm it is a contra account, an overdraft or a deficit, not a misfiled one."})
+                else:
+                    raise MappingError("Sign flip: account " + str(row["account_id"])
+                                       + " is on the opposite side of its group's normal balance; reclassify explicitly.")
             mappings.append({
                 "account_id": row["account_id"],
                 "account_group": row["account_group"],
@@ -238,6 +245,6 @@ def map_trial_balance(payload, *, selected_tax_type, expected_company_id, expect
         "credits": result["credits"],
         "account_mappings": mappings,
         "target_totals": targets,
-        "diagnostics": result["diagnostics"],
+        "diagnostics": result["diagnostics"] + sorted(contra, key=lambda item: item["account_id"]),
         "fingerprint": fingerprint(body),
     }

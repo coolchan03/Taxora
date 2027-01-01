@@ -9,13 +9,15 @@ let draftRev = 0;
 // Typed but unsaved values, kept in this page's memory while the user looks at another form or section.
 // Each draft has its own revision, keyed by return + form, so a slow reply never deletes newer typing.
 const drafts = new Map();
+// The same for the 2026 screens (more.js): {screen: values} of the open return.
+export const typed2026 = new Map();
 const gridState = { dirty: false, flush: () => Promise.resolve() };
 let sectionGDirty = false;
 const formKey = (form) => `${owner}::${form}`;
-export const clearDrafts = () => { drafts.clear(); gridState.dirty = false; gridState.flush = () => Promise.resolve(); sectionGDirty = false; };
+export const clearDrafts = () => { drafts.clear(); typed2026.clear(); gridState.dirty = false; gridState.flush = () => Promise.resolve(); sectionGDirty = false; };
 export const savedNote = () => (window.taxora.inSession
   ? "Kept in this page. Use Save on the Return screen to download your file." : "Saved, encrypted, on this device.");
-export const hasDrafts = () => drafts.size > 0 || gridState.dirty || sectionGDirty;
+export const hasDrafts = () => drafts.size > 0 || typed2026.size > 0 || gridState.dirty || sectionGDirty;
 // Everything typed goes into the return before it is written to a file or printed.
 export async function flushDrafts() {
   if (sectionGDirty) throw new Error("Section G has changes that are not saved. Open Form 6765 and click Save Section G first.");
@@ -23,6 +25,10 @@ export async function flushDrafts() {
   for (const [key, draft] of [...drafts]) {
     await rpc("save_screen", { form: draft.form, values: draft.values });
     if (drafts.get(key)?.rev === draft.rev) drafts.delete(key);
+  }
+  for (const [key, values] of [...typed2026]) {
+    await rpc("screens_2026_save", { key, values });
+    if (typed2026.get(key) === values) typed2026.delete(key);
   }
 }
 addEventListener("beforeunload", (event) => { if (hasDrafts()) event.preventDefault(); });

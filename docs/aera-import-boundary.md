@@ -36,7 +36,7 @@ Module: `taxora/aera_line_mapping.py`; entry point `map_trial_balance(payload, s
 Contract:
 - Each trial-balance row must carry exactly one string `account_group`. Missing, unknown, list-valued (split) or per-row `tax_mapping` entries are refused.
 - A group is either one target line of the selected tax type (`1065`, `1120`, `1120-S`, `schedule-c`) or one reviewed non-tax bucket (`balance_sheet_asset`, `balance_sheet_liability`, `balance_sheet_equity`, `owner_distributions`, `intercompany_eliminated`). Unmapped accounts are errors, never dropped.
-- Balances are debit positive when signed (debit minus credit). Each group declares its normal side; an account on the opposite side raises a sign-flip error instead of being negated.
+- Balances are debit positive when signed (debit minus credit). Each group declares its normal side; a tax-line account on the opposite side raises a sign-flip error instead of being negated. In a non-tax bucket (accumulated depreciation, an overdraft, a deficit) the balance keeps its sign and an `OPPOSITE_SIDE_BALANCE` diagnostic asks for review.
 - Optional export field `tax_type` must equal the selected tax type when present.
 - Output (`schema` `aera-taxora/line-mapping-proposal/1`, `posted: false`): per-account mappings with account IDs, groups, signed balances and source split IDs; target totals by form and field with account and source IDs; the prepare_import diagnostics; and a SHA-256 `fingerprint` over the tax type, company, year, export ID, source revision, content digest, mappings and targets.
 - Target amounts use the existing prepare_import net by normal balance. Book depreciation/amortization still goes to the diagnostic path, not to a tax field.

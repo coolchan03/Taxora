@@ -164,9 +164,9 @@ show that line.
 | `aera_line_mapping.py` | 151 | `MappingError` | Aera trial balance mapping | n/a | n/a | class | Account {} carries a per-row tax_mapping; line mapping accepts only the reviewed account_group table. |
 | `aera_line_mapping.py` | 155 | `MappingError` | Aera trial balance mapping | n/a | n/a | class | Account {} is unmapped: no account_group. |
 | `aera_line_mapping.py` | 157 | `MappingError` | Aera trial balance mapping | n/a | n/a | class | Account {} must map to exactly one group; split or list mappings are refused. |
-| `aera_line_mapping.py` | 178 | `MappingError` | Aera trial balance mapping | n/a | n/a | class | Export must be an object with a trial_balance list. |
-| `aera_line_mapping.py` | 181 | `MappingError` | Aera trial balance mapping | n/a | n/a | class | Export declares tax type {} but the selected tax type is {}. |
-| `aera_line_mapping.py` | 207 | `MappingError` | Aera trial balance mapping | n/a | n/a | class | Sign flip: account {} is on the opposite side of its group's normal balance; reclassify explicitly. |
+| `aera_line_mapping.py` | 179 | `MappingError` | Aera trial balance mapping | n/a | n/a | class | Export must be an object with a trial_balance list. |
+| `aera_line_mapping.py` | 182 | `MappingError` | Aera trial balance mapping | n/a | n/a | class | Export declares tax type {} but the selected tax type is {}. |
+| `aera_line_mapping.py` | 214 | `MappingError` | Aera trial balance mapping | n/a | n/a | class | Sign flip: account {} is on the opposite side of its group's normal balance; reclassify explicitly. |
 | `amt_6251.py` | 66 | `AmtError` | Form 6251 | n/a | n/a | class | Only 2024, 2025 and 2026 Form 6251 are built. |
 | `amt_6251.py` | 94 | `AmtError` | Form 6251 | n/a | n/a | class | Unsupported filing status for Form 6251 in this package. |
 | `amt_6251.py` | 145 | `AmtError` | Form 6251 | n/a | n/a | class | Unsupported filing status for Form 6251 in this package. |

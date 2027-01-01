@@ -153,6 +153,8 @@ class WorkspaceApp:
         if release_scope.states_active():
             ttk.Button(side, text="State returns", style="Nav.TButton",
                        command=lambda: open_states(root, self)).pack(fill=tk.X, pady=(10, 1))
+        self._window_2026 = None
+        ttk.Button(side, text="2026 entry", style="Nav.TButton", command=self.open_2026).pack(fill=tk.X, pady=(10, 1))
         root.bind("<Control-s>", lambda _e: self.save())
         root.bind("<Control-n>", lambda _e: self.new_client())
         root.bind("<Control-o>", lambda _e: self._focus_clients())
@@ -1065,7 +1067,27 @@ class WorkspaceApp:
         self._refresh_save_icon()
         self._update_title()
 
+    def open_2026(self):
+        """The 2026 entry screens of the open client, in their own window."""
+        if self.ws.store is None:
+            self.say("Open a client first; 2026 entries are saved in the client file.", error=True)
+            return
+        if not self._leave_2026():
+            return
+        from taxora.screens_2026 import run_window
+        self._window_2026 = self._guard(lambda: run_window(self.mode, parent=self.root, workspace=self.ws))
+
+    def _leave_2026(self):
+        """Save and close the 2026 window. False when the user chose to keep it open."""
+        window, self._window_2026 = self._window_2026, None
+        if window is None or not window.winfo_exists() or window.leave():
+            return True
+        self._window_2026 = window
+        return False
+
     def _confirm_leave(self):
+        if not self._leave_2026():
+            return False
         self._flush_entry()
         if self.ws.store is not None and self.ws.dirty:
             answer = messagebox.askyesnocancel("Unsaved changes", "Save changes to this client first?")

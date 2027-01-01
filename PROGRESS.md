@@ -1,5 +1,13 @@
 # Taxora progress
 
+## 2027-01-01: saved 2026 entries, 2026 names screen, Aera contra balances
+
+- **2026 entries are saved in the client file** as its own 2026 draft (`Workspace.entries_2026`, `save_entries_2026`), so the 2025 return and its revisions don't change. The web app keeps typed values while you move between screens, and has a Save entries button. The desktop workspace has a "2026 entry" button; its window saves on Ctrl+S, on changing screens and on closing, and refuses to save into a different client.
+- **Names, address and up to four dependents** have their own 2026 screen and print at the top of the Form 1040 set. A spouse on a single, head of household or surviving spouse return is refused.
+- **Aera import:** accumulated depreciation, an overdraft or a deficit no longer stops the mapping. Non-tax accounts keep their sign and get an `OPPOSITE_SIDE_BALANCE` diagnostic; accounts that reach a tax line still refuse a flipped balance.
+- **Checks:** full suite in a cloud container: 8,606 passed, 217 skipped, 111 failed, 25 errors; the failures and errors are the same ones the starting commit has there (missing PDFs, Tk, PyMuPDF). The web flow (type, save, print, reload, resume) ran in Chromium at phone width, and the printed page 1 was looked at.
+- **Limits:** dependent rows 5 to 7 (lived with you, student, credits) stay blank for the preparer. Names and details on the 2026 Forms 1065 and 1120-S sets still come from a file. The Tk window ran only against stand-in widgets. A version 2 development file can't hold 2026 entries beside its 2025 return.
+
 ## 2026-12-31 to 2027-01-01: 2026 return sets, item splits and newly final 2026 sources
 
 - **2026 Forms 1065 and 1120-S** print as whole review sets (pages, schedules, K-1s) that refuse when totals don't tie (`taxora/business_return_2026.py`).

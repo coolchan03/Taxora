@@ -420,6 +420,31 @@ class Workspace:
         self.set_print_instances("1120ssk", instances)
         return len(instances)
 
+    # ---- tax year 2026 entry screens (taxora.screens_2026) ----
+    def entries_2026(self, key):
+        """The saved boxes of one 2026 screen ({box: text}) for the open client."""
+        snap = self._need_store().get_draft(2026)
+        return dict(snap["data"].get("screens_2026", {}).get(key, {})) if snap else {}
+
+    def save_entries_2026(self, key, entries):
+        """Save one 2026 screen in the client file now and return the 2026 revision.
+
+        The 2026 screens are their own tax-year draft, so they never change the 2025 return or its revisions.
+        """
+        store = self._need_store()
+        from . import screens_2026
+        kept = screens_2026.entered(key, entries)
+        snap = store.get_draft(2026)
+        data, revision = (copy.deepcopy(snap["data"]), snap["revision"]) if snap else ({}, 0)
+        screens = data.setdefault("screens_2026", {})
+        if kept != screens.get(key, {}):
+            screens.pop(key, None)
+            if kept:
+                screens[key] = kept
+            revision = store.save_draft(2026, data, expected_revision=revision)["revision"]
+        self.persist()       # also retries a write that failed the last time
+        return revision
+
     def print_instances(self, form):
         self._need_store()
         out = []

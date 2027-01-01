@@ -117,6 +117,47 @@ class WiringTests(unittest.TestCase):
         self.app.refresh_problems()
         self.assertEqual(self.app.panel.rows, [])
 
+    def open_2026(self, index):
+        """Open the 2026 window on one screen; returns the entry widgets made, newest last."""
+        made, real = [], FakeEntry
+
+        class Entry(real):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                made.append(self)
+
+            def destroy(self):
+                pass
+        sys.modules["taxora.ui.return_entry_screen"].ReturnEntryScreen = Entry
+        sys.modules["taxora.ui_theme"].palette = mock.MagicMock()
+        self.tk.Listbox.return_value.curselection.return_value = (index,)
+        self.app.open_2026()
+        return made
+
+    def test_2026_entries_are_saved_when_the_client_is_left(self):
+        from taxora.screens_2026 import SCREENS
+        index = list(SCREENS).index("1040")
+        self.ws.open_client(self.path)
+        self.open_2026(index)[-1].vals["1040:l1z"] = "500"
+        self.assertTrue(self.app._confirm_leave())
+        self.assertEqual(self.ws.entries_2026("1040"), {"l1z": "500"})
+        self.assertEqual(self.open_2026(index)[-1].vals, {"1040:l1z": "500"})
+
+    def test_2026_window_never_saves_into_another_client(self):
+        from taxora.screens_2026 import SCREENS
+        other = self.ws.create_client(number="8", code="U", name="Other", entity="1040")
+        self.ws.open_client(self.path)
+        entry = self.open_2026(list(SCREENS).index("1040"))[-1]
+        entry.vals["1040:l1z"] = "500"
+        self.ws.open_client(other)
+        self.view.messagebox.askokcancel.return_value = False
+        self.assertFalse(self.app._confirm_leave())          # refused to save, and the user chose to stay
+        self.assertEqual(self.ws.entries_2026("1040"), {})
+
+    def test_2026_entry_needs_an_open_client(self):
+        self.app.open_2026()
+        self.assertIsNone(self.app._window_2026)
+
     def test_audit_and_print_refresh_run(self):
         self.ws.open_client(self.path)
         self.app.refresh_audit()

@@ -5,10 +5,12 @@ Kept apart from taxora.form_screens (the 2025 print-value screens). Each screen 
 a review PDF. Nothing is computed here and nothing is defaulted from 2025: a blank money field is zero only for
 optional amounts, and every screen needs the "reviewed" box (X). Results are a review copy, not for filing.
 
-The screens do not save client data; close the window and the entries are gone.
+Entries are saved in the open client file as its 2026 draft (``Workspace.save_entries_2026``), apart from the 2025
+return. Opened without a client (``entry-2026``), nothing is kept. The saved "1040names" screen fills the header of the
+printed Form 1040 set.
 
 Window: ``python -m taxora entry-2026`` (design-system/taxora: compact, keyboard-first, labelled fields).
-Keys: Tab / Enter move between fields, Ctrl+Return calculates, Ctrl+S saves the review PDF.
+Keys: Tab / Enter move between fields, Ctrl+Return calculates, Ctrl+S saves the entries, Ctrl+P makes the review PDF.
 """
 import json
 from dataclasses import dataclass
@@ -80,6 +82,50 @@ def _f1040(v):
     if v["hsa_coverage"] != "none":
         hsa = [{"months": [v["hsa_coverage"]] * 12, "line2": v["hsa_line2"], "line9_employer": v["hsa_line9"]}]
     return form1040_from_data(filing_status=v["filing_status"], lines=lines, itemized=False, hsa=hsa, tax_year=YEAR)
+
+
+_PERSON = ("first", "last", "ssn", "relationship")
+
+
+def _names(v):
+    """Taxpayer, spouse, address and dependents for the Form 1040 header. Only what was typed is passed on."""
+    from taxora.form1040_print_2026 import TAXPAYER_BOX, taxpayer_header
+    title = SCREENS["1040names"].title
+    captions = {f[0]: f[1] for f in SCREENS["1040names"].fields}
+    for name in ("first", "last", "ssn"):
+        if not v[name]:
+            raise refuse(title, captions[name], f"{captions[name]} is blank.", f"Enter {captions[name].lower()}.")
+    taxpayer = {k: v[k] for k in TAXPAYER_BOX if v[k]}
+    people = []
+    for n in range(1, 5):
+        person = {k: v[f"d{n}_{k}"] for k in _PERSON if v[f"d{n}_{k}"]}
+        if person and set(person) != set(_PERSON):
+            missing = [captions[f"d{n}_{k}"] for k in _PERSON if k not in person]
+            raise refuse(title, missing[0], f"Dependent {n} is not complete: {', '.join(missing)}.",
+                         f"Complete dependent {n}, or clear the whole row.")
+        if person:
+            people.append(person)
+    taxpayer.update(digital_assets=v["digital_assets"] == "yes", dependents=people)
+    taxpayer_header(taxpayer, True)          # checks the number formats
+    return {"tax_year": YEAR, "taxpayer": taxpayer}
+
+
+def taxpayer_from(entries):
+    """The Form 1040 header from the saved "1040names" screen, or None when nothing is saved there."""
+    return calculate("1040names", entries)["taxpayer"] if entries else None
+
+
+def entered(key, entries):
+    """{box: text} of the boxes that hold something, without the "key:" prefix; an unknown screen or box is refused."""
+    if key not in SCREENS:
+        raise refuse("Screens 2026", str(key), f"There is no 2026 screen {key!r}.", "Choose a screen from the 2026 list.")
+    known = {f[0] for f in SCREENS[key].fields}
+    plain = {str(n).split(":", 1)[-1]: v for n, v in entries.items()}
+    for name, text in plain.items():
+        if name not in known or not isinstance(text, str):
+            raise refuse(SCREENS[key].title, name, f"{name!r} is not a text entry of this screen.",
+                         "Reload the 2026 screen and type the value again.")
+    return {n: v.strip() for n, v in plain.items() if v.strip()}
 
 
 MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
@@ -491,6 +537,17 @@ SCREENS = {s.key: s for s in (
         _choice("hsa_coverage", "HSA: full-year coverage (none if no HSA)", ("none", "self", "family")),)
         + _m(("hsa_line2", "Form 8889 line 2 your contributions"), ("hsa_line9", "Form 8889 line 9 employer")),
         _f1040, "1040"),
+    Screen("1040names", "Form 1040 names, address and dependents (2026)", (
+        _text("first", "Your first name and middle initial"), _text("last", "Your last name"),
+        _text("ssn", "Your social security number"),
+        _text("spouse_first", "Spouse's first name and middle initial"), _text("spouse_last", "Spouse's last name"),
+        _text("spouse_ssn", "Spouse's social security number"),
+        _text("street", "Home address (number and street)"), _text("apt", "Apartment number"),
+        _text("city", "City, town or post office"), _text("state", "State"), _text("zip", "ZIP code"),
+        _choice("digital_assets", "Digital assets question on page 1", YES_NO)) + tuple(
+        _text(f"d{n}_{k}", f"Dependent {n} {c}") for n in range(1, 5) for k, c in (
+            ("first", "first name"), ("last", "last name"), ("ssn", "social security number"),
+            ("relationship", "relationship to you"))), _names),
     Screen("8889", "Form 8889 health savings account (one person)", tuple(
         _choice(f"m{n}", f"HDHP coverage on {name} 1", ("none", "self", "family", "medicare"))
         for n, name in enumerate(MONTHS, 1)) + (
@@ -735,14 +792,21 @@ def calculate(key, values):
     return screen.run(_clean(screen, plain))
 
 
-def review_pdf(key, result, folder=print_2026.REFERENCE_DIR):
-    """(pdf bytes, manifest) for a screen's result; refuses a screen with no checked 2026 map."""
+def review_pdf(key, result, folder=print_2026.REFERENCE_DIR, *, taxpayer=None):
+    """(pdf bytes, manifest) for a screen's result; refuses a screen with no checked 2026 map.
+
+    ``taxpayer`` (see ``taxpayer_from``) fills the header of the Form 1040 set; other screens don't use it.
+    """
     screen = SCREENS[key]
     if not screen.print_form:
         raise refuse('Screens 2026', 'n/a', f"{screen.title} has no checked 2026 print map; copy the results onto the official form.", f"{screen.title} has no checked 2026 print map; copy the results onto the official form.")
     if key == "1040":
         from taxora.form1040_print_2026 import build
-        return build(result, folder)
+        if result.get("filing_status") in ("single", "hoh", "qss") and any(
+                k.startswith("spouse_") for k in taxpayer or {}):
+            raise refuse("Form 1040", "Spouse", "The names screen has a spouse, but the filing status has none.",
+                         "Clear the spouse boxes on the names screen, or correct the filing status.")
+        return build(result, folder, taxpayer=taxpayer)
     return print_2026.calculation_review(screen.print_form, result, folder)
 
 
@@ -752,18 +816,25 @@ def describe(result):
     return json.dumps(shown, indent=2, default=str)
 
 
-def run_window(mode="Light"):
-    """Open the 2026 entry window (Tk)."""
+def run_window(mode="Light", *, parent=None, workspace=None):
+    """Open the 2026 entry window (Tk).
+
+    With a ``workspace`` the window belongs to the client open at that moment: each screen starts from the saved
+    entries, and they are saved on Ctrl+S, on leaving a screen, before printing and on closing.
+    """
     import tkinter as tk
-    from tkinter import filedialog, ttk
+    from tkinter import filedialog, messagebox, ttk
 
     from taxora.ui.return_entry_screen import ReturnEntryScreen
     from taxora.ui_theme import apply_theme, palette as ui_palette
 
-    root = tk.Tk()
-    root.title("Taxora 2026 entry - review only, not for filing")
+    store = workspace._need_store() if workspace is not None else None
+    root = tk.Tk() if parent is None else tk.Toplevel(parent)
+    client = f" - {store.client['display_name']}" if store is not None else ""
+    root.title(f"Taxora 2026 entry{client} - review only, not for filing")
     root.geometry("1100x720")
-    apply_theme(root, mode)
+    if parent is None:
+        apply_theme(root, mode)
     colors = ui_palette(mode)
     keys = list(SCREENS)
     state = {"key": None, "screen": None, "result": None}
@@ -801,17 +872,45 @@ def run_window(mode="Light"):
         output.configure(state="disabled")
         status.configure(text=message)
 
+    def keep(_event=None):
+        """Save the shown screen in the client file. False when it was not saved."""
+        if state["screen"] is None:
+            return True
+        if store is None:
+            status.configure(text="No client is open here, so entries are not kept. Open 2026 entry from a client to save.")
+            return False
+        try:
+            if workspace.store is not store:
+                raise refuse("2026 entry", "Client", "The client this window belongs to was closed.",
+                             "Open that client again, then open 2026 entry.")
+            revision = workspace.save_entries_2026(state["key"], state["screen"].values())
+        except Exception as exc:  # shown to the user; the typed values stay on the screen
+            status.configure(text=f"Entries not saved: {exc}")
+            return False
+        status.configure(text=f"Entries saved in the client file (2026 revision {revision}).")
+        return True
+
     def pick(_event=None):
         selected = listing.curselection()
-        if not selected:
+        if not selected or keys[selected[0]] == state["key"]:
+            return
+        if store is not None and not keep():
+            listing.selection_clear(0, tk.END)
+            listing.selection_set(keys.index(state["key"]))
             return
         state.update(key=keys[selected[0]], result=None)
         if state["screen"] is not None:
             state["screen"].destroy()
         state["screen"] = ReturnEntryScreen(host, tax_year=YEAR, sections=sections_for(state["key"]),
-                                            palette=colors, on_change=lambda: state.update(result=None))
+                                            values=saved(state["key"]), palette=colors,
+                                            on_change=lambda: state.update(result=None))
         state["screen"].pack(fill=tk.BOTH, expand=True)
         show("", "Enter the amounts, then Calculate (Ctrl+Enter).")
+
+    def saved(key):
+        if store is None:
+            return {}
+        return {f"{key}:{name}": text for name, text in workspace.entries_2026(key).items()}
 
     def compute(_event=None):
         if state["screen"] is None:
@@ -825,13 +924,16 @@ def run_window(mode="Light"):
             show(describe(state["result"]), "Calculated. Review copy only, not for filing.")
         return "break"
 
-    def save(_event=None):
+    def make_pdf(_event=None):
         if state["result"] is None:
             show("", "Calculate first: a changed entry needs a new calculation.")
             return "break"
         try:
-            data, _manifest = review_pdf(state["key"], state["result"])
-            target = filedialog.asksaveasfilename(defaultextension=".pdf", filetypes=[("PDF", "*.pdf")])
+            if store is not None and not keep():
+                return "break"
+            taxpayer = taxpayer_from(workspace.entries_2026("1040names")) if store is not None else None
+            data, _manifest = review_pdf(state["key"], state["result"], taxpayer=taxpayer)
+            target = filedialog.asksaveasfilename(parent=root, defaultextension=".pdf", filetypes=[("PDF", "*.pdf")])
             if target:
                 Path(target).write_bytes(data)
                 status.configure(text=f"Saved review copy to {target}")
@@ -840,11 +942,26 @@ def run_window(mode="Light"):
         return "break"
 
     ttk.Button(bar, text="Calculate (Ctrl+Enter)", command=compute).pack(side=tk.LEFT, padx=(0, 8))
-    ttk.Button(bar, text="Save review PDF (Ctrl+S)", command=save).pack(side=tk.LEFT)
+    if store is not None:
+        ttk.Button(bar, text="Save entries (Ctrl+S)", command=keep).pack(side=tk.LEFT, padx=(0, 8))
+    ttk.Button(bar, text="Make review PDF (Ctrl+P)", command=make_pdf).pack(side=tk.LEFT)
     listing.bind("<<ListboxSelect>>", pick)
     root.bind("<Control-Return>", compute)
-    root.bind("<Control-s>", save)
+    root.bind("<Control-s>", lambda _event: (keep(), "break")[1])
+    root.bind("<Control-p>", make_pdf)
+
+    def leave():
+        if store is None or keep() or messagebox.askokcancel(
+                "2026 entry", f"{status.cget('text')}\n\nClose without saving this screen?", parent=root):
+            root.destroy()
+            return True
+        return False
+
+    root.protocol("WM_DELETE_WINDOW", leave)
     listing.focus_set()
     listing.selection_set(0)
     pick()
-    root.mainloop()
+    root.leave = leave
+    if parent is None:
+        root.mainloop()
+    return root

@@ -1397,7 +1397,7 @@ ASM-1. **Corporate return packages (`taxora/corporate_books.py`, `python -m taxo
 - **2026 Form 4797 is not final.** Form 6252 and 8824 business routes use keys without 4797 line numbers, except where the 2026 form face prints one (8824 line 17; 4684 lines 15, 3 and 34).
 - **2026 Form 4684 Section A** refuses gains offset by losses from no declared disaster (Worksheet 1-1 is in the unpinned instructions).
 - **2026 business page 1** (`taxora/business_2026.py`): supporting amounts are not recomputed or reconciled; the 1120-H 60%/90% tests are the reviewer's statement; no Schedules B, K, K-1, L or M.
-- **2026 entry screens** do not save client data and cover one property / employer / firm on Forms 4684, 4137 and 8919. No person has run the window; no Windows check.
+- **2026 entry screens** save in the client file (not in a version 2 development file). Dependent rows 5 to 7 of Form 1040 stay blank for the preparer. They cover one property / employer / firm on Forms 4684, 4137 and 8919. No person has run the window; no Windows check.
 - **2026 calculator printing** fills computed amounts only (names, numbers, check boxes and descriptions stay blank). Unblock for all of the above: final 2026 instructions on irs.gov.
 
 ## State depth pass (2025, 2026-12-22, branch work/state-depth)
