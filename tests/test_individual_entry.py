@@ -63,3 +63,11 @@ def test_itemized_deductions_can_be_entered_on_the_form():
                                 "itemized.real_estate_taxes": "5000", "itemized.mortgage_interest": "12000",
                                 "itemized.mortgage_average_balance": "300000", "itemized.cash_gifts": "2000"}))
     assert float(f.compute(q)["12e"]) == 25000
+
+
+def test_a_business_can_be_entered_on_the_form():
+    q = e.build(dict({k: v for k, v in SINGLE.items() if not k.startswith(("income.", "payments."))},
+                     **{"has_business": "1", "business.description": "Lawn care", "business.code": "561730",
+                        "business.gross_receipts": "60000", "business.expenses.22": "10000",
+                        "business.materially_participated": "1", "business.no_1099_payments": "1"}))
+    assert float(f.compute(q)["24"]) == 9775.78

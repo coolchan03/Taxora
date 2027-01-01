@@ -60,6 +60,13 @@ itemizing when the standard deduction is larger.
 `capital_gain_distributions` is 1099-DIV box 2a. Wash sales, unreported basis and other Form 8949 sales are not
 covered, and loss carryovers are not figured.
 
+## Self-employment
+
+Add `"business": {"who", "description", "code", "name", "ein", "gross_receipts", "returns", "expenses",
+"materially_participated": true, "made_1099_payments": false}`; `expenses` maps Schedule C line numbers to
+amounts. Prints Schedules C, SE, 1 and 2 and Form 8995. One profitable cash-method business only. Refused: losses,
+inventory, car or home-office expenses, depreciation, and wages plus profit over $176,100.
+
 ## Filling in a 1040 on screen
 
 You don't have to write the JSON file. On the desktop choose **Filing copies > Fill in a 1040 instead...**; on the

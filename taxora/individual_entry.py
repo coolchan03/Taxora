@@ -6,6 +6,11 @@ checking, so nothing is validated twice here.
 from taxora.individual_filing import CONFIRM_NOT, DEPENDENT, INCOME, RELATIONS
 
 # kind: "text", "bool" (a check box), or a tuple of choices.
+_BUSINESS_EXPENSES = (("8", "Advertising"), ("10", "Commissions and fees"), ("11", "Contract labor"),
+                      ("15", "Insurance"), ("17", "Legal and professional services"), ("18", "Office expense"),
+                      ("20b", "Rent of business property"), ("21", "Repairs and maintenance"), ("22", "Supplies"),
+                      ("23", "Taxes and licenses"), ("24a", "Travel"), ("24b", "Deductible meals"), ("25", "Utilities"),
+                      ("26", "Wages paid"))
 NONE_APPLY = ("None of these apply: claimed as someone's dependent; foreign accounts or trusts; any "
               "other income, adjustment or credit; tips, overtime or car loan deduction; "
               "marketplace insurance; household employee; tax-exempt interest; dependent care or employer HSA; "
@@ -62,6 +67,17 @@ SECTIONS = (
          ("earned_income_credit.spouse_birth_date", "Spouse birth date (YYYY-MM-DD)", "text"),
          ("could_be_child_of_another", "Someone else could claim me as their qualifying child", "bool"),
          ("no_prior_disallowance", "The IRS has never reduced or denied this credit for me", "bool")])]
+    + [("Self-employment (Schedule C)",
+        [("has_business", "I had a business (cash method, one business, made a profit)", "bool"),
+         ("business.who", "Whose business (taxpayer or spouse; blank means you)", "text"),
+         ("business.description", "Principal business or profession", "text"),
+         ("business.code", "Six-digit business code", "text"), ("business.name", "Business name, if any", "text"),
+         ("business.ein", "Employer ID number, if any", "text"),
+         ("business.gross_receipts", "Gross receipts or sales", "text"),
+         ("business.returns", "Returns and allowances", "text")]
+        + [(f"business.expenses.{line}", label, "text") for line, label in _BUSINESS_EXPENSES]
+        + [("business.materially_participated", "I materially participated", "bool"),
+           ("business.no_1099_payments", "I made no payments that require Form 1099", "bool")])]
     + [("Itemized deductions (Schedule A)",
         [("itemize", "Itemize instead of taking the standard deduction", "bool")]
         + [(f"itemized.{name}", label, "text") for name, label in (
@@ -116,6 +132,14 @@ def build(values):
                 for n in range(PAYER_ROWS) if given.get(f"{payers}.{n}.name")]
         if rows:
             q[payers] = rows
+    if on("has_business"):
+        business = part("business.")
+        expenses = {key.split(".", 1)[1]: business.pop(key) for key in list(business) if key.startswith("expenses.")}
+        business.pop("no_1099_payments", None)
+        business.pop("materially_participated", None)
+        q["business"] = dict(business, who=business.get("who") or "taxpayer", expenses=expenses,
+                             materially_participated=on("business.materially_participated"),
+                             made_1099_payments=not on("business.no_1099_payments"))
     if on("itemize"):
         q["itemized"] = part("itemized.")
     if on("claim_eic"):

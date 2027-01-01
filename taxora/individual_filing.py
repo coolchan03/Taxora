@@ -4,7 +4,8 @@ Built: single, married filing jointly or head of household, with up to four depe
 credit, other dependent credit and Schedule 8812); W-2 wages, interest and dividends (with Schedule B),
 pensions, IRA distributions, Social Security benefits and unemployment (Schedule 1); the earned income credit
 (with Schedule EIC); itemized deductions (Schedule A); sales
-reported on 1099-B with basis and no adjustments, and capital gain distributions (Schedule D); standard deduction with the age 65 and blind
+reported on 1099-B with basis and no adjustments, and capital gain distributions (Schedule D);
+one profitable cash-method business (Schedules C and SE, Form 8995); standard deduction with the age 65 and blind
 additions and the Schedule 1-A senior deduction; Tax Table and qualified dividend worksheet, withholding and
 estimated payments, refund by check (the IRS has largely stopped mailing them: add direct deposit). Every other fact is confirmed absent or the return is refused.
 Source: f1040--2025.pdf (standard deduction amounts are printed beside line 12e).
@@ -18,6 +19,7 @@ from io import BytesIO
 
 from pypdf import PdfReader, PdfWriter
 
+from . import individual_business
 from .corporate_filing import _stamped_page, mail_problems
 from .diagnostics import refuse
 from .eic_2025 import LIMIT
@@ -67,7 +69,8 @@ SALES = (("1a", "short_term", (1, "w3"), (1, "w4"), (1, "w6")),
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments",
          "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers",
-         "earned_income_credit", "itemized"}
+         "earned_income_credit", "itemized",
+         "business"}
 OPTIONAL = PARTS - {"filing_status", "taxpayer", "address", "digital_assets", "confirm", "income", "payments"}
 # Added to the standard deduction for each box checked on line 12d (Standard Deduction Chart).
 AGE_OR_BLIND = {"single": 2000, "hoh": 2000, "mfj": 1600}
@@ -162,6 +165,10 @@ def _checked(q):
     gain = (income["short_term_proceeds"] - income["short_term_cost"] + income["long_term_proceeds"]
             - income["long_term_cost"] + income["capital_gain_distributions"])
     income["capital"] = max(gain, Decimal("-3000"))         # Schedule D line 21
+    c, se = individual_business.figure(q, income["wages"], _money)
+    half = Decimal(se["lines"]["13"]) if se else Decimal(0)
+    income["business"] = Decimal(c["line31"]) - half if c else Decimal(0)
+    income["schedule_c"], income["schedule_se"] = c, se
     if "medicare_wages" not in q["income"] and income["wages"]:
         raise _no("medicare_wages (W-2 box 5) is missing.")
     if income["medicare_wages"] > AGI_LIMIT:
@@ -177,7 +184,7 @@ def _checked(q):
     total = _agi(status, income)
     # The credit needs earned income; without a child it also stops at age 65.
     too_old = not dependents and all(flagged[f"{who} born_before_1961"] for who in ("taxpayer", "spouse") if who in q)
-    if ("earned_income_credit" not in q and income["wages"] and not too_old
+    if ("earned_income_credit" not in q and (income["wages"] or income["business"]) and not too_old
             and total < LIMIT[status == "mfj"][min(3, len(dependents))]):
         raise _no("Income this low may qualify for the earned income credit.",
                   "Give earned_income_credit (birth dates and two answers) so it can be figured.")
@@ -220,7 +227,7 @@ def _payers(q, name, total):
     return rows
 
 
-TAXABLE = ("wages", "interest", "dividends", "pensions_taxable", "ira_taxable", "unemployment", "capital")
+TAXABLE = ("wages", "interest", "dividends", "pensions_taxable", "ira_taxable", "unemployment", "capital", "business")
 
 
 def _social_security(status, income):
@@ -325,9 +332,9 @@ def _eic(q, income):
                          "full_time_student": d["full_time_student"], "valid_ssn": not d["ssn"].startswith("9"),
                          "days_lived_with_you_in_us": 365 if months >= 7 else months * 30})
     return {"filer": person("taxpayer"), "spouse": person("spouse") if joint else None, "children": children,
-            "married": False, "earned_income": f"{income['wages']:.2f}",
+            "married": False, "earned_income": f"{income['wages'] + income['business']:.2f}",
             "investment_income": f"{income['interest'] + income['dividends'] + max(income['capital'], 0):.2f}",
-            "no_disallowance_requiring_8862": True, "worksheet": "A"}
+            "no_disallowance_requiring_8862": True, "worksheet": "B" if "business" in q else "A"}
 
 
 def _birth_date(value, name):
@@ -392,6 +399,8 @@ def _compute(q):
                                     "us_citizen_national_or_resident": d["us_citizen_or_resident"]}
                                    for d in dependents],
                     "ss_medicare_withheld": f"{income['ss_medicare_withheld']:.2f}"}
+        if income["schedule_c"]:
+            children["business_profit"] = income["schedule_c"]["line31"]
     withheld = payments["w2_withholding"] + payments["form1099_withholding"]
     status, flagged = q["filing_status"], _flags(q)
     social = _social_security(status, income)
@@ -413,10 +422,13 @@ def _compute(q):
                                 lines={line: f"{Decimal(v):.2f}" for line, v in entered.items()},
                                 child_credits=children, eic=_eic(q, income),
                                 capital={"schedule_d": capital} if capital else None,
+                                schedule_c=income["schedule_c"], schedule_se=income["schedule_se"],
+                                qbi={"trades": [{"qbi": f"{income['business']:.2f}"}]} if income["schedule_c"] else None,
                                 schedule1={"part1": {"7": f"{income['unemployment']:.2f}"}}
                                 if income["unemployment"] else None)
     lines = dict(result["form1040"])
-    if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")):
+    se_tax = Decimal(income["schedule_se"]["lines"]["12"]) if income["schedule_se"] else Decimal(0)
+    if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")) != se_tax:
         raise _no("This return owes additional taxes that need Schedule 2, which is not printed.")
     money = lambda v: f"{Decimal(v):.2f}"
     lines.update({"1a": money(income["wages"]), "2a": "0.00", "4a": money(income["ira_distributions"]),
@@ -425,8 +437,15 @@ def _compute(q):
                   "25b": money(payments["form1099_withholding"]), "25c": "0.00",
                   "35a": lines["34"], "36": "0.00"})
     lines.setdefault("7a", "0.00")
-    extra = {"schedule1": ({"7": f"{income['unemployment']:.2f}", "10": lines["8"]}
-                           if income["unemployment"] else None),
+    schedule1 = {}
+    if income["unemployment"]:
+        schedule1.update({(1, "7"): f"{income['unemployment']:.2f}", (1, "10"): lines["8"]})
+    if income["schedule_c"]:
+        schedule1.update({(1, "3"): income["schedule_c"]["line31"], (1, "10"): lines["8"]})
+    if se_tax:
+        schedule1.update({(2, "15"): lines["10"], (2, "26"): lines["10"]})
+    extra = {"schedule1": schedule1 or None, "se_tax": se_tax,
+             "qbi": result["trace"].get("qbi"),
              "eic": result["trace"].get("eic"), "schedule_a": itemized,
              "schedule_d": result["trace"]["schedule_d"] if capital else None, "income": income}
     return lines, result["trace"].get("schedule8812") if children else None, senior, extra
@@ -580,11 +599,14 @@ def build_pdf(q, template_dir, *, approval=None):
         forms["1040sb"] = _schedule_b(q, interest, dividends)
     if extra["schedule1"]:
         forms["1040s1"] = {(1, "w1"): _names(q), (1, "w2"): q["taxpayer"]["ssn"],
-                           **{(1, k): v for k, v in extra["schedule1"].items()}}
+                           **extra["schedule1"]}
     if extra["schedule_a"]:
         forms["1040sa"] = {(1, "w1"): _names(q), (1, "w2"): q["taxpayer"]["ssn"],
                            **{(1, k): f"{v:.2f}" for k, v in extra["schedule_a"].items()
                               if v and f"p1:{k}" in mapped_lines("1040sa", 2025)}}
+    if extra["income"]["schedule_c"]:
+        forms.update(individual_business.printed(q, extra["income"]["schedule_c"], extra["income"]["schedule_se"],
+                                                 extra["qbi"], _names(q)))
     if extra["schedule_d"]:
         forms["1040sd"] = _schedule_d(q, extra["income"], extra["schedule_d"])
     if Decimal(lines["27a"]) and q.get("dependents"):

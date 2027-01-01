@@ -17,7 +17,7 @@ Updated 2027-01-01. These can't be finished from the code alone.
 
 ## 2027-01-01 still not built (not waiting on you)
 These are development work, not blocked:
-- 1040 filing copies do not cover self-employment, Form 8949 sales, rental or K-1 income,
+- 1040 filing copies do not cover business losses, inventory, vehicle or home-office expenses, depreciation, Form 8949 sales, rental or K-1 income,
   education or other credits, more than four dependents, or married filing separately.
 - State business returns print computed amounts and schedules only; names, IDs, address, check boxes and signature are added by hand.
 - Many state forms and schedules are still not built; see `docs/WHAT_IS_LEFT.md` section 1.

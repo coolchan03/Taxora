@@ -1,5 +1,8 @@
 # Taxora 1.0.16 release notes
 
+## Next (unreleased)
+- 1040 filing copies: one profitable self-employment business (Schedules C and SE, Form 8995).
+
 ## 1.0.16 (2027-01-01)
 - **Fixed:** the 1040 engine charged itemized 2025 returns a wildly overstated alternative minimum tax. If you prepared one with 1.0.15 or earlier, prepare it again.
 - **1040 filing copies** now cover the earned income credit (Schedule EIC), unemployment, itemized deductions (Schedule A) and simple stock sales (Schedule D).
