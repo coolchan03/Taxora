@@ -221,7 +221,7 @@ def _schedule_c_values(q, trade):
         for (name, amount), row in zip(OTHER_ROWS, given["other_expenses"]):
             out[2, name], out[2, amount] = row["name"].strip(), f"{Decimal(str(row['amount'])):.2f}"
         out[1, "27b"] = out[2, "48"] = c["line27b"]
-    if "vehicle" in given:
+    if "vehicle" in given and not (trade["equipment"] and trade["equipment"]["form"]):  # else Form 4562 Part V has it
         car = given["vehicle"]
         year, month, day = car["placed_in_service"].split("-")
         out.update({(2, "w1"): month, (2, "w2"): day, (2, "w3"): year, (2, "cb10"): "X"})
@@ -239,7 +239,7 @@ def print_values(q, trade, qbi):
     out = {"1040sc": _schedule_c_values(q, trade), "1040s1": {**top, (1, "3"): profit, (1, "10"): profit}}
     if trade["equipment"] and trade["equipment"]["form"]:
         out["4562"] = equipment.print_values(trade["equipment"], {"name": top[1, "w1"], "ein": _ssn(owner)},
-                                             given["profession"].strip())
+                                             given["profession"].strip(), given.get("vehicle"))
     if trade["office"] and trade["office"]["form"]:
         out["8829"] = {(1, "w1"): f"{owner['first'].strip()} {owner['last'].strip()}", (1, "w2"): _ssn(owner),
                        **home.form_8829(trade["office"]["form"])}

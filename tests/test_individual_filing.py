@@ -1014,10 +1014,82 @@ def _with_car(q):
     return q
 
 
-def test_car_expenses_with_form_4562_are_refused():
+def test_standard_mileage_questions_move_to_form_4562_part_v():
+    """Form 4562 note: with the standard mileage rate, only lines 24a and 24b, columns (a) to (c) and Section B."""
     assert "4562" not in f.figure(_with_car(equipped(older=[OLDER])))
-    with pytest.raises(DiagnosticError, match="Part V"):
-        f.figure(_with_car(equipped(item())))
+    forms = f.figure(_with_car(equipped(item())))
+    sheet = forms["4562"]
+    assert not any(page == 2 and key in ("w1", "w4", "cb10") for page, key in forms["1040sc"])
+    assert [sheet[2, k] for k in ("w30", "w31", "w32", "w54", "w60", "w66", "w72")] == \
+        ["Vehicle", "04/09/2023", "16.67", "1000", "0", "5000", "6000"]
+    assert {k for page, k in sheet if page == 2 and k.startswith("cb")} == {"cb1", "cb3", "cb8", "cb20", "cb33"}
+    assert not {(2, "w33"), (2, "21"), (2, "28")} & set(sheet)
+
+
+def driver(cost="50000", acquired="2025-03-01", passenger=True, business=8000, placed="2025-03-05", new=(), **change):
+    """A car first used in 2025: 8,000 of 10,000 miles for the business, so 80%."""
+    q = _with_car(equipped(*new, **change))
+    q["business"]["vehicle"].update(placed_in_service=placed, business_miles=business, other_miles=10000 - business)
+    q["depreciation"]["vehicle"] = {"description": "Automobile", "acquired": acquired, "cost": cost,
+                                    "passenger_automobile": passenger, "uses_actual_expenses": True}
+    return q
+
+
+def test_a_new_car_stops_at_the_first_year_limit():
+    """20,200 x 80% = 16,160, all of it special allowance. Column (e): 40,000 - 16,160."""
+    forms = f.figure(driver())
+    sheet = forms["4562"]
+    assert _amounts(sheet, (2, "25"), (2, "w6"), (2, "w7"), (2, "w10"), (2, "28"), (2, "21"), (2, "22")) == \
+        [16160, 50000, 23840, 0, 16160, 16160, 16160]
+    assert [sheet[2, k] for k in ("w3", "w4", "w5", "w8", "w9")] == ["Automobile", "03/05/2025", "80.00", "5 yrs", "200 DB-HY"]
+    assert Decimal(forms["1040sc"][1, "13"]) == 16160
+
+
+def test_a_heavy_truck_has_no_limit():
+    sheet = f.figure(driver("50000", passenger=False, acquired="2025-01-10"))["4562"]
+    # 40% of 40,000, then 20% of 24,000
+    assert _amounts(sheet, (2, "25"), (2, "w10"), (2, "22")) == [16000, 4800, 20800]
+
+
+def test_half_business_use_is_straight_line_without_the_allowance():
+    """10,000 x 50% = 5,000 over 5 years, half a year."""
+    sheet = f.figure(driver("10000", business=5000))["4562"]
+    assert _amounts(sheet, (2, "w34"), (2, "w37"), (2, "28"), (2, "22")) == [5000, 500, 500, 500]
+    assert sheet[2, "w36"] == "HY" and (2, "25") not in sheet
+
+
+def test_a_car_first_used_late_in_the_year_uses_the_mid_quarter_convention():
+    """All the basis is in the last quarter: 5,000 / 5 x 12.5%."""
+    sheet = f.figure(driver("10000", business=5000, placed="2025-11-05"))["4562"]
+    assert sheet[2, "w36"] == "MQ" and Decimal(sheet[2, "w37"]) == 125
+
+
+def test_a_car_and_equipment_add_up():
+    sheet = f.figure(driver(new=[item()]))["4562"]
+    assert _amounts(sheet, (1, "14"), (2, "21"), (2, "22")) == [8000, 16160, 24160]
+
+
+@pytest.mark.parametrize("make,why", [
+    (lambda: driver(placed="2024-03-05", acquired="2024-03-01"), "first used in 2025"),
+    (lambda: driver(acquired="2025-03-06"), "acquired"),
+    (lambda: driver("0"), "cost"),
+    # the truck alone moves the total over 40% in the last quarter, which changes the equipment's own convention
+    (lambda: driver("50000", passenger=False, placed="2025-11-05", new=[item(acquired="2025-01-10")]), "convention"),
+])
+def test_a_car_it_cannot_figure_is_refused(make, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(make())
+
+
+def test_a_depreciated_car_needs_its_miles_and_actual_expenses():
+    q = driver()
+    q["depreciation"]["vehicle"]["uses_actual_expenses"] = False
+    with pytest.raises(DiagnosticError, match="standard mileage"):
+        f.figure(q)
+    q = driver()
+    del q["business"]["vehicle"], q["business"]["expenses"]["9"]
+    with pytest.raises(DiagnosticError, match="line 9"):
+        f.figure(q)
 
 
 def test_a_first_year_business_with_yearly_depreciation_is_refused():

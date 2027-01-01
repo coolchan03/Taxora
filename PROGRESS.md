@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-01: vehicle depreciation on a mailed 2025 Form 1040
+
+- **A car or truck first used in 2025** is depreciated in Form 4562 Part V, with the passenger automobile limit, straight line at 50% business use or less, and the mid-quarter test shared with the equipment (`taxora/individual_equipment.py`, using `form4562_listed_property`). With the standard mileage rate, the vehicle questions move from Schedule C Part IV to Part V when Form 4562 is attached.
+- **Refused:** depreciation of a vehicle first used before 2025, a section 179 deduction on a vehicle, and a vehicle that changes the equipment's convention.
+- **Checks:** samples match hand figures; the printed Part V and the phone-size screen were looked at. 129 related test files gave 1,864 passed, 44 skipped, 12 failed and 18 errors in a cloud container, none new. The full suite was not rerun.
+
 ## 2027-01-01: minus signs inside printed parentheses
 
 - **Fixed** in `taxora/form1040_pdf.py` for 2025 Forms 8995, 6251, 8582 and 6198 and Schedules 1, D and SE. The 2024 forms were not checked, because their PDFs are not in the container.

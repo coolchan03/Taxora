@@ -13,6 +13,7 @@ from .individual_equipment import YEARS
 YES_NO = (("yes", "Yes"), ("no", "No"))
 JOINT = (("filing_status", "mfj"),)
 HOH = (("filing_status", "hoh"),)
+DRIVES = "depreciation.depreciates_vehicle"
 HOME_METHOD = "business.home_office_method"
 SAME = "business.same_address"          # typed answers that are stored another way
 MONTHS = "months"
@@ -107,6 +108,7 @@ def _age(who, name, when=()):
 def screens():
     b, g, e, r, a = "business.", "capital_gains.", "earned_income_credit.", "retirement.", "itemized."
     car = (("business.has_vehicle", "yes"),)
+    v, driven = "depreciation.vehicle.", ((DRIVES, "yes"),)
     d, periods = "depreciation.", [(n, f"{n} years") for n in YEARS]
     h, x = b + "home_office.", b + "home_expenses."
     simple, actual = ((HOME_METHOD, "simplified"),), ((HOME_METHOD, "actual"),)
@@ -229,15 +231,22 @@ def screens():
                            [_f("name", "Expense"), _money("amount", "Amount", optional=False)], optional=True)]),
         _screen("Equipment and depreciation (Form 4562)", [
             _money(d + "section_179_carryover", "Section 179 deduction carried over from 2024", "Enter 0 for none.", optional=False),
+            _ask(DRIVES, "Depreciate a car or truck first used in 2025?",
+                 "Answer No with the standard mileage rate or a lease. Its miles go in the business section."),
+            _f(v + "description", "Type of vehicle", when=driven, help="Such as Automobile or Pickup truck."),
+            _f(v + "acquired", "Date the vehicle was bought", "date", when=driven),
+            _f(v + "cost", "Cost of the vehicle", "money", when=driven, help="The full cost, before business use."),
+            _ask(v + "passenger_automobile", "Is its weight rating 6,000 pounds or less?", when=driven),
+            _fact(v + "uses_actual_expenses", "Line 9 has actual costs, not the standard mileage rate", when=driven),
             _fact(d + "facts.every_depreciated_item_is_listed", "Every item still being depreciated is listed"),
-            _fact(d + "facts.no_vehicle_or_listed_property", "No vehicles or other listed property"),
+            _fact(d + "facts.no_vehicle_or_listed_property", "No other vehicle or listed property is depreciated"),
             _fact(d + "facts.no_building_improvement_or_amortization", "No buildings, building improvements or amortization"),
             _fact(d + "facts.nothing_sold_or_retired_in_2025", "Nothing was sold, traded or retired in 2025"),
             _fact(d + "facts.general_system_without_elections_out",
                   "General depreciation system, with no election out of the special allowance"),
             _fact(d + "facts.bought_from_unrelated_sellers_for_this_business",
-                  "Bought from unrelated sellers, and used only for this business")],
-            gate=_ask("gate.depreciation", "Does the business depreciate or expense any equipment?"),
+                  "Bought from unrelated sellers, and used for no other business")],
+            gate=_ask("gate.depreciation", "Does the business depreciate or expense any equipment or vehicle?"),
             when=(("gate.business", "yes"),),
             tables=[
                 _table(d + "equipment_2025", "Item first used in 2025", "Add an item first used in 2025", 50, [
@@ -397,6 +406,8 @@ def _join(q, answers):
         q["confirm"]["claims_earned_income_credit"] = False
     if q.get("dependents") or q["filing_status"] == "hoh":
         q.setdefault("claims", {}).update({name: shared[path.split(".")[1]] for path, name in SHARED.items()})
+    if "depreciation" in q:
+        q["depreciation"].pop("depreciates_vehicle")
     business = q.get("business")
     if business:
         if business.pop("same_address"):
@@ -465,6 +476,8 @@ def from_return(q):
     if strange:
         raise _no("This form has no place for: " + ", ".join(sorted(set(strange))) + ".",
                   "Use the return file as it is, or remove those entries.")
+    if "depreciation" in q:
+        fields[DRIVES] = "yes" if "vehicle" in q["depreciation"] else "no"
     if "business" in q:
         fields[SAME] = "yes" if q["business"].get("address") == SAME_ADDRESS else "no"
         fields[HOME_METHOD] = "simplified" if "home_office" in q["business"] else "actual" if "home_expenses" in q["business"] else "none"
