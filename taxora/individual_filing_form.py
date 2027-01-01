@@ -215,6 +215,8 @@ def screens():
             _fact(x + "facts.no_casualty_loss_or_home_improvement", "No casualty loss and no improvement to the home", when=actual),
             _fact(x + "facts.mortgage_only_to_buy_build_or_improve",
                   "Any mortgage was only to buy, build or improve the home", when=actual),
+            _ask(b + "loss_all_at_risk", "If there is a loss, is all the money put into the business at risk?",
+                 "Leave blank if there is no loss.", optional=True),
             _fact(b + "facts.materially_participated", "The owner took an active part (material participation)"),
             _fact(b + "facts.no_inventory_or_cost_of_goods", "No inventory or cost of goods sold"),
             _fact(b + "facts.not_a_statutory_employee", "Not a statutory employee"),
@@ -222,8 +224,7 @@ def screens():
             _fact(b + "facts.no_qbi_loss_carried_forward", "No qualified business loss carried over from 2024"),
             _fact(b + "facts.no_health_insurance_or_retirement_plan_deduction",
                   "No self-employed health insurance or retirement plan deduction")],
-            gate=_ask("gate.business", "Is there a business with a profit?",
-                      "One business. A loss can't be printed here."),
+            gate=_ask("gate.business", "Is there a business?", "One sole proprietorship."),
             tables=[_table(b + "other_expenses", "Other expense", "Add another expense", 9,
                            [_f("name", "Expense"), _money("amount", "Amount", optional=False)], optional=True)]),
         _screen("Equipment and depreciation (Form 4562)", [

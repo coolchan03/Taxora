@@ -19,7 +19,7 @@
 - **Fix:** the new Form 4562 for a Form 1120-S no longer adds section 179 to line 22.
 - **2025 fix, affects 1.0.14 and earlier:** Form 1040 returns with itemized deductions added back 100 times their state and local taxes for the alternative minimum tax. Refigure those returns.
 - **Typed form for a 2025 Form 1040 copy to mail** in the web and Android apps, instead of writing a JSON file. Blank questions are marked. Form 1120-S is now on the Filing copies list there too.
-- **2025 Form 1040 copy to mail** now takes Schedule B, up to four dependents with Schedule 8812, head of household, filers 65 or over or blind (Schedule 1-A), pensions, IRA income, social security, itemized deductions (Schedule A) the earned income credit (Schedule EIC), stock and fund sales (Schedule D and Form 8949) and one sole proprietorship with a profit (Schedules C, SE, 1 and 2 and Form 8995), with equipment depreciation (Form 4562) and a home office (simplified method or Form 8829). A refund can go to a bank account (lines 35b to 35d).
+- **2025 Form 1040 copy to mail** now takes Schedule B, up to four dependents with Schedule 8812, head of household, filers 65 or over or blind (Schedule 1-A), pensions, IRA income, social security, itemized deductions (Schedule A) the earned income credit (Schedule EIC), stock and fund sales (Schedule D and Form 8949) and one sole proprietorship (Schedules C, SE, 1 and 2 and Form 8995), with equipment depreciation (Form 4562) and a home office (simplified method or Form 8829). A refund can go to a bank account (lines 35b to 35d).
 - **Aera import:** contra balances (accumulated depreciation, overdrafts, deficits) are accepted and listed for review.
 
 ## 1.0.14 (2026-12-30)

@@ -798,6 +798,76 @@ def test_the_home_office_and_its_fact_must_agree():
         f.figure(q)
 
 
+def losing(wages="60000", receipts="4000", **change):
+    """Wages of 60,000 and a business with 4,000 of receipts and 12,000 of expenses: a loss of 8,000.
+
+    52,000 less 15,750 is 36,250: 1,192.50 + 12% x (36,275 - 11,925) = 4,114.50 -> 4,115.
+    """
+    q = single()
+    q.update(income={"wages": wages, "medicare_wages": wages}, payments={"w2_withholding": "5000"},
+             business=trade(receipts, loss_all_at_risk=True, **change))
+    return q
+
+
+def test_a_business_loss_lowers_the_other_income():
+    lines = f.compute(losing())
+    expected = {"8": "-8000.00", "9": "52000.00", "11a": "52000.00", "13a": "0.00", "15": "36250.00", "16": "4115.00",
+                "23": "0.00", "34": "885.00"}
+    assert {n: f"{Decimal(lines[n]):.2f}" for n in expected} == expected
+
+
+def test_a_business_loss_prints_the_at_risk_box_and_carries_to_form_8995():
+    forms = f.figure(losing())
+    assert not {"1040sse", "1040s2"} & set(forms)
+    assert Decimal(forms["1040sc"][1, "31"]) == -8000 and forms["1040sc"][1, "cb12"] == "X"
+    assert Decimal(forms["1040s1"][1, "3"]) == -8000
+    assert _amounts(forms["8995"], (1, "w5"), (1, "2"), (1, "4"), (1, "5"), (1, "15"), (1, "16")) == [-8000, -8000, 0, 0, 0, 8000]  # line 16 has printed parentheses
+
+
+def test_a_business_that_breaks_even_has_no_loss_box():
+    q = losing(receipts="12000")
+    del q["business"]["loss_all_at_risk"]
+    forms = f.figure(q)
+    assert Decimal(forms["1040sc"][1, "31"]) == 0 and not {(1, "cb12"), (1, "cb13")} & set(forms["1040sc"])
+
+
+def test_a_business_loss_lowers_earned_income_for_the_credit():
+    q = parent_eic()
+    wages = Decimal(q["income"]["wages"])
+    q["business"] = trade("11000", loss_all_at_risk=True)
+    again = parent_eic()
+    again["income"] = {**again["income"], "wages": str(wages - 1000), "medicare_wages": str(wages - 1000)}
+    assert f.compute(q)["27a"] == f.compute(again)["27a"]
+
+
+def test_section_179_with_a_loss_year_stops_at_wages_and_business_income():
+    """Income for line 11: 50,000 of profit before it and 20,000 of wages, so 70,000 of the 75,000; 5,000 carries."""
+    q = equipped(item("75000", "75000"))
+    q["income"] = {"wages": "20000", "medicare_wages": "20000"}
+    q["business"]["loss_all_at_risk"] = True
+    with pytest.raises(DiagnosticError, match="earned income credit"):
+        f.figure(q)
+    q["income"]["interest"] = "30000"
+    q.update(interest_payers=[{"name": "Bank", "amount": "30000"}], foreign_trust=False)
+    sheet = f.figure(q)["4562"]
+    assert _amounts(sheet, (1, "9"), (1, "11"), (1, "12"), (1, "13")) == [75000, 70000, 70000, 5000]
+
+
+@pytest.mark.parametrize("make,why", [
+    (lambda: _without(losing(), "loss_all_at_risk"), "loss_all_at_risk"),
+    (lambda: losing(receipts="62000"), "loss_all_at_risk"),
+    (lambda: losing(wages="5000"), "net operating loss"),
+])
+def test_a_business_loss_it_cannot_figure_is_refused(make, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(make())
+
+
+def _without(q, name):
+    del q["business"][name]
+    return q
+
+
 ACTUAL_FACTS = {"regular_and_exclusive_business_use": True, "main_place_of_business_or_meets_clients_there": True,
                 "only_home_and_only_business_using_it": True, "not_daycare_or_rental": True,
                 "no_sale_of_business_assets": True, "used_through_the_end_of_2025": True,
@@ -926,11 +996,6 @@ def test_a_section_179_election_prints_part_one():
     assert sheet[1, "w4"] == "Camera and lenses"
     assert _amounts(sheet, (1, "2"), (1, "8"), (1, "10"), (1, "11"), (1, "12"), (1, "13"), (2, "22")) == \
         [30000, 30000, 1000, 53000, 31000, 0, 31000]
-
-
-def test_a_section_179_deduction_that_uses_up_the_profit_is_refused():
-    with pytest.raises(DiagnosticError, match="loss or no profit"):
-        f.figure(equipped(item("60000", "60000")))
 
 
 def test_older_equipment_alone_needs_no_form_4562():

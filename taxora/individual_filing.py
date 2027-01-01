@@ -135,6 +135,9 @@ def _checked(q):
     total = (profit + gain + income["wages"] + income["interest"] + income["dividends"]
              + retired["4b"] + retired["5b"] + retired["6b"])
     agi = total - half
+    if agi < 0:
+        raise _no("The business loss is more than the other income, which may leave a net operating loss.",
+                  "Prepare the net operating loss by hand.")
     if agi < EIC_LIMIT[status == "mfj"][min(len(dependents), 3)] \
             and "earned_income_credit" not in q and not schedules.credit_impossible(q, income, dependents):
         raise _no("Income this low may qualify for the earned income credit.",

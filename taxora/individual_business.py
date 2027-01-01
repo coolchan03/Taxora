@@ -6,7 +6,10 @@ f1040s1--2025.pdf and f1040s2--2025.pdf.
 
 Line 30 and Form 8829 come from `individual_home`; line 13 and Form 4562 come from `individual_equipment`.
 
-Refused rather than guessed: a loss, inventory, a statutory employee, and the health insurance and retirement plan deductions.
+A loss is taken in full only when all of the investment is at risk (line 32a), the owner materially participated and
+the rest of the return's income is at least as large. It lowers earned income and carries to 2026 on Form 8995.
+
+Refused rather than guessed: a loss that needs Form 6198, Form 461 or a net operating loss computation, inventory, a statutory employee, and the health insurance and retirement plan deductions.
 """
 import re
 from datetime import date
@@ -25,7 +28,8 @@ FACTS = ("materially_participated", "no_inventory_or_cost_of_goods", "no_home_of
 REQUIRED = {"owner", "profession", "code", "name", "ein", "address", "accounting_method", "started_in_2025",
             "made_1099_payments", "gross_receipts", "returns", "expenses", "other_expenses",
             "social_security_wages", "facts"}
-OPTIONAL = {"will_file_1099s", "vehicle", "home_office", "home_expenses"}
+OPTIONAL = {"will_file_1099s", "vehicle", "home_office", "home_expenses", "loss_all_at_risk"}
+LOSS_LIMIT = Decimal("200000")  # well under the amount that calls for Form 461, so a larger loss is refused, not figured
 LINES = tuple(line for line in EXPENSE_LINES if line != "13")  # line 13 is depreciation, from Form 4562
 VEHICLE_MILES = ("business_miles", "commuting_miles", "other_miles")
 VEHICLE_ANSWERS = {"available_off_duty": ("cb6", "cb7"), "another_vehicle": ("cb8", "cb9"),
@@ -153,9 +157,12 @@ def figure(q, income):
         gear = equipment.figure(q, gear, lambda other: Decimal(figured(other)[0]["line31"]) + income["wages"])
     c, office = figured(gear["total"] if gear else 0)
     profit = Decimal(c["line31"])
-    if profit <= 0:
-        raise _no("This business has a loss or no profit; the limits on a loss are not figured here.",
-                  "Prepare a return with a business loss by hand.")
+    if (profit < 0) != (given.get("loss_all_at_risk") is True) or "loss_all_at_risk" in given and profit >= 0:
+        raise _no("business loss_all_at_risk must be true exactly when the business has a loss"
+                  f" (Schedule C line 31 is {profit:,.2f}).",
+                  "A loss with some investment not at risk needs Form 6198, which is not printed.")
+    if profit < -LOSS_LIMIT:
+        raise _no("A business loss over $200,000 may be limited by Form 461, which is not printed.")
     wages = _whole_amount(given["social_security_wages"], "business social_security_wages")
     if wages and not income["medicare_wages"]:
         raise _no("business social_security_wages is given but the return has no W-2 wages.",
@@ -208,6 +215,8 @@ def _schedule_c_values(q, trade):
         out[1, "w10"], out[1, "w11"] = (str(given["home_office"][k]) for k in ("home_square_feet", "office_square_feet"))
     if trade["office"] and trade["office"]["amount"]:
         out[1, "30"] = f"{trade['office']['amount']:.2f}"
+    if trade["profit"] < 0:
+        out[1, "cb12"] = "X"   # line 32a, all investment is at risk
     if given["other_expenses"]:
         for (name, amount), row in zip(OTHER_ROWS, given["other_expenses"]):
             out[2, name], out[2, amount] = row["name"].strip(), f"{Decimal(str(row['amount'])):.2f}"
@@ -241,6 +250,7 @@ def print_values(q, trade, qbi):
         out["1040sse"] = {(1, "w1"): _ssn(owner), (1, "w2"): f"{owner['first'].strip()} {owner['last'].strip()}",
                           **{(1, line): lines[line] for line in SE_LINES}}
     lines = {str(k): v for k, v in qbi["line_candidates"].items()}
+    lines["16"] = lines["16"].lstrip("-")  # the form prints the parentheses
     out["8995"] = {**top, (1, "w3"): given["name"].strip() or given["profession"].strip(),
                    (1, "w4"): given["ein"] or _ssn(owner), (1, "w5"): lines["2"],
                    **{(1, line): lines[line] for line in QBI_LINES}}

@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-01: business losses on a mailed 2025 Form 1040
+
+- **A sole proprietor's loss** lowers the other income, checks Schedule C line 32a and carries to 2026 on Form 8995 (`taxora/individual_business.py`). The section 179 limit now shows its carryover when it binds.
+- **Refused:** a loss not all at risk (Form 6198), over $200,000 (Form 461 may apply), or more than the other income (a net operating loss).
+- **Checks:** samples match hand figures and the printed pages were looked at. 84 related test files gave 1,233 passed, 32 skipped, 4 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
 ## 2027-01-01: Form 8829 on a mailed 2025 Form 1040
 
 - **Actual home office expenses** print Form 8829 for a renter, or an owner who first used the home for business before 2025, with the standard deduction (`taxora/individual_home.py`, using `form8829_home_office`). What doesn't fit the income is shown as the carryover to 2026. It is also on the typed form.
