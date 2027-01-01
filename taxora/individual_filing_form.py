@@ -5,6 +5,8 @@
 that every question shown is answered; `individual_filing` checks the answers. A field's `when` lists
 (path, value) pairs: it is shown while any of them holds.
 """
+from calendar import month_name
+
 from .diagnostics import refuse
 from . import individual_home
 from .individual_business import SAME_ADDRESS
@@ -152,6 +154,15 @@ _LIMIT_FACTS = (
     ("no_aggregation_with_another_business", "The business is not combined with another one for this deduction"),
     ("not_a_cooperative_patron", "The owner is not a member of a farm cooperative"),
     ("no_publicly_traded_partnership_income", "No publicly traded partnership income"))
+_MARKET_FACTS = (
+    ("every_form_1095a_is_entered", "Every Form 1095-A is included, with policies for the same month added together"),
+    ("covers_only_people_on_this_return", "The policies cover only people on this return"),
+    ("no_one_eligible_for_other_coverage_in_these_months",
+     "In these months no one covered could get Medicare, Medicaid or affordable insurance through a job"),
+    ("premiums_paid_by_april_15_2026", "The filers' share of every premium was paid by April 15, 2026"),
+    ("benchmark_premiums_are_right", "Column B is filled in and reflects every move or change in the family"),
+    ("no_dependent_must_file_a_return", "No dependent has to file their own tax return"),
+    ("everyone_lawfully_present", "Everyone covered was lawfully present in the United States"))
 _SSN_FACT = ("ssn_valid_for_work", "Each filer who received this pay has an SSN valid for work")
 _TIP_FACTS = (_SSN_FACT,
     ("listed_occupation_and_voluntary_cash_or_charged_tips", "The job is on the IRS list of tipped occupations, and customers gave the tips freely"),
@@ -172,7 +183,6 @@ _CAR_FACTS = (
 _CONFIRM = (("claimed_as_dependent", "Can someone claim a filer as a dependent?"),
             ("other_income", "Is there any other income this form doesn't ask about?"),
             ("other_adjustments_or_credits", "Are there adjustments or credits this form didn't ask about?"),
-            ("marketplace_insurance", "Was there health insurance from the Marketplace (Form 1095-A)?"),
             ("household_employment", "Did a filer pay a household employee?"),
             ("dependent_care_or_employer_hsa", "Are there dependent care benefits, or HSA contributions not entered above?"),
             ("deceased", "Did a filer die?"),
@@ -216,6 +226,7 @@ def screens():
     v = "depreciation.vehicle."
     newer, older = ((DRIVES, "2025"),), ((DRIVES, "before"),)
     driven = newer + older
+    steady = (("marketplace.same_every_month", "yes"),)
     same, changed = ((("hsa.same_coverage_all_year", answer),) for answer in ("yes", "no"))
     d, periods = "depreciation.", [(n, f"{n} years") for n in YEARS]
     h, x = b + "home_office.", b + "home_expenses."
@@ -549,6 +560,21 @@ def screens():
             _money("hsa.medical_expenses", "Medical costs paid with that money", "Not also deducted on Schedule A.", optional=False),
             *(_fact("hsa.facts." + name, label) for name, label in _HSA_FACTS)],
             gate=_ask("gate.hsa", "Was there a health savings account (HSA)?")),
+        _screen("Marketplace health insurance (Form 8962)", [
+            _f("marketplace.region", "Home state", "choice", choices=(("48", "DC or a state other than Alaska and Hawaii"), ("AK", "Alaska"), ("HI", "Hawaii"))),
+            _ask("marketplace.same_every_month", "Were all 12 months covered, with the same amounts in columns A and B every month?",
+                 "Look at lines 21 to 32 of Form 1095-A. If not, add each month of coverage below."),
+            _money("marketplace.annual.premiums", "Premiums for the year", "Form 1095-A, line 33, column A.", optional=False, when=steady),
+            _money("marketplace.annual.benchmark", "Second lowest cost silver plan premiums for the year", "Line 33, column B.",
+                   optional=False, when=steady),
+            _money("marketplace.annual.advance", "Advance payments for the year", "Line 33, column C. Enter 0 for none.",
+                   optional=False, when=steady),
+            *(_fact("marketplace.facts." + name, label) for name, label in _MARKET_FACTS)],
+            gate=_ask("confirm.marketplace_insurance", "Was there health insurance from the Marketplace (Form 1095-A)?"),
+            tables=[_table("marketplace.months", "Month of coverage", "Add a month of coverage", 12, [
+                _f("month", "Month", "choice", choices=[(str(n), month_name[n]) for n in range(1, 13)]),
+                _money("premiums", "Premium (column A)", optional=False), _money("benchmark", "Silver plan premium (column B)", optional=False),
+                _money("advance", "Advance payment (column C)", optional=False)], optional=True)]),
         _screen("Income over $200,000 (Forms 8959 and 8960)", [
             _money("high_income.medicare_tax_withheld", "Medicare tax withheld", "Box 6 of every W-2, added up.", optional=False),
             _money("high_income.state_tax_on_investment_income", "State income tax on interest, dividends, gains and rent",
@@ -747,6 +773,9 @@ def _join(q, answers):
     if q.get("dependents") or q["filing_status"] == "hoh":
         q.setdefault("claims", {}).update({name: shared[path.split(".")[1]] for path, name in SHARED.items()})
     q["confirm"]["tips_overtime_or_car_loan_deduction"] = any(name in q for name in ("tips", "overtime", "car_loans"))
+    if "marketplace" in q and q["marketplace"]["same_every_month"] and q["marketplace"].pop("months"):
+        raise _no("Months of Marketplace coverage are listed, but the answer says every month was the same.",
+                  "Remove the months, or answer No.")
     if "retirement" in q:
         q["retirement"].setdefault("facts", {})["no_early_distribution_tax"] = "early_withdrawals" not in q
     if "depreciation" in q:

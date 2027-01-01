@@ -2087,6 +2087,85 @@ def test_a_married_owner_of_55_has_the_extra_1000_on_line_7():
     assert sheet[1, "w2"] == "000-00-0002" and sheet[1, "cb2"] == "X" and (1, "14a") not in sheet
 
 
+MARKET_FACTS = {name: True for name in (
+    "every_form_1095a_is_entered", "covers_only_people_on_this_return", "no_one_eligible_for_other_coverage_in_these_months",
+    "premiums_paid_by_april_15_2026", "benchmark_premiums_are_right", "no_dependent_must_file_a_return", "everyone_lawfully_present")}
+
+
+def insured_at_market(q=None, premiums="6000", benchmark="7200", advance="1500", **change):
+    """Single, 60,000: 398% of 15,060, so 8.45% is 5,070. 7,200 - 5,070 = 2,130 of credit, 1,500 of it paid ahead."""
+    q = q or single()
+    q["confirm"]["marketplace_insurance"] = True
+    q["marketplace"] = {"region": "48", "same_every_month": True,
+                        "annual": {"premiums": premiums, "benchmark": benchmark, "advance": advance}, "facts": dict(MARKET_FACTS), **change}
+    return q
+
+
+def repaying():
+    return insured_at_market(advance="4000")
+
+
+def insured_late_in_the_year():
+    """Three months: 5,070 / 12 = 423; 600 - 423 = 177 a month."""
+    q = insured_at_market(same_every_month=False, months=[
+        {"month": n, "premiums": "500", "benchmark": "600", "advance": "100"} for n in ("10", "11", "12")])
+    del q["marketplace"]["annual"]
+    return q
+
+
+def test_the_premium_tax_credit_is_a_payment():
+    lines, sheets = f.compute(insured_at_market()), f.figure(insured_at_market())
+    sheet = sheets["8962"]
+    assert _amounts(sheet, *((1, n) for n in ("1", "2a", "3", "4", "5", "7", "w3", "8b"))) == \
+        [1, 60000, 60000, 15060, 398, Decimal("0.0845"), 5070, 423]
+    assert _amounts(sheet, *((1, f"w{n}") for n in range(4, 10))) == [6000, 7200, 5070, 2130, 2130, 1500]
+    assert _amounts(sheet, (1, "24"), (1, "25"), (1, "26")) == [2130, 1500, 630] and not {(1, "27"), (1, "28"), (1, "29")} & set(sheet)
+    assert {k[1] for k in sheet if k[1].startswith("cb")} == {"cb4", "cb6", "cb7"}
+    assert _amounts(sheets["1040s3"], (1, "9"), (1, "15")) == [630, 630] and (1, "8") not in sheets["1040s3"]
+    assert Decimal(lines["31"]) == 630 and Decimal(lines["33"]) == 6630
+
+
+def test_too_much_paid_ahead_is_repaid_up_to_the_limit():
+    """1,870 too much, limited to 1,625 for a single filer from 300% to 400%."""
+    lines, sheets = f.compute(repaying()), f.figure(repaying())
+    assert _amounts(sheets["8962"], (1, "27"), (1, "28"), (1, "29")) == [1870, 1625, 1625] and (1, "26") not in sheets["8962"]
+    assert _amounts(sheets["1040s2"], (1, "1a"), (1, "1z"), (1, "w4")) == [1625, 1625, 1625] and (2, "21") not in sheets["1040s2"]
+    assert [Decimal(lines[n]) for n in ("16", "17", "18", "24")] == [5075, 1625, 6700, 6700]
+
+
+def test_part_year_marketplace_coverage_goes_month_by_month():
+    sheet = f.figure(insured_late_in_the_year())["8962"]
+    assert _amounts(sheet, *((1, f"w{n}") for n in range(64, 70))) == [500, 600, 423, 177, 177, 100]  # October
+    assert _amounts(sheet, (1, "24"), (1, "25"), (1, "26")) == [531, 300, 231]
+    assert (1, "cb8") in sheet and not {(1, "w4"), (1, "w10"), (1, "cb7")} & set(sheet)
+
+
+def test_household_income_counts_untaxed_social_security():
+    sheet = f.figure(insured_at_market(retired_couple()))["8962"]
+    assert _amounts(sheet, (1, "1"), (1, "2a")) == [2, 81000]  # 75,700 + 30,000 - 24,700
+
+
+@pytest.mark.parametrize("make,why", [
+    (lambda: {k: v for k, v in insured_at_market().items() if k != "marketplace"}, "marketplace_insurance"),
+    (lambda: {**insured_at_market(), "confirm": dict(NONE_APPLY)}, "confirm marketplace_insurance"),
+    (lambda: insured_at_market(region="TX"), "region"),
+    (lambda: insured_at_market(facts={}), "every_form_1095a"),
+    (lambda: insured_at_market(months=[]), "exactly"),
+    (lambda: insured_at_market(premiums="0"), "premiums"),
+    (lambda: insured_at_market(same_every_month="yes"), "true or false"),
+    (lambda: {**insured_late_in_the_year(), "marketplace": {**insured_late_in_the_year()["marketplace"], "months": [
+        {"month": "3", "premiums": "1", "benchmark": "1", "advance": "0"}] * 2}}, "twice"),
+    (lambda: {**insured_late_in_the_year(), "marketplace": {**insured_late_in_the_year()["marketplace"], "months": []}}, "at least one"),
+    (lambda: insured_at_market({**single(), "income": {"wages": "15000", "medicare_wages": "15000"}, "age_blind": {
+        "taxpayer": {"born_before_1961_01_02": True, "blind": False, "ssn_valid_for_work": True}},
+        "confirm": {**NONE_APPLY, "age_65_or_blind": True}}), "poverty line"),
+    (lambda: insured_at_market(insured()), "health_insurance"),
+])
+def test_marketplace_insurance_it_cannot_figure_is_refused(make, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(make())
+
+
 ACCOUNT_FACTS = {name: True for name in ("no_foreign_trust_distribution_or_transfer", "under_the_form_8938_limits", "all_foreign_income_is_entered")}
 
 

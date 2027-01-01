@@ -1,5 +1,10 @@
 # Taxora progress
 
+## 2027-01-01: Marketplace health insurance on a mailed 2025 Form 1040
+
+- **Form 8962** figures the premium tax credit from Form 1095-A, for the year or by month. A credit goes on Schedule 3 line 9 and a repayment, up to its limit, on Schedule 2 line 1a (`taxora/individual_marketplace.py`).
+- **Checks:** samples match hand figures, and the printed forms and the phone-size screen were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
 ## 2027-01-01: foreign accounts on a mailed 2025 Form 1040
 
 - **Schedule B Part III** takes foreign accounts, with the countries when FinCEN Form 114 is required. It prints even without interest or dividends.

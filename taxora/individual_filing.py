@@ -8,6 +8,7 @@ stock and fund sales (Schedule D and Form 8949), up to three rental properties (
 the child care and education credits (Forms 2441 and 8863 and Schedule 3),
 the saver's credit (Form 8880), one health savings account (Form 8889),
 income up to $500,000 (Forms 8959 and 8960), early IRA and pension withdrawals (Form 5329),
+Marketplace health insurance (Form 8962),
 unemployment pay and other Schedule 1 income, tax-exempt interest,
 standard deduction with the age and blindness amounts, Schedule 1-A for seniors, tips, overtime and car loan interest,
 or Schedule A, Tax Table and qualified dividend worksheet, withholding and
@@ -24,7 +25,7 @@ from pypdf import PdfReader, PdfWriter
 
 from . import individual_adjustments as personal, individual_business as business, individual_eic as eic, individual_filing_credits as extras
 from . import individual_filing_1a as additional, individual_filing_savings as savings
-from . import individual_early as early, individual_high_income as high, individual_other_income as misc, individual_qbi as limited, individual_rental as rental
+from . import individual_early as early, individual_high_income as high, individual_marketplace as marketplace, individual_other_income as misc, individual_qbi as limited, individual_rental as rental
 from . import individual_sales as sales, individual_schedules as schedules, individual_status as statuses
 from .business_attachments import _keys as box_keys
 from .corporate_filing import _stamped_page, mail_problems
@@ -49,7 +50,7 @@ CONFIRM_NOT = ("age_65_or_blind", "claimed_as_dependent", "has_dependents", "ite
 ANSWERED_BY = {"has_dependents": ("dependents",), "age_65_or_blind": ("age_blind",), "itemizes": ("itemized",),
                "claims_earned_income_credit": ("earned_income_credit",), "tips_overtime_or_car_loan_deduction": additional.ENTRIES,
                "tax_exempt_interest": ("tax_exempt",), "identity_protection_pin": ("identity_pins",),
-               "foreign_accounts": ("foreign_accounts",)}
+               "foreign_accounts": ("foreign_accounts",), "marketplace_insurance": ("marketplace",)}
 SCHEDULE_B_LIMIT = Decimal("1500")
 # Box widths in points, from the pinned 2025 Form 1040.
 WIDTHS = {"first": 215, "last": 214, "street": 381, "apt": 48, "city": 294, "state": 63, "zip": 70,
@@ -58,7 +59,7 @@ AGI_LIMIT = Decimal("500000")  # the state and local tax limit shrinks above thi
 INCOME = ("wages", "medicare_wages", "interest", "dividends", "qualified_dividends", "section_199a_dividends")
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
-OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "foreign_accounts", "age_blind",
+OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "foreign_accounts", "marketplace", "age_blind",
             "retirement", "early_withdrawals", "itemized", "earned_income_credit", "direct_deposit", "business", "business_deduction", "capital_gains", "depreciation",
             "adjustments", "ira_deduction", "rentals", "child_care", "education", "savers_credit", "hsa", "high_income", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
             *additional.ENTRIES}
@@ -195,6 +196,8 @@ def _figured(q):
     rich = high.figure(q, income, trade, gains, rent, itemized, agi)
     soon = early.figure(q, retired)
     extra_taxes = {**high.taxes(rich), **({"8": f"{soon['tax']:.2f}"} if soon and soon["tax"] else {})}
+    market = marketplace.figure(q, agi, tax_exempt, retired, dependents or [])
+    owed_back, refundable = marketplace.repayment(market), marketplace.credit(market)
     withheld = payments["w2_withholding"] + payments["form1099_withholding"] + high.withheld(rich)
     entered = {"1z": income["wages"], "2b": income["interest"], "3a": income["qualified_dividends"],
                "3b": income["dividends"], "4b": retired["4b"], "5b": retired["5b"], "6b": retired["6b"],
@@ -216,15 +219,16 @@ def _figured(q):
     if part1:
         engine.setdefault("schedule1", {})["part1"] = part1
     given = dict(filing_status=q["filing_status"], itemized=bool(itemized), child_credits=credits, education=extras.education(q),
-                                schedule2=extra_taxes or None,
+                                schedule2={**extra_taxes, **({"1a": f"{owed_back:.2f}"} if owed_back else {})} or None,
                                 eic=eic.inputs(q, income, trade, gains, rent, tax_exempt), **engine,
                                 capital={"schedule_d": gains["input"]} if gains else None,
                                 schedule_a_line7=f"{itemized['7']:.2f}" if itemized else None,
                                 amt=amt or None,
                                 lines={line: f"{Decimal(v):.2f}" for line, v in entered.items()})
-    result = form1040_from_data(**given)
+    paid = {"9": f"{refundable:.2f}"} if refundable else {}
+    result = form1040_from_data(**given, schedule3=dict(paid) or None)
     # Each credit is limited by the tax less the credits before it, so each needs another pass.
-    tax, schedule3 = Decimal(result["form1040"]["18"]), {}
+    tax, schedule3 = Decimal(result["form1040"]["18"]), dict(paid)
     care = extras.child_care(q, income, trade, agi, tax)
     if care:
         schedule3["2"] = f"{care['lines']['line11']:.2f}"
@@ -241,7 +245,7 @@ def _figured(q):
         eic.check_claim(q, earned)
     self_employment_tax = Decimal(trade["se"]["lines"]["12"]) if trade else 0
     other_taxes = self_employment_tax + sum(Decimal(tax) for tax in extra_taxes.values())
-    if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")) != other_taxes:
+    if Decimal(lines.get("17", "0")) != owed_back or Decimal(lines.get("23", "0")) != other_taxes:
         raise _no("This return owes, or may owe, additional taxes that need Schedule 2 lines this printer does not produce.")
     money = lambda v: f"{Decimal(v):.2f}"
     lines.update({"1a": money(income["wages"]), "2a": money(tax_exempt),
@@ -264,6 +268,12 @@ def _figured(q):
         sheet[2, "21"] = money(other_taxes)
         if soon and soon["direct"]:
             sheet[1, "cb12"] = "X"  # Form 5329 is not required
+    if owed_back:
+        name, ssn = schedules.header(q)
+        sheet = attached.setdefault("1040s2", {(1, "w1"): name, (1, "w2"): ssn})
+        sheet.update({(1, line): money(owed_back) for line in ("1a", "1z", "w4")})  # w4 is line 3
+    if market:
+        attached["8962"] = marketplace.print_values(q, market)
     if extra or rent or unusual:
         name, ssn = schedules.header(q)
         sheet = attached.setdefault("1040s1", {(1, "w1"): name, (1, "w2"): ssn})
@@ -281,9 +291,13 @@ def _figured(q):
     account = savings.hsa(q)
     if account:
         attached["8889"] = savings.hsa_values(q, account)
-    if care or studies or saved:
+    if care or studies or saved or refundable:
         name, ssn = schedules.header(q)
-        attached["1040s3"] = {(1, "w1"): name, (1, "w2"): ssn, (1, "8"): money(lines["20"])}
+        attached["1040s3"] = {(1, "w1"): name, (1, "w2"): ssn}
+    if care or studies or saved:
+        attached["1040s3"][1, "8"] = money(lines["20"])
+    if refundable:
+        attached["1040s3"].update({(1, line): money(refundable) for line in ("9", "15")})
     if care:
         attached["1040s3"][1, "2"] = schedule3["2"]
         attached["2441"] = extras.care_values(q, care)
