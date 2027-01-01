@@ -12,7 +12,7 @@ from taxora.diagnostics import DiagnosticError
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = ("single", "joint", "family", "household", "saver", "older_couple", "older_single", "retired_couple",
-           "itemizer", "parent_eic", "couple_eic", "worker_eic", "banked", "designer", "investor")
+           "itemizer", "parent_eic", "couple_eic", "worker_eic", "banked", "designer", "home_designer", "investor")
 
 
 def _vehicle():
@@ -37,7 +37,8 @@ def test_a_return_survives_loading_and_typing(make):
 def test_every_question_the_return_needs_is_on_the_form():
     paths = {f["path"] for s in form.screens() for f in s["fields"]} | {s["gate"]["path"] for s in form.screens() if s["gate"]}
     wanted = {f"confirm.{name}" for name in individual_filing.CONFIRM_NOT}
-    wanted |= {f"business.facts.{n}" for n in individual_business.FACTS}
+    wanted |= {f"business.facts.{n}" for n in individual_business.FACTS if n != "no_home_office"}
+    wanted |= {"business.has_home_office"} | {f"business.home_office.facts.{n}" for n in individual_business.HOME_FACTS}
     wanted |= {f"business.expenses.{n}" for n in individual_business.LINES}
     wanted |= {f"capital_gains.facts.{n}" for n in individual_sales.FACTS}
     wanted |= {f"itemized.facts.{n}" for n in individual_schedules.ITEM_FACTS}

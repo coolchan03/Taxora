@@ -740,6 +740,64 @@ def test_car_expenses_print_part_iv():
     assert {k for (p, k) in c if p == 2 and k.startswith("cb")} == {"cb6", "cb9", "cb10", "cb12"}
 
 
+HOME_FACTS = {"regular_and_exclusive_business_use": True, "main_place_of_business_or_meets_clients_there": True,
+              "only_home_and_only_business_using_it": True, "not_daycare_or_rental": True,
+              "same_area_every_month_used": True, "no_sale_of_business_assets": True}
+
+
+def home_designer(**change):
+    """The designer with a 200 square foot office used all year: 200 x $5 = 1,000, so 49,000 of profit."""
+    q = designer()
+    q["business"]["facts"]["no_home_office"] = False
+    q["business"]["home_office"] = {"home_square_feet": 1600, "office_square_feet": 200, "months_used": 12,
+                                    "gross_income_from_home": "62000", "facts": dict(HOME_FACTS), **change}
+    return q
+
+
+def test_a_home_office_lowers_the_profit_by_the_simplified_amount():
+    """Self-employment tax on 49,000: 45,251.50 x 15.3% = 5,611.19 + 1,312.29 = 6,923.48."""
+    q = home_designer()
+    c = f.figure(q)["1040sc"]
+    assert (c[1, "w10"], c[1, "w11"]) == ("1600", "200")
+    assert _amounts(c, (1, "29"), (1, "30"), (1, "31")) == [50000, 1000, 49000]
+    assert Decimal(f.compute(q)["23"]) == Decimal("6923.48")
+
+
+@pytest.mark.parametrize("change,line30", [
+    ({"office_square_feet": 420}, "1500"),                     # no more than 300 square feet
+    ({"office_square_feet": 420, "months_used": 5}, "625"),    # Publication 587's example: an average of 125
+    ({"gross_income_from_home": "12400"}, "400"),              # limited to income from the home less line 28
+])
+def test_the_home_office_limits(change, line30):
+    assert Decimal(f.figure(home_designer(**change))["1040sc"][1, "30"]) == Decimal(line30)
+
+
+def test_no_home_office_deduction_is_left_when_expenses_use_up_the_income():
+    c = f.figure(home_designer(gross_income_from_home="12000"))["1040sc"]
+    assert Decimal(c[1, "31"]) == 50000 and (1, "30") not in c
+
+
+@pytest.mark.parametrize("change,why", [
+    ({"office_square_feet": 1700}, "larger than the home"),
+    ({"office_square_feet": 0}, "office_square_feet"),
+    ({"months_used": 13}, "months_used"),
+    ({"months_used": True}, "months_used"),
+    ({"gross_income_from_home": "62001"}, "line 7"),
+    ({"facts": {**HOME_FACTS, "not_daycare_or_rental": False}}, "not_daycare_or_rental"),
+    ({"extra": 1}, "exactly"),
+])
+def test_a_home_office_it_cannot_figure_is_refused(change, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(home_designer(**change))
+
+
+def test_the_home_office_and_its_fact_must_agree():
+    q = home_designer()
+    q["business"]["facts"]["no_home_office"] = True
+    with pytest.raises(DiagnosticError, match="no_home_office"):
+        f.figure(q)
+
+
 @needs_templates
 def test_a_sole_proprietor_return_can_be_mailed_in_order():
     q = designer()

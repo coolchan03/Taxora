@@ -604,7 +604,7 @@ show that line.
 | `schedule_c.py` | 85 | `ScheduleCError` | Schedule C (Form 1040) | n/a | n/a | class | Line {} (Form 7205 deduction, or 0) is required for {}. |
 | `schedule_c.py` | 108 | `ScheduleCError` | Schedule C (Form 1040) | n/a | n/a | class | Line 2 returns cannot exceed line 1 gross receipts. |
 | `schedule_c.py` | 131 | `ScheduleCError` | Schedule C (Form 1040) | n/a | n/a | class | Line 9 car and truck expenses require Part IV vehicle information. |
-| `schedule_c.py` | 137 | `ScheduleCError` | Schedule C (Form 1040) | n/a | n/a | class | Line 30 home office expenses require Form 8829 attached. |
+| `schedule_c.py` | 137 | `ScheduleCError` | Schedule C (Form 1040) | n/a | n/a | class | Line 30 home office expenses require Form 8829 attached, or the simplified method. |
 | `schedule_c.py` | 55 | `ScheduleCError` | Schedule C (Form 1040) | n/a | n/a | class | {}: {} |
 | `schedule_c.py` | 112 | `ScheduleCError` | Schedule C (Form 1040) | n/a | n/a | class | Enter cost of goods sold either as line 4 or as Part III, not both. |
 | `schedule_c.py` | 96 | `ScheduleCError` | Schedule C (Form 1040) | n/a | n/a | class | other_expenses already lists a Form 4562 amortization row; give either that row or form4562_amortization, not both. |

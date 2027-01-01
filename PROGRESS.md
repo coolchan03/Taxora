@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-01: home office by the simplified method on a mailed 2025 Form 1040
+
+- **Schedule C line 30** takes $5 a square foot, up to 300, averaged over the months used and limited to income from the home less line 28 (`taxora/individual_business.py`). It is also on the typed form. Form 8829 is still refused.
+- **Source:** official IRS text read as stored web copies, not downloaded or pinned (see KNOWN_ISSUES.md).
+- **Checks:** hand-figured samples match, including Publication 587's part-year example. The printed page and the form at phone size were looked at. 122 related test files gave 1,665 passed, 54 skipped, 5 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
 ## 2027-01-01: typed form for a mailed 2025 Form 1040
 
 - **More > Filing copies** in the web and Android apps asks for every Form 1040 entry, so no JSON file has to be written (`taxora/individual_filing_form.py` holds the questions, `web/app/filing1040.js` draws them). Sections appear only when they apply, blank questions are marked, and the return can be saved and loaded. A file with entries the form can't show is refused, not trimmed.

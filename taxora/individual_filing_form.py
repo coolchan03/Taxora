@@ -86,6 +86,7 @@ def _age(who, name, when=()):
 def screens():
     b, g, e, r, a = "business.", "capital_gains.", "earned_income_credit.", "retirement.", "itemized."
     car = (("business.has_vehicle", "yes"),)
+    h, home = b + "home_office.", (("business.has_home_office", "yes"),)
     return [
         _screen("Filers and address", [
             _f("filing_status", "Filing status", "choice",
@@ -167,9 +168,23 @@ def screens():
             _ask(b + "vehicle.available_off_duty", "Available for personal use off duty?", when=car),
             _ask(b + "vehicle.another_vehicle", "Is another vehicle available for personal use?", when=car),
             _ask(b + "vehicle.evidence_is_written", "Is the evidence for the miles in writing?", when=car),
+            _ask(b + "has_home_office", "Claim a home office by the simplified method?",
+                 "$5 a square foot, up to 300. Actual expenses (Form 8829) can't be printed here."),
+            _f(h + "home_square_feet", "Square feet of the whole home", "whole", when=home),
+            _f(h + "office_square_feet", "Square feet used for business", "whole", when=home),
+            _f(h + "months_used", "Months used for business in 2025", "whole", when=home,
+               help="Count only months with 15 or more days of use."),
+            _f(h + "gross_income_from_home", "Gross income from work done in the home", "money", when=home,
+               help="The gross income above if all the work is done there."),
+            _fact(h + "facts.regular_and_exclusive_business_use", "The space is used regularly and only for business", when=home),
+            _fact(h + "facts.main_place_of_business_or_meets_clients_there",
+                  "It is the main place of business, where clients are met, or a separate building", when=home),
+            _fact(h + "facts.only_home_and_only_business_using_it", "Only one home, and no other business uses the space", when=home),
+            _fact(h + "facts.not_daycare_or_rental", "Not a daycare or a rental", when=home),
+            _fact(h + "facts.same_area_every_month_used", "The space was the same size in every month it was used", when=home),
+            _fact(h + "facts.no_sale_of_business_assets", "No business property was sold in 2025", when=home),
             _fact(b + "facts.materially_participated", "The owner took an active part (material participation)"),
             _fact(b + "facts.no_inventory_or_cost_of_goods", "No inventory or cost of goods sold"),
-            _fact(b + "facts.no_home_office", "No home office deduction"),
             _fact(b + "facts.no_depreciation_or_form_4562", "No depreciation and no Form 4562"),
             _fact(b + "facts.not_a_statutory_employee", "Not a statutory employee"),
             _fact(b + "facts.income_is_qualified_business_income", "All the profit is qualified business income"),
@@ -326,6 +341,7 @@ def _join(q, answers):
     if business:
         if business.pop("same_address"):
             business["address"] = SAME_ADDRESS
+        business["facts"]["no_home_office"] = not business.pop("has_home_office")
         if business.pop("has_vehicle") != ("9" in business.setdefault("expenses", {})):
             raise _no("Line 9 and the question about car and truck expenses don't agree.",
                       "Enter the line 9 amount and answer Yes, or leave line 9 blank and answer No.")
@@ -376,7 +392,7 @@ def from_return(q):
                     rows[path][-1][MONTHS] = _typed(months[n])
         elif path == "earned_income_credit.months_lived_with_you":
             continue
-        elif path == "business.address":
+        elif path in ("business.address", "business.facts.no_home_office"):
             continue
         elif renamed.get(path, path) in known:
             fields[renamed.get(path, path)] = _typed(value)
@@ -387,5 +403,6 @@ def from_return(q):
                   "Use the return file as it is, or remove those entries.")
     if "business" in q:
         fields[SAME] = "yes" if q["business"].get("address") == SAME_ADDRESS else "no"
+        fields["business.has_home_office"] = "yes" if "home_office" in q["business"] else "no"
         fields["business.has_vehicle"] = "yes" if "vehicle" in q["business"] else "no"
     return {"fields": fields, "tables": rows}
