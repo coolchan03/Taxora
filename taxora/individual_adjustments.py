@@ -9,6 +9,7 @@ plan at work who also gets social security, because each amount depends on the o
 """
 from decimal import Decimal
 
+from .individual_filing_savings import hsa_deduction
 from .individual_schedules import _no, _whole_amount
 from .schedule1_1040 import educator_expenses, ira_deduction, student_loan_interest
 
@@ -16,7 +17,6 @@ AMOUNTS = {"educator_taxpayer", "educator_spouse", "early_withdrawal_penalty", "
 FACTS = ("educators_worked_900_hours_in_a_school", "student_loans_were_the_filers_own_for_education")
 IRA_FACTS = ("traditional_ira_paid_by_april_15_2026", "no_roth_ira_contribution")
 IRA = {"contribution", "covered_by_plan_at_work", "age_50_by_end_of_2025"}
-LINES = ("11", "18", "20", "21")
 
 
 def _facts(found, facts, what):
@@ -58,8 +58,8 @@ def _ira_people(q):
 
 
 def plain(q):
-    """{Schedule 1 line: Decimal} for lines 11 and 18, which don't depend on income."""
-    out = {}
+    """{Schedule 1 line: Decimal} for lines 11, 13 and 18, which don't depend on income."""
+    out = {"13": hsa_deduction(q)}
     given = q.get("adjustments")
     if given is not None:
         if type(given) is not dict or set(given) - AMOUNTS - {"facts"} or not AMOUNTS & set(given):
@@ -76,7 +76,7 @@ def plain(q):
 
 
 def figure(q, income, other_income, trade):
-    """{Schedule 1 line: Decimal} for lines 11, 18 and 20, before social security; `other_income` leaves it out."""
+    """{Schedule 1 line: Decimal} for lines 11, 13, 18 and 20, before social security; `other_income` leaves it out."""
     out = plain(q)
     people = _ira_people(q)
     if people:

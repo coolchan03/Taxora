@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-01: saver's credit and health savings account on a mailed 2025 Form 1040
+
+- **Saver's credit (Form 8880)** goes to Schedule 3 line 4, limited by the tax left after the child care and education credits (`taxora/individual_filing_savings.py`).
+- **One health savings account (Form 8889)** with the same coverage all year. The deduction goes to Schedule 1 line 13. Money not spent on medical costs, or put in over the limit, is refused.
+- **Checks:** samples match hand figures, and both printed forms and the phone-size screens were looked at. 108 related test files gave 1,703 passed, 41 skipped, 20 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
 ## 2027-01-01: tips, overtime and car loan interest on a mailed 2025 Form 1040
 
 - **Schedule 1-A Parts II to IV** print with the income limits figured, alone or with the deduction for seniors (`taxora/individual_filing_1a.py`). Each has its own screen on the typed form.

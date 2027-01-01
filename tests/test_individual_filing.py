@@ -1980,3 +1980,106 @@ def test_a_car_loan_deduction_that_phases_out_entirely_is_refused():
     del q["tips"], q["overtime"]
     with pytest.raises(DiagnosticError, match="No deduction"):
         f.figure(q)
+
+
+SAVER_FACTS = {name: True for name in (
+    "no_contributor_was_a_student_or_born_after_january_1_2008", "rollovers_and_employer_contributions_left_out",
+    "all_distributions_since_2023_entered", "distributions_on_a_joint_return_came_in_years_filed_jointly")}
+HSA_FACTS = {name: True for name in (
+    "same_high_deductible_coverage_every_month_of_2025", "no_other_disqualifying_coverage_or_medicare",
+    "contributions_made_by_april_15_2026", "only_one_filer_has_an_hsa", "no_archer_msa_or_ira_funding_distribution",
+    "no_rollover_or_excess_withdrawn", "no_testing_period_failed_in_2025")}
+
+
+def saver(q=None, wages="25000", spouse=None, distributions="0", **mine):
+    """Single, 25,000 of wages, 1,000 to an IRA and 1,500 to a 401(k): 2,000 x .2 = 400."""
+    q = q or single()
+    q["income"] = {"wages": wages, "medicare_wages": wages}
+    q["savers_credit"] = {"taxpayer": {"ira": "1000", "deferrals": "1500", **mine}, "distributions": distributions, "facts": dict(SAVER_FACTS)}
+    if "spouse" in q:
+        q["savers_credit"]["spouse"] = spouse or {"ira": "0", "deferrals": "0"}
+    return q
+
+
+def health_saver(q=None, **change):
+    """Single, 55 or older, self-only: 4,000 of their own and 1,000 from the employer, within 5,300."""
+    q = q or single()
+    q["income"] = {"wages": "60000", "medicare_wages": "60000"}
+    q["hsa"] = {"owner": "taxpayer", "coverage": "self", "age_55_by_end_of_2025": True, "contributions": "4000", "employer": "1000",
+                "distributions": "700", "medical_expenses": "900", "facts": dict(HSA_FACTS), **change}
+    return q
+
+
+def saving_student_family():
+    q = saver(student_family(pupil("taxpayer"), q=minded(earned=("40000", "30000"))), wages="70000")
+    return q
+
+
+def test_the_savers_credit_matches_the_hand_figures():
+    """Tax on 9,250 is 928; less 400 is 528."""
+    q = saver()
+    lines, sheets = f.compute(q), f.figure(q)
+    assert [Decimal(lines[n]) for n in ("16", "20", "22")] == [928, 400, 528]
+    assert _amounts(sheets["1040s3"], (1, "4"), (1, "8")) == [400, 400]
+    sheet = sheets["8880"]
+    assert _amounts(sheet, *((1, n) for n in ("1", "2", "3", "4", "5", "6", "7", "8", "10", "11", "12"))) \
+        == [1000, 1500, 2500, 0, 2500, 2000, 2000, 25000, 400, 928, 400]
+    assert sheet[1, "w9"] == "2" and not {(1, f"w{n}") for n in range(3, 9)} & set(sheet)
+
+
+def test_the_savers_credit_comes_after_care_and_education():
+    """70,000 - 31,500 = 38,500, tax 4,146; less 600 and 1,500 leaves 2,046. 2,000 x .1 = 200."""
+    sheets = f.figure(saving_student_family())
+    assert _amounts(sheets["1040s3"], (1, "2"), (1, "3"), (1, "4"), (1, "8")) == [600, 1500, 200, 2300]
+    assert _amounts(sheets["8880"], (1, "11"), (1, "12"), (1, "w5"), (1, "w8")) == [2046, 200, 0, 0]
+
+
+def test_distributions_count_against_both_spouses():
+    q = saver(joint(), wages="45000", spouse={"ira": "3000", "deferrals": "0"}, distributions="1000")
+    sheet = f.figure(q)["8880"]
+    assert _amounts(sheet, (1, "4"), (1, "w6"), (1, "6"), (1, "w8"), (1, "7")) == [1000, 1000, 1500, 2000, 3500]
+
+
+def test_the_hsa_deduction_matches_the_hand_figures():
+    """56,000 - 15,750 = 40,250; 1,192.50 + 12% x (40,275 - 11,925) = 4,594.50 -> 4,595."""
+    q = health_saver()
+    lines, sheets = f.compute(q), f.figure(q)
+    assert [Decimal(lines[n]) for n in ("10", "11a", "16")] == [4000, 56000, 4595]
+    assert _amounts(sheets["1040s1"], (2, "13"), (2, "26")) == [4000, 4000]
+    sheet = sheets["8889"]
+    assert sheet[1, "cb1"] == "X" and (1, "cb2") not in sheet and (1, "17b") not in sheet
+    assert _amounts(sheet, *((1, n) for n in ("2", "3", "5", "6", "7", "8", "9", "11", "12", "13", "14a", "14c", "15", "16"))) \
+        == [4000, 5300, 5300, 5300, 0, 5300, 1000, 1000, 4300, 4000, 700, 700, 900, 0]
+
+
+def test_a_married_owner_of_55_has_the_extra_1000_on_line_7():
+    q = health_saver(joint(), owner="spouse", coverage="family", contributions="8550", distributions="0", medical_expenses="0")
+    sheet = f.figure(q)["8889"]
+    assert _amounts(sheet, (1, "3"), (1, "7"), (1, "8"), (1, "13")) == [8550, 1000, 9550, 8550]
+    assert sheet[1, "w2"] == "000-00-0002" and sheet[1, "cb2"] == "X" and (1, "14a") not in sheet
+
+
+@pytest.mark.parametrize("make,why", [
+    (lambda: saver(wages="40000"), "No credit"),
+    (lambda: saver(distributions="2500"), "No credit"),
+    (lambda: saver(joint(), wages="45000", spouse={"ira": "0"}), "exactly"),
+    (lambda: {**saver(), "savers_credit": {"taxpayer": {}}}, "exactly"),
+    (lambda: saver(ira="8001"), "8,000"),
+    (lambda: health_saver(contributions="4301"), "limit"),
+    (lambda: health_saver(contributions="0", employer="5301"), "limit"),
+    (lambda: health_saver(distributions="901"), "taxable"),
+    (lambda: health_saver(coverage="both"), "coverage"),
+    (lambda: health_saver(owner="spouse"), "owner"),
+    (lambda: health_saver(contributions="0", employer="0", distributions="0"), "nothing"),
+    (lambda: health_saver(facts={**HSA_FACTS, "only_one_filer_has_an_hsa": False}), "only_one_filer_has_an_hsa"),
+    (lambda: health_saver(age_55_by_end_of_2025="yes"), "age_55"),
+])
+def test_savings_entries_it_cannot_take_are_refused(make, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(make())
+
+
+def test_an_ira_deduction_is_part_of_the_savers_credit():
+    q = saver(graduate(), wages="36000", ira="0")
+    with pytest.raises(DiagnosticError, match="ira must include"):
+        f.figure(q)

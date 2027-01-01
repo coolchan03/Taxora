@@ -120,6 +120,21 @@ _STUDENT_FACTS = (
     ("no_education_credit_denied_before", "No education credit was denied before (no Form 8862)"),
     ("filers_and_students_had_tins_by_the_due_date", "Every filer and student has an SSN or ITIN by the due date of the return"),
     ("form_1098t_received_or_not_required", "Each student has a Form 1098-T, or the school didn't have to send one"))
+_SAVER_FACTS = (
+    ("no_contributor_was_a_student_or_born_after_january_1_2008",
+     "No filer with contributions was a full-time student in 5 months of 2025 or born after January 1, 2008"),
+    ("rollovers_and_employer_contributions_left_out", "The amounts leave out rollovers and employer contributions"),
+    ("all_distributions_since_2023_entered",
+     "Retirement plan and IRA withdrawals since January 1, 2023 are all entered, except the kinds Form 8880 leaves out"),
+    ("distributions_on_a_joint_return_came_in_years_filed_jointly", "Any spouse's withdrawals came in years with a joint return"))
+_HSA_FACTS = (
+    ("same_high_deductible_coverage_every_month_of_2025", "The same high-deductible health plan coverage on the first day of every month of 2025"),
+    ("no_other_disqualifying_coverage_or_medicare", "No Medicare or other health coverage that rules out an HSA"),
+    ("contributions_made_by_april_15_2026", "All contributions were made by April 15, 2026"),
+    ("only_one_filer_has_an_hsa", "Only one filer has an HSA"),
+    ("no_archer_msa_or_ira_funding_distribution", "No Archer MSA, and no transfer from an IRA to the HSA"),
+    ("no_rollover_or_excess_withdrawn", "No rollover between HSAs, and no extra contribution taken back out"),
+    ("no_testing_period_failed_in_2025", "No HSA amount from an earlier year became taxable because coverage ended"))
 _SSN_FACT = ("ssn_valid_for_work", "Each filer who received this pay has an SSN valid for work")
 _TIP_FACTS = (_SSN_FACT,
     ("listed_occupation_and_voluntary_cash_or_charged_tips", "The job is on the IRS list of tipped occupations, and customers gave the tips freely"),
@@ -144,7 +159,7 @@ _CONFIRM = (("claimed_as_dependent", "Can someone claim a filer as a dependent?"
             ("marketplace_insurance", "Was there health insurance from the Marketplace (Form 1095-A)?"),
             ("household_employment", "Did a filer pay a household employee?"),
             ("tax_exempt_interest", "Is there tax-exempt interest?"),
-            ("dependent_care_or_employer_hsa", "Are there dependent care benefits or HSA contributions?"),
+            ("dependent_care_or_employer_hsa", "Are there dependent care benefits, or HSA contributions not entered above?"),
             ("deceased", "Did a filer die?"),
             ("identity_protection_pin", "Does a filer have an IRS identity protection PIN?"),
             ("nonresident_or_dual_status_alien", "Was a filer a nonresident or dual-status alien?"),
@@ -428,6 +443,24 @@ def screens():
                 _ask("half_time_in_a_degree_program", "At least half-time in a degree program in 2025?"),
                 _ask("finished_four_years_before_2025", "Were the first 4 years of college finished before 2025?"),
                 _ask("drug_felony", "Was the student convicted of a drug felony before the end of 2025?")])]),
+        _screen("Saver's credit (Form 8880)", [
+            _money("savers_credit.taxpayer.ira", "Taxpayer: traditional and Roth IRA contributions", optional=False),
+            _money("savers_credit.taxpayer.deferrals", "Taxpayer: 401(k) and similar contributions", "Box 12 of the W-2, such as codes D, E, G, S, AA and BB.", optional=False),
+            _money("savers_credit.spouse.ira", "Spouse: traditional and Roth IRA contributions", optional=False, when=JOINT),
+            _money("savers_credit.spouse.deferrals", "Spouse: 401(k) and similar contributions", optional=False, when=JOINT),
+            _money("savers_credit.distributions", "Retirement withdrawals since January 1, 2023", "On a joint return, both filers' together.", optional=False),
+            *(_fact("savers_credit.facts." + name, label) for name, label in _SAVER_FACTS)],
+            gate=_ask("gate.savers", "Claim the credit for retirement savings?")),
+        _screen("Health savings account (Form 8889)", [
+            _f("hsa.owner", "Whose HSA", "choice", choices=(("taxpayer", "Taxpayer"), ("spouse", "Spouse"))),
+            _f("hsa.coverage", "Health plan coverage", "choice", choices=(("self", "Self-only"), ("family", "Family"))),
+            _ask("hsa.age_55_by_end_of_2025", "Was the owner 55 or older at the end of 2025?"),
+            _money("hsa.contributions", "Contributions the filers made for 2025", "Not through an employer.", optional=False),
+            _money("hsa.employer", "Contributions through an employer", "Box 12 of the W-2, code W.", optional=False),
+            _money("hsa.distributions", "Money taken out of the HSA in 2025", "Box 1 of Form 1099-SA.", optional=False),
+            _money("hsa.medical_expenses", "Medical costs paid with that money", "Not also deducted on Schedule A.", optional=False),
+            *(_fact("hsa.facts." + name, label) for name, label in _HSA_FACTS)],
+            gate=_ask("gate.hsa", "Was there a health savings account (HSA)?")),
         _screen("Traditional IRA deduction", [*_ira("taxpayer", "Taxpayer"), *_ira("spouse", "Spouse", JOINT),
             _fact("ira_deduction.facts.traditional_ira_paid_by_april_15_2026", "Paid to a traditional IRA by April 15, 2026"),
             _fact("ira_deduction.facts.no_roth_ira_contribution", "No Roth IRA contribution for 2025")],
@@ -491,7 +524,8 @@ GATES = {"gate.schedule_b": ("interest_payers", "dividend_payers", "foreign_trus
          "gate.depreciation": ("depreciation",),
          "gate.adjustments": ("adjustments",), "gate.ira": ("ira_deduction",),
          "gate.rentals": ("rentals",), "gate.child_care": ("child_care",), "gate.education": ("education",),
-         "gate.tips": ("tips",), "gate.overtime": ("overtime",), "gate.car_loans": ("car_loans",)}
+         "gate.tips": ("tips",), "gate.overtime": ("overtime",), "gate.car_loans": ("car_loans",),
+         "gate.savers": ("savers_credit",), "gate.hsa": ("hsa",)}
 
 
 def _no(message, fix="Answer it, then make the draft again."):
