@@ -270,7 +270,7 @@ def problems(q, result, lines):
         out.append("the Form 4797 entries are not printed in this set")
     out += [f"Schedule K line {line} needs a form or statement that is not printed here"
             for line, value in result["schedule_k"].items() if value and line not in K_LINES
-            and not (line == "11" and "form_4562" in (result.get("sources") or {}))]
+            and {"9": "form_4797", "11": "form_4562"}.get(line) not in (result.get("sources") or {})]
     answers = result.get("schedule_b") or {}
     out += [f"Schedule B question {n} is Yes, which needs {what}" for n, what in B_ATTACHMENTS.items()
             if answers.get(n) is True]

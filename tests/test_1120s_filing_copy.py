@@ -228,6 +228,68 @@ def depreciation_case(pressed=1):
     return q
 
 
+def test_page_1_prints_the_depreciation_figured_on_form_4562():
+    assert Decimal(printed(depreciation_case())["1120s"][(1, "14")]) == 2000
+
+
+def sale(name, acquired, price, depreciation, cost):
+    return {"description": name, "acquired": acquired, "sold": "2025-06-30", "price": price, "cost": cost,
+            "depreciation": depreciation, "selling_expense": "0", "reported": False}
+
+
+def sale_case():
+    """mail_case with a lathe sold at a gain (40,000 recapture, 10,000 section 1231), a press sold at a
+    2,000 loss and a drill held four months sold for 500 more than it cost."""
+    q = mail_case()
+    q["page1"].pop("gain_form_4797")
+    q["sources"]["form_4797"] = {"ordinary_only": True, "no_section_179": True, "sales": [
+        sale("Lathe", "2020-03-01", "60000", "40000", "50000"), sale("Press", "2021-01-01", "1000", "2000", "5000"),
+        sale("Drill", "2025-03-01", "1500", "0", "1000")]}
+    w = workpaper({"1": "124260", "9": "8000", "16a": "486", "16c": "486", "16d": "35987"},
+                  [period("2025-01-01", "2025-12-31", {"SH1": 50, "SH5": 50}, "stock-ledger")],
+                  ["SH1", "SH5"], [payment("1", "SH1", "17993"), payment("2", "SH5", "17994")], "124260")
+    q["allocation"] = {"workpaper": w, "digest": workpaper_digest(w)}
+    q["schedule_m1"]["net_income_per_books"] = "132260"
+    return q
+
+
+def test_equipment_sales_fill_form_4797_the_way_an_s_corporation_reports_them():
+    values = printed(sale_case())
+    form = values["4797"]
+    got = {line: Decimal(form[(1, line)]) for line in ("6", "7", "13", "17")}
+    assert got == {"6": 10000, "7": 8000, "13": 40000, "17": 40500}
+    assert not {(1, line) for line in ("8", "9", "11", "12")} & set(form)  # the form says to skip these
+    assert Decimal(values["1120s"][(1, "4")]) == 40500 and Decimal(values["1120s"][(3, "9")]) == 8000
+    assert Decimal(values["1120ssk"][0][(1, "9")]) == 4000
+
+
+@pytest.mark.parametrize("change,why", [
+    (("no_section_179", False), "section 179"),
+    (("prior_1231_losses", "5"), "line 8"),
+])
+def test_sales_an_s_corporation_reports_elsewhere_are_refused(change, why):
+    q = sale_case()
+    q["sources"]["form_4797"][change[0]] = change[1]
+    with pytest.raises((DiagnosticError, ValueError), match=why):
+        cf._build("1120s", q)
+
+
+def test_schedule_k_line_9_must_equal_form_4797_line_7():
+    q = sale_case()
+    w = q["allocation"]["workpaper"]
+    w["schedule_k"]["9"]["amount"] = "7999"
+    q["allocation"]["digest"] = workpaper_digest(w)
+    with pytest.raises((DiagnosticError, ValueError), match="line 9 does not equal Form 4797|Schedule M-1"):
+        cf._build("1120s", q)
+
+
+@needs_templates
+def test_a_return_with_equipment_sales_can_be_mailed():
+    q = sale_case()
+    _, _, manifest = build_1120s_pdf(q, TEMPLATES, approval=approve(q))
+    assert "4797" in [form["form"] for form in manifest["forms"]]
+
+
 def test_depreciation_and_section_179_fill_form_4562():
     form = printed(depreciation_case())["4562"]
     assert form[(1, "w1")] == "Great Atomic Pyrotechnics & Design, Inc." and form[(1, "w3")] == "00-0000006"

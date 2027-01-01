@@ -118,6 +118,10 @@ def page1_values(result, inputs, year=2025):
         if key in inputs:
             _put_year(out, "1120s", year, 1, line, inputs[key])
     sources = result.get("sources") or {}
+    if "form_4562" in sources:
+        _put_year(out, "1120s", year, 1, "14", sources["form_4562"].get("page1_14"))
+    if "form_4797" in sources:
+        _put_year(out, "1120s", year, 1, "4", sources["form_4797"].get("17"))
     if "form_1125a" in sources:
         _put_year(out, "1120s", year, 1, "2", sources["form_1125a"].get("8"))
     elif "cost_of_goods_sold" in inputs:
@@ -454,6 +458,9 @@ def form_values(result, q, year=2025):
                                               _header(q), "Form 1120-S trade or business")
         if f4562:
             values["4562"] = f4562
+        f4797 = business_attachments.form4797(raw_sources.get("form_4797"), _header(q), pass_through=True)
+        if f4797:
+            values["4797"] = f4797
     return values
 
 
@@ -465,6 +472,8 @@ def required_from_inputs(q, result, tax_year=2025):
     sources = result.get("sources") or {}
     if "form_4562" in sources:
         required.add("4562")
+    if "form_4797" in sources:
+        required.add("4797")
     if "form_1125a" in sources:
         if tax_year == 2024:
             raise _missing_2024_template("1125a")

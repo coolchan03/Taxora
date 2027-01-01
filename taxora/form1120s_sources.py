@@ -4,6 +4,8 @@
   - line 2: "Enter on line 2 the amount from Form 1125-A, line 8" (`taxora/form1125a.py`);
   - line 7: when total receipts are $500,000 or more, "Enter on Form 1120-S, line 7, the amount
     from Form 1125-E, line 4" (`taxora/form1125e.py`);
+  - line 4: Form 4797 line 17, and Schedule K line 9: Form 4797 line 7 (f4797--2025.pdf line 7;
+    `taxora/corporate_4797.py`, reviewed direct sales of section 1245 equipment);
   - line 14: depreciation from Form 4562 less depreciation reported elsewhere, and "Don't include
     any section 179 expense deduction on this line ... it is passed through to the shareholders
     in box 11 of Schedule K-1"; Schedule K line 11: "show the total section 179 expense deduction
@@ -13,13 +15,14 @@ A page 1 line figured here may not also be entered.
 """
 from decimal import Decimal
 
-from taxora import corporate_4562, form1125e
+from taxora import corporate_4562, corporate_4797, form1125e
 from taxora.form1125a import cost_of_goods_sold
 from taxora.diagnostics import refuse
 
 ZERO = Decimal("0.00")
-KEYS = {"form_1125a", "form_4562", "form_1125e"}
-FIELD = {"form_1125a": "cost_of_goods_sold", "form_4562": "depreciation", "form_1125e": "compensation_officers"}
+KEYS = {"form_1125a", "form_4562", "form_1125e", "form_4797"}
+FIELD = {"form_1125a": "cost_of_goods_sold", "form_4562": "depreciation", "form_1125e": "compensation_officers",
+         "form_4797": "gain_form_4797"}
 
 
 def apply(page1, sources):
@@ -46,6 +49,15 @@ def apply(page1, sources):
         section179 = fields.get(20, ZERO)
         detail["form_4562"] = {"12": section179, "22": line22, "page1_14": line22 - section179}
         page["depreciation"] = f"{line22 - section179:.2f}"
+    if "form_4797" in sources:
+        if "form4797_inputs" in page:
+            raise refuse("Form 1120-S", "4", "form_4797 already gives the Form 4797 amounts; don't enter "
+                         "form4797_inputs too.", "Remove form4797_inputs from page 1.")
+        sales = corporate_4797.compute(sources["form_4797"], pass_through=True)
+        detail["form_4797"] = {"7": sales.line7, "17": sales.ordinary}
+        page["gain_form_4797"] = f"{sales.ordinary:.2f}"
+        # Only lines 7 and 17 carry on: line 5 and line 10 are the signed ways in to each.
+        page["form4797_inputs"] = {"part1": [], "line5": f"{sales.line7:.2f}", "line10": f"{sales.ordinary:.2f}"}
     if "form_1125e" in sources:
         comp = form1125e.compute(sources["form_1125e"])
         detail["form_1125e"] = comp

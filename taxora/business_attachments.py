@@ -50,11 +50,11 @@ def form4562(source, extras, header, activity):
     return out
 
 
-def form4797(source, header):
+def form4797(source, header, *, pass_through=False):
     """Form 4797 values from the reviewed equipment sales; {} without any."""
     if source is None:
         return {}
-    sales = corporate_4797.compute(source)
+    sales = corporate_4797.compute(source, pass_through=pass_through)
     first = {1: header["name"], 2: header["ein"]} if header else {}
     return _translate("4797", {1: {**first, **sales.first}, 2: sales.second})
 

@@ -175,6 +175,7 @@ def test_a_1120_with_depreciation_prints_form_4562():
     _, pdf, manifest = build_1120_pdf(q, TEMPLATES)
     assert "4562" in [form["form"] for form in manifest["forms"]]
     values = cf._printed("1120", q, cf._build("1120", q))
+    assert float(values["1120"][(1, "20")]) == 200
     assert float(values["4562"][(2, "22")]) == 200 and values["4562"][(1, "w1")] == q["header"]["name"]
     assert not any("sources" in why or "4562" in why for why in cf._problems_1120(q, cf._build("1120", q)))
 

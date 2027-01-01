@@ -22,10 +22,22 @@ class EquipmentResult:
     ordinary: Decimal
     capital: Decimal
     losses: Decimal
+    line7: Decimal = Decimal("0.00")
 
 
-def compute(data):
-    """Separate section 1245 recapture before applying the section 1231 lookback."""
+def compute(data, *, pass_through=False):
+    """Separate section 1245 recapture before applying the section 1231 lookback.
+
+    pass_through is the partnership or S corporation return: line 7 goes to Schedule K and lines
+    8, 9, 11 and 12 are skipped (f4797--2025.pdf line 7), so there is no lookback. Property whose
+    section 179 deduction was passed through is reported to each owner instead, so it is refused.
+    """
+    if pass_through:
+        if not isinstance(data, dict) or data.get("no_section_179") is not True:
+            raise refuse('Corporate 4797', 'n/a', "Confirm that no section 179 deduction was passed through for the property sold; such sales are reported on each Schedule K-1.", "Set no_section_179 to true, or report that sale on the Schedules K-1 by hand.")
+        if "prior_1231_losses" in data:
+            raise refuse('Corporate 4797', '8', "Partnerships and S corporations skip Form 4797 line 8.", "Remove prior_1231_losses; each owner applies it on their own return.")
+        data = {key: value for key, value in data.items() if key != "no_section_179"}
     if (not isinstance(data, dict) or set(data) - {"sales", "ordinary_only", "prior_1231_losses"}
             or not {"sales", "ordinary_only"} <= set(data)
             or data["ordinary_only"] is not True or not isinstance(data["sales"], list)
@@ -53,7 +65,7 @@ def compute(data):
         if sold.year != 2025 or acquired > sold:
             raise refuse('Corporate 4797', 'n/a', "Enter a 2025 sale date on or after acquisition.", "Enter a 2025 sale date on or after acquisition.")
         long_term = acquired < sold.replace(year=2024)
-        if long_term and "prior_1231_losses" not in data:
+        if long_term and not pass_through and "prior_1231_losses" not in data:
             raise refuse('Corporate 4797', 'n/a', "Confirm prior nonrecaptured section 1231 losses for long-held equipment.", "Confirm prior nonrecaptured section 1231 losses for long-held equipment.")
         price, depreciation, cost, expense = (money(sale[key]) for key in FIELDS[3:])
         if min(price, depreciation, cost, expense) < 0 or depreciation > cost:
@@ -96,13 +108,15 @@ def compute(data):
     capital = max(zero, net - prior)
     if gain_rows or loss_rows:
         fields[38] = net
-        if net < zero:
+        if pass_through:
+            pass
+        elif net < zero:
             fields[69] = -net  # Line 11 already has printed parentheses.
         elif net > zero and prior:
             fields.update({39: prior, 40: capital, 70: net - capital})
-    ordinary = short + recapture + net - capital
+    ordinary = short + recapture + (zero if pass_through else net - capital)
     fields.update({3: proceeds, 75: ordinary})
-    return EquipmentResult(fields, second, ordinary, capital, losses)
+    return EquipmentResult(fields, second, ordinary, capital, losses, net)
 
 
 def append_pdf(writer, root, identity, result):
