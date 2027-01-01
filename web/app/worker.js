@@ -23,6 +23,7 @@ async function boot() {
   py.pyimport("web_grids");
   py.pyimport("web_parity");
   py.pyimport("web_filing");
+  py.pyimport("web_approvals");
   return { build, storage: await openStorage() };
 }
 

@@ -9,6 +9,7 @@ import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
+from taxora import backup
 from taxora import encrypted_storage as enc
 from taxora import form_calcs, form_capabilities, form_screens, workspace
 from taxora.diagnostics import refuse
@@ -168,12 +169,23 @@ def _place(source, number):
 
 
 @method
-def import_client(source, password):
+def import_client(source, password, key_file=""):
     """A .taxora file (encrypted or not) or a password backup from the desktop app. Stored encrypted only."""
     ws()
     staged = INBOX / Path(source).name
     converted = INBOX / "converted.taxora"
     try:
+        with open(staged, "rb") as handle:
+            keyed = handle.read(len(backup.MAGIC)) == backup.MAGIC
+        if keyed:
+            if not key_file:
+                raise refuse("Import client", "Key file", "This backup was made with a key file.",
+                             "Choose the 32-byte key file as well as the backup.")
+            _new_password(password)
+            converted.unlink(missing_ok=True)
+            backup.restore_backup(staged, converted, Path(key_file).read_bytes())
+            staged.unlink()
+            converted.rename(staged)
         if enc.is_password_backup(staged):
             return Path(ws().restore(staged, password=password)).name
         if not enc.is_password_encrypted(staged):
@@ -192,6 +204,8 @@ def import_client(source, password):
     finally:
         staged.unlink(missing_ok=True)
         converted.unlink(missing_ok=True)
+        if key_file:
+            Path(key_file).unlink(missing_ok=True)       # the key is not kept
 
 
 def _open_session(path, password):

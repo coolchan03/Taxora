@@ -277,14 +277,80 @@ async function about(root) {
   root.append(h("p", null, `Taxora ${info.version}. The desktop Python engine runs in this window. Nothing is sent anywhere.`),
     h("p", null, crypto),
     h("h2", null, "Not in the web and Android versions"),
-    h("ul", null, ["Reading documents (OCR) and the local AI assistant", "The HOA (1120-H) qualification window and workpaper viewer",
-      "Return revision binding, linked client database, approvals and MCP tools", "2024 official-form printing", "E-filing (not in the desktop either)"]
+    h("ul", null, ["Reading scans and photos (OCR) and the local AI assistant", "The HOA (1120-H) workpaper viewer and evidence records (the two qualification tests are here)",
+      "Return revision binding, linked client database and MCP tools", "2024 official-form printing", "E-filing (not in the desktop either)"]
       .map((t) => h("li", null, t))),
     h("h2", null, "Forms printed from a 2026 revision for 2025 (unverified)"),
     h("ul", null, Object.values(info.unverified_2025).map((t) => h("li", null, t))));
 }
 
-const SECTIONS = [["filing", "Filing copies (to mail)", filing], ["2026", "Tax year 2026", year2026], ["prior", "Tax years 2018-2023", priorYears],
+// Read a text PDF, then a named person approves each value into the open client's return.
+async function documents(root) {
+  const file = h("input", { type: "file", accept: "application/pdf", name: "document" });
+  const tins = h("input", { name: "taxpayer-tins", autocomplete: "off" });
+  const reviewer = h("input", { name: "approver", autocomplete: "name", value: localStorage.getItem("taxora-preparer") || "" });
+  const accept = h("input", { type: "checkbox", name: "accept-flags" }), overwrite = h("input", { type: "checkbox", name: "overwrite" });
+  const out = h("div", { "aria-live": "polite", id: "documents-out" }), list = h("div", null);
+  let picked = () => [];
+  const load = async () => {
+    const { entries } = await rpc("approvals_list");
+    const boxes = entries.map((e) => [h("input", { type: "checkbox", "data-line": e.line }), e]);
+    picked = () => boxes.filter(([box]) => box.checked).map(([, e]) => e.id);
+    list.replaceChildren(entries.length ? h("ul", { class: "list" }, boxes.map(([box, e]) => h("li", null,
+      h("label", { class: "check" }, box, " ", h("strong", null, `${e.line}  ${e.value}`), ` - ${e.status}, from ${e.source}`),
+      h("small", null, e.text), e.flags.length ? h("small", { class: "error" }, `Check: ${e.flags.join(", ")}`) : null)))
+      : h("p", null, "Nothing is waiting for approval."));
+  };
+  const said = (made) => h("p", null, [made.written.length ? `Written: ${made.written.join(", ")}.` : "",
+    made.cleared.length ? `Cleared: ${made.cleared.join(", ")}.` : "",
+    made.skipped.length ? `Not applied: ${made.skipped.join("; ")}.` : "",
+    !(made.written.length || made.cleared.length || made.skipped.length) ? "Nothing on the return changed." : ""].join(" "));
+  const read = action(h("button", { type: "button", class: "primary", id: "read-document" }, "Read document"), out, async () => {
+    if (!file.files[0]) throw new Error("Choose a PDF first.");
+    await send("put", { path: "/tmp/inbox/document.pdf", bytes: await file.files[0].arrayBuffer() });
+    const made = await rpc("approvals_import", { path: "/tmp/inbox/document.pdf", tins: tins.value });
+    await load();
+    return [h("p", null, made.message), ...made.problems.map((p) => warning(p))];
+  });
+  const approve = action(h("button", { type: "button", class: "primary", id: "approve-values" }, "Approve selected"), out, async () => {
+    const made = await rpc("approvals_approve", { ids: picked(), reviewer: reviewer.value, accept_flags: accept.checked, overwrite: overwrite.checked });
+    await load();
+    return said(made);
+  });
+  const remove = action(h("button", { type: "button", id: "remove-values" }, "Reject or withdraw selected"), out, async () => {
+    const made = await rpc("approvals_remove", { ids: picked(), reviewer: reviewer.value, overwrite: overwrite.checked });
+    await load();
+    return said(made);
+  });
+  root.append(h("p", null, "Reads PDFs that contain text, such as a W-2 or 1099 downloaded from a payroll or bank site. Scans and photos need the desktop program. Nothing reaches the return until you approve it. Works on a saved 2025 client (1040, 1065, 1120 or 1120-S)."),
+    h("div", { class: "grid" }, field("Document (PDF)", file), field("Taxpayer SSN or EIN, comma separated (not kept)", tins)),
+    h("div", { class: "actions" }, read), list,
+    h("div", { class: "grid" }, field("Approved by", reviewer)),
+    h("label", { class: "check" }, accept, " I have checked the values that carry warnings"),
+    h("label", { class: "check" }, overwrite, " Replace or add amounts already on the return"),
+    h("div", { class: "actions" }, approve, remove), out);
+  try { await load(); } catch (error) { list.replaceChildren(refusal(error)); }
+}
+
+// The two section 528 tests from the Form 1120-H instructions (Items B and C).
+async function hoa(root) {
+  const names = [["gross_income", "Gross income"], ["exempt_function_income", "Exempt function income"],
+    ["expenditures", "All expenditures"], ["qualifying_expenditures", "Spent on association property"]];
+  const inputs = Object.fromEntries(names.map(([name]) => [name, h("input", { name, inputmode: "decimal", autocomplete: "off" })]));
+  const out = h("div", { "aria-live": "polite", id: "hoa-out" });
+  const run = action(h("button", { type: "submit", class: "primary", id: "run-hoa" }, "Check"), out, async () => {
+    const made = await rpc("hoa_qualify", Object.fromEntries(names.map(([name]) => [name, inputs[name].value])));
+    const line = (title, met, ratio, need) => h("p", null, `${title}: ${met ? "met" : "not met"}${ratio ? ` (${(Number(ratio) * 100).toFixed(2)}%, needs ${need}%)` : ""}`);
+    return [h("p", null, h("strong", null, made.qualifies ? "Both tests are met." : "The association does not qualify to file Form 1120-H.")),
+      line("60% gross income test", made.gross_income_test_met, made.gross_income_ratio, 60),
+      line("90% expenditure test", made.expenditure_test_met, made.expenditure_ratio, 90),
+      h("p", { class: "note" }, "These two tests only. Which income is exempt function income is your judgment.")];
+  });
+  root.append(h("form", { onsubmit: (e) => e.preventDefault() },
+    h("div", { class: "grid" }, names.map(([name, title]) => field(title, inputs[name]))), h("div", { class: "actions" }, run)), out);
+}
+
+const SECTIONS = [["hoa", "HOA qualification (1120-H)", hoa], ["documents", "Read a document and approve", documents], ["filing", "Filing copies (to mail)", filing], ["2026", "Tax year 2026", year2026], ["prior", "Tax years 2018-2023", priorYears],
   ["opening", "Prior-year opening (rollover)", priorOpening], ["states", "State returns", states],
   ["workpapers", "Workpapers (JSON)", workpapers], ["preparer", "Preparer name", preparer], ["about", "About and limits", about]];
 

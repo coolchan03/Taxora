@@ -354,6 +354,28 @@ async function otherReturns(browser) {
     await page.click(".approve-copy");
     await page.waitForSelector("text=Filing copy made", { timeout: 120000 });
     await shot(page, `filing-${size}`);
+    await go(page, "more/hoa");
+    for (const [name, value] of [["gross_income", "1000"], ["exempt_function_income", "600"], ["expenditures", "1000"], ["qualifying_expenditures", "900"]])
+      await page.fill(`[name=${name}]`, value);
+    await page.click("#run-hoa");
+    await page.waitForSelector("text=Both tests are met", { timeout: 60000 });
+    await shot(page, `hoa-${size}`);
+    // Reading a document and approving a value onto a saved return.
+    await go(page, "clients");
+    await fillClient(page);
+    const source = await context.newPage();
+    await source.setContent(`<pre>${readFileSync(`${WEB}../tests/fixtures/document_intake/w2_clean.txt`, "utf8")}</pre>`);
+    const w2 = await source.pdf();
+    await source.close();
+    await go(page, "more/documents");
+    await page.setInputFiles("[name=document]", { name: "w2.pdf", mimeType: "application/pdf", buffer: w2 });
+    await page.click("#read-document");
+    await page.check('[data-line="1040:1a"]', { timeout: 120000 });
+    await page.fill("[name=approver]", "E2E Reviewer");
+    await page.check("[name=accept-flags]");
+    await page.click("#approve-values");
+    await page.waitForSelector("text=Written: 1040:1a", { timeout: 120000 });
+    await shot(page, `documents-${size}`);
     await go(page, "more/about");
     await page.waitForSelector("text=Not in the web and Android versions");
     await shot(page, `about-${size}`);
