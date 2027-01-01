@@ -9,7 +9,7 @@ the child care and education credits (Forms 2441 and 8863 and Schedule 3),
 the saver's credit (Form 8880), one health savings account (Form 8889),
 income up to $500,000 (Forms 8959 and 8960), early IRA and pension withdrawals (Form 5329),
 Marketplace health insurance (Form 8962), home energy credits (Form 5695), foreign tax of up to $300 ($600 joint) without Form 1116,
-IRA basis and Roth conversions (Form 8606),
+IRA basis and Roth conversions (Form 8606), household employees (Schedule H),
 unemployment pay and other Schedule 1 income, tax-exempt interest,
 standard deduction with the age and blindness amounts, Schedule 1-A for seniors, tips, overtime and car loan interest,
 or Schedule A, Tax Table and qualified dividend worksheet, withholding and
@@ -26,7 +26,7 @@ from pypdf import PdfReader, PdfWriter
 
 from . import individual_adjustments as personal, individual_business as business, individual_eic as eic, individual_filing_credits as extras
 from . import individual_filing_1a as additional, individual_filing_savings as savings
-from . import individual_early as early, individual_high_income as high, individual_home_energy as energy, individual_ira_basis as basis, individual_marketplace as marketplace, individual_other_income as misc, individual_qbi as limited, individual_rental as rental
+from . import individual_early as early, individual_high_income as high, individual_home_energy as energy, individual_household as household, individual_ira_basis as basis, individual_marketplace as marketplace, individual_other_income as misc, individual_qbi as limited, individual_rental as rental
 from . import individual_sales as sales, individual_schedules as schedules, individual_status as statuses
 from .business_attachments import _keys as box_keys
 from .corporate_filing import _stamped_page, mail_problems
@@ -51,7 +51,8 @@ CONFIRM_NOT = ("age_65_or_blind", "claimed_as_dependent", "has_dependents", "ite
 ANSWERED_BY = {"has_dependents": ("dependents",), "age_65_or_blind": ("age_blind",), "itemizes": ("itemized",),
                "claims_earned_income_credit": ("earned_income_credit",), "tips_overtime_or_car_loan_deduction": additional.ENTRIES,
                "tax_exempt_interest": ("tax_exempt",), "identity_protection_pin": ("identity_pins",),
-               "foreign_accounts": ("foreign_accounts",), "marketplace_insurance": ("marketplace",)}
+               "foreign_accounts": ("foreign_accounts",), "marketplace_insurance": ("marketplace",),
+               "household_employment": ("household",)}
 SCHEDULE_B_LIMIT = Decimal("1500")
 # Box widths in points, from the pinned 2025 Form 1040.
 WIDTHS = {"first": 215, "last": 214, "street": 381, "apt": 48, "city": 294, "state": 63, "zip": 70,
@@ -62,7 +63,7 @@ PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "foreign_accounts", "foreign_tax", "marketplace", "age_blind",
             "retirement", "early_withdrawals", "itemized", "earned_income_credit", "direct_deposit", "business", "business_deduction", "capital_gains", "depreciation",
-            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "high_income", "home_energy", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
+            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "high_income", "home_energy", "household", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
             *additional.ENTRIES}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
@@ -148,6 +149,8 @@ def _checked(q):
     plain = schedules.retirement_lines(q, income)
     other = profit + gain + income["wages"] + income["interest"] + income["dividends"] + plain["4b"] + plain["5b"]
     unusual, tax_exempt = misc.figure(q), misc.tax_exempt(q)
+    if savings.hsa_income(q):
+        unusual = {**unusual, "8f": savings.hsa_income(q)}
     other += sum(unusual.values())
     rent = rental.figure(q, other - sum(personal.plain(q).values(), trade["adjustments"] - trade["half"] if trade else Decimal(0)))
     net_rent = rent["net"] if rent else Decimal(0)
@@ -199,7 +202,9 @@ def _figured(q):
     nondeductible = basis.figure(q, retired, earned_income)
     # A conversion doesn't owe the additional tax on early withdrawals.
     soon = early.figure(q, {**retired, "4b": retired["4b"] - nondeductible["conversion"]} if nondeductible else retired)
-    extra_taxes = {**high.taxes(rich), **({"8": f"{soon['tax']:.2f}"} if soon and soon["tax"] else {})}
+    extra_taxes = {**high.taxes(rich), **({"8": f"{soon['tax']:.2f}"} if soon and soon["tax"] else {}), **savings.hsa_tax(q)}
+    staff = household.figure(q)
+    extra_taxes.update(household.tax(staff))
     market = marketplace.figure(q, agi, tax_exempt, retired, dependents or [])
     owed_back, refundable = marketplace.repayment(market), marketplace.credit(market)
     withheld = payments["w2_withholding"] + payments["form1099_withholding"] + high.withheld(rich)
@@ -292,12 +297,16 @@ def _figured(q):
         attached.update(high.print_values(q, rich))
     if soon and not soon["direct"]:
         attached["5329"] = early.print_values(q, soon)
+    if staff:
+        attached["1040sh"] = household.print_values(q, staff)
     if nondeductible:
         attached["8606"] = nondeductible["sheets"]
     if extra_taxes:
         name, ssn = schedules.header(q)
         sheet = attached.setdefault("1040s2", {(1, "w1"): name, (1, "w2"): ssn})
-        sheet.update({(1, line): tax for line, tax in extra_taxes.items()})
+        sheet.update({(2 if line == "17c" else 1, line): tax for line, tax in extra_taxes.items()})
+        if "17c" in extra_taxes:
+            sheet[2, "18"] = extra_taxes["17c"]
         sheet[2, "21"] = money(other_taxes)
         if soon and soon["direct"]:
             sheet[1, "cb12"] = "X"  # Form 5329 is not required

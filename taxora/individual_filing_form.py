@@ -200,6 +200,15 @@ _ENERGY_FACTS = (
 _ENERGY_PRODUCTS = (("door", "Outside door"), ("window", "Window or skylight"), ("air_conditioner", "Central air conditioner"),
                     ("gas_water_heater", "Gas, propane or oil water heater"), ("furnace", "Gas, propane or oil furnace or boiler"),
                     ("heat_pump", "Heat pump"), ("heat_pump_water_heater", "Heat pump water heater"), ("biomass", "Biomass stove or boiler"))
+_HOUSEHOLD_FACTS = (
+    ("only_cash_wages_that_count_are_entered",
+     "The wages leave out a spouse, a child under 21, a parent, anyone under 18 whose main job isn't household work, and food, lodging and transit passes"),
+    ("no_employee_was_paid_over_176100", "No employee was paid more than $176,100"),
+    ("wages_are_on_forms_w2", "The wages agree with the Forms W-2 and W-3 for 2025"))
+_STATE_FACTS = (
+    ("paid_to_one_state_only", "Unemployment contributions went to only one state"),
+    ("paid_by_april_15_2026", "All the 2025 state contributions were paid by April 15, 2026"),
+    ("all_federal_unemployment_wages_were_taxed_by_the_state", "The state also taxed all the wages subject to federal unemployment tax"))
 _SSN_FACT = ("ssn_valid_for_work", "Each filer who received this pay has an SSN valid for work")
 _TIP_FACTS = (_SSN_FACT,
     ("listed_occupation_and_voluntary_cash_or_charged_tips", "The job is on the IRS list of tipped occupations, and customers gave the tips freely"),
@@ -220,7 +229,6 @@ _CAR_FACTS = (
 _CONFIRM = (("claimed_as_dependent", "Can someone claim a filer as a dependent?"),
             ("other_income", "Is there any other income this form doesn't ask about?"),
             ("other_adjustments_or_credits", "Are there adjustments or credits this form didn't ask about?"),
-            ("household_employment", "Did a filer pay a household employee?"),
             ("dependent_care_or_employer_hsa", "Are there dependent care benefits, or HSA contributions not entered above?"),
             ("deceased", "Did a filer die?"),
             ("nonresident_or_dual_status_alien", "Was a filer a nonresident or dual-status alien?"),
@@ -263,6 +271,7 @@ def screens():
     v = "depreciation.vehicle."
     newer, older = ((DRIVES, "2025"),), ((DRIVES, "before"),)
     driven = newer + older
+    staffed = (("household.paid_1000_in_a_quarter", "yes"),)
     steady = (("marketplace.same_every_month", "yes"),)
     same, changed = ((("hsa.same_coverage_all_year", answer),) for answer in ("yes", "no"))
     d, periods = "depreciation.", [(n, f"{n} years") for n in YEARS]
@@ -339,6 +348,22 @@ def screens():
             _money("tax_exempt.interest", "Tax-exempt interest", "Box 8 of Form 1099-INT and box 12 of Form 1099-DIV.", optional=False),
             _fact("tax_exempt.facts.none_from_private_activity_bonds", "None came from private activity bonds")],
             gate=_ask("confirm.tax_exempt_interest", "Is there tax-exempt interest?")),
+        _screen("Household employees (Schedule H)", [
+            _f("household.employer", "Employer", "choice", choices=(("taxpayer", "Taxpayer"), ("spouse", "Spouse"))),
+            _f("household.ein", "Employer ID number (EIN)", help="Such as 12-3456789. An SSN can't be used."),
+            _ask("household.paid_one_employee_2800", "Was any one employee paid $2,800 or more in cash in 2025?"),
+            _money("household.wages", "Cash wages of everyone paid $2,800 or more", "All their 2025 wages, added up.", optional=False,
+                   when=(("household.paid_one_employee_2800", "yes"),)),
+            _money("household.income_tax_withheld", "Federal income tax withheld from employees", "Enter 0 for none.", optional=False),
+            _ask("household.paid_1000_in_a_quarter", "Did cash wages to all employees reach $1,000 in any quarter of 2024 or 2025?"),
+            _f("household.unemployment.state", "State where unemployment contributions were paid", help="Two letters.", when=staffed),
+            _money("household.unemployment.contributions", "Contributions paid to the state unemployment fund",
+                   "Enter 0 only if the state gave a 0% rate.", optional=False, when=staffed),
+            _money("household.unemployment.federal_unemployment_wages", "Wages subject to federal unemployment tax",
+                   "The first $7,000 paid to each employee in 2025.", optional=False, when=staffed),
+            *(_fact("household.unemployment.facts." + name, label, when=staffed) for name, label in _STATE_FACTS),
+            *(_fact("household.facts." + name, label) for name, label in _HOUSEHOLD_FACTS)],
+            gate=_ask("confirm.household_employment", "Did a filer pay a household employee, such as a nanny or housekeeper?")),
         _screen("IRS identity PIN", [
             _f("identity_pins.taxpayer", "Taxpayer's PIN", optional=True, help="The six digits in IRS notice CP01A or the IRS online account."),
             _f("identity_pins.spouse", "Spouse's PIN", optional=True, when=JOINT)],
@@ -612,6 +637,8 @@ def screens():
             _money("hsa.employer", "Contributions through an employer", "Box 12 of the W-2, code W.", optional=False),
             _money("hsa.distributions", "Money taken out of the HSA in 2025", "Box 1 of Form 1099-SA.", optional=False),
             _money("hsa.medical_expenses", "Medical costs paid with that money", "Not also deducted on Schedule A.", optional=False),
+            _money("hsa.free_of_the_20_percent_tax", "Of the rest, the part taken out after age 65, disability or death",
+                   "Needed only when more was taken out than the medical costs. Enter 0 for none. Any other part owes 20% more tax."),
             *(_fact("hsa.facts." + name, label) for name, label in _HSA_FACTS)],
             gate=_ask("gate.hsa", "Was there a health savings account (HSA)?")),
         _screen("Marketplace health insurance (Form 8962)", [

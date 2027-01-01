@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-01: Household employees and taxable HSA money on a mailed 2025 Form 1040
+
+- **Schedule H** prints Part I and Section A of Part II for one state; the tax goes on Schedule 2 line 9 (`taxora/individual_household.py`).
+- **HSA money not spent on medical costs** goes on Schedule 1 line 8f, with the 20% tax on Form 8889 line 17b and Schedule 2 line 17c.
+- **Checks:** samples match hand figures, and the printed forms and the Schedule H phone-size screen were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
 ## 2027-01-01: IRA basis and Roth conversions on a mailed 2025 Form 1040
 
 - **Form 8606** prints for each filer with nondeductible contributions, basis recovered from a withdrawal, a Roth conversion, or a Roth withdrawal within the contributions. Line 4b must agree with it, and Form 5329 leaves out conversions (`taxora/individual_ira_basis.py`).

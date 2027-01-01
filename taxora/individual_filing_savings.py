@@ -3,8 +3,8 @@
 `form8880_savers_credit` and `form8889` figure the lines; this module checks the entries and fills the forms. Sources:
 f8880--2025.pdf with its instructions, f8889--2025.pdf and i8889--2025.pdf, all pinned.
 
-Refused rather than guessed: two HSAs on one return, HSA money spent on
-anything but medical costs, contributions over the limit, and a saver's credit that comes to nothing.
+HSA money not spent on medical costs is income on Schedule 1 line 8f, and owes 20% more on Schedule 2 line 17c unless it was taken
+out after age 65, disability or death. Refused rather than guessed: two HSAs on one return, contributions over the limit, and a saver's credit that comes to nothing.
 """
 from decimal import Decimal
 
@@ -19,6 +19,7 @@ HSA_FACTS = ("high_deductible_health_plan", "no_other_disqualifying_coverage_or_
              "no_rollover_or_excess_withdrawn", "no_testing_period_failed_in_2025")
 HSA_AMOUNTS = ("contributions", "employer", "distributions", "medical_expenses")
 HSA = {"owner", "same_coverage_all_year", "age_55_by_end_of_2025", "facts", *HSA_AMOUNTS}
+FREE = "free_of_the_20_percent_tax"  # needed when some of the money was not spent on medical costs
 IRA_LIMIT = Decimal("8000")  # with the extra $1,000 at 50
 
 
@@ -60,7 +61,7 @@ def hsa(q):
     if type(given) is dict and type(given.get("same_coverage_all_year")) is not bool:
         raise _no("hsa same_coverage_all_year must be true or false.")
     wanted = HSA | {"coverage" if type(given) is not dict or given["same_coverage_all_year"] else "part_year"}
-    if type(given) is not dict or set(given) != wanted:
+    if type(given) is not dict or set(given) - {FREE} != wanted:
         raise _no("hsa needs exactly: " + ", ".join(sorted(wanted)) + ".")
     _facts(given["facts"], HSA_FACTS, "hsa")
     if given["owner"] not in ("taxpayer", "spouse") or given["owner"] not in q:
@@ -73,14 +74,20 @@ def hsa(q):
     amount = {name: _whole_amount(given[name], f"hsa {name}") for name in HSA_AMOUNTS}
     if not any(amount[name] for name in HSA_AMOUNTS[:3]):
         raise _no("hsa has nothing to report.", "Remove the hsa entry.")
-    if amount["distributions"] > amount["medical_expenses"]:
-        raise _no("HSA money not spent on medical costs is taxable and can owe a 20% tax, which is not printed.")
+    taxable = max(amount["distributions"] - amount["medical_expenses"], Decimal(0))
+    if taxable and FREE not in given:
+        raise _no(f"${taxable:,.2f} of HSA money was not spent on medical costs. Give hsa {FREE}.",
+                  "Enter the part taken out after age 65, disability or death, or 0 for none.")
+    free = _whole_amount(given.get(FREE, "0"), f"hsa {FREE}")
+    if free > taxable:
+        raise _no(f"hsa {FREE} can't be more than the taxable ${taxable:,.2f}.")
     text, months = {name: f"{value:.2f}" for name, value in amount.items()}, _months(given)
     if older and "spouse" in q and {"self", "family"} <= set(months):
         raise _no("The instructions don't settle the $1,000 age 55 amount for a joint return with both self-only and family months.",
                   "Prepare Form 8889 by hand.")
     done = form8889(months=months, age_55_or_older=older, married="spouse" in q, line2=text["contributions"],
-                    line9_employer=text["employer"], line14a=text["distributions"], line15=text["medical_expenses"])
+                    line9_employer=text["employer"], line14a=text["distributions"], line15=text["medical_expenses"],
+                    excepted_distributions=f"{free:.2f}")
     if Decimal(done["excess_contributions"]) or Decimal(done["excess_employer_contributions"]):
         raise _no(f"The HSA contributions are over the 2025 limit of ${Decimal(done['lines']['8']):,.2f}.",
                   "Take out the excess before the due date, or prepare Form 5329 by hand.")
@@ -92,6 +99,18 @@ def hsa_deduction(q):
     return Decimal(done["lines"]["13"]) if done else Decimal(0)
 
 
+def hsa_income(q):
+    """Schedule 1 line 8f."""
+    done = hsa(q)
+    return Decimal(done["lines"]["16"]) if done else Decimal(0)
+
+
+def hsa_tax(q):
+    """{Schedule 2 line: amount} for line 17c, {} when nothing is due."""
+    done = hsa(q)
+    return {"17c": done["lines"]["17b"]} if done and Decimal(done["lines"]["17b"]) else {}
+
+
 def hsa_values(q, done):
     """Form 8889 print values. Part II is left blank without distributions."""
     lines, owner = done["lines"], q["hsa"]["owner"]
@@ -99,7 +118,9 @@ def hsa_values(q, done):
     shown = [str(n) for n in range(2, 14)]
     if Decimal(lines["14a"]):
         shown += ["14a", "14b", "14c", "15", "16"]
-    return {(1, "w1"): header(q)[0], (1, "w2"): f"{digits[:3]}-{digits[3:5]}-{digits[5:]}",
+    if Decimal(lines["16"]):
+        shown.append("17b")
+    return {**({(1, "cb3"): "X"} if lines["17a"] else {}), (1, "w1"): header(q)[0], (1, "w2"): f"{digits[:3]}-{digits[3:5]}-{digits[5:]}",
             (1, "cb1" if lines["1"] == "self" else "cb2"): "X", **{(1, line): lines[line] for line in shown}}
 
 

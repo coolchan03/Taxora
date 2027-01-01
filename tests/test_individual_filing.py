@@ -2080,6 +2080,26 @@ def test_the_hsa_deduction_matches_the_hand_figures():
         == [4000, 5300, 5300, 5300, 0, 5300, 1000, 1000, 4300, 4000, 700, 700, 900, 0]
 
 
+def hsa_spender(free="0"):
+    """3,000 taken out with 900 of medical costs leaves 2,100 taxable."""
+    return health_saver(distributions="3000", free_of_the_20_percent_tax=free)
+
+
+def test_hsa_money_spent_on_other_things_is_taxed():
+    """62,100 - 4,000 - 15,750 = 42,350: 1,192.50 + 12% x (42,375 - 11,925) = 4,846.50 -> 4,847. 20% of 2,100 is 420."""
+    lines, sheets = f.compute(hsa_spender()), f.figure(hsa_spender())
+    assert [Decimal(lines[n]) for n in ("8", "11a", "16", "23", "24")] == [2100, 58100, 4847, 420, 5267]
+    assert _amounts(sheets["8889"], (1, "16"), (1, "17b")) == [2100, 420] and (1, "cb3") not in sheets["8889"]
+    assert _amounts(sheets["1040s1"], (1, "8f"), (1, "9"), (1, "10")) == [2100, 2100, 2100]
+    assert _amounts(sheets["1040s2"], (2, "17c"), (2, "18"), (2, "21")) == [420, 420, 420]
+
+
+def test_hsa_money_taken_after_65_owes_only_income_tax():
+    lines, sheets = f.compute(hsa_spender("2100")), f.figure(hsa_spender("2100"))
+    assert sheets["8889"][1, "cb3"] == "X" and _amounts(sheets["8889"], (1, "17b")) == [0] and "1040s2" not in sheets
+    assert [Decimal(lines[n]) for n in ("8", "23")] == [2100, 0]
+
+
 def test_a_married_owner_of_55_has_the_extra_1000_on_line_7():
     q = health_saver(joint(), owner="spouse", coverage="family", contributions="8550", distributions="0", medical_expenses="0")
     sheet = f.figure(q)["8889"]
@@ -2397,6 +2417,84 @@ def _with_worker(q):
     return _with_eic(_wages(q, "5000"))
 
 
+HOUSEHOLD_FACTS = {name: True for name in ("only_cash_wages_that_count_are_entered", "no_employee_was_paid_over_176100", "wages_are_on_forms_w2")}
+STATE_FACTS = {name: True for name in ("paid_to_one_state_only", "paid_by_april_15_2026", "all_federal_unemployment_wages_were_taxed_by_the_state")}
+
+
+def nanny_employer(state="TX", contributions="189", **change):
+    """20,000 x 12.4% = 2,480 and x 2.9% = 580; with 500 withheld, 3,560. 7,000 x 0.6% = 42."""
+    q = single()
+    q["confirm"]["household_employment"] = True
+    q["household"] = {"employer": "taxpayer", "ein": "12-3456789", "paid_one_employee_2800": True, "paid_1000_in_a_quarter": True,
+                      "wages": "20000", "income_tax_withheld": "500", "facts": dict(HOUSEHOLD_FACTS),
+                      "unemployment": {"state": state, "contributions": contributions, "federal_unemployment_wages": "7000",
+                                       "facts": dict(STATE_FACTS)}, **change}
+    return q
+
+
+def _staff_without(q, *names):
+    for name in names:
+        del q["household"][name]
+    return q
+
+
+def small_employer():
+    """No quarter of 1,000: only Part I."""
+    return _staff_without(nanny_employer(paid_1000_in_a_quarter=False, wages="2900", income_tax_withheld="0"), "unemployment")
+
+
+def summer_employer():
+    """No one was paid 2,800, but one quarter reached 1,000: only the unemployment tax, 15."""
+    q = _staff_without(nanny_employer(paid_one_employee_2800=False, income_tax_withheld="0"), "wages")
+    q["household"]["unemployment"]["federal_unemployment_wages"] = "2500"
+    return q
+
+
+def test_household_employment_taxes_match_the_hand_figures():
+    lines, sheets = f.compute(nanny_employer()), f.figure(nanny_employer())
+    sheet = sheets["1040sh"]
+    assert _amounts(sheet, *((1, str(n)) for n in range(1, 9))) == [20000, 2480, 20000, 580, 0, 0, 500, 3560]
+    assert _amounts(sheet, *((2, n) for n in ("14", "15", "16", "25", "26"))) == [189, 7000, 42, 3560, 3602]
+    assert {k for k in sheet if k[1].startswith("cb")} == {(1, "cb1"), (1, "cb8"), (2, "cb1"), (2, "cb3"), (2, "cb5"), (2, "cb8")}
+    assert sheet[1, "w3"] == "123456789" and sheet[2, "w1"] == "TX"
+    assert _amounts(sheets["1040s2"], (1, "9"), (2, "21")) == [3602, 3602] and [Decimal(lines[n]) for n in ("23", "24")] == [3602, 8677]
+
+
+def test_schedule_h_stops_after_part_i_without_a_quarter_of_1000():
+    sheets = f.figure(small_employer())
+    assert _amounts(sheets["1040sh"], (1, "2"), (1, "4"), (1, "8")) == [Decimal("359.60"), Decimal("84.10"), Decimal("443.70")]
+    assert (1, "cb7") in sheets["1040sh"] and not any(page == 2 for page, _ in sheets["1040sh"])
+    assert _amounts(sheets["1040s2"], (1, "9")) == [Decimal("443.70")]
+
+
+def test_schedule_h_can_hold_only_unemployment_tax():
+    sheet = f.figure(summer_employer())["1040sh"]
+    assert {k for k in sheet if k[0] == 1 and k[1].startswith("cb")} == {(1, "cb2"), (1, "cb4"), (1, "cb6")} and (1, "8") not in sheet
+    assert _amounts(sheet, (2, "16"), (2, "25"), (2, "26")) == [15, 0, 15]
+
+
+def test_a_zero_state_rate_is_written_out():
+    assert f.figure(nanny_employer(contributions="0"))["1040sh"][2, "14"] == "0% rate"
+
+
+@pytest.mark.parametrize("make,why", [
+    (lambda: {**nanny_employer(), "confirm": dict(NONE_APPLY)}, "confirm household_employment"),
+    (lambda: nanny_employer(state="CA"), "credit reduction"),
+    (lambda: nanny_employer(state="Texas"), "two capital"),
+    (lambda: nanny_employer(ein="123-45-6789"), "ein"),
+    (lambda: nanny_employer(wages="2799"), "2,800"),
+    (lambda: nanny_employer(employer="spouse"), "employer"),
+    (lambda: nanny_employer(facts={}), "only_cash_wages"),
+    (lambda: nanny_employer(unemployment={}), "exactly"),
+    (lambda: _staff_without(nanny_employer(), "wages"), "exactly"),
+    (lambda: _staff_without(nanny_employer(paid_one_employee_2800=False, paid_1000_in_a_quarter=False, income_tax_withheld="0"),
+                      "wages", "unemployment"), "isn't needed"),
+])
+def test_household_entries_it_cannot_figure_are_refused(make, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(make())
+
+
 ACCOUNT_FACTS = {name: True for name in ("no_foreign_trust_distribution_or_transfer", "under_the_form_8938_limits", "all_foreign_income_is_entered")}
 
 
@@ -2562,7 +2660,8 @@ def test_part_year_hsa_coverage_sets_its_own_limit(make, limit, box):
     (lambda: retirement_saver(ira="8001"), "8,000"),
     (lambda: health_saver(contributions="4301"), "limit"),
     (lambda: health_saver(contributions="0", employer="5301"), "limit"),
-    (lambda: health_saver(distributions="901"), "taxable"),
+    (lambda: health_saver(distributions="901"), "free_of_the_20_percent_tax"),
+    (lambda: hsa_spender("2101"), "taxable"),
     (lambda: health_saver(coverage="both"), "coverage"),
     (lambda: health_saver(owner="spouse"), "owner"),
     (lambda: health_saver(contributions="0", employer="0", distributions="0"), "nothing"),
