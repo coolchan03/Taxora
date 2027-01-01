@@ -545,7 +545,13 @@ class Workspace:
             previous = before_state.get(key, {})
             merged = {k: v for k, v in current.items() if not (k in previous and previous[k] == v)}
             fresh = state_entries.get(key, {})
-            merged.update(fresh)
+            for name, text in fresh.items():
+                if name in merged and not _same_amount(merged[name], text):      # typed by the preparer: keep it, say so
+                    result.notes["w2"].append(entry_grids.Note(-1, "states", f"{key} {name} has {merged[name]} typed on its "
+                                              f"screen. The grids total {text}. The typed entry was kept; clear it to use the "
+                                              "total.", "check"))
+                else:
+                    merged[name] = text
             if merged != current:
                 self.set_state_entries(key, merged)
             after = self.state_entries(key)

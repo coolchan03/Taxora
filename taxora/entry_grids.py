@@ -18,6 +18,8 @@ AGI (a row `magi` fact or 1040 line 11a), rental participation and prior-year un
 in `Result.limitations["form8582"]`.  Partnership, S-corporation and estate/trust K-1s all use that path.  When those
 facts are missing, or a manual line 22 / allowed amount is entered, the existing reviewed allowed amount is required.
 Form 8582 thresholds and phase-out come only from the pinned 2025 engine.
+The items grid lets the preparer say for any document box whether it is federal only, state or local only, or both, and
+how each state's share is split (taxora.item_allocation).
 """
 from __future__ import annotations
 
@@ -28,6 +30,7 @@ import re
 from dataclasses import dataclass, field as dfield
 from decimal import Decimal, InvalidOperation
 
+from taxora import item_allocation
 from taxora.diagnostics import refuse
 
 YEAR = 2025
@@ -73,6 +76,7 @@ class Repeat:
     add: str
     col: int = 0
     why: str = ""
+    to: str = ""
 
 
 @dataclass(frozen=True)
@@ -214,7 +218,7 @@ W2 = Grid("w2", "W-2 wages", "W-2", (
         _f("state", "15 State"), _f("state_id", "Employer's state ID number"), _money("wages", "16 State wages, tips, etc."),
         _money("tax", "17 State income tax"), _money("local_wages", "18 Local wages, tips, etc."),
         _money("local_tax", "19 Local income tax"), _f("locality", "20 Locality name"),
-        _f("return", "Selected state return key for the wage link (for example MI MI-1040)")), "Add state or locality", 120),)),
+        _f("return", "Selected state return key for the wage link (for example GA Form 500)")), "Add state or locality", 120),)),
 ), (("1040", "1a"), ("1040", "25a"), ("1040s2", "13"), ("1040s2", "p2:17k"), ("1040s3", "11")))
 
 R1099 = Grid("1099r", "1099-R retirement income", "1099-R", (
@@ -495,7 +499,30 @@ ASSETS = Grid("assets", "Assets for depreciation", "asset", (
         _money("book", "Book depreciation for 2025", to="Fixed-asset ledger book schedule"))),
 ), (("4797", "13"), ("4797", "6")))
 
-GRIDS = {g.key: g for g in (W2, R1099, SALES, INT, DIV, NEC, K1P, K1S, K1T, DEPENDENTS, RENTALS, ASSETS)}
+_SPLIT = {"Whole amount": "all", "Dollars": "dollars", "Percent": "percent", "Resident days": "days"}
+_STATUS = {"Full-year resident": "resident", "Part-year resident": "part_year_resident", "Nonresident": "nonresident"}
+ITEMS = Grid("items", "Federal, state and local items", "item", (
+    ("The document and the amount", (
+        _f("document", "Document or payer", col=170, to="Names the source in the trace"), _f("box", "Box or line on it", col=90, to="Names the source in the trace"),
+        _f("kind", "Kind", "choice", 90, to="The rules for the split",
+           choices=tuple((k, "") for k in item_allocation.KINDS)),
+        _f("applies", "Where it applies", "choice", 150, to="Federal, state or local returns",
+           choices=tuple((k, "") for k in item_allocation.APPLIES)),
+        _money("amount", "Amount", 110, signed=True, to="The federal line and state boxes chosen in this row"))),
+    ("Federal line", (
+        _f("form", "Federal form", "choice", 80, to="The federal line this item fills", choices=(
+            ("1040", "Form 1040"), ("1040s1", "Schedule 1"), ("1040s2", "Schedule 2"), ("1040s3", "Schedule 3"),
+            ("1040sa", "Schedule A"), ("1040sc", "Schedule C"))),
+        _f("line", "Federal line", col=80, to="The federal line this item fills"))),
+    ("States and localities, one row for each", (Repeat("states", "State and local shares", (
+        _f("state", "State"), _f("locality", "City, county or school district"),
+        _f("status", "Filer's status there", "choice", choices=tuple((k, "") for k in _STATUS)),
+        _f("split", "Split by", "choice", choices=tuple((k, "") for k in _SPLIT)),
+        _f("value", "Dollars, percent or days"),
+        _f("form", "State form (for example NY IT-203)"), _f("line", "Box on that state screen")), "Add state or locality", 180,
+        to="The state boxes chosen in each entry"),)),
+))
+GRIDS = {g.key: g for g in (W2, R1099, SALES, INT, DIV, NEC, K1P, K1S, K1T, DEPENDENTS, RENTALS, ASSETS, ITEMS)}
 
 
 # ---- reading entries ----
@@ -829,7 +856,7 @@ def _w2_state_wages(rows, notes):
     """W-2 boxes 15-20 in the existing state structures: wage-link records, state entries and totals.
 
     ``records`` use the reviewed record shape of taxora.wage_links.wages; a state row needs its
-    selected state return key (for example MI MI-1040) in the row's ``return`` field before the
+    selected state return key (for example GA Form 500) in the row's ``return`` field before the
     wage link can use it.  ``entries`` maps those selected state keys to the state-entry fields
     (withholding, and NYC/Yonkers local withholding for NY IT-201).  ``by_state`` keeps every
     box 16-19 total and ``trace`` keeps the box 15 state ID and locality for the workpaper.
@@ -1589,6 +1616,52 @@ def _assets(rows, typed, notes, extra):
     return out
 
 
+def _items(rows, notes):
+    """(parts, state entries, lines held back) for the items grid, through taxora.item_allocation."""
+    from taxora import form_screens
+    items, where, residency = [], [], {}
+    for i, row in enumerate(rows):
+        if is_blank(row):
+            continue
+        states = []
+        for s in row.get("states") or []:
+            code, status = str(s.get("state") or "").strip().upper(), _STATUS.get(s.get("status"))
+            if status and residency.setdefault(code, status) != status:
+                notes.append(Note(i, "states", f"{code} has two different filer statuses in this grid. Use one.", "error"))
+            states.append({"state": code, "locality": s.get("locality"), "method": _SPLIT.get(s.get("split")),
+                           "value": s.get("value"), "form": s.get("form"), "line": s.get("line")})
+        where.append(i)
+        items.append({**{k: row.get(k) for k in ("document", "box", "kind", "applies", "amount")},
+                      "federal": {k: row[k] for k in ("form", "line") if row.get(k)}, "states": states})
+        if row.get("form") and row.get("line") and row["line"] not in {
+                f.line for section in form_screens.sections_for(row["form"]) for f in section.fields}:
+            notes.append(Note(i, "line", f"{row['form']} has no entry line {row['line']!r} on its screen.", "error"))
+    held = {(r["form"], r["line"]) for r in rows if r.get("form") and r.get("line")}
+    residency = {c: s for c, s in residency.items() if c in item_allocation.STATE_CODES}
+    made = item_allocation.allocate(items, YEAR, residency)
+    notes += [Note(where[f["item"]], "", f["message"], f["level"]) for f in made["findings"]]
+    if any(n.kind == "error" for n in notes):
+        if made["posted"] or not any(n.row == -1 for n in notes):
+            notes.append(Note(-1, "", "Nothing from this grid is on the return until the marked entries are corrected.", "error"))
+        return {}, {}, held, {}
+    made["trace"] = [dict(t, row=where[t["item"]]) for t in made["trace"]]      # the row on screen
+    return ({(form, line): Decimal(v) for form, lines in made["federal"].items() for line, v in lines.items()},
+            made["states"], set(), made)
+
+
+def _merge_state_entries(result, extra, notes):
+    """Add the items grid's state amounts to the W-2 grid's. The same box fed by both is added up and noted."""
+    entries = result.state_wages.setdefault("entries", {}) if extra else {}
+    for form, lines in extra.items():
+        target = entries.setdefault(form, {})
+        for name, text in lines.items():
+            if name in target:
+                notes.append(Note(-1, "states", f"{form} {name} also has {target[name]} from the W-2 grid. Both are added; "
+                                  "confirm they are different documents.", "check"))
+                text = f"{Decimal(target[name]) + Decimal(text):.2f}"
+            target[name] = text
+
+
 def compute(grids, typed=None):
     """Route every grid to the return. typed: {(form, line): text} the preparer typed on the screens."""
     typed = dict(typed or {})
@@ -1620,10 +1693,14 @@ def compute(grids, typed=None):
             k1[name] += _sum(usable[key], box)
         parts[key] = {("1040", "2b"): _sum(usable[key], boxes["interest"]), ("1040", "3b"): _sum(usable[key], boxes["ordinary"]),
                       ("1040", "3a"): _sum(usable[key], boxes["qualified"])}
+    parts["items"], item_states, item_held, made = _items(shown["items"], result.notes["items"])
     limits, limit_info = _passive_limits(shown, typed, result.notes)
     if limit_info:
         result.limitations["form8582"] = limit_info
     result.state_wages = _w2_state_wages(shown["w2"], result.notes["w2"])
+    _merge_state_entries(result, item_states, result.notes["items"])
+    if made:
+        result.limitations["item_allocation"] = made
     activity = _k1_activity(shown, result.notes, limits)
     shares, held = _schedule_e(shown["rentals"], activity, typed, result.notes, result.extra, limits)
     parts["rentals"] = {}
@@ -1637,7 +1714,7 @@ def compute(grids, typed=None):
         parts["8949"][("1040", "25b")] = _sum(sales, "withheld")
     blocked = {line for key, grid in GRIDS.items() for line in grid.lines
                if any(n.kind == "error" for n in result.notes[key]) or key == "8949" and usable[key] and not sales
-               or key == "rentals" and held}
+               or key == "rentals" and held} | item_held
     extra = _schedule_b(
         _payers(usable["1099int"], "1", "3") + [p for k, b in _K1.items() for p in _payers(usable[k], b["interest"])],
         _payers(usable["1099div"], "1a") + [p for k, b in _K1.items() for p in _payers(usable[k], b["ordinary"])], typed, result.notes) \
@@ -1664,6 +1741,9 @@ def compute(grids, typed=None):
             if target in blocked or value is None or value == 0 or value == "":
                 continue
             mine[target] = value if isinstance(value, str) else f"{value:.2f}"
+            if key == "items" and target in totals_:
+                result.notes["items"].append(Note(-1, "line", f"{target[0]} line {target[1]} is also filled by another grid. "
+                                                  "Both are added; confirm they are different documents.", "check"))
             totals_.setdefault(target, []).append(value)
     for target, values in totals_.items():
         if len(values) == 1 or not all(isinstance(v, Decimal) for v in values):
