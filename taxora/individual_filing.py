@@ -7,7 +7,7 @@ one sole proprietorship (Schedules C, SE, 1 and 2 and Forms 4562, 8829 and 8995 
 stock and fund sales (Schedule D and Form 8949), up to three rental properties (Schedule E and Form 8582),
 the child care and education credits (Forms 2441 and 8863 and Schedule 3),
 the saver's credit (Form 8880), one health savings account (Form 8889),
-income up to $500,000 (Forms 8959 and 8960),
+income up to $500,000 (Forms 8959 and 8960), early IRA and pension withdrawals (Form 5329),
 unemployment pay and other Schedule 1 income, tax-exempt interest,
 standard deduction with the age and blindness amounts, Schedule 1-A for seniors, tips, overtime and car loan interest,
 or Schedule A, Tax Table and qualified dividend worksheet, withholding and
@@ -24,7 +24,7 @@ from pypdf import PdfReader, PdfWriter
 
 from . import individual_adjustments as personal, individual_business as business, individual_eic as eic, individual_filing_credits as extras
 from . import individual_filing_1a as additional, individual_filing_savings as savings
-from . import individual_high_income as high, individual_other_income as misc, individual_qbi as limited, individual_rental as rental
+from . import individual_early as early, individual_high_income as high, individual_other_income as misc, individual_qbi as limited, individual_rental as rental
 from . import individual_sales as sales, individual_schedules as schedules, individual_status as statuses
 from .business_attachments import _keys as box_keys
 from .corporate_filing import _stamped_page, mail_problems
@@ -58,7 +58,7 @@ INCOME = ("wages", "medicare_wages", "interest", "dividends", "qualified_dividen
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "age_blind",
-            "retirement", "itemized", "earned_income_credit", "direct_deposit", "business", "business_deduction", "capital_gains", "depreciation",
+            "retirement", "early_withdrawals", "itemized", "earned_income_credit", "direct_deposit", "business", "business_deduction", "capital_gains", "depreciation",
             "adjustments", "ira_deduction", "rentals", "child_care", "education", "savers_credit", "hsa", "high_income", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
             *additional.ENTRIES}
 PERSON = ("first", "last", "ssn", "occupation")
@@ -191,6 +191,8 @@ def _figured(q):
     if itemized:
         deduction = itemized["17"]
     rich = high.figure(q, income, trade, gains, rent, itemized, agi)
+    soon = early.figure(q, retired)
+    extra_taxes = {**high.taxes(rich), **({"8": f"{soon['tax']:.2f}"} if soon and soon["tax"] else {})}
     withheld = payments["w2_withholding"] + payments["form1099_withholding"] + high.withheld(rich)
     entered = {"1z": income["wages"], "2b": income["interest"], "3a": income["qualified_dividends"],
                "3b": income["dividends"], "4b": retired["4b"], "5b": retired["5b"], "6b": retired["6b"],
@@ -212,7 +214,7 @@ def _figured(q):
     if part1:
         engine.setdefault("schedule1", {})["part1"] = part1
     given = dict(filing_status=q["filing_status"], itemized=bool(itemized), child_credits=credits, education=extras.education(q),
-                                schedule2=high.taxes(rich) or None,
+                                schedule2=extra_taxes or None,
                                 eic=eic.inputs(q, income, trade, gains, rent, tax_exempt), **engine,
                                 capital={"schedule_d": gains["input"]} if gains else None,
                                 schedule_a_line7=f"{itemized['7']:.2f}" if itemized else None,
@@ -236,7 +238,7 @@ def _figured(q):
     if earned:
         eic.check_claim(q, earned)
     self_employment_tax = Decimal(trade["se"]["lines"]["12"]) if trade else 0
-    other_taxes = self_employment_tax + sum(Decimal(tax) for tax in high.taxes(rich).values())
+    other_taxes = self_employment_tax + sum(Decimal(tax) for tax in extra_taxes.values())
     if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")) != other_taxes:
         raise _no("This return owes, or may owe, additional taxes that need Schedule 2 lines this printer does not produce.")
     money = lambda v: f"{Decimal(v):.2f}"
@@ -251,11 +253,15 @@ def _figured(q):
     attached = business.print_values(q, trade, qbi) if trade else limited.print_values(q, None, qbi) if qbi else {}
     if rich:
         attached.update(high.print_values(q, rich))
-        if high.taxes(rich):
-            name, ssn = schedules.header(q)
-            sheet = attached.setdefault("1040s2", {(1, "w1"): name, (1, "w2"): ssn})
-            sheet.update({(1, line): tax for line, tax in high.taxes(rich).items()})
-            sheet[2, "21"] = money(other_taxes)
+    if soon and not soon["direct"]:
+        attached["5329"] = early.print_values(q, soon)
+    if extra_taxes:
+        name, ssn = schedules.header(q)
+        sheet = attached.setdefault("1040s2", {(1, "w1"): name, (1, "w2"): ssn})
+        sheet.update({(1, line): tax for line, tax in extra_taxes.items()})
+        sheet[2, "21"] = money(other_taxes)
+        if soon and soon["direct"]:
+            sheet[1, "cb12"] = "X"  # Form 5329 is not required
     if extra or rent or unusual:
         name, ssn = schedules.header(q)
         sheet = attached.setdefault("1040s1", {(1, "w1"): name, (1, "w2"): ssn})

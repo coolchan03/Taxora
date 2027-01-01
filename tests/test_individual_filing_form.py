@@ -13,7 +13,7 @@ from taxora.diagnostics import DiagnosticError
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = ("single", "joint", "family", "household", "saver", "older_couple", "older_single", "retired_couple",
-           "itemizer", "parent_eic", "couple_eic", "worker_eic", "banked", "designer", "home_designer", "home_owner", "renter", "losing", "driver", "old_driver", "changed_driver", "insured", "graduate", "separated", "survivor", "laid_off", "high_earner", "high_earning_couple", "high_earning_owner", "high_earning_consultant", "fund_holder", "fund_holding_designer", "fund_holding_consultant", "retirement_saver", "health_saver", "part_year_saver", "saving_student_family", "waiter", "minded_student_family", "student_family", "minded", "landlord", "limited_landlord", "new_landlord", "furnished_landlord",
+           "itemizer", "parent_eic", "couple_eic", "worker_eic", "banked", "designer", "home_designer", "home_owner", "renter", "losing", "driver", "old_driver", "changed_driver", "insured", "graduate", "separated", "survivor", "laid_off", "high_earner", "high_earning_couple", "high_earning_owner", "high_earning_consultant", "fund_holder", "fund_holding_designer", "fund_holding_consultant", "retirement_saver", "health_saver", "part_year_saver", "early_withdrawer", "early_home_buyer", "early_couple", "saving_student_family", "waiter", "minded_student_family", "student_family", "minded", "landlord", "limited_landlord", "new_landlord", "furnished_landlord",
            "investor")
 
 
@@ -57,7 +57,7 @@ def test_every_question_the_return_needs_is_on_the_form():
     wanted |= {f"business.expenses.{n}" for n in individual_business.LINES}
     wanted |= {f"capital_gains.facts.{n}" for n in individual_sales.FACTS}
     wanted |= {f"itemized.facts.{n}" for n in individual_schedules.ITEM_FACTS}
-    wanted |= {f"retirement.facts.{n}" for n in individual_schedules.RETIREMENT_FACTS}
+    wanted |= {f"retirement.facts.{n}" for n in individual_schedules.RETIREMENT_FACTS if n != "no_early_distribution_tax"}
     wanted |= {f"earned_income_credit.facts.{n}" for n in individual_eic.FACTS if n != "no_disallowed_credit_before"}
     assert wanted <= paths
 

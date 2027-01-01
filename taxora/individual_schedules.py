@@ -112,10 +112,13 @@ def retirement_lines(q, income, profit=Decimal(0), adjustments=Decimal(0), tax_e
     if type(given) is not dict or set(given) - RETIREMENT or "facts" not in given:
         raise _no("retirement takes only: " + ", ".join(sorted(RETIREMENT)) + " (facts is required).")
     facts = given["facts"]
-    wrong = [f for f in RETIREMENT_FACTS if type(facts) is not dict or facts.get(f) is not True]
+    expected = {f: f != "no_early_distribution_tax" or "early_withdrawals" not in q for f in RETIREMENT_FACTS}
+    wrong = [f for f in RETIREMENT_FACTS if type(facts) is not dict or facts.get(f) is not expected[f]]
+    if wrong == ["no_early_distribution_tax"] and not expected[wrong[0]]:
+        raise _no("retirement no_early_distribution_tax must be false when early_withdrawals is given.")
     if wrong or set(facts) != set(RETIREMENT_FACTS):
         raise _no("A filing copy needs these retirement facts true: " + ", ".join(wrong or RETIREMENT_FACTS) + ".",
-                  "Otherwise the return needs Form 5329, a check box or a computation this printer does not produce.")
+                  "Early withdrawals go in the early_withdrawals entry. Otherwise the return needs a check box or a computation this printer does not produce.")
     out = {}
     for name, line in (("ira", "4"), ("pension", "5")):
         row = given.get(name, {"gross": "0", "taxable": "0"})

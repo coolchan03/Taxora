@@ -1,5 +1,10 @@
 # Taxora progress
 
+## 2027-01-01: early IRA and pension withdrawals on a mailed 2025 Form 1040
+
+- **The 10% additional tax** goes on Schedule 2 line 8 with its check box, or on a Form 5329 for each filer when there is an exception or another distribution code (`taxora/individual_early.py`).
+- **Checks:** samples match hand figures, and the printed forms and the phone-size screen were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
 ## 2027-01-01: part-year HSA coverage on a mailed 2025 Form 1040
 
 - **Form 8889** takes coverage that changed, started or stopped during 2025, from the count of self-only and family months and the coverage on December 1.

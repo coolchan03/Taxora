@@ -24,6 +24,7 @@
 - **2025 Form 1040 copies to mail** take the child care credit (Form 2441) and the education credits (Form 8863), with Schedule 3.
 - **2025 Form 1040 copies to mail** deduct tips, overtime pay and interest on up to two car loans (Schedule 1-A).
 - **2025 Form 1040 copies to mail** take the saver's credit (Form 8880) and one health savings account (Form 8889), with coverage for all or part of the year.
+- **Early IRA and pension withdrawals** add the 10% tax, on Schedule 2 alone or with Form 5329 for each filer who has an exception.
 - **2025 Form 1040 copies to mail** take income up to $500,000, with the Additional Medicare Tax and net investment income tax (Forms 8959 and 8960).
 - **The business deduction at higher incomes** prints on Form 8995-A, with Schedule A for a specified service business. Section 199A dividends (Form 1099-DIV box 5) now count, with or without a business.
 - **A business vehicle whose use changed** since its first year is depreciated on this year's percentage when no special allowance or section 179 deduction was taken.

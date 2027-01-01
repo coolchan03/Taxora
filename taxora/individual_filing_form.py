@@ -194,6 +194,21 @@ def _age(who, name, when=()):
             _ask(f"age_blind.{who}.ssn_valid_for_work", f"{name}: SSN valid for work?", when=when)]
 
 
+_EXCEPTIONS = (("none", "None"), ("01", "01 Left the job at 55 or older"), ("02", "02 Equal payments for life"), ("03", "03 Disability"),
+               ("04", "04 Death of the owner"), ("05", "05 Medical costs over 7.5% of income"), ("06", "06 Divorce order"),
+               ("07", "07 Health insurance while unemployed"), ("08", "08 College costs"), ("09", "09 First home"), ("10", "10 IRS levy"),
+               ("11", "11 Reservist on active duty"), ("12", "12 Wrong code; was 59½ or older"), ("20", "20 Terminal illness"))
+
+
+def _withdrawn(who, label, when=()):
+    path = f"early_withdrawals.{who}."
+    return [_money(path + "amount", f"{label}: taxable amount taken out early", "Enter 0 for none." if when else
+                   "Also part of the taxable IRA or pension amount above. Enter 0 for none.", optional=False, when=when),
+            _money(path + "excepted", f"{label}: part with an exception to the 10% tax", "Enter 0 for none.", optional=False, when=when),
+            _f(path + "exception", f"{label}: reason for the exception", "choice", choices=_EXCEPTIONS, when=when,
+               help="Numbers from the Form 5329 instructions. 01 and 06 are not for IRAs; 07, 08 and 09 are only for IRAs." if not when else "")]
+
+
 def screens():
     b, g, e, r, a = "business.", "capital_gains.", "earned_income_credit.", "retirement.", "itemized."
     car = (("business.has_vehicle", "yes"),)
@@ -287,11 +302,18 @@ def screens():
             _money(r + "pension.taxable", "Pensions and annuities, taxable part"),
             _money(r + "social_security", "Social security benefits (box 5)", "Taxora figures the taxable part."),
             _fact(r + "facts.taxable_amounts_confirmed", "The taxable amounts above are checked"),
-            _fact(r + "facts.no_early_distribution_tax", "No early withdrawal tax is due"),
             _fact(r + "facts.no_rollover_qcd_or_pso", "No rollover, charitable distribution or public safety officer exclusion"),
             _fact(r + "facts.no_lump_sum_election", "No lump-sum election for social security"),
             _fact(r + "facts.no_disability_pension_before_retirement_age", "No disability pension before retirement age")],
             gate=_ask("gate.retirement", "Is there IRA, pension or social security income?")),
+        _screen("Money taken out before age 59½ (Form 5329)", [
+            *_withdrawn("taxpayer", "Taxpayer"), *_withdrawn("spouse", "Spouse", JOINT),
+            _ask("early_withdrawals.code_1_on_every_1099r", "Does box 7 of every one of these Forms 1099-R show code 1?"),
+            _fact("early_withdrawals.facts.no_simple_ira_in_its_first_two_years", "None came from a SIMPLE IRA in its first two years"),
+            _fact("early_withdrawals.facts.no_roth_or_modified_endowment_distribution", "None came from a Roth account or a modified endowment contract"),
+            _fact("early_withdrawals.facts.no_disaster_distribution_or_repayment", "None was a disaster withdrawal or was paid back")],
+            gate=_ask("gate.early", "Was IRA or pension money taken out before age 59½?",
+                      "Code 1 in box 7 of Form 1099-R usually means this.")),
         _screen("Business (Schedule C)", [
             _f(b + "owner", "Owner", "choice", choices=(("taxpayer", "Taxpayer"), ("spouse", "Spouse"))),
             _f(b + "profession", "Business or profession"),
@@ -592,7 +614,7 @@ def screens():
 
 
 # The part of the return each yes or no question stands for, when it isn't a stored answer itself.
-GATES = {"gate.schedule_b": ("interest_payers", "dividend_payers", "foreign_trust"), "gate.retirement": ("retirement",),
+GATES = {"gate.schedule_b": ("interest_payers", "dividend_payers", "foreign_trust"), "gate.retirement": ("retirement",), "gate.early": ("early_withdrawals",),
          "gate.business": ("business",), "gate.sales": ("capital_gains",), "gate.eic": ("earned_income_credit",),
          "gate.deposit": ("direct_deposit",),
          "gate.depreciation": ("depreciation",),
@@ -714,6 +736,8 @@ def _join(q, answers):
     if q.get("dependents") or q["filing_status"] == "hoh":
         q.setdefault("claims", {}).update({name: shared[path.split(".")[1]] for path, name in SHARED.items()})
     q["confirm"]["tips_overtime_or_car_loan_deduction"] = any(name in q for name in ("tips", "overtime", "car_loans"))
+    if "retirement" in q:
+        q["retirement"].setdefault("facts", {})["no_early_distribution_tax"] = "early_withdrawals" not in q
     if "depreciation" in q:
         q["depreciation"].pop("depreciates_vehicle")
     business = q.get("business")
@@ -777,7 +801,7 @@ def from_return(q):
                     rows[path][-1][MONTHS] = _typed(months[n])
         elif path == "earned_income_credit.months_lived_with_you":
             continue
-        elif path in ("confirm.tips_overtime_or_car_loan_deduction", "business.address", "business.facts.no_home_office", "business.facts.no_depreciation_or_form_4562",
+        elif path in ("confirm.tips_overtime_or_car_loan_deduction", "business.address", "retirement.facts.no_early_distribution_tax", "business.facts.no_home_office", "business.facts.no_depreciation_or_form_4562",
                       "business.facts.no_health_insurance_or_retirement_plan_deduction"):
             continue
         elif renamed.get(path, path) in known:

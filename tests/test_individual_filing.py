@@ -2087,6 +2087,86 @@ def test_a_married_owner_of_55_has_the_extra_1000_on_line_7():
     assert sheet[1, "w2"] == "000-00-0002" and sheet[1, "cb2"] == "X" and (1, "14a") not in sheet
 
 
+EARLY_FACTS = {name: True for name in (
+    "no_simple_ira_in_its_first_two_years", "no_roth_or_modified_endowment_distribution", "no_disaster_distribution_or_repayment")}
+
+
+def _early(amount="10000", excepted="0", exception="none"):
+    return {"amount": amount, "excepted": excepted, "exception": exception}
+
+
+def early_withdrawer(q=None, code=True, pension="0", **people):
+    """Single, 60,000 of wages and 10,000 taken from an IRA at 40, with code 1 on Form 1099-R.
+
+    70,000 - 15,750 = 54,250: 5,578.50 + 22% x (54,275 - 48,475) = 6,854.50 -> 6,855. 10% of 10,000 is 1,000.
+    """
+    q = q or single()
+    q["retirement"] = {"ira": {"gross": "10000", "taxable": "10000"}, "pension": {"gross": pension, "taxable": pension},
+                       "facts": {**RETIREMENT_FACTS, "no_early_distribution_tax": False}}
+    q["early_withdrawals"] = {"taxpayer": _early(), **people, "code_1_on_every_1099r": code, "facts": dict(EARLY_FACTS)}
+    return q
+
+
+def early_home_buyer():
+    return early_withdrawer(taxpayer=_early(excepted="8000", exception="09"))
+
+
+def early_couple():
+    return early_withdrawer(joint(), False, "6000", taxpayer=_early(excepted="2500", exception="08"), spouse=_early("6000"))
+
+
+def test_the_early_withdrawal_tax_goes_straight_on_schedule_2():
+    q = early_withdrawer()
+    lines, sheets = f.compute(q), f.figure(q)
+    assert [Decimal(lines[n]) for n in ("4b", "15", "16", "23", "24")] == [10000, 54250, 6855, 1000, 7855]
+    assert _amounts(sheets["1040s2"], (1, "8"), (2, "21")) == [1000, 1000] and sheets["1040s2"][1, "cb12"] == "X"
+    assert "5329" not in sheets
+
+
+def test_an_exception_to_the_early_withdrawal_tax_prints_form_5329():
+    sheets = f.figure(early_home_buyer())
+    sheet = sheets["5329"][0]
+    assert _amounts(sheet, *((1, n) for n in "1234")) == [10000, 8000, 2000, 200] and sheet[1, "w9"] == "09"
+    assert sheet[1, "w1"] == "Sam Sample" and (1, "w3") not in sheet
+    assert Decimal(sheets["1040s2"][1, "8"]) == 200 and (1, "cb12") not in sheets["1040s2"]
+    nothing_due = f.figure(early_withdrawer(taxpayer=_early(excepted="10000", exception="03")))
+    assert Decimal(nothing_due["5329"][0][1, "4"]) == 0 and "1040s2" not in nothing_due
+
+
+def test_each_spouse_gets_a_form_5329():
+    sheets = f.figure(early_couple())
+    mine, theirs = sheets["5329"]
+    assert (mine[1, "w2"], theirs[1, "w2"]) == ("000-00-0001", "000-00-0002") and theirs[1, "w1"] == "Pat Sample"
+    assert [Decimal(s[1, "4"]) for s in (mine, theirs)] == [750, 600] and (1, "w9") not in theirs
+    assert Decimal(sheets["1040s2"][1, "8"]) == 1350
+
+
+@pytest.mark.parametrize("make,why", [
+    (lambda: {k: v for k, v in early_withdrawer().items() if k != "early_withdrawals"}, "no_early_distribution_tax"),
+    (lambda: {k: v for k, v in early_withdrawer().items() if k != "retirement"}, "retirement"),
+    (lambda: early_withdrawer(taxpayer=_early("10001")), "more than the taxable"),
+    (lambda: early_withdrawer(taxpayer=_early("0")), "nothing"),
+    (lambda: early_withdrawer(taxpayer=_early(excepted="10001", exception="03")), "excepted can't be more"),
+    (lambda: early_withdrawer(taxpayer=_early(excepted="100")), "exception"),
+    (lambda: early_withdrawer(taxpayer=_early(exception="03")), "exception"),
+    (lambda: early_withdrawer(taxpayer=_early(excepted="100", exception="19")), "exception"),
+    (lambda: early_withdrawer(taxpayer=_early(excepted="100", exception="01")), "pension"),  # not for an IRA
+    (lambda: early_withdrawer(taxpayer=_early("16000", "11000", "08"), pension="6000"), "IRA"),  # only for an IRA
+    (lambda: early_withdrawer(spouse=_early()), "exactly"),
+    (lambda: early_withdrawer(code="yes"), "true or false"),
+])
+def test_an_early_withdrawal_it_cannot_take_is_refused(make, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(make())
+
+
+def test_the_first_home_exception_stops_at_10000():
+    q = early_withdrawer(taxpayer=_early("12000", "12000", "09"))
+    q["retirement"]["ira"] = {"gross": "12000", "taxable": "12000"}
+    with pytest.raises(DiagnosticError, match="10,000"):
+        f.figure(q)
+
+
 def part_year_saver(own="2", family="4", december="none", q=None, older=False, **change):
     """Two months of self-only and four of family coverage: (2 x 4,300 + 4 x 8,550) / 12 = 3,566.67."""
     q = health_saver(q, **{"age_55_by_end_of_2025": older, "contributions": "3000", "employer": "500", **change})
