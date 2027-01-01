@@ -7,6 +7,7 @@ that every question shown is answered; `individual_filing` checks the answers. A
 """
 from .diagnostics import refuse
 from .individual_business import SAME_ADDRESS
+from .individual_equipment import YEARS
 
 YES_NO = (("yes", "Yes"), ("no", "No"))
 JOINT = (("filing_status", "mfj"),)
@@ -86,6 +87,7 @@ def _age(who, name, when=()):
 def screens():
     b, g, e, r, a = "business.", "capital_gains.", "earned_income_credit.", "retirement.", "itemized."
     car = (("business.has_vehicle", "yes"),)
+    d, periods = "depreciation.", [(n, f"{n} years") for n in YEARS]
     h, home = b + "home_office.", (("business.has_home_office", "yes"),)
     return [
         _screen("Filers and address", [
@@ -185,7 +187,6 @@ def screens():
             _fact(h + "facts.no_sale_of_business_assets", "No business property was sold in 2025", when=home),
             _fact(b + "facts.materially_participated", "The owner took an active part (material participation)"),
             _fact(b + "facts.no_inventory_or_cost_of_goods", "No inventory or cost of goods sold"),
-            _fact(b + "facts.no_depreciation_or_form_4562", "No depreciation and no Form 4562"),
             _fact(b + "facts.not_a_statutory_employee", "Not a statutory employee"),
             _fact(b + "facts.income_is_qualified_business_income", "All the profit is qualified business income"),
             _fact(b + "facts.no_qbi_loss_carried_forward", "No qualified business loss carried over from 2024"),
@@ -195,6 +196,33 @@ def screens():
                       "One business. A loss can't be printed here."),
             tables=[_table(b + "other_expenses", "Other expense", "Add another expense", 9,
                            [_f("name", "Expense"), _money("amount", "Amount", optional=False)], optional=True)]),
+        _screen("Equipment and depreciation (Form 4562)", [
+            _money(d + "section_179_carryover", "Section 179 deduction carried over from 2024", "Enter 0 for none.", optional=False),
+            _fact(d + "facts.every_depreciated_item_is_listed", "Every item still being depreciated is listed"),
+            _fact(d + "facts.no_vehicle_or_listed_property", "No vehicles or other listed property"),
+            _fact(d + "facts.no_building_improvement_or_amortization", "No buildings, building improvements or amortization"),
+            _fact(d + "facts.nothing_sold_or_retired_in_2025", "Nothing was sold, traded or retired in 2025"),
+            _fact(d + "facts.general_system_without_elections_out",
+                  "General depreciation system, with no election out of the special allowance"),
+            _fact(d + "facts.bought_from_unrelated_sellers_for_this_business",
+                  "Bought from unrelated sellers, and used only for this business")],
+            gate=_ask("gate.depreciation", "Does the business depreciate or expense any equipment?"),
+            when=(("gate.business", "yes"),),
+            tables=[
+                _table(d + "equipment_2025", "Item first used in 2025", "Add an item first used in 2025", 50, [
+                    _f("description", "Description"),
+                    _f("acquired", "Date bought", "date", help="The contract date, if there was a binding contract."),
+                    _f("placed_in_service", "Date first used", "date"),
+                    _f("recovery_years", "Recovery period", "choice", choices=periods),
+                    _money("cost", "Cost", optional=False),
+                    _money("section_179", "Section 179 deduction chosen", "Enter 0 for none.", optional=False)], optional=True),
+                _table(d + "older_equipment", "Older item", "Add an item first used before 2025", 50, [
+                    _f("description", "Description"), _f("placed_in_service", "Date first used", "date"),
+                    _f("recovery_years", "Recovery period", "choice", choices=periods),
+                    _money("basis", "Basis for depreciation", "Cost less any section 179 deduction and special allowance.",
+                           optional=False),
+                    _f("convention", "Convention", "choice", choices=(("HY", "Half-year"), ("MQ", "Mid-quarter")),
+                       help="The one used in the first year.")], optional=True)]),
         _screen("Stock, fund and digital asset sales", [
             _money(g + "capital_gain_distributions", "Capital gain distributions (1099-DIV box 2a)", "Enter 0 for none.", optional=False),
             _money(g + "carryover.short_term", "Short-term loss carried over from 2024", "Enter 0 for none.", optional=False),
@@ -250,7 +278,8 @@ def screens():
 # The part of the return each yes or no question stands for, when it isn't a stored answer itself.
 GATES = {"gate.schedule_b": ("interest_payers", "dividend_payers", "foreign_trust"), "gate.retirement": ("retirement",),
          "gate.business": ("business",), "gate.sales": ("capital_gains",), "gate.eic": ("earned_income_credit",),
-         "gate.deposit": ("direct_deposit",)}
+         "gate.deposit": ("direct_deposit",),
+         "gate.depreciation": ("depreciation",)}
 
 
 def _no(message, fix="Answer it, then make the draft again."):
@@ -341,6 +370,7 @@ def _join(q, answers):
     if business:
         if business.pop("same_address"):
             business["address"] = SAME_ADDRESS
+        business["facts"]["no_depreciation_or_form_4562"] = "depreciation" not in q
         business["facts"]["no_home_office"] = not business.pop("has_home_office")
         if business.pop("has_vehicle") != ("9" in business.setdefault("expenses", {})):
             raise _no("Line 9 and the question about car and truck expenses don't agree.",
@@ -392,7 +422,7 @@ def from_return(q):
                     rows[path][-1][MONTHS] = _typed(months[n])
         elif path == "earned_income_credit.months_lived_with_you":
             continue
-        elif path in ("business.address", "business.facts.no_home_office"):
+        elif path in ("business.address", "business.facts.no_home_office", "business.facts.no_depreciation_or_form_4562"):
             continue
         elif renamed.get(path, path) in known:
             fields[renamed.get(path, path)] = _typed(value)

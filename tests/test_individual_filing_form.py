@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 import test_individual_filing as cases
-from taxora import individual_business, individual_eic, individual_filing, individual_filing_form as form
+from taxora import individual_business, individual_eic, individual_equipment, individual_filing, individual_filing_form as form
 from taxora import individual_sales, individual_schedules
 from taxora.diagnostics import DiagnosticError
 
@@ -26,7 +26,12 @@ def _vehicle():
     return q
 
 
-@pytest.mark.parametrize("make", [*(getattr(cases, name) for name in SAMPLES), _vehicle], ids=[*SAMPLES, "vehicle"])
+def _equipped():
+    return cases.equipped(cases.item("9000", "4000"), older=[cases.OLDER], carryover="50")
+
+
+@pytest.mark.parametrize("make", [*(getattr(cases, name) for name in SAMPLES), _vehicle, _equipped],
+                         ids=[*SAMPLES, "vehicle", "equipped"])
 def test_a_return_survives_loading_and_typing(make):
     q = make()
     again = form.to_return(form.from_return(q))
@@ -37,7 +42,8 @@ def test_a_return_survives_loading_and_typing(make):
 def test_every_question_the_return_needs_is_on_the_form():
     paths = {f["path"] for s in form.screens() for f in s["fields"]} | {s["gate"]["path"] for s in form.screens() if s["gate"]}
     wanted = {f"confirm.{name}" for name in individual_filing.CONFIRM_NOT}
-    wanted |= {f"business.facts.{n}" for n in individual_business.FACTS if n != "no_home_office"}
+    wanted |= {f"business.facts.{n}" for n in individual_business.FACTS if n not in ("no_home_office", "no_depreciation_or_form_4562")}
+    wanted |= {f"depreciation.facts.{n}" for n in individual_equipment.FACTS}
     wanted |= {"business.has_home_office"} | {f"business.home_office.facts.{n}" for n in individual_business.HOME_FACTS}
     wanted |= {f"business.expenses.{n}" for n in individual_business.LINES}
     wanted |= {f"capital_gains.facts.{n}" for n in individual_sales.FACTS}

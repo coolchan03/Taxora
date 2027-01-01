@@ -798,6 +798,128 @@ def test_the_home_office_and_its_fact_must_agree():
         f.figure(q)
 
 
+EQUIPMENT_FACTS = {"every_depreciated_item_is_listed": True, "no_vehicle_or_listed_property": True,
+                   "no_building_improvement_or_amortization": True, "nothing_sold_or_retired_in_2025": True,
+                   "general_system_without_elections_out": True, "bought_from_unrelated_sellers_for_this_business": True}
+
+
+def item(cost="8000", section_179="0", **change):
+    return {"description": "Camera and lenses", "acquired": "2025-03-01", "placed_in_service": "2025-03-05",
+            "recovery_years": "5", "cost": cost, "section_179": section_179, **change}
+
+
+OLDER = {"description": "Desk", "placed_in_service": "2023-06-01", "recovery_years": "7", "basis": "1000", "convention": "HY"}
+
+
+def equipped(*new, older=(), carryover="0", **change):
+    q = designer()
+    q["business"]["facts"]["no_depreciation_or_form_4562"] = False
+    q["depreciation"] = {"equipment_2025": list(new), "older_equipment": list(older), "section_179_carryover": carryover,
+                         "facts": dict(EQUIPMENT_FACTS), **change}
+    return q
+
+
+def test_new_equipment_gets_the_full_special_allowance():
+    forms = f.figure(equipped(item()))
+    assert _amounts(forms["1040sc"], (1, "13"), (1, "28"), (1, "31")) == [8000, 20000, 42000]
+    sheet = forms["4562"]
+    assert (sheet[1, "w1"], sheet[1, "w2"], sheet[1, "w3"]) == ("Sam Sample", "Graphic design", "000-00-0001")
+    assert _amounts(sheet, (1, "14"), (2, "22")) == [8000, 8000]
+
+
+def test_equipment_under_contract_before_january_20_gets_forty_percent():
+    """10,000: 4,000 allowance, then 20% of 6,000."""
+    forms = f.figure(equipped(item("10000", acquired="2025-01-10")))
+    assert _amounts(forms["4562"], (1, "14"), (1, "w17"), (1, "w21"), (2, "22")) == [4000, 6000, 1200, 5200]
+    assert (forms["4562"][1, "w19"], forms["4562"][1, "w20"]) == ("HY", "200 DB")
+    assert Decimal(forms["1040sc"][1, "13"]) == 5200
+
+
+def test_a_section_179_election_prints_part_one():
+    """Line 11 is the 50,000 of profit before it plus 3,000 of wages."""
+    q = equipped(item("30000", "30000"), carryover="1000")
+    q["income"] = {"wages": "3000", "medicare_wages": "3000"}
+    sheet = f.figure(q)["4562"]
+    assert sheet[1, "w4"] == "Camera and lenses"
+    assert _amounts(sheet, (1, "2"), (1, "8"), (1, "10"), (1, "11"), (1, "12"), (1, "13"), (2, "22")) == \
+        [30000, 30000, 1000, 53000, 31000, 0, 31000]
+
+
+def test_a_section_179_deduction_that_uses_up_the_profit_is_refused():
+    with pytest.raises(DiagnosticError, match="loss or no profit"):
+        f.figure(equipped(item("60000", "60000")))
+
+
+def test_older_equipment_alone_needs_no_form_4562():
+    """Third year of 7-year property: 17.49% of 1,000."""
+    forms = f.figure(equipped(older=[OLDER]))
+    assert "4562" not in forms and Decimal(forms["1040sc"][1, "13"]) == Decimal("174.90")
+    both = f.figure(equipped(item(), older=[OLDER]))
+    assert _amounts(both["4562"], (1, "17"), (2, "22")) == [Decimal("174.90"), Decimal("8174.90")]
+
+
+def _with_car(q):
+    q["business"]["expenses"]["9"] = "700"
+    q["business"]["vehicle"] = {"placed_in_service": "2023-04-09", "business_miles": 1000, "commuting_miles": 0,
+                                "other_miles": 5000, "available_off_duty": True, "another_vehicle": False,
+                                "evidence_is_written": True}
+    return q
+
+
+def test_car_expenses_with_form_4562_are_refused():
+    assert "4562" not in f.figure(_with_car(equipped(older=[OLDER])))
+    with pytest.raises(DiagnosticError, match="Part V"):
+        f.figure(_with_car(equipped(item())))
+
+
+def test_a_first_year_business_with_yearly_depreciation_is_refused():
+    q = equipped(item(acquired="2025-01-10"))
+    q["business"]["started_in_2025"] = True
+    with pytest.raises(DiagnosticError, match="short tax year"):
+        f.figure(q)
+    q = equipped(item())
+    q["business"]["started_in_2025"] = True
+    assert "4562" in f.figure(q)
+
+
+@pytest.mark.parametrize("q,why", [
+    (lambda: equipped(), "at least one"),
+    (lambda: equipped(item(placed_in_service="2024-03-05")), "2025"),
+    (lambda: equipped(item(acquired="2025-04-01")), "acquired"),
+    (lambda: equipped(item(recovery_years="6")), "recovery_years"),
+    (lambda: equipped(item(section_179="9000")), "section_179"),
+    (lambda: equipped(item(cost="0")), "cost"),
+    (lambda: equipped(item(description="x" * 80)), "description"),
+    (lambda: equipped(item(extra="1")), "exactly"),
+    (lambda: equipped(*[item("900", "900")] * 3), "two items"),
+    (lambda: equipped(older=[{**OLDER, "placed_in_service": "2025-06-01"}]), "before 2025"),
+    (lambda: equipped(older=[{**OLDER, "convention": "MM"}]), "convention"),
+    (lambda: equipped(item(), facts={**EQUIPMENT_FACTS, "no_vehicle_or_listed_property": False}), "no_vehicle"),
+])
+def test_equipment_it_cannot_figure_is_refused(q, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(q())
+
+
+def test_depreciation_and_its_fact_must_agree():
+    q = equipped(item())
+    q["business"]["facts"]["no_depreciation_or_form_4562"] = True
+    with pytest.raises(DiagnosticError, match="no_depreciation_or_form_4562"):
+        f.figure(q)
+    q = single()
+    q["depreciation"] = equipped(item())["depreciation"]
+    with pytest.raises(DiagnosticError, match="business"):
+        f.figure(q)
+
+
+@needs_templates
+def test_form_4562_mails_after_schedule_c():
+    q = equipped(item())
+    text = pages(f.build_pdf(q, TEMPLATES, approval=approve(q)))
+    c = next(i for i, t in enumerate(text) if "Profit or Loss From Business" in t)
+    assert any("Depreciation and Amortization" in t for t in text[c:])
+
+
 @needs_templates
 def test_a_sole_proprietor_return_can_be_mailed_in_order():
     q = designer()

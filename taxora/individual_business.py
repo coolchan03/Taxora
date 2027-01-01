@@ -8,13 +8,16 @@ A home office uses the simplified method only: the Simplified Method Worksheet i
 Schedule C (https://www.irs.gov/pub/irs-prior/i1040sc--2025.pdf) and Publication 587 (2025), both read as stored
 web copies on 2027-01-01. The files themselves are not downloaded or hash-pinned (KNOWN_ISSUES.md).
 
-Refused rather than guessed: a loss, inventory, actual home office expenses (Form 8829), depreciation or other Form 4562 items, a
+Line 13 and Form 4562 come from `individual_equipment`.
+
+Refused rather than guessed: a loss, inventory, actual home office expenses (Form 8829), a
 statutory employee, and the health insurance and retirement plan deductions.
 """
 import re
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
+from . import individual_equipment as equipment
 from .corporate_filing import mail_problems
 from .individual_schedules import _no, _whole_amount, header
 from .schedule_c import EXPENSE_LINES, PRINTED_OTHER_EXPENSE_ROWS, schedule_c
@@ -122,6 +125,7 @@ def _check_text(q, given):
 def figure(q, income):
     """{"c", "se", "profit", "half"} for the business, or None without one."""
     if "business" not in q:
+        equipment.check(q)  # refuses equipment without a business
         return None
     given = q["business"]
     if type(given) is not dict or REQUIRED - set(given) or set(given) - REQUIRED - OPTIONAL:
@@ -131,9 +135,11 @@ def figure(q, income):
     if given["owner"] not in ("taxpayer", "spouse") or given["owner"] not in q:
         raise _no("business owner must be taxpayer, or spouse on a joint return.")
     facts = given["facts"]
-    expected = {fact: fact != "no_home_office" or "home_office" not in given for fact in FACTS}
-    if type(facts) is dict and "home_office" in given and facts.get("no_home_office") is not False:
-        raise _no("business no_home_office must be false when home_office is given.")
+    given_instead = {"no_home_office": "home_office" in given, "no_depreciation_or_form_4562": "depreciation" in q}
+    for fact, entered in given_instead.items():
+        if entered and type(facts) is dict and facts.get(fact) is not False:
+            raise _no(f"business {fact} must be false when that entry is given.")
+    expected = {fact: not given_instead.get(fact) for fact in FACTS}
     wrong = [fact for fact in FACTS if type(facts) is not dict or facts.get(fact) is not expected[fact]]
     if wrong or set(facts) != set(FACTS):
         raise _no("A filing copy needs these business facts true: " + ", ".join(wrong or FACTS) + ".",
@@ -149,7 +155,7 @@ def figure(q, income):
     if type(expenses) is not dict or set(expenses) - set(LINES):
         unknown = ", ".join(sorted(set(expenses) - set(LINES))) if type(expenses) is dict else ""
         raise _no(f"business expenses can't take line {unknown}.",
-                  "Use the Schedule C line numbers " + ", ".join(LINES) + ". Depreciation needs Form 4562.")
+                  "Use the Schedule C line numbers " + ", ".join(LINES) + ". Depreciation goes in the depreciation entry.")
     if type(others) is not list or any(type(row) is not dict or set(row) != {"name", "amount"}
                                        or not isinstance(row["name"], str) or not row["name"].strip() for row in others):
         raise _no("business other_expenses is a list of rows with name and amount.")
@@ -164,7 +170,14 @@ def figure(q, income):
                    expenses={line: f"{value:.2f}" for line, value in amounts.items()}, line27a="0",
                    other_expenses=[(row["name"], f"{_whole_amount(row['amount'], 'other expense'):.2f}") for row in others],
                    vehicle=_vehicle(given["vehicle"]) if "vehicle" in given else None)
-    c, office = schedule_c(**entries, home_office="0"), Decimal(0)
+    c, office, gear = schedule_c(**entries, home_office="0"), Decimal(0), equipment.check(q)
+    if gear:
+        before = Decimal(c["line29"])
+        if "home_office" in given:
+            before -= _home_office(given["home_office"], c)
+        gear = equipment.figure(q, gear, before, income["wages"])
+        entries["expenses"]["13"] = f"{gear['total']:.2f}"
+        c = schedule_c(**entries, home_office="0")
     if "home_office" in given:
         office = _home_office(given["home_office"], c)
         c = schedule_c(**entries, home_office=f"{office:.2f}", simplified_method=True)
@@ -182,7 +195,7 @@ def figure(q, income):
                      line_8c="0", optional_method=False)
     if income["medicare_wages"] + Decimal(se["lines"]["6"]) > MEDICARE_LIMIT:
         raise _no("Wages and business earnings over $200,000 call for Form 8959, which is not printed.")
-    return {"c": c, "se": se, "office": office, "profit": profit, "half": Decimal(se["lines"]["13"])}
+    return {"c": c, "se": se, "office": office, "equipment": gear, "profit": profit, "half": Decimal(se["lines"]["13"])}
 
 
 def engine_inputs(trade):
@@ -216,6 +229,8 @@ def _schedule_c_values(q, trade):
     if given["made_1099_payments"]:
         out[1, "cb9" if given["will_file_1099s"] else "cb10"] = "X"
     amounts = {"1": given["gross_receipts"], "2": given["returns"], **given["expenses"]}
+    if trade["equipment"]:
+        amounts["13"] = trade["equipment"]["total"]
     out.update({(1, line): f"{Decimal(str(v)):.2f}" for line, v in amounts.items() if Decimal(str(v))})
     out.update({(1, line): c["line" + line] for line in ("3", "5", "7", "28", "29", "31")})
     if "home_office" in given:
@@ -242,6 +257,9 @@ def print_values(q, trade, qbi):
     top = dict(zip(((1, "w1"), (1, "w2")), header(q)))
     profit, half, tax = (f"{v:.2f}" for v in (trade["profit"], trade["half"], Decimal(se["12"])))
     out = {"1040sc": _schedule_c_values(q, trade), "1040s1": {**top, (1, "3"): profit, (1, "10"): profit}}
+    if trade["equipment"] and trade["equipment"]["form"]:
+        out["4562"] = equipment.print_values(trade["equipment"], {"name": top[1, "w1"], "ein": _ssn(owner)},
+                                             given["profession"].strip())
     if not trade["se"]["stop"]:  # under $400 of net earnings there is no tax and no Schedule SE
         out["1040s1"].update({(2, "15"): half, (2, "26"): half})
         out["1040s2"] = {**top, (1, "4"): tax, (2, "21"): tax}

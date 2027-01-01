@@ -3,7 +3,7 @@
 Built: single, married filing jointly or head of household; W-2 wages, IRA and
 pension income, social security, interest and dividends with Schedule B, up to
 four dependents with Schedule 8812, the earned income credit with Schedule EIC,
-one sole proprietorship (Schedules C, SE, 1 and 2 and Form 8995),
+one sole proprietorship (Schedules C, SE, 1 and 2 and Forms 4562 and 8995),
 stock and fund sales (Schedule D and Form 8949),
 standard deduction with the age and blindness amounts, Schedule 1-A for seniors,
 or Schedule A, Tax Table and qualified dividend worksheet, withholding and
@@ -51,7 +51,7 @@ INCOME = ("wages", "medicare_wages", "interest", "dividends", "qualified_dividen
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "age_blind",
-            "retirement", "itemized", "earned_income_credit", "direct_deposit", "business", "capital_gains"}
+            "retirement", "itemized", "earned_income_credit", "direct_deposit", "business", "capital_gains", "depreciation"}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
                 "spouse": (("w17", "first"), ("w18", "last"), ("w19", "ssn"))}
@@ -170,11 +170,14 @@ def _figured(q):
     credits = {"filer_tins": ["valid_ssn"] * (2 if "spouse" in q else 1), "dependents": dependents} if dependents else None
     if credits and trade:
         credits["business_profit"] = trade["c"]["line31"]
+    amt = {"schedule1a_line37": seniors["37"]} if seniors else {}
+    if trade and trade["equipment"] and trade["equipment"]["yearly"]:
+        amt["other_adjustments"] = {"2l": f"{trade['equipment']['yearly']:.2f}"}  # the most it could be
     result = form1040_from_data(filing_status=q["filing_status"], itemized=bool(itemized), child_credits=credits,
                                 eic=eic.inputs(q, income, trade, gains), **business.engine_inputs(trade),
                                 capital={"schedule_d": gains["input"]} if gains else None,
                                 schedule_a_line7=f"{itemized['7']:.2f}" if itemized else None,
-                                amt={"schedule1a_line37": seniors["37"]} if seniors else None,
+                                amt=amt or None,
                                 lines={line: f"{Decimal(v):.2f}" for line, v in entered.items()})
     lines = dict(result["form1040"])
     earned = result["trace"].get("eic")
@@ -182,7 +185,7 @@ def _figured(q):
         eic.check_claim(q, earned)
     self_employment_tax = Decimal(trade["se"]["lines"]["12"]) if trade else 0
     if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")) != self_employment_tax:
-        raise _no("This return owes additional taxes that need Schedule 2 lines this printer does not produce.")
+        raise _no("This return owes, or may owe, additional taxes that need Schedule 2 lines this printer does not produce.")
     money = lambda v: f"{Decimal(v):.2f}"
     lines.update({"1a": money(income["wages"]), "2a": "0.00",
                   **{line: money(retired[line]) for line in ("4a", "5a", "6a") if line in retired},

@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-01: equipment depreciation on a mailed 2025 Form 1040
+
+- **The `depreciation` entry** figures Schedule C line 13 and prints Form 4562 Parts I to IV for a sole proprietor's equipment: section 179, the special allowance, and yearly depreciation of new and older items (`taxora/individual_equipment.py`, using `corporate_4562`). It is also on the typed form.
+- **Refused:** vehicles, buildings and improvements, amortization, sales, elections out, and yearly depreciation in the year the business started.
+- **Checks:** samples match hand figures; the printed form and the phone-size screen were looked at. 129 related test files gave 1,827 passed, 44 skipped, 12 failed and 18 errors in a cloud container, none new. The full suite was not rerun.
+
 ## 2027-01-01: home office by the simplified method on a mailed 2025 Form 1040
 
 - **Schedule C line 30** takes $5 a square foot, up to 300, averaged over the months used and limited to income from the home less line 28 (`taxora/individual_business.py`). It is also on the typed form. Form 8829 is still refused.
