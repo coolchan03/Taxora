@@ -18,7 +18,7 @@ from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 from .diagnostics import refuse
 from .filing_approval import _plain, signed
-from . import form1120s_filing
+from . import business_attachments, form1120s_filing
 from .form1120s_filing import section_199a  # noqa: F401 (also reached from here)
 
 PRINT_ONLY = ("mailing", "statements", "filing")
@@ -192,7 +192,8 @@ def statement_problems(lines):
 
 # What the Form 1120 printer fills. Any other nonzero entry is refused for a filing copy.
 _1120_PARTS = {"header", "page1", "schedule_l", "schedule_m1", "schedule_m2", "schedule_k", "whole_dollars",
-               "mailing", "statements"}
+               "mailing", "statements", "sources", "form4562_amortization"}
+_1120_SOURCES = {"form_1125a", "form_1125e", "form_4562", "form_4797"}
 _1120_PAGE1 = {"gross_receipts", "returns_allowances", "cost_of_goods_sold", "interest", "gross_rents",
                "gross_royalties", "other_income", "officer_compensation", "salaries", "repairs", "bad_debts",
                "rents", "taxes_licenses", "interest_expense", "advertising", "pension_plans", "employee_benefits",
@@ -209,6 +210,8 @@ def _nonzero(value):
 
 def _problems_1120(q, result):
     out = [f"{key} is not printed yet" for key in sorted(set(q) - _1120_PARTS) if _nonzero(q[key])]
+    out += [f"sources {key} is not printed yet" for key in sorted(set(q.get("sources") or {}) - _1120_SOURCES)
+            if _nonzero(q["sources"][key])]
     out += [f"page1 {key} is not printed yet" for key, value in q["page1"].items()
             if key not in _1120_PAGE1 and _nonzero(value)]
     for part, lines in _ITEMIZED.items():
@@ -312,6 +315,8 @@ def finish(form, pdf, manifest, q, *, approval=None, result=None):
     for key, rows in sorted(statements(form, q).items()):
         items.append((_title(name, key),
                       _statement_lines([(row.get("description", ""), row.get("amount", "")) for row in rows])))
+    items += [(title, _statement_lines(rows)) for title, rows in
+              business_attachments.statement_rows(q.get("sources"))]
     if form == "1120s" and result is not None:
         items += form1120s_filing.statement_items(q, result)
     if items:

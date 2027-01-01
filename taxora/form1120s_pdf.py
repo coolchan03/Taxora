@@ -39,7 +39,7 @@ and are ordered by IRS attachment sequence through ``build_return_set``.
 from decimal import Decimal
 from pathlib import Path
 
-from taxora import form1125a_pdf, form1125e_pdf
+from taxora import business_attachments, form1125a_pdf, form1125e_pdf
 from taxora.field_map_generated import mapped_lines
 from taxora.form1120s_return import build
 from taxora.individual_payroll import WorkpaperError, guided
@@ -449,6 +449,11 @@ def form_values(result, q, year=2025):
         if year == 2024:
             raise _missing_2024_template("1125e")
         values["1125e"] = form1125e_pdf.form_values(sources["form_1125e"], header=_header(q))
+    if year == 2025:
+        f4562 = business_attachments.form4562(raw_sources.get("form_4562"), result.get("form4562_amortization"),
+                                              _header(q), "Form 1120-S trade or business")
+        if f4562:
+            values["4562"] = f4562
     return values
 
 

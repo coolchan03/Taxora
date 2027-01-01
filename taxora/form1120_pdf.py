@@ -25,7 +25,7 @@ by IRS attachment sequence.
 from decimal import Decimal
 from pathlib import Path
 
-from taxora import form1125a_pdf, form1125e_pdf, form4562_pdf
+from taxora import business_attachments, form1125a_pdf, form1125e_pdf, form4562_pdf
 from taxora.form1120_return import build
 from taxora.individual_payroll import WorkpaperError, guided
 from taxora.money import amount
@@ -374,7 +374,9 @@ def required_from_inputs(q, result, year=2025):
         required.add("1125e")
     if result.get("schedule_m3") is not None:
         required.add("1120sm3")
-    if _form4562_values(result, year):
+    if "form_4797" in sources:
+        required.add("4797")
+    if "form_4562" in sources or _form4562_values(result, year):
         required.add("4562")
     return required
 
@@ -406,9 +408,14 @@ def form_values(result, q, year=2025):
             sources["form_1125a"], raw_sources.get("form_1125a"), header=_header(q))
     if "form_1125e" in sources:
         values["1125e"] = form1125e_pdf.form_values(sources["form_1125e"], header=_header(q))
-    f4562 = _form4562_values(result, year)
-    if f4562:
-        values["4562"] = f4562
+    if year == 2025:
+        f4562 = business_attachments.form4562(raw_sources.get("form_4562"), result.get("form4562_amortization"),
+                                              _header(q), "Form 1120 trade or business")
+        if f4562:
+            values["4562"] = f4562
+        f4797 = business_attachments.form4797(raw_sources.get("form_4797"), _header(q))
+        if f4797:
+            values["4797"] = f4797
     return values
 
 

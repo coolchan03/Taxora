@@ -346,8 +346,8 @@ show that line.
 | `form1120_gbc.py` | 69 | `GeneralBusinessCreditError` | Form 3800 | n/a | n/a | class | Each carryforward needs only origin_year and amount. |
 | `form1120_gbc.py` | 72 | `GeneralBusinessCreditError` | Form 3800 | n/a | n/a | class | Carryforwards to 2025 come from 2005 through 2024; an older credit is past its 20 years (any section 196 deduction is a reviewed entry). |
 | `form1120_gbc.py` | 76 | `GeneralBusinessCreditError` | Form 3800 | n/a | n/a | class | Enter one carryforward amount for each origin year. |
-| `form1120_pdf.py` | 432 | `PrintSetError` | Print set | n/a | n/a | class | A 2025 filing copy holds only what was approved: leave out attachments. |
-| `form1120_pdf.py` | 442 | `PrintSetError` | Print set | n/a | n/a | class | Attachment {} is already part of the 1120 set. |
+| `form1120_pdf.py` | 439 | `PrintSetError` | Print set | n/a | n/a | class | A 2025 filing copy holds only what was approved: leave out attachments. |
+| `form1120_pdf.py` | 449 | `PrintSetError` | Print set | n/a | n/a | class | Attachment {} is already part of the 1120 set. |
 | `form1120_return.py` | 104 | `ReturnError` | Form 1120 | n/a | n/a | class | schedule_l needs beginning and ending balances. |
 | `form1120_return.py` | 134 | `ReturnError` | Form 1120 | n/a | n/a | class | form_2220 needs exactly: {} (and may give adjusted_seasonal, annualized). |
 | `form1120_return.py` | 149 | `ReturnError` | Form 1120 | n/a | n/a | class | form_2220 payments must be a list. |
@@ -390,8 +390,8 @@ show that line.
 | `form1120_year_sources.py` | 122 | `SourceRegistryError` | Source registry | n/a | n/a | class | no registered 2024 source for {} |
 | `form1120_year_sources.py` | 129 | `SourceRegistryError` | Source registry | n/a | n/a | class | local reference {} does not match the pinned 2024 SHA-256 for {} |
 | `form1120_year_sources.py` | 147 | `SourceRegistryError` | Source registry | n/a | n/a | class | 2024 reference {} does not match its pinned SHA-256 ({}) |
-| `form1120s_pdf.py` | 496 | `PrintSetError` | Print set | n/a | n/a | class | A 2025 filing copy holds only what was approved: leave out attachments. |
-| `form1120s_pdf.py` | 508 | `PrintSetError` | Print set | n/a | n/a | class | Attachment {} is already part of the 1120-S set. |
+| `form1120s_pdf.py` | 501 | `PrintSetError` | Print set | n/a | n/a | class | A 2025 filing copy holds only what was approved: leave out attachments. |
+| `form1120s_pdf.py` | 513 | `PrintSetError` | Print set | n/a | n/a | class | Attachment {} is already part of the 1120-S set. |
 | `form1120s_print.py` | 328 | `PrintError` | Form 1120-S | n/a | n/a | class | A matching reviewed S-corporation allocation result is required. |
 | `form1120s_print.py` | 330 | `PrintError` | Form 1120-S | n/a | n/a | class | Only tax year 2025 S-corporation K-1 captions are supported. |
 | `form1120s_print.py` | 332 | `PrintError` | Form 1120-S | n/a | n/a | class | Only a review-only S-corporation allocation can be rendered by this draft bridge. |

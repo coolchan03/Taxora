@@ -39,7 +39,7 @@ shows all of them.
 | `section_199a` | Box 17 code V and a statement for each shareholder. List every trade or business |
 
 Statements are needed for Schedule L lines that say "attach statement" (`p4:L18.d`) and for Schedule M-1 lines 2, 5 and 6
-(`p5:M1.5`). Their rows must add up to the line. A return that needs a form this set doesn't print is refused, and the
+(`p5:M1.5`). Their rows must add up to the line. Equipment entered under `sources.form_4562` prints on Form 4562. A return that needs a form this set doesn't print is refused, and the
 message names the line. The signature, preparer and direct deposit boxes stay blank.
 
 ## `--form state`

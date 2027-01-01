@@ -193,6 +193,7 @@ class Form4562AttachmentTests(unittest.TestCase):
         result = build(q)
         values = form_values(result, q)
         self.assertEqual(values["4562"], {
+            (1, "w1"): "Synthetic Tiny Co.", (1, "w2"): "Form 1120 trade or business", (1, "w3"): "00-0000098",
             (3, "w1"): "Startup costs", (3, "w2"): "2025-07-01", (3, "w3"): "18000.00",
             (3, "w4"): "195", (3, "w5"): "180 months", (3, "w6"): "600.00", (3, "44"): "600.00"})
         self.assertIn("4562", required_from_inputs(q, result))
@@ -207,6 +208,7 @@ class Form4562AttachmentTests(unittest.TestCase):
             "37": "No", "38": "Yes", "39": "No", "40": "No", "41": "No"}}}
         result = build(q)
         self.assertEqual(form_values(result, q)["4562"], {
+            (1, "w1"): "Synthetic Tiny Co.", (1, "w2"): "Form 1120 trade or business", (1, "w3"): "00-0000098",
             (3, "cb2"): "X", (3, "cb3"): "X", (3, "cb6"): "X", (3, "cb8"): "X", (3, "cb10"): "X"})
         self.assertIn("4562", required_from_inputs(q, result))
 

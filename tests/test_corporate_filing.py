@@ -161,6 +161,24 @@ def test_an_s_corporation_without_its_filing_entries_is_refused():
         cf.approve("1120s", q, reviewer="R", date="2026-12-30", digest=cf.digest("1120s", q))
 
 
+EQUIPMENT = {"reviewed": True, "assets": [
+    {"id": "truck", "placed": "2025-06-01", "years": 5, "basis": "1000", "treatment": "ineligible"}]}
+
+
+@needs_templates
+def test_a_1120_with_depreciation_prints_form_4562():
+    q = c_case()
+    q["page1"].pop("depreciation", None)
+    q["page1"]["other_deductions"] = "31300"  # 200 of depreciation leaves income as it was
+    q["statements"]["p1:26"][0]["amount"] = "31300"
+    q["sources"] = {"form_4562": EQUIPMENT}
+    _, pdf, manifest = build_1120_pdf(q, TEMPLATES)
+    assert "4562" in [form["form"] for form in manifest["forms"]]
+    values = cf._printed("1120", q, cf._build("1120", q))
+    assert float(values["4562"][(2, "22")]) == 200 and values["4562"][(1, "w1")] == q["header"]["name"]
+    assert not any("sources" in why or "4562" in why for why in cf._problems_1120(q, cf._build("1120", q)))
+
+
 def _set(path, value):
     def change(q):
         *parents, last = path.split(".")

@@ -208,6 +208,44 @@ def test_results_that_call_for_other_forms_are_refused(change, why):
     assert any(why in problem for problem in cf._problems_1120s(q, result))
 
 
+def depreciation_case(pressed=1):
+    """mail_case with a 5-year truck depreciated and `pressed` presses expensed under section 179."""
+    q = mail_case()
+    asset = lambda name, basis: {"id": name, "placed": "2025-06-01", "years": 5, "basis": basis,
+                                 "treatment": "ineligible"}
+    presses = [f"press{n}" for n in range(pressed)]
+    q["page1"].pop("depreciation")
+    q["sources"]["form_4562"] = {
+        "reviewed": True, "assets": [asset("truck", "10000"), *(asset(name, "1000") for name in presses)],
+        "section179": {"eligible": dict.fromkeys(presses, "1000"), "active_income": "90000", "carryover": "0",
+                       "confirmed": True}}
+    expensed = str(1000 * pressed)
+    w = workpaper({"1": "81760", "11": expensed, "16a": "486", "16c": "486", "16d": "35987"},
+                  [period("2025-01-01", "2025-12-31", {"SH1": 50, "SH5": 50}, "stock-ledger")],
+                  ["SH1", "SH5"], [payment("1", "SH1", "17993"), payment("2", "SH5", "17994")], "81760")
+    q["allocation"] = {"workpaper": w, "digest": workpaper_digest(w)}
+    q["schedule_m1"]["net_income_per_books"] = str(81760 - 1000 * pressed)
+    return q
+
+
+def test_depreciation_and_section_179_fill_form_4562():
+    form = printed(depreciation_case())["4562"]
+    assert form[(1, "w1")] == "Great Atomic Pyrotechnics & Design, Inc." and form[(1, "w3")] == "00-0000006"
+    assert (form[(1, "w4")], Decimal(form[(1, "w6")]), Decimal(form[(1, "12")])) == ("press0", 1000, 1000)
+    assert Decimal(form[(1, "w17")]) == 10000 and Decimal(form[(1, "w21")]) == 2000  # 5-year row
+    assert Decimal(form[(2, "22")]) == 3000
+
+
+@needs_templates
+def test_a_return_with_form_4562_can_be_mailed():
+    q = depreciation_case(pressed=3)
+    _, pdf, manifest = build_1120s_pdf(q, TEMPLATES, approval=approve(q))
+    assert "4562" in [form["form"] for form in manifest["forms"]]
+    text = pages(pdf)
+    assert all("NOT FOR FILING" not in page for page in text)
+    assert any("Form 4562, line 6" in page and "press2" in page for page in text)
+
+
 def test_the_example_file_is_this_return():
     from pathlib import Path
 

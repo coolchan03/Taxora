@@ -266,12 +266,11 @@ def problems(q, result, lines):
             out.append(f"page 1 line {line} needs {what}")
     if Decimal(str(q["page1"].get("elective_payment_3800") or 0)):
         out.append("page 1 line 24d needs Form 3800")
-    if result.get("form4562_amortization"):
-        out.append("the Form 4562 entries are not printed in this set")
     if result.get("form4797_part3") or "form4797_inputs" in q["page1"]:
         out.append("the Form 4797 entries are not printed in this set")
     out += [f"Schedule K line {line} needs a form or statement that is not printed here"
-            for line, value in result["schedule_k"].items() if line not in K_LINES and value]
+            for line, value in result["schedule_k"].items() if value and line not in K_LINES
+            and not (line == "11" and "form_4562" in (result.get("sources") or {}))]
     answers = result.get("schedule_b") or {}
     out += [f"Schedule B question {n} is Yes, which needs {what}" for n, what in B_ATTACHMENTS.items()
             if answers.get(n) is True]
