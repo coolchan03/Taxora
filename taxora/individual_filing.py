@@ -128,13 +128,13 @@ def _checked(q):
     dependents = schedules.check_dependents(q)
     # Below these limits the filer may be owed an earned income credit.
     trade = business.figure(q, income)
-    profit, half = (trade["profit"], trade["half"]) if trade else (Decimal(0), Decimal(0))
+    profit, adjustments = (trade["profit"], trade["adjustments"]) if trade else (Decimal(0), Decimal(0))
     gains = sales.figure(q)
     gain = gains["line7"] if gains else Decimal(0)
-    retired = schedules.retirement_lines(q, income, profit + gain, half)
+    retired = schedules.retirement_lines(q, income, profit + gain, adjustments)
     total = (profit + gain + income["wages"] + income["interest"] + income["dividends"]
              + retired["4b"] + retired["5b"] + retired["6b"])
-    agi = total - half
+    agi = total - adjustments
     if agi < 0:
         raise _no("The business loss is more than the other income, which may leave a net operating loss.",
                   "Prepare the net operating loss by hand.")

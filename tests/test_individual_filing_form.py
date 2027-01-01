@@ -13,7 +13,7 @@ from taxora.diagnostics import DiagnosticError
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = ("single", "joint", "family", "household", "saver", "older_couple", "older_single", "retired_couple",
-           "itemizer", "parent_eic", "couple_eic", "worker_eic", "banked", "designer", "home_designer", "home_owner", "renter", "losing", "driver", "investor")
+           "itemizer", "parent_eic", "couple_eic", "worker_eic", "banked", "designer", "home_designer", "home_owner", "renter", "losing", "driver", "insured", "investor")
 
 
 def _vehicle():
@@ -43,7 +43,10 @@ def test_a_return_survives_loading_and_typing(make):
 def test_every_question_the_return_needs_is_on_the_form():
     paths = {f["path"] for s in form.screens() for f in s["fields"]} | {s["gate"]["path"] for s in form.screens() if s["gate"]}
     wanted = {f"confirm.{name}" for name in individual_filing.CONFIRM_NOT}
-    wanted |= {f"business.facts.{n}" for n in individual_business.FACTS if n not in ("no_home_office", "no_depreciation_or_form_4562")}
+    wanted |= {f"business.facts.{n}" for n in individual_business.FACTS if n not in ("no_home_office", "no_depreciation_or_form_4562",
+                                                                                    "no_health_insurance_or_retirement_plan_deduction")}
+    wanted |= {f"business.sep.facts.{n}" for n in individual_business.SEP_FACTS}
+    wanted |= {f"business.health_insurance.facts.{n}" for n in individual_business.HEALTH_FACTS}
     wanted |= {f"depreciation.facts.{n}" for n in individual_equipment.FACTS}
     wanted |= {"business.home_office_method"} | {f"business.home_expenses.facts.{n}" for n in individual_home.FACTS} | {f"business.home_office.facts.{n}" for n in individual_home.SIMPLE_FACTS}
     wanted |= {f"business.expenses.{n}" for n in individual_business.LINES}

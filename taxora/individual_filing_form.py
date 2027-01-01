@@ -13,6 +13,7 @@ from .individual_equipment import YEARS
 YES_NO = (("yes", "Yes"), ("no", "No"))
 JOINT = (("filing_status", "mfj"),)
 HOH = (("filing_status", "hoh"),)
+SEP, HEALTH = "business.has_sep", "business.has_health_insurance"
 DRIVES = "depreciation.depreciates_vehicle"
 HOME_METHOD = "business.home_office_method"
 SAME = "business.same_address"          # typed answers that are stored another way
@@ -108,6 +109,7 @@ def _age(who, name, when=()):
 def screens():
     b, g, e, r, a = "business.", "capital_gains.", "earned_income_credit.", "retirement.", "itemized."
     car = (("business.has_vehicle", "yes"),)
+    sep, health = ((SEP, "yes"),), ((HEALTH, "yes"),)
     v, driven = "depreciation.vehicle.", ((DRIVES, "yes"),)
     d, periods = "depreciation.", [(n, f"{n} years") for n in YEARS]
     h, x = b + "home_office.", b + "home_expenses."
@@ -219,13 +221,25 @@ def screens():
                   "Any mortgage was only to buy, build or improve the home", when=actual),
             _ask(b + "loss_all_at_risk", "If there is a loss, is all the money put into the business at risk?",
                  "Leave blank if there is no loss.", optional=True),
+            _ask(SEP, "Deduct the owner's own SEP contribution?"),
+            _f(b + "sep.contribution", "SEP contribution for 2025", "money", when=sep),
+            _fact(b + "sep.facts.plan_allows_twenty_five_percent", "The SEP plan allows contributions of 25% of pay", when=sep),
+            _fact(b + "sep.facts.no_employees_in_the_plan_and_no_other_plan", "No employees in the SEP, and no other plan for the business", when=sep),
+            _fact(b + "sep.facts.paid_by_the_due_date", "The SEP contribution was paid by the due date of the return, with extensions", when=sep),
+            _ask(HEALTH, "Deduct self-employed health insurance?"),
+            _f(b + "health_insurance.premiums", "Health insurance premiums paid in 2025", "money", when=health),
+            _fact(b + "health_insurance.facts.plan_set_up_under_this_business",
+                  "The health plan is in the owner's or the business's name", when=health),
+            _fact(b + "health_insurance.facts.no_month_eligible_for_a_subsidized_employer_plan",
+                  "No health premiums for a month when an employer's subsidized plan was available", when=health),
+            _fact(b + "health_insurance.facts.no_marketplace_coverage", "The health plan is not Marketplace coverage", when=health),
+            _fact(b + "health_insurance.facts.no_long_term_care_premiums", "No long-term care premiums", when=health),
+            _fact(b + "health_insurance.facts.not_also_on_schedule_a", "The health premiums are not also entered as medical costs", when=health),
             _fact(b + "facts.materially_participated", "The owner took an active part (material participation)"),
             _fact(b + "facts.no_inventory_or_cost_of_goods", "No inventory or cost of goods sold"),
             _fact(b + "facts.not_a_statutory_employee", "Not a statutory employee"),
             _fact(b + "facts.income_is_qualified_business_income", "All the profit is qualified business income"),
-            _fact(b + "facts.no_qbi_loss_carried_forward", "No qualified business loss carried over from 2024"),
-            _fact(b + "facts.no_health_insurance_or_retirement_plan_deduction",
-                  "No self-employed health insurance or retirement plan deduction")],
+            _fact(b + "facts.no_qbi_loss_carried_forward", "No qualified business loss carried over from 2024")],
             gate=_ask("gate.business", "Is there a business?", "One sole proprietorship."),
             tables=[_table(b + "other_expenses", "Other expense", "Add another expense", 9,
                            [_f("name", "Expense"), _money("amount", "Amount", optional=False)], optional=True)]),
@@ -412,6 +426,8 @@ def _join(q, answers):
     if business:
         if business.pop("same_address"):
             business["address"] = SAME_ADDRESS
+        plans = [business.pop(path.split(".")[1]) for path in (SEP, HEALTH)]
+        business["facts"]["no_health_insurance_or_retirement_plan_deduction"] = not any(plans)
         business["facts"]["no_depreciation_or_form_4562"] = "depreciation" not in q
         business["facts"]["no_home_office"] = business.pop("home_office_method") == "none"
         if "home_expenses" in business:
@@ -467,7 +483,8 @@ def from_return(q):
                     rows[path][-1][MONTHS] = _typed(months[n])
         elif path == "earned_income_credit.months_lived_with_you":
             continue
-        elif path in ("business.address", "business.facts.no_home_office", "business.facts.no_depreciation_or_form_4562"):
+        elif path in ("business.address", "business.facts.no_home_office", "business.facts.no_depreciation_or_form_4562",
+                      "business.facts.no_health_insurance_or_retirement_plan_deduction"):
             continue
         elif renamed.get(path, path) in known:
             fields[renamed.get(path, path)] = _typed(value)
@@ -480,6 +497,8 @@ def from_return(q):
         fields[DRIVES] = "yes" if "vehicle" in q["depreciation"] else "no"
     if "business" in q:
         fields[SAME] = "yes" if q["business"].get("address") == SAME_ADDRESS else "no"
+        fields[SEP] = "yes" if "sep" in q["business"] else "no"
+        fields[HEALTH] = "yes" if "health_insurance" in q["business"] else "no"
         fields[HOME_METHOD] = "simplified" if "home_office" in q["business"] else "actual" if "home_expenses" in q["business"] else "none"
         fields["business.has_vehicle"] = "yes" if "vehicle" in q["business"] else "no"
     return {"fields": fields, "tables": rows}

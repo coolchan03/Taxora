@@ -9,15 +9,21 @@ Line 30 and Form 8829 come from `individual_home`; line 13 and Form 4562 come fr
 A loss is taken in full only when all of the investment is at risk (line 32a), the owner materially participated and
 the rest of the return's income is at least as large. It lowers earned income and carries to 2026 on Form 8995.
 
-Refused rather than guessed: a loss that needs Form 6198, Form 461 or a net operating loss computation, inventory, a statutory employee, and the health insurance and retirement plan deductions.
+The owner's SEP contribution is Schedule 1 line 16: at most 20% of profit less half of self-employment tax, or $70,000
+(Publication 560, 2025, read as a stored web copy on 2027-01-01). Health insurance is line 17: the worksheet in the Form
+1040 instructions, which `schedule1_1040.se_health_insurance` cites. Both lower qualified business income, not earned income.
+
+Refused rather than guessed: a loss that needs Form 6198, Form 461 or a net operating loss computation, inventory, a statutory employee, retirement plans other than a SEP,
+and the health insurance cases that need Form 7206 or Publication 974.
 """
 import re
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from . import individual_equipment as equipment, individual_home as home
 from .corporate_filing import mail_problems
 from .individual_schedules import _no, _whole_amount, header
+from .schedule1_1040 import se_health_insurance
 from .schedule_c import EXPENSE_LINES, PRINTED_OTHER_EXPENSE_ROWS, schedule_c
 from .schedule_se import schedule_se
 from .text_fit import too_wide
@@ -28,7 +34,12 @@ FACTS = ("materially_participated", "no_inventory_or_cost_of_goods", "no_home_of
 REQUIRED = {"owner", "profession", "code", "name", "ein", "address", "accounting_method", "started_in_2025",
             "made_1099_payments", "gross_receipts", "returns", "expenses", "other_expenses",
             "social_security_wages", "facts"}
-OPTIONAL = {"will_file_1099s", "vehicle", "home_office", "home_expenses", "loss_all_at_risk"}
+OPTIONAL = {"will_file_1099s", "vehicle", "home_office", "home_expenses", "loss_all_at_risk", "sep",
+            "health_insurance"}
+SEP_FACTS = ("plan_allows_twenty_five_percent", "no_employees_in_the_plan_and_no_other_plan", "paid_by_the_due_date")
+HEALTH_FACTS = ("plan_set_up_under_this_business", "no_month_eligible_for_a_subsidized_employer_plan",
+                "no_marketplace_coverage", "no_long_term_care_premiums", "not_also_on_schedule_a")
+SEP_RATE, SEP_LIMIT = Decimal("0.20"), Decimal("70000")
 LOSS_LIMIT = Decimal("200000")  # well under the amount that calls for Form 461, so a larger loss is refused, not figured
 LINES = tuple(line for line in EXPENSE_LINES if line != "13")  # line 13 is depreciation, from Form 4562
 VEHICLE_MILES = ("business_miles", "commuting_miles", "other_miles")
@@ -65,6 +76,40 @@ def _vehicle(given):
     return {"line43": given["placed_in_service"], "miles_business": given["business_miles"],
             "miles_total": sum(given[miles] for miles in VEHICLE_MILES), "evidence": True,
             "other_vehicle": given["another_vehicle"], "available_off_duty": given["available_off_duty"]}
+
+
+def _entry(given, name, amount, facts):
+    """The checked amount of the `sep` or `health_insurance` entry, or zero without one."""
+    if name not in given:
+        return Decimal(0)
+    entry = given[name]
+    if type(entry) is not dict or set(entry) != {amount, "facts"}:
+        raise _no(f"business {name} needs exactly: {amount}, facts.")
+    found = entry["facts"]
+    wrong = [fact for fact in facts if type(found) is not dict or found.get(fact) is not True]
+    if wrong or set(found) != set(facts):
+        raise _no(f"business {name} needs these facts true: " + ", ".join(wrong or facts) + ".",
+                  "Otherwise figure this deduction by hand.")
+    value = _whole_amount(entry[amount], f"business {name} {amount}")
+    if not value:
+        raise _no(f"business {name} {amount} must be more than zero.", f"Remove the {name} entry.")
+    return value
+
+
+def _adjustments(given, profit, half):
+    """(Schedule 1 line 16, line 17) as Decimals."""
+    sep = _entry(given, "sep", "contribution", SEP_FACTS)
+    premiums = _entry(given, "health_insurance", "premiums", HEALTH_FACTS)
+    if not (sep or premiums):
+        return sep, premiums
+    if profit <= 0:
+        raise _no("The SEP and health insurance deductions need a net profit from the business.")
+    limit = min(((profit - half) * SEP_RATE).quantize(Decimal("0.01"), ROUND_HALF_UP), SEP_LIMIT)
+    if sep > limit:
+        raise _no(f"The SEP contribution is more than can be deducted for 2025, ${limit:,.2f}.",
+                  "Enter no more than that; the rest may need Form 5330.")
+    health = Decimal(se_health_insurance(f"{premiums:.2f}", f"{profit - half - sep:.2f}")) / 100
+    return sep, health
 
 
 def _check_text(q, given):
@@ -106,7 +151,8 @@ def figure(q, income):
     if given["owner"] not in ("taxpayer", "spouse") or given["owner"] not in q:
         raise _no("business owner must be taxpayer, or spouse on a joint return.")
     facts = given["facts"]
-    given_instead = {"no_home_office": bool(home.ENTRIES & set(given)), "no_depreciation_or_form_4562": "depreciation" in q}
+    given_instead = {"no_home_office": bool(home.ENTRIES & set(given)), "no_depreciation_or_form_4562": "depreciation" in q,
+                     "no_health_insurance_or_retirement_plan_deduction": bool({"sep", "health_insurance"} & set(given))}
     for fact, entered in given_instead.items():
         if entered and type(facts) is dict and facts.get(fact) is not False:
             raise _no(f"business {fact} must be false when that entry is given.")
@@ -173,15 +219,18 @@ def figure(q, income):
                      line_8c="0", optional_method=False)
     if income["medicare_wages"] + Decimal(se["lines"]["6"]) > MEDICARE_LIMIT:
         raise _no("Wages and business earnings over $200,000 call for Form 8959, which is not printed.")
-    return {"c": c, "se": se, "office": office, "equipment": gear, "profit": profit, "half": Decimal(se["lines"]["13"])}
+    half = Decimal(se["lines"]["13"])
+    sep, health = _adjustments(given, profit, half)
+    return {"c": c, "se": se, "sep": sep, "health": health, "adjustments": half + sep + health, "office": office, "equipment": gear, "profit": profit, "half": half}
 
 
 def engine_inputs(trade):
     """The `form1040_from_data` arguments for the business, {} without one."""
     if trade is None:
         return {}
-    return {"schedule_c": trade["c"], "schedule_se": trade["se"],
-            "qbi": {"trades": [{"qbi": f"{trade['profit'] - trade['half']:.2f}"}]}}
+    part2 = {line: f"{trade[name]:.2f}" for line, name in (("16", "sep"), ("17", "health")) if trade[name]}
+    return {"schedule_c": trade["c"], "schedule_se": trade["se"], **({"schedule1": {"part2": part2}} if part2 else {}),
+            "qbi": {"trades": [{"qbi": f"{trade['profit'] - trade['adjustments']:.2f}"}]}}
 
 
 def _ssn(person):
@@ -243,8 +292,13 @@ def print_values(q, trade, qbi):
     if trade["office"] and trade["office"]["form"]:
         out["8829"] = {(1, "w1"): f"{owner['first'].strip()} {owner['last'].strip()}", (1, "w2"): _ssn(owner),
                        **home.form_8829(trade["office"]["form"])}
+    for line, name in (("16", "sep"), ("17", "health")):
+        if trade[name]:
+            out["1040s1"][2, line] = f"{trade[name]:.2f}"
+    if trade["adjustments"]:
+        out["1040s1"][2, "26"] = f"{trade['adjustments']:.2f}"
     if not trade["se"]["stop"]:  # under $400 of net earnings there is no tax and no Schedule SE
-        out["1040s1"].update({(2, "15"): half, (2, "26"): half})
+        out["1040s1"][2, "15"] = half
         out["1040s2"] = {**top, (1, "4"): tax, (2, "21"): tax}
         lines = {**se, "2": profit}
         out["1040sse"] = {(1, "w1"): _ssn(owner), (1, "w2"): f"{owner['first'].strip()} {owner['last'].strip()}",

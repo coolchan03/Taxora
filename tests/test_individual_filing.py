@@ -798,6 +798,82 @@ def test_the_home_office_and_its_fact_must_agree():
         f.figure(q)
 
 
+SEP_FACTS = {"plan_allows_twenty_five_percent": True, "no_employees_in_the_plan_and_no_other_plan": True,
+             "paid_by_the_due_date": True}
+HEALTH_FACTS = {"plan_set_up_under_this_business": True, "no_month_eligible_for_a_subsidized_employer_plan": True,
+                "no_marketplace_coverage": True, "no_long_term_care_premiums": True, "not_also_on_schedule_a": True}
+
+
+def insured(receipts="62000", sep="5000", premiums="6000", **change):
+    """The designer with a 5,000 SEP contribution and 6,000 of health premiums.
+
+    Adjustments: 3,532.39 + 5,000 + 6,000 = 14,532.39, so 35,467.61. QBI is the same 35,467.61: 20% is 7,093.52,
+    and the limit is 20% x (35,467.61 - 15,750) = 3,943.52. 15,774.09 is taxed: 1,192.50 + 12% x 3,850 = 1,654.50 -> 1,655.
+    """
+    q = designer()
+    q["business"] = trade(receipts, **change)
+    q["business"]["facts"]["no_health_insurance_or_retirement_plan_deduction"] = False
+    if sep:
+        q["business"]["sep"] = {"contribution": sep, "facts": dict(SEP_FACTS)}
+    if premiums:
+        q["business"]["health_insurance"] = {"premiums": premiums, "facts": dict(HEALTH_FACTS)}
+    return q
+
+
+def test_sep_and_health_insurance_lower_income_and_the_qbi_deduction():
+    q = insured()
+    lines, forms = f.compute(q), f.figure(q)
+    expected = {"10": "14532.39", "11a": "35467.61", "13a": "3943.52", "15": "15774.09", "16": "1655.00", "23": "7064.78"}
+    assert {n: f"{Decimal(lines[n]):.2f}" for n in expected} == expected
+    assert _amounts(forms["1040s1"], (2, "15"), (2, "16"), (2, "17"), (2, "26")) == \
+        [Decimal(v) for v in ("3532.39", "5000", "6000", "14532.39")]
+    assert Decimal(forms["8995"][1, "2"]) == Decimal("35467.61")
+
+
+def test_health_insurance_stops_at_the_business_income_left():
+    """10,000 of profit: half of the tax is 706.48 and the SEP takes 1,800, which leaves 7,493.52."""
+    q = insured("22000", sep="1800", premiums="9000")
+    q["income"] = {"wages": "40000", "medicare_wages": "40000"}
+    assert Decimal(f.figure(q)["1040s1"][2, "17"]) == Decimal("7493.52")
+
+
+def test_these_deductions_do_not_change_earned_income():
+    q = parent_eic()
+    q.update(income={"wages": "0", "medicare_wages": "0"}, payments={}, business=insured("37000", sep="4000")["business"])
+    lines = f.compute(q)
+    # 23,233.80 is still the earned income; at 13,233.80 of adjusted gross income the credit is the same 4,328.
+    assert Decimal(lines["11a"]) == Decimal("13233.80") and Decimal(lines["27a"]) == 4328
+
+
+def test_these_deductions_lower_taxable_social_security():
+    """20,000 + 10,000 - 1,412.96 - 2,000 - 25,000 = 1,587.04; half of it is taxable."""
+    q = older_single()
+    q.update(income={"wages": "0", "medicare_wages": "0"}, payments={}, business=insured("32000", sep="2000", premiums="")["business"],
+             retirement={"social_security": "20000", "facts": dict(retired_couple()["retirement"]["facts"])})
+    assert Decimal(f.compute(q)["6b"]) == Decimal("793.52")
+
+
+@pytest.mark.parametrize("make,why", [
+    (lambda: insured(sep="9293.53"), "9,293.52"),
+    (lambda: insured(sep="0"), "contribution"),
+    (lambda: insured(premiums="0"), "premiums"),
+    (lambda: _changed(insured(), "business.sep.facts.paid_by_the_due_date", False), "paid_by_the_due_date"),
+    (lambda: _changed(insured(), "business.health_insurance.facts.no_marketplace_coverage", False), "no_marketplace_coverage"),
+    (lambda: _changed(insured(), "business.facts.no_health_insurance_or_retirement_plan_deduction", True), "must be false"),
+    (lambda: _changed(losing(), "business.health_insurance", insured()["business"]["health_insurance"]), "must be false"),
+    (lambda: _changed(_changed(losing(), "business.health_insurance", insured()["business"]["health_insurance"]),
+                      "business.facts.no_health_insurance_or_retirement_plan_deduction", False), "net profit"),
+])
+def test_deductions_for_the_self_employed_it_cannot_take_are_refused(make, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(make())
+
+
+def _changed(q, path, value):
+    _set(path, value)(q)
+    return q
+
+
 def losing(wages="60000", receipts="4000", **change):
     """Wages of 60,000 and a business with 4,000 of receipts and 12,000 of expenses: a loss of 8,000.
 

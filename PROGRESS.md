@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-01: SEP and health insurance deductions on a mailed 2025 Form 1040
+
+- **A sole proprietor's own SEP contribution and health insurance premiums** go on Schedule 1 lines 16 and 17 and lower the qualified business income deduction, but not earned income (`taxora/individual_business.py`). Both are on the typed form.
+- **Refused:** other retirement plans, a SEP contribution over the limit, Marketplace coverage, long-term care premiums, and either deduction without a profit.
+- **Checks:** samples match hand figures; the printed Schedule 1 and the phone-size screen were looked at. 90 related test files gave 1,310 passed, 32 skipped, 4 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
 ## 2027-01-01: vehicle depreciation on a mailed 2025 Form 1040
 
 - **A car or truck first used in 2025** is depreciated in Form 4562 Part V, with the passenger automobile limit, straight line at 50% business use or less, and the mid-quarter test shared with the equipment (`taxora/individual_equipment.py`, using `form4562_listed_property`). With the standard mileage rate, the vehicle questions move from Schedule C Part IV to Part V when Form 4562 is attached.
