@@ -86,6 +86,24 @@ _EXPENSES = (("8", "Advertising"), ("9", "Car and truck expenses"), ("10", "Comm
              ("20b", "Rent: other business property"), ("21", "Repairs and maintenance"), ("22", "Supplies"),
              ("23", "Taxes and licenses"), ("24a", "Travel"), ("24b", "Deductible meals"), ("25", "Utilities"),
              ("26", "Wages"))
+_RENTAL_COSTS = (("5", "Advertising"), ("6", "Travel, with no car expenses"), ("7", "Cleaning and maintenance"), ("8", "Commissions"),
+                 ("9", "Insurance"), ("10", "Legal and other professional fees"), ("11", "Management fees"),
+                 ("12", "Mortgage interest paid to banks"), ("13", "Other interest"), ("14", "Repairs"), ("15", "Supplies"),
+                 ("16", "Taxes"), ("17", "Utilities"), ("18", "Depreciation"), ("19", "Other expenses"))
+_RENTAL_FACTS = (
+    ("actively_managed_every_property", "A filer owned at least 10% of every property and made its decisions, such as approving tenants"),
+    ("rentals_are_the_only_passive_activities_with_nothing_carried_over",
+     "No other passive investments, and no passive losses or credits carried over from earlier years"),
+    ("all_amounts_at_risk", "The filers could lose everything put into the rentals"),
+    ("no_personal_use", "No filer or relative used a property in 2025"),
+    ("no_hotel_style_services_or_average_stays_of_seven_days_or_less", "No hotel-style services, and the average stay was over 7 days"),
+    ("no_car_expenses", "No car or truck expenses"),
+    ("nothing_first_depreciated_in_2025_and_no_section_179_or_amortization",
+     "No depreciation that started in 2025, section 179 deduction or new amortization"),
+    ("not_a_trade_or_business_for_the_qualified_business_deduction",
+     "The rentals are not a trade or business for the qualified business income deduction"),
+    ("not_rented_to_the_filers_own_business", "No property was rented to a filer's own business"),
+    ("no_rental_property_sold_in_2025", "No rental property was sold in 2025"))
 _CONFIRM = (("claimed_as_dependent", "Can someone claim a filer as a dependent?"),
             ("foreign_accounts", "Was there a foreign account or foreign trust?"),
             ("other_income", "Is there any other income this form doesn't ask about?"),
@@ -286,6 +304,19 @@ def screens():
                            optional=False),
                     _f("convention", "Convention", "choice", choices=(("HY", "Half-year"), ("MQ", "Mid-quarter")),
                        help="The one used in the first year.")], optional=True)]),
+        _screen("Rental property (Schedule E)", [
+            _ask("rentals.made_1099_payments", "Did the rentals make payments that need a Form 1099?"),
+            _ask("rentals.will_file_1099s", "Were those Forms 1099 filed, or will they be?", when=(("rentals.made_1099_payments", "yes"),)),
+            _f("rentals.other_expense", "What the other expenses are", optional=True, help="Needed with an amount for other expenses."),
+            *(_fact("rentals.facts." + name, label) for name, label in _RENTAL_FACTS)],
+            gate=_ask("gate.rentals", "Is there rent from a house, apartment building or commercial property?"),
+            tables=[_table("rentals.properties", "Property", "Add a property", 3, [
+                _f("address", "Street, city, state and ZIP code"),
+                _f("type", "Kind of property", "choice",
+                   choices=(("1", "Single family home"), ("2", "Multi-family building"), ("4", "Commercial"))),
+                _f("fair_rental_days", "Days rented in 2025", "whole"), _money("rents", "Rent received", optional=False),
+                *(_money(line, f"Line {line}: {label}", "From the depreciation schedule." if line == "18" else "")
+                  for line, label in _RENTAL_COSTS)])]),
         _screen("Student loan, teacher and savings deductions", [
             _money(j + "student_loan_interest", "Student loan interest paid", "Form 1098-E box 1. Taxora applies the limits."),
             _money(j + "educator_taxpayer", "Taxpayer's classroom costs as a teacher", "Up to $300 is deducted."),
@@ -357,7 +388,8 @@ GATES = {"gate.schedule_b": ("interest_payers", "dividend_payers", "foreign_trus
          "gate.business": ("business",), "gate.sales": ("capital_gains",), "gate.eic": ("earned_income_credit",),
          "gate.deposit": ("direct_deposit",),
          "gate.depreciation": ("depreciation",),
-         "gate.adjustments": ("adjustments",), "gate.ira": ("ira_deduction",)}
+         "gate.adjustments": ("adjustments",), "gate.ira": ("ira_deduction",),
+         "gate.rentals": ("rentals",)}
 
 
 def _no(message, fix="Answer it, then make the draft again."):

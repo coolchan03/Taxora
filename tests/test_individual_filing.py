@@ -1447,3 +1447,129 @@ def test_sales_it_cannot_finish_are_refused(change, why):
     change(q)
     with pytest.raises((DiagnosticError, ValueError), match=why):
         approve(q)
+
+
+RENTAL_FACTS = {name: True for name in (
+    "actively_managed_every_property", "rentals_are_the_only_passive_activities_with_nothing_carried_over",
+    "all_amounts_at_risk", "no_personal_use", "no_hotel_style_services_or_average_stays_of_seven_days_or_less",
+    "no_car_expenses", "nothing_first_depreciated_in_2025_and_no_section_179_or_amortization",
+    "not_a_trade_or_business_for_the_qualified_business_deduction", "not_rented_to_the_filers_own_business",
+    "no_rental_property_sold_in_2025")}
+
+
+def house(**change):
+    return {"address": "12 Elm St, Austin, TX 78701", "type": "1", "fair_rental_days": 365, "rents": "18000", "9": "1200",
+            "12": "4000", "14": "800", "16": "3000", "18": "5000", **change}
+
+
+def landlord(wages="60000", *properties, **change):
+    """Single, 60,000 of wages and a house: 18,000 - 14,000 = 4,000.
+
+    64,000 - 15,750 = 48,250: 1,192.50 + 12% x (48,275 - 11,925) = 5,554.50 -> 5,555.
+    """
+    q = single()
+    q["income"] = {"wages": wages, "medicare_wages": wages}
+    q["rentals"] = {"properties": list(properties) or [house()], "made_1099_payments": False, "facts": dict(RENTAL_FACTS)}
+    q.update(change)
+    return q
+
+
+def test_rental_income_matches_the_hand_figures_and_prints_on_schedule_e():
+    q = landlord()
+    lines, sheets = f.compute(q), f.figure(q)
+    expected = {"8": "4000.00", "9": "64000.00", "11a": "64000.00", "15": "48250.00", "16": "5555.00"}
+    assert {n: f"{Decimal(lines[n]):.2f}" for n in expected} == expected
+    assert _amounts(sheets["1040s1"], (1, "5"), (1, "10")) == [4000, 4000]
+    page = sheets["1040se"]
+    assert _amounts(page, *((1, n) for n in ("3", "9", "12", "18", "20", "21", "23a", "23c", "23d", "23e", "24", "26"))) \
+        == [18000, 1200, 4000, 5000, 14000, 4000, 18000, 4000, 5000, 14000, 4000, 4000]
+    assert (1, "22") not in page and (1, "25") not in page
+    assert page[1, "w3"] == "12 Elm St, Austin, TX 78701" and page[1, "w7"] == "365" and page[1, "cb2"] == "X"
+    assert "8995" not in sheets
+
+
+def test_a_rental_loss_lowers_other_income_and_nets_with_a_profit():
+    """House A makes 4,000, B loses 9,000 and C loses 100.50: a net loss of 5,100.50."""
+    q = landlord("60000", house(), house(type="2", rents="5000"), house(type="4", rents="13899.50"))
+    sheets = f.figure(q)
+    page = sheets["1040se"]
+    assert Decimal(f.compute(q)["11a"]) == Decimal("54899.50")
+    assert _amounts(page, (1, "24"), (1, "25"), (1, "w55"), (1, "w56"), (1, "23a")) \
+        == [4000, Decimal("9100.50"), 9000, Decimal("100.50"), Decimal("36899.50")]
+    assert _amounts(page, (1, "26"), (1, "w53")) == [Decimal("-5100.50"), -9000]
+    assert Decimal(sheets["1040s1"][1, "5"]) == Decimal("-5100.50")
+
+
+def test_rental_income_joins_a_business_on_one_schedule_1():
+    q = designer()
+    q["rentals"] = landlord()["rentals"]
+    sheet = f.figure(q)["1040s1"]
+    assert Decimal(sheet[1, "10"]) == Decimal(sheet[1, "3"]) + 4000
+
+
+def test_the_loss_limit_ignores_social_security_and_ira_deductions():
+    """The $100,000 test leaves out taxable social security, and adds back the IRA deduction."""
+    q = landlord("100000", house(rents="10000"))
+    f.figure(q)
+    q = landlord("100001", house(rents="10000"))
+    q["ira_deduction"] = {"taxpayer": ira("7000"), "facts": dict(IRA_FACTS)}
+    with pytest.raises(DiagnosticError, match="100,000"):
+        f.figure(q)
+    f.figure(landlord("150000"))  # a profit has no limit
+
+
+def test_rental_profit_counts_as_investment_income_for_the_earned_income_credit():
+    from taxora import individual_eic
+    q = worker_eic()
+    q["rentals"] = landlord()["rentals"]
+    rent = {"net": Decimal(4000)}
+    income = {"wages": Decimal(1), "interest": Decimal(5), "dividends": Decimal(0)}
+    assert individual_eic.inputs(q, income, rent=rent)["investment_income"] == "4005.00"
+    assert individual_eic.inputs(q, income, rent={"net": Decimal(-9)})["investment_income"] == "5.00"
+
+
+def _rent(**change):
+    q = landlord()
+    q["rentals"].update(change)
+    return q
+
+
+@pytest.mark.parametrize("make,why", [
+    (lambda: landlord("60000", *[house()] * 4), "three"),
+    (lambda: landlord("60000", house(rents="0", **{"12": "20000"})), "25,000"),
+    (lambda: landlord("60000", house(type="3")), "type"),
+    (lambda: landlord("60000", house(fair_rental_days=366)), "fair_rental_days"),
+    (lambda: landlord("60000", house(address="")), "address"),
+    (lambda: landlord("60000", house(address="x" * 200)), "address"),
+    (lambda: landlord("60000", house(**{"4": "5"})), "takes only"),
+    (lambda: landlord("60000", house(**{"19": "5"})), "other_expense"),
+    (lambda: _rent(other_expense="Gardening"), "other_expense"),
+    (lambda: _rent(made_1099_payments=True), "will_file_1099s"),
+    (lambda: _rent(facts={**RENTAL_FACTS, "no_personal_use": False}), "no_personal_use"),
+    (lambda: _rent(properties=[]), "one to three"),
+    (lambda: landlord("60000", house(rents="18000", **{"6": "50"})), None),
+    (lambda: _rent(royalties="5"), "exactly"),
+    (lambda: landlord("1000", house(rents="0")), "net operating loss"),
+])
+def test_rentals_it_cannot_take_are_refused(make, why):
+    if why is None:
+        f.figure(make())  # travel that isn't by car is fine on line 6
+        return
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(make())
+
+
+def test_other_rental_expenses_are_named():
+    q = landlord("60000", house(**{"19": "250"}))
+    q["rentals"].update(other_expense="HOA dues", made_1099_payments=True, will_file_1099s=True)
+    page = f.figure(q)["1040se"]
+    assert page[1, "w48"] == "HOA dues" and Decimal(page[1, "19"]) == 250
+    assert page[1, "cb1"] == page[1, "cb3"] == "X"
+
+
+@needs_templates
+def test_schedule_e_mails_and_prints_no_double_sign():
+    q = landlord("60000", house(), house(rents="5000"))
+    text = pages(f.build_pdf(q, TEMPLATES, approval=approve(q)))
+    found = next(t for t in text if "Supplemental Income and Loss" in t)
+    assert "12 Elm St" in found and "-9000.00" in found

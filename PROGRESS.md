@@ -1,5 +1,12 @@
 # Taxora progress
 
+## 2027-01-01: rental property on a mailed 2025 Form 1040
+
+- **Schedule E Part I** prints one to three rental properties, and the net goes to Schedule 1 line 5 (`taxora/individual_rental.py`). It is on the typed form.
+- **Losses** print only when the 2025 Schedule E instructions allow them in full without Form 8582: $25,000 or less, with modified income of $100,000 or less.
+- **Depreciation** is the preparer's own figure. The percentage table for buildings could not be read from a stored web copy, so nothing was guessed.
+- **Checks:** samples match hand figures, and the printed page and phone-size screen were looked at. 109 related test files gave 1,575 passed, 36 skipped, 20 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
 ## 2027-01-01: personal adjustments on a mailed 2025 Form 1040
 
 - **Student loan interest, educator expenses, early withdrawal penalties and traditional IRA deductions** print on Schedule 1 Part II, with or without a business (`taxora/individual_adjustments.py`, using the `schedule1_1040` worksheets). They are on the typed form.

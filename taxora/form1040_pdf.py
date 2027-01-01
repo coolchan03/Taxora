@@ -87,7 +87,7 @@ def _text(value, form, line):
 
 # Boxes where the 2025 forms (read from the official PDFs) print the parentheses, so a minus sign inside would read as a double negative.
 PARENTHESES = {"8995": {"3", "7", "16", "17"}, "1040sd": {"6", "14", "21"}, "1040s1": {"8a", "8d", "8s"},
-               "6251": {"2b", "2f", "2s"}, "1040sse": {"1b"}, "8582": {"1b", "1c", "2b", "2c"}, "6198": {"4", "21"}}
+               "6251": {"2b", "2f", "2s"}, "1040sse": {"1b"}, "8582": {"1b", "1c", "2b", "2c"}, "6198": {"4", "21"}, "1040se": {"22", "25", "w55", "w56"}}
 
 
 def _convert(form, values, year=YEAR):

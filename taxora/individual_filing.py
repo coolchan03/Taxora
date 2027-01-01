@@ -4,7 +4,7 @@ Built: single, married filing jointly or head of household; W-2 wages, IRA and
 pension income, social security, interest and dividends with Schedule B, up to
 four dependents with Schedule 8812, the earned income credit with Schedule EIC,
 one sole proprietorship (Schedules C, SE, 1 and 2 and Forms 4562, 8829 and 8995),
-stock and fund sales (Schedule D and Form 8949),
+stock and fund sales (Schedule D and Form 8949), up to three rental properties (Schedule E),
 standard deduction with the age and blindness amounts, Schedule 1-A for seniors,
 or Schedule A, Tax Table and qualified dividend worksheet, withholding and
 estimated payments, refund by direct deposit to one account. Every other fact is confirmed absent or the return is refused.
@@ -18,8 +18,8 @@ from io import BytesIO
 
 from pypdf import PdfReader, PdfWriter
 
-from . import individual_adjustments as personal, individual_business as business, individual_eic as eic, individual_sales as sales
-from . import individual_schedules as schedules
+from . import individual_adjustments as personal, individual_business as business, individual_eic as eic, individual_rental as rental
+from . import individual_sales as sales, individual_schedules as schedules
 from .business_attachments import _keys as box_keys
 from .corporate_filing import _stamped_page, mail_problems
 from .diagnostics import refuse
@@ -52,7 +52,7 @@ PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "age_blind",
             "retirement", "itemized", "earned_income_credit", "direct_deposit", "business", "capital_gains", "depreciation",
-            "adjustments", "ira_deduction"}
+            "adjustments", "ira_deduction", "rentals"}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
                 "spouse": (("w17", "first"), ("w18", "last"), ("w19", "ssn"))}
@@ -133,10 +133,15 @@ def _checked(q):
     gains = sales.figure(q)
     gain = gains["line7"] if gains else Decimal(0)
     plain = schedules.retirement_lines(q, income)
-    other = profit + gain + income["wages"] + income["interest"] + income["dividends"] + plain["4b"] + plain["5b"]
+    rent = rental.figure(q)
+    net_rent = rent["net"] if rent else Decimal(0)
+    other = profit + gain + net_rent + income["wages"] + income["interest"] + income["dividends"] + plain["4b"] + plain["5b"]
     extra = personal.figure(q, income, other, trade)
+    if rent:
+        kept = sum((extra.get(line, 0) for line in ("11", "18")), trade["adjustments"] - trade["half"] if trade else Decimal(0))
+        rental.check_loss(rent, other - net_rent - kept)
     adjustments += sum(extra.values())
-    retired = schedules.retirement_lines(q, income, profit + gain, adjustments)
+    retired = schedules.retirement_lines(q, income, profit + gain + net_rent, adjustments)
     total = other + retired["6b"]
     interest = personal.student_loan(q, total, adjustments)
     if interest:
@@ -144,7 +149,7 @@ def _checked(q):
         adjustments += interest
     agi = total - adjustments
     if agi < 0:
-        raise _no("The business loss is more than the other income, which may leave a net operating loss.",
+        raise _no("The business or rental loss is more than the other income, which may leave a net operating loss.",
                   "Prepare the net operating loss by hand.")
     if agi < EIC_LIMIT[status == "mfj"][min(len(dependents), 3)] \
             and "earned_income_credit" not in q and not schedules.credit_impossible(q, income, dependents):
@@ -155,7 +160,7 @@ def _checked(q):
         raise _no("qualified dividends can't be more than dividends.")
     if total > AGI_LIMIT:
         raise _no("Income over $200,000 can call for Forms 8959 and 8960, which are not printed.")
-    return income, payments, dependents, payers, retired, agi, trade, gains, extra
+    return income, payments, dependents, payers, retired, agi, trade, gains, extra, rent
 
 
 def compute(q):
@@ -166,7 +171,7 @@ def compute(q):
 def _figured(q):
     """(Form 1040 lines, Schedule 8812 result or None, Schedule B payers, Schedule 1-A result or None,
     Schedule A lines or None, earned income credit or None, business and sales schedules)."""
-    income, payments, dependents, payers, retired, agi, trade, gains, extra = _checked(q)
+    income, payments, dependents, payers, retired, agi, trade, gains, extra, rent = _checked(q)
     filers = schedules.check_age_blind(q)
     seniors = schedules.figure_1a(q, filers, agi)
     deduction = Decimal(STANDARD_DEDUCTION[q["filing_status"]]) + schedules.extra_standard_deduction(q, filers)
@@ -182,14 +187,17 @@ def _figured(q):
     if credits and trade:
         credits["business_profit"] = trade["c"]["line31"]
     amt = {"schedule1a_line37": seniors["37"]} if seniors else {}
-    if trade and trade["equipment"] and trade["equipment"]["yearly"]:
-        amt["other_adjustments"] = {"2l": f"{trade['equipment']['yearly']:.2f}"}  # the most it could be
+    depreciated = (trade["equipment"]["yearly"] if trade and trade["equipment"] else 0) + (rent["depreciation"] if rent else 0)
+    if depreciated:
+        amt["other_adjustments"] = {"2l": f"{depreciated:.2f}"}  # the most it could be
     engine = business.engine_inputs(trade)
     if extra:
         part2 = {**engine.get("schedule1", {}).get("part2", {}), **{line: f"{v:.2f}" for line, v in extra.items()}}
         engine["schedule1"] = {"part2": part2}
+    if rent:
+        engine.setdefault("schedule1", {})["part1"] = {"5": f"{rent['net']:.2f}"}
     result = form1040_from_data(filing_status=q["filing_status"], itemized=bool(itemized), child_credits=credits,
-                                eic=eic.inputs(q, income, trade, gains), **engine,
+                                eic=eic.inputs(q, income, trade, gains, rent), **engine,
                                 capital={"schedule_d": gains["input"]} if gains else None,
                                 schedule_a_line7=f"{itemized['7']:.2f}" if itemized else None,
                                 amt=amt or None,
@@ -208,11 +216,15 @@ def _figured(q):
                   "25b": money(payments["form1099_withholding"]), "25c": "0.00",
                   "35a": lines["34"], "36": "0.00"})
     attached = business.print_values(q, trade, result["trace"]["qbi"]) if trade else {}
-    if extra:
+    if extra or rent:
         name, ssn = schedules.header(q)
         sheet = attached.setdefault("1040s1", {(1, "w1"): name, (1, "w2"): ssn})
+    if extra:
         sheet.update({(2, line): money(v) for line, v in extra.items()})
         sheet[2, "26"] = money(lines["10"])
+    if rent:
+        sheet.update({(1, "5"): money(rent["net"]), (1, "10"): money(lines["8"])})
+        attached["1040se"] = rental.print_values(q, rent)
     if gains:
         attached.update(sales.print_values(q, gains))
     return lines, result["trace"].get("schedule8812"), payers, seniors, itemized, earned, attached
