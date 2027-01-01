@@ -1752,3 +1752,139 @@ def test_form_8582_mails_after_schedule_e():
 def test_form_8582_line_1c_prints_without_a_second_minus_sign():
     from taxora.form1040_pdf import _convert
     assert _convert("8582", {(1, "w3"): "-5.00"}, 2025) == {(1, "w3"): "5.00"}
+
+
+CARE_FACTS = {name: True for name in (
+    "care_was_so_the_filers_could_work", "care_was_before_age_13_or_for_a_disabled_dependent",
+    "providers_were_not_the_spouse_a_parent_a_dependent_or_the_filers_child_under_19",
+    "no_dependent_care_benefits_from_an_employer", "no_2024_expenses_paid_in_2025", "no_household_employee")}
+STUDENT_FACTS = {name: True for name in (
+    "expenses_reduced_by_scholarships_and_refunds", "not_deducted_or_used_for_another_benefit",
+    "student_not_claimed_by_anyone_else", "no_education_credit_denied_before", "filers_and_students_had_tins_by_the_due_date",
+    "form_1098t_received_or_not_required")}
+
+
+def minded(q=None, expenses="4000", earned=("60000", "40000"), **change):
+    """The family pays 4,000 of day care for Ann, 8: 3,000 x 20% = 600."""
+    q = q or family()
+    q["child_care"] = {"providers": [{"name": "Sunny Day Care", "address": "9 Pine St, Austin, TX 78701", "tin": "12-3456789",
+                                      "amount": "4000"}],
+                       "children": [{"dependent": "1", "expenses": expenses}], "facts": dict(CARE_FACTS), **change}
+    if earned:
+        q["child_care"]["earned_income"] = dict(zip(("taxpayer", "spouse"), earned))
+    return q
+
+
+def pupil(student, credit="aoc", expenses="4000", **change):
+    return {"student": student, "credit": credit, "expenses": expenses, "school": "State College", "school_ein": "74-1234567",
+            "school_address": "1 College Ave, Austin, TX 78701", "form_1098t_2025": True, "form_1098t_2024_box_7": False,
+            "claimed_four_years_before": False, "half_time_in_a_degree_program": True, "finished_four_years_before_2025": False,
+            "drug_felony": False, **change}
+
+
+def student_family(*pupils, q=None):
+    """Benny, 18, has 4,000 of college costs: 2,000 + 25% x 2,000 = 2,500, of which 40% is refundable."""
+    q = q or family()
+    q["education"] = {"students": list(pupils) or [pupil("2")], "refundable_part_not_allowed": False,
+                      "form_8867": "not a paid preparer", "facts": dict(STUDENT_FACTS)}
+    return q
+
+
+def minded_student_family():
+    return student_family(pupil("2"), pupil("spouse", "llc", "1000"), q=minded())
+
+
+def test_child_care_and_education_credits_match_the_hand_figures():
+    """Tax 7,746 less 2,700 for the dependents, 600 and 1,500 is 2,946; 1,000 more is refundable."""
+    q = student_family(q=minded())
+    lines, sheets = f.compute(q), f.figure(q)
+    expected = {"16": "7746.00", "19": "2700.00", "20": "2100.00", "22": "2946.00", "29": "1000.00"}
+    assert {n: f"{Decimal(lines[n]):.2f}" for n in expected} == expected
+    assert _amounts(sheets["1040s3"], (1, "2"), (1, "3"), (1, "8")) == [600, 1500, 2100]
+    care = sheets["2441"]
+    assert _amounts(care, *((1, n) for n in ("w6", "w18", "3", "4", "5", "6", "7", "8", "9a", "9b", "9c", "10", "11"))) \
+        == [4000, 4000, 3000, 60000, 40000, 3000, 100000, 20, 600, 0, 600, 7746, 600]
+    assert care[1, "w15"] == "Ann" and care[1, "w5"] == "12-3456789" and care[1, "cb5"] == "X" and (1, "cb11") not in care
+    form, = sheets["8863"]
+    assert _amounts(form, *((1, n) for n in ("1", "2", "3", "4", "5", "7", "8", "9", "10", "18", "19"))) \
+        == [2500, 180000, 100000, 80000, 20000, 2500, 1000, 1500, 0, 0, 1500]
+    assert (form[1, "w5"], form[1, "w6"]) == ("1", "000")
+    assert _amounts(form, *((2, n) for n in ("27", "28", "29", "30"))) == [4000, 2000, 500, 2500]
+    assert [form[2, k] for k in ("w13", "w14", "w21")] == ["7", "4", "7"]
+    assert all(form[2, k] == "X" for k in ("cb1", "cb6", "cb10", "cb11", "cb14", "cb16")) and (2, "31") not in form
+
+
+def test_each_student_has_a_part_iii():
+    """1,000 of the spouse's course costs give 200 of lifetime learning credit."""
+    sheets = f.figure(minded_student_family())
+    first, second = sheets["8863"]
+    assert _amounts(first, (1, "10"), (1, "11"), (1, "12"), (1, "18"), (1, "19")) == [1000, 1000, 200, 200, 1700]
+    assert second[2, "w5"] == "Pat Sample" and Decimal(second[2, "31"]) == 1000
+    assert not any(page == 1 and key not in ("w1", "w2", "w3", "w4") for page, key in second)
+
+
+def test_the_education_credit_phases_out():
+    """(90,000 - 85,000) / 10,000 = .500: 1,250, of which 500 is refundable."""
+    q = student_family(pupil("taxpayer"), q=single())
+    q["income"] = {"wages": "85000", "medicare_wages": "85000"}
+    form, = f.figure(q)["8863"]
+    assert _amounts(form, (1, "7"), (1, "8"), (1, "9")) == [1250, 500, 750] and (form[1, "w5"], form[1, "w6"]) == ("0", "500")
+    q["education"]["refundable_part_not_allowed"] = True
+    form, = f.figure(q)["8863"]
+    assert (1, "8") not in form and form[1, "cb1"] == "X" and Decimal(form[1, "9"]) == 1250
+
+
+def test_a_single_parents_earned_income_includes_the_business():
+    q = minded(designer(), earned=None)
+    q.update(filing_status="hoh", dependents=[child("Ann", "2017-05-01")],
+             claims={**CLAIMS, "unmarried_on_dec_31": True, "paid_over_half_of_home_costs": True})
+    q["confirm"]["has_dependents"] = True
+    q["income"] = {"wages": "20000", "medicare_wages": "20000"}  # 20,000 + 50,000 - 3,532.39
+    sheet = f.figure(q)["2441"]
+    assert sheet[1, "4"] == sheet[1, "5"] == "66467.61"
+
+
+def test_a_disabled_dependent_over_12_has_the_box_checked():
+    q = minded()
+    q["dependents"][0].update(birth_date="2012-06-01")
+    assert (1, "cb11") not in f.figure(q)["2441"]  # turned 13 in 2025
+    q["dependents"][0].update(birth_date="2012-01-01")
+    with pytest.raises(DiagnosticError, match="under 13"):
+        f.figure(q)
+    q["dependents"][0].update(disabled=True)
+    assert f.figure(q)["2441"][1, "cb11"] == "X"
+
+
+@pytest.mark.parametrize("make,why", [
+    (lambda: minded(earned=None), "earned_income"),
+    (lambda: minded(earned=("60000", "1")), "add up"),
+    (lambda: minded(earned=("100000", "0")), "No credit"),
+    (lambda: minded(expenses="4001"), "providers"),
+    (lambda: minded(children=[{"dependent": "2", "expenses": "5"}]), "under 13"),
+    (lambda: minded(children=[{"dependent": "3", "expenses": "5"}]), "dependent"),
+    (lambda: minded(children=[{"dependent": "1", "expenses": "5"}] * 2), "twice"),
+    (lambda: minded(providers=[]), "one to three"),
+    (lambda: minded(providers=[{"name": "A", "address": "B", "tin": "1", "amount": "4000"}]), "tin"),
+    (lambda: minded(facts={**CARE_FACTS, "no_household_employee": False}), "no_household_employee"),
+    (lambda: minded(single(), earned=None), "dependent"),
+    (lambda: student_family(pupil("2", finished_four_years_before_2025=True)), "American opportunity"),
+    (lambda: student_family(pupil("2", school_ein="")), "school_ein"),
+    (lambda: student_family(pupil("2", "llc", school_ein="")), "school_ein"),  # a 2025 Form 1098-T came
+    (lambda: student_family(pupil("3")), "student"),
+    (lambda: student_family(pupil("2"), pupil("2")), "twice"),
+    (lambda: student_family(pupil("2", credit="x")), "credit"),
+    (lambda: student_family(pupil("taxpayer"), q={**single(), "income": {"wages": "95000", "medicare_wages": "95000"}}), "No education credit"),
+    (lambda: {**student_family(), "education": {"students": []}}, "exactly"),
+])
+def test_credits_it_cannot_take_are_refused(make, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(make())
+
+
+@needs_templates
+def test_a_second_student_adds_only_page_2_of_form_8863():
+    q = minded_student_family()
+    text = pages(f.build_pdf(q, TEMPLATES, approval=approve(q)))
+    assert sum("Refundable American Opportunity Credit" in t for t in text) == 1
+    assert sum("Student and Educational Institution Information" in t for t in text) == 2
+    assert any("Sunny Day Care" in t for t in text)

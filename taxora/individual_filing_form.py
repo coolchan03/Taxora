@@ -104,6 +104,22 @@ _RENTAL_FACTS = (
      "The rentals are not a trade or business for the qualified business income deduction"),
     ("not_rented_to_the_filers_own_business", "No property was rented to a filer's own business"),
     ("no_rental_property_sold_in_2025", "No rental property was sold in 2025"))
+_DEPENDENTS = tuple((str(n), f"Dependent {n}") for n in range(1, 5))
+_CARE_FACTS = (
+    ("care_was_so_the_filers_could_work", "The care let every filer work or look for work"),
+    ("care_was_before_age_13_or_for_a_disabled_dependent", "The costs are only for days before a child turned 13, or for a disabled dependent"),
+    ("providers_were_not_the_spouse_a_parent_a_dependent_or_the_filers_child_under_19",
+     "No provider was the spouse, a parent of the child, a dependent, or a filer's child under 19"),
+    ("no_dependent_care_benefits_from_an_employer", "No dependent care benefits in box 10 of a W-2"),
+    ("no_2024_expenses_paid_in_2025", "No 2024 care costs were paid in 2025"),
+    ("no_household_employee", "No provider was the filers' household employee"))
+_STUDENT_FACTS = (
+    ("expenses_reduced_by_scholarships_and_refunds", "The costs leave out tax-free scholarships, grants and refunds"),
+    ("not_deducted_or_used_for_another_benefit", "The costs are not deducted or used for a 529 plan or another benefit"),
+    ("student_not_claimed_by_anyone_else", "No student is claimed on anyone else's return"),
+    ("no_education_credit_denied_before", "No education credit was denied before (no Form 8862)"),
+    ("filers_and_students_had_tins_by_the_due_date", "Every filer and student has an SSN or ITIN by the due date of the return"),
+    ("form_1098t_received_or_not_required", "Each student has a Form 1098-T, or the school didn't have to send one"))
 _CONFIRM = (("claimed_as_dependent", "Can someone claim a filer as a dependent?"),
             ("foreign_accounts", "Was there a foreign account or foreign trust?"),
             ("other_income", "Is there any other income this form doesn't ask about?"),
@@ -347,6 +363,42 @@ def screens():
             _fact(j + "facts.educators_worked_900_hours_in_a_school",
                   "Any teacher worked at least 900 hours in a K-12 school")],
             gate=_ask("gate.adjustments", "Is there student loan interest, teacher costs or an early withdrawal penalty?")),
+        _screen("Child care credit (Form 2441)", [
+            _f("child_care.earned_income.taxpayer", "Taxpayer's earned income", "money", when=JOINT,
+               help="Wages, and business profit less half of self-employment tax."),
+            _f("child_care.earned_income.spouse", "Spouse's earned income", "money", when=JOINT,
+               help="Together they must equal the wages and business income on the return."),
+            *(_fact("child_care.facts." + name, label) for name, label in _CARE_FACTS)],
+            gate=_ask("gate.child_care", "Claim a credit for child or dependent care costs?"), when=(("confirm.has_dependents", "yes"),),
+            tables=[_table("child_care.providers", "Care provider", "Add a care provider", 3, [
+                        _f("name", "Care provider's name"), _f("address", "Street, city, state and ZIP code"),
+                        _f("tin", "Provider's SSN or EIN", help="Such as 123-45-6789 or 12-3456789."),
+                        _money("amount", "Amount paid in 2025", optional=False)]),
+                    _table("child_care.children", "Person cared for", "Add a person cared for", 3, [
+                        _f("dependent", "Which dependent", "choice", choices=_DEPENDENTS),
+                        _money("expenses", "Care costs paid in 2025 for this person", optional=False)])]),
+        _screen("Education credits (Form 8863)", [
+            _ask("education.refundable_part_not_allowed", "Was the filer under 24 and barred from the refundable part?",
+                 "Yes only for a filer who isn't filing jointly, had a living parent, and was under 18, or was 18 or a full-time student "
+                 "and earned less than half of their own support."),
+            _f("education.form_8867", "Paid preparer's Form 8867 for the education credit", "choice",
+               choices=(("not a paid preparer", "Not a paid preparer"), ("prepared by hand", "Prepared by hand"))),
+            *(_fact("education.facts." + name, label) for name, label in _STUDENT_FACTS)],
+            gate=_ask("gate.education", "Claim a credit for college or course costs?"),
+            tables=[_table("education.students", "Student", "Add a student", 6, [
+                _f("student", "Who is the student", "choice",
+                   choices=(("taxpayer", "Taxpayer"), ("spouse", "Spouse"), *_DEPENDENTS)),
+                _f("credit", "Credit", "choice", choices=(("aoc", "American opportunity"), ("llc", "Lifetime learning")),
+                   help="American opportunity is for the first 4 years of college."),
+                _money("expenses", "Qualified costs paid in 2025", "Tuition and required fees, less scholarships and refunds.", optional=False),
+                _f("school", "School name"), _f("school_address", "School street, city, state and ZIP code"),
+                _f("school_ein", "School's EIN", optional=True, help="On Form 1098-T. Needed if the school sent one, and for the American opportunity credit."),
+                _ask("form_1098t_2025", "Did the school send a 2025 Form 1098-T?"),
+                _ask("form_1098t_2024_box_7", "Did it send a 2024 Form 1098-T with box 7 checked?"),
+                _ask("claimed_four_years_before", "Was the American opportunity credit claimed for 4 earlier years?"),
+                _ask("half_time_in_a_degree_program", "At least half-time in a degree program in 2025?"),
+                _ask("finished_four_years_before_2025", "Were the first 4 years of college finished before 2025?"),
+                _ask("drug_felony", "Was the student convicted of a drug felony before the end of 2025?")])]),
         _screen("Traditional IRA deduction", [*_ira("taxpayer", "Taxpayer"), *_ira("spouse", "Spouse", JOINT),
             _fact("ira_deduction.facts.traditional_ira_paid_by_april_15_2026", "Paid to a traditional IRA by April 15, 2026"),
             _fact("ira_deduction.facts.no_roth_ira_contribution", "No Roth IRA contribution for 2025")],
@@ -409,7 +461,7 @@ GATES = {"gate.schedule_b": ("interest_payers", "dividend_payers", "foreign_trus
          "gate.deposit": ("direct_deposit",),
          "gate.depreciation": ("depreciation",),
          "gate.adjustments": ("adjustments",), "gate.ira": ("ira_deduction",),
-         "gate.rentals": ("rentals",)}
+         "gate.rentals": ("rentals",), "gate.child_care": ("child_care",), "gate.education": ("education",)}
 
 
 def _no(message, fix="Answer it, then make the draft again."):

@@ -13,7 +13,7 @@ from taxora.diagnostics import DiagnosticError
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = ("single", "joint", "family", "household", "saver", "older_couple", "older_single", "retired_couple",
-           "itemizer", "parent_eic", "couple_eic", "worker_eic", "banked", "designer", "home_designer", "home_owner", "renter", "losing", "driver", "old_driver", "insured", "graduate", "landlord", "limited_landlord", "new_landlord", "furnished_landlord",
+           "itemizer", "parent_eic", "couple_eic", "worker_eic", "banked", "designer", "home_designer", "home_owner", "renter", "losing", "driver", "old_driver", "insured", "graduate", "minded_student_family", "student_family", "minded", "landlord", "limited_landlord", "new_landlord", "furnished_landlord",
            "investor")
 
 

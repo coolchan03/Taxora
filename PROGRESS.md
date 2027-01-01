@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-01: child care and education credits on a mailed 2025 Form 1040
+
+- **Child care (Form 2441):** up to three care providers and three dependents. The credit goes to Schedule 3 line 2 (`taxora/individual_filing_credits.py`).
+- **Education (Form 8863):** the American opportunity and lifetime learning credits for up to six students. Each extra student adds a page 2, and the refundable part goes to Form 1040 line 29.
+- **Checks:** samples match hand figures. The printed Schedule 3 and both forms, the phone-size screens, and the Windows form (on Linux, light and dark) were looked at. 111 related test files gave 1,714 passed, 42 skipped, 20 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
 ## 2027-01-01: typed Form 1040 in the Windows app
 
 - **Filing copies > Type a Form 1040** asks the same questions as the web and Android apps, one section at a time, and lists how many are left in each (`taxora/ui/filing_form_window.py`). It saves the same return file and hands it to the filing copies window.

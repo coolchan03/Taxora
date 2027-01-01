@@ -5,6 +5,7 @@ pension income, social security, interest and dividends with Schedule B, up to
 four dependents with Schedule 8812, the earned income credit with Schedule EIC,
 one sole proprietorship (Schedules C, SE, 1 and 2 and Forms 4562, 8829 and 8995),
 stock and fund sales (Schedule D and Form 8949), up to three rental properties (Schedule E and Form 8582),
+the child care and education credits (Forms 2441 and 8863 and Schedule 3),
 standard deduction with the age and blindness amounts, Schedule 1-A for seniors,
 or Schedule A, Tax Table and qualified dividend worksheet, withholding and
 estimated payments, refund by direct deposit to one account. Every other fact is confirmed absent or the return is refused.
@@ -18,7 +19,8 @@ from io import BytesIO
 
 from pypdf import PdfReader, PdfWriter
 
-from . import individual_adjustments as personal, individual_business as business, individual_eic as eic, individual_rental as rental
+from . import individual_adjustments as personal, individual_business as business, individual_eic as eic, individual_filing_credits as extras
+from . import individual_rental as rental
 from . import individual_sales as sales, individual_schedules as schedules
 from .business_attachments import _keys as box_keys
 from .corporate_filing import _stamped_page, mail_problems
@@ -52,7 +54,7 @@ PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "age_blind",
             "retirement", "itemized", "earned_income_credit", "direct_deposit", "business", "capital_gains", "depreciation",
-            "adjustments", "ira_deduction", "rentals"}
+            "adjustments", "ira_deduction", "rentals", "child_care", "education"}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
                 "spouse": (("w17", "first"), ("w18", "last"), ("w19", "ssn"))}
@@ -194,12 +196,16 @@ def _figured(q):
         engine["schedule1"] = {"part2": part2}
     if rent:
         engine.setdefault("schedule1", {})["part1"] = {"5": f"{rent['net']:.2f}"}
-    result = form1040_from_data(filing_status=q["filing_status"], itemized=bool(itemized), child_credits=credits,
+    given = dict(filing_status=q["filing_status"], itemized=bool(itemized), child_credits=credits, education=extras.education(q),
                                 eic=eic.inputs(q, income, trade, gains, rent), **engine,
                                 capital={"schedule_d": gains["input"]} if gains else None,
                                 schedule_a_line7=f"{itemized['7']:.2f}" if itemized else None,
                                 amt=amt or None,
                                 lines={line: f"{Decimal(v):.2f}" for line, v in entered.items()})
+    result = form1040_from_data(**given)
+    care = extras.child_care(q, income, trade, agi, Decimal(result["form1040"]["18"]))
+    if care:  # its limit is the tax before credits, so the credit needs a second pass
+        result = form1040_from_data(**given, schedule3={"2": f"{care['lines']['line11']:.2f}"})
     lines = dict(result["form1040"])
     earned = result["trace"].get("eic")
     if earned:
@@ -226,6 +232,16 @@ def _figured(q):
         if "4562" in sheets and "4562" in attached:
             sheets["4562"] = [attached["4562"], *sheets["4562"]]  # one for each activity
         attached.update(sheets)
+    studies = result["trace"].get("form8863")
+    if care or studies:
+        name, ssn = schedules.header(q)
+        attached["1040s3"] = {(1, "w1"): name, (1, "w2"): ssn, (1, "8"): money(lines["20"])}
+    if care:
+        attached["1040s3"][1, "2"] = money(care["lines"]["line11"])
+        attached["2441"] = extras.care_values(q, care)
+    if studies:
+        attached["1040s3"][1, "3"] = money(studies["line_candidates"]["schedule3.3"])
+        attached["8863"] = extras.education_values(q, studies)
     if gains:
         attached.update(sales.print_values(q, gains))
     return lines, result["trace"].get("schedule8812"), payers, seniors, itemized, earned, attached
@@ -325,7 +341,15 @@ def build_pdf(q, template_dir, *, approval=None):
     values = figure(q)
     if approval is not None:
         check(approval, q)
-    pdf, _ = build_return_set("1040", values, template_dir, required=sorted(set(values) - {"1040"}))
+    pdf, made = build_return_set("1040", values, template_dir, required=sorted(set(values) - {"1040"}))
+    spare = [row["first_page"] - 1 for row in made["forms"] if row["form"] == "8863" and row["instance"] > 1]
+    if spare:  # another student adds only page 2
+        writer = PdfWriter(clone_from=PdfReader(BytesIO(pdf)))
+        for number in reversed(spare):
+            del writer.pages[number]
+        out = BytesIO()
+        writer.write(out)
+        pdf = out.getvalue()
     if approval is not None:
         return pdf
     writer = PdfWriter(clone_from=PdfReader(BytesIO(pdf)))
