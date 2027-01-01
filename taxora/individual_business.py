@@ -50,7 +50,6 @@ SAME_ADDRESS = "same as the return"  # line E may then be left blank
 # Schedule C Part V boxes: (description, amount) for each printed row.
 OTHER_ROWS = (("w7", "w25"), *((f"w{n}", f"w{n + 1}") for n in range(9, 25, 2)))
 SE_LINES = ("2", "3", "4a", "4c", "6", "8a", "8d", "9", "10", "11", "12", "13")
-QBI_LINES = ("2", "4", "5", "10", "11", "12", "13", "14", "15", "16")
 
 
 def _answers(given, names, where):
@@ -300,11 +299,6 @@ def print_values(q, trade, qbi):
         lines = {**se, "2": profit}
         out["1040sse"] = {(1, "w1"): _ssn(owner), (1, "w2"): f"{owner['first'].strip()} {owner['last'].strip()}",
                           **{(1, line): lines[line] for line in SE_LINES}}
-    title, tin = given["name"].strip() or given["profession"].strip(), given["ein"] or _ssn(owner)
-    if qbi["form"] != "8995":
-        return {**out, **limited.print_values(q, trade, qbi, title, tin)}
-    lines = {str(k): v for k, v in qbi["line_candidates"].items()}
-    lines["16"] = lines["16"].lstrip("-")  # the form prints the parentheses
-    out["8995"] = {**top, (1, "w3"): title, (1, "w4"): tin, (1, "w5"): lines["2"],
-                   **{(1, line): lines[line] for line in QBI_LINES}}
+    out.update(limited.print_values(q, trade, qbi, given["name"].strip() or given["profession"].strip(),
+                                    given["ein"] or _ssn(owner)))
     return out

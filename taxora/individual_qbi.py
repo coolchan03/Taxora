@@ -1,4 +1,6 @@
-"""Form 8995-A and its Schedule A for the one business on a 2025 Form 1040 filing copy.
+"""The qualified business income deduction on a 2025 Form 1040 filing copy: Form 8995, or Form 8995-A and its Schedule A.
+
+It comes from the one business, from section 199A dividends (Form 1099-DIV box 5, part of the ordinary dividends) or from both.
 
 Form 8995 stops at $197,300 of taxable income ($394,600 on a joint return). Above that the deduction is limited by the
 business's W-2 wages and property, phased in over the next $50,000 ($100,000), and a specified service business loses it
@@ -6,15 +8,16 @@ over the same range. `form8995a` figures the lines; this module checks the entry
 Sources: f8995a--2025.pdf and f8995aa--2025.pdf; the 2025 instructions, read as a stored web copy on 2027-01-01
 (W-2 wages, the ten-year depreciable period, who files Schedule A).
 
-Refused rather than guessed: a business loss, which needs Schedule C (Form 8995-A); aggregation; cooperative patrons;
-REIT dividends and publicly traded partnership income.
+Refused rather than guessed: a business loss, which needs Schedule C (Form 8995-A); aggregation; cooperative patrons
+and publicly traded partnership income.
 """
 from decimal import Decimal
 
 from .individual_schedules import _no, _whole_amount, header
 
 FACTS = ("wages_reported_to_social_security_on_time", "no_aggregation_with_another_business", "not_a_cooperative_patron",
-         "no_reit_dividends_or_publicly_traded_partnership_income")
+         "no_publicly_traded_partnership_income")
+LINES_8995 = ("10", "11", "12", "13", "14", "15")
 ENTRY = {"specified_service", "w2_wages", "property_basis", "facts"}
 
 
@@ -41,12 +44,25 @@ def inputs(q, trade):
     return {"w2": f"{wages:.2f}", "ubia": f"{basis:.2f}", "sstb": given["specified_service"]}
 
 
+def dividends(income, engine):
+    """The `form1040_from_data` qbi argument with the section 199A dividends added, {} without any deduction."""
+    special = income["section_199a_dividends"]
+    if special + income["qualified_dividends"] > income["dividends"]:
+        raise _no("section_199a_dividends and qualified dividends together can't be more than dividends.",
+                  "Copy boxes 1a, 1b and 5 of each Form 1099-DIV again.")
+    if not special:
+        return {}
+    return {"qbi": {"trades": [], **engine.get("qbi", {}), "reit_ptp": f"{special:.2f}"}}
+
+
 def check(q, trade, qbi):
     """Refuses a figured deduction that doesn't match the entry or needs a form not printed."""
     if qbi["form"] == "8995":
         if "business_deduction" in q:
             raise _no("business_deduction is only for taxable income over $197,300, or $394,600 on a joint return.",
                       "Remove the business_deduction entry.")
+        return
+    if not trade:
         return
     if "business_deduction" not in q:
         raise _no("With this income the business deduction needs Form 8995-A.", "Add the business_deduction entry.")
@@ -57,19 +73,34 @@ def check(q, trade, qbi):
 
 def _shut_out(qbi):
     """True for a specified service business over the phase-in range: it has no deduction and files no form."""
-    part = qbi["schedule_a"][0]
+    part = qbi["schedule_a"][0] if qbi["schedule_a"] else None
     return bool(part) and not Decimal(part["10"])
 
 
-def print_values(q, trade, qbi, name, tin):
-    """Form 8995-A, and Schedule A for a specified service business, or {} when it gets no deduction."""
-    if _shut_out(qbi):
-        return {}
+def print_values(q, trade, qbi, name="", tin=""):
+    """{form: values} for the deduction; {} for a specified service business that gets none."""
     top = dict(zip(((1, "w1"), (1, "w2")), header(q)))
-    part2, total, part = qbi["components"][0], qbi["lines"], qbi["schedule_a"][0]
-    sheet = {**top, (1, "w3"): name, (1, "w4"): tin, (1, "16"): total["16"],
-             **{(1, line): part2[line] for line in ("2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "13", "15")},
-             **{(2, line): total[line] for line in ("27", "32", "33", "34", "35", "36", "37", "39")}}
+    if qbi["form"] == "8995":
+        lines = {str(k): v for k, v in qbi["line_candidates"].items()}
+        shown = LINES_8995
+        if trade:
+            top.update({(1, "w3"): name, (1, "w4"): tin, (1, "w5"): lines["2"], (1, "16"): lines["16"].lstrip("-")})  # the form prints the parentheses
+            shown += ("2", "4", "5")
+        if Decimal(lines["6"]):
+            shown += ("6", "8", "9")
+        return {"8995": {**top, **{(1, line): lines[line] for line in shown}}}
+    total, out_of_range = qbi["lines"], _shut_out(qbi)
+    special = Decimal(total["28"])
+    if out_of_range and not special:
+        return {}
+    sheet = {**top, **{(2, line): total[line] for line in ("27", "32", "33", "34", "35", "36", "37", "39")}}
+    if special:
+        sheet.update({(2, line): total[line] for line in ("28", "30", "31")})
+    if not trade or out_of_range:
+        return {"8995a": sheet}
+    part2, part = qbi["components"][0], qbi["schedule_a"][0]
+    sheet.update({(1, "w3"): name, (1, "w4"): tin, (1, "16"): total["16"],
+                  **{(1, line): part2[line] for line in ("2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "13", "15")}})
     if qbi["part_iii"]:
         lines = qbi["part_iii"][0]["lines"]
         sheet.update({(2, line): value for line, value in lines.items()})

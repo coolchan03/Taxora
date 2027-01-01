@@ -435,7 +435,7 @@ show that line.
 | `form8582_allocation.py` | 82 | `Form8582Error` | Form 8582 | n/a | n/a | class | Activity {}: kind must be rental or other. |
 | `form8582_allocation.py` | 86 | `Form8582Error` | Form 8582 | n/a | n/a | class | Activity {}: prior unallowed loss must be positive. |
 | `form8995a.py` | 61 | `Form8995AError` | Form 8995-A | n/a | n/a | class | Filing status must be single, mfj, hoh or mfs. |
-| `form8995a.py` | 114 | `Form8995AError` | Form 8995-A | n/a | n/a | class | At least one trade or business is required. |
+| `form8995a.py` | 114 | `Form8995AError` | Form 8995-A | n/a | n/a | class | At least one trade or business, or REIT dividends, is required. |
 | `form8995a.py` | 119 | `Form8995AError` | Form 8995-A | n/a | n/a | class | Line 38 (DPAD) cannot be negative. |
 | `form8995a.py` | 122 | `Form8995AError` | Form 8995-A | n/a | n/a | class | Line 34 cannot be negative. |
 | `form8995a.py` | 127 | `Form8995AError` | Form 8995-A | n/a | n/a | class | Enter the qualified business loss carryforward as a positive amount. |

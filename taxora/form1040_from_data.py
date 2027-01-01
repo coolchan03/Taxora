@@ -665,7 +665,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                   "(taxable income at or under the year's Form 8995 threshold and no cooperative amounts) is supported.")
             if tax_year == 2026:
                 provisional_used.add("f8995a")
-            _need(trades, "Form 8995-A needs at least one trade or business.")
+            _need(trades or _c(q.get("reit_ptp", "0"), True), "Form 8995-A needs at least one trade or business, or REIT dividends.")
             w = form8995a(trades=trades, taxable_income=usd(before), filing_status=filing_status,
                           reit_ptp=q.get("reit_ptp", "0"),
                           reit_ptp_carryforward=usd(-_c(q.get("reit_ptp_loss_carryforward", "0"))),

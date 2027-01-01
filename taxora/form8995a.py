@@ -110,8 +110,8 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
             f"Form 8995-A for {tax_year} is not built: the {tax_year} Form 8995-A and its instructions are not "
             "pinned in data/. Use the simplified Form 8995 only if taxable income is at or under the year's "
             "threshold and there are no cooperative amounts; otherwise enter the QBI deduction as reviewed input.")
-    if not trades:
-        raise Form8995AError("At least one trade or business is required.")
+    if not trades and not money(reit_ptp):
+        raise Form8995AError("At least one trade or business, or REIT dividends, is required.")
     threshold, phase_range = _thresholds(filing_status, tax_year)
     ti = money(taxable_income)                                   # line 33
     dpad_in = money(dpad)
@@ -205,7 +205,7 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
     result = {
         "part_iii": phase_in,
         "components": [{k: f(v) for k, v in c.items()} for c in components],
-        "lines": {"16": f(line16), "27": f(line27), "30": f(line30), "31": f(line31),
+        "lines": {"16": f(line16), "27": f(line27), "28": f(reit), "30": f(line30), "31": f(line31),
                   "32": f(line32), "33": f(ti), "34": f(ncg), "35": f(line35), "36": f(line36),
                   "37": f(line37), "38": f(line38), "39": f(line39), "40": f(line40)},
         "schedule_a": sched_a,

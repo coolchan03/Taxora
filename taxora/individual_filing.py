@@ -54,7 +54,7 @@ SCHEDULE_B_LIMIT = Decimal("1500")
 WIDTHS = {"first": 215, "last": 214, "street": 381, "apt": 48, "city": 294, "state": 63, "zip": 70,
           "occupation": 101}
 AGI_LIMIT = Decimal("500000")  # the state and local tax limit shrinks above this
-INCOME = ("wages", "medicare_wages", "interest", "dividends", "qualified_dividends")
+INCOME = ("wages", "medicare_wages", "interest", "dividends", "qualified_dividends", "section_199a_dividends")
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "age_blind",
@@ -204,6 +204,7 @@ def _figured(q):
     if depreciated:
         amt["other_adjustments"] = {"2l": f"{depreciated:.2f}"}  # the most it could be
     engine = business.engine_inputs(trade, limited.inputs(q, trade))
+    engine.update(limited.dividends(income, engine))
     if extra:
         part2 = {**engine.get("schedule1", {}).get("part2", {}), **{line: f"{v:.2f}" for line, v in extra.items()}}
         engine["schedule1"] = {"part2": part2}
@@ -244,9 +245,10 @@ def _figured(q):
                   "11b": lines["11a"], "25a": money(payments["w2_withholding"]),
                   "25b": money(payments["form1099_withholding"]), "25c": money(high.withheld(rich)),
                   "35a": lines["34"], "36": "0.00"})
-    if trade:
-        limited.check(q, trade, result["trace"]["qbi"])
-    attached = business.print_values(q, trade, result["trace"]["qbi"]) if trade else {}
+    qbi = result["trace"].get("qbi")
+    if qbi:
+        limited.check(q, trade, qbi)
+    attached = business.print_values(q, trade, qbi) if trade else limited.print_values(q, None, qbi) if qbi else {}
     if rich:
         attached.update(high.print_values(q, rich))
         if high.taxes(rich):

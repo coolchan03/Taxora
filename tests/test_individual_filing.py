@@ -2144,7 +2144,7 @@ def test_rent_and_state_tax_change_net_investment_income():
 
 LIMIT_FACTS = {name: True for name in (
     "wages_reported_to_social_security_on_time", "no_aggregation_with_another_business", "not_a_cooperative_patron",
-    "no_reit_dividends_or_publicly_traded_partnership_income")}
+    "no_publicly_traded_partnership_income")}
 
 
 def high_earning_owner(service=False, wages="200000", withheld="2900", **change):
@@ -2231,6 +2231,56 @@ def _owner(change):
 def test_a_business_deduction_it_cannot_print_is_refused(make, why):
     with pytest.raises(DiagnosticError, match=why):
         f.figure(make())
+
+
+def _fund(q, dividends="1000", special="1000"):
+    q["income"].update(dividends=dividends, section_199a_dividends=special)
+    return q
+
+
+def fund_holder():
+    return _fund(single())
+
+
+def fund_holding_designer():
+    return _fund(designer())
+
+
+def fund_holding_consultant():
+    return _fund(high_earning_consultant(), "3000", "2000")
+
+
+def test_section_199a_dividends_earn_the_deduction_without_a_business():
+    q = fund_holder()
+    sheets = f.figure(q)
+    assert _dollars(sheets["8995"], 1, ("6", "8", "9", "10", "15")) == [1000, 1000, 200, 200, 200]
+    assert not {(1, "w3"), (1, "w5"), (1, "2"), (1, "4"), (1, "5")} & set(sheets["8995"])
+    assert Decimal(f.compute(q)["13a"]) == 200 and "1040sc" not in sheets
+
+
+def test_section_199a_dividends_add_to_the_business_deduction():
+    """Taxable income 46,467.61 + 1,000 - 15,750 = 31,717.61; 20% of it, 6,343.52, is under 9,293.52 + 200."""
+    q = fund_holding_designer()
+    sheet = f.figure(q)["8995"]
+    assert _dollars(sheet, 1, ("5", "6", "8", "9", "10", "14", "15")) == [9293.52, 1000, 1000, 200, 9493.52, 6343.52, 6343.52]
+
+
+def test_section_199a_dividends_go_on_form_8995a_at_higher_income():
+    sheets = f.figure(fund_holding_consultant())
+    assert _dollars(sheets["8995a"], 2, ("27", "28", "30", "31", "32", "39")) == [635.63, 2000, 2000, 400, 1035.63, 1035.63]
+    q = _fund(high_earner(), "3000", "2000")  # no business
+    sheet = f.figure(q)["8995a"]
+    assert _dollars(sheet, 2, ("27", "28", "31", "39")) == [0, 2000, 400, 400] and not {(1, "w3"), (1, "2"), (1, "16")} & set(sheet)
+    q = _fund(high_earning_owner(True, "230000", "3335"), "3000", "2000")  # a service business over the range
+    sheets = f.figure(q)
+    assert _dollars(sheets["8995a"], 2, ("27", "39")) == [0, 400] and (1, "w3") not in sheets["8995a"] and "8995aa" not in sheets
+
+
+def test_section_199a_dividends_are_never_qualified_dividends():
+    q = _fund(single(), "1000", "600")
+    q["income"]["qualified_dividends"] = "500"
+    with pytest.raises(DiagnosticError, match="section_199a_dividends"):
+        f.figure(q)
 
 
 @pytest.mark.parametrize("make,why", [

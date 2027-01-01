@@ -151,7 +151,7 @@ _LIMIT_FACTS = (
     ("wages_reported_to_social_security_on_time", "The wages are on W-2s sent to Social Security within 60 days of the due date"),
     ("no_aggregation_with_another_business", "The business is not combined with another one for this deduction"),
     ("not_a_cooperative_patron", "The owner is not a member of a farm cooperative"),
-    ("no_reit_dividends_or_publicly_traded_partnership_income", "No section 199A dividends (box 5 of Form 1099-DIV) and no publicly traded partnership income"))
+    ("no_publicly_traded_partnership_income", "No publicly traded partnership income"))
 _SSN_FACT = ("ssn_valid_for_work", "Each filer who received this pay has an SSN valid for work")
 _TIP_FACTS = (_SSN_FACT,
     ("listed_occupation_and_voluntary_cash_or_charged_tips", "The job is on the IRS list of tipped occupations, and customers gave the tips freely"),
@@ -235,6 +235,8 @@ def screens():
             _money("income.medicare_wages", "Medicare wages (W-2 box 5)", "Enter 0 without a W-2.", optional=False),
             _money("income.interest", "Taxable interest"), _money("income.dividends", "Ordinary dividends"),
             _money("income.qualified_dividends", "Qualified dividends", "Part of the ordinary dividends."),
+            _money("income.section_199a_dividends", "Section 199A dividends (1099-DIV box 5)",
+                   "Part of the ordinary dividends, usually from real estate funds. Count only shares held more than 45 days."),
             _money("payments.w2_withholding", "Federal tax withheld on W-2s"),
             _money("payments.form1099_withholding", "Federal tax withheld on 1099s"),
             _money("payments.estimated_payments", "2025 estimated tax payments")]),

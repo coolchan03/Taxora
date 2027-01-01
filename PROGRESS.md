@@ -4,7 +4,7 @@
 
 - **Form 8995-A** prints instead of Form 8995 when taxable income is over $197,300 ($394,600 on a joint return), with Schedule A for a specified service business in the phase-in range (`taxora/individual_qbi.py`).
 - **Field positions:** page 2 of the 2025 Form 8995-A was drawn with every line label and looked at, then added to its map's checked pages. The two tests that used it as their unchecked example now use Form 4972 page 3.
-- **Still refused:** a business loss at that income, combined businesses, cooperative members and publicly traded partnerships. Section 199A dividends are not asked for yet (KNOWN_ISSUES.md).
+- **Still refused:** a business loss at that income, combined businesses, cooperative members and publicly traded partnerships. Section 199A dividends were added next, with or without a business.
 - **Checks:** samples match hand figures, and the printed forms and the phone-size screen were looked at. 164 related test files gave 2,296 passed, 92 skipped, 28 failed and 17 errors in a cloud container. Two failures were new, the two tests above; they pass now and the rest were there before. The full suite was not rerun.
 
 ## 2027-01-01: more filing statuses and income on a mailed 2025 Form 1040
