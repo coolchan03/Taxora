@@ -12,16 +12,28 @@ python -m taxora.filing_approval --form FORM input.json draft.pdf
 python -m taxora.filing_approval --form FORM input.json final.pdf --reviewer "NAME" --digest DIGEST
 ```
 
-`examples/1040-filing-2025-synthetic.json` is a sample 1040 input.
+`examples/1040-filing-2025-synthetic.json` and `examples/1040-family-filing-2025-synthetic.json` are sample 1040 inputs.
 
 The first command prints the digest. If anything in the input changes, the old digest no longer works.
 
 | FORM | What it covers |
 |---|---|
 | `1065`, `1120`, `1120h` | Federal business returns within the printer's limits (see Form 1120-S below) |
-| `1040` | Single or joint wage earners, standard deduction |
+| `1040` | Single, joint or head of household wage earners, standard deduction (see Form 1040 below) |
 | `ms-80-105`, `la-it540` | Simple resident wage returns, with identity boxes printed |
 | `state` | Any other 2025 state form with a checked print map |
+
+## Form 1040
+
+| Entry | What it does |
+|---|---|
+| `dependents` | Up to four, each with names, SSN, relationship, `birth_date` and seven yes or no facts. Prints the dependents rows and Schedule 8812 with the child tax credit, the credit for other dependents and the refundable part |
+| `claims` | Needed with dependents or head of household. `form_8867` is `"not a paid preparer"` or `"prepared by hand"`: a paid preparer must attach that form |
+| `filing_status: "hoh"` | Only for an unmarried filer with a listed qualifying child who lived with them |
+| `interest_payers`, `dividend_payers`, `foreign_trust` | Schedule B. Needed when interest or ordinary dividends are over $1,500 |
+
+Refused: income low enough for the earned income credit, income over $200,000, a child who lived elsewhere (Form 8332),
+a credit that was disallowed before (Form 8862), and Schedule 8812 Part II-B.
 
 ## Form 1120-S
 

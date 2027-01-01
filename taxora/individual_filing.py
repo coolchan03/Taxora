@@ -1,7 +1,7 @@
 """Drafts and approved filing copies of a simple 2025 Form 1040.
 
-Built: single or married filing jointly; W-2 wages, interest and dividends up to the Schedule B
-threshold, standard deduction, Tax Table and qualified dividend worksheet, withholding and
+Built: single, married filing jointly or head of household; W-2 wages, interest and dividends with
+Schedule B, up to four dependents with Schedule 8812, standard deduction, Tax Table and qualified dividend worksheet, withholding and
 estimated payments, refund by check (the IRS has largely stopped mailing them: add direct deposit). Every other fact is confirmed absent or the return is refused.
 Source: f1040--2025.pdf (standard deduction amounts are printed beside line 12e).
 """
@@ -13,25 +13,27 @@ from io import BytesIO
 
 from pypdf import PdfReader, PdfWriter
 
+from . import individual_schedules as schedules
+from .business_attachments import _keys as box_keys
 from .corporate_filing import _stamped_page, mail_problems
 from .diagnostics import refuse
+from .eic_2025 import LIMIT as EIC_LIMIT
 from .filing_approval import signed
 from .form1040_from_data import form1040_from_data
 from .form1040_pdf import _convert, default_template_dir
 from .print_set import build_return_set
 from .text_fit import ssn_problems, too_wide
 
-STANDARD_DEDUCTION = {"single": "15750", "mfj": "31500"}
-STATUS_BOX = {"single": "cb8", "mfj": "cb10"}
+STANDARD_DEDUCTION = {"single": "15750", "mfj": "31500", "hoh": "23625"}
+STATUS_BOX = {"single": "cb8", "mfj": "cb10", "hoh": "cb9"}
 # Each must be answered False; True means the return needs something this printer does not do.
+# has_dependents may be True when the dependents are listed.
 CONFIRM_NOT = ("age_65_or_blind", "claimed_as_dependent", "has_dependents", "itemizes", "foreign_accounts",
                "claims_earned_income_credit", "other_income", "other_adjustments_or_credits",
                "tips_overtime_or_car_loan_deduction", "marketplace_insurance", "household_employment",
                "tax_exempt_interest", "dependent_care_or_employer_hsa", "deceased", "identity_protection_pin",
                "nonresident_or_dual_status_alien", "main_home_outside_us")
 SCHEDULE_B_LIMIT = Decimal("1500")
-# Earned income credit limits without children (2025); below these the filer may be owed a credit.
-EIC_LIMIT = {"single": Decimal("19104"), "mfj": Decimal("26214")}
 # Box widths in points, from the pinned 2025 Form 1040.
 WIDTHS = {"first": 215, "last": 214, "street": 381, "apt": 48, "city": 294, "state": 63, "zip": 70,
           "occupation": 101}
@@ -39,6 +41,7 @@ AGI_LIMIT = Decimal("200000")
 INCOME = ("wages", "medicare_wages", "interest", "dividends", "qualified_dividends")
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
+OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust"}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
                 "spouse": (("w17", "first"), ("w18", "last"), ("w19", "ssn"))}
@@ -57,19 +60,20 @@ def _money(value, name):
 
 
 def _checked(q):
-    """Validate the input; return (income, payments) as Decimals."""
-    if type(q) is not dict or set(q) - PARTS:
-        raise _no("The return has unknown parts.", "Use only: " + ", ".join(sorted(PARTS)) + ".")
+    """Validate the input; return (income, payments, dependents, Schedule B payers)."""
+    if type(q) is not dict or set(q) - PARTS - OPTIONAL:
+        raise _no("The return has unknown parts.", "Use only: " + ", ".join(sorted(PARTS | OPTIONAL)) + ".")
     missing = sorted(PARTS - {"spouse"} - set(q))
     if missing:
         raise _no("The return is missing: " + ", ".join(missing) + ".")
     status = q["filing_status"]
     if not isinstance(status, str) or status not in STANDARD_DEDUCTION:
-        raise _no("filing_status must be single or mfj.")
+        raise _no("filing_status must be single, mfj or hoh.")
     if (status == "mfj") != ("spouse" in q):
         raise _no("Give spouse exactly when the return is joint.")
     confirm = q["confirm"]
-    unanswered = [name for name in CONFIRM_NOT if type(confirm) is not dict or confirm.get(name) is not False]
+    unanswered = [name for name in CONFIRM_NOT if type(confirm) is not dict or confirm.get(name) is not False
+                  and not (name == "has_dependents" and confirm.get(name) is True and q.get("dependents"))]
     if unanswered or set(confirm) - set(CONFIRM_NOT):
         raise _no("A filing copy needs these answered false: " + ", ".join(unanswered or sorted(confirm)) + ".",
                   "A return where one of these is true needs forms this printer does not produce.")
@@ -109,28 +113,34 @@ def _checked(q):
         raise _no("medicare_wages (W-2 box 5) is missing.")
     if income["medicare_wages"] > AGI_LIMIT:
         raise _no("Medicare wages over $200,000 call for Form 8959, which is not printed.")
-    if income["wages"] + income["interest"] + income["dividends"] < EIC_LIMIT[status]:
+    dependents = schedules.check_dependents(q)
+    # Below these limits the filer may be owed an earned income credit.
+    if income["wages"] + income["interest"] + income["dividends"] < EIC_LIMIT[status == "mfj"][min(len(dependents), 3)]:
         raise _no("Income this low may qualify for the earned income credit, which is not figured.",
                   "Prepare this return with the earned income credit worksheet.")
-    for name in ("interest", "dividends"):
-        if income[name] > SCHEDULE_B_LIMIT:
-            raise _no(f"Taxable {name} over $1,500 needs Schedule B, which this printer does not produce.")
+    payers = schedules.check_payers(q, income, SCHEDULE_B_LIMIT)
     if income["qualified_dividends"] > income["dividends"]:
         raise _no("qualified dividends can't be more than dividends.")
     if income["wages"] + income["interest"] + income["dividends"] > AGI_LIMIT:
         raise _no("Income over $200,000 can call for Forms 8959 and 8960, which are not printed.")
-    return income, payments
+    return income, payments, dependents, payers
 
 
 def compute(q):
     """Every printed Form 1040 amount for a simple return."""
-    income, payments = _checked(q)
+    return _figured(q)[0]
+
+
+def _figured(q):
+    """(Form 1040 lines, Schedule 8812 result or None, Schedule B payers)."""
+    income, payments, dependents, payers = _checked(q)
     withheld = payments["w2_withholding"] + payments["form1099_withholding"]
     entered = {"1z": income["wages"], "2b": income["interest"], "3a": income["qualified_dividends"],
                "3b": income["dividends"], "4b": 0, "5b": 0, "6b": 0,
                "12e": STANDARD_DEDUCTION[q["filing_status"]], "13b": 0, "25d": withheld,
                "26": payments["estimated_payments"], "30": 0}
-    result = form1040_from_data(filing_status=q["filing_status"], itemized=False,
+    credits = {"filer_tins": ["valid_ssn"] * (2 if "spouse" in q else 1), "dependents": dependents} if dependents else None
+    result = form1040_from_data(filing_status=q["filing_status"], itemized=False, child_credits=credits,
                                 lines={line: f"{Decimal(v):.2f}" for line, v in entered.items()})
     lines = dict(result["form1040"])
     if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")):
@@ -140,11 +150,29 @@ def compute(q):
                   "11b": lines["11a"], "25a": money(payments["w2_withholding"]),
                   "25b": money(payments["form1099_withholding"]), "25c": "0.00",
                   "35a": lines["34"], "36": "0.00"})
-    return lines
+    return lines, result["trace"].get("schedule8812"), payers
+
+
+def figure(q):
+    """{form: {(page, map key): text}} for Form 1040 and the schedules this return needs."""
+    lines, credit, payers = _figured(q)
+    page = _convert("1040", lines, 2025)
+    page.update(_header_values(q))
+    out = {"1040": page}
+    if credit:
+        page.update(schedules.dependent_boxes(q, credit["dependents"]))
+        out["1040s8"] = schedules.schedule_8812(q, credit)
+    if payers:
+        out["1040sb"] = schedules.schedule_b(q, payers, box_keys("1040sb"))
+    return out
 
 
 def digest(q):
     content = {"input": q, "lines": compute(q)}
+    attached = {form: sorted((f"p{page}:{key}", text) for (page, key), text in values.items())
+                for form, values in figure(q).items() if form != "1040"}
+    if attached:
+        content["attached"] = attached
     raw = json.dumps(content, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
     return sha256(raw.encode("utf-8")).hexdigest()
 
@@ -182,13 +210,11 @@ def _header_values(q):
 
 
 def build_pdf(q, template_dir, *, approval=None):
-    """The two-page Form 1040: stamped unless ``approval`` matches this exact return."""
-    lines = compute(q)
+    """Form 1040 and its schedules: stamped unless ``approval`` matches this exact return."""
+    values = figure(q)
     if approval is not None:
         check(approval, q)
-    values = _convert("1040", lines, 2025)
-    values.update(_header_values(q))
-    pdf, _ = build_return_set("1040", {"1040": values}, template_dir)
+    pdf, _ = build_return_set("1040", values, template_dir, required=sorted(set(values) - {"1040"}))
     if approval is not None:
         return pdf
     writer = PdfWriter(clone_from=PdfReader(BytesIO(pdf)))

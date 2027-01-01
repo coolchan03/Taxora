@@ -1,0 +1,196 @@
+"""Dependents, Schedule 8812 and Schedule B for the 2025 Form 1040 filing copy.
+
+Sources: f1040--2025.pdf (dependents rows 1-7), f1040s8--2025.pdf and f1040sb--2025.pdf. The credit is
+figured by `schedule8812_limits` through `form1040_from_data`; this module checks what was entered and
+places it in the printed boxes. Refused rather than guessed: more than four dependents, a dependent who
+is not a U.S. citizen, national or resident or has no Social Security number, a child released by the other
+parent (Form 8332), a credit that was disallowed before (Form 8862), and a head of household whose
+qualifying person is not a listed qualifying child who lived with them.
+"""
+import re
+from datetime import date
+from decimal import Decimal
+
+from .corporate_filing import mail_problems
+from .diagnostics import refuse
+from .text_fit import ssn_problems, too_wide
+
+YEAR_END = date(2025, 12, 31)
+FACTS = ("lived_with_you", "lived_in_us", "student", "disabled", "qualifying_child",
+         "us_citizen_national_or_resident", "ssn_valid_for_work")
+DEPENDENT = {"first", "last", "ssn", "relationship", "birth_date", *FACTS}
+FORM_8867 = ("not a paid preparer", "prepared by hand")
+HOH_TESTS = ("unmarried_on_dec_31", "paid_over_half_of_home_costs")
+TEXT_BOXES = (("first", 31), ("last", 35), ("ssn", 39), ("relationship", 43))  # Form 1040 w31-w46
+CHECK_BOXES = {"lived_with_you": (16, 17, 18, 19), "lived_in_us": (21, 22, 23, 24),
+               "student": (25, 27, 29, 31), "disabled": (26, 28, 30, 32),
+               "ctc": (33, 35, 37, 39), "odc": (34, 36, 38, 40)}  # Form 1040 cb16-cb40
+PAYER_ROWS = {"interest_payers": ("interest", "line 1", 14, 331), "dividend_payers": ("dividends", "line 5", 15, 259)}
+
+
+def _no(message, fix="Correct the return input."):
+    return refuse("Form 1040", "filing copy", message, fix)
+
+
+def _age(value):
+    try:
+        born = date.fromisoformat(value)
+    except (TypeError, ValueError):
+        raise _no("A dependent's birth_date must be a date as YYYY-MM-DD.") from None
+    if born > YEAR_END or born.year < 1900:
+        raise _no("A dependent's birth_date is not possible for a 2025 return.")
+    return YEAR_END.year - born.year
+
+
+def check_dependents(q):
+    """The dependents as `form1040_from_data` takes them, [] without any."""
+    people = q.get("dependents", [])
+    claimed = (q["confirm"] if type(q["confirm"]) is dict else {}).get("has_dependents")
+    if type(people) is not list or bool(people) != (claimed is True):
+        raise _no("confirm has_dependents must be true exactly when dependents are listed.")
+    hoh = q["filing_status"] == "hoh"
+    claims = q.get("claims")
+    if not people and not hoh:
+        if claims is not None:
+            raise _no("claims is only for a return with dependents or a head of household.")
+        return []
+    if len(people) > 4:
+        raise _no("Form 1040 has rows for four dependents; more need a statement this printer does not produce.")
+    wanted = {"filer_ssns_valid_for_work", "no_form_8862", "form_8867", *(HOH_TESTS if hoh else ())}
+    if type(claims) is not dict or set(claims) != wanted:
+        raise _no("claims must answer exactly: " + ", ".join(sorted(wanted)) + ".")
+    if claims["form_8867"] not in FORM_8867:
+        raise _no("claims form_8867 must be 'not a paid preparer' or 'prepared by hand'.",
+                  "A paid preparer attaches Form 8867 for these claims; Taxora does not print it here.")
+    if claims["no_form_8862"] is not True:
+        raise _no("A credit that was disallowed before needs Form 8862, which is not printed.")
+    if claims["filer_ssns_valid_for_work"] is not True:
+        raise _no("The child tax credit needs a filer whose SSN is valid for work; other cases are not figured here.")
+    out, problems = [], []
+    for n, person in enumerate(people, 1):
+        if type(person) is not dict or set(person) != DEPENDENT:
+            raise _no(f"Dependent {n} needs exactly: " + ", ".join(sorted(DEPENDENT)) + ".")
+        if any(type(person[fact]) is not bool for fact in FACTS):
+            raise _no(f"Dependent {n}: answer true or false for " + ", ".join(FACTS) + ".")
+        text = {key: person[key] for key in ("first", "last", "relationship")}
+        problems += [f"dependent {n} {key} is missing" for key, value in text.items()
+                     if not isinstance(value, str) or not value.strip()]
+        problems += [f"dependent {n} {p}" for p in mail_problems(None, text)]
+        problems += too_wide([(f"dependent {n} {key}", value, 106) for key, value in text.items()], 8)
+        age = _age(person["birth_date"])
+        if person["us_citizen_national_or_resident"] is not True:
+            raise _no(f"Dependent {n} is not a U.S. citizen, national or resident; that case is not figured here.")
+        if person["lived_in_us"] and not person["lived_with_you"]:
+            raise _no(f"Dependent {n}: lived_in_us is the second half of 'lived with you', so both must be true.")
+        out.append({"age_at_year_end": age, "qualifying_child": person["qualifying_child"],
+                    "us_citizen_national_or_resident": True,
+                    "tin": "valid_ssn" if person["ssn_valid_for_work"] else "other_ssn"})
+    problems += ssn_problems({who: p.get("ssn") for who, p in
+                              [(w, q[w]) for w in ("taxpayer", "spouse") if w in q]
+                              + [(f"dependent {n}", p) for n, p in enumerate(people, 1)]})
+    if problems:
+        raise _no("; ".join(problems) + ".")
+    if hoh:
+        if any(claims[test] is not True for test in HOH_TESTS):
+            raise _no("Head of household needs these true: " + ", ".join(HOH_TESTS) + ".")
+        if not any(p["qualifying_child"] and p["lived_with_you"] for p in people):
+            raise _no("Head of household is built only for a listed qualifying child who lived with the filer.",
+                      "Prepare a return based on a parent, another relative or an unlisted child by hand.")
+    if any(p["qualifying_child"] and not p["lived_with_you"] for p in people):
+        raise _no("A qualifying child who did not live with the filer needs Form 8332, which is not printed.")
+    return out
+
+
+def dependent_boxes(q, trace):
+    """{(1, map key): text} for the dependents rows of Form 1040."""
+    out = {}
+    for n, (person, line) in enumerate(zip(q.get("dependents", []), trace)):
+        for key, first in TEXT_BOXES:
+            out[1, f"w{first + n}"] = person[key].replace("-", "") if key == "ssn" else person[key].strip()
+        ticked = {**person, "ctc": line == "line 4", "odc": line == "line 6"}
+        out.update({(1, f"cb{boxes[n]}"): "X" for key, boxes in CHECK_BOXES.items() if ticked[key]})
+    return out
+
+
+def header(q):
+    """(name as shown on the return, first filer's SSN) for the attached schedules."""
+    names = [f"{q[who]['first'].strip()} {q[who]['last'].strip()}" for who in ("taxpayer", "spouse") if who in q]
+    digits = q["taxpayer"]["ssn"].replace("-", "")
+    return " & ".join(names), f"{digits[:3]}-{digits[3:5]}-{digits[5:]}"
+
+
+def schedule_8812(q, result):
+    """Schedule 8812 print values from the figured credit."""
+    lines, skipped = result["lines"], set(result["skipped_lines"])
+    name, ssn = header(q)
+    if result["part_ii_b_used"]:
+        raise _no("Schedule 8812 Part II-B is needed (three or more children and little earned income); "
+                  "it takes W-2 boxes 4 and 6, which are not entered here.")
+    out = {(1, "w1"): name, (1, "w2"): ssn, (1, "cb2"): "X"}  # line 12: line 8 is more than line 11
+    out.update({(1, line): str(lines[line]) for line in ("1", "3", "4", "5", "6", "7", "8", "9", "10", "11",
+                                                       "12", "13", "14")})
+    out[2, "16a"] = lines["16a"]
+    if not Decimal(lines["16a"]):
+        return out
+    out[2, "w1"], out[2, "16b"] = str(lines["4"]), lines["16b"]
+    if "17" in skipped:
+        return out
+    out.update({(2, line): lines[line] for line in ("17", "18a", "20", "27")})
+    if "19" in skipped:
+        out[2, "cb1"] = "X"
+    else:
+        out[2, "cb2"], out[2, "19"] = "X", lines["19"]
+    out[2, "cb4" if Decimal(lines["16b"]) >= 5100 else "cb3"] = "X"
+    return out
+
+
+def check_payers(q, income, limit):
+    """{entry: [(name, Decimal)]} for Schedule B, {} when the return doesn't need it."""
+    given = {key: q[key] for key in PAYER_ROWS if key in q}
+    for entry, (amount, _, _, _) in PAYER_ROWS.items():
+        if income[amount] > limit and entry not in given:
+            raise _no(f"Taxable {amount} over $1,500 needs Schedule B: list {entry}.")
+    if not given:
+        if "foreign_trust" in q:
+            raise _no("foreign_trust is only for a return with Schedule B.")
+        return {}
+    if q.get("foreign_trust") is not False:
+        raise _no("Schedule B line 8 needs foreign_trust answered false.",
+                  "A return with a foreign trust can need Form 3520, which is not printed.")
+    out = {}
+    for entry, (amount, line, rows, box) in PAYER_ROWS.items():
+        listed = given.get(entry, [])
+        if type(listed) is not list or len(listed) > rows:
+            raise _no(f"Schedule B {line} holds {rows} payers in {entry}.")
+        out[entry] = []
+        for row in listed:
+            if type(row) is not dict or set(row) != {"name", "amount"} or not isinstance(row["name"], str) \
+                    or not row["name"].strip() or not re.fullmatch(r"\d{1,9}(\.\d{1,2})?", str(row["amount"])):
+                raise _no(f"Each of {entry} needs a name and an amount of zero or more.")
+            problems = mail_problems(row["name"], {}) + too_wide([("name", row["name"], box)], 8)
+            if problems:
+                raise _no(f"{entry}: " + "; ".join(problems) + ".")
+            out[entry].append((row["name"].strip(), Decimal(str(row["amount"]))))
+        if sum((value for _, value in out[entry]), Decimal(0)) != income[amount]:
+            raise _no(f"{entry} do not add up to the {amount} on the return.")
+    return out
+
+
+def schedule_b(q, payers, keys):
+    """Schedule B print values. ``keys`` maps (page, box number) to the field map's key."""
+    from .schedule_b import schedule_b as figure
+
+    interest, dividends = ([(payer, f"{amount:.2f}") for payer, amount in payers[entry]]
+                           for entry in ("interest_payers", "dividend_payers"))
+    done = figure(interest=interest, excludable="0", dividends=dividends,
+                  part3={"7a": False, "8": False})
+    name, ssn = header(q)
+    out = {(1, "w1"): name, (1, "w2"): ssn, (1, "2"): done["line2"], (1, "4"): done["line4"],
+           (1, "6"): done["line6"]}
+    for entry, first in (("interest_payers", 3), ("dividend_payers", 34)):
+        for n, (payer, amount) in enumerate(payers[entry]):
+            out[1, keys[1, first + 2 * n]] = payer
+            out[1, keys[1, first + 2 * n + 1]] = f"{amount:.2f}"
+    if done["part3_required"]:
+        out[1, "cb2"] = out[1, "cb6"] = "X"  # lines 7a and 8: No
+    return out

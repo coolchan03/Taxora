@@ -128,3 +128,122 @@ def test_the_command_drafts_then_writes_the_filing_copy(tmp_path, capsys):
     digest = capsys.readouterr().out.split("Digest: ")[1].split()[0]
     assert filing_approval.main(["--form", "1040", str(source), str(out), "--reviewer", "R", "--digest", digest]) == 0
     assert all("NOT FOR FILING" not in t for t in pages(out.read_bytes()))
+
+
+def child(first, born, **change):
+    return {"first": first, "last": "Sample", "ssn": "000-00-00" + str(10 + len(first)), "relationship": "Child",
+            "birth_date": born, "lived_with_you": True, "lived_in_us": True, "student": False, "disabled": False,
+            "qualifying_child": True, "us_citizen_national_or_resident": True, "ssn_valid_for_work": True, **change}
+
+
+CLAIMS = {"filer_ssns_valid_for_work": True, "no_form_8862": True, "form_8867": "not a paid preparer"}
+
+
+def family():
+    """Joint, 100,000 of wages, a child of 8 and a student of 18: tax 7,746 less 2,200 and 500."""
+    q = joint()
+    q["dependents"] = [child("Ann", "2017-05-01"), child("Benny", "2007-02-01", student=True)]
+    q["confirm"]["has_dependents"] = True
+    q["claims"] = dict(CLAIMS)
+    return q
+
+
+def household():
+    """Head of household, 62,000 of wages, three children under 17.
+
+    62,000 - 23,625 = 38,375; 1,700 + 12% x (38,375 - 17,000) = 4,265. Of the 6,600 credit 4,265 covers the tax;
+    the smaller of 2,335 and 5,100 is refundable, within 15% x (62,000 - 2,500) = 8,925.
+    """
+    q = single()
+    q.update(filing_status="hoh", income={"wages": "62000", "medicare_wages": "62000"}, payments={"w2_withholding": "3000"},
+             dependents=[child("Ann", "2017-05-01"), child("Benny", "2015-05-01"), child("Carlos", "2009-01-01")])
+    q["confirm"]["has_dependents"] = True
+    q["claims"] = {**CLAIMS, "unmarried_on_dec_31": True, "paid_over_half_of_home_costs": True}
+    return q
+
+
+def saver():
+    """Single, 60,000 of wages and 2,000 of interest: 46,250 taxed at 1,192.50 + 12% x (46,275 - 11,925)."""
+    q = single()
+    q["income"].update(interest="2000", dividends="100")
+    q["income"]["wages"] = "59900"
+    q["interest_payers"] = [{"name": "First Bank", "amount": "1500"}, {"name": "Second Bank", "amount": "500"}]
+    q["dividend_payers"] = [{"name": "Index Fund", "amount": "100"}]
+    q["foreign_trust"] = False
+    return q
+
+
+@pytest.mark.parametrize("case,expected", [
+    (family, {"16": 7746, "19": 2700, "28": 0, "24": 5046, "34": 1954}),
+    (household, {"12e": 23625, "16": 4265, "19": 4265, "28": 2335, "34": 5335}),
+    (saver, {"2b": 2000, "16": 5315, "34": 685}),
+])
+def test_dependents_head_of_household_and_schedule_b_match_the_hand_figures(case, expected):
+    lines = f.compute(case())
+    assert {n: Decimal(lines[n]) for n in expected} == expected
+
+
+def test_schedule_8812_shows_the_steps():
+    form = f.figure(household())["1040s8"]
+    got = {n: Decimal(form[(1, n)]) for n in ("1", "3", "4", "5", "8", "12", "13", "14")}
+    assert got == {"1": 62000, "3": 62000, "4": 3, "5": 6600, "8": 6600, "12": 6600, "13": 4265, "14": 4265}
+    got = {n: Decimal(form[(2, n)]) for n in ("16a", "w1", "16b", "17", "18a", "19", "20", "27")}
+    assert got == {"16a": 2335, "w1": 3, "16b": 5100, "17": 2335, "18a": 62000, "19": 59500, "20": 8925, "27": 2335}
+    assert form[(1, "cb2")] == form[(2, "cb2")] == form[(2, "cb4")] == "X" and (2, "21") not in form
+    assert (2, "17") not in f.figure(family())["1040s8"]  # nothing is left over for the refundable credit
+
+
+def test_the_dependent_boxes_follow_the_facts():
+    page = f.figure(family())["1040"]
+    assert (page[(1, "w31")], page[(1, "w40")], page[(1, "w44")]) == ("Ann", "000000015", "Child")
+    assert all(page.get((1, box)) == "X" for box in ("cb16", "cb17", "cb21", "cb22", "cb27", "cb33", "cb36"))
+    assert not any((1, box) in page for box in ("cb18", "cb25", "cb34", "cb35"))
+
+
+@needs_templates
+@pytest.mark.parametrize("case,count,word", [(family, 4, "Ann"), (household, 4, "Carlos"), (saver, 3, "Second Bank")])
+def test_the_filing_copy_holds_its_schedules(case, count, word):
+    q = case()
+    text = pages(f.build_pdf(q, TEMPLATES, approval=approve(q)))
+    assert len(text) == count and all("NOT FOR FILING" not in t for t in text)
+    assert any(word in t for t in text)
+    assert all("NOT FOR FILING" in t for t in pages(f.build_pdf(q, TEMPLATES)))
+
+
+@pytest.mark.parametrize("case,change,why", [
+    (family, lambda q: q["confirm"].update(has_dependents=False), "has_dependents"),
+    (family, lambda q: q["dependents"][0].update(us_citizen_national_or_resident=False), "citizen"),
+    (family, lambda q: q["dependents"][0].update(birth_date="2026-02-01"), "birth_date"),
+    (family, lambda q: q["dependents"][0].update(ssn="000-00-0001"), "ssn"),
+    (family, lambda q: q["dependents"].extend([child("Dd", "2010-01-01")] * 3), "four"),
+    (family, lambda q: q.pop("claims"), "claims"),
+    (family, lambda q: q["claims"].update(form_8867="yes"), "8867"),
+    (family, lambda q: q["claims"].update(no_form_8862=False), "8862"),
+    (family, lambda q: q["income"].update(wages="60000"), "earned income credit"),
+    (household, lambda q: q["claims"].pop("unmarried_on_dec_31"), "unmarried"),
+    (household, lambda q: [d.update(lived_with_you=False, lived_in_us=False) for d in q["dependents"]], "(?i)head of household"),
+    (saver, lambda q: q["interest_payers"].pop(), "add up"),
+    (saver, lambda q: q.pop("foreign_trust"), "foreign_trust"),
+    (saver, lambda q: q.update(foreign_trust=True), "foreign_trust"),
+    (saver, lambda q: q.update(interest_payers=[{"name": "B", "amount": "100"}] * 20), "14"),
+])
+def test_what_the_schedules_cannot_support_is_refused(case, change, why):
+    q = case()
+    change(q)
+    with pytest.raises((DiagnosticError, ValueError), match=why):
+        approve(q)
+
+
+def test_an_unchanged_simple_return_keeps_its_digest():
+    """Approvals given before schedules existed stay valid."""
+    q = single()
+    content = {"input": q, "lines": f.compute(q)}
+    raw = json.dumps(content, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+    assert f.digest(q) == __import__("hashlib").sha256(raw.encode()).hexdigest()
+
+
+def test_the_family_sample_file_is_this_return():
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parent.parent / "examples" / "1040-family-filing-2025-synthetic.json"
+    assert json.loads(path.read_text(encoding="utf-8")) == family()

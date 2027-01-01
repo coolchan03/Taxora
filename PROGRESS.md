@@ -1,5 +1,13 @@
 # Taxora progress
 
+## 2027-01-01: Form 1040 copy to mail with Schedule B, dependents and head of household
+
+- **Form 1040 filing copies** (`taxora/individual_filing.py`, new `taxora/individual_schedules.py`) print Schedule B from a list of payers, and the dependents rows with Schedule 8812: child tax credit, credit for other dependents and the refundable credit. Head of household is accepted for an unmarried filer with a listed qualifying child at home.
+- **Checked by hand:** tax, credits and refunds of three synthetic returns match figures worked out in the tests. The printed pages were looked at.
+- **Approvals given before** to simple returns stay valid. The digest also covers the new schedules.
+- **Still refused:** see the Form 1040 entry in KNOWN_ISSUES.md. Form 8867 must be prepared by hand by a paid preparer.
+- **Checks:** the 286 test files that touch this code or the generated reports gave 3,396 passed, 71 skipped, 27 failed and 18 errors in a cloud container. Every failure and error is on the starting commit too (missing PDFs, Tk, PyMuPDF). The full suite was not rerun.
+
 ## 2027-01-01: supporting forms in a mailed 2025 Form 1065, Schedule D for Form 1120
 
 - **Form 1065 copy to mail** now carries Forms 4562, 4797, 8825 and Schedule D, filled from the entries (`taxora/business_attachments.py`). Property sold is a new `form_4797` list; its totals tie to page 1 line 6 and Schedule K line 10. The approval digest covers the attached pages.
