@@ -18,6 +18,7 @@ HOH = (("filing_status", "hoh"),)
 SEP, HEALTH = "business.has_sep", "business.has_health_insurance"
 DRIVES = "depreciation.depreciates_vehicle"
 HOME_METHOD = "business.home_office_method"
+NOT_IN_A_SECOND = ("no_home_office", "no_depreciation_or_form_4562", "no_health_insurance_or_retirement_plan_deduction")
 SAME = "business.same_address"          # typed answers that are stored another way
 MONTHS = "months"
 SHARED = {"shared.ssns": "filer_ssns_valid_for_work", "shared.form_8867": "form_8867", "shared.no_8862": "no_form_8862"}
@@ -272,9 +273,59 @@ def _withdrawn(who, label, when=()):
                help="Numbers from the Form 5329 instructions. 01 and 06 are not for IRAs; 07, 08 and 09 are only for IRAs." if not when else "")]
 
 
+def _trade(b):
+    """The first questions about a business, at paths that begin with `b`."""
+    same, car = b + "same_address", ((b + "has_vehicle", "yes"),)
+    return [
+        _f(b + "owner", "Owner", "choice", choices=(("taxpayer", "Taxpayer"), ("spouse", "Spouse"))),
+        _f(b + "profession", "Business or profession"),
+        _f(b + "code", "Business code", help="Six digits from the Schedule C instructions."),
+        _f(b + "name", "Business name", optional=True), _f(b + "ein", "Employer ID number (EIN)", optional=True),
+        _ask(same, "Is the business address the same as on the return?"),
+        _f(b + "address.street", "Business street address", when=((same, "no"),)),
+        _f(b + "address.city_state_zip", "Business city, state and ZIP code", when=((same, "no"),)),
+        _f(b + "accounting_method", "Accounting method", "choice", choices=(("cash", "Cash"), ("accrual", "Accrual"))),
+        _ask(b + "started_in_2025", "Did the business start in 2025?"),
+        _ask(b + "made_1099_payments", "Did it make payments that need a Form 1099?"),
+        _ask(b + "will_file_1099s", "Were or will those Forms 1099 be filed?", when=((b + "made_1099_payments", "yes"),)),
+        _money(b + "gross_receipts", "Gross receipts", optional=False),
+        _money(b + "returns", "Returns and allowances", "Enter 0 for none.", optional=False),
+        _money(b + "social_security_wages", "Owner's W-2 social security wages (boxes 3 and 7)", "Enter 0 without a W-2.",
+               optional=False),
+        *(_money(f"{b}expenses.{line}", f"Line {line}: {label}",
+                 "After the 50% limit." if line == "24b" else "") for line, label in _EXPENSES),
+        _ask(b + "has_vehicle", "Are there car and truck expenses on line 9?"),
+        _f(b + "vehicle.placed_in_service", "Vehicle first used for business", "date", when=car),
+        _f(b + "vehicle.business_miles", "Business miles in 2025", "whole", when=car),
+        _f(b + "vehicle.commuting_miles", "Commuting miles in 2025", "whole", when=car),
+        _f(b + "vehicle.other_miles", "Other miles in 2025", "whole", when=car),
+        _ask(b + "vehicle.available_off_duty", "Available for personal use off duty?", when=car),
+        _ask(b + "vehicle.another_vehicle", "Is another vehicle available for personal use?", when=car),
+        _ask(b + "vehicle.evidence_is_written", "Is the evidence for the miles in writing?", when=car)]
+
+
+def _loss(b):
+    return _ask(b + "loss_all_at_risk", "If there is a loss, is all the money put into the business at risk?",
+             "Leave blank if there is no loss.", optional=True)
+
+
+def _trade_facts(b):
+    return [
+        _fact(b + "facts.materially_participated", "The owner took an active part (material participation)"),
+        _fact(b + "facts.no_inventory_or_cost_of_goods", "No inventory or cost of goods sold"),
+        _fact(b + "facts.not_a_statutory_employee", "Not a statutory employee"),
+        _fact(b + "facts.income_is_qualified_business_income", "All the profit is qualified business income"),
+        _fact(b + "facts.no_qbi_loss_carried_forward", "No qualified business loss carried over from 2024")]
+
+
+def _other_expenses(b):
+    return _table(b + "other_expenses", "Other expense", "Add another expense", 9,
+                       [_f("name", "Expense"), _money("amount", "Amount", optional=False)], optional=True)
+
+
 def screens():
+    c = "second_business."
     b, g, e, r, a = "business.", "capital_gains.", "earned_income_credit.", "retirement.", "itemized."
-    car = (("business.has_vehicle", "yes"),)
     j = "adjustments."
     sep, health = ((SEP, "yes"),), ((HEALTH, "yes"),)
     v = "depreciation.vehicle."
@@ -425,31 +476,7 @@ def screens():
             gate=_ask("gate.early", "Was IRA or pension money taken out before age 59½?",
                       "Code 1 in box 7 of Form 1099-R usually means this.")),
         _screen("Business (Schedule C)", [
-            _f(b + "owner", "Owner", "choice", choices=(("taxpayer", "Taxpayer"), ("spouse", "Spouse"))),
-            _f(b + "profession", "Business or profession"),
-            _f(b + "code", "Business code", help="Six digits from the Schedule C instructions."),
-            _f(b + "name", "Business name", optional=True), _f(b + "ein", "Employer ID number (EIN)", optional=True),
-            _ask(SAME, "Is the business address the same as on the return?"),
-            _f(b + "address.street", "Business street address", when=((SAME, "no"),)),
-            _f(b + "address.city_state_zip", "Business city, state and ZIP code", when=((SAME, "no"),)),
-            _f(b + "accounting_method", "Accounting method", "choice", choices=(("cash", "Cash"), ("accrual", "Accrual"))),
-            _ask(b + "started_in_2025", "Did the business start in 2025?"),
-            _ask(b + "made_1099_payments", "Did it make payments that need a Form 1099?"),
-            _ask(b + "will_file_1099s", "Were or will those Forms 1099 be filed?", when=((b + "made_1099_payments", "yes"),)),
-            _money(b + "gross_receipts", "Gross receipts", optional=False),
-            _money(b + "returns", "Returns and allowances", "Enter 0 for none.", optional=False),
-            _money(b + "social_security_wages", "Owner's W-2 social security wages (boxes 3 and 7)", "Enter 0 without a W-2.",
-                   optional=False),
-            *(_money(f"{b}expenses.{line}", f"Line {line}: {label}",
-                     "After the 50% limit." if line == "24b" else "") for line, label in _EXPENSES),
-            _ask(b + "has_vehicle", "Are there car and truck expenses on line 9?"),
-            _f(b + "vehicle.placed_in_service", "Vehicle first used for business", "date", when=car),
-            _f(b + "vehicle.business_miles", "Business miles in 2025", "whole", when=car),
-            _f(b + "vehicle.commuting_miles", "Commuting miles in 2025", "whole", when=car),
-            _f(b + "vehicle.other_miles", "Other miles in 2025", "whole", when=car),
-            _ask(b + "vehicle.available_off_duty", "Available for personal use off duty?", when=car),
-            _ask(b + "vehicle.another_vehicle", "Is another vehicle available for personal use?", when=car),
-            _ask(b + "vehicle.evidence_is_written", "Is the evidence for the miles in writing?", when=car),
+            *_trade(b),
             _f(HOME_METHOD, "Home office deduction", "choice", choices=(
                 ("none", "None"), ("simplified", "Simplified: $5 a square foot, up to 300"),
                 ("actual", "Actual expenses (Form 8829)"))),
@@ -474,8 +501,7 @@ def screens():
             _fact(x + "facts.no_casualty_loss_or_home_improvement", "No casualty loss and no improvement to the home", when=actual),
             _fact(x + "facts.mortgage_only_to_buy_build_or_improve",
                   "Any mortgage was only to buy, build or improve the home", when=actual),
-            _ask(b + "loss_all_at_risk", "If there is a loss, is all the money put into the business at risk?",
-                 "Leave blank if there is no loss.", optional=True),
+            _loss(b),
             _ask(SEP, "Deduct the owner's own SEP contribution?"),
             _f(b + "sep.contribution", "SEP contribution for 2025", "money", when=sep),
             _fact(b + "sep.facts.plan_allows_twenty_five_percent", "The SEP plan allows contributions of 25% of pay", when=sep),
@@ -490,14 +516,13 @@ def screens():
             _fact(b + "health_insurance.facts.no_marketplace_coverage", "The health plan is not Marketplace coverage", when=health),
             _fact(b + "health_insurance.facts.no_long_term_care_premiums", "No long-term care premiums", when=health),
             _fact(b + "health_insurance.facts.not_also_on_schedule_a", "The health premiums are not also entered as medical costs", when=health),
-            _fact(b + "facts.materially_participated", "The owner took an active part (material participation)"),
-            _fact(b + "facts.no_inventory_or_cost_of_goods", "No inventory or cost of goods sold"),
-            _fact(b + "facts.not_a_statutory_employee", "Not a statutory employee"),
-            _fact(b + "facts.income_is_qualified_business_income", "All the profit is qualified business income"),
-            _fact(b + "facts.no_qbi_loss_carried_forward", "No qualified business loss carried over from 2024")],
-            gate=_ask("gate.business", "Is there a business?", "One sole proprietorship."),
-            tables=[_table(b + "other_expenses", "Other expense", "Add another expense", 9,
-                           [_f("name", "Expense"), _money("amount", "Amount", optional=False)], optional=True)]),
+            *_trade_facts(b)],
+            gate=_ask("gate.business", "Is there a business?", "A sole proprietorship. A second one has its own section."),
+            tables=[_other_expenses(b)]),
+        _screen("Second business (Schedule C)", [*_trade(c), _loss(c), *_trade_facts(c)],
+            gate=_ask("gate.second_business", "Is there a second business?",
+                      "Of the same owner, or one of each spouse. Put any equipment, home office, SEP or health insurance with the first."),
+            when=(("gate.business", "yes"),), tables=[_other_expenses(c)]),
         _screen("Equipment and depreciation (Form 4562)", [
             _money(d + "section_179_carryover", "Section 179 deduction carried over from 2024", "Enter 0 for none.", optional=False),
             _f(DRIVES, "Depreciate a car or truck?", "choice",
@@ -789,7 +814,7 @@ def screens():
 
 # The part of the return each yes or no question stands for, when it isn't a stored answer itself.
 GATES = {"gate.schedule_b": ("interest_payers", "dividend_payers", "foreign_trust"), "gate.retirement": ("retirement",), "gate.early": ("early_withdrawals",),
-         "gate.business": ("business",), "gate.sales": ("capital_gains",), "gate.eic": ("earned_income_credit",),
+         "gate.business": ("business",), "gate.second_business": ("second_business",), "gate.sales": ("capital_gains",), "gate.eic": ("earned_income_credit",),
          "gate.deposit": ("direct_deposit",),
          "gate.depreciation": ("depreciation",),
          "gate.adjustments": ("adjustments",), "gate.ira": ("ira_deduction",), "gate.ira_basis": ("ira_basis",),
@@ -834,7 +859,7 @@ def _read(fields, given, answers, where, missing):
         if text or field["kind"] == "fact":
             out.append((field["path"], _stored(field, text)))
         elif field["optional"]:
-            if field["kind"] == "text" and (field["path"].startswith("business.") or field["path"] == "code"):
+            if field["kind"] == "text" and (field["path"].startswith(("business.", "second_business.")) or field["path"] == "code"):
                 out.append((field["path"], ""))  # stored blank
         else:
             missing.append(f"{where}: {field['label']}")
@@ -930,7 +955,13 @@ def _join(q, answers):
         if "home_expenses" in business:
             for column in ("indirect", "direct"):
                 business["home_expenses"].setdefault(column, {})
-        if business.pop("has_vehicle") != ("9" in business.setdefault("expenses", {})):
+    second = q.get("second_business")
+    if second:
+        if second.pop("same_address"):
+            second["address"] = SAME_ADDRESS
+        second["facts"].update(dict.fromkeys(NOT_IN_A_SECOND, True))
+    for entry in (business, second):
+        if entry and entry.pop("has_vehicle") != ("9" in entry.setdefault("expenses", {})):
             raise _no("Line 9 and the question about car and truck expenses don't agree.",
                       "Enter the line 9 amount and answer Yes, or leave line 9 blank and answer No.")
     return q
@@ -980,7 +1011,7 @@ def from_return(q):
                     rows[path][-1][MONTHS] = _typed(months[n])
         elif path == "earned_income_credit.months_lived_with_you":
             continue
-        elif path in ("confirm.tips_overtime_or_car_loan_deduction", "business.address", "retirement.facts.no_early_distribution_tax", "business.facts.no_home_office", "business.facts.no_depreciation_or_form_4562",
+        elif path in ("confirm.tips_overtime_or_car_loan_deduction", "business.address", "second_business.address", *(f"second_business.facts.{name}" for name in NOT_IN_A_SECOND), "retirement.facts.no_early_distribution_tax", "business.facts.no_home_office", "business.facts.no_depreciation_or_form_4562",
                       "business.facts.no_health_insurance_or_retirement_plan_deduction"):
             continue
         elif renamed.get(path, path) in known:
@@ -999,4 +1030,7 @@ def from_return(q):
         fields[HEALTH] = "yes" if "health_insurance" in q["business"] else "no"
         fields[HOME_METHOD] = "simplified" if "home_office" in q["business"] else "actual" if "home_expenses" in q["business"] else "none"
         fields["business.has_vehicle"] = "yes" if "vehicle" in q["business"] else "no"
+    if "second_business" in q:
+        fields["second_business.same_address"] = "yes" if q["second_business"].get("address") == SAME_ADDRESS else "no"
+        fields["second_business.has_vehicle"] = "yes" if "vehicle" in q["second_business"] else "no"
     return {"fields": fields, "tables": rows}

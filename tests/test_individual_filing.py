@@ -2682,6 +2682,93 @@ def test_partner_earnings_it_cannot_figure_are_refused(make, why):
         f.figure(make())
 
 
+def second_trade(receipts="20000", **change):
+    return trade(receipts, **{"profession": "Photography", "code": "541920", "expenses": {}, "other_expenses": [], **change})
+
+
+def two_trades():
+    """The 50,000 of `designer`, earned in two businesses: 30,000 and 20,000."""
+    return {**designer(), "business": trade("42000"), "second_business": second_trade()}
+
+
+def working_couple():
+    """A business of 50,000 for one spouse and 20,000 for the other.
+
+    Self-employment tax 7,064.78 + 18,470 x 15.3% = 2,825.91; halves 3,532.39 + 1,412.96 = 4,945.35. Income 65,054.65, less
+    31,500 = 33,554.65, less 20% of it, 6,710.93 = 26,843.72 taxed: 2,385 + 12% x (26,825 - 23,850) = 2,742.
+    """
+    q = joint()
+    q.update(income={"wages": "0", "medicare_wages": "0"}, payments={}, business=trade(),
+             second_business=second_trade(owner="spouse", name="Pat's Photos", ein="12-3456789"))
+    return q
+
+
+def test_one_owners_two_businesses_owe_the_same_tax_as_one():
+    lines, own, sheets = f.compute(two_trades()), f.compute(designer()), f.figure(two_trades())
+    assert {n: Decimal(lines[n]) for n in own} == {n: Decimal(own[n]) for n in own}
+    first, second = sheets["1040sc"]
+    assert _amounts(first, (1, "31")) == [30000] and _amounts(second, (1, "31")) == [20000] and second[1, "w3"] == "Photography"
+    assert _amounts(sheets["1040sse"], (1, "2"), (1, "13")) == [50000, Decimal("3532.39")]
+    assert _amounts(sheets["8995"], (1, "w5"), (1, "w8"), (1, "2")) == [Decimal("27880.57"), Decimal("18587.04"), Decimal("46467.61")]
+
+
+def test_each_spouse_with_a_business_gets_a_schedule_se():
+    lines, sheets = f.compute(working_couple()), f.figure(working_couple())
+    expected = {"8": 70000, "10": "4945.35", "11a": "65054.65", "13a": "6710.93", "15": "26843.72", "16": 2742, "23": "9890.69", "24": "12632.69"}
+    assert {n: Decimal(lines[n]) for n in expected} == {n: Decimal(v) for n, v in expected.items()}
+    first, second = sheets["1040sse"]
+    assert first[1, "w2"] == "Sam Sample" and second[1, "w2"] == "Pat Sample" and second[1, "w1"] == "000-00-0002"
+    assert _amounts(second, (1, "2"), (1, "12")) == [20000, Decimal("2825.91")]
+    assert _amounts(sheets["1040s1"], (1, "3"), (1, "10"), (2, "15"), (2, "26")) == [70000, 70000, Decimal("4945.35"), Decimal("4945.35")]
+    assert _amounts(sheets["1040s2"], (1, "4"), (2, "21")) == [Decimal("9890.69")] * 2
+    assert sheets["8995"][1, "w6"] == "Pat's Photos" and _amounts(sheets["8995"], (1, "w8")) == [Decimal("18587.04")]
+
+
+def test_a_small_second_business_owes_no_self_employment_tax_for_that_spouse():
+    sheets = f.figure({**working_couple(), "second_business": second_trade("400", owner="spouse")})
+    assert sheets["1040sse"][1, "w2"] == "Sam Sample" and _amounts(sheets["1040s2"], (1, "4")) == [Decimal("7064.78")]
+
+
+def test_a_second_business_loss_lowers_the_owners_self_employment_tax():
+    """30,000 - 8,000 = 22,000 of net earnings."""
+    loss = second_trade("2000", expenses={"8": "10000"}, loss_all_at_risk=True)
+    sheets = f.figure({**two_trades(), "income": {"wages": "40000", "medicare_wages": "40000"}, "second_business": loss})
+    assert _amounts(sheets["1040sse"], (1, "2")) == [22000] and (1, "cb12") in sheets["1040sc"][1]
+    assert _amounts(sheets["8995"], (1, "w8")) == [-8000]
+
+
+@pytest.mark.parametrize("change,why", [
+    ({"business": None}, "second_business"),
+    ({"second_business": second_trade(owner="spouse")}, "second business.*owner"),
+    ({"second_business": second_trade(home_office={})}, "second business.*home_office"),
+    ({"second_business": second_trade(social_security_wages="5")}, "W-2"),
+    ({"business": trade("42000", sep={"contribution": "100", "facts": dict(SEP_FACTS)}, facts={
+        **BUSINESS_FACTS, "no_health_insurance_or_retirement_plan_deduction": False})}, "SEP"),
+])
+def test_a_second_business_it_cannot_figure_is_refused(change, why):
+    q = {**two_trades(), **change}
+    if q["business"] is None:
+        del q["business"]
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(q)
+
+
+def test_two_businesses_that_need_form_8995_a_are_refused():
+    q = {**two_trades(), "business": trade("300000")}
+    q["high_income"] = {"medicare_tax_withheld": "0", "state_tax_on_investment_income": "0", "facts": dict(HIGH_FACTS)}
+    with pytest.raises(DiagnosticError, match="two businesses need Form 8995-A"):
+        f.figure(q)
+
+
+def test_a_second_businesss_profit_raises_the_section_179_limit():
+    """50,000 before the 60,000 deduction, so 10,000 of it is used only because of the second business's 40,000."""
+    q = equipped(item(cost="60000", section_179="60000"))
+    q["business"]["loss_all_at_risk"] = True
+    q["second_business"] = second_trade("40000")
+    first = f.figure(q)["1040sc"][0]
+    assert _amounts(first, (1, "13"), (1, "31")) == [60000, -10000]
+
+
 def k1_gains(**gains):
     """Single, 60,000 of wages, and 1,000 short-term and 2,000 long-term from an investment partnership.
 

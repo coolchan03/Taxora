@@ -1,4 +1,4 @@
-"""One sole proprietorship on the 2025 Form 1040 filing copy: Schedules C, SE, 1 and 2 and Form 8995.
+"""One or two sole proprietorships on the 2025 Form 1040 filing copy: Schedules C, SE, 1 and 2 and Form 8995.
 
 The amounts come from `schedule_c`, `schedule_se` and the return engine's Form 8995 worksheet; this module
 checks the entries and places the results. Sources: f1040sc--2025.pdf, f1040sse--2025.pdf, f8995--2025.pdf,
@@ -13,6 +13,10 @@ The owner's SEP contribution is Schedule 1 line 16: at most 20% of profit less h
 (Publication 560, 2025, read as a stored web copy on 2027-01-01). Health insurance is line 17: the worksheet in the Form
 1040 instructions, which `schedule1_1040.se_health_insurance` cites. Both lower qualified business income, not earned income.
 
+A second business has the same entries without equipment depreciation, a home office, a SEP or health insurance. One owner's
+two businesses share a Schedule SE; spouses with one each file two. Half of the owner's self-employment tax lowers the
+qualified business income of each business in proportion to its profit.
+
 Refused rather than guessed: a loss that needs Form 6198, Form 461 or a net operating loss computation, inventory, a statutory employee, retirement plans other than a SEP,
 and the health insurance cases that need Form 7206 or Publication 974.
 """
@@ -22,6 +26,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from . import individual_equipment as equipment, individual_home as home, individual_qbi as limited
 from .corporate_filing import mail_problems
+from .diagnostics import DiagnosticError
 from .individual_schedules import _no, _whole_amount, header
 from .schedule1_1040 import se_health_insurance
 from .schedule_c import EXPENSE_LINES, PRINTED_OTHER_EXPENSE_ROWS, schedule_c
@@ -36,6 +41,7 @@ REQUIRED = {"owner", "profession", "code", "name", "ein", "address", "accounting
             "social_security_wages", "facts"}
 OPTIONAL = {"will_file_1099s", "vehicle", "home_office", "home_expenses", "loss_all_at_risk", "sep",
             "health_insurance"}
+SECOND_TAKES = REQUIRED | {"will_file_1099s", "vehicle", "loss_all_at_risk"}
 SEP_FACTS = ("plan_allows_twenty_five_percent", "no_employees_in_the_plan_and_no_other_plan", "paid_by_the_due_date")
 HEALTH_FACTS = ("plan_set_up_under_this_business", "no_month_eligible_for_a_subsidized_employer_plan",
                 "no_marketplace_coverage", "no_long_term_care_premiums", "not_also_on_schedule_a")
@@ -137,7 +143,72 @@ def _check_text(q, given):
 
 
 def figure(q, income):
-    """{"c", "se", "profit", "half"} for the business, or None without one."""
+    """The business, or both together, or None without one.
+
+    "se" has lines 6 and 12 of every Schedule SE added up, "schedules_se" the (owner, Schedule SE, profit) to print,
+    "parts" each business, and "qbi" its name, number and qualified business income.
+    """
+    if "second_business" not in q:
+        first = _figure(q, income)
+        if first:
+            first.update(parts=[first], schedules_se=[(q["business"]["owner"], first["se"], first["profit"])],
+                         qbi=[_qbi_row(q, q["business"], first["profit"] - first["adjustments"])])
+        return first
+    if "business" not in q:
+        raise _no("second_business is given without a business.", "Enter it as the business.")
+    given, other = q["business"], q["second_business"]
+    unknown = sorted(set(other) - SECOND_TAKES) if type(other) is dict else ["entries"]
+    if unknown:
+        raise _no("The second business doesn't take: " + ", ".join(unknown) + ".",
+                  "Enter the business with equipment, a home office, a SEP or health insurance as the first one.")
+    try:
+        second = _figure(second_return(q), income)
+    except DiagnosticError as error:
+        raise _no(f"In the second business: {error.diagnostic.message}", error.diagnostic.fix) from None
+    first = _figure(q, income, second["profit"])
+    parts, same = [first, second], given["owner"] == other["owner"]
+    wages = [Decimal(str(row["social_security_wages"])) for row in (given, other)]
+    if same:
+        if {"sep", "health_insurance"} & set(given):
+            raise _no("A SEP or health insurance deduction for an owner with two businesses is not figured here.",
+                      "Figure it by hand.")
+        if wages[0] != wages[1]:
+            raise _no("Both businesses have the same owner, so their W-2 social security wages must be the same.")
+        profit = first["profit"] + second["profit"]
+        se = _schedule_se(f"{profit:.2f}", wages[0])
+        half, gained = Decimal(se["lines"]["13"]), [max(part["profit"], Decimal(0)) for part in parts]
+        later = (half * gained[1] / sum(gained)).quantize(Decimal("0.01"), ROUND_HALF_UP) if half else Decimal(0)
+        halves, schedules_se = [half - later, later], [(given["owner"], se, profit)]
+    else:
+        if sum(wages) > income["medicare_wages"]:
+            raise _no("The owners' W-2 social security wages can't add up to more than medicare_wages.")
+        halves = [part["half"] for part in parts]
+        schedules_se = [(row["owner"], part["se"], part["profit"]) for row, part in zip((given, other), parts)]
+    owed = [se for _, se, _ in schedules_se if not se["stop"]]
+    both = {name: first[name] + second[name] for name in ("profit", "sep", "health")}
+    half = sum(halves)
+    return {**first, **both, "half": half, "adjustments": half + both["sep"] + both["health"], "parts": parts, "schedules_se": schedules_se,
+            "se": {"stop": not owed, "lines": {line: f"{sum((Decimal(se['lines'][line]) for se in owed), Decimal(0)):.2f}" for line in ("6", "12")}},
+            "qbi": [_qbi_row(q, row, part["profit"] - share - part["sep"] - part["health"]) for row, part, share in zip((given, other), parts, halves)]}
+
+
+def second_return(q):
+    """The return with the second business in the place of the first."""
+    return {**{name: value for name, value in q.items() if name not in ("second_business", "depreciation", "business_deduction")},
+            "business": q["second_business"]}
+
+
+def _qbi_row(q, given, amount):
+    return given["name"].strip() or given["profession"].strip(), given["ein"] or _ssn(q[given["owner"]]), amount
+
+
+def _schedule_se(profit, wages):
+    return schedule_se(line_1a="0", line_1b="0", line_2=profit, line_5a="0", line_8a=f"{wages:.2f}", line_8b="0", line_8c="0",
+                       optional_method=False)
+
+
+def _figure(q, income, other_profit=Decimal(0)):
+    """{"c", "se", "profit", "half"} for the business, or None without one. `other_profit` is the second business's."""
     if "business" not in q:
         equipment.check(q)  # refuses equipment without a business
         return None
@@ -198,7 +269,7 @@ def figure(q, income):
                           form8829=bool(office["form"])), office
 
     if gear:
-        gear = equipment.figure(q, gear, lambda other: Decimal(figured(other)[0]["line31"]) + income["wages"])
+        gear = equipment.figure(q, gear, lambda other: Decimal(figured(other)[0]["line31"]) + income["wages"] + other_profit)
     c, office = figured(gear["total"] if gear else 0)
     profit = Decimal(c["line31"])
     if (profit < 0) != (given.get("loss_all_at_risk") is True) or "loss_all_at_risk" in given and profit >= 0:
@@ -213,8 +284,7 @@ def figure(q, income):
                   "Enter the owner's own W-2 boxes 3 and 7, or 0.")
     if wages > income["medicare_wages"]:
         raise _no("business social_security_wages can't be more than medicare_wages.")
-    se = schedule_se(line_1a="0", line_1b="0", line_2=c["line31"], line_5a="0", line_8a=f"{wages:.2f}", line_8b="0",
-                     line_8c="0", optional_method=False)
+    se = _schedule_se(c["line31"], wages)
     half = Decimal(se["lines"]["13"])
     sep, health = _adjustments(given, profit, half)
     return {"c": c, "se": se, "sep": sep, "health": health, "adjustments": half + sep + health, "office": office, "equipment": gear, "profit": profit, "half": half}
@@ -225,8 +295,16 @@ def engine_inputs(trade, limits):
     if trade is None:
         return {}
     part2 = {line: f"{trade[name]:.2f}" for line, name in (("16", "sep"), ("17", "health")) if trade[name]}
-    return {"schedule_c": trade["c"], "schedule_se": trade["se"], **({"schedule1": {"part2": part2}} if part2 else {}),
-            "qbi": {"trades": [{"qbi": f"{trade['profit'] - trade['adjustments']:.2f}", **limits}]}}
+    if len(trade["parts"]) > 1:  # the engine takes one of each schedule, so these go in as Schedule 1 and 2 lines
+        if limits:
+            raise _no("business_deduction is for one business.", "With two, prepare Form 8995-A by hand.")
+        if trade["half"]:
+            part2["15"] = f"{trade['half']:.2f}"
+        taken = {}
+    else:
+        taken = {"schedule_c": trade["c"], "schedule_se": trade["se"]}
+    return {**taken, **({"schedule1": {"part2": part2}} if part2 else {}),
+            "qbi": {"trades": [{"qbi": f"{amount:.2f}", **limits} for _, _, amount in trade["qbi"]]}}
 
 
 def _ssn(person):
@@ -281,7 +359,10 @@ def print_values(q, trade, qbi):
     owner = q[given["owner"]]
     top = dict(zip(((1, "w1"), (1, "w2")), header(q)))
     profit, half, tax = (f"{v:.2f}" for v in (trade["profit"], trade["half"], Decimal(se["12"])))
-    out = {"1040sc": _schedule_c_values(q, trade), "1040s1": {**top, (1, "3"): profit, (1, "10"): profit}}
+    pages = [_schedule_c_values(q, trade["parts"][0])]
+    if "second_business" in q:
+        pages.append(_schedule_c_values(second_return(q), trade["parts"][1]))
+    out = {"1040sc": pages if len(pages) > 1 else pages[0], "1040s1": {**top, (1, "3"): profit, (1, "10"): profit}}
     if trade["equipment"] and trade["equipment"]["form"]:
         out["4562"] = equipment.print_values(trade["equipment"], {"name": top[1, "w1"], "ein": _ssn(owner)},
                                              given["profession"].strip(), given.get("vehicle"))
@@ -296,9 +377,15 @@ def print_values(q, trade, qbi):
     if not trade["se"]["stop"]:  # under $400 of net earnings there is no tax and no Schedule SE
         out["1040s1"][2, "15"] = half
         out["1040s2"] = {**top, (1, "4"): tax, (2, "21"): tax}
-        lines = {**se, "2": profit}
-        out["1040sse"] = {(1, "w1"): _ssn(owner), (1, "w2"): f"{owner['first'].strip()} {owner['last'].strip()}",
-                          **{(1, line): lines[line] for line in SE_LINES}}
-    out.update(limited.print_values(q, trade, qbi, given["name"].strip() or given["profession"].strip(),
-                                    given["ein"] or _ssn(owner)))
+        sheets = []
+        for who, one, earned in trade["schedules_se"]:
+            if not one["stop"]:
+                lines = {**one["lines"], "2": f"{earned:.2f}"}
+                sheets.append({(1, "w1"): _ssn(q[who]), (1, "w2"): f"{q[who]['first'].strip()} {q[who]['last'].strip()}",
+                               **{(1, line): lines[line] for line in SE_LINES}})
+        out["1040sse"] = sheets if len(sheets) > 1 else sheets[0]
+    out.update(limited.print_values(q, trade, qbi, *trade["qbi"][0][:2]))
+    if "8995" in out:
+        for n, (name, number, amount) in enumerate(trade["qbi"]):
+            out["8995"].update({(1, f"w{3 + 3 * n}"): name, (1, f"w{4 + 3 * n}"): number, (1, f"w{5 + 3 * n}"): f"{amount:.2f}"})
     return out

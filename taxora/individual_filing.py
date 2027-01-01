@@ -63,7 +63,7 @@ INCOME = ("wages", "medicare_wages", "interest", "dividends", "qualified_dividen
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "foreign_accounts", "foreign_tax", "marketplace", "age_blind",
-            "retirement", "early_withdrawals", "itemized", "earned_income_credit", "direct_deposit", "business", "business_deduction", "capital_gains", "depreciation",
+            "retirement", "early_withdrawals", "itemized", "earned_income_credit", "direct_deposit", "business", "second_business", "business_deduction", "capital_gains", "depreciation",
             "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "high_income", "home_energy", "household", "k1_income", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
             *additional.ENTRIES}
 PERSON = ("first", "last", "ssn", "occupation")
@@ -223,7 +223,7 @@ def _figured(q):
                "26": payments["estimated_payments"], "30": 0}
     credits = {"filer_tins": ["valid_ssn"] * (2 if "spouse" in q else 1), "dependents": dependents} if dependents else None
     if credits and trade:
-        credits["business_profit"] = trade["c"]["line31"]
+        credits["business_profit"] = f"{trade['profit']:.2f}"
     elif credits and partner:
         credits["business_profit"] = f"{partner['profit']:.2f}"
     amt = {"schedule1a_line37": seniors["37"]} if seniors else {}
@@ -233,6 +233,7 @@ def _figured(q):
     engine = business.engine_inputs(trade, limited.inputs(q, trade))
     if partner:
         engine["schedule_se"] = partner["se"]
+    two = bool(trade) and len(trade["parts"]) > 1
     if k1 and k1["qbi"]:
         engine["qbi"] = {"trades": [*engine.get("qbi", {}).get("trades", []), *({"qbi": row["qbi"]} for row in k1["qbi"])]}
     engine.update(limited.dividends(income, engine))
@@ -240,11 +241,11 @@ def _figured(q):
     if extra:
         part2 = {**engine.get("schedule1", {}).get("part2", {}), **{line: f"{v:.2f}" for line, v in extra.items()}}
         engine["schedule1"] = {"part2": part2}
-    part1 = {line: f"{v:.2f}" for line, v in {**unusual, **({"5": schedule_e} if rent or k1 else {})}.items()}
+    part1 = {line: f"{v:.2f}" for line, v in {**unusual, **({"5": schedule_e} if rent or k1 else {}), **({"3": trade["profit"]} if two else {})}.items()}
     if part1:
         engine.setdefault("schedule1", {})["part1"] = part1
     given = dict(filing_status=q["filing_status"], itemized=bool(itemized), child_credits=credits, education=extras.education(q),
-                                schedule2={**extra_taxes, **({"1a": f"{owed_back:.2f}"} if owed_back else {})} or None,
+                                schedule2={**extra_taxes, **({"4": trade["se"]["lines"]["12"]} if two and not trade["se"]["stop"] else {}), **({"1a": f"{owed_back:.2f}"} if owed_back else {})} or None,
                                 eic=eic.inputs(q, income, work, gains, rent, tax_exempt + (k1["passive"] if k1 else 0)), **engine,
                                 capital={"schedule_d": gains["input"]} if gains else None,
                                 schedule_a_line7=f"{itemized['7']:.2f}" if itemized else None,
@@ -307,6 +308,8 @@ def _figured(q):
                   "35a": lines["34"], "36": "0.00"})
     qbi = result["trace"].get("qbi")
     if qbi:
+        if two and qbi["form"] != "8995":
+            raise _no("With this income, two businesses need Form 8995-A with more than one column.", "Prepare Form 8995-A by hand.")
         limited.check(q, trade, qbi)
         if k1 and k1["qbi"] and qbi["form"] != "8995":
             raise _no("With this income, Schedule K-1 business income needs Form 8995-A for more than one owner's figures.",
@@ -315,10 +318,8 @@ def _figured(q):
     if partner:
         attached.update(passthrough.work_values(q, partner, money(lines["10"])))
     if k1 and k1["qbi"]:
-        attached["8995"].update(passthrough.form_8995_rows(k1, 1 if trade else 0))
+        attached["8995"].update(passthrough.form_8995_rows(k1, len(trade["parts"]) if trade else 0))
         attached["8995"].update({(1, line): qbi["line_candidates"][line] for line in ("2", "4", "5")})
-        if trade:
-            attached["8995"][1, "w5"] = money(trade["profit"] - trade["adjustments"])  # its own row, not the total
     if rich:
         attached.update(high.print_values(q, rich))
     if soon and not soon["direct"]:

@@ -1,5 +1,10 @@
 # Taxora progress
 
+## 2027-01-01: A second business on a mailed 2025 Form 1040
+
+- **Two sole proprietorships**, of one owner or one for each spouse, print two Schedules C, a Schedule SE for each owner and both businesses on Form 8995 (`second_business`, `taxora/individual_business.py`).
+- **Checks:** one owner's two businesses give the same return as one business with the same total. A couple's sample matches hand figures, and every printed page and the phone-size screen were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
 ## 2027-01-01: Partners' self-employment earnings on a mailed 2025 Form 1040
 
 - **A partner's earnings** (Schedule K-1 box 14, code A) print on Schedule SE and count for the earned income, child tax and child care credits, the IRA deduction and the Additional Medicare Tax. Guaranteed payments go on Schedule E line 28 column (k) (`taxora/individual_k1.py`).

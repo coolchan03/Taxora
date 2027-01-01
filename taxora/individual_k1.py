@@ -139,7 +139,7 @@ def figure(q, income, gains=None):
     if passive and "rentals" in q:
         raise _no("Passive Schedule K-1 income beside the filers' own rentals belongs together on Form 8582, which is not figured here.",
                   "Prepare Schedule E and Form 8582 by hand.")
-    if sum(bool(row["qbi"]) for row in rows) + ("business" in q) > 5:
+    if sum(bool(row["qbi"]) for row in rows) + ("business" in q) + ("second_business" in q) > 5:
         raise _no("Form 8995 has room for five businesses.", "More need a statement, by hand.")
     work = _work(q, given, rows, income)
     return {"rows": rows, "work": work, "net": active + passive, "active": active, "passive": passive,
