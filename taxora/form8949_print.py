@@ -40,8 +40,9 @@ def _page(rows, box, page):
         values[(page, f"r{n}.c")] = _text(row.get("sold", ""), "Date sold")
         values[(page, f"r{n}.d")] = usd(proceeds)
         values[(page, f"r{n}.e")] = usd(cost)
-        if adj:
+        if adj or str(row.get("code") or "").strip():  # some codes go with no adjustment
             values[(page, f"r{n}.f")] = _text(row.get("code", ""), "Adjustment code")
+        if adj:
             values[(page, f"r{n}.g")] = usd(adj)
         values[(page, f"r{n}.h")] = usd(gain)
     values.update({(page, "2.d"): usd(d), (page, "2.e"): usd(e), (page, "2.g"): usd(g), (page, "2.h"): usd(h)})

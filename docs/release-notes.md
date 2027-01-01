@@ -15,7 +15,7 @@
 - **2025 Form 1120-S copy to mail** for simple returns: page 1 receipts, payments, refund and item G, both addresses and the service center on each Schedule K-1, and a Section 199A statement and Schedule K-3 notice for each shareholder (`docs/FILING_COPIES.md`).
 - **2025 Forms 4562 and 4797** are filled on the official pages from the equipment entered on a Form 1120 or 1120-S return, so those returns can be mailed (`taxora/business_attachments.py`).
 - **2025 Form 1120-S** also prints Form 8825 (up to eight rentals) and Schedule D for direct sales.
-- **2025 Form 1065 copy to mail** now carries Forms 4562, 4797, 8825 and Schedule D, filled from the entries. Form 1120 prints Schedule D.
+- **2025 Form 1065 copy to mail** now carries Forms 4562, 4797, 8825 and Schedule D, filled from the entries. Form 1120 prints Schedule D. Form 8949 prints for all three business returns from a list of sales.
 - **Fix:** the new Form 4562 for a Form 1120-S no longer adds section 179 to line 22.
 - **Aera import:** contra balances (accumulated depreciation, overdrafts, deficits) are accepted and listed for review.
 

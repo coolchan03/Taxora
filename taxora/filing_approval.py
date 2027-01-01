@@ -91,8 +91,10 @@ def _attached_gaps(q, forms):
         if any("section 280A" in note for note in rentals["review"]):
             out.append("the section 280A limit for a rental property with personal use")
     if gains:
-        if gains["form_8949_attached"]:
+        if gains["form_8949_attached"] and "form_8949" not in q:
             out.append("Form 8949 behind Schedule D (Form 1065)")
+        if gains["qof_disposed"]:
+            out.append("the added reporting for a qualified opportunity fund disposal")
         out += [f"the form behind Schedule D (Form 1065) line {line}" for line in ("4", "5", "6", "11", "12", "13")
                 if float(gains["lines"][line])]
         if not {"8", "9a"} >= set(gains["schedule_k"]):

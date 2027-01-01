@@ -208,6 +208,11 @@ def test_a_1120_with_an_equipment_gain_prints_schedule_d():
     _, _, manifest = build_1120_pdf(q, TEMPLATES, approval=cf.approve(
         "1120", q, reviewer="R. Reviewer", date="2026-12-30", digest=cf.digest("1120", q)))
     assert {"4797", "1120sd"} <= {form["form"] for form in manifest["forms"]}
+    from test_business_8949 import long_sale
+    q["sources"]["schedule_d"] = {"form_8949": [long_sale(proceeds="60")]}  # no gain, so income stays
+    _, _, manifest = build_1120_pdf(q, TEMPLATES, approval=cf.approve(
+        "1120", q, reviewer="R. Reviewer", date="2026-12-30", digest=cf.digest("1120", q)))
+    assert "8949" in {form["form"] for form in manifest["forms"]}
 
 
 def _set(path, value):

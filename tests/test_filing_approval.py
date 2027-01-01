@@ -309,3 +309,46 @@ def test_amortization_part_vi_is_filled_on_form_4562():
     assert fa.not_printed(q, build(q)) == []
     _, _, manifest = build_1065_pdf(q, TEMPLATES, approval=approved(q))
     assert "4562" in [item["form"] for item in manifest["forms"]]
+
+
+def sales_on_8949():
+    from taxora.individual_payroll import digest
+    from test_business_8949 import long_sale, sale as short_sale
+
+    q = gains(form_8949_boxes=[{"box": "B", "proceeds": "100", "cost": "400", "adjustments": "0"},
+                               {"box": "E", "proceeds": "1000", "cost": "100", "adjustments": "0"}])
+    x = q["schedule_d"]["workpaper"]
+    x.update(line_1a=None, line_8a=None)
+    q["schedule_d"]["digest"] = digest(x)
+    q["form_8949"] = [short_sale(cost="400"), long_sale(proceeds="1000", cost="100")]
+    return q
+
+
+@needs_templates
+def test_a_mailed_return_carries_form_8949():
+    q = sales_on_8949()
+    _, pdf, manifest = build_1065_pdf(q, TEMPLATES, approval=approved(q))
+    assert {"1065sd", "8949"} <= {item["form"] for item in manifest["forms"]}
+    assert sum("10 sh. EXAMPLE" in page for page in pages(pdf)) == 2
+
+
+def test_form_8949_rows_must_add_up_to_schedule_d():
+    from taxora.form1065_return import build
+
+    q = sales_on_8949()
+    q["form_8949"][0]["cost"] = "401"
+    with pytest.raises((DiagnosticError, ValueError), match="Form 8949"):
+        build(q)
+    del q["schedule_d"]
+    with pytest.raises((DiagnosticError, ValueError), match="schedule_d"):
+        build(q)
+
+
+def test_an_opportunity_fund_sale_is_still_refused():
+    from taxora.form1065_return import build
+    from taxora.individual_payroll import digest
+
+    q = sales_on_8949()
+    q["schedule_d"]["workpaper"]["qof_disposed"] = True
+    q["schedule_d"]["digest"] = digest(q["schedule_d"]["workpaper"])
+    assert "opportunity fund" in "; ".join(fa.not_printed(q, build(q)))

@@ -52,6 +52,7 @@ from . import form1065_schedule_d as schedule_d_module
 from .form1065_schedule_b1 import schedule_b1 as build_schedule_b1
 from .form1065_schedule_b2 import schedule_b2 as build_schedule_b2
 from . import form1065_other_deductions
+from . import business_8949
 from . import corporate_4562
 from . import corporate_4797
 from . import form4562_amortization
@@ -65,7 +66,7 @@ OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachm
             "schedule_b1", "schedule_b2", "other_deductions", "depreciation", "capital_gain_detail",
             "investment_income", "amt_depreciation", "self_employment_worksheet", "preparer",
             "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2",
-            "form4562_amortization", "header_print", "form_4797"}
+            "form4562_amortization", "header_print", "form_4797", "form_8949"}
 GAIN_DETAIL = ("9b", "9c")
 INVESTMENT = {"20A": "20a", "20B": "20b"}
 # Schedule K lines whose amounts are portfolio income that line 20a investment income reports.
@@ -292,6 +293,21 @@ def _page1_with_sales(q):
     return page
 
 
+def _tie_form_8949(rows, schedule_d):
+    """The listed sales must add up to every Form 8949 line of Schedule D."""
+    if schedule_d is None:
+        raise guided("Form 8949", "line 2",
+            "form_8949 needs the schedule_d entry its totals go to.",
+            "Add schedule_d with the Form 8949 box totals, or remove form_8949.")
+    listed = business_8949.totals(rows)
+    for line in ("1b", "2", "3", "8b", "9", "10"):
+        for column, amount in schedule_d["lines"][line].items():
+            if money(amount) != listed.get(line, {}).get(column, ZERO):
+                raise guided("Form 8949", "line 2",
+                    f"The Form 8949 sales do not add up to Schedule D line {line} column ({column}).",
+                    "Correct the sales in form_8949 or the box totals in schedule_d.")
+
+
 def _attachments(q, sched_b):
     """Optional Form 8825, Schedule D (Form 1065) and Schedules B-1 and B-2; the package ties them."""
     out = {}
@@ -299,6 +315,8 @@ def _attachments(q, sched_b):
         out["form8825"] = _reviewed(q, "form8825", form8825_module)
     if "schedule_d" in q:
         out["schedule_d"] = _reviewed(q, "schedule_d", schedule_d_module)
+    if "form_8949" in q:
+        _tie_form_8949(q["form_8949"], out.get("schedule_d"))
     if "schedule_b1" in q:
         given = q["schedule_b1"]
         if type(given) is not dict or set(given) != {"entities", "individuals_or_estates"}:
@@ -720,7 +738,7 @@ def build(q, *, tax_year=2025):
     if tax_year == 2024:
         blocked = sorted(set(q) & {"k2k3_exception", "k2", "self_employment_worksheet",
                                    "form8825", "schedule_d", "depreciation", "form4562_amortization",
-                                   "header_print", "form_4797"})
+                                   "header_print", "form_4797", "form_8949"})
         if blocked:
             raise guided("Form 1065", "tax year",
                 "Tax year 2024 does not support these 2025-pinned inputs: " + ", ".join(blocked)

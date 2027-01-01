@@ -4,6 +4,7 @@ from io import BytesIO
 
 from pypdf import PdfReader, PdfWriter
 
+from . import business_8949
 from .money import money
 from .diagnostics import refuse
 
@@ -32,6 +33,24 @@ def compute(data, *, equipment_gain=0, undistributed=0):
     return {"1ad": sp, "1ae": sb, "1ah": short, "7": short,
             "8ad": lp, "8ae": lb, "8ah": lp - lb, "11": equipment_gain, "14": dist, "15": long,
             "10": undistributed, "16": line16, "17": line17, "18": line16 + line17}
+
+
+def figure(data, *, equipment_gain=0):
+    """`compute` for a business return, whose entry may also list Form 8949 sales under form_8949.
+
+    The result then has "form_8949": {Schedule D line: columns (d), (e), (g) and (h)}.
+    """
+    if type(data) is not dict or "form_8949" not in data:
+        return compute(data, equipment_gain=equipment_gain)
+    direct = {key: value for key, value in data.items() if key != "form_8949"}
+    out = compute(direct or dict.fromkeys(FIELDS, 0) | {"direct_only": True}, equipment_gain=equipment_gain)
+    out["form_8949"] = lines = business_8949.totals(data["form_8949"])
+    zero = money("0")
+    short = out["7"] + sum((lines[line]["h"] for line in ("1b", "2", "3") if line in lines), zero)
+    long = out["15"] + sum((lines[line]["h"] for line in ("8b", "9", "10") if line in lines), zero)
+    line16, line17 = max(zero, short + min(zero, long)), max(zero, long + min(zero, short))
+    out.update({"7": short, "15": long, "16": line16, "17": line17, "18": line16 + line17})
+    return out
 
 
 def append_pdf(writer, root, identity, lines):

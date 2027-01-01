@@ -8,7 +8,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from . import corporate_4562, corporate_4797, corporate_schedule_d, form4562_pdf
+from . import business_8949, corporate_4562, corporate_4797, corporate_schedule_d, form4562_pdf, form8949_print
 from .diagnostics import refuse
 
 MAPS = Path(__file__).resolve().parent.parent / "data" / "pdf_field_maps"
@@ -65,19 +65,35 @@ def form4797(source, header, *, pass_through=False):
     return _translate("4797", {1: {**first, **sales.first}, 2: sales.second})
 
 
+# Schedule D (Form 1120): the box for column (d) of each Form 8949 line; (e), (g) and (h) follow it.
+_FIRST_BOX_1120 = {"1b": 7, "2": 11, "3": 15, "8b": 24, "9": 28, "10": 32}
+
+
 def schedule_d_1120(source, sales, header):
     """Schedule D (Form 1120) values from the direct sales and the Form 4797 gain; {} without either."""
     gain = corporate_4797.compute(sales).capital if sales is not None else 0
     if source is None and not gain:
         return {}
-    lines = corporate_schedule_d.compute(source, equipment_gain=gain)
+    lines = corporate_schedule_d.figure(source, equipment_gain=gain)
     out = {(1, "w1"): header["name"], (1, "w2"): header["ein"]} if header else {}
     out[1, "cb2"] = "X"  # direct_only confirms that no qualified opportunity fund was disposed of
     for box, key in (("w4", "1ad"), ("w5", "1ae"), ("w6", "1ah"), ("7", "7"), ("w21", "8ad"), ("w22", "8ae"),
                      ("w23", "8ah"), ("11", "11"), ("14", "14"), ("15", "15"), ("16", "16"), ("17", "17"),
                      ("18", "18")):
         out[1, box] = f"{lines[key]:.2f}"
+    for line, columns in lines.get("form_8949", {}).items():
+        for column, key in enumerate("degh"):
+            out[1, f"w{_FIRST_BOX_1120[line] + column}"] = f"{columns[key]:.2f}"
     return out
+
+
+def form8949(rows, header):
+    """Form 8949 pages for the reviewed sales, one dictionary for each printed form; [] without any."""
+    if not rows:
+        return []
+    business_8949.totals(rows)
+    header = header or {"name": "", "ein": ""}
+    return form8949_print.sheets(rows, header["name"], header["ein"])
 
 
 _GAIN_ROWS = ("1a", "1b", "2", "3", "8a", "8b", "9", "10")
@@ -105,12 +121,14 @@ def schedule_d_1120s(source, header):
     """Schedule D (Form 1120-S) values from the reviewed direct sales; {} without any."""
     if source is None:
         return {}
-    gains = corporate_schedule_d.compute(source)
+    gains = corporate_schedule_d.figure(source)
     out = {(1, "w1"): header["name"], (1, "w2"): header["ein"]} if header else {}
     out[1, "cb2"] = "X"  # direct_only confirms that no qualified opportunity fund was disposed of
     for line, key in (("1a.d", "1ad"), ("1a.e", "1ae"), ("1a.h", "1ah"), ("7", "7"), ("8a.d", "8ad"),
                       ("8a.e", "8ae"), ("8a.h", "8ah"), ("13", "14"), ("15", "15")):
         out[1, line] = f"{gains[key]:.2f}"
+    for line, columns in gains.get("form_8949", {}).items():
+        out.update({(1, f"{line}.{key}"): f"{columns[key]:.2f}" for key in "degh"})
     return out
 
 

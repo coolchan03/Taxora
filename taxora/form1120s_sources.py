@@ -61,8 +61,8 @@ def apply(page1, sources):
         # Only lines 7 and 17 carry on: line 5 and line 10 are the signed ways in to each.
         page["form4797_inputs"] = {"part1": [], "line5": f"{sales.line7:.2f}", "line10": f"{sales.ordinary:.2f}"}
     if "schedule_d" in sources:
-        gains = corporate_schedule_d.compute(sources["schedule_d"])
-        detail["schedule_d"] = {"7": gains["7"], "15": gains["15"]}
+        gains = corporate_schedule_d.figure(sources["schedule_d"])
+        detail["schedule_d"] = {key: gains[key] for key in ("7", "15", "form_8949") if key in gains}
     if "form_1125e" in sources:
         comp = form1125e.compute(sources["form_1125e"])
         detail["form_1125e"] = comp

@@ -45,7 +45,7 @@ Statements are needed for Schedule L lines that say "attach statement" (`p4:L18.
 |---|---|
 | `sources.form_4562` | Form 4562 |
 | `sources.form_4797` | Form 4797. Confirm `no_section_179`: property expensed under section 179 is reported on each Schedule K-1 instead |
-| `sources.schedule_d` | Schedule D: sales with basis reported to the IRS and no adjustments, and fund distributions |
+| `sources.schedule_d` | Schedule D: sales with basis reported to the IRS and no adjustments, and fund distributions. List other sales under its `form_8949` |
 | `form8825` | Form 8825, one rental activity and up to eight properties. With depreciation, `filing.rental_form_4562` must be `"not required"` |
 
 A return that needs a form this set doesn't print is refused, and the
@@ -57,9 +57,13 @@ message names the line. The signature, preparer and direct deposit boxes stay bl
 |---|---|---|
 | 1065 | `depreciation.form4562`, `form4562_amortization` | Form 4562. Line 22 leaves out section 179, which goes on the Schedules K-1 |
 | 1065 | `form_4797` | Form 4797, from the list of property sold. Also enter line 17 as `page1.net_gain_4797`. Confirm `no_section_179` |
-| 1065 | `schedule_d` | Schedule D: sales on lines 1a and 8a, and fund distributions. Form 8949 sales are refused |
+| 1065 | `schedule_d` | Schedule D: sales on lines 1a and 8a, Form 8949 box totals, and fund distributions |
+| 1065 | `form_8949` | Form 8949. The sales must add up to the box totals in `schedule_d` |
 | 1065 | `form8825` | Form 8825, one rental activity and up to eight properties. With rental depreciation, `depreciation` must be `{"form4562_required": false}` |
-| 1120 | `sources.schedule_d` | Schedule D, with the section 1231 gain from `sources.form_4797` on line 11 |
+| 1120 | `sources.schedule_d` | Schedule D, with the section 1231 gain from `sources.form_4797` on line 11. List Form 8949 sales under its `form_8949` |
+
+Each Form 8949 sale has `box`, `description`, `acquired`, `sold`, `proceeds`, `cost`, `adjustment`, `code` and
+`reviewed`. Dates are MM/DD/YYYY; `acquired` may also be `VARIOUS` or `INHERITED`.
 
 ## `--form state`
 

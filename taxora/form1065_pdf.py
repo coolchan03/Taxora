@@ -680,7 +680,7 @@ def return_pdf(q, *, header_print=None):
 
 
 # Official PDF forms the mapped print set can hold besides the primary Form 1065.
-SET_FORMS = ("1065sk1", "1065sd", "4562", "4797", "8825")
+SET_FORMS = ("1065sk1", "1065sd", "4562", "4797", "8825", "8949")
 # Return attachments whose official 2025 form has no mapped print template in this build.
 UNMAPPED_ATTACHMENTS = {"schedule_b1": "Schedule B-1",
                         "schedule_b2": "Schedule B-2"}
@@ -929,6 +929,8 @@ def required_from_inputs(q, result, tax_year=2025):
         if tax_year == 2024:
             raise PrintSetError("2024 Schedule D (Form 1065) official PDF printing is not verified: no 2024 field map.")
         required.add("1065sd")
+    if "form_8949" in q:
+        required.add("8949")
     depreciation = q.get("depreciation")
     if "form4562_amortization" in q or \
             isinstance(depreciation, dict) and depreciation.get("form4562_required") is True:
@@ -955,6 +957,7 @@ def attached_values(result, q):
         out["8825"] = business_attachments.form8825(forms["form8825"], header)
     if forms.get("schedule_d"):
         out["1065sd"] = business_attachments.schedule_d_1065(forms["schedule_d"], header)
+    out["8949"] = business_attachments.form8949(q.get("form_8949"), header)
     return {form: values for form, values in out.items() if values}
 
 

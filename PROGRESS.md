@@ -4,9 +4,10 @@
 
 - **Form 1065 copy to mail** now carries Forms 4562, 4797, 8825 and Schedule D, filled from the entries (`taxora/business_attachments.py`). Property sold is a new `form_4797` list; its totals tie to page 1 line 6 and Schedule K line 10. The approval digest covers the attached pages.
 - **Form 1120** prints Schedule D, with the Form 4797 gain on line 11, and can be mailed with it.
+- **Form 8949** prints for Forms 1065, 1120 and 1120-S from a list of sales (`taxora/business_8949.py`). Each sale's box is checked against its dates, and the totals go to, or must equal, the Schedule D lines. A Form 8949 code without an adjustment now prints; it was left blank before.
 - **Fixes:** Form 4562 line 22 on a Form 1120-S wrongly included section 179 (i4562, line 22). A Form 1065 with amortization could be approved for mailing without its Form 4562 Part VI; the form is now included.
 - **Still refused:** see the Form 1065 entry in KNOWN_ISSUES.md.
-- **Checks:** the 379 test files that touch these forms gave 4,102 passed, 63 skipped, 62 failed and 17 errors in a cloud container, counting three out-of-date generated reports that were refreshed and rerun. The failures and errors are the same ones the starting commit has there (missing PDFs, Tk, PyMuPDF). The full suite was not rerun. Filled Schedules D, Form 4562 and Form 4797 were rendered and looked at. Nothing is e-filed or reviewed by a tax professional.
+- **Checks:** the 389 test files that touch these forms gave 4,243 passed, 65 skipped, 62 failed and 17 errors in a cloud container. The failures and errors are the same ones the starting commit has there (missing PDFs, Tk, PyMuPDF). The full suite was not rerun. Filled Schedules D and Forms 4562, 4797 and 8949 were rendered and looked at. Nothing is e-filed or reviewed by a tax professional.
 
 ## 2027-01-01: 2025 Form 1120-S copy to mail
 

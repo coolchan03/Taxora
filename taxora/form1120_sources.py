@@ -82,7 +82,7 @@ def apply(page1, sources):
             raise refuse('Form 1120', '11', "Form 4797 sends section 1231 gain to Schedule D line 11; give schedule_d "
                              "(null when there are no other capital transactions).", "Form 4797 sends section 1231 gain to Schedule D line 11; give schedule_d "
                              "(null when there are no other capital transactions).")
-        capital = corporate_schedule_d.compute(sources["schedule_d"], equipment_gain=transfer)
+        capital = corporate_schedule_d.figure(sources["schedule_d"], equipment_gain=transfer)
         detail["schedule_d"] = capital
         page["capital_gain_net_income"] = _text(capital["18"])
     if "form_4562" in sources:

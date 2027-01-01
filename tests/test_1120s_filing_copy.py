@@ -376,6 +376,16 @@ def test_a_return_with_stock_sales_prints_schedule_d_and_can_be_mailed():
     assert "1120ssd" in [item["form"] for item in manifest["forms"]]
 
 
+@needs_templates
+def test_form_8949_sales_print_and_can_be_mailed():
+    from test_business_8949 import long_sale, sale
+
+    q = gains_case()
+    q["sources"]["schedule_d"] = {"form_8949": [sale(cost="400"), long_sale(proceeds="1100", cost="100")]}
+    _, _, manifest = build_1120s_pdf(q, TEMPLATES, approval=approve(q))
+    assert {"1120ssd", "8949"} <= {item["form"] for item in manifest["forms"]}
+
+
 @pytest.mark.parametrize("line,amount", [("7", "-299"), ("8a", "999")])
 def test_schedule_k_gains_must_equal_schedule_d(line, amount):
     q = gains_case()

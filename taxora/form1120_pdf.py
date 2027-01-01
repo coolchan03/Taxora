@@ -378,6 +378,8 @@ def required_from_inputs(q, result, year=2025):
         required.add("4797")
     if "schedule_d" in sources and year == 2025:
         required.add("1120sd")
+        if "form_8949" in sources["schedule_d"]:
+            required.add("8949")
     if "form_4562" in sources or _form4562_values(result, year):
         required.add("4562")
     return required
@@ -421,6 +423,9 @@ def form_values(result, q, year=2025):
         if "schedule_d" in sources:
             values["1120sd"] = business_attachments.schedule_d_1120(
                 raw_sources.get("schedule_d"), raw_sources.get("form_4797"), _header(q))
+            sales = business_attachments.form8949((raw_sources.get("schedule_d") or {}).get("form_8949"), _header(q))
+            if sales:
+                values["8949"] = sales
     return values
 
 

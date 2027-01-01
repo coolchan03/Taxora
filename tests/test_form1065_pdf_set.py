@@ -50,7 +50,7 @@ class RequiredFromInputs(unittest.TestCase):
         self.assertEqual(required_from_inputs(q, {}), {"1065sk1", "8825", "1065sd"})
 
     def test_mapped_form_keys(self):
-        self.assertEqual(set(SET_FORMS), {"1065sk1", "1065sd", "4562", "4797", "8825"})
+        self.assertEqual(set(SET_FORMS), {"1065sk1", "1065sd", "4562", "4797", "8825", "8949"})
 
     def test_2024_refuses_header_print(self):
         with self.assertRaises(PrintSetError):
