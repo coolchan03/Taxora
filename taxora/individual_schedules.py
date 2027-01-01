@@ -2,7 +2,7 @@
 
 Sources: f1040--2025.pdf (dependents rows 1-7), f1040s8--2025.pdf and f1040sb--2025.pdf. The credit is
 figured by `schedule8812_limits` through `form1040_from_data`; this module checks what was entered and
-places it in the printed boxes. Refused rather than guessed: more than four dependents, a dependent who
+places it in the printed boxes. Refused rather than guessed: more than ten dependents, a dependent who
 is not a U.S. citizen, national or resident or has no Social Security number, a credit that was disallowed before (Form 8862), and a head of household whose
 qualifying person is not a listed qualifying child who lived with them.
 
@@ -32,6 +32,8 @@ TEXT_BOXES = (("first", 31), ("last", 35), ("ssn", 39), ("relationship", 43))  #
 CHECK_BOXES = {"lived_with_you": (16, 17, 18, 19), "lived_in_us": (21, 22, 23, 24),
                "student": (25, 27, 29, 31), "disabled": (26, 28, 30, 32),
                "ctc": (33, 35, 37, 39), "odc": (34, 36, 38, 40)}  # Form 1040 cb16-cb40
+ROWS = 4  # dependents Form 1040 has room for; the rest go on a statement
+MOST_DEPENDENTS = 10
 PAYER_ROWS = {"interest_payers": ("interest", "line 1", 14, 331), "dividend_payers": ("dividends", "line 5", 15, 259)}
 
 
@@ -239,8 +241,8 @@ def check_dependents(q):
         if claims is not None:
             raise _no("claims is only for a return with dependents or a head of household.")
         return []
-    if len(people) > 4:
-        raise _no("Form 1040 has rows for four dependents; more need a statement this printer does not produce.")
+    if len(people) > MOST_DEPENDENTS:
+        raise _no("A return here takes up to ten dependents.", "Prepare a return with more by hand.")
     wanted = {"filer_ssns_valid_for_work", "no_form_8862", "form_8867", *(HOH_TESTS if hoh else ())}
     if type(claims) is not dict or set(claims) != wanted:
         raise _no("claims must answer exactly: " + ", ".join(sorted(wanted)) + ".")
@@ -292,12 +294,29 @@ def check_dependents(q):
 def dependent_boxes(q, trace):
     """{(1, map key): text} for the dependents rows of Form 1040."""
     out = {}
-    for n, (person, line) in enumerate(zip(q.get("dependents", []), trace)):
+    if len(q.get("dependents", [])) > ROWS:
+        out[1, "cb20"] = "X"  # more than four dependents
+    for n, (person, line) in enumerate(list(zip(q.get("dependents", []), trace))[:ROWS]):
         for key, first in TEXT_BOXES:
             out[1, f"w{first + n}"] = person[key].replace("-", "") if key == "ssn" else person[key].strip()
         ticked = {**person, "ctc": line == "line 4", "odc": line == "line 6"}
         out.update({(1, f"cb{boxes[n]}"): "X" for key, boxes in CHECK_BOXES.items() if ticked[key]})
     return out
+
+
+def dependent_statement(q, trace):
+    """[(text, answer)] rows for the dependents Form 1040 has no room for, asking what its dependents section asks."""
+    rows = []
+    for n, (person, line) in enumerate(list(zip(q.get("dependents", []), trace))[ROWS:], ROWS + 1):
+        yes = lambda key: "Yes" if person[key] else "No"
+        rows += [(f"Dependent {n}: {person['first'].strip()} {person['last'].strip()}", ""), ("  (3) SSN", person["ssn"]),
+                 (f"  (4) Relationship: {person['relationship'].strip()}", ""),
+                 ("  (5)(a) Lived with you more than half of 2025", yes("lived_with_you")),
+                 ("  (5)(b) And in the U.S.", yes("lived_in_us")), ("  (6) Full-time student", yes("student")),
+                 ("  (6) Permanently and totally disabled", yes("disabled")),
+                 ("  (7) Child tax credit", "Yes" if line == "line 4" else "No"),
+                 ("  (7) Credit for other dependents", "Yes" if line == "line 6" else "No"), ("", "")]
+    return rows
 
 
 def header(q):
@@ -307,13 +326,39 @@ def header(q):
     return " & ".join(names), f"{digits[:3]}-{digits[3:5]}-{digits[5:]}"
 
 
+WITHHELD_FACTS = ("no_additional_medicare_tax_withheld_or_owed", "no_railroad_retirement_tax",
+                  "no_social_security_withheld_over_the_yearly_limit")
+
+
+def payroll_withheld(q, income):
+    """W-2 boxes 4 and 6 together, for Schedule 8812 line 21; None when they are needed but not given."""
+    wages = income["medicare_wages"]
+    if "payroll_taxes_withheld" not in q:
+        return None if wages else Decimal(0)
+    given = q["payroll_taxes_withheld"]
+    if type(given) is not dict or set(given) != {"social_security", "medicare", "facts"}:
+        raise _no("payroll_taxes_withheld needs exactly: facts, medicare, social_security.")
+    facts = given["facts"]
+    wrong = [fact for fact in WITHHELD_FACTS if type(facts) is not dict or facts.get(fact) is not True]
+    if wrong or set(facts) != set(WITHHELD_FACTS):
+        raise _no("payroll_taxes_withheld needs these facts true: " + ", ".join(wrong or WITHHELD_FACTS) + ".",
+                  "Otherwise the Schedule 8812 instructions' worksheet is needed. Prepare it by hand.")
+    social, medicare = (_whole_amount(given[name], f"payroll_taxes_withheld {name}") for name in ("social_security", "medicare"))
+    if abs(medicare - wages * Decimal("0.0145")) > 1:
+        raise _no("payroll_taxes_withheld medicare is not 1.45% of medicare_wages.", "Check boxes 5 and 6 of every W-2.")
+    if social > wages * Decimal("0.062") + 1:
+        raise _no("payroll_taxes_withheld social_security is more than 6.2% of medicare_wages.", "Check boxes 4 and 5 of every W-2.")
+    return social + medicare
+
+
+NEEDS_BOXES = ("Three or more children and little earned income need W-2 boxes 4 and 6 (Schedule 8812 Part II-B).",
+               "Add the payroll_taxes_withheld entry.")
+
+
 def schedule_8812(q, result):
     """Schedule 8812 print values from the figured credit."""
     lines, skipped = result["lines"], set(result["skipped_lines"])
     name, ssn = header(q)
-    if result["part_ii_b_used"]:
-        raise _no("Schedule 8812 Part II-B is needed (three or more children and little earned income); "
-                  "it takes W-2 boxes 4 and 6, which are not entered here.")
     out = {(1, "w1"): name, (1, "w2"): ssn, (1, "cb2"): "X"}  # line 12: line 8 is more than line 11
     out.update({(1, line): str(lines[line]) for line in ("1", "3", "4", "5", "6", "7", "8", "9", "10", "11",
                                                        "12", "13", "14")})
@@ -328,6 +373,8 @@ def schedule_8812(q, result):
         out[2, "cb1"] = "X"
     else:
         out[2, "cb2"], out[2, "19"] = "X", lines["19"]
+    if result["part_ii_b_used"]:
+        out.update({(2, str(line)): lines[str(line)] for line in range(21, 27)})
     out[2, "cb4" if Decimal(lines["16b"]) >= 5100 else "cb3"] = "X"
     return out
 

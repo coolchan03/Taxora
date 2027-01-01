@@ -36,6 +36,8 @@
 - **Businesses with inventory** print the cost of goods sold in Part III of Schedule C.
 - **Rollovers and charitable gifts paid by an IRA** are left out of income, with their boxes on Form 1040 lines 4c and 5c.
 - **A child who lives with the other parent** can be claimed with that parent's signed Form 8332, and Taxora lists what to attach to the return.
+- **Up to ten dependents**, with those past the fourth on a statement page.
+- **Three or more children on a low income:** the refundable child tax credit prints Schedule 8812 Part II-B from W-2 boxes 4 and 6.
 - **Head of household** now also works through a child the other parent claims, a parent, or another close relative. A child the other parent claims still counts for the earned income credit.
 - **Partnership, S corporation and trust income** without losses prints on Schedule E page 2 and its capital gains on Schedule D, with Form 7203 for an S corporation distribution. A partner's self-employment earnings print on Schedule SE.
 - **2025 Form 1040 copies to mail** take income up to $500,000, with the Additional Medicare Tax and net investment income tax (Forms 8959 and 8960).
@@ -45,7 +47,7 @@
 - **Windows app:** the Filing copies window can now type a 2025 Form 1040, with the same questions as the web and Android apps.
 - **Typed form for a 2025 Form 1040 copy to mail** in the web and Android apps, instead of writing a JSON file. Blank questions are marked. Form 1120-S is now on the Filing copies list there too.
 - **Fixed: losses on 2025 forms that print their own parentheses**, such as Form 8995 line 16 and Schedule D line 21, no longer show a minus sign inside them on printed copies.
-- **2025 Form 1040 copy to mail** now takes Schedule B, up to four dependents with Schedule 8812, head of household, filers 65 or over or blind (Schedule 1-A), pensions, IRA income, social security, itemized deductions (Schedule A) the earned income credit (Schedule EIC), stock and fund sales (Schedule D and Form 8949) and one sole proprietorship (Schedules C, SE, 1 and 2 and Form 8995), with depreciation of equipment and of a vehicle first used in 2025 (Form 4562), a home office (simplified method or Form 8829), and the owner's SEP and health insurance deductions. A refund can go to a bank account (lines 35b to 35d).
+- **2025 Form 1040 copy to mail** now takes Schedule B, up to ten dependents with Schedule 8812, head of household, filers 65 or over or blind (Schedule 1-A), pensions, IRA income, social security, itemized deductions (Schedule A) the earned income credit (Schedule EIC), stock and fund sales (Schedule D and Form 8949) and one sole proprietorship (Schedules C, SE, 1 and 2 and Form 8995), with depreciation of equipment and of a vehicle first used in 2025 (Form 4562), a home office (simplified method or Form 8829), and the owner's SEP and health insurance deductions. A refund can go to a bank account (lines 35b to 35d).
 - **Aera import:** contra balances (accumulated depreciation, overdrafts, deficits) are accepted and listed for review.
 
 ## 1.0.14 (2026-12-30)

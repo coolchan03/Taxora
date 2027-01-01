@@ -215,7 +215,7 @@ def test_the_filing_copy_holds_its_schedules(case, count, word):
     (family, lambda q: q["dependents"][0].update(us_citizen_national_or_resident=False), "citizen"),
     (family, lambda q: q["dependents"][0].update(birth_date="2026-02-01"), "birth_date"),
     (family, lambda q: q["dependents"][0].update(ssn="000-00-0001"), "ssn"),
-    (family, lambda q: q["dependents"].extend([child("Dd", "2010-01-01")] * 3), "four"),
+    (family, lambda q: q["dependents"].extend([child("Dd", "2010-01-01")] * 9), "ten"),
     (family, lambda q: q.pop("claims"), "claims"),
     (family, lambda q: q["claims"].update(form_8867="yes"), "8867"),
     (family, lambda q: q["claims"].update(no_form_8862=False), "8862"),
@@ -3027,6 +3027,97 @@ def _lacking(make, *path):
     (lambda: {**released_child(), "home_person": {"kind": "parent", "dependent": "1", "facts": dict(PARENT_FACTS)}}, "head of household"),
 ])
 def test_head_of_household_cases_that_do_not_fit_are_refused(make, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(make())
+
+
+def test_solar_costs_with_three_children_use_the_payroll_taxes_withheld():
+    """40,000 of wages: 853 of tax is less than the child credit Worksheet B leaves, so the whole solar credit carries over."""
+    q = greener_home(_wages(three_children(), "40000"), solar_electric="15000", battery="5000")
+    q["payroll_taxes_withheld"].update(social_security="2480", medicare="580")
+    assert Decimal(f.compute(q)["20"]) == 0 and "5695" in f.figure(q)
+    del q["payroll_taxes_withheld"]
+    with pytest.raises(DiagnosticError, match="payroll_taxes_withheld"):
+        f.figure(q)
+
+
+def big_family():
+    """Joint, 150,000 of wages, five children under 17 and a student of 18.
+
+    118,500 taxed: 2,385 + 8,772 + 22% x 21,550 = 15,898, less 5 x 2,200 and 500 = 4,398.
+    """
+    q = _wages(joint(), "150000", "9000")
+    q["dependents"] = [child("Ann", "2017-05-01"), child("Benny", "2015-05-01"), child("Carlos", "2012-01-01"), child("Deborah", "2013-01-01"),
+                       child("Ezra", "2018-01-01", ssn="000-00-0091"), child("Fay", "2007-02-01", ssn="000-00-0092", student=True)]
+    q["confirm"]["has_dependents"] = True
+    q["claims"] = dict(CLAIMS)
+    return q
+
+
+def test_dependents_past_the_fourth_count_and_check_the_box():
+    lines, sheets = f.compute(big_family()), f.figure(big_family())
+    assert [Decimal(lines[n]) for n in ("16", "19", "24")] == [15898, 11500, 4398]
+    assert (1, "cb20") in sheets["1040"] and sheets["1040"][1, "w34"] == "Deborah" and sheets["1040s8"][1, "4"] == "5"
+    assert (1, "cb20") not in f.figure(family())["1040"]
+
+
+@needs_templates
+def test_dependents_past_the_fourth_are_on_a_statement():
+    q = big_family()
+    draft, clean = pages(f.build_pdf(q, TEMPLATES)), pages(f.build_pdf(q, TEMPLATES, approval=approve(q)))
+    assert "NOT FOR FILING" in draft[-1] and "NOT FOR FILING" not in clean[-1]
+    for text in ("Sam Sample & Pat Sample", "000-00-0001", "Dependent 5", "Ezra", "000-00-0091", "Child tax credit", "Dependent 6", "Fay",
+                 "Credit for other dependents"):
+        assert text in clean[-1]
+    assert "Deborah" not in clean[-1]
+    assert not any("Dependent 5" in text for text in pages(f.build_pdf(family(), TEMPLATES)))
+
+
+def test_a_fifth_dependent_can_be_used_for_child_care():
+    q = minded(big_family(), "3000", ("90000", "60000"))
+    q["child_care"]["children"][0]["dependent"] = "5"
+    assert f.figure(q)["2441"][1, "w15"] == "Ezra"
+
+
+WITHHELD_FACTS = {"no_additional_medicare_tax_withheld_or_owed": True, "no_railroad_retirement_tax": True,
+                  "no_social_security_withheld_over_the_yearly_limit": True}
+
+
+def three_children(**change):
+    """Joint, 20,000 of wages, three children under 17, no tax: 15% x 17,500 = 2,625 of child credit is refundable.
+
+    Part II-B compares it with 1,240 + 290 of payroll tax less the 8,046 earned income credit, which leaves nothing.
+    """
+    q = _wages(joint(), "20000")
+    q["dependents"] = [child("Ann", "2017-05-01"), child("Benny", "2015-05-01"), child("Carlos", "2012-01-01")]
+    q["confirm"]["has_dependents"] = True
+    q["claims"] = dict(CLAIMS)
+    q["payroll_taxes_withheld"] = {"social_security": "1240", "medicare": "290", "facts": dict(WITHHELD_FACTS), **change}
+    return _with_eic(q, 12, 12, 12)
+
+
+def test_schedule_8812_part_ii_b_prints_for_three_children():
+    lines, sheet = f.compute(three_children()), f.figure(three_children())["1040s8"]
+    assert [Decimal(lines[n]) for n in ("27a", "28", "34")] == [8046, 2625, 11171]
+    got = {line: Decimal(sheet[2, line]) for line in ("17", "20", "21", "22", "23", "24", "25", "26", "27")}
+    assert got == {"17": 5100, "20": 2625, "21": 1530, "22": 0, "23": 1530, "24": 8046, "25": 0, "26": 2625, "27": 2625}
+    assert (2, "cb4") in sheet
+
+
+def test_part_ii_b_lines_stay_blank_when_it_is_skipped():
+    q = _wages(three_children(), "50000")
+    q["payroll_taxes_withheld"].update(social_security="3100", medicare="725")
+    sheet = f.figure(q)["1040s8"]
+    assert Decimal(sheet[2, "27"]) == 6600 - 1853 and not {(2, str(n)) for n in range(21, 27)} & set(sheet)
+
+
+@pytest.mark.parametrize("make,why", [
+    (lambda: {k: v for k, v in three_children().items() if k != "payroll_taxes_withheld"}, "payroll_taxes_withheld"),
+    (lambda: three_children(medicare="200"), "1.45%"), (lambda: three_children(medicare="400"), "1.45%"),
+    (lambda: three_children(social_security="1300"), "6.2%"), (lambda: three_children(extra="1"), "exactly"),
+    (lambda: three_children(facts={**WITHHELD_FACTS, "no_railroad_retirement_tax": False}), "railroad"),
+])
+def test_payroll_taxes_that_do_not_fit_are_refused(make, why):
     with pytest.raises(DiagnosticError, match=why):
         f.figure(make())
 

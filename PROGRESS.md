@@ -1,5 +1,15 @@
 # Taxora progress
 
+## 2027-01-01: Schedule 8812 Part II-B on a mailed 2025 Form 1040
+
+- **Three or more children under 17 and little earned income** now print lines 21 to 26 from `payroll_taxes_withheld` (W-2 boxes 4 and 6), checked against box 5 wages. Clean energy credits in the same case use it too. Additional Medicare Tax and railroad retirement tax are still refused.
+- **Checks:** tests were watched failing first, and a family with 20,000 of wages matches hand figures. The printed Schedule 8812 page 2 and the phone-size screen were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
+## 2027-01-01: Up to ten dependents on a mailed 2025 Form 1040
+
+- **Dependents past the fourth** check the "more than four dependents" box and print on a statement page after the forms, answering each question the form asks.
+- **Checks:** tests were watched failing first, and a family of eight matches hand figures. The printed Form 1040 page 1, Schedule 8812 and the statement were looked at. The instructions were read as a stored web copy. The full suite was not rerun.
+
 ## 2027-01-01: More head of household cases on a mailed 2025 Form 1040
 
 - **A child the other parent claims** (`released_children`) gives head of household, prints by name below the filing status, and counts for the earned income credit and Schedule EIC (`taxora/individual_head.py`).

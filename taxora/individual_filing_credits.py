@@ -52,7 +52,7 @@ def _text(text, name, width, size=8):
 
 def _dependent(q, number, where):
     people = q.get("dependents", [])
-    if type(number) is not str or not re.fullmatch("[1-4]", number) or int(number) > len(people):
+    if type(number) is not str or not re.fullmatch("[1-9]|10", number) or int(number) > len(people):
         raise _no(f"{where} must be the number of a dependent on the return.")
     return people[int(number) - 1]
 

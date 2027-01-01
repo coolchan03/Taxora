@@ -2,7 +2,7 @@
 
 Built: single, married filing jointly or head of household; W-2 wages, IRA and
 pension income, social security, interest and dividends with Schedule B, up to
-four dependents with Schedule 8812, the earned income credit with Schedule EIC,
+ten dependents with Schedule 8812, the earned income credit with Schedule EIC,
 one sole proprietorship (Schedules C, SE, 1 and 2 and Forms 4562, 8829 and 8995 or 8995-A),
 stock and fund sales (Schedule D and Form 8949), up to three rental properties (Schedule E and Form 8582),
 the child care and education credits (Forms 2441 and 8863 and Schedule 3),
@@ -37,6 +37,7 @@ from .filing_approval import signed
 from .form1045 import _ACCOUNT as ACCOUNT, _ROUTING as ROUTING
 from .form1040_from_data import form1040_from_data
 from .form1040_pdf import _convert, default_template_dir
+from .form1065_pdf import _append_statements, _statement_lines
 from .print_set import build_return_set
 from .text_fit import ssn_problems, too_wide
 
@@ -64,7 +65,7 @@ PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "foreign_accounts", "foreign_tax", "marketplace", "age_blind",
             "retirement", "early_withdrawals", "itemized", "earned_income_credit", "direct_deposit", "business", "second_business", "business_deduction", "capital_gains", "depreciation",
-            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "high_income", "home_energy", "home_person", "household", "k1_income", "released_children", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
+            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "high_income", "home_energy", "home_person", "household", "k1_income", "payroll_taxes_withheld", "released_children", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
             *additional.ENTRIES}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
@@ -225,6 +226,9 @@ def _figured(q):
                "12e": deduction, "13b": seniors["38"] if seniors else 0, "25d": withheld,
                "26": payments["estimated_payments"], "30": 0}
     credits = {"filer_tins": ["valid_ssn"] * (2 if "spouse" in q else 1), "dependents": dependents} if dependents else None
+    boxes = schedules.payroll_withheld(q, income)
+    if credits:
+        credits["ss_medicare_withheld"] = f"{boxes or 0:.2f}"
     if credits and trade:
         credits["business_profit"] = f"{trade['profit']:.2f}"
     elif credits and partner:
@@ -287,14 +291,15 @@ def _figured(q):
             trial = form1040_from_data(**given, schedule3={**schedule3, "5a": "0.01"})["trace"].get("schedule8812") if dependents else None
             if trial and trial["credit_limit_worksheet_b"]:
                 sheet_b = trial["credit_limit_worksheet_b"]
-                if "7" not in sheet_b["skipped_lines"]:
-                    raise _no("Solar and other clean energy credits with three or more children and little earned income need "
-                              "W-2 boxes 4 and 6, which are not entered here.", "Prepare Form 5695 by hand.")
+                if boxes is None and "7" not in sheet_b["skipped_lines"]:
+                    raise _no(*schedules.NEEDS_BOXES)
                 child = Decimal(sheet_b["limit_for_8396_8839_5695_8859"])
             green = energy.clean(home, tax, earlier, child)
             if green["line15"]:
                 schedule3["5a"] = f"{green['line15']:.2f}"
         result = form1040_from_data(**given, schedule3=dict(schedule3) or None)
+    if boxes is None and (result["trace"].get("schedule8812") or {}).get("part_ii_b_used"):
+        raise _no(*schedules.NEEDS_BOXES)
     lines = dict(result["form1040"])
     earned = result["trace"].get("eic")
     if earned:
@@ -444,6 +449,13 @@ def figure(q):
     return out
 
 
+def _statements(q):
+    """[(title, lines)] of the statement pages that follow the forms."""
+    if len(q.get("dependents", [])) <= schedules.ROWS:
+        return []
+    return [("Form 1040, page 1, Dependents", _statement_lines(schedules.dependent_statement(q, _figured(q)[1]["dependents"])))]
+
+
 def digest(q):
     content = {"input": q, "lines": compute(q)}
     plain = lambda values: sorted((f"p{page}:{key}", text) for (page, key), text in values.items())
@@ -507,6 +519,14 @@ def build_pdf(q, template_dir, *, approval=None):
         writer = PdfWriter(clone_from=PdfReader(BytesIO(pdf)))
         for number in reversed(spare):
             del writer.pages[number]
+        out = BytesIO()
+        writer.write(out)
+        pdf = out.getvalue()
+    statements = _statements(q)
+    if statements:
+        writer = PdfWriter(clone_from=PdfReader(BytesIO(pdf)))
+        name, ssn = schedules.header(q)
+        _append_statements(writer, f"{name}   SSN {ssn}", statements, filing=True, heading="2025 Form 1040 statement")
         out = BytesIO()
         writer.write(out)
         pdf = out.getvalue()

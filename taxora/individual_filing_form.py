@@ -11,7 +11,7 @@ from .diagnostics import refuse
 from . import individual_home
 from .individual_business import SAME_ADDRESS
 from .individual_equipment import YEARS
-from .individual_schedules import SPECIAL
+from .individual_schedules import MOST_DEPENDENTS, SPECIAL
 
 YES_NO = (("yes", "Yes"), ("no", "No"))
 JOINT = (("filing_status", "mfj"),)
@@ -133,7 +133,7 @@ _RENTAL_FACTS = (
      "The rentals are not a trade or business for the qualified business income deduction"),
     ("not_rented_to_the_filers_own_business", "No property was rented to a filer's own business"),
     ("no_rental_property_sold_in_2025", "No rental property was sold in 2025"))
-_DEPENDENTS = tuple((str(n), f"Dependent {n}") for n in range(1, 5))
+_DEPENDENTS = tuple((str(n), f"Dependent {n}") for n in range(1, MOST_DEPENDENTS + 1))
 _CARE_FACTS = (
     ("care_was_so_the_filers_could_work", "The care let every filer work or look for work"),
     ("care_was_before_age_13_or_for_a_disabled_dependent", "The costs are only for days before a child turned 13, or for a disabled dependent"),
@@ -444,7 +444,7 @@ def screens():
             _f("identity_pins.spouse", "Spouse's PIN", optional=True, when=JOINT)],
             gate=_ask("confirm.identity_protection_pin", "Does a filer have an IRS identity protection PIN?")),
         _screen("Dependents", gate=_ask("confirm.has_dependents", "Are there dependents?"), tables=[
-            _table("dependents", "Dependent", "Add a dependent", 4, [
+            _table("dependents", "Dependent", "Add a dependent", MOST_DEPENDENTS, [
                 _f("first", "First name"), _f("last", "Last name"), _f("ssn", "SSN"),
                 _f("relationship", "Relationship", help="Such as daughter, son or niece."),
                 _f("birth_date", "Birth date", "date"),
@@ -488,6 +488,16 @@ def screens():
             _fact("home_person.facts.not_claimed_under_a_multiple_support_agreement", "Not claimed under a multiple support agreement")],
             gate=_ask("gate.home_person", "Is the filer head of household through a parent or another relative?",
                       "Answer No when a qualifying child lived with the filer. The person must be a dependent on this return."), when=HOH),
+        _screen("Payroll tax withheld", [
+            _money("payroll_taxes_withheld.social_security", "Social security tax withheld (W-2 box 4)", "Add up every W-2.", optional=False),
+            _money("payroll_taxes_withheld.medicare", "Medicare tax withheld (W-2 box 6)", "Add up every W-2.", optional=False),
+            _fact("payroll_taxes_withheld.facts.no_additional_medicare_tax_withheld_or_owed", "No Additional Medicare Tax was withheld or is owed"),
+            _fact("payroll_taxes_withheld.facts.no_railroad_retirement_tax", "No railroad retirement (RRTA) tax was withheld"),
+            _fact("payroll_taxes_withheld.facts.no_social_security_withheld_over_the_yearly_limit",
+                  "No filer had more than $10,918.20 of social security tax withheld")],
+            gate=_ask("gate.payroll_withheld", "Enter the payroll tax withheld from wages?",
+                      "Needed for the child tax credit with three or more children and little earned income. Taxora tells you when."),
+            when=(("confirm.has_dependents", "yes"),)),
         _screen("Credit and head of household questions", [
             _f("shared.form_8867", "Paid preparer's Form 8867", "choice",
                choices=(("not a paid preparer", "Not a paid preparer"), ("prepared by hand", "Prepared by hand"))),
@@ -887,7 +897,7 @@ def screens():
 
 
 # The part of the return each yes or no question stands for, when it isn't a stored answer itself.
-GATES = {"gate.released": ("released_children",), "gate.home_person": ("home_person",), "gate.schedule_b": ("interest_payers", "dividend_payers", "foreign_trust"), "gate.retirement": ("retirement",), "gate.early": ("early_withdrawals",),
+GATES = {"gate.payroll_withheld": ("payroll_taxes_withheld",), "gate.released": ("released_children",), "gate.home_person": ("home_person",), "gate.schedule_b": ("interest_payers", "dividend_payers", "foreign_trust"), "gate.retirement": ("retirement",), "gate.early": ("early_withdrawals",),
          "gate.business": ("business",), "gate.second_business": ("second_business",), "gate.sales": ("capital_gains",), "gate.eic": ("earned_income_credit",),
          "gate.deposit": ("direct_deposit",),
          "gate.depreciation": ("depreciation",),
