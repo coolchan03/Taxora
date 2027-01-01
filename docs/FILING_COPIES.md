@@ -19,7 +19,7 @@ The first command prints the digest. If anything in the input changes, the old d
 | FORM | What it covers |
 |---|---|
 | `1065`, `1120`, `1120s`, `1120h` | Federal business returns within the printer's limits |
-| `1040` | Single, joint or head of household wage earners, standard deduction, up to four dependents |
+| `1040` | Single, joint or head of household: wages, interest, dividends, pensions, IRA distributions, Social Security; standard deduction; up to four dependents |
 | `ms-80-105`, `la-it540` | Simple resident wage returns, with identity boxes printed |
 | `state` | Any other 2025 state form with a checked print map |
 
@@ -38,6 +38,16 @@ Add `dependents`, a list of `{"first", "last", "ssn", "relationship", "birth_dat
 `"paid_over_half_cost_of_home": true`. With three or more children under 17 add `income.ss_medicare_withheld`
 (W-2 boxes 4 plus 6). Schedule 8812 prints with the return. Returns low enough for the earned income credit are
 still refused.
+
+## Age 65 or blind, retirement income and Schedule B
+
+- Add `"born_before_1961": true` (born before January 2, 1961) or `"blind": true` to `taxpayer` or `spouse`, and answer
+  `confirm.age_65_or_blind` true. Schedule 1-A prints the senior deduction.
+- `income` also takes `pensions` and `pensions_taxable`, `ira_distributions` and `ira_taxable` (Form 1099-R boxes 1
+  and 2a) and `social_security` (SSA-1099 box 5). Withholding from those forms goes in
+  `payments.form1099_withholding`.
+- Over $1,500 of interest or dividends, add `interest_payers` or `dividend_payers`, a list of `["payer", "amount"]`
+  that adds up to the income. Schedule B prints with them.
 
 ## `--form state`
 
