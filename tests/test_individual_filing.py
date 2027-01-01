@@ -221,7 +221,7 @@ def test_the_filing_copy_holds_its_schedules(case, count, word):
     (family, lambda q: q["claims"].update(no_form_8862=False), "8862"),
     (family, lambda q: q["income"].update(wages="60000"), "earned income credit"),
     (household, lambda q: q["claims"].pop("unmarried_on_dec_31"), "unmarried"),
-    (household, lambda q: [d.update(lived_with_you=False, lived_in_us=False) for d in q["dependents"]], "(?i)head of household"),
+    (household, lambda q: [d.update(lived_with_you=False, lived_in_us=False, form_8332=True) for d in q["dependents"]], "(?i)head of household"),
     (saver, lambda q: q["interest_payers"].pop(), "add up"),
     (saver, lambda q: q.pop("foreign_trust"), "foreign_trust"),
     (saver, lambda q: q.update(foreign_trust=True), "foreign_trust"),
@@ -2921,6 +2921,114 @@ def test_the_copy_to_mail_says_what_to_attach(tmp_path):
     draft = filing_copy.make("1040", source, tmp_path / "out.pdf")
     message = filing_copy.make("1040", source, tmp_path / "out.pdf", reviewer="R", digest=draft["digest"])["message"]
     assert "Forms W-2" in message and "signed Form 8332 for Ann Sample" in message and "Sign" in message
+
+
+RELEASED = {"first": "Ann", "last": "Sample", "ssn": "000-00-0013", "relationship": "Daughter", "birth_date": "2017-05-01",
+            "student": False, "disabled": False, "ssn_valid_for_work": True, "unmarried": True,
+            "lived_with_you_in_us_over_half_of_2025": True, "form_8332_signed_for_2025": True, "months_lived_with_you": 12}
+
+
+def custodial(**change):
+    """Head of household, 62,000 of wages, through a child the other parent claims.
+
+    62,000 - 23,625 = 38,375; 1,700 + 12% x (38,375 - 17,000) = 4,265, with no child tax credit.
+    """
+    q = single()
+    q.update(filing_status="hoh", income={"wages": "62000", "medicare_wages": "62000"}, payments={"w2_withholding": "3000"},
+             released_children=[{**RELEASED, **change}])
+    q["claims"] = {**CLAIMS, "unmarried_on_dec_31": True, "paid_over_half_of_home_costs": True}
+    return q
+
+
+PARENT_FACTS = {"filers_own_parent": True, "paid_over_half_of_the_parents_main_home_all_year": True, "not_claimed_under_a_multiple_support_agreement": True}
+RELATIVE_FACTS = {"related_by_blood_marriage_or_adoption_closely_enough": True, "not_claimed_under_a_multiple_support_agreement": True}
+
+
+def through_parent(**change):
+    """Head of household through a parent in their own home: 4,265 of tax less the 500 credit for other dependents."""
+    q = custodial()
+    del q["released_children"]
+    q["dependents"] = [child("Maria", "1950-05-01", **{"relationship": "Mother", "qualifying_child": False, "lived_with_you": False,
+                                                      "lived_in_us": False, **change})]
+    q["confirm"]["has_dependents"] = True
+    q["home_person"] = {"kind": "parent", "dependent": "1", "facts": dict(PARENT_FACTS)}
+    return q
+
+
+def through_relative(**change):
+    """The same through a brother who lived with the filer."""
+    q = through_parent(**{"relationship": "Brother", "birth_date": "1990-05-01", "lived_with_you": True, "lived_in_us": True, **change})
+    q["home_person"] = {"kind": "relative", "dependent": "1", "facts": dict(RELATIVE_FACTS)}
+    return q
+
+
+def custodial_eic():
+    return _with_eic(_wages(custodial(), "25000"))
+
+
+def test_head_of_household_through_a_child_the_other_parent_claims():
+    lines, page = f.compute(custodial()), f.figure(custodial())["1040"]
+    assert Decimal(lines["16"]) == 4265 and Decimal(lines["24"]) == 4265
+    assert page[1, "w29"] == "Ann Sample" and (1, "cb9") in page and (1, "cb16") not in page
+
+
+def test_the_name_line_stays_blank_when_a_listed_child_lives_there():
+    q = household()
+    q["released_children"] = [{**RELEASED, "first": "Dora", "ssn": "000-00-0077"}]
+    assert (1, "w29") not in f.figure(q)["1040"]
+
+
+def test_a_child_the_other_parent_claims_still_counts_for_the_earned_income_credit():
+    listed = _wages(household(), "25000")
+    listed["dependents"] = listed["dependents"][:1]
+    listed = _with_eic(listed, 12)
+    sheets = f.figure(custodial_eic())
+    assert Decimal(f.compute(custodial_eic())["27a"]) == Decimal(f.compute(listed)["27a"]) > 4000
+    assert sheets["1040sei"][1, "w3"] == "Ann Sample" and sheets["1040sei"][1, "w24"] == "12"
+
+
+def test_low_income_with_a_child_the_other_parent_claims_asks_for_the_credit():
+    with pytest.raises(DiagnosticError, match="earned income credit"):
+        f.figure(_wages(custodial(), "45000"))
+
+
+@pytest.mark.parametrize("make", [through_parent, through_relative])
+def test_head_of_household_through_a_parent_or_relative(make):
+    lines = f.compute(make())
+    assert Decimal(lines["16"]) == 4265 and Decimal(lines["19"]) == 500
+    assert (1, "w29") not in f.figure(make())["1040"]
+
+
+def _lacking(make, *path):
+    q = make()
+    inner = q
+    for key in path[:-1]:
+        inner = inner[key]
+    del inner[path[-1]]
+    return q
+
+
+@pytest.mark.parametrize("make,why", [
+    (lambda: custodial(unmarried=False), "unmarried"), (lambda: custodial(form_8332_signed_for_2025=False), "form_8332"),
+    (lambda: custodial(lived_with_you_in_us_over_half_of_2025=False), "lived_with_you"),
+    (lambda: custodial(birth_date="2005-05-01"), "under 19"), (lambda: custodial(months_lived_with_you=6), "months"),
+    (lambda: custodial(relationship="Friend"), "relationship"), (lambda: custodial(ssn="000-00-0001"), "SSN|ssn"),
+    (lambda: custodial(first=" "), "first"), (lambda: custodial(extra=1), "exactly"),
+    (lambda: {**custodial(), "released_children": []}, "released_children"),
+    (lambda: _lacking(custodial, "released_children"), "Head of household"),
+    (lambda: _lacking(through_parent, "home_person"), "Head of household"),
+    (lambda: through_parent(relationship="Aunt"), "mother or father"),
+    (lambda: through_parent(qualifying_child=True, lived_with_you=True, lived_in_us=True), "qualifying child"),
+    (lambda: through_relative(lived_with_you=False, lived_in_us=False), "lived with"),
+    (lambda: {**through_parent(), "home_person": {"kind": "friend", "dependent": "1", "facts": {}}}, "kind"),
+    (lambda: {**through_parent(), "home_person": {"kind": "parent", "dependent": "2", "facts": dict(PARENT_FACTS)}}, "number of a dependent"),
+    (lambda: {**through_relative(), "home_person": {"kind": "relative", "dependent": "1",
+                                                    "facts": {**RELATIVE_FACTS, "not_claimed_under_a_multiple_support_agreement": False}}}, "multiple_support"),
+    (lambda: {**released_child(), "home_person": {"kind": "parent", "dependent": "1", "facts": dict(PARENT_FACTS)}}, "head of household"),
+])
+def test_head_of_household_cases_that_do_not_fit_are_refused(make, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(make())
 
 
 def k1_gains(**gains):

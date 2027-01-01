@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-01: More head of household cases on a mailed 2025 Form 1040
+
+- **A child the other parent claims** (`released_children`) gives head of household, prints by name below the filing status, and counts for the earned income credit and Schedule EIC (`taxora/individual_head.py`).
+- **A parent or another close relative** (`home_person`) who is a listed dependent gives head of household. A parent may live elsewhere.
+- **Checks:** tests were watched failing first, and samples match hand figures. The printed Form 1040 page 1, Schedule EIC and both phone-size screens were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
 ## 2027-01-01: A child who lives with the other parent on a mailed 2025 Form 1040
 
 - **With the other parent's signed Form 8332**, the child counts for the child tax credit and the credit for other dependents, but not for head of household, the earned income credit or child care.

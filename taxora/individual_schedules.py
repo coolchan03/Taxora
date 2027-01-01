@@ -145,7 +145,7 @@ def retirement_lines(q, income, profit=Decimal(0), adjustments=Decimal(0), tax_e
     return out
 
 
-def credit_impossible(q, income, dependents):
+def credit_impossible(q, income, children):
     """Whether the earned income credit is ruled out at any income.
 
     Without a qualifying child a filer must be under 65, and everyone needs earned income. Wages and a business are the
@@ -153,7 +153,7 @@ def credit_impossible(q, income, dependents):
     """
     filers = check_age_blind(q)
     older = bool(filers) and all(a["born_before_1961_01_02"] for a in filers.values())
-    return not dependents and older or not (income["wages"] or "business" in q)
+    return not children and older or not (income["wages"] or "business" in q)
 
 
 ITEMS = ("medical", "state_income_tax", "sales_tax", "real_estate_tax", "personal_property_tax",
@@ -283,9 +283,6 @@ def check_dependents(q):
     if hoh:
         if any(claims[test] is not True for test in HOH_TESTS):
             raise _no("Head of household needs these true: " + ", ".join(HOH_TESTS) + ".")
-        if not any(p["qualifying_child"] and p["lived_with_you"] for p in people):
-            raise _no("Head of household is built only for a listed qualifying child who lived with the filer.",
-                      "Prepare a return based on a parent, another relative or an unlisted child by hand.")
     if any(p["qualifying_child"] and not p["lived_with_you"] and not p.get("form_8332") for p in people):
         raise _no("A qualifying child who did not live with the filer needs the other parent's signed Form 8332.",
                   "With the signed form in hand, answer Yes to it (form_8332). Otherwise the child can't be claimed.")

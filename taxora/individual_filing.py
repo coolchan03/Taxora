@@ -27,7 +27,7 @@ from pypdf import PdfReader, PdfWriter
 
 from . import individual_adjustments as personal, individual_business as business, individual_eic as eic, individual_filing_credits as extras
 from . import individual_filing_1a as additional, individual_filing_savings as savings
-from . import individual_early as early, individual_high_income as high, individual_home_energy as energy, individual_household as household, individual_ira_basis as basis, individual_k1 as passthrough, individual_marketplace as marketplace, individual_other_income as misc, individual_qbi as limited, individual_rental as rental, individual_rollovers as rollovers
+from . import individual_early as early, individual_head as head, individual_high_income as high, individual_home_energy as energy, individual_household as household, individual_ira_basis as basis, individual_k1 as passthrough, individual_marketplace as marketplace, individual_other_income as misc, individual_qbi as limited, individual_rental as rental, individual_rollovers as rollovers
 from . import individual_sales as sales, individual_schedules as schedules, individual_status as statuses
 from .business_attachments import _keys as box_keys
 from .corporate_filing import _stamped_page, mail_problems
@@ -64,7 +64,7 @@ PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "foreign_accounts", "foreign_tax", "marketplace", "age_blind",
             "retirement", "early_withdrawals", "itemized", "earned_income_credit", "direct_deposit", "business", "second_business", "business_deduction", "capital_gains", "depreciation",
-            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "high_income", "home_energy", "household", "k1_income", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
+            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "high_income", "home_energy", "home_person", "household", "k1_income", "released_children", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
             *additional.ENTRIES}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
@@ -142,6 +142,8 @@ def _checked(q):
     if "medicare_wages" not in q["income"]:
         raise _no("medicare_wages (W-2 box 5) is missing.")
     dependents = schedules.check_dependents(q)
+    head.check(q)
+    children = len(dependents) + len(head.children(q))
     # Below these limits the filer may be owed an earned income credit.
     trade = business.figure(q, income)
     profit, adjustments = (trade["profit"], trade["adjustments"]) if trade else (Decimal(0), Decimal(0))
@@ -174,8 +176,8 @@ def _checked(q):
     if agi < 0:
         raise _no("The business or rental loss is more than the other income, which may leave a net operating loss.",
                   "Prepare the net operating loss by hand.")
-    if agi < EIC_LIMIT[status == "mfj"][min(len(dependents), 3)] \
-            and "earned_income_credit" not in q and statuses.may_claim_eic(q) and not schedules.credit_impossible(q, income, dependents):
+    if agi < EIC_LIMIT[status == "mfj"][min(children, 3)] \
+            and "earned_income_credit" not in q and statuses.may_claim_eic(q) and not schedules.credit_impossible(q, income, children):
         raise _no("Income this low may qualify for the earned income credit.",
                   "Add the earned_income_credit entry, which also settles that no credit is due.")
     schedules.account_values(q)
@@ -491,7 +493,7 @@ def _header_values(q):
     for who, key in (("taxpayer", "w8"), ("spouse", "w10")):
         if str(q.get(who, {}).get("occupation", "")).strip():
             out[(2, key)] = q[who]["occupation"].strip()
-    return {**out, **statuses.header_values(q)}
+    return {**out, **statuses.header_values(q), **head.header_values(q)}
 
 
 def build_pdf(q, template_dir, *, approval=None):

@@ -16,6 +16,8 @@ from .individual_schedules import SPECIAL
 YES_NO = (("yes", "Yes"), ("no", "No"))
 JOINT = (("filing_status", "mfj"),)
 HOH = (("filing_status", "hoh"),)
+_BY_PARENT = (("home_person.kind", "parent"),)
+_BY_RELATIVE = (("home_person.kind", "relative"),)
 SEP, HEALTH = "business.has_sep", "business.has_health_insurance"
 DRIVES = "depreciation.depreciates_vehicle"
 HOME_METHOD = "business.home_office_method"
@@ -458,6 +460,34 @@ def screens():
                 _ask("ssn_valid_for_work", "SSN valid for work?"),
                 _f(MONTHS, "Months lived with the filer in the United States", "whole", when=(("gate.eic", "yes"),),
                    help="For the earned income credit. Enter 7 for just over half the year, 12 for a child born in 2025.")])]),
+        _screen("Children the other parent claims", gate=_ask(
+            "gate.released", "Did a child live mainly with a filer, but the other parent claims the child?",
+            "For divorced or separated parents, when the filer signed Form 8332. The child can still count for head of household and the "
+            "earned income credit. Don't list the child as a dependent."), tables=[
+            _table("released_children", "Child", "Add a child", 3, [
+                _f("first", "First name"), _f("last", "Last name"), _f("ssn", "SSN"),
+                _f("relationship", "Relationship", help="Son, daughter or stepchild."),
+                _f("birth_date", "Birth date", "date"),
+                _f("months_lived_with_you", "Months lived with the filer in the United States", "whole",
+                   help="Enter 7 for just over half the year, 12 for a child born in 2025."),
+                _ask("student", "Full-time student?"), _ask("disabled", "Permanently and totally disabled?"),
+                _ask("ssn_valid_for_work", "SSN valid for work?"),
+                _fact("unmarried", "Unmarried on December 31, 2025"),
+                _fact("lived_with_you_in_us_over_half_of_2025", "Lived with the filer in the United States more than half of 2025"),
+                _fact("form_8332_signed_for_2025", "The filer signed Form 8332 for 2025")])]),
+        _screen("Head of household through a parent or relative", [
+            _f("home_person.kind", "Who is it?", "choice",
+               choices=(("parent", "The filer's mother or father"), ("relative", "Another relative who lived with the filer"))),
+            _f("home_person.dependent", "Which dependent", "choice", choices=_DEPENDENTS),
+            _fact("home_person.facts.filers_own_parent", "This is the filer's own mother or father", when=_BY_PARENT),
+            _fact("home_person.facts.paid_over_half_of_the_parents_main_home_all_year",
+                  "The filer paid over half the cost of the parent's main home for all of 2025", when=_BY_PARENT),
+            _fact("home_person.facts.related_by_blood_marriage_or_adoption_closely_enough",
+                  "Related as a child, grandchild, brother, sister, grandparent, aunt, uncle, niece, nephew, in-law, step-parent or step-sibling (not a cousin)",
+                  when=_BY_RELATIVE),
+            _fact("home_person.facts.not_claimed_under_a_multiple_support_agreement", "Not claimed under a multiple support agreement")],
+            gate=_ask("gate.home_person", "Is the filer head of household through a parent or another relative?",
+                      "Answer No when a qualifying child lived with the filer. The person must be a dependent on this return."), when=HOH),
         _screen("Credit and head of household questions", [
             _f("shared.form_8867", "Paid preparer's Form 8867", "choice",
                choices=(("not a paid preparer", "Not a paid preparer"), ("prepared by hand", "Prepared by hand"))),
@@ -842,8 +872,8 @@ def screens():
             _fact(e + "facts.wages_are_all_earned_income", "All the wages are earned income"),
             _fact(e + "facts.no_combat_pay", "No nontaxable combat pay"),
             _fact(e + "facts.no_foreign_earned_income_exclusion", "No foreign earned income exclusion"),
-            _fact(e + "facts.all_children_who_qualify_are_listed", "Every child who qualifies is listed as a dependent"),
-            _fact(e + "facts.no_one_else_can_claim_the_children", "No one else can claim the children")],
+            _fact(e + "facts.all_children_who_qualify_are_listed", "Every child who qualifies is listed on this return"),
+            _fact(e + "facts.no_one_else_can_claim_the_children", "No one else can claim the children for this credit")],
             gate=_ask("gate.eic", "Work out the earned income credit?",
                       "Needed when income is low enough for it, even if none turns out to be due.")),
         _screen("Direct deposit of a refund", [
@@ -857,7 +887,7 @@ def screens():
 
 
 # The part of the return each yes or no question stands for, when it isn't a stored answer itself.
-GATES = {"gate.schedule_b": ("interest_payers", "dividend_payers", "foreign_trust"), "gate.retirement": ("retirement",), "gate.early": ("early_withdrawals",),
+GATES = {"gate.released": ("released_children",), "gate.home_person": ("home_person",), "gate.schedule_b": ("interest_payers", "dividend_payers", "foreign_trust"), "gate.retirement": ("retirement",), "gate.early": ("early_withdrawals",),
          "gate.business": ("business",), "gate.second_business": ("second_business",), "gate.sales": ("capital_gains",), "gate.eic": ("earned_income_credit",),
          "gate.deposit": ("direct_deposit",),
          "gate.depreciation": ("depreciation",),

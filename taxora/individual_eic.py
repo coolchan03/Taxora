@@ -10,6 +10,7 @@ person could claim (the tie-breaker rules), Form 8862, Form 2555, combat pay and
 from datetime import date
 from decimal import Decimal
 
+from .individual_head import with_months
 from .individual_schedules import FORM_8867, _no, header
 from .schedule_eic_2025 import HALF_YEAR_DAYS, RELATIONSHIPS, UNDER_24_FROM
 from .text_fit import too_wide
@@ -45,12 +46,12 @@ def _birth_dates(q, given):
 
 
 def _children(q, months):
-    """Each dependent as the child tests take it."""
+    """Each dependent, and each child the other parent claims, as the child tests take it."""
     people = q.get("dependents", [])
     if type(months) is not list or len(months) != len(people):
         raise _no("earned_income_credit months_lived_with_you needs one number for each dependent.")
     out = []
-    for n, (person, count) in enumerate(zip(people, months), 1):
+    for n, (person, count) in enumerate(with_months(q, months), 1):
         at_home = person["lived_with_you"] and person["lived_in_us"]
         low, high = (7, 12) if at_home else (0, 6)
         if type(count) is not int or not low <= count <= high:
@@ -92,7 +93,7 @@ def inputs(q, income, trade=None, gains=None, rent=None, tax_exempt=Decimal(0)):
         raise _no("claims and earned_income_credit give different answers for form_8867 or filer_ssns_valid_for_work.")
     born = _birth_dates(q, given["birth_dates"])
     children = _children(q, given["months_lived_with_you"])
-    if any(p["qualifying_child"] and not p["ssn_valid_for_work"] for p in q.get("dependents", [])):
+    if any(p["qualifying_child"] and not p["ssn_valid_for_work"] for p, _ in with_months(q, given["months_lived_with_you"])):
         raise _no("A qualifying child without an SSN valid for work changes the earned income credit; "
                   "that case is not figured here.")
     # The confirm answers already say: U.S. main home, no nonresident alien, not claimed as a dependent.
@@ -125,7 +126,7 @@ def schedule_eic(q, result):
     """Schedule EIC print values, or None without a qualifying child."""
     tests = result["schedule_eic"]["children"]
     listed = [(person, months) for person, months, test in
-              zip(q.get("dependents", []), q["earned_income_credit"]["months_lived_with_you"], tests)
+              ((*pair, test) for pair, test in zip(with_months(q, q["earned_income_credit"]["months_lived_with_you"]), tests))
               if test["qualifies"]][:3]  # the form has three columns, enough for the largest credit
     if not listed:
         return None
