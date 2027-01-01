@@ -39,6 +39,11 @@ Add `dependents`, a list of `{"first", "last", "ssn", "relationship", "birth_dat
 (W-2 boxes 4 plus 6). Schedule 8812 prints with the return. Returns low enough for the earned income credit are
 still refused.
 
+## Filling in a 1040 on screen
+
+You don't have to write the JSON file. On the desktop choose **Filing copies > Fill in a 1040 instead...**; on the
+web and Android open **More > Filing copies > Fill in a Form 1040 here**. Both save the same return file.
+
 ## Age 65 or blind, retirement income and Schedule B
 
 - Add `"born_before_1961": true` (born before January 2, 1961) or `"blind": true` to `taxpayer` or `spouse`, and answer

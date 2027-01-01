@@ -63,3 +63,30 @@ class FilingWindowTests(unittest.TestCase):
         self.assertTrue(window.approve_button.instate(["!disabled"]))
         window.source.set("another.json")        # changing an input voids the checked draft
         self.assertTrue(window.approve_button.instate(["disabled"]))
+
+
+class EntryWindowTests(unittest.TestCase):
+    def setUp(self):
+        import tkinter as tk
+        try:
+            self.root = tk.Tk()
+        except tk.TclError:
+            self.skipTest("no display")
+        self.root.withdraw()
+        self.addCleanup(self.root.destroy)
+
+    def test_what_is_typed_is_saved_and_picked_up_by_the_filing_window(self):
+        from unittest import mock
+        from taxora.ui.entry_1040 import EntryWindow
+        from taxora.ui.filing_window import FilingWindow
+
+        window = FilingWindow(self.root)
+        with tempfile.TemporaryDirectory() as tmp:
+            target = str(Path(tmp) / "r.json")
+            entry = EntryWindow(self.root, window.use_file)
+            entry.vars["filing_status"].set("single")
+            entry.vars["taxpayer.first"].set("Sam")
+            with mock.patch("tkinter.filedialog.asksaveasfilename", return_value=target):
+                entry.save()
+            self.assertEqual(json.loads(Path(target).read_text())["taxpayer"]["first"], "Sam")
+            self.assertEqual(window.source.get(), target)

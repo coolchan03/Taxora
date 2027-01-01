@@ -346,8 +346,20 @@ async function otherReturns(browser) {
     await shot(page, `workpapers-${size}`);
     // Filing copies: a stamped draft, then the name of the person who checked it.
     await go(page, "more/filing");
-    const simple = readFileSync(`${WEB}../examples/1040-filing-2025-synthetic.json`, "utf8");
-    await page.fill("[name=filing-json]", simple);
+    // Typed on the fill-in form; the file it writes goes through the same draft and approval.
+    await page.click("#entry-1040 > summary");
+    await page.evaluate(() => document.querySelectorAll("#entry-1040 details").forEach((d) => { d.open = true; }));
+    for (const [name, value] of [["taxpayer.first", "Sam"], ["taxpayer.last", "Sample"], ["taxpayer.ssn", "000-00-0001"],
+      ["taxpayer.occupation", "Teacher"], ["address.street", "1 Main St"], ["address.city", "Austin"], ["address.state", "TX"],
+      ["address.zip", "78701"]]) await page.fill(`[name="${name}"]`, value);
+    await page.selectOption('[name="filing_status"]', "single");
+    for (const [name, value] of [["income.wages", "60000"], ["income.medicare_wages", "60000"], ["payments.w2_withholding", "6000"]])
+      await page.fill(`[name="${name}"]`, value);
+    await page.selectOption('[name="digital_assets"]', "no");
+    await page.check('[name="none_apply"]');
+    await shot(page, `entry-1040-${size}`);
+    await page.click("#use-entries");
+    await page.waitForSelector("text=Added below", { timeout: 60000 });
     await page.click(".make-draft");
     await page.waitForSelector(".filing-out button:not(.make-draft)", { timeout: 120000 });
     await page.fill("[name=reviewer]", "E2E Reviewer");

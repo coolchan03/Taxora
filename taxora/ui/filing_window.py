@@ -32,6 +32,7 @@ class FilingWindow:
         ttk.Label(body, text="Return file").grid(row=1, column=0, sticky="w", pady=4)
         ttk.Entry(body, textvariable=self.source).grid(row=1, column=1, sticky="ew", padx=8)
         ttk.Button(body, text="Choose...", command=self.choose_source).grid(row=1, column=2)
+        ttk.Button(body, text="Fill in a 1040 instead...", command=self.fill_in).grid(row=8, column=0, columnspan=3, sticky="w", pady=(8, 0))
         ttk.Label(body, text="State blank PDFs").grid(row=2, column=0, sticky="w", pady=4)
         ttk.Label(body, textvariable=self.blank_names, wraplength=360).grid(row=2, column=1, sticky="w", padx=8)
         ttk.Button(body, text="Choose...", command=self.choose_blanks).grid(row=2, column=2)
@@ -64,6 +65,14 @@ class FilingWindow:
         path = filedialog.askopenfilename(parent=self.top, filetypes=FILES)
         if path:
             self.source.set(path)
+
+    def fill_in(self):
+        from taxora.ui.entry_1040 import EntryWindow
+        EntryWindow(self.top, self.use_file)
+
+    def use_file(self, path):
+        self.form.set(next(name for key, name in filing_copy.RETURNS if key == "1040"))
+        self.source.set(path)
 
     def choose_blanks(self):
         paths = filedialog.askopenfilenames(parent=self.top, filetypes=[("PDF", "*.pdf")])

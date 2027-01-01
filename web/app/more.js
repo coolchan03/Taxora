@@ -153,10 +153,40 @@ async function filing(root) {
     if (!/^(ms|la)-/.test(form.value)) await loadForms("2025", Object.values(window.taxora.build.forms["2025"]));
     return { form: form.value, text: text.value, blanks: await uploaded(blanks.files) };
   };
+  const filler = await entryForm(text, () => { form.value = "1040"; });
   root.append(h("p", null, "Print a return to mail. Give the return file (JSON), check the draft, then approve it."),
     h("div", { class: "grid" }, field("Return type", form), field("Load a return file", file),
       field("Official state PDFs (Mississippi and Louisiana only)", blanks, "Download them from the state's website first.")),
-    field("Return file contents", text), filingBlock(request));
+    filler, field("Return file contents", text), filingBlock(request));
+}
+
+// A simple Form 1040 typed on screen; it writes the same return file a person could load.
+async function entryForm(target, chose) {
+  const { sections } = await rpc("individual_entry_fields");
+  const inputs = {};
+  const control = ([name, label, kind]) => {
+    if (kind === "bool") {
+      const box = h("input", { type: "checkbox", name });
+      inputs[name] = () => (box.checked ? "1" : "");
+      return h("label", { class: "check" }, box, " " + label);
+    }
+    const input = Array.isArray(kind) ? select(["", ...kind].map((c) => [c, NAMES[c] || c]))
+      : h("input", { autocomplete: "off" });
+    input.name = name;
+    inputs[name] = () => input.value;
+    return field(label, input);
+  };
+  const out = h("div", { "aria-live": "polite", id: "entry-out" });
+  const use = action(h("button", { type: "button", class: "primary", id: "use-entries" }, "Put into the return file"), out, async () => {
+    const values = Object.fromEntries(Object.entries(inputs).map(([name, get]) => [name, get()]));
+    target.value = await rpc("individual_entry_build", { values });
+    chose();
+    return h("p", null, "Added below. Make the draft to check it.");
+  });
+  return h("details", { id: "entry-1040" }, h("summary", null, "Fill in a Form 1040 here"),
+    sections.map(([title, fields], i) => h("details", { open: i < 3 }, h("summary", null, title),
+      h("div", { class: "grid" }, fields.map(control)))),
+    h("div", { class: "actions" }, use), out);
 }
 
 async function uploaded(files) {
