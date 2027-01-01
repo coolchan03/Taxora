@@ -5,7 +5,7 @@ pension income, social security, interest and dividends with Schedule B, up to
 four dependents with Schedule 8812, the earned income credit with Schedule EIC,
 standard deduction with the age and blindness amounts, Schedule 1-A for seniors,
 or Schedule A, Tax Table and qualified dividend worksheet, withholding and
-estimated payments, refund by check (the IRS has largely stopped mailing them: add direct deposit). Every other fact is confirmed absent or the return is refused.
+estimated payments, refund by direct deposit to one account. Every other fact is confirmed absent or the return is refused.
 Source: f1040--2025.pdf (standard deduction amounts are printed beside line 12e).
 """
 import json
@@ -22,6 +22,7 @@ from .corporate_filing import _stamped_page, mail_problems
 from .diagnostics import refuse
 from .eic_2025 import LIMIT as EIC_LIMIT
 from .filing_approval import signed
+from .form1045 import _ACCOUNT as ACCOUNT, _ROUTING as ROUTING
 from .form1040_from_data import form1040_from_data
 from .form1040_pdf import _convert, default_template_dir
 from .print_set import build_return_set
@@ -47,7 +48,7 @@ INCOME = ("wages", "medicare_wages", "interest", "dividends", "qualified_dividen
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "age_blind",
-            "retirement", "itemized", "earned_income_credit"}
+            "retirement", "itemized", "earned_income_credit", "direct_deposit"}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
                 "spouse": (("w17", "first"), ("w18", "last"), ("w19", "ssn"))}
@@ -178,11 +179,33 @@ def _figured(q):
     return lines, result["trace"].get("schedule8812"), payers, seniors, itemized, earned
 
 
+def _direct_deposit(q, lines):
+    """Lines 35b to 35d, {} without the entry. The lines may be left blank."""
+    if "direct_deposit" not in q:
+        return {}
+    given, parts = q["direct_deposit"], ("routing_number", "account_number", "account_type")
+    if type(given) is not dict or set(given) != set(parts):
+        raise _no("direct_deposit needs exactly: " + ", ".join(parts) + ".")
+    if not Decimal(lines["35a"]):
+        raise _no("direct_deposit is given but there is no refund.", "Remove direct_deposit.")
+    for name, pattern, rule in (("routing_number", ROUTING, "a 9-digit bank routing number"),
+                                ("account_number", ACCOUNT, "1 to 17 letters, digits or dashes, without spaces"),
+                                ("account_type", re.compile("checking|savings"), "checking or savings")):
+        if type(given[name]) is not str or not pattern.fullmatch(given[name]):
+            raise _no(f"direct_deposit {name} must be {rule}.")
+    digits = [int(d) for d in given["routing_number"]]
+    if sum(d * w for d, w in zip(digits, (3, 7, 1) * 3)) % 10:  # the bank routing number's check digit
+        raise _no("direct_deposit routing_number has a wrong digit.", "Copy it again from a check or the bank.")
+    return {(2, "w3"): given["routing_number"], (2, "w4"): given["account_number"],
+            (2, "cb16" if given["account_type"] == "checking" else "cb17"): "X"}
+
+
 def figure(q):
     """{form: {(page, map key): text}} for Form 1040 and the schedules this return needs."""
     lines, credit, payers, seniors, itemized, earned = _figured(q)
     page = _convert("1040", lines, 2025)
     page.update(_header_values(q))
+    page.update(_direct_deposit(q, lines))
     out = {"1040": page}
     if credit:
         page.update(schedules.dependent_boxes(q, credit["dependents"]))

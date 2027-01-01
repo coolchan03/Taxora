@@ -1,5 +1,9 @@
 # Taxora progress
 
+## 2027-01-01: direct deposit on a mailed 2025 Form 1040
+
+- **Lines 35b to 35d** print from a `direct_deposit` entry. The routing number's length, first digits and check digit are checked, and the approval covers the bank details. The printed lines were looked at.
+
 ## 2027-01-01: earned income credit in a mailed 2025 Form 1040
 
 - **Earned income credit** (`taxora/individual_eic.py`, `earned_income_credit` entry in `docs/FILING_COPIES.md`): line 27a is figured with the existing step tests and EIC Table, and Schedule EIC prints up to three children. The claim answer must match the result, so a credit that is due can't be missed and one that isn't can't be claimed.

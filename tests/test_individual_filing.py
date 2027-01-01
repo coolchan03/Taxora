@@ -586,3 +586,55 @@ def test_an_earned_income_credit_it_cannot_support_is_refused(case, change, why)
     change(q)
     with pytest.raises((DiagnosticError, ValueError), match=why):
         approve(q)
+
+
+def banked(**change):
+    """A refund of 925 sent to a bank account. 021000021 passes the bank routing check digit."""
+    q = single()
+    q["direct_deposit"] = {"routing_number": "021000021", "account_number": "12-345678", "account_type": "checking", **change}
+    return q
+
+
+@pytest.mark.parametrize("kind,box,other", [("checking", "cb16", "cb17"), ("savings", "cb17", "cb16")])
+def test_a_refund_prints_the_direct_deposit_details(kind, box, other):
+    form = f.figure(banked(account_type=kind))["1040"]
+    assert (form[2, "w3"], form[2, "w4"], form[2, box]) == ("021000021", "12-345678", "X")
+    assert (2, other) not in form
+
+
+@needs_templates
+def test_the_bank_details_are_on_the_printed_page():
+    q = banked()
+    fields = [str(a.get_object().get("/V", "")) for a in
+              PdfReader(io.BytesIO(f.build_pdf(q, TEMPLATES, approval=approve(q)))).pages[1].get("/Annots", [])]
+    assert "021000021" in fields or "021000021" in "".join(pages(f.build_pdf(q, TEMPLATES, approval=approve(q)))[1].split())
+
+
+def test_the_approval_covers_the_bank_details():
+    q = banked()
+    approval = approve(q)
+    q["direct_deposit"]["account_number"] = "12345679"
+    with pytest.raises(DiagnosticError, match="changed since it was approved"):
+        f.check(approval, q)
+
+
+@pytest.mark.parametrize("change,why", [
+    ({"routing_number": "021000022"}, "routing"),
+    ({"routing_number": "02100002"}, "routing"),
+    ({"routing_number": "991000021"}, "routing"),
+    ({"account_number": ""}, "account_number"),
+    ({"account_number": "123456789012345678"}, "account_number"),
+    ({"account_number": "12 34"}, "account_number"),
+    ({"account_type": "Checking"}, "account_type"),
+    ({"bank": "First"}, "exactly"),
+])
+def test_bank_details_that_could_misdirect_a_refund_are_refused(change, why):
+    with pytest.raises(DiagnosticError, match=why):
+        approve(banked(**change))
+
+
+def test_bank_details_need_a_refund():
+    q = joint()
+    q["direct_deposit"] = banked()["direct_deposit"]
+    with pytest.raises(DiagnosticError, match="no refund"):
+        approve(q)
