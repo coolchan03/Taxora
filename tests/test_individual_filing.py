@@ -2497,13 +2497,14 @@ def test_household_entries_it_cannot_figure_are_refused(make, why):
 
 K1_FACTS = {name: True for name in (
     "only_the_boxes_asked_about_have_amounts", "interest_and_dividends_are_entered_on_their_own_screens",
-    "no_self_employment_earnings_or_guaranteed_payments", "no_publicly_traded_foreign_or_securities_trading_entity",
+    "any_self_employment_earnings_are_not_from_farming", "no_publicly_traded_foreign_or_securities_trading_entity",
     "no_losses_carried_over_and_no_unreimbursed_expenses", "no_loans_to_the_corporation_and_one_block_of_stock_kept_all_year")}
 
 
 def k1(kind="partnership", **change):
+    partner = {"guaranteed_payments": "0", "self_employment_earnings": "0"} if kind == "partnership" else {}
     return {"kind": kind, "owner": "taxpayer", "name": "Sample Partners LP", "ein": "12-3456789", "business_income": "0", "rental_income": "0",
-            "other_rental_income": "0", "takes_part": False, "qualified_business_income": "0", "amt_adjustment": "0", **change}
+            "other_rental_income": "0", "takes_part": False, "qualified_business_income": "0", "amt_adjustment": "0", **partner, **change}
 
 
 def s_corporation(**change):
@@ -2604,6 +2605,79 @@ def test_only_passive_schedule_k1_income_is_investment_income():
     (lambda: {**shareholder(), "k1_income": {"schedules": [k1()], "facts": {}}}, "only_the_boxes"),
 ])
 def test_schedule_k1_income_it_cannot_figure_is_refused(make, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(make())
+
+
+def partner(**change):
+    """Single, with 50,000 from a partnership they work in: the same tax as `designer`, whose business made 50,000."""
+    q = single()
+    q.update(income={"wages": "0", "medicare_wages": "0"}, payments={"estimated_payments": "9000"})
+    k1_owner(k1(**{"business_income": "50000", "takes_part": True, "self_employment_earnings": "50000",
+                   "qualified_business_income": "50000", **change}), q=q)
+    q["k1_income"]["social_security_wages"] = "0"
+    return q
+
+
+def paid_partner():
+    """A partner with only guaranteed payments, and two partnerships in all."""
+    q = partner(business_income="0", guaranteed_payments="30000", self_employment_earnings="30000", qualified_business_income="0")
+    q["k1_income"]["schedules"].append(k1(name="Other LLP", ein="98-7654321", business_income="20000", takes_part=True,
+                                          self_employment_earnings="20000", qualified_business_income="20000"))
+    return q
+
+
+def test_a_partner_owes_the_same_tax_as_a_sole_proprietor():
+    lines, sheets = f.compute(partner()), f.figure(partner())
+    own = f.compute(designer())
+    assert {n: Decimal(lines[n]) for n in own} == {n: Decimal(own[n]) for n in own}
+    assert _amounts(sheets["1040sse"], (1, "2"), (1, "12"), (1, "13")) == [50000, Decimal("7064.78"), Decimal("3532.39")]
+    assert _amounts(sheets["1040s2"], (1, "4"), (2, "21")) == [Decimal("7064.78")] * 2
+    assert _amounts(sheets["1040s1"], (1, "5"), (1, "10"), (2, "15"), (2, "26")) == [50000, 50000, Decimal("3532.39"), Decimal("3532.39")]
+    assert _amounts(sheets["8995"], (1, "w5"), (1, "2")) == [Decimal("46467.61")] * 2
+
+
+def test_guaranteed_payments_are_nonpassive_income_without_the_business_deduction():
+    """The 20,000 partnership bears two fifths of half the self-employment tax: 20,000 - 1,412.96 = 18,587.04."""
+    sheets = f.figure(paid_partner())
+    assert _amounts(sheets["1040se"], (2, "w19"), (2, "w24"), (2, "41")) == [30000, 20000, 50000]
+    assert sheets["8995"][1, "w3"] == "Other LLP" and _amounts(sheets["8995"], (1, "w5"), (1, "2")) == [Decimal("18587.04")] * 2
+
+
+def test_partnership_earnings_under_434_owe_no_self_employment_tax():
+    q = shareholder()
+    q["k1_income"] = {**partner(business_income="400", self_employment_earnings="400", qualified_business_income="400")["k1_income"]}
+    sheets = f.figure(q)
+    assert "1040sse" not in sheets and "1040s2" not in sheets and _amounts(sheets["8995"], (1, "w5")) == [400]
+
+
+def test_a_partners_earnings_count_for_the_family_and_ira_rules_like_a_sole_proprietors():
+    """The earned income credit, the additional child tax credit and the IRA deduction."""
+    def parent(**work):
+        q = parent_eic()
+        q.update(income={"wages": "0", "medicare_wages": "0"}, ira_deduction={"taxpayer": ira("7000"), "facts": dict(IRA_FACTS)}, **work)
+        return f.compute(q)
+    own, shared = parent(business=trade()), parent(k1_income=partner()["k1_income"])
+    assert Decimal(shared["27a"]) > 0 and Decimal(shared["28"]) > 0
+    assert {n: Decimal(shared[n]) for n in own} == {n: Decimal(own[n]) for n in own}
+
+
+def test_a_partners_earnings_owe_additional_medicare_tax_but_not_investment_tax():
+    q = partner(qualified_business_income="0")["k1_income"]
+    q["social_security_wages"] = "176100"
+    sheets = f.figure({**high_earner(), "k1_income": q})
+    assert _amounts(sheets["8959"], (1, "8")) == [46175]
+    assert _amounts(sheets["8960"], (1, "4a"), (1, "4b"), (1, "4c")) == [50000, -50000, 0]
+
+
+@pytest.mark.parametrize("make,why", [
+    (lambda: partner(guaranteed_payments="5000", self_employment_earnings="55000"), "guaranteed payments"),
+    (lambda: partner(self_employment_earnings="50001"), "self_employment_earnings"),
+    (lambda: {**partner(), "business": trade()}, "business"),
+    (lambda: k1_owner(k1(business_income="5000", takes_part=True, self_employment_earnings="5000")), "social_security_wages"),
+    (lambda: k1_owner(k1("trust", rental_income="5", guaranteed_payments="5")), "partnership"),
+])
+def test_partner_earnings_it_cannot_figure_are_refused(make, why):
     with pytest.raises(DiagnosticError, match=why):
         f.figure(make())
 

@@ -156,10 +156,13 @@ def _checked(q):
     k1 = passthrough.figure(q, income, gains)
     share = k1["net"] if k1 else Decimal(0)
     other += share
+    work = trade or (k1["work"] if k1 else None)
+    if work and not trade:
+        adjustments = work["adjustments"]
     rent = rental.figure(q, other - sum(personal.plain(q).values(), trade["adjustments"] - trade["half"] if trade else Decimal(0)))
     net_rent = rent["net"] if rent else Decimal(0)
     other += net_rent
-    extra = personal.figure(q, income, other, trade)
+    extra = personal.figure(q, income, other, work)
     adjustments += sum(extra.values())
     retired = schedules.retirement_lines(q, income, profit + gain + net_rent + share + sum(unusual.values()), adjustments, tax_exempt)
     total = other + retired["6b"]
@@ -193,6 +196,8 @@ def _figured(q):
     """(Form 1040 lines, Schedule 8812 result or None, Schedule B payers, Schedule 1-A result or None,
     Schedule A lines or None, earned income credit or None, business and sales schedules)."""
     income, payments, dependents, payers, retired, agi, trade, gains, extra, rent, unusual, tax_exempt, k1 = _checked(q)
+    partner = k1["work"] if k1 else None
+    work = trade or partner  # who has self-employment earnings
     filers = schedules.check_age_blind(q)
     seniors = schedules.figure_1a(q, filers, agi, additional.inputs(q, income["wages"]))
     if seniors:
@@ -201,8 +206,8 @@ def _figured(q):
     itemized = schedules.figure_a(q, agi, Decimal(-1) if statuses.spouse_itemizes(q) else deduction)
     if itemized:
         deduction = itemized["17"]
-    rich = high.figure(q, income, trade, gains, rent, itemized, agi, k1)
-    earned_income = income["wages"] + max(trade["profit"] - trade["half"] - trade["sep"] if trade else Decimal(0), Decimal(0))
+    rich = high.figure(q, income, trade, gains, rent, itemized, agi, k1, work)
+    earned_income = income["wages"] + max(work["profit"] - work["half"] - work["sep"] if work else Decimal(0), Decimal(0))
     nondeductible = basis.figure(q, retired, earned_income)
     # A conversion doesn't owe the additional tax on early withdrawals.
     soon = early.figure(q, {**retired, "4b": retired["4b"] - nondeductible["conversion"]} if nondeductible else retired)
@@ -219,11 +224,15 @@ def _figured(q):
     credits = {"filer_tins": ["valid_ssn"] * (2 if "spouse" in q else 1), "dependents": dependents} if dependents else None
     if credits and trade:
         credits["business_profit"] = trade["c"]["line31"]
+    elif credits and partner:
+        credits["business_profit"] = f"{partner['profit']:.2f}"
     amt = {"schedule1a_line37": seniors["37"]} if seniors else {}
     depreciated = (trade["equipment"]["yearly"] if trade and trade["equipment"] else 0) + (rent["most_amt"] if rent else 0) + (k1["amt"] if k1 else 0)
     if depreciated:
         amt["other_adjustments"] = {"2l": f"{depreciated:.2f}"}  # the most it could be
     engine = business.engine_inputs(trade, limited.inputs(q, trade))
+    if partner:
+        engine["schedule_se"] = partner["se"]
     if k1 and k1["qbi"]:
         engine["qbi"] = {"trades": [*engine.get("qbi", {}).get("trades", []), *({"qbi": row["qbi"]} for row in k1["qbi"])]}
     engine.update(limited.dividends(income, engine))
@@ -236,7 +245,7 @@ def _figured(q):
         engine.setdefault("schedule1", {})["part1"] = part1
     given = dict(filing_status=q["filing_status"], itemized=bool(itemized), child_credits=credits, education=extras.education(q),
                                 schedule2={**extra_taxes, **({"1a": f"{owed_back:.2f}"} if owed_back else {})} or None,
-                                eic=eic.inputs(q, income, trade, gains, rent, tax_exempt + (k1["passive"] if k1 else 0)), **engine,
+                                eic=eic.inputs(q, income, work, gains, rent, tax_exempt + (k1["passive"] if k1 else 0)), **engine,
                                 capital={"schedule_d": gains["input"]} if gains else None,
                                 schedule_a_line7=f"{itemized['7']:.2f}" if itemized else None,
                                 amt=amt or None,
@@ -249,7 +258,7 @@ def _figured(q):
     if abroad:
         schedule3["1"] = f"{abroad:.2f}"
         result = form1040_from_data(**given, schedule3=schedule3)
-    care = extras.child_care(q, income, trade, agi, tax - abroad)
+    care = extras.child_care(q, income, work, agi, tax - abroad)
     if care:
         schedule3["2"] = f"{care['lines']['line11']:.2f}"
         result = form1040_from_data(**given, schedule3=schedule3)
@@ -286,7 +295,7 @@ def _figured(q):
     earned = result["trace"].get("eic")
     if earned:
         eic.check_claim(q, earned)
-    self_employment_tax = Decimal(trade["se"]["lines"]["12"]) if trade else 0
+    self_employment_tax = Decimal(work["se"]["lines"]["12"]) if work else 0
     other_taxes = self_employment_tax + sum(Decimal(tax) for tax in extra_taxes.values())
     if Decimal(lines.get("17", "0")) != owed_back or Decimal(lines.get("23", "0")) != other_taxes:
         raise _no("This return owes, or may owe, additional taxes that need Schedule 2 lines this printer does not produce.")
@@ -303,6 +312,8 @@ def _figured(q):
             raise _no("With this income, Schedule K-1 business income needs Form 8995-A for more than one owner's figures.",
                       "Prepare Form 8995-A by hand.")
     attached = business.print_values(q, trade, qbi) if trade else limited.print_values(q, None, qbi) if qbi else {}
+    if partner:
+        attached.update(passthrough.work_values(q, partner, money(lines["10"])))
     if k1 and k1["qbi"]:
         attached["8995"].update(passthrough.form_8995_rows(k1, 1 if trade else 0))
         attached["8995"].update({(1, line): qbi["line_candidates"][line] for line in ("2", "4", "5")})

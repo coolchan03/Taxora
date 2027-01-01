@@ -1,5 +1,10 @@
 # Taxora progress
 
+## 2027-01-01: Partners' self-employment earnings on a mailed 2025 Form 1040
+
+- **A partner's earnings** (Schedule K-1 box 14, code A) print on Schedule SE and count for the earned income, child tax and child care credits, the IRA deduction and the Additional Medicare Tax. Guaranteed payments go on Schedule E line 28 column (k) (`taxora/individual_k1.py`).
+- **Checks:** a partner's return equals, line by line, that of a sole proprietor with the same earnings. Every printed page of a two-partnership sample and the phone-size screen were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
 ## 2027-01-01: Schedule K-1 income on a mailed 2025 Form 1040
 
 - **Partnership, S corporation, estate and trust income** without losses prints on Schedule E page 2 (`taxora/individual_k1.py`). It counts for the business deduction (Form 8995, up to five businesses), the net investment income tax and the earned income credit's investment limit.

@@ -19,9 +19,9 @@ FACTS = ("no_railroad_pay_form_4137_or_form_8919", "no_annuity_outside_a_retirem
 ENTRY = {"medicare_tax_withheld", "state_tax_on_investment_income", "facts"}
 
 
-def figure(q, income, trade, gains, rent, itemized, agi, k1=None):
+def figure(q, income, trade, gains, rent, itemized, agi, k1=None, work=None):
     """{"8959": lines or None, "8960": lines or None}, or None for a return that needs neither form."""
-    earnings = max(Decimal(trade["se"]["lines"]["6"]), Decimal(0)) if trade and not trade["se"]["stop"] else Decimal(0)
+    earnings = max(Decimal(work["se"]["lines"]["6"]), Decimal(0)) if work and not work["se"]["stop"] else Decimal(0)
     medicare = income["medicare_wages"] + earnings > min(ONE_EMPLOYER, Decimal(MEDICARE[q["filing_status"]]) / 100)
     investment = agi > THRESHOLD[q["filing_status"]]
     if not (medicare or investment):
