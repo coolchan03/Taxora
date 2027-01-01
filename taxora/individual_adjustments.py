@@ -57,8 +57,8 @@ def _ira_people(q):
     return out
 
 
-def figure(q, income, other_income, trade):
-    """{Schedule 1 line: Decimal} for lines 11, 18 and 20, before social security; `other_income` leaves it out."""
+def plain(q):
+    """{Schedule 1 line: Decimal} for lines 11 and 18, which don't depend on income."""
     out = {}
     given = q.get("adjustments")
     if given is not None:
@@ -72,6 +72,12 @@ def figure(q, income, other_income, trade):
             out["11"] = _dollars(educator_expenses(spent, q["filing_status"]))
         if "early_withdrawal_penalty" in given:
             out["18"] = _whole_amount(given["early_withdrawal_penalty"], "early_withdrawal_penalty")
+    return {line: value for line, value in out.items() if value}
+
+
+def figure(q, income, other_income, trade):
+    """{Schedule 1 line: Decimal} for lines 11, 18 and 20, before social security; `other_income` leaves it out."""
+    out = plain(q)
     people = _ira_people(q)
     if people:
         covered = any(row["covered"] for row in people.values())

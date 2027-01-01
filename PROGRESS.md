@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-01: limited rental losses on a mailed 2025 Form 1040
+
+- **Form 8582** prints with Schedule E when a rental loss is limited by income or by $25,000, or when a loss is carried over from 2024. Parts I to IV and VI to VIII are filled; Part VIII column (b) shows what carries to 2026.
+- **Generic 2025 printing:** a typed negative on Form 8582 line 1c no longer prints a second minus sign. The earlier fix named the wrong box for that line.
+- **Checks:** samples match hand figures, and both printed pages were looked at. 120 related test files gave 1,718 passed, 39 skipped, 21 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
 ## 2027-01-01: rental property on a mailed 2025 Form 1040
 
 - **Schedule E Part I** prints one to three rental properties, and the net goes to Schedule 1 line 5 (`taxora/individual_rental.py`). It is on the typed form.

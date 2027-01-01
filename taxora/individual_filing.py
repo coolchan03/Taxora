@@ -4,7 +4,7 @@ Built: single, married filing jointly or head of household; W-2 wages, IRA and
 pension income, social security, interest and dividends with Schedule B, up to
 four dependents with Schedule 8812, the earned income credit with Schedule EIC,
 one sole proprietorship (Schedules C, SE, 1 and 2 and Forms 4562, 8829 and 8995),
-stock and fund sales (Schedule D and Form 8949), up to three rental properties (Schedule E),
+stock and fund sales (Schedule D and Form 8949), up to three rental properties (Schedule E and Form 8582),
 standard deduction with the age and blindness amounts, Schedule 1-A for seniors,
 or Schedule A, Tax Table and qualified dividend worksheet, withholding and
 estimated payments, refund by direct deposit to one account. Every other fact is confirmed absent or the return is refused.
@@ -133,13 +133,11 @@ def _checked(q):
     gains = sales.figure(q)
     gain = gains["line7"] if gains else Decimal(0)
     plain = schedules.retirement_lines(q, income)
-    rent = rental.figure(q)
+    other = profit + gain + income["wages"] + income["interest"] + income["dividends"] + plain["4b"] + plain["5b"]
+    rent = rental.figure(q, other - sum(personal.plain(q).values(), trade["adjustments"] - trade["half"] if trade else Decimal(0)))
     net_rent = rent["net"] if rent else Decimal(0)
-    other = profit + gain + net_rent + income["wages"] + income["interest"] + income["dividends"] + plain["4b"] + plain["5b"]
+    other += net_rent
     extra = personal.figure(q, income, other, trade)
-    if rent:
-        kept = sum((extra.get(line, 0) for line in ("11", "18")), trade["adjustments"] - trade["half"] if trade else Decimal(0))
-        rental.check_loss(rent, other - net_rent - kept)
     adjustments += sum(extra.values())
     retired = schedules.retirement_lines(q, income, profit + gain + net_rent, adjustments)
     total = other + retired["6b"]
@@ -187,7 +185,7 @@ def _figured(q):
     if credits and trade:
         credits["business_profit"] = trade["c"]["line31"]
     amt = {"schedule1a_line37": seniors["37"]} if seniors else {}
-    depreciated = (trade["equipment"]["yearly"] if trade and trade["equipment"] else 0) + (rent["depreciation"] if rent else 0)
+    depreciated = (trade["equipment"]["yearly"] if trade and trade["equipment"] else 0) + (rent["most_amt"] if rent else 0)
     if depreciated:
         amt["other_adjustments"] = {"2l": f"{depreciated:.2f}"}  # the most it could be
     engine = business.engine_inputs(trade)
@@ -224,7 +222,7 @@ def _figured(q):
         sheet[2, "26"] = money(lines["10"])
     if rent:
         sheet.update({(1, "5"): money(rent["net"]), (1, "10"): money(lines["8"])})
-        attached["1040se"] = rental.print_values(q, rent)
+        attached.update(rental.print_values(q, rent))
     if gains:
         attached.update(sales.print_values(q, gains))
     return lines, result["trace"].get("schedule8812"), payers, seniors, itemized, earned, attached

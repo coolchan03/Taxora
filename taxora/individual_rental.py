@@ -1,26 +1,30 @@
 """Up to three rental properties on a 2025 Form 1040 filing copy: Schedule E Part I and Schedule 1 line 5.
 
 `schedule_e` adds the lines. Sources: f1040se--2025.pdf; the 2025 Instructions for Schedule E (line 18: when Form 4562 is
-attached; line 22: when Form 8582 is not), read as a stored web copy on 2027-01-01; f8582--2025.pdf lines 5 to 8.
+attached; line 22: when Form 8582 is not) and for Form 8582 (line 6 and Parts IV to VIII), read as stored web copies on 2027-01-01;
+f8582--2025.pdf.
 
 A loss is allowed in full without Form 8582 when the rentals are actively managed and are the only passive activities,
-nothing is carried over, the net loss is $25,000 or less and modified adjusted gross income is $100,000 or less. That
-income leaves out the rentals, taxable social security, and the IRA, student loan and half of self-employment tax
-deductions. Form 6251 line 2l: all the depreciation counts as the adjustment, which is more than the true amount.
+nothing is carried over, the net loss is $25,000 or less and modified adjusted gross income is $100,000 or less.
+Otherwise `form8582` and `form8582_allocation` limit it. That income leaves out the rentals, taxable social security, and
+the IRA, student loan and half of self-employment tax deductions. Form 6251: all the depreciation and every loss carried
+over count as the adjustment, which is more than the true amount.
 
 Line 18 is the preparer's figure from the depreciation schedule; the percentages for buildings are not built in.
 
-Refused rather than guessed: larger or limited losses (Form 8582), personal use, vacation rentals, land, royalties, car
+Refused rather than guessed: other passive activities and credits, personal use, vacation rentals, land, royalties, car
 expenses and property first depreciated in 2025 (Form 4562), a rental that is a qualified business, and a sale.
 """
 from decimal import Decimal
 
 from .corporate_filing import mail_problems
+from .form8582 import form8582
+from .form8582_allocation import allocate_8582
 from .individual_schedules import _no, _whole_amount, header
 from .schedule_e import EXPENSE_LINES, schedule_e_part1
 from .text_fit import too_wide
 
-FACTS = ("actively_managed_every_property", "rentals_are_the_only_passive_activities_with_nothing_carried_over",
+FACTS = ("actively_managed_every_property", "rentals_are_the_only_passive_activities_and_there_are_no_passive_credits",
          "all_amounts_at_risk", "no_personal_use", "no_hotel_style_services_or_average_stays_of_seven_days_or_less",
          "no_car_expenses", "nothing_first_depreciated_in_2025_and_no_section_179_or_amortization",
          "not_a_trade_or_business_for_the_qualified_business_deduction", "not_rented_to_the_filers_own_business",
@@ -29,6 +33,7 @@ PARTS = {"properties", "made_1099_payments", "facts"}
 TYPES = ("1", "2", "4")  # single family, multi-family, commercial
 COSTS = (*EXPENSE_LINES, "19")
 PROPERTY = {"address", "type", "fair_rental_days", "rents"}
+PRIOR = "prior_unallowed_loss"
 LOSS_LIMIT, INCOME_LIMIT = Decimal(25000), Decimal(100000)
 ADDRESS_BOXES, TYPE_BOXES, DAY_BOXES = ("w3", "w4", "w5"), ("w6", "w9", "w12"), (("w7", "w8"), ("w10", "w11"), ("w13", "w14"))
 # The boxes of each line for properties A, B and C.
@@ -46,8 +51,8 @@ def _text(text, name, width, size):
 
 def _property(row, n):
     where = f"rentals property {n}"
-    if type(row) is not dict or PROPERTY - set(row) or set(row) - PROPERTY - set(COSTS):
-        raise _no(f"{where} needs {', '.join(sorted(PROPERTY))} and takes only expense lines 5 to 19.")
+    if type(row) is not dict or PROPERTY - set(row) or set(row) - PROPERTY - {PRIOR} - set(COSTS):
+        raise _no(f"{where} needs {', '.join(sorted(PROPERTY))} and takes only expense lines 5 to 19 and {PRIOR}.")
     _text(row["address"], f"{where} address", 505, 9)
     if row["type"] not in TYPES:
         raise _no(f"{where} type must be 1 (single family), 2 (multi-family) or 4 (commercial).",
@@ -57,13 +62,34 @@ def _property(row, n):
         raise _no(f"{where} fair_rental_days must be 1 to 365.")
     costs = {line: _whole_amount(row[line], f"{where} line {line}") for line in COSTS if line in row}
     rents = _whole_amount(row["rents"], f"{where} rents")
-    loss = max(sum(costs.values()) - rents, Decimal(0))
+    prior = _whole_amount(row.get(PRIOR, "0"), f"{where} {PRIOR}")
     return {"name": "ABC"[n - 1], "rents": f"{rents:.2f}", "expenses": {line: f"{v:.2f}" for line, v in costs.items()},
-            "line22": f"{loss:.2f}" if loss else None}
+            "prior_unallowed": f"{prior:.2f}", "current": rents - sum(costs.values())}
 
 
-def figure(q):
-    """{"net", "rows", "part1", "depreciation"} for the rentals, or None without the entry."""
+def _limit(rows, status, modified_income):
+    """Set line 22 of each row; return the Form 8582 lines, or None when it isn't needed."""
+    net, prior = sum(row["current"] for row in rows), sum(Decimal(row["prior_unallowed"]) for row in rows)
+    available = {row["name"]: max(-row["current"], Decimal(0)) + Decimal(row["prior_unallowed"]) for row in rows}
+    form, parts, allowed = None, None, dict(available)
+    if prior or net < 0 and (-net > LOSS_LIMIT or modified_income > INCOME_LIMIT):
+        total = lambda amounts: f"{sum(amounts, Decimal(0)):.2f}"
+        magi = f"{max(modified_income, Decimal(0)):.2f}"
+        form = {"1a": total(max(row["current"], Decimal(0)) for row in rows),
+                "1b": total(max(-row["current"], Decimal(0)) for row in rows), "1c": f"{prior:.2f}", "6": magi}
+        form.update(form8582(filing_status=status, magi=magi, rental_income=form["1a"], rental_loss=f"-{form['1b']}",
+                             rental_prior=f"-{form['1c']}", other_income="0", other_loss="0", other_prior="0"))
+        parts = allocate_8582(filing_status=status, magi=magi, activities=[
+            {"name": row["name"], "kind": "rental", "current": f"{row['current']:.2f}", "prior": row["prior_unallowed"]} for row in rows])
+        allowed.update({row["name"]: Decimal(row["col_c"]) for row in parts["part8"]})
+        form["parts"] = parts
+    for row in rows:
+        row["line22"] = f"{allowed[row['name']]:.2f}" if available[row["name"]] else None
+    return form
+
+
+def figure(q, modified_income):
+    """{"net", "rows", "part1", "form8582", "most_amt"} for the rentals, or None without the entry."""
     if "rentals" not in q:
         return None
     given = q["rentals"]
@@ -85,21 +111,63 @@ def figure(q):
         raise _no("rentals other_expense says what line 19 is, and is given exactly when there is a line 19 amount.")
     if "other_expense" in given:
         _text(given["other_expense"], "rentals other_expense", 150, 9)
+    form = _limit(rows, q["filing_status"], modified_income)
     part1 = schedule_e_part1(rows)
-    return {"net": Decimal(part1["line26"]), "rows": rows, "part1": part1,
-            "depreciation": sum((Decimal(row["expenses"].get("18", "0")) for row in rows), Decimal(0))}
+    return {"net": Decimal(part1["line26"]), "rows": rows, "part1": part1, "form8582": form,
+            "most_amt": sum((Decimal(row["expenses"].get("18", "0")) + Decimal(row["prior_unallowed"]) for row in rows), Decimal(0))}
 
 
-def check_loss(rent, modified_income):
-    """Refuse a net loss that Form 8582 could limit."""
-    if rent["net"] >= 0:
-        return
-    if -rent["net"] > LOSS_LIMIT or modified_income > INCOME_LIMIT:
-        raise _no("A net rental loss over $25,000, or with modified adjusted gross income over $100,000, needs Form 8582, "
-                  "which is not figured here.", "Prepare Form 8582 by hand.")
+def _form_8582(q, rent):
+    """Form 8582 for the rentals. The form prints the parentheses on lines 1b and 1c and the 1.00 ratio totals."""
+    form, rows = rent["form8582"], rent["rows"]
+    zero, parts = Decimal(0), form["parts"]
+    out = dict(zip(((1, "w1"), (1, "w2")), header(q)))
+    out.update({(1, "1a"): form["1a"], (1, "1b"): form["1b"], (1, "w3"): form["1c"]})  # w3 is line 1c
+    out.update({(1, "1d"): form["line1d"], (1, "3"): form["line3"]})
+
+    def fill(page, first, step, table):
+        for n, cells in enumerate(table):
+            out.update({(page, f"w{first + step * n + i}"): text for i, text in enumerate(cells) if text is not None})
+
+    def total(box, amounts):
+        out[box] = f"{sum(map(Decimal, amounts), zero):.2f}"
+
+    table = []
+    for row in rows:
+        now, prior = row["current"], Decimal(row["prior_unallowed"])
+        cells = (max(now, zero), max(-now, zero), prior, max(now - prior, zero), max(prior - now, zero))
+        table.append([f"Rental property {row['name']}", *(f"{v:.2f}" for v in cells)])
+    fill(1, 4, 6, table)
+    for n in range(1, 4):  # the totals of columns (d) and (e) are shaded
+        total((1, f"w{33 + n}"), [cells[n] for cells in table])
+    if form["all_allowed"]:
+        return out
+    out.update({(1, line): form["line" + line] for line in ("4", "5", "9", "10")})
+    out.update({(1, "6"): form["6"], (1, "11"): parts["line11"]})
+    if Decimal(form["line7"]) > 0:
+        out.update({(1, line): form["line" + line] for line in ("7", "8")})
+    names = lambda row: [f"Rental property {row['name']}", "Sch. E, line 22"]
+    if Decimal(form["line9"]):
+        fill(2, 36, 6, [[*names(r), r["col_a"], r["ratio"], r["col_c"], r["col_d"]] for r in parts["part6"]])
+        for box, column in (("w66", "col_a"), ("w68", "col_c"), ("w69", "col_d")):
+            total((2, box), [r[column] for r in parts["part6"]])
+    left = sum((Decimal(r["col_a"]) for r in parts["part7"]), zero)
+    if left:
+        fill(2, 70, 5, [[*names(r), r["col_a"], f"{Decimal(r['col_a']) / left:.4f}", r["col_c"]] for r in parts["part7"]])
+        total((2, "w95"), [r["col_a"] for r in parts["part7"]])
+        total((2, "w97"), [r["col_c"] for r in parts["part7"]])
+    fill(2, 98, 5, [[*names(r), r["col_a"], r["col_b"], r["col_c"]] for r in parts["part8"]])
+    for box, column in (("w123", "col_a"), ("w124", "col_b"), ("w125", "col_c")):
+        total((2, box), [r[column] for r in parts["part8"]])
+    return out
 
 
 def print_values(q, rent):
+    """{form: values} for Schedule E and, when it is needed, Form 8582."""
+    return {"1040se": _schedule_e(q, rent), **({"8582": _form_8582(q, rent)} if rent["form8582"] else {})}
+
+
+def _schedule_e(q, rent):
     """Schedule E page 1. The form prints the parentheses on lines 22 and 25."""
     given, part1 = q["rentals"], rent["part1"]
     out = dict(zip(((1, "w1"), (1, "w2")), header(q)))

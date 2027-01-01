@@ -91,9 +91,9 @@ _RENTAL_COSTS = (("5", "Advertising"), ("6", "Travel, with no car expenses"), ("
                  ("12", "Mortgage interest paid to banks"), ("13", "Other interest"), ("14", "Repairs"), ("15", "Supplies"),
                  ("16", "Taxes"), ("17", "Utilities"), ("18", "Depreciation"), ("19", "Other expenses"))
 _RENTAL_FACTS = (
-    ("actively_managed_every_property", "A filer owned at least 10% of every property and made its decisions, such as approving tenants"),
-    ("rentals_are_the_only_passive_activities_with_nothing_carried_over",
-     "No other passive investments, and no passive losses or credits carried over from earlier years"),
+    ("actively_managed_every_property", "A filer owned at least 10% of every property and made its decisions, such as approving tenants, in 2025 and in any year a loss is carried over from"),
+    ("rentals_are_the_only_passive_activities_and_there_are_no_passive_credits",
+     "No other passive investments or losses carried over from them, and no passive credits"),
     ("all_amounts_at_risk", "The filers could lose everything put into the rentals"),
     ("no_personal_use", "No filer or relative used a property in 2025"),
     ("no_hotel_style_services_or_average_stays_of_seven_days_or_less", "No hotel-style services, and the average stay was over 7 days"),
@@ -316,7 +316,8 @@ def screens():
                    choices=(("1", "Single family home"), ("2", "Multi-family building"), ("4", "Commercial"))),
                 _f("fair_rental_days", "Days rented in 2025", "whole"), _money("rents", "Rent received", optional=False),
                 *(_money(line, f"Line {line}: {label}", "From the depreciation schedule." if line == "18" else "")
-                  for line, label in _RENTAL_COSTS)])]),
+                  for line, label in _RENTAL_COSTS),
+                _money("prior_unallowed_loss", "Loss carried over from 2024", "The unallowed loss for this property on the 2024 Form 8582.")])]),
         _screen("Student loan, teacher and savings deductions", [
             _money(j + "student_loan_interest", "Student loan interest paid", "Form 1098-E box 1. Taxora applies the limits."),
             _money(j + "educator_taxpayer", "Taxpayer's classroom costs as a teacher", "Up to $300 is deducted."),

@@ -1450,7 +1450,8 @@ def test_sales_it_cannot_finish_are_refused(change, why):
 
 
 RENTAL_FACTS = {name: True for name in (
-    "actively_managed_every_property", "rentals_are_the_only_passive_activities_with_nothing_carried_over",
+    "actively_managed_every_property",
+    "rentals_are_the_only_passive_activities_and_there_are_no_passive_credits",
     "all_amounts_at_risk", "no_personal_use", "no_hotel_style_services_or_average_stays_of_seven_days_or_less",
     "no_car_expenses", "nothing_first_depreciated_in_2025_and_no_section_179_or_amortization",
     "not_a_trade_or_business_for_the_qualified_business_deduction", "not_rented_to_the_filers_own_business",
@@ -1472,6 +1473,10 @@ def landlord(wages="60000", *properties, **change):
     q["rentals"] = {"properties": list(properties) or [house()], "made_1099_payments": False, "facts": dict(RENTAL_FACTS)}
     q.update(change)
     return q
+
+
+def limited_landlord():
+    return landlord("140000", house(prior_unallowed_loss="500"), house(rents="1000"))
 
 
 def test_rental_income_matches_the_hand_figures_and_prints_on_schedule_e():
@@ -1507,15 +1512,54 @@ def test_rental_income_joins_a_business_on_one_schedule_1():
     assert Decimal(sheet[1, "10"]) == Decimal(sheet[1, "3"]) + 4000
 
 
-def test_the_loss_limit_ignores_social_security_and_ira_deductions():
-    """The $100,000 test leaves out taxable social security, and adds back the IRA deduction."""
-    q = landlord("100000", house(rents="10000"))
-    f.figure(q)
+def test_form_8582_is_attached_only_when_it_is_needed():
+    """Modified income leaves out the rentals and adds back the IRA deduction, so 100,001 of wages is over the limit."""
+    assert "8582" not in f.figure(landlord("100000", house(rents="10000")))
     q = landlord("100001", house(rents="10000"))
     q["ira_deduction"] = {"taxpayer": ira("7000"), "facts": dict(IRA_FACTS)}
-    with pytest.raises(DiagnosticError, match="100,000"):
-        f.figure(q)
-    f.figure(landlord("150000"))  # a profit has no limit
+    assert "8582" in f.figure(q)
+    assert "8582" not in f.figure(landlord("150000"))  # a profit has no limit
+
+
+def test_a_limited_loss_matches_the_hand_figures():
+    """Losses of 6,000 and 4,000 with 140,000 of wages: (150,000 - 140,000) / 2 = 5,000 is allowed, 3,000 and 2,000."""
+    q = landlord("140000", house(rents="8000"), house(rents="10000"))
+    sheets = f.figure(q)
+    page, form = sheets["1040se"], sheets["8582"]
+    assert Decimal(f.compute(q)["11a"]) == 135000
+    assert _amounts(page, (1, "22"), (1, "w55"), (1, "25"), (1, "26")) == [3000, 2000, 5000, -5000]
+    assert _amounts(form, *((1, n) for n in ("1a", "1b", "1d", "3", "4", "5", "6", "7", "8", "9", "10", "11"))) \
+        == [0, 10000, -10000, -10000, 10000, 150000, 140000, 10000, 5000, 5000, 0, 5000]
+    assert _amounts(form, (2, "w38"), (2, "w39"), (2, "w40"), (2, "w41"), (2, "w44"), (2, "w46")) \
+        == [6000, Decimal("0.6"), 3000, 3000, 4000, 2000]
+    assert _amounts(form, (2, "w72"), (2, "w74"), (2, "w79"), (2, "w97")) == [3000, 3000, 2000, 5000]
+    assert _amounts(form, (2, "w100"), (2, "w101"), (2, "w102"), (2, "w107"), (2, "w124")) == [6000, 3000, 3000, 2000, 5000]
+
+
+def test_no_loss_is_allowed_at_150000_of_modified_income():
+    q = landlord("150000", house(rents="8000"))
+    sheets = f.figure(q)
+    assert Decimal(f.compute(q)["11a"]) == 150000
+    form = sheets["8582"]
+    assert Decimal(form[1, "9"]) == 0 and not {(1, "7"), (1, "8"), (2, "w38")} & set(form)
+    assert _amounts(form, (2, "w74"), (2, "w101"), (2, "w102")) == [6000, 6000, 0]
+    assert Decimal(sheets["1040se"][1, "22"]) == 0
+
+
+def test_a_loss_over_25000_is_cut_to_25000():
+    sheets = f.figure(landlord("60000", house(rents="0", **{"12": "20000"})))
+    assert _amounts(sheets["8582"], (1, "1b"), (1, "8"), (1, "9"), (2, "w101")) == [30000, 25000, 25000, 5000]
+    assert Decimal(sheets["1040se"][1, "26"]) == -25000
+
+
+def test_a_loss_carried_over_is_used_against_a_profit():
+    """4,000 of profit less 3,000 carried over: everything is allowed, and only Parts I and IV are filled."""
+    q = landlord("60000", house(prior_unallowed_loss="3000"))
+    sheets = f.figure(q)
+    assert _amounts(sheets["1040se"], (1, "21"), (1, "22"), (1, "24"), (1, "25"), (1, "26")) == [4000, 3000, 4000, 3000, 1000]
+    form = sheets["8582"]
+    assert _amounts(form, (1, "1a"), (1, "w3"), (1, "1d"), (1, "3"), (1, "w7"), (1, "w8")) == [4000, 3000, 1000, 1000, 3000, 1000]
+    assert (1, "11") not in form and not any(page == 2 for page, _ in form)
 
 
 def test_rental_profit_counts_as_investment_income_for_the_earned_income_credit():
@@ -1536,7 +1580,7 @@ def _rent(**change):
 
 @pytest.mark.parametrize("make,why", [
     (lambda: landlord("60000", *[house()] * 4), "three"),
-    (lambda: landlord("60000", house(rents="0", **{"12": "20000"})), "25,000"),
+    (lambda: landlord("60000", house(prior_unallowed_loss="-5")), "prior_unallowed_loss"),
     (lambda: landlord("60000", house(type="3")), "type"),
     (lambda: landlord("60000", house(fair_rental_days=366)), "fair_rental_days"),
     (lambda: landlord("60000", house(address="")), "address"),
@@ -1573,3 +1617,15 @@ def test_schedule_e_mails_and_prints_no_double_sign():
     text = pages(f.build_pdf(q, TEMPLATES, approval=approve(q)))
     found = next(t for t in text if "Supplemental Income and Loss" in t)
     assert "12 Elm St" in found and "-9000.00" in found
+
+
+@needs_templates
+def test_form_8582_mails_after_schedule_e():
+    q = landlord("140000", house(rents="8000"), house(rents="10000"))
+    text = pages(f.build_pdf(q, TEMPLATES, approval=approve(q)))
+    assert any("Passive Activity Loss Limitations" in t and "10000.00" in t for t in text)
+
+
+def test_form_8582_line_1c_prints_without_a_second_minus_sign():
+    from taxora.form1040_pdf import _convert
+    assert _convert("8582", {(1, "w3"): "-5.00"}, 2025) == {(1, "w3"): "5.00"}
