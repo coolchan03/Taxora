@@ -4,7 +4,7 @@
 interest (line 21); `ira_deduction` holds traditional IRA contributions (line 20). `schedule1_1040` has the worksheets and
 their source, the 2025 Instructions for Form 1040.
 
-Refused rather than guessed: an IRA contribution that isn't fully deductible (Form 8606), and one by a filer covered by a
+Refused rather than guessed: an IRA contribution that isn't fully deductible (the rest goes in `ira_basis`), and one by a filer covered by a
 plan at work who also gets social security, because each amount depends on the other (Publication 590-A).
 """
 from decimal import Decimal
@@ -93,7 +93,7 @@ def figure(q, income, other_income, trade):
             allowed = Decimal(sheet["12" + column])
             if allowed < Decimal(people[who]["contribution"]):
                 raise _no(f"Only ${allowed:,.2f} of the {who}'s IRA contribution can be deducted. The rest needs Form 8606, "
-                          "which is not printed, or must be taken out.")
+                          "or must be taken out.", "Deduct only that amount, and put the rest in ira_basis as nondeductible.")
         total = _dollars(cents)
         if total > income["wages"] + max(earned, Decimal(0)):
             raise _no("The IRA contributions are more than the earned income.")

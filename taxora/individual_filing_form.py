@@ -49,6 +49,29 @@ def _table(path, title, add, limit, fields, **more):
     return {"path": path, "title": title, "add": add, "limit": limit, "fields": fields, "optional": more.get("optional", False)}
 
 
+_BASIS_FACTS = (
+    ("figures_cover_every_traditional_sep_and_simple_ira", "The figures cover every traditional, SEP and SIMPLE IRA each filer owns, and none was inherited"),
+    ("earlier_basis_agrees_with_the_last_form_8606", "Any earlier basis agrees with the last Form 8606 filed"),
+    ("no_rollover_was_open_at_year_end", "No rollover was still open on December 31, 2025"),
+    ("no_returned_or_recharacterized_contribution", "No contribution was taken back out or switched between a traditional and a Roth IRA"),
+    ("no_disaster_distribution_or_repayment", "None was a disaster withdrawal or was paid back"),
+    ("contributions_within_the_yearly_limit",
+     "Each filer's traditional and Roth contributions for 2025 add up to $7,000 or less ($8,000 at 50 or older)"))
+
+
+def _basis(who, name, when=()):
+    path = f"ira_basis.{who}."
+    return [_f(path + key, f"{name}: {label}", "money", when=when, help=note) for key, label, note in (
+        ("nondeductible", "IRA contributions for 2025 that aren't deducted", "To a traditional IRA. Enter 0 for none."),
+        ("paid_in_2026", "the part of those paid in 2026", "From January 1 through April 15, 2026. Enter 0 for none."),
+        ("earlier_basis", "IRA basis from earlier years", "Line 14 of the last Form 8606. Enter 0 for none."),
+        ("year_end_value", "value of all traditional IRAs on December 31, 2025", "From Form 5498 or the year-end statements. Leave out Roth IRAs."),
+        ("distributions", "traditional IRA withdrawals in 2025", "Leave out conversions. Enter 0 for none."),
+        ("converted", "converted to a Roth IRA in 2025", "Enter 0 for none."),
+        ("roth_distributions", "Roth IRA withdrawals that weren't qualified", "Box 7 of Form 1099-R usually shows J or T. Enter 0 for none."),
+        ("roth_contributions", "Roth contributions not yet withdrawn before 2025", "Every year's contributions, less earlier withdrawals. Enter 0 for none."))]
+
+
 def _ira(who, name, when=()):
     path = f"ira_deduction.{who}."
     return [_f(path + "contribution", f"{name}'s IRA contribution for 2025", "money", when=when, help="Enter 0 for none."),
@@ -353,6 +376,12 @@ def screens():
             _fact(r + "facts.no_lump_sum_election", "No lump-sum election for social security"),
             _fact(r + "facts.no_disability_pension_before_retirement_age", "No disability pension before retirement age")],
             gate=_ask("gate.retirement", "Is there IRA, pension or social security income?")),
+        _screen("IRA basis and Roth conversions (Form 8606)", [
+            *_basis("taxpayer", "Taxpayer"), *_basis("spouse", "Spouse", JOINT),
+            *(_fact("ira_basis.facts." + name, label) for name, label in _BASIS_FACTS)],
+            gate=_ask("gate.ira_basis", "Were there IRA contributions without a deduction, a Roth conversion, or a Roth withdrawal?",
+                      "Also answer Yes when an earlier Form 8606 shows basis and money was taken out in 2025. The IRA total above must "
+                      "include conversions and Roth withdrawals.")),
         _screen("Money taken out before age 59½ (Form 5329)", [
             *_withdrawn("taxpayer", "Taxpayer"), *_withdrawn("spouse", "Spouse", JOINT),
             _ask("early_withdrawals.code_1_on_every_1099r", "Does box 7 of every one of these Forms 1099-R show code 1?"),
@@ -695,7 +724,7 @@ GATES = {"gate.schedule_b": ("interest_payers", "dividend_payers", "foreign_trus
          "gate.business": ("business",), "gate.sales": ("capital_gains",), "gate.eic": ("earned_income_credit",),
          "gate.deposit": ("direct_deposit",),
          "gate.depreciation": ("depreciation",),
-         "gate.adjustments": ("adjustments",), "gate.ira": ("ira_deduction",),
+         "gate.adjustments": ("adjustments",), "gate.ira": ("ira_deduction",), "gate.ira_basis": ("ira_basis",),
          "gate.rentals": ("rentals",), "gate.child_care": ("child_care",), "gate.education": ("education",),
          "gate.tips": ("tips",), "gate.overtime": ("overtime",), "gate.car_loans": ("car_loans",),
          "gate.savers": ("savers_credit",), "gate.hsa": ("hsa",), "gate.home_energy": ("home_energy",), "gate.foreign_tax": ("foreign_tax",), "gate.high": ("high_income",), "gate.business_deduction": ("business_deduction",),

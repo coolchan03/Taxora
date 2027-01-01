@@ -9,6 +9,7 @@ the child care and education credits (Forms 2441 and 8863 and Schedule 3),
 the saver's credit (Form 8880), one health savings account (Form 8889),
 income up to $500,000 (Forms 8959 and 8960), early IRA and pension withdrawals (Form 5329),
 Marketplace health insurance (Form 8962), home energy credits (Form 5695), foreign tax of up to $300 ($600 joint) without Form 1116,
+IRA basis and Roth conversions (Form 8606),
 unemployment pay and other Schedule 1 income, tax-exempt interest,
 standard deduction with the age and blindness amounts, Schedule 1-A for seniors, tips, overtime and car loan interest,
 or Schedule A, Tax Table and qualified dividend worksheet, withholding and
@@ -25,7 +26,7 @@ from pypdf import PdfReader, PdfWriter
 
 from . import individual_adjustments as personal, individual_business as business, individual_eic as eic, individual_filing_credits as extras
 from . import individual_filing_1a as additional, individual_filing_savings as savings
-from . import individual_early as early, individual_high_income as high, individual_home_energy as energy, individual_marketplace as marketplace, individual_other_income as misc, individual_qbi as limited, individual_rental as rental
+from . import individual_early as early, individual_high_income as high, individual_home_energy as energy, individual_ira_basis as basis, individual_marketplace as marketplace, individual_other_income as misc, individual_qbi as limited, individual_rental as rental
 from . import individual_sales as sales, individual_schedules as schedules, individual_status as statuses
 from .business_attachments import _keys as box_keys
 from .corporate_filing import _stamped_page, mail_problems
@@ -61,7 +62,7 @@ PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "foreign_accounts", "foreign_tax", "marketplace", "age_blind",
             "retirement", "early_withdrawals", "itemized", "earned_income_credit", "direct_deposit", "business", "business_deduction", "capital_gains", "depreciation",
-            "adjustments", "ira_deduction", "rentals", "child_care", "education", "savers_credit", "hsa", "high_income", "home_energy", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
+            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "high_income", "home_energy", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
             *additional.ENTRIES}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
@@ -194,7 +195,10 @@ def _figured(q):
     if itemized:
         deduction = itemized["17"]
     rich = high.figure(q, income, trade, gains, rent, itemized, agi)
-    soon = early.figure(q, retired)
+    earned_income = income["wages"] + max(trade["profit"] - trade["half"] - trade["sep"] if trade else Decimal(0), Decimal(0))
+    nondeductible = basis.figure(q, retired, earned_income)
+    # A conversion doesn't owe the additional tax on early withdrawals.
+    soon = early.figure(q, {**retired, "4b": retired["4b"] - nondeductible["conversion"]} if nondeductible else retired)
     extra_taxes = {**high.taxes(rich), **({"8": f"{soon['tax']:.2f}"} if soon and soon["tax"] else {})}
     market = marketplace.figure(q, agi, tax_exempt, retired, dependents or [])
     owed_back, refundable = marketplace.repayment(market), marketplace.credit(market)
@@ -288,6 +292,8 @@ def _figured(q):
         attached.update(high.print_values(q, rich))
     if soon and not soon["direct"]:
         attached["5329"] = early.print_values(q, soon)
+    if nondeductible:
+        attached["8606"] = nondeductible["sheets"]
     if extra_taxes:
         name, ssn = schedules.header(q)
         sheet = attached.setdefault("1040s2", {(1, "w1"): name, (1, "w2"): ssn})

@@ -3,9 +3,10 @@
 `form5329.part1` figures the lines. Sources: f5329--2025.pdf and f1040s2--2025.pdf (line 8 and its check box), both pinned;
 i5329--2025.pdf, read as a stored web copy on 2027-01-01 (who must file, line 2 exceptions, a form for each spouse).
 
-Form 5329 isn't needed when every Form 1099-R shows code 1 and the tax is due on the full amount. Otherwise each filer
-with an early withdrawal gets one. Refused rather than guessed: SIMPLE IRA withdrawals taxed at 25%, Roth and modified
-endowment withdrawals, disaster withdrawals, more than one exception for a person, and the exceptions not in EXCEPTIONS.
+Form 5329 isn't needed when every Form 1099-R shows code 1 and the tax is due on the full amount, which it isn't with
+IRA basis. Otherwise each filer with an early withdrawal gets one. Refused rather than guessed: SIMPLE IRA withdrawals
+taxed at 25%, Roth and modified endowment withdrawals, disaster withdrawals, more than one exception for a person, and
+the exceptions not in EXCEPTIONS.
 """
 from decimal import Decimal
 
@@ -63,7 +64,7 @@ def figure(q, retired):
         if limited[account] > retired[line]:
             raise _no(f"An early withdrawal exception is only for {NAMES[account]} money, and is more than the taxable "
                       f"{NAMES[account]} distributions.", "Check the exception number.")
-    direct = given["code_1_on_every_1099r"] and not any(Decimal(lines["2"]) for lines in people.values())
+    direct = given["code_1_on_every_1099r"] and "ira_basis" not in q and not any(Decimal(lines["2"]) for lines in people.values())
     return {"people": people, "tax": sum(Decimal(lines["4"]) for lines in people.values()), "direct": direct}
 
 

@@ -2301,6 +2301,102 @@ def test_foreign_tax_it_cannot_credit_is_refused(make, why):
         f.figure(make())
 
 
+BASIS_FACTS = {name: True for name in (
+    "figures_cover_every_traditional_sep_and_simple_ira", "earlier_basis_agrees_with_the_last_form_8606", "no_rollover_was_open_at_year_end",
+    "no_returned_or_recharacterized_contribution", "no_disaster_distribution_or_repayment", "contributions_within_the_yearly_limit")}
+
+
+def _basis(**change):
+    return {**dict.fromkeys(("nondeductible", "paid_in_2026", "earlier_basis", "year_end_value", "distributions", "converted",
+                             "roth_distributions", "roth_contributions"), "0"), **change}
+
+
+def with_basis(gross="0", taxable="0", q=None, spouse=None, **change):
+    q = q or single()
+    q["ira_basis"] = {"taxpayer": _basis(**change), **({"spouse": spouse} if spouse else {}), "facts": dict(BASIS_FACTS)}
+    if gross != "0":
+        q["retirement"] = {"ira": {"gross": gross, "taxable": taxable}, "facts": dict(RETIREMENT_FACTS)}
+    return q
+
+
+def backdoor_roth():
+    """7,000 put in without a deduction and all of it converted: nothing is taxed."""
+    return with_basis("7000", nondeductible="7000", converted="7000")
+
+
+def basis_user():
+    """12,000 of basis over 50,000 + 10,000 is 0.2, so 2,000 of the 10,000 isn't taxed."""
+    return with_basis("10000", "8000", earlier_basis="12000", year_end_value="50000", distributions="10000")
+
+
+def basis_couple():
+    """The spouse takes 5,000 of Roth contributions back; the taxpayer's late 7,000 isn't in the 2025 ratio.
+
+    6,000 over 24,000 + 2,000 + 4,000 is 0.2: 800 of the conversion and 400 of the withdrawal aren't taxed. 13,000 - 1,200 = 11,800.
+    """
+    return with_basis("11000", "4800", joint(), _basis(roth_distributions="5000", roth_contributions="20000"), nondeductible="7000",
+                      paid_in_2026="7000", earlier_basis="6000", year_end_value="24000", distributions="2000", converted="4000")
+
+
+def test_a_converted_nondeductible_contribution_is_not_taxed():
+    lines, sheet = f.compute(backdoor_roth()), f.figure(backdoor_roth())["8606"][0]
+    assert _amounts(sheet, *((1, n) for n in ("1", "2", "3", "4", "5", "6", "7", "8", "9", "11", "12", "13", "14"))) == \
+        [7000, 0, 7000, 0, 7000, 0, 0, 7000, 7000, 7000, 0, 7000, 0]
+    assert (sheet[1, "w9"], sheet[1, "w10"]) == ("1", "000") and _amounts(sheet, (2, "16"), (2, "17"), (2, "18")) == [7000, 7000, 0]
+    assert [Decimal(lines[n]) for n in ("4a", "4b", "16")] == [7000, 0, 5075] and (2, "19") not in sheet
+
+
+def test_part_of_a_withdrawal_returns_basis():
+    """68,000 - 15,750 = 52,250: 5,578.50 + 22% x (52,275 - 48,475) = 6,414.50 -> 6,415."""
+    lines, sheet = f.compute(basis_user()), f.figure(basis_user())["8606"][0]
+    assert _amounts(sheet, *((1, n) for n in ("3", "5", "9", "12", "13", "14")), (2, "15a"), (2, "15c")) == \
+        [12000, 12000, 60000, 2000, 2000, 10000, 8000, 8000]
+    assert (sheet[1, "w9"], sheet[1, "w10"]) == ("0", "2000") and (2, "16") not in sheet
+    assert [Decimal(lines[n]) for n in ("4a", "4b", "16")] == [10000, 8000, 6415]
+
+
+def test_each_filer_with_basis_gets_a_form_8606():
+    lines, (mine, theirs) = f.compute(basis_couple()), f.figure(basis_couple())["8606"]
+    assert _amounts(mine, *((1, n) for n in ("3", "4", "5", "9", "11", "12", "14")), (2, "15c"), (2, "18")) == \
+        [13000, 7000, 6000, 30000, 800, 400, 11800, 1600, 3200]
+    assert _amounts(theirs, *((2, n) for n in ("19", "20", "21", "22", "23"))) == [5000, 0, 5000, 20000, 0] and (1, "1") not in theirs
+    assert theirs[1, "w1"] == "Pat Sample" and [Decimal(lines[n]) for n in ("4a", "4b")] == [11000, 4800]
+
+
+def test_a_contribution_alone_only_adds_basis():
+    sheet = f.figure(with_basis(nondeductible="3000", earlier_basis="2000", year_end_value="9000"))["8606"][0]
+    assert _amounts(sheet, (1, "1"), (1, "2"), (1, "3"), (1, "14")) == [3000, 2000, 5000, 5000] and (1, "6") not in sheet
+
+
+def test_an_early_withdrawal_with_basis_needs_form_5329():
+    q = basis_user()
+    early = early_withdrawer()
+    q["retirement"]["facts"]["no_early_distribution_tax"] = False
+    q["early_withdrawals"] = {**early["early_withdrawals"], "taxpayer": _early(amount="8000")}
+    assert _amounts(f.figure(q)["5329"][0], (1, "1"), (1, "4")) == [8000, 800]
+
+
+@pytest.mark.parametrize("make,why", [
+    (lambda: with_basis(), "nothing"),
+    (lambda: with_basis("10000", "10000", earlier_basis="12000", year_end_value="50000", distributions="10000"), "8,000"),
+    (lambda: with_basis("5000", "0", nondeductible="7000", converted="7000"), "gross"),
+    (lambda: with_basis(nondeductible="8001"), "8,000"),
+    (lambda: with_basis(nondeductible="100", paid_in_2026="200"), "paid_in_2026"),
+    (lambda: with_basis("500", roth_distributions="500", roth_contributions="400"), "Roth"),
+    (lambda: with_basis("7000", "0", earlier_basis="9000", converted="7000"), "basis"),
+    (lambda: {**backdoor_roth(), "ira_basis": {"taxpayer": _basis(), "facts": {}}}, "no_rollover"),
+    (lambda: {**backdoor_roth(), "ira_basis": {"facts": {}}}, "exactly"),
+    (lambda: with_basis(q=_with_worker(single()), nondeductible="7000"), "earned income"),
+])
+def test_ira_basis_it_cannot_figure_is_refused(make, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(make())
+
+
+def _with_worker(q):
+    return _with_eic(_wages(q, "5000"))
+
+
 ACCOUNT_FACTS = {name: True for name in ("no_foreign_trust_distribution_or_transfer", "under_the_form_8938_limits", "all_foreign_income_is_entered")}
 
 

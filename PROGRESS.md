@@ -1,5 +1,10 @@
 # Taxora progress
 
+## 2027-01-01: IRA basis and Roth conversions on a mailed 2025 Form 1040
+
+- **Form 8606** prints for each filer with nondeductible contributions, basis recovered from a withdrawal, a Roth conversion, or a Roth withdrawal within the contributions. Line 4b must agree with it, and Form 5329 leaves out conversions (`taxora/individual_ira_basis.py`).
+- **Checks:** samples match hand figures, and the printed form and the phone-size screen were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
 ## 2027-01-01: Foreign tax credit without Form 1116 on a mailed 2025 Form 1040
 
 - **Schedule 3 line 1** takes foreign tax of up to $300 ($600 joint) on interest and dividends, no more than the regular tax. Every later credit's limit allows for it (`foreign_tax` in `taxora/individual_other_income.py`).
