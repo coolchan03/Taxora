@@ -47,6 +47,14 @@ def _table(path, title, add, limit, fields, **more):
     return {"path": path, "title": title, "add": add, "limit": limit, "fields": fields, "optional": more.get("optional", False)}
 
 
+def _ira(who, name, when=()):
+    path = f"ira_deduction.{who}."
+    return [_f(path + "contribution", f"{name}'s IRA contribution for 2025", "money", when=when, help="Enter 0 for none."),
+            _ask(path + "covered_by_plan_at_work", f"Was the {who} covered by a retirement plan at work?",
+                 "Form W-2 box 13. A SEP for a business counts too.", when=when),
+            _ask(path + "age_50_by_end_of_2025", f"Was the {who} 50 or older at the end of 2025?", when=when)]
+
+
 _HOME_COSTS = (("16", "mortgage interest"), ("17", "real estate taxes"), ("18", "insurance"), ("19", "rent"),
                ("20", "repairs and maintenance"), ("21", "utilities"), ("22", "other expenses"))
 
@@ -81,7 +89,7 @@ _EXPENSES = (("8", "Advertising"), ("9", "Car and truck expenses"), ("10", "Comm
 _CONFIRM = (("claimed_as_dependent", "Can someone claim a filer as a dependent?"),
             ("foreign_accounts", "Was there a foreign account or foreign trust?"),
             ("other_income", "Is there any other income this form doesn't ask about?"),
-            ("other_adjustments_or_credits", "Are there other adjustments or credits?"),
+            ("other_adjustments_or_credits", "Are there adjustments or credits this form didn't ask about?"),
             ("tips_overtime_or_car_loan_deduction", "Is there a deduction for tips, overtime or car loan interest?"),
             ("marketplace_insurance", "Was there health insurance from the Marketplace (Form 1095-A)?"),
             ("household_employment", "Did a filer pay a household employee?"),
@@ -109,6 +117,7 @@ def _age(who, name, when=()):
 def screens():
     b, g, e, r, a = "business.", "capital_gains.", "earned_income_credit.", "retirement.", "itemized."
     car = (("business.has_vehicle", "yes"),)
+    j = "adjustments."
     sep, health = ((SEP, "yes"),), ((HEALTH, "yes"),)
     v, driven = "depreciation.vehicle.", ((DRIVES, "yes"),)
     d, periods = "depreciation.", [(n, f"{n} years") for n in YEARS]
@@ -277,6 +286,20 @@ def screens():
                            optional=False),
                     _f("convention", "Convention", "choice", choices=(("HY", "Half-year"), ("MQ", "Mid-quarter")),
                        help="The one used in the first year.")], optional=True)]),
+        _screen("Student loan, teacher and savings deductions", [
+            _money(j + "student_loan_interest", "Student loan interest paid", "Form 1098-E box 1. Taxora applies the limits."),
+            _money(j + "educator_taxpayer", "Taxpayer's classroom costs as a teacher", "Up to $300 is deducted."),
+            _f(j + "educator_spouse", "Spouse's classroom costs as a teacher", "money", when=JOINT, optional=True, help="Up to $300 is deducted."),
+            _money(j + "early_withdrawal_penalty", "Penalty on early withdrawal of savings", "Form 1099-INT box 2."),
+            _fact(j + "facts.student_loans_were_the_filers_own_for_education",
+                  "Any student loan was the filer's own to repay, and only for education"),
+            _fact(j + "facts.educators_worked_900_hours_in_a_school",
+                  "Any teacher worked at least 900 hours in a K-12 school")],
+            gate=_ask("gate.adjustments", "Is there student loan interest, teacher costs or an early withdrawal penalty?")),
+        _screen("Traditional IRA deduction", [*_ira("taxpayer", "Taxpayer"), *_ira("spouse", "Spouse", JOINT),
+            _fact("ira_deduction.facts.traditional_ira_paid_by_april_15_2026", "Paid to a traditional IRA by April 15, 2026"),
+            _fact("ira_deduction.facts.no_roth_ira_contribution", "No Roth IRA contribution for 2025")],
+            gate=_ask("gate.ira", "Deduct a traditional IRA contribution?")),
         _screen("Stock, fund and digital asset sales", [
             _money(g + "capital_gain_distributions", "Capital gain distributions (1099-DIV box 2a)", "Enter 0 for none.", optional=False),
             _money(g + "carryover.short_term", "Short-term loss carried over from 2024", "Enter 0 for none.", optional=False),
@@ -333,7 +356,8 @@ def screens():
 GATES = {"gate.schedule_b": ("interest_payers", "dividend_payers", "foreign_trust"), "gate.retirement": ("retirement",),
          "gate.business": ("business",), "gate.sales": ("capital_gains",), "gate.eic": ("earned_income_credit",),
          "gate.deposit": ("direct_deposit",),
-         "gate.depreciation": ("depreciation",)}
+         "gate.depreciation": ("depreciation",),
+         "gate.adjustments": ("adjustments",), "gate.ira": ("ira_deduction",)}
 
 
 def _no(message, fix="Answer it, then make the draft again."):

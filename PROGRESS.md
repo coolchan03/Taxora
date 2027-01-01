@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-01: personal adjustments on a mailed 2025 Form 1040
+
+- **Student loan interest, educator expenses, early withdrawal penalties and traditional IRA deductions** print on Schedule 1 Part II, with or without a business (`taxora/individual_adjustments.py`, using the `schedule1_1040` worksheets). They are on the typed form.
+- **Refused:** an IRA contribution that isn't fully deductible, and a plan at work together with social security.
+- **Checks:** samples match hand figures, and the phone-size screen was looked at. 90 related test files gave 1,325 passed, 32 skipped, 4 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
 ## 2027-01-01: SEP and health insurance deductions on a mailed 2025 Form 1040
 
 - **A sole proprietor's own SEP contribution and health insurance premiums** go on Schedule 1 lines 16 and 17 and lower the qualified business income deduction, but not earned income (`taxora/individual_business.py`). Both are on the typed form.

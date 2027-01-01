@@ -798,6 +798,94 @@ def test_the_home_office_and_its_fact_must_agree():
         f.figure(q)
 
 
+ADJUSTMENT_FACTS = {"educators_worked_900_hours_in_a_school": True, "student_loans_were_the_filers_own_for_education": True}
+IRA_FACTS = {"traditional_ira_paid_by_april_15_2026": True, "no_roth_ira_contribution": True}
+
+
+def ira(contribution, covered=False, older=False):
+    return {"contribution": contribution, "covered_by_plan_at_work": covered, "age_50_by_end_of_2025": older}
+
+
+def graduate(wages="60000", **change):
+    """Single, 60,000 of wages: 300 of 450 classroom costs, 40 penalty, 2,500 of 3,000 interest, 7,000 IRA.
+
+    50,160 - 15,750 = 34,410: 1,192.50 + 12% x (34,425 - 11,925) = 3,892.50 -> 3,893.
+    """
+    q = single()
+    q["income"] = {"wages": wages, "medicare_wages": wages}
+    q["adjustments"] = {"student_loan_interest": "3000", "educator_taxpayer": "450", "early_withdrawal_penalty": "40",
+                        "facts": dict(ADJUSTMENT_FACTS)}
+    q["ira_deduction"] = {"taxpayer": ira("7000"), "facts": dict(IRA_FACTS)}
+    q.update(change)
+    return q
+
+
+def test_personal_adjustments_match_the_hand_figures_and_print_on_schedule_1():
+    q = graduate()
+    lines, sheet = f.compute(q), f.figure(q)["1040s1"]
+    expected = {"8": "0.00", "9": "60000.00", "10": "9840.00", "11a": "50160.00", "15": "34410.00", "16": "3893.00"}
+    assert {n: f"{Decimal(lines[n]):.2f}" for n in expected} == expected
+    assert _amounts(sheet, (2, "11"), (2, "18"), (2, "20"), (2, "21"), (2, "26")) == [300, 40, 7000, 2500, 9840]
+    assert sheet[1, "w1"] == "Sam Sample"
+
+
+def test_student_loan_interest_phases_out():
+    """91,000 - 300 - 40 = 90,660; 5,660 / 15,000 = .377; 2,500 x .377 = 942.50, leaving 1,557.50."""
+    q = graduate("91000")
+    del q["ira_deduction"]
+    assert Decimal(f.figure(q)["1040s1"][2, "21"]) == Decimal("1557.50")
+
+
+def test_adjustments_join_the_business_ones_on_one_schedule_1():
+    q = insured()
+    q["adjustments"] = {"student_loan_interest": "1000", "facts": dict(ADJUSTMENT_FACTS)}
+    sheet = f.figure(q)["1040s1"]
+    assert _amounts(sheet, (1, "3"), (2, "16"), (2, "21"), (2, "26")) == [50000, 5000, 1000, Decimal("15532.39")]
+
+
+def test_an_ira_deduction_lowers_taxable_social_security():
+    q = older_single()
+    q["income"] = {"wages": "20000", "medicare_wages": "20000"}
+    q["retirement"] = {"social_security": "20000", "facts": dict(retired_couple()["retirement"]["facts"])}
+    before = Decimal(f.compute(q)["6b"])
+    q["ira_deduction"] = {"taxpayer": ira("2000", older=True), "facts": dict(IRA_FACTS)}
+    assert before - Decimal(f.compute(q)["6b"]) == 1000
+    q["ira_deduction"]["taxpayer"]["covered_by_plan_at_work"] = True
+    with pytest.raises(DiagnosticError, match="590-A"):
+        f.compute(q)
+
+
+def test_a_sep_counts_as_a_plan_at_work():
+    q = insured()
+    q["ira_deduction"] = {"taxpayer": ira("1000"), "facts": dict(IRA_FACTS)}
+    with pytest.raises(DiagnosticError, match="SEP"):
+        f.figure(q)
+    q["ira_deduction"]["taxpayer"]["covered_by_plan_at_work"] = True
+    assert Decimal(f.figure(q)["1040s1"][2, "20"]) == 1000
+
+
+@pytest.mark.parametrize("make,why", [
+    (lambda: graduate(ira_deduction={"taxpayer": ira("7001"), "facts": IRA_FACTS}), "8606"),
+    (lambda: graduate("85000", ira_deduction={"taxpayer": ira("7000", covered=True), "facts": IRA_FACTS}), "8606"),
+    (lambda: graduate(ira_deduction={"taxpayer": ira("0"), "facts": IRA_FACTS}), "no contribution"),
+    (lambda: graduate(ira_deduction={"taxpayer": ira("10"), "spouse": ira("10"), "facts": IRA_FACTS}), "exactly"),
+    (lambda: graduate(ira_deduction={"taxpayer": ira("10"), "facts": {**IRA_FACTS, "no_roth_ira_contribution": False}}), "roth"),
+    (lambda: graduate(adjustments={"facts": ADJUSTMENT_FACTS}), "at least one"),
+    (lambda: graduate(adjustments={"educator_spouse": "5", "facts": ADJUSTMENT_FACTS}), "joint"),
+    (lambda: graduate(adjustments={"alimony": "5", "facts": ADJUSTMENT_FACTS}), "at least one"),
+])
+def test_adjustments_it_cannot_take_are_refused(make, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(make())
+
+
+@needs_templates
+def test_schedule_1_mails_without_a_business():
+    q = graduate()
+    text = pages(f.build_pdf(q, TEMPLATES, approval=approve(q)))
+    assert any("Additional Income and Adjustments" in t for t in text)
+
+
 SEP_FACTS = {"plan_allows_twenty_five_percent": True, "no_employees_in_the_plan_and_no_other_plan": True,
              "paid_by_the_due_date": True}
 HEALTH_FACTS = {"plan_set_up_under_this_business": True, "no_month_eligible_for_a_subsidized_employer_plan": True,

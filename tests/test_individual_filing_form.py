@@ -7,13 +7,13 @@ import pytest
 
 import test_individual_filing as cases
 from taxora import individual_business, individual_eic, individual_equipment, individual_filing, individual_filing_form as form
-from taxora import individual_home
+from taxora import individual_adjustments, individual_home
 from taxora import individual_sales, individual_schedules
 from taxora.diagnostics import DiagnosticError
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = ("single", "joint", "family", "household", "saver", "older_couple", "older_single", "retired_couple",
-           "itemizer", "parent_eic", "couple_eic", "worker_eic", "banked", "designer", "home_designer", "home_owner", "renter", "losing", "driver", "insured", "investor")
+           "itemizer", "parent_eic", "couple_eic", "worker_eic", "banked", "designer", "home_designer", "home_owner", "renter", "losing", "driver", "insured", "graduate", "investor")
 
 
 def _vehicle():
@@ -47,6 +47,8 @@ def test_every_question_the_return_needs_is_on_the_form():
                                                                                     "no_health_insurance_or_retirement_plan_deduction")}
     wanted |= {f"business.sep.facts.{n}" for n in individual_business.SEP_FACTS}
     wanted |= {f"business.health_insurance.facts.{n}" for n in individual_business.HEALTH_FACTS}
+    wanted |= {f"adjustments.facts.{n}" for n in individual_adjustments.FACTS}
+    wanted |= {f"ira_deduction.facts.{n}" for n in individual_adjustments.IRA_FACTS}
     wanted |= {f"depreciation.facts.{n}" for n in individual_equipment.FACTS}
     wanted |= {"business.home_office_method"} | {f"business.home_expenses.facts.{n}" for n in individual_home.FACTS} | {f"business.home_office.facts.{n}" for n in individual_home.SIMPLE_FACTS}
     wanted |= {f"business.expenses.{n}" for n in individual_business.LINES}
