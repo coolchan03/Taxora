@@ -1266,6 +1266,27 @@ def test_an_older_car_stops_at_its_limit_for_2025():
     assert Decimal(sheet[2, "28"]) == 11700
 
 
+def changed_driver(business=4500, **change):
+    """A 30,000 car first used in 2023 at 40%, so on the straight line, without a special allowance: 12,000 of basis."""
+    return old_driver(business=business, **{"cost": "30000", "depreciable_basis": "12000", "earlier_depreciation": "3600",
+                                            "first_year_business_percent": "40", "method": "ADS", **change})
+
+
+@pytest.mark.parametrize("make,basis,deduction", [
+    (changed_driver, "13500", "2700"),  # 45% in 2025: 30,000 x 45% x 20%
+    (lambda: changed_driver(6000), "18000", "3600"),  # over 50% it stays on the straight line
+    # always over 50%, elected out of the allowance: 30,000 x 80% x 19.2%
+    (lambda: changed_driver(8000, depreciable_basis="30000", first_year_business_percent="100", method="MACRS"), "24000", "4608"),
+    # 90,000 x 80% x 19.2% = 13,824, over 80% of the 11,700 limit
+    (lambda: changed_driver(8000, cost="90000", depreciable_basis="90000", first_year_business_percent="100", method="MACRS"), "72000", "9360"),
+])
+def test_a_car_whose_business_use_changed_uses_this_years_percentage(make, basis, deduction):
+    q = make()
+    sheet = f.figure(q)["4562"]
+    row = ("w31", "w34", "w37") if q["business"]["vehicle"]["business_miles"] <= 5000 else ("w4", "w7", "w10")
+    assert sheet[2, "28"] and [Decimal(sheet[2, row[1]]), Decimal(sheet[2, "28"])] == [Decimal(basis), Decimal(deduction)]
+
+
 def test_an_older_truck_has_no_limit_and_keeps_its_quarter():
     """Bought in November 2023, mid-quarter: 90,000 x 22.80%."""
     sheet = f.figure(old_driver("2023-11-10", cost="90000", depreciable_basis="90000", earlier_depreciation="38700",
@@ -1273,8 +1294,15 @@ def test_an_older_truck_has_no_limit_and_keeps_its_quarter():
     assert sheet[2, "w9"] == "200 DB-MQ" and Decimal(sheet[2, "28"]) == 20520
 
 
+def _placed(q, placed):
+    q["business"]["vehicle"]["placed_in_service"] = placed
+    return q
+
+
 @pytest.mark.parametrize("make,why", [
-    (lambda: old_driver(business=8000), "changed"),
+    (lambda: old_driver(business=8000), "special allowance"),  # a 20,200 first-year deduction was taken
+    (lambda: changed_driver(4500, depreciable_basis="30000", first_year_business_percent="100", method="MACRS"), "Form 4797"),
+    (lambda: _placed(changed_driver(), "2019-06-10"), "recovery period"),
     (lambda: old_driver("2017-06-10"), "2018"),
     (lambda: old_driver(method="SL"), "method"),
     (lambda: old_driver(convention="XX"), "convention"),

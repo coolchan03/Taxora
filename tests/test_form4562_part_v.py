@@ -148,6 +148,10 @@ class LaterYearsTests(unittest.TestCase):
         # 2023 car, third recovery year 19.2% x $30,000 = $5,760.00; limit $11,700 does not bind
         self.assertEqual(self.h(), "5760.00")
 
+    def test_changed_use_takes_this_years_share_without_an_allowance(self):
+        # 19.2% x 80% of $30,000; the limit would be 80% of $11,700
+        self.assertEqual(self.h(business_investment_pct="80", qualified_business_pct="80"), "4608.00")
+
     def test_limit_binds(self):
         # 2022 car, fourth year 11.52% x $60,000 = $6,912 cut to the $6,460 limit
         self.assertEqual(self.h(placed_in_service="2022-06-01", cost="60000.00", depreciable_basis="60000.00",
@@ -181,7 +185,8 @@ class LaterYearsTests(unittest.TestCase):
     def test_refusals(self):
         from taxora.form4562_listed_property import section_a_later
         for bad in (later(placed_in_service="2025-01-05"), later(placed_in_service="2003-05-01"),
-                    later(business_investment_pct="80", qualified_business_pct="80"),
+                    later(business_investment_pct="80", qualified_business_pct="80", depreciable_basis="20000.00"),
+                    later(business_investment_pct="80", qualified_business_pct="80", placed_in_service="2019-06-01"),
                     later(qualified_business_pct="40"), later(prior_allowed="31000.00"), later(method="other")):
             with self.assertRaises(DiagnosticError):
                 section_a_later([bad])

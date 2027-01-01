@@ -378,7 +378,7 @@ def screens():
             _f(v + "earlier_depreciation", "All vehicle depreciation before 2025", "money", when=older,
                help="Include any special allowance and section 179 deduction."),
             _f(v + "first_year_business_percent", "Business use in the vehicle's first year, as a percent", "money", when=older,
-               help="Such as 100. It must match 2025."),
+               help="Such as 100. If 2025 differs, Taxora can figure it only when no special allowance or section 179 deduction was taken."),
             _f(v + "method", "Vehicle depreciation method", "choice", when=older,
                choices=(("MACRS", "MACRS, over 50% business use"), ("ADS", "Straight line, 50% or less"))),
             _f(v + "convention", "Vehicle convention", "choice", when=older, help="The one used in the first year.",

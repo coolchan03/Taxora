@@ -23,10 +23,10 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names a form only | 0 | 0 | 0 |
 | - names no location | 0 | 0 | 0 |
 | - message not readable (dynamic) | 0 | 0 | 0 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 8,929 | 9,198 | +269 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 8,929 | 9,199 | +270 |
 | Other custom `*Error` classes | 0 | 0 | 0 |
 | Plain messages with a fix hint | 0 | 0 | 0 |
-| All refusal sites | 8,929 | 9,198 | +269 |
+| All refusal sites | 8,929 | 9,199 | +270 |
 
 Modules scanned: **853**. Modules with at least one refusal: **772**. Modules with plain refusals and no structured diagnostic yet: **0**. Modules that import `diagnostics`: **667**.
 
@@ -68,7 +68,7 @@ Modules scanned: **853**. Modules with at least one refusal: **772**. Modules wi
 | `prior_year_rollover.py` | 38 | 38 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_chain.py` | 36 | 36 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_pa_phila_business.py` | 36 | 36 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `form4562_listed_property.py` | 34 | 34 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `form4562_listed_property.py` | 35 | 35 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `xfa_fill.py` | 34 | 34 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_ga_form500.py` | 33 | 33 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_schedules.py` | 32 | 32 | 0 | 0 | 0 | 0 | 0 | 0 |

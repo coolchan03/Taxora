@@ -12,8 +12,8 @@ a stored web copy on 2027-01-01; Publication 946 (2025) tables through `macrs`.
 - Part V holds one vehicle: one first used in 2018 or later and depreciated (`form4562_listed_property`), or one on the standard
   mileage rate or a lease, where the form asks only for lines 24a and 24b, columns (a) to (c) and Section B.
 
-Refused rather than guessed: depreciation of a vehicle first used before 2018 or whose business
-use changed since its first year, a section 179 deduction on a vehicle,
+Refused rather than guessed: depreciation of a vehicle first used before 2018, or whose business
+use changed since its first year after a special allowance or its recovery period, a section 179 deduction on a vehicle,
 other listed property, elections out of the special allowance, the
 alternative system, real estate and building improvements, amortization, anything sold or retired, more than two
 section 179 items, and yearly depreciation in the year the business started (a possible short tax year).
@@ -169,9 +169,6 @@ def _old_vehicle(given, placed, driven):
     if not 0 < first <= 100:
         raise _no("vehicle first_year_business_percent must be more than 0 and not more than 100.")
     percent = f"{_percent(driven):.2f}"
-    if first != Decimal(percent):
-        raise _no(f"The vehicle's business use changed: {first}% in its first year and {percent}% in 2025.",
-                  "Figure its depreciation by hand (Publication 946).")
     if given["method"] not in ("MACRS", "ADS"):
         raise _no("vehicle method must be MACRS (over 50% business use) or ADS (straight line).")
     if given["convention"] not in ("HY", "MQ"):
@@ -179,7 +176,7 @@ def _old_vehicle(given, placed, driven):
     cost, basis, earlier = (_whole_amount(given[name], f"vehicle {name}") for name in
                             ("cost", "depreciable_basis", "earlier_depreciation"))
     return {"description": given["description"].strip(), "placed_in_service": placed.isoformat(), "business_investment_pct": percent,
-            "original_business_pct": percent, "qualified_business_pct": percent, "cost": f"{cost:.2f}",
+            "original_business_pct": f"{first:.2f}", "qualified_business_pct": percent, "cost": f"{cost:.2f}",
             "depreciable_basis": f"{basis:.2f}", "prior_allowed": f"{earlier:.2f}",
             "passenger_automobile": given["passenger_automobile"], "truck_or_van": False,  # only matters before 2018
             "recovery_years": 5, "method": given["method"],

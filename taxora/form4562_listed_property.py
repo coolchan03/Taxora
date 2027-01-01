@@ -263,7 +263,12 @@ def passenger_limit_2025(placed_year, truck_or_van):
 
 def section_a_later(assets, *, tax_year=2025) -> dict:
     """Lines 26-29 column (h) for listed property placed in service in 2004 through tax_year-1
-    (second or later recovery year).  Supports 2024 and 2025."""
+    (second or later recovery year).  Supports 2024 and 2025.
+
+    When the use percentage changed since the first year, column (e) and the automobile limit use this year's percentage:
+    26 CFR 1.280F-2T(i)(1) and 1.280F-4T(a), read as stored web copies on 2027-01-01, and the column (e) instructions. That
+    is only figured inside the recovery period and when column (e) was the whole business share of the cost. After a special
+    allowance or section 179 deduction the instructions and the regulation can give different amounts, so it is refused."""
     from taxora import macrs
 
     if type(tax_year) is not int or tax_year not in (2024, 2025):
@@ -288,9 +293,6 @@ def section_a_later(assets, *, tax_year=2025) -> dict:
         if bi > 100 or q > bi:
             raise refuse(FORM, "Part V column (c)", "Use percentages are out of range.",
                          "Qualified business use is part of business/investment use, at most 100%.")
-        if bi != orig:
-            raise refuse(FORM, "Part V column (c)", "The business/investment use percentage changed since the year placed in service.",
-                         "Figure the changed-use deduction by hand (Publication 946).")
         if type(a["passenger_automobile"]) is not bool or type(a["truck_or_van"]) is not bool:
             raise refuse(FORM, "Part V column (a)", "Say whether this is a passenger automobile and whether it is a truck or van.",
                          "Answer true or false.")
@@ -309,7 +311,15 @@ def section_a_later(assets, *, tax_year=2025) -> dict:
         base = (cost * bi / 100).quantize(CENTS, rounding=ROUND_HALF_UP)
         e = _dec(a["depreciable_basis"], "Part V column (e)")
         prior = _dec(a["prior_allowed"], "Depreciation allowed or allowable in earlier years")
-        if e > base or prior > base:
+        changed = bi != orig
+        if changed:
+            whole = (cost * orig / 100).quantize(CENTS, rounding=ROUND_HALF_UP)
+            if e != whole:
+                raise refuse(FORM, "Part V column (e)", "The business use percentage changed after a special allowance or section 179 "
+                             f"deduction (the first year's basis isn't {whole:,.2f}, the whole business share of the cost).",
+                             "Figure the changed-use deduction by hand (Publication 946).")
+            e = base
+        if e > base or prior > (cost if changed else base):
             raise refuse(FORM, "Part V column (e)", "Basis or earlier depreciation exceeds the business/investment basis.",
                          "Check column (e) and the earlier years' deductions.")
         unrecovered = base - prior
@@ -325,6 +335,11 @@ def section_a_later(assets, *, tax_year=2025) -> dict:
             parts = [first] + [Decimal(1)] * (period - 1) + [Decimal(1) - first]
             rate = (parts[n - 1] / period) if n <= len(parts) else Decimal(0)
             label = "S/L"
+        if changed:
+            if not rate:
+                raise refuse(FORM, "Part V column (h)", "The business use percentage changed and the recovery period is over.",
+                             "Figure the changed-use deduction by hand (Publication 946).")
+            unrecovered = base  # earlier deductions count as if all use had been business use, so they never use up this year's share
         h = (e * rate).quantize(CENTS, rounding=ROUND_HALF_UP)
         if a["passenger_automobile"]:
             cap = (passenger_limit(tax_year, year, a["truck_or_van"]) * bi / 100).quantize(CENTS, rounding=ROUND_HALF_UP)
