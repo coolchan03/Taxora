@@ -1,5 +1,9 @@
 # Taxora progress
 
+## 2027-01-01: minus signs inside printed parentheses
+
+- **Fixed** in `taxora/form1040_pdf.py` for 2025 Forms 8995, 6251, 8582 and 6198 and Schedules 1, D and SE. The 2024 forms were not checked, because their PDFs are not in the container.
+
 ## 2027-01-01: business losses on a mailed 2025 Form 1040
 
 - **A sole proprietor's loss** lowers the other income, checks Schedule C line 32a and carries to 2026 on Form 8995 (`taxora/individual_business.py`). The section 179 limit now shows its carryover when it binds.

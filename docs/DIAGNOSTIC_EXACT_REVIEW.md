@@ -314,12 +314,12 @@ show that line.
 | `form1040_from_data.py` | 466 | `FromDataError` | Form 1040 | n/a | n/a | class | form6252 for 2026 are not built from raw keyword dicts; pass results of taxora.form6252.form6252(... tax_year=2026). |
 | `form1040_from_data.py` | 474 | `FromDataError` | Form 1040 | n/a | n/a | class | capital.form8824 must contain 2026 Form 8824 results with the 2026 routing keys; build them with tax_year=2026. |
 | `form1040_pdf.py` | 31 | `PrintSetError` | Print set | n/a | n/a | class | 2026 uses taxora.form1040_print_2026 through build_1040_pdf. |
-| `form1040_pdf.py` | 152 | `PrintSetError` | Print set | n/a | n/a | class | schedules must be a mapping of form keys or schedule names to values. |
-| `form1040_pdf.py` | 121 | `PrintSetError` | Print set | n/a | n/a | class | Attachment {} is required but has no official PDF map installed in this build. |
-| `form1040_pdf.py` | 144 | `PrintSetError` | Print set | n/a | n/a | class | 2026 schedules come from the computed result; do not pass them. |
-| `form1040_pdf.py` | 155 | `PrintSetError` | Print set | n/a | n/a | class | required_attachments entries must be form keys. |
-| `form1040_pdf.py` | 169 | `PrintSetError` | Print set | n/a | n/a | class | Do not pass Form 1040 a second time in schedules. |
-| `form1040_pdf.py` | 171 | `PrintSetError` | Print set | n/a | n/a | class | Attachment {} was supplied more than once. |
+| `form1040_pdf.py` | 158 | `PrintSetError` | Print set | n/a | n/a | class | schedules must be a mapping of form keys or schedule names to values. |
+| `form1040_pdf.py` | 127 | `PrintSetError` | Print set | n/a | n/a | class | Attachment {} is required but has no official PDF map installed in this build. |
+| `form1040_pdf.py` | 150 | `PrintSetError` | Print set | n/a | n/a | class | 2026 schedules come from the computed result; do not pass them. |
+| `form1040_pdf.py` | 161 | `PrintSetError` | Print set | n/a | n/a | class | required_attachments entries must be form keys. |
+| `form1040_pdf.py` | 175 | `PrintSetError` | Print set | n/a | n/a | class | Do not pass Form 1040 a second time in schedules. |
+| `form1040_pdf.py` | 177 | `PrintSetError` | Print set | n/a | n/a | class | Attachment {} was supplied more than once. |
 | `form1040_print_2026.py` | 43 | `PrintSetError` | Print set | n/a | n/a | class | 2026 print is refused: {} |
 | `form1040_return.py` | 37 | `ChainError` | Form 1040 | n/a | n/a | class | Workpaper and Form 1040 line arithmetic disagree: {}. |
 | `form1065_pdf.py` | 829 | `PrintSetError` | Print set | n/a | n/a | class | The 2024 Form 1065 field map has no page 1 tax year, split address, item K or direct deposit keys; leave header_print out for 2024. |
