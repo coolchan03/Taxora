@@ -30,8 +30,9 @@ in the return file, or pick 2026 on the fill-in form. Amounts use the 2026 stand
 the Publication 1040 (2026) tax table, on the official 2026 forms.
 
 Covered: single, joint and head of household; wages, interest, dividends (Schedule B), pensions, IRA
-distributions, Social Security, unemployment (Schedule 1), stock sales with reported basis (Schedule D);
-standard deduction; up to four dependents with the child tax credit that reduces tax (Schedule 8812).
+distributions, Social Security, unemployment, educator expenses and student loan interest (Schedule 1), stock sales with reported basis (Schedule D);
+standard deduction, including age 65 and the senior deduction (Schedule 1-A); up to four dependents with the child
+tax credit that reduces tax (Schedule 8812).
 Use `born_before_1962` in place of `born_before_1961`.
 
 Not yet, and refused with the reason:
@@ -39,7 +40,7 @@ Not yet, and refused with the reason:
 - Earned income credit and the refundable child tax credit (both go through Schedule 3-A, not posted). A filer who
   qualifies for the earned income credit can set `"decline_earned_income_credit": true` to give it up.
 - Itemized deductions (no 2026 Schedule A).
-- Self-employment, adjustments to income and the age-65 deduction (a later Taxora release).
+- Self-employment (a later Taxora release).
 
 The 2026 Form 1040 instructions were not posted on 2027-01-01. Check the copy against them when they are, before
 mailing.

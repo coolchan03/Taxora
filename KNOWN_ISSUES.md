@@ -18,7 +18,7 @@ Updated 2027-01-01. These can't be finished from the code alone.
 
 ## 2027-01-01 still not built (not waiting on you)
 These are development work, not blocked:
-- 2026 filing copies cover only the simple Form 1040: not yet self-employment, adjustments, the age-65 deduction, or the 2026 Forms 1065, 1120-S, 1120 and 1120-H.
+- 2026 filing copies cover only the simple Form 1040: not yet self-employment, or the 2026 Forms 1065, 1120-S, 1120 and 1120-H.
 - 1040 filing copies do not cover business losses, inventory, vehicle or home-office expenses, depreciation, Form 8949 sales, rental or K-1 income,
   education or other credits, more than four dependents, or married filing separately.
 - State business returns print computed amounts and schedules only; names, IDs, address, check boxes and signature are added by hand.

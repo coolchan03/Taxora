@@ -184,12 +184,12 @@ def _checked(q):
     adjust = {name: _money(given.get(name, "0"), name) for name in ADJUSTMENTS}
     if adjust["spouse_educator_expenses"] and q["filing_status"] != "mfj":
         raise _no("spouse_educator_expenses needs a joint return.")
-    income["educator"] = -(min(adjust["educator_expenses"], Decimal(300))
-                           + min(adjust["spouse_educator_expenses"], Decimal(300)))
+    limit = YEARS[_year(q)]["educator"]
+    income["educator"] = -(min(adjust["educator_expenses"], limit) + min(adjust["spouse_educator_expenses"], limit))
     income["student_loan_paid"], income["student_loan"] = adjust["student_loan_interest"], Decimal(0)
     # Student loan interest worksheet: income before this deduction, phased out over $15,000 ($30,000 joint).
     joint = q["filing_status"] == "mfj"
-    over = _agi(q["filing_status"], income) - (170000 if joint else 85000)
+    over = _agi(q["filing_status"], income) - YEARS[_year(q)]["loan_start"][joint]
     allowed = min(income["student_loan_paid"], Decimal(2500))
     share = min(max(over, Decimal(0)) / (30000 if joint else 15000), Decimal(1))
     income["student_loan"] = allowed - (allowed * share).quantize(Decimal("0.01"))
@@ -258,9 +258,11 @@ def _payers(q, name, total):
 
 
 # Rev. Proc. 2025-32 .14 for 2026.
-YEARS = {2025: {"standard": STANDARD_DEDUCTION, "extra": AGE_OR_BLIND, "aged": "born_before_1961"},
+YEARS = {2025: {"standard": STANDARD_DEDUCTION, "extra": AGE_OR_BLIND, "aged": "born_before_1961",
+                "educator": Decimal(300), "loan_start": {False: Decimal(85000), True: Decimal(170000)}},
          2026: {"standard": {"single": Decimal("16100"), "mfj": Decimal("32200"), "hoh": Decimal("24150")},
-                "extra": {"single": 2050, "hoh": 2050, "mfj": 1650}, "aged": "born_before_1962"}}
+                "extra": {"single": 2050, "hoh": 2050, "mfj": 1650}, "aged": "born_before_1962",
+                "educator": Decimal(350), "loan_start": {False: Decimal(85000), True: Decimal(175000)}}}
 
 
 def _year(q):
@@ -280,15 +282,13 @@ def _only_2026(q):
     if "itemized" in q:
         raise _no("The IRS has not posted the 2026 Schedule A, so a 2026 itemized return cannot be printed.",
                   "Wait for the final 2026 Schedule A.")
-    later = [name for name in ("business", "adjustments", "earned_income_credit") if name in q]
+    later = [name for name in ("business", "earned_income_credit") if name in q]
     if later:
         raise _no(f"The 2026 copy does not print these yet: {', '.join(later)}.",
                   "Use the 2026 estimate screens, or wait for a later Taxora release.")
     given = q.get("citizen_or_work_authorized")
     if type(given) is not dict or any(type(given.get(w)) is not bool for w in ("taxpayer", "spouse") if w in q):
         raise _no("The 2026 Form 1040 asks: give citizen_or_work_authorized true or false for each filer.")
-    if any(type(q.get(w)) is dict and q[w].get("born_before_1962") for w in ("taxpayer", "spouse")):
-        raise _no("The 2026 senior deduction needs Schedule 1-A, which is not printed for 2026 yet.")
 
 
 TAXABLE = ("wages", "interest", "dividends", "pensions_taxable", "ira_taxable", "unemployment", "capital", "business", "educator")
@@ -485,15 +485,17 @@ def _compute(q):
     social = _social_security(status, income)
     standard = int(YEARS[year]["standard"][status]) + YEARS[year]["extra"][status] * sum(flagged.values())
     senior = None
-    old = {who: flagged.get(f"{who} born_before_1961") and not q[who]["ssn"].startswith("9")
+    old = {who: flagged.get(f"{who} {YEARS[year]['aged']}") and not q[who]["ssn"].startswith("9")
            for who in ("taxpayer", "spouse") if who in q}
-    if any(old.values()):
+    if any(old.values()) and year == 2026:
+        senior = individual_2026.senior_deduction(status, _agi(status, income), old)
+    elif any(old.values()):
         senior = schedule_1a(filing_status=status, line1=f"{_agi(status, income):.2f}", reviewed=True,
                              line36a_eligible=bool(old.get("taxpayer")), line36b_eligible=bool(old.get("spouse")))
     itemized = _itemized(q, _agi(status, income), standard)
     entered = {"1z": income["wages"], "2b": income["interest"], "3a": income["qualified_dividends"],
                "3b": income["dividends"], "4b": income["ira_taxable"], "5b": income["pensions_taxable"], "6b": social,
-               "12e": itemized["17"] if itemized else standard, "13b": senior["38"] if senior else 0, "25d": withheld,
+               "12e": itemized["17"] if itemized else standard, "13b": senior["43" if year == 2026 else "38"] if senior else 0, "25d": withheld,
                "26": payments["estimated_payments"], "30": 0}
     capital = _capital(q, income)
     result = form1040_from_data(filing_status=q["filing_status"], itemized=bool(itemized), tax_year=year,
@@ -503,7 +505,8 @@ def _compute(q):
                                 capital={"schedule_d": capital} if capital else None,
                                 schedule_c=income["schedule_c"], schedule_se=income["schedule_se"],
                                 qbi={"trades": [{"qbi": f"{income['business']:.2f}"}]} if income["schedule_c"] else None,
-                                schedule1=_schedule1(income))
+                                schedule1=_schedule1(income),
+                                amt={"schedule1a_line43": senior["43"]} if year == 2026 and senior else None)
     lines = dict(result["form1040"])
     se_tax = Decimal(income["schedule_se"]["lines"]["12"]) if income["schedule_se"] else Decimal(0)
     if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")) != se_tax:
@@ -678,7 +681,7 @@ def build_pdf(q, template_dir, *, approval=None):
         if extra["schedule_d"]:
             sales = {k: v for k, v in _schedule_d(q, extra["income"], extra["schedule_d"]).items()
                      if k in [box for row in SALES for box in row[2:4]]}
-        pdf = individual_2026.build(q, lines, extra["result"], kids, schedule_b, sales, _names(q), template_dir)
+        pdf = individual_2026.build(q, lines, extra["result"], kids, schedule_b, sales, senior, _names(q), template_dir)
         return pdf if approval is not None else _stamped(pdf)
     values = _convert("1040", lines, 2025)
     values.update(_header_values(q))

@@ -11,7 +11,7 @@ import pytest
 from taxora import individual_filing as f
 from taxora.diagnostics import DiagnosticError
 from test_individual_dependents import child, with_dependents
-from test_individual_filing import approve, pages, single  # noqa: F401
+from test_individual_filing import approve, joint, pages, single  # noqa: F401
 
 
 def wage(amount="50000", withheld="5000"):
@@ -59,9 +59,7 @@ def test_the_child_credit_is_2026():
 @pytest.mark.parametrize("change, word", [
     (lambda q: q.update(itemized={}), "Schedule A"),
     (lambda q: q.update(business={}), "2026"),
-    (lambda q: q.update(adjustments={}), "2026"),
     (lambda q: q.pop("citizen_or_work_authorized"), "citizen_or_work_authorized"),
-    (lambda q: q["taxpayer"].update(born_before_1962=True) or q["confirm"].update(age_65_or_blind=True), "1-A"),
     (lambda q: q["income"].update(wages="15000", medicare_wages="15000"), "earned income credit"),
 ])
 def test_what_2026_cannot_print_yet_is_refused(change, word):
@@ -141,3 +139,52 @@ def test_a_bad_tax_year_is_a_refusal(year):
     q["tax_year"] = year
     with pytest.raises(DiagnosticError, match="tax_year"):
         f.compute(q)
+
+
+def senior(wages="50000"):
+    q = wage(wages)
+    q["taxpayer"]["born_before_1962"] = True
+    q["confirm"]["age_65_or_blind"] = True
+    return q
+
+
+def test_the_2026_senior_deduction():
+    # deduction 16,100 + 2,050; Schedule 1-A 6,000; taxable 25,850; tax 2,857
+    assert amounts(senior(), "12e", "13b", "15", "16") == [18150, 6000, 25850, 2857]
+
+
+def test_the_2026_senior_deduction_phases_out():
+    assert amounts(senior("100000"), "13b") == [4500]      # 6,000 less 6% of 25,000
+
+
+@needs_2026
+def test_the_2026_copy_prints_schedule_1a():
+    text = pages(f.build_pdf(senior(), templates()))
+    assert "6000.00" in text[1]                            # Form 1040 line 13a is on page 2
+    seniors = next(t for t in text if "Enhanced Deduction for Seniors" in t)
+    assert "6000.00" in seniors and "75000.00" in seniors
+
+
+def test_the_age_box_on_line_12d_is_ticked():
+    from taxora import individual_2026
+
+    assert individual_2026.header(senior(), [])[(2, "cb5")] == "X"
+
+
+def test_2026_adjustments_use_2026_limits():
+    # Rev. Proc. 2025-32 .12 ($350 educator) and .29 (phase-out 175,000-205,000 joint)
+    q = wage()
+    q["adjustments"] = {"educator_expenses": "400", "student_loan_interest": "1000"}
+    assert amounts(q, "10", "11a") == [1350, 48650]
+    q = to_2026(joint())
+    q["income"] = {"wages": "190000", "medicare_wages": "190000"}
+    q["adjustments"] = {"student_loan_interest": "2500"}
+    assert amounts(q, "10") == [1250]
+
+
+@needs_2026
+def test_the_2026_copy_prints_adjustments_on_schedule_1():
+    q = wage()
+    q["adjustments"] = {"educator_expenses": "400"}
+    page = next(t for t in pages(f.build_pdf(q, templates())) if "Deductible part of self-employment tax" in t)
+    assert "350.00" in page

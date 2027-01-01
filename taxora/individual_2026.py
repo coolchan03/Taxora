@@ -6,7 +6,7 @@ tax comes from the Publication 1040 (2026) tax table.
 """
 from __future__ import annotations
 
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from io import BytesIO
 from pathlib import Path
 
@@ -21,8 +21,24 @@ PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
                 "spouse": (("w17", "first"), ("w18", "last"), ("w19", "ssn"))}
 ADDRESS_BOXES = (("w20", "street"), ("w21", "apt"), ("w22", "city"), ("w23", "state"), ("w24", "zip"))
 WORK_BOXES = {"taxpayer": ("cb16", "cb17"), "spouse": ("cb18", "cb19")}
-BLIND_BOX = {"taxpayer": "cb6", "spouse": "cb8"}
+AGED_BOX, BLIND_BOX = {"taxpayer": "cb5", "spouse": "cb7"}, {"taxpayer": "cb6", "spouse": "cb8"}   # line 12d
 DETAIL = ("1a", "2a", "4a", "5a", "6a", "25a", "25b", "25c", "35a", "36")
+
+
+def senior_deduction(status, agi, eligible):
+    """Schedule 1-A (2026) Part V; ``eligible`` is {"taxpayer": bool, "spouse": bool}. Lines 1, 3 and 37-44."""
+    start = Decimal("150000" if status == "mfj" else "75000")
+    over = max(Decimal(0), agi - start)
+    reduction = (over * Decimal("0.06")).quantize(Decimal("0.01"), ROUND_HALF_UP)
+    each = max(Decimal(0), Decimal(6000) - reduction)
+    out = {"1": agi, "3": agi, "37": agi, "38": start}
+    if over:
+        out["39"], out["40"] = over, reduction
+    out["41"] = each
+    out["42a"] = each if eligible.get("taxpayer") else Decimal(0)
+    out["42b"] = each if eligible.get("spouse") else Decimal(0)
+    out["43"] = out["44"] = out["42a"] + out["42b"]
+    return {k: f"{v:.2f}" for k, v in out.items()}
 
 
 def header(q, dependents):
@@ -37,6 +53,8 @@ def header(q, dependents):
             out[(1, key)] = value.replace("-", "") if name == "ssn" else value
         yes, no = WORK_BOXES[who]
         out[(1, yes if q["citizen_or_work_authorized"][who] else no)] = "X"
+        if q[who].get("born_before_1962"):
+            out[(2, AGED_BOX[who])] = "X"
         if q[who].get("blind"):
             out[(2, BLIND_BOX[who])] = "X"
     for key, name in ADDRESS_BOXES:
@@ -66,7 +84,7 @@ def header(q, dependents):
     return out
 
 
-def build(q, lines, result, dependents, schedule_b, sales, names, template_dir):
+def build(q, lines, result, dependents, schedule_b, sales, senior, names, template_dir):
     """The unstamped PDF: Form 1040, then Schedules 1, B, D and 8812 as the return needs them."""
     folder = Path(template_dir)
     data = result["form1040"]
@@ -77,7 +95,7 @@ def build(q, lines, result, dependents, schedule_b, sales, names, template_dir):
     named = {(1, "w_name"): names, (1, "w_ssn"): q["taxpayer"]["ssn"]}
     owner = {(1, "w1"): names, (1, "w2"): q["taxpayer"]["ssn"]}
     parts = [("1040", primary)]
-    if review._nonzero(data, "8"):
+    if review._nonzero(data, "8") or review._nonzero(data, "10"):
         page = review._page_values("1040s1", review._schedule1(result, data))
         parts.append(("1040s1", {**page, **named}))
     if schedule_b:
@@ -93,6 +111,9 @@ def build(q, lines, result, dependents, schedule_b, sales, names, template_dir):
             values = {k: v for k, v in values.items() if not k.startswith(("16b", "17", "18", "19", "2"))}
             checks = [c for c in checks if c[0] == 1]
         parts.append(("1040s8", {**review._page_values("1040s8", values, checks), **named}))
+    if senior and Decimal(senior["43"]):
+        page = {(1 if k in ("1", "3") else 3, k): v for k, v in senior.items() if Decimal(v) or k == "3"}
+        parts.append(("1040s1a", {**page, **owner}))
     writer = PdfWriter()
     for form, values in parts:
         print_2026.require_printable(form, folder)
