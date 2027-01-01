@@ -926,9 +926,9 @@
     }
   ],
   "review": {
-    "note": "labels filled into fields and rendered at 60 dpi; each landed in its own printed line box (page 1 lines 2-16 map to the first column only (business A); columns B and C and the Part I table are not mapped; page 2 was not inspected). Fields printed \"Reserved for future use\" are mapped like any other and must not be filled.",
+    "note": "labels filled into fields and rendered at 60 dpi; each landed in its own printed line box (page 1 lines 2-16 map to the first column only (business A); columns B and C and the Part I table are not mapped; page 2 inspected 2027-01-01 by Claude with scripts/render_map.py at 80 dpi: lines 17-40 each landed in their own printed box). Fields printed \"Reserved for future use\" are mapped like any other and must not be filled.",
     "pages": [
-      1
+      1, 2
     ],
     "status": "visually_checked"
   },

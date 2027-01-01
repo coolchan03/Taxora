@@ -2142,6 +2142,97 @@ def test_rent_and_state_tax_change_net_investment_income():
     assert [Decimal(form[1, n]) for n in ("9b", "9d", "11", "12", "17")] == [600, 600, 600, 7400, Decimal("281.20")]
 
 
+LIMIT_FACTS = {name: True for name in (
+    "wages_reported_to_social_security_on_time", "no_aggregation_with_another_business", "not_a_cooperative_patron",
+    "no_reit_dividends_or_publicly_traded_partnership_income")}
+
+
+def high_earning_owner(service=False, wages="200000", withheld="2900", **change):
+    """Single: wages and a 50,000 business that paid 10,000 to an employee and owns 20,000 of equipment.
+
+    Self-employment tax is only Medicare tax: 50,000 x .9235 x 2.9% = 1,339.08; half is 669.54. Business income for the
+    deduction is 49,330.46. Income 257,330.46 less 15,750 = 241,580.46, which is 44,280.46 over 197,300: 88.56092% of 50,000.
+    """
+    q = high_earner(wages=wages, withheld=withheld)
+    q["business"] = trade("72000", social_security_wages="176100", expenses={"8": "2000", "22": "6000", "26": "10000"})
+    q["business_deduction"] = {"specified_service": service, "w2_wages": "10000", "property_basis": "20000",
+                               "facts": dict(LIMIT_FACTS), **change}
+    return q
+
+
+def high_earning_consultant():
+    return high_earning_owner(service=True)
+
+
+PART_II = ("2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "13", "15", "16")
+
+
+def _dollars(sheet, page, lines):
+    return [float(sheet[page, n]) for n in lines]
+
+
+def test_form_8995a_phases_in_the_wage_limit():
+    """Wage limit: the larger of 5,000 and 2,500 + 500. 9,866.09 - 88.56092% x 4,866.09 = 5,556.64."""
+    q = high_earning_owner()
+    sheets = f.figure(q)
+    sheet = sheets["8995a"]
+    assert "8995" not in sheets and "8995aa" not in sheets
+    assert _dollars(sheet, 1, PART_II) == [49330.46, 9866.09, 10000, 5000, 2500, 20000, 500, 3000, 5000, 5000, 5556.64, 5556.64, 5556.64]
+    assert sheet[1, "12"] == "5556.64" and (1, "14") not in sheet and (1, "cb1") not in sheet
+    assert sheet[1, "w3"] == "Graphic design" and sheet[1, "w4"] == sheet[1, "w2"]
+    assert _dollars(sheet, 2, ("17", "18", "19", "20", "21", "22", "23", "25", "26")) == \
+        [9866.09, 5000, 4866.09, 241580.46, 197300, 44280.46, 50000, 4309.45, 5556.64]
+    assert sheet[2, "24"] == "88.5609"
+    assert _dollars(sheet, 2, ("27", "32", "33", "34", "35", "36", "37", "39")) == \
+        [5556.64, 5556.64, 241580.46, 0, 241580.46, 48316.09, 5556.64, 5556.64]
+    assert Decimal(f.compute(q)["13a"]) == Decimal("5556.64")
+
+
+def test_a_service_business_in_the_phase_in_range_adds_schedule_a():
+    """Only 11.43908% of the income, wages and property counts."""
+    q = high_earning_consultant()
+    sheets = f.figure(q)
+    part, sheet = sheets["8995aa"], sheets["8995a"]
+    assert _dollars(part, 1, ("2.A", "3.A", "4.A", "5", "6", "7", "8", "11.A", "12.A", "13.A")) == \
+        [49330.46, 10000, 20000, 241580.46, 197300, 44280.46, 50000, 5642.95, 1143.91, 2287.82]
+    assert (part[1, "9"], part[1, "10"]) == ("0.885609", "11.4391")
+    assert sheet[1, "cb1"] == "X"
+    assert _dollars(sheet, 1, ("2", "3", "4", "7", "10", "12")) == [5642.95, 1128.59, 1143.91, 2287.82, 571.96, 635.63]
+    assert Decimal(f.compute(q)["13a"]) == Decimal("635.63")
+    assert list(sheets).index("8995a") < list(sheets).index("8995aa")
+
+
+def test_over_the_range_the_wage_limit_is_whole_and_a_service_business_gets_nothing():
+    q = high_earning_owner(wages="230000", withheld="3335")
+    sheet = f.figure(q)["8995a"]
+    assert Decimal(f.compute(q)["13a"]) == 5000 and not {(1, "12"), (2, "17"), (2, "24")} & set(sheet)
+    q = high_earning_owner(True, "230000", "3335")
+    assert Decimal(f.compute(q)["13a"]) == 0 and not {"8995", "8995a", "8995aa"} & set(f.figure(q))
+
+
+def _owner(change):
+    q = high_earning_owner()
+    change(q)
+    return q
+
+
+@pytest.mark.parametrize("make,why", [
+    (lambda: {**designer(), "business_deduction": {**high_earning_owner()["business_deduction"], "w2_wages": "0"}}, "only"),
+    (lambda: {**single(), "business_deduction": high_earning_owner()["business_deduction"]}, "business"),
+    (lambda: high_earning_owner(service="no"), "true or false"),
+    (lambda: high_earning_owner(other="1"), "exactly"),
+    (lambda: high_earning_owner(facts={}), "no_aggregation"),
+    (lambda: _owner(lambda q: q["business"]["expenses"].pop("26")), "line 26"),
+    (lambda: _owner(lambda q: q.pop("business_deduction")), "Add the business_deduction entry"),
+    (lambda: _owner(lambda q: (q["business"].update(gross_receipts="21000", loss_all_at_risk=True),
+                               q["income"].update(wages="230000", medicare_wages="230000"),
+                               q["high_income"].update(medicare_tax_withheld="3335"))), "loss"),
+])
+def test_a_business_deduction_it_cannot_print_is_refused(make, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(make())
+
+
 @pytest.mark.parametrize("make,why", [
     (lambda: {k: v for k, v in high_earner().items() if k != "high_income"}, "high_income"),
     (lambda: high_earner(wages="60000"), "only"),
@@ -2149,7 +2240,7 @@ def test_rent_and_state_tax_change_net_investment_income():
     (lambda: high_earner(state_tax="600"), "itemized"),
     (lambda: {**high_earner(), "high_income": {"facts": {}}}, "exactly"),
     (lambda: {**high_earner(), "high_income": {**high_earner()["high_income"], "facts": {}}}, "no_railroad_pay"),
-    (lambda: {**high_earner(), "business": trade()}, "8995-A"),
+    (lambda: {**high_earner(), "business": trade()}, "Add the business_deduction entry"),
 ])
 def test_high_income_it_cannot_print_is_refused(make, why):
     with pytest.raises(DiagnosticError, match=why):

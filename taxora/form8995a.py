@@ -206,7 +206,7 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
         "part_iii": phase_in,
         "components": [{k: f(v) for k, v in c.items()} for c in components],
         "lines": {"16": f(line16), "27": f(line27), "30": f(line30), "31": f(line31),
-                  "32": f(line32), "33": f(ti), "35": f(line35), "36": f(line36),
+                  "32": f(line32), "33": f(ti), "34": f(ncg), "35": f(line35), "36": f(line36),
                   "37": f(line37), "38": f(line38), "39": f(line39), "40": f(line40)},
         "schedule_a": sched_a,
         "schedule_c": None if sched_c is None else {
@@ -214,6 +214,7 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
         "qbi_net_loss_carryforward": f(-sched_c["6"]) if sched_c else "0.00",
     }
     result["tax_year"] = tax_year
+    result["threshold"], result["phase_in_range"] = f(threshold), f(phase_range)
     if tax_year == 2026:
         result = provisional_2026.mark(result, "f8995a")
         from taxora.deductions_2026 import active_income, minimum

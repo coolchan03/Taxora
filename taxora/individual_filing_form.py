@@ -147,6 +147,11 @@ _HIGH_FACTS = (
     ("no_railroad_pay_form_4137_or_form_8919", "No railroad retirement pay, unreported tips or uncollected social security tax on wages"),
     ("no_annuity_outside_a_retirement_plan", "No annuity income from outside a retirement plan"),
     ("no_foreign_company_or_special_nii_adjustment", "No income from a controlled foreign company, and no special adjustment on Form 8960"))
+_LIMIT_FACTS = (
+    ("wages_reported_to_social_security_on_time", "The wages are on W-2s sent to Social Security within 60 days of the due date"),
+    ("no_aggregation_with_another_business", "The business is not combined with another one for this deduction"),
+    ("not_a_cooperative_patron", "The owner is not a member of a farm cooperative"),
+    ("no_reit_dividends_or_publicly_traded_partnership_income", "No section 199A dividends (box 5 of Form 1099-DIV) and no publicly traded partnership income"))
 _SSN_FACT = ("ssn_valid_for_work", "Each filer who received this pay has an SSN valid for work")
 _TIP_FACTS = (_SSN_FACT,
     ("listed_occupation_and_voluntary_cash_or_charged_tips", "The job is on the IRS list of tipped occupations, and customers gave the tips freely"),
@@ -508,6 +513,17 @@ def screens():
             gate=_ask("gate.high", "Is total income, or wages plus business profit, over $200,000?",
                       "Over $125,000 when married filing separately. On a joint return or for a surviving spouse with Medicare pay of $200,000 "
                       "or less, only when income is over $250,000.")),
+        _screen("Business deduction limits (Form 8995-A)", [
+            _ask("business_deduction.specified_service", "Is the business a specified service?",
+                 "Health, law, accounting, actuarial science, performing arts, consulting, athletics, financial or brokerage services, "
+                 "or one that rests on the owner's reputation. Engineering and architecture are not."),
+            _money("business_deduction.w2_wages", "W-2 wages the business paid", "For its employees, the smaller of the box 1 total and the box 5 total, or 0.", optional=False),
+            _money("business_deduction.property_basis", "Original cost of the business's equipment and buildings",
+                   "Before depreciation. Count what the business still owned on December 31, 2025, first used in the last 10 years or still "
+                   "being depreciated. Leave out land, or enter 0.", optional=False),
+            *(_fact("business_deduction.facts." + name, label) for name, label in _LIMIT_FACTS)],
+            gate=_ask("gate.business_deduction", "Is there a business, with taxable income over $197,300?",
+                      "Over $394,600 on a joint return. Taxable income here is before the business deduction.")),
         _screen("Traditional IRA deduction", [*_ira("taxpayer", "Taxpayer"), *_ira("spouse", "Spouse", JOINT),
             _fact("ira_deduction.facts.traditional_ira_paid_by_april_15_2026", "Paid to a traditional IRA by April 15, 2026"),
             _fact("ira_deduction.facts.no_roth_ira_contribution", "No Roth IRA contribution for 2025")],
@@ -572,7 +588,7 @@ GATES = {"gate.schedule_b": ("interest_payers", "dividend_payers", "foreign_trus
          "gate.adjustments": ("adjustments",), "gate.ira": ("ira_deduction",),
          "gate.rentals": ("rentals",), "gate.child_care": ("child_care",), "gate.education": ("education",),
          "gate.tips": ("tips",), "gate.overtime": ("overtime",), "gate.car_loans": ("car_loans",),
-         "gate.savers": ("savers_credit",), "gate.hsa": ("hsa",), "gate.high": ("high_income",),
+         "gate.savers": ("savers_credit",), "gate.hsa": ("hsa",), "gate.high": ("high_income",), "gate.business_deduction": ("business_deduction",),
          "gate.other_income": ("other_income",)}
 
 

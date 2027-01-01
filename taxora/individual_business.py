@@ -20,7 +20,7 @@ import re
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
-from . import individual_equipment as equipment, individual_home as home
+from . import individual_equipment as equipment, individual_home as home, individual_qbi as limited
 from .corporate_filing import mail_problems
 from .individual_schedules import _no, _whole_amount, header
 from .schedule1_1040 import se_health_insurance
@@ -221,13 +221,13 @@ def figure(q, income):
     return {"c": c, "se": se, "sep": sep, "health": health, "adjustments": half + sep + health, "office": office, "equipment": gear, "profit": profit, "half": half}
 
 
-def engine_inputs(trade):
-    """The `form1040_from_data` arguments for the business, {} without one."""
+def engine_inputs(trade, limits):
+    """The `form1040_from_data` arguments for the business, {} without one. `limits` comes from `individual_qbi.inputs`."""
     if trade is None:
         return {}
     part2 = {line: f"{trade[name]:.2f}" for line, name in (("16", "sep"), ("17", "health")) if trade[name]}
     return {"schedule_c": trade["c"], "schedule_se": trade["se"], **({"schedule1": {"part2": part2}} if part2 else {}),
-            "qbi": {"trades": [{"qbi": f"{trade['profit'] - trade['adjustments']:.2f}"}]}}
+            "qbi": {"trades": [{"qbi": f"{trade['profit'] - trade['adjustments']:.2f}", **limits}]}}
 
 
 def _ssn(person):
@@ -277,7 +277,7 @@ def _schedule_c_values(q, trade):
 
 
 def print_values(q, trade, qbi):
-    """{form: {(page, map key): text}} for the business's schedules; `qbi` is the figured Form 8995."""
+    """{form: {(page, map key): text}} for the business's schedules; `qbi` is the figured Form 8995 or 8995-A."""
     given, se = q["business"], trade["se"]["lines"]
     owner = q[given["owner"]]
     top = dict(zip(((1, "w1"), (1, "w2")), header(q)))
@@ -300,9 +300,11 @@ def print_values(q, trade, qbi):
         lines = {**se, "2": profit}
         out["1040sse"] = {(1, "w1"): _ssn(owner), (1, "w2"): f"{owner['first'].strip()} {owner['last'].strip()}",
                           **{(1, line): lines[line] for line in SE_LINES}}
+    title, tin = given["name"].strip() or given["profession"].strip(), given["ein"] or _ssn(owner)
+    if qbi["form"] != "8995":
+        return {**out, **limited.print_values(q, trade, qbi, title, tin)}
     lines = {str(k): v for k, v in qbi["line_candidates"].items()}
     lines["16"] = lines["16"].lstrip("-")  # the form prints the parentheses
-    out["8995"] = {**top, (1, "w3"): given["name"].strip() or given["profession"].strip(),
-                   (1, "w4"): given["ein"] or _ssn(owner), (1, "w5"): lines["2"],
+    out["8995"] = {**top, (1, "w3"): title, (1, "w4"): tin, (1, "w5"): lines["2"],
                    **{(1, line): lines[line] for line in QBI_LINES}}
     return out

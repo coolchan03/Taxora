@@ -3,7 +3,7 @@
 Built: single, married filing jointly or head of household; W-2 wages, IRA and
 pension income, social security, interest and dividends with Schedule B, up to
 four dependents with Schedule 8812, the earned income credit with Schedule EIC,
-one sole proprietorship (Schedules C, SE, 1 and 2 and Forms 4562, 8829 and 8995),
+one sole proprietorship (Schedules C, SE, 1 and 2 and Forms 4562, 8829 and 8995 or 8995-A),
 stock and fund sales (Schedule D and Form 8949), up to three rental properties (Schedule E and Form 8582),
 the child care and education credits (Forms 2441 and 8863 and Schedule 3),
 the saver's credit (Form 8880), one health savings account (Form 8889),
@@ -24,7 +24,7 @@ from pypdf import PdfReader, PdfWriter
 
 from . import individual_adjustments as personal, individual_business as business, individual_eic as eic, individual_filing_credits as extras
 from . import individual_filing_1a as additional, individual_filing_savings as savings
-from . import individual_high_income as high, individual_other_income as misc, individual_rental as rental
+from . import individual_high_income as high, individual_other_income as misc, individual_qbi as limited, individual_rental as rental
 from . import individual_sales as sales, individual_schedules as schedules, individual_status as statuses
 from .business_attachments import _keys as box_keys
 from .corporate_filing import _stamped_page, mail_problems
@@ -58,7 +58,7 @@ INCOME = ("wages", "medicare_wages", "interest", "dividends", "qualified_dividen
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "age_blind",
-            "retirement", "itemized", "earned_income_credit", "direct_deposit", "business", "capital_gains", "depreciation",
+            "retirement", "itemized", "earned_income_credit", "direct_deposit", "business", "business_deduction", "capital_gains", "depreciation",
             "adjustments", "ira_deduction", "rentals", "child_care", "education", "savers_credit", "hsa", "high_income", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
             *additional.ENTRIES}
 PERSON = ("first", "last", "ssn", "occupation")
@@ -203,7 +203,7 @@ def _figured(q):
     depreciated = (trade["equipment"]["yearly"] if trade and trade["equipment"] else 0) + (rent["most_amt"] if rent else 0)
     if depreciated:
         amt["other_adjustments"] = {"2l": f"{depreciated:.2f}"}  # the most it could be
-    engine = business.engine_inputs(trade)
+    engine = business.engine_inputs(trade, limited.inputs(q, trade))
     if extra:
         part2 = {**engine.get("schedule1", {}).get("part2", {}), **{line: f"{v:.2f}" for line, v in extra.items()}}
         engine["schedule1"] = {"part2": part2}
@@ -244,8 +244,8 @@ def _figured(q):
                   "11b": lines["11a"], "25a": money(payments["w2_withholding"]),
                   "25b": money(payments["form1099_withholding"]), "25c": money(high.withheld(rich)),
                   "35a": lines["34"], "36": "0.00"})
-    if trade and result["trace"]["qbi"]["form"] != "8995":
-        raise _no("With this income the business deduction needs Form 8995-A, which is not printed.")
+    if trade:
+        limited.check(q, trade, result["trace"]["qbi"])
     attached = business.print_values(q, trade, result["trace"]["qbi"]) if trade else {}
     if rich:
         attached.update(high.print_values(q, rich))

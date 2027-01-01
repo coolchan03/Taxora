@@ -62,8 +62,8 @@ class PdfFillTests(unittest.TestCase):
             fill_form("1040", 2025, "/nonexistent/f1040--2025.pdf", {(1, "1a"): "1"})
 
     def test_unreviewed_page_needs_opt_in(self):
-        with self.assertRaises(WorkpaperError):
-            fill_form("8995a", 2025, find("f8995a--2025.pdf") or self.pdf, {(2, "17"): "5"})
+        with self.assertRaisesRegex(WorkpaperError, "not visually checked"):
+            fill_form("4972", 2025, find("f4972--2025.pdf") or self.pdf, {(3, "w1"): "5"})
 
 
     def test_duplicate_leaf_names_are_filled_independently(self):
