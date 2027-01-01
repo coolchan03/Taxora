@@ -10,6 +10,8 @@
 - **2025 and 2024 fix:** Form 8889 line 1 now says family whenever December 1 was family coverage, even if self-only coverage lasted longer.
 - **Form 8995 for 2026:** its lines print on a worksheet page, because the official form isn't on hand.
 - **Inventory:** `scripts/coverage_inventory.py` writes `docs/COVERAGE_INVENTORY.md` and its table; `docs/source_search_2026.csv` records the searches for 22 missing files.
+- **2026 entries** are saved in the client file, and a names screen fills the top of the printed 2026 Form 1040 set.
+- **Aera import:** contra balances (accumulated depreciation, overdrafts, deficits) are accepted and listed for review.
 
 ## 1.0.14 (2026-12-30)
 Filing copies you can mail, for simple returns, after you check and approve them: federal 1040 (single or married filing jointly), 1065, 1120, 1120-H, Mississippi 80-105, Louisiana IT-540 and any 2025 state form with a print map. New "Filing copies" window in the Windows app and screens in the web and Android app; the return is still a JSON file (state forms can be typed in the web app). Fixes four crashes found by a code audit. The full Android app is now named "Taxora".
