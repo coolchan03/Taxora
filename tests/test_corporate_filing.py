@@ -155,9 +155,9 @@ def approve_1120(q):
     return cf.approve("1120", q, reviewer="R. Reviewer", date="2026-12-30", digest=cf.digest("1120", q))
 
 
-def test_an_s_corporation_has_no_filing_copy_yet():
+def test_an_s_corporation_without_its_filing_entries_is_refused():
     q = s_case()
-    with pytest.raises(DiagnosticError, match="Schedule K-1"):
+    with pytest.raises(DiagnosticError, match="filing"):
         cf.approve("1120s", q, reviewer="R", date="2026-12-30", digest=cf.digest("1120s", q))
 
 

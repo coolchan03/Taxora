@@ -1,8 +1,9 @@
 """Draft stamp, statement pages and approval gate for the 2025 Form 1120-S and 1120 print sets.
 
-Return inputs may carry two print-only parts that the calculation never sees:
+Return inputs may carry print-only parts that the calculation never sees:
 ``mailing`` (street, suite, city, state, zip, country, date_incorporated, business_code,
-election_date) and ``statements`` ({"p1:26": [{"description": ..., "amount": ...}]}).
+election_date) and ``statements`` ({"p1:26": [{"description": ..., "amount": ...}]}), and for
+Form 1120-S ``filing`` (see form1120s_filing).
 """
 import json
 import re
@@ -17,8 +18,10 @@ from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 from .diagnostics import refuse
 from .filing_approval import _plain, signed
+from . import form1120s_filing
+from .form1120s_filing import section_199a  # noqa: F401 (also reached from here)
 
-PRINT_ONLY = ("mailing", "statements")
+PRINT_ONLY = ("mailing", "statements", "filing")
 CAPTIONS = Path(__file__).resolve().parent.parent / "data" / "pdf_captions"
 STAMP = "DRAFT - NOT FOR FILING"
 # mailing name -> page 1 map key
@@ -127,6 +130,8 @@ def _printed(form, q, result):
         from .form1120_pdf import form_values
     values = form_values(result, core(q), year=2025)
     values[form].update(mailing_values(form, q, result))
+    if form == "1120s":
+        form1120s_filing.complete(values, q, result)
     return values
 
 
@@ -171,7 +176,7 @@ def mail_problems(name, address, extra=()):
 def statement_problems(lines):
     out = []
     for key, rows in lines.items():
-        if not re.fullmatch(r"p\d+:[0-9a-z]+", str(key)) or type(rows) is not list:
+        if not re.fullmatch(r"p\d+:[0-9A-Za-z.]+", str(key)) or type(rows) is not list:
             out.append(f"statement {key!r} must be a list for a printed line such as p1:26")
             continue
         for row in rows:
@@ -187,7 +192,7 @@ def statement_problems(lines):
 
 # What the Form 1120 printer fills. Any other nonzero entry is refused for a filing copy.
 _1120_PARTS = {"header", "page1", "schedule_l", "schedule_m1", "schedule_m2", "schedule_k", "whole_dollars",
-               *PRINT_ONLY}
+               "mailing", "statements"}
 _1120_PAGE1 = {"gross_receipts", "returns_allowances", "cost_of_goods_sold", "interest", "gross_rents",
                "gross_royalties", "other_income", "officer_compensation", "salaries", "repairs", "bad_debts",
                "rents", "taxes_licenses", "interest_expense", "advertising", "pension_plans", "employee_benefits",
@@ -218,26 +223,38 @@ def _problems_1120(q, result):
     return out
 
 
+def _problems_1120s(q, result):
+    lines = statements("1120s", q)
+    values = _printed("1120s", q, result)
+    if "p3:16d" not in lines:
+        # "Attach statement if required": Schedule M-2's scope already confirms cash distributions only.
+        values["1120s"].pop((3, "16d"), None)
+    return (form1120s_filing.problems(q, result, lines)
+            + unsupported("1120s", values, {k: v for k, v in lines.items() if not k.startswith("p5:M1.")}))
+
+
 def _check_mailable(form, q, result):
-    if form == "1120s":
-        raise _refuse(form, "Form 1120-S has no filing copy yet: its Schedule K-1 pages lack addresses and the "
-                            "Section 199A statement.", "Complete the Schedules K-1 by hand from the draft.")
     mailing = q.get("mailing") or {}
     missing = [name for name in REQUIRED_MAILING[form] if not str(mailing.get(name, "")).strip()]
+    if form == "1120s":
+        missing += form1120s_filing.missing(q, result)
     if missing:
-        raise _refuse(form, "The return is missing: " + ", ".join(missing) + ".", "Enter them under mailing.")
+        raise _refuse(form, "The return is missing: " + ", ".join(missing) + ".", "Enter them under mailing" + (" and filing." if form == "1120s" else "."))
     header = q.get("header") or {}
     problems = mail_problems(header.get("name"), mailing, {"ein": header.get("ein")}.items())
     lines = statements(form, q)
     problems += statement_problems(lines)
     if not problems:
-        if not q.get("schedule_k"):
+        if form == "1120" and not q.get("schedule_k"):
             raise _refuse(form, "The Schedule K questions are not answered.", "Enter schedule_k on the return.")
         if result.get("open_items"):
             raise _refuse(form, "The return still has open items.", "Clear every open item and review the new draft.")
-        problems = _problems_1120(q, result)
-        problems += unsupported(form, _printed(form, q, result), lines)
-        problems += [str(entry) for entry in (result.get("schedule_k") or {}).get("attachments") or []]
+        if form == "1120s":
+            problems = _problems_1120s(q, result)
+        else:
+            problems = _problems_1120(q, result)
+            problems += unsupported(form, _printed(form, q, result), lines)
+            problems += [str(entry) for entry in (result.get("schedule_k") or {}).get("attachments") or []]
     if problems:
         raise _refuse(form, "A filing copy is not available: " + "; ".join(problems) + ".",
                       "Correct the entries, or prepare those pages by hand.")
@@ -274,7 +291,17 @@ def _stamped_page(width, height):
     return page
 
 
-def finish(form, pdf, manifest, q, *, approval=None):
+def _title(name, key):
+    page, line = key.split(":", 1)
+    cell = re.fullmatch(r"L(\d+[a-z]?)\.([a-d])", line)
+    if cell:
+        return f"Schedule L, line {cell.group(1)}, column ({cell.group(2)})"
+    if line.startswith("M1."):
+        return f"Schedule M-1, line {line[3:]}"
+    return f"Form {name}, page {page[1:]}, line {line}"
+
+
+def finish(form, pdf, manifest, q, *, approval=None, result=None):
     """Add statement pages, then stamp every page unless the set is an approved filing copy."""
     from .form1065_pdf import _append_statements, _statement_lines
 
@@ -283,9 +310,10 @@ def finish(form, pdf, manifest, q, *, approval=None):
     name = "1120-S" if form == "1120s" else "1120"
     items = []
     for key, rows in sorted(statements(form, q).items()):
-        page, line = key.split(":", 1)
-        items.append((f"Form {name}, page {page[1:]}, line {line}",
+        items.append((_title(name, key),
                       _statement_lines([(row.get("description", ""), row.get("amount", "")) for row in rows])))
+    if form == "1120s" and result is not None:
+        items += form1120s_filing.statement_items(q, result)
     if items:
         header = q.get("header") or {}
         _append_statements(writer, f"{header.get('name', '')}   EIN {header.get('ein', '')}", items,

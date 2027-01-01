@@ -490,7 +490,7 @@ def build_1120s_pdf(q, template_dir, *, attachments=None, required_attachments=(
     """
     if tax_year not in (2024, 2025):
         raise PrintSetError(f"Form 1120-S PDF set supports tax years 2024 and 2025, not {tax_year!r}.")
-    from taxora import corporate_filing
+    from taxora import corporate_filing, form1120s_filing
 
     if approval is not None and (attachments or tax_year != 2025):
         raise PrintSetError("A 2025 filing copy holds only what was approved: leave out attachments.")
@@ -501,6 +501,7 @@ def build_1120s_pdf(q, template_dir, *, attachments=None, required_attachments=(
     values = form_values(result, q, year=tax_year)
     if tax_year == 2025:
         values["1120s"].update(corporate_filing.mailing_values("1120s", q, result))
+        form1120s_filing.complete(values, q, result)
     if attachments:
         for form, form_values_map in attachments.items():
             if form in values:
@@ -509,7 +510,8 @@ def build_1120s_pdf(q, template_dir, *, attachments=None, required_attachments=(
     required = set(required_attachments) | required_from_inputs(q, result, tax_year=tax_year)
     pdf, manifest = build_return_set("1120s", values, template_dir, required=sorted(required), copy=copy,
                                      year=tax_year)
-    pdf, manifest = corporate_filing.finish("1120s", pdf, manifest, q, approval=approval)
+    pdf, manifest = corporate_filing.finish("1120s", pdf, manifest, q, approval=approval,
+                                            result=result if tax_year == 2025 else None)
     return result, pdf, manifest
 
 

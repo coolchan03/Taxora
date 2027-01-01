@@ -1,0 +1,581 @@
+{
+ "header": {
+  "name": "Great Atomic Pyrotechnics & Design, Inc.",
+  "ein": "00-0000006"
+ },
+ "page1": {
+  "gross_receipts": "1124560",
+  "returns_allowances": "0",
+  "gain_form_4797": "0",
+  "other_income": "4860",
+  "salaries": "100531",
+  "repairs": "0",
+  "bad_debts": "0",
+  "rents": "156855",
+  "taxes_licenses": "13685",
+  "interest": "13220",
+  "depreciation": "0",
+  "depletion": "0",
+  "advertising": "4093",
+  "pension": "0",
+  "employee_benefits": "0",
+  "energy_efficient_buildings": "0",
+  "other_deductions": "52938",
+  "excess_net_passive_income_tax": "0",
+  "schedule_d_tax": "0",
+  "lifo_recapture_tax": "0",
+  "other_line23c_taxes": "0",
+  "estimated_payments": "1000",
+  "tax_deposited_7004": "0",
+  "fuel_credit": "0",
+  "elective_payment_3800": "0",
+  "estimated_penalty": "0",
+  "other_income_inputs": {
+   "items": [
+    {
+     "description": "Miscellaneous Income",
+     "income_type": "other",
+     "source_reference": "ats5:attachment-1",
+     "amount": "4860",
+     "trade_or_business": true,
+     "included_lines_1_to_4": false
+    }
+   ]
+  },
+  "other_deductions_inputs": {
+   "items": [
+    {
+     "description": "Other deductions per Attachment 2",
+     "deduction_type": "other",
+     "source_reference": "ats5:attachment-2",
+     "amount": "52938",
+     "allowable_trade_or_business": true,
+     "reported_elsewhere": false
+    }
+   ]
+  },
+  "excess_net_passive_inputs": {
+   "accumulated_e_and_p_at_year_end": false,
+   "gross_receipts": "1124560",
+   "passive_investment_income": "0",
+   "directly_connected_deductions": "0",
+   "taxable_income": "0"
+  }
+ },
+ "allocation": {
+  "workpaper": {
+   "schema": "taxora/reviewed-scorp-allocation/1",
+   "tax_year": 2025,
+   "client_id": "ats-5",
+   "return_id": "1120s-2025",
+   "revision_id": "r1",
+   "scope": {
+    "s_status_all_year_reviewed": true,
+    "eligible_roster_reviewed": true,
+    "single_class_reviewed": true,
+    "ordinary_allocation_no_elections": true,
+    "allocation_effective_days_reviewed": true,
+    "complete_schedule_k_inventory_reviewed": true,
+    "cash_only_no_aep_or_ptep_reviewed": true,
+    "actual_payments_classification_reviewed": true
+   },
+   "owner_ids": [
+    "SH1",
+    "SH5"
+   ],
+   "ownership_periods": [
+    {
+     "start": "2025-01-01",
+     "end": "2025-12-31",
+     "source_id": "stock-ledger",
+     "reviewed": true,
+     "outstanding_shares": 100,
+     "holdings": {
+      "SH1": 50,
+      "SH5": 50
+     }
+    }
+   ],
+   "schedule_k": {
+    "1": {
+     "amount": "83760",
+     "source_id": "k-1",
+     "reviewed": true
+    },
+    "2": {
+     "amount": "0.00",
+     "source_id": "k-2",
+     "reviewed": true
+    },
+    "3": {
+     "amount": "0.00",
+     "source_id": "k-3",
+     "reviewed": true
+    },
+    "4": {
+     "amount": "0.00",
+     "source_id": "k-4",
+     "reviewed": true
+    },
+    "5a": {
+     "amount": "0.00",
+     "source_id": "k-5a",
+     "reviewed": true
+    },
+    "5b": {
+     "amount": "0.00",
+     "source_id": "k-5b",
+     "reviewed": true
+    },
+    "6": {
+     "amount": "0.00",
+     "source_id": "k-6",
+     "reviewed": true
+    },
+    "7": {
+     "amount": "0.00",
+     "source_id": "k-7",
+     "reviewed": true
+    },
+    "8a": {
+     "amount": "0.00",
+     "source_id": "k-8a",
+     "reviewed": true
+    },
+    "8b": {
+     "amount": "0.00",
+     "source_id": "k-8b",
+     "reviewed": true
+    },
+    "8c": {
+     "amount": "0.00",
+     "source_id": "k-8c",
+     "reviewed": true
+    },
+    "9": {
+     "amount": "0.00",
+     "source_id": "k-9",
+     "reviewed": true
+    },
+    "10": {
+     "amount": "0.00",
+     "source_id": "k-10",
+     "reviewed": true
+    },
+    "11": {
+     "amount": "0.00",
+     "source_id": "k-11",
+     "reviewed": true
+    },
+    "12a": {
+     "amount": "0.00",
+     "source_id": "k-12a",
+     "reviewed": true
+    },
+    "12b": {
+     "amount": "0.00",
+     "source_id": "k-12b",
+     "reviewed": true
+    },
+    "12c": {
+     "amount": "0.00",
+     "source_id": "k-12c",
+     "reviewed": true
+    },
+    "12d": {
+     "amount": "0.00",
+     "source_id": "k-12d",
+     "reviewed": true
+    },
+    "12e": {
+     "amount": "0.00",
+     "source_id": "k-12e",
+     "reviewed": true
+    },
+    "13a": {
+     "amount": "0.00",
+     "source_id": "k-13a",
+     "reviewed": true
+    },
+    "13b": {
+     "amount": "0.00",
+     "source_id": "k-13b",
+     "reviewed": true
+    },
+    "13c": {
+     "amount": "0.00",
+     "source_id": "k-13c",
+     "reviewed": true
+    },
+    "13d": {
+     "amount": "0.00",
+     "source_id": "k-13d",
+     "reviewed": true
+    },
+    "13e": {
+     "amount": "0.00",
+     "source_id": "k-13e",
+     "reviewed": true
+    },
+    "13f": {
+     "amount": "0.00",
+     "source_id": "k-13f",
+     "reviewed": true
+    },
+    "13g": {
+     "amount": "0.00",
+     "source_id": "k-13g",
+     "reviewed": true
+    },
+    "15a": {
+     "amount": "0.00",
+     "source_id": "k-15a",
+     "reviewed": true
+    },
+    "15b": {
+     "amount": "0.00",
+     "source_id": "k-15b",
+     "reviewed": true
+    },
+    "15c": {
+     "amount": "0.00",
+     "source_id": "k-15c",
+     "reviewed": true
+    },
+    "15d": {
+     "amount": "0.00",
+     "source_id": "k-15d",
+     "reviewed": true
+    },
+    "15e": {
+     "amount": "0.00",
+     "source_id": "k-15e",
+     "reviewed": true
+    },
+    "15f": {
+     "amount": "0.00",
+     "source_id": "k-15f",
+     "reviewed": true
+    },
+    "16a": {
+     "amount": "486",
+     "source_id": "k-16a",
+     "reviewed": true
+    },
+    "16b": {
+     "amount": "0.00",
+     "source_id": "k-16b",
+     "reviewed": true
+    },
+    "16c": {
+     "amount": "486",
+     "source_id": "k-16c",
+     "reviewed": true
+    },
+    "16f": {
+     "amount": "0.00",
+     "source_id": "k-16f",
+     "reviewed": true
+    },
+    "17a": {
+     "amount": "0.00",
+     "source_id": "k-17a",
+     "reviewed": true
+    },
+    "17b": {
+     "amount": "0.00",
+     "source_id": "k-17b",
+     "reviewed": true
+    },
+    "16d": {
+     "amount": "35987",
+     "source_id": "k-16d",
+     "reviewed": true
+    },
+    "16e": {
+     "amount": "0.00",
+     "source_id": "k-16e",
+     "reviewed": true
+    }
+   },
+   "page1_line22": {
+    "amount": "83760",
+    "source_id": "page1-22",
+    "reviewed": true
+   },
+   "actual_payments": [
+    {
+     "allocation_id": "dist-1",
+     "source_id": "bank-1",
+     "date": "2025-12-31",
+     "owner_id": "SH1",
+     "line": "16d",
+     "amount": "17993",
+     "reviewed": true
+    },
+    {
+     "allocation_id": "dist-2",
+     "source_id": "bank-2",
+     "date": "2025-12-31",
+     "owner_id": "SH5",
+     "line": "16d",
+     "amount": "17994",
+     "reviewed": true
+    }
+   ],
+   "unhandled_items": []
+  },
+  "digest": "12fa4f121423b1a24b1d076148e36c00f5e4011696b850643490a3bceb8b0c52"
+ },
+ "schedule_k_other_lines": {
+  "3a": "0",
+  "3b": "0",
+  "17c": "0"
+ },
+ "schedule_l": {
+  "beginning": {
+   "1": "37504",
+   "2a": "73320",
+   "2b": "0",
+   "3": "0",
+   "4": "0",
+   "5": "0",
+   "6": "0",
+   "7": "0",
+   "8": "0",
+   "9": "1000",
+   "10a": "69032",
+   "10b": "-18478",
+   "11a": "0",
+   "11b": "0",
+   "12": "0",
+   "13a": "0",
+   "13b": "0",
+   "14": "913",
+   "16": "8891",
+   "17": "0",
+   "18": "9636",
+   "19": "0",
+   "20": "47957",
+   "21": "0",
+   "22": "1325",
+   "23": "95482",
+   "24": "0",
+   "25": "0",
+   "26": "0"
+  },
+  "ending": {
+   "1": "9214",
+   "2a": "164008",
+   "2b": "0",
+   "3": "0",
+   "4": "0",
+   "5": "0",
+   "6": "277976",
+   "7": "0",
+   "8": "0",
+   "9": "0",
+   "10a": "69395",
+   "10b": "-22583",
+   "11a": "0",
+   "11b": "0",
+   "12": "0",
+   "13a": "0",
+   "13b": "0",
+   "14": "0",
+   "16": "75087",
+   "17": "0",
+   "18": "251816",
+   "19": "0",
+   "20": "36947",
+   "21": "0",
+   "22": "1325",
+   "23": "132835",
+   "24": "0",
+   "25": "0",
+   "26": "0"
+  }
+ },
+ "schedule_m1": {
+  "net_income_per_books": "83760",
+  "income_k_not_books": "0",
+  "depreciation_books_not_k": "0",
+  "travel_entertainment_books_not_k": "486",
+  "income_books_not_k": "486",
+  "deductions_k_not_books": "0"
+ },
+ "schedule_m2": {
+  "scope": {
+   "no_ptep_or_accumulated_earnings_and_profits": true,
+   "cash_distributions_no_elections": true,
+   "no_oil_and_gas_depletion": true,
+   "no_c_corporation_year_taxes": true,
+   "no_contributed_property_fmv_deductions": true,
+   "no_redemption_reorganization_or_separation": true
+  },
+  "beginning": {
+   "a": "30238",
+   "b": "0",
+   "c": "0",
+   "d": "0"
+  },
+  "tax_exempt_related_expenses": "0",
+  "other_adjustments": []
+ },
+ "shareholders": {
+  "SH1": {
+   "name": "Mak A Desision",
+   "tin": "000-00-0001"
+  },
+  "SH5": {
+   "name": "Issa Salesbury",
+   "tin": "000-00-0005"
+  }
+ },
+ "sources": {
+  "form_1125a": {
+   "line1": "335266",
+   "line2": "0",
+   "line3": "0",
+   "line4": "0",
+   "line5": "334099",
+   "line7": "0"
+  },
+  "form_1125e": {
+   "officers": [
+    {
+     "name": "Carmen Sandiego",
+     "ssn": "000-00-0033",
+     "percent_time": "100",
+     "percent_common": "10",
+     "percent_preferred": "0",
+     "compensation": "34973"
+    }
+   ],
+   "claimed_elsewhere": "0"
+  }
+ },
+ "schedule_b": {
+  "1": {
+   "other": "Hybrid"
+  },
+  "2a": "Construction",
+  "2b": "Pyrotechnics",
+  "4a": [],
+  "4b": [],
+  "5a": null,
+  "5b": null,
+  "6": false,
+  "7": false,
+  "8": null,
+  "9": false,
+  "10": {
+   "a": false,
+   "b": false,
+   "c": false
+  },
+  "12": null,
+  "13": false,
+  "14a": false,
+  "14b": null,
+  "15": null,
+  "16": false
+ },
+ "k2k3": {
+  "foreign_activity": {
+   "none": true,
+   "passive_category_only": null,
+   "creditable_foreign_taxes": null,
+   "on_payee_statement": null
+  },
+  "notified": {
+   "SH1": true,
+   "SH5": true
+  },
+  "filing_date": "2026-03-16",
+  "k3_requests": []
+ },
+ "mailing": {
+  "street": "1 Main St",
+  "city": "Austin",
+  "state": "TX",
+  "zip": "78701",
+  "date_incorporated": "2020-01-15",
+  "business_code": "541600",
+  "election_date": "2020-02-01"
+ },
+ "statements": {
+  "p4:L9.b": [
+   {
+    "description": "Land held for sale",
+    "amount": "1000"
+   }
+  ],
+  "p4:L14.b": [
+   {
+    "description": "Deposits",
+    "amount": "913"
+   }
+  ],
+  "p4:L18.b": [
+   {
+    "description": "Payroll tax payable",
+    "amount": "9636"
+   }
+  ],
+  "p4:L6.d": [
+   {
+    "description": "Costs over billings",
+    "amount": "277976"
+   }
+  ],
+  "p4:L18.d": [
+   {
+    "description": "Customer deposits",
+    "amount": "251816"
+   }
+  ],
+  "p5:M1.5": [
+   {
+    "description": "Municipal bond interest",
+    "amount": "486"
+   }
+  ]
+ },
+ "filing": {
+  "electing": false,
+  "item_h": [],
+  "irs_center": "Kansas City, MO 64999",
+  "credited_to_2026": "400",
+  "shareholder_addresses": {
+   "SH1": {
+    "street": "5 Oak Ave",
+    "city": "Austin",
+    "state": "TX",
+    "zip": "78702"
+   },
+   "SH5": {
+    "street": "9 Elm St",
+    "city": "Austin",
+    "state": "TX",
+    "zip": "78702",
+    "suite": "Apt 2"
+   }
+  },
+  "gross_receipts_448c": "not required",
+  "section_199a": {
+   "reviewed": true,
+   "qualified_reit_dividends": "0",
+   "qualified_ptp_income": "0",
+   "businesses": [
+    {
+     "name": "Fireworks displays",
+     "sstb": false,
+     "qbi": "83760",
+     "w2_wages": "135504.01",
+     "ubia": "69395"
+    }
+   ]
+  }
+ }
+}

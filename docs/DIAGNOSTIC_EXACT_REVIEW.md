@@ -391,7 +391,7 @@ show that line.
 | `form1120_year_sources.py` | 129 | `SourceRegistryError` | Source registry | n/a | n/a | class | local reference {} does not match the pinned 2024 SHA-256 for {} |
 | `form1120_year_sources.py` | 147 | `SourceRegistryError` | Source registry | n/a | n/a | class | 2024 reference {} does not match its pinned SHA-256 ({}) |
 | `form1120s_pdf.py` | 496 | `PrintSetError` | Print set | n/a | n/a | class | A 2025 filing copy holds only what was approved: leave out attachments. |
-| `form1120s_pdf.py` | 507 | `PrintSetError` | Print set | n/a | n/a | class | Attachment {} is already part of the 1120-S set. |
+| `form1120s_pdf.py` | 508 | `PrintSetError` | Print set | n/a | n/a | class | Attachment {} is already part of the 1120-S set. |
 | `form1120s_print.py` | 328 | `PrintError` | Form 1120-S | n/a | n/a | class | A matching reviewed S-corporation allocation result is required. |
 | `form1120s_print.py` | 330 | `PrintError` | Form 1120-S | n/a | n/a | class | Only tax year 2025 S-corporation K-1 captions are supported. |
 | `form1120s_print.py` | 332 | `PrintError` | Form 1120-S | n/a | n/a | class | Only a review-only S-corporation allocation can be rendered by this draft bridge. |

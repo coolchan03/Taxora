@@ -18,10 +18,29 @@ The first command prints the digest. If anything in the input changes, the old d
 
 | FORM | What it covers |
 |---|---|
-| `1065`, `1120`, `1120h` | Federal business returns within the printer's limits (1120-S is draft only) |
+| `1065`, `1120`, `1120h` | Federal business returns within the printer's limits (see Form 1120-S below) |
 | `1040` | Single or joint wage earners, standard deduction |
 | `ms-80-105`, `la-it540` | Simple resident wage returns, with identity boxes printed |
 | `state` | Any other 2025 state form with a checked print map |
+
+## Form 1120-S
+
+The return needs three print-only parts: `mailing`, `statements` and `filing`. `examples/1120s-filing-2025-synthetic.json`
+shows all of them.
+
+| `filing` entry | Where it prints |
+|---|---|
+| `electing` | Item G. `true` also needs `form_2553_filed: true` |
+| `item_h` | Final return, name change, address change; `[]` for none |
+| `irs_center` | Schedule K-1 item C |
+| `credited_to_2026` | Line 28a; the rest of the overpayment prints on line 28b. Needed only with an overpayment |
+| `shareholder_addresses` | Schedule K-1 item F1 |
+| `gross_receipts_448c` | Box 17 code AC: an amount, or `"not required"`. Check the instructions; Taxora can't tell you which |
+| `section_199a` | Box 17 code V and a statement for each shareholder. List every trade or business |
+
+Statements are needed for Schedule L lines that say "attach statement" (`p4:L18.d`) and for Schedule M-1 lines 2, 5 and 6
+(`p5:M1.5`). Their rows must add up to the line. A return that needs a form this set doesn't print is refused, and the
+message names the line. The signature, preparer and direct deposit boxes stay blank.
 
 ## `--form state`
 
