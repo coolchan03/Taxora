@@ -2,7 +2,8 @@
 
 Built: single, married filing jointly or head of household, with up to four dependents (child tax
 credit, other dependent credit and Schedule 8812); W-2 wages, interest and dividends (with Schedule B),
-pensions, IRA distributions and Social Security benefits; standard deduction with the age 65 and blind
+pensions, IRA distributions, Social Security benefits and unemployment (Schedule 1); the earned income credit
+(with Schedule EIC); standard deduction with the age 65 and blind
 additions and the Schedule 1-A senior deduction; Tax Table and qualified dividend worksheet, withholding and
 estimated payments, refund by check (the IRS has largely stopped mailing them: add direct deposit). Every other fact is confirmed absent or the return is refused.
 Source: f1040--2025.pdf (standard deduction amounts are printed beside line 12e).
@@ -45,15 +46,20 @@ RELATIONS = CHILD_RELATIONS + ("Parent", "Grandparent", "Aunt", "Uncle")
 DEPENDENT = ("first", "last", "ssn", "relationship", "birth_date", "lived_with_you_over_half_year", "lived_in_us",
              "full_time_student", "disabled", "us_citizen_or_resident", "meets_dependent_tests")
 YES_NO = DEPENDENT[5:]
+EIC_ASKED = ("taxpayer_birth_date", "spouse_birth_date", "could_be_qualifying_child_of_another",
+             "no_prior_disallowance")
+EIC_RELATION = {"Stepsibling": "stepbrother", "Half sibling": "half brother", "Grandchild": "descendant",
+                "Niece": "descendant", "Nephew": "descendant"}
 # Box widths in points, from the pinned 2025 Form 1040.
 WIDTHS = {"first": 215, "last": 214, "street": 381, "apt": 48, "city": 294, "state": 63, "zip": 70,
           "occupation": 101}
 AGI_LIMIT = Decimal("200000")
 INCOME = ("wages", "medicare_wages", "interest", "dividends", "qualified_dividends", "ss_medicare_withheld",
-          "pensions", "pensions_taxable", "ira_distributions", "ira_taxable", "social_security")
+          "pensions", "pensions_taxable", "ira_distributions", "ira_taxable", "social_security", "unemployment")
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments",
-         "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers"}
+         "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers",
+         "earned_income_credit"}
 OPTIONAL = PARTS - {"filing_status", "taxpayer", "address", "digital_assets", "confirm", "income", "payments"}
 # Added to the standard deduction for each box checked on line 12d (Standard Deduction Chart).
 AGE_OR_BLIND = {"single": 2000, "hoh": 2000, "mfj": 1600}
@@ -98,7 +104,8 @@ def _checked(q):
     confirm = q["confirm"]
     # has_dependents is true exactly when dependents are listed; every other answer is false.
     flagged = _flags(q)
-    listed = {"has_dependents": bool(dependents), "age_65_or_blind": any(flagged.values())}
+    listed = {"has_dependents": bool(dependents), "age_65_or_blind": any(flagged.values()),
+              "claims_earned_income_credit": "earned_income_credit" in q}
     unanswered = [name for name in CONFIRM_NOT if type(confirm) is not dict
                   or confirm.get(name) is not listed.get(name, False)]
     if unanswered or set(confirm) - set(CONFIRM_NOT):
@@ -155,9 +162,10 @@ def _checked(q):
     total = _agi(status, income)
     # The credit needs earned income; without a child it also stops at age 65.
     too_old = not dependents and all(flagged[f"{who} born_before_1961"] for who in ("taxpayer", "spouse") if who in q)
-    if income["wages"] and not too_old and total < LIMIT[status == "mfj"][min(3, len(dependents))]:
-        raise _no("Income this low may qualify for the earned income credit, which is not figured.",
-                  "Prepare this return with the earned income credit worksheet.")
+    if ("earned_income_credit" not in q and income["wages"] and not too_old
+            and total < LIMIT[status == "mfj"][min(3, len(dependents))]):
+        raise _no("Income this low may qualify for the earned income credit.",
+                  "Give earned_income_credit (birth dates and two answers) so it can be figured.")
     if total > AGI_LIMIT:
         raise _no("Income over $200,000 can call for Forms 8959 and 8960, which are not printed.")
     return income, payments
@@ -197,14 +205,65 @@ def _payers(q, name, total):
     return rows
 
 
+TAXABLE = ("wages", "interest", "dividends", "pensions_taxable", "ira_taxable", "unemployment")
+
+
 def _social_security(status, income):
-    other = sum(income[k] for k in ("wages", "interest", "dividends", "pensions_taxable", "ira_taxable"))
+    other = sum(income[k] for k in TAXABLE)
     return Decimal(taxable_benefits(f"{income['social_security']:.2f}", status, f"{other:.2f}"))
 
 
 def _agi(status, income):
-    return (sum(income[k] for k in ("wages", "interest", "dividends", "pensions_taxable", "ira_taxable"))
+    return (sum(income[k] for k in TAXABLE)
             + _social_security(status, income))
+
+
+def _eic(q, income):
+    """The eic= argument of form1040_from_data, or None when the credit is not claimed."""
+    if "earned_income_credit" not in q:
+        return None
+    asked, joint = q["earned_income_credit"], q["filing_status"] == "mfj"
+    if type(asked) is not dict or set(asked) - set(EIC_ASKED):
+        raise _no("earned_income_credit takes only: " + ", ".join(EIC_ASKED) + ".")
+    if asked.get("no_prior_disallowance") is not True:
+        raise _no("A credit disallowed in an earlier year needs Form 8862, which is not printed; "
+                  "no_prior_disallowance must be true.")
+    if type(asked.get("could_be_qualifying_child_of_another")) is not bool:
+        raise _no("earned_income_credit.could_be_qualifying_child_of_another must be true or false.")
+
+    def person(who):
+        born = asked.get(f"{who}_birth_date")
+        _birth_date(born, f"{who}_birth_date")
+        return {"birth_date": born, "valid_ssn_by_due_date": not q[who]["ssn"].startswith("9"),
+                "nonresident_alien_part_of_2025": False, "files_form_2555": False,
+                "main_home_in_us_over_half_2025": True, "can_be_claimed_as_dependent": False,
+                "could_be_qualifying_child_of_another": asked["could_be_qualifying_child_of_another"]}
+
+    children = []
+    for n, d in enumerate(q.get("dependents") or [], 1):
+        if d["relationship"] not in CHILD_RELATIONS:
+            continue
+        months = d.get("months_in_home")
+        if type(months) is not int or not 0 <= months <= 12:
+            raise _no(f"dependent {n}: give months_in_home (0 to 12 months lived with you in the United States).")
+        children.append({"relationship": EIC_RELATION.get(d["relationship"], d["relationship"].lower()),
+                         "birth_date": d["birth_date"], "permanently_totally_disabled": d["disabled"],
+                         "full_time_student": d["full_time_student"], "valid_ssn": not d["ssn"].startswith("9"),
+                         "days_lived_with_you_in_us": 365 if months >= 7 else months * 30})
+    return {"filer": person("taxpayer"), "spouse": person("spouse") if joint else None, "children": children,
+            "married": False, "earned_income": f"{income['wages']:.2f}",
+            "investment_income": f"{income['interest'] + income['dividends']:.2f}",
+            "no_disallowance_requiring_8862": True, "worksheet": "A"}
+
+
+def _birth_date(value, name):
+    try:
+        born = _date.fromisoformat(value)
+    except (TypeError, ValueError):
+        born = None
+    if born is None or born.isoformat() != value or not 1900 <= born.year <= 2025:
+        raise _no(f"{name} must be a birth_date through 2025, such as 1990-05-01.")
+    return born
 
 
 def _age(d):
@@ -222,7 +281,7 @@ def _dependents(q):
         raise _no("List at most four dependents; more need a statement that is not printed.")
     for n, d in enumerate(given, 1):
         who = f"dependent {n}"
-        if type(d) is not dict or set(d) != set(DEPENDENT):
+        if type(d) is not dict or set(d) - {"months_in_home"} != set(DEPENDENT):
             raise _no(f"{who} needs exactly: " + ", ".join(DEPENDENT) + ".")
         if any(type(d[k]) is not bool for k in YES_NO):
             raise _no(f"{who}: " + ", ".join(YES_NO) + " must be true or false.")
@@ -233,12 +292,7 @@ def _dependents(q):
             raise _no(f"{who} needs a first name, last name, ssn and relationship.")
         if d["relationship"] not in RELATIONS:
             raise _no(f"{who} relationship must be one of: " + ", ".join(RELATIONS) + ".")
-        try:
-            born = _date.fromisoformat(d["birth_date"])
-        except (TypeError, ValueError):
-            born = None
-        if born is None or born.isoformat() != d["birth_date"] or not 1900 <= born.year <= 2025:
-            raise _no(f"{who} birth_date must be a date through 2025, such as 2016-05-01.")
+        _birth_date(d["birth_date"], who)
         problems = mail_problems(None, texts) + too_wide([(f"{who} {k}", v, 106) for k, v in texts.items()], 8)
         if problems:
             raise _no(f"{who}: " + "; ".join(problems) + ".")
@@ -280,7 +334,9 @@ def _compute(q):
                "26": payments["estimated_payments"], "30": 0}
     result = form1040_from_data(filing_status=q["filing_status"], itemized=False,
                                 lines={line: f"{Decimal(v):.2f}" for line, v in entered.items()},
-                                child_credits=children)
+                                child_credits=children, eic=_eic(q, income),
+                                schedule1={"part1": {"7": f"{income['unemployment']:.2f}"}}
+                                if income["unemployment"] else None)
     lines = dict(result["form1040"])
     if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")):
         raise _no("This return owes additional taxes that need Schedule 2, which is not printed.")
@@ -290,7 +346,10 @@ def _compute(q):
                   "11b": lines["11a"], "25a": money(payments["w2_withholding"]),
                   "25b": money(payments["form1099_withholding"]), "25c": "0.00",
                   "35a": lines["34"], "36": "0.00"})
-    return lines, result["trace"].get("schedule8812") if children else None, senior
+    extra = {"schedule1": ({"7": f"{income['unemployment']:.2f}", "10": lines["8"]}
+                           if income["unemployment"] else None),
+             "eic": result["trace"].get("eic")}
+    return lines, result["trace"].get("schedule8812") if children else None, senior, extra
 
 
 def _schedule_8812(q, s8812):
@@ -345,8 +404,28 @@ def _schedule_b(q, interest, dividends):
     return out
 
 
+def _schedule_eic(q, tested):
+    """Schedule EIC for up to three qualifying children."""
+    kids = [d for d in q["dependents"] if d["relationship"] in CHILD_RELATIONS]
+    rows = [d for d, r in zip(kids, tested) if r["qualifies"] and r["valid_ssn"]][:3]
+    out = {(1, "w1"): _names(q), (1, "w2"): q["taxpayer"]["ssn"]}
+    for i, d in enumerate(rows):
+        out[(1, f"w{3 + i}")] = f"{d['first'].strip()} {d['last'].strip()}"
+        out[(1, f"w{6 + i}")] = d["ssn"]
+        for n, digit in enumerate(d["birth_date"][:4]):
+            out[(1, f"w{9 + 4 * i + n}")] = digit
+        if _age(d) >= 19:                                # lines 4a and 4b are skipped under 19
+            if d["full_time_student"]:
+                out[(1, f"cb{1 + 2 * i}")] = "X"
+            elif d["disabled"]:
+                out[(1, f"cb{2 + 2 * i}")] = out[(1, f"cb{7 + 2 * i}")] = "X"
+        out[(1, f"w{21 + i}")] = d["relationship"]
+        out[(1, f"w{24 + i}")] = str(d["months_in_home"])
+    return out
+
+
 def digest(q):
-    lines, s8812, senior = _compute(q)
+    lines, s8812, senior, _extra = _compute(q)
     content = {"input": q, "lines": lines, "schedule8812": s8812 and s8812["lines"],
                "schedule1a": senior and senior["38"]}
     raw = json.dumps(content, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
@@ -405,7 +484,7 @@ def _header_values(q):
 
 def build_pdf(q, template_dir, *, approval=None):
     """Form 1040 (and Schedule 8812 with dependents): stamped unless ``approval`` matches this exact return."""
-    lines, s8812, senior = _compute(q)
+    lines, s8812, senior, extra = _compute(q)
     if approval is not None:
         check(approval, q)
     values = _convert("1040", lines, 2025)
@@ -419,6 +498,13 @@ def build_pdf(q, template_dir, *, approval=None):
     dividends = _payers(q, "dividends", Decimal(lines["3b"]))
     if interest or dividends:
         forms["1040sb"] = _schedule_b(q, interest, dividends)
+    if extra["schedule1"]:
+        forms["1040s1"] = {(1, "w1"): _names(q), (1, "w2"): q["taxpayer"]["ssn"],
+                           **{(1, k): v for k, v in extra["schedule1"].items()}}
+    if Decimal(lines["27a"]) and q.get("dependents"):
+        rows = extra["eic"]["schedule_eic"]["children"]
+        if any(r["qualifies"] for r in rows):
+            forms["1040sei"] = _schedule_eic(q, rows)
     pdf, _ = build_return_set("1040", forms, template_dir, required=sorted(set(forms) - {"1040"}))
     if approval is not None:
         return pdf

@@ -48,3 +48,10 @@ def test_every_field_is_one_the_builder_knows_and_the_page_can_reach_it():
     assert len(names) == len(set(names))
     assert {"individual_entry_fields", "individual_entry_build"} <= set(METHODS)
     assert json.loads(METHODS["individual_entry_build"](SINGLE))["taxpayer"]["first"] == "Sam"
+
+
+def test_the_earned_income_credit_can_be_claimed_on_the_form():
+    q = e.build(dict(SINGLE, **{"income.wages": "15000", "income.medicare_wages": "15000", "claim_eic": "1",
+                                "earned_income_credit.taxpayer_birth_date": "1995-03-04",
+                                "no_prior_disallowance": "1", "payments.w2_withholding": "500"}))
+    assert float(f.compute(q)["27a"]) == 312

@@ -6,8 +6,8 @@ checking, so nothing is validated twice here.
 from taxora.individual_filing import CONFIRM_NOT, DEPENDENT, INCOME, RELATIONS
 
 # kind: "text", "bool" (a check box), or a tuple of choices.
-NONE_APPLY = ("None of these apply: claimed as someone's dependent; itemizing; foreign accounts or trusts; claiming "
-              "the earned income credit; any other income, adjustment or credit; tips, overtime or car loan deduction; "
+NONE_APPLY = ("None of these apply: claimed as someone's dependent; itemizing; foreign accounts or trusts; any "
+              "other income, adjustment or credit; tips, overtime or car loan deduction; "
               "marketplace insurance; household employee; tax-exempt interest; dependent care or employer HSA; "
               "deceased filer; identity protection PIN; nonresident or dual-status alien; main home outside the U.S.")
 
@@ -19,7 +19,8 @@ _INCOME = {"wages": "Wages (W-2 box 1)", "medicare_wages": "Medicare wages (W-2 
            "ss_medicare_withheld": "Social security and Medicare tax withheld (W-2 boxes 4 and 6)",
            "pensions": "Pensions and annuities (1099-R box 1)", "pensions_taxable": "Taxable pensions (box 2a)",
            "ira_distributions": "IRA distributions (1099-R box 1)", "ira_taxable": "Taxable IRA amount (box 2a)",
-           "social_security": "Social Security benefits (SSA-1099 box 5)"}
+           "social_security": "Social Security benefits (SSA-1099 box 5)",
+           "unemployment": "Unemployment compensation (1099-G box 1)"}
 _DEPENDENT = {"first": "First name", "last": "Last name", "ssn": "Social security number",
               "relationship": "Relationship", "birth_date": "Birth date (YYYY-MM-DD)",
               "lived_with_you_over_half_year": "Lived with you more than half of 2025", "lived_in_us": "In the U.S.",
@@ -47,7 +48,15 @@ SECTIONS = (
                    ("payments.estimated_payments", "Estimated tax payments for 2025", "text")])]
     + [(f"Dependent {n + 1}", [(f"dependents.{n}.{name}", _DEPENDENT[name],
                                 "bool" if name in _BOOLS else RELATIONS if name == "relationship" else "text")
-                               for name in DEPENDENT]) for n in range(DEPENDENT_ROWS)]
+                               for name in DEPENDENT]
+                               + [(f"dependents.{n}.months_in_home", "Months lived with you in the U.S. (for the "
+                                   "earned income credit)", "text")]) for n in range(DEPENDENT_ROWS)]
+    + [("Earned income credit",
+        [("claim_eic", "Figure the earned income credit", "bool"),
+         ("earned_income_credit.taxpayer_birth_date", "Your birth date (YYYY-MM-DD)", "text"),
+         ("earned_income_credit.spouse_birth_date", "Spouse birth date (YYYY-MM-DD)", "text"),
+         ("could_be_child_of_another", "Someone else could claim me as their qualifying child", "bool"),
+         ("no_prior_disallowance", "The IRS has never reduced or denied this credit for me", "bool")])]
     + [(f"{title} payers (only over $1,500)",
         [(f"{part}.{n}.{key}", f"Payer {n + 1} {key}", "text") for n in range(PAYER_ROWS) for key in ("name", "amount")])
        for part, title in (("interest_payers", "Interest"), ("dividend_payers", "Dividend"))]
@@ -83,6 +92,9 @@ def build(values):
         if row.get("first"):
             dependents.append({name: on(f"dependents.{n}.{name}") if name in _BOOLS else row.get(name, "")
                                for name in DEPENDENT})
+            months = row.get("months_in_home", "")
+            if months:
+                dependents[-1]["months_in_home"] = int(months) if months.isdigit() else months
     if dependents:
         q["dependents"] = dependents
     for payers in ("interest_payers", "dividend_payers"):
@@ -90,9 +102,13 @@ def build(values):
                 for n in range(PAYER_ROWS) if given.get(f"{payers}.{n}.name")]
         if rows:
             q[payers] = rows
+    if on("claim_eic"):
+        q["earned_income_credit"] = dict(part("earned_income_credit."),
+                                         could_be_qualifying_child_of_another=on("could_be_child_of_another"),
+                                         no_prior_disallowance=on("no_prior_disallowance"))
     q["confirm"] = {}
     if on("none_apply"):
-        listed = {"has_dependents": bool(dependents),
+        listed = {"has_dependents": bool(dependents), "claims_earned_income_credit": on("claim_eic"),
                   "age_65_or_blind": any(q.get(w, {}).get(f) for w in ("taxpayer", "spouse")
                                          for f in ("born_before_1961", "blind"))}
         q["confirm"] = {name: listed.get(name, False) for name in CONFIRM_NOT}

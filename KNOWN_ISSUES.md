@@ -17,8 +17,8 @@ Updated 2027-01-01. These can't be finished from the code alone.
 
 ## 2027-01-01 still not built (not waiting on you)
 These are development work, not blocked:
-- 1040 filing copies do not cover itemizing, self-employment, capital gains, rental or K-1 income, unemployment, the
-  earned income credit, education or other credits, more than four dependents, or married filing separately.
+- 1040 filing copies do not cover itemizing, self-employment, capital gains, rental or K-1 income,
+  education or other credits, more than four dependents, or married filing separately.
 - State business returns print computed amounts and schedules only; names, IDs, address, check boxes and signature are added by hand.
 - Many state forms and schedules are still not built; see `docs/WHAT_IS_LEFT.md` section 1.
 - OCR of scans and photos, and the AI assistant, are desktop only.
