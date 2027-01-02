@@ -179,7 +179,7 @@ Not yet, and refused with the reason:
 - Earned income credit and the refundable child tax credit (both go through Schedule 3-A, not posted). A filer who
   qualifies for the earned income credit can set `"decline_earned_income_credit": true` to give it up.
 - Itemized deductions (no 2026 Schedule A).
-- Inventory, vehicle or home-office expenses and depreciation, as for 2025.
+- Home-office expenses and depreciation, and more than one business.
 
 The 2026 Form 1040 instructions were not posted on 2027-01-01. Check the copy against them when they are, before
 mailing.
@@ -220,8 +220,10 @@ Add `"business": {"who", "description", "code", "name", "ein", "gross_receipts",
 "materially_participated": true, "made_1099_payments": false}`; `expenses` maps Schedule C line numbers to
 amounts. Prints Schedules C, SE, 1 and 2 and Form 8995. One cash-method business only. A 2026 return also needs
 `qbi_loss_from_2025` (the business loss carried from line 16 of the 2025 Form 8995, `"0"` if none), and takes a loss of up to
-$200,000 that is not more than the other income, with `loss_all_at_risk` true. Refused: other losses,
-inventory, car or home-office expenses, depreciation, and wages plus profit over $176,100.
+$200,000 that is not more than the other income, with `loss_all_at_risk` true. A 2026 return
+also takes `inventory` and `vehicle` in the shape the 2025 return file uses (with line 9 in `expenses`), `other_expenses` as up
+to nine rows of `[description, amount]`, and `made_1099_payments` true with `will_file_1099s`. The car amount is yours: the 2026
+mileage rate is not checked. Refused: other losses, home-office expenses, depreciation, and for 2025 stock, a car or other expenses too, and wages plus profit over $176,100.
 
 ### Educator expenses and student loan interest
 

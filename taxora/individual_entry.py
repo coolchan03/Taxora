@@ -4,6 +4,7 @@ build() turns what was typed into the return file taxora.individual_simple takes
 checking, so nothing is validated twice here.
 """
 from taxora.form8863 import AOC_QUESTIONS
+from taxora.individual_business import STOCK_FACTS, VEHICLE_ANSWERS
 from taxora.individual_simple import CONFIRM_NOT, DEPENDENT, INCOME, RELATIONS
 
 # kind: "text", "bool" (a check box), or a tuple of choices.
@@ -41,6 +42,7 @@ _DEPENDENT = {"first": "First name", "last": "Last name", "ssn": "Social securit
 _BOOLS = ("lived_with_you_over_half_year", "lived_in_us", "full_time_student", "disabled", "us_citizen_or_resident",
           "meets_dependent_tests")
 DEPENDENT_ROWS, PAYER_ROWS = 8, 5                  # a 2026 return file can list ten dependents
+OTHER_ROWS = 5                                     # a 2026 return file can list nine
 STUDENT_ROWS = 3                                   # a return file can list four
 _AOC = ("Credit claimed for this student in 4 earlier years", "At least half-time in a degree program",
         "Finished the first 4 years of college before this year", "Felony drug conviction")
@@ -103,10 +105,32 @@ SECTIONS = (
          ("business.gross_receipts", "Gross receipts or sales", "text"),
          ("business.returns", "Returns and allowances", "text")]
         + [(f"business.expenses.{line}", label, "text") for line, label in _BUSINESS_EXPENSES]
+        + [("business.expenses.9", "2026 only: car and truck expenses", "text"),
+           ("business.vehicle.placed_in_service", "Vehicle: first used for business on (YYYY-MM-DD)", "text"),
+           ("business.vehicle.business_miles", "Vehicle: business miles in the year", "text"),
+           ("business.vehicle.commuting_miles", "Vehicle: commuting miles, 0 if none", "text"),
+           ("business.vehicle.other_miles", "Vehicle: other miles, 0 if none", "text"),
+           ("business.vehicle.available_off_duty", "Vehicle: available for personal use off duty", "bool"),
+           ("business.vehicle.another_vehicle", "Vehicle: another one is available for personal use", "bool"),
+           ("business.vehicle.evidence_is_written", "Vehicle: my mileage records are written", "bool"),
+           ("business.inventory.method", "2026 only: goods for sale, how closing inventory is valued (lower: lower of cost or market)",
+            ("cost", "lower")),
+           ("business.inventory.beginning", "Inventory at the start of the year", "text"),
+           ("business.inventory.purchases", "Goods bought, less any taken for personal use", "text"),
+           ("business.inventory.labor", "Labor to make the goods, 0 if none", "text"),
+           ("business.inventory.materials", "Materials and supplies for the goods, 0 if none", "text"),
+           ("business.inventory.other_costs", "Other costs of the goods, 0 if none", "text"),
+           ("business.inventory.ending", "Inventory at the end of the year", "text"),
+           ("business.inventory.facts_true", "The opening inventory is last year's closing inventory, and it is counted and valued "
+            "the same way as before", "bool")]
+        + [field for n in range(OTHER_ROWS) for field in (
+            (f"business.other_expenses.{n}.name", f"2026 only: other expense {n + 1}, what it was", "text"),
+            (f"business.other_expenses.{n}.amount", f"Other expense {n + 1}, amount", "text"))]
         + [("business.qbi_loss_from_2025", "2026 only: business loss carried from 2025 (Form 8995, line 16), 0 if none", "text"),
            ("business.loss_all_at_risk", "2026 only: the business has a loss, and all I put into it is at risk", "bool"),
            ("business.materially_participated", "I materially participated", "bool"),
-           ("business.no_1099_payments", "I made no payments that require Form 1099", "bool")])]
+           ("business.no_1099_payments", "I made no payments that require Form 1099", "bool"),
+           ("business.will_file_1099s", "2026 only: I made such payments, and filed or will file the Forms 1099", "bool")])]
     + [("Adjustments to income",
         [("adjustments.educator_expenses", "Your classroom expenses (K-12 educators)", "text"),
          ("adjustments.spouse_educator_expenses", "Spouse classroom expenses", "text"),
@@ -126,6 +150,21 @@ SECTIONS = (
     + [("Questions", [("digital_assets", "Did you receive, sell or exchange a digital asset in the year?", ("no", "yes")),
                       ("none_apply", NONE_APPLY, "bool")])]
 )
+
+
+def _group(business, name):
+    """Move the flat answers of one group, such as vehicle.business_miles, into the shape the return file has."""
+    found = {key.split(".", 1)[1]: business.pop(key) for key in list(business) if key.startswith(name + ".")}
+    if name == "other_expenses":
+        rows = [[found.get(f"{n}.name", ""), found.get(f"{n}.amount", "")] for n in range(OTHER_ROWS)]
+        if any(map(any, rows)):
+            business[name] = [row for row in rows if any(row)]
+    elif found and name == "vehicle":
+        miles = {key: int(v) if v.isdigit() else v for key, v in found.items() if key.endswith("_miles")}
+        business[name] = {**found, **miles, **{key: found.get(key) == "1" for key in VEHICLE_ANSWERS}}
+    elif found:
+        true = found.pop("facts_true", None) == "1"
+        business[name] = {**found, "facts": dict.fromkeys(STOCK_FACTS, true)}
 
 
 def build(values):
@@ -176,6 +215,10 @@ def build(values):
         expenses = {key.split(".", 1)[1]: business.pop(key) for key in list(business) if key.startswith("expenses.")}
         business.pop("no_1099_payments", None)
         business.pop("materially_participated", None)
+        for name in ("vehicle", "inventory", "other_expenses"):
+            _group(business, name)
+        if on("business.will_file_1099s"):
+            business["will_file_1099s"] = True
         if business.pop("loss_all_at_risk", None):
             business["loss_all_at_risk"] = True
         q["business"] = dict(business, who=business.get("who") or "taxpayer", expenses=expenses,

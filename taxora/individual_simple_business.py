@@ -8,14 +8,17 @@ from __future__ import annotations
 import re
 from decimal import Decimal
 
+from . import individual_business as full
 from . import year_rules
+from .corporate_filing import mail_problems
 from .diagnostics import refuse
-from .schedule_c import EXPENSE_LINES, EXPENSE_LINES_BY_YEAR, schedule_c
+from .schedule_c import EXPENSE_LINES, EXPENSE_LINES_BY_YEAR, PRINTED_OTHER_EXPENSE_ROWS, schedule_c
 from .schedule_se import schedule_se
+from .text_fit import too_wide
 
 FIELDS = ("who", "description", "code", "name", "ein", "gross_receipts", "returns", "expenses",
           "materially_participated", "made_1099_payments")
-ONLY_2026 = ("loss_all_at_risk", "qbi_loss_from_2025")
+ONLY_2026 = ("loss_all_at_risk", "qbi_loss_from_2025", "inventory", "vehicle", "will_file_1099s", "other_expenses")
 LOSS_LIMIT = Decimal("200000")  # well under the amount that calls for Form 461, so a larger loss is refused, not figured
 # Line 9 needs Part IV vehicle facts and line 13 needs Form 4562.
 EXPENSES = tuple(line for line in EXPENSE_LINES if line not in ("9", "13"))
@@ -49,19 +52,29 @@ def figure(q, wages, money, year=2025):
         raise _no("ein must have nine digits.")
     if b.get("materially_participated") is not True:
         raise _no("materially_participated must be true; passive losses and income rules are not figured.")
-    if b.get("made_1099_payments") is not False:
+    if year == 2026:
+        if type(b.get("made_1099_payments")) is not bool or b["made_1099_payments"] != (type(b.get("will_file_1099s")) is bool) \
+                or not b["made_1099_payments"] and "will_file_1099s" in b:
+            raise _no("made_1099_payments must be true or false, with will_file_1099s true or false exactly when it is true.")
+    elif b.get("made_1099_payments") is not False:
         raise _no("made_1099_payments must be false; check Schedule C line I by hand if you paid contractors.")
     expenses = b.get("expenses", {})
     if type(expenses) is not dict:
         raise _no("expenses must map Schedule C line numbers to amounts.")
-    allowed = EXPENSES if year == 2025 else tuple(x for x in EXPENSE_LINES_BY_YEAR[year] if x not in ("9", "13"))
+    allowed = EXPENSES if year == 2025 else tuple(x for x in EXPENSE_LINES_BY_YEAR[year] if x != "13")
     for line in expenses:
         if line not in allowed:
             raise _no(f"Schedule C line {line} is not supported here. Use one of: {', '.join(allowed)}.")
     spent = {line: f"{money(value, 'expense line ' + line):.2f}" for line, value in expenses.items()}
     receipts = money(b.get("gross_receipts", "0"), "gross_receipts")
     returns = money(b.get("returns", "0"), "returns")
-    net = receipts - returns - sum(map(Decimal, spent.values()))
+    others = _others(b, money)
+    if year == 2026 and bool(Decimal(spent.get("9", "0"))) != ("vehicle" in b):
+        raise _no("business vehicle is needed exactly when line 9 has car and truck expenses.")
+    vehicle = full._vehicle(b["vehicle"], year) if "vehicle" in b else None
+    goods = full._inventory(b)
+    sold = goods["42"] if goods else Decimal(0)
+    net = receipts - returns - sold - sum(map(Decimal, spent.values())) - sum(Decimal(v) for _name, v in others)
     if year == 2026:
         if (net < 0) != (b.get("loss_all_at_risk") is True):
             raise _no("business loss_all_at_risk must be true exactly when the business has a loss and all of the investment is at risk.",
@@ -70,8 +83,8 @@ def figure(q, wages, money, year=2025):
             raise _no("A business loss over $200,000 may be limited by Form 461, which is not printed.")
     elif net <= 0:
         raise _no("A business loss or break-even needs the at-risk and loss rules, which are not figured.")
-    c = schedule_c(gross_receipts=f"{receipts:.2f}", returns=f"{returns:.2f}", other_income="0", cogs="0",
-                   expenses=spent, line27a="0", other_expenses=[], home_office="0", tax_year=year)
+    c = schedule_c(gross_receipts=f"{receipts:.2f}", returns=f"{returns:.2f}", other_income="0", cogs=f"{sold:.2f}",
+                   expenses=spent, line27a="0", other_expenses=others, home_office="0", vehicle=vehicle, tax_year=year)
     profit = Decimal(c["line31"])
     base = WAGE_BASE if year == 2025 else year_rules.rules_for(year)["se"]["wage_base"]
     if wages + profit > base:
@@ -81,6 +94,43 @@ def figure(q, wages, money, year=2025):
     se = schedule_se(line_1a="0", line_1b="0", line_2=c["line31"], line_5a="0", line_8a=f"{wages:.2f}",
                      line_8b="0", line_8c="0", optional_method=False, year=year)
     return c, se if Decimal(se["lines"].get("12") or "0") else None
+
+
+def _others(b, money):
+    """[(description, amount)] for Schedule C Part V."""
+    rows = b.get("other_expenses", [])
+    if type(rows) is not list or len(rows) > PRINTED_OTHER_EXPENSE_ROWS or any(
+            type(r) is not list or len(r) != 2 or not isinstance(r[0], str) or not r[0].strip() for r in rows):
+        raise _no(f"business other_expenses takes at most {PRINTED_OTHER_EXPENSE_ROWS} rows of [description, amount].")
+    problems = mail_problems(None, {f"other expense {n}": r[0] for n, r in enumerate(rows, 1)})
+    problems += too_wide([(f"other expense {n}", r[0], 425) for n, r in enumerate(rows, 1)], 9)
+    if problems:
+        raise _no("; ".join(problems) + ".")
+    return [(r[0].strip(), f"{money(r[1], 'other expense ' + r[0].strip()):.2f}") for r in rows]
+
+
+def extra_2026(b, c):
+    """{(page, 2026 map key): text} for stock, the vehicle, other expenses and Forms 1099 on Schedule C."""
+    out = {}
+    if b["made_1099_payments"]:
+        out[1, "I.yes"] = out[1, "J.yes" if b["will_file_1099s"] else "J.no"] = "X"
+    goods = full._inventory(b)
+    if goods:
+        out[1, "4"] = c["line4"]
+        out[2, "33a" if b["inventory"]["method"] == "cost" else "33b"] = out[2, "34.no"] = "X"
+        out.update({(2, line): f"{value:.2f}" for line, value in goods.items() if value or line in ("40", "42")})
+    if b.get("other_expenses"):
+        for n, (name, amount) in enumerate(b["other_expenses"], 1):
+            out[2, f"48.{n}.text"], out[2, f"48.{n}.amount"] = name.strip(), f"{Decimal(str(amount)):.2f}"
+        out[1, "27b"] = out[2, "48"] = c["line27b"]
+    if "vehicle" in b:
+        car = b["vehicle"]
+        out[2, "43.year"], out[2, "43.month"], out[2, "43.day"] = car["placed_in_service"].split("-")
+        out.update({(2, box): str(car[miles]) for box, miles in zip(("44a", "44b", "44c"), full.VEHICLE_MILES)})
+        out[2, "47a.yes"] = "X"
+        out.update({(2, f"{line}.{'yes' if car[answer] else 'no'}"): "X" for line, answer in
+                    (("45", "available_off_duty"), ("46", "another_vehicle"), ("47b", "evidence_is_written"))})
+    return out
 
 
 def profit_or_loss(c):

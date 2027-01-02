@@ -68,7 +68,7 @@ def _answers(given, names, where):
             raise _no(f"{where} {name} must be true or false.")
 
 
-def _vehicle(given):
+def _vehicle(given, year=2025):
     if type(given) is not dict or set(given) != VEHICLE:
         raise _no("business vehicle needs exactly: " + ", ".join(sorted(VEHICLE)) + ".")
     _answers(given, VEHICLE_ANSWERS, "business vehicle")
@@ -76,8 +76,8 @@ def _vehicle(given):
         start = date.fromisoformat(given["placed_in_service"])
     except (TypeError, ValueError):
         raise _no("business vehicle placed_in_service must be a date as YYYY-MM-DD.") from None
-    if start > date(2025, 12, 31):
-        raise _no("business vehicle placed_in_service is after 2025.")
+    if start > date(year, 12, 31):
+        raise _no(f"business vehicle placed_in_service is after {year}.")
     if any(type(given[miles]) is not int or not 0 <= given[miles] <= 999999 for miles in VEHICLE_MILES) \
             or not given["business_miles"]:
         raise _no("business vehicle miles must be whole numbers, with at least one business mile.")

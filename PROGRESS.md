@@ -1,5 +1,10 @@
 # Taxora progress
 
+## 2027-01-02: Schedule C Parts III to V on a mailed 2026 Form 1040
+
+- **Stock, a vehicle, up to nine other expenses and the Forms 1099 answers** print on the 2026 Schedule C, with the checks the 2025 copy already uses. Hand check: 82,000 of sales less 20,000 of goods, 1,725 of listed costs and 275 of other costs is 60,000.
+- **Checked:** both filled pages were looked at.
+
 ## 2027-01-02: a business loss on a mailed 2026 Form 1040
 
 - **`individual_simple_business`** takes a loss of up to $200,000 that is all at risk and not more than the other income. A 2026 file with a business now has to give `qbi_loss_from_2025`; without it the copy is refused, because the loss was silently taken as zero. Hand check: a profit of 19,000 with 9,000 carried gives (19,000 - 1,342.31 - 9,000) x 20% = 1,731.53.

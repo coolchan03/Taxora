@@ -127,6 +127,10 @@ def _schedule_c(q, schedule_c):
     address = q["address"]
     page.update({(1, "w9"): address["city"], (1, "w10"): address["state"], (1, "w11"): address["zip"]})
     page.pop((1, "w8"), None)
+    extra = individual_business.extra_2026(q["business"], schedule_c)
+    if (1, "I.yes") in extra:
+        del page[1, "cb8"]
+    page.update(extra)
     return page
 
 

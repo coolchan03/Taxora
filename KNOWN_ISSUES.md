@@ -67,7 +67,7 @@ Updated 2027-01-01. These can't be finished from the code alone.
 ## 2027-01-01 still not built (not waiting on you)
 These are development work, not blocked:
 - 2026 filing copies cover only the simple Form 1040: also a simple Form 1120-H, not yet the 2026 Forms 1065, 1120-S and 1120. Forms 1065 and 1120-S need the official 2026 Schedules K-1 (`f1065sk1`, `f1120ssk`), which are pinned but not on hand to map; the file pinned as `f1120--2026.pdf` is still the 2025 form.
-- 2026 Form 1040 copies do not cover business losses over $200,000, over the other income or not all at risk, inventory, vehicle or home-office expenses, depreciation, Form 8949 sales, rental or K-1 income,
+- 2026 Form 1040 copies do not cover business losses over $200,000, over the other income or not all at risk, home-office expenses, depreciation, Form 8949 sales, rental or K-1 income,
   credits other than the child, earned income and education credits, a second school for one student, or more than ten dependents. The 2026 refundable American opportunity credit needs Schedule 3-A, and the 2026 Form 8863 instructions are not posted. The limits for 2025 are listed above.
 - State business returns print computed amounts and schedules only; names, IDs, address, check boxes and signature are added by hand.
 - Many state forms and schedules are still not built; see `docs/WHAT_IS_LEFT.md` section 1.

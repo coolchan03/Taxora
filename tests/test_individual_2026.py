@@ -355,3 +355,74 @@ def test_a_simple_2025_separate_return_ticks_its_boxes():
     q["income"]["social_security"] = "12000"
     boxes = f._header_values(q)
     assert boxes[1, "cb41"] == boxes[1, "cb51"] == "X"
+
+
+STOCK = {"method": "cost", "beginning": "5000", "purchases": "20000", "labor": "0", "materials": "1000", "other_costs": "500",
+         "ending": "6500", "facts": {"beginning_inventory_agrees_with_last_years_closing": True,
+                                     "no_change_in_how_inventory_is_counted_or_valued": True}}
+CAR = {"placed_in_service": "2026-02-09", "business_miles": 1000, "commuting_miles": 200, "other_miles": 5000,
+       "available_off_duty": True, "another_vehicle": False, "evidence_is_written": True}
+
+
+def shop():
+    """82,000 of sales less 20,000 of goods, 725 of car costs, 1,000 of supplies and 275 of other costs: 60,000."""
+    q = owner("82000")
+    q["business"].update(expenses={"9": "725", "18": "1000"}, inventory=STOCK, vehicle=CAR, made_1099_payments=True,
+                         will_file_1099s=True, other_expenses=[["Bank charges", "175"], ["Web hosting", "100"]])
+    return q
+
+
+def test_a_2026_business_with_stock_a_car_and_other_expenses():
+    _lines, _credits, _senior, extra = f._compute(shop())
+    from taxora import individual_2026 as year
+    c = extra["income"]["schedule_c"]
+    assert [Decimal(c[n]) for n in ("line4", "line7", "line27b", "line28", "line31")] == [20000, 62000, 275, 2000, 60000]
+    page = year._schedule_c(shop(), c)
+    assert [Decimal(page[2, n]) for n in ("35", "36", "38", "39", "40", "41", "42", "48", "48.2.amount")] \
+        == [5000, 20000, 1000, 500, 26500, 6500, 20000, 275, 100]
+    assert [page[2, n] for n in ("43.month", "43.day", "43.year", "44a", "44b", "44c")] == ["02", "09", "2026", "1000", "200", "5000"]
+    assert {k for p, k in page if p == 2 and page[p, k] == "X"} == {"33a", "34.no", "45.yes", "46.no", "47a.yes", "47b.yes"}
+    assert {"I.yes", "J.yes"} <= {k for _p, k in page} and (1, "cb8") not in page
+    assert Decimal(page[1, "4"]) == 20000 and Decimal(page[1, "27b"]) == 275
+
+
+@pytest.mark.parametrize("change,why", [
+    (lambda b: b.pop("vehicle"), "vehicle"),
+    (lambda b: b["expenses"].pop("9"), "vehicle"),
+    (lambda b: b.update(vehicle={**CAR, "placed_in_service": "2027-01-01"}), "after 2026"),
+    (lambda b: b.pop("will_file_1099s"), "will_file_1099s"),
+    (lambda b: b.update(made_1099_payments=False), "will_file_1099s"),
+    (lambda b: b.update(other_expenses=[["Bank"]]), "other_expenses"),
+    (lambda b: b.update(other_expenses=[["Bank", "1"]] * 10), "other_expenses"),
+    (lambda b: b.update(inventory={**STOCK, "method": "other"}), "method"),
+])
+def test_a_2026_schedule_c_it_cannot_finish_is_refused(change, why):
+    q = shop()
+    change(q["business"])
+    with pytest.raises(DiagnosticError, match=why):
+        f.compute(q)
+
+
+def test_the_fill_in_form_takes_stock_a_car_and_other_expenses():
+    from taxora import individual_entry
+    b = "business."
+    typed = {"tax_year": "2026", "filing_status": "single", "has_business": "1", b + "gross_receipts": "82000",
+             b + "expenses.9": "725", b + "expenses.18": "1000", b + "materially_participated": "1", b + "will_file_1099s": "1",
+             b + "qbi_loss_from_2025": "0", b + "inventory.method": "cost", b + "inventory.facts_true": "1",
+             **{f"{b}inventory.{k}": v for k, v in STOCK.items() if k not in ("method", "facts")},
+             b + "vehicle.placed_in_service": "2026-02-09", b + "vehicle.business_miles": "1000",
+             b + "vehicle.commuting_miles": "200", b + "vehicle.other_miles": "5000", b + "vehicle.available_off_duty": "1",
+             b + "vehicle.evidence_is_written": "1", b + "other_expenses.0.name": "Bank charges",
+             b + "other_expenses.0.amount": "175", b + "other_expenses.1.name": "Web hosting", b + "other_expenses.1.amount": "100"}
+    names = {name for _title, fields in individual_entry.SECTIONS for name, *_ in fields}
+    assert set(typed) <= names
+    built = individual_entry.build(typed)["business"]
+    wanted = shop()["business"]
+    assert {k: built.get(k) for k in wanted if k not in ("description", "code")} \
+        == {k: v for k, v in wanted.items() if k not in ("description", "code")}
+
+
+@needs_2026
+def test_the_2026_schedule_c_prints_its_second_page():
+    text = next(t for t in pages(f.build_pdf(shop(), templates())) if "Cost of Goods Sold" in t and "Web hosting" in t)
+    assert "26500.00" in text and "Bank charges" in text
