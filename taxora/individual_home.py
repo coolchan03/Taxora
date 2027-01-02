@@ -4,7 +4,8 @@
 (https://www.irs.gov/pub/irs-prior/i1040sc--2025.pdf) and Publication 587 (2025). `home_expenses` is actual expenses:
 `form8829_home_office` figures Form 8829 (f8829--2025.pdf), and this module checks the entries against the 2025
 Instructions for Form 8829 (https://www.irs.gov/pub/irs-prior/i8829--2025.pdf). The instructions and the publication
-were read as stored web copies on 2027-01-01, not downloaded here (KNOWN_ISSUES.md).
+were read as stored web copies on 2027-01-01, not downloaded here (KNOWN_ISSUES.md). A 2026 return takes the
+simplified method too: i1040sc--2026.pdf, read as a stored web copy, has the same rate, limit and worksheet.
 
 Actual expenses only with the standard deduction: then all mortgage interest and real estate taxes go on lines 16
 and 17, and lines 10 and 11 stay blank. Itemizing splits them with Schedule A, which is refused. Also refused: an
@@ -57,7 +58,7 @@ def _income(given, entry, before):
     return income
 
 
-def _simplified(given, before):
+def simplified(given, before):
     """Line 30 by the Simplified Method Worksheet; `before` is Schedule C without a home office."""
     if type(given) is not dict or set(given) != SIMPLE:
         raise _no("business home_office needs exactly: " + ", ".join(sorted(SIMPLE)) + ".")
@@ -124,7 +125,7 @@ def figure(q, before):
     if ENTRIES <= set(given):
         raise _no("Give home_office or home_expenses, not both.")
     if "home_office" in given:
-        return {"amount": _simplified(given["home_office"], before), "form": None}
+        return {"amount": simplified(given["home_office"], before), "form": None}
     if "home_expenses" in given:
         form = _actual(q, given["home_expenses"], before)
         return {"amount": form["schedule_c_line30"], "form": form}

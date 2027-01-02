@@ -9,6 +9,7 @@ from taxora.individual_business import STOCK_FACTS, VEHICLE_ANSWERS
 from taxora.individual_care_2026 import FACTS as CARE_FACTS
 from taxora.individual_filing_1a import CAR_FACTS
 from taxora.individual_filing_savings import FREE, HSA_AMOUNTS, HSA_FACTS_2026, ONE_HSA, SAVER_FACTS_2026, SHARE
+from taxora.individual_home import SIMPLE_FACTS
 from taxora.individual_simple import CONFIRM_NOT, DEPENDENT, INCOME, RELATIONS
 
 # kind: "text", "bool" (a check box), or a tuple of choices.
@@ -171,6 +172,13 @@ SECTIONS = (
          ("business.returns", "Returns and allowances", "text")]
         + [(f"business.expenses.{line}", label, "text") for line, label in _BUSINESS_EXPENSES]
         + [("business.expenses.9", "2026 only: car and truck expenses", "text"),
+           ("business.home_office.home_square_feet", "2026 only, home office at $5 a square foot: square feet of the whole home", "text"),
+           ("business.home_office.office_square_feet", "Home office: square feet used for business", "text"),
+           ("business.home_office.months_used", "Home office: months used in the year, 1 to 12", "text"),
+           ("business.home_office.gross_income_from_home", "Home office: gross income from work done in the home", "text"),
+           ("business.home_office.facts_true", "Home office: all of these are true: the space is used only and regularly for business; it is my main "
+            "place of business or where I meet clients; no other home or business uses it; it is not for daycare or rental; no business "
+            "property was sold; the same area was used every month", "bool"),
            ("business.vehicle.placed_in_service", "Vehicle: first used for business on (YYYY-MM-DD)", "text"),
            ("business.vehicle.business_miles", "Vehicle: business miles in the year", "text"),
            ("business.vehicle.commuting_miles", "Vehicle: commuting miles, 0 if none", "text"),
@@ -227,6 +235,10 @@ def _group(business, name):
     elif found and name == "vehicle":
         miles = {key: int(v) if v.isdigit() else v for key, v in found.items() if key.endswith("_miles")}
         business[name] = {**found, **miles, **{key: found.get(key) == "1" for key in VEHICLE_ANSWERS}}
+    elif found and name == "home_office":
+        true = found.pop("facts_true", None) == "1"
+        business[name] = {**{k: int(v) if v.isdigit() and k != "gross_income_from_home" else v for k, v in found.items()},
+                          "facts": dict.fromkeys(SIMPLE_FACTS, true)}
     elif found:
         true = found.pop("facts_true", None) == "1"
         business[name] = {**found, "facts": dict.fromkeys(STOCK_FACTS, true)}
@@ -280,7 +292,7 @@ def build(values):
         expenses = {key.split(".", 1)[1]: business.pop(key) for key in list(business) if key.startswith("expenses.")}
         business.pop("no_1099_payments", None)
         business.pop("materially_participated", None)
-        for name in ("vehicle", "inventory", "other_expenses"):
+        for name in ("vehicle", "inventory", "other_expenses", "home_office"):
             _group(business, name)
         if on("business.will_file_1099s"):
             business["will_file_1099s"] = True

@@ -778,3 +778,49 @@ def test_the_entry_form_takes_2026_hsas():
     got = individual_entry.build(typed)["hsa"]
     assert got["part_year"] == {"self_only_months": 5, "family_months": 0, "december": "none"}
     assert "coverage" not in got and got["same_coverage_all_year"] is False and "hsa" not in individual_entry.build({"hsa.owner": "taxpayer"})
+
+
+def home_worker(receipts="40000", **change):
+    """40,000 less 1,000 of costs and 200 square feet at 5: 38,000."""
+    from taxora.individual_home import SIMPLE_FACTS
+    q = owner(receipts)
+    q["business"]["home_office"] = {"home_square_feet": 1500, "office_square_feet": 200, "months_used": 12,
+                                    "gross_income_from_home": receipts, "facts": dict.fromkeys(SIMPLE_FACTS, True), **change}
+    return q
+
+
+def test_a_2026_home_office_by_the_simplified_method():
+    from taxora import individual_2026 as year
+    _lines, _credits, _senior, extra = f._compute(home_worker())
+    c = extra["income"]["schedule_c"]
+    assert [Decimal(c[n]) for n in ("line28", "line29", "line31")] == [1000, 39000, 38000]
+    page = year._schedule_c(home_worker(), c)
+    assert (Decimal(page[1, "30"]), page[1, "30.home_sqft"], page[1, "30.business_sqft"]) == (1000, "1500", "200")
+
+
+@pytest.mark.parametrize("change, deduction", [
+    (dict(office_square_feet=450), 1500),                                 # 300 square feet at most
+    (dict(office_square_feet=240, months_used=6), 600),                   # the average of the monthly areas
+    (dict(gross_income_from_home="1400"), 400),                           # no more than the income from the home less the costs
+])
+def test_the_2026_home_office_limits(change, deduction):
+    assert Decimal(f._compute(home_worker(**change))[3]["income"]["schedule_c"]["line31"]) == 39000 - deduction
+
+
+@pytest.mark.parametrize("change, why", [
+    (dict(office_square_feet=1501), "larger than the home"),
+    (dict(facts={}), "needs these facts true"),
+])
+def test_a_2026_home_office_it_cannot_figure_is_refused(change, why):
+    with pytest.raises(ValueError, match=why):
+        f.compute(home_worker(**change))
+
+
+def test_the_entry_form_takes_a_2026_home_office():
+    from taxora import individual_entry
+    h = "business.home_office."
+    typed = {"tax_year": "2026", "filing_status": "single", "has_business": "1", h + "home_square_feet": "1500", h + "office_square_feet": "200",
+             h + "months_used": "12", h + "gross_income_from_home": "40000", h + "facts_true": "1"}
+    assert set(typed) <= {name for _title, fields in individual_entry.SECTIONS for name, *_ in fields}
+    assert individual_entry.build(typed)["business"]["home_office"] == home_worker()["business"]["home_office"]
+    assert "home_office" not in individual_entry.build({"has_business": "1"})["business"]

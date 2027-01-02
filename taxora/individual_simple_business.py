@@ -1,6 +1,6 @@
 """One cash-method sole proprietorship for the 2025 Form 1040 filing copy: Schedules C and SE.
 
-Refused: a loss on a 2025 return (the full 2025 screen takes one), inventory, car and home office expenses, more than one business, and a person whose wages
+Refused: a loss on a 2025 return (the full 2025 screen takes one), inventory, car and home office expenses on a 2025 return, more than one business, and a person whose wages
 plus profit pass the social security wage base. Form 8995 comes from the shared 1040 calculation.
 """
 from __future__ import annotations
@@ -9,7 +9,7 @@ import re
 from decimal import Decimal
 
 from . import individual_business as full
-from . import year_rules
+from . import individual_home, year_rules
 from .corporate_filing import mail_problems
 from .diagnostics import refuse
 from .schedule_c import EXPENSE_LINES, EXPENSE_LINES_BY_YEAR, PRINTED_OTHER_EXPENSE_ROWS, schedule_c
@@ -18,7 +18,7 @@ from .text_fit import too_wide
 
 FIELDS = ("who", "description", "code", "name", "ein", "gross_receipts", "returns", "expenses",
           "materially_participated", "made_1099_payments")
-ONLY_2026 = ("loss_all_at_risk", "qbi_loss_from_2025", "inventory", "vehicle", "will_file_1099s", "other_expenses")
+ONLY_2026 = ("loss_all_at_risk", "qbi_loss_from_2025", "inventory", "vehicle", "will_file_1099s", "other_expenses", "home_office")
 LOSS_LIMIT = Decimal("200000")  # well under the amount that calls for Form 461, so a larger loss is refused, not figured
 # Line 9 needs Part IV vehicle facts and line 13 needs Form 4562.
 EXPENSES = tuple(line for line in EXPENSE_LINES if line not in ("9", "13"))
@@ -83,8 +83,13 @@ def figure(q, wages, money, year=2025):
             raise _no("A business loss over $200,000 may be limited by Form 461, which is not printed.")
     elif net <= 0:
         raise _no("A business loss or break-even needs the at-risk and loss rules, which are not figured.")
-    c = schedule_c(gross_receipts=f"{receipts:.2f}", returns=f"{returns:.2f}", other_income="0", cogs=f"{sold:.2f}",
-                   expenses=spent, line27a="0", other_expenses=others, home_office="0", vehicle=vehicle, tax_year=year)
+    taken = dict(gross_receipts=f"{receipts:.2f}", returns=f"{returns:.2f}", other_income="0", cogs=f"{sold:.2f}",
+                 expenses=spent, line27a="0", other_expenses=others, vehicle=vehicle, tax_year=year)
+    c = schedule_c(**taken, home_office="0")
+    if "home_office" in b:
+        # The 2026 Instructions for Schedule C keep $5 a square foot, 300 square feet and the same worksheet.
+        office = individual_home.simplified(b["home_office"], c)
+        c = schedule_c(**taken, home_office=f"{office:.2f}", simplified_method=True)
     profit = Decimal(c["line31"])
     base = WAGE_BASE if year == 2025 else year_rules.rules_for(year)["se"]["wage_base"]
     if wages + profit > base:
@@ -110,10 +115,13 @@ def _others(b, money):
 
 
 def extra_2026(b, c):
-    """{(page, 2026 map key): text} for stock, the vehicle, other expenses and Forms 1099 on Schedule C."""
+    """{(page, 2026 map key): text} for a home office, stock, the vehicle, other expenses and Forms 1099 on Schedule C."""
     out = {}
     if b["made_1099_payments"]:
         out[1, "I.yes"] = out[1, "J.yes" if b["will_file_1099s"] else "J.no"] = "X"
+    if "home_office" in b:
+        out[1, "30"] = f"{Decimal(c['line29']) - Decimal(c['line31']):.2f}"
+        out[1, "30.home_sqft"], out[1, "30.business_sqft"] = (str(b["home_office"][k]) for k in ("home_square_feet", "office_square_feet"))
     goods = full._inventory(b)
     if goods:
         out[1, "4"] = c["line4"]

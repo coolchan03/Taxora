@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-02: a home office on a mailed 2026 Schedule C
+
+- **`individual_simple_business`** takes the simplified home office method for 2026. The 2026 Instructions for Schedule C (Dec 1, 2026),
+  read as a stored web copy, keep $5 a square foot, 300 square feet and the same worksheet. Hand check: 200 square feet is 1,000.
+- **Checked:** Schedule C page 1 and the phone screen were looked at.
+
 ## 2027-01-02: health savings accounts on a mailed 2026 Form 1040
 
 - **`individual_filing_savings.hsas`** now takes 2026 accounts, one for each spouse. Hand check: 60,000 of wages less 4,000 and 16,100
