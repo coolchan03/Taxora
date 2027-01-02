@@ -1,13 +1,13 @@
-"""Child and dependent care on a 2026 Form 1040 filing copy: Form 2441 Parts I and II, and Schedule 3 line 2.
+"""Child and dependent care on a 2026 Form 1040 filing copy: Form 2441, and Schedule 3 line 2.
 
 Sources: f2441--2026.pdf and i2441--2026.pdf, both pinned. The arithmetic is `form2441_dependent_care`; this module checks the
-entry and places it on the page. Part III (benefits from an employer) is refused, and so is a separate return.
+entry and places it on the pages. A separate return is refused, and so are employer benefits that are taxable.
 """
 from datetime import date
 from decimal import Decimal
 
 from . import form2441_dependent_care as care
-from .individual_filing_credits import TIN, _dependent, _earned, _facts, _rows, _ssn, _text
+from .individual_filing_credits import NO_BENEFITS, TIN, _benefits, _dependent, _earned, _facts, _rows, _ssn, _text
 from .individual_schedules import _no, _whole_amount
 from .pdf_fill import Rows
 from .text_fit import width
@@ -27,9 +27,14 @@ def figure(q, wages, business, agi, tax):
     given = q["child_care"]
     if q["filing_status"] == "mfs":
         raise _no("The child care credit is not figured on a separate return.", "Remove child_care.")
-    if type(given) is not dict or set(given) - {"earned_income"} != {"providers", "children", "facts"}:
-        raise _no("child_care needs exactly: children, facts, providers; and earned_income on a joint return.")
-    _facts(given["facts"], FACTS, "child_care")
+    if type(given) is not dict or set(given) - {"earned_income", "benefits"} != {"providers", "children", "facts"}:
+        raise _no("child_care needs exactly: children, facts, providers; earned_income on a joint return; and benefits with a W-2 box 10.")
+    facts = given["facts"]
+    if "benefits" in given and type(facts) is dict:
+        if facts.get(NO_BENEFITS) is not False:
+            raise _no(f"child_care has benefits, so its fact {NO_BENEFITS} must be false.")
+        facts = {**facts, NO_BENEFITS: True}
+    _facts(facts, FACTS, "child_care")
     paid = Decimal(0)
     for n, row in enumerate(_rows(given, "providers", PROVIDER), 1):
         where = f"child_care provider {n}"
@@ -56,12 +61,17 @@ def figure(q, wages, business, agi, tax):
     if sum(spent for *_, spent in children) > paid:
         raise _no("The child care expenses are more than the providers were paid.")
     earned = [max(v, Decimal(0)) for v in _earned(q, given, {"wages": wages}, {"profit": business, "half": 0})]
+    help_ = _benefits(given, "spouse" in q, earned, sum(spent for *_, spent in children), len(children), 2026)
+    out = {"lines": None, "benefits": help_, "children": children, "earned": earned, "agi": agi}
+    if help_ and not help_["line31"]:
+        return out                                          # line 29 or 30 is zero: Part III alone
     lines = care.credit(expenses_by_person=[f"{v:.2f}" for *_, v in children], earned_income=f"{earned[0]:.2f}",
                         spouse_earned_income=f"{earned[-1]:.2f}", married_filing_jointly="spouse" in q, agi=f"{agi:.2f}",
-                        qualifying_persons=len(children), tax_liability_limit=f"{tax:.2f}", reviewed=True, tax_year=2026)
-    if not lines["line11"]:
+                        qualifying_persons=len(children), tax_liability_limit=f"{tax:.2f}", reviewed=True, tax_year=2026,
+                        line31=f"{help_['line31']:.2f}" if help_ else None)
+    if not lines["line11"] and not help_:
         raise _no("No credit is due for the child care.", "Remove the child_care entry.")
-    return {"lines": lines, "children": children, "earned": earned, "agi": agi}
+    return {**out, "lines": lines}
 
 
 def _two_lines(text, name):
@@ -87,6 +97,12 @@ def print_values(q, done):
         out.update({(1, f"1a.{n}"): _two_lines(row["name"], "name"),
                     (1, f"1b.{n}"): _address(row), (1, f"1c.{n}"): row["tin"],
                     (1, f"1d.{n}.no"): "X", (1, f"1e.{n}"): f"{Decimal(str(row['amount'])):.2f}"})
+    if done["benefits"]:
+        part3 = done["benefits"]
+        out.update({(2, str(n)): f"{Decimal(part3[f'line{n}']):.2f}" for n in range(12, (29 if part3["no_credit"] else 31) + 1)})
+        out[2, "22.no"] = "X"                               # nothing from the filers' own business
+    if not done["lines"]:
+        return out
     for n, (person, over_12, spent) in enumerate(done["children"], 1):
         out.update({(1, f"2.{n}.first"): person["first"].strip(), (1, f"2.{n}.last"): person["last"].strip(),
                     (1, f"2.{n}.ssn"): _ssn(person["ssn"]), (1, f"2.{n}.amount"): f"{spent:.2f}"})

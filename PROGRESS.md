@@ -1,5 +1,10 @@
 # Taxora progress
 
+## 2027-01-02: employer child care benefits on a mailed 2026 Form 1040
+
+- **`individual_care_2026`** fills Form 2441 Part III. Hand check: 5,000 of benefits leaves 1,000 of the 6,000 limit, and 35% is 350.
+- **Checked:** both pages of Form 2441, with the line 22 boxes now mapped, and the phone screen were looked at.
+
 ## 2027-01-02: Additional Medicare Tax on a mailed 2026 Form 1040
 
 - **`individual_high_income.figure_2026`** adds Form 8959 and raises the joint income limit to $250,000. Hand check: 260,000 of Medicare

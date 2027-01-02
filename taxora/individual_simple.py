@@ -622,7 +622,7 @@ def _compute(q):
     # Each credit is limited by the tax less the credits before it, so each needs another pass.
     tax, schedule3 = Decimal(result["form1040"]["18"]), {}
     care = individual_care_2026.figure(q, income["wages"], income["business"], _agi(status, income), tax)
-    if care:
+    if care and care["lines"]:
         schedule3["2"] = f"{care['lines']['line11']:.2f}"
         result = form1040_from_data(**given, schedule3=schedule3)
     saver = individual_filing_savings.saver(q, _agi(status, income), tax, sum(

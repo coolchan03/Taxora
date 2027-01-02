@@ -26,6 +26,7 @@ NO_BENEFITS = "no_dependent_care_benefits_from_an_employer"
 BENEFIT_FACTS = ("box_10_leaves_out_amounts_already_in_box_1_wages", "no_2024_benefits_used_in_2025",
                  "no_benefits_from_the_filers_own_business", "employer_did_not_provide_the_care_itself")
 BENEFITS = ("w2_box_10", "forfeited_or_carried_to_2026", "plan_maximum", "expenses_incurred")
+NEXT_YEAR = {"2024": "2025", "2025": "2026", "2026": "2027"}
 STUDENT_FACTS = ("expenses_reduced_by_scholarships_and_refunds", "not_deducted_or_used_for_another_benefit",
                  "student_not_claimed_by_anyone_else", "no_education_credit_denied_before",
                  "filers_and_students_had_tins_by_the_due_date", "form_1098t_received_or_not_required")
@@ -91,16 +92,22 @@ def _earned(q, given, income, trade):
     return parts
 
 
-def _benefits(given, joint, earned, spent, children):
+def named_for(name, year):
+    """A 2025 entry name as the return file of ``year`` has it."""
+    return name if year == 2025 else re.sub(r"202\d", lambda found: NEXT_YEAR[found[0]], name)
+
+
+def _benefits(given, joint, earned, spent, children, year=2025):
     """Form 2441 Part III lines for benefits in box 10 of a W-2, or None without them."""
     if "benefits" not in given:
         return None
     row = given["benefits"]
-    if type(row) is not dict or set(row) != {*BENEFITS, "facts"}:
-        raise _no("child_care benefits needs exactly: " + ", ".join(sorted((*BENEFITS, "facts"))) + ".")
-    _facts(row["facts"], BENEFIT_FACTS, "child_care benefits")
-    amounts = {name: _whole_amount(row[name], f"child_care benefits {name}") for name in BENEFITS}
-    received, returned = amounts["w2_box_10"], amounts["forfeited_or_carried_to_2026"]
+    names = [named_for(name, year) for name in BENEFITS]
+    if type(row) is not dict or set(row) != {*names, "facts"}:
+        raise _no("child_care benefits needs exactly: " + ", ".join(sorted((*names, "facts"))) + ".")
+    _facts(row["facts"], [named_for(fact, year) for fact in BENEFIT_FACTS], "child_care benefits")
+    amounts = {name: _whole_amount(row[name], f"child_care benefits {name}") for name in names}
+    received, returned = amounts[names[0]], amounts[names[1]]
     if not received:
         raise _no("The child_care benefits entry has nothing in W-2 box 10.", "Remove the benefits entry.")
     if returned > received:
@@ -110,13 +117,13 @@ def _benefits(given, joint, earned, spent, children):
         qualified_expenses=f"{amounts['expenses_incurred']:.2f}", earned_income=f"{earned[0]:.2f}",
         spouse_earned_income=f"{earned[-1]:.2f}", plan_maximum=f"{amounts['plan_maximum']:.2f}",
         sole_prop_partnership_amount="0", qualifying_persons=children, married_filing_jointly=joint, line30=f"{spent:.2f}",
-        reviewed=True)
+        reviewed=True, tax_year=year)
     if done["line26"]:
         raise _no(f"${done['line26']:,.2f} of the dependent care benefits is taxable and goes on Form 1040 line 1e, which Taxora "
                   "doesn't fill.", "Check box 10 and the care costs, or prepare the return by hand.")
     if spent + done["line28"] > amounts["expenses_incurred"]:
         raise _no("The costs listed for each child must leave out what the benefits paid.",
-                  "Lower them, or correct the total care costs for 2025.")
+                  "Lower them, or correct the total care costs for the year.")
     return {**done, "line12": received, "line13": 0, "line14": returned, "line16": amounts["expenses_incurred"],
             "line18": earned[0], "line19": earned[-1], "line22": 0}
 

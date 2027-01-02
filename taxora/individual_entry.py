@@ -8,6 +8,7 @@ from taxora.individual_additional_2026 import EMPLOYERS, ENTRIES, OVERTIME_FACTS
 from taxora.individual_business import STOCK_FACTS, VEHICLE_ANSWERS
 from taxora.individual_care_2026 import FACTS as CARE_FACTS
 from taxora.individual_filing_1a import CAR_FACTS
+from taxora.individual_filing_credits import BENEFIT_FACTS, BENEFITS, NO_BENEFITS, named_for
 from taxora.individual_filing_savings import FREE, HSA_AMOUNTS, HSA_FACTS_2026, ONE_HSA, SAVER_FACTS_2026, SHARE
 from taxora.individual_high_income import FACTS as HIGH_INCOME_FACTS
 from taxora.individual_home import SIMPLE_FACTS
@@ -21,7 +22,7 @@ _BUSINESS_EXPENSES = (("8", "Advertising"), ("10", "Commissions and fees"), ("11
                       ("26", "Wages paid"))
 NONE_APPLY = ("None of these apply: claimed as someone's dependent; foreign accounts or trusts; any "
               "other income, adjustment or credit; tips, overtime or car loan deduction that is not entered here; "
-              "marketplace insurance; household employee; tax-exempt interest; dependent care benefits; an HSA that is not entered here; "
+              "marketplace insurance; household employee; tax-exempt interest; dependent care benefits or an HSA that is not entered here; "
               "deceased filer; identity protection PIN; nonresident or dual-status alien; main home outside the U.S.")
 
 _PERSON = [("first", "First name and middle initial", "text"), ("last", "Last name", "text"),
@@ -114,8 +115,15 @@ SECTIONS = (
         + [("child_care.earned_income.taxpayer", "Joint return: your earned income", "text"),
            ("child_care.earned_income.spouse", "Joint return: your spouse's earned income", "text"),
            ("child_care.facts_true", "All of these are true: the care let us work; it was before age 13 or for a disabled dependent; no "
-            "provider was my spouse, the child's parent, my dependent or my child under 19; no care benefits from an employer; no "
-            "2025 costs paid in 2026; no provider was my household employee", "bool")])]
+            "provider was my spouse, the child's parent, my dependent or my child under 19; any care benefits from an employer are entered below; no "
+            "2025 costs paid in 2026; no provider was my household employee", "bool"),
+           ("child_care.benefits.w2_box_10", "Only with employer benefits: dependent care benefits in W-2 box 10", "text"),
+           ("child_care.benefits.forfeited_or_carried_to_2027", "Employer benefits: amount forfeited or carried to 2027, 0 if none", "text"),
+           ("child_care.benefits.plan_maximum", "Employer benefits: the most the plan allows, usually 7,500", "text"),
+           ("child_care.benefits.expenses_incurred", "Employer benefits: all care costs for the year. Above, leave out of each child's costs what the "
+            "benefits paid", "text"),
+           ("child_care.benefits.facts_true", "Employer benefits: all of these are true: box 10 leaves out amounts already in box 1 wages; no 2025 "
+            "benefits were used in 2026; none came from our own business; the employer did not provide the care itself", "bool")])]
     + [(f"{title} (2026 only)",
         [(f"{name}.employers.{n}.{key}", f"Employer {n + 1}: {label}", "text") for n in range(EMPLOYERS)
          for key, label in (("name", "name"), ("ein", "employer ID number (W-2 box b)"), ("amount", f"W-2 box 12 amount with code {code}"))]
@@ -313,6 +321,11 @@ def build(values):
         earned = {who: care.get(f"earned_income.{who}", "0") for who in ("taxpayer", "spouse")}
         q["child_care"] = {**rows, **({"earned_income": earned} if "spouse" in q else {}),
                            "facts": dict.fromkeys(CARE_FACTS, care.get("facts_true") == "1")}
+        names = [named_for(name, 2026) for name in BENEFITS]
+        if any(f"benefits.{name}" in care for name in names):
+            q["child_care"]["facts"][NO_BENEFITS] = False
+            q["child_care"]["benefits"] = {**{name: care.get(f"benefits.{name}", "") for name in names}, "facts": dict.fromkeys(
+                (named_for(fact, 2026) for fact in BENEFIT_FACTS), care.get("benefits.facts_true") == "1")}
     for name, rows_name, limit, facts in (("tips", "employers", EMPLOYERS, TIP_FACTS), ("overtime", "employers", EMPLOYERS, OVERTIME_FACTS),
                                           ("car_loans", "vehicles", 2, CAR_FACTS)):
         found = part(f"{name}.")

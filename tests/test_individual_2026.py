@@ -880,3 +880,65 @@ def test_the_entry_form_takes_2026_high_pay():
     typed = {"tax_year": "2026", "filing_status": "mfj", "high_income.medicare_tax_withheld": "4040", "high_income.facts_true": "1"}
     assert set(typed) <= {name for _title, fields in individual_entry.SECTIONS for name, *_ in fields}
     assert individual_entry.build(typed)["high_income"] == well_paid()["high_income"]
+
+
+HELP_2026 = {"box_10_leaves_out_amounts_already_in_box_1_wages": True, "no_2025_benefits_used_in_2026": True,
+             "no_benefits_from_the_filers_own_business": True, "employer_did_not_provide_the_care_itself": True}
+
+
+def helped(box_10="5000", incurred="11000", forfeited="0", amounts=("2500", "3500"), **change):
+    """11,000 of care, 5,000 of it paid through the employer: 1,000 is left of the 6,000 limit, and 35% of it is 350."""
+    q = minded(amounts=amounts, benefits={"w2_box_10": box_10, "forfeited_or_carried_to_2027": forfeited, "plan_maximum": "7500",
+                                          "expenses_incurred": incurred, "facts": dict(HELP_2026), **change})
+    q["child_care"]["providers"][0]["amount"] = "11000"
+    q["child_care"]["facts"]["no_dependent_care_benefits_from_an_employer"] = False
+    return q
+
+
+def test_2026_care_benefits_fill_part_iii_and_lower_the_credit():
+    from taxora import individual_care_2026 as care
+    done = f._compute(helped())[3]["care"]
+    page = care.print_values(helped(), done)
+    assert [Decimal(page[2, str(n)]) for n in range(12, 32)] == [
+        5000, 0, 0, 5000, 11000, 5000, 60000, 35000, 5000, 7500, 0, 5000, 0, 5000, 0, 6000, 5000, 1000, 6000, 1000]
+    assert [Decimal(page[1, n]) for n in ("3", "9a", "11")] == [1000, 350, 350] and page[2, "22.no"] == "X"
+    assert amounts(helped(), "20") == [350]
+
+
+def test_2026_care_benefits_over_the_credit_limit_leave_only_part_iii():
+    from taxora import individual_care_2026 as care
+    q = helped("7500", "13500")
+    page = care.print_values(q, f._compute(q)[3]["care"])
+    assert [Decimal(page[2, n]) for n in ("25", "26", "29")] == [7500, 0, -1500]
+    assert not {(1, "2.1.first"), (1, "3"), (1, "11"), (2, "30")} & set(page) and page[1, "1c.1"] == "12-3456789"
+    assert amounts(q, "1z", "20") == [95000, 0]
+
+
+@pytest.mark.parametrize("make, why", [
+    (lambda: helped("8000", "14000"), "line 1e"),
+    (lambda: helped(amounts=("4000", "3500")), "leave out"),
+    (lambda: helped("0"), "box 10"),
+    (lambda: helped(facts={**HELP_2026, "no_2025_benefits_used_in_2026": False}), "no_2025_benefits_used_in_2026"),
+    (lambda: minded(benefits={"w2_box_10": "1"}), "no_dependent_care_benefits"),
+])
+def test_2026_care_benefits_it_cannot_figure_are_refused(make, why):
+    with pytest.raises(ValueError, match=why):
+        f.compute(make())
+
+
+def test_2026_care_benefits_reach_the_copy():
+    from io import BytesIO
+    from pypdf import PdfReader
+    text = [p.extract_text() for p in PdfReader(BytesIO(f.build_pdf(helped(), templates(), approval=approve(helped())))).pages]
+    assert sum("Dependent Care Benefits" in t and "11000.00" in t for t in text) == 1
+
+
+def test_the_entry_form_takes_2026_care_benefits():
+    from taxora import individual_entry
+    b = "child_care.benefits."
+    typed = {"tax_year": "2026", "filing_status": "mfj", "child_care.facts_true": "1", b + "w2_box_10": "5000", b + "forfeited_or_carried_to_2027": "0",
+             b + "plan_maximum": "7500", b + "expenses_incurred": "11000", b + "facts_true": "1"}
+    assert set(typed) <= {name for _title, fields in individual_entry.SECTIONS for name, *_ in fields}
+    got = individual_entry.build(typed)["child_care"]
+    assert got["benefits"] == helped()["child_care"]["benefits"] and got["facts"] == helped()["child_care"]["facts"]
+    assert "benefits" not in individual_entry.build({"tax_year": "2026", "child_care.facts_true": "1"})["child_care"]
