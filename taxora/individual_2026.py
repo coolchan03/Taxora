@@ -145,8 +145,16 @@ def _form8889(q, owner, done):
     return {(page, boxes.get(key, key)): text for (page, key), text in savings.hsa_values(q, owner, done).items()}
 
 
+def _form8959(lines):
+    """A line that doesn't apply stays blank, as the form asks."""
+    shown = ["1", "4", "5", "6", "7", "12", "19", "20", "21", "22", "24"]
+    if Decimal(lines["13"]):
+        shown += ["13", "14", "15", "16", "17", "18"]
+    return {(1, line): lines[line] for line in shown}
+
+
 def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, names, template_dir,
-          education=None, care=None, saver=None):
+          education=None, care=None, saver=None, high=None):
     """The unstamped PDF: Form 1040, then Schedules 1, B, D and 8812 as the return needs them."""
     folder = Path(template_dir)
     data = result["form1040"]
@@ -197,6 +205,8 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
     if income["schedule_c"] and (review._nonzero(data, "13a")
                                  or any(Decimal(result["trace"]["qbi"]["line_candidates"].get(k) or "0") for k in ("2", "18"))):
         parts.append(("8995", _form8995(q, result["trace"]["qbi"], names)))
+    if high:
+        parts.append(("8959", {**_form8959(high), **named}))
     writer = PdfWriter()
     seen = set()
     for form, values in parts:

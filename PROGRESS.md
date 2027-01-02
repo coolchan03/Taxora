@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-02: Additional Medicare Tax on a mailed 2026 Form 1040
+
+- **`individual_high_income.figure_2026`** adds Form 8959 and raises the joint income limit to $250,000. Hand check: 260,000 of Medicare
+  wages on a joint return is 10,000 over the limit, which is 90 of tax; 270 was withheld.
+- **Checked:** Form 8959, Schedule 2 and the phone screen were looked at. Form 8960 waits for the 2026 PDF.
+
 ## 2027-01-02: a home office on a mailed 2026 Schedule C
 
 - **`individual_simple_business`** takes the simplified home office method for 2026. The 2026 Instructions for Schedule C (Dec 1, 2026),

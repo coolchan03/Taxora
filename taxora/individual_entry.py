@@ -9,6 +9,7 @@ from taxora.individual_business import STOCK_FACTS, VEHICLE_ANSWERS
 from taxora.individual_care_2026 import FACTS as CARE_FACTS
 from taxora.individual_filing_1a import CAR_FACTS
 from taxora.individual_filing_savings import FREE, HSA_AMOUNTS, HSA_FACTS_2026, ONE_HSA, SAVER_FACTS_2026, SHARE
+from taxora.individual_high_income import FACTS as HIGH_INCOME_FACTS
 from taxora.individual_home import SIMPLE_FACTS
 from taxora.individual_simple import CONFIRM_NOT, DEPENDENT, INCOME, RELATIONS
 
@@ -142,6 +143,10 @@ SECTIONS = (
        ("The other spouse's health savings account (2026 only)",
         [("has_second_hsa", "Each of us had our own HSA, with the same coverage all year", "bool"), *_hsa("second_hsa"),
          ("second_hsa.family_limit_share", "Family coverage: the other spouse's share of the $8,750 limit (half is 4,375)", "text")])]
+    + [("High pay (2026 only)",
+        [("high_income.medicare_tax_withheld", "Only if W-2 box 5 adds up to more than $200,000 ($125,000 on a separate return): Medicare tax withheld, "
+          "box 6 of every W-2", "text"),
+         ("high_income.facts_true", "No railroad retirement pay, unreported tips or uncollected social security tax on wages", "bool")])]
     + [("Retirement savings credit (2026 only)",
         [(f"savers_credit.{who}.{name}", f"{whose} {label}", "text") for who, whose in (("taxpayer", "You:"), ("spouse", "Spouse:"))
          for name, label in (("ira", "IRA and ABLE contributions for 2026, 0 if none"), ("deferrals", "401(k) and similar deferrals, 0 if none"))]
@@ -333,6 +338,10 @@ def build(values):
         if "part_year" not in account:
             account["coverage"] = typed.get("coverage") or (q["hsa"].get("coverage", "self") if entry == "second_hsa" else "self")
         q[entry] = account
+    high = part("high_income.")
+    if high:
+        q["high_income"] = {"medicare_tax_withheld": high.get("medicare_tax_withheld", ""),
+                            "facts": {HIGH_INCOME_FACTS[0]: high.get("facts_true") == "1"}}
     saved = part("savers_credit.")
     if saved:
         q["savers_credit"] = {

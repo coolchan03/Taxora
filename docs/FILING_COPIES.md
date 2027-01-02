@@ -173,7 +173,8 @@ business with a profit or a loss (Schedules C, SE and 2, Form 8995), stock sales
 standard deduction, including age 65 and the senior deduction (Schedule 1-A); up to ten dependents (the fifth and later ones print on a statement page, and the fill-in form takes eight) with the child
 tax credit that reduces tax (Schedule 8812); the child and dependent care credit (Form 2441); the
 retirement savings credit (Form 8880); W-2 tips, W-2 overtime and car loan interest (Schedule 1-A);
-health savings accounts (Form 8889) within the limit; a home office by the simplified method.
+health savings accounts (Form 8889) within the limit; a home office by the simplified method;
+high Medicare wages (Form 8959). Income can be up to $250,000 on a joint return, $125,000 on a separate one and $200,000 on others.
 Use `born_before_1962` in place of `born_before_1961`.
 
 `child_care` holds one to three `providers` (`name`, `street`, `city`, `state`, `zip`, `tin`, `amount`, and `apt` if any), one to
@@ -182,6 +183,8 @@ a joint return, and six `facts` that must be true: `care_was_so_the_filers_could
 `care_was_before_age_13_or_for_a_disabled_dependent`,
 `providers_were_not_the_spouse_a_parent_a_dependent_or_the_filers_child_under_19`, `no_dependent_care_benefits_from_an_employer`,
 `no_2025_expenses_paid_in_2026` and `no_household_employee`.
+
+On a 2026 file, `high_income` holds `medicare_tax_withheld` and one fact, `no_railroad_pay_form_4137_or_form_8919`.
 
 On a 2026 file, `business` can hold `home_office`, in the same shape as in 2025.
 

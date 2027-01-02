@@ -1,5 +1,7 @@
 """Additional Medicare Tax (Form 8959) and net investment income tax (Form 8960) on a 2025 Form 1040 filing copy.
 
+A 2026 copy takes only Form 8959 (f8959--2026.pdf, pinned).
+
 `form8959` and `niit_8960` figure the lines; this module decides when they are needed, checks the entry and fills the forms
 and Schedule 2 lines 11 and 12. Sources: f8959--2025.pdf and f8960--2025.pdf; their 2025 instructions, read as stored web
 copies on 2027-01-01 (who must file; Form 8960 lines 4a, 4b, 5a and 9b).
@@ -38,9 +40,7 @@ def figure(q, income, trade, gains, rent, itemized, agi, k1=None, work=None):
     wrong = [fact for fact in FACTS if type(facts) is not dict or facts.get(fact) is not True]
     if wrong or set(facts) != set(FACTS):
         raise _no("high_income needs these facts true: " + ", ".join(wrong or FACTS) + ".", "Otherwise prepare the forms by hand.")
-    withheld = _whole_amount(given["medicare_tax_withheld"], "high_income medicare_tax_withheld")
-    if withheld < income["medicare_wages"] * Decimal("0.0145") - 1:
-        raise _no("high_income medicare_tax_withheld is less than 1.45% of medicare_wages.", "Check box 6 of every W-2.")
+    withheld = _medicare_withheld(given, income)
     state = _whole_amount(given["state_tax_on_investment_income"], "high_income state_tax_on_investment_income")
     if state > (itemized["7"] if itemized else 0):
         raise _no("high_income state_tax_on_investment_income can't be more than the taxes deducted on Schedule A (itemized).")
@@ -52,6 +52,40 @@ def figure(q, income, trade, gains, rent, itemized, agi, k1=None, work=None):
                "5a": gains["line7"] if gains else Decimal(0), "9b": state, "agi": agi}
     net = form8960(q["filing_status"], **{line: f"{value:.2f}" for line, value in entries.items()}) if investment else None
     return {"8959": extra["lines"] if extra["required"] else None, "8960": net["lines"] if net else None}
+
+
+def needs_8959(q, medicare_wages):
+    return medicare_wages > min(ONE_EMPLOYER, Decimal(MEDICARE[q["filing_status"]]) / 100)
+
+
+def figure_2026(q, income, agi):
+    """Form 8959 (2026) lines, or None when it isn't needed. The 2026 Form 8960 is not on hand, so its income is refused."""
+    status = q["filing_status"]
+    if agi > THRESHOLD[status]:
+        raise _no(f"Income over ${THRESHOLD[status]:,.0f} can call for the 2026 Form 8960, which is not printed.")
+    needed = needs_8959(q, income["medicare_wages"])
+    if needed != ("high_income" in q):
+        raise _no("These Medicare wages can call for Form 8959." if needed else "high_income is only for high Medicare wages.",
+                  "Add the high_income entry." if needed else "Remove the high_income entry.")
+    if not needed:
+        return None
+    given = q["high_income"]
+    if type(given) is not dict or set(given) != {"medicare_tax_withheld", "facts"}:
+        raise _no("high_income needs exactly: facts, medicare_tax_withheld.")
+    if given["facts"] != {FACTS[0]: True}:
+        raise _no(f"high_income needs this fact true: {FACTS[0]}.", "Otherwise prepare Form 8959 by hand.")
+    withheld = _medicare_withheld(given, income)
+    earnings = Decimal(income["schedule_se"]["lines"]["6"]) if income["schedule_se"] else Decimal(0)
+    done = form8959(status, tax_year=2026, medicare_wages=f"{income['medicare_wages']:.2f}", se_income=f"{earnings:.2f}",
+                    medicare_withheld=f"{withheld:.2f}")
+    return done["lines"] if done["required"] else None
+
+
+def _medicare_withheld(given, income):
+    withheld = _whole_amount(given["medicare_tax_withheld"], "high_income medicare_tax_withheld")
+    if withheld < income["medicare_wages"] * Decimal("0.0145") - 1:
+        raise _no("high_income medicare_tax_withheld is less than 1.45% of medicare_wages.", "Check box 6 of every W-2.")
+    return withheld
 
 
 def _line(done, form, line):

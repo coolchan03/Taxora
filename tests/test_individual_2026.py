@@ -824,3 +824,59 @@ def test_the_entry_form_takes_a_2026_home_office():
     assert set(typed) <= {name for _title, fields in individual_entry.SECTIONS for name, *_ in fields}
     assert individual_entry.build(typed)["business"]["home_office"] == home_worker()["business"]["home_office"]
     assert "home_office" not in individual_entry.build({"has_business": "1"})["business"]
+
+
+def well_paid(wages="240000", medicare="260000", withheld="4040"):
+    """A couple with 260,000 in box 5, one W-2 of it 230,000: 3,770 of Medicare tax and 270 of additional tax were withheld."""
+    q = to_2026(joint())
+    q["income"] = {"wages": wages, "medicare_wages": medicare}
+    q["payments"] = {"w2_withholding": "30000"}
+    q["high_income"] = {"medicare_tax_withheld": withheld, "facts": {"no_railroad_pay_form_4137_or_form_8919": True}}
+    return q
+
+
+def test_2026_medicare_wages_over_the_limit_owe_the_additional_tax():
+    """207,800 of taxable income: 2,480 + 9,120 + 22% x 107,000 = 35,140. .9% x 10,000 = 90."""
+    assert amounts(well_paid(), "15", "16", "23", "24", "25c", "25d") == [207800, 35140, 90, 35230, 270, 30270]
+
+
+def test_the_2026_form_8959_page():
+    from taxora import individual_2026 as year
+    extra = f._compute(well_paid())[3]
+    page = year._form8959(extra["high"])
+    assert [Decimal(page[1, n]) for n in ("1", "4", "5", "6", "7", "12", "19", "20", "21", "22", "24")] \
+        == [260000, 260000, 250000, 10000, 90, 90, 4040, 260000, 3770, 270, 270]
+    assert not {(1, "2"), (1, "8"), (1, "13"), (1, "23")} & set(page)
+
+
+def test_a_2026_couple_under_the_limit_needs_no_form_8959():
+    q = well_paid("220000", "220000", "3190")
+    assert amounts(q, "23", "25c") == [0, 0] and f._compute(q)[3]["high"] is None
+
+
+def test_the_2026_form_8959_is_in_the_copy():
+    from io import BytesIO
+    from pypdf import PdfReader
+    text = [p.extract_text() for p in PdfReader(BytesIO(f.build_pdf(well_paid(), templates(), approval=approve(well_paid())))).pages]
+    assert sum("Additional Medicare Tax" in t and "4040.00" in t for t in text) == 1
+
+
+@pytest.mark.parametrize("change, why", [
+    (lambda q: q.pop("high_income"), "high_income"),
+    (lambda q: q["high_income"].update(medicare_tax_withheld="3000"), "1.45%"),
+    (lambda q: q["high_income"]["facts"].update(no_railroad_pay_form_4137_or_form_8919=False), "railroad"),
+    (lambda q: q["income"].update(wages="250001"), "Form 8960"),
+    (lambda q: q["income"].update(wages="90000", medicare_wages="90000"), "Remove"),
+])
+def test_2026_high_pay_it_cannot_figure_is_refused(change, why):
+    q = well_paid()
+    change(q)
+    with pytest.raises(ValueError, match=why):
+        f.compute(q)
+
+
+def test_the_entry_form_takes_2026_high_pay():
+    from taxora import individual_entry
+    typed = {"tax_year": "2026", "filing_status": "mfj", "high_income.medicare_tax_withheld": "4040", "high_income.facts_true": "1"}
+    assert set(typed) <= {name for _title, fields in individual_entry.SECTIONS for name, *_ in fields}
+    assert individual_entry.build(typed)["high_income"] == well_paid()["high_income"]
