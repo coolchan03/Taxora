@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-02: tips not reported to an employer, on mailed Forms 1040
+
+- 2025 and 2026 copies take them (`unreported_tips`): Form 4137 for each person, Form 1040 line 1c and Schedule 2 (line 5 for 2025, 16a for 2026).
+  Hand check: 3,000 unreported, 100 of it from months under $20, owes 7.65% of 2,900, which is 221.85.
+- **Checked:** Form 1040 page 1, Schedule 2 and Form 4137 were looked at for both years, and both entry forms on a phone-size screen.
+
 ## 2027-01-02: farms on mailed Forms 1040, and a missed Medicare tax
 
 - 2025 and 2026 copies take one cash-method farm with a profit (`farm`): Schedule F, Schedule SE line 1a, Schedule 1 line 6 and Form 8995. Hand

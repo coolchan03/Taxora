@@ -3,7 +3,7 @@
 build() turns what was typed into the return file taxora.individual_simple takes; that module does all the
 checking, so nothing is validated twice here.
 """
-from taxora import individual_farm as farm
+from taxora import individual_farm as farm, individual_unreported_tips as untold
 from taxora.form8863 import AOC_QUESTIONS
 from taxora.individual_additional_2026 import EMPLOYERS, ENTRIES, OVERTIME_FACTS, TIP_FACTS
 from taxora.individual_business import HEALTH_FACTS, SEP_FACTS, STOCK_FACTS, VEHICLE_ANSWERS
@@ -409,6 +409,15 @@ SECTIONS = (
         [("foreign_tax.tax_paid", "Foreign tax paid (1099-DIV box 7 and 1099-INT box 6), up to $300, or $600 on a joint return", "text"),
          ("foreign_tax.facts_true", "All of these are true: every amount is on a Form 1099-DIV or 1099-INT; there is no other foreign income; the "
           "shares were held at least 16 days; the tax was owed to a country the credit allows; it is not deducted on Schedule A", "bool")]),
+       ("Tips not reported to an employer (Form 4137, 2026 only)",
+        [(f"unreported_tips.employers.{n}.{key}", f"Employer {n + 1}: {label}", kind) for n in range(untold.ROWS) for key, label, kind in (
+            ("who", "whose job", ("taxpayer", "spouse")), ("employer", "name", "text"), ("ein", "employer ID number (W-2 box b)", "text"),
+            ("received", "all tips received there, counting the unreported ones", "text"), ("reported", "tips reported to that employer, 0 if none", "text"))]
+        + [(f"unreported_tips.{who}.{key}", f"{title}: {label}", "text") for who, title in (("taxpayer", "You"), ("spouse", "Spouse")) for key, label in (
+            ("under_20_in_a_month", "unreported tips from months with under $20 of tips from that employer, 0 if none"),
+            ("social_security_wages", "boxes 3 and 7 of every W-2, 0 if none"))]
+        + [("unreported_tips.facts_true", "All of these are true: " + "; ".join(text[0].lower() + text[1:] for text in untold.FACT_LABELS)
+            + ". The IRS can add a penalty for not reporting tips, which isn't figured here", "bool")]),
        ("Other payments (2026 only)",
         [("extension_payment", "Paid with a request for more time to file (Form 4868)", "text")]
         + [(f"excess_social_security.employers.{n}.{key}", f"Too much social security tax withheld, employer {n + 1}: {label}", kind)
@@ -558,6 +567,12 @@ def build(values):
     for name in ("energy_credit_from_2025", "extension_payment"):
         if name in given:
             q[name] = given[name]
+    tips = part("unreported_tips.")
+    rows = [{key: tips.get(f"employers.{n}.{key}", "") for key in untold.ROW} for n in range(untold.ROWS)]
+    rows = [{**row, "who": row["who"] or "taxpayer"} for row in rows if any(row[key] for key in untold.ROW[1:])]
+    if rows:
+        q["unreported_tips"] = {"employers": rows, **{who: {key: tips.get(f"{who}.{key}", "") for key in untold.PERSON} for who in ("taxpayer", "spouse") if who in q},
+                                "facts": dict.fromkeys(untold.FACTS, tips.get("facts_true") == "1")}
     withheld = part("excess_social_security.")
     if any(key.endswith((".employer", ".withheld")) for key in withheld):
         rows = [{key: withheld.get(f"employers.{n}.{key}", "") for key in ("who", "employer", "withheld")} for n in range(EMPLOYERS)]

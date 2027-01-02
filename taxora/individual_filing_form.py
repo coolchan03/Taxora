@@ -8,7 +8,7 @@ that every question shown is answered; `individual_filing` checks the answers. A
 from calendar import month_name
 
 from .diagnostics import refuse
-from . import individual_farm, individual_home, individual_simple
+from . import individual_farm, individual_home, individual_simple, individual_unreported_tips
 from .individual_business import SAME_ADDRESS
 from .individual_equipment import YEARS
 from .individual_filing_1a import ENTRIES, SEVERAL_JOBS_NOTE
@@ -449,6 +449,19 @@ def screens():
             _money("payments.form1099_withholding", "Federal tax withheld on 1099s"),
             _money("payments.estimated_payments", "2025 estimated tax payments"),
             _money("extension_payment", "Paid with a request for more time to file", "With Form 4868. It goes on Schedule 3 line 10.")]),
+        _screen("Tips not reported to an employer (Form 4137)", [
+            *(_money(f"unreported_tips.{who}.{name}", f"{title}: {label}", help, optional=False, when=when)
+              for who, title, when in (("taxpayer", "Taxpayer", ()), ("spouse", "Spouse", JOINT))
+              for name, label, help in (("under_20_in_a_month", "unreported tips from months with under $20 of tips", "For one employer in one month. Enter 0 for none."),
+                                        ("social_security_wages", "W-2 social security wages and tips (boxes 3 and 7)", "Add up every W-2. Enter 0 for none."))),
+            *(_fact(f"unreported_tips.facts.{name}", label) for name, label in zip(individual_unreported_tips.FACTS, individual_unreported_tips.FACT_LABELS))],
+            gate=_ask("gate.unreported_tips", "Were there tips an employer wasn't told about, or allocated tips in box 8 of a W-2?",
+                      "They are income, and owe social security and Medicare tax. The IRS can add a penalty, which isn't figured here."),
+            tables=[_table("unreported_tips.employers", "Employer", "Add an employer", 10, [
+                _f("who", "Whose job", "choice", choices=(("taxpayer", "Taxpayer"), ("spouse", "Spouse"))), _f("employer", "Employer's name"),
+                _f("ein", "Employer's ID number", help="Box b of the W-2."),
+                _money("received", "All tips received there in 2025", "Count the unreported ones too.", optional=False),
+                _money("reported", "Tips reported to that employer", "Enter 0 for none.", optional=False)])]),
         _screen("Too much social security tax withheld", [
             _fact("excess_social_security.facts.no_railroad_retirement_tax_withheld", "No railroad retirement tax was withheld")],
             gate=_ask("gate.excess_social_security", "Did one person have two or more employers that withheld over $10,918.20 of social security tax in all?",
@@ -1031,7 +1044,7 @@ GATES = {"gate.payroll_withheld": ("payroll_taxes_withheld",), "gate.released": 
          "gate.deposit": ("direct_deposit",),
          "gate.depreciation": ("depreciation",),
          "gate.adjustments": ("adjustments",), "gate.ira": ("ira_deduction",), "gate.ira_basis": ("ira_basis",), "gate.rollovers": ("rollovers",), "gate.ira_gifts": ("charitable_ira_gifts",), "gate.officer": ("public_safety_premiums",),
-         "gate.rentals": ("rentals",), "gate.k1": ("k1_income",), "gate.farm": ("farm",), "gate.child_care": ("child_care",), "gate.education": ("education",),
+         "gate.rentals": ("rentals",), "gate.k1": ("k1_income",), "gate.farm": ("farm",), "gate.unreported_tips": ("unreported_tips",), "gate.child_care": ("child_care",), "gate.education": ("education",),
          "gate.tips": ("tips",), "gate.tips_by_employer": ("tips_by_employer",), "gate.overtime": ("overtime",), "gate.car_loans": ("car_loans",),
          "gate.savers": ("savers_credit",), "gate.hsa": ("hsa",), "gate.second_hsa": ("second_hsa",), "gate.home_energy": ("home_energy",), "gate.foreign_tax": ("foreign_tax",), "gate.high": ("high_income",), "gate.business_deduction": ("business_deduction",),
          "gate.other_income": ("other_income",), "gate.excess_social_security": ("excess_social_security",)}

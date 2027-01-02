@@ -22,7 +22,7 @@ from . import individual_other_income as misc
 from . import individual_head
 from . import individual_home
 from . import individual_farm
-from . import individual_k1_2026 as passthrough
+from . import individual_k1_2026 as passthrough, individual_unreported_tips
 from . import individual_rental_2026 as rental
 from . import individual_simple_business as individual_business
 from . import print_2026
@@ -47,7 +47,7 @@ RENAMED = {"1040sb": {"w1": "w_name", "w2": "w_ssn", "cb1": "7a.yes", "cb2": "7a
            "1040sd": {"w1": "w_name", "w2": "w_ssn"}, "1040sse": {"w1": "w_ssn", "w2": "w_name"},
            "8863": {(1, "w1"): "w_name"}}
 ROWS = 4                                                   # dependents that fit on Form 1040
-DETAIL = ("1a", "2a", "4a", "5a", "6a", "25a", "25b", "25c", "35a", "36")
+DETAIL = ("1a", "1c", "2a", "4a", "5a", "6a", "25a", "25b", "25c", "35a", "36")
 
 
 def header(q, dependents, lines=None, untaxed=None):
@@ -218,6 +218,8 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
         for who, se in income["trades"]["sheets"] if income["trades"] else [((income["grown"] or (share or {}).get("work"))["owner"], income["schedule_se"])]:
             page = review._page_values("1040sse", review.schedule_se_lines(se))
             parts.append(("1040sse", {**page, (1, "w1"): q[who]["ssn"], (1, "w2"): f"{q[who]['first']} {q[who]['last']}"}))
+    if income["told"]:
+        parts += [("4137", page) for page in individual_unreported_tips.print_values(q, income["told"], 2026)]
     if care:
         parts.append(("2441", {**individual_care_2026.print_values(q, care), **named}))
     for who, page in zip(early["people"] if early else (), individual_early.values_2026(early)):

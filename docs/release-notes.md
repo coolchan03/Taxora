@@ -77,6 +77,7 @@ More of the app works without writing files by hand, and more returns can be mai
 - **Newly final on irs.gov:** Form 8995 and the 2026 instructions for Forms 6251, 8889, 3800, 8993 and Schedule 8812. They were read as stored copies. This container's network refuses irs.gov, so none is downloaded or hash-pinned.
 - **Form 8889 for 2026** takes part-year, mixed and age 55 coverage and the spouses' split, with its own entry screen and check boxes. **Form 6251 line 4** adds the married-filing-separately amount above $640,200.
 - **2025 and 2024 fix:** Form 8889 line 1 now says family whenever December 1 was family coverage, even if self-only coverage lasted longer.
+- **Tips not reported to an employer (Form 4137)** on 2025 and 2026 Form 1040 copies to mail.
 - **Farm income (Schedule F)** on 2025 and 2026 Form 1040 copies to mail, for one cash-method farm with a profit.
 - **Fixed: Additional Medicare Tax on Form 1040 copies with a business.** It was missed when Medicare pay and self-employment earnings passed the limit only together. Versions 1.0.17 to 1.0.22 have this error for 2025, and 1.0.20 to 1.0.22 for 2026.
 - **Tax on a child's investment income (Form 8615)** on 2025 Form 1040 copies to mail, figured from a parent's taxable income.
