@@ -411,7 +411,15 @@ def screens():
                    "Part of the ordinary dividends, usually from real estate funds. Count only shares held more than 45 days."),
             _money("payments.w2_withholding", "Federal tax withheld on W-2s"),
             _money("payments.form1099_withholding", "Federal tax withheld on 1099s"),
-            _money("payments.estimated_payments", "2025 estimated tax payments")]),
+            _money("payments.estimated_payments", "2025 estimated tax payments"),
+            _money("extension_payment", "Paid with a request for more time to file", "With Form 4868. It goes on Schedule 3 line 10.")]),
+        _screen("Too much social security tax withheld", [
+            _fact("excess_social_security.facts.no_railroad_retirement_tax_withheld", "No railroad retirement tax was withheld")],
+            gate=_ask("gate.excess_social_security", "Did one person have two or more employers that withheld over $10,918.20 of social security tax in all?",
+                      "Add box 4 of that person's Forms W-2. Count each spouse alone."),
+            tables=[_table("excess_social_security.employers", "Employer", "Add an employer", 10, [
+                _f("who", "Whose job", "choice", choices=(("taxpayer", "Taxpayer"), ("spouse", "Spouse"))), _f("employer", "Employer's name"),
+                _money("withheld", "Social security tax withheld", "Box 4 of the W-2.", optional=False)])]),
         _screen("Foreign tax credit", [
             _money("foreign_tax.tax_paid", "Foreign tax paid", "Box 7 of Form 1099-DIV and box 6 of Form 1099-INT, in U.S. dollars.", optional=False),
             _fact("foreign_tax.facts.all_on_forms_1099_int_and_1099_div", "All the foreign income and tax is on Forms 1099-DIV and 1099-INT"),
@@ -981,7 +989,7 @@ GATES = {"gate.payroll_withheld": ("payroll_taxes_withheld",), "gate.released": 
          "gate.rentals": ("rentals",), "gate.k1": ("k1_income",), "gate.child_care": ("child_care",), "gate.education": ("education",),
          "gate.tips": ("tips",), "gate.tips_by_employer": ("tips_by_employer",), "gate.overtime": ("overtime",), "gate.car_loans": ("car_loans",),
          "gate.savers": ("savers_credit",), "gate.hsa": ("hsa",), "gate.second_hsa": ("second_hsa",), "gate.home_energy": ("home_energy",), "gate.foreign_tax": ("foreign_tax",), "gate.high": ("high_income",), "gate.business_deduction": ("business_deduction",),
-         "gate.other_income": ("other_income",)}
+         "gate.other_income": ("other_income",), "gate.excess_social_security": ("excess_social_security",)}
 
 
 def _no(message, fix="Answer it, then make the draft again."):

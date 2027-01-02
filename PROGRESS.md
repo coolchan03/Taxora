@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-02: extra social security and extension payments on mailed Forms 1040
+
+- 2025 and 2026 copies take social security tax withheld over the yearly most by two or more employers (Schedule 3 line 11), each spouse alone,
+  and money paid with Form 4868 (line 10). Hand check: 6,200 and 5,580 is 11,780, which is 861.80 over for 2025 and 341 for 2026.
+- **Checked:** Schedule 3 and Form 1040 page 2 were looked at for both years.
+
 ## 2027-01-02: a second business on a mailed 2026 Form 1040
 
 - A 2026 copy takes `second_business`. Hand check: 39,000 and 11,000 for one owner owes what a single 50,000 does; for two spouses the

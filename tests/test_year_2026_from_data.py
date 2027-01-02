@@ -216,7 +216,7 @@ class Refusals2026(unittest.TestCase):
                 one(schedule2={key: "100"})
         with self.assertRaisesRegex(FromDataError, "Schedule 3 line 1 for 2026 is not built"):
             one(schedule3={"1": "300.01"})                   # over $300 needs Form 1116
-        for key in ("5b", "6e", "11", "12", "13c"):
+        for key in ("5b", "6e", "12", "13c"):
             with self.assertRaisesRegex(FromDataError, f"Schedule 3 line {key} for 2026 is not built"):
                 one(schedule3={key: "100"})
 

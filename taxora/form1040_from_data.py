@@ -129,7 +129,7 @@ S2_PROVISIONAL_INPUT_2026 = ("1y", "7", "8", "13a", "13b", "13g", "13h", "13i", 
                              "13m", "13n", "13o", "13z")
 S3_PROVISIONAL_INPUT_2026 = ("6z", "13b", "13z")
 S2_INPUT_2026 = ("1a", "4", "5", "6", "11", "13c", "13d", "16a", "16b", "17b", "17c", "18") + S2_PROVISIONAL_INPUT_2026
-S3_INPUT_2026 = ("2", "3", "4", "5a", "6a", "6b", "6c", "6g", "6h", "9", "10") + S3_PROVISIONAL_INPUT_2026
+S3_INPUT_2026 = ("2", "3", "4", "5a", "6a", "6b", "6c", "6g", "6h", "9", "10", "11") + S3_PROVISIONAL_INPUT_2026
 S2_WHY_2026 = {
     "1b": "Form 8936 and Schedule A (Form 8936) for 2026 are not built.",
     "1c": "Form 8936 and Schedule A (Form 8936) for 2026 are not built.",
@@ -172,7 +172,6 @@ S3_WHY_2026 = {
     "6l": "Form 8978 for 2026 is not built.",
     "6m": "Form 8936 for 2026 is not built.",
     "6z": "line 6z needs the final 2026 Form 1040 instructions.",
-    "11": "the 2026 excess social security and tier 1 RRTA tax calculation is not built.",
     "12": "Form 4136 for 2026 is not built.",
     "13a": "Form 2439 is not built in this package.",
     "13b": "line 13b needs the final 2026 Form 1040 instructions.",

@@ -58,6 +58,8 @@ a return file. The Windows app has the same questions: open Filing copies and ch
 | `foreign_accounts` | With `confirm.foreign_accounts` true: `fbar_required` (whether FinCEN Form 114 must be filed), `countries` separated by commas when it must, and three `facts` that must be true. Fills Schedule B Part III, even without interest or dividends |
 | `marketplace` | With `confirm.marketplace_insurance` true: `region` (`48`, `AK` or `HI`), `same_every_month`, then `annual` (`premiums`, `benchmark` and `advance` from Form 1095-A line 33, columns A, B and C) or `months` (rows with `month` 1 to 12 and the same three amounts), and seven `facts` that must be true. Prints Form 8962; a credit goes on Schedule 3 line 9 and a repayment on Schedule 2 line 1a |
 | `home_energy` | Costs (`solar_electric`, `solar_water`, `small_wind`, `geothermal`, `battery`, `insulation`, `audit`) and `carryforward_2024`, each `"0"` for none; `products` rows of `kind`, `qmid` (the maker's four characters) and `cost`; ten `facts` that must be true. Prints Form 5695, with the credits on Schedule 3 lines 5a and 5b |
+| `excess_social_security` | `employers`, rows of `who` (`taxpayer` or `spouse`), `employer` and `withheld` (W-2 box 4), for each person whose two or more employers together withheld more than $10,918.20 ($11,439 for 2026); and one fact, `no_railroad_retirement_tax_withheld`. Goes on Schedule 3 line 11 |
+| `extension_payment` | The amount paid with Form 4868. Goes on Schedule 3 line 10 |
 | `foreign_tax` | `tax_paid` from Forms 1099-DIV box 7 and 1099-INT box 6, up to $300 ($600 joint), and five `facts` that must be true. Goes on Schedule 3 line 1, without Form 1116 |
 | `ira_basis` | For `taxpayer`, and `spouse` on a joint return: `nondeductible`, `paid_in_2026`, `earlier_basis`, `year_end_value`, `distributions`, `converted`, `roth_distributions` and `roth_contributions`, each `"0"` for none; and six `facts` that must be true. `retirement.ira` covers all the withdrawals and conversions, and its taxable amount must agree. Prints a Form 8606 for each filer who needs one |
 | `household` | With `confirm.household_employment` true: `employer`, `ein`, `paid_one_employee_2800` (then `wages`), `income_tax_withheld`, `paid_1000_in_a_quarter` (then `unemployment`: `state`, `contributions`, `federal_unemployment_wages` and three `facts`) and three `facts` that must be true. Prints Schedule H; the tax goes on Schedule 2 line 9 |
@@ -214,6 +216,8 @@ the child lived, signed that form; attach it to the return.
 On a 2026 file, `second_business` has the fields of `business`, without `qbi_loss_from_2025`, a home office, a SEP or health insurance, which go
 with the first. Two businesses of one owner share a Schedule SE; spouses with one each file two. A business also takes
 `social_security_wages`, its owner's own W-2 boxes 3 and 7. It is needed on a joint return with wages, and when wages and profit pass $184,500.
+
+On a 2026 file, `excess_social_security` and `extension_payment` have the same shape as in 2025.
 
 On a 2026 file, `energy_credit_from_2025` is the amount on line 16 of the 2025 Form 5695. With the child tax credit on the return, it is
 refused when the tax has no room for both, because the 2026 worksheet that settles the order is not posted.

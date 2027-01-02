@@ -27,7 +27,7 @@ from pypdf import PdfReader, PdfWriter
 
 from . import individual_adjustments as personal, individual_business as business, individual_eic as eic, individual_filing_credits as extras
 from . import individual_filing_1a as additional, individual_filing_savings as savings
-from . import individual_early as early, individual_gifts as gifts, individual_head as head, individual_high_income as high, individual_home_energy as energy, individual_household as household, individual_ira_basis as basis, individual_k1 as passthrough, individual_marketplace as marketplace, individual_other_income as misc, individual_qbi as limited, individual_rental as rental, individual_rollovers as rollovers
+from . import individual_early as early, individual_extra_payments as extra_payments, individual_gifts as gifts, individual_head as head, individual_high_income as high, individual_home_energy as energy, individual_household as household, individual_ira_basis as basis, individual_k1 as passthrough, individual_marketplace as marketplace, individual_other_income as misc, individual_qbi as limited, individual_rental as rental, individual_rollovers as rollovers
 from . import individual_sales as sales, individual_schedules as schedules, individual_status as statuses
 from .business_attachments import _keys as box_keys
 from .corporate_filing import _stamped_page, mail_problems
@@ -64,7 +64,7 @@ PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "foreign_accounts", "foreign_tax", "marketplace", "age_blind",
             "retirement", "early_withdrawals", "itemized", "donated_goods", "earned_income_credit", "direct_deposit", "business", "second_business", "business_deduction", "capital_gains", "depreciation",
-            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "second_hsa", "high_income", "home_energy", "home_person", "household", "k1_income", "payroll_taxes_withheld", "released_children", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
+            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "second_hsa", "high_income", "home_energy", "home_person", "household", "k1_income", "payroll_taxes_withheld", "released_children", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "excess_social_security", "extension_payment", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
             *additional.ENTRIES}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
@@ -263,7 +263,7 @@ def _figured(q):
                                 schedule_a_line7=f"{itemized['7']:.2f}" if itemized else None,
                                 amt=amt or None,
                                 lines={line: f"{Decimal(v):.2f}" for line, v in entered.items()})
-    paid = {"9": f"{refundable:.2f}"} if refundable else {}
+    paid = {line: f"{v:.2f}" for line, v in ({"9": refundable} | extra_payments.figure(q, income["medicare_wages"], 2025)).items() if v}
     result = form1040_from_data(**given, schedule3=dict(paid) or None)
     # Each credit is limited by the tax less the credits before it, so each needs another pass.
     tax, schedule3 = Decimal(result["form1040"]["18"]), dict(paid)
@@ -382,14 +382,15 @@ def _figured(q):
     if home:
         attached["5695"] = energy.print_values(q, home, better, green)
     printed_credits = {line: schedule3[line] for line in ("1", "5a", "5b") if line in schedule3}
-    if care and care["credit"] or studies or saved or refundable or printed_credits:
+    if care and care["credit"] or studies or saved or paid or printed_credits:
         name, ssn = schedules.header(q)
         attached["1040s3"] = {(1, "w1"): name, (1, "w2"): ssn}
     if care and care["credit"] or studies or saved or printed_credits:
         attached["1040s3"][1, "8"] = money(lines["20"])
         attached["1040s3"].update({(1, line): amount for line, amount in printed_credits.items()})
-    if refundable:
-        attached["1040s3"].update({(1, line): money(refundable) for line in ("9", "15")})
+    if paid:
+        attached["1040s3"].update({(1, line): v for line, v in paid.items()})
+        attached["1040s3"][1, "15"] = money(sum(map(Decimal, paid.values())))
     if care:
         if care["credit"]:
             attached["1040s3"][1, "2"] = schedule3["2"]

@@ -19,7 +19,7 @@ SURVIVOR_FACTS_2026 = ("spouse_died_in_2024_or_2025", "not_remarried_by_december
 # The entries a separate return can use. The rest are refused.
 SEPARATE_TAKES = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "foreign_accounts", "age_blind", "retirement", "early_withdrawals", "rollovers", "charitable_ira_gifts", "public_safety_premiums",
                   "itemized", "donated_goods", "direct_deposit", "capital_gains", "business", "second_business", "business_deduction", "adjustments", "other_income", "tax_exempt",
-                  "identity_pins", "payroll_taxes_withheld", "high_income", "car_loans", "separate"}
+                  "identity_pins", "payroll_taxes_withheld", "high_income", "car_loans", "separate", "excess_social_security", "extension_payment"}
 
 
 def _facts(given, facts, what):

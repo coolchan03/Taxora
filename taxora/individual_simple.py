@@ -28,6 +28,7 @@ from . import individual_care_2026
 from . import individual_additional_2026
 from . import individual_early
 from . import individual_education
+from . import individual_extra_payments
 from . import individual_filing_savings
 from . import individual_head
 from . import individual_home_energy
@@ -94,7 +95,7 @@ INCOME_2026 = ("section_199a_dividends", "reit_ptp_loss_from_2025", "k1_short_te
 SALES = (("1a", "short_term", (1, "w3"), (1, "w4"), (1, "w6")),
          ("8a", "long_term", (1, "w19"), (1, "w20"), (1, "w22")))
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
-DETAILS_2026 = ("second_business", "surviving_spouse", "released_children", "energy_credit_from_2025", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "foreign_accounts", "k1_income", "foreign_tax", "early_withdrawals", "no_early_withdrawals", "rentals", "ira_deduction", "ira_basis", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
+DETAILS_2026 = (*individual_extra_payments.ENTRIES, "second_business", "surviving_spouse", "released_children", "energy_credit_from_2025", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "foreign_accounts", "k1_income", "foreign_tax", "early_withdrawals", "no_early_withdrawals", "rentals", "ira_deduction", "ira_basis", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments",
          "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers",
          "earned_income_credit", "itemized",
@@ -716,9 +717,10 @@ def _compute(q):
                                 schedule2={line: value for line, value in (("5", f"{early_tax:.2f}"), ("11", high and high["18"]), ("13c", f"{spent:.2f}"),
                                                                            ("17b", high and high["12"])) if Decimal(value or "0")} or None,
                                 amt=amt or None)
-    result = form1040_from_data(**given)
+    schedule3 = {line: f"{v:.2f}" for line, v in individual_extra_payments.figure(q, income["medicare_wages"], year).items()} if year == 2026 else {}
+    result = form1040_from_data(**given, schedule3=dict(schedule3) or None)
     # Each credit is limited by the tax less the credits before it, so each needs another pass.
-    tax, schedule3 = Decimal(result["form1040"]["18"]), {}
+    tax = Decimal(result["form1040"]["18"])
     foreign = individual_other_income.foreign_tax(q, income, tax)
     if foreign:
         schedule3["1"] = f"{foreign:.2f}"

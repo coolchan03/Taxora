@@ -190,9 +190,9 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
         if early and early["direct"] and early["tax"]:
             page[1, "cb12"] = "X"                             # line 5, Form 5329 not required
         parts.append(("1040s2", {**page, **named}))
-    if review._nonzero(data, "20"):
+    if review._nonzero(data, "20") or review._nonzero(data, "31"):
         third = result["schedule3"]
-        parts.append(("1040s3", {**named, **{(1, n): f"{Decimal(third[n]):.2f}" for n in ("1", "2", "3", "4", "5a", "8") if Decimal(third.get(n) or "0")}}))
+        parts.append(("1040s3", {**named, **{(1, n): f"{Decimal(third[n]):.2f}" for n in ("1", "2", "3", "4", "5a", "8", "10", "11", "15") if Decimal(third.get(n) or "0")}}))
     if schedule_b:
         parts.append(("1040sb", schedule_b))
     if income["schedule_c"]:

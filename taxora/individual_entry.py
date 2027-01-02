@@ -8,6 +8,7 @@ from taxora.individual_additional_2026 import EMPLOYERS, ENTRIES, OVERTIME_FACTS
 from taxora.individual_business import HEALTH_FACTS, SEP_FACTS, STOCK_FACTS, VEHICLE_ANSWERS
 from taxora.individual_care_2026 import FACTS as CARE_FACTS
 from taxora.individual_early import EXCEPTIONS, FACTS as EARLY_FACTS
+from taxora.individual_extra_payments import FACT as NO_RAILROAD_TAX
 from taxora.individual_filing_1a import CAR_FACTS
 from taxora.individual_filing_credits import BENEFIT_FACTS, BENEFITS, NO_BENEFITS, named_for
 from taxora.individual_filing_savings import FREE, HSA_AMOUNTS, HSA_FACTS_2026, ONE_HSA, SAVER_FACTS_2026, SHARE
@@ -389,6 +390,13 @@ SECTIONS = (
         [("foreign_tax.tax_paid", "Foreign tax paid (1099-DIV box 7 and 1099-INT box 6), up to $300, or $600 on a joint return", "text"),
          ("foreign_tax.facts_true", "All of these are true: every amount is on a Form 1099-DIV or 1099-INT; there is no other foreign income; the "
           "shares were held at least 16 days; the tax was owed to a country the credit allows; it is not deducted on Schedule A", "bool")]),
+       ("Other payments (2026 only)",
+        [("extension_payment", "Paid with a request for more time to file (Form 4868)", "text")]
+        + [(f"excess_social_security.employers.{n}.{key}", f"Too much social security tax withheld, employer {n + 1}: {label}", kind)
+           for n in range(EMPLOYERS) for key, label, kind in (("who", "whose job", ("taxpayer", "spouse")), ("employer", "name", "text"),
+                                                              ("withheld", "W-2 box 4", "text"))]
+        + [("excess_social_security.facts_true", "No railroad retirement tax was withheld. List every employer of a person who had two or more, "
+            "when box 4 adds up to more than $11,439 for that person", "bool")]),
        ("Home energy credit from 2025 (2026 only)",
         [("energy_credit_from_2025", "Credit carried over from your 2025 Form 5695, line 16", "text")]),
        ("Direct deposit and IRS PINs (2026 only)",
@@ -526,8 +534,14 @@ def build(values):
                              "months_lived_with_you": int(months) if months.isdigit() else months})
     if released:
         q["released_children"] = released
-    if "energy_credit_from_2025" in given:
-        q["energy_credit_from_2025"] = given["energy_credit_from_2025"]
+    for name in ("energy_credit_from_2025", "extension_payment"):
+        if name in given:
+            q[name] = given[name]
+    withheld = part("excess_social_security.")
+    if any(key.endswith((".employer", ".withheld")) for key in withheld):
+        rows = [{key: withheld.get(f"employers.{n}.{key}", "") for key in ("who", "employer", "withheld")} for n in range(EMPLOYERS)]
+        q["excess_social_security"] = {"employers": [{**row, "who": row["who"] or "taxpayer"} for row in rows if row["employer"] or row["withheld"]],
+                                       "facts": {NO_RAILROAD_TAX: withheld.get("facts_true") == "1"}}
     for payers in ("interest_payers", "dividend_payers"):
         rows = [[given.get(f"{payers}.{n}.name", ""), given.get(f"{payers}.{n}.amount", "0")]
                 for n in range(PAYER_ROWS) if given.get(f"{payers}.{n}.name")]
