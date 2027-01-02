@@ -77,6 +77,8 @@ More of the app works without writing files by hand, and more returns can be mai
 - **Newly final on irs.gov:** Form 8995 and the 2026 instructions for Forms 6251, 8889, 3800, 8993 and Schedule 8812. They were read as stored copies. This container's network refuses irs.gov, so none is downloaded or hash-pinned.
 - **Form 8889 for 2026** takes part-year, mixed and age 55 coverage and the spouses' split, with its own entry screen and check boxes. **Form 6251 line 4** adds the married-filing-separately amount above $640,200.
 - **2025 and 2024 fix:** Form 8889 line 1 now says family whenever December 1 was family coverage, even if self-only coverage lasted longer.
+- **Fixed:** a separate return now checks the box for spouses who lived apart for the last six months (2026, and the simple 2025 file), and line 6d when social security was received after a whole year apart (2025 and 2026). Both were left blank.
+- **More than four dependents** on a 2026 Form 1040 copy to mail: up to ten, with the fifth and later ones on a statement page.
 - **Mortgage interest over the debt limit** on a 2025 Form 1040 copy to mail is now figured by IRS Publication 936, by when each loan was taken out. Interest paid to the person who sold the home goes on Schedule A line 8b.
 - **Donated goods** up to $5,000 (Schedule A line 12, with Form 8283 over $500) and **gambling losses** up to the winnings on a 2025 Form 1040 copy to mail.
 - **HSA money over the limit** that stays in the account: Form 5329 Part VII and its 6% tax on a 2025 Form 1040 copy to mail.

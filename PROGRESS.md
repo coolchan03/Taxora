@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-02: more than four dependents on a mailed 2026 Form 1040
+
+- **`individual_2026`** ticks the box for more than four dependents and prints the rest on a statement page that asks what page 1 asks. Hand check: six children of 8 give 13,200 of child tax credit. 2025 files from the simple screen still stop at four; the full 2025 screen takes ten.
+- **Found while looking at page 1:** the boxes for spouses who lived apart (under the dependents, and line 6d) were left blank. Both are checked now, for 2025 and 2026.
+- **Checked:** page 1 and the statement page were looked at.
+
 ## 2027-01-02: mortgage debt over the limit on a mailed 2025 Form 1040
 
 - **`individual_schedules.mortgage_interest`** figures Publication 936 Table 1, and `seller_interest` fills Schedule A line 8b with the seller's name, number and address. Hand check: 1,000,000 of newer debt counts .750 of the interest, so 30,000 and 10,000 paid become 22,500 and 7,500. 1,200,000 of older debt counts .833.

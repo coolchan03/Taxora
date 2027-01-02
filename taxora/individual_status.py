@@ -96,4 +96,6 @@ def header_values(q):
     given = q["separate"]
     return {(1, "w19"): given["ssn"].replace("-", ""), (1, "w28"): spouse_name(q),
             **({(1, "cb41"): "X"} if given["lived_apart_last_six_months"] else {}),
+            # Line 6d, asked of a filer with social security benefits.
+            **({(1, "cb51"): "X"} if given["lived_apart_all_year"] and "social_security" in (q.get("retirement") or {}) else {}),
             **({(2, "cb3"): "X"} if given["spouse_itemizes"] else {})}

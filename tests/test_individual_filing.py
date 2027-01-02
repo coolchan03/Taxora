@@ -4020,3 +4020,11 @@ def test_income_that_leaves_no_child_credit_prints_no_schedule_8812():
     """5% x 68,000 = 3,400, more than the 2,200 credit."""
     sheets = f.figure(high_earner(survivor(), "260000", "4310"))
     assert "1040s8" not in sheets and sheets["1040"][1, "w31"] == "Ann"
+
+
+def test_social_security_after_a_year_apart_checks_line_6d():
+    from taxora.individual_status import header_values
+    q = separated()
+    q["separate"].update(lived_apart_all_year=True, lived_apart_last_six_months=True)
+    assert (1, "cb51") not in header_values({**q, "retirement": {}})
+    assert header_values({**q, "retirement": {"social_security": "9000"}})[1, "cb51"] == "X"

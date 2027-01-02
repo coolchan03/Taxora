@@ -15,6 +15,7 @@ from pypdf import PdfReader, PdfWriter
 from . import form1040_print_2026 as review
 from . import individual_simple_business as individual_business
 from . import print_2026
+from .form1065_pdf import _append_statements, _statement_lines
 from .pdf_fill import fill_form
 
 STATUS_BOX = {"single": "cb8", "mfj": "cb9", "hoh": "cb11", "mfs": "cb10"}
@@ -34,6 +35,7 @@ RENAMED = {"1040sb": {"w1": "w_name", "w2": "w_ssn", "cb1": "7a.yes", "cb2": "7a
                       "w10": "E.state", "w11": "E.zip", "cb1": "F.cash", "cb4": "G.yes", "cb8": "I.no"},
            "1040sd": {"w1": "w_name", "w2": "w_ssn"}, "1040sse": {"w1": "w_ssn", "w2": "w_name"},
            "8863": {(1, "w1"): "w_name"}}
+ROWS = 4                                                   # dependents that fit on Form 1040
 DETAIL = ("1a", "2a", "4a", "5a", "6a", "25a", "25b", "25c", "35a", "36")
 
 
@@ -72,6 +74,8 @@ def header(q, dependents):
     if q["filing_status"] == "mfs":
         out[(1, "w28")] = q["mfs"]["spouse_name"].strip()
         out[(1, PERSON_BOXES["spouse"][2][0])] = q["mfs"]["spouse_ssn"].replace("-", "")
+    from .individual_simple import apart                       # that module imports this one
+    out.update({(1, key): "X" for key, on in zip(("cb45", "cb55"), apart(q)) if on})
     for key, name in ADDRESS_BOXES:
         if str(q["address"].get(name, "")).strip():
             out[(1, key)] = str(q["address"][name]).strip()
@@ -80,7 +84,9 @@ def header(q, dependents):
             out[(2, key)] = q[who]["occupation"].strip()
     if q.get("decline_earned_income_credit"):
         out[(2, "cb13")] = "X"
-    for i, (d, is_ctc) in enumerate(dependents):
+    if len(dependents) > ROWS:
+        out[(1, "cb20")] = "X"
+    for i, (d, is_ctc) in enumerate(dependents[:ROWS]):
         out[(1, f"w{31 + i}")], out[(1, f"w{35 + i}")] = d["first"].strip(), d["last"].strip()
         out[(1, f"w{39 + i}")] = d["ssn"].replace("-", "")
         out[(1, f"w{43 + i}")] = d["relationship"]
@@ -97,6 +103,22 @@ def header(q, dependents):
         elif d["us_citizen_or_resident"]:
             out[(1, f"cb{38 + 2 * i}")] = "X"
     return out
+
+
+def _dependent_statement(dependents):
+    """[(text, answer)] rows for the dependents past the fourth, asking what page 1 asks."""
+    rows = []
+    for n, (d, is_ctc) in enumerate(dependents[ROWS:], ROWS + 1):
+        yes = lambda answer: "Yes" if answer else "No"
+        home = d["lived_with_you_over_half_year"]
+        rows += [(f"Dependent {n}: {d['first'].strip()} {d['last'].strip()}", ""), ("  (3) SSN", d["ssn"]),
+                 (f"  (4) Relationship: {d['relationship']}", ""),
+                 ("  (5)(a) Lived with you more than half of 2026", yes(home)),
+                 ("  (5)(b) And in the U.S.", yes(home and d["lived_in_us"])),
+                 ("  (6) Full-time student", yes(d["full_time_student"])),
+                 ("  (6) Permanently and totally disabled", yes(d["disabled"])), ("  (7) Child tax credit", yes(is_ctc)),
+                 ("  (7) Credit for other dependents", yes(not is_ctc and d["us_citizen_or_resident"])), ("", "")]
+    return rows
 
 
 def _schedule_c(q, schedule_c):
@@ -175,6 +197,10 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
         # A further student takes only page 2 of Form 8863.
         writer.append(filled, pages=[1] if form == "8863" and form in seen else None)
         seen.add(form)
+    if len(dependents) > ROWS:
+        _append_statements(writer, f"{names}   SSN {q['taxpayer']['ssn']}",
+                           [("Form 1040, page 1, Dependents", _statement_lines(_dependent_statement(dependents)))],
+                           filing=True, heading="2026 Form 1040 statement")
     out = BytesIO()
     writer.write(out)
     return out.getvalue()

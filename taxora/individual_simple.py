@@ -79,7 +79,7 @@ PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "co
          "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers",
          "earned_income_credit", "itemized",
          "business", "adjustments",
-         "tax_year", "citizen_or_work_authorized", "decline_earned_income_credit", "mfs", "education"}
+         "tax_year", "citizen_or_work_authorized", "decline_earned_income_credit", "mfs", "education", "lived_apart_last_six_months"}
 OPTIONAL = PARTS - {"filing_status", "taxpayer", "address", "digital_assets", "confirm", "income", "payments"}
 # Added to the standard deduction for each box checked on line 12d (Standard Deduction Chart).
 AGE_OR_BLIND = {"single": 2000, "hoh": 2000, "mfj": 1600, "mfs": 1600}
@@ -93,7 +93,7 @@ ADDRESS_BOXES = (("w20", "street"), ("w21", "apt"), ("w22", "city"), ("w23", "st
 
 
 # Entries and answers that only this format has, for `wants`.
-ONLY_HERE = {"tax_year", "mfs", "paid_over_half_cost_of_home", "citizen_or_work_authorized", "decline_earned_income_credit"}
+ONLY_HERE = {"tax_year", "lived_apart_last_six_months", "mfs", "paid_over_half_cost_of_home", "citizen_or_work_authorized", "decline_earned_income_credit"}
 INSIDE = {"income": {"ss_medicare_withheld", *INCOME[6:]}, "taxpayer": {*FLAGS, "born_before_1962"}, "spouse": {*FLAGS, "born_before_1962"}}
 WITHOUT_FACTS = {"earned_income_credit": set(EIC_ASKED), "itemized": set(ITEMIZED), "adjustments": set(ADJUSTMENTS),
                  "business": set(individual_business.FIELDS), "education": {"students", "no_refundable_aoc"}}
@@ -162,6 +162,10 @@ def _checked(q):
     if (status == "mfj") != ("spouse" in q):
         raise _no("Give spouse exactly when the return is joint.")
     _separate(q)
+    if type(q.get("lived_apart_last_six_months", False)) is not bool:
+        raise _no("lived_apart_last_six_months must be true or false.")
+    if q.get("lived_apart_last_six_months") and status not in ("mfs", "hoh"):
+        raise _no("lived_apart_last_six_months is only for a separate return or a head of household.")
     dependents = _dependents(q)
     if status == "hoh":
         if q.get("paid_over_half_cost_of_home") is not True:
@@ -369,6 +373,13 @@ def _agi(status, income):
             + _social_security(status, income))
 
 
+def apart(q):
+    """(lived apart from the spouse for the last six months, line 6d applies): two boxes on Form 1040 page 1."""
+    all_year = q["filing_status"] == "mfs" and q["mfs"]["lived_apart_all_year"]
+    return (all_year or q.get("lived_apart_last_six_months") is True,
+            all_year and bool(Decimal(str(q["income"].get("social_security") or "0"))))
+
+
 def _itemized(q, agi, standard):
     """{line: Decimal} for Schedule A, or None when the standard deduction is taken."""
     if "itemized" not in q:
@@ -501,8 +512,9 @@ def _is_ctc(d, year=2025):
 
 def _dependents(q):
     given = q.get("dependents", [])
-    if type(given) is not list or len(given) > 4:
-        raise _no("List at most four dependents; more need a statement that is not printed.")
+    if type(given) is not list or len(given) > (10 if _year(q) == 2026 else 4):
+        raise _no("List at most ten dependents." if _year(q) == 2026 else
+                  "List at most four dependents; more need a statement that is not printed.")
     for n, d in enumerate(given, 1):
         who = f"dependent {n}"
         if type(d) is not dict or set(d) - {"months_in_home"} != set(DEPENDENT):
@@ -747,6 +759,9 @@ def _header_values(q):
     if q["filing_status"] == "mfs":
         out[(1, "w28")] = q["mfs"]["spouse_name"].strip()
         out[(1, PERSON_BOXES["spouse"][2][0])] = q["mfs"]["spouse_ssn"].replace("-", "")
+        if q["mfs"]["spouse_itemizes"]:
+            out[(2, "cb3")] = "X"
+    out.update({(1, key): "X" for key, on in zip(("cb41", "cb51"), apart(q)) if on})
     return out
 
 

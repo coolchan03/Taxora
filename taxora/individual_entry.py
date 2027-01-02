@@ -40,7 +40,7 @@ _DEPENDENT = {"first": "First name", "last": "Last name", "ssn": "Social securit
               "meets_dependent_tests": "I checked that this person meets the dependency tests"}
 _BOOLS = ("lived_with_you_over_half_year", "lived_in_us", "full_time_student", "disabled", "us_citizen_or_resident",
           "meets_dependent_tests")
-DEPENDENT_ROWS, PAYER_ROWS = 4, 5
+DEPENDENT_ROWS, PAYER_ROWS = 8, 5                  # a 2026 return file can list ten dependents
 STUDENT_ROWS = 3                                   # a return file can list four
 _AOC = ("Credit claimed for this student in 4 earlier years", "At least half-time in a degree program",
         "Finished the first 4 years of college before this year", "Felony drug conviction")
@@ -56,7 +56,9 @@ SECTIONS = (
                    ("spouse_citizen", "2026 only: my spouse is a citizen or authorized to work", ("no", "yes")),
                    ("decline_eic", "2026 only: I give up the earned income credit", "bool")]),
      ("Filing status", [("filing_status", "Filing status", ("single", "mfj", "mfs", "hoh")),
-                        ("paid_over_half_cost_of_home", "Head of household: I paid over half the cost of the home", "bool")]),
+                        ("paid_over_half_cost_of_home", "Head of household: I paid over half the cost of the home", "bool"),
+                        ("lived_apart_last_six_months", "Separate or head of household: married, and I lived apart from my spouse "
+                         "for the last 6 months of the year", "bool")]),
      _person("taxpayer", "You"), _person("spouse", "Spouse (joint returns)"),
      ("Married filing separately", [("mfs.spouse_name", "Spouse's full name", "text"),
                                     ("mfs.spouse_ssn", "Spouse's social security number", "text"),
@@ -149,6 +151,8 @@ def build(values):
         q["digital_assets"] = given["digital_assets"] == "yes"
     if q["filing_status"] == "hoh":
         q["paid_over_half_cost_of_home"] = on("paid_over_half_cost_of_home")
+    if on("lived_apart_last_six_months"):
+        q["lived_apart_last_six_months"] = True
     dependents = []
     for n in range(DEPENDENT_ROWS):
         row = part(f"dependents.{n}.")

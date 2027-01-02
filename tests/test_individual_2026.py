@@ -222,3 +222,84 @@ def test_the_2026_copy_prints_the_business_schedules():
     for words, value in (("Profit or Loss From Business", "39000.00"), ("Self-Employment Tax", "5510.53"),
                          ("Simplified Computation", "4028.94"), ("Additional Taxes", "5510.53")):
         assert any(words in t and value in t and "2026" in t for t in text), words
+
+
+def big_family(count=6):
+    """A joint return with ``count`` children of 8: 2,200 each."""
+    q = with_dependents(joint(), *(child(n + 1, "2018-05-01") for n in range(count)), wages="190000", withheld="20000")
+    q["income"]["ss_medicare_withheld"] = "14535"
+    return to_2026(q)
+
+
+def test_more_than_four_dependents_count_for_the_child_credit():
+    """190,000 - 32,200 = 157,800 of taxable income leaves more tax than 6 x 2,200 = 13,200."""
+    assert amounts(big_family(), "19", "28") == [13200, 0]
+    with pytest.raises(DiagnosticError, match="ten dependents"):
+        f.compute(big_family(11))
+
+
+def test_five_dependents_on_a_simple_2025_return_are_still_refused():
+    q = big_family(5)
+    del q["tax_year"], q["citizen_or_work_authorized"]
+    with pytest.raises(DiagnosticError, match="four dependents"):
+        f.compute(q)
+
+
+@needs_2026
+def test_the_fifth_dependent_goes_on_a_statement():
+    q = big_family()
+    text = pages(f.build_pdf(q, templates(), approval=approve(q)))
+    assert "Kid4" in text[0] and "Kid5" not in text[0]
+    assert "2026 Form 1040 statement" in text[-1] and "000-00-0106" in text[-1]
+    assert "Dependent 5: Kid5 Sample" in text[-1] and "more than half of 2026" in text[-1]
+
+
+def test_the_2026_header_ticks_more_than_four_dependents():
+    from taxora import individual_2026 as year
+    kids = [(d, True) for d in big_family()["dependents"]]
+    assert year.header(big_family(), kids)[1, "cb20"] == "X"
+    assert (1, "cb20") not in year.header(big_family(4), kids[:4])
+
+
+def test_the_fill_in_form_takes_eight_dependents():
+    from taxora import individual_entry
+    names = {name for _title, fields in individual_entry.SECTIONS for name, *_ in fields}
+    assert "dependents.7.first" in names
+
+
+def apart(**more):
+    from test_individual_mfs import separate
+    q = separate(2026)
+    q["income"]["social_security"] = "12000"
+    q.update(more)
+    return q
+
+
+def test_the_2026_header_says_the_spouses_lived_apart():
+    from taxora import individual_2026 as year
+    boxes = year.header(apart(), [])
+    assert boxes[1, "cb45"] == boxes[1, "cb55"] == "X"          # the last six months, and line 6d
+    q = apart()
+    q["mfs"]["lived_apart_all_year"] = False
+    assert not {(1, "cb45"), (1, "cb55")} & set(year.header(q, []))
+    q["lived_apart_last_six_months"] = True
+    assert year.header(q, [])[1, "cb45"] == "X" and (1, "cb55") not in year.header(q, [])
+    home = family()
+    home["lived_apart_last_six_months"] = True
+    f.compute(home)
+    assert year.header(home, [])[1, "cb45"] == "X"
+
+
+def test_living_apart_is_asked_only_where_the_form_asks():
+    q = wage()
+    q["lived_apart_last_six_months"] = True
+    with pytest.raises(DiagnosticError, match="separate return or a head of household"):
+        f.compute(q)
+
+
+def test_a_simple_2025_separate_return_ticks_its_boxes():
+    from test_individual_mfs import separate
+    q = separate()
+    q["income"]["social_security"] = "12000"
+    boxes = f._header_values(q)
+    assert boxes[1, "cb41"] == boxes[1, "cb51"] == "X"

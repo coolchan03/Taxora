@@ -148,6 +148,7 @@ Android open **More > Filing copies** and set **How to enter it** to **Type a 20
 ### Married filing separately
 
 Use `"filing_status": "mfs"` and add `"mfs": {"spouse_name", "spouse_ssn", "spouse_itemizes", "lived_apart_all_year"}`.
+On a separate or head of household return add `"lived_apart_last_six_months": true` when that is so, for the box under the dependents.
 Not on a separate return: the earned income credit, the student loan deduction and the senior deduction. Social
 Security benefits need `lived_apart_all_year`. Income over $125,000 is refused. Community property splitting is not
 figured: in a community property state, enter your share.
@@ -169,7 +170,7 @@ the Publication 1040 (2026) tax table, on the official 2026 forms.
 Covered: single, joint, separate and head of household; wages, interest, dividends (Schedule B), pensions, IRA
 distributions, Social Security, unemployment, educator expenses and student loan interest (Schedule 1), one profitable self-employment
 business (Schedules C, SE and 2, Form 8995), stock sales with reported basis (Schedule D);
-standard deduction, including age 65 and the senior deduction (Schedule 1-A); up to four dependents with the child
+standard deduction, including age 65 and the senior deduction (Schedule 1-A); up to ten dependents (the fifth and later ones print on a statement page, and the fill-in form takes eight) with the child
 tax credit that reduces tax (Schedule 8812).
 Use `born_before_1962` in place of `born_before_1961`.
 
