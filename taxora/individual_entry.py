@@ -3,7 +3,7 @@
 build() turns what was typed into the return file taxora.individual_simple takes; that module does all the
 checking, so nothing is validated twice here.
 """
-from taxora import individual_farm as farm, individual_installment as installment, individual_uncollected as unpaid, individual_unreported_tips as untold
+from taxora import individual_farm as farm, individual_farm_rental as cropshare, individual_installment as installment, individual_uncollected as unpaid, individual_unreported_tips as untold
 from taxora.form8863 import AOC_QUESTIONS
 from taxora.individual_additional_2026 import EMPLOYERS, ENTRIES, OVERTIME_FACTS, TIP_FACTS
 from taxora.individual_business import HEALTH_FACTS, SEP_FACTS, STOCK_FACTS, VEHICLE_ANSWERS
@@ -384,6 +384,15 @@ SECTIONS = (
             "stay was over 7 days; there are no car or truck expenses; no depreciation, section 179 deduction or amortization started in "
             "2026; the rentals are not a trade or business for the qualified business income deduction; no property was rented to a "
             "filer's own business; none was sold in 2026", "bool")]),
+       ("Farm land rented for a share of the crops (Form 4835, 2026 only)",
+        [("farm_rental.actively_participated", "The filers took part in decisions, such as approving the tenant or the repairs, and owned at least 10%", "bool"),
+         ("farm_rental.ein", "Employer ID number, if any", "text")]
+        + [(f"farm_rental.income.{line}", f"{label} (line {line})", "text") for line, label in cropshare.INCOME_LABELS.items()]
+        + [(f"farm_rental.expenses.{line}", f"{cropshare.EXPENSE_LABELS[line]} (line {line})", "text") for line in cropshare.expense_lines(2026)]
+        + [field for n in range(cropshare.ROWS) for field in (
+            (f"farm_rental.other_expenses.{n}.name", f"Other expense {n + 1}, what it was", "text"),
+            (f"farm_rental.other_expenses.{n}.amount", f"Other expense {n + 1}, amount", "text"))]
+        + [("farm_rental.facts_true", "All of these are true: " + "; ".join(text[0].lower() + text[1:] for text in cropshare.FACT_LABELS), "bool")]),
        ("Farm (Schedule F, cash method, 2026 only)",
         [("farm.owner", "Whose farm (taxpayer or spouse; blank means you)", "text"), ("farm.activity", "Main crop or activity", "text"),
          ("farm.code", "Six-digit activity code from Schedule F Part IV", "text"), ("farm.ein", "Employer ID number, if any", "text")]
@@ -627,6 +636,13 @@ def build(values):
                      "income": lines("income"), "expenses": lines("expenses"), "other_expenses": [row for row in rows if any(row.values())],
                      "made_1099_payments": paid, **({"will_file_1099s": on("farm.will_file_1099s")} if paid else {}),
                      "facts": dict.fromkeys(farm.FACTS, on("farm.facts_true"))}
+    land = part("farm_rental.")
+    if set(land) - {"actively_participated"}:
+        lines = lambda name: {key.split(".", 1)[1]: v for key, v in land.items() if key.startswith(name + ".")}
+        rows = [{"name": land.get(f"other_expenses.{n}.name", ""), "amount": land.get(f"other_expenses.{n}.amount", "")} for n in range(cropshare.ROWS)]
+        q["farm_rental"] = {**({"ein": land["ein"]} if "ein" in land else {}), "actively_participated": land.get("actively_participated") == "1",
+                            "income": lines("income"), "expenses": lines("expenses"), "other_expenses": [row for row in rows if any(row.values())],
+                            "facts": dict.fromkeys(cropshare.FACTS, land.get("facts_true") == "1")}
     care = part("child_care.")
     if care:
         rows = {name: [dict(r) for r in ({k.split(".", 2)[2]: v for k, v in care.items() if k.startswith(f"{name}.{n}.")}

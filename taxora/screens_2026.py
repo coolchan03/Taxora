@@ -322,9 +322,9 @@ def _f461(v):
 
 
 def _f4835(v):
-    from taxora.farm_rental_4835 import INCOME_LINES, EXPENSE_LINES, farm_rental_4835
-    income = {"1": v["i1"], "2b": v["i2b"], "3b": v["i3b"], "4c": v["i4c"], "5b": v["i5b"], "5d": v["i5d"], "6": v["i6"]}
-    expenses = {k: v["e" + k] for k in EXPENSE_LINES}
+    from taxora.farm_rental_4835 import INCOME_LINES, expense_lines, farm_rental_4835
+    income = {k: v["i" + k] for k in INCOME_LINES}
+    expenses = {k: v["e" + k] for k in expense_lines(YEAR)}
     r = farm_rental_4835(income=income, expenses=expenses, tax_year=YEAR)
     lines = dict(income, **expenses, **{k: r["line" + k] for k in ("7", "31", "32")})
     return dict(r, lines=lines)
@@ -630,8 +630,8 @@ SCREENS = {s.key: s for s in (
         ("other", "Other credits (worksheet line 2)")) + (REVIEWED,), _f8859),
 )}
 
-_4835_INCOME = ("1", "2b", "3b", "4c", "5b", "5d", "6")
-_4835_EXPENSES = ("8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19a", "19b", "20", "21",
+_4835_INCOME = ("1", "2b", "3b", "4a", "4c", "5b", "5d", "6")
+_4835_EXPENSES = ("8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19a", "19b", "19c", "20", "21",
                   "22a", "22b", "23", "24", "25", "26", "27", "28", "29", "30a", "30b", "30c", "30d", "30e",
                   "30f", "30g")
 _SC_EXPENSES = ("8", "9", "10", "11", "12", "13", "14", "15", "16a", "16b", "16c", "17", "18", "19", "20a",

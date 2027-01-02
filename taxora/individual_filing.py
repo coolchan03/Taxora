@@ -27,7 +27,7 @@ from pypdf import PdfReader, PdfWriter
 
 from . import individual_adjustments as personal, individual_business as business, individual_eic as eic, individual_filing_credits as extras
 from . import individual_filing_1a as additional, individual_filing_savings as savings
-from . import individual_claimed as claimed, individual_early as early, individual_extra_payments as extra_payments, individual_farm as farming, individual_gifts as gifts, individual_head as head, individual_high_income as high, individual_home_energy as energy, individual_household as household, individual_ira_basis as basis, individual_kiddie as kiddie, individual_k1 as passthrough, individual_marketplace as marketplace, individual_other_income as misc, individual_qbi as limited, individual_rental as rental, individual_rollovers as rollovers
+from . import individual_claimed as claimed, individual_early as early, individual_extra_payments as extra_payments, individual_farm as farming, individual_farm_rental as cropshare, individual_gifts as gifts, individual_head as head, individual_high_income as high, individual_home_energy as energy, individual_household as household, individual_ira_basis as basis, individual_kiddie as kiddie, individual_k1 as passthrough, individual_marketplace as marketplace, individual_other_income as misc, individual_qbi as limited, individual_rental as rental, individual_rollovers as rollovers
 from . import individual_sales as sales, individual_schedules as schedules, individual_status as statuses, individual_adoption as adopting, individual_child_election as election, individual_uncollected as unpaid, individual_unreported_tips as untold
 from .business_attachments import _keys as box_keys
 from .corporate_filing import _stamped_page, mail_problems
@@ -64,7 +64,7 @@ PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "foreign_accounts", "foreign_tax", "marketplace", "age_blind",
             "retirement", "early_withdrawals", "itemized", "donated_goods", "earned_income_credit", "direct_deposit", "business", "second_business", "business_deduction", "capital_gains", "depreciation",
-            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "second_hsa", "high_income", "home_energy", "home_person", "household", "k1_income", "payroll_taxes_withheld", "released_children", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "excess_social_security", "extension_payment", "claimed_by_another", "farm", "unreported_tips", "uncollected_tax_wages", "adoption", "child_income", "installment_sales", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
+            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "second_hsa", "high_income", "home_energy", "home_person", "household", "k1_income", "payroll_taxes_withheld", "released_children", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "excess_social_security", "extension_payment", "claimed_by_another", "farm", "farm_rental", "unreported_tips", "uncollected_tax_wages", "adoption", "child_income", "installment_sales", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
             *additional.ENTRIES}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
@@ -109,6 +109,7 @@ def _checked(q):
         raise _no("confirm claimed_as_dependent must be true exactly when claimed_by_another is given.")
     claimed.check(q)
     farming.check_beside(q)
+    cropshare.check_beside(q)
     if any(name in q for name in additional.ENTRIES) != confirm["tips_overtime_or_car_loan_deduction"]:
         raise _no("confirm tips_overtime_or_car_loan_deduction must be true exactly when tips, tips_by_employer, overtime or car_loans is given.")
     if type(q["digital_assets"]) is not bool:
@@ -177,6 +178,7 @@ def _checked(q):
     if work and not trade:
         adjustments = work["adjustments"]
     rent = rental.figure(q, other - sum(personal.plain(q).values(), trade["adjustments"] - trade["half"] if trade else Decimal(0)))
+    rent = cropshare.figure(q) or rent                          # never both
     net_rent = rent["net"] if rent else Decimal(0)
     other += net_rent
     extra = personal.figure(q, income, other, work)
@@ -442,7 +444,9 @@ def _figured(q):
             sheet[1, "w7"] = "Form 8814"
     if rent or k1:
         sheet[1, "5"] = money(schedule_e)
-    if rent:
+    if rent and cropshare.ENTRY in q:
+        attached.update({"4835": cropshare.form_4835(q, rent, 2025), "1040se": cropshare.schedule_e(q, rent, 2025)})
+    elif rent:
         sheets = rental.print_values(q, rent)
         if "4562" in sheets and "4562" in attached:
             sheets["4562"] = [attached["4562"], *sheets["4562"]]  # one for each activity
@@ -588,6 +592,7 @@ def build_pdf(q, template_dir, *, approval=None):
     pdf, made = build_return_set("1040", values, template_dir, required=sorted(set(values) - {"1040"}))
     spare = [row["first_page"] - 1 for row in made["forms"] if row["form"] == "8863" and row["instance"] > 1]
     spare += [row["first_page"] + n for row in made["forms"] if row["form"] == "6252" for n in range(3)]  # its instructions
+    spare += [row["first_page"] + n for row in made["forms"] if row["form"] == "4835" for n in range(2)]
     if spare:  # another student adds only page 2
         writer = PdfWriter(clone_from=PdfReader(BytesIO(pdf)))
         for number in sorted(spare, reverse=True):

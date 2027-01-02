@@ -21,7 +21,7 @@ from . import individual_filing_savings as savings
 from . import individual_other_income as misc
 from . import individual_head
 from . import individual_home
-from . import individual_farm
+from . import individual_farm, individual_farm_rental
 from . import individual_k1_2026 as passthrough, individual_installment, individual_uncollected, individual_unreported_tips
 from . import individual_rental_2026 as rental
 from . import individual_simple_business as individual_business
@@ -207,11 +207,12 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
         page = review._page_values("1040sd", values, checks)
         # ``sales`` holds columns (d) and (e); no opportunity fund disposal.
         parts.append(("1040sd", {**page, **sales, **owner, (1, "cb2"): "X"}))
-    rentals = rental.print_values(q, rent) if rent else {}
+    crops = rent if individual_farm_rental.ENTRY in q else None
+    rentals = {"1040se": individual_farm_rental.schedule_e(q, crops, 2026)} if crops else rental.print_values(q, rent) if rent else {}
     share = income["k1_share"]
     if rent or share:
         page = {**rentals.get("1040se", {}), **(passthrough.schedule_e(share, income["rental"]) if share else {})}
-        parts.append(("1040se", {**page, **named, **({(3, key[1]): text for key, text in named.items()} if share else {})}))
+        parts.append(("1040se", {**page, **named, **({(3, key[1]): text for key, text in named.items()} if share or crops else {})}))
     if income["grown"]:
         parts.append(("1040sf", individual_farm.schedule_f(q, income["grown"], 2026)))
     if income["schedule_se"]:
@@ -242,6 +243,8 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
         parts += [("8919", page) for page in individual_uncollected.print_values(q, income["bare"], 2026)]
     if income["notes"]:
         parts += [("6252", page) for page in individual_installment.print_values(q, income["notes"], 2026)]
+    if crops:
+        parts.append(("4835", individual_farm_rental.form_4835(q, crops, 2026)))
     if high:
         parts.append(("8959", {**_form8959(high), **named}))
     if energy:

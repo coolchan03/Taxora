@@ -18,7 +18,7 @@ SURVIVOR_FACTS = ("spouse_died_in_2023_or_2024", "not_remarried_by_december_31_2
 SURVIVOR_FACTS_2026 = ("spouse_died_in_2024_or_2025", "not_remarried_by_december_31_2026", *SURVIVOR_FACTS[2:])
 # The entries a separate return can use. The rest are refused.
 SEPARATE_TAKES = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "foreign_accounts", "age_blind", "retirement", "early_withdrawals", "rollovers", "charitable_ira_gifts", "public_safety_premiums",
-                  "itemized", "donated_goods", "direct_deposit", "capital_gains", "installment_sales", "business", "second_business", "business_deduction", "farm", "unreported_tips", "uncollected_tax_wages", "adjustments", "other_income", "tax_exempt",
+                  "itemized", "donated_goods", "direct_deposit", "capital_gains", "installment_sales", "business", "second_business", "business_deduction", "farm", "farm_rental", "unreported_tips", "uncollected_tax_wages", "adjustments", "other_income", "tax_exempt",
                   "identity_pins", "payroll_taxes_withheld", "high_income", "car_loans", "separate", "excess_social_security", "extension_payment"}
 
 

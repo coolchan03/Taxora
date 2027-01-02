@@ -13,7 +13,7 @@ import re
 from decimal import ROUND_HALF_UP, Decimal
 
 from taxora import field_map_generated as maps
-from taxora.farm_rental_4835 import EXPENSE_LINES, INCOME_LINES
+from taxora.farm_rental_4835 import INCOME_LINES, expense_lines
 from taxora.money import money
 from taxora.print_2026 import CALCULATOR_FORMS, calculation_lines
 from taxora.print_set import PrintSetError
@@ -59,7 +59,7 @@ SUMS = {
     "1040se": [(f"20{c}", {f"{line}{c}": 1 for line in _E}) for c in ("", ".B", ".C")]
               + [(f"21{c}", {f"3{c}": 1, f"4{c}": 1, f"20{c}": -1}) for c in ("", ".B", ".C")],
     "8995": [("2", {f"w{n}": 1 for n in (5, 8, 11, 14, 17)})],
-    "4835": [("7", dict.fromkeys(INCOME_LINES, 1)), ("31", dict.fromkeys(EXPENSE_LINES, 1))],
+    "4835": [("7", dict.fromkeys(INCOME_LINES, 1)), ("31", dict.fromkeys(expense_lines(2026), 1))],
 }
 # Boxes the form asks for that no calculator keeps: any one key of a group is enough.
 NEEDED = {

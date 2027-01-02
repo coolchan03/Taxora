@@ -5,16 +5,21 @@ sha256 8ecc6172e79daf0224b596a4a3f7cc03f481203a71a764544ecd178a939b7b5c). Income
 line 7 total; expense lines 8 to 30g, line 31 total; line 32 net. Line 24 (seeds and plants) is
 admitted. Income line 2a (1099-PATR gross) is refused: its taxable column is 2b. Review-only.
 
-tax_year=2026: f4835--2026.pdf (sha256 56941be657db...): the same lines and totals.
+tax_year=2026: f4835--2026.pdf (sha256 56941be657db...): the same totals. Line 19b is vehicle loan interest and 19c other interest.
 """
 from taxora.diagnostics import DiagnosticError
 from decimal import Decimal
 from taxora.money import money
 
 # Right-column income amounts for lines 1 through 6 (printed line 7 instruction).
-INCOME_LINES = ("1", "2b", "3b", "4c", "5b", "5d", "6")
+INCOME_LINES = ("1", "2b", "3b", "4a", "4c", "5b", "5d", "6")
 EXPENSE_LINES = ("8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19a", "19b", "20", "21",
                  "22a", "22b", "23", "24", "25", "26", "27", "28", "29", "30a", "30b", "30c", "30d", "30e", "30f", "30g")
+
+
+def expense_lines(year):
+    """The expense lines printed for the year."""
+    return tuple(part for line in EXPENSE_LINES for part in (("19b", "19c") if line == "19b" and year == 2026 else (line,)))
 
 
 class FarmRentalError(DiagnosticError):
@@ -40,7 +45,7 @@ def farm_rental_4835(*, income, expenses, tax_year=2025) -> dict:
         if k not in INCOME_LINES:
             raise FarmRentalError(f"Form 4835 income line {k!r} is not built.")
     for k in expenses:
-        if k not in EXPENSE_LINES:
+        if k not in expense_lines(tax_year):
             raise FarmRentalError(f"Form 4835 expense line {k!r} is not built.")
     line7 = sum((_amt(v, f"line {k}") for k, v in income.items()), Decimal("0"))
     line31 = sum((_amt(v, f"line {k}") for k, v in expenses.items()), Decimal("0"))

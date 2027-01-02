@@ -36,7 +36,7 @@ from . import individual_home_energy
 from . import individual_high_income
 from . import individual_ira_2026
 from . import individual_ira_basis
-from . import individual_farm
+from . import individual_farm, individual_farm_rental
 from . import individual_installment, individual_k1_2026, individual_uncollected, individual_unreported_tips
 from . import individual_other_income
 from . import individual_rental_2026
@@ -97,7 +97,7 @@ INCOME_2026 = ("section_199a_dividends", "reit_ptp_loss_from_2025", "k1_short_te
 SALES = (("1a", "short_term", (1, "w3"), (1, "w4"), (1, "w6")),
          ("8a", "long_term", (1, "w19"), (1, "w20"), (1, "w22")))
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
-DETAILS_2026 = (individual_claimed.ENTRY, individual_farm.ENTRY, individual_unreported_tips.ENTRY, individual_uncollected.ENTRY, individual_installment.ENTRY, *individual_extra_payments.ENTRIES, "second_business", "surviving_spouse", "released_children", "energy_credit_from_2025", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "foreign_accounts", "k1_income", "foreign_tax", "early_withdrawals", "no_early_withdrawals", "rentals", "ira_deduction", "ira_basis", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
+DETAILS_2026 = (individual_claimed.ENTRY, individual_farm.ENTRY, individual_farm_rental.ENTRY, individual_unreported_tips.ENTRY, individual_uncollected.ENTRY, individual_installment.ENTRY, *individual_extra_payments.ENTRIES, "second_business", "surviving_spouse", "released_children", "energy_credit_from_2025", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "foreign_accounts", "k1_income", "foreign_tax", "early_withdrawals", "no_early_withdrawals", "rentals", "ira_deduction", "ira_basis", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments",
          "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers",
          "earned_income_credit", "itemized",
@@ -198,6 +198,7 @@ def _checked(q):
         individual_status.check_survivor_2026(q)
         individual_claimed.check(q)
         individual_farm.check_beside(q)
+        individual_farm_rental.check_beside(q)
     if status == "hoh":
         if q.get("paid_over_half_cost_of_home") is not True:
             raise _no("Head of household needs paid_over_half_cost_of_home to be true.")
@@ -324,6 +325,7 @@ def _checked(q):
         income["partner"], half = income["farm"], grown["half"]                # earned the same way
         income["schedule_se"] = grown["se"] if half else None
     income["rent"] = individual_rental_2026.figure(q, sum(income[k] for k in TAXABLE) + half)
+    income["rent"] = individual_farm_rental.figure(q, 2026) or income["rent"]        # never both
     income["rental"] = income["rent"]["net"] if income["rent"] else Decimal(0)
     income["ira_deduction"] = -individual_ira_2026.figure(q, sum(income[k] for k in TAXABLE), income["wages"], income["business"] + income["sep"] + income["partner"])
     income["untaxed"] = individual_rollovers.figure_2026(q, income) if year == 2026 else None

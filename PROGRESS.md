@@ -1,5 +1,13 @@
 # Taxora progress
 
+## 2027-01-02: crop-share farm rentals on mailed Forms 1040
+
+- 2025 and 2026 copies take `farm_rental`: Form 4835, Schedule E lines 40 to 42 and Schedule 1 line 5. Hand check: 23,000 of income less 5,000
+  of costs adds 18,000 to 60,000 of wages, with no self-employment tax.
+- **Fixed:** the Form 4835 calculators left out line 4a, and for 2026 line 19c. The new tests failed before the fix.
+- The 2026 field map gained the ID number, line A and the names on lines 30a to 30g.
+- **Checked:** Form 4835 with every taken line filled and Schedule E were looked at for both years, and the questions on a phone-size screen.
+
 ## 2027-01-02: installment sales on mailed 2026 Forms 1040
 
 - 2026 copies take `installment_sales` too, on the 2026 Form 6252 and Schedule D. Hand check: the same 8,000 gain beside 60,000 of wages adds

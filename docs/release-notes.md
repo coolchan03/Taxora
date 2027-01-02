@@ -77,6 +77,8 @@ More of the app works without writing files by hand, and more returns can be mai
 - **Newly final on irs.gov:** Form 8995 and the 2026 instructions for Forms 6251, 8889, 3800, 8993 and Schedule 8812. They were read as stored copies. This container's network refuses irs.gov, so none is downloaded or hash-pinned.
 - **Form 8889 for 2026** takes part-year, mixed and age 55 coverage and the spouses' split, with its own entry screen and check boxes. **Form 6251 line 4** adds the married-filing-separately amount above $640,200.
 - **2025 and 2024 fix:** Form 8889 line 1 now says family whenever December 1 was family coverage, even if self-only coverage lasted longer.
+- **Farm land rented for a share of the crops (Form 4835)** on 2025 and 2026 Form 1040 copies to mail, when it made a profit.
+- **Fixed: Form 4835 lines.** The 2025 and 2026 calculators had no entry for line 4a (CCC loans reported under election), and the 2026 one had none for line 19c (other interest).
 - **Installment sales (Form 6252)** of land and other investments on 2025 and 2026 Form 1040 copies to mail.
 - **Fixed: 2026 Schedule D lines 4 and 11.** An amount entered there in return data was dropped without a message, so the tax left it out. No app screen asked for these lines.
 - **Warning about the underpayment penalty** with 2025 and 2026 Form 1040 drafts and copies, when too little tax was withheld or paid in estimates.
