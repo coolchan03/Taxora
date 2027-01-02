@@ -1,4 +1,4 @@
-"""The 10% additional tax on early IRA and pension withdrawals on a 2025 Form 1040 filing copy: Form 5329 Part I.
+"""The 10% additional tax on early IRA and pension withdrawals on a Form 1040 filing copy: Form 5329 Part I.
 
 `form5329.part1` figures the lines. Sources: f5329--2025.pdf and f1040s2--2025.pdf (line 8 and its check box), both pinned;
 i5329--2025.pdf, read as a stored web copy on 2027-01-01 (who must file, line 2 exceptions, a form for each spouse).
@@ -7,6 +7,10 @@ Form 5329 isn't needed when every Form 1099-R shows code 1 and the tax is due on
 IRA basis. Otherwise each filer with an early withdrawal gets one. Refused rather than guessed: SIMPLE IRA withdrawals
 taxed at 25%, Roth and modified endowment withdrawals, disaster withdrawals, more than one exception for a person, and
 the exceptions not in EXCEPTIONS.
+
+For 2026 (`figure_2026`): f5329--2026.pdf and f1040s2--2026.pdf (line 5 and its check box), pinned; the 2026 Instructions for Form 5329
+(Dec 2, 2026), read as a stored web copy on 2027-01-02, keep these exceptions and the same rule on who must file. Their new exception
+24, long-term care insurance, is refused.
 """
 from decimal import Decimal
 
@@ -21,11 +25,30 @@ FIRST_HOME = Decimal("10000")
 NAMES = {"ira": "IRA", "pension": "pension"}
 
 
+def figure_2026(q, income, conversion):
+    """`figure` for a 2026 return file, whose `income` has the taxable IRA and pension amounts; asks when nothing was said."""
+    said = q.get("no_early_withdrawals")
+    if "no_early_withdrawals" in q and (said is not True or "early_withdrawals" in q):
+        raise _no("no_early_withdrawals can only be true, and not both it and early_withdrawals can be given.")
+    retired = {"4b": income["ira_taxable"] - conversion, "5b": income["pensions_taxable"]}
+    older = all(q[who].get("born_before_1962") for who in ("taxpayer", "spouse") if who in q)
+    if sum(retired.values()) > 0 and not (said or older or "early_withdrawals" in q):
+        raise _no("Money taken out of an IRA or pension before age 59½ can owe a 10% additional tax.",
+                  "Set no_early_withdrawals true if none was, or give early_withdrawals.")
+    return figure(q, retired) if "early_withdrawals" in q else None
+
+
+def values_2026(done):
+    """Form 5329 values for each filer who needs one, in order; [] when the tax goes straight to Schedule 2."""
+    return [{(1, n): lines[n] for n in "1234"} | ({(1, "2.exception"): lines["number"]} if lines["number"] != "none" else {})
+            for lines in done["people"].values()] if done and not done["direct"] else []
+
+
 def figure(q, retired):
     """{"people": {who: lines}, "tax": amount, "direct": whether Form 5329 isn't needed}, or None without the entry."""
     if "early_withdrawals" not in q:
         return None
-    if "retirement" not in q:
+    if "retirement" not in q and q.get("tax_year") != 2026:
         raise _no("early_withdrawals needs the retirement entry too.")
     given, filers = q["early_withdrawals"], [who for who in ("taxpayer", "spouse") if who in q]
     wanted = {*filers, "code_1_on_every_1099r", "facts"}

@@ -15,6 +15,7 @@ from pypdf import PdfReader, PdfWriter
 from . import individual_additional_2026
 from . import form1040_print_2026 as review
 from . import individual_care_2026
+from . import individual_early
 from . import individual_filing_savings as savings
 from . import individual_other_income as misc
 from . import individual_rental_2026 as rental
@@ -159,7 +160,7 @@ def _form8959(lines):
 
 
 def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, names, template_dir,
-          education=None, care=None, saver=None, high=None, rent=None, basis=()):
+          education=None, care=None, saver=None, high=None, rent=None, basis=(), early=None):
     """The unstamped PDF: Form 1040, then Schedules 1, B, D and 8812 as the return needs them."""
     folder = Path(template_dir)
     data = result["form1040"]
@@ -177,6 +178,8 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
         parts.append(("1040s1a", {**individual_additional_2026.print_values(senior), **owner}))
     if review._nonzero(data, "23"):
         page = review._page_values("1040s2", review._schedule2(result, data))
+        if early and early["direct"] and early["tax"]:
+            page[1, "cb12"] = "X"                             # line 5, Form 5329 not required
         parts.append(("1040s2", {**page, **named}))
     if review._nonzero(data, "20"):
         third = result["schedule3"]
@@ -200,6 +203,8 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
         parts.append(("1040sse", {**page, (1, "w1"): person["ssn"], (1, "w2"): f"{person['first']} {person['last']}"}))
     if care:
         parts.append(("2441", {**individual_care_2026.print_values(q, care), **named}))
+    for who, page in zip(early["people"] if early else (), individual_early.values_2026(early)):
+        parts.append(("5329", {**page, (1, "w_name"): f"{q[who]['first']} {q[who]['last']}", (1, "w_ssn"): q[who]["ssn"]}))
     if review._nonzero(data, "19"):
         values, checks = review._schedule8812(result, data)
         if not Decimal(values.get("16a") or "0"):           # line 16a says stop: Part II stays blank

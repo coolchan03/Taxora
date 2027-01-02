@@ -26,6 +26,7 @@ from pypdf import PdfReader, PdfWriter
 from . import individual_2026
 from . import individual_care_2026
 from . import individual_additional_2026
+from . import individual_early
 from . import individual_education
 from . import individual_filing_savings
 from . import individual_high_income
@@ -83,7 +84,7 @@ INCOME = ("wages", "medicare_wages", "interest", "dividends", "qualified_dividen
 SALES = (("1a", "short_term", (1, "w3"), (1, "w4"), (1, "w6")),
          ("8a", "long_term", (1, "w19"), (1, "w20"), (1, "w22")))
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
-DETAILS_2026 = ("rentals", "ira_deduction", "ira_basis", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
+DETAILS_2026 = ("early_withdrawals", "no_early_withdrawals", "rentals", "ira_deduction", "ira_basis", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments",
          "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers",
          "earned_income_credit", "itemized",
@@ -269,6 +270,8 @@ def _checked(q):
     income["rental"] = income["rent"]["net"] if income["rent"] else Decimal(0)
     income["ira_deduction"] = -individual_ira_2026.figure(q, sum(income[k] for k in TAXABLE), income["wages"], income["business"])
     income["basis"] = individual_ira_basis.figure_2026(q, income, income["wages"] + max(income["business"], Decimal(0)))
+    income["early"] = individual_early.figure_2026(
+        q, income, sum(Decimal(sheet.get((2, "18"), "0")) for sheet in income["basis"])) if year == 2026 else None
     if adjust["student_loan_interest"] and q["filing_status"] == "mfs":
         raise _no("The student loan interest deduction is not allowed on a separate return.",
                   "Remove student_loan_interest.")
@@ -631,6 +634,7 @@ def _compute(q):
     amt = {"schedule1a_line43": senior["43"]} if year == 2026 and senior else {"schedule1a_line37": senior["37"]} if senior else {}
     if income["rent"] and income["rent"]["most_amt"]:
         amt["other_adjustments"] = {"2l": f"{income['rent']['most_amt']:.2f}"}            # the most it could be
+    early_tax = income["early"]["tax"] if income["early"] else Decimal(0)
     given = dict(filing_status=q["filing_status"], itemized=bool(itemized), tax_year=year,
                                 schedule_a_line7=f"{itemized['7']:.2f}" if itemized else None,
                                 lines={line: f"{Decimal(v):.2f}" for line, v in entered.items()},
@@ -639,7 +643,7 @@ def _compute(q):
                                 schedule_c=income["schedule_c"], schedule_se=income["schedule_se"],
                                 qbi=_qbi(q, income, year),
                                 schedule1=_schedule1(income),
-                                schedule2={line: value for line, value in (("11", high and high["18"]), ("13c", f"{spent:.2f}"),
+                                schedule2={line: value for line, value in (("5", f"{early_tax:.2f}"), ("11", high and high["18"]), ("13c", f"{spent:.2f}"),
                                                                            ("17b", high and high["12"])) if Decimal(value or "0")} or None,
                                 amt=amt or None)
     result = form1040_from_data(**given)
@@ -659,7 +663,7 @@ def _compute(q):
     if Decimal(lines.get("17", "0")) and income["rent"] and income["rent"]["most_amt"]:
         raise _no("This return may owe the alternative minimum tax, counting all the rental depreciation and every loss carried over "
                   "as the adjustment.", "Prepare Form 6251 by hand with the true adjustment.")
-    if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")) != se_tax + spent + (Decimal(high["12"]) + Decimal(high["18"]) if high else 0):
+    if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")) != se_tax + spent + early_tax + (Decimal(high["12"]) + Decimal(high["18"]) if high else 0):
         raise _no("This return owes additional taxes that need Schedule 2, which is not printed.")
     money = lambda v: f"{Decimal(v):.2f}"
     lines.update({"1a": money(income["wages"]), "2a": money(income["tax_exempt"]), "4a": money(income["ira_distributions"]),
@@ -693,7 +697,7 @@ def _compute(q):
         schedule1.update({(2, "15"): lines["10"], (2, "26"): lines["10"]})
     extra = {"schedule1": schedule1 or None, "se_tax": se_tax,
              "qbi": result["trace"].get("qbi"), "result": result,
-             "eic": result["trace"].get("eic"), "care": care, "rent": income["rent"], "basis": income["basis"], "saver": saver, "high": high, "schedule_a": itemized,
+             "eic": result["trace"].get("eic"), "care": care, "rent": income["rent"], "basis": income["basis"], "early": income["early"], "saver": saver, "high": high, "schedule_a": itemized,
              "education": result["trace"]["form8863"] if education else None,
              "schedule_d": result["trace"]["schedule_d"] if capital else None, "income": income}
     return lines, result["trace"].get("schedule8812") if children else None, senior, extra
@@ -852,7 +856,7 @@ def build_pdf(q, template_dir, *, approval=None):
         study = individual_education.pages(q, extra["education"], _names(q)) if extra["education"] else None
         pdf = individual_2026.build(q, lines, extra["result"], kids, schedule_b, sales, senior, income=extra["income"],
                                     names=_names(q), template_dir=template_dir, education=study, care=extra["care"],
-                                    saver=extra["saver"], high=extra["high"], rent=extra["rent"], basis=extra["basis"])
+                                    saver=extra["saver"], high=extra["high"], rent=extra["rent"], basis=extra["basis"], early=extra["early"])
         return pdf if approval is not None else _stamped(pdf)
     values = _convert("1040", lines, 2025)
     values.update(_header_values(q))

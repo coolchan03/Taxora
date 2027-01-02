@@ -174,7 +174,7 @@ standard deduction, including age 65 and the senior deduction (Schedule 1-A); up
 tax credit that reduces tax (Schedule 8812); the child and dependent care credit (Form 2441); the
 retirement savings credit (Form 8880); W-2 tips, W-2 overtime and car loan interest (Schedule 1-A);
 health savings accounts (Form 8889) within the limit; a home office by the simplified method;
-high Medicare wages (Form 8959); up to three rental properties (Schedule E, Form 8582); traditional IRA contributions, and Roth conversions (Form 8606). Income can be up to $250,000 on a joint return, $125,000 on a separate one and $200,000 on others.
+high Medicare wages (Form 8959); up to three rental properties (Schedule E, Form 8582); traditional IRA contributions, and Roth conversions (Form 8606); early withdrawals (Form 5329). Income can be up to $250,000 on a joint return, $125,000 on a separate one and $200,000 on others.
 Use `born_before_1962` in place of `born_before_1961`.
 
 `child_care` holds one to three `providers` (`name`, `street`, `city`, `state`, `zip`, `tin`, `amount`, and `apt` if any), one to
@@ -187,6 +187,9 @@ a joint return, and six `facts` that must be true: `care_was_so_the_filers_could
 On a 2026 file, `ira_deduction` has the same shape as in 2025, with `age_50_by_end_of_2026` and the fact
 `traditional_ira_paid_by_april_15_2027`. `ira_basis` has the same shape too, with `paid_in_2027`; the IRA gross and taxable amounts are
 `ira_distributions` and `ira_taxable` under `income`.
+
+A 2026 file with taxable IRA or pension money needs `no_early_withdrawals` set to true, or `early_withdrawals` in the same shape as in 2025,
+unless every filer was born before 1962.
 
 On a 2026 file, `rentals` has the same shape as in 2025, with these differences. Each property gives `street`, `city`, `state`, `zip` and, if
 any, `apt` in place of `address`; other interest is line `13b`; and new buildings and appliances are refused, because they need the 2026

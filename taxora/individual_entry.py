@@ -7,6 +7,7 @@ from taxora.form8863 import AOC_QUESTIONS
 from taxora.individual_additional_2026 import EMPLOYERS, ENTRIES, OVERTIME_FACTS, TIP_FACTS
 from taxora.individual_business import STOCK_FACTS, VEHICLE_ANSWERS
 from taxora.individual_care_2026 import FACTS as CARE_FACTS
+from taxora.individual_early import EXCEPTIONS, FACTS as EARLY_FACTS
 from taxora.individual_filing_1a import CAR_FACTS
 from taxora.individual_filing_credits import BENEFIT_FACTS, BENEFITS, NO_BENEFITS, named_for
 from taxora.individual_filing_savings import FREE, HSA_AMOUNTS, HSA_FACTS_2026, ONE_HSA, SAVER_FACTS_2026, SHARE
@@ -266,6 +267,15 @@ SECTIONS = (
             "was inherited; any earlier basis agrees with the last Form 8606 filed; no rollover was still open on December 31, 2026; no "
             "contribution was taken back out or switched between a traditional and a Roth IRA; none was a disaster withdrawal or was paid "
             "back; traditional and Roth contributions for 2026 add up to $7,500 or less for each of us ($8,600 at 50 or older)", "bool")]),
+       ("Money taken out before age 59½ (2026 only)",
+        [("no_early_withdrawals", "No taxable IRA or pension money was taken out before age 59½ (leave out Roth conversions)", "bool")]
+        + [field for who, name in (("taxpayer", "You"), ("spouse", "Spouse")) for field in (
+            (f"early_withdrawals.{who}.amount", f"{name}: taxable amount taken out early", "text"),
+            (f"early_withdrawals.{who}.excepted", f"{name}: part with an exception to the 10% tax", "text"),
+            (f"early_withdrawals.{who}.exception", f"{name}: exception number from the Form 5329 instructions", tuple(EXCEPTIONS)))]
+        + [("early_withdrawals.code_1_on_every_1099r", "Box 7a of every one of these Forms 1099-R shows code 1", "bool"),
+           ("early_withdrawals.facts_true", "All of these are true: none came from a SIMPLE IRA in its first two years; none came from a Roth "
+            "account or a modified endowment contract; none was a disaster withdrawal or was paid back", "bool")]),
        ("Rental property (Schedule E, 2026 only)",
         [(f"rentals.properties.{n}.{name}", f"Property {n + 1}: {label}", kind) for n in range(3) for name, label, kind in _RENTAL]
         + [("rentals.other_expense", "What the other rental expenses are", "text"),
@@ -429,6 +439,15 @@ def build(values):
         blank = {who: "" if any(key.startswith(who + ".") for key in basis) else "0" for who in ("taxpayer", "spouse") if who in q}
         q["ira_basis"] = {**{who: {name: basis.get(f"{who}.{name}", none) for name in AMOUNTS_2026} for who, none in blank.items()},
                           "facts": dict.fromkeys(BASIS_FACTS, basis.get("facts_true") == "1")}
+    if on("no_early_withdrawals"):
+        q["no_early_withdrawals"] = True
+    early = part("early_withdrawals.")
+    if any(key.endswith((".amount", ".excepted")) for key in early):
+        q["early_withdrawals"] = {**{who: {**{name: early.get(f"{who}.{name}", "0") for name in ("amount", "excepted")},
+                                          "exception": early.get(f"{who}.exception") or ("none" if early.get(f"{who}.excepted", "0") == "0" else "")}
+                                     for who in ("taxpayer", "spouse") if who in q},
+                                  "code_1_on_every_1099r": early.get("code_1_on_every_1099r") == "1",
+                                  "facts": dict.fromkeys(EARLY_FACTS, early.get("facts_true") == "1")}
     rent = part("rentals.")
     rows = [{k.split(".", 2)[2]: v for k, v in rent.items() if k.startswith(f"properties.{n}.")} for n in range(3)]
     if any(set(row) - {"type"} for row in rows):

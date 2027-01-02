@@ -1,5 +1,13 @@
 # Taxora progress
 
+## 2027-01-02: the tax on early withdrawals on a mailed 2026 Form 1040
+
+- **Fixed:** a 2026 copy with taxable IRA or pension money didn't ask about withdrawals before age 59½, so the 10% tax could be missed. It
+  now needs `no_early_withdrawals`, or the `early_withdrawals` entry, unless every filer was 65 or older.
+- **`individual_early.figure_2026`** adds Schedule 2 line 5 and Form 5329 Part I. Hand check: 10,000 taken early owes 1,000, or 600 when
+  4,000 has an exception.
+- **Checked:** Schedule 2 page 1, Form 5329 page 1 and the phone screen were looked at.
+
 ## 2027-01-02: Form 8606 on a mailed 2026 Form 1040
 
 - **`individual_ira_basis.figure_2026`** adds IRA contributions that aren't deducted, partly taxed withdrawals and Roth conversions, with a

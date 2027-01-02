@@ -962,6 +962,7 @@ def test_2026_tax_exempt_interest_makes_more_social_security_taxable():
     """Half of 20,000 and a 20,000 pension is 5,000 over 25,000, so 2,500 is taxable; 2,000 more makes it 3,500."""
     q = wage()
     q["income"] = {"pensions": "20000", "pensions_taxable": "20000", "social_security": "20000"}
+    q["no_early_withdrawals"] = True
     assert amounts(q, "2a", "6b") == [0, 2500]
     q["tax_exempt"] = {"interest": "2000", "facts": {"none_from_private_activity_bonds": True}}
     q["confirm"]["tax_exempt_interest"] = True
@@ -1167,6 +1168,7 @@ def test_the_2026_ira_deduction_shrinks_with_a_plan_at_work(wages, people, most)
     q = investor(str(min(int(wages), 150000)), *people)
     more = str(int(wages) - int(q["income"]["wages"]))
     q["income"].update(pensions=more, pensions_taxable=more)
+    q["no_early_withdrawals"] = True
     assert f._compute(q)[3]["income"]["ira_deduction"] == -sum(Decimal(p["contribution"]) for p in people)
     who = min((w for w in ("taxpayer", "spouse") if w in q["ira_deduction"]), key=lambda w: Decimal(q["ira_deduction"][w]["contribution"]) != most)
     q["ira_deduction"][who]["contribution"] = str(most + 10)
@@ -1196,6 +1198,7 @@ def test_a_2026_ira_deduction_counts_rent_and_lowers_taxable_social_security():
     q = wage("10000", "0")
     q.update(decline_earned_income_credit=True)
     q["income"].update(pensions="10000", pensions_taxable="10000", social_security="20000")
+    q["no_early_withdrawals"] = True
     before = amounts(q, "6b")[0]                         # half of 20,000 and 20,000 is 5,000 over 25,000
     q["ira_deduction"] = {"taxpayer": ira("2000"), "facts": dict(IRA_FACTS)}
     assert (before, amounts(q, "6b")[0]) == (2500, 1500)
@@ -1231,6 +1234,8 @@ NO_BASIS = dict.fromkeys(("nondeductible", "paid_in_2027", "earlier_basis", "yea
 def with_basis(gross="0", taxable="0", q=None, **change):
     q = q or wage("60000", "9000")
     q["income"].update(ira_distributions=gross, ira_taxable=taxable)
+    if Decimal(taxable):
+        q["no_early_withdrawals"] = True
     q["ira_basis"] = {"taxpayer": {**NO_BASIS, **change}, "facts": dict(BASIS_FACTS)}
     return q
 
@@ -1302,3 +1307,84 @@ def test_the_entry_form_takes_2026_ira_basis():
     both = individual_entry.build({**typed, "filing_status": "mfj"})["ira_basis"]
     assert both["spouse"] == NO_BASIS
     assert "ira_basis" not in individual_entry.build({"tax_year": "2026"})
+
+
+EARLY_FACTS = dict.fromkeys(("no_simple_ira_in_its_first_two_years", "no_roth_or_modified_endowment_distribution",
+                             "no_disaster_distribution_or_repayment"), True)
+
+
+def cashed(amount="10000", excepted="0", exception="none", code_1=True, q=None):
+    """50,000 of wages and 10,000 of pension money taken out early: 1,000 of additional tax."""
+    if q is None:
+        q = wage("50000", "9000")
+        q["income"].update(pensions="10000", pensions_taxable="10000")
+    q.pop("no_early_withdrawals", None)
+    q["early_withdrawals"] = {"taxpayer": {"amount": amount, "excepted": excepted, "exception": exception},
+                              "code_1_on_every_1099r": code_1, "facts": dict(EARLY_FACTS)}
+    return q
+
+
+def copy_of(q):
+    from io import BytesIO
+    from pypdf import PdfReader
+    return PdfReader(BytesIO(f.build_pdf(q, templates(), approval=approve(q))))
+
+
+def test_2026_early_withdrawals_owe_the_additional_tax():
+    """60,000 - 16,100 = 43,900: 1,240 + 12% x (43,925 - 12,400) = 5,023."""
+    assert amounts(cashed(), "16", "23", "24") == [5023, 1000, 6023]
+    assert amounts(cashed(excepted="4000", exception="05", code_1=False), "23") == [600]
+
+
+def test_a_2026_early_withdrawal_with_code_1_needs_no_form_5329():
+    text = [p.extract_text() for p in copy_of(cashed()).pages]
+    assert not any("Additional Taxes on Qualified Plans" in t for t in text)
+    from taxora import individual_early
+    assert individual_early.values_2026(f._compute(cashed())[3]["early"]) == []
+
+
+def test_the_2026_form_5329_page():
+    from taxora import individual_early
+    done = f._compute(cashed(excepted="4000", exception="05", code_1=False))[3]["early"]
+    page, = individual_early.values_2026(done)
+    assert {k: page[1, k] for k in ("1", "2", "2.exception", "3", "4")} == {
+        "1": "10000.00", "2": "4000.00", "2.exception": "05", "3": "6000.00", "4": "600.00"}
+    text = [p.extract_text() for p in copy_of(cashed(excepted="4000", exception="05", code_1=False)).pages]
+    assert sum("Additional Taxes on Qualified Plans" in t for t in text) == 1
+
+
+def test_a_2026_conversion_owes_no_additional_tax():
+    assert amounts(cashed("4000", q=drawn()), "23") == [400]
+    with pytest.raises(ValueError, match="more than the taxable"):
+        f.compute(cashed("4001", q=drawn()))
+
+
+@pytest.mark.parametrize("make, why", [
+    (lambda: {k: v for k, v in drawn().items() if k != "no_early_withdrawals"}, "59"),
+    (lambda: {**cashed(), "no_early_withdrawals": True}, "both"),
+    (lambda: {**wage(), "no_early_withdrawals": False}, "no_early_withdrawals"),
+    (lambda: cashed("10001"), "more than the taxable"),
+    (lambda: cashed(excepted="1", exception="07"), "IRA"),
+    (lambda: cashed(excepted="1", exception="24"), "exception"),
+])
+def test_2026_early_withdrawals_it_cannot_figure_are_refused(make, why):
+    with pytest.raises(ValueError, match=why):
+        f.compute(make())
+
+
+def test_filers_over_65_are_not_asked_about_early_withdrawals():
+    q = wage()
+    q["income"].update(pensions="10000", pensions_taxable="10000")
+    q["taxpayer"]["born_before_1962"] = q["confirm"]["age_65_or_blind"] = True
+    assert amounts(q, "5b") == [10000]
+
+
+def test_the_entry_form_takes_2026_early_withdrawals():
+    from taxora import individual_entry
+    typed = {"tax_year": "2026", "filing_status": "single", "early_withdrawals.facts_true": "1", "early_withdrawals.code_1_on_every_1099r": "1",
+             "early_withdrawals.taxpayer.amount": "10000"}
+    assert set(typed) <= {name for _title, fields in individual_entry.SECTIONS for name, *_ in fields}
+    assert individual_entry.build(typed)["early_withdrawals"] == cashed()["early_withdrawals"]
+    row = lambda **more: individual_entry.build({**typed, **{"early_withdrawals.taxpayer." + k: v for k, v in more.items()}})["early_withdrawals"]["taxpayer"]
+    assert row(excepted="0")["exception"] == "none" and row(excepted="5")["exception"] == "" and row(exception="05")["exception"] == "05"
+    assert individual_entry.build({"tax_year": "2026", "no_early_withdrawals": "1"})["no_early_withdrawals"] is True
