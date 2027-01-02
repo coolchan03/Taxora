@@ -1980,6 +1980,42 @@ def test_a_senior_can_also_deduct_overtime():
     assert (1, "4a") not in sheet and (2, "23") not in sheet
 
 
+def two_job_waiter():
+    """The waiter with 5,000 of tips from one job and 3,000 from another: the same 8,000."""
+    q = waiter()
+    facts = {name: True for name in TIP_FACTS if name != "one_employer_and_one_occupation"}
+    del q["tips"]
+    q["tips_by_employer"] = {"employers": [{"employer": "Blue Cafe", "amount": "5000"}, {"employer": "Red Grill", "amount": "3000"}],
+                             "facts": {**facts, "one_tipped_occupation_for_each_person": True}}
+    return q
+
+
+def test_tips_from_two_jobs_go_on_line_4c_with_zero_on_4a_and_4b():
+    one, two = f.figure(waiter())["1040s1a"], f.figure(two_job_waiter())["1040s1a"]
+    assert _amounts(two, (1, "4a"), (1, "4b"), (1, "4c"), (1, "6"), (1, "13"), (2, "38")) == [0, 0, 8000, 8000, 8000, 12200]
+    assert {k: v for k, v in one.items() if k != (1, "4a")} == {k: v for k, v in two.items() if k != (1, "4a")}
+
+
+def test_line_4c_for_several_jobs_is_labelled_unverified():
+    assert "UNVERIFIED" in f.before_mailing(two_job_waiter()) and "UNVERIFIED" not in f.before_mailing(waiter())
+
+
+@pytest.mark.parametrize("change,why", [
+    (lambda q: q["tips_by_employer"]["employers"].pop(), "two to ten"),
+    (lambda q: q["tips_by_employer"]["employers"][1].update(employer="blue  cafe"), "twice"),
+    (lambda q: q["tips_by_employer"]["employers"][1].update(employer=" "), "name"),
+    (lambda q: q["tips_by_employer"]["employers"][1].update(amount="0"), "more than zero"),
+    (lambda q: q["tips_by_employer"]["employers"][1].update(amount="53000"), "more than the wages"),
+    (lambda q: q["tips_by_employer"]["facts"].update(no_form_4137=False), "no_form_4137"),
+    (lambda q: q.update(tips=waiter()["tips"]), "not both"),
+])
+def test_tips_from_several_jobs_it_cannot_take_are_refused(change, why):
+    q = two_job_waiter()
+    change(q)
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(q)
+
+
 def _without_entries(q):
     for name in ("tips", "overtime", "car_loans"):
         del q[name]

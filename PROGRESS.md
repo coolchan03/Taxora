@@ -1,5 +1,9 @@
 # Taxora progress
 
+## 2027-01-02: tips from more than one job on a mailed 2025 Form 1040
+
+- **`tips_by_employer`** lists two to ten jobs and prints zero on Schedule 1-A lines 4a and 4b and the total on 4c. Hand check: 5,000 and 3,000 give the same 8,000 deduction as one job. The 4c rule is marked UNVERIFIED (see KNOWN_ISSUES.md).
+
 ## 2027-01-02: versions 1.0.15 to 1.0.21 combined with this branch
 
 - Those versions were released from `claude/peaceful-fermi-49aqjv` while this branch grew its own Form 1040 and 1120-S copies. Both are kept: 2026 returns and return files those versions saved use `taxora/individual_simple.py`; 2025 returns typed now use `taxora/individual_filing.py`. `individual_simple.wants` tells the files apart.

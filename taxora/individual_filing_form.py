@@ -11,6 +11,7 @@ from .diagnostics import refuse
 from . import individual_home, individual_simple
 from .individual_business import SAME_ADDRESS
 from .individual_equipment import YEARS
+from .individual_filing_1a import ENTRIES, SEVERAL_JOBS_NOTE
 from .individual_schedules import MOST_DEPENDENTS, SPECIAL
 
 YES_NO = (("yes", "Yes"), ("no", "No"))
@@ -228,6 +229,10 @@ _TIP_FACTS = (_SSN_FACT,
     ("one_employer_and_one_occupation", "All the tips came from one job with one employer"),
     ("in_w2_box_7_with_box_5_of_176100_or_less", "The tips are in box 7 of that W-2, and its box 5 is $176,100 or less"),
     ("no_form_4137", "No tips went unreported to the employer (no Form 4137)"))
+_EMPLOYER_FACTS = (_SSN_FACT, _TIP_FACTS[1],
+    ("one_tipped_occupation_for_each_person", "Each person who got tips did the same kind of tipped work at every job"),
+    ("in_w2_box_7_with_box_5_of_176100_or_less", "The tips are in box 7 of the Forms W-2, and box 5 of each one is $176,100 or less"),
+    _TIP_FACTS[4])
 _OVERTIME_FACTS = (_SSN_FACT,
     ("only_the_premium_the_fair_labor_standards_act_requires",
      "The amount is only the extra half-time pay that federal law (the Fair Labor Standards Act) requires"),
@@ -715,7 +720,13 @@ def screens():
         _screen("Tips (Schedule 1-A)", [
             _money("tips.amount", "Qualified tips", "From box 7 of the W-2.", optional=False),
             *(_fact("tips.facts." + name, label) for name, label in _TIP_FACTS)],
-            gate=_ask("gate.tips", "Deduct tips?")),
+            gate=_ask("gate.tips", "Deduct tips from one job?")),
+        _screen("Tips from more than one job (Schedule 1-A)", [_fact("tips_by_employer.facts." + name, label) for name, label in _EMPLOYER_FACTS],
+            gate=_ask("gate.tips_by_employer", "Deduct tips from more than one job?", "On a joint return, count both spouses' jobs."),
+            tables=[_table("tips_by_employer.employers", "Employer", "Add an employer", 10, [
+                _f("employer", "Employer's name"),
+                _money("amount", "Qualified tips from this employer", "From box 7 of the W-2.", optional=False)])],
+            note=SEVERAL_JOBS_NOTE),
         _screen("Overtime (Schedule 1-A)", [
             _money("overtime.amount", "Qualified overtime pay", "With time-and-a-half pay, one-third of the total overtime pay.", optional=False),
             *(_fact("overtime.facts." + name, label) for name, label in _OVERTIME_FACTS)],
@@ -903,7 +914,7 @@ GATES = {"gate.payroll_withheld": ("payroll_taxes_withheld",), "gate.released": 
          "gate.depreciation": ("depreciation",),
          "gate.adjustments": ("adjustments",), "gate.ira": ("ira_deduction",), "gate.ira_basis": ("ira_basis",), "gate.rollovers": ("rollovers",), "gate.ira_gifts": ("charitable_ira_gifts",), "gate.officer": ("public_safety_premiums",),
          "gate.rentals": ("rentals",), "gate.k1": ("k1_income",), "gate.child_care": ("child_care",), "gate.education": ("education",),
-         "gate.tips": ("tips",), "gate.overtime": ("overtime",), "gate.car_loans": ("car_loans",),
+         "gate.tips": ("tips",), "gate.tips_by_employer": ("tips_by_employer",), "gate.overtime": ("overtime",), "gate.car_loans": ("car_loans",),
          "gate.savers": ("savers_credit",), "gate.hsa": ("hsa",), "gate.home_energy": ("home_energy",), "gate.foreign_tax": ("foreign_tax",), "gate.high": ("high_income",), "gate.business_deduction": ("business_deduction",),
          "gate.other_income": ("other_income",)}
 
@@ -1018,7 +1029,7 @@ def _join(q, answers):
         q["confirm"]["claims_earned_income_credit"] = False
     if q.get("dependents") or q["filing_status"] == "hoh":
         q.setdefault("claims", {}).update({name: shared[path.split(".")[1]] for path, name in SHARED.items()})
-    q["confirm"]["tips_overtime_or_car_loan_deduction"] = any(name in q for name in ("tips", "overtime", "car_loans"))
+    q["confirm"]["tips_overtime_or_car_loan_deduction"] = any(name in q for name in ENTRIES)
     if "marketplace" in q and q["marketplace"]["same_every_month"] and q["marketplace"].pop("months"):
         raise _no("Months of Marketplace coverage are listed, but the answer says every month was the same.",
                   "Remove the months, or answer No.")

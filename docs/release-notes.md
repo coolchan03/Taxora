@@ -83,7 +83,7 @@ More of the app works without writing files by hand, and more returns can be mai
 - **2025 Form 1040 copies to mail** take up to three rental properties on Schedule E, and Form 8582 when a rental loss is limited or carried over. A building first rented in 2025 is depreciated on Form 4562.
 - **2025 Form 1040 copies to mail** also depreciate a business vehicle first used in 2018 to 2024, and deduct new appliances for a rental.
 - **2025 Form 1040 copies to mail** take the child care credit (Form 2441) and the education credits (Form 8863), with Schedule 3.
-- **2025 Form 1040 copies to mail** deduct tips, overtime pay and interest on up to two car loans (Schedule 1-A).
+- **2025 Form 1040 copies to mail** deduct tips (from one job or several), overtime pay and interest on up to two car loans (Schedule 1-A).
 - **2025 Form 1040 copies to mail** take the saver's credit (Form 8880) and one health savings account (Form 8889), with coverage for all or part of the year.
 - **Early IRA and pension withdrawals** add the 10% tax, on Schedule 2 alone or with Form 5329 for each filer who has an exception.
 - **Foreign bank and investment accounts** fill Part III of Schedule B, when they are small enough not to need Form 8938.

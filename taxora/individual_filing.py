@@ -107,7 +107,7 @@ def _checked(q):
         raise _no("A filing copy needs these answered false: " + ", ".join(unanswered or sorted(confirm)) + ".",
                   "A return where one of these is true needs forms this printer does not produce.")
     if any(name in q for name in additional.ENTRIES) != confirm["tips_overtime_or_car_loan_deduction"]:
-        raise _no("confirm tips_overtime_or_car_loan_deduction must be true exactly when tips, overtime or car_loans is given.")
+        raise _no("confirm tips_overtime_or_car_loan_deduction must be true exactly when tips, tips_by_employer, overtime or car_loans is given.")
     if type(q["digital_assets"]) is not bool:
         raise _no("digital_assets must be true or false.")
     problems = []
@@ -488,7 +488,8 @@ def before_mailing(q):
               *(["each Form 1099-R or W-2G that shows federal tax withheld"] if Decimal(str(q["payments"].get("form1099_withholding", "0"))) else []),
               *(f"the other parent's signed Form 8332 for {p['first'].strip()} {p['last'].strip()}" for p in q.get("dependents", []) if p.get("form_8332"))]
     sign = "Both filers sign and date it by hand." if "spouse" in q else "Sign and date it by hand."
-    return sign + (" Attach " + "; ".join(papers) + "." if papers else "")
+    unsure = " " + additional.SEVERAL_JOBS_NOTE if "tips_by_employer" in q else ""
+    return sign + (" Attach " + "; ".join(papers) + "." if papers else "") + unsure
 
 
 def _header_values(q):
