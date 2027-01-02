@@ -107,7 +107,7 @@ def _property(row, n):
             "appliances": appliances, "older": older}
 
 
-def _limit(rows, status, modified_income):
+def _limit(rows, status, modified_income, year=2025):
     """Set line 22 of each row; return the Form 8582 lines, or None when it isn't needed."""
     net, prior = sum(row["current"] for row in rows), sum(Decimal(row["prior_unallowed"]) for row in rows)
     available = {row["name"]: max(-row["current"], Decimal(0)) + Decimal(row["prior_unallowed"]) for row in rows}
@@ -118,7 +118,7 @@ def _limit(rows, status, modified_income):
         form = {"1a": total(max(row["current"], Decimal(0)) for row in rows),
                 "1b": total(max(-row["current"], Decimal(0)) for row in rows), "1c": f"{prior:.2f}", "6": magi}
         form.update(form8582(filing_status=status, magi=magi, rental_income=form["1a"], rental_loss=f"-{form['1b']}",
-                             rental_prior=f"-{form['1c']}", other_income="0", other_loss="0", other_prior="0"))
+                             rental_prior=f"-{form['1c']}", other_income="0", other_loss="0", other_prior="0", tax_year=year))
         parts = allocate_8582(filing_status=status, magi=magi, activities=[
             {"name": row["name"], "kind": "rental", "current": f"{row['current']:.2f}", "prior": row["prior_unallowed"]} for row in rows])
         allowed.update({row["name"]: Decimal(row["col_c"]) for row in parts["part8"]})

@@ -13,6 +13,7 @@ from taxora.individual_filing_savings import FREE, HSA_AMOUNTS, HSA_FACTS_2026, 
 from taxora.individual_high_income import FACTS as HIGH_INCOME_FACTS
 from taxora.individual_home import SIMPLE_FACTS
 from taxora.individual_other_income import FACTS as OTHER_FACTS, TAX_EXEMPT_FACTS
+from taxora.individual_rental_2026 import FACTS as RENTAL_FACTS
 from taxora.individual_simple import CONFIRM_NOT, DEPENDENT, INCOME, RELATIONS
 
 # kind: "text", "bool" (a check box), or a tuple of choices.
@@ -67,6 +68,18 @@ def _hsa(entry):
             (f"{entry}.distributions", "Money taken out in the year (Form 1099-SA box 1), 0 if none", "text"),
             (f"{entry}.medical_expenses", "Medical costs paid with that money, 0 if none", "text"),
             (f"{entry}.free_of_the_20_percent_tax", "If some was spent on other things: the part taken out after age 65, disability or death", "text")]
+
+
+_RENTAL = (("street", "street address", "text"), ("apt", "apartment number", "text"), ("city", "city or town", "text"),
+           ("state", "state, two letters", "text"), ("zip", "ZIP code", "text"),
+           ("type", "kind: 1 single family, 2 multi-family, 4 commercial", ("1", "2", "4")),
+           ("fair_rental_days", "days rented in 2026", "text"), ("rents", "rent received", "text"),
+           *((line, f"line {line}, {label}", "text") for line, label in (
+               ("5", "advertising"), ("6", "travel, with no car expenses"), ("7", "cleaning and maintenance"), ("8", "commissions"),
+               ("9", "insurance"), ("10", "legal and other professional fees"), ("11", "management fees"),
+               ("12", "mortgage interest paid to banks"), ("13b", "other interest"), ("14", "repairs"), ("15", "supplies"),
+               ("16", "taxes"), ("17", "utilities"), ("18", "depreciation, from the depreciation schedule"), ("19", "other expenses"))),
+           ("prior_unallowed_loss", "loss carried over from the 2025 Form 8582", "text"))
 
 
 SECTIONS = (
@@ -231,6 +244,17 @@ SECTIONS = (
             "unemployment; I kept any jury pay", "bool"),
            ("tax_exempt.interest", "Tax-exempt interest (1099-INT box 8)", "text"),
            ("tax_exempt.facts_true", "None of the tax-exempt interest is from private activity bonds", "bool")]),
+       ("Rental property (Schedule E, 2026 only)",
+        [(f"rentals.properties.{n}.{name}", f"Property {n + 1}: {label}", kind) for n in range(3) for name, label, kind in _RENTAL]
+        + [("rentals.other_expense", "What the other rental expenses are", "text"),
+           ("rentals.made_1099_payments", "The rentals made payments that need a Form 1099", "bool"),
+           ("rentals.will_file_1099s", "Those Forms 1099 were filed or will be", "bool"),
+           ("rentals.facts_true", "All of these are true: a filer owned at least 10% of every property and made its decisions, in 2026 and "
+            "in any year a loss is carried over from; there are no other passive investments or passive credits; the filers could lose "
+            "everything put into the rentals; no filer or relative used a property; there were no hotel-style services, and the average "
+            "stay was over 7 days; there are no car or truck expenses; no depreciation, section 179 deduction or amortization started in "
+            "2026; the rentals are not a trade or business for the qualified business income deduction; no property was rented to a "
+            "filer's own business; none was sold in 2026", "bool")]),
        ("Direct deposit and IRS PINs (2026 only)",
         [("direct_deposit.routing_number", "Refund: bank routing number", "text"), ("direct_deposit.account_number", "Refund: account number", "text"),
          ("direct_deposit.account_type", "Refund: kind of account", ("checking", "savings")),
@@ -371,6 +395,14 @@ def build(values):
         true = found.pop("facts_true", None) == "1"
         if found:
             q[name] = {**found, "facts": dict.fromkeys(facts, true)}
+    rent = part("rentals.")
+    rows = [{k.split(".", 2)[2]: v for k, v in rent.items() if k.startswith(f"properties.{n}.")} for n in range(3)]
+    if any(set(row) - {"type"} for row in rows):
+        whole = lambda row: {**row, **({"fair_rental_days": int(row["fair_rental_days"])} if row.get("fair_rental_days", "").isdigit() else {})}
+        q["rentals"] = {"properties": [whole(row) for row in rows if set(row) - {"type"}], "made_1099_payments": on("rentals.made_1099_payments"),
+                        "facts": dict.fromkeys(RENTAL_FACTS, rent.get("facts_true") == "1"),
+                        **({"will_file_1099s": on("rentals.will_file_1099s")} if on("rentals.made_1099_payments") else {}),
+                        **({"other_expense": rent["other_expense"]} if "other_expense" in rent else {})}
     bank = part("direct_deposit.")
     if set(bank) - {"account_type"}:
         q["direct_deposit"] = {name: bank.get(name, "") for name in ("routing_number", "account_number", "account_type")}

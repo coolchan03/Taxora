@@ -1009,3 +1009,121 @@ def test_the_entry_form_takes_the_2026_details():
     assert (got["direct_deposit"], got["identity_pins"]) == (banked()["direct_deposit"], banked()["identity_pins"])
     assert got["confirm"]["tax_exempt_interest"] is got["confirm"]["identity_protection_pin"] is True
     assert "direct_deposit" not in individual_entry.build({"tax_year": "2026", "direct_deposit.account_type": "checking"})
+
+
+RENTAL_FACTS = dict.fromkeys((
+    "actively_managed_every_property", "rentals_are_the_only_passive_activities_and_there_are_no_passive_credits", "all_amounts_at_risk",
+    "no_personal_use", "no_hotel_style_services_or_average_stays_of_seven_days_or_less", "no_car_expenses",
+    "nothing_first_depreciated_in_2026_and_no_section_179_or_amortization", "not_a_trade_or_business_for_the_qualified_business_deduction",
+    "not_rented_to_the_filers_own_business", "no_rental_property_sold_in_2026"), True)
+
+
+def house(**change):
+    return {"street": "12 Elm St", "city": "Austin", "state": "TX", "zip": "78701", "type": "1", "fair_rental_days": 365, "rents": "18000",
+            "9": "1200", "12": "4000", "14": "800", "16": "3000", "18": "5000", **change}
+
+
+def landlord(wages="60000", *properties, **change):
+    """60,000 of wages and a house: 18,000 - 14,000 = 4,000."""
+    q = wage(wages, "9000")
+    q["rentals"] = {"properties": list(properties) or [house()], "made_1099_payments": False, "facts": dict(RENTAL_FACTS), **change}
+    return q
+
+
+def rental_pages(q):
+    from taxora import individual_rental_2026
+    return individual_rental_2026.print_values(q, f._compute(q)[3]["rent"])
+
+
+def test_2026_rent_is_taxed():
+    """64,000 - 16,100 = 47,900: 1,240 + 12% x (47,925 - 12,400) = 5,503."""
+    assert amounts(landlord(), "8", "11a", "15", "16") == [4000, 64000, 47900, 5503]
+
+
+def test_the_2026_schedule_e_pages():
+    shop = house(type="4", apt="2", rents="9000", **{"13b": "700", "19": "100"})
+    form = rental_pages(landlord("60000", house(), shop, other_expense="Pest control", made_1099_payments=True, will_file_1099s=True))
+    page = form["1040se"]
+    assert set(form) == {"1040se"}
+    assert (page[1, "1a.A.street"], page[1, "1a.B.apt"], page[1, "1a.B.city"], page[1, "1a.A.state"], page[1, "1a.A.zip"]) == (
+        "12 Elm St", "2", "Austin", "TX", "78701")
+    assert (page[1, "1b.A"], page[1, "1b.B"], page[1, "2.B.rental_days"], page[1, "2.B.personal_days"]) == ("1", "4", "365", "0")
+    assert (1, "A.yes") in page and (1, "B.yes") in page and page[1, "19.text"] == "Pest control"
+    line = lambda *keys: [Decimal(page[1, k]) for k in keys]
+    assert line("3", "18", "20", "21") == [18000, 5000, 14000, 4000] and (1, "22") not in page
+    assert line("3.B", "13b.B", "19.B", "20.B", "21.B", "22.B") == [9000, 700, 100, 14800, -5800, 5800]
+    assert line("23a", "23c", "23d", "23e") == [27000, 8000, 10000, 28800]
+    assert [Decimal(page[2, k]) for k in ("24", "25", "26")] == [4000, 5800, -1800]
+
+
+def limited_landlord():
+    """A 26,000 loss and 500 from 2025; 120,000 of other income allows half of 30,000: 105,000 is left."""
+    return landlord("120000", house(**{"18": "35000"}, prior_unallowed_loss="500"))
+
+
+def test_a_2026_rental_loss_is_limited_on_form_8582():
+    """105,000 - 16,100 = 88,900: 5,800 + 22% x (88,925 - 50,400) = 14,275.50."""
+    assert amounts(limited_landlord(), "8", "11a", "16") == [-15000, 105000, 14276]
+    form = rental_pages(limited_landlord())
+    got = [Decimal(form["8582"][1, k]) for k in ("1a", "1b", "w3", "1d", "3", "4", "5", "6", "7", "8", "9", "10", "11")]
+    assert got == [0, 26000, 500, -26500, -26500, 26500, 150000, 120000, 30000, 15000, 15000, 0, 15000]
+    assert Decimal(form["1040se"][1, "22"]) == 15000
+
+
+def test_2026_income_for_form_8582_leaves_out_social_security_and_half_the_self_employment_tax():
+    q = home_worker()
+    q["rentals"] = landlord("0", house(**{"18": "10000"}, prior_unallowed_loss="100"))["rentals"]
+    q["income"]["social_security"] = "20000"
+    done = f._compute(q)[3]
+    profit = Decimal(done["income"]["schedule_c"]["line31"])
+    assert Decimal(done["rent"]["form8582"]["6"]) == Decimal(q["income"].get("wages", "0")) + profit
+
+
+@pytest.mark.parametrize("make, why", [
+    (lambda: landlord("60000", house(**{"13a": "100"})), "car"),
+    (lambda: landlord("60000", house(building_first_rented="2026-07-15")), "2026 Form 4562"),
+    (lambda: landlord("60000", house(new_appliances="500")), "2026 Form 4562"),
+    (lambda: landlord("60000", house(type="3")), "type"),
+    (lambda: landlord("60000", house(city="")), "city"),
+    (lambda: landlord("60000", house(state="Texas")), "state"),
+    (lambda: landlord("60000", house(**{"19": "5"})), "other_expense"),
+    (lambda: landlord("60000", facts={**RENTAL_FACTS, "no_personal_use": False}), "no_personal_use"),
+    (lambda: landlord("60000", *[house()] * 4), "three"),
+    (lambda: landlord("10000", house(**{"18": "40000"})), "net operating loss"),
+    (lambda: landlord("120000", house(rents="150000", **{"18": "120000"})), "alternative minimum tax.*depreciation"),
+])
+def test_2026_rentals_it_cannot_figure_are_refused(make, why):
+    with pytest.raises(ValueError, match=why):
+        f.compute(make())
+
+
+def test_2026_rentals_on_a_separate_return_are_refused():
+    q = landlord()
+    q["filing_status"] = "mfs"
+    q["mfs"] = {"spouse_name": "Pat Sample", "spouse_ssn": "000-00-0002", "spouse_itemizes": False, "lived_apart_all_year": True}
+    with pytest.raises(ValueError, match="separate"):
+        f.compute(q)
+
+
+def test_2026_rentals_reach_the_copy_in_order():
+    from io import BytesIO
+    from pypdf import PdfReader
+    q = limited_landlord()
+    text = [p.extract_text() for p in PdfReader(BytesIO(f.build_pdf(q, templates(), approval=approve(q)))).pages]
+    at = lambda words: next(n for n, t in enumerate(text) if words in t)
+    assert at("Additional Income and Adjustments") < at("Supplemental Income and Loss") < at("Passive Activity Loss")
+    assert "12 Elm St" in text[at("Supplemental Income and Loss")] and "15000.00" in text[at("Supplemental Income and Loss")]
+
+
+def test_the_entry_form_takes_2026_rentals():
+    from taxora import individual_entry
+    p = "rentals.properties.0."
+    typed = {"tax_year": "2026", "filing_status": "single", "rentals.facts_true": "1", "rentals.other_expense": "Pest control",
+             p + "street": "12 Elm St", p + "city": "Austin", p + "state": "TX", p + "zip": "78701", p + "type": "1", p + "fair_rental_days": "365",
+             p + "rents": "18000", p + "9": "1200", p + "12": "4000", p + "14": "800", p + "16": "3000", p + "18": "5000", p + "19": "50"}
+    assert set(typed) <= {name for _title, fields in individual_entry.SECTIONS for name, *_ in fields}
+    got = individual_entry.build(typed)["rentals"]
+    assert got == landlord("60000", house(**{"19": "50"}), other_expense="Pest control")["rentals"]
+    paid = individual_entry.build({**typed, "rentals.made_1099_payments": "1"})["rentals"]
+    assert paid["made_1099_payments"] is True and paid["will_file_1099s"] is False
+    assert "rentals" not in individual_entry.build({"tax_year": "2026"})

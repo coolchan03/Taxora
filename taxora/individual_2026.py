@@ -17,6 +17,7 @@ from . import form1040_print_2026 as review
 from . import individual_care_2026
 from . import individual_filing_savings as savings
 from . import individual_other_income as misc
+from . import individual_rental_2026 as rental
 from . import individual_simple_business as individual_business
 from . import print_2026
 from .form1065_pdf import _append_statements, _statement_lines
@@ -158,7 +159,7 @@ def _form8959(lines):
 
 
 def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, names, template_dir,
-          education=None, care=None, saver=None, high=None):
+          education=None, care=None, saver=None, high=None, rent=None):
     """The unstamped PDF: Form 1040, then Schedules 1, B, D and 8812 as the return needs them."""
     folder = Path(template_dir)
     data = result["form1040"]
@@ -189,6 +190,9 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
         page = review._page_values("1040sd", values, checks)
         # ``sales`` holds columns (d) and (e); no opportunity fund disposal.
         parts.append(("1040sd", {**page, **sales, **owner, (1, "cb2"): "X"}))
+    rentals = rental.print_values(q, rent) if rent else {}
+    if rent:
+        parts.append(("1040se", {**rentals["1040se"], **named}))
     if income["schedule_se"]:
         values, checks = review._schedule_se(result, data)
         person = q[q["business"]["who"]]
@@ -211,6 +215,8 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
         parts.append(("8995", _form8995(q, result["trace"]["qbi"], names)))
     if high:
         parts.append(("8959", {**_form8959(high), **named}))
+    if "8582" in rentals:
+        parts.append(("8582", {**rentals["8582"], **named}))
     writer = PdfWriter()
     seen = set()
     for form, values in parts:

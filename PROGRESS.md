@@ -1,5 +1,13 @@
 # Taxora progress
 
+## 2027-01-02: rental property on a mailed 2026 Form 1040
+
+- **`individual_rental_2026`** adds up to three properties on Schedule E, with Form 8582 when the loss has to be limited. Hand checks:
+  4,000 of rent after expenses makes the tax 5,503 on 60,000 of wages. A 26,500 loss with 120,000 of other income is held to 15,000.
+- The 2026 Instructions for Schedule E (Nov 19, 2026) and for Form 8582 were read as stored web copies. Anything first depreciated in
+  2026 is refused, because the 2026 Form 4562 is not on hand.
+- **Checked:** Schedule E pages 1 and 2, Form 8582 pages 1 and 2, and the phone screen were looked at.
+
 ## 2027-01-02: direct deposit and other ordinary income on a mailed 2026 Form 1040
 
 - A 2026 copy now takes direct deposit, IRS identity PINs, tax-exempt interest, other ordinary income on Schedule 1, and the penalty on
