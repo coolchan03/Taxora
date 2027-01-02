@@ -10,6 +10,7 @@ A child released by the other parent counts for the child tax credit and the cre
 household, the earned income credit or the child care credit. The signed Form 8332 is attached by hand.
 """
 import re
+import re
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -159,10 +160,61 @@ def credit_impossible(q, income, children):
 
 
 ITEMS = ("medical", "state_income_tax", "sales_tax", "real_estate_tax", "personal_property_tax",
-         "mortgage_interest_1098", "mortgage_average_balance", "cash_gifts", "gambling_losses")
+         "mortgage_interest_1098", "mortgage_average_balance", "cash_gifts", "gambling_losses",
+         "mortgage_before_december_16_2017", "seller_interest")
+SELLER = ("seller_name", "seller_id", "seller_address")
 ITEM_FACTS = ("net_of_reimbursements", "mortgage_used_only_for_home", "gifts_to_public_charities_with_records",
               "no_gift_carryover")
-MORTGAGE_LIMIT = Decimal("750000")  # the lowest debt limit, so a larger loan is refused, not figured
+NEWER_DEBT, OLDER_DEBT = Decimal(750000), Decimal(1000000)  # debt since and before December 16, 2017; half on a separate return
+
+
+def mortgage_interest(have, status):
+    """(line 8a, line 8b): the home mortgage interest allowed, by Table 1 of IRS Publication 936 (2025).
+
+    Debt from before October 14, 1987 has no limit of its own. It counts here as debt from before December 16, 2017.
+    """
+    half = 2 if status == "mfs" else 1
+    total, old = have["mortgage_average_balance"], have["mortgage_before_december_16_2017"]
+    line6, line8 = min(OLDER_DEBT / half, old), NEWER_DEBT / half
+    limit = line6 if old == total or line6 >= line8 else min(line8, line6 + total - old)
+    reported, seller = have["mortgage_interest_1098"], have["seller_interest"]
+    if total <= limit:
+        return reported, seller
+    share = (limit / total).quantize(Decimal("0.001"), ROUND_HALF_UP)        # line 14
+    to_seller = (seller * share).quantize(Decimal(1), ROUND_HALF_UP)
+    return ((reported + seller) * share).quantize(Decimal(1), ROUND_HALF_UP) - to_seller, to_seller
+
+
+def _check_mortgage(given, have, status):
+    total = have["mortgage_average_balance"]
+    if (have["mortgage_interest_1098"] or have["seller_interest"]) and not total:
+        raise _no("mortgage_average_balance is needed with mortgage interest.")
+    if have["mortgage_before_december_16_2017"] > total:
+        raise _no("mortgage_before_december_16_2017 can't be more than mortgage_average_balance.")
+    most = NEWER_DEBT / (2 if status == "mfs" else 1)
+    if total > most and "mortgage_before_december_16_2017" not in given:
+        raise _no(f"Mortgage debt over ${most:,.0f} limits the interest by when each loan was taken out. Give "
+                  "mortgage_before_december_16_2017, the part of the average balance from loans taken out before "
+                  "December 16, 2017.", "Enter 0 if every loan is newer.")
+    if not have["seller_interest"]:
+        if set(SELLER) & set(given):
+            raise _no("seller_interest is needed with the seller's name, number and address.")
+        return
+    if set(SELLER) - set(given):
+        raise _no("seller_interest needs " + ", ".join(SELLER) + ".")
+    if type(given["seller_id"]) is not str or not re.fullmatch(r"\d{3}-\d{2}-\d{4}|\d{2}-\d{7}", given["seller_id"]):
+        raise _no("seller_id must be an SSN like 123-45-6789 or an EIN like 12-3456789.")
+    texts = {name: given[name] for name in SELLER}
+    if any(type(v) is not str or not v.strip() for v in texts.values()):
+        raise _no("seller_interest needs " + ", ".join(SELLER) + ".")
+    wrong = mail_problems(None, texts) + too_wide([("seller_name", _payee(given)[0], 255), ("seller_address", _payee(given)[1], 255)], 8)
+    if wrong:
+        raise _no("; ".join(wrong) + ".")
+
+
+def _payee(given):
+    """The two lines beside line 8b: who received interest that no Form 1098 reports."""
+    return f"{given['seller_name'].strip()}, {given['seller_id']}", given["seller_address"].strip()
 
 
 def figure_a(q, agi, standard):
@@ -175,8 +227,8 @@ def figure_a(q, agi, standard):
     given = q["itemized"]
     if q["confirm"]["itemizes"] is not True:
         raise _no("confirm itemizes must be true exactly when itemized is given.")
-    if type(given) is not dict or set(given) - {*ITEMS, "facts"}:
-        raise _no("itemized takes only: " + ", ".join((*ITEMS, "facts")) + ".",
+    if type(given) is not dict or set(given) - {*ITEMS, *SELLER, "facts"}:
+        raise _no("itemized takes only: " + ", ".join((*ITEMS, *SELLER, "facts")) + ".",
                   "Other itemized deductions need forms or statements this printer does not produce.")
     facts = given.get("facts")
     wrong = [f for f in ITEM_FACTS if type(facts) is not dict or facts.get(f) is not True]
@@ -185,11 +237,7 @@ def figure_a(q, agi, standard):
     have = {key: _whole_amount(given.get(key, "0"), key) for key in ITEMS}
     if "state_income_tax" in given and "sales_tax" in given:
         raise _no("Give only one of state_income_tax and sales_tax.")
-    if have["mortgage_interest_1098"] and not have["mortgage_average_balance"]:
-        raise _no("mortgage_average_balance is needed with mortgage interest.")
-    most = MORTGAGE_LIMIT / (2 if q["filing_status"] == "mfs" else 1)
-    if have["mortgage_average_balance"] > most:
-        raise _no(f"Mortgage debt over ${most:,.0f} can limit the interest, which is not figured here.")
+    _check_mortgage(given, have, q["filing_status"])
     if have["cash_gifts"] > agi * Decimal("0.60"):
         raise _no("Cash gifts over 60% of income leave a carryover, which is not figured here.")
     winnings = _whole_amount((q.get("other_income") or {}).get("gambling_winnings", "0"), "gambling_winnings")
@@ -203,7 +251,8 @@ def figure_a(q, agi, standard):
     out["5d"] = out["5a"] + out["5b"] + out["5c"]
     limit, _ = salt_limit(q["filing_status"], cents(f"{agi:.2f}"))
     out["5e"] = out["7"] = min(out["5d"], Decimal(usd(limit)))
-    out["8a"] = out["8e"] = out["10"] = have["mortgage_interest_1098"]
+    out["8a"], out["8b"] = mortgage_interest(have, q["filing_status"])
+    out["8e"] = out["10"] = out["8a"] + out["8b"]
     out["11"], out["12"] = have["cash_gifts"], donated(q, agi, have["cash_gifts"])
     out["14"], out["16"] = out["11"] + out["12"], have["gambling_losses"]
     out["17"] = out["4"] + out["7"] + out["10"] + out["14"] + out["16"]
@@ -221,6 +270,8 @@ def schedule_a_values(q, lines):
     out.update({(1, line): f"{lines[line]:.2f}" for line in shown if lines[line] or line in ("4", "17")})
     if lines["16"]:
         out[1, "w5"] = "Gambling losses"
+    if lines["8b"]:
+        out[1, "w4"] = "\n".join(_payee(q["itemized"]))
     if "sales_tax" in q["itemized"]:
         out[1, "cb1"] = "X"
     return out

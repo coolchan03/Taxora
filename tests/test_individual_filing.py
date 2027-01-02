@@ -396,6 +396,25 @@ def test_low_income_is_accepted_only_when_the_earned_income_credit_is_impossible
         f.compute(q)
 
 
+SELLER = {"seller_interest": "10000", "seller_name": "Pat Example", "seller_id": "123-45-6780",
+          "seller_address": "12 Elm St, Austin, TX 78701"}
+
+
+def big_mortgage(balance="1000000", old="0", **more):
+    """40,000 of interest. All the debt is newer: 750,000 / 1,000,000 = .750 of it counts, 30,000."""
+    q = itemizer()
+    q["itemized"].update(mortgage_interest_1098="40000", mortgage_average_balance=balance,
+                         mortgage_before_december_16_2017=old, **more)
+    return q
+
+
+def seller_financed():
+    """30,000 on a Form 1098 and 10,000 to the seller, with .750 of each counting."""
+    q = big_mortgage(**SELLER)
+    q["itemized"]["mortgage_interest_1098"] = "30000"
+    return q
+
+
 def itemizer():
     """Joint, 150,000 of wages, itemizing.
 
@@ -436,6 +455,33 @@ def test_sales_tax_checks_its_box_and_state_taxes_stop_at_the_limit():
     assert (Decimal(form[(1, "5d")]), Decimal(form[(1, "5e")])) == (47000, 40000)
 
 
+@pytest.mark.parametrize("balance,old,allowed", [
+    ("750000", "0", 40000),             # at the limit
+    ("1000000", "0", 30000),            # 750,000 / 1,000,000
+    ("1000000", "600000", 30000),       # the older 600,000 leaves the limit at 750,000
+    ("1000000", "900000", 36000),       # the older 900,000 is the limit
+    ("900000", "900000", 40000),        # under the older 1,000,000 limit
+    ("1200000", "1200000", 33320),      # 1,000,000 / 1,200,000 = .833
+])
+def test_mortgage_interest_over_the_debt_limit_follows_publication_936(balance, old, allowed):
+    form = f.figure(big_mortgage(balance, old))["1040sa"]
+    assert _amounts(form, *((1, n) for n in ("8a", "8e", "10"))) == [allowed] * 3
+
+
+def test_a_separate_return_has_half_the_mortgage_limit():
+    from taxora.individual_schedules import mortgage_interest
+    have = {"mortgage_interest_1098": Decimal(20000), "seller_interest": Decimal(0), "mortgage_average_balance": Decimal(500000),
+            "mortgage_before_december_16_2017": Decimal(0)}
+    assert mortgage_interest(have, "mfs") == (15000, 0)
+    assert mortgage_interest({**have, "mortgage_before_december_16_2017": Decimal(500000)}, "mfs") == (20000, 0)
+
+
+def test_interest_paid_to_the_seller_prints_who_was_paid():
+    form = f.figure(seller_financed())["1040sa"]
+    assert _amounts(form, *((1, n) for n in ("8a", "8b", "8e", "10"))) == [22500, 7500, 30000, 30000]
+    assert form[1, "w4"] == "Pat Example, 123-45-6780\n12 Elm St, Austin, TX 78701"
+
+
 @needs_templates
 def test_an_itemized_return_can_be_mailed():
     q = itemizer()
@@ -447,7 +493,11 @@ def test_an_itemized_return_can_be_mailed():
     (lambda q: q["confirm"].update(itemizes=False), "itemizes"),
     (lambda q: q.pop("itemized"), "itemizes"),
     (lambda q: q["itemized"].update(sales_tax="5"), "one of"),
-    (lambda q: q["itemized"].update(mortgage_average_balance="750000.01"), "750,000"),
+    (lambda q: q["itemized"].update(mortgage_average_balance="750001"), "December 16, 2017"),
+    (lambda q: q["itemized"].update(mortgage_average_balance="800000", mortgage_before_december_16_2017="800001"), "more than"),
+    (lambda q: q["itemized"].update(seller_interest="100"), "seller_name"),
+    (lambda q: q["itemized"].update(seller_name="Pat Example"), "seller_interest"),
+    (lambda q: q["itemized"].update(SELLER, seller_id="12345"), "seller_id"),
     (lambda q: q["itemized"].pop("mortgage_average_balance"), "mortgage_average_balance"),
     (lambda q: q["itemized"].update(cash_gifts="90001"), "60%"),
     (lambda q: q["itemized"].update(medical="0", real_estate_tax="0", cash_gifts="0"), "standard deduction"),

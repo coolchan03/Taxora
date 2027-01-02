@@ -1,5 +1,10 @@
 # Taxora progress
 
+## 2027-01-02: mortgage debt over the limit on a mailed 2025 Form 1040
+
+- **`individual_schedules.mortgage_interest`** figures Publication 936 Table 1, and `seller_interest` fills Schedule A line 8b with the seller's name, number and address. Hand check: 1,000,000 of newer debt counts .750 of the interest, so 30,000 and 10,000 paid become 22,500 and 7,500. 1,200,000 of older debt counts .833.
+- **Checked:** the filled Schedule A and the phone screen were looked at. Publication 936 (2025) and the 2025 Schedule A instructions were read as stored web copies.
+
 ## 2027-01-02: donated goods and gambling losses on a mailed 2025 Form 1040
 
 - **`taxora/individual_gifts.py`** fills Schedule A line 12 and Form 8283 Section A; `gambling_losses` fills line 16. Looking at the first filled page showed the description in the vehicle number box; fixed and covered by a test.
