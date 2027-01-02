@@ -77,6 +77,7 @@ More of the app works without writing files by hand, and more returns can be mai
 - **Newly final on irs.gov:** Form 8995 and the 2026 instructions for Forms 6251, 8889, 3800, 8993 and Schedule 8812. They were read as stored copies. This container's network refuses irs.gov, so none is downloaded or hash-pinned.
 - **Form 8889 for 2026** takes part-year, mixed and age 55 coverage and the spouses' split, with its own entry screen and check boxes. **Form 6251 line 4** adds the married-filing-separately amount above $640,200.
 - **2025 and 2024 fix:** Form 8889 line 1 now says family whenever December 1 was family coverage, even if self-only coverage lasted longer.
+- **Dependent care benefits (W-2 box 10)** on a 2025 Form 1040 copy to mail: Form 2441 Part III, and the smaller credit that is left.
 - **Fixed for 2026:** a business loss carried over from last year now counts in the $1,000 test for the $400 minimum business deduction. Before, a return could get $400 it wasn't due.
 - **Form 8995 for 2026:** the review set and a copy to mail both fill the official form. In the review set you enter each business for line 1, and the amounts must add up to line 2.
 - **Inventory:** `scripts/coverage_inventory.py` writes `docs/COVERAGE_INVENTORY.md` and its table; `docs/source_search_2026.csv` records the searches for 22 missing files.

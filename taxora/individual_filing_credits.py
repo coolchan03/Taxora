@@ -3,9 +3,11 @@
 `form2441_dependent_care` and `form8863` figure the credits; this module checks the entries and fills the forms.
 Sources: f2441--2025.pdf, f8863--2025.pdf and f1040s3--2025.pdf; the 2025 Instructions for Form 2441 (earned income, the
 Credit Limit Worksheet, who can be a provider) and Form 8863 (Part III, an extra page 2 for each student), read as stored
-web copies on 2027-01-01.
+web copies on 2027-01-01. For benefits from an employer, Part III's own printed lines give the arithmetic; the stored copy of
+i2441 read on 2027-01-02 is the 2026 revision, so nothing that it alone says is relied on for 2025.
 
-Refused rather than guessed: a student's or disabled filer's deemed income, benefits from an employer, 2024 expenses paid in
+Refused rather than guessed: a student's or disabled filer's deemed income, benefits that are taxable, from the filers'
+own business or carried over from 2024, 2024 expenses paid in
 2025, a household employee, a person cared for who isn't a dependent on the return, more than three providers or children, a
 second school for one student, and a credit that comes to nothing.
 """
@@ -20,6 +22,10 @@ from .text_fit import too_wide
 CARE_FACTS = ("care_was_so_the_filers_could_work", "care_was_before_age_13_or_for_a_disabled_dependent",
               "providers_were_not_the_spouse_a_parent_a_dependent_or_the_filers_child_under_19",
               "no_dependent_care_benefits_from_an_employer", "no_2024_expenses_paid_in_2025", "no_household_employee")
+NO_BENEFITS = "no_dependent_care_benefits_from_an_employer"
+BENEFIT_FACTS = ("box_10_leaves_out_amounts_already_in_box_1_wages", "no_2024_benefits_used_in_2025",
+                 "no_benefits_from_the_filers_own_business", "employer_did_not_provide_the_care_itself")
+BENEFITS = ("w2_box_10", "forfeited_or_carried_to_2026", "plan_maximum", "expenses_incurred")
 STUDENT_FACTS = ("expenses_reduced_by_scholarships_and_refunds", "not_deducted_or_used_for_another_benefit",
                  "student_not_claimed_by_anyone_else", "no_education_credit_denied_before",
                  "filers_and_students_had_tins_by_the_due_date", "form_1098t_received_or_not_required")
@@ -85,14 +91,49 @@ def _earned(q, given, income, trade):
     return parts
 
 
+def _benefits(given, joint, earned, spent, children):
+    """Form 2441 Part III lines for benefits in box 10 of a W-2, or None without them."""
+    if "benefits" not in given:
+        return None
+    row = given["benefits"]
+    if type(row) is not dict or set(row) != {*BENEFITS, "facts"}:
+        raise _no("child_care benefits needs exactly: " + ", ".join(sorted((*BENEFITS, "facts"))) + ".")
+    _facts(row["facts"], BENEFIT_FACTS, "child_care benefits")
+    amounts = {name: _whole_amount(row[name], f"child_care benefits {name}") for name in BENEFITS}
+    received, returned = amounts["w2_box_10"], amounts["forfeited_or_carried_to_2026"]
+    if not received:
+        raise _no("The child_care benefits entry has nothing in W-2 box 10.", "Remove the benefits entry.")
+    if returned > received:
+        raise _no("The benefits forfeited or carried over are more than box 10.")
+    done = care.benefits(
+        received=f"{received:.2f}", carryover_used="0", forfeited_or_carried=f"{returned:.2f}",
+        qualified_expenses=f"{amounts['expenses_incurred']:.2f}", earned_income=f"{earned[0]:.2f}",
+        spouse_earned_income=f"{earned[-1]:.2f}", plan_maximum=f"{amounts['plan_maximum']:.2f}",
+        sole_prop_partnership_amount="0", qualifying_persons=children, married_filing_jointly=joint, line30=f"{spent:.2f}",
+        reviewed=True)
+    if done["line26"]:
+        raise _no(f"${done['line26']:,.2f} of the dependent care benefits is taxable and goes on Form 1040 line 1e, which Taxora "
+                  "doesn't fill.", "Check box 10 and the care costs, or prepare the return by hand.")
+    if spent + done["line28"] > amounts["expenses_incurred"]:
+        raise _no("The costs listed for each child must leave out what the benefits paid.",
+                  "Lower them, or correct the total care costs for 2025.")
+    return {**done, "line12": received, "line13": 0, "line14": returned, "line16": amounts["expenses_incurred"],
+            "line18": earned[0], "line19": earned[-1], "line22": 0}
+
+
 def child_care(q, income, trade, agi, tax):
     """Form 2441, or None without the entry. `tax` is Form 1040 line 18."""
     if "child_care" not in q:
         return None
     given = q["child_care"]
-    if type(given) is not dict or set(given) - {"earned_income"} != {"providers", "children", "facts"}:
-        raise _no("child_care needs exactly: children, facts, providers; and earned_income on a joint return.")
-    _facts(given["facts"], CARE_FACTS, "child_care")
+    if type(given) is not dict or set(given) - {"earned_income", "benefits"} != {"providers", "children", "facts"}:
+        raise _no("child_care needs exactly: children, facts, providers; earned_income on a joint return; and benefits with a W-2 box 10.")
+    facts = given["facts"]
+    if "benefits" in given and type(facts) is dict:
+        if facts.get(NO_BENEFITS) is not False:
+            raise _no(f"child_care has benefits, so its fact {NO_BENEFITS} must be false.")
+        facts = {**facts, NO_BENEFITS: True}
+    _facts(facts, CARE_FACTS, "child_care")
     paid = Decimal(0)
     for n, row in enumerate(_rows(given, "providers", PROVIDER), 1):
         where = f"child_care provider {n}"
@@ -115,12 +156,17 @@ def child_care(q, income, trade, agi, tax):
     if sum(spent for _, _, spent in children) > paid:
         raise _no("The child care expenses are more than the providers were paid.")
     earned = [max(v, Decimal(0)) for v in _earned(q, given, income, trade)]
+    help_ = _benefits(given, "spouse" in q, earned, sum(spent for _, _, spent in children), len(children))
+    out = {"lines": None, "credit": Decimal(0), "benefits": help_, "children": children, "earned": earned, "agi": agi}
+    if help_ and not help_["line31"]:
+        return out                             # line 29 or 30 is zero: Part III alone
     done = care.credit(expenses_by_person=[f"{v:.2f}" for _, _, v in children], earned_income=f"{earned[0]:.2f}",
                        spouse_earned_income=f"{earned[-1]:.2f}", married_filing_jointly="spouse" in q, agi=f"{agi:.2f}",
-                       qualifying_persons=len(children), tax_liability_limit=f"{tax:.2f}", reviewed=True)
-    if not done["line11"]:
+                       qualifying_persons=len(children), tax_liability_limit=f"{tax:.2f}", reviewed=True,
+                       line31=f"{help_['line31']:.2f}" if help_ else None)
+    if not done["line11"] and not help_:
         raise _no("No credit is due for the child care.", "Remove the child_care entry.")
-    return {"lines": done, "children": children, "earned": earned, "agi": agi}
+    return {**out, "lines": done, "credit": done["line11"]}
 
 
 def care_values(q, done):
@@ -131,6 +177,13 @@ def care_values(q, done):
         first = 3 + 4 * n
         out.update({(1, f"w{first}"): row["name"].strip(), (1, f"w{first + 1}"): row["address"].strip(),
                     (1, f"w{first + 2}"): row["tin"], (1, f"w{first + 3}"): f"{Decimal(row['amount']):.2f}", (1, f"cb{5 + 2 * n}"): "X"})
+    if done["benefits"]:
+        part3 = done["benefits"]
+        last = 29 if part3["no_credit"] else 31
+        out.update({(2, str(n)): f"{Decimal(part3[f'line{n}']):.2f}" for n in range(12, last + 1)})
+        out[2, "cb1"] = "X"                    # line 22: nothing from the filers' own business
+    if lines is None:
+        return out
     for n, (person, over_12, spent) in enumerate(done["children"]):
         first = 15 + 4 * n
         out.update({(1, f"w{first}"): person["first"].strip(), (1, f"w{first + 1}"): person["last"].strip(),

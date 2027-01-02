@@ -19,6 +19,7 @@ JOINT = (("filing_status", "mfj"),)
 HOH = (("filing_status", "hoh"),)
 _BY_PARENT = (("home_person.kind", "parent"),)
 _BY_RELATIVE = (("home_person.kind", "relative"),)
+BENEFITS = "child_care.has_benefits"
 SEP, HEALTH = "business.has_sep", "business.has_health_insurance"
 DRIVES = "depreciation.depreciates_vehicle"
 HOME_METHOD = "business.home_office_method"
@@ -140,9 +141,13 @@ _CARE_FACTS = (
     ("care_was_before_age_13_or_for_a_disabled_dependent", "The costs are only for days before a child turned 13, or for a disabled dependent"),
     ("providers_were_not_the_spouse_a_parent_a_dependent_or_the_filers_child_under_19",
      "No provider was the spouse, a parent of the child, a dependent, or a filer's child under 19"),
-    ("no_dependent_care_benefits_from_an_employer", "No dependent care benefits in box 10 of a W-2"),
     ("no_2024_expenses_paid_in_2025", "No 2024 care costs were paid in 2025"),
     ("no_household_employee", "No provider was the filers' household employee"))
+_BENEFIT_FACTS = (
+    ("box_10_leaves_out_amounts_already_in_box_1_wages", "The box 10 amount entered leaves out any part already taxed in box 1"),
+    ("no_2024_benefits_used_in_2025", "No benefits carried over from 2024 were used in 2025"),
+    ("no_benefits_from_the_filers_own_business", "No benefits came from a filer's own business or partnership"),
+    ("employer_did_not_provide_the_care_itself", "The employer didn't provide the care itself, such as a day care at work"))
 _STUDENT_FACTS = (
     ("expenses_reduced_by_scholarships_and_refunds", "The costs leave out tax-free scholarships, grants and refunds"),
     ("not_deducted_or_used_for_another_benefit", "The costs are not deducted or used for a 529 plan or another benefit"),
@@ -347,7 +352,7 @@ def screens():
     c = "second_business."
     b, g, e, r, a = "business.", "capital_gains.", "earned_income_credit.", "retirement.", "itemized."
     j = "adjustments."
-    sep, health = ((SEP, "yes"),), ((HEALTH, "yes"),)
+    sep, health, help_ = ((SEP, "yes"),), ((HEALTH, "yes"),), ((BENEFITS, "yes"),)
     v = "depreciation.vehicle."
     newer, older = ((DRIVES, "2025"),), ((DRIVES, "before"),)
     driven = newer + older
@@ -741,15 +746,23 @@ def screens():
                help="Wages, and business profit less half of self-employment tax."),
             _f("child_care.earned_income.spouse", "Spouse's earned income", "money", when=JOINT,
                help="Together they must equal the wages and business income on the return."),
-            *(_fact("child_care.facts." + name, label) for name, label in _CARE_FACTS)],
-            gate=_ask("gate.child_care", "Claim a credit for child or dependent care costs?"), when=(("confirm.has_dependents", "yes"),),
+            *(_fact("child_care.facts." + name, label) for name, label in _CARE_FACTS),
+            _ask(BENEFITS, "Does a W-2 show dependent care benefits in box 10?"),
+            _f("child_care.benefits.w2_box_10", "Dependent care benefits (W-2 box 10)", "money", when=help_, help="Add up every W-2."),
+            _f("child_care.benefits.forfeited_or_carried_to_2026", "Benefits forfeited or carried over to 2026", "money", when=help_,
+               help="Enter 0 if there were none."),
+            _f("child_care.benefits.plan_maximum", "The most the employer's plan allows", "money", when=help_,
+               help="Often 5,000. The form uses no more than 5,000."),
+            _f("child_care.benefits.expenses_incurred", "All care costs for 2025, with what the benefits paid", "money", when=help_),
+            *(_fact("child_care.benefits.facts." + name, label, when=help_) for name, label in _BENEFIT_FACTS)],
+            gate=_ask("gate.child_care", "Were there child or dependent care costs, for a credit or for W-2 box 10 benefits?"), when=(("confirm.has_dependents", "yes"),),
             tables=[_table("child_care.providers", "Care provider", "Add a care provider", 3, [
                         _f("name", "Care provider's name"), _f("address", "Street, city, state and ZIP code"),
                         _f("tin", "Provider's SSN or EIN", help="Such as 123-45-6789 or 12-3456789."),
                         _money("amount", "Amount paid in 2025", optional=False)]),
                     _table("child_care.children", "Person cared for", "Add a person cared for", 3, [
                         _f("dependent", "Which dependent", "choice", choices=_DEPENDENTS),
-                        _money("expenses", "Care costs paid in 2025 for this person", optional=False)])]),
+                        _money("expenses", "Care costs paid in 2025 for this person", "Leave out costs that W-2 box 10 benefits paid. Enter 0 if they paid everything.", optional=False)])]),
         _screen("Education credits (Form 8863)", [
             _ask("education.refundable_part_not_allowed", "Was the filer under 24 and barred from the refundable part?",
                  "Yes only for a filer who isn't filing jointly, had a living parent, and was under 18, or was 18 or a full-time student "
@@ -1038,6 +1051,8 @@ def _join(q, answers):
     if "retirement" in q:
         q["retirement"].setdefault("facts", {})["no_early_distribution_tax"] = "early_withdrawals" not in q
         q["retirement"]["facts"]["no_rollover_qcd_or_pso"] = not SPECIAL & set(q)
+    if "child_care" in q:
+        q["child_care"]["facts"]["no_dependent_care_benefits_from_an_employer"] = not q["child_care"].pop("has_benefits")
     if "depreciation" in q:
         q["depreciation"].pop("depreciates_vehicle")
     business = q.get("business")
@@ -1112,7 +1127,7 @@ def from_return(q):
                     rows[path][-1][MONTHS] = _typed(months[n])
         elif path == "earned_income_credit.months_lived_with_you":
             continue
-        elif path in ("confirm.tips_overtime_or_car_loan_deduction", "retirement.facts.no_rollover_qcd_or_pso", "business.address", "second_business.address", "business.facts.no_inventory_or_cost_of_goods", "second_business.facts.no_inventory_or_cost_of_goods", *(f"second_business.facts.{name}" for name in NOT_IN_A_SECOND), "retirement.facts.no_early_distribution_tax", "business.facts.no_home_office", "business.facts.no_depreciation_or_form_4562",
+        elif path in ("confirm.tips_overtime_or_car_loan_deduction", "retirement.facts.no_rollover_qcd_or_pso", "business.address", "second_business.address", "business.facts.no_inventory_or_cost_of_goods", "second_business.facts.no_inventory_or_cost_of_goods", *(f"second_business.facts.{name}" for name in NOT_IN_A_SECOND), "retirement.facts.no_early_distribution_tax", "child_care.facts.no_dependent_care_benefits_from_an_employer", "business.facts.no_home_office", "business.facts.no_depreciation_or_form_4562",
                       "business.facts.no_health_insurance_or_retirement_plan_deduction"):
             continue
         elif renamed.get(path, path) in known:
@@ -1125,6 +1140,8 @@ def from_return(q):
     if "depreciation" in q:
         vehicle = q["depreciation"].get("vehicle")
         fields[DRIVES] = "no" if vehicle is None else "2025" if "acquired" in vehicle else "before"
+    if "child_care" in q:
+        fields[BENEFITS] = "yes" if "benefits" in q["child_care"] else "no"
     if "business" in q:
         fields[SAME] = "yes" if q["business"].get("address") == SAME_ADDRESS else "no"
         fields[SEP] = "yes" if "sep" in q["business"] else "no"

@@ -1805,6 +1805,20 @@ def minded(q=None, expenses="4000", earned=("60000", "40000"), **change):
     return q
 
 
+BENEFIT_FACTS = {name: True for name in (
+    "box_10_leaves_out_amounts_already_in_box_1_wages", "no_2024_benefits_used_in_2025",
+    "no_benefits_from_the_filers_own_business", "employer_did_not_provide_the_care_itself")}
+
+
+def with_care_benefits(box_10="2000", incurred="4000", expenses="2000", forfeited="0", plan="5000", **change):
+    """2,000 of benefits leave 1,000 of the 3,000 limit: 1,000 x 20% = 200."""
+    q = minded(expenses=expenses, benefits={
+        "w2_box_10": box_10, "forfeited_or_carried_to_2026": forfeited, "plan_maximum": plan, "expenses_incurred": incurred,
+        "facts": dict(BENEFIT_FACTS), **change})
+    q["child_care"]["facts"]["no_dependent_care_benefits_from_an_employer"] = False
+    return q
+
+
 def pupil(student, credit="aoc", expenses="4000", **change):
     return {"student": student, "credit": credit, "expenses": expenses, "school": "State College", "school_ein": "74-1234567",
             "school_address": "1 College Ave, Austin, TX 78701", "form_1098t_2025": True, "form_1098t_2024_box_7": False,
@@ -1842,6 +1856,27 @@ def test_child_care_and_education_credits_match_the_hand_figures():
     assert _amounts(form, *((2, n) for n in ("27", "28", "29", "30"))) == [4000, 2000, 500, 2500]
     assert [form[2, k] for k in ("w13", "w14", "w21")] == ["7", "4", "7"]
     assert all(form[2, k] == "X" for k in ("cb1", "cb6", "cb10", "cb11", "cb14", "cb16")) and (2, "31") not in form
+
+
+def test_dependent_care_benefits_fill_part_iii_and_lower_the_credit():
+    sheets = f.figure(with_care_benefits())
+    care = sheets["2441"]
+    assert _amounts(care, *((2, str(n)) for n in range(12, 32))) == [
+        2000, 0, 0, 2000, 4000, 2000, 60000, 40000, 2000, 5000, 0, 2000, 0, 2000, 0, 3000, 2000, 1000, 2000, 1000]
+    assert _amounts(care, (1, "w18"), (1, "3"), (1, "9a"), (1, "11")) == [2000, 1000, 200, 200]
+    assert care[2, "cb1"] == "X" and (2, "cb2") not in care
+    assert _amounts(sheets["1040s3"], (1, "2")) == [200]
+
+
+def test_benefits_over_the_credit_limit_leave_only_part_iii():
+    """5,500 less 500 forfeited is 5,000, more than the 3,000 limit for one child, so the form stops at line 29."""
+    q = with_care_benefits("5500", "9000", "4000", forfeited="500")
+    sheets = f.figure(q)
+    care = sheets["2441"]
+    assert _amounts(care, *((2, n) for n in ("12", "14", "15", "25", "26", "29"))) == [5500, 500, 5000, 5000, 0, -2000]
+    assert care[1, "w3"] == "Sunny Day Care"
+    assert not {(1, "w15"), (1, "3"), (1, "11"), (2, "30"), (2, "31")} & set(care) and "1040s3" not in sheets
+    assert Decimal(f.compute(q)["1z"]) == Decimal(f.compute(minded())["1z"])
 
 
 def test_each_student_has_a_part_iii():
@@ -1887,6 +1922,13 @@ def test_a_disabled_dependent_over_12_has_the_box_checked():
 
 @pytest.mark.parametrize("make,why", [
     (lambda: minded(earned=None), "earned_income"),
+    (lambda: with_care_benefits("5500", "9000"), "line 1e"),
+    (lambda: with_care_benefits("2000", "1500", "0"), "line 1e"),
+    (lambda: with_care_benefits("2000", "4000", "2001"), "leave out"),
+    (lambda: with_care_benefits("0"), "box 10"),
+    (lambda: with_care_benefits("2000", forfeited="2001"), "forfeited"),
+    (lambda: with_care_benefits(facts={**BENEFIT_FACTS, "no_2024_benefits_used_in_2025": False}), "no_2024_benefits"),
+    (lambda: minded(benefits={"w2_box_10": "1"}), "no_dependent_care_benefits"),
     (lambda: minded(earned=("60000", "1")), "add up"),
     (lambda: minded(earned=("100000", "0")), "No credit"),
     (lambda: minded(expenses="4001"), "providers"),

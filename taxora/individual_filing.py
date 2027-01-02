@@ -267,8 +267,8 @@ def _figured(q):
         schedule3["1"] = f"{abroad:.2f}"
         result = form1040_from_data(**given, schedule3=schedule3)
     care = extras.child_care(q, income, work, agi, tax - abroad)
-    if care:
-        schedule3["2"] = f"{care['lines']['line11']:.2f}"
+    if care and care["credit"]:
+        schedule3["2"] = f"{care['credit']:.2f}"
         result = form1040_from_data(**given, schedule3=schedule3)
     studies = result["trace"].get("form8863")
     earlier = abroad + sum(Decimal(v) for v in (schedule3.get("2", 0), studies["line_candidates"]["schedule3.3"] if studies else 0))
@@ -377,16 +377,17 @@ def _figured(q):
     if home:
         attached["5695"] = energy.print_values(q, home, better, green)
     printed_credits = {line: schedule3[line] for line in ("1", "5a", "5b") if line in schedule3}
-    if care or studies or saved or refundable or printed_credits:
+    if care and care["credit"] or studies or saved or refundable or printed_credits:
         name, ssn = schedules.header(q)
         attached["1040s3"] = {(1, "w1"): name, (1, "w2"): ssn}
-    if care or studies or saved or printed_credits:
+    if care and care["credit"] or studies or saved or printed_credits:
         attached["1040s3"][1, "8"] = money(lines["20"])
         attached["1040s3"].update({(1, line): amount for line, amount in printed_credits.items()})
     if refundable:
         attached["1040s3"].update({(1, line): money(refundable) for line in ("9", "15")})
     if care:
-        attached["1040s3"][1, "2"] = schedule3["2"]
+        if care["credit"]:
+            attached["1040s3"][1, "2"] = schedule3["2"]
         attached["2441"] = extras.care_values(q, care)
     if studies:
         attached["1040s3"][1, "3"] = money(studies["line_candidates"]["schedule3.3"])

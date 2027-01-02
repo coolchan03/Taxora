@@ -1,5 +1,10 @@
 # Taxora progress
 
+## 2027-01-02: dependent care benefits on a mailed 2025 Form 1040
+
+- **`child_care.benefits`** fills Form 2441 Part III from W-2 box 10. Hand check: 2,000 of benefits on 4,000 of costs for one child leaves 1,000 x 20% = 200 of credit. 5,500 less 500 forfeited leaves no credit, and the form stops at line 29. Taxable benefits are refused.
+- **Checked:** both filled pages and the phone screen were looked at; loading and retyping the saved return gives the same file.
+
 ## 2027-01-02: the official 2026 Form 8995 in the 2026 Form 1040 review set
 
 - **The form replaces the worksheet page.** Loss lines 3, 7, 18 and 19 print without a minus sign inside the form's own brackets. Business names, numbers and amounts are entered, must add up to line 2, and are listed as open items when blank. A return over the income limit is now named as needing Form 8995-A, not Form 8995.
