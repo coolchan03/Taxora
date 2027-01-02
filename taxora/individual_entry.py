@@ -3,6 +3,7 @@
 build() turns what was typed into the return file taxora.individual_simple takes; that module does all the
 checking, so nothing is validated twice here.
 """
+from taxora import individual_farm as farm
 from taxora.form8863 import AOC_QUESTIONS
 from taxora.individual_additional_2026 import EMPLOYERS, ENTRIES, OVERTIME_FACTS, TIP_FACTS
 from taxora.individual_business import HEALTH_FACTS, SEP_FACTS, STOCK_FACTS, VEHICLE_ANSWERS
@@ -246,7 +247,7 @@ SECTIONS = (
         [("has_second_hsa", "Each of us had our own HSA, with the same coverage all year", "bool"), *_hsa("second_hsa"),
          ("second_hsa.family_limit_share", "Family coverage: the other spouse's share of the $8,750 limit (half is 4,375)", "text")])]
     + [("High pay (2026 only)",
-        [("high_income.medicare_tax_withheld", "Only if W-2 box 5 adds up to more than $200,000 ($125,000 on a separate return): Medicare tax withheld, "
+        [("high_income.medicare_tax_withheld", "Only if W-2 box 5, or box 5 and self-employment earnings together, pass $200,000 ($250,000 together on a joint return, $125,000 on a separate one): Medicare tax withheld, "
           "box 6 of every W-2", "text"),
          ("high_income.facts_true", "No railroad retirement pay, unreported tips or uncollected social security tax on wages", "bool")])]
     + [("Retirement savings credit (2026 only)",
@@ -383,6 +384,19 @@ SECTIONS = (
             "stay was over 7 days; there are no car or truck expenses; no depreciation, section 179 deduction or amortization started in "
             "2026; the rentals are not a trade or business for the qualified business income deduction; no property was rented to a "
             "filer's own business; none was sold in 2026", "bool")]),
+       ("Farm (Schedule F, cash method, 2026 only)",
+        [("farm.owner", "Whose farm (taxpayer or spouse; blank means you)", "text"), ("farm.activity", "Main crop or activity", "text"),
+         ("farm.code", "Six-digit activity code from Schedule F Part IV", "text"), ("farm.ein", "Employer ID number, if any", "text")]
+        + [(f"farm.income.{line}", f"{farm.INCOME_LABELS[line]} (line {line})", "text") for line in farm.INCOME]
+        + [(f"farm.expenses.{line}", f"{farm.EXPENSE_LABELS[line]} (line {line})", "text") for line in farm.expense_lines(2026)]
+        + [field for n in range(farm.ROWS) for field in (
+            (f"farm.other_expenses.{n}.name", f"Other farm expense {n + 1}, what it was", "text"),
+            (f"farm.other_expenses.{n}.amount", f"Other farm expense {n + 1}, amount", "text"))]
+        + [("farm.social_security_wages", "The owner's own W-2 boxes 3 and 7, 0 if none", "text"),
+           ("farm.no_1099_payments", "The farm made no payments that require Form 1099", "bool"),
+           ("farm.will_file_1099s", "It made such payments, and the Forms 1099 were or will be filed", "bool"),
+           ("farm.facts_true", "All of these are true: " + "; ".join(text[0].lower() + text[1:] for text in farm.FACT_LABELS)
+            + ". The farm made a profit, and has no car and truck costs, depreciation or conservation costs to enter", "bool")]),
        ("Partnerships, S corporations, estates and trusts (Schedule K-1, 2026 only)",
         [(f"k1_income.schedules.{n}.{name}", f"K-1 number {n + 1}: {label}", kind) for n in range(4) for name, label, kind in _SHARE]
         + [("k1_income.qbi_loss_from_2025", "Without a business on Schedule C: business loss carried from the 2025 Form 8995, line 16, 0 if none", "text"),
@@ -557,6 +571,16 @@ def build(values):
     for entry in ("business", "second_business"):
         if on(f"has_{entry}"):
             q[entry] = _business(part(f"{entry}."))
+    grown = part("farm.")
+    if set(grown) - {"owner", "no_1099_payments"}:
+        lines = lambda name: {key.split(".", 1)[1]: v for key, v in grown.items() if key.startswith(name + ".")}
+        rows = [{"name": grown.get(f"other_expenses.{n}.name", ""), "amount": grown.get(f"other_expenses.{n}.amount", "")} for n in range(farm.ROWS)]
+        paid = not on("farm.no_1099_payments")
+        q["farm"] = {"owner": grown.get("owner", "taxpayer"), **{name: grown.get(name, "") for name in ("activity", "code", "social_security_wages")},
+                     **({"ein": grown["ein"]} if "ein" in grown else {}),
+                     "income": lines("income"), "expenses": lines("expenses"), "other_expenses": [row for row in rows if any(row.values())],
+                     "made_1099_payments": paid, **({"will_file_1099s": on("farm.will_file_1099s")} if paid else {}),
+                     "facts": dict.fromkeys(farm.FACTS, on("farm.facts_true"))}
     care = part("child_care.")
     if care:
         rows = {name: [dict(r) for r in ({k.split(".", 2)[2]: v for k, v in care.items() if k.startswith(f"{name}.{n}.")}

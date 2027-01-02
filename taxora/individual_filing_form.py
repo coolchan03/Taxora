@@ -8,7 +8,7 @@ that every question shown is answered; `individual_filing` checks the answers. A
 from calendar import month_name
 
 from .diagnostics import refuse
-from . import individual_home, individual_simple
+from . import individual_farm, individual_home, individual_simple
 from .individual_business import SAME_ADDRESS
 from .individual_equipment import YEARS
 from .individual_filing_1a import ENTRIES, SEVERAL_JOBS_NOTE
@@ -375,8 +375,27 @@ def _trade_facts(b):
         _fact(b + "facts.no_qbi_loss_carried_forward", "No qualified business loss carried over from 2024")]
 
 
-def _other_expenses(b):
-    return _table(b + "other_expenses", "Other expense", "Add another expense", 9,
+def _farm():
+    """Schedule F questions."""
+    f = "farm."
+    return _screen("Farm (Schedule F)", [
+        _f(f + "owner", "Owner", "choice", choices=(("taxpayer", "Taxpayer"), ("spouse", "Spouse"))),
+        _f(f + "activity", "Main crop or activity", help="Such as corn, dairy or cattle."),
+        _f(f + "code", "Activity code", help="The six digits in Schedule F Part IV."),
+        _f(f + "ein", "Employer ID number", optional=True, help="Leave blank without one."),
+        _ask(f + "made_1099_payments", "Did the farm make payments that need a Form 1099?"),
+        _ask(f + "will_file_1099s", "Were or will those Forms 1099 be filed?", when=((f + "made_1099_payments", "yes"),)),
+        *(_money(f"{f}income.{line}", f"{individual_farm.INCOME_LABELS[line]} (line {line})") for line in individual_farm.INCOME),
+        *(_money(f"{f}expenses.{line}", f"{individual_farm.EXPENSE_LABELS[line]} (line {line})") for line in individual_farm.expense_lines(2025)),
+        _money(f + "social_security_wages", "Owner's W-2 social security wages (boxes 3 and 7)", "Enter 0 for none.", optional=False),
+        *(_fact(f"{f}facts.{name}", label) for name, label in zip(individual_farm.FACTS, individual_farm.FACT_LABELS))],
+        gate=_ask("gate.farm", "Is there a farm?", "A cash-method farm with a profit. It can't be combined with a business or a Schedule K-1, and "
+                  "car and truck costs, depreciation and conservation costs are not taken."),
+        tables=[_other_expenses(f, individual_farm.ROWS)])
+
+
+def _other_expenses(b, most=9):
+    return _table(b + "other_expenses", "Other expense", "Add another expense", most,
                        [_f("name", "Expense"), _money("amount", "Amount", optional=False)], optional=True)
 
 
@@ -730,6 +749,7 @@ def screens():
                 _money("building_basis", "Basis of a building first rented in 2025",
                        "Without the land. For a former home, its cost or its value when first rented, whichever is less."),
                 _money("prior_unallowed_loss", "Loss carried over from 2024", "The unallowed loss for this property on the 2024 Form 8582.")])]),
+        _farm(),
         _screen("Partnerships, S corporations and trusts (Schedule K-1)", [
             _money("k1_income.social_security_wages", "Partner's W-2 social security wages (boxes 3 and 7)",
                    "Only when a partnership below has self-employment earnings. Enter 0 without a W-2."),
@@ -1011,7 +1031,7 @@ GATES = {"gate.payroll_withheld": ("payroll_taxes_withheld",), "gate.released": 
          "gate.deposit": ("direct_deposit",),
          "gate.depreciation": ("depreciation",),
          "gate.adjustments": ("adjustments",), "gate.ira": ("ira_deduction",), "gate.ira_basis": ("ira_basis",), "gate.rollovers": ("rollovers",), "gate.ira_gifts": ("charitable_ira_gifts",), "gate.officer": ("public_safety_premiums",),
-         "gate.rentals": ("rentals",), "gate.k1": ("k1_income",), "gate.child_care": ("child_care",), "gate.education": ("education",),
+         "gate.rentals": ("rentals",), "gate.k1": ("k1_income",), "gate.farm": ("farm",), "gate.child_care": ("child_care",), "gate.education": ("education",),
          "gate.tips": ("tips",), "gate.tips_by_employer": ("tips_by_employer",), "gate.overtime": ("overtime",), "gate.car_loans": ("car_loans",),
          "gate.savers": ("savers_credit",), "gate.hsa": ("hsa",), "gate.second_hsa": ("second_hsa",), "gate.home_energy": ("home_energy",), "gate.foreign_tax": ("foreign_tax",), "gate.high": ("high_income",), "gate.business_deduction": ("business_deduction",),
          "gate.other_income": ("other_income",), "gate.excess_social_security": ("excess_social_security",)}

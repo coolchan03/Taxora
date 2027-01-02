@@ -36,6 +36,7 @@ from . import individual_home_energy
 from . import individual_high_income
 from . import individual_ira_2026
 from . import individual_ira_basis
+from . import individual_farm
 from . import individual_k1_2026
 from . import individual_other_income
 from . import individual_rental_2026
@@ -96,7 +97,7 @@ INCOME_2026 = ("section_199a_dividends", "reit_ptp_loss_from_2025", "k1_short_te
 SALES = (("1a", "short_term", (1, "w3"), (1, "w4"), (1, "w6")),
          ("8a", "long_term", (1, "w19"), (1, "w20"), (1, "w22")))
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
-DETAILS_2026 = (individual_claimed.ENTRY, *individual_extra_payments.ENTRIES, "second_business", "surviving_spouse", "released_children", "energy_credit_from_2025", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "foreign_accounts", "k1_income", "foreign_tax", "early_withdrawals", "no_early_withdrawals", "rentals", "ira_deduction", "ira_basis", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
+DETAILS_2026 = (individual_claimed.ENTRY, individual_farm.ENTRY, *individual_extra_payments.ENTRIES, "second_business", "surviving_spouse", "released_children", "energy_credit_from_2025", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "foreign_accounts", "k1_income", "foreign_tax", "early_withdrawals", "no_early_withdrawals", "rentals", "ira_deduction", "ira_basis", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments",
          "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers",
          "earned_income_credit", "itemized",
@@ -196,6 +197,7 @@ def _checked(q):
     if year == 2026:
         individual_status.check_survivor_2026(q)
         individual_claimed.check(q)
+        individual_farm.check_beside(q)
     if status == "hoh":
         if q.get("paid_over_half_cost_of_home") is not True:
             raise _no("Head of household needs paid_over_half_cost_of_home to be true.")
@@ -308,6 +310,11 @@ def _checked(q):
     income["partner"] = share["work"]["profit"] - share["half"] if share and share["work"] else Decimal(0)
     if income["partner"] and share["half"]:
         income["schedule_se"], half = share["work"]["se"], share["half"]
+    grown = income["grown"] = individual_farm.figure(q, income, 2026) if individual_farm.ENTRY in q else None
+    income["farm"] = grown["profit"] - grown["half"] if grown else Decimal(0)
+    if grown:
+        income["partner"], half = income["farm"], grown["half"]                # earned the same way
+        income["schedule_se"] = grown["se"] if half else None
     income["rent"] = individual_rental_2026.figure(q, sum(income[k] for k in TAXABLE) + half)
     income["rental"] = income["rent"]["net"] if income["rent"] else Decimal(0)
     income["ira_deduction"] = -individual_ira_2026.figure(q, sum(income[k] for k in TAXABLE), income["wages"], income["business"] + income["sep"] + income["partner"])
@@ -332,6 +339,11 @@ def _checked(q):
     ceiling = Decimal(125000) if status == "mfs" else AGI_LIMIT
     if year == 2025 and income["medicare_wages"] > ceiling:
         raise _no(f"Medicare wages over ${ceiling:,.0f} call for Form 8959, which is not printed.")
+    earnings = Decimal(income["schedule_se"]["lines"]["6"]) if income["schedule_se"] else Decimal(0)
+    shared = {"mfj": 250000, "mfs": 125000}.get(status, 200000)     # Form 8959 lines 5 and 9: one limit for pay and earnings
+    if year == 2025 and earnings and income["medicare_wages"] + earnings > shared:
+        raise _no(f"Medicare wages and self-employment earnings over ${shared:,.0f} together call for Form 8959, which is not printed.",
+                  "Type this return in the 2025 Form 1040 form, which prints Form 8959.")
     if sum(_is_ctc(d, year) for d in dependents) >= 3 and "ss_medicare_withheld" not in q["income"]:
         raise _no("With three or more children give ss_medicare_withheld (W-2 boxes 4 and 6).")
     for taxable, gross in (("pensions_taxable", "pensions"), ("ira_taxable", "ira_distributions"),
@@ -352,7 +364,7 @@ def _checked(q):
     if individual_claimed.ENTRY in q:
         barred = True
         less = sum(income[k] for k in ("educator", "hsa_deduction", "penalty", "ira_deduction", "sep", "health"))      # all negative
-        individual_claimed.check_unearned(q, total - less, income["wages"] + income["business"])
+        individual_claimed.check_unearned(q, total - less, income["wages"] + income["business"] + income["farm"])
     if (not barred and "earned_income_credit" not in q and (income["wages"] or income["business"] or income["partner"]) and not too_old
             and not declined and total < limits[status == "mfj"][min(3, children)]):
         if year == 2026:
@@ -434,7 +446,7 @@ def _only_2026(q):
         raise _no("The 2026 Form 1040 asks: give citizen_or_work_authorized true or false for each filer.")
 
 
-TAXABLE = ("wages", "interest", "dividends", "pensions_taxable", "ira_taxable", "unemployment", "capital", "business", "educator", "hsa_income", "hsa_deduction", "other", "penalty", "rental", "ira_deduction", "sep", "health", "k1", "k1_half")
+TAXABLE = ("wages", "interest", "dividends", "pensions_taxable", "ira_taxable", "unemployment", "capital", "business", "educator", "hsa_income", "hsa_deduction", "other", "penalty", "rental", "ira_deduction", "sep", "health", "k1", "k1_half", "farm")
 
 
 def _social_security(status, income):
@@ -499,7 +511,7 @@ def _itemized(q, agi, standard):
 
 def _schedule1(income):
     """The entered Schedule 1 amounts, or None."""
-    part1 = {line: f"{value:.2f}" for line, value in (("7", income["unemployment"]), ("8f", income["hsa_income"]), ("5", income["rental"] + income["k1"]), *income["other_lines"].items())
+    part1 = {line: f"{value:.2f}" for line, value in (("7", income["unemployment"]), ("8f", income["hsa_income"]), ("5", income["rental"] + income["k1"]), ("6", income["grown"]["profit"] if income["grown"] else Decimal(0)), *income["other_lines"].items())
              if value}
     part2 = {line: f"{value:.2f}" for line, value in (("11", -income["educator"]), ("13", -income["hsa_deduction"]), ("16", -income["sep"]), ("17", -income["health"]), ("18", -income["penalty"]), ("20", -income["ira_deduction"]), ("21", income["student_loan"]))
              if value}
@@ -647,6 +659,8 @@ def _qbi(q, income, year):
 
 
 def _trades(q, income, year):
+    if income["grown"]:
+        return {"trades": [{"qbi": row["qbi"], "materially_participates": True} for row in income["grown"]["qbi"]]}
     share = income["k1_share"]
     shares = individual_k1_2026.trades(share) if share else []
     if not income["schedule_c"]:
@@ -678,12 +692,14 @@ def _compute(q):
                     "ss_medicare_withheld": f"{income['ss_medicare_withheld']:.2f}"}
         if income["schedule_c"]:
             children["business_profit"] = income["schedule_c"]["line31"]
+        elif income["grown"]:
+            children["farm_profit"] = f"{income['grown']['profit']:.2f}"
         elif income["partner"]:
             children["business_profit"] = f"{income['k1_share']['work']['profit']:.2f}"
     withheld = payments["w2_withholding"] + payments["form1099_withholding"]
     status, flagged = q["filing_status"], _flags(q)
     social = _social_security(status, income)
-    standard = individual_claimed.standard(q, Decimal(YEARS[year]["standard"][status]), income["wages"] + income["business"]) + YEARS[year]["extra"][status] * sum(flagged.values())
+    standard = individual_claimed.standard(q, Decimal(YEARS[year]["standard"][status]), income["wages"] + income["business"] + income["farm"]) + YEARS[year]["extra"][status] * sum(flagged.values())
     senior = None
     old = {who: flagged.get(f"{who} {YEARS[year]['aged']}") and not q[who]["ssn"].startswith("9")
            for who in ("taxpayer", "spouse") if who in q}

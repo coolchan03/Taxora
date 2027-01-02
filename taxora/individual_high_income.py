@@ -63,9 +63,11 @@ def figure_2026(q, income, agi):
     status = q["filing_status"]
     if agi > THRESHOLD[status]:
         raise _no(f"Income over ${THRESHOLD[status]:,.0f} can call for the 2026 Form 8960, which is not printed.")
-    needed = needs_8959(q, income["medicare_wages"])
+    earnings = Decimal(income["schedule_se"]["lines"]["6"]) if income["schedule_se"] else Decimal(0)
+    # Wages and self-employment earnings share one limit, so together they can pass it when neither does alone.
+    needed = needs_8959(q, income["medicare_wages"]) or income["medicare_wages"] + earnings > Decimal(MEDICARE[status]) / 100
     if needed != ("high_income" in q):
-        raise _no("These Medicare wages can call for Form 8959." if needed else "high_income is only for high Medicare wages.",
+        raise _no("These Medicare wages, with any self-employment earnings, can call for Form 8959." if needed else "high_income is only for high Medicare wages and self-employment earnings.",
                   "Add the high_income entry." if needed else "Remove the high_income entry.")
     if not needed:
         return None
@@ -75,7 +77,6 @@ def figure_2026(q, income, agi):
     if given["facts"] != {FACTS[0]: True}:
         raise _no(f"high_income needs this fact true: {FACTS[0]}.", "Otherwise prepare Form 8959 by hand.")
     withheld = _medicare_withheld(given, income)
-    earnings = Decimal(income["schedule_se"]["lines"]["6"]) if income["schedule_se"] else Decimal(0)
     done = form8959(status, tax_year=2026, medicare_wages=f"{income['medicare_wages']:.2f}", se_income=f"{earnings:.2f}",
                     medicare_withheld=f"{withheld:.2f}")
     return done["lines"] if done["required"] else None

@@ -21,6 +21,7 @@ from . import individual_filing_savings as savings
 from . import individual_other_income as misc
 from . import individual_head
 from . import individual_home
+from . import individual_farm
 from . import individual_k1_2026 as passthrough
 from . import individual_rental_2026 as rental
 from . import individual_simple_business as individual_business
@@ -144,6 +145,8 @@ def _form8995(q, qbi, names, share=None, *, income):
         page.update({(1, f"w{3 + 3 * n}"): name, (1, f"w{4 + 3 * n}"): number, (1, f"w{5 + 3 * n}"): f"{amount:.2f}"})
     if share:
         page.update(passthrough.shared.form_8995_rows(share, len(own)))
+    if income["grown"]:
+        page.update(passthrough.shared.form_8995_rows(income["grown"], 0))
     # Lines 3, 7, 18 and 19 have printed parentheses.
     page.update({(1, k): v.lstrip("-") if k in ("3", "7", "18", "19") else v
                  for k, v in values.items() if Decimal(v) or k in ("4", "17")})
@@ -209,8 +212,10 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
     if rent or share:
         page = {**rentals.get("1040se", {}), **(passthrough.schedule_e(share, income["rental"]) if share else {})}
         parts.append(("1040se", {**page, **named, **({(3, key[1]): text for key, text in named.items()} if share else {})}))
+    if income["grown"]:
+        parts.append(("1040sf", individual_farm.schedule_f(q, income["grown"], 2026)))
     if income["schedule_se"]:
-        for who, se in income["trades"]["sheets"] if income["trades"] else [(share["work"]["owner"], income["schedule_se"])]:
+        for who, se in income["trades"]["sheets"] if income["trades"] else [((income["grown"] or (share or {}).get("work"))["owner"], income["schedule_se"])]:
             page = review._page_values("1040sse", review.schedule_se_lines(se))
             parts.append(("1040sse", {**page, (1, "w1"): q[who]["ssn"], (1, "w2"): f"{q[who]['first']} {q[who]['last']}"}))
     if care:

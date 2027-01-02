@@ -1,5 +1,14 @@
 # Taxora progress
 
+## 2027-01-02: farms on mailed Forms 1040, and a missed Medicare tax
+
+- 2025 and 2026 copies take one cash-method farm with a profit (`farm`): Schedule F, Schedule SE line 1a, Schedule 1 line 6 and Form 8995. Hand
+  check: 65,000 of income less 20,500 of costs is 44,500, with 6,287.65 of self-employment tax.
+- **Fixed, 2026 files and older 2025 files:** Form 8959 was asked for only when W-2 pay alone passed the limit. Pay and self-employment earnings share it, so a business or
+  partnership return could miss the 0.9% tax. 195,000 of pay with a 10,000 profit now asks for the form and adds 38.12. Released 1.0.22
+  leaves it out for both years (`KNOWN_ISSUES.md`). The full 2025 form was right already.
+- **Checked:** Schedules 1, F and SE and Form 8995 were looked at for both years, and both entry forms on a phone-size screen.
+
 ## 2027-01-02: Form 8615 on mailed 2025 Forms 1040
 
 - A 2025 copy prints Form 8615, tax on a child's investment income, from a parent's figures (`claimed_by_another.parent`). Hand check: 5,000 of

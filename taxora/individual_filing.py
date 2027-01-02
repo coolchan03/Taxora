@@ -27,7 +27,7 @@ from pypdf import PdfReader, PdfWriter
 
 from . import individual_adjustments as personal, individual_business as business, individual_eic as eic, individual_filing_credits as extras
 from . import individual_filing_1a as additional, individual_filing_savings as savings
-from . import individual_claimed as claimed, individual_early as early, individual_extra_payments as extra_payments, individual_gifts as gifts, individual_head as head, individual_high_income as high, individual_home_energy as energy, individual_household as household, individual_ira_basis as basis, individual_kiddie as kiddie, individual_k1 as passthrough, individual_marketplace as marketplace, individual_other_income as misc, individual_qbi as limited, individual_rental as rental, individual_rollovers as rollovers
+from . import individual_claimed as claimed, individual_early as early, individual_extra_payments as extra_payments, individual_farm as farming, individual_gifts as gifts, individual_head as head, individual_high_income as high, individual_home_energy as energy, individual_household as household, individual_ira_basis as basis, individual_kiddie as kiddie, individual_k1 as passthrough, individual_marketplace as marketplace, individual_other_income as misc, individual_qbi as limited, individual_rental as rental, individual_rollovers as rollovers
 from . import individual_sales as sales, individual_schedules as schedules, individual_status as statuses
 from .business_attachments import _keys as box_keys
 from .corporate_filing import _stamped_page, mail_problems
@@ -64,7 +64,7 @@ PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "foreign_accounts", "foreign_tax", "marketplace", "age_blind",
             "retirement", "early_withdrawals", "itemized", "donated_goods", "earned_income_credit", "direct_deposit", "business", "second_business", "business_deduction", "capital_gains", "depreciation",
-            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "second_hsa", "high_income", "home_energy", "home_person", "household", "k1_income", "payroll_taxes_withheld", "released_children", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "excess_social_security", "extension_payment", "claimed_by_another", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
+            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "second_hsa", "high_income", "home_energy", "home_person", "household", "k1_income", "payroll_taxes_withheld", "released_children", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "excess_social_security", "extension_payment", "claimed_by_another", "farm", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
             *additional.ENTRIES}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
@@ -108,6 +108,7 @@ def _checked(q):
     if (claimed.ENTRY in q) != confirm["claimed_as_dependent"]:
         raise _no("confirm claimed_as_dependent must be true exactly when claimed_by_another is given.")
     claimed.check(q)
+    farming.check_beside(q)
     if any(name in q for name in additional.ENTRIES) != confirm["tips_overtime_or_car_loan_deduction"]:
         raise _no("confirm tips_overtime_or_car_loan_deduction must be true exactly when tips, tips_by_employer, overtime or car_loans is given.")
     if type(q["digital_assets"]) is not bool:
@@ -161,7 +162,9 @@ def _checked(q):
     k1 = passthrough.figure(q, income, gains)
     share = k1["net"] if k1 else Decimal(0)
     other += share
-    work = trade or (k1["work"] if k1 else None)
+    farm = farming.figure(q, income)
+    other += farm["profit"] if farm else Decimal(0)
+    work = trade or farm or (k1["work"] if k1 else None)
     if work and not trade:
         adjustments = work["adjustments"]
     rent = rental.figure(q, other - sum(personal.plain(q).values(), trade["adjustments"] - trade["half"] if trade else Decimal(0)))
@@ -169,7 +172,7 @@ def _checked(q):
     other += net_rent
     extra = personal.figure(q, income, other, work)
     adjustments += sum(extra.values())
-    retired = schedules.retirement_lines(q, income, profit + gain + net_rent + share + sum(unusual.values()), adjustments, tax_exempt)
+    retired = schedules.retirement_lines(q, income, profit + gain + net_rent + share + (farm["profit"] if farm else 0) + sum(unusual.values()), adjustments, tax_exempt)
     total = other + retired["6b"]
     interest = personal.student_loan(q, total, adjustments)
     if interest:
@@ -187,10 +190,10 @@ def _checked(q):
     payers = schedules.check_payers(q, income, SCHEDULE_B_LIMIT)
     if income["qualified_dividends"] > income["dividends"]:
         raise _no("qualified dividends can't be more than dividends.")
-    claimed.check_unearned(q, total, income["wages"] + profit)
+    claimed.check_unearned(q, total, income["wages"] + profit + (farm["profit"] if farm else 0))
     if total > AGI_LIMIT:
         raise _no("Income over $500,000 is not figured here.", "Prepare the return by hand.")
-    return income, payments, dependents, payers, retired, agi, trade, gains, extra, rent, unusual, tax_exempt, k1
+    return income, payments, dependents, payers, retired, agi, trade, gains, extra, rent, unusual, tax_exempt, k1, farm
 
 
 def compute(q):
@@ -201,21 +204,21 @@ def compute(q):
 def _figured(q):
     """(Form 1040 lines, Schedule 8812 result or None, Schedule B payers, Schedule 1-A result or None,
     Schedule A lines or None, earned income credit or None, business and sales schedules)."""
-    income, payments, dependents, payers, retired, agi, trade, gains, extra, rent, unusual, tax_exempt, k1 = _checked(q)
-    partner = k1["work"] if k1 else None
+    income, payments, dependents, payers, retired, agi, trade, gains, extra, rent, unusual, tax_exempt, k1, farm = _checked(q)
+    partner = farm or (k1["work"] if k1 else None)
     work = trade or partner  # who has self-employment earnings
     filers = schedules.check_age_blind(q)
     seniors = schedules.figure_1a(q, filers, agi, additional.inputs(q, income["wages"]))
     if seniors:
         additional.check_result(q, seniors)
-    earned = income["wages"] + (trade["profit"] - trade["half"] if trade else 0)
+    earned = income["wages"] + sum(one["profit"] - one["half"] for one in (trade, farm) if one)
     deduction = claimed.standard(q, Decimal(STANDARD_DEDUCTION[q["filing_status"]]), earned) + schedules.extra_standard_deduction(q, filers)
     if "donated_goods" in q and "itemized" not in q:
         raise _no("donated_goods needs the itemized entry too.")
     itemized = schedules.figure_a(q, agi, Decimal(-1) if statuses.spouse_itemizes(q) else deduction)
     if itemized:
         deduction = itemized["17"]
-    rich = high.figure(q, income, trade, gains, rent, itemized, agi, k1, work)
+    rich = high.figure(q, income, trade or farm, gains, rent, itemized, agi, k1, work)
     earned_income = income["wages"] + max(work["profit"] - work["half"] - work["sep"] if work else Decimal(0), Decimal(0))
     untaxed = rollovers.figure(q)
     nondeductible = basis.figure(q, retired, earned_income, untaxed["ira"] if untaxed else Decimal(0))
@@ -242,7 +245,7 @@ def _figured(q):
     if credits and trade:
         credits["business_profit"] = f"{trade['profit']:.2f}"
     elif credits and partner:
-        credits["business_profit"] = f"{partner['profit']:.2f}"
+        credits["farm_profit" if farm else "business_profit"] = f"{partner['profit']:.2f}"
     amt = {"schedule1a_line37": seniors["37"]} if seniors else {}
     depreciated = (trade["equipment"]["yearly"] if trade and trade["equipment"] else 0) + (rent["most_amt"] if rent else 0) + (k1["amt"] if k1 else 0)
     if depreciated:
@@ -253,12 +256,14 @@ def _figured(q):
     two = bool(trade) and len(trade["parts"]) > 1
     if k1 and k1["qbi"]:
         engine["qbi"] = {"trades": [*engine.get("qbi", {}).get("trades", []), *({"qbi": row["qbi"]} for row in k1["qbi"])]}
+    if farm:
+        engine["qbi"] = {"trades": [{"qbi": row["qbi"]} for row in farm["qbi"]]}
     engine.update(limited.dividends(income, engine))
     schedule_e = (rent["net"] if rent else Decimal(0)) + (k1["net"] if k1 else Decimal(0))
     if extra:
         part2 = {**engine.get("schedule1", {}).get("part2", {}), **{line: f"{v:.2f}" for line, v in extra.items()}}
         engine["schedule1"] = {"part2": part2}
-    part1 = {line: f"{v:.2f}" for line, v in {**unusual, **({"5": schedule_e} if rent or k1 else {}), **({"3": trade["profit"]} if two else {})}.items()}
+    part1 = {line: f"{v:.2f}" for line, v in {**unusual, **({"5": schedule_e} if rent or k1 else {}), **({"3": trade["profit"]} if two else {}), **({"6": farm["profit"]} if farm else {})}.items()}
     if part1:
         engine.setdefault("schedule1", {})["part1"] = part1
     given = dict(filing_status=q["filing_status"], itemized=bool(itemized), child_credits=credits, education=extras.education(q),
@@ -273,7 +278,7 @@ def _figured(q):
     childs = None
     if claimed.has_parent(q):
         childs = kiddie.figure(q, result["form1040"], income, extra.get("18", Decimal(0)), [what for what, there in (
-            ("itemized deductions", itemized), ("capital gains", gains), ("a business", trade), ("Schedule K-1 income", k1)) if there])
+            ("itemized deductions", itemized), ("capital gains", gains), ("a business", trade), ("a farm", farm), ("Schedule K-1 income", k1)) if there])
         if childs["line18"] is not None:
             given["overrides"] = {"16": f"{childs['line18']:.2f}"}
             result = form1040_from_data(**given, schedule3=dict(paid) or None)
@@ -340,7 +345,14 @@ def _figured(q):
             raise _no("With this income, Schedule K-1 business income needs Form 8995-A for more than one owner's figures.",
                       "Prepare Form 8995-A by hand.")
     attached = business.print_values(q, trade, qbi) if trade else limited.print_values(q, None, qbi) if qbi else {}
-    if partner:
+    if farm:
+        if qbi and qbi["form"] != "8995":
+            raise _no("With this income, a farm needs Form 8995-A.", "Prepare Form 8995-A by hand.")
+        attached.update(farming.work_values(q, farm, money(lines["10"])))
+        if qbi:
+            attached["8995"].update(passthrough.form_8995_rows(farm, 0))
+            attached["8995"].update({(1, line): qbi["line_candidates"][line] for line in ("2", "4", "5")})
+    elif partner:
         attached.update(passthrough.work_values(q, partner, money(lines["10"])))
     if k1 and k1["qbi"]:
         attached["8995"].update(passthrough.form_8995_rows(k1, len(trade["parts"]) if trade else 0))
@@ -370,13 +382,15 @@ def _figured(q):
         sheet.update({(1, line): money(owed_back) for line in ("1a", "1z", "w4")})  # w4 is line 3
     if market:
         attached["8962"] = marketplace.print_values(q, market)
-    if extra or rent or unusual or k1:
+    if extra or rent or unusual or k1 or farm:
         name, ssn = schedules.header(q)
         sheet = attached.setdefault("1040s1", {(1, "w1"): name, (1, "w2"): ssn})
     if extra:
         sheet.update({(2, line): money(v) for line, v in extra.items()})
         sheet[2, "26"] = money(lines["10"])
-    if rent or unusual or k1:
+    if farm:
+        sheet[1, "6"] = money(farm["profit"])
+    if rent or unusual or k1 or farm:
         sheet.update({**misc.sheet_values(unusual), (1, "10"): money(lines["8"])})
     if rent or k1:
         sheet[1, "5"] = money(schedule_e)
