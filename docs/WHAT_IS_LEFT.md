@@ -1,6 +1,6 @@
 # What is left to do
 
-2027-01-02: release 1.0.20. The list of items waiting on the owner is at the top of `KNOWN_ISSUES.md`.
+2027-01-02: release 1.0.21. The list of items waiting on the owner is at the top of `KNOWN_ISSUES.md`.
 
 Updated 2026-12-30. Listed in the owner's priority order.
 Latest release: **v1.0.13** (main, 2026-12-30; tagged release `v1.0.13` with Windows exe, web zip, debug-signed web-wrapper APK and GitHub Pages https://coolchan03.github.io/Taxora/). Native Android debug prerelease `android-debug-v1.0.13` is separate. Owner signing secrets are still absent, so the web-wrapper APK cannot update an owner-signed install in place.

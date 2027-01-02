@@ -36,8 +36,8 @@ from .schedule_1a_1040 import schedule_1a
 from .social_security_taxable import taxable_benefits
 from .text_fit import ssn_problems, too_wide
 
-STANDARD_DEDUCTION = {"single": "15750", "mfj": "31500", "hoh": "23625"}
-STATUS_BOX = {"single": "cb8", "mfj": "cb10", "hoh": "cb9"}
+STANDARD_DEDUCTION = {"single": "15750", "mfj": "31500", "hoh": "23625", "mfs": "15750"}
+STATUS_BOX = {"single": "cb8", "mfj": "cb10", "hoh": "cb9", "mfs": "cb12"}
 # Each must be answered False; True means the return needs something this printer does not do.
 CONFIRM_NOT = ("age_65_or_blind", "claimed_as_dependent", "has_dependents", "itemizes", "foreign_accounts",
                "claims_earned_income_credit", "other_income", "other_adjustments_or_credits",
@@ -75,10 +75,11 @@ PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "co
          "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers",
          "earned_income_credit", "itemized",
          "business", "adjustments",
-         "tax_year", "citizen_or_work_authorized", "decline_earned_income_credit"}
+         "tax_year", "citizen_or_work_authorized", "decline_earned_income_credit", "mfs"}
 OPTIONAL = PARTS - {"filing_status", "taxpayer", "address", "digital_assets", "confirm", "income", "payments"}
 # Added to the standard deduction for each box checked on line 12d (Standard Deduction Chart).
-AGE_OR_BLIND = {"single": 2000, "hoh": 2000, "mfj": 1600}
+AGE_OR_BLIND = {"single": 2000, "hoh": 2000, "mfj": 1600, "mfs": 1600}
+MFS = ("spouse_name", "spouse_ssn", "spouse_itemizes", "lived_apart_all_year")
 FLAGS = ("born_before_1961", "blind")                  # born before January 2, 1961
 BOXES_12D = {"taxpayer": ("cb5", "cb6"), "spouse": ("cb7", "cb8")}
 PERSON = ("first", "last", "ssn", "occupation")
@@ -98,6 +99,31 @@ def _money(value, name):
     return Decimal(text)
 
 
+def _separate(q):
+    """The facts a married-filing-separately return needs; no credit or deduction that takes a joint return."""
+    given = q.get("mfs")
+    if q["filing_status"] != "mfs":
+        if given is not None:
+            raise _no("mfs is only for a married filing separately return.")
+        return
+    if type(given) is not dict or set(given) != set(MFS):
+        raise _no("A married filing separately return needs mfs with exactly: " + ", ".join(MFS) + ".")
+    name, ssn = given["spouse_name"], given["spouse_ssn"]
+    if not isinstance(name, str) or not name.strip():
+        raise _no("mfs.spouse_name is missing.")
+    if not isinstance(ssn, str) or not re.fullmatch(r"\d{3}-?\d{2}-?\d{4}", ssn):
+        raise _no("mfs.spouse_ssn must have nine digits.")
+    problems = mail_problems(None, {"spouse_name": name}) + too_wide([("spouse_name", name, 128)], 9)
+    if problems:
+        raise _no("; ".join(problems) + ".")
+    if any(type(given[k]) is not bool for k in ("spouse_itemizes", "lived_apart_all_year")):
+        raise _no("mfs.spouse_itemizes and mfs.lived_apart_all_year must be true or false.")
+    if given["spouse_itemizes"] and "itemized" not in q:
+        raise _no("When your spouse itemizes on a separate return, you must itemize too.", "Give itemized.")
+    if "earned_income_credit" in q:
+        raise _no("The earned income credit is not figured on a separate return.", "Remove earned_income_credit.")
+
+
 def _checked(q):
     """Validate the input; return (income, payments) as Decimals."""
     if type(q) is not dict or set(q) - PARTS:
@@ -108,11 +134,12 @@ def _checked(q):
     status = q["filing_status"]
     year = _year(q)
     if not isinstance(status, str) or status not in STANDARD_DEDUCTION:
-        raise _no("filing_status must be single, mfj or hoh.")
+        raise _no("filing_status must be single, mfj, mfs or hoh.")
     if year == 2026:
         _only_2026(q)
     if (status == "mfj") != ("spouse" in q):
         raise _no("Give spouse exactly when the return is joint.")
+    _separate(q)
     dependents = _dependents(q)
     if status == "hoh":
         if q.get("paid_over_half_cost_of_home") is not True:
@@ -173,7 +200,8 @@ def _checked(q):
             raise _no(f"Give both {term}_proceeds and {term}_cost.")
     gain = (income["short_term_proceeds"] - income["short_term_cost"] + income["long_term_proceeds"]
             - income["long_term_cost"] + income["capital_gain_distributions"])
-    income["capital"] = max(gain, Decimal("-3000"))         # Schedule D line 21
+    loss_limit = Decimal("-1500" if q["filing_status"] == "mfs" else "-3000")
+    income["capital"] = max(gain, loss_limit)               # Schedule D line 21
     c, se = individual_business.figure(q, income["wages"], _money, _year(q))
     half = Decimal(se["lines"]["13"]) if se else Decimal(0)
     income["business"] = Decimal(c["line31"]) - half if c else Decimal(0)
@@ -185,7 +213,11 @@ def _checked(q):
     if adjust["spouse_educator_expenses"] and q["filing_status"] != "mfj":
         raise _no("spouse_educator_expenses needs a joint return.")
     limit = YEARS[_year(q)]["educator"]
+    income["lived_apart"] = q["filing_status"] == "mfs" and q["mfs"]["lived_apart_all_year"]
     income["educator"] = -(min(adjust["educator_expenses"], limit) + min(adjust["spouse_educator_expenses"], limit))
+    if adjust["student_loan_interest"] and q["filing_status"] == "mfs":
+        raise _no("The student loan interest deduction is not allowed on a separate return.",
+                  "Remove student_loan_interest.")
     income["student_loan_paid"], income["student_loan"] = adjust["student_loan_interest"], Decimal(0)
     # Student loan interest worksheet: income before this deduction, phased out over $15,000 ($30,000 joint).
     joint = q["filing_status"] == "mfj"
@@ -195,8 +227,9 @@ def _checked(q):
     income["student_loan"] = allowed - (allowed * share).quantize(Decimal("0.01"))
     if "medicare_wages" not in q["income"] and income["wages"]:
         raise _no("medicare_wages (W-2 box 5) is missing.")
-    if income["medicare_wages"] > AGI_LIMIT:
-        raise _no("Medicare wages over $200,000 call for Form 8959, which is not printed.")
+    ceiling = Decimal(125000) if status == "mfs" else AGI_LIMIT
+    if income["medicare_wages"] > ceiling:
+        raise _no(f"Medicare wages over ${ceiling:,.0f} call for Form 8959, which is not printed.")
     if sum(_is_ctc(d, year) for d in dependents) >= 3 and "ss_medicare_withheld" not in q["income"]:
         raise _no("With three or more children give ss_medicare_withheld (W-2 boxes 4 and 6).")
     for taxable, gross in (("pensions_taxable", "pensions"), ("ira_taxable", "ira_distributions"),
@@ -211,15 +244,17 @@ def _checked(q):
     too_old = not dependents and all(flagged[f"{who} {aged}"] for who in ("taxpayer", "spouse") if who in q)
     limits = LIMIT_2026 if year == 2026 else LIMIT
     declined = year == 2026 and q.get("decline_earned_income_credit") is True
-    if ("earned_income_credit" not in q and (income["wages"] or income["business"]) and not too_old
+    # A separate filer gets the credit only when living apart from the spouse with a qualifying child.
+    barred = status == "mfs" and not (dependents and q["mfs"]["lived_apart_all_year"])
+    if (not barred and "earned_income_credit" not in q and (income["wages"] or income["business"]) and not too_old
             and not declined and total < limits[status == "mfj"][min(3, len(dependents))]):
         if year == 2026:
             raise _no("Income this low may qualify for the earned income credit, which needs the 2026 Schedule 3-A.",
                       "Wait for Schedule 3-A, or set decline_earned_income_credit true to give the credit up.")
         raise _no("Income this low may qualify for the earned income credit.",
                   "Give earned_income_credit (birth dates and two answers) so it can be figured.")
-    if total > AGI_LIMIT:
-        raise _no("Income over $200,000 can call for Forms 8959 and 8960, which are not printed.")
+    if total > ceiling:
+        raise _no(f"Income over ${ceiling:,.0f} can call for Forms 8959 and 8960, which are not printed.")
     return income, payments
 
 
@@ -260,8 +295,9 @@ def _payers(q, name, total):
 # Rev. Proc. 2025-32 .14 for 2026.
 YEARS = {2025: {"standard": STANDARD_DEDUCTION, "extra": AGE_OR_BLIND, "aged": "born_before_1961",
                 "educator": Decimal(300), "loan_start": {False: Decimal(85000), True: Decimal(170000)}},
-         2026: {"standard": {"single": Decimal("16100"), "mfj": Decimal("32200"), "hoh": Decimal("24150")},
-                "extra": {"single": 2050, "hoh": 2050, "mfj": 1650}, "aged": "born_before_1962",
+         2026: {"standard": {"single": Decimal("16100"), "mfj": Decimal("32200"), "hoh": Decimal("24150"),
+                             "mfs": Decimal("16100")},
+                "extra": {"single": 2050, "hoh": 2050, "mfj": 1650, "mfs": 1650}, "aged": "born_before_1962",
                 "educator": Decimal(350), "loan_start": {False: Decimal(85000), True: Decimal(175000)}}}
 
 
@@ -296,6 +332,13 @@ TAXABLE = ("wages", "interest", "dividends", "pensions_taxable", "ira_taxable", 
 
 def _social_security(status, income):
     other = sum(income[k] for k in TAXABLE)
+    if status == "mfs":
+        if not income["social_security"]:
+            return Decimal(0)
+        if not income["lived_apart"]:
+            raise _no("Social Security on a separate return is figured here only when the spouses lived apart "
+                      "all year.", "Figure it with IRS Publication 915, or prepare this return another way.")
+        status = "mfs_apart"
     return Decimal(taxable_benefits(f"{income['social_security']:.2f}", status, f"{other:.2f}"))
 
 
@@ -316,8 +359,8 @@ def _itemized(q, agi, standard):
     if v["mortgage_interest"]:
         if not v["mortgage_average_balance"]:
             raise _no("Give mortgage_average_balance, the average balance of the loan in 2025.")
-        if v["mortgage_average_balance"] > 750000:
-            raise _no("A mortgage over $750,000 needs the Publication 936 limit, which is not figured.")
+        if v["mortgage_average_balance"] > (375000 if status == "mfs" else 750000):
+            raise _no("A mortgage over $750,000 ($375,000 separate) needs the Publication 936 limit, which is not figured.")
     cents = Decimal("0.01")
     floor = (max(agi, 0) * Decimal("0.075")).quantize(cents)
     limit, _work = salt_limit(status, int(agi * 100))
@@ -487,6 +530,8 @@ def _compute(q):
     senior = None
     old = {who: flagged.get(f"{who} {YEARS[year]['aged']}") and not q[who]["ssn"].startswith("9")
            for who in ("taxpayer", "spouse") if who in q}
+    if status == "mfs":                                  # the senior deduction needs a joint return
+        old = {}
     if any(old.values()) and year == 2026:
         senior = individual_2026.senior_deduction(status, _agi(status, income), old)
     elif any(old.values()):
@@ -666,6 +711,9 @@ def _header_values(q):
             out[(1, f"cb{33 + 2 * i}")] = "X"
         elif d["us_citizen_or_resident"]:
             out[(1, f"cb{34 + 2 * i}")] = "X"
+    if q["filing_status"] == "mfs":
+        out[(1, "w28")] = q["mfs"]["spouse_name"].strip()
+        out[(1, PERSON_BOXES["spouse"][2][0])] = q["mfs"]["spouse_ssn"].replace("-", "")
     return out
 
 

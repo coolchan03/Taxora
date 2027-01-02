@@ -1,4 +1,12 @@
-# Taxora 1.0.20 release notes
+# Taxora 1.0.21 release notes
+
+## 1.0.21 (2027-01-02)
+- **Married filing separately** on Form 1040 filing copies, for tax years 2025 and 2026. No earned income credit, student loan deduction or senior deduction on a separate return; community property splitting is not figured.
+
+**Before you use it**
+- The 2026 Form 1040 instructions were not posted on 2027-01-02. Check 2026 copies against them before mailing.
+- No tax professional has reviewed any rule or printout. Check every page before you approve, sign or mail it.
+- The Android APK is debug-signed. It may not install over an earlier copy, and uninstalling deletes the clients stored on the phone: export them first.
 
 ## 1.0.20 (2027-01-02)
 - **Tax year 2026 self-employment:** Form 1040 copies now include one profitable business (Schedules C, SE and 2, Form 8995), with the 2026 social security wage base and the new $400 minimum business deduction.

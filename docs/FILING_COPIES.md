@@ -19,9 +19,16 @@ The first command prints the digest. If anything in the input changes, the old d
 | FORM | What it covers |
 |---|---|
 | `1065`, `1120`, `1120s`, `1120h` | Federal business returns within the printer's limits |
-| `1040` | Single, joint or head of household: wages, interest, dividends, pensions, IRA distributions, Social Security; standard deduction; up to four dependents |
+| `1040` | Single, joint, separate or head of household: wages, interest, dividends, pensions, IRA distributions, Social Security; standard deduction; up to four dependents |
 | `ms-80-105`, `la-it540` | Simple resident wage returns, with identity boxes printed |
 | `state` | Any other 2025 state form with a checked print map |
+
+## Married filing separately
+
+Use `"filing_status": "mfs"` and add `"mfs": {"spouse_name", "spouse_ssn", "spouse_itemizes", "lived_apart_all_year"}`.
+Not on a separate return: the earned income credit, the student loan deduction and the senior deduction. Social
+Security benefits need `lived_apart_all_year`. Income over $125,000 is refused. Community property splitting is not
+figured: in a community property state, enter your share.
 
 ## Tax year 2026 Form 1040
 
@@ -29,7 +36,7 @@ Put `"tax_year": 2026` and `"citizen_or_work_authorized": {"taxpayer": true}` (a
 in the return file, or pick 2026 on the fill-in form. Amounts use the 2026 standard deduction, child tax credit and
 the Publication 1040 (2026) tax table, on the official 2026 forms.
 
-Covered: single, joint and head of household; wages, interest, dividends (Schedule B), pensions, IRA
+Covered: single, joint, separate and head of household; wages, interest, dividends (Schedule B), pensions, IRA
 distributions, Social Security, unemployment, educator expenses and student loan interest (Schedule 1), one profitable self-employment
 business (Schedules C, SE and 2, Form 8995), stock sales with reported basis (Schedule D);
 standard deduction, including age 65 and the senior deduction (Schedule 1-A); up to four dependents with the child

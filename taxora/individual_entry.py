@@ -51,9 +51,13 @@ SECTIONS = (
                    ("taxpayer_citizen", "2026 only: I am a U.S. citizen or authorized to work in the U.S.", ("no", "yes")),
                    ("spouse_citizen", "2026 only: my spouse is a citizen or authorized to work", ("no", "yes")),
                    ("decline_eic", "2026 only: I give up the earned income credit", "bool")]),
-     ("Filing status", [("filing_status", "Filing status", ("single", "mfj", "hoh")),
+     ("Filing status", [("filing_status", "Filing status", ("single", "mfj", "mfs", "hoh")),
                         ("paid_over_half_cost_of_home", "Head of household: I paid over half the cost of the home", "bool")]),
      _person("taxpayer", "You"), _person("spouse", "Spouse (joint returns)"),
+     ("Married filing separately", [("mfs.spouse_name", "Spouse's full name", "text"),
+                                    ("mfs.spouse_ssn", "Spouse's social security number", "text"),
+                                    ("mfs.spouse_itemizes", "My spouse itemizes deductions", "bool"),
+                                    ("mfs.lived_apart_all_year", "We lived apart all year", "bool")]),
      ("Address", [("address.street", "Street", "text"), ("address.apt", "Apartment", "text"),
                   ("address.city", "City", "text"), ("address.state", "State", "text"), ("address.zip", "ZIP", "text")]),
      ("Income", [(f"income.{name}", _INCOME[name], "text") for name in INCOME]),
@@ -120,6 +124,10 @@ def build(values):
          "address": part("address."), "income": part("income."), "payments": part("payments.")}
     if q["filing_status"] == "mfj":
         q["spouse"] = person("spouse")
+    if q["filing_status"] == "mfs":
+        q["mfs"] = {"spouse_name": given.get("mfs.spouse_name", ""), "spouse_ssn": given.get("mfs.spouse_ssn", ""),
+                    "spouse_itemizes": on("mfs.spouse_itemizes"),
+                    "lived_apart_all_year": on("mfs.lived_apart_all_year")}
     if "digital_assets" in given:
         q["digital_assets"] = given["digital_assets"] == "yes"
     if q["filing_status"] == "hoh":

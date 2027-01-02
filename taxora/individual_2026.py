@@ -17,7 +17,7 @@ from . import individual_business
 from . import print_2026
 from .pdf_fill import fill_form
 
-STATUS_BOX = {"single": "cb8", "mfj": "cb9", "hoh": "cb11"}
+STATUS_BOX = {"single": "cb8", "mfj": "cb9", "hoh": "cb11", "mfs": "cb10"}
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
                 "spouse": (("w17", "first"), ("w18", "last"), ("w19", "ssn"))}
 ADDRESS_BOXES = (("w20", "street"), ("w21", "apt"), ("w22", "city"), ("w23", "state"), ("w24", "zip"))
@@ -58,6 +58,9 @@ def header(q, dependents):
             out[(2, AGED_BOX[who])] = "X"
         if q[who].get("blind"):
             out[(2, BLIND_BOX[who])] = "X"
+    if q["filing_status"] == "mfs":
+        out[(1, "w28")] = q["mfs"]["spouse_name"].strip()
+        out[(1, PERSON_BOXES["spouse"][2][0])] = q["mfs"]["spouse_ssn"].replace("-", "")
     for key, name in ADDRESS_BOXES:
         if str(q["address"].get(name, "")).strip():
             out[(1, key)] = str(q["address"][name]).strip()

@@ -104,7 +104,7 @@ def _set(path, value):
     (_set("taxpayer.first", ""), "first"),
     (_set("address.zip", "abc"), "zip"),
     (_set("digital_assets", "no"), "digital_assets"),
-    (_set("filing_status", "mfs"), "filing_status"),
+    (_set("filing_status", "qss"), "filing_status"),
 ])
 def test_a_return_it_cannot_finish_is_refused(change, why):
     q = single()
