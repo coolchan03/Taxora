@@ -1,5 +1,13 @@
 # Taxora progress
 
+## 2027-01-02: land exchanges on mailed Forms 1040
+
+- 2025 and 2026 copies take `land_exchange` (Form 8824). Hand check: land that cost 40,000 goes for land worth 90,000 and 12,000 of cash, with 2,000
+  of costs: 10,000 is taxed, 50,000 is put off and the new land's basis is 40,000.
+- **Fixed:** Form 8824 line 15 now sets cash paid and other property given up against the debt the other party took over. Two new tests failed before
+  the fix; the instructions' own example gives the same answer as before.
+- **Checked:** Form 8824 and Schedule D were looked at for both years, and the questions on a phone-size screen.
+
 ## 2027-01-02: farm losses on mailed Forms 1040
 
 - 2025 and 2026 copies take a farm loss of up to 200,000 with all of the investment at risk. Hand check: 10,000 of crops less 20,500 of costs takes

@@ -4,11 +4,11 @@ Each sale is checked by `business_8949` (box against dates, code with an adjustm
 figured by `schedule_d_1040`. Sources: f8949--2025.pdf, f1040sd--2025.pdf and Form 1040 line 7.
 
 Refused rather than guessed: opportunity funds, collectibles, section 1202 stock, real estate gain, gains from
-Forms 4797 or 8824, and losses on a Schedule K-1. The preparer confirms the loss carried over from 2024.
+Form 4797, and losses on a Schedule K-1. The preparer confirms the loss carried over from 2024.
 """
 from decimal import Decimal
 
-from . import business_8949, individual_installment
+from . import business_8949, individual_exchange, individual_installment
 from .business_attachments import _GAIN_ROWS
 from .form8949_print import sheets
 from .individual_schedules import _no, _whole_amount, header
@@ -22,11 +22,11 @@ DIGITAL = frozenset("GHIJKL")  # Form 8949 boxes for digital assets
 
 def figure(q):
     """{"input", "rows", "line7", "schedule"} for the sales, or None without any."""
-    monthly = individual_installment.figure(q)
+    monthly = individual_exchange.with_installments(individual_installment.figure(q), individual_exchange.figure(q))
     if "capital_gains" not in q and not monthly:
         return None
     given = q.get("capital_gains", {"sales": [], "capital_gain_distributions": "0", "carryover": {"short_term": "0", "long_term": "0"},
-                                    "facts": dict.fromkeys(FACTS, True)})     # installment sales alone
+                                    "facts": dict.fromkeys(FACTS, True)})     # installment sales or a land exchange alone
     if type(given) is not dict or set(given) - {"schedule_k1"} != PARTS:
         wrong = ", ".join(sorted((set(given) - {"schedule_k1"}) ^ PARTS)) if type(given) is dict else "entries"
         raise _no(f"capital_gains is missing or doesn't take: {wrong}.", "Use: " + ", ".join(sorted(PARTS)) + ".")
@@ -89,7 +89,7 @@ def print_values(q, gains):
     found = {"1040sd": out}
     if gains["lines"]:
         found["8949"] = sheets(gains["input"]["rows"], name, ssn)
-    if gains["installment"]:
+    if gains["installment"] and gains["installment"]["forms"]:
         forms = individual_installment.print_values(q, gains["installment"])
         found["6252"] = forms if len(forms) > 1 else forms[0]
     return found

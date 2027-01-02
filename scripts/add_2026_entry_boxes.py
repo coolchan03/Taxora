@@ -50,6 +50,7 @@ def boxes():
                        **{f"32{x}.text": 48 + 2 * n for n, x in enumerate("abcdef")},
                        "36a": "c1_6[0]", "36b": "c1_6[1]"}},
         "4835": {1: {"ein": 3, **_yes_no("A", "1_1"), **{f"30{x}.text": 42 + 2 * n for n, x in enumerate("abcdefg")}}},
+        "8824": {1: {"1": 3, "2": 4, **_yes_no("7", "1_1")}, 2: {"w_name": 1, "w_ssn": 2}},
         "2441": {1: {"A": "c1_1[0]", "B": "c1_2[0]", "1.more": "c1_3[0]", "2.more": "c1_7[0]",
                      **{f"1a.{n}": 2 + n for n in (1, 2, 3)}, **{f"1b.{n}": 5 + n for n in (1, 2, 3)},
                      **{f"1c.{n}": 8 + n for n in (1, 2, 3)}, **{f"1e.{n}": 11 + n for n in (1, 2, 3)},

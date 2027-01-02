@@ -22,7 +22,7 @@ from . import individual_other_income as misc
 from . import individual_head
 from . import individual_home
 from . import individual_farm, individual_farm_rental
-from . import individual_k1_2026 as passthrough, individual_installment, individual_uncollected, individual_unreported_tips
+from . import individual_k1_2026 as passthrough, individual_exchange, individual_installment, individual_uncollected, individual_unreported_tips
 from . import individual_rental_2026 as rental
 from . import individual_simple_business as individual_business
 from . import print_2026
@@ -241,7 +241,7 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
         parts.append(("8995", _form8995(q, result["trace"]["qbi"], names, share, income=income)))
     if income["bare"]:
         parts += [("8919", page) for page in individual_uncollected.print_values(q, income["bare"], 2026)]
-    if income["notes"]:
+    if income["notes"] and income["notes"]["forms"]:
         parts += [("6252", page) for page in individual_installment.print_values(q, income["notes"], 2026)]
     if crops:
         parts.append(("4835", individual_farm_rental.form_4835(q, crops, 2026)))
@@ -256,6 +256,8 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
     parts += [("7203", page) for page in (passthrough.shared.form_7203(q, share) if share else ())]
     if "8582" in rentals:
         parts.append(("8582", {**rentals["8582"], **named}))
+    if income["swap"]:
+        parts.append(("8824", individual_exchange.print_values(q, income["swap"], 2026)))
     writer = PdfWriter()
     seen = set()
     for form, values in parts:

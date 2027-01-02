@@ -3,7 +3,7 @@
 build() turns what was typed into the return file taxora.individual_simple takes; that module does all the
 checking, so nothing is validated twice here.
 """
-from taxora import individual_farm as farm, individual_farm_rental as cropshare, individual_installment as installment, individual_uncollected as unpaid, individual_unreported_tips as untold
+from taxora import individual_exchange as exchange, individual_farm as farm, individual_farm_rental as cropshare, individual_installment as installment, individual_uncollected as unpaid, individual_unreported_tips as untold
 from taxora.form8863 import AOC_QUESTIONS
 from taxora.individual_additional_2026 import EMPLOYERS, ENTRIES, OVERTIME_FACTS, TIP_FACTS
 from taxora.individual_business import HEALTH_FACTS, SEP_FACTS, STOCK_FACTS, VEHICLE_ANSWERS
@@ -447,6 +447,9 @@ SECTIONS = (
             ("selling_expenses", "costs of selling, 0 if none", "text"), ("payments_this_year", "payments received in 2026, without interest, 0 if none", "text"),
             ("payments_earlier", "payments received before 2026, without interest, 0 if none", "text"))]
         + [("installment_sales.facts_true", "All of these are true: " + "; ".join(text[0].lower() + text[1:] for text in installment.FACT_LABELS), "bool")]),
+       ("Investment land swapped for other land (Form 8824, 2026 only)",
+        [(f"land_exchange.{key}", label + (", MM/DD/YYYY; if it came within 45 days, the date it was received" if key == "identified" else ", MM/DD/YYYY" if key in exchange.DATES else ", 0 if none" if key in exchange.AMOUNTS[2:] else ""), "text") for key, label in exchange.FIELDS]
+        + [("land_exchange.facts_true", "All of these are true: " + "; ".join(text[0].lower() + text[1:] for text in exchange.FACT_LABELS), "bool")]),
        ("Other payments (2026 only)",
         [("extension_payment", "Paid with a request for more time to file (Form 4868)", "text")]
         + [(f"excess_social_security.employers.{n}.{key}", f"Too much social security tax withheld, employer {n + 1}: {label}", kind)
@@ -607,6 +610,9 @@ def build(values):
     rows = [{**{key: row.get(key, "") for key in installment.SALE}, "personal_use": row.get("personal_use") == "1"} for row in rows if set(row) - {"personal_use"}]
     if rows:
         q["installment_sales"] = {"sales": rows, "facts": dict.fromkeys(installment.FACTS, sold.get("facts_true") == "1")}
+    swap = part("land_exchange.")
+    if set(swap) - {"facts_true"}:
+        q["land_exchange"] = {**{key: swap.get(key, "") for key, _ in exchange.FIELDS}, "facts": dict.fromkeys(exchange.FACTS, swap.get("facts_true") == "1")}
     bare = part("uncollected_tax_wages.")
     rows = [{k.split(".", 2)[2]: v for k, v in bare.items() if k.startswith(f"firms.{n}.")} for n in range(unpaid.ROWS)]
     rows = [{**{key: row.get(key, "") for key in unpaid.ROW}, "who": row.get("who", "taxpayer"), "form_1099": row.get("form_1099") == "1",

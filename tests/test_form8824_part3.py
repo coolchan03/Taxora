@@ -31,6 +31,18 @@ class Form8824Part3Tests(unittest.TestCase):
         r = part3(fmv_other_given="8000", basis_other_given="5000", **TAYLOR)
         self.assertEqual(r["line_14_reported_as_sale"], "3000.00")
 
+    def test_cash_paid_comes_off_the_debt_the_other_party_took_over(self):
+        """The line 15 instructions: net liabilities are the excess over liabilities assumed, cash paid and other property given up."""
+        for year in (2024, 2025, 2026):
+            L = part3(basis_like_kind_given="100000", fmv_like_kind_received="150000", liabilities_assumed_by_other="80000", cash_paid="30000",
+                      line22_character="capital", reviewed=True, tax_year=year)["lines"]
+            self.assertEqual((L["15"], L["18"], L["19"], L["22"], L["25"]), ("50000.00", "100000.00", "100000.00", "50000.00", "100000.00"))
+
+    def test_other_property_given_up_comes_off_the_debt_too(self):
+        L = part3(fmv_other_given="10000", basis_other_given="10000", basis_like_kind_given="100000", fmv_like_kind_received="150000",
+                  liabilities_assumed_by_other="25000", exchange_expenses="5000", line22_character="capital", reviewed=True)["lines"]
+        self.assertEqual((L["15"], L["18"], L["20"]), ("10000.00", "100000.00", "10000.00"))
+
     def test_refusals(self):
         with self.assertRaises(WorkpaperError):
             part3(**dict(TAYLOR, reviewed=False))

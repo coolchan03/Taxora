@@ -37,7 +37,7 @@ from . import individual_high_income
 from . import individual_ira_2026
 from . import individual_ira_basis
 from . import individual_farm, individual_farm_rental
-from . import individual_installment, individual_k1_2026, individual_uncollected, individual_unreported_tips
+from . import individual_exchange, individual_installment, individual_k1_2026, individual_uncollected, individual_unreported_tips
 from . import individual_other_income
 from . import individual_rental_2026
 from . import individual_rollovers
@@ -97,7 +97,7 @@ INCOME_2026 = ("section_199a_dividends", "reit_ptp_loss_from_2025", "k1_short_te
 SALES = (("1a", "short_term", (1, "w3"), (1, "w4"), (1, "w6")),
          ("8a", "long_term", (1, "w19"), (1, "w20"), (1, "w22")))
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
-DETAILS_2026 = (individual_claimed.ENTRY, individual_farm.ENTRY, individual_farm_rental.ENTRY, individual_unreported_tips.ENTRY, individual_uncollected.ENTRY, individual_installment.ENTRY, *individual_extra_payments.ENTRIES, "second_business", "surviving_spouse", "released_children", "energy_credit_from_2025", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "foreign_accounts", "k1_income", "foreign_tax", "early_withdrawals", "no_early_withdrawals", "rentals", "ira_deduction", "ira_basis", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
+DETAILS_2026 = (individual_claimed.ENTRY, individual_farm.ENTRY, individual_farm_rental.ENTRY, individual_unreported_tips.ENTRY, individual_uncollected.ENTRY, individual_installment.ENTRY, individual_exchange.ENTRY, *individual_extra_payments.ENTRIES, "second_business", "surviving_spouse", "released_children", "energy_credit_from_2025", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "foreign_accounts", "k1_income", "foreign_tax", "early_withdrawals", "no_early_withdrawals", "rentals", "ira_deduction", "ira_basis", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments",
          "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers",
          "earned_income_credit", "itemized",
@@ -271,7 +271,8 @@ def _checked(q):
         income["wages"] += bare["income"]
     if told:
         income["wages"] += told["income"]       # line 1z from here on; lines 1a and 1c are set apart when printed
-    notes = income["notes"] = individual_installment.figure(q, 2026) if individual_installment.ENTRY in q else None
+    swap = income["swap"] = individual_exchange.figure(q, 2026)
+    notes = income["notes"] = individual_exchange.with_installments(individual_installment.figure(q, 2026), swap)
     for _line, term, *_boxes in SALES:
         have = [f"{term}_{part}" in q["income"] for part in ("proceeds", "cost")]
         if have[0] != have[1]:

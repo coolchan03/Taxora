@@ -8,7 +8,7 @@ that every question shown is answered; `individual_filing` checks the answers. A
 from calendar import month_name
 
 from .diagnostics import refuse
-from . import individual_farm, individual_farm_rental, individual_home, individual_simple, individual_adoption, individual_child_election, individual_installment, individual_uncollected, individual_unreported_tips
+from . import individual_exchange, individual_farm, individual_farm_rental, individual_home, individual_simple, individual_adoption, individual_child_election, individual_installment, individual_uncollected, individual_unreported_tips
 from .individual_business import SAME_ADDRESS
 from .individual_equipment import YEARS
 from .individual_filing_1a import ENTRIES, SEVERAL_JOBS_NOTE
@@ -1023,8 +1023,8 @@ def screens():
             _fact(g + "facts.carryover_confirmed", "The carryover amounts are checked against the 2024 return"),
             _fact(g + "facts.no_opportunity_fund", "No qualified opportunity fund investment"),
             _fact(g + "facts.no_collectibles_small_business_stock_or_real_estate",
-                  "No collectibles, small business stock or real estate, except land listed under installment sales"),
-            _fact(g + "facts.no_other_schedule_d_items", "No gains from another form except installment sales, and only ordinary short-term and long-term gains from a Schedule K-1")],
+                  "No collectibles, small business stock or real estate, except land listed under installment sales or a land exchange"),
+            _fact(g + "facts.no_other_schedule_d_items", "No gains from another form except installment sales and a land exchange, and only ordinary short-term and long-term gains from a Schedule K-1")],
             gate=_ask("gate.sales", "Were there sales, capital gain distributions, Schedule K-1 gains or a loss carryover?"),
             tables=[_table(g + "sales", "Sale", "Add a sale", 200, [
                 _f("box", "Form 8949 box", "choice", choices=_BOXES), _f("description", "What was sold", help="Such as 100 sh. XYZ Co."),
@@ -1045,6 +1045,13 @@ def screens():
                 _money("basis", "Cost or other basis", optional=False), _money("selling_expenses", "Costs of selling", "Enter 0 for none.", optional=False),
                 _money("payments_this_year", "Payments received in 2025", "Leave out interest. Enter 0 for none.", optional=False),
                 _money("payments_earlier", "Payments received before 2025", "Leave out interest. Enter 0 for none.", optional=False)])]),
+        _screen("Land swapped for other land (Form 8824)", [
+            *(_f(f"land_exchange.{key}", label, help="Kind of land, address or county, and state." if key in individual_exchange.TEXT else "MM/DD/YYYY. If the new land came within 45 days, use the date it was received."
+                 if key == "identified" else "MM/DD/YYYY.") for key, label in individual_exchange.FIELDS if key not in individual_exchange.AMOUNTS),
+            *(_money(f"land_exchange.{key}", label, "Enter 0 for none." if key in individual_exchange.AMOUNTS[2:] else "", optional=False)
+              for key, label in individual_exchange.FIELDS if key in individual_exchange.AMOUNTS),
+            *(_fact(f"land_exchange.facts.{name}", label) for name, label in zip(individual_exchange.FACTS, individual_exchange.FACT_LABELS))],
+            gate=_ask("gate.land_exchange", "Was investment land swapped for other land (a like-kind exchange)?")),
         _screen("Itemized deductions (Schedule A)", [
             _money(a + "medical", "Medical and dental expenses"),
             _money(a + "state_income_tax", "State and local income tax", "Give this or sales tax, not both."),
@@ -1107,7 +1114,7 @@ GATES = {"gate.payroll_withheld": ("payroll_taxes_withheld",), "gate.released": 
          "gate.deposit": ("direct_deposit",),
          "gate.depreciation": ("depreciation",),
          "gate.adjustments": ("adjustments",), "gate.ira": ("ira_deduction",), "gate.ira_basis": ("ira_basis",), "gate.rollovers": ("rollovers",), "gate.ira_gifts": ("charitable_ira_gifts",), "gate.officer": ("public_safety_premiums",),
-         "gate.rentals": ("rentals",), "gate.k1": ("k1_income",), "gate.farm": ("farm",), "gate.farm_rental": ("farm_rental",), "gate.installment": ("installment_sales",), "gate.child_income": ("child_income",), "gate.adoption": ("adoption",), "gate.uncollected": ("uncollected_tax_wages",), "gate.unreported_tips": ("unreported_tips",), "gate.child_care": ("child_care",), "gate.education": ("education",),
+         "gate.rentals": ("rentals",), "gate.k1": ("k1_income",), "gate.farm": ("farm",), "gate.farm_rental": ("farm_rental",), "gate.installment": ("installment_sales",), "gate.land_exchange": ("land_exchange",), "gate.child_income": ("child_income",), "gate.adoption": ("adoption",), "gate.uncollected": ("uncollected_tax_wages",), "gate.unreported_tips": ("unreported_tips",), "gate.child_care": ("child_care",), "gate.education": ("education",),
          "gate.tips": ("tips",), "gate.tips_by_employer": ("tips_by_employer",), "gate.overtime": ("overtime",), "gate.car_loans": ("car_loans",),
          "gate.savers": ("savers_credit",), "gate.hsa": ("hsa",), "gate.second_hsa": ("second_hsa",), "gate.home_energy": ("home_energy",), "gate.foreign_tax": ("foreign_tax",), "gate.high": ("high_income",), "gate.business_deduction": ("business_deduction",),
          "gate.other_income": ("other_income",), "gate.excess_social_security": ("excess_social_security",)}
