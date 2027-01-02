@@ -5,7 +5,7 @@ checking, so nothing is validated twice here.
 """
 from taxora.form8863 import AOC_QUESTIONS
 from taxora.individual_additional_2026 import EMPLOYERS, ENTRIES, OVERTIME_FACTS, TIP_FACTS
-from taxora.individual_business import STOCK_FACTS, VEHICLE_ANSWERS
+from taxora.individual_business import HEALTH_FACTS, SEP_FACTS, STOCK_FACTS, VEHICLE_ANSWERS
 from taxora.individual_care_2026 import FACTS as CARE_FACTS
 from taxora.individual_early import EXCEPTIONS, FACTS as EARLY_FACTS
 from taxora.individual_filing_1a import CAR_FACTS
@@ -234,6 +234,12 @@ SECTIONS = (
             "place of business or where I meet clients; no other home or business uses it; it is not for daycare or rental; no business "
             "property was sold; the same area was used every month", "bool"),
            *_HOME,
+           ("business.sep.contribution", "2026 only: my own SEP contribution", "text"),
+           ("business.sep.facts_true", "SEP: the plan allows 25% of pay; it has no employees, and I have no other plan; it was or will be "
+            "paid by the due date", "bool"),
+           ("business.health_insurance.premiums", "2026 only: health insurance premiums for me and my family", "text"),
+           ("business.health_insurance.facts_true", "Health insurance: the plan is set up under this business; in none of these months could I "
+            "join a plan an employer helps pay for; none is Marketplace coverage or long-term care; none is also itemized", "bool"),
            ("business.vehicle.placed_in_service", "Vehicle: first used for business on (YYYY-MM-DD)", "text"),
            ("business.vehicle.business_miles", "Vehicle: business miles in the year", "text"),
            ("business.vehicle.commuting_miles", "Vehicle: commuting miles, 0 if none", "text"),
@@ -349,6 +355,10 @@ def _group(business, name):
                           "owns_home": found.get("owns_home") == "1", "facts": dict.fromkeys(HOME_FACTS, found.get("facts_true") == "1"),
                           **{column: {line: found[f"{column}.{line}"] for line in lines if f"{column}.{line}" in found}
                              for column, lines in (("indirect", INDIRECT), ("direct", DIRECT))}}
+    elif name in ("sep", "health_insurance"):
+        amount, facts = ("contribution", SEP_FACTS) if name == "sep" else ("premiums", HEALTH_FACTS)
+        if amount in found:
+            business[name] = {amount: found[amount], "facts": dict.fromkeys(facts, found.get("facts_true") == "1")}
     elif found and name != "home_expenses":
         true = found.pop("facts_true", None) == "1"
         business[name] = {**found, "facts": dict.fromkeys(STOCK_FACTS, true)}
@@ -402,7 +412,7 @@ def build(values):
         expenses = {key.split(".", 1)[1]: business.pop(key) for key in list(business) if key.startswith("expenses.")}
         business.pop("no_1099_payments", None)
         business.pop("materially_participated", None)
-        for name in ("vehicle", "inventory", "other_expenses", "home_office", "home_expenses"):
+        for name in ("vehicle", "inventory", "other_expenses", "home_office", "home_expenses", "sep", "health_insurance"):
             _group(business, name)
         if on("business.will_file_1099s"):
             business["will_file_1099s"] = True

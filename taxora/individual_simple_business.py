@@ -18,7 +18,7 @@ from .text_fit import too_wide
 
 FIELDS = ("who", "description", "code", "name", "ein", "gross_receipts", "returns", "expenses",
           "materially_participated", "made_1099_payments")
-ONLY_2026 = ("loss_all_at_risk", "qbi_loss_from_2025", "inventory", "vehicle", "will_file_1099s", "other_expenses", "home_office", "home_expenses")
+ONLY_2026 = ("loss_all_at_risk", "qbi_loss_from_2025", "inventory", "vehicle", "will_file_1099s", "other_expenses", "home_office", "home_expenses", "sep", "health_insurance")
 LOSS_LIMIT = Decimal("200000")  # well under the amount that calls for Form 461, so a larger loss is refused, not figured
 # Line 9 needs Part IV vehicle facts and line 13 needs Form 4562.
 EXPENSES = tuple(line for line in EXPENSE_LINES if line not in ("9", "13"))
@@ -103,6 +103,11 @@ def figure(q, wages, money, year=2025):
     se = schedule_se(line_1a="0", line_1b="0", line_2=c["line31"], line_5a="0", line_8a=f"{wages:.2f}",
                      line_8b="0", line_8c="0", optional_method=False, year=year)
     return c, se if Decimal(se["lines"].get("12") or "0") else None
+
+
+def adjustments(q, c, half):
+    """(SEP contribution, health insurance) for Schedule 1 lines 16 and 17 of a 2026 return."""
+    return full._adjustments(q["business"], Decimal(c["line31"]), half, 2026) if {"sep", "health_insurance"} & set(q["business"]) else (Decimal(0),) * 2
 
 
 def home_costs(q, c):

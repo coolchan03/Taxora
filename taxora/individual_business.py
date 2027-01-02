@@ -49,7 +49,8 @@ STOCK_FACTS = ("beginning_inventory_agrees_with_last_years_closing", "no_change_
 SEP_FACTS = ("plan_allows_twenty_five_percent", "no_employees_in_the_plan_and_no_other_plan", "paid_by_the_due_date")
 HEALTH_FACTS = ("plan_set_up_under_this_business", "no_month_eligible_for_a_subsidized_employer_plan",
                 "no_marketplace_coverage", "no_long_term_care_premiums", "not_also_on_schedule_a")
-SEP_RATE, SEP_LIMIT = Decimal("0.20"), Decimal("70000")
+# 2026: IRS Notice 2025-67, read as a stored web copy on 2027-01-02.
+SEP_RATE, SEP_LIMIT = Decimal("0.20"), {2025: Decimal("70000"), 2026: Decimal("72000")}
 LOSS_LIMIT = Decimal("200000")  # well under the amount that calls for Form 461, so a larger loss is refused, not figured
 LINES = tuple(line for line in EXPENSE_LINES if line != "13")  # line 13 is depreciation, from Form 4562
 VEHICLE_MILES = ("business_miles", "commuting_miles", "other_miles")
@@ -126,7 +127,7 @@ def _entry(given, name, amount, facts):
     return value
 
 
-def _adjustments(given, profit, half):
+def _adjustments(given, profit, half, year=2025):
     """(Schedule 1 line 16, line 17) as Decimals."""
     sep = _entry(given, "sep", "contribution", SEP_FACTS)
     premiums = _entry(given, "health_insurance", "premiums", HEALTH_FACTS)
@@ -134,9 +135,9 @@ def _adjustments(given, profit, half):
         return sep, premiums
     if profit <= 0:
         raise _no("The SEP and health insurance deductions need a net profit from the business.")
-    limit = min(((profit - half) * SEP_RATE).quantize(Decimal("0.01"), ROUND_HALF_UP), SEP_LIMIT)
+    limit = min(((profit - half) * SEP_RATE).quantize(Decimal("0.01"), ROUND_HALF_UP), SEP_LIMIT[year])
     if sep > limit:
-        raise _no(f"The SEP contribution is more than can be deducted for 2025, ${limit:,.2f}.",
+        raise _no(f"The SEP contribution is more than can be deducted for {year}, ${limit:,.2f}.",
                   "Enter no more than that; the rest may need Form 5330.")
     health = Decimal(se_health_insurance(f"{premiums:.2f}", f"{profit - half - sep:.2f}")) / 100
     return sep, health

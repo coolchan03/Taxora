@@ -49,6 +49,8 @@ def figure(q, income, wages, earned_business):
             raise _no(f"ira_deduction {who} needs exactly contribution, and true or false for covered_by_plan_at_work and {AGE_50}.")
         if q[who].get("born_before_1962") and not row[AGE_50]:
             raise _no(f"ira_deduction {who} {AGE_50} disagrees with the age 65 answer.")
+    if "sep" in q.get("business", {}) and not given[q["business"]["who"]]["covered_by_plan_at_work"]:
+        raise _no(f"ira_deduction {q['business']['who']} covered_by_plan_at_work must be true, because of the SEP contribution.")
     amounts = {who: _whole_amount(given[who]["contribution"], f"ira_deduction {who} contribution") for who in filers}
     total = sum(amounts.values())
     if not total:

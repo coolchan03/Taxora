@@ -1453,3 +1453,50 @@ def test_the_entry_form_takes_2026_actual_home_costs():
     assert set(typed) <= {name for _title, fields in individual_entry.SECTIONS for name, *_ in fields}
     assert individual_entry.build(typed)["business"]["home_expenses"] == given
     assert "home_expenses" not in individual_entry.build({"has_business": "1"})["business"]
+
+
+def insured(sep="5000", premiums="6000", receipts="61000"):
+    """60,000 of profit, 8,478 of self-employment tax and half of it, 4,239, before a SEP and health insurance."""
+    from taxora.individual_business import HEALTH_FACTS, SEP_FACTS
+    q = owner(receipts)
+    for name, amount, value, facts in (("sep", "contribution", sep, SEP_FACTS), ("health_insurance", "premiums", premiums, HEALTH_FACTS)):
+        if value:
+            q["business"][name] = {amount: value, "facts": dict.fromkeys(facts, True)}
+    return q
+
+
+def test_a_2026_sep_and_health_insurance_lower_income_and_the_business_deduction():
+    from taxora import form1040_print_2026 as review
+    lines, _, _, extra = f._compute(insured())
+    part2 = review._schedule1(extra["result"], lines)
+    assert [Decimal(part2[n]) for n in ("15", "16", "17", "26")] == [Decimal("4238.87"), 5000, 6000, Decimal("15238.87")]
+    assert Decimal(lines["11a"]) == 60000 - Decimal("15238.87")
+    assert Decimal(extra["qbi"]["line_candidates"]["2"]) == 60000 - Decimal("15238.87")
+
+
+def test_2026_health_insurance_stops_at_the_business_income_left():
+    """9,000 of profit less 635.83 and 1,600 leaves 6,764.17."""
+    q = insured("1600", "9000", "10000")
+    q["income"] = {"wages": "40000", "medicare_wages": "40000"}
+    assert -f._compute(q)[3]["income"]["health"] == Decimal("6764.17")
+
+
+@pytest.mark.parametrize("make, why", [
+    (lambda: insured("11153"), "2026, .11,152.23"),
+    (lambda: {**insured(), "ira_deduction": {"taxpayer": ira("100"), "facts": dict(IRA_FACTS)}}, "SEP"),
+    (lambda: {**insured("", "6000", "1000"), "decline_earned_income_credit": True}, "net profit"),
+])
+def test_a_2026_sep_or_health_insurance_it_cannot_figure_is_refused(make, why):
+    with pytest.raises(ValueError, match=why):
+        f.compute(make())
+
+
+def test_the_entry_form_takes_a_2026_sep_and_health_insurance():
+    from taxora import individual_entry
+    b = "business."
+    typed = {"tax_year": "2026", "filing_status": "single", "has_business": "1", b + "sep.contribution": "5000", b + "sep.facts_true": "1",
+             b + "health_insurance.premiums": "6000", b + "health_insurance.facts_true": "1"}
+    assert set(typed) <= {name for _title, fields in individual_entry.SECTIONS for name, *_ in fields}
+    got = individual_entry.build(typed)["business"]
+    assert (got["sep"], got["health_insurance"]) == (insured()["business"]["sep"], insured()["business"]["health_insurance"])
+    assert not {"sep", "health_insurance"} & set(individual_entry.build({"has_business": "1"})["business"])

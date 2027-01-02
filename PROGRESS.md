@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-02: SEP contributions and health insurance on a mailed 2026 Form 1040
+
+- A 2026 business now takes the owner's SEP contribution (Schedule 1 line 16) and health insurance (line 17). Hand check: 60,000 of
+  profit less 4,238.87, 5,000 and 6,000 is 44,761.13, which is also the income the business deduction starts from.
+- **Checked:** Schedule 1 page 2 and Form 8995 were looked at, and the phone screen doesn't scroll sideways.
+
 ## 2027-01-02: actual home office costs on a mailed 2026 Form 1040
 
 - **`individual_home.actual`** now takes 2026 and fills Form 8829, with what can't be used carried to 2027. Hand check: a tenth of 20,500

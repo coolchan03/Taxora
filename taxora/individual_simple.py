@@ -247,6 +247,7 @@ def _checked(q):
     half = Decimal(se["lines"]["13"]) if se else Decimal(0)
     income["business"] = Decimal(c["line31"]) - half if c else Decimal(0)
     income["schedule_c"], income["schedule_se"] = c, se
+    income["sep"], income["health"] = (-amount for amount in individual_business.adjustments(q, c, half)) if c else (Decimal(0),) * 2
     income["home"] = individual_business.home_costs(q, c) if c else None
     given = q.get("adjustments", {})
     names = ADJUSTMENTS + (("early_withdrawal_penalty",) if _year(q) == 2026 else ())
@@ -269,8 +270,8 @@ def _checked(q):
     income["rental"] = income["ira_deduction"] = Decimal(0)
     income["rent"] = individual_rental_2026.figure(q, sum(income[k] for k in TAXABLE) + half)
     income["rental"] = income["rent"]["net"] if income["rent"] else Decimal(0)
-    income["ira_deduction"] = -individual_ira_2026.figure(q, sum(income[k] for k in TAXABLE), income["wages"], income["business"])
-    income["basis"] = individual_ira_basis.figure_2026(q, income, income["wages"] + max(income["business"], Decimal(0)))
+    income["ira_deduction"] = -individual_ira_2026.figure(q, sum(income[k] for k in TAXABLE), income["wages"], income["business"] + income["sep"])
+    income["basis"] = individual_ira_basis.figure_2026(q, income, income["wages"] + max(income["business"] + income["sep"], Decimal(0)))
     income["early"] = individual_early.figure_2026(
         q, income, sum(Decimal(sheet.get((2, "18"), "0")) for sheet in income["basis"])) if year == 2026 else None
     if adjust["student_loan_interest"] and q["filing_status"] == "mfs":
@@ -385,7 +386,7 @@ def _only_2026(q):
         raise _no("The 2026 Form 1040 asks: give citizen_or_work_authorized true or false for each filer.")
 
 
-TAXABLE = ("wages", "interest", "dividends", "pensions_taxable", "ira_taxable", "unemployment", "capital", "business", "educator", "hsa_income", "hsa_deduction", "other", "penalty", "rental", "ira_deduction")
+TAXABLE = ("wages", "interest", "dividends", "pensions_taxable", "ira_taxable", "unemployment", "capital", "business", "educator", "hsa_income", "hsa_deduction", "other", "penalty", "rental", "ira_deduction", "sep", "health")
 
 
 def _social_security(status, income):
@@ -452,7 +453,7 @@ def _schedule1(income):
     """The entered Schedule 1 amounts, or None."""
     part1 = {line: f"{value:.2f}" for line, value in (("7", income["unemployment"]), ("8f", income["hsa_income"]), ("5", income["rental"]), *income["other_lines"].items())
              if value}
-    part2 = {line: f"{value:.2f}" for line, value in (("11", -income["educator"]), ("13", -income["hsa_deduction"]), ("18", -income["penalty"]), ("20", -income["ira_deduction"]), ("21", income["student_loan"]))
+    part2 = {line: f"{value:.2f}" for line, value in (("11", -income["educator"]), ("13", -income["hsa_deduction"]), ("16", -income["sep"]), ("17", -income["health"]), ("18", -income["penalty"]), ("20", -income["ira_deduction"]), ("21", income["student_loan"]))
              if value}
     out = {**({"part1": part1} if part1 else {}), **({"part2": part2} if part2 else {})}
     return out or None
@@ -580,7 +581,7 @@ def compute(q):
 def _qbi(q, income, year):
     if not income["schedule_c"]:
         return None
-    trade = {"qbi": f"{income['business']:.2f}"}
+    trade = {"qbi": f"{income['business'] + income['sep'] + income['health']:.2f}"}
     if year == 2025:
         return {"trades": [trade]}
     carried = f"{_money(q['business']['qbi_loss_from_2025'], 'qbi_loss_from_2025'):.2f}"
