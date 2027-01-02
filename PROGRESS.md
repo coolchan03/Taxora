@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-02: the child care credit on a mailed 2026 Form 1040
+
+- **`taxora/individual_care_2026.py`** fills Form 2441 Parts I and II and Schedule 3 line 2. Hand check: 7,500 of costs stops at 6,000, and 35% at 95,000 of joint income is 2,100; the 4,400 child tax credit then leaves 543 of the 7,043 tax.
+- **`pdf_fill.Rows`** draws text on the printed rows of one tall box. Looking at the first page showed the provider's address running through the printed lines; the same fix now places the seller's name and address on the 2025 Schedule A.
+- **Checked:** Form 2441, Schedule 3 and the 2025 Schedule A were looked at.
+
 ## 2027-01-02: Schedule C Parts III to V on a mailed 2026 Form 1040
 
 - **Stock, a vehicle, up to nine other expenses and the Forms 1099 answers** print on the 2026 Schedule C, with the checks the 2025 copy already uses. Hand check: 82,000 of sales less 20,000 of goods, 1,725 of listed costs and 275 of other costs is 60,000.

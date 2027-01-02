@@ -18,6 +18,7 @@ from .corporate_filing import mail_problems
 from .diagnostics import refuse
 from .individual_payroll import cents, usd
 from .individual_schedule_a import salt_limit
+from .pdf_fill import Rows
 from .schedule_1a_1040 import schedule_1a
 from .social_security_taxable import taxable_benefits
 from .text_fit import ssn_problems, too_wide
@@ -207,7 +208,7 @@ def _check_mortgage(given, have, status):
     texts = {name: given[name] for name in SELLER}
     if any(type(v) is not str or not v.strip() for v in texts.values()):
         raise _no("seller_interest needs " + ", ".join(SELLER) + ".")
-    wrong = mail_problems(None, texts) + too_wide([("seller_name", _payee(given)[0], 255), ("seller_address", _payee(given)[1], 255)], 8)
+    wrong = mail_problems(None, texts) + too_wide([("seller_name", _payee(given)[0], 240), ("seller_address", _payee(given)[1], 240)], 9)
     if wrong:
         raise _no("; ".join(wrong) + ".")
 
@@ -271,7 +272,7 @@ def schedule_a_values(q, lines):
     if lines["16"]:
         out[1, "w5"] = "Gambling losses"
     if lines["8b"]:
-        out[1, "w4"] = "\n".join(_payee(q["itemized"]))
+        out[1, "w4"] = Rows("\n".join(_payee(q["itemized"])))
     if "sales_tax" in q["itemized"]:
         out[1, "cb1"] = "X"
     return out

@@ -426,3 +426,79 @@ def test_the_fill_in_form_takes_stock_a_car_and_other_expenses():
 def test_the_2026_schedule_c_prints_its_second_page():
     text = next(t for t in pages(f.build_pdf(shop(), templates())) if "Cost of Goods Sold" in t and "Web hosting" in t)
     assert "26500.00" in text and "Bank charges" in text
+
+
+CARE_2026 = {"care_was_so_the_filers_could_work": True, "care_was_before_age_13_or_for_a_disabled_dependent": True,
+             "providers_were_not_the_spouse_a_parent_a_dependent_or_the_filers_child_under_19": True,
+             "no_dependent_care_benefits_from_an_employer": True, "no_2025_expenses_paid_in_2026": True, "no_household_employee": True}
+
+
+def minded(amounts=("4000", "3500"), **change):
+    """A joint return with two children of 8 and 95,000 of wages, 60,000 and 35,000."""
+    q = with_dependents(joint(), child(1, "2018-05-01"), child(2, "2018-05-01"), wages="95000", withheld="5000")
+    q["child_care"] = {"providers": [{"name": "Sunny Days Early Learning Center", "street": "9 Oak St", "city": "Austin", "state": "TX", "zip": "78701",
+                                      "tin": "12-3456789", "amount": "7500"}],
+                       "children": [{"dependent": str(n), "expenses": v} for n, v in enumerate(amounts, 1)],
+                       "earned_income": {"taxpayer": "60000", "spouse": "35000"}, "facts": dict(CARE_2026), **change}
+    return to_2026(q)
+
+
+def test_the_2026_child_care_credit_matches_the_hand_figures():
+    """7,500 stops at 6,000; at 95,000 of joint income the 2026 rate is 35%: 2,100. The child tax credit of 4,400 comes after.
+
+    95,000 - 32,200 = 62,800: tax 2,480 + 12% x (62,800 - 24,800) = 7,040 (7,043 in the Tax Table), so 543 is left."""
+    lines, _credits, _senior, extra = f._compute(minded(amounts=("4000", "3500")))
+    assert Decimal(extra["care"]["lines"]["line11"]) == 2100
+    assert [Decimal(lines[n]) for n in ("16", "19", "20", "22")] == [7043, 4400, 2100, 543]
+
+
+def test_the_2026_form_2441_page():
+    from taxora import individual_care_2026 as care
+    _lines, _credits, _senior, extra = f._compute(minded())
+    page = care.print_values(minded(), extra["care"])
+    assert page[1, "1a.1"] == "Sunny Days Early\nLearning Center" and page[1, "1b.1"] == "9 Oak St\n\n\nAustin\nTX\n78701"
+    assert page[1, "1d.1.no"] == "X" and page[1, "8"] == "35"
+    assert [Decimal(page[1, n]) for n in ("2.1.amount", "3", "4", "5", "6", "7", "9a", "9c", "11")] \
+        == [4000, 6000, 60000, 35000, 6000, 95000, 2100, 2100, 2100]
+
+
+@pytest.mark.parametrize("change,why", [
+    (lambda q: q["child_care"]["facts"].update(no_household_employee=False), "no_household_employee"),
+    (lambda q: q["child_care"]["children"][0].update(dependent="3"), "dependent"),
+    (lambda q: q["child_care"]["children"][1].update(dependent="1"), "twice"),
+    (lambda q: q["dependents"][0].update(birth_date="2013-01-01"), "under 13"),
+    (lambda q: q["child_care"]["earned_income"].update(spouse="1"), "add up"),
+    (lambda q: q["child_care"]["children"][0].update(expenses="5000"), "more than the providers"),
+    (lambda q: q["child_care"]["providers"][0].update(tin="1"), "tin"),
+    (lambda q: q["child_care"].pop("earned_income"), "earned_income"),
+])
+def test_2026_child_care_it_cannot_figure_is_refused(change, why):
+    q = minded()
+    change(q)
+    with pytest.raises(DiagnosticError, match=why):
+        f.compute(q)
+
+
+def test_child_care_on_a_simple_2025_file_is_refused():
+    q = minded()
+    del q["tax_year"], q["citizen_or_work_authorized"]
+    with pytest.raises(DiagnosticError, match="full 2025 screen"):
+        f.compute(q)
+
+
+@needs_2026
+def test_the_2026_copy_prints_form_2441():
+    text = pages(f.build_pdf(minded(), templates()))
+    assert any("Child and Dependent Care Expenses" in t and "12-3456789" in t for t in text)
+    assert any("Nonrefundable Credits" in t and t.count("2100.00") == 2 for t in text)
+
+
+def test_the_fill_in_form_takes_child_care():
+    from taxora import individual_entry
+    c = "child_care."
+    given = minded()["child_care"]
+    typed = {"tax_year": "2026", "filing_status": "mfj", c + "facts_true": "1", c + "earned_income.taxpayer": "60000",
+             c + "earned_income.spouse": "35000", **{f"{c}providers.0.{k}": v for k, v in given["providers"][0].items()},
+             **{f"{c}children.{n}.{k}": v for n, row in enumerate(given["children"]) for k, v in row.items()}}
+    assert set(typed) <= {name for _title, fields in individual_entry.SECTIONS for name, *_ in fields}
+    assert individual_entry.build(typed)["child_care"] == given

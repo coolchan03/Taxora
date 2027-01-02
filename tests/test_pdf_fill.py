@@ -94,3 +94,20 @@ class CheckBoxTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_ruled_rows_are_drawn_one_line_to_a_row():
+    import unittest
+    from taxora.form1040_pdf import default_template_dir
+    from taxora.pdf_fill import Rows, fill_form
+    from io import BytesIO
+    from pypdf import PdfReader
+    folder = default_template_dir(year=2026)
+    path = folder and folder / "f2441--2026.pdf"
+    if not path or not path.is_file():
+        raise unittest.SkipTest("official 2026 PDFs not downloaded")
+    found = {}
+    pdf = fill_form("2441", 2026, path, {(1, "1b.1"): Rows("9 Oak St\n\n\nAustin\nTX\n78701")})
+    PdfReader(BytesIO(pdf)).pages[0].extract_text(visitor_text=lambda text, _cm, tm, _f, _s: found.update({text.strip(): tm[5]}))
+    # The box is 72 points tall with six printed rows of 12.
+    assert abs(found["Austin"] - found["TX"] - 12) < 0.1 and abs(found["9 Oak St"] - found["78701"] - 60) < 0.1

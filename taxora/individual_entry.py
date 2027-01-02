@@ -5,6 +5,7 @@ checking, so nothing is validated twice here.
 """
 from taxora.form8863 import AOC_QUESTIONS
 from taxora.individual_business import STOCK_FACTS, VEHICLE_ANSWERS
+from taxora.individual_care_2026 import FACTS as CARE_FACTS
 from taxora.individual_simple import CONFIRM_NOT, DEPENDENT, INCOME, RELATIONS
 
 # kind: "text", "bool" (a check box), or a tuple of choices.
@@ -83,6 +84,24 @@ SECTIONS = (
          ("earned_income_credit.spouse_birth_date", "Spouse birth date (YYYY-MM-DD)", "text"),
          ("could_be_child_of_another", "Someone else could claim me as their qualifying child", "bool"),
          ("no_prior_disallowance", "The IRS has never reduced or denied this credit for me", "bool")])]
+    + [("Child and dependent care credit (2026 only)",
+        [field for n in range(3) for field in (
+            (f"child_care.providers.{n}.name", f"Care provider {n + 1}: name", "text"),
+            (f"child_care.providers.{n}.street", f"Care provider {n + 1}: street", "text"),
+            (f"child_care.providers.{n}.apt", f"Care provider {n + 1}: apartment, if any", "text"),
+            (f"child_care.providers.{n}.city", f"Care provider {n + 1}: city", "text"),
+            (f"child_care.providers.{n}.state", f"Care provider {n + 1}: state", "text"),
+            (f"child_care.providers.{n}.zip", f"Care provider {n + 1}: ZIP", "text"),
+            (f"child_care.providers.{n}.tin", f"Care provider {n + 1}: SSN or EIN", "text"),
+            (f"child_care.providers.{n}.amount", f"Care provider {n + 1}: amount paid", "text"))]
+        + [field for n in range(3) for field in (
+            (f"child_care.children.{n}.dependent", f"Child {n + 1}: number of the dependent above, such as 1", "text"),
+            (f"child_care.children.{n}.expenses", f"Child {n + 1}: care costs paid in the year", "text"))]
+        + [("child_care.earned_income.taxpayer", "Joint return: your earned income", "text"),
+           ("child_care.earned_income.spouse", "Joint return: your spouse's earned income", "text"),
+           ("child_care.facts_true", "All of these are true: the care let us work; it was before age 13 or for a disabled dependent; no "
+            "provider was my spouse, the child's parent, my dependent or my child under 19; no care benefits from an employer; no "
+            "2025 costs paid in 2026; no provider was my household employee", "bool")])]
     + [(f"Education credit: student {n + 1}",
         [(f"students.{n}.ssn", "Student's social security number (you, spouse or a dependent)", "text"),
          (f"students.{n}.credit", "Credit (aoc: American opportunity, llc: lifetime learning)", ("aoc", "llc")),
@@ -224,6 +243,13 @@ def build(values):
         q["business"] = dict(business, who=business.get("who") or "taxpayer", expenses=expenses,
                              materially_participated=on("business.materially_participated"),
                              made_1099_payments=not on("business.no_1099_payments"))
+    care = part("child_care.")
+    if care:
+        rows = {name: [dict(r) for r in ({k.split(".", 2)[2]: v for k, v in care.items() if k.startswith(f"{name}.{n}.")}
+                                         for n in range(3)) if r] for name in ("providers", "children")}
+        earned = {who: care.get(f"earned_income.{who}", "0") for who in ("taxpayer", "spouse")}
+        q["child_care"] = {**rows, **({"earned_income": earned} if "spouse" in q else {}),
+                           "facts": dict.fromkeys(CARE_FACTS, care.get("facts_true") == "1")}
     students = []
     for n in range(STUDENT_ROWS):
         row, school = part(f"students.{n}."), part(f"students.{n}.institution.")

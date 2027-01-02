@@ -15,11 +15,15 @@ from io import BytesIO
 from pathlib import Path
 
 from pypdf import PdfReader, PdfWriter
-from pypdf.generic import ArrayObject, DecodedStreamObject, NameObject
+from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject
 
 from taxora import field_map_generated as maps
 from taxora.field_map import FieldMapError
 from taxora.individual_payroll import WorkpaperError, guided
+
+
+class Rows(str):
+    """Text for one field whose box is printed as several ruled rows: each line is drawn on its own row, blank lines included."""
 
 
 def fill_form(form, year, template, values, *, allow_unreviewed=False):
@@ -78,6 +82,9 @@ def fill_form(form, year, template, values, *, allow_unreviewed=False):
                 "Use a page number that exists in the form PDF.")
         page = writer.pages[page_no - 1]
         _draw_checks(writer, page, boxes.get(page_no, ()), form, path.name)
+        ruled = {name: text for name, text in fields.items() if isinstance(text, Rows)}
+        _draw_rows(writer, page, ruled)
+        fields = {name: text for name, text in fields.items() if name not in ruled}
         writer.update_page_form_field_values(page, {k: v for k, v in fields.items() if v != ""},
                                              auto_regenerate=False, flatten=True)
         page[NameObject("/Annots")] = ArrayObject(
@@ -96,6 +103,43 @@ def _qualified(widget):
             parts.append(str(node["/T"]))
         node = node.get("/Parent")
     return ".".join(reversed(parts))
+
+
+def _draw_rows(writer, page, texts, size=9):
+    """Draw each line of each text on its own printed row of the field, in the forms' own dark blue bold."""
+    if not texts:
+        return
+    drawn = []
+    for annot in page.get("/Annots", []):
+        widget = annot.get_object()
+        text = texts.get(_qualified(widget))
+        if text is None:
+            continue
+        x0, y0, x1, y1 = (float(v) for v in widget["/Rect"])
+        lines = text.split("\n")
+        pitch = abs(y1 - y0) / len(lines)
+        drawn += [f"1 0 0 1 {min(x0, x1) + 2:.2f} {max(y0, y1) - pitch * (n + 1) + 2.5:.2f} Tm <{line.encode('cp1252', 'replace').hex()}> Tj"
+                  for n, line in enumerate(lines) if line]
+    resources = page["/Resources"].get_object()
+    fonts = resources.setdefault(NameObject("/Font"), DictionaryObject()).get_object()
+    fonts[NameObject("/TxRows")] = DictionaryObject({
+        NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
+        NameObject("/BaseFont"): NameObject("/Helvetica-Bold"), NameObject("/Encoding"): NameObject("/WinAnsiEncoding")})
+    _append(writer, page, f"q 0 0 0.502 rg BT /TxRows {size} Tf " + " ".join(drawn) + " ET Q")
+
+
+def _append(writer, page, commands):
+    """Add drawing commands after the page's own content."""
+    extra = DecodedStreamObject()
+    extra.set_data(commands.encode("ascii"))
+    ref = writer._add_object(extra)
+    contents = page.get("/Contents")
+    kids = ArrayObject()
+    if contents is not None:
+        resolved = contents.get_object()
+        kids.extend(resolved if isinstance(resolved, ArrayObject) else [contents])
+    kids.append(ref)
+    page[NameObject("/Contents")] = kids
 
 
 def _draw_checks(writer, page, names, form="", source=""):
@@ -121,13 +165,4 @@ def _draw_checks(writer, page, names, form="", source=""):
         raise guided("Form " + str(form), "Check boxes",
             "A mapped check box is not on its page.",
             "Correct the field map so each check box name is on the page it is listed for.")
-    extra = DecodedStreamObject()
-    extra.set_data(("q 0 G 1.2 w " + " ".join(strokes) + " Q").encode("ascii"))
-    ref = writer._add_object(extra)
-    contents = page.get("/Contents")
-    kids = ArrayObject()
-    if contents is not None:
-        resolved = contents.get_object()
-        kids.extend(resolved if isinstance(resolved, ArrayObject) else [contents])
-    kids.append(ref)
-    page[NameObject("/Contents")] = kids
+    _append(writer, page, "q 0 G 1.2 w " + " ".join(strokes) + " Q")

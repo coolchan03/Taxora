@@ -13,6 +13,7 @@ from pathlib import Path
 from pypdf import PdfReader, PdfWriter
 
 from . import form1040_print_2026 as review
+from . import individual_care_2026
 from . import individual_simple_business as individual_business
 from . import print_2026
 from .form1065_pdf import _append_statements, _statement_lines
@@ -147,7 +148,7 @@ def _form8995(q, qbi, names):
 
 
 def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, names, template_dir,
-          education=None):
+          education=None, care=None):
     """The unstamped PDF: Form 1040, then Schedules 1, B, D and 8812 as the return needs them."""
     folder = Path(template_dir)
     data = result["form1040"]
@@ -168,7 +169,8 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
         page = review._page_values("1040s2", review._schedule2(result, data))
         parts.append(("1040s2", {**page, **named}))
     if review._nonzero(data, "20"):
-        parts.append(("1040s3", {**named, (1, "3"): f"{Decimal(data['20']):.2f}", (1, "8"): f"{Decimal(data['20']):.2f}"}))
+        third = result["schedule3"]
+        parts.append(("1040s3", {**named, **{(1, n): f"{Decimal(third[n]):.2f}" for n in ("2", "3", "8") if Decimal(third.get(n) or "0")}}))
     if schedule_b:
         parts.append(("1040sb", schedule_b))
     if income["schedule_c"]:
@@ -183,6 +185,8 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
         person = q[q["business"]["who"]]
         page = review._page_values("1040sse", values, checks)
         parts.append(("1040sse", {**page, (1, "w1"): person["ssn"], (1, "w2"): f"{person['first']} {person['last']}"}))
+    if care:
+        parts.append(("2441", {**individual_care_2026.print_values(q, care), **named}))
     if review._nonzero(data, "19"):
         values, checks = review._schedule8812(result, data)
         if not Decimal(values.get("16a") or "0"):           # line 16a says stop: Part II stays blank
