@@ -77,9 +77,10 @@ More of the app works without writing files by hand, and more returns can be mai
 - **Newly final on irs.gov:** Form 8995 and the 2026 instructions for Forms 6251, 8889, 3800, 8993 and Schedule 8812. They were read as stored copies. This container's network refuses irs.gov, so none is downloaded or hash-pinned.
 - **Form 8889 for 2026** takes part-year, mixed and age 55 coverage and the spouses' split, with its own entry screen and check boxes. **Form 6251 line 4** adds the married-filing-separately amount above $640,200.
 - **2025 and 2024 fix:** Form 8889 line 1 now says family whenever December 1 was family coverage, even if self-only coverage lasted longer.
-- **Form 8995 for 2026:** its lines print on a worksheet page, because the official form isn't on hand.
+- **Form 8995 for 2026:** the review set prints its lines on a worksheet page. A copy to mail fills the official form.
 - **Inventory:** `scripts/coverage_inventory.py` writes `docs/COVERAGE_INVENTORY.md` and its table; `docs/source_search_2026.csv` records the searches for 22 missing files.
 - **2026 entries** are saved in the client file, and a names screen fills the top of the printed 2026 Form 1040 set.
+- **2026 Form 1120-H copy to mail** for a simple association return, on the official 2026 form. Marked UNVERIFIED until the IRS posts the 2026 instructions.
 - **2026 Forms 1065 and 1120-S** can be typed on screens, with up to six owners, and print as a whole set.
 - **2025 Form 1120-S copy to mail** for simple returns: page 1 receipts, payments, refund and item G, both addresses and the service center on each Schedule K-1, and a Section 199A statement and Schedule K-3 notice for each shareholder (`docs/FILING_COPIES.md`).
 - **2025 Forms 4562 and 4797** are filled on the official pages from the equipment entered on a Form 1120 or 1120-S return, so those returns can be mailed (`taxora/business_attachments.py`).

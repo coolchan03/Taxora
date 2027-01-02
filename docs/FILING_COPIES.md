@@ -121,6 +121,18 @@ message names the line. The signature, preparer and direct deposit boxes stay bl
 Each Form 8949 sale has `box`, `description`, `acquired`, `sold`, `proceeds`, `cost`, `adjustment`, `code` and
 `reviewed`. Dates are MM/DD/YYYY; `acquired` may also be `VARIOUS` or `INHERITED`.
 
+## Form 1120-H for 2026
+
+Use the 2025 return file with `"tax_year": 2026`, as in `examples/1120h-filing-2026-synthetic.json`. The copy is the
+official 2026 page, with a statement page each for line 7 (other income) and line 15 (other deductions). An
+overpayment needs `overpayment` with `credit` and `refund`, and can have a `deposit`.
+
+Refused: capital gains, Form 4797 gains, depreciation, tax credits, credit recapture, fuel credits, elective payments and
+backup withholding, because the 2026 forms behind them are not printed. Calendar years only.
+
+UNVERIFIED: the 2026 instructions were not posted on 2027-01-02, so the income types and the 60% and 90% tests follow
+the 2025 instructions. Every draft and copy says so in the app.
+
 ## Form 1040 for 2026, and return files from versions 1.0.15 to 1.0.22
 
 A 2026 return uses a shorter return file, described in this section. Versions 1.0.15 to 1.0.22 used the same file

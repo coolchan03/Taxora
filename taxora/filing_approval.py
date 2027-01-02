@@ -261,8 +261,30 @@ def _individual(args, q):
     return 0
 
 
+def _hoa_2026(args, q):
+    from . import hoa_2026
+
+    if not hoa_2026.template().is_file():
+        raise _refuse("The official 2026 PDFs are not downloaded.",
+                      "Run scripts/fetch_pinned_references.py for data/irs-2026-pdf-sha256.json.")
+    approval = hoa_2026.approve(q, reviewer=args.reviewer, date=_date.today().isoformat(), digest=args.digest) if args.reviewer else None
+    args.output.write_bytes(hoa_2026.build_pdf(q, approval=approval))
+    if approval is None:
+        print(f"Draft written to {args.output}.")
+        print(f"Digest: {hoa_2026.digest(q)}")
+        print("Review the draft, then run again with --reviewer NAME --digest DIGEST.")
+    else:
+        print(f"Filing copy written to {args.output}.")
+    print(hoa_2026.NOTE)
+    return 0
+
+
 def _hoa(args, q):
     from . import hoa_pdf
+
+    if "tax_year" in q and q["tax_year"] != 2025:
+        return _hoa_2026(args, q)
+    q = {key: value for key, value in q.items() if key != "tax_year"}
 
     if not args.reviewer:
         args.output.write_bytes(hoa_pdf.review_pdf(**q))

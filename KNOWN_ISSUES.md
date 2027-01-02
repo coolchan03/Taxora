@@ -2,6 +2,7 @@
 
 ## 2027-01-01 tax year 2026 sources and sets
 - **Read but not pinned:** the 2026 instructions for Forms 6251, 8889, 3800, 8993 and Schedule 8812 are final on irs.gov. They were read as stored copies and have no hash pin, so results that use them stay review copies. Unblock: a session that can reach www.irs.gov downloads and pins them.
+- **UNVERIFIED, 2026 Form 1120-H filing copies:** the income types and the 60% and 90% tests follow the 2025 instructions and section 528, because the 2026 instructions are not posted. Searched again 2027-01-02: (1) `irs.gov/instructions/i1120h`, still 2025; (2) the IRS draft of the 2026 instructions, which describes the same tests and the 30% and 32% rates but can change; (3) vjmglobal.com results only, not used. The line arithmetic agrees with the IRS 2026 test return (scenario 10). The app and the finished copy say so. Unblock: pin the final `i1120h` and compare. Affected: `taxora/hoa_2026.py`.
 - **Form 3800 (2026)** stays provisional until its final instructions are compared line by line. **Form 8993 (2026)** stays refused until it is built on the new layout.
 - **21 more 2026 files are still missing.** Each has three recorded searches, the affected code and the current safe behavior in `docs/source_search_2026.csv`.
 - **Form 8889:** a married person age 55 or older with both self-only and family months is refused, because the instructions leave the $1,000 split unclear. Spouses with separate HSAs who weren't family-covered in December enter line 6 by hand.
@@ -61,7 +62,7 @@ Updated 2027-01-01. These can't be finished from the code alone.
 
 ## 2027-01-01 still not built (not waiting on you)
 These are development work, not blocked:
-- 2026 filing copies cover only the simple Form 1040: not yet the 2026 Forms 1065, 1120-S, 1120 and 1120-H.
+- 2026 filing copies cover only the simple Form 1040: also a simple Form 1120-H, not yet the 2026 Forms 1065, 1120-S and 1120. Forms 1065 and 1120-S need the official 2026 Schedules K-1 (`f1065sk1`, `f1120ssk`), which are pinned but not on hand to map; the file pinned as `f1120--2026.pdf` is still the 2025 form.
 - 2026 Form 1040 copies do not cover business losses, inventory, vehicle or home-office expenses, depreciation, Form 8949 sales, rental or K-1 income,
   credits other than the child, earned income and education credits, a second school for one student, or more than four dependents. The 2026 refundable American opportunity credit needs Schedule 3-A, and the 2026 Form 8863 instructions are not posted. The limits for 2025 are listed above.
 - State business returns print computed amounts and schedules only; names, IDs, address, check boxes and signature are added by hand.

@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-02: a 2026 Form 1120-H to mail
+
+- **`taxora/hoa_2026.py`** drafts and approves a simple 2026 association return on the official 2026 form, with statements for lines 7 and 15. Hand figures: 1,000 of interest less 100 of repairs gives 240 of tax. The IRS 2026 test return gives the same lines. Filled pages were rendered and looked at.
+- **Checked:** the PDF pinned as `f1120--2026.pdf` is the 2025 form, so a 2026 Form 1120 can't be printed. 2026 Forms 1065 and 1120-S wait for their official Schedules K-1, which this network can't download.
+- UNVERIFIED until the 2026 instructions are posted; see KNOWN_ISSUES.md.
+
 ## 2027-01-02: tips from more than one job on a mailed 2025 Form 1040
 
 - **`tips_by_employer`** lists two to ten jobs and prints zero on Schedule 1-A lines 4a and 4b and the total on 4c. Hand check: 5,000 and 3,000 give the same 8,000 deduction as one job. The 4c rule is marked UNVERIFIED (see KNOWN_ISSUES.md).
