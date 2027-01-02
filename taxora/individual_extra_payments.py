@@ -61,3 +61,20 @@ def _excess(q, medicare_wages, year):
             raise _no(f"There is no extra social security tax for the {who}: the most for {year} is ${most:,.2f}.", "Remove those employers.")
         excess += sum(own.values()) - most
     return excess
+
+
+def underpaid(q, lines):
+    """A warning when the IRS may bill an underpayment penalty, or "".
+
+    26 USC 6654(e)(1) and (d)(1), and lines 4 to 9 of f2210--2025.pdf: no penalty when less than $1,000 is left after withholding, or
+    when 90% of the year's tax, or last year's tax (110% of it over $150,000 of income), was paid in time. Last year's return and the
+    payment dates aren't known here, so this warns and doesn't figure the penalty.
+    """
+    line = lambda name: Decimal(lines.get(name) or "0")
+    late = Decimal(str(q.get("extension_payment", "0")))
+    tax = line("22") + line("23") - sum(line(n) for n in ("27a", "28", "29", "30")) - (line("31") - late)
+    if tax - line("25d") < 1000 or line("25d") + line("26") >= tax * Decimal("0.9"):
+        return ""
+    return ("The IRS may bill a penalty for paying too little during the year: less than 90% of the tax was withheld or paid in estimates. "
+            "There is none if what was paid on time covers all of last year's tax (110% of it if last year's adjusted gross income was over "
+            "$150,000, or $75,000 if married filing separately). Taxora doesn't figure it and leaves line 38 blank.")

@@ -241,6 +241,7 @@ def _any_state(args, q):
 
 def _individual(args, q):
     from . import individual_filing, individual_simple
+    from .individual_extra_payments import underpaid
 
     individual = individual_simple if individual_simple.wants(q) else individual_filing
     year = 2026 if type(q) is dict and q.get("tax_year") == 2026 else 2025
@@ -252,12 +253,14 @@ def _individual(args, q):
         args.output.write_bytes(individual.build_pdf(q, templates))
         print(f"Draft written to {args.output}.")
         print(f"Digest: {individual.digest(q)}")
+        print(underpaid(q, individual.compute(q)))
         print("Review the draft, then run again with --reviewer NAME --digest DIGEST.")
         return 0
     approval = individual.approve(q, reviewer=args.reviewer, date=_date.today().isoformat(), digest=args.digest)
     args.output.write_bytes(individual.build_pdf(q, templates, approval=approval))
     print(f"Filing copy written to {args.output}.")
     print(individual_filing.before_mailing(q))
+    print(underpaid(q, individual.compute(q)))
     return 0
 
 

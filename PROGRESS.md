@@ -1,5 +1,10 @@
 # Taxora progress
 
+## 2027-01-02: a warning about the underpayment penalty
+
+- **Gap found:** a mailed Form 1040 could show a large balance due without a word about the penalty the IRS may bill. Drafts and copies for 2025 and
+  2026 now say so, in both apps, from lines 4 to 9 of Form 2210 and 26 USC 6654. Taxora still doesn't figure the penalty.
+
 ## 2027-01-02: a child's interest and dividends on a parent's mailed 2025 Form 1040
 
 - 2025 copies print Form 8814 for each child (`child_income`), Schedule 1 line 8z and box 1 of Form 1040 line 16. Hand check: 3,500 adds 800 of
