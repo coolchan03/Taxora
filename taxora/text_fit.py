@@ -24,6 +24,6 @@ def ssn_problems(people):
         if not re.fullmatch(r"[0-9]{9}", digits) or digits == "0" * 9:
             out.append(f"{who} ssn must be a nine digit number")
         elif digits in seen:
-            out.append("the spouses have the same ssn")
+            out.append("two people have the same ssn")
         seen.add(digits)
     return out

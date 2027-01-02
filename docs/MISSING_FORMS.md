@@ -91,7 +91,7 @@ Evidence: `BLOCKED_SOURCES.md`, `docs/DECISIONS_V1.md`, `COMPLETION_CHECKLIST.md
 - [ ] **B2.11** Form 8962 — Part IV, Part V, Pub. 974 repayment special cases, and Worksheets 1-1/1-2 are not built. (`taxora/form8962_ptc.py`)
 - [ ] **B2.12** Form 5695 — the two Credit Limit Worksheets, QMID checking, and the multiple-home rules are not built. (`taxora/form5695_residential_energy.py`)
 - [ ] **B2.13** Form 1116 — Part I/II source allocation, Schedule B carryover tracking, the QDCGT adjustments for lines 18 and 20, and the de minimis test are not built. (`taxora/form1116_foreign_tax_credit.py`)
-- [ ] **B2.14** Form 8829 — daycare for areas used only partly for business and the simplified method are not built. (`taxora/form8829_home_office.py`)
+- [ ] **B2.14** Form 8829 — daycare for areas used only partly for business is not built. The simplified method is built for 2025 Form 1040 filing copies only. (`taxora/form8829_home_office.py`)
 - [ ] **B2.15** Form 8582 — CRD is not allocated in Parts VI-VIII and the Part IX last-cent reading is open. (`COMPLETION_CHECKLIST.md` 4.2)
 - [ ] **B2.16** Form 4684 — Section C (Ponzi-type), later-year reimbursements, and the 6251 interplay are not built. (`taxora/form4684_section_a.py`, `taxora/form4684_section_b.py`)
 - [ ] **B2.17** Form 8283 — Part II partial interests, Section B Parts III/IV declarations, Section C (over $500,000), and qualified appraisal details are not built. (`taxora/form8283_noncash.py`)

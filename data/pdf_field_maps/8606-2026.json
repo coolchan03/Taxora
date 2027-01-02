@@ -241,6 +241,12 @@
  ],
  "mapped": {
   "p1:1": "topmostSubform[0].Page1[0].f1_11[0]",
+  "p1:10d": "topmostSubform[0].Page1[0].f1_21[0]",
+  "p1:10w": "topmostSubform[0].Page1[0].f1_20[0]",
+  "p1:11": "topmostSubform[0].Page1[0].f1_22[0]",
+  "p1:12": "topmostSubform[0].Page1[0].f1_23[0]",
+  "p1:13": "topmostSubform[0].Page1[0].f1_24[0]",
+  "p1:14": "topmostSubform[0].Page1[0].f1_25[0]",
   "p1:2": "topmostSubform[0].Page1[0].f1_12[0]",
   "p1:3": "topmostSubform[0].Page1[0].f1_13[0]",
   "p1:4": "topmostSubform[0].Page1[0].f1_14[0]",
@@ -249,12 +255,8 @@
   "p1:7": "topmostSubform[0].Page1[0].f1_17[0]",
   "p1:8": "topmostSubform[0].Page1[0].f1_18[0]",
   "p1:9": "topmostSubform[0].Page1[0].f1_19[0]",
-  "p1:10w": "topmostSubform[0].Page1[0].f1_20[0]",
-  "p1:10d": "topmostSubform[0].Page1[0].f1_21[0]",
-  "p1:11": "topmostSubform[0].Page1[0].f1_22[0]",
-  "p1:12": "topmostSubform[0].Page1[0].f1_23[0]",
-  "p1:13": "topmostSubform[0].Page1[0].f1_24[0]",
-  "p1:14": "topmostSubform[0].Page1[0].f1_25[0]",
+  "p1:w_name": "topmostSubform[0].Page1[0].f1_1[0]",
+  "p1:w_ssn": "topmostSubform[0].Page1[0].f1_2[0]",
   "p2:15a": "topmostSubform[0].Page2[0].f2_1[0]",
   "p2:15b": "topmostSubform[0].Page2[0].f2_2[0]",
   "p2:15c": "topmostSubform[0].Page2[0].f2_3[0]",
@@ -278,6 +280,7 @@
    1,
    2
   ],
-  "method": "each mapped box filled with its own line key, rendered and looked at (2026-12-22)"
+  "method": "each mapped box filled with its own line key, rendered and looked at (2026-12-22)",
+  "note": "2026-12-31: names, descriptions, columns and check boxes added by scripts/add_2026_entry_boxes.py and read on the rendered pages."
  }
 }

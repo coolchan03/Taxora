@@ -10,6 +10,7 @@ from taxora.prior_years import engine, screens
 from taxora.prior_years.pre2018 import engine as pre2018
 from taxora.release_scope import STATES_ENV_VAR
 from taxora_web import method
+from web_clients import ws
 
 OUT = Path("/tmp/out")
 FORMS_2026 = Path("/tmp/forms2026")
@@ -24,7 +25,7 @@ ROUTES = ("individual-workpaper", "employment-tax", "corporate-workpaper", "corp
 
 @method
 def screens_2026_list():
-    return [{"key": key, "title": s.title, "printable": bool(s.print_form)} for key, s in screens_2026.SCREENS.items()]
+    return [{"key": key, "title": s.title, "printable": bool(s.print_form), "note": s.note} for key, s in screens_2026.SCREENS.items()]
 
 
 @method
@@ -40,8 +41,20 @@ def screens_2026_run(key, values):
 
 
 @method
+def screens_2026_saved(key):
+    """The saved entries of a 2026 screen in the open client file."""
+    return ws().entries_2026(key)
+
+
+@method
+def screens_2026_save(key, values):
+    return {"revision": ws().save_entries_2026(key, values)}
+
+
+@method
 def screens_2026_pdf(key, values):
-    pdf, manifest = screens_2026.review_pdf(key, screens_2026.calculate(key, values), FORMS_2026)
+    saved = ws().entries_2026 if ws().store is not None else lambda _key: {}
+    pdf, manifest = screens_2026.client_pdf(key, values, saved, FORMS_2026)
     OUT.mkdir(parents=True, exist_ok=True)
     target = OUT / "review-2026.pdf"
     target.write_bytes(pdf)

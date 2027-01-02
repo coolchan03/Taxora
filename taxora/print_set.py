@@ -24,6 +24,7 @@ import json
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
+from textwrap import wrap
 
 from pypdf import PageObject, PdfReader, PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
@@ -116,6 +117,13 @@ def text_page(lines):
     stream.set_data("\n".join(ops).encode("latin-1"))
     page.replace_contents(stream)
     return page
+
+
+def text_pages(lines):
+    """text_page for any number of lines, wrapped so nothing runs off the sheet."""
+    flat = [part for line in lines[1:] for part in (wrap(line, 88, subsequent_indent="      ") or [""])]
+    flat = [line.encode("latin-1", "replace").decode("latin-1") for line in flat]
+    return [text_page([lines[0], *flat[i:i + 34]]) for i in range(0, max(len(flat), 1), 34)]
 
 
 def unverified_forms_on_return(forms, year=2025):

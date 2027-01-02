@@ -291,5 +291,14 @@ try {
   try { shot("FAILED"); } catch { /* the emulator is gone */ }
   try { writeFileSync(`${SHOTS}/logcat.txt`, adb("logcat", "-d")); } catch { /* same */ }
 }
-if (failed) { console.error(failed, problems); process.exit(1); }
+if (failed) {
+  console.error(failed, problems);
+  // What Android said about the app, in the job's own log: a page that closes by itself has its reason here.
+  try {
+    const said = adb("logcat", "-d", "-b", "main,system,crash,events").toString().split("\n")
+      .filter((line) => line.includes(PKG) || /lowmemorykiller|lmkd|am_kill|am_proc_died|wm_relaunch|wm_destroy|Render process|FATAL|F DEBUG/.test(line));
+    console.error(said.slice(-150).join("\n"));
+  } catch { /* the emulator is gone */ }
+  process.exit(1);
+}
 process.exit(0);

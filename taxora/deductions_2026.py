@@ -33,8 +33,16 @@ def nonitemizer(gifts, status, agi, itemized):
             "12f": usd(min(total, cap)), "source": "26 USC 170(p)"}
 
 
-def active_income(trades, amounts):
-    """Aggregate signed active QBI after any SSTB adjustment, excluding REIT and PTP."""
+ACTIVE_FLOOR = 100000                          # $1,000, 26 USC 199A(i)
+
+
+def active_income(trades, amounts, carryforward=0, carryforward_active=None):
+    """Aggregate signed active QBI after any SSTB adjustment, excluding REIT and PTP; None when it needs review.
+
+    2026 Instructions for Form 8995, line 16 (Dec 22, 2026; read as a stored copy): last year's business loss counts as
+    far as it came from an active business. ``carryforward`` is that loss as a positive amount and
+    ``carryforward_active`` its active part. Left unsaid, it is reviewed only when it could decide the $1,000 test.
+    """
     total = 0
     unknown = False
     for trade, income in zip(trades, amounts, strict=True):
@@ -44,12 +52,20 @@ def active_income(trades, amounts):
             raise refuse('Form 8995', 'Material participation', "Material participation must be a reviewed true or false.", 'Enter true or false for each trade.')
         elif trade["materially_participates"]:
             total += income
+    if carryforward_active is not None:
+        if carryforward_active > carryforward:
+            raise refuse('Form 8995', '16', "The active part of the loss carried over is more than the whole loss.",
+                         'Correct the loss carried over from last year, or its active part.')
+        total -= carryforward_active
+    elif carryforward and total >= ACTIVE_FLOOR:
+        total -= carryforward                  # the lowest it can be
+        unknown |= total < ACTIVE_FLOOR
     return None if unknown else total
 
 
 def minimum(normal, active):
     """Return a candidate with explicit review status when participation is absent."""
-    floor = None if active is None else (40000 if active >= 100000 else 0)
+    floor = None if active is None else (40000 if active >= ACTIVE_FLOOR else 0)
     return {"source": "26 USC 199A(i)", "normal": usd(normal),
             "active_qbi": None if active is None else usd(active),
             "minimum": None if floor is None else usd(floor),

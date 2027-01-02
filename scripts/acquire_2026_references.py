@@ -148,6 +148,13 @@ def main():
               "revision_year": r["revision_year"]} for r in results if r.get("revision_year") == 2026]
     not_2026 = [r for r in results if r.get("revision_year") not in (2026, None)]
     failed = [r for r in results if r.get("revision_year") is None]
+    target = ROOT / "data" / "irs-2026-pdf-sha256.json"
+    # Reviewed by hand, with the evidence that each older revision is still the current one. Kept while the file is the same.
+    found = {r["file"]: r for r in results}
+    current = [r for r in json.loads(target.read_text(encoding="utf-8")).get("current_revisions", ())
+               if found.get(r["file"], r).get("sha256") == r["sha256"]]
+    kept = {r["file"] for r in current}
+    not_2026, failed = ([r for r in rows if r["file"] not in kept] for rows in (not_2026, failed))
     manifest = {
         "archive": "federal/irs/2026",
         "note": "SHA-256 hashes computed from official IRS PDFs downloaded on "
@@ -159,8 +166,9 @@ def main():
         "files": files,
         "not_2026": not_2026,
         "failed": failed,
+        "current_revisions": current,
     }
-    (ROOT / "data" / "irs-2026-pdf-sha256.json").write_text(
+    target.write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(f"pinned_2026={len(files)} not_2026={len(not_2026)} failed={len(failed)} total={len(results)}")
     print("not_2026:", ", ".join(f"{r['file']}({r.get('revision_year')})" for r in not_2026[:80]))

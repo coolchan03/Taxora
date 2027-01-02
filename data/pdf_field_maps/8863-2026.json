@@ -406,7 +406,6 @@
   "p1:8": "topmostSubform[0].Page1[0].f1_13[0]",
   "p1:9": "topmostSubform[0].Page1[0].f1_14[0]",
   "p1:cb1": "topmostSubform[0].Page1[0].c1_1[0]",
-  "p1:w1": "topmostSubform[0].Page1[0].f1_1[0]",
   "p1:w2": "topmostSubform[0].Page1[0].SocialSecurity[0].f1_2[0]",
   "p1:w3": "topmostSubform[0].Page1[0].SocialSecurity[0].f1_3[0]",
   "p1:w4": "topmostSubform[0].Page1[0].SocialSecurity[0].f1_4[0]",
@@ -414,6 +413,7 @@
   "p1:w6": "topmostSubform[0].Page1[0].f1_11[0]",
   "p1:w7": "topmostSubform[0].Page1[0].f1_22[0]",
   "p1:w8": "topmostSubform[0].Page1[0].f1_23[0]",
+  "p1:w_name": "topmostSubform[0].Page1[0].f1_1[0]",
   "p2:27": "topmostSubform[0].Page2[0].f2_31[0]",
   "p2:28": "topmostSubform[0].Page2[0].f2_32[0]",
   "p2:29": "topmostSubform[0].Page2[0].f2_33[0]",
@@ -622,7 +622,7 @@
   }
  ],
  "review": {
-  "note": "every mapped box filled with its own key, rendered at 75 dpi and looked at",
+  "note": "every mapped box filled with its own key, rendered at 75 dpi and looked at 2026-12-31: names, descriptions, columns and check boxes added by scripts/add_2026_entry_boxes.py and read on the rendered pages.",
   "pages": [
    1,
    2

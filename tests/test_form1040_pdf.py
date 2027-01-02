@@ -61,6 +61,13 @@ class RequirementTests(unittest.TestCase):
         with self.assertRaises(PrintSetError):
             build_1040_pdf(values, LIB, required_attachments=["no_such_form"])
 
+    def test_a_loss_is_not_negative_inside_printed_parentheses(self):
+        from taxora.form1040_pdf import _convert
+        self.assertEqual(_convert("8995", {"2": "-8000.00", "16": "-8000.00"}, 2025),
+                         {(1, "2"): "-8000.00", (1, "16"): "8000.00"})
+        self.assertEqual(_convert("1040sd", {(2, "21"): "-3000"}, 2025)[2, "21"].lstrip("-"),
+                         _convert("1040sd", {(2, "21"): "-3000"}, 2025)[2, "21"])
+
     def test_bad_line_and_missing_amount_refused(self):
         with self.assertRaises(Exception):
             build_1040_pdf({**self.base(), "999": "1.00"}, TEMPLATES or LIB)

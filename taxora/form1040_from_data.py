@@ -8,8 +8,7 @@ final 2026 Schedule 2 and Schedule 3 line layout (line 3 to Form 1040 line 17, l
 Schedule 3 line 8 to line 20, line 15 to line 31). For 2026 only the Schedule 2/3 leaf lines from
 built 2026 calculators or the printed form face are accepted (S2_INPUT_2026 and S3_INPUT_2026);
 lines that need unbuilt 2026 forms or the final 2026 instructions are refused. Refused for 2026:
-Schedule 1 worksheets, 8949 rows and MFS Form 6251 line 4 above $640,200 (the 2026 instructions are
-not posted). Built 2026 calculators can be passed by name (or in a `calculators` mapping) and flow
+Schedule 1 worksheets and 8949 rows. Built 2026 calculators can be passed by name (or in a `calculators` mapping) and flow
 to Schedule 1/2/3 or the capital path through `taxora.calculator_flow_2026`; capital leaf forms use
 the provisional 2026 Form 4797 (2025 layout) and mark `f4797`.
 
@@ -130,7 +129,7 @@ S2_PROVISIONAL_INPUT_2026 = ("1y", "7", "8", "13a", "13b", "13g", "13h", "13i", 
                              "13m", "13n", "13o", "13z")
 S3_PROVISIONAL_INPUT_2026 = ("6z", "13b", "13z")
 S2_INPUT_2026 = ("1a", "4", "5", "6", "11", "13c", "13d", "16a", "16b", "17b", "17c", "18") + S2_PROVISIONAL_INPUT_2026
-S3_INPUT_2026 = ("2", "3", "4", "5a", "6a", "6b", "6c", "6g", "6h", "9", "10") + S3_PROVISIONAL_INPUT_2026
+S3_INPUT_2026 = ("2", "3", "4", "5a", "6a", "6b", "6c", "6g", "6h", "9", "10", "11") + S3_PROVISIONAL_INPUT_2026
 S2_WHY_2026 = {
     "1b": "Form 8936 and Schedule A (Form 8936) for 2026 are not built.",
     "1c": "Form 8936 and Schedule A (Form 8936) for 2026 are not built.",
@@ -173,7 +172,6 @@ S3_WHY_2026 = {
     "6l": "Form 8978 for 2026 is not built.",
     "6m": "Form 8936 for 2026 is not built.",
     "6z": "line 6z needs the final 2026 Form 1040 instructions.",
-    "11": "the 2026 excess social security and tier 1 RRTA tax calculation is not built.",
     "12": "Form 4136 for 2026 is not built.",
     "13a": "Form 2439 is not built in this package.",
     "13b": "line 13b needs the final 2026 Form 1040 instructions.",
@@ -409,7 +407,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             se_tax, se_deduct = _c(se_lines["12"]), _c(se_lines["13"])
         except ValueError as exc:
             raise FromDataError(f"schedule_se has an invalid amount: {exc}") from None
-        _need(se_deduct == (se_tax + 1) // 2,
+        # Both spouses' schedules added together can round up a cent more than one would.
+        _need(0 <= se_deduct - (se_tax + 1) // 2 <= (1 if schedule_se.get("people") == 2 else 0),
               "schedule_se line 13 must be one-half of line 12 (Schedule SE line 13); "
               "rebuild the Schedule SE result.")
         _need("15" not in part2 and "se_line13" not in s1_options,
@@ -459,6 +458,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         for line in ("line4", "line11"):
             _need(line not in sd_in or line+"_other" not in cap,
                   f"Enter Schedule D {line} once. Two sources would overwrite each other.")
+            if line in sd_in:
+                cap[line + "_other"] = sd_in.pop(line)      # both paths below rebuild the line from here
         if want_leaves:
             _need(cap.get("form6252") is None or type(cap.get("form6252")) in (list, tuple),
                   "capital.form6252 must be a list of 2026 Form 6252 results.")
@@ -638,7 +639,10 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     line13a = 0
     if qbi is not None:
         q = _keys("qbi", qbi, ("trades", "reit_ptp", "reit_ptp_loss_carryforward", "qbi_loss_carryforward",
-                              "dpad"))
+                              "qbi_loss_carryforward_active", "dpad"))
+        active_loss = q.get("qbi_loss_carryforward_active")
+        _need(active_loss is None or tax_year == 2026, "qbi_loss_carryforward_active applies to 2026 only.")
+        active_loss = None if active_loss is None else _c(active_loss)
         trades = list(q.get("trades") or ())
         _need(trades or _c(q.get("reit_ptp", "0"), True), "qbi needs trades or REIT/PTP income.")
         _need(all(type(t) is dict and "qbi" in t for t in trades), "Each trade must supply QBI.")
@@ -657,7 +661,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             w = qbi_workpaper(before, qdiv, netcg, business, _c(q.get("reit_ptp", "0"), True),
                               _c(q.get("qbi_loss_carryforward", "0")),
                               _c(q.get("reit_ptp_loss_carryforward", "0")), filing_status, True, year=tax_year,
-                              active=deductions_2026.active_income(trades, [_c(t["qbi"], True) for t in trades])
+                              active=deductions_2026.active_income(trades, [_c(t["qbi"], True) for t in trades],
+                                                                   _c(q.get("qbi_loss_carryforward", "0")), active_loss)
                               if tax_year == 2026 else None)
             line13a = _c(w["deduction"])
             trace["qbi"] = dict(w, form="8995")
@@ -666,13 +671,13 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                   "(taxable income at or under the year's Form 8995 threshold and no cooperative amounts) is supported.")
             if tax_year == 2026:
                 provisional_used.add("f8995a")
-            _need(trades, "Form 8995-A needs at least one trade or business.")
+            _need(trades or _c(q.get("reit_ptp", "0"), True), "Form 8995-A needs at least one trade or business, or REIT dividends.")
             w = form8995a(trades=trades, taxable_income=usd(before), filing_status=filing_status,
                           reit_ptp=q.get("reit_ptp", "0"),
                           reit_ptp_carryforward=usd(-_c(q.get("reit_ptp_loss_carryforward", "0"))),
                           net_capital_gain_and_qualified_dividends=usd(qdiv + netcg),
                           dpad=q.get("dpad", "0"), qbi_loss_carryforward=q.get("qbi_loss_carryforward", "0"),
-                          tax_year=tax_year)
+                          tax_year=tax_year, qbi_loss_carryforward_active=active_loss)
             line13a = _c(w["lines"]["41" if tax_year == 2026 else "39"])
             trace["qbi"] = dict(w, form="8995-A")
     line13a = override("13a", line13a)
@@ -722,7 +727,9 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     _need("2" not in s2_in, "Schedule 2 line 2 is the AMT figured here; don't enter it.")
     if tax_year == 2026:
         _check_2026_schedule_input("2", s2_in, S2_INPUT_2026, S2_COMPUTED_2026, S2_WHY_2026)
-        _check_2026_schedule_input("3", s3_in, S3_INPUT_2026, S3_COMPUTED_2026, S3_WHY_2026)
+        # Section 904(j): up to $300 ($600 joint) of foreign tax needs no Form 1116. The caller confirms the other conditions.
+        small = "1" in s3_in and _c(s3_in["1"]) <= (60000 if filing_status == "mfj" else 30000)
+        _check_2026_schedule_input("3", s3_in, S3_INPUT_2026 + (("1",) if small else ()), S3_COMPUTED_2026, S3_WHY_2026)
         if calc_plan is not None:
             for schedule, target, incoming in (("2", s2_in, calc_plan["schedule2"]),
                                                ("3", s3_in, calc_plan["schedule3"])):
@@ -793,13 +800,16 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     if a is not None:
         part3 = a.get("part3_inputs") if a.get("part3_inputs") is not None else derive_part3()
     if tax_year == 2025:
+        # Form 6251 line 1a adds back the senior deduction, which is part of the total entered as "13b".
+        _need(not l13b or "schedule1a_line37" in a, "Line 13b (Schedule 1-A total) has an amount; give "
+              "amt['schedule1a_line37'] (the senior deduction on Schedule 1-A line 37, or zero).")
         s2_1z = sum(_c(s2_in.get(k, "0")) for k in ("1a", "1b", "1c", "1d", "1e", "1f", "1y"))
         line10_6251 = max(0, line16 + s2_1z - _c(s3_in.get("1", "0")))
         salt = sched_line7 if itemized else entered["12e"]
-        salt = salt if type(salt) is str else usd(salt)
+        salt_text = salt if type(salt) is str else usd(salt)
         refund = usd(_c(part1.get("1", "0")) + _c(a.get("refund_in_line_8z", "0")))
         figured_amt = amt_2025(filing_status=filing_status, agi=usd(agi), line14=usd(line14),
-                               sch1a37=a.get("schedule1a_line37", "0"), salt_addback=salt, refund=refund,
+                               sch1a37=a.get("schedule1a_line37", "0"), salt_addback=salt_text, refund=refund,
                                nol=s1["lines"].get("8a", "0.00"), regular_tax=usd(line10_6251),
                                other_adjustments=a.get("other_adjustments") or {}, net_capital_gain=usd(netcg),
                                qualified_dividends=usd(qdiv), part3_inputs=part3)
@@ -816,7 +826,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         line43 = _c(a.get("schedule1a_line43", "0"))
         _need(0 <= line43 <= min(l13b, 1_200_000),
               "amt['schedule1a_line43'] can't exceed the Schedule 1-A total or $12,000.")
-        line10_6251 = max(0, line16)  # Schedule 2 line 1z and Schedule 3 line 1 are refused for 2026.
+        line10_6251 = max(0, line16 - _c(s3_in.get("1", "0")))  # Schedule 2 line 1z is refused for 2026.
         salt = sched_line7 if itemized else entered["12e"]
         salt_text = salt if type(salt) is str else usd(salt)
         refund = usd(_c(part1.get("1", "0")) + _c(a.get("refund_in_line_8z", "0")))
@@ -826,6 +836,9 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                                other_adjustments=a.get("other_adjustments") or {}, net_capital_gain=usd(netcg),
                                qualified_dividends=usd(qdiv), part3_inputs=part3)
         amt_line11 = _c(figured_amt["line11"])
+        _need(not (amt_line11 and _c(s3_in.get("1", "0"))),
+              "This return owes AMT and claims a foreign tax credit; the AMT foreign tax credit (Form 6251 "
+              "line 8) is not built. Figure Form 6251 by hand.")
         trace["form6251"] = figured_amt
 
     # 7. Schedule 2. 2026 uses the final 2026 Schedule 2 layout (line 3 to Form 1040 line 17;
@@ -990,7 +1003,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             "overrides": used_overrides, "trace": trace,
             "can_file": False}
     if tax_year == 2026:
-        out.update(can_finalize=False, can_efile=False)
+        out.update(can_finalize=False, can_efile=False, filing_status=filing_status)
         checks = []
         if trace.get("section_68",{}).get("needs_review"):
             checks.append("Section 68 uses 2/37. Check the draft worksheet's rounded 5.4% against final instructions.")
@@ -1008,9 +1021,12 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         if "qbi" in trace:
             info = trace["qbi"]["minimum_2026"]
             if info["needs_review"]:
-                checks.append("Review material participation before relying on QBI or the tax total.")
-            out["draft_qbi_layout"] = True
-            out["qbi_warning"] = "Provisional 2026 QBI line layout. Verify against final IRS forms and instructions."
+                checks.append("Review material participation, and how much of last year's business loss came from a "
+                              "business the owner materially participated in, before relying on QBI or the tax total.")
+            simple = trace["qbi"]["form"] == "8995"
+            out["draft_qbi_layout"] = not simple
+            out["qbi_warning"] = ("Provisional 2026 QBI: Form 8995 is final, but the 2026 Form 1040 instructions are not."
+                                  if simple else "Provisional 2026 QBI: Form 8995-A and its instructions are not final.")
         if checks:
             out["calculation_blockers"] = checks
     if tax_year == 2026 and provisional_used:

@@ -8,6 +8,10 @@ have the same Worksheet A and B lines, the same $1,700 ACTC per child, the same 
 income floor and the same $5,100 three-child threshold.  The 2024 Schedule 8812 line 5 is
 $2,000 per qualifying child (f1040s8--2024.pdf) instead of $2,200 for 2025.
 
+The final 2026 instructions (Dec 23, 2026), read at https://www.irs.gov/pub/irs-pdf/i1040s8.pdf on
+2027-01-01 from a stored copy and not hash-pinned, print the same worksheets and amounts, with
+Schedule 2 lines 16c and 17c in place of 5, 6 and 13, and without Schedule 3 line 5b on Worksheet A.
+
 - Worksheet A: line 1 is Form 1040 line 18; line 2 adds Schedule 3 lines 1, 2, 3, 4, 5b, 6d, 6f, 6l
   and 6m; line 4 is Worksheet B's last line (zero when Worksheet B isn't used); line 5 = 3 - 4.
 - Worksheet B is used only when the return claims Form 8396, Form 8839, Form 5695 Part I or Form
@@ -115,7 +119,7 @@ def credit_limit_worksheet_a(*, form1040_line18, schedule3=None, worksheet_b_lin
     return l["5"], {k: usd(v) for k, v in l.items()}
 
 
-CTC_PER_CHILD = 220_000             # $2,200 (2025 and 2026 Schedule 8812 line 5; 2026 Form 1040 instructions not posted)
+CTC_PER_CHILD = 220_000             # $2,200 (2025 and 2026 Schedule 8812 line 5)
 CTC_PER_CHILD_BY_YEAR = {2024: 200_000, 2025: 220_000, 2026: 220_000}   # $2,000 for 2024, $2,200 for 2025 and 2026
 ODC_PER_DEPENDENT = 50_000          # $500 (line 7)
 FILER_TINS = ("valid_ssn", "other_ssn", "itin")

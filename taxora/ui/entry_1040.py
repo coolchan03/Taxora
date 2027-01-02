@@ -12,7 +12,7 @@ class EntryWindow:
     def __init__(self, parent, done):
         self.done = done
         self.top = tk.Toplevel(parent)
-        self.top.title("Fill in a Form 1040")
+        self.top.title("Type a 2026 Form 1040")
         self.top.geometry("640x640")
         self.top.bind("<Escape>", lambda _e: self.top.destroy())
         canvas = tk.Canvas(self.top, highlightthickness=0)
@@ -45,6 +45,7 @@ class EntryWindow:
                 widget = (ttk.Entry(group, textvariable=var) if kind == "text"
                           else ttk.Combobox(group, textvariable=var, values=list(kind), state="readonly"))
                 widget.grid(row=line, column=1, sticky="ew", padx=(8, 0))
+        self.vars["tax_year"].set("2026")
         ttk.Button(bottom, text="Save as return file...", style="Primary.TButton", command=self.save).pack(side=tk.LEFT)
 
     def values(self):

@@ -1,4 +1,6 @@
-# Taxora: everything left to do (as of version 1.0.2, 2026-12-21)
+# Taxora: everything left to do (history, as of version 1.0.2, 2026-12-21)
+> **Not current.** The current queue is in `docs/BASELINE_2027-01-01.md` and `docs/WHAT_IS_LEFT.md`.
+>
 > **Single source of truth:** `COMPLETION_CHECKLIST.md` holds the status of each item. This file is a summary; decisions are in `docs/DECISIONS_V1.md` and the work split is in `docs/PARALLEL_TRACKS.md`.
 >
 > Updated 2026-12-21: v1.0 is tax year 2025, federal only. State code stays in the repo but is inactive unless `TAXORA_STATES` is on (`taxora/release_scope.py`). The owner's missing-forms and missing-source list is `docs/MISSING_FORMS.md`. Plain-error totals and next modules are in `docs/REFUSAL_AUDIT.md`. Part-year/nonresident allocation helpers exist in `taxora/state_residency.py`; the first part-year/nonresident state schedule (Georgia Form 500 Schedule 3) is built and wired.

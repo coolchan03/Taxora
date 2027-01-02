@@ -97,10 +97,11 @@ def _schedule_c(qbis, carryforward):
 
 def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carryforward,
               net_capital_gain_and_qualified_dividends, dpad, qbi_loss_carryforward="0.00",
-              tax_year=2025) -> dict:
+              tax_year=2025, qbi_loss_carryforward_active=None) -> dict:
     """Form 8995-A (2024 or 2025 rules). Each trade: qbi (signed), w2, ubia, sstb (bool), and for a cooperative
     patron patron_qbi / patron_w2 (Schedule D lines 2 and 4). `qbi_loss_carryforward` is the prior-year
     qualified business net loss carryforward entered as a positive amount (Schedule C line 2).
+    `qbi_loss_carryforward_active` is its part from businesses the owner materially participated in, in cents (2026).
     `dpad` is the cooperative's section 199A(g) amount for line 38.
     Tax year 2026 uses the 2026 thresholds with PROVISIONAL 2025 form mechanics (owner direction
     2026-12-25). The result is marked ``provisional_2026`` and must be changed when the final 2026
@@ -110,8 +111,8 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
             f"Form 8995-A for {tax_year} is not built: the {tax_year} Form 8995-A and its instructions are not "
             "pinned in data/. Use the simplified Form 8995 only if taxable income is at or under the year's "
             "threshold and there are no cooperative amounts; otherwise enter the QBI deduction as reviewed input.")
-    if not trades:
-        raise Form8995AError("At least one trade or business is required.")
+    if not trades and not money(reit_ptp):
+        raise Form8995AError("At least one trade or business, or REIT dividends, is required.")
     threshold, phase_range = _thresholds(filing_status, tax_year)
     ti = money(taxable_income)                                   # line 33
     dpad_in = money(dpad)
@@ -205,8 +206,8 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
     result = {
         "part_iii": phase_in,
         "components": [{k: f(v) for k, v in c.items()} for c in components],
-        "lines": {"16": f(line16), "27": f(line27), "30": f(line30), "31": f(line31),
-                  "32": f(line32), "33": f(ti), "35": f(line35), "36": f(line36),
+        "lines": {"16": f(line16), "27": f(line27), "28": f(reit), "30": f(line30), "31": f(line31),
+                  "32": f(line32), "33": f(ti), "34": f(ncg), "35": f(line35), "36": f(line36),
                   "37": f(line37), "38": f(line38), "39": f(line39), "40": f(line40)},
         "schedule_a": sched_a,
         "schedule_c": None if sched_c is None else {
@@ -214,10 +215,12 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
         "qbi_net_loss_carryforward": f(-sched_c["6"]) if sched_c else "0.00",
     }
     result["tax_year"] = tax_year
+    result["threshold"], result["phase_in_range"] = f(threshold), f(phase_range)
     if tax_year == 2026:
         result = provisional_2026.mark(result, "f8995a")
         from taxora.deductions_2026 import active_income, minimum
-        active = active_income([p[3] for p in prepared], [int(q * 100) for q in qbis])
+        active = active_income([p[3] for p in prepared], [int(q * 100) for q in qbis], int(carry * 100),
+                               qbi_loss_carryforward_active)
         info = minimum(int(line39 * 100), active)
         result["minimum_2026"] = info
         result["threshold_tax_year"] = 2026

@@ -155,11 +155,64 @@ def approve_1120(q):
     return cf.approve("1120", q, reviewer="R. Reviewer", date="2026-12-30", digest=cf.digest("1120", q))
 
 
-def test_an_s_corporation_without_its_k1_details_is_refused():
+def test_an_s_corporation_without_its_filing_entries_is_refused():
     q = s_case()
-    q["mailing"]["irs_center"] = "Ogden, UT"
-    with pytest.raises(DiagnosticError, match="address"):
+    with pytest.raises(DiagnosticError, match="filing"):
         cf.approve("1120s", q, reviewer="R", date="2026-12-30", digest=cf.digest("1120s", q))
+
+
+EQUIPMENT = {"reviewed": True, "assets": [
+    {"id": "truck", "placed": "2025-06-01", "years": 5, "basis": "1000", "treatment": "ineligible"}]}
+
+
+@needs_templates
+def test_a_1120_with_depreciation_prints_form_4562():
+    q = c_case()
+    q["page1"].pop("depreciation", None)
+    q["page1"]["other_deductions"] = "31300"  # 200 of depreciation leaves income as it was
+    q["statements"]["p1:26"][0]["amount"] = "31300"
+    q["sources"] = {"form_4562": EQUIPMENT}
+    _, pdf, manifest = build_1120_pdf(q, TEMPLATES)
+    assert "4562" in [form["form"] for form in manifest["forms"]]
+    values = cf._printed("1120", q, cf._build("1120", q))
+    assert float(values["1120"][(1, "20")]) == 200
+    assert float(values["4562"][(2, "22")]) == 200 and values["4562"][(1, "w1")] == q["header"]["name"]
+    assert not any("sources" in why or "4562" in why for why in cf._problems_1120(q, cf._build("1120", q)))
+
+
+@needs_templates
+def test_a_1120_with_an_equipment_gain_prints_schedule_d():
+    """A lathe held over a year sold for 1,000 over cost: section 1231 gain only, so Schedule D line 11."""
+    q = c_case()
+    full = ("gross_rents", "gross_royalties", "officer_compensation", "repairs", "bad_debts", "rents",
+            "interest_expense", "depletion", "pension_plans", "employee_benefits", "energy_efficient_buildings",
+            "charitable_contributions", "advertising", "nol_deduction", "special_deductions")
+    q["page1"] = {**dict.fromkeys(full, "0"), **q["page1"]}
+    for line in ("gain_4797", "capital_gain_net_income"):
+        q["page1"].pop(line, None)
+    q["page1"]["other_deductions"] = str(int(q["page1"]["other_deductions"]) + 1000)  # income stays as it was
+    q["statements"]["p1:26"][0]["amount"] = str(int(q["statements"]["p1:26"][0]["amount"]) + 1000)
+    q["sources"] = {"schedule_d": None, "form_4797": {"ordinary_only": True, "prior_1231_losses": "0", "sales": [
+        {"description": "Lathe", "acquired": "2020-03-01", "sold": "2025-06-30", "price": "51000",
+         "depreciation": "0", "cost": "50000", "selling_expense": "0", "reported": True}]}}
+    result = cf._build("1120", q)
+    values = cf._printed("1120", q, result)
+    assert float(values["1120"][(1, "8")]) == 1000
+    got = {line: float(values["1120sd"][(1, line)]) for line in ("11", "15", "17", "18")}
+    assert got == {"11": 1000, "15": 1000, "17": 1000, "18": 1000}
+    why = cf._problems_1120(q, result) + cf.unsupported("1120", values, cf.statements("1120", q))
+    assert not any("chedule_d" in w or "Schedule D" in w or "4797" in w for w in why)
+    del values["1120sd"]
+    assert any("needs Schedule D (Form 1120)" in w
+               for w in cf.unsupported("1120", values, cf.statements("1120", q)))
+    _, _, manifest = build_1120_pdf(q, TEMPLATES, approval=cf.approve(
+        "1120", q, reviewer="R. Reviewer", date="2026-12-30", digest=cf.digest("1120", q)))
+    assert {"4797", "1120sd"} <= {form["form"] for form in manifest["forms"]}
+    from test_business_8949 import long_sale
+    q["sources"]["schedule_d"] = {"form_8949": [long_sale(proceeds="60")]}  # no gain, so income stays
+    _, _, manifest = build_1120_pdf(q, TEMPLATES, approval=cf.approve(
+        "1120", q, reviewer="R. Reviewer", date="2026-12-30", digest=cf.digest("1120", q)))
+    assert "8949" in {form["form"] for form in manifest["forms"]}
 
 
 def _set(path, value):

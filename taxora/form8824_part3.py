@@ -5,7 +5,8 @@ Sources: f8824--2025.pdf (sha256 0d61359b...) and the 2025 Instructions for Form
 Taylor/Finley example.
 
 Built: lines 12-14 (other property given up, reported as a sale), 15 (cash + FMV of other property + net
-liabilities assumed by the other party, less exchange expenses, not below zero), 16-20, line 21 for section 1245
+liabilities assumed by the other party, less exchange expenses, not below zero; net liabilities are the excess over
+the liabilities you assumed, cash you paid and other property you gave up), 16-20, line 21 for section 1245
 real property (smaller of the recapture amount or line 20 plus the FMV of non-1245 like-kind property received),
 lines 22-25 and the Form 8824 routing of lines 21 and 22.
 Refused: section 1250/1252/1254/1255 recapture, the installment method, section 121 property used as a home,
@@ -58,12 +59,13 @@ def part3(*, fmv_other_given="0.00", basis_other_given="0.00", cash_received="0.
     l14 = l12 - l13
     other_assumed, you_assumed = _n(liabilities_assumed_by_other), _n(liabilities_assumed_by_you)
     expenses = _n(exchange_expenses)
-    net_liab_received = max(0, other_assumed - you_assumed)
-    l15 = max(0, _n(cash_received) + _n(fmv_other_received) + net_liab_received - expenses)
+    paid = you_assumed + _n(cash_paid) + l12        # the instructions set all three against the debt the other party took over
+    boot = _n(cash_received) + _n(fmv_other_received) + max(0, other_assumed - paid)
+    l15 = max(0, boot - expenses)
     l16 = _n(fmv_like_kind_received)
     l17 = l15 + l16
-    expenses_not_used = max(0, expenses - (_n(cash_received) + _n(fmv_other_received) + net_liab_received))
-    net_paid = max(0, you_assumed + _n(cash_paid) + l12 - other_assumed)
+    expenses_not_used = max(0, expenses - boot)
+    net_paid = max(0, paid - other_assumed)
     l18 = _n(basis_like_kind_given) + net_paid + expenses_not_used
     l19 = l17 - l18
     l20 = max(0, min(l15, l19))

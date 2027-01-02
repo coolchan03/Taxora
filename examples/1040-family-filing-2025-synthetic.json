@@ -1,0 +1,83 @@
+{
+  "filing_status": "mfj",
+  "taxpayer": {
+    "first": "Sam",
+    "last": "Sample",
+    "ssn": "000-00-0001",
+    "occupation": "Teacher"
+  },
+  "address": {
+    "street": "1 Main St",
+    "city": "Austin",
+    "state": "TX",
+    "zip": "78701"
+  },
+  "digital_assets": false,
+  "confirm": {
+    "age_65_or_blind": false,
+    "claimed_as_dependent": false,
+    "has_dependents": true,
+    "itemizes": false,
+    "foreign_accounts": false,
+    "claims_earned_income_credit": false,
+    "other_income": false,
+    "other_adjustments_or_credits": false,
+    "tips_overtime_or_car_loan_deduction": false,
+    "marketplace_insurance": false,
+    "household_employment": false,
+    "tax_exempt_interest": false,
+    "dependent_care_or_employer_hsa": false,
+    "deceased": false,
+    "identity_protection_pin": false,
+    "nonresident_or_dual_status_alien": false,
+    "main_home_outside_us": false
+  },
+  "income": {
+    "wages": "100000",
+    "medicare_wages": "100000"
+  },
+  "payments": {
+    "w2_withholding": "7000"
+  },
+  "spouse": {
+    "first": "Pat",
+    "last": "Sample",
+    "ssn": "000-00-0002",
+    "occupation": "Nurse"
+  },
+  "dependents": [
+    {
+      "first": "Ann",
+      "last": "Sample",
+      "ssn": "000-00-0013",
+      "relationship": "Child",
+      "birth_date": "2017-05-01",
+      "lived_with_you": true,
+      "lived_in_us": true,
+      "student": false,
+      "disabled": false,
+      "qualifying_child": true,
+      "us_citizen_national_or_resident": true,
+      "ssn_valid_for_work": true
+    },
+    {
+      "first": "Benny",
+      "last": "Sample",
+      "ssn": "000-00-0015",
+      "relationship": "Child",
+      "birth_date": "2007-02-01",
+      "lived_with_you": true,
+      "lived_in_us": true,
+      "student": true,
+      "disabled": false,
+      "qualifying_child": true,
+      "us_citizen_national_or_resident": true,
+      "ssn_valid_for_work": true
+    }
+  ],
+  "claims": {
+    "filer_ssns_valid_for_work": true,
+    "no_form_8862": true,
+    "form_8867": "not a paid preparer"
+  }
+}

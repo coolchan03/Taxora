@@ -68,7 +68,7 @@ def _cogs_part3(p):
 
 def schedule_c(*, gross_receipts, returns, other_income, cogs, expenses,
                line27a=None, other_expenses, home_office, vehicle=None, form8829=False, part3=None,
-               form4562_amortization=None, tax_year=2025, line27b=None) -> dict:
+               form4562_amortization=None, tax_year=2025, line27b=None, simplified_method=False) -> dict:
     if type(tax_year) is not int or tax_year not in EXPENSE_LINES_BY_YEAR:
         raise ScheduleCError(f"Schedule C is not built for tax year {tax_year!r}; use 2024, 2025 or 2026.")
     if form4562_amortization is not None and tax_year != 2025:
@@ -133,8 +133,8 @@ def schedule_c(*, gross_receipts, returns, other_income, cogs, expenses,
         for key in ("line43", "miles_business", "miles_total", "evidence", "other_vehicle", "available_off_duty"):
             if key not in vehicle:
                 raise ScheduleCError(f"Part IV {key} is required.")
-    if line30 > 0 and not form8829:
-        raise ScheduleCError("Line 30 home office expenses require Form 8829 attached.")
+    if line30 > 0 and not (form8829 or simplified_method):
+        raise ScheduleCError("Line 30 home office expenses require Form 8829 attached, or the simplified method.")
     line31 = line29 - line30
     f = lambda d: f"{d:.2f}"
     out = {"line3": f(line3), "line4": f(line4), "line5": f(line5), "line7": f(line7), f"line{wrong_line}": f(other_v),

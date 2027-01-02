@@ -18,7 +18,8 @@ export async function loadForms(year, files) {
 
 export async function pdfResult(path, name, manifest) {
   const bytes = await send("get", { path });
-  const rows = manifest.forms.map((f) => [f.form, `${f.first_page}-${f.last_page}`]);
+  const rows = (manifest.forms || manifest.included).map((f) => [f.form || f.document, `${f.first_page}-${f.last_page}`]);
+  const list = (title, items) => (items?.length ? [h("h2", null, title), h("ul", null, items.map((text) => h("li", null, text)))] : []);
   return [
     h("p", { role: "status" }, `${manifest.pages} pages. Review every page before use; this is not an e-file.`),
     manifest.warning ? h("p", { class: "warning" }, manifest.warning) : null,
@@ -27,6 +28,8 @@ export async function pdfResult(path, name, manifest) {
       window.TaxoraAndroid ? h("button", { type: "button", onclick: () => printFile(name, bytes) }, "Print")
         : h("span", { class: "note" }, "To print, open the saved PDF in your PDF viewer.")),
     table(["Form", "Pages"], rows),
+    ...list("Not in this set", manifest.omitted?.map((o) => `${o.document}: ${o.why}`)),
+    ...list("Still open", manifest.open_items),
   ];
 }
 

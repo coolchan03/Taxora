@@ -346,17 +346,34 @@ async function otherReturns(browser) {
     await shot(page, `workpapers-${size}`);
     // Filing copies: a stamped draft, then the name of the person who checked it.
     await go(page, "more/filing");
+    const simple = readFileSync(`${WEB}../examples/1040-filing-2025-synthetic.json`, "utf8");
+    await page.waitForSelector("#form1040 fieldset");
+    // A blank question stops the draft and is marked; a loaded file fills the typed form and comes back the same.
+    await page.click(".make-draft");
+    await page.waitForSelector(".filing-out .refusal");
+    assert.ok(await page.locator("#form1040 .error:visible").count() > 5);
+    const family = `${WEB}../examples/1040-family-filing-2025-synthetic.json`;
+    await page.setInputFiles("[name=filing-file]", family);
+    await page.waitForSelector("text=1040-family-filing-2025-synthetic.json is loaded");
+    const [saved] = await Promise.all([page.waitForEvent("download"), page.click("#save-return")]);
+    assert.deepEqual(JSON.parse(readFileSync(await saved.path(), "utf8")), JSON.parse(readFileSync(family, "utf8")));
+    await shot(page, `filing-typed-${size}`);
+    await page.selectOption("[name=filing-entry]", "file");
+    await page.fill("[name=filing-json]", simple);
+    await page.click(".make-draft");
+    await page.waitForSelector(".filing-out button:not(.make-draft)", { timeout: 120000 });
     // Typed on the fill-in form; the file it writes goes through the same draft and approval.
-    await page.click("#entry-1040 > summary");
+    await page.selectOption("[name=filing-entry]", "simple");
+    await page.selectOption('#entry-1040 [name="tax_year"]', "2025");
     await page.evaluate(() => document.querySelectorAll("#entry-1040 details").forEach((d) => { d.open = true; }));
     for (const [name, value] of [["taxpayer.first", "Sam"], ["taxpayer.last", "Sample"], ["taxpayer.ssn", "000-00-0001"],
       ["taxpayer.occupation", "Teacher"], ["address.street", "1 Main St"], ["address.city", "Austin"], ["address.state", "TX"],
-      ["address.zip", "78701"]]) await page.fill(`[name="${name}"]`, value);
-    await page.selectOption('[name="filing_status"]', "single");
+      ["address.zip", "78701"]]) await page.fill(`#entry-1040 [name="${name}"]`, value);
+    await page.selectOption('#entry-1040 [name="filing_status"]', "single");
     for (const [name, value] of [["income.wages", "60000"], ["income.medicare_wages", "60000"], ["payments.w2_withholding", "6000"]])
-      await page.fill(`[name="${name}"]`, value);
-    await page.selectOption('[name="digital_assets"]', "no");
-    await page.check('[name="none_apply"]');
+      await page.fill(`#entry-1040 [name="${name}"]`, value);
+    await page.selectOption('#entry-1040 [name="digital_assets"]', "no");
+    await page.check('#entry-1040 [name="none_apply"]');
     await shot(page, `entry-1040-${size}`);
     await page.click("#use-entries");
     await page.waitForSelector("text=Added below", { timeout: 60000 });
@@ -367,8 +384,8 @@ async function otherReturns(browser) {
     await page.waitForSelector("text=Filing copy made", { timeout: 120000 });
     await shot(page, `filing-${size}`);
     // The same typed return as a 2026 draft, printed on the official 2026 forms.
-    await page.selectOption('[name="tax_year"]', "2026");
-    await page.selectOption('[name="taxpayer_citizen"]', "yes");
+    await page.selectOption('#entry-1040 [name="tax_year"]', "2026");
+    await page.selectOption('#entry-1040 [name="taxpayer_citizen"]', "yes");
     await page.click("#use-entries");
     await page.waitForFunction(() => document.querySelector('[name="filing-json"]').value.includes('"tax_year": 2026'));
     await page.click(".make-draft");

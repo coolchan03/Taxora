@@ -1,5 +1,594 @@
 # Taxora progress
 
+## 2027-01-02: land exchanges on mailed Forms 1040
+
+- 2025 and 2026 copies take `land_exchange` (Form 8824). Hand check: land that cost 40,000 goes for land worth 90,000 and 12,000 of cash, with 2,000
+  of costs: 10,000 is taxed, 50,000 is put off and the new land's basis is 40,000.
+- **Fixed:** Form 8824 line 15 now sets cash paid and other property given up against the debt the other party took over. Two new tests failed before
+  the fix; the instructions' own example gives the same answer as before.
+- **Checked:** Form 8824 and Schedule D were looked at for both years, and the questions on a phone-size screen.
+
+## 2027-01-02: farm losses on mailed Forms 1040
+
+- 2025 and 2026 copies take a farm loss of up to 200,000 with all of the investment at risk. Hand check: 10,000 of crops less 20,500 of costs takes
+  10,500 off 60,000 of wages, no Schedule SE prints, and Form 8995 carries 10,500 to next year.
+- **Checked:** Schedule F and Form 8995 were looked at for both years, and the questions on a phone-size screen.
+
+## 2027-01-02: crop-share farm rentals on mailed Forms 1040
+
+- 2025 and 2026 copies take `farm_rental`: Form 4835, Schedule E lines 40 to 42 and Schedule 1 line 5. Hand check: 23,000 of income less 5,000
+  of costs adds 18,000 to 60,000 of wages, with no self-employment tax.
+- **Fixed:** the Form 4835 calculators left out line 4a, and for 2026 line 19c. The new tests failed before the fix.
+- The 2026 field map gained the ID number, line A and the names on lines 30a to 30g.
+- **Checked:** Form 4835 with every taken line filled and Schedule E were looked at for both years, and the questions on a phone-size screen.
+
+## 2027-01-02: installment sales on mailed 2026 Forms 1040
+
+- 2026 copies take `installment_sales` too, on the 2026 Form 6252 and Schedule D. Hand check: the same 8,000 gain beside 60,000 of wages adds
+  367.50, because 2,450 of it is over the 0% limit.
+- **Fixed:** the 2026 engine dropped Schedule D lines 4 and 11 when they were entered directly. The new test fails without the fix.
+- **Checked:** Form 1040 page 1, Schedule D and two Forms 6252 were looked at, and the 2026 questions on a phone-size screen.
+
+## 2027-01-02: installment sales on mailed 2025 Forms 1040
+
+- 2025 copies print Form 6252 for each sale (`installment_sales`) and Schedule D line 4 or 11. Hand check: land sold in 2024 for 100,000 with 20,000
+  of basis and costs taxes 80% of a 10,000 payment; with 60,000 of wages the tax is 5,660.
+- Only page 1 of Form 6252 is mailed. Its other three pages are instructions.
+- **Checked:** two Forms 6252 and Schedule D were looked at, and the questions on a phone-size screen.
+
+## 2027-01-02: a warning about the underpayment penalty
+
+- **Gap found:** a mailed Form 1040 could show a large balance due without a word about the penalty the IRS may bill. Drafts and copies for 2025 and
+  2026 now say so, in both apps, from lines 4 to 9 of Form 2210 and 26 USC 6654. Taxora still doesn't figure the penalty.
+
+## 2027-01-02: a child's interest and dividends on a parent's mailed 2025 Form 1040
+
+- 2025 copies print Form 8814 for each child (`child_income`), Schedule 1 line 8z and box 1 of Form 1040 line 16. Hand check: 3,500 adds 800 of
+  income, taxed 96 at 12%, and 135.
+- **Checked:** Form 1040 page 2, Schedule 1 and two Forms 8814 were looked at, and the questions on a phone-size screen.
+
+## 2027-01-02: the adoption credit on mailed 2025 Forms 1040
+
+- 2025 copies print Form 8839 (`adoption`), with Form 1040 line 30 and Schedule 3 line 6c. Hand check: a joint return with two other children,
+  7,746 of tax and 17,280 of expenses gets 5,000 back, uses 6,746 and keeps 1,000 of the child tax credit (Worksheet B).
+- **2026 is blocked:** its instructions (December 3, 2026) ask for Schedule 3-A, which the IRS has not posted.
+- **Checked:** Form 8839, Schedule 3 and Form 1040 page 2 were looked at, and the questions on a phone-size screen.
+
+## 2027-01-02: wages with no social security tax withheld, on mailed Forms 1040
+
+- 2025 and 2026 copies take them (`uncollected_tax_wages`): Form 8919 for each person, Form 1040 line 1g and Schedule 2 (lines 6 and 7 for
+  2025, 16b for 2026). Hand check: 10,000 of pay owes 620 and 145, which is 765.
+- **Found by looking at the page:** the 2026 form cut the last letter of a long firm name. Names that wide are now refused.
+- **Checked:** Form 1040, Schedule 2 and Form 8919 were looked at for both years, and both entry forms on a phone-size screen.
+
+## 2027-01-02: tips not reported to an employer, on mailed Forms 1040
+
+- 2025 and 2026 copies take them (`unreported_tips`): Form 4137 for each person, Form 1040 line 1c and Schedule 2 (line 5 for 2025, 16a for 2026).
+  Hand check: 3,000 unreported, 100 of it from months under $20, owes 7.65% of 2,900, which is 221.85.
+- **Checked:** Form 1040 page 1, Schedule 2 and Form 4137 were looked at for both years, and both entry forms on a phone-size screen.
+
+## 2027-01-02: farms on mailed Forms 1040, and a missed Medicare tax
+
+- 2025 and 2026 copies take one cash-method farm with a profit (`farm`): Schedule F, Schedule SE line 1a, Schedule 1 line 6 and Form 8995. Hand
+  check: 65,000 of income less 20,500 of costs is 44,500, with 6,287.65 of self-employment tax.
+- **Fixed, 2026 files and older 2025 files:** Form 8959 was asked for only when W-2 pay alone passed the limit. Pay and self-employment earnings share it, so a business or
+  partnership return could miss the 0.9% tax. 195,000 of pay with a 10,000 profit now asks for the form and adds 38.12. Released 1.0.22
+  leaves it out for both years (`KNOWN_ISSUES.md`). The full 2025 form was right already.
+- **Checked:** Schedules 1, F and SE and Form 8995 were looked at for both years, and both entry forms on a phone-size screen.
+
+## 2027-01-02: Form 8615 on mailed 2025 Forms 1040
+
+- A 2025 copy prints Form 8615, tax on a child's investment income, from a parent's figures (`claimed_by_another.parent`). Hand check: 5,000 of
+  wages, 10,000 of interest and parents with 150,000 taxable gives 1,832 on line 18 instead of 958.
+- **Found by looking at the page:** line 12b's box holds four digits and cut six to ".0000". The line is now rounded to four places.
+- **Corrected:** the entry below first cited a pinned 2026 Form 8615. That file is the 2025 form, so 2026 copies still refuse this tax.
+- **Checked:** Form 8615 and Form 1040 page 2 were looked at. Line 1 and the choice of parent follow a stored web copy of the instructions.
+
+## 2027-01-02: filers someone else can claim, on mailed Forms 1040
+
+- 2025 and 2026 copies take a single filer who is someone's dependent, such as a student (`claimed_by_another`). Hand check: 8,000 of wages and
+  1,000 of interest gets a deduction of 8,450. More than $2,700 of unearned income is refused unless Form 8615 is ruled out.
+- **Checked:** Form 1040 page 2 was looked at for both years. The $1,350, $450 and $2,700 were read on pinned IRS forms for 2025, and for 2026 in
+  a stored copy of Rev. Proc. 2025-32.
+
+## 2027-01-02: extra social security and extension payments on mailed Forms 1040
+
+- 2025 and 2026 copies take social security tax withheld over the yearly most by two or more employers (Schedule 3 line 11), each spouse alone,
+  and money paid with Form 4868 (line 10). Hand check: 6,200 and 5,580 is 11,780, which is 861.80 over for 2025 and 341 for 2026.
+- **Checked:** Schedule 3 and Form 1040 page 2 were looked at for both years.
+
+## 2027-01-02: a second business on a mailed 2026 Form 1040
+
+- A 2026 copy takes `second_business`. Hand check: 39,000 and 11,000 for one owner owes what a single 50,000 does; for two spouses the
+  Schedules SE are 5,510.53 and 1,554.25.
+- **Fix:** on a joint return, Schedule SE line 8a printed both spouses' wages for the business owner. The owner's own social security wages are
+  now asked, which also lets wages and profit pass $184,500.
+- **Checked:** the second Schedule C, both Schedules SE and Form 8995 were looked at.
+
+## 2027-01-02: surviving spouse, Form 8332 and the 2025 home energy credit on a mailed 2026 Form 1040
+
+- A 2026 copy takes the filing status qualifying surviving spouse, children released to or by the other parent (Form 8332), and the home
+  energy credit carried over from 2025 (Form 5695, Schedule 3 line 5a). Hand check: 90,000 of wages less 32,200 is 57,800, and the joint tax is 6,443.
+- **Fix in the shared PDF filler:** Form 5695 cut "000-00-0001" down to "000-00-00", because its box holds nine digits. A number now loses its
+  dashes in such a box, and other text that would be cut off is refused, on every form.
+- **Checked:** Form 1040 page 1 for both statuses, Schedule 3 and Form 5695 were looked at.
+
+## 2027-01-02: rollovers, IRA gifts and foreign accounts on a mailed 2026 Form 1040
+
+- A 2026 copy takes the three entries of `individual_rollovers` (lines 4c and 5c, with the 2026 limit of $111,000 for gifts) and
+  `foreign_accounts` (Schedule B Part III). A rollover stays out of Form 8606.
+- **Checked:** Form 1040 page 1, Schedule B and the phone screen were looked at.
+
+## 2027-01-02: dividend credits and capital loss carryovers on a mailed 2026 Form 1040
+
+- A 2026 copy now takes section 199A dividends (Form 8995 line 6), foreign tax up to $300 or $600 (Schedule 3 line 1), capital gains on
+  Schedules K-1 and a capital loss carried over from 2025 (Schedule D lines 5, 6, 12 and 14). Hand check: 1,000 of section 199A dividends
+  lowers income by 200. Form 6251 line 10 subtracts the foreign tax credit.
+- **Checked:** Schedule 3, Schedule D, Schedule E and Form 8995 were looked at with a return that has all of them.
+
+## 2027-01-02: Schedule K-1 income on a mailed 2026 Form 1040
+
+- **`individual_k1_2026`** adds Schedule E Parts II and III, a partner's Schedule SE, the Form 8995 rows and Form 7203. Hand checks: 60,000
+  of wages and 20,000 from an S corporation owes 7,896, and a partner with 50,000 owes the same as a sole proprietor with 50,000.
+- **Source:** Form 7203 isn't revised each year. The manifest has a new list, `current_revisions`, for a form like that, with the evidence
+  that the older revision is still current.
+- **Checked:** every new Schedule E box was filled with its own key and looked at. Schedule E pages 2 and 3, Schedule SE, Forms 8995 and
+  7203 and the phone screen were looked at with a return's figures.
+
+## 2027-01-02: SEP contributions and health insurance on a mailed 2026 Form 1040
+
+- A 2026 business now takes the owner's SEP contribution (Schedule 1 line 16) and health insurance (line 17). Hand check: 60,000 of
+  profit less 4,238.87, 5,000 and 6,000 is 44,761.13, which is also the income the business deduction starts from.
+- **Checked:** Schedule 1 page 2 and Form 8995 were looked at, and the phone screen doesn't scroll sideways.
+
+## 2027-01-02: actual home office costs on a mailed 2026 Form 1040
+
+- **`individual_home.actual`** now takes 2026 and fills Form 8829, with what can't be used carried to 2027. Hand check: a tenth of 20,500
+  of costs, 300 of direct repairs and 615 of depreciation is 2,965.
+- **Checked:** Schedule C page 1, Form 8829 and the phone screen were looked at.
+
+## 2027-01-02: the tax on early withdrawals on a mailed 2026 Form 1040
+
+- **Fixed:** a 2026 copy with taxable IRA or pension money didn't ask about withdrawals before age 59½, so the 10% tax could be missed. It
+  now needs `no_early_withdrawals`, or the `early_withdrawals` entry, unless every filer was 65 or older.
+- **`individual_early.figure_2026`** adds Schedule 2 line 5 and Form 5329 Part I. Hand check: 10,000 taken early owes 1,000, or 600 when
+  4,000 has an exception.
+- **Checked:** Schedule 2 page 1, Form 5329 page 1 and the phone screen were looked at.
+
+## 2027-01-02: Form 8606 on a mailed 2026 Form 1040
+
+- **`individual_ira_basis.figure_2026`** adds IRA contributions that aren't deducted, partly taxed withdrawals and Roth conversions, with a
+  form for each spouse. Hand check: 6,000 of basis in 30,000 makes 6,400 of an 8,000 withdrawal and conversion taxable.
+- **Checked:** both pages of Form 8606 and the phone screen were looked at. A blank amount on the fill-in form is refused, not read as zero.
+
+## 2027-01-02: traditional IRA contributions on a mailed 2026 Form 1040
+
+- **`individual_ira_2026`** fills Schedule 1 line 20, with the 2026 limits from IRS Notice 2025-67 (read as a stored web copy). Hand
+  checks: 7,500 on 60,000 of wages makes the tax 4,123; with a plan at work, 86,000 of income allows 3,750.
+- **Checked:** Form 1040 page 1, Schedule 1 page 2 and the phone screen were looked at.
+
+## 2027-01-02: rental property on a mailed 2026 Form 1040
+
+- **`individual_rental_2026`** adds up to three properties on Schedule E, with Form 8582 when the loss has to be limited. Hand checks:
+  4,000 of rent after expenses makes the tax 5,503 on 60,000 of wages. A 26,500 loss with 120,000 of other income is held to 15,000.
+- The 2026 Instructions for Schedule E (Nov 19, 2026) and for Form 8582 were read as stored web copies. Anything first depreciated in
+  2026 is refused, because the 2026 Form 4562 is not on hand.
+- **Checked:** Schedule E pages 1 and 2, Form 8582 pages 1 and 2, and the phone screen were looked at.
+
+## 2027-01-02: direct deposit and other ordinary income on a mailed 2026 Form 1040
+
+- A 2026 copy now takes direct deposit, IRS identity PINs, tax-exempt interest, other ordinary income on Schedule 1, and the penalty on
+  early withdrawal of savings. Hand check: 50,000 of wages, 1,050 of other income and a 100 penalty leave 34,850, and the tax is 3,937.
+- **Checked:** Form 1040 page 2, Schedule 1 and the phone screen were looked at.
+
+## 2027-01-02: employer child care benefits on a mailed 2026 Form 1040
+
+- **`individual_care_2026`** fills Form 2441 Part III. Hand check: 5,000 of benefits leaves 1,000 of the 6,000 limit, and 35% is 350.
+- **Checked:** both pages of Form 2441, with the line 22 boxes now mapped, and the phone screen were looked at.
+
+## 2027-01-02: Additional Medicare Tax on a mailed 2026 Form 1040
+
+- **`individual_high_income.figure_2026`** adds Form 8959 and raises the joint income limit to $250,000. Hand check: 260,000 of Medicare
+  wages on a joint return is 10,000 over the limit, which is 90 of tax; 270 was withheld.
+- **Checked:** Form 8959, Schedule 2 and the phone screen were looked at. Form 8960 waits for the 2026 PDF.
+
+## 2027-01-02: a home office on a mailed 2026 Schedule C
+
+- **`individual_simple_business`** takes the simplified home office method for 2026. The 2026 Instructions for Schedule C (Dec 1, 2026),
+  read as a stored web copy, keep $5 a square foot, 300 square feet and the same worksheet. Hand check: 200 square feet is 1,000.
+- **Checked:** Schedule C page 1 and the phone screen were looked at.
+
+## 2027-01-02: health savings accounts on a mailed 2026 Form 1040
+
+- **`individual_filing_savings.hsas`** now takes 2026 accounts, one for each spouse. Hand check: 60,000 of wages less 4,000 and 16,100
+  leaves 39,900, and the tax is 4,543. Money spent on other things adds income and 20%, on Schedule 2 line 13c.
+- **Checked:** Schedules 1 and 2, Form 8889 and the phone screen were looked at.
+
+## 2027-01-02: tips, overtime and car loan interest on a mailed 2026 Form 1040
+
+- **`individual_additional_2026`** checks the entries and fills Schedule 1-A Parts II to VI. Hand check: 60,000 of wages less 16,100
+  and 10,000 leaves 33,900, and the tax is 3,823, the same as on 50,000 of wages alone.
+- **Checked:** all three pages of the 2026 Schedule 1-A were filled with line labels and looked at, then a sample return and the
+  phone screen. The 2026 instructions are not posted, so the facts asked follow the 2025 rules.
+
+## 2027-01-02: the retirement savings credit on a mailed 2026 Form 1040
+
+- **`individual_filing_savings.saver`** now figures Form 8880 for 2026 too, after the child care and education credits. Hand check: 2,500 put in stops at 2,000, and 10% at 38,000 of single income is 200.
+- **Checked:** the filled Form 8880 and the phone screen were looked at.
+
+## 2027-01-02: the child care credit on a mailed 2026 Form 1040
+
+- **`taxora/individual_care_2026.py`** fills Form 2441 Parts I and II and Schedule 3 line 2. Hand check: 7,500 of costs stops at 6,000, and 35% at 95,000 of joint income is 2,100; the 4,400 child tax credit then leaves 543 of the 7,043 tax.
+- **`pdf_fill.Rows`** draws text on the printed rows of one tall box. Looking at the first page showed the provider's address running through the printed lines; the same fix now places the seller's name and address on the 2025 Schedule A.
+- **Checked:** Form 2441, Schedule 3 and the 2025 Schedule A were looked at.
+
+## 2027-01-02: Schedule C Parts III to V on a mailed 2026 Form 1040
+
+- **Stock, a vehicle, up to nine other expenses and the Forms 1099 answers** print on the 2026 Schedule C, with the checks the 2025 copy already uses. Hand check: 82,000 of sales less 20,000 of goods, 1,725 of listed costs and 275 of other costs is 60,000.
+- **Checked:** both filled pages were looked at.
+
+## 2027-01-02: a business loss on a mailed 2026 Form 1040
+
+- **`individual_simple_business`** takes a loss of up to $200,000 that is all at risk and not more than the other income. A 2026 file with a business now has to give `qbi_loss_from_2025`; without it the copy is refused, because the loss was silently taken as zero. Hand check: a profit of 19,000 with 9,000 carried gives (19,000 - 1,342.31 - 9,000) x 20% = 1,731.53.
+- **Checked:** the filled Schedules 1 and C and Form 8995 were looked at.
+
+## 2027-01-02: more than four dependents on a mailed 2026 Form 1040
+
+- **`individual_2026`** ticks the box for more than four dependents and prints the rest on a statement page that asks what page 1 asks. Hand check: six children of 8 give 13,200 of child tax credit. 2025 files from the simple screen still stop at four; the full 2025 screen takes ten.
+- **Found while looking at page 1:** the boxes for spouses who lived apart (under the dependents, and line 6d) were left blank. Both are checked now, for 2025 and 2026.
+- **Checked:** page 1 and the statement page were looked at.
+
+## 2027-01-02: mortgage debt over the limit on a mailed 2025 Form 1040
+
+- **`individual_schedules.mortgage_interest`** figures Publication 936 Table 1, and `seller_interest` fills Schedule A line 8b with the seller's name, number and address. Hand check: 1,000,000 of newer debt counts .750 of the interest, so 30,000 and 10,000 paid become 22,500 and 7,500. 1,200,000 of older debt counts .833.
+- **Checked:** the filled Schedule A and the phone screen were looked at. Publication 936 (2025) and the 2025 Schedule A instructions were read as stored web copies.
+
+## 2027-01-02: donated goods and gambling losses on a mailed 2025 Form 1040
+
+- **`taxora/individual_gifts.py`** fills Schedule A line 12 and Form 8283 Section A; `gambling_losses` fills line 16. Looking at the first filled page showed the description in the vehicle number box; fixed and covered by a test.
+- **Checked:** Schedule A, both Form 8283 pages and the phone screen were looked at. Hand check: 525 of medical, 14,000 of taxes, 18,000 of interest, 5,000 of gifts and 2,500 of losses make 40,025.
+
+## 2027-01-02: HSA money over the limit on a mailed 2025 Form 1040
+
+- **`excess_left_in_the_account`** fills Form 5329 Part VII, one form for each spouse, together with Part I when there was an early withdrawal. Hand check: 4,800 put in against a 4,300 limit owes 6% of 500, 30. The arithmetic is printed on the pinned form. The stored instructions are the 2026 revision, so their line 47 wording still has to be compared with `i5329--2025.pdf`.
+- **Checked:** the filled page and the phone screen were looked at.
+
+## 2027-01-02: an HSA for each spouse on a mailed 2025 Form 1040
+
+- **`second_hsa`** prints the other spouse's Form 8889. Hand check: with 3,000 of the 8,550 family limit, a spouse of 55 may put in 4,000 and the other 5,550. The line 6 rule was read in a stored copy of the 2025 instructions. Coverage that changed during the year is refused.
+- **Checked:** both filled forms and the phone screen were looked at.
+
+## 2027-01-02: dependent care benefits on a mailed 2025 Form 1040
+
+- **`child_care.benefits`** fills Form 2441 Part III from W-2 box 10. Hand check: 2,000 of benefits on 4,000 of costs for one child leaves 1,000 x 20% = 200 of credit. 5,500 less 500 forfeited leaves no credit, and the form stops at line 29. Taxable benefits are refused.
+- **Checked:** both filled pages and the phone screen were looked at; loading and retyping the saved return gives the same file.
+
+## 2027-01-02: the official 2026 Form 8995 in the 2026 Form 1040 review set
+
+- **The form replaces the worksheet page.** Loss lines 3, 7, 18 and 19 print without a minus sign inside the form's own brackets. Business names, numbers and amounts are entered, must add up to line 2, and are listed as open items when blank. A return over the income limit is now named as needing Form 8995-A, not Form 8995.
+- **Checked:** 12,500.50 of income less 5,000 carried over, with 100 of REIT dividends, gives 1,520.10 on line 17 by hand and on the page, which was rendered and looked at.
+
+- **Fixed: the 2026 $400 minimum deduction.** A business loss carried over from last year now lowers active income in the $1,000 test, as the final line 16 instructions say. Before, 1,500 of income with a 5,000 active loss carried over still got $400; it now gets zero. When the loss could decide the test and its active part isn't given, the result asks for it. The final instructions (Dec 22, 2026) were read as a stored copy.
+- Not built: the statement Form 8995 needs for more than five businesses.
+
+## 2027-01-02: a 2026 Form 1120-H to mail
+
+- **`taxora/hoa_2026.py`** drafts and approves a simple 2026 association return on the official 2026 form, with statements for lines 7 and 15. Hand figures: 1,000 of interest less 100 of repairs gives 240 of tax. The IRS 2026 test return gives the same lines. Filled pages were rendered and looked at.
+- **Checked:** the PDF pinned as `f1120--2026.pdf` is the 2025 form, so a 2026 Form 1120 can't be printed. 2026 Forms 1065 and 1120-S wait for their official Schedules K-1, which this network can't download.
+- UNVERIFIED until the 2026 instructions are posted; see KNOWN_ISSUES.md.
+
+## 2027-01-02: tips from more than one job on a mailed 2025 Form 1040
+
+- **`tips_by_employer`** lists two to ten jobs and prints zero on Schedule 1-A lines 4a and 4b and the total on 4c. Hand check: 5,000 and 3,000 give the same 8,000 deduction as one job. The 4c rule is marked UNVERIFIED (see KNOWN_ISSUES.md).
+
+## 2027-01-02: versions 1.0.15 to 1.0.22 combined with this branch
+
+- Those versions were released from `claude/peaceful-fermi-49aqjv` while this branch grew its own Form 1040 and 1120-S copies. Both are kept: 2026 returns and return files those versions saved use `taxora/individual_simple.py`; 2025 returns typed now use `taxora/individual_filing.py`. `individual_simple.wants` tells the files apart.
+- **1120-S files from those versions** are translated by `form1120s_filing.from_released`; approval asks for the four answers they never had.
+- **Fixed:** the alternative minimum tax on a 2025 return with the senior deduction, in the copies those versions made, now counts that deduction on Form 6251.
+- **Not checked:** Windows, a real Android device, and no professional review.
+
+## 2027-01-01: Schedule 8812 Part II-B on a mailed 2025 Form 1040
+
+- **Three or more children under 17 and little earned income** now print lines 21 to 26 from `payroll_taxes_withheld` (W-2 boxes 4 and 6), checked against box 5 wages. Clean energy credits in the same case use it too. Additional Medicare Tax and railroad retirement tax are still refused.
+- **Checks:** tests were watched failing first, and a family with 20,000 of wages matches hand figures. The printed Schedule 8812 page 2 and the phone-size screen were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
+## 2027-01-01: Up to ten dependents on a mailed 2025 Form 1040
+
+- **Dependents past the fourth** check the "more than four dependents" box and print on a statement page after the forms, answering each question the form asks.
+- **Checks:** tests were watched failing first, and a family of eight matches hand figures. The printed Form 1040 page 1, Schedule 8812 and the statement were looked at. The instructions were read as a stored web copy. The full suite was not rerun.
+
+## 2027-01-01: More head of household cases on a mailed 2025 Form 1040
+
+- **A child the other parent claims** (`released_children`) gives head of household, prints by name below the filing status, and counts for the earned income credit and Schedule EIC (`taxora/individual_head.py`).
+- **A parent or another close relative** (`home_person`) who is a listed dependent gives head of household. A parent may live elsewhere.
+- **Checks:** tests were watched failing first, and samples match hand figures. The printed Form 1040 page 1, Schedule EIC and both phone-size screens were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
+## 2027-01-01: A child who lives with the other parent on a mailed 2025 Form 1040
+
+- **With the other parent's signed Form 8332**, the child counts for the child tax credit and the credit for other dependents, but not for head of household, the earned income credit or child care.
+- **After approval**, Taxora now says who signs and what to attach: Forms W-2, Forms 1099-R or W-2G with tax withheld, and each Form 8332.
+- **Checks:** samples match hand figures, and the phone-size screen was looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
+## 2027-01-01: Rollovers and charitable IRA gifts on a mailed 2025 Form 1040
+
+- **Rollovers, charitable gifts paid by an IRA, and a retired public safety officer's premiums** check their boxes on lines 4c and 5c, and the taxable amounts must leave them out (`taxora/individual_rollovers.py`).
+- **Checks:** a couple with all three owes the same tax as one without them. The printed Form 1040 and the phone-size screens were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
+## 2027-01-01: Inventory on a mailed 2025 Form 1040
+
+- **A business that sells goods** prints Schedule C Part III, with inventory valued at cost or at the lower of cost or market. Either business can have it (`inventory` in `taxora/individual_business.py`).
+- **Checks:** samples match hand figures, and the printed Schedule C and phone-size screen were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
+## 2027-01-01: A second business on a mailed 2025 Form 1040
+
+- **Two sole proprietorships**, of one owner or one for each spouse, print two Schedules C, a Schedule SE for each owner and both businesses on Form 8995 (`second_business`, `taxora/individual_business.py`).
+- **Checks:** one owner's two businesses give the same return as one business with the same total. A couple's sample matches hand figures, and every printed page and the phone-size screen were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
+## 2027-01-01: Partners' self-employment earnings on a mailed 2025 Form 1040
+
+- **A partner's earnings** (Schedule K-1 box 14, code A) print on Schedule SE and count for the earned income, child tax and child care credits, the IRA deduction and the Additional Medicare Tax. Guaranteed payments go on Schedule E line 28 column (k) (`taxora/individual_k1.py`).
+- **Checks:** a partner's return equals, line by line, that of a sole proprietor with the same earnings. Every printed page of a two-partnership sample and the phone-size screen were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
+## 2027-01-01: Schedule K-1 income on a mailed 2025 Form 1040
+
+- **Partnership, S corporation, estate and trust income** without losses prints on Schedule E page 2 (`taxora/individual_k1.py`). It counts for the business deduction (Form 8995, up to five businesses), the net investment income tax and the earned income credit's investment limit.
+- **Capital gains on a Schedule K-1** go on Schedule D lines 5 and 12 (`capital_gains.schedule_k1`).
+- **An S corporation distribution** prints Form 7203 and checks line 28 column (e). One over the stock basis is refused.
+- **Checks:** samples match hand figures, and the printed Schedule E page 2, Schedule D, Form 8995, Form 7203 and phone-size screens were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
+## 2027-01-01: Household employees and taxable HSA money on a mailed 2025 Form 1040
+
+- **Schedule H** prints Part I and Section A of Part II for one state; the tax goes on Schedule 2 line 9 (`taxora/individual_household.py`).
+- **HSA money not spent on medical costs** goes on Schedule 1 line 8f, with the 20% tax on Form 8889 line 17b and Schedule 2 line 17c.
+- **Checks:** samples match hand figures, and the printed forms and the Schedule H phone-size screen were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
+## 2027-01-01: IRA basis and Roth conversions on a mailed 2025 Form 1040
+
+- **Form 8606** prints for each filer with nondeductible contributions, basis recovered from a withdrawal, a Roth conversion, or a Roth withdrawal within the contributions. Line 4b must agree with it, and Form 5329 leaves out conversions (`taxora/individual_ira_basis.py`).
+- **Checks:** samples match hand figures, and the printed form and the phone-size screen were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
+## 2027-01-01: Foreign tax credit without Form 1116 on a mailed 2025 Form 1040
+
+- **Schedule 3 line 1** takes foreign tax of up to $300 ($600 joint) on interest and dividends, no more than the regular tax. Every later credit's limit allows for it (`foreign_tax` in `taxora/individual_other_income.py`).
+- **Checks:** samples match hand figures, and the printed schedule and the phone-size screen were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
+## 2027-01-01: Home energy credits on a mailed 2025 Form 1040
+
+- **Form 5695** prints both parts, with the credits on Schedule 3 lines 5a and 5b. Solar credit over the tax carries to 2026, and with children the limit comes from Schedule 8812's Credit Limit Worksheet B (`taxora/individual_home_energy.py`).
+- **Checks:** samples match hand figures, and the printed form and the phone-size screen were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
+## 2027-01-01: Marketplace health insurance on a mailed 2025 Form 1040
+
+- **Form 8962** figures the premium tax credit from Form 1095-A, for the year or by month. A credit goes on Schedule 3 line 9 and a repayment, up to its limit, on Schedule 2 line 1a (`taxora/individual_marketplace.py`).
+- **Checks:** samples match hand figures, and the printed forms and the phone-size screen were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
+## 2027-01-01: foreign accounts on a mailed 2025 Form 1040
+
+- **Schedule B Part III** takes foreign accounts, with the countries when FinCEN Form 114 is required. It prints even without interest or dividends.
+- **Checks:** the printed form and the phone-size screen were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
+## 2027-01-01: early IRA and pension withdrawals on a mailed 2025 Form 1040
+
+- **The 10% additional tax** goes on Schedule 2 line 8 with its check box, or on a Form 5329 for each filer when there is an exception or another distribution code (`taxora/individual_early.py`).
+- **Checks:** samples match hand figures, and the printed forms and the phone-size screen were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
+## 2027-01-01: part-year HSA coverage on a mailed 2025 Form 1040
+
+- **Form 8889** takes coverage that changed, started or stopped during 2025, from the count of self-only and family months and the coverage on December 1.
+- **Checks:** limits match hand figures for six coverage patterns, and the printed form and the phone-size screen were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
+## 2027-01-01: section 199A dividends and changed vehicle use on a mailed 2025 Form 1040
+
+- **Section 199A dividends** (Form 1099-DIV box 5) earn the deduction on Form 8995 or 8995-A, with or without a business. Before, they were not asked for and the deduction was missed.
+- **A vehicle whose business use changed** takes this year's percentage in Form 4562 Part V, when no special allowance or section 179 deduction was taken and it is still in its recovery period. Otherwise it is refused (KNOWN_ISSUES.md has the source conflict).
+- **Checks:** samples match hand figures, and the printed Forms 8995, 8995-A and 4562 and the phone-size screen were looked at. Related tests in a cloud container showed no new failures. The full suite was not rerun.
+
+## 2027-01-01: the business deduction at higher incomes on a mailed 2025 Form 1040
+
+- **Form 8995-A** prints instead of Form 8995 when taxable income is over $197,300 ($394,600 on a joint return), with Schedule A for a specified service business in the phase-in range (`taxora/individual_qbi.py`).
+- **Field positions:** page 2 of the 2025 Form 8995-A was drawn with every line label and looked at, then added to its map's checked pages. The two tests that used it as their unchecked example now use Form 4972 page 3.
+- **Still refused:** a business loss at that income, combined businesses, cooperative members and publicly traded partnerships. Section 199A dividends were added next, with or without a business.
+- **Checks:** samples match hand figures, and the printed forms and the phone-size screen were looked at. 164 related test files gave 2,296 passed, 92 skipped, 28 failed and 17 errors in a cloud container. Two failures were new, the two tests above; they pass now and the rest were there before. The full suite was not rerun.
+
+## 2027-01-01: more filing statuses and income on a mailed 2025 Form 1040
+
+- **Married filing separately and surviving spouse** (`taxora/individual_status.py`). A separate return is refused in community property states and for entries whose rules were not checked for it.
+- **Unemployment pay, state refunds, winnings, prizes, jury pay and Alaska dividends** go on Schedule 1, with tax-exempt interest on line 2a and IRS identity PINs on page 2 (`taxora/individual_other_income.py`).
+- **Fix:** a return with too much income for the child tax credit stopped with an error. It now leaves out Schedule 8812. This only affected unreleased work on income over $200,000.
+- **Checks:** samples match hand figures, and the printed pages and phone-size screens were looked at. 101 related test files gave 1,658 passed, 41 skipped, 20 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
+## 2027-01-01: income up to $500,000 on a mailed 2025 Form 1040
+
+- **Additional Medicare Tax (Form 8959)** and **net investment income tax (Form 8960)** print with Schedule 2 lines 11 and 12, and extra Medicare tax withheld goes to Form 1040 line 25c (`taxora/individual_high_income.py`).
+- **Still refused:** income over $500,000, and a business when taxable income calls for Form 8995-A.
+- **Checks:** samples match hand figures, and the printed forms and the phone-size screen were looked at. 114 related test files gave 1,849 passed, 43 skipped, 20 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
+## 2027-01-01: saver's credit and health savings account on a mailed 2025 Form 1040
+
+- **Saver's credit (Form 8880)** goes to Schedule 3 line 4, limited by the tax left after the child care and education credits (`taxora/individual_filing_savings.py`).
+- **One health savings account (Form 8889)** with the same coverage all year. The deduction goes to Schedule 1 line 13. Money not spent on medical costs, or put in over the limit, is refused.
+- **Checks:** samples match hand figures, and both printed forms and the phone-size screens were looked at. 108 related test files gave 1,703 passed, 41 skipped, 20 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
+## 2027-01-01: tips, overtime and car loan interest on a mailed 2025 Form 1040
+
+- **Schedule 1-A Parts II to IV** print with the income limits figured, alone or with the deduction for seniors (`taxora/individual_filing_1a.py`). Each has its own screen on the typed form.
+- **Source limit:** the Schedule 1-A pages of the 2025 Form 1040 instructions could not be read here. The rules come from the pinned form and other IRS guidance; KNOWN_ISSUES.md lists what to compare.
+- **Checks:** samples match hand figures, and both printed pages and the phone-size screens were looked at. 106 related test files gave 1,679 passed, 46 skipped, 20 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
+## 2027-01-01: child care and education credits on a mailed 2025 Form 1040
+
+- **Child care (Form 2441):** up to three care providers and three dependents. The credit goes to Schedule 3 line 2 (`taxora/individual_filing_credits.py`).
+- **Education (Form 8863):** the American opportunity and lifetime learning credits for up to six students. Each extra student adds a page 2, and the refundable part goes to Form 1040 line 29.
+- **Checks:** samples match hand figures. The printed Schedule 3 and both forms, the phone-size screens, and the Windows form (on Linux, light and dark) were looked at. 111 related test files gave 1,714 passed, 42 skipped, 20 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
+## 2027-01-01: typed Form 1040 in the Windows app
+
+- **Filing copies > Type a Form 1040** asks the same questions as the web and Android apps, one section at a time, and lists how many are left in each (`taxora/ui/filing_form_window.py`). It saves the same return file and hands it to the filing copies window.
+- **Real window checks:** this cloud container can now install Tk, so the window was tested with a real display on Linux and looked at in light and dark. Windows itself was not available.
+- **Checks:** the 32 test files that use Tk ran on a real display (Python 3.12) with 288 passed, 4 skipped and 8 failed, all for IRS PDFs this container lacks. 85 related test files on Python 3.13, without Tk, gave 1,353 passed and the same failures as before this work. The full suite was not rerun.
+
+## 2027-01-01: older vehicles and rental appliances on a mailed 2025 Form 1040
+
+- **A business vehicle first used in 2018 to 2024** is depreciated in Form 4562 Part V, with the yearly limit for cars, when its business use is the same as in its first year.
+- **Appliances, carpets and furniture** bought for a rental after January 19, 2025 are deducted in full on Form 4562 line 14.
+- **Checks:** samples match hand figures, and both printed Forms 4562 and the phone-size screen were looked at. 148 related test files gave 2,169 passed, 47 skipped, 12 failed and 18 errors in a cloud container, none new. The full suite was not rerun.
+
+## 2027-01-01: new rental buildings on a mailed 2025 Form 1040
+
+- **A building first rented in 2025** is depreciated over 27.5 or 39 years from the middle of the month, with its own Form 4562. The steps come from the 2025 Instructions for Form 4562, read as a stored web copy.
+- **Older buildings** keep the preparer's figure, because a building on the optional percentage tables has to stay on them.
+- **Checks:** samples match hand figures, the printed Form 4562 was looked at, and a saved file reloads unchanged at phone size. 148 related test files gave 2,156 passed, 47 skipped, 12 failed and 18 errors in a cloud container, none new. The full suite was not rerun.
+
+## 2027-01-01: limited rental losses on a mailed 2025 Form 1040
+
+- **Form 8582** prints with Schedule E when a rental loss is limited by income or by $25,000, or when a loss is carried over from 2024. Parts I to IV and VI to VIII are filled; Part VIII column (b) shows what carries to 2026.
+- **Generic 2025 printing:** a typed negative on Form 8582 line 1c no longer prints a second minus sign. The earlier fix named the wrong box for that line.
+- **Checks:** samples match hand figures, and both printed pages were looked at. 120 related test files gave 1,718 passed, 39 skipped, 21 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
+## 2027-01-01: rental property on a mailed 2025 Form 1040
+
+- **Schedule E Part I** prints one to three rental properties, and the net goes to Schedule 1 line 5 (`taxora/individual_rental.py`). It is on the typed form.
+- **Losses** print only when the 2025 Schedule E instructions allow them in full without Form 8582: $25,000 or less, with modified income of $100,000 or less.
+- **Depreciation** is the preparer's own figure. The percentage table for buildings could not be read from a stored web copy, so nothing was guessed.
+- **Checks:** samples match hand figures, and the printed page and phone-size screen were looked at. 109 related test files gave 1,575 passed, 36 skipped, 20 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
+## 2027-01-01: personal adjustments on a mailed 2025 Form 1040
+
+- **Student loan interest, educator expenses, early withdrawal penalties and traditional IRA deductions** print on Schedule 1 Part II, with or without a business (`taxora/individual_adjustments.py`, using the `schedule1_1040` worksheets). They are on the typed form.
+- **Refused:** an IRA contribution that isn't fully deductible, and a plan at work together with social security.
+- **Checks:** samples match hand figures, and the phone-size screen was looked at. 90 related test files gave 1,325 passed, 32 skipped, 4 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
+## 2027-01-01: SEP and health insurance deductions on a mailed 2025 Form 1040
+
+- **A sole proprietor's own SEP contribution and health insurance premiums** go on Schedule 1 lines 16 and 17 and lower the qualified business income deduction, but not earned income (`taxora/individual_business.py`). Both are on the typed form.
+- **Refused:** other retirement plans, a SEP contribution over the limit, Marketplace coverage, long-term care premiums, and either deduction without a profit.
+- **Checks:** samples match hand figures; the printed Schedule 1 and the phone-size screen were looked at. 90 related test files gave 1,310 passed, 32 skipped, 4 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
+## 2027-01-01: vehicle depreciation on a mailed 2025 Form 1040
+
+- **A car or truck first used in 2025** is depreciated in Form 4562 Part V, with the passenger automobile limit, straight line at 50% business use or less, and the mid-quarter test shared with the equipment (`taxora/individual_equipment.py`, using `form4562_listed_property`). With the standard mileage rate, the vehicle questions move from Schedule C Part IV to Part V when Form 4562 is attached.
+- **Refused:** depreciation of a vehicle first used before 2025, a section 179 deduction on a vehicle, and a vehicle that changes the equipment's convention.
+- **Checks:** samples match hand figures; the printed Part V and the phone-size screen were looked at. 129 related test files gave 1,864 passed, 44 skipped, 12 failed and 18 errors in a cloud container, none new. The full suite was not rerun.
+
+## 2027-01-01: minus signs inside printed parentheses
+
+- **Fixed** in `taxora/form1040_pdf.py` for 2025 Forms 8995, 6251, 8582 and 6198 and Schedules 1, D and SE. The 2024 forms were not checked, because their PDFs are not in the container.
+
+## 2027-01-01: business losses on a mailed 2025 Form 1040
+
+- **A sole proprietor's loss** lowers the other income, checks Schedule C line 32a and carries to 2026 on Form 8995 (`taxora/individual_business.py`). The section 179 limit now shows its carryover when it binds.
+- **Refused:** a loss not all at risk (Form 6198), over $200,000 (Form 461 may apply), or more than the other income (a net operating loss).
+- **Checks:** samples match hand figures and the printed pages were looked at. 84 related test files gave 1,233 passed, 32 skipped, 4 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
+## 2027-01-01: Form 8829 on a mailed 2025 Form 1040
+
+- **Actual home office expenses** print Form 8829 for a renter, or an owner who first used the home for business before 2025, with the standard deduction (`taxora/individual_home.py`, using `form8829_home_office`). What doesn't fit the income is shown as the carryover to 2026. It is also on the typed form.
+- **Refused:** Form 8829 with itemized deductions, daycare, casualty losses, home improvements, and an owned home first used for business in 2025.
+- **Checks:** samples match hand figures; the printed form and the phone-size screen were looked at. 96 related test files gave 1,423 passed, 35 skipped, 4 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
+## 2027-01-01: equipment depreciation on a mailed 2025 Form 1040
+
+- **The `depreciation` entry** figures Schedule C line 13 and prints Form 4562 Parts I to IV for a sole proprietor's equipment: section 179, the special allowance, and yearly depreciation of new and older items (`taxora/individual_equipment.py`, using `corporate_4562`). It is also on the typed form.
+- **Refused:** vehicles, buildings and improvements, amortization, sales, elections out, and yearly depreciation in the year the business started.
+- **Checks:** samples match hand figures; the printed form and the phone-size screen were looked at. 129 related test files gave 1,827 passed, 44 skipped, 12 failed and 18 errors in a cloud container, none new. The full suite was not rerun.
+
+## 2027-01-01: home office by the simplified method on a mailed 2025 Form 1040
+
+- **Schedule C line 30** takes $5 a square foot, up to 300, averaged over the months used and limited to income from the home less line 28 (`taxora/individual_business.py`). It is also on the typed form. Form 8829 is still refused.
+- **Source:** official IRS text read as stored web copies, not downloaded or pinned (see KNOWN_ISSUES.md).
+- **Checks:** hand-figured samples match, including Publication 587's part-year example. The printed page and the form at phone size were looked at. 122 related test files gave 1,665 passed, 54 skipped, 5 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
+## 2027-01-01: typed form for a mailed 2025 Form 1040
+
+- **More > Filing copies** in the web and Android apps asks for every Form 1040 entry, so no JSON file has to be written (`taxora/individual_filing_form.py` holds the questions, `web/app/filing1040.js` draws them). Sections appear only when they apply, blank questions are marked, and the return can be saved and loaded. A file with entries the form can't show is refused, not trimmed.
+- **Checked:** 16 sample returns load and come back unchanged, with the same approval digest. In Chromium a joint return with two children was typed field by field, saved, drafted, approved and downloaded. The form was looked at on computer and phone sizes, with no sideways scrolling. Not tried on a real Android device.
+- **Checks:** the 88 test files that touch this code or the reports gave 1,192 passed, 32 skipped, 4 failed and 16 errors in a cloud container, none new. Of the browser test, only the Filing copies section was run, at phone size. The full suite was not rerun.
+
+## 2027-01-01: stock and fund sales in a mailed 2025 Form 1040
+
+- **Form 8949 and Schedule D** (`taxora/individual_sales.py`, `capital_gains` entry) print from a list of sales, fund distributions and the loss carried over from 2024. Each sale's box is checked against its dates. Gains count as investment income for the earned income credit, and toward taxable social security.
+- **Checked by hand:** a mix of gains taxed at 0% and 15% (tax 5,135) and a loss limited to 3,000 (tax 4,715). The pages for a gain and for a loss were looked at.
+- **Checks:** the 116 test files that touch this code or the reports gave 1,551 passed, 40 skipped, 10 failed and 17 errors in a cloud container, none new. The full suite was not rerun.
+
+## 2027-01-01: sole proprietors in a mailed 2025 Form 1040
+
+- **One business with a profit** (`taxora/individual_business.py`, `business` entry) prints Schedules C, SE, 1 and 2 and Form 8995. Self-employment tax also feeds the earned income credit, the child credit and taxable social security.
+- **Checked by hand:** a designer with 50,000 of profit, an owner whose wages use up most of the social security wage base, a parent with the earned income credit, and a filer with social security. All printed pages of one return were looked at.
+- **Refused:** a loss, inventory, a home office, depreciation and a second business, among others (KNOWN_ISSUES.md).
+- **Checks:** the 110 test files that touch this code or the reports gave 1,493 passed, 47 skipped, 4 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
+## 2027-01-01: direct deposit on a mailed 2025 Form 1040
+
+- **Lines 35b to 35d** print from a `direct_deposit` entry. The routing number's length, first digits and check digit are checked, and the approval covers the bank details. The printed lines were looked at.
+
+## 2027-01-01: earned income credit in a mailed 2025 Form 1040
+
+- **Earned income credit** (`taxora/individual_eic.py`, `earned_income_credit` entry in `docs/FILING_COPIES.md`): line 27a is figured with the existing step tests and EIC Table, and Schedule EIC prints up to three children. The claim answer must match the result, so a credit that is due can't be missed and one that isn't can't be claimed.
+- **Checked by hand:** a parent with one child (4,060), a couple with two (5,140) and a worker without children (312). The printed Schedule EIC and Form 1040 page 2 were looked at.
+- **Cents taken as dollars:** after the AMT fix below, 539 calculation test files were run with a probe for whole numbers reaching the dollar parser. Every one found was an amount entered in whole dollars. Paths those tests don't reach were not checked.
+- **Checks:** the 89 test files that touch this code or the reports gave 1,175 passed, 32 skipped, 4 failed and 16 errors in a cloud container, none new. The full suite was not rerun.
+
+## 2027-01-01: itemized deductions in a mailed 2025 Form 1040, and a 2025 AMT fix
+
+- **Fix, wrong since before v1.0.13:** `form1040_from_data` passed Schedule A line 7 to the 2025 Form 6251 in cents instead of dollars. With 14,000 of state taxes it added back 1,400,000. The 2024 and 2026 paths were right. A test that failed first now covers it.
+- **Fix:** the deduction for seniors is added back on Form 6251 line 1a. Filing copies left it out, and the engine took a missing amount as zero; it now asks for it.
+- **Schedule A** prints in the Form 1040 copy to mail (`itemized` entry, `docs/FILING_COPIES.md`). A joint sample with 37,750 of deductions matches the hand figures, and the printed Schedule A and Form 1040 page 2 were looked at.
+- **Checks:** the 192 test files that touch this code or the reports gave 2,309 passed, 44 skipped, 64 failed and 15 errors in a cloud container. Every failure and error is on the starting commit too (missing PDFs, Tk, PyMuPDF). The full suite was not rerun.
+
+## 2027-01-01: Form 1040 copy to mail with Schedule B, dependents and head of household
+
+- **Form 1040 filing copies** (`taxora/individual_filing.py`, new `taxora/individual_schedules.py`) print Schedule B from a list of payers, and the dependents rows with Schedule 8812: child tax credit, credit for other dependents and the refundable credit. Head of household is accepted for an unmarried filer with a listed qualifying child at home.
+- **Checked by hand:** tax, credits and refunds of six synthetic returns match figures worked out in the tests. The printed pages were looked at.
+- **Filers 65 or over or blind:** the larger standard deduction, the line 12d boxes and Schedule 1-A Part V (the deduction for seniors) are figured and printed.
+- **Retirement income:** IRA and pension amounts and the taxable part of social security (Publication 915, Worksheet 1) fill lines 4a to 6b. Low income is accepted only when the earned income credit is impossible.
+- **Approvals given before** to simple returns stay valid. The digest also covers the new schedules.
+- **Still refused:** see the Form 1040 entry in KNOWN_ISSUES.md. Form 8867 must be prepared by hand by a paid preparer.
+- **Checks:** the 288 test files that touch this code or the generated reports gave 3,438 passed, 75 skipped, 27 failed and 18 errors in a cloud container. Every failure and error is on the starting commit too (missing PDFs, Tk, PyMuPDF). The full suite was not rerun. After retirement income was added, the 80 files that touch it gave 1,038 passed, 4 failed and 15 errors, again none new.
+
+## 2027-01-01: supporting forms in a mailed 2025 Form 1065, Schedule D for Form 1120
+
+- **Form 1065 copy to mail** now carries Forms 4562, 4797, 8825 and Schedule D, filled from the entries (`taxora/business_attachments.py`). Property sold is a new `form_4797` list; its totals tie to page 1 line 6 and Schedule K line 10. The approval digest covers the attached pages.
+- **Form 1120** prints Schedule D, with the Form 4797 gain on line 11, and can be mailed with it.
+- **Form 8949** prints for Forms 1065, 1120 and 1120-S from a list of sales (`taxora/business_8949.py`). Each sale's box is checked against its dates, and the totals go to, or must equal, the Schedule D lines. A Form 8949 code without an adjustment now prints; it was left blank before.
+- **Fixes:** Form 4562 line 22 on a Form 1120-S wrongly included section 179 (i4562, line 22). A Form 1065 with amortization could be approved for mailing without its Form 4562 Part VI; the form is now included.
+- **Still refused:** see the Form 1065 entry in KNOWN_ISSUES.md.
+- **Checks:** the 389 test files that touch these forms gave 4,243 passed, 65 skipped, 62 failed and 17 errors in a cloud container. The failures and errors are the same ones the starting commit has there (missing PDFs, Tk, PyMuPDF). The full suite was not rerun. Filled Schedules D and Forms 4562, 4797 and 8949 were rendered and looked at. Nothing is e-filed or reviewed by a tax professional.
+
+## 2027-01-01: 2025 Form 1120-S copy to mail
+
+- **Form 1120-S has a filing copy** for simple returns (`taxora/form1120s_filing.py`, a new print-only `filing` part). Page 1 now prints lines 1a, 1b, 24a-24d, 28a, 28b and item G. Each Schedule K-1 has both addresses, the service center, items F2 and F3, a Final K-1 mark for a shareholder who left, and box 17 code V.
+- **Statements:** each shareholder gets a Section 199A page (QBI and W-2 wages per share per day, UBIA by shares held on the last day, 26 CFR 1.199A-2) and the Schedule K-3 notice. Schedules L, M-1 and M-2 detail prints too.
+- **Attached forms** (`taxora/business_attachments.py`): equipment entered on a 1120 or 1120-S return fills Forms 4562 and 4797, including section 179 and a statement for more than two items. A 1120-S also prints Form 8825 (up to eight rentals, counted in total receipts) and Schedule D for direct sales, each tied to its Schedule K line. Form 1065 drafts print Form 8825. The pages were rendered and looked at.
+- **Fix:** Form 1120-S page 1 lines 4 and 14 printed blank when they were figured from Form 4797 or 4562.
+- **It refuses** anything that needs a form the set doesn't hold, and names the line. `docs/FILING_COPIES.md` has the entries and limits; `examples/1120s-filing-2025-synthetic.json` is a sample.
+- **Checks:** the 379 test files that touch these forms or the generated reports gave 4,091 passed, 63 skipped, 62 failed and 17 errors in a cloud container. Every failure and error is on the starting commit too (missing PDFs, Tk, PyMuPDF). The full suite was not rerun for this change.
+- **Limits:** when box 17 code AC is required stays UNVERIFIED, so the preparer must answer it (KNOWN_ISSUES.md). No tax professional has reviewed the printout. Nothing is e-filed.
+
+## 2027-01-01: saved 2026 entries, 2026 names screen, Aera contra balances
+
+- **2026 entries are saved in the client file** as its own 2026 draft (`Workspace.entries_2026`, `save_entries_2026`), so the 2025 return and its revisions don't change. The web app keeps typed values while you move between screens, and has a Save entries button. The desktop workspace has a "2026 entry" button; its window saves on Ctrl+S, on changing screens and on closing, and refuses to save into a different client.
+- **Names, address and up to four dependents** have their own 2026 screen and print at the top of the Form 1040 set. A spouse on a single, head of household or surviving spouse return is refused.
+- **2026 Form 1065 and 1120-S screens** (`taxora/business_screens_2026.py`): details and Schedule B, Schedule K, Schedule L, Schedules M-1 and M-2, statements, and up to six owners for each form. Once they are saved, the page 1 screen prints the whole tied set. Unanswered questions are listed as open. Typing the two example returns into the screens gives the same results as their files.
+- **The web app lists** what a printed 2026 set leaves out and what is still open.
+- **Fix:** a 2026 Form 1120-S Schedule K line 9 (section 1231) loss was refused as negative; it is accepted now.
+- **Aera import:** accumulated depreciation, an overdraft or a deficit no longer stops the mapping. Non-tax accounts keep their sign and get an `OPPOSITE_SIDE_BALANCE` diagnostic; accounts that reach a tax line still refuse a flipped balance.
+- **Checks:** full suite in a cloud container: 8,621 passed, 217 skipped, 111 failed, 25 errors; the failures and errors are the same ones the starting commit has there (missing PDFs, Tk, PyMuPDF). The web flow (type, save, print, reload, resume) ran in Chromium for Form 1040 at phone width and, without the reload, for Form 1065 at desktop width; the printed pages were looked at.
+- **Limits:** dependent rows 5 to 7 (lived with you, student, credits) stay blank for the preparer. A 2026 Form 1065 or 1120-S with more than six owners still needs an input file. The Tk window ran only against stand-in widgets. A version 2 development file can't hold 2026 entries beside its 2025 return.
+
+## 2026-12-31 to 2027-01-01: 2026 return sets, item splits and newly final 2026 sources
+
+- **2026 Forms 1065 and 1120-S** print as whole review sets (pages, schedules, K-1s) that refuse when totals don't tie (`taxora/business_return_2026.py`).
+- **2026 Form 1040 set** now carries the supporting schedules and forms in attachment order, an index, the forms left out with reasons, and the blanks still open (`taxora/individual_attachments_2026.py`).
+- **Federal, state or local per item:** each 2025 income, deduction, credit, withholding or adjustment can be federal only, state or local only, or both, split by dollars, percent or days (`taxora/item_allocation.py`, one grid in both apps). A state amount typed by the preparer is no longer overwritten by the grids.
+- **Newly final on irs.gov:** Form 8995 and the 2026 instructions for Forms 6251, 8889, 3800, 8993 and Schedule 8812. They were read as stored copies. This container's network refuses irs.gov, so none is downloaded or hash-pinned.
+- **Form 8889 for 2026** takes part-year, mixed and age 55 coverage and the spouses' split, with its own entry screen and check boxes. **Form 6251 line 4** adds the married-filing-separately amount above $640,200.
+- **2025 and 2024 fix:** Form 8889 line 1 now says family whenever December 1 was family coverage, even if self-only coverage lasted longer.
+- **Form 8995 for 2026:** its lines print on a worksheet page, because the official form isn't on hand.
+- **Inventory:** `scripts/coverage_inventory.py` writes `docs/COVERAGE_INVENTORY.md` and its table; `docs/source_search_2026.csv` records the searches for 22 missing files.
+- **Checks:** full suite in a cloud container: 8,592 passed, 216 skipped, 112 failed, 25 errors. The starting commit gives 8,509 passed with the same failures and errors except one, a generated report that has since been refreshed and passes. The shared failures come from PDFs, Tk and PyMuPDF that the container lacks. Filled pages of the new 2026 sets were rendered and looked at. The items grid and the HSA screen were run in the web app in Chromium.
+- **Limits:** the Tk windows were not opened (no display toolkit here). No return is filing-ready.
+
 ## 2027-01-01 releases 1.0.14 to 1.0.18
 - 1040 filing copies: dependents, child tax credit, earned income credit, itemized deductions, stock sales, one profitable business, educator and student loan adjustments; 1120-S filing copy. Fixed a wrong alternative minimum tax on itemized 2025 returns.
 - 1.0.18: tax year 2026 Form 1040 filing copies (`taxora/individual_2026.py`). Full suite 9,098 passed, 46 skipped; release check and browser test (14 checks) passed; fuzzed without crashes.

@@ -52,7 +52,9 @@ from . import form1065_schedule_d as schedule_d_module
 from .form1065_schedule_b1 import schedule_b1 as build_schedule_b1
 from .form1065_schedule_b2 import schedule_b2 as build_schedule_b2
 from . import form1065_other_deductions
+from . import business_8949
 from . import corporate_4562
+from . import corporate_4797
 from . import form4562_amortization
 from .form4797 import form4797
 from . import partnership_self_employment
@@ -64,7 +66,7 @@ OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachm
             "schedule_b1", "schedule_b2", "other_deductions", "depreciation", "capital_gain_detail",
             "investment_income", "amt_depreciation", "self_employment_worksheet", "preparer",
             "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2",
-            "form4562_amortization", "header_print"}
+            "form4562_amortization", "header_print", "form_4797", "form_8949"}
 GAIN_DETAIL = ("9b", "9c")
 INVESTMENT = {"20A": "20a", "20B": "20b"}
 # Schedule K lines whose amounts are portfolio income that line 20a investment income reports.
@@ -278,6 +280,34 @@ def _reviewed(q, key, module):
     return module.calculate(given["workpaper"], given["digest"])
 
 
+def _page1_with_sales(q):
+    """Page 1 inputs with the Form 4797 totals figured from the property list in form_4797."""
+    page = dict(_need(q, "page1", dict))
+    if page.get("form4797_inputs") is not None:
+        raise guided("Form 1065", "6",
+            "form_4797 already gives the Form 4797 amounts; don't enter form4797_inputs too.",
+            "Remove form4797_inputs from page1, or remove form_4797.")
+    sales = corporate_4797.compute(q["form_4797"], pass_through=True)
+    # Only lines 7 and 17 carry on: line 5 and line 10 are the signed ways in to each.
+    page["form4797_inputs"] = {"part1": [], "line5": f"{sales.line7:.2f}", "line10": f"{sales.ordinary:.2f}"}
+    return page
+
+
+def _tie_form_8949(rows, schedule_d):
+    """The listed sales must add up to every Form 8949 line of Schedule D."""
+    if schedule_d is None:
+        raise guided("Form 8949", "line 2",
+            "form_8949 needs the schedule_d entry its totals go to.",
+            "Add schedule_d with the Form 8949 box totals, or remove form_8949.")
+    listed = business_8949.totals(rows)
+    for line in ("1b", "2", "3", "8b", "9", "10"):
+        for column, amount in schedule_d["lines"][line].items():
+            if money(amount) != listed.get(line, {}).get(column, ZERO):
+                raise guided("Form 8949", "line 2",
+                    f"The Form 8949 sales do not add up to Schedule D line {line} column ({column}).",
+                    "Correct the sales in form_8949 or the box totals in schedule_d.")
+
+
 def _attachments(q, sched_b):
     """Optional Form 8825, Schedule D (Form 1065) and Schedules B-1 and B-2; the package ties them."""
     out = {}
@@ -285,6 +315,8 @@ def _attachments(q, sched_b):
         out["form8825"] = _reviewed(q, "form8825", form8825_module)
     if "schedule_d" in q:
         out["schedule_d"] = _reviewed(q, "schedule_d", schedule_d_module)
+    if "form_8949" in q:
+        _tie_form_8949(q["form_8949"], out.get("schedule_d"))
     if "schedule_b1" in q:
         given = q["schedule_b1"]
         if type(given) is not dict or set(given) != {"entities", "individuals_or_estates"}:
@@ -706,13 +738,13 @@ def build(q, *, tax_year=2025):
     if tax_year == 2024:
         blocked = sorted(set(q) & {"k2k3_exception", "k2", "self_employment_worksheet",
                                    "form8825", "schedule_d", "depreciation", "form4562_amortization",
-                                   "header_print"})
+                                   "header_print", "form_4797", "form_8949"})
         if blocked:
             raise guided("Form 1065", "tax year",
                 "Tax year 2024 does not support these 2025-pinned inputs: " + ", ".join(blocked)
                 + ". Leave them out of a 2024 return.",
                 f"Remove {', '.join(blocked)} from the 2024 return input.")
-    page1_inputs = _need(q, "page1", dict)
+    page1_inputs = _page1_with_sales(q) if "form_4797" in q else _need(q, "page1", dict)
     extras = None
     support_q = q
     if "form4562_amortization" in q:
@@ -1016,6 +1048,7 @@ def build(q, *, tax_year=2025):
                       "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1,
                       "schedule_m2": sched_m2, "k1s": k1s, "k1_parts": parts,
                       "k2_k3": k2k3_parts,
+                      "form8825": attachments.get("form8825"), "schedule_d": attachments.get("schedule_d"),
                       "line21_statement": page1_support.get("line21_statement"), "preparer": prep, "whole_dollars": whole, "amt_other_type": amt_type,
                       "qbi_statements": None if qbi is None else {
                           pid: qbi_statement.render_text(qbi, pid) for pid in sorted(partners)}},

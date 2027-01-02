@@ -1,9 +1,7 @@
 # What is left to do
 
-2027-01-02: release 1.0.22. The list of items waiting on the owner is at the top of `KNOWN_ISSUES.md`.
-
-Updated 2026-12-30. Listed in the owner's priority order.
-Latest release: **v1.0.13** (main, 2026-12-30; tagged release `v1.0.13` with Windows exe, web zip, debug-signed web-wrapper APK and GitHub Pages https://coolchan03.github.io/Taxora/). Native Android debug prerelease `android-debug-v1.0.13` is separate. Owner signing secrets are still absent, so the web-wrapper APK cannot update an owner-signed install in place.
+Updated 2027-01-01. Listed in the owner's priority order. The ordered queue is in `docs/BASELINE_2027-01-01.md` and every form is in `docs/COVERAGE_INVENTORY.md`.
+Latest release: **v1.0.14** (2026-12-30, from pull request 26, which is not merged). The release on `main` is **v1.0.13** (2026-12-30; tagged release `v1.0.13` with Windows exe, web zip, debug-signed web-wrapper APK and GitHub Pages https://coolchan03.github.io/Taxora/). Native Android debug prerelease `android-debug-v1.0.13` is separate. Owner signing secrets are still absent, so the web-wrapper APK cannot update an owner-signed install in place.
 
 ## Handoff (2027-01-02, after release 1.0.22)
 
@@ -14,7 +12,7 @@ debug-signed APK.
 Next, in order:
 1. Re-check irs.gov for the 2026 instructions (i1040gi, i1065, i1120s, i8863), Schedule A and Schedule 3-A. On
    2027-01-02 they were not posted. If they are, they come first.
-2. Form 1040: more than four dependents, then business losses, then the other gaps listed in KNOWN_ISSUES.md.
+2. Form 1040: (more than four dependents and business losses are done) the other gaps listed in KNOWN_ISSUES.md.
 3. Names, EIN and address boxes on state business returns (taxora/print_states.py).
 
 How to check before a release: the full pytest suite under xvfb (`-n 4`), `python scripts/release_check.py`,
@@ -98,6 +96,7 @@ No state return is filing-ready and no state rules have had a human second revie
 
 ## 4. Federal 2026
 
+- Updated 2027-01-01 (`YEAR_2026_STATUS.md` Batch 9): Forms 1065 and 1120-S print as whole review sets, the Form 1040 set carries its supporting forms, and Form 8889 and Form 6251 use their final instructions. This replaces the lines below where they differ.
 - Updated 2026-12-29 (`YEAR_2026_STATUS.md` Batch 8, `docs/plans/FEDERAL_2026.md`): 2026 calculator results now flow into
   `form1040_from_data(tax_year=2026)` through `taxora/calculator_flow_2026.py` (Schedule 1/2/3 and the 2026 capital path;
   Forms 3468/3800/8962 are PROVISIONAL 2026 paths, Form 8993 2026 refuses for the changed face). Forms 1065/1120-S now

@@ -386,7 +386,27 @@
   "p1:25": "topmostSubform[0].Page1[0].f1_47[0]",
   "p1:26a": "topmostSubform[0].Page1[0].f1_48[0]",
   "p1:26b": "topmostSubform[0].Page1[0].f1_49[0]",
-  "p1:20": "topmostSubform[0].Page1[0].f1_36[0]"
+  "p1:20": "topmostSubform[0].Page1[0].f1_36[0]",
+  "p1:w_name": "topmostSubform[0].Page1[0].NameAddress[0].f1_4[0]",
+  "p1:w_street": "topmostSubform[0].Page1[0].NameAddress[0].f1_5[0]",
+  "p1:w_suite": "topmostSubform[0].Page1[0].NameAddress[0].f1_6[0]",
+  "p1:w_city": "topmostSubform[0].Page1[0].NameAddress[0].f1_7[0]",
+  "p1:w_state": "topmostSubform[0].Page1[0].NameAddress[0].f1_8[0]",
+  "p1:w_country": "topmostSubform[0].Page1[0].NameAddress[0].f1_9[0]",
+  "p1:w_zip": "topmostSubform[0].Page1[0].NameAddress[0].f1_10[0]",
+  "p1:w_ein": "topmostSubform[0].Page1[0].f1_11[0]",
+  "p1:w_formed": "topmostSubform[0].Page1[0].f1_12[0]",
+  "p1:B": "topmostSubform[0].Page1[0].f1_13[0]",
+  "p1:C": "topmostSubform[0].Page1[0].f1_14[0]",
+  "p1:D": "topmostSubform[0].Page1[0].f1_15[0]",
+  "p1:E": "topmostSubform[0].Page1[0].f1_16[0]",
+  "p1:cb_condominium": "topmostSubform[0].Page1[0].c1_5[0]",
+  "p1:cb_residential": "topmostSubform[0].Page1[0].c1_5[1]",
+  "p1:cb_timeshare": "topmostSubform[0].Page1[0].c1_5[2]",
+  "p1:26c": "topmostSubform[0].Page1[0].f1_50[0]",
+  "p1:26e": "topmostSubform[0].Page1[0].f1_51[0]",
+  "p1:cb_checking": "topmostSubform[0].Page1[0].c1_11[0]",
+  "p1:cb_savings": "topmostSubform[0].Page1[0].c1_11[1]"
  },
  "refused": [],
  "review": {
@@ -394,6 +414,6 @@
   "pages": [
    1
   ],
-  "method": "page 1 money boxes filled with their line keys, rendered and looked at (2026-12-22)"
+  "method": "page 1 money boxes filled with their line keys, rendered and looked at (2026-12-22); the name, address, type, items B to E and lines 26c to 26e boxes added and looked at the same way (2027-01-02)"
  }
 }

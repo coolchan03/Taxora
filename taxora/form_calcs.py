@@ -462,7 +462,7 @@ CALCS = {
                  page=None, scope="Figures Part II. Schedules A to C are not listed item by item."),
     "706qdt": Calc(("1", "2", "4", "6", "7", "10", "11", "13"), _form706qdt,
                    scope="Figures Part III. Lines 10 and 11 are your attached recomputations."),
-    "4835": Calc(("1", "2b", "3b", "4c", "5b", "5d", "6", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17",
+    "4835": Calc(("1", "2b", "3b", "4a", "4c", "5b", "5d", "6", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17",
                   "18", "19a", "19b", "20", "21", "22a", "22b", "23", "24", "25", "26", "27", "28", "29", "30a", "30b",
                   "30c", "30d", "30e", "30f", "30g"), _form4835,
                  scope="Figures lines 7, 31 and 32. Loss limitations are not applied."),

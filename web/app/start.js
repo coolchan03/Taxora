@@ -7,7 +7,7 @@ import { makePdf } from "./print.js";
 const TYPES = [["1040", "Individual (Form 1040)"], ["1065", "Partnership (Form 1065)"], ["1120", "Corporation (Form 1120)"],
   ["1120-S", "S corporation (Form 1120-S)"]];
 
-addEventListener("beforeunload", (event) => { if (session.unsaved || hasDrafts()) event.preventDefault(); });
+addEventListener("beforeunload", (event) => { if (session.unsaved || session.typedReturn || hasDrafts()) event.preventDefault(); });
 const mayReplace = () => !(session.unsaved || hasDrafts()) || confirm("The open return has changes that are not in a saved file. Discard them?");
 const opened = () => { clearDrafts(); session.unsaved = false; location.hash = "#entry"; };
 const when = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "earlier" : d.toLocaleString(); };

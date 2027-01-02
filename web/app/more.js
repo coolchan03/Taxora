@@ -4,6 +4,8 @@ import { saveFile, printFile } from "./files.js";
 import { sectionForm } from "./sections.js";
 import { setTheme } from "./app.js";
 import { loadForms, pdfResult } from "./print.js";
+import { form1040 } from "./filing1040.js";
+import { flushDrafts, savedNote, typed2026 } from "./entry.js";
 
 const json = (input, name) => {
   if (!input.value.trim()) return {};
@@ -13,32 +15,68 @@ const json = (input, name) => {
 const area = (name, placeholder) => h("textarea", { rows: "8", spellcheck: "false", name, placeholder });
 
 const NAMES = { single: "Single", mfj: "Married filing jointly", mfs: "Married filing separately", hoh: "Head of household",
-  qss: "Qualifying surviving spouse", yes: "Yes", no: "No" };
+  qss: "Qualifying surviving spouse", yes: "Yes", no: "No", taxpayer: "You", spouse: "Spouse", partnership: "Partnership",
+  s_corporation: "S corporation", trust: "Estate or trust", original: "Original shareholder", purchased: "Purchased",
+  inherited: "Inherited", gift: "Gift" };
 
 async function year2026(root) {
   const screens = await rpc("screens_2026_list");
-  const picker = select(screens.map((s) => [s.key, s.title]), "1040", { name: "screen2026" });
+  const picker = h("select", { name: "screen2026" }, [["Form 1065", /^1065/], ["Form 1120-S", /^1120s/], ["Individual and other forms", /^(?!1065|1120s)/]]
+    .map(([label, keys]) => h("optgroup", { label }, screens.filter((s) => keys.test(s.key)).map((s) => h("option", { value: s.key }, s.title)))));
+  picker.value = "1040";
   const body = h("div", null);
+  const client = window.taxora.storage?.ready ? (await rpc("list_clients")).open : null;
+  if (client) window.taxora.inSession = client.session;
   const load = async () => {
     const meta = screens.find((s) => s.key === picker.value);
     const fields = await rpc("screens_2026_fields", { key: meta.key });
+    const given = client ? typed2026.get(meta.key) || await rpc("screens_2026_saved", { key: meta.key }) : {};
+    if (meta !== screens.find((s) => s.key === picker.value)) return;   // another screen was chosen while this one loaded
     const inputs = {};
     const grid = h("div", { class: "grid" }, fields.map((f) => {
-      const input = f.kind === "choice" ? select(["", ...f.choices].map((c) => [c, NAMES[c] || c])) : h("input", { autocomplete: "off" });
+      const input = f.kind === "choice" ? select(["", ...f.choices.filter(Boolean)].map((c) => [c, NAMES[c] || c])) : h("input", { autocomplete: "off" });
       input.name = f.name;
+      input.value = given[f.name.split(":").pop()] || given[f.name] || "";
       inputs[f.name] = input;
       return field(f.label, input);
     }));
     const values = () => Object.fromEntries(Object.entries(inputs).map(([k, v]) => [k, v.value]));
     const out = h("div", { "aria-live": "polite", id: "out2026" });
+    const state = h("p", { class: "note", id: "state2026", role: "status" });
+    const show = (text) => { if (state.textContent !== text) state.textContent = text; };
+    const keep = async () => {
+      if (!client) return;
+      const now = typed2026.get(meta.key);
+      if (!now) return;
+      await rpc("screens_2026_save", { key: meta.key, values: now });
+      if (typed2026.get(meta.key) !== now) return;   // typed again while saving
+      typed2026.delete(meta.key);
+      show(`Saved for 2026. ${savedNote()}`);
+    };
+    if (client) {
+      show(typed2026.has(meta.key) ? "Changes on this screen are not saved yet."
+        : Object.keys(given).length ? "Showing the saved 2026 entries." : "No 2026 entries are saved on this screen.");
+      grid.addEventListener("input", () => { typed2026.set(meta.key, values()); show("Changes on this screen are not saved yet."); });
+    }
+    const save = client ? action(h("button", { type: "button", id: "save2026" }, "Save entries"), out, async () => {
+      await keep();
+      show(`Saved for 2026. ${savedNote()}`);
+      return null;
+    }) : null;
     const run = action(h("button", { type: "button", class: "primary", id: "run2026" }, "Calculate"), out,
       async () => h("pre", { tabindex: "0" }, (await rpc("screens_2026_run", { key: meta.key, values: values() })).text));
     const print = meta.printable ? action(h("button", { type: "button", id: "pdf2026" }, "Make review PDF"), out, async () => {
       await loadForms("2026", Object.values(window.taxora.build.forms["2026"] || {}));
+      if (client) {   // the printed header comes from the saved names screen
+        await flushDrafts();
+        if (!typed2026.has(meta.key)) show(`Saved for 2026. ${savedNote()}`);
+      }
       const made = await rpc("screens_2026_pdf", { key: meta.key, values: values() });
       return pdfResult(made.path, "taxora-2026-review.pdf", made.manifest);
-    }) : h("p", { class: "note" }, "No checked 2026 print map; copy the results onto the official form.");
-    body.replaceChildren(grid, h("div", { class: "actions" }, run, print), out);
+    }) : h("p", { class: "note" }, meta.note
+      || "No checked 2026 print map; copy the results onto the official form.");
+    body.replaceChildren(grid, h("div", { class: "actions" }, run, save, print), client ? state
+      : h("p", { class: "note", id: "state2026" }, "These entries are not kept. ", h("a", { href: window.taxora.home }, "Start or open a return"), " to save them."), out);
   };
   picker.addEventListener("change", load);
   root.append(warning("2026 results are a review copy, not for filing. Several 2026 forms and instructions are not published."),
@@ -140,27 +178,57 @@ function filingBlock(request) {
 }
 
 const RETURNS = [["1040", "Form 1040 (simple)"], ["1065", "Form 1065"], ["1120", "Form 1120 (simple)"], ["1120h", "Form 1120-H"],
+  ["1120s", "Form 1120-S (simple)"],
   ["ms-80-105", "Mississippi 80-105 (simple)"], ["la-it540", "Louisiana IT-540 (simple)"]];
 
 async function filing(root) {
   const form = select(RETURNS, "1040", { name: "filing-form" });
+  const entry = select([["type", "Type a 2025 return"], ["simple", "Type a 2026 return"], ["file", "Use a return file as it is"]], "type", { name: "filing-entry" });
   const file = h("input", { type: "file", accept: "application/json,.json", name: "filing-file" });
   const text = area("filing-json", "");
   const blanks = h("input", { type: "file", accept: "application/pdf", multiple: true, name: "filing-blanks" });
-  file.addEventListener("change", async () => { if (file.files[0]) text.value = await file.files[0].text(); });
+  const loaded = h("div", { "aria-live": "polite", class: "file-out" });
+  const typed = await form1040();
+  const typing = () => form.value === "1040" && entry.value === "type";
+  file.addEventListener("change", async () => {
+    loaded.replaceChildren();
+    if (!file.files[0]) return;
+    const content = await file.files[0].text();
+    try {
+      if (typing()) await typed.load(content);
+      else text.value = content;
+      loaded.replaceChildren(h("p", { role: "status" }, `${file.files[0].name} is loaded.`));
+    } catch (error) {
+      loaded.replaceChildren(refusal(error));
+    }
+  });
   const request = async () => {
-    if (!text.value.trim()) throw new Error("Load or paste the return file first.");
+    const content = typing() ? await typed.text() : text.value;
+    if (!content.trim()) throw new Error("Load or paste the return file first.");
     if (!/^(ms|la)-/.test(form.value)) {
-      const year = /"tax_year"\s*:\s*2026/.test(text.value) ? "2026" : "2025";
+      const year = /"tax_year"\s*:\s*2026/.test(content) ? "2026" : "2025";
       await loadForms(year, Object.values(window.taxora.build.forms[year] || {}));
     }
-    return { form: form.value, text: text.value, blanks: await uploaded(blanks.files) };
+    return { form: form.value, text: content, blanks: await uploaded(blanks.files) };
   };
-  const filler = await entryForm(text, () => { form.value = "1040"; });
-  root.append(h("p", null, "Print a return to mail. Give the return file (JSON), check the draft, then approve it."),
-    h("div", { class: "grid" }, field("Return type", form), field("Load a return file", file),
-      field("Official state PDFs (Mississippi and Louisiana only)", blanks, "Download them from the state's website first.")),
-    filler, field("Return file contents", text), filingBlock(request));
+  const how = field("How to enter it", entry), contents = field("Return file contents", text);
+  const states = field("Official state PDFs", blanks, "Download them from the state's website first.");
+  const simple = await entryForm(text, () => show());
+  const block = h("div", null);
+  const show = () => {
+    how.hidden = form.value !== "1040";
+    typed.node.hidden = !typing();
+    contents.hidden = typing();
+    simple.hidden = form.value !== "1040" || entry.value !== "simple";
+    states.hidden = !/^(ms|la)-/.test(form.value);
+    block.replaceChildren(filingBlock(request));   // a draft belongs to the return it was made from
+  };
+  form.addEventListener("change", show);
+  entry.addEventListener("change", show);
+  show();
+  root.append(h("p", null, "Print a return to mail. Enter the return, check the draft, then approve it."),
+    h("div", { class: "grid" }, field("Return type", form), how, field("Load a return file", file), states), loaded,
+    typed.node, simple, contents, block);
 }
 
 // A simple Form 1040 typed on screen; it writes the same return file a person could load.
@@ -176,6 +244,7 @@ async function entryForm(target, chose) {
     const input = Array.isArray(kind) ? select(["", ...kind].map((c) => [c, NAMES[c] || c]))
       : h("input", { autocomplete: "off" });
     input.name = name;
+    if (name === "tax_year") input.value = "2026";
     inputs[name] = () => input.value;
     return field(label, input);
   };
@@ -186,7 +255,7 @@ async function entryForm(target, chose) {
     chose();
     return h("p", null, "Added below. Make the draft to check it.");
   });
-  return h("details", { id: "entry-1040" }, h("summary", null, "Fill in a Form 1040 here"),
+  return h("details", { id: "entry-1040", open: true }, h("summary", null, "Fill in a simple 2026 Form 1040"),
     sections.map(([title, fields], i) => h("details", { open: i < 3 }, h("summary", null, title),
       h("div", { class: "grid" }, fields.map(control)))),
     h("div", { class: "actions" }, use), out);

@@ -23,24 +23,24 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names a form only | 0 | 0 | 0 |
 | - names no location | 0 | 0 | 0 |
 | - message not readable (dynamic) | 0 | 0 | 0 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 8,929 | 9,150 | +221 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 8,929 | 9,202 | +273 |
 | Other custom `*Error` classes | 0 | 0 | 0 |
 | Plain messages with a fix hint | 0 | 0 | 0 |
-| All refusal sites | 8,929 | 9,150 | +221 |
+| All refusal sites | 8,929 | 9,202 | +273 |
 
-Modules scanned: **834**. Modules with at least one refusal: **768**. Modules with plain refusals and no structured diagnostic yet: **0**. Modules that import `diagnostics`: **661**.
+Modules scanned: **884**. Modules with at least one refusal: **772**. Modules with plain refusals and no structured diagnostic yet: **0**. Modules that import `diagnostics`: **672**.
 
 ## Top modules by refusal sites (top 40)
 
 | Module | Total | Structured | Form + line | Form only | No location | Dynamic | Custom `*Error` | Fix hint |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | `fixed_asset_ledger.py` | 116 | 116 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `business_2026_pages.py` | 110 | 110 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `business_2026_pages.py` | 100 | 100 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `partnership_workpapers.py` | 97 | 97 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `hoa_passive_8810.py` | 88 | 88 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form4136.py` | 87 | 87 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `niche_calcs_intl.py` | 76 | 76 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `form1065_return.py` | 70 | 70 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `form1065_return.py` | 73 | 73 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_nm_fiduciary.py` | 64 | 64 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `data_import.py` | 63 | 63 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `k2k3_remaining.py` | 63 | 63 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -54,12 +54,12 @@ Modules scanned: **834**. Modules with at least one refusal: **768**. Modules wi
 | `form1120_chain.py` | 50 | 50 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_ms.py` | 50 | 50 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1041_return.py` | 48 | 48 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `form1120s_return.py` | 48 | 48 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `niche_calcs_exempt.py` | 47 | 47 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `support_calcs.py` | 47 | 47 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `workspace.py` | 47 | 47 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `niche_calcs_corp.py` | 46 | 46 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `hoa_pdf.py` | 45 | 45 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `form1120s_return.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form3800_part3_carryforward.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_pa_schedules.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_pdf.py` | 43 | 43 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -68,7 +68,7 @@ Modules scanned: **834**. Modules with at least one refusal: **768**. Modules wi
 | `prior_year_rollover.py` | 38 | 38 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_chain.py` | 36 | 36 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_pa_phila_business.py` | 36 | 36 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `form4562_listed_property.py` | 34 | 34 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `form4562_listed_property.py` | 35 | 35 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `xfa_fill.py` | 34 | 34 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_ga_form500.py` | 33 | 33 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_schedules.py` | 32 | 32 | 0 | 0 | 0 | 0 | 0 | 0 |

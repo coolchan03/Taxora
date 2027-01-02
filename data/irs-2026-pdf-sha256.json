@@ -1,6 +1,6 @@
 {
   "archive": "federal/irs/2026",
-  "note": "SHA-256 hashes computed from official IRS PDFs downloaded on 2026-12-23. Candidate list derived from data/irs-2025-pdf-sha256.json plus extra 2026 sources; only PDFs whose printed revision year is 2026 are pinned. Older revisions and failed downloads are listed separately and not pinned.",
+  "note": "SHA-256 hashes computed from official IRS PDFs downloaded on 2026-12-23. Candidate list derived from data/irs-2025-pdf-sha256.json plus extra 2026 sources; only PDFs whose printed revision year is 2026 are pinned. Older revisions and failed downloads are listed separately and not pinned. current_revisions holds forms the IRS doesn't revise each year, each with the evidence that it is still the current one.",
   "source_list": "data/irs-2025-pdf-sha256.json",
   "files": [
     {
@@ -2189,15 +2189,6 @@
       "reason": "not a 2026 revision"
     },
     {
-      "file": "f7203--2026.pdf",
-      "url": "https://www.irs.gov/pub/irs-pdf/f7203.pdf",
-      "status": 200,
-      "sha256": "e138560a8c5d591f1619544cbf189658e6d4540e13e9b3726b6fcd653cb2ad1d",
-      "bytes": 125393,
-      "revision_year": null,
-      "reason": "not a 2026 revision"
-    },
-    {
       "file": "f8908--2026.pdf",
       "url": "https://www.irs.gov/pub/irs-pdf/f8908.pdf",
       "status": 200,
@@ -2583,6 +2574,16 @@
       "bytes": 2345848,
       "revision_year": null,
       "reason": "not a 2026 revision"
+    }
+  ],
+  "current_revisions": [
+    {
+      "file": "f7203--2026.pdf",
+      "bytes": 125393,
+      "sha256": "e138560a8c5d591f1619544cbf189658e6d4540e13e9b3726b6fcd653cb2ad1d",
+      "url": "https://www.irs.gov/pub/irs-pdf/f7203.pdf",
+      "revision_year": 2022,
+      "evidence": "Rev. December 2022. Downloaded from irs.gov/pub/irs-pdf on 2026-12-23. irs.gov/forms-pubs/about-form-7203 gives it as the current revision (stored copy of 2026-12-31), and the file there still printed December 2022 (stored copy of 2027-01-02). The only draft posted is the one for that revision."
     }
   ]
 }

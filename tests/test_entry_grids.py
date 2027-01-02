@@ -221,7 +221,7 @@ class Items(Case):
         for key, grid in eg.GRIDS.items():
             money = next((c.id for c in grid.columns if getattr(c, "kind", "") == "money" and not c.signed), None)
             start = time.time()
-            self.ws.set_grid(key, [{money: "10"} if money else {"first": "A"}] * 500)
+            self.ws.set_grid(key, [{money: "10"} if money else {"amount": "10"} if key == "items" else {"first": "A"}] * 500)
             self.assertLess(time.time() - start, 6, key)
             self.ws.set_grid(key, [])
 

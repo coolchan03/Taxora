@@ -81,6 +81,10 @@ class Form8889Tests(unittest.TestCase):
         excepted = form8889(months=SELF12, line14a="2000", line15="1500", excepted_distributions="500")
         self.assertEqual((excepted["lines"]["17a"], excepted["lines"]["17b"]), (True, "0.00"))
 
+    def test_december_family_coverage_checks_the_family_box(self):
+        self.assertEqual(form8889(months=["self"] * 7 + ["family"] * 5)["lines"]["1"], "family")
+        self.assertEqual(form8889(months=["self"] * 7 + ["family"] * 4 + ["none"])["lines"]["1"], "self")
+
     def test_dependent_gets_no_deduction(self):
         self.assertEqual(form8889(months=SELF12, line2="1000", dependent=True)["lines"]["13"], "0.00")
 
@@ -125,15 +129,40 @@ class Form8889_2026Tests(unittest.TestCase):
     def test_dependent_gets_no_deduction(self):
         self.assertEqual(form8889_2026(months=SELF12, line2="1000", dependent=True)["lines"]["13"], "0.00")
 
+    def test_part_year_uses_the_line3_chart(self):
+        # Not eligible in December: 4 x 4,400 / 12 = 1,466.67.
+        r = form8889_2026(months=["self"] * 4 + ["none"] * 8, line2="4400")
+        self.assertEqual((r["lines"]["3"], r["lines"]["13"], r["line3_rule"]), ("1466.67", "1466.67", "5 (chart)"))
+
+    def test_last_month_rule_and_changed_coverage(self):
+        r = form8889_2026(months=["none"] * 6 + ["family"] * 6)
+        self.assertEqual((r["lines"]["1"], r["lines"]["3"]), ("family", "8750.00"))
+        # Family for 8 months, then self-only: (8 x 8,750 + 4 x 4,400) / 12 = 7,300, more than 4,400.
+        r = form8889_2026(months=["family"] * 8 + ["self"] * 4)
+        self.assertEqual(r["lines"]["3"], "7300.00")
+
+    def test_age_55_amounts(self):
+        self.assertEqual(form8889_2026(months=SELF12, age_55_or_older=True)["lines"]["3"], "5400.00")
+        self.assertEqual(form8889_2026(months=FAM12, age_55_or_older=True)["lines"]["3"], "9750.00")
+        r = form8889_2026(months=FAM12, age_55_or_older=True, married=True)
+        self.assertEqual((r["lines"]["3"], r["lines"]["7"], r["lines"]["8"]), ("8750.00", "1000.00", "9750.00"))
+        r = form8889_2026(months=["family"] * 9 + ["medicare"] * 3, age_55_or_older=True, married=True)
+        self.assertEqual((r["lines"]["3"], r["lines"]["7"]), ("6562.50", "750.00"))
+
+    def test_spouses_split_the_family_limit(self):
+        r = form8889_2026(months=FAM12, married=True, spouse_separate_hsa_family=True)
+        self.assertEqual(r["lines"]["6"], "4375.00")
+        r = form8889_2026(months=FAM12, married=True, spouse_separate_hsa_family=True, line6_share="8000")
+        self.assertEqual(r["lines"]["6"], "8000.00")
+
+    def test_says_the_instructions_are_read_but_not_pinned(self):
+        self.assertIn("not hash-pinned", form8889_2026(months=SELF12)["source_note"])
+
     def test_refusals_fail_closed(self):
         with self.assertRaises(WorkpaperError):
-            form8889_2026(months=["self"] * 6 + ["family"] * 6)        # mixed: chart needs instructions
+            form8889_2026(months=["self"] * 6 + ["family"] * 6, married=True, age_55_or_older=True)
         with self.assertRaises(WorkpaperError):
-            form8889_2026(months=["self"] * 4 + ["none"] * 8)          # partial year
-        with self.assertRaises(WorkpaperError):
-            form8889_2026(months=SELF12, age_55_or_older=True)         # catch-up not pinned
-        with self.assertRaises(WorkpaperError):
-            form8889_2026(months=FAM12, married=True, spouse_separate_hsa_family=True)
+            form8889_2026(months=["family"] * 6 + ["none"] * 6, married=True, spouse_separate_hsa_family=True)
         with self.assertRaises(WorkpaperError):
             form8889_2026(months=SELF12, line14a="100", line14b="200")
         with self.assertRaises(WorkpaperError):

@@ -10,7 +10,7 @@ from decimal import Decimal
 
 import pytest
 
-from taxora import individual_filing as f
+from taxora import individual_simple as f
 from taxora.diagnostics import DiagnosticError
 from test_individual_filing import TEMPLATES, approve, joint, needs_templates, pages, single
 

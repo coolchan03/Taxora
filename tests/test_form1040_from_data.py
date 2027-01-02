@@ -289,5 +289,28 @@ class CapitalLeavesAndScheduleA(unittest.TestCase):
             form1040_from_data(**dict(base, schedule_a=self._schedule_a(b), capital={"form8824": [ex], "schedule_d": {}}))
 
 
+def test_2025_state_taxes_are_added_back_for_the_alternative_minimum_tax_in_dollars():
+    """150,000 of wages, 37,750 itemized with 14,000 of state taxes: 126,250 on line 4 and no AMT."""
+    out = form1040_from_data(filing_status="mfj", itemized=True, schedule_a_line7="14000.00",
+                             lines=dict(ZERO, **{"1z": "150000", "12e": "37750", "25d": "15000"}))
+    assert out["trace"]["form6251"]["line4"] == "126250.00"
+    assert out["trace"]["form6251"]["line11"] == "0.00"
+
+
+def test_2025_schedule_1a_total_needs_the_senior_part_stated():
+    """The senior deduction is added back for the AMT, so leaving it out must not count as zero."""
+    lines = dict(ZERO, **{"1z": "100000", "12e": "31500", "13b": "12000", "25d": "10000"})
+    given = dict(filing_status="mfj", itemized=False, lines=lines)
+    try:
+        form1040_from_data(**given)
+    except ValueError as exc:
+        assert "schedule1a_line37" in str(exc)
+    else:
+        raise AssertionError("accepted without the senior deduction")
+    out = form1040_from_data(**given, amt={"schedule1a_line37": "12000"})
+    assert out["trace"]["form6251"]["line4"] == "100000.00"
+
+
+
 if __name__ == "__main__":
     unittest.main()

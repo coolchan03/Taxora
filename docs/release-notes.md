@@ -69,8 +69,107 @@ More of the app works without writing files by hand, and more returns can be mai
 - The Android APK is debug-signed. It may not install over an earlier copy, and uninstalling deletes the clients stored on the phone: export them first.
 - 2026 has no filing copies (the IRS had not posted the 2026 instructions on 2027-01-01). There is no e-filing. State business returns print amounts only; you add the header.
 
+## Not released yet (after 1.0.14)
+
+- **2026 Forms 1065 and 1120-S** print as whole review sets (pages, schedules, K-1s) that refuse when totals don't tie (`taxora/business_return_2026.py`).
+- **2026 Form 1040 set** now carries the supporting schedules and forms in attachment order, an index, the forms left out with reasons, and the blanks still open (`taxora/individual_attachments_2026.py`).
+- **Federal, state or local per item:** each 2025 income, deduction, credit, withholding or adjustment can be federal only, state or local only, or both, split by dollars, percent or days (`taxora/item_allocation.py`, one grid in both apps). A state amount typed by the preparer is no longer overwritten by the grids.
+- **Newly final on irs.gov:** Form 8995 and the 2026 instructions for Forms 6251, 8889, 3800, 8993 and Schedule 8812. They were read as stored copies. This container's network refuses irs.gov, so none is downloaded or hash-pinned.
+- **Form 8889 for 2026** takes part-year, mixed and age 55 coverage and the spouses' split, with its own entry screen and check boxes. **Form 6251 line 4** adds the married-filing-separately amount above $640,200.
+- **2025 and 2024 fix:** Form 8889 line 1 now says family whenever December 1 was family coverage, even if self-only coverage lasted longer.
+- **Land swapped for other land (Form 8824)** on 2025 and 2026 Form 1040 copies to mail, for one exchange of investment land.
+- **Fixed: Form 8824 line 15.** When the other side took over your debt and you also paid cash or gave other property, the calculators counted too much as received and could tax too much gain. This affects the Form 8824 calculators for 2024, 2025 and 2026 in versions up to 1.0.22.
+- **Farm land rented for a share of the crops (Form 4835)** on 2025 and 2026 Form 1040 copies to mail, when it made a profit.
+- **Fixed: Form 4835 lines.** The 2025 and 2026 calculators had no entry for line 4a (CCC loans reported under election), and the 2026 one had none for line 19c (other interest).
+- **Installment sales (Form 6252)** of land and other investments on 2025 and 2026 Form 1040 copies to mail.
+- **Fixed: 2026 Schedule D lines 4 and 11.** An amount entered there in return data was dropped without a message, so the tax left it out. No app screen asked for these lines.
+- **Warning about the underpayment penalty** with 2025 and 2026 Form 1040 drafts and copies, when too little tax was withheld or paid in estimates.
+- **A child's interest and dividends (Form 8814)** on a parent's 2025 Form 1040 copy to mail, for up to six children.
+- **Adoption credit (Form 8839)** on 2025 Form 1040 copies to mail, for up to three children, with the part that is paid back.
+- **Wages with no social security tax withheld (Form 8919)**, for someone paid as a contractor who was really an employee, on 2025 and 2026 Form 1040 copies to mail.
+- **Tips not reported to an employer (Form 4137)** on 2025 and 2026 Form 1040 copies to mail.
+- **Farm income (Schedule F)** on 2025 and 2026 Form 1040 copies to mail, for one cash-method farm with a profit or a loss. A loss needs all of the investment at risk and enough other income, and is carried to next year on Form 8995.
+- **Fixed: Additional Medicare Tax on Form 1040 copies with a business.** It was missed when Medicare pay and self-employment earnings passed the limit only together. Versions 1.0.17 to 1.0.22 have this error for 2025, and 1.0.20 to 1.0.22 for 2026.
+- **Tax on a child's investment income (Form 8615)** on 2025 Form 1040 copies to mail, figured from a parent's taxable income.
+- **A single filer someone else can claim**, such as a student, on 2025 and 2026 Form 1040 copies to mail, with the smaller standard deduction.
+- **Extra social security tax** withheld by two or more employers, and money paid with an extension, on 2025 and 2026 Form 1040 copies to mail (Schedule 3 lines 10 and 11).
+- **A second business** on a 2026 Form 1040 copy to mail, for the same owner or the other spouse.
+- **Fix:** a 2026 joint return's Schedule SE showed both spouses' wages on line 8a. It now asks for the business owner's own.
+- **Qualifying surviving spouse, children on Form 8332 and the 2025 home energy credit** (Form 5695) on a 2026 Form 1040 copy to mail.
+- **Fix:** numbers and text too long for a box on an official form are no longer cut off. Form 5695 for 2026 would have shown only part of the social security number.
+- **Rollovers, IRA gifts to charity, public safety officers' premiums and foreign accounts** on a 2026 Form 1040 copy to mail.
+- **Section 199A dividends, a small foreign tax credit, capital gains on Schedules K-1 and a capital loss carried over from 2025** on a 2026 Form 1040 copy to mail.
+- **Schedule K-1 income** from partnerships, S corporations, estates and trusts on a 2026 Form 1040 copy to mail: Schedule E Parts II and III, a partner's self-employment tax, the business deduction, and Form 7203 for S corporation distributions.
+- **The owner's SEP contribution and health insurance** on a 2026 Form 1040 copy to mail.
+- **Actual home office costs (Form 8829)** on a 2026 Schedule C copy to mail.
+- **Fixed for 2026:** a Form 1040 copy to mail now asks whether IRA or pension money was taken out before age 59½, and adds the 10% tax (Schedule 2 line 5, Form 5329). Before, it didn't ask, so the tax could be missed. A 2026 return file saved with taxable IRA or pension money needs this answer before it prints.
+- **IRA contributions that aren't deducted, partly taxed IRA withdrawals and Roth conversions (Form 8606)** on a 2026 Form 1040 copy to mail.
+- **Traditional IRA deduction** on a 2026 Form 1040 copy to mail, with the 2026 limits.
+- **Rental property (Schedule E, and Form 8582 when a loss is limited)** on a 2026 Form 1040 copy to mail, for up to three properties.
+- **Direct deposit of a refund, IRS identity PINs, tax-exempt interest, prizes and other ordinary income, and the penalty on early
+  withdrawal of savings** on a 2026 Form 1040 copy to mail.
+- **Employer child care benefits (Form 2441 Part III)** on a 2026 Form 1040 copy to mail.
+- **Income up to $250,000 on a joint return, and Additional Medicare Tax (Form 8959)**, on a 2026 Form 1040 copy to mail.
+- **Home office by the simplified method** on a 2026 Schedule C copy to mail.
+- **Health savings accounts (Form 8889)**, one for each spouse, on a 2026 Form 1040 copy to mail.
+- **Tips, overtime and car loan interest (Schedule 1-A)** on a 2026 Form 1040 copy to mail, when they come from a W-2 or a car loan.
+- **Retirement savings credit (Form 8880)** on a 2026 Form 1040 copy to mail.
+- **Child and dependent care credit (Form 2441)** on a 2026 Form 1040 copy to mail, with the 2026 rates.
+- **Stock, a car, other expenses and Forms 1099** on a 2026 Schedule C copy to mail (Parts III to V).
+- **A business loss** on a 2026 Form 1040 copy to mail, with the loss carried on Form 8995. The copy now also asks for the business loss carried from 2025, which lowers the business deduction. Before, it was not asked, so the deduction could be too large.
+- **Fixed:** a separate return now checks the box for spouses who lived apart for the last six months (2026, and the simple 2025 file), and line 6d when social security was received after a whole year apart (2025 and 2026). Both were left blank.
+- **More than four dependents** on a 2026 Form 1040 copy to mail: up to ten, with the fifth and later ones on a statement page.
+- **Mortgage interest over the debt limit** on a 2025 Form 1040 copy to mail is now figured by IRS Publication 936, by when each loan was taken out. Interest paid to the person who sold the home goes on Schedule A line 8b.
+- **Donated goods** up to $5,000 (Schedule A line 12, with Form 8283 over $500) and **gambling losses** up to the winnings on a 2025 Form 1040 copy to mail.
+- **HSA money over the limit** that stays in the account: Form 5329 Part VII and its 6% tax on a 2025 Form 1040 copy to mail.
+- **Two health savings accounts** on a joint 2025 Form 1040 copy to mail: one Form 8889 for each spouse, with the family limit split as they choose.
+- **Dependent care benefits (W-2 box 10)** on a 2025 Form 1040 copy to mail: Form 2441 Part III, and the smaller credit that is left.
+- **Fixed for 2026:** a business loss carried over from last year now counts in the $1,000 test for the $400 minimum business deduction. Before, a return could get $400 it wasn't due.
+- **Form 8995 for 2026:** the review set and a copy to mail both fill the official form. In the review set you enter each business for line 1, and the amounts must add up to line 2.
+- **Inventory:** `scripts/coverage_inventory.py` writes `docs/COVERAGE_INVENTORY.md` and its table; `docs/source_search_2026.csv` records the searches for 22 missing files.
+- **2026 entries** are saved in the client file, and a names screen fills the top of the printed 2026 Form 1040 set.
+- **2026 Form 1120-H copy to mail** for a simple association return, on the official 2026 form. Marked UNVERIFIED until the IRS posts the 2026 instructions.
+- **2026 Forms 1065 and 1120-S** can be typed on screens, with up to six owners, and print as a whole set.
+- **2025 Form 1120-S copy to mail** for simple returns: page 1 receipts, payments, refund and item G, both addresses and the service center on each Schedule K-1, and a Section 199A statement and Schedule K-3 notice for each shareholder (`docs/FILING_COPIES.md`).
+- **2025 Forms 4562 and 4797** are filled on the official pages from the equipment entered on a Form 1120 or 1120-S return, so those returns can be mailed (`taxora/business_attachments.py`).
+- **2025 Form 1120-S** also prints Form 8825 (up to eight rentals) and Schedule D for direct sales.
+- **2025 Form 1065 copy to mail** now carries Forms 4562, 4797, 8825 and Schedule D, filled from the entries. Form 1120 prints Schedule D. Form 8949 prints for all three business returns from a list of sales.
+- **Fix:** the new Form 4562 for a Form 1120-S no longer adds section 179 to line 22.
+- **2025 fix, affects 1.0.14 and earlier:** Form 1040 returns with itemized deductions added back 100 times their state and local taxes for the alternative minimum tax. Refigure those returns.
+- **2025 Form 1040 copies to mail** also deduct student loan interest, teachers' classroom costs, early withdrawal penalties and fully deductible IRA contributions (Schedule 1).
+- **2025 Form 1040 copies to mail** take up to three rental properties on Schedule E, and Form 8582 when a rental loss is limited or carried over. A building first rented in 2025 is depreciated on Form 4562.
+- **2025 Form 1040 copies to mail** also depreciate a business vehicle first used in 2018 to 2024, and deduct new appliances for a rental.
+- **2025 Form 1040 copies to mail** take the child care credit (Form 2441) and the education credits (Form 8863), with Schedule 3.
+- **2025 Form 1040 copies to mail** deduct tips (from one job or several), overtime pay and interest on up to two car loans (Schedule 1-A).
+- **2025 Form 1040 copies to mail** take the saver's credit (Form 8880) and one health savings account (Form 8889), with coverage for all or part of the year.
+- **Early IRA and pension withdrawals** add the 10% tax, on Schedule 2 alone or with Form 5329 for each filer who has an exception.
+- **Foreign bank and investment accounts** fill Part III of Schedule B, when they are small enough not to need Form 8938.
+- **Marketplace health insurance** figures the premium tax credit or the amount to repay on Form 8962, for the whole year or month by month.
+- **Home energy credits** for solar panels, batteries, insulation, doors, windows, heating and cooling print on Form 5695.
+- **Foreign tax on interest and dividends**, up to $300 or $600 on a joint return, is credited on Schedule 3 without Form 1116.
+- **IRA basis and Roth conversions** print on Form 8606, including nondeductible contributions and partly taxed withdrawals.
+- **HSA money not spent on medical costs** is taxed, with the 20% additional tax on Schedule 2.
+- **Household employees**, such as a nanny, are covered by Schedule H, for one state outside California.
+- **A second business**, of the same owner or the other spouse, prints its own Schedule C and, when needed, Schedule SE.
+- **Businesses with inventory** print the cost of goods sold in Part III of Schedule C.
+- **Rollovers and charitable gifts paid by an IRA** are left out of income, with their boxes on Form 1040 lines 4c and 5c.
+- **A child who lives with the other parent** can be claimed with that parent's signed Form 8332, and Taxora lists what to attach to the return.
+- **Up to ten dependents**, with those past the fourth on a statement page.
+- **Three or more children on a low income:** the refundable child tax credit prints Schedule 8812 Part II-B from W-2 boxes 4 and 6.
+- **Head of household** now also works through a child the other parent claims, a parent, or another close relative. A child the other parent claims still counts for the earned income credit.
+- **Partnership, S corporation and trust income** without losses prints on Schedule E page 2 and its capital gains on Schedule D, with Form 7203 for an S corporation distribution. A partner's self-employment earnings print on Schedule SE.
+- **2025 Form 1040 copies to mail** take income up to $500,000, with the Additional Medicare Tax and net investment income tax (Forms 8959 and 8960).
+- **The business deduction at higher incomes** prints on Form 8995-A, with Schedule A for a specified service business. Section 199A dividends (Form 1099-DIV box 5) now count, with or without a business.
+- **A business vehicle whose use changed** since its first year is depreciated on this year's percentage when no special allowance or section 179 deduction was taken.
+- **2025 Form 1040 copies to mail** take married filing separately and surviving spouse, unemployment pay, state refunds, winnings, prizes, tax-exempt interest and IRS identity PINs.
+- **Windows app:** the Filing copies window can now type a 2025 Form 1040, with the same questions as the web and Android apps.
+- **Typed form for a 2025 Form 1040 copy to mail** in the web and Android apps, instead of writing a JSON file. Blank questions are marked. Form 1120-S is now on the Filing copies list there too.
+- **Fixed: losses on 2025 forms that print their own parentheses**, such as Form 8995 line 16 and Schedule D line 21, no longer show a minus sign inside them on printed copies.
+- **2025 Form 1040 copy to mail** now takes Schedule B, up to ten dependents with Schedule 8812, head of household, filers 65 or over or blind (Schedule 1-A), pensions, IRA income, social security, itemized deductions (Schedule A) the earned income credit (Schedule EIC), stock and fund sales (Schedule D and Form 8949) and one sole proprietorship (Schedules C, SE, 1 and 2 and Form 8995), with depreciation of equipment and of a vehicle first used in 2025 (Form 4562), a home office (simplified method or Form 8829), and the owner's SEP and health insurance deductions. A refund can go to a bank account (lines 35b to 35d).
+- **Aera import:** contra balances (accumulated depreciation, overdrafts, deficits) are accepted and listed for review.
+
 ## 1.0.14 (2026-12-30)
-Filing copies you can mail, for simple returns, after you check and approve them: federal 1040 (single or married filing jointly), 1065, 1120, 1120-H, Mississippi 80-105, Louisiana IT-540 and any 2025 state form with a print map. New "Filing copies" window in the Windows app and screens in the web and Android app; the return is still a JSON file (state forms can be typed in the web app). Fixes four crashes found by a code audit. The full Android app is now named "Taxora".
+Filing copies you can mail, for simple returns, after you check and approve them: federal 1040, 1065, 1120, 1120-H, Mississippi 80-105, Louisiana IT-540 and any 2025 state form with a print map. New "Filing copies" window in the Windows app and screens in the web and Android app; the return is still a JSON file (state forms can be typed in the web app). Fixes four crashes found by a code audit. The full Android app is now named "Taxora".
 
 **Before you use it**
 - No tax professional has reviewed any rule or printout. Check every page before you approve, sign or mail it.

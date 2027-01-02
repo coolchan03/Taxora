@@ -440,6 +440,7 @@
   "p1:18": "topmostSubform[0].Page1[0].f1_29[0]",
   "p1:19": "topmostSubform[0].Page1[0].f1_30[0]",
   "p1:2": "topmostSubform[0].Page1[0].f1_13[0]",
+  "p1:2.exception": "topmostSubform[0].Page1[0].f1_12[0]",
   "p1:20": "topmostSubform[0].Page1[0].f1_31[0]",
   "p1:21": "topmostSubform[0].Page1[0].f1_32[0]",
   "p1:22": "topmostSubform[0].Page1[0].f1_33[0]",
@@ -453,6 +454,8 @@
   "p1:7": "topmostSubform[0].Page1[0].f1_18[0]",
   "p1:8": "topmostSubform[0].Page1[0].f1_19[0]",
   "p1:9": "topmostSubform[0].Page1[0].f1_20[0]",
+  "p1:w_name": "topmostSubform[0].Page1[0].f1_1[0]",
+  "p1:w_ssn": "topmostSubform[0].Page1[0].f1_2[0]",
   "p2:26": "topmostSubform[0].Page2[0].f2_1[0]",
   "p2:27": "topmostSubform[0].Page2[0].f2_2[0]",
   "p2:28": "topmostSubform[0].Page2[0].f2_3[0]",
@@ -498,7 +501,7 @@
  "method": "printed 2026 line keys; 2025 widgets reused only when the same 2026 widget exists or the 2026 form face line was explicitly keyed (scripts/build_2026_calc_maps.py)",
  "refused": [],
  "review": {
-  "note": "2026-12-29: every mapped box filled with its own 2026 line key through scripts/render_map.py, rendered at 110 dpi and looked at page by page; each key landed in its printed line box. Header/name boxes not mapped. Checks placement only, not tax content.",
+  "note": "2026-12-29: every mapped box filled with its own 2026 line key through scripts/render_map.py, rendered at 110 dpi and looked at page by page; each key landed in its printed line box. Header/name boxes not mapped. Checks placement only, not tax content. 2026-12-31: names, descriptions, columns and check boxes added by scripts/add_2026_entry_boxes.py and read on the rendered pages. 2027-01-02: the line 2 exception number box was added, filled on a synthetic return and looked at.",
   "pages": [
    1,
    2,

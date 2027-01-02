@@ -27,6 +27,22 @@ def run_case(*trades, wages="50000", status="single", gifts=None, addon="0", yea
 
 
 class FederalExtensions(unittest.TestCase):
+    def test_a_loss_carried_over_lowers_active_income_for_the_400_minimum(self):
+        # 2026 Instructions for Form 8995, line 16: the carryforward from an active business counts in the $1,000 test.
+        def qbi(value, **more):
+            return run_case(trade(value), more=more)["trace"]["qbi"]
+        gone = qbi("1500", qbi_loss_carryforward="5000", qbi_loss_carryforward_active="5000")
+        self.assertEqual((gone["line_candidates"]["16"], gone["deduction"]), ("0.00", "0.00"))
+        passive = qbi("1500", qbi_loss_carryforward="5000", qbi_loss_carryforward_active="0")
+        self.assertEqual(passive["deduction"], "400.00")
+        unsaid = qbi("1500", qbi_loss_carryforward="5000")
+        self.assertTrue(unsaid["minimum_2026"]["needs_review"])
+        self.assertEqual(qbi("1500", qbi_loss_carryforward="500")["deduction"], "400.00")   # 1,000 either way
+        self.assertEqual(qbi("900", qbi_loss_carryforward="500")["line_candidates"]["16"], "0.00")
+        for more in ({"qbi_loss_carryforward": "5", "qbi_loss_carryforward_active": "6"},):
+            with self.assertRaisesRegex(Exception, "more than the whole"):
+                qbi("1500", **more)
+
     def test_nonitemizer_return_and_print(self):
         r = run_case(trade("1000"), gifts=[gift("610"), gift("500","g2")], addon="100")
         data = r["form1040"]

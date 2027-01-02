@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from taxora import individual_entry as e, individual_filing as f
+from taxora import individual_entry as e, individual_simple as f
 from taxora.diagnostics import DiagnosticError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web" / "api"))

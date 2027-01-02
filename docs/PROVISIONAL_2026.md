@@ -8,6 +8,10 @@ These placeholders are not final 2026 tax law. They are not filing-ready. Every 
 uses one carries `provisional_2026: True`, `can_file: False` and `can_efile: False`, and says
 `PROVISIONAL 2026 - USES 2025 SOURCES; CHANGE WHEN FINAL 2026 SOURCES POST` in `unverified`.
 
+**Updated 2027-01-01.** The final 2026 Form 3800 instructions are posted but not yet compared, so `f3800` stays provisional.
+Forms 1065 and 1120-S now print as whole 2026 review sets; only Form 1120 still refuses. Searches for the missing files are in
+`docs/source_search_2026.csv`.
+
 ## What is provisional
 
 | Key | 2025 source used for 2026 | Where it runs | What to change later |

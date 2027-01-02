@@ -25,7 +25,8 @@ f1118--2025.pdf f1120sd--2025.pdf f3800--2025.pdf f4562--2025.pdf f4797--2025.pd
 
 def manifest():
     for year in (2025,2026):
-        for row in json.loads((DATA / f"irs-{year}-pdf-sha256.json").read_text("utf-8"))["files"]:
+        pins = json.loads((DATA / f"irs-{year}-pdf-sha256.json").read_text("utf-8"))
+        for row in [*pins["files"], *pins.get("current_revisions", ())]:
             yield f"federal/irs/{year}", row
     for row in json.loads((DATA / "ms-2025-sources-sha256.json").read_text("utf-8"))["files"]:
         yield "state-local/US-MS/2025", row

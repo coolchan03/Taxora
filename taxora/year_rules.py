@@ -348,9 +348,8 @@ RULES = {
         "mfs_capital_loss_limit": D("1500"),
         "capital_loss_limit": D("3000"),
         # Form 6251 (f6251--2026.pdf; Rev. Proc. 2025-32). Exemptions $90,100 / $140,200 /
-        # $70,100; the 50% phase-out starts at $500,000 / $1,000,000 / $500,000. The 2026
-        # instructions (i6251--2026.pdf) were not posted as of December 2026; the MFS line 4
-        # additional amount above $640,200 is refused until they are.
+        # $70,100; the 50% phase-out starts at $500,000 / $1,000,000 / $500,000. MFS
+        # line 4 above $640,200 adds 50% of the excess, at most $70,100 (2026 instructions, below).
         "amt": {
             "exemption": {"single": D("90100"), "hoh": D("90100"), "mfj": D("140200"),
                           "qss": D("140200"), "mfs": D("70100")},
@@ -365,6 +364,8 @@ RULES = {
             "fifteen_rate_top": {"single": D("545500"), "mfs": D("306850"), "hoh": D("579600"),
                                  "mfj": D("613700"), "qss": D("613700")},
             "mfs_extra_start": D("640200"),
+            # 2026 Instructions for Form 6251 (Nov 19, 2026), line 4; read on irs.gov, not hash-pinned.
+            "mfs_extra_cap": D("70100"),
         },
         # NIIT thresholds (unchanged by statute; 2026 Form 8960 line 14 table).
         "niit_threshold": {"mfj": D("250000"), "qss": D("250000"), "mfs": D("125000"),

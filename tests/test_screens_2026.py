@@ -13,6 +13,7 @@ AMOUNTS = {"l1z": "50000", "l12e": "16100", "l25d": "4000", "l1": "1000", "l2": 
 
 
 NEW_SAMPLES = {
+    "1040names": {"first": "Ana", "last": "Sample", "ssn": "900112222", "digital_assets": "no"},
     "2441": {"filing_status": "single", "persons": "1", "expenses": "4000", "earned": "50000",
              "spouse_earned": "0", "agi": "50000", "tax_limit": "9999", "l9b": "0"},
     "2441b": {"filing_status": "mfj", "persons": "2", "received": "8000", "carryover_used": "0",
@@ -95,6 +96,16 @@ class Screens(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Line 1 carryforward"):
             s.calculate("5695", {"l1": "1.234", "reviewed": "X"})
 
+    def test_hsa_screen_takes_each_month(self):
+        entries = dict(values("8889"), age_55="yes", l2="5000", l14a="100", excepted="100")
+        entries.update({f"m{n}": "self" for n in range(1, 8)}, **{f"m{n}": "none" for n in range(8, 13)})
+        result = s.calculate("8889", entries)
+        self.assertEqual(result["lines"]["3"], "3150.00")          # 7 x 5,400 / 12
+        from taxora.individual_attachments_2026 import form_lines
+        lines = form_lines("8889", result)
+        self.assertEqual((lines["1.self"], lines["17a"], lines["13"]), ("X", "X", "3150.00"))
+        self.assertNotIn("1", lines)
+
     def test_no_print_map_is_refused(self):
         with self.assertRaisesRegex(ValueError, "no checked 2026 print map"):
             s.review_pdf("8859", s.calculate("8859", values("8859")))
@@ -123,4 +134,6 @@ class Screens(unittest.TestCase):
                     data, manifest = s.review_pdf(key, s.calculate(key, values(key)))
                     self.assertTrue(data.startswith(b"%PDF"))
                     print(key, manifest["not_printed_lines"])
+                    if key == "8889":
+                        self.assertEqual(manifest["not_printed_lines"], [])
         self.assertTrue(s.review_pdf("1040", s.calculate("1040", values("1040")))[0].startswith(b"%PDF"))

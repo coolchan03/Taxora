@@ -140,6 +140,10 @@ def entry_target(key, row, part, result):
         first = {"first": 31, "last": 35, "ssn": 39, "relationship": 43}.get(part.id)
         return ("1040", 0, 1, f"w{first + row}") if first and row < 4 else None
     routed = result.values
+    if key == "items":
+        filled = (result.limitations.get("item_allocation") or {}).get("trace", ())
+        line = next((t["to"].split(" ", 1) for t in filled if t.get("row") == row and t["jurisdiction"] == "Federal"), None)
+        return (line[0], 0, None, line[1]) if line and tuple(line) in routed else None
     for name, form in _FORMS.items():
         match = re.search(name + r" line ((?:\d+[a-z]?)(?: or \d+[a-z]?)*)", getattr(part, "to", ""))
         for line in (match.group(1).split(" or ") if match else ()):

@@ -1,7 +1,20 @@
-# Tax year 2026 status (2026-12-29)
+# Tax year 2026 status (2027-01-01)
 
 This page lists the 2026 sources found on irs.gov and the 2026 build.
 Existing 2024 and 2025 work is unchanged. No e-filing.
+
+## Batch 9 (2027-01-01): whole return sets and newly final sources
+
+This section replaces older lines below that say otherwise.
+
+- **Final on irs.gov, read, not pinned:** `f8995` (Created 5/1/26), `i6251` (Nov 19, 2026), `i8889` (Aug 4, 2026), `i3800`
+  (Dec 16, 2026), `i1040s8` (Dec 23, 2026) and `i8993` (Rev. December 2026). This container's network refuses irs.gov, so
+  they could not be downloaded or hash-pinned.
+- **Still 2025 or draft:** 22 files, each with three searches, in `docs/source_search_2026.csv`. The ones that block most are
+  `i1040gi`, `f1040sa`, `f8949`, `f8995a`, `f1120`, `f4562` and `f4797`. No draft is used.
+- **Now built:** Form 8889 for part-year, mixed and age 55 coverage and split family limits; Form 6251 line 4 for married
+  filing separately above $640,200; whole Form 1065 and Form 1120-S review sets; the Form 1040 set with its supporting forms.
+- **Confirmed:** Form 8995 lines, thresholds and the minimum deduction line, and the Schedule 8812 worksheets, already matched.
 
 ## Batch 8 (2026-12-29): calculator flow, business pages 2+, more maps/screens, 2026 forms and state status
 
@@ -36,7 +49,7 @@ Existing 2024 and 2025 work is unchanged. No e-filing.
   helper (the pinned 2026 form is one page). Reviewed entries only; results state
   `instructions_reviewed=False`, `can_file=False`, `can_efile=False`. The 2026 business PDF,
   return and print sets still refuse; no 2026 business return is filing-ready.
-- **Screens and print maps:** 37 screens in `screens_2026.py` (`python -m taxora entry-2026`),
+- **Screens and print maps:** 61 screens in `screens_2026.py` (`python -m taxora entry-2026`),
   adding Forms 2441 (credit and benefits), 461, 4835, 4970, 5329, 8582, 8801, 8829, 8839
   (adoption and employer benefits), 8941, 4972, 6781, Schedules B, C, E Part I, F and a Form
   1120 provisional calculate-only screen. 15 new visually checked maps (1040sb, 1040sc, 1040se,
@@ -182,7 +195,7 @@ or printing covers only Form 1040 and a few schedules.
 - Business: `taxora/business_2026.py` figures page 1 of Forms 1065, 1120-S and 1120-H from reviewed entries.
 - Printing: added visually checked maps for Forms 4137, 4684, 4952, 5695, 6252, 8606, 8824, 8880, 8919, 8959 and
   page 1 of 1065, 1120-S, 1120-H. `print_2026.calculation_review` makes a review copy.
-- Screens: `python -m taxora entry-2026` (`taxora/screens_2026.py`). Entries are not saved.
+- Screens: `python -m taxora entry-2026` (`taxora/screens_2026.py`). Opened from a client (desktop "2026 entry", web More > Tax year 2026), entries are saved in the client file.
 - Calculators added 2026-12-23: Forms 2441, 461, 4835, 4970, 5329, 8582, 8801, 8829, 8839, 8941 and Schedules B, C, E Part I
   and F (tests/test_year_2026_calculators.py). Schedule C feeds Form 1040; no screens or print maps for any of them.
 - Not built: these calculators (other than 8889 and Schedule C) do not flow into Form 1040 or a business return; Forms 8993

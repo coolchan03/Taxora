@@ -208,7 +208,9 @@ def calculate(tax,prior,trusted):
     shape(trusted,("tax","qbi_prior"))
     year=tax.get("tax_year") if type(tax) is dict else None
     need(type(year) is int and year in year_rules.SUPPORTED_YEARS,"Unsupported tax year or reviewed schema.")
-    _receipt(tax,ROOT,"taxora/reviewed-regular-tax/1",year,trusted["tax"],"scope_reviewed")
+    # 2026 only: the part of last year's business loss from businesses the owner materially participated in.
+    fields=(*ROOT,"qbi_prior_loss_active") if year==2026 and "qbi_prior_loss_active" in tax else ROOT
+    _receipt(tax,fields,"taxora/reviewed-regular-tax/1",year,trusted["tax"],"scope_reviewed")
     _receipt(prior,PRIOR,"taxora/reviewed-qbi-opening/1",year-1,trusted["qbi_prior"],"reviewed")
     need(all(tax[k]==prior[k] for k in ("client_id","filing_status")) and ident(tax["prior_revision_id"])==prior["revision_id"],
          "QBI opening identity or revision mismatch.")
@@ -237,9 +239,11 @@ def calculate(tax,prior,trusted):
     if year == 2026:
         from taxora.deductions_2026 import active_income
         trades = [r for r in tax["qbi_items"] if r["category"] == "business"]
-        active = active_income(trades, [cents(r["qualified_amount"],True) for r in trades])
+        active = active_income(trades, [cents(r["qualified_amount"],True) for r in trades], old_business,
+            cents(tax["qbi_prior_loss_active"]) if "qbi_prior_loss_active" in tax else None)
     qbi=qbi_workpaper(before,qualified,eligible,business,reit_ptp,old_business,old_reit,status,required,year,active=active)
-    need(not qbi.get("minimum_2026",{}).get("needs_review"),"Review material participation for the 2026 QBI minimum.")
+    need(not qbi.get("minimum_2026",{}).get("needs_review"),"Review material participation, and any business loss carried over (qbi_prior_loss_active), "
+         "for the 2026 QBI minimum.")
     qbid=cents(qbi["deduction"]);taxable=max(0,before-qbid)
     cap=tax["capital"];sd18=cents(cap["schedule_d_18"]);sd19=cents(cap["schedule_d_19"])
     if (sd18 or sd19) and taxable>0:

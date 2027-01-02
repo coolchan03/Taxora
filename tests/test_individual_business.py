@@ -8,7 +8,7 @@ from decimal import Decimal
 
 import pytest
 
-from taxora import individual_filing as f
+from taxora import individual_simple as f
 from taxora.diagnostics import DiagnosticError
 from test_individual_filing import TEMPLATES, approve, needs_templates, pages, single
 
@@ -80,6 +80,6 @@ def test_the_filing_copy_carries_the_business_forms():
 
 
 def test_schedule_se_prints_the_net_profit_on_line_2():
-    from taxora import individual_business as b
+    from taxora import individual_simple_business as b
     c, se = b.figure(owner(), Decimal(0), f._money)
     assert b.printed(owner(), c, se, None, "Sam Sample")["1040sse"][(1, "2")] == "50000.00"

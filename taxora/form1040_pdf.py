@@ -85,6 +85,11 @@ def _text(value, form, line):
     return str(value)
 
 
+# Boxes where the 2025 forms (read from the official PDFs) print the parentheses, so a minus sign inside would read as a double negative.
+PARENTHESES = {"8995": {"3", "7", "16", "17"}, "1040sd": {"6", "14", "21"}, "1040s1": {"8a", "8d", "8s"},
+               "6251": {"2b", "2f", "2s"}, "1040sse": {"1b"}, "8582": {"1b", "w3", "2b", "2c"}, "6198": {"4", "21"}, "1040se": {"22", "25", "w55", "w56"}}
+
+
 def _convert(form, values, year=YEAR):
     """Convert string or tuple keys to {(page, line): text} using the verified map."""
     if not isinstance(values, dict) or not values:
@@ -106,7 +111,8 @@ def _convert(form, values, year=YEAR):
             raise PrintSetError(f"Form {form} has an invalid print key {key!r}.")
         if (page, line) in out:
             raise PrintSetError(f"Form {form} line {line!r} on page {page} was given twice.")
-        out[(page, line)] = _text(value, form, line)
+        text = _text(value, form, line)
+        out[(page, line)] = text.lstrip("-") if year == 2025 and line in PARENTHESES.get(form, ()) else text
     return out
 
 

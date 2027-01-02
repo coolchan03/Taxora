@@ -177,9 +177,12 @@ class Amt2026Tests(unittest.TestCase):
         r=run26(filing_status="mfs",agi="192351.00",line14="0.00",salt_addback="0.00",regular_tax="0.00")
         self.assertEqual((r["line6"],r["line9"]),("122251.00","31785.28"))
 
-    def test_mfs_over_640200_refused(self):
-        with self.assertRaisesRegex(AmtError, "640,200"):
-            run26(filing_status="mfs",agi="700000.00",line14="0.00",salt_addback="0.00")
+    def test_mfs_over_640200_adds_half_the_excess(self):
+        # 2026 Instructions for Form 6251, line 4 example: 660,200 becomes 670,200.
+        for agi, line4 in (("640200.00","640200.00"),("660200.00","670200.00"),("780400.00","850500.00"),
+                           ("780399.00","850498.50"),("900000.00","970100.00")):
+            r=run26(filing_status="mfs",agi=agi,line14="0.00",salt_addback="0.00")
+            self.assertEqual((r["line4"],r["line5"]),(line4,"0.00"))
 
     def test_part3_uses_2026_line19_and_line25(self):
         r=part3("mfj",line12="100000",line13="20000",line14="0",line20="0",line27="0",year=2026)

@@ -206,6 +206,10 @@ class SimplePartnershipReturn(unittest.TestCase):
         q["form8825"] = {"workpaper": x, "digest": digest(x)}
         out = build(q)
         self.assertNotIn("Form 8825 (Rental Real Estate Income and Expenses)", out["open_parts"])
+        from taxora.form1065_pdf import build_1065_pdf, default_template_dir
+        if default_template_dir() is not None:
+            _, _, manifest = build_1065_pdf(q, default_template_dir())
+            self.assertIn("8825", [form["form"] for form in manifest["forms"]])
         q["form8825"]["digest"] = "0" * 64
         with self.assertRaises(Exception):
             build(q)

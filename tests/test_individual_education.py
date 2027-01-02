@@ -8,7 +8,7 @@ from decimal import Decimal
 
 import pytest
 
-from taxora import individual_filing as f
+from taxora import individual_simple as f
 from taxora.diagnostics import DiagnosticError
 from test_individual_filing import pages, single
 
@@ -135,3 +135,7 @@ def test_answers_that_rule_out_the_american_opportunity_credit_are_refused():
     q["education"]["students"][0]["answers"]["line26_drug_felony"] = True
     with pytest.raises(DiagnosticError, match="lifetime learning"):
         f.compute(q)
+
+
+def test_a_saved_file_with_this_entry_keeps_this_engine():
+    assert f.wants({"education": school()["education"]})

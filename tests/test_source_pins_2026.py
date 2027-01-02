@@ -45,6 +45,17 @@ class SourcePins2026Tests(unittest.TestCase):
         unverified = [f["file"] for f in self.data["failed"]]
         self.assertFalse(set(unverified) & set(names), "an unverified file is pinned")
 
+    def test_an_older_revision_is_current_only_with_its_evidence(self):
+        """Some forms aren't revised each year. One is used for 2026 only when irs.gov still gave it as the current revision."""
+        elsewhere = {f["file"] for part in ("files", "not_2026", "failed") for f in self.data[part]}
+        prior = {f["sha256"] for f in json.loads((ROOT / "data" / "irs-2025-pdf-sha256.json").read_text())["files"]}
+        self.assertEqual([f["file"] for f in self.data["current_revisions"]], ["f7203--2026.pdf"])
+        for entry in self.data["current_revisions"]:
+            self.assertNotIn(entry["file"], elsewhere)
+            self.assertLess(entry["revision_year"], 2026)
+            self.assertRegex(entry["evidence"], r"irs\.gov.*20\d\d-\d\d-\d\d")
+            self.assertIn(entry["sha256"], prior)
+
     def test_core_2026_forms_present(self):
         names = {f["file"] for f in self.data["files"]}
         missing = [name for name in CORE if name not in names]

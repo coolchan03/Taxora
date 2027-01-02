@@ -39,7 +39,7 @@ and are ordered by IRS attachment sequence through ``build_return_set``.
 from decimal import Decimal
 from pathlib import Path
 
-from taxora import form1125a_pdf, form1125e_pdf
+from taxora import business_attachments, form1125a_pdf, form1125e_pdf
 from taxora.field_map_generated import mapped_lines
 from taxora.form1120s_return import build
 from taxora.individual_payroll import WorkpaperError, guided
@@ -118,6 +118,10 @@ def page1_values(result, inputs, year=2025):
         if key in inputs:
             _put_year(out, "1120s", year, 1, line, inputs[key])
     sources = result.get("sources") or {}
+    if "form_4562" in sources:
+        _put_year(out, "1120s", year, 1, "14", sources["form_4562"].get("page1_14"))
+    if "form_4797" in sources:
+        _put_year(out, "1120s", year, 1, "4", sources["form_4797"].get("17"))
     if "form_1125a" in sources:
         _put_year(out, "1120s", year, 1, "2", sources["form_1125a"].get("8"))
     elif "cost_of_goods_sold" in inputs:
@@ -449,6 +453,22 @@ def form_values(result, q, year=2025):
         if year == 2024:
             raise _missing_2024_template("1125e")
         values["1125e"] = form1125e_pdf.form_values(sources["form_1125e"], header=_header(q))
+    if year == 2025:
+        f4562 = business_attachments.form4562(raw_sources.get("form_4562"), result.get("form4562_amortization"),
+                                              _header(q), "Form 1120-S trade or business", pass_through=True)
+        if f4562:
+            values["4562"] = f4562
+        f4797 = business_attachments.form4797(raw_sources.get("form_4797"), _header(q), pass_through=True)
+        if f4797:
+            values["4797"] = f4797
+        gains = business_attachments.schedule_d_1120s(raw_sources.get("schedule_d"), _header(q))
+        if gains:
+            values["1120ssd"] = gains
+        sales = business_attachments.form8949((raw_sources.get("schedule_d") or {}).get("form_8949"), _header(q))
+        if sales:
+            values["8949"] = sales
+        if result.get("form8825"):
+            values["8825"] = business_attachments.form8825(result["form8825"], _header(q))
     return values
 
 
@@ -457,9 +477,17 @@ def required_from_inputs(q, result, tax_year=2025):
     required = set()
     if "form4797_inputs" in q["page1"]:
         required.add("4797")
+    if "form8825" in q:
+        required.add("8825")
     sources = result.get("sources") or {}
     if "form_4562" in sources:
         required.add("4562")
+    if "form_4797" in sources:
+        required.add("4797")
+    if "schedule_d" in sources:
+        required.add("1120ssd")
+        if "form_8949" in sources["schedule_d"]:
+            required.add("8949")
     if "form_1125a" in sources:
         if tax_year == 2024:
             raise _missing_2024_template("1125a")
@@ -490,7 +518,7 @@ def build_1120s_pdf(q, template_dir, *, attachments=None, required_attachments=(
     """
     if tax_year not in (2024, 2025):
         raise PrintSetError(f"Form 1120-S PDF set supports tax years 2024 and 2025, not {tax_year!r}.")
-    from taxora import corporate_filing
+    from taxora import corporate_filing, form1120s_filing
 
     if approval is not None and (attachments or tax_year != 2025):
         raise PrintSetError("A 2025 filing copy holds only what was approved: leave out attachments.")
@@ -500,7 +528,8 @@ def build_1120s_pdf(q, template_dir, *, attachments=None, required_attachments=(
         corporate_filing.check("1120s", approval, q, result)
     values = form_values(result, q, year=tax_year)
     if tax_year == 2025:
-        corporate_filing.add_print_only("1120s", q, result, values)
+        values["1120s"].update(corporate_filing.mailing_values("1120s", q, result))
+        form1120s_filing.complete(values, q, result)
     if attachments:
         for form, form_values_map in attachments.items():
             if form in values:
@@ -509,7 +538,8 @@ def build_1120s_pdf(q, template_dir, *, attachments=None, required_attachments=(
     required = set(required_attachments) | required_from_inputs(q, result, tax_year=tax_year)
     pdf, manifest = build_return_set("1120s", values, template_dir, required=sorted(required), copy=copy,
                                      year=tax_year)
-    pdf, manifest = corporate_filing.finish("1120s", pdf, manifest, q, approval=approval, result=result)
+    pdf, manifest = corporate_filing.finish("1120s", pdf, manifest, q, approval=approval,
+                                            result=result if tax_year == 2025 else None)
     return result, pdf, manifest
 
 
