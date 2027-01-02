@@ -37,7 +37,7 @@ from . import individual_high_income
 from . import individual_ira_2026
 from . import individual_ira_basis
 from . import individual_farm
-from . import individual_k1_2026, individual_unreported_tips
+from . import individual_k1_2026, individual_uncollected, individual_unreported_tips
 from . import individual_other_income
 from . import individual_rental_2026
 from . import individual_rollovers
@@ -97,7 +97,7 @@ INCOME_2026 = ("section_199a_dividends", "reit_ptp_loss_from_2025", "k1_short_te
 SALES = (("1a", "short_term", (1, "w3"), (1, "w4"), (1, "w6")),
          ("8a", "long_term", (1, "w19"), (1, "w20"), (1, "w22")))
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
-DETAILS_2026 = (individual_claimed.ENTRY, individual_farm.ENTRY, individual_unreported_tips.ENTRY, *individual_extra_payments.ENTRIES, "second_business", "surviving_spouse", "released_children", "energy_credit_from_2025", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "foreign_accounts", "k1_income", "foreign_tax", "early_withdrawals", "no_early_withdrawals", "rentals", "ira_deduction", "ira_basis", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
+DETAILS_2026 = (individual_claimed.ENTRY, individual_farm.ENTRY, individual_unreported_tips.ENTRY, individual_uncollected.ENTRY, *individual_extra_payments.ENTRIES, "second_business", "surviving_spouse", "released_children", "energy_credit_from_2025", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "foreign_accounts", "k1_income", "foreign_tax", "early_withdrawals", "no_early_withdrawals", "rentals", "ira_deduction", "ira_basis", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments",
          "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers",
          "earned_income_credit", "itemized",
@@ -265,6 +265,9 @@ def _checked(q):
     if (income["k1_short_term_gains"] or income["k1_long_term_gains"]) and "k1_income" not in q:
         raise _no("k1_short_term_gains and k1_long_term_gains need the k1_income entry.", "Add the Schedule K-1 they came from.")
     told = income["told"] = individual_unreported_tips.figure(q, income["medicare_wages"], 2026) if individual_unreported_tips.ENTRY in q else None
+    bare = income["bare"] = individual_uncollected.figure(q, income["medicare_wages"], 2026) if individual_uncollected.ENTRY in q else None
+    if bare:
+        income["wages"] += bare["income"]
     if told:
         income["wages"] += told["income"]       # line 1z from here on; lines 1a and 1c are set apart when printed
     for _line, term, *_boxes in SALES:
@@ -731,6 +734,7 @@ def _compute(q):
     if rent_amt or share_amt:
         amt["other_adjustments"] = {"2l": f"{rent_amt + share_amt:.2f}"}
     early_tax = income["early"]["tax"] if income["early"] else Decimal(0)
+    bare_tax = income["bare"]["tax"] if income["bare"] else Decimal(0)
     tips_tax = income["told"]["tax"] if income["told"] else Decimal(0)
     given = dict(filing_status=q["filing_status"], itemized=bool(itemized), tax_year=year,
                                 schedule_a_line7=f"{itemized['7']:.2f}" if itemized else None,
@@ -740,7 +744,7 @@ def _compute(q):
                                 schedule_c=income["schedule_c"], schedule_se=income["schedule_se"],
                                 qbi=_qbi(q, income, year),
                                 schedule1=_schedule1(income),
-                                schedule2={line: value for line, value in (("5", f"{early_tax:.2f}"), ("16a", f"{tips_tax:.2f}"), ("11", high and high["18"]), ("13c", f"{spent:.2f}"),
+                                schedule2={line: value for line, value in (("5", f"{early_tax:.2f}"), ("16a", f"{tips_tax:.2f}"), ("16b", f"{bare_tax:.2f}"), ("11", high and high["18"]), ("13c", f"{spent:.2f}"),
                                                                            ("17b", high and high["12"])) if Decimal(value or "0")} or None,
                                 amt=amt or None)
     schedule3 = {line: f"{v:.2f}" for line, v in individual_extra_payments.figure(q, income["medicare_wages"], year).items()} if year == 2026 else {}
@@ -780,11 +784,11 @@ def _compute(q):
     if Decimal(lines.get("17", "0")) and rent_amt:
         raise _no("This return may owe the alternative minimum tax, counting all the rental depreciation and every loss carried over "
                   "as the adjustment.", "Prepare Form 6251 by hand with the true adjustment.")
-    if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")) != se_tax + spent + early_tax + tips_tax + (Decimal(high["12"]) + Decimal(high["18"]) if high else 0):
+    if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")) != se_tax + spent + early_tax + tips_tax + bare_tax + (Decimal(high["12"]) + Decimal(high["18"]) if high else 0):
         raise _no("This return owes additional taxes that need Schedule 2, which is not printed.")
     money = lambda v: f"{Decimal(v):.2f}"
-    told = income["told"]
-    lines.update({"1a": money(income["wages"] - (told["income"] if told else 0)), **({"1c": money(told["income"])} if told else {}), "2a": money(income["tax_exempt"]), "4a": money(income["ira_distributions"]),
+    told, bare = income["told"], income["bare"]
+    lines.update({"1a": money(income["wages"] - sum(one["income"] for one in (told, bare) if one)), **({"1g": money(bare["income"])} if bare else {}), **({"1c": money(told["income"])} if told else {}), "2a": money(income["tax_exempt"]), "4a": money(income["ira_distributions"]),
                   "5a": money(income["pensions"]), "6a": money(income["social_security"]),
                   "11b": lines["11a"], "25a": money(payments["w2_withholding"]),
                   "25b": money(payments["form1099_withholding"]), "25c": money(extra_medicare),

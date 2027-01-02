@@ -1,5 +1,12 @@
 # Taxora progress
 
+## 2027-01-02: wages with no social security tax withheld, on mailed Forms 1040
+
+- 2025 and 2026 copies take them (`uncollected_tax_wages`): Form 8919 for each person, Form 1040 line 1g and Schedule 2 (lines 6 and 7 for
+  2025, 16b for 2026). Hand check: 10,000 of pay owes 620 and 145, which is 765.
+- **Found by looking at the page:** the 2026 form cut the last letter of a long firm name. Names that wide are now refused.
+- **Checked:** Form 1040, Schedule 2 and Form 8919 were looked at for both years, and both entry forms on a phone-size screen.
+
 ## 2027-01-02: tips not reported to an employer, on mailed Forms 1040
 
 - 2025 and 2026 copies take them (`unreported_tips`): Form 4137 for each person, Form 1040 line 1c and Schedule 2 (line 5 for 2025, 16a for 2026).

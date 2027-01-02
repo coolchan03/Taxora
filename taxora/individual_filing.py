@@ -28,7 +28,7 @@ from pypdf import PdfReader, PdfWriter
 from . import individual_adjustments as personal, individual_business as business, individual_eic as eic, individual_filing_credits as extras
 from . import individual_filing_1a as additional, individual_filing_savings as savings
 from . import individual_claimed as claimed, individual_early as early, individual_extra_payments as extra_payments, individual_farm as farming, individual_gifts as gifts, individual_head as head, individual_high_income as high, individual_home_energy as energy, individual_household as household, individual_ira_basis as basis, individual_kiddie as kiddie, individual_k1 as passthrough, individual_marketplace as marketplace, individual_other_income as misc, individual_qbi as limited, individual_rental as rental, individual_rollovers as rollovers
-from . import individual_sales as sales, individual_schedules as schedules, individual_status as statuses, individual_unreported_tips as untold
+from . import individual_sales as sales, individual_schedules as schedules, individual_status as statuses, individual_uncollected as unpaid, individual_unreported_tips as untold
 from .business_attachments import _keys as box_keys
 from .corporate_filing import _stamped_page, mail_problems
 from .diagnostics import refuse
@@ -64,7 +64,7 @@ PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "foreign_accounts", "foreign_tax", "marketplace", "age_blind",
             "retirement", "early_withdrawals", "itemized", "donated_goods", "earned_income_credit", "direct_deposit", "business", "second_business", "business_deduction", "capital_gains", "depreciation",
-            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "second_hsa", "high_income", "home_energy", "home_person", "household", "k1_income", "payroll_taxes_withheld", "released_children", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "excess_social_security", "extension_payment", "claimed_by_another", "farm", "unreported_tips", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
+            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "second_hsa", "high_income", "home_energy", "home_person", "household", "k1_income", "payroll_taxes_withheld", "released_children", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "excess_social_security", "extension_payment", "claimed_by_another", "farm", "unreported_tips", "uncollected_tax_wages", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
             *additional.ENTRIES}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
@@ -148,6 +148,9 @@ def _checked(q):
     told = untold.figure(q, income["medicare_wages"])
     if told:
         income["wages"] += told["income"]      # line 1z from here on; lines 1a and 1c are set apart when printed
+    bare = unpaid.figure(q, income["medicare_wages"])
+    if bare:
+        income["wages"] += bare["income"]
     dependents = schedules.check_dependents(q)
     head.check(q)
     children = len(dependents) + len(head.children(q))
@@ -196,7 +199,7 @@ def _checked(q):
     claimed.check_unearned(q, total, income["wages"] + profit + (farm["profit"] if farm else 0))
     if total > AGI_LIMIT:
         raise _no("Income over $500,000 is not figured here.", "Prepare the return by hand.")
-    return income, payments, dependents, payers, retired, agi, trade, gains, extra, rent, unusual, tax_exempt, k1, farm, told
+    return income, payments, dependents, payers, retired, agi, trade, gains, extra, rent, unusual, tax_exempt, k1, farm, told, bare
 
 
 def compute(q):
@@ -207,7 +210,7 @@ def compute(q):
 def _figured(q):
     """(Form 1040 lines, Schedule 8812 result or None, Schedule B payers, Schedule 1-A result or None,
     Schedule A lines or None, earned income credit or None, business and sales schedules)."""
-    income, payments, dependents, payers, retired, agi, trade, gains, extra, rent, unusual, tax_exempt, k1, farm, told = _checked(q)
+    income, payments, dependents, payers, retired, agi, trade, gains, extra, rent, unusual, tax_exempt, k1, farm, told, bare = _checked(q)
     partner = farm or (k1["work"] if k1 else None)
     work = trade or partner  # who has self-employment earnings
     filers = schedules.check_age_blind(q)
@@ -234,6 +237,8 @@ def _figured(q):
     extra_taxes = {**high.taxes(rich), **({"8": f"{penalty:.2f}"} if penalty else {}), **savings.hsa_tax(q)}
     if told:
         extra_taxes["5"] = f"{told['tax']:.2f}"
+    if bare:
+        extra_taxes["6"] = f"{bare['tax']:.2f}"
     staff = household.figure(q)
     extra_taxes.update(household.tax(staff))
     market = marketplace.figure(q, agi, tax_exempt, retired, dependents or [])
@@ -336,7 +341,7 @@ def _figured(q):
     if Decimal(lines.get("17", "0")) != owed_back or Decimal(lines.get("23", "0")) != other_taxes:
         raise _no("This return owes, or may owe, additional taxes that need Schedule 2 lines this printer does not produce.")
     money = lambda v: f"{Decimal(v):.2f}"
-    lines.update({"1a": money(income["wages"] - (told["income"] if told else 0)), **({"1c": money(told["income"])} if told else {}), "2a": money(tax_exempt),
+    lines.update({"1a": money(income["wages"] - sum(one["income"] for one in (told, bare) if one)), **({"1g": money(bare["income"])} if bare else {}), **({"1c": money(told["income"])} if told else {}), "2a": money(tax_exempt),
                   **{line: money(retired[line]) for line in ("4a", "5a", "6a") if line in retired},
                   "11b": lines["11a"], "25a": money(payments["w2_withholding"]),
                   "25b": money(payments["form1099_withholding"]), "25c": money(high.withheld(rich)),
@@ -380,6 +385,10 @@ def _figured(q):
             sheet[1, "7"] = extra_taxes["5"]
             sheets = untold.print_values(q, told)
             attached["4137"] = sheets if len(sheets) > 1 else sheets[0]
+        if bare:
+            sheet[1, "7"] = extra_taxes["6"]
+            sheets = unpaid.print_values(q, bare)
+            attached["8919"] = sheets if len(sheets) > 1 else sheets[0]
         if "17c" in extra_taxes:
             sheet[2, "18"] = extra_taxes["17c"]
         sheet[2, "21"] = money(other_taxes)

@@ -8,7 +8,7 @@ that every question shown is answered; `individual_filing` checks the answers. A
 from calendar import month_name
 
 from .diagnostics import refuse
-from . import individual_farm, individual_home, individual_simple, individual_unreported_tips
+from . import individual_farm, individual_home, individual_simple, individual_uncollected, individual_unreported_tips
 from .individual_business import SAME_ADDRESS
 from .individual_equipment import YEARS
 from .individual_filing_1a import ENTRIES, SEVERAL_JOBS_NOTE
@@ -462,6 +462,19 @@ def screens():
                 _f("ein", "Employer's ID number", help="Box b of the W-2."),
                 _money("received", "All tips received there in 2025", "Count the unreported ones too.", optional=False),
                 _money("reported", "Tips reported to that employer", "Enter 0 for none.", optional=False)])]),
+        _screen("Wages with no social security tax withheld (Form 8919)", [
+            *(_money(f"uncollected_tax_wages.social_security_wages.{who}", f"{title}: W-2 social security wages and tips (boxes 3 and 7)",
+                     "Add up every W-2. Enter 0 for none.", optional=False, when=when)
+              for who, title, when in (("taxpayer", "Taxpayer", ()), ("spouse", "Spouse", JOINT))),
+            *(_fact(f"uncollected_tax_wages.facts.{name}", label) for name, label in zip(individual_uncollected.FACTS, individual_uncollected.FACT_LABELS))],
+            gate=_ask("gate.uncollected", "Did a firm treat a filer as a contractor when they were really an employee?",
+                      "Only with an IRS letter, a Form SS-8, or both a W-2 and a Form 1099 from the same firm."),
+            tables=[_table("uncollected_tax_wages.firms", "Firm", "Add a firm", 10, [
+                _f("who", "Who worked there", "choice", choices=(("taxpayer", "Taxpayer"), ("spouse", "Spouse"))), _f("firm", "Firm's name", help="As on the Form 1099."),
+                _f("ein", "Firm's ID number"), _f("reason", "Reason", "choice", choices=individual_uncollected.REASONS),
+                _f("letter_date", "Date of the IRS letter", "date", optional=True, help="Only for reasons A and C."),
+                _ask("form_1099", "Did the firm send a Form 1099-NEC or 1099-MISC?"),
+                _money("wages", "Pay that is not on a W-2", optional=False)])]),
         _screen("Too much social security tax withheld", [
             _fact("excess_social_security.facts.no_railroad_retirement_tax_withheld", "No railroad retirement tax was withheld")],
             gate=_ask("gate.excess_social_security", "Did one person have two or more employers that withheld over $10,918.20 of social security tax in all?",
@@ -1044,7 +1057,7 @@ GATES = {"gate.payroll_withheld": ("payroll_taxes_withheld",), "gate.released": 
          "gate.deposit": ("direct_deposit",),
          "gate.depreciation": ("depreciation",),
          "gate.adjustments": ("adjustments",), "gate.ira": ("ira_deduction",), "gate.ira_basis": ("ira_basis",), "gate.rollovers": ("rollovers",), "gate.ira_gifts": ("charitable_ira_gifts",), "gate.officer": ("public_safety_premiums",),
-         "gate.rentals": ("rentals",), "gate.k1": ("k1_income",), "gate.farm": ("farm",), "gate.unreported_tips": ("unreported_tips",), "gate.child_care": ("child_care",), "gate.education": ("education",),
+         "gate.rentals": ("rentals",), "gate.k1": ("k1_income",), "gate.farm": ("farm",), "gate.uncollected": ("uncollected_tax_wages",), "gate.unreported_tips": ("unreported_tips",), "gate.child_care": ("child_care",), "gate.education": ("education",),
          "gate.tips": ("tips",), "gate.tips_by_employer": ("tips_by_employer",), "gate.overtime": ("overtime",), "gate.car_loans": ("car_loans",),
          "gate.savers": ("savers_credit",), "gate.hsa": ("hsa",), "gate.second_hsa": ("second_hsa",), "gate.home_energy": ("home_energy",), "gate.foreign_tax": ("foreign_tax",), "gate.high": ("high_income",), "gate.business_deduction": ("business_deduction",),
          "gate.other_income": ("other_income",), "gate.excess_social_security": ("excess_social_security",)}

@@ -22,7 +22,7 @@ from . import individual_other_income as misc
 from . import individual_head
 from . import individual_home
 from . import individual_farm
-from . import individual_k1_2026 as passthrough, individual_unreported_tips
+from . import individual_k1_2026 as passthrough, individual_uncollected, individual_unreported_tips
 from . import individual_rental_2026 as rental
 from . import individual_simple_business as individual_business
 from . import print_2026
@@ -47,7 +47,7 @@ RENAMED = {"1040sb": {"w1": "w_name", "w2": "w_ssn", "cb1": "7a.yes", "cb2": "7a
            "1040sd": {"w1": "w_name", "w2": "w_ssn"}, "1040sse": {"w1": "w_ssn", "w2": "w_name"},
            "8863": {(1, "w1"): "w_name"}}
 ROWS = 4                                                   # dependents that fit on Form 1040
-DETAIL = ("1a", "1c", "2a", "4a", "5a", "6a", "25a", "25b", "25c", "35a", "36")
+DETAIL = ("1a", "1c", "1g", "2a", "4a", "5a", "6a", "25a", "25b", "25c", "35a", "36")
 
 
 def header(q, dependents, lines=None, untaxed=None):
@@ -238,6 +238,8 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
     if "qbi" in result["trace"] and (review._nonzero(data, "13a")
                                  or any(Decimal(result["trace"]["qbi"]["line_candidates"].get(k) or "0") for k in ("2", "6", "18"))):
         parts.append(("8995", _form8995(q, result["trace"]["qbi"], names, share, income=income)))
+    if income["bare"]:
+        parts += [("8919", page) for page in individual_uncollected.print_values(q, income["bare"], 2026)]
     if high:
         parts.append(("8959", {**_form8959(high), **named}))
     if energy:

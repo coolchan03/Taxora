@@ -3,7 +3,7 @@
 build() turns what was typed into the return file taxora.individual_simple takes; that module does all the
 checking, so nothing is validated twice here.
 """
-from taxora import individual_farm as farm, individual_unreported_tips as untold
+from taxora import individual_farm as farm, individual_uncollected as unpaid, individual_unreported_tips as untold
 from taxora.form8863 import AOC_QUESTIONS
 from taxora.individual_additional_2026 import EMPLOYERS, ENTRIES, OVERTIME_FACTS, TIP_FACTS
 from taxora.individual_business import HEALTH_FACTS, SEP_FACTS, STOCK_FACTS, VEHICLE_ANSWERS
@@ -418,6 +418,16 @@ SECTIONS = (
             ("social_security_wages", "boxes 3 and 7 of every W-2, 0 if none"))]
         + [("unreported_tips.facts_true", "All of these are true: " + "; ".join(text[0].lower() + text[1:] for text in untold.FACT_LABELS)
             + ". The IRS can add a penalty for not reporting tips, which isn't figured here", "bool")]),
+       ("Wages with no social security tax withheld (Form 8919, 2026 only)",
+        [(f"uncollected_tax_wages.firms.{n}.{key}", f"Firm {n + 1}: {label}", kind) for n in range(unpaid.ROWS) for key, label, kind in (
+            ("who", "who worked there", ("taxpayer", "spouse")), ("firm", "name, as on the Form 1099", "text"), ("ein", "ID number", "text"),
+            ("reason", "reason (A: IRS determination letter; C: other IRS mail; G: Form SS-8 filed, no reply; H: both a W-2 and a Form 1099)",
+             tuple(code for code, _ in unpaid.REASONS)),
+            ("letter_date", "date of the IRS letter, for reasons A and C, YYYY-MM-DD", "text"),
+            ("form_1099", "it sent a Form 1099-NEC or 1099-MISC", "bool"), ("wages", "pay that is not on a W-2", "text"))]
+        + [(f"uncollected_tax_wages.social_security_wages.{who}", f"{title}: boxes 3 and 7 of every W-2, 0 if none", "text")
+           for who, title in (("taxpayer", "You"), ("spouse", "Spouse"))]
+        + [("uncollected_tax_wages.facts_true", "All of these are true: " + "; ".join(text[0].lower() + text[1:] for text in unpaid.FACT_LABELS), "bool")]),
        ("Other payments (2026 only)",
         [("extension_payment", "Paid with a request for more time to file (Form 4868)", "text")]
         + [(f"excess_social_security.employers.{n}.{key}", f"Too much social security tax withheld, employer {n + 1}: {label}", kind)
@@ -573,6 +583,13 @@ def build(values):
     if rows:
         q["unreported_tips"] = {"employers": rows, **{who: {key: tips.get(f"{who}.{key}", "") for key in untold.PERSON} for who in ("taxpayer", "spouse") if who in q},
                                 "facts": dict.fromkeys(untold.FACTS, tips.get("facts_true") == "1")}
+    bare = part("uncollected_tax_wages.")
+    rows = [{k.split(".", 2)[2]: v for k, v in bare.items() if k.startswith(f"firms.{n}.")} for n in range(unpaid.ROWS)]
+    rows = [{**{key: row.get(key, "") for key in unpaid.ROW}, "who": row.get("who", "taxpayer"), "form_1099": row.get("form_1099") == "1",
+             **({"letter_date": row["letter_date"]} if "letter_date" in row else {})} for row in rows if set(row) - {"who", "form_1099"}]
+    if rows:
+        q["uncollected_tax_wages"] = {"firms": rows, "facts": dict.fromkeys(unpaid.FACTS, bare.get("facts_true") == "1"),
+                                      "social_security_wages": {who: bare.get(f"social_security_wages.{who}", "") for who in ("taxpayer", "spouse") if who in q}}
     withheld = part("excess_social_security.")
     if any(key.endswith((".employer", ".withheld")) for key in withheld):
         rows = [{key: withheld.get(f"employers.{n}.{key}", "") for key in ("who", "employer", "withheld")} for n in range(EMPLOYERS)]
