@@ -28,7 +28,7 @@ from pypdf import PdfReader, PdfWriter
 from . import individual_adjustments as personal, individual_business as business, individual_eic as eic, individual_filing_credits as extras
 from . import individual_filing_1a as additional, individual_filing_savings as savings
 from . import individual_claimed as claimed, individual_early as early, individual_extra_payments as extra_payments, individual_farm as farming, individual_gifts as gifts, individual_head as head, individual_high_income as high, individual_home_energy as energy, individual_household as household, individual_ira_basis as basis, individual_kiddie as kiddie, individual_k1 as passthrough, individual_marketplace as marketplace, individual_other_income as misc, individual_qbi as limited, individual_rental as rental, individual_rollovers as rollovers
-from . import individual_sales as sales, individual_schedules as schedules, individual_status as statuses, individual_uncollected as unpaid, individual_unreported_tips as untold
+from . import individual_sales as sales, individual_schedules as schedules, individual_status as statuses, individual_adoption as adopting, individual_uncollected as unpaid, individual_unreported_tips as untold
 from .business_attachments import _keys as box_keys
 from .corporate_filing import _stamped_page, mail_problems
 from .diagnostics import refuse
@@ -64,7 +64,7 @@ PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "foreign_accounts", "foreign_tax", "marketplace", "age_blind",
             "retirement", "early_withdrawals", "itemized", "donated_goods", "earned_income_credit", "direct_deposit", "business", "second_business", "business_deduction", "capital_gains", "depreciation",
-            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "second_hsa", "high_income", "home_energy", "home_person", "household", "k1_income", "payroll_taxes_withheld", "released_children", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "excess_social_security", "extension_payment", "claimed_by_another", "farm", "unreported_tips", "uncollected_tax_wages", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
+            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "second_hsa", "high_income", "home_energy", "home_person", "household", "k1_income", "payroll_taxes_withheld", "released_children", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "excess_social_security", "extension_payment", "claimed_by_another", "farm", "unreported_tips", "uncollected_tax_wages", "adoption", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
             *additional.ENTRIES}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
@@ -207,6 +207,20 @@ def compute(q):
     return _figured(q)[0]
 
 
+def _child_credit_limit(given, schedule3, line, result, dependents, boxes):
+    """What the child tax credit takes before the credit on Schedule 3 ``line``.
+
+    With a qualifying child, claiming that credit brings in Schedule 8812 Credit Limit Worksheet B. It doesn't depend on the amount
+    claimed, so any amount shows its line 14."""
+    trial = form1040_from_data(**given, schedule3={**schedule3, line: "0.01"})["trace"].get("schedule8812") if dependents else None
+    sheet_b = trial["credit_limit_worksheet_b"] if trial else None
+    if not sheet_b:
+        return Decimal(result["form1040"]["19"])
+    if boxes is None and "7" not in sheet_b["skipped_lines"]:
+        raise _no(*schedules.NEEDS_BOXES)
+    return Decimal(sheet_b["limit_for_8396_8839_5695_8859"])
+
+
 def _figured(q):
     """(Form 1040 lines, Schedule 8812 result or None, Schedule B payers, Schedule 1-A result or None,
     Schedule A lines or None, earned income credit or None, business and sales schedules)."""
@@ -244,10 +258,11 @@ def _figured(q):
     market = marketplace.figure(q, agi, tax_exempt, retired, dependents or [])
     owed_back, refundable = marketplace.repayment(market), marketplace.credit(market)
     withheld = payments["w2_withholding"] + payments["form1099_withholding"] + high.withheld(rich)
+    adopted = adopting.figure(q, agi)
     entered = {"1z": income["wages"], "2b": income["interest"], "3a": income["qualified_dividends"],
                "3b": income["dividends"], "4b": retired["4b"], "5b": retired["5b"], "6b": retired["6b"],
                "12e": deduction, "13b": seniors["38"] if seniors else 0, "25d": withheld,
-               "26": payments["estimated_payments"], "30": 0}
+               "26": payments["estimated_payments"], "30": adopted["line13"] if adopted else 0}
     credits = {"filer_tins": ["valid_ssn"] * (2 if "spouse" in q else 1), "dependents": dependents} if dependents else None
     boxes = schedules.payroll_withheld(q, income)
     if credits:
@@ -317,18 +332,21 @@ def _figured(q):
             schedule3["5b"] = f"{better['line32']:.2f}"
             result = form1040_from_data(**given, schedule3=schedule3)
         if energy.has_clean(home):
-            child = Decimal(result["form1040"]["19"])
-            # With a qualifying child, claiming this credit brings in Schedule 8812 Credit Limit Worksheet B. It doesn't
-            # depend on the amount claimed, so any amount shows its line 14.
-            trial = form1040_from_data(**given, schedule3={**schedule3, "5a": "0.01"})["trace"].get("schedule8812") if dependents else None
-            if trial and trial["credit_limit_worksheet_b"]:
-                sheet_b = trial["credit_limit_worksheet_b"]
-                if boxes is None and "7" not in sheet_b["skipped_lines"]:
-                    raise _no(*schedules.NEEDS_BOXES)
-                child = Decimal(sheet_b["limit_for_8396_8839_5695_8859"])
+            if adopted:
+                raise _no("Solar, wind, geothermal and battery credits (Form 5695 Part I) are not figured together with the adoption credit.",
+                          "Prepare this return by hand.")
+            child = _child_credit_limit(given, schedule3, "5a", result, dependents, boxes)
             green = energy.clean(home, tax, earlier, child)
             if green["line15"]:
                 schedule3["5a"] = f"{green['line15']:.2f}"
+        result = form1040_from_data(**given, schedule3=dict(schedule3) or None)
+    if adopted:
+        before = sum(Decimal(schedule3.get(line, 0)) for line in ("1", "2", "4", "5b")) + Decimal(studies["line_candidates"]["schedule3.3"] if studies else 0)
+        adopted = adopting.limited(adopted, tax, before, _child_credit_limit(given, schedule3, "6c", result, dependents, boxes))
+        if adopted["line18"]:
+            schedule3["6c"] = f"{adopted['line18']:.2f}"
+        elif not adopted["line13"]:
+            raise _no("The adoption credit on this return comes to nothing.", "Remove adoption, and keep the carryforward for 2026.")
         result = form1040_from_data(**given, schedule3=dict(schedule3) or None)
     if boxes is None and (result["trace"].get("schedule8812") or {}).get("part_ii_b_used"):
         raise _no(*schedules.NEEDS_BOXES)
@@ -427,7 +445,11 @@ def _figured(q):
         attached["8889"] = accounts if len(accounts) > 1 else accounts[0]
     if home:
         attached["5695"] = energy.print_values(q, home, better, green)
-    printed_credits = {line: schedule3[line] for line in ("1", "5a", "5b") if line in schedule3}
+    printed_credits = {line: schedule3[line] for line in ("1", "5a", "5b", "6c") if line in schedule3}
+    if adopted:
+        attached["8839"] = adopting.print_values(q, adopted)
+        if "6c" in printed_credits:
+            printed_credits["7"] = printed_credits["6c"]
     if care and care["credit"] or studies or saved or paid or printed_credits:
         name, ssn = schedules.header(q)
         attached["1040s3"] = {(1, "w1"): name, (1, "w2"): ssn}

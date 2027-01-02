@@ -1,5 +1,12 @@
 # Taxora progress
 
+## 2027-01-02: the adoption credit on mailed 2025 Forms 1040
+
+- 2025 copies print Form 8839 (`adoption`), with Form 1040 line 30 and Schedule 3 line 6c. Hand check: a joint return with two other children,
+  7,746 of tax and 17,280 of expenses gets 5,000 back, uses 6,746 and keeps 1,000 of the child tax credit (Worksheet B).
+- **2026 is blocked:** its instructions (December 3, 2026) ask for Schedule 3-A, which the IRS has not posted.
+- **Checked:** Form 8839, Schedule 3 and Form 1040 page 2 were looked at, and the questions on a phone-size screen.
+
 ## 2027-01-02: wages with no social security tax withheld, on mailed Forms 1040
 
 - 2025 and 2026 copies take them (`uncollected_tax_wages`): Form 8919 for each person, Form 1040 line 1g and Schedule 2 (lines 6 and 7 for

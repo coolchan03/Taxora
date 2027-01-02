@@ -8,7 +8,7 @@ that every question shown is answered; `individual_filing` checks the answers. A
 from calendar import month_name
 
 from .diagnostics import refuse
-from . import individual_farm, individual_home, individual_simple, individual_uncollected, individual_unreported_tips
+from . import individual_farm, individual_home, individual_simple, individual_adoption, individual_uncollected, individual_unreported_tips
 from .individual_business import SAME_ADDRESS
 from .individual_equipment import YEARS
 from .individual_filing_1a import ENTRIES, SEVERAL_JOBS_NOTE
@@ -938,6 +938,18 @@ def screens():
                 _f("month", "Month", "choice", choices=[(str(n), month_name[n]) for n in range(1, 13)]),
                 _money("premiums", "Premium (column A)", optional=False), _money("benchmark", "Silver plan premium (column B)", optional=False),
                 _money("advance", "Advance payment (column C)", optional=False)], optional=True)]),
+        _screen("Adoption credit (Form 8839)", [
+            _money("adoption.carryforward_from_2024", "Adoption credit carried over from 2024", "Enter 0 for none.", optional=False),
+            *(_fact(f"adoption.facts.{name}", label) for name, label in zip(individual_adoption.FACTS, individual_adoption.FACT_LABELS))],
+            gate=_ask("gate.adoption", "Claim a credit for adopting a child?"),
+            tables=[_table("adoption.children", "Adopted child", "Add a child", individual_adoption.CHILDREN, [
+                _f("first", "First name"), _f("last", "Last name"), _f("birth_year", "Year of birth"), _f("ssn", "SSN, ATIN or ITIN"),
+                _f("final", "Is the adoption final?", "choice", choices=individual_adoption.FINAL),
+                _ask("disabled", "Is the child unable to care for themselves because of a disability?"),
+                _ask("special_needs", "Did a state or tribe decide the child has special needs?", "Keep proof of the decision. A disability alone is not enough."),
+                _ask("foreign", "Was the child not a U.S. citizen or resident when the adoption began?"),
+                _money("expenses", "Adoption expenses for line 5", "Enter 0 for a child with special needs whose adoption became final in 2025.", optional=False),
+                _money("used_before", "Expenses used on an earlier Form 8839", "Add lines 3 and 6 of the last Form 8839 for this child. Leave blank if none was filed.")])]),
         _screen("Home energy credits (Form 5695)", [
             _money("home_energy.solar_electric", "Solar panels", "Costs here include installation. Enter 0 for none.", optional=False),
             _money("home_energy.battery", "Battery storage", "Enter 0 for none.", optional=False),
@@ -1057,7 +1069,7 @@ GATES = {"gate.payroll_withheld": ("payroll_taxes_withheld",), "gate.released": 
          "gate.deposit": ("direct_deposit",),
          "gate.depreciation": ("depreciation",),
          "gate.adjustments": ("adjustments",), "gate.ira": ("ira_deduction",), "gate.ira_basis": ("ira_basis",), "gate.rollovers": ("rollovers",), "gate.ira_gifts": ("charitable_ira_gifts",), "gate.officer": ("public_safety_premiums",),
-         "gate.rentals": ("rentals",), "gate.k1": ("k1_income",), "gate.farm": ("farm",), "gate.uncollected": ("uncollected_tax_wages",), "gate.unreported_tips": ("unreported_tips",), "gate.child_care": ("child_care",), "gate.education": ("education",),
+         "gate.rentals": ("rentals",), "gate.k1": ("k1_income",), "gate.farm": ("farm",), "gate.adoption": ("adoption",), "gate.uncollected": ("uncollected_tax_wages",), "gate.unreported_tips": ("unreported_tips",), "gate.child_care": ("child_care",), "gate.education": ("education",),
          "gate.tips": ("tips",), "gate.tips_by_employer": ("tips_by_employer",), "gate.overtime": ("overtime",), "gate.car_loans": ("car_loans",),
          "gate.savers": ("savers_credit",), "gate.hsa": ("hsa",), "gate.second_hsa": ("second_hsa",), "gate.home_energy": ("home_energy",), "gate.foreign_tax": ("foreign_tax",), "gate.high": ("high_income",), "gate.business_deduction": ("business_deduction",),
          "gate.other_income": ("other_income",), "gate.excess_social_security": ("excess_social_security",)}
