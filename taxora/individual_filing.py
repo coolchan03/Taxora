@@ -215,7 +215,11 @@ def _figured(q):
     nondeductible = basis.figure(q, retired, earned_income, untaxed["ira"] if untaxed else Decimal(0))
     # A conversion doesn't owe the additional tax on early withdrawals.
     soon = early.figure(q, {**retired, "4b": retired["4b"] - nondeductible["conversion"]} if nondeductible else retired)
-    extra_taxes = {**high.taxes(rich), **({"8": f"{soon['tax']:.2f}"} if soon and soon["tax"] else {}), **savings.hsa_tax(q)}
+    over = savings.hsa_excess(q)
+    if soon and over:
+        soon = {**soon, "direct": False}       # Form 5329 is attached anyway
+    penalty = (soon["tax"] if soon else 0) + sum(Decimal(lines["49"]) for lines in over.values())
+    extra_taxes = {**high.taxes(rich), **({"8": f"{penalty:.2f}"} if penalty else {}), **savings.hsa_tax(q)}
     staff = household.figure(q)
     extra_taxes.update(household.tax(staff))
     market = marketplace.figure(q, agi, tax_exempt, retired, dependents or [])
@@ -330,8 +334,8 @@ def _figured(q):
         attached["8995"].update({(1, line): qbi["line_candidates"][line] for line in ("2", "4", "5")})
     if rich:
         attached.update(high.print_values(q, rich))
-    if soon and not soon["direct"]:
-        attached["5329"] = early.print_values(q, soon)
+    if over or soon and not soon["direct"]:
+        attached["5329"] = early.print_values(q, soon, over)
     if staff:
         attached["1040sh"] = household.print_values(q, staff)
     if nondeductible:

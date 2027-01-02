@@ -1,5 +1,10 @@
 # Taxora progress
 
+## 2027-01-02: HSA money over the limit on a mailed 2025 Form 1040
+
+- **`excess_left_in_the_account`** fills Form 5329 Part VII, one form for each spouse, together with Part I when there was an early withdrawal. Hand check: 4,800 put in against a 4,300 limit owes 6% of 500, 30. The arithmetic is printed on the pinned form. The stored instructions are the 2026 revision, so their line 47 wording still has to be compared with `i5329--2025.pdf`.
+- **Checked:** the filled page and the phone screen were looked at.
+
 ## 2027-01-02: an HSA for each spouse on a mailed 2025 Form 1040
 
 - **`second_hsa`** prints the other spouse's Form 8889. Hand check: with 3,000 of the 8,550 family limit, a spouse of 55 may put in 4,000 and the other 5,550. The line 6 rule was read in a stored copy of the 2025 instructions. Coverage that changed during the year is refused.

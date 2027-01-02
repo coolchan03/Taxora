@@ -9,6 +9,7 @@ out after age 65, disability or death. Refused rather than guessed: two HSAs on 
 from decimal import Decimal
 
 from .form8880_savers_credit import savers_credit
+from .form5329 import part7
 from .form8889 import FAMILY, form8889
 from .individual_schedules import _no, _whole_amount, header
 
@@ -22,6 +23,8 @@ HSA = {"owner", "same_coverage_all_year", "age_55_by_end_of_2025", "facts", *HSA
 FREE = "free_of_the_20_percent_tax"  # needed when some of the money was not spent on medical costs
 ONE_HSA = "only_one_filer_has_an_hsa"
 SHARE = "family_limit_share"                   # the second owner's part of the family limit, Form 8889 line 6
+EXCESS = "excess_left_in_the_account"           # contributions over the limit that stay in: Form 5329 Part VII
+EXCESS_FACTS = ("none_over_the_limit_from_2024",)
 FAMILY_LIMIT = Decimal(FAMILY) / 100
 IRA_LIMIT = Decimal("8000")  # with the extra $1,000 at 50
 
@@ -71,7 +74,7 @@ def hsas(q):
     if type(given) is dict and type(given.get("same_coverage_all_year")) is not bool:
         raise _no("hsa same_coverage_all_year must be true or false.")
     wanted = HSA | {"coverage" if type(given) is not dict or given["same_coverage_all_year"] else "part_year"}
-    if type(given) is not dict or set(given) - {FREE} != wanted:
+    if type(given) is not dict or set(given) - {FREE, EXCESS} != wanted:
         raise _no("hsa needs exactly: " + ", ".join(sorted(wanted)) + ".")
     facts = given["facts"]
     if second is not None and type(facts) is dict:
@@ -93,7 +96,7 @@ def hsas(q):
         raise _no("second_hsa coverage must be self or family.")
     if second["coverage"] != given["coverage"]:
         raise _no("When one spouse has family coverage, both are treated as having it.", "Then choose family for both.")
-    if set(second) - {FREE} != keys:
+    if set(second) - {FREE, EXCESS} != keys:
         raise _no("second_hsa needs exactly: " + ", ".join(sorted(keys)) + f". {SHARE} is only for family coverage.")
     shares = (None, None)
     if family:
@@ -130,10 +133,24 @@ def _account(q, entry, given, owner, months, share=None):
     done = form8889(months=months, age_55_or_older=older, married="spouse" in q, line2=text["contributions"],
                     line9_employer=text["employer"], line14a=text["distributions"], line15=text["medical_expenses"],
                     excepted_distributions=f"{free:.2f}", **split)
-    if Decimal(done["excess_contributions"]) or Decimal(done["excess_employer_contributions"]):
-        raise _no(f"The {owner}'s HSA contributions are over the 2025 limit of ${Decimal(done['lines']['8']):,.2f}.",
-                  "Take out the excess before the due date, or prepare Form 5329 by hand.")
-    return done
+    limit = f"over the 2025 limit of ${Decimal(done['lines']['8']):,.2f}"
+    if Decimal(done["excess_employer_contributions"]):
+        raise _no(f"The {owner}'s employer put in HSA money {limit}.", "Prepare Forms 8889 and 5329 by hand.")
+    over = Decimal(done["excess_contributions"])
+    if over and EXCESS not in given:
+        raise _no(f"The {owner}'s HSA contributions are {limit}.",
+                  f"Take out the excess before the due date, or give {entry} {EXCESS} to pay the 6% tax on it.")
+    if EXCESS not in given:
+        return done
+    left = given[EXCESS]
+    if not over:
+        raise _no(f"{entry} {EXCESS} is given, but the contributions aren't over the limit.", "Remove it.")
+    if type(left) is not dict or set(left) != {"account_value", "facts"}:
+        raise _no(f"{entry} {EXCESS} needs exactly: account_value, facts.")
+    _facts(left["facts"], EXCESS_FACTS, f"{entry} {EXCESS}")
+    value = _whole_amount(left["account_value"], f"{entry} {EXCESS} account_value")
+    given_lines = {"42": "0.00", "43": "0.00", "44": "0.00", "47": f"{over:.2f}"}
+    return {**done, "form5329": {**given_lines, **part7({**given_lines, "hsa_value": f"{value:.2f}"})}}
 
 
 def _total(q, line):
@@ -153,6 +170,15 @@ def hsa_tax(q):
     """{Schedule 2 line: amount} for line 17c, {} when nothing is due."""
     due = _total(q, "17b")
     return {"17c": f"{due:.2f}"} if due else {}
+
+
+def hsa_excess(q):
+    """{owner: Form 5329 Part VII lines} for contributions over the limit that stay in the account.
+
+    Form 5329 (2025) prints the arithmetic: 6% of the smaller of the excess or the account's value on December 31, with
+    2025 contributions made in 2026. Line 42 is zero, so lines 43 to 46 are skipped.
+    """
+    return {who: {line: done["form5329"][line] for line in ("42", "47", "48", "49")} for who, done in hsas(q) if "form5329" in done}
 
 
 def hsa_values(q, owner, done):

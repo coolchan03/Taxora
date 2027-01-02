@@ -68,14 +68,18 @@ def figure(q, retired):
     return {"people": people, "tax": sum(Decimal(lines["4"]) for lines in people.values()), "direct": direct}
 
 
-def print_values(q, done):
-    """One Form 5329 for each filer with an early withdrawal. The address boxes are only for a form filed by itself."""
+def print_values(q, done, excess=None):
+    """One Form 5329 for each filer with an early withdrawal (Part I) or too much in an HSA (Part VII, `excess`). The address boxes are only for a form filed by itself."""
     out = []
-    for who, lines in done["people"].items():
-        person, digits = q[who], q[who]["ssn"].replace("-", "")
+    early, excess = done["people"] if done else {}, excess or {}
+    for who in ("taxpayer", "spouse"):
+        if who not in early and who not in excess:
+            continue
+        lines, person, digits = early.get(who), q[who], q[who]["ssn"].replace("-", "")
         sheet = {(1, "w1"): f"{person['first'].strip()} {person['last'].strip()}",
-                 (1, "w2"): f"{digits[:3]}-{digits[3:5]}-{digits[5:]}", **{(1, n): lines[n] for n in "1234"}}
-        if lines["number"] != "none":
+                 (1, "w2"): f"{digits[:3]}-{digits[3:5]}-{digits[5:]}", **{(1, n): lines[n] for n in "1234" if lines}}
+        sheet.update({(2, line): text for line, text in excess.get(who, {}).items()})
+        if lines and lines["number"] != "none":
             sheet[1, "w9"] = lines["number"]
         out.append(sheet)
     return out

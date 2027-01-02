@@ -51,6 +51,16 @@ def _screen(title, fields=(), *, gate=None, tables=(), when=(), note=""):
             "note": note}
 
 
+def _hsa_excess(entry):
+    """Questions on HSA money over the limit that stays in the account (Form 5329 Part VII)."""
+    path, over = f"{entry}.excess_left_in_the_account.", ((f"{entry}.has_excess", "yes"),)
+    return [_ask(f"{entry}.has_excess", "Was more put in than the limit, and left in the account?",
+                 "It owes 6% tax on Form 5329. Answer No if the extra is taken out before the return is due."),
+            _money(path + "account_value", "Value of the HSA on December 31, 2025", "Add 2025 contributions made in 2026.",
+                   optional=False, when=over),
+            _fact(path + "facts.none_over_the_limit_from_2024", "No HSA money over the limit was left from 2024", when=over)]
+
+
 def _table(path, title, add, limit, fields, **more):
     return {"path": path, "title": title, "add": add, "limit": limit, "fields": fields, "optional": more.get("optional", False)}
 
@@ -810,6 +820,7 @@ def screens():
             _money("hsa.medical_expenses", "Medical costs paid with that money", "Not also deducted on Schedule A.", optional=False),
             _money("hsa.free_of_the_20_percent_tax", "Of the rest, the part taken out after age 65, disability or death",
                    "Needed only when more was taken out than the medical costs. Enter 0 for none. Any other part owes 20% more tax."),
+            *_hsa_excess("hsa"),
             *(_fact("hsa.facts." + name, label) for name, label in _HSA_FACTS)],
             gate=_ask("gate.hsa", "Was there a health savings account (HSA)?")),
         _screen("The other spouse's HSA (Form 8889)", [
@@ -823,7 +834,8 @@ def screens():
             _money("second_hsa.distributions", "Money taken out of the HSA in 2025", "Box 1 of Form 1099-SA.", optional=False),
             _money("second_hsa.medical_expenses", "Medical costs paid with that money", "Not also deducted on Schedule A.", optional=False),
             _money("second_hsa.free_of_the_20_percent_tax", "Of the rest, the part taken out after age 65, disability or death",
-                   "Needed only when more was taken out than the medical costs. Enter 0 for none. Any other part owes 20% more tax.")],
+                   "Needed only when more was taken out than the medical costs. Enter 0 for none. Any other part owes 20% more tax."),
+            *_hsa_excess("second_hsa")],
             gate=_ask("gate.second_hsa", "Does each spouse have their own HSA?"), when=JOINT,
             note="The statements checked for the first HSA must be true for this one too."),
         _screen("Marketplace health insurance (Form 8962)", [
@@ -1064,6 +1076,9 @@ def _join(q, answers):
     if "retirement" in q:
         q["retirement"].setdefault("facts", {})["no_early_distribution_tax"] = "early_withdrawals" not in q
         q["retirement"]["facts"]["no_rollover_qcd_or_pso"] = not SPECIAL & set(q)
+    for entry in ("hsa", "second_hsa"):
+        if entry in q:
+            q[entry].pop("has_excess")
     if "hsa" in q:
         q["hsa"]["facts"]["only_one_filer_has_an_hsa"] = "second_hsa" not in q
     if "child_care" in q:
@@ -1155,6 +1170,9 @@ def from_return(q):
     if "depreciation" in q:
         vehicle = q["depreciation"].get("vehicle")
         fields[DRIVES] = "no" if vehicle is None else "2025" if "acquired" in vehicle else "before"
+    for entry in ("hsa", "second_hsa"):
+        if entry in q:
+            fields[entry + ".has_excess"] = "yes" if "excess_left_in_the_account" in q[entry] else "no"
     if "child_care" in q:
         fields[BENEFITS] = "yes" if "benefits" in q["child_care"] else "no"
     if "business" in q:

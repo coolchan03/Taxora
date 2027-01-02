@@ -2234,6 +2234,46 @@ def test_two_hsas_that_cannot_be_figured_are_refused(make, why):
         f.figure(make())
 
 
+def overfunded_hsa(q=None, value="9000", contributions="4800"):
+    """A limit of 5,300 less the employer's 1,000 is 4,300, so 500 of the 4,800 is over: 6% is 30."""
+    return health_saver(q, contributions=contributions, excess_left_in_the_account={
+        "account_value": value, "facts": {"none_over_the_limit_from_2024": True}})
+
+
+def test_hsa_money_over_the_limit_owes_6_percent_on_form_5329():
+    lines, sheets = f.compute(overfunded_hsa()), f.figure(overfunded_hsa())
+    sheet, = sheets["5329"]
+    assert _amounts(sheet, *((2, n) for n in ("42", "47", "48", "49"))) == [0, 500, 500, 30]
+    assert sheet[1, "w1"] == "Sam Sample" and not {(1, "1"), (2, "43")} & set(sheet)
+    assert _amounts(sheets["8889"], (1, "2"), (1, "13")) == [4800, 4300]
+    assert _amounts(sheets["1040s2"], (1, "8"), (2, "21")) == [30, 30] and (1, "cb12") not in sheets["1040s2"]
+    assert Decimal(lines["23"]) == 30
+    assert _amounts(f.figure(overfunded_hsa(value="200"))["5329"][0], (2, "49")) == [12]   # 6% of the smaller value
+
+
+def test_an_early_withdrawal_and_an_hsa_excess_share_form_5329():
+    q = overfunded_hsa(early_withdrawer())
+    sheet, = f.figure(q)["5329"]
+    assert _amounts(sheet, (1, "4"), (2, "49")) == [1000, 30]
+    assert _amounts(f.figure(q)["1040s2"], (1, "8")) == [1030] and (1, "cb12") not in f.figure(q)["1040s2"]
+
+
+def test_each_spouse_with_an_hsa_excess_has_a_form_5329():
+    q = two_savers(contributions="5375", excess_left_in_the_account=overfunded_hsa()["hsa"]["excess_left_in_the_account"])
+    sheet, = f.figure(q)["5329"]
+    assert sheet[1, "w2"] == "000-00-0002" and _amounts(sheet, (2, "47"), (2, "49")) == [100, 6]
+
+
+@pytest.mark.parametrize("make,why", [
+    (lambda: overfunded_hsa(contributions="4300"), "aren't over"),
+    (lambda: health_saver(contributions="0", employer="5301"), "employer"),
+    (lambda: health_saver(contributions="4800", excess_left_in_the_account={"account_value": "1", "facts": {}}), "none_over_the_limit_from_2024"),
+])
+def test_hsa_excesses_that_cannot_be_figured_are_refused(make, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(make())
+
+
 MARKET_FACTS = {name: True for name in (
     "every_form_1095a_is_entered", "covers_only_people_on_this_return", "no_one_eligible_for_other_coverage_in_these_months",
     "premiums_paid_by_april_15_2026", "benchmark_premiums_are_right", "no_dependent_must_file_a_return", "everyone_lawfully_present")}
