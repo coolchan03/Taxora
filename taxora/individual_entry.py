@@ -12,7 +12,7 @@ from taxora.individual_filing_1a import CAR_FACTS
 from taxora.individual_filing_credits import BENEFIT_FACTS, BENEFITS, NO_BENEFITS, named_for
 from taxora.individual_filing_savings import FREE, HSA_AMOUNTS, HSA_FACTS_2026, ONE_HSA, SAVER_FACTS_2026, SHARE
 from taxora.individual_high_income import FACTS as HIGH_INCOME_FACTS
-from taxora.individual_home import SIMPLE_FACTS
+from taxora.individual_home import DIRECT, FACTS_2026 as HOME_FACTS, INDIRECT, SIMPLE_FACTS
 from taxora.individual_ira_2026 import AGE_50, FACTS as IRA_FACTS
 from taxora.individual_ira_basis import AMOUNTS_2026, FACTS as BASIS_FACTS
 from taxora.individual_other_income import FACTS as OTHER_FACTS, TAX_EXEMPT_FACTS
@@ -73,6 +73,23 @@ def _hsa(entry):
             (f"{entry}.free_of_the_20_percent_tax", "If some was spent on other things: the part taken out after age 65, disability or death", "text")]
 
 
+_HOME_COSTS = (("16", "mortgage interest"), ("17", "real estate taxes"), ("18", "insurance"), ("19", "rent"),
+               ("20", "repairs and maintenance"), ("21", "utilities"), ("22", "other expenses"))
+_HOME = [(f"business.home_expenses.{key}", label, kind) for key, label, kind in (
+    ("home_square_feet", "2026 only, home office by actual costs (Form 8829) instead: square feet of the whole home", "text"),
+    ("office_square_feet", "Actual costs: square feet used for business", "text"),
+    ("first_used", "Actual costs: date the home was first used for this business, YYYY-MM-DD", "text"),
+    ("gross_income_from_home", "Actual costs: gross income from work done in the home", "text"),
+    *((f"indirect.{line}", f"Whole home: {label}", "text") for line, label in _HOME_COSTS),
+    *((f"direct.{line}", f"Only for the office: {label}", "text") for line, label in _HOME_COSTS if line in DIRECT),
+    ("carryover_operating", "Operating costs carried from the 2025 Form 8829, line 43, 0 if none", "text"),
+    ("carryover_depreciation", "Depreciation carried from the 2025 Form 8829, line 44, 0 if none", "text"),
+    ("owns_home", "I own the home", "bool"),
+    ("home_basis", "Cost of the home, or its value when first used for business if that was less, with the land; 0 if rented", "text"),
+    ("land_value", "Part of that cost that is land, 0 if rented", "text"),
+    ("facts_true", "Actual costs: all of these are true: the space is used only and regularly for business; it is my main place of business or "
+     "where I meet clients; no other home or business uses it; it is not for daycare or rental; no business property was sold; it was used "
+     "through the end of 2026; there was no casualty loss or home improvement; any mortgage was only to buy, build or improve the home", "bool"))]
 _BASIS = (("nondeductible", "traditional IRA contributions for 2026 that aren't deducted"),
           ("paid_in_2027", "the part of those paid from January 1 through April 15, 2027"),
           ("earlier_basis", "IRA basis from earlier years (line 14 of the last Form 8606)"),
@@ -216,6 +233,7 @@ SECTIONS = (
            ("business.home_office.facts_true", "Home office: all of these are true: the space is used only and regularly for business; it is my main "
             "place of business or where I meet clients; no other home or business uses it; it is not for daycare or rental; no business "
             "property was sold; the same area was used every month", "bool"),
+           *_HOME,
            ("business.vehicle.placed_in_service", "Vehicle: first used for business on (YYYY-MM-DD)", "text"),
            ("business.vehicle.business_miles", "Vehicle: business miles in the year", "text"),
            ("business.vehicle.commuting_miles", "Vehicle: commuting miles, 0 if none", "text"),
@@ -323,7 +341,15 @@ def _group(business, name):
         true = found.pop("facts_true", None) == "1"
         business[name] = {**{k: int(v) if v.isdigit() and k != "gross_income_from_home" else v for k, v in found.items()},
                           "facts": dict.fromkeys(SIMPLE_FACTS, true)}
-    elif found:
+    elif set(found) - {"owns_home", "facts_true"} and name == "home_expenses":
+        whole = lambda text: int(text) if text.isdigit() else text
+        business[name] = {**{key: found.get(key, "") for key in ("first_used", "gross_income_from_home", "carryover_operating",
+                                                                 "carryover_depreciation", "home_basis", "land_value")},
+                          **{key: whole(found.get(key, "")) for key in ("home_square_feet", "office_square_feet")},
+                          "owns_home": found.get("owns_home") == "1", "facts": dict.fromkeys(HOME_FACTS, found.get("facts_true") == "1"),
+                          **{column: {line: found[f"{column}.{line}"] for line in lines if f"{column}.{line}" in found}
+                             for column, lines in (("indirect", INDIRECT), ("direct", DIRECT))}}
+    elif found and name != "home_expenses":
         true = found.pop("facts_true", None) == "1"
         business[name] = {**found, "facts": dict.fromkeys(STOCK_FACTS, true)}
 
@@ -376,7 +402,7 @@ def build(values):
         expenses = {key.split(".", 1)[1]: business.pop(key) for key in list(business) if key.startswith("expenses.")}
         business.pop("no_1099_payments", None)
         business.pop("materially_participated", None)
-        for name in ("vehicle", "inventory", "other_expenses", "home_office"):
+        for name in ("vehicle", "inventory", "other_expenses", "home_office", "home_expenses"):
             _group(business, name)
         if on("business.will_file_1099s"):
             business["will_file_1099s"] = True

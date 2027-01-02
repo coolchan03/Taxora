@@ -1388,3 +1388,68 @@ def test_the_entry_form_takes_2026_early_withdrawals():
     row = lambda **more: individual_entry.build({**typed, **{"early_withdrawals.taxpayer." + k: v for k, v in more.items()}})["early_withdrawals"]["taxpayer"]
     assert row(excepted="0")["exception"] == "none" and row(excepted="5")["exception"] == "" and row(exception="05")["exception"] == "05"
     assert individual_entry.build({"tax_year": "2026", "no_early_withdrawals": "1"})["no_early_withdrawals"] is True
+
+
+def home_owner(**change):
+    """50,000 of profit before a tenth of the home: 300 + 2,050 + 615 of depreciation is 2,965."""
+    from taxora.individual_home import FACTS_2026
+    q = owner("51000")
+    q["business"]["home_expenses"] = {
+        "home_square_feet": 1600, "office_square_feet": 160, "first_used": "2025-04-01", "owns_home": True, "gross_income_from_home": "51000",
+        "indirect": {"16": "12000", "17": "4000", "18": "1500", "21": "3000"}, "direct": {"20": "300"}, "carryover_operating": "0",
+        "carryover_depreciation": "0", "home_basis": "300000", "land_value": "60000", "facts": dict.fromkeys(FACTS_2026, True), **change}
+    return q
+
+
+def test_2026_actual_home_costs_fill_form_8829():
+    from taxora import individual_home, individual_2026 as year
+    extra = f._compute(home_owner())[3]
+    c, sheet = extra["income"]["schedule_c"], individual_home.form_8829_2026(extra["income"]["home"])
+    assert [Decimal(c[n]) for n in ("line29", "line31")] == [50000, 47035]
+    page = year._schedule_c(home_owner(), c)
+    assert Decimal(page[1, "30"]) == 2965 and (1, "30.home_sqft") not in page
+    assert [Decimal(sheet[1, n]) for n in ("1", "2", "3", "7", "8", "16.b", "17.b", "18.b", "21.b", "20", "23.b", "23", "24", "26", "27", "30",
+                                           "33", "36", "37", "38", "39", "40", "41", "42")] == [
+        Decimal(v) for v in "160 1600 10 10 50000 12000 4000 1500 3000 300 20500 300 2050 2350 2350 615 615 2965 300000 60000 240000 24000 2.564 615".split()]
+
+
+def test_2026_home_costs_over_the_income_carry_to_2027():
+    """1,900 of home income less 1,000 leaves 900: operating costs use it, and the rest carries over."""
+    from taxora import individual_home
+    sheet = individual_home.form_8829_2026(f._compute(home_owner(gross_income_from_home="1900"))[3]["income"]["home"])
+    assert [Decimal(sheet[1, n]) for n in ("8", "27", "28", "36", "43", "44")] == [900, 900, 0, 900, 1450, 615]
+
+
+@pytest.mark.parametrize("change, why", [
+    (dict(first_used="2026-02-01"), "first used"),
+    (dict(owns_home=False), "renter"),
+    (dict(facts={}), "used_through_the_end_of_2026"),
+])
+def test_2026_home_costs_it_cannot_figure_are_refused(change, why):
+    with pytest.raises(ValueError, match=why):
+        f.compute(home_owner(**change))
+
+
+def test_2026_takes_one_home_office_method():
+    q = home_owner()
+    q["business"]["home_office"] = home_worker()["business"]["home_office"]
+    with pytest.raises(ValueError, match="both"):
+        f.compute(q)
+
+
+def test_the_2026_form_8829_reaches_the_copy():
+    text = [p.extract_text() for p in copy_of(home_owner()).pages]
+    form, = [t for t in text if "Expenses for Business Use of Your Home" in t]
+    assert "Sam Sample" in form and "2965" in form
+
+
+def test_the_entry_form_takes_2026_actual_home_costs():
+    from taxora import individual_entry
+    h = "business.home_expenses."
+    given = home_owner()["business"]["home_expenses"]
+    typed = {"tax_year": "2026", "filing_status": "single", "has_business": "1", h + "facts_true": "1", h + "owns_home": "1",
+             **{h + k: str(v) for k, v in given.items() if k not in ("facts", "owns_home", "indirect", "direct")},
+             **{f"{h}{column}.{line}": v for column in ("indirect", "direct") for line, v in given[column].items()}}
+    assert set(typed) <= {name for _title, fields in individual_entry.SECTIONS for name, *_ in fields}
+    assert individual_entry.build(typed)["business"]["home_expenses"] == given
+    assert "home_expenses" not in individual_entry.build({"has_business": "1"})["business"]

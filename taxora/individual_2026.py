@@ -18,6 +18,7 @@ from . import individual_care_2026
 from . import individual_early
 from . import individual_filing_savings as savings
 from . import individual_other_income as misc
+from . import individual_home
 from . import individual_rental_2026 as rental
 from . import individual_simple_business as individual_business
 from . import print_2026
@@ -221,6 +222,10 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
         parts.append(("8995", _form8995(q, result["trace"]["qbi"], names)))
     if high:
         parts.append(("8959", {**_form8959(high), **named}))
+    if income["home"]:
+        person = q[q["business"]["who"]]
+        parts.append(("8829", {**individual_home.form_8829_2026(income["home"]), (1, "w_name"): f"{person['first']} {person['last']}",
+                               (1, "w_ssn"): person["ssn"]}))
     if "8582" in rentals:
         parts.append(("8582", {**rentals["8582"], **named}))
     writer = PdfWriter()

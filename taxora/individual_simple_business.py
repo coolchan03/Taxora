@@ -18,7 +18,7 @@ from .text_fit import too_wide
 
 FIELDS = ("who", "description", "code", "name", "ein", "gross_receipts", "returns", "expenses",
           "materially_participated", "made_1099_payments")
-ONLY_2026 = ("loss_all_at_risk", "qbi_loss_from_2025", "inventory", "vehicle", "will_file_1099s", "other_expenses", "home_office")
+ONLY_2026 = ("loss_all_at_risk", "qbi_loss_from_2025", "inventory", "vehicle", "will_file_1099s", "other_expenses", "home_office", "home_expenses")
 LOSS_LIMIT = Decimal("200000")  # well under the amount that calls for Form 461, so a larger loss is refused, not figured
 # Line 9 needs Part IV vehicle facts and line 13 needs Form 4562.
 EXPENSES = tuple(line for line in EXPENSE_LINES if line not in ("9", "13"))
@@ -86,6 +86,10 @@ def figure(q, wages, money, year=2025):
     taken = dict(gross_receipts=f"{receipts:.2f}", returns=f"{returns:.2f}", other_income="0", cogs=f"{sold:.2f}",
                  expenses=spent, line27a="0", other_expenses=others, vehicle=vehicle, tax_year=year)
     c = schedule_c(**taken, home_office="0")
+    if individual_home.ENTRIES <= set(b):
+        raise _no("Give business home_office or home_expenses, not both.")
+    if "home_expenses" in b:
+        c = schedule_c(**taken, home_office=f"{home_costs(q, c)['schedule_c_line30']:.2f}", form8829=True)
     if "home_office" in b:
         # The 2026 Instructions for Schedule C keep $5 a square foot, 300 square feet and the same worksheet.
         office = individual_home.simplified(b["home_office"], c)
@@ -99,6 +103,12 @@ def figure(q, wages, money, year=2025):
     se = schedule_se(line_1a="0", line_1b="0", line_2=c["line31"], line_5a="0", line_8a=f"{wages:.2f}",
                      line_8b="0", line_8c="0", optional_method=False, year=year)
     return c, se if Decimal(se["lines"].get("12") or "0") else None
+
+
+def home_costs(q, c):
+    """The 2026 Form 8829 lines, or None. Only Schedule C line 28 and above matter, so `c` may already have line 30."""
+    given = q.get("business", {}).get("home_expenses")
+    return individual_home.actual(q, given, c, 2026) if given is not None else None
 
 
 def _others(b, money):
@@ -119,8 +129,9 @@ def extra_2026(b, c):
     out = {}
     if b["made_1099_payments"]:
         out[1, "I.yes"] = out[1, "J.yes" if b["will_file_1099s"] else "J.no"] = "X"
-    if "home_office" in b:
+    if individual_home.ENTRIES & set(b):
         out[1, "30"] = f"{Decimal(c['line29']) - Decimal(c['line31']):.2f}"
+    if "home_office" in b:
         out[1, "30.home_sqft"], out[1, "30.business_sqft"] = (str(b["home_office"][k]) for k in ("home_square_feet", "office_square_feet"))
     goods = full._inventory(b)
     if goods:

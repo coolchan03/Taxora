@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-02: actual home office costs on a mailed 2026 Form 1040
+
+- **`individual_home.actual`** now takes 2026 and fills Form 8829, with what can't be used carried to 2027. Hand check: a tenth of 20,500
+  of costs, 300 of direct repairs and 615 of depreciation is 2,965.
+- **Checked:** Schedule C page 1, Form 8829 and the phone screen were looked at.
+
 ## 2027-01-02: the tax on early withdrawals on a mailed 2026 Form 1040
 
 - **Fixed:** a 2026 copy with taxable IRA or pension money didn't ask about withdrawals before age 59½, so the 10% tax could be missed. It

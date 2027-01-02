@@ -173,7 +173,7 @@ business with a profit or a loss (Schedules C, SE and 2, Form 8995), stock sales
 standard deduction, including age 65 and the senior deduction (Schedule 1-A); up to ten dependents (the fifth and later ones print on a statement page, and the fill-in form takes eight) with the child
 tax credit that reduces tax (Schedule 8812); the child and dependent care credit (Form 2441); the
 retirement savings credit (Form 8880); W-2 tips, W-2 overtime and car loan interest (Schedule 1-A);
-health savings accounts (Form 8889) within the limit; a home office by the simplified method;
+health savings accounts (Form 8889) within the limit; a home office by the simplified method or actual costs (Form 8829);
 high Medicare wages (Form 8959); up to three rental properties (Schedule E, Form 8582); traditional IRA contributions, and Roth conversions (Form 8606); early withdrawals (Form 5329). Income can be up to $250,000 on a joint return, $125,000 on a separate one and $200,000 on others.
 Use `born_before_1962` in place of `born_before_1961`.
 
@@ -204,7 +204,7 @@ On a 2026 file, `child_care` can hold `benefits`, as in 2025, with the years in 
 
 On a 2026 file, `high_income` holds `medicare_tax_withheld` and one fact, `no_railroad_pay_form_4137_or_form_8919`.
 
-On a 2026 file, `business` can hold `home_office`, in the same shape as in 2025.
+On a 2026 file, `business` can hold `home_office` or `home_expenses`, in the same shape as in 2025, with the fact `used_through_the_end_of_2026`.
 
 On a 2026 file, `hsa` and `second_hsa` have the same shape as in 2025, but the names with a year in them move on by one:
 `age_55_by_end_of_2026`, `contributions_made_by_april_15_2027` and `no_testing_period_failed_in_2026`. Contributions over the limit are refused.

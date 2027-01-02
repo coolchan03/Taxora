@@ -247,6 +247,7 @@ def _checked(q):
     half = Decimal(se["lines"]["13"]) if se else Decimal(0)
     income["business"] = Decimal(c["line31"]) - half if c else Decimal(0)
     income["schedule_c"], income["schedule_se"] = c, se
+    income["home"] = individual_business.home_costs(q, c) if c else None
     given = q.get("adjustments", {})
     names = ADJUSTMENTS + (("early_withdrawal_penalty",) if _year(q) == 2026 else ())
     if type(given) is not dict or set(given) - set(names):
