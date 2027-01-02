@@ -107,7 +107,8 @@ def _form8995(q, qbi, names):
     return page
 
 
-def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, names, template_dir):
+def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, names, template_dir,
+          education=None):
     """The unstamped PDF: Form 1040, then Schedules 1, B, D and 8812 as the return needs them."""
     folder = Path(template_dir)
     data = result["form1040"]
@@ -127,6 +128,8 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
     if review._nonzero(data, "23"):
         page = review._page_values("1040s2", review._schedule2(result, data))
         parts.append(("1040s2", {**page, **named}))
+    if review._nonzero(data, "20"):
+        parts.append(("1040s3", {**named, (1, "3"): f"{Decimal(data['20']):.2f}", (1, "8"): f"{Decimal(data['20']):.2f}"}))
     if schedule_b:
         parts.append(("1040sb", schedule_b))
     if income["schedule_c"]:
@@ -149,11 +152,16 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
         parts.append(("1040s8", {**review._page_values("1040s8", values, checks), **named}))
     if income["schedule_c"] and review._nonzero(data, "13a"):
         parts.append(("8995", _form8995(q, result["trace"]["qbi"], names)))
+    parts += [("8863", page) for page in education or ()]
     writer = PdfWriter()
+    seen = set()
     for form, values in parts:
         print_2026.require_printable(form, folder)
         template = folder / print_2026.PRINT_FORMS_2026[form]
-        writer.append(PdfReader(BytesIO(fill_form(form, 2026, template, values))))
+        filled = PdfReader(BytesIO(fill_form(form, 2026, template, values)))
+        # A further student takes only page 2 of Form 8863.
+        writer.append(filled, pages=[1] if form == "8863" and form in seen else None)
+        seen.add(form)
     out = BytesIO()
     writer.write(out)
     return out.getvalue()

@@ -22,6 +22,7 @@ from pypdf import PdfReader, PdfWriter
 
 from . import individual_2026
 from . import individual_business
+from . import individual_education
 from .corporate_filing import _stamped_page, mail_problems
 from .diagnostics import refuse
 from .eic_2025 import LIMIT
@@ -75,7 +76,7 @@ PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "co
          "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers",
          "earned_income_credit", "itemized",
          "business", "adjustments",
-         "tax_year", "citizen_or_work_authorized", "decline_earned_income_credit", "mfs"}
+         "tax_year", "citizen_or_work_authorized", "decline_earned_income_credit", "mfs", "education"}
 OPTIONAL = PARTS - {"filing_status", "taxpayer", "address", "digital_assets", "confirm", "income", "payments"}
 # Added to the standard deduction for each box checked on line 12d (Standard Deduction Chart).
 AGE_OR_BLIND = {"single": 2000, "hoh": 2000, "mfj": 1600, "mfs": 1600}
@@ -543,10 +544,11 @@ def _compute(q):
                "12e": itemized["17"] if itemized else standard, "13b": senior["43" if year == 2026 else "38"] if senior else 0, "25d": withheld,
                "26": payments["estimated_payments"], "30": 0}
     capital = _capital(q, income)
+    education = individual_education.checked(q, year)
     result = form1040_from_data(filing_status=q["filing_status"], itemized=bool(itemized), tax_year=year,
                                 schedule_a_line7=f"{itemized['7']:.2f}" if itemized else None,
                                 lines={line: f"{Decimal(v):.2f}" for line, v in entered.items()},
-                                child_credits=children, eic=_eic(q, income),
+                                child_credits=children, eic=_eic(q, income), education=education,
                                 capital={"schedule_d": capital} if capital else None,
                                 schedule_c=income["schedule_c"], schedule_se=income["schedule_se"],
                                 qbi={"trades": [dict({"qbi": f"{income['business']:.2f}"},
@@ -568,6 +570,14 @@ def _compute(q):
     if year == 2026 and Decimal(lines.get("28", "0")):
         raise _no("The refundable child tax credit needs the 2026 Schedule 3-A, which the IRS has not posted.",
                   "Wait for the final Schedule 3-A.")
+    if education:
+        refundable, nonrefundable = (Decimal(lines.get(n) or "0") for n in ("29", "20"))
+        if not refundable and not nonrefundable:
+            raise _no("The education credit on this return is zero (income or tax leaves no room for it).",
+                      "Remove education.")
+        if year == 2026 and refundable:
+            raise _no("The refundable American opportunity credit needs the 2026 Schedule 3-A, which the IRS has "
+                      "not posted.", "Wait for the final Schedule 3-A.")
     schedule1 = {}
     if income["unemployment"]:
         schedule1.update({(1, "7"): f"{income['unemployment']:.2f}", (1, "10"): lines["8"]})
@@ -580,6 +590,7 @@ def _compute(q):
     extra = {"schedule1": schedule1 or None, "se_tax": se_tax,
              "qbi": result["trace"].get("qbi"), "result": result,
              "eic": result["trace"].get("eic"), "schedule_a": itemized,
+             "education": result["trace"]["form8863"] if education else None,
              "schedule_d": result["trace"]["schedule_d"] if capital else None, "income": income}
     return lines, result["trace"].get("schedule8812") if children else None, senior, extra
 
@@ -731,8 +742,9 @@ def build_pdf(q, template_dir, *, approval=None):
         if extra["schedule_d"]:
             sales = {k: v for k, v in _schedule_d(q, extra["income"], extra["schedule_d"]).items()
                      if k in [box for row in SALES for box in row[2:4]]}
+        study = individual_education.pages(q, extra["education"], _names(q)) if extra["education"] else None
         pdf = individual_2026.build(q, lines, extra["result"], kids, schedule_b, sales, senior, income=extra["income"],
-                                    names=_names(q), template_dir=template_dir)
+                                    names=_names(q), template_dir=template_dir, education=study)
         return pdf if approval is not None else _stamped(pdf)
     values = _convert("1040", lines, 2025)
     values.update(_header_values(q))
@@ -759,8 +771,28 @@ def build_pdf(q, template_dir, *, approval=None):
         rows = extra["eic"]["schedule_eic"]["children"]
         if any(r["qualifies"] for r in rows):
             forms["1040sei"] = _schedule_eic(q, rows)
-    pdf, _ = build_return_set("1040", forms, template_dir, required=sorted(set(forms) - {"1040"}))
+    if extra["education"]:
+        forms["8863"] = individual_education.pages(q, extra["education"], _names(q))
+        if Decimal(lines["20"]):
+            forms["1040s3"] = {(1, "w1"): _names(q), (1, "w2"): q["taxpayer"]["ssn"],
+                               (1, "3"): lines["20"], (1, "8"): lines["20"]}
+    pdf, manifest = build_return_set("1040", forms, template_dir, required=sorted(set(forms) - {"1040"}))
+    pdf = _without_blank_firsts(pdf, manifest)
     return pdf if approval is not None else _stamped(pdf)
+
+
+def _without_blank_firsts(pdf, manifest):
+    """Further students take only page 2 of Form 8863; drop the unused page 1 of those copies."""
+    extra = {f["first_page"] - 1 for f in manifest["forms"] if f["form"] == "8863" and f["instance"] > 1}
+    if not extra:
+        return pdf
+    writer = PdfWriter()
+    writer.append(PdfReader(BytesIO(pdf)))
+    for index in sorted(extra, reverse=True):
+        del writer.pages[index]
+    out = BytesIO()
+    writer.write(out)
+    return out.getvalue()
 
 
 def _stamped(pdf):

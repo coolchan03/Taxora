@@ -3,6 +3,7 @@
 build() turns what was typed into the return file taxora.individual_filing takes; that module does all the
 checking, so nothing is validated twice here.
 """
+from taxora.form8863 import AOC_QUESTIONS
 from taxora.individual_filing import CONFIRM_NOT, DEPENDENT, INCOME, RELATIONS
 
 # kind: "text", "bool" (a check box), or a tuple of choices.
@@ -40,6 +41,9 @@ _DEPENDENT = {"first": "First name", "last": "Last name", "ssn": "Social securit
 _BOOLS = ("lived_with_you_over_half_year", "lived_in_us", "full_time_student", "disabled", "us_citizen_or_resident",
           "meets_dependent_tests")
 DEPENDENT_ROWS, PAYER_ROWS = 4, 5
+STUDENT_ROWS = 3                                   # a return file can list four
+_AOC = ("Credit claimed for this student in 4 earlier years", "At least half-time in a degree program",
+        "Finished the first 4 years of college before this year", "Felony drug conviction")
 
 
 def _person(who, title):
@@ -75,6 +79,19 @@ SECTIONS = (
          ("earned_income_credit.spouse_birth_date", "Spouse birth date (YYYY-MM-DD)", "text"),
          ("could_be_child_of_another", "Someone else could claim me as their qualifying child", "bool"),
          ("no_prior_disallowance", "The IRS has never reduced or denied this credit for me", "bool")])]
+    + [(f"Education credit: student {n + 1}",
+        [(f"students.{n}.ssn", "Student's social security number (you, spouse or a dependent)", "text"),
+         (f"students.{n}.credit", "Credit (aoc: American opportunity, llc: lifetime learning)", ("aoc", "llc")),
+         (f"students.{n}.expenses", "Qualified expenses after tax-free aid", "text"),
+         (f"students.{n}.institution.name", "School name", "text"),
+         (f"students.{n}.institution.address", "School address", "text"),
+         (f"students.{n}.institution.ein", "School employer ID number (Form 1098-T)", "text"),
+         (f"students.{n}.institution.received_1098t", "Received Form 1098-T for this year", "bool"),
+         (f"students.{n}.institution.prior_1098t_box7", "Last year's 1098-T had box 7 checked", "bool"),
+         (f"students.{n}.institution.no_1098t_exception", "No 1098-T, but an instructions exception applies", "bool")]
+        + [(f"students.{n}.{question}", label, "bool") for question, label in zip(AOC_QUESTIONS, _AOC)]
+        + ([("no_refundable_aoc", "I am under 24 and cannot take the refundable part (Form 8863 line 7)", "bool")]
+           if n == 0 else [])) for n in range(STUDENT_ROWS)]
     + [("Self-employment (Schedule C)",
         [("has_business", "I had a business (cash method, one business, made a profit)", "bool"),
          ("business.who", "Whose business (taxpayer or spouse; blank means you)", "text"),
@@ -156,6 +173,22 @@ def build(values):
         q["business"] = dict(business, who=business.get("who") or "taxpayer", expenses=expenses,
                              materially_participated=on("business.materially_participated"),
                              made_1099_payments=not on("business.no_1099_payments"))
+    students = []
+    for n in range(STUDENT_ROWS):
+        row, school = part(f"students.{n}."), part(f"students.{n}.institution.")
+        if not row.get("ssn"):
+            continue
+        flags = ("received_1098t", "prior_1098t_box7", "no_1098t_exception")
+        student = {"ssn": row["ssn"], "credit": row.get("credit", ""), "expenses": row.get("expenses", ""),
+                   "institution": {"name": school.get("name", ""), "address": school.get("address", ""),
+                                   "ein": school.get("ein", ""),
+                                   **{k: school.get(k) == "1" for k in flags[:2]},
+                                   **({flags[2]: True} if school.get(flags[2]) == "1" else {})}}
+        if student["credit"] == "aoc":
+            student["answers"] = {q_: row.get(q_) == "1" for q_ in AOC_QUESTIONS}
+        students.append(student)
+    if students:
+        q["education"] = {"students": students, "no_refundable_aoc": on("no_refundable_aoc")}
     adjustments = part("adjustments.")
     if adjustments:
         q["adjustments"] = adjustments

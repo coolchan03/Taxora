@@ -30,6 +30,14 @@ Not on a separate return: the earned income credit, the student loan deduction a
 Security benefits need `lived_apart_all_year`. Income over $125,000 is refused. Community property splitting is not
 figured: in a community property state, enter your share.
 
+## Education credits
+
+Add `"education": {"students": [...], "no_refundable_aoc": false}`. Each student (up to four, one Form 8863 Part III
+page each) is you, your spouse or a listed dependent: `{"ssn", "credit": "aoc" or "llc", "expenses", "institution":
+{"name", "address", "ein", "received_1098t", "prior_1098t_box7"}}`, plus `"answers"` to Form 8863 lines 23-26 for
+`aoc`. Without Form 1098-T, set `no_1098t_exception` only after checking the instructions. For 2026 only the
+nonrefundable credit can be printed, and filer and student need a work-valid social security number.
+
 ## Tax year 2026 Form 1040
 
 Put `"tax_year": 2026` and `"citizen_or_work_authorized": {"taxpayer": true}` (add `"spouse"` on a joint return)
