@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-02: farm losses on mailed Forms 1040
+
+- 2025 and 2026 copies take a farm loss of up to 200,000 with all of the investment at risk. Hand check: 10,000 of crops less 20,500 of costs takes
+  10,500 off 60,000 of wages, no Schedule SE prints, and Form 8995 carries 10,500 to next year.
+- **Checked:** Schedule F and Form 8995 were looked at for both years, and the questions on a phone-size screen.
+
 ## 2027-01-02: crop-share farm rentals on mailed Forms 1040
 
 - 2025 and 2026 copies take `farm_rental`: Form 4835, Schedule E lines 40 to 42 and Schedule 1 line 5. Hand check: 23,000 of income less 5,000

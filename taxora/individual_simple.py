@@ -461,8 +461,8 @@ TAXABLE = ("wages", "interest", "dividends", "pensions_taxable", "ira_taxable", 
 
 def _social_security(status, income):
     other = sum(income[k] for k in TAXABLE)
-    if other < 0 and (income["business"] < 0 or income["rental"] < 0):
-        raise _no("The business or rental loss is more than the other income, which may leave a net operating loss.",
+    if other < 0 and (income["business"] < 0 or income["farm"] < 0 or income["rental"] < 0):
+        raise _no("The business, farm or rental loss is more than the other income, which may leave a net operating loss.",
                   "Prepare the net operating loss by hand.")
     if status == "mfs":
         if not income["social_security"]:

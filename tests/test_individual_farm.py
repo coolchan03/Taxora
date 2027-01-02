@@ -59,7 +59,7 @@ def test_wages_use_up_the_social_security_limit(year):
 
 @YEARS
 @pytest.mark.parametrize("change, words", [
-    ({"income": {"2": "100"}}, "profit"), ({"expenses": {"14": "500"}}, "takes only"), ({"expenses": {"10": "500"}}, "takes only"),
+    ({"income": {"2": "100"}}, "loss_all_at_risk"), ({"loss_all_at_risk": True}, "loss_all_at_risk"), ({"income": {"2": "100"}, "expenses": {"16": "300000"}, "loss_all_at_risk": True}, "200,000"), ({"income": {"2": "100"}, "loss_all_at_risk": False}, "loss_all_at_risk"), ({"expenses": {"14": "500"}}, "takes only"), ({"expenses": {"10": "500"}}, "takes only"),
     ({"income": {"3a": "500"}}, "takes only"), ({"income": {"2": "60000", "4a": "1", "4b": "2"}}, "4b"), ({"code": "11"}, "six digits"),
     ({"activity": " "}, "activity"), ({"made_1099_payments": True}, "will_file_1099s"), ({"owner": "spouse"}, "owner"),
     ({"social_security_wages": "5"}, "medicare_wages"), ({"facts": {**dict.fromkeys(FACTS, True), FACTS[0]: False}}, FACTS[0])])
@@ -142,3 +142,61 @@ def test_both_entry_forms_take_a_farm():
     del typed["farm.no_1099_payments"]
     assert e.build({**typed, "farm.will_file_1099s": "1"})["farm"] == {**FARM, "made_1099_payments": True, "will_file_1099s": True}
     assert "farm" not in e.build({"tax_year": "2026", "none_apply": "1"})
+
+
+def losing(year, wages="60000", **farm):
+    """10,000 of crops less 20,500 of costs is a loss of 10,500."""
+    return farmer(year, wages=wages, **{"income": {"2": "10000"}, "loss_all_at_risk": True, **farm})
+
+
+@YEARS
+def test_a_loss_comes_off_other_income(year):
+    lines = ENGINE[year].compute(losing(year))
+    assert [Decimal(lines[n]) for n in ("8", "11a")] == [-10500, 49500]
+    assert not Decimal(lines.get("10") or 0) and not Decimal(lines.get("23") or 0) and not Decimal(lines.get("13a") or 0)
+
+
+@YEARS
+def test_a_loss_over_the_other_income_is_refused(year):
+    with pytest.raises(DiagnosticError, match="net operating loss"):
+        ENGINE[year].compute(losing(year, wages="5000"))
+
+
+@YEARS
+def test_a_farm_that_breaks_even_changes_nothing(year):
+    q = losing(year, income={"2": "20500"})
+    del q["farm"]["loss_all_at_risk"]
+    lines = ENGINE[year].compute(q)
+    assert Decimal(lines["11a"]) == 60000 and not Decimal(lines.get("23") or 0)
+
+
+@YEARS
+def test_the_copy_shows_the_loss_and_carries_it_to_next_year(year):
+    from pypdf import PdfReader
+    done = PdfReader(BytesIO(copied(year, losing(year))))
+    pages = [p.extract_text() for p in done.pages]
+    sheet = next(p for p in pages if "Profit or Loss From Farming" in p)
+    assert "-10500.00" in sheet or "(10500.00" in sheet
+    assert not any("Self-Employment Tax" in p and "Maximum amount of combined wages" in p for p in pages)
+    deduction = next(p for p in pages if "Qualified Business Income" in p and "Corn and soybeans" in p)
+    assert deduction.count("10500.00") >= 3              # line 1, line 2 and the loss carried to next year
+
+
+@YEARS
+def test_the_loss_box_is_checked(year):
+    from taxora import individual_farm
+    q = losing(year)
+    sheet = individual_farm.schedule_f(q, individual_farm.figure(q, {"medicare_wages": Decimal(60000)}, year), year)
+    assert sheet[1, "36a" if year == 2026 else "cb10"] == "X" and sheet[1, "34"] == "-10500.00"
+
+
+def test_both_forms_take_the_loss_answer():
+    from taxora import individual_entry as e, individual_filing_form as form
+    q = losing(2025)
+    values = form.from_return(q)
+    assert form.to_return(values) == q and form.unanswered(values) == []
+    typed = {"tax_year": "2026", "none_apply": "1", "farm.activity": "Corn", "farm.loss_all_at_risk": "1"}
+    assert set(typed) <= {field for _title, fields in e.SECTIONS for field, *_ in fields}
+    assert e.build(typed)["farm"]["loss_all_at_risk"] is True
+    del typed["farm.loss_all_at_risk"]
+    assert "loss_all_at_risk" not in e.build(typed)["farm"]

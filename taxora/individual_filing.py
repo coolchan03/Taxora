@@ -191,7 +191,7 @@ def _checked(q):
         adjustments += interest
     agi = total - adjustments
     if agi < 0:
-        raise _no("The business or rental loss is more than the other income, which may leave a net operating loss.",
+        raise _no("The business, farm or rental loss is more than the other income, which may leave a net operating loss.",
                   "Prepare the net operating loss by hand.")
     if agi < EIC_LIMIT[status == "mfj"][min(children, 3)] \
             and "earned_income_credit" not in q and claimed.ENTRY not in q and statuses.may_claim_eic(q) and not schedules.credit_impossible(q, income, children):
@@ -389,6 +389,7 @@ def _figured(q):
         if qbi:
             attached["8995"].update(passthrough.form_8995_rows(farm, 0))
             attached["8995"].update({(1, line): qbi["line_candidates"][line] for line in ("2", "4", "5")})
+            attached["8995"][1, "16"] = qbi["line_candidates"]["16"].lstrip("-")       # the form prints the parentheses
     elif partner:
         attached.update(passthrough.work_values(q, partner, money(lines["10"])))
     if k1 and k1["qbi"]:

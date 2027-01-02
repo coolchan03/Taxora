@@ -86,7 +86,7 @@ More of the app works without writing files by hand, and more returns can be mai
 - **Adoption credit (Form 8839)** on 2025 Form 1040 copies to mail, for up to three children, with the part that is paid back.
 - **Wages with no social security tax withheld (Form 8919)**, for someone paid as a contractor who was really an employee, on 2025 and 2026 Form 1040 copies to mail.
 - **Tips not reported to an employer (Form 4137)** on 2025 and 2026 Form 1040 copies to mail.
-- **Farm income (Schedule F)** on 2025 and 2026 Form 1040 copies to mail, for one cash-method farm with a profit.
+- **Farm income (Schedule F)** on 2025 and 2026 Form 1040 copies to mail, for one cash-method farm with a profit or a loss. A loss needs all of the investment at risk and enough other income, and is carried to next year on Form 8995.
 - **Fixed: Additional Medicare Tax on Form 1040 copies with a business.** It was missed when Medicare pay and self-employment earnings passed the limit only together. Versions 1.0.17 to 1.0.22 have this error for 2025, and 1.0.20 to 1.0.22 for 2026.
 - **Tax on a child's investment income (Form 8615)** on 2025 Form 1040 copies to mail, figured from a parent's taxable income.
 - **A single filer someone else can claim**, such as a student, on 2025 and 2026 Form 1040 copies to mail, with the smaller standard deduction.

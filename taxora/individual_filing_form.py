@@ -362,8 +362,8 @@ def _trade(b):
         _ask(b + "vehicle.evidence_is_written", "Is the evidence for the miles in writing?", when=car)]
 
 
-def _loss(b):
-    return _ask(b + "loss_all_at_risk", "If there is a loss, is all the money put into the business at risk?",
+def _loss(b, what="business"):
+    return _ask(b + "loss_all_at_risk", f"If there is a loss, is all the money put into the {what} at risk?",
              "Leave blank if there is no loss.", optional=True)
 
 
@@ -388,8 +388,9 @@ def _farm():
         *(_money(f"{f}income.{line}", f"{individual_farm.INCOME_LABELS[line]} (line {line})") for line in individual_farm.INCOME),
         *(_money(f"{f}expenses.{line}", f"{individual_farm.EXPENSE_LABELS[line]} (line {line})") for line in individual_farm.expense_lines(2025)),
         _money(f + "social_security_wages", "Owner's W-2 social security wages (boxes 3 and 7)", "Enter 0 for none.", optional=False),
+        _loss(f, "farm"),
         *(_fact(f"{f}facts.{name}", label) for name, label in zip(individual_farm.FACTS, individual_farm.FACT_LABELS))],
-        gate=_ask("gate.farm", "Is there a farm?", "A cash-method farm with a profit. It can't be combined with a business or a Schedule K-1, and "
+        gate=_ask("gate.farm", "Is there a farm?", "A farm on the cash method. It can't be combined with a business or a Schedule K-1, and "
                   "car and truck costs, depreciation and conservation costs are not taken."),
         tables=[_other_expenses(f, individual_farm.ROWS)])
 

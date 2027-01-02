@@ -404,8 +404,9 @@ SECTIONS = (
         + [("farm.social_security_wages", "The owner's own W-2 boxes 3 and 7, 0 if none", "text"),
            ("farm.no_1099_payments", "The farm made no payments that require Form 1099", "bool"),
            ("farm.will_file_1099s", "It made such payments, and the Forms 1099 were or will be filed", "bool"),
+           ("farm.loss_all_at_risk", "The farm has a loss, and all the money put into it is at risk", "bool"),
            ("farm.facts_true", "All of these are true: " + "; ".join(text[0].lower() + text[1:] for text in farm.FACT_LABELS)
-            + ". The farm made a profit, and has no car and truck costs, depreciation or conservation costs to enter", "bool")]),
+            + ". The farm has no car and truck costs, depreciation or conservation costs to enter", "bool")]),
        ("Partnerships, S corporations, estates and trusts (Schedule K-1, 2026 only)",
         [(f"k1_income.schedules.{n}.{name}", f"K-1 number {n + 1}: {label}", kind) for n in range(4) for name, label, kind in _SHARE]
         + [("k1_income.qbi_loss_from_2025", "Without a business on Schedule C: business loss carried from the 2025 Form 8995, line 16, 0 if none", "text"),
@@ -635,6 +636,7 @@ def build(values):
                      **({"ein": grown["ein"]} if "ein" in grown else {}),
                      "income": lines("income"), "expenses": lines("expenses"), "other_expenses": [row for row in rows if any(row.values())],
                      "made_1099_payments": paid, **({"will_file_1099s": on("farm.will_file_1099s")} if paid else {}),
+                     **({"loss_all_at_risk": True} if on("farm.loss_all_at_risk") else {}),
                      "facts": dict.fromkeys(farm.FACTS, on("farm.facts_true"))}
     land = part("farm_rental.")
     if set(land) - {"actively_participated"}:

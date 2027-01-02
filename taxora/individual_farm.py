@@ -1,10 +1,13 @@
-"""One cash-method farm with a profit on a 2025 or 2026 Form 1040 filing copy: Schedule F, Schedule SE line 1a and Form 8995.
+"""One cash-method farm on a 2025 or 2026 Form 1040 filing copy: Schedule F, Schedule SE line 1a and Form 8995.
 
 The totals come from `schedule_f`, `schedule_se` and the return engine. Sources: f1040sf--2025.pdf and f1040sf--2026.pdf (pinned), and the 2026
 Instructions for Schedule F, read as a stored web copy: the profit goes to Schedule 1 line 6 and Schedule SE line 1a, and prepaid supplies are
 limited when they pass half of the other expenses.
 
-Refused rather than guessed: a loss (excess farm losses, at-risk and net operating loss rules), the accrual method, cooperative distributions
+A loss is taken in full only when all of the investment is at risk (line 36a), the owner materially participated and the other income covers it.
+It is carried to next year on Form 8995 as a qualified business loss.
+
+Refused rather than guessed: a loss that needs Form 6198, Form 461 or a net operating loss computation, the accrual method, cooperative distributions
 or sales through a cooperative (Form 8995-A Schedule D), car and truck expenses, depreciation and conservation expenses (Form 4562 and the 25%
 limit), putting off crop insurance (an election statement), Conservation Reserve payments to someone with social security, and a farm beside
 a business or a Schedule K-1. Farm income averaging (Schedule J) and the optional self-employment method are choices, and are not offered.
@@ -14,6 +17,7 @@ from decimal import Decimal
 
 from .corporate_filing import mail_problems
 from .individual_schedules import _no, _whole_amount, header
+from .individual_business import LOSS_LIMIT
 from .individual_k1 import SE_LINES
 from .schedule_f import EXPENSE_LINES_BY_YEAR, INCOME_LINES, TAXABLE_PAIRS, compute_cash_method
 from .schedule_se import schedule_se
@@ -47,7 +51,7 @@ FACT_LABELS = ("The owner materially participated in the farm", "All of the farm
 BESIDE = ("business", "second_business", "k1_income", "business_deduction")
 # {what: (2025 key, 2026 key)}
 BOXES = {"name": ("w1", "w_name"), "ssn": ("w2", "w_ssn"), "activity": ("w3", "A"), "code": ("w4", "B"), "ein": ("w5", "D"), "cash": ("cb1", "C.cash"),
-         "took_part": ("cb3", "E.yes"), "paid": ("cb5", "F.yes"), "not_paid": ("cb6", "F.no"), "files": ("cb7", "G.yes"), "files_not": ("cb8", "G.no")}
+         "took_part": ("cb3", "E.yes"), "at_risk": ("cb10", "36a"), "paid": ("cb5", "F.yes"), "not_paid": ("cb6", "F.no"), "files": ("cb7", "G.yes"), "files_not": ("cb8", "G.no")}
 
 
 def expense_lines(year):
@@ -65,8 +69,8 @@ def check_beside(q):
 
 
 def _check(q, given, year):
-    if type(given) is not dict or REQUIRED - set(given) or set(given) - REQUIRED - {"ein", "will_file_1099s"}:
-        raise _no("farm needs: " + ", ".join(sorted(REQUIRED)) + "; with an ein if there is one, and will_file_1099s when Forms 1099 were due.")
+    if type(given) is not dict or REQUIRED - set(given) or set(given) - REQUIRED - {"ein", "will_file_1099s", "loss_all_at_risk"}:
+        raise _no("farm needs: " + ", ".join(sorted(REQUIRED)) + "; with an ein if there is one, will_file_1099s when Forms 1099 were due, and loss_all_at_risk with a loss.")
     if given["owner"] not in ("taxpayer", "spouse") or given["owner"] not in q:
         raise _no("farm owner must be taxpayer, or spouse on a joint return.")
     facts = given["facts"]
@@ -113,8 +117,11 @@ def figure(q, income, year=2025):
     text = lambda lines, amounts: {line: f"{amounts.get(line, ZERO):.2f}" for line in lines}
     totals = compute_cash_method(income=text(INCOME_LINES, taken), expenses=text(EXPENSE_LINES_BY_YEAR[year], {**spent, "24": spent.get("24a", ZERO) + spent.get("24b", ZERO)}), tax_year=year)["lines"]
     profit = Decimal(totals["34"])
-    if profit <= 0:
-        raise _no(f"Schedule F line 34 is {profit:,.2f}. Only a farm with a profit is figured here.", "Prepare a farm loss by hand.")
+    if given.get("loss_all_at_risk", profit >= 0 or None) is not True or "loss_all_at_risk" in given and profit >= 0:
+        raise _no("farm loss_all_at_risk must be true exactly when the farm has a loss"
+                  f" and all of the investment is at risk. Schedule F line 34 is {profit:,.2f}.", "A loss with some investment not at risk needs Form 6198, which is not printed.")
+    if profit < -LOSS_LIMIT:
+        raise _no("A farm loss over $200,000 may be limited by Form 461, which is not printed.", "Prepare this return by hand.")
     wages = _whole_amount(given["social_security_wages"], "farm social_security_wages")
     if wages > income["medicare_wages"]:
         raise _no("farm social_security_wages can't be more than medicare_wages.")
@@ -136,7 +143,7 @@ def schedule_f(q, done, year):
     """{(page, map key): text}"""
     given, (name, ssn) = q[ENTRY], owner_line(q, done)
     paid = given["made_1099_payments"]
-    shown = {"name": name, "ssn": ssn, "activity": given["activity"].strip(), "code": given["code"], "cash": "X", "took_part": "X",
+    shown = {"name": name, "ssn": ssn, "activity": given["activity"].strip(), "code": given["code"], "cash": "X", "took_part": "X", **({"at_risk": "X"} if done["profit"] < 0 else {}),
              "paid" if paid else "not_paid": "X", **({"files" if given["will_file_1099s"] else "files_not": "X"} if paid else {}),
              **({"ein": given["ein"].replace("-", "")} if given.get("ein") else {})}
     out = {(1, BOXES[what][year == 2026]): text for what, text in shown.items()}
