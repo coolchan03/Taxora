@@ -32,6 +32,7 @@ from . import individual_filing_savings
 from . import individual_high_income
 from . import individual_ira_2026
 from . import individual_ira_basis
+from . import individual_k1_2026
 from . import individual_other_income
 from . import individual_rental_2026
 from . import individual_simple_business as individual_business
@@ -84,7 +85,7 @@ INCOME = ("wages", "medicare_wages", "interest", "dividends", "qualified_dividen
 SALES = (("1a", "short_term", (1, "w3"), (1, "w4"), (1, "w6")),
          ("8a", "long_term", (1, "w19"), (1, "w20"), (1, "w22")))
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
-DETAILS_2026 = ("early_withdrawals", "no_early_withdrawals", "rentals", "ira_deduction", "ira_basis", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
+DETAILS_2026 = ("k1_income", "early_withdrawals", "no_early_withdrawals", "rentals", "ira_deduction", "ira_basis", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments",
          "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers",
          "earned_income_credit", "itemized",
@@ -268,10 +269,16 @@ def _checked(q):
     income["hsa_income"], income["hsa_deduction"] = individual_filing_savings.hsa_income(q), -individual_filing_savings.hsa_deduction(q)
     # Form 8582 line 6 leaves out half of self-employment tax, social security and the student loan deduction.
     income["rental"] = income["ira_deduction"] = Decimal(0)
+    share = individual_k1_2026.figure(q, income)
+    income["k1_share"] = share
+    income["k1"], income["k1_half"] = (share["net"], -share["half"]) if share else (Decimal(0),) * 2
+    income["partner"] = share["work"]["profit"] - share["half"] if share and share["work"] else Decimal(0)
+    if income["partner"] and share["half"]:
+        income["schedule_se"], half = share["work"]["se"], share["half"]
     income["rent"] = individual_rental_2026.figure(q, sum(income[k] for k in TAXABLE) + half)
     income["rental"] = income["rent"]["net"] if income["rent"] else Decimal(0)
-    income["ira_deduction"] = -individual_ira_2026.figure(q, sum(income[k] for k in TAXABLE), income["wages"], income["business"] + income["sep"])
-    income["basis"] = individual_ira_basis.figure_2026(q, income, income["wages"] + max(income["business"] + income["sep"], Decimal(0)))
+    income["ira_deduction"] = -individual_ira_2026.figure(q, sum(income[k] for k in TAXABLE), income["wages"], income["business"] + income["sep"] + income["partner"])
+    income["basis"] = individual_ira_basis.figure_2026(q, income, income["wages"] + max(income["business"] + income["sep"] + income["partner"], Decimal(0)))
     income["early"] = individual_early.figure_2026(
         q, income, sum(Decimal(sheet.get((2, "18"), "0")) for sheet in income["basis"])) if year == 2026 else None
     if adjust["student_loan_interest"] and q["filing_status"] == "mfs":
@@ -305,7 +312,7 @@ def _checked(q):
     declined = year == 2026 and q.get("decline_earned_income_credit") is True
     # A separate filer gets the credit only when living apart from the spouse with a qualifying child.
     barred = status == "mfs" and not (dependents and q["mfs"]["lived_apart_all_year"])
-    if (not barred and "earned_income_credit" not in q and (income["wages"] or income["business"]) and not too_old
+    if (not barred and "earned_income_credit" not in q and (income["wages"] or income["business"] or income["partner"]) and not too_old
             and not declined and total < limits[status == "mfj"][min(3, len(dependents))]):
         if year == 2026:
             raise _no("Income this low may qualify for the earned income credit, which needs the 2026 Schedule 3-A.",
@@ -386,7 +393,7 @@ def _only_2026(q):
         raise _no("The 2026 Form 1040 asks: give citizen_or_work_authorized true or false for each filer.")
 
 
-TAXABLE = ("wages", "interest", "dividends", "pensions_taxable", "ira_taxable", "unemployment", "capital", "business", "educator", "hsa_income", "hsa_deduction", "other", "penalty", "rental", "ira_deduction", "sep", "health")
+TAXABLE = ("wages", "interest", "dividends", "pensions_taxable", "ira_taxable", "unemployment", "capital", "business", "educator", "hsa_income", "hsa_deduction", "other", "penalty", "rental", "ira_deduction", "sep", "health", "k1", "k1_half")
 
 
 def _social_security(status, income):
@@ -451,7 +458,7 @@ def _itemized(q, agi, standard):
 
 def _schedule1(income):
     """The entered Schedule 1 amounts, or None."""
-    part1 = {line: f"{value:.2f}" for line, value in (("7", income["unemployment"]), ("8f", income["hsa_income"]), ("5", income["rental"]), *income["other_lines"].items())
+    part1 = {line: f"{value:.2f}" for line, value in (("7", income["unemployment"]), ("8f", income["hsa_income"]), ("5", income["rental"] + income["k1"]), *income["other_lines"].items())
              if value}
     part2 = {line: f"{value:.2f}" for line, value in (("11", -income["educator"]), ("13", -income["hsa_deduction"]), ("16", -income["sep"]), ("17", -income["health"]), ("18", -income["penalty"]), ("20", -income["ira_deduction"]), ("21", income["student_loan"]))
              if value}
@@ -579,14 +586,19 @@ def compute(q):
 
 
 def _qbi(q, income, year):
+    share = income["k1_share"]
+    shares = individual_k1_2026.trades(share) if share else []
     if not income["schedule_c"]:
-        return None
+        if not shares:
+            return None
+        carried = f"{share['carried']:.2f}"
+        return {"trades": shares, **({"qbi_loss_carryforward": carried, "qbi_loss_carryforward_active": carried} if share["carried"] else {})}
     trade = {"qbi": f"{income['business'] + income['sep'] + income['health']:.2f}"}
     if year == 2025:
         return {"trades": [trade]}
     carried = f"{_money(q['business']['qbi_loss_from_2025'], 'qbi_loss_from_2025'):.2f}"
     # All of last year's loss counts as active: the business is one the owner works in, and that gives the smaller deduction.
-    return {"trades": [{**trade, "materially_participates": True}],
+    return {"trades": [{**trade, "materially_participates": True}, *shares],
             **({"qbi_loss_carryforward": carried, "qbi_loss_carryforward_active": carried} if Decimal(carried) else {})}
 
 
@@ -607,6 +619,8 @@ def _compute(q):
                     "ss_medicare_withheld": f"{income['ss_medicare_withheld']:.2f}"}
         if income["schedule_c"]:
             children["business_profit"] = income["schedule_c"]["line31"]
+        elif income["partner"]:
+            children["business_profit"] = f"{income['k1_share']['work']['profit']:.2f}"
     withheld = payments["w2_withholding"] + payments["form1099_withholding"]
     status, flagged = q["filing_status"], _flags(q)
     social = _social_security(status, income)
@@ -634,8 +648,10 @@ def _compute(q):
     entered["25d"] = withheld
     spent = Decimal(individual_filing_savings.hsa_tax(q).get("17c", "0"))            # 20%; Schedule 2 line 13c for 2026
     amt = {"schedule1a_line43": senior["43"]} if year == 2026 and senior else {"schedule1a_line37": senior["37"]} if senior else {}
-    if income["rent"] and income["rent"]["most_amt"]:
-        amt["other_adjustments"] = {"2l": f"{income['rent']['most_amt']:.2f}"}            # the most it could be
+    rent_amt = income["rent"]["most_amt"] if income["rent"] else Decimal(0)               # the most it could be
+    share_amt = income["k1_share"]["amt"] if income["k1_share"] else Decimal(0)
+    if rent_amt or share_amt:
+        amt["other_adjustments"] = {"2l": f"{rent_amt + share_amt:.2f}"}
     early_tax = income["early"]["tax"] if income["early"] else Decimal(0)
     given = dict(filing_status=q["filing_status"], itemized=bool(itemized), tax_year=year,
                                 schedule_a_line7=f"{itemized['7']:.2f}" if itemized else None,
@@ -651,7 +667,7 @@ def _compute(q):
     result = form1040_from_data(**given)
     # Each credit is limited by the tax less the credits before it, so each needs another pass.
     tax, schedule3 = Decimal(result["form1040"]["18"]), {}
-    care = individual_care_2026.figure(q, income["wages"], income["business"], _agi(status, income), tax)
+    care = individual_care_2026.figure(q, income["wages"], income["business"] + income["partner"], _agi(status, income), tax)
     if care and care["lines"]:
         schedule3["2"] = f"{care['lines']['line11']:.2f}"
         result = form1040_from_data(**given, schedule3=schedule3)
@@ -661,8 +677,14 @@ def _compute(q):
         schedule3["4"] = f"{saver['credit']:.2f}"
         result = form1040_from_data(**given, schedule3=schedule3)
     lines = dict(result["form1040"])
+    if income["k1_share"] and (result["trace"].get("qbi") or {}).get("minimum_2026", {}).get("needs_review"):
+        raise _no("The minimum business deduction depends on how much of a Schedule K-1's qualified income is from the business its owner "
+                  "takes part in and how much is rental.", "Prepare Form 8995 by hand.")
     se_tax = Decimal(income["schedule_se"]["lines"]["12"]) if income["schedule_se"] else Decimal(0)
-    if Decimal(lines.get("17", "0")) and income["rent"] and income["rent"]["most_amt"]:
+    if Decimal(lines.get("17", "0")) and share_amt:
+        raise _no("This return may owe the alternative minimum tax, with the depreciation adjustment on a Schedule K-1.",
+                  "Prepare Form 6251 by hand.")
+    if Decimal(lines.get("17", "0")) and rent_amt:
         raise _no("This return may owe the alternative minimum tax, counting all the rental depreciation and every loss carried over "
                   "as the adjustment.", "Prepare Form 6251 by hand with the true adjustment.")
     if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")) != se_tax + spent + early_tax + (Decimal(high["12"]) + Decimal(high["18"]) if high else 0):

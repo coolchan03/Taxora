@@ -1500,3 +1500,162 @@ def test_the_entry_form_takes_a_2026_sep_and_health_insurance():
     got = individual_entry.build(typed)["business"]
     assert (got["sep"], got["health_insurance"]) == (insured()["business"]["sep"], insured()["business"]["health_insurance"])
     assert not {"sep", "health_insurance"} & set(individual_entry.build({"has_business": "1"})["business"])
+
+
+def share(kind="partnership", **change):
+    from test_individual_filing import k1
+    row = k1(kind, **change)
+    return {"distributions": "0", **row} if kind == "s_corporation" else row
+
+
+def sharing(*rows, q=None, carried="0", **change):
+    from test_individual_filing import K1_FACTS
+    q = q or wage("60000", "9000")
+    q["k1_income"] = {"schedules": list(rows), "facts": dict(K1_FACTS), **({} if "business" in q else {"qbi_loss_from_2025": carried}), **change}
+    return q
+
+
+def shareholder(**change):
+    """60,000 of wages and 20,000 from an S corporation the filer works in."""
+    return sharing(share("s_corporation", **{"name": "Sample Design Inc", "business_income": "20000", "takes_part": True,
+                                             "qualified_business_income": "20000", **change}))
+
+
+def partner(income="50000", **change):
+    """A partner who works in the partnership, and no wages."""
+    q = owner()
+    del q["business"]
+    return sharing(share(business_income=income, takes_part=True, self_employment_earnings=income, qualified_business_income=income, **change),
+                   q=q, social_security_wages="0")
+
+
+def passive_owner():
+    return sharing(share(business_income="3000", rental_income="1000", qualified_business_income="2000"),
+                   share("trust", name="Sample Family Trust", ein="98-7654321", rental_income="500"))
+
+
+def paid_shareholder(**change):
+    """5,000 paid out of 10,000 of stock basis and 20,000 of income, with 300 of nondeductible expenses."""
+    from test_individual_filing import s_corporation
+    return sharing(s_corporation(**change))
+
+
+def test_a_2026_s_corporation_distribution_prints_form_7203():
+    from taxora import individual_k1
+    assert amounts(paid_shareholder(), "8", "16") == amounts(shareholder(), "8", "16")
+    assert share_pages(paid_shareholder())[2, "28.A.basis"] == "X"
+    sheet = individual_k1.form_7203(paid_shareholder(), f._compute(paid_shareholder())[3]["income"]["k1_share"])[0]
+    assert [Decimal(sheet[1, n]) for n in ("1", "3a", "5", "6", "7", "8a", "10", "15")] == [10000, 20000, 30000, 5000, 25000, 300, 24700, 24700]
+    assert any("Debt Basis Limitations" in p.extract_text() for p in copy_of(paid_shareholder()).pages)
+
+
+def share_pages(q):
+    from taxora import individual_k1_2026
+    extra = f._compute(q)[3]
+    return individual_k1_2026.schedule_e(extra["income"]["k1_share"], extra["income"]["rental"])
+
+
+def test_2026_s_corporation_income_is_taxed():
+    """80,000 - 16,100 - 20% of 20,000 is 59,900: 5,800 + 22% x (59,925 - 50,400) = 7,895.50."""
+    assert amounts(shareholder(), "8", "11a", "13a", "15", "16", "23") == [20000, 80000, 4000, 59900, 7896, 0]
+    page = share_pages(shareholder())
+    assert [page[2, f"28.A.{n}"] for n in ("name", "kind", "ein")] == ["Sample Design Inc", "S", "12-3456789"]
+    assert [Decimal(page[box]) for box in ((2, "28.A.k"), (2, "29a.h"), (2, "29a.k"), (2, "30"), (2, "32"), (3, "41"))] == [20000, 0, 20000, 20000, 20000, 20000]
+    assert page[2, "27.no"] == "X" and (2, "28.A.h") not in page and (2, "35") not in page and (2, "28.A.basis") not in page
+
+
+def test_2026_passive_partnership_and_trust_income():
+    assert amounts(passive_owner(), "8", "13a") == [4500, 400]
+    page = share_pages(passive_owner())
+    assert [Decimal(page[box]) for box in ((2, "28.A.h"), (2, "29a.h"), (2, "32"), (2, "33.A.d"), (2, "34a.d"), (2, "35"), (2, "37"), (3, "41"))] == \
+        [4000, 4000, 4000, 500, 500, 500, 500, 4500]
+
+
+def test_a_2026_partner_owes_the_same_tax_as_a_sole_proprietor():
+    shared, own = f.compute(partner()), f.compute(owner("51000"))
+    assert {n: Decimal(shared[n]) for n in own} == {n: Decimal(own[n]) for n in own}
+    assert Decimal(shared["23"]) > 7000
+
+
+def test_2026_partnership_earnings_count_as_earned_income():
+    """The IRA deduction, the child care credit and the earned income credit question."""
+    def parent(q):
+        q["ira_deduction"] = {"taxpayer": ira("7500"), "facts": dict(IRA_FACTS)}
+        return amounts(q, "10", "16")
+    assert parent(partner()) == parent(owner("51000"))
+    with pytest.raises(DiagnosticError, match="earned income credit"):
+        f.compute(partner("9000"))
+
+
+def test_the_2026_minimum_deduction_needs_income_from_a_business_the_owner_works_in():
+    """20% of 1,000 is 200, and the minimum is 400 for an owner who takes part."""
+    small = lambda **change: sharing(share(**{"business_income": "1000", "qualified_business_income": "1000", **change}))
+    assert amounts(small(), "13a") == [200]
+    assert amounts(small(takes_part=True), "13a") == [400]
+    assert amounts(sharing(share(business_income="5000", takes_part=True, qualified_business_income="5000"), carried="2000"), "13a") == [600]
+
+
+def test_2026_schedule_k1_income_sits_beside_rentals_and_a_business():
+    q = sharing(share(business_income="20000", takes_part=True, qualified_business_income="20000"), q=landlord())
+    assert amounts(q, "8") == [24000] and Decimal(share_pages(q)[3, "41"]) == 24000
+    q = sharing(share(business_income="20000", takes_part=True, qualified_business_income="20000"), q=owner("51000"))
+    from taxora import individual_2026 as year
+    extra = f._compute(q)[3]
+    page = year._form8995(q, extra["qbi"], "Sam Sample", extra["income"]["k1_share"])
+    assert [Decimal(page[1, n]) for n in ("w5", "w8", "2")] == [Decimal("46467.61"), 20000, Decimal("66467.61")]
+    assert page[1, "w6"] == "Sample Partners LP"
+
+
+@pytest.mark.parametrize("make, word", [
+    (lambda: shareholder(distributions="5000"), "Form 7203"),
+    (lambda: paid_shareholder(distributions="30001"), "capital gain"),
+    (lambda: paid_shareholder(capital_gains="50"), "capital_gains"),
+    (lambda: shareholder(business_income="-5"), "business_income"),
+    (lambda: sharing(share(business_income="5"), q=landlord()), "Form 8582"),
+    (lambda: sharing(share(business_income="900", rental_income="500", takes_part=True, qualified_business_income="1400")), "minimum"),
+    (lambda: sharing(share(business_income="5"), carried="5"), "Form 8995"),
+    (lambda: sharing(share(business_income="5"), carried=""), "qbi_loss_from_2025"),
+    (lambda: {**shareholder(), "k1_income": {**shareholder()["k1_income"], "qbi_loss_from_2025": None}}, "qbi_loss_from_2025"),
+    (lambda: sharing(share(business_income="5"), q=owner("51000"), qbi_loss_from_2025="0"), "qbi_loss_from_2025"),
+    (lambda: shareholder(amt_adjustment="900000"), "alternative minimum tax"),
+])
+def test_2026_schedule_k1_income_it_cannot_take(make, word):
+    with pytest.raises(DiagnosticError, match=word):
+        f.compute(make())
+
+
+def test_the_2026_copy_prints_schedule_k1_income():
+    text = "\n".join(p.extract_text() for p in copy_of(passive_owner()).pages)
+    assert "Sample Partners LP" in text and "Sample Family Trust" in text
+    text = "\n".join(p.extract_text() for p in copy_of(partner()).pages)
+    assert "Self-Employment Tax" in text and "46,467.61" in text.replace("46467.61", "46,467.61")
+
+
+def test_the_entry_form_takes_2026_schedule_k1_income():
+    from taxora import individual_entry
+    want = sharing(share(business_income="3000", takes_part=True, self_employment_earnings="3000"),
+                   share("s_corporation", name="Sample Design Inc", owner="taxpayer", business_income="20000"), carried="100",
+                   social_security_wages="60000")["k1_income"]
+    typed = {"tax_year": "2026", "filing_status": "single", "k1_income.facts_true": "1", "k1_income.qbi_loss_from_2025": "100",
+             "k1_income.social_security_wages": "60000"}
+    for n, row in enumerate(want["schedules"]):
+        typed.update({f"k1_income.schedules.{n}.{key}": ("1" if value is True else value) for key, value in row.items() if value is not False})
+    assert set(typed) <= {name for _title, fields in individual_entry.SECTIONS for name, *_ in fields}
+    assert individual_entry.build(typed)["k1_income"] == want
+    del typed["k1_income.schedules.1.distributions"], typed["k1_income.qbi_loss_from_2025"]
+    blank = individual_entry.build(typed)["k1_income"]
+    assert blank["schedules"][1]["distributions"] == "" and "qbi_loss_from_2025" not in blank
+    assert "k1_income" not in individual_entry.build({"tax_year": "2026"})
+    row = paid_shareholder()["k1_income"]["schedules"][0]
+    typed = {f"k1_income.schedules.0.{key}": ("1" if value is True else value) for key, value in row.items() if key != "capital_gains"}
+    assert set(typed) <= {name for _title, fields in individual_entry.SECTIONS for name, *_ in fields}
+    assert individual_entry.build(typed)["k1_income"]["schedules"] == [row]
+    del typed["k1_income.schedules.0.beginning_basis"]
+    assert individual_entry.build(typed)["k1_income"]["schedules"][0]["beginning_basis"] == ""
+
+
+def test_a_blank_amount_on_a_2026_schedule_k1_is_not_zero():
+    with pytest.raises(DiagnosticError, match="distributions"):
+        f.compute(shareholder(distributions=""))
+    with pytest.raises(DiagnosticError, match="amt_adjustment"):
+        f.compute(shareholder(amt_adjustment=""))

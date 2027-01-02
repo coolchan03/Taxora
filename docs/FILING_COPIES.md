@@ -174,7 +174,7 @@ standard deduction, including age 65 and the senior deduction (Schedule 1-A); up
 tax credit that reduces tax (Schedule 8812); the child and dependent care credit (Form 2441); the
 retirement savings credit (Form 8880); W-2 tips, W-2 overtime and car loan interest (Schedule 1-A);
 health savings accounts (Form 8889) within the limit; a home office by the simplified method or actual costs (Form 8829); the owner's SEP contribution and health insurance;
-high Medicare wages (Form 8959); up to three rental properties (Schedule E, Form 8582); traditional IRA contributions, and Roth conversions (Form 8606); early withdrawals (Form 5329). Income can be up to $250,000 on a joint return, $125,000 on a separate one and $200,000 on others.
+high Medicare wages (Form 8959); up to three rental properties (Schedule E, Form 8582); traditional IRA contributions, and Roth conversions (Form 8606); early withdrawals (Form 5329); income on up to four Schedules K-1 from partnerships and S corporations and two from estates and trusts (Schedule E, Schedule SE, Form 7203). Income can be up to $250,000 on a joint return, $125,000 on a separate one and $200,000 on others.
 Use `born_before_1962` in place of `born_before_1961`.
 
 `child_care` holds one to three `providers` (`name`, `street`, `city`, `state`, `zip`, `tin`, `amount`, and `apt` if any), one to
@@ -195,6 +195,9 @@ On a 2026 file, `rentals` has the same shape as in 2025, with these differences.
 any, `apt` in place of `address`; other interest is line `13b`; and new buildings and appliances are refused, because they need the 2026
 Form 4562. Two facts have new names: `nothing_first_depreciated_in_2026_and_no_section_179_or_amortization` and
 `no_rental_property_sold_in_2026`.
+
+On a 2026 file, `k1_income` has the same shape as in 2025, and also needs `qbi_loss_from_2025` (the business loss carried from line 16 of the 2025 Form
+8995, `"0"` if none) unless `business` has it. Capital gains on a Schedule K-1, passive income beside `rentals`, and every loss are refused.
 
 On a 2026 file, `other_income` (without `unemployment`, which goes in `income`), `tax_exempt`, `direct_deposit` and `identity_pins` have the
 same shape as in 2025, and `adjustments` can hold `early_withdrawal_penalty`.

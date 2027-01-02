@@ -1,5 +1,14 @@
 # Taxora progress
 
+## 2027-01-02: Schedule K-1 income on a mailed 2026 Form 1040
+
+- **`individual_k1_2026`** adds Schedule E Parts II and III, a partner's Schedule SE, the Form 8995 rows and Form 7203. Hand checks: 60,000
+  of wages and 20,000 from an S corporation owes 7,896, and a partner with 50,000 owes the same as a sole proprietor with 50,000.
+- **Source:** Form 7203 isn't revised each year. The manifest has a new list, `current_revisions`, for a form like that, with the evidence
+  that the older revision is still current.
+- **Checked:** every new Schedule E box was filled with its own key and looked at. Schedule E pages 2 and 3, Schedule SE, Forms 8995 and
+  7203 and the phone screen were looked at with a return's figures.
+
 ## 2027-01-02: SEP contributions and health insurance on a mailed 2026 Form 1040
 
 - A 2026 business now takes the owner's SEP contribution (Schedule 1 line 16) and health insurance (line 17). Hand check: 60,000 of

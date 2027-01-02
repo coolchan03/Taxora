@@ -15,6 +15,7 @@ from taxora.individual_high_income import FACTS as HIGH_INCOME_FACTS
 from taxora.individual_home import DIRECT, FACTS_2026 as HOME_FACTS, INDIRECT, SIMPLE_FACTS
 from taxora.individual_ira_2026 import AGE_50, FACTS as IRA_FACTS
 from taxora.individual_ira_basis import AMOUNTS_2026, FACTS as BASIS_FACTS
+from taxora.individual_k1 import ACQUIRED, BASIS, FACTS as SHARE_FACTS, KINDS as SHARE_KINDS
 from taxora.individual_other_income import FACTS as OTHER_FACTS, TAX_EXEMPT_FACTS
 from taxora.individual_rental_2026 import FACTS as RENTAL_FACTS
 from taxora.individual_simple import CONFIRM_NOT, DEPENDENT, INCOME, RELATIONS
@@ -107,6 +108,24 @@ _RENTAL = (("street", "street address", "text"), ("apt", "apartment number", "te
                ("12", "mortgage interest paid to banks"), ("13b", "other interest"), ("14", "repairs"), ("15", "supplies"),
                ("16", "taxes"), ("17", "utilities"), ("18", "depreciation, from the depreciation schedule"), ("19", "other expenses"))),
            ("prior_unallowed_loss", "loss carried over from the 2025 Form 8582", "text"))
+_SHARE = (("kind", "kind of business or trust", tuple(SHARE_KINDS)), ("owner", "whose it is", ("taxpayer", "spouse")),
+          ("name", "its name", "text"), ("ein", "its EIN, such as 12-3456789", "text"),
+          ("business_income", "ordinary business income (box 1; trust box 6), 0 if none", "text"),
+          ("rental_income", "rental real estate income (box 2; trust box 7), 0 if none", "text"),
+          ("other_rental_income", "other rental income (box 3; trust box 8), 0 if none", "text"),
+          ("takes_part", "the owner works in the business (material participation)", "bool"),
+          ("qualified_business_income", "qualified business income, from the Section 199A statement, 0 if none", "text"),
+          ("amt_adjustment", "depreciation adjustment for the minimum tax (box 17 or 15, code A), 0 if none", "text"),
+          ("guaranteed_payments", "partnership: guaranteed payments (box 4c), 0 if none", "text"),
+          ("self_employment_earnings", "partnership: self-employment earnings (box 14, code A), 0 if none", "text"),
+          ("distributions", "S corporation: distributions (box 16, code D), 0 if none", "text"),
+          ("beginning_basis", "only with a distribution: stock basis on January 1, 2026", "text"),
+          ("contributions", "only with a distribution: money or property put in during 2026, 0 if none", "text"),
+          ("interest", "only with a distribution: interest income (box 4), 0 if none", "text"),
+          ("dividends", "only with a distribution: ordinary dividends (box 5a), 0 if none", "text"),
+          ("nondeductible_expenses", "only with a distribution: nondeductible expenses (box 16, code C), 0 if none", "text"),
+          ("stock_acquired", "only with a distribution: how the stock was acquired", tuple(ACQUIRED)))
+_SHARE_ONLY = {"guaranteed_payments": "partnership", "self_employment_earnings": "partnership", "distributions": "s_corporation"}
 
 
 SECTIONS = (
@@ -311,6 +330,14 @@ SECTIONS = (
             "stay was over 7 days; there are no car or truck expenses; no depreciation, section 179 deduction or amortization started in "
             "2026; the rentals are not a trade or business for the qualified business income deduction; no property was rented to a "
             "filer's own business; none was sold in 2026", "bool")]),
+       ("Partnerships, S corporations, estates and trusts (Schedule K-1, 2026 only)",
+        [(f"k1_income.schedules.{n}.{name}", f"K-1 number {n + 1}: {label}", kind) for n in range(4) for name, label, kind in _SHARE]
+        + [("k1_income.qbi_loss_from_2025", "Without a business on Schedule C: business loss carried from the 2025 Form 8995, line 16, 0 if none", "text"),
+           ("k1_income.social_security_wages", "With self-employment earnings: that partner's own W-2 boxes 3 and 7, 0 if none", "text"),
+           ("k1_income.facts_true", "All of these are true: no Schedule K-1 has a loss, capital gain, section 179 deduction, credit or other item "
+            "not asked about here; any interest and dividends on them are also entered under Income; none is a farm partnership, a "
+            "publicly traded or foreign partnership, or a business that trades securities; no losses are carried over from earlier years, "
+            "and no expenses the owner paid are deducted; the owner made no loans to an S corporation and kept the same shares all year", "bool")]),
        ("Direct deposit and IRS PINs (2026 only)",
         [("direct_deposit.routing_number", "Refund: bank routing number", "text"), ("direct_deposit.account_number", "Refund: account number", "text"),
          ("direct_deposit.account_type", "Refund: kind of account", ("checking", "savings")),
@@ -492,6 +519,18 @@ def build(values):
                         "facts": dict.fromkeys(RENTAL_FACTS, rent.get("facts_true") == "1"),
                         **({"will_file_1099s": on("rentals.will_file_1099s")} if on("rentals.made_1099_payments") else {}),
                         **({"other_expense": rent["other_expense"]} if "other_expense" in rent else {})}
+    shares = part("k1_income.")
+    rows = [{k.split(".", 2)[2]: v for k, v in shares.items() if k.startswith(f"schedules.{n}.")} for n in range(4)]
+    rows = [row for row in rows if set(row) - {"kind", "owner", "takes_part"}]
+    if rows:
+        # A blank amount stays blank, and is refused. One that is only for another kind of Schedule K-1 is left out unless typed.
+        paid = lambda row: row.get("distributions", "0") != "0"
+        asked = lambda row: [name for name, *_ in _SHARE if name in row or (paid(row) if name in BASIS else _SHARE_ONLY.get(name, row.get("kind")) == row.get("kind"))]
+        q["k1_income"] = {"schedules": [{name: row.get("takes_part") == "1" if name == "takes_part" else row.get(name, "") for name in asked(row)}
+                                        | ({"capital_gains": "0"} if paid(row) else {})
+                                        for row in rows],
+                          "facts": dict.fromkeys(SHARE_FACTS, shares.get("facts_true") == "1"),
+                          **{name: shares[name] for name in ("qbi_loss_from_2025", "social_security_wages") if name in shares}}
     bank = part("direct_deposit.")
     if set(bank) - {"account_type"}:
         q["direct_deposit"] = {name: bank.get(name, "") for name in ("routing_number", "account_number", "account_type")}

@@ -530,9 +530,9 @@ show that line.
 | `preview.py` | 46 | `PreviewError` | Live preview | n/a | n/a | class | {} cannot be drawn until this is fixed: {}{} |
 | `preview.py` | 49 | `PreviewError` | Live preview | n/a | n/a | class | Nothing is entered on {} yet. |
 | `preview.py` | 62 | `PreviewError` | Live preview | n/a | n/a | class | {} cannot be drawn: {} |
-| `print_2026.py` | 179 | `PrintSetError` | Print set | n/a | n/a | class | 2026 calculator print is not built for form {}. |
-| `print_2026.py` | 183 | `PrintSetError` | Print set | n/a | n/a | class | 2026 print is refused: the result is for tax year {}. |
-| `print_2026.py` | 197 | `PrintSetError` | Print set | n/a | n/a | class | 2026 print is refused: the result has no amount with a box on form {}. |
+| `print_2026.py` | 180 | `PrintSetError` | Print set | n/a | n/a | class | 2026 calculator print is not built for form {}. |
+| `print_2026.py` | 184 | `PrintSetError` | Print set | n/a | n/a | class | 2026 print is refused: the result is for tax year {}. |
+| `print_2026.py` | 198 | `PrintSetError` | Print set | n/a | n/a | class | 2026 print is refused: the result has no amount with a box on form {}. |
 | `print_set.py` | 64 | `PrintSetError` | Print set | n/a | n/a | class | Only the 2024 and 2025 print sets are built. |
 | `print_set.py` | 80 | `PrintSetError` | Print set | n/a | n/a | class | Primary form must be one of {}; not {}. |
 | `print_set.py` | 83 | `PrintSetError` | Print set | n/a | n/a | class | No attachment order is pinned for {}. |

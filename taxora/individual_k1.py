@@ -112,7 +112,7 @@ def _basis(row, where, have, paid):
     return done["part1"]
 
 
-def figure(q, income, gains=None):
+def figure(q, income, gains=None, year=2025):
     """{"rows", "net", "active", "passive", "qbi", "amt"}, or None without the entry."""
     if "k1_income" not in q:
         return None
@@ -141,13 +141,13 @@ def figure(q, income, gains=None):
                   "Prepare Schedule E and Form 8582 by hand.")
     if sum(bool(row["qbi"]) for row in rows) + ("business" in q) + ("second_business" in q) > 5:
         raise _no("Form 8995 has room for five businesses.", "More need a statement, by hand.")
-    work = _work(q, given, rows, income)
+    work = _work(q, given, rows, income, year)
     return {"rows": rows, "work": work, "net": active + passive, "active": active, "passive": passive,
             "qbi": [{"name": row["row"]["name"].strip(), "ein": row["row"]["ein"], "qbi": f"{row['qbi']:.2f}"} for row in rows if row["qbi"]],
             "amt": sum((row["amt"] for row in rows), ZERO)}
 
 
-def _work(q, given, rows, income):
+def _work(q, given, rows, income, year):
     """The partner's Schedule SE with the names `individual_business.figure` uses, or None without earnings."""
     earning = [row for row in rows if row["earnings"]]
     if bool(earning) != ("social_security_wages" in given):
@@ -163,7 +163,7 @@ def _work(q, given, rows, income):
         raise _no("k1_income social_security_wages can't be more than medicare_wages.")
     profit = sum((row["earnings"] for row in earning), ZERO)
     se = schedule_se(line_1a="0", line_1b="0", line_2=f"{profit:.2f}", line_5a="0", line_8a=f"{wages:.2f}", line_8b="0",
-                     line_8c="0", optional_method=False)
+                     line_8c="0", optional_method=False, year=year)
     half = Decimal(se["lines"]["13"])
     for row in earning:
         if row["qbi"]:

@@ -143,6 +143,7 @@ def federal_2026():
     pins = json.loads((ROOT / "data" / "irs-2026-pdf-sha256.json").read_text(encoding="utf-8"))
     name = lambda row: re.sub(r"^f|(--2026)?\.pdf$", "", row["file"])
     pinned = {name(r) for r in pins["files"] if r["file"].startswith("f")}
+    current = {name(r) for r in pins.get("current_revisions", ())}
     old = {name(r) for r in pins["not_2026"] if r["file"].startswith("f")}
     log = searched()
     screens = {SCREEN_ALIAS.get(k, k): s for k, s in screens_2026.SCREENS.items()}
@@ -152,6 +153,8 @@ def federal_2026():
     for form in sorted(set(form_screens.available_forms()) | pinned | old | built):
         if form in pinned:
             source = "official 2026 PDF, hash-pinned"
+        elif form in current:
+            source = "older revision, still current on irs.gov when last checked, hash-pinned"
         elif log.get("f" + form) == "found":
             source = "final on irs.gov, read but not downloaded or pinned"
         elif form in old:

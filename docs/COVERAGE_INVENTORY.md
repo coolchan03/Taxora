@@ -45,9 +45,9 @@ where to look and does not prove full coverage.
 | Information or withholding return | 1 | 0 | 0 | 0 |
 | Nonresident individual | 8 | 0 | 0 | 0 |
 | Partnership | 14 | 1 | 3 | 2 |
-| S corporation | 7 | 1 | 2 | 1 |
+| S corporation | 7 | 1 | 2 | 2 |
 | Used by several returns | 36 | 4 | 10 | 3 |
-| **Total** | 223 | 34 | 56 | 41 |
+| **Total** | 223 | 34 | 56 | 42 |
 
 ## State and local, 2026
 
@@ -92,6 +92,6 @@ Schedule A (Form 1040), Schedule K-1 (Form 1065), Form 1120, Schedule K (Form 11
 
 ### 2026 federal forms with a pinned official PDF that are not built
 
-Form 1040-NR, Schedule NEC (Form 1040-NR), Schedule OI (Form 1040-NR), Schedule P (Form 1040-NR), Form 1040-SR, Schedule 1-A (Form 1040), Schedule H (Form 1040), Schedule J (Form 1040), Schedule R (Form 1040), Form 1040-SS, IRS file f1040ssp, Form 1040-V, Form 1040-X, Form 1041, Form 1041-ES, Schedule D (Form 1041), Schedule I (Form 1041), Schedule J (Form 1041), Schedule K-1 (Form 1041), Form 1041-T, IRS file f1041v, Form 1045, Schedule K-2 (Form 1065), Schedule K-3 (Form 1065), Form 1065-X, Form 1116, Form 1118, IRS file f1120fh, IRS file f1120fi, Schedule M-3 (Form 1120-F), IRS file f1120fp, Form 1120-POL, Schedule N (Form 1120), Schedule D (Form 1120-S), Form 5471, Form 706-GS(D), Form 706-GS(D-1), Form 706-GS(T), IRS file f706sj, Form 709, IRS file f8453, Form 8804, Schedule A (Form 8804), Form 8810, Form 8865, IRS file f8865sk1, Schedule K-2 (Form 8865), Form 8993, Form 990, Schedule H (Form 990), Schedule N (Form 990).
+Form 1040-NR, Schedule NEC (Form 1040-NR), Schedule OI (Form 1040-NR), Schedule P (Form 1040-NR), Form 1040-SR, Schedule 1-A (Form 1040), Schedule H (Form 1040), Schedule J (Form 1040), Schedule R (Form 1040), Form 1040-SS, IRS file f1040ssp, Form 1040-V, Form 1040-X, Form 1041, Form 1041-ES, Schedule D (Form 1041), Schedule I (Form 1041), Schedule J (Form 1041), Schedule K-1 (Form 1041), Form 1041-T, IRS file f1041v, Form 1045, Schedule K-2 (Form 1065), Schedule K-3 (Form 1065), Form 1065-X, Form 1116, Form 1118, IRS file f1120fh, IRS file f1120fi, Schedule M-3 (Form 1120-F), IRS file f1120fp, Form 1120-POL, Schedule N (Form 1120), Schedule D (Form 1120-S), Form 5471, Form 706-GS(D), Form 706-GS(D-1), Form 706-GS(T), IRS file f706sj, Form 709, Form 7203, IRS file f8453, Form 8804, Schedule A (Form 8804), Form 8810, Form 8865, IRS file f8865sk1, Schedule K-2 (Form 8865), Form 8993, Form 990, Schedule H (Form 990), Schedule N (Form 990).
 
 Missing 2026 sources and every search made for them are in [source_search_2026.csv](source_search_2026.csv).

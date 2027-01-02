@@ -19,6 +19,7 @@ from . import individual_early
 from . import individual_filing_savings as savings
 from . import individual_other_income as misc
 from . import individual_home
+from . import individual_k1_2026 as passthrough
 from . import individual_rental_2026 as rental
 from . import individual_simple_business as individual_business
 from . import print_2026
@@ -128,12 +129,17 @@ def _schedule_c(q, schedule_c):
     return page
 
 
-def _form8995(q, qbi, names):
-    b = q["business"]
+def _form8995(q, qbi, names, share=None):
     values = qbi["line_candidates"]
-    page = {(1, "w1"): names, (1, "w2"): q["taxpayer"]["ssn"],
-            (1, "w3"): str(b.get("name", "")).strip() or b["description"].strip(),
-            (1, "w4"): str(b.get("ein") or q[b["who"]]["ssn"]).replace("-", ""), (1, "w5"): values["2"]}
+    shares = share["qbi"] if share else []
+    page = {(1, "w1"): names, (1, "w2"): q["taxpayer"]["ssn"]}
+    if "business" in q:
+        b = q["business"]
+        own = Decimal(values["2"]) - sum(Decimal(row["qbi"]) for row in shares)
+        page.update({(1, "w3"): str(b.get("name", "")).strip() or b["description"].strip(),
+                     (1, "w4"): str(b.get("ein") or q[b["who"]]["ssn"]).replace("-", ""), (1, "w5"): f"{own:.2f}"})
+    if share:
+        page.update(passthrough.shared.form_8995_rows(share, 1 if "business" in q else 0))
     # Lines 3, 7, 18 and 19 have printed parentheses.
     page.update({(1, k): v.lstrip("-") if k in ("3", "7", "18", "19") else v
                  for k, v in values.items() if Decimal(v) or k in ("4", "17")})
@@ -195,11 +201,13 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
         # ``sales`` holds columns (d) and (e); no opportunity fund disposal.
         parts.append(("1040sd", {**page, **sales, **owner, (1, "cb2"): "X"}))
     rentals = rental.print_values(q, rent) if rent else {}
-    if rent:
-        parts.append(("1040se", {**rentals["1040se"], **named}))
+    share = income["k1_share"]
+    if rent or share:
+        page = {**rentals.get("1040se", {}), **(passthrough.schedule_e(share, income["rental"]) if share else {})}
+        parts.append(("1040se", {**page, **named, **({(3, key[1]): text for key, text in named.items()} if share else {})}))
     if income["schedule_se"]:
         values, checks = review._schedule_se(result, data)
-        person = q[q["business"]["who"]]
+        person = q[q["business"]["who"] if income["schedule_c"] else share["work"]["owner"]]
         page = review._page_values("1040sse", values, checks)
         parts.append(("1040sse", {**page, (1, "w1"): person["ssn"], (1, "w2"): f"{person['first']} {person['last']}"}))
     if care:
@@ -217,15 +225,16 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
     parts += [("8889", _form8889(q, who, done)) for who, done in savings.hsas(q)]
     if saver:
         parts.append(("8880", {**_form8880(q, saver), **named}))
-    if income["schedule_c"] and (review._nonzero(data, "13a")
+    if "qbi" in result["trace"] and (review._nonzero(data, "13a")
                                  or any(Decimal(result["trace"]["qbi"]["line_candidates"].get(k) or "0") for k in ("2", "18"))):
-        parts.append(("8995", _form8995(q, result["trace"]["qbi"], names)))
+        parts.append(("8995", _form8995(q, result["trace"]["qbi"], names, share)))
     if high:
         parts.append(("8959", {**_form8959(high), **named}))
     if income["home"]:
         person = q[q["business"]["who"]]
         parts.append(("8829", {**individual_home.form_8829_2026(income["home"]), (1, "w_name"): f"{person['first']} {person['last']}",
                                (1, "w_ssn"): person["ssn"]}))
+    parts += [("7203", page) for page in (passthrough.shared.form_7203(q, share) if share else ())]
     if "8582" in rentals:
         parts.append(("8582", {**rentals["8582"], **named}))
     writer = PdfWriter()

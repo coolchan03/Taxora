@@ -32,12 +32,13 @@ PRINT_FORMS_2026 = {form: f"f{form}--2026.pdf" for form in ("1040", "1040s1", "1
                                                       "8959", "1065", "1120s", "1120h",
                                                       "2441", "461", "4835", "4970", "5329", "8582", "8829",
                                                       "8839", "1040sb", "1040sc", "1040se", "1040sf", "1040sei",
-                                                      "8801", "8941", "1040s1a", "8995")}
+                                                      "8801", "8941", "1040s1a", "8995", "7203")}
 
 
 def _pins():
     data = json.loads(PINS_2026.read_text(encoding="utf-8"))
-    return {f["file"]: f for f in data["files"]}
+    # Forms that aren't revised each year are listed apart, with the evidence that an older revision is still current.
+    return {f["file"]: f for f in [*data["files"], *data.get("current_revisions", ())]}
 
 
 def pdf_state(form, folder=REFERENCE_DIR):

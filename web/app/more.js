@@ -15,7 +15,9 @@ const json = (input, name) => {
 const area = (name, placeholder) => h("textarea", { rows: "8", spellcheck: "false", name, placeholder });
 
 const NAMES = { single: "Single", mfj: "Married filing jointly", mfs: "Married filing separately", hoh: "Head of household",
-  qss: "Qualifying surviving spouse", yes: "Yes", no: "No" };
+  qss: "Qualifying surviving spouse", yes: "Yes", no: "No", taxpayer: "You", spouse: "Spouse", partnership: "Partnership",
+  s_corporation: "S corporation", trust: "Estate or trust", original: "Original shareholder", purchased: "Purchased",
+  inherited: "Inherited", gift: "Gift" };
 
 async function year2026(root) {
   const screens = await rpc("screens_2026_list");
