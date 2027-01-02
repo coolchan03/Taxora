@@ -64,7 +64,7 @@ PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "foreign_accounts", "foreign_tax", "marketplace", "age_blind",
             "retirement", "early_withdrawals", "itemized", "donated_goods", "earned_income_credit", "direct_deposit", "business", "second_business", "business_deduction", "capital_gains", "depreciation",
-            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "second_hsa", "high_income", "home_energy", "home_person", "household", "k1_income", "payroll_taxes_withheld", "released_children", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "excess_social_security", "extension_payment", "claimed_by_another", "farm", "unreported_tips", "uncollected_tax_wages", "adoption", "child_income", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
+            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "second_hsa", "high_income", "home_energy", "home_person", "household", "k1_income", "payroll_taxes_withheld", "released_children", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "excess_social_security", "extension_payment", "claimed_by_another", "farm", "unreported_tips", "uncollected_tax_wages", "adoption", "child_income", "installment_sales", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
             *additional.ENTRIES}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
@@ -297,7 +297,7 @@ def _figured(q):
     given = dict(filing_status=q["filing_status"], itemized=bool(itemized), child_credits=credits, education=extras.education(q),
                                 schedule2={**extra_taxes, **({"4": trade["se"]["lines"]["12"]} if two and not trade["se"]["stop"] else {}), **({"1a": f"{owed_back:.2f}"} if owed_back else {})} or None,
                                 eic=eic.inputs(q, income, work, gains, rent, tax_exempt + (k1["passive"] if k1 else 0)), **engine,
-                                capital={"schedule_d": gains["input"]} if gains else None,
+                                capital={"schedule_d": gains["input"], **({f"line{n}_other": f"{gains['installment'][kind]:.2f}" for n, kind in ((4, "short"), (11, "long"))} if gains["installment"] else {})} if gains else None,
                                 schedule_a_line7=f"{itemized['7']:.2f}" if itemized else None,
                                 amt=amt or None,
                                 lines={line: f"{Decimal(v):.2f}" for line, v in entered.items()})
@@ -587,9 +587,10 @@ def build_pdf(q, template_dir, *, approval=None):
         check(approval, q)
     pdf, made = build_return_set("1040", values, template_dir, required=sorted(set(values) - {"1040"}))
     spare = [row["first_page"] - 1 for row in made["forms"] if row["form"] == "8863" and row["instance"] > 1]
+    spare += [row["first_page"] + n for row in made["forms"] if row["form"] == "6252" for n in range(3)]  # its instructions
     if spare:  # another student adds only page 2
         writer = PdfWriter(clone_from=PdfReader(BytesIO(pdf)))
-        for number in reversed(spare):
+        for number in sorted(spare, reverse=True):
             del writer.pages[number]
         out = BytesIO()
         writer.write(out)

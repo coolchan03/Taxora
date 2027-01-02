@@ -1,5 +1,12 @@
 # Taxora progress
 
+## 2027-01-02: installment sales on mailed 2025 Forms 1040
+
+- 2025 copies print Form 6252 for each sale (`installment_sales`) and Schedule D line 4 or 11. Hand check: land sold in 2024 for 100,000 with 20,000
+  of basis and costs taxes 80% of a 10,000 payment; with 60,000 of wages the tax is 5,660.
+- Only page 1 of Form 6252 is mailed. Its other three pages are instructions.
+- **Checked:** two Forms 6252 and Schedule D were looked at, and the questions on a phone-size screen.
+
 ## 2027-01-02: a warning about the underpayment penalty
 
 - **Gap found:** a mailed Form 1040 could show a large balance due without a word about the penalty the IRS may bill. Drafts and copies for 2025 and

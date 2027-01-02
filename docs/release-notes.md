@@ -77,6 +77,7 @@ More of the app works without writing files by hand, and more returns can be mai
 - **Newly final on irs.gov:** Form 8995 and the 2026 instructions for Forms 6251, 8889, 3800, 8993 and Schedule 8812. They were read as stored copies. This container's network refuses irs.gov, so none is downloaded or hash-pinned.
 - **Form 8889 for 2026** takes part-year, mixed and age 55 coverage and the spouses' split, with its own entry screen and check boxes. **Form 6251 line 4** adds the married-filing-separately amount above $640,200.
 - **2025 and 2024 fix:** Form 8889 line 1 now says family whenever December 1 was family coverage, even if self-only coverage lasted longer.
+- **Installment sales (Form 6252)** of land and other investments on 2025 Form 1040 copies to mail.
 - **Warning about the underpayment penalty** with 2025 and 2026 Form 1040 drafts and copies, when too little tax was withheld or paid in estimates.
 - **A child's interest and dividends (Form 8814)** on a parent's 2025 Form 1040 copy to mail, for up to six children.
 - **Adoption credit (Form 8839)** on 2025 Form 1040 copies to mail, for up to three children, with the part that is paid back.

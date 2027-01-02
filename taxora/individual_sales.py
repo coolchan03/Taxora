@@ -4,11 +4,11 @@ Each sale is checked by `business_8949` (box against dates, code with an adjustm
 figured by `schedule_d_1040`. Sources: f8949--2025.pdf, f1040sd--2025.pdf and Form 1040 line 7.
 
 Refused rather than guessed: opportunity funds, collectibles, section 1202 stock, real estate gain, gains from
-Forms 4797, 6252 or 8824, and losses on a Schedule K-1. The preparer confirms the loss carried over from 2024.
+Forms 4797 or 8824, and losses on a Schedule K-1. The preparer confirms the loss carried over from 2024.
 """
 from decimal import Decimal
 
-from . import business_8949
+from . import business_8949, individual_installment
 from .business_attachments import _GAIN_ROWS
 from .form8949_print import sheets
 from .individual_schedules import _no, _whole_amount, header
@@ -22,9 +22,11 @@ DIGITAL = frozenset("GHIJKL")  # Form 8949 boxes for digital assets
 
 def figure(q):
     """{"input", "rows", "line7", "schedule"} for the sales, or None without any."""
-    if "capital_gains" not in q:
+    monthly = individual_installment.figure(q)
+    if "capital_gains" not in q and not monthly:
         return None
-    given = q["capital_gains"]
+    given = q.get("capital_gains", {"sales": [], "capital_gain_distributions": "0", "carryover": {"short_term": "0", "long_term": "0"},
+                                    "facts": dict.fromkeys(FACTS, True)})     # installment sales alone
     if type(given) is not dict or set(given) - {"schedule_k1"} != PARTS:
         wrong = ", ".join(sorted((set(given) - {"schedule_k1"}) ^ PARTS)) if type(given) is dict else "entries"
         raise _no(f"capital_gains is missing or doesn't take: {wrong}.", "Use: " + ", ".join(sorted(PARTS)) + ".")
@@ -47,17 +49,17 @@ def figure(q):
     k1_short, k1_long = (_whole_amount(shared.get(k, "0"), f"schedule_k1 {k}") for k in ("short_term", "long_term"))
     if shared and not k1_short + k1_long:
         raise _no("capital_gains schedule_k1 has no gain.", "Leave it out. Losses on a Schedule K-1 are not figured here.")
-    if not rows and not (short or long or paid or shared):
+    if not rows and not (short or long or paid or shared or monthly):
         raise _no("capital_gains has nothing to report.", "Remove capital_gains.")
     lines = business_8949.totals(rows) if rows else {}
     if any(row["box"] in DIGITAL for row in rows) and not q["digital_assets"]:
         raise _no("A sale of digital assets means the digital_assets answer must be true.")
     entry = {"rows": rows, "line5": f"{k1_short:.2f}", "line12": f"{k1_long:.2f}", "line13": f"{paid:.2f}", "carryover": {"line6": f"{short:.2f}", "line14": f"{long:.2f}"}}
     result = schedule_d(filing_status=q["filing_status"], qualified_dividends=q["income"].get("qualified_dividends", "0"),
-                        **entry)
+                        **entry, **({"line4": f"{monthly['short']:.2f}", "line11": f"{monthly['long']:.2f}"} if monthly else {}))
     return {"input": entry, "lines": lines, "schedule": result["lines"],
             "line7": Decimal(result["1040_line_candidates"]["7a"]),
-            "form_required": bool(rows or short or long or shared), "k1": k1_short + k1_long}
+            "form_required": bool(rows or short or long or shared or monthly), "installment": monthly, "k1": k1_short + k1_long}
 
 
 def print_values(q, gains):
@@ -71,7 +73,7 @@ def print_values(q, gains):
         for column, key in enumerate("degh"):
             if line in gains["lines"]:
                 out[1, f"w{3 + 4 * row + column}"] = f"{gains['lines'][line][key]:.2f}"
-    for line in ("5", "6", "12", "13", "14"):  # the form prints parentheses on lines 6, 14 and 21
+    for line in ("4", "5", "6", "11", "12", "13", "14"):  # the form prints parentheses on lines 6, 14 and 21
         if lines[line]:
             out[1, line] = f"{abs(lines[line]):.2f}"
     out[1, "7"], out[1, "15"], out[2, "16"] = (f"{lines[line]:.2f}" for line in ("7", "15", "16"))
@@ -87,4 +89,7 @@ def print_values(q, gains):
     found = {"1040sd": out}
     if gains["lines"]:
         found["8949"] = sheets(gains["input"]["rows"], name, ssn)
+    if gains["installment"]:
+        forms = individual_installment.print_values(q, gains["installment"])
+        found["6252"] = forms if len(forms) > 1 else forms[0]
     return found
