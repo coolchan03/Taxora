@@ -458,6 +458,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         for line in ("line4", "line11"):
             _need(line not in sd_in or line+"_other" not in cap,
                   f"Enter Schedule D {line} once. Two sources would overwrite each other.")
+            if line in sd_in:
+                cap[line + "_other"] = sd_in.pop(line)      # both paths below rebuild the line from here
         if want_leaves:
             _need(cap.get("form6252") is None or type(cap.get("form6252")) in (list, tuple),
                   "capital.form6252 must be a list of 2026 Form 6252 results.")

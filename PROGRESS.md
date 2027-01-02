@@ -1,5 +1,12 @@
 # Taxora progress
 
+## 2027-01-02: installment sales on mailed 2026 Forms 1040
+
+- 2026 copies take `installment_sales` too, on the 2026 Form 6252 and Schedule D. Hand check: the same 8,000 gain beside 60,000 of wages adds
+  367.50, because 2,450 of it is over the 0% limit.
+- **Fixed:** the 2026 engine dropped Schedule D lines 4 and 11 when they were entered directly. The new test fails without the fix.
+- **Checked:** Form 1040 page 1, Schedule D and two Forms 6252 were looked at, and the 2026 questions on a phone-size screen.
+
 ## 2027-01-02: installment sales on mailed 2025 Forms 1040
 
 - 2025 copies print Form 6252 for each sale (`installment_sales`) and Schedule D line 4 or 11. Hand check: land sold in 2024 for 100,000 with 20,000

@@ -37,7 +37,7 @@ from . import individual_high_income
 from . import individual_ira_2026
 from . import individual_ira_basis
 from . import individual_farm
-from . import individual_k1_2026, individual_uncollected, individual_unreported_tips
+from . import individual_installment, individual_k1_2026, individual_uncollected, individual_unreported_tips
 from . import individual_other_income
 from . import individual_rental_2026
 from . import individual_rollovers
@@ -97,7 +97,7 @@ INCOME_2026 = ("section_199a_dividends", "reit_ptp_loss_from_2025", "k1_short_te
 SALES = (("1a", "short_term", (1, "w3"), (1, "w4"), (1, "w6")),
          ("8a", "long_term", (1, "w19"), (1, "w20"), (1, "w22")))
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
-DETAILS_2026 = (individual_claimed.ENTRY, individual_farm.ENTRY, individual_unreported_tips.ENTRY, individual_uncollected.ENTRY, *individual_extra_payments.ENTRIES, "second_business", "surviving_spouse", "released_children", "energy_credit_from_2025", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "foreign_accounts", "k1_income", "foreign_tax", "early_withdrawals", "no_early_withdrawals", "rentals", "ira_deduction", "ira_basis", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
+DETAILS_2026 = (individual_claimed.ENTRY, individual_farm.ENTRY, individual_unreported_tips.ENTRY, individual_uncollected.ENTRY, individual_installment.ENTRY, *individual_extra_payments.ENTRIES, "second_business", "surviving_spouse", "released_children", "energy_credit_from_2025", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "foreign_accounts", "k1_income", "foreign_tax", "early_withdrawals", "no_early_withdrawals", "rentals", "ira_deduction", "ira_basis", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments",
          "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers",
          "earned_income_credit", "itemized",
@@ -270,13 +270,15 @@ def _checked(q):
         income["wages"] += bare["income"]
     if told:
         income["wages"] += told["income"]       # line 1z from here on; lines 1a and 1c are set apart when printed
+    notes = income["notes"] = individual_installment.figure(q, 2026) if individual_installment.ENTRY in q else None
     for _line, term, *_boxes in SALES:
         have = [f"{term}_{part}" in q["income"] for part in ("proceeds", "cost")]
         if have[0] != have[1]:
             raise _no(f"Give both {term}_proceeds and {term}_cost.")
     gain = (income["short_term_proceeds"] - income["short_term_cost"] + income["long_term_proceeds"]
             - income["long_term_cost"] + income["capital_gain_distributions"]
-            + income["k1_short_term_gains"] + income["k1_long_term_gains"] - income["short_term_loss_carryover"] - income["long_term_loss_carryover"])
+            + income["k1_short_term_gains"] + income["k1_long_term_gains"] - income["short_term_loss_carryover"] - income["long_term_loss_carryover"]
+            + (notes["short"] + notes["long"] if notes else 0))
     loss_limit = Decimal("-1500" if q["filing_status"] == "mfs" else "-3000")
     income["capital"] = max(gain, loss_limit)               # Schedule D line 21
     trades = None
@@ -527,7 +529,8 @@ def _schedule1(income):
 
 def _capital(q, income):
     """The Schedule D entries, or None without any sale or distribution."""
-    if not any(name in q["income"] for name in INCOME[-5:]) and not any(income[name] for name in INCOME_2026[2:]):
+    notes = income["notes"]
+    if not notes and not any(name in q["income"] for name in INCOME[-5:]) and not any(income[name] for name in INCOME_2026[2:]):
         return None
     out = {line: f"{income[term + '_proceeds'] - income[term + '_cost']:.2f}" for line, term, *_boxes in SALES}
     entries = {"line1a": out["1a"], "line8a": out["8a"], "line13": f"{income['capital_gain_distributions']:.2f}"}
@@ -536,6 +539,9 @@ def _capital(q, income):
     if any(income[name] for name in INCOME_2026[2:]):
         entries.update(line5=f"{income['k1_short_term_gains']:.2f}", line12=f"{income['k1_long_term_gains']:.2f}",
                        carryover={"line6": f"{income['short_term_loss_carryover']:.2f}", "line14": f"{income['long_term_loss_carryover']:.2f}"})
+    if notes:
+        entries.update(line4=f"{notes['short']:.2f}", line11=f"{notes['long']:.2f}")
+        short_term, long_term = short_term + notes["short"], long_term + notes["long"]
     if _year(q) == 2026 and long_term > 0 and long_term + short_term > 0:
         # Plain stock sales and distributions: nothing for the 28% or section 1250 worksheets.
         entries["part3"] = {"line18": "0", "line19": "0", "filing_form4952": False, "reviewed": True}

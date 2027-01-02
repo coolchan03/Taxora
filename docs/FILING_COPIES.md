@@ -58,7 +58,7 @@ a return file. The Windows app has the same questions: open Filing copies and ch
 | `foreign_accounts` | With `confirm.foreign_accounts` true: `fbar_required` (whether FinCEN Form 114 must be filed), `countries` separated by commas when it must, and three `facts` that must be true. Fills Schedule B Part III, even without interest or dividends |
 | `marketplace` | With `confirm.marketplace_insurance` true: `region` (`48`, `AK` or `HI`), `same_every_month`, then `annual` (`premiums`, `benchmark` and `advance` from Form 1095-A line 33, columns A, B and C) or `months` (rows with `month` 1 to 12 and the same three amounts), and seven `facts` that must be true. Prints Form 8962; a credit goes on Schedule 3 line 9 and a repayment on Schedule 2 line 1a |
 | `home_energy` | Costs (`solar_electric`, `solar_water`, `small_wind`, `geothermal`, `battery`, `insulation`, `audit`) and `carryforward_2024`, each `"0"` for none; `products` rows of `kind`, `qmid` (the maker's four characters) and `cost`; ten `facts` that must be true. Prints Form 5695, with the credits on Schedule 3 lines 5a and 5b |
-| `installment_sales` | 2025 only. One to five `sales` of property that was never depreciated, with `description`, `personal_use`, `acquired`, `sold`, `selling_price`, `debts_assumed`, `basis`, `selling_expenses`, `payments_this_year` and `payments_earlier`; and `facts`. Prints a Form 6252 for each sale and Schedule D line 4 or 11 |
+| `installment_sales` | One to five `sales` of property that was never depreciated, with `description`, `personal_use`, `acquired`, `sold`, `selling_price`, `debts_assumed`, `basis`, `selling_expenses`, `payments_this_year` and `payments_earlier`; and `facts`. Prints a Form 6252 for each sale and Schedule D line 4 or 11 |
 | `child_income` | 2025 only. The parents' election to report a child's income: one to six `children` with `name`, `ssn`, `interest`, `ordinary_dividends`, `qualified_dividends` and `capital_gain_distributions`; and `facts`. Prints a Form 8814 for each child, Schedule 1 line 8z and Form 1040 line 16. Not with `earned_income_credit`, `high_income`, `marketplace`, `foreign_tax` or `claimed_by_another` |
 | `adoption` | 2025 only. One to three `children` with `first`, `last`, `birth_year`, `ssn` (or ATIN or ITIN), `disabled`, `special_needs`, `foreign`, `final` (`2025`, `before_2025` or `no`), `expenses` and, if Form 8839 was filed for the child before, `used_before`; `carryforward_from_2024`; and `facts`. Prints Form 8839, Schedule 3 line 6c and Form 1040 line 30 |
 | `uncollected_tax_wages` | Pay from a firm that withheld no social security or Medicare tax (Form 8919): up to five `firms` for each filer, with `who`, `firm`, `ein`, `reason` (A, C, G or H), `form_1099`, `wages` and, for reasons A and C, `letter_date`; `social_security_wages` for each filer; and `facts`. Not with a business, a farm, a Schedule K-1, `high_income` or `unreported_tips` |
@@ -231,6 +231,8 @@ refused when the tax has no room for both, because the 2026 worksheet that settl
 
 On a 2026 file, `child_care` can hold `benefits`, as in 2025, with the years in its names moved on by one, such as
 `forfeited_or_carried_to_2027`. Benefits that are taxable are refused.
+
+On a 2026 file, `installment_sales` has the same shape as in 2025.
 
 On a 2026 file, `high_income` holds `medicare_tax_withheld` and one fact, `no_railroad_pay_form_4137_or_form_8919`.
 

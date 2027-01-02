@@ -22,7 +22,7 @@ from . import individual_other_income as misc
 from . import individual_head
 from . import individual_home
 from . import individual_farm
-from . import individual_k1_2026 as passthrough, individual_uncollected, individual_unreported_tips
+from . import individual_k1_2026 as passthrough, individual_installment, individual_uncollected, individual_unreported_tips
 from . import individual_rental_2026 as rental
 from . import individual_simple_business as individual_business
 from . import print_2026
@@ -240,6 +240,8 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
         parts.append(("8995", _form8995(q, result["trace"]["qbi"], names, share, income=income)))
     if income["bare"]:
         parts += [("8919", page) for page in individual_uncollected.print_values(q, income["bare"], 2026)]
+    if income["notes"]:
+        parts += [("6252", page) for page in individual_installment.print_values(q, income["notes"], 2026)]
     if high:
         parts.append(("8959", {**_form8959(high), **named}))
     if energy:
@@ -259,8 +261,8 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
         values = {(page, names_2026.get((page, key), names_2026.get(key, key))): text for (page, key), text in values.items()}
         template = folder / print_2026.PRINT_FORMS_2026[form]
         filled = PdfReader(BytesIO(fill_form(form, 2026, template, values)))
-        # A further student takes only page 2 of Form 8863.
-        writer.append(filled, pages=[1] if form == "8863" and form in seen else None)
+        # A further student takes only page 2 of Form 8863. Pages 2 to 4 of Form 6252 are its instructions.
+        writer.append(filled, pages=[0] if form == "6252" else [1] if form == "8863" and form in seen else None)
         seen.add(form)
     if len(dependents) > ROWS:
         _append_statements(writer, f"{names}   SSN {q['taxpayer']['ssn']}",

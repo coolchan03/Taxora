@@ -3,7 +3,7 @@
 build() turns what was typed into the return file taxora.individual_simple takes; that module does all the
 checking, so nothing is validated twice here.
 """
-from taxora import individual_farm as farm, individual_uncollected as unpaid, individual_unreported_tips as untold
+from taxora import individual_farm as farm, individual_installment as installment, individual_uncollected as unpaid, individual_unreported_tips as untold
 from taxora.form8863 import AOC_QUESTIONS
 from taxora.individual_additional_2026 import EMPLOYERS, ENTRIES, OVERTIME_FACTS, TIP_FACTS
 from taxora.individual_business import HEALTH_FACTS, SEP_FACTS, STOCK_FACTS, VEHICLE_ANSWERS
@@ -428,6 +428,15 @@ SECTIONS = (
         + [(f"uncollected_tax_wages.social_security_wages.{who}", f"{title}: boxes 3 and 7 of every W-2, 0 if none", "text")
            for who, title in (("taxpayer", "You"), ("spouse", "Spouse"))]
         + [("uncollected_tax_wages.facts_true", "All of these are true: " + "; ".join(text[0].lower() + text[1:] for text in unpaid.FACT_LABELS), "bool")]),
+       ("Installment sales of land and other investments (Form 6252, 2026 only)",
+        [(f"installment_sales.sales.{n}.{key}", f"Sale {n + 1}: {label}", kind) for n in range(installment.SALES) for key, label, kind in (
+            ("description", "what was sold", "text"), ("personal_use", "it was for personal use, not an investment", "bool"),
+            ("acquired", "date acquired, MM/DD/YYYY or INHERITED", "text"), ("sold", "date sold, MM/DD/YYYY", "text"),
+            ("selling_price", "selling price, with any debt the buyer took over and no interest", "text"),
+            ("debts_assumed", "debts the buyer took over, 0 if none", "text"), ("basis", "cost or other basis", "text"),
+            ("selling_expenses", "costs of selling, 0 if none", "text"), ("payments_this_year", "payments received in 2026, without interest, 0 if none", "text"),
+            ("payments_earlier", "payments received before 2026, without interest, 0 if none", "text"))]
+        + [("installment_sales.facts_true", "All of these are true: " + "; ".join(text[0].lower() + text[1:] for text in installment.FACT_LABELS), "bool")]),
        ("Other payments (2026 only)",
         [("extension_payment", "Paid with a request for more time to file (Form 4868)", "text")]
         + [(f"excess_social_security.employers.{n}.{key}", f"Too much social security tax withheld, employer {n + 1}: {label}", kind)
@@ -583,6 +592,11 @@ def build(values):
     if rows:
         q["unreported_tips"] = {"employers": rows, **{who: {key: tips.get(f"{who}.{key}", "") for key in untold.PERSON} for who in ("taxpayer", "spouse") if who in q},
                                 "facts": dict.fromkeys(untold.FACTS, tips.get("facts_true") == "1")}
+    sold = part("installment_sales.")
+    rows = [{k.split(".", 2)[2]: v for k, v in sold.items() if k.startswith(f"sales.{n}.")} for n in range(installment.SALES)]
+    rows = [{**{key: row.get(key, "") for key in installment.SALE}, "personal_use": row.get("personal_use") == "1"} for row in rows if set(row) - {"personal_use"}]
+    if rows:
+        q["installment_sales"] = {"sales": rows, "facts": dict.fromkeys(installment.FACTS, sold.get("facts_true") == "1")}
     bare = part("uncollected_tax_wages.")
     rows = [{k.split(".", 2)[2]: v for k, v in bare.items() if k.startswith(f"firms.{n}.")} for n in range(unpaid.ROWS)]
     rows = [{**{key: row.get(key, "") for key in unpaid.ROW}, "who": row.get("who", "taxpayer"), "form_1099": row.get("form_1099") == "1",

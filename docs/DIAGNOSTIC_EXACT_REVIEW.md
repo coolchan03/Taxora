@@ -311,8 +311,8 @@ show that line.
 | `form1040_from_data.py` | 454 | `FromDataError` | Form 1040 | n/a | n/a | class | {} for 2026 are not built. {} |
 | `form1040_from_data.py` | 355 | `FromDataError` | Form 1040 | n/a | n/a | class | schedule_c has an invalid amount: {} |
 | `form1040_from_data.py` | 409 | `FromDataError` | Form 1040 | n/a | n/a | class | schedule_se has an invalid amount: {} |
-| `form1040_from_data.py` | 466 | `FromDataError` | Form 1040 | n/a | n/a | class | form6252 for 2026 are not built from raw keyword dicts; pass results of taxora.form6252.form6252(... tax_year=2026). |
-| `form1040_from_data.py` | 474 | `FromDataError` | Form 1040 | n/a | n/a | class | capital.form8824 must contain 2026 Form 8824 results with the 2026 routing keys; build them with tax_year=2026. |
+| `form1040_from_data.py` | 468 | `FromDataError` | Form 1040 | n/a | n/a | class | form6252 for 2026 are not built from raw keyword dicts; pass results of taxora.form6252.form6252(... tax_year=2026). |
+| `form1040_from_data.py` | 476 | `FromDataError` | Form 1040 | n/a | n/a | class | capital.form8824 must contain 2026 Form 8824 results with the 2026 routing keys; build them with tax_year=2026. |
 | `form1040_pdf.py` | 31 | `PrintSetError` | Print set | n/a | n/a | class | 2026 uses taxora.form1040_print_2026 through build_1040_pdf. |
 | `form1040_pdf.py` | 158 | `PrintSetError` | Print set | n/a | n/a | class | schedules must be a mapping of form keys or schedule names to values. |
 | `form1040_pdf.py` | 127 | `PrintSetError` | Print set | n/a | n/a | class | Attachment {} is required but has no official PDF map installed in this build. |
