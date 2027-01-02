@@ -21,7 +21,7 @@ RATE_AFTER_JUNE_2025 = Decimal("0.20")
 
 
 def _gal(label, v):
-    d = Decimal(str(v))
+    d = Decimal(money(str(v)))     # refuses text, NaN and exponents
     if d < 0:
         raise refuse('Form 8864', 'n/a', f"Form 8864 {label} cannot be negative.", f"Form 8864 {label} cannot be negative.")
     return d

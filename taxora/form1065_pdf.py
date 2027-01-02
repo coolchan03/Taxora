@@ -6,6 +6,7 @@ and one Schedule K-1 per partner
 (f1065sk1--2025.pdf), from `form1065_return.build(...)["forms"]`. Every page is
 flattened, so the K-1 copies cannot share field values. The name line is marked
 "DRAFT - NOT FOR FILING": the return path does not authorize filing.
+Only a reviewer's approval (taxora.filing_approval) prints a copy without that wording.
 
 Statement pages follow: after each partner's K-1, that partner's box 20 code Z (Section 199A)
 statement and each coded box that has more codes than printed slots (the box shows "* STMT");
@@ -50,6 +51,7 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject
 from textwrap import wrap
 
+from . import filing_approval
 from .field_map_generated import field_for, mapped_lines
 from .individual_payroll import WorkpaperError, guided
 from .print_set import PrintSetError, build_return_set
@@ -397,13 +399,14 @@ def k1_fields(k1, parts=None, partner=None):
     for box, slots in K1_SLOTS.items():
         coded = [(line[len(box):], amount) for line, amount in rows.items()
                  if line.startswith(box) and line[len(box):].isalpha() and line[len(box):].isupper()
-                 and _amount(amount)]
+                 and (amount == "STMT" or _amount(amount))]
         if len(coded) > len(slots):
             coded = coded[:len(slots) - 1] + [("*", "STMT")]
             # Codes not printed in the box: on the partner's statement (see k1_statements).
         for (code_field, amount_field), (code, amount) in zip(slots, coded):
             # i1065 line 17f: other AMT items go in box 17 as code F with an asterisk and a statement.
-            fields[code_field] = "F*" if (box, code) == ("17", "F") else code
+            starred = (box, code) == ("17", "F") or (amount == "STMT" and code != "*")
+            fields[code_field] = f"{code}*" if starred else code
             fields[amount_field] = amount if amount == "STMT" else _amount(amount)
     fields.update({f"f1_{n}[0]": _amount(rows.get("L." + key)) or (_text(0) if "L." + key in rows else "")
                    for key, n in K1_L.items()})
@@ -421,7 +424,7 @@ def k1_statements(k1):
     for box, slots in K1_SLOTS.items():
         coded = [(line[len(box):], amount) for line, amount in rows.items()
                  if line.startswith(box) and line[len(box):].isalpha() and line[len(box):].isupper()
-                 and _amount(amount)]
+                 and (amount == "STMT" or _amount(amount))]
         if len(coded) > len(slots):
             out.append((box, coded[len(slots) - 1:]))
     return out
@@ -488,7 +491,7 @@ def partner_statements(forms, partner):
     return out
 
 
-def _append_statements(writer, identity, items):
+def _append_statements(writer, identity, items, *, filing=False, heading="2025 Form 1065 statement"):
     font = DictionaryObject({NameObject(k): NameObject(v) for k, v in COURIER.items()})
     header = wrap(identity, STATEMENT_WIDTH)
     for title, body in items:
@@ -498,7 +501,8 @@ def _append_statements(writer, identity, items):
             page = writer.add_blank_page(width=612, height=792)
             page[NameObject("/Resources")] = DictionaryObject({
                 NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})})
-            lines = [f"{DRAFT}    2025 Form 1065 statement", *header,
+            title_line = heading if filing else f"{DRAFT}    {heading}"
+            lines = [title_line, *header,
                      f"{title}    page {n} of {len(chunks)}", "-" * STATEMENT_WIDTH, *chunk]
             # Hex strings keep entered text apart from PDF operators.
             commands = ["BT /F1 10 Tf 14 TL 50 742 Td"]
@@ -950,7 +954,7 @@ SET_FORMS_2024 = ("1065sk1", "4562", "4797")
 
 
 def build_1065_pdf(q, template_dir, *, attachments=None, required_attachments=(), copy="client",
-                   tax_year=2025, result=None, header_print=None, unverified=()):
+                   tax_year=2025, result=None, header_print=None, unverified=(), approval=None):
     """Return (result, pdf_bytes, manifest) for the mapped Form 1065 official PDF set.
 
     Tax years 2024 and 2025 are supported.  For 2024 the verified 2024 maps
@@ -986,6 +990,14 @@ def build_1065_pdf(q, template_dir, *, attachments=None, required_attachments=()
         result = build(q, tax_year=tax_year)
     values = (form_values_2024(result, q, header_print=header_print) if tax_year == 2024
               else form_values(result, q, header_print=header_print))
+    if approval is not None:
+        if attachments or unverified:
+            raise PrintSetError("A filing copy holds only what was approved: leave out attachments and unverified forms.")
+        # A caller-supplied result is never trusted for a filing copy.
+        from .form1065_return import build
+        result = build(q, tax_year=tax_year)
+        filing_approval.check_1065(approval, q, result, tax_year=tax_year, header_print=header_print)
+        values = filing_approval.unstamped(form_values(result, q, header_print=header_print))
     if attachments is not None and not isinstance(attachments, dict):
         raise PrintSetError("attachments must be a mapping of form keys to print values.")
     if not isinstance(required_attachments, (tuple, list, set, frozenset)):
@@ -1010,13 +1022,16 @@ def build_1065_pdf(q, template_dir, *, attachments=None, required_attachments=()
         items = list(statements(forms))
         for partner in sorted(forms["k1s"]):
             items.extend(partner_statements(forms, partner))
+        if approval is not None:
+            items = filing_approval.unstamped(items)
         if items:
             parts = q.get("k1_parts")
             name = (parts["partnership"]["name_address"] if parts else "").partition(",")[0].strip()
             ein = forms["header"]["items"].get("D", "")
             writer = PdfWriter()
             writer.append(PdfReader(BytesIO(pdf)))
-            _append_statements(writer, f"{name or 'Partnership'}   EIN {ein}", items)
+            _append_statements(writer, f"{name or 'Partnership'}   EIN {ein}", items,
+                               filing=approval is not None)
             out = BytesIO()
             writer.write(out)
             pdf = out.getvalue()
@@ -1026,6 +1041,13 @@ def build_1065_pdf(q, template_dir, *, attachments=None, required_attachments=()
         manifest["unprinted_statements"] = statement_titles
     if tax_year == 2024:
         manifest["unprinted_pages"] = ["Form 1065 Schedule B (printed pages 2-4) is not mapped for 2024"]
+    if approval is not None:
+        unprinted = [key for key in ("unprinted_attachments", "unprinted_statements", "unprinted_pages")
+                     if manifest.get(key)]
+        if unprinted:
+            raise PrintSetError("A filing copy must hold the whole return; not printed: "
+                                + "; ".join(str(manifest[key]) for key in unprinted))
+        manifest["filing_copy"] = {"reviewer": approval["reviewer"], "date": approval["date"]}
     return result, pdf, manifest
 
 

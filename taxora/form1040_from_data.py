@@ -796,6 +796,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         s2_1z = sum(_c(s2_in.get(k, "0")) for k in ("1a", "1b", "1c", "1d", "1e", "1f", "1y"))
         line10_6251 = max(0, line16 + s2_1z - _c(s3_in.get("1", "0")))
         salt = sched_line7 if itemized else entered["12e"]
+        salt = salt if type(salt) is str else usd(salt)
         refund = usd(_c(part1.get("1", "0")) + _c(a.get("refund_in_line_8z", "0")))
         figured_amt = amt_2025(filing_status=filing_status, agi=usd(agi), line14=usd(line14),
                                sch1a37=a.get("schedule1a_line37", "0"), salt_addback=salt, refund=refund,

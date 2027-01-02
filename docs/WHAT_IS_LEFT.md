@@ -1,7 +1,24 @@
 # What is left to do
 
+2027-01-02: release 1.0.22. The list of items waiting on the owner is at the top of `KNOWN_ISSUES.md`.
+
 Updated 2026-12-30. Listed in the owner's priority order.
 Latest release: **v1.0.13** (main, 2026-12-30; tagged release `v1.0.13` with Windows exe, web zip, debug-signed web-wrapper APK and GitHub Pages https://coolchan03.github.io/Taxora/). Native Android debug prerelease `android-debug-v1.0.13` is separate. Owner signing secrets are still absent, so the web-wrapper APK cannot update an owner-signed install in place.
+
+## Handoff (2027-01-02, after release 1.0.22)
+
+Work in the Claude Code session stopped here at the owner's request, to continue in Claude Duet. Everything is on
+branch `claude/peaceful-fermi-49aqjv` (draft PR #26, not merged). v1.0.22 is released with exe, web zip and a
+debug-signed APK.
+
+Next, in order:
+1. Re-check irs.gov for the 2026 instructions (i1040gi, i1065, i1120s, i8863), Schedule A and Schedule 3-A. On
+   2027-01-02 they were not posted. If they are, they come first.
+2. Form 1040: more than four dependents, then business losses, then the other gaps listed in KNOWN_ISSUES.md.
+3. Names, EIN and address boxes on state business returns (taxora/print_states.py).
+
+How to check before a release: the full pytest suite under xvfb (`-n 4`), `python scripts/release_check.py`,
+`python web/build.py` then `node web/tests/e2e.mjs`. The pages job fails on any branch but main; that is expected.
 
 ## 0. First, when work resumes
 

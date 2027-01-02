@@ -1,0 +1,217 @@
+"""The fill-in form for a simple 2025 or 2026 Form 1040, shared by the desktop and web screens.
+
+build() turns what was typed into the return file taxora.individual_filing takes; that module does all the
+checking, so nothing is validated twice here.
+"""
+from taxora.form8863 import AOC_QUESTIONS
+from taxora.individual_filing import CONFIRM_NOT, DEPENDENT, INCOME, RELATIONS
+
+# kind: "text", "bool" (a check box), or a tuple of choices.
+_BUSINESS_EXPENSES = (("8", "Advertising"), ("10", "Commissions and fees"), ("11", "Contract labor"),
+                      ("15", "Insurance"), ("17", "Legal and professional services"), ("18", "Office expense"),
+                      ("20b", "Rent of business property"), ("21", "Repairs and maintenance"), ("22", "Supplies"),
+                      ("23", "Taxes and licenses"), ("24a", "Travel"), ("24b", "Deductible meals"), ("25", "Utilities"),
+                      ("26", "Wages paid"))
+NONE_APPLY = ("None of these apply: claimed as someone's dependent; foreign accounts or trusts; any "
+              "other income, adjustment or credit; tips, overtime or car loan deduction; "
+              "marketplace insurance; household employee; tax-exempt interest; dependent care or employer HSA; "
+              "deceased filer; identity protection PIN; nonresident or dual-status alien; main home outside the U.S.")
+
+_PERSON = [("first", "First name and middle initial", "text"), ("last", "Last name", "text"),
+           ("ssn", "Social security number", "text"), ("occupation", "Occupation", "text"),
+           ("born_before_1961", "Born 65 or more years ago (before January 2, 1961; 1962 for 2026)", "bool"), ("blind", "Blind", "bool")]
+_INCOME = {"wages": "Wages (W-2 box 1)", "medicare_wages": "Medicare wages (W-2 box 5)", "interest": "Taxable interest",
+           "dividends": "Ordinary dividends", "qualified_dividends": "Qualified dividends",
+           "ss_medicare_withheld": "Social security and Medicare tax withheld (W-2 boxes 4 and 6)",
+           "pensions": "Pensions and annuities (1099-R box 1)", "pensions_taxable": "Taxable pensions (box 2a)",
+           "ira_distributions": "IRA distributions (1099-R box 1)", "ira_taxable": "Taxable IRA amount (box 2a)",
+           "social_security": "Social Security benefits (SSA-1099 box 5)",
+           "unemployment": "Unemployment compensation (1099-G box 1)",
+           "short_term_proceeds": "Short-term stock sales: proceeds (1099-B, basis reported, no adjustments)",
+           "short_term_cost": "Short-term stock sales: cost basis",
+           "long_term_proceeds": "Long-term stock sales: proceeds",
+           "long_term_cost": "Long-term stock sales: cost basis",
+           "capital_gain_distributions": "Capital gain distributions (1099-DIV box 2a)"}
+_DEPENDENT = {"first": "First name", "last": "Last name", "ssn": "Social security number",
+              "relationship": "Relationship", "birth_date": "Birth date (YYYY-MM-DD)",
+              "lived_with_you_over_half_year": "Lived with you more than half of the year", "lived_in_us": "In the U.S.",
+              "full_time_student": "Full-time student", "disabled": "Permanently and totally disabled",
+              "us_citizen_or_resident": "U.S. citizen, national or resident",
+              "meets_dependent_tests": "I checked that this person meets the dependency tests"}
+_BOOLS = ("lived_with_you_over_half_year", "lived_in_us", "full_time_student", "disabled", "us_citizen_or_resident",
+          "meets_dependent_tests")
+DEPENDENT_ROWS, PAYER_ROWS = 4, 5
+STUDENT_ROWS = 3                                   # a return file can list four
+_AOC = ("Credit claimed for this student in 4 earlier years", "At least half-time in a degree program",
+        "Finished the first 4 years of college before this year", "Felony drug conviction")
+
+
+def _person(who, title):
+    return (title, [(f"{who}.{name}", label, kind) for name, label, kind in _PERSON])
+
+
+SECTIONS = (
+    [("Tax year", [("tax_year", "Tax year", ("2025", "2026")),
+                   ("taxpayer_citizen", "2026 only: I am a U.S. citizen or authorized to work in the U.S.", ("no", "yes")),
+                   ("spouse_citizen", "2026 only: my spouse is a citizen or authorized to work", ("no", "yes")),
+                   ("decline_eic", "2026 only: I give up the earned income credit", "bool")]),
+     ("Filing status", [("filing_status", "Filing status", ("single", "mfj", "mfs", "hoh")),
+                        ("paid_over_half_cost_of_home", "Head of household: I paid over half the cost of the home", "bool")]),
+     _person("taxpayer", "You"), _person("spouse", "Spouse (joint returns)"),
+     ("Married filing separately", [("mfs.spouse_name", "Spouse's full name", "text"),
+                                    ("mfs.spouse_ssn", "Spouse's social security number", "text"),
+                                    ("mfs.spouse_itemizes", "My spouse itemizes deductions", "bool"),
+                                    ("mfs.lived_apart_all_year", "We lived apart all year", "bool")]),
+     ("Address", [("address.street", "Street", "text"), ("address.apt", "Apartment", "text"),
+                  ("address.city", "City", "text"), ("address.state", "State", "text"), ("address.zip", "ZIP", "text")]),
+     ("Income", [(f"income.{name}", _INCOME[name], "text") for name in INCOME]),
+     ("Payments", [("payments.w2_withholding", "Federal tax withheld on W-2s", "text"),
+                   ("payments.form1099_withholding", "Federal tax withheld on 1099s and SSA-1099", "text"),
+                   ("payments.estimated_payments", "Estimated tax payments for the year", "text")])]
+    + [(f"Dependent {n + 1}", [(f"dependents.{n}.{name}", _DEPENDENT[name],
+                                "bool" if name in _BOOLS else RELATIONS if name == "relationship" else "text")
+                               for name in DEPENDENT]
+                               + [(f"dependents.{n}.months_in_home", "Months lived with you in the U.S. (for the "
+                                   "earned income credit)", "text")]) for n in range(DEPENDENT_ROWS)]
+    + [("Earned income credit",
+        [("claim_eic", "Figure the earned income credit", "bool"),
+         ("earned_income_credit.taxpayer_birth_date", "Your birth date (YYYY-MM-DD)", "text"),
+         ("earned_income_credit.spouse_birth_date", "Spouse birth date (YYYY-MM-DD)", "text"),
+         ("could_be_child_of_another", "Someone else could claim me as their qualifying child", "bool"),
+         ("no_prior_disallowance", "The IRS has never reduced or denied this credit for me", "bool")])]
+    + [(f"Education credit: student {n + 1}",
+        [(f"students.{n}.ssn", "Student's social security number (you, spouse or a dependent)", "text"),
+         (f"students.{n}.credit", "Credit (aoc: American opportunity, llc: lifetime learning)", ("aoc", "llc")),
+         (f"students.{n}.expenses", "Qualified expenses after tax-free aid", "text"),
+         (f"students.{n}.institution.name", "School name", "text"),
+         (f"students.{n}.institution.address", "School address", "text"),
+         (f"students.{n}.institution.ein", "School employer ID number (Form 1098-T)", "text"),
+         (f"students.{n}.institution.received_1098t", "Received Form 1098-T for this year", "bool"),
+         (f"students.{n}.institution.prior_1098t_box7", "Last year's 1098-T had box 7 checked", "bool"),
+         (f"students.{n}.institution.no_1098t_exception", "No 1098-T, but an instructions exception applies", "bool")]
+        + [(f"students.{n}.{question}", label, "bool") for question, label in zip(AOC_QUESTIONS, _AOC)]
+        + ([("no_refundable_aoc", "I am under 24 and cannot take the refundable part (Form 8863 line 7)", "bool")]
+           if n == 0 else [])) for n in range(STUDENT_ROWS)]
+    + [("Self-employment (Schedule C)",
+        [("has_business", "I had a business (cash method, one business, made a profit)", "bool"),
+         ("business.who", "Whose business (taxpayer or spouse; blank means you)", "text"),
+         ("business.description", "Principal business or profession", "text"),
+         ("business.code", "Six-digit business code", "text"), ("business.name", "Business name, if any", "text"),
+         ("business.ein", "Employer ID number, if any", "text"),
+         ("business.gross_receipts", "Gross receipts or sales", "text"),
+         ("business.returns", "Returns and allowances", "text")]
+        + [(f"business.expenses.{line}", label, "text") for line, label in _BUSINESS_EXPENSES]
+        + [("business.materially_participated", "I materially participated", "bool"),
+           ("business.no_1099_payments", "I made no payments that require Form 1099", "bool")])]
+    + [("Adjustments to income",
+        [("adjustments.educator_expenses", "Your classroom expenses (K-12 educators)", "text"),
+         ("adjustments.spouse_educator_expenses", "Spouse classroom expenses", "text"),
+         ("adjustments.student_loan_interest", "Student loan interest paid (1098-E)", "text")])]
+    + [("Itemized deductions (Schedule A)",
+        [("itemize", "Itemize instead of taking the standard deduction", "bool")]
+        + [(f"itemized.{name}", label, "text") for name, label in (
+            ("medical", "Medical and dental expenses not reimbursed"),
+            ("state_income_taxes", "State and local income taxes paid"),
+            ("real_estate_taxes", "Real estate taxes"), ("personal_property_taxes", "Personal property taxes"),
+            ("mortgage_interest", "Home mortgage interest (Form 1098 box 1)"),
+            ("mortgage_average_balance", "Average mortgage balance in the year"),
+            ("cash_gifts", "Cash gifts to charity"))])]
+    + [(f"{title} payers (only over $1,500)",
+        [(f"{part}.{n}.{key}", f"Payer {n + 1} {key}", "text") for n in range(PAYER_ROWS) for key in ("name", "amount")])
+       for part, title in (("interest_payers", "Interest"), ("dividend_payers", "Dividend"))]
+    + [("Questions", [("digital_assets", "Did you receive, sell or exchange a digital asset in the year?", ("no", "yes")),
+                      ("none_apply", NONE_APPLY, "bool")])]
+)
+
+
+def build(values):
+    """The return file for what was typed: {field name: text}, check boxes "1" when ticked."""
+    given = {k: str(v).strip() for k, v in values.items() if str(v).strip()}
+    on = lambda name: given.get(name) == "1"
+    part = lambda prefix: {k[len(prefix):]: v for k, v in given.items() if k.startswith(prefix)}
+
+    def person(who):
+        out = part(f"{who}.")
+        for flag in ("born_before_1961", "blind"):
+            if flag in out:
+                out[flag] = out[flag] == "1"
+        return out
+
+    q = {"filing_status": given.get("filing_status", ""), "taxpayer": person("taxpayer"),
+         "address": part("address."), "income": part("income."), "payments": part("payments.")}
+    if q["filing_status"] == "mfj":
+        q["spouse"] = person("spouse")
+    if q["filing_status"] == "mfs":
+        q["mfs"] = {"spouse_name": given.get("mfs.spouse_name", ""), "spouse_ssn": given.get("mfs.spouse_ssn", ""),
+                    "spouse_itemizes": on("mfs.spouse_itemizes"),
+                    "lived_apart_all_year": on("mfs.lived_apart_all_year")}
+    if "digital_assets" in given:
+        q["digital_assets"] = given["digital_assets"] == "yes"
+    if q["filing_status"] == "hoh":
+        q["paid_over_half_cost_of_home"] = on("paid_over_half_cost_of_home")
+    dependents = []
+    for n in range(DEPENDENT_ROWS):
+        row = part(f"dependents.{n}.")
+        if row.get("first"):
+            dependents.append({name: on(f"dependents.{n}.{name}") if name in _BOOLS else row.get(name, "")
+                               for name in DEPENDENT})
+            months = row.get("months_in_home", "")
+            if months:
+                dependents[-1]["months_in_home"] = int(months) if months.isdigit() else months
+    if dependents:
+        q["dependents"] = dependents
+    for payers in ("interest_payers", "dividend_payers"):
+        rows = [[given.get(f"{payers}.{n}.name", ""), given.get(f"{payers}.{n}.amount", "0")]
+                for n in range(PAYER_ROWS) if given.get(f"{payers}.{n}.name")]
+        if rows:
+            q[payers] = rows
+    if on("has_business"):
+        business = part("business.")
+        expenses = {key.split(".", 1)[1]: business.pop(key) for key in list(business) if key.startswith("expenses.")}
+        business.pop("no_1099_payments", None)
+        business.pop("materially_participated", None)
+        q["business"] = dict(business, who=business.get("who") or "taxpayer", expenses=expenses,
+                             materially_participated=on("business.materially_participated"),
+                             made_1099_payments=not on("business.no_1099_payments"))
+    students = []
+    for n in range(STUDENT_ROWS):
+        row, school = part(f"students.{n}."), part(f"students.{n}.institution.")
+        if not row.get("ssn"):
+            continue
+        flags = ("received_1098t", "prior_1098t_box7", "no_1098t_exception")
+        student = {"ssn": row["ssn"], "credit": row.get("credit", ""), "expenses": row.get("expenses", ""),
+                   "institution": {"name": school.get("name", ""), "address": school.get("address", ""),
+                                   "ein": school.get("ein", ""),
+                                   **{k: school.get(k) == "1" for k in flags[:2]},
+                                   **({flags[2]: True} if school.get(flags[2]) == "1" else {})}}
+        if student["credit"] == "aoc":
+            student["answers"] = {q_: row.get(q_) == "1" for q_ in AOC_QUESTIONS}
+        students.append(student)
+    if students:
+        q["education"] = {"students": students, "no_refundable_aoc": on("no_refundable_aoc")}
+    adjustments = part("adjustments.")
+    if adjustments:
+        q["adjustments"] = adjustments
+    if on("itemize"):
+        q["itemized"] = part("itemized.")
+    if on("claim_eic"):
+        q["earned_income_credit"] = dict(part("earned_income_credit."),
+                                         could_be_qualifying_child_of_another=on("could_be_child_of_another"),
+                                         no_prior_disallowance=on("no_prior_disallowance"))
+    q["confirm"] = {}
+    if given.get("tax_year") == "2026":
+        q["tax_year"] = 2026
+        q["citizen_or_work_authorized"] = {w: given[f"{w}_citizen"] == "yes" for w in ("taxpayer", "spouse")
+                                           if w in q and f"{w}_citizen" in given}
+        if on("decline_eic"):
+            q["decline_earned_income_credit"] = True
+        for who in ("taxpayer", "spouse"):
+            if "born_before_1961" in q.get(who, {}):
+                q[who]["born_before_1962"] = q[who].pop("born_before_1961")
+    if on("none_apply"):
+        listed = {"has_dependents": bool(dependents), "claims_earned_income_credit": on("claim_eic"),
+                  "itemizes": on("itemize"),
+                  "age_65_or_blind": any(q.get(w, {}).get(f) for w in ("taxpayer", "spouse")
+                                         for f in ("born_before_1961", "born_before_1962", "blind"))}
+        q["confirm"] = {name: listed.get(name, False) for name in CONFIRM_NOT}
+    return q

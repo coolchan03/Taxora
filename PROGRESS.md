@@ -1,5 +1,23 @@
 # Taxora progress
 
+## 2027-01-01 releases 1.0.14 to 1.0.18
+- 1040 filing copies: dependents, child tax credit, earned income credit, itemized deductions, stock sales, one profitable business, educator and student loan adjustments; 1120-S filing copy. Fixed a wrong alternative minimum tax on itemized 2025 returns.
+- 1.0.18: tax year 2026 Form 1040 filing copies (`taxora/individual_2026.py`). Full suite 9,098 passed, 46 skipped; release check and browser test (14 checks) passed; fuzzed without crashes.
+- Not built for 2026: anything needing Schedule 3-A or Schedule A (not posted), business, adjustments, age-65 deduction, 2026 business-return filing copies.
+- 1.0.19: 2026 copies add the age-65 deductions (Schedule 1-A) and educator and student loan adjustments.
+- 1.0.20 (2027-01-02): 2026 self-employment. Repinned the reissued 2026 Form 8995 and its instructions.
+- 1.0.21 (2027-01-02): married filing separately, 2025 and 2026.
+- 1.0.22 (2027-01-02): education credits, Form 8863 and Schedule 3.
+- No professional review and no real-device test.
+
+## 2026-12-30 baseline, scoreboard and Form 1065 filing copy
+
+- Full suite with pinned references fetched: 8,717 passed, 10 failed, 52 skipped, 1 collection error before fixes; most were missing test libraries (`pymupdf`, `fonttools`). Fixed: PA fixed-asset workpaper now honors the state switch; W-2 grid test. Still failing: generic "Line N" captions on several 1120-family niche screens. The full suite was not rerun after the fixes.
+- Official PDFs that could not be fetched: all CA, MA, ME (HTTP 403) and FL; partial misses for AR, DE, OH, SC, WI, WV and one BBA file.
+- Added `docs/SCOREBOARD.md` (generated) and `taxora/filing_approval.py` for Form 1065; fixed K-1 box 20 code Z being left off the printed K-1.
+- After a separate review: a filing copy now refuses unapproved pages, anything the set does not print, incomplete partnership addresses and "e-file" as the service center; the approval covers every printed value; K-1 STMT codes carry an asterisk. Full suite: 8,782 passed, 47 skipped; 3 failures (two stale audit reports, since regenerated, and the generic captions).
+- Known limits, not fixed: draft wording is stripped by text match, so the same words typed by a user would be removed from a filing copy; whole-dollar returns show cents on statement pages; partner addresses are not checked.
+
 ## 2026-12-30 release 1.0.13 publication
 - **Version 1.0.13 published:** commits `ab45f10b` (code and version bump) and `b96bee74` (explicit debug-signed publish override) are on `main`. `scripts/release_check.py`, `tests/test_version.py` and `tests/test_android_signing.py` (20 passed), workflow YAML parse and `git diff --check` passed before publishing.
 - **Platforms published:** release `v1.0.13` (tag at `b96bee74`) has `Taxora-1.0.13.exe` (63,549,826 bytes), `taxora-web-1.0.13.zip` (47,892,657 bytes) and `Taxora-web-1.0.13-DEBUG-SIGNED.apk` (47,911,231 bytes). Windows workflow run `52777824804` passed. Publish workflow run `52777824539` passed for build (Playwright phone/desktop, APK), Android emulator device check, release upload and Pages deployment. Pages is live at https://coolchan03.github.io/Taxora/ (HTTP 200; deployment `8962351837` at `b96bee74`, updated 2026-12-30T15:25:49Z).
@@ -2387,3 +2405,19 @@ Linked reviewed assets to rental expenses and passive losses. Added eight supple
 
 ## Cumulative review v7
 Added limited 2025 fiduciary and estate tax calculations, multi-country K-2/K-3 and foreign credit controls, reviewed wage pairs, rental bonus elections, a marked single-rental Schedule E draft, state packet workspace access and a Windows script. The 35 focused v6 and v7 tests passed on Linux with the IRS template available. See docs/EXPANDED_V7.md.
+
+## 2026-12-30: business return printing and review fixes (branch claude/peaceful-fermi-49aqjv)
+
+Added approval and filing copies for 1120 and 1120-H, draft stamps, page 1 addresses and statement pages; fixed Schedule L columns, K-1 identity boxes, screen labels, the emulator crash check and tracebacks in the filing command. A separate review found the first 1120-S/1120 gates unsafe; they now refuse what the printer cannot finish. Full suite: 8,853 passed, 47 skipped. Not verified: Windows, a real device, a qualified tax review.
+
+## 2026-12-30: simple individual filing copies (1040, MS 80-105/80-107, LA IT-540)
+
+Draft, approval and filing copy for wage-earner returns, with identity boxes printed. Texas blocked on the 2026 report forms. Not verified: Windows, a qualified tax review.
+
+## 2026-12-30: approve-then-print for state forms; app names
+
+Any 2025 state form with a print map can be approved and printed unstamped (8965 tests passed before the app rename). Android apps renamed. Verified 2026 IRS pins are current. Not verified: Windows, a real device, a qualified tax review.
+
+## 2026-12-30: filing copies in the web and Android app
+
+More > Filing copies, and an approve step on state forms. Verified: 8970 Python tests, web browser test, Chromium at 390px. Not verified: a real phone, Android emulator locally, Windows.

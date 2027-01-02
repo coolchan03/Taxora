@@ -289,17 +289,12 @@ def k2k3_values(result, year=2025):
 
 
 def schedule_l_values(result, year=2025):
-    """Schedule L totals placed on the verified columns: (a) beginning, (d) end."""
+    """Schedule L totals on page 4, in the columns the printed form leaves open."""
+    from taxora.form1120_pdf import schedule_l_cells
+
     out = {}
-    sched = result["schedule_l"]
-    for line, value in sched["beginning"].items():
-        if line in ("balanced", "difference"):
-            continue
-        _put_year(out, "1120s", year, 4, f"L{line}.a", value)
-    for line, value in sched["ending"].items():
-        if line in ("balanced", "difference"):
-            continue
-        _put_year(out, "1120s", year, 4, f"L{line}.d", value)
+    for cell, value in schedule_l_cells(result["schedule_l"]).items():
+        _put_year(out, "1120s", year, 4, f"L{cell}", value)
     return out
 
 
@@ -314,7 +309,7 @@ def _header_text(value):
     return text
 
 
-def k1_values(boxes, holder, parts):
+def k1_values(boxes, holder, parts, corporation=None):
     """One Schedule K-1 (Form 1120-S) page from the allocation's K-1 boxes and header parts."""
     out = {}
     for box in _K1_SIMPLE:
@@ -344,7 +339,12 @@ def k1_values(boxes, holder, parts):
         raise guided("Schedule K-1 (Form 1120-S)", "Part II",
             "A K-1 needs the shareholder's name and TIN.",
             "Add a non-blank name and tin to this shareholder's entry.")
-    out[(1, "A")] = name
+    # Part I is the corporation (A EIN, B name); Part III's holder is E (TIN) and F1 (name).
+    for box, key in (("A", "ein"), ("B", "name")):
+        value = _header_text((corporation or {}).get(key))
+        if value is not None:
+            out[(1, box)] = value
+    out[(1, "F1")] = name
     out[(1, "E")] = tin
     part = parts or {}
     shares = part.get("D") or {}
@@ -436,7 +436,7 @@ def form_values(result, q, year=2025):
     values["1120s"].update(schedule_m2_values(result, year))
     k1s = []
     for pid in sorted(result["k1s"]):
-        k1s.append(k1_values(result["k1s"][pid], q["shareholders"].get(pid), result["k1_parts"].get(pid)))
+        k1s.append(k1_values(result["k1s"][pid], q["shareholders"].get(pid), result["k1_parts"].get(pid), q.get("header")))
     values["1120ssk"] = k1s
     sources = result.get("sources") or {}
     raw_sources = q.get("sources") or {}
@@ -472,7 +472,7 @@ def required_from_inputs(q, result, tax_year=2025):
 
 
 def build_1120s_pdf(q, template_dir, *, attachments=None, required_attachments=(), copy="client",
-                    tax_year=2025, result=None):
+                    tax_year=2025, result=None, approval=None):
     """Return (result, pdf_bytes, manifest) for the complete 1120-S PDF set.
 
     ``attachments`` maps a form key to its print values; ``required_attachments``
@@ -490,9 +490,17 @@ def build_1120s_pdf(q, template_dir, *, attachments=None, required_attachments=(
     """
     if tax_year not in (2024, 2025):
         raise PrintSetError(f"Form 1120-S PDF set supports tax years 2024 and 2025, not {tax_year!r}.")
-    if result is None:
-        result = build(q, tax_year=tax_year)
+    from taxora import corporate_filing
+
+    if approval is not None and (attachments or tax_year != 2025):
+        raise PrintSetError("A 2025 filing copy holds only what was approved: leave out attachments.")
+    if approval is not None or result is None:
+        result = build(corporate_filing.core(q), tax_year=tax_year)
+    if approval is not None:
+        corporate_filing.check("1120s", approval, q, result)
     values = form_values(result, q, year=tax_year)
+    if tax_year == 2025:
+        corporate_filing.add_print_only("1120s", q, result, values)
     if attachments:
         for form, form_values_map in attachments.items():
             if form in values:
@@ -501,6 +509,7 @@ def build_1120s_pdf(q, template_dir, *, attachments=None, required_attachments=(
     required = set(required_attachments) | required_from_inputs(q, result, tax_year=tax_year)
     pdf, manifest = build_return_set("1120s", values, template_dir, required=sorted(required), copy=copy,
                                      year=tax_year)
+    pdf, manifest = corporate_filing.finish("1120s", pdf, manifest, q, approval=approval, result=result)
     return result, pdf, manifest
 
 

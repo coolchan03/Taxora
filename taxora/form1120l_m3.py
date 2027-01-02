@@ -301,8 +301,8 @@ def _mapping(value, label):
             value = json.loads(value)
         except ValueError:
             raise refuse(FORM, "Calculate", f"{label} must be a JSON object.", f"Enter {label} as a JSON object.") from None
-    if value is None:
-        return None
+    if value is None:       # a JSON "null" answer means no rows
+        return {}
     if not isinstance(value, dict):
         raise refuse(FORM, "Calculate", f"{label} must be a JSON object.", f"Enter {label} as a JSON object.")
     return value

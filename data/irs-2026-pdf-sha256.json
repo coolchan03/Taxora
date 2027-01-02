@@ -683,6 +683,14 @@
       "revision_year": 2026
     },
     {
+      "file": "f8995--2026.pdf",
+      "bytes": 68588,
+      "sha256": "0fb592629ef37955168192667511df712cc2a78393568b01f0f0d9d2ebb1a5b2",
+      "url": "https://www.irs.gov/pub/irs-pdf/f8995.pdf",
+      "revision_year": 2026,
+      "status": 200
+    },
+    {
       "file": "f990--2026.pdf",
       "bytes": 776301,
       "sha256": "9d88ee5324ccfbac6b85fee625e301d859cd6682e1857b762044f2a3687ca83a",
@@ -877,6 +885,14 @@
       "sha256": "fea71b9a8b5189e3119fcb80752fac5b50de075c2aea2ac93a5e980ca34bd1d1",
       "url": "https://www.irs.gov/pub/irs-pdf/i8941.pdf",
       "revision_year": 2026
+    },
+    {
+      "file": "i8995--2026.pdf",
+      "bytes": 244691,
+      "sha256": "dfde9f28f7176a8b33b910fbb9f3662d59fb354ba0e48f5f6da2a376ac832f74",
+      "url": "https://www.irs.gov/pub/irs-pdf/i8995.pdf",
+      "revision_year": 2026,
+      "status": 200
     },
     {
       "file": "p1040--2026.pdf",
@@ -1559,15 +1575,6 @@
       "reason": "not a 2026 revision"
     },
     {
-      "file": "f8995--2026.pdf",
-      "url": "https://www.irs.gov/pub/irs-pdf/f8995.pdf",
-      "status": 200,
-      "sha256": "55380ad230303e1586ce97f0f224265b8337ad18c9204f0fb7325e95a76b5cde",
-      "bytes": 72273,
-      "revision_year": 2025,
-      "reason": "not a 2026 revision"
-    },
-    {
       "file": "f8995a--2026.pdf",
       "url": "https://www.irs.gov/pub/irs-pdf/f8995a.pdf",
       "status": 200,
@@ -2050,15 +2057,6 @@
       "status": 200,
       "sha256": "f4ac86ada178e8aaaf98124b3450cad0cd5d84f7b16bcadd2dd47910e07bf9a2",
       "bytes": 402164,
-      "revision_year": 2025,
-      "reason": "not a 2026 revision"
-    },
-    {
-      "file": "i8995--2026.pdf",
-      "url": "https://www.irs.gov/pub/irs-pdf/i8995.pdf",
-      "status": 200,
-      "sha256": "875843baead68f6fa9aa7c3f6f27d6c1f37cb971ac334bcf414acdb4c1487684",
-      "bytes": 216021,
       "revision_year": 2025,
       "reason": "not a 2026 revision"
     },

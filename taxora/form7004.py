@@ -16,6 +16,7 @@ Sources (read 2026-12-14):
 
 Due dates come from taxora.return_due_dates.
 """
+import calendar
 import datetime
 
 from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, guided

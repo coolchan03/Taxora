@@ -110,7 +110,7 @@ class Screens(unittest.TestCase):
 
     def test_every_new_2026_form_map_is_visually_checked_and_pinned(self):
         for form in ("2441", "461", "4835", "4970", "5329", "8582", "8829", "8839", "1040sb",
-                     "1040sc", "1040se", "1040sf", "1040sei", "8801", "8941"):
+                     "1040sc", "1040se", "1040sf", "1040sei", "8801", "8941", "1040s1a", "8995"):
             self.assertEqual(print_2026.map_state(form), "visually_checked", form)
             self.assertEqual(print_2026.pdf_state(form), "verified", form)
 

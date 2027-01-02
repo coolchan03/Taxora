@@ -93,10 +93,10 @@ earlier web version stay reachable from a link on the first screen. The Android 
 
 ## Not present
 
-- Reading documents (OCR, document intake), the local AI assistant (`tax_assistant`) and MCP tools.
-- HOA (1120-H) qualification window, workpaper viewer, return evidence viewer, identity review.
-- Backup with a 32-byte key file (export the client file instead). Restore of key-file backups.
-- Automatic prior-year proforma amounts and carryover posting (the opening record is kept, not posted), engagements, firm directory, approvals, return revision binding, Aera import.
+- Reading scans and photos (OCR), the local AI assistant (`tax_assistant`) and MCP tools.
+- HOA (1120-H) workpaper viewer, return evidence viewer, identity review.
+- Backup with a 32-byte key file (export the client file instead). (Restoring one made on the desktop does work.)
+- Automatic prior-year proforma amounts and carryover posting (the opening record is kept, not posted), engagements, firm directory, return revision binding, Aera import.
 - CLI routes that write PDFs or open a return database (`--hoa-pdf`, `--form1065-pdf`, reviewed-workpaper binding).
 - 2024 official-form printing; any 2018-2023 printing. Saving 2026, prior-year or state entries.
 - Labelled fields for the 1040 screen's worksheets beyond Schedules 1-3, and for the workpaper routes (JSON only).

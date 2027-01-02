@@ -467,7 +467,8 @@
   "p7:w1": "Field 1: income received or accrued during the tax year $",
   "p7:w2": "Field 2: If “ Yes , ” enter: a Percentage owned",
   "p7:w3": "Field 3: b Owner’s country",
-  "p7:w4": "Field 4: or Business Enter number of Forms 5472 attached"
+  "p7:w4": "Field 4: or Business Enter number of Forms 5472 attached",
+  "p4:23": "Multiply line 19 by line 21. Allocate this amount to C corporation shareholders"
  },
  "form": "1120icd",
  "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",

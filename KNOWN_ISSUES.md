@@ -1,5 +1,39 @@
 # Known issues
 
+## Waiting on you (how to fix each one)
+Updated 2027-01-01. These can't be finished from the code alone.
+
+| Blocked | Why | How to fix it |
+|---|---|---|
+| Professional review of rules, captions and printouts | Needs a qualified person | Have a CPA or EA work through `docs/STATE_REVIEW.md` and `docs/CAPTION_REVIEW.md`, and check sample printouts |
+| Android app updates that keep your data | No signing key | Run `scripts/create_android_keystore.sh`, then add the four `TAXORA_KEYSTORE_*` / `TAXORA_KEY_*` values as repository secrets (GitHub > Settings > Secrets and variables > Actions) |
+| Windows "unknown publisher" warning | No code-signing certificate | Buy one and add it to the Windows build, or keep clicking "Run anyway" |
+| E-filing | Needs your IRS e-file application (EFIN), Assurance Testing and an approved transmitter or A2A certificate; states have their own | Start at IRS Form 8633 / "Become an authorized e-file provider" on irs.gov; tell Taxora's developer once you have an EFIN and software ID |
+| 2026 returns that need Schedule 3-A or Schedule A (earned income credit, refundable child credit, itemizing) | The IRS has not posted those 2026 forms (checked 2027-01-01) | Nothing to do but wait; ask for a 2026 update once irs.gov shows them |
+| Checking 2026 copies before mailing | The 2026 Form 1040, 1065, 1120-S and 1120 instructions are not posted | Ask for a 2026 update once irs.gov shows them, then review the printout |
+| Official blanks that refuse download (CA, MA, ME and others) | The sites answer HTTP 403 to automated fetches; Taxora does not get around that | Download each form in your own browser into `references/state-local/US-XX/2025/` with the pinned file name, or upload it on the form's screen |
+| Texas 2026 franchise report (your 2025 books) | Comptroller forms returned HTTP 403 | Download the 2026 forms and instructions from comptroller.texas.gov and add them to the repository's `references/` |
+| Hands-on test on your PC and phone | Only you have them | Install the latest release, try a synthetic return, note anything that breaks |
+| Updating the hosted web page | It deploys only from `main` | Review and merge pull request #26, then run "publish-web-android" from `main` |
+
+## 2027-01-01 still not built (not waiting on you)
+These are development work, not blocked:
+- 2026 filing copies cover only the simple Form 1040: not yet the 2026 Forms 1065, 1120-S, 1120 and 1120-H.
+- 1040 filing copies do not cover business losses, inventory, vehicle or home-office expenses, depreciation, Form 8949 sales, rental or K-1 income,
+  credits other than the child, earned income and education credits, a second school for one student, or more than four dependents. The 2026 refundable American opportunity credit needs Schedule 3-A, and the 2026 Form 8863 instructions are not posted.
+- State business returns print computed amounts and schedules only; names, IDs, address, check boxes and signature are added by hand.
+- Many state forms and schedules are still not built; see `docs/WHAT_IS_LEFT.md` section 1.
+- OCR of scans and photos, and the AI assistant, are desktop only.
+
+## 2026-12-30 individual returns and state dates
+- **Texas franchise report year:** the built Texas calculation and forms are report year 2025 (accounting periods ending in 2024). Report year 2026, needed for 2025 books, is not built: the official 2026 forms returned HTTP 403.
+- 1040, Mississippi and Louisiana filing copies cover simple wage returns only; see the plan.
+
+## 2026-12-30 business return printing
+- Fixed: Forms 1120 and 1120-S printed Schedule L in the wrong columns (beginning balances in shaded column (a), accumulated depreciation where the net amount belongs); the 1120-S Schedule K-1 printed the shareholder's name in the corporation's EIN box; Form 1120-F had one mislabelled box.
+- Drafts of 1120, 1120-S and 1120-H are stamped on every page. 1120-S filing copies (2027-01-01) and 1120 filing copies cover only simple returns; see the plan's Block 1 status.
+- Independent review was run once; the fixes made after it have tests but no second review. No return has had a qualified tax review.
+
 ## 2026-12-30 release 1.0.13 publication
 - **Web-wrapper APK is debug-signed:** owner secrets are still absent, so `Taxora-web-1.0.13-DEBUG-SIGNED.apk` was published with the explicit `allow_debug_signed_apk=true` input. It cannot update an owner-signed install in place; installing over a different debug key requires uninstalling, which deletes clients on the phone. Export clients first. Native Android `android-debug-v1.0.13` is a separate debug prerelease.
 - **Verification:** Windows run `52777824804` and publish run `52777824539` passed, including CI smoke, Playwright and Android emulator checks, release upload and Pages deployment. No full non-UI suite, real Windows/Tk window, owner-signed APK or real-device check ran here. No return is filing-ready.

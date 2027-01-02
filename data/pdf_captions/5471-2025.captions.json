@@ -426,7 +426,12 @@
   "p6:w6": "Field 6: and profits described in section 959(c)(1 ) and (c)(2)",
   "p6:w7": "Field 7: in section 959(c)(3)",
   "p6:w8": "Field 8: Name of U S shareholder",
-  "p6:w9": "Field 9: Identifying number"
+  "p6:w9": "Field 9: Identifying number",
+  "p3:23a": "Foreign currency translation adjustments",
+  "p3:23b": "Other",
+  "p3:5": "Interest",
+  "p3:6a": "Gross rents",
+  "p3:6b": "Gross royalties and license fees"
  },
  "form": "5471",
  "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",

@@ -1,3 +1,93 @@
+# Taxora v1.0.22
+
+- **Education credits** on Form 1040 filing copies: Form 8863 (one student page each, up to four students) and Schedule 3. For 2026 only the nonrefundable credit can be printed, because the refundable part needs Schedule 3-A, which the IRS has not posted.
+
+**Before you use it**
+- The 2026 instructions for Forms 1040 and 8863 were not posted on 2027-01-02. Check 2026 copies against them before mailing.
+- No tax professional has reviewed any rule or printout. Check every page before you approve, sign or mail it.
+- The Android APK is debug-signed. It may not install over an earlier copy, and uninstalling deletes the clients stored on the phone: export them first.
+
+# Taxora v1.0.21
+
+- **Married filing separately** on Form 1040 filing copies, for tax years 2025 and 2026. No earned income credit, student loan deduction or senior deduction on a separate return; community property splitting is not figured.
+
+**Before you use it**
+- The 2026 Form 1040 instructions were not posted on 2027-01-02. Check 2026 copies against them before mailing.
+- No tax professional has reviewed any rule or printout. Check every page before you approve, sign or mail it.
+- The Android APK is debug-signed. It may not install over an earlier copy, and uninstalling deletes the clients stored on the phone: export them first.
+
+# Taxora v1.0.20
+
+- **Tax year 2026 self-employment:** Form 1040 copies now include one profitable business (Schedules C, SE and 2, Form 8995), with the 2026 social security wage base and the new $400 minimum business deduction.
+
+**Before you use it**
+- The 2026 Form 1040 instructions were not posted on 2027-01-02. Check 2026 copies against them before mailing.
+- No tax professional has reviewed any rule or printout. Check every page before you approve, sign or mail it.
+- The Android APK is debug-signed. It may not install over an earlier copy, and uninstalling deletes the clients stored on the phone: export them first.
+
+# Taxora v1.0.19
+
+- **Tax year 2026 Form 1040 copies** now cover filers 65 or older (standard deduction addition and the senior deduction on Schedule 1-A), educator expenses and student loan interest.
+
+**Before you use it**
+- The 2026 Form 1040 instructions were not posted on 2027-01-01. Check 2026 copies against them before mailing.
+- No tax professional has reviewed any rule or printout. Check every page before you approve, sign or mail it.
+- The Android APK is debug-signed. It may not install over an earlier copy, and uninstalling deletes the clients stored on the phone: export them first.
+
+# Taxora v1.0.18
+
+- **Tax year 2026 Form 1040 filing copies** on the official 2026 forms: single, joint and head of household; wages, interest, dividends, pensions, IRA, Social Security, unemployment and stock sales; standard deduction; up to four dependents.
+- Not yet for 2026, and refused with the reason: earned income credit, refundable child credit and itemizing (the IRS has not posted Schedule 3-A or Schedule A), self-employment, adjustments and the age-65 deduction.
+
+**Before you use it**
+- The 2026 Form 1040 instructions were not posted on 2027-01-01. Check 2026 copies against them before mailing.
+- No tax professional has reviewed any rule or printout. Check every page before you approve, sign or mail it.
+- The Android APK is debug-signed. It may not install over an earlier copy, and uninstalling deletes the clients stored on the phone: export them first.
+
+# Taxora v1.0.17
+
+- **1040 filing copies** now cover one profitable self-employment business (Schedules C and SE, Form 8995), educator expenses and student loan interest.
+
+**Before you use it**
+- No tax professional has reviewed any rule or printout. Check every page before you approve, sign or mail it.
+- The Android APK is debug-signed. It may not install over an earlier copy, and uninstalling deletes the clients stored on the phone: export them first.
+
+# Taxora v1.0.16
+
+- **Fixed:** the 1040 engine charged itemized 2025 returns a wildly overstated alternative minimum tax. If you prepared one with 1.0.15 or earlier, prepare it again.
+- **1040 filing copies** now cover the earned income credit (Schedule EIC), unemployment, itemized deductions (Schedule A) and simple stock sales (Schedule D).
+
+**Before you use it**
+- No tax professional has reviewed any rule or printout. Check every page before you approve, sign or mail it.
+- The Android APK is debug-signed. It may not install over an earlier copy, and uninstalling deletes the clients stored on the phone: export them first.
+
+# Taxora v1.0.15
+
+More of the app works without writing files by hand, and more returns can be mailed.
+
+- **Fill in a simple 1040 on screen** in the Windows, web and Android app.
+- **1040 filing copies** now cover head of household, up to four dependents (child tax credit and Schedule 8812), age 65 or blind (with the Schedule 1-A senior deduction), pensions, IRA distributions, Social Security and Schedule B.
+- **1120-S filing copies**, including Schedules K-1 and Section 199A statements.
+- **Web and Android:** read W-2 and 1099 PDFs that contain text and approve each value into a saved client; the HOA 60% and 90% tests; restore a desktop key-file backup.
+
+**Before you use it**
+- No tax professional has reviewed any rule or printout. Check every page before you approve, sign or mail it.
+- The Android APK is debug-signed. It may not install over an earlier copy, and uninstalling deletes the clients stored on the phone: export them first.
+- 2026 has no filing copies (the IRS had not posted the 2026 instructions on 2027-01-01). There is no e-filing. State business returns print amounts only; you add the header.
+
+See `docs/release-notes.md`, `docs/FEATURES.md` and `docs/FILING_COPIES.md`.
+
+# Taxora v1.0.14
+
+Filing copies you can mail, for simple returns, after you check and approve them: federal 1040 (single or married filing jointly), 1065, 1120, 1120-H, Mississippi 80-105, Louisiana IT-540 and any 2025 state form with a print map. New "Filing copies" window in the Windows app and screens in the web and Android app; the return is still a JSON file (state forms can be typed in the web app). Fixes four crashes found by a code audit. The full Android app is now named "Taxora".
+
+**Before you use it**
+- No tax professional has reviewed any rule or printout. Check every page before you approve, sign or mail it.
+- The Android APK is debug-signed. It may not install over an earlier copy, and uninstalling deletes the clients stored on the phone: export them first.
+- 1120-S prints drafts only. 2026 has no filing copies. There is no e-filing.
+
+See `docs/release-notes.md`, `docs/FEATURES.md` and `docs/AUDIT_2026-12-30.md`.
+
 # Taxora v1.0.13
 
 Form 8813 (tax year 2026), Form 8980 workpaper and review copy, Forms 8985/8986 official XFA fill, Schedule R-1 source reading, Pennsylvania 2025 fixed-asset workpaper, fail-closed Android release signing, and 2010-2017 Schedule D/Form 8615/credits. Also includes Form 706 Schedule P, Form 1120-L Schedule M-3, 1065 K-2/K-3 Parts V-XIII printing and audit/caption fixes. Release 1.0.13 includes a debug-signed web-wrapper APK because owner signing secrets are absent; it cannot update an owner-signed install in place. No return is filing-ready. See `docs/release-notes.md`.

@@ -96,6 +96,41 @@ def _column(table, column):
     return v
 
 
+def use_tax_schedule_u(entry, *, option=1):
+    """2025 RI Schedule U. Option 1: 7% of purchases less sales tax paid elsewhere. Option 2: the lookup
+    table by federal AGI (0.08% from $100,300), plus 7% of each purchase of $1,000 or more."""
+    require_state_package("RI")
+
+    def no(message):
+        return refuse('State RI Schedules', '15a', f"{F} Schedule U: {message}", f"{F} Schedule U: {message}")
+
+    n = lambda label, v: nonneg(F, "Schedule U " + label, v or "0")
+    if str(option) == "1":
+        if not entry.get("purchases"):
+            raise no("enter the purchases subject to use tax.")
+        due = whole(n("line 1", entry["purchases"]) * Decimal("0.07")) - n("line 3", entry.get("sales_tax_paid"))
+        return {"option": 1, "use_tax": max(ZERO, due)}
+    if str(option) != "2":
+        raise no("choose option 1 (actual purchases) or 2 (lookup table).")
+    if not str(entry.get("federal_agi") or "").strip():
+        raise no("enter federal AGI for the lookup table.")
+    agi = signed(entry["federal_agi"])
+    if agi <= 0:
+        table = ZERO
+    elif agi >= 100300:
+        table = whole(agi * Decimal("0.0008"))
+    else:
+        edges = (8350, 16700, 25050, 33400, 41750, 50150, 58500, 66850, 75200, 83550, 91950)   # as printed
+        table = Decimal(5 * (1 + sum(agi >= edge for edge in edges)))
+    large = ZERO
+    for row in entry.get("large_purchases") or []:
+        cost = n("line 7 cost", row.get("cost"))
+        if cost < 1000:
+            raise no("lines 7a-7d are for single purchases of $1,000 or more.")
+        large += max(ZERO, whole(cost * Decimal("0.07")) - n("line 7 tax paid", row.get("sales_tax_paid")))
+    return {"option": 2, "use_tax": table + large}
+
+
 def compute_ri1040nr(*, filing_status, federal_agi, exemptions, modifications="0", claimed_as_dependent=False, federal_care_credit="0",
                      schedule_2=None, schedule_3=None, other_state=None, other_credits="0", recapture="0", contributions="0", use_tax=None,
                      mandate_penalty=None, withholding="0", estimated_payments="0", real_estate_withholding="0", federal_eitc="0", other_payments="0",
