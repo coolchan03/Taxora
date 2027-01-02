@@ -27,7 +27,7 @@ from pypdf import PdfReader, PdfWriter
 
 from . import individual_adjustments as personal, individual_business as business, individual_eic as eic, individual_filing_credits as extras
 from . import individual_filing_1a as additional, individual_filing_savings as savings
-from . import individual_claimed as claimed, individual_early as early, individual_extra_payments as extra_payments, individual_gifts as gifts, individual_head as head, individual_high_income as high, individual_home_energy as energy, individual_household as household, individual_ira_basis as basis, individual_k1 as passthrough, individual_marketplace as marketplace, individual_other_income as misc, individual_qbi as limited, individual_rental as rental, individual_rollovers as rollovers
+from . import individual_claimed as claimed, individual_early as early, individual_extra_payments as extra_payments, individual_gifts as gifts, individual_head as head, individual_high_income as high, individual_home_energy as energy, individual_household as household, individual_ira_basis as basis, individual_kiddie as kiddie, individual_k1 as passthrough, individual_marketplace as marketplace, individual_other_income as misc, individual_qbi as limited, individual_rental as rental, individual_rollovers as rollovers
 from . import individual_sales as sales, individual_schedules as schedules, individual_status as statuses
 from .business_attachments import _keys as box_keys
 from .corporate_filing import _stamped_page, mail_problems
@@ -270,6 +270,13 @@ def _figured(q):
                                 lines={line: f"{Decimal(v):.2f}" for line, v in entered.items()})
     paid = {line: f"{v:.2f}" for line, v in ({"9": refundable} | extra_payments.figure(q, income["medicare_wages"], 2025)).items() if v}
     result = form1040_from_data(**given, schedule3=dict(paid) or None)
+    childs = None
+    if claimed.has_parent(q):
+        childs = kiddie.figure(q, result["form1040"], income, extra.get("18", Decimal(0)), [what for what, there in (
+            ("itemized deductions", itemized), ("capital gains", gains), ("a business", trade), ("Schedule K-1 income", k1)) if there])
+        if childs["line18"] is not None:
+            given["overrides"] = {"16": f"{childs['line18']:.2f}"}
+            result = form1040_from_data(**given, schedule3=dict(paid) or None)
     # Each credit is limited by the tax less the credits before it, so each needs another pass.
     tax, schedule3 = Decimal(result["form1040"]["18"]), dict(paid)
     abroad = misc.foreign_tax(q, income, Decimal(result["form1040"]["16"]) + owed_back)
@@ -344,6 +351,8 @@ def _figured(q):
         attached["5329"] = early.print_values(q, soon, over)
     if staff:
         attached["1040sh"] = household.print_values(q, staff)
+    if childs:
+        attached["8615"] = kiddie.print_values(q, childs)
     if nondeductible:
         attached["8606"] = nondeductible["sheets"]
     if extra_taxes:

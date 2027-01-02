@@ -65,6 +65,24 @@ def _table(path, title, add, limit, fields, **more):
     return {"path": path, "title": title, "add": add, "limit": limit, "fields": fields, "optional": more.get("optional", False)}
 
 
+KIDDIE = "claimed_by_another.has_parent"
+_KIDDIE_YES = ((KIDDIE, "yes"),)
+_KIDDIE_FIELDS = (
+    _f("claimed_by_another.parent.name", "Parent's name", when=_KIDDIE_YES,
+       help="Use the joint return of parents who file together. Otherwise use the parent the Form 8615 instructions pick, often the one with more taxable income."),
+    _f("claimed_by_another.parent.ssn", "Parent's SSN", when=_KIDDIE_YES),
+    _f("claimed_by_another.parent.filing_status", "Parent's filing status", "choice", when=_KIDDIE_YES, choices=(
+        ("single", "Single"), ("mfj", "Married filing jointly"), ("mfs", "Married filing separately"), ("hoh", "Head of household"),
+        ("qss", "Qualifying surviving spouse"))),
+    _money("claimed_by_another.parent.taxable_income", "Parent's taxable income (Form 1040 line 15)", optional=False, when=_KIDDIE_YES),
+    _money("claimed_by_another.parent.tax", "Parent's tax (Form 1040 line 16)", optional=False, when=_KIDDIE_YES),
+    _money("claimed_by_another.parent.other_children_line_5", "Line 5 of the other children's Forms 8615", "Enter 0 when this parent has no other child with the form.",
+           optional=False, when=_KIDDIE_YES),
+    _fact("claimed_by_another.parent.facts.right_parent_chosen", "This is the parent whose return the Form 8615 instructions say to use", when=_KIDDIE_YES),
+    _fact("claimed_by_another.parent.facts.parent_tax_from_table_or_computation_worksheet",
+          "The parent's tax came from the Tax Table or the Tax Computation Worksheet, with no Form 2555, 4972 or 8814", when=_KIDDIE_YES))
+
+
 _BASIS_FACTS = (
     ("figures_cover_every_traditional_sep_and_simple_ira", "The figures cover every traditional, SEP and SIMPLE IRA each filer owns, and none was inherited"),
     ("earlier_basis_agrees_with_the_last_form_8606", "Any earlier basis agrees with the last Form 8606 filed"),
@@ -474,7 +492,10 @@ def screens():
         _screen("Claimed by someone else", [
             _ask("claimed_by_another.form_8615_not_needed", "Is Form 8615 (tax on a child's investment income) ruled out?",
                  "Matters only when more than $2,700 of the income isn't from work. It is ruled out at 24 or older, at 19 or "
-                 "older when not a full-time student, at 18 or older when the filer's own work paid over half of their support, and when both parents have died.")],
+                 "older when not a full-time student, at 18 or older when the filer's own work paid over half of their support, and when both parents have died."),
+            _ask(KIDDIE, "Print Form 8615 with a parent's figures?",
+                 "Needed when the form isn't ruled out and more than $2,700 of the income isn't from work."),
+            *_KIDDIE_FIELDS],
             gate=_ask("confirm.claimed_as_dependent", "Can someone else claim a filer as a dependent?", "Such as a parent of a student. Only for a single filer.")),
         _screen("IRS identity PIN", [
             _f("identity_pins.taxpayer", "Taxpayer's PIN", optional=True, help="The six digits in IRS notice CP01A or the IRS online account."),
@@ -1118,6 +1139,8 @@ def _join(q, answers):
     for entry in ("hsa", "second_hsa"):
         if entry in q:
             q[entry].pop("has_excess")
+    if "claimed_by_another" in q:
+        q["claimed_by_another"].pop("has_parent")
     if "hsa" in q:
         q["hsa"]["facts"]["only_one_filer_has_an_hsa"] = "second_hsa" not in q
     if "child_care" in q:
@@ -1212,6 +1235,8 @@ def from_return(q):
     for entry in ("hsa", "second_hsa"):
         if entry in q:
             fields[entry + ".has_excess"] = "yes" if "excess_left_in_the_account" in q[entry] else "no"
+    if "claimed_by_another" in q:
+        fields[KIDDIE] = "yes" if "parent" in q["claimed_by_another"] else "no"
     if "child_care" in q:
         fields[BENEFITS] = "yes" if "benefits" in q["child_care"] else "no"
     if "business" in q:

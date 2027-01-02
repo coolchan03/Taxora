@@ -41,6 +41,14 @@ def test_a_return_survives_loading_and_typing(make):
     assert individual_filing.digest(again) == individual_filing.digest(q)
 
 
+def test_a_claimed_filer_survives_loading_and_typing():
+    from test_individual_claimed import student
+    from test_individual_kiddie import child
+    for q in (student(2025), child()):
+        values = form.from_return(q)
+        assert form.to_return(values) == q and form.unanswered(values) == []
+
+
 def test_every_question_the_return_needs_is_on_the_form():
     paths = {f["path"] for s in form.screens() for f in s["fields"]} | {s["gate"]["path"] for s in form.screens() if s["gate"]}
     wanted = {f"confirm.{name}" for name in individual_filing.CONFIRM_NOT}

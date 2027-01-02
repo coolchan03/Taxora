@@ -4,7 +4,7 @@ Sources (pinned): f8615--2025 and i8615, data/irs-v1-sources-sha256.json; tax on
 2025 IRS Tax Table / Tax Computation Worksheet in taxora/individual_regular_tax.py (ordinary_tax), in whole cents.
   line 2 = 2,700 when the child did not itemize; line 3 = 1 - 2 (zero or less: stop); line 5 = smaller of 3 and line 4
   (zero: stop); line 8 = 5 + 6 + 7; line 9 = tax on line 8 at the parent's filing status; line 10 = parent's tax entered;
-  line 11 = 9 - 10; line 12a = 5 + 7 and 12b = 5 / 12a (to 6 places; line 7 blank means line 13 = line 11);
+  line 11 = 9 - 10; line 12a = 5 + 7 and 12b = 5 / 12a (to 4 places; line 7 blank means line 13 = line 11);
   line 13 = 11 x 12b; line 14 = 4 - 5; line 15 = tax on line 14 at the child's status (zero when lines 4 and 5 are equal);
   line 16 = 13 + 15; line 17 = tax on line 4 at the child's status; line 18 = larger of 16 and 17 (to Form 1040 line 16).
 Refused (ValueError): the child itemized (line 2 rules not built); any worksheet or Schedule J route ("check here" on lines 9,
@@ -19,7 +19,7 @@ from taxora.money import CENT, money
 from .diagnostics import refuse
 
 ZERO = Decimal("0.00")
-FRAC = Decimal("0.000001")
+FRAC = Decimal("0.0001")   # the printed box holds four digits; the form asks for at least three
 STATUSES = ("single", "mfj", "mfs", "hoh", "qss")
 
 

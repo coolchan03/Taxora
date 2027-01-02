@@ -1,11 +1,19 @@
 # Taxora progress
 
+## 2027-01-02: Form 8615 on mailed 2025 Forms 1040
+
+- A 2025 copy prints Form 8615, tax on a child's investment income, from a parent's figures (`claimed_by_another.parent`). Hand check: 5,000 of
+  wages, 10,000 of interest and parents with 150,000 taxable gives 1,832 on line 18 instead of 958.
+- **Found by looking at the page:** line 12b's box holds four digits and cut six to ".0000". The line is now rounded to four places.
+- **Corrected:** the entry below first cited a pinned 2026 Form 8615. That file is the 2025 form, so 2026 copies still refuse this tax.
+- **Checked:** Form 8615 and Form 1040 page 2 were looked at. Line 1 and the choice of parent follow a stored web copy of the instructions.
+
 ## 2027-01-02: filers someone else can claim, on mailed Forms 1040
 
 - 2025 and 2026 copies take a single filer who is someone's dependent, such as a student (`claimed_by_another`). Hand check: 8,000 of wages and
   1,000 of interest gets a deduction of 8,450. More than $2,700 of unearned income is refused unless Form 8615 is ruled out.
-- **Checked:** Form 1040 page 2 was looked at for both years. The $1,350, $450 and $2,700 were read on pinned IRS forms for 2025, and for 2026 on
-  the pinned Form 8615 and a stored copy of Rev. Proc. 2025-32.
+- **Checked:** Form 1040 page 2 was looked at for both years. The $1,350, $450 and $2,700 were read on pinned IRS forms for 2025, and for 2026 in
+  a stored copy of Rev. Proc. 2025-32.
 
 ## 2027-01-02: extra social security and extension payments on mailed Forms 1040
 
