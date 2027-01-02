@@ -171,7 +171,8 @@ Covered: single, joint, separate and head of household; wages, interest, dividen
 distributions, Social Security, unemployment, educator expenses and student loan interest (Schedule 1), one self-employment
 business with a profit or a loss (Schedules C, SE and 2, Form 8995), stock sales with reported basis (Schedule D);
 standard deduction, including age 65 and the senior deduction (Schedule 1-A); up to ten dependents (the fifth and later ones print on a statement page, and the fill-in form takes eight) with the child
-tax credit that reduces tax (Schedule 8812); the child and dependent care credit (Form 2441).
+tax credit that reduces tax (Schedule 8812); the child and dependent care credit (Form 2441); the
+retirement savings credit (Form 8880).
 Use `born_before_1962` in place of `born_before_1961`.
 
 `child_care` holds one to three `providers` (`name`, `street`, `city`, `state`, `zip`, `tin`, `amount`, and `apt` if any), one to
@@ -180,6 +181,11 @@ a joint return, and six `facts` that must be true: `care_was_so_the_filers_could
 `care_was_before_age_13_or_for_a_disabled_dependent`,
 `providers_were_not_the_spouse_a_parent_a_dependent_or_the_filers_child_under_19`, `no_dependent_care_benefits_from_an_employer`,
 `no_2025_expenses_paid_in_2026` and `no_household_employee`.
+
+`savers_credit` holds `taxpayer` (and `spouse` on a joint return) with `ira`, which also takes ABLE contributions, and `deferrals`;
+`distributions`, for both spouses together; and four `facts` that must be true:
+`no_contributor_was_a_student_or_born_after_january_1_2009`, `rollovers_and_employer_contributions_left_out`,
+`all_distributions_after_2023_entered` and `distributions_on_a_joint_return_came_in_years_filed_jointly`.
 
 Not yet, and refused with the reason:
 

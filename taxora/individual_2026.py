@@ -14,6 +14,7 @@ from pypdf import PdfReader, PdfWriter
 
 from . import form1040_print_2026 as review
 from . import individual_care_2026
+from . import individual_filing_savings as savings
 from . import individual_simple_business as individual_business
 from . import print_2026
 from .form1065_pdf import _append_statements, _statement_lines
@@ -147,8 +148,14 @@ def _form8995(q, qbi, names):
     return page
 
 
+def _form8880(q, saver):
+    page = {key: text for key, text in savings.saver_values(q, saver).items() if key not in ((1, "w1"), (1, "w2"))}
+    page[1, "9"] = page.pop((1, "w9"))
+    return page
+
+
 def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, names, template_dir,
-          education=None, care=None):
+          education=None, care=None, saver=None):
     """The unstamped PDF: Form 1040, then Schedules 1, B, D and 8812 as the return needs them."""
     folder = Path(template_dir)
     data = result["form1040"]
@@ -170,7 +177,7 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
         parts.append(("1040s2", {**page, **named}))
     if review._nonzero(data, "20"):
         third = result["schedule3"]
-        parts.append(("1040s3", {**named, **{(1, n): f"{Decimal(third[n]):.2f}" for n in ("2", "3", "8") if Decimal(third.get(n) or "0")}}))
+        parts.append(("1040s3", {**named, **{(1, n): f"{Decimal(third[n]):.2f}" for n in ("2", "3", "4", "8") if Decimal(third.get(n) or "0")}}))
     if schedule_b:
         parts.append(("1040sb", schedule_b))
     if income["schedule_c"]:
@@ -193,6 +200,8 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
             values = {k: v for k, v in values.items() if not k.startswith(("16b", "17", "18", "19", "2"))}
             checks = [c for c in checks if c[0] == 1]
         parts.append(("1040s8", {**review._page_values("1040s8", values, checks), **named}))
+    if saver:
+        parts.append(("8880", {**_form8880(q, saver), **named}))
     if income["schedule_c"] and (review._nonzero(data, "13a")
                                  or any(Decimal(result["trace"]["qbi"]["line_candidates"].get(k) or "0") for k in ("2", "18"))):
         parts.append(("8995", _form8995(q, result["trace"]["qbi"], names)))

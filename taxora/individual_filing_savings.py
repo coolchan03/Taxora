@@ -15,6 +15,8 @@ from .individual_schedules import _no, _whole_amount, header
 
 SAVER_FACTS = ("no_contributor_was_a_student_or_born_after_january_1_2008", "rollovers_and_employer_contributions_left_out",
                "all_distributions_since_2023_entered", "distributions_on_a_joint_return_came_in_years_filed_jointly")
+SAVER_FACTS_2026 = ("no_contributor_was_a_student_or_born_after_january_1_2009", SAVER_FACTS[1], "all_distributions_after_2023_entered",
+                    SAVER_FACTS[3])
 HSA_FACTS = ("high_deductible_health_plan", "no_other_disqualifying_coverage_or_medicare",
              "contributions_made_by_april_15_2026", "only_one_filer_has_an_hsa", "no_archer_msa_or_ira_funding_distribution",
              "no_rollover_or_excess_withdrawn", "no_testing_period_failed_in_2025")
@@ -194,21 +196,21 @@ def hsa_values(q, owner, done):
             (1, "cb1" if lines["1"] == "self" else "cb2"): "X", **{(1, line): lines[line] for line in shown}}
 
 
-def saver(q, agi, tax, earlier_credits):
+def saver(q, agi, tax, earlier_credits, year=2025):
     """Form 8880, or None without the entry. `tax` is Form 1040 line 18, `earlier_credits` Schedule 3 lines 2 and 3."""
     if "savers_credit" not in q:
         return None
     given, filers = q["savers_credit"], [who for who in ("taxpayer", "spouse") if who in q]
     if type(given) is not dict or set(given) != {*filers, "distributions", "facts"}:
         raise _no("savers_credit needs exactly: " + ", ".join([*filers, "distributions", "facts"]) + ".")
-    _facts(given["facts"], SAVER_FACTS, "savers_credit")
+    _facts(given["facts"], SAVER_FACTS if year == 2025 else SAVER_FACTS_2026, "savers_credit")
     people = {}
     for who, column in zip(filers, "ab"):
         row = given[who]
         if type(row) is not dict or set(row) != {"ira", "deferrals"}:
             raise _no(f"savers_credit {who} needs exactly: deferrals, ira.")
         ira, deferrals = (_whole_amount(row[name], f"savers_credit {who} {name}") for name in ("ira", "deferrals"))
-        if ira > IRA_LIMIT:
+        if year == 2025 and ira > IRA_LIMIT:  # from 2026 the line also takes ABLE contributions, and only 2,000 counts
             raise _no(f"savers_credit {who} ira is over $8,000, the most anyone can put in for 2025.")
         deducted = _whole_amount(q.get("ira_deduction", {}).get(who, {}).get("contribution", "0"), "ira_deduction contribution")
         if ira < deducted:
@@ -216,7 +218,8 @@ def saver(q, agi, tax, earlier_credits):
         people[column] = {"iras": f"{ira:.2f}", "deferrals": f"{deferrals:.2f}", "eligible": True}
     taken = _whole_amount(given["distributions"], "savers_credit distributions")
     done = savers_credit(filing_status=q["filing_status"], persons=people, line4=dict.fromkeys(people, f"{taken:.2f}"),
-                         line8_agi=f"{agi:.2f}", form1040_line18=f"{tax:.2f}", schedule3_credits=f"{earlier_credits:.2f}", reviewed=True)
+                         line8_agi=f"{agi:.2f}", form1040_line18=f"{tax:.2f}", schedule3_credits=f"{earlier_credits:.2f}", reviewed=True,
+                         tax_year=year)
     if not done["credit"]:
         raise _no("No credit is due for the retirement savings contributions.", "Remove the savers_credit entry.")
     return {**done, "people": people, "line4": taken, "line8": agi}

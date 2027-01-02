@@ -502,3 +502,71 @@ def test_the_fill_in_form_takes_child_care():
              **{f"{c}children.{n}.{k}": v for n, row in enumerate(given["children"]) for k, v in row.items()}}
     assert set(typed) <= {name for _title, fields in individual_entry.SECTIONS for name, *_ in fields}
     assert individual_entry.build(typed)["child_care"] == given
+
+
+SAVER_2026 = {"no_contributor_was_a_student_or_born_after_january_1_2009": True, "rollovers_and_employer_contributions_left_out": True,
+              "all_distributions_after_2023_entered": True, "distributions_on_a_joint_return_came_in_years_filed_jointly": True}
+
+
+def saving(wages="38000", **change):
+    """Single, 1,000 to an IRA and 1,500 to a 401(k): 2,500 stops at 2,000, and 10% at 38,000 of income is 200."""
+    q = wage(wages)
+    q["savers_credit"] = {"taxpayer": {"ira": "1000", "deferrals": "1500"}, "distributions": "0", "facts": dict(SAVER_2026), **change}
+    return q
+
+
+def test_the_2026_savers_credit_matches_the_hand_figures():
+    """38,000 - 16,100 = 21,900: 1,240 + 12% x (21,925 - 12,400) = 2,383, less 200."""
+    assert amounts(saving(), "16", "20", "22") == [2383, 200, 2183]
+
+
+def test_the_2026_form_8880_page():
+    _lines, _credits, _senior, extra = f._compute(saving())
+    from taxora import individual_2026 as year
+    page = year._form8880(saving(), extra["saver"])
+    assert [Decimal(page[1, n]) for n in ("1", "2", "3", "4", "5", "6", "7", "8", "10", "11", "12")] \
+        == [1000, 1500, 2500, 0, 2500, 2000, 2000, 38000, 200, 2383, 200]
+    assert page[1, "9"] == "1" and not {(1, "w3"), (1, "w9"), (1, "w1")} & set(page)
+
+
+def test_the_2026_savers_credit_comes_after_child_care():
+    q = minded(amounts=("4000", "3500"))
+    q["income"] = {"wages": "80000", "medicare_wages": "80000"}
+    q["child_care"]["earned_income"] = {"taxpayer": "50000", "spouse": "30000"}
+    q["dependents"] = q["dependents"][:1]
+    q["child_care"]["children"] = q["child_care"]["children"][:1]
+    q["savers_credit"] = {**{who: {"ira": "0", "deferrals": "2000"} for who in ("taxpayer", "spouse")}, "distributions": "0",
+                          "facts": dict(SAVER_2026)}
+    _lines, _credits, _senior, extra = f._compute(q)
+    # 47,800 of taxable income: 2,480 + 12% x (47,825 - 24,800) = 5,243; less 3,000 x 35% of child care.
+    assert Decimal(extra["saver"]["line11"]) == 5243 - 1050
+    assert Decimal(extra["saver"]["credit"]) == 400 and Decimal(_lines["20"]) == 1450
+
+
+@pytest.mark.parametrize("change,why", [
+    (lambda q: q["savers_credit"]["facts"].update(all_distributions_after_2023_entered=False), "after_2023"),
+    (lambda q: q["income"].update(wages="41000", medicare_wages="41000"), "No credit is due"),
+    (lambda q: q["savers_credit"].pop("distributions"), "distributions"),
+    (lambda q: [q.pop("tax_year"), q.pop("citizen_or_work_authorized"), q["taxpayer"].update(blind=False)], "full 2025 screen"),
+])
+def test_a_2026_savers_credit_it_cannot_figure_is_refused(change, why):
+    q = saving()
+    change(q)
+    with pytest.raises(DiagnosticError, match=why):
+        f.compute(q)
+
+
+@needs_2026
+def test_the_2026_copy_prints_form_8880():
+    text = pages(f.build_pdf(saving(), templates()))
+    assert any("Retirement Savings Contributions" in t and "2383.00" in t for t in text)
+    assert any("Nonrefundable Credits" in t and t.count("200.00") == 2 for t in text)
+
+
+def test_the_fill_in_form_takes_the_savers_credit():
+    from taxora import individual_entry
+    s = "savers_credit."
+    typed = {"tax_year": "2026", "filing_status": "single", s + "facts_true": "1", s + "taxpayer.ira": "1000",
+             s + "taxpayer.deferrals": "1500", s + "distributions": "0"}
+    assert set(typed) <= {name for _title, fields in individual_entry.SECTIONS for name, *_ in fields}
+    assert individual_entry.build(typed)["savers_credit"] == saving()["savers_credit"]

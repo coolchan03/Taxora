@@ -6,6 +6,7 @@ checking, so nothing is validated twice here.
 from taxora.form8863 import AOC_QUESTIONS
 from taxora.individual_business import STOCK_FACTS, VEHICLE_ANSWERS
 from taxora.individual_care_2026 import FACTS as CARE_FACTS
+from taxora.individual_filing_savings import SAVER_FACTS_2026
 from taxora.individual_simple import CONFIRM_NOT, DEPENDENT, INCOME, RELATIONS
 
 # kind: "text", "bool" (a check box), or a tuple of choices.
@@ -102,6 +103,13 @@ SECTIONS = (
            ("child_care.facts_true", "All of these are true: the care let us work; it was before age 13 or for a disabled dependent; no "
             "provider was my spouse, the child's parent, my dependent or my child under 19; no care benefits from an employer; no "
             "2025 costs paid in 2026; no provider was my household employee", "bool")])]
+    + [("Retirement savings credit (2026 only)",
+        [(f"savers_credit.{who}.{name}", f"{whose} {label}", "text") for who, whose in (("taxpayer", "You:"), ("spouse", "Spouse:"))
+         for name, label in (("ira", "IRA and ABLE contributions for 2026, 0 if none"), ("deferrals", "401(k) and similar deferrals, 0 if none"))]
+        + [("savers_credit.distributions", "Withdrawals from these plans after 2023 (both spouses together), 0 if none", "text"),
+           ("savers_credit.facts_true", "All of these are true: no one contributing was a student or born after January 1, 2009; rollovers and "
+            "employer contributions are left out; every withdrawal from 2024 to the filing date is in; any came in years we filed "
+            "together", "bool")])]
     + [(f"Education credit: student {n + 1}",
         [(f"students.{n}.ssn", "Student's social security number (you, spouse or a dependent)", "text"),
          (f"students.{n}.credit", "Credit (aoc: American opportunity, llc: lifetime learning)", ("aoc", "llc")),
@@ -250,6 +258,11 @@ def build(values):
         earned = {who: care.get(f"earned_income.{who}", "0") for who in ("taxpayer", "spouse")}
         q["child_care"] = {**rows, **({"earned_income": earned} if "spouse" in q else {}),
                            "facts": dict.fromkeys(CARE_FACTS, care.get("facts_true") == "1")}
+    saved = part("savers_credit.")
+    if saved:
+        q["savers_credit"] = {
+            **{who: {name: saved.get(f"{who}.{name}", "") for name in ("ira", "deferrals")} for who in ("taxpayer", "spouse") if who in q},
+            "distributions": saved.get("distributions", ""), "facts": dict.fromkeys(SAVER_FACTS_2026, saved.get("facts_true") == "1")}
     students = []
     for n in range(STUDENT_ROWS):
         row, school = part(f"students.{n}."), part(f"students.{n}.institution.")

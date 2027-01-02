@@ -26,6 +26,7 @@ from pypdf import PdfReader, PdfWriter
 from . import individual_2026
 from . import individual_care_2026
 from . import individual_education
+from . import individual_filing_savings
 from . import individual_simple_business as individual_business
 from .corporate_filing import _stamped_page, mail_problems
 from .diagnostics import refuse
@@ -80,7 +81,7 @@ PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "co
          "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers",
          "earned_income_credit", "itemized",
          "business", "adjustments",
-         "tax_year", "citizen_or_work_authorized", "decline_earned_income_credit", "mfs", "education", "lived_apart_last_six_months", "child_care"}
+         "tax_year", "citizen_or_work_authorized", "decline_earned_income_credit", "mfs", "education", "lived_apart_last_six_months", "child_care", "savers_credit"}
 OPTIONAL = PARTS - {"filing_status", "taxpayer", "address", "digital_assets", "confirm", "income", "payments"}
 # Added to the standard deduction for each box checked on line 12d (Standard Deduction Chart).
 AGE_OR_BLIND = {"single": 2000, "hoh": 2000, "mfj": 1600, "mfs": 1600}
@@ -160,8 +161,8 @@ def _checked(q):
         raise _no("filing_status must be single, mfj, mfs or hoh.")
     if year == 2026:
         _only_2026(q)
-    elif "child_care" in q:
-        raise _no("child_care is not taken in this return file for 2025.", "Use the full 2025 screen, which figures Form 2441.")
+    elif {"child_care", "savers_credit"} & set(q):
+        raise _no("This kind of return file takes child_care and savers_credit only for 2026.", "Use the full 2025 screen, which figures both.")
     if (status == "mfj") != ("spouse" in q):
         raise _no("Give spouse exactly when the return is joint.")
     _separate(q)
@@ -607,9 +608,17 @@ def _compute(q):
                                 amt={"schedule1a_line43": senior["43"]} if year == 2026 and senior
                                 else {"schedule1a_line37": senior["37"]} if senior else None)
     result = form1040_from_data(**given)
-    care = individual_care_2026.figure(q, income["wages"], income["business"], _agi(status, income), Decimal(result["form1040"]["18"]))
-    if care:             # the credits after it are limited by the tax it leaves
-        result = form1040_from_data(**given, schedule3={"2": f"{care['lines']['line11']:.2f}"})
+    # Each credit is limited by the tax less the credits before it, so each needs another pass.
+    tax, schedule3 = Decimal(result["form1040"]["18"]), {}
+    care = individual_care_2026.figure(q, income["wages"], income["business"], _agi(status, income), tax)
+    if care:
+        schedule3["2"] = f"{care['lines']['line11']:.2f}"
+        result = form1040_from_data(**given, schedule3=schedule3)
+    saver = individual_filing_savings.saver(q, _agi(status, income), tax, sum(
+        Decimal((result.get("schedule3") or {}).get(line) or "0") for line in ("2", "3")), year)
+    if saver:
+        schedule3["4"] = f"{saver['credit']:.2f}"
+        result = form1040_from_data(**given, schedule3=schedule3)
     lines = dict(result["form1040"])
     se_tax = Decimal(income["schedule_se"]["lines"]["12"]) if income["schedule_se"] else Decimal(0)
     if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")) != se_tax:
@@ -643,7 +652,7 @@ def _compute(q):
         schedule1.update({(2, "15"): lines["10"], (2, "26"): lines["10"]})
     extra = {"schedule1": schedule1 or None, "se_tax": se_tax,
              "qbi": result["trace"].get("qbi"), "result": result,
-             "eic": result["trace"].get("eic"), "care": care, "schedule_a": itemized,
+             "eic": result["trace"].get("eic"), "care": care, "saver": saver, "schedule_a": itemized,
              "education": result["trace"]["form8863"] if education else None,
              "schedule_d": result["trace"]["schedule_d"] if capital else None, "income": income}
     return lines, result["trace"].get("schedule8812") if children else None, senior, extra
@@ -801,7 +810,8 @@ def build_pdf(q, template_dir, *, approval=None):
                      if k in [box for row in SALES for box in row[2:4]]}
         study = individual_education.pages(q, extra["education"], _names(q)) if extra["education"] else None
         pdf = individual_2026.build(q, lines, extra["result"], kids, schedule_b, sales, senior, income=extra["income"],
-                                    names=_names(q), template_dir=template_dir, education=study, care=extra["care"])
+                                    names=_names(q), template_dir=template_dir, education=study, care=extra["care"],
+                                    saver=extra["saver"])
         return pdf if approval is not None else _stamped(pdf)
     values = _convert("1040", lines, 2025)
     values.update(_header_values(q))

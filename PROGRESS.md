@@ -1,5 +1,10 @@
 # Taxora progress
 
+## 2027-01-02: the retirement savings credit on a mailed 2026 Form 1040
+
+- **`individual_filing_savings.saver`** now figures Form 8880 for 2026 too, after the child care and education credits. Hand check: 2,500 put in stops at 2,000, and 10% at 38,000 of single income is 200.
+- **Checked:** the filled Form 8880 and the phone screen were looked at.
+
 ## 2027-01-02: the child care credit on a mailed 2026 Form 1040
 
 - **`taxora/individual_care_2026.py`** fills Form 2441 Parts I and II and Schedule 3 line 2. Hand check: 7,500 of costs stops at 6,000, and 35% at 95,000 of joint income is 2,100; the 4,400 child tax credit then leaves 543 of the 7,043 tax.
