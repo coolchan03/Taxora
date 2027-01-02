@@ -4,7 +4,7 @@
 
 - **`tips_by_employer`** lists two to ten jobs and prints zero on Schedule 1-A lines 4a and 4b and the total on 4c. Hand check: 5,000 and 3,000 give the same 8,000 deduction as one job. The 4c rule is marked UNVERIFIED (see KNOWN_ISSUES.md).
 
-## 2027-01-02: versions 1.0.15 to 1.0.21 combined with this branch
+## 2027-01-02: versions 1.0.15 to 1.0.22 combined with this branch
 
 - Those versions were released from `claude/peaceful-fermi-49aqjv` while this branch grew its own Form 1040 and 1120-S copies. Both are kept: 2026 returns and return files those versions saved use `taxora/individual_simple.py`; 2025 returns typed now use `taxora/individual_filing.py`. `individual_simple.wants` tells the files apart.
 - **1120-S files from those versions** are translated by `form1120s_filing.from_released`; approval asks for the four answers they never had.
@@ -319,6 +319,7 @@
 - 1.0.19: 2026 copies add the age-65 deductions (Schedule 1-A) and educator and student loan adjustments.
 - 1.0.20 (2027-01-02): 2026 self-employment. Repinned the reissued 2026 Form 8995 and its instructions.
 - 1.0.21 (2027-01-02): married filing separately, 2025 and 2026.
+- 1.0.22 (2027-01-02): education credits, Form 8863 and Schedule 3.
 - No professional review and no real-device test.
 
 ## 2026-12-30 baseline, scoreboard and Form 1065 filing copy

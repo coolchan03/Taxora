@@ -121,9 +121,9 @@ message names the line. The signature, preparer and direct deposit boxes stay bl
 Each Form 8949 sale has `box`, `description`, `acquired`, `sold`, `proceeds`, `cost`, `adjustment`, `code` and
 `reviewed`. Dates are MM/DD/YYYY; `acquired` may also be `VARIOUS` or `INHERITED`.
 
-## Form 1040 for 2026, and return files from versions 1.0.15 to 1.0.21
+## Form 1040 for 2026, and return files from versions 1.0.15 to 1.0.22
 
-A 2026 return uses a shorter return file, described in this section. Versions 1.0.15 to 1.0.21 used the same file
+A 2026 return uses a shorter return file, described in this section. Versions 1.0.15 to 1.0.22 used the same file
 for 2025. Those 2025 files still draft and approve as they are; Taxora tells the two kinds apart by their entries.
 The typed 2025 screen can't open them, so choose them as the return file. For a new 2025 return use the section above,
 which covers much more.
@@ -137,6 +137,14 @@ Use `"filing_status": "mfs"` and add `"mfs": {"spouse_name", "spouse_ssn", "spou
 Not on a separate return: the earned income credit, the student loan deduction and the senior deduction. Social
 Security benefits need `lived_apart_all_year`. Income over $125,000 is refused. Community property splitting is not
 figured: in a community property state, enter your share.
+
+### Education credits
+
+Add `"education": {"students": [...], "no_refundable_aoc": false}`. Each student (up to four, one Form 8863 Part III
+page each) is you, your spouse or a listed dependent: `{"ssn", "credit": "aoc" or "llc", "expenses", "institution":
+{"name", "address", "ein", "received_1098t", "prior_1098t_box7"}}`, plus `"answers"` to Form 8863 lines 23-26 for
+`aoc`. Without Form 1098-T, set `no_1098t_exception` only after checking the instructions. For 2026 only the
+nonrefundable credit can be printed, and filer and student need a work-valid social security number.
 
 ### Tax year 2026
 
@@ -213,7 +221,7 @@ limits and the student loan phase-out are applied for you.
 - Over $1,500 of interest or dividends, add `interest_payers` or `dividend_payers`, a list of `["payer", "amount"]`
   that adds up to the income. Schedule B prints with them.
 
-## Form 1120-S files from versions 1.0.15 to 1.0.21
+## Form 1120-S files from versions 1.0.15 to 1.0.22
 
 Those versions kept `shareholder_addresses`, `section_199a` and `mailing.irs_center` outside `filing`. Taxora still
 reads them. Approving such a file now also needs `electing`, `item_h`, `gross_receipts_448c` and `credited_to_2026`

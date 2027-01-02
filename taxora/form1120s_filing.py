@@ -63,7 +63,7 @@ RELEASED_199A = {"trade", "sstb", "qbi", "w2_wages", "ubia"}
 
 
 def from_released(q):
-    """A return file from versions 1.0.15 to 1.0.21, with its mailing details moved into ``filing``.
+    """A return file from versions 1.0.15 to 1.0.22, with its mailing details moved into ``filing``.
 
     Those versions kept the service center under ``mailing`` and the other two parts beside it. They did not ask for item
     G, item H, line 28a or box 17 code AC, so those stay missing and approval asks for them.

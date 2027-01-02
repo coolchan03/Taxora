@@ -1,3 +1,12 @@
+# Taxora v1.0.22
+
+- **Education credits** on Form 1040 filing copies: Form 8863 (one student page each, up to four students) and Schedule 3. For 2026 only the nonrefundable credit can be printed, because the refundable part needs Schedule 3-A, which the IRS has not posted.
+
+**Before you use it**
+- The 2026 instructions for Forms 1040 and 8863 were not posted on 2027-01-02. Check 2026 copies against them before mailing.
+- No tax professional has reviewed any rule or printout. Check every page before you approve, sign or mail it.
+- The Android APK is debug-signed. It may not install over an earlier copy, and uninstalling deletes the clients stored on the phone: export them first.
+
 # Taxora v1.0.21
 
 - **Married filing separately** on Form 1040 filing copies, for tax years 2025 and 2026. No earned income credit, student loan deduction or senior deduction on a separate return; community property splitting is not figured.

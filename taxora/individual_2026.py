@@ -32,7 +32,8 @@ RENAMED = {"1040sb": {"w1": "w_name", "w2": "w_ssn", "cb1": "7a.yes", "cb2": "7a
                       **{f"w{32 + 2 * n}": f"5.{n + 1}.amount" for n in range(15) if n != 7}, "w63": "5.8.amount"},
            "1040sc": {"w1": "w_name", "w2": "w_ssn", "w3": "A", "w4": "B", "w5": "C", "w6": "D", "w7": "E.street", "w9": "E.city",
                       "w10": "E.state", "w11": "E.zip", "cb1": "F.cash", "cb4": "G.yes", "cb8": "I.no"},
-           "1040sd": {"w1": "w_name", "w2": "w_ssn"}, "1040sse": {"w1": "w_ssn", "w2": "w_name"}}
+           "1040sd": {"w1": "w_name", "w2": "w_ssn"}, "1040sse": {"w1": "w_ssn", "w2": "w_name"},
+           "8863": {(1, "w1"): "w_name"}}
 DETAIL = ("1a", "2a", "4a", "5a", "6a", "25a", "25b", "25c", "35a", "36")
 
 
@@ -117,7 +118,8 @@ def _form8995(q, qbi, names):
     return page
 
 
-def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, names, template_dir):
+def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, names, template_dir,
+          education=None):
     """The unstamped PDF: Form 1040, then Schedules 1, B, D and 8812 as the return needs them."""
     folder = Path(template_dir)
     data = result["form1040"]
@@ -137,6 +139,8 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
     if review._nonzero(data, "23"):
         page = review._page_values("1040s2", review._schedule2(result, data))
         parts.append(("1040s2", {**page, **named}))
+    if review._nonzero(data, "20"):
+        parts.append(("1040s3", {**named, (1, "3"): f"{Decimal(data['20']):.2f}", (1, "8"): f"{Decimal(data['20']):.2f}"}))
     if schedule_b:
         parts.append(("1040sb", schedule_b))
     if income["schedule_c"]:
@@ -159,13 +163,18 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
         parts.append(("1040s8", {**review._page_values("1040s8", values, checks), **named}))
     if income["schedule_c"] and review._nonzero(data, "13a"):
         parts.append(("8995", _form8995(q, result["trace"]["qbi"], names)))
+    parts += [("8863", page) for page in education or ()]
     writer = PdfWriter()
+    seen = set()
     for form, values in parts:
         print_2026.require_printable(form, folder)
         names_2026 = RENAMED.get(form, {})
-        values = {(page, names_2026.get(key, key)): text for (page, key), text in values.items()}
+        values = {(page, names_2026.get((page, key), names_2026.get(key, key))): text for (page, key), text in values.items()}
         template = folder / print_2026.PRINT_FORMS_2026[form]
-        writer.append(PdfReader(BytesIO(fill_form(form, 2026, template, values))))
+        filled = PdfReader(BytesIO(fill_form(form, 2026, template, values)))
+        # A further student takes only page 2 of Form 8863.
+        writer.append(filled, pages=[1] if form == "8863" and form in seen else None)
+        seen.add(form)
     out = BytesIO()
     writer.write(out)
     return out.getvalue()

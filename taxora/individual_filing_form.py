@@ -1086,7 +1086,7 @@ def from_return(q):
     if type(q) is not dict or not isinstance(q.get("confirm"), dict):
         raise _no("This file is not a Form 1040 return for a filing copy.", "Choose a file saved from this screen.")
     if individual_simple.wants(q):
-        raise _no("This return file is for tax year 2026 or was saved by version 1.0.15 to 1.0.21, so this screen can't show it.",
+        raise _no("This return file is for tax year 2026 or was saved from the simple Form 1040 screen, so this screen can't show it.",
                   "Choose it as the return file instead. It can still be drafted and approved as it is.")
     found = screens()
     tables = {table["path"]: table for screen in found for table in screen["tables"]}
