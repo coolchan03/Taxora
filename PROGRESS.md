@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-02: rollovers, IRA gifts and foreign accounts on a mailed 2026 Form 1040
+
+- A 2026 copy takes the three entries of `individual_rollovers` (lines 4c and 5c, with the 2026 limit of $111,000 for gifts) and
+  `foreign_accounts` (Schedule B Part III). A rollover stays out of Form 8606.
+- **Checked:** Form 1040 page 1, Schedule B and the phone screen were looked at.
+
 ## 2027-01-02: dividend credits and capital loss carryovers on a mailed 2026 Form 1040
 
 - A 2026 copy now takes section 199A dividends (Form 8995 line 6), foreign tax up to $300 or $600 (Schedule 3 line 1), capital gains on

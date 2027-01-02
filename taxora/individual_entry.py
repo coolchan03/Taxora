@@ -18,6 +18,8 @@ from taxora.individual_ira_basis import AMOUNTS_2026, FACTS as BASIS_FACTS
 from taxora.individual_k1 import ACQUIRED, BASIS, FACTS as SHARE_FACTS, KINDS as SHARE_KINDS
 from taxora.individual_other_income import FACTS as OTHER_FACTS, FOREIGN_TAX_FACTS, TAX_EXEMPT_FACTS
 from taxora.individual_rental_2026 import FACTS as RENTAL_FACTS
+from taxora.individual_rollovers import ENTRIES as UNTAXED, FACTS as UNTAXED_FACTS
+from taxora.individual_schedules import ACCOUNT_FACTS
 from taxora.individual_simple import CONFIRM_NOT, DEPENDENT, INCOME, INCOME_2026, RELATIONS
 
 # kind: "text", "bool" (a check box), or a tuple of choices.
@@ -326,6 +328,24 @@ SECTIONS = (
         + [("early_withdrawals.code_1_on_every_1099r", "Box 7a of every one of these Forms 1099-R shows code 1", "bool"),
            ("early_withdrawals.facts_true", "All of these are true: none came from a SIMPLE IRA in its first two years; none came from a Roth "
             "account or a modified endowment contract; none was a disaster withdrawal or was paid back", "bool")]),
+       ("IRA and pension money moved, given or used for premiums (2026 only)",
+        [("rollovers.ira", "IRA money rolled over, 0 if none", "text"), ("rollovers.pension", "Pension money rolled over, 0 if none", "text"),
+         ("rollovers.facts_true", "All of these are true: the money went straight to the new account or got there within 60 days; no more than one "
+          "IRA-to-IRA rollover was made by hand in 12 months; nothing went into a Roth account from another kind", "bool"),
+         ("charitable_ira_gifts.taxpayer", "Gifts your IRA paid to charity (QCD), 0 if none", "text"),
+         ("charitable_ira_gifts.spouse", "Gifts your spouse's IRA paid to charity (QCD), 0 if none", "text"),
+         ("charitable_ira_gifts.facts_true", "All of these are true: the giver was 70½ or older on the day of each gift; the IRA paid public charities "
+          "directly and there are receipts; no IRA deduction was ever taken for a year the giver was 70½; the gifts are not also deducted; none came "
+          "from an active SEP or SIMPLE IRA", "bool"),
+         ("public_safety_premiums.amount", "Retired public safety officer: health or long-term care premiums paid from the pension, up to $3,000", "text"),
+         ("public_safety_premiums.facts_true", "All of these are true: the officer retired because of age or disability; the premiums cover the officer, "
+          "spouse or dependents; the plan is from the officer's former agency; the premiums are not also deducted", "bool")]),
+       ("Foreign bank and brokerage accounts (Schedule B, 2026 only)",
+        [("foreign_accounts.have", "I had an interest in, or could sign for, an account in a foreign country", "bool"),
+         ("foreign_accounts.fbar_required", "I must file FinCEN Form 114 (FBAR)", "bool"),
+         ("foreign_accounts.countries", "If so, the countries, separated by commas", "text"),
+         ("foreign_accounts.facts_true", "All of these are true: nothing was received from or moved to a foreign trust; the accounts are under the Form "
+          "8938 limits; all foreign income is entered", "bool")]),
        ("Rental property (Schedule E, 2026 only)",
         [(f"rentals.properties.{n}.{name}", f"Property {n + 1}: {label}", kind) for n in range(3) for name, label, kind in _RENTAL]
         + [("rentals.other_expense", "What the other rental expenses are", "text"),
@@ -501,6 +521,15 @@ def build(values):
         true = found.pop("facts_true", None) == "1"
         if found:
             q[name] = {**found, "facts": dict.fromkeys(facts, true)}
+    for name, parts in UNTAXED.items():
+        found = part(f"{name}.")
+        if any(key in found for key in parts):
+            q[name] = {**{key: found.get(key, "") for key in parts if key != "spouse" or "spouse" in q},
+                       "facts": dict.fromkeys(UNTAXED_FACTS[name], found.get("facts_true") == "1")}
+    abroad = part("foreign_accounts.")
+    if abroad:                                         # anything typed here counts as having an account
+        q["foreign_accounts"] = {"fbar_required": on("foreign_accounts.fbar_required"), "facts": dict.fromkeys(ACCOUNT_FACTS, abroad.get("facts_true") == "1"),
+                                 **({"countries": abroad["countries"]} if "countries" in abroad else {})}
     iras = part("ira_deduction.")
     if any(name.endswith(".contribution") for name in iras):
         q["ira_deduction"] = {**{who: {"contribution": iras.get(f"{who}.contribution", "0"),
@@ -594,7 +623,7 @@ def build(values):
         listed = {"has_dependents": bool(dependents), "claims_earned_income_credit": on("claim_eic"),
                   "itemizes": on("itemize"),
                   "tips_overtime_or_car_loan_deduction": any(name in q for name in ENTRIES),
-                  "tax_exempt_interest": "tax_exempt" in q, "identity_protection_pin": "identity_pins" in q,
+                  "tax_exempt_interest": "tax_exempt" in q, "identity_protection_pin": "identity_pins" in q, "foreign_accounts": "foreign_accounts" in q,
                   "age_65_or_blind": any(q.get(w, {}).get(f) for w in ("taxpayer", "spouse")
                                          for f in ("born_before_1961", "born_before_1962", "blind"))}
         q["confirm"] = {name: listed.get(name, False) for name in CONFIRM_NOT}

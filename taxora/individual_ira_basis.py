@@ -66,9 +66,9 @@ def _person(q, who, row, year=2025):
     return sheet, sum(have[n] for n in ("distributions", "converted", "roth_distributions")), Decimal(done["taxable_cash"]) + conversion, conversion
 
 
-def figure_2026(q, income, earned):
+def figure_2026(q, income, earned, moved=Decimal(0)):
     """One page of values for each filer's 2026 Form 8606, [] without the entry. `income` has the Form 1040 IRA lines."""
-    done = figure(q, {"4b": income["ira_taxable"]}, earned, year=2026, gross=income["ira_distributions"])
+    done = figure(q, {"4b": income["ira_taxable"]}, earned, moved, year=2026, gross=income["ira_distributions"])
     boxes = {"w1": "w_name", "w2": "w_ssn", "w9": "10w", "w10": "10d"}
     return [{(page, boxes.get(key, key)): text for (page, key), text in sheet.items()} for sheet in done["sheets"]] if done else []
 

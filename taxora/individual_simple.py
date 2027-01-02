@@ -35,6 +35,8 @@ from . import individual_ira_basis
 from . import individual_k1_2026
 from . import individual_other_income
 from . import individual_rental_2026
+from . import individual_rollovers
+from . import individual_schedules
 from . import individual_simple_business as individual_business
 from .corporate_filing import _stamped_page, mail_problems
 from .diagnostics import refuse
@@ -87,7 +89,7 @@ INCOME_2026 = ("section_199a_dividends", "reit_ptp_loss_from_2025", "k1_short_te
 SALES = (("1a", "short_term", (1, "w3"), (1, "w4"), (1, "w6")),
          ("8a", "long_term", (1, "w19"), (1, "w20"), (1, "w22")))
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
-DETAILS_2026 = ("k1_income", "foreign_tax", "early_withdrawals", "no_early_withdrawals", "rentals", "ira_deduction", "ira_basis", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
+DETAILS_2026 = ("rollovers", "charitable_ira_gifts", "public_safety_premiums", "foreign_accounts", "k1_income", "foreign_tax", "early_withdrawals", "no_early_withdrawals", "rentals", "ira_deduction", "ira_basis", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments",
          "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers",
          "earned_income_credit", "itemized",
@@ -195,7 +197,8 @@ def _checked(q):
     listed = {"has_dependents": bool(dependents), "age_65_or_blind": any(flagged.values()),
               "claims_earned_income_credit": "earned_income_credit" in q, "itemizes": "itemized" in q,
               "tips_overtime_or_car_loan_deduction": any(name in q for name in individual_additional_2026.ENTRIES),
-              "tax_exempt_interest": "tax_exempt" in q, "identity_protection_pin": "identity_pins" in q}
+              "tax_exempt_interest": "tax_exempt" in q, "identity_protection_pin": "identity_pins" in q,
+              "foreign_accounts": "foreign_accounts" in q}
     unanswered = [name for name in CONFIRM_NOT if type(confirm) is not dict
                   or confirm.get(name) is not listed.get(name, False)]
     if unanswered or set(confirm) - set(CONFIRM_NOT):
@@ -291,7 +294,10 @@ def _checked(q):
     income["rent"] = individual_rental_2026.figure(q, sum(income[k] for k in TAXABLE) + half)
     income["rental"] = income["rent"]["net"] if income["rent"] else Decimal(0)
     income["ira_deduction"] = -individual_ira_2026.figure(q, sum(income[k] for k in TAXABLE), income["wages"], income["business"] + income["sep"] + income["partner"])
-    income["basis"] = individual_ira_basis.figure_2026(q, income, income["wages"] + max(income["business"] + income["sep"] + income["partner"], Decimal(0)))
+    income["untaxed"] = individual_rollovers.figure_2026(q, income) if year == 2026 else None
+    individual_schedules.account_values(q)                         # refuses an entry that can't be printed
+    income["basis"] = individual_ira_basis.figure_2026(q, income, income["wages"] + max(income["business"] + income["sep"] + income["partner"], Decimal(0)),
+                                                       income["untaxed"]["ira"] if income["untaxed"] else Decimal(0))
     income["early"] = individual_early.figure_2026(
         q, income, sum(Decimal(sheet.get((2, "18"), "0")) for sheet in income["basis"])) if year == 2026 else None
     if adjust["student_loan_interest"] and q["filing_status"] == "mfs":
@@ -749,7 +755,7 @@ def _compute(q):
         schedule1.update({(2, "15"): lines["10"], (2, "26"): lines["10"]})
     extra = {"schedule1": schedule1 or None, "se_tax": se_tax,
              "qbi": result["trace"].get("qbi"), "result": result,
-             "eic": result["trace"].get("eic"), "care": care, "rent": income["rent"], "basis": income["basis"], "early": income["early"], "saver": saver, "high": high, "schedule_a": itemized,
+             "eic": result["trace"].get("eic"), "care": care, "rent": income["rent"], "basis": income["basis"], "untaxed": income["untaxed"], "early": income["early"], "saver": saver, "high": high, "schedule_a": itemized,
              "education": result["trace"]["form8863"] if education else None,
              "schedule_d": result["trace"]["schedule_d"] if capital else None, "income": income}
     return lines, result["trace"].get("schedule8812") if children else None, senior, extra
@@ -803,7 +809,8 @@ def _schedule_b(q, interest, dividends):
         out[(1, "2")] = out[(1, "4")] = total
     if dividends:
         out[(1, "6")] = f"{sum(a for _, a in dividends):.2f}"
-    out[(1, "cb2")] = out[(1, "cb6")] = "X"        # no foreign accounts or trusts (confirmed)
+    accounts = individual_schedules.account_values(q) if "foreign_accounts" in q else {(1, "cb2"): "X"}
+    out.update({**accounts, (1, "cb6"): "X"})      # no foreign trusts (confirmed)
     return out
 
 
@@ -900,7 +907,7 @@ def build_pdf(q, template_dir, *, approval=None):
     dividends = _payers(q, "dividends", Decimal(lines["3b"]))
     if _year(q) == 2026:
         kids = [(d, _is_ctc(d, 2026)) for d in q.get("dependents") or []]
-        schedule_b = _schedule_b(q, interest, dividends) if interest or dividends else None
+        schedule_b = _schedule_b(q, interest, dividends) if interest or dividends or "foreign_accounts" in q else None
         sales = {}
         if extra["schedule_d"]:
             sales = {k: v for k, v in _schedule_d(q, extra["income"], extra["schedule_d"]).items()
@@ -908,7 +915,7 @@ def build_pdf(q, template_dir, *, approval=None):
         study = individual_education.pages(q, extra["education"], _names(q)) if extra["education"] else None
         pdf = individual_2026.build(q, lines, extra["result"], kids, schedule_b, sales, senior, income=extra["income"],
                                     names=_names(q), template_dir=template_dir, education=study, care=extra["care"],
-                                    saver=extra["saver"], high=extra["high"], rent=extra["rent"], basis=extra["basis"], early=extra["early"])
+                                    saver=extra["saver"], high=extra["high"], rent=extra["rent"], basis=extra["basis"], early=extra["early"], untaxed=extra["untaxed"])
         return pdf if approval is not None else _stamped(pdf)
     values = _convert("1040", lines, 2025)
     values.update(_header_values(q))

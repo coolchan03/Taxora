@@ -47,7 +47,7 @@ ROWS = 4                                                   # dependents that fit
 DETAIL = ("1a", "2a", "4a", "5a", "6a", "25a", "25b", "25c", "35a", "36")
 
 
-def header(q, dependents, lines=None):
+def header(q, dependents, lines=None, untaxed=None):
     """{(page, map key): text} for the identity, status, question and dependent boxes."""
     out = {(1, STATUS_BOX[q["filing_status"]]): "X", (1, "cb14" if q["digital_assets"] else "cb15"): "X",
            (1, "cb5"): "X"}   # main home in the U.S. for more than half of 2026
@@ -75,6 +75,7 @@ def header(q, dependents, lines=None):
         if str(q.get(who, {}).get("occupation", "")).strip():
             out[(2, key)] = q[who]["occupation"].strip()
     out.update(misc.pin_values(q))
+    out.update(untaxed["boxes"] if untaxed else {})
     if "direct_deposit" in q:
         out.update(misc.direct_deposit(q, lines or {"35a": "1"}, 2026))
     if q.get("decline_earned_income_credit"):
@@ -167,12 +168,12 @@ def _form8959(lines):
 
 
 def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, names, template_dir,
-          education=None, care=None, saver=None, high=None, rent=None, basis=(), early=None):
+          education=None, care=None, saver=None, high=None, rent=None, basis=(), early=None, untaxed=None):
     """The unstamped PDF: Form 1040, then Schedules 1, B, D and 8812 as the return needs them."""
     folder = Path(template_dir)
     data = result["form1040"]
     detail = {key: lines[key] for key in DETAIL if key in lines}
-    primary = header(q, dependents, lines)
+    primary = header(q, dependents, lines, untaxed)
     primary.update(review._page_values("1040", review.form1040_lines(data, detail)))
     # Schedules 1 and 8812 name their header boxes w_name and w_ssn in the 2026 maps; B and D use w1 and w2.
     named = {(1, "w_name"): names, (1, "w_ssn"): q["taxpayer"]["ssn"]}

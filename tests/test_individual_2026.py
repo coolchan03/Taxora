@@ -1743,3 +1743,88 @@ def test_the_entry_form_takes_the_2026_dividend_and_loss_entries():
     got = individual_entry.build(typed)
     assert got["foreign_tax"] == {"tax_paid": "60", "facts": dict.fromkeys(FOREIGN_TAX_FACTS, True)}
     assert got["income"]["long_term_loss_carryover"] == "30"
+
+
+def mover(**change):
+    """A retired filer of 72: 12,000 moved to another IRA, 5,000 given to charity, 20,000 of pension moved, 3,000 of premiums."""
+    from test_individual_filing import GIFT_FACTS, OFFICER_FACTS, ROLLOVER_FACTS
+    q = wage("30000")
+    q["taxpayer"]["born_before_1962"] = q["confirm"]["age_65_or_blind"] = True
+    q["income"].update(ira_distributions="27000", ira_taxable="10000", pensions="63000", pensions_taxable="40000")
+    q.update(rollovers={"ira": "12000", "pension": "20000", "facts": dict(ROLLOVER_FACTS)},
+             charitable_ira_gifts={"taxpayer": "5000", "facts": dict(GIFT_FACTS)},
+             public_safety_premiums={"amount": "3000", "facts": dict(OFFICER_FACTS)})
+    q.update(change)
+    return q
+
+
+def first_page(q):
+    from taxora import individual_2026 as year
+    lines, _, _, extra = f._compute(q)
+    return year.header(q, [], lines, untaxed=extra["untaxed"])
+
+
+def test_2026_money_moved_or_given_checks_its_boxes():
+    assert amounts(mover(), "4a", "4b", "5a", "5b", "11a") == [27000, 10000, 63000, 40000, 80000]
+    page = first_page(mover())
+    assert {(1, "cb48"), (1, "cb49"), (1, "cb51"), (1, "cb52")} <= set(page) and not {(1, "cb50"), (1, "cb53")} & set(page)
+    assert not {(1, "cb48"), (1, "cb49")} & set(first_page(wage()))
+
+
+def test_a_2026_form_8606_leaves_out_a_rollover():
+    from test_individual_filing import ROLLOVER_FACTS
+    q = drawn()
+    q["income"]["ira_distributions"] = "12000"
+    q["rollovers"] = {"ira": "4000", "pension": "0", "facts": dict(ROLLOVER_FACTS)}
+    assert amounts(q, "4a", "4b") == [12000, 6400]
+
+
+@pytest.mark.parametrize("change, word", [
+    ({"charitable_ira_gifts": {"taxpayer": "111001"}}, "111,000"),
+    ({"rollovers": {"ira": "12001", "pension": "0"}}, "IRA total"),
+    ({"public_safety_premiums": {"amount": "3001"}}, "3,000"),
+])
+def test_2026_money_moved_it_cannot_check(change, word):
+    q = mover()
+    for name, amounts_given in change.items():
+        q[name].update(amounts_given)
+    with pytest.raises(DiagnosticError, match=word):
+        f.compute(q)
+    young = mover()
+    young["taxpayer"].pop("born_before_1962")
+    young["confirm"]["age_65_or_blind"], young["no_early_withdrawals"] = False, True
+    with pytest.raises(DiagnosticError, match="70 1/2"):
+        f.compute(young)
+
+
+def test_a_2026_foreign_account_fills_schedule_b():
+    from test_individual_filing import account_holder
+    text = "".join(p.extract_text() for p in copy_of(account_holder(wage())).pages)
+    assert "Canada, France" in text
+    from taxora import individual_schedules
+    page = f._schedule_b(account_holder(wage(), False, ""), [], [])
+    assert {(1, "cb1"), (1, "cb4"), (1, "cb6")} <= set(page) and not {(1, "cb2"), (1, "cb3")} & set(page)
+    q = wage()
+    q["confirm"]["foreign_accounts"] = True
+    with pytest.raises(DiagnosticError, match="foreign_accounts"):
+        f.compute(q)
+    del q["confirm"]
+    bad = account_holder(wage())
+    bad["foreign_accounts"]["facts"] = {}
+    with pytest.raises(DiagnosticError, match="foreign_accounts"):
+        f.compute(bad)
+
+
+def test_the_entry_form_takes_2026_rollovers_and_foreign_accounts():
+    from taxora import individual_entry
+    from test_individual_filing import account_holder
+    typed = {"tax_year": "2026", "filing_status": "single", "none_apply": "1", "rollovers.ira": "12000", "rollovers.pension": "20000", "rollovers.facts_true": "1",
+             "charitable_ira_gifts.taxpayer": "5000", "charitable_ira_gifts.facts_true": "1", "public_safety_premiums.amount": "3000",
+             "public_safety_premiums.facts_true": "1", "foreign_accounts.have": "1", "foreign_accounts.fbar_required": "1",
+             "foreign_accounts.countries": "Canada, France", "foreign_accounts.facts_true": "1"}
+    assert set(typed) <= {name for _title, fields in individual_entry.SECTIONS for name, *_ in fields}
+    got = individual_entry.build(typed)
+    for name in ("rollovers", "charitable_ira_gifts", "public_safety_premiums"):
+        assert got[name] == mover()[name]
+    assert got["foreign_accounts"] == account_holder(wage())["foreign_accounts"] and got["confirm"]["foreign_accounts"] is True
+    assert "foreign_accounts" not in individual_entry.build({"tax_year": "2026", "none_apply": "1"})
