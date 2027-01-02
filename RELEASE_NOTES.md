@@ -1,3 +1,12 @@
+# Taxora v1.0.20
+
+- **Tax year 2026 self-employment:** Form 1040 copies now include one profitable business (Schedules C, SE and 2, Form 8995), with the 2026 social security wage base and the new $400 minimum business deduction.
+
+**Before you use it**
+- The 2026 Form 1040 instructions were not posted on 2027-01-02. Check 2026 copies against them before mailing.
+- No tax professional has reviewed any rule or printout. Check every page before you approve, sign or mail it.
+- The Android APK is debug-signed. It may not install over an earlier copy, and uninstalling deletes the clients stored on the phone: export them first.
+
 # Taxora v1.0.19
 
 - **Tax year 2026 Form 1040 copies** now cover filers 65 or older (standard deduction addition and the senior deduction on Schedule 1-A), educator expenses and student loan interest.

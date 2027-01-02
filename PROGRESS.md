@@ -5,6 +5,7 @@
 - 1.0.18: tax year 2026 Form 1040 filing copies (`taxora/individual_2026.py`). Full suite 9,098 passed, 46 skipped; release check and browser test (14 checks) passed; fuzzed without crashes.
 - Not built for 2026: anything needing Schedule 3-A or Schedule A (not posted), business, adjustments, age-65 deduction, 2026 business-return filing copies.
 - 1.0.19: 2026 copies add the age-65 deductions (Schedule 1-A) and educator and student loan adjustments.
+- 1.0.20 (2027-01-02): 2026 self-employment. Repinned the reissued 2026 Form 8995 and its instructions.
 - No professional review and no real-device test.
 
 ## 2026-12-30 baseline, scoreboard and Form 1065 filing copy

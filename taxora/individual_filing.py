@@ -174,7 +174,7 @@ def _checked(q):
     gain = (income["short_term_proceeds"] - income["short_term_cost"] + income["long_term_proceeds"]
             - income["long_term_cost"] + income["capital_gain_distributions"])
     income["capital"] = max(gain, Decimal("-3000"))         # Schedule D line 21
-    c, se = individual_business.figure(q, income["wages"], _money)
+    c, se = individual_business.figure(q, income["wages"], _money, _year(q))
     half = Decimal(se["lines"]["13"]) if se else Decimal(0)
     income["business"] = Decimal(c["line31"]) - half if c else Decimal(0)
     income["schedule_c"], income["schedule_se"] = c, se
@@ -282,7 +282,7 @@ def _only_2026(q):
     if "itemized" in q:
         raise _no("The IRS has not posted the 2026 Schedule A, so a 2026 itemized return cannot be printed.",
                   "Wait for the final 2026 Schedule A.")
-    later = [name for name in ("business", "earned_income_credit") if name in q]
+    later = [name for name in ("earned_income_credit",) if name in q]
     if later:
         raise _no(f"The 2026 copy does not print these yet: {', '.join(later)}.",
                   "Use the 2026 estimate screens, or wait for a later Taxora release.")
@@ -504,7 +504,9 @@ def _compute(q):
                                 child_credits=children, eic=_eic(q, income),
                                 capital={"schedule_d": capital} if capital else None,
                                 schedule_c=income["schedule_c"], schedule_se=income["schedule_se"],
-                                qbi={"trades": [{"qbi": f"{income['business']:.2f}"}]} if income["schedule_c"] else None,
+                                qbi={"trades": [dict({"qbi": f"{income['business']:.2f}"},
+                                                     **({"materially_participates": True} if year == 2026 else {}))]}
+                                if income["schedule_c"] else None,
                                 schedule1=_schedule1(income),
                                 amt={"schedule1a_line43": senior["43"]} if year == 2026 and senior else None)
     lines = dict(result["form1040"])
@@ -681,7 +683,8 @@ def build_pdf(q, template_dir, *, approval=None):
         if extra["schedule_d"]:
             sales = {k: v for k, v in _schedule_d(q, extra["income"], extra["schedule_d"]).items()
                      if k in [box for row in SALES for box in row[2:4]]}
-        pdf = individual_2026.build(q, lines, extra["result"], kids, schedule_b, sales, senior, _names(q), template_dir)
+        pdf = individual_2026.build(q, lines, extra["result"], kids, schedule_b, sales, senior, income=extra["income"],
+                                    names=_names(q), template_dir=template_dir)
         return pdf if approval is not None else _stamped(pdf)
     values = _convert("1040", lines, 2025)
     values.update(_header_values(q))

@@ -58,7 +58,6 @@ def test_the_child_credit_is_2026():
 
 @pytest.mark.parametrize("change, word", [
     (lambda q: q.update(itemized={}), "Schedule A"),
-    (lambda q: q.update(business={}), "2026"),
     (lambda q: q.pop("citizen_or_work_authorized"), "citizen_or_work_authorized"),
     (lambda q: q["income"].update(wages="15000", medicare_wages="15000"), "earned income credit"),
 ])
@@ -188,3 +187,38 @@ def test_the_2026_copy_prints_adjustments_on_schedule_1():
     q["adjustments"] = {"educator_expenses": "400"}
     page = next(t for t in pages(f.build_pdf(q, templates())) if "Deductible part of self-employment tax" in t)
     assert "350.00" in page
+
+
+def owner(receipts="40000", wages=None):
+    q = wage(wages or "0")
+    if not wages:
+        q["income"], q["payments"] = {}, {}
+    q["business"] = {"who": "taxpayer", "description": "Consulting", "code": "541600", "gross_receipts": receipts,
+                     "expenses": {"18": "1000"}, "materially_participated": True, "made_1099_payments": False}
+    return q
+
+
+def test_2026_self_employment():
+    # profit 39,000; SE tax 5,510.53; half 2,755.27; QBI limited to 20% of 20,144.73; income tax 1,687
+    got = amounts(owner(), "8", "10", "11a", "13a", "16", "23", "24")
+    assert got == [39000, Decimal("2755.27"), Decimal("36244.73"), Decimal("4028.94"), 1687, Decimal("5510.53"),
+                   Decimal("7197.53")]
+
+
+def test_the_2026_minimum_business_deduction():
+    # 26 USC 199A(i) and Form 8995 (2026) line 16: $400 when active business income is at least $1,000
+    assert amounts(owner("2500", wages="30000"), "13a") == [400]
+
+
+def test_2026_wage_base_covers_wages_plus_profit():
+    assert amounts(owner("5000", wages="180000"), "23")          # under the 2026 base of 184,500
+    with pytest.raises(DiagnosticError, match="184,500"):
+        f.compute(owner("6000", wages="180000"))
+
+
+@needs_2026
+def test_the_2026_copy_prints_the_business_schedules():
+    text = pages(f.build_pdf(owner(), templates()))
+    for words, value in (("Profit or Loss From Business", "39000.00"), ("Self-Employment Tax", "5510.53"),
+                         ("Simplified Computation", "4028.94"), ("Additional Taxes", "5510.53")):
+        assert any(words in t and value in t and "2026" in t for t in text), words

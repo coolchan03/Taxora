@@ -13,6 +13,7 @@ from pathlib import Path
 from pypdf import PdfReader, PdfWriter
 
 from . import form1040_print_2026 as review
+from . import individual_business
 from . import print_2026
 from .pdf_fill import fill_form
 
@@ -84,7 +85,26 @@ def header(q, dependents):
     return out
 
 
-def build(q, lines, result, dependents, schedule_b, sales, senior, names, template_dir):
+def _schedule_c(q, schedule_c):
+    """The 2025 page entries, with the 2026 form's separate city, state and ZIP boxes."""
+    page = individual_business.printed(q, schedule_c, None, None, "")["1040sc"]
+    address = q["address"]
+    page.update({(1, "w9"): address["city"], (1, "w10"): address["state"], (1, "w11"): address["zip"]})
+    page.pop((1, "w8"), None)
+    return page
+
+
+def _form8995(q, qbi, names):
+    b = q["business"]
+    values = qbi["line_candidates"]
+    page = {(1, "w1"): names, (1, "w2"): q["taxpayer"]["ssn"],
+            (1, "w3"): str(b.get("name", "")).strip() or b["description"].strip(),
+            (1, "w4"): str(b.get("ein") or q[b["who"]]["ssn"]).replace("-", ""), (1, "w5"): values["2"]}
+    page.update({(1, k): v for k, v in values.items() if Decimal(v)})
+    return page
+
+
+def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, names, template_dir):
     """The unstamped PDF: Form 1040, then Schedules 1, B, D and 8812 as the return needs them."""
     folder = Path(template_dir)
     data = result["form1040"]
@@ -94,26 +114,38 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, names, templa
     # Schedules 1 and 8812 name their header boxes w_name and w_ssn in the 2026 maps; B and D use w1 and w2.
     named = {(1, "w_name"): names, (1, "w_ssn"): q["taxpayer"]["ssn"]}
     owner = {(1, "w1"): names, (1, "w2"): q["taxpayer"]["ssn"]}
-    parts = [("1040", primary)]
+    parts = [("1040", primary)]                                  # then in attachment sequence order
     if review._nonzero(data, "8") or review._nonzero(data, "10"):
         page = review._page_values("1040s1", review._schedule1(result, data))
         parts.append(("1040s1", {**page, **named}))
+    if senior and Decimal(senior["43"]):
+        page = {(1 if k in ("1", "3") else 3, k): v for k, v in senior.items() if Decimal(v) or k == "3"}
+        parts.append(("1040s1a", {**page, **owner}))
+    if review._nonzero(data, "23"):
+        page = review._page_values("1040s2", review._schedule2(result, data))
+        parts.append(("1040s2", {**page, **named}))
     if schedule_b:
         parts.append(("1040sb", schedule_b))
+    if income["schedule_c"]:
+        parts.append(("1040sc", _schedule_c(q, income["schedule_c"])))
     if "schedule_d" in result["trace"]:
         values, checks = review._schedule_d(result, data)
         page = review._page_values("1040sd", values, checks)
         # ``sales`` holds columns (d) and (e); no opportunity fund disposal.
         parts.append(("1040sd", {**page, **sales, **owner, (1, "cb2"): "X"}))
+    if income["schedule_se"]:
+        values, checks = review._schedule_se(result, data)
+        person = q[q["business"]["who"]]
+        page = review._page_values("1040sse", values, checks)
+        parts.append(("1040sse", {**page, (1, "w1"): person["ssn"], (1, "w2"): f"{person['first']} {person['last']}"}))
     if review._nonzero(data, "19"):
         values, checks = review._schedule8812(result, data)
         if not Decimal(values.get("16a") or "0"):           # line 16a says stop: Part II stays blank
             values = {k: v for k, v in values.items() if not k.startswith(("16b", "17", "18", "19", "2"))}
             checks = [c for c in checks if c[0] == 1]
         parts.append(("1040s8", {**review._page_values("1040s8", values, checks), **named}))
-    if senior and Decimal(senior["43"]):
-        page = {(1 if k in ("1", "3") else 3, k): v for k, v in senior.items() if Decimal(v) or k == "3"}
-        parts.append(("1040s1a", {**page, **owner}))
+    if income["schedule_c"] and review._nonzero(data, "13a"):
+        parts.append(("8995", _form8995(q, result["trace"]["qbi"], names)))
     writer = PdfWriter()
     for form, values in parts:
         print_2026.require_printable(form, folder)

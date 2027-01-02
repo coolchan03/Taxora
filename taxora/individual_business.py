@@ -8,8 +8,9 @@ from __future__ import annotations
 import re
 from decimal import Decimal
 
+from . import year_rules
 from .diagnostics import refuse
-from .schedule_c import EXPENSE_LINES, schedule_c
+from .schedule_c import EXPENSE_LINES, EXPENSE_LINES_BY_YEAR, schedule_c
 from .schedule_se import schedule_se
 
 FIELDS = ("who", "description", "code", "name", "ein", "gross_receipts", "returns", "expenses",
@@ -23,7 +24,7 @@ def _no(message, fix="Correct the business section, or prepare this return anoth
     return refuse("Schedule C", "filing copy", message, fix)
 
 
-def figure(q, wages, money):
+def figure(q, wages, money, year=2025):
     """(Schedule C result, Schedule SE result or None), or (None, None) without a business.
 
     ``money`` parses one non-negative amount (the caller's validator)."""
@@ -47,21 +48,23 @@ def figure(q, wages, money):
     expenses = b.get("expenses", {})
     if type(expenses) is not dict:
         raise _no("expenses must map Schedule C line numbers to amounts.")
+    allowed = EXPENSES if year == 2025 else tuple(x for x in EXPENSE_LINES_BY_YEAR[year] if x not in ("9", "13"))
     for line in expenses:
-        if line not in EXPENSES:
-            raise _no(f"Schedule C line {line} is not supported here. Use one of: {', '.join(EXPENSES)}.")
+        if line not in allowed:
+            raise _no(f"Schedule C line {line} is not supported here. Use one of: {', '.join(allowed)}.")
     spent = {line: f"{money(value, 'expense line ' + line):.2f}" for line, value in expenses.items()}
     receipts = money(b.get("gross_receipts", "0"), "gross_receipts")
     returns = money(b.get("returns", "0"), "returns")
     if receipts - returns - sum(map(Decimal, spent.values())) <= 0:
         raise _no("A business loss or break-even needs the at-risk and loss rules, which are not figured.")
     c = schedule_c(gross_receipts=f"{receipts:.2f}", returns=f"{returns:.2f}", other_income="0", cogs="0",
-                   expenses=spent, line27a="0", other_expenses=[], home_office="0")
+                   expenses=spent, line27a="0", other_expenses=[], home_office="0", tax_year=year)
     profit = Decimal(c["line31"])
-    if wages + profit > WAGE_BASE:
-        raise _no("Wages plus business profit over $176,100 changes Schedule SE per person, which is not figured.")
+    base = WAGE_BASE if year == 2025 else year_rules.rules_for(year)["se"]["wage_base"]
+    if wages + profit > base:
+        raise _no(f"Wages plus business profit over ${base:,.0f} changes Schedule SE per person, which is not figured.")
     se = schedule_se(line_1a="0", line_1b="0", line_2=c["line31"], line_5a="0", line_8a=f"{wages:.2f}",
-                     line_8b="0", line_8c="0", optional_method=False)
+                     line_8b="0", line_8c="0", optional_method=False, year=year)
     return c, se if Decimal(se["lines"].get("12") or "0") else None
 
 
