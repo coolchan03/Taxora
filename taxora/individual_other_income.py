@@ -1,12 +1,12 @@
-"""Other ordinary income, tax-exempt interest, a small foreign tax credit IRS identity PINs and direct deposit on a Form 1040
-filing copy. A 2026 copy takes all but the foreign tax credit.
+"""Other ordinary income, tax-exempt interest, a small foreign tax credit, IRS identity PINs and direct deposit on a Form 1040
+filing copy. A 2026 copy takes them all.
 
 `other_income` fills Schedule 1 lines 1, 7, 8b, 8g, 8h and 8i; `tax_exempt` fills Form 1040 line 2a, which makes more social
 security taxable and counts as investment income for the earned income credit. Sources: f1040--2025.pdf and
 f1040s1--2025.pdf. The preparer figures the taxable state refund, because the worksheet needs the 2024 return.
 
 `foreign_tax` is the election to claim the foreign tax credit without Form 1116. Its conditions come from i1116--2025.pdf, read
-as a stored web copy on 2027-01-01; the regular tax it can't exceed is line 20 of f1116--2025.pdf (pinned).
+as a stored web copy on 2027-01-01, and its dollar limits from section 904(j), which are not adjusted each year; the regular tax it can't exceed is line 20 of f1116--2025.pdf (pinned).
 """
 import re
 from decimal import Decimal

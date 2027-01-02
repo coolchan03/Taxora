@@ -4,7 +4,8 @@ and Form 7203 for S corporation distributions.
 Sources: f1040se--2026.pdf, f1040sse--2026.pdf and f8995--2026.pdf, pinned. `individual_k1` has the steps the two years share.
 
 Form 7203 isn't revised each year: December 2022 was still the current revision when last checked ("current_revisions" in
-data/irs-2026-pdf-sha256.json). Capital gains on a Schedule K-1 are refused, because a 2026 copy has no place to enter them yet.
+data/irs-2026-pdf-sha256.json). Capital gains on a Schedule K-1 are entered with the
+income, for Schedule D lines 5 and 12.
 
 For the minimum business deduction (26 USC 199A(i)) a Schedule K-1 counts when its owner takes part in the business. One with
 both business and rental income doesn't say how much of its qualified income is which, so it is refused when that could decide.
@@ -26,10 +27,8 @@ def figure(q, income):
     if type(given) is not dict or (CARRIED in given) == ("business" in q):
         raise _no(f"k1_income needs {CARRIED}, the business loss carried from the 2025 Form 8995, line 16, unless the business section has it.",
                   "Enter it once, as a positive amount, or 0 if there is none.")
-    for n, row in enumerate(given["schedules"] if type(given.get("schedules")) is list else (), 1):
-        if type(row) is dict and str(row.get("capital_gains", "0")) not in ("0", "0.00"):
-            raise _no(f"k1_income {n}: capital_gains on a 2026 Schedule K-1 are not figured here.", "Enter 0 if there are none. Otherwise prepare Schedule D by hand.")
-    done = shared.figure({**q, "k1_income": {k: v for k, v in given.items() if k != CARRIED}}, income, year=2026)
+    done = shared.figure({**q, "k1_income": {k: v for k, v in given.items() if k != CARRIED}}, income,
+                         {"k1": income["k1_short_term_gains"] + income["k1_long_term_gains"]}, year=2026)
     carried = _whole_amount(given.get(CARRIED, "0"), f"k1_income {CARRIED}")
     if carried and not done["qbi"]:
         raise _no("A business loss carried over without qualified business income this year still goes on Form 8995, which is not figured here.",

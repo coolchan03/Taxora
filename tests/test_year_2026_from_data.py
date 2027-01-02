@@ -214,9 +214,17 @@ class Refusals2026(unittest.TestCase):
         for key in ("1b", "9", "10", "12", "13e", "17a", "19b"):
             with self.assertRaisesRegex(FromDataError, f"Schedule 2 line {key} for 2026 is not built"):
                 one(schedule2={key: "100"})
-        for key in ("1", "5b", "6e", "11", "12", "13c"):
+        with self.assertRaisesRegex(FromDataError, "Schedule 3 line 1 for 2026 is not built"):
+            one(schedule3={"1": "300.01"})                   # over $300 needs Form 1116
+        for key in ("5b", "6e", "11", "12", "13c"):
             with self.assertRaisesRegex(FromDataError, f"Schedule 3 line {key} for 2026 is not built"):
                 one(schedule3={key: "100"})
+
+    def test_a_small_foreign_tax_credit_needs_no_form_1116(self):
+        plain, credited = one(), one(schedule3={"1": "250"})
+        self.assertEqual(credited["form1040"]["20"], "250.00")
+        line10 = lambda r: float(r["trace"]["form6251"]["line10"])
+        self.assertEqual(line10(plain) - line10(credited), 250)
 
     def test_instruction_dependent_schedule_lines_use_2025_instructions_provisionally(self):
         r = one(schedule2={"7": "100", "13a": "20"}, schedule3={"13b": "30"})

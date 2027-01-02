@@ -190,7 +190,7 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
         parts.append(("1040s2", {**page, **named}))
     if review._nonzero(data, "20"):
         third = result["schedule3"]
-        parts.append(("1040s3", {**named, **{(1, n): f"{Decimal(third[n]):.2f}" for n in ("2", "3", "4", "8") if Decimal(third.get(n) or "0")}}))
+        parts.append(("1040s3", {**named, **{(1, n): f"{Decimal(third[n]):.2f}" for n in ("1", "2", "3", "4", "8") if Decimal(third.get(n) or "0")}}))
     if schedule_b:
         parts.append(("1040sb", schedule_b))
     if income["schedule_c"]:
@@ -226,7 +226,7 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
     if saver:
         parts.append(("8880", {**_form8880(q, saver), **named}))
     if "qbi" in result["trace"] and (review._nonzero(data, "13a")
-                                 or any(Decimal(result["trace"]["qbi"]["line_candidates"].get(k) or "0") for k in ("2", "18"))):
+                                 or any(Decimal(result["trace"]["qbi"]["line_candidates"].get(k) or "0") for k in ("2", "6", "18"))):
         parts.append(("8995", _form8995(q, result["trace"]["qbi"], names, share)))
     if high:
         parts.append(("8959", {**_form8959(high), **named}))

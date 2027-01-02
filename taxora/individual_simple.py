@@ -82,10 +82,12 @@ INCOME = ("wages", "medicare_wages", "interest", "dividends", "qualified_dividen
           "pensions", "pensions_taxable", "ira_distributions", "ira_taxable", "social_security", "unemployment",
           "short_term_proceeds", "short_term_cost", "long_term_proceeds", "long_term_cost",
           "capital_gain_distributions")
+# 2026 only, all on Schedule D but the first two. Losses are entered as positive amounts.
+INCOME_2026 = ("section_199a_dividends", "reit_ptp_loss_from_2025", "k1_short_term_gains", "k1_long_term_gains", "short_term_loss_carryover", "long_term_loss_carryover")
 SALES = (("1a", "short_term", (1, "w3"), (1, "w4"), (1, "w6")),
          ("8a", "long_term", (1, "w19"), (1, "w20"), (1, "w22")))
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
-DETAILS_2026 = ("k1_income", "early_withdrawals", "no_early_withdrawals", "rentals", "ira_deduction", "ira_basis", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
+DETAILS_2026 = ("k1_income", "foreign_tax", "early_withdrawals", "no_early_withdrawals", "rentals", "ira_deduction", "ira_basis", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments",
          "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers",
          "earned_income_credit", "itemized",
@@ -227,7 +229,7 @@ def _checked(q):
     if problems:
         raise _no("; ".join(problems) + ".")
     amounts = []
-    for part, names in (("income", INCOME), ("payments", PAYMENTS)):
+    for part, names in (("income", INCOME + (INCOME_2026 if year == 2026 else ())), ("payments", PAYMENTS)):
         given = q[part]
         if type(given) is not dict:
             raise _no(f"{part} takes only: " + ", ".join(names) + ".")
@@ -236,12 +238,23 @@ def _checked(q):
                       + ", ".join(sorted(set(given) - set(names))) + ".")
         amounts.append({name: _money(given.get(name, "0"), name) for name in names})
     income, payments = amounts
+    for name in INCOME_2026:
+        income.setdefault(name, Decimal(0))
+    if income["section_199a_dividends"] and income["section_199a_dividends"] + income["qualified_dividends"] > income["dividends"]:
+        raise _no("section_199a_dividends and qualified_dividends together can't be more than dividends.",
+                  "Copy boxes 1a, 1b and 5 of each Form 1099-DIV again.")
+    if bool(income["section_199a_dividends"]) != ("reit_ptp_loss_from_2025" in q["income"]):
+        raise _no("section_199a_dividends and reit_ptp_loss_from_2025 go together.",
+                  "Enter the loss from line 17 of the 2025 Form 8995 as a positive amount, or 0 if there is none. Leave both out without these dividends.")
+    if (income["k1_short_term_gains"] or income["k1_long_term_gains"]) and "k1_income" not in q:
+        raise _no("k1_short_term_gains and k1_long_term_gains need the k1_income entry.", "Add the Schedule K-1 they came from.")
     for _line, term, *_boxes in SALES:
         have = [f"{term}_{part}" in q["income"] for part in ("proceeds", "cost")]
         if have[0] != have[1]:
             raise _no(f"Give both {term}_proceeds and {term}_cost.")
     gain = (income["short_term_proceeds"] - income["short_term_cost"] + income["long_term_proceeds"]
-            - income["long_term_cost"] + income["capital_gain_distributions"])
+            - income["long_term_cost"] + income["capital_gain_distributions"]
+            + income["k1_short_term_gains"] + income["k1_long_term_gains"] - income["short_term_loss_carryover"] - income["long_term_loss_carryover"])
     loss_limit = Decimal("-1500" if q["filing_status"] == "mfs" else "-3000")
     income["capital"] = max(gain, loss_limit)               # Schedule D line 21
     c, se = individual_business.figure(q, income["wages"], _money, _year(q))
@@ -468,12 +481,16 @@ def _schedule1(income):
 
 def _capital(q, income):
     """The Schedule D entries, or None without any sale or distribution."""
-    if not any(name in q["income"] for name in INCOME[-5:]):
+    if not any(name in q["income"] for name in INCOME[-5:]) and not any(income[name] for name in INCOME_2026[2:]):
         return None
     out = {line: f"{income[term + '_proceeds'] - income[term + '_cost']:.2f}" for line, term, *_boxes in SALES}
     entries = {"line1a": out["1a"], "line8a": out["8a"], "line13": f"{income['capital_gain_distributions']:.2f}"}
-    long_term = Decimal(out["8a"]) + income["capital_gain_distributions"]
-    if _year(q) == 2026 and long_term > 0 and long_term + Decimal(out["1a"]) > 0:
+    long_term = Decimal(out["8a"]) + income["capital_gain_distributions"] + income["k1_long_term_gains"] - income["long_term_loss_carryover"]
+    short_term = Decimal(out["1a"]) + income["k1_short_term_gains"] - income["short_term_loss_carryover"]
+    if any(income[name] for name in INCOME_2026[2:]):
+        entries.update(line5=f"{income['k1_short_term_gains']:.2f}", line12=f"{income['k1_long_term_gains']:.2f}",
+                       carryover={"line6": f"{income['short_term_loss_carryover']:.2f}", "line14": f"{income['long_term_loss_carryover']:.2f}"})
+    if _year(q) == 2026 and long_term > 0 and long_term + short_term > 0:
         # Plain stock sales and distributions: nothing for the 28% or section 1250 worksheets.
         entries["part3"] = {"line18": "0", "line19": "0", "filing_form4952": False, "reviewed": True}
     return entries
@@ -586,6 +603,13 @@ def compute(q):
 
 
 def _qbi(q, income, year):
+    """The qbi argument of form1040_from_data: the businesses, with any section 199A dividends, or None."""
+    found, special = _trades(q, income, year), income["section_199a_dividends"]
+    return {"trades": [], **(found or {}), "reit_ptp": f"{special:.2f}",
+            "reit_ptp_loss_carryforward": f"{income['reit_ptp_loss_from_2025']:.2f}"} if special else found
+
+
+def _trades(q, income, year):
     share = income["k1_share"]
     shares = individual_k1_2026.trades(share) if share else []
     if not income["schedule_c"]:
@@ -667,12 +691,16 @@ def _compute(q):
     result = form1040_from_data(**given)
     # Each credit is limited by the tax less the credits before it, so each needs another pass.
     tax, schedule3 = Decimal(result["form1040"]["18"]), {}
-    care = individual_care_2026.figure(q, income["wages"], income["business"] + income["partner"], _agi(status, income), tax)
+    foreign = individual_other_income.foreign_tax(q, income, tax)
+    if foreign:
+        schedule3["1"] = f"{foreign:.2f}"
+        result = form1040_from_data(**given, schedule3=schedule3)
+    care = individual_care_2026.figure(q, income["wages"], income["business"] + income["partner"], _agi(status, income), tax - foreign)
     if care and care["lines"]:
         schedule3["2"] = f"{care['lines']['line11']:.2f}"
         result = form1040_from_data(**given, schedule3=schedule3)
     saver = individual_filing_savings.saver(q, _agi(status, income), tax, sum(
-        Decimal((result.get("schedule3") or {}).get(line) or "0") for line in ("2", "3")), year)
+        Decimal((result.get("schedule3") or {}).get(line) or "0") for line in ("1", "2", "3")), year)
     if saver:
         schedule3["4"] = f"{saver['credit']:.2f}"
         result = form1040_from_data(**given, schedule3=schedule3)

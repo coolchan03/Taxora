@@ -725,7 +725,9 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     _need("2" not in s2_in, "Schedule 2 line 2 is the AMT figured here; don't enter it.")
     if tax_year == 2026:
         _check_2026_schedule_input("2", s2_in, S2_INPUT_2026, S2_COMPUTED_2026, S2_WHY_2026)
-        _check_2026_schedule_input("3", s3_in, S3_INPUT_2026, S3_COMPUTED_2026, S3_WHY_2026)
+        # Section 904(j): up to $300 ($600 joint) of foreign tax needs no Form 1116. The caller confirms the other conditions.
+        small = "1" in s3_in and _c(s3_in["1"]) <= (60000 if filing_status == "mfj" else 30000)
+        _check_2026_schedule_input("3", s3_in, S3_INPUT_2026 + (("1",) if small else ()), S3_COMPUTED_2026, S3_WHY_2026)
         if calc_plan is not None:
             for schedule, target, incoming in (("2", s2_in, calc_plan["schedule2"]),
                                                ("3", s3_in, calc_plan["schedule3"])):
@@ -822,7 +824,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         line43 = _c(a.get("schedule1a_line43", "0"))
         _need(0 <= line43 <= min(l13b, 1_200_000),
               "amt['schedule1a_line43'] can't exceed the Schedule 1-A total or $12,000.")
-        line10_6251 = max(0, line16)  # Schedule 2 line 1z and Schedule 3 line 1 are refused for 2026.
+        line10_6251 = max(0, line16 - _c(s3_in.get("1", "0")))  # Schedule 2 line 1z is refused for 2026.
         salt = sched_line7 if itemized else entered["12e"]
         salt_text = salt if type(salt) is str else usd(salt)
         refund = usd(_c(part1.get("1", "0")) + _c(a.get("refund_in_line_8z", "0")))
@@ -832,6 +834,9 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                                other_adjustments=a.get("other_adjustments") or {}, net_capital_gain=usd(netcg),
                                qualified_dividends=usd(qdiv), part3_inputs=part3)
         amt_line11 = _c(figured_amt["line11"])
+        _need(not (amt_line11 and _c(s3_in.get("1", "0"))),
+              "This return owes AMT and claims a foreign tax credit; the AMT foreign tax credit (Form 6251 "
+              "line 8) is not built. Figure Form 6251 by hand.")
         trace["form6251"] = figured_amt
 
     # 7. Schedule 2. 2026 uses the final 2026 Schedule 2 layout (line 3 to Form 1040 line 17;

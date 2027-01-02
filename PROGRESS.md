@@ -1,5 +1,12 @@
 # Taxora progress
 
+## 2027-01-02: dividend credits and capital loss carryovers on a mailed 2026 Form 1040
+
+- A 2026 copy now takes section 199A dividends (Form 8995 line 6), foreign tax up to $300 or $600 (Schedule 3 line 1), capital gains on
+  Schedules K-1 and a capital loss carried over from 2025 (Schedule D lines 5, 6, 12 and 14). Hand check: 1,000 of section 199A dividends
+  lowers income by 200. Form 6251 line 10 subtracts the foreign tax credit.
+- **Checked:** Schedule 3, Schedule D, Schedule E and Form 8995 were looked at with a return that has all of them.
+
 ## 2027-01-02: Schedule K-1 income on a mailed 2026 Form 1040
 
 - **`individual_k1_2026`** adds Schedule E Parts II and III, a partner's Schedule SE, the Form 8995 rows and Form 7203. Hand checks: 60,000

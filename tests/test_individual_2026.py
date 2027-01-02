@@ -1647,7 +1647,7 @@ def test_the_entry_form_takes_2026_schedule_k1_income():
     assert blank["schedules"][1]["distributions"] == "" and "qbi_loss_from_2025" not in blank
     assert "k1_income" not in individual_entry.build({"tax_year": "2026"})
     row = paid_shareholder()["k1_income"]["schedules"][0]
-    typed = {f"k1_income.schedules.0.{key}": ("1" if value is True else value) for key, value in row.items() if key != "capital_gains"}
+    typed = {f"k1_income.schedules.0.{key}": ("1" if value is True else value) for key, value in row.items()}
     assert set(typed) <= {name for _title, fields in individual_entry.SECTIONS for name, *_ in fields}
     assert individual_entry.build(typed)["k1_income"]["schedules"] == [row]
     del typed["k1_income.schedules.0.beginning_basis"]
@@ -1659,3 +1659,87 @@ def test_a_blank_amount_on_a_2026_schedule_k1_is_not_zero():
         f.compute(shareholder(distributions=""))
     with pytest.raises(DiagnosticError, match="amt_adjustment"):
         f.compute(shareholder(amt_adjustment=""))
+
+
+def dividends(amount="1000", wages="60000", **income):
+    q = wage(wages)
+    q["income"].update(dividends=amount, **income)
+    return q
+
+
+def test_2026_section_199a_dividends_lower_tax():
+    """20% of 1,000, without a business. The $400 minimum is only for a business the owner works in."""
+    q = dividends(section_199a_dividends="1000", reit_ptp_loss_from_2025="0")
+    assert amounts(q, "13a", "15") == [200, 44700]
+    from taxora import individual_2026 as year
+    page = year._form8995(q, f._compute(q)[3]["qbi"], "Sam Sample")
+    assert [Decimal(page[1, n]) for n in ("6", "8", "9", "10", "17")] == [1000, 1000, 200, 200, 200] and (1, "w3") not in page
+    assert any("Qualified Business Income Deduction" in p.extract_text() for p in copy_of(q).pages)
+    both = owner("51000")
+    both["income"].update(dividends="1000", section_199a_dividends="1000", reit_ptp_loss_from_2025="0")
+    assert Decimal(f._compute(both)[3]["qbi"]["line_candidates"]["9"]) == 200
+    q["income"]["reit_ptp_loss_from_2025"] = "400"
+    assert amounts(q, "13a") == [120]
+
+
+def test_a_small_2026_foreign_tax_credit():
+    from taxora.individual_other_income import FOREIGN_TAX_FACTS
+    def taxed(paid, **change):
+        q = dividends(**change)
+        q["foreign_tax"] = {"tax_paid": paid, "facts": dict.fromkeys(FOREIGN_TAX_FACTS, True)}
+        return q
+    assert amounts(taxed("250"), "20") == [250]
+    assert "Foreign tax credit" in "".join(p.extract_text() for p in copy_of(taxed("250")).pages)
+    with pytest.raises(DiagnosticError, match="Form 1116"):
+        f.compute(taxed("301"))
+    q = taxed("250", wages="17000")                          # 1,900 of taxable income owes 190 or so, all of it taken by the credit
+    q["decline_earned_income_credit"] = True
+    got = f.compute(q)
+    assert Decimal(got["20"]) == Decimal(got["16"]) > 0 and Decimal(got["22"]) == 0
+
+
+def test_a_capital_loss_carried_into_2026():
+    def sold(**income):
+        return dividends("0", **income)
+    gain = dict(long_term_proceeds="8000", long_term_cost="3000")
+    assert amounts(sold(**gain, long_term_loss_carryover="2000"), "7a") == [3000]
+    assert amounts(sold(short_term_loss_carryover="10000"), "7a") == [-3000]
+    assert amounts(sold(**gain, short_term_loss_carryover="10000"), "7a") == [-3000]
+    extra = f._compute(sold(**gain, long_term_loss_carryover="2000"))[3]
+    assert Decimal(extra["schedule_d"]["lines"]["14"]) == -2000
+    text = "".join(p.extract_text() for p in copy_of(sold(**gain, long_term_loss_carryover="2000")).pages)
+    assert "2000.00" in text and "3000.00" in text
+
+
+def test_2026_schedule_k1_capital_gains_go_on_schedule_d():
+    q = shareholder(amt_adjustment="0")
+    q["income"].update(k1_short_term_gains="200", k1_long_term_gains="1500")
+    assert amounts(q, "7a") == [1700]
+    lines = f._compute(q)[3]["schedule_d"]["lines"]
+    assert [Decimal(lines[n]) for n in ("5", "12")] == [200, 1500]
+    paid = paid_shareholder(capital_gains="1500")
+    paid["income"].update(k1_long_term_gains="1500")
+    assert amounts(paid, "7a") == [1500]
+
+
+@pytest.mark.parametrize("income, word", [
+    (dict(section_199a_dividends="600", qualified_dividends="500"), "section_199a_dividends"),
+    (dict(k1_long_term_gains="5"), "k1_income"),
+    (dict(section_199a_dividends="600"), "reit_ptp_loss_from_2025"),
+    (dict(reit_ptp_loss_from_2025="600"), "reit_ptp_loss_from_2025"),
+])
+def test_2026_dividend_and_gain_entries_it_cannot_take(income, word):
+    with pytest.raises(DiagnosticError, match=word):
+        f.compute(dividends(**income))
+
+
+def test_the_entry_form_takes_the_2026_dividend_and_loss_entries():
+    from taxora import individual_entry
+    from taxora.individual_other_income import FOREIGN_TAX_FACTS
+    typed = {"tax_year": "2026", "filing_status": "single", "income.section_199a_dividends": "10", "income.reit_ptp_loss_from_2025": "5", "income.short_term_loss_carryover": "20",
+             "income.long_term_loss_carryover": "30", "income.k1_short_term_gains": "40", "income.k1_long_term_gains": "50",
+             "foreign_tax.tax_paid": "60", "foreign_tax.facts_true": "1"}
+    assert set(typed) <= {name for _title, fields in individual_entry.SECTIONS for name, *_ in fields}
+    got = individual_entry.build(typed)
+    assert got["foreign_tax"] == {"tax_paid": "60", "facts": dict.fromkeys(FOREIGN_TAX_FACTS, True)}
+    assert got["income"]["long_term_loss_carryover"] == "30"

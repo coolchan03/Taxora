@@ -16,9 +16,9 @@ from taxora.individual_home import DIRECT, FACTS_2026 as HOME_FACTS, INDIRECT, S
 from taxora.individual_ira_2026 import AGE_50, FACTS as IRA_FACTS
 from taxora.individual_ira_basis import AMOUNTS_2026, FACTS as BASIS_FACTS
 from taxora.individual_k1 import ACQUIRED, BASIS, FACTS as SHARE_FACTS, KINDS as SHARE_KINDS
-from taxora.individual_other_income import FACTS as OTHER_FACTS, TAX_EXEMPT_FACTS
+from taxora.individual_other_income import FACTS as OTHER_FACTS, FOREIGN_TAX_FACTS, TAX_EXEMPT_FACTS
 from taxora.individual_rental_2026 import FACTS as RENTAL_FACTS
-from taxora.individual_simple import CONFIRM_NOT, DEPENDENT, INCOME, RELATIONS
+from taxora.individual_simple import CONFIRM_NOT, DEPENDENT, INCOME, INCOME_2026, RELATIONS
 
 # kind: "text", "bool" (a check box), or a tuple of choices.
 _BUSINESS_EXPENSES = (("8", "Advertising"), ("10", "Commissions and fees"), ("11", "Contract labor"),
@@ -45,7 +45,13 @@ _INCOME = {"wages": "Wages (W-2 box 1)", "medicare_wages": "Medicare wages (W-2 
            "short_term_cost": "Short-term stock sales: cost basis",
            "long_term_proceeds": "Long-term stock sales: proceeds",
            "long_term_cost": "Long-term stock sales: cost basis",
-           "capital_gain_distributions": "Capital gain distributions (1099-DIV box 2a)"}
+           "capital_gain_distributions": "Capital gain distributions (1099-DIV box 2a)",
+           "section_199a_dividends": "2026 only: section 199A dividends (1099-DIV box 5)",
+           "reit_ptp_loss_from_2025": "2026 only, with those dividends: loss from line 17 of the 2025 Form 8995, 0 if none",
+           "k1_short_term_gains": "2026 only: short-term capital gains on Schedules K-1",
+           "k1_long_term_gains": "2026 only: long-term capital gains on Schedules K-1, with no collectibles or section 1250 gain",
+           "short_term_loss_carryover": "2026 only: short-term capital loss carried over from 2025, as a positive amount",
+           "long_term_loss_carryover": "2026 only: long-term capital loss carried over from 2025, as a positive amount"}
 _DEPENDENT = {"first": "First name", "last": "Last name", "ssn": "Social security number",
               "relationship": "Relationship", "birth_date": "Birth date (YYYY-MM-DD)",
               "lived_with_you_over_half_year": "Lived with you more than half of the year", "lived_in_us": "In the U.S.",
@@ -123,6 +129,7 @@ _SHARE = (("kind", "kind of business or trust", tuple(SHARE_KINDS)), ("owner", "
           ("contributions", "only with a distribution: money or property put in during 2026, 0 if none", "text"),
           ("interest", "only with a distribution: interest income (box 4), 0 if none", "text"),
           ("dividends", "only with a distribution: ordinary dividends (box 5a), 0 if none", "text"),
+          ("capital_gains", "only with a distribution: capital gains (boxes 7 and 8a), 0 if none", "text"),
           ("nondeductible_expenses", "only with a distribution: nondeductible expenses (box 16, code C), 0 if none", "text"),
           ("stock_acquired", "only with a distribution: how the stock was acquired", tuple(ACQUIRED)))
 _SHARE_ONLY = {"guaranteed_payments": "partnership", "self_employment_earnings": "partnership", "distributions": "s_corporation"}
@@ -144,7 +151,7 @@ SECTIONS = (
                                     ("mfs.lived_apart_all_year", "We lived apart all year", "bool")]),
      ("Address", [("address.street", "Street", "text"), ("address.apt", "Apartment", "text"),
                   ("address.city", "City", "text"), ("address.state", "State", "text"), ("address.zip", "ZIP", "text")]),
-     ("Income", [(f"income.{name}", _INCOME[name], "text") for name in INCOME]),
+     ("Income", [(f"income.{name}", _INCOME[name], "text") for name in (*INCOME, *INCOME_2026)]),
      ("Payments", [("payments.w2_withholding", "Federal tax withheld on W-2s", "text"),
                    ("payments.form1099_withholding", "Federal tax withheld on 1099s and SSA-1099", "text"),
                    ("payments.estimated_payments", "Estimated tax payments for the year", "text")])]
@@ -334,10 +341,14 @@ SECTIONS = (
         [(f"k1_income.schedules.{n}.{name}", f"K-1 number {n + 1}: {label}", kind) for n in range(4) for name, label, kind in _SHARE]
         + [("k1_income.qbi_loss_from_2025", "Without a business on Schedule C: business loss carried from the 2025 Form 8995, line 16, 0 if none", "text"),
            ("k1_income.social_security_wages", "With self-employment earnings: that partner's own W-2 boxes 3 and 7, 0 if none", "text"),
-           ("k1_income.facts_true", "All of these are true: no Schedule K-1 has a loss, capital gain, section 179 deduction, credit or other item "
-            "not asked about here; any interest and dividends on them are also entered under Income; none is a farm partnership, a "
+           ("k1_income.facts_true", "All of these are true: no Schedule K-1 has a loss, section 179 deduction, credit or other item "
+            "not asked about here; any interest, dividends and capital gains on them are also entered under Income; none is a farm partnership, a "
             "publicly traded or foreign partnership, or a business that trades securities; no losses are carried over from earlier years, "
             "and no expenses the owner paid are deducted; the owner made no loans to an S corporation and kept the same shares all year", "bool")]),
+       ("Foreign tax on dividends and interest (2026 only)",
+        [("foreign_tax.tax_paid", "Foreign tax paid (1099-DIV box 7 and 1099-INT box 6), up to $300, or $600 on a joint return", "text"),
+         ("foreign_tax.facts_true", "All of these are true: every amount is on a Form 1099-DIV or 1099-INT; there is no other foreign income; the "
+          "shares were held at least 16 days; the tax was owed to a country the credit allows; it is not deducted on Schedule A", "bool")]),
        ("Direct deposit and IRS PINs (2026 only)",
         [("direct_deposit.routing_number", "Refund: bank routing number", "text"), ("direct_deposit.account_number", "Refund: account number", "text"),
          ("direct_deposit.account_type", "Refund: kind of account", ("checking", "savings")),
@@ -485,7 +496,7 @@ def build(values):
         if "part_year" not in account:
             account["coverage"] = typed.get("coverage") or (q["hsa"].get("coverage", "self") if entry == "second_hsa" else "self")
         q[entry] = account
-    for name, facts in (("other_income", OTHER_FACTS), ("tax_exempt", TAX_EXEMPT_FACTS)):
+    for name, facts in (("other_income", OTHER_FACTS), ("tax_exempt", TAX_EXEMPT_FACTS), ("foreign_tax", FOREIGN_TAX_FACTS)):
         found = part(f"{name}.")
         true = found.pop("facts_true", None) == "1"
         if found:
@@ -527,7 +538,6 @@ def build(values):
         paid = lambda row: row.get("distributions", "0") != "0"
         asked = lambda row: [name for name, *_ in _SHARE if name in row or (paid(row) if name in BASIS else _SHARE_ONLY.get(name, row.get("kind")) == row.get("kind"))]
         q["k1_income"] = {"schedules": [{name: row.get("takes_part") == "1" if name == "takes_part" else row.get(name, "") for name in asked(row)}
-                                        | ({"capital_gains": "0"} if paid(row) else {})
                                         for row in rows],
                           "facts": dict.fromkeys(SHARE_FACTS, shares.get("facts_true") == "1"),
                           **{name: shares[name] for name in ("qbi_loss_from_2025", "social_security_wages") if name in shares}}
