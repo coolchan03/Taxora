@@ -5,7 +5,7 @@ shrinks from $81,000 to $91,000 for a single filer or head of household covered 
 filer on a joint return, and $242,000 to $252,000 for a filer whose spouse is covered), and section 219(c) and (g)(2): the reduction is
 rounded down to $10, and the deduction is at least $200 until it is zero. The worksheet in the 2026 Form 1040 instructions is not posted.
 
-Refused rather than guessed: a contribution that isn't fully deductible (Form 8606), a plan at work together with social security, a
+Refused rather than guessed: a contribution that isn't fully deductible (the rest goes in `ira_basis`), a plan at work together with social security, a
 separate return, and a joint return with too little earned income for both full contributions (Publication 590-A).
 """
 from decimal import ROUND_FLOOR, Decimal
@@ -71,5 +71,5 @@ def figure(q, income, wages, earned_business):
         allowed = _allowed(limits[who], phase, income)
         if amounts[who] > allowed:
             raise _no(f"Only ${allowed:,.2f} of the {who}'s IRA contribution can be deducted. The rest needs Form 8606, or must be "
-                      "taken out.", "Prepare Form 8606 by hand, or enter only a contribution that can be deducted.")
+                      "taken out.", "Deduct only that amount, and put the rest in ira_basis as nondeductible.")
     return total

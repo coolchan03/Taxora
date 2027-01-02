@@ -1219,3 +1219,86 @@ def test_the_entry_form_takes_a_2026_ira_deduction():
     got = individual_entry.build(typed)["ira_deduction"]
     assert got == investor("139000", ira("3750", True), ira("0", older=True))["ira_deduction"]
     assert "ira_deduction" not in individual_entry.build({"tax_year": "2026"})
+
+
+BASIS_FACTS = dict.fromkeys(("figures_cover_every_traditional_sep_and_simple_ira", "earlier_basis_agrees_with_the_last_form_8606",
+                             "no_rollover_was_open_at_year_end", "no_returned_or_recharacterized_contribution",
+                             "no_disaster_distribution_or_repayment", "contributions_within_the_yearly_limit"), True)
+NO_BASIS = dict.fromkeys(("nondeductible", "paid_in_2027", "earlier_basis", "year_end_value", "distributions", "converted",
+                          "roth_distributions", "roth_contributions"), "0")
+
+
+def with_basis(gross="0", taxable="0", q=None, **change):
+    q = q or wage("60000", "9000")
+    q["income"].update(ira_distributions=gross, ira_taxable=taxable)
+    q["ira_basis"] = {"taxpayer": {**NO_BASIS, **change}, "facts": dict(BASIS_FACTS)}
+    return q
+
+
+def drawn(taxable="6400"):
+    """A fifth of 30,000 is basis, so 1,000 of 5,000 withdrawn and 600 of 3,000 converted is not taxed."""
+    return with_basis("8000", taxable, earlier_basis="6000", year_end_value="22000", distributions="5000", converted="3000")
+
+
+def basis_page(q):
+    return f._compute(q)[3]["basis"][0]
+
+
+def test_the_2026_form_8606_taxes_only_part_of_a_withdrawal():
+    page = basis_page(drawn())
+    assert [Decimal(page[1, n]) for n in ("2", "3", "5", "9", "11", "12", "13", "14")] == [6000, 6000, 6000, 30000, 600, 1000, 1600, 4400]
+    assert (page[1, "10w"], page[1, "10d"]) == ("0", "2000")
+    assert [Decimal(page[2, n]) for n in ("15a", "15c", "16", "17", "18")] == [4000, 4000, 3000, 600, 2400]
+    assert amounts(drawn(), "4a", "4b", "11a") == [8000, 6400, 66400]
+
+
+def test_a_2026_contribution_converted_to_a_roth_is_not_taxed_twice():
+    q = with_basis("8600", nondeductible="8600", converted="8600")
+    page = basis_page(q)
+    assert (page[1, "10w"], page[1, "10d"]) == ("1", "000") and Decimal(page[2, "18"]) == 0
+    assert amounts(q, "4a", "4b") == [8600, 0]
+
+
+def test_the_rest_of_a_partly_deductible_2026_contribution_goes_on_form_8606():
+    q = with_basis(q=investor("86000", ira("3750", True)), nondeductible="3750")
+    assert Decimal(basis_page(q)[1, "14"]) == 3750 and amounts(q, "10", "4a") == [3750, 0]
+
+
+@pytest.mark.parametrize("make, why", [
+    (lambda: drawn("5000"), "6,400.00"),
+    (lambda: with_basis(nondeductible="8601"), "8,600"),
+    (lambda: with_basis(q=investor("86000", ira("3750", True)), nondeductible="5000"), "8,600"),
+    (lambda: with_basis(nondeductible="100", paid_in_2027="200"), "paid_in_2027"),
+    (lambda: with_basis(), "nothing"),
+    (lambda: with_basis("100", roth_distributions="200", roth_contributions="200"), "gross"),
+    (lambda: with_basis("200", roth_distributions="200", roth_contributions="100"), "Part III"),
+    (lambda: {**with_basis(nondeductible="100"), "ira_basis": {"taxpayer": NO_BASIS, "facts": {}}}, "no_rollover"),
+])
+def test_2026_ira_basis_it_cannot_figure_is_refused(make, why):
+    with pytest.raises(ValueError, match=why):
+        f.compute(make())
+
+
+def test_the_2026_form_8606_reaches_the_copy_once_for_each_spouse():
+    from io import BytesIO
+    from pypdf import PdfReader
+    q = investor("139000", ira("3750", True), ira("7500"))
+    q["ira_basis"] = {"taxpayer": {**NO_BASIS, "nondeductible": "3750"}, "spouse": {**NO_BASIS, "earlier_basis": "0", "nondeductible": "500"},
+                      "facts": dict(BASIS_FACTS)}
+    text = [p.extract_text() for p in PdfReader(BytesIO(f.build_pdf(q, templates(), approval=approve(q)))).pages]
+    forms = [t for t in text if "Nondeductible Contributions to Traditional IRAs and Distributions" in t and "Attach to 2026" in t]
+    assert len(forms) == 2 and "Sam Sample" in forms[0] and "Pat Sample" in forms[1]
+
+
+def test_the_entry_form_takes_2026_ira_basis():
+    from taxora import individual_entry
+    p = "ira_basis.taxpayer."
+    typed = {"tax_year": "2026", "filing_status": "single", "ira_basis.facts_true": "1", p + "earlier_basis": "6000", p + "year_end_value": "22000",
+             p + "distributions": "5000", p + "converted": "3000"}
+    left = {p + name: "0" for name in ("nondeductible", "paid_in_2027", "roth_distributions", "roth_contributions")}
+    assert set(typed) <= {name for _title, fields in individual_entry.SECTIONS for name, *_ in fields}
+    assert individual_entry.build({**typed, **left})["ira_basis"] == drawn()["ira_basis"]
+    assert individual_entry.build(typed)["ira_basis"]["taxpayer"]["nondeductible"] == ""          # a blank is never taken as zero
+    both = individual_entry.build({**typed, "filing_status": "mfj"})["ira_basis"]
+    assert both["spouse"] == NO_BASIS
+    assert "ira_basis" not in individual_entry.build({"tax_year": "2026"})

@@ -13,6 +13,7 @@ from taxora.individual_filing_savings import FREE, HSA_AMOUNTS, HSA_FACTS_2026, 
 from taxora.individual_high_income import FACTS as HIGH_INCOME_FACTS
 from taxora.individual_home import SIMPLE_FACTS
 from taxora.individual_ira_2026 import AGE_50, FACTS as IRA_FACTS
+from taxora.individual_ira_basis import AMOUNTS_2026, FACTS as BASIS_FACTS
 from taxora.individual_other_income import FACTS as OTHER_FACTS, TAX_EXEMPT_FACTS
 from taxora.individual_rental_2026 import FACTS as RENTAL_FACTS
 from taxora.individual_simple import CONFIRM_NOT, DEPENDENT, INCOME, RELATIONS
@@ -71,6 +72,13 @@ def _hsa(entry):
             (f"{entry}.free_of_the_20_percent_tax", "If some was spent on other things: the part taken out after age 65, disability or death", "text")]
 
 
+_BASIS = (("nondeductible", "traditional IRA contributions for 2026 that aren't deducted"),
+          ("paid_in_2027", "the part of those paid from January 1 through April 15, 2027"),
+          ("earlier_basis", "IRA basis from earlier years (line 14 of the last Form 8606)"),
+          ("year_end_value", "value of all traditional IRAs on December 31, 2026"),
+          ("distributions", "traditional IRA withdrawals in 2026, without conversions"), ("converted", "converted to a Roth IRA in 2026"),
+          ("roth_distributions", "Roth IRA withdrawals that weren't qualified"),
+          ("roth_contributions", "Roth contributions not yet withdrawn before 2026"))
 _RENTAL = (("street", "street address", "text"), ("apt", "apartment number", "text"), ("city", "city or town", "text"),
            ("state", "state, two letters", "text"), ("zip", "ZIP code", "text"),
            ("type", "kind: 1 single family, 2 multi-family, 4 commercial", ("1", "2", "4")),
@@ -247,11 +255,17 @@ SECTIONS = (
            ("tax_exempt.facts_true", "None of the tax-exempt interest is from private activity bonds", "bool")]),
        ("IRA contributions (2026 only)",
         [field for who, name in (("taxpayer", "Your"), ("spouse", "Your spouse's")) for field in (
-            (f"ira_deduction.{who}.contribution", f"{name} traditional IRA contribution for 2026", "text"),
+            (f"ira_deduction.{who}.contribution", f"{name} traditional IRA contribution for 2026 that can be deducted, blank if none", "text"),
             (f"ira_deduction.{who}.covered_by_plan_at_work", f"{name} job had a retirement plan (W-2 box 13)", "bool"),
             (f"ira_deduction.{who}.age_50_by_end_of_2026", f"{'You were' if who == 'taxpayer' else 'Your spouse was'} 50 or older at the end of 2026", "bool"))]
         + [("ira_deduction.facts_true", "Both are true: the money went into a traditional IRA by April 15, 2027; nobody put money in a Roth "
             "IRA for 2026", "bool")]),
+       ("IRA contributions not deducted, and Roth conversions (Form 8606, 2026 only)",
+        [(f"ira_basis.{who}.{key}", f"{name}: {label}, 0 if none", "text") for who, name in (("taxpayer", "You"), ("spouse", "Spouse")) for key, label in _BASIS]
+        + [("ira_basis.facts_true", "All of these are true: the figures cover every traditional, SEP and SIMPLE IRA each of us owns, and none "
+            "was inherited; any earlier basis agrees with the last Form 8606 filed; no rollover was still open on December 31, 2026; no "
+            "contribution was taken back out or switched between a traditional and a Roth IRA; none was a disaster withdrawal or was paid "
+            "back; traditional and Roth contributions for 2026 add up to $7,500 or less for each of us ($8,600 at 50 or older)", "bool")]),
        ("Rental property (Schedule E, 2026 only)",
         [(f"rentals.properties.{n}.{name}", f"Property {n + 1}: {label}", kind) for n in range(3) for name, label, kind in _RENTAL]
         + [("rentals.other_expense", "What the other rental expenses are", "text"),
@@ -409,6 +423,12 @@ def build(values):
                                        **{name: iras.get(f"{who}.{name}") == "1" for name in ("covered_by_plan_at_work", AGE_50)}}
                                  for who in ("taxpayer", "spouse") if who in q},
                               "facts": dict.fromkeys(IRA_FACTS, iras.get("facts_true") == "1")}
+    basis = part("ira_basis.")
+    if set(basis) - {"facts_true"}:
+        # A filer with nothing typed has no Form 8606. Once anything is typed, a blank is left blank, and is refused.
+        blank = {who: "" if any(key.startswith(who + ".") for key in basis) else "0" for who in ("taxpayer", "spouse") if who in q}
+        q["ira_basis"] = {**{who: {name: basis.get(f"{who}.{name}", none) for name in AMOUNTS_2026} for who, none in blank.items()},
+                          "facts": dict.fromkeys(BASIS_FACTS, basis.get("facts_true") == "1")}
     rent = part("rentals.")
     rows = [{k.split(".", 2)[2]: v for k, v in rent.items() if k.startswith(f"properties.{n}.")} for n in range(3)]
     if any(set(row) - {"type"} for row in rows):

@@ -159,7 +159,7 @@ def _form8959(lines):
 
 
 def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, names, template_dir,
-          education=None, care=None, saver=None, high=None, rent=None):
+          education=None, care=None, saver=None, high=None, rent=None, basis=()):
     """The unstamped PDF: Form 1040, then Schedules 1, B, D and 8812 as the return needs them."""
     folder = Path(template_dir)
     data = result["form1040"]
@@ -206,6 +206,7 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
             values = {k: v for k, v in values.items() if not k.startswith(("16b", "17", "18", "19", "2"))}
             checks = [c for c in checks if c[0] == 1]
         parts.append(("1040s8", {**review._page_values("1040s8", values, checks), **named}))
+    parts += [("8606", page) for page in basis]
     parts += [("8863", page) for page in education or ()]
     parts += [("8889", _form8889(q, who, done)) for who, done in savings.hsas(q)]
     if saver:

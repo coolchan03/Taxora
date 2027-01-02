@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-02: Form 8606 on a mailed 2026 Form 1040
+
+- **`individual_ira_basis.figure_2026`** adds IRA contributions that aren't deducted, partly taxed withdrawals and Roth conversions, with a
+  form for each spouse. Hand check: 6,000 of basis in 30,000 makes 6,400 of an 8,000 withdrawal and conversion taxable.
+- **Checked:** both pages of Form 8606 and the phone screen were looked at. A blank amount on the fill-in form is refused, not read as zero.
+
 ## 2027-01-02: traditional IRA contributions on a mailed 2026 Form 1040
 
 - **`individual_ira_2026`** fills Schedule 1 line 20, with the 2026 limits from IRS Notice 2025-67 (read as a stored web copy). Hand
