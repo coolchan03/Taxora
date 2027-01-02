@@ -95,7 +95,7 @@ SECTIONS = (
         + ([("no_refundable_aoc", "I am under 24 and cannot take the refundable part (Form 8863 line 7)", "bool")]
            if n == 0 else [])) for n in range(STUDENT_ROWS)]
     + [("Self-employment (Schedule C)",
-        [("has_business", "I had a business (cash method, one business, made a profit)", "bool"),
+        [("has_business", "I had a business (cash method, one business)", "bool"),
          ("business.who", "Whose business (taxpayer or spouse; blank means you)", "text"),
          ("business.description", "Principal business or profession", "text"),
          ("business.code", "Six-digit business code", "text"), ("business.name", "Business name, if any", "text"),
@@ -103,7 +103,9 @@ SECTIONS = (
          ("business.gross_receipts", "Gross receipts or sales", "text"),
          ("business.returns", "Returns and allowances", "text")]
         + [(f"business.expenses.{line}", label, "text") for line, label in _BUSINESS_EXPENSES]
-        + [("business.materially_participated", "I materially participated", "bool"),
+        + [("business.qbi_loss_from_2025", "2026 only: business loss carried from 2025 (Form 8995, line 16), 0 if none", "text"),
+           ("business.loss_all_at_risk", "2026 only: the business has a loss, and all I put into it is at risk", "bool"),
+           ("business.materially_participated", "I materially participated", "bool"),
            ("business.no_1099_payments", "I made no payments that require Form 1099", "bool")])]
     + [("Adjustments to income",
         [("adjustments.educator_expenses", "Your classroom expenses (K-12 educators)", "text"),
@@ -174,6 +176,8 @@ def build(values):
         expenses = {key.split(".", 1)[1]: business.pop(key) for key in list(business) if key.startswith("expenses.")}
         business.pop("no_1099_payments", None)
         business.pop("materially_participated", None)
+        if business.pop("loss_all_at_risk", None):
+            business["loss_all_at_risk"] = True
         q["business"] = dict(business, who=business.get("who") or "taxpayer", expenses=expenses,
                              materially_participated=on("business.materially_participated"),
                              made_1099_payments=not on("business.no_1099_payments"))

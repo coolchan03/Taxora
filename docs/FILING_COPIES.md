@@ -168,8 +168,8 @@ in the return file, or pick 2026 on the fill-in form. Amounts use the 2026 stand
 the Publication 1040 (2026) tax table, on the official 2026 forms.
 
 Covered: single, joint, separate and head of household; wages, interest, dividends (Schedule B), pensions, IRA
-distributions, Social Security, unemployment, educator expenses and student loan interest (Schedule 1), one profitable self-employment
-business (Schedules C, SE and 2, Form 8995), stock sales with reported basis (Schedule D);
+distributions, Social Security, unemployment, educator expenses and student loan interest (Schedule 1), one self-employment
+business with a profit or a loss (Schedules C, SE and 2, Form 8995), stock sales with reported basis (Schedule D);
 standard deduction, including age 65 and the senior deduction (Schedule 1-A); up to ten dependents (the fifth and later ones print on a statement page, and the fill-in form takes eight) with the child
 tax credit that reduces tax (Schedule 8812).
 Use `born_before_1962` in place of `born_before_1961`.
@@ -179,7 +179,7 @@ Not yet, and refused with the reason:
 - Earned income credit and the refundable child tax credit (both go through Schedule 3-A, not posted). A filer who
   qualifies for the earned income credit can set `"decline_earned_income_credit": true` to give it up.
 - Itemized deductions (no 2026 Schedule A).
-- Business losses, inventory, vehicle or home-office expenses and depreciation, as for 2025.
+- Inventory, vehicle or home-office expenses and depreciation, as for 2025.
 
 The 2026 Form 1040 instructions were not posted on 2027-01-01. Check the copy against them when they are, before
 mailing.
@@ -218,7 +218,9 @@ covered, and loss carryovers are not figured.
 
 Add `"business": {"who", "description", "code", "name", "ein", "gross_receipts", "returns", "expenses",
 "materially_participated": true, "made_1099_payments": false}`; `expenses` maps Schedule C line numbers to
-amounts. Prints Schedules C, SE, 1 and 2 and Form 8995. One profitable cash-method business only. Refused: losses,
+amounts. Prints Schedules C, SE, 1 and 2 and Form 8995. One cash-method business only. A 2026 return also needs
+`qbi_loss_from_2025` (the business loss carried from line 16 of the 2025 Form 8995, `"0"` if none), and takes a loss of up to
+$200,000 that is not more than the other income, with `loss_all_at_risk` true. Refused: other losses,
 inventory, car or home-office expenses, depreciation, and wages plus profit over $176,100.
 
 ### Educator expenses and student loan interest

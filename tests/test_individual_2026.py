@@ -194,8 +194,60 @@ def owner(receipts="40000", wages=None):
     if not wages:
         q["income"], q["payments"] = {}, {}
     q["business"] = {"who": "taxpayer", "description": "Consulting", "code": "541600", "gross_receipts": receipts,
-                     "expenses": {"18": "1000"}, "materially_participated": True, "made_1099_payments": False}
+                     "expenses": {"18": "1000"}, "materially_participated": True, "made_1099_payments": False,
+                     "qbi_loss_from_2025": "0"}
     return q
+
+
+def losing(receipts="4000", wages="60000", carried="0"):
+    """60,000 of wages and a loss of 8,000: 52,000 less 16,100 is 35,900."""
+    q = owner(receipts, wages=wages)
+    q["business"].update(expenses={"18": "12000"}, loss_all_at_risk=True, qbi_loss_from_2025=carried)
+    return q
+
+
+def test_a_2026_business_loss_lowers_the_other_income():
+    got = f.compute(losing())
+    assert [Decimal(got[n]) for n in ("8", "11a", "15", "23")] == [-8000, 52000, 35900, 0]
+    assert Decimal(got.get("13a") or "0") == 0
+
+
+def test_a_2026_loss_and_last_years_loss_carry_on_form_8995():
+    from taxora import individual_2026 as year
+    q = losing(carried="1500")
+    _lines, _credits, _senior, extra = f._compute(q)
+    page = year._form8995(q, extra["qbi"], "Sam Sample")
+    assert [Decimal(page[1, n]) for n in ("w5", "2", "3", "18")] == [-8000, -8000, 1500, 9500]   # 3 and 18 have printed parentheses
+    assert page[1, "4"] == page[1, "17"] == "0.00"
+
+
+def test_last_years_business_loss_lowers_the_deduction():
+    """Self-employment tax on 19,000 is 2,175.77 + 508.85 = 2,684.62, half 1,342.31: (19,000 - 1,342.31 - 9,000) x 20%."""
+    q = owner("20000", wages="50000")
+    q["business"]["qbi_loss_from_2025"] = "9000"
+    assert amounts(q, "13a") == [Decimal("1731.53")]
+
+
+@pytest.mark.parametrize("change,why", [
+    (lambda b: b.pop("loss_all_at_risk"), "loss_all_at_risk"),
+    (lambda b: b.pop("qbi_loss_from_2025"), "qbi_loss_from_2025"),
+    (lambda b: b.update(gross_receipts="20000"), "loss_all_at_risk"),
+    (lambda b: b.update(expenses={"18": "70000"}), "net operating loss"),
+    (lambda b: b.update(expenses={"18": "204001"}), "200,000"),
+])
+def test_a_2026_loss_it_cannot_figure_is_refused(change, why):
+    q = losing()
+    change(q["business"])
+    with pytest.raises(DiagnosticError, match=why):
+        f.compute(q)
+
+
+@needs_2026
+def test_a_2026_loss_prints_its_at_risk_box():
+    text = pages(f.build_pdf(losing(), templates()))
+    for words in ("Profit or Loss From Business", "Simplified Computation", "Additional Income and Adjustments"):
+        assert any(words in t and "8000.00" in t for t in text), words
+    assert not any("Self-Employment Tax" in t[:300] for t in text)
 
 
 def test_2026_self_employment():

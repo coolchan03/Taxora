@@ -358,6 +358,9 @@ TAXABLE = ("wages", "interest", "dividends", "pensions_taxable", "ira_taxable", 
 
 def _social_security(status, income):
     other = sum(income[k] for k in TAXABLE)
+    if other < 0 and income["business"] < 0:
+        raise _no("The business loss is more than the other income, which may leave a net operating loss.",
+                  "Prepare the net operating loss by hand.")
     if status == "mfs":
         if not income["social_security"]:
             return Decimal(0)
@@ -540,6 +543,18 @@ def compute(q):
     return _compute(q)[0]
 
 
+def _qbi(q, income, year):
+    if not income["schedule_c"]:
+        return None
+    trade = {"qbi": f"{income['business']:.2f}"}
+    if year == 2025:
+        return {"trades": [trade]}
+    carried = f"{_money(q['business']['qbi_loss_from_2025'], 'qbi_loss_from_2025'):.2f}"
+    # All of last year's loss counts as active: the business is one the owner works in, and that gives the smaller deduction.
+    return {"trades": [{**trade, "materially_participates": True}],
+            **({"qbi_loss_carryforward": carried, "qbi_loss_carryforward_active": carried} if Decimal(carried) else {})}
+
+
 def _compute(q):
     """(Form 1040 lines, Schedule 8812 result or None, Schedule 1-A result or None)."""
     income, payments = _checked(q)
@@ -584,9 +599,7 @@ def _compute(q):
                                 child_credits=children, eic=_eic(q, income), education=education,
                                 capital={"schedule_d": capital} if capital else None,
                                 schedule_c=income["schedule_c"], schedule_se=income["schedule_se"],
-                                qbi={"trades": [dict({"qbi": f"{income['business']:.2f}"},
-                                                     **({"materially_participates": True} if year == 2026 else {}))]}
-                                if income["schedule_c"] else None,
+                                qbi=_qbi(q, income, year),
                                 schedule1=_schedule1(income),
                                 amt={"schedule1a_line43": senior["43"]} if year == 2026 and senior
                                 else {"schedule1a_line37": senior["37"]} if senior else None)

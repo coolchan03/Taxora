@@ -12,7 +12,7 @@ debug-signed APK.
 Next, in order:
 1. Re-check irs.gov for the 2026 instructions (i1040gi, i1065, i1120s, i8863), Schedule A and Schedule 3-A. On
    2027-01-02 they were not posted. If they are, they come first.
-2. Form 1040: business losses (more than four dependents is done), then the other gaps listed in KNOWN_ISSUES.md.
+2. Form 1040: (more than four dependents and business losses are done) the other gaps listed in KNOWN_ISSUES.md.
 3. Names, EIN and address boxes on state business returns (taxora/print_states.py).
 
 How to check before a release: the full pytest suite under xvfb (`-n 4`), `python scripts/release_check.py`,

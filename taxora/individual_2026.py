@@ -32,7 +32,7 @@ RENAMED = {"1040sb": {"w1": "w_name", "w2": "w_ssn", "cb1": "7a.yes", "cb2": "7a
                       **{f"w{31 + 2 * n}": f"5.{n + 1}.payer" for n in range(15)},
                       **{f"w{32 + 2 * n}": f"5.{n + 1}.amount" for n in range(15) if n != 7}, "w63": "5.8.amount"},
            "1040sc": {"w1": "w_name", "w2": "w_ssn", "w3": "A", "w4": "B", "w5": "C", "w6": "D", "w7": "E.street", "w9": "E.city",
-                      "w10": "E.state", "w11": "E.zip", "cb1": "F.cash", "cb4": "G.yes", "cb8": "I.no"},
+                      "w10": "E.state", "w11": "E.zip", "cb1": "F.cash", "cb4": "G.yes", "cb8": "I.no", "cb12": "32a"},
            "1040sd": {"w1": "w_name", "w2": "w_ssn"}, "1040sse": {"w1": "w_ssn", "w2": "w_name"},
            "8863": {(1, "w1"): "w_name"}}
 ROWS = 4                                                   # dependents that fit on Form 1040
@@ -136,7 +136,9 @@ def _form8995(q, qbi, names):
     page = {(1, "w1"): names, (1, "w2"): q["taxpayer"]["ssn"],
             (1, "w3"): str(b.get("name", "")).strip() or b["description"].strip(),
             (1, "w4"): str(b.get("ein") or q[b["who"]]["ssn"]).replace("-", ""), (1, "w5"): values["2"]}
-    page.update({(1, k): v for k, v in values.items() if Decimal(v)})
+    # Lines 3, 7, 18 and 19 have printed parentheses.
+    page.update({(1, k): v.lstrip("-") if k in ("3", "7", "18", "19") else v
+                 for k, v in values.items() if Decimal(v) or k in ("4", "17")})
     return page
 
 
@@ -183,7 +185,8 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
             values = {k: v for k, v in values.items() if not k.startswith(("16b", "17", "18", "19", "2"))}
             checks = [c for c in checks if c[0] == 1]
         parts.append(("1040s8", {**review._page_values("1040s8", values, checks), **named}))
-    if income["schedule_c"] and review._nonzero(data, "13a"):
+    if income["schedule_c"] and (review._nonzero(data, "13a")
+                                 or any(Decimal(result["trace"]["qbi"]["line_candidates"].get(k) or "0") for k in ("2", "18"))):
         parts.append(("8995", _form8995(q, result["trace"]["qbi"], names)))
     parts += [("8863", page) for page in education or ()]
     writer = PdfWriter()

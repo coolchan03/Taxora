@@ -1,5 +1,10 @@
 # Taxora progress
 
+## 2027-01-02: a business loss on a mailed 2026 Form 1040
+
+- **`individual_simple_business`** takes a loss of up to $200,000 that is all at risk and not more than the other income. A 2026 file with a business now has to give `qbi_loss_from_2025`; without it the copy is refused, because the loss was silently taken as zero. Hand check: a profit of 19,000 with 9,000 carried gives (19,000 - 1,342.31 - 9,000) x 20% = 1,731.53.
+- **Checked:** the filled Schedules 1 and C and Form 8995 were looked at.
+
 ## 2027-01-02: more than four dependents on a mailed 2026 Form 1040
 
 - **`individual_2026`** ticks the box for more than four dependents and prints the rest on a statement page that asks what page 1 asks. Hand check: six children of 8 give 13,200 of child tax credit. 2025 files from the simple screen still stop at four; the full 2025 screen takes ten.
