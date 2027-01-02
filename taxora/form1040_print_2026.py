@@ -172,10 +172,15 @@ def _schedule_se(result, data):
         _refuse("rebuild the Schedule SE result: it has no line 1a and 2 entries.")
     if money(se["lines"]["12"]) != money(result["schedule2"].get("4", "0")):
         _refuse("Schedule SE line 12 does not tie to Schedule 2.")
+    return schedule_se_lines(se), ()
+
+
+def schedule_se_lines(se):
+    """One person's Schedule SE lines."""
     values = dict(se["lines"], **se["inputs"])
     for preprinted in ("7", "14"):
         values.pop(preprinted, None)
-    return {k: _amount(v) for k, v in values.items()}, ()
+    return {k: _amount(v) for k, v in values.items()}
 
 
 def _schedule_d(result, data):

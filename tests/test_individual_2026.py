@@ -216,7 +216,7 @@ def test_a_2026_loss_and_last_years_loss_carry_on_form_8995():
     from taxora import individual_2026 as year
     q = losing(carried="1500")
     _lines, _credits, _senior, extra = f._compute(q)
-    page = year._form8995(q, extra["qbi"], "Sam Sample")
+    page = year._form8995(q, extra["qbi"], "Sam Sample", income=extra["income"])
     assert [Decimal(page[1, n]) for n in ("w5", "2", "3", "18")] == [-8000, -8000, 1500, 9500]   # 3 and 18 have printed parentheses
     assert page[1, "4"] == page[1, "17"] == "0.00"
 
@@ -1601,7 +1601,7 @@ def test_2026_schedule_k1_income_sits_beside_rentals_and_a_business():
     q = sharing(share(business_income="20000", takes_part=True, qualified_business_income="20000"), q=owner("51000"))
     from taxora import individual_2026 as year
     extra = f._compute(q)[3]
-    page = year._form8995(q, extra["qbi"], "Sam Sample", extra["income"]["k1_share"])
+    page = year._form8995(q, extra["qbi"], "Sam Sample", extra["income"]["k1_share"], income=extra["income"])
     assert [Decimal(page[1, n]) for n in ("w5", "w8", "2")] == [Decimal("46467.61"), 20000, Decimal("66467.61")]
     assert page[1, "w6"] == "Sample Partners LP"
 
@@ -1672,7 +1672,7 @@ def test_2026_section_199a_dividends_lower_tax():
     q = dividends(section_199a_dividends="1000", reit_ptp_loss_from_2025="0")
     assert amounts(q, "13a", "15") == [200, 44700]
     from taxora import individual_2026 as year
-    page = year._form8995(q, f._compute(q)[3]["qbi"], "Sam Sample")
+    page = year._form8995(q, f._compute(q)[3]["qbi"], "Sam Sample", income=f._compute(q)[3]["income"])
     assert [Decimal(page[1, n]) for n in ("6", "8", "9", "10", "17")] == [1000, 1000, 200, 200, 200] and (1, "w3") not in page
     assert any("Qualified Business Income Deduction" in p.extract_text() for p in copy_of(q).pages)
     both = owner("51000")
@@ -1965,3 +1965,92 @@ def test_text_too_long_for_its_box_is_refused_not_cut():
     from taxora import pdf_fill, print_2026
     with pytest.raises(Exception, match="holds 9 characters"):
         pdf_fill.fill_form("5695", 2026, templates() / print_2026.PRINT_FORMS_2026["5695"], {(1, "w_ssn"): "000-00-0001234"})
+
+
+def second(receipts="12000", **change):
+    return {"who": "taxpayer", "description": "Photography", "code": "541920", "gross_receipts": receipts, "expenses": {"22": "1000"},
+            "materially_participated": True, "made_1099_payments": False, **change}
+
+
+def two_trades(**change):
+    return {**owner(), "second_business": second(**change)}
+
+
+def working_couple(wages="30000"):
+    """One business each: 39,000 and 11,000."""
+    q = to_2026(joint())
+    q["income"] = {"wages": wages, "medicare_wages": wages}
+    q["payments"] = {"w2_withholding": "3000"}
+    q["business"] = {**owner()["business"], "social_security_wages": "0"}
+    q["second_business"] = second(who="spouse", social_security_wages=wages)
+    return q
+
+
+def test_two_2026_businesses_of_one_owner_owe_what_one_of_their_size_would():
+    lines = ("8", "10", "11a", "13a", "15", "16", "23", "34", "37")
+    assert amounts(two_trades(), *lines) == amounts(owner("51000"), *lines)
+
+
+def test_each_2026_spouse_with_a_business_files_a_schedule_se():
+    q = working_couple()
+    # 39,000 x 0.9235 = 36,016.50: 4,466.05 at 12.4% and 1,044.48 at 2.9% is 5,510.53. 11,000 gives 1,259.65 and 294.60, 1,554.25.
+    # Half of each, rounded up, is 2,755.27 and 777.13.
+    assert amounts(q, "8", "10", "23") == [50000, Decimal("3532.40"), Decimal("7064.78")]
+    text = [p.extract_text() for p in copy_of(q).pages]
+    sheets = [t for t in text if "SCHEDULE SE" in t]
+    assert len([t for t in text if "SCHEDULE C" in t]) == 2 and len(sheets) == 2
+    assert "5510.53" in sheets[0] and "1554.25" in sheets[1] and "30000.00" in sheets[1] and "30000.00" not in sheets[0]
+
+
+def test_a_2026_second_business_can_lose_money():
+    q = two_trades(receipts="0", loss_all_at_risk=True)
+    lines = ("8", "11a", "23")
+    assert amounts(q, *lines) == amounts(owner("39000"), *lines)
+
+
+def test_form_8995_lists_both_2026_businesses():
+    from taxora import individual_2026 as year
+    _, _, _, extra = f._compute(two_trades())
+    page = year._form8995(two_trades(), extra["qbi"], "Sam Sample", income=extra["income"])
+    assert page[1, "w6"] == "Photography" and Decimal(page[1, "w5"]) + Decimal(page[1, "w8"]) == Decimal(page[1, "2"])
+
+
+@pytest.mark.parametrize("make, word", [
+    (lambda: {**wage(), "second_business": second()}, "without a business"),
+    (lambda: two_trades(home_office={}), "second business.*home_office"),
+    (lambda: two_trades(qbi_loss_from_2025="5"), "second business.*qbi_loss"),
+    (lambda: two_trades(receipts="0"), "second business.*loss_all_at_risk"),
+    (lambda: {**working_couple(), "business": owner()["business"]}, "social_security_wages"),
+    (lambda: {**working_couple(), "second_business": second(who="spouse", social_security_wages="30001")}, "medicare_wages"),
+    (lambda: {**two_trades(), "business": {**insured()["business"]}}, "two businesses"),
+])
+def test_2026_second_businesses_it_cannot_take(make, word):
+    with pytest.raises(DiagnosticError, match=word):
+        f.compute(make())
+
+
+def test_a_2026_business_beside_wages_over_the_social_security_base():
+    # Base 184,500 less wages of 180,000 leaves 4,500 at 12.4% = 558; 36,016.50 x 2.9% = 1,044.48.
+    q = owner(wages="180000")
+    with pytest.raises(DiagnosticError, match="social_security_wages"):
+        f.compute(q)
+    q = owner("21000", wages="170000")                       # 20,000 of profit, 18,470 of net earnings
+    q["business"]["social_security_wages"] = "170000"
+    # 14,500 x 12.4% = 1,798; 18,470 x 2.9% = 535.63.
+    assert amounts(q, "23") == [Decimal("2333.63")]
+
+
+def test_the_entry_form_takes_a_second_2026_business():
+    from taxora import individual_entry as e
+    from test_individual_entry import SINGLE
+    typed = {**SINGLE, "tax_year": "2026", "taxpayer_citizen": "yes"}
+    for name in ("income.wages", "income.medicare_wages", "payments.w2_withholding"):
+        del typed[name]
+    for entry, b in (("business", owner()["business"]), ("second_business", second())):
+        typed.update({f"has_{entry}": "1", f"{entry}.who": "taxpayer", f"{entry}.materially_participated": "1", f"{entry}.no_1099_payments": "1",
+                      **{f"{entry}.{k}": b[k] for k in ("description", "code", "gross_receipts")},
+                      **{f"{entry}.expenses.{k}": v for k, v in b["expenses"].items()}})
+    typed["business.qbi_loss_from_2025"] = "0"
+    assert set(typed) <= {name for _title, fields in e.SECTIONS for name, *_ in fields}
+    q = e.build(typed)
+    assert q["second_business"] == second() and amounts(q, "8") == [50000]

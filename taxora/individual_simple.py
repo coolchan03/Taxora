@@ -94,7 +94,7 @@ INCOME_2026 = ("section_199a_dividends", "reit_ptp_loss_from_2025", "k1_short_te
 SALES = (("1a", "short_term", (1, "w3"), (1, "w4"), (1, "w6")),
          ("8a", "long_term", (1, "w19"), (1, "w20"), (1, "w22")))
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
-DETAILS_2026 = ("surviving_spouse", "released_children", "energy_credit_from_2025", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "foreign_accounts", "k1_income", "foreign_tax", "early_withdrawals", "no_early_withdrawals", "rentals", "ira_deduction", "ira_basis", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
+DETAILS_2026 = ("second_business", "surviving_spouse", "released_children", "energy_credit_from_2025", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "foreign_accounts", "k1_income", "foreign_tax", "early_withdrawals", "no_early_withdrawals", "rentals", "ira_deduction", "ira_basis", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments",
          "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers",
          "earned_income_credit", "itemized",
@@ -268,12 +268,18 @@ def _checked(q):
             + income["k1_short_term_gains"] + income["k1_long_term_gains"] - income["short_term_loss_carryover"] - income["long_term_loss_carryover"])
     loss_limit = Decimal("-1500" if q["filing_status"] == "mfs" else "-3000")
     income["capital"] = max(gain, loss_limit)               # Schedule D line 21
-    c, se = individual_business.figure(q, income["wages"], _money, _year(q))
+    trades = None
+    if _year(q) == 2026:
+        trades = individual_business.both(q, income["wages"], _money, income["medicare_wages"])
+        c, se = (trades["c"], individual_business.added(trades["sheets"])) if trades else (None, None)
+    else:
+        c, se = individual_business.figure(q, income["wages"], _money)
+    income["trades"] = trades
     half = Decimal(se["lines"]["13"]) if se else Decimal(0)
     income["business"] = Decimal(c["line31"]) - half if c else Decimal(0)
     income["schedule_c"], income["schedule_se"] = c, se
     income["sep"], income["health"] = (-amount for amount in individual_business.adjustments(q, c, half)) if c else (Decimal(0),) * 2
-    income["home"] = individual_business.home_costs(q, c) if c else None
+    income["home"] = individual_business.home_costs(q, trades["parts"][0][1] if trades else c) if c else None
     given = q.get("adjustments", {})
     names = ADJUSTMENTS + (("early_withdrawal_penalty",) if _year(q) == 2026 else ())
     if type(given) is not dict or set(given) - set(names):
@@ -641,12 +647,11 @@ def _trades(q, income, year):
             return None
         carried = f"{share['carried']:.2f}"
         return {"trades": shares, **({"qbi_loss_carryforward": carried, "qbi_loss_carryforward_active": carried} if share["carried"] else {})}
-    trade = {"qbi": f"{income['business'] + income['sep'] + income['health']:.2f}"}
     if year == 2025:
-        return {"trades": [trade]}
+        return {"trades": [{"qbi": f"{income['business'] + income['sep'] + income['health']:.2f}"}]}
     carried = f"{_money(q['business']['qbi_loss_from_2025'], 'qbi_loss_from_2025'):.2f}"
     # All of last year's loss counts as active: the business is one the owner works in, and that gives the smaller deduction.
-    return {"trades": [{**trade, "materially_participates": True}, *shares],
+    return {"trades": [*({"qbi": f"{amount:.2f}", "materially_participates": True} for *_, amount in individual_business.qualified(income)), *shares],
             **({"qbi_loss_carryforward": carried, "qbi_loss_carryforward_active": carried} if Decimal(carried) else {})}
 
 

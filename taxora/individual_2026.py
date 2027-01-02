@@ -134,17 +134,14 @@ def _schedule_c(q, schedule_c):
     return page
 
 
-def _form8995(q, qbi, names, share=None):
+def _form8995(q, qbi, names, share=None, *, income):
     values = qbi["line_candidates"]
-    shares = share["qbi"] if share else []
     page = {(1, "w1"): names, (1, "w2"): q["taxpayer"]["ssn"]}
-    if "business" in q:
-        b = q["business"]
-        own = Decimal(values["2"]) - sum(Decimal(row["qbi"]) for row in shares)
-        page.update({(1, "w3"): str(b.get("name", "")).strip() or b["description"].strip(),
-                     (1, "w4"): str(b.get("ein") or q[b["who"]]["ssn"]).replace("-", ""), (1, "w5"): f"{own:.2f}"})
+    own = individual_business.qualified(income)
+    for n, (name, number, amount) in enumerate(own):
+        page.update({(1, f"w{3 + 3 * n}"): name, (1, f"w{4 + 3 * n}"): number, (1, f"w{5 + 3 * n}"): f"{amount:.2f}"})
     if share:
-        page.update(passthrough.shared.form_8995_rows(share, 1 if "business" in q else 0))
+        page.update(passthrough.shared.form_8995_rows(share, len(own)))
     # Lines 3, 7, 18 and 19 have printed parentheses.
     page.update({(1, k): v.lstrip("-") if k in ("3", "7", "18", "19") else v
                  for k, v in values.items() if Decimal(v) or k in ("4", "17")})
@@ -199,7 +196,7 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
     if schedule_b:
         parts.append(("1040sb", schedule_b))
     if income["schedule_c"]:
-        parts.append(("1040sc", _schedule_c(q, income["schedule_c"])))
+        parts += [("1040sc", _schedule_c(one, c)) for one, c, _half in income["trades"]["parts"]]
     if "schedule_d" in result["trace"]:
         values, checks = review._schedule_d(result, data)
         page = review._page_values("1040sd", values, checks)
@@ -211,10 +208,9 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
         page = {**rentals.get("1040se", {}), **(passthrough.schedule_e(share, income["rental"]) if share else {})}
         parts.append(("1040se", {**page, **named, **({(3, key[1]): text for key, text in named.items()} if share else {})}))
     if income["schedule_se"]:
-        values, checks = review._schedule_se(result, data)
-        person = q[q["business"]["who"] if income["schedule_c"] else share["work"]["owner"]]
-        page = review._page_values("1040sse", values, checks)
-        parts.append(("1040sse", {**page, (1, "w1"): person["ssn"], (1, "w2"): f"{person['first']} {person['last']}"}))
+        for who, se in income["trades"]["sheets"] if income["trades"] else [(share["work"]["owner"], income["schedule_se"])]:
+            page = review._page_values("1040sse", review.schedule_se_lines(se))
+            parts.append(("1040sse", {**page, (1, "w1"): q[who]["ssn"], (1, "w2"): f"{q[who]['first']} {q[who]['last']}"}))
     if care:
         parts.append(("2441", {**individual_care_2026.print_values(q, care), **named}))
     for who, page in zip(early["people"] if early else (), individual_early.values_2026(early)):
@@ -232,7 +228,7 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
         parts.append(("8880", {**_form8880(q, saver), **named}))
     if "qbi" in result["trace"] and (review._nonzero(data, "13a")
                                  or any(Decimal(result["trace"]["qbi"]["line_candidates"].get(k) or "0") for k in ("2", "6", "18"))):
-        parts.append(("8995", _form8995(q, result["trace"]["qbi"], names, share)))
+        parts.append(("8995", _form8995(q, result["trace"]["qbi"], names, share, income=income)))
     if high:
         parts.append(("8959", {**_form8959(high), **named}))
     if energy:

@@ -408,7 +408,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             se_tax, se_deduct = _c(se_lines["12"]), _c(se_lines["13"])
         except ValueError as exc:
             raise FromDataError(f"schedule_se has an invalid amount: {exc}") from None
-        _need(se_deduct == (se_tax + 1) // 2,
+        # Both spouses' schedules added together can round up a cent more than one would.
+        _need(0 <= se_deduct - (se_tax + 1) // 2 <= (1 if schedule_se.get("people") == 2 else 0),
               "schedule_se line 13 must be one-half of line 12 (Schedule SE line 13); "
               "rebuild the Schedule SE result.")
         _need("15" not in part2 and "se_line13" not in s1_options,

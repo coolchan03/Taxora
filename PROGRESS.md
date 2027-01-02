@@ -1,5 +1,13 @@
 # Taxora progress
 
+## 2027-01-02: a second business on a mailed 2026 Form 1040
+
+- A 2026 copy takes `second_business`. Hand check: 39,000 and 11,000 for one owner owes what a single 50,000 does; for two spouses the
+  Schedules SE are 5,510.53 and 1,554.25.
+- **Fix:** on a joint return, Schedule SE line 8a printed both spouses' wages for the business owner. The owner's own social security wages are
+  now asked, which also lets wages and profit pass $184,500.
+- **Checked:** the second Schedule C, both Schedules SE and Form 8995 were looked at.
+
 ## 2027-01-02: surviving spouse, Form 8332 and the 2025 home energy credit on a mailed 2026 Form 1040
 
 - A 2026 copy takes the filing status qualifying surviving spouse, children released to or by the other parent (Form 8332), and the home

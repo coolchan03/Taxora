@@ -22,6 +22,7 @@ from taxora.individual_rental_2026 import FACTS as RENTAL_FACTS
 from taxora.individual_rollovers import ENTRIES as UNTAXED, FACTS as UNTAXED_FACTS
 from taxora.individual_schedules import ACCOUNT_FACTS
 from taxora.individual_simple import CONFIRM_NOT, DEPENDENT, INCOME, INCOME_2026, OWN_CHILD, RELATIONS
+from taxora.individual_simple_business import FIRST_ONLY
 from taxora.individual_status import SURVIVOR_FACTS_2026
 
 # kind: "text", "bool" (a check box), or a tuple of choices.
@@ -263,7 +264,7 @@ SECTIONS = (
         + ([("no_refundable_aoc", "I am under 24 and cannot take the refundable part (Form 8863 line 7)", "bool")]
            if n == 0 else [])) for n in range(STUDENT_ROWS)]
     + [("Self-employment (Schedule C)",
-        [("has_business", "I had a business (cash method, one business)", "bool"),
+        [("has_business", "I had a business (cash method)", "bool"),
          ("business.who", "Whose business (taxpayer or spouse; blank means you)", "text"),
          ("business.description", "Principal business or profession", "text"),
          ("business.code", "Six-digit business code", "text"), ("business.name", "Business name, if any", "text"),
@@ -306,7 +307,8 @@ SECTIONS = (
         + [field for n in range(OTHER_ROWS) for field in (
             (f"business.other_expenses.{n}.name", f"2026 only: other expense {n + 1}, what it was", "text"),
             (f"business.other_expenses.{n}.amount", f"Other expense {n + 1}, amount", "text"))]
-        + [("business.qbi_loss_from_2025", "2026 only: business loss carried from 2025 (Form 8995, line 16), 0 if none", "text"),
+        + [("business.social_security_wages", "2026 only: the owner's own W-2 boxes 3 and 7, 0 if none. Needed on a joint return with wages", "text"),
+           ("business.qbi_loss_from_2025", "2026 only: business loss carried from 2025 (Form 8995, line 16), 0 if none", "text"),
            ("business.loss_all_at_risk", "2026 only: the business has a loss, and all I put into it is at risk", "bool"),
            ("business.materially_participated", "I materially participated", "bool"),
            ("business.no_1099_payments", "I made no payments that require Form 1099", "bool"),
@@ -411,6 +413,35 @@ SECTIONS = (
 )
 
 
+def _with_second(sections):
+    """The sections with one for a second business after the first: the same questions, less those only the first takes."""
+    at = next(n for n, (title, _) in enumerate(sections) if title == "Self-employment (Schedule C)")
+    fields = [("has_second_business", "There was a second business, of the same owner or the other spouse", "bool"),
+              *(("second_" + name, label.replace("2026 only: ", ""), kind) for name, label, kind in sections[at][1]
+                if name.startswith("business.") and name.split(".")[1] not in FIRST_ONLY)]
+    return [*sections[:at + 1], ("Second business (Schedule C, 2026 only)", fields), *sections[at + 1:]]
+
+
+SECTIONS = _with_second(SECTIONS)
+
+
+def _business(typed):
+    """The return file's entry for one business; `typed` has its answers without the prefix."""
+    business = dict(typed)
+    on = lambda name: typed.get(name) == "1"
+    expenses = {key.split(".", 1)[1]: business.pop(key) for key in list(business) if key.startswith("expenses.")}
+    business.pop("no_1099_payments", None)
+    business.pop("materially_participated", None)
+    for name in ("vehicle", "inventory", "other_expenses", "home_office", "home_expenses", "sep", "health_insurance"):
+        _group(business, name)
+    if on("will_file_1099s"):
+        business["will_file_1099s"] = True
+    if business.pop("loss_all_at_risk", None):
+        business["loss_all_at_risk"] = True
+    return dict(business, who=business.get("who") or "taxpayer", expenses=expenses, materially_participated=on("materially_participated"),
+                made_1099_payments=not on("no_1099_payments"))
+
+
 def _group(business, name):
     """Move the flat answers of one group, such as vehicle.business_miles, into the shape the return file has."""
     found = {key.split(".", 1)[1]: business.pop(key) for key in list(business) if key.startswith(name + ".")}
@@ -502,20 +533,9 @@ def build(values):
                 for n in range(PAYER_ROWS) if given.get(f"{payers}.{n}.name")]
         if rows:
             q[payers] = rows
-    if on("has_business"):
-        business = part("business.")
-        expenses = {key.split(".", 1)[1]: business.pop(key) for key in list(business) if key.startswith("expenses.")}
-        business.pop("no_1099_payments", None)
-        business.pop("materially_participated", None)
-        for name in ("vehicle", "inventory", "other_expenses", "home_office", "home_expenses", "sep", "health_insurance"):
-            _group(business, name)
-        if on("business.will_file_1099s"):
-            business["will_file_1099s"] = True
-        if business.pop("loss_all_at_risk", None):
-            business["loss_all_at_risk"] = True
-        q["business"] = dict(business, who=business.get("who") or "taxpayer", expenses=expenses,
-                             materially_participated=on("business.materially_participated"),
-                             made_1099_payments=not on("business.no_1099_payments"))
+    for entry in ("business", "second_business"):
+        if on(f"has_{entry}"):
+            q[entry] = _business(part(f"{entry}."))
     care = part("child_care.")
     if care:
         rows = {name: [dict(r) for r in ({k.split(".", 2)[2]: v for k, v in care.items() if k.startswith(f"{name}.{n}.")}

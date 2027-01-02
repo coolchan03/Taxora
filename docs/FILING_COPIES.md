@@ -168,8 +168,8 @@ in the return file, or pick 2026 on the fill-in form. Amounts use the 2026 stand
 the Publication 1040 (2026) tax table, on the official 2026 forms.
 
 Covered: single, joint, separate, head of household and qualifying surviving spouse; wages, interest, dividends (Schedule B), pensions, IRA
-distributions, Social Security, unemployment, educator expenses and student loan interest (Schedule 1), one self-employment
-business with a profit or a loss (Schedules C, SE and 2, Form 8995), stock sales with reported basis (Schedule D);
+distributions, Social Security, unemployment, educator expenses and student loan interest (Schedule 1), one or two self-employment
+businesses with a profit or a loss (Schedules C, SE and 2, Form 8995), stock sales with reported basis (Schedule D);
 standard deduction, including age 65 and the senior deduction (Schedule 1-A); up to ten dependents (the fifth and later ones print on a statement page, and the fill-in form takes eight) with the child
 tax credit that reduces tax (Schedule 8812); the child and dependent care credit (Form 2441); the
 retirement savings credit (Form 8880); W-2 tips, W-2 overtime and car loan interest (Schedule 1-A);
@@ -211,6 +211,10 @@ On a 2026 file, the filing status `qss` needs `surviving_spouse`, with the facts
 `lived_with_you_in_us_over_half_of_2026` and `form_8332_signed_for_2026`. A dependent can have `form_8332` true when the other parent, with whom
 the child lived, signed that form; attach it to the return.
 
+On a 2026 file, `second_business` has the fields of `business`, without `qbi_loss_from_2025`, a home office, a SEP or health insurance, which go
+with the first. Two businesses of one owner share a Schedule SE; spouses with one each file two. A business also takes
+`social_security_wages`, its owner's own W-2 boxes 3 and 7. It is needed on a joint return with wages, and when wages and profit pass $184,500.
+
 On a 2026 file, `energy_credit_from_2025` is the amount on line 16 of the 2025 Form 5695. With the child tax credit on the return, it is
 refused when the tax has no room for both, because the 2026 worksheet that settles the order is not posted.
 
@@ -239,7 +243,7 @@ Not yet, and refused with the reason:
 - Earned income credit and the refundable child tax credit (both go through Schedule 3-A, not posted). A filer who
   qualifies for the earned income credit can set `"decline_earned_income_credit": true` to give it up.
 - Itemized deductions (no 2026 Schedule A).
-- Home-office expenses and depreciation, and more than one business.
+- Depreciation of business property, and more than two businesses.
 
 The 2026 Form 1040 instructions were not posted on 2027-01-01. Check the copy against them when they are, before
 mailing.
