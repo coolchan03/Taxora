@@ -264,8 +264,7 @@ _CAR_FACTS = (
     ("passenger_vehicle_under_14000_pounds", "Each is a car, minivan, van, SUV, pickup or motorcycle rated under 14,000 pounds"),
     ("lender_not_related", "No lender is related to a filer"),
     ("interest_not_deducted_elsewhere", "None of the interest is deducted on another schedule"))
-_CONFIRM = (("claimed_as_dependent", "Can someone claim a filer as a dependent?"),
-            ("other_income", "Is there any other income this form doesn't ask about?"),
+_CONFIRM = (("other_income", "Is there any other income this form doesn't ask about?"),
             ("other_adjustments_or_credits", "Are there adjustments or credits this form didn't ask about?"),
             ("dependent_care_or_employer_hsa", "Are there dependent care benefits, or HSA contributions not entered above?"),
             ("deceased", "Did a filer die?"),
@@ -472,6 +471,11 @@ def screens():
             *(_fact("household.unemployment.facts." + name, label, when=staffed) for name, label in _STATE_FACTS),
             *(_fact("household.facts." + name, label) for name, label in _HOUSEHOLD_FACTS)],
             gate=_ask("confirm.household_employment", "Did a filer pay a household employee, such as a nanny or housekeeper?")),
+        _screen("Claimed by someone else", [
+            _ask("claimed_by_another.form_8615_not_needed", "Is Form 8615 (tax on a child's investment income) ruled out?",
+                 "Matters only when more than $2,700 of the income isn't from work. It is ruled out at 24 or older, at 19 or "
+                 "older when not a full-time student, at 18 or older when the filer's own work paid over half of their support, and when both parents have died.")],
+            gate=_ask("confirm.claimed_as_dependent", "Can someone else claim a filer as a dependent?", "Such as a parent of a student. Only for a single filer.")),
         _screen("IRS identity PIN", [
             _f("identity_pins.taxpayer", "Taxpayer's PIN", optional=True, help="The six digits in IRS notice CP01A or the IRS online account."),
             _f("identity_pins.spouse", "Spouse's PIN", optional=True, when=JOINT)],

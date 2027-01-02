@@ -7,6 +7,7 @@ from taxora.form8863 import AOC_QUESTIONS
 from taxora.individual_additional_2026 import EMPLOYERS, ENTRIES, OVERTIME_FACTS, TIP_FACTS
 from taxora.individual_business import HEALTH_FACTS, SEP_FACTS, STOCK_FACTS, VEHICLE_ANSWERS
 from taxora.individual_care_2026 import FACTS as CARE_FACTS
+from taxora.individual_claimed import ENTRY as CLAIMED, FACT as NO_FORM_8615
 from taxora.individual_early import EXCEPTIONS, FACTS as EARLY_FACTS
 from taxora.individual_extra_payments import FACT as NO_RAILROAD_TAX
 from taxora.individual_filing_1a import CAR_FACTS
@@ -32,7 +33,7 @@ _BUSINESS_EXPENSES = (("8", "Advertising"), ("10", "Commissions and fees"), ("11
                       ("20b", "Rent of business property"), ("21", "Repairs and maintenance"), ("22", "Supplies"),
                       ("23", "Taxes and licenses"), ("24a", "Travel"), ("24b", "Deductible meals"), ("25", "Utilities"),
                       ("26", "Wages paid"))
-NONE_APPLY = ("Apart from what I entered in this form, none of these apply: claimed as someone's dependent; foreign accounts or trusts; any "
+NONE_APPLY = ("Apart from what I entered in this form, none of these apply: foreign accounts or trusts; any "
               "other income, adjustment or credit; tips, overtime or car loan deduction; marketplace insurance; household employee; "
               "tax-exempt interest; dependent care benefits or an HSA; deceased filer; identity protection PIN; nonresident or "
               "dual-status alien; main home outside the U.S.")
@@ -162,6 +163,10 @@ SECTIONS = (
       [("surviving_spouse.facts_true", "All of these are true: my spouse died in 2024 or 2025; I had not remarried by December 31, 2026; we could "
         "have filed a joint return for the year of death; my child or stepchild, not a foster child, lived with me all year and is listed as a "
         "dependent; I paid over half the cost of keeping up the home", "bool")]),
+     ("Claimed by someone else (single filers, 2026 only)",
+      [("claimed.yes", "Someone else, such as a parent, can claim me as a dependent", "bool"),
+       ("claimed.form_8615_not_needed", "If so, and more than $2,700 of my income is not from work: Form 8615 does not apply to me, because of my age "
+        "or because my work paid over half of my support", "bool")]),
      _person("taxpayer", "You"), _person("spouse", "Spouse (joint returns)"),
      ("Married filing separately", [("mfs.spouse_name", "Spouse's full name", "text"),
                                     ("mfs.spouse_ssn", "Spouse's social security number", "text"),
@@ -534,6 +539,8 @@ def build(values):
                              "months_lived_with_you": int(months) if months.isdigit() else months})
     if released:
         q["released_children"] = released
+    if on("claimed.yes"):
+        q[CLAIMED] = {NO_FORM_8615: on("claimed.form_8615_not_needed")}
     for name in ("energy_credit_from_2025", "extension_payment"):
         if name in given:
             q[name] = given[name]
@@ -694,7 +701,7 @@ def build(values):
         listed = {"has_dependents": bool(dependents), "claims_earned_income_credit": on("claim_eic"),
                   "itemizes": on("itemize"),
                   "tips_overtime_or_car_loan_deduction": any(name in q for name in ENTRIES),
-                  "tax_exempt_interest": "tax_exempt" in q, "identity_protection_pin": "identity_pins" in q, "foreign_accounts": "foreign_accounts" in q,
+                  "tax_exempt_interest": "tax_exempt" in q, "identity_protection_pin": "identity_pins" in q, "foreign_accounts": "foreign_accounts" in q, "claimed_as_dependent": CLAIMED in q,
                   "age_65_or_blind": any(q.get(w, {}).get(f) for w in ("taxpayer", "spouse")
                                          for f in ("born_before_1961", "born_before_1962", "blind"))}
         q["confirm"] = {name: listed.get(name, False) for name in CONFIRM_NOT}

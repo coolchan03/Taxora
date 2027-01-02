@@ -26,6 +26,7 @@ from pypdf import PdfReader, PdfWriter
 from . import individual_2026
 from . import individual_care_2026
 from . import individual_additional_2026
+from . import individual_claimed
 from . import individual_early
 from . import individual_education
 from . import individual_extra_payments
@@ -95,7 +96,7 @@ INCOME_2026 = ("section_199a_dividends", "reit_ptp_loss_from_2025", "k1_short_te
 SALES = (("1a", "short_term", (1, "w3"), (1, "w4"), (1, "w6")),
          ("8a", "long_term", (1, "w19"), (1, "w20"), (1, "w22")))
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
-DETAILS_2026 = (*individual_extra_payments.ENTRIES, "second_business", "surviving_spouse", "released_children", "energy_credit_from_2025", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "foreign_accounts", "k1_income", "foreign_tax", "early_withdrawals", "no_early_withdrawals", "rentals", "ira_deduction", "ira_basis", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
+DETAILS_2026 = (individual_claimed.ENTRY, *individual_extra_payments.ENTRIES, "second_business", "surviving_spouse", "released_children", "energy_credit_from_2025", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "foreign_accounts", "k1_income", "foreign_tax", "early_withdrawals", "no_early_withdrawals", "rentals", "ira_deduction", "ira_basis", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments",
          "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers",
          "earned_income_credit", "itemized",
@@ -194,6 +195,7 @@ def _checked(q):
     released = individual_head.released(q, year)
     if year == 2026:
         individual_status.check_survivor_2026(q)
+        individual_claimed.check(q)
     if status == "hoh":
         if q.get("paid_over_half_cost_of_home") is not True:
             raise _no("Head of household needs paid_over_half_cost_of_home to be true.")
@@ -207,7 +209,7 @@ def _checked(q):
               "claims_earned_income_credit": "earned_income_credit" in q, "itemizes": "itemized" in q,
               "tips_overtime_or_car_loan_deduction": any(name in q for name in individual_additional_2026.ENTRIES),
               "tax_exempt_interest": "tax_exempt" in q, "identity_protection_pin": "identity_pins" in q,
-              "foreign_accounts": "foreign_accounts" in q}
+              "foreign_accounts": "foreign_accounts" in q, "claimed_as_dependent": individual_claimed.ENTRY in q}
     unanswered = [name for name in CONFIRM_NOT if type(confirm) is not dict
                   or confirm.get(name) is not listed.get(name, False)]
     if unanswered or set(confirm) - set(CONFIRM_NOT):
@@ -347,6 +349,10 @@ def _checked(q):
     declined = year == 2026 and q.get("decline_earned_income_credit") is True
     # A separate filer gets the credit only when living apart from the spouse with a qualifying child.
     barred = status == "mfs" and not (children and q["mfs"]["lived_apart_all_year"])
+    if individual_claimed.ENTRY in q:
+        barred = True
+        less = sum(income[k] for k in ("educator", "hsa_deduction", "penalty", "ira_deduction", "sep", "health"))      # all negative
+        individual_claimed.check_unearned(q, total - less, income["wages"] + income["business"])
     if (not barred and "earned_income_credit" not in q and (income["wages"] or income["business"] or income["partner"]) and not too_old
             and not declined and total < limits[status == "mfj"][min(3, children)]):
         if year == 2026:
@@ -677,7 +683,7 @@ def _compute(q):
     withheld = payments["w2_withholding"] + payments["form1099_withholding"]
     status, flagged = q["filing_status"], _flags(q)
     social = _social_security(status, income)
-    standard = int(YEARS[year]["standard"][status]) + YEARS[year]["extra"][status] * sum(flagged.values())
+    standard = individual_claimed.standard(q, Decimal(YEARS[year]["standard"][status]), income["wages"] + income["business"]) + YEARS[year]["extra"][status] * sum(flagged.values())
     senior = None
     old = {who: flagged.get(f"{who} {YEARS[year]['aged']}") and not q[who]["ssn"].startswith("9")
            for who in ("taxpayer", "spouse") if who in q}

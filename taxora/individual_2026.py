@@ -15,6 +15,7 @@ from pypdf import PdfReader, PdfWriter
 from . import individual_additional_2026
 from . import form1040_print_2026 as review
 from . import individual_care_2026
+from . import individual_claimed
 from . import individual_early
 from . import individual_filing_savings as savings
 from . import individual_other_income as misc
@@ -79,6 +80,7 @@ def header(q, dependents, lines=None, untaxed=None):
         if str(q.get(who, {}).get("occupation", "")).strip():
             out[(2, key)] = q[who]["occupation"].strip()
     out.update(misc.pin_values(q))
+    out.update(individual_claimed.boxes(q))
     out.update(untaxed["boxes"] if untaxed else {})
     if "direct_deposit" in q:
         out.update(misc.direct_deposit(q, lines or {"35a": "1"}, 2026))

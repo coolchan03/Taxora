@@ -27,7 +27,7 @@ from pypdf import PdfReader, PdfWriter
 
 from . import individual_adjustments as personal, individual_business as business, individual_eic as eic, individual_filing_credits as extras
 from . import individual_filing_1a as additional, individual_filing_savings as savings
-from . import individual_early as early, individual_extra_payments as extra_payments, individual_gifts as gifts, individual_head as head, individual_high_income as high, individual_home_energy as energy, individual_household as household, individual_ira_basis as basis, individual_k1 as passthrough, individual_marketplace as marketplace, individual_other_income as misc, individual_qbi as limited, individual_rental as rental, individual_rollovers as rollovers
+from . import individual_claimed as claimed, individual_early as early, individual_extra_payments as extra_payments, individual_gifts as gifts, individual_head as head, individual_high_income as high, individual_home_energy as energy, individual_household as household, individual_ira_basis as basis, individual_k1 as passthrough, individual_marketplace as marketplace, individual_other_income as misc, individual_qbi as limited, individual_rental as rental, individual_rollovers as rollovers
 from . import individual_sales as sales, individual_schedules as schedules, individual_status as statuses
 from .business_attachments import _keys as box_keys
 from .corporate_filing import _stamped_page, mail_problems
@@ -53,7 +53,7 @@ ANSWERED_BY = {"has_dependents": ("dependents",), "age_65_or_blind": ("age_blind
                "claims_earned_income_credit": ("earned_income_credit",), "tips_overtime_or_car_loan_deduction": additional.ENTRIES,
                "tax_exempt_interest": ("tax_exempt",), "identity_protection_pin": ("identity_pins",),
                "foreign_accounts": ("foreign_accounts",), "marketplace_insurance": ("marketplace",),
-               "household_employment": ("household",)}
+               "household_employment": ("household",), "claimed_as_dependent": ("claimed_by_another",)}
 SCHEDULE_B_LIMIT = Decimal("1500")
 # Box widths in points, from the pinned 2025 Form 1040.
 WIDTHS = {"first": 215, "last": 214, "street": 381, "apt": 48, "city": 294, "state": 63, "zip": 70,
@@ -64,7 +64,7 @@ PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "foreign_accounts", "foreign_tax", "marketplace", "age_blind",
             "retirement", "early_withdrawals", "itemized", "donated_goods", "earned_income_credit", "direct_deposit", "business", "second_business", "business_deduction", "capital_gains", "depreciation",
-            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "second_hsa", "high_income", "home_energy", "home_person", "household", "k1_income", "payroll_taxes_withheld", "released_children", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "excess_social_security", "extension_payment", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
+            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "second_hsa", "high_income", "home_energy", "home_person", "household", "k1_income", "payroll_taxes_withheld", "released_children", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "excess_social_security", "extension_payment", "claimed_by_another", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
             *additional.ENTRIES}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
@@ -105,6 +105,9 @@ def _checked(q):
     if unanswered or set(confirm) - set(CONFIRM_NOT):
         raise _no("A filing copy needs these answered false: " + ", ".join(unanswered or sorted(confirm)) + ".",
                   "A return where one of these is true needs forms this printer does not produce.")
+    if (claimed.ENTRY in q) != confirm["claimed_as_dependent"]:
+        raise _no("confirm claimed_as_dependent must be true exactly when claimed_by_another is given.")
+    claimed.check(q)
     if any(name in q for name in additional.ENTRIES) != confirm["tips_overtime_or_car_loan_deduction"]:
         raise _no("confirm tips_overtime_or_car_loan_deduction must be true exactly when tips, tips_by_employer, overtime or car_loans is given.")
     if type(q["digital_assets"]) is not bool:
@@ -177,13 +180,14 @@ def _checked(q):
         raise _no("The business or rental loss is more than the other income, which may leave a net operating loss.",
                   "Prepare the net operating loss by hand.")
     if agi < EIC_LIMIT[status == "mfj"][min(children, 3)] \
-            and "earned_income_credit" not in q and statuses.may_claim_eic(q) and not schedules.credit_impossible(q, income, children):
+            and "earned_income_credit" not in q and claimed.ENTRY not in q and statuses.may_claim_eic(q) and not schedules.credit_impossible(q, income, children):
         raise _no("Income this low may qualify for the earned income credit.",
                   "Add the earned_income_credit entry, which also settles that no credit is due.")
     schedules.account_values(q)
     payers = schedules.check_payers(q, income, SCHEDULE_B_LIMIT)
     if income["qualified_dividends"] > income["dividends"]:
         raise _no("qualified dividends can't be more than dividends.")
+    claimed.check_unearned(q, total, income["wages"] + profit)
     if total > AGI_LIMIT:
         raise _no("Income over $500,000 is not figured here.", "Prepare the return by hand.")
     return income, payments, dependents, payers, retired, agi, trade, gains, extra, rent, unusual, tax_exempt, k1
@@ -204,7 +208,8 @@ def _figured(q):
     seniors = schedules.figure_1a(q, filers, agi, additional.inputs(q, income["wages"]))
     if seniors:
         additional.check_result(q, seniors)
-    deduction = Decimal(STANDARD_DEDUCTION[q["filing_status"]]) + schedules.extra_standard_deduction(q, filers)
+    earned = income["wages"] + (trade["profit"] - trade["half"] if trade else 0)
+    deduction = claimed.standard(q, Decimal(STANDARD_DEDUCTION[q["filing_status"]]), earned) + schedules.extra_standard_deduction(q, filers)
     if "donated_goods" in q and "itemized" not in q:
         raise _no("donated_goods needs the itemized entry too.")
     itemized = schedules.figure_a(q, agi, Decimal(-1) if statuses.spouse_itemizes(q) else deduction)
@@ -495,7 +500,7 @@ def _header_values(q):
     for who, key in (("taxpayer", "w8"), ("spouse", "w10")):
         if str(q.get(who, {}).get("occupation", "")).strip():
             out[(2, key)] = q[who]["occupation"].strip()
-    return {**out, **statuses.header_values(q), **head.header_values(q)}
+    return {**out, **statuses.header_values(q), **head.header_values(q), **claimed.boxes(q)}
 
 
 def build_pdf(q, template_dir, *, approval=None):
