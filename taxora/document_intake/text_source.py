@@ -17,8 +17,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterator, Protocol, Sequence
 
-import pypdfium2 as pdfium
 from PIL import Image, ImageOps
+
+try:
+    import pypdfium2 as pdfium
+except ImportError:                 # the web and Android builds have no PDF renderer
+    pdfium = None
 
 RENDER_DPI = 200
 MAX_PIXELS_PER_SIDE = 2400
@@ -117,6 +121,15 @@ def _iter_pages(path: Path) -> Iterator[tuple[str, Callable[[], bytes]]]:
     """Yield (text layer, render-to-PNG) per page of a PDF or image file (multi-page TIFF included)."""
     with open(path, "rb") as fh:
         head = fh.read(1024)
+    if b"%PDF-" in head and pdfium is None:
+        from pypdf import PdfReader
+
+        def cannot_render():
+            raise NotImplementedError
+
+        for page in PdfReader(str(path)).pages:
+            yield page.extract_text() or "", cannot_render
+        return
     if b"%PDF-" in head:
         doc = pdfium.PdfDocument(str(path))
         try:
@@ -149,6 +162,13 @@ def read_pages(path: str | Path, backends: Sequence[OcrBackend] = (), vision=Non
             continue
         if vision is not None:
             out.append(vision.read_page(number, render()))
+            continue
+        if pdfium is None:
+            out.append(PageText(
+                number, "", "refused",
+                f"{OCR_UNAVAILABLE}: page {number} has no text layer, and scans and photos can only be read "
+                "by the desktop program. Page not read.",
+            ))
             continue
         usable = next((b for b in backends if b.available()), None)
         if usable is None:

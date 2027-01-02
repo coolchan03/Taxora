@@ -6,7 +6,7 @@ from pathlib import Path
 
 from taxora_web import method
 
-from taxora import filing_copy as engine, individual_filing_form as form1040
+from taxora import filing_copy as engine, individual_entry, individual_filing_form as form1040
 from taxora.reference_files import reference_path
 
 OUT = Path("/tmp/out")
@@ -16,11 +16,11 @@ def _provide_blanks():
     """In the browser the official PDFs arrive as downloads; put them where the engine looks."""
     if sys.platform != "emscripten":
         return
-    source = Path("/tmp/forms2025")
-    target = reference_path("federal", "irs", "2025")
-    target.mkdir(parents=True, exist_ok=True)
-    for pdf in source.glob("*.pdf"):
-        shutil.copyfile(pdf, target / pdf.name)
+    for year in ("2025", "2026"):
+        target = reference_path("federal", "irs", year)
+        target.mkdir(parents=True, exist_ok=True)
+        for pdf in Path(f"/tmp/forms{year}").glob("*.pdf"):
+            shutil.copyfile(pdf, target / pdf.name)
 
 
 @method
@@ -53,3 +53,14 @@ def filing_form_load(text):
 def filing_form_text(values):
     """The return file for the typed answers."""
     return json.dumps(form1040.to_return(values), indent=2, ensure_ascii=False)
+
+
+@method
+def individual_entry_fields():
+    return {"sections": individual_entry.SECTIONS}
+
+
+@method
+def individual_entry_build(values):
+    """The 1040 return file for what was typed on the fill-in form."""
+    return json.dumps(individual_entry.build(values), indent=2)

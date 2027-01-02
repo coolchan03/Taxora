@@ -1,5 +1,12 @@
 # Taxora progress
 
+## 2027-01-02: versions 1.0.15 to 1.0.21 combined with this branch
+
+- Those versions were released from `claude/peaceful-fermi-49aqjv` while this branch grew its own Form 1040 and 1120-S copies. Both are kept: 2026 returns and return files those versions saved use `taxora/individual_simple.py`; 2025 returns typed now use `taxora/individual_filing.py`. `individual_simple.wants` tells the files apart.
+- **1120-S files from those versions** are translated by `form1120s_filing.from_released`; approval asks for the four answers they never had.
+- **Fixed:** the alternative minimum tax on a 2025 return with the senior deduction, in the copies those versions made, now counts that deduction on Form 6251.
+- **Not checked:** Windows, a real Android device, and no professional review.
+
 ## 2027-01-01: Schedule 8812 Part II-B on a mailed 2025 Form 1040
 
 - **Three or more children under 17 and little earned income** now print lines 21 to 26 from `payroll_taxes_withheld` (W-2 boxes 4 and 6), checked against box 5 wages. Clean energy credits in the same case use it too. Additional Medicare Tax and railroad retirement tax are still refused.
@@ -300,6 +307,15 @@
 - **Inventory:** `scripts/coverage_inventory.py` writes `docs/COVERAGE_INVENTORY.md` and its table; `docs/source_search_2026.csv` records the searches for 22 missing files.
 - **Checks:** full suite in a cloud container: 8,592 passed, 216 skipped, 112 failed, 25 errors. The starting commit gives 8,509 passed with the same failures and errors except one, a generated report that has since been refreshed and passes. The shared failures come from PDFs, Tk and PyMuPDF that the container lacks. Filled pages of the new 2026 sets were rendered and looked at. The items grid and the HSA screen were run in the web app in Chromium.
 - **Limits:** the Tk windows were not opened (no display toolkit here). No return is filing-ready.
+
+## 2027-01-01 releases 1.0.14 to 1.0.18
+- 1040 filing copies: dependents, child tax credit, earned income credit, itemized deductions, stock sales, one profitable business, educator and student loan adjustments; 1120-S filing copy. Fixed a wrong alternative minimum tax on itemized 2025 returns.
+- 1.0.18: tax year 2026 Form 1040 filing copies (`taxora/individual_2026.py`). Full suite 9,098 passed, 46 skipped; release check and browser test (14 checks) passed; fuzzed without crashes.
+- Not built for 2026: anything needing Schedule 3-A or Schedule A (not posted), business, adjustments, age-65 deduction, 2026 business-return filing copies.
+- 1.0.19: 2026 copies add the age-65 deductions (Schedule 1-A) and educator and student loan adjustments.
+- 1.0.20 (2027-01-02): 2026 self-employment. Repinned the reissued 2026 Form 8995 and its instructions.
+- 1.0.21 (2027-01-02): married filing separately, 2025 and 2026.
+- No professional review and no real-device test.
 
 ## 2026-12-30 baseline, scoreboard and Form 1065 filing copy
 

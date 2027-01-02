@@ -11,7 +11,7 @@ from decimal import Decimal
 import pytest
 from pypdf import PdfReader
 
-from taxora import filing_approval, filing_copy, individual_filing as f
+from taxora import filing_approval, filing_copy, individual_filing as f, individual_simple
 from taxora.diagnostics import DiagnosticError
 from taxora.form1040_pdf import default_template_dir
 
@@ -37,7 +37,9 @@ def joint():
 
 
 def approve(q):
-    return f.approve(q, reviewer="R. Reviewer", date="2026-03-01", digest=f.digest(q))
+    """Approve with the module the program would pick for this return file."""
+    module = individual_simple if individual_simple.wants(q) else f
+    return module.approve(q, reviewer="R. Reviewer", date="2026-03-01", digest=module.digest(q))
 
 
 def pages(pdf):
@@ -104,7 +106,7 @@ def _set(path, value):
     (_set("taxpayer.first", ""), "first"),
     (_set("address.zip", "abc"), "zip"),
     (_set("digital_assets", "no"), "digital_assets"),
-    (_set("filing_status", "mfs"), "filing_status"),
+    (_set("filing_status", "mfs"), "separate|filing_status"),
 ])
 def test_a_return_it_cannot_finish_is_refused(change, why):
     q = single()

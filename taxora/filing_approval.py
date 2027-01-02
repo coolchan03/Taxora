@@ -240,12 +240,14 @@ def _any_state(args, q):
 
 
 def _individual(args, q):
-    from . import individual_filing as individual
+    from . import individual_filing, individual_simple
 
-    templates = individual.default_template_dir()
-    if templates is None:
-        raise _refuse("The official 2025 PDFs are not downloaded.",
-                      "Run scripts/fetch_pinned_references.py for data/irs-2025-pdf-sha256.json.")
+    individual = individual_simple if individual_simple.wants(q) else individual_filing
+    year = 2026 if type(q) is dict and q.get("tax_year") == 2026 else 2025
+    templates = individual_simple.template_dir(year)
+    if not (templates / f"f1040--{year}.pdf").is_file():
+        raise _refuse(f"The official {year} PDFs are not downloaded.",
+                      f"Run scripts/fetch_pinned_references.py for data/irs-{year}-pdf-sha256.json.")
     if not args.reviewer:
         args.output.write_bytes(individual.build_pdf(q, templates))
         print(f"Draft written to {args.output}.")
@@ -255,7 +257,7 @@ def _individual(args, q):
     approval = individual.approve(q, reviewer=args.reviewer, date=_date.today().isoformat(), digest=args.digest)
     args.output.write_bytes(individual.build_pdf(q, templates, approval=approval))
     print(f"Filing copy written to {args.output}.")
-    print(individual.before_mailing(q))
+    print(individual_filing.before_mailing(q))
     return 0
 
 
@@ -296,7 +298,7 @@ def main(argv=None):
 
 
 def _run(args, builders):
-    from . import corporate_filing
+    from . import corporate_filing, form1120s_filing
 
     if args.output.resolve() == args.input.resolve():
         raise _refuse("The output file is the input file.", "Give a different PDF file name.")
@@ -311,6 +313,8 @@ def _run(args, builders):
         return _individual(args, q)
     if args.form == "1120h":
         return _hoa(args, q)
+    if args.form == "1120s":
+        q = form1120s_filing.from_released(q)
     module, build_pdf = builders[args.form]
     templates = module.default_template_dir()
     if templates is None:

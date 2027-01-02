@@ -362,10 +362,56 @@ async function otherReturns(browser) {
     await page.fill("[name=filing-json]", simple);
     await page.click(".make-draft");
     await page.waitForSelector(".filing-out button:not(.make-draft)", { timeout: 120000 });
+    // Typed on the fill-in form; the file it writes goes through the same draft and approval.
+    await page.selectOption("[name=filing-entry]", "simple");
+    await page.selectOption('#entry-1040 [name="tax_year"]', "2025");
+    await page.evaluate(() => document.querySelectorAll("#entry-1040 details").forEach((d) => { d.open = true; }));
+    for (const [name, value] of [["taxpayer.first", "Sam"], ["taxpayer.last", "Sample"], ["taxpayer.ssn", "000-00-0001"],
+      ["taxpayer.occupation", "Teacher"], ["address.street", "1 Main St"], ["address.city", "Austin"], ["address.state", "TX"],
+      ["address.zip", "78701"]]) await page.fill(`#entry-1040 [name="${name}"]`, value);
+    await page.selectOption('#entry-1040 [name="filing_status"]', "single");
+    for (const [name, value] of [["income.wages", "60000"], ["income.medicare_wages", "60000"], ["payments.w2_withholding", "6000"]])
+      await page.fill(`#entry-1040 [name="${name}"]`, value);
+    await page.selectOption('#entry-1040 [name="digital_assets"]', "no");
+    await page.check('#entry-1040 [name="none_apply"]');
+    await shot(page, `entry-1040-${size}`);
+    await page.click("#use-entries");
+    await page.waitForSelector("text=Added below", { timeout: 60000 });
+    await page.click(".make-draft");
+    await page.waitForSelector(".filing-out button:not(.make-draft)", { timeout: 120000 });
     await page.fill("[name=reviewer]", "E2E Reviewer");
     await page.click(".approve-copy");
     await page.waitForSelector("text=Filing copy made", { timeout: 120000 });
     await shot(page, `filing-${size}`);
+    // The same typed return as a 2026 draft, printed on the official 2026 forms.
+    await page.selectOption('#entry-1040 [name="tax_year"]', "2026");
+    await page.selectOption('#entry-1040 [name="taxpayer_citizen"]', "yes");
+    await page.click("#use-entries");
+    await page.waitForFunction(() => document.querySelector('[name="filing-json"]').value.includes('"tax_year": 2026'));
+    await page.click(".make-draft");
+    await page.waitForSelector(".filing-out button:not(.make-draft)", { timeout: 120000 });
+    await go(page, "more/hoa");
+    for (const [name, value] of [["gross_income", "1000"], ["exempt_function_income", "600"], ["expenditures", "1000"], ["qualifying_expenditures", "900"]])
+      await page.fill(`[name=${name}]`, value);
+    await page.click("#run-hoa");
+    await page.waitForSelector("text=Both tests are met", { timeout: 60000 });
+    await shot(page, `hoa-${size}`);
+    // Reading a document and approving a value onto a saved return.
+    await go(page, "clients");
+    await fillClient(page);
+    const source = await context.newPage();
+    await source.setContent(`<pre>${readFileSync(`${WEB}../tests/fixtures/document_intake/w2_clean.txt`, "utf8")}</pre>`);
+    const w2 = await source.pdf();
+    await source.close();
+    await go(page, "more/documents");
+    await page.setInputFiles("[name=document]", { name: "w2.pdf", mimeType: "application/pdf", buffer: w2 });
+    await page.click("#read-document");
+    await page.check('[data-line="1040:1a"]', { timeout: 120000 });
+    await page.fill("[name=approver]", "E2E Reviewer");
+    await page.check("[name=accept-flags]");
+    await page.click("#approve-values");
+    await page.waitForSelector("text=Written: 1040:1a", { timeout: 120000 });
+    await shot(page, `documents-${size}`);
     await go(page, "more/about");
     await page.waitForSelector("text=Not in the web and Android versions");
     await shot(page, `about-${size}`);

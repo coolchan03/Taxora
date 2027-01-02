@@ -8,7 +8,7 @@ that every question shown is answered; `individual_filing` checks the answers. A
 from calendar import month_name
 
 from .diagnostics import refuse
-from . import individual_home
+from . import individual_home, individual_simple
 from .individual_business import SAME_ADDRESS
 from .individual_equipment import YEARS
 from .individual_schedules import MOST_DEPENDENTS, SPECIAL
@@ -1074,6 +1074,9 @@ def from_return(q):
     """Typed text for a saved return. Refuses a file with entries the form can't show, so nothing is dropped."""
     if type(q) is not dict or not isinstance(q.get("confirm"), dict):
         raise _no("This file is not a Form 1040 return for a filing copy.", "Choose a file saved from this screen.")
+    if individual_simple.wants(q):
+        raise _no("This return file is for tax year 2026 or was saved by version 1.0.15 to 1.0.21, so this screen can't show it.",
+                  "Choose it as the return file instead. It can still be drafted and approved as it is.")
     found = screens()
     tables = {table["path"]: table for screen in found for table in screen["tables"]}
     known = {f["path"]: f for screen in found for f in [*screen["fields"], *([screen["gate"]] if screen["gate"] else [])]}

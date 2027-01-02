@@ -136,3 +136,15 @@ def test_the_page_can_reach_the_form():
     json.dumps(web_filing.filing_form())
     text = json.dumps(cases.investor())
     assert json.loads(web_filing.filing_form_text(web_filing.filing_form_load(text))) == cases.investor()
+
+
+@pytest.mark.parametrize("name", SAMPLES)
+def test_a_return_in_this_format_is_never_taken_for_a_released_one(name):
+    from taxora import individual_simple
+    assert not individual_simple.wants(getattr(cases, name)())
+
+
+def test_a_released_return_file_says_to_use_it_as_the_return_file():
+    import test_individual_2026
+    with pytest.raises(DiagnosticError, match="return file instead"):
+        form.from_return(test_individual_2026.wage())

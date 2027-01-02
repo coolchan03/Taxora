@@ -16,7 +16,7 @@ def test_every_screen_and_jurisdiction_has_a_row():
 
 def test_rows_state_the_gap_honestly():
     data = {(r["tax_year"], r["form"]): r for r in inventory.rows() if r["jurisdiction"] == "US"}
-    assert data[2026, "8995"]["source"].endswith("not downloaded or pinned")
+    assert data[2026, "8995"]["source"] == "official 2026 PDF, hash-pinned"
     assert data[2026, "1040sa"]["calculation"].startswith("provisional")
     assert data[2026, "1041"]["calculation"] == "refused for 2026"
     assert data[2026, "8889"]["entry_screen"] == "yes"

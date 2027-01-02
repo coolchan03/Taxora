@@ -41,13 +41,13 @@ where to look and does not prove full coverage.
 | Estate or trust income tax | 10 | 0 | 0 | 0 |
 | Estate, gift or skip tax | 33 | 0 | 0 | 0 |
 | Exempt organization | 25 | 0 | 0 | 0 |
-| Individual | 60 | 26 | 39 | 32 |
+| Individual | 60 | 26 | 39 | 34 |
 | Information or withholding return | 1 | 0 | 0 | 0 |
 | Nonresident individual | 8 | 0 | 0 | 0 |
 | Partnership | 14 | 1 | 3 | 2 |
 | S corporation | 7 | 1 | 2 | 1 |
 | Used by several returns | 36 | 4 | 10 | 3 |
-| **Total** | 223 | 34 | 56 | 39 |
+| **Total** | 223 | 34 | 56 | 41 |
 
 ## State and local, 2026
 
@@ -88,7 +88,7 @@ Schedule D (Form 1065), Schedule K-1 (Form 1065), Schedule D (Form 1120), Schedu
 
 ### 2026 federal forms that calculate but have no official form map
 
-Schedule A (Form 1040), Schedule K-1 (Form 1065), Form 1120, Schedule K (Form 1120-S), Form 3468, Form 3800, Form 4562, Form 4797, Form 4972, Form 6781, Form 8396, Form 8859, Form 8949, Form 8960, Form 8962, Form 8995, Form 8995-A.
+Schedule A (Form 1040), Schedule K-1 (Form 1065), Form 1120, Schedule K (Form 1120-S), Form 3468, Form 3800, Form 4562, Form 4797, Form 4972, Form 6781, Form 8396, Form 8859, Form 8949, Form 8960, Form 8962, Form 8995-A.
 
 ### 2026 federal forms with a pinned official PDF that are not built
 

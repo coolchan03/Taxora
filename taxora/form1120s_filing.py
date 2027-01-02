@@ -59,6 +59,40 @@ def _money(value, label, signed=False):
     return Decimal(text)
 
 
+RELEASED_199A = {"trade", "sstb", "qbi", "w2_wages", "ubia"}
+
+
+def from_released(q):
+    """A return file from versions 1.0.15 to 1.0.21, with its mailing details moved into ``filing``.
+
+    Those versions kept the service center under ``mailing`` and the other two parts beside it. They did not ask for item
+    G, item H, line 28a or box 17 code AC, so those stay missing and approval asks for them.
+    """
+    mailing = q.get("mailing")
+    center = type(mailing) is dict and "irs_center" in mailing
+    if not (center or "shareholder_addresses" in q or "section_199a" in q):
+        return q
+    out = {key: value for key, value in q.items() if key not in ("shareholder_addresses", "section_199a")}
+    filing = {}
+    if center:
+        out["mailing"] = {key: value for key, value in mailing.items() if key != "irs_center"}
+        filing["irs_center"] = mailing["irs_center"]
+    if "shareholder_addresses" in q:
+        filing["shareholder_addresses"] = q["shareholder_addresses"]
+    if "section_199a" in q:
+        given = q["section_199a"]
+        none = given == {"none": True}
+        if not none and (type(given) is not dict or set(given) != RELEASED_199A):
+            raise _no("section_199a needs exactly " + ", ".join(sorted(RELEASED_199A)) + ".")
+        businesses = [] if none else [{"name" if key == "trade" else key: value for key, value in given.items()}]
+        filing["section_199a"] = {"reviewed": True, "businesses": businesses, **dict.fromkeys(POOLED, "0")}
+    given = q.get("filing") or {}
+    if type(given) is not dict:
+        raise _no("filing must be an object.")
+    out["filing"] = {**filing, **given}
+    return out
+
+
 def _filing(q):
     filing = q.get("filing") or {}
     if type(filing) is not dict:

@@ -1,9 +1,9 @@
 # Known issues
 
 ## 2027-01-01 tax year 2026 sources and sets
-- **Read but not pinned:** 2026 Form 8995 and the 2026 instructions for Forms 6251, 8889, 3800, 8993 and Schedule 8812 are final on irs.gov. They were read as stored copies and have no hash pin, so results that use them stay review copies. Unblock: a session that can reach www.irs.gov downloads and pins them.
+- **Read but not pinned:** the 2026 instructions for Forms 6251, 8889, 3800, 8993 and Schedule 8812 are final on irs.gov. They were read as stored copies and have no hash pin, so results that use them stay review copies. Unblock: a session that can reach www.irs.gov downloads and pins them.
 - **Form 3800 (2026)** stays provisional until its final instructions are compared line by line. **Form 8993 (2026)** stays refused until it is built on the new layout.
-- **22 more 2026 files are still missing.** Each has three recorded searches, the affected code and the current safe behavior in `docs/source_search_2026.csv`.
+- **21 more 2026 files are still missing.** Each has three recorded searches, the affected code and the current safe behavior in `docs/source_search_2026.csv`.
 - **Form 8889:** a married person age 55 or older with both self-only and family months is refused, because the instructions leave the $1,000 split unclear. Spouses with separate HSAs who weren't family-covered in December enter line 6 by hand.
 - **UNVERIFIED, 2025 Schedule K-1 (Form 1120-S) box 17 code AC:** when a corporation must report gross receipts for section 448(c) could not be confirmed. Searched 2027-01-01: (1) `i1120s--2025.pdf`, `irs.gov/instructions/i1120s` and `node/40386`, whose stored copies stop before that text; (2) `i1120ssk--2025.pdf`, which only tells the shareholder how to use the amount, plus the 2024 instructions and the 2026 draft; (3) filed.com and Drake, which don't say when. The filing copy makes the preparer answer and never assumes. The full `i1120s--2025.pdf` from www.irs.gov would settle it.
 - **Fixed: 2025 alternative minimum tax was wrong on itemized returns (v1.0.14 and earlier).** `form1040_from_data` added back Schedule A line 7 at 100 times its amount, so Form 6251 showed tax that wasn't owed or too much of it. Returns figured with 2025 itemized deductions in those versions should be refigured. A 2025 Schedule 1-A total also needs `amt.schedule1a_line37` (the senior deduction, or zero) now; leaving it out used to count as zero and could understate the tax.
@@ -41,6 +41,31 @@
 - **2026 forms not built for lack of files here:** 1040-NR, 1041, 990 schedules, 709, 1116, 5471, 8804 and 8865 have pinned PDFs that this container can't download.
 - **2026 sets:** names, dependents and business details have screens that save, for up to four dependents and six owners; more need the request file. Forms with no official 2026 form on hand are listed as left out.
 - **Federal, state or local items** are for 2025 clients with a supported state form. Part-year and nonresident rules stay those of each state form.
+
+## Waiting on you (how to fix each one)
+Updated 2027-01-01. These can't be finished from the code alone.
+
+| Blocked | Why | How to fix it |
+|---|---|---|
+| Professional review of rules, captions and printouts | Needs a qualified person | Have a CPA or EA work through `docs/STATE_REVIEW.md` and `docs/CAPTION_REVIEW.md`, and check sample printouts |
+| Android app updates that keep your data | No signing key | Run `scripts/create_android_keystore.sh`, then add the four `TAXORA_KEYSTORE_*` / `TAXORA_KEY_*` values as repository secrets (GitHub > Settings > Secrets and variables > Actions) |
+| Windows "unknown publisher" warning | No code-signing certificate | Buy one and add it to the Windows build, or keep clicking "Run anyway" |
+| E-filing | Needs your IRS e-file application (EFIN), Assurance Testing and an approved transmitter or A2A certificate; states have their own | Start at IRS Form 8633 / "Become an authorized e-file provider" on irs.gov; tell Taxora's developer once you have an EFIN and software ID |
+| 2026 returns that need Schedule 3-A or Schedule A (earned income credit, refundable child credit, itemizing) | The IRS has not posted those 2026 forms (checked 2027-01-01) | Nothing to do but wait; ask for a 2026 update once irs.gov shows them |
+| Checking 2026 copies before mailing | The 2026 Form 1040, 1065, 1120-S and 1120 instructions are not posted | Ask for a 2026 update once irs.gov shows them, then review the printout |
+| Official blanks that refuse download (CA, MA, ME and others) | The sites answer HTTP 403 to automated fetches; Taxora does not get around that | Download each form in your own browser into `references/state-local/US-XX/2025/` with the pinned file name, or upload it on the form's screen |
+| Texas 2026 franchise report (your 2025 books) | Comptroller forms returned HTTP 403 | Download the 2026 forms and instructions from comptroller.texas.gov and add them to the repository's `references/` |
+| Hands-on test on your PC and phone | Only you have them | Install the latest release, try a synthetic return, note anything that breaks |
+| Updating the hosted web page | It deploys only from `main` | Review and merge pull request #26, then run "publish-web-android" from `main` |
+
+## 2027-01-01 still not built (not waiting on you)
+These are development work, not blocked:
+- 2026 filing copies cover only the simple Form 1040: not yet the 2026 Forms 1065, 1120-S, 1120 and 1120-H.
+- 2026 Form 1040 copies do not cover business losses, inventory, vehicle or home-office expenses, depreciation, Form 8949 sales, rental or K-1 income,
+  education or other credits, or more than four dependents. The limits for 2025 are listed above.
+- State business returns print computed amounts and schedules only; names, IDs, address, check boxes and signature are added by hand.
+- Many state forms and schedules are still not built; see `docs/WHAT_IS_LEFT.md` section 1.
+- OCR of scans and photos, and the AI assistant, are desktop only.
 
 ## 2026-12-30 individual returns and state dates
 - **Texas franchise report year:** the built Texas calculation and forms are report year 2025 (accounting periods ending in 2024). Report year 2026, needed for 2025 books, is not built: the official 2026 forms returned HTTP 403.

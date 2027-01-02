@@ -24,11 +24,14 @@ Years 2010-2024 are basic or partial; 2026 is provisional and has no filing copi
 | Approve and print filing copies to mail (`docs/FILING_COPIES.md`) | Yes (new in 1.0.14) | Yes |
 | Prior-year opening, prior years 2018-2024, 2026 screens, state returns | Partly | Yes |
 | Section G and K-1 loading | Yes | Yes |
-| HOA (1120-H) qualification window and workpaper viewer | Yes | No |
-| Approvals screen for imported values, document reading (OCR) | Yes | No |
+| HOA (1120-H) 60% and 90% qualification tests | Yes | Yes |
+| HOA workpaper and evidence viewer | Yes | No |
+| Reading text PDFs and approving the values | Yes | Yes |
+| Reading scans and photos (OCR) | Yes | No |
 | Draft autosave and recovery copies | Recovery only | Yes |
 | Local AI assistant and MCP server | Optional, separate software | No |
-| Backup and restore with a key file | Command line | No |
+| Backup with a key file | Command line | No (save the encrypted client file) |
+| Restore a key-file backup | Command line | Yes |
 | E-filing | No | No |
 
 ## Command line

@@ -1,0 +1,171 @@
+"""Print the tax year 2026 Form 1040 filing copy.
+
+Boxes and line numbers follow the pinned 2026 forms (f1040--2026.pdf); the page functions are the ones the 2026
+review copy already uses. The 2026 Form 1040 instructions were not posted when this was written (2027-01-01);
+tax comes from the Publication 1040 (2026) tax table.
+"""
+from __future__ import annotations
+
+from decimal import ROUND_HALF_UP, Decimal
+from io import BytesIO
+from pathlib import Path
+
+from pypdf import PdfReader, PdfWriter
+
+from . import form1040_print_2026 as review
+from . import individual_simple_business as individual_business
+from . import print_2026
+from .pdf_fill import fill_form
+
+STATUS_BOX = {"single": "cb8", "mfj": "cb9", "hoh": "cb11", "mfs": "cb10"}
+PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
+                "spouse": (("w17", "first"), ("w18", "last"), ("w19", "ssn"))}
+ADDRESS_BOXES = (("w20", "street"), ("w21", "apt"), ("w22", "city"), ("w23", "state"), ("w24", "zip"))
+WORK_BOXES = {"taxpayer": ("cb16", "cb17"), "spouse": ("cb18", "cb19")}
+AGED_BOX, BLIND_BOX = {"taxpayer": "cb5", "spouse": "cb7"}, {"taxpayer": "cb6", "spouse": "cb8"}   # line 12d
+# Keys this module and `individual_simple` write, as the 2026 maps for Schedules B and C name the same boxes.
+RENAMED = {"1040sb": {"w1": "w_name", "w2": "w_ssn", "cb1": "7a.yes", "cb2": "7a.no", "cb3": "7a.fincen.yes", "cb4": "7a.fincen.no",
+                      "cb5": "8.yes", "cb6": "8.no", "w61": "7b.1", "w62": "7b.2",
+                      **{f"w{3 + 2 * n}": f"1.{n + 1}.payer" for n in range(14)},
+                      **{f"w{4 + 2 * n}": f"1.{n + 1}.amount" for n in range(14)},
+                      **{f"w{31 + 2 * n}": f"5.{n + 1}.payer" for n in range(15)},
+                      **{f"w{32 + 2 * n}": f"5.{n + 1}.amount" for n in range(15) if n != 7}, "w63": "5.8.amount"},
+           "1040sc": {"w1": "w_name", "w2": "w_ssn", "w3": "A", "w4": "B", "w5": "C", "w6": "D", "w7": "E.street", "w9": "E.city",
+                      "w10": "E.state", "w11": "E.zip", "cb1": "F.cash", "cb4": "G.yes", "cb8": "I.no"},
+           "1040sd": {"w1": "w_name", "w2": "w_ssn"}, "1040sse": {"w1": "w_ssn", "w2": "w_name"}}
+DETAIL = ("1a", "2a", "4a", "5a", "6a", "25a", "25b", "25c", "35a", "36")
+
+
+def senior_deduction(status, agi, eligible):
+    """Schedule 1-A (2026) Part V; ``eligible`` is {"taxpayer": bool, "spouse": bool}. Lines 1, 3 and 37-44."""
+    start = Decimal("150000" if status == "mfj" else "75000")
+    over = max(Decimal(0), agi - start)
+    reduction = (over * Decimal("0.06")).quantize(Decimal("0.01"), ROUND_HALF_UP)
+    each = max(Decimal(0), Decimal(6000) - reduction)
+    out = {"1": agi, "3": agi, "37": agi, "38": start}
+    if over:
+        out["39"], out["40"] = over, reduction
+    out["41"] = each
+    out["42a"] = each if eligible.get("taxpayer") else Decimal(0)
+    out["42b"] = each if eligible.get("spouse") else Decimal(0)
+    out["43"] = out["44"] = out["42a"] + out["42b"]
+    return {k: f"{v:.2f}" for k, v in out.items()}
+
+
+def header(q, dependents):
+    """{(page, map key): text} for the identity, status, question and dependent boxes."""
+    out = {(1, STATUS_BOX[q["filing_status"]]): "X", (1, "cb14" if q["digital_assets"] else "cb15"): "X",
+           (1, "cb5"): "X"}   # main home in the U.S. for more than half of 2026
+    for who, slots in PERSON_BOXES.items():
+        if who not in q:
+            continue
+        for key, name in slots:
+            value = str(q[who][name]).strip()
+            out[(1, key)] = value.replace("-", "") if name == "ssn" else value
+        yes, no = WORK_BOXES[who]
+        out[(1, yes if q["citizen_or_work_authorized"][who] else no)] = "X"
+        if q[who].get("born_before_1962"):
+            out[(2, AGED_BOX[who])] = "X"
+        if q[who].get("blind"):
+            out[(2, BLIND_BOX[who])] = "X"
+    if q["filing_status"] == "mfs":
+        out[(1, "w28")] = q["mfs"]["spouse_name"].strip()
+        out[(1, PERSON_BOXES["spouse"][2][0])] = q["mfs"]["spouse_ssn"].replace("-", "")
+    for key, name in ADDRESS_BOXES:
+        if str(q["address"].get(name, "")).strip():
+            out[(1, key)] = str(q["address"][name]).strip()
+    for who, key in (("taxpayer", "w8"), ("spouse", "w10")):
+        if str(q.get(who, {}).get("occupation", "")).strip():
+            out[(2, key)] = q[who]["occupation"].strip()
+    if q.get("decline_earned_income_credit"):
+        out[(2, "cb13")] = "X"
+    for i, (d, is_ctc) in enumerate(dependents):
+        out[(1, f"w{31 + i}")], out[(1, f"w{35 + i}")] = d["first"].strip(), d["last"].strip()
+        out[(1, f"w{39 + i}")] = d["ssn"].replace("-", "")
+        out[(1, f"w{43 + i}")] = d["relationship"]
+        if d["lived_with_you_over_half_year"]:
+            out[(1, f"cb{21 + 2 * i}")] = "X"
+            if d["lived_in_us"]:
+                out[(1, f"cb{22 + 2 * i}")] = "X"
+        if d["full_time_student"]:
+            out[(1, f"cb{29 + 2 * i}")] = "X"
+        if d["disabled"]:
+            out[(1, f"cb{30 + 2 * i}")] = "X"
+        if is_ctc:
+            out[(1, f"cb{37 + 2 * i}")] = "X"
+        elif d["us_citizen_or_resident"]:
+            out[(1, f"cb{38 + 2 * i}")] = "X"
+    return out
+
+
+def _schedule_c(q, schedule_c):
+    """The 2025 page entries, with the 2026 form's separate city, state and ZIP boxes."""
+    page = individual_business.printed(q, schedule_c, None, None, "")["1040sc"]
+    address = q["address"]
+    page.update({(1, "w9"): address["city"], (1, "w10"): address["state"], (1, "w11"): address["zip"]})
+    page.pop((1, "w8"), None)
+    return page
+
+
+def _form8995(q, qbi, names):
+    b = q["business"]
+    values = qbi["line_candidates"]
+    page = {(1, "w1"): names, (1, "w2"): q["taxpayer"]["ssn"],
+            (1, "w3"): str(b.get("name", "")).strip() or b["description"].strip(),
+            (1, "w4"): str(b.get("ein") or q[b["who"]]["ssn"]).replace("-", ""), (1, "w5"): values["2"]}
+    page.update({(1, k): v for k, v in values.items() if Decimal(v)})
+    return page
+
+
+def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, names, template_dir):
+    """The unstamped PDF: Form 1040, then Schedules 1, B, D and 8812 as the return needs them."""
+    folder = Path(template_dir)
+    data = result["form1040"]
+    detail = {key: lines[key] for key in DETAIL if key in lines}
+    primary = header(q, dependents)
+    primary.update(review._page_values("1040", review.form1040_lines(data, detail)))
+    # Schedules 1 and 8812 name their header boxes w_name and w_ssn in the 2026 maps; B and D use w1 and w2.
+    named = {(1, "w_name"): names, (1, "w_ssn"): q["taxpayer"]["ssn"]}
+    owner = {(1, "w1"): names, (1, "w2"): q["taxpayer"]["ssn"]}
+    parts = [("1040", primary)]                                  # then in attachment sequence order
+    if review._nonzero(data, "8") or review._nonzero(data, "10"):
+        page = review._page_values("1040s1", review._schedule1(result, data))
+        parts.append(("1040s1", {**page, **named}))
+    if senior and Decimal(senior["43"]):
+        page = {(1 if k in ("1", "3") else 3, k): v for k, v in senior.items() if Decimal(v) or k == "3"}
+        parts.append(("1040s1a", {**page, **owner}))
+    if review._nonzero(data, "23"):
+        page = review._page_values("1040s2", review._schedule2(result, data))
+        parts.append(("1040s2", {**page, **named}))
+    if schedule_b:
+        parts.append(("1040sb", schedule_b))
+    if income["schedule_c"]:
+        parts.append(("1040sc", _schedule_c(q, income["schedule_c"])))
+    if "schedule_d" in result["trace"]:
+        values, checks = review._schedule_d(result, data)
+        page = review._page_values("1040sd", values, checks)
+        # ``sales`` holds columns (d) and (e); no opportunity fund disposal.
+        parts.append(("1040sd", {**page, **sales, **owner, (1, "cb2"): "X"}))
+    if income["schedule_se"]:
+        values, checks = review._schedule_se(result, data)
+        person = q[q["business"]["who"]]
+        page = review._page_values("1040sse", values, checks)
+        parts.append(("1040sse", {**page, (1, "w1"): person["ssn"], (1, "w2"): f"{person['first']} {person['last']}"}))
+    if review._nonzero(data, "19"):
+        values, checks = review._schedule8812(result, data)
+        if not Decimal(values.get("16a") or "0"):           # line 16a says stop: Part II stays blank
+            values = {k: v for k, v in values.items() if not k.startswith(("16b", "17", "18", "19", "2"))}
+            checks = [c for c in checks if c[0] == 1]
+        parts.append(("1040s8", {**review._page_values("1040s8", values, checks), **named}))
+    if income["schedule_c"] and review._nonzero(data, "13a"):
+        parts.append(("8995", _form8995(q, result["trace"]["qbi"], names)))
+    writer = PdfWriter()
+    for form, values in parts:
+        print_2026.require_printable(form, folder)
+        names_2026 = RENAMED.get(form, {})
+        values = {(page, names_2026.get(key, key)): text for (page, key), text in values.items()}
+        template = folder / print_2026.PRINT_FORMS_2026[form]
+        writer.append(PdfReader(BytesIO(fill_form(form, 2026, template, values))))
+    out = BytesIO()
+    writer.write(out)
+    return out.getvalue()

@@ -6,8 +6,9 @@ from taxora import form_screens, k1_prompt
 from taxora.diagnostics import refuse
 from taxora.form1040_print import LINE_CAPTIONS as CAPTIONS_2025
 from taxora.form1040_print_2024 import LINE_CAPTIONS as CAPTIONS_2024
-from taxora.prior_years import engine, printing_2010_2017, screens
+from taxora.prior_years import printing_2010_2017, screens
 from pathlib import Path
+from taxora import hoa_qualification
 from taxora_web import method
 from web_clients import _current, ws
 
@@ -180,3 +181,16 @@ def form1040_screen(year):
             "part1": list(screens.PART1),
             "advanced": ["schedule_a_line7", "schedule_a", "schedule1", "schedule2", "schedule3", "capital", "hsa", "qbi",
                          "amt", "education", "child_credits", "eic", "overrides", "schedule_c", "schedule_se", "schedule3a"]}
+
+
+@method
+def hoa_qualify(gross_income, exempt_function_income, expenditures, qualifying_expenditures):
+    """The section 528 tests on Form 1120-H Items B and C. Nothing is stored."""
+    result = hoa_qualification.evaluate(
+        gross_income=gross_income or None, exempt_function_income=exempt_function_income or None,
+        expenditures=expenditures or None, qualifying_expenditures=qualifying_expenditures or None)
+    ratio = lambda value: "" if value is None else str(value)
+    return {"qualifies": result.qualifies, "gross_income_test_met": result.gross_income_test_met,
+            "expenditure_test_met": result.expenditure_test_met,
+            "gross_income_ratio": ratio(result.gross_income_ratio),
+            "expenditure_ratio": ratio(result.expenditure_ratio)}

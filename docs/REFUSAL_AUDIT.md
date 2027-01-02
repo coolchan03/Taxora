@@ -28,7 +28,7 @@ but a message with no form or line cannot jump to the field that fixes it.
 | Plain messages with a fix hint | 0 | 0 | 0 |
 | All refusal sites | 8,929 | 9,199 | +270 |
 
-Modules scanned: **861**. Modules with at least one refusal: **772**. Modules with plain refusals and no structured diagnostic yet: **0**. Modules that import `diagnostics`: **668**.
+Modules scanned: **865**. Modules with at least one refusal: **772**. Modules with plain refusals and no structured diagnostic yet: **0**. Modules that import `diagnostics`: **670**.
 
 ## Top modules by refusal sites (top 40)
 
